@@ -225,3 +225,13 @@ letters. Changing `FRAME` would have filmed all 46 English videos again
 when it is filmed again for another reason (a screen it shows changed, or
 a person named it), so such changes can wait in old films until then.
 Reverse if: viewers keep pointing at a fault that only a new film fixes.
+
+Amended (2026-12-16, Caleb Koster): the publish job lays a channel's home
+page out again only when its rows change (a new playlist) or were never put
+there, not each run. The rows are kept as one hash per channel
+(`ops.youtube_channels.home`, `server/youtube.ts` `homeOf`). On 2026-12-16
+the run put every row of all 16 home pages again: 6,116 of the day's 9,781
+units, more than the units of 60 uploads, because the rows YouTube answers
+never matched the rows put (2 units "when nothing changed" was not true).
+The run's log now says why each row was put again. A row a person changes
+in YouTube Studio stays until the channel's rows change.

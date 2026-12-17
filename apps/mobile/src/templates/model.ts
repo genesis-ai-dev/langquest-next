@@ -5,7 +5,7 @@
 import {
   bookParts, languageName, sameParts, type LanguageState, type LevelDisplay, type LibraryItemView, type OrgState, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
-import { sharedTemplateShown } from '../breakup/model';
+import { partWordCount, sharedTemplateShown } from '../breakup/model';
 import { choiceName, countOutline, versionNumber, type LibraryChoice, type TemplateForm } from './contentTemplatesModel';
 import { t } from '../i18n';
 import { sourceLine, usesItem } from '../library/model';
@@ -23,9 +23,13 @@ export function movesLine(names: string[]): string {
   return t('content.moves', { count: names.length, names: joinNames(names) });
 }
 
-/** "12 passages", "1 story": a count of what a language records, in the template's word for it. */
+/**
+ * "12 passages", "1 story": a count of what a language records, in the template's word for it. The words
+ * LangQuest's ways use ("Passage", "Chapter") are counted in the language showing, as New language counts
+ * them (decision 195); a word an organization typed stays as typed.
+ */
 export function partsCount(count: number, words: { one: string; many: string }): string {
-  return t('content.partsCount', { count, part: lower(words.one), parts: lower(words.many) });
+  return partWordCount(lower(words.one), count) ?? t('content.partsCount', { count, part: lower(words.one), parts: lower(words.many) });
 }
 
 type TemplatesLevel = 'org' | 'language';

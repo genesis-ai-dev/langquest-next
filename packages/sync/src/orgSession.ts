@@ -3,6 +3,7 @@ import {
   type EventPayloads, type OrgEventType, type OrgState
 } from '@langquest-next/core';
 import { SyncClient, type Materializer, type SyncClientOptions, type SyncResult } from './syncClient';
+import { schedulerTimers, type SessionTimers } from './sessionTimers';
 import { SyncScheduler } from './syncScheduler';
 import { waitingOrgWork } from './waitingWork';
 import type { EventStore, SyncInspection, Transport } from './types';
@@ -40,6 +41,8 @@ export interface OrgSessionOptions {
   transport: Transport;
   /** Passed to the SyncClient. */
   client?: Pick<SyncClientOptions<OrgState>, 'newId' | 'diag' | 'clock' | 'now' | 'heardAt'>;
+  /** The clock and timers its scheduler waits on: the platform's when absent, the fleet's simulated ones there. */
+  timers?: SessionTimers;
   /** Wraps every `client.sync()`, for a test-state probe. */
   aroundSync?: (run: () => Promise<SyncResult>) => Promise<SyncResult>;
   /**
@@ -50,6 +53,16 @@ export interface OrgSessionOptions {
    */
   onSettled?: () => void;
 }
+
+/**
+ * How long the organization stream waits between polls while its realtime
+ * channel is up: half an hour, not the language's five minutes. A poke brings
+ * every change at once, the channel coming back up and the app waking each
+ * sync, so the poll only catches a poke lost on a channel that stayed up. A
+ * stream with a few events a week was pulled almost as often as the
+ * language (docs/decisions/2026-12-16-the-organization-stream-polls-every-half-hour.md).
+ */
+export const ORG_LIVE_POLL_MS = 30 * 60_000;
 
 /**
  * The organization stream on this device (decisions.md 63, 104): the same
@@ -86,6 +99,8 @@ export class OrgSession {
 
   private constructor(private readonly o: OrgSessionOptions, readonly client: SyncClient<OrgState>) {
     this.scheduler = new SyncScheduler({
+      ...(o.timers ? schedulerTimers(o.timers) : {}),
+      livePollMs: ORG_LIVE_POLL_MS,
       run: async () => { await this.sync(); return { offline: this.online === false }; }
     });
   }

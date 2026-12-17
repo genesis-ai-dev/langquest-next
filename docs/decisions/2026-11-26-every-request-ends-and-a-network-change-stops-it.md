@@ -94,3 +94,12 @@ request's limit grows by 1 second per 4 KB it sends, as a web file's did,
 and a push sends at most 64 KB of events at once, where 200 events of long
 feedback were some hundreds of kilobytes. A web download, left without a
 limit above, has had one since and keeps it.
+
+Amended (2026-12-16, Carl Sauder): the web's download of a source's audio
+through the Worker (a library Bible's chapter, or a Bible Brain chapter that
+may be kept) was left out, and still had no limit (LAN-343). The Sources
+pass fetches one chapter at a time and runs one pass at a time, so a chapter
+on a connection that died without an error kept every later chapter from
+coming until the tab was reloaded. It now goes through `limitedFetch` too
+(`apps/mobile/src/sources/throughWorker.ts`). The web's download of a
+recording has had its limit since 2026-12-04. Written by the agent team.

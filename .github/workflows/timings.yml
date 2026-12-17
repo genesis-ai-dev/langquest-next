@@ -1,0 +1,158 @@
+# Verse timings for every Bible Brain recording FCBH has none for
+# (docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md,
+# docs/reference-material.md "Timing jobs").
+#
+# - plan (each Monday, and by hand): scripts/timings-plan.ts lists the
+#   untimed recordings /download lets our key keep and queues a job for each
+#   (one per New Testament, four per Old) through the app Worker's
+#   /api/timing-jobs. The queue skips what it has, so a run only adds new
+#   Bibles.
+# - align (each hour while jobs wait, and by hand): up to TIMINGS_RUNNERS
+#   aligners (a repository variable, 16 when unset) each claim jobs and time
+#   them with fia-align (tools/fia-align), saving each chapter as it is made. Near five and a half hours an
+#   aligner lets go of its job and the next run goes on. Each aligner slot
+#   runs one at a time, so an hourly run only starts the slots that are free.
+# - test (a pull request that changes the aligner): its unit tests.
+# - proof (by hand): fia-align on chapters FCBH timed, compared verse by
+#   verse with FCBH's timestamps, and on some untimed ones; nothing is
+#   written anywhere but the run's artifact.
+#
+# It holds no production key (scripts/workflows.test.ts): the queue is reached
+# only through the Worker, which lets in this workflow on main by its OIDC
+# token. It holds the Bible Brain key the app uses, so calls are paced. A late
+# or dropped run only makes the timings later.
+name: timings
+
+on:
+  pull_request:
+    paths: [tools/fia-align/**, scripts/timings/**, .github/actions/fia-align/**, .github/workflows/timings.yml]
+  schedule:
+    - cron: '17 * * * *'
+    - cron: '41 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      what:
+        description: 'plan, align or proof'
+        required: true
+        default: align
+      args:
+        description: 'More arguments for the plan, such as: --only ENGBER,PORBBS --limit 5'
+        required: false
+        default: ''
+      runners:
+        description: 'How many aligners at once (empty: TIMINGS_RUNNERS or 16)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  RUNNERS: ${{ inputs.runners || vars.TIMINGS_RUNNERS || '16' }}
+
+jobs:
+  plan:
+    if: github.event.schedule == '41 4 * * 1' || inputs.what == 'plan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      # id-token: the app Worker's /api/timing-jobs lets this workflow in by it.
+      id-token: write
+    concurrency:
+      group: timings-plan
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci --ignore-scripts
+      - name: Queue a job for each untimed recording
+        env:
+          BIBLE_BRAIN_ACCESS_KEY: ${{ secrets.BIBLE_BRAIN_ACCESS_KEY }}
+          ARGS: ${{ inputs.args }}
+        run: npx tsx scripts/timings-plan.ts --out plan.json $ARGS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: plan
+          path: plan.json
+          if-no-files-found: ignore
+
+  # How many jobs wait: no aligner starts for an empty queue.
+  waiting:
+    if: github.event.schedule == '17 * * * *' || inputs.what == 'align'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      runners: ${{ steps.n.outputs.runners }}
+    steps:
+      - id: n
+        run: |
+          token=$(curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fnext.langquest.org%2Fapi%2Ftiming-jobs" | jq -r .value)
+          status=$(curl -sf -H "Authorization: Bearer $token" https://next.langquest.org/api/timing-jobs)
+          echo "$status" | jq .
+          waiting=$(echo "$status" | jq '(.waiting // 0) + (.running // 0)')
+          n=$(( waiting < RUNNERS ? waiting : RUNNERS ))
+          echo "runners=$(jq -cn --argjson n "$n" '[range(1; $n + 1)]')" >> "$GITHUB_OUTPUT"
+          echo "Jobs waiting or running: $waiting. Aligner slots this run: $n. $(echo "$status" | jq -c .)" >> "$GITHUB_STEP_SUMMARY"
+
+  align:
+    needs: waiting
+    if: needs.waiting.outputs.runners != '[]'
+    runs-on: ubuntu-24.04 # Python 3.12: torch 2.8 has no wheel for a newer Python (.github/actions/fia-align)
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      id-token: write
+    # One aligner per slot at a time: a slot still running keeps the next run's
+    # aligner waiting, and only the newest waits.
+    concurrency:
+      group: timings-align-${{ matrix.runner }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(needs.waiting.outputs.runners) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/fia-align
+      - name: Time the jobs that wait
+        env:
+          BIBLE_BRAIN_ACCESS_KEY: ${{ secrets.BIBLE_BRAIN_ACCESS_KEY }}
+          SLOT: ${{ matrix.runner }}
+        run: ~/aligner/bin/python -I scripts/timings/runner.py --minutes 320 --name "$SLOT"
+
+  # The aligner's own tests, on a change to it.
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04 # Python 3.12: torch 2.8 has no wheel for a newer Python (.github/actions/fia-align)
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/fia-align
+      - run: |
+          ~/aligner/bin/pip install -q pytest
+          ~/aligner/bin/python -m pytest -q tools/fia-align/tests
+
+  proof:
+    if: inputs.what == 'proof'
+    runs-on: ubuntu-24.04 # Python 3.12: torch 2.8 has no wheel for a newer Python (.github/actions/fia-align)
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/fia-align
+      - name: Compare fia-align with FCBH's timestamps, and try untimed recordings
+        env:
+          BIBLE_BRAIN_ACCESS_KEY: ${{ secrets.BIBLE_BRAIN_ACCESS_KEY }}
+        run: ~/aligner/bin/python -I scripts/timings/proof.py scripts/timings/proof-untimed.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: proof
+          path: proof
+          if-no-files-found: ignore

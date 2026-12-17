@@ -47,8 +47,9 @@ export function RemovedOrgs(props: { rows: readonly OrgRow[]; onOpen: (orgId: st
             <Row icon="trash" label={r.name} last={i === props.rows.length - 1} help={t('account.orgs.openHelp')}
               sub={t('orgRemove.removedLine', { person: r.removed?.byName ?? t('shell.person.someone'), date: r.removed ? formatDay(r.removed.at) : '' })}
               onPress={() => { setOpen(false); props.onOpen(r.org_id); }}
-              right={r.mayRestore ? <SmallBtn label={t('orgRemove.restore')} icon="undo" tone="primary" help={t('orgRemove.restoreHelp')}
-                disabled={busy !== null} onPress={() => void restore(r)} /> : undefined} />
+              // Restore beside the row's own tap, not inside it (LAN-158): a button in a button is read as one.
+              {...(r.mayRestore ? { right: false, action: <SmallBtn label={t('orgRemove.restore')} icon="undo" tone="primary" help={t('orgRemove.restoreHelp')}
+                disabled={busy !== null} onPress={() => void restore(r)} /> } : {})} />
             </HelpRow>
           ))}
         </Group>

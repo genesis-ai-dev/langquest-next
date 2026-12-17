@@ -40,6 +40,7 @@ export const GROUPS = [
       'test:ui:phone': 'the UI test suite on a simulator or emulator (Maestro)',
       'test:ui:build': 'the release app build the phone flows run on',
       'test:mutation': 'mutation testing over packages/core (Stryker, slow)',
+      'test:mutation:sync': 'mutation testing over packages/sync (Stryker, slower: hours)',
       'server-calls': 'every server call that a supported store build makes is still on the server',
     },
   },
@@ -72,6 +73,7 @@ export const GROUPS = [
     title: 'Data and support',
     scripts: {
       diag: 'field diagnostics: a person, a language, an error code, the server jobs',
+      'claude-usage': "each agent's Claude tokens, from the notes on its GitHub jobs: report [--since <ISO>] [--out <file>] (docs/agent-team.md)",
       'prod:read': 'one read-only SQL statement on production, through the read gate (docs/production-reads.md)',
       'fix-team': 'a Claude thread watches the fix team on an issue, or sends it a note (docs/agent-team.md)',
       'key-terms:eval': "precision and recall of each key-term matcher on a set of partner clips (eval/key-terms/README.md)",
@@ -103,6 +105,7 @@ export const GROUPS = [
     scripts: {
       fleet: 'a fleet of phones on simulated time (docs/fleet-simulation.md)',
       'fleet:baselines': 'every fleet scenario, into docs/fleet-baselines.md',
+      'fleet:guard': 'the nightly fleet runs, held to scripts/fleet/expected.json (--update to accept)',
       'bench:core': 'the fold, the views and snapshots in core',
       'bench:kept': 'passage lines of a language kept on disk',
       'bench:server': "the server's SQL against the local database",
