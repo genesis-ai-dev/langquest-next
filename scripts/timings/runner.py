@@ -30,6 +30,8 @@ from fia_align.romanize import RomanizationError
 API = os.environ.get("TIMING_JOBS_URL", "https://next.langquest.org/api/timing-jobs")
 AUDIENCE = "https://next.langquest.org/api/timing-jobs"
 SAVE_EVERY = 5
+# Cloudflare in front of the app refuses urllib's own name (Python-urllib/3.x) with HTTP 403, code 1010.
+USER_AGENT = "langquest-timings-runner (+https://github.com/genesis-ai-dev/langquest-next)"
 
 
 def log(msg: str) -> None:
@@ -49,7 +51,7 @@ class Door:
         url, bearer = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
         if not url or not bearer:
             raise RuntimeError("no GitHub OIDC token here: this runs only in timings.yml with id-token: write")
-        req = Request(f"{url}&audience={quote(AUDIENCE, safe='')}", headers={"Authorization": f"bearer {bearer}"})
+        req = Request(f"{url}&audience={quote(AUDIENCE, safe='')}", headers={"Authorization": f"bearer {bearer}", "User-Agent": USER_AGENT})
         with urlopen(req, timeout=60) as r:
             self._token = json.loads(r.read())["value"]
         self._until = time.time() + 240
@@ -60,7 +62,7 @@ class Door:
         last: Exception = RuntimeError("no try")
         for attempt in range(6):
             req = Request(f"{API}?{action}=1", data=data, method="POST", headers={
-                "Authorization": f"Bearer {self.token()}", "Content-Type": "application/json"})
+                "Authorization": f"Bearer {self.token()}", "Content-Type": "application/json", "User-Agent": USER_AGENT})
             try:
                 with urlopen(req, timeout=120) as r:
                     return json.loads(r.read() or b"{}").get(action)
