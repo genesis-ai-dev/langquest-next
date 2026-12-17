@@ -51,9 +51,15 @@ begin
      and c.column_name ~* '(token|secret|password|email|_hash$|^ip$|seed|user_code|^key$)'
      and c.column_name !~ '(_id|_at|_sent)$'
      and format('%s.%s', c.table_name, c.column_name) not in (
+       -- a library document's hash, and a file's that it names (the index of LangQuest's copy of FIA's files)
+       'library_document_files.doc_hash', 'library_document_files.file_hash',
+       -- a library document's hash again, beside how much it brings with it (docs/offline-content-plan.md section 5)
+       'library_document_sizes.doc_hash',
        'library_versions.doc_hash', 'monthly.key', 'hourly.key', 'daily.key', 'detail_filters.key',
        'ledger.key', 'stamps.key', 'languoid_property.key', 'region_property.key', 'region_staging.key',
-       'languoid_property_staging.key', '_languoid_staged_property.key', 'user_issues.key', 'user_issue_logs.key');
+       'languoid_property_staging.key', '_languoid_staged_property.key', 'user_issues.key', 'user_issue_logs.key',
+       -- how many Claude tokens an agent's session used: a count, not a key (migration 20261217063000_claude_sessions.sql)
+       'claude_sessions.tokens');
   if bad is not null then raise exception 'claude_reader reads a secret or an email: %', bad; end if;
 end $$;
 
@@ -75,14 +81,47 @@ begin
           or c.column_name ~* '(display_name|shared_name|avatar|screenshot|^voice$|^picture$|^body$|^payload$|^message$|^details$)')
      and c.column_name !~ '(_id|_at|_sent)$'
      and format('%s.%s', c.table_name, c.column_name) not in (
+       -- a library document's hash, and a file's that it names (the index of LangQuest's copy of FIA's files)
+       'library_document_files.doc_hash', 'library_document_files.file_hash', 'library_document_sizes.doc_hash',
        'library_versions.doc_hash', 'monthly.key', 'hourly.key', 'daily.key', 'detail_filters.key',
        'ledger.key', 'stamps.key', 'languoid_property.key', 'region_property.key', 'region_staging.key',
        'languoid_property_staging.key', '_languoid_staged_property.key', 'user_issues.key', 'user_issue_logs.key',
        -- library documents (templates, flows), a Bible timing's answer and the v2 import's own log: no person's words
        'library_documents.body', 'timing_job_results.body', 'log.message',
        -- a public roadmap item's words and picture, which the team wrote for the website
-       'roadmap_items.body', 'roadmap_items.picture');
+       'roadmap_items.body', 'roadmap_items.picture',
+       -- how many Claude tokens an agent's session used: a count, not a key (migration 20261217063000_claude_sessions.sql)
+       'claude_sessions.tokens');
   if bad is not null then raise exception 'agent_reader reads a secret or personal column: %', bad; end if;
+end $$;
+
+-- Neither login reads people's work: what a translator, reviewer or admin
+-- typed or made in an organization (event payloads, the server's folded
+-- copies of each language's work, passage lines, a join request's message, a
+-- content report's details). Ids, counts, times and types stay readable, and
+-- so do feedback and diagnostics
+-- (docs/decisions/2026-12-16-claude-reads-no-work-of-people.md, LAN-427).
+-- A new table that holds work revokes its column from both in its own migration.
+do $$
+declare
+  bad text;
+begin
+  select string_agg(format('%s %I.%I.%I', r.rolname, c.table_schema, c.table_name, c.column_name), ', ') into bad
+    from information_schema.columns c
+    cross join (values ('claude_reader'), ('agent_reader')) r(rolname)
+   where c.table_schema not in ('pg_catalog', 'information_schema', 'net')
+     and has_schema_privilege(r.rolname, c.table_schema, 'usage')
+     and has_column_privilege(r.rolname, format('%I.%I', c.table_schema, c.table_name), c.column_name, 'select')
+     and (c.column_name ~* '^(payload|json|piece)$'
+          or format('%s.%s.%s', c.table_schema, c.table_name, c.column_name) in (
+            'public.snapshots.state', 'public.join_requests.message', 'public.content_reports.details'));
+  if bad is not null then raise exception 'a read-only login reads people''s work: %', bad; end if;
+  select string_agg(format('%s %s', r.rolname, c.oid::regclass), ', ') into bad
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    cross join (values ('claude_reader'), ('agent_reader')) r(rolname)
+   where n.nspname = 'masked' and c.relname in ('events', 'join_requests', 'content_reports')
+     and has_table_privilege(r.rolname, c.oid, 'select');
+  if bad is not null then raise exception 'a read-only login reads people''s work: %', bad; end if;
 end $$;
 
 do $$
@@ -111,6 +150,9 @@ begin
   perform count(*) from diag.records;
   perform count(*) from ops.user_issues;
   perform id, name, created_at from public.api_tokens limit 1;
+  perform id, type, actor_id, received_at from public.events limit 1;
+  perform org_id, stream_id, kind, id, unit_id from public.snapshot_units limit 1;
+  perform unit_id, server_seq, digest from public.passage_lines limit 1;
   begin
     insert into public.profiles (id, display_name) values ('claude-readers-smoke', 'x');
     raise exception 'wrote in a read-only transaction';
@@ -139,12 +181,17 @@ begin
     'select * from public.password_resets', 'select * from public.push_tokens', 'select secret from public.api_webhooks',
     'select shared_email from diag.feedback', 'select email from v2_import.people_links', 'select * from auth.users',
     'select email from ops.roadmap_notes',
-    'select * from storage.objects', 'select * from vault.secrets'
+    'select * from storage.objects', 'select * from vault.secrets',
+    -- people's work (docs/decisions/2026-12-16-claude-reads-no-work-of-people.md)
+    'select payload from public.events', 'select * from public.events', 'select json from public.snapshot_units',
+    'select json from public.passage_lines', 'select piece from public.snapshot_chunks', 'select state from public.snapshots',
+    'select message from public.join_requests', 'select details from public.content_reports',
+    'select payload from masked.events', 'select message from masked.join_requests', 'select details from masked.content_reports'
   ] loop
     begin
       execute t;
       raise exception 'claude_reader may run: %', t;
-    exception when insufficient_privilege then null;
+    exception when insufficient_privilege or undefined_table then null;
     end;
   end loop;
 end $$;
@@ -164,15 +211,13 @@ declare
 begin
   if current_setting('transaction_read_only') <> 'on' then raise exception 'not read-only'; end if;
   perform id, type, actor_id, received_at from public.events limit 1;
+  perform org_id, stream_id, kind, id, unit_id from public.snapshot_units limit 1;
   perform count(*) from diag.records;
   perform count(*) from diag.job_runs;
   perform count(*) from public.languages;
   perform count(*) from ops.user_issues;
   perform id, updated_at from public.profiles limit 1;
-  perform payload from masked.events limit 1;
   perform body, has_voice from masked.feedback limit 1;
-  perform message from masked.join_requests limit 1;
-  perform details from masked.content_reports limit 1;
   perform words, has_contact from masked.roadmap_notes limit 1;
   perform count(*) from pg_stat_activity;
   perform count(*) from masked.slow_statements;
@@ -190,12 +235,16 @@ begin
     'select words from ops.roadmap_notes', 'select email from ops.roadmap_notes',
     'select email from public.invites', 'select * from public.sign_in_codes', 'select * from public.push_tokens',
     'select email from v2_import.people_links', 'select * from auth.users', 'select * from vault.secrets',
-    'select * from diag.find(''x'')'
+    'select * from diag.find(''x'')',
+    -- people's work (docs/decisions/2026-12-16-claude-reads-no-work-of-people.md)
+    'select json from public.snapshot_units', 'select json from public.snapshot_units_staged',
+    'select json from public.passage_lines', 'select piece from public.snapshot_chunks', 'select state from public.snapshots',
+    'select payload from masked.events', 'select message from masked.join_requests', 'select details from masked.content_reports'
   ] loop
     begin
       execute t;
       raise exception 'agent_reader may run: %', t;
-    exception when insufficient_privilege or undefined_function then null;
+    exception when insufficient_privilege or undefined_function or undefined_table then null;
     end;
   end loop;
 end $$;

@@ -4,7 +4,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { browserStateFor, clientAs, localServer, send, signIn } from './fixture';
-import { back, byId, deviceEvents, expect, primary, screenText, tab, text, waitForApp, type AccountKey, type UiWorld } from './support';
+import { back, byId, deviceEvents, expect, primary, savingNow, screenText, tab, text, waitForApp, type AccountKey, type UiWorld } from './support';
 
 const visible = (l: Locator) => l.locator('visible=true');
 
@@ -57,6 +57,13 @@ export async function referenceMaterial(page: Page): Promise<void> {
   await text(page, 'Reference material').click();
   await expect(text(page, 'Add more')).toBeVisible();
 }
+
+/**
+ * A guide set's row on Reference material ("FIA study guides"), to tap: its switch, which a tap waits for. Until every
+ * guide others share has come the row cannot be tapped (helpItemsModel.ts, `waits`), and a tap on its words then does
+ * nothing (STUDY-090 and SETUP-026, run of 2026-12-11).
+ */
+export const guideSetRow = (page: Page, name: string): Locator => visible(page.getByRole('switch', { name, exact: true })).first();
 
 /** The organization's reference material, as a language sees it: Reference material › All reference material (decision 138). */
 export async function referenceLibrary(page: Page): Promise<void> {
@@ -117,7 +124,7 @@ export function switchNamed(page: Page, name: string | RegExp): Locator {
 
 /** Wait until this device has sent everything it wrote to the organization's stream (G10.3). */
 export async function expectOrgSent(page: Page, world: UiWorld, timeoutMs = 30_000): Promise<void> {
-  await expect.poll(async () => (await deviceEvents(page, world.orgId, '_org')).filter((r) => r.status === 'pending').length,
+  await expect.poll(async () => (await savingNow(page)) || (await deviceEvents(page, world.orgId, '_org')).filter((r) => r.status === 'pending').length,
     { timeout: timeoutMs, message: 'organization events waiting to upload' }).toBe(0);
 }
 
@@ -189,7 +196,24 @@ export async function openAsIn(page: Page, world: UiWorld, who: AccountKey, lang
   await waitForApp(page);
 }
 
-/** Close the open sheet with its ✕ (a sheet that has just opened may not take Escape yet). */
+/**
+ * Close the open sheet with its ✕ (a sheet that has just opened may not take
+ * Escape yet), and wait until that ✕ has gone: until then the sheet's
+ * backdrop takes every tap meant for the screen below. A tap made while the
+ * sheet still slid in can land beside the ✕ and close nothing (SETUP-031's
+ * Options sheet stayed open, nightly run 46563152421; LAN-355), so a tap that
+ * closed nothing is made again.
+ */
 export async function closeSheet(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Close', exact: true }).locator('visible=true').last().click();
+  const close = page.getByRole('button', { name: 'Close', exact: true }).locator('visible=true').last();
+  const shown = await close.elementHandle();
+  await close.click();
+  if (!shown) return;
+  const gone = async () => !(await shown.isVisible().catch(() => false));
+  let tapped = true;
+  await expect(async () => {
+    if (!tapped && !(await gone())) await shown.click({ timeout: 5_000 });
+    tapped = false;
+    await expect.poll(gone, { timeout: 5_000 }).toBe(true);
+  }).toPass({ timeout: 30_000 });
 }

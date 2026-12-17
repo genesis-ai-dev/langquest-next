@@ -426,6 +426,42 @@ describe('Supabase', () => {
     for (const sql of [pgErrorsSql('source'), httpErrorsSql('source')]) expect(sql).not.toMatch(/event_message|\bmsg\b/);
   });
 
+  /** A Management API that answers each path with the statuses given, one per request, then 200. */
+  function management(fails: Record<'project' | 'health', number[]>) {
+    const asked = { project: 0, health: 0 };
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/analytics/endpoints/logs')) return Response.json({ result: [{ gatewayTotal: '10', gateway5xx: '0', function5xx: '0', postgresErrors: '0', authErrors: '0' }] });
+      if (url.includes('/functions')) return Response.json([]);
+      const part = url.includes('/health') ? 'health' : 'project';
+      const status = fails[part][asked[part]++];
+      if (status) return new Response('error code: ' + status, { status });
+      return part === 'health' ? Response.json([{ name: 'db', status: 'ACTIVE_HEALTHY' }]) : Response.json({ status: 'ACTIVE_HEALTHY' });
+    }) as unknown as typeof fetch;
+    return { fetcher, asked };
+  }
+
+  it("asks Supabase's gateway once more after a server error, so one 502 raises no line (LAN-332)", async () => {
+    const { fetcher, asked } = management({ project: [502], health: [502] });
+    const s = await supabaseSection({ ADMIN_SUPABASE_TOKEN: 't', SUPABASE_PROJECTS: 'abc:Next' }, fetcher, NOW);
+    expect(asked).toEqual({ project: 2, health: 2 });
+    expect(s.data!.projects[0]).toMatchObject({ status: 'ACTIVE_HEALTHY', health: [{ name: 'db', healthy: true }] });
+    expect(s.data!.projects[0]!.error).toBeUndefined();
+    expect(s.alerts).toEqual([]);
+  });
+
+  it('still says it could not read the project when the second answer fails too, and never asks a refusal again', async () => {
+    const twice = management({ project: [], health: [503, 502] });
+    const s = await supabaseSection({ ADMIN_SUPABASE_TOKEN: 't', SUPABASE_PROJECTS: 'abc:Next' }, twice.fetcher, NOW);
+    expect(twice.asked.health).toBe(2);
+    expect(s.alerts).toEqual([{ level: 'watch', key: 'supabase-unreadable', subject: 'Next', text: 'Next: could not read the project (health: HTTP 502).' }]);
+
+    const refused = management({ project: [403], health: [] });
+    const r = await supabaseSection({ ADMIN_SUPABASE_TOKEN: 't', SUPABASE_PROJECTS: 'abc:Next' }, refused.fetcher, NOW);
+    expect(refused.asked.project).toBe(1);
+    expect(r.alerts[0]).toMatchObject({ key: 'supabase-unreadable', text: expect.stringContaining('project: HTTP 403 (the token is refused') });
+  });
+
   it('calls a paused or unhealthy project urgent', () => {
     expect(supabaseAlerts({ projects: [{ ref: 'a', name: 'v2', status: 'INACTIVE', health: [], functions: null, logs: null }] })[0]).toMatchObject({ level: 'urgent', text: 'Supabase project v2 is INACTIVE.' });
   });

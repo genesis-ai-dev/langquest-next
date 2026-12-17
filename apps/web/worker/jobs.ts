@@ -2,8 +2,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { jobRunSink } from '../../../server/jobRuns';
 import type { Env } from './env';
 import {
-  AFTER, deadRun, entrypointFor, exitCodeOf, heartbeat, HEARTBEAT_MS, isJobKey, jobEnv, JOBS, refusedStart, retryAt, stillOwesWholeRead,
-  type Exit, type JobKey, type RunMark
+  AFTER, deadRun, entrypointFor, exitCodeOf, goingState, heartbeat, HEARTBEAT_MS, isJobKey, jobEnv, JOBS, NOT_CONFIGURED, refusedStart, retryAt,
+  stillOwesWholeRead, type Exit, type JobKey, type RunMark, type TickAnswer
 } from './jobsModel';
 
 /** How long to wait for a stopped container to say how it ended. */
@@ -66,7 +66,8 @@ export class JobRunner extends DurableObject<Env> {
     const key = this.key;
     const settings = jobEnv(key, { ...this.env, SUPABASE_URL: this.env.JOBS_SUPABASE_URL ?? this.env.SUPABASE_URL, API_URL: this.env.JOBS_API_URL ?? this.env.API_URL });
     if ('skip' in settings) return 'disabled';
-    if ('refuse' in settings) throw new Error(settings.refuse);
+    // The tick's run names the refusal by its first word (jobsModel.ts startFailureClass): an Error's own fields do not cross the call.
+    if ('refuse' in settings) throw new Error(`${NOT_CONFIGURED}: ${settings.refuse}`);
     if (opts.all) await this.ctx.storage.put('allDue', true);
     const container = this.container;
     if (container.running) {
@@ -101,6 +102,18 @@ export class JobRunner extends DurableObject<Env> {
     if (this.watching) this.watchNext = true;
     else this.watch();
     return 'started';
+  }
+
+  /**
+   * The job tick's call: as `run`, and a run found going says whether it is
+   * past its time limit (`overdue`: hung, the heartbeat's SIGTERM has not
+   * ended it). The tick's `job_starts` run tells diag.jobs which, so a long
+   * run is not called stale and a hung one is (jobsModel.ts startsRun).
+   */
+  async tick(opts: { all?: boolean } = {}): Promise<TickAnswer> {
+    const answer = await this.run(opts);
+    if (answer !== 'running') return answer;
+    return goingState(this.key, await this.ctx.storage.get<RunMark>('run'), Date.now());
   }
 
   /**

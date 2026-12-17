@@ -7,7 +7,7 @@ import { ok, off, type Alert, type Section } from '../section';
  * Worker cannot start or stop a job there.
  */
 
-export interface JobState { key: string; job: string; running: boolean; startedAt: string | null; timeLimitMs: number; all: boolean; error?: string }
+interface JobState { key: string; job: string; running: boolean; startedAt: string | null; timeLimitMs: number; all: boolean; error?: string }
 
 /** The app Worker's `JobStatus` entrypoint (apps/web/worker/jobStatus.ts), over the APP_JOBS service binding. */
 export interface JobStatusRpc {
@@ -17,6 +17,8 @@ export interface JobStatusRpc {
     objects: { key: string; size: number; uploaded: string; type: string | null }[];
     missing: string[]; truncated: boolean; cursor: string | null; error?: string;
   }>;
+  /** Bible Brain, read only and without its key (the log gate's `bible-brain`; apps/web/worker/bible.ts bibleRead). */
+  bible?(ask: { path: string; raw?: boolean; query?: Record<string, string> }): Promise<{ status: number; body: unknown }>;
 }
 
 export function containerAlerts(jobs: JobState[], now = Date.now()): Alert[] {

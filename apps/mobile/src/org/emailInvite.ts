@@ -14,7 +14,9 @@ export async function emailInvite(orgId: string, roleId: string, scope: Scope, a
   const invite = await issueInvite(orgId, roleId, scope);
   const { error } = await sendInviteEmail(invite.inviteId, invite.token, address.trim(), currentLanguage());
   if (!error) return null;
-  // The function's own words are English; its status says which refusal it was (supabase/functions/send-invite).
+  // The function's own words are English; its status and `code` say which refusal it was (supabase/functions/send-invite).
   noteExpected('send invite', error);
-  return sendFailure(error.context instanceof Response ? error.context.status : 0);
+  const context = error.context instanceof Response ? error.context : null;
+  const reply = context ? await context.json().catch(() => null) as { code?: unknown } | null : null;
+  return sendFailure(context?.status ?? 0, typeof reply?.code === 'string' ? reply.code : undefined);
 }

@@ -2,6 +2,12 @@
 # recording tests, docs/ui-test-suite/06-recording.md): the dev client
 # reconnects to this run's Metro as common/launch.yaml does, without clearing
 # anything, and waits for the tabs. MIC: "allow" or "deny" (default allow).
+#
+# Only the dev client (DEV_CLIENT=true) is sent its link. The test build has its
+# JavaScript inside, and on an iPhone the link only raises "Open in “LangQuest
+# Next”?", late enough to miss a quick look for it and stay over the tabs
+# (REC-020, iOS nightly 2026-11-25, LAN-338); common/open-link.yaml waits for
+# that box and answers it.
 appId: com.frontierrnd.langquestnext
 ---
 - launchApp:
@@ -10,14 +16,14 @@ appId: com.frontierrnd.langquestnext
       microphone: ${MIC || 'allow'}
 - runFlow:
     when:
-      platform: iOS
+      true: ${DEV_CLIENT == 'true'}
     commands:
-      - openLink: ${DEV_CLIENT_URL}
       - runFlow:
           when:
-            visible: "Open"
-          commands:
-            - tapOn: "Open"
+            platform: iOS
+          file: ../common/open-link.yaml
+          env:
+            LINK: ${DEV_CLIENT_URL}
 - runFlow:
     when:
       visible: "New development server"

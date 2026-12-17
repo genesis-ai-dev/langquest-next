@@ -8,7 +8,7 @@
  * Answers are cached with the Workers Cache API under our own URLs (route
  * and parameters, never the caller's token or the key): languages, Bibles,
  * text, timestamps and copyright for a day; audio links for a few hours,
- * since FCBH signs them for about a day.
+ * since FCBH signs them for about a day; a book's recording sizes for a week.
  */
 
 import { passAudioThrough } from './sourceAudio';
@@ -18,7 +18,14 @@ const DBP = 'https://4.dbt.io/api';
 /** Our own cache namespace; bump to drop every cached answer. */
 const CACHE_ROOT = 'https://bible-cache.langquest.internal/v1';
 const DAY = 86_400;
+const WEEK = 7 * DAY;
 const AUDIO_TTL = 3 * 3600;
+/**
+ * How long one call to FCBH may take, its body included, before the route answers 502. Its answers come in a
+ * second or two; a call that hangs would hold the phone's request until the app's own 2-minute limit
+ * (docs/decisions/2026-11-26-every-request-ends-and-a-network-change-stops-it.md).
+ */
+export const DBP_LIMIT_MS = 20_000;
 
 type Testament = 'OT' | 'NT';
 export type Testaments = { OT?: string; NT?: string };
@@ -72,6 +79,33 @@ export interface BibleDeps {
   cache?: ResponseCache | null;
   waitUntil?: (p: Promise<unknown>) => void;
   now?: () => number;
+  /**
+   * Told each time this request calls Bible Brain (its API or its file host), so the request tally times it
+   * apart from an answer out of our cache (requestTally.ts `bible_brain`, LAN-382): Bible Brain's own time
+   * is not our server being slow.
+   */
+  upstream?: () => void;
+  /**
+   * Our own verse timings for Bible Brain recordings FCBH has none for, made by the batch run of fia-align
+   * (timingJobs.ts, docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md): the
+   * `/timestamps` route answers them in FCBH's shape when FCBH has none, and a Bible's `timestamps` says so.
+   */
+  ownTimings?: OwnTimings;
+}
+
+/** Our timings, as the database holds them (`bible_brain_timing`, `bible_brain_timed_filesets`). */
+export interface OwnTimings {
+  /** A chapter's passing `timing@1` document, or null. */
+  chapter(fileset: string, book: string, chapter: number): Promise<{ introEndMs?: number; segments?: { verseStart: number; startMs: number }[] } | null>;
+  /** Every recording whose jobs ended with passing chapters. */
+  filesets(): Promise<string[]>;
+}
+
+/** A `timing@1` document's verse starts in FCBH's shape: a verse `0` row for the heading, then each segment's start. */
+export function rowsOfTiming(doc: { introEndMs?: number; segments?: { verseStart: number; startMs: number }[] } | null): { verse: number; seconds: number }[] | null {
+  const segments = (doc?.segments ?? []).filter((s) => Number.isInteger(s.verseStart) && s.verseStart > 0 && Number.isFinite(s.startMs));
+  if (!segments.length) return null;
+  return [{ verse: 0, seconds: 0 }, ...segments.map((s) => ({ verse: s.verseStart, seconds: Math.round(s.startMs) / 1000 }))];
 }
 
 /** One fileset as FCBH lists it under a Bible. */
@@ -204,13 +238,63 @@ export async function handleBible(request: Request, deps: BibleDeps): Promise<Re
   }
 }
 
+/**
+ * What the agent teams may read of Bible Brain, through the ops dashboard's
+ * log gate (`bible-brain`, apps/admin/src/logsApis.ts) and the JobStatus
+ * entrypoint (jobStatus.ts): to check a cause against the source (LAN-381:
+ * which Bibles Bible Brain holds for a language, and which of them More Bibles
+ * shows). Read only, no sign-in, and never the key.
+ *
+ * - `path` alone: one of our own routes above, as a phone gets it (`/bibles`
+ *   with `lang`, `/bibles/<id>`, `/languages`, `/text/<fileset>/<book>/<ch>`,
+ *   `/sizes/<audio|text>/<fileset>/<book>`), but not audio: its answers are
+ *   signed links to a file.
+ * - `raw: true`: the same GET on Bible Brain's own API (`/bibles`,
+ *   `/bibles/<id>`, `/bibles/<id>/book`, `/bibles/filesets/<id>/<book>/<ch>`,
+ *   `/languages`, `/languages/<id>`, `/countries`), before our filters.
+ */
+export interface BibleReadAsk {
+  path: string;
+  raw?: boolean;
+  query?: Record<string, string>;
+}
+
+const BIBLE_RAW_PATH = /^\/(languages(\/[A-Za-z0-9_-]{1,40})?|countries|bibles(\/[A-Za-z0-9_-]{2,40}(\/book)?)?|bibles\/filesets\/[A-Za-z0-9_-]{2,40}\/[A-Z0-9]{3}\/\d{1,3})$/;
+const QUERY_NAME = /^[a-z_]{1,30}$/;
+const QUERY_VALUE = /^[A-Za-z0-9_.,: -]{0,80}$/;
+
+export async function bibleRead(ask: BibleReadAsk, deps: Omit<BibleDeps, 'profileOf'>): Promise<{ status: number; body: unknown }> {
+  const key = deps.key?.trim();
+  if (!key) return { status: 503, body: { error: 'Bible Brain is not set up on this server (BIBLE_BRAIN_ACCESS_KEY).' } };
+  const path = typeof ask?.path === 'string' ? ask.path : '';
+  const query: Record<string, string> = {};
+  for (const [k, v] of Object.entries(ask?.query ?? {}).slice(0, 8)) {
+    if (!QUERY_NAME.test(k) || k === 'key' || k === 'v' || typeof v !== 'string' || !QUERY_VALUE.test(v)) return { status: 400, body: { error: `query ${k}: a name of letters and a short plain value` } };
+    query[k] = v;
+  }
+  const bible = new BibleBrain(key, { ...deps, profileOf: async () => null });
+  try {
+    if (ask.raw === true) {
+      if (!BIBLE_RAW_PATH.test(path)) return { status: 400, body: { error: 'raw path: /bibles, /bibles/<id>, /bibles/<id>/book, /bibles/filesets/<id>/<BOOK>/<chapter>, /languages, /languages/<id> or /countries' } };
+      return bible.checked(await bible.raw(path, query));
+    }
+    const route = matchRoute(path);
+    if (!route || route.name === 'file' || route.name === 'audio') return { status: 400, body: { error: 'path: /languages, /languages/all, /bibles (lang=), /numbered (q=), /bibles/<id>, /text/<fileset>/<BOOK>/<chapter>, /timestamps/<fileset>/<BOOK>/<chapter> or /sizes/<audio|text>/<fileset>/<BOOK>' } };
+    return bible.checked({ status: 200, body: (await bible.answer(route, new URLSearchParams(query))).body });
+  } catch (e) {
+    if (e instanceof Answer) return { status: e.status, body: { error: e.message } };
+    return { status: 502, body: { error: 'Bible Brain did not answer just now.' } };
+  }
+}
+
 type Route =
   | { name: 'languages' }
   | { name: 'allLanguages' }
   | { name: 'bibles' }
   | { name: 'numbered' }
   | { name: 'bible'; bibleId: string }
-  | { name: 'text' | 'audio' | 'timestamps' | 'file'; fileset: string; book: string; chapter: number };
+  | { name: 'text' | 'audio' | 'timestamps' | 'file'; fileset: string; book: string; chapter: number }
+  | { name: 'audioSizes' | 'textSample'; fileset: string; book: string };
 
 function matchRoute(path: string): Route | null {
   if (path === '/languages') return { name: 'languages' };
@@ -219,6 +303,8 @@ function matchRoute(path: string): Route | null {
   if (path === '/numbered') return { name: 'numbered' };
   let m = /^\/bibles\/([^/]+)$/.exec(path);
   if (m) return ID.test(m[1]!) ? { name: 'bible', bibleId: m[1]! } : null;
+  m = /^\/sizes\/(audio|text)\/([^/]+)\/([^/]+)$/.exec(path);
+  if (m) return ID.test(m[2]!) && BOOK.test(m[3]!) ? { name: m[1] === 'audio' ? 'audioSizes' : 'textSample', fileset: m[2]!, book: m[3]! } : null;
   m = /^\/(text|audio|timestamps|file)\/([^/]+)\/([^/]+)\/(\d{1,3})$/.exec(path);
   if (m && ID.test(m[2]!) && BOOK.test(m[3]!) && Number(m[4]) >= 1) {
     return { name: m[1] as 'text' | 'audio' | 'timestamps' | 'file', fileset: m[2]!, book: m[3]!, chapter: Number(m[4]) };
@@ -238,7 +324,7 @@ function json(status: number, body: unknown, maxAge = 0): Response {
  * ("hindi o.v.", "ENGKJV"), the id itself first. No call to Bible Brain: the
  * list is the survey's (bibleNumberings.ts).
  */
-export function numbered(query: string): NumberedBible[] {
+function numbered(query: string): NumberedBible[] {
   const q = query.trim().toLowerCase();
   if (q.length < 2 || q.length > 60) throw new Answer(400, 'Search with at least two letters.');
   const words = q.split(/\s+/);
@@ -257,7 +343,11 @@ class BibleBrain {
   private readonly now: () => number;
 
   constructor(private readonly key: string, private readonly deps: BibleDeps) {
-    this.fetchImpl = deps.fetch ?? ((u, i) => fetch(u, i));
+    const call = deps.fetch ?? ((u: string, i?: RequestInit) => fetch(u, i));
+    this.fetchImpl = (u, i) => {
+      deps.upstream?.();
+      return call(u, i);
+    };
     this.now = deps.now ?? Date.now;
   }
 
@@ -266,6 +356,17 @@ class BibleBrain {
     const text = JSON.stringify(body);
     if (leaks(text, this.key)) return json(502, { error: 'Bible Brain answered with something we cannot pass on.' });
     return json(status, body, maxAge);
+  }
+
+  /** An answer for the agent teams (bibleRead), checked as `respond` checks one. */
+  checked(a: { status: number; body: unknown }): { status: number; body: unknown } {
+    return leaks(JSON.stringify(a.body), this.key) ? { status: 502, body: { error: 'Bible Brain answered with something we cannot pass on.' } } : a;
+  }
+
+  /** One GET on Bible Brain's own API, for bibleRead: its JSON, or its status with no body. */
+  async raw(path: string, query: Record<string, string>): Promise<{ status: number; body: unknown }> {
+    const r = await this.dbp(path, query);
+    return r.status === 200 ? r : { status: r.status, body: { error: `Bible Brain answered HTTP ${r.status}.` } };
   }
 
   async answer(route: Route, q: URLSearchParams): Promise<{ body: unknown; maxAge: number }> {
@@ -285,6 +386,8 @@ class BibleBrain {
         const a = await this.audio(route.fileset, route.book, route.chapter);
         return { body: a, maxAge: Math.max(0, Math.min(3600, Math.floor((Date.parse(a.expiresAt) - this.now()) / 1000) - 3600)) };
       }
+      case 'audioSizes': return { body: { chapters: await this.audioSizes(route.fileset, route.book) }, maxAge: 3600 };
+      case 'textSample': return { body: { sample: await this.textSample(route.fileset, route.book) }, maxAge: 3600 };
       case 'file': throw notFound();
     }
   }
@@ -302,7 +405,7 @@ class BibleBrain {
 
   // ---- upstream and cache --------------------------------------------------------------------
 
-  /** One call to FCBH. 200 gives the JSON; any other status is returned without its body. */
+  /** One call to FCBH, held to `DBP_LIMIT_MS`. 200 gives the JSON; any other status is returned without its body. */
   private async dbp(path: string, query: Record<string, string> = {}): Promise<{ status: number; body: unknown }> {
     const u = new URL(`${DBP}${path}`);
     u.searchParams.set('v', '4');
@@ -310,7 +413,7 @@ class BibleBrain {
     u.searchParams.set('key', this.key);
     let res: Response;
     try {
-      res = await this.fetchImpl(u.toString(), { headers: { accept: 'application/json' } });
+      res = await this.fetchImpl(u.toString(), { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(DBP_LIMIT_MS) });
     } catch {
       throw upstreamFailed();
     }
@@ -419,9 +522,12 @@ class BibleBrain {
   private timestamped(): Promise<string[]> {
     return this.cached('timestamped', DAY, async () => {
       const r = await this.dbp('/timestamps');
-      if (r.status !== 200) return [];
+      const own = this.deps.ownTimings ? await this.deps.ownTimings.filesets().catch(() => []) : [];
+      if (r.status !== 200) return own;
       const list = Array.isArray(r.body) ? r.body : arr((r.body as { data?: unknown })?.data);
-      return (list as unknown[]).map((x) => (typeof x === 'string' ? x : (x as { fileset_id?: unknown })?.fileset_id)).filter((x): x is string => typeof x === 'string');
+      const fcbh = (list as unknown[]).map((x) => (typeof x === 'string' ? x : (x as { fileset_id?: unknown })?.fileset_id)).filter((x): x is string => typeof x === 'string');
+      // Ours too: a Bible our batch run timed has verse timings as much as one FCBH timed.
+      return [...new Set([...fcbh, ...own])];
     });
   }
 
@@ -545,15 +651,54 @@ class BibleBrain {
   private timestamps(fileset: string, book: string, chapter: number) {
     return this.cached(`timestamps/${fileset}/${book}/${chapter}`, DAY, async () => {
       const r = await this.dbp(`/timestamps/${encodeURIComponent(fileset)}/${book}/${chapter}`);
-      if (r.status === 404) return null;
+      // FCBH has none: ours, when the batch run timed the chapter and it passed its check.
+      const own = async () => (this.deps.ownTimings ? rowsOfTiming(await this.deps.ownTimings.chapter(fileset, book, chapter)) : null);
+      if (r.status === 404) return own();
       if (r.status !== 200) throw upstreamFailed();
       const rows = arr((r.body as { data?: unknown })?.data).flatMap((x) => {
         const verse = Number(x['verse_start']);
         const seconds = Number(x['timestamp']);
         return Number.isInteger(verse) && Number.isFinite(seconds) ? [{ verse, seconds }] : [];
       });
-      return rows.length ? rows : null;
+      return rows.length ? rows : own();
     });
+  }
+
+  /**
+   * Each chapter's recording size in a book, before a phone downloads it (docs/reference-material.md, "Bible Brain's
+   * sizes"): FCBH's `/download` with no chapter lists the book's files with `filesize_in_bytes`, in one call. A chapter
+   * counts its first file, the one `audio` hands a phone; a file with no size is left out. Only a fileset FCBH lets
+   * phones keep has sizes to say: a refusal is remembered as `audio` remembers it. Kept a week: FCBH seldom replaces a
+   * file, and a size a little old still says how large a download is.
+   */
+  private async audioSizes(fileset: string, book: string): Promise<{ chapter: number; bytes: number }[]> {
+    if ((await this.knownOffline(fileset)) === false) throw new Answer(403, 'This Bible can be heard here, but not kept.');
+    return this.cached(`sizes/audio/${fileset}/${book}`, WEEK, async () => {
+      const r = await this.dbp(`/download/${encodeURIComponent(fileset)}/${book}`);
+      if (r.status === 401 || r.status === 403) {
+        await this.rememberOffline(fileset, false);
+        throw new Answer(403, 'This Bible can be heard here, but not kept.');
+      }
+      if (r.status === 404) throw notFound('Bible Brain has no audio for this book.');
+      if (r.status !== 200) throw upstreamFailed();
+      const first = new Map<number, number>();
+      for (const row of arr((r.body as { data?: unknown })?.data)) {
+        const chapter = Number(row['chapter_start']);
+        if (!Number.isInteger(chapter) || chapter < 1 || first.has(chapter)) continue;
+        first.set(chapter, Number(row['filesize_in_bytes']));
+      }
+      return [...first].filter(([, bytes]) => Number.isFinite(bytes) && bytes > 0).sort(([a], [b]) => a - b).map(([chapter, bytes]) => ({ chapter, bytes }));
+    });
+  }
+
+  /**
+   * A book's first chapter of text as a phone keeps it (the `text` answer, in UTF-8 bytes) and its verses: the list
+   * says about how large each chapter is from its verses (docs/reference-material.md, "Bible Brain's sizes"). FCBH
+   * lists no size for text, and one chapter is one call, kept a day as `text` keeps it.
+   */
+  private async textSample(fileset: string, book: string): Promise<{ chapter: number; verses: number; bytes: number }> {
+    const verses = await this.text(fileset, book, 1);
+    return { chapter: 1, verses: verses.length, bytes: new TextEncoder().encode(JSON.stringify({ verses })).length };
   }
 
   private audio(fileset: string, book: string, chapter: number) {

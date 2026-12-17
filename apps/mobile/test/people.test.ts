@@ -1,7 +1,7 @@
 // A person's look is derived from their id alone, never synced: if two devices
 // disagreed, "Teal Diamond approved this" would name different people on each.
 import { describe, expect, it } from 'vitest';
-import { initials, personLook, PERSON_COLORS, PERSON_SHAPES } from '../src/ui/people';
+import { firstName, initials, personLook, PERSON_COLORS, PERSON_SHAPES } from '../src/ui/people';
 
 const ids = Array.from({ length: 400 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
 
@@ -31,6 +31,18 @@ describe('person look', () => {
     const look = personLook(ids[3]!, '  Ryder Wishart ');
     expect(look).toMatchObject({ name: 'Ryder Wishart', anonymous: false, initials: 'Ry', shape: 'circle' });
     expect(look.color).toBe(personLook(ids[3]!).color);
+  });
+
+  it('takes the first word of a name, at any space', () => {
+    expect(firstName('Sarah Kim')).toBe('Sarah');
+    expect(firstName('Deng Garang')).toBe('Deng');
+    expect(firstName('You')).toBe('You');
+    expect(firstName('  Tom   Lee ')).toBe('Tom');
+    expect(firstName('Tom\tLee')).toBe('Tom');
+    expect(firstName('王\u3000小明')).toBe('王');
+    // A name of only spaces has no first name: a caller that wants the name then says `|| name`.
+    expect(firstName('   ')).toBe('');
+    expect(firstName('')).toBe('');
   });
 
   it('takes initials by code point, so non-Latin names are not split mid-letter', () => {

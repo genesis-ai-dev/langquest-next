@@ -45,7 +45,7 @@ export function bookTimingLine(facts: Facts, b: Facts['books'][number]): string 
   return [
     b.chapters ? t('reference.source.chaptersTimedOf', { timed: b.timed, count: b.chapters }) : t('reference.source.chaptersTimed', { count: b.timed }),
     list(b.sources.map((s) => (s === 'generated' ? t('reference.source.timingGenerated') : s === 'fcbh' ? t('reference.source.timingFcbh') : t('reference.source.timingCorrected'))))
-  ].join(' · ');
+  ].filter(Boolean).join(' · '); // the page loads book docs only, so a chapter's timing source is often unknown: no empty part
 }
 
 /** A job's words and badge: what it is for, where it stands, and the progress bar's percentage while it runs. */

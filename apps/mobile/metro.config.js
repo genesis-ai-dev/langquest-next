@@ -1,5 +1,6 @@
-// Expo's defaults, with two changes: the app's env files are not bundled, and
-// modules are required where they are first used (inline requires).
+// Expo's defaults, with these changes: the app's env files are not bundled,
+// modules are required where they are first used (inline requires), and a web
+// export numbers its modules by their paths (at the end).
 //
 // `npm start` and `npm run ios` decrypt the committed dotenvx files into
 // process.env and turn off Expo's own .env loading (EXPO_NO_DOTENV=1). In a
@@ -37,10 +38,12 @@ config.watcher = {
 };
 config.resolver.assetExts.push('wasm');
 // In development the browser fetches the other languages' words from here,
-// with nearby sync's merged in; an export copies them beside the page
-// (src/i18n/catalogs.web.ts, scripts/export-web.mjs).
+// with nearby sync's merged in, section by section (scripts/mergeWords.cjs);
+// an export copies them beside the page (src/i18n/catalogs.web.ts,
+// scripts/export-web.mjs).
 const path = require('node:path');
 const fs = require('node:fs');
+const { mergeWords } = require('./scripts/mergeWords.cjs');
 config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
   res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
@@ -50,7 +53,7 @@ config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
     if (fs.existsSync(file)) {
       const words = JSON.parse(fs.readFileSync(file, 'utf8'));
       const nearby = path.join(__dirname, 'src/nearby/i18n', `${catalog[1]}.json`);
-      if (fs.existsSync(nearby)) Object.assign(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
+      if (fs.existsSync(nearby)) mergeWords(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify(words));
       return;
@@ -70,6 +73,13 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === 'react-freeze') return { type: 'sourceFile', filePath: FREEZE };
   return (resolveBefore ?? context.resolveRequest)(context, moduleName, platform);
 };
+
+// A web export numbers its modules by their paths, so a file of it changes
+// only when what is in it does (scripts/lastingModules.cjs).
+if (process.env.WEB_EXPORT === '1') {
+  const { moduleIds } = require('./scripts/lastingModules.cjs');
+  config.serializer.createModuleIdFactory = () => moduleIds(path.resolve(__dirname, '../..'));
+}
 
 // A build of its own cache: Expo writes EXPO_PUBLIC_* values into each file
 // as Metro transforms it, and Metro's cache does not know a value changed,

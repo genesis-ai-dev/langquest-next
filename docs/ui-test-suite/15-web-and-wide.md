@@ -161,19 +161,9 @@ Expected:
   there.
 - Alpha's report has the crumb "Reports".
 
-### WEB-009 Sync's tiles in one row on a wide window
-Roles: TRANS · Priority: P2 · Platforms: Web (390 px and 1280 px) · Run: Auto
-
-Preconditions: None.
-
-Steps:
-1. Open "Me", "Sync and offline", then "Details", at each width.
-
-Expected:
-- Phone width: the four tiles sit two by two.
-- Desktop: one row of four.
-- The labels "waiting to upload", "refused by the server", "latest
-  confirmed" and "local checkpoint" are not cut off.
+### WEB-009 Sync's tiles in one row on a wide window (retired)
+Retired 2026-12-10: Sync and offline has no "Details", and so no tiles
+(docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
 
 ### WEB-010 Where the tabs show
 Roles: TRANS · Priority: P1 · Platforms: Web (390 px and 1280 px), iOS, iPad · Run: Auto
@@ -181,8 +171,8 @@ Roles: TRANS · Priority: P1 · Platforms: Web (390 px and 1280 px), iOS, iPad �
 Preconditions: None.
 
 Steps:
-1. At each width, open: P-NEEDS's record; its Version 1; "Me", "More
-   settings"; Back, then "Sync and offline"; "Edit Profile"; the recording
+1. At each width, open: P-NEEDS's record; its Version 1; "Me", then "Sync
+   and offline"; Back, then the account card ("Edit Account"); the recording
    workspace for P-NEW; "Sign out".
 
 Expected:
@@ -190,7 +180,7 @@ Expected:
 | Screen | Phone | Tablet and desktop |
 | --- | --- | --- |
 | Passage record, Version | no tabs | tabs |
-| More settings, Sync and offline, Edit Profile | no tabs | tabs |
+| Sync and offline, Edit Account | no tabs | tabs |
 | Recording workspace | no tabs | no tabs |
 | Sign out | no tabs | no tabs |
 
@@ -353,6 +343,8 @@ Steps:
 2. TRANS: open the Map tab. Reload.
 3. ADMIN at 1280 px: open Reports, then "Pace". Reload.
 4. Signed out: open `/settings` directly, then sign in as TRANS.
+5. TRANS: on "Me", open "Sync and offline". Reload on a slow line, and open
+   the Map tab before the app has synced.
 
 Expected:
 - Step 1: the app reopens on "Me" (the section), not Sync and offline.
@@ -360,6 +352,8 @@ Expected:
 - Step 2: LANG-A's map. Address `/map/language`.
 - Step 3: Reports, on "Overview".
 - Step 4: "Sign In" first; after signing in, "Me".
+- Step 5: LANG-A's map stays open once the app has synced; the address it
+  was reloaded at no longer wins (LAN-452). Address `/map/language`.
 
 ### WEB-019 A refresh never opens a section the person may not open
 Roles: TRANS, VIEW, NOORG · Priority: P1 · Platforms: Web · Run: Auto
@@ -394,13 +388,13 @@ Roles: TRANS · Priority: P2 · Platforms: Web · Run: Auto
 Preconditions: None.
 
 Steps:
-1. Open My Work, P-NEEDS, Me, Sync and offline, More settings, and Switch
+1. Open My Work, P-NEEDS, Me, Sync and offline, Edit Account, and Switch
    Organization. Read the browser tab's title each time.
 2. Sign out and read it on Sign In.
 
 Expected:
 - "My Work · LangQuest", "Passage Record · LangQuest", "Me · LangQuest",
-  "Sync and offline · LangQuest", "More settings · LangQuest",
+  "Sync and offline · LangQuest", "Edit Account · LangQuest",
   "Switch Org · LangQuest", "Sign In · LangQuest".
 - The title follows the app's language (in Spanish, the screen's Spanish
   name, then "· LangQuest").
@@ -417,11 +411,11 @@ Roles: TRANS · Priority: P1 · Platforms: Web · Run: Auto
 Preconditions: None.
 
 Steps:
-1. Open "Me", "More settings".
+1. Open "Me".
 
 Expected:
-- No "Notifications" row. "Switch Organization" is the first row after the
-  profile card.
+- No "Notifications" row. The card after the account card ends with
+  "Language", and "Switch Organization" follows on its own card.
 - The Inbox still works from My Work's bell.
 - The browser never asks for notification permission.
 

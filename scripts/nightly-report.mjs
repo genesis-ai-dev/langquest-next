@@ -17,8 +17,10 @@
 //                         the web UI suite: an issue per failing test, or one
 //                         for the run when it broke as a whole (no report, or
 //                         more than MANY tests failing, which is one cause)
-//   job --name <job> --status <job.status> --sha <sha> --url <run>
-//                         any other nightly job (fleet, mutation)
+//   job --name <job> --status <job.status> --sha <sha> --url <run> [--detail-file <file>]
+//                         any other nightly job (fleet, mutation); the file's
+//                         text, when there is one, goes on the line and in a
+//                         failure's issue (the mutation scores)
 //
 // Add --dry-run to print what would be filed without calling Linear.
 // LINEAR_API_KEY is required otherwise; missing, the script fails.
@@ -30,7 +32,7 @@
 // decisions.md 209). The line is written whether Linear answered or not.
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { TEAM_KEY } from './linear-sync.mjs';
+import { linearGql, TEAM_KEY } from './linear-client.mjs';
 
 export const PREFIX = 'Nightly: ';
 /** More failing tests than this in one run is one cause (the stack down), filed once. */
@@ -140,9 +142,10 @@ export function uiOutcomes(report, status, sha, url) {
 }
 
 /** A nightly job other than the UI suite, by its status. */
-export function jobOutcomes(name, status, url) {
+export function jobOutcomes(name, status, url, detail = '') {
   const passed = status === 'success';
-  return [{ key: jobKey(name), passed, body: passed ? undefined : `The ${name} job ${ended(status)} in the nightly run: ${url}\n\nIts log says why.` }];
+  const said = detail ? `\n\n${detail}` : '';
+  return [{ key: jobKey(name), passed, body: passed ? undefined : `The ${name} job ${ended(status)} in the nightly run: ${url}${said}\n\nIts log says why.` }];
 }
 
 const isOpen = (issue) => !['completed', 'canceled'].includes(issue.stateType);
@@ -207,22 +210,25 @@ export function issuesOf(issues, outcomes, created = new Map()) {
 // --- The line on the run -------------------------------------------------------
 
 /** Each suite's name on its line, by the reporter's command or job name. */
-export const SUITES = { ui: 'Web UI suite', 'nightly-fleet': 'Fleet simulation', 'nightly-mutation': 'Mutation tests on core' };
+export const SUITES = { ui: 'Web UI suite', 'nightly-fleet': 'Fleet simulation', 'nightly-mutation': 'Mutation tests on core and sync' };
 
 /**
  * The line a nightly suite leaves on its run for the ops dashboard
  * (apps/admin/src/sources/nightly.ts `parseLine` reads it back). Its first
  * line is one of "Broke: <why>", "<passed> of <ran> passed", "Passed" or
- * "Failed"; each line after it is a Linear issue, "<id>" or "<id> <url>".
- * `night` is { ran, passed, ok, broke, issues: [{ id, url }] }: ran and
- * passed are counts, or null for a job that has none; ok says whether a
- * job without counts passed.
+ * "Failed"; then, when the suite has more to say than that (the mutation
+ * scores), "Detail: <text>"; each line after it is a Linear issue, "<id>" or
+ * "<id> <url>". `night` is { ran, passed, ok, broke, detail, issues: [{ id,
+ * url }] }: ran and passed are counts, or null for a job that has none; ok
+ * says whether a job without counts passed.
  */
 export function nightLine(night) {
-  const head = night.broke ? `Broke: ${night.broke.replace(/\s+/g, ' ').trim().slice(0, 300)}`
+  const oneLine = (text, max) => text.replace(/\s+/g, ' ').trim().slice(0, max);
+  const head = night.broke ? `Broke: ${oneLine(night.broke, 300)}`
     : night.ran !== null && night.ran !== undefined ? `${night.passed} of ${night.ran} passed`
       : night.ok ? 'Passed' : 'Failed';
-  return [head, ...(night.issues ?? []).map((i) => (i.url ? `${i.id} ${i.url}` : i.id))].join('\n');
+  const detail = night.detail ? oneLine(night.detail, 600) : '';
+  return [head, ...(detail ? [`Detail: ${detail}`] : []), ...(night.issues ?? []).map((i) => (i.url ? `${i.id} ${i.url}` : i.id))].join('\n');
 }
 
 /** A workflow command's text, escaped as GitHub reads it (a property also escapes `:` and `,`). */
@@ -235,16 +241,7 @@ export const nightNotice = (suite, night) => `::notice title=${escapeProperty(`$
 // --- Linear -----------------------------------------------------------------
 
 export function linearApi(key, fetchImpl = fetch) {
-  async function gql(query, variables) {
-    const res = await fetchImpl('https://api.linear.app/graphql', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: key },
-      body: JSON.stringify({ query, variables })
-    });
-    const json = await res.json();
-    if (!res.ok || json.errors) throw new Error(`Linear: ${JSON.stringify(json.errors ?? res.status)}`);
-    return json.data;
-  }
+  const gql = linearGql(key, fetchImpl);
   let teamId;
   return {
     async issues() {
@@ -319,7 +316,7 @@ async function main() {
   const opt = flags(rest);
   const { status, sha, url } = opt;
   if (!['ui', 'job'].includes(command) || !status || !sha || !url || (command === 'job' && !opt.name)) {
-    console.error('usage: nightly-report.mjs ui|job [--name <job>] --status <job.status> --sha <sha> --url <run> [--report <file>] [--dry-run]');
+    console.error('usage: nightly-report.mjs ui|job [--name <job>] --status <job.status> --sha <sha> --url <run> [--report <file>] [--detail-file <file>] [--dry-run]');
     process.exit(2);
   }
   let outcomes;
@@ -331,8 +328,10 @@ async function main() {
     outcomes = uiOutcomes(report, status, sha, url);
     night = { ran: tests?.length ?? null, passed: tests?.filter((t) => t.passed).length ?? null, broke: uiBroke(tests, status) };
   } else {
-    outcomes = jobOutcomes(opt.name, status, url);
-    night = { ran: null, passed: null, ok: status === 'success', broke: ['success', 'failure'].includes(status) ? null : `The job ${ended(status)}.` };
+    const file = opt['detail-file'];
+    const detail = typeof file === 'string' && existsSync(file) ? readFileSync(file, 'utf8').trim() : '';
+    outcomes = jobOutcomes(opt.name, status, url, detail);
+    night = { ran: null, passed: null, ok: status === 'success', broke: ['success', 'failure'].includes(status) ? null : `The job ${ended(status)}.`, detail };
   }
   // Linear first, for the issues' ids; the line on the run is written whatever Linear says.
   let issues = [];

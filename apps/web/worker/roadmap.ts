@@ -1,5 +1,8 @@
 import { UI_LANGUAGES, type UiLanguage } from '@langquest-next/core';
+import { serviceClient, type Env } from './env';
+import { pageLanguage } from './i18n/pages';
 import { roadmapItems, roadmapPage, UUID } from './roadmapPage';
+import { textUpTo } from './requestBody';
 
 /**
  * The public roadmap's three addresses (roadmapPage.ts, docs/roadmap.md): the page, an item's picture, and
@@ -29,11 +32,11 @@ export interface RoadmapSend {
   language: UiLanguage;
 }
 
-export const WORDS_MAX = 2000;
+const WORDS_MAX = 2000;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const LANGUAGES = new Set<string>(UI_LANGUAGES.map((l) => l.code));
 /** The longest body a send may have: the words, an email and a little JSON. */
-export const BODY_MAX = 12_000;
+const BODY_MAX = 12_000;
 
 /** What the page sent, checked: a send, `trap` when the hidden field was filled, or null. */
 export function parseSend(input: unknown): RoadmapSend | 'trap' | null {
@@ -87,8 +90,8 @@ export async function handleRoadmap(request: Request, deps: RoadmapDeps): Promis
   if (url.pathname === '/roadmap/send') {
     if (request.method !== 'POST') return plain(405);
     if (!(request.headers.get('content-type') ?? '').startsWith('application/json')) return plain(415);
-    const text = await request.text();
-    if (text.length > BODY_MAX) return plain(413);
+    const text = await textUpTo(request, BODY_MAX);
+    if (text === null) return plain(413);
     let body: unknown;
     try { body = JSON.parse(text); } catch { return plain(400); }
     const send = parseSend(body);
@@ -101,4 +104,29 @@ export async function handleRoadmap(request: Request, deps: RoadmapDeps): Promis
   }
   if (url.pathname.startsWith('/roadmap/')) return plain(404);
   return null;
+}
+
+/** The roadmap's reads and sends with the service role, and the per-address limit (index.ts). */
+export function roadmapDeps(env: Env): RoadmapDeps {
+  return {
+    list: async () => {
+      const { data, error } = await serviceClient(env).rpc('ops_roadmap_list');
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    picture: async (id) => {
+      const { data, error } = await serviceClient(env).rpc('ops_roadmap_picture', { p_id: id });
+      if (error) throw new Error(error.message);
+      return typeof data === 'string' ? data : null;
+    },
+    send: async (row) => {
+      const { data, error } = await serviceClient(env).rpc('ops_roadmap_send', {
+        p_item: row.item, p_importance: row.importance, p_words: row.words, p_email: row.email, p_language: row.language
+      });
+      if (error) throw new Error(error.message);
+      return String(data);
+    },
+    allowed: async (req) => !env.ROADMAP_RATE_LIMIT || (await env.ROADMAP_RATE_LIMIT.limit({ key: req.headers.get('cf-connecting-ip') ?? 'unknown' })).success,
+    language: pageLanguage
+  };
 }

@@ -93,8 +93,7 @@ function rowFor(key, ud) {
  * 'merged' (a fix merged, the line waits for its check), 'stuck' (still there
  * after that check), 'open' (a fix waits on its merge), 'issue' (a Linear issue,
  * no fix yet), 'noise' (the watch found nothing to fix), 'person' (a person acts
- * on the page), 'unreadable' (a "Could not read" kind: the watch files no issue
- * for it) or 'none' (no Linear issue yet). The line is on the page, so the
+ * on the page) or 'none' (no Linear issue yet). The line is on the page, so the
  * problem is there now: an issue Linear closed is 'closing' until the line's
  * check ran after the close (or after the fix that closed it), then 'back', the
  * problem shows again (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
@@ -145,7 +144,7 @@ function lineFix(a, kinds, ud, prs, now) {
   if (open.length) return Object.assign(base, { state: 'open', pr: open[0], at: clearsAt(r, now) });
   if (issues.length) return Object.assign(base, { state: 'issue' });
   if (row && row.verdict === 'noise') return Object.assign(base, { state: 'noise' });
-  return Object.assign(base, { state: kind.person ? 'person' : kind.unread ? 'unreadable' : 'none' });
+  return Object.assign(base, { state: kind.person ? 'person' : 'none' });
 }
 
 /**
@@ -166,6 +165,28 @@ function withLiveLines(ud, lines, kinds, prs, now) {
     return Object.assign({}, r, { back: true, solution: r.issue + ' is closed in Linear, but the problem shows on this page now. Claude looks at it again at the next run of the watch (each 15 minutes) and opens ' + r.issue + ' again in Linear. To tell Claude what to do now, write below.' });
   });
   return Object.assign({}, ud, { issues, fixes });
+}
+
+/**
+ * Open issues whose problem this page does not show now: each of the issue's keys is a dashboard line's (keyKind),
+ * the part that would show it answered, and none of them is on the page. The live check decides
+ * (docs/decisions/2026-12-14-an-issue-card-says-when-its-problem-is-gone.md): the card says the problem is gone
+ * from the page and what still waits; a person or a merge closes the issue, as before. keysNow: the watch keys of
+ * every line the parts sent, also the ones an admin resolved (they are still there).
+ */
+function goneIssues(ud, keysNow, answered, kinds) {
+  const out = new Set();
+  for (const r of (ud && ud.issues) || []) {
+    const keys = r.keys || [];
+    if (!r.issue || r.closedAt || !keys.length) continue;
+    if (keys.every((key) => { const k = keyKind(key, kinds); return Boolean(k) && answered(k.part) && !keysNow.has(key); })) out.add(r.issue);
+  }
+  return out;
+}
+/** The User issues part's answer with each issue of gone marked gone (goneIssues). The answer itself is not changed. */
+function withGoneIssues(ud, gone) {
+  if (!ud || !ud.issues || !gone || !gone.size) return ud;
+  return Object.assign({}, ud, { issues: ud.issues.map((r) => (gone.has(r.issue) ? Object.assign({}, r, { gone: true }) : r)) });
 }
 
 /** The part and words for a watch key the dashboard names, or null for one it does not (a phone's own kind). */
@@ -207,18 +228,27 @@ let fixData = null;
 function userIssuesData() { return results.userissues && results.userissues.state === 'ok' ? results.userissues.data : null; }
 const fixPrList = () => (fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : []);
 function fixOf(a) { return lineFix(a, KINDS, userIssuesData(), fixPrList(), Date.now()); }
+/** A line that says the page could not ask a provider (alertKinds.ts AlertKind.unread): it has no Linear issue and no fix. */
+function unreadLine(a) { return !!(a && a.key && KINDS[a.key] && KINDS[a.key].unread); }
 /** Every line on the page now, each with its part. */
 function pageLines() { return PARTS.flatMap((p) => ((results[p] && results[p].alerts) || []).map((a) => Object.assign({ part: p }, a))); }
-/** The User issues part as the live check says it now (withLiveLines), and which issues were back when it was last drawn. */
+/**
+ * The User issues part as the live check says it now: closed issues whose line shows again (withLiveLines), open
+ * issues whose problem the page no longer shows (goneIssues), and which issues were so when it was last drawn.
+ */
 let backDrawn = '';
 function liveIssues(ud) {
-  const live = withLiveLines(ud, pageLines(), KINDS, fixPrList(), Date.now());
+  const live = liveOf(ud);
   backDrawn = backIds(live);
   return live;
 }
-const backIds = (ud) => ((ud && ud.issues) || []).filter((r) => r.back).map((r) => r.issue).join(' ');
-/** Whether a line that came in changed which closed issues show again (show() then draws User issues again). */
-const backChanged = () => !!userIssuesData() && backIds(withLiveLines(userIssuesData(), pageLines(), KINDS, fixPrList(), Date.now())) !== backDrawn;
+/** Every line's watch key as its part sent it, with the lines an admin resolved (pageResolve.ts RAW). */
+const keysSent = () => new Set(PARTS.flatMap((p) => ((RAW[p] && RAW[p].alerts) || []).map(watchKeyOf)));
+const partAnswered = (part) => Boolean(results[part]) && results[part].state === 'ok';
+const liveOf = (ud) => withGoneIssues(withLiveLines(ud, pageLines(), KINDS, fixPrList(), Date.now()), goneIssues(ud, keysSent(), partAnswered, KINDS));
+const backIds = (ud) => ((ud && ud.issues) || []).filter((r) => r.back || r.gone).map((r) => r.issue + (r.gone ? ':gone' : '')).join(' ');
+/** Whether a line that came in changed which closed issues show again, or which open ones are gone (show() then draws User issues again). */
+const backChanged = () => !!userIssuesData() && backIds(liveOf(userIssuesData())) !== backDrawn;
 
 /** A time in the viewer's clock: "9:35 PM today", "4:35 AM tomorrow", or the date. */
 function clock(ms) {
@@ -268,10 +298,8 @@ const onPhones = (f) => f.phones ? ' on phones that update' : '';
 /** A line's state in one row: what to read first is the picture and its few words. */
 function fixHtml(a, compact) {
   // "Could not read" is about the page's own call; "user issues open" counts Linear issues itself.
-  if (!a || !a.key || a.key === 'unreadable' || a.key === 'user-issues-open' || a.key === 'user-issues-waiting') return '';
+  if (!a || !a.key || unreadLine(a) || a.key === 'user-issues-open' || a.key === 'user-issues-waiting') return '';
   const f = fixOf(a);
-  // A "Could not read" kind with no Linear issue (a job's object that did not answer) has no way to a fix either.
-  if (f.state === 'unreadable') return '';
   // A line with several issues lists each issue's own fix under its first row (not when compact).
   const each = f.each && !compact
     ? '<span class="each">' + f.each.map((e) => '<span>' + icon(e.state) + linearChip(e) + '<span>' + fixSays(e, true) + '</span></span>').join('') + '</span>'

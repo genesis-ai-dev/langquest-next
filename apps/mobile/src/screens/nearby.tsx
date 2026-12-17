@@ -2,10 +2,16 @@
 // no internet, each under its own heading: With teammates, phones near each other bring each other
 // up to date, events and recordings both ways; A new person, shown on Let someone in's terms, gets
 // the app and joins the team from this phone. Opened from Sync while the organization has it on;
-// labelled experimental (section 5.10). The radios
-// run only while this screen is open and on screen (useNearby, `radiosMayRun`); nothing here asks
-// the phone for anything until a button is pressed. A phone that wears a cover waits for a press,
-// and its own words stay in src/disguise/i18n behind NearbyCoverNotes (decision 171 as amended).
+// labelled experimental (section 5.10). At its top is its one switch, Share nearby, which shares by
+// itself on any screen while LangQuest is open and there is no internet
+// (docs/decisions/2026-12-08-share-nearby-is-one-switch.md), and under it the cards that wait on the
+// person: recordings only a faster connection can carry, a teammate the switch stops taking, each
+// with a button that shares at full speed with them until up to date (shareRun.ts). Connect is on
+// "A teammate may be nearby". The screen is only a view of the one sharing room (useNearby,
+// useNearbyWhileOpen): opening it changes nothing, and leaving it cuts nothing. Nothing here asks the
+// phone for anything until a button is pressed. A phone that wears a cover has no switch and waits
+// for a press, and its own words stay in src/disguise/i18n behind NearbyCoverNotes (decision 171 as
+// amended).
 // Joining without internet (14.1) adds Let someone in, from here, and the new phone's progress
 // screen, a guest screen from Scan a code; both are app only, Android only for now, and labelled
 // experimental. Get the install file (14.4), from here and from Let someone in, is the job done
@@ -14,40 +20,34 @@
 // says it is not in this build. On an iPhone (section 7's phase 5) the joining and install file
 // hooks are their plain stubs, so A new person never shows, and words that would name Android or
 // the install file come from `phoneWords`. Loads the first time it is opened (lazyScreens.tsx).
+import { languageName } from '@langquest-next/core';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { LetInCode } from '../nearby/LetInCode';
 import { NearbyIntro } from '../nearby/NearbyIntro';
+import { LetInCode } from '../nearby/LetInCode';
 import { GetInstallFileScreen } from '../nearby/GetInstallFileScreen';
 import { GiveAppScreen } from '../nearby/GiveAppScreen';
-import { ChosenPicture } from '../auth/patternPad';
-import { apkStep, installFileRow, joinRows, letInVersionsWords, type ApkStep } from '../nearby/carriedApkModel';
+import { apkStep, letInVersionsWords } from '../nearby/carriedApkModel';
 import { joinGuideFilesLine, joinName, type JoinEnd, type NotEmptyWhy } from '../nearby/joinOfflineModel';
-import { codeLeft, letInBooks, letInGuideFilesLine, type LetInCopyReady, type LetInEnd, type LetInStage, type LetInWhyNot } from '../nearby/letInModel';
+import { codeLeft, letInBooks, letInGuideFilesLine, letInReady, type LetInCopyReady, type LetInEnd, type LetInWhyNot } from '../nearby/letInModel';
 import { useJoinOffline } from '../nearby/useJoinOffline';
 import { useCarriedApk } from '../nearby/useCarriedApk';
-import { useLetIn, useLetInOffered } from '../nearby/useLetIn';
+import { useLetIn } from '../nearby/useLetIn';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { teammateSub } from '../nearby/carryWords';
-import { useNearby } from '../nearby/useNearby';
-import type { NearbyActions, NearbySessionLine, NearbyTeammate, NearbyView } from '../nearby/nearbyRunModel';
-import type { ReadyToCarry } from '../nearby/readyToCarryModel';
-import {
-  connectHelp, endedWords, linesShown, PERMISSION_WORDS, phoneWords, RADIO_WORDS, stageOf, STOP_WORDS, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS,
-  type NearbyStage
-} from '../nearby/shareNearbyModel';
+import { useNearby, useQuietUntil } from '../nearby/useNearby';
+import type { NearbyActions, NearbyView } from '../nearby/nearbyRunModel';
+import { PERMISSION_WORDS, phoneWords, stageOf, type NearbyStage } from '../nearby/shareNearbyModel';
 import type { Ctx } from '../shell/ctx';
 import { LetInCoverNote } from '../shell/LetInCoverNote';
-import { NearbyCoverNotes } from '../shell/NearbyCoverNotes';
 import { contractsFor } from '../shell/screenContracts';
-import { Banner, Card, Field, GhostBtn, Group, Header, Ico, LinkBtn, MovingBar, PrimaryBtn, ProgressBar, Row, Screen, SectionLabel, Sheet, SmallBtn, type IconName } from '../ui/kit';
-import { personLook } from '../ui/people';
+import { Banner, Card, Field, GhostBtn, Group, Header, Ico, LinkBtn, PrimaryBtn, Row, Screen, SectionLabel, type IconName } from '../ui/kit';
 import { usePerson } from '../ui/usePerson';
-import { PersonAvatar } from '../ui/UserChip';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space, TINT } from '../ui/theme';
+import { CameAcross, Cards, CarryCard, Job, JoinRows, ShareUnderWay, StageCard, Teammates, Warnings } from '../nearby/shareParts';
+import { Copying, TwoPictures, Waiting, WorkSetChoice } from '../nearby/letInParts';
 // The words these screens show (the web loads them only here, src/nearby/nearbyWords.web.ts).
 import '../nearby/nearbyWords';
 
@@ -59,96 +59,37 @@ export function ShareNearby(ctx: Ctx) {
   const who = (profileId: string | null) => (profileId ? ctx.name(profileId) : t('nearby.aTeammate'));
   const main = mainAction(stage, view, actions);
   const apk = useCarriedApk();
+  // Until when this phone shares with each teammate while LangQuest is open, offline where that runs (15.8).
+  const quiet = useQuietUntil(ctx, view.whyNot === null);
   return (
     <Screen header={<Header title={t('screens.share_nearby')} onBack={ctx.back} />}
       footer={main ? <PrimaryBtn label={main.label} icon={main.icon} help={main.help} onPress={main.onPress} /> : undefined}>
-      <NearbyIntro icon="swap" text={t('nearby.intro')} />
-      <Job label={t('nearby.withTeammates')} line={t('nearby.withTeammatesLine')} />
+      {/* Experimental beside the heading, not on the switch (2026-12-04). */}
+      <Job label={t('nearby.withTeammates')} line={t('nearby.withTeammatesLine')} badge={t('nearby.experimental')} />
+      {/* The one switch, where read and the phone wears no cover, whose sharing waits for a press each time (decision 231). */}
+      {view.whyNot === null && view.switchOn !== null ? (
+        <Group>
+          <Row label={t('nearby.switch.row')} sub={t('nearby.switch.sub')} help={t('nearby.switch.help')} role="switch" checked={view.switchOn}
+            onPress={() => { void actions.setSwitch(!view.switchOn); }} last testID="nearby-switch" />
+        </Group>
+      ) : null}
+      {view.switchOn ? <ShareUnderWay view={view} actions={actions} who={who} /> : null}
+      {view.switchOn ? <Cards cards={view.cards} actions={actions} who={who} /> : null}
       <StageCard stage={stage} view={view} actions={actions} who={who} />
       <Warnings ctx={ctx} view={view} />
-      <Teammates view={view} actions={actions} who={who} look={look} />
+      <Teammates view={view} actions={actions} who={who} look={look} quiet={quiet} keeps={view.switchOn ? view.cards : []} />
       <CameAcross sessions={view.sessions} who={who} />
       {view.whyNot === null ? <CarryCard carry={view.carry} holding={view.holding} who={who} /> : null}
-      <Group>
-        <Row icon="layers" label={t('nearby.hold')} help={t('nearby.holdHelp')} role="switch" checked={view.hold}
-          onPress={() => { void actions.setHold(!view.hold); }} last={view.whileOpen === null} />
-        {/* Where the organization has it, and never on a phone that wears a cover (docs/nearby-sync-plan.md 15.6). */}
-        {view.whileOpen !== null ? (
-          <Row icon="swap" label={t('nearby.whileOpen')} help={t('nearby.whileOpenHelp')} role="switch" checked={view.whileOpen}
-            onPress={() => { void actions.setWhileOpen(!view.whileOpen); }} last />
-        ) : null}
-      </Group>
       <JoinRows ctx={ctx} needed={apk.needed} apkOld={apk.stale && ctx.language.online === true} apkNewer={apk.behind && ctx.language.online === true}
         apkStep={apkStep({ needed: apk.needed, opened: apk.opened, kept: apk.kept, canGive: apk.canGive, right: apk.right })} />
     </Screen>
   );
 }
 
-/** One of Share nearby's two jobs: its heading, and a line saying what it is for. */
-function Job(props: { label: string; line: string }) {
-  return (
-    <View style={{ gap: space.xs }}>
-      <SectionLabel label={props.label} />
-      <Text style={[txt.smMuted, { paddingHorizontal: space.xs }]}>{props.line}</Text>
-    </View>
-  );
-}
-
 /**
- * A new person: joining without internet's rows under their heading, for a person holding a
- * pass for this language while the organization has joining on (docs/nearby-sync-plan.md 14.1, 3;
- * 14.4); hidden otherwise (`joinRows`). They are three steps at three moments, numbered: Download
- * the install file before going offline; Give the app, with the new person; Let someone in, once
- * their app is installed. Offline with the file in hand, the first is no step, since it cannot be
- * done then: a line says the file is ready to give, and the other two are numbered from 1
- * (`installFileRow`, Carl, 2026-11-24). While online, an install file got for an older version says so above
- * them (14.4), and so does a kept copy older than the Worker's file (`keptOutdated`,
- * docs/decisions/2026-11-19-carried-build-refreshed-daily.md, amended 2026-11-25). A run-out
- * pass keeps Let someone in, disabled, saying the phone needs the server again; the row keeps its
- * onPress so help mode can explain it.
+ * The one main thing to do now, as a 56 pt button: Continue to the phone's question, Open settings, or Look again. Off,
+ * the switch at the top is the choice, so none.
  */
-function JoinRows(props: { ctx: Ctx; needed: string | null; apkOld: boolean; apkNewer: boolean; apkStep: ApkStep | null }) {
-  const whyNot = useLetInOffered(props.ctx);
-  const rows = joinRows(whyNot, props.needed);
-  if (rows.letIn === null) return null;
-  const file = installFileRow({ shown: rows.installFile, step: props.apkStep, online: props.ctx.language.online });
-  // Steps at different moments, so they are numbered where more than one shows; one row alone is
-  // not. A file already in hand offline is said, not numbered, and the rest count from 1.
-  const before = file === 'step' ? 1 : 0;
-  const step = (n: number, label: string) => (file !== null ? t('nearby.step', { n: n + before, label }) : label);
-  return (
-    <>
-      <Job label={t('nearby.newPerson')} line={t('nearby.newPersonLine')} />
-      {props.apkOld || props.apkNewer ? (
-        <Card>
-          <View style={styles.line}>
-            <Ico name="warning" size={20} color={TINT.amberText} />
-            {/* A kept copy older than the Worker's file may lack fixes the newcomer needs (keptOutdated, Carl 2026-11-19, 2026-11-25). */}
-            <Text style={[txt.sm, { flex: 1 }]}>{t(props.apkOld ? 'nearby.installFile.old' : 'nearby.installFile.newer')}</Text>
-          </View>
-        </Card>
-      ) : null}
-      <Group>
-        {file === 'step' ? (
-          <Row icon="download" label={step(0, t('screens.get_install_file'))} sub={t('nearby.installFile.rowSub')}
-            help={t('nearby.installFile.rowHelp')} onPress={() => props.ctx.go('get_install_file')} />
-        ) : null}
-        {/* A statement, not a step: no number and no press, as Sync's Ready for offline says it. */}
-        {file === 'ready' ? (
-          <Row icon="check" iconColor={TINT.greenText} iconBg={TINT.green} label={t('nearby.installFile.title')} sub={t('nearby.installFile.ready')} />
-        ) : null}
-        {/* Give the app (14.5): the new phone gets LangQuest over this phone's own Wi-Fi. */}
-        {file !== null ? (
-          <Row icon="send" label={step(1, t('screens.give_app'))} sub={t('nearby.give.rowSub')} help={t('nearby.give.rowHelp')} onPress={() => props.ctx.go('give_app')} />
-        ) : null}
-        <Row icon="people" label={step(2, t('screens.let_someone_in'))} sub={rows.letIn === 'expired' ? t('nearby.letIn.why.expired') : t('nearby.letIn.rowSub')}
-          help={t('nearby.letIn.rowHelp')} disabled={rows.letIn !== 'ready'} onPress={() => { if (rows.letIn === 'ready') props.ctx.go('let_someone_in'); }} last />
-      </Group>
-    </>
-  );
-}
-
-/** The one main thing to do now, as a 56 pt button: Continue to the phone's question, Open settings, or Look again. */
 function mainAction(stage: NearbyStage, view: NearbyView, actions: NearbyActions): { label: string; icon: IconName; help: string; onPress: () => void } | null {
   if (stage.t === 'permission') return { label: t('nearby.permission.allow'), icon: 'arrowR', help: t(phoneWords(view).allowHelp), onPress: () => { void actions.askPermissions(); } };
   if (stage.t === 'settings') return { label: t('nearby.permission.openSettings'), icon: 'settings', help: t('nearby.permission.openSettingsHelp'), onPress: () => { void actions.openSettings(); } };
@@ -156,228 +97,8 @@ function mainAction(stage: NearbyStage, view: NearbyView, actions: NearbyActions
   return null;
 }
 
-/** What stands between the person and their teammates now, or how sharing goes. */
-function StageCard(props: { stage: NearbyStage; view: NearbyView; actions: NearbyActions; who: (p: string | null) => string }) {
-  const { stage, view } = props;
-  switch (stage.t) {
-    case 'unavailable':
-      return (
-        <Card>
-          <View style={styles.line} accessible accessibilityLabel={t(WHY_NOT_WORDS[stage.why])}>
-            {stage.why === 'loading' ? <ActivityIndicator color={C.primary} /> : <Ico name="info" size={22} color={C.muted} />}
-            <Text style={[txt.body, { flex: 1 }]}>{t(WHY_NOT_WORDS[stage.why])}</Text>
-          </View>
-        </Card>
-      );
-    case 'cover': {
-      const general = stage.stopped ? STOP_WORDS[stage.stopped] : null;
-      return <NearbyCoverNotes view={view} actions={props.actions} stopLine={general ? t(general) : null} />;
-    }
-    case 'radios':
-      return (
-        <Card>
-          <Text style={[txt.body, { fontWeight: '700' }]}>{t('nearby.radios.title')}</Text>
-          {stage.off.map((r) => (
-            <View key={r} style={styles.line}>
-              <Ico name="warning" size={20} color={TINT.amberText} />
-              <Text style={[txt.body, { flex: 1 }]}>{t(RADIO_WORDS[r])}</Text>
-            </View>
-          ))}
-        </Card>
-      );
-    case 'permission':
-      return <Banner icon="info" title={t(PERMISSION_WORDS[stage.reason])} />;
-    case 'settings':
-      return <Banner icon="lock" tone="amber" title={t(phoneWords(view).settings)} />;
-    case 'stopped': {
-      const words = STOP_WORDS[stage.why];
-      return (
-        <Card>
-          {words ? <Text style={[txt.body, { fontWeight: '700' }]}>{t(words)}</Text> : null}
-          <Text style={txt.smMuted}>{t('nearby.stopped.lookAgainLine')}</Text>
-        </Card>
-      );
-    }
-    case 'running': {
-      const current = view.current;
-      const sharingWith = current ? view.teammates.find((m) => m.tag === current.tag)?.profileId ?? null : null;
-      return (
-        <Card>
-          {stage.level ? <Banner icon="check" tone="green" title={t('nearby.upToDate')} body={t('nearby.upToDateLine')} /> : null}
-          {current ? (
-            <View style={{ gap: space.xs }}>
-              <View style={styles.line}>
-                <ActivityIndicator color={C.primary} />
-                <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{t('nearby.sharingWith', { name: props.who(sharingWith) })}</Text>
-              </View>
-              <Counts eventsIn={current.eventsIn} eventsOut={current.eventsOut} filesIn={current.filesIn} filesOut={current.filesOut} guideFilesIn={current.guideFilesIn} />
-            </View>
-          ) : stage.level ? null : (
-            <View style={styles.line}>
-              <ActivityIndicator color={C.primary} />
-              <Text style={[txt.body, { flex: 1 }]}>{t('nearby.looking')}</Text>
-            </View>
-          )}
-          {view.findError ? <Text style={[txt.sm, { color: TINT.amberText }]}>{t('nearby.findError', { code: view.findError })}</Text> : null}
-        </Card>
-      );
-    }
-    case 'starting':
-      return (
-        <Card>
-          <View style={styles.line}>
-            <ActivityIndicator color={C.primary} />
-            <Text style={[txt.body, { flex: 1 }]}>{t('nearby.starting')}</Text>
-          </View>
-        </Card>
-      );
-  }
-}
-
-/**
- * Lines that hold whatever the state: this app too old to share, a clock out by minutes, a newer
- * app needed, a stamp far ahead (5.4).
- */
-function Warnings(props: { ctx: Ctx; view: NearbyView }) {
-  const { view, ctx } = props;
-  const lines = [
-    ctx.language.tooOld ? t('nearby.tooOld') : null,
-    // A person let in offline whose copy is short or lost takes one here, from the next teammate it meets (review items 6, 26).
-    view.copyNeed === 'lost' ? t('nearby.copy.lost') : view.copyNeed !== null ? t('nearby.copy.short') : null,
-    view.newerAppNeeded ? t(phoneWords(view).newerApp) : null,
-    // Another version could not read a teammate's copy: warned before the line above sends anyone for an install file.
-    view.newerAppNeeded && view.copyHeld ? t('nearby.copy.keepVersion') : null,
-    view.clockOff ? t('nearby.clockOff') : null,
-    ...view.farAhead.map((f) => t('nearby.farAhead', { name: ctx.name(f.actorId) }))
-  ].filter((l): l is string => l !== null);
-  if (lines.length === 0) return null;
-  return (
-    <Card>
-      {lines.map((l) => (
-        <View key={l} style={styles.line}>
-          <Ico name="warning" size={20} color={TINT.amberText} />
-          <Text style={[txt.sm, { flex: 1 }]}>{l}</Text>
-        </View>
-      ))}
-    </Card>
-  );
-}
-
-function Teammates(props: { view: NearbyView; actions: NearbyActions; who: (p: string | null) => string; look: ReturnType<typeof usePerson> }) {
-  const shown = teammatesShown(props.view.teammates, props.view.tapCoversAll);
-  if (shown.length === 0) return null;
-  return (
-    <>
-      <SectionLabel label={t('nearby.teammates')} />
-      <Group>
-        {shown.map((m: NearbyTeammate, i) => {
-          const name = props.who(m.profileId);
-          const state = t(TEAMMATE_WORDS[m.state]);
-          return (
-            <HelpRow key={m.tag} of="nearby.teammate">
-              <Row label={m.state === 'maybe' ? state : name} sub={m.state === 'maybe' ? undefined : state} last={i === shown.length - 1}
-                accessibilityLabel={m.state === 'maybe' ? state : `${name}, ${state}`}
-                leading={<PersonAvatar look={m.profileId ? props.look(m.profileId) : personLook(m.tag)} size={40} />}
-                right={m.state === 'maybe' ? <SmallBtn label={t('nearby.connect')} help={t(connectHelp(props.view))} onPress={() => props.actions.tap(m.tag)} /> : undefined} />
-            </HelpRow>
-          );
-        })}
-      </Group>
-    </>
-  );
-}
-
-/**
- * Changes and recordings each way, as label and number, so no language needs a plural for them;
- * and guide pictures and audio received, only when some came (5.12, Library files).
- */
-function Counts(props: { eventsIn: number; eventsOut: number; filesIn: number; filesOut: number; guideFilesIn: number }) {
-  return (
-    <View style={styles.counts}>
-      <Text style={txt.sm}>{t('nearby.came.changesIn', { n: props.eventsIn })}</Text>
-      <Text style={txt.sm}>{t('nearby.came.changesOut', { n: props.eventsOut })}</Text>
-      <Text style={txt.sm}>{t('nearby.came.filesIn', { n: props.filesIn })}</Text>
-      <Text style={txt.sm}>{t('nearby.came.filesOut', { n: props.filesOut })}</Text>
-      {props.guideFilesIn ? <Text style={txt.sm}>{t('nearby.came.guideFilesIn', { n: props.guideFilesIn })}</Text> : null}
-    </View>
-  );
-}
-
-/** What came across in each session, newest first. */
-function CameAcross(props: { sessions: readonly NearbySessionLine[]; who: (p: string | null) => string }) {
-  const lines = linesShown(props.sessions);
-  if (lines.length === 0) return null;
-  return (
-    <>
-      <SectionLabel label={t('nearby.came.title')} />
-      {lines.map((l, i) => {
-        const ended = endedWords(l.how);
-        return (
-          <Card key={`${l.tag ?? ''}-${i}`}>
-            <Text style={[txt.body, { fontWeight: '700' }]}>{props.who(l.profileId)}</Text>
-            <Counts eventsIn={l.eventsIn} eventsOut={l.eventsOut} filesIn={l.filesIn} filesOut={l.filesOut} guideFilesIn={l.guideFilesIn} />
-            {l.refused ? <Text style={txt.smMuted}>{t('nearby.came.refused', { n: l.refused })}</Text> : null}
-            {l.filesFailed ? <Text style={txt.smMuted}>{t('nearby.came.filesFailed', { n: l.filesFailed })}</Text> : null}
-            {ended ? <Text style={txt.smMuted}>{t(ended)}</Text> : null}
-            {l.noRoom ? <Text style={[txt.sm, { color: TINT.amberText }]}>{t('nearby.came.noRoom')}</Text> : null}
-            {l.guideFilesShort ? <Text style={txt.smMuted}>{t('nearby.came.guideFilesShort', { n: l.guideFilesShort })}</Text> : null}
-            {l.cutBackups ? <Text style={txt.smMuted}>{t('nearby.came.cutBackups')}</Text> : null}
-            {l.olderFromServer ? <Text style={txt.smMuted}>{t('nearby.olderFromServer')}</Text> : null}
-          </Card>
-        );
-      })}
-    </>
-  );
-}
-
-/** Ready to carry (5.8): whether this phone holds everything it knows of, what is missing and why, and each teammate. */
-function CarryCard(props: { carry: ReadyToCarry; holding: number; who: (p: string | null) => string }) {
-  const { carry, who } = props;
-  const lines: { key: string; text: string; tone?: string }[] = [];
-  if (carry.notAllRecordings) lines.push({ key: 'notAll', text: t('nearby.carry.notAll'), tone: TINT.amberText });
-  else if (carry.missing > 0) {
-    lines.push({ key: 'missing', text: t('nearby.carry.missing', { n: carry.missing }) });
-    if (carry.coming > 0) lines.push({ key: 'coming', text: t('nearby.carry.coming', { n: carry.coming }) });
-    for (const e of carry.elsewhere) {
-      lines.push(e.profileId
-        ? { key: `e-${e.profileId}`, text: t('nearby.carry.elsewhere', { name: who(e.profileId) }) }
-        : { key: 'e-unknown', text: t('nearby.carry.elsewhereUnknown', { n: e.files }) });
-    }
-  }
-  if (carry.noRoom) lines.push({ key: 'noRoom', text: t('nearby.carry.noRoom'), tone: TINT.amberText });
-  if (carry.pulledUnshared) lines.push({ key: 'pulled', text: t('nearby.carry.pulled') });
-  if (carry.olderFromServer) lines.push({ key: 'older', text: t('nearby.olderFromServer') });
-  const team = carry.teammates;
-  return (
-    <>
-      <SectionLabel label={t('nearby.carry.title')} />
-      <Card>
-        {carry.everything ? (
-          <View style={styles.line}>
-            <Ico name="check" size={20} color={TINT.greenText} />
-            <Text style={[txt.body, { flex: 1, color: TINT.greenText, fontWeight: '700' }]}>{t('nearby.carry.everything')}</Text>
-          </View>
-        ) : null}
-        {lines.map((l) => <Text key={l.key} style={[txt.sm, l.tone ? { color: l.tone } : null]}>{l.text}</Text>)}
-        {props.holding > 0 ? <Text style={txt.smMuted}>{t('nearby.carry.holding', { n: props.holding })}</Text> : null}
-      </Card>
-      {team.length > 0 ? (
-        <Group>
-          {team.map((m, i) => (
-            <HelpRow key={m.profileId} of="nearby.carryTeammate">
-              <Row label={who(m.profileId)} last={i === team.length - 1} sub={teammateSub(m)} />
-            </HelpRow>
-          ))}
-        </Group>
-      ) : null}
-    </>
-  );
-}
-
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  pictures: { flexDirection: 'row', justifyContent: 'center', gap: space.xl },
-  counts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: space.xs }
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.md }
 });
 
 // ---- Let someone in (docs/nearby-sync-plan.md 14.1, 3) ----------------------------------
@@ -423,16 +144,6 @@ const LET_IN_END = {
   'failed': 'nearby.letIn.end.failed'
 } as const satisfies Record<LetInEnd, string>;
 
-/** The two pictures from the link both phones share (core `joinPictures`): the same two on both, or someone else is on the line. */
-function TwoPictures(props: { pictures: [number, number] }) {
-  return (
-    <View style={styles.pictures} accessible accessibilityLabel={t('nearby.letIn.picturesLabel')}>
-      <ChosenPicture picture={props.pictures[0]} />
-      <ChosenPicture picture={props.pictures[1]} />
-    </View>
-  );
-}
-
 /**
  * Let someone in: an inviter with a pass for this language shows a code that holds only how to
  * reach this phone, a secret and a pin; a new phone scans it, asks with the name its person typed,
@@ -441,52 +152,16 @@ function TwoPictures(props: { pictures: [number, number] }) {
  * Give the app serves, the code runs on its Wi-Fi, which the new phone is still on after installing,
  * and its LangQuest finds this phone by itself (docs/nearby-sync-plan.md 14.5).
  */
-/**
- * What the new person will work on, chosen with the role before the code
- * (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md): one book, or nothing.
- * Its passages are kept offline on their phone, so the recordings this phone holds go with the
- * starting copy, where before the Map on their phone called them not there. Optional, and only
- * where the language has a book with passages.
- */
-function WorkSetChoice(props: { ctx: Ctx; bookId: string | null; onChoose: (bookId: string | null) => void }) {
-  const { ctx, bookId, onChoose } = props;
-  const [open, setOpen] = useState(false);
-  const books = useMemo(() => letInBooks(ctx.language.state, ctx.language.lines), [ctx.language.state, ctx.language.lines]);
-  if (books.length === 0) return null;
-  const chosen = books.find((b) => b.key === bookId) ?? null;
-  const pick = (id: string | null) => { onChoose(id); setOpen(false); };
-  const mark = (on: boolean) => (on ? <Ico name="check" size={20} color={C.primary} strokeWidth={3} /> : <View />);
-  return (
-    <>
-      <SectionLabel label={t('nearby.letIn.workTitle')} />
-      <Group>
-        <HelpRow of="nearby.letInWork">
-          <Row icon="book" label={chosen ? chosen.name : t('nearby.letIn.workNone')} sub={t('nearby.letIn.workSub')} help={t('nearby.letIn.workHelp')}
-            onPress={() => setOpen(true)} last />
-        </HelpRow>
-      </Group>
-      <Sheet visible={open} title={t('nearby.letIn.workSheet')} onClose={() => setOpen(false)}>
-        <Group>
-          {/* A choice, not a way somewhere: a check on the chosen one, as the role's rows draw it. */}
-          <Row label={t('nearby.letIn.workNothing')} role="radio" selected={bookId === null} checked={bookId === null} right={mark(bookId === null)}
-            help={t('nearby.letIn.workHelp')} onPress={() => pick(null)} />
-          {books.map((b, i) => (
-            <HelpRow key={b.key} of="nearby.letInWorkBook">
-              <Row label={b.name} sub={t('nearby.letIn.workRecorded', { recorded: b.recorded, total: b.total })} role="radio"
-                selected={bookId === b.key} checked={bookId === b.key} right={mark(bookId === b.key)} help={t('nearby.letIn.workHelp')}
-                onPress={() => pick(b.key)} last={i === books.length - 1} />
-            </HelpRow>
-          ))}
-        </Group>
-      </Sheet>
-    </>
-  );
-}
-
 export function LetSomeoneIn(ctx: Ctx) {
-  const { whyNot, roles, state, code, secondsLeft, worn, permit, actions, daysLeft, copyReady } = useLetIn(ctx);
+  const { whyNot, roles, state, code, secondsLeft, worn, permit, actions, daysLeft, copyReady, otherLanguages } = useLetIn(ctx);
   const apk = useCarriedApk();
   const { stage } = state;
+  // The new person joins the open language, and no other: its name is under the title, and where this phone can let
+  // people into another of the organization's languages, a line says how to choose it (2026-12-11).
+  const language = languageName(ctx.org.state, ctx.language.languageId);
+  const another = otherLanguages.some((id) => ctx.languages.some((l) => l.languageId === id));
+  const books = useMemo(() => letInBooks(ctx.language.state, ctx.language.lines), [ctx.language.state, ctx.language.lines]);
+  const ready = letInReady(state, books.length > 0);
   const running = stage.t === 'starting' || stage.t === 'showing' || stage.t === 'connected' || stage.t === 'copying';
   // Away while a code is up or a phone is on the line, so the code and the one tap stay in view.
   const between = whyNot !== 'not-in-build' && (whyNot !== null || stage.t === 'choose' || stage.t === 'ended' || stage.t === 'done');
@@ -504,16 +179,22 @@ export function LetSomeoneIn(ctx: Ctx) {
       </>
     );
   } else if (whyNot === null && (stage.t === 'choose' || stage.t === 'ended')) {
-    footer = <PrimaryBtn label={stage.t === 'ended' ? t('nearby.letIn.newCode') : t('nearby.letIn.show')} icon="qr" disabled={!state.roleId}
+    footer = <PrimaryBtn label={stage.t === 'ended' ? t('nearby.letIn.newCode') : t('nearby.letIn.show')} icon="qr" disabled={!ready}
       help={t('nearby.letIn.showHelp')} onPress={actions.show} />;
   } else if (whyNot === null && stage.t === 'done') {
     footer = <GhostBtn label={t('nearby.letIn.another')} icon="plus" help={t('nearby.letIn.anotherHelp')} onPress={actions.newCode} />;
   }
   return (
-    <Screen header={<Header title={t('screens.let_someone_in')} onBack={ctx.back} />} footer={footer}>
+    <Screen header={<Header title={t('screens.let_someone_in')} sub={language} onBack={ctx.back} />} footer={footer}>
       <NearbyIntro icon="people" text={t('nearby.letIn.intro')}>
         {between ? (
           <>
+            {another ? (
+              <View style={styles.line}>
+                <Ico name="globe" size={20} color={C.muted} />
+                <Text style={[txt.sm, { flex: 1 }]}>{t('nearby.letIn.otherLanguage', { language })}</Text>
+              </View>
+            ) : null}
             <View style={styles.line}>
               <Ico name="download" size={20} color={C.muted} />
               <Text style={[txt.sm, { flex: 1 }]}>{t('nearby.letIn.needsApp')}</Text>
@@ -559,7 +240,7 @@ export function LetSomeoneIn(ctx: Ctx) {
             </>
           ) : null}
           {stage.t === 'choose' && roles.length === 1 ? <Text style={txt.sm}>{t('nearby.letIn.asRole', { role: roles[0]!.name })}</Text> : null}
-          {stage.t === 'choose' || stage.t === 'ended' ? <WorkSetChoice ctx={ctx} bookId={state.workBook} onChoose={actions.work} /> : null}
+          {stage.t === 'choose' || stage.t === 'ended' ? <WorkSetChoice books={books} bookId={state.workBook} chosen={state.workChosen} onChoose={actions.work} /> : null}
           {/* How long this phone can still let people in, and a warning under 30 days (Carl, 2026-11-24): its pass ends with its window. */}
           {(stage.t === 'choose' || stage.t === 'ended' || stage.t === 'done') && daysLeft ? (
             daysLeft.warn
@@ -584,7 +265,7 @@ export function LetSomeoneIn(ctx: Ctx) {
               <Text style={txt.smMuted}>{t('nearby.letIn.whatGoes')}</Text>
             </Card>
           ) : null}
-          {stage.t === 'copying' ? <Copying stage={stage} /> : null}
+          {stage.t === 'copying' ? <Copying stage={stage} book={state.workBook ? books.find((b) => b.key === state.workBook)?.name ?? null : null} /> : null}
           {stage.t === 'done' ? (
             <Banner icon="check" tone="green" title={t('nearby.letIn.done', { name: stage.name })} body={t('nearby.letIn.doneLine')} />
           ) : null}
@@ -640,33 +321,6 @@ export function GiveApp(ctx: Ctx) {
   return <GiveAppScreen {...ctx} />;
 }
 
-/**
- * The starting copy as it goes (2026-11-25): a bar once this phone knows how much the new phone
- * asks for, then, once the copy is whole, a moving one while the newest work and the guides'
- * pictures and audio follow on the same link, which no bar measures.
- */
-function Copying(props: { stage: Extract<LetInStage, { t: 'copying' }> }) {
-  const { stage } = props;
-  const text = stage.rest ? t('nearby.letIn.copyRest', { name: stage.name }) : t('nearby.letIn.copying', { name: stage.name, n: stage.parts });
-  return (
-    <Card>
-      <Text style={txt.body}>{text}</Text>
-      {stage.rest || stage.shown === null ? <MovingBar /> : <ProgressBar value={stage.shown * 100} label={text} />}
-    </Card>
-  );
-}
-
-function Waiting(props: { text: string }) {
-  return (
-    <Card>
-      <View style={styles.line}>
-        <ActivityIndicator color={C.primary} />
-        <Text style={[txt.body, { flex: 1 }]}>{props.text}</Text>
-      </View>
-    </Card>
-  );
-}
-
 // ---- Joining without internet: the progress screen (docs/nearby-sync-plan.md 14.1, 3 to 5) ---
 
 /** Why this phone cannot take a newcomer, in words. */
@@ -707,6 +361,8 @@ export function JoinOffline(ctx: Ctx) {
   else if (stage.t === 'unfinished') footer = <PrimaryBtn label={t('nearby.join.look')} icon="search" help={t('nearby.join.lookHelp')} onPress={actions.look} />;
   else if (stage.t === 'looking') footer = <GhostBtn label={t('nearby.join.stopLooking')} help={t('nearby.join.stopLookingHelp')} onPress={actions.stopLooking} />;
   else if (stage.t === 'not-empty' || stage.t === 'not-in-build') footer = <GhostBtn label={t('nearby.join.back')} help={t('nearby.join.backHelp')} onPress={() => ctx.go('sign_in')} />;
+  // What the person needs is here, and backups follow: they may start now and leave those for later (2026-12-09).
+  else if (stage.t === 'copying' && stage.ready) footer = <PrimaryBtn label={t('nearby.join.startNow')} icon="arrowR" help={t('nearby.join.startNowHelp')} onPress={actions.startNow} />;
   return (
     <Screen header={<Header title={t('screens.join_offline')} onBack={() => ctx.go('sign_in')} />} footer={footer}>
       <NearbyIntro icon="people" text={t('nearby.join.intro')} />
@@ -732,7 +388,9 @@ export function JoinOffline(ctx: Ctx) {
           <Text style={txt.body}>{t('nearby.join.compare')}</Text>
         </Card>
       ) : null}
-      {stage.t === 'copying' ? <Waiting text={t('nearby.join.copying', { n: stage.parts })} /> : null}
+      {stage.t === 'copying' ? (
+        <Waiting text={stage.ready ? t('nearby.join.copyReady', { n: stage.files }) : stage.rest ? t('nearby.join.copyRest', { n: stage.files }) : t('nearby.join.copying', { n: stage.parts })} />
+      ) : null}
       {stage.t === 'unfinished' ? <Banner icon="info" tone="amber" title={t('nearby.join.unfinished')} body={t('nearby.join.unfinishedLine')} /> : null}
       {stage.t === 'looking' ? <Waiting text={t('nearby.join.looking')} /> : null}
       {(stage.t === 'unfinished' || stage.t === 'looking') && stage.otherVersion

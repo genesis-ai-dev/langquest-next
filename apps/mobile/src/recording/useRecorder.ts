@@ -28,7 +28,7 @@ import type { JournalTarget } from './recordingJournalModel';
 import { storableRecording } from '../web/webAudio';
 import { holdTab } from '../web/tabBusy';
 import { claimVad, MicrophoneRefused, recorderProblem, vadOwner, startActivity } from './recorderState';
-import { recorderFaultCode, type RecorderFailure, type RecorderStage } from './recorderFaultModel';
+import { recorderFaultCode, type RecorderFailure, type RecorderStage } from '../diagnostics/recorderFaultModel';
 import { countAudio, type AudioLanguage } from '../audio/audioTally';
 
 const WEB = Platform.OS === 'web';
@@ -77,6 +77,8 @@ interface PendingFile {
   /** Its bars, when the session's levels gave them (barsFromLevels); otherwise they are read from the WAV. */
   bars?: number[] | null;
   card?: RecordedCard;
+  /** What its first failed save said: a retry that fails again says it again, and is neither counted nor reported a second time. */
+  failed?: string;
 }
 
 /**
@@ -157,9 +159,11 @@ export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget,
   /** Bumped when the session's parts change, so the screen redraws its count and the next part's number. */
   const [, setPartsSeen] = useState(0);
   const ending = useRef<Promise<void> | null>(null);
-  const fail = useCallback((stage: RecorderStage, e: unknown, failed: RecorderFailure = null) => {
+  /** Say a failure, count and report it (recorderProblem); answers what it said. */
+  const fail = useCallback((stage: RecorderStage, e: unknown, failed: RecorderFailure = null): string => {
     const said = recorderProblem(stage, e, failed, languageRef.current);
     if (mounted.current) { setError(said); setMicRefused(recorderFaultCode(e) === 'perm'); }
+    return said;
   }, []);
   const count = useCallback((counter: Parameters<typeof countAudio>[1], by = 1) => countAudio(languageRef.current, counter, by), []);
   const work = useCallback((delta: number) => {
@@ -224,7 +228,9 @@ export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget,
       } catch (e) {
         failures.current.push(file);
         if (mounted.current) setFailureCount(failures.current.length);
-        fail('save', e, 'saveFail');
+        // One take that will not save is one failure, however often Retry is tapped.
+        if (file.failed) { if (mounted.current) setError(file.failed); }
+        else file.failed = fail('save', e, 'saveFail');
       } finally { work(-1); }
     });
     return queue.current;
@@ -441,7 +447,11 @@ export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget,
         await MicrophoneEnergy.configureVAD(await vadConfig());
         stage = 'start';
         await setSessionAudioMode({ allowsRecording: true, playsInSilentMode: true });
-        if (!mounted.current) return;
+        if (!mounted.current) {
+          // Left while the mode was set: back to playing only, as manualDown's finally does.
+          await setSessionAudioMode({ allowsRecording: false, playsInSilentMode: true }).catch((err: unknown) => fail('stop', err));
+          return;
+        }
         await MicrophoneEnergy.startEnergyDetection();
         claimVad(self);
         stage = 'vad';
@@ -600,8 +610,12 @@ export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget,
     MicrophoneEnergy.prepareSpeech().catch((e: unknown) => noteExpected('recorder: speech model', e));
     const subscriptions = [
       // The module's own report, from its threads (a part's file that could not be written).
-      // Every recorder hears it; only the one whose session it is counts it.
-      MicrophoneEnergy.addListener('onError', (e) => fail('native', new Error(e.message), vadOwner === self ? 'native' : null)),
+      // Every recorder hears it; only the one whose session it is says, counts and reports it
+      // (a browser's hold-to-record take claims no session: the recorder recording it then).
+      MicrophoneEnergy.addListener('onError', (e) => {
+        if (vadOwner !== self && !(vadOwner === null && active.current)) return;
+        fail('native', new Error(e.message), 'native');
+      }),
       MicrophoneEnergy.addListener('onSegmentStart', (e) => {
         if (vadOwner !== self) return;
         setVadCapturing(true);

@@ -1,11 +1,11 @@
 import {
-  adminScopeOf, effectiveRole, MANAGE_PRIVILEGES, mayViewLanguage, orgLanguages, privilegesFor, privilegesOfFixedRole,
+  adminScopeOf, effectiveRole, MANAGE_PRIVILEGES, mayViewLanguage, membershipsOf, orgLanguages, privilegesFor, privilegesOfFixedRole,
   type OrgState, type Privilege, type Role, type Scope
 } from '@langquest-next/core';
 import { viewsAsGlobalViewer, type GlobalViewerAccess } from '../account/globalViewerModel';
 import { isManagedEmail } from '../auth/accounts';
 import { t } from '../i18n';
-import type { Edge, ScreenId } from './flow';
+import { edgeFor, type Edge, type ScreenId } from './flow';
 
 /**
  * Session facets derived from the organization's fold (UX spec
@@ -95,7 +95,7 @@ export function deriveSession(
   // shows, and nothing they try is written (readOnly.ts). The server lets
   // them read, and refuses anything they might write (may_emit).
   const viewing = viewsAsGlobalViewer(globalViewer, !!org?.org);
-  const member = !!org && Object.values(org.members[actorId] ?? {}).some((m) => m.removed.value === false);
+  const member = !!org && membershipsOf(org, actorId).length > 0;
   const readOnly = viewing && !member;
   // An admin's view of the organization, without the privileges for doing its work (recording, reviewing,
   // notes, sending to reviewers): nothing done with those could be kept, so nothing offers them.
@@ -130,6 +130,16 @@ export function deriveSession(
     readOnly,
     oneLanguage
   };
+}
+
+/**
+ * May this session take the edge from `from` to `to`: is it in flow.ts, and
+ * does its gate let them through (`edgeAllowed`)? A screen never offers what
+ * it cannot do.
+ */
+export function canGo(s: Session, from: ScreenId, to: ScreenId): boolean {
+  const edge = edgeFor(from, to);
+  return !!edge && edgeAllowed(edge, s);
 }
 
 /**

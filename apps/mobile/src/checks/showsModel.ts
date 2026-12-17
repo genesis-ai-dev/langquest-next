@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import type { IconName } from '../ui/kit';
 
 /** The switches in the order the person's screen has them: hear, then read. */
-export function shownRows(): { what: ShownWhat; icon: IconName; label: string }[] {
+function shownRows(): { what: ShownWhat; icon: IconName; label: string }[] {
   return [
     { what: 'bibleAudio', icon: 'listen', label: t('checks.shows.bibleAudio') },
     { what: 'bibleText', icon: 'book', label: t('checks.shows.bibleText') },
@@ -14,12 +14,13 @@ export function shownRows(): { what: ShownWhat; icon: IconName; label: string }[
     { what: 'guideText', icon: 'file', label: t('checks.shows.guideText') },
     { what: 'terms', icon: 'key', label: t('checks.shows.terms') },
     { what: 'notes', icon: 'chat', label: t('checks.shows.notes') },
-    { what: 'earlier', icon: 'clock', label: t('checks.shows.earlier') }
+    { what: 'earlier', icon: 'clock', label: t('checks.shows.earlier') },
+    { what: 'dictionary', icon: 'search', label: t('checks.shows.dictionary') }
   ];
 }
 
 /** A thing's short name, for a card's line and a toast. */
-export function shortName(what: ShownWhat): string {
+function shortName(what: ShownWhat): string {
   switch (what) {
     case 'bibleAudio': return t('checks.shows.short.bibleAudio');
     case 'bibleText': return t('checks.shows.short.bibleText');
@@ -28,6 +29,7 @@ export function shortName(what: ShownWhat): string {
     case 'terms': return t('checks.shows.short.terms');
     case 'notes': return t('checks.shows.short.notes');
     case 'earlier': return t('checks.shows.short.earlier');
+    case 'dictionary': return t('checks.shows.short.dictionary');
   }
 }
 
@@ -47,7 +49,7 @@ export function shownLine(shows: Record<ShownWhat, boolean>): { icon: 'eye' | 'e
 
 
 /** Every step whose notes or earlier work a step can show: the recording, then the language's checks in order. */
-export function stepKeys(state: LanguageState): string[] {
+function stepKeys(state: LanguageState): string[] {
   return [RECORD_STEP, ...rowsOf(deriveFlow(state).steps).map((r) => r.kindId)];
 }
 

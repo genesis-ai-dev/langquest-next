@@ -8,10 +8,10 @@
 // shared by its tabs.
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import {
-  back, button, byId, expect, expectToast, field, openAs, openSignedOut, primary, screenText, tab, tabsShown, test, text, useWorld, waitForApp,
+  back, button, byId, expect, expectToast, field, languageArrived, openAs, openSignedOut, primary, screenText, tab, tabsShown, test, text, useWorld, waitForApp,
   type AccountKey, type UiWorld
 } from './support';
-import { browserStateFor } from './fixture';
+import { browserStateFor, signIn } from './fixture';
 import { inviteRole } from './people-helpers';
 import { expectParts } from './06-recording-helpers';
 import { addNote, caughtUp, deviceAs, openRecord, openSync, quietReloads, setOffline, SYNC_CLEAR, syncChip, toTab } from './sync-helpers';
@@ -57,12 +57,17 @@ async function openFromMyWork(page: Page, label: string): Promise<void> {
 /**
  * Signed in as `who` without a seeding script: the session is put in once
  * and the page loaded again, so a sign-out that clears the browser and
- * reloads finds it gone (openAs seeds on every load).
+ * reloads finds it gone (openAs seeds on every load). The session is a
+ * fresh sign-in of its own: signing out ends it on the server, and the
+ * database refuses every request of an ended sign-in (decision 118,
+ * amended 2026-12-13), so the build-time session the other tests share
+ * must never be the one signed out (LAN-510).
  */
 async function openAsOnce(page: Page, w: UiWorld, who: AccountKey): Promise<void> {
+  const { session } = await signIn(w, who);
   await page.goto('/');
   await page.waitForLoadState('domcontentloaded');
-  await page.evaluate((entries) => { for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v); }, browserStateFor(w, who));
+  await page.evaluate((entries) => { for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v); }, browserStateFor(w, who, 'A', session));
   await page.goto('/');
   await waitForApp(page);
 }
@@ -230,31 +235,12 @@ test('WEB-008 Crumbs show only on wide windows @wide', async ({ page }) => {
   // Alpha's report has the crumb "Reports" (RPT-013).
 });
 
-test('WEB-009 Sync\'s tiles, under Details, in one row on a wide window @wide', async ({ page }) => {
-  const w = world();
-  await openAs(page, w, 'TRANS');
-  await openSync(page);
-  const labels = ['waiting to upload', 'refused by the server', 'latest confirmed', 'local checkpoint'];
-  const tiles = ['waiting', 'refused', 'confirmed', 'checkpoint'].map((id) => page.getByTestId(`sync-tile-${id}`).locator('visible=true').first());
-  await expect(tiles[0]!).toBeVisible();
-  const boxes = await Promise.all(tiles.map((t) => t.boundingBox()));
-  for (const b of boxes) expect(Math.abs(b!.y - boxes[0]!.y)).toBeLessThan(4);
-  // Labels are not cut off: each fits its tile.
-  for (const l of labels) {
-    const el = page.getByText(l, { exact: true }).locator('visible=true').first();
-    expect(await el.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
-  }
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(async () => {
-    const narrow = await Promise.all(tiles.map((t) => t.boundingBox()));
-    return Math.abs(narrow[0]!.y - narrow[1]!.y) < 4 && narrow[2]!.y > narrow[0]!.y + 10;
-  }, { message: 'two by two at phone width' }).toBe(true);
-});
-
 test('WEB-010 Where the tabs show @wide', async ({ page }) => {
   const w = world();
   await openAs(page, w, 'TRANS');
   await expect(tab(page, 'work')).toBeVisible({ timeout: 60_000 });
+  // The bar comes and goes a render after the move (shell/useNav.ts mirrors the navigator a render behind), so each
+  // look waits for it: one look right after a tap read the screen before (LAN-348).
   const tabsOn = async () => (await tabsShown(page)).length > 0;
   const check = async (width: number) => {
     await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
@@ -262,17 +248,15 @@ test('WEB-010 Where the tabs show @wide', async ({ page }) => {
     await toTab(page, 'work');
     await expect.poll(() => tabsShown(page)).toEqual(phone ? ['work', 'map', 'me'] : ['work', 'map', 'reports', 'me']);
     await openRecord(page, w, 'P-NEEDS');
-    expect(await tabsOn(), `record at ${width}`).toBe(!phone);
+    await expect.poll(tabsOn, { message: `record at ${width}` }).toBe(!phone);
     await text(page, 'Versions and history').click();
     await button(page, 'Open Version 1').click();
-    expect(await tabsOn(), `version at ${width}`).toBe(!phone);
+    await expect.poll(tabsOn, { message: `version at ${width}` }).toBe(!phone);
     if (!phone) await expect(tab(page, 'map')).toHaveAttribute('aria-selected', 'true');
     await toTab(page, 'me');
-    await text(page, 'More settings').click();
-    expect(await tabsOn(), `more settings at ${width}`).toBe(!phone);
-    await back(page).click();
+    // Me shows the tabs: on a phone they go once the pushed screen has slid in.
     await button(page, /^Sync and offline[ ,.]/).click();
-    expect(await tabsOn(), `sync at ${width}`).toBe(!phone);
+    await expect.poll(tabsOn, { message: `sync at ${width}` }).toBe(!phone);
     if (!phone) {
       await expect(tab(page, 'me')).toHaveAttribute('aria-selected', 'true');
       // A tab from here returns to its first screen.
@@ -281,16 +265,17 @@ test('WEB-010 Where the tabs show @wide', async ({ page }) => {
     }
     await toTab(page, 'me');
     await button(page, /^Tom Translator/).click();
-    expect(await tabsOn(), `edit profile at ${width}`).toBe(!phone);
+    await expect(title(page)).toHaveText('Edit Account');
+    await expect.poll(tabsOn, { message: `edit account at ${width}` }).toBe(!phone);
     await toTab(page, 'me');
     await button(page, 'Sign out').click();
     await expect(text(page, 'Sign out?')).toBeVisible();
-    expect(await tabsOn(), `sign out at ${width}`).toBe(false);
+    await expect.poll(tabsOn, { message: `sign out at ${width}` }).toBe(false);
     await button(page, 'Cancel').click();
     await openRecord(page, w, 'P-NEW');
     await page.getByRole('button', { name: /^(Record|\d+\. Record\.)/ }).locator('visible=true').first().click();
     await expect(text(page, /^Recording Version \d+/)).toBeVisible();
-    expect(await tabsOn(), `recording at ${width}`).toBe(false);
+    await expect.poll(tabsOn, { message: `recording at ${width}` }).toBe(false);
     await byId(page, 'header-close').click();
   };
   await check(390);
@@ -440,6 +425,29 @@ test('WEB-018 TRANS A refresh returns to the section', async ({ page }) => {
   await expect.poll(() => path(page)).toBe('/map/language');
 });
 
+test('WEB-018 TRANS A tab opened while a refresh loads stays open', async ({ browser }) => {
+  const w = world();
+  const { context, page } = await deviceAs(browser, w, 'TRANS');
+  await openSync(page);
+  // The reload's first sync waits, as on a slow line, so the person moves before the app has loaded (LAN-452).
+  let release = (): void => {};
+  const held = new Promise<void>((r) => { release = r; });
+  await page.route('**/rest/v1/rpc/**', async (route) => { await held; await route.continue(); });
+  await page.reload();
+  await waitForApp(page);
+  await expect(tab(page, 'map')).toBeVisible({ timeout: 60_000 });
+  await tab(page, 'map').click();
+  await expect.poll(() => path(page)).toBe('/map/language');
+  release();
+  await page.unrouteAll({ behavior: 'wait' });
+  // Once the app has loaded, the address it was reloaded at (/settings) no longer wins: the person is still on Map.
+  await languageArrived(page, 60_000);
+  await expect(page.getByTestId('map-search').locator('visible=true').first()).toBeVisible();
+  await expect(title(page)).not.toHaveText('Me');
+  await expect.poll(() => path(page)).toBe('/map/language');
+  await context.close();
+});
+
 test('WEB-018 ADMIN A refresh returns to the section', async ({ browser }) => {
   const w = world();
   // ADMIN on a wide window: Reports, then Pace, then a refresh: Reports on Overview.
@@ -516,10 +524,13 @@ test('WEB-020 The tab title names the screen', async ({ page }) => {
   await button(page, /^Sync and offline[ ,.]/).click();
   await expect(page).toHaveTitle('Sync and offline · LangQuest');
   await back(page).click();
-  await text(page, 'More settings').click();
-  await expect(page).toHaveTitle('More settings · LangQuest');
+  await byId(page, 'me-account').click();
+  await expect(page).toHaveTitle('Edit Account · LangQuest');
+  await back(page).click();
   await button(page, /^Switch Organization/).click();
   await expect(page).toHaveTitle('Switch Org · LangQuest');
+  // Opened from Me, whose tabs stay in sight until Switch Organization has slid over it.
+  await expect(tab(page, 'me')).toBeHidden();
   await toTab(page, 'me');
   await button(page, 'Sign out').click();
   await button(page, 'Sign Out').click();
@@ -539,8 +550,7 @@ test('WEB-021 No Notifications row on the web', async ({ page }) => {
   });
   await openAs(page, w, 'TRANS');
   await toTab(page, 'me');
-  await text(page, 'More settings').click();
-  await expect(title(page)).toHaveText('More settings');
+  await expect(title(page)).toHaveText('Me');
   await expect(text(page, 'Notifications')).toBeHidden();
   const body = await screenText(page);
   expect(body.indexOf('Switch Organization')).toBeGreaterThan(body.indexOf(w.accounts.TRANS.name));
@@ -612,7 +622,7 @@ test('WEB-023 Signing out forgets this browser @p0', async ({ page }) => {
   await caughtUp(page, w, 'TRANS');
   // Español, picked on this browser (the app reloads into it).
   await toTab(page, 'me');
-  await button(page, /^Language/).click();
+  await button(page, /^Language(?!s)/).click(); // not Languages I know under it
   await page.getByText('Español', { exact: false }).locator('visible=true').first().click();
   await expect(tab(page, 'me')).toContainText('Yo', { timeout: 60_000 });
   await waitForApp(page);

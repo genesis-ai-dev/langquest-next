@@ -18,8 +18,13 @@ class PartWriter(
   roots: List<File>,
   private val maxBytes: Long,
   private val minFreeBytes: Long,
+  /** The disk is asked what it has free once each this many bytes, as `PartWriter.swift` says why; 0 asks at every write. */
+  private val freeEvery: Long = 0,
   private val freeBytes: (File) -> Long = { it.usableSpace },
 ) {
+  /** What the disk last said it has free, and what this file wrote since. */
+  private var freeHeard = 0L
+  private var sinceHeard = 0L
   private var out: FileOutputStream? = null
   private val digest = MessageDigest.getInstance("SHA-256")
   private var announced = -1L
@@ -46,7 +51,9 @@ class PartWriter(
     val dir = target.parentFile ?: throw NearbyException(NearbyCode.STAGING_REFUSED, "no folder")
     // A folder that does not exist has no free space to read.
     dir.mkdirs()
-    if (freeBytes(dir) - size < minFreeBytes) throw NearbyException(NearbyCode.FILE_NO_SPACE, "the disk would fall under its floor")
+    freeHeard = freeBytes(dir)
+    sinceHeard = 0
+    if (freeHeard - size < minFreeBytes) throw NearbyException(NearbyCode.FILE_NO_SPACE, "the disk would fall under its floor")
     announced = size
     try {
       out = FileOutputStream(target, false)
@@ -60,7 +67,7 @@ class PartWriter(
     if (written + count > maxBytes || (announced >= 0 && written + count > announced)) {
       throw NearbyException(NearbyCode.FILE_TOO_BIG, "past the size limit")
     }
-    if (freeBytes(target.parentFile!!) - count < minFreeBytes) throw NearbyException(NearbyCode.FILE_NO_SPACE, "the disk would fall under its floor")
+    if (freeNow(count.toLong()) - count < minFreeBytes) throw NearbyException(NearbyCode.FILE_NO_SPACE, "the disk would fall under its floor")
     try {
       o.write(bytes, from, count)
     } catch (e: IOException) {
@@ -68,6 +75,16 @@ class PartWriter(
     }
     digest.update(bytes, from, count)
     written += count
+    sinceHeard += count
+  }
+
+  /** What the disk has free before a write of `n` bytes: asked when `freeEvery` bytes have gone since, or when the reckoning would refuse. */
+  private fun freeNow(n: Long): Long {
+    if (freeEvery <= 0 || sinceHeard + n > freeEvery || freeHeard - sinceHeard - n < minFreeBytes) {
+      freeHeard = freeBytes(target.parentFile!!)
+      sinceHeard = 0
+    }
+    return freeHeard - sinceHeard
   }
 
   /** Synced to the disk, then the size and hash. */

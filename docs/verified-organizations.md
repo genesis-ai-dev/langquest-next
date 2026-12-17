@@ -39,7 +39,10 @@ checks them, and the request then waits for staff.
 
 Limits: a code works for 30 minutes; five wrong tries spend it; an
 organization gets one code a minute, five per request and ten a day; one open
-request at a time. **Take back the request** withdraws it.
+request at a time. A person also gets ten codes a day across every
+organization they run, inside the 50 emails a person may send a day with
+invites (`email_sends`,
+`docs/decisions/2026-12-15-emails-a-person-sends-are-limited-per-day.md`). **Take back the request** withdraws it.
 
 ## Deciding
 
@@ -63,7 +66,10 @@ script puts your `git config user.name` on it.
 Any signed-in person may ask which organizations are verified
 (`org_badges`). The app asks for the organizations whose names it shows,
 keeps the answers on the phone so they show offline, and asks again after ten
-minutes (`apps/mobile/src/verified/orgBadges.ts`). The seal
+minutes (`apps/mobile/src/verified/orgBadges.ts`). Without a sign-in it asks
+nothing: a newcomer's card after scanning an invite takes the check from the
+invite's preview instead (`preview_invite`'s `verified`, which anyone holding
+the invite may read; decision 173 as amended 2026-12-10). The seal
 (`VerifiedSeal.tsx`: `OrgName`, `OrgLine`, `OrgSeal`) goes after the name in:
 
 - My Work's header;

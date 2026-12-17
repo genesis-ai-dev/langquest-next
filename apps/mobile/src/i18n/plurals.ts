@@ -65,7 +65,7 @@ export function fallbackRule(locale: string) {
 }
 
 /** Whether this engine can choose plurals itself for every app language. */
-export function hasNativePlurals(): boolean {
+function hasNativePlurals(): boolean {
   try {
     const PR = (globalThis as { Intl?: { PluralRules?: new (l: string) => { select: (n: number) => string } } }).Intl?.PluralRules;
     return !!PR && new PR('ar').select(3) === 'few' && new PR('fr').select(0) === 'one';

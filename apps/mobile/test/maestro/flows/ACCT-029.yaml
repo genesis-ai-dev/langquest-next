@@ -39,7 +39,7 @@ tags:
     id: "tab-me"
 - tapOn:
     id: "tab-me"
-- assertVisible: "إعدادات أخرى.*"
+- assertVisible: "كيف يعمل LangQuest.*"
 - takeScreenshot: ACCT-029-me-arabic
 # Back to English from the same row.
 - tapOn: "اللغة.*"
@@ -51,6 +51,7 @@ tags:
 - tapOn:
     id: "tab-me"
 - extendedWaitUntil:
-    visible: "More settings.*"
+    visible:
+      id: "me-account"
     timeout: 60000
 - takeScreenshot: ACCT-029-me-english

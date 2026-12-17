@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
-  derivePassage, deriveUploadWork, isStored, languageLines, LINES_VERSION, ORG_STREAM, PART_OF_KIND, putEntry, REDUCER_VERSION, SEED_ROLES, withOwnParts,
+  CLIENT_PROTOCOL_VERSION, derivePassage, deriveUploadWork, isStored, languageLines, LINES_VERSION, ORG_STREAM, PART_OF_KIND, putEntry, REDUCER_VERSION, SEED_ROLES, withOwnParts,
   type LanguageState, type OrgState, type Scope
 } from '@langquest-next/core';
 import { PART_KINDS, SnapshotRows, SPLIT_MAPS } from '../src/keptLanguage';
@@ -19,18 +19,27 @@ import { ORG_MATERIALIZER } from '../src/orgSession';
 
 /**
  * Runs against the local Supabase started by `npm run db:start`. Skipped when
- * it is not reachable so `npm test` stays green without Docker.
+ * it is not reachable so `npm test` stays green without Docker. Not under
+ * `npm run test:integration` (the CI server job, `npm run guardrails -- --all`),
+ * which sets REQUIRE_STACK=1: there a stack that does not answer fails the run,
+ * where a skip would pass it with no test run.
  */
 const URL = process.env['SUPABASE_URL'] ?? 'http://127.0.0.1:54421';
 const ANON = process.env['SUPABASE_ANON_KEY'] ?? '';
 const SERVICE = process.env['SUPABASE_SERVICE_ROLE_KEY'] ?? '';
+const REQUIRED = process.env['REQUIRE_STACK'] === '1';
 
+/** Whether auth answers; when the stack is required, a busy runner gets about 20 s before that counts as no. */
 async function reachable(): Promise<boolean> {
-  try {
-    const res = await fetch(`${URL}/auth/v1/health`, { signal: AbortSignal.timeout(1500) });
-    return res.ok;
-  } catch {
-    return false;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(`${URL}/auth/v1/health`, { signal: AbortSignal.timeout(1500) });
+      if (res.ok) return true;
+    } catch {
+      // not answering yet
+    }
+    if (!REQUIRED || attempt >= 10) return false;
+    await new Promise((r) => setTimeout(r, 500)); // sleep: between health checks; nothing to wait on
   }
 }
 
@@ -134,6 +143,11 @@ async function putAs(worker: BlobDeps, user: { sb: SupabaseClient }, key: string
 }
 
 const up = ANON ? await reachable() : false;
+if (REQUIRED && !up) {
+  throw new Error(ANON
+    ? `REQUIRE_STACK=1, and the local Supabase at ${URL} did not answer /auth/v1/health: start it with npm run db:start`
+    : 'REQUIRE_STACK=1, and SUPABASE_ANON_KEY is not set: run through node scripts/with-local-keys.mjs (npm run test:integration does)');
+}
 
 /** The lead invites someone, and they redeem it as themselves: nobody is added without joining (decisions.md 75). */
 async function joinByInvite(lead: { sb: SupabaseClient }, who: { sb: SupabaseClient }, orgId: string, roleId: string, scope: Scope) {
@@ -202,6 +216,53 @@ describe.skipIf(!up)('integration: two real users against local Supabase', () =>
 
     expect(derivePassage(a.getState(), 'u1').done).toBe(true);
     expect(derivePassage(b.getState(), 'u1').done).toBe(true);
+  });
+
+  it('a lost phone signed out from a new phone can no longer read or add work with its last sign-in', async () => {
+    // Why: LAN-442. A translator loses a phone, signs in on a new one and
+    // ends the other sign-ins (what the sign-in code does for a lost phone).
+    // Supabase Auth deletes the old sessions, but the old phone's access token
+    // stays valid for up to an hour, and the database checked only the token.
+    // The thief's sync must neither pull the team's new work nor add any.
+    const stamp = Date.now();
+    const lead = await signUp(`lost-lead-${stamp}@example.test`);
+    const email = `lost-t-${stamp}@example.test`;
+    const lostPhone = await signUp(email);
+    const orgId = `org-lost-${stamp}`;
+    const languageId = `lang-lost-${stamp}`;
+    await newOrg(lead, orgId, languageId);
+    const inLanguage: Scope = { level: 'language', languageId };
+    await joinByInvite(lead, lostPhone, orgId, 'translator', inLanguage);
+    const leadPhone = languageClient(orgId, languageId, lead, 'dLead');
+    await leadPhone.load();
+    await leadPhone.append('v1.UnitAdded', { unitId: 'u1', parentUnitId: null, kind: 'passage', label: 'Luke 1', order: 'a' });
+    expect((await leadPhone.sync()).pushed).toBe(1);
+    const thief = languageClient(orgId, languageId, lostPhone, 'dLost');
+    await thief.load();
+    await thief.sync();
+    expect(thief.getState().units['u1']?.label).toBe('Luke 1');
+    const oldToken = (await lostPhone.sb.auth.getSession()).data.session!.access_token;
+
+    // The translator signs in on a new phone and ends every other sign-in.
+    const newPhone = createClient(URL, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
+    expect((await newPhone.auth.signInWithPassword({ email, password: 'password-123' })).error).toBeNull();
+    expect((await newPhone.auth.signOut({ scope: 'others' })).error).toBeNull();
+
+    // The team goes on working; the thief syncs the lost phone.
+    await leadPhone.append('v1.UnitAdded', { unitId: 'u2', parentUnitId: null, kind: 'passage', label: 'Luke 2', order: 'b' });
+    expect((await leadPhone.sync()).pushed).toBe(1);
+    await thief.append('v1.TakeComposed', { takeId: 'stolen', unitId: 'u1', cardHashes: ['c1'], parentTakeId: null });
+    const r = await thief.sync();
+    expect(r.pushed).toBe(0);
+    expect(thief.getState().units['u2']).toBeUndefined();
+    // Outside the app too: the old token reads nothing.
+    const raw = createClient(URL, ANON, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${oldToken}` } } });
+    const pulled = await raw.rpc('pull_events', { p_org_id: orgId, p_stream_id: languageId, p_after: 0, p_limit: 100, p_client_version: CLIENT_PROTOCOL_VERSION });
+    expect(pulled.error?.code).toBe('LQ002');
+    expect(pulled.data).toBeNull();
+    // The team's copy holds no work from the lost phone.
+    await leadPhone.sync();
+    expect(leadPhone.getState().takes['stolen']).toBeUndefined();
   });
 
   it('a language stream accepts nothing until the organization lists the language', async () => {

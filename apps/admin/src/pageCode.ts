@@ -18,14 +18,20 @@ const JOB_SAID = {
   'guardrails.yml': ['Checks on main', 'Tests each merge, and runs the nightly web tests'],
   'tutorials.yml': ['Tutorial videos', 'Films the tutorial videos each night'],
   'tutorial-review.yml': ['Tutorial video review', 'Reads video comments and changes each night'],
+  'film-steps.yml': ['Tutorial video steps', 'Walks the videos a pull request may break'],
   'user-issues.yml': ['User issue watch', 'Looks for new problems every 15 minutes'],
+  'fix-team-note.yml': ['Claude thread note', 'A developer\'s Claude thread tells the fix team what to do'],
   'claude-plan.yml': ['Claude plan reading', 'Reads how much of the Frontier Claude plan is used, every hour'],
+  'claude-sessions.yml': ['Claude tokens per session', 'Keeps the tokens of each agent\'s Claude session, every hour, for the lanes on each issue card'],
   'card-questions.yml': ['Questions to Claude', 'Answers the questions asked from the dashboard\'s cards, every 5 minutes'],
   'phone-tests.yml': ['Nightly phone tests', 'Tests the app on an Android and an iPhone each night'],
   'release-branches.yml': ['Fixes to older store builds', 'Copies fixes to the builds in the stores'],
   'release-copy-conflict.yml': ['Copy conflicts', 'Asks for help when a fix does not copy'],
   'linear-sync.yml': ['Linear links', 'Moves the Linear issues that a merge names or fixes'],
-  'bible-survey.yml': ['Bible numbering survey', 'Checks the Bible numbering survey']
+  'bible-survey.yml': ['Bible numbering survey', 'Checks the Bible numbering survey'],
+  'timings.yml': ['Verse timings for Bible audio', 'Makes verse timings for Bible Brain audio that has none'],
+  'video-copies.yml': ['Video copies for phones', 'Makes small phone copies of the dictionary videos each Monday'],
+  'agent-sandbox.yml': ['Fix team machine check', 'Checks the walls of the fix team\'s machine when a change touches them']
 };
 const JOB_ORDER = ['fail', 'part', 'run', 'ok', 'off'];
 const JOB_RESULT = { fail: 'Failed', part: 'Failed', run: 'Running', ok: 'Passed', off: 'Cancelled or skipped' };

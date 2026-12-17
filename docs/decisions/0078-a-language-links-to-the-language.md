@@ -35,3 +35,8 @@ register.
 Amended (2026-10-12, Caleb Koster): moving v2 imports to `LanguageCodeSet`
 is done (decision 94): an imported language's `LanguageAdded` carries the
 readable code decided on the import's board, and `LanguageCodeSet` links it.
+
+Amended (2026-12-09, Caleb Koster): sending a missing language to us is
+built, from every search of the list, and the language is in the list at
+once, pending, until staff decide
+(`2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md`).

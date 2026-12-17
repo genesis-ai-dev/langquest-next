@@ -12,8 +12,7 @@ import { formatNumber } from '../i18n/format';
 import { Ico, PlayGlyph, Sheet, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { lift } from '../ui/shadow';
-import { C, space, target, TINT, type as T, withAlpha } from '../ui/theme';
-import { mmss } from './model';
+import { C, space, target, TINT, withAlpha } from '../ui/theme';
 import { styles } from './blockStyles';
 import { a11yState } from '../ui/a11yModel';
 
@@ -70,7 +69,7 @@ function RefChip<T extends string>(props: { item: ChipItem<T>; on: boolean; onPr
 // ---- round buttons ----------------------------------------------------------------------
 
 /** A round button with an icon (and a word under it when given), 48pt. */
-export function RoundBtn(props: {
+function RoundBtn(props: {
   icon: IconName; label: string; hint?: string; onPress: () => void; disabled?: boolean; word?: string;
   tone?: 'plain' | 'brand' | 'amber' | 'white'; size?: number;
 }) {
@@ -196,18 +195,6 @@ export function DashedBtn(props: { label: string; icon?: IconName; onPress: () =
   );
 }
 
-/** A quiet link with an icon, centred, 48pt. */
-export function QuietLink(props: { label: string; icon?: IconName; onPress: () => void; hint?: string }) {
-  const spot = useHelpSpot(props.label, props.hint, props.onPress);
-  return (
-    <Pressable onPress={spot.onPress} accessibilityRole="button" style={({ pressed }) => [styles.quiet, pressed && styles.pressed]}>
-      {props.icon ? <Ico name={props.icon} size={18} color={C.muted} /> : null}
-      <Text style={[txt.sm, { color: C.muted, fontWeight: '700', textAlign: 'center', flexShrink: 1 }]}>{props.label}</Text>
-      <HelpBadge spot={spot} />
-    </Pressable>
-  );
-}
-
 // ---- callouts ----------------------------------------------------------------------------
 
 type CalloutTone = 'amber' | 'brand' | 'green' | 'gray';
@@ -254,7 +241,7 @@ export function StepNav(props: { index: number; count: number; title: string; on
   );
 }
 
-export interface StepListItem { title: string; phase?: string; done: boolean }
+interface StepListItem { title: string; phase?: string; done: boolean }
 
 /** Every step, grouped by its part of the method, with done marks; a tap opens one (demo StudySteps). */
 export function StepsSheet(props: { title: string; sub?: string; steps: StepListItem[]; current: number; onPick: (i: number) => void; onClose: () => void; children?: ReactNode }) {

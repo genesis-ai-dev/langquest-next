@@ -48,6 +48,8 @@ export const eventsThatCannotChangeInbox: ReadonlySet<EventType> = new Set<Event
   'v1.KeyTermAudioRenderingAdded',
   'v1.KeyTermAdjusted',
   'v1.KeyTermLinked',
+  'v1.KeyTermWordReplaced',
+  'v1.KeyTermUseKept',
   'v1.ReferenceSet',
   'v1.ReferenceLanguageSet',
   'v1.PassageReferenceLinked',
@@ -56,12 +58,6 @@ export const eventsThatCannotChangeInbox: ReadonlySet<EventType> = new Set<Event
   'v1.VersionReleased',
   'v1.ExternalValueSet'
 ]);
-
-/** True when every event is one of `eventsThatCannotChangeInbox`. An empty list is quiet. */
-export function onlyQuietEvents(events: Iterable<{ type: string }>): boolean {
-  for (const e of events) if (!eventsThatCannotChangeInbox.has(e.type as EventType)) return false;
-  return true;
-}
 
 /**
  * The quiet types that cannot change a language's report inputs either

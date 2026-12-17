@@ -51,16 +51,17 @@ export function totalMs(lengths: (number | undefined)[]): number | undefined {
 
 // ---- the reference pane's chips -------------------------------------------------------
 
-export type RefChip = 'bible' | 'guide' | 'terms' | 'notes' | 'earlier';
+export type RefChip = 'bible' | 'guide' | 'terms' | 'dictionary' | 'notes' | 'earlier';
 
 /**
  * The chips in their one order (demo ADR-035): the workspace leads with the
  * Bible and adds Earlier; the study leads with the guide. Only what is
- * attached gets a chip.
+ * attached gets a chip: the Dictionary when the team has a dictionary and
+ * the step shows it (docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md).
  */
-export function refChips(where: 'workspace' | 'study', has: { bible: boolean; guide: boolean; terms: boolean; notes: boolean; earlier: boolean }): RefChip[] {
-  const order: RefChip[] = where === 'workspace' ? ['bible', 'guide', 'terms', 'notes', 'earlier'] : ['guide', 'bible', 'terms', 'notes'];
-  return order.filter((c) => (c === 'bible' ? has.bible : c === 'guide' ? has.guide : c === 'terms' ? has.terms : c === 'notes' ? has.notes : has.earlier));
+export function refChips(where: 'workspace' | 'study', has: { bible: boolean; guide: boolean; terms: boolean; dictionary?: boolean; notes: boolean; earlier: boolean }): RefChip[] {
+  const order: RefChip[] = where === 'workspace' ? ['bible', 'guide', 'terms', 'dictionary', 'notes', 'earlier'] : ['guide', 'bible', 'terms', 'dictionary', 'notes'];
+  return order.filter((c) => (c === 'dictionary' ? !!has.dictionary : has[c]));
 }
 
 // ---- key words --------------------------------------------------------------------------
@@ -103,34 +104,6 @@ export function verseRefs(keys: string[]): string {
 export function stepAfterDone(steps: { done: boolean }[], current: number): number | null {
   const left = steps.map((s, i) => ({ done: s.done || i === current, i })).filter((s) => !s.done);
   return (left.find((s) => s.i > current) ?? left[0])?.i ?? null;
-}
-
-/** The steps grouped by their part of the method, in order; a guide without parts is one group. */
-export function stepGroups<T extends { phase?: string }>(steps: T[]): { phase: string; items: { step: T; index: number }[] }[] {
-  const out: { phase: string; items: { step: T; index: number }[] }[] = [];
-  steps.forEach((step, index) => {
-    const phase = step.phase ?? '';
-    const last = out[out.length - 1];
-    if (last && last.phase === phase) last.items.push({ step, index });
-    else out.push({ phase, items: [{ step, index }] });
-  });
-  return out;
-}
-
-// ---- what the microphone heard (LAN-82) -----------------------------------------------------
-
-/** What the splitter heard, as kept on the device (mic/heardLevels.ts); null when unreadable or out of range. */
-export interface HeardLevels { room: number; voice: number; pause: number }
-export function parseHeardLevels(raw: string | null): HeardLevels | null {
-  if (!raw) return null;
-  try {
-    const v = JSON.parse(raw) as Partial<HeardLevels>;
-    if (typeof v.room !== 'number' || typeof v.voice !== 'number' || typeof v.pause !== 'number') return null;
-    if (!(v.room >= -60 && v.room <= 0) || !(v.voice >= v.room && v.voice <= 0) || !(v.pause >= 200 && v.pause <= 5000)) return null;
-    return { room: v.room, voice: v.voice, pause: Math.round(v.pause) };
-  } catch {
-    return null;
-  }
 }
 
 // ---- the Bible's clock ---------------------------------------------------------------------

@@ -73,17 +73,35 @@ describe('the nearby module logs nothing and puts nothing fixed in the air', () 
     expect(swiftCode).not.toMatch(/\bLogger\b|\bOSLog\b|^\s*import\s+(os|OSLog)\b|FileHandle\.standard(Error|Output)/m);
   });
 
-  it('advertises from Swift only one service UUID worked out from kFind and a salt: no name, data or power', () => {
+  it('advertises from Swift one service UUID from kFind and a salt and, as its name, the masked scan response: no fixed name, data or power', () => {
+    const ble = swiftOf('BleFind.swift');
     const adverts = [...swiftCode.matchAll(/startAdvertising\(([^\n]*)\)/g)].map((m) => m[1]!);
     expect(adverts.length).toBeGreaterThan(0);
-    for (const a of adverts) {
-      expect(a).toMatch(/^\[CBAdvertisementDataServiceUUIDsKey: \[CBUUID\(nsuuid: FindCodec\.uuidOf\(FindCodec\.advertId\([^)]*\)\)\)\]\]$/);
-    }
-    // A name, manufacturer or service data, solicitations and power are only ever read from what was heard.
-    expect(swiftCode).not.toMatch(/(?<!ad\[)CBAdvertisementData(LocalName|ManufacturerData|ServiceData|SolicitedServiceUUIDs|OverflowServiceUUIDs|TxPowerLevel)Key/);
-    // An iPhone sends no scan response: a new payload changes nothing on the air (phase 5).
-    const update = /func update\(payload:[\s\S]*?\n  \}\n/.exec(swiftOf('BleFind.swift'))![0];
-    expect(update).not.toMatch(/startAdvertising|updateValue|stopAdvertising/);
+    for (const a of adverts) expect(a).toMatch(/^(self\.)?advertisement\(key, (s|newSalt)\)$/);
+    // The one advert: the salted service UUID, and as the name the same 16 bytes an Android sends
+    // as its scan response, worked out from kFind, the salt and r, so nothing in it is fixed
+    // (docs/decisions/2026-11-30-iphones-send-their-scan-response-as-their-name.md).
+    const advert = /func advertisement\(_ key: \[UInt8\], _ salt: \[UInt8\]\) -> \[String: Any\] \{\n    \[\n([\s\S]*?)\n    \]\n  \}\n/.exec(ble)![1]!;
+    expect(advert.split('\n').map((l) => l.trim())).toEqual([
+      'CBAdvertisementDataServiceUUIDsKey: [CBUUID(nsuuid: FindCodec.uuidOf(FindCodec.advertId(key, salt)))],',
+      'CBAdvertisementDataLocalNameKey: FindCodec.nameOf(FindCodec.scanResponse(key, salt, r, payload)),',
+    ]);
+    // Manufacturer or service data, solicitations and power are only ever read from what was heard,
+    // and a name is put on the air only by that advert.
+    expect(swiftCode).not.toMatch(/(?<!ad\[)CBAdvertisementData(ManufacturerData|ServiceData|SolicitedServiceUUIDs|OverflowServiceUUIDs|TxPowerLevel)Key/);
+    expect(swiftCode.match(/(?<!ad\[)CBAdvertisementDataLocalNameKey/g)).toHaveLength(1);
+    // A new r puts a new name on the air under the same salt: update draws no new salt.
+    const update = /func update\(payload:[\s\S]*?\n  \}\n/.exec(ble)![0];
+    const rename = /private func renameNow\(\) \{[\s\S]*?\n  \}\n/.exec(ble)![0];
+    expect(update).toMatch(/renameNow\(\)/);
+    expect(rename).toMatch(/guard let key = kFind, let s = salt/);
+    expect(rename).toMatch(/beginStart\(p, \.rename, key, s\)/);
+    expect(update + rename).not.toMatch(/randomSalt|salt =|updateValue/);
+    // One start is asked of Core Bluetooth at a time, so its answer is never read as another's (the audit of 2026-12-11):
+    // only `beginStart` starts the advert, and neither a new name nor a rotation begins while one waits.
+    expect(functionsWith(ble, /startAdvertising\(/)).toEqual(['beginStart']);
+    expect(rename).toMatch(/if rotating \|\| starting != nil \{\s*renameDue = true\s*return/);
+    expect(/private func rotateNow\(\) \{[\s\S]*?\n  \}\n/.exec(ble)![0]).toMatch(/if saltHeld \|\| starting != nil \{\s*rotationDue = true\s*return/);
   });
 
   it('names no fixed UUID in Swift, and no app name', () => {
@@ -315,6 +333,16 @@ describe('the nearby module\'s JavaScript face equals its Kotlin', () => {
     for (const m of kotlinCode.matchAll(/NearbyCode\.([A-Z0-9_]+)/g)) expect(codes).toContain(m[1]);
   });
 
+  it('reads every link setting JavaScript may send, on both phones, under one name', () => {
+    // Why: a name misspelled on one side is a setting that quietly never changes, and the store build that reads it is out by then.
+    const face = /interface NativeLinkTunables \{([\s\S]*?)\n\}/.exec(code(ts))![1]!;
+    const names = [...face.matchAll(/^\s+(\w+)\?:/gm)].map((m) => m[1]!).sort();
+    expect(names.length).toBeGreaterThan(5);
+    const read = (text: string) => [...new Set([...text.matchAll(/(?:\bn\(|\bmap\[)"(\w+)"/g)].map((m) => m[1]!))].sort();
+    expect(read(/fun links\([\s\S]*?\n    \}\n/.exec(code(kotlin.get('Tunables.kt')!))![0])).toEqual(names);
+    expect(read(/static func links\([\s\S]*?\n  \}\n/.exec(swiftOf('Pure/Tunables.swift'))![0])).toEqual(names);
+  });
+
   it('calls the same codes a drop as the adapter does', () => {
     // Why: a call on a link that went rejects with one of these, which the adapter must read as OfflineError.
     const set = /val DROP_CODES: Set<NearbyCode> = setOf\(([\s\S]*?)\)/.exec(code(kotlin.get('NearbyError.kt')!))![1]!;
@@ -413,7 +441,13 @@ describe('the nearby module on an iPhone', () => {
     const awdl = swiftOf('Awdl.swift');
     expect(awdl).toMatch(/NWListener\.Service\(name: name, type: serviceType\)/);
     expect(awdl).toMatch(/NWEndpoint\.service\(name: name, type: serviceType, domain: "local\.", interface: nil\)/);
-    expect(awdl.match(/NetLinks\.tcp\(peerToPeer: true\)/g)).toHaveLength(2);
+    expect(awdl.match(/NetLinks\.tcp\(peerToPeer: true, deadAfterMs: deadAfterMs\)/g)).toHaveLength(2);
+    // The Local Network check looks the same way, under a name made as a host's is: nothing in it marks the app (the audit of 2026-12-11).
+    const check = swiftOf('LocalNetwork.swift');
+    expect(check).toMatch(/let name = Awdl\.oneTimeName\(\)/);
+    expect(check).toMatch(/NWListener\(using: NetLinks\.tcp\(peerToPeer: true\)\)/);
+    expect(check).toMatch(/browsing\.includePeerToPeer = true/);
+    expect(swiftCode).not.toMatch(/"lq-|"langquest/i);
     // Anyone nearby can reach the service, so every connection is a candidate until one proves the keys.
     expect(awdl).toMatch(/candidates: true/);
   });
@@ -422,7 +456,9 @@ describe('the nearby module on an iPhone', () => {
     const join = swiftOf('WifiJoin.swift');
     expect(join).toMatch(/NEHotspotConfiguration\(ssid: ssid, passphrase: passphrase, isWEP: false\)/);
     expect(join).toMatch(/config\.joinOnce = true/);
-    expect(join).toMatch(/NetLinks\.tcp\(wifiOnly: true\)/);
+    expect(join).toMatch(/NetLinks\.tcp\(wifiOnly: true, deadAfterMs: deadAfterMs\)/);
+    // The person's own no is told apart from a network that would not be joined, so JavaScript need not ask them again at once.
+    expect(join).toMatch(/case \.userDenied\?: applied\.fail\(NearbyError\(NearbyCode\.NO_PERMISSION/);
     expect(swiftOf('NetLinks.swift')).toMatch(/if wifiOnly \{ p\.requiredInterfaceType = \.wifi \}/);
     expect(join).toMatch(/removeConfiguration\(forSSID: ssid\)/);
     expect(swiftOf('RadioKit.swift')).toMatch(/removeConfiguration\(forSSID: ssid\)/);
@@ -474,7 +510,10 @@ describe('Give the app (docs/nearby-sync-plan.md 14.5)', () => {
     // The page, the join link (2026-11-20: a new phone finds the carrier with no third code), the file and
     // the file asked for by the page's automatic download, which answers 204 to a phone that already asked.
     // The join link keeps a session alive only once there is one to give: a new phone asking before it does not (review, 2026-11-20).
-    expect(server).toMatch(/when \(r\.target\) \{\s*"\/" -> \{\s*asked\(\)\s*answer\([^\n]*\n\s*\}\s*"\/join" -> \{\s*val link = joinLink\s*if \(link == null\) \{\s*answer\(out, 404[^\n]*\n\s*\} else \{\s*asked\(\)\s*answer\(out, 302[^\n]*\n\s*\}\s*\}\s*filePath, autoPath -> \{\s*asked\(\)[\s\S]*?sendFile\(conn, out, r, head\)[\s\S]*?else -> answer\(out, 404/);
+    // Before then a browser goes back to the page at its note, never a bare "Not found" (2026-12-02).
+    expect(server).toMatch(/when \(r\.target\) \{\s*"\/" -> \{\s*asked\(\)\s*answer\([^\n]*\n\s*\}\s*"\/join" -> \{\s*val link = joinLink\s*if \(link == null\) \{\s*answer\(out, 303, "See Other", listOf\("Location" to WAIT\)[^\n]*\n\s*\} else \{\s*asked\(\)\s*answer\(out, 302[^\n]*\n\s*\}\s*\}\s*filePath, autoPath -> \{\s*asked\(\)[\s\S]*?sendFile\(conn, out, r, head\)[\s\S]*?else -> answer\(out, 404/);
+    // The page's note is that address's target (`pageHtml`'s id="wait").
+    expect(server).toMatch(/const val WAIT = "\/#wait"/);
     expect(server).toMatch(/private val filePath = "\/\$name"/);
     expect(server).toMatch(/private val autoPath = "\/\$name\?auto=1"/);
     // Only the page, the join link and the file count as asked, so other requests cannot keep a session alive.

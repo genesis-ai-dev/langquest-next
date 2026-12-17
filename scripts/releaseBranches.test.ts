@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { afterLive, afterMerge, atLeast, changesTheApp, BLOCKED_LABEL, CLAUDE_LABEL, CONFLICT_LABEL, commitOfCopy, commitsOfCopy, CLAUDE_MINUTES, copiedOn, conflictNote, copyBranch, copyResult, DISPATCH_EVENT, FIX_TRIES, isTry, listedRebuilds, MACHINERY, mergeName, mergesToCopy, needsHand, nextForCopy, PERSON_LABEL, servesAnother, newBuildPublic, platformsFrom, startFrom, storeVersion } from './release-branches.mjs';
+import { afterLive, afterMerge, atLeast, changesTheApp, BLOCKED_LABEL, CLAUDE_LABEL, CONFLICT_LABEL, citedDecisions, commitOfCopy, commitsOfCopy, CLAUDE_MINUTES, copiedOn, conflictNote, copyBranch, copyResult, DISPATCH_EVENT, FIX_TRIES, isTry, listedRebuilds, liveOf, liveTag, MACHINERY, mergeName, mergesToCopy, needsHand, nextForCopy, PERSON_LABEL, servesAnother, newBuildPublic, platformsFrom, startFrom, storeVersion } from './release-branches.mjs';
 
 /**
  * The public build keeps getting fixes while a new build is in store review
@@ -48,7 +48,7 @@ describe('which merges the phone app needs', () => {
     expect(changesTheApp(['server/youtube.ts', 'apps/mobile/public/youtube/tl.png', 'apps/web/test/youtube.test.ts', 'docs/tutorial-videos.md'])).toBe(false);
     expect(changesTheApp(['apps/admin/src/sources/pipeline.ts', 'apps/admin/src/pageOps.ts', 'docs/admin.md'])).toBe(false);
     expect(changesTheApp(['.env.production'])).toBe(false);
-    expect(changesTheApp(['apps/mobile/test/shell.test.ts', 'apps/mobile/src/ui/kit.test.tsx', 'apps/mobile/scripts/export-web.mjs', 'apps/mobile/README.md'])).toBe(false);
+    expect(changesTheApp(['apps/mobile/test/shell.test.ts', 'apps/mobile/src/ui/kit.test.tsx', 'apps/mobile/scripts/export-web.mjs', 'apps/mobile/webBudget.json', 'apps/mobile/README.md'])).toBe(false);
     expect(changesTheApp(['apps/mobile/src/reports/chart.web.tsx', 'apps/mobile/.eas/workflows/deploy-to-testers.yml', 'packages/core/test/reducer.test.ts'])).toBe(false);
     expect(changesTheApp([])).toBe(false);
   });
@@ -119,6 +119,40 @@ describe('the hourly cleanup', () => {
 
   it('starts a branch for the newly public build when a newer one is still in review', () => {
     expect(afterLive({ rebuilds: [r207, r208], liveVersion: storeVersion(r207.time) })).toEqual({ action: 'restart', from: 'c208' });
+  });
+});
+
+describe('the live version a run goes by', () => {
+  const now = Date.parse('2026-12-10T12:00:00Z');
+
+  it('is the newest the store has shown, when it answers with an older one (release/ios, 2026-12-09 and 12-10)', () => {
+    // What Apple's lookup answered, hour by hour; each turn back deleted release/ios and started it again.
+    const answers = ['2026.1202.1958', '2026.1208.1924', '2026.1202.1958', '2026.1208.1924', '2026.1208.2327', '2026.1202.1958', '2026.1208.2327', '2026.1208.1924', '2026.1208.2327'];
+    const seen: string[] = [];
+    const went = answers.map((read) => {
+      const { live, remember } = liveOf({ read, seen, now });
+      if (remember) seen.push(remember);
+      return live;
+    });
+    expect(went).toEqual(['2026.1202.1958', ...Array(3).fill('2026.1208.1924'), ...Array(5).fill('2026.1208.2327')]);
+    expect(seen).toEqual(['2026.1202.1958', '2026.1208.1924', '2026.1208.2327']);
+  });
+
+  it('is read from the tags in any order, by number', () => {
+    expect(liveOf({ read: '2026.923.5', seen: ['2026.1009.5', '2026.923.5', '2026.1008.2327'], now })).toEqual({ live: '2026.1009.5', remember: null });
+  });
+
+  it('is none when the store cannot be read, so the branch stays as it is', () => {
+    expect(liveOf({ read: null, seen: ['2026.1208.1924'], now })).toEqual({ live: null, remember: null });
+  });
+
+  it('is remembered only when it can be a build of ours: not 1.0, and not one from after now', () => {
+    expect(liveOf({ read: '1.0.0', seen: [], now })).toEqual({ live: '1.0.0', remember: null });
+    expect(liveOf({ read: '2027.101.0', seen: [], now })).toEqual({ live: '2027.101.0', remember: null });
+  });
+
+  it('is kept as a tag on the repository, one for each version', () => {
+    expect(liveTag('ios', '2026.1208.2327')).toBe('live/ios/2026.1208.2327');
   });
 });
 
@@ -239,6 +273,28 @@ describe('a copy with a conflict', () => {
     expect(yml).toMatch(/claude_code_oauth_token: \$\{\{ secrets\.CLAUDE_CODE_OAUTH_TOKEN \}\}/);
     expect(yml).toMatch(/if: env\.HAS_CLAUDE_KEY != 'true'\n\s+env:[\s\S]*?conflict-note/);
     expect(yml).toMatch(/claude-code-action@[0-9a-f]{40} # v1\.[0-9.]+\n\s+if: env\.HAS_CLAUDE_KEY == 'true'/);
+  });
+
+  it('reads the decisions a text cites by path, as the decision log\'s test does, numbered and dated', () => {
+    const text = [
+      '# (docs/decisions/2026-11-20-copies-let-claude-run-the-tests.md).',
+      ' * docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md: and again',
+      '(docs/decisions/2026-11-20-copies-let-claude-run-the-tests.md)',
+      'see docs/decisions/0155-while-a-new-build-is-in.md, and decisions.md 155'
+    ].join('\n');
+    expect(citedDecisions(text)).toEqual([
+      'docs/decisions/0155-while-a-new-build-is-in.md',
+      'docs/decisions/2026-11-20-copies-let-claude-run-the-tests.md',
+      'docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md'
+    ]);
+    expect(citedDecisions('decisions.md 155, and no path')).toEqual([]);
+  });
+
+  it('every decision the machinery cites is on main, so a copy can take it with the machinery', () => {
+    // 26 copies failed unit from 2026-11-18 to 11-22: release-copy-conflict.yml cited a decision release/ios did not have.
+    const cited = citedDecisions(MACHINERY.map((f) => readFileSync(f, 'utf8')).join('\n'));
+    expect(cited.length).toBeGreaterThan(0);
+    for (const f of cited) expect(() => readFileSync(f), f).not.toThrow();
   });
 
   it('each copy also takes main\'s server-calls check, which reads main\'s server on a release branch', () => {

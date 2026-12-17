@@ -6,7 +6,8 @@
 // and Add to our key words for someone who may edit them. FIA's study
 // guides open the same sheet for a word the team's list holds, and a team's
 // word made from a list shows the list's meaning on its page (`FromList`).
-import { keyTermsFor, languageName, type KeyWordDoc } from '@langquest-next/core';
+import { keyTermsFor, languageName, sourceLineCredit, type KeyWordDoc } from '@langquest-next/core';
+import { LicenceLine } from '../sources/LicenceSheet';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
@@ -18,7 +19,7 @@ import { HelpInfo, Ico, LinkBtn, PrimaryBtn, SectionLabel, Sheet } from '../ui/k
 import { txt } from '../ui/textStyles';
 import { C, radius, space, target, type as T } from '../ui/theme';
 import { styles as ps } from '../recording/blockStyles';
-import { languageLabel } from '../admin/adminModel';
+import { languageLabel } from '../reference/languages';
 import { shownClock } from '../study/studyText';
 import { ownWordOf, shortName, type KeyWordList } from './listsModel';
 import { meaningParagraphs } from './searchModel';
@@ -31,7 +32,7 @@ function recordingLength(seconds: number): string {
 }
 
 /** "Hear FIA explain it", the list's language and the recording's length (once known): a tap plays it, another pauses it. */
-export function KeyWordHear(props: { ctx: Ctx; list: KeyWordList; word: KeyWordDoc }) {
+function KeyWordHear(props: { ctx: Ctx; list: KeyWordList; word: KeyWordDoc }) {
   const { list, word } = props;
   const audio = useKeyWordAudio(props.ctx, word.audio);
   const name = shortName(list);
@@ -60,7 +61,7 @@ export function KeyWordHear(props: { ctx: Ctx; list: KeyWordList; word: KeyWordD
 }
 
 /** "What it means": the full meaning, its links to the list's other words underlined; a tap opens that word. */
-export function KeyWordMeaning(props: { list: KeyWordList; word: KeyWordDoc; onWord: (word: KeyWordDoc) => void }) {
+function KeyWordMeaning(props: { list: KeyWordList; word: KeyWordDoc; onWord: (word: KeyWordDoc) => void }) {
   const { list } = props;
   const ids = useMemo(() => new Set(list.words.map((w) => w.id)), [list.words]);
   const paragraphs = useMemo(() => meaningParagraphs(props.word.body, ids), [props.word.body, ids]);
@@ -156,7 +157,7 @@ export function KeyWordSheet(props: {
       ) : null}
       {props.onPage ? <LinkBtn label={t('keyTerms.sheet.everyPassage')} help={t('keyTerms.sheet.everyPassageHelp')} style={{ alignSelf: 'flex-start' }} onPress={() => props.onPage!(word)} /> : null}
       <KeyWordMeaning list={list} word={word} onWord={(w) => setTrail([...trail, w])} />
-      {list.source ? <Text style={txt.xs}>{list.source}</Text> : null}
+      {list.source ? <LicenceLine credit={sourceLineCredit(list.source)} fallback={list.source} /> : null}
       {mine ? <Text style={[txt.xsStrong, { color: C.primary }]}>{t('keyTerms.sheet.ours', { language })}</Text> : null}
     </Sheet>
   );

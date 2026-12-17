@@ -5,7 +5,7 @@
 // no I/O, so the rules are tested in apps/mobile/test/helpsModel.test.ts.
 import { parseRef, type KeyTermView, type VerseRange } from '@langquest-next/core';
 import { markTerms } from '../recording/workspaceModel';
-import { termWords } from '../config/model';
+import { termSearchWords } from '../keyTerms/model';
 import type { VerseRow } from '../sources/model';
 import { t } from '../i18n';
 import type { Bible } from './BibleSheet';
@@ -103,7 +103,7 @@ export function refInPassage(refs: readonly string[], range: VerseRange | null):
 
 // ---- a key word in the verses ---------------------------------------------------------------
 
-export interface WordHit {
+interface WordHit {
   row: VerseRow;
   /** The verse's text, with the word's places marked. */
   parts: { text: string; hit: boolean }[];
@@ -115,7 +115,7 @@ export interface WordHit {
  * found by ("Word (Logos)" is found by "word" and "logos").
  */
 export function wordHits(rows: readonly VerseRow[] | null, term: string): WordHit[] {
-  const words = termWords(term).map((w, i) => ({ termId: String(i), term: w }));
+  const words = termSearchWords(term).map((w, i) => ({ termId: String(i), term: w }));
   if (!rows || words.length === 0) return [];
   const out: WordHit[] = [];
   for (const row of rows) {
@@ -175,7 +175,7 @@ export function othersSay(languages: readonly LanguageTerms[], term: Pick<KeyTer
 }
 
 /** A key word other languages have in these verses and this language does not yet. */
-export interface WordSuggestion { termId: string; term: string; gloss: string; languages: string[] }
+interface WordSuggestion { termId: string; term: string; gloss: string; languages: string[] }
 
 /**
  * Key words the organization's other languages use in these verses that

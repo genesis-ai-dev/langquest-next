@@ -43,9 +43,8 @@ export interface AlertKind {
   /** A person acts on it on a page (grant, publish, renew), not a code change. */
   person?: true;
   /**
-   * "Could not read": the page could not ask a provider or a job's object, which
-   * says nothing yet about LangQuest, so it gets no Linear issue (decision
-   * 2026-11-17-each-ops-line-has-a-linear-issue.md).
+   * The line says the page could not ask a provider, not that LangQuest has a problem: it gets no Linear issue
+   * (docs/decisions/2026-11-17-each-ops-line-has-a-linear-issue.md, "Could not read"), and the next check reads it again.
    */
   unread?: true;
 }
@@ -60,13 +59,13 @@ const COUNTED: Recheck = { everyMin: 10 };
 const JOB_WINDOW: Recheck = { windowH: 48 };
 
 export const KINDS = {
-  // ---- Server jobs (diag.jobs over 2 days; scripts/diagSignals.ts jobSignals) ----
+  // ---- Server jobs (diag.jobs over 2 days; server/diagSignals.ts jobSignals) ----
   'job-stopped': { part: 'jobs', title: 'A server job stopped', recheck: LIVE },
   'job-failing': { part: 'jobs', title: 'A server job fails run after run', recheck: LIVE },
   'job-failures': { part: 'jobs', title: 'A server job fails often', recheck: JOB_WINDOW },
   'job-partial': { part: 'jobs', title: 'A server job does only part of its work', recheck: JOB_WINDOW },
   'push-delivery-low': { part: 'jobs', title: 'Push delivery sends few of its notifications', recheck: JOB_WINDOW },
-  'job-unreachable': { part: 'container', title: 'Could not ask a job how it is', recheck: LIVE, unread: true },
+  'job-unreachable': { part: 'container', title: 'Could not ask a job how it is', recheck: LIVE },
   'job-over-limit': { part: 'container', title: 'A server job ran past its time limit', recheck: LIVE },
   'pg-cron-failed': { part: 'cron', title: 'A database job failed', recheck: DAY },
   'push-waiting': { part: 'push', title: 'Notifications wait to be pushed', recheck: { everyMin: 5 } },
@@ -95,6 +94,8 @@ export const KINDS = {
   // ---- Builds in the field and stuck phones (counted every 10 minutes) ----
   'update-crashes': { part: 'fleet', title: 'An update crashes often', recheck: { ...COUNTED, phones: true } },
   'old-reducer': { part: 'fleet', title: 'Phones need a store update', recheck: { ...COUNTED, ...WEEK_PHONES }, person: true },
+  'version-floor-held': { part: 'fleet', title: 'The lowest version that may sync waits for a person', recheck: COUNTED },
+  'version-floor-soon': { part: 'fleet', title: 'Phones fall below the lowest version that may sync this week', recheck: { ...COUNTED, ...WEEK_PHONES } },
   'stuck-lost-recordings': { part: 'fleet', title: 'Stuck phones lost recordings', recheck: { ...COUNTED, ...WEEK_PHONES } },
   'phones-quiet': { part: 'fleet', title: 'Phones went quiet', recheck: { ...COUNTED, windowH: 72, phones: true } },
   'first-download-slow': { part: 'fleet', title: 'A language\'s first download was slow', recheck: { ...COUNTED, windowH: 48 } },
@@ -113,6 +114,11 @@ export const KINDS = {
   'nearby-find-failing': { part: 'nearby', title: 'Share nearby could not start on several phones', recheck: DAY_PHONES },
   'nearby-carried-ahead': { part: 'nearby', title: 'Work carried for a teammate was refused as stamped ahead', recheck: DAY_PHONES },
   'nearby-revoked-near': { part: 'nearby', title: 'A revoked phone tried to share with a team', recheck: WEEK_PHONES, person: true },
+
+  // ---- Uploads (diag.ops_uploads, counted every 10 minutes; docs/decisions/2026-12-11-ops-dashboard-uploads-page.md) ----
+  // The two uploads kinds are no longer raised (2026-12-16, docs/decisions/2026-12-16-uploads-by-source-and-language-trends.md): kept so older lines still read.
+  'uploads-language-dropped': { part: 'uploads', title: 'A language sent under half its usual week', recheck: { everyMin: 10, windowH: 168 }, person: true },
+  'uploads-language-quiet': { part: 'uploads', title: 'A language sent nothing for 7 days', recheck: { everyMin: 10, windowH: 168 }, person: true },
 
   // ---- Releases ----
   'version-json-down': { part: 'code', title: 'The web app did not answer', recheck: LIVE },
@@ -135,7 +141,9 @@ export const KINDS = {
   'long-transaction': { part: 'dbdetail', title: 'A database transaction stayed open', recheck: LIVE },
   'long-query': { part: 'dbdetail', title: 'A query ran for a long time', recheck: LIVE },
   'dead-rows': { part: 'dbdetail', title: 'A table has many dead rows', recheck: LIVE },
-  'supabase-unreadable': { part: 'supabase', title: 'Could not read the Supabase project', recheck: LIVE },
+  // Supabase's management service failing for under a minute (a gateway error, no answer in 15 s) while the project
+  // serves the app: five checks in 13 days, each gone at the next, one after the read asked again (LAN-332).
+  'supabase-unreadable': { part: 'supabase', title: 'Could not read the Supabase project', recheck: LIVE, unread: true },
   'supabase-unhealthy': { part: 'supabase', title: 'The Supabase project is not healthy', recheck: LIVE },
   'supabase-services-down': { part: 'supabase', title: 'Supabase services are down', recheck: LIVE },
   'edge-throttled': { part: 'supabase', title: 'An Edge Function is throttled', recheck: LIVE },
@@ -161,6 +169,7 @@ export const KINDS = {
   // ---- People, support, access ----
   'join-requests-waiting': { part: 'people', title: 'Join requests wait', recheck: LIVE, person: true },
   'blue-check-waiting': { part: 'support', title: 'Organizations wait for a blue check', recheck: LIVE, person: true },
+  'language-request-waiting': { part: 'support', title: 'Languages wait to be added to the language list', recheck: LIVE, person: true },
   'content-report-due': { part: 'support', title: 'A content report waits', recheck: LIVE, person: true },
   'staff-only-reports': { part: 'support', title: 'Reports only staff can act on', recheck: LIVE, person: true },
   'device-code-limit': { part: 'security', title: 'The device-code limit refused many requests', recheck: DAY },
@@ -196,6 +205,8 @@ export const KINDS = {
   'research-stopped': { part: 'research', title: 'The research team stopped writing reports', recheck: { daily: ['13:23'], takesMin: 60 } },
   'roadmap-suggestions': { part: 'roadmap', title: 'Roadmap suggestions wait for an answer', recheck: LIVE, person: true },
   'roadmap-full': { part: 'roadmap', title: 'The public roadmap took its sends of the day', recheck: LIVE },
+  'timings-stalled': { part: 'timings', title: 'Verse timing jobs wait, but nothing is timed', recheck: { everyMin: 60 } },
+  'timings-jobs-failed': { part: 'timings', title: 'Verse timing jobs ended with an error', recheck: LIVE },
 
   // ---- The page itself ----
   'unreadable': { part: '', title: 'A part could not be read', recheck: LIVE, unread: true }
@@ -264,7 +275,7 @@ export function lineIssues(items: readonly { issues?: readonly string[] }[]): st
 export interface WatchLine { key: string; level: string; text: string; title: string; part: string; link?: string; settleMin: number }
 
 /** How long a merge takes to reach what a line's check reads: the deploy on merge (pageFixes.ts DEPLOY_MIN). */
-export const DEPLOY_MIN = 30;
+const DEPLOY_MIN = 30;
 
 /**
  * The most minutes from a merge or a close to the first check that no longer counts what came before it: the
@@ -282,8 +293,9 @@ export const WATCH_LINES_MAX = 50;
  * The lines the watch must hand to Claude itself: not one a person acts on
  * in the page (a queue), not one that already names its Linear issues (a
  * nightly failure's), not one the watch finds in the records under its own
- * key, and not a "Could not read" kind (`unread`), which says the page could
- * not ask a provider or a job's object, not that LangQuest has a problem.
+ * key, and not "Could not read" (a kind marked `unread`: a whole part, or
+ * one Supabase project), which says the page could not ask a provider, not
+ * that LangQuest has a problem.
  */
 export function watchLines(items: readonly { key: string; level: string; text: string; section: string; link?: string; watchKey: string; issues?: readonly string[]; recheck?: Recheck }[]): WatchLine[] {
   const out = new Map<string, WatchLine>();

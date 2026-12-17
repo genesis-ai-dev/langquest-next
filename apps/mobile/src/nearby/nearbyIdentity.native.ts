@@ -37,7 +37,6 @@ export interface IdentityInput {
 }
 
 const askKey = (profileId: string) => `nearbyCertAsked:${profileId}`;
-const HOLD_KEY = 'nearbyHold';
 const openOrgsKey = (profileId: string) => `nearbyOpenOrgs:${profileId}`;
 const OPEN_KEY = 'nearbyOpen';
 
@@ -82,24 +81,22 @@ export function refreshNearbyIdentity(input: IdentityInput): Promise<void> {
   return turn;
 }
 
-/** "Hold teammates' recordings", as pressed or by default, where `openLanguage` reads it (5.6). */
+/** Whether this phone holds teammates' recordings, by its cover alone (`holdChoiceOf`), where `openLanguage` reads it (5.6). Async as it was. */
 export async function refreshHoldChoice(worn: boolean): Promise<void> {
-  keepHoldChoice(holdChoiceOf(await (await getStore()).meta(HOLD_KEY), worn));
-}
-
-/** The row pressed: written as pressed, so it stays whatever the disguise does later, then kept where `openLanguage` reads it. */
-export async function pressHoldChoice(hold: boolean, worn: boolean): Promise<void> {
-  await (await getStore()).setMeta(HOLD_KEY, hold ? 'true' : 'false');
-  await refreshHoldChoice(worn);
+  keepHoldChoice(holdChoiceOf(worn));
 }
 
 /**
- * The organizations where this person's phone shares while LangQuest is open (15.6), as the server
- * last said: kept on the phone, since the mode runs only offline. A turn-off reaches it the next
- * time the phone is online.
+ * The organizations where this person's phone shares while LangQuest is open (15.6), the ones with
+ * `nearby` on as the server last said: kept on the phone, since the mode runs only offline. A
+ * turn-off reaches it the next time the phone is online. A certificate held counts too: until the
+ * server's next answer, the list a phone kept before there was one feature names only the
+ * organizations that had `nearby_open`, and the server takes back an organization's certificates
+ * when it turns `nearby` off there (`refresh`, docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
  */
 export async function nearbyOpenOrgs(actorId: string): Promise<Set<string>> {
-  return parseOpenOrgs(await (await getStore()).meta(openOrgsKey(actorId)));
+  const [kept, chains] = await Promise.all([getStore().then((store) => store.meta(openOrgsKey(actorId))), readChains(actorId)]);
+  return new Set([...parseOpenOrgs(kept), ...Object.keys(chains)]);
 }
 
 /**
@@ -115,7 +112,7 @@ export async function keepOpenOrgsFromJoin(profileId: string, orgIds: readonly s
   heldChanged();
 }
 
-/** "Share while LangQuest is open", as pressed on this phone or on by default. */
+/** The Share nearby switch, as pressed on this phone; off until pressed (`openSwitchOf`). */
 export async function nearbyOpenSwitch(): Promise<boolean> {
   return openSwitchOf(await (await getStore()).meta(OPEN_KEY));
 }
@@ -222,12 +219,13 @@ async function ask(input: IdentityInput, key: InstallKey, languages: string[], f
   // 429 or 503: keep what is held, and ask again at the next check. A 503 is a Worker with no
   // signing key, which never mends by itself, so it is noted: otherwise nearby sync fails silently.
   if (call.kind === 'later') {
-    if (call.status === 503) noteExpected('nearby certificate', new Error('the Worker cannot sign certificates yet (503)'));
+    // Each cause its own fixed code, so they arrive apart rather than all as `nearby certificate / Error` (2026-12-04).
+    if (call.status === 503) noteExpected('nearby certificate', new Error('the Worker cannot sign certificates yet (503)'), 'http503');
     if (call.limited) noteLimited(actorId, true);
     return false;
   }
   const answer = certificateAnswerOf(call.body);
-  if (!answer) { noteExpected('nearby certificate', new Error('an answer the Worker would not send')); return false; }
+  if (!answer) { noteExpected('nearby certificate', new Error('an answer the Worker would not send'), 'answer'); return false; }
   noteLimited(actorId, false);
 
   if (answer.revoked) {
@@ -255,7 +253,7 @@ async function ask(input: IdentityInput, key: InstallKey, languages: string[], f
   for (const { orgId: org, chain } of answer.chains) {
     const refused = await usable(chain, org);
     if (refused === null) { chains[org] = chain; continue; }
-    noteExpected('nearby certificate', new Error(refused));
+    noteExpected('nearby certificate', new Error(refused), 'chain');
     const before = held[org];
     if (before && await usable(before, org) === null) { chains[org] = before; keptOrgs.add(org); }
   }
@@ -271,7 +269,7 @@ async function ask(input: IdentityInput, key: InstallKey, languages: string[], f
       passes.push(held);
       continue;
     }
-    if (!keptOrgs.has(held.orgId)) noteExpected('nearby certificate', new Error('a pass not for this person and key, or not signed by the Worker'));
+    if (!keptOrgs.has(held.orgId)) noteExpected('nearby certificate', new Error('a pass not for this person and key, or not signed by the Worker'), 'pass');
   }
   // An organization whose new chain could not be checked keeps the passes it held, as it keeps its chain.
   for (const held of await readPasses(actorId)) if (keptOrgs.has(held.orgId)) passes.push(held);
@@ -288,7 +286,7 @@ async function ask(input: IdentityInput, key: InstallKey, languages: string[], f
     const root = ROOT_KEYS.get(signed.kid);
     const list = parseRevocationList(signed.text, { orgId: signed.orgId, kid: signed.kid });
     if (!root || !list || !await signedBy(nobleVerify, root, nearbyBytes('revoked', signed.text), signed.sig)) {
-      noteExpected('nearby certificate', new Error('a revocation list not signed by the Worker'));
+      noteExpected('nearby certificate', new Error('a revocation list not signed by the Worker'), 'revocations');
       continue;
     }
     // The highest seq wins: a list only grows.

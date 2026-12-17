@@ -3,7 +3,9 @@ import {
   checkChain, eventDigest, NEARBY_BATCH_MAX_EVENTS, nearbyBytes, nearbyCopy, nearbyParentError, nearbyPayloadError, parseBatchManifest, signedBy, type BatchManifest, type Sha256, type Verify
 } from '@langquest-next/core/nearby';
 import type { RpcAnswer } from './nearby';
-import { accountFromChain, type AccountDeps, type CheckedJoin } from './nearbyJoin';
+import { serviceClient, type Env } from './env';
+import { accountDeps, accountFromChain, trustedKeys, type AccountDeps, type CheckedJoin } from './nearbyJoin';
+import { subtleSha256, subtleVerify } from './nearbyKeys';
 
 /**
  * Delivery through a teammate (docs/nearby-sync-plan.md section 6): a phone that reaches the
@@ -47,14 +49,14 @@ export interface RelayDeps {
 }
 
 /** One event's answer, as `append_events` gives it. */
-export interface RelayVerdict {
+interface RelayVerdict {
   id: string;
   accepted: boolean;
   serverSeq: number | null;
   reason: string | null;
 }
 
-export interface RelayBatchAnswer {
+interface RelayBatchAnswer {
   key: string;
   n: number;
   refused?: string;
@@ -227,4 +229,19 @@ async function relay(request: Request, deps: RelayDeps): Promise<Response> {
       return { ...answers[i]!, verdicts };
     })
   });
+}
+
+/** The relay's calls with the service role, and the newcomer's account as the join route makes it (index.ts). */
+export function relayDeps(env: Env, profileOf: RelayDeps['profileOf']): RelayDeps {
+  return {
+    accounts: accountDeps(env),
+    rootKeys: trustedKeys(env),
+    profileOf,
+    mayRead: async (orgId, streamId, profileId) => await serviceClient(env).rpc('can_read_stream', { p_org: orgId, p_stream: streamId, p_profile: profileId }),
+    append: async (author, key, events, clientVersion) => await serviceClient(env).rpc('relay_append_events', {
+      p_author: author, p_key: key, p_events: events, p_client_version: clientVersion
+    }),
+    verify: subtleVerify,
+    sha256: subtleSha256
+  };
 }

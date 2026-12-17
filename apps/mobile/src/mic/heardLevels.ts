@@ -6,7 +6,7 @@
 // `mic-setup:v1`, which held a chosen cutoff and pause.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { noteExpected } from '../diagnostics/report';
-import { parseHeardLevels, type HeardLevels } from '../recording/model';
+import { parseHeardLevels, type HeardLevels } from './model';
 
 const KEY = 'mic-heard:v1';
 let cached: HeardLevels | null | undefined;

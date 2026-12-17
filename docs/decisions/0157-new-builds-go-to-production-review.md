@@ -171,3 +171,5 @@ and the deploy on main (`deploy-to-testers.yml`) share the EAS concurrency
 group `google-play`, so the hourly step waits for a deploy that is
 uploading instead of deleting its upload's edit, and deploys take turns
 (`docs/decisions/2026-11-17-play-uploads-take-turns.md`).
+
+Amended (2026-12-10, Carl Sauder): `updateStatus.ts` moved out of the shell with the app's other update code; it is now `apps/mobile/src/appVersion/updateStatus.ts`. What it does is unchanged.

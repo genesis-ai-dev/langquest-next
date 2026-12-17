@@ -55,7 +55,9 @@ do $$ begin
     raise exception 'language membership row wrong';
   end if;
   if not public.language_listed('org1', 'L1') then raise exception 'L1 should be listed'; end if;
-  if public.effective_role_of(public.org_privileges('org1', 't1', 'L1')) <> 'translator' then raise exception 't1 should translate L1'; end if;
+  if array(select unnest(public.org_privileges('org1', 't1', 'L1')) order by 1) <> array['fill_reference', 'send_to_reviewers', 'translate', 'view_status'] then
+    raise exception 't1 should hold the translator role at L1, holds %', public.org_privileges('org1', 't1', 'L1');
+  end if;
   if cardinality(public.org_privileges('org1', 't1', null)) <> 0 then raise exception 't1 holds nothing at org scope'; end if;
 end $$;
 
@@ -481,6 +483,30 @@ do $$ begin
     raise exception 'delete should have been refused';
   exception when insufficient_privilege then null;
   end;
+  -- A row trigger does not fire on a truncate (LAN-441).
+  begin
+    truncate public.events;
+    raise exception 'truncate should have been refused';
+  exception when insufficient_privilege then null;
+  end;
+  if not exists (select 1 from public.events where id = 'o1') then raise exception 'the log lost an event'; end if;
+end $$;
+-- 6b. No role of the API may truncate the log, and anon and authenticated no
+--     table of public, also one a later migration makes (LAN-441).
+do $$ declare r text; t text; begin
+  foreach r in array array['anon', 'authenticated', 'service_role'] loop
+    if has_table_privilege(r, 'public.events', 'truncate') then raise exception '% may truncate the event log', r; end if;
+  end loop;
+  select string_agg(format('%s on %s', g.r, c.relname), ', ') into t
+  from pg_class c cross join unnest(array['anon', 'authenticated']) g(r)
+  where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and has_table_privilege(g.r, c.oid, 'truncate');
+  if t is not null then raise exception 'an API role may truncate: %', t; end if;
+  create table public.smoke_truncate_default (id int);
+  if has_table_privilege('anon', 'public.smoke_truncate_default', 'truncate')
+     or has_table_privilege('authenticated', 'public.smoke_truncate_default', 'truncate') then
+    raise exception 'a new table gives an API role the right to truncate';
+  end if;
+  drop table public.smoke_truncate_default;
 end $$;
 
 -- 7. Long-offline liabilities (docs/flow-coverage-audit.md L1, L2, L10).
@@ -516,7 +542,9 @@ select * from public.append_events(format('[
 ]', lpad(((extract(epoch from now()) * 1000)::bigint - 30000)::text, 15, '0'))::jsonb);
 select set_config('request.jwt.claim.sub', 't1', false);
 do $$ declare r record; begin
-  if public.effective_role_of(public.org_privileges('org1', 't1', 'L1')) <> 'translator' then raise exception 't1 should be a translator again'; end if;
+  if array(select unnest(public.org_privileges('org1', 't1', 'L1')) order by 1) <> array['fill_reference', 'send_to_reviewers', 'translate', 'view_status'] then
+    raise exception 't1 should be a translator again, holds %', public.org_privileges('org1', 't1', 'L1');
+  end if;
   select * into r from public.append_events(format('[
     {"id":"e7c1","type":"v1.TakeSubmitted","orgId":"org1","streamId":"L1","actorId":"t1","deviceId":"dB","hlc":"%s:000000:dB","payload":{"takeId":"take-old"}}
   ]', lpad(((extract(epoch from now()) * 1000)::bigint - 2 * 86400000)::text, 15, '0'))::jsonb);
@@ -809,7 +837,7 @@ declare v_org text; n int; v_actor text;
 begin
   v_org := public.redeem_invite_v2('tok-secret-1');
   if v_org <> 'org1' then raise exception 'redeem returned %', v_org; end if;
-  if public.effective_role_of(public.org_privileges('org1', 'newbie', 'L1')) is null then raise exception 'membership not granted'; end if;
+  if cardinality(public.org_privileges('org1', 'newbie', 'L1')) = 0 then raise exception 'membership not granted'; end if;
   select actor_id into v_actor from public.events
     where stream_id = '_org' and type = 'v1.MemberAdded' and payload->>'profileId' = 'newbie';
   if v_actor <> 'service' then raise exception 'membership granted under actor %, not service', v_actor; end if;
@@ -886,7 +914,7 @@ begin
   if n <> 0 then raise exception 'a request wrote to the log'; end if;
   -- An asker cannot admit themselves.
   begin
-    perform public.decide_join_request('req1', true, 'org_admin');
+    perform public.decide_join_request_v2('req1', true, 'org_admin');
     raise exception 'asker admitted themselves';
   exception when sqlstate '42501' then null;
   end;
@@ -898,15 +926,15 @@ declare n int;
 begin
   -- Accepting without a role is refused: a membership needs one.
   begin
-    perform public.decide_join_request('req1', true, null);
+    perform public.decide_join_request_v2('req1', true, null);
     raise exception 'accepted with no role';
   exception when sqlstate '22023' then null;
   end;
-  perform public.decide_join_request('req1', true, 'lang_lead');
+  perform public.decide_join_request_v2('req1', true, 'lang_lead');
   select count(*) into n from public.events
     where stream_id = '_org' and type = 'v1.JoinDecided' and payload->>'requestId' = 'req1' and (payload->>'accepted')::boolean;
   if n <> 1 then raise exception 'JoinDecided not appended'; end if;
-  if public.effective_role_of(public.org_privileges('org1', 'asker', 'L1')) is null then raise exception 'asker not admitted'; end if;
+  if cardinality(public.org_privileges('org1', 'asker', 'L1')) = 0 then raise exception 'asker not admitted'; end if;
   select count(*) into n from public.join_requests where id = 'req1';
   if n <> 0 then raise exception 'decided request left open'; end if;
 end $$;
@@ -941,10 +969,10 @@ begin
   exception when sqlstate '22023' then null;
   end;
   perform public.decide_join_request_v2('req-scope', true, 'lang_lead', '{"level":"language","languageId":"din"}');
-  if public.effective_role_of(public.org_privileges('org1', 'asker-scope', 'din')) is null then raise exception 'asker-scope not admitted to din'; end if;
-  if public.effective_role_of(public.org_privileges('org1', 'asker-scope', 'nus')) is not null then raise exception 'asker-scope admitted beyond din'; end if;
-  if public.effective_role_of(public.org_privileges('org1', 'asker-scope', null)) is not null then raise exception 'asker-scope admitted org-wide'; end if;
-  -- Asking again after the decision is a no-op, as for the old signature.
+  if cardinality(public.org_privileges('org1', 'asker-scope', 'din')) = 0 then raise exception 'asker-scope not admitted to din'; end if;
+  if cardinality(public.org_privileges('org1', 'asker-scope', 'nus')) <> 0 then raise exception 'asker-scope admitted beyond din'; end if;
+  if cardinality(public.org_privileges('org1', 'asker-scope', null)) <> 0 then raise exception 'asker-scope admitted org-wide'; end if;
+  -- Asking again after the decision is a no-op.
   perform public.decide_join_request_v2('req-scope', true, 'lang_lead', '{"level":"language","languageId":"din"}');
 end $$;
 
@@ -989,6 +1017,26 @@ do $$ declare n int; begin
   if public.get_user_state()->>'termsVersion' <> '2026-10' then raise exception 'person stream not read back'; end if;
   if not exists (select 1 from public.events where org_id = '_person' and stream_id = 'akol') then raise exception 'person stream row missing'; end if;
 end $$;
+-- Languages I know (20261208043000): each change kept, the latest read back, the same list again done, a bad code refused.
+do $$ begin
+  if public.get_user_state()->'languagesKnown' <> 'null'::jsonb then raise exception 'known languages before any choice'; end if;
+  perform public.record_user_event('akol:reads:1', 'v1.LanguagesKnownSet', '{"languages":["eng","fra"]}'::jsonb);
+  perform public.record_user_event('akol:reads:2', 'v1.LanguagesKnownSet', '{"languages":["eng","fra"]}'::jsonb);
+  perform public.record_user_event('akol:reads:3', 'v1.LanguagesKnownSet', '{"languages":["hau","stan1293"]}'::jsonb);
+  perform public.record_user_event('akol:reads:3', 'v1.LanguagesKnownSet', '{"languages":["hau","stan1293"]}'::jsonb);
+  if public.get_user_state()->'languagesKnown' <> '["hau","stan1293"]'::jsonb then raise exception 'known languages not read back'; end if;
+  if (select count(*) from public.events where org_id = '_person' and stream_id = 'akol' and type = 'v1.LanguagesKnownSet') <> 2 then
+    raise exception 'known languages should be kept once a change';
+  end if;
+  begin
+    perform public.record_user_event('akol:reads:4', 'v1.LanguagesKnownSet', '{"languages":["Not A Code"]}'::jsonb);
+    raise exception 'a bad known language was kept';
+  exception when sqlstate '22023' then null; end;
+  begin
+    perform public.record_user_event('akol:reads:5', 'v1.LanguagesKnownSet', '{"languages":["eng"],"more":1}'::jsonb);
+    raise exception 'known languages with more fields was kept';
+  exception when sqlstate '22023' then null; end;
+end $$;
 do $$ declare r record; begin
   select * into r from public.append_events('[
     {"id":"pp1","type":"v1.TermsAccepted","orgId":"_person","streamId":"akol","actorId":"akol","deviceId":"dB","hlc":"000000000000600:000000:dB","payload":{"version":"x"}}
@@ -1005,12 +1053,15 @@ end $$;
 -- 14. Signed out reaches nothing that reads a missing caller as the
 -- service role (decisions.md 64). A security definer function anon may run
 -- must be on this list; a new one fails here until it is revoked or listed.
+-- request_session_live: PostgREST runs it before every request, as the
+-- request's role, so anon must run it; it reads only the token's own
+-- session_id, which an anon key has none of, and changes nothing (LAN-442).
 do $$ declare v text; begin
   select string_agg(p.proname, ', ' order by p.proname) into v
   from pg_proc p
   where p.pronamespace = 'public'::regnamespace and p.prosecdef
     and has_function_privilege('anon', p.oid, 'execute')
-    and p.proname not in ('preview_invite');
+    and p.proname not in ('preview_invite', 'request_session_live');
   if v is not null then raise exception 'anon may run security definer functions: %', v; end if;
   select string_agg(f, ', ') into v
   from unnest(array['put_snapshot', 'drop_snapshots_before', 'stage_snapshot_units', 'put_passage_lines', 'put_passage_lines_delta', 'passage_line_digests', 'list_streams', 'list_streams_page', 'snapshot_heads_page', 'record_blob', 'invalidate_blob', 'org_privileges', 'blob_access',

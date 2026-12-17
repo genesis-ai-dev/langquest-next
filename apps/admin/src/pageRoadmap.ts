@@ -2,7 +2,9 @@
  * The Roadmap page (docs/roadmap.md, docs/decisions/2026-11-27-a-public-roadmap-that-anyone-can-answer.md):
  * the public roadmap's items in their parts, how important people said each one is and what they wrote,
  * and the suggestions that wait for an answer. A tap on an item opens it to change its part, words,
- * picture and Linear issue; a suggestion becomes a new item, is added to an item, or is hidden. Plain
+ * picture and Linear issue; a suggestion becomes a new item, is added to an item, or is hidden. A JSON
+ * file dropped on the page (or chosen with Add from a file) adds many items at once, and skips a title the
+ * board has already. Plain
  * JavaScript inside page.ts's script, like pageResearch.ts; everything shown is escaped. Names start with
  * rm so they never meet another page's.
  */
@@ -42,6 +44,9 @@ export const ROADMAP_CSS = String.raw`
 .rmcounts strong { display: block; font-size: 20px; color: var(--ink); }
 .rmpic { display: block; width: 100%; aspect-ratio: 16 / 7; object-fit: cover; border-radius: 10px; background: var(--soft); margin: 0 0 6px; }
 .rmrow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+.rmdrop { border: 2px dashed var(--line); border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.rmdrop.rmover { border-color: var(--primary); background: var(--soft); color: var(--ink); }
+.rmdrop input { display: none; }
 .rmnote { border-top: 1px solid var(--line); padding: 9px 0; font-size: 14px; display: grid; gap: 3px; }
 .rmnote p { margin: 0; white-space: pre-line; }
 @media (max-width: 900px) { .rmboard { grid-template-columns: repeat(4, 220px); } .rmsug { grid-template-columns: minmax(0, 1fr); } .rmacts { justify-content: flex-start; } }
@@ -72,6 +77,51 @@ function rmItemAction(id, state, title, body, issue, picture) {
   const a = { kind: 'roadmap-item', id: id === 'new' ? null : id, state, title: String(title || '').trim(), body: String(body || '').trim(), issue: String(issue || '').trim().toUpperCase() || null };
   if (picture !== undefined) a.picture = picture;
   return a;
+}
+/** A part as a file may name it: progress, "In progress", "Under consideration", any case. */
+function rmStateOf(v) {
+  const w = String(v || '').trim().toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+  const found = RM_STATES.find(([s, t]) => w === s || w === t.toLowerCase());
+  return found ? found[0] : w === 'in progress' ? 'progress' : w === 'under consideration' ? 'considering' : null;
+}
+/**
+ * A dropped file's items as Save would send them, checked one by one. The file is a list of items, or
+ * { items: [...] }; each item has title and state, and may have body (or text) and issue. A title the
+ * board has already (any case) is skipped, so dropping the same file twice adds nothing. Picture is left
+ * out: the editor adds one.
+ */
+function rmFileItems(text, existing) {
+  let data;
+  try { data = JSON.parse(text); } catch { return { add: [], skipped: [], errors: ['The file is not JSON.'] }; }
+  const list = Array.isArray(data) ? data : data && Array.isArray(data.items) ? data.items : null;
+  if (!list) return { add: [], skipped: [], errors: ['The file has no list of items.'] };
+  const have = new Set((existing || []).map((i) => String(i.title || '').trim().toLowerCase()));
+  const add = [], skipped = [], errors = [];
+  list.forEach((x, n) => {
+    const at = 'Item ' + (n + 1);
+    if (!x || typeof x !== 'object') return errors.push(at + ' is not an item.');
+    const title = String(x.title || '').trim();
+    const state = rmStateOf(x.state);
+    const body = String(x.body ?? x.text ?? '').trim();
+    const issue = String(x.issue || '').trim().toUpperCase();
+    if (!title) return errors.push(at + ' has no title.');
+    if (title.length > 120) return errors.push(at + ' ("' + title.slice(0, 40) + '…") has a title over 120 letters.');
+    if (!state) return errors.push(at + ' ("' + title + '") has no part we know: ' + JSON.stringify(x.state ?? null) + '.');
+    if (body.length > 2000) return errors.push(at + ' ("' + title + '") has text over 2,000 letters.');
+    if (issue && !/^[A-Z]{1,10}-[0-9]{1,7}$/.test(issue)) return errors.push(at + ' ("' + title + '") has an issue that is not like LAN-123.');
+    if (have.has(title.toLowerCase())) return skipped.push(title);
+    have.add(title.toLowerCase());
+    add.push(rmItemAction('new', state, title, body, issue));
+  });
+  return { add, skipped, errors };
+}
+/** What the page says when a file is done: how many were added, skipped and refused. */
+function rmFileSummary(added, skipped, errors) {
+  const parts = [];
+  parts.push('Added ' + added + (added === 1 ? ' item.' : ' items.'));
+  if (skipped.length) parts.push('Skipped ' + skipped.length + ' the board has already: ' + skipped.join(', ') + '.');
+  if (errors.length) parts.push('Not added: ' + errors.join(' '));
+  return parts.join(' ');
 }
 `;
 
@@ -131,6 +181,7 @@ function roadmapHtml(d) {
     stat(num(items.filter((i) => ['progress', 'planned', 'considering'].includes(i.state)).length), 'items on the page', '', NOW) +
     stat(num(d.day) + ' / ' + num(d.dayMax), 'sends', d.day >= d.dayMax ? 'bad' : '', LAST_DAY) + '</div>' +
     '<div class="rmbox"><h4>Suggestions</h4>' + (sugs.length ? sugs.map((s) => rmSuggestion(s, items)).join('') : '<p class="muted">No suggestion waits.</p>') + '</div>' +
+    '<label class="rmdrop" id="rm-drop" for="rm-json">Drop a JSON file of items anywhere on this page, or click here to choose one. Titles the board has already are skipped.<input type="file" id="rm-json" accept=".json,application/json" data-rm-json></label>' +
     '<div class="rmbox"><h4>Items</h4><div class="rmboard">' + RM_STATES.slice(0, 4).map(([s, t]) => col(s, t)).join('') + '</div>' +
     (hidden.length ? '<details><summary>Hidden (' + num(hidden.length) + ')</summary><div class="rmboard">' + hidden.map(rmItem).join('') + '</div></details>' : '') + '</div>' +
     rmEditor(d);
@@ -194,7 +245,53 @@ document.addEventListener('click', (e) => {
     return rmDo(action, t, () => decision === 'new' ? 'It is a new item under consideration. Change its words, then save.' : decision === 'add' ? 'Added to the item.' : 'Hidden.');
   }
 });
+/** A JSON file of items: each one saved in turn, then the board read again once. */
+let rmImporting = false;
+async function rmImport(file) {
+  if (rmImporting) return;
+  if (!file) return;
+  if (file.size > 1000000) return say('That file is over 1 MB. A list of items is much smaller.', 'red');
+  const items = (results.roadmap && results.roadmap.data && results.roadmap.data.items) || [];
+  const { add, skipped, errors } = rmFileItems(await file.text(), items);
+  if (!add.length) return say(rmFileSummary(0, skipped, errors), errors.length ? 'red' : 'good');
+  rmImporting = true;
+  let added = 0;
+  try {
+    for (const action of add) {
+      say('Adding ' + (added + 1) + ' of ' + add.length + ': ' + action.title + '…', 'good');
+      try { await post(action); added++; }
+      catch (err) {
+        errors.push('"' + action.title + '": ' + (err.message === 'Signed out' ? 'you are signed out.' : err.message));
+        if (err.message === 'Signed out') break;
+      }
+    }
+  } finally { rmImporting = false; }
+  say(rmFileSummary(added, skipped, errors) + (added ? ' The public page shows them within 5 minutes.' : ''), errors.length ? 'red' : 'good');
+  await reread(['roadmap']);
+}
+/** The drop box, when the Roadmap page is the one on screen: a file dropped anywhere on the page goes to it. */
+const rmZone = () => { const z = $('rm-drop'); return z && z.offsetParent !== null ? z : null; };
+const rmHasFile = (e) => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'));
+document.addEventListener('dragover', (e) => {
+  const zone = rmZone();
+  if (!zone || !rmHasFile(e)) return;
+  e.preventDefault();
+  zone.classList.add('rmover');
+});
+document.addEventListener('dragleave', (e) => {
+  const zone = rmZone();
+  if (zone && !e.relatedTarget) zone.classList.remove('rmover');
+});
+document.addEventListener('drop', (e) => {
+  const zone = rmZone();
+  if (!zone || !rmHasFile(e)) return;
+  e.preventDefault();
+  zone.classList.remove('rmover');
+  rmImport(e.dataTransfer.files && e.dataTransfer.files[0]);
+});
 document.addEventListener('change', async (e) => {
+  const json = e.target.closest && e.target.closest('[data-rm-json]');
+  if (json) { const f = json.files && json.files[0]; json.value = ''; return rmImport(f); }
   const input = e.target.closest && e.target.closest('[data-rm-pic]');
   if (!input || !input.files || !input.files[0]) return;
   try {

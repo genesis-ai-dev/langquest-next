@@ -164,7 +164,7 @@ export function parseJoinCode(input: string): JoinCode | null {
 }
 
 /** Every key the one scanner reads: an invite (link or bare code), a sign-in key, a Forgot password link or a Let someone in code. */
-export type ScannedKey = { kind: 'invite'; token: string; orgId?: string } | { kind: 'signin'; code: string } | { kind: 'reset'; code: string } | JoinCode;
+type ScannedKey = { kind: 'invite'; token: string; orgId?: string } | { kind: 'signin'; code: string } | { kind: 'reset'; code: string } | JoinCode;
 
 export function parseKey(input: string): ScannedKey | null {
   const join = parseJoinCode(input);

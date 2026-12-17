@@ -17,7 +17,7 @@ export interface Env {
    * dashboard's lines that need a Linear issue, which the watch for user
    * issues hands to Claude (userIssues.ts). Production only, as OPS.
    */
-  OPS_LINES?: { lines(): Promise<{ key: string; level: string; text: string; title: string; part: string; link?: string }[]>; named?(): Promise<string[]>; present?(): Promise<{ lines: string[]; parts: string[] }>; shown?(): Promise<{ id: string; level: string; text: string }[]> };
+  OPS_LINES?: { lines(): Promise<{ key: string; level: string; text: string; title: string; part: string; link?: string }[]>; named?(): Promise<string[]>; present?(): Promise<{ lines: string[]; parts: string[] }>; shown?(): Promise<{ id: string; level: string; text: string }[]>; counts?(): Promise<Record<string, number> | null> };
   /** Recordings and guide media (blobs.ts, decisions.md 69). */
   BLOBS: R2Bucket;
   /**
@@ -68,6 +68,14 @@ export interface Env {
    * until a person applies it. Never sent to a phone.
    */
   BIBLE_BRAIN_ACCESS_KEY?: string;
+  /**
+   * Where the Digital Bible Library's API is (server/dblApi.ts): DBL's own
+   * address unless set. The local stack points it at a stand-in that answers
+   * as DBL's documentation says (e2e/fixtures/fakeDbl.ts).
+   */
+  /** Where LangQuest's small copies of films are, when not the repository's `video-copies` release: the local stack's (e2e). */
+  VIDEO_COPIES_URL?: string;
+  DBL_API_URL?: string;
   /**
    * What the database's poke sends (migration 20261013120000_api_webhooks.sql,
    * decisions.md 101). Optional: without it pokes are refused and webhooks

@@ -3,10 +3,12 @@ import { CLIENT_PROTOCOL_VERSION, REDUCER_VERSION } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { Paths } from 'expo-file-system';
 import * as Updates from 'expo-updates';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { applyDiagnosticsOn, readDiagnosticsOn, saveDiagnosticsOn } from './diagnosticsSetting';
+import { errorCode, errorName } from './errorCode';
 import { getDiagStore, getStore } from '../storage/store';
 import { BUILD_ID } from '../build/webBuild';
+import { RpcError } from '../session/authOutcome';
 import { storeBuild } from './storeBuild';
 
 // Field diagnostics (docs/diagnostics.md, decisions.md 39). One recorder for
@@ -82,7 +84,7 @@ const mb = (bytes: number) => Math.round(bytes / (1024 * 1024));
  * journal), streams and events held. Each answers only numbers whose names
  * are `device` fields; a probe that throws or is slow is left out.
  */
-export type DeviceProbe = () => Promise<Record<string, number | undefined>> | Record<string, number | undefined>;
+type DeviceProbe = () => Promise<Record<string, number | undefined>> | Record<string, number | undefined>;
 const probes = new Map<string, DeviceProbe>();
 
 /** Register (or replace) a probe under a name; returns a function that removes it. */
@@ -114,9 +116,9 @@ async function probeAll(): Promise<Record<string, number>> {
  * someone is signed in, and a call that takes the records. The app hands them
  * over at start (shell/wiring.ts); until it does, nothing is delivered.
  */
-export interface DiagnosticsDelivery {
+interface DiagnosticsDelivery {
   signedIn: () => Promise<boolean>;
-  send: (context: DiagContext, records: unknown) => PromiseLike<{ error: { message: string } | null }>;
+  send: (context: DiagContext, records: unknown) => PromiseLike<{ error: { message: string; code?: string } | null }>;
 }
 let delivery: DiagnosticsDelivery | null = null;
 
@@ -163,13 +165,35 @@ export async function flushDiagnostics(device: { blobCacheBytes?: number; blobsW
     const send = delivery.send;
     await diagnostics.flush(async (records) => {
       const { error } = await send(ctx, records);
-      if (error) throw new Error(error.message);
+      // With PostgREST's code (a SQLSTATE, `PGRST202` for a server without the function), or `offline`.
+      if (error) throw new RpcError(error);
     });
-  } catch {
-    // Offline, or a server without the diagnostics migration: try again later.
+  } catch (e) {
+    // Offline, or a server without the diagnostics migration: try again later. Counted, so the
+    // next delivery that goes says how many did not (the tally waits on the phone with the rest).
+    // Not through report.ts, which records through this file. i18n-ignore: a diagnostics label, never shown
+    diagnostics.expected('diagnostics delivery', safeName(errorName(e)), errorCode(e));
   } finally {
     flushing = false;
   }
+}
+
+const safeName = (name: string) => (/^[A-Za-z0-9_.]{1,80}$/.test(name) ? name : 'unknown');
+
+let closing = false;
+
+/**
+ * Close the open tallies (transfers, audio, expected failures) whenever the
+ * app leaves the screen, so a phone the system then kills still has them in
+ * its queue for the next delivery: a tally lives in memory until it closes
+ * (docs/diagnostics.md). On the web, when the page is hidden or put away.
+ * Once, at start (shell/wiring.ts).
+ */
+export function closeTalliesWhenHidden(): void {
+  if (closing) return;
+  closing = true;
+  AppState.addEventListener('change', (state) => { if (state === 'background' || state === 'inactive') diagnostics.closeTallies(); });
+  if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('pagehide', () => diagnostics.closeTallies());
 }
 
 export interface TransferTimings {
@@ -198,7 +222,7 @@ export async function timedTransfer<T extends number | { bytes: number }>(
     diagnostics.transfer(dir, { ...where, ...timings, bytes, ms: Date.now() - started });
     return result;
   } catch (e) {
-    diagnostics.transfer(dir, { ...where, ...timings, bytes: 0, ms: Date.now() - started, failure: classifyTransferFailure(e) });
+    diagnostics.transfer(dir, { ...where, ...timings, bytes: 0, ms: Date.now() - started, failure: classifyTransferFailure(e, { unrenewed: true }) });
     throw e;
   }
 }

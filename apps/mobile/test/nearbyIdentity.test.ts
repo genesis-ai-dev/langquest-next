@@ -19,7 +19,9 @@ const fake = vi.hoisted(() => ({
   store: null as unknown,
   calls: [] as { publicKey: string; deviceId: string; languages: string[]; proof: string }[],
   answer: null as null | ((req: { publicKey: string; deviceId: string; languages: string[]; proof: string }) => Promise<{ kind: 'answer'; body: unknown } | { kind: 'later'; status: number }>),
-  noted: [] as string[]
+  noted: [] as string[],
+  /** `where: code` for each note that gave a code (2026-12-04). */
+  codes: [] as string[]
 }));
 
 vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
@@ -50,7 +52,12 @@ vi.mock('../src/server/nearby', () => ({
 // A phone's key, as Metro gives it to the phone's files.
 vi.mock('../src/server/nearbyKey', () => import('../src/server/nearbyKey.native'));
 vi.mock('../src/nearby/holdChoice', () => import('../src/nearby/holdChoice.native'));
-vi.mock('../src/diagnostics/report', () => ({ noteExpected: (where: string, e: unknown) => { fake.noted.push(`${where}: ${e instanceof Error ? e.message : String(e)}`); } }));
+vi.mock('../src/diagnostics/report', () => ({
+  noteExpected: (where: string, e: unknown, code?: string) => {
+    fake.noted.push(`${where}: ${e instanceof Error ? e.message : String(e)}`);
+    if (code) fake.codes.push(`${where}: ${code}`);
+  }
+}));
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const session = (actorId: string) => JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_at: 1_700_000_000, user: { id: actorId } });
@@ -106,6 +113,7 @@ beforeEach(() => {
   fake.store = new MemoryStore();
   fake.calls.length = 0;
   fake.noted.length = 0;
+  fake.codes.length = 0;
   fake.answer = issued();
 });
 
@@ -175,6 +183,8 @@ describe('the nearby identity', () => {
     expect(await p.phone.readChains(ME)).toEqual({});
     expect(findKeys()).toEqual({});
     expect(fake.noted.some((n) => n.startsWith('nearby certificate'))).toBe(true);
+    // A fixed code says which cause, so they do not all arrive as one `nearby certificate / Error` (2026-12-04).
+    expect(fake.codes).toContain('nearby certificate: chain');
   });
 
   it('on a build from before the Worker\'s key rotated, keeps the chain and discovery keys the old key signed (scripts/nearby-signing-key.sh)', async () => {
@@ -265,6 +275,7 @@ describe('the nearby identity', () => {
     expect(await p.phone.readChains(ME)).toEqual({});
     // A Worker with no signing key answers 503 for good: diagnostics must show it, or nearby sync fails silently.
     expect(fake.noted).toContain('nearby certificate: the Worker cannot sign certificates yet (503)');
+    expect(fake.codes).toEqual(['nearby certificate: http503']);
     fake.answer = issued();
     await input(p);
     expect(fake.calls).toHaveLength(2);
@@ -327,7 +338,7 @@ describe('the nearby identity', () => {
     expect(Object.keys(findKeys())).toEqual(['o1/L1']);
   });
 
-  it('a sign-out the server forced leaves no discovery key in the clear, and no nearbyPeers, nearbyMet or nearbyLetIn (5.12 "The store")', async () => {
+  it('a sign-out the server forced leaves no discovery key in the clear, and no nearbyPeers, nearbyMet, nearbyLetIn, nearbyUnits or nearbyLast (5.12 "The store")', async () => {
     const p = await load();
     p.flag.heardUserState(ME, { orgFeatures: { o1: ['nearby'] } });
     await input(p);
@@ -339,6 +350,14 @@ describe('the nearby identity', () => {
     await store().setMeta('nearbyMet:o1', '[{"key":"k","profileId":"p","day":20000}]');
     // Whom this phone let in under its passes says who joined the team through it (2026-11-24, review item 7).
     await store().setMeta('nearbyLetIn:o1/L1', '[["pass-1",["p-new"]]]');
+    // What each teammate's phone held says who was met and what their phones hold (2026-11-30).
+    await store().setMeta('nearbyUnits:o1/L1', '[{"key":"k","units":["u1"],"at":1}]');
+    // So do the library files each teammate's phone held (2026-12-01).
+    await store().setMeta('nearbyLibHeld:o1/L1', '[{"key":"k","files":["0123456789abcdef"],"at":1}]');
+    await store().setMeta('nearbySizes:o1/L1', '{"k":{"at":1,"heads":{}}}');
+    await store().setMeta('nearbySizes:o1/L1/k', '{}');
+    // When this phone last finished a session with each teammate says who was together and when (2026-11-30).
+    await store().setMeta('nearbyLast:o1/L1', '[{"profileId":"p","okAt":1,"failedAt":null}]');
     await store().setMeta('deviceId', 'd1');
     // supabase-js deleted the session when renewing was refused, then said SIGNED_OUT; nobody chose it.
     fake.secure.delete('sb-session');
@@ -349,6 +368,11 @@ describe('the nearby identity', () => {
     expect(await store().meta('nearbyPeers:o1/L2')).toBeUndefined();
     expect(await store().meta('nearbyMet:o1')).toBeUndefined();
     expect(await store().meta('nearbyLetIn:o1/L1')).toBeUndefined();
+    expect(await store().meta('nearbyUnits:o1/L1')).toBeUndefined();
+    expect(await store().meta('nearbyLibHeld:o1/L1')).toBeUndefined();
+    expect(await store().meta('nearbySizes:o1/L1')).toBeUndefined();
+    expect(await store().meta('nearbySizes:o1/L1/k')).toBeUndefined();
+    expect(await store().meta('nearbyLast:o1/L1')).toBeUndefined();
     expect(fake.secure.get('nearbyFindKeys:mary')).toBe('mary\'s, untouched');
     expect(await store().meta('deviceId')).toBe('d1');
     // Any other event, or a sign-out with nobody signed in before, touches nothing.
@@ -358,15 +382,16 @@ describe('the nearby identity', () => {
     expect(await store().meta('nearbyPeers:o1/L1')).toBe('[]');
   });
 
-  it('keeps the hold choice: on by default, off under a disguise, as pressed once pressed', async () => {
+  it('keeps the hold choice by the cover alone: on, off under a disguise, and a choice pressed before no longer read', async () => {
     const p = await load();
     expect(p.hold.currentHoldChoice()).toBeNull();
     await p.identity.refreshHoldChoice(false);
     expect(p.hold.currentHoldChoice()).toEqual({ hold: true });
     await p.identity.refreshHoldChoice(true);
     expect(p.hold.currentHoldChoice()).toEqual({ hold: false, reviewWindow: 5 });
-    await store().setMeta('nearbyHold', 'true');
-    await p.identity.refreshHoldChoice(true);
+    // A phone that pressed the old row (decision 227) goes by its cover now (2026-11-30).
+    await store().setMeta('nearbyHold', 'false');
+    await p.identity.refreshHoldChoice(false);
     expect(p.hold.currentHoldChoice()).toEqual({ hold: true });
   });
 

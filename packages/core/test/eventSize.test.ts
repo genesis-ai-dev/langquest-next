@@ -14,6 +14,7 @@ describe('how big an event may be', () => {
   it('counts a payload as Postgres prints it: a space after each colon and comma', () => {
     expect(jsonbTextBytes({})).toBe(2);
     expect(jsonbTextBytes([])).toBe(2);
+    expect(jsonbTextBytes(undefined)).toBe(0);
     expect(jsonbTextBytes({ a: 1 })).toBe('{"a": 1}'.length);
     expect(jsonbTextBytes([1, 2, 3])).toBe('[1, 2, 3]'.length);
     expect(jsonbTextBytes({ a: [1, { b: 'é😀' }], c: null, skip: undefined })).toBe(new TextEncoder().encode('{"a": [1, {"b": "é😀"}], "c": null}').length);

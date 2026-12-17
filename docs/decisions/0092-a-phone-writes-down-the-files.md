@@ -55,3 +55,21 @@ neither of the alert's totals and names none of its passages: its author's
 phone is where it is recorded again, if it must be. This person's own
 files, and another person's on a shared phone, carry no mark and alarm as
 before.
+
+Amended (2026-12-04, Carl Sauder): every write to the ledger's database goes
+through its write connection, the `create table if not exists` that opens
+each of its tables included (`inTransaction` in
+`packages/sync/src/sqliteStore.ts`). A phone writes there in transactions on
+a write connection of its own that waits its turn; a statement outside one
+runs on the main connection, which waits for no lock and fails as "database
+is locked" while a transaction holds it. Once the library record made its
+table in a transaction (LAN-377), opening a language on a new phone made the
+nearby marks' table on the main connection at the same moment and failed;
+the language never opened, the person stayed on "Loading…" after signing
+in, and the table was never made, so it failed again on every launch. Two
+nets came with it: a language opens without sharing nearby when that fails
+to open, as on an iPhone, and reports it (`openLanguage`), and a language
+that fails to open is opened again, one second later, doubling to thirty
+(`keepOpening`), where before nothing tried again. Reverse if: expo-sqlite's
+connections come to wait for each other's locks, so the main connection
+may write again.

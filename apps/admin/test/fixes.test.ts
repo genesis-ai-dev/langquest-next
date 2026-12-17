@@ -5,7 +5,6 @@ import { alertId, intervalMinutes, KINDS, lineIssues, settleMinutes, watchKeyOf,
 import { page } from '../src/page';
 import { FIX_LOGIC } from '../src/pageFixes';
 import { GROUPS } from '../src/pageOps';
-import { containerAlerts } from '../src/sources/container';
 import { fixesSection, fixPrs, FIX_DAYS, namedIssues } from '../src/sources/fixes';
 
 // Each line of the ops dashboard, its Linear issue, its fix and when it
@@ -16,7 +15,7 @@ type Fix = { state: string; key: string; issues: string[]; at?: number; from?: n
 type Line = { key: string; level?: string; subject?: string; watchKey?: string; issues?: string[]; recheck?: Record<string, unknown> };
 
 /** The page's own logic, as it runs there (pageFixes.ts FIX_LOGIC). */
-const logic = new Function(`${FIX_LOGIC}; return { lineId, watchKeyOf, nextCheck, clearsAt, rowFor, lineFix, keyKind, resolvedLines, withLiveLines };`)() as {
+const logic = new Function(`${FIX_LOGIC}; return { lineId, watchKeyOf, nextCheck, clearsAt, rowFor, lineFix, keyKind, resolvedLines, withLiveLines, goneIssues, withGoneIssues };`)() as {
   lineId: (a: Line) => string;
   watchKeyOf: (a: Line) => string;
   nextCheck: (r: Record<string, unknown>, t: number) => number;
@@ -25,9 +24,11 @@ const logic = new Function(`${FIX_LOGIC}; return { lineId, watchKeyOf, nextCheck
   keyKind: (key: string, kinds: Record<string, AlertKind>) => { part: string; title: string; subject: string } | null;
   resolvedLines: (ud: unknown, now: Set<string>, answered: (p: string) => boolean, kinds: Record<string, AlertKind>, at: number) => { key: string; issue: string; closed: boolean }[];
   withLiveLines: (ud: unknown, lines: Line[], kinds: Record<string, AlertKind>, prs: unknown[], now: number) => { issues: Record<string, unknown>[]; fixes?: Record<string, { at: string }> };
+  goneIssues: (ud: unknown, now: Set<string>, answered: (p: string) => boolean, kinds: Record<string, AlertKind>) => Set<string>;
+  withGoneIssues: (ud: unknown, gone: Set<string>) => { issues: Record<string, unknown>[] };
 };
 
-const H = 3_600_000, M = 60_000;
+const M = 60_000;
 const NOW = Date.parse('2026-11-17T21:00:00Z');
 const at = (iso: string) => Date.parse(iso);
 const kinds = KINDS as Record<string, AlertKind>;
@@ -104,12 +105,6 @@ describe('a line\'s state, from its Linear issue and the pull requests that name
     expect(logic.lineFix(r2, kinds, ud([]), [], NOW).state).toBe('none');
     expect(logic.lineFix({ key: 'join-requests-waiting' }, kinds, ud([]), [], NOW).state).toBe('person');
     expect(logic.lineFix(r2, kinds, ud([row({ issue: null, verdict: 'noise' })]), [], NOW).state).toBe('noise');
-  });
-
-  it('says Could not read for a job\'s object that did not answer, which the watch files no issue for, and keeps an issue filed before', () => {
-    const job = { key: 'job-unreachable', subject: 'fold_canary', level: 'watch' };
-    expect(logic.lineFix(job, kinds, ud([]), [], NOW).state).toBe('unreadable');
-    expect(logic.lineFix(job, kinds, ud([row({ key: 'ops:job-unreachable:fold_canary', issue: 'LAN-302' })]), [], NOW)).toMatchObject({ state: 'issue', issues: ['LAN-302'] });
   });
 
   it('shows the issue, then the fix waiting on its merge, then the merged fix waiting for its check', () => {
@@ -245,18 +240,15 @@ describe('the lines the watch hands to Claude', () => {
     expect(watchLines(Array.from({ length: 80 }, (_, i) => item('r2-missing', { watchKey: `ops:r2-missing:${i}` })))).toHaveLength(WATCH_LINES_MAX);
   });
 
-  it('hands over no line that says a job\'s object could not be asked how it is: that is Could not read too', () => {
-    const lines = containerAlerts([
-      { key: 'a', job: 'fold_canary', running: false, startedAt: null, timeLimitMs: 60_000, all: false, error: 'timed out' },
-      { key: 'b', job: 'blob_reconcile', running: true, startedAt: '2026-11-17T00:00:00Z', timeLimitMs: 60_000, all: false }
-    ], Date.parse('2026-11-17T01:00:00Z'));
-    expect(lines.map((l) => l.key)).toEqual(['job-unreachable', 'job-over-limit']);
-    const out = watchLines(lines.map((l) => ({ ...l, section: 'container', watchKey: watchKeyOf(l) })));
-    expect(out.map((l) => l.key)).toEqual(['ops:job-over-limit:blob_reconcile']);
-    // Every kind marked unread stays out, whatever its part.
-    for (const [key, kind] of Object.entries(KINDS as Record<string, AlertKind>)) {
-      if (kind.unread) expect(watchLines([item(key, { watchKey: watchKeyOf({ key, subject: 'x' }) })]), key).toEqual([]);
-    }
+  it('hands over no line that says the page could not ask Supabase about a project, but still what the project says (LAN-332)', () => {
+    const subject = 'Main project';
+    const out = watchLines([
+      item('supabase-unreadable', { level: 'watch', subject, section: 'supabase', watchKey: watchKeyOf({ key: 'supabase-unreadable', subject }) }),
+      item('supabase-services-down', { level: 'urgent', subject, section: 'supabase', watchKey: watchKeyOf({ key: 'supabase-services-down', subject }) })
+    ]);
+    expect(out.map((l) => l.key)).toEqual(['ops:supabase-services-down:Main project']);
+    // The page reads the same flag: such a line has no Linear issue and no fix to wait for.
+    expect(Object.entries(KINDS).filter(([, k]) => 'unread' in k).map(([key]) => key).sort()).toEqual(['supabase-unreadable', 'unreadable']);
   });
 
   it('says for each line when its check can no longer find a problem a fix or a close took away: never before the page says it clears', () => {
@@ -269,12 +261,12 @@ describe('the lines the watch hands to Claude', () => {
   });
 
   it('names the Linear issues the lines name themselves, each once, for an instruction on one', () => {
-    expect(lineIssues([item('nightly-broke', { issues: ['LAN-278'] }), item('nightly-failed', { issues: ['LAN-278', 'LAN-285', 'lan-1', 'LAN-2; x'] }), item('r2-missing')]))
+    expect(lineIssues([item('nightly-broke', { issues: ['LAN-278'] }), item('nightly-failed', { issues: ['LAN-278', 'LAN-285', 'lan-1', 'LAN-2; x'] }), item('r2-missing')] as { issues?: string[] }[]))
       .toEqual(['LAN-278', 'LAN-285']);
   });
 
   it('gives each kind a part the page shows', () => {
-    const parts = new Set(GROUPS.flatMap((g) => [...g.parts]));
+    const parts = new Set<string>(GROUPS.flatMap((g) => [...g.parts]));
     for (const [key, k] of Object.entries(kinds)) if (k.part) expect(parts.has(k.part), key).toBe(true);
   });
 });
@@ -318,5 +310,40 @@ describe('the page', () => {
     // The page's script parses.
     const script = /<script nonce="n">([\s\S]*?)<\/script>/.exec(html)![1]!;
     expect(() => new Function(script)).not.toThrow();
+  });
+});
+
+describe('an open issue whose problem the page does not show now', () => {
+  // docs/decisions/2026-12-14-an-issue-card-says-when-its-problem-is-gone.md
+  const issues = [
+    { issue: 'LAN-312', keys: ['ops:worker-build-failed:langquest-next'], closedAt: null },
+    { issue: 'LAN-295', keys: ['ops:job-partial:tutorial_publish', 'ops:workflow-failed:tutorials'], closedAt: null },
+    { issue: 'LAN-354', keys: ['job:password_reset_email:failing'], closedAt: null },
+    { issue: 'LAN-225', keys: ['worker:blobs_get:5xx'], closedAt: null },
+    { issue: 'LAN-323', keys: ['slow:audio:firstSound'], closedAt: null },
+    { issue: 'LAN-300', keys: ['ops:videos-stuck'], closedAt: '2026-12-12T00:00:00Z' }
+  ];
+  const ud = { issues };
+  const all = () => true;
+
+  it('is gone when none of its lines is on the page and each part that shows them answered', () => {
+    const now = new Set(['ops:workflow-failed:tutorials']);
+    expect([...logic.goneIssues(ud, now, all, kinds)].sort()).toEqual(['LAN-225', 'LAN-312', 'LAN-354']);
+  });
+
+  it('is not gone while one of its lines shows, while a part has not answered, for a phone\'s own kind, or once closed', () => {
+    // LAN-295: one of its two lines shows. LAN-323: a phone's kind, which no line of the page shows. LAN-300: closed.
+    const none = logic.goneIssues(ud, new Set(['ops:workflow-failed:tutorials', 'ops:worker-build-failed:langquest-next', 'job:password_reset_email:failing', 'worker:blobs_get:5xx']), all, kinds);
+    expect([...none]).toEqual([]);
+    // The Web traffic part did not answer: the page cannot say the build line is gone.
+    const gone = logic.goneIssues(ud, new Set(), (p) => p !== 'cloudflare' && p !== 'worker', kinds);
+    expect([...gone].sort()).toEqual(['LAN-295', 'LAN-354']);
+  });
+
+  it('marks the gone issues on a copy, and leaves the answer as it came', () => {
+    const marked = logic.withGoneIssues(ud, new Set(['LAN-312']));
+    expect(marked.issues.filter((r) => r.gone).map((r) => r.issue)).toEqual(['LAN-312']);
+    expect(issues[0]).not.toHaveProperty('gone');
+    expect(logic.withGoneIssues(ud, new Set())).toBe(ud);
   });
 });

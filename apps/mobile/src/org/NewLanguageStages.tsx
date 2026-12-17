@@ -2,7 +2,7 @@
 // before the first question, each stage revealed in turn down one path with
 // a small picture of what it sets, and the bar of stages every page after it
 // carries, its own stage lit. No sentences: help mode says what each is.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
@@ -24,15 +24,17 @@ function useStill(): boolean | null {
 
 const NATIVE = Platform.OS !== 'web';
 
-/** The six stages down one path, each coming in after the one before. */
-export function StagesPath() {
+/** The six stages down one path, each coming in after the one before; `onShown` once all six are in. */
+export function StagesPath(props: { onShown?: () => void }) {
   const still = useStill();
   const shown = useRef(STAGES.map(() => new Animated.Value(0))).current;
+  const onShown = useRef(props.onShown);
+  onShown.current = props.onShown;
   useEffect(() => {
     if (still === null) return;
-    if (still) { shown.forEach((v) => v.setValue(1)); return; }
+    if (still) { shown.forEach((v) => v.setValue(1)); onShown.current?.(); return; }
     const run = Animated.stagger(260, shown.map((v) => Animated.timing(v, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE })));
-    run.start();
+    run.start(({ finished }) => { if (finished) onShown.current?.(); });
     return () => run.stop();
   }, [still, shown]);
   return (
@@ -117,6 +119,18 @@ function Mini(props: { icon: IconName; solid?: boolean }) {
       <Ico name={props.icon} size={14} color={props.solid ? C.white : C.primary} />
     </View>
   );
+}
+
+/**
+ * What each page of New language is drawn in (screens/org.tsx
+ * NewLanguageSteps, the pages in org/NewLanguage*Step.tsx): its header, with
+ * an action or none, the body's style, and which page it is, so each opens
+ * at its top.
+ */
+export interface StepFrame {
+  header: (action?: ReactNode) => ReactNode;
+  bodyStyle: { readonly paddingHorizontal: number; readonly gap: number };
+  page: string;
 }
 
 /**

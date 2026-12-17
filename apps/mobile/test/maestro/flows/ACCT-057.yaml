@@ -1,5 +1,5 @@
 # docs/ui-test-suite/11-account-and-settings.md, ACCT-057: a phone in
-# disguise (decisions.md 171). More settings › App icon › a calculator and a
+# disguise (decisions.md 171). Me › App icon › a calculator and a
 # code, typed on that calculator to put it on; then the app opens on the
 # calculator, the code opens LangQuest, and LangQuest's own tile takes it off.
 # Android closes the app each time its launcher entry changes, so the flow
@@ -27,7 +27,13 @@ tags:
     timeout: 60000
 - tapOn:
     id: "tab-me"
-- tapOn: "More settings.*"
+# Centred: with the page at its top, a row at its foot sits under the down
+# arrow, which takes the tap and scrolls the page instead (MoreBelow.tsx).
+- scrollUntilVisible:
+    element: "App icon.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
 - tapOn: "App icon.*"
 - tapOn: "Calculator 1"
 - tapOn:
@@ -53,13 +59,14 @@ tags:
     timeout: 60000
 - assertNotVisible:
     id: "tab-me"
-- assertNotVisible: "More settings.*"
+- assertNotVisible:
+    id: "me-account"
 - tapOn: "2"
 - tapOn: "4"
 - tapOn: "6"
 - tapOn: "8"
 - extendedWaitUntil:
-    visible: "App icon.*|My Work|Next for you|Nothing is waiting on you"
+    visible: "App icon.*|How LangQuest works.*|Send diagnostics.*|My Work|Next for you|Nothing is waiting on you"
     timeout: 60000
 - runFlow:
     when:
@@ -67,7 +74,11 @@ tags:
     commands:
       - tapOn:
           id: "tab-me"
-      - tapOn: "More settings.*"
+- scrollUntilVisible:
+    element: "App icon.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
 - tapOn: "App icon.*"
 - extendedWaitUntil:
     visible: "LangQuest"

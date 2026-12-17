@@ -388,6 +388,19 @@ describe('newcomerOrgState: what a starting copy holds of the organization', () 
     expect(full.roles['translator']!.retired).toBe(false);
   });
 
+  // docs/offline-content-plan.md section 7: the newcomer's download list shows only the types the admins offer.
+  it('carries the content types the organization offers, and none where no admin set one', () => {
+    const full = foldOrg(orgEvents((emit) => {
+      emit('v1.OrgContentTypeOffered', { type: 'videos', offered: false } as never);
+    }));
+    const copy = newcomerOrgState(full, LANG);
+    expect(copy.contentTypes).toEqual(full.contentTypes);
+    expect(copy.contentTypes?.['videos']?.value).toBe(false);
+    copy.contentTypes!['videos']!.value = true;
+    expect(full.contentTypes!['videos']!.value).toBe(false);
+    expect(newcomerOrgState(org(), LANG)).not.toHaveProperty('contentTypes');
+  });
+
   it('leaves out any field added later, is idempotent, and refuses member names', () => {
     const full = org() as OrgState & { secrets?: unknown };
     full.secrets = { any: 'thing' };
@@ -408,8 +421,8 @@ describe('newcomerOrgState: what a starting copy holds of the organization', () 
 
 describe('the two pictures from th', () => {
   it('hold their golden vectors, worked out with Python', async () => {
-    expect([...sha256(nearbyBytes('pictures', v.OPENING.th))].map((b) => b.toString(16).padStart(2, '0')).join('')).toBe(v.PICTURES_HASH);
-    expect(await joinPictures(v.OPENING.th, sha256)).toEqual([...v.PICTURES]);
+    expect([...sha256(nearbyBytes('pictures', v.TH))].map((b) => b.toString(16).padStart(2, '0')).join('')).toBe(v.PICTURES_HASH);
+    expect(await joinPictures(v.TH, sha256)).toEqual([...v.PICTURES]);
     expect(await joinPictures(v.PICTURES_SAME_TH, sha256)).toEqual([...v.PICTURES_SAME]);
   });
 

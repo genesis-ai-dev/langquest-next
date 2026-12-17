@@ -1,0 +1,131 @@
+import { NO_CHOICE, type ContentChoice } from '@langquest-next/core';
+import { nearbyLibraryKeyOf } from '@langquest-next/sync/nearby';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { noteExpected } from '../diagnostics/report';
+import type { Ctx } from '../shell/ctx';
+import { downloadSheetOpen, mayStartDownload } from '../sync/bookDownload';
+import { contentChoices, keepChoiceFor } from '../sync/contentChoice';
+import { fits, noRoomWords } from '../sync/offlineModel';
+import { useKeptOffline } from '../sync/useKeptOffline';
+import { nearbyRadio } from './nearbyLink.native';
+import { nearbyHolders, nearbySaveDismiss, nearbySaveStart, nearbySaveState, nearbySaveStop, nearbySaveTick, nearbyTransferFor, onNearbySave, type NearbySaveState } from './nearbySave.native';
+import {
+  inRangeNow, saveComplete, saveProgressOf, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateHolds, type TeammateTransfer
+} from './nearbySaveModel';
+
+/**
+ * The Map's side of saving from a teammate's phone
+ * (docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md): who in range holds which
+ * passages this phone lacks, starting and stopping a save, and where the save under way stands.
+ * Only for the language the quiet room runs in (`ctx.language`): a book of another language offers
+ * nothing.
+ */
+
+const NONE: ReadonlyMap<string, NearbyHolder> = new Map();
+
+function useSaveState(): NearbySaveState {
+  return useSyncExternalStore(onNearbySave, nearbySaveState);
+}
+
+/**
+ * Which teammate in range holds each passage of this language that this phone lacks; none for another language, and none
+ * while the language fills in (decisions.md 147), when this phone cannot yet say which recordings a passage has: the
+ * fill itself goes on at the next meeting, as a book's download waits for it.
+ */
+export function useNearbyHolders(ctx: Ctx, languageId: string): ReadonlyMap<string, NearbyHolder> {
+  const s = useSaveState();
+  const where = `${ctx.language.orgId}/${languageId}`;
+  const filling = !!ctx.language.fill && ctx.language.fill.total > 0;
+  return s.where === where && languageId === ctx.language.languageId && !filling ? nearbyHolders(Date.now()) : NONE;
+}
+
+/**
+ * Save these passages from this teammate's phone: kept offline first, after the same room check a book's download
+ * makes, then the room asked to meet them at once. Said in a toast, and nothing kept, when they would not fit. `choice`:
+ * what the person included on the download's list (docs/offline-content-plan.md section 6), kept with every passage of
+ * the save; without one (a chapter's or a passage's one tap) the passages newly kept take the remembered choice.
+ */
+export function useNearbySaveStart(ctx: Ctx): (holder: NearbyHolder, what: string, unitIds: readonly string[], sheet?: boolean, choice?: ContentChoice) => Promise<void> {
+  const { keptUnits, keepOffline, offlineCost, store } = ctx.language.blobs;
+  const { orgId, languageId } = ctx.language;
+  const toast = ctx.toast;
+  return useCallback(async (holder, what, unitIds, sheet = false, choice) => {
+    // One download at a time (docs/book-download-plan.md): another book's under way is said, and this one waits.
+    if (!mayStartDownload(ctx, what)) return;
+    const cost = await offlineCost(unitIds).catch((e: unknown) => { noteExpected('nearby save: cost', e); return null; });
+    const free = store?.roomBytes() ?? null;
+    const room = free === null ? null : free + (cost?.freeable ?? 0);
+    if (cost && !fits(cost.bytes, room)) {
+      toast(noRoomWords(cost.bytes, room ?? 0));
+      return;
+    }
+    const added = unitIds.filter((u) => !keptUnits.has(u));
+    // Before they are kept, so what fetches for them reads the choice they came with.
+    if (languageId) keepChoiceFor(orgId, languageId, choice ? unitIds : added, choice ?? contentChoices(orgId, languageId)?.choice ?? NO_CHOICE);
+    await keepOffline(unitIds, true);
+    // The person's tap, as a card's on Share nearby: an iPhone that said no to joining a teammate's Wi-Fi is asked again.
+    nearbyRadio()?.forgetDeclined();
+    nearbySaveStart({ orgId, languageId, holder, what, unitIds, added });
+    // A book's save opens its sheet; a chapter's stays one tap, its button and the book's line saying how it goes.
+    if (sheet) downloadSheetOpen(true);
+  }, [ctx, keptUnits, keepOffline, offlineCost, store, orgId, languageId, toast]);
+}
+
+/**
+ * The save under way or just ended, where it touches these passages of this language, and how much of it is here.
+ * Tells the store, as the count moves, whether every file has come, so the save ends done whatever brought them.
+ */
+export function useNearbySaveView(ctx: Ctx, languageId: string, unitIds: readonly string[]): {
+  save: NearbySave | null; progress: { here: number; total: number } | 'checking'; stop: () => void; dismiss: () => void;
+} {
+  const { save } = useSaveState();
+  const counted = useKeptOffline(ctx);
+  const touches = useMemo(() => {
+    if (!save || save.orgId !== ctx.language.orgId || save.languageId !== languageId) return false;
+    const here = new Set(unitIds);
+    return save.unitIds.some((u) => here.has(u));
+  }, [save, ctx.language.orgId, languageId, unitIds]);
+  const progress = save && touches ? saveProgressOf(save.unitIds, counted) : 'checking';
+  const complete = touches && saveComplete(progress);
+  useEffect(() => {
+    if (touches) nearbySaveTick(Date.now(), complete);
+  }, [touches, complete]);
+  const { keepOffline } = ctx.language.blobs;
+  const stop = useCallback(() => {
+    const added = nearbySaveStop();
+    if (added.length > 0) void keepOffline(added, false).catch((e: unknown) => noteExpected('nearby save: stop', e));
+  }, [keepOffline]);
+  return { save: touches ? save : null, progress, stop, dismiss: nearbySaveDismiss };
+}
+
+/**
+ * What this phone knows a teammate's phone holds, by its install key, for a save from it: its sheet counts only what that
+ * phone can bring (`partsFromTeammate`). Of a teammate the room no longer lists, nothing: what came is what it brought.
+ */
+export function useTeammateHolds(key: string): TeammateHolds {
+  const { lists, libLists, libLacking, libParts } = useSaveState();
+  return useMemo(() => ({ units: lists.get(key), library: libLists.get(key), lacking: libLacking, parts: libParts, prefix: nearbyLibraryKeyOf }), [
+    lists, libLists, libLacking, libParts, key
+  ]);
+}
+
+/**
+ * What the quiet room's sessions are doing for this phone's files in this language (2026-11-30): the session under way
+ * with a teammate and when its last file came, or how the last ended short of done. Null for another language.
+ */
+export function useNearbyTransfer(ctx: Ctx, languageId: string): TeammateTransfer | null {
+  useSaveState();
+  return languageId === ctx.language.languageId ? nearbyTransferFor(ctx.language.orgId, languageId) : null;
+}
+
+/**
+ * The teammate heard most lately in range, in this language, whatever its phone holds: a book's line says that phone is
+ * nearby but has none of what it waits for (docs/book-download-plan.md, section 4). Null for another language, or nobody.
+ */
+export function useNearbyInRange(ctx: Ctx, languageId: string): NearbyInRange | null {
+  const s = useSaveState();
+  if (s.where !== `${ctx.language.orgId}/${languageId}` || languageId !== ctx.language.languageId) return null;
+  let latest: NearbyInRange | null = null;
+  for (const h of inRangeNow(s.heard, Date.now()).values()) if (!latest || h.at > latest.at) latest = h;
+  return latest;
+}

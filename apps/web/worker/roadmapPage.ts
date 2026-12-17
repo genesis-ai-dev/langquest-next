@@ -11,7 +11,7 @@ import { languageChoices, pageWords } from './i18n/pages';
  * mark the card.
  */
 
-export type RoadmapState = 'progress' | 'planned' | 'considering' | 'done';
+type RoadmapState = 'progress' | 'planned' | 'considering' | 'done';
 
 /** One item on the page, as `ops_roadmap_list` gives it. */
 export interface RoadmapItem {
@@ -40,7 +40,7 @@ export function roadmapItems(data: unknown): RoadmapItem[] {
 }
 
 /** Where an item's picture is: versioned, so it can be kept for a year. */
-export const pictureUrl = (item: Pick<RoadmapItem, 'id' | 'picture'>) => `/roadmap/p/${item.id}?v=${item.picture}`;
+const pictureUrl = (item: Pick<RoadmapItem, 'id' | 'picture'>) => `/roadmap/p/${item.id}?v=${item.picture}`;
 
 const ICONS: Record<(typeof PARTS)[number], string> = {
   progress: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',

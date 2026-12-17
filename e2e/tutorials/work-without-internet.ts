@@ -8,7 +8,6 @@
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
-import { uiText } from './ui';
 import { button, id, shows } from './workspace';
 
 const tab = (page: Page, name: string) => page.getByRole('tab', { name }).locator('visible=true').first();
@@ -108,18 +107,18 @@ export const workWithoutInternet: Tutorial = {
     },
     {
       screen: 'workspace',
-      part: (page) => id(page, 'upload-bar'),
-      say: 'This bar says what is waiting to upload.',
+      part: (page) => cloud(page, /^Offline, [\d,]+ to send$/),
+      say: 'The number on the cloud says how much waits to upload.',
       stay: 0
     },
     {
-      // Back online as the line starts, so the bar goes up while it is said; then it says all uploaded until the next screen.
+      // Back online as the line starts, so the number goes while it is said; the cloud then says Live with no number.
       screen: 'workspace',
       first: (page) => page.context().setOffline(false),
-      part: (page) => id(page, 'upload-bar'),
-      say: 'When the internet comes back, it uploads by itself. There is nothing to do.',
-      // The bar must say it is all uploaded, not only stop saying offline: between the two it can go for a moment, and the light then has no part to hold and the screen shows bright.
-      until: (page) => page.waitForFunction((done) => (document.querySelector('[data-testid="upload-bar"]')?.textContent ?? '').includes(done), uiText('uploads.allUploaded'), { timeout: 60_000 }),
+      part: (page) => cloud(page, /^(Offline|Connected|Live)/),
+      say: 'When the internet comes back, it uploads by itself. The number goes away. There is nothing to do.',
+      // The cloud must say nothing waits, not only stop saying offline: in between the number is still there.
+      until: (page) => cloud(page, /^Live$/).waitFor({ timeout: 60_000 }),
       stay: 2.5
     }
   ]

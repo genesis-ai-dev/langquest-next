@@ -5,6 +5,7 @@ import { ORG_STREAM, PERSON_ORG, type Privilege } from './orgTerms';
 import type { LanguageState } from './state';
 import { nearbyParentError, nearbyPayloadError } from './nearbySigning';
 import { entityKeyOf, eventSizeError, idAuthor, validateEvent } from './validate';
+import { UNDO_TARGETS, undoTargetOf, type UndoType } from './undo';
 
 /**
  * Is this an id only the server makes? A client may not append one (SQL
@@ -199,9 +200,8 @@ export function doorKeptReads(e: AnyEvent): { kind: string; id: string }[] {
     const [prefix, id] = entityParts(key);
     if (hasOwn(ENTITY_MAPS, prefix)) reads.push({ kind: prefix, id });
   }
-  if (e.type === 'v1.ReviewWithdrawn') reads.push({ kind: 'review', id: e.payload.reviewId });
-  if (e.type === 'v1.NoteWithdrawn') reads.push({ kind: 'note', id: e.payload.noteId });
-  if (e.type === 'v1.DepartureUndone') reads.push({ kind: 'departure', id: e.payload.departureId });
+  const undone = undoTargetOf(e);
+  if (undone !== null) reads.push({ kind: UNDO_TARGETS[e.type as UndoType].kind, id: undone });
   return reads;
 }
 

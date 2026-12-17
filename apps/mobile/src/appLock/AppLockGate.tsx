@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState, BackHandler, StyleSheet, View } from 'react-native';
 import { ChosenPicture, PatternPad } from '../auth/patternPad';
+import { useNow } from '../auth/useSignIn';
 import { failureMessage, noteExpected } from '../diagnostics/report';
 import { t } from '../i18n';
 import { ModalCoverContext } from '../ui/coverContext';
@@ -118,22 +119,6 @@ function LockFace(props: { actorId: string }) {
       </View>
     </View>
   );
-}
-
-/** The time now, ticking each second until `until`, then still. */
-function useNow(until: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (until <= Date.now()) return;
-    setNow(Date.now());
-    const tick = setInterval(() => {
-      const at = Date.now();
-      setNow(at);
-      if (at >= until) clearInterval(tick);
-    }, 1000);
-    return () => clearInterval(tick);
-  }, [until]);
-  return now;
 }
 
 const styles = StyleSheet.create({

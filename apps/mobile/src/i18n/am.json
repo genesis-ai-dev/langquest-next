@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "በመጫን ላይ…",
+    "moreBelow": "ወደ ታች ይሸብልሉ",
+    "moreBelowHelp": "የገጹን ቀሪ ክፍል ያሳያል።",
     "done": "ተከናውኗል",
     "save": "ያስቀምጡ",
     "saving": "በማስቀመጥ ላይ…",
@@ -316,7 +318,7 @@
     "key_term_detail": "ቁልፍ ቃል",
     "inbox_home": "ገቢ ሳጥን",
     "settings_home": "እኔ",
-    "profile_edit": "መገለጫ ያርትዑ",
+    "profile_edit": "መለያ ያርትዑ",
     "org_switcher": "ድርጅት ይቀይሩ",
     "sign_out_confirm": "ይውጡ",
     "org_home": "የድርጅቱ መነሻ",
@@ -347,7 +349,6 @@
     "guide_editor": "መመሪያ ይጻፉ",
     "bible_explore": "ተጨማሪ መጽሐፍ ቅዱሶች",
     "get_ready": "ይዘጋጁ",
-    "settings_more": "ተጨማሪ ቅንብሮች",
     "check_editor": "ፍተሻ",
     "cluster_home": "ቡድን",
     "global_viewer": "ዓለም አቀፍ ተመልካች",
@@ -357,7 +358,10 @@
     "let_someone_in": "አንድ ሰው ያስገቡ",
     "join_offline": "ያለ በይነመረብ ይቀላቀሉ",
     "get_install_file": "የመጫኛ ፋይሉን ያውርዱ",
-    "give_app": "መተግበሪያውን ይስጡ"
+    "give_app": "መተግበሪያውን ይስጡ",
+    "key_word_fields": "የቁልፍ ቃል መስኮች",
+    "shared_key_words": "የጋራ ቁልፍ ቃላት",
+    "shared_key_word": "የጋራ ቁልፍ ቃል"
   },
   "native": {
     "microphone": "LangQuest ክፍሎችን ለመተርጎም ድምፅዎን ይቀርጻል።",
@@ -658,7 +662,8 @@
     },
     "progress": {
       "none": "እስካሁን ክፍሎች የሉም",
-      "line": "ከ{{total}} {{recorded}} ተቀርጿል · {{done}} ተከናውኗል",
+      "line_one": "ከ{{total}} {{recorded}} ተቀርጿል · {{done}} ተከናውኗል",
+      "line_other": "ከ{{total}} {{recorded}} ተቀርጿል · {{done}} ተከናውነዋል",
       "recorded": "ተቀርጿል",
       "done": "ተከናውኗል",
       "label": "እድገት",
@@ -875,6 +880,8 @@
       "emailFailed": "ኢሜይሉ ሊደርስ አልቻለም። ኮዱና ሊንኩ አሁንም ይሠራሉ። እንደገና ይሞክሩ።",
       "emailUnavailable": "ይህ ግብዣ ከአሁን በኋላ መላክ አይችልም። አዲስ ይሥሩ።",
       "emailRetry": "ግብዣው መላክ አልቻለም። እንደገና ይሞክሩ።",
+      "emailRefused": "ወደዚህ አድራሻ ኢሜይል ማድረስ አይቻልም። አድራሻውን ያረጋግጡ፣ ወይም ኮዱን ወይም ሊንኩን ያጋሩ።",
+      "emailTooMany": "ዛሬ ብዙ የግብዣ ኢሜይሎችን ልከዋል። ኮዱን ወይም ሊንኩን ያጋሩ፣ ወይም ነገ እንደገና ይሞክሩ።",
       "byEmailHelp": "ኮድ ከማሳየት ይልቅ ግብዣውን ወደ ኢሜይል አድራሻቸው ይልካል።",
       "byNameHelp": "ለአንድ ሰው ወይም ለቡድን ስም ያለበት ኮድ ይሠራል።"
     },
@@ -1043,7 +1050,10 @@
         "question": "የ{{language}}ን ቡድን ምን ይረዳዋል?",
         "onHelp": "የ{{language}} ቡድን ይኖረዋል። ለመተው ይንኩ።",
         "offHelp": "ተትቷል። የ{{language}} ቡድን እንዲኖረው ይንኩ።",
-        "nothing": "እስካሁን በ{{languages}} መጽሐፍ ቅዱስም ሆነ የጥናት መመሪያ የለም"
+        "nothing": "እስካሁን በ{{languages}} መጽሐፍ ቅዱስም ሆነ የጥናት መመሪያ የለም",
+        "count": "{{on, number}} ከ{{total, number}}",
+        "named": "{{names}} · {{on, number}} ከ{{total, number}}",
+        "find": "በስም ፈልግ"
       },
       "teamLanguages": "የ{{language}} ተርጓሚዎች የትኞቹን ቋንቋዎች ይጠቀማሉ?",
       "doneHelp": "{{language}}ን ማዘጋጀት ያጠናቅቃል። ተርጓሚዎቹን በኋላ ከገጹ መጋበዝ ይችላሉ።"
@@ -1082,7 +1092,6 @@
       "ownList": "የራስዎ ዝርዝር"
     },
     "reference": "{{book}} {{place}}",
-    "bookChapter": "{{book}} {{chapter}}",
     "kinds": {
       "peer": {
         "step": "የአቻ ፍተሻ",
@@ -1239,7 +1248,11 @@
       "mya": "በርምኛ",
       "tpi": "ቶክ ፒሲን",
       "bis": "ቢስላማ",
-      "tgl": "ታጋሎግኛ"
+      "tgl": "ታጋሎግኛ",
+      "zlm": "ማሌይኛ",
+      "grc": "ጥንታዊ ግሪክ",
+      "guj": "ጉጃራቲ",
+      "heb": "ዕብራይስጥ"
     },
     "helps": {
       "bibles_one": "{{languages}} መጽሐፍ ቅዱስ",
@@ -1353,14 +1366,7 @@
       "keepItHelp": "አሁን የሚተረጉሙትን እንዳለ ያቆያል፣ ይመለሳልም።"
     },
     "media": {
-      "both": "ድምፅና ጽሑፍ",
-      "audio": "ድምፅ",
-      "text": "ጽሑፍ",
-      "listed": "በዝርዝር ውስጥ",
-      "bothInline": "ድምፅና ጽሑፍ",
-      "audioInline": "ድምፅ",
-      "textInline": "ጽሑፍ",
-      "listedInline": "በዝርዝር ውስጥ"
+      "listed": "በዝርዝር ውስጥ"
     },
     "helps": {
       "fromOrg": "ከ{{org}}",
@@ -1401,10 +1407,10 @@
       "wordSetChosen": "{{name}} አሁን በ{{language}} ናቸው",
       "wordSetOff": "{{name}} ለዚህ ቡድን ጠፍተዋል",
       "relatedOn_one": "{{count, number}} ተዛማጅ ምንጭ በርቷል",
-      "relatedOn_other": "{{count, number}} ተዛማጅ ምንጮች በርተዋል"
+      "relatedOn_other": "{{count, number}} ተዛማጅ ምንጮች በርተዋል",
+      "dictionaryChosen": "{{name}} አሁን በ{{language}} ነው"
     },
     "page": {
-      "title": "የሚረዳቸው",
       "addMore": "ተጨማሪ ያክሉ",
       "addToOffer": "የሚቀርብ ነገር ለማግኘት ተጨማሪ ያክሉ",
       "bibles": "መጽሐፍ ቅዱሶች",
@@ -1429,9 +1435,7 @@
       "guideSub": "ሌሎች የሚያጋሩትን ይከተሉ፣ ወይም የራስዎን ይጻፉ",
       "note": "ለተርጓሚዎች ማስታወሻ",
       "noteSub": "ከመቅረጽ በፊት ማወቅ ያለባቸው ነገር",
-      "keyWordsSub": "ሁልጊዜ በአንድ ዓይነት መንገድ የሚነገሩ ቃላት",
-      "library": "በቤተ መጻሕፍትዎ ውስጥ ያለው ሁሉ",
-      "librarySub": "የጥያቄ ስብስቦች፣ ማጋራትና ሌሎችም"
+      "keyWordsSub": "ሁልጊዜ በአንድ ዓይነት መንገድ የሚነገሩ ቃላት"
     },
     "checks": {
       "onlyChoosers": "ይህን መለወጥ የሚችሉት የሚፈትሸውን የሚመርጡ ሰዎች ብቻ ናቸው።",
@@ -2339,11 +2343,6 @@
         "desc": "ሚናቸው በሚሠራበት ካርታውንና የክፍል መዝገቦችን ሳይቀይሩ ማየት"
       }
     },
-    "privilegeGroups": {
-      "doTheWork": "ሥራውን መሥራት",
-      "checkTheWork": "ሥራውን መፈተሽ",
-      "runTheTeam": "ቡድኑን መምራት"
-    },
     "referenceKinds": {
       "tmf": {
         "code": "TMF",
@@ -2743,7 +2742,8 @@
       "removePartHelp": "ያላቅቀዋል።",
       "linkPartHelp": "የአብነት ክፍል ይምረጡ፦ ተርጓሚዎች አብነቱን በሚጠቀም በእያንዳንዱ ቋንቋ እዚያ ያገኙታል።",
       "useInReviewsHelp": "በዚህ ቋንቋ {{kind}} የሚያደርጉ ገምጋሚዎች እነዚህን ጥያቄዎች ያገኛሉ።",
-      "pickPartHelp": "ይህን ክፍል ያገናኛል፦ ተርጓሚዎች እዚያ ያገኙታል።"
+      "pickPartHelp": "ይህን ክፍል ያገናኛል፦ ተርጓሚዎች እዚያ ያገኙታል።",
+      "books": "መጻሕፍት"
     },
     "keyTerms": {
       "noLanguageRendering": "እስካሁን የ{{language}} ቃል የለም",
@@ -2899,6 +2899,7 @@
       "updated": "{{date}} ተሻሽሏል",
       "intro": "LangQuest የትርጉም ቡድኖች ሥራቸውን እንዲቀርጹ፣ እንዲገመግሙና እንዲያደራጁ የተዘጋጀ ነው። መለያ በመፍጠር ወይም በመግባት በእነዚህ ውሎች ይስማማሉ። ዕድሜዎ 18 ወይም ከዚያ በላይ መሆን አለበት። የራስዎን መለያ ይጠቀሙ፣ የይለፍ ቃልዎንም በሚስጥር ይያዙ።",
       "yourWork": "የሚቀርጹትና የሚጽፉት የድርጅትዎ ሥራ አካል ሲሆን በፈቃዱ ሥር ይጋራል። የድርጅትዎ አባላት ሊያዩት ይችላሉ።",
+      "licenses": "በLangQuest ውስጥ ያሉ መጽሐፍ ቅዱሶችና ሌሎች እገዛዎች የራሳቸው ፈቃድ አላቸው። የሚጠቀሙበትን የእያንዳንዳቸውን ፈቃድ የመከተል ኃላፊነት የእርስዎ ነው።",
       "notAllowedTitle": "አይፈቀድም",
       "notAllowedLead": "እነዚህን አይቅረጹ፣ አይጻፉ ወይም አያጋሩ፦",
       "rules": {
@@ -3233,7 +3234,8 @@
       "sentBody": "{{email}} የLangQuest መለያ ካለው፣ አዲስ የይለፍ ቃል ለመምረጥ የሚያስችል ሊንክ በመንገድ ላይ ነው።",
       "failed": "ሊንኩን መላክ አልተቻለም። እንደገና ይሞክሩ።",
       "noEmailTitle": "ይህ መለያ ኢሜይል የለውም",
-      "noEmailBody": "ከቡድንዎ አንድ ሰው የመግቢያ ኮድ ሊያሳይዎት ይችላል።"
+      "noEmailBody": "ከቡድንዎ አንድ ሰው የመግቢያ ኮድ ሊያሳይዎት ይችላል።",
+      "refused": "ወደዚህ አድራሻ ኢሜይል ማድረስ አይቻልም። የመግቢያ ኮድ ከቡድንዎ ይጠይቁ።"
     },
     "newPassword": {
       "title": "አዲስ የይለፍ ቃል",
@@ -3379,15 +3381,12 @@
     },
     "me": {
       "title": "እኔ",
-      "nameSub": "ስም፣ ኢሜይልና የይለፍ ቃል",
       "tour": "LangQuest እንዴት እንደሚሠራ",
       "tourSub": "አጭር ጉብኝት ያዳምጡ",
-      "more": "ተጨማሪ ቅንብሮች",
       "signOut": "ይውጡ",
       "signOutHelp": "በዚህ መሣሪያ ላይ ከዚህ መለያ ይወጣል። ገና ያልተላከ ሥራ እስኪላክ ድረስ ይቀመጣል።",
-      "nameHelp": "ቡድንዎ የሚያየውን ስም፣ ኢሜይልዎን ወይም የይለፍ ቃልዎን ለመቀየር መገለጫዎን ይከፍታል።",
       "tourHelp": "LangQuest ለምን እንደሆነ የሚያሳዩ ሦስት አጭር ካርዶችን ይከፍታል።",
-      "moreHelp": "ማሳወቂያዎችንና የመለያ ቅንብሮችን ይከፍታል።",
+      "accountHelp": "«መለያ ያርትዑ»ን ይከፍታል፤ ስምዎን፣ ኢሜይልዎን ወይም የይለፍ ቃልዎን ለመቀየር ወይም መለያዎን ለመሰረዝ።",
       "local": {
         "title": "{{name}}፣ ያለ በይነመረብ ተቀላቅለዋል",
         "letInBy": "{{name}} ከስልካቸው አስገብተውዎታል።",
@@ -3434,9 +3433,6 @@
       "switchOrStart": "{{org}} · ወይም አዲስ ይጀምሩ",
       "thisDevice": "ይህ መሣሪያ",
       "syncRefused": "ይህ መለያ ይህን ድርጅት ማመሳሰል አይችልም",
-      "syncPending_one": "{{count, number}} ለውጥ ለመላክ በመጠበቅ ላይ",
-      "syncPending_other": "{{count, number}} ለውጦች ለመላክ በመጠበቅ ላይ",
-      "syncPendingMixed": "{{total, number}} ለመላክ በመጠባበቅ ላይ · ቅጂዎች፦ {{recordings, number}}",
       "syncLive": "በቀጥታ፦ ለውጦች ሲከሰቱ ይደርሳሉ",
       "syncOffline": "ከመስመር ውጭ፦ ሥራ በዚህ መሣሪያ ላይ ይቀመጣል",
       "syncUpToDate": "ወቅታዊ ነው",
@@ -3448,7 +3444,6 @@
       "blockedCount_one": "{{count, number}} ሰው",
       "blockedCount_other": "{{count, number}} ሰዎች",
       "deleteAccount": "መለያ ይሰርዙ",
-      "deleteSub": "መለያዎና ስምዎ፣ ለዘለቄታው",
       "removeMe": "ከዚህ ስልክ ያስወግዱኝ",
       "removeMeSub": "ከመውጣት ይልቅ፦ ይህ ስልክ እርስዎን ይረሳል",
       "removeMeHelp": "መጀመሪያ ይጠይቃል። ከዚያ ይህ ስልክ እርስዎን ረስቶ ወደ መግቢያ ይመለሳል።",
@@ -3475,8 +3470,7 @@
       "blockAgainHelp": "የሚያክሉትን እንደገና ይደብቃል፣ ለእርስዎ ብቻ።"
     },
     "profile": {
-      "title": "መገለጫ ያርትዑ",
-      "save": "መገለጫውን ያስቀምጡ",
+      "title": "መለያ ያርትዑ",
       "nameLabel": "ሙሉ ስም",
       "shortPassword": "6 ወይም ከዚያ በላይ ፊደላት ያለው የይለፍ ቃል ይምረጡ።",
       "passwordNeedsConnection": "የይለፍ ቃል ማዘጋጀት ግንኙነት ይፈልጋል።",
@@ -3502,7 +3496,8 @@
       "emailNeedsConnection": "ኢሜይልዎን መቀየር ግንኙነት ይፈልጋል።",
       "emailTaken": "ሌላ መለያ አስቀድሞ ይህን ኢሜይል ይጠቀማል።",
       "emailFailed": "ኢሜይሉን ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።",
-      "savedWithEmail": "ተቀምጧል። ከአሁን ጀምሮ የሚገቡት በ{{email}} ነው።"
+      "savedWithEmail": "ተቀምጧል። ከአሁን ጀምሮ የሚገቡት በ{{email}} ነው።",
+      "deleteHelp": "መለያዎን መሰረዝ ምን እንደሚያስወግድና ድርጅትዎ ምን እንደሚያስቀምጥ ያሳያል። ማንኛውንም ነገር ከመሰረዙ በፊት ይጠይቃል።"
     },
     "orgs": {
       "stale": "ማደስ አልተቻለም። የተቀመጡት ድርጅቶች አሁንም ይገኛሉ።",
@@ -3531,7 +3526,7 @@
       "blocked": "ገና የሚላክ፦ {{things}}። እዚህ ተጣብቀው እንዳይቀሩ ከተመሳሰሉ በኋላ ይውጡ።",
       "blockedOffline": "ገና የሚላክ፦ {{things}}። ይህ መሣሪያ ከመስመር ውጭ ነው። እዚህ ተጣብቀው እንዳይቀሩ ከተመሳሰሉ በኋላ ይውጡ።",
       "refused": "ይህ መለያ ይህን ድርጅት ማመሳሰል አይችልም፦ አገልጋዩ እምቢ ብሏል። መውጣት ችግር የለውም፤ በወረፋ ያለ ማንኛውም ነገር በዚህ መሣሪያ ላይ ይቆያል።",
-      "setPasswordFirst": "ያለ እገዛ ተመልሰው ለመግባት፣ መጀመሪያ በ«መገለጫ ያርትዑ» ውስጥ ኢሜይልዎን ወይም የይለፍ ቃል ያክሉ።",
+      "setPasswordFirst": "ያለ እገዛ ተመልሰው ለመግባት፣ መጀመሪያ በ«መለያ ያርትዑ» ውስጥ ኢሜይልዎን ወይም የይለፍ ቃል ያክሉ።",
       "forgets": "በማንኛውም ጊዜ ተመልሰው መግባት ይችላሉ። ይህ አሳሽ ለእርስዎ የያዘውን ሁሉ ይረሳል፣ ስለዚህ ቀጣዩ ሰው ምንም አያይም።",
       "anytime": "በማንኛውም ጊዜ ተመልሰው መግባት ይችላሉ።",
       "offlineBackIn": "ይህ መሣሪያ ከመስመር ውጭ ነው፤ ስለዚህ ተመልሰው ለመግባት ግንኙነት እስኪገኝ መጠበቅ ይኖርብዎታል።",
@@ -3566,24 +3561,14 @@
       "refused": "አገልጋዩ ይህን መለያ ለዚህ ድርጅት እምቢ ብሏል።",
       "tooOld": "ለማመሳሰል መተግበሪያውን ያዘምኑ።",
       "tooOldSends": "ይህ መተግበሪያ የቡድንዎን ለውጦች ለመቀበል በጣም አሮጌ ነው። የራስዎ ሥራ ግን አሁንም ይላካል።",
-      "waitingUpload": "ለመስቀል በመጠበቅ ላይ",
-      "refusedByServer": "በአገልጋዩ ውድቅ የተደረገ",
-      "latestConfirmed": "የመጨረሻው የተረጋገጠ",
-      "localCheckpoint": "የአካባቢ መቆጣጠሪያ ነጥብ",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "ድምፅ በመስቀል ላይ",
-      "audioDown": "ድምፅ በማውረድ ላይ",
-      "transferIdle": "{{label}}፦ ምንም የለም",
-      "transferBusy": "{{label}}፦ {{done, number}} ከ{{total, number}}፣ {{speed}}",
-      "left_one": "{{count, number}} ቀርቷል · {{speed}}",
-      "left_other": "{{count, number}} ቀርተዋል · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "በመጠበቅ ላይ · {{n, number}}",
       "refusedCount": "ውድቅ የተደረጉ · {{n, number}}",
-      "events_one": "በዚህ መሣሪያ ላይ {{count, number}} ክስተት",
-      "events_other": "በዚህ መሣሪያ ላይ {{count, number}} ክስተቶች",
+      "refusedWhy": {
+        "role": "ለዚህ ሚና አይፈቀድም",
+        "other": "አገልጋዩ ሊጠቀምበት አልቻለም"
+      },
       "standing": {
         "live": "በቀጥታ",
         "checking": "ተገናኝቷል",
@@ -3597,13 +3582,9 @@
         "checking": "ተገናኝቷል፣ ግን የቀጥታ ቻናሉ ተቋርጧል፣ ስለዚህ ይህ መሣሪያ በጥቂት ደቂቃዎች ልዩነት ለውጦችን ይፈትሻል። አሁን አሰምር ወዲያውኑ ይፈትሻል።",
         "offline": "ግንኙነት የለም። የሚያደርጉት ሁሉ በዚህ መሣሪያ ላይ ይቀመጣል፣ እንደገና መስመር ላይ ሲሆኑ ራሱ ይላካል።",
         "refused": "አገልጋዩ ከዚህ መሣሪያ ለውጦችን እየተቀበለ አይደለም። ሥራዎ አሁንም እዚህ ተቀምጧል።",
-        "tooOld": "ይህ መተግበሪያ የቡድንዎን ለውጦች ለመቀበል በጣም አሮጌ ነው። ከመደብሩ ያዘምኑት።",
-        "toReceive": "ይህ መሣሪያ አሁንም እያወረዳቸው ያሉ የሌሎች ቅጂዎች።",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "ዝርዝሮች",
       "syncNowHelp": "የሚጠብቀውን ወዲያውኑ ይልካል፣ አዲሱንም ያመጣል።",
-      "detailsHelp": "የሚጠብቅ ወይም ውድቅ የተደረገ እያንዳንዱ ለውጥ፣ የድምፅ ዝውውሮችም፦ ችግር ለሚያስተካክል ሰው።",
       "eventHelp": "ይህ ለውጥ የሚመለከተውን ክፍል ይከፍታል።",
       "title": "ማመሳሰል እና ከመስመር ውጭ",
       "rowHelp": "ይህ መሣሪያ የሚልከውንና የሚቀበለውን፣ እንዲሁም ያለ ግንኙነት ለመሥራት የሚይዘውን ይከፍታል።",
@@ -3616,13 +3597,13 @@
         "refusedHelp": "አገልጋዩ ያልተቀበላቸው ለውጦች፣ እያንዳንዳቸው ከምክንያታቸው ጋር። በዚህ መሣሪያ ላይ ይቆያሉ።",
         "uploads": "መስቀል",
         "uploadsHelp": "በዚህ መሣሪያ ላይ ለመስቀል የሚጠብቀው በየክፍሉ፣ እንዲሁም የተሰቀለው።",
-        "downloads": "ማውረድ",
         "readyHelp": "ከመስመር ውጭ ከመሆንዎ በፊት ይህ ስልክ የሚያስፈልግዎትን ይዞ እንደሆነ።"
       },
       "down": {
         "count_one": "{{count, number}} የሚቀበል ቀረጻ",
         "count_other": "{{count, number}} የሚቀበሉ ቀረጻዎች",
-        "offline": "እንደገና መስመር ላይ ሲሆኑ አዲስ ሥራ ይፈትሻል"
+        "files_one": "{{count, number}} የሚቀበሉ ፋይሎች",
+        "files_other": "{{count, number}} የሚቀበሉ ፋይሎች"
       }
     },
     "lock": {
@@ -3692,7 +3673,6 @@
       "photo": "ፎቶ",
       "illustration": "ስዕል",
       "video": "ቪዲዮ",
-      "filmsOnWeb": "ለአሁን ፊልሞች የሚጫወቱት በድር መተግበሪያው ላይ ነው።",
       "notLoaded": "አልተጫነም። ግንኙነትዎን ያረጋግጡ።",
       "standIn": "{{kind}}፦ {{title}}",
       "openFullSize": "{{title}}ን በሙሉ መጠን ይክፈቱ",
@@ -3700,7 +3680,10 @@
       "lowResMap": "ዳታ ለመቆጠብ ዝቅተኛ ጥራት ያላቸው ቅጂዎች። ካርታውን በሙሉ መጠን ለመክፈት ይንኩት።",
       "lowResFilm": "ዳታ ለመቆጠብ ዝቅተኛ ጥራት ያላቸው ቅጂዎች። ይህ ፊልም እስካሁን ትንሽ ቅጂ የለውም።",
       "lowResMapFilm": "ዳታ ለመቆጠብ ዝቅተኛ ጥራት ያላቸው ቅጂዎች። ካርታውን በሙሉ መጠን ለመክፈት ይንኩት። ይህ ፊልም እስካሁን ትንሽ ቅጂ የለውም።",
-      "openFullSizeHelp": "ካርታውን ከመተግበሪያው ውጭ በሙሉ መጠን ይከፍታል።"
+      "openFullSizeHelp": "ካርታውን ከመተግበሪያው ውጭ በሙሉ መጠን ይከፍታል።",
+      "zoomOpen": "{{title}}ን በሙሉ ማያ ገጽ ክፈት",
+      "zoomOpenHelp": "ሥዕሉን በሙሉ ማያ ገጽ ይከፍታል። ለማጉላት በሁለት ጣቶች ቆንጥጡ። ለማጉላት ወይም ለማሳነስ ሁለት ጊዜ መታ ያድርጉ።",
+      "zoomCloseHelp": "ሥዕሉን ይዘጋል።"
     },
     "glossary": {
       "sub": "የቃላት መፍቻ · {{source}}",
@@ -3791,10 +3774,17 @@
         "noteCount": "በጥጉ ላይ ያለው ቁጥር የማስታወሻዎቹን ብዛት ያሳያል።"
       },
       "addNoteHelp": "በዚህ ክፍል ላይ ማስታወሻ ይናገሩ ወይም ይጻፉ። ከጥናቱ ጋር ይቆያል።",
-      "answerHelp": "መልስዎን ይናገሩ ወይም ይጻፉ። ከጥናቱ ጋር ይቆያል።"
+      "answerHelp": "መልስዎን ይናገሩ ወይም ይጻፉ። ከጥናቱ ጋር ይቆያል።",
+      "notInYours": "ለዚህ ክፍል በ{{wanted}} መመሪያ የለም። {{shown}} ያሳያል።",
+      "notInYoursHelp": "ይህ ክፍል በቋንቋዎ መመሪያ የለውም፣ ስለዚህ በሌላ ቋንቋ ያለው መመሪያ ይታያል። እኔ → የማውቃቸው ቋንቋዎች ቋንቋዎችዎን ይይዛል።"
     },
     "preview": {
       "linksHelp": "የተሰመረባቸው ቃላት ስዕላቸውን፣ ካርታቸውን ወይም ትርጉማቸውን ይከፍታሉ።"
+    },
+    "video": {
+      "play": "{{title}} አጫውት",
+      "playHelp": "ቪዲዮውን ያጫውታል፦ ከወረደ ከዚህ መሣሪያ፣ ካልሆነ በኢንተርኔት።",
+      "cannotPlay": "አሁን ማጫወት አይቻልም"
     }
   },
   "passage": {
@@ -3805,7 +3795,6 @@
         "needsChanges": "ለውጥ ያስፈልገዋል"
       },
       "outcomeStart": {
-        "recorded": "ተቀርጿል",
         "looksGood": "ጥሩ ነው",
         "needsChanges": "ለውጥ ያስፈልገዋል"
       },
@@ -3836,37 +3825,15 @@
         "voiceNote": "በድምፅ ማስታወሻ ተብራርቷል።"
       },
       "waitingOn": "{{name}}ን በመጠበቅ ላይ",
-      "waiting": "በመጠበቅ ላይ",
-      "hero": {
-        "done": "ተከናውኗል",
-        "recording": "ቀረጻ በሂደት ላይ",
-        "notStarted": "አልተጀመረም",
-        "feedbackForYou": "እርስዎ የሚመልሱት አስተያየት",
-        "inReview": "በግምገማ ላይ",
-        "yourTurn": "ተራዎ፦ {{kind}}",
-        "next": "ቀጣይ፦ {{kind}}"
-      },
       "sheet": {
         "waitsFor": "የ{{step}} ኬላን ይጠብቃል።",
         "done": "ይህ ደረጃ ተከናውኗል።",
         "movedPast": "ኬላው ከምክንያት ጋር ታልፏል — የኋለኞቹ ደረጃዎች መቀጠል ይችላሉ። ከ«ታሪክ» ይቀልብሱት።",
         "checkpoint": "ኬላ — የኋለኞቹ ደረጃዎች ይህን ይጠብቃሉ።"
       },
-      "caption": {
-        "latestOf_one": "ከ{{count, number}} የመጨረሻው",
-        "latestOf_other": "ከ{{count, number}} የመጨረሻው",
-        "recorded": "ተቀርጿል",
-        "older_one": "የቆየ · {{count, number}} አዲስ አለ",
-        "older_other": "የቆየ · {{count, number}} አዳዲስ አሉ"
-      },
       "startsAfter": "ከ{{step}} ኬላ በኋላ ይጀምራል",
       "startsAfterCheckpoint": "ከኬላው በኋላ ይጀምራል",
-      "kindSays": "{{kind}}፦ {{says}}",
-      "notReviewed": "አልተገመገመም",
-      "notReviewedHere": "በዚህ ስሪት ላይ አልተገመገመም",
       "setAsideBecause": "ወደ ጎን ተትቷል፦ {{reason}}",
-      "notYet": "ገና ነው",
-      "whoOnVersion": "{{who}} በ{{version}} ላይ",
       "actions": {
         "reviewNow": "አሁን ይገምግሙት",
         "sendTo": "ወደ {{target}} ይላኩ",
@@ -3972,11 +3939,12 @@
       "guestMessageNoName": "ሰላም — {{passage}}ን በ{{language}} አዳምጠው የተረዱትን ሊነግሩን ይችላሉ?"
     },
     "path": {
-      "theCheck": "{{check}}",
       "study": "ጥናት",
       "studyDone": "{{name}} · ተከናውኗል",
       "studySteps_one": "{{name}} · {{done}} ከ{{count, number}} ደረጃ",
       "studySteps_other": "{{name}} · {{done}} ከ{{count, number}} ደረጃዎች",
+      "noStudyIn": "ለዚህ ክፍል በ{{language}} የ{{pattern}} መመሪያ የለም",
+      "connectForGuides": "የጥናት መመሪያዎቹን ለመጫን ከኢንተርኔት ጋር ይገናኙ።",
       "record": "ይቅረጹ",
       "yourParts": "ቁራጮችዎ ተቀርጸዋል፣ ገና አልታተሙም።",
       "someParts": "አንዳንድ ቁራጮች ተቀርጸዋል፣ ገና አልታተሙም።",
@@ -4019,6 +3987,7 @@
       "help": {
         "study": "ከመቅረጽዎ በፊት የጥናት መመሪያውን በአንድነት ይለፉ። ምንም ነገር እሱን አይጠብቅም።",
         "record": "ክፍሉን በቋንቋዎ ይቅረጹ። የፈለጉትን ያህል ጊዜ መሞከር ይችላሉ።",
+        "askRecord": "ይህን ክፍል የሚቀርጸውን ይምረጡ። በ«ሥራዬ» ላይ ያገኙታል።",
         "publish": "እያንዳንዱ ቁራጭ ሲቀረጽ «ተከናውኗል»ን ይንኩ፦ ቡድኑ ሊሰማው ይችላል፣ ወደ ቀጣዩ ፍተሻውም ይሄዳል።",
         "feedback": "አንድ ሰው አዳምጦ ለውጦችን ጠይቋል። የተናገሩትን ይስሙ።",
         "fix": "ለውጡ ያለበት አዲስ ስሪት ይቅረጹ፣ ወይም ይህን አቆይተው ለምን እንደሆነ ይናገሩ።",
@@ -4035,60 +4004,16 @@
       },
       "thenTheTeam": "ከዚያ ቡድኑ",
       "teamHears": "ከዚያ ቡድኑ ሊሰማው ይችላል",
-      "makeIt": "{{what}} · መስራት",
-      "checkIt": "{{what}} · መፈተሽ"
+      "makeIt": "{{what}} ከ{{from}} ወደ {{into}} መቅዳት",
+      "checkIt": "{{what}} ከ{{from}} ወደ {{into}} መፈተሽ",
+      "checkItInSentence": "የ{{what}} ከ{{from}} ወደ {{into}} ፍተሻ",
+      "madeName": "{{what}} ከ{{from}} ወደ {{into}}"
     },
     "quote": "«{{text}}»",
     "journey": {
-      "a11y": {
-        "complete": "ተጠናቋል",
-        "answered": "አስተያየቱ ተመልሷል",
-        "current": "ቀጣይ",
-        "todo": "የሚሠራ",
-        "locked": "ተቆልፏል",
-        "attention": "ትኩረት ያስፈልገዋል",
-        "waiting": "በመጠበቅ ላይ",
-        "checkpoint": "ኬላ",
-        "movedPast": "ታልፏል"
-      },
-      "kindOnVersion": "{{kind}} በ{{version}} ላይ",
-      "recording": "ቀረጻ",
-      "partsNotPublished": "ቁራጮች ተቀርጸዋል፣ ገና አልታተሙም",
-      "notRecorded": "ገና አልተቀረጸም",
-      "backToLatest": "ወደ የቅርብ ጊዜው ስሪት ይመለሱ",
-      "pill": {
-        "checkpoint": "ኬላ",
-        "next": "ቀጣይ",
-        "feedback": "አስተያየት"
-      },
-      "eitherOrder": "በየትኛውም ቅደም ተከተል",
-      "anyOrder": "በማንኛውም ቅደም ተከተል",
-      "allOptions": "{{step}}፣ ሁሉም አማራጮች",
-      "stepOptions": "ለዚህ ደረጃ አማራጮች",
-      "done": "ተከናውኗል",
-      "allStepsDone": "የ{{flow}} ደረጃዎች ሁሉ ተጠናቀዋል።",
-      "hintSteps": "ደረጃን ለመክፈት ይንኩት። አማራጮቹ አንድ ሰው እንዲጠይቁ፣ አስቀድሞ እንደተከናወነ እንዲናገሩ ወይም ወደ ጎን እንዲተዉት ያስችሉዎታል።",
-      "hintVersions": "በእያንዳንዱ ስሪት ላይ የሆነውን ለማየት ያንሸራትቱ፣ ወይም ‹ ›ን ይንኩ።",
-      "earlier": "የቀድሞ ስሪት",
-      "newer": "አዲስ ስሪት",
-      "versions": "ስሪቶች",
-      "playVersion": "{{version}}ን ያጫውቱ",
-      "parts_one": "{{count, number}} ክፍል",
-      "parts_other": "{{count, number}} ክፍሎች",
-      "openRecording": "ቀረጻውን ይክፈቱ",
-      "madeAfter": "የተሠራው ከዚህ በኋላ",
-      "madeAfterShow": "ከ{{label}} በኋላ የተሠራ። ያንን ስሪት ያሳዩ",
       "voiceFeedback": "የድምፅ አስተያየት",
-      "playVoiceFeedback": "የድምፅ አስተያየቱን ያጫውቱ",
-      "theMade": "{{what}}",
       "playMade": "{{what}}ን ያጫውቱ",
-      "captured": "የተመዘገበው",
-      "playCaptured": "የተመዘገበውን ያጫውቱ",
-      "ledToShow": "ወደ {{version}} አድርሷል። ያሳዩት",
-      "ledTo": "ወደ {{version}} አድርሷል",
-      "labelled": "<b>{{label}}፦ </b>{{text}}",
-      "keptWithReason": "ከምክንያት ጋር እንዳለ ተቀምጧል",
-      "showVersionHelp": "ያንን ስሪትና ምን እንደደረሰበት ያሳያል።"
+      "captured": "የተመዘገበው"
     },
     "page": {
       "skipReasons": {
@@ -4114,6 +4039,7 @@
       "main": {
         "hearFeedback": "አስተያየቱን ይስሙ",
         "backTranslate": "ተመላሽ ትርጉም ይሥሩለት",
+        "again": "{{action}} እንደገና",
         "doCheck": "{{check}}ን ያከናውኑ",
         "study": "ያጥኑ",
         "record": "ይቅረጹ",
@@ -4239,7 +4165,9 @@
       "sayWhy": "ለምን እንደሆነ ይናገሩ። {{who}} እና ቡድኑ ይሰሙታል።",
       "tapAndSay": "ይንኩና ለምን እንደሆነ ይናገሩ",
       "keepItHelp": "ይህን ስሪት እንዳለ ያቆያል፣ ምክንያትዎንም ይልካል።",
-      "sayWhyHelp": "ይህን ስሪት እንዳለ ያቆዩት። ለምን እንደሆነ ይናገራሉ፤ እነሱ ይሰሙታል።"
+      "sayWhyHelp": "ይህን ስሪት እንዳለ ያቆዩት። ለምን እንደሆነ ይናገራሉ፤ እነሱ ይሰሙታል።",
+      "waitsOffline": "ይህ አስተያየት በድምፅ የተሰጠ ሲሆን በዚህ መሣሪያ ላይ የለም። ስሪቱን እንዳለ ከማቆየትዎ በፊት ከበይነመረብ ጋር ተገናኝተው ያዳምጡት።",
+      "waitsNotUploaded": "ይህ አስተያየት በድምፅ የተሰጠ ሲሆን ከተሠራበት መሣሪያ እስካሁን አልተሰቀለም። ስሪቱን እንዳለ ከማቆየትዎ በፊት ያዳምጡት።"
     },
     "addNote": {
       "done": "ማስታወሻ ታክሏል — ይህን ክፍል ይከተላል",
@@ -4281,6 +4209,7 @@
       "noReviews": "እስካሁን በዚህ ክፍል ላይ ግምገማዎች የሉም።",
       "madeInto": "{{what}} ({{into}})",
       "playRecording": "ቀረጻውን ያጫውቱ",
+      "playWho": "ማን ያዳምጣል",
       "parts_one": "{{count, number}} ክፍል",
       "parts_other": "{{count, number}} ክፍሎች",
       "madeRecorded": "{{what}} ተቀርጿል",
@@ -4392,7 +4321,9 @@
       "editVersionHelp": "ከዚህ ስሪት አዲስ ረቂቅ ይጀምራል። ስሪቱ ራሱ እንዳለ ይቆያል።",
       "partHelp": "ይህን ቁራጭ ብቻውን ያጫውታል።",
       "deleteVersionHelp": "ይህን ስሪት ለሁሉም ይሰርዛል። ቀድሞ የተደረጉ ፍተሻዎች በታሪክ ውስጥ ይቆያሉ፣ ግን ከእንግዲህ አይቆጠሩም።",
-      "doneHelp": "ለመጨረስና ወደ ቀጣዩ ፍተሻው ለመላክ የዚህን ረቂቅ የመጨረሻ እይታ ይከፍታል።"
+      "doneHelp": "ለመጨረስና ወደ ቀጣዩ ፍተሻው ለመላክ የዚህን ረቂቅ የመጨረሻ እይታ ይከፍታል።",
+      "askForReview": "ግምገማ ይጠይቁ",
+      "askForReviewHelp": "ይህን እትም ወደ ፍተሻ ይልካል። ለዚህ እትም ቀጣዩ ፍተሻ ተመርጧል፤ ሌላ መምረጥ ይችላሉ።"
     },
     "partNotes": {
       "title": "በ{{part}} ላይ ያሉ ማስታወሻዎች",
@@ -4455,7 +4386,7 @@
     "sync": {
       "toSend_one": "{{count, number}} የሚላክ",
       "toSend_other": "{{count, number}} የሚላኩ",
-      "receiving": "ቅጂዎችን በመቀበል ላይ"
+      "receiving": "ፋይሎችን በመቀበል ላይ"
     },
     "join": {
       "wantsToJoin": "{{name}} መቀላቀል ይፈልጋል",
@@ -4668,6 +4599,10 @@
       "manage": {
         "title": "የሚያስተዳድሩትን ይምረጡ",
         "sub": "ቋንቋ፣ አባላት ወይም ማዋቀሪያ እዚህ ይከፈታል።"
+      },
+      "keyWord": {
+        "title": "ቃል ይምረጡ",
+        "sub": "ትርጉሙ እና ማገናኛዎቹ እዚህ ይከፈታሉ።"
       }
     },
     "license": {
@@ -4754,7 +4689,7 @@
       "refused": "ማስጠንቀቂያ ያለው ቀይ ደመና፦ አገልጋዩ አንድ ነገር አልተቀበለም። ምን እንደሆነና ምን እንደሚደረግ ለማየት ይንኩ።",
       "tooOld": "ወደ ታች ቀስት ያለው ብርቱካናማ ደመና፦ ይህ መተግበሪያ የቡድንዎን ለውጦች ለመቀበል በጣም አሮጌ ነው። ለማዘመን ይንኩ።",
       "withWaiting": "{{standing}} ቁጥሩ ለመላክ የሚጠብቁ ነገሮችን ብዛት ያሳያል።",
-      "withReceiving": "{{standing}} የሌሎች ቅጂዎች ወደዚህ መሣሪያ እየወረዱ ሳለ ቀለበቱ ይዞራል። የሚላክ ምንም የለም።"
+      "withReceiving": "{{standing}} ፋይሎች ወደዚህ መሣሪያ እየወረዱ ሳለ ቀለበቱ ይዞራል። የሚላክ ምንም የለም።"
     }
   },
   "offline": {
@@ -4863,12 +4798,14 @@
       "unsent": "አንዳንድ ቀረጻዎች ከሠሯቸው መሣሪያዎች ገና አልተላኩም።",
       "referenceMissing": "አንዳንድ የማጣቀሻ ድምፅ አሁን ሊወርድ አይችልም። በግንኙነት ይጫወታል።",
       "stillToCome": "አንዳንድ ፋይሎች ገና ይመጣሉ።",
+      "cardTitle": "ከመስመር ውጭ ማከማቻ",
       "downloadButton": "አውርድ",
       "downloadButtonSize": "አውርድ · {{size}}",
       "keepTitle": "{{name}} ከመስመር ውጭ ለመጠቀም ይውረድ?",
-      "keepWhat_one": "የ{{count, number}} ክፍል ቀረጻዎች",
-      "keepWhat_other": "የ{{count, number}} ክፍሎች ቀረጻዎች",
-      "keepReference": "የማጣቀሻ ጽሑፎቻቸውም ይመጣሉ። መጠናቸው እስኪደርሱ አይታወቅም።",
+      "keepWhat_one": "የቡድንዎ የ{{count, number}} ክፍል ቀረጻዎች",
+      "keepWhat_other": "የቡድንዎ የ{{count, number}} ክፍሎች ቀረጻዎች",
+      "keepButton": "ከመስመር ውጭ ለመጠቀም አስቀምጥ",
+      "keptToast": "{{name}} ከመስመር ውጭ ለመጠቀም ተቀምጧል። አዲስ ቀረጻዎች ሲሠሩ ይመጣሉ።",
       "keepRoom": "ይህ መሣሪያ ለ{{room}} ቦታ አለው።",
       "keepSizeUnknown": "መጠናቸው አሁን ሊሰላ አልተቻለም።",
       "keepHereAlready": "ቀረጻዎቻቸው አስቀድመው በዚህ መሣሪያ ላይ አሉ።",
@@ -4883,6 +4820,8 @@
       "nothingYet": "የማጣቀሻ ጽሑፎች አሁን፣ ቀረጻዎች ሲሠሩ።",
       "statusNone": "በዚህ መሣሪያ ላይ የለም",
       "statusWaiting": "ለማውረድ በመጠበቅ ላይ · {{here, number}} ከ{{total, number}}",
+      "statusWaitingOwn": "የእርስዎን ክፍሎች ለማውረድ በመጠበቅ ላይ · {{here, number}} ከ{{total, number}}",
+      "downloadingOwn": "የእርስዎን ክፍሎች በማውረድ ላይ · {{here, number}} ከ{{total, number}}",
       "statusConnect": "ማውረዱን ለመጨረስ ይገናኙ · {{here, number}} ከ{{total, number}}",
       "statusTeammate": "የቡድን አጋር ስልክ በመጠበቅ ላይ · {{here, number}} ከ{{total, number}}",
       "statusSome_one": "ከ{{count, number}} ክፍል {{ready}} በዚህ መሣሪያ ላይ",
@@ -4905,6 +4844,10 @@
         "someStay_one": "ከአሁን በኋላ አይቀመጡም፣ የእርስዎ ሥራ ከሆነው {{count, number}} ክፍል በስተቀር።",
         "someStay_other": "ከአሁን በኋላ አይቀመጡም፣ የእርስዎ ሥራ ከሆኑት {{count, number}} ክፍሎች በስተቀር።"
       }
+    },
+    "room": {
+      "free": "ይህ መሣሪያ፦ {{room}} ነጻ",
+      "uses": "{{percent}} ይጠቀማል"
     }
   },
   "moderation": {
@@ -5042,7 +4985,31 @@
       "closest_other": "እነዚህ በጣም ቅርብ የሆኑት {{count, number}} ናቸው። ለማጥበብ ተጨማሪ የስሙን ክፍል ይጻፉ።",
       "pickHelp": "ይህን ከቋንቋዎች ዝርዝር ይመርጣል።",
       "changeHelp": "ከዝርዝሩ ሌላ ለመምረጥ ምርጫውን ይሰርዛል።"
-    }
+    },
+    "request": {
+      "title": "LangQuest እንዲጨምረው ይጠይቁ",
+      "itsName": "ስሙ",
+      "otherNames": "ሌሎች ስሞች",
+      "otherNamesPlaceholder": "በእያንዳንዱ መስመር አንድ ስም",
+      "place": "ሰዎች የሚናገሩበት ቦታ",
+      "placePlaceholder": "መንደር፣ ወረዳ ወይም አገር",
+      "send": "ወደ LangQuest ላክ",
+      "sendHelp": "ይህንን ወደ LangQuest ይልካል። ቋንቋው ወዲያውኑ በዝርዝሩ ውስጥ ይገባል፤ በመጠባበቅ ላይ የሚል ምልክት አለው።",
+      "notSent": "አልተላከም",
+      "refused": {
+        "tooMany": "ዛሬ ብዙ ጥያቄዎችን ልከዋል። ነገ እንደገና ይሞክሩ።",
+        "badName": "ስሙን ይጻፉ።",
+        "offline": "ከበይነመረብ ጋር ይገናኙ፣ ከዚያ እንደገና ይሞክሩ።"
+      },
+      "itsNameHelp": "የቋንቋው ስም፣ ተናጋሪዎቹ እንደሚሉት።",
+      "otherNamesHelp": "ሰዎች የሚጠሩበት ሌሎች ስሞች፣ በእያንዳንዱ መስመር አንድ። LangQuest እያንዳንዱን በዝርዝሩ ውስጥ ይፈልጋል።",
+      "placeHelp": "ሰዎች የሚናገሩበት ቦታ፦ መንደር፣ ወረዳ ወይም አገር።",
+      "row": "አልተገኘም? \"{{name}}\" እንዲጨመር ይጠይቁ",
+      "rowHelp": "አጭር ቅጽ ይከፍታል። LangQuest ቋንቋውን ወዲያውኑ በዝርዝሩ ላይ ይጨምራል፤ በመጠባበቅ ላይ የሚል ምልክት አለው። ከዚያ LangQuest ይፈትሸዋል።",
+      "relinked": "LangQuest {{name}}ን በዝርዝሩ ውስጥ እንደ {{linked}} አገኘው። አሁን ከ{{linked}} ጋር ተያይዟል።",
+      "unlinked": "LangQuest {{linked}}ን ወደ ዝርዝሩ አልጨመረም። {{name}} አሁን አልተያያዘም።"
+    },
+    "pending": "በመጠባበቅ ላይ"
   },
   "recording": {
     "parts": {
@@ -5062,8 +5029,6 @@
       "notOnDeviceYet": "ድምፁ ገና በዚህ መሣሪያ ላይ የለም።",
       "notOnDevice": "ድምፁ ገና በዚህ መሣሪያ ላይ የለም",
       "couldNotSeek": "ድምፁን ወደተፈለገው ቦታ ማንቀሳቀስ አልተቻለም (ኮድ {{code}})።",
-      "rewindSource": "ምንጩን 10 ሰከንድ ወደኋላ",
-      "forwardSource": "ምንጩን 10 ሰከንድ ወደፊት",
       "playAudio": "ድምፁን ያጫውቱ",
       "back10Help": "የመጨረሻዎቹን ጥቂት ሰከንዶች እንደገና ይስሙ።",
       "note": "ማስታወሻ",
@@ -5182,7 +5147,8 @@
       "keptBy": "{{name}} በ{{date}} አጽዳን ሞክሮ ቅጂውን እንዳለ ትቶታል።",
       "noisy": "ብዙ የጀርባ ጫጫታ",
       "noisyLabel": "{{part}}፦ ብዙ የጀርባ ጫጫታ",
-      "noisyHelp": "ይህ ቁራጭ ብዙ የጀርባ ጫጫታ አለው። ለማየትና ቁራጩን ለማጽዳት ይንኩ።"
+      "noisyHelp": "ይህ ቁራጭ ብዙ የጀርባ ጫጫታ አለው። ለማየትና ቁራጩን ለማጽዳት ይንኩ።",
+      "needsConnection": "አጽዳ ለመጀመሪያ ጊዜ ግንኙነት ይፈልጋል። ግንኙነት ሲኖር እንደገና ይሞክሩ።"
     },
     "quoted": "«{{text}}»",
     "listening": "በማዳመጥ ላይ… {{time}}",
@@ -5243,6 +5209,7 @@
       "withBible": "ከ{{bible}} መጽሐፍ ቅዱስ ጋር የተቀረጸ",
       "atMoment": "በ{{time}}፦",
       "answers": "ከ{{from}} ለመጣው የ{{kind}} አስተያየት ምላሽ ይሰጣል",
+      "answersUnheard": "በድምፅ የተሰጠው አስተያየት እስካሁን በዚህ መሣሪያ ላይ የለም።",
       "tied_one": "ከዚህ ስሪት ጋር የተያያዘ {{count, number}} ዋና ቃል",
       "tied_other": "ከዚህ ስሪት ጋር የተያያዙ {{count, number}} ዋና ቃላት",
       "whatChangedQuestion": "ምን ተለወጠ?",
@@ -5265,55 +5232,6 @@
       "doneAskNobodyHelp": "ማንንም ሳይጠይቁ {{version}}ን ይጨርሳል። ቡድኑ ሊሰማው ይችላል፣ የሚገመግም ማንኛውም ሰው ሊፈትሸው ይችላል።",
       "nextCheck": "ቀጣዩ ፍተሻ",
       "checkNowHelp": "{{version}}ን ይጨርሳል፣ ከዚያ ቀጣዩን ፍተሻ አሁን ራስዎ እንዲያደርጉት ይከፍታል።"
-    },
-    "tray": {
-      "help": "እገዛ",
-      "helpHint": "ለዚህ ክፍል ቁልፍ ቃላት፣ ጥናቱ፣ ማስታወሻዎችና ታሪክ",
-      "helpSub": "ቡድኑ ስለዚህ ክፍል የሚያውቀው።",
-      "keyTerms": "ቁልፍ ቃላት",
-      "studyPill": "የ{{pattern}} ጥናት {{done}}/{{total}}",
-      "notes": "ማስታወሻዎች",
-      "history": "ታሪክ",
-      "tied": "ከረቂቅዎ ጋር ተያይዟል።",
-      "noTerms": "በዚህ ክፍል ውስጥ ዋና ቃላት የሉም።",
-      "noRendering": "እስካሁን ቃል የለም",
-      "termLabel": "{{term}}። {{rendered}}",
-      "termLabelTied": "{{term}}። {{rendered}}። ከረቂቅዎ ጋር ተያይዟል",
-      "noLanguageRendering": "እስካሁን የ{{language}} ቃል የለም",
-      "tiedBadge": "ተያይዟል",
-      "tying": "በማያያዝ ላይ…",
-      "tie": "ከረቂቅዎ ጋር ያያይዙ",
-      "recordFirst": "መጀመሪያ አንድ ቁራጭ ይቅረጹ፤ ከዚያ ቃላትን ከረቂቅዎ ጋር ማያያዝ ይችላሉ።",
-      "allTerms": "ሁሉም ቁልፍ ቃላት →",
-      "studyTitle": "የ{{pattern}} ጥናት · {{passage}}",
-      "openStudy": "ጥናቱን ይክፈቱ →",
-      "anchor": {
-        "passage": "ሙሉ ክፍሉ",
-        "draft": "ረቂቅ",
-        "verse": "ቁጥር {{verse}}",
-        "term": "ቁልፍ ቃል",
-        "study": "ጥናት"
-      },
-      "notesEmpty": "እዚህ የሚተዉዋቸው ማስታወሻዎች ክፍሉን ይከተላሉ — ገምጋሚዎችና ቀጣዩ ተርጓሚ ያዩአቸዋል።",
-      "noteAdded": "ማስታወሻ ታክሏል።",
-      "noteSheetSub": "ከሙሉ ክፍሉ ጋር የተያያዘ። ክፍሉን ተከትሎ ወደ ግምገማዎችና ወደ ኋለኞቹ ስሪቶች ይሄዳል።",
-      "saveNote": "ማስታወሻውን ያስቀምጡ",
-      "firstVersion": "ይህ የመጀመሪያው ስሪት ይሆናል።",
-      "firstRecording": "የመጀመሪያ ቀረጻ።",
-      "saidInVoiceNote": "በድምፅ ማስታወሻ የተነገረ።",
-      "playWhatChanged": "በ{{version}} የተለወጠውን ያጫውቱ",
-      "helpButtonHelp": "ለዚህ ክፍል ቁልፍ ቃላትን፣ ጥናቱን፣ ማስታወሻዎችንና ታሪክን ይከፍታል።",
-      "termsTabHelp": "በዚህ ክፍል ውስጥ ያሉ ቁልፍ ቃላትንና ቋንቋዎ እንዴት እንደሚላቸው ያሳያል።",
-      "studyTabHelp": "የጥናቱን ደረጃዎች ያሳያል። ቁጥሮቹ ከሁሉም ደረጃዎች የተከናወኑትን ያሳያሉ።",
-      "notesTabHelp": "በዚህ ክፍል ላይ ያሉ የቡድኑን ማስታወሻዎች ያሳያል።",
-      "historyTabHelp": "እስካሁን የተቀረጸውን እያንዳንዱን ስሪትና ምን እንደተለወጠ ያሳያል።",
-      "termHelp": "ይህን ቁልፍ ቃል ይከፍታል፦ ምን ማለት እንደሆነና እንዴት እንደሚባል።",
-      "termTiedHelp": "ከረቂቅዎ ጋር ተያይዟል። ይህን ቁልፍ ቃል ይከፍታል፦ ምን ማለት እንደሆነና እንዴት እንደሚባል።",
-      "tieHelp": "ይህ ቁልፍ ቃል በረቂቅዎ ውስጥ እንደተነገረ ምልክት ያደርጋል። ማያያዝ ሊቀለበስ አይችልም።",
-      "allTermsHelp": "የዚህን ክፍል ብቻ ሳይሆን ሁሉንም ቁልፍ ቃላት ይከፍታል።",
-      "studyBarHelp": "ከጥናቱ ምን ያህሉ እንደተከናወነ። ሁሉም ደረጃዎች ሲከናወኑ አረንጓዴ ይሆናል።",
-      "openStudyHelp": "ለዚህ ክፍል ሙሉውን ጥናት ይከፍታል።",
-      "addNoteHelp": "በዚህ ክፍል ላይ በድምፅ ወይም በጽሑፍ ማስታወሻ ይተዉ። ክፍሉን ይከተላል።"
     },
     "vad": {
       "recordedFor": "ለ{{time}} ተቀርጿል",
@@ -5382,8 +5300,7 @@
       "kept_one": "በዚህ መሣሪያ ላይ {{count, number}} ክፍል",
       "kept_other": "በዚህ መሣሪያ ላይ {{count, number}} ክፍሎች",
       "ready_one": "ከ{{count, number}} ክፍል {{ready}} በዚህ መሣሪያ ላይ ዝግጁ ነው",
-      "ready_other": "ከ{{count, number}} ክፍሎች {{ready}} በዚህ መሣሪያ ላይ ዝግጁ ናቸው",
-      "moreSettingsSub": "ማሳወቂያዎች፣ መለያ"
+      "ready_other": "ከ{{count, number}} ክፍሎች {{ready}} በዚህ መሣሪያ ላይ ዝግጁ ናቸው"
     },
     "waiting": "እስኪከፋፈል በመጠበቅ ላይ",
     "parts": {
@@ -6301,6 +6218,7 @@
         "version": "ስሪት {{n}}",
         "aVersion": "አንድ ስሪት",
         "study": "ጥናት",
+        "studyStep": "ጥናት · {{step}}",
         "replyTo": "ለ{{name}} ምላሽ",
         "reply": "አንድ ምላሽ",
         "aPart": "አንድ ቁራጭ",
@@ -6310,69 +6228,31 @@
     },
     "parts": {
       "yourAnswer": "የእርስዎ መልስ",
-      "questions": "ጥያቄዎች",
-      "requiredCount_one": "{{count, number}} የግድ የሆነ",
-      "requiredCount_other": "{{count, number}} የግድ የሆኑ",
       "leftUnanswered": "ሳይመለስ የቀረው፦",
-      "answer": "ይመልሱ",
-      "cantAnswer": "ይህን መመለስ አይችሉም?",
       "listen": "ያዳምጡ",
-      "firstRecording": "የመጀመሪያ ቀረጻ።",
-      "playVersion": "ስሪት {{n}}ን ያጫውቱ",
-      "whatChanged": "የተለወጠው፦",
       "playWhatChanged": "የተለወጠውን ያጫውቱ",
-      "publishedBy": "በ{{name}} የታተመ · {{when}}",
       "asked": "{{name}} ጠይቋል",
       "playDirections": "መመሪያቸውን ያጫውቱ",
       "toCompare": "የሚነጻጸር {{kind}}",
-      "madeForCheckBt": "ለዚህ ፍተሻ የተሠራ፦ {{into}} በተመላሽ ተርጓሚው በራሱ አባባል። ትርጉሙን ከምንጩ ጋር ያነጻጽሩ።",
-      "madeForCheck": "ለዚህ ፍተሻ የተሠራ፦ {{into}} በሠሪው በራሱ አባባል። ትርጉሙን ከምንጩ ጋር ያነጻጽሩ።",
       "aRecording": "ቀረጻ",
       "compareFrom": "{{who}} · ከስሪት {{n}} · {{when}}",
       "madeFromOlder": "ከስሪት {{from}} የተሠራ — እርስዎ እየገመገሙ ያሉት ስሪት {{now}}ን ነው። የተለወጠውን ይፈትሹ።",
       "playThe": "{{what}}ን ያጫውቱ",
+      "playMadeFrom": "የተሠራበትን {{language}} ያጫውቱ",
       "playTheRecording": "ቀረጻውን ያጫውቱ",
       "noRecording": "የተያያዘ ቀረጻ የለም።",
       "btNote": "የተመላሽ ተርጓሚው ማስታወሻ",
       "theirNote": "የእነሱ ማስታወሻ",
       "playTheirNote": "ማስታወሻቸውን ያጫውቱ",
-      "recordings_one": "{{count, number}} ቀረጻ",
-      "recordings_other": "{{count, number}} ቀረጻዎች",
-      "review": "ግምገማ",
-      "playRecorded": "የቀረጹትን ያጫውቱ",
-      "revised": "ተሻሽሏል፦",
-      "kept": "እንዳለ ተቀምጧል፦",
-      "newVersionAnswered": "አዲስ ስሪት መልስ ሰጥቶበታል።",
-      "keptAsIs": "እንዳለ ተቀምጧል።",
-      "nothingElse": "ሌላ ምንም አልተባለም።",
-      "earlierReviews": "ቀደም ያሉ ግምገማዎች · {{kinds}}",
-      "fromTranslator": "ከተርጓሚው",
       "playNote": "ማስታወሻውን ያጫውቱ",
-      "teamStudy": "የቡድኑ ጥናት · {{pattern}}",
-      "notStarted": "አልተጀመረም",
-      "studyIntro": "{{summary}}። ቡድኑ ረቂቅ ከመሥራቱ በፊት ያጠናውና የተናገረው። መልሶቻቸውንና ማስታወሻዎቻቸውን በቦታቸው ለማየት ደረጃን ይንኩ።",
       "openStudy": "ጥናቱን ይክፈቱ",
-      "bg": {
-        "source": "ምንጩ",
-        "terms_one": "{{count, number}} ቃል",
-        "terms_other": "{{count, number}} ቃላት",
-        "notes_one": "{{count, number}} ማስታወሻ",
-        "notes_other": "{{count, number}} ማስታወሻዎች",
-        "study": "የቡድኑ ጥናት",
-        "earlier_one": "{{count, number}} ቀደም ያለ ግምገማ",
-        "earlier_other": "{{count, number}} ቀደም ያሉ ግምገማዎች"
-      },
       "background": "ዳራ",
-      "stagesLabel": "የግምገማ ደረጃዎች",
-      "backToStage": "ወደ {{stage}} ይመለሱ",
-      "stageOf": "{{stage}}፣ ደረጃ {{index, number}} ከ{{total, number}}",
       "oneFewer": "አንድ ሰው ያነሰ",
       "oneMore": "አንድ ሰው የጨመረ",
       "people_one": "{{count, number}} ሰው",
       "people_other": "{{count, number}} ሰዎች",
       "howManyListened": "ስንት ሰዎች አዳመጡ?",
-      "counterHelp": "ምን ያህል ሰዎች እንዳዳመጡ ይቀይራል። ከግምገማው ጋር በመዝገቡ ላይ ይሰፍራል።",
-      "cantAnswerHelp": "ይህን ጥያቄ ሳይመልሱ ይተዉት። ለምን እንደሆነ ይናገራሉ።"
+      "counterHelp": "ምን ያህል ሰዎች እንዳዳመጡ ይቀይራል። ከግምገማው ጋር በመዝገቡ ላይ ይሰፍራል።"
     },
     "screen": {
       "notInLanguage": "ይህ ክፍል በዚህ ቋንቋ ውስጥ የለም",
@@ -6400,7 +6280,6 @@
       "whoIsListening": "የሚያዳምጠው ማን ነው?",
       "addDetails": "ዝርዝሮችን ያክሉ",
       "where": "የት",
-      "versionLatest": "ስሪት {{n}} (የቅርብ ጊዜው)",
       "retellingRecorded": "መልሶ መተረኩ ተቀርጿል",
       "retelling": "መልሶ መተረክ",
       "answerIt": "ይመልሱት",
@@ -6424,6 +6303,11 @@
       "onRecordWithAnswer": "ከመልስዎ ጋር በመዝገቡ ላይ ይሰፍራል",
       "nameHearsWithAnswer": "{{name}} ከመልስዎ ጋር ይሰማዋል",
       "whatShouldChange": "ምን መለወጥ አለበት?",
+      "goesTo": "ወደ {{name}} ይሄዳል",
+      "goesToTitle": "ማን ይቀይረዋል?",
+      "goesToHelp": "ማን እንደሚቀይረው ይከፍታል፦ ተርጓሚው፣ ወይም ይህ ፍተሻ የሚያዳምጠውን የሠራው።",
+      "goesToVersionHelp": "ተርጓሚው ስሪቱን ይቀይራል።",
+      "goesToBtHelp": "እንደገና ይሠሩታል።",
       "sayWhatTheySaidMine": "የተናገሩትን ይናገሩ። በመዝገቡ ላይ ይሰፍራል።",
       "sayWhatTheySaid": "የተናገሩትን ይናገሩ። {{name}} ይሰማዋል።",
       "sayInYourWordsMine": "በራስዎ አባባል ይናገሩት። በመዝገቡ ላይ ይሰፍራል።",
@@ -6435,6 +6319,10 @@
       "removeRetelling": "መልሶ መተረኩን ያስወግዱ",
       "recordListenerRetelling": "የአድማጭ መልሶ መተረክ ይቅረጹ",
       "whoSheetSub": "ካስፈለገ። ከዚህ ግምገማ ጋር በመዝገቡ ላይ ይሰፍራል።",
+      "sayWhoListens": "ማን እንደሚያዳምጥ እና የት እንደሆነ ይናገሩ",
+      "sayWhoListened": "ማን እንዳዳመጠ እና የት እንደሆነ ይናገሩ",
+      "sayWhoReviewed": "ማን እንደገመገመው እና የት እንደሆነ ይናገሩ",
+      "whoRecorded": "በድምፅ ተነግሯል",
       "whoMadeIt": "የሠራው ማን ነው — ለምሳሌ ኦኬሎ ዮሴፍ",
       "whoReviewedIt": "የገመገመው ማን ነው — ለምሳሌ ጴጥሮስ ሉዋል",
       "wherePlaceholder": "የት — ለምሳሌ የቦር ቤተ ክርስቲያን፣ ከአገልግሎት በኋላ",
@@ -6450,7 +6338,6 @@
       "recordSummary": "ማጠቃለያ ይቅረጹ",
       "retellSub": "ያዳመጠን ሰው በራሱ አባባል መልሶ እንዲተርከው ይጠይቁ። ከግምገማዎ ጋር ይሄዳል።",
       "tapRecordRetelling": "ይንኩና መልሶ መተረኩን ይቅረጹ",
-      "noteAt": "በ{{time}} ያለ ማስታወሻ",
       "noteAtSubMine": "እዚህ ያስተዋሉትን ይናገሩ። ከግምገማዎ ጋር በመዝገቡ ላይ ይሰፍራል።",
       "noteAtSub": "እዚህ ያስተዋሉትን ይናገሩ። {{name}} ከግምገማዎ ጋር ይሰማዋል።",
       "skipTitle": "ይህን ጥያቄ ሳይመልሱ ይተዉታል?",
@@ -6529,27 +6416,21 @@
       "needsChangesHelp": "ከዚያ ምን መለወጥ እንዳለበት ይናገራሉ።",
       "bgLine": {
         "passage": "ክፍሉ",
-        "study": "የቡድኑ ጥናት",
         "notes": "ማስታወሻዎች",
         "yourNotes": "የእርስዎ ማስታወሻዎች",
         "theirNotes": "የ{{name}} ማስታወሻዎች",
-        "keyWords": "ዋና ቃላት",
         "earlier": "ቀደም ያሉ ፍተሻዎች"
       },
       "chips": {
         "passage": "ክፍል",
-        "guide": "መመሪያ",
         "notes": "ማስታወሻዎች",
         "terms": "ዋና ቃላት",
         "earlier": "ቀደም ብሎ",
         "passageHelp": "ክፍሉን ተርጓሚው በተጠቀመበት መጽሐፍ ቅዱስ ያሳያል።",
-        "guideHelp": "ቡድኑ ስለዚህ ክፍል ያደረገውን ጥናት ያሳያል።",
         "notesHelp": "በዚህ ክፍል ላይ የተተዉትን ማስታወሻዎች ያሳያል።",
-        "termsHelp": "ከዚህ ስሪት ጋር የተያያዙትን ዋና ቃላት ያሳያል።",
         "earlierHelp": "እያንዳንዱን ስሪትና ስለእያንዳንዱ የተባለውን ያሳያል።"
       },
       "noNotes": "እስካሁን በዚህ ክፍል ላይ ማስታወሻዎች የሉም።",
-      "noTerms": "ከዚህ ስሪት ጋር የተያያዙ ዋና ቃላት የሉም።",
       "theirWord": "የእነሱ ቃል፦ {{word}}",
       "noWordYet": "እስካሁን የእነሱ ቃል የለም",
       "noAudioChapter": "ለዚህ ምዕራፍ ድምፅ የለም።",
@@ -6586,7 +6467,6 @@
       "hideNotes_other": "በቁጥር {{verse}} ላይ ያሉትን ማስታወሻዎች ይደብቁ",
       "atTime": "በ{{time}}",
       "findUnderMore": "በ«ተጨማሪ መጽሐፍ ቅዱሶች» ሥር አንዱን ያግኙ።",
-      "noteAdded": "ማስታወሻ ታክሏል — ይህን ክፍል ይከተላል",
       "noteOnVerse": "በቁጥር {{verse}} ላይ ማስታወሻ",
       "noteOnVerseAt": "በቁጥር {{verse}} ላይ ማስታወሻ · በ{{time}}",
       "playYourNoteAt": "በ{{time}} ያለውን ማስታወሻዎን ያጫውቱ",
@@ -6641,17 +6521,49 @@
       "gripHelp": "ይህን ደረጃ ለማንቀሳቀስ ወደ ላይ ወይም ወደ ታች ይጎትቱ።"
     },
     "notesOn": {
-      "addOn": "በ{{what}} ላይ ማስታወሻ ያክሉ",
-      "addOnHelp": "በዚህ ላይ በድምፅ ወይም በጽሑፍ ማስታወሻ ያክላል። ከግምገማዎ ጋር ይሄዳል።",
       "noteOn": "በ{{what}} ላይ ማስታወሻ",
       "reply": "ምላሽ ይስጡ",
       "replyHelp": "የ{{name}}ን ማስታወሻ ይመልሳል። ምላሽዎ ከሥሩ ይታያል።",
       "replyTitle": "ለ{{name}} ምላሽ ይስጡ",
-      "withReview": "ከግምገማዎ ጋር",
-      "removeFrom": "ማስታወሻዎን ያስወግዱ፦ {{what}}",
       "goWith_one": "{{count, number}} ማስታወሻ ከግምገማዎ ጋር ይሄዳል",
       "goWith_other": "{{count, number}} ማስታወሻዎች ከግምገማዎ ጋር ይሄዳሉ",
-      "added": "ወደ ግምገማዎ ታክሏል።"
+      "added": "ወደ ግምገማዎ ታክሏል።",
+      "onPartHelp": "ማስታወሻውን በዚህ የቅጂው ቁራጭ ላይ ያደርጋል።",
+      "onVerseHelp": "ማስታወሻውን በዚህ የቁራጩ ቁጥር ላይ ያደርጋል። ለሙሉው ቁራጭ እንደገና ይንኩት።",
+      "openHelp": "ማስታወሻው ያለበትን ይከፍታል።"
+    },
+    "hold": {
+      "tip": "ማስታወሻ ለማከል ተጭነው ይያዙ",
+      "tipHelp": "በአንድ ረድፍ ላይ ማስታወሻ ለማከል ረድፉን ተጭነው ይያዙ። ይህን ለማስቀመጥ እዚህ ይንኩ።",
+      "line": "ማስታወሻ ለማከል ማንኛውንም ነገር ተጭነው ይያዙ",
+      "lineHelp": "ቁራጭን፣ ዋና ቃልን፣ የጥናት ደረጃን ወይም እዚህ ያለ ሌላ ነገርን ተጭነው መያዝ በእሱ ላይ ማስታወሻ ያክላል። ማስታወሻዎችዎ ከግምገማዎ ጋር ይሄዳሉ።",
+      "andHold": "{{help}} በእሱ ላይ ማስታወሻ ለማከል ተጭነው ይያዙት።",
+      "changeHelp": "ስለተለወጠው ነገር ማስታወሻ ያክላል። ከግምገማዎ ጋር ይሄዳል።",
+      "wholePart": "ሙሉ ቁራጩ",
+      "showAllWords_one": "ሁሉንም {{count, number}} ዋና ቃላት ያሳዩ",
+      "showAllWords_other": "ሁሉንም {{count, number}} ዋና ቃላት ያሳዩ",
+      "findWord": "ዋና ቃል ይፈልጉ",
+      "noWordFound": "“{{q}}” ያለው ዋና ቃል የለም",
+      "studyAnswered_one": "ጥናት · {{count, number}} ደረጃ ተመልሷል",
+      "studyAnswered_other": "ጥናት · {{count, number}} ደረጃዎች ተመልሰዋል",
+      "theirWord": "የእነሱ ቃል",
+      "saysIt": "{{name}} ይናገረዋል",
+      "openWord": "ዋናውን ቃል ይክፈቱ",
+      "openStep": "ደረጃውን ይክፈቱ"
+    },
+    "feedback": {
+      "title": "አስተያየት",
+      "toggleHelp": "በዚህ ግምገማ ያደረጓቸውን ማስታወሻዎች ሁሉ ያሳያል ወይም ይደብቃል። ከግምገማዎ ጋር ይሄዳሉ።",
+      "recording": "ቅጂ",
+      "study": "ጥናት",
+      "change": "የተለወጠው",
+      "replies": "መልሶች",
+      "groupCount": "{{group}} {{count, number}}",
+      "edit": "ማስታወሻዎን ይለውጡ፦ {{what}}",
+      "editHelp": "ማስታወሻዎን ለመለወጥ ወይም ለማስወገድ ይከፍታል።",
+      "editTitle": "የእርስዎ ማስታወሻ",
+      "countLabel_one": "በግምገማዎ ውስጥ {{count, number}} ማስታወሻ",
+      "countLabel_other": "በግምገማዎ ውስጥ {{count, number}} ማስታወሻዎች"
     }
   },
   "backTranslation": {
@@ -6680,6 +6592,9 @@
     "listenTo": "ስሪት {{n}}ን ያዳምጡ",
     "madeFrom": "ቁራጮችዎ የተሠሩት ከስሪት {{n}} ነው",
     "madeFromBody": "ስሪት {{n}} አሁን ወጥቷል፣ ማተምም የእርስዎን {{what}} ከእሱ ጋር ያስቀምጣል። እንደገና ያዳምጡና የተለወጠውን ማንኛውንም ቁራጭ እንደገና ይሥሩ።",
+    "noSource": "{{step}}ን በመጠበቅ ላይ",
+    "nothingForPart": "ለዚህ ክፍል {{language}} የለም",
+    "feedbackFrom": "{{name}} ለውጥ ይጠይቃሉ · {{check}}",
     "openYour": "የእርስዎን {{what}} ይክፈቱ",
     "yourWhat": "የእርስዎ {{what}}፣ {{said}}",
     "loadingParts": "ቁራጮችዎን በመጫን ላይ…",
@@ -6741,7 +6656,9 @@
       "notes": "ማስታወሻዎች",
       "notesHint": "ቡድኑ በዚህ ክፍል ላይ የያዛቸው ማስታወሻዎች።",
       "earlier": "ቀደም ብሎ",
-      "earlierHint": "እስካሁን ለዚህ ክፍል የተቀረጸው ሁሉ፦ ስሪቶች፣ አስተያየቶችና ማስታወሻዎች።"
+      "earlierHint": "እስካሁን ለዚህ ክፍል የተቀረጸው ሁሉ፦ ስሪቶች፣ አስተያየቶችና ማስታወሻዎች።",
+      "dictionary": "መዝገበ ቃላት",
+      "dictionaryHint": "በዚህ ክፍል ያሉ ቃላትን በቋንቋው መዝገበ ቃላት ውስጥ ይፈልጉ።"
     },
     "notPublished": "አልታተመም፦ {{reason}}",
     "versionPublished": "ስሪት {{n}} ታትሟል።",
@@ -6763,8 +6680,9 @@
     "redone": "እንደገና ተደርጓል።",
     "newRecording": "አዲስ ቀረጻ",
     "lockedTitle": "የዚህ ቀረጻ አንድ ቁራጭ እስካሁን በዚህ መሣሪያ ላይ የለም",
-    "lockedOffline": "ይህ መሣሪያ ከበይነመረብ ጋር ተገናኝቶ ያንን ቁራጭ እስኪያገኝ ድረስ ከዚህ ሊቀየር ወይም ሊላክ አይችልም። ያለ እሱ ለመቅረጽ፣ በክፍሉ ላይ {{versions}}ን ይክፈቱና {{newVersion}}ን ይምረጡ።",
-    "lockedNotUploaded": "ያ ቁራጭ ከተሠራበት መሣሪያ እስካሁን ስላልተሰቀለ ከዚህ ሊቀየር ወይም ሊላክ አይችልም። ያለ እሱ ለመቅረጽ፣ በክፍሉ ላይ {{versions}}ን ይክፈቱና {{newVersion}}ን ይምረጡ።"
+    "lockedOffline": "ይህ መሣሪያ ከበይነመረብ ጋር ተገናኝቶ ያንን ቁራጭ እስኪያገኝ ድረስ ከዚህ ሊቀየር ወይም ሊላክ አይችልም። ያለ እሱ ለመቅረጽ {{newVersion}}ን ይንኩ።",
+    "lockedNotUploaded": "ያ ቁራጭ ከተሠራበት መሣሪያ እስካሁን ስላልተሰቀለ ከዚህ ሊቀየር ወይም ሊላክ አይችልም። ያ መሣሪያ ከበይነመረብ ጋር ሲገናኝ እዚህ ይመጣል። ያለ እሱ ለመቅረጽ {{newVersion}}ን ይንኩ።",
+    "lockedNotUploadedYours": "ይህን ቁራጭ በሌላ መሣሪያ ላይ ቀርጸውታል፤ ከዚያ እስካሁን አልተሰቀለም። በዚያ መሣሪያ ላይ ከበይነመረብ ጋር ተገናኝተው LangQuestን ይክፈቱ፤ ከዚያም በራሱ እዚህ ይመጣል። እስከዚያ ድረስ ከዚህ ሊቀየር ወይም ሊላክ አይችልም። ያለ እሱ ለመቅረጽ {{newVersion}}ን ይንኩ።"
   },
   "reference": {
     "organization": "ድርጅት",
@@ -6803,8 +6721,10 @@
       "guide": "የጥናት መመሪያ",
       "note": "ለተርጓሚዎች ማስታወሻ",
       "questions": "የጥያቄ ስብስብ",
+      "pictures": "ሥዕሎች",
       "other": "ጽሑፍ",
-      "words": "ዋና ቃላት"
+      "words": "ዋና ቃላት",
+      "dictionary": "መዝገበ ቃላት"
     },
     "facts": {
       "oldTestament": "ብሉይ ኪዳን",
@@ -6879,6 +6799,8 @@
       "bibleHelp": "ከማከልዎ በፊት ምን እንዳለው ያሳያል።",
       "fromLangQuestHelp": "LangQuest ለመከተል ያዘጋጃቸውን መጽሐፍ ቅዱሶች ያሳያል።",
       "searchHelp": "መጽሐፍ ቅዱሶቹን ለማግኘት የቋንቋውን ስም ወይም ኮድ ይጻፉ።",
+      "readySearchPlaceholder": "የመጽሐፍ ቅዱስ ስም ወይም ቋንቋ",
+      "readySearchHelp": "የመጽሐፍ ቅዱስ ስም፣ ወይም የቋንቋ ስም ወይም ኮድ ይጻፉ።",
       "listed": "በBible Brain መጽሐፍ ቅዱስ ያላቸው ቋንቋዎች ብቻ ይታያሉ።",
       "noMatch": "በዚህ ስም የሚጠራ ቋንቋ በBible Brain መጽሐፍ ቅዱስ የለውም።",
       "unreachable": "ቋንቋ ለመፈለግ በመጀመሪያ ጊዜ ግንኙነት ያስፈልጋል።"
@@ -7107,7 +7029,9 @@
       "howSays": "{{language}} እንዴት እንደሚለው",
       "allHelp": "በዚህ ቋንቋ ያሉትን ዋና ቃላት ሁሉ ዝርዝር ይከፍታል።",
       "typeHelp": "{{language}} እንዴት እንደሚለው ይጻፉ።",
-      "addYourWord": "ቃልዎን ያክሉ"
+      "addYourWord": "ቃልዎን ያክሉ",
+      "inRow": "የ{{language}} ቃሉን በዚህ ረድፍ ያስቀምጡ",
+      "inRowHelp": "ቃሉን ሲያክሉ ከእነዚህ ቃላት ጋር በዚህ ረድፍ ይገባል።"
     },
     "notes": {
       "noteOnRef": "በ{{verse}} ላይ ማስታወሻ",
@@ -7185,7 +7109,35 @@
       "wordsOffHelp": "ቡድኑ እነዚህን ዋና ቃላት ማግኘቱን ያቆማል።",
       "wordsRowHelp": "ለቡድኑ ዋና ቃላት ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ቃላት እንዳሉት ይናገራል።",
       "wordsGaps_one": "በ{{language}}፣ {{name}} {{count, number}} ቃል አለው። እያንዳንዱ ክፍል የሚጠቀምባቸውን ያሳያል።",
-      "wordsGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ቃላት አሉት። እያንዳንዱ ክፍል የሚጠቀምባቸውን ያሳያል።"
+      "wordsGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ቃላት አሉት። እያንዳንዱ ክፍል የሚጠቀምባቸውን ያሳያል።",
+      "notesGaps_one": "በ{{language}}፣ {{name}} {{count, number}} ማስታወሻ አለው። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ማስታወሻዎች ያሳያል።",
+      "notesGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ማስታወሻዎች አሉት። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ማስታወሻዎች ያሳያል።",
+      "notesUseHelp": "ቡድኑ እነዚህን ማስታወሻዎች በዚህ ቋንቋ ያገኛል።",
+      "notesOffHelp": "ቡድኑ እነዚህን ማስታወሻዎች ማግኘቱን ያቆማል።",
+      "notesRowHelp": "ለቡድኑ ማስታወሻዎች ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ማስታወሻዎች እንዳሉት ይናገራል።",
+      "questionsGaps_one": "በ{{language}}፣ {{name}} {{count, number}} ጥያቄ አለው። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ጥያቄዎች ያሳያል።",
+      "questionsGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ጥያቄዎች አሉት። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ጥያቄዎች ያሳያል።",
+      "picturesGaps_one": "በ{{language}}፣ {{name}} {{count, number}} ሥዕል አለው። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ሥዕሎች ያሳያል።",
+      "picturesGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ሥዕሎች አሉት። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ሥዕሎች ያሳያል።",
+      "questionsUseHelp": "ቡድኑ እነዚህን ጥያቄዎች በዚህ ቋንቋ ያገኛል።",
+      "picturesUseHelp": "ቡድኑ እነዚህን ሥዕሎች ርዕሶቻቸው በዚህ ቋንቋ ሆነው ያገኛል።",
+      "questionsOffHelp": "ቡድኑ እነዚህን ጥያቄዎች ማግኘቱን ያቆማል።",
+      "picturesOffHelp": "ቡድኑ እነዚህን ሥዕሎች ማግኘቱን ያቆማል።",
+      "questionsRowHelp": "ለቡድኑ ጥያቄዎች ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ጥያቄዎች እንዳሉት ይናገራል።",
+      "picturesRowHelp": "ለቡድኑ ሥዕሎች ርዕሶች ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ሥዕሎች እንዳሉት ይናገራል።",
+      "dictionaryGaps_one": "በ{{language}}፣ {{name}} {{count, number}} ጽሑፍ አለው። እያንዳንዱ ክፍል ስለ ቁጥሮቹ ያሉትን ጽሑፎች ያሳያል።",
+      "dictionaryGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ጽሑፎች አሉት። እያንዳንዱ ክፍል ስለ ቁጥሮቹ ያሉትን ጽሑፎች ያሳያል።",
+      "dictionaryUseHelp": "ቡድኑ ይህን መዝገበ ቃላት በዚህ ቋንቋ ያገኛል።",
+      "dictionaryOffHelp": "ቡድኑ ይህን መዝገበ ቃላት ማግኘት ያቆማል።",
+      "dictionaryRowHelp": "ይህን ቋንቋ ለቡድኑ መዝገበ ቃላት ይመርጣል። መስመሩ ስንት ጽሑፎች እንዳሉት ይናገራል።",
+      "titleMany": "{{name}} በየትኞቹ ቋንቋዎች ይሁን?",
+      "useSized": "{{language}} ተጠቀም · {{size}}",
+      "dictionaryManyUseHelp": "ቡድኑ ይህን መዝገበ ቃላት ምልክት በተደረገበት በእያንዳንዱ ቋንቋ ያገኛል። እያንዳንዱ ስልክ ሁሉንም ያወርዳል።",
+      "dictionaryRowHelpMany": "ይህን ቋንቋ ለቡድኑ መዝገበ ቃላት ምልክት ያደርጋል። መስመሩ ስንት ጽሑፎች እንዳሉትና እያንዳንዱ ስልክ ምን ያህል እንደሚያወርድ ይናገራል።",
+      "subMany_one": "በ{{count, number}} ቋንቋ ይመጣል። የ{{team}} ቡድን የሚያውቀውን እያንዳንዱን ምልክት ያድርጉ።",
+      "subMany_other": "በ{{count, number}} ቋንቋዎች ይመጣል። የ{{team}} ቡድን የሚያውቀውን እያንዳንዱን ምልክት ያድርጉ።",
+      "guideManyUseHelp": "ቡድኑ እነዚህን መመሪያዎች ምልክት በተደረገበት በእያንዳንዱ ቋንቋ ያገኛል። እያንዳንዱ ሰው የክፍሉን መመሪያ በሚያውቀው ቋንቋ ያነባል።",
+      "guideRowHelpMany": "ይህን ቋንቋ ለቡድኑ መመሪያዎች ምልክት ያደርጋል። መስመሩ ስንት ክፍሎች መመሪያ እንዳላቸው ይናገራል።"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7203,6 +7155,10 @@
       "steps_other": "{{count, number}} ደረጃዎች",
       "notesSub_one": "በዚህ ክፍል ላይ {{count, number}} ማስታወሻ",
       "notesSub_other": "በዚህ ክፍል ላይ {{count, number}} ማስታወሻዎች",
+      "questionsSub_one": "በዚህ ክፍል ላይ {{count, number}} ጥያቄ",
+      "questionsSub_other": "በዚህ ክፍል ላይ {{count, number}} ጥያቄዎች",
+      "picturesSub_one": "በዚህ ክፍል ላይ {{count, number}} ሥዕል",
+      "picturesSub_other": "በዚህ ክፍል ላይ {{count, number}} ሥዕሎች",
       "wholePassage": "ሙሉ ክፍሉ",
       "keyWords": "ዋና ቃላት",
       "keyWordsSub_one": "በእነዚህ ቁጥሮች {{count, number}}",
@@ -7216,7 +7172,49 @@
       "fromOwn": "ከድርጅትዎ ቤተ መጻሕፍት"
     },
     "words_one": "{{count, number}} ቃል",
-    "words_other": "{{count, number}} ቃላት"
+    "words_other": "{{count, number}} ቃላት",
+    "notesCount_one": "{{count, number}} ማስታወሻ",
+    "notesCount_other": "{{count, number}} ማስታወሻዎች",
+    "picturesCount_one": "{{count, number}} ሥዕል",
+    "picturesCount_other": "{{count, number}} ሥዕሎች",
+    "studyNotes": {
+      "introduction": "መግቢያ",
+      "none": "በእነዚህ ቁጥሮች ላይ ማስታወሻ የለም",
+      "questionsNone": "በእነዚህ ቁጥሮች ላይ ጥያቄ የለም",
+      "picturesNone": "በእነዚህ ቁጥሮች ላይ ሥዕል የለም",
+      "read_one": "ማስታወሻውን አንብብ",
+      "read_other": "{{count, number}}ቱን ማስታወሻዎች አንብብ",
+      "readHelp": "በዚህ ክፍል ያሉትን ማስታወሻዎች ሁሉ ቁጥር በቁጥር ይከፍታል።",
+      "readQuestions_one": "ጥያቄውን አንብብ",
+      "readQuestions_other": "{{count, number}}ቱን ጥያቄዎች አንብብ",
+      "seePictures_one": "ሥዕሉን እይ",
+      "seePictures_other": "{{count, number}}ቱን ሥዕሎች እይ",
+      "readQuestionsHelp": "በዚህ ክፍል ያሉትን ጥያቄዎች ሁሉ ቁጥር በቁጥር ከመልሶቻቸው ጋር ይከፍታል።",
+      "seePicturesHelp": "በዚህ ክፍል ያሉትን ሥዕሎች ሁሉ ቁጥር በቁጥር ከርዕሶቻቸው ጋር ይከፍታል። ሥዕሎቹ ከኢንተርኔት ይመጣሉ።"
+    },
+    "dictionary": {
+      "articles_one": "{{count, number}} ጽሑፍ",
+      "articles_other": "{{count, number}} ጽሑፎች",
+      "articlesSub_one": "በዚህ ክፍል ላይ {{count, number}} ጽሑፍ",
+      "articlesSub_other": "በዚህ ክፍል ላይ {{count, number}} ጽሑፎች",
+      "inAll_one": "በ{{count, number}} መዝገበ ቃላት",
+      "inAll_other": "በ{{count, number}} መዝገበ ቃላት",
+      "none": "በእነዚህ ቁጥሮች ላይ ጽሑፍ የለም",
+      "lookUp": "ቃል ፈልግ",
+      "lookUpHelp": "በዚህ ክፍል ላይ ያሉትን መዝገበ ቃላት መፈለጊያ ይከፍታል።",
+      "searchPlaceholder": "ቃል ይጻፉ",
+      "searchAnother": "ሌላ ቃል ፈልግ",
+      "searchHelp": "የሚጽፉትን የሚጀምሩ ወይም የያዙ ቃላትን በዚህ ባሉት መዝገበ ቃላት ሁሉ ያገኛል።",
+      "openHelp": "ይህን ጽሑፍ ይከፍታል።",
+      "more": "+ {{count, number}}",
+      "moreHelp": "በዚህ ክፍል ላይ ያሉትን ጽሑፎች ሁሉ ያሳያል።",
+      "verses": "በዚህ ጽሑፍ ውስጥ ያሉ ቁጥሮች",
+      "addWord": "ወደ ቁልፍ ቃላችን ጨምር",
+      "addWordHelp": "ይህን ቃል ከቡድኑ ቁልፍ ቃላት አንዱ ያደርጋል። ቁልፍ ቃሉ ከዚህ ጽሑፍ ጋር ያለውን ግንኙነት ይይዛል።",
+      "lookItUp": "ፈልገው",
+      "lookItUpHelp": "በቡድኑ መዝገበ ቃላት ውስጥ ለዚህ ቃል ያሉትን ጽሑፎች ይከፍታል።",
+      "noArticle": "ይህን ቃል የያዘ ጽሑፍ የለም። ለመፈለግ ይንኩ።"
+    }
   },
   "sources": {
     "listSeparator": "፣ ",
@@ -7238,7 +7236,8 @@
       "offline": "ከመስመር ውጭ ✓",
       "audioStreams": "ድምፅ በመስመር ላይ ይጫወታል",
       "needsConnection": "ግንኙነት ያስፈልገዋል",
-      "builtIn": "አብሮ የተሠራ"
+      "builtIn": "አብሮ የተሠራ",
+      "nothingHere": "ለዚህ ክፍል ምንም የለም"
     },
     "player": {
       "couldNotPlay": "ድምፁ መጫወት አልቻለም።"
@@ -7247,7 +7246,6 @@
       "noAudioForChapter": "ለዚህ ምዕራፍ ድምፅ የለም።",
       "noVerses": "ይህ ክፍል ቁጥሮቹን ስለማይገልጽ ምንም የመጽሐፍ ቅዱስ ጽሑፍ ከእሱ ጋር ሊስማማ አይችልም።",
       "moreBibles": "ተጨማሪ መጽሐፍ ቅዱሶች",
-      "moreBiblesLabel": "ተጨማሪ መጽሐፍ ቅዱሶች፦ ሌላ መጽሐፍ ቅዱስ ይፈልጉና ያክሉ",
       "playIn": "ክፍሉን በ{{abbr}} ያጫውቱ",
       "forwardTen": "10 ሰከንድ ወደፊት",
       "playingVerse": "{{verse}}ን በማጫወት ላይ",
@@ -7262,11 +7260,8 @@
       "missingChapters_one": "በ{{abbr}} ለምዕራፍ {{chapters}} ድምፅ የለም።",
       "missingChapters_other": "በ{{abbr}} ለምዕራፎች {{chapters}} ድምፅ የለም።",
       "noBible": "እስካሁን ለዚህ ክፍል መጽሐፍ ቅዱስ የለም።",
-      "findMore": "በ«ተጨማሪ መጽሐፍ ቅዱሶች» ሥር አንዱን ያግኙ።",
       "verseLabel": "ቁጥር {{verse}}። {{text}}",
       "playsFromVerse": "ከዚህ ቁጥር ጀምሮ ያጫውታል",
-      "keyTerm": "{{term}}፣ ቁልፍ ቃል",
-      "keyTermTied": "{{term}}፣ ቁልፍ ቃል፣ ከረቂቅዎ ጋር የተያያዘ",
       "builtIn": "አብሮ የተሠራ ጽሑፍ፣ ድርጅትዎ መጽሐፍ ቅዱሶችን እስኪመክር ድረስ የመጨረሻ አማራጭ።",
       "sharedBy": "በ{{org}} የተጋራ።",
       "copyright": "{{abbr}}፦ {{line}}",
@@ -7274,16 +7269,9 @@
       "termsLabel": "የBible Brainን የአጠቃቀም ውሎች ይክፈቱ",
       "chipLibrary": "ቤተ መጻሕፍት",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "ጽሑፍ {{text}} · ድምፅ {{audio}}",
-      "fromRecommended": "የተመከረ",
-      "fromMine": "የእኔ መጽሐፍ ቅዱስ",
-      "fromPassage": "ለዚህ ክፍል",
       "forwardHelp": "ቀጣዮቹን ጥቂት ሰከንዶች ይዘላል።",
       "termsHelp": "Bible Brainን ለመጠቀም የFaith Comes By Hearing ውሎችን ይከፍታል።",
-      "verseHelpNote": "በእሱ ላይ ማስታወሻ ለማከል ይህን ቁጥር ይመርጣል።",
-      "verseHelpPlays": "ከዚህ ቁጥር ጀምሮ ያጫውታል።",
-      "verseHelpPlaysNote": "ከዚህ ቁጥር ጀምሮ ያጫውታል፣ በእሱ ላይ ማስታወሻ ለማከልም ይመርጠዋል።",
-      "versionHelp": "ክፍሉን በዚህ መጽሐፍ ቅዱስ ያነባል፣ ያጫውታልም።"
+      "verseHelpPlays": "ከዚህ ቁጥር ጀምሮ ያጫውታል።"
     },
     "text": {
       "noBibleBrain": "Bible Brain በዚህ መሣሪያ ላይ አልተዘጋጀም።",
@@ -7358,12 +7346,71 @@
       "notRemoved": "አልተወገደም። እንደገና ይሞክሩ።",
       "addHelp": "በዚህ መሣሪያ ላይ ለዚህ ቋንቋ ወደራስዎ መጽሐፍ ቅዱሶች ያክለዋል።",
       "bibleHelp": "ከማከልዎ በፊት አንድ ምዕራፍ ለማንበብና ለመስማት ይከፍተዋል።",
+      "languageHelp": "በዚህ ቋንቋ ያሉትን መጽሐፍ ቅዱሶች ያሳያል።",
       "bookHelp": "የዚህን መጽሐፍ አንድ ምዕራፍ ያሳያል።",
       "chapterHelp": "ለማንበብና ለመስማት ምዕራፍ {{n, number}}ን ያሳያል።",
       "nextChapterHelp": "ከዚህ ቀጥሎ ያለውን ምዕራፍ ያነባል፣ ያጫውታልም።",
       "previousChapterHelp": "ከዚህ በፊት ያለውን ምዕራፍ ያነባል፣ ያጫውታልም።",
       "removeHelp": "በዚህ መሣሪያ ላይ ካሉት መጽሐፍ ቅዱሶችዎ ያወጣዋል። እዚህ እንደገና ማከል ይችላሉ።",
       "searchHelp": "መጽሐፍ ቅዱሶቹን ለማግኘት የቋንቋውን ስም ወይም ኮድ ይጻፉ።"
+    },
+    "licence": {
+      "title": "የቅጂ መብት እና ፈቃድ",
+      "publicDomain": "የሕዝብ ንብረት",
+      "allRightsReserved": "መብቱ በሕግ የተጠበቀ ነው",
+      "textOwner": "ጽሑፍ {{owner}}",
+      "audioOwner": "ድምፅ {{owner}}",
+      "bothOwner": "ጽሑፍ እና ድምፅ {{owner}}",
+      "read": "ፈቃዱን ያንብቡ",
+      "readHelp": "የፈቃዱን ሙሉ ጽሑፍ በድር ላይ ይከፍታል።",
+      "fromHelp": "አሳታሚው የሚያጋራበትን ገጽ ይከፍታል።",
+      "fullNotice": "ሙሉ የቅጂ መብት ማስታወቂያ",
+      "hideNotice": "ሙሉ ማስታወቂያውን ደብቅ",
+      "fullNoticeHelp": "አሳታሚው እንደጻፈው የቅጂ መብት ማስታወቂያውን ያሳያል።",
+      "openLabel": "{{licence}}: {{name}}",
+      "openHelp": "ባለቤቱ ማን እንደሆነ እና ቡድንዎ በእሱ ምን ማድረግ እንደሚችል ያሳያል።",
+      "kinds": {
+        "publicDomain": {
+          "short": "ለመጠቀም ነፃ",
+          "means": "መብቱ የማንም አይደለም። ቡድንዎ ሊያነበው፣ ሊቀርጸው፣ ሊቀይረው እና ሊያጋራው ይችላል፣ ለማንኛውም አገልግሎት።"
+        },
+        "cc0": {
+          "short": "ለመጠቀም ነፃ፣ ያለ ቅድመ ሁኔታ",
+          "means": "ባለቤቱ መብቱን ትቷል። ቡድንዎ ሊያነበው፣ ሊቀርጸው፣ ሊቀይረው እና ሊያጋራው ይችላል፣ ለማንኛውም አገልግሎት። ባለቤቱን መጥቀስ አስፈላጊ አይደለም።"
+        },
+        "by": {
+          "short": "ማንኛውም አገልግሎት፣ ባለቤቱን በመጥቀስ",
+          "means": "ቡድንዎ ሊያነበው፣ ሊቀርጸው፣ ሊቀይረው እና ሊያጋራው ይችላል፣ ለማንኛውም አገልግሎት። በዚህ ማስታወቂያ ባለቤቱን ይጥቀሱ።"
+        },
+        "bySa": {
+          "short": "ያጋሩ እና ይቀይሩ፣ በተመሳሳይ ሁኔታ",
+          "means": "ቡድንዎ ሊያነበው፣ ሊቀርጸው፣ ሊቀይረው እና ሊያጋራው ይችላል። በዚህ ማስታወቂያ ባለቤቱን ይጥቀሱ። ከእሱ የሚሠሩትን በዚሁ ፈቃድ ያጋሩ።"
+        },
+        "byNd": {
+          "short": "ሳይቀይሩ ያጋሩ",
+          "means": "ቡድንዎ ሊያነበው፣ ሊያዳምጠው እና እንዳለ ሊያስተላልፈው ይችላል፣ ባለቤቱን በመጥቀስ። የተቀየሩ ቅጂዎችን አያጋሩ።"
+        },
+        "byNc": {
+          "short": "ያጋሩ እና ይቀይሩ፣ ለሽያጭ አይደለም",
+          "means": "ቡድንዎ ሊያነበው፣ ሊቀርጸው፣ ሊቀይረው እና ሊያጋራው ይችላል፣ ባለቤቱን በመጥቀስ። አይሽጡት።"
+        },
+        "byNcSa": {
+          "short": "ያጋሩ እና ይቀይሩ፣ ለሽያጭ አይደለም፣ በተመሳሳይ ሁኔታ",
+          "means": "ቡድንዎ ሊያነበው፣ ሊቀርጸው፣ ሊቀይረው እና ሊያጋራው ይችላል፣ ባለቤቱን በመጥቀስ። አይሽጡት። ከእሱ የሚሠሩትን በዚሁ ፈቃድ ያጋሩ።"
+        },
+        "byNcNd": {
+          "short": "ሳይቀይሩ ያጋሩ፣ ለሽያጭ አይደለም",
+          "means": "ቡድንዎ ሊያነበው፣ ሊያዳምጠው እና እንዳለ ሊያስተላልፈው ይችላል፣ ባለቤቱን በመጥቀስ። አይሽጡት። የተቀየሩ ቅጂዎችን አያጋሩ።"
+        },
+        "allRightsReserved": {
+          "short": "ባለቤቱ ሁሉንም መብቶች ይይዛል",
+          "means": "ቡድንዎ በ LangQuest ውስጥ ሊጠቀምበት ይችላል። ከመቅዳትዎ ወይም በሌላ ቦታ ከማጋራትዎ በፊት ባለቤቱን ይጠይቁ።"
+        },
+        "bibleBrain": {
+          "short": "በ Bible Brain በኩል የተጋራ",
+          "means": "ባለቤቱ Bible Brain እንዲያጋራው ይፈቅዳል። ቡድንዎ በ LangQuest ውስጥ ሊያነበው እና ሊያዳምጠው ይችላል። ከመቅዳትዎ ወይም በሌላ ቦታ ከማጋራትዎ በፊት የ Bible Brain ደንቦችን ያንብቡ።"
+        }
+      }
     }
   },
   "referenceLanguage": {
@@ -7380,8 +7427,6 @@
     "chipHelp": "የመጽሐፍ ቅዱሶቻቸውና የጥናት መመሪያዎቻቸው ቋንቋ። ለመቀየር ይንኩ።",
     "change": "ቀይር",
     "rowHelp": "ይህን ቋንቋ ለቡድኑ መጽሐፍ ቅዱሶችና መመሪያዎች ያክላል ወይም ያስወግዳል። መስመሩ ያለውን ይናገራል።",
-    "listed": "መጽሐፍ ቅዱስ ወይም የጥናት መመሪያ ያላቸው ቋንቋዎች ብቻ ይታያሉ።",
-    "noMatch": "በዚህ ስም የሚጠራ ቋንቋ እስካሁን መጽሐፍ ቅዱስ ወይም የጥናት መመሪያ የለውም።",
     "setWords_one": "{{name}} ({{count, number}} ቃል)",
     "setWords_other": "{{name}} ({{count, number}} ቃላት)",
     "bookNames": "የመጻሕፍት ስሞች"
@@ -7406,6 +7451,7 @@
     "sameTime": "በአንድ ጊዜ",
     "openHelp": "ሰዎቹ፣ ጥያቄዎቹ፣ በማያቸው ላይ ያለውና አጋዦቹ",
     "cardA11y": "{{n}}። {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}፣ {{language}}",
     "questionsCount_one": "{{count, number}} ጥያቄ",
     "questionsCount_other": "{{count, number}} ጥያቄዎች",
     "helpsCount_one": "{{count, number}} አጋዥ",
@@ -7427,6 +7473,7 @@
     },
     "gone": "ይህ ከአሁን በኋላ ከቋንቋው ፍተሻዎች አንዱ አይደለም",
     "checkOf": "ፍተሻ {{n}} · {{language}}",
+    "stepOf": "ደረጃ {{n}} · {{language}}",
     "people": "ሰዎች",
     "questions": "ጥያቄዎች",
     "helps": "አጋዦች",
@@ -7478,6 +7525,7 @@
     "addThisHelp": "ይህን ፍተሻ ከሌሎቹ በኋላ ያክላል።",
     "newCheckHelp": "ከእነዚህ አንዱም ካልሆነ የአዲስ ፍተሻ ስም።",
     "addCheckHelp": "ድርጅትዎ የሚያውቀውን ፍተሻ ይምረጡ፣ ወይም አዲስ ይሰይሙ።",
+    "addThis": "{{name}} ያክሉ",
     "draftDoneHelp": "እነዚህን ፍተሻዎች ለአዲሱ ቋንቋ ይይዛል፣ ይመለሳልም።",
     "removePersonHelp": "ከዚህ ፍተሻ ያስወግዳቸዋል። «ሰዎችን ያክሉ» ይመልሳቸዋል።",
     "addPeopleHelp": "ይህን ፍተሻ ማን እንደሚያደርግ ይምረጡ። ማንም ካልተመረጠ ማንኛውም ሰው ይችላል።",
@@ -7513,7 +7561,8 @@
         "guideText": "የመመሪያው ጽሑፍ",
         "terms": "ዋና ቃላት",
         "notes": "ማስታወሻዎች",
-        "earlier": "ቀደምት ስሪቶች"
+        "earlier": "ቀደምት ስሪቶች",
+        "dictionary": "መዝገበ ቃላት"
       },
       "allHidden": "ሁሉም ተደብቋል",
       "onHelp": "በማያቸው ላይ አለ። ለመደበቅ ይንኩ።",
@@ -7532,7 +7581,8 @@
       "someOf": "ከ{{total, number}} {{n, number}}",
       "openHelp": "ለእያንዳንዱ ክፍሉ ማብሪያ ይከፍታል።",
       "notesFrom": "በእነዚህ ጊዜ የታከሉ ማስታወሻዎች",
-      "earlierFrom": "ስሪቶችና አስተያየቶች ከ"
+      "earlierFrom": "ስሪቶችና አስተያየቶች ከ",
+      "dictionary": "መዝገበ ቃላት"
     },
     "peopleOpenHelp": "ይህን ፍተሻ የሚያደርጉትን ይከፍታል።",
     "questionsOpenHelp": "የሚመልሷቸውን ጥያቄዎች ይከፍታል።",
@@ -7547,7 +7597,6 @@
     "checkedAtPickHelp": "ይህ ፍተሻ ያዳምጠዋል።",
     "ownCheck": "የራሱ ፍተሻ",
     "ownCheckHelp": "ከዚህ በኋላ ወዲያውኑ የሚያዳምጠው ፍተሻ ያክላል።",
-    "ownCheckName": "የ{{name}} ፍተሻ",
     "undoHelp": "በፍተሻዎቹ ላይ ያደረጉትን የመጨረሻ ለውጥ ይቀለብሳል። ወደ ኋላ ለመሄድ እንደገና ይንኩ።",
     "removeAsk": "{{check}}ን ያስወግዱ?",
     "into": {
@@ -7560,6 +7609,28 @@
       "unlisted": "እዚያ የለም? ስሙን እንደጻፉት ይጠቀሙ።",
       "anotherHelp": "በቋንቋዎች ዝርዝር ውስጥ ሌላ ቋንቋ ያገኛል።",
       "saved": "{{check}}፦ ወደ {{language}}"
+    },
+    "madeFrom": {
+      "row": "የተሠራው ከ",
+      "rowHelp": "ሰዎች ይህን የሚሠሩበትን ይከፍታል፦ ስሪቱን፣ ወይም ቀደም ያለ ደረጃ የሠራውን።",
+      "version": "ስሪቱ",
+      "pickHelp": "ሰዎች ይህን ከዚህ ይሠራሉ።",
+      "saved": "{{check}}፦ ከ{{what}} የተሠራ",
+      "savedVersion": "{{check}}፦ ከስሪቱ የተሠራ"
+    },
+    "step": {
+      "checks": "የሆነ ነገር መፈተሽ",
+      "checksHelp": "አንድ ሰው ያዳምጣል፣ ጥሩ መሆኑንም ይናገራል።",
+      "makes": "የሆነ ነገር መሥራት",
+      "makesHelp": "አንድ ሰው ከቀደመ ደረጃ አዲስ ቅጂ በመረጡት ቋንቋ ይሠራል። የራሱ ፍተሻ ያገኛል።"
+    },
+    "hears": {
+      "row": "የሚፈተሸው",
+      "rowHelp": "ሰዎች እዚህ የሚፈትሹትን ይከፍታል፦ ስሪቱን፣ ወይም ቀደም ያለ ደረጃ የሠራውን ከስሪቱ ጋር።",
+      "pickHelp": "ሰዎች ያ ደረጃ የሠራውን ከስሪቱ ጋር ይፈትሻሉ።",
+      "versionHelp": "ሰዎች ስሪቱን ብቻ ይፈትሻሉ።",
+      "saved": "የሚፈተሸው፦ {{what}}",
+      "savedVersion": "የሚፈተሸው፦ ስሪቱ"
     },
     "peopleWhenInvited": "ሲጋብዟቸው ይምረጧቸው"
   },
@@ -7614,6 +7685,7 @@
     },
     "lists": {
       "here": "እዚህ ያሉ ዋና ቃላት",
+      "added": "ቡድንዎ ያከላቸው",
       "from": "ከ{{name}} · {{language}}",
       "inPassage": "በዚህ ክፍል",
       "saidAs": "{{verses}} («{{form}}»)",
@@ -7727,6 +7799,39 @@
       "openPageHelp": "የ{{term}}ን ገጽ ይከፍታል፤ እዚያ ቃልዎን መቀየር ይችላሉ።",
       "saidIn": "በ{{where}} ተነግሯል",
       "usedIn": "በ{{where}} ጥቅም ላይ ውሏል"
+    },
+    "marks": {
+      "label": "ቁልፍ ቃል ተለውጧል",
+      "rowHelp": "ቁልፉ ማለት እዚህ ያለ አንድ ቁልፍ ቃል አዲስ ቃል አለው፣ እና አዲሱ እትም የቆየ ነው። ለማነጻጸር ክፍሉን ይክፈቱ።",
+      "passageHelp": "እዚህ ያለ አንድ ቁልፍ ቃል አዲስ ቃል አለው። ይህ እትም የቆየ ነው። ለማነጻጸር ይንኩ።",
+      "before": "በፊት",
+      "now": "አሁን",
+      "saidWord": "የተነገረ ቃል",
+      "playWord": "ቃሉን አጫውት",
+      "recordAgain": "እንደገና ቅዳ",
+      "recordAgainHelp": "መቅጃውን ይከፍታል። በአዲሱ ቃል አዲስ እትም ይቅዱ።",
+      "keep": "እትም {{n}}ን አቆይ",
+      "keepHelp": "ይህን እትም እንዳለ ያቆያል። የቁልፍ ምልክቱ ይጠፋል። ምክንያቱን መናገር ይችላሉ።",
+      "keepConfirm": "አቆይ",
+      "keepConfirmHelp": "እትሙን ያቆያል የቁልፍ ምልክቱንም ያስወግዳል። ምክንያትዎ በቁልፍ ቃሉ ላይ እንደ ማስታወሻ ይቀመጣል።",
+      "kept": "እትም {{n}} ተቀምጧል።",
+      "typeWhy": "ወይም ምክንያቱን ይጻፉ (አማራጭ)",
+      "instead": "በምትክ",
+      "insteadHelp": "አዲሱ ቃል ይህን ቃል ይተካል። ከአሁን በፊት የተቀዱ እትሞች የቁልፍ ምልክት ያገኛሉ።",
+      "asWell": "ጋር ደግሞ",
+      "asWellHelp": "ቡድኑ ሁለቱንም ቃላት ይጠቀማል። ምንም እትም የቁልፍ ምልክት አያገኝም።",
+      "olderWord": "የቆየ ቃል {{n, number}}",
+      "olderWordHelp": "አዲሱ እትማቸው ከአዲሱ ቃል የቆየ የሆኑ ክፍሎችን ያሳያል።",
+      "askAgain": "እንደገና እንዲቀዳ ጠይቅ · {{n, number}}",
+      "askAgainHelp": "አንድ ሰው እነዚህን ክፍሎች በአዲሱ ቃል እንደገና እንዲቀዳ ይጠይቃል።",
+      "askTitle": "እንደገና ማን ይቀዳቸዋል?",
+      "askSub": "ክፍሎች፦ {{n, number}}",
+      "askPersonHelp": "ይህ ሰው እያንዳንዱን ክፍል እንደገና እንዲቀዳ ይጠይቃል።",
+      "asked": "{{name}} እንደገና እንዲቀዳ ተጠይቋል። ክፍሎች፦ {{n, number}}።",
+      "askedBadge": "ተጠይቋል · {{name}}",
+      "count": "የቁልፍ ምልክቶች፦ {{n, number}}",
+      "countHelp": "ቁልፉና ቁጥሩ ስንት ክፍሎች ከአዲሱ ቃል የቆየ እትም እንዳላቸው ያሳያሉ።",
+      "typeWhyHelp": "ይህን እትም ለምን እንደሚያቆዩ። በቁልፍ ቃሉ ላይ እንደ ማስታወሻ ይቀመጣል።"
     }
   },
   "clusters": {
@@ -7891,11 +7996,11 @@
     "available": "አዲስ ስሪት አለ",
     "update": "አዘምን",
     "updateHelp": "የቅርብ ጊዜውን ስሪት የመደብር ገጽ ይከፍታል።",
-    "dismiss": "ዝጋ",
-    "dismissHelp": "አዲስ ስሪት እስኪወጣ ድረስ ይህን ይደብቃል።",
     "required": "እባክዎ መተግበሪያውን ያዘምኑ",
     "requiredSub": "ቅጂዎችዎና ለውጦችዎ አሁንም ወደ ቡድንዎ ይሄዳሉ። እስኪያዘምኑ ድረስ ከእነሱ አዲስ ነገር ወደዚህ ስልክ አይደርስም።",
     "requiredBar": "የቡድንዎን ሥራ ለማግኘት ያዘምኑ",
+    "due": "በ{{date}} ማዘመን ይጠበቅብዎታል",
+    "grace": "አሁን ማዘመን ይጠበቅብዎታል",
     "keepWorking": "መስራት ቀጥል",
     "keepWorkingHelp": "ይህን ለአሁን ይዘጋል። መቅዳትዎን መቀጠል ይችላሉ፤ ሥራዎ አሁንም ወደ ቡድንዎ ይሄዳል።"
   },
@@ -7945,13 +8050,17 @@
     "dashboardHelp": "የLangQuest የአሠራር ዳሽቦርድን በአዲስ ትር በእርስዎ መለያ ይከፍታል።"
   },
   "uploads": {
-    "barRecordings_one": "{{count, number}} ቀረጻ ለመስቀል በመጠበቅ ላይ",
-    "barRecordings_other": "{{count, number}} ቀረጻዎች ለመስቀል በመጠበቅ ላይ",
     "barChanges_one": "{{count, number}} ለውጥ ለመስቀል በመጠበቅ ላይ",
     "barChanges_other": "{{count, number}} ለውጦች ለመስቀል በመጠበቅ ላይ",
+    "barPassages_one": "{{count, number}} ክፍል ለመስቀል በመጠበቅ ላይ",
+    "barPassages_other": "{{count, number}} ክፍሎች ለመስቀል በመጠበቅ ላይ",
+    "barBoth_one": "{{passages}} እና {{count, number}} ሌላ ለውጥ ለመስቀል በመጠበቅ ላይ",
+    "barBoth_other": "{{passages}} እና {{count, number}} ሌሎች ለውጦች ለመስቀል በመጠበቅ ላይ",
+    "forTeammates_one": "{{words}} ({{count, number}} ለቡድን አጋሮች)",
+    "forTeammates_other": "{{words}} ({{count, number}} ለቡድን አጋሮች)",
+    "allForTeammates": "{{words}} (ለቡድን አጋሮች)",
     "uploading": "በመስቀል ላይ",
     "allUploaded": "ሁሉም ተሰቅሏል",
-    "barHelp": "በዚህ መሣሪያ ላይ የተቀመጠውንና ለመስቀል የሚጠብቀውን፣ እንዲሁም ነገሮች መቼ እንደተሰቀሉ ይከፍታል።",
     "savedHere": "በዚህ መሣሪያ ላይ ተቀምጧል",
     "lastUpload": "የመጨረሻ ሰቀላ {{when}}",
     "waitingTitle": "ለመስቀል በመጠበቅ ላይ",
@@ -7961,10 +8070,9 @@
     "changesWaiting_one": "{{count, number}} ለውጥ በመጠበቅ ላይ",
     "changesWaiting_other": "{{count, number}} ለውጦች በመጠበቅ ላይ",
     "otherChanges": "ሌሎች ለውጦች",
+    "otherPeople": "በዚህ መሣሪያ ላይ ያለ የሌሎች ሰዎች ሥራ",
     "recordings_one": "{{count, number}} ቀረጻ",
-    "recordings_other": "{{count, number}} ቀረጻዎች",
-    "changes_one": "{{count, number}} ለውጥ",
-    "changes_other": "{{count, number}} ለውጦች"
+    "recordings_other": "{{count, number}} ቀረጻዎች"
   },
   "verified": {
     "sealLabel": "የተረጋገጠ ድርጅት",
@@ -7983,7 +8091,8 @@
       "tooMany": "ለዛሬ በጣም ብዙ ኮዶች። ነገ እንደገና ይሞክሩ።",
       "noEmail": "LangQuest አሁን ኢሜይል መላክ አይችልም። በኋላ እንደገና ይሞክሩ።",
       "offline": "ከመስመር ውጭ ነዎት። ከኢንተርኔት ጋር ይገናኙና እንደገና ይሞክሩ።",
-      "sendFailed": "ኢሜይሉ አልተላከም። እንደገና ይሞክሩ።"
+      "sendFailed": "ኢሜይሉ አልተላከም። እንደገና ይሞክሩ።",
+      "emailRefused": "ወደዚህ አድራሻ ኢሜይል ማድረስ አይቻልም። አድራሻውን ያረጋግጡ፣ ወይም ሌላ ይጠቀሙ።"
     },
     "code": {
       "wrong": "ያ ኮድ ትክክል አይደለም። ኢሜይሉን አይተው እንደገና ይሞክሩ።",
@@ -8074,7 +8183,9 @@
       "publish_other": "{{count, number}} ንጥሎች አትም",
       "publishHelp": "እነዚህን የድርጅትህ እንደሆኑ ወደ ቤተ መጻሕፍትህ ይጨምራል፤ ከመረጥክ ያጋራል።",
       "setAside": "ይህን ማስመጣት አታትም",
-      "setAsideHelp": "ይህ ማስመጣት ያዘጋጀውን ይጥላል። ቤተ መጻሕፍትህ እንዳለ ይቆያል።"
+      "setAsideHelp": "ይህ ማስመጣት ያዘጋጀውን ይጥላል። ቤተ መጻሕፍትህ እንዳለ ይቆያል።",
+      "people_one": "{{count, number}} ሰው",
+      "people_other": "{{count, number}} ሰዎች"
     },
     "done": {
       "title_one": "{{count, number}} ንጥል ታትሟል",
@@ -8110,6 +8221,70 @@
       "title_one": "{{count, number}} አዲስ ወይም የተሻሻለ መመሪያ",
       "title_other": "{{count, number}} አዲስ ወይም የተሻሻሉ መመሪያዎች",
       "body": "ምንጩ ካለፈው ማስመጣትህ ወዲህ አክሏቸዋል ወይም ቀይሯቸዋል። ቋንቋዎቻቸው ከታች ተመርጠዋል። ለማምጣት አስመጣ።"
+    },
+    "notes": {
+      "name": "Aquifer Open Study Notes",
+      "intro": "Aquifer Open Study Notesን ከታተሙበት ከBible Aquifer ወደ {{org}} ቤተ መጻሕፍት አምጣ። እነሱ በእያንዳንዱ መጽሐፍ ቁጥሮች ላይ ያሉ ማስታወሻዎች ናቸው፤ የእያንዳንዱ መጽሐፍ መግቢያና የመጽሐፍ ቅዱስ ሰዎች ዝርዝርም አላቸው። ቋንቋዎቹን ምረጥ። LangQuest በአገልጋዩ ላይ ያዘጋጃቸዋል፤ ከዚያ አንተ ፈትሸህ ታትማለህ።",
+      "languageHelp": "በዚህ ቋንቋ የጥናት ማስታወሻዎቹን ለማምጣት ምልክት አድርግ።",
+      "updateHelp": "ይህ ቋንቋ ቀድሞውኑ በቤተ መጻሕፍትህ ውስጥ አለ። እንደገና ማስመጣት የቅርብ ጊዜ ማስታወሻዎችን እንደ አዲስ እትም ያመጣል።",
+      "startHelp": "LangQuest ማስታወሻዎቹን ማዘጋጀት ይጀምራል። እያንዳንዱ ቋንቋ ጥቂት ደቂቃዎች ይወስዳል፤ ይህን ከዘጋህ በኋላም ይቀጥላል።",
+      "buildingBody": "LangQuest ማስታወሻዎቹን በአገልጋዩ ላይ እያዘጋጀ ነው። ይህን መዝጋት ትችላለህ፤ ሥራው ይቀጥላል። ለማተም ተመለስ።",
+      "newsTitle": "በBible Aquifer አዲስ ነገር አለ",
+      "rowNews": "ካለፈው ማስመጣትህ ወዲህ በBible Aquifer አዲስ ነገር አለ",
+      "newsLine": "በቤተ መጻሕፍትህ ውስጥ · በBible Aquifer አዲስ ነገር አለ"
+    },
+    "dbl": {
+      "name": "Digital Bible Library",
+      "rowHelp": "Digital Bible Library ይከፍታል፦ በድርጅትዎ የራሱ DBL ቁልፍ፣ ድርጅትዎ እዚያ ሊጠቀምባቸው የሚችላቸውን መጽሐፍ ቅዱሶች ያምጡ።",
+      "noKeyLine": "የድርጅትዎን DBL ቁልፍ ያክሉ",
+      "keyLine": "በ{{end}} የሚያልቅ ቁልፍ",
+      "importingLine": "በማስገባት ላይ · መጽሐፍ ቅዱስ {{done, number}} ከ{{total, number}}",
+      "newsLine_one": "DBL የ{{count, number}} መጽሐፍ ቅዱስ አዲስ እትም አለው",
+      "newsLine_other": "DBL የ{{count, number}} መጽሐፍ ቅዱሶች አዲስ እትም አለው",
+      "newsBody": "ከታች ምልክት ተደርጎባቸዋል። አዲሱን እትም ለማምጣት ያስገቧቸው።",
+      "licensed": "ፈቃድ ለእርስዎ ተሰጥቷል",
+      "open": "ለሁሉም ክፍት",
+      "books_one": "{{count, number}} መጽሐፍ",
+      "books_other": "{{count, number}} መጻሕፍት",
+      "keyIntro": "{{org}} በDigital Bible Library ውስጥ ሊጠቀምባቸው የሚችላቸውን መጽሐፍ ቅዱሶች ያምጡ። የድርጅትዎን DBL ቁልፍ ያስገቡ። LangQuest ከDBL ጋር ያረጋግጠዋል፣ በደህንነትም ይይዘዋል። ማንም ዳግመኛ ሊያየው አይችልም።",
+      "keyWhere": "በDBL ውስጥ My account ይክፈቱ፣ ከዚያ My organizations። ድርጅትዎን ይክፈቱ፣ ከዚያ Roles፣ ከዚያ Generate API key።",
+      "token": "API ቁልፍ",
+      "tokenHelp": "DBL ለድርጅትዎ የሠራው API ቁልፍ።",
+      "secret": "ሚስጥራዊ ቁልፍ",
+      "secretHelp": "DBL ከAPI ቁልፉ ጋር ያሳየው ሚስጥራዊ ቁልፍ።",
+      "saveKey": "ቁልፉን ያረጋግጡና ያስቀምጡ",
+      "saveKeyHelp": "LangQuest ቁልፉ ይሠራ እንደሆነ DBLን ይጠይቃል፣ ከዚያ ለድርጅትዎ ይይዘዋል።",
+      "savedTitle": "ቁልፉ ተቀምጧል",
+      "keepKey": "ያለውን ቁልፍ ይያዙ",
+      "keepKeyHelp": "ይህን ቅጽ ይዘጋል። LangQuest ያለውን ቁልፍ ይይዛል።",
+      "refused": "DBL ይህን ቁልፍ አልተቀበለም። ሁለቱንም ቁልፎች ያረጋግጡና እንደገና ይሞክሩ።",
+      "badKey": "ይህ DBL ቁልፍ አይደለም። ሁለቱንም ቁልፎች ከDBL እንደገና ይቅዱ።",
+      "noKey": "ድርጅትዎ አሁን DBL ቁልፍ የለውም። እንደገና ያስገቡት።",
+      "intro": "ወደ {{org}} ቤተ መጻሕፍት የሚመጡትን መጽሐፍ ቅዱሶች ምልክት ያድርጉ። LangQuest በአገልጋዩ ላይ ይሠራቸዋል። ከዚያ እርስዎ ይፈትሿቸዋል፣ ያትሟቸዋልም። በድርጅትዎ ውስጥ ይቆያሉ።",
+      "loading": "መጽሐፍ ቅዱሶችዎን ከDBL በመጠየቅ ላይ",
+      "none": "ቁልፍዎ ምንም የመጽሐፍ ቅዱስ ጽሑፍ አይከፍትም",
+      "noneSub": "በDBL ውስጥ ከመጽሐፍ ቅዱስ ማኅበር ወይም ከአሳታሚ ፈቃድ ይጠይቁ። ከዚያ ይመለሱ።",
+      "search": "መጽሐፍ ቅዱስን በስም ወይም በቋንቋ ይፈልጉ",
+      "searchHelp": "የመጽሐፍ ቅዱሱን ስም፣ ቋንቋውን ወይም ፈቃድ ሰጪውን በከፊል ይጻፉ።",
+      "chosen_one": "መጽሐፍ ቅዱሶች · {{count, number}} ተመርጧል፣ እስከ {{max, number}}",
+      "chosen_other": "መጽሐፍ ቅዱሶች · {{count, number}} ተመርጠዋል፣ እስከ {{max, number}}",
+      "bibleHelp": "ይህን መጽሐፍ ቅዱስ ወደ ቤተ መጻሕፍትዎ ለማምጣት ምልክት ያድርጉ።",
+      "updateHelp": "ይህ መጽሐፍ ቅዱስ በቤተ መጻሕፍትዎ ውስጥ አለ። ከDBL የቅርብ ጊዜውን እትም ለማምጣት እንደገና ያስገቡት።",
+      "start_one": "{{count, number}} መጽሐፍ ቅዱስ ያስገቡ",
+      "start_other": "{{count, number}} መጽሐፍ ቅዱሶች ያስገቡ",
+      "pickOne": "መጽሐፍ ቅዱስ ይምረጡ",
+      "startHelp": "LangQuest መጽሐፍ ቅዱሶቹን መሥራት ይጀምራል። እያንዳንዱ ጥቂት ደቂቃዎች ይወስዳል፣ ይህን ከዘጉ በኋላም ይቀጥላል።",
+      "changeKey": "ቁልፉን ይቀይሩ",
+      "changeKeyHelp": "ለድርጅትዎ አዲስ DBL ቁልፍ ያስገቡ።",
+      "removeKey": "ቁልፉን ያስወግዱ",
+      "removeKeyHelp": "LangQuest የድርጅትዎን DBL ቁልፍ ይሰርዛል። ያተሟቸው መጽሐፍ ቅዱሶች በቤተ መጻሕፍትዎ ውስጥ ይቆያሉ።",
+      "buildingBody": "LangQuest መጽሐፍ ቅዱሶቹን በአገልጋዩ ላይ እየሠራ ነው። ይህን መዝጋት ይችላሉ፣ ሥራው ይቀጥላል። ለማተም ይመለሱ።",
+      "progress": "የተጠናቀቁ መጽሐፍ ቅዱሶች፦ {{done, number}} ከ{{total, number}}",
+      "publishHelp": "እነዚህን መጽሐፍ ቅዱሶች ወደ ድርጅትዎ ቤተ መጻሕፍት ያክላል። ሌሎች ድርጅቶች አያገኟቸውም።",
+      "audio": "ድምፅ",
+      "addAudio": "ድምፅ ጨምር፦ {{name}}",
+      "audioHelp": "ይህን ቅጂ ከመጽሐፍ ቅዱሱ ጋር ለማምጣት ምልክት ያድርጉ። ሰዎች ከጽሑፉ ጋር ይሰሙታል።",
+      "audioAloneHelp": "ይህን ቅጂ ለማምጣት ምልክት ያድርጉ። ቁልፍዎ በDBL ውስጥ የእሱን ጽሑፍ አይከፍትም።"
     }
   },
   "moves": {
@@ -8176,6 +8351,11 @@
       "offline": "LangQuestን ማግኘት አልተቻለም። ግንኙነትዎን ፈትሸው እንደገና ይሞክሩ።"
     }
   },
+  "tutorial": {
+    "open": "እንዴት እንደሆነ ይመልከቱ",
+    "watch": "በዩቲዩብ ይመልከቱ",
+    "download": "ቪዲዮውን ያውርዱ"
+  },
   "orgExport": {
     "title": "ሁሉንም መረጃ ላክ",
     "sub": "አንድ ዚፕ፦ በአቃፊዎች ውስጥ ቅጂዎች፣ የእያንዳንዱ ቅጂ ዝርዝር፣ የእድገት ሉሆች እና ሙሉ መዝገብ።",
@@ -8198,5 +8378,318 @@
     "someHelp": "የሚላኩ ቋንቋዎችን ምረጥ።",
     "languageHelp": "ይህን ቋንቋ አካትት ወይም ተው።",
     "downloadHelp": "የተጠናቀቀውን ዚፕ ያወርዳል።"
+  },
+  "keyWordFields": {
+    "builtIn": {
+      "recording": "ቀረጻ",
+      "definition": "ፍቺ",
+      "properNoun": "የተጸውኦ ስም",
+      "status": "ሁኔታ",
+      "otherForms": "ሌሎች ቅርጾች",
+      "notes": "ስለዚህ ቃል ማስታወሻዎች",
+      "linkNotes": "ስለ ትስስሮች ማስታወሻዎች",
+      "history": "ታሪክ"
+    },
+    "status": {
+      "preferred": "ተመራጭ",
+      "inUse": "በጥቅም ላይ",
+      "doNotUse": "አይጠቀሙ"
+    },
+    "kind": {
+      "text": "ጽሑፍ",
+      "choice": "አንድ ምርጫ",
+      "choices": "ብዙ ምርጫዎች",
+      "words": "የተያያዙ ቁልፍ ቃላት"
+    },
+    "kindSub": {
+      "text": "ቡድኑ የሚጽፋቸው ቃላት",
+      "choice": "ከዝርዝር አንዱን ይምረጡ",
+      "choices": "ከዝርዝር አንድ ወይም ከዚያ በላይ ይምረጡ",
+      "words": "በዚህ ቋንቋ ካሉ ሌሎች ቁልፍ ቃላት ጋር ያገናኙ"
+    },
+    "source": {
+      "builtIn": "አብሮ የተሰራ",
+      "organization": "ድርጅቱ ያከለው",
+      "language": "ለዚህ ቋንቋ የታከለ"
+    },
+    "notSet": "አልተሞላም",
+    "row": {
+      "sub": "ከ{{all}} {{shown}} ይታያሉ",
+      "helpOrg": "የእያንዳንዱ ቋንቋ ቁልፍ ቃላት የሚያሳዩአቸውን መስኮች ይከፍታል። መስኮችን ያብሩ ወይም ያጥፉ፣ ወይም መስክ ያክሉ።",
+      "helpLanguage": "የ{{language}} ቁልፍ ቃላት የሚያሳዩአቸውን መስኮች ይከፍታል። መስኮችን ያብሩ ወይም ያጥፉ፣ ወይም መስክ ያክሉ።"
+    },
+    "screen": {
+      "subOrg": "ሁሉም ቋንቋዎች",
+      "fields": "መስኮች",
+      "shown": "ይታያል",
+      "hidden": "ተደብቋል",
+      "notAsOrg": "እንደ ድርጅቱ አይደለም",
+      "showHelp": "እዚህ ባለ እያንዳንዱ ቁልፍ ቃል ላይ {{name}}ን ያሳያል።",
+      "hideHelp": "እዚህ ባለ እያንዳንዱ ቁልፍ ቃል ላይ {{name}}ን ይደብቃል። እሴቶቹ ይቆያሉ።",
+      "editHelp": "ስሙን ወይም ምርጫዎቹን ለመቀየር {{name}}ን ይከፍታል።",
+      "orgNote": "እያንዳንዱ ቋንቋ እነዚህን መስኮች ያሳያል። የቋንቋ አስተዳዳሪ ለዚያ ቋንቋ ብቻ መስክን ማጥፋት ወይም ማብራት ይችላል።",
+      "languageNote": "ድርጅቱ ያከለው መስክ በእያንዳንዱ ቋንቋ ይታያል። በዚህ ቋንቋ ብቻ ለመደበቅ እዚህ ያጥፉት።"
+    },
+    "add": {
+      "title": "መስክ ያክሉ",
+      "help": "እዚህ ያለ እያንዳንዱ ቁልፍ ቃል ሊይዘው የሚችል መስክ ያክላል።",
+      "name": "ስም",
+      "namePlaceholder": "ለምሳሌ፦ የቃል ክፍል",
+      "nameHelp": "ቡድኑ በእያንዳንዱ ቁልፍ ቃል ላይ የሚያየውን ስም ይጻፉ።",
+      "kind": "የመስክ ዓይነት",
+      "choices": "ምርጫዎች",
+      "choicePlaceholder": "ምርጫ {{n}}",
+      "choiceHelp": "ቡድኑ ሊመርጠው የሚችል አንድ ምርጫ ይጻፉ።",
+      "addChoice": "ምርጫ ያክሉ",
+      "addChoiceHelp": "በዝርዝሩ ላይ አንድ ተጨማሪ ምርጫ ያክላል።",
+      "removeChoice": "{{choice}}ን ያስወግዱ",
+      "removeChoiceHelp": "ይህን ምርጫ ያስወግዳል። ያላቸው ቁልፍ ቃላት በታሪካቸው ውስጥ ያቆዩታል።",
+      "saveHelp": "መስኩን ያስቀምጣል። ቁልፍ ቃላት ወዲያውኑ ያሳዩታል።"
+    },
+    "edit": {
+      "title": "{{name}}ን ይቀይሩ"
+    },
+    "word": {
+      "title": "መስኮች",
+      "setHelp": "ለዚህ ቁልፍ ቃል {{name}}ን ለመሙላት ይከፍታል።",
+      "switchHelp": "ለዚህ ቁልፍ ቃል {{name}}ን ያበራል ወይም ያጠፋል።",
+      "saveHelp": "ለዚህ ቁልፍ ቃል {{name}}ን ያስቀምጣል።",
+      "textHelp": "ለዚህ ቁልፍ ቃል {{name}}ን ይጻፉ።",
+      "choiceHelp": "ለዚህ ቁልፍ ቃል ይህን ምርጫ ይመርጣል። ለማጽዳት እንደገና ይንኩት።",
+      "choicesHelp": "ይህን ምርጫ በዚህ ቁልፍ ቃል ላይ ያደርጋል፣ ወይም ያነሳዋል።",
+      "linkHelp": "ይህን ቁልፍ ቃል ከ{{term}} ጋር ያገናኛል፣ ወይም ግንኙነቱን ያነሳል።",
+      "newForm": "ሌላ የቃሉ ቅርጽ",
+      "newFormHelp": "ሌላ የ{{term}} ቅርጽ ይጻፉ፣ ለምሳሌ ብዙ ቁጥር።",
+      "addForm": "ያክሉ",
+      "addFormHelp": "የጻፉትን ቅርጽ ያክላል።",
+      "removeForm": "{{form}}ን ያስወግዱ",
+      "removeFormHelp": "ይህን ቅርጽ ከቁልፍ ቃሉ ያስወግዳል።"
+    },
+    "history": {
+      "title": "የመስክ ለውጦች",
+      "cleared": "ጸድቷል",
+      "added": "{{item}} ታክሏል",
+      "removed": "{{item}} ተወግዷል"
+    },
+    "toast": {
+      "shown": "{{name}} ይታያል።",
+      "hidden": "{{name}} ተደብቋል።",
+      "added": "{{name}} ታክሏል።",
+      "saved": "{{name}} ተቀምጧል።"
+    }
+  },
+  "sharedWords": {
+    "row": {
+      "sub": "ቃላት በ{{languages}}",
+      "none": "ገና የለም",
+      "help": "ድርጅቱ የሚያጋራቸውን ቁልፍ ቃላት ይከፍታል፤ ለምሳሌ የእንግሊዝኛ ዝርዝር እና የኔፓሊ ቃላት። እያንዳንዱ ቋንቋ የራሱን ቃላት ከእነርሱ ጋር ያስተሳስራል።"
+    },
+    "list": {
+      "search": "የጋራ ቃል ፈልግ",
+      "new": "አዲስ የጋራ ቃል"
+    },
+    "edit": {
+      "title": "{{word}}ን ቀይር",
+      "newSub": "እያንዳንዱ ቋንቋ ሊያስተሳስረው ይችላል",
+      "language": "ቋንቋ",
+      "languageHelp": "አዲሱን ቃል በ{{language}} ያደርጋል።",
+      "more": "ተጨማሪ ቋንቋዎች",
+      "moreHelp": "የሚመረጡ ተጨማሪ ቋንቋዎችን ያሳያል።",
+      "word": "ቃል",
+      "wordHelp": "ቃሉን ዝርዝሩ እንደሚጽፈው ይጻፉ።",
+      "meaning": "ትርጉሙ",
+      "meaningHelp": "እያንዳንዱ ቡድን ትክክለኛውን ቃል እንዲያስተሳስር የቃሉን ትርጉም ይጻፉ።",
+      "saveHelp": "ቃሉን ያስቀምጣል። እያንዳንዱ ቋንቋ ወዲያውኑ ሊያስተሳስረው ይችላል።",
+      "putAway": "ከዝርዝሩ አስወግድ",
+      "putAwayHelp": "ይህን ቃል ከዝርዝሩ ያስወግዳል። ትስስሮቹ በታሪክ ውስጥ ይቆያሉ።"
+    },
+    "word": {
+      "gone": "ይህ የጋራ ቃል እዚህ የለም።",
+      "noMeaning": "የተጻፈ ትርጉም የለም",
+      "editHelp": "ይህን ቃል ወይም ትርጉሙን ለመቀየር ይከፍታል።",
+      "links": "ትስስሮች",
+      "noLinks": "ከሌሎች ቋንቋዎች ቃላት ጋር ትስስር የለም።",
+      "noLinksOwn": "ከጋራ ቃላት ጋር ትስስር የለም።",
+      "linkShared": "ከጋራ ቃል ጋር አስተሳስር",
+      "linkSharedHelp": "ይህን ቃል በሌላ ቋንቋ ካለ የጋራ ቃል ጋር ያስተሳስራል።",
+      "linkOwnWordHelp": "ይህን ቃል ድርጅቱ ከሚያጋራው ቃል ጋር ያስተሳስራል፤ ለምሳሌ የኔፓሊ ቃል።",
+      "linkOwn": "የ{{language}} ቃል አስተሳስር",
+      "linkOwnHelp": "ከ{{language}} ቁልፍ ቃላት አንዱን ከዚህ ቃል ጋር ያስተሳስራል።",
+      "openLinkHelp": "ይህን ረድፍ ይከፍታል፦ ቃላቱንና ማስታወሻዎቹን።"
+    },
+    "pick": {
+      "title": "{{word}}ን ከ... ጋር አስተሳስር",
+      "sub": "በሌሎች ቋንቋዎች ያሉ ቃላት",
+      "help": "ከ{{word}} ጋር ያስተሳስራል።",
+      "none": "የሚያስተሳስሩት ቃል የለም።"
+    },
+    "link": {
+      "openHelp": "የጋራውን ቃል ይከፍታል፤ ትርጉሙን እና ሌሎች ትስስሮቹን።",
+      "noNotes": "ስለዚህ ትስስር ማስታወሻ የለም።",
+      "sayNote": "ማስታወሻ ይናገሩ",
+      "orType": "ወይም ማስታወሻ ይጻፉ",
+      "type": "ማስታወሻ ይጻፉ",
+      "play": "ማስታወሻውን አጫውት",
+      "addNote": "ማስታወሻ አክል",
+      "addNoteHelp": "ስለዚህ ትስስር ማስታወሻውን ያስቀምጣል።",
+      "remove": "ትስስሩን አስወግድ",
+      "removeHelp": "{{word}}ን ከዚህ ረድፍ ያወጣል። ሌሎቹ ቃላት እንደተገናኙ ይቆያሉ። ማስታወሻዎቹ በታሪክ ውስጥ ይቆያሉ።"
+    },
+    "toast": {
+      "added": "{{word}} ታክሏል።",
+      "saved": "{{word}} ተቀምጧል።",
+      "putAway": "{{word}} ከዝርዝሩ ተወግዷል።",
+      "linked": "{{a}} እና {{b}} ተሳስረዋል።",
+      "unlinked": "ትስስሩ ተወግዷል።",
+      "noted": "ማስታወሻው ተቀምጧል።"
+    },
+    "language": {
+      "find": "ቋንቋ ፈልግ",
+      "findHelp": "የቋንቋ ስም ይጻፉ። በጥቅም ላይ ያሉ ቋንቋዎች መጀመሪያ ይታያሉ፣ ከዚያም የቋንቋዎች ዝርዝር።",
+      "unlisted": "ዝርዝሩ ውስጥ የለም? የጻፉትን ስም ያክሉ።",
+      "unreachable": "መፈለግ ግንኙነት ያስፈልገዋል። ከላይ ቋንቋ ይምረጡ፣ ወይም የጻፉትን ስም ያክሉ።",
+      "addTyped": "“{{name}}”ን እንደ ቋንቋ አክል",
+      "addTypedHelp": "በጻፉት ስም ቋንቋ ያክላል። የቋንቋዎች ዝርዝር ቋንቋውን ሳይዝ ሲቀር ይጠቀሙበት።",
+      "anotherHelp": "በቋንቋዎች ዝርዝር ውስጥ ማንኛውንም ቋንቋ ያገኛል፣ ወይም የሚጽፉትን ስም ያክላል።"
+    },
+    "say": {
+      "record": "ቃሉን ይናገሩ",
+      "play": "{{word}} አጫውት",
+      "pause": "{{word}} ለአፍታ አቁም",
+      "playHelp": "ቃሉን አንድ ሰው እንደተናገረው ያጫውታል።",
+      "newWord": "አዲስ ቃል ይናገሩ",
+      "newWordHelp": "አዲስ የ{{language}} ቃል ከቅጂ ጋር ያክላል፣ ከ{{word}} ጋርም ያገናኘዋል።",
+      "name": "የተቀዳ ቃል {{length}}",
+      "stop": "{{word}} አቁም",
+      "pillHelp": "ቃሉን ያጫውታል። ለማቆም እንደገና ይንኩ። ቃሉን ለመክፈት ተጭነው ይያዙ።",
+      "open": "{{word}} ክፈት"
+    }
+  },
+  "wordColumns": {
+    "orgList": "የድርጅቱ ዝርዝር",
+    "new": "አዲስ",
+    "newHelp": "በ{{language}} ቁልፍ ቃል ያክላል። በድርጅቱ ያለ እያንዳንዱ ቋንቋ ከእሱ ጋር ማገናኘት ይችላል።",
+    "languageHelp": "የ{{language}} ቃላትን በዚህ ዓምድ ያሳያል።",
+    "search": "ቁልፍ ቃላትን ፈልግ",
+    "all": "ሁሉም",
+    "allHelp": "ሁሉንም ረድፎች ያሳያል።",
+    "noLink": "ማገናኛ የለም",
+    "noLinkHelp": "ባዶ አምድ ያላቸውን ረድፎች ብቻ ያሳያል።",
+    "empty": "በ{{language}} ቁልፍ ቃላት የሉም",
+    "allLinked": "እያንዳንዱ ቃል ማገናኛ አለው።",
+    "openHelp": "ይህን ቃል ይከፍታል፦ ትርጉሙን፣ ማገናኛዎቹን እና ማስታወሻዎቹን።",
+    "plus": "የ{{language}} ቃልን ከ{{word}} ጋር አገናኝ",
+    "plusHelp": "የ{{language}} ቃልን ከዚህ ቃል ጋር ያገናኛል፣ ወይም አዲስ ያክላል።",
+    "find": "ቃል ፈልግ",
+    "findOrAdd": "ቃል ፈልግ ወይም አክል",
+    "linkHelp": "ይህን ቃል ከ{{word}} ጋር ያገናኛል።",
+    "unlinkHelp": "ከ{{word}} ጋር ያለውን ማገናኛ ያስወግዳል።",
+    "add": "«{{word}}» አክል",
+    "addHelp": "ቃሉን በ{{language}} ያክላል እና ከ{{word}} ጋር ያገናኘዋል።",
+    "noWords": "እስካሁን የ{{language}} ቃላት የሉም።",
+    "columnTitle": "አምድ {{n}}",
+    "columnHelp": "የዚህን አምድ ቋንቋ ይመርጣል። በሌላ አምድ ያለ ቋንቋ ከዚህ ጋር ቦታ ይቀያየራል።",
+    "addColumn": "አምድ ያክሉ",
+    "addColumnHelp": "ለአንድ ተጨማሪ ቋንቋ አምድ ያክላል።",
+    "removeColumn": "ይህን አምድ ያስወግዱ",
+    "removeColumnHelp": "ይህን አምድ ከሰንጠረዡ ያስወግዳል። ቃላቱ አይቀየሩም።",
+    "inRows": "በ{{n}} ረድፎች ውስጥ",
+    "inRowsHelp": "ቁጥሩ ይህ ቃል ያለባቸውን ረድፎች ብዛት ያሳያል።"
+  },
+  "orgRemove": {
+    "button": "ድርጅቱን አስወግድ",
+    "buttonHelp": "ይህን ድርጅት ለሁሉም አባላቱ ያስወግዳል። ምንም አይሰረዝም። አስተዳዳሪ መመለስ ይችላል።",
+    "ask": "{{name}} ይወገድ?",
+    "done": "{{name}} ተወግዷል",
+    "banner": "{{person}} {{name}}ን አስወገደ",
+    "switchHelp": "ሌላ ድርጅት ለመክፈት የድርጅቶችዎን ዝርዝር ይከፍታል።",
+    "restore": "መልስ",
+    "restoreHelp": "ድርጅቱን ለሁሉም አባላቱ እንደነበረ ይመልሳል።",
+    "restored": "{{name}} ተመልሷል",
+    "removed": "የተወገዱ",
+    "removedHelp": "አስተዳዳሪ ያስወገዳቸው ድርጅቶች። ለመክፈት አንዱን ይንኩ። አስተዳዳሪ መመለስ ይችላል።",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
+  },
+  "languageRemove": {
+    "button": "ቋንቋውን አስወግድ",
+    "buttonHelp": "ይህን ቋንቋ ለድርጅቱ አባላት ሁሉ ያስወግዳል። ምንም አይሰረዝም። አስተዳዳሪ መመለስ ይችላል።",
+    "restoreHelp": "ቋንቋውን ለሁሉም እንደነበረ ይመልሳል።",
+    "removedHelp": "አስተዳዳሪ ያስወገዳቸው ቋንቋዎች። ለመክፈት አንዱን ይንኩ። አስተዳዳሪ መመለስ ይችላል።",
+    "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "የማውቃቸው ቋንቋዎች",
+    "help": "ሲገመግሙ በእነዚህ ቋንቋዎች ያሉ እገዛዎችና መጽሐፍ ቅዱሶች መጀመሪያ ይታያሉ።",
+    "add": "{{name}} ጨምር",
+    "addHelp": "ይህን ቋንቋ በሚያውቋቸው ቋንቋዎች ላይ ይጨምራል።",
+    "remove": "{{name}} አስወግድ",
+    "removeHelp": "ይህን ቋንቋ ከዝርዝሩ ያስወግዳል።",
+    "other": "ሌሎች ቋንቋዎች",
+    "otherHelp": "በእኔ → የማውቃቸው ቋንቋዎች ውስጥ ያልመረጧቸው ቋንቋዎች ውስጥ ያሉ እገዛዎችና መጽሐፍ ቅዱሶች።"
+  },
+  "contentTypes": {
+    "section": "ከመስመር ውጭ",
+    "title": "ስልኮች ከመስመር ውጭ ለመጠቀም ምን ማውረድ ይችላሉ",
+    "none": "በመስመር ላይ ብቻ",
+    "helpOrg": "የሁሉም ቋንቋዎች ስልኮች ከመስመር ውጭ ለመጠቀም ማውረድ የሚችሏቸውን የማጣቀሻ ጽሑፎች ዓይነቶች ይከፍታል። በመስመር ላይ ሰዎች ሁሉንም መክፈት ይችላሉ።",
+    "helpLanguage": "የዚህ ቡድን ስልኮች ከመስመር ውጭ ለመጠቀም ማውረድ የሚችሏቸውን የማጣቀሻ ጽሑፎች ዓይነቶች ይከፍታል። በመስመር ላይ ሰዎች ሁሉንም መክፈት ይችላሉ።",
+    "subOrg": "ሰዎች ከመስመር ውጭ ለመጠቀም ሲያወርዱ ከእነዚህ ዓይነቶች ይመርጣሉ። በመስመር ላይ እያንዳንዱ ዓይነት አሁንም ይከፈታል። እዚህ የጠፋ ዓይነት በሁሉም ቋንቋዎች ጠፍቷል።",
+    "subLanguage": "ሰዎች ከመስመር ውጭ ለመጠቀም ሲያወርዱ ከእነዚህ ዓይነቶች ይመርጣሉ። በመስመር ላይ እያንዳንዱ ዓይነት አሁንም ይከፈታል። አንድን ዓይነት ማጥፋት አዲስ ማውረዶችን ያቆማል፤ በስልኩ ላይ ያለው ይቆያል።",
+    "offByOrg": "በ{{organization}} ጠፍቷል",
+    "lockedHelp": "ድርጅቱ ይህን ዓይነት አጥፍቶታል፤ ስለዚህ ቋንቋ ሊያበራው አይችልም።",
+    "switchHelp": "ስልኮች ይህን ዓይነት ከመስመር ውጭ ለመጠቀም እንዲያወርዱ ይፈቅዳል፣ ወይም አዲስ ማውረዶቹን ያቆማል። በስልክ ላይ አስቀድሞ ያለው ይቆያል፣ በመስመር ላይም አሁንም ይከፈታል።",
+    "savedOn": "{{type}}፦ ስልኮች ከመስመር ውጭ ለመጠቀም ማውረድ ይችላሉ",
+    "savedOff": "{{type}}፦ ከመስመር ውጭ ለመጠቀም አዲስ ማውረድ የለም",
+    "name": {
+      "bibleText": "የመጽሐፍ ቅዱስ ጽሑፍ",
+      "bibleAudio": "የመጽሐፍ ቅዱስ ድምፅ",
+      "guides": "የጥናት መመሪያዎች",
+      "helps": "ማስታወሻዎች እና መዝገበ ቃላት",
+      "videos": "ቪዲዮዎች"
+    },
+    "holds": {
+      "bibleText": "ለማንበብ መጽሐፍ ቅዱሶች",
+      "bibleAudio": "ለማዳመጥ መጽሐፍ ቅዱሶች",
+      "guides": "መመሪያዎች ከስዕሎቻቸውና ከቅጂዎቻቸው ጋር",
+      "helps": "የጥናት ማስታወሻዎች፣ ጥያቄዎች፣ መዝገበ ቃላት እና ዋና ቃላት",
+      "videos": "በመመሪያዎችና በመዝገበ ቃላት ውስጥ ያሉ ቪዲዮዎች"
+    }
+  },
+  "contentList": {
+    "title": "የሚካተቱ የማጣቀሻ ጽሑፎች",
+    "working": "ሌላ ምን ሊመጣ እንደሚችል እየተሰላ ነው…",
+    "none": "እነዚህ ክፍሎች የሚወርድ የማጣቀሻ ጽሑፍ የላቸውም።",
+    "onlineOnly": "በመስመር ላይ ብቻ ይጫወታል",
+    "notThere": "በ{{name}} ስልክ ላይ የለም",
+    "partThere": "የ{{name}} ስልክ ከ{{size}} ውስጥ {{there}} አለው",
+    "needsConnection": "ግንኙነት ያስፈልገዋል",
+    "here": "በዚህ መሣሪያ ላይ",
+    "unknown": "መጠኑ ገና አልታወቀም",
+    "about": "{{size}} ገደማ",
+    "each": {
+      "show": "እያንዳንዱን አሳይ",
+      "hide": "እያንዳንዱን ደብቅ",
+      "help": "እያንዳንዱን በራሱ መጠንና ማብሪያ ያሳያል፣ ወይም በድምሩ ሥር ያጠቃልላቸዋል።"
+    },
+    "switchHelp": "{{name}}ን በማውረዱ ውስጥ ያካትታል ወይም ይተወዋል። ይህ መሣሪያ ምርጫዎን ያስታውሳል።",
+    "allOff": "ቀጣዩ ማውረድዎም እነዚህ ሁሉ ጠፍተው ይጀምራል፤ የሚሠሩባቸው ክፍሎችም ከቅጂዎቻቸው ጋር ብቻ ይወርዳሉ።",
+    "change": {
+      "button": "ምን ያካትታል",
+      "help": "እነዚህ ክፍሎች በዚህ መሣሪያ ላይ የሚያስቀምጡትን ዝርዝር ይከፍታል፣ ለመጨመር ወይም ለማስወገድ።",
+      "title": "{{name}} የሚያካትተው",
+      "body": "ያበሩት አሁን ይወርዳል። ያጠፉት ከእንግዲህ አይቀመጥም፣ ይህ መሣሪያም ሊሰርዘው ይችላል።",
+      "saveHelp": "ዝርዝሩን ያስቀምጣል። የጨመሩት ይወርዳል፣ ያስወገዱት ደግሞ ከእንግዲህ አይቀመጥም።",
+      "saved": "ተቀምጧል። ይህ መሣሪያ የሚያስቀምጠውን እያዘመነ ነው።"
+    },
+    "mine": {
+      "title": "ክፍሎችዎ ይዘው የሚመጡት",
+      "body": "የሚሠሩባቸው ክፍሎች ከመስመር ውጭ ለመጠቀም ከእነዚህ ጋር ይወርዳሉ፦ {{types}}።",
+      "bodyNone": "የሚሠሩባቸው ክፍሎች ከመስመር ውጭ ለመጠቀም ከቅጂዎቻቸው ጋር ብቻ ይወርዳሉ።",
+      "change": "የሚመጣውን ይቀይሩ",
+      "help": "ከሚሠሩባቸው ክፍሎች ጋር ከመስመር ውጭ ለመጠቀም የሚወርደውን ማብሪያዎች ይከፍታል።",
+      "sub": "ከእርስዎ የተጠየቁ ክፍሎችና የሠሩባቸው ክፍሎች ከመስመር ውጭ ለመጠቀም በራሳቸው ይወርዳሉ። እዚህ የበራውን ይዘው ይመጣሉ፣ የሚቀጥለው ማውረድ ዝርዝርም ከዚህ ይጀምራል። በመስመር ላይ ሁሉም አሁንም ይከፈታል።",
+      "note": "አስቀድመው ያወረዱት መጽሐፍ የራሱን ዝርዝር ይይዛል። በመጽሐፉ ላይ ይቀይሩት።"
+    }
   }
 }

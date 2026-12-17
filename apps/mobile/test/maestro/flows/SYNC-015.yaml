@@ -36,9 +36,21 @@ tags:
       id: "sync-ready"
     timeout: 10000
 - assertVisible: ".*12 passages on this device.*"
+# Centred: at the page's foot the fold sits under the down arrow, which takes
+# the tap and scrolls the page instead (MoreBelow.tsx; nights of 2026-12-03 to 07).
+- scrollUntilVisible:
+    element:
+      id: "sync-ready"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "sync-ready"
 - assertVisible: ".*All 12 kept passages are on this device\\..*"
+# Centred first: just under the footer's Sync now it counts as in sight, and the tap lands on Sync now.
+- scrollUntilVisible:
+    element: "What works offline"
+    direction: DOWN
+    centerElement: true
 - tapOn: "What works offline"
 - assertVisible: ".*Always on this device.*"
 # Under the fold on an iPhone 17, behind Sync now: the flow failed here without the scroll (2026-11-23).
@@ -46,8 +58,3 @@ tags:
     element: ".*Needs a connection.*"
     direction: DOWN
 - assertVisible: ".*Needs a connection.*"
-- runFlow: ../common/open-sync-details.yaml
-- scrollUntilVisible:
-    element: ".*Audio downloading.*"
-    direction: DOWN
-- assertVisible: ".*Audio downloading.*"

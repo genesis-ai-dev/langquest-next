@@ -1,8 +1,8 @@
 // SETUP: New language, from Org home (docs/ui-test-suite/09-language-setup.md,
-// SETUP-010 to SETUP-021, SETUP-075 to SETUP-080). Its six steps show first
+// SETUP-010 to SETUP-021, SETUP-075 to SETUP-080, SETUP-083). Its six steps show first
 // (decision 146): Start opens the first. Every test adds its own language, named with a
 // run tag, so they leave each other's alone; the world is this file's own.
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import {
   back, button, byId, deviceFor, expect, expectToast, field, openAs, primary, screenText, syncNow, tab, test, text, useWorld, type UiWorld
 } from './support';
@@ -49,7 +49,14 @@ async function bibleStep(page: Page, opts: { way?: string | RegExp; scope?: stri
   // "FIA passages" is LangQuest's (it comes with FIA's study guides); "FIA passages (English)" is the one Alpha follows.
   await text(page, opts.way ?? 'FIA passages').click();
   // The step starts on Whole Bible (LAN-232); these tests follow the New Testament unless they say otherwise.
-  await text(page, opts.scope ?? 'New Testament').click();
+  // The part's pills are the way's: they show for the suggested way, go while the way picked loads, and come back.
+  // A tap on them just as they went was lost, and SETUP-010 made a Whole Bible language (PR run 46772305501,
+  // LAN-320), so the pill is tapped until it says it is on.
+  const part = page.getByRole('button', { name: opts.scope ?? 'New Testament', exact: true }).locator('visible=true').first();
+  await expect(async () => {
+    if ((await part.getAttribute('aria-pressed', { timeout: 5_000 })) !== 'true') await part.click({ timeout: 5_000 });
+    await expect(part).toHaveAttribute('aria-pressed', 'true', { timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
   for (const b of opts.books ?? []) await text(page, b).click();
   await primary(page).click();
 }
@@ -396,13 +403,16 @@ test('SETUP-019 The languages a new team\'s translators use, right after its nam
   await expectOnScreen(page, '1 of 6 · Language', `Which languages do ${name}'s translators use?`);
   await expectNotOnScreen(page, 'reads best');
   await expectOnScreen(page, 'English', /FIA guides for \d+ passages?.*Book names/);
-  await text(page, 'Another language').click();
+  // Any other language is typed in the search under the list (Caleb 2026-12-09), with what it has.
   await page.getByPlaceholder('Search for a language').fill('French');
   await expectOnScreen(page, /French/);
   await primary(page).click();
   await bibleStep(page);
   // Then what the team will have in its languages, the suggestion ticked (decision 146).
   await expectOnScreen(page, `What will help ${name}’s team?`, 'Bibles and guides in English');
+  // Each kind is one closed row that says what is ticked (decision 146, amended 2026-11-30); it opens to its list.
+  await expectOnScreen(page, 'Study guides', /FIA's study guides in English · 1 of \d+/, 'Key words');
+  await byId(page, 'material-guide').click();
   await expect(page.getByRole('checkbox', { name: /FIA's study guides in English/ }).locator('visible=true').first()).toBeChecked();
   await byId(page, 'header-close').click();
 });
@@ -544,4 +554,140 @@ test('SETUP-080 New language\'s review step waits out a server that fails once',
   await expect(primary(page)).toBeEnabled();
   await back(page).click();
   await text(page, 'Leave').click();
+});
+
+test('SETUP-083 An update\'s restart opens New language again on the same page, with its answers', async ({ page }) => {
+  // A newer web build is waiting: the update line offers the reload (UpdateBanner.web.tsx).
+  await page.route('**/version.json', (route) => route.fulfill({ json: { build: 'a-newer-build' } }));
+  const w = world();
+  const name = `Juliett ${tag()}`;
+  await openAs(page, w, 'ADMIN');
+  await orgHome(page, w);
+  await startNewLanguage(page);
+  await nameStep(page, name);
+  await expectOnScreen(page, /What will .* translate\?/);
+  await text(page, 'The Bible').click();
+  await primary(page).click();
+  await expectOnScreen(page, '2 of 6 · Content', 'Bibles number verses differently');
+  await text(page, 'A new version of LangQuest is ready. Reload to use it.').click();
+  // The reload keeps the page and the answers (shell/reopen.ts, org/useNewLanguageKept.ts).
+  await page.waitForEvent('load');
+  await expectOnScreen(page, '2 of 6 · Content', 'Bibles number verses differently', name);
+  await button(page, 'Back').click();
+  await expectOnScreen(page, `What will ${name} translate?`);
+  await expect(page.getByRole('radio', { name: /The Bible/ }).locator('visible=true').first()).toHaveAttribute('aria-checked', 'true');
+  // Leave forgets it: New language opens on its six steps again.
+  await back(page).click();
+  await text(page, 'Leave').click();
+  await startNewLanguage(page);
+  await expectOnScreen(page, '1 of 6 · Language');
+  await expect(field(page, 'Its name')).toHaveValue('');
+});
+
+// On a slow Android tablet the six steps came 8 s after the tap: every later step's library reads started with them,
+// several of them twice (decision 146, amended 2026-12-09).
+test('SETUP-085 New language draws its six steps before it reads the library, then reads each list and document once', async ({ page }) => {
+  // The screens opened first read their own documents one after the other: the language's study guides, its
+  // template, then the template's versification. On the nightly's busy runner the last of them went out after New
+  // language was tapped, and was counted as New language's read (LAN-436). Here each of those reads waits 1.5 s, or
+  // until the tap, and the phone is slow from the tap on, as on that runner.
+  let tapped: () => void = () => {};
+  const tap = new Promise<void>((done) => { tapped = done; });
+  await page.route('**/rest/v1/rpc/library_get_documents*', async (route) => {
+    await Promise.race([tap, new Promise((done) => setTimeout(done, 1_500))]);
+    await route.fallback();
+  });
+  // The library reads under way, and when one last started or ended.
+  let reading = 0;
+  let lastRead = Date.now();
+  const library = (r: Request) => /\/rpc\/library_(get_documents|shared_items)/.test(r.url());
+  const ended = (r: Request) => { if (library(r)) { reading--; lastRead = Date.now(); } };
+  page.on('request', (r) => { if (library(r)) { reading++; lastRead = Date.now(); } });
+  page.on('requestfinished', ended);
+  page.on('requestfailed', ended);
+  const w = world();
+  await openAs(page, w, 'ADMIN');
+  await orgHome(page, w);
+  // The first screens' reads have their answers, and none follows them, before New language opens.
+  await expect.poll(() => reading === 0 && Date.now() - lastRead > 1_000, { timeout: 30_000 }).toBe(true);
+  const lists: string[] = [];
+  const documents: string[] = [];
+  page.on('request', (r) => {
+    const body = () => JSON.parse(r.postData() ?? '{}') as { p_kind?: string; p_offset?: number; p_hashes?: string[] };
+    if (r.url().includes('/rpc/library_shared_items')) lists.push(`${body().p_kind} from ${body().p_offset}`);
+    else if (r.url().includes('/rpc/library_get_documents')) documents.push(...(body().p_hashes ?? []));
+  });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  tapped();
+  await text(page, 'New language').click();
+  await expectOnScreen(page, '6 steps', 'Language', 'Content', 'Divide into sections', 'Reference material', 'Review flow', 'People');
+  expect([...lists, ...documents]).toEqual([]);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  // Once all six are in, the later steps' reads start without Start: each kind's list once, each document once.
+  await expect.poll(() => lists.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect.poll(() => new Set(lists).size, { timeout: 15_000 }).toBeGreaterThanOrEqual(5);
+  await page.waitForLoadState('networkidle');
+  expect(lists.length).toBe(new Set(lists).size);
+  expect(documents.length).toBe(new Set(documents).size);
+  await primary(page).click();
+  await expectOnScreen(page, '1 of 6 · Language');
+});
+
+test('SETUP-087 Reference material: an open kind keeps its heading in view, and a team of two languages sees each language apart', async ({ page }) => {
+  const w = world();
+  const name = `Mike ${tag()}`;
+  // Bible Brain's lists, by language: many English Bibles, two French ones.
+  const bible = (i: number, n: string, language: string, languageName: string) => ({
+    bibleId: `${language.toUpperCase()}${i}`, name: n, abbreviation: `${language}${i}`, language, languageName,
+    text: { OT: true, NT: true }, audio: { OT: false, NT: false }, timestamps: { OT: false, NT: false }
+  });
+  const lists: Record<string, unknown[]> = {
+    eng: Array.from({ length: 18 }, (_, i) => bible(i, `English Bible ${i + 1}`, 'eng', 'English')),
+    fra: [bible(0, 'Louis Segond 1910', 'fra', 'French'), bible(1, 'Bible en français courant', 'fra', 'French')]
+  };
+  await page.route('**/api/bible/bibles**', (route) => {
+    const lang = new URL(route.request().url()).searchParams.get('lang') ?? '';
+    return route.fulfill({ json: { bibles: lists[lang] ?? [] } });
+  });
+  await openAs(page, w, 'ADMIN');
+  await orgHome(page, w);
+  await startNewLanguage(page);
+  await field(page, 'Its name').fill(name);
+  await primary(page).click();
+  await expectOnScreen(page, `Which languages do ${name}'s translators use?`);
+  await text(page, 'French').click();
+  await primary(page).click();
+  await bibleStep(page);
+  await expectOnScreen(page, `What will help ${name}’s team?`, 'Bibles and guides in English and French');
+  await byId(page, 'material-source').click();
+  // One part for each language, closed, each saying how many of its rows are ticked.
+  await expect(byId(page, 'material-source-eng')).toHaveAccessibleName(/^English\. 0 of 18/);
+  await expect(byId(page, 'material-source-fra')).toHaveAccessibleName(/^French\. 0 of 2/);
+  await expectNotOnScreen(page, 'English Bible 1');
+  await byId(page, 'material-source-eng').click();
+  await expectOnScreen(page, 'English Bible 1', 'English Bible 18');
+  // One language open shows alone: the other hides until it closes.
+  await expect(page.getByTestId('material-source-fra').locator('visible=true')).toHaveCount(0);
+  // Scrolled far down, the kind's heading stays at the top and the language's just under it.
+  const kind = byId(page, 'material-source');
+  const top = (await kind.boundingBox())!.y;
+  await page.mouse.move(200, 600);
+  await page.mouse.wheel(0, 1200);
+  await expect.poll(async () => (await byId(page, 'material-source-eng').boundingBox())!.y).toBeLessThan(top);
+  const head = (await kind.boundingBox())!;
+  const lang = (await byId(page, 'material-source-eng').boundingBox())!;
+  expect(head.y).toBeLessThan(top);
+  expect(Math.abs(lang.y - (head.y + head.height))).toBeLessThan(4);
+  await expect(page.getByText('English Bible 1', { exact: true }).locator('visible=true').first()).not.toBeInViewport();
+  // A tap on the language's heading closes it, and the other language shows again.
+  await byId(page, 'material-source-eng').click();
+  await expect(byId(page, 'material-source-fra')).toBeVisible();
+  await expectNotOnScreen(page, 'English Bible 18');
+  // One tap on the kind's heading closes the kind.
+  await byId(page, 'material-source-eng').click();
+  await page.mouse.wheel(0, 1200);
+  await kind.click();
+  await expectNotOnScreen(page, 'English Bible 18');
+  await byId(page, 'header-close').click();
 });

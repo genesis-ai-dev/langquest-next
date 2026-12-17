@@ -12,7 +12,7 @@ Run them last, on a fresh fixture. They change shared state.
 - Each device is signed in as its own account.
 - Both devices are online unless a step says otherwise.
 - "Sync" means: pull down on My Work, or Me → "Sync and offline" →
-  "Sync now". Then wait until "waiting to upload" (under "Details") is 0.
+  "Sync now". Then wait until "Uploads" says "All uploaded".
 
 **Words since decision 91.** A review stage is a "check" on every screen,
 and a check carries its own people: the fixture's Peer check has REV and
@@ -68,7 +68,7 @@ Expected:
   - "My Work shows what's next for you."
 - After Welcome:
   - Tabs are Work, Map and Me.
-  - Me → More settings shows "No email yet".
+  - Me's account card shows "No email yet".
 - Step 9: P-NEW is the "Next for you" card, with COORD named as the one who asked.
 - Step 11: the parts card shows two parts.
 - Step 12: the Done screen shows "Version 1", then "Next check" with the Peer check and its people, and the main button "Ask the Peer check team". Nothing is published yet.
@@ -248,7 +248,7 @@ Steps:
    - Turn on "Check recordings" only, and save.
 7. Manage → "Invite people": open "Other roles", choose the language, then tap Community Checker (its code shows on the same page; tick no checks).
 8. (Decision 91: Review teams are gone.) Manage → Journey Language → "Review flow" → "Edit" (Checks, decision 138): the Standard Bible Flow's checks are the language's own. Until its translators are invited the page is the Get ready checklist, where they show under "Who checks the recordings?" ("In use · your own steps").
-9. Me → More settings → Switch Organization: check that only Journey Org is listed (the account has no other).
+9. Me → Switch Organization: check that only Journey Org is listed (the account has no other).
 
 Expected:
 - Step 3: the open-licence warning "People outside can hear your team" shows.
@@ -262,8 +262,8 @@ Expected:
   - The Map shows the books in scope.
 - Step 6: the role is listed. Inviting offers it as a choice.
 - Step 8: Checks lists Peer check, Back translation (same time), Community check, Consultant check and Final approval.
-- All writes are accepted: Me → "Sync and offline" → "Details" shows
-  "refused by the server" at 0.
+- All writes are accepted: Me → "Sync and offline" shows "All uploaded" and
+  no "Refused by the server".
 
 ### JRN-008 A language lead runs one language and meets their limits
 Roles: LADMIN · Priority: P1 · Platforms: iOS, Android · Run: Auto
@@ -354,7 +354,7 @@ Expected:
 - Each person's My Work moves on: after step 2, REV and TREV see the check; after step 3, TRANS sees "Hear the feedback".
 - Step 7: the Community Check is credited to TRANS as logged, with the place.
 - Step 10: the passage is done. The book bar and the chapter mark count it as done.
-- On every device: "refused by the server" is 0, and the four histories list the same events in the same order of what happened.
+- On every device: Sync and offline shows no "Refused by the server", and the four histories list the same events in the same order of what happened.
 - Step 5: REV is offered the peer check on Version 2 (decided 2026-10-13, decisions.md 96: answering keeps the check open).
 
 Automation: Playwright `16-jrn-011.spec.ts`, five browsers (COORD, TRANS, REV, TREV, VIEW) on the web; P-X is Luke 12:1–12. The device check compares every browser's confirmed events in order.
@@ -410,12 +410,12 @@ Roles: KEPT, COORD · Priority: P1 · Platforms: iOS, Android · Run: Auto
 Steps:
 1. Device 1 (COORD): Manage → Members → KEPT. Make a sign-in code for them.
 2. Device 2 (fresh install): tap "Scan a code" and paste the code. Tap "Sign in".
-3. Open Me → More settings.
+3. Open Me.
 
 Expected:
 - Step 2:
   - The banner reads "Someone is helping you sign in".
   - After "Sign in", My Work shows KEPT's work.
   - The device where KEPT was signed in before is signed out.
-- Step 3: the line reads "Signed in on this device with {COORD's name}'s help · {date}".
+- Step 3: the account card reads "Signed in on this device with {COORD's name}'s help · {date}".
 - Known issue (2026-10-12): the sign-in code is shown only as a QR code, with no typed form and no share (unlike "Invite by QR"'s "Or type this code"), so it cannot be pasted into "Or paste the code or link". A person whose camera fails cannot use it, and the journey cannot be automated on one phone. It stays a two-device run until the code has a typed form.
