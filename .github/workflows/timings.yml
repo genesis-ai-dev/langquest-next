@@ -25,10 +25,7 @@ name: timings
 
 on:
   pull_request:
-    paths: [tools/fia-align/**, scripts/timings/**, .github/workflows/timings.yml]
-  push:
-    branches: [claude/project-thread-dbgljs]
-    paths: [.github/workflows/timings.yml, scripts/timings/**, .github/actions/fia-align/**, tools/fia-align/**]
+    paths: [tools/fia-align/**, scripts/timings/**, .github/actions/fia-align/**, .github/workflows/timings.yml]
   schedule:
     - cron: '17 * * * *'
     - cron: '41 4 * * 1'
@@ -143,7 +140,7 @@ jobs:
           ~/aligner/bin/python -m pytest -q tools/fia-align/tests
 
   proof:
-    if: inputs.what == 'proof' || github.event_name == 'push'
+    if: inputs.what == 'proof'
     runs-on: ubuntu-24.04 # Python 3.12: torch 2.8 has no wheel for a newer Python (.github/actions/fia-align)
     timeout-minutes: 150
     steps:
