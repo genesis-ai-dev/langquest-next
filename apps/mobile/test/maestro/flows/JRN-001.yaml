@@ -111,11 +111,11 @@ tags:
 # Steps 10-12: P-NEW from the Map; the Record step row (it leads with Study: FIA has a guide).
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_NEW.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_NEW.split(':')[0]}
+      ROW: ${P_NEW}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_NEW}.*"

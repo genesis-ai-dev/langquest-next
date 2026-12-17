@@ -22,11 +22,11 @@ tags:
     timeout: 60000
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_CHECK.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_CHECK.split(':')[0]}
+      ROW: ${P_CHECK}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_CHECK}.*"
@@ -68,11 +68,11 @@ tags:
     visible: "${LANG_A}: .*Open its map.*"
     timeout: 120000
 - tapOn: "${LANG_A}: .*Open its map.*"
-- tapOn: "Find.*"
-- inputText: ${P_CHECK.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_CHECK.split(':')[0]}
+      ROW: ${P_CHECK}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_CHECK}.*"
