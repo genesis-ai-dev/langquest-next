@@ -188,8 +188,8 @@ let closing = false;
  * its queue for the next delivery: a tally lives in memory until it closes
  * (docs/diagnostics.md). On the web, when the page is hidden or put away.
  * Also tells the recorder while the app is in the background (on the web, a
- * hidden tab), when the system may slow or stop the app, so a transfer that
- * spans it does not read as slow (LAN-439).
+ * hidden tab), which a browser may slow or freeze for minutes, so a sync
+ * (LAN-322) or a transfer (LAN-439) that spans it does not read as slow.
  * Once, at start (shell/wiring.ts).
  */
 export function closeTalliesWhenHidden(): void {
