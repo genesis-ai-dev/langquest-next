@@ -2273,6 +2273,57 @@ Expected:
 
 ---
 
+### SETUP-089 What phones may download for offline: the organization limits, a language narrows
+Roles: ADMIN, VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Reference material, the organization's and each language's, has a row under
+Offline with a switch for each type of reference material. The switches
+govern only what phones download for offline; online, every type opens
+whatever they say (Carl, 2026-12-14). A type the organization turns off is
+off in every language and says who turned it off; Videos is off in a
+language until it turns it on (`docs/offline-content-plan.md` section 4,
+`docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md`).
+People's lists follow at once (SYNC-036, MAP-037). The web test is in
+`e2e/ui/12-offline-content.spec.ts`.
+
+Preconditions (in addition to the global ones):
+- Device 2 (VIEW) has Sync and offline open, with Ready for offline open
+  (SYNC-036 step 1).
+
+Steps:
+1. Device 1 (ADMIN): Org home → Setup → Reference material. Read the row
+   under Offline, then tap it.
+2. Turn "Notes and dictionaries" off, and close the sheet.
+3. Alpha's page → Reference material. Read the row under Offline, then tap
+   it.
+4. Device 2: read "What your passages take along".
+5. Device 1: turn "Videos" on, then off again, and close the sheet.
+6. Org home → Setup → Reference material: turn "Notes and dictionaries" on.
+7. Device 2: read "What your passages take along".
+
+Expected:
+- Step 1: "What phones may download for offline", with "Bible text, Bible
+  audio, Study guides, Notes and dictionaries and Videos" under it. The
+  sheet says "People choose from these types when they download for
+  offline. Online, every type still opens. A type turned off here is off in
+  every language.", and has five switches, all on.
+- Step 2: toast "Notes and dictionaries: no new offline downloads"; its
+  switch is off.
+- Step 3: "Bible text, Bible audio and Study guides" under the row. The
+  sheet ends "Turning a type off stops new downloads; what a phone has
+  stays."; "Notes and dictionaries" is off and dimmed, says "Turned off by
+  {org}" and cannot be turned on; "Videos" is off and says "Videos in guides
+  and dictionaries".
+- Step 4: "Passages you work on download for offline with: Bible text, Bible
+  audio and Study guides.", without a reload.
+- Step 5: toast "Videos: phones may download it for offline", and the
+  switch turns on; then off.
+- Step 6: toast "Notes and dictionaries: phones may download it for
+  offline".
+- Step 7: the four types again.
+
+---
+
 ## The guide editor
 
 ### SETUP-056 Write a guide and publish it

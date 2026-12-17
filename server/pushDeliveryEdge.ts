@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { deliverPushes, pushFailureClass, unauthorizedRunDue } from './pushDelivery';
+import { deliverPushes, pushFailureClass, pushRunCounts, unauthorizedRunDue } from './pushDelivery';
 import { errorClassOf, jobRunSink } from './jobRuns';
 
 declare const Deno: {
@@ -51,7 +51,7 @@ Deno.serve(async (request) => {
     const failure = pushFailureClass(pushes);
     await record({
       job: 'push_delivery', startedAt, ms: Date.now() - startedAt,
-      outcome: allFailed ? 'error' : failure ? 'partial' : 'ok', n: { ...pushes },
+      outcome: allFailed ? 'error' : failure ? 'partial' : 'ok', n: pushRunCounts(pushes),
       ...(failure ? { errorClass: failure } : {})
     });
     return Response.json({ ok: true });

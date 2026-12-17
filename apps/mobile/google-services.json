@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "393486403985",
+    "project_id": "langquest-next",
+    "storage_bucket": "langquest-next.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:393486403985:android:8956ef0cbd4adad027f230",
+        "android_client_info": {
+          "package_name": "com.frontierrnd.langquestnext"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBOdvgLhgqE76KkG7eRllcTYo5IozRjM18"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -24,6 +24,8 @@ import { getStore } from '../storage/store';
  *   said them (2026-11-30), which says who was met and what their phones hold.
  * - `nearbyLibHeld` goes too, phone-wide: the library files each teammate's phone held, as it
  *   last said them (2026-12-01), which says who was met and what their phones hold.
+ * - `nearbySizes` goes too, phone-wide: what each teammate's phone said of the documents this phone
+ *   lacked (2026-12-11), which says who was met and what their phones hold.
  * - `nearbyLast` goes too, phone-wide: when this phone last finished a session with each teammate,
  *   and a later try that did not (2026-11-30), which says who was together and when.
  *
@@ -42,6 +44,7 @@ export async function nearbyAfterAuthEvent(event: AuthChangeEvent, before: Pick<
     clear('nearbyLetIn:', 'let in'), // i18n-ignore: a diagnostics label
     clear('nearbyUnits:', 'units held'), // i18n-ignore: a diagnostics label
     clear('nearbyLibHeld:', 'library held'), // i18n-ignore: a diagnostics label
+    clear('nearbySizes:', 'sizes'), // i18n-ignore: a diagnostics label
     clear('nearbyLast:', 'last sessions') // i18n-ignore: a diagnostics label
   ]);
 }

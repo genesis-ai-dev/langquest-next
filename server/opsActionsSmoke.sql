@@ -82,7 +82,8 @@ do $$ begin
 end $$;
 reset role;
 
--- Quiet installs by account: an account with two quiet phones and one that still reports, one with
+-- Quiet installs by account (each with work after its diagnostics stopped, below): an account with
+-- two quiet phones and one that still reports, one with
 -- a browser gone quiet (left out), one with no other device that reports, and one that nothing reports for.
 -- Account a's second OnePlus8Pro ran beside the quiet one for weeks: two phones, so the quiet one counts.
 -- Account d reinstalled on its tablet and its iPhone (LAN-315): a newer install on the same kind of
@@ -103,8 +104,23 @@ insert into diag.installs (install_id, profile_id, context, first_seen, last_see
   ('qd-2', 'quiet-reinstalls', '{"os":"android","model":"KB1004S"}', now() - interval '10 days', now() - interval '6 days'),
   ('qd-3', 'quiet-reinstalls', '{"os":"android","model":"KB1004S"}', now() - interval '6 days', now() - interval '4 days'),
   ('qd-4', 'quiet-reinstalls', '{"os":"ios"}', now() - interval '9 days', now() - interval '5 days'),
-  ('qd-5', 'quiet-reinstalls', '{"os":"ios"}', now() - interval '5 days', now() - interval '1 hour');
+  ('qd-5', 'quiet-reinstalls', '{"os":"ios"}', now() - interval '5 days', now() - interval '1 hour'),
+  ('qe-1', 'quiet-put-away', '{"os":"android","model":"Moto G"}', now() - interval '9 days', now() - interval '5 days'),
+  ('qe-2', 'quiet-put-away', '{"os":"android","model":"Tab A"}', now() - interval '8 days', now() - interval '6 days'),
+  ('qe-3', 'quiet-put-away', '{"os":"ios"}', now() - interval '8 days', now() - interval '1 hour');
+-- Each device's last work, as diag.ops_uploads_fill keeps it (LAN-315). A quiet install counts only
+-- when its work still arrived more than a day after its diagnostics stopped: account e put its two
+-- Android phones away, one with no work after its last diagnostics and one with work 20 hours
+-- after, and uses its iPhone. The replaced installs qd-1 and qd-2 still sent work: still left out.
+insert into diag.device_work (device_id, last_at) values
+  ('qa-1', now() - interval '2 hours'), ('qa-2', now() - interval '3 days'), ('qa-old', now() - interval '1 day'),
+  ('qb-1', now() - interval '1 day'), ('qb-web', now() - interval '1 day'), ('qc-1', now() - interval '1 day'),
+  ('qd-1', now() - interval '1 day'), ('qd-2', now() - interval '1 day'), ('qd-3', now() - interval '1 day'),
+  ('qe-1', now() - interval '5 days'), ('qe-2', now() - interval '6 days' + interval '20 hours')
+on conflict (device_id) do update set last_at = excluded.last_at;
 do $$ declare v jsonb := diag.ops_quiet_accounts(); before int := (v->>'count')::int; a jsonb; begin
+  assert not exists (select 1 from jsonb_array_elements(v->'accounts') x where x->>'profile' = 'quiet-put-away'),
+    'a phone whose work stopped with its diagnostics was put away, not silent: not listed';
   select x into a from jsonb_array_elements(v->'accounts') x where x->>'profile' = 'quiet-reinstalls';
   assert (a->>'quiet')::int = 1 and a->'devices' = '{"KB1004S":1}'::jsonb,
     'a reinstall replaces the old install on the same kind of device: only the newest quiet one counts';

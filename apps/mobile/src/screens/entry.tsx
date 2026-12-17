@@ -31,6 +31,7 @@ import { cameraOnOpen, cameraShows } from '../invites/scanCameraModel';
 import { parseKey } from '../invites/inviteCode';
 import { holdJoinCode } from '../invites/heldJoinCode';
 import { useLocalPerson } from '../shell/useLocalPerson';
+import { holdsPhone } from '../session/identityModel';
 import { useAppCovered } from '../shell/useAppCovered';
 import { useHoldsPasses } from '../nearby/useHoldsPasses';
 import type { Ctx } from '../shell/ctx';
@@ -102,10 +103,11 @@ export function SignIn(ctx: Ctx) {
   const asking = useHeldAsk();
   const patternPeople = usePatternPeople();
   // Someone let in offline whose starting copy is not whole yet (docs/nearby-sync-plan.md 14.1): no other account signs in over them.
+  // A done record's person signs in here as anyone does (2026-12-16).
   const local = useLocalPerson();
   // Signing out of a browser: the page reloads once the browser has forgotten everything, so a Sign In now would be emptied.
   if (forgettingThisBrowser()) return <Screen><EmptyState icon="lock" title={t('account.signOut.signingOut')} /></Screen>;
-  if (local && local.stage !== 'asking') {
+  if (holdsPhone(local)) {
     return (
       <Screen header={<HelpTop start={<LanguageChip />} />}
         footer={<PrimaryBtn label={t('entry.signIn.goOnJoining')} icon="arrowR" help={t('entry.signIn.goOnJoiningHelp')} onPress={() => ctx.go('join_offline')} />}>
