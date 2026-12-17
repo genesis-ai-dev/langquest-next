@@ -837,7 +837,7 @@ function issueRecord(issue, found, turn) {
   if (!issue) return '';
   const ud = userIssuesData();
   const talks = ud && ud.notes ? ud.notes[issue] : [];
-  return timelineHtml(issueTimeline(ud && ud.steps ? ud.steps[issue] : [], cardRecord(ud ? ud.records : [], issue, SENDS, 'issue:' + issue, found), issue, talks), turn);
+  return timelineHtml(issueTimeline(ud && ud.steps ? ud.steps[issue] : [], cardRecord(ud ? ud.records : [], issue, SENDS, 'issue:' + issue, found), issue, talks), turn, issue);
 }
 /**
  * The talk on a user issue's card: each instruction an admin sent with Claude's answer under it, then,
