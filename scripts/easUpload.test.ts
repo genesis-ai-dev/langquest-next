@@ -87,7 +87,7 @@ const SAMPLES: Record<string, string> = {
   'apps/mobile/.gitignore|.env': 'apps/mobile/.env',
   'apps/mobile/.gitignore|/modules/*/android/build': 'apps/mobile/modules/nearby-link/android/build/a.class',
   'apps/mobile/.gitignore|/modules/*/android/.cxx': 'apps/mobile/modules/nearby-link/android/.cxx/a.o',
-  'apps/mobile/modules/nearby-link/ios/.gitignore|.build/': 'apps/mobile/modules/nearby-link/ios/.build/debug/a.o',
+  'apps/mobile/modules/nearby-link/ios/.gitignore|.build/': 'apps/mobile/modules/nearby-link/ios/.build/a.o',
   'apps/mobile/modules/nearby-link/ios/.gitignore|.swiftpm/': 'apps/mobile/modules/nearby-link/ios/.swiftpm/config',
   'apps/mobile/modules/nearby-link/ios/.gitignore|Package.resolved': 'apps/mobile/modules/nearby-link/ios/Package.resolved',
   'e2e/.gitignore|results/': 'e2e/results/run-1/video.webm',
