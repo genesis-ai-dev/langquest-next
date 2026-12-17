@@ -147,7 +147,9 @@ These keep the suite fast enough to run and stable enough to trust.
   the clock is the point (a note stamped about 5 s into playback), the window
   is wide enough for a slow runner and a comment says so. A setup step that
   uploads a file (`e2e/ui/blob-upload.ts`) retries a transient 5xx; an
-  assertion never retries.
+  assertion never retries. On the phones, a shared input step may type again
+  what the screen shows it lost, twice at most, and checks nothing again
+  (the phone flows' item below).
 - **One test, one role.** A spec that names several roles becomes one test
   per role, titled `ID role`, so each stays under about a minute, failures
   isolate, and files shard. The default timeout (`ui.config.ts`) is the
@@ -224,7 +226,17 @@ These keep the suite fast enough to run and stable enough to trust.
   fixed wait, with its reason on the line, as decision 102 asks. The iPhone
   reaches its test server through a public tunnel, where a request can drop, so
   `common/sign-in.yaml` presses Sign In again, twice at most, when sign-in
-  says it is not connected.
+  says it is not connected. On the iPhone, Maestro types without checking
+  that the field took the cursor, so a lost tap leaves a field empty with no
+  error: Sign In then stays off, and `common/sign-in-retype.yaml` types again,
+  twice at most, before the flow presses it (LAN-494). A tap on a field that
+  holds text puts the cursor where it lands, and `eraseText` takes only what
+  is before the cursor, so the name is typed again only when its field does
+  not show it. A shared input step types again only this way (decision 102,
+  amended 2026-12-17): at most twice, and only when the screen shows the
+  typing was lost (the field does not hold the text, or the button that
+  needs it stays off). It never runs a check, a wait for a result or a flow
+  again, so a slow or wrong app still fails.
 
 ## What runs where
 

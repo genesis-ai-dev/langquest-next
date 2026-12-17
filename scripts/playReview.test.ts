@@ -1,7 +1,7 @@
 import { generateKeyPairSync, verify } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { NO_KEY, PACKAGE, assertion, livePlayVersion, newestRelease, nextPlayStep, playKey, run } from './play-review.mjs';
+import { NO_KEY, PACKAGE, assertion, livePlayVersion, newestRelease, nextPlayStep, playKey, run, stepOutput } from './play-review.mjs';
 import { EAS_KEYS, destinations } from './secrets.mjs';
 
 /**
@@ -204,6 +204,22 @@ describe('the workflows', () => {
   it('tries every hour, with the production key', () => {
     const hourly = read('apps/mobile/.eas/workflows/app-store-review.yml');
     expect(hourly).toMatch(/review_android:\n\s*name: [^\n]*\n\s*environment: production[\s\S]*node scripts\/play-review\.mjs/);
+  });
+
+  it('says in the hourly job\'s output what each run did, for the ops dashboard, and keeps a failed run failed (LAN-421)', async () => {
+    const hourly = read('apps/mobile/.eas/workflows/app-store-review.yml');
+    const android = hourly.slice(hourly.indexOf('\n  review_android:\n'));
+    expect(android).toMatch(/review_android:[\s\S]*?outputs:\s*\n\s*action: \$\{\{ steps\.review\.outputs\.action \}\}[\s\S]*?- id: review\b/);
+    expect(android).toContain('node scripts/play-review.mjs --action-file /tmp/play-action || code=$?');
+    expect(android).toContain('set-output action "$(cat /tmp/play-action 2>/dev/null || echo failed)"');
+    expect(android).toMatch(/set-output action [^\n]*\n\s*exit \$code/);
+    // A missing key also waits, but nothing ever sends the build then: the word says so.
+    expect(stepOutput(await run({ env: {}, log: () => {} }))).toBe('no-key');
+    const waits = await step({ production: [public48, review50], internal: [internal51] }, '2026.1030.1319');
+    expect(stepOutput(waits.result)).toBe('wait');
+    const sends = await step({ production: [public48, review50], internal: [internal51] }, '2026.1103.2251');
+    expect(stepOutput(sends.result)).toBe('promote');
+    expect(stepOutput({ action: 'none', why: 'no build is in internal testing' })).toBe('none');
   });
 
   // Play keeps one edit open at a time and opening one deletes the one before it, so two runs

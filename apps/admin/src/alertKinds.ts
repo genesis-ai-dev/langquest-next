@@ -65,7 +65,7 @@ export const KINDS = {
   'job-failures': { part: 'jobs', title: 'A server job fails often', recheck: JOB_WINDOW },
   'job-partial': { part: 'jobs', title: 'A server job does only part of its work', recheck: JOB_WINDOW },
   'push-delivery-low': { part: 'jobs', title: 'Push delivery sends few of its notifications', recheck: JOB_WINDOW },
-  'job-unreachable': { part: 'container', title: 'Could not ask a job how it is', recheck: LIVE },
+  'job-unreachable': { part: 'container', title: 'Could not ask a job how it is', recheck: LIVE, unread: true },
   'job-over-limit': { part: 'container', title: 'A server job ran past its time limit', recheck: LIVE },
   'pg-cron-failed': { part: 'cron', title: 'A database job failed', recheck: DAY },
   'push-waiting': { part: 'push', title: 'Notifications wait to be pushed', recheck: { everyMin: 5 } },
@@ -159,6 +159,9 @@ export const KINDS = {
 
   // ---- Storage and capacity ----
   'backup-old': { part: 'storage', title: 'The database backup is old', recheck: LIVE },
+  // The page could not ask Supabase for the backups: a line on the page, as for a project it could not read, with no
+  // Linear issue (one failed call is not a LangQuest problem, LAN-332), but never silent, as it was (LAN-444).
+  'backup-unread': { part: 'storage', title: 'Could not read the database backups', recheck: LIVE, unread: true },
   'r2-missing': { part: 'storage', title: 'Recordings missing from R2', recheck: { daily: ['04:35'], takesMin: 120 } },
   'r2-repaired': { part: 'storage', title: 'Recordings saved under the wrong file type', recheck: { daily: ['04:35'], takesMin: 120 } },
   'files-lost': { part: 'storage', title: 'Phones lost files behind the app\'s back', recheck: { windowH: 336, phones: true } },

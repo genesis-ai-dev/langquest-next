@@ -5,6 +5,7 @@ import { alertId, intervalMinutes, KINDS, lineIssues, settleMinutes, watchKeyOf,
 import { page } from '../src/page';
 import { FIX_LOGIC } from '../src/pageFixes';
 import { GROUPS } from '../src/pageOps';
+import { containerAlerts } from '../src/sources/container';
 import { fixesSection, fixPrs, FIX_DAYS, namedIssues } from '../src/sources/fixes';
 
 // Each line of the ops dashboard, its Linear issue, its fix and when it
@@ -248,7 +249,26 @@ describe('the lines the watch hands to Claude', () => {
     ]);
     expect(out.map((l) => l.key)).toEqual(['ops:supabase-services-down:Main project']);
     // The page reads the same flag: such a line has no Linear issue and no fix to wait for.
-    expect(Object.entries(KINDS).filter(([, k]) => 'unread' in k).map(([key]) => key).sort()).toEqual(['supabase-unreadable', 'unreadable']);
+    expect(Object.entries(KINDS).filter(([, k]) => 'unread' in k).map(([key]) => key).sort()).toEqual(['backup-unread', 'job-unreachable', 'supabase-unreadable', 'unreadable']);
+  });
+
+  it('shows a backup check that failed on the page, as a part it could not read, with no Linear issue (LAN-444)', () => {
+    expect(watchLines([item('backup-unread', { level: 'watch', section: 'storage', watchKey: watchKeyOf({ key: 'backup-unread' }) })])).toEqual([]);
+    expect(KINDS['backup-unread']).toMatchObject({ part: 'storage', unread: true });
+  });
+
+  it('hands over no line that says a job\'s object could not be asked how it is: that is Could not read too', () => {
+    const lines = containerAlerts([
+      { key: 'a', job: 'fold_canary', running: false, startedAt: null, timeLimitMs: 60_000, all: false, error: 'timed out' },
+      { key: 'b', job: 'blob_reconcile', running: true, startedAt: '2026-11-17T00:00:00Z', timeLimitMs: 60_000, all: false }
+    ], Date.parse('2026-11-17T01:00:00Z'));
+    expect(lines.map((l) => l.key)).toEqual(['job-unreachable', 'job-over-limit']);
+    const out = watchLines(lines.map((l) => ({ ...l, section: 'container', watchKey: watchKeyOf(l) })));
+    expect(out.map((l) => l.key)).toEqual(['ops:job-over-limit:blob_reconcile']);
+    // Every kind marked unread stays out, whatever its part.
+    for (const [key, kind] of Object.entries(KINDS as Record<string, AlertKind>)) {
+      if (kind.unread) expect(watchLines([item(key, { watchKey: watchKeyOf({ key, subject: 'x' }) })]), key).toEqual([]);
+    }
   });
 
   it('says for each line when its check can no longer find a problem a fix or a close took away: never before the page says it clears', () => {

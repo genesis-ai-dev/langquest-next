@@ -73,5 +73,25 @@ describe('delivering diagnostics', () => {
     env.appState[0]!('background');
     await diagnostics.settle();
     expect(await diagnostics.pendingCount()).toBe(before + 1);
+    env.appState[0]!('active');
+  });
+
+  it('the recorder hears while the app is in the background, so a sync then does not read as slow', () => {
+    // Why (LAN-322): a browser froze a hidden tab mid-sync, and the sync's record read as minutes of the app's own work.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      closeTalliesWhenHidden();
+      const since = Date.now();
+      vi.setSystemTime(since + 1_000);
+      env.appState[0]!('background');
+      vi.setSystemTime(since + 61_000);
+      env.appState[0]!('inactive');
+      vi.setSystemTime(since + 91_000);
+      env.appState[0]!('active');
+      vi.setSystemTime(since + 100_000);
+      expect(diagnostics.awayMs(since)).toBe(90_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

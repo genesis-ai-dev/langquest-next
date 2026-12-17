@@ -448,7 +448,7 @@ interface Integrations {
 /** The app Worker's request tally over a day (apps/web/worker/requestTally.ts), summed by diag.totals. */
 const TOTALS_SQL = `select coalesce(diag.totals(array_agg(n)), '{}'::jsonb) as v from diag.job_runs where job = $1 and started_at > now() - interval '1 day'`;
 
-const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'jobs', 'bible', 'bible_brain', 'ops', 'other'] as const;
+const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'jobs', 'bible', 'bible_brain', 'reads', 'ops', 'other'] as const;
 
 interface RouteRow { route: string; requests: number; s4xx: number; s5xx: number; s429: number; lt100ms: number; lt1s: number; lt10s: number; over10s: number }
 
@@ -473,8 +473,9 @@ export function routeRows(totals: Record<string, number>): RouteRow[] {
  * `bible_brain`, a Bible request that waited on Bible Brain, an outside service: 1.3 to 2.3 s for a Bible list
  * or a Bible's details not yet in our cache, 0.17 to 0.32 s from it (2026-12-12 and 2026-12-15). `bible`, the answers from our
  * cache, still warns when slow (LAN-382).
+ * `reads`, the agent team's read gate: a log read waits on the provider it asks, up to 20 s (LAN-327).
  */
-const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list', 'jobs', 'bible_brain']);
+const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list', 'jobs', 'bible_brain', 'reads']);
 
 export function workerAlerts(rows: RouteRow[]): Alert[] {
   const out: Alert[] = [];

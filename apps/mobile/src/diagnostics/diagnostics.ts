@@ -28,7 +28,12 @@ const lazyStore: DiagStore = {
   diagCount: async () => (await getDiagStore()).diagCount()
 };
 
-export const diagnostics = new Diagnostics({ store: lazyStore, newId: () => Crypto.randomUUID() });
+export const diagnostics = new Diagnostics({
+  store: lazyStore,
+  newId: () => Crypto.randomUUID(),
+  // Each record names the update it was made on: a crash goes out on the next launch, maybe on another update (LAN-425).
+  updateId: () => (Platform.OS === 'web' ? undefined : Updates.updateId)
+});
 
 // The person's choice outlives a restart. Until it is read nothing is sent
 // (flush waits for it), and anything recorded in that moment is dropped if
@@ -187,12 +192,21 @@ let closing = false;
  * app leaves the screen, so a phone the system then kills still has them in
  * its queue for the next delivery: a tally lives in memory until it closes
  * (docs/diagnostics.md). On the web, when the page is hidden or put away.
+ * Also tells the recorder while the app is in the background (on the web, a
+ * hidden tab), which a browser may slow or freeze for minutes, so a sync
+ * that spans it does not read as slow (LAN-322).
  * Once, at start (shell/wiring.ts).
  */
 export function closeTalliesWhenHidden(): void {
   if (closing) return;
   closing = true;
-  AppState.addEventListener('change', (state) => { if (state === 'background' || state === 'inactive') diagnostics.closeTallies(); });
+  // A tab opened behind another starts hidden.
+  if (AppState.currentState === 'background') diagnostics.away(true);
+  AppState.addEventListener('change', (state) => {
+    if (state === 'background' || state === 'inactive') diagnostics.closeTallies();
+    if (state === 'background') diagnostics.away(true);
+    else if (state === 'active') diagnostics.away(false);
+  });
   if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('pagehide', () => diagnostics.closeTallies());
 }
 

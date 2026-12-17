@@ -389,6 +389,21 @@ export function fixRecord(issue, { decision, reason = null, why = null, pr = nul
 }
 
 /**
+ * The pull requests of this repository that an issue's links in Linear name, as numbers, newest first, without
+ * `skip` (the branch's own closed draft fix). Another pull request can fix an issue: on 2026-12-17 the manager proved
+ * LAN-387's fix, merged as PR 975 while its draft fix (PR 942) was closed, and the card stayed "not proven".
+ */
+export function linkedPulls(urls, skip = null) {
+  const re = new RegExp(`^https://github\\.com/${REPO.replace('/', '\\/')}/pull/(\\d+)(?:[/?#].*)?$`);
+  const out = new Set();
+  for (const u of urls ?? []) {
+    const n = Number(re.exec(String(u ?? '').trim())?.[1]);
+    if (n > 0 && n !== skip) out.add(n);
+  }
+  return [...out].sort((a, b) => b - a);
+}
+
+/**
  * The record of an answer that proved the cause or the fix and changed nothing: the draft fix that waits (`open`),
  * or the fix a person already merged (`merged`), with the manager's new card, so the card says what it proved.
  * Before, such an answer reached only the note: on 2026-12-16 the manager proved LAN-414's merged fix, and its

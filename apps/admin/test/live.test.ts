@@ -207,6 +207,19 @@ describe('a report card talks with Claude in place', () => {
     draw.data(null);
   });
 
+  it('draws what the person sent, and the watch wrote of it, as text (LAN-503)', () => {
+    const tag = (field: string) => `'"><x-${field}>`;
+    const sent: Row = { ...report, title: null, says: tag('says'), screen: tag('screen'), os: tag('os'), problem: tag('problem'), known: tag('known'), solution: tag('solution'), note: tag('note') };
+    const html = draw.userReportsHtml({ reports: [
+      { ...sent, id: 'r1' },
+      { ...sent, id: 'r2', issue: null, verdict: 'noise' },
+      { ...sent, id: 'r3', closedAt: '2026-12-06T00:00:00Z', state: 'Canceled' },
+      { ...sent, id: 'r4', title: tag('title'), says: `${tag('says.first')}\n${tag('says.rest')}` }
+    ], test: 0 });
+    expect(html.match(/<x-[^>]*>/g) ?? []).toEqual([]);
+    for (const f of ['says', 'screen', 'os', 'problem', 'known', 'solution', 'note', 'title', 'says.rest']) expect(html).toContain(`&#60;x-${f}&#62;`);
+  });
+
   it('shows only what the person sent on a report with no issue', () => {
     const html = draw.userReportsHtml({ reports: [{ ...report, issue: null, verdict: 'noise', kind: 'bug' }], test: 0 });
     expect(html).toContain('<span class="cap">Sent</span>');
