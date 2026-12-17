@@ -99,6 +99,8 @@ describe('delivering diagnostics', () => {
     // Why (LAN-439): a phone slept 48 minutes during one upload, and the tally said one upload took 48 minutes.
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
+      // An hour on: the recorder is the app's one, and the spell the test above left lies ahead of the real clock.
+      vi.setSystemTime(Date.now() + 3_600_000);
       closeTalliesWhenHidden();
       const transfer = (failure: boolean) => timedTransfer('up', { orgId: 'o', streamId: 'p' }, async () => {
         vi.setSystemTime(Date.now() + 2_000);
