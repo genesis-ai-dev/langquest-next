@@ -254,7 +254,16 @@ const cases = (): Case[] => [
     ] },
     { title: t('nightly.none.title'), run: null }
   ] }],
-  ['claudeplan', { run: { url: t('claudeplan.run.url'), at: AT } }]
+  ['claudeplan', { run: { url: t('claudeplan.run.url'), at: AT } }],
+  ['timings', {
+    jobs: { total: 4, waiting: 1, running: 1, finished: 1, failed: 2 }, bibles: 3, languages: 2, languagesDone: 1,
+    chapters: { passed: 10, failed: 1 }, remaining: 40, perHour: 2, lastHour: 0, lastSavedAt: AT,
+    days: [{ day: t('timings.days.day'), n: 5 }], reviews: { good: 1, close: 1, off: 1 },
+    failedJobs: [
+      { bibleId: 'ENGESV', bibleName: t('timings.failedJobs.bibleName'), language: t('timings.failedJobs.language'), fileset: t('timings.failedJobs.fileset'), books: 2, error: t('timings.failedJobs.error'), at: AT },
+      { bibleId: t('timings.failedJobs.bibleId.noname'), bibleName: null, language: 'eng', fileset: 'ENGESVN1DA', books: 1, error: 'timeout', at: null }
+    ]
+  }]
 ];
 
 describe('every part of the dashboard draws what came from outside as text (LAN-503)', () => {
