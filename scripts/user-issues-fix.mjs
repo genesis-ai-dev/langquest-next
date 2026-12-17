@@ -27,7 +27,7 @@ export const FIX_MAX = 3;
  * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
  * scripts/userIssues.test.ts holds every copied file to it.
  */
-export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules)\.(mjs|d\.mts)$/;
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan)\.(mjs|d\.mts)$/;
 /**
  * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
  * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
@@ -386,6 +386,21 @@ export function fixRecord(issue, { decision, reason = null, why = null, pr = nul
     // The manager's card replaces the watch's first words on the dashboard (cardOf); a run with none keeps them.
     ...(fix.card && !fix.ended ? { card: fix.card } : {})
   };
+}
+
+/**
+ * The record of an answer that proved the cause or the fix and changed nothing: the draft fix that waits (`open`),
+ * or the fix a person already merged (`merged`), with the manager's new card, so the card says what it proved.
+ * Before, such an answer reached only the note: on 2026-12-16 the manager proved LAN-414's merged fix, and its
+ * card still said "not proven". Null when the answer proved nothing (the card stays as it was).
+ */
+export function provedRecord(issue, { open = null, merged = null }, fix = {}, plan = {}, vet = null, pictures = null) {
+  const card = fix?.card;
+  if (fix?.ended || !card || !(card.causeProof || card.proven)) return null;
+  if (merged) return fixRecord(issue, { decision: 'merge', why: `The fix is on main: pull request ${merged} merged.`, pr: merged }, fix, plan, vet, pictures);
+  if (!open) return null;
+  const reason = ['decision', 'not_a_bug'].includes(fix.verdict) ? fix.verdict : 'review';
+  return fixRecord(issue, { decision: 'waits', reason, why: 'The draft fix did not change. It waits for a developer to read it.', pr: open }, fix, plan, vet, pictures);
 }
 
 /**
