@@ -1,6 +1,6 @@
 # Claude's agent teams read everything the read-only keys reach, except personal data
 
-Date: 2026-11-24 · By: Caleb Koster · Status: accepted
+Date: 2026-11-24 · By: Caleb Koster · Status: partly superseded by 2026-12-16-claude-reads-no-work-of-people
 
 Reason: Caleb asked (2026-11-24) what else the agents need to find the root
 cause of a problem, besides the production database and the Cloudflare

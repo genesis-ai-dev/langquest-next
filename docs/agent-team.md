@@ -162,6 +162,13 @@ it" in the box on the issue's card. The manager then says `approved` and
 changes nothing; the script checks both, and the draft pull request merges
 when its checks pass.
 
+An instruction can ask only for proof: "prove the cause and the fix". When
+the manager proves either and changes nothing, its card (with `causeProof`
+and `proven`) still goes to the issue's record, with the draft fix that
+waits, or with the pull request a person already merged (`provedRecord` in
+`scripts/user-issues-fix.mjs`). Before 2026-12-16 such a proof reached only
+the answer, and the card still said "not proven".
+
 An instruction can also change the issue in Linear: its status, priority
 or title, a comment, or the issue it duplicates. The manager decides from
 what the admin means, with no list of words, and writes the changes in
@@ -440,10 +447,14 @@ flowchart LR
 6. The issue's card says what Claude does next and when, never only "not
    proven". A Linear comment says the same.
 7. Each hand-back counts one try, and the issue waits at least 2 hours
-   before the next, also when the run's job failed and wrote no plan. After
-   `PLAN_TRIES` (10) tries the issue waits 24 hours between tries, and the
-   watch never stops handing it back while it is open. A record with a fix,
-   a decision or no plan removes the plan.
+   before the next, also when the run's job failed and wrote no plan. A try
+   an admin's instruction started does not count. After `PLAN_TRIES` (3)
+   tries the timer stops (`next_at` is `infinity`): only a new fact starts
+   the next try, one at a time: the failure comes back (the order's `back`),
+   a merge check finds that a merge did not fix it ("still" or "not"), or an
+   admin sends an instruction. The card says "Claude stopped after 3 tries",
+   what Claude found and what it needs (docs/decisions/2026-12-17-prove-once-before-the-merge.md).
+   A record with a fix, a decision or no plan removes the plan.
 8. A manager whose run ended before it wrote `fix.json` gave no verdict.
    The card says so (never "did not prove the cause"), and the watch runs
    the manager again. The job log's step "How the manager's run ended"
@@ -776,6 +787,35 @@ an id) is refused, with the same check as the patch's.
 `.github/workflows/agent-sandbox.yml` builds the same machine on each pull
 request that changes it and checks every wall from inside, then runs one
 real session.
+
+## The tokens each agent uses
+
+Every Claude session of the agents leaves one annotation titled
+"Claude usage" on its GitHub job (scripts/claude-usage.mjs,
+docs/decisions/2026-12-16-each-claude-run-notes-its-tokens.md): the agent
+(`fix team`, `merge proofs`, `watch`, `strategist`, `research team`,
+`card answers`, `fix reviewer`, `tutorial review`, `release copies`,
+`phone tests`, `plan reading`, and each manager's `web researcher`), its
+task (a LAN id, the items a proof took, a pull request), and Claude Code's
+own count: input, output, cache read and cache write tokens per model, the
+list price, the turns, and the plan's share of the week at the session's
+first and last answer. `exact: false` marks a session that was cut off
+before its last line: its count is the sum of its answers. Nothing Claude
+or a person wrote goes in it.
+
+`npm run claude-usage -- report --since 2026-12-16T00:00:00Z --out usage.json`
+gathers the notes of every Claude workflow's jobs, with the plan's hourly
+readings, and prints each agent's sum. A job from before the notes has no
+count: the report says so, and gives only its times. The tutorial films'
+frame check counts its tokens in the job summary of tutorials.yml.
+
+Each hour `.github/workflows/claude-sessions.yml` copies the last 3 hours'
+notes into `ops.claude_sessions` through the Worker's `/api/claude-sessions`
+(scripts/claude-sessions.mjs; run it by hand with a `since` time to read
+further back). Each user issue's card then shows the agents in lanes, with
+the tokens of each step: the Steps section's "Show the agent lanes and
+tokens" (apps/admin/src/pageFlow.ts,
+docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
 
 ## What it needs
 

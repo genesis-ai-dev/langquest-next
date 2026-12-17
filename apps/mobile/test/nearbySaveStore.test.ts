@@ -239,3 +239,69 @@ describe('a save hears its teammate for as long as the room does', () => {
     expect(store.nearbySaveState().save?.phase).toBe('waiting');
   });
 });
+
+// Carl's test of 2026-12-16, an iPhone saving from an Android: their sessions were over Bluetooth, which moves no files, and
+// only the iPhone's tap on Share recordings brings a faster link. The save waited, said the Android's phone "did not have
+// all of" the book, and the sheet never learned the sizes. Why: the person's tap on Download is that tap, so the save starts
+// the full-speed share with its teammate, as the card would; where the teammate's tap is needed, the sheet says so.
+describe('a save whose files wait for a faster link', () => {
+  let store: Store;
+  let share: typeof import('../src/nearby/shareRun');
+  let cards: typeof import('../src/nearby/nearbyCards');
+  const heard = (e: NearbyRoomEvent) => store.nearbySaveHeard(e, names, open, 'o1', 'L1');
+  const start = () => store.nearbySaveStart({
+    orgId: 'o1', languageId: 'L1', holder: { key: 'sam', tag: 't-sam', profileId: 'p-sam' }, what: 'Matthew', unitIds: ['MAT.1'], added: ['MAT.1']
+  });
+  const waitingFor = (tap: 'here' | 'there' | 'either') => {
+    const r = report({});
+    r.files.waiting = { mine: 0, theirs: 3, tap };
+    return r;
+  };
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    vi.resetModules();
+    store = await import('../src/nearby/nearbySave.native');
+    share = await import('../src/nearby/shareRun');
+    cards = await import('../src/nearby/nearbyCards');
+    await store.nearbySaveRoomStarted(room, open, 'o1', 'L1');
+    await heard({ t: 'teammates', seen: [{ tag: 't-sam', key: 'sam', older: false }] });
+  });
+
+  afterEach(() => {
+    store.nearbySaveRoomStopped();
+    share.endShareRun();
+    vi.useRealTimers();
+  });
+
+  it('a session that left its files for this phone\'s tap starts the full-speed share with that teammate, once, and the save waits', async () => {
+    start();
+    store.nearbyLibraryNeedsAre(new Map(), new Set(['MAT.1']));
+    await heard({ t: 'session', tag: 't-sam', role: 'r' });
+    expect(share.shareRunNow()).toBeNull();
+    await heard({ t: 'ended', tag: 't-sam', report: waitingFor('here') });
+    expect(store.nearbySaveState().save).toMatchObject({ phase: 'waiting', tap: 'here', shared: true });
+    expect(share.shareRunNow()).toMatchObject({ card: 'recordings', keys: ['sam'] });
+    // Ended, and the next session still left them: no second share.
+    share.endShareRun();
+    await heard({ t: 'ended', tag: 't-sam', report: waitingFor('here') });
+    expect(share.shareRunNow()).toBeNull();
+    expect(store.nearbySaveState().save?.phase).toBe('waiting');
+  });
+
+  it('tapped where a session already left files for this phone\'s tap, the share starts at once', () => {
+    cards.cardsSessionEnded(waitingFor('either'));
+    start();
+    expect(share.shareRunNow()).toMatchObject({ card: 'recordings', keys: ['sam'] });
+    expect(store.nearbySaveState().save).toMatchObject({ tap: 'here', shared: true });
+  });
+
+  it('where the teammate\'s tap is needed, no share starts here, and the save waits for it', async () => {
+    start();
+    await heard({ t: 'ended', tag: 't-sam', report: waitingFor('there') });
+    expect(share.shareRunNow()).toBeNull();
+    expect(store.nearbySaveState().save).toMatchObject({ phase: 'waiting', tap: 'there' });
+    expect(store.nearbySaveState().save).not.toHaveProperty('shared');
+  });
+});

@@ -1,4 +1,5 @@
 import { headers, reply, serviceClient, signInAs } from '../_shared/session.ts';
+import { jsonUpTo } from '../_shared/requestBody.ts';
 
 /**
  * Sign in with a LangQuest v2 account (docs/v2-import.md section 3). The
@@ -31,7 +32,7 @@ Deno.serve(async (request) => {
   if (!v2Url || !v2Key) return reply({ error: 'Signing in with a LangQuest account is not set up here.', code: 'v2_not_set_up' }, 503);
 
   let email: unknown, password: unknown;
-  try { ({ email, password } = await request.json()); } catch { return reply({ error: 'Invalid request' }, 400); }
+  try { ({ email, password } = await jsonUpTo(request)); } catch { return reply({ error: 'Invalid request' }, 400); }
   if (typeof email !== 'string' || !EMAIL.test(email.trim()) || typeof password !== 'string' || password.length < 1 || password.length > 200) {
     return reply(WRONG, 400);
   }

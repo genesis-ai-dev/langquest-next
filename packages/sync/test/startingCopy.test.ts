@@ -384,8 +384,8 @@ describe.each([['memory', () => new MemoryStore() as EventStore], ['SQLite', sql
     }
 
     /** A newcomer that took the newer copy and filled part of it before the link dropped. */
-    async function partFilled(server: FakeServer, from: SyncClient) {
-      const n = phone(server, 'dN', 'new-1', { online: () => false });
+    async function partFilled(server: FakeServer, from: SyncClient, store?: EventStore) {
+      const n = phone(server, 'dN', 'new-1', { online: () => false, ...(store ? { store } : {}) });
       await n.client.load();
       await n.client.adoptStartingCopy((await from.startingCopy())!);
       const sender = new StartingCopySender({ language: from }, 'p1');
@@ -505,6 +505,31 @@ describe.each([['memory', () => new MemoryStore() as EventStore], ['SQLite', sql
       const taken = await takeStartingCopy(asker(new StartingCopySender({ language: same.client }, 'p1')), targetOf(n.client));
       expect(taken.whole).toBe(true);
       expect(comparable(await whole(n.client, n.store))).toEqual(comparable(await whole(newer.client, newer.store)));
+    });
+
+    it('a drop that failed to write leaves the copy still to fill, and the next meeting drops it and takes the whole copy', async () => {
+      // Why: memory forgot the fill before the write that drops the copy. When that write failed (a full disk), the
+      // phone said its part-filled copy needed nothing more and was whole to give, until the language was opened again.
+      const { server, older, newer, olderSeq } = await twoCheckpoints();
+      let failNext = false;
+      const store = new Proxy(makeStore(), { get: (t, k) => {
+        const v = (t as unknown as Record<string | symbol, unknown>)[k];
+        if (k !== 'commit') return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+        return async (batch: Parameters<EventStore['commit']>[0]) => {
+          if (failNext && batch.cursor?.seq === 0 && batch.kept?.clear) { failNext = false; throw new Error('database or disk is full'); }
+          return t.commit(batch);
+        };
+      } });
+      const n = await partFilled(server, newer.client, store);
+      const sender = new StartingCopySender({ language: older.client }, 'p1');
+      failNext = true;
+      await expect(takeStartingCopy(asker(sender), targetOf(n.client))).rejects.toThrow('database or disk is full');
+      expect(await n.client.copyNeed()).toBe('filling');
+      expect(await n.client.canGiveCopy()).toMatchObject({ ok: false, why: 'filling' });
+      const taken = await takeStartingCopy(asker(sender), targetOf(n.client));
+      expect(taken.whole).toBe(true);
+      expect(await n.store.meta('startingCopy:org1/p1')).toBe(String(olderSeq));
+      expect(comparable(await whole(n.client, n.store))).toEqual(comparable(await whole(older.client, older.store)));
     });
 
     it('with no way to drop the copy, a teammate at another checkpoint refuses it, and nothing of it is filled in', async () => {

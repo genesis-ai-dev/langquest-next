@@ -104,7 +104,7 @@ export function VersionsPage(props: {
             <ItemCard ctx={ctx} hashes={d.cardHashes} title={name}
               {...(pick ? { onOpen: () => props.go('workspace', { draftId: d.rootTakeId }), openHelp: t('passage.versions.editDraftHelp') } : {})}
               lines={[from && from !== p.latest?.n ? t('passage.versions.lengthFrom', { length: length(d.cardHashes), version: versionTitle(from) }) : length(d.cardHashes), saved(d.hlc)]}
-              trailing={<IconBtn name="trash" label={t('passage.versions.delete', { name })} help={t('passage.versions.deleteHelp')} bg="transparent" color={C.muted} size={44}
+              action={<IconBtn name="trash" label={t('passage.versions.delete', { name })} help={t('passage.versions.deleteHelp')} bg="transparent" color={C.muted} size={44}
                 onPress={() => setAsking({ name, sub: length(d.cardHashes), go: () => remove(d, name) })} />}>
               {props.canRecord ? <SmallBtn label={t('common.edit')} icon="edit" help={t('passage.versions.editDraftHelp')} onPress={() => props.go('workspace', { draftId: d.rootTakeId })} /> : null}
               {props.canRecord ? <DraftDone ctx={ctx} hashes={d.cardHashes} unchanged={unchanged} onPress={() => props.go('workspace', { draftId: d.rootTakeId, publish: '1' })} /> : null}
@@ -165,7 +165,14 @@ function VersionCard(props: {
 
 /** One draft or version: play it, its name and what it holds, then its buttons. */
 export function ItemCard(props: {
-  ctx: Ctx; hashes: string[]; title: string; lines: string[]; badge?: string | undefined; trailing?: ReactNode;
+  ctx: Ctx; hashes: string[]; title: string; lines: string[]; badge?: string | undefined;
+  /** Drawn at the end of the name, inside the open button when the card opens: a mark such as the way in, never a button. */
+  trailing?: ReactNode;
+  /**
+   * A button at the end of the name (a draft's delete): beside the open button, not inside it, so a screen
+   * reader reaches it rather than reading it as part of Open (LAN-496).
+   */
+  action?: ReactNode;
   onOpen?: () => void; openHelp?: string; children?: ReactNode;
 }) {
   const clip = useClip(props.ctx.language, props.hashes);
@@ -204,6 +211,7 @@ export function ItemCard(props: {
             {props.trailing}
           </>
         )}
+        {props.action}
       </View>
       {props.children ? <View style={styles.actions}>{props.children}</View> : null}
       {clip.error ? <Text style={txt.error}>{clip.error}</Text> : null}
