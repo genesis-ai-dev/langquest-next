@@ -126,3 +126,13 @@ Considered: phones keeping FIA's 480p files (12 MB a minute, four times
 ours); copies made on the developer's Mac (a step a person must remember);
 Cloudflare's media transformations (a setting outside the repository, paid
 past a free amount).
+
+Amended (2026-12-14, Caleb Koster): Biblica's Key Terms (Biblica Study Notes
+Key Terms, Biblica, CC BY-SA 4.0; 551 short meanings in 12 languages, 335 in
+Dutch) come in through `aquifer-dict` but as a key-word list (`material@1` of
+kind `key_terms`, `bkt.<language>`, decision 172), not a dictionary, as this
+decision said a small list should: each term is a word, its first sentence
+the short meaning and the article its meaning, by Biblica's id. Biblica
+links no verses, so a passage shows a term when a Bible the team reads says
+it. A language with fewer than 50 terms (Tok Pisin 2, Simplified Chinese 1,
+Aquifer's catalog on 2026-12-14) gets no list until Aquifer adds more.

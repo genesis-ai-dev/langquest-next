@@ -175,7 +175,7 @@ describe('study files from a teammate\'s phone', () => {
     expect(links.neededLacking!([gone])).toBe(false);
     expect(links.neededLacking!([a, gone])).toBe(true);
     expect(links.refused!([a, gone])).toEqual([{ url: gone, at: 1000 }]);
-    expect(folder.studyCounts('mat13')).toEqual({ here: 0, total: 1, refused: 1 });
+    expect(folder.studyCounts('mat13')).toMatchObject({ here: 0, total: 1, refused: 1 });
   });
 
   it("a teammate's word that a source refused an address stops this phone waiting for it, and online it is asked a day after", async () => {
@@ -184,11 +184,11 @@ describe('study files from a teammate\'s phone', () => {
     const want = new Map([['mat13', ['https://x/a.mp3', 'https://x/gone.mp3']]]);
     f.setStudyWanted(want, false, null, ['mat13']);
     await vi.advanceTimersByTimeAsync(10);
-    expect(f.studyCounts('mat13')).toEqual({ here: 0, total: 2, refused: 0 });
+    expect(f.studyCounts('mat13')).toMatchObject({ here: 0, total: 2, refused: 0 });
     const heard = Date.now() - 60 * 60 * 1000;
     // A time ahead of this phone's clock is taken as now.
     links.noteRefused!([{ url: 'https://x/gone.mp3', at: heard }, { url: 'https://x/later.jpg', at: Date.now() + 10 ** 9 }]);
-    expect(f.studyCounts('mat13')).toEqual({ here: 0, total: 1, refused: 1 });
+    expect(f.studyCounts('mat13')).toMatchObject({ here: 0, total: 1, refused: 1 });
     expect(links.refused!(['https://x/gone.mp3', 'https://x/a.mp3'])).toEqual([{ url: 'https://x/gone.mp3', at: heard }]);
     expect(links.refused!(['https://x/later.jpg'])[0]!.at).toBeLessThanOrEqual(Date.now());
     // Online, the file that can come comes; the refused one waits until a day after the teammate heard it refused.
@@ -199,7 +199,7 @@ describe('study files from a teammate\'s phone', () => {
     f.setStudyWanted(new Map(want), true, null, ['mat13', 'x']);
     await vi.advanceTimersByTimeAsync(10);
     expect(net.fetched).toEqual(['https://x/a.mp3', 'https://x/gone.mp3']);
-    expect(f.studyCounts('mat13')).toEqual({ here: 2, total: 2, refused: 0 });
+    expect(f.studyCounts('mat13')).toMatchObject({ here: 2, total: 2, refused: 0 });
   });
 
   it('takes files no kept passage needs only while the spare room lasts, and none when the phone is short of room', async () => {

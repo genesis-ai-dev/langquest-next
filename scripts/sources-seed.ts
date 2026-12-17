@@ -33,7 +33,7 @@ const LIBRARY = fileURLToPath(new URL('../library/', import.meta.url));
 /** Each BSB chapter's MP3 hash, written by `npm run library:bsb-audio` (scripts/bsb-audio.ts). */
 export const BSB_AUDIO_HASHES = join(LIBRARY, 'bsb-audio.json');
 
-interface SourceSpec {
+export interface SourceSpec {
   bibleId: string;
   /** `langquest.source.<slug>`. */
   slug: string;
@@ -47,7 +47,7 @@ interface SourceSpec {
   gateway?: boolean;
 }
 
-const BIBLE_BRAIN_SOURCES: SourceSpec[] = [
+export const BIBLE_BRAIN_SOURCES: SourceSpec[] = [
   { bibleId: 'ENGESV', slug: 'esv', abbreviation: 'ESV', name: 'English Standard Version' },
   { bibleId: 'ENGKJV', slug: 'kjv', abbreviation: 'KJV', name: 'King James Version' },
   { bibleId: 'ENGWEB', slug: 'web', abbreviation: 'WEB', name: 'World English Bible' },
@@ -61,7 +61,7 @@ const BIBLE_BRAIN_SOURCES: SourceSpec[] = [
  * or has no text). The Russian Synodal text is numbered as the Russian
  * Protestant versification (Psalm 3 has 9 verses, Romans 16 has 24).
  */
-const GATEWAY_SOURCES: SourceSpec[] = [
+export const GATEWAY_SOURCES: SourceSpec[] = [
   { bibleId: 'FRNTLS', slug: 'frntls', gateway: true },
   { bibleId: 'PORBBS', slug: 'porbbs', gateway: true },
   { bibleId: 'HINOHC', slug: 'hinohc', gateway: true },
@@ -255,7 +255,7 @@ function bsbDocuments(text: ParsedText, eng: string, timings: Map<string, Timing
       }
       // Named by hash too when the MP3 was hashed (`library/bsb-audio.json`): a phone then checks what it downloads, and a
       // teammate's phone may pass the chapter on (2026-11-24-library-files-move-between-teammates-as-reference-files).
-      return { chapter, verses, audio: { url, ...(known ? { hash: known.sha256 } : {}), format: 'mp3' }, ...(timing ? { timing } : {}) };
+      return { chapter, verses, audio: { url, ...(known ? { hash: known.sha256, bytes: known.bytes } : {}), format: 'mp3' }, ...(timing ? { timing } : {}) };
     });
     books.push(withDeps({ format: 'sourceBook@1', book, chapters, deps: [] } satisfies SourceBookDoc));
   }

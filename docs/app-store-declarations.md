@@ -28,7 +28,7 @@ The words iOS shows in each prompt are `ios.infoPlist` in `apps/mobile/app.json`
 | `NSMicrophoneUsageDescription` | the first build | Recording passages. |
 | `NSBluetoothAlwaysUsageDescription` | phase 5 | Share nearby finds teammates' phones over Bluetooth while its screen is open, and, from phase 10, while LangQuest is open and offline; since 2026-11-29 only with the Share nearby switch on and only offline (`docs/nearby-sync-plan.md` 15.6, 15.15). Asked once, after a line saying why, on Share nearby or under the switch's row (`askPermission`); the quiet room never asks and runs only once it was allowed. |
 | `NSLocalNetworkUsageDescription` | phase 5 | Share nearby moves work over Wi-Fi to the teammate's phone. iOS asks at the first such connection; since 2026-12-08 the app asks ahead, when the person turns Share nearby on, by looking for its own one-time Bonjour service (`LocalNetwork.swift`; `docs/nearby-sync-plan.md` 15.24). |
-| `NSBonjourServices`: `_nlink._tcp` | phase 5 | Two iPhones meet over Apple's own direct Wi-Fi as a Bonjour service of this type, under a one-time name, only while a link comes up; since 2026-12-08 also for up to a minute when Share nearby is turned on, and five seconds as its room starts, to ask and read the Local Network answer (the listener refuses every connection). |
+| `NSBonjourServices`: `_nlink._tcp` | phase 5 | Two iPhones meet over Apple's own direct Wi-Fi as a Bonjour service of this type, under a one-time name, only while a link comes up; since 2026-12-08 also for up to a minute when Share nearby is turned on, and five seconds as its room starts, to ask and read the Local Network answer (the listener refuses every connection). Since 2026-12-11 that check looks over Apple's direct Wi-Fi as well as the Wi-Fi network the phone is on, and its service has the same kind of random name as a link's (`docs/nearby-sync-plan.md` 15.25). |
 
 No background modes: the radios run only while LangQuest is open and in
 front and the phone is offline, with the Share nearby switch on (since
@@ -78,6 +78,11 @@ merges:
 
 ## App Privacy
 
+The server keeps the caller's IP address for about an hour to limit password
+resets and v2 sign-ins (the privacy policy says so since 2026-12-12,
+LAN-433). It is never used to tell where someone is, so it is not Coarse
+Location, and App Privacy has no other type for it: no answer changes.
+
 Share nearby sends the team's work straight to teammates' phones, and a phone
 that reaches the internet uploads teammates' unsent work for them (delivery,
 phase 4), as the work the app already sends to our server. What phase 5 adds
@@ -125,6 +130,18 @@ declared. Apple counts it under **User Content → Other User Content**: check
 that App Privacy lists it (collected, linked to the user, used for App
 Functionality, not for tracking), as it does for reviews and notes, before the
 first iPhone build with it goes to review.
+
+Two more kinds of data were in the app before the privacy policy named them
+(LAN-431; the policy names them from 2026-12-12). An organization's admin who
+asks for a blue check types an email address at the organization's website
+(decisions.md 173): Apple counts it under **Contact Info → Email Address**,
+the type of the account's own email. Someone who asks to add a language the
+language list lacks types its name, its other names and where people speak it
+(docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md),
+which the public language list shows at once without who asked: Apple counts
+it under **User Content → Other User Content**, as for reviews and notes.
+Neither adds a type: check that App Privacy lists both types (collected,
+linked to the user, used for App Functionality, not for tracking).
 
 ## Encryption (export compliance)
 

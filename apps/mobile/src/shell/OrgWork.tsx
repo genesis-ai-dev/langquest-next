@@ -21,6 +21,7 @@ import { maySwitchPersona } from '../session/dev';
 import type { FirstContactView } from '../session/firstContactModel';
 import { ReadOnlyContext } from '../session/useReadOnly';
 import { useSourceOffline } from '../sources/useSourceOffline';
+import { useHelpsAhead } from '../helps/useHelpsAhead';
 import { StudyPrefetch } from '../study/StudyPrefetch';
 import { BookDownloadWatch } from '../sync/BookDownloadWatch';
 import { LostFilesAlert } from '../sync/lostFiles';
@@ -53,6 +54,7 @@ import { useActions } from './useActions';
 import { useAppLockSignOut } from './useAppLockSignOut';
 import { useDetails } from './useDetails';
 import { useInbox } from '../account/useInbox';
+import { useAppIconBadge } from '../notifications/useAppIconBadge';
 import { useIncoming } from './useIncoming';
 import { useNav } from './useNav';
 import { useNavActions } from './useNavActions';
@@ -132,6 +134,8 @@ export function OrgWork(props: Who & {
   useTranslatorReview(org, session);
   // Sources phones may keep follow the offline scope (docs/reference-material.md).
   useSourceOffline(language, org, session);
+  // Their notes, dictionaries and Bible Brain text too (helps/useHelpsAhead.ts, docs/offline-content-plan.md section 8).
+  useHelpsAhead(language, org, session);
 
   const { recent, remember } = useRecentPassages(props.actorId, props.orgId);
   const details = useDetails();
@@ -143,6 +147,8 @@ export function OrgWork(props: Who & {
     return people[id] ?? viewedNames[id] ?? t(lower ? 'shell.person.someoneInSentence' : 'shell.person.someone');
   }, [people, viewedNames, props.actorId]);
   const inbox = useInbox({ language, actorId: props.actorId, orgId: props.orgId, session, blocks, signedIn: props.serverSession });
+  // The bell's number on the app icon too (iPhone).
+  useAppIconBadge(inbox.unread);
 
   const { goFrom, go, openPassage, openTask } = useNavActions({ nav, session, toast, remember });
   useRouting({

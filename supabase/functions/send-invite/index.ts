@@ -62,6 +62,13 @@ Deno.serve(async (request) => {
     if (row.data.email_sent_at) return reply({ sent: true });
     // Play's pre-launch robot, as the store review account, invites addresses it makes up (LAN-354).
     if (sendsNoEmail(auth.user.id)) return reply({ sent: true });
+    // One person sends at most so many emails a day to addresses they type (LAN-459): the email service's one
+    // daily quota also carries Forgot password. Counted before the send, so a send that fails still counts.
+    where = 'email_send_take';
+    const allowance = await service.rpc('email_send_take', { p_actor: auth.user.id, p_kind: 'invite' });
+    if (allowance.error) throw allowance.error;
+    if (allowance.data !== 'ok') return reply({ error: 'You sent many invite emails today. Share the code or link, or try again tomorrow.', code: 'too_many' }, 429);
+    where = 'relay';
     const response = await fetch(relayUrl, {
       method: 'POST', signal: AbortSignal.timeout(25_000),
       headers: { Authorization: `Bearer ${relaySecret}`, 'Content-Type':'application/json' },

@@ -16,10 +16,11 @@ import { googlePlaySection } from './sources/googleplay';
 import { codeSection } from './sources/github';
 import { videosSection } from './sources/videos';
 import { fixesSection } from './sources/fixes';
-import { claudeRun, runAsk } from './sources/claudeRun';
+import { claudeRun, NOTE_STEPS_SQL, planOf, runAsk } from './sources/claudeRun';
 import { askedNumbers, PRS_MAX, prInfos } from './sources/prs';
 import { nightlySection } from './sources/nightly';
 import { roadmapSection } from './sources/roadmap';
+import { timingsSection } from './sources/timings';
 import { claudePlanSection } from './sources/claudePlan';
 import { supabaseSection } from './sources/supabase';
 import { containerSection } from './sources/container';
@@ -29,6 +30,8 @@ import { lineCount, reportOpen, RESOLVES_SQL } from './navCounts';
 import { OPS_IDS, SLOW_IDS, SLOW_MS } from './pageOps';
 import { releasesSection } from './sources/releases';
 import { timelineSection } from './sources/timeline';
+import { issueLineSection } from './sources/issueLine';
+import { ISSUE, issueFlowSection } from './sources/issueFlow';
 import { adoptionSection } from './sources/adoption';
 import { pipelineSection } from './sources/pipeline';
 import { capacitySection, storageSection } from './sources/storage';
@@ -83,7 +86,8 @@ const PROVIDERS: Record<string, (env: Env, keep?: Keep) => Promise<Section>> = {
   videos: (env, keep) => videosSection(env, fetch, () => fixes(env, false, keep)),
   nightly: (env) => nightlySection(env),
   claudeplan: (env) => claudePlanSection(env),
-  roadmap: (env) => roadmapSection(env)
+  roadmap: (env) => roadmapSection(env),
+  timings: (env) => timingsSection(env)
 };
 
 /** The sections read as diag_reader together (db.ts withDiag), with what each says when that connection fails. */
@@ -318,7 +322,12 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
     const ask = runAsk(url.searchParams);
     if ('error' in ask) return json(ask, 400);
     try {
-      return json(await claudeRun(env, ask));
+      // Claude's own steps for the message, from the database: the run's stages show without them when the read fails.
+      const [run, plan] = await Promise.all([
+        claudeRun(env, ask),
+        withDiag(diagConnection(env), (query) => query<unknown>(NOTE_STEPS_SQL, [ask.issue, new Date(ask.since).toISOString()])).then(planOf).catch(() => null)
+      ]);
+      return json({ ...run, plan });
     } catch (e) {
       return json({ error: errorText(e) }, 502);
     }
@@ -333,6 +342,14 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
   }
   // The line of merges on the Releases page (sources/timeline.ts): read when that page opens, and not for Needs attention, which it has no line for.
   if (section === 'timeline') return json(await memo('timeline', fresh, () => settle('timeline', () => timelineSection(env), 25_000), keep));
+  // Every step of each user issue, for the User issues page's timeline (sources/issueLine.ts): read when the timeline opens.
+  if (section === 'issueline') return json(await memo('issueline', fresh, () => settle('issueline', () => issueLineSection(env)), keep));
+  // One issue's flow through the agents, with each Claude session's tokens, for the lanes on its card (sources/issueFlow.ts): read when the lanes open.
+  if (section === 'flow') {
+    const issue = url.searchParams.get('issue') ?? '';
+    if (!ISSUE.test(issue)) return json({ error: 'issue: a Linear id such as LAN-12' }, 400);
+    return json(await memo('flow:' + issue, fresh, () => settle('flow', () => issueFlowSection(env, issue)), keep));
+  }
   const provider = PROVIDERS[section];
   if (provider) return json(await memo(section, fresh, () => settle(section, () => provider(env, keep)), keep));
   return json({ error: 'Not found' }, 404);

@@ -132,7 +132,7 @@ Expected rating: about Teen / 12+ with "Users Interact".
 | Delete some data without deleting the account | No. Account data is deleted with the account; an organization's work belongs to it, and requests about it go to its admins |
 
 Data types. **Shared: No for every type.** Our processors (Supabase,
-Expo, Cloudflare, and Anthropic and Linear for the watch for user issues,
+Expo, Cloudflare, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic and Linear for the watch for user issues,
 which read diagnostics and feedback, with its screenshots and pictures, to
 find, track and suggest fixes for problems for us; decisions.md 202) are service providers, not sharing in Play's terms.
 Work an organization chooses to list publicly or release under an open
@@ -160,6 +160,15 @@ already declared collected (the server gets it too). Whether a phone holds
 teammates' recordings (on unless it wears a cover; a row until 2026-11-30)
 changes how much it keeps, not who may read it, so it changes no answer. **Processed ephemerally: No** for every type.
 
+The server keeps the caller's IP address, with the time and the typed email
+(only its hash for a password reset), for about an hour, to limit password
+resets and v2 sign-ins (`public.password_reset_tries`,
+`v2_import.sign_in_failures`; the privacy policy says so since 2026-12-12,
+LAN-433). It is never used to tell where someone is, so Play counts it under
+no data type (an IP address is declared only as Approximate location when it
+is used for that), and the typed email falls under Email address, already
+declared. It changes no answer.
+
 | Category | Data type | Collected | Shared | Required or optional | Purposes |
 | --- | --- | --- | --- | --- | --- |
 | Personal info | Email address (an account's; and the work address at its website that an organization's admin types to ask for a blue check, decisions.md 173) | Yes | No | Optional (someone joining by invite may have none) | App functionality, Account management |
@@ -168,12 +177,12 @@ changes how much it keeps, not who may read it, so it changes no answer. **Proce
 | Personal info | Phone number (a guest reviewer's contact, typed in by a user) | Yes | No | Optional | App functionality |
 | Messages | Other in-app messages (review comments, join request messages, feedback sent from help mode) | Yes | No | Optional | App functionality |
 | Audio | Voice or sound recordings | Yes | No | Required | App functionality |
-| App activity | Other user-generated content (reviews, notes, answers, reports of content or people, blocked people, which Bibles and guides were used for a version or review, the languages a person says they know, from 2026-12-04) | Yes | No | Required | App functionality |
+| App activity | Other user-generated content (reviews, notes, answers, reports of content or people, blocked people, which Bibles and guides were used for a version or review, the languages a person says they know, from 2026-12-04; a request to add a language the language list lacks, with its name, other names and where people speak it, from 2026-12-08, which the public language list shows at once without who asked, so it is not sharing in Play's terms) | Yes | No | Required | App functionality |
 | Photos and videos | Photos (pictures and maps an admin adds to a study guide; a screenshot of the app, or a picture of their own, someone chooses to add to feedback) | Yes | No | Optional | App functionality |
 | Photos and videos | Videos (films an admin adds to a study guide) | Yes | No | Optional | App functionality |
 | Audio | Other audio files (step and glossary audio an admin uploads to a study guide) | Yes | No | Optional | App functionality |
-| App info and performance | Crash logs | Yes | No | Optional (Settings switch) | App functionality, Analytics |
-| App info and performance | Diagnostics | Yes | No | Optional (Settings switch) | App functionality, Analytics |
+| App info and performance | Crash logs | Yes | No | Optional (Send diagnostics switch on Me) | App functionality, Analytics |
+| App info and performance | Diagnostics | Yes | No | Optional (Send diagnostics switch on Me) | App functionality, Analytics |
 | Device or other IDs | Device or other IDs (random install ID, push token; the nearby install key, a public key each install makes for nearby sync and the server keeps with the account) | Yes | No | Required | App functionality |
 
 The Reports section's map and country names (`d3-geo`, `topojson-client`,
@@ -342,6 +351,15 @@ own window, needs no permission, reads no other app or file and sends nothing
 itself. On the web `html-to-image` draws the page instead, loaded only when
 feedback is sent. No Play Console answer changes.
 
+The number on the app icon
+(docs/decisions/2026-12-16-the-app-icon-shows-the-bells-number.md): an
+iPhone keeps the bell's number (how many Inbox items are new) beside its push
+token on our server, so the next alert can show it. It is a count from the
+Inbox the server already holds for the account, kept with the push token that
+the Device or other IDs answer already covers, and used only to show that
+number. No new data type, purpose or permission: iOS asks for the icon's
+number with the alerts. No Play Console or App Store Connect answer changes.
+
 Telling people to update (decisions.md 154): `expo-application` reads the
 app's own version on the phone, so the app can compare it with the newest
 version in the store and the lowest version that may still sync, which it
@@ -485,7 +503,7 @@ team's unsent work between the two phones, with no internet.
   read that language. From 2026-11-24 also the library documents that language uses which the
   other phone lacks (templates, flows, key-word lists, study guides, sources), and which of
   them this phone holds, and over Wi-Fi the files a team's guides and key-word lists and FIA's
-  guides name (pictures, maps and audio, never a film) and a library source's chapter audio for
+  guides name (pictures, maps and audio; from 2026-12-11 also a film's small copy and still picture, a picture on verses, and the recordings of the organization's shared key words) and a library source's chapter audio for
   passages the phone keeps (never Bible Brain's), with which of them this phone holds, FIA's by
   a hash of their web address: reference material the organization chose, which every member already reads in the app and which the
   app already declares (guide media). Never a recording as such a file. From 2026-11-24 also
@@ -628,7 +646,7 @@ or left for a cap, and how many library files it held, could use of the teammate
 served, summed in the room's record while LangQuest was open; and, from 2026-11-24 too, a join on Let someone in records a session on both phones, whether the grant went, whether the newest work followed the copy on the same link and, when it did not, which of three fixed reasons (an older app, the phone's own language not opening, the person leaving), and any session that moved a starting copy says whether it came whole, how many passages it filled, how many of its documents were kept, not given or refused, how many parts the giver sent or refused, and a fixed word for why a teammate gave no more (from 2026-11-24 also `moved`, its checkpoint moved meanwhile), whether the link went during the documents after a whole copy, and how many documents came whole but in a format this build cannot read, which a member's documents and a quiet room's sums count too; the newcomer's record waits on the phone until it is someone's and online; and, from 2026-11-25, a record when sharing while LangQuest is open waited a minute or more with the app in front: how long, how long each of its fixed conditions held it, how many rests began for each of five fixed causes, and a fixed word when the phone's own certificate or key was missing; and how often a session while LangQuest is open stopped at its limit of file bytes; and, from 2026-11-30, a room's record says the battery's whole percent as the run started and stopped, whether the phone was on power at either, and, on battery at both, the percent it used and the seconds it ran (`expo-battery`, which reads the level and the charging state and asks no permission); and, from 2026-12-08, whether a room was the switch's or a share a person tapped for, which card began it and whether for one teammate or all, how many cards it showed of four fixed kinds and the minutes it kept the screen on for one, an iPhone's Local Network answer, and for a session about how many recordings no Wi-Fi link could carry each way, a fixed word for whose tap would bring one up, the battery tier of its file limit, and whether this phone made a hotspot for a teammate who tapped. They name no
 teammate's phone (no tag, salt, key, install key, profile or device id), say nothing of a
 disguise, carry no content, and go only to our own database with the person's other
-diagnostics, under the same Settings switch and 90 days. That is more of "App info and
+diagnostics, under the same Send diagnostics switch on Me and 90 days. That is more of "App info and
 performance → Diagnostics", already declared collected, optional, not shared, for app
 functionality and analytics, so no Play Console answer changes.
 
@@ -704,7 +722,7 @@ this block.
     "expo-audio {\"enableBackgroundPlayback\":false,\"microphonePermission\":\"LangQuest records your voice to translate passages.\"}",
     "expo-camera {\"cameraPermission\":\"LangQuest uses the camera to scan invite QR codes.\"}",
     "expo-localization {\"supportedLocales\":[\"en\",\"es\",\"pt-BR\",\"fr\",\"ar\",\"sw\",\"ha\",\"am\",\"hi\",\"bn\",\"ne\",\"id\",\"zh-Hans\",\"th\",\"my\",\"fil\"]}",
-    "expo-notifications",
+    "expo-notifications {\"color\":\"#6B48C8\",\"icon\":\"./assets/notification-icon.png\"}",
     "expo-secure-store {\"configureAndroidBackup\":true,\"faceIDPermission\":false}",
     "expo-sqlite"
   ],

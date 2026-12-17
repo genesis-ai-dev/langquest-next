@@ -143,7 +143,8 @@ describe('calls, as the binding wants them', () => {
       if (refuses) f.fail.set('configureLinks', coded('INTERNAL'));
       await nearbyRadioOver(f.native).startFind(find);
       expect(f.calls.map(([name]) => name)).toEqual(['configureLinks', 'startFind']);
-      expect(f.calls[0]).toEqual(['configureLinks', { pipeLowLatency: true, pipeAckBytes: 16384 }]);
+      // And, from the audit of 2026-12-11, when a Wi-Fi link's other phone counts as gone and how often a file asks the disk for room.
+      expect(f.calls[0]).toEqual(['configureLinks', { pipeLowLatency: true, pipeAckBytes: 16384, deadAfterMs: 30_000, freeCheckBytes: 4 * 1024 * 1024 }]);
     }
   });
 
@@ -330,6 +331,81 @@ describe('hosting and joining', () => {
     f.fail.set('join', coded('JOIN_TIMEOUT'));
     await expect(radio.join('hotspot', { kind: 'hotspot' })).rejects.toMatchObject({ code: 'JOIN_TIMEOUT' });
     expect(radio.joiningHotspot()).toBe(false);
+  });
+
+  // The audit of 2026-12-11: one Cancel on "wants to join Wi-Fi network" brought the next network's question, and the next session's.
+  it('does not ask an iPhone\'s person again who said no to joining, until a while has passed or they tap for a share', async () => {
+    const f = fakeBinding();
+    f.answers.set('capabilities', { ...CAPS, joinDirect: true });
+    let now = 1_000;
+    const radio = nearbyRadioOver(f.native, { joinDeclinedMs: 600_000, now: () => now });
+    await radio.capabilities();
+    const details = { kind: 'wifi-direct' as const, ssid: 'DIRECT-ab', passphrase: 'pw', port: 5 };
+    const joins = () => f.calls.filter(([name]) => name === 'join').length;
+    f.fail.set('join', coded('NO_PERMISSION'));
+    await expect(radio.join('wifi-direct', details)).rejects.toMatchObject({ code: 'NO_PERMISSION' });
+    expect(joins()).toBe(1);
+    // The group on any band, then the hotspot: neither reaches the phone, so neither asks.
+    f.fail.delete('join');
+    await expect(radio.join('wifi-direct', details)).rejects.toMatchObject({ code: 'NO_PERMISSION' });
+    await expect(radio.join('hotspot', { kind: 'hotspot', ssid: 'net', port: 5 })).rejects.toMatchObject({ code: 'NO_PERMISSION' });
+    expect(joins()).toBe(1);
+    expect(radio.joiningHotspot()).toBe(false);
+    // Apple's direct Wi-Fi asks nothing, so it is not held back.
+    f.answers.set('join', 'J0');
+    expect((await radio.join('awdl', { kind: 'awdl', ssid: 'abc' })).kind).toBe('awdl');
+    expect(joins()).toBe(2);
+    // Their own tap on a card asks again.
+    radio.forgetDeclined();
+    expect((await radio.join('wifi-direct', details)).kind).toBe('wifi-direct');
+    expect(joins()).toBe(3);
+    // And so does time: a no, then ten minutes.
+    f.answers.delete('join');
+    f.fail.set('join', coded('NO_PERMISSION'));
+    await expect(radio.join('wifi-direct', details)).rejects.toMatchObject({ code: 'NO_PERMISSION' });
+    f.fail.delete('join');
+    f.answers.set('join', 'J1');
+    now += 599_999;
+    await expect(radio.join('wifi-direct', details)).rejects.toMatchObject({ code: 'NO_PERMISSION' });
+    now += 1;
+    expect((await radio.join('wifi-direct', details)).kind).toBe('wifi-direct');
+    // A network that would not be joined is not a no: the next is tried.
+    f.answers.delete('join');
+    f.fail.set('join', coded('JOIN_FAILED'));
+    await expect(radio.join('wifi-direct', details)).rejects.toMatchObject({ code: 'JOIN_FAILED' });
+    f.fail.delete('join');
+    f.answers.set('join', 'J2');
+    expect((await radio.join('hotspot', { kind: 'hotspot', ssid: 'net', port: 5 })).kind).toBe('hotspot');
+  });
+
+  it('an Android\'s missing permission is not a person\'s no: the next join still reaches the phone', async () => {
+    const f = fakeBinding();
+    f.answers.set('capabilities', CAPS);
+    const radio = nearbyRadioOver(f.native);
+    await radio.capabilities();
+    f.fail.set('join', coded('NO_PERMISSION'));
+    await expect(radio.join('hotspot', { kind: 'hotspot', ssid: 'net', port: 5 })).rejects.toMatchObject({ code: 'NO_PERMISSION' });
+    await expect(radio.join('hotspot', { kind: 'hotspot', ssid: 'net', port: 5 })).rejects.toMatchObject({ code: 'NO_PERMISSION' });
+    expect(f.calls.filter(([name]) => name === 'join')).toHaveLength(2);
+  });
+
+  // The audit of 2026-12-11: the background during a join was taken for the join's dialog, so a person who left then was never seen to leave.
+  it('says when every join with a dialog has ended, so the app can look again at whether it was left', async () => {
+    const f = fakeBinding();
+    f.answers.set('join', 'wait');
+    const radio = nearbyRadioOver(f.native, { joinSettleMs: 0 });
+    const joining = radio.join('hotspot', { kind: 'hotspot', ssid: 'net', port: 5 });
+    await Promise.resolve();
+    let ended = false;
+    const waiting = radio.whenJoinsEnd().then(() => { ended = true; });
+    await new Promise((done) => setTimeout(done, 5));
+    expect(ended).toBe(false);
+    f.pending.get('join')!.reject(coded('JOIN_FAILED'));
+    await joining.catch(() => undefined);
+    await waiting;
+    expect(ended).toBe(true);
+    // With none under way it answers after the settling time alone.
+    await radio.whenJoinsEnd();
   });
 });
 

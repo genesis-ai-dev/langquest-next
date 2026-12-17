@@ -32,18 +32,52 @@ export interface PushCounts {
   receiptErrors: number;
   /** 1 when Expo's receipts could not be read this pass (they are read again next time). */
   receiptsError: number;
+  /**
+   * Expo's own error codes for the sends and receipts that failed, counted (InvalidCredentials, MessageTooBig ...).
+   * Without them the records said only "receipt error": on LAN-380 every alert ever sent, 114 to one iPhone, failed
+   * at the receipt, and nobody could say why. Only a code of Expo's documented form is kept, never a message.
+   */
+  errors: Record<string, number>;
+}
+
+/** A pass's counts as a job run keeps them (numbers only): each Expo code as `expo<Code>` ("expoInvalidCredentials": 2). */
+export function pushRunCounts(p: PushCounts): Record<string, number> {
+  const { errors, ...counts } = p;
+  return { ...counts, ...Object.fromEntries(Object.entries(errors ?? {}).map(([code, n]) => [`expo${code}`, n])) };
+}
+
+const WORD = /^[A-Z][A-Za-z]{2,40}$/;
+
+/**
+ * An Expo error code as the push service documents them ("DeviceNotRegistered"): a word in capitals, or `other`.
+ * When Expo says only `ExpoError`, Apple's or Google's own reason beside it wins ("BadEnvironmentKeyInToken" from
+ * `details.apns.reason`): without it, a push key that works only with Apple's test service left only "ExpoError"
+ * (LAN-380, found on a simulator on 2026-12-15).
+ */
+export function expoErrorCode(details: unknown): string {
+  const d = details as { error?: unknown; apns?: { reason?: unknown }; fcm?: { reason?: unknown } } | null | undefined;
+  const store = [d?.apns?.reason, d?.fcm?.reason].find((r): r is string => typeof r === 'string' && WORD.test(r));
+  if (store && (d?.error === 'ExpoError' || d?.error === undefined)) return store;
+  return typeof d?.error === 'string' && WORD.test(d.error) ? d.error : 'other';
 }
 
 /**
  * What a pass that did not do all its work says went wrong: the failure most
- * of its sends ended in, or `receipts_unread` when every send went and only
- * Expo's receipts could not be read. Null for a pass with nothing wrong.
+ * of its sends ended in (with Expo's code for a refused send), then
+ * `receipt_error:<Expo's code>` when Expo took an alert but says the phone did
+ * not get it, or `receipts_unread` when every send went and only Expo's
+ * receipts could not be read. Null for a pass with nothing wrong.
  */
 export function pushFailureClass(p: PushCounts): string | null {
+  const expo = Object.entries(p.errors ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
   if (p.failed > 0) {
     const codes = { http_4xx: p.failHttp4xx, http_5xx: p.failHttp5xx, timeout: p.failTimeout, unreachable: p.failUnreachable, ticket_error: p.failTicket };
-    return Object.entries(codes).sort((a, b) => b[1] - a[1])[0]![0];
+    const top = Object.entries(codes).sort((a, b) => b[1] - a[1])[0]![0];
+    return top === 'ticket_error' && expo ? `ticket_error:${expo}` : top;
   }
+  // Expo took the alert and the phone never got it. Until LAN-380 such a pass said "ok", so 114 alerts that never
+  // arrived left no failure on the dashboard.
+  if (p.receiptErrors > 0) return `receipt_error:${expo ?? 'other'}`;
   return p.receiptsError ? 'receipts_unread' : null;
 }
 
@@ -92,6 +126,16 @@ async function phonesThatHave(service: SupabaseClient, notificationId: string): 
   return new Set(((found.data ?? []) as { token: string }[]).map((r) => r.token));
 }
 
+/**
+ * The number on the phone's app icon with this alert: the phone's bell when the app was last open, plus one for each
+ * alert since (supabase/migrations/20261216170000_push_badge.sql). Undefined when the database has no number yet (the
+ * migration lands after this code), so the alert goes as before, without one.
+ */
+async function nextBadge(service: SupabaseClient, token: string): Promise<number | undefined> {
+  const next = await service.rpc('next_push_badge', { p_token: token });
+  return !next.error && typeof next.data === 'number' ? next.data : undefined;
+}
+
 /** A receipt is read once Expo has had a quarter of an hour to reach the phone, and not after the day Expo keeps it. */
 const RECEIPT_AFTER_MS = 15 * 60_000;
 const RECEIPT_UNTIL_MS = 24 * 60 * 60_000;
@@ -100,8 +144,9 @@ const RECEIPT_UNTIL_MS = 24 * 60 * 60_000;
 export async function deliverPushes(service: SupabaseClient, fetcher = fetch): Promise<PushCounts> {
   const counts: PushCounts = {
     claimed: 0, sent: 0, noToken: 0, failed: 0, failHttp4xx: 0, failHttp5xx: 0, failTimeout: 0, failUnreachable: 0, failTicket: 0,
-    unregistered: 0, receipts: 0, receiptErrors: 0, receiptsError: 0
+    unregistered: 0, receipts: 0, receiptErrors: 0, receiptsError: 0, errors: {}
   };
+  const note = (details: unknown) => { const c = expoErrorCode(details); counts.errors[c] = (counts.errors[c] ?? 0) + 1; };
   const claimed = await service.rpc('claim_notification_pushes');
   check(claimed, 'claim_notification_pushes');
   const results: { id: string; error: PushError | null }[] = [];
@@ -133,13 +178,14 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
         if (had?.has(token)) continue;
         // One phone that does not answer is that row's failure, not the pass's.
         let response: Response;
+        const badge = await nextBadge(service, token);
         try {
           response = await fetcher('https://exp.host/--/api/v2/push/send', {
             signal: AbortSignal.timeout(15_000),
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ to: token, title: 'LangQuest',
               body: 'You have an update in your inbox.',
-              data: { notificationId: row.id }, channelId: 'work' })
+              data: { notificationId: row.id }, channelId: 'alerts', ...(badge === undefined ? {} : { badge }) })
           });
         } catch (e) {
           error = isTimeout(e) ? 'timeout' : 'unreachable';
@@ -159,7 +205,10 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
         } else if (ticket?.details?.error === 'DeviceNotRegistered') {
           check(await service.from('push_tokens').delete().eq('token', token), 'push_tokens');
           counts.unregistered += 1;
-        } else error = 'ticket_error';
+        } else {
+          error = 'ticket_error';
+          note(ticket?.details);
+        }
       }
       if (error) {
         counts.failed += 1;
@@ -208,6 +257,7 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
       hasNot.push(receipt.ticket_id);
     } else if (status.status === 'error') {
       counts.receiptErrors += 1;
+      note(status.details);
       back.push({ id: receipt.notification_id, error: 'receipt_error' });
       hasNot.push(receipt.ticket_id);
     } else has.push(receipt.ticket_id);

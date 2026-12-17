@@ -19,6 +19,7 @@ import { check } from './dbError';
 import { errorClassOf, noJobRuns } from './jobRuns';
 import { recordCrashes } from './jobCrash';
 import { writeExport, type ExportDeps, type ExportRequest } from './orgExportJob';
+import { exportUploads } from './orgExportUpload';
 import { Parts, ZipWriter } from './orgExportZip';
 
 const PART_BYTES = 32 * 1024 * 1024;
@@ -38,7 +39,7 @@ const record = process.env['LANGQUEST_JOB'] === 'org-export' ? recordCrashes('or
 const service = createClient(url, key, { auth: { persistSession: false } });
 const transport = new SupabaseTransport(service);
 const files = workerBlobs(apiUrl, key);
-const base = apiUrl.replace(/\/$/, '');
+const worker = exportUploads(apiUrl, key);
 
 let stopping = false;
 process.once('SIGTERM', () => {
@@ -60,12 +61,6 @@ async function claim(db: SupabaseClient): Promise<Claimed | null> {
   const won = await db.from('org_exports').update({ status: 'running', started_at: new Date().toISOString() }).eq('id', next.id).eq('status', 'queued').select('id');
   check(won, 'org_exports claim');
   return (won.data ?? []).length ? next : null;
-}
-
-async function worker(id: string, query: string, init: RequestInit = {}): Promise<Response> {
-  const res = await fetch(`${base}/api/org-exports/${id}/upload?${query}`, { method: 'POST', ...init, headers: { authorization: `Bearer ${key}`, ...(init.headers ?? {}) } });
-  if (!res.ok) throw new Error(`export upload ${query.split('&')[0]} (${res.status}): ${(await res.text()).slice(0, 200)}`);
-  return res;
 }
 
 function depsFor(id: string): ExportDeps {

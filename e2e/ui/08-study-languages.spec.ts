@@ -2,7 +2,8 @@
 // decision 84 amended 2026-12-08): an admin ticks two languages for a guide set, and a
 // reviewer who knows Swahili reads the Swahili guide; where a passage has none in
 // Swahili, the English one shows, marked. Then what shows while guides have not
-// come yet, on a slow connection or none (Carl, 2026-12-10). With SHOTS=<folder> it also saves a
+// come yet, on a slow connection or none (Carl, 2026-12-10). Then a guide's picture opens on the
+// whole screen, to pinch and zoom (Caleb, 2026-12-16; STUDY-094). With SHOTS=<folder> it also saves a
 // screenshot of each step, the parts that matter ringed.
 import type { Locator, Page, Route } from '@playwright/test';
 import { canonicalJson, libraryItemView, validateDoc, withDeps, type CollectionDoc, type LibraryDoc, type OrgState, type StudyDoc } from '@langquest-next/core';
@@ -10,6 +11,7 @@ import type { SyncClient } from '@langquest-next/sync';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { button, expect, expectSent, tab, test, text } from './support';
 import { open, openRecord, toTabs, useRunWorld, visible } from './reviewing-helpers';
 import { clientAs, send, signIn, type UiWorld } from './fixture';
@@ -19,6 +21,8 @@ import { sheet } from './05-passage-helpers';
 test.use({ deviceScaleFactor: process.env['SHOTS'] ? 2 : 1 });
 
 const SET = 'Test FIA study guides';
+const PICTURE_URL = 'https://pictures.ui-test.example/carob-pods.png';
+const PICTURE = fileURLToPath(new URL('../fixtures/carob-pods.png', import.meta.url));
 const SWAHILI_STEP = 'Sikia kwa Moyo';
 const SWAHILI_STEPS = [SWAHILI_STEP, 'Kuandaa Mazingira', 'Kufafanua Matukio', 'Kuigiza Maandiko', 'Kujaza Mapengo', 'Kusema Neno'];
 
@@ -58,7 +62,9 @@ async function guidesInTwoLanguages(world: UiWorld): Promise<void> {
   if (!entry) throw new Error('the example guides lack Luke 15:11-32');
   const luke = await read(entry.doc) as StudyDoc;
 
-  const english = { ...luke, pattern: 'FIA', deps: [] } satisfies StudyDoc;
+  // The carob pods have a picture (FIA's have one each); the test serves it (STUDY-094).
+  const resources = luke.resources?.map((r) => r.ref !== 'm1' ? r : { ...r, media: r.media?.map((m) => m.id === 'm1a' ? { ...m, url: PICTURE_URL } : m) });
+  const english = { ...luke, pattern: 'FIA', deps: [], ...(resources ? { resources } : {}) } satisfies StudyDoc;
   const lostSheep = { ...english, ref: 'LUK 15:1-10', title: 'Luke 15:1–10' } satisfies StudyDoc;
   const swahili = {
     ...english, language: 'swh', source: 'fia.bible · Kiswahili', about: 'Hatua sita.',
@@ -207,4 +213,49 @@ test('STUDY-093 The guides the organization has show in Reference material befor
   await expect(row).toBeEnabled();
   await row.click();
   await expect(text(page, /^Which languages should/)).toBeVisible();
+});
+
+test('STUDY-094 A picture in a guide opens on the whole screen, and two fingers pinch it bigger', async ({ page }) => {
+  const w = world();
+  await page.route(PICTURE_URL, (route) => route.fulfill({ path: PICTURE, contentType: 'image/png' }));
+  await open(page, w, 'ADMIN');
+  await openRecord(page, w, 'P-SUBMITTED');
+  await studyRow(page).click();
+  // Step 2, Setting the Stage, links the carob pods.
+  await visible(page.getByRole('button', { name: 'Next step', exact: true })).first().click();
+  await visible(page.getByRole('button', { name: 'Picture: Carob pods' })).first().click();
+  const tapIt = visible(page.getByTestId('picture-zoom-open')).first();
+  await expect(tapIt).toBeVisible();
+  await shot(page, 'admin-1-tap-the-picture', tapIt);
+  await tapIt.click();
+
+  const zoom = visible(page.getByTestId('picture-zoom')).first();
+  await expect(zoom).toBeVisible();
+  const picture = page.getByTestId('picture-zoom-picture');
+  const width = async () => (await picture.evaluate((el) => el.getBoundingClientRect().width));
+  const fitted = await width();
+  await shot(page, 'admin-2-whole-screen', zoom);
+
+  // Two fingers spread apart over the picture: it grows.
+  const box = await zoom.boundingBox();
+  if (!box) throw new Error('the picture has no box');
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  const fingers = (d: number) => [{ x: cx - d, y: cy, id: 1 }, { x: cx + d, y: cy, id: 2 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(30) });
+  for (const d of [40, 50, 60, 70, 80, 90, 100]) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(d) });
+    await page.waitForTimeout(40); // sleep: a finger's moves come a frame apart, as on a phone; nothing else paces them
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(width).toBeGreaterThan(fitted * 2);
+  await shot(page, 'admin-3-pinched-bigger', zoom);
+
+  // Two taps: back to the whole picture.
+  await zoom.dblclick({ position: { x: box.width / 2, y: box.height / 2 } });
+  await expect.poll(width).toBeLessThan(fitted * 1.05);
+
+  await visible(page.getByTestId('picture-zoom-close')).first().click();
+  await expect(page.getByTestId('picture-zoom')).toHaveCount(0);
 });

@@ -100,6 +100,7 @@ role on a hosted database (`DIAG_DATABASE_URL`) or the local database.
 | Problems begin at a new `updateId` | Regression in an over-the-air update | Roll back the update first (error-tracking section 7) |
 | `clockAheadS` large | Phone clock ahead; events refused `clock ahead` and re-stamped | Sync `rejected` |
 | `freeDiskMb` < 500 | Recording and downloads constrained | `blobCacheMb`, `blobsWanted` |
+| `expected` `download` `NoRoomError` (from 2026-12-16) | A recording the person's passages need does not fit in what the disk has free, so it is not fetched; it is tried again on the backoff, every 10 minutes at most | `freeDiskMb`, `blobsWanted`, `wantedStuckMin`: the person frees space, or keeps fewer passages |
 | Sync outcome `unrenewed` | The sign-in could not be renewed: a rate limit, an Auth 5xx, or a captive portal answering with a page. Not "no signal" | `auth` renew records (`status`); time of day; other members on the same network |
 | Transfer `failUnrenewed` (from 2026-12-04) | The same as `unrenewed` for a file: the request never went out. Before, it was counted as a dropped link | `auth` renew records; not the radio |
 | Sync `error` with phase `fill` or `checkpoint`, code `sqlite<n>` (from 2026-12-04) | Filling in a big language's passages or writing a checkpoint failed; `sqlite13` is a full disk, `sqlite5` a locked database | `freeDiskMb`; `repeats` says how often the same failure was left out in the hour |

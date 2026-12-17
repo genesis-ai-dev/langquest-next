@@ -139,3 +139,28 @@ ten languages with the most to read, and its search finds any language in
 the language list, each saying what it has; languages the app cannot name
 take the language list's name
 (docs/decisions/2026-12-09-a-language-without-a-name-takes-the-language-lists.md).
+
+Amended (2026-12-16, Carl Sauder): a passage that none of the chosen
+languages of a guide set has a guide for says so on its record, in one
+muted line over the path: "No FIA guide in Swahili for this passage", each
+chosen language named when there are several. The admin who answered
+LAN-383 asked for it. The line is not a numbered step, so Record stays
+step 1 and there is nothing to open. Before, `chosenOnly` left English FIA
+out once a team chose Swahili FIA, and the path dropped Study with no word,
+so a team on Exodus (Swahili FIA has only Mark and Luke) saw its Study step
+vanish. The rule that a team is not handed a language it did not choose
+where its chosen ones have none stays; the admin asked only that the app
+say so. The line shows only once the passage's guides are looked up, in the
+place the line that a guide may still come takes, so it never flashes while
+documents load.
+
+Amended (2026-12-16, Carl Sauder): the same line shows in two more places
+a guide would be. The Study screen, opened from a check's guide row, says
+it as its title, where it said there is no guide and pointed at the
+organization's material. What helps says it where the guide card would be,
+where it showed no card and no word. As on the path, the Study screen says
+a guide is coming until the passage's guides are looked up (or that it needs
+a connection, after a read failed), where it said there was none while one
+loaded. Key words and the Guide chip stay as
+they are: a team gets only the word lists chosen for it, so none are hidden,
+and every reference chip with nothing behind it is left out without a word.

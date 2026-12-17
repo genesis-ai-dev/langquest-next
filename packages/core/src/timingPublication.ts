@@ -93,6 +93,7 @@ export async function timingPublication(
     const segments = Array.isArray(body.segments)
       ? body.segments.map((g) => (isObj(g) && (g as { score?: unknown }).score === null ? (({ score: _s, ...rest }) => rest)(g) : g))
       : body.segments;
+    // Stryker disable next-line ArrayDeclaration: withDeps replaces deps (docs/testing.md, mutation)
     const doc = withDeps({ ...body, segments, versification: hash, deps: [] });
     if (doc.book !== row.book || doc.chapter !== row.chapter) { failed.push({ ...at, reason: 'The result names another chapter' }); continue; }
     const invalid = validateDoc(doc);
@@ -131,6 +132,7 @@ export async function timingPublication(
     }
     if (!changed) continue;
     chapters.sort((x, y) => x.chapter - y.chapter);
+    // Stryker disable next-line ArrayDeclaration: withDeps replaces deps, and chapters is set after the spread (docs/testing.md, mutation)
     const book = withDeps<SourceBookDoc>({ ...(prior ?? { format: 'sourceBook@1', book: b.book, chapters: [], deps: [] }), chapters, deps: [] });
     const text = canonicalJson(book);
     const hash = await hashOf(text);
@@ -138,8 +140,10 @@ export async function timingPublication(
     docs.push({ hash, text, doc: book });
   }
 
-  // 3. The source's next version names the new books.
+  // 3. The source's next version names the new books. With none, the next version would be this
+  // one, which the check after it says too: each is the other's guard, and either alone is enough.
   if (bookHashes.size === 0) return { docs: [], source: null, placed, failed, kept, skipped };
+  // Stryker disable next-line ArrayDeclaration: withDeps replaces deps (docs/testing.md, mutation)
   const next = withDeps<SourceDoc>({ ...source, books: source.books.map((b) => (bookHashes.has(b.book) ? { ...b, doc: bookHashes.get(b.book)! } : b)), deps: [] });
   const text = canonicalJson(next);
   const hash = await hashOf(text);
