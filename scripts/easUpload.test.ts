@@ -98,7 +98,10 @@ const SAMPLES: Record<string, string> = {
   'supabase/.gitignore|.temp': 'supabase/.temp/x',
   'supabase/.gitignore|.env.keys': 'supabase/.env.keys',
   'supabase/.gitignore|.env.local': 'supabase/.env.local',
-  'supabase/.gitignore|.env.*.local': 'supabase/.env.production.local'
+  'supabase/.gitignore|.env.*.local': 'supabase/.env.production.local',
+  'tools/fia-align/.gitignore|build/': 'tools/fia-align/build/lib/fia_align/cli.py',
+  'tools/fia-align/.gitignore|*.egg-info/': 'tools/fia-align/fia_align.egg-info/PKG-INFO',
+  'tools/fia-align/.gitignore|__pycache__/': 'tools/fia-align/tests/__pycache__/conftest.cpython-312.pyc'
 };
 
 /** The paths that ignore rules (`git check-ignore --no-index`, which reads no file) keep out. */
