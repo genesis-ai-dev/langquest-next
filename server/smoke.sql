@@ -483,6 +483,30 @@ do $$ begin
     raise exception 'delete should have been refused';
   exception when insufficient_privilege then null;
   end;
+  -- A row trigger does not fire on a truncate (LAN-441).
+  begin
+    truncate public.events;
+    raise exception 'truncate should have been refused';
+  exception when insufficient_privilege then null;
+  end;
+  if not exists (select 1 from public.events where id = 'o1') then raise exception 'the log lost an event'; end if;
+end $$;
+-- 6b. No role of the API may truncate the log, and anon and authenticated no
+--     table of public, also one a later migration makes (LAN-441).
+do $$ declare r text; t text; begin
+  foreach r in array array['anon', 'authenticated', 'service_role'] loop
+    if has_table_privilege(r, 'public.events', 'truncate') then raise exception '% may truncate the event log', r; end if;
+  end loop;
+  select string_agg(format('%s on %s', g.r, c.relname), ', ') into t
+  from pg_class c cross join unnest(array['anon', 'authenticated']) g(r)
+  where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and has_table_privilege(g.r, c.oid, 'truncate');
+  if t is not null then raise exception 'an API role may truncate: %', t; end if;
+  create table public.smoke_truncate_default (id int);
+  if has_table_privilege('anon', 'public.smoke_truncate_default', 'truncate')
+     or has_table_privilege('authenticated', 'public.smoke_truncate_default', 'truncate') then
+    raise exception 'a new table gives an API role the right to truncate';
+  end if;
+  drop table public.smoke_truncate_default;
 end $$;
 
 -- 7. Long-offline liabilities (docs/flow-coverage-audit.md L1, L2, L10).

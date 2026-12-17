@@ -14,8 +14,10 @@ projection schedule beside it. Later changes are new migrations as before.
   stream per language (`stream_id` = the language's id), and a person's
   stream (org `'_person'`, stream = profile id, written only by
   `record_user_event`).
-- `events`: append-only. Triggers refuse UPDATE and DELETE for every role,
-  with no exception. Indexes per PLAN.md section 5.
+- `events`: append-only. Triggers refuse UPDATE, DELETE and TRUNCATE for
+  every role, the owner too, with no exception; no role of the API holds the
+  right to truncate it, and anon and authenticated hold it on no table of
+  `public` (LAN-441). Indexes per PLAN.md section 5.
 - `stream_cursors`: one row per stream; the append RPC locks it, which
   serializes writes per stream and only per stream.
 - `snapshots`: keyed by org, stream, reducer version, server_seq.
