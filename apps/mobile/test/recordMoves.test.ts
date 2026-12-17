@@ -3,7 +3,7 @@ import { commands, foldLanguage, HlcClock, languageLines, recordTimeline, type A
 import { pathSteps } from '../src/passage/pathModel';
 import {
   askButtonLabel, askForLabel, currentCheck, doCheckButton, elseMove, elseOptions, historyAction, historyMove, lastCheckLine, listenerLabel, listenersLine, mainMove, nothingToAsk, passageNoteFor,
-  nextAfterDone, noStudyLine, recordAskLine, recordCan, recordModel, recordPathInput, rowBar, rowMove, sentText, stepMove, stepSheet, studyLine, studyPathInfo,
+  nextAfterDone, noGuideWords, noStudyLine, recordAskLine, recordCan, recordModel, recordPathInput, rowBar, rowMove, sentText, stepMove, stepSheet, studyLine, studyPathInfo,
   usualTargets, type RecordMain
 } from '../src/passage/recordModel';
 import { requestIsMine, teamNameIn } from '../src/passage/sendTarget';
@@ -289,6 +289,25 @@ describe('the ask page and its words', () => {
     expect(noStudyLine({ guide, steps: step(4), doneCount: 0, noteCount: 0 } as never, { pattern: 'FIA', languages: ['swa'] })).toBeNull();
     expect(studyLine({ guide, steps: step(4), doneCount: 0, noteCount: 0 } as never)).toBe(t('passage.page.studyNotStarted'));
     expect(studyLine({ guide, steps: step(4), doneCount: 2, noteCount: 0 } as never)).not.toBe(t('passage.page.studyNotStarted'));
+  });
+
+  it('says on the Study screen that the chosen guide language has no guide here, not that the organization has none (LAN-383)', () => {
+    // A check's guide row opens the Study screen: it says what the path says.
+    expect(noGuideWords({ pattern: 'FIA', languages: ['swa'] })).toEqual({ title: 'No FIA guide in Swahili for this passage' });
+    expect(noGuideWords(null)).toEqual({ title: t('study.screen.noGuide'), sub: t('study.screen.noGuideSub') });
+    expect(noGuideWords({ pattern: 'FIA', languages: [] })).toEqual({ title: t('study.screen.noGuide'), sub: t('study.screen.noGuideSub') });
+  });
+
+  it('says on the Study screen that a guide is coming until its guides are looked up, not that there is none', () => {
+    // Until the lookup ends, a guide may still come: the screen says it is looking, as the passage's path does.
+    const looking = { title: t('getReady.helps.lookingForGuides'), busy: true };
+    expect(noGuideWords(null, 'coming')).toEqual(looking);
+    expect(noGuideWords({ pattern: 'FIA', languages: ['swa'] }, 'coming')).toEqual(looking);
+    // A read that failed needs a connection, so it never says it is looking for good.
+    expect(noGuideWords(null, 'connection')).toEqual({ title: t('passage.path.connectForGuides') });
+    // Looked up: there is none, or none in the language the team chose.
+    expect(noGuideWords(null, null)).toEqual({ title: t('study.screen.noGuide'), sub: t('study.screen.noGuideSub') });
+    expect(noGuideWords({ pattern: 'FIA', languages: ['swa'] }, null)).toEqual({ title: 'No FIA guide in Swahili for this passage' });
   });
 
   it('builds step sheets whose rows feed rowBar (sanity with the matrix fixtures)', () => {
