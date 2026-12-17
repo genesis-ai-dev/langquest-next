@@ -443,6 +443,27 @@ export function keyTermRows(org: OrgSharedKeyTerms | undefined, language?: Langu
     .map(({ rowId, list }) => ({ rowId, termIds: list.map((m) => m.termId) }));
 }
 
+/**
+ * The recordings of the shared words a language's own words share a row with, as the language sees the rows: what a
+ * phone that keeps the language's passages downloads, so the word can be heard offline (docs/offline-content-plan.md
+ * section 8). Before 2026-12-11 a shared word played offline only if it had been played once online. Each once, by hash.
+ */
+export function sharedRecordingsLinked(
+  org: OrgSharedKeyTerms | undefined, language: LanguageSharedLinks | null | undefined, ownTermIds: Iterable<string>
+): { hash: string; format: SharedRecordingFormat }[] {
+  const own = new Set(ownTermIds);
+  const out = new Map<string, SharedRecordingFormat>();
+  if (!org || own.size === 0) return [];
+  for (const row of keyTermRows(org, language)) {
+    if (!row.termIds.some((id) => own.has(id))) continue;
+    for (const id of row.termIds) {
+      const r = Object.prototype.hasOwnProperty.call(org.terms, id) ? org.terms[id]!.recording?.value : undefined;
+      if (r && /^[0-9a-f]{64}$/.test(r.blobHash) && SHARED_RECORDING_FORMATS.includes(r.format)) out.set(r.blobHash, r.format);
+    }
+  }
+  return [...out].sort(([a], [b]) => (a < b ? -1 : 1)).map(([hash, format]) => ({ hash, format }));
+}
+
 /** Is this word in this row, as the organization alone sees it? Then only the organization can take it out for every language. */
 export function inOrgRow(org: OrgSharedKeyTerms | undefined, rowId: string, termId: string): boolean {
   const members = new Map<string, Member>();

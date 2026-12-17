@@ -288,6 +288,8 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
     // switch, no joinDirect, and awdl only once Local Network was allowed, so it asks nothing; what a tap would do is said
     // (`hostsForRun`, `joinsInRun`), and a tapped share says `run` (2026-12-08).
     radios: (caps) => radiosFor(caps, worn, NEARBY_RADIO_TUNABLES, mode === 'open' ? { awdlAnswered: a.awdlAnswered === true } : null, mode === 'run'),
+    // A tapped share calls those it is for: on an iPhone, an Android among them connects at once (2026-12-16).
+    ...(a.tappedFor ? { callFor: a.tappedFor } : {}),
     find: NEARBY_FIND,
     report: (e) => {
       // A link over Apple's direct Wi-Fi came up: iOS's Local Network question was answered yes (`nearbyAwdl`).

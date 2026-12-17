@@ -19,6 +19,10 @@ const waiting = new Set<string>();
 /** Failures noted, as `where:class`. */
 const expected: string[] = [];
 let signedOut = false;
+/** Who listens to the file store: a file that lands there by another way (a teammate's phone) is said only so. */
+const storeHeard = new Set<() => void>();
+/** A file a teammate's phone hands over: the store keeps it and tells its listeners, and nothing else. */
+const landFromTeammate = (hash: string) => { stored.add(hash); for (const l of storeHeard) l(); };
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('@react-native-async-storage/async-storage', () => ({
@@ -69,7 +73,8 @@ vi.mock('../src/sync/blobs', async () => {
   const store = {
     has: (h: string) => stored.has(h),
     fileFor: (ref: { hash: string; format: string }) => new File(`blobs/${ref.hash}.${ref.format}`),
-    markPresent: (h: string) => { stored.add(h); }
+    markPresent: (h: string) => { stored.add(h); },
+    onChange: (l: () => void) => { storeHeard.add(l); return () => storeHeard.delete(l); }
   };
   return {
     BlobStore: { hashOf: async (b: Uint8Array) => createHash('sha256').update(b).digest('hex') },
@@ -120,7 +125,7 @@ describe('files a phone kept by FIA\'s address move under their hash', () => {
     expect(disk.get(`blobs/${sha(audio)}.mp3`)).toEqual(audio);
     expect(files.studyFolder.present.has(files.studyFolder.nameOf(MAP))).toBe(false);
     expect(noted.sort()).toEqual([sha(map), sha(audio)].sort());
-    expect(files.studyCounts('luke1')).toEqual({ here: 2, total: 2, refused: 0 });
+    expect(files.studyCounts('luke1')).toMatchObject({ here: 2, total: 2, refused: 0 });
   });
 
   it('leaves a kept file whose bytes FIA changed, and fetches LangQuest\'s copy once online', async () => {
@@ -132,11 +137,11 @@ describe('files a phone kept by FIA\'s address move under their hash', () => {
     await settle();
     expect(fetched).toEqual([]);
     expect(files.studyFolder.present.has(files.studyFolder.nameOf(MAP))).toBe(true);
-    expect(ahead.guideFileCounts('luke1')).toEqual({ here: 1, total: 2 });
+    expect(ahead.guideFileCounts('luke1').guides).toEqual({ here: 1, total: 2 });
     ahead.setGuideFilesWanted(new Map([['luke1', ahead.guideStoredFiles(g)]]), true, 'org1');
     await settle();
     expect(fetched).toEqual([newer]);
-    expect(ahead.guideFileCounts('luke1')).toEqual({ here: 2, total: 2 });
+    expect(ahead.guideFileCounts('luke1').guides).toEqual({ here: 2, total: 2 });
   });
 });
 
@@ -159,7 +164,11 @@ describe('guide files after a moment without a connection', () => {
     expect(fetched).toHaveLength(2);
     down.clear();
     await vi.advanceTimersByTimeAsync(30_000 + 1010);
-    expect(ahead.guideFileCounts('mat1')).toEqual({ here: 10, total: 10 });
+    expect(ahead.guideFileCounts('mat1').guides).toEqual({ here: 10, total: 10 });
+    // Each counted under the type it comes with, for the download's sheet: a guide's when not said.
+    const typed = files.map((f, i) => ({ ...f, ...(i < 3 ? { type: 'helps' as const } : i < 4 ? { type: 'videos' as const } : {}) }));
+    ahead.setGuideFilesWanted(new Map([['mat1', typed]]), true, 'org1');
+    expect(ahead.guideFileCounts('mat1')).toEqual({ guides: { here: 6, total: 6 }, helps: { here: 3, total: 3 }, videos: { here: 1, total: 1 } });
   });
 
   it('wait longer each time the connection stays away, and start over once one comes', async () => {
@@ -176,7 +185,7 @@ describe('guide files after a moment without a connection', () => {
     expect(fetched).toHaveLength(3);
     down.clear();
     await vi.advanceTimersByTimeAsync(10 * 60_000 + 1010);
-    expect(ahead.guideFileCounts('mat1')).toEqual({ here: 1, total: 1 });
+    expect(ahead.guideFileCounts('mat1').guides).toEqual({ here: 1, total: 1 });
   });
 });
 
@@ -204,7 +213,7 @@ describe('guide files the phone cannot fetch now', () => {
     // Signing in opens the language again, which hands over the same list.
     ahead.setGuideFilesWanted(new Map([['mat1', files]]), true, 'org1');
     await vi.advanceTimersByTimeAsync(1010);
-    expect(ahead.guideFileCounts('mat1')).toEqual({ here: 10, total: 10 });
+    expect(ahead.guideFileCounts('mat1').guides).toEqual({ here: 10, total: 10 });
   });
 
   it('pass over a file refused less than a minute ago, without asking for it or noting it again', async () => {
@@ -212,7 +221,37 @@ describe('guide files the phone cannot fetch now', () => {
     for (const f of files.slice(2)) waiting.add(f.hash);
     ahead.setGuideFilesWanted(new Map([['mat1', files]]), true, 'org1');
     await vi.advanceTimersByTimeAsync(10);
-    expect(ahead.guideFileCounts('mat1')).toEqual({ here: 2, total: 10 });
+    expect(ahead.guideFileCounts('mat1').guides).toEqual({ here: 2, total: 10 });
     expect(expected).toEqual([]);
+  });
+});
+
+// 2026-12-16: 928 library files came to a newcomer's phone from a teammate's, and Genesis still said 39 of 1,821 files:
+// a file that lands in the store by another way than this pass's fetch told nobody, so the counts stayed as they were.
+describe('a guide file that comes from a teammate\'s phone', () => {
+  beforeEach(() => {
+    disk.clear(); content.clear(); kv.clear(); stored.clear(); fetched.length = 0; noted.length = 0; down.clear(); storeHeard.clear(); vi.resetModules();
+    vi.useFakeTimers();
+  });
+  afterEach(() => { vi.useRealTimers(); });
+  const files = Array.from({ length: 3 }, (_, i) => ({ hash: sha(new TextEncoder().encode(`genesis ${i}`)), format: 'jpg' as const }));
+
+  it('moves the counts, offline, with nothing else changing', async () => {
+    const study = await import('../src/study/studyFiles');
+    const ahead = await import('../src/study/guideFilesAhead.native');
+    ahead.setGuideFilesWanted(new Map([['gen1', files]]), false, 'org1');
+    await vi.advanceTimersByTimeAsync(study.STUDY_NEWS_MS + 10);
+    const before = study.studyRevision();
+    landFromTeammate(files[0]!.hash);
+    landFromTeammate(files[1]!.hash);
+    await vi.advanceTimersByTimeAsync(study.STUDY_NEWS_MS + 10);
+    expect(study.studyRevision()).toBeGreaterThan(before);
+    expect(ahead.guideFileCounts('gen1').guides).toEqual({ here: 2, total: 3 });
+    expect(fetched).toEqual([]);
+    // A file no kept passage's guide names (a recording) moves nothing.
+    const after = study.studyRevision();
+    landFromTeammate(sha(new TextEncoder().encode('a recording')));
+    await vi.advanceTimersByTimeAsync(study.STUDY_NEWS_MS + 10);
+    expect(study.studyRevision()).toBe(after);
   });
 });

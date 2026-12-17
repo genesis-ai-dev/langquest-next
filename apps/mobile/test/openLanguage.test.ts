@@ -3,6 +3,7 @@ import { nearbyClient, type NearbyPort } from '@langquest-next/sync/nearby';
 import { FakeServer } from '../../../packages/sync/src/testing/fakeServer';
 import { keepOpening, openLanguage, reopenDelay, type LanguagePlatform, type OpenLanguageInput } from '../src/sync/openLanguage';
 import { RateMeter } from '../src/sync/rate';
+import { waitForSaves } from '../src/storage/savesBeforeRestart';
 
 function fakeFiles() {
   const sizes = new Map<string, number>();
@@ -73,6 +74,31 @@ describe('openLanguage: the language session wired without React', () => {
     expect(files.urlListeners.size).toBe(1);
     opened?.close();
     expect(files.urlListeners.size).toBe(0);
+  });
+
+  // A reviewer's tap shows at once; its write can wait seconds behind others on a big language. The update line's restart
+  // waited for drafts and the page, not for this write, and the tap was gone after the restart (LAN-458).
+  it('an app restart waits for a tap the screen shows but the store has not written, even after the language closed', async () => {
+    const { platform, input } = setup();
+    const opened = await openLanguage(input, platform);
+    const store = platform.store as MemoryStore;
+    const base = MemoryStore.prototype.commit;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    store.commit = async (b) => { await gate; await base.call(store, b); };
+    const written = opened!.session.client.append('v1.UnitAdded', { unitId: 'u1', parentUnitId: null, kind: 'passage', label: 'P1', order: 'a1' });
+    opened!.close();
+    let waited: string | null = null;
+    const restart = waitForSaves(60_000).then((r) => { waited = r; });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(waited).toBeNull();
+    release();
+    await restart;
+    expect(waited).toBe('saved');
+    await written;
+    expect(await store.pending('org1', 'luke')).toHaveLength(1);
+    // Once written, the closed language holds no later restart.
+    expect(await waitForSaves(0)).toBe('saved');
   });
 
   it('a cancelled open leaves nothing running', async () => {

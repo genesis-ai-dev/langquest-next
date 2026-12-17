@@ -2,7 +2,7 @@
 // script shares (scripts/linear-client.mjs). Plain Node with no packages, as every file the watch copies
 // before Claude runs.
 import { LinearError, linearGql, TEAM_KEY } from './linear-client.mjs';
-import { ISSUE_LABEL } from './watch-model.mjs';
+import { FOUND_LABEL, ISSUE_LABEL } from './watch-model.mjs';
 import { keysIn } from './user-issues-text.mjs';
 
 // ---- Linear -----------------------------------------------------------------------------------------
@@ -54,6 +54,18 @@ export function linearClient(key, fetchImpl = fetch) {
         after = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
       } while (after && out.length < LINEAR_MAX);
       return out;
+    },
+    /**
+     * The team's open issues that other agents filed: the nightly tests' (scripts/nightly-report.mjs PREFIX) and the
+     * ones labelled FOUND_LABEL (Ask Claude's answers), the oldest first. One read, for the watch to add those it does
+     * not know yet (user-issues-text.mjs agentIssuesToAdd).
+     */
+    async agentIssues() {
+      const data = await gql(`query($key: String!, $label: String!) {
+        issues(first: 100, orderBy: createdAt, filter: { team: { key: { eq: $key } }, state: { type: { nin: ["completed", "canceled"] } },
+          or: [{ title: { startsWith: "Nightly: " } }, { labels: { some: { name: { eq: $label } } } }] }) {
+          nodes { identifier title url createdAt state { name type } labels { nodes { name } } } } }`, { key: TEAM_KEY, label: FOUND_LABEL });
+      return data.issues.nodes.map((i) => ({ identifier: i.identifier, title: i.title, url: i.url, createdAt: i.createdAt, state: i.state.name, stateType: i.state.type, labels: i.labels.nodes.map((l) => l.name) }));
     },
     /** The watch's issues by their ids (LAN-12): state, when closed, and the links on each (pull requests). */
     async states(identifiers) {

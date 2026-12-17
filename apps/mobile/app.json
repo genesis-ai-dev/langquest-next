@@ -55,6 +55,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.frontierrnd.langquestnext",
+      "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS"
@@ -136,7 +137,13 @@
           "cameraPermission": "LangQuest uses the camera to scan invite QR codes."
         }
       ],
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#6B48C8"
+        }
+      ],
       "./plugins/withAndroidAppIcons",
       "./plugins/withOnnxRuntimePods",
       [

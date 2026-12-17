@@ -39,6 +39,8 @@ const EVERY: Message[] = [
   { t: 'lib-held', files: [HASH], more: false },
   // 2026-12-01: and, on the first part, the addresses its source refused, by key, with when.
   { t: 'lib-held', files: [], more: true, refused: [[HASH, 1764600000000]] },
+  // 2026-12-16: and beside each file its size, 0 where not known, only between phones that both say lib-held-sizes.
+  { t: 'lib-held', files: [HASH, HASH], more: false, sizes: [2_000_000, 0] },
   // 2026-11-30: the passages a phone holds whole, only between phones that both say units-held.
   { t: 'units-held', units: ['GEN.1', 'MAT.5'], more: true },
   { t: 'units-held', units: [], more: false },
@@ -153,7 +155,7 @@ describe('nearby messages', () => {
       const wire = JSON.parse(Buffer.from(encodeMessage(m)).toString('utf8')) as Record<string, unknown>;
       for (const k of Object.keys(wire).filter((x) => x !== 't')) {
         const stayedOptional = (m.t === 'host' && k !== 'kind') || (m.t === 'holdings' && (k === 'sig' || k === 'chain')) || (m.t === 'copy-ask' && k !== 'part') || (m.t === 'copy-part' && (k === 'stream' || k === 'seq')) ||
-          (m.t === 'join-grant' && (k === 'features' || k === 'revoked' || k === 'kept')) || (m.t === 'arrange' && k === 'soon') || (m.t === 'wants' && k === 'count') || (m.t === 'lib-held' && k === 'refused');
+          (m.t === 'join-grant' && (k === 'features' || k === 'revoked' || k === 'kept')) || (m.t === 'arrange' && k === 'soon') || (m.t === 'wants' && k === 'count') || (m.t === 'lib-held' && (k === 'refused' || k === 'sizes'));
         // A discovery key's number is for `handedKeyHolds` to judge (below).
         for (const bad of [{ bad: 1 }, [{ bad: 1 }, 2], ...(m.t === 'discovery-key' ? [] : [-1])]) {
           const out = parse({ ...wire, [k]: bad });
@@ -235,6 +237,17 @@ describe('every list is capped', () => {
     malformed({ t: 'lib-held', files: [] });
   });
 
+  // 2026-12-16: a size for each file and no more, each a whole number of bytes; anything else ends the session.
+  it('sizes in a lib-held message', () => {
+    const part = { t: 'lib-held', more: false, files: [HASH, HASH] };
+    expect(parse({ ...part, sizes: [1, 0] }).kind).toBe('message');
+    malformed({ ...part, sizes: [1] });
+    malformed({ ...part, sizes: [1, 2, 3] });
+    malformed({ ...part, sizes: [1, 1.5] });
+    malformed({ ...part, sizes: [1, -1] });
+    malformed({ ...part, sizes: [1, '2'] });
+  });
+
   // 2026-12-01: the addresses a phone's source refused are keys with a time, at most a part's worth; anything else ends the session.
   it('refused addresses in a lib-held message', () => {
     const part = (n: number) => ({ t: 'lib-held', more: false, files: [], refused: Array.from({ length: n }, (_, i) => [HASH, i]) });
@@ -244,9 +257,10 @@ describe('every list is capped', () => {
     malformed({ ...part(0), refused: [[HASH, -1]] });
     malformed({ ...part(0), refused: [[HASH]] });
     malformed({ ...part(0), refused: HASH });
-    // A part full of hashes with the most refusals still fits in one frame.
+    // A part full of hashes with the most refusals, and a size of a gigabyte beside each file, still fits in one frame.
     const full: Message = { t: 'lib-held', more: true, files: Array.from({ length: NEARBY_HOLDINGS_MESSAGE_FILES }, () => HASH),
-      refused: Array.from({ length: NEARBY_LINKS_REFUSED_MAX }, () => [HASH, Date.UTC(2099, 0, 1)] as [string, number]) };
+      refused: Array.from({ length: NEARBY_LINKS_REFUSED_MAX }, () => [HASH, Date.UTC(2099, 0, 1)] as [string, number]),
+      sizes: Array.from({ length: NEARBY_HOLDINGS_MESSAGE_FILES }, () => 1_073_741_824) };
     expect(encodeMessage(full).byteLength).toBeLessThan(NEARBY_MESSAGE_MAX * 0.8);
   });
 

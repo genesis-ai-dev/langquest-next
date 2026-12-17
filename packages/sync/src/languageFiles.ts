@@ -34,7 +34,7 @@ export class LanguageFiles {
   ) {}
 
   /** The passages a person keeps offline by default: asked of them, or worked in (core `defaultOfflineScope`). */
-  async scope(actorId: string): Promise<Set<string>> {
+  async scope(actorId: string): Promise<ReadonlySet<string>> {
     const live = this.client.getState();
     if (!this.client.keptRecords()) return defaultOfflineScope(live, actorId);
     const scope = askedOfLines(this.client.passageLines(), live, actorId);
