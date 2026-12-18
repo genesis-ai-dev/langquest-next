@@ -7,14 +7,16 @@
 // inLanguage). Loaded with PictureParts.tsx, so the web app's first visit
 // does not carry it (decision 123).
 import { randomUUID } from 'expo-crypto';
-import { commands, newCommandId, type KeyTermMedia } from '@langquest-next/core';
+import { commands, KEY_TERM_MEDIA_FORMATS, newCommandId, type KeyTermMedia } from '@langquest-next/core';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
 import { getBlobStore } from '../sync/blobs';
 import { uploadBlob } from '../server/blobTransport';
 import { timedTransfer } from '../diagnostics/diagnostics';
-import { isStoredFormat } from '../storage/storedFile';
+import type { StoredFile } from '../storage/storedFile';
+import { bytesOf, formatOfFile, lowCopy, MAX_PICKED_BYTES, pickFile } from '../storage/pickedFile';
+import { formatNumber } from '../i18n/format';
 import { inLanguage } from './keyMarkWrites';
 import { ownToPut, type MediaToPut } from './pictureChoicesModel';
 
@@ -50,22 +52,14 @@ export function takeOffMedia(ctx: Ctx, termId: string, m: KeyTermMedia): Promise
 export async function addOwnMedia(ctx: Ctx, termId: string, kind: 'picture' | 'video'): Promise<boolean> {
   const languageId = ctx.language.languageId;
   if (!languageId) return false;
-  // The guide editor's picking, loaded when someone adds a file (the guides folder is not one key words import).
-  const { FileProblem, keepPicked, pickFile } = await import('../guides/files');
   const file = await pickFile(kind === 'picture' ? 'image' : 'video');
   if (!file) return false;
-  let named: { hash: string; format: string };
+  let named: StoredFile;
   try {
-    const ref = await keepPicked(file, kind === 'picture' ? 'image' : 'video', { side: OWN_SIDE });
-    // A picture is shown from its copy (a JPEG); a video as it is.
-    const hash = kind === 'picture' ? ref.lowHash ?? ref.hash : ref.hash;
-    const format = kind === 'picture' && ref.lowHash ? 'jpg' : ref.format;
-    if (!hash || !isStoredFormat(format)) throw new FileProblem(t('guides.files.cannotKeep', { name: file.name }));
-    named = { hash, format };
+    named = await keepOwn(file, kind);
     const store = await getBlobStore();
-    const stored = { hash, format };
     await timedTransfer('up', { orgId: ctx.language.orgId, streamId: languageId, src: 'lang' }, async (timings) => {
-      await uploadBlob(ctx.language.orgId, languageId, stored, store, timings);
+      await uploadBlob(ctx.language.orgId, languageId, named, store, timings);
       return store.sizeOf(named.hash) ?? 0;
     });
   } catch (e) {
@@ -73,4 +67,22 @@ export async function addOwnMedia(ctx: Ctx, termId: string, kind: 'picture' | 'v
     return false;
   }
   return putMedia(ctx, termId, ownToPut(kind, named, file.name));
+}
+
+class FileProblem extends Error {}
+
+/**
+ * Keep a picked file in the blob store as the word will name it: a picture as a JPEG at most OWN_SIDE on its longest
+ * side (one already small and JPEG as it is), a video as it is.
+ */
+async function keepOwn(file: File, kind: 'picture' | 'video'): Promise<StoredFile> {
+  if (file.size > MAX_PICKED_BYTES) {
+    throw new FileProblem(t('guides.files.tooBig', { size: formatNumber(Math.round(file.size / 1024 / 1024)), max: formatNumber(MAX_PICKED_BYTES / 1024 / 1024) }));
+  }
+  const format = formatOfFile(file.type, file.name);
+  const fits = format !== null && (KEY_TERM_MEDIA_FORMATS[kind] as readonly string[]).includes(format);
+  if (!format || !fits) throw new FileProblem(t('guides.files.cannotKeep', { name: file.name }));
+  const store = await getBlobStore();
+  if (kind === 'video' || (format === 'jpg' && file.size < 120_000)) return store.ingestBytes(await bytesOf(file), format);
+  return store.ingestBytes(await lowCopy(file, OWN_SIDE), 'jpg');
 }

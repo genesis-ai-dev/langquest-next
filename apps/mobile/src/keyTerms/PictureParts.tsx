@@ -9,7 +9,7 @@
 // Loaded the first time a word's page shows it (lazyPictures.tsx).
 import { ORG_STREAM, type DictionaryPartDoc, type KeyTermView } from '@langquest-next/core';
 import { useMemo, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { HelpRow } from '../helpMode/helpBadge';
@@ -18,6 +18,7 @@ import { C, space } from '../ui/theme';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { WordMedia } from '../study/ui';
+import { canPickFiles } from '../storage/pickedFile';
 import { loadDocs } from '../library/docStore';
 import { articleIn } from '../reference/dictionaryModel';
 import { filmToPut, findChoices, isOnWord, mediaStream, pictureToPut, type PictureChoice } from './pictureChoicesModel';
@@ -140,9 +141,6 @@ function PictureSheet(props: { ctx: Ctx; term: KeyTermView; onClose: () => void 
     </Sheet>
   );
 }
-
-/** A file of the team's own is picked in the browser only, as the guide editor's are (decision 145). */
-const canPickFiles = Platform.OS === 'web';
 
 const styles = StyleSheet.create({
   item: { gap: space.xs, marginBottom: space.md },
