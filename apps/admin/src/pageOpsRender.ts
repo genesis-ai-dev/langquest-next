@@ -446,6 +446,18 @@ Object.assign(RENDER, {
       (e.files.length ? '<p class="muted">Files: ' + e.files.map((f) => esc(f.name) + ' (' + esc(f.type) + ', ' + size(f.bytes) + ')').join(', ') + '</p>' : '') +
       '</details>').join('');
   },
+  // The addresses that get a copy of each report and contact email by email, with Add and Remove
+  // (docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md); the copies of the last 7 days.
+  forwarding(d) {
+    let h = d.to.length ? '<ul class="fwdlist">' + d.to.map((a) => '<li><span>' + esc(a.email) + '</span> <small class="muted">added ' + when(a.addedAt) + '</small> ' +
+        '<button type="button" class="ghost" data-fwd-remove="' + esc(a.email) + '" aria-label="Remove ' + esc(a.email) + '">Remove</button></li>').join('') + '</ul>'
+      : '<p class="muted">No address gets a copy yet.</p>';
+    h += '<form class="fwdadd" data-fwd-form><label for="fwdnew">Add an address</label> <input id="fwdnew" type="email" autocomplete="off" maxlength="254" placeholder="name@example.org" required> <button type="submit">Add</button></form>';
+    const said = (f) => (f.kind === 'email' ? 'An email' : 'A report') + ' of ' + when(f.at) + ': ' + (f.partly ? 'some addresses did not get it' : 'no address got it') + (f.error ? ' (' + esc(f.error) + ')' : '');
+    h += '<p class="muted">' + num(d.sent) + (d.sent === 1 ? ' copy' : ' copies') + ' went in the last 7 days.' + (d.failed.length ? '' : ' None failed.') + '</p>';
+    if (d.failed.length) h += '<ul class="bad">' + d.failed.map((f) => '<li>' + said(f) + '</li>').join('') + '</ul>';
+    return h;
+  },
   // The research team's report of each day and what it found (pageResearch.ts, docs/research-team.md).
   research(d) { return researchHtml(d); },
   // Last night's tests, every suite together (sources/nightly.ts, decisions.md 209): counts and Linear issues; the detail is in Linear.

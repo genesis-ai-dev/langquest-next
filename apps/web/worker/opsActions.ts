@@ -79,6 +79,11 @@ type Action =
   | { kind: 'line-show'; lines: string[] }
   /** An account's quiet installs marked not an issue, or counted again. */
   | { kind: 'quiet-account'; profile: string; ok: boolean }
+  /**
+   * An address added to the list that gets a copy of each report and contact email by email, or taken off it
+   * (forwardReports.ts, docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md).
+   */
+  | { kind: 'forward-address'; email: string; add: boolean }
   /** A language's tutorial videos filmed each night, or paused (decision 2026-11-21, filming languages switch). */
   | { kind: 'tutorial-filming'; language: string; on: boolean }
   /**
@@ -159,6 +164,8 @@ interface ActionDeps {
   replyDone(id: string, done: 'posted' | 'none' | 'open', by: string): Promise<string>;
   /** An account's quiet installs marked not an issue or counted again, by this staff member: `marked`, `unmarked`, or `not_found` (`ops_quiet_account_mark`). */
   markQuietAccount(profile: string, ok: boolean, by: string): Promise<string>;
+  /** An address added to the copies' list or taken off it, by this staff member: `added`, `removed`, `exists`, `missing`, `invalid` or `full` (`ops_forward_address`). */
+  forwardAddress(email: string, add: boolean, by: string): Promise<string>;
   /** Closes an issue in Linear (server/linear.ts close): the status's name, or null where Linear is not set up. */
   closeIssue(issue: string, as: 'completed' | 'canceled'): Promise<string | null>;
   /** These issues' states in Linear (server/linear.ts states), or null where Linear is not set up. */
@@ -247,6 +254,11 @@ export function parseAction(input: unknown): Action | null {
   if (a.kind === 'run' && typeof a.key === 'string' && isJobKey(a.key)) return { kind: 'run', key: a.key };
   if (a.kind === 'quiet-account' && typeof a.profile === 'string' && UUID.test(a.profile) && typeof a.ok === 'boolean') {
     return { kind: 'quiet-account', profile: a.profile.toLowerCase(), ok: a.ok };
+  }
+  const fa = input as { email?: unknown; add?: unknown };
+  if (a.kind === 'forward-address' && typeof fa.email === 'string' && fa.email.length <= 254
+    && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(fa.email.trim()) && typeof fa.add === 'boolean') {
+    return { kind: 'forward-address', email: fa.email.trim().toLowerCase(), add: fa.add };
   }
   const d = (input as { decision?: unknown }).decision;
   if (a.kind === 'verification' && typeof a.id === 'string' && UUID.test(a.id) && (d === 'grant' || d === 'decline')) return { kind: 'verification', id: a.id, decision: d };
@@ -340,7 +352,7 @@ export function parseAction(input: unknown): Action | null {
  * list to this one.
  */
 export const ACTION_NAMES = [
-  'agent_lesson_remove', 'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'issue_claim', 'issue_close',
+  'agent_lesson_remove', 'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'forward_add', 'forward_remove', 'issue_claim', 'issue_close',
   'issue_info', 'issue_release', 'issue_states', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
   'reply_none', 'reply_open', 'reply_posted', 'roadmap_item', 'roadmap_suggestion', 'run_job', 'suggestion_accepted',
   'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_note', 'tutorials_publish', 'user_issue_note',
@@ -372,6 +384,8 @@ function nameOf(action: Action): { name: ActionName; target: string } {
     case 'line-show': return { name: 'line_shown', target: action.lines[0]!.slice(0, 100) };
     case 'tutorial-filming': return { name: action.on ? 'filming_on' : 'filming_off', target: action.language };
     case 'quiet-account': return { name: action.ok ? 'quiet_ok' : 'quiet_ok_undo', target: action.profile };
+    // Not the address: Claude's read-only logins read ops.actions.
+    case 'forward-address': return { name: action.add ? 'forward_add' : 'forward_remove', target: 'forward list' };
     case 'issue-claim': return { name: action.claim ? 'issue_claim' : 'issue_release', target: action.issue };
     case 'replies-seen': return { name: 'replies_seen', target: 'replies' };
     case 'issue-close': return { name: 'issue_close', target: action.issue };
@@ -427,6 +441,16 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
       await deps.record({ profileId: who.profileId, action: name, target, result: done ? 'ok' : 'refused', ...(done ? {} : { detail: answer }) });
       return done ? { ok: true, result: answer } : answer === 'not_found' ? { ok: false, status: 404, error: 'No request has that id.' }
         : { ok: false, status: 400, error: 'That request is not waiting for staff.' };
+    }
+    if (action.kind === 'forward-address') {
+      const answer = await deps.forwardAddress(action.email, action.add, who.profileId);
+      const done = answer === (action.add ? 'added' : 'removed');
+      await deps.record({ profileId: who.profileId, action: name, target, result: done ? 'ok' : 'refused', ...(done ? {} : { detail: answer }) });
+      return done ? { ok: true, result: answer }
+        : answer === 'exists' ? { ok: false, status: 400, error: 'That address is on the list already.' }
+          : answer === 'missing' ? { ok: false, status: 404, error: 'That address is not on the list.' }
+            : answer === 'full' ? { ok: false, status: 400, error: 'The list has 20 addresses. Take one off first.' }
+              : { ok: false, status: 400, error: 'Not an address that can get copies. A contact mailbox cannot: its copies would make more copies.' };
     }
     if (action.kind === 'quiet-account') {
       const answer = await deps.markQuietAccount(action.profile, action.ok, who.profileId);
@@ -742,6 +766,11 @@ function actionDeps(env: Env): ActionDeps {
     setFilming: async (language, on, by) => {
       const { data, error } = await db().rpc('ops_tutorial_filming_set', { p_language: language, p_on: on, p_by: by });
       if (error) throw new Error(`ops_tutorial_filming_set: ${error.message}`);
+      return String(data);
+    },
+    forwardAddress: async (email, add, by) => {
+      const { data, error } = await db().rpc('ops_forward_address', { p_email: email, p_add: add, p_by: by });
+      if (error) throw new Error(`ops_forward_address: ${error.message}`);
       return String(data);
     },
     markQuietAccount: async (profile, ok, by) => {
