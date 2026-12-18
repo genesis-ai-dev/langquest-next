@@ -8383,6 +8383,7 @@
     "builtIn": {
       "recording": "Rekodi",
       "definition": "Maana",
+      "picture": "Picha na video",
       "properNoun": "Nomino ya pekee",
       "status": "Hali",
       "otherForms": "Maumbo mengine",
@@ -8476,6 +8477,37 @@
       "hidden": "{{name}} imefichwa.",
       "added": "{{name}} imeongezwa.",
       "saved": "{{name}} imehifadhiwa."
+    }
+  },
+  "keyWordPictures": {
+    "add": "Ongeza picha au video",
+    "change": "Ongeza au ondoa picha na video",
+    "addHelp": "Weka picha au video kwenye “{{word}}”, kutoka vifaa vyako vya marejeo au vyako mwenyewe.",
+    "ownCredit": "Imeongezwa na {{name}}",
+    "sheetTitle": "Picha na video za {{word}}",
+    "sheetSub": "Picha husaidia timu kuona neno ni nini.",
+    "onWord": "Kwenye neno hili",
+    "remove": "Ondoa",
+    "removeHelp": "Ondoa “{{title}}” kwenye neno hili.",
+    "find": "Kutoka vifaa vyako vya marejeo",
+    "findPlaceholder": "Tafuta picha au video",
+    "findHelp": "Andika kile picha inaonyesha, kwa mfano “chupa”.",
+    "noneInReference": "Vifaa vyako vya marejeo havina picha wala video. Ongeza seti ya picha katika Vifaa vya marejeo.",
+    "noMatch": "Hakuna picha au video yenye “{{typed}}” katika jina lake.",
+    "isOn": "Kwenye neno",
+    "put": "Ongeza",
+    "putHelp": "Weka “{{title}}” kwenye “{{word}}”.",
+    "noFilm": "“{{title}}” bado haina nakala ya simu.",
+    "own": "Vyako",
+    "ownPicture": "Ongeza picha yako",
+    "ownPictureHelp": "Chagua faili ya picha kwenye kompyuta hii. Simu hupata nakala ndogo zaidi.",
+    "ownVideo": "Ongeza video yako",
+    "ownVideoHelp": "Chagua faili ya video ya MP4 au WebM kwenye kompyuta hii, hadi MB 50.",
+    "ownOnWeb": "Ili kuongeza picha au video yako, fungua neno hili katika programu ya wavuti.",
+    "notSent": "Haijahifadhiwa: faili haikuweza kutumwa. Angalia muunganisho kisha jaribu tena.",
+    "toast": {
+      "added": "“{{title}}” imeongezwa",
+      "removed": "“{{title}}” imeondolewa"
     }
   },
   "sharedWords": {

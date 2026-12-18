@@ -8753,6 +8753,7 @@
     "builtIn": {
       "recording": "Gravação",
       "definition": "Definição",
+      "picture": "Imagens e vídeos",
       "properNoun": "Nome próprio",
       "status": "Status",
       "otherForms": "Outras formas",
@@ -8846,6 +8847,37 @@
       "hidden": "{{name}} está oculto.",
       "added": "{{name}} foi adicionado.",
       "saved": "{{name}} foi salvo."
+    }
+  },
+  "keyWordPictures": {
+    "add": "Adicionar uma imagem ou vídeo",
+    "change": "Adicionar ou remover imagens e vídeos",
+    "addHelp": "Coloque uma imagem ou um vídeo em “{{word}}”, do seu material de referência ou seu.",
+    "ownCredit": "Adicionado por {{name}}",
+    "sheetTitle": "Imagens e vídeos para {{word}}",
+    "sheetSub": "Uma imagem ajuda a equipe a ver o que é a palavra.",
+    "onWord": "Nesta palavra",
+    "remove": "Remover",
+    "removeHelp": "Tirar “{{title}}” desta palavra.",
+    "find": "Do seu material de referência",
+    "findPlaceholder": "Encontrar uma imagem ou vídeo",
+    "findHelp": "Digite o que a imagem mostra, por exemplo “jarro”.",
+    "noneInReference": "Seu material de referência não tem imagens nem vídeos. Adicione um conjunto de imagens em Material de referência.",
+    "noMatch": "Nenhuma imagem ou vídeo tem “{{typed}}” no título.",
+    "isOn": "Na palavra",
+    "put": "Adicionar",
+    "putHelp": "Colocar “{{title}}” em “{{word}}”.",
+    "noFilm": "“{{title}}” ainda não tem cópia para celulares.",
+    "own": "Seus",
+    "ownPicture": "Adicionar sua imagem",
+    "ownPictureHelp": "Escolha um arquivo de imagem neste computador. Os celulares recebem uma cópia menor.",
+    "ownVideo": "Adicionar seu vídeo",
+    "ownVideoHelp": "Escolha um arquivo de vídeo MP4 ou WebM neste computador, até 50 MB.",
+    "ownOnWeb": "Para adicionar sua imagem ou vídeo, abra esta palavra no aplicativo web.",
+    "notSent": "Não salvo: não foi possível enviar o arquivo. Verifique a conexão e tente de novo.",
+    "toast": {
+      "added": "“{{title}}” adicionado",
+      "removed": "“{{title}}” removido"
     }
   },
   "sharedWords": {

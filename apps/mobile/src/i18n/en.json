@@ -8383,6 +8383,7 @@
     "builtIn": {
       "recording": "Recording",
       "definition": "Definition",
+      "picture": "Pictures and videos",
       "properNoun": "Proper noun",
       "status": "Status",
       "otherForms": "Other forms",
@@ -8476,6 +8477,37 @@
       "hidden": "{{name}} is hidden.",
       "added": "{{name}} is added.",
       "saved": "{{name}} is saved."
+    }
+  },
+  "keyWordPictures": {
+    "add": "Add a picture or video",
+    "change": "Add or remove pictures and videos",
+    "addHelp": "Put a picture or a video on “{{word}}”, from your reference material or your own.",
+    "ownCredit": "Added by {{name}}",
+    "sheetTitle": "Pictures and videos for {{word}}",
+    "sheetSub": "A picture helps the team see what the word is.",
+    "onWord": "On this word",
+    "remove": "Remove",
+    "removeHelp": "Take “{{title}}” off this word.",
+    "find": "From your reference material",
+    "findPlaceholder": "Find a picture or video",
+    "findHelp": "Type what the picture shows, for example “jar”.",
+    "noneInReference": "Your reference material has no pictures or videos. Add a set of pictures in Reference material.",
+    "noMatch": "No picture or video has “{{typed}}” in its title.",
+    "isOn": "On the word",
+    "put": "Add",
+    "putHelp": "Put “{{title}}” on “{{word}}”.",
+    "noFilm": "“{{title}}” has no copy for phones yet.",
+    "own": "Your own",
+    "ownPicture": "Add your own picture",
+    "ownPictureHelp": "Choose a picture file on this computer. Phones get a smaller copy.",
+    "ownVideo": "Add your own video",
+    "ownVideoHelp": "Choose an MP4 or WebM video file on this computer, up to 50 MB.",
+    "ownOnWeb": "To add your own picture or video, open this word in the web app.",
+    "notSent": "Not saved: the file could not be sent. Check the connection and try again.",
+    "toast": {
+      "added": "Added “{{title}}”",
+      "removed": "Removed “{{title}}”"
     }
   },
   "sharedWords": {

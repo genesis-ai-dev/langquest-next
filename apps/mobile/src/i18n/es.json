@@ -8753,6 +8753,7 @@
     "builtIn": {
       "recording": "Grabación",
       "definition": "Definición",
+      "picture": "Imágenes y videos",
       "properNoun": "Nombre propio",
       "status": "Estado",
       "otherForms": "Otras formas",
@@ -8846,6 +8847,37 @@
       "hidden": "{{name}} está oculto.",
       "added": "{{name}} se añadió.",
       "saved": "{{name}} se guardó."
+    }
+  },
+  "keyWordPictures": {
+    "add": "Agregar una imagen o video",
+    "change": "Agregar o quitar imágenes y videos",
+    "addHelp": "Pon una imagen o un video en «{{word}}», de tu material de referencia o tuyo.",
+    "ownCredit": "Agregado por {{name}}",
+    "sheetTitle": "Imágenes y videos para {{word}}",
+    "sheetSub": "Una imagen ayuda al equipo a ver qué es la palabra.",
+    "onWord": "En esta palabra",
+    "remove": "Quitar",
+    "removeHelp": "Quitar «{{title}}» de esta palabra.",
+    "find": "De tu material de referencia",
+    "findPlaceholder": "Buscar una imagen o video",
+    "findHelp": "Escribe lo que muestra la imagen, por ejemplo «jarra».",
+    "noneInReference": "Tu material de referencia no tiene imágenes ni videos. Agrega un conjunto de imágenes en Material de referencia.",
+    "noMatch": "Ninguna imagen ni video tiene «{{typed}}» en su título.",
+    "isOn": "En la palabra",
+    "put": "Agregar",
+    "putHelp": "Poner «{{title}}» en «{{word}}».",
+    "noFilm": "«{{title}}» aún no tiene copia para teléfonos.",
+    "own": "Tuyos",
+    "ownPicture": "Agregar tu imagen",
+    "ownPictureHelp": "Elige un archivo de imagen en esta computadora. Los teléfonos reciben una copia más pequeña.",
+    "ownVideo": "Agregar tu video",
+    "ownVideoHelp": "Elige un archivo de video MP4 o WebM en esta computadora, de hasta 50 MB.",
+    "ownOnWeb": "Para agregar tu imagen o video, abre esta palabra en la aplicación web.",
+    "notSent": "No guardado: no se pudo enviar el archivo. Revisa la conexión e inténtalo de nuevo.",
+    "toast": {
+      "added": "Se agregó «{{title}}»",
+      "removed": "Se quitó «{{title}}»"
     }
   },
   "sharedWords": {

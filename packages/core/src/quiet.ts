@@ -50,6 +50,7 @@ export const eventsThatCannotChangeInbox: ReadonlySet<EventType> = new Set<Event
   'v1.KeyTermLinked',
   'v1.KeyTermWordReplaced',
   'v1.KeyTermUseKept',
+  'v1.KeyTermMediaSet',
   'v1.ReferenceSet',
   'v1.ReferenceLanguageSet',
   'v1.PassageReferenceLinked',

@@ -1,5 +1,6 @@
 import type { LanguageState } from './state';
 import { keyTermFieldValues, type KeyTermFieldValues } from './keyTermFields';
+import { keyTermMediaOf, type KeyTermMedia } from './keyTermMedia';
 
 /**
  * Reference material and key terms (docs/flow-coverage-audit.md 5.E).
@@ -114,6 +115,8 @@ export interface KeyTermView {
   audioRenderings: { renderingId: string; blobHash: string; durationMs: number; actorId: string; wayId: string; duringTakeId?: string }[];
   /** Its fields' values and their history (keyTermFields.ts). */
   fields: KeyTermFieldValues;
+  /** Its pictures and videos, in the order they were put on it (keyTermMedia.ts). */
+  media: KeyTermMedia[];
 }
 
 export function keyTermView(state: LanguageState, termId: string): KeyTermView | null {
@@ -133,7 +136,8 @@ export function keyTermView(state: LanguageState, termId: string): KeyTermView |
     audioRenderings: Object.entries(t.audioRenderings ?? {})
       .sort(([, a], [, b]) => (a.hlc < b.hlc ? -1 : 1))
       .map(([renderingId, r]) => ({ renderingId, blobHash: r.blobHash, durationMs: r.durationMs, actorId: r.actorId, wayId: r.wayId, ...(r.duringTakeId !== undefined ? { duringTakeId: r.duringTakeId } : {}) })),
-    fields: keyTermFieldValues(t.fieldChanges)
+    fields: keyTermFieldValues(t.fieldChanges),
+    media: keyTermMediaOf(t.media)
   };
 }
 

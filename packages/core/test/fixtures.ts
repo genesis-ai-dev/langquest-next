@@ -148,6 +148,10 @@ export function buildStep11Fixture(): AnyEvent[] {
   emit('dB', 't1', 'v1.KeyTermValueSet', { termId: 'kt-logos', fieldId: 'status', value: 'preferred' });
   emit('dB', 't1', 'v1.KeyTermValueSet', { termId: 'kt-logos', fieldId: 'f-pos', value: 'o-noun' });
   emit('dB', 't1', 'v1.KeyTermItemSet', { termId: 'kt-logos', fieldId: 'otherForms', item: 'Wëtic', on: true });
+  // A word's pictures and videos: one from the library, one of the team's own, and one taken off (keyTermMedia.ts).
+  emit('dB', 't1', 'v1.KeyTermMediaSet', { termId: 'kt-logos', mediaId: 'm-jar', kind: 'picture', hash: 'd'.repeat(64), format: 'jpg', itemId: 'ubs-images.eng', url: 'https://cdn.example.org/jar.jpg', title: 'Alabaster jar', credit: 'UBS, CC0', shown: true });
+  emit('dA', 'lead', 'v1.KeyTermMediaSet', { termId: 'kt-logos', mediaId: 'm-own', kind: 'video', hash: 'e'.repeat(64), format: 'mp4', seconds: 12, title: '', shown: true });
+  emit('dB', 't1', 'v1.KeyTermMediaSet', { termId: 'kt-logos', mediaId: 'm-own', kind: 'video', hash: 'e'.repeat(64), format: 'mp4', seconds: 12, title: '', shown: false });
   // A word linked to two of the organization's shared words, and notes on a link (sharedKeyTerms.ts).
   emit('dB', 't1', 'v1.KeyTermSharedLinked', { termId: 'kt-logos', sharedTermId: 'eng-word', linked: true });
   emit('dA', 'lead', 'v1.KeyTermSharedLinked', { termId: 'kt-logos', sharedTermId: 'npi-shabda', linked: true });
@@ -332,6 +336,9 @@ export function buildRecordFixture(): AnyEvent[] {
   raw('tie-x', 'lead', 'dA', `${tie}dA`, 'v1.KeyTermValueSet', { termId: 'kt-logos', fieldId: 'status', value: 'inUse' });
   raw('tie-y', 't1', 'dB', `${tie}dA`, 'v1.KeyTermValueSet', { termId: 'kt-logos', fieldId: 'status', value: 'doNotUse' });
   raw('tie-z', 't1', 'dB', `${tie}dB`, 'v1.KeyTermItemSet', { termId: 'kt-logos', fieldId: 'otherForms', item: 'Wëtic', on: false });
+  // A picture put on and taken off at one clock.
+  raw('tie-media-a', 'lead', 'dA', `${tie}dA`, 'v1.KeyTermMediaSet', { termId: 'kt-logos', mediaId: 'm-jar', kind: 'picture', hash: 'd'.repeat(64), format: 'jpg', title: 'Jar', shown: false });
+  raw('tie-media-b', 't1', 'dB', `${tie}dA`, 'v1.KeyTermMediaSet', { termId: 'kt-logos', mediaId: 'm-jar', kind: 'picture', hash: 'd'.repeat(64), format: 'jpg', title: 'Alabaster jar', shown: true });
   raw('tie-za', 'lead', 'dA', `${tie}dB`, 'v1.KeyTermFieldDefined', { fieldId: 'f-pos', name: 'Word class', kind: 'text' });
   raw('tie-zb', 'lead', 'dA', `${tie}dB`, 'v1.KeyTermFieldShown', { fieldId: 'otherForms', state: 'inherit' });
   raw('tie-zc', 'lead', 'dA', `${tie}dB`, 'v1.KeyTermFieldOptionSet', { fieldId: 'f-pos', optionId: 'o-verb', label: 'Verb', removed: true });

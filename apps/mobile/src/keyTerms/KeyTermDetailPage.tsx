@@ -34,6 +34,7 @@ import { passagesToMark } from './keyMarksModel';
 import { useKeyMarks } from './useKeyMarks';
 import { AskAgainButton } from './AskAgain';
 import { FieldEditor, FieldHistory, WordFields } from './lazyFields';
+import { WordPictures } from './lazyPictures';
 import { WordLinks } from './lazyShared';
 import { plainMeaning } from './searchModel';
 import { othersSay, bibleMissing } from '../helps/helpsModel';
@@ -163,6 +164,8 @@ export function KeyTermDetailPage({ ctx }: { ctx: Ctx }) {
         {definition?.shown ? <Text style={txt.body}>{meaning || t('config.keyTerm.noMeaning')}</Text> : null}
         <Text style={[txt.xsStrong, { color: C.primary }]}>{scopeTitles.length ? t('config.keyTerm.appearsIn', { places: listOf(scopeTitles) }) : t('config.keyTerm.everyPassage')}</Text>
       </Card>
+      {/* Its pictures and videos, put on it by the team (docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md). */}
+      {keyTermFieldShown(fields, 'picture') ? <WordPictures ctx={ctx} term={term} canEdit={canEdit} /> : null}
 
       {/* The team's dictionaries' articles for the word (decision 2026-12-07). */}
       <LookItUp ctx={ctx} termId={term.termId} term={term.term} />

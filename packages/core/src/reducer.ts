@@ -7,6 +7,7 @@ import { applyReferenceEvent } from './references';
 import { applyLanguageSharedLinkEvent, emptyLanguageSharedLinks } from './sharedKeyTerms';
 import { applyKeyTermChangeEvent, emptyKeyTermChanges } from './keyTermChanges';
 import { applyKeyTermFieldChange, applyLanguageKeyTermFieldEvent, emptyLanguageKeyTermFields } from './keyTermFields';
+import { applyKeyTermMediaEvent } from './keyTermMedia';
 import { earlier } from './ties';
 import { countEvent } from './changes';
 
@@ -15,7 +16,7 @@ import { countEvent } from './changes';
  * events. Snapshots are tagged with this; a client only loads snapshots at
  * its own version.
  */
-export const REDUCER_VERSION = 28;
+export const REDUCER_VERSION = 29;
 
 // The revision and the change log live in changes.ts; re-exported for the callers that read them here.
 export { markChanged, stateRevision } from './changes';
@@ -371,6 +372,11 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
     case 'v1.KeyTermValueSet':
     case 'v1.KeyTermItemSet':
       applyKeyTermFieldChange((keyTerm(state, event.payload.termId).fieldChanges ??= {}), event);
+      break;
+
+    // A word's pictures and videos (docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md).
+    case 'v1.KeyTermMediaSet':
+      applyKeyTermMediaEvent((keyTerm(state, event.payload.termId).media ??= {}), event);
       break;
 
     case 'v1.KeyTermSharedLinked':

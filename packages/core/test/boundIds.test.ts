@@ -86,6 +86,8 @@ const DRIVE: { [K in keyof Commands]: (c: Commands, s: LanguageState) => EventSp
   // A word's field values on a term someone else named, and the language's own fields (decision 2026-11-30-key-word-fields).
   setKeyTermValue: (_c, s) => commands(withTerm(s)).setKeyTermValue({ commandId: CMD, termId: TERM_OF_OTHER, fieldId: 'definition', value: 'meaning' }),
   setKeyTermItem: (_c, s) => commands(withTerm(s)).setKeyTermItem({ commandId: CMD, termId: TERM_OF_OTHER, fieldId: 'otherForms', item: 'words', on: true }),
+  // A picture on a term someone else named (docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md).
+  setKeyTermMedia: (_c, s) => commands(withTerm(s)).setKeyTermMedia({ commandId: CMD, termId: TERM_OF_OTHER, media: { mediaId: 'm-1', kind: 'picture', hash: HASH, format: 'jpg', title: 'Jar', shown: true } }),
   // A link from a word someone else named to a shared word, and a note on it (docs/decisions/2026-11-30-shared-key-words.md).
   linkSharedKeyTerm: (_c, s) => commands(withTerm(s)).linkSharedKeyTerm({ commandId: CMD, termId: TERM_OF_OTHER, sharedTermId: 'shared-1', linked: true }),
   noteKeyTermLink: (_c, s) => commands(withTerm(s)).noteKeyTermLink({ commandId: CMD, termId: TERM_OF_OTHER, sharedTermId: 'shared-1', text: 'why', blobHash: HASH }),

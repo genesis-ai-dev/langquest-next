@@ -8753,6 +8753,7 @@
     "builtIn": {
       "recording": "Enregistrement",
       "definition": "Définition",
+      "picture": "Images et vidéos",
       "properNoun": "Nom propre",
       "status": "Statut",
       "otherForms": "Autres formes",
@@ -8846,6 +8847,37 @@
       "hidden": "{{name}} est masqué.",
       "added": "{{name}} est ajouté.",
       "saved": "{{name}} est enregistré."
+    }
+  },
+  "keyWordPictures": {
+    "add": "Ajouter une image ou une vidéo",
+    "change": "Ajouter ou retirer des images et vidéos",
+    "addHelp": "Mettre une image ou une vidéo sur « {{word}} », de vos documents de référence ou des vôtres.",
+    "ownCredit": "Ajouté par {{name}}",
+    "sheetTitle": "Images et vidéos pour {{word}}",
+    "sheetSub": "Une image aide l’équipe à voir ce qu’est le mot.",
+    "onWord": "Sur ce mot",
+    "remove": "Retirer",
+    "removeHelp": "Retirer « {{title}} » de ce mot.",
+    "find": "De vos documents de référence",
+    "findPlaceholder": "Trouver une image ou une vidéo",
+    "findHelp": "Tapez ce que montre l’image, par exemple « jarre ».",
+    "noneInReference": "Vos documents de référence n’ont pas d’images ni de vidéos. Ajoutez un ensemble d’images dans Documents de référence.",
+    "noMatch": "Aucune image ni vidéo n’a « {{typed}} » dans son titre.",
+    "isOn": "Sur le mot",
+    "put": "Ajouter",
+    "putHelp": "Mettre « {{title}} » sur « {{word}} ».",
+    "noFilm": "« {{title}} » n’a pas encore de copie pour les téléphones.",
+    "own": "Les vôtres",
+    "ownPicture": "Ajouter votre image",
+    "ownPictureHelp": "Choisissez un fichier image sur cet ordinateur. Les téléphones reçoivent une copie plus petite.",
+    "ownVideo": "Ajouter votre vidéo",
+    "ownVideoHelp": "Choisissez un fichier vidéo MP4 ou WebM sur cet ordinateur, jusqu’à 50 Mo.",
+    "ownOnWeb": "Pour ajouter votre image ou votre vidéo, ouvrez ce mot dans l’application web.",
+    "notSent": "Non enregistré : le fichier n’a pas pu être envoyé. Vérifiez la connexion et réessayez.",
+    "toast": {
+      "added": "« {{title}} » ajouté",
+      "removed": "« {{title}} » retiré"
     }
   },
   "sharedWords": {

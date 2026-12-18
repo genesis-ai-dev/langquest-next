@@ -7,6 +7,7 @@ import type { ReferenceWorkEvents } from './references';
 import type { KeyTermFieldWorkEvents } from './keyTermFields';
 import type { SharedKeyTermWorkEvents } from './sharedKeyTerms';
 import type { KeyTermChangeEvents } from './keyTermChanges';
+import type { KeyTermMediaWorkEvents } from './keyTermMedia';
 
 /** What a step can show (v1.CheckShowsSet): the Bible and the guide heard or read, key words, notes, earlier work, the dictionaries. */
 export const SHOWN = ['bibleAudio', 'bibleText', 'guideAudio', 'guideText', 'terms', 'notes', 'earlier', 'dictionary'] as const;
@@ -41,7 +42,7 @@ export interface Card {
   atMs?: number;
 }
 
-export interface EventPayloads extends OrgEventPayloads, MaterialEvents, RecordEvents, LibraryWorkEvents, ReferenceWorkEvents, KeyTermFieldWorkEvents, SharedKeyTermWorkEvents, KeyTermChangeEvents {
+export interface EventPayloads extends OrgEventPayloads, MaterialEvents, RecordEvents, LibraryWorkEvents, ReferenceWorkEvents, KeyTermFieldWorkEvents, SharedKeyTermWorkEvents, KeyTermChangeEvents, KeyTermMediaWorkEvents {
   'v1.UnitAdded': {
     unitId: string;
     parentUnitId: string | null;

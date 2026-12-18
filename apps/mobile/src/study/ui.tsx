@@ -194,10 +194,10 @@ export function ContributeSheet(props: {
 const MEDIA_ICON: Record<StudyMediaKind, IconName> = { map: 'map', photo: 'camera', illustration: 'media', video: 'video' };
 
 /** A film plays where it is (VideoPlayer: the phone's player, or the browser's); anything else is a picture. */
-function MediaImage(props: { item: StudyMedia; orgId?: string | null; whole?: boolean; zoom?: boolean }) {
+function MediaImage(props: { item: StudyMedia; orgId?: string | null; whole?: boolean; zoom?: boolean; streamId?: string | undefined }) {
   const it = props.item;
   if (it.kind === 'video') {
-    return <VideoPlayer orgId={props.orgId} title={it.title}
+    return <VideoPlayer orgId={props.orgId} title={it.title} {...(props.streamId ? { streamId: props.streamId } : {})}
       film={{ ...(it.url ? { url: it.url } : {}), ...(it.file ? { hash: it.file.hash, format: it.file.format } : {}), ...(it.poster ? { poster: it.poster } : {}), ...(it.seconds ? { seconds: it.seconds } : {}) }} />;
   }
   return <PictureImage {...props} />;
@@ -207,11 +207,11 @@ function MediaImage(props: { item: StudyMedia; orgId?: string | null; whole?: bo
  * The picture when there is a file for it (FIA sends low-resolution copies), a neutral stand-in otherwise or offline.
  * `whole` shows all of it, not cut to fit. `zoom`: a tap opens it on the whole screen, to pinch and drag (PictureZoom.tsx).
  */
-function PictureImage(props: { item: StudyMedia; orgId?: string | null; whole?: boolean; zoom?: boolean }) {
+function PictureImage(props: { item: StudyMedia; orgId?: string | null; whole?: boolean; zoom?: boolean; streamId?: string | undefined }) {
   // Told when a study file arrives, so a picture that came while the guide is open shows without reopening it.
   useSyncExternalStore(onStudyFiles, studyRevision, studyRevision);
   const it = props.item;
-  const { uri, waiting } = useStudyFileUri(props.orgId, it.file, it.url);
+  const { uri, waiting } = useStudyFileUri(props.orgId, it.file, it.url, { streamId: props.streamId });
   // A picture shown from its address shows the phone's copy kept by that address when there is one (studyFiles.ts):
   // one known only by its address, or one whose stored file could not come; a stored file is already local.
   const shown = uri === it.url ? studyUri(uri) : uri;
@@ -250,13 +250,26 @@ function PictureImage(props: { item: StudyMedia; orgId?: string | null; whole?: 
  * from its web address, as every such picture was before 2026-12-11.
  */
 export function AddressPicture(props: { url: string; title: string; file?: { hash: string; format: string } | undefined; orgId?: string | null | undefined }) {
+  return <WordMedia kind="picture" title={props.title} url={props.url} file={props.file} orgId={props.orgId} />;
+}
+
+/**
+ * A picture or a video by its file and, when it has one, its address: a picture full width and whole, a tap opening
+ * it to zoom; a video as VideoPlayer plays it. `streamId`: the folder its file is in, when it is not the
+ * organization's (a team's own picture on a key word is in the language's files, keyTerms/PictureParts.tsx).
+ */
+export function WordMedia(props: {
+  kind: 'picture' | 'video'; title: string; url?: string | undefined; file?: { hash: string; format: string } | undefined;
+  poster?: string | undefined; seconds?: number | undefined; orgId?: string | null | undefined; streamId?: string | undefined;
+}) {
   const format = props.file?.format === 'jpeg' ? 'jpg' : props.file?.format;
   const file = props.file && isStoredFormat(format) ? { hash: props.file.hash, format } : undefined;
-  return (
-    <View style={styles.imageWrap}>
-      <MediaImage item={{ id: props.url, kind: 'photo', title: props.title, caption: '', url: props.url, ...(file ? { file } : {}) }} orgId={props.orgId} whole zoom />
-    </View>
-  );
+  const item: StudyMedia = {
+    id: props.url ?? file?.hash ?? props.title, kind: props.kind === 'video' ? 'video' : 'photo', title: props.title, caption: '',
+    ...(props.url ? { url: props.url } : {}), ...(file ? { file } : {}), ...(props.poster ? { poster: props.poster } : {}), ...(props.seconds ? { seconds: props.seconds } : {})
+  };
+  const media = <MediaImage item={item} orgId={props.orgId} streamId={props.streamId} whole zoom />;
+  return props.kind === 'video' ? media : <View style={styles.imageWrap}>{media}</View>;
 }
 
 /** A set of pictures or a map, full width. A tap opens a picture on the whole screen, to zoom; a map opens full size. */

@@ -17,8 +17,9 @@ function Playing(props: { uri: string; title: string }) {
   return <VideoView player={player} nativeControls contentFit="contain" fullscreenOptions={{ enable: true }} accessibilityLabel={props.title} style={videoStyles.frame} />;
 }
 
-export function VideoPlayer(props: { orgId: string | null | undefined; film: FilmRef; title: string }) {
-  const src = useVideoSource(props.orgId, props.film);
+export function VideoPlayer(props: { orgId: string | null | undefined; film: FilmRef; title: string; streamId?: string }) {
+  // `streamId` a language: a film of the language's own (a key word's video), not one of the organization's files.
+  const src = useVideoSource(props.orgId, props.film, props.streamId);
   const [uri, setUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);

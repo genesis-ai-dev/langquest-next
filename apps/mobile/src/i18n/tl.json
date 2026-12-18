@@ -8383,6 +8383,7 @@
     "builtIn": {
       "recording": "Recording",
       "definition": "Kahulugan",
+      "picture": "Mga larawan at video",
       "properNoun": "Pangngalang pantangi",
       "status": "Katayuan",
       "otherForms": "Iba pang anyo",
@@ -8476,6 +8477,37 @@
       "hidden": "Nakatago na ang {{name}}.",
       "added": "Naidagdag na ang {{name}}.",
       "saved": "Na-save na ang {{name}}."
+    }
+  },
+  "keyWordPictures": {
+    "add": "Magdagdag ng larawan o video",
+    "change": "Magdagdag o mag-alis ng mga larawan at video",
+    "addHelp": "Maglagay ng larawan o video sa “{{word}}”, mula sa iyong reference material o sa sarili mo.",
+    "ownCredit": "Idinagdag ni {{name}}",
+    "sheetTitle": "Mga larawan at video para sa {{word}}",
+    "sheetSub": "Tinutulungan ng larawan ang team na makita kung ano ang salita.",
+    "onWord": "Nasa salitang ito",
+    "remove": "Alisin",
+    "removeHelp": "Alisin ang “{{title}}” sa salitang ito.",
+    "find": "Mula sa iyong reference material",
+    "findPlaceholder": "Maghanap ng larawan o video",
+    "findHelp": "I-type ang ipinapakita ng larawan, halimbawa “banga”.",
+    "noneInReference": "Walang larawan o video ang iyong reference material. Magdagdag ng set ng mga larawan sa Reference material.",
+    "noMatch": "Walang larawan o video na may “{{typed}}” sa pamagat.",
+    "isOn": "Nasa salita",
+    "put": "Idagdag",
+    "putHelp": "Ilagay ang “{{title}}” sa “{{word}}”.",
+    "noFilm": "Wala pang kopya para sa telepono ang “{{title}}”.",
+    "own": "Sarili mo",
+    "ownPicture": "Idagdag ang sarili mong larawan",
+    "ownPictureHelp": "Pumili ng file ng larawan sa computer na ito. Mas maliit na kopya ang makukuha ng mga telepono.",
+    "ownVideo": "Idagdag ang sarili mong video",
+    "ownVideoHelp": "Pumili ng MP4 o WebM na video file sa computer na ito, hanggang 50 MB.",
+    "ownOnWeb": "Para idagdag ang sarili mong larawan o video, buksan ang salitang ito sa web app.",
+    "notSent": "Hindi na-save: hindi naipadala ang file. Tingnan ang koneksyon at subukan ulit.",
+    "toast": {
+      "added": "Idinagdag ang “{{title}}”",
+      "removed": "Inalis ang “{{title}}”"
     }
   },
   "sharedWords": {

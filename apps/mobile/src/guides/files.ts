@@ -70,9 +70,9 @@ function lowSize(width: number, height: number, side = LOW_SIDE): { width: numbe
 }
 
 /** The phone copy of a picture: drawn on a canvas at most LOW_SIDE on its longest side, as JPEG. */
-async function lowCopy(file: File): Promise<Uint8Array<ArrayBuffer>> {
+async function lowCopy(file: File, side = LOW_SIDE): Promise<Uint8Array<ArrayBuffer>> {
   const bitmap = await createImageBitmap(file);
-  const size = lowSize(bitmap.width, bitmap.height);
+  const size = lowSize(bitmap.width, bitmap.height, side);
   const canvas = document.createElement('canvas');
   canvas.width = size.width;
   canvas.height = size.height;
@@ -106,8 +106,10 @@ export class FileProblem extends Error {}
 /**
  * Keep a picked file in the blob store and say how the guide names it: a
  * picture with its phone copy (`lowHash`), a film or an audio file as it is.
+ * `side`: the phone copy's longest side, when it is not LOW_SIDE (a key
+ * word's picture is shown whole and zoomed, so its copy is larger).
  */
-export async function keepPicked(file: File, kind: PickKind): Promise<MediaRef> {
+export async function keepPicked(file: File, kind: PickKind, opts: { side?: number } = {}): Promise<MediaRef> {
   if (file.size > MAX_BYTES) {
     throw new FileProblem(t('guides.files.tooBig', { size: formatNumber(Math.round(file.size / 1024 / 1024)), max: formatNumber(MAX_BYTES / 1024 / 1024) }));
   }
@@ -117,7 +119,7 @@ export async function keepPicked(file: File, kind: PickKind): Promise<MediaRef> 
   const original = await store.ingestBytes(await bytesOf(file), format);
   if (kind === 'image') {
     // A picture already small and JPEG is its own phone copy.
-    const low = format === 'jpg' && file.size < 120_000 ? original : await store.ingestBytes(await lowCopy(file), 'jpg');
+    const low = format === 'jpg' && file.size < 120_000 ? original : await store.ingestBytes(await lowCopy(file, opts.side), 'jpg');
     // The size of the copy a phone keeps, so a download can say how large the guide's files are (core contentSizes.ts).
     return { hash: original.hash, lowHash: low.hash, format, ...sized(store.sizeOf(low.hash)) };
   }

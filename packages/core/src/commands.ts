@@ -9,6 +9,7 @@ import { languageLinksOf, rowMemberKey } from './sharedKeyTerms';
 import { keepKey, MAX_MARKED_PASSAGES, replacementKey } from './keyTermChanges';
 import { KEY_TERM_FIELD_ID, RESERVED_KEY_TERM_FIELD_IDS, keyTermFieldValues, type KeyTermFieldKind, type KeyTermFieldLanguageSay } from './keyTermFields';
 import { cardVerseEvents, type PartMark } from './verses';
+import { keyTermMediaByFile, keyTermMediaOf, type KeyTermMediaWorkEvents } from './keyTermMedia';
 import { cleanUpOf, mayCleanUp } from './cards';
 import { CUSTOM_FLOW, flowStepId, flowStepPrefix, type DepartureType, type KindDef, type NoteAnchor, type QuestionSpec, type RecordEvents, type ReviewOutcome, type ReviewVia } from './record';
 
@@ -254,6 +255,11 @@ export interface Commands {
   setKeyTermValue(c: { commandId: string; termId: string; fieldId: string; value: string }): EventSpec[];
   /** Put one item on a word's field that holds several (choices, linked words, other forms), or take it off. Nothing when it is already so. */
   setKeyTermItem(c: { commandId: string; termId: string; fieldId: string; item: string; on: boolean }): EventSpec[];
+  /**
+   * Put a picture or a video on a word, or take it off (`shown` false), as keyTermMedia.ts keeps them. Nothing when
+   * the word already shows it so. A picture's file is put on a word once: a second time, it is the same picture.
+   */
+  setKeyTermMedia(c: { commandId: string; termId: string; media: Omit<KeyTermMediaWorkEvents['v1.KeyTermMediaSet'], 'termId'> }): EventSpec[];
   /** Link one of the language's words to a shared word of the organization, or take the link off (docs/decisions/2026-11-30-shared-key-words.md). Nothing when it is already so. */
   linkSharedKeyTerm(c: { commandId: string; termId: string; sharedTermId: string; linked: boolean }): EventSpec[];
   /** A note on the link between one of the language's words and a shared word: words, a voice note, or both. */
@@ -729,6 +735,19 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
       const on = (keyTermFieldValues(term.fieldChanges).items[c.fieldId] ?? []).includes(item);
       if (on === c.on) return [];
       return [{ id: ids(c.commandId)(), type: 'v1.KeyTermItemSet', payload: { termId: c.termId, fieldId: c.fieldId, item, on: c.on } }];
+    },
+
+    setKeyTermMedia(c) {
+      const term = state.keyTerms[c.termId];
+      if (!term?.term) throw refusal('termNotHere');
+      const on = keyTermMediaOf(term.media);
+      const same = keyTermMediaByFile(on, c.media.hash);
+      // The same file again is the picture already on the word: it is not put on twice.
+      const mediaId = c.media.shown && same ? same.mediaId : c.media.mediaId;
+      const now = term.media?.[mediaId]?.value;
+      const payload = { ...c.media, termId: c.termId, mediaId };
+      if (!payload.shown ? !now?.shown : now?.shown && now.hash === payload.hash) return [];
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermMediaSet', payload }];
     },
 
     linkSharedKeyTerm(c) {
