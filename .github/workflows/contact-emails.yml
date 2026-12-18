@@ -1,0 +1,54 @@
+# The emails sent to contact@langquest.org, copied to the ops dashboard's User reports page every 10 minutes
+# (docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md).
+#
+# scripts/contact-emails.mjs signs in to the mailbox at MXroute with the secret CONTACT_MAILBOX_PASSWORD, opens the
+# inbox read-only (it never marks, moves or deletes an email), and sends the emails the dashboard does not have yet
+# to the app Worker's /api/contact-emails, which lets in this workflow on main by its OIDC token. It holds no
+# production key and starts no Claude. The repository is public, and so is this log: the script prints counts only.
+# A late or dropped run is read by the next one: each run looks 14 days back.
+#
+# Without the secret, each run says so on the dashboard and ends green. Set it at
+# https://github.com/genesis-ai-dev/langquest-next/settings/secrets/actions (name CONTACT_MAILBOX_PASSWORD).
+name: contact-emails
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'How many days back to read (1 to 365). Empty: 14.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contact-emails
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # id-token: the Worker's door lets this workflow in by it.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/contact-emails.mjs
+            scripts/gh.mjs
+            .node-version
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version, package-manager-cache: false }
+      - name: Copy the new emails to the dashboard
+        env:
+          CONTACT_MAILBOX_PASSWORD: ${{ secrets.CONTACT_MAILBOX_PASSWORD }}
+          DAYS: ${{ inputs.days }}
+        run: node scripts/contact-emails.mjs ${DAYS:+--days "$DAYS"}

@@ -60,7 +60,7 @@ export async function timeRequest(
  * the cards' check of resolved lines wait for the whole ops dashboard (apps/admin/src/lines.ts), 7 to 20 s
  * since 2026-11-17; timed with people's requests in `other`, they made it look slow (LAN-328).
  */
-const JOB_DOORS = ['/api/user-issues', '/api/card-questions', '/api/tutorial-review', '/api/tutorial-filmed', '/api/merge-checks', '/api/timing-jobs', '/api/claude-sessions'];
+const JOB_DOORS = ['/api/user-issues', '/api/card-questions', '/api/tutorial-review', '/api/tutorial-filmed', '/api/merge-checks', '/api/timing-jobs', '/api/claude-sessions', '/api/contact-emails'];
 
 /** Which kind of request this is; null for what is not counted (the web app and its files). */
 export function routeClass(method: string, path: string): RouteClass | null {

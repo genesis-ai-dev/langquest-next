@@ -32,7 +32,7 @@ First filled in: 2026-09-30, Caleb Koster, with Claude.
 | Managed publishing | Off |
 | Category | Productivity (a work tool for translation teams) |
 | Tags | Up to five that fit from Google's list (team collaboration, voice recorder, translation, Bible) |
-| Store contact email | admin@frontierrnd.com (public) |
+| Store contact email | contact@langquest.org (public) |
 | Store contact phone | None |
 | Website | https://langquest.org |
 | External marketing | Off until the app is public |

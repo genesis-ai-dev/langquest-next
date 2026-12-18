@@ -68,7 +68,11 @@ describe('GitHub Actions workflows', () => {
     // "Claude usage" notes of the agents' jobs and keeps them through the
     // Worker's /api/claude-sessions by its OIDC token; a late or dropped run is
     // read by the next one (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
+    // contact-emails.yml, every 10 minutes, holds only the password of the contact@langquest.org mailbox: it
+    // reads the inbox read-only and keeps the new emails through the Worker's /api/contact-emails by its OIDC
+    // token; a late or dropped run is read by the next one
+    // (docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md).
     const scheduled = workflows.filter((w) => /^\s+schedule:\s*$/m.test(w.text)).map((w) => w.f).sort();
-    expect(scheduled).toEqual(['card-questions.yml', 'claude-plan.yml', 'claude-sessions.yml', 'guardrails.yml', 'linear-sync.yml', 'phone-tests.yml', 'release-branches.yml', 'timings.yml', 'tutorial-review.yml', 'tutorials.yml', 'user-issues.yml', 'video-copies.yml']);
+    expect(scheduled).toEqual(['card-questions.yml', 'claude-plan.yml', 'claude-sessions.yml', 'contact-emails.yml', 'guardrails.yml', 'linear-sync.yml', 'phone-tests.yml', 'release-branches.yml', 'timings.yml', 'tutorial-review.yml', 'tutorials.yml', 'user-issues.yml', 'video-copies.yml']);
   });
 });
