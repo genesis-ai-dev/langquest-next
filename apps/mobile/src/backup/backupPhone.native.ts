@@ -18,7 +18,7 @@ import { deviceOnlyStorage } from '../server/secureStorage';
 import { getStore } from '../storage/store';
 import { getBlobStore } from '../sync/blobs';
 import { backupCryptoOf, type BackupAes } from './backupCryptoModel';
-import { backupFileName, type BackupOutcome, type BackupRecord, type BackupSaved, type BackupLook, type BackupRestored, type SaveAsk } from './backupModel';
+import { backupFileName, type BackupOutcome, type BackupRecord, type BackupSaved, type BackupLook, type BackupRestored, type BackupWaiting, type SaveAsk } from './backupModel';
 
 /**
  * Backups on an Android phone or an iPhone (docs/backups.md): save one to a folder the person
@@ -167,14 +167,30 @@ async function filesToSave(named: readonly (Omit<BackupNamedFile, 'mark'> & { ma
   return out;
 }
 
+/** The unsent changes of these organizations, and the recordings they name or the open language still owes the server. */
+async function unsentContents(ask: Pick<SaveAsk, 'orgIds' | 'moreFiles'>) {
+  const contents = await backupContentsOf(await getStore(), new Set(ask.orgIds));
+  const extra = (await ask.moreFiles?.().catch(() => [])) ?? [];
+  return { pieces: contents.pieces, named: [...contents.files, ...extra.filter((f) => !contents.files.some((c) => c.hash === f.hash))] };
+}
+
 async function planFor(ask: Pick<SaveAsk, 'orgIds' | 'signFirst' | 'moreFiles'>, seal: BackupSeal) {
   // What is still unsigned is signed first, where Share nearby can sign, so the web app can deliver it as its author's (decision 236).
   await ask.signFirst?.().catch(() => undefined);
-  const store = await getStore();
-  const contents = await backupContentsOf(store, new Set(ask.orgIds));
-  const extra = (await ask.moreFiles?.().catch(() => [])) ?? [];
-  const named = [...contents.files, ...extra.filter((f) => !contents.files.some((c) => c.hash === f.hash))];
-  return planPieces(seal, contents.pieces, await filesToSave(named));
+  const { pieces, named } = await unsentContents(ask);
+  return planPieces(seal, pieces, await filesToSave(named));
+}
+
+/**
+ * What a save would hold now, counted without sealing or reading a recording: the changes the
+ * server has not confirmed, and the recordings on this phone it lacks. With neither, Save is not
+ * offered: it would ask for a password and a folder only to write nothing (backupNow).
+ */
+export async function unsentHere(ask: Pick<SaveAsk, 'orgIds' | 'moreFiles'>): Promise<BackupWaiting> {
+  const { pieces, named } = await unsentContents(ask);
+  const blobs = await getBlobStore();
+  const recordings = named.filter((f) => blobs.has(f.hash) && blobs.exists({ hash: f.hash, format: (f.format ?? blobs.formatOf(f.hash) ?? 'm4a') as 'm4a' })).length;
+  return { changes: pieces.reduce((n, p) => n + p.rows.length, 0), recordings };
 }
 
 async function sealOf(ask: Pick<SaveAsk, 'actorId' | 'orgIds' | 'password'>, now: number): Promise<{ seal: BackupSeal; kdfMs: number }> {

@@ -9,16 +9,18 @@ import { reportError } from '../diagnostics/report';
 import { nearbyFlag, onNearbyFlag } from '../nearby/nearbyFlag';
 import { checkBackupPassword, hasPasswordHere, setBackupPassword } from './backupPassword';
 import type { LanguageHandle } from '../sync/useLanguage';
+import { syncStanding } from '../sync/syncStanding';
+import { useSyncStatus } from '../sync/useSyncStatus';
 import { Disclosure, Field, GhostBtn, MovingBar, PrimaryBtn, ProgressBar, Sheet, SwitchRow } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
 import {
-  backupOrgsHere, backupSigner, BACKUPS_BUILT, keepFolder, keptFolder, openPicked, pickBackupFiles, pickFolder, readRecord, restoreParts, saveBackup, stopFolder, updateFolder,
+  backupOrgsHere, backupSigner, BACKUPS_BUILT, keepFolder, keptFolder, openPicked, pickBackupFiles, pickFolder, readRecord, restoreParts, saveBackup, stopFolder, unsentHere, updateFolder,
   type OpenedParts
 } from './backupPhone';
 import {
-  backupLine, backupOrgs, backupWorking, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome, type BackupRecord, type SaveAsk
+  backupLine, backupNow, backupOrgs, backupWorking, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome, type BackupRecord, type BackupWaiting, type SaveAsk
 } from './backupModel';
 
 type Mode = 'save' | 'folder' | 'update' | 'restore';
@@ -63,6 +65,15 @@ export function BackupFold(props: {
   const [picked, setPicked] = useState<{ files?: File[]; folder?: Directory } | null>(null);
   const [busy, setBusy] = useState<Busy | null>(null);
   const going = useRef(false);
+  const [waiting, setWaiting] = useState<BackupWaiting | null>(null);
+  const sync = useSyncStatus();
+  // The handle may be a new object each render: read through a ref, so it does not restart the count below.
+  const languageNow = useRef(language);
+  languageNow.current = language;
+  const moreFiles = useCallback(async () => {
+    const l = languageNow.current;
+    return (await l.blobs.unsent()).map((ref) => ({ hash: ref.hash, format: ref.format, orgId: l.orgId, streamId: l.languageId }));
+  }, []);
 
   const read = useCallback(async () => {
     setOrgIds(await backupOrgsHere(actorId, (() => { const f = nearbyFlag(actorId).features; return f ? backupOrgs(f) : null; })()));
@@ -73,6 +84,15 @@ export function BackupFold(props: {
     void read().catch((e: unknown) => reportError('backup: read', e));
     return onNearbyFlag(() => { void read().catch((e: unknown) => reportError('backup: read', e)); });
   }, [read]);
+  // What a save would hold, counted again when the fold opens, after a save, and as the open
+  // language's queue moves (a moment after it settles: a sync sends in many steps).
+  useEffect(() => {
+    if (!BACKUPS_BUILT || orgIds.length === 0) return;
+    const timer = setTimeout(() => {
+      void unsentHere({ orgIds, moreFiles }).then(setWaiting, (e: unknown) => { reportError('backup: count', e); setWaiting(null); });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [orgIds, moreFiles, record, props.open, sync.pending, sync.orgPending, sync.pendingUp]);
 
   if (!BACKUPS_BUILT || orgIds.length === 0) return null;
 
@@ -93,7 +113,7 @@ export function BackupFold(props: {
       const signer = nearby ? await backupSigner(language.orgId, actorId) : null;
       if (nearby && signer) await nearby.client.signUnsigned(signer);
     },
-    moreFiles: async () => (await language.blobs.unsent()).map((ref) => ({ hash: ref.hash, format: ref.format, orgId: language.orgId, streamId: language.languageId })),
+    moreFiles,
     progress: (done, total) => setProgress({ done, total })
   });
   const finish = (outcome: BackupOutcome, done: string[]) => {
@@ -186,7 +206,8 @@ export function BackupFold(props: {
 
   const go = run('go', afterPassword);
   const working = step === 'working' && mode ? backupWorking(mode, progress, opened !== null) : null;
-  const summary = backupLine(record, folderOn, Date.now());
+  const now = backupNow(waiting, syncStanding(language) === 'live');
+  const summary = backupLine(record, folderOn, Date.now(), !now.save);
   const title = mode === 'restore' ? (step === 'done' ? t('backup.restoring.done') : step === 'pick' ? t('backup.restoring.pick') : t('backup.restore'))
     : step === 'set' ? t('backup.password.setTitle') : step === 'done' ? t('backup.saving.done') : step === 'working' ? t('backup.saving.title') : t('backup.password.title');
 
@@ -195,7 +216,9 @@ export function BackupFold(props: {
       help={t('backup.help')} open={props.open} onToggle={props.onToggle}>
       <View style={styles.body}>
         <Text style={txt.smMuted}>{t('backup.intro')}</Text>
-        <PrimaryBtn label={t('backup.save')} icon="download" help={t('backup.saveHelp')} onPress={run('begin', () => begin('save'))} />
+        {now.line ? <Text style={txt.sm} accessibilityLiveRegion="polite">{now.line}</Text> : null}
+        {/* Nothing unsent: no Save, which would ask for a password and a folder only to write nothing. */}
+        {now.save ? <PrimaryBtn label={t('backup.save')} icon="download" help={t('backup.saveHelp')} onPress={run('begin', () => begin('save'))} /> : null}
         <GhostBtn label={t('backup.restore')} icon="upload" help={t('backup.restoreHelp')} onPress={run('begin', () => begin('restore'))} />
         {Platform.OS === 'ios' && folderOn ? (
           <GhostBtn label={t('backup.update')} icon="folder" help={t('backup.updateHelp')} busy={busy === 'update'} onPress={update} />

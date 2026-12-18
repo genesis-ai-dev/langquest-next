@@ -8704,7 +8704,13 @@
       "never": "No backup saved yet",
       "saved": "Last saved {{ago}}",
       "folder": "Kept in a folder · updated {{ago}}",
-      "folderGone": "The backup folder is missing or full"
+      "folderGone": "The backup folder is missing or full",
+      "nothing": "The server has all your work"
+    },
+    "now": {
+      "nothing": "The server has all your work. Nothing to back up.",
+      "waiting": "Not on the server yet: {{what}}.",
+      "waitingLive": "Not on the server yet: {{what}}. It is going there now."
     },
     "holds": {
       "recordings_one": "{{count, number}} recording",

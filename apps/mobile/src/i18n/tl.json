@@ -8704,7 +8704,13 @@
       "never": "Wala pang na-save na backup",
       "saved": "Huling na-save: {{ago}}",
       "folder": "Nasa folder · na-update: {{ago}}",
-      "folderGone": "Wala o puno na ang folder ng backup"
+      "folderGone": "Wala o puno na ang folder ng backup",
+      "nothing": "Nasa server na ang lahat ng gawa mo"
+    },
+    "now": {
+      "nothing": "Nasa server na ang lahat ng gawa mo. Walang ibe-backup.",
+      "waiting": "Wala pa sa server: {{what}}.",
+      "waitingLive": "Wala pa sa server: {{what}}. Papunta na ito sa server."
     },
     "holds": {
       "recordings_one": "{{count, number}} rekording",

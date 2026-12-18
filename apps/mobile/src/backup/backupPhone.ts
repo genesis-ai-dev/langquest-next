@@ -1,6 +1,6 @@
 // i18n-ignore-file: no words shown to people.
 import type { Directory, File } from 'expo-file-system';
-import type { BackupLook, BackupRecord, BackupRestored, BackupSaved, SaveAsk } from './backupModel';
+import type { BackupLook, BackupRecord, BackupRestored, BackupSaved, BackupWaiting, SaveAsk } from './backupModel';
 
 /**
  * Backups on a phone (backupPhone.native.ts, Android and iPhones). The web saves and restores
@@ -17,6 +17,7 @@ export async function pickFolder(_startAt?: string): Promise<Directory | null> {
 export async function pickBackupFiles(): Promise<File[]> { return []; }
 export async function backupOrgsHere(_actorId: string, _heard: readonly string[] | null): Promise<string[]> { return []; }
 export async function readRecord(_actorId: string): Promise<BackupRecord | null> { return null; }
+export async function unsentHere(_ask: Pick<SaveAsk, 'orgIds' | 'moreFiles'>): Promise<BackupWaiting | null> { return null; }
 export async function saveBackup(_ask: SaveAsk, _dir: Directory): Promise<BackupSaved> { return { outcome: 'no-key' }; }
 export async function keptFolder(_actorId: string): Promise<KeptFolder | null> { return null; }
 export async function keepFolder(_ask: SaveAsk, _dir: Directory): Promise<BackupSaved> { return { outcome: 'no-key' }; }

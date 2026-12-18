@@ -11,6 +11,26 @@ export type BackupOutcome =
 
 export interface BackupHolds { recordings: number; changes: number; people: number; bytes: number }
 
+/** What a save would hold now: unsent changes, and the recordings on this phone the server lacks. */
+export interface BackupWaiting { changes: number; recordings: number }
+
+/**
+ * What the Backup fold says of the work a backup would hold now, and whether it offers Save. A
+ * backup holds only what the server lacks (2026-12-18-a-backup-holds-only-unsent-work.md), so with
+ * nothing unsent Save would ask for a password and a folder only to write nothing: the fold says
+ * the server has it all instead. Unsent work is named, and while sync is live, that it is going
+ * there now, so the person can wait for it rather than save. Online alone says nothing: a send
+ * can stall or be refused. Not counted yet (or the count failed): Save, as before.
+ */
+export function backupNow(waiting: BackupWaiting | null, live: boolean): { save: boolean; line: string | null } {
+  if (!waiting) return { save: true, line: null };
+  if (waiting.changes === 0 && waiting.recordings === 0) return { save: false, line: t('backup.now.nothing') };
+  const recordings = t('backup.holds.recordings', { count: waiting.recordings });
+  const changes = t('backup.holds.changes', { count: waiting.changes });
+  const what = waiting.recordings > 0 && waiting.changes > 0 ? t('backup.holds.both', { recordings, changes }) : waiting.recordings > 0 ? recordings : changes;
+  return { save: true, line: live ? t('backup.now.waitingLive', { what }) : t('backup.now.waiting', { what }) };
+}
+
 /**
  * What the Backup sheet shows while it works: a bar filled to `percent` (0 to 100), or a moving bar
  * while the amount is not known yet, and a line saying what it does. Before the first byte a save
@@ -98,9 +118,13 @@ export function holdsLine(h: BackupHolds): string {
   return t('backup.holds.size', { what: who, size: formatBytes(h.bytes) });
 }
 
-/** The fold's line: when the last backup was saved, and whether the kept folder is in trouble. */
-export function backupLine(record: BackupRecord | null, folderOn: boolean, now: number): { line: string; tone: 'amber' | null } {
+/**
+ * The fold's line: whether the kept folder is in trouble, that there is nothing to back up, or when
+ * the last backup was saved. Calm in each but the first: nothing nudges.
+ */
+export function backupLine(record: BackupRecord | null, folderOn: boolean, now: number, nothingWaiting = false): { line: string; tone: 'amber' | null } {
   if (folderOn && record?.folderGone) return { line: t('backup.line.folderGone'), tone: 'amber' };
+  if (nothingWaiting) return { line: t('backup.line.nothing'), tone: null };
   if (!record || record.at === 0) return { line: t('backup.line.never'), tone: null };
   return { line: folderOn ? t('backup.line.folder', { ago: formatAgo(record.at, now) }) : t('backup.line.saved', { ago: formatAgo(record.at, now) }), tone: null };
 }

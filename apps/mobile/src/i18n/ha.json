@@ -8704,7 +8704,13 @@
       "never": "Ba a yi kwafin ajiya ba tukuna",
       "saved": "Na ƙarshe: {{ago}}",
       "folder": "Yana cikin foldar · an sabunta: {{ago}}",
-      "folderGone": "Foldar kwafin ajiya ba ta nan ko ta cika"
+      "folderGone": "Foldar kwafin ajiya ba ta nan ko ta cika",
+      "nothing": "Sabar tana da duk aikinku"
+    },
+    "now": {
+      "nothing": "Sabar tana da duk aikinku. Babu abin da za a yi wa kwafin ajiya.",
+      "waiting": "Abin da bai iso sabar ba tukuna: {{what}}.",
+      "waitingLive": "Abin da bai iso sabar ba tukuna: {{what}}. Yana tafiya sabar yanzu."
     },
     "holds": {
       "recordings_one": "naɗi {{count, number}}",

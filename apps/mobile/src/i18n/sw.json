@@ -8704,7 +8704,13 @@
       "never": "Bado hakuna nakala ya akiba iliyohifadhiwa",
       "saved": "Ilihifadhiwa mwisho: {{ago}}",
       "folder": "Iko kwenye folda · imesasishwa: {{ago}}",
-      "folderGone": "Folda ya nakala ya akiba haipo au imejaa"
+      "folderGone": "Folda ya nakala ya akiba haipo au imejaa",
+      "nothing": "Seva ina kazi yako yote"
+    },
+    "now": {
+      "nothing": "Seva ina kazi yako yote. Hakuna cha kuweka akiba.",
+      "waiting": "Bado haijafika kwenye seva: {{what}}.",
+      "waitingLive": "Bado haijafika kwenye seva: {{what}}. Inaenda kwenye seva sasa."
     },
     "holds": {
       "recordings_one": "rekodi {{count, number}}",

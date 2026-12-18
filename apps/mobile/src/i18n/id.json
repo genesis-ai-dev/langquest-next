@@ -8334,7 +8334,13 @@
       "never": "Belum ada cadangan yang disimpan",
       "saved": "Terakhir disimpan: {{ago}}",
       "folder": "Di folder · diperbarui: {{ago}}",
-      "folderGone": "Folder cadangan hilang atau penuh"
+      "folderGone": "Folder cadangan hilang atau penuh",
+      "nothing": "Server sudah punya semua pekerjaan Anda"
+    },
+    "now": {
+      "nothing": "Server sudah punya semua pekerjaan Anda. Tidak ada yang perlu dicadangkan.",
+      "waiting": "Belum ada di server: {{what}}.",
+      "waitingLive": "Belum ada di server: {{what}}. Sekarang sedang dikirim ke server."
     },
     "holds": {
       "recordings_other": "{{count, number}} rekaman",

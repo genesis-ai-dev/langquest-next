@@ -1,4 +1,4 @@
-import { backupFileName, backupLine, backupOrgs, backupWorking, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome } from '../src/backup/backupModel';
+import { backupFileName, backupLine, backupNow, backupOrgs, backupWorking, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome } from '../src/backup/backupModel';
 
 /** Backups' names and words (src/backup/backupModel.ts, docs/backups.md). */
 describe('backup names and words', () => {
@@ -70,5 +70,30 @@ describe('what the Backup sheet shows while it works', () => {
     expect(half.percent).toBe(50);
     expect(half.line).toMatch(/^512 KB of 1(\.0)? MB$/);
     expect(backupWorking('restore', { done: 3, total: 2 }, true).percent).toBe(100);
+  });
+});
+
+describe('what the Backup fold says of the work a backup would hold now', () => {
+  it('offers no Save with nothing unsent, and names what waits otherwise', () => {
+    // Not counted yet: Save, as before.
+    expect(backupNow(null, false)).toEqual({ save: true, line: null });
+    // Nothing unsent, online or not: Save would ask for a password and a folder only to write nothing.
+    expect(backupNow({ changes: 0, recordings: 0 }, true)).toEqual({ save: false, line: 'The server has all your work. Nothing to back up.' });
+    expect(backupNow({ changes: 0, recordings: 0 }, false).save).toBe(false);
+    expect(backupNow({ changes: 12, recordings: 3 }, false)).toEqual({ save: true, line: 'Not on the server yet: 3 recordings and 12 changes.' });
+    expect(backupNow({ changes: 1, recordings: 0 }, false).line).toBe('Not on the server yet: 1 change.');
+    // A recording whose change went up but whose audio did not.
+    expect(backupNow({ changes: 0, recordings: 2 }, false)).toEqual({ save: true, line: 'Not on the server yet: 2 recordings.' });
+    // Sync live: it is going now, and Save stays, since a send can stall.
+    expect(backupNow({ changes: 4, recordings: 0 }, true)).toEqual({ save: true, line: 'Not on the server yet: 4 changes. It is going there now.' });
+  });
+
+  it('the fold\'s line says there is nothing to back up, unless the kept folder is in trouble', () => {
+    const at = Date.UTC(2026, 11, 15);
+    const record = { at, where: 'file' as const, recordings: 1, changes: 2, people: 1, bytes: 10, parts: 1 };
+    expect(backupLine(record, false, at + 86_400_000, true)).toEqual({ line: 'The server has all your work', tone: null });
+    expect(backupLine(null, false, at, true)).toEqual({ line: 'The server has all your work', tone: null });
+    expect(backupLine({ ...record, folderGone: at }, true, at, true).tone).toBe('amber');
+    expect(backupLine(null, false, at).line).toBe('No backup saved yet');
   });
 });
