@@ -1,3 +1,4 @@
+import { errorClassOf } from './jobRuns';
 import { CHANNELS, type ChannelLanguage } from './youtube';
 
 /**
@@ -214,8 +215,20 @@ export interface IntakeReport {
   held?: number;
 }
 
-/** A code for the job run, from anything thrown. */
-export const intakeCode = (e: unknown) => (e instanceof Error ? e.name.replace(/[^A-Za-z0-9_]/g, '').slice(0, 80) || 'Error' : 'unknown');
+/** What the intake was doing when a step failed, for the job run's code. */
+type Step = 'manifest' | 'stored' | 'download' | 'put' | 'made' | 'held_status' | 'held_stored' | 'held_download' | 'held_put';
+
+/**
+ * A code for the job run, from anything thrown: the name the intake gave a failure (`download_404`, `film_digest`),
+ * else the step and what Node said (`manifest:fetch_failed:ECONNRESET`, `download:TypeError:UND_ERR_SOCKET`).
+ * Node's fetch throws a bare TypeError for a lost connection; a run that kept only "TypeError" said neither whether
+ * GitHub's release or the Worker failed, nor how (LAN-544).
+ */
+export function intakeCode(e: unknown, step?: Step): string {
+  const name = e instanceof Error ? e.name.replace(/[^A-Za-z0-9_]/g, '').slice(0, 80) : '';
+  if (step && !/^[a-z][a-z0-9]*_[a-z0-9_]+$/.test(name)) return `${step}:${errorClassOf(e)}`.slice(0, 80);
+  return e instanceof Error ? name || 'Error' : 'unknown';
+}
 
 const named = (name: string, message = name) => Object.assign(new Error(message), { name });
 
@@ -226,9 +239,9 @@ async function hex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
 
 /** Every language's manifest, in turn; each film R2 lacks is brought, and each is listed once. */
 export async function takeInFilms(deps: IntakeDeps, report: IntakeReport): Promise<IntakeReport> {
-  const fail = (e: unknown) => {
+  const fail = (e: unknown, step?: Step) => {
     report.failed += 1;
-    report.firstError ??= intakeCode(e);
+    report.firstError ??= intakeCode(e, step);
   };
   languages: for (const language of Object.keys(CHANNELS) as ChannelLanguage[]) {
     if (deps.stopping()) break;
@@ -236,7 +249,7 @@ export async function takeInFilms(deps: IntakeDeps, report: IntakeReport): Promi
     try {
       json = await deps.manifest(language);
     } catch (e) {
-      fail(e);
+      fail(e, 'manifest');
       continue;
     }
     if (json === null) continue;
@@ -246,16 +259,20 @@ export async function takeInFilms(deps: IntakeDeps, report: IntakeReport): Promi
     for (const film of films) {
       if (deps.stopping()) break;
       report.films += 1;
+      let step: Step = 'stored';
       try {
         if (!(await twice(deps, () => deps.stored(language, film)))) {
+          step = 'download';
           const bytes = await deps.download(language, film);
           if (bytes.length !== film.bytes || (await hex(bytes)) !== film.sha256) throw named('film_digest');
+          step = 'put';
           await twice(deps, () => deps.put(language, film, bytes));
           report.brought += 1;
         }
+        step = 'made';
         if (await deps.made(language, film)) report.listed += 1;
       } catch (e) {
-        fail(e);
+        fail(e, step);
         if (serverFailed(e)) {
           report.stopped = true;
           break languages;
@@ -270,12 +287,12 @@ export async function takeInFilms(deps: IntakeDeps, report: IntakeReport): Promi
   return report;
 
   /** A language's held films and stills that R2 lacks; false when the server failed twice and the run must stop. */
-  async function takeInHeld(deps: IntakeDeps, held: NonNullable<IntakeDeps['held']>, language: ChannelLanguage, fail: (e: unknown) => void): Promise<boolean> {
+  async function takeInHeld(deps: IntakeDeps, held: NonNullable<IntakeDeps['held']>, language: ChannelLanguage, fail: (e: unknown, step?: Step) => void): Promise<boolean> {
     let json: unknown;
     try {
       json = await held.status(language);
     } catch (e) {
-      fail(e);
+      fail(e, 'held_status');
       return true;
     }
     for (const { tutorial, held: film } of heldFilmsOf(json)) {
@@ -287,14 +304,17 @@ export async function takeInFilms(deps: IntakeDeps, report: IntakeReport): Promi
           (b: Uint8Array<ArrayBuffer>) => held.putPicture(s.picture, b)] as (typeof steps)[number])
       ];
       for (const [stored, download, size, hash, put] of steps) {
+        let step: Step = 'held_stored';
         try {
           if (await twice(deps, stored)) continue;
+          step = 'held_download';
           const bytes = await download();
           if (bytes.length !== size || (await hex(bytes)) !== hash) throw named('held_digest');
+          step = 'held_put';
           await twice(deps, () => put(bytes));
           report.held = (report.held ?? 0) + 1;
         } catch (e) {
-          fail(e);
+          fail(e, step);
           if (serverFailed(e)) return false;
         }
       }
