@@ -231,8 +231,6 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.KeyTermFieldShown': 'manage_reference',
   'v1.KeyTermValueSet': 'fill_reference',
   'v1.KeyTermItemSet': 'fill_reference',
-  // A word's pictures and videos (docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md).
-  'v1.KeyTermMediaSet': 'fill_reference',
   // A language's links to the organization's shared words, and notes on them.
   'v1.KeyTermSharedLinked': 'fill_reference',
   'v1.KeyTermLinkNoted': 'fill_reference',

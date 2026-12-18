@@ -103,8 +103,8 @@ export function KeyTermSheet(props: {
       )}
       {props.recording ? <Text style={txt.smMuted}>{t('keyTerms.ours.afterDone')}</Text> : null}
       <InKeyWords ctx={ctx} termId={term.termId} />
-      {/* Its pictures and videos, to look at while recording; they are put on it on the word's page. */}
-      {pictures && term.media.length ? <WordPictures ctx={ctx} term={term} canEdit={false} /> : null}
+      {/* The pictures and videos its key-word list has for it, to look at while recording. */}
+      {pictures && fromList ? <WordPictures orgId={ctx.language.orgId} media={fromList.word.media} source={fromList.list.source} /> : null}
       <WordFields ctx={ctx} term={term} fields={fields} terms={terms} />
       <WordPassagesSection ctx={ctx} passages={page.passages} own loading={page.loading} listName={fromList ? shortName(fromList.list) : null} {...(props.onOpenPassage ? { onOpen: props.onOpenPassage } : {})} />
       <OthersSay ctx={ctx} items={say} loading={others.loading} word={term.term} {...(props.listen ? { listen: props.listen } : {})} />

@@ -70,8 +70,8 @@ links to the organization's shared words exist
 kept for a field to come.
 
 Amended (2026-12-18, Caleb Koster): Picture is built, as the built-in field
-Pictures and videos (`picture`, after Definition): someone puts a picture or a
-video of the reference material on a word, or the team adds its own on the
-web; nothing is put on a word by its verses
-(docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md). No
-id is kept for a field to come now: every built-in id is a field.
+Pictures and videos (`picture`, after Definition). Its value is not a word's
+value: a word shows the pictures and videos its key-word list has for it
+(`KeyWordDoc.media`), and no one puts one on a word in the app
+(docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md). No id is
+kept for a field to come now: every built-in id is a field.

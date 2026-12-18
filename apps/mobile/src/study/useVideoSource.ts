@@ -10,7 +10,7 @@ import { streamUrl } from '../server/blobTransport';
 import { useStudyFileUri } from './useStudyFileUri';
 import { filmFile, HASH, type FilmRef } from './filmRef';
 
-export function useVideoSource(orgId: string | null | undefined, film: FilmRef, streamId: string = ORG_STREAM): {
+export function useVideoSource(orgId: string | null | undefined, film: FilmRef): {
   poster: string | undefined;
   /** The copy on this phone, when it is here. */
   kept: string | undefined;
@@ -21,18 +21,18 @@ export function useVideoSource(orgId: string | null | undefined, film: FilmRef, 
   const posterHash = film.poster && HASH.test(film.poster) ? film.poster : undefined;
   const poster = useStudyFileUri(orgId, posterHash ? { hash: posterHash, format: 'jpg' } : undefined, posterHash ? undefined : film.poster);
   // Only what is here already: a film is never downloaded whole just to be shown.
-  const kept = useStudyFileUri(orgId, file ?? undefined, undefined, { fetch: false, streamId });
+  const kept = useStudyFileUri(orgId, file ?? undefined, undefined, { fetch: false });
   const start = useCallback(async () => {
     if (kept.uri) return kept.uri;
     if (file && orgId) {
       try {
-        return await streamUrl(orgId, streamId, file);
+        return await streamUrl(orgId, ORG_STREAM, file);
       } catch (e) {
         if (!film.url) throw e;
       }
     }
     if (film.url) return film.url;
     throw new Error('This video has no file to play.'); // i18n-ignore: an internal error's message; the tile says it cannot play
-  }, [kept.uri, file?.hash, file?.format, orgId, film.url, streamId]); // eslint-disable-line react-hooks/exhaustive-deps -- keyed by the file's hash
+  }, [kept.uri, file?.hash, file?.format, orgId, film.url]); // eslint-disable-line react-hooks/exhaustive-deps -- keyed by the file's hash
   return { poster: poster.uri, kept: kept.uri, start };
 }

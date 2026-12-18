@@ -203,10 +203,3 @@ Sharing while LangQuest is open (phase 10) is the same switch since
 2026-11-29, with no feature of its own, and is not described further: it
 asks for nothing beyond what the switch asks, and shows nothing more a
 reviewer must reach.
-
-From 2026-12-18 someone who fills in key words may put a picture or a video
-on a key word (docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md).
-One of the team's reference material is chosen from what members already
-read. The team's own file is added in the web app only: the iPhone app has no
-picker for it (decisions.md 145) and only shows and plays what others put on.
-It changes no App Privacy answer.

@@ -8,9 +8,8 @@ import type { FilmRef } from './filmRef';
 import { useVideoSource } from './useVideoSource';
 import { VideoTile } from './VideoTile';
 
-export function VideoPlayer(props: { orgId: string | null | undefined; film: FilmRef; title: string; streamId?: string }) {
-  // `streamId` a language: a film of the language's own (a key word's video), not one of the organization's files.
-  const src = useVideoSource(props.orgId, props.film, props.streamId);
+export function VideoPlayer(props: { orgId: string | null | undefined; film: FilmRef; title: string }) {
+  const src = useVideoSource(props.orgId, props.film);
   const [uri, setUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);

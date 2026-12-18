@@ -9,7 +9,7 @@
 // files, so a whole book's are over a thousand: studyFiles.ts tells screens
 // of their arrival at most twice a second
 // (docs/decisions/2026-11-20-a-book-has-its-own-download-button.md, amended).
-import { keyTermPictureFiles, ORG_STREAM, sharedRecordingsLinked } from '@langquest-next/core';
+import { sharedRecordingsLinked } from '@langquest-next/core';
 import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { referenceUnits } from '../sync/offlineModel';
@@ -24,7 +24,6 @@ import { helpPicturesOf, onHelpPictures } from '../helps/helpPictures';
 import { WordFilesFinder } from '../keyTerms/WordFilesFinder';
 import type { WordFilesAhead } from '../keyTerms/useWordFilesAhead';
 import { useContentChoice } from '../sync/useContentChoice';
-import { isStoredFormat } from '../storage/storedFile';
 
 /** How far behind the language the looking up may run. */
 const FOLLOW_MS = 3000;
@@ -32,8 +31,6 @@ const FOLLOW_MS = 3000;
 const NO_UNITS: string[] = [];
 /** The name the shared words' recordings are kept under in the list of wanted files: no passage's id. */
 const SHARED_WORDS = ':shared-words';
-/** And the pictures on the language's key words. */
-const WORD_PICTURES = ':key-word-pictures';
 
 export function StudyPrefetch(props: { ctx: Ctx }) {
   const { ctx } = props;
@@ -96,13 +93,6 @@ export function StudyPrefetch(props: { ctx: Ctx }) {
     if (!STUDY_FILES_OFFLINE || !following || !sharedWords || unitIds.length === 0) return [];
     return sharedRecordingsLinked(sharedWords, following.sharedLinks, Object.keys(following.keyTerms));
   }, [following, sharedWords, unitIds.length]);
-  // The pictures on the language's key words (docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md), kept the
-  // same way: a team's own from the language's files, the reference material's from LangQuest's copy. Not their videos.
-  const wordPictures = useMemo((): GuideFile[] => {
-    if (!STUDY_FILES_OFFLINE || !following || !languageId || unitIds.length === 0) return [];
-    return keyTermPictureFiles(following.keyTerms).flatMap((f) => (isStoredFormat(f.format)
-      ? [{ hash: f.hash, format: f.format, type: 'helps' as const, ...(f.own ? { streamId: languageId } : { streamId: ORG_STREAM }) }] : []));
-  }, [following, languageId, unitIds.length]);
   // Whole only once the phone's choices are read: until then a passage's choice is not known, and nothing may be cleared.
   const complete = content.ready && wishListWhole({ open: !!state, counted, unitIds, lookedUp }) && videos.ready && wordsReady && picturesReady;
   useEffect(() => {
@@ -126,7 +116,6 @@ export function StudyPrefetch(props: { ctx: Ctx }) {
       stored.set(unitId, [...(stored.get(unitId) ?? []), ...files]);
     }
     if (sharedFiles.length) stored.set(SHARED_WORDS, sharedFiles.map((f) => ({ ...f, type: 'helps' as const })));
-    if (wordPictures.length) stored.set(WORD_PICTURES, wordPictures);
     for (const more of [wordFiles, helpUnits.length > 0 ? pictureFiles : null]) {
       for (const [unitId, files] of more ?? []) {
         const have = stored.get(unitId) ?? [];
@@ -138,7 +127,7 @@ export function StudyPrefetch(props: { ctx: Ctx }) {
     // then it may have one, and its study files are not counted as here (decisions.md 166).
     setStudyWanted(next, online, { orgId, languageId }, lookedUp, complete);
     setGuideFilesWanted(stored, online, orgId, { orgId, languageId }, complete);
-  }, [guides, chosen, includes, lookedUp, online, orgId, languageId, complete, videos.byUnit, wordFiles, pictureFiles, helpUnits.length, sharedFiles, wordPictures]);
+  }, [guides, chosen, includes, lookedUp, online, orgId, languageId, complete, videos.byUnit, wordFiles, pictureFiles, helpUnits.length, sharedFiles]);
   return (
     <>
       {videos.finder}

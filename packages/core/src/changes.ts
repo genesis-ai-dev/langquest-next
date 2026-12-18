@@ -150,7 +150,6 @@ function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     case 'v1.KeyTermRowNoted':
     case 'v1.KeyTermWordReplaced':
     case 'v1.KeyTermUseKept':
-    case 'v1.KeyTermMediaSet':
     case 'v1.ReferenceSet':
     case 'v1.ReferenceLanguageSet':
     case 'v1.VideoDownloadsSet':

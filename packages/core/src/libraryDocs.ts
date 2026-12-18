@@ -320,6 +320,20 @@ export interface KeyWordDoc {
   audio?: MediaRef;
   /** The verses it belongs to, in the list's `versification`. */
   links?: MaterialLink[];
+  /**
+   * Pictures and videos of what the word names (an alabaster jar, a wine press), as the list's publisher put them in
+   * it: every team that chooses the list sees them, and a phone keeps a picture as it keeps the word's audio
+   * (docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md). No one adds one in the app.
+   */
+  media?: KeyWordMedia[];
+}
+
+/** A picture or a video of a key-word list's word: its file (LangQuest's copy by hash, an address, or both), its title and its credit. */
+export interface KeyWordMedia extends StudyFilmFile {
+  kind: 'picture' | 'video';
+  title: string;
+  /** Its own credit and licence ("© H. Zell, CC BY-SA 3.0, via Wikimedia Commons"); the list's `source` covers one with none. */
+  credit?: string;
 }
 
 /** Callout kinds a guide's text may use (`> [!kind] text`); FIA writes `action` ("Stop here"). */
@@ -681,6 +695,15 @@ function outlineError(nodes: unknown, seen: Set<string>): string | null {
 }
 
 const mediaOk = (m: unknown) => isObj(m) && (str(m['url']) || isHash(m['hash'])) && (m['lowHash'] === undefined || isHash(m['lowHash']));
+/**
+ * A key word's pictures and videos: each a picture or a video, with a title, a file (an address, LangQuest's copy, or
+ * only the phone's copy, as a dictionary's videos), and a still picture that is a hash or an address.
+ */
+const keyWordMediaOk = (list: unknown): boolean => Array.isArray(list) && list.every((m) => isObj(m)
+  && (m['kind'] === 'picture' || m['kind'] === 'video') && str(m['title'])
+  && (mediaOk(m) || (isHash(m['lowHash']) && m['hash'] === undefined && m['url'] === undefined))
+  && (m['credit'] === undefined || typeof m['credit'] === 'string')
+  && (m['poster'] === undefined || isHash(m['poster']) || (typeof m['poster'] === 'string' && /^https:\/\/\S+$/.test(m['poster']))));
 const linksOk = (links: unknown) => Array.isArray(links) &&
   links.every((l) => isObj(l) && ((str(l['ref']) && parseRef(l['ref'] as string) !== null) || (str(l['template']) && str(l['node']))));
 
@@ -809,6 +832,7 @@ export function validateDoc(value: unknown): string | null {
           if (w['body'] !== undefined && typeof w['body'] !== 'string') return 'a meaning must be text';
           if (w['audio'] !== undefined && !mediaOk(w['audio'])) return 'audio needs a url or a hash';
           if (w['links'] !== undefined && !linksOk(w['links'])) return 'links are a ref or a template node';
+          if (w['media'] !== undefined && !keyWordMediaOk(w['media'])) return 'a key word\'s pictures and videos need a kind, a title and a file';
         }
       }
       break;

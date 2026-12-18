@@ -34,20 +34,15 @@ export function guideFileWaiting(hash: string): boolean {
   return last !== undefined && Date.now() - last < RETRY_MS;
 }
 
-/**
- * Fetch a guide file into the blob store from the organization's guide files, tallied as a `guide` download of the
- * organization. `streamId` a language: a file of the language's own (a key word's picture, keyTerms/PictureParts.tsx),
- * tallied as a download of the language.
- */
-export function fetchGuideFile(orgId: string, ref: StoredFile, store: BlobStore, streamId: string = ORG_STREAM): Promise<void> {
+/** Fetch a guide file into the blob store from the organization's guide files, tallied as a `guide` download of the organization. */
+export function fetchGuideFile(orgId: string, ref: StoredFile, store: BlobStore): Promise<void> {
   if (guideFileWaiting(ref.hash)) return Promise.reject(new GuideFileHeld('Not available yet.')); // i18n-ignore: an internal error's message, never shown
   let p = inflight.get(ref.hash);
   if (!p) {
-    const own = streamId === ORG_STREAM;
-    p = timedTransfer('down', { orgId, streamId, src: own ? 'guide' : 'lang' }, async (timings) => {
-      await downloadBlob(orgId, streamId, ref, store, timings);
+    p = timedTransfer('down', { orgId, streamId: ORG_STREAM, src: 'guide' }, async (timings) => {
+      await downloadBlob(orgId, ORG_STREAM, ref, store, timings);
       // From the organization's guide files: a teammate may be given it as a library file.
-      if (own) noteLibraryFiles([ref.hash]);
+      noteLibraryFiles([ref.hash]);
       return store.sizeOf(ref.hash) ?? 0;
     })
       .then(() => undefined)

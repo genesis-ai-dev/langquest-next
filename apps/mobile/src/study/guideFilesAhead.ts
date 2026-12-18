@@ -6,7 +6,7 @@ import type { StudyGuide } from './guides';
 import type { StudyType } from './studyFiles';
 
 /** A guide file as the blob store names it, and the address the guide gives beside it, if any. */
-export type GuideFile = StoredFile & { url?: string; type?: StudyType; streamId?: string };
+export type GuideFile = StoredFile & { url?: string; type?: StudyType };
 
 export function guideStoredFiles(_guide: StudyGuide): GuideFile[] {
   return [];

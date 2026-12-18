@@ -8103,37 +8103,6 @@
       "saved": "{{name}} disimpan."
     }
   },
-  "keyWordPictures": {
-    "add": "Tambah gambar atau video",
-    "change": "Tambah atau hapus gambar dan video",
-    "addHelp": "Pasang gambar atau video pada “{{word}}”, dari bahan referensi Anda atau milik Anda sendiri.",
-    "ownCredit": "Ditambahkan oleh {{name}}",
-    "sheetTitle": "Gambar dan video untuk {{word}}",
-    "sheetSub": "Gambar membantu tim melihat apa arti kata itu.",
-    "onWord": "Pada kata ini",
-    "remove": "Hapus",
-    "removeHelp": "Lepaskan “{{title}}” dari kata ini.",
-    "find": "Dari bahan referensi Anda",
-    "findPlaceholder": "Cari gambar atau video",
-    "findHelp": "Ketik apa yang ditunjukkan gambar, misalnya “buli-buli”.",
-    "noneInReference": "Bahan referensi Anda tidak punya gambar atau video. Tambahkan satu set gambar di Bahan referensi.",
-    "noMatch": "Tidak ada gambar atau video dengan “{{typed}}” pada judulnya.",
-    "isOn": "Pada kata",
-    "put": "Tambah",
-    "putHelp": "Pasang “{{title}}” pada “{{word}}”.",
-    "noFilm": "“{{title}}” belum punya salinan untuk ponsel.",
-    "own": "Milik Anda",
-    "ownPicture": "Tambah gambar Anda",
-    "ownPictureHelp": "Pilih berkas gambar di komputer ini. Ponsel mendapat salinan yang lebih kecil.",
-    "ownVideo": "Tambah video Anda",
-    "ownVideoHelp": "Pilih berkas video MP4 atau WebM di komputer ini, sampai 50 MB.",
-    "ownOnWeb": "Untuk menambah gambar atau video Anda, buka kata ini di aplikasi web.",
-    "notSent": "Tidak tersimpan: berkas tidak dapat dikirim. Periksa koneksi dan coba lagi.",
-    "toast": {
-      "added": "“{{title}}” ditambahkan",
-      "removed": "“{{title}}” dihapus"
-    }
-  },
   "sharedWords": {
     "row": {
       "sub": "Kata dalam {{languages}}",

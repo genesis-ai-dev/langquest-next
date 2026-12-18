@@ -178,8 +178,8 @@ declared. It changes no answer.
 | Messages | Other in-app messages (review comments, join request messages, feedback sent from help mode) | Yes | No | Optional | App functionality |
 | Audio | Voice or sound recordings | Yes | No | Required | App functionality |
 | App activity | Other user-generated content (reviews, notes, answers, reports of content or people, blocked people, which Bibles and guides were used for a version or review, the languages a person says they know, from 2026-12-04; a request to add a language the language list lacks, with its name, other names and where people speak it, from 2026-12-08, which the public language list shows at once without who asked, so it is not sharing in Play's terms) | Yes | No | Required | App functionality |
-| Photos and videos | Photos (pictures and maps an admin adds to a study guide; a picture someone who fills in key words adds to a key word on the web, from 2026-12-18; a screenshot of the app, or a picture of their own, someone chooses to add to feedback) | Yes | No | Optional | App functionality |
-| Photos and videos | Videos (films an admin adds to a study guide, or someone who fills in key words adds to a key word on the web, from 2026-12-18) | Yes | No | Optional | App functionality |
+| Photos and videos | Photos (pictures and maps an admin adds to a study guide; a screenshot of the app, or a picture of their own, someone chooses to add to feedback) | Yes | No | Optional | App functionality |
+| Photos and videos | Videos (films an admin adds to a study guide) | Yes | No | Optional | App functionality |
 | Audio | Other audio files (step and glossary audio an admin uploads to a study guide) | Yes | No | Optional | App functionality |
 | App info and performance | Crash logs | Yes | No | Optional (Send diagnostics switch on Me) | App functionality, Analytics |
 | App info and performance | Diagnostics | Yes | No | Optional (Send diagnostics switch on Me) | App functionality, Analytics |

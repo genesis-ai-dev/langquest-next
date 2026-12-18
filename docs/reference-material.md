@@ -140,10 +140,9 @@ reference material review and design" (2026-10-05).
   otherwise). A word's sheet and its page show the fields that are on, and
   whoever fills in key words sets their values (`v1.KeyTermValueSet`,
   `v1.KeyTermItemSet`); History lists every change. Pictures and videos
-  (`picture`) shows pictures and videos people put on the word
-  (`v1.KeyTermMediaSet`): one of the reference material's, found by its
-  title, or, on the web, the team's own, in the language's files; never one
-  chosen by the word's verses
+  (`picture`) shows the pictures and videos the word's key-word list has for
+  it (`KeyWordDoc.media`, put in by the list's publisher); no one adds one in
+  the app, and none is chosen by the word's verses
   (`docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md`).
 - **Shared key words belong to the organization, and words that mean the
   same thing are one row** (`docs/decisions/2026-11-30-shared-key-words.md`,

@@ -5,7 +5,6 @@ import { emptyRecordState, type RecordState } from './record';
 import type { KeyTermFieldChange, LanguageKeyTermFields } from './keyTermFields';
 import type { LanguageSharedLinks } from './sharedKeyTerms';
 import type { KeyTermChanges } from './keyTermChanges';
-import type { KeyTermMediaEntry } from './keyTermMedia';
 
 /**
  * Projected state of one language's stream. Plain JSON so it can be
@@ -118,8 +117,6 @@ interface KeyTerm {
   adjustments: Record<string, { note: string; blobHash?: string; duringTakeId?: string; actorId: string; hlc: Hlc }>;
   /** eventId -> one change to a field's value (keyTermFields.ts); absent until the first. */
   fieldChanges?: Record<string, KeyTermFieldChange>;
-  /** mediaId -> a picture or video on the word (keyTermMedia.ts); absent until the first. */
-  media?: Record<string, KeyTermMediaEntry>;
 }
 
 /** The template a language uses (v1.TemplateSelected). */

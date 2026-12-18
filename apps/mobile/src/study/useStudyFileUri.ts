@@ -27,7 +27,7 @@ function storedFileOf(file: StudyFile | undefined): StoredFile | null {
  * already on the device, and the URL does not stand in for one that is not
  * (a key word's recording before its first tap, useKeyWordAudio.ts).
  */
-export function useStudyFileUri(orgId: string | null | undefined, file: StudyFile | undefined, url: string | undefined, opts: { fetch?: boolean; streamId?: string | undefined } = {}): { uri: string | undefined; waiting: boolean; failed: boolean } {
+export function useStudyFileUri(orgId: string | null | undefined, file: StudyFile | undefined, url: string | undefined, opts: { fetch?: boolean } = {}): { uri: string | undefined; waiting: boolean; failed: boolean } {
   const ref = storedFileOf(file);
   const fetching = opts.fetch ?? true;
   const [store, setStore] = useState<BlobStore | null>(null);
@@ -57,14 +57,14 @@ export function useStudyFileUri(orgId: string | null | undefined, file: StudyFil
     setFailed(false);
     if (!fetching || !ref || store.has(ref.hash) || !orgId) return;
     let live = true;
-    fetchGuideFile(orgId, ref, store, opts.streamId).catch((e: unknown) => {
+    fetchGuideFile(orgId, ref, store).catch((e: unknown) => {
       // Offline, or a file another organization keeps: the URL (or a stand-in) is shown instead.
       // One held back after a failure was noted when it failed, not again by every screen showing it.
       if (!(e instanceof GuideFileHeld)) noteExpected('guide file: fetch', e, transferFailureCode(e));
       if (live) setFailed(true);
     });
     return () => { live = false; };
-  }, [store, ref?.hash, orgId, fetching, opts.streamId]); // eslint-disable-line react-hooks/exhaustive-deps -- keyed by the file's hash: a new ref for the same file does not fetch again
+  }, [store, ref?.hash, orgId, fetching]); // eslint-disable-line react-hooks/exhaustive-deps -- keyed by the file's hash: a new ref for the same file does not fetch again
 
   if (!ref) return { uri: url, waiting: false, failed: false };
   const local = store?.has(ref.hash) ? store.uriFor(ref) : null;

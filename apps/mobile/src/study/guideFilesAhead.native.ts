@@ -27,7 +27,7 @@ import type { StudyGuide } from './guides';
  * A guide file as the blob store names it, the address the guide gives beside it, if any, and the type of the
  * download's list it is taken for (a guide's when not said).
  */
-export type GuideFile = StoredFile & { url?: string; type?: StudyType; streamId?: string };
+export type GuideFile = StoredFile & { url?: string; type?: StudyType };
 
 /** As many at a time as studyFiles.ts fetches addresses: a book's FIA guides name over a thousand files. */
 const CONCURRENCY = 2;
@@ -227,8 +227,7 @@ async function drain(): Promise<void> {
         // the language starts a pass, and on 2026-12-04 the passes of one minute noted 7,161 such refusals.
         if (guideFileWaiting(f.hash)) continue;
         try {
-          // A language's own file (a key word's picture) from the language's files, else the organization's.
-          await fetchGuideFile(orgId, f, s, f.streamId);
+          await fetchGuideFile(orgId, f, s);
           haltedOn.delete(f.hash);
           stopsInARow = 0;
           studyFolder.changed();

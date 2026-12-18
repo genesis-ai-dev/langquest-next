@@ -7,7 +7,6 @@ import { isLicense, LICENSES } from './license';
 import { MAX_KEY_TERM_AUDIO_MS } from './materials';
 import { MAX_SHARED_RECORDING_MS, SHARED_LANGUAGE_CODE, SHARED_RECORDING_FORMATS } from './sharedKeyTerms';
 import { KEY_TERM_FIELD_ID, KEY_TERM_FIELD_KINDS, RESERVED_KEY_TERM_FIELD_IDS } from './keyTermFields';
-import { keyTermMediaError } from './keyTermMedia';
 
 /**
  * Shape checks for envelopes and known payloads. The server runs the same
@@ -363,8 +362,6 @@ export function validateEvent(e: AnyEvent): string | null {
       return str('termId', 'fieldId') ?? fieldIds('fieldId') ?? (typeof p['value'] === 'string' ? null : 'value must be a string');
     case 'v1.KeyTermItemSet':
       return str('termId', 'fieldId', 'item') ?? fieldIds('fieldId') ?? bool('on');
-    case 'v1.KeyTermMediaSet':
-      return keyTermMediaError(p);
     case 'v1.KeyTermSharedLinked':
       return twoWords('termId', 'sharedTermId') ?? bool('linked');
     case 'v1.KeyTermWordReplaced':

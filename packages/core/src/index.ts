@@ -48,7 +48,6 @@ export * from './contentChoice';
 export * from './keyTermFields';
 export * from './sharedKeyTerms';
 export * from './keyTermChanges';
-export * from './keyTermMedia';
 export * from './timingPublication';
 export * from './verses';
 export * from './checks';

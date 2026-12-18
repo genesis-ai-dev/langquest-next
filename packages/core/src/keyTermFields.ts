@@ -40,7 +40,8 @@ type BuiltInFieldKind = 'recording' | 'text' | 'yesNo' | 'choice' | 'forms' | 'n
  * (fields someone added come after Other forms). Recording, the notes and
  * the history are what the app already kept; Definition, Proper noun,
  * Status and Other forms are new values on a word. Pictures and videos
- * (`picture`, keyTermMedia.ts) came on 2026-12-18
+ * (`picture`, 2026-12-18) are the key-word list's own (`KeyWordDoc.media`,
+ * libraryDocs.ts): a word shows those of the list word it comes from
  * (docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md).
  */
 const BUILT_IN_KEY_TERM_FIELDS: readonly { fieldId: string; kind: BuiltInFieldKind }[] = [

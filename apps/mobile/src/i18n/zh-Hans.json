@@ -8103,37 +8103,6 @@
       "saved": "{{name}} 已保存。"
     }
   },
-  "keyWordPictures": {
-    "add": "添加图片或视频",
-    "change": "添加或移除图片和视频",
-    "addHelp": "从你的参考资料或你自己的文件中，为“{{word}}”放上图片或视频。",
-    "ownCredit": "由 {{name}} 添加",
-    "sheetTitle": "{{word}} 的图片和视频",
-    "sheetSub": "图片帮助团队看清这个词是什么。",
-    "onWord": "在这个词上",
-    "remove": "移除",
-    "removeHelp": "从这个词上移除“{{title}}”。",
-    "find": "来自你的参考资料",
-    "findPlaceholder": "查找图片或视频",
-    "findHelp": "输入图片显示的内容，例如“瓶”。",
-    "noneInReference": "你的参考资料没有图片或视频。请在参考资料中添加一套图片。",
-    "noMatch": "没有标题含“{{typed}}”的图片或视频。",
-    "isOn": "已在词上",
-    "put": "添加",
-    "putHelp": "把“{{title}}”放到“{{word}}”上。",
-    "noFilm": "“{{title}}”还没有手机用的副本。",
-    "own": "你自己的",
-    "ownPicture": "添加你自己的图片",
-    "ownPictureHelp": "在这台电脑上选择一个图片文件。手机会得到较小的副本。",
-    "ownVideo": "添加你自己的视频",
-    "ownVideoHelp": "在这台电脑上选择一个不超过 50 MB 的 MP4 或 WebM 视频文件。",
-    "ownOnWeb": "要添加你自己的图片或视频，请在网页版中打开这个词。",
-    "notSent": "未保存：文件无法发送。请检查网络连接后重试。",
-    "toast": {
-      "added": "已添加“{{title}}”",
-      "removed": "已移除“{{title}}”"
-    }
-  },
   "sharedWords": {
     "row": {
       "sub": "{{languages}}的词",

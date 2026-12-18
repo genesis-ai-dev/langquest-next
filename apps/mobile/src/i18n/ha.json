@@ -8473,37 +8473,6 @@
       "saved": "An ajiye {{name}}."
     }
   },
-  "keyWordPictures": {
-    "add": "Ƙara hoto ko bidiyo",
-    "change": "Ƙara ko cire hotuna da bidiyo",
-    "addHelp": "Saka hoto ko bidiyo a kan “{{word}}”, daga kayan tunaninku ko naku.",
-    "ownCredit": "{{name}} ne ya ƙara",
-    "sheetTitle": "Hotuna da bidiyo na {{word}}",
-    "sheetSub": "Hoto yana taimaka wa ƙungiya ta ga abin da kalmar take.",
-    "onWord": "A kan wannan kalma",
-    "remove": "Cire",
-    "removeHelp": "Cire “{{title}}” daga wannan kalma.",
-    "find": "Daga kayan tunaninku",
-    "findPlaceholder": "Nemo hoto ko bidiyo",
-    "findHelp": "Rubuta abin da hoton ke nunawa, misali “tulu”.",
-    "noneInReference": "Kayan tunaninku ba su da hotuna ko bidiyo. Ƙara rukunin hotuna a Kayan tunani.",
-    "noMatch": "Babu hoto ko bidiyo mai “{{typed}}” a sunansa.",
-    "isOn": "A kan kalmar",
-    "put": "Ƙara",
-    "putHelp": "Saka “{{title}}” a kan “{{word}}”.",
-    "noFilm": "“{{title}}” ba shi da kwafi na waya tukuna.",
-    "own": "Naku",
-    "ownPicture": "Ƙara hotonku",
-    "ownPictureHelp": "Zaɓi fayil ɗin hoto a wannan kwamfuta. Wayoyi suna samun ƙaramin kwafi.",
-    "ownVideo": "Ƙara bidiyonku",
-    "ownVideoHelp": "Zaɓi fayil ɗin bidiyo na MP4 ko WebM a wannan kwamfuta, har zuwa MB 50.",
-    "ownOnWeb": "Don ƙara hotonku ko bidiyonku, buɗe wannan kalma a manhajar yanar gizo.",
-    "notSent": "Ba a ajiye ba: ba a iya aika fayil ɗin ba. Duba haɗin kai ka sake gwadawa.",
-    "toast": {
-      "added": "An ƙara “{{title}}”",
-      "removed": "An cire “{{title}}”"
-    }
-  },
   "sharedWords": {
     "row": {
       "sub": "Kalmomi a {{languages}}",
