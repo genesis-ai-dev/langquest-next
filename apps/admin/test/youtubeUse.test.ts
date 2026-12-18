@@ -4,7 +4,7 @@ import { YT_LOGIC } from '../src/pageYouTubeUse';
 import { page } from '../src/page';
 import { HELP } from '../src/pageHelp';
 
-type Upload = { at: string; tutorial: string; language: string; video: string; before: string | null };
+type Upload = { at: string; tutorial: string; language: string; video: string; youtube?: string; before: string | null };
 type Day = { day: string; uploads: Upload[]; stop: string; units: number | null; parts: Record<string, number> | null; runs: number; emptyRuns: number };
 const logic = new Function(`${YT_LOGIC}; return { ytStack, ytSummary, ytDaySaid, ytAgain, ytTop };`)() as {
   ytStack: (d: Day) => { lang: string; again: boolean; n: number }[];
@@ -43,6 +43,8 @@ describe("YouTube's days", () => {
     const today = yt.days[0]!;
     expect(today.day).toBe('2026-12-15');
     expect(today.uploads.map((u) => [u.tutorial, u.language, u.video, u.before])).toEqual([['a', 'en', 'A', '2026-12-14T08:08:00Z'], ['b', 'es', 'B', null]]);
+    // Each upload links to that version on YouTube.
+    expect(today.uploads.map((u) => u.youtube)).toEqual(['https://youtu.be/y-a-2026-12-15T08:08:00Z', 'https://youtu.be/y-b-2026-12-15T08:09:00Z']);
     expect([today.stop, today.units, today.runs, today.emptyRuns]).toEqual(['units', 9817, 2, 1]);
     expect(today.parts).toEqual({ home: 4000, playlists: 300, comments: 16 });
     expect(yt.days[1]!.uploads).toHaveLength(1);

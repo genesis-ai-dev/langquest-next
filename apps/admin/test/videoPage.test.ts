@@ -8,7 +8,7 @@ import type { AdminItem, Mark, VideoRow, Videos } from '../src/sources/videos';
 // (docs/decisions/2026-11-19-the-tutorial-videos-page-opens-on-what-waits-on-you.md).
 
 /** The page's own logic, as it runs there (pageVideos.ts VIDEO_LOGIC). */
-const logic = new Function(`${VIDEO_LOGIC}; return { VIDEO_TABS, videoTabs, markKind, markClass, markName, marksShown, rowMark };`)() as {
+const logic = new Function(`${VIDEO_LOGIC}; return { VIDEO_TABS, videoTabs, markKind, markClass, markName, marksShown, rowMark, youtubeOf };`)() as {
   VIDEO_TABS: [string, string][];
   videoTabs: (d: Videos, chosen: string | null) => { you: AdminItem[]; claude: AdminItem[]; paused: AdminItem[]; count: Record<string, number>; tab: string };
   markKind: (m: Partial<Mark>) => string;
@@ -16,11 +16,12 @@ const logic = new Function(`${VIDEO_LOGIC}; return { VIDEO_TABS, videoTabs, mark
   markName: (m: Partial<Mark>) => string;
   marksShown: (rows: { marks: Partial<Mark>[] }[]) => { cls: string; kind: string; name: string }[];
   rowMark: (v: Pick<VideoRow, 'states'>, cards: Pick<AdminItem, 'who'>[]) => string;
+  youtubeOf: (d: Pick<Videos, 'videos'> | null, tutorial: string, language: string) => string | null;
 };
 
 const card = (kind: AdminItem['kind'], who: AdminItem['who'], over: Partial<AdminItem> = {}): AdminItem => ({ kind, who, title: kind, detail: '', at: null, next: '', ...over });
 const board = (over: Partial<Videos> = {}): Videos => ({ languages: [], videos: [], admin: [], worker: [], changes: [], missing: [], ...over });
-const video = (states: VideoRow['states'], marks: Mark[] = []): VideoRow => ({ tutorial: 'a', language: 'en', title: 'A', states, film: null, marks });
+const video = (states: VideoRow['states'], marks: Mark[] = []): VideoRow => ({ tutorial: 'a', language: 'en', title: 'A', states, film: null, youtube: null, marks });
 
 describe('the tabs of the Tutorial videos page', () => {
   it('counts what waits on the admin, what goes on by itself, the videos and the changes', () => {
@@ -46,6 +47,17 @@ describe('the tabs of the Tutorial videos page', () => {
     expect(logic.videoTabs(board(), 'you').tab).toBe('you');
     expect(logic.videoTabs(board({ admin: [card('reply', 'you')] }), 'nonsense').tab).toBe('you');
     expect(logic.VIDEO_TABS.map((t) => t[1])).toEqual(['Waits on you', 'Automatic', 'All videos', 'Changes made', 'Timeline', 'YouTube use']);
+  });
+});
+
+describe('a link to each video on YouTube', () => {
+  it('finds the video in its language, and keeps only a youtu.be link', () => {
+    const d = board({ videos: [{ ...video([]), youtube: 'https://youtu.be/dQw4w9WgXcQ' }, { ...video([]), language: 'fr', youtube: 'javascript:alert(1)' }] });
+    expect(logic.youtubeOf(d, 'a', 'en')).toBe('https://youtu.be/dQw4w9WgXcQ');
+    expect(logic.youtubeOf(d, 'a', 'fr')).toBeNull();
+    expect(logic.youtubeOf(d, 'a', 'es')).toBeNull();
+    expect(logic.youtubeOf(d, 'b', 'en')).toBeNull();
+    expect(logic.youtubeOf(null, 'a', 'en')).toBeNull();
   });
 });
 

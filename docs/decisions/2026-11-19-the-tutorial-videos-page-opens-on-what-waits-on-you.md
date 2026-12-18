@@ -71,3 +71,14 @@ Amended (2026-12-15, Caleb Koster): a fifth tab, Timeline, shows each change
 asked of a video as a bar from when it was asked to the film that has it
 (docs/decisions/2026-12-15-timelines-on-research-videos-and-uploads.md). The
 page still opens on Waits on you when something waits, else on All videos.
+
+Amended (2026-12-18, Caleb Koster): Caleb asked to reach the YouTube video
+from every place the page names it, the grid of squares too. Each video
+now links to the version on YouTube now in its language (the newest film
+that went up; `VideoRow.youtube`): its name under All videos, the details
+of each mark on its timeline, the details of its square in the grid
+(a Watch on YouTube button), a Watch on YouTube tag on each card about it,
+its name in Changes made and on a Timeline bar's card. A day's video under
+YouTube use links to the version that went up that day. A video with no
+film on YouTube keeps a plain name, and its square says "Not on YouTube
+yet". Only `https://youtu.be/` links go on the page.
