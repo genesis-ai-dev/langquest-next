@@ -236,7 +236,7 @@ test('PASS-038 Ask a person, with directions and a question, and no due date @p0
   await byId(page, 'primary-action').click();
   await toast(page, `${trev} will see it on their My Work`);
   await expect(header(page)).toHaveText(L);
-  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', `Peer check, asked ${trev}`);
+  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', new RegExp(`^\\d+\\. Peer check, asked ${trev}$`));
   await versionsPage(page);
   await expand(page, 'History', /^Version \d+ published$|^Asked /);
   expect(await screenText(page)).toMatch(new RegExp(`Asked ${trev} for Peer check You · .+ — open Withdraw`));

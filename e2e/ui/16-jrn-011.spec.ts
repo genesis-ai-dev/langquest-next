@@ -115,7 +115,7 @@ test('JRN-011 One passage from first recording to done, across every role @p0', 
 
     // Step 7: TRANS logs the Community Check: Already happened, looks good, at Village church.
     await openByLabel(trans, PX);
-    await syncUntil(trans, async () => (await trans.getByRole('button', { name: /^Record .+ back translation, (made|done)/ }).count()) > 0);
+    await syncUntil(trans, async () => (await trans.getByRole('button', { name: /^\d+\. Record .+ back translation, (made|done)/ }).count()) > 0);
     await trans.getByRole('button', { name: /^\d+\. Community check(, |$)/ }).locator('visible=true').first().click();
     await button(trans, 'Already happened').click();
     await button(trans, /^Add details/).click();

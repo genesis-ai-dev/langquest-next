@@ -292,7 +292,7 @@ test('A11Y-015 the web app works by keyboard alone', async ({ browser }) => {
     await page.keyboard.press('Enter');
     await tabTo(page, trail, new RegExp(`^${w.passages['P-SUBMITTED'].label}`));
     await page.keyboard.press('Enter');
-    await expect(text(page, /^Version 1 · Published /)).toBeVisible();
+    await expect(text(page, /^Version 1 · (.+ · )?Published /)).toBeVisible();
     await expect(byId(page, 'header-back')).toBeVisible();
     // The workspace's divider answers the arrow keys.
     await home(page);

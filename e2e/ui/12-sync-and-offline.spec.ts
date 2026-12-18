@@ -166,8 +166,7 @@ test('SYNC-009 A translator records and publishes offline @p0', async ({ page, c
   await caughtUp(page, w, 'TRANS');
   await setOffline(context, true);
   await recordAndPublish(page, w, 'P-NEW', 2);
-  await expect(text(page, /^Version 1 · \d+:\d\d$/)).toBeVisible();
-  await expect(text(page, /^Published/)).toBeVisible();
+  await expect(text(page, /^Version 1 · (.+ · )?Published /)).toBeVisible();
   await openSync(page);
   expect((await logHere(page, w)).waiting).toBeGreaterThan(0);
   // Offline nothing moves, so Uploads says what waits is saved here, never that it is uploading, nor a speed (decision 166).
@@ -256,7 +255,7 @@ test('SYNC-012 A translator answers feedback offline', async ({ page, context, b
   await expect(text(page, /Verse 18 is too fast/, false)).toBeVisible();
   await expect(button(page, /feedback$/)).toBeVisible();
   await recordAndPublish(page, w, 'P-NEEDS', 2, { enter: () => button(page, 'Record a fix').click() });
-  await expect(text(page, /^Version 2 · \d+:\d\d$/)).toBeVisible();
+  await expect(text(page, /^Version 2 · (.+ · )?Published /)).toBeVisible();
   await setOffline(context, false);
   await expectSent(page, w);
   await expectNothingRefused(page, w);
