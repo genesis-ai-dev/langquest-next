@@ -22,6 +22,10 @@ export const REPORT_CSS = String.raw`
 .rpshots p { margin: 0; }
 .rpnote { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
 .ibar a.ilink { font-size: 13.5px; font-weight: 600; color: var(--primary); }
+/* The emails sent to contact@langquest.org (pageOpsRender.ts contactemails). */
+.cmail { margin: 0 0 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.cmail summary { cursor: pointer; line-height: 1.4; }
+.cmail p { margin: 8px 0 0; }
 `;
 
 /** Pure: apps/admin/test/reports.test.ts runs these with new Function. */

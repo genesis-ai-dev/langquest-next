@@ -2816,7 +2816,7 @@
       },
       "reportingTitle": "举报和屏蔽",
       "reporting": "点按备注、录音或审核上的旗帜，可以举报这项内容，或者举报或屏蔽发布它的人。屏蔽只对你隐藏对方添加的内容，不会通知对方。你所在机构的管理员和 LangQuest 团队会看到举报。我们会在 24 小时内处理。",
-      "enforcement": "违反这些条款的内容会被移除。违反条款的人可能会被移出机构，其账号可能会被停用或删除。如有问题或要举报，请发邮件至：admin@frontierrnd.com。",
+      "enforcement": "违反这些条款的内容会被移除。违反条款的人可能会被移出机构，其账号可能会被停用或删除。如有问题或要举报，请发邮件至：contact@langquest.org。",
       "privacyTitle": "隐私政策",
       "privacy": "LangQuest 会保存你的邮箱、名字和你做的工作，这样你的团队即使离线也能一起工作。你所在机构的成员可以看到你的工作；公众只能看到你的机构选择分享的内容。没有广告，也不跟踪你。速度和错误报告可以在设置中关闭，你也可以在那里删除账号。你录制的内容会留在你的机构中。",
       "readFull": "阅读完整的隐私政策",
@@ -3230,7 +3230,7 @@
       "reportSelf": "你不能举报自己。",
       "notInOrg": "这个人不在这个机构中。",
       "notOnRecord": "这不在记录中。",
-      "tooManyReports": "一天之内举报太多了。请改为发邮件至 admin@frontierrnd.com。",
+      "tooManyReports": "一天之内举报太多了。请改为发邮件至 contact@langquest.org。",
       "blockSelf": "你不能屏蔽自己。",
       "tooManyBlocks": "你屏蔽的人数已达到一个账号的上限。"
     },

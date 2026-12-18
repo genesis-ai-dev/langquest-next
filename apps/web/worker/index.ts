@@ -34,6 +34,7 @@ import { relayDeps } from './relay';
 import { cardQuestionsDeps } from './cardQuestions';
 import { mergeChecksDeps } from './mergeChecks';
 import { claudeSessionsDeps } from './claudeSessions';
+import { contactEmailsDeps } from './contactEmails';
 import { ownTimingsOf, timingJobsDeps } from './timingJobs';
 import { timingReviewRpc } from './timingReview';
 import { userIssuesDeps } from './userIssues';
@@ -377,6 +378,9 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // The tokens of each Claude session of the agents, each hour from GitHub Actions (claudeSessions.ts,
     // docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
     claudeSessions: claudeSessionsDeps(env, github),
+    // The emails sent to contact@langquest.org, every 10 minutes from GitHub Actions (contactEmails.ts,
+    // docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md).
+    contactEmails: contactEmailsDeps(env, github),
     // The batch run of verse timings, from GitHub Actions (timingJobs.ts,
     // docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md).
     timingJobs: timingJobsDeps(env, github),
