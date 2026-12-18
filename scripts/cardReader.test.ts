@@ -1,0 +1,120 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { esc } from '../apps/admin/src/pageBase';
+import { ISSUE_LOGIC } from '../apps/admin/src/pageIssues';
+import { askedOf, cardOf, faceOf, firstSaid, mendPrompt, READER_LIMITS, READER_SYSTEM, readerArgs, readerPrompt, readSaid, sentencesOf } from './card-reader.mjs';
+
+/**
+ * The fresh reader of an issue card (docs/decisions/2026-12-18-a-fresh-reader-checks-each-issue-card.md). Caleb
+ * Koster, 2026-12-18, on LAN-514: "Clicks French where exactly?"
+ */
+
+const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+const face = new Function('esc', `${ISSUE_LOGIC}; return { sentencesOf, firstSaid };`)(esc) as { sentencesOf: (t: string) => string[]; firstSaid: (t: string) => string };
+
+// The words of the LAN-514 card that Caleb could not follow.
+const lan514 = {
+  title: 'Nightly: SETUP-087 Reference material: an open kind keeps its heading in view',
+  problem: 'An organization admin who ticks French while the language list still fills in can lose the tap. The test failed once.',
+  known: 'The language list redraws as the library sends more material, and the web app drops a tap during a redraw.',
+  solution: "The team's developers get a nightly test that ticks French only once the language list is complete."
+};
+
+describe('the face the reader reads', () => {
+  it('splits sentences as the dashboard face does', () => {
+    for (const t of ['The app waits 4.2 s in server/x.ts. Then it stops. "Yes," the admin says.', 'One. Two!', '', 'No end', lan514.problem]) {
+      expect(sentencesOf(t)).toEqual(face.sentencesOf(t));
+      expect(firstSaid(t)).toBe(face.firstSaid(t));
+    }
+  });
+
+  it('is only the first sentence of the problem, the cause and the fix: what the dashboard shows', () => {
+    const f = faceOf(lan514);
+    expect(f.map((l) => l.key)).toEqual(['see', 'why', 'fix']);
+    expect(f[0].text).toBe('An organization admin who ticks French while the language list still fills in can lose the tap.');
+    expect(readerPrompt(f)).not.toContain('The test failed once');
+    // A nightly test's issue keeps the test's name as its title: the reader does not ask about it.
+    expect(readerPrompt(f)).not.toContain('SETUP-087');
+    expect(faceOf({ problem: '', known: 'Only this.' }).map((l) => l.key)).toEqual(['why']);
+    expect(faceOf(null)).toEqual([]);
+    expect(cardOf({ verdict: 'fix', card: lan514 })).toBe(lan514);
+    expect(cardOf({ verdict: 'fix' })).toBeNull();
+  });
+});
+
+describe('the reader', () => {
+  it('has no tool, no file and no session to keep', () => {
+    const args = readerArgs(faceOf(lan514));
+    expect(args[args.indexOf('--tools') + 1]).toBe('');
+    expect(args).not.toContain('--allowedTools');
+    expect(args).toContain('--no-session-persistence');
+    expect(args).not.toContain('--resume');
+    expect(args[args.indexOf('--append-system-prompt') + 1]).toBe(READER_SYSTEM);
+  });
+
+  it('asks where, which, who and what the person sees, and never for code', () => {
+    for (const w of ['which screen', 'which list', 'nightly test', 'web app', 'what does the person see', 'Do not ask for file names']) expect(READER_SYSTEM).toContain(w);
+    // Its examples are not the words of the card it was made for, so a test on that card proves something.
+    expect(READER_SYSTEM).not.toMatch(/French|lose the tap/);
+  });
+
+  it('keeps only questions about a line of the face, short, with words that line holds', () => {
+    const f = faceOf(lan514);
+    const answer = '```json\n' + JSON.stringify({ asked: [
+      { line: 'see', words: 'ticks French', question: 'On which page of the web app is this language list?' },
+      { line: 'see', words: 'words that are not there', question: 'What does the admin see afterwards?' },
+      { line: 'title', words: 'SETUP-087', question: 'What is SETUP-087?' },
+      { line: 'fix', words: 'nightly test', question: 'x '.repeat(40) },
+      'not an object',
+      { line: 'why', words: 'the library', question: 'What is the library?' }
+    ] }) + '\n```';
+    expect(askedOf(answer, f)).toEqual([
+      { line: 'see', field: 'problem', words: 'ticks French', question: 'On which page of the web app is this language list?' },
+      { line: 'see', field: 'problem', words: '', question: 'What does the admin see afterwards?' },
+      { line: 'why', field: 'known', words: 'the library', question: 'What is the library?' }
+    ]);
+    expect(askedOf('{"asked":[]}', f)).toEqual([]);
+    expect(askedOf('I think the card is fine.', f)).toBeNull();
+    expect(askedOf('{"asked": "none"}', f)).toBeNull();
+    const many = JSON.stringify({ asked: Array.from({ length: 10 }, () => ({ line: 'see', words: '', question: 'Where?' })) });
+    expect(askedOf(many, f)).toHaveLength(READER_LIMITS.asked);
+  });
+
+  it('tells the manager each question, and to change only the words, from facts, then check them', () => {
+    const p = mendPrompt([{ line: 'see', field: 'problem', words: 'ticks French', question: 'On which page?' }, { line: 'fix', field: 'solution', words: '', question: 'What changes for admins?' }]);
+    expect(p).toContain('1. In `card.problem`, the words "ticks French": On which page?');
+    expect(p).toContain('2. In `card.solution`: What changes for admins?');
+    expect(p).toContain('never guess');
+    expect(p).toContain('Change nothing else in the file');
+    expect(p).toContain('node /srv/agent/tools/card-words.mjs .user-issues/fix.json');
+  });
+
+  it('logs counts only, never the words of the card or the questions', () => {
+    expect(readSaid(1, [{ line: 'see', field: 'problem', words: 'ticks French', question: 'On which page?' }, { line: 'see', field: 'problem', words: '', question: 'What then?' }, { line: 'fix', field: 'solution', words: '', question: 'Who?' }]))
+      .toBe('the card reader, read 1: 3 questions (see 2, fix 1)');
+    expect(readSaid(2, [])).toBe('the card reader, read 2: 0 questions');
+    expect(readSaid(1, null)).toBe('the card reader, read 1: no answer it could read');
+  });
+});
+
+describe('the fix job', () => {
+  const wf = read('.github/workflows/user-issues.yml');
+  const fixJob = wf.slice(wf.indexOf('\n  fix:\n'), wf.indexOf('\n  check:\n'));
+
+  it('reads the card after the manager and its verdict, before the patch, and never loses the fix for it', () => {
+    const at = fixJob.indexOf('- name: A fresh reader reads the card');
+    expect(at).toBeGreaterThan(fixJob.indexOf('- name: The manager writes its verdict'));
+    expect(at).toBeLessThan(fixJob.indexOf('- name: Production reads for Claude, stopped'));
+    expect(at).toBeLessThan(fixJob.indexOf('- name: The change, as a patch'));
+    const step = fixJob.slice(at, fixJob.indexOf('- name:', at + 10));
+    expect(step).toContain('continue-on-error: true');
+    expect(step).toContain('AGENT_RESUME: ${{ steps.manager.outputs.session_id }}');
+    expect(step).toContain('agent-sandbox.mjs" card-reader /srv/agent/repo/.user-issues/fix.json');
+  });
+
+  it('copies the reader next to the scripts that import it', () => {
+    for (const file of ['.github/workflows/user-issues.yml', '.github/workflows/agent-sandbox.yml']) {
+      for (const line of read(file).split('\n').filter((l) => l.includes('cp ') && l.includes('scripts/agent-sandbox.mjs'))) expect(line).toContain('scripts/card-reader.mjs');
+    }
+  });
+});

@@ -64,7 +64,7 @@ export const LN_CSS = String.raw`
 #ln-dlg { width: min(1040px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 0; border-radius: 18px; background: var(--bg); color: var(--ink); box-shadow: 0 20px 60px rgb(0 0 0 / .3); }
 #ln-dlg::backdrop { background: rgb(15 15 20 / .5); }
 .ln-dlgin { padding: 14px 18px 18px; }
-.ln-dlgtop { display: flex; justify-content: flex-end; position: sticky; top: 0; z-index: 2; margin-bottom: -8px; }
+.ln-dlgtop { display: flex; justify-content: flex-end; position: sticky; top: 0; z-index: 2; margin-bottom: 10px; }
 .ln-dlgtop button { min-height: 44px; min-width: 44px; font-size: 22px; line-height: 1; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--ink); }
 #ln-dlg .icard { margin: 0; }
 `;

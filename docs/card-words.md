@@ -176,6 +176,32 @@ until a person taps Details:
   `apps/admin/src/pageFace.ts` hold the numbers; `apps/admin/test/face.test.ts`
   keeps the two the same.
 
+## A fresh reader reads the face
+
+Caleb Koster, 2026-12-18, on LAN-514 ("An organization admin who ticks French
+while the language list still fills in can lose the tap."): "Clicks French
+where exactly?" The rules above check the form of the words. Only a reader
+can tell whether words can mean two things
+(docs/decisions/2026-12-18-a-fresh-reader-checks-each-issue-card.md).
+
+So after the issue manager writes its card, a second Claude reads only the
+face: the first sentence of `problem`, `known` and `solution`. It knows
+nothing of the issue, and has no tool and no file. It asks what a person
+cannot tell from the words:
+
+- **Where:** an action with no screen ("ticks French": on which page?).
+- **Which:** "the list", "the page", "the button" with no name.
+- **Who:** a person of a team, or a nightly test; which app, the phone app
+  or the web app.
+- **What then:** what the person sees ("can lose the tap": does French stay
+  unticked?).
+- **Two meanings:** a word such as "tap", "drop" or "check".
+
+The manager's own session gets the questions, writes the face's sentences
+again from the facts it found, and runs `card-words.mjs`; then the reader
+reads again. At most two tries. `scripts/card-reader.mjs` holds the reader's
+words, and `scripts/agent-sandbox.mjs card-reader` runs it in the fix job.
+
 ## The shape of a card
 
 1. **What this is about.** Start from high up: who it touches, which part

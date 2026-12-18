@@ -841,6 +841,15 @@ card on the ops dashboard and, on an issue the watch filed, its summary and
 title in Linear. Write it for a reader who knows nothing of the problem, in
 the order of a report:
 
+After you end, a second Claude reads only the first sentence of
+`problem`, `known` and `solution`, as a person who opens the dashboard
+fresh, and asks what those words leave open: on which screen, which list,
+a person or a nightly test, which app, what the person sees
+(docs/card-words.md "A fresh reader reads the face"). Your session gets
+its questions and writes those sentences again. Write them so it has none:
+name the screen or page as the app shows it, the list or control, who did
+it and what that person sees.
+
 - `title` (at most 80 characters and 12 words): what a person sees go
   wrong, with the screen's name ("Swahili Bibles are missing from More
   Bibles"). Name the problem the person has, not the part of the code
