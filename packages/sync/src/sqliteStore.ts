@@ -514,6 +514,13 @@ where e.org_id=? and e.stream_id=? and e.status='nearby' group by 1`,
     return Number(rows[0]?.n ?? 0);
   }
 
+  async unsentStreams(): Promise<{ orgId: string; streamId: string }[]> {
+    const rows = await this.db.all<{ org_id: string; stream_id: string }>(
+      `select distinct org_id, stream_id from events where status in ('pending', 'nearby', 'rejected') order by org_id, stream_id`
+    );
+    return rows.map((r) => ({ orgId: r.org_id, streamId: r.stream_id }));
+  }
+
   async pendingStreamsBy(actorId: string): Promise<{ orgId: string; streamId: string }[]> {
     const rows = await this.db.all<{ org_id: string; stream_id: string }>(
       `select distinct org_id, stream_id from events where status = 'pending' and json_extract(json, '$.actorId') = ?
