@@ -122,12 +122,17 @@ Being online alone decides nothing.
   picker (no new permission), and the phone writes the file there, with progress, then says what
   it holds: "12 recordings and 340 changes, from 3 people · 410 MB". The sheet does one thing at
   a time: the button tapped says it is working (Checking…, Opening…, a spinner), a second tap does
-  nothing, and nothing closes the sheet until the work is done. Before the first byte, while the
+  nothing, and nothing closes the sheet until the work is done. While Continue says Checking…, a
+  bar above it fills with the rounds of stretching the password takes (two stretches when one is
+  set; `Stretching` in `lock.ts`). A password field starts in small letters (the kit's `Field`).
+  Before the first byte, while the
   phone seals with the password (seconds) and gathers the work, a moving bar and a line say so
   (`backupWorking`).
-- **One backup kept up to date in a folder**: the switch **Update the backup automatically** on
-  Android, **Keep one backup up to date** on an iPhone (not "in a folder": every backup goes in
-  one). The person picks a folder and types their password once; the
+- **One backup kept up to date in a folder**: **Update the backup automatically** on Android,
+  **Keep one backup up to date** on an iPhone (not "in a folder": every backup goes in one).
+  Off, it is a button under Save, since turning it on picks a folder and asks for the password
+  as Save does; on, it is a switch at the top of the fold that says so and turns it off at once.
+  The person picks a folder and types their password once; the
   phone keeps that backup's data key and header for this device only (`deviceOnlyStorage`: the
   Keystore, or the Keychain where no iCloud backup carries it). Android updates the folder each
   time the app goes to the background (`useBackupUpkeep`). An iPhone has **Update the backup**:

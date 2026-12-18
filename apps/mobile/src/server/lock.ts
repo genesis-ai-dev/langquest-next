@@ -4,7 +4,7 @@ import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
 import { savedSession } from '../session/authState';
 import { afterMiss, isPattern, isPicture, lockFor, parseLocks, parseMisses, patternSecret, takenPictures, waitLeft, type Lock, type Wrap } from '../session/lockModel';
-import { addressHash, newDataKey, openWrap, seal, unseal, withWrap, type Random } from '../session/sealModel';
+import { addressHash, ITERATIONS, newDataKey, openWrap, seal, unseal, withWrap, type Random, type Rounds } from '../session/sealModel';
 import { signingOutByChoice } from '../session/signOutCause';
 import { reportError } from '../diagnostics/report';
 import { localPersonIs, LOCAL_PERSON_KEY, parseLocalPerson } from '../session/localPersonModel';
@@ -102,11 +102,26 @@ async function dataKey(actorId: string): Promise<string> {
   return key;
 }
 
-async function addWrap(actorId: string, kind: Wrap['kind'], secret: string, address?: string): Promise<void> {
+/** How far a password's stretching has gone, in rounds, of all it takes: for a bar while it is checked or set. */
+export type Stretching = (done: number, total: number) => void;
+
+/** One bar over one or more stretches of a password: their rounds counted as they go, against the total planned. */
+function meter(total: number, progress?: Stretching): Rounds | undefined {
+  if (!progress || total <= 0) return undefined;
+  let done = 0;
+  progress(0, total);
+  return (rounds) => { done = Math.min(total, done + rounds); progress(done, total); };
+}
+
+/** The rounds opening a lock's password wrap takes (stored per wrap). */
+const roundsToOpen = (lock: { wraps: readonly { kind: string; iterations: number }[] }) =>
+  lock.wraps.filter((w) => w.kind === 'password').reduce((n, w) => n + w.iterations, 0);
+
+async function addWrap(actorId: string, kind: Wrap['kind'], secret: string, address?: string, rounds?: Rounds): Promise<void> {
   const key = await dataKey(actorId);
   const list = await readLocks();
   const lock = list.find((l) => l.actorId === actorId) ?? { actorId, wraps: [] };
-  const next = await withWrap({ ...lock, ...(address ? { address: addressHash(await phoneSalt(), address) } : {}) }, kind, secret, key, random);
+  const next = await withWrap({ ...lock, ...(address ? { address: addressHash(await phoneSalt(), address) } : {}) }, kind, secret, key, random, ITERATIONS, rounds);
   await writeLocks([...list.filter((l) => l.actorId !== actorId), next]);
 }
 
@@ -115,15 +130,15 @@ async function addWrap(actorId: string, kind: Wrap['kind'], secret: string, addr
  * back in here offline. The same password as before opens the key they had,
  * so a pattern they chose with it still works.
  */
-export function rememberPassword(actorId: string, address: string, password: string): Promise<void> {
+export function rememberPassword(actorId: string, address: string, password: string, rounds?: Rounds): Promise<void> {
   if (!LOCKS_ON_SIGN_OUT) return Promise.resolve();
   return serial(async () => {
     if (!await secureStorage.getItem(keyFor(actorId))) {
       const lock = (await readLocks()).find((l) => l.actorId === actorId);
-      const before = lock ? await openWrap(lock, 'password', password) : null;
+      const before = lock ? await openWrap(lock, 'password', password, rounds) : null;
       if (before) await secureStorage.setItem(keyFor(actorId), before);
     }
-    await addWrap(actorId, 'password', password, address);
+    await addWrap(actorId, 'password', password, address, rounds);
   }).then(() => { for (const l of remembered) l(actorId, password); })
     .catch((e: unknown) => { reportError('lock: remember password', e); });
 }
@@ -374,7 +389,11 @@ export function checkPattern(actorId: string, dots: readonly number[]): Promise<
  * a code, or use a pattern), and set one first (`setPasswordHere`). Wrong guesses count with
  * Sign In's, since it is the same password.
  */
-export function checkPassword(actorId: string, password: string): Promise<Checked> {
+export function checkPassword(actorId: string, password: string, progress?: Stretching): Promise<Checked> {
+  return checking(actorId, password, (lock) => meter(roundsToOpen(lock), progress));
+}
+
+function checking(actorId: string, password: string, roundsFor: (lock: { wraps: readonly { kind: string; iterations: number }[] }) => Rounds | undefined): Promise<Checked> {
   if (!LOCKS_ON_SIGN_OUT) return Promise.resolve({ kind: 'none' });
   return serial(async (): Promise<Checked> => {
     const key = await secureStorage.getItem(keyFor(actorId));
@@ -384,7 +403,7 @@ export function checkPassword(actorId: string, password: string): Promise<Checke
     const misses = parseMisses(await AsyncStorage.getItem(missesFor(actorId)));
     const ms = waitLeft(misses, Date.now());
     if (ms > 0) return { kind: 'wait', ms };
-    if (!password || await openWrap(lock, 'password', password) !== key) {
+    if (!password || await openWrap(lock, 'password', password, roundsFor(lock)) !== key) {
       await AsyncStorage.setItem(missesFor(actorId), JSON.stringify(afterMiss(misses, Date.now())));
       return { kind: 'wrong' };
     }
@@ -403,11 +422,14 @@ const pendingFor = (actorId: string) => `backup-password-pending:${actorId}`;
  * `settlePendingPassword` makes it their account password. An account that has one keeps it:
  * they type that one here, and nothing waits.
  */
-export async function setPasswordHere(actorId: string, address: string, password: string, forAccount: boolean): Promise<Checked> {
+export async function setPasswordHere(actorId: string, address: string, password: string, forAccount: boolean, progress?: Stretching): Promise<Checked> {
   if (!LOCKS_ON_SIGN_OUT) return { kind: 'none' };
-  await rememberPassword(actorId, address, password);
+  // Up to three stretches, one bar: opening an older wrap for the key it holds, the new wrap, and the check.
+  const older = (await secureStorage.getItem(keyFor(actorId))) ? null : (await readLocks()).find((l) => l.actorId === actorId);
+  const rounds = meter((older ? roundsToOpen(older) : 0) + ITERATIONS * 2, progress);
+  await rememberPassword(actorId, address, password, rounds);
   if (forAccount) await inTurn(() => secureStorage.setItem(pendingFor(actorId), password));
-  return checkPassword(actorId, password);
+  return checking(actorId, password, () => rounds);
 }
 
 /** A password set here that waits to become the account's; null when none waits. */

@@ -65,6 +65,9 @@ export function BackupFold(props: {
   const [opened, setOpened] = useState<OpenedParts | null>(null);
   const [picked, setPicked] = useState<{ files?: File[]; folder?: Directory } | null>(null);
   const [busy, setBusy] = useState<Busy | null>(null);
+  // How far the phone has stretched the password while Continue says Checking… (seconds on a slow phone).
+  const [stretch, setStretch] = useState<number | null>(null);
+  const stretched = (done: number, total: number) => setStretch(total > 0 ? (done / total) * 100 : null);
   const going = useRef(false);
   const [waiting, setWaiting] = useState<BackupWaiting | null>(null);
   const sync = useSyncStatus();
@@ -98,7 +101,7 @@ export function BackupFold(props: {
   if (!BACKUPS_BUILT || orgIds.length === 0) return null;
 
   const close = () => {
-    setMode(null); setPassword(''); setAgain(''); setProblem(null); setProgress(null); setLines([]); setOpened(null); setPicked(null);
+    setMode(null); setPassword(''); setAgain(''); setProblem(null); setProgress(null); setStretch(null); setLines([]); setOpened(null); setPicked(null);
     void read().catch((e: unknown) => reportError('backup: read', e));
   };
   const begin = async (m: Mode) => {
@@ -138,10 +141,12 @@ export function BackupFold(props: {
     if (step === 'set') {
       if (password.length < MIN_PASSWORD) { setProblem(t('backup.password.short')); return; }
       if (password !== again) { setProblem(t('backup.password.differ')); return; }
-      const set = await setBackupPassword(actorId, props.session.email ?? '', password, hasAccountPassword === false);
+      const set = await setBackupPassword(actorId, props.session.email ?? '', password, hasAccountPassword === false, stretched);
+      setStretch(null);
       if (set.kind !== 'ok') { setProblem(outcomeLine('failed')); return; }
     } else {
-      const checked = await checkBackupPassword(actorId, password);
+      const checked = await checkBackupPassword(actorId, password, stretched);
+      setStretch(null);
       if (checked.kind === 'wait') { setProblem(t('backup.password.wait', { time: formatClock(checked.ms) })); return; }
       if (checked.kind !== 'ok') { setProblem(t('backup.password.wrong')); return; }
     }
@@ -209,6 +214,8 @@ export function BackupFold(props: {
   const working = step === 'working' && mode ? backupWorking(mode, progress, opened !== null) : null;
   const now = backupNow(waiting, syncStanding(language) === 'live');
   const summary = backupLine(record, folderOn, Date.now(), !now.save);
+  const folderLabel = Platform.OS === 'android' ? t('backup.folder') : t('backup.folderHand');
+  const folderSub = Platform.OS === 'android' ? t('backup.folderSub') : t('backup.folderSubHand');
   const title = mode === 'restore' ? (step === 'done' ? t('backup.restoring.done') : step === 'pick' ? t('backup.restoring.pick') : t('backup.restore'))
     : step === 'set' ? t('backup.password.setTitle') : step === 'done' ? t('backup.saving.done') : step === 'working' ? t('backup.saving.title') : t('backup.password.title');
 
@@ -218,24 +225,31 @@ export function BackupFold(props: {
       <View style={styles.body}>
         <Text style={txt.smMuted}>{t('backup.intro')}</Text>
         {now.line ? <Text style={txt.sm} accessibilityLiveRegion="polite">{now.line}</Text> : null}
-        {/* Nothing unsent: no Save, which would ask for a password and a folder only to write nothing. */}
-        {now.save ? <PrimaryBtn label={t('backup.save')} icon="download" help={t('backup.saveHelp')} onPress={run('begin', () => begin('save'))} /> : null}
-        <GhostBtn label={t('backup.restore')} icon="upload" help={t('backup.restoreHelp')} onPress={run('begin', () => begin('restore'))} />
+        {/* Not "in a folder": every backup goes in one. What it adds is one backup kept current, by itself only on Android.
+            On, it comes first, saying so, and its switch turns it off at once. */}
+        {folderOn ? (
+          <SwitchRow label={folderLabel} sub={folderSub} on onToggle={toggleFolder} icon="folder" last />
+        ) : null}
         {Platform.OS === 'ios' && folderOn ? (
           <GhostBtn label={t('backup.update')} icon="folder" help={t('backup.updateHelp')} busy={busy === 'update'} onPress={update} />
         ) : null}
-        {/* Not "in a folder": every backup goes in one. What the switch adds is one backup kept current, by itself only on Android. */}
-        <SwitchRow label={Platform.OS === 'android' ? t('backup.folder') : t('backup.folderHand')}
-          sub={Platform.OS === 'android' ? t('backup.folderSub') : t('backup.folderSubHand')} on={folderOn} onToggle={toggleFolder}
-          icon="folder" last />
+        {/* Nothing unsent: no Save, which would ask for a password and a folder only to write nothing. */}
+        {now.save ? <PrimaryBtn label={t('backup.save')} icon="download" help={t('backup.saveHelp')} onPress={run('begin', () => begin('save'))} /> : null}
+        {/* Off, it is a button beside Save, not a switch at the bottom: turning it on picks a folder and asks for the password, as Save does. */}
+        {!folderOn ? <GhostBtn label={folderLabel} icon="folder" help={folderSub} busy={busy === 'switch'} onPress={toggleFolder} /> : null}
+        <GhostBtn label={t('backup.restore')} icon="upload" help={t('backup.restoreHelp')} onPress={run('begin', () => begin('restore'))} />
       </View>
       {/* Nothing closes it while it works: the work would go on out of sight, and Save again would start a second backup. */}
       <Sheet visible={mode !== null} title={title} onClose={busy ? () => undefined : close} noClose={busy !== null}
         sub={step === 'password' && mode !== 'restore' ? t('backup.password.sub') : step === 'set' ? t('backup.password.setSub') : undefined}
         problem={(step === 'password' || step === 'set') && problem ? <Text style={txt.error} accessibilityRole="alert">{problem}</Text> : undefined}
         footer={step === 'password' || step === 'set' ? (
-          <PrimaryBtn label={t('backup.password.go')} help={t('backup.password.goHelp')} disabled={!password} busy={busy === 'go'}
-            busyLabel={t('backup.password.checking')} onPress={go} />
+          <>
+            {/* Above the button, so the keyboard never hides it: how far the check has gone. */}
+            {busy === 'go' && stretch !== null ? <ProgressBar value={stretch} label={t('backup.password.checking')} /> : null}
+            <PrimaryBtn label={t('backup.password.go')} help={t('backup.password.goHelp')} disabled={!password} busy={busy === 'go'}
+              busyLabel={t('backup.password.checking')} onPress={go} />
+          </>
         ) : step === 'look' ? (
           <PrimaryBtn label={t('backup.restoring.go')} help={t('backup.restoring.goHelp')} busy={busy === 'restore'} onPress={restore} />
         ) : step === 'done' ? (
