@@ -378,7 +378,8 @@ export function checkPassword(actorId: string, password: string): Promise<Checke
   if (!LOCKS_ON_SIGN_OUT) return Promise.resolve({ kind: 'none' });
   return serial(async (): Promise<Checked> => {
     const key = await secureStorage.getItem(keyFor(actorId));
-    const lock = lockFor(await readLocks(), 'password', { actorId });
+    // Found by whose it is, as lockWays finds it: lockFor finds a password lock by the address typed beside it at Sign In.
+    const lock = (await readLocks()).find((l) => l.actorId === actorId && l.wraps.some((w) => w.kind === 'password'));
     if (!key || !lock) return { kind: 'none' };
     const misses = parseMisses(await AsyncStorage.getItem(missesFor(actorId)));
     const ms = waitLeft(misses, Date.now());
