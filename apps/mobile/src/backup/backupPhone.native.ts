@@ -260,6 +260,14 @@ export async function saveBackup(ask: SaveAsk, dir: Directory): Promise<BackupSa
 
 export interface KeptFolder { uri: string; on: boolean }
 
+/** What the Keystore keeps for the folder: the header and data key, and whether the header changed since the folder last took it. */
+interface KeptSeal { header: BackupHeader; dataKey: string; newHeader?: boolean }
+
+async function readKeptSeal(actorId: string): Promise<KeptSeal | null> {
+  const text = await secureStorage.getItem(folderSealKey(actorId));
+  return text ? JSON.parse(text) as KeptSeal : null;
+}
+
 export async function keptFolder(actorId: string): Promise<KeptFolder | null> {
   try {
     return JSON.parse((await (await getStore()).meta(folderKey(actorId))) ?? 'null') as KeptFolder | null;
@@ -272,7 +280,7 @@ export async function keptFolder(actorId: string): Promise<KeptFolder | null> {
 export async function keepFolder(ask: SaveAsk, dir: Directory): Promise<BackupSaved> {
   if (!BACKUPS_BUILT) return { outcome: 'no-key' };
   const { seal } = await sealOf(ask, ask.now);
-  await secureStorage.setItem(folderSealKey(ask.actorId), JSON.stringify({ header: seal.header, dataKey: base64urlEncode(seal.dataKey) }));
+  await secureStorage.setItem(folderSealKey(ask.actorId), JSON.stringify({ header: seal.header, dataKey: base64urlEncode(seal.dataKey) } satisfies KeptSeal));
   await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify({ uri: dir.uri, on: true } satisfies KeptFolder));
   return updateFolder({ ...ask, password: '' });
 }
@@ -282,6 +290,30 @@ export async function stopFolder(actorId: string): Promise<void> {
   await (await getStore()).setMeta(folderKey(actorId), JSON.stringify({ uri: '', on: false } satisfies KeptFolder));
 }
 
+/**
+ * A password remembered here (Edit Profile, a reset link opened while signed in): the kept
+ * folder's key is wrapped for it in place of the old one, so the folder opens with the password
+ * the person has now. Its data key stays, so no piece is written again; the header is, at the
+ * next update. Backups saved by hand before keep the password of their day.
+ */
+export async function rewrapFolder(actorId: string, password: string): Promise<boolean> {
+  const stored = await readKeptSeal(actorId);
+  const dataKey = stored ? base64urlDecode(stored.dataKey) : null;
+  if (!stored || !dataKey || !password) return false;
+  const header: BackupHeader = { ...stored.header, password: await wrapForPassword(crypto, dataKey, password, stored.header.id) };
+  // Turned off while the key was being wrapped: nothing to keep.
+  if (!(await secureStorage.getItem(folderSealKey(actorId)))) return false;
+  await secureStorage.setItem(folderSealKey(actorId), JSON.stringify({ header, dataKey: stored.dataKey, newHeader: true } satisfies KeptSeal));
+  return true;
+}
+
+/** The folder took this header; unless the key was wrapped again meanwhile, it need not be written again. */
+async function headerTaken(actorId: string, header: BackupHeader): Promise<void> {
+  const now = await readKeptSeal(actorId);
+  if (now?.newHeader !== true || now.header.password.salt !== header.password.salt) return;
+  await secureStorage.setItem(folderSealKey(actorId), JSON.stringify({ header: now.header, dataKey: now.dataKey } satisfies KeptSeal));
+}
+
 let updating: Promise<BackupSaved> | null = null;
 
 /** Brings the kept folder up to date; one update at a time. `gone`: the card is out or the folder unwritable. */
@@ -289,9 +321,8 @@ export function updateFolder(ask: Omit<SaveAsk, 'plainNames'>): Promise<BackupSa
   updating ??= (async (): Promise<BackupSaved> => {
     const started = Date.now();
     const kept = await keptFolder(ask.actorId);
-    const sealText = await secureStorage.getItem(folderSealKey(ask.actorId));
-    if (!kept?.on || !sealText) return { outcome: 'nothing' };
-    const stored = JSON.parse(sealText) as { header: BackupHeader; dataKey: string };
+    const stored = await readKeptSeal(ask.actorId);
+    if (!kept?.on || !stored) return { outcome: 'nothing' };
     const dataKey = base64urlDecode(stored.dataKey);
     if (!dataKey) return { outcome: 'failed' };
     const seal: BackupSeal = { crypto, dataKey, header: stored.header, savedBy: ask.actorId, savedAt: ask.now };
@@ -305,7 +336,8 @@ export function updateFolder(ask: Omit<SaveAsk, 'plainNames'>): Promise<BackupSa
       return { outcome: 'gone' };
     }
     try {
-      const updated = await updateBackupFolder(seal, await planFor(ask, seal), folderOf(dir), { progress: ask.progress });
+      const updated = await updateBackupFolder(seal, await planFor(ask, seal), folderOf(dir), { progress: ask.progress, newHeader: stored.newHeader === true });
+      if (stored.newHeader === true) await headerTaken(ask.actorId, stored.header);
       const summary = summaryOf([updated.index]);
       await keepRecord(ask.actorId, { at: ask.now, where: 'folder', ...summary, parts: 1 });
       diag({ ms: Date.now() - started, wrote: updated.wrote, kept: updated.kept, removed: updated.removed, ...summary }, { event: 'folder', outcome: 'ok' });

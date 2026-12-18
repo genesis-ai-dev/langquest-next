@@ -275,6 +275,29 @@ describe.each(STORES)('backups on the %s store', (_name, make) => {
     expect(await openBackupFolder({ ...folder, list: async () => new Map() }, crypto, { password: PASSWORD })).toEqual({ error: 'not-a-backup' });
   });
 
+  it('takes a header rewrapped for a new password when told to, and writes no piece again', async () => {
+    const old = await oldPhone();
+    const seal = await sealFor('me');
+    const { files, folder } = memoryFolder();
+    const contents = await backupContentsOf(old.store, new Set([ORG]));
+    const planned = async (s: BackupSeal) => planPieces(s, contents.pieces, [fileOf(audio('a', 3_000))]);
+    await updateBackupFolder(seal, await planned(seal), folder);
+
+    const NEW = 'lake reed';
+    const rewrapped: BackupSeal = { ...seal, header: { ...seal.header, password: await wrapForPassword(crypto, seal.dataKey, NEW, seal.header.id, TEST_SCRYPT) } };
+    // The same size as the old header, so an update not told keeps the old one.
+    await updateBackupFolder(rewrapped, await planned(rewrapped), folder);
+    expect(await openBackupFolder(folder, crypto, { password: NEW })).toEqual({ error: 'wrong-password' });
+
+    const before = new Map(files);
+    const told = await updateBackupFolder(rewrapped, await planned(rewrapped), folder, { newHeader: true });
+    expect(told).toMatchObject({ wrote: 0, removed: 0 });
+    expect([...files].filter(([n, b]) => /^[0-9a-f]{32}\.bin$/.test(n) && b !== before.get(n))).toEqual([]);
+    expect((await openBackupFolder(folder, crypto, { password: NEW }) as OpenedBackup).index.seq).toBe(3);
+    expect(await openBackupFolder(folder, crypto, { password: PASSWORD })).toEqual({ error: 'wrong-password' });
+    expect((await openBackupFolder(folder, crypto, { secrets: [server.secret] }) as OpenedBackup).index.seq).toBe(3);
+  });
+
   it('writes a recording a chunk at a time, and refuses one whose bytes are not its size', async () => {
     const seal = await sealFor('me');
     const big = audio('big', (1 << 20) * 2 + 3);

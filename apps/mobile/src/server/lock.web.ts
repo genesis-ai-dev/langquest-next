@@ -15,6 +15,7 @@ export type Opened = { kind: 'ok'; actorId: string; key: string } | { kind: 'non
 const nothing = async () => undefined;
 
 export function onLocksChanged(_listener: () => void): () => void { return () => {}; }
+export function onPasswordRemembered(_listener: (actorId: string, password: string) => void): () => void { return () => {}; }
 export const rememberPassword = nothing as (actorId: string, address: string, password: string) => Promise<void>;
 export const rememberAddress = nothing as (actorId: string, address: string) => Promise<void>;
 export const signedInHere = nothing as (actorId: string) => Promise<void>;

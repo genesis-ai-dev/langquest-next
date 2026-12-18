@@ -77,6 +77,16 @@ export function onLocksChanged(listener: () => void): () => void {
   return () => { changed.delete(listener); };
 }
 
+const remembered = new Set<(actorId: string, password: string) => void>();
+/**
+ * Told of each password remembered here, once it is (signing in, Edit Profile, a reset link, a
+ * password set for backups): Backups wrap a kept folder's key for it (docs/backups.md).
+ */
+export function onPasswordRemembered(listener: (actorId: string, password: string) => void): () => void {
+  remembered.add(listener);
+  return () => { remembered.delete(listener); };
+}
+
 /**
  * This person's data key, kept in the clear (in the Keychain or Keystore)
  * while they are signed in, as their session is. A new key makes their old
@@ -114,7 +124,8 @@ export function rememberPassword(actorId: string, address: string, password: str
       if (before) await secureStorage.setItem(keyFor(actorId), before);
     }
     await addWrap(actorId, 'password', password, address);
-  }).catch((e: unknown) => { reportError('lock: remember password', e); });
+  }).then(() => { for (const l of remembered) l(actorId, password); })
+    .catch((e: unknown) => { reportError('lock: remember password', e); });
 }
 
 /**

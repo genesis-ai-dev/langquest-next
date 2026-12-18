@@ -13,7 +13,10 @@ to the background, the folder is brought up to date: pieces are sealed one by
 one and named by their id, so an update writes only what is new and a new
 index, and removes what the server has confirmed (`updateBackupFolder`,
 `packages/sync/src/backupWrite.ts`). If the folder is gone or full, the fold's
-line says so, in amber, with no toast.
+line says so, in amber, with no toast. A new password the phone learns while
+the person is signed in (Edit Profile, a reset link) wraps the kept key for
+it, and the next update writes the header again, so the folder never needs a
+password the person no longer uses.
 
 An iPhone saves only by hand, because it has no card slot. The only folders
 always there are on the phone itself, lost with it, or in a cloud drive,

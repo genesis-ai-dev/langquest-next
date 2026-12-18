@@ -103,7 +103,10 @@ or full (amber); nothing nudges.
 - **Keep a backup in a folder** (Android). The person picks a folder and types their password
   once; the phone keeps that backup's data key and header in the Keystore and updates the folder
   each time the app goes to the background (`useBackupUpkeep`). Any sign-out drops the key and
-  stops the folder (`backupSignOut.ts`).
+  stops the folder (`backupSignOut.ts`). A password the phone learns while signed in (Edit
+  Profile, a reset link) wraps the kept key for it (`rewrapFolder`), and the next update writes
+  the header again, so the folder opens with the password the person has now; no piece is
+  written again. A backup saved by hand keeps the password of the day it was saved.
 - **Restore from a backup.** Works offline, after the person has signed in and downloaded their
   languages once. They pick every file of the backup, or its folder, and type the password the
   backup was saved with; the phone shows what it holds and restores it. Only the signed-in
@@ -124,7 +127,8 @@ backup, since it forgets everything on sign-out (decision 11); it brings in a te
 their phone is lost or taken. The person chooses every file of the backup; each goes up whole in
 50 MiB parts, then each is handed to the server's job, one right after another. Choosing the same
 files again goes on where an upload stopped. The list under the button says what the server
-delivered, stored, already had, refused, and what waits for its author.
+delivered, stored, already had, refused, and what waits for its author. It takes backup files,
+not a kept folder: a folder's backup is restored on the person's own phone.
 
 | Route (`apps/web/worker/backups.ts`) | What |
 | --- | --- |

@@ -194,10 +194,11 @@ export interface FolderUpdated {
  * since. A piece left half-written by a card pulled out has the wrong size, and is written
  * again. The index is written after every piece it names, so the newest index is always whole.
  */
-export async function updateBackupFolder(seal: BackupSeal, planned: readonly Planned[], folder: BackupFolder, o: { progress?: BackupProgress } = {}): Promise<FolderUpdated> {
+export async function updateBackupFolder(seal: BackupSeal, planned: readonly Planned[], folder: BackupFolder, o: { progress?: BackupProgress; newHeader?: boolean } = {}): Promise<FolderUpdated> {
   const before = await folder.list();
   const head = backupHeadBytes({ ...seal.header, part: 1 });
-  if (before.get(FOLDER_HEADER) !== head.length) {
+  // A header rewrapped for a new password is the same size as the old one, so the caller says so.
+  if (o.newHeader === true || before.get(FOLDER_HEADER) !== head.length) {
     const out = await folder.create(FOLDER_HEADER);
     await out.write(head);
     await out.close();

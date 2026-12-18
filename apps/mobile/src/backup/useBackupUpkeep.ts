@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 import { choosePassword, currentSession } from '../server/auth';
-import { dropPendingPassword, pendingPassword } from '../server/lock';
+import { dropPendingPassword, onPasswordRemembered, pendingPassword } from '../server/lock';
 import { reportError } from '../diagnostics/report';
 import { nearbyFlag, onNearbyFlag } from '../nearby/nearbyFlag';
-import { backupOrgsHere, keptFolder, updateFolder } from './backupPhone';
+import { backupOrgsHere, keptFolder, rewrapFolder, updateFolder } from './backupPhone';
 import { backupOrgs } from './backupModel';
 
 /**
@@ -13,7 +13,8 @@ import { backupOrgs } from './backupModel';
  * answer, so Save works offline; a password set for backups with no account password waits
  * here until the server answers, then becomes the account's (decision 168 as amended); and on
  * Android a kept folder is brought up to date each time the app goes to the background, after
- * a session of work. On the web it does nothing: the stubs answer nothing.
+ * a session of work, and its key is wrapped again for a new password (Edit Profile, a reset link).
+ * On the web it does nothing: the stubs answer nothing.
  */
 export function useBackupUpkeep(props: { actorId: string; signedIn: boolean }) {
   const { actorId, signedIn } = props;
@@ -34,6 +35,14 @@ export function useBackupUpkeep(props: { actorId: string; signedIn: boolean }) {
     };
     void heard().catch((e: unknown) => reportError('backup: upkeep', e));
     return onNearbyFlag(() => { void heard().catch((e: unknown) => reportError('backup: upkeep', e)); });
+  }, [actorId, signedIn]);
+
+  useEffect(() => {
+    if (!signedIn || Platform.OS === 'web') return;
+    return onPasswordRemembered((who, password) => {
+      if (who !== actorId) return;
+      void rewrapFolder(who, password).catch((e: unknown) => reportError('backup: rewrap', e));
+    });
   }, [actorId, signedIn]);
 
   useEffect(() => {
