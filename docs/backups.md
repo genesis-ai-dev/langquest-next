@@ -1,5 +1,7 @@
 # Backups
 
+Kind: reference
+
 A backup is a sealed copy of the work on a phone that the server does not have yet, saved to a
 memory card or a USB stick, so a lost or taken phone loses none of it. It is the way back when
 Share nearby cannot help: the whole team's phones taken at once, or a phone lost before anyone
@@ -29,7 +31,7 @@ shared with it. The plan and its reasons are `docs/backup-files-plan.md`. The de
 Nobody until staff turn it on for an organization:
 
 ~~~sh
-npm run org-feature -- grant backup <org>
+npm run org-feature -- grant <org> backup
 ~~~
 
 The phone learns of it from `get_user_state`'s `orgFeatures` (`apps/mobile/src/nearby/nearbyFlag.ts`)

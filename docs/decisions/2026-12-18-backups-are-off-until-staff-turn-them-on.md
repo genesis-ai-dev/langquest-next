@@ -5,7 +5,7 @@ Date: 2026-12-18 · By: Carl Sauder · Status: accepted
 Reason: backups move work off a phone in a file anyone can copy, so they
 start off for everyone, as Share nearby did (decision 220), and staff turn
 them on one organization at a time: a `backup` row in `org_features`
-(`npm run org-feature -- grant backup <org>`). A phone learns of it from
+(`npm run org-feature -- grant <org> backup`). A phone learns of it from
 `get_user_state`'s `orgFeatures`, and keeps the answer in its log
 (`backupOrgs:<profileId>`), since a backup is wanted most when the server
 cannot be reached. The Backup fold shows only where the feature is on and the
