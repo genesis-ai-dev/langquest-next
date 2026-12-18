@@ -96,15 +96,16 @@ describe('Something else?', () => {
 });
 
 describe('a checkpoint on the path', () => {
-  it('a check logged afterwards leaves it next, and Final Approval locked (PASS-053)', () => {
+  it('a check logged afterwards leaves it open, and Final Approval locked (PASS-053)', () => {
     const l = atCheckpoint();
     l.run('akol', (c) => c.recordReview({ commandId: 'r3', takeIds: [l.take()], kindId: 'consultant', outcome: 'looks_good', via: 'logged' }));
     const team = teamSteps(l.input('akol')).filter((st) => st.part !== 'check');
-    expect(team[3]).toMatchObject({ kindId: 'consultant', state: 'todo', status: 'next' });
-    expect(team[4]).toMatchObject({ kindId: 'final', state: 'locked', status: 'after the consultant check' });
+    expect(team[3]).toMatchObject({ kindId: 'consultant', state: 'todo', status: '' });
+    // Its lock and its number say it waits; no words do (Caleb Koster, 2026-12-18).
+    expect(team[4]).toMatchObject({ kindId: 'final', state: 'locked', status: '' });
   });
 
-  it('moved past reads "moved past", and the step after it is next (PASS-054)', () => {
+  it('moved past reads "moved past", and the step after it opens (PASS-054)', () => {
     const l = atCheckpoint();
     const stepId = l.passage().steps[2]!.step.id;
     l.run('lead', (c) => c.depart({ commandId: 'o1', unitId: 'luk15', type: 'override', stepId, reason: 'Consultant visit is months away' }));
@@ -112,7 +113,7 @@ describe('a checkpoint on the path', () => {
     // Moved past, with its reason, and never the same state as a check that passed (UI audit, finding 86).
     expect(team[3]).toMatchObject({ kindId: 'consultant', state: 'movedPast', status: 'moved past · Consultant visit is months away' });
     expect(team.filter((st) => st.state === 'done').map((st) => st.kindId)).not.toContain('consultant');
-    expect(team[4]).toMatchObject({ kindId: 'final', state: 'todo', status: 'next' });
+    expect(team[4]).toMatchObject({ kindId: 'final', state: 'todo', status: '' });
   });
 });
 

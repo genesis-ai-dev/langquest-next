@@ -170,7 +170,7 @@ async function fail(page: Page, step: string, error: unknown): Promise<never> {
     await shows(page, 'path-step-record');
     await sleep(800);
     await look(page, 'heard-asked');
-    await mark(page, take, 'heard-asked', { device: button(page, 'On this device'), record: id(page, 'path-step-record'), peer: page.getByRole('button', { name: /^Peer check, / }).locator('visible=true').first() });
+    await mark(page, take, 'heard-asked', { device: button(page, 'On this device'), record: id(page, 'path-step-record'), peer: page.getByRole('button', { name: /^\d+\. Peer check(, |$)/ }).locator('visible=true').first() });
     await sleep(3500);
   });
   // 5 Kept: a passage that has been through every check, and its history.

@@ -283,7 +283,7 @@ Steps:
 2. As REV, on a second device, Sync now and open My Work.
 
 Expected:
-- The Record step reads "Version 1 · 0:11" and the Done step "Published just now · asked {target}".
+- The Record step reads "Version 1 · Published just now · asked {target}". There is no Done step.
 - The record does not offer "Ask for the peer check" again.
 - REV finds P-NEW on My Work as a Peer check to do.
 

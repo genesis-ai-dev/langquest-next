@@ -21,7 +21,7 @@ test('SYNC-018 Work refused after removal is kept and shown @p0', async ({ page,
   await caughtUp(page, w, 'TRANS');
   await setOffline(context, true);
   await recordAndPublish(page, w, 'P-Q1', 2);
-  await expect(text(page, /^Version 1 · \d+:\d\d$/)).toBeVisible();
+  await expect(text(page, /^Version 1 · (.+ · )?Published /)).toBeVisible();
   const mine = (await deviceEvents(page, A.orgId, A.languageId)).filter((e) => e.status === 'pending');
   expect(mine.length).toBeGreaterThan(0);
   await openSync(page);
