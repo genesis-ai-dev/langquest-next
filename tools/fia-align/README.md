@@ -21,7 +21,10 @@ export BIBLE_BRAIN_ACCESS_KEY=...  # or put it in ./.env
 
 The first run loads the MMS_FA checkpoint (1.2 GB) from torch hub's cache
 (`~/.cache/torch/hub/checkpoints/model.pt`, or `FIA_MMS_FA_CHECKPOINT`); if it
-is missing it is downloaded once through `torchaudio.pipelines.MMS_FA`. The
+is missing it is downloaded once from Meta. Before torch reads it, its SHA-256
+must be `CHECKPOINT_SHA256` in `fia_align/model.py`, or the run stops: torch
+before 2.10 can run code from a crafted checkpoint even with
+`weights_only=True` (GHSA-63cw-57p8-fm3p). The
 device is chosen automatically (cuda, then Apple mps, then cpu; override with
 `--device` or `FIA_DEVICE`).
 
