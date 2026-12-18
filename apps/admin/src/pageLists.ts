@@ -449,6 +449,8 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   'data-resolve', 'data-unresolve', 'data-square', 'data-sqi', 'data-claim-on', 'data-close-as', 'data-sm', 'data-sm-go',
   // The line of a user issue's folded card (pageIssues.ts foldCard), which opens the card.
   'data-fold',
+  // Remove on an address that gets copies of reports by email (pageOpsRender.ts forwarding).
+  'data-fwd-remove',
   // The User issues page's timeline (pageIssueLine.ts): Cards or Timeline, the zoom, and the window's close.
   'data-ilview', 'data-ilh', 'data-ilzoom', 'data-ilclose',
   // The agents' lanes on a user issue's card (pageFlow.ts): show or hide them.

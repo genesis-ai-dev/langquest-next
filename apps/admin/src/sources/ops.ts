@@ -1020,7 +1020,24 @@ export function contactEmailAlerts(c: ContactEmails, now = Date.now()): Alert[] 
   return out;
 }
 
+/**
+ * diag.ops_forwarding(): the addresses that get a copy of each report and contact email by email, and the copies of
+ * the last 7 days (docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md). A failed copy
+ * missed every address 3 times, or (partly) went to some and missed the others; error is Cloudflare's code.
+ */
+export interface Forwarding {
+  to: { email: string; addedAt: string }[];
+  sent: number;
+  failed: { kind: 'feedback' | 'email'; at: string; error: string | null; tries: number; partly: boolean }[];
+}
+export function forwardingAlerts(f: Forwarding): Alert[] {
+  if (!f.failed.length) return [];
+  const n = f.failed.length;
+  return [{ level: 'problem', key: 'forward-failed', text: `${n} ${n === 1 ? 'copy' : 'copies'} of reports or contact emails did not reach every address on the list in the last 7 days: ${f.failed[0]!.error ?? 'no reason'} (User reports).` }];
+}
+
 const CONTACT_EMAILS_MIGRATION = 'Needs migration 20261218190000_contact_emails.sql on this database.';
+const FORWARDING_MIGRATION = 'Needs migration 20261218220000_forward_reports.sql on this database.';
 const USER_ISSUES_MIGRATION = 'Needs migration 20261103204500_user_issues_fixed.sql on this database.';
 const USER_REPORTS_MIGRATION = 'Needs migration 20261124061500_user_reports.sql on this database.';
 const RESEARCH_MIGRATION = 'Needs migration 20261119234319_agent_research.sql on this database.';
@@ -1032,7 +1049,7 @@ const UPLOADS_MIGRATION = 'Needs migration 20261211194500_ops_uploads.sql on thi
 export interface OpsSections {
   fleet: Section; safety: Section; people: Section; cron: Section; dbdetail: Section;
   push: Section; worker: Section; integrations: Section; support: Section; security: Section; tutorials: Section; videofeedback: Section;
-  userissues: Section; userreports: Section; contactemails: Section; research: Section; nearby: Section; uploads: Section;
+  userissues: Section; userreports: Section; contactemails: Section; forwarding: Section; research: Section; nearby: Section; uploads: Section;
 }
 
 /** What the User issues part is made of, each read on its own. */
@@ -1070,7 +1087,7 @@ export const userIssuesSection = async (query: Query): Promise<Section> => userI
 export async function opsSections(query: Query): Promise<OpsSections> {
   const issueReads = userIssueReads(query);
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, nearby, languageRequests, floors, uploads] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, forwarding, nearby, languageRequests, floors, uploads] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -1099,6 +1116,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<Research>(query, `select diag.ops_research() as v`),
     part<UserReports>(query, `select diag.ops_user_reports() as v`),
     part<ContactEmails>(query, `select diag.ops_contact_emails() as v`),
+    part<Forwarding>(query, `select diag.ops_forwarding() as v`),
     part<Nearby>(query, `select diag.ops_nearby() as v`),
     part<LanguageRequestRow[]>(query, `select diag.languoid_requests() as v`),
     part<VersionFloor[]>(query, `select diag.ops_version_floor() as v`),
@@ -1182,6 +1200,11 @@ export async function opsSections(query: Query): Promise<OpsSections> {
       const c = val(contactemails);
       const v: ContactEmails = { emails: Array.isArray(c.emails) ? c.emails : [], total: num(c.total), week: num(c.week), mailboxes: Array.isArray(c.mailboxes) ? c.mailboxes : [] };
       return ok(v, contactEmailAlerts(v));
+    }),
+    forwarding: build([forwarding], FORWARDING_MIGRATION, () => {
+      const f = val(forwarding);
+      const v: Forwarding = { to: Array.isArray(f.to) ? f.to : [], sent: num(f.sent), failed: Array.isArray(f.failed) ? f.failed : [] };
+      return ok(v, forwardingAlerts(v));
     }),
     research: build([research], RESEARCH_MIGRATION, () => {
       const r: Research = { ...val(research), ...(issues.notes.ok ? { notes: issues.notes.value } : {}), ...(issues.fixes.ok ? { fixes: issues.fixes.value } : {}) };

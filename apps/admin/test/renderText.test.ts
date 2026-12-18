@@ -266,6 +266,10 @@ const cases = (): Case[] => [
       subject: t('contactemails.subject'), body: t('contactemails.body'), cut: true,
       files: [{ name: t('contactemails.files.name'), type: t('contactemails.files.type'), bytes: 2048 }] }]
   }],
+  ['forwarding', {
+    to: [{ email: t('forwarding.to.email'), addedAt: AT }], sent: 3,
+    failed: [{ kind: 'feedback', at: AT, error: t('forwarding.failed.error'), tries: 3, partly: false }, { kind: 'email', at: AT, error: null, tries: 1, partly: true }]
+  }],
   ['timings', {
     jobs: { total: 4, waiting: 1, running: 1, finished: 1, failed: 2 }, bibles: 3, languages: 2, languagesDone: 1,
     chapters: { passed: 10, failed: 1 }, remaining: 40, perHour: 2, lastHour: 0, lastSavedAt: AT,
