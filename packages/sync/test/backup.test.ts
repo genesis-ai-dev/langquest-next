@@ -193,7 +193,7 @@ describe.each(STORES)('backups on the %s store', (_name, make) => {
     expect(await openBackupFile(file, crypto, { secrets: [backupKeyPair('other', 'b9').secret] })).toEqual({ error: 'no-key' });
     const byServer = await openBackupFile(file, crypto, { secrets: [server.secret] }) as OpenedBackup;
     expect(byServer.index.pieces.length).toBeGreaterThan(0);
-    expect(await restoreBackupPart(byServer, { store: make(), me: 'sam', files: memoryFiles() })).toEqual({ refused: 'someone-else' });
+    expect(await restoreBackupPart(byServer, { store: make(), me: 'sam', files: memoryFiles() })).toEqual({ refusal: 'someone-else' });
   });
 
   it('refuses a file cut short, and one piece changed fails alone, by name', async () => {
@@ -211,15 +211,16 @@ describe.each(STORES)('backups on the %s store', (_name, make) => {
     const file = opened.index.pieces.find((p) => p.kind === 'file')!;
     const events = opened.index.pieces.find((p) => p.kind === 'events')!;
     const changed = bytes.slice();
-    changed[file.at! + 60] ^= 1;
-    changed[events.at! + 60] ^= 1;
+    const flip = (b: Uint8Array, at: number) => { b[at] = b[at]! ^ 1; };
+    flip(changed, file.at! + 60);
+    flip(changed, events.at! + 60);
     const damaged = await openBackupFile(readable(changed), crypto, { password: PASSWORD }) as OpenedBackup;
     const report = await restoreBackupPart(damaged, { store: make(), me: 'me', check, files: memoryFiles() });
     expect(report).toMatchObject({ damaged: { events: 1, files: 1 }, files: 0 });
     expect((report as { own: number }).own + (report as { teammates: number }).teammates).toBeGreaterThan(0);
     // The index itself changed: nothing opens.
     const index = bytes.slice();
-    index[index.length - 30] ^= 1;
+    flip(index, index.length - 30);
     expect(await openBackupFile(readable(index), crypto, { password: PASSWORD })).toEqual({ error: 'damaged' });
   });
 

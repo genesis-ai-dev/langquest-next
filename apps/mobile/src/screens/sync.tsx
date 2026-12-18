@@ -19,6 +19,7 @@ import { belowMinimum } from '../appVersion/syncGate';
 import { noteExpected, failureMessage } from '../diagnostics/report';
 import { contractsFor } from '../shell/screenContracts';
 import { NearbyRow } from '../nearby/NearbyRow';
+import { BackupFold } from '../backup/BackupFold';
 import { useDeliveryRefusals } from '../nearby/useDeliveryRefusals';
 import { C, space, TINT } from '../ui/theme';
 import { useInstallFile } from '../nearby/useInstallFile';
@@ -45,8 +46,8 @@ const failure = failureMessage;
  * where this phone stands with the server, drawn as the packages scene (decisions.md 166) over the
  * status word and its sentence, with Sync now; then folds, each one line saying what it holds:
  * Refused (only when there is some, and open), Uploads, and Ready for offline, with what is still
- * coming down and the install file for someone who can let a new person in; then Share nearby where
- * it is offered (NearbyRow). Each thing is said in one of them
+ * coming down and the install file for someone who can let a new person in; Backup where backups are
+ * on (BackupFold, docs/backups.md); then Share nearby where it is offered (NearbyRow). Each thing is said in one of them
  * (docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md). Each opens in place; a link
  * may ask for one open (`open`). The device's log is read every few seconds (useSyncInspection).
  */
@@ -144,6 +145,8 @@ export function SyncStatus(ctx: Ctx) {
         help={t('account.sync.fold.readyHelp')} open={folds.isOpen('ready')} onToggle={() => folds.toggle('ready')}>
         <ReadyForOffline ctx={ctx} s={offlineSummaryNow} install={install.item} installKeeps={install.keeps} installBehind={install.behind} />
       </Disclosure>
+      {/* Backup, where staff turned backups on (docs/backups.md): a line saying when the last was saved, not a nudge. */}
+      <BackupFold ctx={ctx} open={folds.isOpen('backup')} onToggle={() => folds.toggle('backup')} />
       {/* Share nearby, where this phone may share it (docs/nearby-sync-plan.md 5.8). */}
       <NearbyRow ctx={ctx} />
     </Screen>

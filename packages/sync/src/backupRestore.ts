@@ -134,8 +134,8 @@ async function restoreFile(opened: OpenedBackup, entry: BackupPiece, target: Bac
  * backup comes back only on its owner's phone. Events go first, then recordings, so the
  * work shows as soon as it can.
  */
-export async function restoreBackupPart(opened: OpenedBackup, target: BackupRestoreTarget, report: BackupRestoreReport = emptyRestoreReport()): Promise<BackupRestoreReport | { refused: BackupRestoreRefusal }> {
-  if (opened.index.savedBy !== target.me) return { refused: 'someone-else' };
+export async function restoreBackupPart(opened: OpenedBackup, target: BackupRestoreTarget, report: BackupRestoreReport = emptyRestoreReport()): Promise<BackupRestoreReport | { refusal: BackupRestoreRefusal }> {
+  if (opened.index.savedBy !== target.me) return { refusal: 'someone-else' };
   const pieces = [...opened.index.pieces].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'events' ? -1 : 1));
   const total = pieces.reduce((n, p) => n + p.size, 0);
   let done = 0;
