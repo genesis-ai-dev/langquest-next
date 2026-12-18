@@ -9,16 +9,16 @@
 // Loaded the first time a word's page shows it (lazyPictures.tsx).
 import { ORG_STREAM, type DictionaryPartDoc, type KeyTermView } from '@langquest-next/core';
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
+import { HelpRow } from '../helpMode/helpBadge';
 import { GhostBtn, Group, Row, SearchField, SectionLabel, Sheet, SmallBtn } from '../ui/kit';
 import { C, space } from '../ui/theme';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { WordMedia } from '../study/ui';
 import { loadDocs } from '../library/docStore';
-import { canPickFiles } from '../guides/files';
 import { articleIn } from '../reference/dictionaryModel';
 import { filmToPut, findChoices, isOnWord, mediaStream, pictureToPut, type PictureChoice } from './pictureChoicesModel';
 import { usePictureChoices } from './usePictureChoices';
@@ -34,12 +34,14 @@ export function WordPictures(props: { ctx: Ctx; term: KeyTermView; canEdit: bool
     <>
       <SectionLabel label={t('keyWordFields.builtIn.picture')} />
       {term.media.map((m) => (
-        <View key={m.mediaId} testID="key-word-picture" style={styles.item}>
+        <HelpRow key={m.mediaId} of="keyWordPictures.item">
+        <View testID="key-word-picture" style={styles.item}>
           <WordMedia kind={m.kind} title={m.title} url={m.url} file={{ hash: m.hash, format: m.format }} poster={m.poster} seconds={m.seconds}
             orgId={ctx.language.orgId} streamId={mediaStream(m, languageId, ORG_STREAM)} />
           <Text style={[txt.sm, { fontWeight: '700', color: C.dark }]}>{m.title}</Text>
           {m.credit ? <Text style={txt.xs}>{m.credit}</Text> : <Text style={txt.xs}>{t('keyWordPictures.ownCredit', { name: ctx.name(m.actorId) })}</Text>}
         </View>
+        </HelpRow>
       ))}
       {props.canEdit ? (
         <GhostBtn label={term.media.length ? t('keyWordPictures.change') : t('keyWordPictures.add')} icon="media"
@@ -96,9 +98,11 @@ function PictureSheet(props: { ctx: Ctx; term: KeyTermView; onClose: () => void 
           <SectionLabel label={t('keyWordPictures.onWord')} />
           <Group>
             {term.media.map((m, i) => (
-              <Row key={m.mediaId} icon={m.kind === 'video' ? 'video' : 'media'} label={m.title} last={i === term.media.length - 1}
+              <HelpRow key={m.mediaId} of="keyWordPictures.onWord">
+              <Row icon={m.kind === 'video' ? 'video' : 'media'} label={m.title} last={i === term.media.length - 1}
                 right={<SmallBtn label={t('keyWordPictures.remove')} icon="trash" disabled={busy} help={t('keyWordPictures.removeHelp', { title: m.title })}
                   onPress={() => void run(() => takeOffMedia(ctx, term.termId, m))} />} />
+              </HelpRow>
             ))}
           </Group>
         </>
@@ -113,10 +117,12 @@ function PictureSheet(props: { ctx: Ctx; term: KeyTermView; onClose: () => void 
           {found.map((c, i) => {
             const on = isOnWord(term.media, c);
             return (
-              <Row key={c.key} icon={c.kind === 'video' ? 'video' : 'media'} label={c.title} sub={c.from} last={i === found.length - 1}
+              <HelpRow key={c.key} of="keyWordPictures.found">
+              <Row icon={c.kind === 'video' ? 'video' : 'media'} label={c.title} sub={c.from} last={i === found.length - 1}
                 right={on ? <Text style={[txt.xsStrong, { color: C.green }]}>{t('keyWordPictures.isOn')}</Text>
                   : <SmallBtn label={t('keyWordPictures.put')} icon="plus" disabled={busy} help={t('keyWordPictures.putHelp', { title: c.title, word: term.term })}
                     onPress={() => void run(async () => { await put(c); return true; })} />} />
+              </HelpRow>
             );
           })}
         </Group>
@@ -134,6 +140,9 @@ function PictureSheet(props: { ctx: Ctx; term: KeyTermView; onClose: () => void 
     </Sheet>
   );
 }
+
+/** A file of the team's own is picked in the browser only, as the guide editor's are (decision 145). */
+const canPickFiles = Platform.OS === 'web';
 
 const styles = StyleSheet.create({
   item: { gap: space.xs, marginBottom: space.md },

@@ -14,7 +14,6 @@ import { indexesFor } from '../sync/indexes';
 import { getBlobStore } from '../sync/blobs';
 import { uploadBlob } from '../server/blobTransport';
 import { timedTransfer } from '../diagnostics/diagnostics';
-import { FileProblem, keepPicked, pickFile } from '../guides/files';
 import { isStoredFormat } from '../storage/storedFile';
 import { inLanguage } from './keyMarkWrites';
 import { ownToPut, type MediaToPut } from './pictureChoicesModel';
@@ -51,6 +50,8 @@ export function takeOffMedia(ctx: Ctx, termId: string, m: KeyTermMedia): Promise
 export async function addOwnMedia(ctx: Ctx, termId: string, kind: 'picture' | 'video'): Promise<boolean> {
   const languageId = ctx.language.languageId;
   if (!languageId) return false;
+  // The guide editor's picking, loaded when someone adds a file (the guides folder is not one key words import).
+  const { FileProblem, keepPicked, pickFile } = await import('../guides/files');
   const file = await pickFile(kind === 'picture' ? 'image' : 'video');
   if (!file) return false;
   let named: { hash: string; format: string };

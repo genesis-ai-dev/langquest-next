@@ -51,3 +51,8 @@ What was chosen:
   the file store as a guide's file, not with the language's recordings.
 - **Not built.** The admin API and MCP do not put pictures on words yet.
   FIA guide photos are one document per passage and are not searched.
+
+Reverse if: teams put pictures on words that mislead more than they help
+(a wrong picture for a word), or the language's files fill with large
+videos; then only the reference material's pictures go on words, or a
+team's own goes through an admin first.
