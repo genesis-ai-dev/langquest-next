@@ -8724,6 +8724,7 @@
       "again": "Liandike tena",
       "againHelp": "Nenosiri lilelile tena, ili kosa la kuandika lisikufungie nje ya nakala ya akiba.",
       "go": "Endelea",
+      "checking": "Inakagua…",
       "goHelp": "Hukagua nenosiri kwenye simu hii, bila intaneti.",
       "wrong": "Hilo si nenosiri lako. Jaribu tena.",
       "wait": "Majaribio mengi mno. Subiri {{time}} kisha ujaribu tena.",
@@ -8736,6 +8737,8 @@
     },
     "saving": {
       "title": "Inahifadhi nakala ya akiba",
+      "sealing": "Inaifunga kwa nenosiri lako na kukusanya kazi yako…",
+      "gathering": "Inakusanya kilicho kipya…",
       "progress": "{{done}} kati ya {{total}}",
       "keep": "Acha LangQuest wazi hadi imalize.",
       "done": "Imehifadhiwa",
@@ -8747,6 +8750,7 @@
       "pick": "Chagua nakala ya akiba",
       "pickFiles": "Chagua faili za nakala ya akiba",
       "pickFolder": "Chagua folda ya nakala ya akiba",
+      "opening": "Inafunguka…",
       "pickFilesHelp": "Hufungua faili za simu: chagua kila faili ya nakala ya akiba, kwenye kadi, flash ya USB au kwenye Vipakuliwa.",
       "pickFolderHelp": "Chagua folda ambamo simu huweka nakala ya akiba, ikiwa nakala iliwekwa kwenye folda.",
       "pickHelp": "Chagua kila faili ya nakala ya akiba, au folda ilimowekwa.",
@@ -8754,6 +8758,7 @@
       "go": "Rejesha",
       "goHelp": "Hurudisha kazi kwenye simu hii. Kazi yako mwenyewe huenda kwenye seva ukiwa mtandaoni tena.",
       "progress": "Inarejesha…",
+      "unsealing": "Inafungua nakala ya akiba kwa nenosiri lako…",
       "done": "Imerejeshwa"
     },
     "parts": {

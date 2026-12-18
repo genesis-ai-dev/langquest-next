@@ -9097,6 +9097,7 @@
       "again": "Tapez-le encore une fois",
       "againHelp": "Le même mot de passe encore une fois, pour qu’une faute de frappe ne vous empêche pas d’ouvrir la copie de secours.",
       "go": "Continuer",
+      "checking": "Vérification…",
       "goHelp": "Vérifie le mot de passe sur ce téléphone, sans internet.",
       "wrong": "Ce n’est pas votre mot de passe. Réessayez.",
       "wait": "Trop d’essais. Attendez {{time}}, puis réessayez.",
@@ -9109,6 +9110,8 @@
     },
     "saving": {
       "title": "Copie de secours en cours",
+      "sealing": "Protection par votre mot de passe et collecte de votre travail…",
+      "gathering": "Collecte de ce qui est nouveau…",
       "progress": "{{done}} sur {{total}}",
       "keep": "Gardez LangQuest ouvert jusqu’à la fin.",
       "done": "Copie faite",
@@ -9121,6 +9124,7 @@
       "pick": "Choisir la copie de secours",
       "pickFiles": "Choisir les fichiers de la copie de secours",
       "pickFolder": "Choisir le dossier de la copie de secours",
+      "opening": "Ouverture…",
       "pickFilesHelp": "Ouvre les fichiers du téléphone : choisissez tous les fichiers de la copie de secours, sur une carte, une clé USB ou dans Téléchargements.",
       "pickFolderHelp": "Choisissez le dossier où le téléphone garde une copie de secours, si la copie a été gardée dans un dossier.",
       "pickHelp": "Choisissez tous les fichiers de la copie de secours, ou le dossier où elle se trouve.",
@@ -9128,6 +9132,7 @@
       "go": "Restaurer",
       "goHelp": "Remet le travail sur ce téléphone. Le vôtre part au serveur la prochaine fois que vous serez en ligne.",
       "progress": "Restauration…",
+      "unsealing": "Ouverture de la copie de secours avec votre mot de passe…",
       "done": "Restaurée"
     },
     "parts": {

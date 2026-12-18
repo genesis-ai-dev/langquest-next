@@ -49,7 +49,8 @@ export function BackupFold(props: { session: { actorId: string }; open: boolean;
         ) : null}
         {progress ? (
           <>
-            <ProgressBar value={progress.total > 0 ? progress.done / progress.total : 0} />
+            <ProgressBar value={progress.total > 0 ? (progress.done / progress.total) * 100 : 0}
+              label={t('backup.upload.uploading', { name: progress.name, done: formatBytes(progress.done), total: formatBytes(progress.total) })} />
             <Text style={txt.smMuted}>{t('backup.upload.uploading', { name: progress.name, done: formatBytes(progress.done), total: formatBytes(progress.total) })}</Text>
           </>
         ) : null}

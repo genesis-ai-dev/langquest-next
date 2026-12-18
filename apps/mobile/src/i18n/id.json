@@ -8351,6 +8351,7 @@
       "again": "Ketik sekali lagi",
       "againHelp": "Kata sandi yang sama sekali lagi, supaya salah ketik tidak membuat Anda tidak bisa membuka cadangan.",
       "go": "Lanjutkan",
+      "checking": "Memeriksa…",
       "goHelp": "Memeriksa kata sandi di ponsel ini, tanpa internet.",
       "wrong": "Itu bukan kata sandi Anda. Coba lagi.",
       "wait": "Terlalu banyak percobaan. Tunggu {{time}}, lalu coba lagi.",
@@ -8363,6 +8364,8 @@
     },
     "saving": {
       "title": "Menyimpan cadangan",
+      "sealing": "Mengunci dengan kata sandi Anda dan mengumpulkan pekerjaan Anda…",
+      "gathering": "Mengumpulkan yang baru…",
       "progress": "{{done}} dari {{total}}",
       "keep": "Biarkan LangQuest tetap terbuka sampai selesai.",
       "done": "Tersimpan",
@@ -8373,6 +8376,7 @@
       "pick": "Pilih cadangan",
       "pickFiles": "Pilih file cadangan",
       "pickFolder": "Pilih folder cadangan",
+      "opening": "Membuka…",
       "pickFilesHelp": "Membuka file di ponsel: pilih semua file cadangan, di kartu, flashdisk, atau di Download.",
       "pickFolderHelp": "Pilih folder tempat ponsel menyimpan cadangan, jika cadangan disimpan di folder.",
       "pickHelp": "Pilih semua file cadangan, atau folder tempat cadangan disimpan.",
@@ -8380,6 +8384,7 @@
       "go": "Pulihkan",
       "goHelp": "Mengembalikan pekerjaan ke ponsel ini. Pekerjaan Anda sendiri dikirim ke server saat Anda online berikutnya.",
       "progress": "Memulihkan…",
+      "unsealing": "Membuka cadangan dengan kata sandi Anda…",
       "done": "Dipulihkan"
     },
     "parts": {

@@ -112,7 +112,11 @@ or full (amber); nothing nudges.
   wrap (decision 168 as amended); someone with none sets one first, which becomes the account's
   password when next online if the account has none. They pick a folder through the system
   picker (no new permission), and the phone writes the file there, with progress, then says what
-  it holds: "12 recordings and 340 changes, from 3 people · 410 MB".
+  it holds: "12 recordings and 340 changes, from 3 people · 410 MB". The sheet does one thing at
+  a time: the button tapped says it is working (Checking…, Opening…, a spinner), a second tap does
+  nothing, and nothing closes the sheet until the work is done. Before the first byte, while the
+  phone seals with the password (seconds) and gathers the work, a moving bar and a line say so
+  (`backupWorking`).
 - **Keep a backup in a folder.** The person picks a folder and types their password once; the
   phone keeps that backup's data key and header for this device only (`deviceOnlyStorage`: the
   Keystore, or the Keychain where no iCloud backup carries it). Android updates the folder each

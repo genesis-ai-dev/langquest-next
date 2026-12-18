@@ -9097,6 +9097,7 @@
       "again": "Escríbela otra vez",
       "againHelp": "La misma contraseña otra vez, para que un error al escribir no te deje fuera de la copia de seguridad.",
       "go": "Continuar",
+      "checking": "Comprobando…",
       "goHelp": "Comprueba la contraseña en este teléfono, sin internet.",
       "wrong": "Esa no es tu contraseña. Inténtalo de nuevo.",
       "wait": "Demasiados intentos. Espera {{time}} y vuelve a intentarlo.",
@@ -9109,6 +9110,8 @@
     },
     "saving": {
       "title": "Guardando una copia de seguridad",
+      "sealing": "Protegiéndola con tu contraseña y reuniendo tu trabajo…",
+      "gathering": "Reuniendo lo nuevo…",
       "progress": "{{done}} de {{total}}",
       "keep": "No cierres LangQuest hasta que termine.",
       "done": "Guardada",
@@ -9121,6 +9124,7 @@
       "pick": "Elige la copia de seguridad",
       "pickFiles": "Elige los archivos de la copia de seguridad",
       "pickFolder": "Elige la carpeta de la copia de seguridad",
+      "opening": "Abriendo…",
       "pickFilesHelp": "Abre los archivos del teléfono: elige todos los archivos de la copia de seguridad, en una tarjeta, una memoria USB o en Descargas.",
       "pickFolderHelp": "Elige la carpeta donde el teléfono guarda una copia de seguridad, si la copia se guardó en una carpeta.",
       "pickHelp": "Elige todos los archivos de la copia de seguridad, o la carpeta donde está.",
@@ -9128,6 +9132,7 @@
       "go": "Restaurar",
       "goHelp": "Devuelve el trabajo a este teléfono. El tuyo irá al servidor la próxima vez que tengas conexión.",
       "progress": "Restaurando…",
+      "unsealing": "Abriendo la copia de seguridad con tu contraseña…",
       "done": "Restaurada"
     },
     "parts": {

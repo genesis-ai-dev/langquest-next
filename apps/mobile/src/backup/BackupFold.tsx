@@ -1,15 +1,15 @@
 // Ports no demo screen: backups came after the partner demo (docs/backups.md, docs/backup-files-plan.md section 5).
 import type { Directory, File } from 'expo-file-system';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
-import { formatAgo, formatBytes, formatClock } from '../i18n/format';
+import { formatAgo, formatClock } from '../i18n/format';
 import { useHasPassword } from '../account/useHasPassword';
 import { reportError } from '../diagnostics/report';
 import { nearbyFlag, onNearbyFlag } from '../nearby/nearbyFlag';
 import { checkBackupPassword, hasPasswordHere, setBackupPassword } from './backupPassword';
 import type { LanguageHandle } from '../sync/useLanguage';
-import { Disclosure, Field, GhostBtn, PrimaryBtn, ProgressBar, Sheet, SwitchRow } from '../ui/kit';
+import { Disclosure, Field, GhostBtn, MovingBar, PrimaryBtn, ProgressBar, Sheet, SwitchRow } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
@@ -18,11 +18,13 @@ import {
   type OpenedParts
 } from './backupPhone';
 import {
-  backupLine, backupOrgs, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome, type BackupRecord, type SaveAsk
+  backupLine, backupOrgs, backupWorking, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome, type BackupRecord, type SaveAsk
 } from './backupModel';
 
 type Mode = 'save' | 'folder' | 'update' | 'restore';
 type Step = 'password' | 'set' | 'pick' | 'working' | 'look' | 'done';
+/** Which button started what is running now, so that one says it is working. */
+type Busy = 'begin' | 'go' | 'files' | 'folder' | 'restore' | 'update' | 'switch';
 
 /** The shortest password a backup takes when someone sets one here. */
 const MIN_PASSWORD = 8;
@@ -59,6 +61,8 @@ export function BackupFold(props: {
   const [lines, setLines] = useState<string[]>([]);
   const [opened, setOpened] = useState<OpenedParts | null>(null);
   const [picked, setPicked] = useState<{ files?: File[]; folder?: Directory } | null>(null);
+  const [busy, setBusy] = useState<Busy | null>(null);
+  const going = useRef(false);
 
   const read = useCallback(async () => {
     setOrgIds(await backupOrgsHere(actorId, (() => { const f = nearbyFlag(actorId).features; return f ? backupOrgs(f) : null; })()));
@@ -130,11 +134,20 @@ export function BackupFold(props: {
       ...(mode === 'save' ? [t('backup.saving.parts', { count: saved.parts })] : [])
     ]);
   };
-  const run = (fn: () => Promise<void>) => () => {
-    void fn().catch((e: unknown) => { reportError('backup', e); finish('failed', []); });
+  /**
+   * One thing at a time: while one runs (a password checked, a system picker opening, a backup
+   * written), the button tapped says so, a second tap does nothing and the sheet stays open, so
+   * no tap seems to do nothing and no second backup starts beside the first.
+   */
+  const run = (key: Busy, fn: () => Promise<void>) => () => {
+    if (going.current) return;
+    going.current = true;
+    setBusy(key);
+    void fn().catch((e: unknown) => { reportError('backup', e); finish('failed', []); })
+      .finally(() => { going.current = false; setBusy(null); });
   };
 
-  const pick = (how: 'files' | 'folder') => run(async () => {
+  const pick = (how: 'files' | 'folder') => run(how, async () => {
     if (how === 'folder') {
       const folder = await pickFolder();
       if (folder) { setPicked({ folder }); setStep('password'); }
@@ -143,7 +156,7 @@ export function BackupFold(props: {
       if (files.length) { setPicked({ files }); setStep('password'); }
     }
   });
-  const restore = run(async () => {
+  const restore = run('restore', async () => {
     if (!opened) return;
     setStep('working');
     const done = await restoreParts(opened, actorId, async (orgId, streamId) => {
@@ -158,7 +171,7 @@ export function BackupFold(props: {
     ]);
   });
   /** An iPhone's kept folder: the picker starts at it, and only what is new is written, with the key the phone kept. */
-  const update = run(async () => {
+  const update = run('update', async () => {
     const dir = await pickFolder((await keptFolder(actorId))?.uri);
     if (!dir) return;
     setMode('update'); setProblem(null); setLines([]); setStep('working');
@@ -166,11 +179,13 @@ export function BackupFold(props: {
     if (saved.outcome !== 'ok') { finish(saved.outcome, []); return; }
     finish('ok', [t('backup.saving.doneLine', { holds: holdsLine(saved) })]);
   });
-  const toggleFolder = run(async () => {
+  const toggleFolder = run('switch', async () => {
     if (folderOn) { await stopFolder(actorId); setFolderOn(false); return; }
     await begin('folder');
   });
 
+  const go = run('go', afterPassword);
+  const working = step === 'working' && mode ? backupWorking(mode, progress, opened !== null) : null;
   const summary = backupLine(record, folderOn, Date.now());
   const title = mode === 'restore' ? (step === 'done' ? t('backup.restoring.done') : step === 'pick' ? t('backup.restoring.pick') : t('backup.restore'))
     : step === 'set' ? t('backup.password.setTitle') : step === 'done' ? t('backup.saving.done') : step === 'working' ? t('backup.saving.title') : t('backup.password.title');
@@ -180,21 +195,23 @@ export function BackupFold(props: {
       help={t('backup.help')} open={props.open} onToggle={props.onToggle}>
       <View style={styles.body}>
         <Text style={txt.smMuted}>{t('backup.intro')}</Text>
-        <PrimaryBtn label={t('backup.save')} icon="download" help={t('backup.saveHelp')} onPress={run(() => begin('save'))} />
-        <GhostBtn label={t('backup.restore')} icon="upload" help={t('backup.restoreHelp')} onPress={run(() => begin('restore'))} />
+        <PrimaryBtn label={t('backup.save')} icon="download" help={t('backup.saveHelp')} onPress={run('begin', () => begin('save'))} />
+        <GhostBtn label={t('backup.restore')} icon="upload" help={t('backup.restoreHelp')} onPress={run('begin', () => begin('restore'))} />
         {Platform.OS === 'ios' && folderOn ? (
-          <GhostBtn label={t('backup.update')} icon="folder" help={t('backup.updateHelp')} onPress={update} />
+          <GhostBtn label={t('backup.update')} icon="folder" help={t('backup.updateHelp')} busy={busy === 'update'} onPress={update} />
         ) : null}
         <SwitchRow label={t('backup.folder')} sub={Platform.OS === 'android' ? t('backup.folderSub') : t('backup.folderSubHand')} on={folderOn} onToggle={toggleFolder}
           icon="folder" last />
       </View>
-      <Sheet visible={mode !== null} title={title} onClose={close}
+      {/* Nothing closes it while it works: the work would go on out of sight, and Save again would start a second backup. */}
+      <Sheet visible={mode !== null} title={title} onClose={busy ? () => undefined : close} noClose={busy !== null}
         sub={step === 'password' && mode !== 'restore' ? t('backup.password.sub') : step === 'set' ? t('backup.password.setSub') : undefined}
-          problem={(step === 'password' || step === 'set') && problem ? <Text style={txt.error} accessibilityRole="alert">{problem}</Text> : undefined}
+        problem={(step === 'password' || step === 'set') && problem ? <Text style={txt.error} accessibilityRole="alert">{problem}</Text> : undefined}
         footer={step === 'password' || step === 'set' ? (
-          <PrimaryBtn label={t('backup.password.go')} help={t('backup.password.goHelp')} disabled={!password} onPress={run(afterPassword)} />
+          <PrimaryBtn label={t('backup.password.go')} help={t('backup.password.goHelp')} disabled={!password} busy={busy === 'go'}
+            busyLabel={t('backup.password.checking')} onPress={go} />
         ) : step === 'look' ? (
-          <PrimaryBtn label={t('backup.restoring.go')} help={t('backup.restoring.goHelp')} onPress={restore} />
+          <PrimaryBtn label={t('backup.restoring.go')} help={t('backup.restoring.goHelp')} busy={busy === 'restore'} onPress={restore} />
         ) : step === 'done' ? (
           <PrimaryBtn label={t('common.done')} help={t('backup.doneHelp')} onPress={close} />
         ) : undefined}>
@@ -205,22 +222,24 @@ export function BackupFold(props: {
           {step === 'password' || step === 'set' ? (
             <>
               <Field label={t('backup.password.field')} help={t('backup.password.fieldHelp')} value={password} onChangeText={setPassword} secure autoFocus
-                onSubmit={step === 'password' ? run(afterPassword) : undefined} />
-              {step === 'set' ? <Field label={t('backup.password.again')} help={t('backup.password.againHelp')} value={again} onChangeText={setAgain} secure onSubmit={run(afterPassword)} /> : null}
+                onSubmit={step === 'password' ? go : undefined} />
+              {step === 'set' ? <Field label={t('backup.password.again')} help={t('backup.password.againHelp')} value={again} onChangeText={setAgain} secure onSubmit={go} /> : null}
             </>
           ) : null}
           {step === 'pick' ? (
             <>
               <Text style={txt.sm}>{t('backup.restoring.pickHelp')}</Text>
-              <PrimaryBtn label={t('backup.restoring.pickFiles')} icon="file" help={t('backup.restoring.pickFilesHelp')} onPress={pick('files')} />
-              <GhostBtn label={t('backup.restoring.pickFolder')} icon="folder" help={t('backup.restoring.pickFolderHelp')} onPress={pick('folder')} />
+              <PrimaryBtn label={t('backup.restoring.pickFiles')} icon="file" help={t('backup.restoring.pickFilesHelp')} busy={busy === 'files'}
+                busyLabel={t('backup.restoring.opening')} disabled={busy !== null} onPress={pick('files')} />
+              <GhostBtn label={t('backup.restoring.pickFolder')} icon="folder" help={t('backup.restoring.pickFolderHelp')} busy={busy === 'folder'}
+                disabled={busy !== null && busy !== 'folder'} onPress={pick('folder')} />
             </>
           ) : null}
-          {step === 'working' ? (
+          {working ? (
             <>
-              <ProgressBar value={progress && progress.total > 0 ? progress.done / progress.total : 0} />
-              {progress ? <Text style={txt.smMuted}>{t('backup.saving.progress', { done: formatBytes(progress.done), total: formatBytes(progress.total) })}</Text> : null}
-              {mode === 'restore' ? <Text style={txt.smMuted}>{t('backup.restoring.progress')}</Text> : null}
+              {/* Until the amount is known the bar moves on the native side, so sealing with the password, which keeps JavaScript busy, never looks stopped. */}
+              {working.percent === null ? <MovingBar /> : <ProgressBar value={working.percent} label={working.line} />}
+              <Text style={txt.smMuted} accessibilityLiveRegion="polite">{working.line}</Text>
               <Text style={txt.smMuted}>{t('backup.saving.keep')}</Text>
             </>
           ) : null}

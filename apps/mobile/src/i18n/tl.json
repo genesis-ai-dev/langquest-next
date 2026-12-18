@@ -8724,6 +8724,7 @@
       "again": "I-type ulit",
       "againHelp": "Ang parehong password ulit, para hindi ka mapagsarhan ng backup dahil sa isang maling pag-type.",
       "go": "Magpatuloy",
+      "checking": "Sinusuri…",
       "goHelp": "Sinusuri ang password sa teleponong ito, nang walang internet.",
       "wrong": "Hindi iyan ang password mo. Subukang muli.",
       "wait": "Masyadong maraming subok. Maghintay nang {{time}}, saka subukang muli.",
@@ -8736,6 +8737,8 @@
     },
     "saving": {
       "title": "Sine-save ang backup",
+      "sealing": "Kinakandado sa iyong password at tinitipon ang gawa mo…",
+      "gathering": "Tinitipon ang bago…",
       "progress": "{{done}} sa {{total}}",
       "keep": "Panatilihing bukas ang LangQuest hanggang matapos ito.",
       "done": "Na-save",
@@ -8747,6 +8750,7 @@
       "pick": "Piliin ang backup",
       "pickFiles": "Piliin ang mga file ng backup",
       "pickFolder": "Piliin ang folder ng backup",
+      "opening": "Nagbubukas…",
       "pickFilesHelp": "Binubuksan ang mga file ng telepono: piliin ang bawat file ng backup, sa card, flash drive o sa Downloads.",
       "pickFolderHelp": "Piliin ang folder kung saan nagtatago ng backup ang telepono, kung sa isang folder itinago ang backup.",
       "pickHelp": "Piliin ang bawat file ng backup, o ang folder kung saan ito nakatago.",
@@ -8754,6 +8758,7 @@
       "go": "Ibalik",
       "goHelp": "Ibinabalik ang gawa sa teleponong ito. Mapupunta sa server ang sarili mong gawa sa susunod na online ka.",
       "progress": "Ibinabalik…",
+      "unsealing": "Binubuksan ang backup gamit ang iyong password…",
       "done": "Naibalik"
     },
     "parts": {
