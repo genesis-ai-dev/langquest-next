@@ -8739,6 +8739,7 @@
       "setTitle": "Weka nenosiri",
       "setSub": "Nakala ya akiba hufungwa kwa nenosiri lako, na simu hii bado haina nenosiri lako.",
       "setForAccount": "Litakuwa pia nenosiri lako la kuingia, mara ijayo simu hii ikiwa mtandaoni.",
+      "setForAccountName": "Litakuwa pia nenosiri lako la kuingia, mara ijayo simu hii ikiwa mtandaoni. Unaingia kwa {{name}} na nenosiri hili. Liandike jina hilo mahali.",
       "setOwn": "Andika nenosiri unaloingia nalo. Bila hilo, hakuna anayeweza kufungua nakala hii ya akiba."
     },
     "saving": {

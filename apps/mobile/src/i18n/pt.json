@@ -9112,6 +9112,7 @@
       "setTitle": "Crie uma senha",
       "setSub": "Um backup é protegido com a sua senha, e este celular ainda não tem uma senha sua.",
       "setForAccount": "Ela também passa a ser a sua senha para entrar, na próxima vez que este celular estiver com internet.",
+      "setForAccountName": "Ela também passa a ser a sua senha para entrar, na próxima vez que este celular estiver com internet. Você entra com {{name}} e esta senha. Anote o nome.",
       "setOwn": "Digite a senha com que você entra. Sem ela, ninguém consegue abrir este backup."
     },
     "saving": {

@@ -8739,6 +8739,7 @@
       "setTitle": "Magtakda ng password",
       "setSub": "Nakakandado ang backup sa password mo, at wala pang password para sa iyo ang teleponong ito.",
       "setForAccount": "Ito na rin ang magiging password mo sa pag-sign in, sa susunod na mag-online ang teleponong ito.",
+      "setForAccountName": "Ito na rin ang magiging password mo sa pag-sign in, sa susunod na mag-online ang teleponong ito. Magsa-sign in ka gamit ang {{name}} at ang password na ito. Isulat ang pangalan.",
       "setOwn": "I-type ang password na ginagamit mo sa pag-sign in. Kung wala ito, walang makakapagbukas ng backup na ito."
     },
     "saving": {

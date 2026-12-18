@@ -116,7 +116,9 @@ Being online alone decides nothing.
 
 - **Save a backup.** The person types their password, checked offline against their password
   wrap (decision 168 as amended); someone with none sets one first, which becomes the account's
-  password when next online if the account has none. They pick a folder through the system
+  password when next online if the account has none. Someone who joined by invite is told the
+  sign-in name to type with it, which nothing showed them before (decision 59;
+  `setPasswordLine`), as Edit Profile tells them. They pick a folder through the system
   picker (no new permission), and the phone writes the file there, with progress, then says what
   it holds: "12 recordings and 340 changes, from 3 people · 410 MB". The sheet does one thing at
   a time: the button tapped says it is working (Checking…, Opening…, a spinner), a second tap does

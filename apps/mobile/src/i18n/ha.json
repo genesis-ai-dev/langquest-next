@@ -8739,6 +8739,7 @@
       "setTitle": "Saka kalmar sirri",
       "setSub": "Ana kulle kwafin ajiya da kalmar sirrinku, kuma wannan waya ba ta da kalmar sirrinku tukuna.",
       "setForAccount": "Za ta zama kalmar sirrinku ta shiga ma, a lokaci na gaba da wannan waya ta samu intanet.",
+      "setForAccountName": "Za ta zama kalmar sirrinku ta shiga ma, a lokaci na gaba da wannan waya ta samu intanet. Kuna shiga da {{name}} da wannan kalmar sirri. Ku rubuta sunan a wani wuri.",
       "setOwn": "Ku rubuta kalmar sirrin da kuke shiga da ita. Ba tare da ita ba, babu wanda zai iya buɗe wannan kwafin ajiya."
     },
     "saving": {

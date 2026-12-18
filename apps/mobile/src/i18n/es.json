@@ -9112,6 +9112,7 @@
       "setTitle": "Crea una contraseña",
       "setSub": "Una copia de seguridad se protege con tu contraseña, y este teléfono todavía no tiene una para ti.",
       "setForAccount": "También será tu contraseña para iniciar sesión, la próxima vez que este teléfono tenga conexión.",
+      "setForAccountName": "También será tu contraseña para iniciar sesión, la próxima vez que este teléfono tenga conexión. Inicias sesión con {{name}} y esta contraseña. Anota el nombre.",
       "setOwn": "Escribe la contraseña con la que inicias sesión. Sin ella, nadie puede abrir esta copia de seguridad."
     },
     "saving": {

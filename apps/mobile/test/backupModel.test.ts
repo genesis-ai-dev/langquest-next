@@ -1,4 +1,4 @@
-import { backupFileName, backupLine, backupNow, backupOrgs, backupWorking, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome } from '../src/backup/backupModel';
+import { backupFileName, backupLine, backupNow, backupOrgs, backupWorking, setPasswordLine, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome } from '../src/backup/backupModel';
 
 /** Backups' names and words (src/backup/backupModel.ts, docs/backups.md). */
 describe('backup names and words', () => {
@@ -95,5 +95,15 @@ describe('what the Backup fold says of the work a backup would hold now', () => 
     expect(backupLine(null, false, at, true)).toEqual({ line: 'The server has all your work', tone: null });
     expect(backupLine({ ...record, folderGone: at }, true, at, true).tone).toBe('amber');
     expect(backupLine(null, false, at).line).toBe('No backup saved yet');
+  });
+});
+
+describe('what the Set a password sheet says of the password set for a backup', () => {
+  it('names the sign-in name someone who joined by invite signs in with, as Edit Profile does', () => {
+    expect(setPasswordLine(true, 'nyibol-deng-482')).toBe('It becomes your password for signing in too, the next time this phone is online. You sign in with nyibol-deng-482 and this password. Write the name down.');
+    // An own email: nothing to write down.
+    expect(setPasswordLine(true, null)).toBe('It becomes your password for signing in too, the next time this phone is online.');
+    // The account has a password already: it is the one to type.
+    expect(setPasswordLine(false, 'nyibol-deng-482')).toBe('Type the password you sign in with. Without it, nobody can open this backup.');
   });
 });
