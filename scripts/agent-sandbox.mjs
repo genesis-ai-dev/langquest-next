@@ -28,6 +28,9 @@
 //   node scripts/agent-sandbox.mjs proxy               the proxy itself (`wall` starts it in the background)
 //   sudo node scripts/agent-sandbox.mjs web-start      the web researcher's door on 127.0.0.1, in the background
 //   sudo node scripts/agent-sandbox.mjs web            that door itself
+//   sudo node scripts/agent-sandbox.mjs card-reader <fix.json>
+//                                                      a fresh reader reads the card's face; the manager's session
+//                                                      (AGENT_RESUME) writes again what the reader could misread
 //
 // `run` reads AGENT_PROMPT, AGENT_MODEL, AGENT_EFFORT, AGENT_MINUTES, AGENT_RESUME (a session id) and the
 // token in AGENT_CLAUDE_TOKEN; it writes the session's messages as one JSON array to AGENT_EXECUTION (what
@@ -42,6 +45,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { annotation, recordOf, sumRecords } from './claude-usage.mjs';
 import { repoRules } from './repo-rules.mjs';
+import { askedOf, cardOf, faceOf, mendPrompt, READER_LIMITS, readerArgs, readSaid } from './card-reader.mjs';
 import { leaks } from './user-issues-evidence.mjs';
 
 export const AGENT_USER = process.env.AGENT_USER || 'fixer';
@@ -430,13 +434,7 @@ async function run() {
   const prompt = process.env.AGENT_PROMPT || '';
   if (!token) throw new Error('no AGENT_CLAUDE_TOKEN: the manager cannot start');
   if (!prompt) throw new Error('no AGENT_PROMPT');
-  const env = claudeEnv({
-    path: process.env.AGENT_PATH || process.env.PATH,
-    stack: stackEnv(readStatus(process.env.AGENT_STACK_STATUS)),
-    relay: process.env.PROD_READ_RELAY || '',
-    // scripts/local-supabase.ts reads the stack's status there, in place of asking Docker.
-    extra: { AGENT_WEB: WEB_URL, ...(process.env.AGENT_STACK_STATUS ? { SUPABASE_STATUS_FILE: process.env.AGENT_STACK_STATUS } : {}) }
-  });
+  const env = managerEnv();
   const repo = join(AGENT_ROOT, 'repo');
   const rules = repoRules(repo);
   if (!rules) log('no CLAUDE.md or AGENTS.md in the checkout: the manager starts without the repository\'s rules');
@@ -465,6 +463,17 @@ async function run() {
   process.exitCode = r.messages.length ? 0 : 1;
 }
 
+/** The manager's environment: its tools, the local stack, the read relay and the web researcher's door. */
+function managerEnv() {
+  return claudeEnv({
+    path: process.env.AGENT_PATH || process.env.PATH,
+    stack: stackEnv(readStatus(process.env.AGENT_STACK_STATUS)),
+    relay: process.env.PROD_READ_RELAY || '',
+    // scripts/local-supabase.ts reads the stack's status there, in place of asking Docker.
+    extra: { AGENT_WEB: WEB_URL, ...(process.env.AGENT_STACK_STATUS ? { SUPABASE_STATUS_FILE: process.env.AGENT_STACK_STATUS } : {}) }
+  });
+}
+
 /** The web researcher's session arguments: search and any page, nothing else. */
 export function webArgs(question) {
   return ['-p', `The question:\n\n${question}`, '--output-format', 'stream-json', '--verbose', '--model', 'opus', '--fallback-model', 'sonnet',
@@ -482,10 +491,7 @@ function web() {
   if (!token) throw new Error('no AGENT_CLAUDE_TOKEN: the web researcher cannot start');
   let priv = null;
   try { priv = JSON.parse(readFileSync(process.env.AGENT_PRIVATE || '', 'utf8')); } catch { priv = null; }
-  const home = `/home/${WEB_USER}`;
-  const env = { PATH: process.env.AGENT_PATH || process.env.PATH, HOME: home, USER: WEB_USER, LOGNAME: WEB_USER, LANG: 'C.UTF-8', CI: '1',
-    XDG_CONFIG_HOME: `${home}/.config`, DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1',
-    CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR: '3' };
+  const env = webEnv();
   const counts = { asked: 0, answered: 0, refused: 0, failed: 0, usage: [] };
   const save = () => { try { writeFileSync(join(AGENT_ROOT, 'web-counts.json'), JSON.stringify(counts)); } catch { /* best effort */ } };
   let running = 0;
@@ -517,6 +523,61 @@ function web() {
   });
   server.listen(WEB_PORT, '127.0.0.1');
   save();
+}
+
+/** The environment of a session as WEB_USER (the web researcher, the card reader): built from nothing. */
+function webEnv() {
+  const home = `/home/${WEB_USER}`;
+  return { PATH: process.env.AGENT_PATH || process.env.PATH, HOME: home, USER: WEB_USER, LOGNAME: WEB_USER, LANG: 'C.UTF-8', CI: '1',
+    XDG_CONFIG_HOME: `${home}/.config`, DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1',
+    CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR: '3' };
+}
+
+/** The face of the manager's card from fix.json, or [] when there is no card. */
+function faceInFix(file) {
+  try { return faceOf(cardOf(JSON.parse(readFileSync(file, 'utf8')))); } catch { return []; }
+}
+
+/**
+ * The fresh reader of the manager's card (scripts/card-reader.mjs; Caleb Koster, 2026-12-18, on LAN-514: "Clicks
+ * French where exactly?"). A session as WEB_USER, with no tool and no file, reads only the face of the card in
+ * fix.json and asks what a reader cannot tell from it. When it asks, the manager's own session (AGENT_RESUME), which
+ * knows the facts, writes the words again; then the reader reads the new face. At most READER_LIMITS.rounds mends.
+ * Logs only counts: never the words of the card or of the questions.
+ * Run as root (sudo). Never fails the job: a read or a mend that fails leaves the card as it is.
+ */
+async function cardReader(file) {
+  const token = process.env.AGENT_CLAUDE_TOKEN || '';
+  if (!token) throw new Error('no AGENT_CLAUDE_TOKEN: the card reader cannot start');
+  const resume = process.env.AGENT_RESUME || '';
+  const agent = process.env.AGENT_NAME || 'manager';
+  const task = process.env.AGENT_TASK || '';
+  const repo = join(AGENT_ROOT, 'repo');
+  const usage = [];
+  let asked = null;
+  for (let round = 1; round <= READER_LIMITS.rounds + 1; round += 1) {
+    const face = faceInFix(file);
+    if (!face.length) { log('the card reader: fix.json has no card to read'); break; }
+    const r = await session({ user: WEB_USER, cwd: join(AGENT_ROOT, 'web'), args: readerArgs(face), env: webEnv(), token, minutes: READER_LIMITS.readMinutes });
+    const used = recordOf({ agent: `${agent}: card reader`, task, messages: r.messages });
+    if (used.tokens != null) usage.push(used);
+    const result = r.messages.filter((m) => m?.type === 'result').pop();
+    asked = typeof result?.result === 'string' && !result.is_error ? askedOf(result.result, face) : null;
+    log(readSaid(round, asked));
+    if (!asked || !asked.length) break;
+    if (round > READER_LIMITS.rounds) break;
+    if (!resume) { log('the card reader: no session of the manager to write the words again'); break; }
+    const before = new Set(topEntries(repo).map((e) => e.name));
+    const m = await session({ user: AGENT_USER, cwd: repo, env: managerEnv(), token, minutes: READER_LIMITS.mendMinutes, label: 'manager mends the card',
+      args: claudeArgs({ prompt: mendPrompt(asked), model: process.env.AGENT_MODEL, effort: process.env.AGENT_EFFORT, resume, rules: repoRules(repo) }) });
+    for (const name of sandboxLeftovers(before, topEntries(repo))) rmSync(join(repo, name), { force: true });
+    const mended = recordOf({ agent, task, messages: m.messages });
+    if (mended.tokens != null) usage.push(mended);
+    const end = m.messages.filter((x) => x?.type === 'result').pop();
+    log(`the manager wrote the card again, try ${round}: ended with code ${m.code}${m.timedOut ? ' (its minutes ran out)' : ''}; result: ${end?.subtype ?? 'none'}; tool calls: ${m.tools}`);
+  }
+  const sum = sumRecords(usage);
+  if (sum) log(annotation({ v: 1, agent: `${agent}: card reader`, task: task || null, sessions: usage.length, ...sum, plan: null }));
 }
 
 /** Starts the web researcher's door in the background (as root, from sudo), and keeps its pid for `stop`. */
@@ -555,7 +616,7 @@ function stop() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, arg] = process.argv.slice(2);
-  const commands = { setup: () => setup(arg), wall, run, stop, proxy, web, 'web-start': webStart };
+  const commands = { setup: () => setup(arg), wall, run, stop, proxy, web, 'web-start': webStart, 'card-reader': () => cardReader(arg) };
   if (!Object.hasOwn(commands, command)) {
     console.error(`usage: node scripts/agent-sandbox.mjs <${Object.keys(commands).join('|')}>`);
     process.exit(2);

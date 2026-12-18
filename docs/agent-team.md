@@ -47,6 +47,7 @@ flowchart TD
 | Coordinator | job `watch` | the action's default | read the code, write `decisions.json` | change code, reach Linear or the network |
 | Issue manager | job `fix`, as the Linux user `fixer` ("The manager's machine" below) | `sonnet` or `opus`, effort `low` to `max`, as the coordinator chose (`manager` in `decisions.json`) | as a coding thread: any command in its own copy of the repository, the tests, the typecheck, the web export and Playwright on the local stack; start helpers; read production and the logs as `agent_reader` (`docs/production-reads.md`); search the web and open the listed sites; ask the web researcher; write a probe test that the job `check` runs | hold a key besides Claude's, use sudo or Docker, reach a host off the proxy's list |
 | Web researcher | inside the job `fix`, as the Linux user `webreader`, one session per question | `opus` | search the web and open any page, answer the manager's question with the address of each page | see a file, the issue, production or this machine's servers; get a question that carries what people sent |
+| Card reader | inside the job `fix`, as the Linux user `webreader`, after the manager | `opus` | read only the face of the manager's card and ask what a person cannot tell from it | use any tool, read a file, see the issue or the code |
 | Probe | job `check` | none: vitest | run the manager's own test on main (with the change, when there is one) and keep its last 6000 characters for the manager's next try | hold a secret, write a cache |
 | Workers (finder, fixer, twin finder, test runner) | inside the manager's run | the manager chooses for each task | what the manager can | what the manager cannot |
 | Pictures | job `picture` | none: Playwright in the UI suite's local stack | run the manager's steps to a screen on main, then on main with the patch, and keep one picture each time | hold a secret, write a cache, show a person's work (the world is the suite's fixture world) |
@@ -763,6 +764,11 @@ starts, in this order:
    taken out.
 7. The manager: `claude -p` as `fixer`, with Claude Code's default tools, for
    up to 110 minutes; its verdict, when it wrote none, for 20 more.
+8. The card reader (`agent-sandbox.mjs card-reader`, `scripts/card-reader.mjs`):
+   a session as `webreader` with no tool reads only the face of the card in
+   `fix.json` and asks what the words leave open; the manager's session,
+   resumed, writes those words again. At most two tries
+   (`docs/card-words.md`, "A fresh reader reads the face").
 
 Then the programs it left stop, the proxy says which listed hosts it opened
 and how many it refused, the web researcher says how many questions it

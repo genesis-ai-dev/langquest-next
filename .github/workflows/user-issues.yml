@@ -263,8 +263,8 @@ jobs:
     if: ${{ !cancelled() && needs.watch.outputs.fixes != '' && needs.watch.outputs.fixes != '[]' }}
     runs-on: ubuntu-latest
     # A coding thread's time: setup about 10 minutes, the manager 170 (a phone check takes up to 70),
-    # its verdict 20, the patch.
-    timeout-minutes: 210
+    # its verdict 20, the fresh reader of its card at most 30, the patch.
+    timeout-minutes: 240
     # actions: write is for the phone helper alone, which holds the token as root: it starts phone-tests.yml
     # with the manager's change.
     # pull-requests: read is for the step before Claude, which lists the open pull requests in others-work.json
@@ -298,7 +298,7 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts and the repository as checked out, for the steps after Claude
         run: |
-          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/nightly-report.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/user-issues-plan.mjs scripts/user-issues-steps.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-sandbox.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs scripts/agent-web.mjs scripts/agent-phones.mjs scripts/agent-phone.mjs scripts/phone-change.mjs scripts/agent-linear.mjs scripts/repo-rules.mjs "$RUNNER_TEMP/watch/"
+          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/nightly-report.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/user-issues-plan.mjs scripts/user-issues-steps.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-sandbox.mjs scripts/card-reader.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs scripts/agent-web.mjs scripts/agent-phones.mjs scripts/agent-phone.mjs scripts/phone-change.mjs scripts/agent-linear.mjs scripts/repo-rules.mjs "$RUNNER_TEMP/watch/"
           cp -a .git "$RUNNER_TEMP/base.git"
       # Why a pull request of the team did not get into main, when `follow` handed this issue back.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -425,6 +425,22 @@ jobs:
           AGENT_PROMPT: |
             Your run ended before you wrote .user-issues/fix.json. Write it now, as the user-issues skill says, from what you and your workers found. Start no worker in the background. When you did not prove the cause, say `unconfirmed` and write in `next` what you do next to prove it, and when. Everything you write here is public.
         run: sudo --preserve-env=AGENT_NAME,AGENT_TASK,AGENT_CLAUDE_TOKEN,AGENT_MODEL,AGENT_EFFORT,AGENT_MINUTES,AGENT_RESUME,AGENT_EXECUTION,AGENT_STACK_STATUS,PROD_READ_RELAY,AGENT_PROMPT,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" run
+      # A fresh reader (scripts/card-reader.mjs) reads only the face of the manager's card, as a person who opens
+      # the dashboard fresh, and asks what the words leave open or could mean two ways ("ticks French": on which
+      # screen?). The manager's own session, which knows the facts, writes those words again; at most two tries.
+      # Caleb Koster, 2026-12-18, on LAN-514. A read or a try that fails leaves the card as it is.
+      - name: A fresh reader reads the card
+        if: ${{ always() && steps.manager.outputs.session_id != '' }}
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          AGENT_CLAUDE_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+          AGENT_MODEL: ${{ env.FIX_MODEL }}
+          AGENT_EFFORT: ${{ env.FIX_EFFORT }}
+          AGENT_RESUME: ${{ steps.manager.outputs.session_id }}
+          AGENT_STACK_STATUS: /srv/agent/stack.json
+          PROD_READ_RELAY: http://127.0.0.1:47615
+        run: sudo --preserve-env=AGENT_NAME,AGENT_TASK,AGENT_CLAUDE_TOKEN,AGENT_MODEL,AGENT_EFFORT,AGENT_RESUME,AGENT_STACK_STATUS,PROD_READ_RELAY,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" card-reader /srv/agent/repo/.user-issues/fix.json
       - name: Production reads for Claude, stopped
         if: ${{ always() }}
         run: node "$RUNNER_TEMP/watch/prod-read-relay.mjs" stop

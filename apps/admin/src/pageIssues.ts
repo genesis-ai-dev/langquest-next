@@ -134,7 +134,7 @@ ol.steps li.now::after { background: var(--primary); border-color: var(--primary
 .icard.fold[data-held]::before { margin: 8px 16px 0; }
 .icard h4.ifoldh { margin: 0; font-size: inherit; font-weight: inherit; letter-spacing: 0; }
 .ifold { display: grid; grid-template-columns: 10px 5.4em minmax(0, 1fr) auto minmax(9.5em, auto); grid-template-areas: "c n t a p" "c n m a p"; gap: 0 14px; align-items: center; width: 100%; min-height: 40px; padding: 3px 16px; border: 0; border-radius: inherit; background: none; color: var(--ink); font-weight: 400; text-align: start; }
-.fold.open .ifold { border-radius: 16px 16px 0 0; }
+.fold.open .ifold { border-radius: 16px 16px 0 0; padding: 18px 22px 8px; }
 .ifold:hover { background: var(--soft); }
 .ifold:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .ichev { grid-area: c; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s; }
@@ -153,6 +153,7 @@ ol.steps li.now::after { background: var(--primary); border-color: var(--primary
   .ifold { grid-template-columns: 10px minmax(0, 1fr) auto auto; grid-template-areas: "c n a p" ". t t t" ". m m m"; gap: 2px 8px; padding: 8px 14px; }
   .ititle, .ifold .imeta { white-space: normal; }
   .ifoldbody { padding: 6px 14px 16px; }
+  .fold.open .ifold { padding: 16px 14px 8px; }
 }
 @container (max-width: 760px) {
   .igrid { grid-template-columns: minmax(0, 1fr); }
