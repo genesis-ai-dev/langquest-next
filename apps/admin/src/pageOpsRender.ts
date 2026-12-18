@@ -381,7 +381,7 @@ Object.assign(RENDER, {
     h += table([
       { h: '', v: (w) => w.chosenAt ? '' : '<input type="checkbox" data-yt-item data-t="' + esc(w.tutorial) + '" data-l="' + esc(w.language) + '" data-s="' + esc(w.sha256) + '" aria-label="Choose ' + esc(w.title) + '">' },
       { h: 'Language', v: (w) => esc(languageName(w.language)) },
-      { h: 'Video', v: (w) => esc(w.title) + '<br><small>' + esc(w.playlist) + (w.replaces ? ' · replaces <a href="https://youtu.be/' + esc(w.replaces) + '" target="_blank" rel="noopener noreferrer">' + esc(w.replaces) + '</a>' : '') + '</small>' },
+      { h: 'Video', v: (w) => videoName(w.title, w.tutorial, w.language) + '<br><small>' + esc(w.playlist) + (w.replaces ? ' · replaces <a href="https://youtu.be/' + esc(w.replaces) + '" target="_blank" rel="noopener noreferrer">' + esc(w.replaces) + '</a>' : '') + '</small>' },
       { h: 'Length', n: true, v: (w) => Math.floor(w.seconds / 60) + ':' + String(w.seconds % 60).padStart(2, '0') },
       { h: 'Made', v: (w) => when(w.madeAt) },
       { h: 'State', v: (w) => !w.chosenAt ? '<span class="warn">ready</span>' : w.failed ? '<span class="bad">' + esc(w.failed) + '</span><br><small>' + when(w.failedAt) + '</small>' : 'chosen ' + when(w.chosenAt) },
@@ -393,7 +393,8 @@ Object.assign(RENDER, {
   videofeedback(d) {
     const out = (href, text) => '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + text + '</a>';
     const titles = new Map(d.videos.map((v) => [v.tutorial, v.title]));
-    const video = (t) => t ? esc(titles.get(t) || t) : '';
+    // A video's name links to it on YouTube in the language of what came in (pageVideos.ts videoName); a note has none, so English.
+    const video = (t, l) => t ? videoName(titles.get(t) || t, t, l || 'en') : '';
     // server/tutorialFeedback.ts inputLink
     const link = (i) => i.kind === 'comment' ? (i.youtubeId && i.ref ? 'https://www.youtube.com/watch?v=' + i.youtubeId + '&lc=' + i.ref : 'https://studio.youtube.com')
       : i.kind === 'code' ? (i.pr ? 'https://github.com/genesis-ai-dev/langquest-next/pull/' + i.pr : i.ref ? 'https://github.com/genesis-ai-dev/langquest-next/commit/' + i.ref : null) : null;
@@ -407,7 +408,7 @@ Object.assign(RENDER, {
     h += '<h3>What came in</h3>' + table([
       { h: 'When', v: (i) => when(i.at) },
       { h: 'Kind', v: (i) => where(i) },
-      { h: 'Video', v: (i) => video(i.tutorial) },
+      { h: 'Video', v: (i) => video(i.tutorial, i.language) },
       { h: 'What it says', v: (i) => said(i) },
       { h: 'Reply suggested', v: (i) => i.reply ? esc(i.replyEnglish || i.reply) + (i.language !== 'en' ? '<details><summary>In ' + esc(languageName(i.language)) + '</summary>' + esc(i.reply) + '</details>' : '') : '' },
       { h: 'Claude\'s answer', v: (i) => i.lookedAt ? esc(i.outcome || '') : '<span class="muted">at the next look</span>' },
