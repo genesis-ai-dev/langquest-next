@@ -8724,6 +8724,7 @@
       "again": "Type it again",
       "againHelp": "The same password again, so a typing mistake cannot shut you out of the backup.",
       "go": "Continue",
+      "checking": "Checking…",
       "goHelp": "Checks the password on this phone, with no internet.",
       "wrong": "That is not your password. Try again.",
       "wait": "Too many tries. Wait {{time}} and try again.",
@@ -8736,6 +8737,8 @@
     },
     "saving": {
       "title": "Saving a backup",
+      "sealing": "Sealing it with your password and gathering your work…",
+      "gathering": "Gathering what is new…",
       "progress": "{{done}} of {{total}}",
       "keep": "Keep LangQuest open until it is done.",
       "done": "Saved",
@@ -8747,6 +8750,7 @@
       "pick": "Choose the backup",
       "pickFiles": "Choose the backup files",
       "pickFolder": "Choose the backup folder",
+      "opening": "Opening…",
       "pickFilesHelp": "Opens the phone's files: choose every file of the backup, on a card, a stick or in Downloads.",
       "pickFolderHelp": "Choose the folder the phone keeps a backup in, when the backup was kept in a folder.",
       "pickHelp": "Choose every file of the backup, or the folder it is kept in.",
@@ -8754,6 +8758,7 @@
       "go": "Restore",
       "goHelp": "Puts the work back on this phone. Your own goes to the server when you are next online.",
       "progress": "Restoring…",
+      "unsealing": "Opening the backup with your password…",
       "done": "Restored"
     },
     "parts": {

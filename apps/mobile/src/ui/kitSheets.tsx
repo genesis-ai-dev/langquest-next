@@ -20,6 +20,9 @@ import { HelpToggle, KeyboardSafe } from './kitLayout';
 import { Badge } from './kitMarks';
 import { ToastView } from './kitToast';
 
+/** How much of a sheet's problem always shows, however small the keyboard makes the sheet: a line or two of text, or a banner's title. */
+const PROBLEM_KEPT = 48;
+
 /**
  * A bottom sheet: darkened backdrop, rounded top, ✕ to close. Never a flow
  * node. On a wide window it is a centred dialog instead (decisions.md 55).
@@ -31,12 +34,21 @@ export function Sheet(props: { visible: boolean; title: string; sub?: string; on
   /** No ✕: a sheet whose every tap is already kept ends with its own Done in the footer, so nothing reads as Cancel (LAN-134). */
   noClose?: boolean;
   /** A badge right after the title, for what the whole sheet is (Share nearby's Experimental). */
-  badge?: { label: string; tone?: 'default' | 'green' | 'amber' | 'red' | 'brand' } }) {
+  badge?: { label: string; tone?: 'default' | 'green' | 'amber' | 'red' | 'brand' };
+  /**
+   * What went wrong, or is about to: a save or send that failed, a name already taken. Drawn just
+   * above the footer, outside the part that scrolls, and read out as it comes. Never under the
+   * fields: the keyboard makes the sheet small, and a line at the end of what scrolls goes out of
+   * sight behind the footer's button (sheetProblems.test.ts). Where even this is too tall, it
+   * shrinks with the fields and scrolls, keeping its first lines (PROBLEM_KEPT).
+   */
+  problem?: ReactNode }) {
   const insets = useSafeAreaInsets();
   const wide = useLayout().kind !== 'phone';
   const host = useHelpHost(props.visible);
   // The toast shows on the sheet on top, as the screen's would be hidden under it (toastLayer.ts).
   const onTop = useSheetOnTop(props.visible);
+  const [problemHeight, setProblemHeight] = useState(0);
   return (
     <Modal visible={props.visible} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={sheetBack(props.onBack ?? props.onClose)}>
       <HelpHost id={host}>
@@ -64,6 +76,13 @@ export function Sheet(props: { visible: boolean; title: string; sub?: string; on
               {props.children}
             </ScrollView>
           </HelpClip>
+          {props.problem ? (
+            // Shrinks with what scrolls above it, twice as fast, so the field being typed in stays in sight too; never below its first lines.
+            <View testID="sheet-problem" style={[styles.sheetProblem, { minHeight: Math.min(problemHeight, PROBLEM_KEPT) }]} accessibilityLiveRegion="polite">
+              <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.sm }} keyboardShouldPersistTaps="handled"
+                onContentSizeChange={(_, h) => setProblemHeight(h)}>{props.problem}</ScrollView>
+            </View>
+          ) : null}
           {props.footer ? <View style={{ paddingHorizontal: space.xl, gap: space.sm }}>{props.footer}</View> : null}
         </View>
       </KeyboardSafe>
@@ -135,6 +154,7 @@ const styles = StyleSheet.create({
   dialogBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(15,18,28,0.45)' },
   dialog: { backgroundColor: C.bg, borderRadius: radius.sheet, width: '100%', maxWidth: measure.sheet, maxHeight: '80%', paddingTop: space.md, paddingBottom: space.xl, gap: space.sm, ...lift({ opacity: 0.2 }) },
   sheetGrip: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.border },
+  sheetProblem: { flexShrink: 2, paddingHorizontal: space.xl },
   sheetHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingHorizontal: space.xl, paddingTop: space.sm },
   sheetTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   quickReason: { borderRadius: radius.md, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, paddingHorizontal: space.md, paddingVertical: space.sm, minHeight: target.min, justifyContent: 'center', maxWidth: '100%' }

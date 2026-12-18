@@ -112,6 +112,7 @@ export function VerificationSheet(props: { visible: boolean; onClose: () => void
 
   return (
     <Sheet visible={props.visible} title={t('verified.title')} sub={props.orgName} onClose={props.onClose} footer={footer}
+      problem={problem ? <Text accessibilityRole="alert" style={[txt.sm, { color: C.red, fontWeight: '700' }]}>{problem}</Text> : undefined}
       {...(changing ? { onBack: () => setChanging(false) } : {})}>
       {loading ? <Text style={txt.smMuted}>{t('common.loading')}</Text> : null}
 
@@ -152,8 +153,6 @@ export function VerificationSheet(props: { visible: boolean; onClose: () => void
           <LinkBtn label={t('verified.waiting.withdraw')} help={t('verified.waiting.withdrawHelp')} onPress={() => void withdraw()} />
         </View>
       ) : null}
-
-      {problem ? <Text accessibilityRole="alert" style={[txt.sm, { color: C.red, fontWeight: '700' }]}>{problem}</Text> : null}
     </Sheet>
   );
 }

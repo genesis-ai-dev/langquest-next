@@ -1,4 +1,4 @@
-import { backupFileName, backupLine, backupOrgs, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome } from '../src/backup/backupModel';
+import { backupFileName, backupLine, backupOrgs, backupWorking, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome } from '../src/backup/backupModel';
 
 /** Backups' names and words (src/backup/backupModel.ts, docs/backups.md). */
 describe('backup names and words', () => {
@@ -54,5 +54,21 @@ describe('backup names and words', () => {
     expect(missingLine({ have: [1, 3], missing: [2], knownTotal: 3 })).toBe('Parts still missing: 2. Restore them when you have them.');
     expect(missingLine({ have: [1], missing: [], knownTotal: null })).toMatch(/may have more parts/);
     expect(missingLine({ have: [1], missing: [], knownTotal: 1 })).toBeNull();
+  });
+});
+
+describe('what the Backup sheet shows while it works', () => {
+  it('moves and says what it does before the first byte, then fills to a percent', () => {
+    // Before writing, a save seals with the password (seconds on a phone): a moving bar and a line, never an empty bar.
+    expect(backupWorking('save', null, false)).toEqual({ percent: null, line: 'Sealing it with your password and gathering your work…' });
+    expect(backupWorking('folder', { done: 0, total: 0 }, false)).toEqual({ percent: null, line: 'Sealing it with your password and gathering your work…' });
+    expect(backupWorking('update', null, false)).toEqual({ percent: null, line: 'Gathering what is new…' });
+    expect(backupWorking('restore', null, false)).toEqual({ percent: null, line: 'Opening the backup with your password…' });
+    expect(backupWorking('restore', null, true)).toEqual({ percent: null, line: 'Restoring…' });
+    // A percent, 0 to 100, as ProgressBar takes it (a fraction left it under 1%).
+    const half = backupWorking('save', { done: 512 * 1024, total: 1024 * 1024 }, false);
+    expect(half.percent).toBe(50);
+    expect(half.line).toMatch(/^512 KB of 1(\.0)? MB$/);
+    expect(backupWorking('restore', { done: 3, total: 2 }, true).percent).toBe(100);
   });
 });

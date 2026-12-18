@@ -63,6 +63,7 @@ export function HelpSignIn(props: { memberId: string; who: string }) {
         </Group>
       )}
       <Sheet visible={open} title={t('org.signIn.row', { name: first })} onClose={() => setOpen(false)}
+        problem={error ? <Banner icon="flag" tone="amber" title={t('org.noCode')} body={error} /> : undefined}
         footer={<PrimaryBtn label={t('org.signIn.help')} icon="qr" busy={busy} disabled={busy} help={t('org.signIn.showCodeHelp')} onPress={() => void make()} />}>
         <View style={HELP_ROW}>
           <Ico name="lock" size={22} color={C.primary} />
@@ -72,7 +73,6 @@ export function HelpSignIn(props: { memberId: string; who: string }) {
           <Text style={[txt.sm, { flex: 1 }]}>{t('org.signIn.lostSignOut')}</Text>
           <Toggle on={lost} onToggle={() => setLost(!lost)} label={t('org.signIn.lost')} help={lost ? t('org.signIn.lostOnHelp') : t('org.signIn.lostOffHelp')} />
         </View>
-        {error ? <Banner icon="flag" tone="amber" title={t('org.noCode')} body={error} /> : null}
       </Sheet>
     </>
   );

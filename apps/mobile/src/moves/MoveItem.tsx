@@ -101,6 +101,7 @@ export function MoveSheet(props: { visible: boolean; onClose: () => void; ctx: C
 
   return (
     <Sheet visible={props.visible} title={t('moves.sheet.title', { name: it.name })} sub={to ? to.name : t('moves.sheet.sub')} onClose={props.onClose}
+      problem={problem ? <Text accessibilityRole="alert" style={[txt.sm, { color: C.red, fontWeight: '700' }]}>{problem}</Text> : undefined}
       {...(to ? { onBack: () => setTo(null) } : {})}
       footer={to ? <PrimaryBtn label={t('moves.sheet.offer', { org: to.name })} icon="send" busy={busy} help={t('moves.sheet.offerHelp')} onPress={() => void offer()} /> : undefined}>
       {to ? (
@@ -126,7 +127,6 @@ export function MoveSheet(props: { visible: boolean; onClose: () => void; ctx: C
           ) : null}
         </View>
       )}
-      {problem ? <Text accessibilityRole="alert" style={[txt.sm, { color: C.red, fontWeight: '700' }]}>{problem}</Text> : null}
     </Sheet>
   );
 }

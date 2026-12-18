@@ -11,6 +11,21 @@ export type BackupOutcome =
 
 export interface BackupHolds { recordings: number; changes: number; people: number; bytes: number }
 
+/**
+ * What the Backup sheet shows while it works: a bar filled to `percent` (0 to 100), or a moving bar
+ * while the amount is not known yet, and a line saying what it does. Before the first byte a save
+ * seals with the password, which takes seconds on a phone, then signs and gathers the work; a
+ * restore opens the backup with the password. Without a line there, it looked stopped.
+ */
+export function backupWorking(mode: 'save' | 'folder' | 'update' | 'restore', progress: { done: number; total: number } | null, opened: boolean): { percent: number | null; line: string } {
+  if (progress && progress.total > 0) {
+    return { percent: Math.min(100, (progress.done / progress.total) * 100), line: t('backup.saving.progress', { done: formatBytes(progress.done), total: formatBytes(progress.total) }) };
+  }
+  const line = mode === 'restore' ? (opened ? t('backup.restoring.progress') : t('backup.restoring.unsealing'))
+    : mode === 'update' ? t('backup.saving.gathering') : t('backup.saving.sealing');
+  return { percent: null, line };
+}
+
 /** The last backup this phone saved for this person: when, where, and what it held. Kept in the event store's meta. */
 export interface BackupRecord extends BackupHolds {
   at: number;

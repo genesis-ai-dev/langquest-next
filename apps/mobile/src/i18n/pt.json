@@ -9097,6 +9097,7 @@
       "again": "Digite de novo",
       "againHelp": "A mesma senha de novo, para que um erro de digitação não deixe você sem acesso ao backup.",
       "go": "Continuar",
+      "checking": "Verificando…",
       "goHelp": "Confere a senha neste celular, sem internet.",
       "wrong": "Essa não é a sua senha. Tente de novo.",
       "wait": "Tentativas demais. Espere {{time}} e tente de novo.",
@@ -9109,6 +9110,8 @@
     },
     "saving": {
       "title": "Salvando um backup",
+      "sealing": "Protegendo com a sua senha e juntando o seu trabalho…",
+      "gathering": "Juntando o que é novo…",
       "progress": "{{done}} de {{total}}",
       "keep": "Mantenha o LangQuest aberto até terminar.",
       "done": "Salvo",
@@ -9121,6 +9124,7 @@
       "pick": "Escolha o backup",
       "pickFiles": "Escolha os arquivos do backup",
       "pickFolder": "Escolha a pasta do backup",
+      "opening": "Abrindo…",
       "pickFilesHelp": "Abre os arquivos do celular: escolha todos os arquivos do backup, num cartão, num pen drive ou em Downloads.",
       "pickFolderHelp": "Escolha a pasta em que o celular mantém um backup, quando o backup foi mantido numa pasta.",
       "pickHelp": "Escolha todos os arquivos do backup, ou a pasta onde ele está.",
@@ -9128,6 +9132,7 @@
       "go": "Restaurar",
       "goHelp": "Coloca o trabalho de volta neste celular. O seu vai para o servidor na próxima vez que você estiver com internet.",
       "progress": "Restaurando…",
+      "unsealing": "Abrindo o backup com a sua senha…",
       "done": "Restaurado"
     },
     "parts": {

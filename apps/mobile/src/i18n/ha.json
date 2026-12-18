@@ -8724,6 +8724,7 @@
       "again": "Ku sake rubuta ta",
       "againHelp": "Ainihin kalmar sirrin nan kuma, don kada kuskuren rubutu ya hana ku buɗe kwafin ajiyar.",
       "go": "Ci gaba",
+      "checking": "Ana dubawa…",
       "goHelp": "Yana duba kalmar sirri a wannan waya, ba tare da intanet ba.",
       "wrong": "Wannan ba kalmar sirrinku ba ce. Ku sake gwadawa.",
       "wait": "Gwaji ya yi yawa. Ku jira {{time}} sannan ku sake gwadawa.",
@@ -8736,6 +8737,8 @@
     },
     "saving": {
       "title": "Ana yin kwafin ajiya",
+      "sealing": "Ana kulle shi da kalmar sirrinku, ana kuma tattara aikinku…",
+      "gathering": "Ana tattara abin da yake sabo…",
       "progress": "{{done}} cikin {{total}}",
       "keep": "Ku bar LangQuest a buɗe har sai an gama.",
       "done": "An gama",
@@ -8747,6 +8750,7 @@
       "pick": "Zaɓi kwafin ajiya",
       "pickFiles": "Zaɓi fayilolin kwafin ajiya",
       "pickFolder": "Zaɓi foldar kwafin ajiya",
+      "opening": "Ana buɗewa…",
       "pickFilesHelp": "Yana buɗe fayilolin wayar: ku zaɓi kowane fayil na kwafin ajiyar, a kati, filashin USB ko a cikin Downloads.",
       "pickFolderHelp": "Ku zaɓi foldar da wayar take riƙe kwafin ajiya a ciki, idan an riƙe kwafin ajiyar a foldar.",
       "pickHelp": "Ku zaɓi kowane fayil na kwafin ajiyar, ko foldar da yake ciki.",
@@ -8754,6 +8758,7 @@
       "go": "Dawo da shi",
       "goHelp": "Yana mayar da aikin a wannan waya. Naku zai tafi sabar idan kun sake samun intanet.",
       "progress": "Ana dawo da shi…",
+      "unsealing": "Ana buɗe kwafin ajiyar da kalmar sirrinku…",
       "done": "An dawo da shi"
     },
     "parts": {
