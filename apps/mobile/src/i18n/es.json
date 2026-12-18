@@ -9074,7 +9074,13 @@
       "never": "Aún no hay ninguna copia de seguridad guardada",
       "saved": "Última copia guardada: {{ago}}",
       "folder": "En una carpeta · actualizada: {{ago}}",
-      "folderGone": "La carpeta de la copia de seguridad no está o está llena"
+      "folderGone": "La carpeta de la copia de seguridad no está o está llena",
+      "nothing": "El servidor tiene todo tu trabajo"
+    },
+    "now": {
+      "nothing": "El servidor tiene todo tu trabajo. No hay nada que copiar.",
+      "waiting": "Aún sin llegar al servidor: {{what}}.",
+      "waitingLive": "Aún sin llegar al servidor: {{what}}. Ya se está enviando."
     },
     "holds": {
       "recordings_one": "{{count, number}} grabación",

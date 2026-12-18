@@ -8334,7 +8334,13 @@
       "never": "还没有保存过备份",
       "saved": "上次保存：{{ago}}",
       "folder": "保存在文件夹中 · 更新：{{ago}}",
-      "folderGone": "备份文件夹不见了或已满"
+      "folderGone": "备份文件夹不见了或已满",
+      "nothing": "服务器已经有你的全部工作"
+    },
+    "now": {
+      "nothing": "服务器已经有你的全部工作。没有需要备份的内容。",
+      "waiting": "还没传到服务器：{{what}}。",
+      "waitingLive": "还没传到服务器：{{what}}。现在正在传到服务器。"
     },
     "holds": {
       "recordings_other": "{{count, number}} 段录音",

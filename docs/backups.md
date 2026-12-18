@@ -106,7 +106,13 @@ checks it against Node's, which the server's job runs.
 
 The **Backup** fold on Sync and offline (`apps/mobile/src/backup/BackupFold.tsx`), shown where
 backups are on. Its line says when the last backup was saved, or that the kept folder is missing
-or full (amber); nothing nudges.
+or full (amber); nothing nudges. Inside, it counts what a save would hold now, without sealing
+anything (`unsentHere`: the same unsent changes and recordings a save gathers), as the fold opens,
+after a save and as the open language's queue moves. With nothing unsent, the line and the fold
+say the server has all the work, and there is no Save: it would ask for a password and a folder
+only to write nothing. Otherwise the fold names what is not on the server yet, and while sync is
+live, that it is going there now; Save stays, since a send can stall or be refused (`backupNow`).
+Being online alone decides nothing.
 
 - **Save a backup.** The person types their password, checked offline against their password
   wrap (decision 168 as amended); someone with none sets one first, which becomes the account's

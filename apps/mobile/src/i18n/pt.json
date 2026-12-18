@@ -9074,7 +9074,13 @@
       "never": "Nenhum backup salvo ainda",
       "saved": "Último backup: {{ago}}",
       "folder": "Numa pasta · atualizado: {{ago}}",
-      "folderGone": "A pasta do backup sumiu ou está cheia"
+      "folderGone": "A pasta do backup sumiu ou está cheia",
+      "nothing": "O servidor tem todo o seu trabalho"
+    },
+    "now": {
+      "nothing": "O servidor tem todo o seu trabalho. Nada para fazer backup.",
+      "waiting": "Ainda não chegou ao servidor: {{what}}.",
+      "waitingLive": "Ainda não chegou ao servidor: {{what}}. Está indo para o servidor agora."
     },
     "holds": {
       "recordings_one": "{{count, number}} gravação",

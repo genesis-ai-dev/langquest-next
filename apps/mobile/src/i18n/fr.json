@@ -9074,7 +9074,13 @@
       "never": "Aucune copie de secours pour l’instant",
       "saved": "Dernière copie : {{ago}}",
       "folder": "Dans un dossier · mise à jour : {{ago}}",
-      "folderGone": "Le dossier de la copie de secours est absent ou plein"
+      "folderGone": "Le dossier de la copie de secours est absent ou plein",
+      "nothing": "Le serveur a tout votre travail"
+    },
+    "now": {
+      "nothing": "Le serveur a tout votre travail. Rien à copier.",
+      "waiting": "Pas encore sur le serveur : {{what}}.",
+      "waitingLive": "Pas encore sur le serveur : {{what}}. Cela part au serveur maintenant."
     },
     "holds": {
       "recordings_one": "{{count, number}} enregistrement",
