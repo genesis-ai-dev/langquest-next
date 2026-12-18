@@ -40,7 +40,10 @@ export const JOBS = {
   // a day's comments, a page of 100 a call (1 of YouTube's units), and at most 20 Linear issues.
   'tutorial-comments': { job: 'tutorial_comments', entrypoint: ['node', 'comments.mjs'], timeLimitMs: 60 * 60_000 },
   // The organization export (server/orgExport.ts, decisions.md 206): started when an admin asks, builds one zip a request.
-  'org-export': { job: 'org_export', entrypoint: ['node', 'orgexport.mjs'], timeLimitMs: 240 * 60_000 }
+  'org-export': { job: 'org_export', entrypoint: ['node', 'orgexport.mjs'], timeLimitMs: 240 * 60_000 },
+  // Backups uploaded through the web app (server/backupOpen.ts, docs/backup-files-plan.md 6.2): started when an
+  // upload is complete, opens each with the server's backup key and delivers its work. A part is at most about 2 GB.
+  'backup-open': { job: 'backup_open', entrypoint: ['node', 'backupopen.mjs'], timeLimitMs: 120 * 60_000 }
 } as const satisfies Record<string, JobSpec>;
 
 export type JobKey = keyof typeof JOBS;
@@ -329,7 +332,10 @@ export function callFailure(error: unknown): { text: string; askAgain: boolean }
   };
 }
 
-/** What the Worker hands a job's container: the database for every job, v2's keys and the Worker's address for the import, and the OAuth client for publishing. */
+/**
+ * What the Worker hands a job's container: the database for every job, v2's keys and the Worker's
+ * address for the import, the OAuth client for publishing, and the server's backup key for opening backups.
+ */
 interface JobSettings {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
@@ -341,6 +347,7 @@ interface JobSettings {
   YOUTUBE_CLIENT_ID?: string | undefined;
   YOUTUBE_CLIENT_SECRET?: string | undefined;
   LINEAR_API_KEY?: string | undefined;
+  BACKUP_SERVER_KEYS?: string | undefined;
 }
 
 /**
@@ -377,6 +384,13 @@ export function jobEnv(key: JobKey, s: JobSettings): { env: Record<string, strin
   if (key === 'org-export') return s.API_URL ? { env: { ...env, API_URL: s.API_URL } } : { refuse: 'org export: API_URL not set on the Worker' };
   // The intake reads the public release itself and puts the films through the Worker.
   if (key === 'tutorial-intake') return s.API_URL ? { env: { ...env, API_URL: s.API_URL } } : { refuse: 'tutorial intake: API_URL not set on the Worker' };
+  // Opening a backup needs the server's backup key, which a person applies (decision 51): until then uploads wait
+  // as queued. It reads each file and delivers its work through the Worker.
+  if (key === 'backup-open') {
+    if (!s.BACKUP_SERVER_KEYS) return { skip: 'disabled' };
+    if (!s.API_URL) return { refuse: 'backup open: API_URL not set on the Worker' };
+    return { env: { ...env, API_URL: s.API_URL, BACKUP_SERVER_KEYS: s.BACKUP_SERVER_KEYS } };
+  }
   if (s.V2_IMPORT_ENABLED !== 'true') return { skip: 'disabled' };
   const missing = (['API_URL', 'V2_SUPABASE_ANON_KEY'] as const).filter((k) => !s[k]);
   if (missing.length) return { refuse: `v2 import: ${missing.join(', ')} not set on the Worker (npm run secrets)` };

@@ -122,6 +122,12 @@ describe('secrets', () => {
     expect(JSON.stringify({ ...wanted, workers: { ...wanted.workers, app: {} } })).not.toContain('NEARBY_SIGNING_KEY');
     expect(Object.keys(destinations('preview', values, 'ref', 'k').workers.app)).not.toContain('NEARBY_SIGNING_KEY');
     expect(OPTIONAL_KEYS).toContain('NEARBY_SIGNING_KEY');
+    // The server's backup keys go to the app Worker alone, which passes them only to the job that opens a backup (docs/backups.md).
+    const backup = destinations('production', { ...values, BACKUP_SERVER_KEYS: 'b1:x' }, 'ref', 'k');
+    expect(backup.workers.app).toMatchObject({ BACKUP_SERVER_KEYS: 'b1:x' });
+    expect(JSON.stringify({ ...backup, workers: { ...backup.workers, app: {} } })).not.toContain('b1:x');
+    expect(OPTIONAL_KEYS).toContain('BACKUP_SERVER_KEYS');
+    expect(read('apps/web/wrangler.jsonc')).not.toMatch(/"required": \[[^\]]*BACKUP_SERVER_KEYS/);
     expect(read('apps/web/wrangler.jsonc')).not.toMatch(/"required": \[[^\]]*NEARBY_SIGNING_KEY/);
   });
 

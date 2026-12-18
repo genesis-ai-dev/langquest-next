@@ -19,6 +19,7 @@ const TONES: Record<Tone, string> = { primary: C.primary, dark: C.dark, amber: o
 
 /** The one main button: 56pt, filled, full width by default. */
 export function PrimaryBtn(props: { label: string; onPress: () => void; disabled?: boolean; icon?: IconName; tone?: Tone; full?: boolean; busy?: boolean;
+  /** What it says while `busy`, where Saving… is not what it does ("Checking…"). */ busyLabel?: string;
   /** What help mode says happens, where the label does not say it ("Continue", "Done"); else it is the screen's main thing to do. */ help?: string }) {
   const bg = TONES[props.tone ?? 'primary'];
   const off = props.disabled || props.busy;
@@ -29,7 +30,7 @@ export function PrimaryBtn(props: { label: string; onPress: () => void; disabled
       style={({ pressed }) => [styles.primary, { backgroundColor: off ? C.faint : bg }, props.full === false && { alignSelf: 'flex-start', paddingHorizontal: space.xl },
         !off && lift({ color: bg, opacity: 0.25, y: 5, elevation: 3 }), pressed && styles.pressed]}>
       {props.icon ? <Ico name={props.icon} size={22} color={C.white} /> : null}
-      <Text style={styles.primaryLabel}>{props.busy ? t('common.saving') : props.label}</Text>
+      <Text style={styles.primaryLabel}>{props.busy ? props.busyLabel ?? t('common.saving') : props.label}</Text>
       <HelpBadge spot={spot} />
     </Pressable>
   );
@@ -37,17 +38,19 @@ export function PrimaryBtn(props: { label: string; onPress: () => void; disabled
 
 /** A secondary action: tinted, same size as the main button. */
 export function GhostBtn(props: { label: string; onPress: () => void; disabled?: boolean; icon?: IconName; full?: boolean; tone?: 'primary' | 'red' | 'amber';
+  /** A spinner in place of the icon, and no second tap: what it starts is being got ready (a system picker opening). */ busy?: boolean;
   /** What help mode says it does. */ help?: string }) {
   const fg = props.tone === 'red' ? TINT.redText : props.tone === 'amber' ? TINT.amberText : C.primary;
   const bg = props.tone === 'red' ? TINT.red : props.tone === 'amber' ? TINT.amber : C.light;
   const spot = useHelpSpot(props.label, props.help, props.onPress);
   const onPress = spot.onPress;
+  const off = props.disabled || props.busy;
   return (
-    <Pressable onPress={onPress} disabled={props.disabled && !spot.id} accessibilityRole="button" accessibilityLabel={props.label}
-      {...a11yState({ disabled: !!props.disabled }, 'button')}
+    <Pressable onPress={onPress} disabled={off && !spot.id} accessibilityRole="button" accessibilityLabel={props.label}
+      {...a11yState({ disabled: !!off, busy: !!props.busy }, 'button')}
       style={({ pressed }) => [styles.ghost, { backgroundColor: bg }, props.full === false && { alignSelf: 'flex-start', paddingHorizontal: space.xl },
         props.disabled && { opacity: 0.5 }, pressed && styles.pressed]}>
-      {props.icon ? <Ico name={props.icon} size={22} color={fg} /> : null}
+      {props.busy ? <ActivityIndicator size="small" color={fg} /> : props.icon ? <Ico name={props.icon} size={22} color={fg} /> : null}
       <Text style={[styles.ghostLabel, { color: fg }]}>{props.label}</Text>
       <HelpBadge spot={spot} />
     </Pressable>

@@ -701,14 +701,14 @@ async function offered(page: Page): Promise<string> {
   parts.push(`ELSE: ${await screen(page)}`);
   await byId(page, 'header-close').click();
   // A team row is a button only for those who may act on it (VIEW's are not).
-  await page.getByRole('button', { name: /^Peer check, / }).locator('visible=true').first().click({ timeout: 5000 }).catch(() => undefined);
+  await page.getByRole('button', { name: /^\d+\. Peer check(, |$)/ }).locator('visible=true').first().click({ timeout: 5000 }).catch(() => undefined);
   await sheetShown(page);
   parts.push(`PEER: ${await screen(page)}`);
   await page.getByRole('button', { name: 'Close' }).locator('visible=true').first().click({ position: { x: 10, y: 10 }, timeout: 3000 }).catch(() => undefined);
   await toTabs(page);
   await page.getByTestId('map-search').locator('visible=true').fill('').catch(() => undefined);
   await openByMap(page, 'P-CHECK');
-  await page.getByRole('button', { name: /^Consultant check, / }).locator('visible=true').first().click({ timeout: 5000 }).catch(() => undefined);
+  await page.getByRole('button', { name: /^\d+\. Consultant check(, |$)/ }).locator('visible=true').first().click({ timeout: 5000 }).catch(() => undefined);
   await sheetShown(page);
   parts.push(`CONS: ${await screen(page)}`);
   return parts.join('\n');

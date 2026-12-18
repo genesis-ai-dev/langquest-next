@@ -257,6 +257,15 @@ const cases = (): Case[] => [
     { title: t('nightly.none.title'), run: null }
   ] }],
   ['claudeplan', { run: { url: t('claudeplan.run.url'), at: AT } }],
+  ['contactemails', {
+    total: 1, week: 1,
+    mailboxes: [{ mailbox: t('contactemails.mailbox'), readAt: AT, failedAt: '2026-12-01T11:00:00Z', failure: t('contactemails.failure') }],
+    emails: [{ id: 1, mailbox: 'contact@langquest.org', receivedAt: AT, sentAt: AT, senderName: t('contactemails.senderName'),
+      senderEmail: t('contactemails.senderEmail'), replyEmail: t('contactemails.replyEmail'),
+      recipients: [{ name: t('contactemails.recipients.name'), address: t('contactemails.recipients.address') }],
+      subject: t('contactemails.subject'), body: t('contactemails.body'), cut: true,
+      files: [{ name: t('contactemails.files.name'), type: t('contactemails.files.type'), bytes: 2048 }] }]
+  }],
   ['timings', {
     jobs: { total: 4, waiting: 1, running: 1, finished: 1, failed: 2 }, bibles: 3, languages: 2, languagesDone: 1,
     chapters: { passed: 10, failed: 1 }, remaining: 40, perHour: 2, lastHour: 0, lastSavedAt: AT,

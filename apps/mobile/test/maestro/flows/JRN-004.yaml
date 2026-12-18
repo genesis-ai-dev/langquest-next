@@ -39,11 +39,12 @@ tags:
     text: "${P_Q4}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
-# Both kinds of control: Record, and the checks under Then the team.
+# Both kinds of control: Record, and the team's checks on the path.
 - assertVisible: "1\\. Record\\..*"
-- assertVisible: "Peer check, .*"
+- assertVisible: "\\d+\\. Peer check.*"
 - tapOn: "1\\. Record\\..*"
 - tapOn:
     id: "record-button"
@@ -92,15 +93,16 @@ tags:
     text: "${P_Q4}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 # A team card can sit at the page's foot, under the down arrow, where a tap
 # on its middle scrolls the page instead (MoreBelow.tsx): bring it up first.
 - scrollUntilVisible:
-    element: "Peer check, .*"
+    element: "\\d+\\. Peer check.*"
     direction: DOWN
     centerElement: true
-- tapOn: "Peer check, .*"
+- tapOn: "\\d+\\. Peer check.*"
 # The sheet offers "Send to someone else" when it has a suggested person, else "Ask someone".
 - tapOn: "Send to someone else|Ask someone"
 - tapOn: ".*${TREV_NAME}.*"
@@ -169,7 +171,8 @@ tags:
     text: "${P_Q3}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 - tapOn: "1\\. Record\\..*"
 - tapOn:

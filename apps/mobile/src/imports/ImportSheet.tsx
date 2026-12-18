@@ -87,7 +87,8 @@ export function ImportSheet(props: { visible: boolean; onClose: () => void; orgN
       : undefined;
 
   return (
-    <Sheet visible={props.visible} title={t('imports.title', { name })} sub={props.orgName} onClose={props.onClose} footer={footer}>
+    <Sheet visible={props.visible} title={t('imports.title', { name })} sub={props.orgName} onClose={props.onClose} footer={footer}
+      problem={problem ? <Text accessibilityRole="alert" style={[txt.sm, { color: C.red, fontWeight: '700' }]}>{problem}</Text> : undefined}>
       {published !== null ? <Banner icon="check" tone="green" title={t('imports.done.title', { count: published })} body={t('imports.done.body')} /> : null}
 
       {stage === 'choose' ? (
@@ -119,8 +120,6 @@ export function ImportSheet(props: { visible: boolean; onClose: () => void; orgN
       {stage === 'ready' && run ? (
         <RunReady run={run} has={actions.has} share={share} onShare={() => setShare(!share)} onSetAside={() => void stop()} />
       ) : null}
-
-      {problem ? <Text accessibilityRole="alert" style={[txt.sm, { color: C.red, fontWeight: '700' }]}>{problem}</Text> : null}
     </Sheet>
   );
 }

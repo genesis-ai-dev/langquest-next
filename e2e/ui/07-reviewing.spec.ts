@@ -1018,7 +1018,7 @@ async function btInProgress(page: Page, said: number): Promise<void> {
   await openRecord(page, world(), 'P-Q3');
   // The peer check and the back translation are one step (same time): either may lead.
   const bt = page.getByRole('button', { name: 'Back-translate it', exact: true }).locator('visible=true');
-  if (!(await bt.count())) await page.getByRole('button', { name: /^Record Alpha to English back translation, / }).locator('visible=true').first().click();
+  if (!(await bt.count())) await page.getByRole('button', { name: /^\d+\. Record Alpha to English back translation(, |$)/ }).locator('visible=true').first().click();
   await bt.last().click();
   for (let n = 1; n <= said; n++) await sayPart(page, n);
 }
@@ -1116,7 +1116,7 @@ test('REV-056 A part that cannot be heard on this device is not said back from i
   await openLabel(page, label);
   await context.setOffline(true);
   const bt = page.getByRole('button', { name: 'Back-translate it', exact: true }).locator('visible=true');
-  if (!(await bt.count())) await page.getByRole('button', { name: /^Record Alpha to English back translation, / }).locator('visible=true').first().click();
+  if (!(await bt.count())) await page.getByRole('button', { name: /^\d+\. Record Alpha to English back translation(, |$)/ }).locator('visible=true').first().click();
   await bt.last().click();
   await expect(text(page, 'Alpha · Version 1 · part 1')).toBeVisible();
   // Offline: Record and the player's Note wait, and the footer says why and what ends it.
@@ -1140,7 +1140,7 @@ test('REV-040 "Hear the feedback" opens what the reviewer said', async ({ page }
   await open(page, world(), 'TRANS');
   await openRecord(page, world(), 'P-NEEDS');
   await expect(button(page, /^\d+\. Hear the feedback\. Peer check · needs changes$/)).toBeVisible();
-  await expect(button(page, /^\d+\. Fix it, or keep it and say why\. Then it goes back to the check$/)).toBeVisible();
+  await expect(button(page, /^\d+\. Fix it, or keep it and say why$/)).toBeVisible();
   await expect(primary(page)).toHaveText('Hear the feedback');
   await primary(page).click();
   await expect(text(page, label('P-NEEDS'))).toBeVisible();

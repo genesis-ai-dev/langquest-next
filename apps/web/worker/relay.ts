@@ -48,6 +48,9 @@ export interface RelayDeps {
   sha256: Sha256;
 }
 
+/** What the relay's work needs once it knows who is asking. */
+export type RelayWork = Omit<RelayDeps, 'profileOf'>;
+
 /** One event's answer, as `append_events` gives it. */
 interface RelayVerdict {
   id: string;
@@ -66,6 +69,8 @@ interface RelayBatchAnswer {
 /** A phone sends one batch at a time; a few fit, each at most 512 KiB of event text. */
 const MAX_BATCHES = 4;
 const MAX_BODY = 3 * 1024 * 1024;
+/** The most text a request to the relay may carry, here or from a backup's job (backups.ts). */
+export const RELAY_MAX_BODY = MAX_BODY;
 /** What `append_events` takes at once. */
 const RPC_EVENTS = 500;
 
@@ -99,7 +104,7 @@ interface Candidate {
 }
 
 /** A batch's checks before any database work. Null with a reason refuses it whole; its rows stay on the phone. */
-async function checkBatch(raw: unknown, orgId: string, streamId: string, deps: RelayDeps, rootKeys: ReadonlyMap<string, string>):
+async function checkBatch(raw: unknown, orgId: string, streamId: string, deps: RelayWork, rootKeys: ReadonlyMap<string, string>):
   Promise<{ manifest: BatchManifest | null; refused?: string; verdicts: RelayVerdict[]; events: AnyEvent[]; newcomer?: CheckedJoin }> {
   const out: { manifest: BatchManifest | null; verdicts: RelayVerdict[]; events: AnyEvent[]; newcomer?: CheckedJoin } = { manifest: null, verdicts: [], events: [] };
   if (!isObject(raw) || typeof raw['manifest'] !== 'string' || typeof raw['sig'] !== 'string' || !Array.isArray(raw['chain']) || !Array.isArray(raw['events'])) {
@@ -148,9 +153,11 @@ const verdictOf = (row: unknown): RelayVerdict | null => {
   return { id: row['id'], accepted: row['accepted'], serverSeq: isCount(seq) ? seq : null, reason: typeof row['reason'] === 'string' ? row['reason'] : null };
 };
 
+const notSetUp = () => json(503, { error: 'Nearby sync is not set up here yet.' });
+
 async function relay(request: Request, deps: RelayDeps): Promise<Response> {
   const rootKeys = deps.rootKeys();
-  if (rootKeys.size === 0) return json(503, { error: 'Nearby sync is not set up here yet.' });
+  if (rootKeys.size === 0) return notSetUp();
   const token = tokenOf(request);
   const profileId = token ? await deps.profileOf(token) : null;
   if (!profileId) return json(401, { error: 'Sign in again.' });
@@ -159,6 +166,21 @@ async function relay(request: Request, deps: RelayDeps): Promise<Response> {
   if (text.length > MAX_BODY) return json(413, { error: 'Send fewer batches at a time.' });
   let body: unknown;
   try { body = JSON.parse(text); } catch { body = null; }
+  return relayFor(profileId, body, deps, rootKeys);
+}
+
+/**
+ * The relay's work for someone already known, with the body already read: a backup the server's
+ * job opens delivers its signed batches through this as the person who uploaded it (backups.ts),
+ * so its work is checked and appended exactly as a carrying phone's is, by the same language rule.
+ */
+export async function relayAs(profileId: string, body: unknown, deps: RelayWork): Promise<Response> {
+  const rootKeys = deps.rootKeys();
+  if (rootKeys.size === 0) return notSetUp();
+  return relayFor(profileId, body, deps, rootKeys);
+}
+
+async function relayFor(profileId: string, body: unknown, deps: RelayWork, rootKeys: ReadonlyMap<string, string>): Promise<Response> {
   const { orgId, streamId, clientVersion, batches } = isObject(body) ? body : {};
   if (!isId(orgId) || !isId(streamId) || !isCount(clientVersion) || !Array.isArray(batches) || batches.length === 0 || batches.length > MAX_BATCHES) {
     return json(400, { error: 'Send { orgId, streamId, clientVersion, batches }.' });

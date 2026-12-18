@@ -77,6 +77,16 @@ export function onLocksChanged(listener: () => void): () => void {
   return () => { changed.delete(listener); };
 }
 
+const remembered = new Set<(actorId: string, password: string) => void>();
+/**
+ * Told of each password remembered here, once it is (signing in, Edit Profile, a reset link, a
+ * password set for backups): Backups wrap a kept folder's key for it (docs/backups.md).
+ */
+export function onPasswordRemembered(listener: (actorId: string, password: string) => void): () => void {
+  remembered.add(listener);
+  return () => { remembered.delete(listener); };
+}
+
 /**
  * This person's data key, kept in the clear (in the Keychain or Keystore)
  * while they are signed in, as their session is. A new key makes their old
@@ -114,7 +124,8 @@ export function rememberPassword(actorId: string, address: string, password: str
       if (before) await secureStorage.setItem(keyFor(actorId), before);
     }
     await addWrap(actorId, 'password', password, address);
-  }).catch((e: unknown) => { reportError('lock: remember password', e); });
+  }).then(() => { for (const l of remembered) l(actorId, password); })
+    .catch((e: unknown) => { reportError('lock: remember password', e); });
 }
 
 /**
@@ -356,6 +367,61 @@ export function checkPattern(actorId: string, dots: readonly number[]): Promise<
   });
 }
 
+/**
+ * Backups (docs/backups.md, decision 168 as amended): does this password open the password
+ * wrap of the person signed in here? Checked offline, so a mistyped password is caught before
+ * the phone writes a backup nobody can open. `none`: they have no password here (they joined by
+ * a code, or use a pattern), and set one first (`setPasswordHere`). Wrong guesses count with
+ * Sign In's, since it is the same password.
+ */
+export function checkPassword(actorId: string, password: string): Promise<Checked> {
+  if (!LOCKS_ON_SIGN_OUT) return Promise.resolve({ kind: 'none' });
+  return serial(async (): Promise<Checked> => {
+    const key = await secureStorage.getItem(keyFor(actorId));
+    // Found by whose it is, as lockWays finds it: lockFor finds a password lock by the address typed beside it at Sign In.
+    const lock = (await readLocks()).find((l) => l.actorId === actorId && l.wraps.some((w) => w.kind === 'password'));
+    if (!key || !lock) return { kind: 'none' };
+    const misses = parseMisses(await AsyncStorage.getItem(missesFor(actorId)));
+    const ms = waitLeft(misses, Date.now());
+    if (ms > 0) return { kind: 'wait', ms };
+    if (!password || await openWrap(lock, 'password', password) !== key) {
+      await AsyncStorage.setItem(missesFor(actorId), JSON.stringify(afterMiss(misses, Date.now())));
+      return { kind: 'wrong' };
+    }
+    await AsyncStorage.removeItem(missesFor(actorId));
+    return { kind: 'ok' };
+  });
+}
+
+const pendingFor = (actorId: string) => `backup-password-pending:${actorId}`;
+
+/**
+ * Someone with no password here sets one for their backups, offline too (decision 168 as
+ * amended): it becomes their password wrap at once, so it signs them back in here and opens
+ * their backups. `forAccount`: their account has no password either (a looked-after account),
+ * so it waits in the Keychain or Keystore, device-only, until they are next online, when
+ * `settlePendingPassword` makes it their account password. An account that has one keeps it:
+ * they type that one here, and nothing waits.
+ */
+export async function setPasswordHere(actorId: string, address: string, password: string, forAccount: boolean): Promise<Checked> {
+  if (!LOCKS_ON_SIGN_OUT) return { kind: 'none' };
+  await rememberPassword(actorId, address, password);
+  if (forAccount) await inTurn(() => secureStorage.setItem(pendingFor(actorId), password));
+  return checkPassword(actorId, password);
+}
+
+/** A password set here that waits to become the account's; null when none waits. */
+export function pendingPassword(actorId: string): Promise<string | null> {
+  if (!LOCKS_ON_SIGN_OUT) return Promise.resolve(null);
+  return inTurn(() => secureStorage.getItem(pendingFor(actorId)));
+}
+
+/** It became the account's password, or the account has one now: nothing waits. */
+export function dropPendingPassword(actorId: string): Promise<void> {
+  if (!LOCKS_ON_SIGN_OUT) return Promise.resolve();
+  return inTurn(() => secureStorage.removeItem(pendingFor(actorId)));
+}
+
 const unlocked = new Set<(session: Session) => void>();
 /** App hears here who signed back in from a lock: supabase-js has no event for a session put back by hand. */
 export function onUnlocked(listener: (session: Session) => void): () => void {
@@ -410,6 +476,7 @@ export function forgetLock(actorId: string): Promise<void> {
     await secureStorage.removeItem(sessionFor(actorId));
     await secureStorage.removeItem(findKeysSealedFor(actorId));
     await secureStorage.removeItem(findKeysKey(actorId));
+    await secureStorage.removeItem(pendingFor(actorId));
     await AsyncStorage.removeItem(missesFor(actorId));
     await writeLocks((await readLocks()).filter((l) => l.actorId !== actorId));
   });

@@ -7,6 +7,7 @@ import { handleHelpAudio } from './helpAudio';
 import { handleTutorialVideo } from './tutorialVideos';
 import { FIXES_PATH, handleTutorialPicture, handleTutorialReview, PICTURE_PATH, PICTURES_PATH, REVIEW_PATH, type ReviewDeps } from './tutorialReview';
 import { handleOrgExports, type ExportDeps } from './orgExports';
+import { handleBackups, isBackupPath, type BackupDeps } from './backups';
 import { handleDbl, type DblDoorDeps } from './dbl';
 import { FILMED_PATH, handleTutorialFilmed, type FilmedDeps } from './tutorialFilmed';
 import { handleUserIssues, USER_ISSUES_PATH, type UserIssuesDeps } from './userIssues';
@@ -14,6 +15,7 @@ import { CARD_QUESTIONS_PATH, handleCardQuestions, type CardQuestionsDeps } from
 import { handleMergeChecks, MERGE_CHECKS_PATH, type MergeChecksDeps } from './mergeChecks';
 import { handleTimingJobs, TIMING_JOBS_PATH, type TimingJobsDeps } from './timingJobs';
 import { CLAUDE_SESSIONS_PATH, handleClaudeSessions, type ClaudeSessionsDeps } from './claudeSessions';
+import { CONTACT_EMAILS_PATH, handleContactEmails, type ContactEmailsDeps } from './contactEmails';
 import { handleTimingReview, TIMING_REVIEW_PATH, type TimingReviewDeps } from './timingReview';
 import { handleLanguoids, type LanguoidDeps } from './languoids';
 import { handleAgentApi, type AgentDeps } from './agent/http';
@@ -52,6 +54,8 @@ export interface ApiDeps {
   tutorialFilmed?: FilmedDeps;
   /** The organization export's door (`/api/orgs/:org/exports`, `/api/org-exports/`, orgExports.ts, decisions.md 206); without it those routes answer 503. */
   orgExports?: ExportDeps;
+  /** Backups uploaded through the web app (`/api/backups`, `/api/backup-files/`, backups.ts); without it those routes answer 503. */
+  backups?: BackupDeps;
   /** The Digital Bible Library door (`/api/orgs/:org/dbl/`, dbl.ts): an organization's key and the Bibles it opens; without it those routes answer 503. */
   dbl?: DblDoorDeps;
   /** The watch for user issues (`/api/user-issues`, userIssues.ts); without it that route answers 503. */
@@ -64,6 +68,8 @@ export interface ApiDeps {
   timingJobs?: TimingJobsDeps;
   /** The tokens of each Claude session of the agents (`/api/claude-sessions`, claudeSessions.ts); without it that route answers 503. */
   claudeSessions?: ClaudeSessionsDeps;
+  /** The emails sent to contact@langquest.org, for the ops dashboard (`/api/contact-emails`, contactEmails.ts); without it that route answers 503. */
+  contactEmails?: ContactEmailsDeps;
   /** The samples of that batch run, for a Global Viewer to check by ear (`/api/timing-review`, timingReview.ts); without it, or without `globalViewerOn`, that route answers 503. */
   timingReview?: TimingReviewDeps['rpc'];
   /** Nearby sync's certificates and attestations (`/api/nearby/*`, nearby.ts); without it those routes answer 503. */
@@ -100,7 +106,7 @@ function withCors(request: Request, res: Response): Response {
   if (!origin || !LOCAL_ORIGIN.test(origin)) return res;
   const headers = new Headers(res.headers);
   headers.set('access-control-allow-origin', origin);
-  headers.set('access-control-allow-headers', 'authorization, if-none-match, content-type, range');
+  headers.set('access-control-allow-headers', 'authorization, if-none-match, content-type, range, x-backup-size');
   headers.set('access-control-expose-headers', 'etag, x-as-of, content-range, accept-ranges, content-length');
   headers.set('vary', 'origin');
   return new Response(res.body, { status: res.status, headers });
@@ -143,6 +149,7 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
     return deps.timingReview && gv ? handleTimingReview(request, { profileOf: deps.profileOf, globalViewerOn: gv, rpc: deps.timingReview }) : json(503, { error: 'The timing samples are not set up here.' });
   }
   if (url.pathname === TIMING_JOBS_PATH) return deps.timingJobs ? handleTimingJobs(request, deps.timingJobs) : json(503, { error: 'The timing job queue is not set up here.' });
+  if (url.pathname === CONTACT_EMAILS_PATH) return deps.contactEmails ? handleContactEmails(request, deps.contactEmails) : json(503, { error: 'The contact mailbox is not set up here.' });
   if (url.pathname === CLAUDE_SESSIONS_PATH) return deps.claudeSessions ? handleClaudeSessions(request, deps.claudeSessions) : json(503, { error: 'The Claude sessions record is not set up here.' });
   if (url.pathname === MERGE_CHECKS_PATH) return deps.mergeChecks ? handleMergeChecks(request, deps.mergeChecks) : json(503, { error: 'The after-merge check is not set up here.' });
   if (url.pathname === CARD_QUESTIONS_PATH) return deps.cardQuestions ? handleCardQuestions(request, deps.cardQuestions) : json(503, { error: 'Questions from the ops dashboard are not set up here.' });
@@ -156,6 +163,7 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   if (/^\/api\/orgs\/[^/]+\/dbl\//.test(url.pathname)) {
     return deps.dbl ? handleDbl(request, deps.dbl) : json(503, { error: 'The Digital Bible Library is not set up here.' });
   }
+  if (isBackupPath(url.pathname)) return deps.backups ? handleBackups(request, deps.backups) : json(503, { error: 'Backups are not set up here.' });
   if (/^\/api\/orgs\/[^/]+\/exports(\/|$)/.test(url.pathname) || url.pathname.startsWith('/api/org-exports/')) {
     return deps.orgExports ? handleOrgExports(request, deps.orgExports) : json(503, { error: 'Exports are not set up here.' });
   }

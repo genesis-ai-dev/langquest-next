@@ -210,6 +210,15 @@ for (const who of ['ADMIN', 'LADMIN'] as const) {
     await field(p, 'Its name').fill('Bravo');
     await expectOnScreen(p, 'That name is taken here', 'Bravo (BRA) already has this name. Two languages with one name are hard to tell apart.');
     await expect(button(p, 'Save the name')).toBeEnabled();
+    // A phone's keyboard makes the sheet this small: the warning's title stays in sight above the button, with the field above it (sheetProblems.test.ts).
+    const size = p.viewportSize();
+    if (size) {
+      await p.setViewportSize({ width: size.width, height: 360 });
+      await expect(text(p, 'That name is taken here')).toBeInViewport({ ratio: 1 });
+      await expect(button(p, 'Save the name')).toBeInViewport({ ratio: 1 });
+      await expect(field(p, 'Its name')).toBeInViewport({ ratio: 0.5 });
+      await p.setViewportSize(size);
+    }
     await field(p, 'Its name').fill('Alpha Renamed');
     await button(p, 'Save the name').click();
     await expectToast(p, 'Renamed to Alpha Renamed.');
