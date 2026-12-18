@@ -13,8 +13,17 @@ to the background, the folder is brought up to date: pieces are sealed one by
 one and named by their id, so an update writes only what is new and a new
 index, and removes what the server has confirmed (`updateBackupFolder`,
 `packages/sync/src/backupWrite.ts`). If the folder is gone or full, the fold's
-line says so, in amber, with no toast. An iPhone saves only by hand, since
-iOS gives an app no lasting access to a folder outside it.
+line says so, in amber, with no toast.
+
+An iPhone saves only by hand, because it has no card slot. The only folders
+always there are on the phone itself, lost with it, or in a cloud drive,
+which needs a connection and puts the work in someone's own account. A USB
+stick would rarely be plugged in when an update came. Keeping a folder would
+also take a native module of our own: iOS can reopen a picked folder with a
+bookmark, but Expo's picker keeps access only until the app closes
+(`expo-file-system`, `ios/FilePickingUtils.swift`). And iOS gives an app
+seconds, not minutes, after it leaves the screen, too little for a first save
+with recordings.
 
 On a disguised phone the files are named plainly (`backup-20261217.bin`),
 and the folder stays off unless the person turns it on, as everywhere.
