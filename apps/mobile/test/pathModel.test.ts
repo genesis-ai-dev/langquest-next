@@ -43,12 +43,11 @@ function language() {
 const shape = (steps: ReturnType<typeof pathSteps>) => steps.map((s) => `${s.kind}:${s.state}`);
 
 describe('the passage path (decision 71)', () => {
-  it('before anything is recorded: Record is lit, Publish waits, and the team waits for the version', () => {
+  it('before anything is recorded: Record is lit and the team waits for the version', () => {
     const l = language();
     const steps = pathSteps(l.input('akol'));
-    expect(shape(steps)).toEqual(['record:current', 'publish:todo']);
+    expect(shape(steps)).toEqual(['record:current']);
     // No words say what comes next: the numbers on the path do (Caleb Koster, 2026-12-18).
-    expect(steps[1]!.sub).toBe('');
     // One row per check, each by its one name (decision 91); the second of a step happens at the same time.
     const team = teamSteps(l.input('akol'));
     expect(team.map((t) => `${t.name}|${t.status}`)).toEqual([
@@ -56,11 +55,11 @@ describe('the passage path (decision 71)', () => {
       'Consultant check|', 'Review Dinka to English back translation|', 'Final approval|'
     ]);
     expect(team[1]!.together).toBe(true);
-    // The numbers go on from Record and Done; a step's checks share one, and the back translation's review
+    // The numbers go on from Record; a step's checks share one, and the back translation's review
     // shares the consultant check's, the step it is done in.
     expect(teamRuns(team, steps.length).map((run) => `${run.n}: ${run.rows.map((r) => r.name).join(' + ')}`)).toEqual([
-      '3: Peer check + Record Dinka to English back translation', '4: Community check',
-      '5: Consultant check + Review Dinka to English back translation', '6: Final approval'
+      '2: Peer check + Record Dinka to English back translation', '3: Community check',
+      '4: Consultant check + Review Dinka to English back translation', '5: Final approval'
     ]);
     // Back translation is two rows, record it and review it, each named by its two languages, and neither is a
     // peer review (LAN-234; Caleb Koster, 2026-12-07).
@@ -76,19 +75,19 @@ describe('the passage path (decision 71)', () => {
     const l = language();
     const study = { name: 'FIA guide', total: 6, done: 2 };
     let steps = pathSteps(l.input('akol', { study }));
-    expect(shape(steps)).toEqual(['study:current', 'record:todo', 'publish:todo']);
+    expect(shape(steps)).toEqual(['study:current', 'record:todo']);
     expect(steps[0]!.sub).toBe('FIA guide · 2 of 6 steps');
     steps = pathSteps(l.input('akol', { study: { ...study, done: 6 } }));
-    expect(shape(steps)).toEqual(['study:done', 'record:current', 'publish:todo']);
+    expect(shape(steps)).toEqual(['study:done', 'record:current']);
     expect(steps[0]!.sub).toBe('FIA guide · done');
     l.record('akol', 'h1');
     // Recorded without finishing the study: the study was advice, so it is passed, not lit.
-    expect(shape(pathSteps(l.input('akol', { study })))).toEqual(['study:passed', 'record:done', 'publish:done']);
+    expect(shape(pathSteps(l.input('akol', { study })))).toEqual(['study:passed', 'record:done']);
   });
 
   it('a guide with no steps adds nothing', () => {
     const l = language();
-    expect(shape(pathSteps(l.input('akol', { study: { name: 'Notes', total: 0, done: 0 } })))).toEqual(['record:current', 'publish:todo']);
+    expect(shape(pathSteps(l.input('akol', { study: { name: 'Notes', total: 0, done: 0 } })))).toEqual(['record:current']);
   });
 
   it('who asked goes on the Record step, without a due date an older request carries', () => {
@@ -98,21 +97,21 @@ describe('the passage path (decision 71)', () => {
     expect(steps[0]!.sub.startsWith('Mary asked you.')).toBe(true);
   });
 
-  it('after publishing, Record says the version and its length; Publish says when and who was asked', () => {
+  it('after publishing, Record says the version, when it was published and who was asked', () => {
     const l = language();
     l.record('akol', 'h1');
     l.run('akol', (c) => c.ask({ commandId: 'a2', unitId: 'luk15', what: 'review', kindId: 'peer', profileId: 'ayen' }));
     const steps = pathSteps(l.input('akol', { latestSeconds: 84 }));
-    expect(shape(steps)).toEqual(['record:done', 'publish:done']);
-    expect(steps[0]!.sub).toBe('Version 1 · 1:24');
+    expect(shape(steps)).toEqual(['record:done']);
+    // Done is the button in the recording, not a step: Record says what it made.
+    expect(steps[0]!.sub).toBe('Version 1 · Published Tuesday · asked Ayen');
     // The verses it holds join the line only when its parts have some; none is never a gap to fill.
-    expect(pathSteps(l.input('akol', { latestSeconds: 84, latestVerses: 'Verses 1–4' }))[0]!.sub).toBe('Version 1 · Verses 1–4 · 1:24');
-    expect(pathSteps(l.input('akol', { latestSeconds: 84, latestVerses: null }))[0]!.sub).toBe('Version 1 · 1:24');
-    expect(steps[1]!.sub).toBe('Published Tuesday · asked Ayen');
+    expect(pathSteps(l.input('akol', { latestVerses: 'Verses 1–4' }))[0]!.sub).toBe('Version 1 · Verses 1–4 · Published Tuesday · asked Ayen');
+    expect(pathSteps(l.input('akol', { latestVerses: null }))[0]!.sub).toBe('Version 1 · Published Tuesday · asked Ayen');
     expect(teamSteps(l.input('akol'))[0]).toMatchObject({ state: 'waiting', status: 'asked Ayen' });
     // Whoever was asked is "you" in the middle of the line, never "You".
     const name = (id: string, lower = false) => (id !== 'ayen' ? id : lower ? 'you' : 'You');
-    expect(pathSteps(l.input('ayen', { name }))[1]!.sub).toBe('Published Tuesday · asked you');
+    expect(pathSteps(l.input('ayen', { name }))[0]!.sub).toBe('Version 1 · Published Tuesday · asked you');
     expect(teamSteps(l.input('ayen', { name }))[0]).toMatchObject({ status: 'asked you' });
   });
 
@@ -122,16 +121,16 @@ describe('the passage path (decision 71)', () => {
     const takeId = derivePassage(l.state(), 'luk15').latest!.takeId;
     l.run('ayen', (c) => c.recordReview({ commandId: 'r1', takeIds: [takeId], kindId: 'peer', outcome: 'needs_changes', via: 'app', comment: 'Verse 4 is hard to follow.' }));
     const steps = pathSteps(l.input('akol'));
-    expect(shape(steps)).toEqual(['record:done', 'publish:done', 'feedback:current', 'fix:todo']);
-    expect(steps[2]!.sub).toBe('Peer check · needs changes');
-    expect(steps[2]!.review?.comment).toBe('Verse 4 is hard to follow.');
+    expect(shape(steps)).toEqual(['record:done', 'feedback:current', 'fix:todo']);
+    expect(steps[1]!.sub).toBe('Peer check · needs changes');
+    expect(steps[1]!.review?.comment).toBe('Verse 4 is hard to follow.');
     expect(teamSteps(l.input('akol'))[0]).toMatchObject({ state: 'attention', status: 'needs changes' });
     // Only the version's author answers it: a reviewer's path stays the recording's own.
-    expect(shape(pathSteps(l.input('ayen')))).toEqual(['record:done', 'publish:done']);
+    expect(shape(pathSteps(l.input('ayen')))).toEqual(['record:done']);
     // A new version answers it: the path is the recording's again.
     l.record('akol', 'h2', 'Said verse 4 more simply.');
-    expect(shape(pathSteps(l.input('akol')))).toEqual(['record:done', 'publish:done']);
-    expect(pathSteps(l.input('akol'))[0]!.sub).toBe('Version 2');
+    expect(shape(pathSteps(l.input('akol')))).toEqual(['record:done']);
+    expect(pathSteps(l.input('akol'))[0]!.sub).toBe('Version 2 · Published Tuesday');
   });
 
   it('a check that passed says so, and the next one says nothing of its place', () => {
@@ -172,7 +171,7 @@ describe('the passage path (decision 71)', () => {
   it('says "Published just now", not "Published Just now"', () => {
     const l = language();
     l.record('akol', 'h1');
-    expect(pathSteps(l.input('akol', { when: () => 'Just now' }))[1]!.sub).toBe('Published just now');
-    expect(pathSteps(l.input('akol'))[1]!.sub).toBe('Published Tuesday');
+    expect(pathSteps(l.input('akol', { when: () => 'Just now' }))[0]!.sub).toBe('Version 1 · Published just now');
+    expect(pathSteps(l.input('akol'))[0]!.sub).toBe('Version 1 · Published Tuesday');
   });
 });

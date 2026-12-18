@@ -161,7 +161,7 @@ export function escape(s: string): string {
 const TEAM_KIND: Record<string, string> = { 'Peer check': 'peer', 'Back translation': 'bt', 'Community check': 'community', 'Consultant check': 'consultant', 'Final approval': 'final' };
 
 /** The path step each title stands for (`path-step-<kind>`). */
-const STEP_KIND: Record<string, string> = { Study: 'study', Record: 'record', Done: 'publish', 'Hear the feedback': 'feedback', 'Fix it, or keep it and say why': 'fix' };
+const STEP_KIND: Record<string, string> = { Study: 'study', Record: 'record', 'Hear the feedback': 'feedback', 'Fix it, or keep it and say why': 'fix' };
 
 /** A team row on the path, by its check's name (spoken "{n}. {name}, {status}", or "{n}. {name}" while nothing is happening). */
 export function teamRow(page: Page, name: string): Locator {
@@ -194,7 +194,7 @@ export function stepsApart(rows: string[]): number[] {
 /** The words that said the order before the path showed it with numbers: none of them is on screen now. */
 export const ORDER_WORDS = /Then the team|Then ask for the|once you're done|after the (peer|community|consultant) check|after it is made/;
 
-/** A path step ("2. Done", "1. Record. Version 1 …"), by its title; its spoken name holds its sub when it has one. */
+/** A path step ("1. Record. Version 1 …", "3. Fix it, or keep it and say why"), by its title; its spoken name holds its sub when it has one. */
 export function pathStep(page: Page, title: string): Locator {
   const kind = STEP_KIND[title];
   if (kind) return visible(page.getByTestId(`path-step-${kind}`)).first();

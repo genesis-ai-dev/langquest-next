@@ -71,7 +71,9 @@ test('PASS-003 TRANS P-SUBMITTED: Version 1, Peer check asked of REV @p0', async
   // The worked study comes first, passed ("–"): recording has started.
   await expect(pathStep(page, 'Study')).toHaveAttribute('aria-label', /^1\. Study\. .+ guide · 0 of \d+ steps$/, { timeout: 30_000 });
   // Version 1 plays on the passage itself, under Record (LAN-128).
-  expect(await screenText(page)).toMatch(/Record Version 1 · \d+:\d\d Version 1 \d+:\d\d \d+:\d\d 10 Done Published .+ · asked Rita Reviewer/);
+  // Done is the button in the recording, not a step: Record says when it was published and who was asked.
+  expect(await screenText(page)).toMatch(/Record Version 1 · Published .+ · asked Rita Reviewer Version 1 \d+:\d\d \d+:\d\d/);
+  await expect(pathStep(page, 'Done')).toHaveCount(0);
   const rows = await teamRowsNumbered(page);
   expect(unnumbered(rows)).toEqual([`Peer check, asked ${rev}`, 'Record Alpha to English back translation', 'Community check', 'Consultant check', 'Final approval']);
   expect(stepsApart(rows)).toEqual([0, 0, 1, 2, 3]);
@@ -100,10 +102,10 @@ test('PASS-004 TRANS P-NEEDS: feedback waiting for TRANS @p0', async ({ browser 
   const rev = nameOf('REV');
   const page = await recordAs(browser, world(), 'TRANS', 'P-NEEDS');
   const hear = (await pathStep(page, 'Hear the feedback').getAttribute('aria-label')) ?? '';
-  expect(hear).toMatch(/^3\. Hear the feedback\. Peer check · needs changes$/);
+  expect(hear).toMatch(/^2\. Hear the feedback\. Peer check · needs changes$/);
   // The note's length shows only when the app knows it (a voice note's length is not in the log).
   expect(await screenText(page)).toMatch(new RegExp(`${rev}( · 0:0\\d)? “Verse 18 is too fast”`));
-  expect(await pathStep(page, 'Fix it, or keep it and say why').getAttribute('aria-label')).toBe('4. Fix it, or keep it and say why');
+  expect(await pathStep(page, 'Fix it, or keep it and say why').getAttribute('aria-label')).toBe('3. Fix it, or keep it and say why');
   expect((await teamRows(page))[0]).toBe('Peer check, needs changes');
   expect(await mainButton(page)).toBe('Hear the feedback');
   await byId(page, 'primary-action').click();
@@ -159,9 +161,6 @@ test('PASS-009 VIEW The viewer\'s record is read-only', async ({ browser }) => {
   await pathStep(page, 'Record').click();
   await expect(header(page)).toHaveText('Version 1');
   await back(page).click();
-  await pathStep(page, 'Done').click();
-  await expect(header(page)).toHaveText('Version 1');
-  await back(page).click();
   await somethingElse(page);
   await expect(button(page, 'What helps here')).toBeVisible();
   expect(await shows(page, 'Add a note')).toBe(false);
@@ -186,7 +185,7 @@ test('PASS-010 TRANS Steps, the team\'s checks, and what each tap opens', async 
   await expect(teamRow(page, 'Peer check')).toHaveCount(0);
   await back(page).click();
   await expect(header(page)).toHaveText(L);
-  for (const step of ['Record', 'Done']) {
+  for (const step of ['Record']) {
     await pathStep(page, step).click();
     await expect(header(page), step).toHaveText('Version 1');
     await back(page).click();
@@ -196,7 +195,7 @@ test('PASS-010 TRANS Steps, the team\'s checks, and what each tap opens', async 
   // The step's own name; an ordinary step is just its checks, with no sub (decision 91).
   expect(await sheetText(page)).toMatch(/^Peer check and back translation Peer check /);
   await closeSheet(page);
-  // P-NEW: Record opens the workspace; Done, with nothing recorded, does nothing.
+  // P-NEW: Record opens the workspace; Done is the button in the recording, not a step.
   const n = await recordAs(browser, world(), 'TRANS', 'P-NEW');
   await expect(pathStep(n, 'Done')).toHaveCount(0);
   await pathStep(n, 'Record').click();

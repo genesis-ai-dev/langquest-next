@@ -1,7 +1,8 @@
 // The passage path (decision 71, demo ADR-033): the recording's own steps,
 // numbered top to bottom, then the team's checks. Built from what is
 // attached and what the record says, never a fixed sequence: Study only
-// when a study guide with steps is attached, then Record and Publish; when
+// when a study guide with steps is attached, then Record, which Done in the
+// recording ends, so it has no step of its own (Caleb Koster, 2026-12-18); when
 // feedback comes back, Hear the feedback and Fix it join the path. The
 // language's flow follows on the same numbered line: a step's number says
 // its place, and checks that happen at the same time share one number, so
@@ -9,12 +10,12 @@
 import { isCompleteState, type FlowStepStatus, type KindDef, type PassageState, type ReviewView } from '@langquest-next/core';
 import { checkName } from '../flows/kindsModel';
 import { t } from '../i18n';
-import { formatClock, formatNumber } from '../i18n/format';
+import { formatNumber } from '../i18n/format';
 import { versionTitle } from './passageView';
 import { kindCleared } from './recordTextModel';
 import { made, makeLabel, reviewLabel } from '../checks/stepNames';
 
-export type PathStepKind = 'study' | 'record' | 'publish' | 'feedback' | 'fix';
+export type PathStepKind = 'study' | 'record' | 'feedback' | 'fix';
 /** done: finished; current: the lit step; todo: still to come; passed: left behind (a study nobody finished before recording). */
 type PathStepState = 'done' | 'current' | 'todo' | 'passed';
 
@@ -97,7 +98,6 @@ export function pathSteps(input: PathInput): PathStep[] {
   // Hear the feedback and Fix it are the steps of whoever answers it, the latest version's author
   // (core feedbackIsMine); everyone else reads that the passage waits on them.
   const answering = feedback.length > 0 && latest?.by === me;
-  const first = firstCheck(p);
 
   if (input.study && input.study.total > 0) {
     const finished = input.study.done >= input.study.total;
@@ -113,25 +113,15 @@ export function pathSteps(input: PathInput): PathStep[] {
   const askedLine = recordAsk ? whoAsked(recordAsk, input) : '';
   out.push({
     kind: 'record', title: t('passage.path.record'),
+    // Recorded and Done: the version, when it was published and whom it went to (the player under it says how long it is).
     sub: p.recorded && latest
-      ? [versionTitle(latest.n), input.latestVerses ?? '', input.latestSeconds ? formatClock(input.latestSeconds * 1000) : ''].filter(Boolean).join(' · ')
+      ? [versionTitle(latest.n), input.latestVerses ?? '', publishedLine(input.when(latest.hlc)), firstAskedLine(p, input)].filter(Boolean).join(' · ')
       : p.drafting
         ? (p.draftBy === me ? t('passage.path.yourParts') : t('passage.path.someParts'))
         : askedLine ? t('passage.path.recordHintAsked', { asked: askedLine }) : t('passage.path.recordHint'),
     state: p.recorded ? 'done' : 'todo'
   });
 
-  const asked = first ? first.step.kinds.find((k) => k.kindId === first.kindId)?.request : undefined;
-  out.push({
-    kind: 'publish', title: t('common.done'),
-    sub: p.recorded && latest
-      ? [
-        publishedLine(input.when(latest.hlc)),
-        asked ? t('passage.path.status.askedWho', { who: input.askedName?.(asked.kindId ?? '') ?? (asked.profileId ? input.name(asked.profileId, true) : asked.team?.name ?? t('passage.path.someoneInSentence')) }) : ''
-      ].filter(Boolean).join(' · ')
-      : '',
-    state: p.recorded ? 'done' : 'todo'
-  });
 
   if (answering) {
     const r = feedback[0]!;
@@ -143,6 +133,14 @@ export function pathSteps(input: PathInput): PathStep[] {
   const lit = out.find((s) => s.state !== 'done' && s.state !== 'passed');
   if (lit) lit.state = 'current';
   return out;
+}
+
+/** Whom the first check was asked of, after the version was done: "asked Mary". */
+function firstAskedLine(p: PassageState, input: PathInput): string {
+  const first = firstCheck(p);
+  const asked = first ? first.step.kinds.find((k) => k.kindId === first.kindId)?.request : undefined;
+  if (!asked) return '';
+  return t('passage.path.status.askedWho', { who: input.askedName?.(asked.kindId ?? '') ?? (asked.profileId ? input.name(asked.profileId, true) : asked.team?.name ?? t('passage.path.someoneInSentence')) });
 }
 
 /** "Published Tuesday", or "Published just now" (the time word is a sentence's start on its own). */

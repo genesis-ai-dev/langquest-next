@@ -80,8 +80,8 @@ test('PASS-011 Record opens the workspace, and the record updates after publishi
   await recordOnePart(page);
   await publishLater(page);
   await expect(header(page)).toHaveText(L);
-  expect(await pathStep(page, 'Record').getAttribute('aria-label')).toMatch(/^\d\. Record\. Version 1 · \d+:\d\d$/);
-  expect(await pathStep(page, 'Done').getAttribute('aria-label')).toMatch(/^\d\. Done\. Published (Just now|just now)$/);
+  // Done is the button in the recording, not a step: Record says when it was published (Caleb Koster, 2026-12-18).
+  expect(await pathStep(page, 'Record').getAttribute('aria-label')).toMatch(/^\d\. Record\. Version 1 · (.+ · )?Published (Just now|just now)$/);
   // My Work no longer asks TRANS to record it.
   expect(await myWork(page)).not.toContain(`${L} Record`);
 });

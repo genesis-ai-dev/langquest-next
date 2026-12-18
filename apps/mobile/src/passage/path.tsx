@@ -19,14 +19,14 @@ import type { Ctx } from '../shell/ctx';
 import { PeopleLine } from '../checks/parts';
 import { a11yState } from '../ui/a11yModel';
 
-const STEP_ICON: Record<PathStepKind, IconName> = { study: 'star', record: 'mic', publish: 'send', feedback: 'chat', fix: 'mic' };
+const STEP_ICON: Record<PathStepKind, IconName> = { study: 'star', record: 'mic', feedback: 'chat', fix: 'mic' };
 
 /** What each step does, as help mode says it. */
 function stepHelp(kind: PathStepKind): string {
   switch (kind) {
     case 'study': return t('passage.path.help.study');
-    case 'record': return t('passage.path.help.record');
-    case 'publish': return t('passage.path.help.publish');
+    // Record ends with Done in the recording, so its help says both.
+    case 'record': return t('passage.path.help.withMark', { help: t('passage.path.help.record'), mark: t('passage.path.help.publish') });
     case 'feedback': return t('passage.path.help.feedback');
     case 'fix': return t('passage.path.help.fix');
   }
@@ -216,7 +216,7 @@ export function PassagePath(props: {
   });
   return (
     <View>
-      {/* help-each: each step does something different (study, record, publish, feedback) */}
+      {/* help-each: each step does something different (study, record, feedback, fix) */}
       {steps.map((s, i) => <StepRow key={s.kind} step={s} n={i + 1} lines={lines(i)} onPress={props.onStep(s)} extra={props.extraFor(s)} />)}
       {runs.map(({ n, rows }, r) => {
         const together = rows.length > 1;

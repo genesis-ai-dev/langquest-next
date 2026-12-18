@@ -708,7 +708,7 @@ async function offered(page: Page): Promise<string> {
   await toTabs(page);
   await page.getByTestId('map-search').locator('visible=true').fill('').catch(() => undefined);
   await openByMap(page, 'P-CHECK');
-  await page.getByRole('button', { name: /^Consultant check, / }).locator('visible=true').first().click({ timeout: 5000 }).catch(() => undefined);
+  await page.getByRole('button', { name: /^\d+\. Consultant check(, |$)/ }).locator('visible=true').first().click({ timeout: 5000 }).catch(() => undefined);
   await sheetShown(page);
   parts.push(`CONS: ${await screen(page)}`);
   return parts.join('\n');

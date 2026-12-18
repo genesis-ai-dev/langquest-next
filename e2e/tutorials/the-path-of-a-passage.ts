@@ -148,9 +148,9 @@ export const thePathOfAPassage: Tutorial = {
     },
     {
       screen: 'passage_record',
-      // Done is a button only once the passage is recorded: until then its row, its number and name, stands for it.
-      part: (page) => [button(page, /^1\. Record/), page.getByTestId('path-row-publish').locator('visible=true').first()],
-      say: 'Her part has two steps: record, then done.'
+      // Done is the button in the recording, not a step of the path (Caleb Koster, 2026-12-18).
+      part: (page) => button(page, /^1\. Record/),
+      say: 'Her part is to record it, then tap Done.'
     },
     {
       screen: 'passage_record',
@@ -170,8 +170,8 @@ export const thePathOfAPassage: Tutorial = {
     open('Luke 15:11–32', 'This passage is recorded.'),
     {
       screen: 'passage_record',
-      // Done alone: lit with Record, the box's edge would cut the player's handle, which stands at the start.
-      part: (page) => button(page, /^2\. Done/),
+      // The whole Record row: it says Version 1, when it was published and who was asked, and its player.
+      part: (page) => page.getByTestId('path-row-record').locator('visible=true').first(),
       say: 'Grace finished her first version, and asked Ruth for the peer check. Now the team can hear it.'
     },
     {

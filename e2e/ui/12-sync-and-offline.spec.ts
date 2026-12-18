@@ -201,7 +201,7 @@ test('SYNC-010 A reviewer reviews offline @p0', async ({ page, context, browser 
   await button(page, 'Next: decide').click();
   await button(page, 'Looks good').click();
   await expect(page.getByTestId('toast').locator('visible=true')).toContainText(/^Looks good\. .+ gets it when this device is connected\./);
-  await expect(button(page, /^Peer check, looks good/)).toBeVisible();
+  await expect(button(page, /^\d+\. Peer check, looks good/)).toBeVisible();
   await setOffline(context, false);
   await expectSent(page, w);
   await expectNothingRefused(page, w);
@@ -216,7 +216,7 @@ test('SYNC-010 A reviewer reviews offline @p0', async ({ page, context, browser 
   expect(inbox).toMatch(new RegExp(`^Inbox UNREAD \\(\\d+\\) Rita( Reviewer)? did the Peer (Review|check) you asked for ${w.passages['P-SUBMITTED'].label}`, 'i'));
   expect(inbox).toMatch(new RegExp(`Peer (Review|check): looks good Rita Reviewer approved ${w.passages['P-SUBMITTED'].label}`, 'i'));
   await openRecord(trans.page, w, 'P-SUBMITTED');
-  await expect(button(trans.page, /^Peer check, looks good/)).toBeVisible();
+  await expect(button(trans.page, /^\d+\. Peer check, looks good/)).toBeVisible();
   await trans.context.close();
 });
 

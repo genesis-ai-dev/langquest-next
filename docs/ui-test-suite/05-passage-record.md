@@ -93,7 +93,8 @@ Expected:
   - TRANS: "{COORD} asked you. Tell it in your language."
   - COORD: "You asked {TRANS}. Tell it…"
   - Everyone else: "{COORD} asked {TRANS}. Tell it…"
-- Then "Done", with no sub.
+- There is no "Done" step: Done is the button in the recording (Caleb Koster,
+  2026-12-18).
 - The team's checks go on down the line, one card per check (decision 91),
   each with its number, state tile, name and people, and no status: "Peer
   check" and "Back translation" sit in one border with one number, then "Community
@@ -147,10 +148,10 @@ Expected:
 - When FIA's study guide for this passage is offered, "Study" shows first,
   as passed ("–"), with the sub "{pattern} guide · {done} of {n} steps". It
   is passed because recording has started.
-- "Record" is done, with the sub "Version 1 · {m:ss}", and Version 1's
-  player under it (LAN-128). The "Done" step is
-  done too, with the sub "Published {when} · asked {REV}" ("Published just
-  now" when it is new; it read "Published Just now", REC-012).
+- "Record" is done, with the sub "Version 1 · Published {when} · asked {REV}"
+  ("Published just now" when it is new; it read "Published Just now",
+  REC-012), and Version 1's player, with its length, under it (LAN-128).
+  There is no "Done" step.
 - The team's checks: "Peer check" reads "asked {REV}"; "Back translation"
   sits in its border and reads nothing; "Community check" and "Consultant
   check" (a lock) read nothing, each one number more.
@@ -171,12 +172,11 @@ Steps:
 2. Read the path, any amber line, and the footer.
 
 Expected:
-- TRANS's path adds two steps after "Done":
+- TRANS's path adds two steps after "Record":
   - "Hear the feedback" (lit), with the sub "Peer check · needs changes".
     Inside it are "{REV}" (with "· 0:05" when the voice note's length is
     known on this device) and the quote "Verse 18 is too fast".
-  - "Fix it, or keep it and say why", with the sub "Then it goes back to
-    the check".
+  - "Fix it, or keep it and say why", with no sub.
 - Everyone else sees no such steps. They see the amber line "Waiting on
   {TRANS} to answer the Peer check feedback.".
 - The "Peer check" card reads "needs changes" in amber.
@@ -282,8 +282,7 @@ Expected:
 - The "Record" step holds a player for the latest version ("Play Version 1"),
   so the passage is heard on the passage itself, without Record (LAN-128).
   Everyone who can see the passage has it, once a version is published.
-- "Record" and "Done", once ticked, open the version page. Steps not done
-  do nothing.
+- "Record", once ticked, opens the version page. Steps not done do nothing.
 - team check cards do nothing.
 - "Something else?" shows only the "What helps here" tile and the offline
   card. It has no "Add a note" tile and no "Say it instead" footer.
@@ -298,17 +297,15 @@ Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 Steps:
 1. Open P-SUBMITTED. Tap "Study" (when it shows, PASS-003).
 2. Go back and tap "Record" (done).
-3. Go back and tap the "Done" step (ticked).
-4. Go back and tap the "Peer check" card.
+3. Go back and tap the "Peer check" card.
 
 Expected:
 - "Study" opens the study (08 STUDY).
-- "Record" and "Done", once ticked, both open "Version 1" (PASS-064).
+- "Record", once ticked, opens "Version 1" (PASS-064). There is no "Done" step.
 - The card opens a sheet titled with the step's checks, "Peer check and back
   translation". An ordinary step has no sub: it is just its checks
   (decision 91).
-- On P-NEW, "Record" (not done) opens the workspace. "Done" (not done,
-  with no draft) does nothing.
+- On P-NEW, "Record" (not done) opens the workspace.
 - On P-NEEDS, "Hear the feedback" and "Fix it, or keep it and say why" both
   open the review page.
 
@@ -327,8 +324,7 @@ Expected:
 - "Done, don't ask anyone" publishes Version 1 and asks nobody: the toast reads
   "Version 1 published.", and the app returns to the record's path. There
   is no "Version 1 published" page (decision 127).
-- The path's "Record" is done ("Version 1 · {m:ss}"), and so is "Done"
-  ("Published just now").
+- The path's "Record" is done ("Version 1 · Published just now").
 - My Work no longer lists Luke 13:10-17 for TRANS. COORD's "Waiting on
   others" drops by one.
 

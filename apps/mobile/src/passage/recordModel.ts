@@ -386,10 +386,9 @@ export function mainMove(m: RecordMain): RecordMove {
 export function stepMove(st: PathStep, o: { p: PassageState; can: RecordCan; earlier: boolean; feedbackReview: ReviewView | undefined }): RecordMove | undefined {
   const { p, can } = o;
   const doneVersion = (): RecordMove | undefined => (st.state === 'done' && p.latest ? goTo('version_detail', { takeId: p.latest.takeId }) : undefined);
-  if (o.earlier) return st.kind === 'record' || st.kind === 'publish' ? doneVersion() : undefined;
+  if (o.earlier) return st.kind === 'record' ? doneVersion() : undefined;
   if (st.kind === 'study') return goTo('study_guide');
   if (st.kind === 'record') return doneVersion() ?? (can.record ? { id: 'recordOrPick' } : undefined);
-  if (st.kind === 'publish') return doneVersion() ?? (can.record && p.drafting ? { id: 'recordOrPick' } : undefined);
   if ((st.kind === 'feedback' || st.kind === 'fix') && o.feedbackReview) return goTo('review_detail', { reviewId: o.feedbackReview.id });
   return undefined;
 }
