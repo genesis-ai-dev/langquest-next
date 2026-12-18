@@ -1,0 +1,117 @@
+import { t } from '../i18n';
+import { formatAgo, formatBytes, formatNumber } from '../i18n/format';
+
+/**
+ * Backups' words and names (docs/backups.md): which organizations a backup holds, a file's
+ * name, the Backup fold's line and what a backup holds in plain words. Pure.
+ */
+
+export type BackupOutcome =
+  | 'ok' | 'nothing' | 'wrong-password' | 'no-key' | 'not-a-backup' | 'newer' | 'unfinished' | 'damaged' | 'someone-else' | 'no-room' | 'gone' | 'other-backup' | 'cancelled' | 'failed';
+
+export interface BackupHolds { recordings: number; changes: number; people: number; bytes: number }
+
+/** The last backup this phone saved for this person: when, where, and what it held. Kept in the event store's meta. */
+export interface BackupRecord extends BackupHolds {
+  at: number;
+  where: 'file' | 'folder';
+  parts: number;
+  /** When the kept folder last could not be written (the card out, or full); absent once it is written again. */
+  folderGone?: number;
+}
+
+export type BackupSaved = { outcome: 'ok'; parts: number; names: string[] } & BackupHolds | { outcome: Exclude<BackupOutcome, 'ok'> };
+
+/** What a picked backup holds, before it is restored. */
+export interface BackupLook extends BackupHolds {
+  savedBy: string;
+  savedAt: number;
+  have: number[];
+  missing: number[];
+  knownTotal: number | null;
+  orgIds: string[];
+}
+
+export interface BackupRestoreCounts {
+  own: number; teammates: number; rejected: number; already: number; waiting: number; refused: number;
+  files: number; filesAlready: number; damaged: { events: number; files: number };
+  streams: { orgId: string; streamId: string }[];
+}
+
+/** `notHere`: languages in the backup this phone has never downloaded; their work shows once they are. */
+export type BackupRestored = { outcome: 'ok'; report: BackupRestoreCounts; notHere: number } | { outcome: Exclude<BackupOutcome, 'ok'> };
+
+export interface SaveAsk {
+  actorId: string;
+  /** The organizations whose work it holds: the person's own where backups are on. */
+  orgIds: readonly string[];
+  password: string;
+  /** Name the file plainly, saying nothing of the app (a phone that wears a cover, decisions.md 171). */
+  plainNames: boolean;
+  now: number;
+  /** Signs what is still unsigned, where Share nearby can sign. */
+  signFirst?: () => Promise<unknown>;
+  /** Recordings the server has not confirmed though their changes went up (the open language's upload list). */
+  moreFiles?: () => Promise<{ hash: string; format?: string; orgId: string; streamId: string }[]>;
+  progress?: (done: number, total: number) => void;
+}
+
+/** The organizations a backup holds: this person's, where staff turned backups on. */
+export function backupOrgs(features: Record<string, readonly string[]> | null): string[] {
+  return features ? Object.entries(features).filter(([, f]) => f.includes('backup')).map(([org]) => org).sort() : [];
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * A backup file's name. Plain, it says nothing of LangQuest (`backup-20261217.bin`), for a phone
+ * that wears a cover; otherwise it says what it is and when (`langquest-backup-2026-12-17-1430.lqb`). Parts after the
+ * first say which they are, since a file over 2 GB is split.
+ */
+export function backupFileName(at: Date, plain: boolean, part: number): string {
+  const day = `${at.getFullYear()}${plain ? '' : '-'}${pad(at.getMonth() + 1)}${plain ? '' : '-'}${pad(at.getDate())}`;
+  const suffix = part > 1 ? `-part${part}` : '';
+  return plain ? `backup-${day}${suffix}.bin` : `langquest-backup-${day}-${pad(at.getHours())}${pad(at.getMinutes())}${suffix}.lqb`;
+}
+
+/** "12 recordings and 340 changes, from 3 people · 410 MB". */
+export function holdsLine(h: BackupHolds): string {
+  const what = h.recordings > 0
+    ? t('backup.holds.both', { recordings: t('backup.holds.recordings', { count: h.recordings }), changes: t('backup.holds.changes', { count: h.changes }) })
+    : t('backup.holds.changes', { count: h.changes });
+  const who = h.people > 1 ? t('backup.holds.people', { what, count: h.people }) : what;
+  return t('backup.holds.size', { what: who, size: formatBytes(h.bytes) });
+}
+
+/** The fold's line: when the last backup was saved, and whether the kept folder is in trouble. */
+export function backupLine(record: BackupRecord | null, folderOn: boolean, now: number): { line: string; tone: 'amber' | null } {
+  if (folderOn && record?.folderGone) return { line: t('backup.line.folderGone'), tone: 'amber' };
+  if (!record || record.at === 0) return { line: t('backup.line.never'), tone: null };
+  return { line: folderOn ? t('backup.line.folder', { ago: formatAgo(record.at, now) }) : t('backup.line.saved', { ago: formatAgo(record.at, now) }), tone: null };
+}
+
+/** Why a save, a folder update or a restore did not go through, in words. */
+export function outcomeLine(o: Exclude<BackupOutcome, 'ok'>): string {
+  return t(`backup.outcome.${o}`);
+}
+
+/** A restore's result, in a few lines. */
+export function restoredLines(r: BackupRestoreCounts, notHere: number): string[] {
+  const lines = [t('backup.restored.own', { count: r.own }), t('backup.restored.teammates', { count: r.teammates })];
+  if (r.files > 0) lines.push(t('backup.restored.files', { count: r.files }));
+  if (r.already + r.filesAlready > 0) lines.push(t('backup.restored.already', { count: r.already + r.filesAlready }));
+  if (r.rejected > 0) lines.push(t('backup.restored.rejected', { count: r.rejected }));
+  if (r.waiting > 0) lines.push(t('backup.restored.waiting', { count: r.waiting }));
+  if (r.refused > 0) lines.push(t('backup.restored.refused', { count: r.refused }));
+  const damaged = r.damaged.events + r.damaged.files;
+  if (damaged > 0) lines.push(t('backup.restored.damaged', { count: damaged }));
+  if (notHere > 0) lines.push(t('backup.restored.notHere', { count: notHere }));
+  return lines;
+}
+
+/** The parts a restore still needs, as a line; null when it has every one. */
+export function missingLine(look: Pick<BackupLook, 'missing' | 'knownTotal' | 'have'>): string | null {
+  if (look.missing.length) return t('backup.parts.missing', { parts: look.missing.map((n) => formatNumber(n)).join(', ') });
+  if (look.knownTotal === null) return t('backup.parts.more', { have: formatNumber(look.have.length) });
+  return null;
+}
