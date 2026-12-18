@@ -1,7 +1,7 @@
 import { languageLines, languageName } from '@langquest-next/core';
 import { describe, expect, it } from 'vitest';
 import { askCandidates, currentStepId, nobodyElseReviews } from '../src/passage/recordTextModel';
-import { pathSteps, teamSteps } from '../src/passage/pathModel';
+import { pathSteps, teamRuns, teamSteps } from '../src/passage/pathModel';
 import {
   currentCheck, elseOptions, recordCan, recordModel, recordPathInput, rowButtons, stepSheet, teamStepsOpen, usualTargets, waitingOnAnswer
 } from '../src/passage/recordModel';
@@ -53,9 +53,9 @@ function record(who: WorldRole, k: WorldPassage, reviewDrafts?: ReadonlySet<stri
     can,
     main: model.main?.label ?? null,
     /** Each path step as it is spoken: "1. Record. …". */
-    path: steps.map((st, i) => `${i + 1}. ${st.title}. ${st.sub}`),
-    /** Each "Then the team" row as it is spoken: "Peer check, looks good". */
-    team: teamSteps(input).map((st) => `${st.name}, ${st.status}`),
+    path: steps.map((st, i) => [`${i + 1}. ${st.title}`, st.sub].filter(Boolean).join('. ')),
+    /** Each team row as it is spoken, its number on the path first: "3. Peer check, looks good", "4. Community check". */
+    team: teamRuns(teamSteps(input), steps.length).flatMap((run) => run.rows.map((st) => [`${run.n}. ${st.name}`, st.status].filter(Boolean).join(', '))),
     teamOpens: teamStepsOpen(can, p),
     waiting: waitingOnAnswer({ p, kinds, answersMine: model.answersMine, name: nameFn }),
     sheet: sheetOf,
@@ -85,10 +85,11 @@ describe('the passage record, per role (05-passage-record.md)', () => {
       expect(rec, who).not.toMatch(/\bdue\b/);
       expect(rec, who).toContain('Tell it in your language.');
       expect(rec, who).not.toContain('beside you');
-      expect(r.path[1], who).toBe('2. Done. Then ask for the peer check');
+      // Done is the button in the recording, not a step; the numbers on the path say the order (Caleb Koster, 2026-12-18).
+      expect(r.path, who).toHaveLength(1);
       expect(r.team, who).toEqual([
-        "Peer check, once you're done", 'Record Alpha to English back translation, same time', 'Review Alpha to English back translation, after it is made', 'Community check, after the peer check',
-        'Consultant check, after the community check', 'Final approval, after the consultant check'
+        '2. Peer check', '2. Record Alpha to English back translation', '3. Community check',
+        '4. Consultant check', '4. Review Alpha to English back translation', '5. Final approval'
       ]);
       // Nothing is recorded yet, so no check can be chosen: the rows say when each comes and do not open (LAN-127).
       expect(r.teamOpens, who).toBe(false);
@@ -112,11 +113,11 @@ describe('the passage record, per role (05-passage-record.md)', () => {
 
   it('PASS-003 P-SUBMITTED: Version 1, Peer check asked of REV', () => {
     const trans = record('TRANS', 'P-SUBMITTED');
-    expect(trans.path[0]).toMatch(/^1\. Record\. Version 1/);
-    expect(trans.path[1]).toMatch(new RegExp(`^2\\. Done\\. Published .+ · asked ${name('REV')}$`));
+    expect(trans.path).toHaveLength(1);
+    expect(trans.path[0]).toMatch(new RegExp(`^1\\. Record\\. Version 1 · Published .+ · asked ${name('REV')}$`));
     expect(trans.team).toEqual([
-      `Peer check, asked ${name('REV')}`, 'Record Alpha to English back translation, same time', 'Review Alpha to English back translation, after it is made', 'Community check, after the peer check',
-      'Consultant check, after the community check', 'Final approval, after the consultant check'
+      `2. Peer check, asked ${name('REV')}`, '2. Record Alpha to English back translation', '3. Community check',
+      '4. Consultant check', '4. Review Alpha to English back translation', '5. Final approval'
     ]);
     expect(each(['TRANS', 'REV', 'TREV', 'COORD', 'LADMIN', 'KEPT', 'VIEW'] as const, (who) => record(who, 'P-SUBMITTED').main)).toEqual({
       TRANS: 'Ask for the back translation', REV: 'Do the peer check', TREV: 'Do the peer check', COORD: 'Do the peer check',
@@ -132,9 +133,9 @@ describe('the passage record, per role (05-passage-record.md)', () => {
 
   it('PASS-004 P-NEEDS: feedback waiting for TRANS', () => {
     const trans = record('TRANS', 'P-NEEDS');
-    expect(trans.path[2]).toBe('3. Hear the feedback. Peer check · needs changes');
-    expect(trans.path[3]).toBe('4. Fix it, or keep it and say why. Then it goes back to the check');
-    expect(trans.team[0]).toBe('Peer check, needs changes');
+    expect(trans.path[1]).toBe('2. Hear the feedback. Peer check · needs changes');
+    expect(trans.path[2]).toBe('3. Fix it, or keep it and say why');
+    expect(trans.team[0]).toBe('4. Peer check, needs changes');
     expect(trans.main).toBe('Hear the feedback');
     expect(trans.waiting).toBeNull();
     for (const who of ['REV', 'TREV', 'COORD', 'LADMIN', 'VIEW'] as const) {
@@ -142,14 +143,15 @@ describe('the passage record, per role (05-passage-record.md)', () => {
       expect(r.path.join('\n'), who).not.toContain('Hear the feedback');
       expect(r.path.join('\n'), who).not.toContain('Fix it, or keep it and say why');
       expect(r.waiting, who).toBe(`Waiting on ${name('TRANS')} to answer the Peer check feedback.`);
-      expect(r.team[0], who).toBe('Peer check, needs changes');
+      // Hear the feedback and Fix it are only the author's steps, so the others' numbers start at 3.
+      expect(r.team[0], who).toBe('2. Peer check, needs changes');
       // Fixed (2026-10-12): no check is offered while the feedback waits on the translator.
       expect(r.main, who).toBeNull();
     }
   });
 
   it('PASS-005 P-BT: Back translation asked of REV', () => {
-    expect(record('TRANS', 'P-BT').team.slice(0, 3)).toEqual(['Peer check, looks good', `Record Alpha to English back translation, asked ${name('REV')}`, 'Review Alpha to English back translation, after it is made']);
+    expect(record('TRANS', 'P-BT').team.slice(0, 3)).toEqual(['2. Peer check, looks good', `2. Record Alpha to English back translation, asked ${name('REV')}`, '3. Community check']);
     expect(each(['TRANS', 'REV', 'TREV', 'COORD', 'LADMIN', 'KEPT', 'VIEW'] as const, (who) => record(who, 'P-BT').main)).toEqual({
       TRANS: null, REV: 'Back-translate it', TREV: 'Back-translate it', COORD: 'Back-translate it', LADMIN: 'Back-translate it',
       KEPT: 'Back-translate it', VIEW: null
@@ -158,8 +160,8 @@ describe('the passage record, per role (05-passage-record.md)', () => {
 
   it('PASS-006 P-CHECK: at the Consultant check checkpoint', () => {
     expect(record('TRANS', 'P-CHECK').team).toEqual([
-      'Peer check, looks good', 'Record Alpha to English back translation, made', 'Review Alpha to English back translation, in the consultant check', 'Community check, looks good', 'Consultant check, next',
-      'Final approval, after the consultant check'
+      '2. Peer check, looks good', '2. Record Alpha to English back translation, made', '3. Community check, looks good', '4. Consultant check',
+      '4. Review Alpha to English back translation', '5. Final approval'
     ]);
     expect(each(['TRANS', 'REV', 'TREV', 'COORD', 'LADMIN', 'KEPT', 'VIEW'] as const, (who) => record(who, 'P-CHECK').main)).toEqual({
       TRANS: 'Ask for the consultant check', REV: 'Do the consultant check', TREV: 'Do the consultant check', COORD: 'Do the consultant check',
@@ -170,7 +172,7 @@ describe('the passage record, per role (05-passage-record.md)', () => {
   it('PASS-007 P-ASIDE: Community check set aside', () => {
     for (const who of ['TRANS', 'REV', 'COORD', 'LADMIN', 'VIEW'] as const) {
       const r = record(who, 'P-ASIDE');
-      expect(r.team[3], who).toBe('Community check, set aside');
+      expect(r.team, who).toContain('3. Community check, set aside');
       // The viewer's row is not a button: it cannot open the sheet.
       expect(r.teamOpens, who).toBe(who !== 'VIEW');
       if (who !== 'VIEW') {
@@ -188,7 +190,8 @@ describe('the passage record, per role (05-passage-record.md)', () => {
     for (const who of ['TRANS', 'REV', 'COORD', 'LADMIN', 'VIEW'] as const) {
       const r = record(who, 'P-DONE');
       expect(r.team, who).toEqual([
-        'Peer check, looks good', 'Record Alpha to English back translation, made', 'Review Alpha to English back translation, checked', 'Community check, looks good', 'Consultant check, looks good', 'Final approval, looks good'
+        '2. Peer check, looks good', '2. Record Alpha to English back translation, made', '3. Community check, looks good', '4. Consultant check, looks good',
+        '4. Review Alpha to English back translation, checked', '5. Final approval, looks good'
       ]);
       expect(r.main, who).toBeNull();
       const all = r.else.options.join('\n');
@@ -305,7 +308,7 @@ describe('the passage record, per role (05-passage-record.md)', () => {
   it('PASS-052 A checkpoint is a hard stop', () => {
     for (const who of ['TRANS', 'REV', 'TREV', 'KEPT'] as const) {
       const r = record(who, 'P-CHECK');
-      expect(r.team[5], who).toBe('Final approval, after the consultant check');
+      expect(r.team[5], who).toBe('5. Final approval');
       const final = r.sheet('final');
       expect(final.text, who).toBe('Final approval Waits for the Consultant check checkpoint. Final approval Starts after the Consultant check checkpoint');
       expect(final.buttons, who).toEqual([]);
@@ -321,7 +324,7 @@ describe('the passage record, per role (05-passage-record.md)', () => {
     const r = record('LADMIN', 'P-CHECK');
     expect(r.main).toBe('Do the consultant check');
     expect(r.sheet('consultant').buttons).toEqual(['Review it now', 'Already happened', 'Ask someone']);
-    expect(r.team[5]).toBe('Final approval, after the consultant check');
+    expect(r.team[5]).toBe('5. Final approval');
     expect(r.else.ids).not.toContain('movePast');
     // Whoever may override is offered it, on the sheet and on Something else?.
     const coord = record('COORD', 'P-CHECK');

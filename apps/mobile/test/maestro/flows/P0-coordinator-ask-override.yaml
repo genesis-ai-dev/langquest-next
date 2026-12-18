@@ -39,7 +39,8 @@ tags:
     text: "${P_Q2}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 # Something else? sits right under the main button, Record for a coordinator.
 # Tapped while the passage was still opening, the tap opened the recording
@@ -91,15 +92,16 @@ tags:
     text: "${P_CHECK}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 # The team's checks are cards, and the Consultant check's can sit under the
 # bottom bar, where a tap on its middle lands on the bar: bring it up first.
 - scrollUntilVisible:
-    element: "Consultant check, .*"
+    element: "\\d+\\. Consultant check.*"
     direction: DOWN
     centerElement: true
-- tapOn: "Consultant check, .*"
+- tapOn: "\\d+\\. Consultant check.*"
 - assertVisible: "Checkpoint — later steps wait for this one\\."
 - tapOn: "Move past this checkpoint…"
 - assertVisible: "Move past the checkpoint\\?"
@@ -115,9 +117,9 @@ tags:
 # History's Undo puts the checkpoint back, so JRN-006 finds P-CHECK as the
 # fixture left it. (The toast's message and that the next step, the final
 # approval, is offered are checked by JRN-006.)
-# The card reads out the reason too: "Consultant check, moved past · <reason>".
+# The card reads out the reason too: "\\d+\\. Consultant check, moved past · <reason>".
 - scrollUntilVisible:
-    element: "Consultant check, moved past.*"
+    element: "\\d+\\. Consultant check, moved past.*"
     direction: DOWN
     timeout: 20000
 # Each tap once the screen has settled: on an iPhone the history was still
@@ -137,6 +139,6 @@ tags:
 # not tapped, so not centred: a card near the end cannot reach the middle
 # (JRN-006, LAN-335).
 - scrollUntilVisible:
-    element: "Consultant check, next"
+    element: "\\d+\\. Consultant check, next"
     direction: DOWN
     timeout: 20000

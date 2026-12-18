@@ -1027,7 +1027,7 @@ Steps:
 2. Tap "Hear the feedback".
 
 Expected:
-- The record's path shows "Hear the feedback" ("Peer check · needs changes") and "Fix it, or keep it and say why" ("Then it goes back to the check"). The main button reads "Hear the feedback".
+- The record's path shows "Hear the feedback" ("Peer check · needs changes") and "Fix it, or keep it and say why" (no sub). The main button reads "Hear the feedback".
 - The review opens: header "Luke 14:15-24" with ✕, an amber pill "Peer check · needs changes", REV's picture and name, "{when} · Version 1".
 - A feedback card with a player "{REV-name}'s feedback" that plays the 5-second note, and "“Verse 18 is too fast”".
 - "Hear Version 1, the version they heard" opens Version 1.
@@ -1189,7 +1189,7 @@ Preconditions:
 
 Steps:
 1. Do the peer check on P-DRAFT and tap "Looks good". Open "Versions and history" → "Reviews by version", tap "Peer check from You", and tap "Undo" on the review's page.
-2. Do it again and tap "Looks good". Tap the Peer check row under "Then the team", and tap "Undo" in the sheet.
+2. Do it again and tap "Looks good". Tap the Peer check row on the path, and tap "Undo" in the sheet.
 3. Close the sheet. Do it a third time, then open "Versions and history" → "History" and tap "Undo" on the review.
 
 Expected:

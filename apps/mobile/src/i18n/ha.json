@@ -3961,11 +3961,9 @@
       "publishedWhen": "An wallafa {{when}}",
       "publishedJustNow": "An wallafa yanzu",
       "someoneInSentence": "wani",
-      "thenAskFor": "Sannan ku nemi {{check}}",
       "hearFeedback": "Ji sharhin",
       "feedbackSub": "{{kind}} · yana buƙatar gyara",
       "fix": "Gyara shi, ko ku bar shi ku faɗi dalili",
-      "fixSub": "Sannan zai koma ga dubawar",
       "status": {
         "movedPast": "an wuce",
         "movedPastWhy": "an wuce · {{reason}}",
@@ -3974,15 +3972,10 @@
         "answeredBack": "an amsa · ta koma ga dubawa",
         "looksGood": "yana da kyau",
         "needsChanges": "yana buƙatar gyara",
-        "after": "bayan {{check}}",
         "askedWho": "an roƙi {{who}}",
         "asked": "an roƙa",
-        "next": "na gaba",
-        "afterDone": "bayan kun gama",
         "made": "an yi ta",
-        "checked": "an duba ta",
-        "afterMade": "bayan an yi ta",
-        "checkedBy": "a cikin {{check}}"
+        "checked": "an duba ta"
       },
       "help": {
         "study": "Ku bi jagorar nazari tare kafin ku naɗa. Babu abin da ke jiran sa.",
@@ -4000,10 +3993,11 @@
           "passed": "Ɗan layi: an bar shi a baya. Babu abin da ke jiran sa."
         },
         "teamView": "Dubawa ta tawaga: {{status}}.",
-        "checkpoint": "Alamar kulle: dole a wuce shi kafin matakan da ke bayansa."
+        "teamTodo": "Dubawa ta tawaga. Taɓa don ganin waye da zaɓuɓɓuka.",
+        "teamViewTodo": "Dubawa ta tawaga.",
+        "checkpoint": "Alamar kulle: dole a wuce shi kafin matakan da ke bayansa.",
+        "sameNumber": "Iyaka ɗaya, lamba ɗaya: waɗannan dubawar suna faruwa a lokaci ɗaya."
       },
-      "thenTheTeam": "Sannan tawagar",
-      "teamHears": "Sannan tawagar za ta iya jin sa",
       "makeIt": "Naɗa {{what}} daga {{from}} zuwa {{into}}",
       "checkIt": "Duba {{what}} daga {{from}} zuwa {{into}}",
       "checkItInSentence": "duban {{what}} daga {{from}} zuwa {{into}}",
@@ -4132,7 +4126,7 @@
       "movePast": "Wuce shingen dubawa",
       "movePastSub": "{{step}} mataki ne da dole a wuce. Ku faɗi dalili, kuma zai shiga tarihi",
       "whatHelps": "Abin da ke taimakawa a nan",
-      "teamOptions": "Kowace dubawa a ƙarƙashin \"{{section}}\" tana da nata zaɓuɓɓuka: taɓa ta a kan hanyar.",
+      "teamOnPath": "Kowace dubawa a kan hanyar tana da nata zaɓuɓɓuka: taɓa ta.",
       "sayInsteadHelp": "Yana buɗe saƙon murya don wannan nassi. Tawagarku za ta ji shi a nan.",
       "addNoteHelp": "Ku bar bayani a kan wannan nassi, da murya ko rubutu. Tawagarku za ta gan shi a nan.",
       "whatHelpsHelp": "Yana buɗe Littattafai Masu Tsarki, jagorori da sauran abubuwan taimako don wannan nassi.",

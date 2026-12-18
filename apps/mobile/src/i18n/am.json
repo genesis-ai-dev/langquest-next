@@ -3961,11 +3961,9 @@
       "publishedWhen": "{{when}} ታትሟል",
       "publishedJustNow": "አሁን ታትሟል",
       "someoneInSentence": "አንድ ሰው",
-      "thenAskFor": "ከዚያ {{check}} ይጠይቁ",
       "hearFeedback": "አስተያየቱን ይስሙ",
       "feedbackSub": "{{kind}} · ለውጥ ያስፈልገዋል",
       "fix": "ያስተካክሉት፣ ወይም እንዳለ አቆይተው ለምን እንደሆነ ይናገሩ",
-      "fixSub": "ከዚያ ወደ ፍተሻው ይመለሳል",
       "status": {
         "movedPast": "ታልፏል",
         "movedPastWhy": "ታልፏል · {{reason}}",
@@ -3974,15 +3972,10 @@
         "answeredBack": "ተመልሷል · ወደ ፍተሻው ይመለሳል",
         "looksGood": "ጥሩ ነው",
         "needsChanges": "ለውጥ ያስፈልገዋል",
-        "after": "ከ{{check}} በኋላ",
         "askedWho": "{{who}} ተጠይቋል",
         "asked": "ተጠይቋል",
-        "next": "ቀጣይ",
-        "afterDone": "ከጨረሱ በኋላ",
         "made": "ተሠርቷል",
-        "checked": "ተፈትሿል",
-        "afterMade": "ከተሠራ በኋላ",
-        "checkedBy": "በ{{check}}"
+        "checked": "ተፈትሿል"
       },
       "help": {
         "study": "ከመቅረጽዎ በፊት የጥናት መመሪያውን በአንድነት ይለፉ። ምንም ነገር እሱን አይጠብቅም።",
@@ -4000,10 +3993,11 @@
           "passed": "ሰረዝ፦ ታልፏል። ምንም ነገር እሱን አይጠብቅም።"
         },
         "teamView": "በቡድኑ የሚደረግ ፍተሻ፦ {{status}}።",
-        "checkpoint": "መቆለፊያው፦ ከእሱ በኋላ ካሉት ደረጃዎች በፊት ማለፍ አለበት።"
+        "teamTodo": "በቡድኑ የሚደረግ ፍተሻ። ማንና አማራጮቹን ለማየት ይንኩ።",
+        "teamViewTodo": "በቡድኑ የሚደረግ ፍተሻ።",
+        "checkpoint": "መቆለፊያው፦ ከእሱ በኋላ ካሉት ደረጃዎች በፊት ማለፍ አለበት።",
+        "sameNumber": "አንድ ድንበር፣ አንድ ቁጥር፦ እነዚህ ፍተሻዎች በአንድ ጊዜ ይደረጋሉ።"
       },
-      "thenTheTeam": "ከዚያ ቡድኑ",
-      "teamHears": "ከዚያ ቡድኑ ሊሰማው ይችላል",
       "makeIt": "{{what}} ከ{{from}} ወደ {{into}} መቅዳት",
       "checkIt": "{{what}} ከ{{from}} ወደ {{into}} መፈተሽ",
       "checkItInSentence": "የ{{what}} ከ{{from}} ወደ {{into}} ፍተሻ",
@@ -4132,7 +4126,7 @@
       "movePast": "ኬላ ያሳልፉ",
       "movePastSub": "{{step}} የግድ ማለፍ ያለበት ደረጃ ነው። ለምን እንደሆነ ይናገሩ፣ በመዝገቡም ላይ ይሰፍራል",
       "whatHelps": "እዚህ የሚረዳው",
-      "teamOptions": "በ«{{section}}» ሥር ያለ እያንዳንዱ ፍተሻም የራሱ አማራጮች አሉት፦ በመንገዱ ላይ ይንኩት።",
+      "teamOnPath": "በመንገዱ ላይ ያለ እያንዳንዱ ፍተሻም የራሱ አማራጮች አሉት፦ ይንኩት።",
       "sayInsteadHelp": "ለዚህ ክፍል የድምፅ ማስታወሻ ይከፍታል። ቡድንዎ እዚህ ይሰማዋል።",
       "addNoteHelp": "በዚህ ክፍል ላይ በድምፅ ወይም በጽሑፍ ማስታወሻ ይተዉ። ቡድንዎ እዚህ ያየዋል።",
       "whatHelpsHelp": "ለዚህ ክፍል መጽሐፍ ቅዱሶችን፣ መመሪያዎችንና ሌሎች እገዛዎችን ይከፍታል።",
