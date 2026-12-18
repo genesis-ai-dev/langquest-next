@@ -96,7 +96,7 @@ describe('cloudflare deploy', () => {
     for (const env of ['production', 'preview']) {
       const c = wranglerFor(config, env);
       expect(c.containers, env).toEqual([
-        { class_name: 'JobRunner', image: './jobs/Dockerfile', instance_type: 'standard-1', max_instances: 8, constraints: { regions: ['ENAM'] }, rollout_active_grace_period: 5400 }
+        { class_name: 'JobRunner', image: './jobs/Dockerfile', instance_type: 'standard-1', max_instances: 9, constraints: { regions: ['ENAM'] }, rollout_active_grace_period: 5400 }
       ]);
       // Why: the limit stayed at 4 while the jobs grew to 8; on 2026-11-19 Cloudflare refused the upload run
       // after the midnight intake ("Maximum number of running container instances exceeded") and no video went up.

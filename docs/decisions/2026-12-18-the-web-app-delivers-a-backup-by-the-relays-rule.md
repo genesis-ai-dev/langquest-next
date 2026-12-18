@@ -1,0 +1,41 @@
+# The web app delivers a backup's signed work for anyone who may read its language, and unsigned work only from its author
+
+Date: 2026-12-18 · By: Carl Sauder · Status: accepted
+
+Reason: when a phone is lost or taken, its backup is often in a teammate's
+hands, and the teammate is the one in town with a browser. So a signed-in
+member uploads it through the web app's Upload a backup, and the server
+delivers what that uploader may deliver (`docs/backups.md`). Signed batches are
+checked as the relay checks them (the chain, the signature, every event's
+digest) and appended per author through the relay's own path
+(`relayAs` in `apps/web/worker/relay.ts`, decision 236), within decision 237's
+limits, only into languages the uploader may read: the same rule Share nearby
+already trusts, since a signature says who wrote the work whoever carries it.
+Unsigned work goes only when the uploader is its author, as a push from them
+(`backup_append_events`): the server's key is public, so anyone can seal a
+file for it, and an unsigned event proves nothing about who wrote it. What the
+uploader cannot deliver is listed as waiting, for its author's own phone or
+backup. Recordings are stored as the relay stores them, only where an event on
+the server names them for the uploader (`x-named-by`).
+
+The upload goes in 50 MiB parts straight to storage (R2 multipart), so a
+connection that drops loses one part, and an upload goes on where it stopped.
+A kept folder goes up as one file: the browser packs the folder's header, a
+list of its files and the files themselves, with no key, since each is sealed
+already, and the job reads the pack as the folder (`BACKUP_PACK_MAGIC`,
+`openBackupUpload`). The same folder packs to the same bytes, so it resumes
+too; packed again after an update, it is a new size, and a done upload of
+another size begins again.
+Before taking any bytes, the Worker reads the header and checks that the
+uploader is a live member of one of its organizations where backups are on
+(`backup_may_upload`). Opening it is a server job (`backup-open`,
+`server/backupOpen.ts`), not the Worker, whose memory and time do not fit
+gigabytes (decision 141, `docs/server-jobs.md`). The server's private backup
+keys are a Worker secret that goes only to that job; the Worker itself reads
+no backup. The job opens every uploaded part of one backup together, and the
+file is deleted once it is opened, and after 7 days at most, as the
+organization export's is (`backup_uploads`).
+
+Reverse if: carried backups prove to deliver work under the wrong author, or
+organizations with nearby off need teammates to deliver each other's unsigned
+work.

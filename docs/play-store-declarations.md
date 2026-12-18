@@ -26,7 +26,7 @@ First filled in: 2026-09-30, Caleb Koster, with Claude.
 | Default language | English (United States), en-US |
 | App or game | App |
 | Free or paid | Free (cannot become paid later) |
-| Declarations | Developer Program Policies; US export laws: the app complies. Besides HTTPS it has its own encryption, all standard algorithms: on Android, Share nearby's protocol between phones (AES-256-GCM under keys from X25519MLKEM768, ML-KEM-768 and X25519 with HKDF over both; HKDF and HMAC with SHA-256; Ed25519 signatures; `docs/nearby-sync-plan.md` 5.12), and on any phone the sign-out lock (decisions.md 168). See "Encryption" below |
+| Declarations | Developer Program Policies; US export laws: the app complies. Besides HTTPS it has its own encryption, all standard algorithms: on Android, Share nearby's protocol between phones (AES-256-GCM under keys from X25519MLKEM768, ML-KEM-768 and X25519 with HKDF over both; HKDF and HMAC with SHA-256; Ed25519 signatures; `docs/nearby-sync-plan.md` 5.12), on any phone the sign-out lock (decisions.md 168), and backup files (AES-256-GCM, the key wrapped with X25519MLKEM768 and scrypt; `docs/backups.md`). See "Encryption" below |
 | Developer account | The organization account (D-U-N-S) that publishes LangQuest v2; not subject to the 12-tester rule for new personal accounts |
 | Track | Production: every new build that a merge to `main` makes goes to production review and is public once approved, with no staged rollout (decisions.md 157, which replaced decision 45's internal testing only). Carried builds (decisions.md 246) go to the alpha track as drafts, are never released there or sent to review, and their Play-signed universal APK is offered at `https://next.langquest.org/apk/<name>` for phones with no Play Store or no internet (Distribution, below) |
 | Managed publishing | Off |
@@ -650,6 +650,25 @@ diagnostics, under the same Send diagnostics switch on Me and 90 days. That is m
 performance → Diagnostics", already declared collected, optional, not shared, for app
 functionality and analytics, so no Play Console answer changes.
 
+Backups (`docs/backups.md`, which lists their decisions): for an
+organization LangQuest staff turned backups on for, the app saves the work the
+server does not have yet to a file in a folder the person picks through the
+system's picker (an SD card, a USB stick), and on Android can keep a folder up
+to date; it restores such a file onto the person's own phone. The picker
+grants access to that one folder, so there is no new permission, and the file
+stays on storage the person chose: nothing is sent. Someone may upload a
+teammate's backup, a file or a kept folder, through the web app (a browser, not the Android app), which
+sends the same events and recordings a sync sends, to our own Worker and
+storage over HTTPS, deleted within 7 days. A backup is sealed with
+AES-256-GCM under a random key, wrapped for our server with X25519MLKEM768 and
+for the person's password with scrypt (see "Encryption"). A person with no
+password sets one for it, which becomes their account password when next
+online, as Account creation already says a password may be. Diagnostics gain a
+`backup` kind: how long a save, folder update or restore took, its sizes and
+counts, and how it ended, with no name, password, key or content, under the
+same Send diagnostics switch. That is more of "App info and performance →
+Diagnostics", and no new data type, so no Play Console answer changes.
+
 Not used, on purpose: Google Play's In-App Updates library (Play Core). It
 would tell an Android phone itself when a newer version is live, but Google's own
 data safety section for it (developer.android.com/guide/playcore/in-app-updates,
@@ -678,6 +697,12 @@ Regulations treat under 5D992.c; the developer must confirm that
 classification, and whether a self-classification report is due, before the
 build with it goes to review. From phase 5 iPhones carry the same protocol;
 Apple's side of it is in `docs/app-store-declarations.md`, "Encryption".
+Backups (2026-12-18, `docs/backups.md`) add a seal for a file the person saves:
+AES-256-GCM (expo-crypto, Android's own `javax.crypto` and Apple's CryptoKit),
+its key wrapped with X25519MLKEM768 and with scrypt over the person's password
+(`@noble/curves`, `@noble/post-quantum`, `@noble/hashes`), the same kind of
+published standard algorithms protecting the team's own data, so the
+classification above covers them too.
 
 ## Store listing
 
@@ -741,6 +766,7 @@ this block.
     "kinds": {
       "audio": ["encodeFail", "interrupted", "maxWaitBusyMs", "maxWaitCopyMs", "maxWaitLinkMs", "maxWaitLoadMs", "maxWaitMs", "maxWaitStreamed", "micRefused", "playFail", "playNotHere", "plays", "saveFail", "startFail", "stopFail", "streamFail", "streamWaitMs", "streamWaits", "takeMs", "takes", "tooShort", "waitMs", "waits", "wavKept"],
       "auth": ["accountLeft", "action", "ageH", "attempt", "code", "eventsLeft", "eventsRefused", "ms", "op", "outcome", "pending", "sinceOkMs", "status", "uploadsLeft"],
+      "backup": ["already", "bytes", "changes", "damaged", "error", "event", "files", "filesAlready", "kdfMs", "kept", "ms", "outcome", "own", "parts", "people", "pieces", "recordings", "refused", "rejected", "removed", "teammates", "waiting", "wrote"],
       "checkpoint": ["kb", "ms", "path", "pruned", "seq"],
       "device": ["blobCacheMb", "blobsWanted", "dbMb", "diagDropped", "diagQueued", "freeDiskMb", "journalFailed", "journalPending", "localEvents", "lostFiles", "lostRecordings", "oldestUnsentMin", "streams", "totalDiskMb", "uploadsWaiting", "wantedStuckMin"],
       "error": ["code", "errorId", "fatal", "name", "where"],

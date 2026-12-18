@@ -5,6 +5,7 @@ import { handlePoke } from './poke';
 import { ORG_STREAM } from '@langquest-next/core';
 import { blobDeps, blobRecorder, r2Bucket } from './r2';
 import { exportDeps } from './orgExports';
+import { backupDeps } from './backups';
 import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
@@ -330,6 +331,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
   const agentStore = supabaseAgentStore(serviceClient(env));
   // GitHub's signing keys, kept in the isolate (githubOidc.ts): the doors GitHub Actions knock on.
   const github = githubOidcCached ??= githubOidc((input, init) => fetch(input, init));
+  const relay = relayDeps(env, profileOf);
   return handleApi(request, {
     profileOf,
     orgsOf: (orgsOfCached ??= cachedOrgsOf((profileId) => agentStore.orgsOf(profileId))),
@@ -363,7 +365,10 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // A newcomer's first contact (nearbyJoin.ts, docs/nearby-sync-plan.md 14.1), and the account the relay shares with it.
     join: joinDeps(env),
     // Teammates' signed work, delivered by whichever phone reaches the server (relay.ts, docs/nearby-sync-plan.md section 6).
-    relay: relayDeps(env, profileOf),
+    relay,
+    // Backups uploaded through the web app (backups.ts, docs/backup-files-plan.md 6.2): the job container opens them
+    // and delivers their signed work through the relay's own checks, as the person who uploaded it.
+    backups: backupDeps(env, profileOf, relay),
     // Questions from the ops dashboard's cards, every 5 minutes from GitHub Actions (cardQuestions.ts,
     // docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md).
     cardQuestions: cardQuestionsDeps(env, github),

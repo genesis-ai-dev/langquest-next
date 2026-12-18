@@ -1,0 +1,360 @@
+import { createHash } from 'node:crypto';
+import { backupPackListBytes, newDataKey, newBackupId, parseBackupEvents, utf8Decode, wrapForPassword, wrapForServer, type BackupHeader } from '@langquest-next/core/backup';
+import { backupContentsOf } from '../src/backupContents';
+import { openBackupFile, openBackupFolder, openBackupUpload, readBackupHeader, type BackupFolderReadable, type BackupReadable, type OpenedBackup } from '../src/backupRead';
+import { emptyRestoreReport, restoreBackupPart, type BackupRestoreTarget } from '../src/backupRestore';
+import { BackupFolderHeld, planPieces, updateBackupFolder, writeBackupFile, type BackupFile, type BackupFolder, type BackupSeal, type BackupTarget } from '../src/backupWrite';
+import { MemoryNearbyMarks } from '../src/nearbyMarks';
+import { backupKeyPair, nodeBackupCrypto, TEST_SCRYPT } from '../src/testing/backupCrypto';
+import { FakeServer } from '../src/testing/fakeServer';
+import { fakeSha256, fakeVerify } from '../src/testing/memoryNearbyLink';
+import type { EventStore } from '../src/types';
+import { intakeFor, LANG, ORG, pageOf, phone, rowOf, signerOf, STORES, teammate, unitBy, worker, type Teammate } from './nearbyFixtures';
+
+const crypto = nodeBackupCrypto('sync-backup');
+const server = backupKeyPair('server');
+const PASSWORD = 'river stone';
+const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+
+const unit = (i: number | string) => ({ unitId: `u${i}`, parentUnitId: null, kind: 'passage' as const, label: `P${i}`, order: `a${i}` });
+
+function audio(name: string, size: number): { bytes: Uint8Array; hash: string } {
+  const bytes = new Uint8Array(size).map((_, i) => (i * 31 + [...name].reduce((n, c) => n * 7 + c.charCodeAt(0), 0)) & 0xff);
+  return { bytes, hash: sha(bytes) };
+}
+
+const fileOf = (a: { bytes: Uint8Array; hash: string }, o: Partial<BackupFile> = {}): BackupFile => ({
+  hash: a.hash, format: 'm4a', orgId: ORG, streamId: LANG, size: a.bytes.length, read: async (offset, length) => a.bytes.slice(offset, offset + length), ...o
+});
+
+async function sealFor(savedBy: string): Promise<BackupSeal> {
+  const id = newBackupId(crypto);
+  const dataKey = newDataKey(crypto);
+  const header: BackupHeader = {
+    v: 1, id, orgIds: [ORG], part: 1, server: await wrapForServer(crypto, dataKey, server.key, id), password: await wrapForPassword(crypto, dataKey, PASSWORD, id, TEST_SCRYPT)
+  };
+  return { crypto, dataKey, header, savedBy, savedAt: 1_700_000_000_000 };
+}
+
+/** Parts written to memory, each read back as a file. */
+function memoryTarget() {
+  const parts = new Map<number, Uint8Array[]>();
+  const target: BackupTarget = {
+    openPart: async (n) => {
+      const chunks: Uint8Array[] = [];
+      parts.set(n, chunks);
+      return { write: async (b) => { chunks.push(b.slice()); }, close: async () => undefined };
+    }
+  };
+  const file = (n: number) => Buffer.concat(parts.get(n) ?? []);
+  return { parts, target, file };
+}
+
+const readable = (bytes: Uint8Array): BackupReadable => ({ size: bytes.length, read: async (o, n) => bytes.slice(o, o + n) });
+
+function memoryFolder() {
+  const files = new Map<string, Uint8Array>();
+  const folder: BackupFolder & BackupFolderReadable = {
+    list: async () => new Map([...files].map(([name, b]) => [name, b.length])),
+    create: async (name) => {
+      const chunks: Uint8Array[] = [];
+      files.set(name, new Uint8Array(0));
+      return { write: async (b) => { chunks.push(b.slice()); files.set(name, Buffer.concat(chunks)); }, close: async () => undefined };
+    },
+    remove: async (name) => { files.delete(name); },
+    read: async (name, o, n) => (files.get(name) ?? new Uint8Array(0)).slice(o, o + n)
+  };
+  return { files, folder };
+}
+
+/** A phone's file store in memory: what a restore writes recordings into. */
+function memoryFiles(have: Map<string, Uint8Array> = new Map()): BackupRestoreTarget['files'] & { have: Map<string, Uint8Array> } {
+  return {
+    have,
+    has: async (hash) => have.has(hash),
+    begin: async ({ hash }) => {
+      const chunks: Uint8Array[] = [];
+      return {
+        write: async (b) => { chunks.push(b.slice()); },
+        commit: async () => {
+          const bytes = Buffer.concat(chunks);
+          if (sha(bytes) !== hash) return false;
+          have.set(hash, new Uint8Array(bytes));
+          return true;
+        },
+        discard: async () => undefined
+      };
+    }
+  };
+}
+
+const check = { rootKeys: worker.rootKeys, verify: fakeVerify, sha256: fakeSha256 };
+
+describe.each(STORES)('backups on the %s store', (_name, make) => {
+  let me: Teammate;
+  let sam: Teammate;
+  beforeEach(async () => {
+    me = await teammate('me');
+    sam = await teammate('sam');
+  });
+
+  /** An old phone: two of my own rows signed, one unsigned, one refused; Sam's batch from Share nearby; a row a claim brought. */
+  async function oldPhone(store: EventStore = make()) {
+    const client = phone(new FakeServer(), store, me);
+    await client.load();
+    const a = await client.append('v1.UnitAdded', unit(1));
+    const b = await client.append('v1.UnitAdded', unit(2));
+    await client.signUnsigned(signerOf(me));
+    const c = await client.append('v1.UnitAdded', unit(3));
+    const samEvents = [unitBy(sam, 'u5'), unitBy(sam, 'u6')];
+    expect(await client.receiveNearby(await pageOf(sam, 1, samEvents), intakeFor())).toMatchObject({ outcome: 'taken', kept: 2 });
+    await store.put({ event: { ...(await rowOf(store, c.id))!.event, id: `${c.id}-refused` }, status: 'rejected', rejectReason: 'not allowed' });
+    await store.put({ event: { ...(await rowOf(store, a.id))!.event, id: 'claimed', streamId: LANG }, status: 'nearby', via: { claim: { key: sam.key, seq: 4 } } });
+    return { client, store, a, b, c, samEvents };
+  }
+
+  it('holds only what the server lacks: signed batches with their rows, the rest unsigned, nothing a claim brought, nothing of another organization', async () => {
+    const { store, a, b, c, samEvents } = await oldPhone();
+    await store.put({ event: { ...(await rowOf(store, a.id))!.event, id: 'other-org', orgId: 'org2' }, status: 'pending' });
+    const { pieces } = await backupContentsOf(store, new Set([ORG]));
+    const signedMine = pieces.find((p) => p.batch?.actorId === 'me')!;
+    expect(signedMine.rows.map((r) => r.event.id).sort()).toEqual([a.id, b.id].sort());
+    expect(pieces.find((p) => p.batch?.actorId === 'sam')!.rows.map((r) => [r.event.id, r.status])).toEqual(samEvents.map((e) => [e.id, 'nearby']));
+    const unsigned = pieces.filter((p) => !p.batch).flatMap((p) => p.rows.map((r) => r.event.id));
+    expect(unsigned).toContain(c.id);
+    expect(unsigned).toContain(`${c.id}-refused`);
+    expect(unsigned).not.toContain('claimed');
+    expect(pieces.every((p) => p.orgId === ORG)).toBe(true);
+    // Each piece reads back as it was written.
+    for (const p of pieces) expect(parseBackupEvents(JSON.parse(JSON.stringify(p)))).toEqual(p);
+  });
+
+  it('restores onto a new phone: my rows to push, Sam\'s as nearby rows with their batch, refused rows still refused, and the same fold', async () => {
+    const old = await oldPhone();
+    const { pieces, files } = await backupContentsOf(old.store, new Set([ORG]));
+    expect(files).toEqual([]);
+    const seal = await sealFor('me');
+    const rec = audio('take', 3_000);
+    const out = memoryTarget();
+    const written = await writeBackupFile(seal, await planPieces(seal, pieces, [fileOf(rec, { mark: { group: 'needed' } })]), out.target);
+    expect(written.parts).toBe(1);
+
+    const opened = await openBackupFile(readable(out.file(1)), crypto, { password: PASSWORD }) as OpenedBackup;
+    expect(opened.index.savedBy).toBe('me');
+    const fresh = make();
+    const marks = new MemoryNearbyMarks();
+    const filesHere = memoryFiles();
+    const report = await restoreBackupPart(opened, { store: fresh, me: 'me', check, files: filesHere, marks });
+    expect(report).toMatchObject({ own: 3, teammates: 2, rejected: 1, already: 0, waiting: 0, refused: 0, files: 1, damaged: { events: 0, files: 0 }, streams: [{ orgId: ORG, streamId: LANG }] });
+    expect(filesHere.have.get(rec.hash)).toEqual(rec.bytes);
+    expect(await marks.all()).toEqual([{ hash: rec.hash, format: 'm4a', languageId: LANG, group: 'needed', copies: 0 }]);
+    expect(await rowOf(fresh, old.a.id)).toMatchObject({ status: 'pending', via: { batch: 1, key: me.key } });
+    expect(await rowOf(fresh, old.c.id)).toEqual({ event: old.c, status: 'pending' });
+    expect(await rowOf(fresh, old.samEvents[0]!.id)).toMatchObject({ status: 'nearby', via: { batch: 1, key: sam.key } });
+    expect(await rowOf(fresh, `${old.c.id}-refused`)).toMatchObject({ status: 'rejected', rejectReason: 'not allowed' });
+    expect(await fresh.batchesAfter(ORG, LANG, sam.key, 0, 5)).toHaveLength(1);
+    expect(await fresh.meta('nearbyHeld')).toBe('1');
+
+    // A new phone, a new device: the fold is the old phone's.
+    const restored = phone(new FakeServer(), fresh, { profileId: 'me', deviceId: 'd-new' });
+    expect(Object.keys((await restored.load()).units).sort()).toEqual(Object.keys((await old.client.load()).units).sort());
+    expect(await restored.pendingCount()).toBe(3);
+
+    // Twice changes nothing.
+    expect(await restoreBackupPart(opened, { store: fresh, me: 'me', check, files: filesHere, marks })).toMatchObject({ own: 0, teammates: 0, already: 6, files: 0, filesAlready: 1 });
+  });
+
+  it('takes no teammate\'s row it cannot check, and no teammate\'s unsigned row: only their author can deliver those', async () => {
+    const old = await oldPhone();
+    const { pieces } = await backupContentsOf(old.store, new Set([ORG]));
+    const unsigned = { v: 1 as const, orgId: ORG, streamId: LANG, rows: [{ event: { ...old.samEvents[0] as object, id: 'sam:loose' } as never, status: 'pending' as const }] };
+    const seal = await sealFor('me');
+    const out = memoryTarget();
+    await writeBackupFile(seal, await planPieces(seal, [...pieces, unsigned], []), out.target);
+    const opened = await openBackupFile(readable(out.file(1)), crypto, { password: PASSWORD }) as OpenedBackup;
+    const fresh = make();
+    // No root keys: Sam's batch cannot be checked, but my own signed rows are still mine.
+    expect(await restoreBackupPart(opened, { store: fresh, me: 'me', files: memoryFiles() })).toMatchObject({ own: 3, teammates: 0, refused: 2, waiting: 1 });
+    expect(await rowOf(fresh, old.a.id)).toEqual({ event: old.a, status: 'pending' });
+    expect(await rowOf(fresh, 'sam:loose')).toBeUndefined();
+    // A root key that signed nothing here: the chain fails.
+    const stranger = { ...check, rootKeys: new Map([['k1', sam.key]]) };
+    expect(await restoreBackupPart(opened, { store: make(), me: 'me', check: stranger, files: memoryFiles() })).toMatchObject({ teammates: 0, refused: 2 });
+  });
+
+  it('comes back only on its owner\'s phone, and opens with the password or the server\'s key alone', async () => {
+    const old = await oldPhone();
+    const seal = await sealFor('me');
+    const out = memoryTarget();
+    await writeBackupFile(seal, await planPieces(seal, (await backupContentsOf(old.store, new Set([ORG]))).pieces, []), out.target);
+    const file = readable(out.file(1));
+    expect(await readBackupHeader(file)).toEqual({ header: seal.header });
+    expect(await openBackupFile(file, crypto, { password: 'wrong' })).toEqual({ error: 'wrong-password' });
+    expect(await openBackupFile(file, crypto, { secrets: [backupKeyPair('other', 'b9').secret] })).toEqual({ error: 'no-key' });
+    const byServer = await openBackupFile(file, crypto, { secrets: [server.secret] }) as OpenedBackup;
+    expect(byServer.index.pieces.length).toBeGreaterThan(0);
+    expect(await restoreBackupPart(byServer, { store: make(), me: 'sam', files: memoryFiles() })).toEqual({ refusal: 'someone-else' });
+  });
+
+  it('refuses a file cut short, and one piece changed fails alone, by name', async () => {
+    const old = await oldPhone();
+    const seal = await sealFor('me');
+    const rec = audio('a', 2_500);
+    const out = memoryTarget();
+    await writeBackupFile(seal, await planPieces(seal, (await backupContentsOf(old.store, new Set([ORG]))).pieces, [fileOf(rec)]), out.target);
+    const bytes = out.file(1);
+    expect(await openBackupFile(readable(bytes.subarray(0, bytes.length - 40)), crypto, { password: PASSWORD })).toEqual({ error: 'unfinished' });
+    expect(await openBackupFile(readable(bytes.subarray(0, 200)), crypto, { password: PASSWORD })).toEqual({ error: 'unfinished' });
+    expect(await openBackupFile(readable(new Uint8Array(5)), crypto, { password: PASSWORD })).toEqual({ error: 'not-a-backup' });
+
+    const opened = await openBackupFile(readable(bytes), crypto, { password: PASSWORD }) as OpenedBackup;
+    const file = opened.index.pieces.find((p) => p.kind === 'file')!;
+    const events = opened.index.pieces.find((p) => p.kind === 'events')!;
+    const changed = bytes.slice();
+    const flip = (b: Uint8Array, at: number) => { b[at] = b[at]! ^ 1; };
+    flip(changed, file.at! + 60);
+    flip(changed, events.at! + 60);
+    const damaged = await openBackupFile(readable(changed), crypto, { password: PASSWORD }) as OpenedBackup;
+    const report = await restoreBackupPart(damaged, { store: make(), me: 'me', check, files: memoryFiles() });
+    expect(report).toMatchObject({ damaged: { events: 1, files: 1 }, files: 0 });
+    expect((report as { own: number }).own + (report as { teammates: number }).teammates).toBeGreaterThan(0);
+    // The index itself changed: nothing opens.
+    const index = bytes.slice();
+    flip(index, index.length - 30);
+    expect(await openBackupFile(readable(index), crypto, { password: PASSWORD })).toEqual({ error: 'damaged' });
+  });
+
+  it('splits into parts that each restore what they hold, and says which parts are missing', async () => {
+    const old = await oldPhone();
+    const seal = await sealFor('me');
+    const recs = [audio('a', 4_000), audio('b', 4_000), audio('c', 4_000)];
+    const out = memoryTarget();
+    const written = await writeBackupFile(seal, await planPieces(seal, (await backupContentsOf(old.store, new Set([ORG]))).pieces, recs.map((r) => fileOf(r))), out.target, { partBytes: 6_000 });
+    expect(written.parts).toBeGreaterThan(2);
+    expect(written.index.map((i) => i.last)).toEqual([...new Array(written.parts - 1).fill(false), true]);
+    const fresh = make();
+    const files = memoryFiles();
+    let report = emptyRestoreReport();
+    let key: { dataKey: Uint8Array; id: string } | null = null;
+    for (const n of [...out.parts.keys()].reverse()) {
+      const opened = await openBackupFile(readable(out.file(n)), crypto, key ?? { password: PASSWORD }) as OpenedBackup;
+      expect(opened.index.part).toBe(n);
+      key = { dataKey: opened.dataKey, id: opened.header.id };
+      report = await restoreBackupPart(opened, { store: fresh, me: 'me', check, files }, report) as typeof report;
+    }
+    expect(report).toMatchObject({ own: 3, teammates: 2, files: 3, damaged: { events: 0, files: 0 } });
+    expect(await openBackupFile(readable(out.file(1)), crypto, { dataKey: key!.dataKey, id: 'f'.repeat(32) })).toEqual({ error: 'damaged' });
+  });
+
+  it('keeps a folder up to date: only new pieces are written, confirmed ones removed, a piece cut short written again', async () => {
+    const old = await oldPhone();
+    const seal = await sealFor('me');
+    const { files, folder } = memoryFolder();
+    const recA = audio('a', 3_000);
+    const contents = await backupContentsOf(old.store, new Set([ORG]));
+    const first = await updateBackupFolder(seal, await planPieces(seal, contents.pieces, [fileOf(recA)]), folder);
+    expect(first).toMatchObject({ seq: 1, kept: 0, removed: 0 });
+    expect(first.wrote).toBe(contents.pieces.length + 1);
+    expect([...files.keys()].every((n) => /^(header|index-\d+|[0-9a-f]{32})\.bin$/.test(n))).toBe(true);
+
+    // Sam's batch is confirmed and gone from the phone's unsent work; a new recording waits.
+    const recB = audio('b', 1_000);
+    const second = await updateBackupFolder(seal, await planPieces(seal, contents.pieces.filter((p) => p.batch?.actorId !== 'sam'), [fileOf(recA), fileOf(recB)]), folder);
+    expect(second).toMatchObject({ seq: 2, wrote: 1, removed: 1 });
+    expect([...files.keys()].filter((n) => n.startsWith('index-'))).toEqual(['index-2.bin']);
+
+    // A card pulled out mid-write leaves a piece short: the next update writes it again.
+    const piece = [...files.keys()].find((n) => /^[0-9a-f]{32}\.bin$/.test(n) && files.get(n)!.length > 2_000)!;
+    files.set(piece, files.get(piece)!.subarray(0, 100));
+    expect((await updateBackupFolder(seal, await planPieces(seal, contents.pieces.filter((p) => p.batch?.actorId !== 'sam'), [fileOf(recA), fileOf(recB)]), folder)).wrote).toBe(1);
+
+    const opened = await openBackupFolder(folder, crypto, { password: PASSWORD }) as OpenedBackup;
+    expect(opened.index.seq).toBe(3);
+    const here = memoryFiles();
+    expect(await restoreBackupPart(opened, { store: make(), me: 'me', check, files: here })).toMatchObject({ own: 3, teammates: 0, files: 2 });
+    expect(await openBackupFolder({ ...folder, list: async () => new Map() }, crypto, { password: PASSWORD })).toEqual({ error: 'not-a-backup' });
+  });
+
+  it('takes a header rewrapped for a new password when told to, and writes no piece again', async () => {
+    const old = await oldPhone();
+    const seal = await sealFor('me');
+    const { files, folder } = memoryFolder();
+    const contents = await backupContentsOf(old.store, new Set([ORG]));
+    const planned = async (s: BackupSeal) => planPieces(s, contents.pieces, [fileOf(audio('a', 3_000))]);
+    await updateBackupFolder(seal, await planned(seal), folder);
+
+    const NEW = 'lake reed';
+    const rewrapped: BackupSeal = { ...seal, header: { ...seal.header, password: await wrapForPassword(crypto, seal.dataKey, NEW, seal.header.id, TEST_SCRYPT) } };
+    // The same size as the old header, so an update not told keeps the old one.
+    await updateBackupFolder(rewrapped, await planned(rewrapped), folder);
+    expect(await openBackupFolder(folder, crypto, { password: NEW })).toEqual({ error: 'wrong-password' });
+
+    const before = new Map(files);
+    const told = await updateBackupFolder(rewrapped, await planned(rewrapped), folder, { newHeader: true });
+    expect(told).toMatchObject({ wrote: 0, removed: 0 });
+    expect([...files].filter(([n, b]) => /^[0-9a-f]{32}\.bin$/.test(n) && b !== before.get(n))).toEqual([]);
+    expect((await openBackupFolder(folder, crypto, { password: NEW }) as OpenedBackup).index.seq).toBe(3);
+    expect(await openBackupFolder(folder, crypto, { password: PASSWORD })).toEqual({ error: 'wrong-password' });
+    expect((await openBackupFolder(folder, crypto, { secrets: [server.secret] }) as OpenedBackup).index.seq).toBe(3);
+  });
+
+  it('writes nothing into a folder that holds another backup, and writes again a header cut short', async () => {
+    const old = await oldPhone();
+    const contents = await backupContentsOf(old.store, new Set([ORG]));
+    const theirs = await sealFor('sam');
+    const { files, folder } = memoryFolder();
+    await updateBackupFolder(theirs, await planPieces(theirs, contents.pieces, []), folder);
+    const before = new Map(files);
+
+    const mine = await sealFor('me');
+    await expect(updateBackupFolder(mine, await planPieces(mine, contents.pieces, []), folder)).rejects.toBeInstanceOf(BackupFolderHeld);
+    expect(files).toEqual(before);
+
+    files.set('header.bin', files.get('header.bin')!.subarray(0, 20));
+    await updateBackupFolder(mine, await planPieces(mine, contents.pieces, []), folder);
+    expect(await openBackupFolder(folder, crypto, { password: PASSWORD })).toMatchObject({ header: { id: mine.header.id } });
+  });
+
+  it('opens an upload as a file, or as a folder packed into one; a pack cut short or grown is refused', async () => {
+    const old = await oldPhone();
+    const seal = await sealFor('me');
+    const contents = await backupContentsOf(old.store, new Set([ORG]));
+    const { files, folder } = memoryFolder();
+    const rec = audio('a', 3_000);
+    await updateBackupFolder(seal, await planPieces(seal, contents.pieces, [fileOf(rec)]), folder);
+    await updateBackupFolder(seal, await planPieces(seal, contents.pieces, [fileOf(rec)]), folder);
+    const others = [...files.keys()].filter((n) => n !== 'header.bin').sort();
+    const pack = Buffer.concat([files.get('header.bin')!, backupPackListBytes(others.map((name) => ({ name, size: files.get(name)!.length }))), ...others.map((n) => files.get(n)!)]);
+
+    const opened = await openBackupUpload(readable(pack), crypto, { secrets: [server.secret] }) as OpenedBackup;
+    expect(opened.index.seq).toBe(2);
+    expect(await restoreBackupPart(opened, { store: make(), me: 'me', check, files: memoryFiles() })).toMatchObject({ own: 3, files: 1 });
+    expect(await openBackupUpload(readable(pack.subarray(0, pack.length - 1)), crypto, { password: PASSWORD })).toEqual({ error: 'unfinished' });
+    expect(await openBackupUpload(readable(Buffer.concat([pack, Buffer.from([0])])), crypto, { password: PASSWORD })).toEqual({ error: 'damaged' });
+
+    const out = memoryTarget();
+    await writeBackupFile(seal, await planPieces(seal, contents.pieces, []), out.target);
+    expect(await openBackupUpload(readable(out.file(1)), crypto, { password: PASSWORD })).toMatchObject({ index: { seq: 0 } });
+  });
+
+  it('writes a recording a chunk at a time, and refuses one whose bytes are not its size', async () => {
+    const seal = await sealFor('me');
+    const big = audio('big', (1 << 20) * 2 + 3);
+    const out = memoryTarget();
+    const seen: number[] = [];
+    await writeBackupFile(seal, await planPieces(seal, [], [fileOf(big)]), out.target, { progress: (done) => seen.push(done) });
+    expect(seen.at(-1)).toBe(big.bytes.length);
+    const opened = await openBackupFile(readable(out.file(1)), crypto, { password: PASSWORD }) as OpenedBackup;
+    const chunks: number[] = [];
+    expect(await opened.file(opened.index.pieces[0]!, async (b) => { chunks.push(b.length); })).toBe(true);
+    expect(chunks).toEqual([1 << 20, 1 << 20, 3]);
+    const short = { ...fileOf(big), read: async () => new Uint8Array(10) };
+    await expect(writeBackupFile(seal, await planPieces(seal, [], [short]), memoryTarget().target)).rejects.toThrow('gave 10 bytes');
+    // An events piece reads back as its text.
+    const events = { v: 1 as const, orgId: ORG, streamId: LANG, rows: [] };
+    const out2 = memoryTarget();
+    await writeBackupFile(seal, await planPieces(seal, [events], []), out2.target);
+    const again = await openBackupFile(readable(out2.file(1)), crypto, { password: PASSWORD }) as OpenedBackup;
+    expect(JSON.parse(utf8Decode((await again.piece(again.index.pieces[0]!))!)!)).toEqual(events);
+  });
+});

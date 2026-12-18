@@ -363,3 +363,22 @@ describe('a local person\'s discovery key, with no session (docs/nearby-sync-pla
     expect(fake.secure.has('sb-session')).toBe(false);
   });
 });
+
+describe('the password a backup is sealed with (docs/backups.md)', () => {
+  it('a password set here for backups checks at once, and again the next time', async () => {
+    const lock = await load();
+    expect(await lock.checkPassword('akol', 'river stones 9')).toEqual({ kind: 'none' });
+    expect(await lock.setPasswordHere('akol', 'akol@example.org', 'river stones 9', false)).toEqual({ kind: 'ok' });
+    expect(await lock.checkPassword('akol', 'river stones 9')).toEqual({ kind: 'ok' });
+    expect(await lock.checkPassword('akol', 'river stones 8')).toEqual({ kind: 'wrong' });
+  });
+
+  it('the password someone signed in with checks, and not another person\'s', async () => {
+    const lock = await load();
+    await lock.rememberPassword('akol', 'akol@example.org', 'river stones 9');
+    await lock.rememberPassword('deng', 'deng@example.org', 'cattle camp 4');
+    expect(await lock.checkPassword('akol', 'river stones 9')).toEqual({ kind: 'ok' });
+    expect(await lock.checkPassword('deng', 'cattle camp 4')).toEqual({ kind: 'ok' });
+    expect(await lock.checkPassword('akol', 'cattle camp 4')).toEqual({ kind: 'wrong' });
+  });
+});
