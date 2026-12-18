@@ -918,6 +918,7 @@
       "willSee": "{{name}} will see in Settings that you helped them sign in.",
       "noEmail": "{{name}} has no email. On a new device, show them a sign-in code.",
       "row": "Help {{name}} sign in on a new device",
+      "name": "Sign-in name: {{name}}",
       "rowHelp": "For someone with no email: opens a page to make a sign-in code. No code is made until you ask for one.",
       "lostSignOut": "Their old device is lost or stolen: sign it out",
       "lost": "Their old device is lost or stolen",
@@ -8740,6 +8741,7 @@
       "setTitle": "Set a password",
       "setSub": "A backup is sealed with your password, and this phone has none for you yet.",
       "setForAccount": "It becomes your password for signing in too, the next time this phone is online.",
+      "setForAccountName": "It becomes your password for signing in too, the next time this phone is online. You sign in with {{name}} and this password. Write the name down.",
       "setOwn": "Type the password you sign in with. Without it, nobody can open this backup."
     },
     "saving": {

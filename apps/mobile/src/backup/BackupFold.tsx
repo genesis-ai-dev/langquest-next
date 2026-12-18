@@ -8,6 +8,7 @@ import { useHasPassword } from '../account/useHasPassword';
 import { reportError } from '../diagnostics/report';
 import { nearbyFlag, onNearbyFlag } from '../nearby/nearbyFlag';
 import { checkBackupPassword, hasPasswordHere, setBackupPassword } from './backupPassword';
+import { signInName } from '../auth/accounts';
 import type { LanguageHandle } from '../sync/useLanguage';
 import { syncStanding } from '../sync/syncStanding';
 import { useSyncStatus } from '../sync/useSyncStatus';
@@ -20,7 +21,7 @@ import {
   type OpenedParts
 } from './backupPhone';
 import {
-  backupLine, backupNow, backupOrgs, backupWorking, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome, type BackupRecord, type BackupWaiting, type SaveAsk
+  backupLine, backupNow, backupOrgs, setPasswordLine, backupWorking, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome, type BackupRecord, type BackupWaiting, type SaveAsk
 } from './backupModel';
 
 type Mode = 'save' | 'folder' | 'update' | 'restore';
@@ -242,7 +243,7 @@ export function BackupFold(props: {
         ) : undefined}>
         <View style={styles.sheet}>
           {step === 'set' ? (
-            <Text style={txt.sm}>{hasAccountPassword === false ? t('backup.password.setForAccount') : t('backup.password.setOwn')}</Text>
+            <Text style={txt.sm}>{setPasswordLine(hasAccountPassword === false, signInName(props.session.email))}</Text>
           ) : null}
           {step === 'password' || step === 'set' ? (
             <>

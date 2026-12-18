@@ -937,6 +937,7 @@
       "willSee": "{{name}} verra dans les Réglages que vous l’avez aidé à se connecter.",
       "noEmail": "{{name}} n’a pas d’e-mail. Sur un nouvel appareil, montrez-lui un code de connexion.",
       "row": "Aider {{name}} à se connecter sur un nouvel appareil",
+      "name": "Nom de connexion : {{name}}",
       "rowHelp": "Pour qui n’a pas d’e-mail : ouvre une page pour créer un code de connexion. Aucun code n’est créé avant que vous le demandiez.",
       "lostSignOut": "Son ancien appareil est perdu ou volé : le déconnecter",
       "lost": "Son ancien appareil est perdu ou volé",
@@ -9113,6 +9114,7 @@
       "setTitle": "Choisir un mot de passe",
       "setSub": "Une copie de secours est protégée par votre mot de passe, et ce téléphone n’en a pas encore pour vous.",
       "setForAccount": "Il deviendra aussi votre mot de passe pour vous connecter, la prochaine fois que ce téléphone sera en ligne.",
+      "setForAccountName": "Il deviendra aussi votre mot de passe pour vous connecter, la prochaine fois que ce téléphone sera en ligne. Vous vous connectez avec {{name}} et ce mot de passe. Notez ce nom.",
       "setOwn": "Tapez le mot de passe avec lequel vous vous connectez. Sans lui, personne ne peut ouvrir cette copie de secours."
     },
     "saving": {

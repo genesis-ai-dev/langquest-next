@@ -11,6 +11,17 @@ export type BackupOutcome =
 
 export interface BackupHolds { recordings: number; changes: number; people: number; bytes: number }
 
+/**
+ * What the Set a password sheet says of the password set for a backup. With no password on the
+ * account either, it becomes the account's when the phone is next online; someone who joined by
+ * invite then signs in with the sign-in name the server made (decision 59), which nothing showed
+ * them, so it is named, as Edit Profile names it.
+ */
+export function setPasswordLine(forAccount: boolean, signInName: string | null): string {
+  if (!forAccount) return t('backup.password.setOwn');
+  return signInName ? t('backup.password.setForAccountName', { name: signInName }) : t('backup.password.setForAccount');
+}
+
 /** What a save would hold now: unsent changes, and the recordings on this phone the server lacks. */
 export interface BackupWaiting { changes: number; recordings: number }
 

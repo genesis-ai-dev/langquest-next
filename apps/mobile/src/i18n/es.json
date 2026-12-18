@@ -937,6 +937,7 @@
       "willSee": "{{name}} verá en Ajustes que le ayudaste a iniciar sesión.",
       "noEmail": "{{name}} no tiene correo. En un dispositivo nuevo, muéstrale un código de inicio de sesión.",
       "row": "Ayudar a {{name}} a entrar en un dispositivo nuevo",
+      "name": "Nombre de usuario: {{name}}",
       "rowHelp": "Para quien no tiene correo: abre una página para crear un código de entrada. No se crea ningún código hasta que lo pidas.",
       "lostSignOut": "Su dispositivo anterior se perdió o se lo robaron: cerrar la sesión en él",
       "lost": "Su dispositivo anterior se perdió o se lo robaron",
@@ -9113,6 +9114,7 @@
       "setTitle": "Crea una contraseña",
       "setSub": "Una copia de seguridad se protege con tu contraseña, y este teléfono todavía no tiene una para ti.",
       "setForAccount": "También será tu contraseña para iniciar sesión, la próxima vez que este teléfono tenga conexión.",
+      "setForAccountName": "También será tu contraseña para iniciar sesión, la próxima vez que este teléfono tenga conexión. Inicias sesión con {{name}} y esta contraseña. Anota el nombre.",
       "setOwn": "Escribe la contraseña con la que inicias sesión. Sin ella, nadie puede abrir esta copia de seguridad."
     },
     "saving": {

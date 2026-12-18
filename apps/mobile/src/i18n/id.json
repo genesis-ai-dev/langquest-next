@@ -899,6 +899,7 @@
       "willSee": "{{name}} akan melihat di Pengaturan bahwa Anda membantunya masuk.",
       "noEmail": "{{name}} tidak punya email. Di perangkat baru, tunjukkan kode masuk kepadanya.",
       "row": "Bantu {{name}} masuk di perangkat baru",
+      "name": "Nama pengguna: {{name}}",
       "rowHelp": "Untuk yang tidak punya email: membuka halaman untuk membuat kode masuk. Tidak ada kode dibuat sampai Anda memintanya.",
       "lostSignOut": "Perangkat lamanya hilang atau dicuri: keluarkan perangkat itu",
       "lost": "Perangkat lamanya hilang atau dicuri",
@@ -8367,6 +8368,7 @@
       "setTitle": "Buat kata sandi",
       "setSub": "Cadangan dikunci dengan kata sandi Anda, dan ponsel ini belum punya kata sandi untuk Anda.",
       "setForAccount": "Kata sandi ini juga menjadi kata sandi Anda untuk masuk, saat ponsel ini online berikutnya.",
+      "setForAccountName": "Kata sandi ini juga menjadi kata sandi Anda untuk masuk, saat ponsel ini online berikutnya. Anda masuk dengan {{name}} dan kata sandi ini. Catat nama itu.",
       "setOwn": "Ketik kata sandi yang Anda pakai untuk masuk. Tanpa itu, tidak ada yang bisa membuka cadangan ini."
     },
     "saving": {
