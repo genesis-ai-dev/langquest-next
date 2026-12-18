@@ -29,8 +29,9 @@ export const dropLockedSession = nothing as (actorId: string) => Promise<void>;
 export async function openLock(_kind: Wrap['kind'], _secret: string, _who: { address?: string; actorId?: string }): Promise<Opened> { return { kind: 'none' }; }
 export type Checked = { kind: 'ok' } | { kind: 'none' } | { kind: 'wrong' } | { kind: 'wait'; ms: number };
 export async function checkPattern(_actorId: string, _dots: readonly number[]): Promise<Checked> { return { kind: 'none' }; }
-export async function checkPassword(_actorId: string, _password: string): Promise<Checked> { return { kind: 'none' }; }
-export async function setPasswordHere(_actorId: string, _address: string, _password: string, _forAccount: boolean): Promise<Checked> { return { kind: 'none' }; }
+export type Stretching = (done: number, total: number) => void;
+export async function checkPassword(_actorId: string, _password: string, _progress?: Stretching): Promise<Checked> { return { kind: 'none' }; }
+export async function setPasswordHere(_actorId: string, _address: string, _password: string, _forAccount: boolean, _progress?: Stretching): Promise<Checked> { return { kind: 'none' }; }
 export async function pendingPassword(_actorId: string): Promise<string | null> { return null; }
 export const dropPendingPassword = nothing as (actorId: string) => Promise<void>;
 export function onUnlocked(_listener: (session: Session) => void): () => void { return () => {}; }

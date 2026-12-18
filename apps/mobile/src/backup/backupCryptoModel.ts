@@ -44,7 +44,8 @@ export function backupCryptoOf(random: Random, aes: BackupAes) {
     mlkemDecapsulate: (cipherText: Uint8Array, seed: Uint8Array) => ml_kem768.decapsulate(cipherText, ml_kem768.keygen(seed).secretKey),
     aesGcmSeal: aes.seal,
     aesGcmOpen: aes.open,
-    // Yields to the event loop as it runs, so the screen keeps drawing while a password's key is made.
+    // Yields only to promises (noble's nextTick), never to a timer, so JavaScript stays busy until it is done: the Backup
+    // sheet's moving bar runs on the native side, and a save starts it while the native folder picker is open (startSeal).
     scrypt: (password: Uint8Array, salt: Uint8Array, o: { n: number; r: number; p: number; dkLen: number }) =>
       scryptAsync(password, salt, { N: o.n, r: o.r, p: o.p, dkLen: o.dkLen, asyncTick: 20, maxmem: 128 * o.n * o.r * o.p + 1024 * 1024 })
   };
