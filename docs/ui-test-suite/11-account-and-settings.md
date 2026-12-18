@@ -1100,6 +1100,22 @@ Expected:
   sees none of it." "Sign Out" is enabled.
 - Step 4: the page reloads to "Sign In" (what is forgotten is in WEB-023).
 
+### ACCT-063 On the web, sign-out waits for a change the browser is still saving
+Roles: TRANS · Priority: P1 · Platforms: Web · Run: Auto
+
+Preconditions:
+- The browser is offline. Its database is busy for some seconds (the test
+  holds it with one long read, as a page of a big language's sync does).
+
+Steps:
+1. Add a note to P-SUBMITTED and close the sheet at once.
+2. Tap "Me", then "Sign out", then "Sign Out" before the note is saved.
+
+Expected:
+- The browser does not sign out: once the note is saved, the screen says
+  "Not yet" with "Still to send: 1 change. ...", as in ACCT-040. The note
+  stays in this browser (LAN-540).
+
 ### ACCT-041 A looked-after account is warned before signing out
 Roles: KEPT · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto (Web added as for ACCT-006; the hand-over case below is phones only, as a browser waits for the work instead)
 
@@ -1237,6 +1253,23 @@ Expected:
 
 Resets: P-SUBMITTED has a note by NEW-1 (and LANG-A a version of Luke
 17:1-10 if it was recorded).
+
+### ACCT-064 Deleting waits for a change the browser is still saving
+Roles: NEW · Priority: P1 · Platforms: Web · Run: Auto
+
+Preconditions:
+- NEW-3, a Translator at LANG-A, online. The browser's database is busy for
+  some seconds, as in ACCT-063.
+
+Steps:
+1. Add a note to P-SUBMITTED and close the sheet at once.
+2. Open "Delete account" and delete before the note is saved.
+
+Expected:
+- The account is not deleted: the screen stays on "Delete Account", the
+  note goes to the server, and NEW-3 can still sign in (LAN-540).
+
+Resets: NEW-3 is deleted at the end.
 
 ### ACCT-047 Deleting the account keeps the work without a name
 Roles: NEW, COORD · Priority: P0 · Platforms: iOS, Android, Web · Run: Device

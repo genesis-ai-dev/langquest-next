@@ -10,7 +10,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { UI_LANGUAGES } from '@langquest-next/core';
 import {
-  addNoteUI, catalog, deleteNew, languageLoaded, openHistory, quietDevice, quietDevServer, toTabs, expectAccountSent, freshSession, newAccount, noteAs, openOnce, saveName, say, stateFor, type NewAccount
+  addNoteUI, catalog, deleteNew, languageLoaded, openHistory, openPassageByBook, quietDevice, quietDevServer, toTabs, expectAccountSent, freshSession, newAccount, noteAs, openOnce, saveName, say, stateFor, type NewAccount
 } from './account-helpers';
 import {
   back, button, byId, deviceEvents, expect, expectSent, expectToast, field, openAs, openPassage, openSignedOut, primary, screenText, tab, tabsShown, test, text,
@@ -864,6 +864,54 @@ test('ACCT-040 On the web, sign-out waits for work to send @p0', async ({ browse
   await context.close();
 });
 
+/**
+ * Keep this browser's database busy for about `ms` with one long read, as a page of a big language's sync does: a tap
+ * shows at once, and its write waits behind the read (LAN-540). The read is timed small first, so the wait is about the
+ * same on a fast or a slow machine.
+ */
+async function busyDatabase(page: Page, ms: number): Promise<void> {
+  await page.evaluate(async (ms) => {
+    const log = (globalThis as { __langquestLog?: { select: (sql: string, params?: unknown[]) => Promise<unknown> } }).__langquestLog!;
+    const count = 'select (with recursive c(x) as (select 1 union all select x + 1 from c where x < ?) select count(*) from c) as n';
+    const started = performance.now();
+    await log.select(count, [200_000]);
+    const perRow = Math.max(performance.now() - started, 1) / 200_000;
+    void log.select(count, [Math.round(ms / perRow)]);
+  }, ms);
+}
+
+/** A note added while the database is busy, and the sheet closed at once: the note's write still waits. */
+async function addNoteWhileSaving(page: Page, w: UiWorld, words: string, opts: { offline?: boolean } = {}): Promise<void> {
+  if (opts.offline) await openPassageByBook(page, w, 'P-SUBMITTED');
+  else await openPassage(page, w, 'P-SUBMITTED');
+  await text(page, 'Something else?').click();
+  await button(page, 'Add a note').click();
+  await field(page, 'Or type it').fill(words);
+  await busyDatabase(page, 12_000);
+  await button(page, 'Add note').click();
+  // The person does not wait for the note: the sheet's ✕, then Me.
+  await byId(page, 'sheet-close').last().click();
+}
+
+test('ACCT-063 On the web, sign-out waits for a change the browser is still saving (LAN-540)', async ({ browser }) => {
+  const w = world();
+  const { context, page } = await ownBrowser(browser, w, 'TRANS');
+  await languageLoaded(page);
+  await offline(page, true);
+  await addNoteWhileSaving(page, w, 'ACCT-063 note still saving', { offline: true });
+  await openMe(page);
+  await button(page, 'Sign out').click();
+  await expect(text(page, 'Not yet').or(text(page, 'Sign out?'))).toBeVisible();
+  // The person taps Sign Out at once, before the browser has saved the note.
+  if (await primary(page).isEnabled()) await primary(page).click();
+  // The browser keeps the note, and says it still has to send it.
+  await expect(text(page, 'Not yet')).toBeVisible({ timeout: 45_000 });
+  await expect(text(page, 'Still to send: 1 change. This device is offline. Sign out once they have synced so they are not stranded here.')).toBeVisible();
+  await expect(primary(page)).toBeDisabled();
+  expect((await deviceEvents(page, w.languages.A.orgId, w.languages.A.languageId)).filter((r) => r.status === 'pending')).toHaveLength(1);
+  await context.close();
+});
+
 test('ACCT-041 A looked-after account is warned before signing out', async ({ page }) => {
   await openAs(page, world(), 'KEPT');
   await openMe(page);
@@ -956,6 +1004,33 @@ test('ACCT-046 Deleting waits for work to send @p0', async ({ page }) => {
   await button(page, 'Delete account').click();
   await expect(text(page, 'Send your work first')).toBeHidden();
   await expect(deleteButton(page)).toBeEnabled();
+});
+
+test('ACCT-064 Deleting waits for a change the browser is still saving (LAN-540)', async ({ browser }) => {
+  const { world: w, who } = await newAccount(world(), 3, 'translator');
+  const context = await browser.newContext({ viewport: { width: 430, height: 932 } });
+  await quietDevServer(context);
+  const page = await context.newPage();
+  try {
+    await openAs(page, w, who.key);
+    await languageLoaded(page);
+    await addNoteWhileSaving(page, w, 'ACCT-064 note still saving');
+    await openDelete(page);
+    // The person deletes at once, before the browser has saved the note.
+    await deleteButton(page).click();
+    await expect(text(page, /^Delete .+’s account\?$/)).toBeVisible();
+    await deleteButton(page).click();
+    // The account stays, and the note goes to the team (online, the "Send your work first" banner may show only a moment).
+    await expect(text(page, /^Delete .+’s account\?$/)).toBeHidden({ timeout: 45_000 });
+    await expectSent(page, w, 'A', 45_000);
+    await expect(heading(page, 'Delete Account')).toBeVisible();
+    await expect(deleteButton(page)).toBeEnabled();
+    const { error } = await who.sb.auth.signInWithPassword({ email: who.email, password: who.password });
+    expect(error).toBeNull();
+  } finally {
+    await context.close();
+    await deleteNew(who).catch(() => {});
+  }
 });
 
 test('ACCT-048 A server error on delete keeps you signed in', async ({ page }) => {
