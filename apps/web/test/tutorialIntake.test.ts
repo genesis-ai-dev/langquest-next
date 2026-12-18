@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { chosenOnIntake, filmName, filmProblem, heldFilmName, heldStillName, languageOfAsset, manifestName, readManifest, takeInFilms, tutorialsRelease, tutorialsTag, type Film, type IntakeReport } from '../../../server/tutorialIntakeModel';
 import type { ChannelLanguage } from '../../../server/youtube';
@@ -144,6 +146,45 @@ describe('tutorial intake', () => {
     const going = await takeInFilms({ ...own.deps, stored: async () => { tries += 1; throw Object.assign(new Error('stored 403'), { name: 'stored_403', server: false }); } }, fresh());
     expect(tries).toBe(3);
     expect(going).toMatchObject({ films: 3, failed: 3 });
+  });
+
+  it('names the step and the network\'s code of a failed request, not only TypeError (LAN-544)', async () => {
+    // Node's fetch throws a bare TypeError for a lost connection: on a refused one, and on a body cut short. The run kept
+    // only "TypeError", so nobody could say whether GitHub's release or the Worker failed, or how.
+    const server = createServer((_req, res) => {
+      res.writeHead(200, { 'content-length': '1000', 'content-type': 'video/mp4' });
+      res.write('only part of the film');
+      setTimeout(() => res.destroy(), 20);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const cut = `http://127.0.0.1:${(server.address() as AddressInfo).port}/film.mp4`;
+    const closed = await new Promise<number>((resolve) => {
+      const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address() as AddressInfo; s.close(() => resolve(port)); });
+    });
+    try {
+      const record = film('record-a-passage', 'grabar');
+      const w = world({ es: { language: 'es', films: [record] } }, {});
+      const report = await takeInFilms({
+        ...w.deps,
+        manifest: async (language) => {
+          if (language !== 'fr') return w.deps.manifest(language);
+          await fetch(`http://127.0.0.1:${closed}/manifest-${language}.json`);
+          return null;
+        },
+        download: async () => new Uint8Array(await (await fetch(cut)).arrayBuffer())
+      }, fresh());
+      // es: the film's body is cut short. fr: its manifest's connection is refused, so fr is not counted.
+      expect(report).toMatchObject({ languages: 1, films: 1, brought: 0, failed: 2, firstError: 'download:TypeError:UND_ERR_SOCKET' });
+      const manifestOnly = await takeInFilms({ ...w.deps, manifest: async (language) => {
+        if (language !== 'fr') return null;
+        await fetch(`http://127.0.0.1:${closed}/manifest-${language}.json`);
+        return null;
+      } }, fresh());
+      expect(manifestOnly).toMatchObject({ languages: 0, failed: 1, firstError: 'manifest:fetch_failed:ECONNREFUSED' });
+    } finally {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });
 
