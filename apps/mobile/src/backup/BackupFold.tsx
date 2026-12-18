@@ -191,7 +191,11 @@ export function BackupFold(props: {
       <Sheet visible={mode !== null} title={title} onClose={close}
         sub={step === 'password' && mode !== 'restore' ? t('backup.password.sub') : step === 'set' ? t('backup.password.setSub') : undefined}
         footer={step === 'password' || step === 'set' ? (
-          <PrimaryBtn label={t('backup.password.go')} help={t('backup.password.goHelp')} disabled={!password} onPress={run(afterPassword)} />
+          <>
+            {/* Beside the button, not under the fields: with the keyboard up, the fields scroll and the button stays in sight. */}
+            {problem ? <Text style={txt.error} accessibilityRole="alert">{problem}</Text> : null}
+            <PrimaryBtn label={t('backup.password.go')} help={t('backup.password.goHelp')} disabled={!password} onPress={run(afterPassword)} />
+          </>
         ) : step === 'look' ? (
           <PrimaryBtn label={t('backup.restoring.go')} help={t('backup.restoring.goHelp')} onPress={restore} />
         ) : step === 'done' ? (
@@ -206,7 +210,6 @@ export function BackupFold(props: {
               <Field label={t('backup.password.field')} help={t('backup.password.fieldHelp')} value={password} onChangeText={setPassword} secure autoFocus
                 onSubmit={step === 'password' ? run(afterPassword) : undefined} />
               {step === 'set' ? <Field label={t('backup.password.again')} help={t('backup.password.againHelp')} value={again} onChangeText={setAgain} secure onSubmit={run(afterPassword)} /> : null}
-              {problem ? <Text style={txt.error}>{problem}</Text> : null}
             </>
           ) : null}
           {step === 'pick' ? (
