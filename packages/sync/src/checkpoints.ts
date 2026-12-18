@@ -163,6 +163,21 @@ export class SnapshotPieces {
     return `${this.chunkKey()}:${serverSeq}:${index}`;
   }
 
+  /**
+   * Which of a snapshot's pieces are saved here, from one read of their keys: their text is not read (LAN-524).
+   * A language kept on disk reads the text once, after the last piece comes (`readKept`).
+   */
+  async heldPieces(serverSeq: number, chunks: number): Promise<Set<number>> {
+    const prefix = `${this.chunkKey()}:${serverSeq}:`;
+    const held = new Set<number>();
+    for (const key of await this.host.store.metaKeysHeld(prefix)) {
+      const rest = key.slice(prefix.length);
+      const i = Number(rest);
+      if (/^\d+$/.test(rest) && i < chunks) held.add(i);
+    }
+    return held;
+  }
+
   /** Forget pieces kept from a whole-snapshot download. */
   async dropChunks(): Promise<void> {
     try {

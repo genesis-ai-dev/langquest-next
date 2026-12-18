@@ -720,6 +720,13 @@ where e.org_id=? and e.stream_id=? and e.status='nearby' group by 1`,
     return rows[0]?.value;
   }
 
+  /** `substr`, not `like`, as `clearMeta`. Only the keys cross to the app: a saved piece is 256 KB of text. */
+  async metaKeysHeld(prefix: string): Promise<string[]> {
+    if (prefix === '') return [];
+    const rows = await this.db.all<{ key: string }>(`select key from meta where substr(key, 1, length(?)) = ? and value <> ''`, [prefix, prefix]);
+    return rows.map((r) => r.key);
+  }
+
   async setMeta(key: string, value: string): Promise<void> {
     await this.commit({ meta: { [key]: value } });
   }
