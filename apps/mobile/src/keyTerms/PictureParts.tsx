@@ -9,15 +9,17 @@
 // Loaded the first time a word's page shows it (lazyPictures.tsx).
 import { ORG_STREAM, type DictionaryPartDoc, type KeyTermView } from '@langquest-next/core';
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { HelpRow } from '../helpMode/helpBadge';
-import { GhostBtn, Group, Row, SearchField, SectionLabel, Sheet, SmallBtn } from '../ui/kit';
+import { GhostBtn, Group, Ico, Row, SearchField, SectionLabel, Sheet, SmallBtn } from '../ui/kit';
 import { C, space } from '../ui/theme';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { WordMedia } from '../study/ui';
+import { useStudyFileUri } from '../study/useStudyFileUri';
+import { studyUri } from '../study/studyFiles';
 import { canPickFiles } from '../storage/pickedFile';
 import { loadDocs } from '../library/docStore';
 import { articleIn } from '../reference/dictionaryModel';
@@ -100,7 +102,8 @@ function PictureSheet(props: { ctx: Ctx; term: KeyTermView; onClose: () => void 
           <Group>
             {term.media.map((m, i) => (
               <HelpRow key={m.mediaId} of="keyWordPictures.onWord">
-              <Row icon={m.kind === 'video' ? 'video' : 'media'} label={m.title} last={i === term.media.length - 1}
+              <Row leading={<Thumb ctx={ctx} kind={m.kind} file={{ hash: m.hash, format: m.format }} url={m.url} streamId={mediaStream(m, ctx.language.languageId ?? '', ORG_STREAM)} />}
+                label={m.title} last={i === term.media.length - 1}
                 right={<SmallBtn label={t('keyWordPictures.remove')} icon="trash" disabled={busy} help={t('keyWordPictures.removeHelp', { title: m.title })}
                   onPress={() => void run(() => takeOffMedia(ctx, term.termId, m))} />} />
               </HelpRow>
@@ -119,7 +122,7 @@ function PictureSheet(props: { ctx: Ctx; term: KeyTermView; onClose: () => void 
             const on = isOnWord(term.media, c);
             return (
               <HelpRow key={c.key} of="keyWordPictures.found">
-              <Row icon={c.kind === 'video' ? 'video' : 'media'} label={c.title} sub={c.from} last={i === found.length - 1}
+              <Row leading={<Thumb ctx={ctx} kind={c.kind} file={c.picture} url={c.picture?.url} streamId={ORG_STREAM} />} label={c.title} sub={c.from} last={i === found.length - 1}
                 right={on ? <Text style={[txt.xsStrong, { color: C.green }]}>{t('keyWordPictures.isOn')}</Text>
                   : <SmallBtn label={t('keyWordPictures.put')} icon="plus" disabled={busy} help={t('keyWordPictures.putHelp', { title: c.title, word: term.term })}
                     onPress={() => void run(async () => { await put(c); return true; })} />} />
@@ -142,8 +145,23 @@ function PictureSheet(props: { ctx: Ctx; term: KeyTermView; onClose: () => void 
   );
 }
 
+/** A small picture at the start of a row, so the person sees what they choose; a video's mark for a video. */
+function Thumb(props: { ctx: Ctx; kind: 'picture' | 'video'; file?: { hash: string; format: string } | undefined; url?: string | undefined; streamId: string }) {
+  const picture = props.kind === 'picture';
+  const { uri } = useStudyFileUri(props.ctx.language.orgId, picture ? props.file : undefined, picture ? props.url : undefined, { streamId: props.streamId });
+  const shown = uri && uri === props.url ? studyUri(uri) : uri;
+  return (
+    <View style={styles.thumb}>
+      {picture && shown ? <Image source={{ uri: shown }} style={styles.thumbImage} accessibilityIgnoresInvertColors />
+        : <Ico name={picture ? 'media' : 'video'} size={22} color={C.primary} />}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   item: { gap: space.xs, marginBottom: space.md },
   status: { color: C.muted, paddingVertical: space.sm },
-  own: { gap: space.sm }
+  own: { gap: space.sm },
+  thumb: { width: 56, height: 56, borderRadius: 12, backgroundColor: C.light, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  thumbImage: { width: 56, height: 56 }
 });
