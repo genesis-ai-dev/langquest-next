@@ -2915,7 +2915,7 @@
       },
       "reportingTitle": "Pag-uulat at pagba-block",
       "reporting": "I-tap ang bandila sa isang tala, rekording o pagrepaso para iulat ito, o para iulat o i-block ang taong gumawa nito. Itinatago ng pagba-block ang idinadagdag nila, para sa iyo lang, at hindi sila sinasabihan. Nakikita ng mga admin ng iyong organisasyon at ng pangkat ng LangQuest ang mga ulat. Inaaksiyunan namin ang mga ito sa loob ng 24 na oras.",
-      "enforcement": "Inaalis ang nilalamang lumalabag sa mga tuntuning ito. Maaaring alisin sa kanilang organisasyon ang mga lumalabag sa mga ito, at masuspinde o mabura ang kanilang account. Mga tanong o ulat sa email: admin@frontierrnd.com.",
+      "enforcement": "Inaalis ang nilalamang lumalabag sa mga tuntuning ito. Maaaring alisin sa kanilang organisasyon ang mga lumalabag sa mga ito, at masuspinde o mabura ang kanilang account. Mga tanong o ulat sa email: contact@langquest.org.",
       "privacyTitle": "Patakaran sa Privacy",
       "privacy": "Itinatago ng LangQuest ang iyong email, ang iyong pangalan at ang gawaing ginagawa mo, para magkasamang makapagtrabaho ang iyong pangkat, kahit offline. Nakikita ng mga miyembro ng iyong organisasyon ang iyong gawain; ang ipinasyang ibahagi lang ng iyong organisasyon ang nakikita ng publiko. Walang patalastas at walang pagsubaybay. Maaaring i-off sa Mga Setting ang mga ulat ng bilis at error, at doon mo rin mabubura ang iyong account. Nananatili sa iyong organisasyon ang mga rekording na ginawa mo.",
       "readFull": "Basahin ang buong patakaran sa privacy",
@@ -3332,7 +3332,7 @@
       "reportSelf": "Hindi mo maiuulat ang iyong sarili.",
       "notInOrg": "Wala sa organisasyong ito ang taong iyan.",
       "notOnRecord": "Wala iyan sa talaan.",
-      "tooManyReports": "Napakaraming ulat iyan para sa isang araw. Mag-email na lang sa admin@frontierrnd.com.",
+      "tooManyReports": "Napakaraming ulat iyan para sa isang araw. Mag-email na lang sa contact@langquest.org.",
       "blockSelf": "Hindi mo maba-block ang iyong sarili.",
       "tooManyBlocks": "Na-block mo na ang pinakamaraming taong kaya ng isang account."
     },

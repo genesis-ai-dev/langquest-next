@@ -3014,7 +3014,7 @@
       },
       "reportingTitle": "Reportar y bloquear",
       "reporting": "Toca la bandera en una nota, grabación o revisión para reportarla, o para reportar o bloquear a la persona que la hizo. Bloquear oculta lo que esa persona agrega, solo para ti, y no se le avisa. Los administradores de tu organización y el equipo de LangQuest ven los reportes. Actuamos sobre ellos en un plazo de 24 horas.",
-      "enforcement": "El contenido que no cumple estos términos se elimina. Las personas que no los cumplen pueden ser sacadas de su organización, y su cuenta puede ser suspendida o eliminada. Preguntas o reportes por correo: admin@frontierrnd.com.",
+      "enforcement": "El contenido que no cumple estos términos se elimina. Las personas que no los cumplen pueden ser sacadas de su organización, y su cuenta puede ser suspendida o eliminada. Preguntas o reportes por correo: contact@langquest.org.",
       "privacyTitle": "Política de privacidad",
       "privacy": "LangQuest guarda tu correo, tu nombre y el trabajo que haces, para que tu equipo pueda trabajar junto, incluso sin conexión. Los miembros de tu organización ven tu trabajo; el público solo ve lo que tu organización decide compartir. Sin anuncios y sin rastreo. Los informes de velocidad y de errores se pueden desactivar en Ajustes, y allí también puedes eliminar tu cuenta. Las grabaciones que hiciste se quedan con tu organización.",
       "readFull": "Leer la política de privacidad completa",
@@ -3434,7 +3434,7 @@
       "reportSelf": "No puedes reportarte a ti mismo.",
       "notInOrg": "Esa persona no está en esta organización.",
       "notOnRecord": "Eso no está en el registro.",
-      "tooManyReports": "Son muchos reportes para un día. Mejor escribe a admin@frontierrnd.com.",
+      "tooManyReports": "Son muchos reportes para un día. Mejor escribe a contact@langquest.org.",
       "blockSelf": "No puedes bloquearte a ti mismo.",
       "tooManyBlocks": "Ya bloqueaste a todas las personas que puede bloquear una cuenta."
     },

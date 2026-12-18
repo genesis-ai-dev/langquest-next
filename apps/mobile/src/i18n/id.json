@@ -2816,7 +2816,7 @@
       },
       "reportingTitle": "Melaporkan dan memblokir",
       "reporting": "Ketuk bendera pada catatan, rekaman, atau pemeriksaan untuk melaporkannya, atau untuk melaporkan atau memblokir orang yang membuatnya. Memblokir menyembunyikan apa yang mereka tambahkan, hanya untuk Anda, dan mereka tidak diberi tahu. Admin organisasi Anda dan tim LangQuest melihat laporan. Kami menindaklanjutinya dalam 24 jam.",
-      "enforcement": "Konten yang melanggar ketentuan ini akan dihapus. Orang yang melanggarnya dapat dikeluarkan dari organisasinya, dan akunnya ditangguhkan atau dihapus. Pertanyaan atau laporan lewat email: admin@frontierrnd.com.",
+      "enforcement": "Konten yang melanggar ketentuan ini akan dihapus. Orang yang melanggarnya dapat dikeluarkan dari organisasinya, dan akunnya ditangguhkan atau dihapus. Pertanyaan atau laporan lewat email: contact@langquest.org.",
       "privacyTitle": "Kebijakan Privasi",
       "privacy": "LangQuest menyimpan email, nama, dan pekerjaan Anda, agar tim Anda dapat bekerja bersama, bahkan saat offline. Anggota organisasi Anda melihat pekerjaan Anda; publik hanya melihat apa yang dipilih organisasi Anda untuk dibagikan. Tanpa iklan dan tanpa pelacakan. Laporan kecepatan dan kesalahan dapat dimatikan di Pengaturan, dan Anda dapat menghapus akun Anda di sana. Rekaman yang Anda buat tetap berada di organisasi Anda.",
       "readFull": "Baca kebijakan privasi lengkap",
@@ -3230,7 +3230,7 @@
       "reportSelf": "Anda tidak dapat melaporkan diri sendiri.",
       "notInOrg": "Orang itu tidak ada di organisasi ini.",
       "notOnRecord": "Itu tidak ada di riwayat.",
-      "tooManyReports": "Itu terlalu banyak laporan untuk satu hari. Kirim email ke admin@frontierrnd.com saja.",
+      "tooManyReports": "Itu terlalu banyak laporan untuk satu hari. Kirim email ke contact@langquest.org saja.",
       "blockSelf": "Anda tidak dapat memblokir diri sendiri.",
       "tooManyBlocks": "Anda sudah memblokir sebanyak mungkin orang untuk satu akun."
     },

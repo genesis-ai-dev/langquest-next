@@ -2915,7 +2915,7 @@
       },
       "reportingTitle": "Reporting and blocking",
       "reporting": "Tap the flag on a note, recording or review to report it, or to report or block the person who made it. Blocking hides what they add, for you only, and they are not told. Your organization's admins and the LangQuest team see reports. We act on them within 24 hours.",
-      "enforcement": "Content that breaks these terms is removed. People who break them may be removed from their organization, and their account suspended or deleted. Questions or reports by email: admin@frontierrnd.com.",
+      "enforcement": "Content that breaks these terms is removed. People who break them may be removed from their organization, and their account suspended or deleted. Questions or reports by email: contact@langquest.org.",
       "privacyTitle": "Privacy Policy",
       "privacy": "LangQuest keeps your email, your name and the work you do, so your team can work together, even offline. Your organization's members see your work; the public sees only what your organization chooses to share. No ads and no tracking. Speed and error reports can be turned off in Settings, and you can delete your account there. Recordings you made stay with your organization.",
       "readFull": "Read the full privacy policy",
@@ -3332,7 +3332,7 @@
       "reportSelf": "You cannot report yourself.",
       "notInOrg": "That person is not in this organization.",
       "notOnRecord": "That is not on the record.",
-      "tooManyReports": "That is a lot of reports for one day. Email admin@frontierrnd.com instead.",
+      "tooManyReports": "That is a lot of reports for one day. Email contact@langquest.org instead.",
       "blockSelf": "You cannot block yourself.",
       "tooManyBlocks": "You have blocked as many people as one account can."
     },
