@@ -70,7 +70,7 @@ export function RecordElsePage(props: {
           {can.note ? <SmallOption testID="else-note" icon="note" label={t('common.addNote')} help={t('passage.else.addNoteHelp')} onPress={() => setNoting('note')} /> : null}
           <SmallOption testID="else-reference" icon="book" label={t('passage.else.whatHelps')} help={t('passage.else.whatHelpsHelp')} onPress={() => go('passage_reference')} />
         </View>
-        {canAct ? <Text style={txt.xs}>{t('passage.else.teamOptions', { section: t('passage.path.thenTheTeam') })}</Text> : null}
+        {canAct ? <Text style={txt.xs}>{t('passage.else.teamOnPath')}</Text> : null}
       </View>
       {sheets}
     </Screen>

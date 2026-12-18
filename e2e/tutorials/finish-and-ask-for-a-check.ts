@@ -66,7 +66,7 @@ export const finishAndAskForACheck: Tutorial = {
     },
     {
       screen: 'passage_record',
-      part: (page) => page.getByRole('button', { name: /^Peer check, asked/ }).locator('visible=true').first(),
+      part: (page) => page.getByRole('button', { name: /^\d+\. Peer check, asked/ }).locator('visible=true').first(),
       say: 'Your version is finished, and the team sees it on My Work. This row shows who was asked.',
       stay: 1.2
     }

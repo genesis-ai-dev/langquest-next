@@ -166,8 +166,7 @@ test('SYNC-009 A translator records and publishes offline @p0', async ({ page, c
   await caughtUp(page, w, 'TRANS');
   await setOffline(context, true);
   await recordAndPublish(page, w, 'P-NEW', 2);
-  await expect(text(page, /^Version 1 · \d+:\d\d$/)).toBeVisible();
-  await expect(text(page, /^Published/)).toBeVisible();
+  await expect(text(page, /^Version 1 · (.+ · )?Published /)).toBeVisible();
   await openSync(page);
   expect((await logHere(page, w)).waiting).toBeGreaterThan(0);
   // Offline nothing moves, so Uploads says what waits is saved here, never that it is uploading, nor a speed (decision 166).
@@ -201,7 +200,7 @@ test('SYNC-010 A reviewer reviews offline @p0', async ({ page, context, browser 
   await button(page, 'Next: decide').click();
   await button(page, 'Looks good').click();
   await expect(page.getByTestId('toast').locator('visible=true')).toContainText(/^Looks good\. .+ gets it when this device is connected\./);
-  await expect(button(page, /^Peer check, looks good/)).toBeVisible();
+  await expect(button(page, /^\d+\. Peer check, looks good/)).toBeVisible();
   await setOffline(context, false);
   await expectSent(page, w);
   await expectNothingRefused(page, w);
@@ -216,7 +215,7 @@ test('SYNC-010 A reviewer reviews offline @p0', async ({ page, context, browser 
   expect(inbox).toMatch(new RegExp(`^Inbox UNREAD \\(\\d+\\) Rita( Reviewer)? did the Peer (Review|check) you asked for ${w.passages['P-SUBMITTED'].label}`, 'i'));
   expect(inbox).toMatch(new RegExp(`Peer (Review|check): looks good Rita Reviewer approved ${w.passages['P-SUBMITTED'].label}`, 'i'));
   await openRecord(trans.page, w, 'P-SUBMITTED');
-  await expect(button(trans.page, /^Peer check, looks good/)).toBeVisible();
+  await expect(button(trans.page, /^\d+\. Peer check, looks good/)).toBeVisible();
   await trans.context.close();
 });
 
@@ -256,7 +255,7 @@ test('SYNC-012 A translator answers feedback offline', async ({ page, context, b
   await expect(text(page, /Verse 18 is too fast/, false)).toBeVisible();
   await expect(button(page, /feedback$/)).toBeVisible();
   await recordAndPublish(page, w, 'P-NEEDS', 2, { enter: () => button(page, 'Record a fix').click() });
-  await expect(text(page, /^Version 2 · \d+:\d\d$/)).toBeVisible();
+  await expect(text(page, /^Version 2 · (.+ · )?Published /)).toBeVisible();
   await setOffline(context, false);
   await expectSent(page, w);
   await expectNothingRefused(page, w);

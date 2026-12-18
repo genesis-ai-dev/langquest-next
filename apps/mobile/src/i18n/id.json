@@ -3835,11 +3835,9 @@
       "publishedWhen": "Diterbitkan {{when}}",
       "publishedJustNow": "Baru saja diterbitkan",
       "someoneInSentence": "seseorang",
-      "thenAskFor": "Lalu minta {{check}}",
       "hearFeedback": "Dengarkan masukan",
       "feedbackSub": "{{kind}} · perlu perubahan",
       "fix": "Perbaiki, atau biarkan dan sebutkan alasannya",
-      "fixSub": "Lalu dikembalikan ke pemeriksaan",
       "status": {
         "movedPast": "dilewati",
         "movedPastWhy": "dilewati · {{reason}}",
@@ -3848,15 +3846,10 @@
         "answeredBack": "sudah dijawab · kembali ke pemeriksaan",
         "looksGood": "sudah baik",
         "needsChanges": "perlu perubahan",
-        "after": "setelah {{check}}",
         "askedWho": "meminta {{who}}",
         "asked": "diminta",
-        "next": "berikutnya",
-        "afterDone": "setelah Anda selesai",
         "made": "sudah dibuat",
-        "checked": "sudah diperiksa",
-        "afterMade": "setelah dibuat",
-        "checkedBy": "di {{check}}"
+        "checked": "sudah diperiksa"
       },
       "help": {
         "study": "Lalui panduan studi bersama sebelum Anda merekam. Tidak ada yang menunggu langkah ini.",
@@ -3874,10 +3867,11 @@
           "passed": "Tanda pisah: sudah dilewati. Tidak ada yang menunggu tahap ini."
         },
         "teamView": "Pemeriksaan oleh tim: {{status}}.",
-        "checkpoint": "Gembok: tahap ini harus lulus sebelum tahap-tahap sesudahnya."
+        "teamTodo": "Pemeriksaan oleh tim. Ketuk untuk melihat siapa dan pilihannya.",
+        "teamViewTodo": "Pemeriksaan oleh tim.",
+        "checkpoint": "Gembok: tahap ini harus lulus sebelum tahap-tahap sesudahnya.",
+        "sameNumber": "Satu bingkai, satu nomor: pemeriksaan ini dilakukan bersamaan."
       },
-      "thenTheTeam": "Lalu tim",
-      "teamHears": "Lalu tim bisa mendengarnya",
       "makeIt": "Rekam {{what}} dari {{from}} ke {{into}}",
       "checkIt": "Periksa {{what}} dari {{from}} ke {{into}}",
       "checkItInSentence": "pemeriksaan {{what}} dari {{from}} ke {{into}}",
@@ -4006,7 +4000,7 @@
       "movePast": "Lewati titik periksa",
       "movePastSub": "{{step}} adalah tahap wajib. Sebutkan alasannya, dan itu akan tercatat di riwayat",
       "whatHelps": "Yang membantu di sini",
-      "teamOptions": "Setiap pemeriksaan di bawah \"{{section}}\" juga punya pilihan sendiri: ketuk pemeriksaan itu di jalurnya.",
+      "teamOnPath": "Setiap pemeriksaan di jalur juga punya pilihan sendiri: ketuk pemeriksaan itu.",
       "sayInsteadHelp": "Membuka catatan suara untuk perikop ini. Tim Anda mendengarnya di sini.",
       "addNoteHelp": "Tinggalkan catatan pada perikop ini, dengan suara atau diketik. Tim Anda melihatnya di sini.",
       "whatHelpsHelp": "Membuka Alkitab, panduan, dan bantuan lain untuk perikop ini.",

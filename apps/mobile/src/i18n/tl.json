@@ -3961,11 +3961,9 @@
       "publishedWhen": "Na-publish {{when}}",
       "publishedJustNow": "Na-publish ngayon lang",
       "someoneInSentence": "isang tao",
-      "thenAskFor": "Saka hilingin ang {{check}}",
       "hearFeedback": "Pakinggan ang puna",
       "feedbackSub": "{{kind}} · kailangang baguhin",
       "fix": "Ayusin ito, o panatilihin ito at sabihin kung bakit",
-      "fixSub": "Saka ito babalik sa pagsusuri",
       "status": {
         "movedPast": "nilampasan",
         "movedPastWhy": "nilampasan · {{reason}}",
@@ -3974,15 +3972,10 @@
         "answeredBack": "nasagot · balik sa pagsusuri",
         "looksGood": "mukhang maayos",
         "needsChanges": "kailangang baguhin",
-        "after": "pagkatapos ng {{check}}",
         "askedWho": "hiniling: {{who}}",
         "asked": "hiniling",
-        "next": "susunod",
-        "afterDone": "kapag tapos ka na",
         "made": "nagawa na",
-        "checked": "nasuri na",
-        "afterMade": "pagkatapos gawin",
-        "checkedBy": "sa {{check}}"
+        "checked": "nasuri na"
       },
       "help": {
         "study": "Pag-aralan nang magkakasama ang gabay sa pag-aaral bago ka mag-record. Walang naghihintay rito.",
@@ -4000,10 +3993,11 @@
           "passed": "Gitling: naiwan na. Walang naghihintay rito."
         },
         "teamView": "Pagsusuri ng pangkat: {{status}}.",
-        "checkpoint": "Ang kandado: kailangan itong pumasa bago ang mga hakbang pagkatapos nito."
+        "teamTodo": "Pagsusuri ng pangkat. I-tap para makita kung sino at ang mga pagpipilian.",
+        "teamViewTodo": "Pagsusuri ng pangkat.",
+        "checkpoint": "Ang kandado: kailangan itong pumasa bago ang mga hakbang pagkatapos nito.",
+        "sameNumber": "Isang hangganan, isang numero: sabay na ginagawa ang mga pagsusuring ito."
       },
-      "thenTheTeam": "Saka ang pangkat",
-      "teamHears": "Saka ito maririnig ng pangkat",
       "makeIt": "I-record ang {{what}} mula {{from}} patungong {{into}}",
       "checkIt": "Suriin ang {{what}} mula {{from}} patungong {{into}}",
       "checkItInSentence": "pagsusuri ng {{what}} mula {{from}} patungong {{into}}",
@@ -4132,7 +4126,7 @@
       "movePast": "Lampasan ang isang checkpoint",
       "movePastSub": "Ang {{step}} ay hakbang na kailangang pumasa. Sabihin kung bakit, at itatala ito",
       "whatHelps": "Ang nakatutulong dito",
-      "teamOptions": "May sariling mga pagpipilian din ang bawat pagsusuri sa ilalim ng \"{{section}}\": i-tap ito sa landas.",
+      "teamOnPath": "May sariling mga pagpipilian din ang bawat pagsusuri sa landas: i-tap ito.",
       "sayInsteadHelp": "Nagbubukas ng voice note para sa siping ito. Maririnig ito rito ng iyong pangkat.",
       "addNoteHelp": "Mag-iwan ng tala sa siping ito, sinabi o tinype. Makikita ito rito ng iyong pangkat.",
       "whatHelpsHelp": "Binubuksan ang mga Bibliya, gabay at iba pang tulong para sa siping ito.",
