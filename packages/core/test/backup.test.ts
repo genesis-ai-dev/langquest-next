@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import {
-  BACKUP_CHUNK_BYTES, BACKUP_TAG_BYTES, backupHeadBytes, chunkCountOf, chunkOf, parseBackupEvents, parseBackupHeader, parseBackupIndex, readBackupHead,
-  readRecordHead, readTrailer, recordHeadBytes, sealedSizeOf, trailerBytes, utf8Decode, type BackupEvents, type BackupHeader, type BackupIndex
+  BACKUP_CHUNK_BYTES, BACKUP_TAG_BYTES, backupHeadBytes, backupPackListBytes, chunkCountOf, chunkOf, parseBackupEvents, parseBackupHeader, parseBackupIndex, readBackupHead,
+  readBackupPackList, readRecordHead, readTrailer, recordHeadBytes, sealedSizeOf, trailerBytes, utf8Decode, type BackupEvents, type BackupHeader, type BackupIndex
 } from '../src/backupFormat';
 import {
   backupKeyText, backupSecretText, newBackupId, openChunk, openPasswordWrap, openPiece, openServerWrap, parseBackupKeys, parseBackupSecrets, pieceIdOf,
@@ -82,6 +82,25 @@ describe('the file\'s bytes', () => {
     expect(chunkCountOf(BACKUP_CHUNK_BYTES)).toBe(1);
     expect(chunkCountOf(BACKUP_CHUNK_BYTES + 1)).toBe(2);
     expect(chunkOf(BACKUP_CHUNK_BYTES + 1, 1)).toEqual({ plainAt: BACKUP_CHUNK_BYTES, plain: 1, sealedAt: BACKUP_CHUNK_BYTES + BACKUP_TAG_BYTES, last: true });
+  });
+});
+
+describe('a folder packed into one upload', () => {
+  const piece = 'a'.repeat(32) + '.bin';
+  const listed = [{ name: 'index-4.bin', size: 900 }, { name: piece, size: 3_000_000 }];
+
+  it('reads back the list it wrote, asking for more bytes until it has them', () => {
+    const bytes = backupPackListBytes(listed);
+    expect(readBackupPackList(bytes)).toEqual({ files: listed, length: bytes.length });
+    expect(readBackupPackList(bytes.subarray(0, 6))).toEqual({ need: 12 });
+    expect(readBackupPackList(bytes.subarray(0, 20))).toEqual({ need: bytes.length });
+  });
+
+  it('says a backup file\'s first record is no pack, and refuses a list it did not write', () => {
+    expect(readBackupPackList(recordHeadBytes(piece.slice(0, 32), 'events', 10))).toEqual({ error: 'not-a-pack' });
+    for (const files of [[{ name: 'header.bin', size: 1 }], [{ name: '../x.bin', size: 1 }], [{ name: piece, size: -1 }], [{ name: piece, size: 1 }, { name: piece, size: 2 }]]) {
+      expect(readBackupPackList(backupPackListBytes(files))).toEqual({ error: 'damaged' });
+    }
   });
 });
 

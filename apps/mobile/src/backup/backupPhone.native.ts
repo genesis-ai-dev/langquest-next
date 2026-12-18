@@ -4,7 +4,7 @@ import {
 } from '@langquest-next/core/backup';
 import { base64urlDecode, base64urlEncode } from '@langquest-next/core/nearby';
 import {
-  BACKUP_DIAG_SCHEMA, backupContentsOf, emptyRestoreReport, openBackupFile, openBackupFolder, planPieces, restoreBackupPart, updateBackupFolder, writeBackupFile,
+  BACKUP_DIAG_SCHEMA, BackupFolderHeld, backupContentsOf, emptyRestoreReport, openBackupFile, openBackupFolder, planPieces, restoreBackupPart, updateBackupFolder, writeBackupFile,
   type BackupFile, type BackupFolder, type BackupNamedFile, type BackupFolderReadable, type BackupOut, type BackupReadable, type BackupRestoreReport, type BackupSeal, type OpenedBackup
 } from '@langquest-next/sync/backup';
 import type { NearbySigner } from '@langquest-next/sync/nearby';
@@ -14,7 +14,7 @@ import { Directory, File, FileMode } from 'expo-file-system';
 import { diagnostics } from '../diagnostics/diagnostics';
 import { nearbyMarks, phoneSignerFor, readRevoked, ROOT_KEYS } from '../nearby/nearbyPhone.native';
 import { nobleSha256, nobleVerify } from '../nearby/nearbyCryptoModel';
-import { secureStorage } from '../server/secureStorage';
+import { deviceOnlyStorage } from '../server/secureStorage';
 import { getStore } from '../storage/store';
 import { getBlobStore } from '../sync/blobs';
 import { backupCryptoOf, type BackupAes } from './backupCryptoModel';
@@ -22,7 +22,7 @@ import { backupFileName, type BackupOutcome, type BackupRecord, type BackupSaved
 
 /**
  * Backups on an Android phone or an iPhone (docs/backups.md): save one to a folder the person
- * picks, keep one up to date in a folder (Android), and restore one into this phone's log. The
+ * picks, keep one up to date in a folder (by itself on Android, by hand on an iPhone), and restore one into this phone's log. The
  * format, the seal and the restore's rules are core's and sync's; here are the phone's pieces:
  * expo-crypto's native AES-GCM (JavaScript AES is too slow for gigabytes), the folder the system
  * picker grants (no new permission), the event store, the file store and nearby's marks.
@@ -57,6 +57,11 @@ const lastKey = (actorId: string) => `backupLast:${actorId}`;
 const folderKey = (actorId: string) => `backupFolder:${actorId}`;
 /** The kept folder's seal: its data key and header, device-only in the Keychain or Keystore, so the folder updates without the password. */
 const folderSealKey = (actorId: string) => `backup-folder-seal:${actorId}`;
+/**
+ * The kept folder's data key stays on this phone: on an iPhone neither an iCloud backup nor a
+ * move to a new iPhone carries it (Android's Keystore never leaves the phone either).
+ */
+const keptKeys = deviceOnlyStorage;
 
 let allowed = false;
 function diag(n: Record<string, number>, t: Record<string, string>): void {
@@ -119,9 +124,9 @@ function folderOf(dir: Directory): BackupFolder & BackupFolderReadable {
 }
 
 /** The system's folder picker; null when the person backed out. */
-export async function pickFolder(): Promise<Directory | null> {
+export async function pickFolder(startAt?: string): Promise<Directory | null> {
   try {
-    return await Directory.pickDirectoryAsync();
+    return await Directory.pickDirectoryAsync(startAt || undefined);
   } catch {
     return null;
   }
@@ -256,7 +261,7 @@ export async function saveBackup(ask: SaveAsk, dir: Directory): Promise<BackupSa
   }
 }
 
-// ---- Keep a backup in a folder (Android) ---------------------------------------------------
+// ---- Keep a backup in a folder ----------------------------------------------------------------
 
 export interface KeptFolder { uri: string; on: boolean }
 
@@ -264,7 +269,7 @@ export interface KeptFolder { uri: string; on: boolean }
 interface KeptSeal { header: BackupHeader; dataKey: string; newHeader?: boolean }
 
 async function readKeptSeal(actorId: string): Promise<KeptSeal | null> {
-  const text = await secureStorage.getItem(folderSealKey(actorId));
+  const text = await keptKeys.getItem(folderSealKey(actorId));
   return text ? JSON.parse(text) as KeptSeal : null;
 }
 
@@ -280,13 +285,16 @@ export async function keptFolder(actorId: string): Promise<KeptFolder | null> {
 export async function keepFolder(ask: SaveAsk, dir: Directory): Promise<BackupSaved> {
   if (!BACKUPS_BUILT) return { outcome: 'no-key' };
   const { seal } = await sealOf(ask, ask.now);
-  await secureStorage.setItem(folderSealKey(ask.actorId), JSON.stringify({ header: seal.header, dataKey: base64urlEncode(seal.dataKey) } satisfies KeptSeal));
+  await keptKeys.setItem(folderSealKey(ask.actorId), JSON.stringify({ header: seal.header, dataKey: base64urlEncode(seal.dataKey) } satisfies KeptSeal));
   await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify({ uri: dir.uri, on: true } satisfies KeptFolder));
-  return updateFolder({ ...ask, password: '' });
+  const first = await updateFolder({ ...ask, password: '' }, dir);
+  // Someone else's backup is there: the folder is not kept, so the person picks another.
+  if (first.outcome === 'other-backup') await stopFolder(ask.actorId);
+  return first;
 }
 
 export async function stopFolder(actorId: string): Promise<void> {
-  await secureStorage.removeItem(folderSealKey(actorId));
+  await keptKeys.removeItem(folderSealKey(actorId));
   await (await getStore()).setMeta(folderKey(actorId), JSON.stringify({ uri: '', on: false } satisfies KeptFolder));
 }
 
@@ -302,8 +310,8 @@ export async function rewrapFolder(actorId: string, password: string): Promise<b
   if (!stored || !dataKey || !password) return false;
   const header: BackupHeader = { ...stored.header, password: await wrapForPassword(crypto, dataKey, password, stored.header.id) };
   // Turned off while the key was being wrapped: nothing to keep.
-  if (!(await secureStorage.getItem(folderSealKey(actorId)))) return false;
-  await secureStorage.setItem(folderSealKey(actorId), JSON.stringify({ header, dataKey: stored.dataKey, newHeader: true } satisfies KeptSeal));
+  if (!(await keptKeys.getItem(folderSealKey(actorId)))) return false;
+  await keptKeys.setItem(folderSealKey(actorId), JSON.stringify({ header, dataKey: stored.dataKey, newHeader: true } satisfies KeptSeal));
   return true;
 }
 
@@ -311,13 +319,18 @@ export async function rewrapFolder(actorId: string, password: string): Promise<b
 async function headerTaken(actorId: string, header: BackupHeader): Promise<void> {
   const now = await readKeptSeal(actorId);
   if (now?.newHeader !== true || now.header.password.salt !== header.password.salt) return;
-  await secureStorage.setItem(folderSealKey(actorId), JSON.stringify({ header: now.header, dataKey: now.dataKey } satisfies KeptSeal));
+  await keptKeys.setItem(folderSealKey(actorId), JSON.stringify({ header: now.header, dataKey: now.dataKey } satisfies KeptSeal));
 }
 
 let updating: Promise<BackupSaved> | null = null;
 
-/** Brings the kept folder up to date; one update at a time. `gone`: the card is out or the folder unwritable. */
-export function updateFolder(ask: Omit<SaveAsk, 'plainNames'>): Promise<BackupSaved> {
+/**
+ * Brings the kept folder up to date; one update at a time. `gone`: the card is out or the folder
+ * unwritable; `other-backup`: the folder holds someone else's, and nothing was written. Android
+ * finds the folder by its address; an iPhone, which keeps no access to it once the app closes,
+ * has the person pick it (`picked`), and the picker starts there next time.
+ */
+export function updateFolder(ask: Omit<SaveAsk, 'plainNames'>, picked?: Directory): Promise<BackupSaved> {
   updating ??= (async (): Promise<BackupSaved> => {
     const started = Date.now();
     const kept = await keptFolder(ask.actorId);
@@ -328,7 +341,7 @@ export function updateFolder(ask: Omit<SaveAsk, 'plainNames'>): Promise<BackupSa
     const seal: BackupSeal = { crypto, dataKey, header: stored.header, savedBy: ask.actorId, savedAt: ask.now };
     let dir: Directory;
     try {
-      dir = new Directory(kept.uri);
+      dir = picked ?? new Directory(kept.uri);
       if (!dir.exists) throw new Error('gone');
     } catch {
       await keepRecord(ask.actorId, { ...((await readRecord(ask.actorId)) ?? { at: 0, where: 'folder', recordings: 0, changes: 0, people: 0, bytes: 0, parts: 1 }), folderGone: ask.now });
@@ -338,11 +351,16 @@ export function updateFolder(ask: Omit<SaveAsk, 'plainNames'>): Promise<BackupSa
     try {
       const updated = await updateBackupFolder(seal, await planFor(ask, seal), folderOf(dir), { progress: ask.progress, newHeader: stored.newHeader === true });
       if (stored.newHeader === true) await headerTaken(ask.actorId, stored.header);
+      if (picked && picked.uri !== kept.uri) await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify({ uri: picked.uri, on: true } satisfies KeptFolder));
       const summary = summaryOf([updated.index]);
       await keepRecord(ask.actorId, { at: ask.now, where: 'folder', ...summary, parts: 1 });
       diag({ ms: Date.now() - started, wrote: updated.wrote, kept: updated.kept, removed: updated.removed, ...summary }, { event: 'folder', outcome: 'ok' });
       return { outcome: 'ok', ...summary, parts: 1, names: [] };
     } catch (e) {
+      if (e instanceof BackupFolderHeld) {
+        diag({ ms: Date.now() - started }, { event: 'folder', outcome: 'other-backup' });
+        return { outcome: 'other-backup' };
+      }
       const outcome: BackupOutcome = /space|full|ENOSPC/i.test(String(e)) ? 'no-room' : 'gone';
       await keepRecord(ask.actorId, { ...((await readRecord(ask.actorId)) ?? { at: 0, where: 'folder', recordings: 0, changes: 0, people: 0, bytes: 0, parts: 1 }), folderGone: ask.now });
       diag({ ms: Date.now() - started }, { event: 'folder', outcome, error: e instanceof Error ? e.name : 'unknown' });

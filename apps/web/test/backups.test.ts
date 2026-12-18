@@ -250,6 +250,20 @@ describe('beginning a backup upload', () => {
     }
     expect(s.uploads.size).toBe(1);
   });
+
+  it('begins a done upload again for another size: a kept folder packed again after an update', async () => {
+    const s = setup();
+    const head = backupHeadBytes(await headerOf());
+    const { upload } = await (await handleBackups(begin(head, SIZE), s.deps)).json() as Began;
+    s.store.rows.get(upload.id)!.status = 'done';
+    const again = await (await handleBackups(begin(head, SIZE + 5_000), s.deps)).json() as Began;
+    expect(again.upload).toMatchObject({ id: upload.id, status: 'uploading', sizeBytes: SIZE + 5_000, partsDone: [], result: null });
+    for (const status of ['queued', 'opening'] as const) {
+      s.store.rows.get(upload.id)!.status = status;
+      const got = await (await handleBackups(begin(head, SIZE + 9_000), s.deps)).json() as Began;
+      expect(got.upload).toMatchObject({ id: upload.id, status, sizeBytes: SIZE + 5_000 });
+    }
+  });
 });
 
 describe('the parts and the end of an upload', () => {

@@ -11,6 +11,7 @@ shared with it. The plan and its reasons are `docs/backup-files-plan.md`. The de
 - `docs/decisions/2026-12-18-a-backup-holds-only-unsent-work.md`
 - `docs/decisions/2026-12-18-backups-are-off-until-staff-turn-them-on.md`
 - `docs/decisions/2026-12-18-android-keeps-a-backup-in-a-folder.md`
+- `docs/decisions/2026-12-18-an-iphone-keeps-a-backup-in-a-folder-updated-by-hand.md`
 - `docs/decisions/2026-12-18-a-backup-never-signs-anyone-in.md`
 - `docs/decisions/2026-12-18-the-web-app-delivers-a-backup-by-the-relays-rule.md`
 - the amendments to decisions 168 and 236.
@@ -25,6 +26,9 @@ shared with it. The plan and its reasons are `docs/backup-files-plan.md`. The de
   cheapest field phone is still to measure, and a later file can ask more.
 - **The kept folder keeps the backup's data key**, not a key derived from the password, and any
   sign-out drops it.
+- **An iPhone keeps a folder too**, updated by hand with no password, where the plan had iPhones
+  save only by hand.
+- **The web app takes a kept folder too**, packed into one upload in the browser.
 
 ## Who has it
 
@@ -67,8 +71,17 @@ LangQuest's own container (`packages/core/src/backupFormat.ts`), one file or a f
 - **Parts.** A file over 2 GB goes in parts (`…-part2.lqb`), each with its own header and index,
   for FAT32 sticks and messaging apps. Each part restores what it holds; a restore says which
   parts are still missing.
-- **A folder** (Android's kept folder) holds the same pieces, each its own file named by its id,
-  with `header.bin` and `index-N.bin`, so an update writes only what is new.
+- **A folder** (a kept folder) holds the same pieces, each its own file named by its id, with
+  `header.bin` and `index-N.bin`, so an update writes only what is new. Each update's index is
+  sealed under its own number; saving the same file again under a kept key would seal a second
+  index with the first one's key and nonce, so a key is kept only for a folder. An update writes
+  nothing into a folder whose header is another backup's (`BackupFolderHeld`); a header that does
+  not read is written again.
+- **A folder packed into one upload**, for the web app: the folder's `header.bin`, so the upload's
+  head reads as a file's, then `LQBKPACK`, the list's length and the list (`[name, size]` pairs),
+  then each file in the list's order (`readBackupPackList`; the browser writes it in
+  `apps/mobile/src/backup/backupFolderPack.ts`, since the web app may not import core's backup
+  entry). Only the newest index goes. No key is needed to make one: every file is sealed.
 - **Names.** `langquest-backup-2026-12-17-1430.lqb`; on a disguised phone `backup-20261217.bin`
   (`backupFileName`, `apps/mobile/src/backup/backupModel.ts`).
 
@@ -100,10 +113,14 @@ or full (amber); nothing nudges.
   password when next online if the account has none. They pick a folder through the system
   picker (no new permission), and the phone writes the file there, with progress, then says what
   it holds: "12 recordings and 340 changes, from 3 people · 410 MB".
-- **Keep a backup in a folder** (Android). The person picks a folder and types their password
-  once; the phone keeps that backup's data key and header in the Keystore and updates the folder
-  each time the app goes to the background (`useBackupUpkeep`). Any sign-out drops the key and
-  stops the folder (`backupSignOut.ts`). A password the phone learns while signed in (Edit
+- **Keep a backup in a folder.** The person picks a folder and types their password once; the
+  phone keeps that backup's data key and header for this device only (`deviceOnlyStorage`: the
+  Keystore, or the Keychain where no iCloud backup carries it). Android updates the folder each
+  time the app goes to the background (`useBackupUpkeep`). An iPhone has **Update the backup**:
+  the picker opens at the folder, the person taps Open, and what is new is written, with no
+  password; an iPhone keeps no access to a folder once the app closes. A folder that holds
+  another backup is refused, in words. Any sign-out drops the key and stops the folder
+  (`backupSignOut.ts`). A password the phone learns while signed in (Edit
   Profile, a reset link) wraps the kept key for it (`rewrapFolder`), and the next update writes
   the header again, so the folder opens with the password the person has now; no piece is
   written again. A backup saved by hand keeps the password of the day it was saved.
@@ -127,8 +144,11 @@ backup, since it forgets everything on sign-out (decision 11); it brings in a te
 their phone is lost or taken. The person chooses every file of the backup; each goes up whole in
 50 MiB parts, then each is handed to the server's job, one right after another. Choosing the same
 files again goes on where an upload stopped. The list under the button says what the server
-delivered, stored, already had, refused, and what waits for its author. It takes backup files,
-not a kept folder: a folder's backup is restored on the person's own phone.
+delivered, stored, already had, refused, and what waits for its author. **Choose a backup folder**
+(where the browser can choose one) takes a kept folder, or a stick holding several: each backup
+in it goes up packed into one file (`packBackupFolders`), which the job opens as the folder it
+came from (`openBackupUpload`). The same folder packs to the same bytes, so it resumes as a file
+does; packed again after the phone updated it, it is another size, and the upload begins again.
 
 | Route (`apps/web/worker/backups.ts`) | What |
 | --- | --- |
@@ -163,12 +183,15 @@ took, sizes and counts. No name, password, key or content.
 
 - `packages/core/test/backup.test.ts`: the format, the seal, the index's nonces, the restore plan.
 - `packages/sync/test/backup.test.ts`: contents, writing, reading, restoring on both stores, owner
-  only, cut-short and tampered files, parts, folder updates.
+  only, cut-short and tampered files, parts, folder updates, a new password's header, a folder
+  holding another backup, packed folders.
+- `apps/mobile/test/backupFolderPack.test.ts`: the browser's pack opens in the job's reader.
 - `apps/mobile/test/backupModel.test.ts`, `backupCryptoModel.test.ts`, `backupUploadModel.test.ts`.
 - `server/backupSmoke.sql`: the feature, the uploads table, `backup_append_events`.
 
 **Before release, on real phones:** an SD card and a USB-C stick on Android, and a stick on an
-iPhone; a backup of over 4 GB onto a FAT32 stick; a card pulled out while a backup is written; a
+iPhone, kept as a folder and updated after the stick was out and back (whether the picker
+reopens at the folder); a backup of over 4 GB onto a FAT32 stick; a card pulled out while a backup is written; a
 restore before the language has downloaded; a restore with no internet on a new phone signed in
 once in town; one backup restored twice; a backup uploaded through the web app by a teammate
 after the old phone's key was revoked; and how long scrypt takes on the cheapest field phone.

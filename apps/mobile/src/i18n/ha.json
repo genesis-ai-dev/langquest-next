@@ -8696,6 +8696,9 @@
     "restoreHelp": "Yana dawo da aikin da ke cikin kwafin ajiyar da kuka yi, a wannan waya ko a sabuwa. Ba ya bukatar intanet.",
     "folder": "Riƙe kwafin ajiya a foldar",
     "folderSub": "Wayar tana sabunta shi bayan kowane zaman aiki",
+    "folderSubHand": "Ku sabunta shi a nan idan an haɗa filashin USB. Ba a buƙatar kalmar sirri.",
+    "update": "Sabunta kwafin ajiya",
+    "updateHelp": "Ku zaɓi foldar kwafin ajiyar a filashin USB. Abin da yake sabo kaɗai ake rubutawa, kuma ba a tambayar kalmar sirri.",
     "doneHelp": "Yana rufe wannan, ya koma Daidaitawa da amfani ba intanet.",
     "line": {
       "never": "Ba a yi kwafin ajiya ba tukuna",
@@ -8788,6 +8791,7 @@
       "someone-else": "Wannan kwafin ajiya na wani ne. Wanda ya yi shi ne kaɗai zai iya dawo da shi.",
       "no-room": "Katin ko filashin USB ya cika. Ku share wani abu don samun wuri, ko ku zaɓi wani.",
       "gone": "Ba a iya kaiwa ga foldar ba. Ku mayar da katin ko filashin USB, ko ku zaɓi wata foldar.",
+      "other-backup": "Akwai wani kwafin ajiya a waccan foldar. Ku zaɓi foldar wannan kwafin ajiyar, ko wata foldar da babu komai a ciki.",
       "cancelled": "An tsaya.",
       "failed": "Kwafin ajiya bai yi nasara ba. Ku sake gwadawa."
     },
@@ -8796,6 +8800,8 @@
       "help": "Idan wayar abokin aiki ta ɓace ko an ƙwace ta, ku ɗora kwafin ajiyar da ya yi. Sabar tana karɓar aikin da aka yarda ku kai, kuma tana riƙe fayil ɗin kwana 7 a mafi yawa.",
       "pick": "Zaɓi fayilolin kwafin ajiya",
       "pickHelp": "Ku zaɓi kowane fayil na kwafin ajiyar. Ɗorawar da ta tsaya za ta ci gaba daga inda ta tsaya idan kun sake zaɓar ainihin fayilolin.",
+      "pickFolder": "Zaɓi foldar kwafin ajiya",
+      "pickFolderHelp": "Ku zaɓi foldar da waya ta riƙe kwafin ajiyarta a ciki, ko filashin USB da yake ɗauke da shi. Za a ɗora kowane kwafin ajiya da ke ciki.",
       "uploading": "Ana ɗora {{name}}: {{done}} cikin {{total}}",
       "offline": "Intanet ya katse. Ku sake zaɓar ainihin fayilolin don ci gaba daga inda aka tsaya.",
       "row": "{{size}}, an ɗora: {{ago}}",

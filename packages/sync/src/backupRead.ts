@@ -1,6 +1,7 @@
 import {
   BACKUP_INDEX_MAX, BACKUP_TAG_BYTES, BACKUP_TRAILER_BYTES, chunkCountOf, chunkOf, indexSealIdOf, openChunk, openPasswordWrap, openPiece, openServerWrap, parseBackupIndex,
-  pieceKeyOf, plainSizeOf, readBackupHead, readRecordHead, readTrailer, recordHeadLength, utf8Decode, type BackupCrypto, type BackupHeader, type BackupIndex, type BackupPiece, type BackupServerSecret
+  pieceKeyOf, plainSizeOf, readBackupHead, readBackupPackList, readRecordHead, readTrailer, recordHeadLength, utf8Decode, type BackupCrypto, type BackupHeader, type BackupIndex, type BackupPiece,
+  type BackupServerSecret
 } from '@langquest-next/core/backup';
 import { bytesToHex } from '@langquest-next/core/nearby';
 import { FOLDER_HEADER, folderPieceName } from './backupWrite';
@@ -165,4 +166,43 @@ export async function openBackupFolder(folder: BackupFolderReadable, crypto: Bac
   const names = await folder.list();
   if (!names.has(FOLDER_HEADER)) return { error: 'not-a-backup' };
   return open(folderLayout(folder, names), crypto, unlock, (entry) => names.get(folderPieceName(entry.id)));
+}
+
+/**
+ * Opens what a person uploaded through the web app: a backup file, or a kept folder the browser
+ * packed into one (core `BACKUP_PACK_MAGIC`), read as the folder it came from. A pack shorter
+ * than its list says was cut short; a longer one is not what the browser wrote.
+ */
+export async function openBackupUpload(src: BackupReadable, crypto: BackupCrypto, unlock: BackupUnlock): Promise<OpenedBackup | { error: BackupOpenError }> {
+  if (src.size < 12) return { error: 'not-a-backup' };
+  const read = (o: number, n: number) => src.read(o, Math.max(0, Math.min(n, src.size - o)));
+  const head = await headOf(read);
+  if ('error' in head) return head;
+  let bytes = await read(head.length, 12);
+  for (let tries = 0; tries < 2; tries++) {
+    const list = readBackupPackList(bytes);
+    if ('error' in list) return list.error === 'not-a-pack' ? openBackupFile(src, crypto, unlock) : { error: 'damaged' };
+    if ('need' in list) {
+      bytes = await read(head.length, list.need);
+      if (bytes.length < list.need) return { error: 'unfinished' };
+      continue;
+    }
+    const at = new Map<string, { offset: number; size: number }>([[FOLDER_HEADER, { offset: 0, size: head.length }]]);
+    let offset = head.length + list.length;
+    for (const f of list.files) {
+      at.set(f.name, { offset, size: f.size });
+      offset += f.size;
+    }
+    if (offset > src.size) return { error: 'unfinished' };
+    if (offset < src.size) return { error: 'damaged' };
+    const folder: BackupFolderReadable = {
+      list: async () => new Map([...at].map(([name, f]) => [name, f.size])),
+      read: async (name, o, n) => {
+        const f = at.get(name);
+        return f ? read(f.offset + o, Math.min(n, f.size - o)) : new Uint8Array(0);
+      }
+    };
+    return openBackupFolder(folder, crypto, unlock);
+  }
+  return { error: 'damaged' };
 }

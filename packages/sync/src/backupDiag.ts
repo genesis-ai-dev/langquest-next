@@ -6,7 +6,7 @@ import type { DiagSpec } from './diagnostics';
  * `Diagnostics.allow`. Counts and fixed words only (decision 39): never a name, a path, a
  * password, a key or what the backup holds, and nothing that says the phone wears a disguise.
  *
- * `event`: `save` (a file), `folder` (Android's kept folder updated) or `restore`. `outcome` says
+ * `event`: `save` (a file), `folder` (a kept folder updated) or `restore`. `outcome` says
  * how it ended. Numbers: `ms` it took and `kdfMs` of it deriving the password's key; `bytes`
  * written or read, `parts`, `pieces`; what it held, `recordings`, `changes`, `people`; a folder's
  * `wrote`, `kept` and `removed` pieces; a restore's `own`, `teammates`, `rejected`, `already`,
@@ -18,7 +18,7 @@ export const BACKUP_DIAG_SCHEMA = {
       'own', 'teammates', 'rejected', 'already', 'waiting', 'refused', 'files', 'filesAlready', 'damaged'],
     t: {
       event: ['save', 'folder', 'restore'],
-      outcome: ['ok', 'nothing', 'wrong-password', 'no-key', 'not-a-backup', 'newer', 'unfinished', 'damaged', 'someone-else', 'no-room', 'gone', 'cancelled', 'failed'],
+      outcome: ['ok', 'nothing', 'wrong-password', 'no-key', 'not-a-backup', 'newer', 'unfinished', 'damaged', 'someone-else', 'no-room', 'gone', 'other-backup', 'cancelled', 'failed'],
       error: 'token'
     }
   }

@@ -2,7 +2,7 @@ import { CLIENT_PROTOCOL_VERSION, MAX_FILE_BYTES, type AnyEvent } from '@langque
 import { parseBackupEvents, utf8Decode, type BackupCrypto, type BackupEvents, type BackupPiece, type BackupServerSecret } from '@langquest-next/core/backup';
 import { bytesToHex, filesNamedBy } from '@langquest-next/core/nearby';
 import { rejectCodeOf } from '@langquest-next/sync';
-import { openBackupFile, type BackupReadable, type OpenedBackup } from '@langquest-next/sync/backup';
+import { openBackupUpload, type BackupReadable, type OpenedBackup } from '@langquest-next/sync/backup';
 
 /**
  * The backup job's work, apart from where its pieces live (server/backupOpen.ts wires the
@@ -178,7 +178,8 @@ export async function openUploads(uploads: readonly ClaimedUpload[], deps: OpenD
   const open: { upload: ClaimedUpload; opened: OpenedBackup; tally: Tally }[] = [];
   for (const upload of [...uploads].sort((a, b) => a.part - b.part)) {
     stopHere();
-    const opened = await openBackupFile(deps.file(upload), deps.crypto, { secrets: deps.secrets });
+    // A backup file, or a kept folder the browser packed into one.
+    const opened = await openBackupUpload(deps.file(upload), deps.crypto, { secrets: deps.secrets });
     if ('error' in opened) {
       out.set(upload.id, { error: opened.error });
       continue;

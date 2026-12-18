@@ -8326,6 +8326,9 @@
     "restoreHelp": "Mengembalikan pekerjaan dari cadangan yang Anda simpan, di ponsel ini atau ponsel baru. Tidak perlu internet.",
     "folder": "Simpan cadangan di folder",
     "folderSub": "Ponsel memperbaruinya setelah setiap sesi kerja",
+    "folderSubHand": "Perbarui di sini saat flashdisk terpasang. Tidak perlu kata sandi.",
+    "update": "Perbarui cadangan",
+    "updateHelp": "Pilih folder cadangan di flashdisk. Hanya yang baru yang ditulis, dan kata sandi tidak diminta.",
     "doneHelp": "Menutup ini dan kembali ke Sinkronisasi dan offline.",
     "line": {
       "never": "Belum ada cadangan yang disimpan",
@@ -8405,6 +8408,7 @@
       "someone-else": "Cadangan ini milik orang lain. Hanya orang yang menyimpannya yang bisa memulihkannya.",
       "no-room": "Kartu atau flashdisk penuh. Kosongkan sebagian ruang, atau pilih yang lain.",
       "gone": "Folder tidak bisa dijangkau. Pasang lagi kartu atau flashdisk, atau pilih folder lain.",
+      "other-backup": "Folder itu berisi cadangan lain. Pilih folder untuk cadangan ini, atau folder yang kosong.",
       "cancelled": "Dihentikan.",
       "failed": "Cadangan gagal. Coba lagi."
     },
@@ -8413,6 +8417,8 @@
       "help": "Jika ponsel rekan tim hilang atau diambil, unggah cadangan yang ia simpan. Server menerima pekerjaan yang boleh Anda kirimkan, dan menyimpan file paling lama 7 hari.",
       "pick": "Pilih file cadangan",
       "pickHelp": "Pilih semua file cadangan. Unggahan yang terhenti akan lanjut dari tempat berhentinya saat Anda memilih file yang sama lagi.",
+      "pickFolder": "Pilih folder cadangan",
+      "pickFolderHelp": "Pilih folder tempat sebuah ponsel menyimpan cadangannya, atau flashdisk yang memuatnya. Setiap cadangan di dalamnya akan diunggah.",
       "uploading": "Mengunggah {{name}}: {{done}} dari {{total}}",
       "offline": "Koneksi terputus. Pilih file yang sama lagi untuk melanjutkan dari tempat berhentinya.",
       "row": "{{size}}, diunggah: {{ago}}",

@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { newDataKey, newBackupId, parseBackupEvents, utf8Decode, wrapForPassword, wrapForServer, type BackupHeader } from '@langquest-next/core/backup';
+import { backupPackListBytes, newDataKey, newBackupId, parseBackupEvents, utf8Decode, wrapForPassword, wrapForServer, type BackupHeader } from '@langquest-next/core/backup';
 import { backupContentsOf } from '../src/backupContents';
-import { openBackupFile, openBackupFolder, readBackupHeader, type BackupFolderReadable, type BackupReadable, type OpenedBackup } from '../src/backupRead';
+import { openBackupFile, openBackupFolder, openBackupUpload, readBackupHeader, type BackupFolderReadable, type BackupReadable, type OpenedBackup } from '../src/backupRead';
 import { emptyRestoreReport, restoreBackupPart, type BackupRestoreTarget } from '../src/backupRestore';
-import { planPieces, updateBackupFolder, writeBackupFile, type BackupFile, type BackupFolder, type BackupSeal, type BackupTarget } from '../src/backupWrite';
+import { BackupFolderHeld, planPieces, updateBackupFolder, writeBackupFile, type BackupFile, type BackupFolder, type BackupSeal, type BackupTarget } from '../src/backupWrite';
 import { MemoryNearbyMarks } from '../src/nearbyMarks';
 import { backupKeyPair, nodeBackupCrypto, TEST_SCRYPT } from '../src/testing/backupCrypto';
 import { FakeServer } from '../src/testing/fakeServer';
@@ -296,6 +296,45 @@ describe.each(STORES)('backups on the %s store', (_name, make) => {
     expect((await openBackupFolder(folder, crypto, { password: NEW }) as OpenedBackup).index.seq).toBe(3);
     expect(await openBackupFolder(folder, crypto, { password: PASSWORD })).toEqual({ error: 'wrong-password' });
     expect((await openBackupFolder(folder, crypto, { secrets: [server.secret] }) as OpenedBackup).index.seq).toBe(3);
+  });
+
+  it('writes nothing into a folder that holds another backup, and writes again a header cut short', async () => {
+    const old = await oldPhone();
+    const contents = await backupContentsOf(old.store, new Set([ORG]));
+    const theirs = await sealFor('sam');
+    const { files, folder } = memoryFolder();
+    await updateBackupFolder(theirs, await planPieces(theirs, contents.pieces, []), folder);
+    const before = new Map(files);
+
+    const mine = await sealFor('me');
+    await expect(updateBackupFolder(mine, await planPieces(mine, contents.pieces, []), folder)).rejects.toBeInstanceOf(BackupFolderHeld);
+    expect(files).toEqual(before);
+
+    files.set('header.bin', files.get('header.bin')!.subarray(0, 20));
+    await updateBackupFolder(mine, await planPieces(mine, contents.pieces, []), folder);
+    expect(await openBackupFolder(folder, crypto, { password: PASSWORD })).toMatchObject({ header: { id: mine.header.id } });
+  });
+
+  it('opens an upload as a file, or as a folder packed into one; a pack cut short or grown is refused', async () => {
+    const old = await oldPhone();
+    const seal = await sealFor('me');
+    const contents = await backupContentsOf(old.store, new Set([ORG]));
+    const { files, folder } = memoryFolder();
+    const rec = audio('a', 3_000);
+    await updateBackupFolder(seal, await planPieces(seal, contents.pieces, [fileOf(rec)]), folder);
+    await updateBackupFolder(seal, await planPieces(seal, contents.pieces, [fileOf(rec)]), folder);
+    const others = [...files.keys()].filter((n) => n !== 'header.bin').sort();
+    const pack = Buffer.concat([files.get('header.bin')!, backupPackListBytes(others.map((name) => ({ name, size: files.get(name)!.length }))), ...others.map((n) => files.get(n)!)]);
+
+    const opened = await openBackupUpload(readable(pack), crypto, { secrets: [server.secret] }) as OpenedBackup;
+    expect(opened.index.seq).toBe(2);
+    expect(await restoreBackupPart(opened, { store: make(), me: 'me', check, files: memoryFiles() })).toMatchObject({ own: 3, files: 1 });
+    expect(await openBackupUpload(readable(pack.subarray(0, pack.length - 1)), crypto, { password: PASSWORD })).toEqual({ error: 'unfinished' });
+    expect(await openBackupUpload(readable(Buffer.concat([pack, Buffer.from([0])])), crypto, { password: PASSWORD })).toEqual({ error: 'damaged' });
+
+    const out = memoryTarget();
+    await writeBackupFile(seal, await planPieces(seal, contents.pieces, []), out.target);
+    expect(await openBackupUpload(readable(out.file(1)), crypto, { password: PASSWORD })).toMatchObject({ index: { seq: 0 } });
   });
 
   it('writes a recording a chunk at a time, and refuses one whose bytes are not its size', async () => {

@@ -9066,6 +9066,9 @@
     "restoreHelp": "Recupera el trabajo de una copia de seguridad que guardaste, en este teléfono o en uno nuevo. No necesita internet.",
     "folder": "Mantener una copia de seguridad en una carpeta",
     "folderSub": "El teléfono la actualiza después de cada sesión de trabajo",
+    "folderSubHand": "Actualízala aquí cuando la memoria USB esté conectada. Sin contraseña.",
+    "update": "Actualizar la copia de seguridad",
+    "updateHelp": "Elige la carpeta de la copia de seguridad en la memoria USB. Solo se escribe lo nuevo, y no se pide contraseña.",
     "doneHelp": "Cierra esto y vuelve a Sincronización y uso sin conexión.",
     "line": {
       "never": "Aún no hay ninguna copia de seguridad guardada",
@@ -9171,6 +9174,7 @@
       "someone-else": "Esta copia de seguridad es de otra persona. Solo quien la guardó puede restaurarla.",
       "no-room": "La tarjeta o la memoria USB está llena. Libera espacio o elige otra.",
       "gone": "No se encuentra la carpeta. Vuelve a poner la tarjeta o la memoria USB, o elige otra carpeta.",
+      "other-backup": "Esa carpeta tiene otra copia de seguridad. Elige la carpeta de esta copia, o una vacía.",
       "cancelled": "Detenido.",
       "failed": "La copia de seguridad no se completó. Inténtalo de nuevo."
     },
@@ -9179,6 +9183,8 @@
       "help": "Si el teléfono de un compañero se pierde o se lo quitan, sube la copia de seguridad que guardó. El servidor recibe el trabajo que puedes entregar y guarda el archivo 7 días como máximo.",
       "pick": "Elegir archivos de copia de seguridad",
       "pickHelp": "Elige todos los archivos de la copia de seguridad. Si una subida se detuvo, sigue donde se quedó cuando eliges otra vez los mismos archivos.",
+      "pickFolder": "Elegir una carpeta de copia de seguridad",
+      "pickFolderHelp": "Elige la carpeta donde un teléfono guardó su copia de seguridad, o la memoria USB que la tiene. Se suben todas las copias de seguridad que contiene.",
       "uploading": "Subiendo {{name}}: {{done}} de {{total}}",
       "offline": "Se cortó la conexión. Elige otra vez los mismos archivos para seguir donde se quedó.",
       "row": "{{size}}, subida: {{ago}}",

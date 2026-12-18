@@ -7,7 +7,7 @@ import { formatAgo, formatBytes, formatNumber } from '../i18n/format';
  */
 
 export type BackupOutcome =
-  | 'ok' | 'nothing' | 'wrong-password' | 'no-key' | 'not-a-backup' | 'newer' | 'unfinished' | 'damaged' | 'someone-else' | 'no-room' | 'gone' | 'cancelled' | 'failed';
+  | 'ok' | 'nothing' | 'wrong-password' | 'no-key' | 'not-a-backup' | 'newer' | 'unfinished' | 'damaged' | 'someone-else' | 'no-room' | 'gone' | 'other-backup' | 'cancelled' | 'failed';
 
 export interface BackupHolds { recordings: number; changes: number; people: number; bytes: number }
 

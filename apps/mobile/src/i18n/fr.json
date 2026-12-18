@@ -9066,6 +9066,9 @@
     "restoreHelp": "Fait revenir le travail d’une copie de secours que vous avez faite, sur ce téléphone ou sur un nouveau. Pas besoin d’internet.",
     "folder": "Garder une copie de secours dans un dossier",
     "folderSub": "Le téléphone la met à jour après chaque séance de travail",
+    "folderSubHand": "Mettez-la à jour ici quand la clé USB est branchée. Pas besoin de mot de passe.",
+    "update": "Mettre à jour la copie de secours",
+    "updateHelp": "Choisissez le dossier de la copie de secours sur la clé USB. Seul ce qui est nouveau est écrit, et aucun mot de passe n’est demandé.",
     "doneHelp": "Ferme ceci et revient à Synchronisation et hors-ligne.",
     "line": {
       "never": "Aucune copie de secours pour l’instant",
@@ -9171,6 +9174,7 @@
       "someone-else": "Cette copie de secours appartient à quelqu’un d’autre. Seule la personne qui l’a faite peut la restaurer.",
       "no-room": "La carte ou la clé USB est pleine. Libérez de la place, ou choisissez-en une autre.",
       "gone": "Le dossier est introuvable. Remettez la carte ou la clé USB, ou choisissez un autre dossier.",
+      "other-backup": "Ce dossier contient une autre copie de secours. Choisissez le dossier de cette copie, ou un dossier vide.",
       "cancelled": "Arrêté.",
       "failed": "La copie de secours n’a pas abouti. Réessayez."
     },
@@ -9179,6 +9183,8 @@
       "help": "Quand le téléphone d’un coéquipier est perdu ou pris, envoyez la copie de secours qu’il a faite. Le serveur reçoit le travail que vous pouvez livrer, et garde le fichier 7 jours au plus.",
       "pick": "Choisir les fichiers de la copie de secours",
       "pickHelp": "Choisissez tous les fichiers de la copie de secours. Un envoi interrompu reprend là où il s’était arrêté quand vous choisissez de nouveau les mêmes fichiers.",
+      "pickFolder": "Choisir un dossier de copie de secours",
+      "pickFolderHelp": "Choisissez le dossier où un téléphone a gardé sa copie de secours, ou la clé USB qui la contient. Chaque copie de secours qui s’y trouve est envoyée.",
       "uploading": "Envoi de {{name}} : {{done}} sur {{total}}",
       "offline": "La connexion a été coupée. Choisissez de nouveau les mêmes fichiers pour reprendre là où l’envoi s’était arrêté.",
       "row": "{{size}}, envoyée : {{ago}}",

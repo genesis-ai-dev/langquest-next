@@ -14,13 +14,14 @@ import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
 import {
-  backupOrgsHere, backupSigner, BACKUPS_BUILT, keepFolder, keptFolder, openPicked, pickBackupFiles, pickFolder, readRecord, restoreParts, saveBackup, stopFolder, type OpenedParts
+  backupOrgsHere, backupSigner, BACKUPS_BUILT, keepFolder, keptFolder, openPicked, pickBackupFiles, pickFolder, readRecord, restoreParts, saveBackup, stopFolder, updateFolder,
+  type OpenedParts
 } from './backupPhone';
 import {
   backupLine, backupOrgs, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome, type BackupRecord, type SaveAsk
 } from './backupModel';
 
-type Mode = 'save' | 'folder' | 'restore';
+type Mode = 'save' | 'folder' | 'update' | 'restore';
 type Step = 'password' | 'set' | 'pick' | 'working' | 'look' | 'done';
 
 /** The shortest password a backup takes when someone sets one here. */
@@ -28,8 +29,9 @@ const MIN_PASSWORD = 8;
 
 /**
  * Backup on Sync and offline (docs/backups.md, the plan's section 5): a fold whose line says when
- * the last backup was saved, not a nudge. Inside, Save a backup, Restore from a backup and, on
- * Android, Keep a backup in a folder. Shown only where staff turned backups on for one of this
+ * the last backup was saved, not a nudge. Inside, Save a backup, Restore from a backup and Keep a
+ * backup in a folder: Android updates it by itself, and an iPhone, which keeps no access to a
+ * folder once the app closes, has Update the backup, which asks for no password. Shown only where staff turned backups on for one of this
  * person's organizations and this build carries the server's key; offline too, since the phone
  * keeps that answer. Each step is one sheet: the password (checked on the phone, or set where it
  * has none), the folder or files from the system picker, progress, and what happened in words.
@@ -155,6 +157,15 @@ export function BackupFold(props: {
       ...(missing ? [missing] : [])
     ]);
   });
+  /** An iPhone's kept folder: the picker starts at it, and only what is new is written, with the key the phone kept. */
+  const update = run(async () => {
+    const dir = await pickFolder((await keptFolder(actorId))?.uri);
+    if (!dir) return;
+    setMode('update'); setProblem(null); setLines([]); setStep('working');
+    const saved = await updateFolder(ask(), dir);
+    if (saved.outcome !== 'ok') { finish(saved.outcome, []); return; }
+    finish('ok', [t('backup.saving.doneLine', { holds: holdsLine(saved) })]);
+  });
   const toggleFolder = run(async () => {
     if (folderOn) { await stopFolder(actorId); setFolderOn(false); return; }
     await begin('folder');
@@ -171,9 +182,11 @@ export function BackupFold(props: {
         <Text style={txt.smMuted}>{t('backup.intro')}</Text>
         <PrimaryBtn label={t('backup.save')} icon="download" help={t('backup.saveHelp')} onPress={run(() => begin('save'))} />
         <GhostBtn label={t('backup.restore')} icon="upload" help={t('backup.restoreHelp')} onPress={run(() => begin('restore'))} />
-        {Platform.OS === 'android' ? (
-          <SwitchRow label={t('backup.folder')} sub={t('backup.folderSub')} on={folderOn} onToggle={toggleFolder} icon="folder" last />
+        {Platform.OS === 'ios' && folderOn ? (
+          <GhostBtn label={t('backup.update')} icon="folder" help={t('backup.updateHelp')} onPress={update} />
         ) : null}
+        <SwitchRow label={t('backup.folder')} sub={Platform.OS === 'android' ? t('backup.folderSub') : t('backup.folderSubHand')} on={folderOn} onToggle={toggleFolder}
+          icon="folder" last />
       </View>
       <Sheet visible={mode !== null} title={title} onClose={close}
         sub={step === 'password' && mode !== 'restore' ? t('backup.password.sub') : step === 'set' ? t('backup.password.setSub') : undefined}

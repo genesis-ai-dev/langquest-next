@@ -241,7 +241,8 @@ async function expire(uploadedBy: string | null, deps: BackupDeps): Promise<Uplo
  * missing. The head is checked before any byte of the file is taken: a backup, of a format this
  * server reads, sealed for a key it holds, naming an organization the person is a live member of
  * with backups turned on. A queued, opening or done upload answers as it is; a failed or expired
- * one, or one under way for another file of the same id, begins again.
+ * one, or one under way for another file of the same id, begins again. So does a done one of
+ * another size: a kept folder packed again after it was updated (a file of one id never changes).
  */
 async function begin(request: Request, profileId: string, deps: BackupDeps): Promise<Response> {
   const size = Number(request.headers.get('x-backup-size'));
@@ -282,7 +283,7 @@ async function begin(request: Request, profileId: string, deps: BackupDeps): Pro
       row = await deps.store.find(profileId, header.id, header.part);
       if (!row) throw new Error('backup_uploads: the row made meanwhile is gone');
     }
-  } else if (row.status === 'failed' || row.status === 'expired'
+  } else if (row.status === 'failed' || row.status === 'expired' || (row.status === 'done' && row.sizeBytes !== size)
     || (row.status === 'uploading' && (!row.uploadId || row.sizeBytes !== size || !sameIds(row.orgIds, header.orgIds)))) {
     // Begun again in a new multipart upload, so no part of another file is mixed in.
     if (row.status === 'uploading' && row.uploadId) await deps.bucket.abort(key, row.uploadId).catch(() => undefined);

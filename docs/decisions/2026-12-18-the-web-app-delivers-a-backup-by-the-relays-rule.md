@@ -20,6 +20,12 @@ the server names them for the uploader (`x-named-by`).
 
 The upload goes in 50 MiB parts straight to storage (R2 multipart), so a
 connection that drops loses one part, and an upload goes on where it stopped.
+A kept folder goes up as one file: the browser packs the folder's header, a
+list of its files and the files themselves, with no key, since each is sealed
+already, and the job reads the pack as the folder (`BACKUP_PACK_MAGIC`,
+`openBackupUpload`). The same folder packs to the same bytes, so it resumes
+too; packed again after an update, it is a new size, and a done upload of
+another size begins again.
 Before taking any bytes, the Worker reads the header and checks that the
 uploader is a live member of one of its organizations where backups are on
 (`backup_may_upload`). Opening it is a server job (`backup-open`,

@@ -5,13 +5,13 @@ import { t } from '../i18n';
 import { formatBytes } from '../i18n/format';
 import { reportError } from '../diagnostics/report';
 import { nearbyFlag, onNearbyFlag } from '../nearby/nearbyFlag';
-import { Disclosure, PrimaryBtn, ProgressBar } from '../ui/kit';
+import { Disclosure, GhostBtn, PrimaryBtn, ProgressBar } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
 import { backupOrgs } from './backupModel';
 import { uploadLine, uploadsSummary } from './backupUploadModel';
-import { chooseBackupFiles } from './backupFiles.web';
+import { canChooseFolder, chooseBackupFiles, chooseBackupFolder } from './backupFiles.web';
 import { useBackupUploads } from './useBackupUploads';
 
 /**
@@ -26,13 +26,16 @@ export function BackupFold(props: { session: { actorId: string }; open: boolean;
   const [orgs, setOrgs] = useState<string[]>(() => backupOrgs(nearbyFlag(actorId).features));
   useEffect(() => onNearbyFlag(() => setOrgs(backupOrgs(nearbyFlag(actorId).features))), [actorId]);
   const on = orgs.length > 0;
-  const { uploads, progress, problem, upload } = useBackupUploads(on);
+  const { uploads, progress, problem, upload, uploadFolder } = useBackupUploads(on);
   if (!on) return null;
 
   const now = Date.now();
   const summary = uploads ? uploadsSummary(uploads, now) : { line: '', tone: null };
   const pick = () => {
     void chooseBackupFiles().then(upload).catch((e: unknown) => reportError('backup uploads: pick', e));
+  };
+  const pickFolder = () => {
+    void chooseBackupFolder().then(uploadFolder).catch((e: unknown) => reportError('backup uploads: pick folder', e));
   };
 
   return (
@@ -41,6 +44,9 @@ export function BackupFold(props: { session: { actorId: string }; open: boolean;
       <View style={styles.body}>
         <Text style={txt.smMuted}>{t('backup.upload.help')}</Text>
         <PrimaryBtn label={t('backup.upload.pick')} icon="upload" help={t('backup.upload.pickHelp')} busy={!!progress} disabled={!!progress} onPress={pick} />
+        {canChooseFolder() ? (
+          <GhostBtn label={t('backup.upload.pickFolder')} icon="folder" help={t('backup.upload.pickFolderHelp')} disabled={!!progress} onPress={pickFolder} />
+        ) : null}
         {progress ? (
           <>
             <ProgressBar value={progress.total > 0 ? progress.done / progress.total : 0} />

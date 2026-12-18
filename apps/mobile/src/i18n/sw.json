@@ -8696,6 +8696,9 @@
     "restoreHelp": "Hurudisha kazi iliyo katika nakala ya akiba uliyohifadhi, kwenye simu hii au simu mpya. Haihitaji intaneti.",
     "folder": "Weka nakala ya akiba kwenye folda",
     "folderSub": "Simu huisasisha baada ya kila kipindi cha kazi",
+    "folderSubHand": "Isasishe hapa wakati flash ya USB imechomekwa. Hakuna nenosiri linalohitajika.",
+    "update": "Sasisha nakala ya akiba",
+    "updateHelp": "Chagua folda ya nakala ya akiba kwenye flash ya USB. Kilicho kipya pekee ndicho kinachoandikwa, na nenosiri haliulizwi.",
     "doneHelp": "Hufunga hiki na kurudi kwenye Usawazishaji na matumizi nje ya mtandao.",
     "line": {
       "never": "Bado hakuna nakala ya akiba iliyohifadhiwa",
@@ -8788,6 +8791,7 @@
       "someone-else": "Nakala hii ya akiba ni ya mtu mwingine. Ni aliyeihifadhi pekee anayeweza kuirejesha.",
       "no-room": "Kadi au flash ya USB imejaa. Futa vitu ili kupata nafasi, au chagua nyingine.",
       "gone": "Folda haifikiki. Rudisha kadi au flash ya USB, au chagua folda nyingine.",
+      "other-backup": "Folda hiyo ina nakala nyingine ya akiba. Chagua folda ya nakala hii ya akiba, au folda tupu.",
       "cancelled": "Imesimamishwa.",
       "failed": "Nakala ya akiba haikufaulu. Jaribu tena."
     },
@@ -8796,6 +8800,8 @@
       "help": "Simu ya mwenzako ikipotea au ikichukuliwa, pakia nakala ya akiba aliyohifadhi. Seva inapokea kazi unayoruhusiwa kuwasilisha, na inaweka faili kwa muda usiozidi siku 7.",
       "pick": "Chagua faili za nakala ya akiba",
       "pickHelp": "Chagua kila faili ya nakala ya akiba. Upakiaji uliokatika huendelea pale ulipoishia ukichagua faili zilezile tena.",
+      "pickFolder": "Chagua folda ya nakala ya akiba",
+      "pickFolderHelp": "Chagua folda ambamo simu iliweka nakala yake ya akiba, au flash ya USB iliyo nayo. Kila nakala ya akiba iliyomo hupakiwa.",
       "uploading": "Inapakia {{name}}: {{done}} kati ya {{total}}",
       "offline": "Mtandao ulikatika. Chagua faili zilezile tena ili kuendelea pale ulipoishia.",
       "row": "{{size}}, ilipakiwa: {{ago}}",

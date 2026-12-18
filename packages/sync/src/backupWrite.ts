@@ -1,5 +1,5 @@
 import {
-  BACKUP_INDEX_ID, BACKUP_PART_BYTES, backupHeadBytes, chunkCountOf, chunkOf, indexSealIdOf, pieceIdOf, pieceKeyOf, recordHeadBytes, sealChunk, sealedSizeOf, sealPiece,
+  BACKUP_INDEX_ID, BACKUP_PART_BYTES, backupHeadBytes, readBackupHead, chunkCountOf, chunkOf, indexSealIdOf, pieceIdOf, pieceKeyOf, recordHeadBytes, sealChunk, sealedSizeOf, sealPiece,
   trailerBytes, type BackupCrypto, type BackupEvents, type BackupFileMark, type BackupHeader, type BackupIndex, type BackupPiece
 } from '@langquest-next/core/backup';
 import { canonicalJson } from '@langquest-next/core';
@@ -171,6 +171,19 @@ export interface BackupFolder {
   list(): Promise<Map<string, number>>;
   create(name: string): Promise<BackupOut>;
   remove(name: string): Promise<void>;
+  read(name: string, offset: number, length: number): Promise<Uint8Array>;
+}
+
+/**
+ * The folder holds another backup (a stick several people use, a folder picked by mistake): an
+ * update would remove that backup's pieces, so it writes nothing. A header that does not read
+ * is this backup's own, cut short as it was written, and is written again.
+ */
+export class BackupFolderHeld extends Error {
+  constructor(readonly heldId: string) {
+    super('backup folder: it holds another backup');
+    this.name = 'BackupFolderHeld';
+  }
 }
 
 export const FOLDER_HEADER = 'header.bin';
@@ -196,6 +209,8 @@ export interface FolderUpdated {
  */
 export async function updateBackupFolder(seal: BackupSeal, planned: readonly Planned[], folder: BackupFolder, o: { progress?: BackupProgress; newHeader?: boolean } = {}): Promise<FolderUpdated> {
   const before = await folder.list();
+  const held = before.has(FOLDER_HEADER) ? readBackupHead(await folder.read(FOLDER_HEADER, 0, before.get(FOLDER_HEADER) ?? 0)) : null;
+  if (held && 'header' in held && held.header.id !== seal.header.id) throw new BackupFolderHeld(held.header.id);
   const head = backupHeadBytes({ ...seal.header, part: 1 });
   // A header rewrapped for a new password is the same size as the old one, so the caller says so.
   if (o.newHeader === true || before.get(FOLDER_HEADER) !== head.length) {

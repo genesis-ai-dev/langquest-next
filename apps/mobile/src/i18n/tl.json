@@ -8696,6 +8696,9 @@
     "restoreHelp": "Ibinabalik ang gawa sa backup na na-save mo, sa teleponong ito o sa bago. Hindi kailangan ng internet.",
     "folder": "Magtago ng backup sa isang folder",
     "folderSub": "Ina-update ito ng telepono pagkatapos ng bawat sesyon ng trabaho",
+    "folderSubHand": "I-update ito dito kapag nakasaksak ang flash drive. Hindi kailangan ng password.",
+    "update": "I-update ang backup",
+    "updateHelp": "Piliin ang folder ng backup sa flash drive. Ang bago lang ang isinusulat, at walang hinihinging password.",
     "doneHelp": "Isinasara ito at bumabalik sa Pag-sync at offline.",
     "line": {
       "never": "Wala pang na-save na backup",
@@ -8788,6 +8791,7 @@
       "someone-else": "Sa ibang tao ang backup na ito. Ang nag-save lang nito ang makakapagbalik nito.",
       "no-room": "Puno na ang card o flash drive. Magbakante ng espasyo, o pumili ng iba.",
       "gone": "Hindi maabot ang folder. Ibalik ang card o flash drive, o pumili ng ibang folder.",
+      "other-backup": "May ibang backup sa folder na iyan. Piliin ang folder ng backup na ito, o isang folder na walang laman.",
       "cancelled": "Itinigil.",
       "failed": "Hindi natuloy ang backup. Subukang muli."
     },
@@ -8796,6 +8800,8 @@
       "help": "Kapag nawala o nakuha ang telepono ng isang kasamahan, i-upload ang backup na na-save niya. Tinatanggap ng server ang gawang puwede mong ihatid, at itinatago ang file nang hanggang 7 araw.",
       "pick": "Pumili ng mga file ng backup",
       "pickHelp": "Piliin ang bawat file ng backup. Ang upload na huminto ay magpapatuloy kung saan ito huminto kapag pinili mo ulit ang parehong mga file.",
+      "pickFolder": "Pumili ng folder ng backup",
+      "pickFolderHelp": "Piliin ang folder kung saan itinago ng telepono ang backup nito, o ang flash drive na naglalaman nito. Ia-upload ang bawat backup na nasa loob nito.",
       "uploading": "Ina-upload ang {{name}}: {{done}} sa {{total}}",
       "offline": "Naputol ang koneksiyon. Piliin ulit ang parehong mga file para magpatuloy kung saan ito huminto.",
       "row": "{{size}}, na-upload: {{ago}}",

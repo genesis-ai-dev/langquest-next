@@ -9066,6 +9066,9 @@
     "restoreHelp": "Traz de volta o trabalho de um backup que você salvou, neste celular ou num novo. Não precisa de internet.",
     "folder": "Manter um backup numa pasta",
     "folderSub": "O celular atualiza o backup depois de cada sessão de trabalho",
+    "folderSubHand": "Atualize aqui quando o pen drive estiver conectado. Não precisa de senha.",
+    "update": "Atualizar o backup",
+    "updateHelp": "Escolha a pasta do backup no pen drive. Só o que é novo é gravado, e nenhuma senha é pedida.",
     "doneHelp": "Fecha isto e volta para Sincronização e uso sem internet.",
     "line": {
       "never": "Nenhum backup salvo ainda",
@@ -9171,6 +9174,7 @@
       "someone-else": "Este backup é de outra pessoa. Só quem o salvou pode restaurá-lo.",
       "no-room": "O cartão ou o pen drive está cheio. Libere espaço ou escolha outro.",
       "gone": "Não foi possível chegar à pasta. Coloque o cartão ou o pen drive de volta, ou escolha outra pasta.",
+      "other-backup": "Essa pasta tem outro backup. Escolha a pasta deste backup, ou uma pasta vazia.",
       "cancelled": "Parado.",
       "failed": "O backup não deu certo. Tente de novo."
     },
@@ -9179,6 +9183,8 @@
       "help": "Quando o celular de um colega é perdido ou levado, envie o backup que ele salvou. O servidor recebe o trabalho que você pode entregar e guarda o arquivo por no máximo 7 dias.",
       "pick": "Escolher arquivos de backup",
       "pickHelp": "Escolha todos os arquivos do backup. Um envio que parou continua de onde parou quando você escolhe os mesmos arquivos de novo.",
+      "pickFolder": "Escolher uma pasta de backup",
+      "pickFolderHelp": "Escolha a pasta em que um celular manteve o backup dele, ou o pen drive que o contém. Todos os backups ali dentro são enviados.",
       "uploading": "Enviando {{name}}: {{done}} de {{total}}",
       "offline": "A conexão caiu. Escolha os mesmos arquivos de novo para continuar de onde parou.",
       "row": "{{size}}, enviado: {{ago}}",

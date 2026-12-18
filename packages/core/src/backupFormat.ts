@@ -270,6 +270,68 @@ export function readTrailer(bytes: Uint8Array): number | null {
   return at < 12 ? null : at;
 }
 
+// ---- a folder packed into one upload ----------------------------------------------------
+
+/**
+ * A kept folder packed into one file, for the web app's Upload a backup folder: the folder's
+ * `header` file first, so the upload's head reads as any backup file's, then `LQBKPACK`, the
+ * list's length (4 bytes) and the list, `[name, size]` pairs as JSON, then each file's bytes in
+ * the list's order. A browser writes it with no key (apps/mobile/src/backup/backupFolderPack.ts,
+ * which may not import this entry): every file in it is sealed already.
+ */
+export const BACKUP_PACK_MAGIC = 'LQBKPACK';
+/** 40,000 files at about 50 bytes a name. */
+export const BACKUP_PACK_LIST_MAX = 2 * 1024 * 1024;
+const PACK_NAME = /^(index-\d{1,9}|[0-9a-f]{32})\.bin$/;
+
+export interface BackupPackFile {
+  name: string;
+  size: number;
+}
+
+export type BackupPackListRead = { files: BackupPackFile[]; length: number } | { need: number } | { error: 'not-a-pack' | 'damaged' };
+
+/** The list's bytes, to follow a folder's header file. */
+export function backupPackListBytes(files: readonly BackupPackFile[]): Uint8Array {
+  const text = utf8Encode(JSON.stringify(files.map((f) => [f.name, f.size])));
+  const out = new Uint8Array(12 + text.length);
+  out.set(ascii(BACKUP_PACK_MAGIC), 0);
+  out.set(u32(text.length), 8);
+  out.set(text, 12);
+  return out;
+}
+
+/**
+ * Reads the list from the bytes right after a header. `not-a-pack`: a backup file's first record
+ * is there instead (a record starts with its id's length, never with `L`). `need`: read that many
+ * bytes first. A name that is not a folder's piece or index, a size that is not a count, or a
+ * name twice is `damaged`.
+ */
+export function readBackupPackList(bytes: Uint8Array): BackupPackListRead {
+  if (bytes.length < 12) return bytes.length >= 8 && asciiOf(bytes.subarray(0, 8)) !== BACKUP_PACK_MAGIC ? { error: 'not-a-pack' } : { need: 12 };
+  if (asciiOf(bytes.subarray(0, 8)) !== BACKUP_PACK_MAGIC) return { error: 'not-a-pack' };
+  const length = readU32(bytes, 8);
+  if (length === 0 || length > BACKUP_PACK_LIST_MAX) return { error: 'damaged' };
+  if (bytes.length < 12 + length) return { need: 12 + length };
+  let value: unknown;
+  try {
+    value = JSON.parse(utf8Decode(bytes.subarray(12, 12 + length)) ?? '');
+  } catch {
+    return { error: 'damaged' };
+  }
+  if (!Array.isArray(value)) return { error: 'damaged' };
+  const files: BackupPackFile[] = [];
+  const seen = new Set<string>();
+  for (const pair of value) {
+    if (!Array.isArray(pair) || pair.length !== 2) return { error: 'damaged' };
+    const [name, size] = pair as unknown[];
+    if (typeof name !== 'string' || !PACK_NAME.test(name) || seen.has(name) || !isCount(size)) return { error: 'damaged' };
+    seen.add(name);
+    files.push({ name, size });
+  }
+  return { files, length: 12 + length };
+}
+
 // ---- reading JSON it did not write -----------------------------------------------------
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
