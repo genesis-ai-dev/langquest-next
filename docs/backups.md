@@ -123,7 +123,9 @@ Being online alone decides nothing.
   nothing, and nothing closes the sheet until the work is done. Before the first byte, while the
   phone seals with the password (seconds) and gathers the work, a moving bar and a line say so
   (`backupWorking`).
-- **Keep a backup in a folder.** The person picks a folder and types their password once; the
+- **One backup kept up to date in a folder**: the switch **Update the backup automatically** on
+  Android, **Keep one backup up to date** on an iPhone (not "in a folder": every backup goes in
+  one). The person picks a folder and types their password once; the
   phone keeps that backup's data key and header for this device only (`deviceOnlyStorage`: the
   Keystore, or the Keychain where no iCloud backup carries it). Android updates the folder each
   time the app goes to the background (`useBackupUpkeep`). An iPhone has **Update the backup**:

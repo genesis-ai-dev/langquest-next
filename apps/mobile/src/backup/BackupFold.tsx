@@ -223,7 +223,9 @@ export function BackupFold(props: {
         {Platform.OS === 'ios' && folderOn ? (
           <GhostBtn label={t('backup.update')} icon="folder" help={t('backup.updateHelp')} busy={busy === 'update'} onPress={update} />
         ) : null}
-        <SwitchRow label={t('backup.folder')} sub={Platform.OS === 'android' ? t('backup.folderSub') : t('backup.folderSubHand')} on={folderOn} onToggle={toggleFolder}
+        {/* Not "in a folder": every backup goes in one. What the switch adds is one backup kept current, by itself only on Android. */}
+        <SwitchRow label={Platform.OS === 'android' ? t('backup.folder') : t('backup.folderHand')}
+          sub={Platform.OS === 'android' ? t('backup.folderSub') : t('backup.folderSubHand')} on={folderOn} onToggle={toggleFolder}
           icon="folder" last />
       </View>
       {/* Nothing closes it while it works: the work would go on out of sight, and Save again would start a second backup. */}
