@@ -8321,5 +8321,121 @@
       "sub": "分配给你的经文段落和你处理过的经文段落会自动下载，以便离线使用。它们会带上这里打开的内容，下一次下载的列表也从这里开始。在线时，全部内容仍然可以打开。",
       "note": "已经下载的书卷保留自己的列表。请在该书卷上更改。"
     }
+  },
+  "backup": {
+    "title": "备份",
+    "help": "这部手机上还没传到服务器的工作的副本，用你的密码锁住。请把它存到存储卡或 U 盘上，和手机分开放。",
+    "intro": "如果你的工作传到服务器之前，这部手机丢了或被拿走，备份可以把工作找回来。它只包含服务器还没有的内容，并用你的密码锁住。请把它存到存储卡或 U 盘上，和手机分开放。",
+    "save": "保存备份",
+    "saveHelp": "在存储卡或 U 盘上选一个文件夹，手机会把备份文件写到那里。",
+    "restore": "从备份恢复",
+    "restoreHelp": "找回你保存的备份里的工作，可以在这部手机上，也可以在新手机上。不需要联网。",
+    "folder": "在文件夹里保留备份",
+    "folderSub": "每次工作结束后，手机都会更新它",
+    "doneHelp": "关闭这里，回到“同步与离线”。",
+    "line": {
+      "never": "还没有保存过备份",
+      "saved": "上次保存：{{ago}}",
+      "folder": "保存在文件夹中 · 更新：{{ago}}",
+      "folderGone": "备份文件夹不见了或已满"
+    },
+    "holds": {
+      "recordings_other": "{{count, number}} 段录音",
+      "changes_other": "{{count, number}} 项更改",
+      "both": "{{recordings}}和{{changes}}",
+      "people_other": "{{what}}，来自 {{count, number}} 个人",
+      "size": "{{what}} · {{size}}"
+    },
+    "password": {
+      "title": "你的密码",
+      "sub": "你登录时用的密码。没有它，谁也打不开这个备份。",
+      "field": "密码",
+      "fieldHelp": "锁住这个备份的密码。没有它，谁也打不开备份。",
+      "again": "再输入一次",
+      "againHelp": "再输入一次同样的密码，免得打错一个字就打不开备份。",
+      "go": "继续",
+      "goHelp": "在这部手机上检查密码，不需要联网。",
+      "wrong": "这不是你的密码。请再试一次。",
+      "wait": "尝试次数太多。请等 {{time}} 后再试。",
+      "differ": "两次输入的密码不一样。",
+      "short": "至少用 8 个字符。",
+      "setTitle": "设置密码",
+      "setSub": "备份要用你的密码锁住，但这部手机上还没有你的密码。",
+      "setForAccount": "下次这部手机联网时，它也会成为你的登录密码。",
+      "setOwn": "输入你登录时用的密码。没有它，谁也打不开这个备份。"
+    },
+    "saving": {
+      "title": "正在保存备份",
+      "progress": "{{done}} / {{total}}",
+      "keep": "完成之前请不要关闭 LangQuest。",
+      "done": "已保存",
+      "doneLine": "包含：{{holds}}。",
+      "parts_other": "共 {{count, number}} 个文件。请把它们放在一起。"
+    },
+    "restoring": {
+      "pick": "选择备份",
+      "pickFiles": "选择备份文件",
+      "pickFolder": "选择备份文件夹",
+      "pickFilesHelp": "打开手机里的文件：选出这个备份的所有文件，它们可能在存储卡、U 盘或“下载”里。",
+      "pickFolderHelp": "如果备份保存在文件夹里，就选手机存放备份的那个文件夹。",
+      "pickHelp": "选出这个备份的所有文件，或者它所在的文件夹。",
+      "looks": "这个备份包含：{{holds}}。保存时间：{{ago}}。",
+      "go": "恢复",
+      "goHelp": "把工作放回这部手机。你自己的工作会在你下次联网时传到服务器。",
+      "progress": "正在恢复……",
+      "done": "已恢复"
+    },
+    "parts": {
+      "missing": "还缺这些部分：{{parts}}。拿到后再恢复它们。",
+      "more": "这个备份可能还有其他部分。拿到后再恢复它们。"
+    },
+    "restored": {
+      "own_other": "你的 {{count, number}} 项更改会在你下次联网时传到服务器。",
+      "teammates_other": "队友的 {{count, number}} 项更改会替他们送达。",
+      "files_other": "找回了 {{count, number}} 段录音。",
+      "already_other": "有 {{count, number}} 项已经在这部手机上。",
+      "rejected_other": "服务器之前拒绝的 {{count, number}} 项更改重新显示出来了。",
+      "waiting_other": "队友的 {{count, number}} 项更改只能从他们自己的手机或备份发送。",
+      "refused_other": "有 {{count, number}} 项更改没有通过检查，已略过。",
+      "damaged_other": "备份中有 {{count, number}} 个片段已损坏，已略过。",
+      "notHere_other": "再下载 {{count, number}} 种语言，才能看到全部内容。"
+    },
+    "outcome": {
+      "nothing": "没有需要备份的内容：服务器已经有你的全部工作。",
+      "wrong-password": "这不是保存这个备份时用的密码。",
+      "no-key": "这个版本的 LangQuest 还不能使用备份。",
+      "not-a-backup": "这不是 LangQuest 的备份。",
+      "newer": "这个备份是用更新版本的 LangQuest 保存的。请更新应用后再试。",
+      "unfinished": "这个备份保存时没有完成。请保存一个新的。",
+      "damaged": "这个备份已损坏，无法打开。",
+      "someone-else": "这个备份属于别人。只有保存它的人才能恢复它。",
+      "no-room": "存储卡或 U 盘已满。请腾出一些空间，或者换一个。",
+      "gone": "找不到这个文件夹。请把存储卡或 U 盘插回去，或者换一个文件夹。",
+      "cancelled": "已停止。",
+      "failed": "备份没有完成。请再试一次。"
+    },
+    "upload": {
+      "title": "上传备份",
+      "help": "如果队友的手机丢了或被拿走，请上传他们保存的备份。服务器会接收你可以送达的工作，并把文件最多保留 7 天。",
+      "pick": "选择备份文件",
+      "pickHelp": "选出这个备份的所有文件。上传中断后，再次选择同样的文件，就会从中断的地方继续。",
+      "uploading": "正在上传 {{name}}：{{done}} / {{total}}",
+      "offline": "网络断了。再次选择同样的文件，就能从中断的地方继续。",
+      "row": "{{size}}，上传时间：{{ago}}",
+      "unfinished": "没有全部上传。请再次选择同样的文件。",
+      "queued": "已上传。服务器很快会打开它。",
+      "opening": "服务器正在打开它……",
+      "done": "完成",
+      "again": "服务器无法打开它。请重新上传。",
+      "expired": "7 天后已删除",
+      "delivered_other": "已送达 {{count, number}} 项更改",
+      "files_other": "已存好 {{count, number}} 段录音",
+      "already_other": "{{count, number}} 项已经在服务器上",
+      "refusedCount_other": "{{count, number}} 项被拒绝",
+      "waitingCount_other": "{{count, number}} 项在等作者自己的备份或手机",
+      "damagedCount_other": "{{count, number}} 个损坏的片段已略过",
+      "notAllowed": "你的机构没有开启备份，或者你不是这个机构的成员。",
+      "none": "还没有上传过备份。"
+    }
   }
 }
