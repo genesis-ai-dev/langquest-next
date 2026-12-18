@@ -389,10 +389,10 @@ describe('the password a backup is sealed with (docs/backups.md)', () => {
       rising: log.every(([done], i) => i === 0 || done >= log[i - 1]![0]),
       oneTotal: new Set(log.map(([, total]) => total)).size === 1
     });
-    // Set: the new wrap and the check, two stretches on one bar.
+    // Set: the new wrap alone, one stretch; nothing stretches it again to check it.
     const set: [number, number][] = [];
     expect(await lock.setPasswordHere('akol', 'akol@example.org', 'river stones 9', false, (d, t) => { set.push([d, t]); })).toEqual({ kind: 'ok' });
-    expect(seen(set)).toEqual({ first: [0, 20_000], last: [20_000, 20_000], rising: true, oneTotal: true });
+    expect(seen(set)).toEqual({ first: [0, 10_000], last: [10_000, 10_000], rising: true, oneTotal: true });
     // Check: one stretch, and a wrong password fills it too.
     for (const typed of ['river stones 9', 'river stones 8']) {
       const check: [number, number][] = [];

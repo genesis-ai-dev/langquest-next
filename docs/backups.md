@@ -123,8 +123,10 @@ Being online alone decides nothing.
   it holds: "12 recordings and 340 changes, from 3 people · 410 MB". The sheet does one thing at
   a time: the button tapped says it is working (Checking…, Opening…, a spinner), a second tap does
   nothing, and nothing closes the sheet until the work is done. While Continue says Checking…, a
-  bar above it fills with the rounds of stretching the password takes (two stretches when one is
-  set; `Stretching` in `lock.ts`). A password field starts in small letters (the kit's `Field`).
+  bar above it fills with the rounds of stretching the password takes (`Stretching` in `lock.ts`;
+  a password set here is stretched once, for its wrap, and not again to check it). The folder
+  picker opens before the backup's seal is made, so the password's scrypt, the slowest part on a
+  cheap phone, runs while the person picks (`startSeal`). A password field starts in small letters (the kit's `Field`).
   Before the first byte, while the
   phone seals with the password (seconds) and gathers the work, a moving bar and a line say so
   (`backupWorking`).

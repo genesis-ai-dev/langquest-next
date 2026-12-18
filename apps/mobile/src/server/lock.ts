@@ -424,12 +424,20 @@ const pendingFor = (actorId: string) => `backup-password-pending:${actorId}`;
  */
 export async function setPasswordHere(actorId: string, address: string, password: string, forAccount: boolean, progress?: Stretching): Promise<Checked> {
   if (!LOCKS_ON_SIGN_OUT) return { kind: 'none' };
-  // Up to three stretches, one bar: opening an older wrap for the key it holds, the new wrap, and the check.
+  // One stretch on the bar, or two where an older wrap is opened first for the key it holds.
   const older = (await secureStorage.getItem(keyFor(actorId))) ? null : (await readLocks()).find((l) => l.actorId === actorId);
-  const rounds = meter((older ? roundsToOpen(older) : 0) + ITERATIONS * 2, progress);
+  const rounds = meter((older ? roundsToOpen(older) : 0) + ITERATIONS, progress);
   await rememberPassword(actorId, address, password, rounds);
   if (forAccount) await inTurn(() => secureStorage.setItem(pendingFor(actorId), password));
-  return checking(actorId, password, () => rounds);
+  // What a check would find, without stretching the password again for the wrap just made with
+  // it (seconds on a cheap phone): the key, and a password wrap found by whose it is.
+  return serial(async (): Promise<Checked> => {
+    const key = await secureStorage.getItem(keyFor(actorId));
+    const lock = (await readLocks()).find((l) => l.actorId === actorId && l.wraps.some((w) => w.kind === 'password'));
+    if (!key || !lock) return { kind: 'none' };
+    await AsyncStorage.removeItem(missesFor(actorId));
+    return { kind: 'ok' };
+  });
 }
 
 /** A password set here that waits to become the account's; null when none waits. */

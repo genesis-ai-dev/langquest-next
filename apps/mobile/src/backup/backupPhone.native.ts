@@ -18,7 +18,7 @@ import { deviceOnlyStorage } from '../server/secureStorage';
 import { getStore } from '../storage/store';
 import { getBlobStore } from '../sync/blobs';
 import { backupCryptoOf, type BackupAes } from './backupCryptoModel';
-import { backupFileName, type BackupOutcome, type BackupRecord, type BackupSaved, type BackupLook, type BackupRestored, type BackupWaiting, type SaveAsk } from './backupModel';
+import { backupFileName, type BackupOutcome, type BackupRecord, type BackupSaved, type BackupLook, type BackupRestored, type BackupWaiting, type PreparedSeal, type SaveAsk } from './backupModel';
 
 /**
  * Backups on an Android phone or an iPhone (docs/backups.md): save one to a folder the person
@@ -193,7 +193,20 @@ export async function unsentHere(ask: Pick<SaveAsk, 'orgIds' | 'moreFiles'>): Pr
   return { changes: pieces.reduce((n, p) => n + p.rows.length, 0), recordings };
 }
 
-async function sealOf(ask: Pick<SaveAsk, 'actorId' | 'orgIds' | 'password'>, now: number): Promise<{ seal: BackupSeal; kdfMs: number }> {
+interface Sealed extends PreparedSeal { seal: BackupSeal }
+
+/**
+ * Starts making a save's seal at once: called just after the folder picker is asked for, so the
+ * password's scrypt runs while the person picks (it holds JavaScript until done; the picker is
+ * native). A picker closed with no folder leaves it unused.
+ */
+export function startSeal(ask: Pick<SaveAsk, 'actorId' | 'orgIds' | 'password' | 'now'>): Promise<Sealed> {
+  const sealing = sealOf(ask, ask.now);
+  sealing.catch(() => undefined);
+  return sealing;
+}
+
+async function sealOf(ask: Pick<SaveAsk, 'actorId' | 'orgIds' | 'password'>, now: number): Promise<Sealed> {
   const id = newBackupId(crypto);
   const dataKey = newDataKey(crypto);
   const started = Date.now();
@@ -243,13 +256,13 @@ const summaryOf = (index: readonly BackupIndex[]) => {
 // ---- Save a backup -------------------------------------------------------------------------
 
 /** Saves one backup file (and its parts) into the folder the person picked. */
-export async function saveBackup(ask: SaveAsk, dir: Directory): Promise<BackupSaved> {
+export async function saveBackup(ask: SaveAsk, dir: Directory, sealed?: Promise<Sealed>): Promise<BackupSaved> {
   const started = Date.now();
   const made: File[] = [];
   let kdf = 0;
   try {
     if (!BACKUPS_BUILT) return { outcome: 'no-key' };
-    const { seal, kdfMs } = await sealOf(ask, ask.now);
+    const { seal, kdfMs } = await (sealed ?? sealOf(ask, ask.now));
     kdf = kdfMs;
     const planned = await planFor(ask, seal);
     if (planned.length === 0) {
@@ -298,9 +311,9 @@ export async function keptFolder(actorId: string): Promise<KeptFolder | null> {
 }
 
 /** Turns the folder on: the password is asked once, here, and only the seal it opens is kept. */
-export async function keepFolder(ask: SaveAsk, dir: Directory): Promise<BackupSaved> {
+export async function keepFolder(ask: SaveAsk, dir: Directory, sealed?: Promise<Sealed>): Promise<BackupSaved> {
   if (!BACKUPS_BUILT) return { outcome: 'no-key' };
-  const { seal } = await sealOf(ask, ask.now);
+  const { seal } = await (sealed ?? sealOf(ask, ask.now));
   await keptKeys.setItem(folderSealKey(ask.actorId), JSON.stringify({ header: seal.header, dataKey: base64urlEncode(seal.dataKey) } satisfies KeptSeal));
   await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify({ uri: dir.uri, on: true } satisfies KeptFolder));
   const first = await updateFolder({ ...ask, password: '' }, dir);

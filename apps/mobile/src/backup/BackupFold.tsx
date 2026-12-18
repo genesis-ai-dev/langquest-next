@@ -17,7 +17,7 @@ import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
 import {
-  backupOrgsHere, backupSigner, BACKUPS_BUILT, keepFolder, keptFolder, openPicked, pickBackupFiles, pickFolder, readRecord, restoreParts, saveBackup, stopFolder, unsentHere, updateFolder,
+  backupOrgsHere, backupSigner, BACKUPS_BUILT, keepFolder, keptFolder, openPicked, pickBackupFiles, pickFolder, readRecord, restoreParts, saveBackup, startSeal, stopFolder, unsentHere, updateFolder,
   type OpenedParts
 } from './backupPhone';
 import {
@@ -150,10 +150,16 @@ export function BackupFold(props: {
       if (checked.kind === 'wait') { setProblem(t('backup.password.wait', { time: formatClock(checked.ms) })); return; }
       if (checked.kind !== 'ok') { setProblem(t('backup.password.wrong')); return; }
     }
-    const dir = await pickFolder();
+    // The picker first, then the seal: the picker is native, so the password's scrypt (the slowest
+    // part on a cheap phone) runs while the person picks. Asked for in this order, the picker opens
+    // before scrypt takes JavaScript.
+    const picking = pickFolder();
+    const asked = ask();
+    const sealing = startSeal(asked);
+    const dir = await picking;
     if (!dir) return;
     setStep('working');
-    const saved = mode === 'folder' ? await keepFolder(ask(), dir) : await saveBackup(ask(), dir);
+    const saved = mode === 'folder' ? await keepFolder(asked, dir, sealing) : await saveBackup(asked, dir, sealing);
     if (saved.outcome !== 'ok') { finish(saved.outcome, []); return; }
     finish('ok', [
       t('backup.saving.doneLine', { holds: holdsLine(saved) }),

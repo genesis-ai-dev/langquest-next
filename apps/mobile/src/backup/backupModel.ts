@@ -22,6 +22,13 @@ export function setPasswordLine(forAccount: boolean, signInName: string | null):
   return signInName ? t('backup.password.setForAccountName', { name: signInName }) : t('backup.password.setForAccount');
 }
 
+/**
+ * A backup's seal, made while the person picks a folder: making it stretches the password through
+ * scrypt, the slowest part of a save on a cheap phone, and the system picker is native, so the two
+ * overlap (backupPhone.native.ts, `startSeal`).
+ */
+export interface PreparedSeal { readonly kdfMs: number }
+
 /** What a save would hold now: unsent changes, and the recordings on this phone the server lacks. */
 export interface BackupWaiting { changes: number; recordings: number }
 
