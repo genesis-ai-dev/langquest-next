@@ -38,3 +38,29 @@ describe('a list\'s recordings by chapter', () => {
     expect(wordFilesFor(odd, 'GEN', [1, 50]).length).toBe(1);
   });
 });
+
+describe('a list\'s pictures by chapter (docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md)', () => {
+  const jar: KeyWordDoc = {
+    id: 'jar', term: 'alabaster jar', gloss: '', links: [{ ref: 'MRK 14:3' }],
+    media: [
+      { kind: 'picture', title: 'An alabaster jar', hash: H('1'), lowHash: H('2'), format: 'jpg', url: 'https://pics.test/jar.jpg' },
+      { kind: 'picture', title: 'A jar by address', url: 'https://pics.test/only.jpg' },
+      { kind: 'picture', title: 'A jar of its own', hash: H('3'), format: 'png', url: 'https://pics.test/own.png' },
+      { kind: 'video', title: 'A film', lowHash: H('4') }
+    ]
+  };
+  const index = wordFilesByChapter([jar, word('press', { hash: H('5'), format: 'mp3' }, ['MRK 12:1'])]);
+
+  it('takes the phone\'s copy of each picture of a word linked to the chapter, with no recording needed', () => {
+    expect(wordFilesFor(index, 'MRK', [14])).toEqual([
+      { hash: H('2'), format: 'jpg' },
+      { hash: H('3'), format: 'png', url: 'https://pics.test/own.png' }
+    ]);
+  });
+
+  it('leaves out a video, a picture named only by address, and the words of other chapters', () => {
+    const all = new Set([...index.values()].flat().map((f) => f.hash));
+    expect(all).toEqual(new Set([H('2'), H('3'), H('5')]));
+    expect(wordFilesFor(index, 'MRK', [12]).map((f) => f.hash)).toEqual([H('5')]);
+  });
+});

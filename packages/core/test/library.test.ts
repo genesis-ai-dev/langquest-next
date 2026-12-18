@@ -91,6 +91,27 @@ describe('documents', () => {
     expect(validateDoc({ ...list, pattern: 3 })).toMatch(/pattern/);
   });
 
+  it('carry a key word\'s pictures and videos, as the list\'s publisher put them in it (2026-12-18)', () => {
+    const list: MaterialDoc = withDeps({
+      format: 'material@1', kind: 'key_terms', title: 'Words with pictures', language: 'eng', source: 'UBS Images', versification: H('e'),
+      terms: [{ id: 'jar', term: 'alabaster jar', gloss: 'a jar of soft white stone', links: [{ ref: 'MRK 14:3' }], media: [
+        { kind: 'picture', title: 'An alabaster jar', hash: H('1'), lowHash: H('2'), format: 'jpg', credit: '© H. Zell, CC BY-SA 3.0' },
+        { kind: 'picture', title: 'By address', url: 'https://example.org/jar.jpg' },
+        { kind: 'video', title: 'A film', lowHash: H('3'), poster: H('4'), seconds: 40 },
+        { kind: 'video', title: 'A film by address', url: 'https://example.org/jar.mp4', poster: 'https://example.org/still.jpg' }
+      ] }],
+      deps: []
+    });
+    expect(validateDoc(list)).toBeNull();
+    const word = list.terms![0]!;
+    const withMedia = (media: unknown) => ({ ...list, terms: [{ ...word, media }] });
+    for (const bad of [
+      {}, [{ title: 'No kind', hash: H('1') }], [{ kind: 'map', title: 'M', hash: H('1') }], [{ kind: 'picture', title: '', hash: H('1') }],
+      [{ kind: 'picture', title: 'No file' }], [{ kind: 'picture', title: 'P', hash: 'not a hash' }], [{ kind: 'video', title: 'V', lowHash: H('3'), poster: 'http://x/a.jpg' }],
+      [{ kind: 'picture', title: 'P', hash: H('1'), credit: 3 }]
+    ]) expect(validateDoc(withMedia(bad)), JSON.stringify(bad)).toMatch(/pictures and videos/);
+  });
+
   it('name an organization\'s own items in one language, each item once (decision 195)', () => {
     const hindi: LabelsDoc = {
       format: 'labels@1', name: 'Library names (Hindi)', description: '', language: 'hin',

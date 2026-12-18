@@ -34,6 +34,7 @@ import { passagesToMark } from './keyMarksModel';
 import { useKeyMarks } from './useKeyMarks';
 import { AskAgainButton } from './AskAgain';
 import { FieldEditor, FieldHistory, WordFields } from './lazyFields';
+import { WordPictures } from './lazyPictures';
 import { WordLinks } from './lazyShared';
 import { plainMeaning } from './searchModel';
 import { othersSay, bibleMissing } from '../helps/helpsModel';
@@ -94,7 +95,7 @@ export function KeyTermDetailPage({ ctx }: { ctx: Ctx }) {
     : ctx.go('passage_record', { unitId: p.unitId, languageId: ctx.language.languageId }));
 
   if (state && !term && listPage) {
-    return <ListWordPage ctx={ctx} list={listPage.list} word={listPage.word} page={page} onOpen={openPassage} />;
+    return <ListWordPage ctx={ctx} list={listPage.list} word={listPage.word} page={page} onOpen={openPassage} pictures={keyTermFieldShown(fields, 'picture')} />;
   }
   if (!state || !term) {
     return <Screen header={<Header title={t('config.keyTerm.title')} onBack={ctx.back} />}><EmptyState icon="book" title={state ? t('config.keyTerm.gone') : t('common.loading')} /></Screen>;
@@ -163,6 +164,8 @@ export function KeyTermDetailPage({ ctx }: { ctx: Ctx }) {
         {definition?.shown ? <Text style={txt.body}>{meaning || t('config.keyTerm.noMeaning')}</Text> : null}
         <Text style={[txt.xsStrong, { color: C.primary }]}>{scopeTitles.length ? t('config.keyTerm.appearsIn', { places: listOf(scopeTitles) }) : t('config.keyTerm.everyPassage')}</Text>
       </Card>
+      {/* The pictures and videos the key-word list it was made from has for it (docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md). */}
+      {fromList && keyTermFieldShown(fields, 'picture') ? <WordPictures orgId={ctx.language.orgId} media={fromList.word.media} source={fromList.list.source} /> : null}
 
       {/* The team's dictionaries' articles for the word (decision 2026-12-07). */}
       <LookItUp ctx={ctx} termId={term.termId} term={term.term} />
@@ -281,7 +284,7 @@ export function KeyTermDetailPage({ ctx }: { ctx: Ctx }) {
  * the top, and every passage the list links it to, recorded or not. Once it
  * is added, the word's own page takes its place.
  */
-function ListWordPage(props: { ctx: Ctx; list: KeyWordList; word: KeyWordDoc; page: WordPage; onOpen: (p: { unitId: string; takeId: string | null }) => void }) {
+function ListWordPage(props: { ctx: Ctx; list: KeyWordList; word: KeyWordDoc; page: WordPage; onOpen: (p: { unitId: string; takeId: string | null }) => void; pictures: boolean }) {
   const { ctx, list, word } = props;
   const languageId = ctx.language.languageId ?? '';
   const language = languageName(ctx.org.state, languageId);
@@ -294,6 +297,7 @@ function ListWordPage(props: { ctx: Ctx; list: KeyWordList; word: KeyWordDoc; pa
       <Card style={{ backgroundColor: C.light }}>
         <Text style={txt.body}>{word.gloss || plainMeaning(word.body) || t('config.keyTerm.noMeaning')}</Text>
       </Card>
+      {props.pictures ? <WordPictures orgId={ctx.language.orgId} media={word.media} source={list.source} /> : null}
       <View style={{ gap: space.sm }}>
         {canEdit ? <PrimaryBtn label={t('keyTerms.sheet.add')} icon="plus" help={t('keyTerms.sheet.addHelp', { language, name })} onPress={() => setSheet('add')} /> : null}
         <Text style={[txt.smMuted, { textAlign: 'center' }]}>{t('keyTerms.page.notOurs', { language })}</Text>
