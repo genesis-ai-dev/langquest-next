@@ -2,7 +2,7 @@ import {
   commands, deriveKinds, derivePassage, emptyLanguageState, flowTemplate, foldLanguage, HlcClock, instantiateFlow,
   type AnyEvent, type EventPayloads, type EventType
 } from '@langquest-next/core';
-import { pathSteps, teamSteps, type PathInput } from '../src/passage/pathModel';
+import { pathSteps, teamRuns, teamSteps, type PathInput } from '../src/passage/pathModel';
 
 /**
  * The passage path (decision 71, demo ADR-033), read from a real event log:
@@ -47,24 +47,28 @@ describe('the passage path (decision 71)', () => {
     const l = language();
     const steps = pathSteps(l.input('akol'));
     expect(shape(steps)).toEqual(['record:current', 'publish:todo']);
-    expect(steps[1]!.sub).toBe('Then ask for the peer check');
+    // No words say what comes next: the numbers on the path do (Caleb Koster, 2026-12-18).
+    expect(steps[1]!.sub).toBe('');
     // One row per check, each by its one name (decision 91); the second of a step happens at the same time.
     const team = teamSteps(l.input('akol'));
     expect(team.map((t) => `${t.name}|${t.status}`)).toEqual([
-      "Peer check|once you're done",
-      'Record Dinka to English back translation|same time', 'Review Dinka to English back translation|after it is made',
-      'Community check|after the peer check',
-      'Consultant check|after the community check',
-      'Final approval|after the consultant check'
+      'Peer check|', 'Record Dinka to English back translation|', 'Community check|',
+      'Consultant check|', 'Review Dinka to English back translation|', 'Final approval|'
     ]);
     expect(team[1]!.together).toBe(true);
+    // The numbers go on from Record and Done; a step's checks share one, and the back translation's review
+    // shares the consultant check's, the step it is done in.
+    expect(teamRuns(team, steps.length).map((run) => `${run.n}: ${run.rows.map((r) => r.name).join(' + ')}`)).toEqual([
+      '3: Peer check + Record Dinka to English back translation', '4: Community check',
+      '5: Consultant check + Review Dinka to English back translation', '6: Final approval'
+    ]);
     // Back translation is two rows, record it and review it, each named by its two languages, and neither is a
     // peer review (LAN-234; Caleb Koster, 2026-12-07).
-    expect(team.map((t) => t.part)).toEqual([undefined, 'make', 'check', undefined, undefined, undefined]);
-    expect(team[4]!.checkpoint).toBe(true);
+    expect(team.map((t) => t.part)).toEqual([undefined, 'make', undefined, undefined, 'check', undefined]);
+    expect(team[3]!.checkpoint).toBe(true);
     // "Check it" is on the consultant's step and kind, as the consultant check's own row is, yet each row is
     // named once in the list: React warned of two children with the same key (2026-12-01).
-    expect(team[2]).toMatchObject({ stepId: team[4]!.stepId, kindId: 'consultant' });
+    expect(team[4]).toMatchObject({ stepId: team[3]!.stepId, kindId: 'consultant' });
     expect(new Set(team.map((t) => t.key)).size).toBe(team.length);
   });
 
@@ -130,7 +134,7 @@ describe('the passage path (decision 71)', () => {
     expect(pathSteps(l.input('akol'))[0]!.sub).toBe('Version 2');
   });
 
-  it('a check that passed says so, and the next one is next', () => {
+  it('a check that passed says so, and the next one says nothing of its place', () => {
     const l = language();
     l.record('akol', 'h1');
     const takeId = derivePassage(l.state(), 'luk15').latest!.takeId;
@@ -140,8 +144,8 @@ describe('the passage path (decision 71)', () => {
     expect(team[0]).toMatchObject({ kindId: 'peer', state: 'done', status: 'looks good' });
     // Set aside is behind the passage too, but never looks like a check that passed (UI audit, finding 86).
     expect(team[1]).toMatchObject({ kindId: 'bt', state: 'setAside', status: 'set aside' });
-    expect(team[2]).toMatchObject({ kindId: 'community', state: 'todo', status: 'next' });
-    expect(team[3]).toMatchObject({ status: 'after the community check' });
+    expect(team[2]).toMatchObject({ kindId: 'community', state: 'todo', status: '' });
+    expect(team[3]).toMatchObject({ kindId: 'consultant', status: '' });
   });
 
   it('the back translation is checked only by a check given after it was made (LAN-352)', () => {
@@ -151,17 +155,18 @@ describe('the passage path (decision 71)', () => {
     // The consultant check passes before anyone made the back translation (the report: peer and consultant done).
     l.run('lead', (c) => c.recordReview({ commandId: 'c1', takeIds: [takeId], kindId: 'consultant', outcome: 'looks_good', via: 'app' }));
     let team = teamSteps(l.input('akol'));
+    const review = () => team.find((st) => st.part === 'check');
     expect(team[1]).toMatchObject({ kindId: 'bt', part: 'make', state: 'todo' });
-    expect(team[2]).toMatchObject({ part: 'check', state: 'todo', status: 'after it is made' });
+    expect(review()).toMatchObject({ part: 'check', state: 'todo', status: '' });
     // Made after that check: the earlier check never heard it, so it waits for the consultant check.
     l.run('ayen', (c) => c.produceContent({ commandId: 'b1', fromTakeId: takeId, kindId: 'bt', cards: [{ hash: 'bt1', durationMs: 60_000, format: 'wav' }] }));
     team = teamSteps(l.input('akol'));
     expect(team[1]).toMatchObject({ part: 'make', state: 'done' });
-    expect(team[2]).toMatchObject({ part: 'check', state: 'todo', status: 'in the consultant check' });
+    expect(review()).toMatchObject({ part: 'check', state: 'todo', status: '' });
     // A consultant check given after it was made checks it.
     l.run('lead', (c) => c.recordReview({ commandId: 'c2', takeIds: [takeId], kindId: 'consultant', outcome: 'looks_good', via: 'app' }));
     team = teamSteps(l.input('akol'));
-    expect(team[2]).toMatchObject({ part: 'check', state: 'done', status: 'checked' });
+    expect(review()).toMatchObject({ part: 'check', state: 'done', status: 'checked' });
   });
 
   it('says "Published just now", not "Published Just now"', () => {

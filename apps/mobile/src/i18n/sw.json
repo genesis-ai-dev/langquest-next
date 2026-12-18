@@ -3961,11 +3961,9 @@
       "publishedWhen": "Imechapishwa {{when}}",
       "publishedJustNow": "Imechapishwa sasa hivi",
       "someoneInSentence": "mtu fulani",
-      "thenAskFor": "Kisha omba {{check}}",
       "hearFeedback": "Sikia maoni",
       "feedbackSub": "{{kind}} · inahitaji marekebisho",
       "fix": "Irekebishe, au iache na useme kwa nini",
-      "fixSub": "Kisha inarudi kwenye ukaguzi",
       "status": {
         "movedPast": "imerukwa",
         "movedPastWhy": "imepitwa · {{reason}}",
@@ -3974,15 +3972,10 @@
         "answeredBack": "imejibiwa · inarudi kwa ukaguzi",
         "looksGood": "iko sawa",
         "needsChanges": "inahitaji marekebisho",
-        "after": "baada ya {{check}}",
         "askedWho": "ameombwa {{who}}",
         "asked": "imeombwa",
-        "next": "inayofuata",
-        "afterDone": "ukishamaliza",
         "made": "imefanywa",
-        "checked": "imekaguliwa",
-        "afterMade": "baada ya kuifanya",
-        "checkedBy": "katika {{check}}"
+        "checked": "imekaguliwa"
       },
       "help": {
         "study": "Pitieni mwongozo wa kujifunza pamoja kabla ya kurekodi. Hakuna kinachousubiri.",
@@ -4000,10 +3993,11 @@
           "passed": "Kistari: imeachwa nyuma. Hakuna kinachoisubiri."
         },
         "teamView": "Ukaguzi wa timu: {{status}}.",
-        "checkpoint": "Kufuli: lazima ipite kabla ya hatua zinazofuata."
+        "teamTodo": "Ukaguzi wa timu. Gusa ili kuona nani na chaguo.",
+        "teamViewTodo": "Ukaguzi wa timu.",
+        "checkpoint": "Kufuli: lazima ipite kabla ya hatua zinazofuata.",
+        "sameNumber": "Namba moja: ukaguzi huu hufanyika wakati mmoja."
       },
-      "thenTheTeam": "Kisha timu",
-      "teamHears": "Kisha timu inaweza kukisikia",
       "makeIt": "Rekodi {{what}} kutoka {{from}} kwenda {{into}}",
       "checkIt": "Kagua {{what}} kutoka {{from}} kwenda {{into}}",
       "checkItInSentence": "ukaguzi wa {{what}} kutoka {{from}} kwenda {{into}}",
@@ -4132,7 +4126,7 @@
       "movePast": "Ruka kituo cha ukaguzi",
       "movePastSub": "{{step}} ni hatua ya lazima. Sema kwa nini, na itaandikwa kwenye kumbukumbu",
       "whatHelps": "Kinachosaidia hapa",
-      "teamOptions": "Kila ukaguzi chini ya \"{{section}}\" una chaguo zake pia: uguse kwenye njia.",
+      "teamOnPath": "Kila ukaguzi kwenye njia una chaguo zake pia: uguse.",
       "sayInsteadHelp": "Hufungua ujumbe wa sauti kwa kifungu hiki. Timu yako inausikia hapa.",
       "addNoteHelp": "Acha dokezo kwenye kifungu hiki, kwa sauti au kwa maandishi. Timu yako inaliona hapa.",
       "whatHelpsHelp": "Hufungua Biblia, miongozo na visaidizi vingine vya kifungu hiki.",

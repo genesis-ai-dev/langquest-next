@@ -4087,11 +4087,9 @@
       "publishedWhen": "Publicado {{when}}",
       "publishedJustNow": "Publicado hace un momento",
       "someoneInSentence": "alguien",
-      "thenAskFor": "Luego pide la {{check}}",
       "hearFeedback": "Escuchar los comentarios",
       "feedbackSub": "{{kind}} · necesita cambios",
       "fix": "Corrígelo, o déjalo así y di por qué",
-      "fixSub": "Luego vuelve a la verificación",
       "status": {
         "movedPast": "superado",
         "movedPastWhy": "se pasó · {{reason}}",
@@ -4100,15 +4098,10 @@
         "answeredBack": "respondida · vuelve a la revisión",
         "looksGood": "está bien",
         "needsChanges": "necesita cambios",
-        "after": "después de la {{check}}",
         "askedWho": "se pidió a {{who}}",
         "asked": "pedido",
-        "next": "sigue",
-        "afterDone": "cuando termines",
         "made": "hecha",
-        "checked": "revisada",
-        "afterMade": "después de hacerla",
-        "checkedBy": "en la {{check}}"
+        "checked": "revisada"
       },
       "help": {
         "study": "Hagan juntos la guía de estudio antes de grabar. Nada depende de esto.",
@@ -4126,10 +4119,11 @@
           "passed": "Guion: quedó atrás. Nada depende de él."
         },
         "teamView": "Una verificación del equipo: {{status}}.",
-        "checkpoint": "El candado: debe aprobarse antes de los pasos siguientes."
+        "teamTodo": "Una verificación del equipo. Toca para ver quién y las opciones.",
+        "teamViewTodo": "Una verificación del equipo.",
+        "checkpoint": "El candado: debe aprobarse antes de los pasos siguientes.",
+        "sameNumber": "Mismo número: estas verificaciones se hacen al mismo tiempo."
       },
-      "thenTheTeam": "Luego el equipo",
-      "teamHears": "Luego el equipo puede escucharla",
       "makeIt": "Grabar {{what}} de {{from}} a {{into}}",
       "checkIt": "Revisar {{what}} de {{from}} a {{into}}",
       "checkItInSentence": "revisión de {{what}} de {{from}} a {{into}}",
@@ -4258,7 +4252,7 @@
       "movePast": "Pasar un punto de control",
       "movePastSub": "{{step}} es un paso obligatorio. Di por qué y quedará en el registro",
       "whatHelps": "Qué ayuda aquí",
-      "teamOptions": "Cada verificación en “{{section}}” también tiene sus propias opciones: tócala en el camino.",
+      "teamOnPath": "Cada verificación del camino también tiene sus propias opciones: tócala.",
       "sayInsteadHelp": "Abre una nota de voz para este pasaje. Tu equipo la escucha aquí.",
       "addNoteHelp": "Deja una nota en este pasaje, hablada o escrita. Tu equipo la ve aquí.",
       "whatHelpsHelp": "Abre las Biblias, guías y otras ayudas para este pasaje.",

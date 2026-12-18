@@ -71,7 +71,7 @@ test('JRN-002 A translator answers feedback: one fix, one kept with a reason @p0
   await expectToast(page, 'Version 2 published.');
   await expect(button(page, /^1\. Record\. Version 2/)).toBeVisible();
   await expect(button(page, 'Hear the feedback')).toHaveCount(0);
-  await expect(button(page, /^Peer check, (answered|asked|once you're done)/).or(button(page, /^Peer check, /))).toBeVisible();
+  await expect(button(page, /^\d+\. Peer check(, |$)/)).toBeVisible();
   expect(await screenText(page)).not.toMatch(/Fix it, or keep it and say why/);
 
   // Steps 8-9: the feedback on P-SUBMITTED, kept with a reason.

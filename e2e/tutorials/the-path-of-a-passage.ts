@@ -148,15 +148,15 @@ export const thePathOfAPassage: Tutorial = {
     },
     {
       screen: 'passage_record',
-      // Done is a button only once the passage is recorded: until then its line of words stands for it.
-      part: (page) => [button(page, /^1\. Record/), page.getByText('Then ask for the peer check').locator('visible=true').first()],
+      // Done is a button only once the passage is recorded: until then its row, its number and name, stands for it.
+      part: (page) => [button(page, /^1\. Record/), page.getByTestId('path-row-publish').locator('visible=true').first()],
       say: 'Her part has two steps: record, then done.'
     },
     {
       screen: 'passage_record',
       // Every check of the path, to the last one: with the light on some of them only, the frame check held the film
       // ("leaves out the Consultant check card", tutorials run 57).
-      part: (page) => [button(page, /^Peer check/), button(page, /^Final approval/)],
+      part: (page) => [button(page, /^\d+\. Peer check/), button(page, /^\d+\. Final approval/)],
       say: 'Then come the checks that Lumari chose. The path shows each check, and who does it.'
     },
     back,
@@ -176,14 +176,14 @@ export const thePathOfAPassage: Tutorial = {
     },
     {
       screen: 'passage_record',
-      part: (page) => button(page, /^Peer check/),
+      part: (page) => button(page, /^\d+\. Peer check/),
       say: 'The passage waits on Ruth.'
     },
     back,
     open('Luke 14:15–24', 'Ruth has checked this passage.'),
     {
       screen: 'passage_record',
-      part: (page) => button(page, /^Peer check/),
+      part: (page) => button(page, /^\d+\. Peer check/),
       say: 'She listened, and asked for changes.'
     },
     {
@@ -195,7 +195,7 @@ export const thePathOfAPassage: Tutorial = {
     open('Luke 14:25–35', 'This passage is further along.'),
     {
       screen: 'passage_record',
-      part: (page) => button(page, /^Peer check/),
+      part: (page) => button(page, /^\d+\. Peer check/),
       say: 'The peer check looks good, so the next check opens.'
     },
     {
@@ -206,14 +206,14 @@ export const thePathOfAPassage: Tutorial = {
     },
     {
       screen: 'passage_record',
-      part: (page) => [button(page, /^Community check/), button(page, /^Final approval/)],
+      part: (page) => [button(page, /^\d+\. Community check/), button(page, /^\d+\. Final approval/)],
       say: 'Then come the community check, the consultant check, and the final approval. Another language has other checks here.'
     },
     back,
     open('Luke 16:19–31', 'And this passage has every check that Lumari chose.'),
     {
       screen: 'passage_record',
-      part: (page) => button(page, /^Final approval/),
+      part: (page) => button(page, /^\d+\. Final approval/),
       say: 'After the last check, the passage is done.'
     },
     back,

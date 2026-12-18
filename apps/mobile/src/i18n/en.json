@@ -3961,11 +3961,9 @@
       "publishedWhen": "Published {{when}}",
       "publishedJustNow": "Published just now",
       "someoneInSentence": "someone",
-      "thenAskFor": "Then ask for the {{check}}",
       "hearFeedback": "Hear the feedback",
       "feedbackSub": "{{kind}} · needs changes",
       "fix": "Fix it, or keep it and say why",
-      "fixSub": "Then it goes back to the check",
       "status": {
         "movedPast": "moved past",
         "movedPastWhy": "moved past · {{reason}}",
@@ -3974,15 +3972,10 @@
         "answeredBack": "answered · back to the check",
         "looksGood": "looks good",
         "needsChanges": "needs changes",
-        "after": "after the {{check}}",
         "askedWho": "asked {{who}}",
         "asked": "asked",
-        "next": "next",
-        "afterDone": "once you're done",
         "made": "made",
-        "checked": "checked",
-        "afterMade": "after it is made",
-        "checkedBy": "in the {{check}}"
+        "checked": "checked"
       },
       "help": {
         "study": "Go through the study guide together before you record. Nothing waits on it.",
@@ -4000,10 +3993,11 @@
           "passed": "Dash: left behind. Nothing waits on it."
         },
         "teamView": "A check by the team: {{status}}.",
-        "checkpoint": "The lock: it must pass before the steps after it."
+        "teamTodo": "A check by the team. Tap for who and the options.",
+        "teamViewTodo": "A check by the team.",
+        "checkpoint": "The lock: it must pass before the steps after it.",
+        "sameNumber": "Same number: these checks happen at the same time."
       },
-      "thenTheTeam": "Then the team",
-      "teamHears": "Then the team can hear it",
       "makeIt": "Record {{from}} to {{into}} {{what}}",
       "checkIt": "Review {{from}} to {{into}} {{what}}",
       "checkItInSentence": "review of the {{from}} to {{into}} {{what}}",
@@ -4132,7 +4126,7 @@
       "movePast": "Move past a checkpoint",
       "movePastSub": "{{step}} is a must-pass step. Say why, and it's on the record",
       "whatHelps": "What helps here",
-      "teamOptions": "Each check under \"{{section}}\" has its own options too: tap it on the path.",
+      "teamOnPath": "Each check on the path has its own options too: tap it.",
       "sayInsteadHelp": "Opens a voice note for this passage. Your team hears it here.",
       "addNoteHelp": "Leave a note on this passage, said or typed. Your team sees it here.",
       "whatHelpsHelp": "Opens the Bibles, guides and other helps for this passage.",

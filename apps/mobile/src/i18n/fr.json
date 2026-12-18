@@ -4087,11 +4087,9 @@
       "publishedWhen": "Publié {{when}}",
       "publishedJustNow": "Publié à l'instant",
       "someoneInSentence": "quelqu’un",
-      "thenAskFor": "Puis demandez la {{check}}",
       "hearFeedback": "Écouter les remarques",
       "feedbackSub": "{{kind}} · à modifier",
       "fix": "Corrigez-le, ou gardez-le et dites pourquoi",
-      "fixSub": "Ensuite, il retourne à la vérification",
       "status": {
         "movedPast": "franchi",
         "movedPastWhy": "dépassé · {{reason}}",
@@ -4100,15 +4098,10 @@
         "answeredBack": "répondu · retour à la vérification",
         "looksGood": "c’est bon",
         "needsChanges": "à modifier",
-        "after": "après la {{check}}",
         "askedWho": "demandé à {{who}}",
         "asked": "demandé",
-        "next": "ensuite",
-        "afterDone": "quand vous aurez terminé",
         "made": "faite",
-        "checked": "vérifiée",
-        "afterMade": "une fois faite",
-        "checkedBy": "dans la {{check}}"
+        "checked": "vérifiée"
       },
       "help": {
         "study": "Parcourez le guide d’étude ensemble avant d’enregistrer. Rien n’attend cette étape.",
@@ -4126,10 +4119,11 @@
           "passed": "Tiret : dépassé. Rien n’attend cette étape."
         },
         "teamView": "Une vérification par l’équipe : {{status}}.",
-        "checkpoint": "Le cadenas : elle doit être validée avant les étapes suivantes."
+        "teamTodo": "Une vérification par l’équipe. Touchez pour voir qui et les options.",
+        "teamViewTodo": "Une vérification par l’équipe.",
+        "checkpoint": "Le cadenas : elle doit être validée avant les étapes suivantes.",
+        "sameNumber": "Même numéro : ces vérifications ont lieu en même temps."
       },
-      "thenTheTeam": "Puis l’équipe",
-      "teamHears": "Puis l’équipe peut l’écouter",
       "makeIt": "Enregistrer {{what}} de {{from}} vers {{into}}",
       "checkIt": "Vérifier {{what}} de {{from}} vers {{into}}",
       "checkItInSentence": "vérification de {{what}} de {{from}} vers {{into}}",
@@ -4258,7 +4252,7 @@
       "movePast": "Franchir un point de contrôle",
       "movePastSub": "{{step}} est une étape obligatoire. Dites pourquoi, et ce sera dans l’historique",
       "whatHelps": "Ce qui aide ici",
-      "teamOptions": "Chaque vérification sous « {{section}} » a aussi ses propres options : touchez-la sur le parcours.",
+      "teamOnPath": "Chaque vérification du parcours a aussi ses propres options : touchez-la.",
       "sayInsteadHelp": "Ouvre une note vocale pour ce passage. Votre équipe l’écoute ici.",
       "addNoteHelp": "Laissez une note sur ce passage, dite ou écrite. Votre équipe la voit ici.",
       "whatHelpsHelp": "Ouvre les Bibles, les guides et les autres aides pour ce passage.",

@@ -102,14 +102,14 @@ test('PASS-012 Done, then asking: the check\'s people are picked @p0', async ({ 
   await byId(page, 'primary-action').click();
   await toast(page, 'Sent to the Peer check team — anyone on it will see it on My Work');
   await expect(header(page)).toHaveText(L);
-  expect(await teamRow(page, 'Peer check').getAttribute('aria-label')).toBe('Peer check, asked the Peer check team');
+  expect(await teamRow(page, 'Peer check').getAttribute('aria-label')).toMatch(/^\d+\. Peer check, asked the Peer check team$/);
   // The toast has no Undo (decision 134): History's Withdraw takes the request back.
   await versionsPage(page);
   await expand(page, 'History', /^Version \d+ published$|^Asked /);
   await button(page, 'Withdraw').click();
   await toast(page, 'Request withdrawn');
   await byId(page, 'header-close').click();
-  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', 'Peer check, next');
+  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', /^\d+\. Peer check$/);
   // REV's My Work does not hold it.
   const rev = await pageFor(browser, world(), 'REV');
   expect(await myWork(rev)).not.toContain(L);
@@ -166,7 +166,7 @@ test('PASS-022 Send to the check\'s people in one tap', async ({ browser }) => {
   await button(page, 'Send to the Peer check team').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await toast(page, 'Sent to the Peer check team — anyone on it will see it on My Work');
-  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', 'Peer check, asked the Peer check team');
+  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', /^\d+\. Peer check, asked the Peer check team$/);
   for (const who of ['REV', 'TREV'] as AccountKey[]) {
     const all = await myWork(await pageFor(browser, world(), who), `asked by ${nameOf('TRANS')}`);
     expect(all, who).toContain(L);

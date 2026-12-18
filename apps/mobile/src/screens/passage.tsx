@@ -101,7 +101,7 @@ const GUIDE_WAIT_SHOWN_MS = 800;
 /**
  * A passage as Ryder drew it (decision 71, demo ADR-033): the recording's own
  * steps numbered top to bottom, the lit one in a card, the team's checks
- * under "Then the team", and one main button for this person's next step.
+ * numbered on down the same line, and one main button for this person's next step.
  * Everything else is one labelled tap away: "Something else?" (a page of the
  * other ways forward) and "Versions and history" (a page of the person's
  * drafts and every published version to work on freely, then the full

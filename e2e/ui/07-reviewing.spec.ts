@@ -1140,7 +1140,7 @@ test('REV-040 "Hear the feedback" opens what the reviewer said', async ({ page }
   await open(page, world(), 'TRANS');
   await openRecord(page, world(), 'P-NEEDS');
   await expect(button(page, /^\d+\. Hear the feedback\. Peer check · needs changes$/)).toBeVisible();
-  await expect(button(page, /^\d+\. Fix it, or keep it and say why\. Then it goes back to the check$/)).toBeVisible();
+  await expect(button(page, /^\d+\. Fix it, or keep it and say why$/)).toBeVisible();
   await expect(primary(page)).toHaveText('Hear the feedback');
   await primary(page).click();
   await expect(text(page, label('P-NEEDS'))).toBeVisible();

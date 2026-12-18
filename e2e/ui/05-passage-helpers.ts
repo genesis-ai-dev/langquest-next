@@ -79,7 +79,7 @@ async function settleRecord(page: Page, world: UiWorld): Promise<void> {
   // What the server has (another account's writes, the session's privileges, people's names) is on
   // screen once both streams have pulled since the page loaded: wait for that, not for the text.
   await languageArrived(page);
-  await expect(visible(page.getByText('Then the team', { exact: true })).first()).toBeVisible({ timeout: 30_000 });
+  await expect(visible(page.getByTestId(/^team-row-/)).first()).toBeVisible({ timeout: 30_000 });
   await expect(visible(page.getByText(new RegExp(`${world.accounts.TREV.name}|${world.accounts.REV.name}`))).first()).toBeVisible({ timeout: 30_000 });
   await expectStill(byId(page, 'primary-action').or(header(page)).first());
 }
@@ -157,31 +157,48 @@ export function escape(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** The check kind each "Then the team" row carries in its testID (`team-row-<kindId>`). */
+/** The check kind each team row on the path carries in its testID (`team-row-<kindId>`). */
 const TEAM_KIND: Record<string, string> = { 'Peer check': 'peer', 'Back translation': 'bt', 'Community check': 'community', 'Consultant check': 'consultant', 'Final approval': 'final' };
 
 /** The path step each title stands for (`path-step-<kind>`). */
 const STEP_KIND: Record<string, string> = { Study: 'study', Record: 'record', Done: 'publish', 'Hear the feedback': 'feedback', 'Fix it, or keep it and say why': 'fix' };
 
-/** A "Then the team" row, by its check's name (spoken "{name}, {status}"). */
+/** A team row on the path, by its check's name (spoken "{n}. {name}, {status}", or "{n}. {name}" while nothing is happening). */
 export function teamRow(page: Page, name: string): Locator {
   const kindId = TEAM_KIND[name];
-  return kindId ? visible(page.getByTestId(`team-row-${kindId}`)).first() : visible(page.getByRole('button', { name: new RegExp(`^${escape(name)}, `) })).first();
+  return kindId ? visible(page.getByTestId(`team-row-${kindId}`)).first() : visible(page.getByRole('button', { name: new RegExp(`^\\d+\\. ${escape(name)}(, |$)`) })).first();
 }
 
-/** Every "Then the team" row, as "{name}, {status}". */
-export async function teamRows(page: Page): Promise<string[]> {
+/** Every team row, as "{n}. {name}, {status}", in the order of TEAM_KIND. */
+export async function teamRowsNumbered(page: Page): Promise<string[]> {
   const names = ['Peer check', 'Back translation', 'Community check', 'Consultant check', 'Final approval'];
   const out: string[] = [];
   for (const n of names) out.push((await teamRow(page, n).getAttribute('aria-label')) ?? `${n}: missing`);
   return out;
 }
 
-/** A path step ("2. Done. …"), by its title; its spoken name holds its sub. */
+/** Every team row, as "{name}, {status}" ("{name}" while nothing is happening with it): its number left off. */
+export async function teamRows(page: Page): Promise<string[]> {
+  return unnumbered(await teamRowsNumbered(page));
+}
+
+/** The team rows' words, without their numbers on the path. */
+export const unnumbered = (rows: string[]): string[] => rows.map((r) => r.replace(/^\d+\. /, ''));
+
+/** How far each team row's number is from the first's: checks at the same time share one (Caleb Koster, 2026-12-18). */
+export function stepsApart(rows: string[]): number[] {
+  const ns = rows.map((r) => Number(/^(\d+)\. /.exec(r)?.[1] ?? Number.NaN));
+  return ns.map((n) => n - ns[0]!);
+}
+
+/** The words that said the order before the path showed it with numbers: none of them is on screen now. */
+export const ORDER_WORDS = /Then the team|Then ask for the|once you're done|after the (peer|community|consultant) check|after it is made/;
+
+/** A path step ("2. Done", "1. Record. Version 1 …"), by its title; its spoken name holds its sub when it has one. */
 export function pathStep(page: Page, title: string): Locator {
   const kind = STEP_KIND[title];
   if (kind) return visible(page.getByTestId(`path-step-${kind}`)).first();
-  return visible(page.getByRole('button', { name: new RegExp(`^\\d+\\. ${escape(title)}\\. `) })).first();
+  return visible(page.getByRole('button', { name: new RegExp(`^\\d+\\. ${escape(title)}(\\. |$)`) })).first();
 }
 
 /** The open sheet (a modal dialog). */
@@ -205,7 +222,7 @@ export async function closeSheet(page: Page): Promise<void> {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
-/** Open a "Then the team" row's sheet. */
+/** Open a team row's sheet. */
 export async function openTeamRow(page: Page, name: string): Promise<void> {
   await teamRow(page, name).click();
   await expect(sheet(page)).toBeVisible();

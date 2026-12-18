@@ -2,7 +2,7 @@
 
 The passage record and everything one tap from it:
 - each fixture passage's main button, per role
-- the step sheet ("Then the team") and "Something else?"
+- the step sheet (a team check row on the path) and "Something else?"
 - Ask someone, and asking for a check from Done
 - Already happened, set aside, checkpoints, and taking them back from
   History
@@ -20,10 +20,15 @@ fixture world and the role matrix hold for every test here.
   the peer check", "Ask for the back translation". The version and review
   pages say it too. The History entries and Already happened still say the
   library's kind names ("Peer Review", "Back Translation"); see PASS-062.
-- "Then the team" lists each check as a card, with the people on it
-  (decision 91): a round state tile, the check's name, its status on its
-  own line, then its people, with space between the cards (decision 127).
-  A card is still spoken "{name}, {status}". The Peer check and Back
+- The team's checks follow the recording's own steps on the same numbered
+  line, one card per check, with the people on it (decision 91): a round
+  state tile, the check's name, its status on its own line when something is
+  happening with it, then its people, with space between the cards (decision
+  127). The numbers go on from the recording's steps; checks that happen at
+  the same time share one number, in one light band (Caleb Koster,
+  2026-12-18). No words say the order: no "Then the team", no "once you're
+  done", no "after the … check". A card is spoken "{n}. {name}, {status}",
+  or "{n}. {name}" while nothing is happening with it. The Peer check and Back
   translation have {REV} and {TREV}.
 - Since decision 127 the recorder's "Publish" is "Done". Done opens a last
   look at the version whose main button asks the next check's usual people
@@ -52,7 +57,7 @@ Automated in `e2e/ui/05-passage-record.spec.ts` (reading the fixture
 as one role per test), `05-passage-asking.spec.ts` and `05-passage-checks.spec.ts`
 (each with a world of its own, and spare Luke passages for tests that need a
 fresh one), and Maestro flows `PASS-035`, `PASS-036` and `PASS-068`. The
-role-by-passage tables (what each role's main button, path, "Then the team",
+role-by-passage tables (what each role's main button, path, the team's checks,
 step sheets, "Something else?" and Versions page show) are held at the
 screen-model layer (docs/testing.md, decision 102) in
 `apps/mobile/test/passageRecordMatrix.test.ts`, on the fixture world built in
@@ -78,7 +83,7 @@ Roles: TRANS, REV, TREV, COORD, LADMIN, VIEW · Priority: P0 · Platforms: iOS, 
 
 Steps:
 1. Open Luke 13:1-9 from the Map (Luke → 13 → "Luke 13:1-9").
-2. Read the header, the path, "Then the team" and the footer.
+2. Read the header, the path, the team's checks and the footer.
 3. Tap the main button if there is one. Note the screen it opens, then tap
    ✕.
 
@@ -88,15 +93,13 @@ Expected:
   - TRANS: "{COORD} asked you. Tell it in your language."
   - COORD: "You asked {TRANS}. Tell it…"
   - Everyone else: "{COORD} asked {TRANS}. Tell it…"
-- Then "Done", with the sub "Then ask for the peer check" (in a language
-  with no flow, "Then the team can hear it").
-- "Then the team" lists one card per check (decision 91), each with its
-  state tile, name, status and people: "Peer check" "once you're done",
-  "Back translation" "same time", "Community check" "after the peer check",
-  "Consultant check" "after the community check" (a lock), "Final approval"
-  "after the consultant check" (a lock). The Peer check and Back translation
-  cards show their people, "{REV}, {TREV}". Each card is spoken "{name},
-  {status}" ("Peer check, once you're done").
+- Then "Done", with no sub.
+- The team's checks go on down the line, one card per check (decision 91),
+  each with its number, state tile, name and people, and no status: "Peer
+  check" and "Back translation" share one number in a band, then "Community
+  check", "Consultant check" (a lock) and "Final approval" (a lock), each one
+  number more. The Peer check and Back translation cards show their people,
+  "{REV}, {TREV}". Each card is spoken "{n}. {name}" ("3. Peer check").
 - Nothing is recorded yet, so no card opens: none has a chevron, and a tap
   does nothing. Each status already says when its check comes (LAN-127).
 - The main button:
@@ -148,9 +151,9 @@ Expected:
   player under it (LAN-128). The "Done" step is
   done too, with the sub "Published {when} · asked {REV}" ("Published just
   now" when it is new; it read "Published Just now", REC-012).
-- "Then the team": "Peer check" reads "asked {REV}", "Back translation"
-  "same time", "Community check" "after the peer check", "Consultant check"
-  "after the community check" with a lock.
+- The team's checks: "Peer check" reads "asked {REV}"; "Back translation"
+  shares its number and reads nothing; "Community check" and "Consultant
+  check" (a lock) read nothing, each one number more.
 - The main button:
 
   | Role | Main button | Opens |
@@ -176,7 +179,7 @@ Expected:
     the check".
 - Everyone else sees no such steps. They see the amber line "Waiting on
   {TRANS} to answer the Peer check feedback.".
-- The "Peer check" card of "Then the team" reads "needs changes" in amber.
+- The "Peer check" card reads "needs changes" in amber.
 - The main button:
 
   | Role | Main button | Opens |
@@ -196,7 +199,7 @@ Roles: TRANS, REV, TREV, COORD, LADMIN, KEPT, VIEW · Priority: P0 · Platforms:
 
 Steps:
 1. Open Luke 14:25-35.
-2. Read the first two "Then the team" cards and the footer.
+2. Read the first two team check cards and the footer.
 
 Expected:
 - "Peer check" reads "looks good"; "Back translation" reads "asked {REV}".
@@ -214,7 +217,7 @@ Roles: TRANS, REV, TREV, COORD, LADMIN, KEPT, VIEW · Priority: P0 · Platforms:
 
 Steps:
 1. Open Luke 15:1-10.
-2. Read "Then the team" and the footer.
+2. Read the team's checks and the footer.
 
 Expected:
 - "Peer check", "Back translation" and "Community check" read "looks good".
@@ -235,7 +238,7 @@ Roles: TRANS, REV, COORD, LADMIN, VIEW · Priority: P0 · Platforms: iOS, Androi
 
 Steps:
 1. Open Luke 16:1-15.
-2. Tap the "Community check" card ("Then the team").
+2. Tap the "Community check" card (on the path).
 3. Close the sheet and read the footer.
 
 Expected:
@@ -255,7 +258,7 @@ Roles: TRANS, REV, COORD, LADMIN, VIEW · Priority: P0 · Platforms: iOS, Androi
 
 Steps:
 1. Open Luke 16:19-31.
-2. Read "Then the team" and the footer.
+2. Read the team's checks and the footer.
 3. Tap "Something else?".
 
 Expected:
@@ -271,7 +274,7 @@ Roles: VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Steps:
 1. Open P-SUBMITTED, then P-NEEDS, then P-ASIDE.
-2. Tap each path step and each "Then the team" card.
+2. Tap each path step and each team check card.
 3. Tap "Something else?", then ✕. Tap "Versions and history".
 
 Expected:
@@ -281,7 +284,7 @@ Expected:
   Everyone who can see the passage has it, once a version is published.
 - "Record" and "Done", once ticked, open the version page. Steps not done
   do nothing.
-- "Then the team" cards do nothing.
+- team check cards do nothing.
 - "Something else?" shows only the "What helps here" tile and the offline
   card. It has no "Add a note" tile and no "Say it instead" footer.
 - "Versions" has no "New version" button, no "Edit", and no "Your draft".
@@ -289,7 +292,7 @@ Expected:
 
 ## The path
 
-### PASS-010 Steps, "Then the team", and what each tap opens
+### PASS-010 Steps, the team's checks, and what each tap opens
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Steps:
@@ -543,7 +546,7 @@ Expected:
 
 Changed (2026-10-16, decision 134): no toast offers Undo; History's Undo on the kept entry brings the feedback back.
 
-## The step sheet ("Then the team")
+## The step sheet (a team check on the path)
 
 ### PASS-021 What a step offers, per role
 Roles: TRANS, REV, TREV, COORD, LADMIN, KEPT, VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -691,7 +694,7 @@ Expected:
 - Tiles: "Add a note" (everyone but VIEW) and "What helps here" (everyone).
 - No offline card: whether the passage comes along offline is the line at
   the top of the passage (PASS-035, decision 166).
-- No footnote "Each check under "Then the team" has its own options too":
+- No footnote "Each check on the path has its own options too":
   with nothing recorded, the checks do not open yet (LAN-127).
 - The footer "Say it instead", with "A voice note on this passage. Your team
   hears it here.", shows for everyone but VIEW.
@@ -1109,7 +1112,7 @@ Preconditions (in addition to the global ones):
 - P-DRAFT is Version 1 with Peer Review asked of TREV (PASS-038).
 
 Steps:
-1. Open P-DRAFT's first "Then the team" card. On Peer Review, tap "Already
+1. Open P-DRAFT's first team check card. On Peer Review, tap "Already
    happened".
 2. Read the first stage. In "Who reviewed it?", type "Peter Lual".
 3. Tap "Next: questions" (or "Next: decide"), answer or skip each question,
@@ -1140,7 +1143,7 @@ Changed (2026-10-16, decision 134): no toast offers Undo; History's Undo on the 
 Roles: REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Steps:
-1. Open P-DRAFT. Tap the "Community Check" card ("Then the team"), then
+1. Open P-DRAFT. Tap the "Community Check" card (on the path), then
    "Already happened".
 2. Set "How many listened?" to 12.
 3. Go to "Decide". Tap "Needs changes".
@@ -1179,7 +1182,7 @@ Expected:
 Roles: REV · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
 
 Steps:
-1. Open P-SUBMITTED's first "Then the team" card. On Back Translation, tap
+1. Open P-SUBMITTED's first team check card. On Back Translation, tap
    "Already happened".
 2. Go to the "Record it" stage. Try "Done".
 3. Record one part (G8). Tap "Done".
@@ -1200,7 +1203,7 @@ Expected:
 Roles: TRANS, REV, TREV, KEPT · Priority: P0 · Platforms: iOS, Android, Web · Run: Auto
 
 Steps:
-1. Open P-CHECK. Tap "Final approval" ("Then the team").
+1. Open P-CHECK. Tap "Final approval" (on the path).
 2. Close it. Tap "Consultant check".
 3. Tap "Something else?".
 
@@ -1221,7 +1224,7 @@ Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 Steps:
 1. Open P-CHECK. Tap "Consultant check", then "Already happened".
 2. Give the verdict "Looks good".
-3. Read "Then the team", then open "Consultant check".
+3. Read the team's checks, then open "Consultant check".
 
 Expected:
 - "Consultant Check added to the record" shows.
@@ -1260,7 +1263,7 @@ Expected:
 - "Move past checkpoint" is disabled until there is a reason.
 - The toast reads "Moved past the checkpoint · reason saved", with no Undo.
   History's "Undo" takes it back (PASS-056).
-- "Then the team" reads "Consultant check" "moved past · {reason}", in an
+- The team's checks read "Consultant check" "moved past · {reason}", in an
   amber tile with a flag (not a pass's green tick), and "Final approval"
   "next". A check set aside is a grey tile with the skip mark (UI audit,
   finding 86).
@@ -1269,7 +1272,7 @@ Expected:
 - "Final approval"'s sheet is no longer locked, and offers its buttons.
 - TRANS's main button on P-CHECK becomes "Ask for the final approval".
 - History shows "Moved past a checkpoint" with the reason and COORD's name.
-- Fixed (2026-10-12): "Then the team" never showed "moved past"
+- Fixed (2026-10-12): the team's checks never showed "moved past"
   (`pathModel.ts` `teamSteps` now reads the override).
 - Changed (2026-10-16, decision 134): no toast offers Undo; History's Undo
   brings the checkpoint back.
@@ -1644,7 +1647,7 @@ Steps:
 
 Expected:
 - Step 1: the Record step shows "Ask someone" under its words, with an
-  empty face, as each check under "Then the team" shows its people.
+  empty face, as each check on the path shows its people.
 - Step 2: "Ask someone to record" opens.
 - Step 3: the app returns to the path. The Record step's line shows Kept
   Person's face and name, and a tap on it opens "Ask someone to record"

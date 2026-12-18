@@ -3,14 +3,16 @@
 // attached and what the record says, never a fixed sequence: Study only
 // when a study guide with steps is attached, then Record and Publish; when
 // feedback comes back, Hear the feedback and Fix it join the path. The
-// language's flow follows under "Then the team". Pure, for tests.
+// language's flow follows on the same numbered line: a step's number says
+// its place, and checks that happen at the same time share one number, so
+// no words say the order (Caleb Koster, 2026-12-18). Pure, for tests.
 import { isCompleteState, type FlowStepStatus, type KindDef, type PassageState, type ReviewView } from '@langquest-next/core';
 import { checkName } from '../flows/kindsModel';
 import { t } from '../i18n';
 import { formatClock, formatNumber } from '../i18n/format';
-import { kindInSentence, versionTitle } from './passageView';
+import { versionTitle } from './passageView';
 import { kindCleared } from './recordTextModel';
-import { made, madeInSentence, makeLabel, reviewLabel } from '../checks/stepNames';
+import { made, makeLabel, reviewLabel } from '../checks/stepNames';
 
 export type PathStepKind = 'study' | 'record' | 'publish' | 'feedback' | 'fix';
 /** done: finished; current: the lit step; todo: still to come; passed: left behind (a study nobody finished before recording). */
@@ -36,8 +38,10 @@ export interface TeamStep {
   kindId: string;
   together: boolean;
   name: string;
-  /** "after you publish", "asked Mary", "needs changes", "looks good". */
+  /** What is happening with it now: "asked Mary", "needs changes", "looks good"; empty while nothing is. Never its place in the order: the number says that. */
   status: string;
+  /** Its flow step's place among the team's steps, from 0: rows with the same stage happen at the same time and show one number. */
+  stage: number;
   /**
    * `done` only for a check that passed or whose feedback was answered; a
    * check set aside, or a checkpoint moved past without it, is behind the
@@ -94,7 +98,6 @@ export function pathSteps(input: PathInput): PathStep[] {
   // (core feedbackIsMine); everyone else reads that the passage waits on them.
   const answering = feedback.length > 0 && latest?.by === me;
   const first = firstCheck(p);
-  const firstName = first ? kindName(kinds, first.kindId) : undefined;
 
   if (input.study && input.study.total > 0) {
     const finished = input.study.done >= input.study.total;
@@ -126,14 +129,14 @@ export function pathSteps(input: PathInput): PathStep[] {
         publishedLine(input.when(latest.hlc)),
         asked ? t('passage.path.status.askedWho', { who: input.askedName?.(asked.kindId ?? '') ?? (asked.profileId ? input.name(asked.profileId, true) : asked.team?.name ?? t('passage.path.someoneInSentence')) }) : ''
       ].filter(Boolean).join(' · ')
-      : firstName ? t('passage.path.thenAskFor', { check: kindInSentence(firstName) }) : t('passage.path.teamHears'),
+      : '',
     state: p.recorded ? 'done' : 'todo'
   });
 
   if (answering) {
     const r = feedback[0]!;
     out.push({ kind: 'feedback', title: t('passage.path.hearFeedback'), sub: t('passage.path.feedbackSub', { kind: kindName(kinds, r.kindId) }), state: 'todo', review: r });
-    out.push({ kind: 'fix', title: t('passage.path.fix'), sub: t('passage.path.fixSub'), state: 'todo' });
+    out.push({ kind: 'fix', title: t('passage.path.fix'), sub: '', state: 'todo' });
   }
 
   // The lit step: the first one not done (a study left behind is passed, not current).
@@ -145,17 +148,6 @@ export function pathSteps(input: PathInput): PathStep[] {
 /** "Published Tuesday", or "Published just now" (the time word is a sentence's start on its own). */
 function publishedLine(when: string): string {
   return when === t('time.justNow') ? t('passage.path.publishedJustNow') : t('passage.path.publishedWhen', { when });
-}
-
-/** "after the community check" */
-function after(check: string): string {
-  return t('passage.path.status.after', { check: kindInSentence(check) });
-}
-
-/** The step before a row, as its status says it: "after the Swahili to English back translation", or "after it is made" by its check. */
-interface Previous { sentence: string; complete: boolean; checkedBy?: string }
-function afterPrevious(previous: Previous, kindId: string): string {
-  return previous.checkedBy === kindId ? t('passage.path.status.afterMade') : t('passage.path.status.after', { check: previous.sentence });
 }
 
 /** Who asked for the recording, and of whom: "Mary asked you", "You asked Akol". */
@@ -172,10 +164,30 @@ function whoAsked(r: { by?: string; profileId?: string }, input: PathInput): str
 
 /** The team's checks after the recording, one row each in the flow's order (decision 91). */
 export function teamSteps(input: PathInput): TeamStep[] {
+  // A back translation's check is done in its checking kind's step, so it sits with that step's rows and shares its number.
+  return teamRows(input).map((row, i) => ({ row, i }))
+    .sort((a, b) => a.row.stage - b.row.stage || (a.row.part === 'check' ? 1 : 0) - (b.row.part === 'check' ? 1 : 0) || a.i - b.i)
+    .map((x) => x.row);
+}
+
+/**
+ * The team's rows in runs that share a number, and each run's number: they go on from the recording's own
+ * steps (`pathLength` of them), and a run of checks at the same time shares one (Caleb Koster, 2026-12-18).
+ */
+export function teamRuns(team: TeamStep[], pathLength: number): { n: number; rows: TeamStep[] }[] {
+  const runs: { n: number; rows: TeamStep[] }[] = [];
+  for (const row of team) {
+    const run = runs[runs.length - 1];
+    if (run && run.rows[0]!.stage === row.stage) run.rows.push(row);
+    else runs.push({ n: pathLength + runs.length + 1, rows: [row] });
+  }
+  return runs;
+}
+
+function teamRows(input: PathInput): TeamStep[] {
   const { p, kinds } = input;
   const madeOf = (kindId: string) => made(kinds, kindId, input.language ?? '');
-  let previous: Previous | undefined;
-  return p.steps.flatMap((s) => {
+  return p.steps.flatMap((s, stage) => {
     const rows = s.kinds.map((k, j): TeamStep => {
       const makes = kinds.find((d) => d.id === k.kindId)?.produces;
       // A step that makes something is named for the work by what it makes and its two languages (Caleb Koster, 2026-12-07).
@@ -199,32 +211,21 @@ export function teamSteps(input: PathInput): TeamStep[] {
         // Answered feedback goes back to the check (decided 2026-10-13).
         state = 'todo'; status = t('passage.path.status.answeredBack');
       } else if (s.lockedBy) {
-        state = 'locked'; status = after(s.lockedBy);
+        // The lock on the step before says why it waits.
+        state = 'locked'; status = '';
       } else if (k.state === 'asked') {
         state = 'waiting';
         const who = k.request ? (input.askedName?.(k.kindId) ?? (k.request.profileId ? input.name(k.request.profileId, true) : k.request.team?.name ?? k.request.guest?.name)) : undefined;
         status = who ? t('passage.path.status.askedWho', { who }) : t('passage.path.status.asked');
         // Asked about one version, not the latest: the row says which (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
         if (k.request?.versionN !== undefined) status = [versionTitle(k.request.versionN), status].join(' · ');
-      } else if (j > 0) {
-        state = 'todo'; status = t('checks.sameTime');
       } else {
-        state = 'todo';
-        status = !p.recorded
-          ? previous ? afterPrevious(previous, k.kindId) : t('passage.path.status.afterDone')
-          : previous && !previous.complete ? afterPrevious(previous, k.kindId) : t('passage.path.status.next');
+        // Still to come: its number on the path says when, so the row says nothing.
+        state = 'todo'; status = '';
       }
-      const row: TeamStep = { key: `${s.step.id}:${k.kindId}`, stepId: s.step.id, kindId: k.kindId, together: j > 0, name, status, state, checkpoint: s.step.checkpoint, ...(makes ? { part: 'make' as const } : {}) };
+      const row: TeamStep = { key: `${s.step.id}:${k.kindId}`, stepId: s.step.id, kindId: k.kindId, together: j > 0, name, status, state, stage, checkpoint: s.step.checkpoint, ...(makes ? { part: 'make' as const } : {}) };
       return row;
     });
-    // Later steps say the step before by its first check, so the line stays short.
-    const first = s.step.kindIds[0] ?? '';
-    const firstMakes = kinds.find((d) => d.id === first)?.produces;
-    previous = {
-      sentence: firstMakes ? madeInSentence(madeOf(first)) : kindInSentence(kindName(kinds, first)),
-      complete: s.complete || !!s.override,
-      ...(firstMakes ? { checkedBy: firstMakes.checkedBy } : {})
-    };
     return rows.flatMap((row) => {
       const makes = kinds.find((d) => d.id === row.kindId)?.produces;
       const checker = makes ? p.steps.flatMap((st) => st.kinds.map((c) => ({ st, c }))).find((x) => x.c.kindId === makes.checkedBy) : undefined;
@@ -240,10 +241,12 @@ export function teamSteps(input: PathInput): TeamStep[] {
       const madeHlc = p.steps.find((st) => st.step.id === row.stepId)?.kinds.find((c) => c.kindId === row.kindId)?.review?.hlc;
       const checkHlc = checker.c.review?.hlc;
       const checked = made && kindCleared(checker.c, checker.st) && (!madeHlc || (!!checkHlc && checkHlc > madeHlc));
+      // It happens in the checking kind's step, so it shows that step's number.
       const check: TeamStep = {
         key: `${row.key}:check`, stepId: checker.st.step.id, kindId: checker.c.kindId, together: false, part: 'check',
+        stage: p.steps.indexOf(checker.st),
         name: label,
-        status: checked ? t('passage.path.status.checked') : made ? t('passage.path.status.checkedBy', { check: kindInSentence(checkName) }) : t('passage.path.status.afterMade'),
+        status: checked ? t('passage.path.status.checked') : '',
         state: checked ? 'done' : 'todo', checkpoint: false
       };
       return [row, check];
