@@ -952,8 +952,11 @@ async function maybe<T>(query: Query, sql: string): Promise<T | null> {
 
 /** status-<language>.json from the public release, or nothing when that language has none yet. */
 async function statusFile(env: GitHubEnv, language: string, fetcher: typeof fetch): Promise<StatusFile | null> {
-  const res = await fetcher(`https://github.com/${env.GITHUB_REPO}/releases/download/tutorials/status-${language}.json`,
+  // The language's own release first (server/tutorialIntakeModel.ts `tutorialsTag`), then the shared one.
+  const get = (tag: string) => fetcher(`https://github.com/${env.GITHUB_REPO}/releases/download/${tag}/status-${language}.json`,
     { headers: { 'user-agent': 'langquest-next-admin' }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  let res = await get(`tutorials-${language}`);
+  if (!res || !res.ok) res = await get('tutorials');
   if (!res || !res.ok) return null;
   const body = await res.json().catch(() => null) as StatusFile | null;
   return body && Array.isArray(body.videos) ? body : null;
