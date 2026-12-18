@@ -650,13 +650,27 @@ test('SETUP-087 Reference material: an open kind keeps its heading in view, and 
     const lang = new URL(route.request().url()).searchParams.get('lang') ?? '';
     return route.fulfill({ json: { bibles: lists[lang] ?? [] } });
   });
+  // The library reads under way, and when one last started or ended.
+  let reading = 0;
+  let lastRead = Date.now();
+  const library = (r: Request): boolean => /\/rpc\/library_(get_documents|shared_items)/.test(r.url());
+  const ended = (r: Request): void => { if (library(r)) { reading--; lastRead = Date.now(); } };
+  page.on('request', (r) => { if (library(r)) { reading++; lastRead = Date.now(); } });
+  page.on('requestfinished', ended);
+  page.on('requestfailed', ended);
   await openAs(page, w, 'ADMIN');
   await orgHome(page, w);
   await startNewLanguage(page);
   await field(page, 'Its name').fill(name);
   await primary(page).click();
   await expectOnScreen(page, `Which languages do ${name}'s translators use?`);
+  // The list of languages fills in and redraws as the library's documents come. On the web a tap that a redraw
+  // meets is lost: the nightly's busy runner tapped French while the list filled, and the team kept English
+  // alone (LAN-514). The tap waits until the library's reads have ended, and French is ticked before Continue.
+  await expect(text(page, 'French')).toBeVisible();
+  await expect.poll(() => reading === 0 && Date.now() - lastRead > 1_000, { timeout: 30_000 }).toBe(true);
   await text(page, 'French').click();
+  await expect(page.getByRole('checkbox', { name: 'French', exact: true }).locator('visible=true')).toBeChecked();
   await primary(page).click();
   await bibleStep(page);
   await expectOnScreen(page, `What will help ${name}’s team?`, 'Bibles and guides in English and French');
