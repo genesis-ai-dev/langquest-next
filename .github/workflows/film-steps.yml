@@ -98,7 +98,7 @@ jobs:
         id: voices
         run: |
           mkdir -p e2e/results/tutorials
-          if gh release download tutorials -D "$RUNNER_TEMP" -p "voice-$LANGUAGE.tgz"; then tar xzf "$RUNNER_TEMP/voice-$LANGUAGE.tgz" -C e2e/results/tutorials; fi
+          if gh release download "tutorials-$LANGUAGE" -D "$RUNNER_TEMP" -p "voice-$LANGUAGE.tgz" 2>/dev/null || gh release download tutorials -D "$RUNNER_TEMP" -p "voice-$LANGUAGE.tgz"; then tar xzf "$RUNNER_TEMP/voice-$LANGUAGE.tgz" -C e2e/results/tutorials; fi
           if gh release download tutorials -D "$RUNNER_TEMP" -p pieces-grace.tgz; then tar xzf "$RUNNER_TEMP/pieces-grace.tgz" -C e2e/results/tutorials; fi
           if ! npx tsx e2e/tutorials/make-readings.ts "$LANGUAGE" > "$RUNNER_TEMP/readings.log" 2>&1; then
             tail -20 "$RUNNER_TEMP/readings.log"

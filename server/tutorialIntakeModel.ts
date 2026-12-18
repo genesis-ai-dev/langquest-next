@@ -19,6 +19,20 @@ import { CHANNELS, type ChannelLanguage } from './youtube';
 export const TUTORIALS_RELEASE = 'https://github.com/genesis-ai-dev/langquest-next/releases/download/tutorials';
 /** The release's tag, for the workflow's `gh release` calls. */
 export const TUTORIALS_TAG = 'tutorials';
+/**
+ * Each language's films, manifest, status, held films and voice: a release of its own. GitHub keeps at most 1,000
+ * files in one release, and on 2026-12-17 the 16 languages' films passed that: 7 languages' new films were never
+ * kept. The shared release still holds a language's files until its first night in its own release, so a reader
+ * looks in the language's release first, then in the shared one.
+ */
+export const tutorialsTag = (language: string) => `${TUTORIALS_TAG}-${language}`;
+/** A language's own release, to download from (`tutorialsTag`). */
+export const tutorialsRelease = (language: string, shared = TUTORIALS_RELEASE) => `${shared}-${language}`;
+/** The language a release asset of the tutorials is for, from its name, or null. */
+export function languageOfAsset(name: string): string | null {
+  const m = /^(?:held\.)?([a-z]{2,3}(?:-[A-Z][a-z]{3})?)\./.exec(name) ?? /^(?:manifest|status|voice)-([a-z]{2,3}(?:-[A-Z][a-z]{3})?)\.(?:json|tgz)$/.exec(name);
+  return m ? m[1]! : null;
+}
 
 /** A language's manifest, as a release asset. */
 export const manifestName = (language: string) => `manifest-${language}.json`;
