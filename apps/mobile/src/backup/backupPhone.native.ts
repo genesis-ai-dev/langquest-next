@@ -238,7 +238,7 @@ export async function saveBackup(ask: SaveAsk, dir: Directory): Promise<BackupSa
     const at = new Date(ask.now);
     const written = await writeBackupFile(seal, planned, {
       async openPart(part) {
-        const file = dir.createFile(backupFileName(at, ask.disguised, part), MIME);
+        const file = dir.createFile(backupFileName(at, ask.plainNames, part), MIME);
         made.push(file);
         return writer(file);
       }
@@ -285,7 +285,7 @@ export async function stopFolder(actorId: string): Promise<void> {
 let updating: Promise<BackupSaved> | null = null;
 
 /** Brings the kept folder up to date; one update at a time. `gone`: the card is out or the folder unwritable. */
-export function updateFolder(ask: Omit<SaveAsk, 'disguised'> & { disguised?: boolean }): Promise<BackupSaved> {
+export function updateFolder(ask: Omit<SaveAsk, 'plainNames'>): Promise<BackupSaved> {
   updating ??= (async (): Promise<BackupSaved> => {
     const started = Date.now();
     const kept = await keptFolder(ask.actorId);

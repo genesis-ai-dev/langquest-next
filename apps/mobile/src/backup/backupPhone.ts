@@ -21,7 +21,7 @@ export async function saveBackup(_ask: SaveAsk, _dir: Directory): Promise<Backup
 export async function keptFolder(_actorId: string): Promise<KeptFolder | null> { return null; }
 export async function keepFolder(_ask: SaveAsk, _dir: Directory): Promise<BackupSaved> { return { outcome: 'no-key' }; }
 export async function stopFolder(_actorId: string): Promise<void> {}
-export async function updateFolder(_ask: Omit<SaveAsk, 'disguised'> & { disguised?: boolean }): Promise<BackupSaved> { return { outcome: 'nothing' }; }
+export async function updateFolder(_ask: Omit<SaveAsk, 'plainNames'>): Promise<BackupSaved> { return { outcome: 'nothing' }; }
 export async function openPicked(_picked: { files?: File[]; folder?: Directory }, _password: string): Promise<OpenedParts | { outcome: 'not-a-backup' }> {
   return { outcome: 'not-a-backup' };
 }

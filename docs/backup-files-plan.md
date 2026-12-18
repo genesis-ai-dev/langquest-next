@@ -1,6 +1,9 @@
 # Plan: backup files, so a lost or taken phone loses no offline work
 
-Kind: plan · Status: draft · Carl Sauder, with Claude · 2026-12-17 · LAN-245. Carl's answers are in section 2; nothing is open.
+Kind: plan · Status: built, all phases, while an organization has backups on (2026-12-18); what
+is built is `docs/backups.md`, which says where it differs from this plan. The real-phone test
+(section 8) is still to run · Carl Sauder, with Claude · 2026-12-17 · LAN-245. Carl's answers are in
+section 2; nothing is open.
 
 ## 1. The goal
 

@@ -3,7 +3,6 @@ import { useSharedRecordingUploads } from '../keyTerms/useSharedRecordingUploads
 import { useLabelsLoad } from '../library/useLabels';
 import { useLibraryUpload } from '../library/useLibraryFollow';
 import { useNearbyIdentity } from '../nearby/useNearbyIdentity';
-import { useBackupUpkeep } from '../backup/useBackupUpkeep';
 import { useLeaveGuard } from '../web/useLeaveGuard';
 import { useSyncStatus } from '../sync/useSyncStatus';
 
@@ -26,7 +25,5 @@ export function SyncEffects(props: {
   useSharedRecordingUploads(props.orgId, props.org, props.orgPulled);
   // Nearby sync's key, certificates and discovery keys, after each organization pull (Android only; docs/nearby-sync-plan.md 5.10).
   useNearbyIdentity({ actorId: props.actorId, signedIn: props.signedIn, orgId: props.orgId, orgPulled: props.orgPulled, org: props.org, languageId: props.languageId });
-  // Backups: which organizations have them, a password waiting for the account, and Android's kept folder (docs/backups.md).
-  useBackupUpkeep({ actorId: props.actorId, signedIn: props.signedIn });
   return null;
 }

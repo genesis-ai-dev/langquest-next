@@ -20,6 +20,7 @@ import { noteExpected, failureMessage } from '../diagnostics/report';
 import { contractsFor } from '../shell/screenContracts';
 import { NearbyRow } from '../nearby/NearbyRow';
 import { BackupFold } from '../backup/BackupFold';
+import { wornNow } from '../shell/appCovered';
 import { useDeliveryRefusals } from '../nearby/useDeliveryRefusals';
 import { C, space, TINT } from '../ui/theme';
 import { useInstallFile } from '../nearby/useInstallFile';
@@ -146,7 +147,7 @@ export function SyncStatus(ctx: Ctx) {
         <ReadyForOffline ctx={ctx} s={offlineSummaryNow} install={install.item} installKeeps={install.keeps} installBehind={install.behind} />
       </Disclosure>
       {/* Backup, where staff turned backups on (docs/backups.md): a line saying when the last was saved, not a nudge. */}
-      <BackupFold ctx={ctx} open={folds.isOpen('backup')} onToggle={() => folds.toggle('backup')} />
+      <BackupFold session={ctx.session} language={ctx.language} plainNames={wornNow} open={folds.isOpen('backup')} onToggle={() => folds.toggle('backup')} />
       {/* Share nearby, where this phone may share it (docs/nearby-sync-plan.md 5.8). */}
       <NearbyRow ctx={ctx} />
     </Screen>

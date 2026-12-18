@@ -8,8 +8,7 @@ import { useHasPassword } from '../account/useHasPassword';
 import { reportError } from '../diagnostics/report';
 import { nearbyFlag, onNearbyFlag } from '../nearby/nearbyFlag';
 import { checkBackupPassword, hasPasswordHere, setBackupPassword } from './backupPassword';
-import type { Ctx } from '../shell/ctx';
-import { wornNow } from '../shell/appCovered';
+import type { LanguageHandle } from '../sync/useLanguage';
 import { Disclosure, Field, GhostBtn, PrimaryBtn, ProgressBar, Sheet, SwitchRow } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
@@ -35,9 +34,16 @@ const MIN_PASSWORD = 8;
  * keeps that answer. Each step is one sheet: the password (checked on the phone, or set where it
  * has none), the folder or files from the system picker, progress, and what happened in words.
  */
-export function BackupFold(props: { ctx: Ctx; open: boolean; onToggle: () => void }) {
-  const { ctx } = props;
-  const actorId = ctx.session.actorId;
+export function BackupFold(props: {
+  session: { actorId: string; email?: string | null };
+  language: LanguageHandle;
+  /** Whether a file's name must say nothing of the app (a phone that wears a cover). */
+  plainNames: () => boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const { language } = props;
+  const actorId = props.session.actorId;
   const [orgIds, setOrgIds] = useState<string[]>([]);
   const [record, setRecord] = useState<BackupRecord | null>(null);
   const [folderOn, setFolderOn] = useState(false);
@@ -75,13 +81,13 @@ export function BackupFold(props: { ctx: Ctx; open: boolean; onToggle: () => voi
     setStep((await hasPasswordHere(actorId)) ? 'password' : 'set');
   };
   const ask = (): SaveAsk => ({
-    actorId, orgIds, password, disguised: wornNow(), now: Date.now(),
+    actorId, orgIds, password, plainNames: props.plainNames(), now: Date.now(),
     signFirst: async () => {
-      const nearby = ctx.language.nearby();
-      const signer = nearby ? await backupSigner(ctx.language.orgId, actorId) : null;
+      const nearby = language.nearby();
+      const signer = nearby ? await backupSigner(language.orgId, actorId) : null;
       if (nearby && signer) await nearby.client.signUnsigned(signer);
     },
-    moreFiles: async () => (await ctx.language.blobs.unsent()).map((ref) => ({ hash: ref.hash, format: ref.format, orgId: ctx.language.orgId, streamId: ctx.language.languageId })),
+    moreFiles: async () => (await language.blobs.unsent()).map((ref) => ({ hash: ref.hash, format: ref.format, orgId: language.orgId, streamId: language.languageId })),
     progress: (done, total) => setProgress({ done, total })
   });
   const finish = (outcome: BackupOutcome, done: string[]) => {
@@ -105,7 +111,7 @@ export function BackupFold(props: { ctx: Ctx; open: boolean; onToggle: () => voi
     if (step === 'set') {
       if (password.length < MIN_PASSWORD) { setProblem(t('backup.password.short')); return; }
       if (password !== again) { setProblem(t('backup.password.differ')); return; }
-      const set = await setBackupPassword(actorId, ctx.session.email ?? '', password, hasAccountPassword === false);
+      const set = await setBackupPassword(actorId, props.session.email ?? '', password, hasAccountPassword === false);
       if (set.kind !== 'ok') { setProblem(outcomeLine('failed')); return; }
     } else {
       const checked = await checkBackupPassword(actorId, password);
@@ -139,8 +145,8 @@ export function BackupFold(props: { ctx: Ctx; open: boolean; onToggle: () => voi
     if (!opened) return;
     setStep('working');
     const done = await restoreParts(opened, actorId, async (orgId, streamId) => {
-      const nearby = ctx.language.nearby();
-      if (nearby && orgId === ctx.language.orgId && streamId === ctx.language.languageId) await nearby.client.load();
+      const nearby = language.nearby();
+      if (nearby && orgId === language.orgId && streamId === language.languageId) await nearby.client.load();
     }, (d, total) => setProgress({ done: d, total }));
     if (done.outcome !== 'ok') { finish(done.outcome, []); return; }
     const missing = missingLine(opened.look);
@@ -176,7 +182,7 @@ export function BackupFold(props: { ctx: Ctx; open: boolean; onToggle: () => voi
         ) : step === 'look' ? (
           <PrimaryBtn label={t('backup.restoring.go')} help={t('backup.restoring.goHelp')} onPress={restore} />
         ) : step === 'done' ? (
-          <PrimaryBtn label={t('common.done')} onPress={close} />
+          <PrimaryBtn label={t('common.done')} help={t('backup.doneHelp')} onPress={close} />
         ) : undefined}>
         <View style={styles.sheet}>
           {step === 'set' ? (
@@ -184,17 +190,17 @@ export function BackupFold(props: { ctx: Ctx; open: boolean; onToggle: () => voi
           ) : null}
           {step === 'password' || step === 'set' ? (
             <>
-              <Field label={t('backup.password.field')} value={password} onChangeText={setPassword} secure autoFocus
+              <Field label={t('backup.password.field')} help={t('backup.password.fieldHelp')} value={password} onChangeText={setPassword} secure autoFocus
                 onSubmit={step === 'password' ? run(afterPassword) : undefined} />
-              {step === 'set' ? <Field label={t('backup.password.again')} value={again} onChangeText={setAgain} secure onSubmit={run(afterPassword)} /> : null}
+              {step === 'set' ? <Field label={t('backup.password.again')} help={t('backup.password.againHelp')} value={again} onChangeText={setAgain} secure onSubmit={run(afterPassword)} /> : null}
               {problem ? <Text style={txt.error}>{problem}</Text> : null}
             </>
           ) : null}
           {step === 'pick' ? (
             <>
               <Text style={txt.sm}>{t('backup.restoring.pickHelp')}</Text>
-              <PrimaryBtn label={t('backup.restoring.pickFiles')} icon="file" onPress={pick('files')} />
-              <GhostBtn label={t('backup.restoring.pickFolder')} icon="folder" onPress={pick('folder')} />
+              <PrimaryBtn label={t('backup.restoring.pickFiles')} icon="file" help={t('backup.restoring.pickFilesHelp')} onPress={pick('files')} />
+              <GhostBtn label={t('backup.restoring.pickFolder')} icon="folder" help={t('backup.restoring.pickFolderHelp')} onPress={pick('folder')} />
             </>
           ) : null}
           {step === 'working' ? (

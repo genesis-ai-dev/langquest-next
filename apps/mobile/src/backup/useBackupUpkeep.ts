@@ -4,13 +4,12 @@ import { choosePassword, currentSession } from '../server/auth';
 import { dropPendingPassword, pendingPassword } from '../server/lock';
 import { reportError } from '../diagnostics/report';
 import { nearbyFlag, onNearbyFlag } from '../nearby/nearbyFlag';
-import { wornNow } from '../shell/appCovered';
 import { backupOrgsHere, keptFolder, updateFolder } from './backupPhone';
 import { backupOrgs } from './backupModel';
 
 /**
- * Backups' upkeep while someone is signed in (docs/backups.md), mounted with the other sync
- * effects: each time the server says which organizations have backups on, the phone keeps the
+ * Backups' upkeep while someone is signed in (docs/backups.md), mounted by App.tsx above any
+ * organization: each time the server says which organizations have backups on, the phone keeps the
  * answer, so Save works offline; a password set for backups with no account password waits
  * here until the server answers, then becomes the account's (decision 168 as amended); and on
  * Android a kept folder is brought up to date each time the app goes to the background, after
@@ -45,7 +44,7 @@ export function useBackupUpkeep(props: { actorId: string; signedIn: boolean }) {
         if (!(await keptFolder(actorId))?.on) return;
         const orgIds = await backupOrgsHere(actorId, null);
         if (!orgIds.length) return;
-        await updateFolder({ actorId, orgIds, password: '', now: Date.now(), disguised: wornNow() });
+        await updateFolder({ actorId, orgIds, password: '', now: Date.now() });
       })().catch((e: unknown) => reportError('backup: folder', e));
     });
     return () => sub.remove();

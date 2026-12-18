@@ -24,6 +24,7 @@ The design and the data
 - [events.md](./events.md) — The event catalog: each event's shape and merge rule, and what a new event needs
 - [sync-protocol.md](./sync-protocol.md) — How a phone and the server exchange events: push, pull, snapshots, the client's version, delivery for teammates
 - [blobs.md](./blobs.md) — Recordings and other files: uploads, downloads, confirmation by the server, and what a phone may delete
+- [backups.md](./backups.md) — Backups: the phone's unsent work sealed to a card or a stick, kept in a folder on Android, restored on the person's phone or delivered through the web app
 - [library.md](./library.md) — The library: templates, flows and reference material as versioned documents
 - [reference-material.md](./reference-material.md) — Reference material: Bible text and audio, study guides and notes, as library documents placed by where they apply (decision 62)
 - [source-bible-audio.md](./source-bible-audio.md) — Source Bible audio beside the recorder, and the source Bibles an organization manager adds

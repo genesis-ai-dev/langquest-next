@@ -161,6 +161,19 @@ classification and sets `ITSAppUsesNonExemptEncryption` to match**; until
 then it is left as it was, because the value is a declaration only the
 developer can make.
 
+Backups (2026-12-18, `docs/backups.md`) bring an iPhone one more use of the
+same kind: a backup file the person saves is sealed with AES-256-GCM
+(expo-crypto, on Apple's CryptoKit), its key wrapped with X25519MLKEM768 for
+our server and with scrypt over the person's password (`@noble/curves`,
+`@noble/post-quantum`, `@noble/hashes`). These are published standard
+algorithms protecting the team's own data, as Share nearby's are, so the
+export compliance answer the developer chooses covers them too; **check it
+when the first iPhone build with backups goes to review**. The file goes only
+to a place the person picks with the Files picker, so no usage description and
+no App Privacy answer changes: nothing new is collected or sent, and
+diagnostics' new `backup` kind is more of "Diagnostics → Other diagnostic
+data", with no content.
+
 ## App Review notes
 
 Share nearby appears only for an organization LangQuest staff have turned

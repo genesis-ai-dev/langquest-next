@@ -46,7 +46,8 @@ export interface SaveAsk {
   /** The organizations whose work it holds: the person's own where backups are on. */
   orgIds: readonly string[];
   password: string;
-  disguised: boolean;
+  /** Name the file plainly, saying nothing of the app (a phone that wears a cover, decisions.md 171). */
+  plainNames: boolean;
   now: number;
   /** Signs what is still unsigned, where Share nearby can sign. */
   signFirst?: () => Promise<unknown>;
@@ -63,14 +64,14 @@ export function backupOrgs(features: Record<string, readonly string[]> | null): 
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
- * A backup file's name. On a disguised phone it says nothing of LangQuest (`backup-20261217.bin`);
- * otherwise it says what it is and when (`langquest-backup-2026-12-17-1430.lqb`). Parts after the
+ * A backup file's name. Plain, it says nothing of LangQuest (`backup-20261217.bin`), for a phone
+ * that wears a cover; otherwise it says what it is and when (`langquest-backup-2026-12-17-1430.lqb`). Parts after the
  * first say which they are, since a file over 2 GB is split.
  */
-export function backupFileName(at: Date, disguised: boolean, part: number): string {
-  const day = `${at.getFullYear()}${disguised ? '' : '-'}${pad(at.getMonth() + 1)}${disguised ? '' : '-'}${pad(at.getDate())}`;
+export function backupFileName(at: Date, plain: boolean, part: number): string {
+  const day = `${at.getFullYear()}${plain ? '' : '-'}${pad(at.getMonth() + 1)}${plain ? '' : '-'}${pad(at.getDate())}`;
   const suffix = part > 1 ? `-part${part}` : '';
-  return disguised ? `backup-${day}${suffix}.bin` : `langquest-backup-${day}-${pad(at.getHours())}${pad(at.getMinutes())}${suffix}.lqb`;
+  return plain ? `backup-${day}${suffix}.bin` : `langquest-backup-${day}-${pad(at.getHours())}${pad(at.getMinutes())}${suffix}.lqb`;
 }
 
 /** "12 recordings and 340 changes, from 3 people · 410 MB". */

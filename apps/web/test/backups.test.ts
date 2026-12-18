@@ -1,0 +1,418 @@
+import { describe, expect, it } from 'vitest';
+import { backupHeadBytes, newBackupId, newDataKey, wrapForPassword, wrapForServer, type BackupHeader } from '@langquest-next/core/backup';
+import { handleApi } from '../worker/api';
+import {
+  backupKey, backupKeyIds, handleBackups, HEAD_BYTES, PART_BYTES, type BackupBucket, type BackupDeps, type BackupStore, type BackupUploadView,
+  type UploadPart, type UploadRow, type UploadStatus
+} from '../worker/backups';
+import type { RpcAnswer } from '../worker/nearby';
+import { subtleSha256, subtleVerify } from '../worker/nearbyKeys';
+import { backupKeyPair, nodeBackupCrypto, TEST_SCRYPT } from '../../../packages/sync/src/testing/backupCrypto';
+
+/**
+ * Backups uploaded through the web app, at the Worker (docs/backup-files-plan.md 6.2). Why: a
+ * backup can hold a whole team's unsent work, and anyone may seal a file for the server, so the
+ * Worker takes bytes only from a live member of an organization the file names, resumes an
+ * upload where a dropped connection left it, keeps each file for its uploader alone, and lets
+ * only the job read it and deliver from it, as the person who uploaded it.
+ */
+
+const crypto = nodeBackupCrypto('worker-backups');
+const server = backupKeyPair('server');
+const SERVICE = 'service-key';
+const TOKENS: Record<string, string> = { 'token-ana': 'ana', 'token-ben': 'ben' };
+const ORG = 'org1';
+const SIZE = 5000;
+const NOW = Date.UTC(2026, 11, 18, 12);
+
+async function headerOf(over: Partial<BackupHeader> = {}): Promise<BackupHeader> {
+  const id = over.id ?? newBackupId(crypto);
+  const dataKey = newDataKey(crypto);
+  return {
+    v: 1, id, orgIds: [ORG], part: 1, server: await wrapForServer(crypto, dataKey, server.key, id),
+    password: await wrapForPassword(crypto, dataKey, 'pw', id, TEST_SCRYPT), ...over
+  };
+}
+
+function memoryStore(now: () => number): BackupStore & { rows: Map<string, UploadRow> } {
+  const rows = new Map<string, UploadRow>();
+  let serial = 0;
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const copy = (r: UploadRow | undefined) => (r ? structuredClone(r) : null);
+  const set = (id: string, from: UploadStatus | null, change: Partial<UploadRow>) => {
+    const r = rows.get(id);
+    if (!r || (from !== null && r.status !== from)) return null;
+    Object.assign(r, change);
+    return copy(r);
+  };
+  return {
+    rows,
+    async get(id) { return copy(rows.get(id)); },
+    async find(by, backupId, part) { return copy([...rows.values()].find((r) => r.uploadedBy === by && r.backupId === backupId && r.part === part)); },
+    async create(n) {
+      if ([...rows.values()].some((r) => r.uploadedBy === n.uploadedBy && r.backupId === n.backupId && r.part === n.part)) return null;
+      serial += 1;
+      const id = `00000000-0000-4000-8000-${String(serial).padStart(12, '0')}`;
+      rows.set(id, {
+        id, backupId: n.backupId, part: n.part, uploadedBy: n.uploadedBy, orgIds: n.orgIds, sizeBytes: n.sizeBytes, uploadId: n.uploadId, parts: [], status: 'uploading',
+        createdAt: iso(now() + serial), startedAt: null, finishedAt: null, expiresAt: iso(now() + 7 * 86_400_000), result: null, error: null
+      });
+      return copy(rows.get(id));
+    },
+    async restart(id, from, n, at) {
+      return set(id, from, { ...n, parts: [], status: 'uploading', result: null, error: null, createdAt: iso(at), startedAt: null, finishedAt: null, expiresAt: iso(at + 7 * 86_400_000) });
+    },
+    async addPart(id, part) {
+      const r = rows.get(id);
+      if (!r || r.status !== 'uploading') return null;
+      return set(id, 'uploading', { parts: [...r.parts.filter((p) => p.partNumber !== part.partNumber), part] });
+    },
+    async move(id, from, to, error) { return set(id, from, { status: to, ...(error !== undefined ? { error } : {}) }); },
+    async list(by) { return [...rows.values()].filter((r) => r.uploadedBy === by).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20).map((r) => copy(r)!); },
+    async expire(by, at) {
+      const due = [...rows.values()].filter((r) => (by === null || r.uploadedBy === by) && r.status !== 'expired' && r.status !== 'opening' && Date.parse(r.expiresAt) < at);
+      const before = due.map((r) => copy(r)!);
+      for (const r of due) r.status = 'expired';
+      return before;
+    }
+  };
+}
+
+async function bytesOf(body: ReadableStream): Promise<Uint8Array> {
+  return new Uint8Array(await new Response(body).arrayBuffer());
+}
+
+function memoryBucket() {
+  const uploads = new Map<string, { key: string; parts: Map<number, Uint8Array> }>();
+  const objects = new Map<string, Uint8Array>();
+  const aborted: string[] = [];
+  let serial = 0;
+  const bucket: BackupBucket & { completeSize?: number } = {
+    async create(key) {
+      serial += 1;
+      uploads.set(`u${serial}`, { key, parts: new Map() });
+      return { uploadId: `u${serial}` };
+    },
+    async part(key, uploadId, n, body, length) {
+      const u = uploads.get(uploadId);
+      if (!u || u.key !== key) throw new Error('no such upload');
+      const bytes = await bytesOf(body);
+      expect(bytes.length).toBe(length);
+      u.parts.set(n, bytes);
+      return { etag: `e${n}-${bytes.length}` };
+    },
+    async complete(key, uploadId, parts) {
+      const u = uploads.get(uploadId)!;
+      const whole = Buffer.concat(parts.map((p: UploadPart) => {
+        expect(p.etag).toBe(`e${p.partNumber}-${u.parts.get(p.partNumber)!.length}`);
+        return u.parts.get(p.partNumber)!;
+      }));
+      uploads.delete(uploadId);
+      objects.set(key, new Uint8Array(whole));
+      return { size: bucket.completeSize ?? whole.length };
+    },
+    async abort(_key, uploadId) { aborted.push(uploadId); uploads.delete(uploadId); },
+    async get(key, range) {
+      const o = objects.get(key);
+      if (!o) return null;
+      const bytes = range ? o.slice(range.offset, range.offset + range.length) : o;
+      return { size: o.length, body: new Response(bytes).body! };
+    },
+    async head(key) { const o = objects.get(key); return o ? { size: o.length } : null; },
+    async delete(key) { objects.delete(key); }
+  };
+  return { bucket, uploads, objects, aborted };
+}
+
+function setup(over: Partial<BackupDeps> = {}) {
+  let now = NOW;
+  const store = memoryStore(() => now);
+  const b = memoryBucket();
+  const starts: number[] = [];
+  const may: { profileId: string; orgIds: string[] }[] = [];
+  const reads: { orgId: string; streamId: string; profileId: string }[] = [];
+  const deps: BackupDeps = {
+    serviceKey: SERVICE,
+    profileOf: async (token) => TOKENS[token] ?? null,
+    mayUpload: async (profileId, orgIds) => { may.push({ profileId, orgIds }); return profileId === 'ana' && orgIds.includes(ORG); },
+    keyIds: () => [],
+    store,
+    bucket: b.bucket,
+    start: async () => { starts.push(now); return 'started'; },
+    relay: {
+      rootKeys: () => new Map([['k1', 'AAAA']]),
+      mayRead: async (orgId, streamId, profileId): Promise<RpcAnswer> => { reads.push({ orgId, streamId, profileId }); return { data: false, error: null }; },
+      append: async () => { throw new Error('nothing is appended when the language cannot be read'); },
+      verify: subtleVerify,
+      sha256: subtleSha256
+    },
+    now: () => now,
+    ...over
+  };
+  return { deps, store, ...b, starts, may, reads, later: (ms: number) => { now += ms; } };
+}
+
+const at = (path: string) => `https://next.langquest.org${path}`;
+const begin = (head: Uint8Array, size: number, token: string | null = 'token-ana') => new Request(at('/api/backups'), {
+  method: 'POST', body: head, headers: { 'x-backup-size': String(size), 'content-length': String(head.length), ...(token ? { authorization: `Bearer ${token}` } : {}) }
+});
+const putPart = (id: string, n: number, bytes: Uint8Array, token = 'token-ana') => new Request(at(`/api/backups/${id}/parts/${n}`), {
+  method: 'PUT', body: bytes, headers: { authorization: `Bearer ${token}`, 'content-length': String(bytes.length) }
+});
+const call = (path: string, method = 'GET', token = 'token-ana') => new Request(at(path), { method, headers: { authorization: `Bearer ${token}` } });
+const service = (path: string, init: RequestInit & { headers?: Record<string, string> } = {}) =>
+  new Request(at(path), { ...init, headers: { authorization: `Bearer ${SERVICE}`, ...(init.headers ?? {}) } });
+
+type Began = { upload: BackupUploadView; partBytes: number };
+
+/** A file of `size` bytes that starts with the header, as a phone writes one. */
+function fileOf(head: Uint8Array, size: number): Uint8Array {
+  const out = new Uint8Array(size).map((_, i) => (i * 7) & 0xff);
+  out.set(head, 0);
+  return out;
+}
+
+describe('beginning a backup upload', () => {
+  it('takes no byte before it has checked the head and that the person is a member where backups are on', async () => {
+    const s = setup();
+    const head = backupHeadBytes(await headerOf());
+    expect((await handleBackups(begin(head, SIZE, null), s.deps)).status).toBe(401);
+    const ben = await handleBackups(begin(head, SIZE, 'token-ben'), s.deps);
+    expect(ben.status).toBe(403);
+    expect(await ben.json()).toMatchObject({ code: 'not-allowed' });
+    expect(s.may).toEqual([{ profileId: 'ben', orgIds: [ORG] }]);
+    expect(s.uploads.size).toBe(0);
+    expect(s.store.rows.size).toBe(0);
+
+    const ok = await handleBackups(begin(head, SIZE), s.deps);
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('cache-control')).toBe('private, no-store');
+    const { upload, partBytes } = await ok.json() as Began;
+    expect(partBytes).toBe(PART_BYTES);
+    expect(upload).toMatchObject({ part: 1, orgIds: [ORG], sizeBytes: SIZE, status: 'uploading', partsDone: [], partCount: 1 });
+    expect(s.uploads.size).toBe(1);
+    expect([...s.uploads.values()][0]!.key).toBe(backupKey('ana', upload.backupId, 1));
+  });
+
+  it('refuses what is not a backup, one a newer app saved, one sealed for a key the server lacks, and asks for more of a head cut short', async () => {
+    const s = setup({ keyIds: () => backupKeyIds('b1:abc,b2:def') });
+    const header = await headerOf();
+    const head = backupHeadBytes(header);
+    const code = async (r: Request) => {
+      const res = await handleBackups(r, s.deps);
+      return { status: res.status, ...(await res.json() as object) };
+    };
+    expect(await code(begin(new TextEncoder().encode('PK\u0003\u0004 a zip, not a backup'), SIZE))).toMatchObject({ status: 400, code: 'not-a-backup' });
+    const newer = backupHeadBytes({ ...header, v: 2 as 1 });
+    expect(await code(begin(newer, SIZE))).toMatchObject({ status: 400, code: 'newer' });
+    expect(await code(begin(head.subarray(0, 40), 100_000))).toMatchObject({ status: 400, code: 'needs-more', need: head.length });
+    expect(await code(begin(head, 0))).toMatchObject({ status: 400, code: 'size' });
+    expect(await code(begin(head, head.length + 3))).toMatchObject({ status: 400, code: 'unfinished' });
+    expect(await code(begin(new Uint8Array(HEAD_BYTES + 1), 1_000_000))).toMatchObject({ status: 413 });
+    const otherKey = backupHeadBytes({ ...header, server: { ...header.server, kid: 'b9' } });
+    expect(await code(begin(otherKey, SIZE))).toMatchObject({ status: 400, code: 'no-key' });
+    expect(await code(begin(head, SIZE))).toMatchObject({ status: 200 });
+    expect(backupKeyIds(undefined)).toEqual([]);
+  });
+
+  it('resumes an upload where it stopped, and begins again for another file of the same id or one that failed', async () => {
+    const s = setup();
+    const head = backupHeadBytes(await headerOf());
+    const size = PART_BYTES + 10;
+    const first = await (await handleBackups(begin(head, size), s.deps)).json() as Began;
+    expect(first.upload.partCount).toBe(2);
+    const file = fileOf(head, size);
+    expect((await handleBackups(putPart(first.upload.id, 2, file.subarray(PART_BYTES)), s.deps)).status).toBe(200);
+
+    // The connection dropped: asked again, the same upload, with what it holds.
+    const again = await (await handleBackups(begin(head, size), s.deps)).json() as Began;
+    expect(again.upload).toMatchObject({ id: first.upload.id, partsDone: [2], status: 'uploading' });
+    expect(s.uploads.size).toBe(1);
+
+    // Another file under the same id and part (saved again at another size): the old parts go.
+    const other = await (await handleBackups(begin(head, SIZE + 1000), s.deps)).json() as Began;
+    expect(other.upload).toMatchObject({ id: first.upload.id, partsDone: [], sizeBytes: SIZE + 1000, partCount: 1 });
+    expect(s.aborted).toEqual(['u1']);
+
+    await s.store.move(first.upload.id, 'uploading', 'failed', 'damaged');
+    const retried = await (await handleBackups(begin(head, SIZE + 1000), s.deps)).json() as Began;
+    expect(retried.upload).toMatchObject({ id: first.upload.id, status: 'uploading', error: null, partsDone: [] });
+  });
+
+  it('answers an upload already queued, being opened or done as it is', async () => {
+    const s = setup();
+    const head = backupHeadBytes(await headerOf());
+    const { upload } = await (await handleBackups(begin(head, SIZE), s.deps)).json() as Began;
+    for (const status of ['queued', 'opening', 'done'] as const) {
+      s.store.rows.get(upload.id)!.status = status;
+      const got = await (await handleBackups(begin(head, SIZE), s.deps)).json() as Began;
+      expect(got.upload).toMatchObject({ id: upload.id, status });
+    }
+    expect(s.uploads.size).toBe(1);
+  });
+});
+
+describe('the parts and the end of an upload', () => {
+  it('takes each part at the length R2 needs, only from the uploader, and replaces a part sent again', async () => {
+    const s = setup();
+    const head = backupHeadBytes(await headerOf());
+    const size = PART_BYTES + 10;
+    const file = fileOf(head, size);
+    const { upload } = await (await handleBackups(begin(head, size), s.deps)).json() as Began;
+    const answer = async (r: Request) => { const res = await handleBackups(r, s.deps); return { status: res.status, body: await res.json() as Record<string, unknown> }; };
+    expect(await answer(putPart(upload.id, 2, file.subarray(PART_BYTES - 1)))).toMatchObject({ status: 400, body: { code: 'part-size', want: 10 } });
+    expect(await answer(putPart(upload.id, 3, file.subarray(PART_BYTES)))).toMatchObject({ status: 400, body: { code: 'part-number' } });
+    expect(await answer(putPart(upload.id, 1, file.subarray(0, 10)))).toMatchObject({ status: 400, body: { code: 'part-size', want: PART_BYTES } });
+    // Someone else's upload answers as one that does not exist.
+    expect((await answer(putPart(upload.id, 2, file.subarray(PART_BYTES), 'token-ben'))).status).toBe(404);
+    expect((await answer(call(`/api/backups/${upload.id}`, 'GET', 'token-ben'))).status).toBe(404);
+
+    expect(await answer(putPart(upload.id, 2, new Uint8Array(10)))).toMatchObject({ status: 200, body: { etag: 'e2-10', partsDone: [2] } });
+    expect(await answer(putPart(upload.id, 2, file.subarray(PART_BYTES)))).toMatchObject({ status: 200, body: { partsDone: [2] } });
+
+    // Not every part: nothing is completed.
+    expect(await answer(call(`/api/backups/${upload.id}/complete`, 'POST'))).toMatchObject({ status: 409, body: { code: 'missing-parts', missing: [1] } });
+    expect(s.starts).toEqual([]);
+    expect(await answer(putPart(upload.id, 1, file.subarray(0, PART_BYTES)))).toMatchObject({ status: 200, body: { partsDone: [1, 2] } });
+
+    const done = await answer(call(`/api/backups/${upload.id}/complete`, 'POST'));
+    expect(done).toMatchObject({ status: 202, body: { upload: { status: 'queued' }, job: 'started' } });
+    expect(s.objects.get(backupKey('ana', upload.backupId, 1))).toEqual(file);
+    expect(s.starts).toHaveLength(1);
+    // No more parts once queued; completing again starts the job again, in case it had not.
+    expect((await answer(putPart(upload.id, 2, file.subarray(PART_BYTES)))).status).toBe(409);
+    expect(await answer(call(`/api/backups/${upload.id}/complete`, 'POST'))).toMatchObject({ status: 200, body: { upload: { status: 'queued' }, job: 'started' } });
+    s.store.rows.get(upload.id)!.status = 'opening';
+    expect(await answer(call(`/api/backups/${upload.id}/complete`, 'POST'))).toMatchObject({ status: 200, body: { job: null } });
+    expect(s.starts).toHaveLength(2);
+  });
+
+  it('fails a file whose whole is not the size announced, deletes it, and lets it be uploaded again', async () => {
+    const s = setup();
+    const head = backupHeadBytes(await headerOf());
+    const file = fileOf(head, SIZE);
+    const { upload } = await (await handleBackups(begin(head, SIZE), s.deps)).json() as Began;
+    await handleBackups(putPart(upload.id, 1, file), s.deps);
+    s.bucket.completeSize = SIZE - 1;
+    const res = await handleBackups(call(`/api/backups/${upload.id}/complete`, 'POST'), s.deps);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: 'wrong-size', upload: { status: 'failed', error: 'wrong-size' } });
+    expect(s.objects.size).toBe(0);
+    expect(s.starts).toEqual([]);
+    expect((await (await handleBackups(begin(head, SIZE), s.deps)).json() as Began).upload).toMatchObject({ status: 'uploading', error: null });
+  });
+
+  it('asks again at the end whether the uploader may: someone removed meanwhile hands nothing to the job', async () => {
+    let member = true;
+    const s = setup({ mayUpload: async () => member });
+    const head = backupHeadBytes(await headerOf());
+    const { upload } = await (await handleBackups(begin(head, SIZE), s.deps)).json() as Began;
+    await handleBackups(putPart(upload.id, 1, fileOf(head, SIZE)), s.deps);
+    member = false;
+    expect((await handleBackups(call(`/api/backups/${upload.id}/complete`, 'POST'), s.deps)).status).toBe(403);
+    expect(s.store.rows.get(upload.id)!.status).toBe('uploading');
+  });
+});
+
+describe('the uploader\'s list, and expiry', () => {
+  it('lists only the caller\'s uploads, expires those past their week with their files, and starts the job for one queued', async () => {
+    const s = setup();
+    const head = backupHeadBytes(await headerOf());
+    const head2 = backupHeadBytes(await headerOf());
+    const a = (await (await handleBackups(begin(head, SIZE), s.deps)).json() as Began).upload;
+    const b = (await (await handleBackups(begin(head2, SIZE), s.deps)).json() as Began).upload;
+    await handleBackups(putPart(b.id, 1, fileOf(head2, SIZE)), s.deps);
+    await handleBackups(call(`/api/backups/${b.id}/complete`, 'POST'), s.deps);
+    expect(s.starts).toHaveLength(1);
+
+    const list = await (await handleBackups(call('/api/backups'), s.deps)).json() as { uploads: BackupUploadView[] };
+    expect(list.uploads.map((u) => u.id)).toEqual([b.id, a.id]);
+    // One queued: looking starts the job, so it never waits for someone else's upload.
+    expect(s.starts).toHaveLength(2);
+    expect(await (await handleBackups(call('/api/backups', 'GET', 'token-ben'), s.deps)).json()).toEqual({ uploads: [] });
+
+    s.later(8 * 86_400_000);
+    const after = await (await handleBackups(call('/api/backups'), s.deps)).json() as { uploads: BackupUploadView[] };
+    expect(after.uploads.map((u) => u.status)).toEqual(['expired', 'expired']);
+    expect(s.aborted).toContain('u1');
+    expect(s.objects.size).toBe(0);
+  });
+
+  it('expires everyone\'s for the job, but never one being opened', async () => {
+    const s = setup();
+    const head = backupHeadBytes(await headerOf());
+    const head2 = backupHeadBytes(await headerOf());
+    const a = (await (await handleBackups(begin(head, SIZE), s.deps)).json() as Began).upload;
+    const b = (await (await handleBackups(begin(head2, SIZE), s.deps)).json() as Began).upload;
+    s.store.rows.get(b.id)!.status = 'opening';
+    s.later(8 * 86_400_000);
+    expect((await handleBackups(new Request(at('/api/backup-files/expire'), { method: 'POST' }), s.deps)).status).toBe(403);
+    const res = await handleBackups(service('/api/backup-files/expire', { method: 'POST' }), s.deps);
+    expect(await res.json()).toEqual({ expired: 1, more: false });
+    expect(s.store.rows.get(a.id)!.status).toBe('expired');
+    expect(s.store.rows.get(b.id)!.status).toBe('opening');
+  });
+});
+
+describe('the routes only the job uses', () => {
+  async function opening(s: ReturnType<typeof setup>) {
+    const head = backupHeadBytes(await headerOf());
+    const file = fileOf(head, SIZE + 2000);
+    const { upload } = await (await handleBackups(begin(head, SIZE + 2000), s.deps)).json() as Began;
+    await handleBackups(putPart(upload.id, 1, file), s.deps);
+    await handleBackups(call(`/api/backups/${upload.id}/complete`, 'POST'), s.deps);
+    return { upload, file };
+  }
+
+  it('lets only the service key read the file, in ranges, and only while it is being opened', async () => {
+    const s = setup();
+    const { upload, file } = await opening(s);
+    const path = `/api/backup-files/${upload.id}`;
+    expect((await handleBackups(call(path), s.deps)).status).toBe(403);
+    expect((await handleBackups(service(path), s.deps)).status).toBe(409);
+    s.store.rows.get(upload.id)!.status = 'opening';
+    const part = await handleBackups(service(path, { headers: { range: 'bytes=100-199' } }), s.deps);
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-range')).toBe(`bytes 100-199/${SIZE + 2000}`);
+    expect(new Uint8Array(await part.arrayBuffer())).toEqual(file.subarray(100, 200));
+    expect(new Uint8Array(await (await handleBackups(service(path), s.deps)).arrayBuffer())).toEqual(file);
+    expect((await handleBackups(service(path, { headers: { range: `bytes=${SIZE + 2000}-` } }), s.deps)).status).toBe(416);
+  });
+
+  it('delivers through the relay as the person who uploaded it, and only while the file is being opened', async () => {
+    const s = setup();
+    const { upload } = await opening(s);
+    const path = `/api/backup-files/${upload.id}/deliver`;
+    const body = JSON.stringify({ orgId: ORG, streamId: 'L1', clientVersion: 1, batches: [{ manifest: '{}', sig: 'x', chain: [], events: [] }] });
+    expect((await handleBackups(new Request(at(path), { method: 'POST', body, headers: { authorization: 'Bearer token-ana' } }), s.deps)).status).toBe(403);
+    expect((await handleBackups(service(path, { method: 'POST', body }), s.deps)).status).toBe(409);
+    s.store.rows.get(upload.id)!.status = 'opening';
+    const res = await handleBackups(service(path, { method: 'POST', body }), s.deps);
+    expect(res.status).toBe(200);
+    // The relay asked whether the uploader, not the job, may read the language.
+    expect(s.reads).toEqual([{ orgId: ORG, streamId: 'L1', profileId: 'ana' }]);
+    expect(await res.json()).toEqual({ batches: [{ key: '', n: 0, refused: 'you cannot read this language' }] });
+    expect((await handleBackups(service(path, { method: 'POST', body: '{"batches":[]}' }), s.deps)).status).toBe(400);
+    const { relay: _relay, ...withoutRelay } = s.deps;
+    expect((await handleBackups(service(path, { method: 'POST', body }), withoutRelay)).status).toBe(503);
+  });
+
+  it('deletes the file once opened, never one still waiting for the job', async () => {
+    const s = setup();
+    const { upload } = await opening(s);
+    const path = `/api/backup-files/${upload.id}`;
+    expect((await handleBackups(service(path, { method: 'DELETE' }), s.deps)).status).toBe(409);
+    expect(s.objects.size).toBe(1);
+    s.store.rows.get(upload.id)!.status = 'done';
+    expect((await handleBackups(service(path, { method: 'DELETE' }), s.deps)).status).toBe(204);
+    expect(s.objects.size).toBe(0);
+  });
+
+  it('is reached through the API, which answers 503 where backups are not set up', async () => {
+    const base = { profileOf: async () => 'ana', orgsOf: async () => [], reports: async () => null };
+    expect((await handleApi(call('/api/backups'), base)).status).toBe(503);
+    expect((await handleApi(service('/api/backup-files/expire', { method: 'POST' }), base)).status).toBe(503);
+    const s = setup();
+    expect((await handleApi(call('/api/backups'), { ...base, backups: s.deps })).status).toBe(200);
+  });
+});
