@@ -35,6 +35,8 @@ const HANDED_ON = ['videos', 'userissues', 'userreports', 'research'];
 const draw = new Function(`
   ${HELPERS}
   let VIDEOS = null;
+  // A video's name as a link to YouTube (pageVideos.ts videoName): with no videos read, the name as text.
+  const videoName = (name) => esc(name);
   const videosHtml = () => '', userIssuesHtml = () => '', liveIssues = (d) => d, userReportsHtml = () => '', researchHtml = () => '';
   let planned = null;
   const planOf = () => planned;

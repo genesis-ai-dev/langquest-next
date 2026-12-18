@@ -30,6 +30,8 @@ const draw = new Function(`
   const pictureStrip = (p) => p && p.length ? '<i>pictures</i>' : '';
   const detailParts = (t) => String(t || '').split('|'), cardId = (a) => a.kind, languageName = (c) => 'language ' + c;
   const cardLink = (x) => '<a href="' + x.link + '">Open</a>', vicon = (k) => '<i>' + k + '</i>';
+  // The link to a video on YouTube (pageVideos.ts) has tests of its own (videoPage.test.ts): no video is on YouTube here.
+  const youtubeOf = () => null, ytLink = (href, html) => html;
   const FIX_STATE = { open: 'It merges itself.', working: 'Claude writes it.' }, ADMIN_LEVEL = { fails: 'bad' }, SUGGESTION_KINDS = { voice: 'Voice' };
   const document = { addEventListener() {}, getElementById() { return null; } };
   // The page's state of taps (pageSends.ts), empty: nothing was sent from this page.
