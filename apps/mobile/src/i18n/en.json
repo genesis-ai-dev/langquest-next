@@ -3996,7 +3996,7 @@
         "teamTodo": "A check by the team. Tap for who and the options.",
         "teamViewTodo": "A check by the team.",
         "checkpoint": "The lock: it must pass before the steps after it.",
-        "sameNumber": "Same number: these checks happen at the same time."
+        "sameNumber": "One border, one number: these checks happen at the same time."
       },
       "makeIt": "Record {{from}} to {{into}} {{what}}",
       "checkIt": "Review {{from}} to {{into}} {{what}}",

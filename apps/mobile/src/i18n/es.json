@@ -4122,7 +4122,7 @@
         "teamTodo": "Una verificación del equipo. Toca para ver quién y las opciones.",
         "teamViewTodo": "Una verificación del equipo.",
         "checkpoint": "El candado: debe aprobarse antes de los pasos siguientes.",
-        "sameNumber": "Mismo número: estas verificaciones se hacen al mismo tiempo."
+        "sameNumber": "Un borde, un número: estas verificaciones se hacen al mismo tiempo."
       },
       "makeIt": "Grabar {{what}} de {{from}} a {{into}}",
       "checkIt": "Revisar {{what}} de {{from}} a {{into}}",

@@ -3870,7 +3870,7 @@
         "teamTodo": "由团队检查。点按查看由谁检查和其他选项。",
         "teamViewTodo": "由团队检查。",
         "checkpoint": "锁：它必须通过，后面的步骤才能进行。",
-        "sameNumber": "编号相同：这些检查同时进行。"
+        "sameNumber": "一个框、一个编号：这些检查同时进行。"
       },
       "makeIt": "录制从{{from}}到{{into}}的{{what}}",
       "checkIt": "检查从{{from}}到{{into}}的{{what}}",

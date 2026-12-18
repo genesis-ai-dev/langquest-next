@@ -4122,7 +4122,7 @@
         "teamTodo": "Uma verificação pela equipe. Toque para ver quem e as opções.",
         "teamViewTodo": "Uma verificação pela equipe.",
         "checkpoint": "O cadeado: precisa passar antes das etapas seguintes.",
-        "sameNumber": "Mesmo número: estas verificações acontecem ao mesmo tempo."
+        "sameNumber": "Uma borda, um número: estas verificações acontecem ao mesmo tempo."
       },
       "makeIt": "Gravar {{what}} de {{from}} para {{into}}",
       "checkIt": "Conferir {{what}} de {{from}} para {{into}}",

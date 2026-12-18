@@ -4122,7 +4122,7 @@
         "teamTodo": "Une vérification par l’équipe. Touchez pour voir qui et les options.",
         "teamViewTodo": "Une vérification par l’équipe.",
         "checkpoint": "Le cadenas : elle doit être validée avant les étapes suivantes.",
-        "sameNumber": "Même numéro : ces vérifications ont lieu en même temps."
+        "sameNumber": "Un cadre, un numéro : ces vérifications ont lieu en même temps."
       },
       "makeIt": "Enregistrer {{what}} de {{from}} vers {{into}}",
       "checkIt": "Vérifier {{what}} de {{from}} vers {{into}}",

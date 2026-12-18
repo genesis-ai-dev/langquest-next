@@ -3870,7 +3870,7 @@
         "teamTodo": "Pemeriksaan oleh tim. Ketuk untuk melihat siapa dan pilihannya.",
         "teamViewTodo": "Pemeriksaan oleh tim.",
         "checkpoint": "Gembok: tahap ini harus lulus sebelum tahap-tahap sesudahnya.",
-        "sameNumber": "Nomor yang sama: pemeriksaan ini dilakukan bersamaan."
+        "sameNumber": "Satu bingkai, satu nomor: pemeriksaan ini dilakukan bersamaan."
       },
       "makeIt": "Rekam {{what}} dari {{from}} ke {{into}}",
       "checkIt": "Periksa {{what}} dari {{from}} ke {{into}}",

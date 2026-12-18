@@ -1,8 +1,9 @@
 // The passage path as Ryder drew it (decision 71; demo a-path, a-pathFeedback,
 // a-pathLesson): the recording's own steps numbered down a line, the lit
 // one in a card, then the team's checks on the same line, numbered on. Checks
-// that happen at the same time share one number in one band; no words say the
-// order (Caleb Koster, 2026-12-18). The steps come from pathModel.ts; this
+// that happen at the same time sit inside one border with one number beside
+// it; each number sits at the middle of its row; no words say the order
+// (Caleb Koster, 2026-12-18). The steps come from pathModel.ts; this
 // only draws them.
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -71,11 +72,32 @@ function Dot(props: { n: number; state: PathStep['state'] | 'active' }) {
   return <View style={[styles.dot, styles.dotTodo]}><Text style={[styles.dotNum, { color: C.muted }]}>{props.n}</Text></View>;
 }
 
+/** Where a row's line comes from and goes to: none at the path's ends, green where the passage has got that far. */
+interface Lines { above: 'none' | 'done' | 'todo'; below: 'none' | 'done' | 'todo' }
+
+const lineColor = (l: Lines['above']) => (l === 'none' ? 'transparent' : l === 'done' ? C.green : C.border);
+
+/**
+ * A row of the path: its round mark at the middle of the row, with the line coming in above and going on
+ * below, so the marks stay joined whatever the row's height (Caleb Koster, 2026-12-18).
+ */
+function PathRow(props: { mark: ReactNode; lines: Lines; testID?: string; children: ReactNode }) {
+  return (
+    <View style={styles.row} testID={props.testID}>
+      <View style={styles.rail}>
+        <View style={[styles.line, { backgroundColor: lineColor(props.lines.above) }]} />
+        {props.mark}
+        <View style={[styles.line, { backgroundColor: lineColor(props.lines.below) }]} />
+      </View>
+      <View style={styles.rowBody}>{props.children}</View>
+    </View>
+  );
+}
+
 function StepRow(props: {
   step: PathStep;
   n: number;
-  last: boolean;
-  lineDone: boolean;
+  lines: Lines;
   onPress?: (() => void) | undefined;
   /** Inside the lit step's card: a note to hear, the feedback. */
   extra?: ReactNode;
@@ -98,12 +120,7 @@ function StepRow(props: {
   );
   return (
     // An id for the whole row, its tick on the left too: a tutorial lights the step with it (follow-progress-as-a-viewer).
-    <View style={styles.row} testID={`path-row-${step.kind}`}>
-      <View style={styles.rail}>
-        <Dot n={props.n} state={step.state} />
-        {!props.last ? <View style={[styles.line, { backgroundColor: props.lineDone ? C.green : C.border }]} /> : null}
-      </View>
-      <View style={{ flex: 1, minWidth: 0, paddingBottom: props.last ? 0 : space.lg }}>
+    <PathRow testID={`path-row-${step.kind}`} mark={<Dot n={props.n} state={step.state} />} lines={props.lines}>
         <View style={lit ? styles.litCard : styles.plain}>
           {press ? (
             <Pressable testID={`path-step-${step.kind}`} onPress={press} accessibilityRole="button" accessibilityLabel={[`${props.n}. ${step.title}`, step.sub].filter(Boolean).join('. ')}
@@ -114,8 +131,7 @@ function StepRow(props: {
           ) : <HelpInfo label={step.title} detail={detail}>{head}</HelpInfo>}
           {props.extra ? <View style={{ marginTop: space.sm }}>{props.extra}</View> : null}
         </View>
-      </View>
-    </View>
+    </PathRow>
   );
 }
 
@@ -178,9 +194,6 @@ function teamLook(step: TeamStep): { mark: IconName | null; color: string; tile:
   }
 }
 
-/** May the line from one mark to the next be green: this one is behind the passage and the next has begun. */
-const reached = (state: TeamStep['state'] | undefined) => state !== undefined && state !== 'todo' && state !== 'locked';
-
 export function PassagePath(props: {
   ctx: Ctx;
   steps: PathStep[];
@@ -193,59 +206,64 @@ export function PassagePath(props: {
   extraFor: (step: PathStep) => ReactNode;
 }) {
   const { steps, team } = props;
-  // The team's numbers go on from the recording's own; a run of checks at the same time shares one.
+  // The team's numbers go on from the recording's own; checks at the same time share one, beside their border.
   const runs = teamRuns(team, steps.length);
-  const flat = runs.flatMap((run) => run.rows);
+  // Each mark's state, top to bottom, for the lines between them.
+  const marks: (PathStep['state'] | 'active')[] = [...steps.map((s) => s.state), ...runs.map((run) => runDot(run.rows))];
+  const lines = (i: number): Lines => ({
+    above: i === 0 ? 'none' : joined(marks[i - 1], marks[i]) ? 'done' : 'todo',
+    below: i === marks.length - 1 ? 'none' : joined(marks[i], marks[i + 1]) ? 'done' : 'todo'
+  });
   return (
     <View>
       {/* help-each: each step does something different (study, record, publish, feedback) */}
-      {steps.map((s, i) => {
-        const next = steps[i + 1];
-        const last = i === steps.length - 1 && team.length === 0;
-        const lineDone = s.state === 'done' && (next ? next.state !== 'todo' : reached(flat[0]?.state));
-        return <StepRow key={s.kind} step={s} n={i + 1} last={last} lineDone={lineDone} onPress={props.onStep(s)} extra={props.extraFor(s)} />;
-      })}
-      {runs.map(({ n, rows: run }) => {
-        const together = run.length > 1;
-        const rows = run.map((step) => {
-          const at = flat.indexOf(step);
-          const last = at === flat.length - 1;
-          return (
-            <View key={step.key} style={styles.row}>
-              <View style={styles.rail}>
-                <Dot n={n} state={teamDot(step.state)} />
-                {!last ? <View style={[styles.line, { backgroundColor: step.state === 'done' && reached(flat[at + 1]?.state) ? C.green : C.border }]} /> : null}
-              </View>
-              <View style={{ flex: 1, minWidth: 0, paddingBottom: last ? 0 : space.md }}>
-                <HelpRow of="path.teamCheck">
-                  <TeamRow ctx={props.ctx} step={step} n={n} together={together} people={props.peopleOf ? props.peopleOf(step.kindId) : null}
-                    {...(props.onTeamStep(step) ? { onPress: props.onTeamStep(step)! } : {})} />
-                </HelpRow>
-              </View>
-            </View>
-          );
-        });
-        // A run of checks at the same time sits in one band, so the shared number reads as one step.
-        return together ? <View key={run[0]!.key} style={styles.band} testID="path-same-time">{rows}</View> : rows;
+      {steps.map((s, i) => <StepRow key={s.kind} step={s} n={i + 1} lines={lines(i)} onPress={props.onStep(s)} extra={props.extraFor(s)} />)}
+      {runs.map(({ n, rows }, r) => {
+        const together = rows.length > 1;
+        const cards = rows.map((step) => (
+          <HelpRow key={step.key} of="path.teamCheck">
+            <TeamRow ctx={props.ctx} step={step} n={n} together={together} people={props.peopleOf ? props.peopleOf(step.kindId) : null}
+              {...(props.onTeamStep(step) ? { onPress: props.onTeamStep(step)! } : {})} />
+          </HelpRow>
+        ));
+        return (
+          <PathRow key={rows[0]!.key} mark={<Dot n={n} state={marks[steps.length + r]!} />} lines={lines(steps.length + r)}>
+            {/* Checks at the same time inside one border, its one number beside it. */}
+            {together ? <View style={styles.together} testID="path-same-time">{cards}</View> : cards}
+          </PathRow>
+        );
       })}
     </View>
   );
 }
 
+/** The one mark of checks at the same time: done when all are behind the passage, under way when any has begun. */
+function runDot(rows: TeamStep[]): PathStep['state'] | 'active' {
+  const each = rows.map((row) => teamDot(row.state));
+  if (each.every((d) => d === 'done' || d === 'passed')) return each.includes('done') ? 'done' : 'passed';
+  return each.some((d) => d !== 'todo') ? 'active' : 'todo';
+}
+
+/** Is the line from one mark to the next green: the first is behind the passage and the next has begun. */
+const joined = (from: PathStep['state'] | 'active' | undefined, to: PathStep['state'] | 'active' | undefined) =>
+  (from === 'done' || from === 'passed') && to !== undefined && to !== 'todo';
+
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: space.md },
   rail: { width: 44, alignItems: 'center' },
-  line: { flex: 1, width: 3, borderRadius: 2, marginTop: space.xs, minHeight: 12 },
+  // Half the space between rows above the row's content and half below, so the mark sits at the content's middle.
+  rowBody: { flex: 1, minWidth: 0, justifyContent: 'center', paddingVertical: space.sm },
+  line: { flex: 1, width: 3, minHeight: space.sm },
   dot: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   dotTodo: { backgroundColor: C.card, borderWidth: 1.5, borderColor: C.border },
   dotActive: { backgroundColor: C.light, borderWidth: 2, borderColor: C.primary },
   dotNum: { fontSize: 17, fontWeight: '800' },
-  plain: { paddingTop: 10, minHeight: target.min },
+  plain: { minHeight: target.min, justifyContent: 'center' },
   litCard: { backgroundColor: C.card, borderRadius: radius.xl, borderWidth: 2, borderColor: C.primary, padding: space.lg, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   stepTitle: { fontSize: 19, fontWeight: '800', color: C.dark, flexShrink: 1 },
-  // The band reaches a little past the line on each side, so the marks and cards inside keep their places.
-  band: { backgroundColor: C.light, borderRadius: radius.xl, marginHorizontal: -space.sm, paddingHorizontal: space.sm, paddingTop: space.sm, marginBottom: space.md },
+  // One border round checks that happen at the same time (Caleb Koster, 2026-12-18).
+  together: { borderWidth: 2, borderColor: C.faint, borderRadius: radius.xl, padding: space.sm, gap: space.sm },
   teamCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: target.row, paddingVertical: space.md, paddingHorizontal: space.md + 2,
     borderRadius: radius.lg, borderWidth: 1, borderColor: C.border, backgroundColor: C.card },
   teamTile: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

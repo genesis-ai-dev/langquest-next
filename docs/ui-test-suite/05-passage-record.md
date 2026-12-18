@@ -25,7 +25,7 @@ fixture world and the role matrix hold for every test here.
   state tile, the check's name, its status on its own line when something is
   happening with it, then its people, with space between the cards (decision
   127). The numbers go on from the recording's steps; checks that happen at
-  the same time share one number, in one light band (Caleb Koster,
+  the same time sit in one border with one number beside it (Caleb Koster,
   2026-12-18). No words say the order: no "Then the team", no "once you're
   done", no "after the … check". A card is spoken "{n}. {name}, {status}",
   or "{n}. {name}" while nothing is happening with it. The Peer check and Back
@@ -96,7 +96,7 @@ Expected:
 - Then "Done", with no sub.
 - The team's checks go on down the line, one card per check (decision 91),
   each with its number, state tile, name and people, and no status: "Peer
-  check" and "Back translation" share one number in a band, then "Community
+  check" and "Back translation" sit in one border with one number, then "Community
   check", "Consultant check" (a lock) and "Final approval" (a lock), each one
   number more. The Peer check and Back translation cards show their people,
   "{REV}, {TREV}". Each card is spoken "{n}. {name}" ("3. Peer check").
@@ -152,7 +152,7 @@ Expected:
   done too, with the sub "Published {when} · asked {REV}" ("Published just
   now" when it is new; it read "Published Just now", REC-012).
 - The team's checks: "Peer check" reads "asked {REV}"; "Back translation"
-  shares its number and reads nothing; "Community check" and "Consultant
+  sits in its border and reads nothing; "Community check" and "Consultant
   check" (a lock) read nothing, each one number more.
 - The main button:
 
