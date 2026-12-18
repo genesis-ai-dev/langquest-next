@@ -150,7 +150,7 @@ function ytDayList(d) {
     const said = u.before ? (ytAgain(u) ? '<span class="again">Replaced the version from ' + (gap < 1 ? 'the day before' : gap === 1 ? '1 day before' : gap + ' days before') + '</span>'
       : 'Replaced the version from ' + gap + ' days before') : 'First version in this language';
     return '<li><small>' + esc(new Date(u.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) + '</small><span><span class="yt-sw ' + ytLang(u.language) + '"></span> ' + esc(languageName(u.language)) + '</span>' +
-      '<span><b>' + esc(u.video) + '</b><br><small>' + said + '</small></span></li>';
+      '<span><b>' + ytLink(u.youtube, esc(u.video)) + '</b><br><small>' + said + '</small></span></li>';
   }).join('');
   const parts = d.parts ? Object.entries(d.parts).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).map((x) => esc(YT_PARTS[x[0]] || x[0]) + ' ' + num(x[1])).join(', ') : '';
   return '<div class="yt-day" id="yt-day"><h4>' + esc(ytDate(d.day)) + ': ' + num(d.uploads.length) + (d.uploads.length === 1 ? ' video' : ' videos') + '</h4>' +
