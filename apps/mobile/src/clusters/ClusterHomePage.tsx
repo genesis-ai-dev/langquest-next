@@ -87,6 +87,7 @@ export function ClusterHomePage({ ctx }: { ctx: Ctx }) {
         ))}
       </HomeSection>
       <Sheet visible={sheet === 'add'} title={t('clusters.add.title', { cluster: c.name })} onClose={close}
+        problem={error ? <Banner icon="flag" tone="amber" title={t('clusters.home.notSaved')} body={error} /> : undefined}
         footer={others.length ? <PrimaryBtn label={t('clusters.add.button')} icon="check" busy={busy} disabled={adding.size === 0} help={t('clusters.add.buttonHelp')}
           // i18n-ignore: the first argument is a log label
           onPress={() => void run('add to cluster', clusterEvents(v.org, { clusterId, add: [...adding] }), t('clusters.add.done', { count: adding.size, cluster: c.name }))} /> : undefined}>
@@ -108,16 +109,16 @@ export function ClusterHomePage({ ctx }: { ctx: Ctx }) {
             ))}
           </View>
         ) : <Text style={txt.smMuted}>{t('clusters.add.none', { org: v.orgName })}</Text>}
-        {error ? <Banner icon="flag" tone="amber" title={t('clusters.home.notSaved')} body={error} /> : null}
       </Sheet>
       <Sheet visible={sheet === 'rename'} title={t('clusters.rename.title', { cluster: c.name })} onClose={close}
+        problem={error ? <Banner icon="flag" tone="amber" title={t('clusters.home.notSaved')} body={error} /> : undefined}
         footer={<PrimaryBtn label={t('clusters.rename.save')} icon="check" busy={busy} disabled={!rename.trim() || rename.trim() === c.name} help={t('help.details.save')}
           // i18n-ignore: the first argument is a log label
           onPress={() => void run('rename cluster', clusterEvents(v.org, { clusterId, name: rename }), t('clusters.rename.done', { name: rename.trim() }))} />}>
         <Field label={t('clusters.rename.label')} value={rename} onChangeText={setRename} autoCapitalize="words" />
-        {error ? <Banner icon="flag" tone="amber" title={t('clusters.home.notSaved')} body={error} /> : null}
       </Sheet>
       <Sheet visible={sheet === 'ungroup'} title={t('clusters.ungroup.title', { cluster: c.name })} onClose={close}
+        problem={error ? <Banner icon="flag" tone="amber" title={t('clusters.home.notSaved')} body={error} /> : undefined}
         footer={<>
           <PrimaryBtn label={t('clusters.ungroup.confirm')} icon="layers" busy={busy} help={t('clusters.ungroup.confirmHelp')}
             // i18n-ignore: the first argument is a log label
@@ -125,7 +126,6 @@ export function ClusterHomePage({ ctx }: { ctx: Ctx }) {
           <QuietLinks items={[{ label: t('clusters.ungroup.keep'), icon: 'close', help: t('clusters.ungroup.keepHelp'), onPress: close }]} />
         </>}>
         <Text style={txt.body}>{t('clusters.ungroup.body', { count: ids.length })}</Text>
-        {error ? <Banner icon="flag" tone="amber" title={t('clusters.home.notSaved')} body={error} /> : null}
       </Sheet>
     </Screen>
   );

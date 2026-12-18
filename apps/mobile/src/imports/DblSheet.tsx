@@ -148,7 +148,8 @@ export function DblSheet(props: { visible: boolean; onClose: () => void; orgId: 
         : undefined;
 
   return (
-    <Sheet visible={props.visible} title={t('imports.dbl.name')} sub={props.orgName} onClose={props.onClose} footer={footer}>
+    <Sheet visible={props.visible} title={t('imports.dbl.name')} sub={props.orgName} onClose={props.onClose} footer={footer}
+      problem={problem ? <Text accessibilityRole="alert" style={[txt.sm, { color: C.red, fontWeight: '700' }]}>{problem}</Text> : undefined}>
       {published !== null ? <Banner icon="check" tone="green" title={t('imports.done.title', { count: published })} body={t('imports.done.body')} /> : null}
       {saved ? <Banner icon="check" tone="green" title={t('imports.dbl.savedTitle')} body={t('imports.dbl.keyLine', { end: saved })} /> : null}
 
@@ -210,8 +211,6 @@ export function DblSheet(props: { visible: boolean; onClose: () => void; orgId: 
       ) : null}
 
       {stage === 'ready' && run ? <RunReady run={run} has={actions.has} share={null} onShare={() => undefined} onSetAside={() => void stop()} /> : null}
-
-      {problem ? <Text accessibilityRole="alert" style={[txt.sm, { color: C.red, fontWeight: '700' }]}>{problem}</Text> : null}
     </Sheet>
   );
 }
