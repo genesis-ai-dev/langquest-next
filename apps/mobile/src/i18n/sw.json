@@ -918,6 +918,7 @@
       "willSee": "{{name}} ataona katika Mipangilio kwamba ulimsaidia kuingia.",
       "noEmail": "{{name}} hana barua pepe. Kwenye kifaa kipya, mwonyeshe msimbo wa kuingia.",
       "row": "Msaidie {{name}} kuingia kwenye kifaa kipya",
+      "name": "Jina la kuingia: {{name}}",
       "rowHelp": "Kwa asiye na barua pepe: hufungua ukurasa wa kutengeneza msimbo wa kuingia. Hakuna msimbo unaotengenezwa hadi uuombe.",
       "lostSignOut": "Kifaa chake cha zamani kimepotea au kimeibiwa: kitoe",
       "lost": "Kifaa chake cha zamani kimepotea au kimeibiwa",

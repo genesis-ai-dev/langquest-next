@@ -918,6 +918,7 @@
       "willSee": "{{name}} na iya gani a Saituna cewa kun taimaka musu shiga.",
       "noEmail": "Babu imel ga {{name}}. A sabuwar na'ura, ku nuna musu lambar shiga.",
       "row": "Taimaka wa {{name}} ya shiga a sabuwar na’ura",
+      "name": "Sunan shiga: {{name}}",
       "rowHelp": "Ga wanda ba shi da imel: yana buɗe shafi don yin lambar shiga. Ba a yin lamba har sai ka nema.",
       "lostSignOut": "Tsohuwar na'urarsu ta ɓace ko an sace ta: fitar da ita",
       "lost": "Tsohuwar na'urarsu ta ɓace ko an sace ta",

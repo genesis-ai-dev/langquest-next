@@ -918,6 +918,7 @@
       "willSee": "Makikita ni {{name}} sa Mga Setting na tinulungan mo siyang mag-sign in.",
       "noEmail": "Walang email si {{name}}. Sa bagong device, ipakita sa kanya ang code sa pag-sign in.",
       "row": "Tulungan si {{name}} na mag-sign in sa bagong device",
+      "name": "Pangalan sa pag-sign in: {{name}}",
       "rowHelp": "Para sa taong walang email: nagbubukas ng pahina para gumawa ng code sa pag-sign in. Walang code na gagawin hangga't hindi ka humihingi.",
       "lostSignOut": "Nawala o ninakaw ang luma niyang device: i-sign out ito",
       "lost": "Nawala o ninakaw ang luma niyang device",

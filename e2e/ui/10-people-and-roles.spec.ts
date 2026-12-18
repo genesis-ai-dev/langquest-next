@@ -496,6 +496,8 @@ test('PEOPLE-014 Who may help someone sign in', async ({ page, browser }) => {
   // A row that opens a sheet, so Save stays the page's one filled button (finding 99).
   const card = async (p: Page, who: string, first: string) => {
     await text(p, who).click();
+    // The name they sign in with, once they have set a password (59 as amended 2026-12-18).
+    await expect(text(p, /^Sign-in name: [a-z0-9-]+$/)).toBeVisible();
     await text(p, `Help ${first} sign in on a new device`).click();
     await expect(text(p, `${first} has no email. On a new device, show them a sign-in code.`)).toBeVisible();
     await expect(text(p, 'Their old device is lost or stolen: sign it out')).toBeVisible();

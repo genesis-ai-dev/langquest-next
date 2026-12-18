@@ -918,6 +918,7 @@
       "willSee": "{{name}} will see in Settings that you helped them sign in.",
       "noEmail": "{{name}} has no email. On a new device, show them a sign-in code.",
       "row": "Help {{name}} sign in on a new device",
+      "name": "Sign-in name: {{name}}",
       "rowHelp": "For someone with no email: opens a page to make a sign-in code. No code is made until you ask for one.",
       "lostSignOut": "Their old device is lost or stolen: sign it out",
       "lost": "Their old device is lost or stolen",

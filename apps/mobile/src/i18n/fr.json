@@ -937,6 +937,7 @@
       "willSee": "{{name}} verra dans les Réglages que vous l’avez aidé à se connecter.",
       "noEmail": "{{name}} n’a pas d’e-mail. Sur un nouvel appareil, montrez-lui un code de connexion.",
       "row": "Aider {{name}} à se connecter sur un nouvel appareil",
+      "name": "Nom de connexion : {{name}}",
       "rowHelp": "Pour qui n’a pas d’e-mail : ouvre une page pour créer un code de connexion. Aucun code n’est créé avant que vous le demandiez.",
       "lostSignOut": "Son ancien appareil est perdu ou volé : le déconnecter",
       "lost": "Son ancien appareil est perdu ou volé",

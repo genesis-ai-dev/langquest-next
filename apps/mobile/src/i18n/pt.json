@@ -937,6 +937,7 @@
       "willSee": "{{name}} vai ver nas Configurações que você ajudou a pessoa a entrar.",
       "noEmail": "{{name}} não tem e-mail. Em um aparelho novo, mostre a essa pessoa um código de acesso.",
       "row": "Ajudar {{name}} a entrar num dispositivo novo",
+      "name": "Nome de acesso: {{name}}",
       "rowHelp": "Para quem não tem e-mail: abre uma página para criar um código de entrada. Nenhum código é criado até o pedir.",
       "lostSignOut": "O aparelho antigo foi perdido ou roubado: desconectá-lo",
       "lost": "O aparelho antigo foi perdido ou roubado",

@@ -937,6 +937,7 @@
       "willSee": "{{name}} verá en Ajustes que le ayudaste a iniciar sesión.",
       "noEmail": "{{name}} no tiene correo. En un dispositivo nuevo, muéstrale un código de inicio de sesión.",
       "row": "Ayudar a {{name}} a entrar en un dispositivo nuevo",
+      "name": "Nombre de usuario: {{name}}",
       "rowHelp": "Para quien no tiene correo: abre una página para crear un código de entrada. No se crea ningún código hasta que lo pidas.",
       "lostSignOut": "Su dispositivo anterior se perdió o se lo robaron: cerrar la sesión en él",
       "lost": "Su dispositivo anterior se perdió o se lo robaron",
