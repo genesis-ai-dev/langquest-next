@@ -299,3 +299,40 @@ describe('every part of the dashboard draws what came from outside as text (LAN-
     expect(missing).toEqual([]);
   });
 });
+
+// An admin follows a fix from its merge to the phones on the store builds' cards (LAN-564). Each over-the-air update
+// says "pull request", as the rest of the dashboard does, and an update with no pull request is named by its time:
+// "PR 12", "copy PR 13" and "Update 0123abcd" told the admin nothing, and nothing said whether phones had the fix.
+describe('the store builds name pull requests and updates in plain words (LAN-564)', () => {
+  const at = new Date(Date.now() - 3 * 3600_000).toISOString();
+  const lane = (updates: unknown[]) => ({
+    repo: 'genesis-ai-dev/langquest-next', activeDays: 14,
+    lanes: [{ id: 'android', title: 'Android', notes: [], stages: [{ title: 'On Google Play', cards: [{ tone: 'live', title: 'build 48', version: null, state: 'live', at, updates }] }] }]
+  });
+  const text = (updates: unknown[]) => draw.RENDER.pipeline!(lane(updates)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+  it('says a copy that waits is not on phones yet, and names each pull request in full', () => {
+    const out = text([
+      { pr: 359, title: 'Fix', copy: 360, also: [], more: 0, at, waiting: 'merges itself when its tests pass', phones: null },
+      { pr: 340, title: 'Keep takes', copy: 341, also: [], more: 0, at, phones: null },
+      { pr: null, title: 'Catch up', copy: 350, also: [], more: 0, at, phones: null },
+      { pr: 260, title: 'One', copy: 351, also: [{ pr: 262, title: null }, { pr: 263, title: null }, { pr: 264, title: null }], more: 2, at, phones: null }
+    ]);
+    expect(out).toContain('Pull request 359 · Fix');
+    expect(out).toContain('Not on phones yet: copy pull request 360 merges itself when its tests pass');
+    expect(out).toContain('Pull request 340 · Keep takes');
+    expect(out).toContain('copied by pull request 341');
+    expect(out).toContain('Copy pull request 350 · Catch up');
+    // EAS kept only the start of the copy's message: 2 more than it names.
+    expect(out).toContain('2 more pull requests in copy pull request 351');
+    expect(out).not.toMatch(/\bPRs?\b/);
+    expect(text([{ pr: 270, title: 'Two', copy: 352, also: [], more: 1, at, phones: null }])).toContain('1 more pull request in copy pull request 352');
+  });
+
+  it('names an update with no pull request by its time, not by its id', () => {
+    const out = text([{ id: 'a1b2c3d4e5f60718', pr: null, title: null, copy: null, also: [], more: 0, at, rollBack: false, phones: null }]);
+    const sent = new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    expect(out).toContain('Update of ' + sent);
+    expect(out).not.toContain('a1b2c3d4');
+  });
+});
