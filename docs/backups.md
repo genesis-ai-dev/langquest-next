@@ -192,7 +192,10 @@ being opened. For each piece:
   the uploader.
 
 The result is counts and fixed codes only, per author and language (`backup_uploads.result`); the
-file is deleted once opened, and the row after 7 days.
+file is deleted once opened. After 7 days the row is marked expired and any file left is deleted;
+the row stays, with its counts, and nothing deletes it, not an account's deletion either (the
+privacy policy, `apps/mobile/public/privacy.html`, says so). The expiry runs when the uploader
+lists their uploads and each time the job runs; no schedule runs it.
 
 ## Diagnostics
 
