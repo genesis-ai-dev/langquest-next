@@ -77,3 +77,45 @@ describe('the privacy policy and the IP addresses our database keeps', () => {
     expect(text).toMatch(/IP addresses and emails kept to limit password resets and sign-ins: an hour/);
   });
 });
+
+/**
+ * The privacy policy and backup files (docs/backups.md, LAN-561). A backup
+ * holds a team's unsent work, teammates' too, in a folder the person picks,
+ * where it outlives the app and the account; an upload of one waits on our
+ * storage for the week `KEEP_MS` gives it. The policy shipped saying none of
+ * it, while staff had turned backups on for an organization.
+ */
+describe('the privacy policy and backup files', () => {
+  const worker = readFileSync(join(ROOT, 'apps/web/worker/backups.ts'), 'utf8');
+  const words = policy.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
+  const part = words.split(' Backups ')[1]?.split(' If you used the original LangQuest app ')[0] ?? '';
+
+  it('has a Backups part that says what a backup holds and who can open it', () => {
+    expect(policy).toMatch(/<h3 id="backups">Backups<\/h3>/);
+    expect(part).toMatch(/the work on your phone that has not reached our server yet/);
+    expect(part).toMatch(/teammates' work/);
+    expect(part).toMatch(/a folder you pick/);
+    expect(part).toMatch(/the password you type/);
+    expect(part).toMatch(/becomes your account's password/);
+    expect(part).toMatch(/our server can open/);
+  });
+
+  it('says how long an upload waits on our storage, as the Worker keeps it', () => {
+    const keep = /export const KEEP_MS = (\d+) \* 86_400_000;/.exec(worker);
+    expect(keep).not.toBeNull();
+    const days = Number(keep![1]);
+    expect(part).toContain(`after ${days} days at most`);
+    expect(words).toContain(`Backup files uploaded through the web app: deleted once our server has opened them, and after ${days} days at most.`);
+  });
+
+  it('says a saved backup file stays where it was saved, after the app and the account go', () => {
+    expect(part).toMatch(/stays there after you uninstall the app, sign out or delete your account/);
+    const deleting = words.split('7. Deleting Your Account')[1]?.split('8. Your Choices')[0] ?? '';
+    expect(deleting).toMatch(/A backup file saved on a memory card, a USB stick or another folder is not deleted with your account/);
+  });
+
+  it('lists backups among the diagnostics', () => {
+    const diagnostics = words.split('Speed and error reports')[1]?.split('Diagnostics are on')[0] ?? '';
+    expect(diagnostics).toMatch(/how saving, updating and restoring a backup went/);
+  });
+});
