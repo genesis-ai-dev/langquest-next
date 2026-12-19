@@ -35,7 +35,8 @@ tags:
     text: "${P_Q1}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 # The Record step row (the main button may read "Study" where FIA has a guide).
 - tapOn: "1\\. Record\\..*"

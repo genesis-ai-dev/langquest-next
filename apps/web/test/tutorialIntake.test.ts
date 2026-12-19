@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { chosenOnIntake, filmName, filmProblem, heldFilmName, heldStillName, readManifest, takeInFilms, type Film, type IntakeReport } from '../../../server/tutorialIntakeModel';
+import { chosenOnIntake, filmName, filmProblem, heldFilmName, heldStillName, languageOfAsset, manifestName, readManifest, takeInFilms, tutorialsRelease, tutorialsTag, type Film, type IntakeReport } from '../../../server/tutorialIntakeModel';
 import type { ChannelLanguage } from '../../../server/youtube';
 
 /** The intake job (server/tutorialIntakeModel.ts) against a release and an R2 kept in memory. */
@@ -180,5 +180,17 @@ describe('a film in a manifest', () => {
 
   it('is named in the release by its language, video and hash, so a newer one never takes an older one\'s name', () => {
     expect(filmName('zh-Hans', 'record-a-passage', 'ab'.repeat(32))).toBe('zh-Hans.record-a-passage.abababababababab.mp4');
+  });
+
+  it('is read from its language\'s own release, because one release keeps at most 1,000 files', () => {
+    const sha = 'ab'.repeat(32);
+    for (const language of ['en', 'zh-Hans', 'tl']) {
+      for (const name of [filmName(language, 'record-a-passage', sha), heldFilmName(language, 'record-a-passage', sha), heldStillName(language, sha), manifestName(language), `status-${language}.json`, `voice-${language}.tgz`]) {
+        expect(languageOfAsset(name)).toBe(language);
+      }
+    }
+    expect(languageOfAsset('pieces-grace.tgz')).toBeNull();
+    expect(tutorialsTag('zh-Hans')).toBe('tutorials-zh-Hans');
+    expect(tutorialsRelease('tl')).toBe('https://github.com/genesis-ai-dev/langquest-next/releases/download/tutorials-tl');
   });
 });

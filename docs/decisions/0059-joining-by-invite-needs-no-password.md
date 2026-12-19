@@ -64,3 +64,15 @@ route calls `preview_invite` before making anything, and the token is still
 the permission this entry made it. Getting back in is unchanged: after the
 key's first session, a helper's code as for anyone (75 as amended). Caleb
 should see this, since 59 is his entry.
+
+Amended (2026-12-18, Carl Sauder): whoever may help a person sign in now
+also sees their sign-in name on the person's page, under "Help {name} sign
+in on a new device", without making a code (`sign_in_name_for`, the same
+check as `may_help_sign_in`; null for an own-email account and for anyone
+else). A looked-after person who sets a password, for a backup or in Edit
+Profile, signs in with it and the name the server made at their join, which
+nothing showed them until then and which they may lose; a helper could
+already read it only by making a code (`issue_sign_in_code_v2` returns it).
+The Set a password sheet of a backup names it too (docs/backups.md). The
+audience is unchanged, so no store answer changes. Caleb should see this,
+since 59 is his entry.

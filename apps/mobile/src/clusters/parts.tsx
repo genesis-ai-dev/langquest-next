@@ -127,6 +127,7 @@ export function LanguageClustersChip(props: { ctx: Ctx; languageId: string; lang
         <HelpBadge spot={spot} />
       </Pressable>
       <Sheet visible={open} title={t('clusters.language.sheetTitle')} sub={props.language} onClose={() => setOpen(false)}
+        problem={error ? <Text style={[txt.sm, { color: TINT.amberText }]}>{error}</Text> : undefined}
         footer={<PrimaryBtn label={t('clusters.language.done')} icon="check" busy={busy} help={t('clusters.language.doneHelp')} onPress={() => void save()} />}>
         {all.length ? (
           <View>
@@ -141,7 +142,6 @@ export function LanguageClustersChip(props: { ctx: Ctx; languageId: string; lang
         ) : null}
         <Field label={all.length ? t('clusters.language.newLabel') : t('clusters.language.firstLabel')} value={fresh} onChangeText={setFresh}
           placeholder={t('clusters.newLanguage.clusterPlaceholder')} autoCapitalize="words" help={t('clusters.language.newHelp')} />
-        {error ? <Text style={[txt.sm, { color: TINT.amberText }]}>{error}</Text> : null}
       </Sheet>
     </>
   );

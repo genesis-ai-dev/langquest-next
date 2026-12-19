@@ -226,7 +226,7 @@ async function setAsideThenUndo(browser: Browser, who: AccountKey): Promise<Page
   await sheet(page).getByRole('button', { name: 'Not needed for this passage' }).click();
   await confirm.click();
   await toast(page, 'Back translation set aside · reason saved');
-  await expect(teamRow(page, 'Back translation')).toHaveAttribute('aria-label', /^Record Alpha to English back translation, /);
+  await expect(teamRow(page, 'Back translation')).toHaveAttribute('aria-label', /^\d+\. Record Alpha to English back translation, /);
   await undoFromHistory(page, "Brought back — it's a suggested step again");
   await openTeamRow(page, 'Back translation');
   expect(await sheetText(page)).not.toContain('Set aside: Not needed for this passage');
@@ -261,7 +261,7 @@ test('PASS-025 TRANS Bring back a set-aside step from History', async ({ browser
   await page.getByRole('button', { name: 'Undo', exact: true }).locator('visible=true').first().click();
   await toast(page, "Brought back — it's a suggested step again");
   await byId(page, 'header-close').click();
-  await expect(teamRow(page, 'Community check')).not.toHaveAttribute('aria-label', 'Community check, set aside');
+  await expect(teamRow(page, 'Community check')).not.toHaveAttribute('aria-label', /^\d+\. Community check, set aside$/);
   // Resets: set it aside again.
   await actAs(world(), 'COORD', (c) => c.depart({ commandId: id(), unitId: unitOf(world(), 'P-ASIDE'), type: 'skip', kindId: 'community', reason: 'No community meeting this month' }));
 });
@@ -284,7 +284,7 @@ test('PASS-030 Set a check aside, from Something else?', async ({ browser }) => 
   // The toast has no Undo (decision 134): History's Undo brings the check back.
   await byId(page, 'header-close').click();
   await undoFromHistory(page, "Brought back — it's a suggested step again");
-  await expect(teamRow(page, 'Peer check')).not.toHaveAttribute('aria-label', 'Peer check, set aside');
+  await expect(teamRow(page, 'Peer check')).not.toHaveAttribute('aria-label', /^\d+\. Peer check, set aside$/);
 });
 
 test('PASS-031 Record a new version, or continue', async ({ browser }) => {
@@ -423,7 +423,7 @@ test('PASS-053 A check logged afterwards never clears a checkpoint', async ({ br
     answers: { [world().consultantQuestionId]: 'Yes' } }));
   await refreshRecord(page, world(), 'P-CHECK');
   // Fixed (2026-10-12): the row no longer reads "looks good" for a logged check at a checkpoint.
-  expect((await teamRows(page)).slice(3)).toEqual(['Consultant check, next', 'Final approval, after the consultant check']);
+  expect((await teamRows(page)).slice(3)).toEqual(['Consultant check', 'Final approval']);
   // It still happened, so it is asked for again (LAN-200).
   expect(await mainButton(page)).toBe('Ask for the consultant check again');
 });
@@ -448,7 +448,7 @@ test('PASS-054 Move past a checkpoint, with a reason @p0', async ({ browser }) =
   await toast(page, 'Moved past the checkpoint · reason saved');
   // Fixed (2026-10-12): the rows say it was moved past, and the step after it is next.
   // Moved past says why, with an amber flag rather than a pass's green tick (UI audit, finding 86).
-  await expect.poll(async () => (await teamRows(page)).slice(3)).toEqual(['Consultant check, moved past · Consultant visit is months away; church needs it now', 'Final approval, next']);
+  await expect.poll(async () => (await teamRows(page)).slice(3)).toEqual(['Consultant check, moved past · Consultant visit is months away; church needs it now', 'Final approval']);
   await openTeamRow(page, 'Consultant check');
   expect(await sheetText(page)).toContain('Checkpoint moved past, with a reason — later steps can go ahead. Undo it from History.');
   await closeSheet(page);
@@ -470,7 +470,7 @@ test('PASS-056 Undo moving past a checkpoint', async ({ browser }) => {
   await toast(page, 'The checkpoint is back — later steps wait for it again');
   await expect.poll(() => screenText(page)).toMatch(/Moved past a checkpoint .*brought back/);
   await byId(page, 'header-close').click();
-  await expect.poll(async () => (await teamRows(page))[4]).toBe('Final approval, after the consultant check');
+  await expect.poll(async () => (await teamRows(page))[4]).toBe('Final approval');
   // Decided (2026-10-13): taking back an override needs Override checkpoints, as making one does.
   // TRANS sees no Undo on it, and the server refuses it from TRANS anyway.
   const stepId = (await passageAs(world(), 'COORD', 'P-CHECK')).steps[2]!.step.id;

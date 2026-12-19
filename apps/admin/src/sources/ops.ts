@@ -987,6 +987,40 @@ interface UserReport {
 /** diag.ops_user_reports(): the reports of the last 90 days, the newest first, and how many came from test accounts. */
 export interface UserReports { reports: UserReport[]; test: number }
 
+/**
+ * One email sent to contact@langquest.org (diag.ops_contact_emails,
+ * docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md): who sent it, to whom, its subject,
+ * its text and its files' names. Unlike the reports above, it names the sender: staff answer them from the mailbox.
+ */
+export interface ContactEmail {
+  id: number; mailbox: string; receivedAt: string; sentAt: string | null;
+  senderName: string | null; senderEmail: string | null; replyEmail: string | null;
+  recipients: { name: string | null; address: string }[];
+  subject: string; body: string; cut: boolean; files: { name: string; type: string; bytes: number }[];
+}
+/** When the job last read a mailbox, and why it last could not (contact-emails.yml). */
+export interface ContactMailbox { mailbox: string; readAt: string | null; failedAt: string | null; failure: string | null }
+/** diag.ops_contact_emails(): the emails of the last 90 days, the newest first (at most 200), and each mailbox's last read. */
+export interface ContactEmails { emails: ContactEmail[]; total: number; week: number; mailboxes: ContactMailbox[] }
+
+/** The job reads every 10 minutes; GitHub can start a scheduled run late. */
+export const CONTACT_LATE_MS = 2 * 60 * 60_000;
+
+export function contactEmailAlerts(c: ContactEmails, now = Date.now()): Alert[] {
+  const out: Alert[] = [];
+  for (const m of c.mailboxes) {
+    const read = m.readAt ? Date.parse(m.readAt) : 0;
+    const failed = m.failedAt ? Date.parse(m.failedAt) : 0;
+    if (failed > read) {
+      out.push({ level: 'problem', key: 'contact-mailbox-failed', subject: m.mailbox, text: `Emails to ${m.mailbox} do not reach this page: ${m.failure ?? 'the job could not read the mailbox'} (User reports).`, link: 'https://github.com/genesis-ai-dev/langquest-next/actions/workflows/contact-emails.yml' });
+    } else if (read && now - read > CONTACT_LATE_MS) {
+      out.push({ level: 'watch', key: 'contact-mailbox-late', subject: m.mailbox, text: `The job last read ${m.mailbox} ${Math.round((now - read) / 3_600_000)} hours ago: newer emails are not on this page yet (User reports).`, link: 'https://github.com/genesis-ai-dev/langquest-next/actions/workflows/contact-emails.yml' });
+    }
+  }
+  return out;
+}
+
+const CONTACT_EMAILS_MIGRATION = 'Needs migration 20261218190000_contact_emails.sql on this database.';
 const USER_ISSUES_MIGRATION = 'Needs migration 20261103204500_user_issues_fixed.sql on this database.';
 const USER_REPORTS_MIGRATION = 'Needs migration 20261124061500_user_reports.sql on this database.';
 const RESEARCH_MIGRATION = 'Needs migration 20261119234319_agent_research.sql on this database.';
@@ -998,7 +1032,7 @@ const UPLOADS_MIGRATION = 'Needs migration 20261211194500_ops_uploads.sql on thi
 export interface OpsSections {
   fleet: Section; safety: Section; people: Section; cron: Section; dbdetail: Section;
   push: Section; worker: Section; integrations: Section; support: Section; security: Section; tutorials: Section; videofeedback: Section;
-  userissues: Section; userreports: Section; research: Section; nearby: Section; uploads: Section;
+  userissues: Section; userreports: Section; contactemails: Section; research: Section; nearby: Section; uploads: Section;
 }
 
 /** What the User issues part is made of, each read on its own. */
@@ -1036,7 +1070,7 @@ export const userIssuesSection = async (query: Query): Promise<Section> => userI
 export async function opsSections(query: Query): Promise<OpsSections> {
   const issueReads = userIssueReads(query);
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, nearby, languageRequests, floors, uploads] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, nearby, languageRequests, floors, uploads] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -1064,6 +1098,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<QuietAccounts>(query, `select diag.ops_quiet_accounts() as v`),
     part<Research>(query, `select diag.ops_research() as v`),
     part<UserReports>(query, `select diag.ops_user_reports() as v`),
+    part<ContactEmails>(query, `select diag.ops_contact_emails() as v`),
     part<Nearby>(query, `select diag.ops_nearby() as v`),
     part<LanguageRequestRow[]>(query, `select diag.languoid_requests() as v`),
     part<VersionFloor[]>(query, `select diag.ops_version_floor() as v`),
@@ -1142,6 +1177,11 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     userreports: build([userreports], USER_REPORTS_MIGRATION, () => {
       const u = val(userreports);
       return ok({ reports: Array.isArray(u.reports) ? u.reports : [], test: num(u.test) }, []);
+    }),
+    contactemails: build([contactemails], CONTACT_EMAILS_MIGRATION, () => {
+      const c = val(contactemails);
+      const v: ContactEmails = { emails: Array.isArray(c.emails) ? c.emails : [], total: num(c.total), week: num(c.week), mailboxes: Array.isArray(c.mailboxes) ? c.mailboxes : [] };
+      return ok(v, contactEmailAlerts(v));
     }),
     research: build([research], RESEARCH_MIGRATION, () => {
       const r: Research = { ...val(research), ...(issues.notes.ok ? { notes: issues.notes.value } : {}), ...(issues.fixes.ok ? { fixes: issues.fixes.value } : {}) };

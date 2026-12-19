@@ -666,7 +666,11 @@ docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md):
   (`timing_job_save`), and ends the job; near its time limit it lets go
   (`timing_job_release`), and the next run's claim gets the chapters saved
   so far and goes on. Bible Brain calls are paced, three seconds apart for
-  each runner, since the app shares the key.
+  each runner, since the app shares the key. When Bible Brain does not give
+  a Bible's own page (`/bibles/{id}`: a 403 to one runner's machine, or an
+  outage), the runner does not end the job: the job stays claimed and a run
+  takes it again after an hour. A runner that cannot read three Bibles in a
+  row stops, so one refused machine cannot end the whole queue.
 - **Door**: the runs reach the queue only through the Worker's
   `/api/timing-jobs` (`apps/web/worker/timingJobs.ts`), which lets in
   `timings.yml` on main by its OIDC token; GitHub holds no production key.

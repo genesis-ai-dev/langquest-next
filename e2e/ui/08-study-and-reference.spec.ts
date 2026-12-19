@@ -47,7 +47,7 @@ async function openWorkspace(page: Page): Promise<void> {
   await openRecord(page, world(), 'P-SUBMITTED');
   // A fresh device draws the record before the language arrives ("Record", no versions):
   // read the main button once Version 1 shows and the footer holds still.
-  await expect(text(page, /^Version 1 · \d+:\d\d$/)).toBeVisible();
+  await expect(text(page, /^Version 1 · (.+ · )?Published /)).toBeVisible();
   await expectSyncIdle(page);
   await expectStill(primary(page));
   const main = (await primary(page).innerText().catch(() => '')).trim();

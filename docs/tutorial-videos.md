@@ -74,7 +74,7 @@ GEMINI_API_KEY`); run with it as `npx dotenvx run -f .env.production -fk
 | `ui.ts` | finds what a script names in English on a screen in any app language |
 | `make-videos.ts` | `npm run tutorials`: all of the above, three films at a time |
 | `look.ts` | a video's look: each step's screen as text, with what changes from run to run taken out, hashed |
-| `nightly.ts`, `put-in-release.ts` | the nightly filming of one language, and putting what it made in the `tutorials` release |
+| `nightly.ts`, `put-in-release.ts` | the nightly filming of one language, and putting what it made in the `tutorials-<language>` release |
 | `banners.ts` | each channel's banner, drawn by the browser into the web app's `public/youtube` |
 | `playlists.ts` | what YouTube shows: the title, a description of one line and its links, and the playlist of who it is for |
 
@@ -206,8 +206,9 @@ the job keeps the file as `lines-<language>`, to commit), and `nightly.ts`:
    new ones that passed, each with what YouTube shows (`playlists.ts`) and
    its look.
 
-`put-in-release.ts` then puts the new films in the release (public, a
-pre-release), then the manifest, then the language's voice
+`put-in-release.ts` then puts the new films in the language's own release,
+`tutorials-<language>` (public, a pre-release; GitHub keeps at most 1,000
+files in one release, decision 2026-12-18-each-language-its-own-tutorials-release), then the manifest, then the language's voice
 (`voice-<language>.tgz`: its lines, its readings and the pieces they are made
 of, so a line is said once), and takes out the films the manifest no longer
 names. Grace's pieces are the same French in every language, so the workflow
@@ -456,7 +457,7 @@ the videos (decision 186). Three kinds of input:
 - **Notes** the team leaves on the ops dashboard: Tutorial videos →
   What came in, and notes → Add a note, about a video or one not made yet.
 - **Films that failed or were held** last night, from each language's
-  `status-<language>.json` in the `tutorials` release.
+  `status-<language>.json` in the `tutorials-<language>` release.
 
 Each night at 10:00 UTC `.github/workflows/tutorial-review.yml` has Claude
 look at what is open. `scripts/tutorial-review.mjs fetch` gets it from the

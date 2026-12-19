@@ -38,8 +38,9 @@ describe('tutorial-review.mjs', () => {
     const vetting = '--allowedTools "Read,Glob,Grep,Write"';
     expect(yml.split('claude_args:').slice(1).map((a) => a.split('\n')[0]!.trim())).toEqual([tools, tools, making, vetting]);
     expect(yml.split('allowed_bots: github-merge-queue')).toHaveLength(5);
-    // The look reads last night's films in each language, from the public release.
-    expect(yml).toContain("gh release download tutorials -R \"$GITHUB_REPOSITORY\" -p 'status-*.json' -D .tutorial-review/films");
+    // The look reads last night's films in each language, from the shared release and each language's own.
+    expect(yml).toContain("gh release download tutorials -R \"$GITHUB_REPOSITORY\" -p 'status-*.json' -D .tutorial-review/films --clobber");
+    expect(yml).toContain('gh release download "$tag" -R "$GITHUB_REPOSITORY" -p \'status-*.json\' -D .tutorial-review/films --clobber');
     expect(existsSync(new URL('../.agents/skills/tutorial-review/SKILL.md', import.meta.url))).toBe(true);
   });
 

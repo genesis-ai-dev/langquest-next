@@ -39,7 +39,8 @@ tags:
     text: "${P_Q3}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 - runFlow:
     when:
@@ -151,7 +152,8 @@ tags:
     text: "${P_Q3}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 # The note went out as TRANS's, not REV's.
 - tapOn: "Versions and history"

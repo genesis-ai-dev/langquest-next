@@ -196,12 +196,12 @@ export const howLangQuestWorks: Tutorial = {
     },
     {
       screen: 'passage_record',
-      part: (page) => [button(page, /^Peer check/), reviewOfMade(page)],
+      part: (page) => [button(page, /^\d+\. Peer check/), reviewOfMade(page)],
       say: 'Then the team checks it, one check after another. Reviewers give feedback, and the translator answers.'
     },
     {
       screen: 'passage_record',
-      part: (page) => button(page, /^Final approval/),
+      part: (page) => button(page, /^\d+\. Final approval/),
       say: 'After the final approval, the passage is done.'
     },
     {

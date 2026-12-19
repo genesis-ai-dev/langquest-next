@@ -101,6 +101,25 @@ do $$ begin
   if public.may_help_sign_in('21000000-0000-0000-0000-00000000000a','21000000-0000-0000-0000-00000000000b') then
     raise exception 'nobody signs in an account with its own email'; end if;
 end $$;
+
+-- Who sees a sign-in name: whoever may help, and nobody else (decisions.md 59, amended 2026-12-18).
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-00000000000a',true);
+do $$ begin
+  if public.sign_in_name_for('21000000-0000-0000-0000-00000000000e') is distinct from 'achol-201' then
+    raise exception 'an org admin must see the sign-in name of someone they may help'; end if;
+  if public.sign_in_name_for('21000000-0000-0000-0000-00000000000b') is not null then
+    raise exception 'nobody sees an own-email account''s address'; end if;
+end $$;
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-00000000000c',true);
+do $$ begin
+  if public.sign_in_name_for('21000000-0000-0000-0000-00000000000e') is not null then
+    raise exception 'the lead of another language must not see the sign-in name'; end if;
+end $$;
+select set_config('request.jwt.claim.sub','',true);
+do $$ begin
+  if public.sign_in_name_for('21000000-0000-0000-0000-00000000000e') is not null then
+    raise exception 'nobody signed out sees a sign-in name'; end if;
+end $$;
 -- Nobody gets a looked-after person's account by making an organization
 -- and adding them to it (decisions.md 75). Someone with an email of their
 -- own makes one and may not add Achol; a membership made for her anyway (as

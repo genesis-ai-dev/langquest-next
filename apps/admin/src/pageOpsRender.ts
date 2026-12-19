@@ -381,7 +381,7 @@ Object.assign(RENDER, {
     h += table([
       { h: '', v: (w) => w.chosenAt ? '' : '<input type="checkbox" data-yt-item data-t="' + esc(w.tutorial) + '" data-l="' + esc(w.language) + '" data-s="' + esc(w.sha256) + '" aria-label="Choose ' + esc(w.title) + '">' },
       { h: 'Language', v: (w) => esc(languageName(w.language)) },
-      { h: 'Video', v: (w) => esc(w.title) + '<br><small>' + esc(w.playlist) + (w.replaces ? ' · replaces <a href="https://youtu.be/' + esc(w.replaces) + '" target="_blank" rel="noopener noreferrer">' + esc(w.replaces) + '</a>' : '') + '</small>' },
+      { h: 'Video', v: (w) => videoName(w.title, w.tutorial, w.language) + '<br><small>' + esc(w.playlist) + (w.replaces ? ' · replaces <a href="https://youtu.be/' + esc(w.replaces) + '" target="_blank" rel="noopener noreferrer">' + esc(w.replaces) + '</a>' : '') + '</small>' },
       { h: 'Length', n: true, v: (w) => Math.floor(w.seconds / 60) + ':' + String(w.seconds % 60).padStart(2, '0') },
       { h: 'Made', v: (w) => when(w.madeAt) },
       { h: 'State', v: (w) => !w.chosenAt ? '<span class="warn">ready</span>' : w.failed ? '<span class="bad">' + esc(w.failed) + '</span><br><small>' + when(w.failedAt) + '</small>' : 'chosen ' + when(w.chosenAt) },
@@ -393,7 +393,8 @@ Object.assign(RENDER, {
   videofeedback(d) {
     const out = (href, text) => '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + text + '</a>';
     const titles = new Map(d.videos.map((v) => [v.tutorial, v.title]));
-    const video = (t) => t ? esc(titles.get(t) || t) : '';
+    // A video's name links to it on YouTube in the language of what came in (pageVideos.ts videoName); a note has none, so English.
+    const video = (t, l) => t ? videoName(titles.get(t) || t, t, l || 'en') : '';
     // server/tutorialFeedback.ts inputLink
     const link = (i) => i.kind === 'comment' ? (i.youtubeId && i.ref ? 'https://www.youtube.com/watch?v=' + i.youtubeId + '&lc=' + i.ref : 'https://studio.youtube.com')
       : i.kind === 'code' ? (i.pr ? 'https://github.com/genesis-ai-dev/langquest-next/pull/' + i.pr : i.ref ? 'https://github.com/genesis-ai-dev/langquest-next/commit/' + i.ref : null) : null;
@@ -407,7 +408,7 @@ Object.assign(RENDER, {
     h += '<h3>What came in</h3>' + table([
       { h: 'When', v: (i) => when(i.at) },
       { h: 'Kind', v: (i) => where(i) },
-      { h: 'Video', v: (i) => video(i.tutorial) },
+      { h: 'Video', v: (i) => video(i.tutorial, i.language) },
       { h: 'What it says', v: (i) => said(i) },
       { h: 'Reply suggested', v: (i) => i.reply ? esc(i.replyEnglish || i.reply) + (i.language !== 'en' ? '<details><summary>In ' + esc(languageName(i.language)) + '</summary>' + esc(i.reply) + '</details>' : '') : '' },
       { h: 'Claude\'s answer', v: (i) => i.lookedAt ? esc(i.outcome || '') : '<span class="muted">at the next look</span>' },
@@ -423,6 +424,28 @@ Object.assign(RENDER, {
   userissues(d) { return userIssuesHtml(liveIssues(d)); },
   // What people sent from help mode, each with its Linear issue (pageReports.ts).
   userreports(d) { return userReportsHtml(d); },
+  // The emails sent to contact@langquest.org, the newest first, each with who sent it, its text and its files' names
+  // (docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md). Staff answer from the mailbox.
+  contactemails(d) {
+    const failing = (m) => m.failedAt && (!m.readAt || Date.parse(m.failedAt) > Date.parse(m.readAt));
+    const box = (m) => esc(m.mailbox) + ': ' + (failing(m) ? '<span class="bad">not read, ' + esc(m.failure || 'the job could not read the mailbox') + '</span> (' + when(m.failedAt) + ')'
+      : m.readAt ? 'read ' + when(m.readAt) : '<span class="muted">not read yet</span>');
+    let h = '<div class="stats">' + stat(num(d.week), 'emails in the last 7 days', '', '') + stat(num(d.total), 'emails in the last 90 days', '', '') + '</div>';
+    h += d.mailboxes.length ? '<p class="muted">' + d.mailboxes.map(box).join('<br>') + '. Every 10 minutes the job copies the new emails here. Answer them from the mailbox: this page shows a copy.</p>'
+      : '<p class="muted">The job has not read contact@langquest.org yet. It reads it every 10 minutes once the GitHub secret CONTACT_MAILBOX_PASSWORD is set.</p>';
+    if (!d.emails.length) return h + '<p class="muted">No emails in the last 90 days.</p>';
+    const person = (name, address) => (name ? esc(name) + ' ' : '') + '&lt;' + esc(address) + '&gt;';
+    const who = (e) => e.senderEmail ? person(e.senderName, e.senderEmail) : esc(e.senderName || 'no sender');
+    const size = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+    return h + d.emails.map((e, i) => '<details class="cmail"' + (i < 3 ? ' open' : '') + '><summary><b>' + esc(e.subject || '(no subject)') + '</b><br><small>' + who(e) + ' · ' + when(e.receivedAt) +
+      (e.files.length ? ' · ' + num(e.files.length) + (e.files.length === 1 ? ' file' : ' files') : '') + '</small></summary>' +
+      (e.replyEmail ? '<p class="muted">Answers go to ' + esc(e.replyEmail) + '.</p>' : '') +
+      (e.recipients.length ? '<p class="muted">To ' + e.recipients.map((r) => person(r.name, r.address)).join(', ') + '</p>' : '') +
+      '<p class="rpsaid">' + esc(e.body || '(no text)') + '</p>' +
+      (e.cut ? '<p class="muted">The text stops here. The whole email is in the mailbox.</p>' : '') +
+      (e.files.length ? '<p class="muted">Files: ' + e.files.map((f) => esc(f.name) + ' (' + esc(f.type) + ', ' + size(f.bytes) + ')').join(', ') + '</p>' : '') +
+      '</details>').join('');
+  },
   // The research team's report of each day and what it found (pageResearch.ts, docs/research-team.md).
   research(d) { return researchHtml(d); },
   // Last night's tests, every suite together (sources/nightly.ts, decisions.md 209): counts and Linear issues; the detail is in Linear.

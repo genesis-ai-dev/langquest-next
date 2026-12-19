@@ -51,12 +51,12 @@ export const followProgressAsAViewer: Tutorial = {
     {
       screen: 'passage_record',
       // The rows with their ticks: the buttons alone cut through the player's handle and left the ticks out.
-      part: (page) => [id(page, 'path-row-record'), id(page, 'path-row-publish')],
+      part: (page) => id(page, 'path-row-record'),
       say: 'A passage shows how far it has come,'
     },
     {
       screen: 'passage_record',
-      part: (page) => [button(page, /^Peer check, /), button(page, /^Final approval, /)],
+      part: (page) => [button(page, /^\d+\. Peer check(, |$)/), button(page, /^\d+\. Final approval(, |$)/)],
       say: 'and each check, with who did it.'
     },
     {

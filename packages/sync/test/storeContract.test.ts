@@ -104,6 +104,10 @@ describe.each(impls)('%s contract', (_name, make) => {
     await s.put({ event: { ...ev('b4', '5'), actorId: 'b', streamId: 'q' }, status: 'pending' });
     expect(await s.pendingStreamsBy('b')).toEqual([{ orgId: 'o', streamId: 'p' }, { orgId: 'o', streamId: 'q' }]);
     expect(await s.pendingStreamsBy('c')).toEqual([]);
+    // A backup holds every stream with work the server lacks, whoever wrote it (docs/backups.md).
+    await s.put({ event: { ...ev('c1', '6'), actorId: 'c', streamId: 'r' }, status: 'confirmed' });
+    await s.put({ event: { ...ev('c2', '7'), actorId: 'c', orgId: 'o2', streamId: 'n' }, status: 'nearby' });
+    expect(await s.unsentStreams()).toEqual([{ orgId: 'o', streamId: 'p' }, { orgId: 'o', streamId: 'q' }, { orgId: 'o2', streamId: 'n' }]);
   });
 
   it('pending returns only pending, oldest first; all excludes rejected', async () => {

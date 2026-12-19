@@ -60,7 +60,7 @@ function vlCard(id) {
   const said = (st) => VL_STATES[st] || (VL_ENDS[st] || [0, st])[1];
   return (cards ? '<div class="icards vq">' + cards + '</div>' : '') +
     '<article class="icard"><header class="ihead"><div class="ihl"><p class="itags"><span class="tag">' + esc(languageName(c.language)) + '</span></p>' +
-    '<h4>' + esc(c.video) + '</h4><p class="imeta">' + esc(c.change) + '</p></div></header>' +
+    '<h4>' + videoName(c.video, c.tutorial, c.language) + '</h4><p class="imeta">' + esc(c.change) + '</p></div></header>' +
     '<ul class="vl-what">' + (c.moments || []).map((m, i) => '<li><small>' + when(m.at) + '</small><span>' + (i === 0 ? 'Asked. ' : m.ins ? 'An instruction to Claude. ' : '') + esc(said(m.st)) + '</span></li>').join('') + '</ul></article>';
 }
 lnSpec({

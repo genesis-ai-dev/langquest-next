@@ -80,8 +80,8 @@ test('PASS-011 Record opens the workspace, and the record updates after publishi
   await recordOnePart(page);
   await publishLater(page);
   await expect(header(page)).toHaveText(L);
-  expect(await pathStep(page, 'Record').getAttribute('aria-label')).toMatch(/^\d\. Record\. Version 1 · \d+:\d\d$/);
-  expect(await pathStep(page, 'Done').getAttribute('aria-label')).toMatch(/^\d\. Done\. Published (Just now|just now)$/);
+  // Done is the button in the recording, not a step: Record says when it was published (Caleb Koster, 2026-12-18).
+  expect(await pathStep(page, 'Record').getAttribute('aria-label')).toMatch(/^\d\. Record\. Version 1 · (.+ · )?Published (Just now|just now)$/);
   // My Work no longer asks TRANS to record it.
   expect(await myWork(page)).not.toContain(`${L} Record`);
 });
@@ -102,14 +102,14 @@ test('PASS-012 Done, then asking: the check\'s people are picked @p0', async ({ 
   await byId(page, 'primary-action').click();
   await toast(page, 'Sent to the Peer check team — anyone on it will see it on My Work');
   await expect(header(page)).toHaveText(L);
-  expect(await teamRow(page, 'Peer check').getAttribute('aria-label')).toBe('Peer check, asked the Peer check team');
+  expect(await teamRow(page, 'Peer check').getAttribute('aria-label')).toMatch(/^\d+\. Peer check, asked the Peer check team$/);
   // The toast has no Undo (decision 134): History's Withdraw takes the request back.
   await versionsPage(page);
   await expand(page, 'History', /^Version \d+ published$|^Asked /);
   await button(page, 'Withdraw').click();
   await toast(page, 'Request withdrawn');
   await byId(page, 'header-close').click();
-  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', 'Peer check, next');
+  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', /^\d+\. Peer check$/);
   // REV's My Work does not hold it.
   const rev = await pageFor(browser, world(), 'REV');
   expect(await myWork(rev)).not.toContain(L);
@@ -166,7 +166,7 @@ test('PASS-022 Send to the check\'s people in one tap', async ({ browser }) => {
   await button(page, 'Send to the Peer check team').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await toast(page, 'Sent to the Peer check team — anyone on it will see it on My Work');
-  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', 'Peer check, asked the Peer check team');
+  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', /^\d+\. Peer check, asked the Peer check team$/);
   for (const who of ['REV', 'TREV'] as AccountKey[]) {
     const all = await myWork(await pageFor(browser, world(), who), `asked by ${nameOf('TRANS')}`);
     expect(all, who).toContain(L);
@@ -236,7 +236,7 @@ test('PASS-038 Ask a person, with directions and a question, and no due date @p0
   await byId(page, 'primary-action').click();
   await toast(page, `${trev} will see it on their My Work`);
   await expect(header(page)).toHaveText(L);
-  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', `Peer check, asked ${trev}`);
+  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', new RegExp(`^\\d+\\. Peer check, asked ${trev}$`));
   await versionsPage(page);
   await expand(page, 'History', /^Version \d+ published$|^Asked /);
   expect(await screenText(page)).toMatch(new RegExp(`Asked ${trev} for Peer check You · .+ — open Withdraw`));

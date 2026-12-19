@@ -217,10 +217,11 @@ export interface DiagSpec {
 }
 
 /**
- * `nearby` is a phone's kind: its fields live in the nearby entry (`NEARBY_DIAG_SCHEMA`, nearbyDiag.ts),
- * so the web carries none of them, and a recorder takes it with `Diagnostics.allow`.
+ * `nearby` and `backup` are a phone's kinds: their fields live in the nearby and backup entries
+ * (`NEARBY_DIAG_SCHEMA`, nearbyDiag.ts; `BACKUP_DIAG_SCHEMA`, backupDiag.ts), so the web carries
+ * none of them, and a recorder takes each with `Diagnostics.allow`.
  */
-export type DiagKind = keyof typeof DIAG_SCHEMA | 'nearby';
+export type DiagKind = keyof typeof DIAG_SCHEMA | 'nearby' | 'backup';
 type DiagContextKey = (typeof DIAG_CONTEXT)[number];
 export type DiagContext = Partial<Record<DiagContextKey, string>>;
 

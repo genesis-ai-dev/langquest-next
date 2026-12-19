@@ -326,6 +326,7 @@ function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeo
           ) : (
             <>
               {lang ? null : <SearchField value={q} onChangeText={setQ} placeholder={t('reference.addBible.searchPlaceholder')} help={t('reference.addBible.searchHelp')} />}
+              {/* sheet-problem-ignore: the search's own answer, under its search field; this part of the sheet has no footer */}
               {error ? <Text style={txt.error}>{error}</Text> : null}
               <LanguoidPicker search={search} picked={lang} onPick={(h) => { setLang(h); setQ(''); setError(''); }} detail={count}
                 unlisted={t('reference.addBible.listed')} noMatch={t('reference.addBible.noMatch')} unreachable={t('reference.addBible.unreachable')} />
