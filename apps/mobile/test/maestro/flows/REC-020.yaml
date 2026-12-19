@@ -51,7 +51,12 @@ tags:
 # Again: the same message, and the system does not ask a second time.
 - tapOn:
     id: "record-button"
-# iOS does not ask a second time. Android may, until the answer is "don't ask again".
+# iOS does not ask a second time. Android asks once more after one "Don't allow"
+# (a second one is "don't ask again"). A condition alone looks for it only for
+# what is left of 7 s after the tap; a question that opens later takes the tap on
+# ✕ for itself and closes, and the record screen stays (LAN-539, Android nightly
+# 2026-12-18; not proven). So: wait for the question, answer it, and tap ✕ only
+# once it is gone.
 - runFlow:
     when:
       platform: iOS
@@ -61,11 +66,18 @@ tags:
     when:
       platform: Android
     commands:
+      - extendedWaitUntil:
+          visible: "(?i)Don.t Allow|Don.t allow"
+          timeout: 15000
+          optional: true
       - runFlow:
           when:
             visible: "(?i)Don.t Allow|Don.t allow"
           commands:
             - tapOn: "(?i)Don.t Allow|Don.t allow"
+      - extendedWaitUntil:
+          notVisible: "(?i)Don.t Allow|Don.t allow"
+          timeout: 10000
 - assertVisible: "LangQuest cannot hear you\\..*"
 - assertNotVisible: "This screen could not open"
 # ✕ still returns to the record.
