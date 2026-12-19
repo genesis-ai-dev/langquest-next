@@ -9145,8 +9145,9 @@
       "done": "Restaurée"
     },
     "parts": {
-      "missing": "Parties qui manquent encore : {{parts}}. Restaurez-les quand vous les aurez.",
-      "more": "Cette copie de secours a peut-être d’autres parties. Restaurez-les quand vous les aurez."
+      "missing": "Fichiers qui manquent encore : {{files}}. Restaurez-les quand vous les aurez.",
+      "first": "le premier fichier, sans numéro de partie dans son nom",
+      "more": "Cette copie de secours a peut-être d’autres fichiers. Restaurez-les quand vous les aurez."
     },
     "restored": {
       "own_one": "{{count, number}} de vos modifications partira au serveur la prochaine fois que vous serez en ligne.",
@@ -9170,9 +9171,7 @@
       "refused_one": "{{count, number}} modification n’a pas passé ses vérifications et a été laissée de côté.",
       "refused_many": "{{count, number}} modifications n’ont pas passé leurs vérifications et ont été laissées de côté.",
       "refused_other": "{{count, number}} modifications n’ont pas passé leurs vérifications et ont été laissées de côté.",
-      "damaged_one": "{{count, number}} morceau de la copie de secours est abîmé et a été laissé de côté.",
-      "damaged_many": "{{count, number}} morceaux de la copie de secours sont abîmés et ont été laissés de côté.",
-      "damaged_other": "{{count, number}} morceaux de la copie de secours sont abîmés et ont été laissés de côté.",
+      "damaged": "Abîmé et laissé de côté : {{what}}.",
       "notHere_one": "Téléchargez encore {{count, number}} langue pour tout voir.",
       "notHere_many": "Téléchargez encore {{count, number}} langues pour tout voir.",
       "notHere_other": "Téléchargez encore {{count, number}} langues pour tout voir."

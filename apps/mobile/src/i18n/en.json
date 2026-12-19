@@ -8771,8 +8771,9 @@
       "done": "Restored"
     },
     "parts": {
-      "missing": "Parts still missing: {{parts}}. Restore them when you have them.",
-      "more": "This backup may have more parts. Restore them when you have them."
+      "missing": "Files still missing: {{files}}. Restore them when you have them.",
+      "first": "the first file, with no part number in its name",
+      "more": "This backup may have more files. Restore them when you have them."
     },
     "restored": {
       "own_one": "{{count, number}} of your changes will go to the server when you are next online.",
@@ -8789,8 +8790,7 @@
       "waiting_other": "{{count, number}} teammates' changes can go only from their own phones or backups.",
       "refused_one": "{{count, number}} change did not pass its checks and was left out.",
       "refused_other": "{{count, number}} changes did not pass their checks and were left out.",
-      "damaged_one": "{{count, number}} piece of the backup is damaged and was left out.",
-      "damaged_other": "{{count, number}} pieces of the backup are damaged and were left out.",
+      "damaged": "Damaged and left out: {{what}}.",
       "notHere_one": "Download {{count, number}} more language to see all of it.",
       "notHere_other": "Download {{count, number}} more languages to see all of it."
     },

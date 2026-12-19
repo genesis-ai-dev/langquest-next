@@ -37,9 +37,9 @@ describe('backup names and words', () => {
     for (const o of outcomes) expect(outcomeLine(o), o).not.toMatch(/^backup\./);
   });
 
-  it('says what a restore did, what waits for its author, and the parts still missing', () => {
+  it('says what a restore did, what waits for its author, and the files still missing', () => {
     const lines = restoredLines({
-      own: 3, teammates: 2, rejected: 1, already: 0, waiting: 1, refused: 0, files: 2, filesAlready: 0, damaged: { events: 0, files: 1 },
+      own: 3, teammates: 2, rejected: 1, already: 0, waiting: 1, refused: 0, files: 2, filesAlready: 0, damaged: { events: 0, files: 1, changes: 0 },
       streams: [{ orgId: 'o', streamId: 'here' }, { orgId: 'o', streamId: 'away' }]
     }, 1);
     expect(lines).toEqual([
@@ -48,12 +48,22 @@ describe('backup names and words', () => {
       '2 recordings came back.',
       '1 change the server had refused is shown again.',
       '1 teammate\'s change can go only from their own phone or backup.',
-      '1 piece of the backup is damaged and was left out.',
+      'Damaged and left out: 1 recording.',
       'Download 1 more language to see all of it.'
     ]);
-    expect(missingLine({ have: [1, 3], missing: [2], knownTotal: 3 })).toBe('Parts still missing: 2. Restore them when you have them.');
-    expect(missingLine({ have: [1], missing: [], knownTotal: null })).toMatch(/may have more parts/);
+    // Saving says "It is 3 files": the restore names the same files, as their names end (LAN-568).
+    expect(missingLine({ have: [1, 3], missing: [2], knownTotal: 3 })).toBe('Files still missing: …-part2. Restore them when you have them.');
+    expect(missingLine({ have: [2], missing: [1, 3], knownTotal: 3 })).toBe('Files still missing: the first file, with no part number in its name and …-part3. Restore them when you have them.');
+    expect(missingLine({ have: [1], missing: [], knownTotal: null })).toMatch(/may have more files/);
     expect(missingLine({ have: [1], missing: [], knownTotal: 1 })).toBeNull();
+  });
+
+  it('says what a damaged backup lost as changes and recordings, never as pieces (LAN-568)', () => {
+    const counts = { own: 0, teammates: 0, rejected: 0, already: 0, waiting: 0, refused: 0, files: 0, filesAlready: 0, streams: [] };
+    // One damaged piece of changes held 420 of them: the person reads 420, not "1 piece".
+    expect(restoredLines({ ...counts, damaged: { events: 1, files: 0, changes: 420 } }, 0)).toContain('Damaged and left out: 420 changes.');
+    expect(restoredLines({ ...counts, damaged: { events: 2, files: 3, changes: 700 } }, 0)).toContain('Damaged and left out: 3 recordings and 700 changes.');
+    expect(restoredLines({ ...counts, damaged: { events: 0, files: 0, changes: 0 } }, 0).some((l) => l.startsWith('Damaged'))).toBe(false);
   });
 });
 

@@ -8397,8 +8397,9 @@
       "done": "已恢复"
     },
     "parts": {
-      "missing": "还缺这些部分：{{parts}}。拿到后再恢复它们。",
-      "more": "这个备份可能还有其他部分。拿到后再恢复它们。"
+      "missing": "还缺这些文件：{{files}}。拿到后再恢复它们。",
+      "first": "第一个文件（文件名里没有部分编号）",
+      "more": "这个备份可能还有其他文件。拿到后再恢复它们。"
     },
     "restored": {
       "own_other": "你的 {{count, number}} 项更改会在你下次联网时传到服务器。",
@@ -8408,7 +8409,7 @@
       "rejected_other": "服务器之前拒绝的 {{count, number}} 项更改重新显示出来了。",
       "waiting_other": "队友的 {{count, number}} 项更改只能从他们自己的手机或备份发送。",
       "refused_other": "有 {{count, number}} 项更改没有通过检查，已略过。",
-      "damaged_other": "备份中有 {{count, number}} 个片段已损坏，已略过。",
+      "damaged": "已损坏并略过：{{what}}。",
       "notHere_other": "再下载 {{count, number}} 种语言，才能看到全部内容。"
     },
     "outcome": {
