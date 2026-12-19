@@ -4,7 +4,9 @@ Claims timing jobs through the app Worker's /api/timing-jobs (apps/web/worker/ti
 job's GitHub OIDC token, times each chapter with fia-align (tools/fia-align), saves each chapter's
 timing@1 as it is made, and ends the job. A chapter the job saved before is not done again. Near its
 time limit it lets go of its job, so the next run goes on from there. Audio is deleted after each
-chapter (fia-align does it); only timings leave the runner.
+chapter (fia-align does it); only timings leave the runner. When Bible Brain does not give a Bible's
+own page, the job is not ended: it waits an hour for another run, and a runner refused three Bibles in
+a row stops (BibleUnread).
 
   python runner.py --minutes 320 [--name 3]
 
@@ -93,10 +95,33 @@ class PacedBibleBrain(dbp.BibleBrain):
         return super().get(path, **query)
 
 
+class BibleUnread(Exception):
+    """Bible Brain did not give this runner the Bible's own page (/bibles/{id}): its books and recordings.
+
+    Not an error of the job: the license refusal is a 403 of /download, and the plan queued only Bibles
+    Bible Brain lists. Bible Brain has refused one runner's machine with 403 on every Bible for half an
+    hour while the other runners went on (LAN-517). The job stays claimed, so the claim gives it to a
+    run again after an hour (timing_job_claim); it is not ended, so the queue keeps it.
+    """
+
+
+# A runner that cannot read this many Bibles in a row stops: Bible Brain refuses its machine, and each
+# claim would only take another job off the queue for an hour.
+UNREAD_IN_A_ROW = 3
+
+
 def run_job(job: dict, door: Door, client: dbp.BibleBrain, deadline: float) -> bool:
-    """Times one job's chapters. False when the time ran out and the job was let go."""
+    """Times one job's chapters. False when the time ran out and the job was let go.
+
+    Raises BibleUnread, before it reports anything, when Bible Brain does not give the Bible's page."""
     job_id = job["job_id"]
     saved = set(job.get("saved") or [])
+    try:
+        client.bible(job["bible_id"].upper())  # kept by the client for the run below
+    except dbp.NotAvailable:
+        raise
+    except dbp.BibleBrainError as e:
+        raise BibleUnread(str(e)) from None
     run = BibleBrainRun(client=client, bible_id=job["bible_id"], audio_fileset=job["audio_fileset"],
                         text_fileset=job.get("text_fileset") or None, versification=job.get("versification") or "eng")
     books = [b.upper() for b in (job.get("books") or [])] or run.books()
@@ -182,16 +207,20 @@ def main() -> int:
     deadline = time.time() + args.minutes * 60
     door = Door()
     client = PacedBibleBrain(os.environ["BIBLE_BRAIN_ACCESS_KEY"], args.gap)
-    n = 0
+    n = unread = 0
     while time.time() < deadline:
         job = door.call("claim", {"worker": args.name})
         if not job:
             log("no job waits")
             break
         log(f"job {job['job_id']}: {job['bible_id']} {job['audio_fileset']} {len(job.get('books') or [])} books, {len(job.get('saved') or [])} chapters saved before")
+        unread_now = False
         try:
             if not run_job(job, door, client, deadline):
                 break
+        except BibleUnread as e:
+            unread_now = True
+            log(f"job {job['job_id']}: {e}; the job waits an hour for another run")
         except Exception as e:  # noqa: BLE001 - the job says what went wrong, and the runner goes on
             msg = f"{type(e).__name__}: {e}"[:2000]
             log(f"job {job['job_id']}: {msg}")
@@ -199,6 +228,10 @@ def main() -> int:
                 door.call("finish", {"job": job["job_id"], "error": msg})
             except Exception as e2:  # noqa: BLE001
                 log(f"could not end the job: {e2}")
+        unread = unread + 1 if unread_now else 0
+        if unread >= UNREAD_IN_A_ROW:
+            log(f"Bible Brain gave no Bible's page {unread} times in a row: this runner stops")
+            break
         n += 1
         if args.max_jobs and n >= args.max_jobs:
             break
