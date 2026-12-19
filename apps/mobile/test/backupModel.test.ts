@@ -24,7 +24,17 @@ describe('backup names and words', () => {
     const record = { at: now - 5 * 60_000, where: 'file' as const, recordings: 1, changes: 2, people: 1, bytes: 10, parts: 1 };
     expect(backupLine(record, false, now).line).toBe('Last saved 5 min ago');
     expect(backupLine(record, true, now).line).toMatch(/^Kept in a folder · updated/);
-    expect(backupLine({ ...record, folderGone: now }, true, now)).toEqual({ line: 'The backup folder is missing or full', tone: 'amber' });
+    expect(backupLine({ ...record, folderGone: now }, true, now)).toEqual({ line: 'The backup folder is missing or full. Put the card or stick back, or free some space.', tone: 'amber' });
+  });
+
+  /** A line that only says what went wrong stops a person there: one restoring on a new phone did not try another copy. */
+  it('tells the person what to try next when a backup cannot be saved or opened', () => {
+    const step = /\.\s+[A-Z][^.]*\.$/;
+    const canAct: Exclude<BackupOutcome, 'ok'>[] = ['not-a-backup', 'newer', 'unfinished', 'damaged', 'no-room', 'gone', 'other-backup', 'failed'];
+    for (const o of canAct) expect(outcomeLine(o), o).toMatch(step);
+    expect(outcomeLine('damaged')).toMatch(/another copy of it, or an older backup/);
+    const record = { at: 1, where: 'folder' as const, recordings: 1, changes: 2, people: 1, bytes: 10, parts: 1, folderGone: 2 };
+    expect(backupLine(record, true, 3).line).toMatch(step);
   });
 
   it('says what a backup holds in plain words', () => {
