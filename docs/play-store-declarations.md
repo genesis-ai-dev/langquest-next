@@ -659,7 +659,12 @@ grants access to that one folder, so there is no new permission, and the file
 stays on storage the person chose: nothing is sent. Someone may upload a
 teammate's backup, a file or a kept folder, through the web app (a browser, not the Android app), which
 sends the same events and recordings a sync sends, to our own Worker and
-storage over HTTPS, deleted within 7 days. A backup is sealed with
+storage over HTTPS, deleted within 7 days; the record of the upload (who
+uploaded it and counts of whose work it delivered) goes after the same 7
+days, and within minutes of its uploader deleting their account (from
+2026-12-19, LAN-563; the privacy policy says so). That keeps "Data is
+deleted" and the account deletion answers true, so no Play Console answer
+changes. A backup is sealed with
 AES-256-GCM under a random key, wrapped for our server with X25519MLKEM768 and
 for the person's password with scrypt (see "Encryption"). A person with no
 password sets one for it, which becomes their account password when next
