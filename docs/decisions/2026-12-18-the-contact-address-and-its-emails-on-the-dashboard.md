@@ -40,3 +40,10 @@ So:
 
 Reverse if: the mailbox moves off IMAP or gets so much mail that reading 14 days each run is slow (then keep the
 last UID read), or the team answers email from the dashboard and needs the reply to leave from contact@langquest.org.
+
+Amended (2026-12-19, Caleb Koster): claude_reader no longer reads an email's subject, text or files' names whole.
+The privacy policy's "Emails to us" says Claude reads the subject and text only with email addresses and phone
+numbers taken out, and claude_reader is a Claude login too (LAN-559, found by the research team). Both logins now
+read `ops.contact_emails` only for when and where each email came, and its words through `masked.contact_emails`
+(migration `20261219150000_contact_emails_masked_for_claude.sql`); `server/claudeReadersSmoke.sql` fails when
+either reads another column of the table. The bullet above on Claude's logins is superseded by this paragraph.
