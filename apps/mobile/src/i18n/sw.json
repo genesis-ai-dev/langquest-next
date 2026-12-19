@@ -8771,8 +8771,9 @@
       "done": "Imerejeshwa"
     },
     "parts": {
-      "missing": "Sehemu ambazo bado hazipo: {{parts}}. Zirejeshe utakapozipata.",
-      "more": "Huenda nakala hii ya akiba ina sehemu zaidi. Zirejeshe utakapozipata."
+      "missing": "Faili ambazo bado hazipo: {{files}}. Zirejeshe utakapozipata.",
+      "first": "faili la kwanza, ambalo jina lake halina namba ya sehemu",
+      "more": "Huenda nakala hii ya akiba ina faili zaidi. Zirejeshe utakapozipata."
     },
     "restored": {
       "own_one": "Badiliko lako {{count, number}} litaenda kwenye seva ukiwa mtandaoni tena.",
@@ -8789,8 +8790,7 @@
       "waiting_other": "Mabadiliko {{count, number}} ya wenzako yanaweza kutumwa tu kutoka kwenye simu zao au nakala zao za akiba.",
       "refused_one": "Badiliko {{count, number}} halikupita ukaguzi wake na liliachwa nje.",
       "refused_other": "Mabadiliko {{count, number}} hayakupita ukaguzi wake na yaliachwa nje.",
-      "damaged_one": "Kipande {{count, number}} cha nakala ya akiba kimeharibika na kiliachwa nje.",
-      "damaged_other": "Vipande {{count, number}} vya nakala ya akiba vimeharibika na viliachwa nje.",
+      "damaged": "Vilivyoharibika na kuachwa nje: {{what}}.",
       "notHere_one": "Pakua lugha {{count, number}} zaidi ili uone yote.",
       "notHere_other": "Pakua lugha {{count, number}} zaidi ili uone yote."
     },

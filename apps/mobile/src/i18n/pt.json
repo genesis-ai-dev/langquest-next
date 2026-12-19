@@ -9145,8 +9145,9 @@
       "done": "Restaurado"
     },
     "parts": {
-      "missing": "Partes que ainda faltam: {{parts}}. Restaure quando tiver essas partes.",
-      "more": "Este backup pode ter mais partes. Restaure quando tiver essas partes."
+      "missing": "Arquivos que ainda faltam: {{files}}. Restaure quando tiver esses arquivos.",
+      "first": "o primeiro arquivo, sem número de parte no nome",
+      "more": "Este backup pode ter mais arquivos. Restaure quando tiver esses arquivos."
     },
     "restored": {
       "own_one": "{{count, number}} das suas mudanças vai para o servidor na próxima vez que você estiver com internet.",
@@ -9170,9 +9171,7 @@
       "refused_one": "{{count, number}} mudança não passou nas verificações e ficou de fora.",
       "refused_many": "{{count, number}} de mudanças não passaram nas verificações e ficaram de fora.",
       "refused_other": "{{count, number}} mudanças não passaram nas verificações e ficaram de fora.",
-      "damaged_one": "{{count, number}} pedaço do backup está danificado e ficou de fora.",
-      "damaged_many": "{{count, number}} de pedaços do backup estão danificados e ficaram de fora.",
-      "damaged_other": "{{count, number}} pedaços do backup estão danificados e ficaram de fora.",
+      "damaged": "Danificado e deixado de fora: {{what}}.",
       "notHere_one": "Baixe mais {{count, number}} idioma para ver tudo.",
       "notHere_many": "Baixe mais {{count, number}} idiomas para ver tudo.",
       "notHere_other": "Baixe mais {{count, number}} idiomas para ver tudo."
