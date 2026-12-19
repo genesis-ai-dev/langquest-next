@@ -593,11 +593,11 @@ their ids are in `server/youtube.ts`.
   while chosen videos wait: YouTube takes 100 uploads a day for all channels
   together, and fewer from one new channel (Arabic's stopped at 10), so a
   channel at its own limit waits while the others go on. YouTube counts that
-  limit over the last 24 hours, so when the uploads of the morning before
-  leave those 24 hours within 15 minutes, the run waits for them and puts the
-  channel's videos up; when they left while the run put up other channels'
-  videos, it tries the channel again at once. Otherwise they wait for the
-  next run (LAN-300). English goes first, then French, then the other
+  limit over the last 24 hours, so the run tries the channel again, between
+  the other channels' videos, as soon as each upload of the morning before
+  leaves those 24 hours. When only full channels are left and their room
+  comes within 15 minutes, the run waits for it and puts the channel's videos
+  up; otherwise they wait for the next run (LAN-300). English goes first, then French, then the other
   languages in turn (decision 180). A new version of a video already up takes
   its place in the playlist, and the old one is unlisted with a link to the
   new. The job's runs are in Server jobs (`tutorial_publish`). A run that

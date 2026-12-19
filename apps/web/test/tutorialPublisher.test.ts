@@ -221,17 +221,12 @@ describe('the publish job', () => {
     const ar = (tutorial: string) => video(tutorial, { language: 'ar', channelId: CHANNELS.ar });
     const en = (tutorial: string) => video(tutorial, { language: 'en', channelId: CHANNELS.en });
     const d = deps([ar('a'), ar('b'), ar('c'), en('a'), en('b')], yt, { [CHANNELS.ar]: '1//ar', [CHANNELS.en]: '1//en' });
-    let clock = Date.parse('2026-12-17T08:08:00Z');
-    const waits: number[] = [];
-    Object.assign(d.deps, { now: () => clock, wait: async (ms: number) => { waits.push(ms); clock += ms; } });
     expect(await publishTutorials(d.deps, fresh())).toMatchObject({
-      due: 6, published: 2, failed: 0, channelsFull: 2, outOfQuota: false, firstError: 'youtube_uploadLimitExceeded'
+      due: 4, published: 2, failed: 0, channelsFull: 2, outOfQuota: false, firstError: 'youtube_uploadLimitExceeded'
     });
     // Each channel is tried until it is full, and its other videos are left for the next run.
     expect(d.marks).toEqual(['a video000001', 'a video000002']);
-    // No upload of either in the last 24 hours: each is tried once more after the 15 s margin, and is still full.
-    expect(yt.calls.filter((c) => c === 'POST /upload/youtube/v3/videos')).toHaveLength(6);
-    expect(waits.reduce((a, b) => a + b, 0)).toBe(30_000);
+    expect(yt.calls.filter((c) => c === 'POST /upload/youtube/v3/videos')).toHaveLength(4);
   });
 
   describe('a channel full from the day before (LAN-300)', () => {
@@ -282,14 +277,52 @@ describe('the publish job', () => {
 
     it('tries the channel again when its day-old uploads all left its 24 hours while the other languages went up', async () => {
       // 2026-12-17: Spanish came first in the order, a few seconds before the ten uploads of the day before were a day old.
-      // Twelve English and French uploads later, none of them was left in Spanish's 24 hours, and the run ended at once.
+      // Twelve English uploads later, none of them was left in Spanish's 24 hours.
       const english = Array.from({ length: 12 }, (_, i) => en(`e${i}`));
       const { d, yt, clock } = setUp(10_000, 10, 10, 1_000, [es('c1'), es('c2'), es('c3'), ...english]);
       expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 15, failed: 0, channelsFull: 1, outOfQuota: false });
       expect(d.marks.slice(-3)).toEqual(['c1 video000013', 'c2 video000014', 'c3 video000015']);
-      // One refused Spanish upload, then the three, within a minute of the last English one.
+      // One refused Spanish upload, then the three, with no wait.
       expect(yt.calls.filter((c) => c === 'POST /upload/youtube/v3/videos')).toHaveLength(16);
-      expect(clock() - start).toBeLessThan(3 * 60_000);
+      expect(clock() - start).toBeLessThan(2 * 60_000);
+    });
+
+    it('tries a full channel again as soon as its room comes, before YouTube\'s day ends on the other channels\' uploads', async () => {
+      // 2026-12-19: Arabic put up ten videos in the last minutes of the morning run the day before, so this morning it
+      // was full at the start, and its room came one video at a time from a minute in. The other channels kept the run
+      // busy until YouTube's units for the day were spent, five minutes in, and Arabic got no video that day.
+      const DAY_LIMIT = 10;
+      let clock = start;
+      const arabic = Array.from({ length: DAY_LIMIT }, (_, i) => start - DAY + 60_000 + i * 25_000);
+      const yt = youtube({ uploads: 60, channelFull: (auth) => auth.endsWith('1//ar') && arabic.filter((at) => at > clock - DAY).length >= DAY_LIMIT });
+      const others = ['am', 'bn', 'hi', 'ne', 'th', 'tl'] as const;
+      // The database's order: each place in the plan, in every language.
+      const due = Array.from({ length: 12 }, (_, place) => [
+        video(`ar${place}`, { language: 'ar', channelId: CHANNELS.ar }),
+        ...others.map((language) => video(`${language}${place}`, { language, channelId: CHANNELS[language] }))
+      ]).flat();
+      const refresh = Object.fromEntries(['ar', ...others].map((language) => [CHANNELS[language as 'ar'], `1//${language}`]));
+      const d = deps(due, yt, refresh);
+      const published = d.deps.published;
+      Object.assign(d.deps, {
+        now: () => clock,
+        wait: async (ms: number) => { clock += ms; },
+        // Each upload takes five seconds, and the database keeps when it went up.
+        file: async () => {
+          clock += 5_000;
+          return { body: new Response('video').body!, bytes: 5 };
+        },
+        published: async (v: Due, id: string | null, failed: string | null) => {
+          if (id && v.language === 'ar') arabic.push(clock);
+          await published(v, id, failed);
+        },
+        recent: async (): Promise<Recent[]> => arabic.filter((at) => at > clock - DAY).map((at) => ({ channelId: CHANNELS.ar, at: new Date(at).toISOString() }))
+      });
+      expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 60, outOfQuota: true });
+      const up = d.marks.filter((m) => / video\d+$/.test(m));
+      // From the minute its room came, Arabic got its video at each place of the plan, as each other channel did.
+      expect(up.filter((m) => m.startsWith('ar')).length).toBe(6);
+      for (const language of others) expect(up.filter((m) => m.startsWith(language)).length).toBe(9);
     });
 
     it('leaves the channel for the next run when its room comes later than the wait allows', async () => {
