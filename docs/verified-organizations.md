@@ -34,7 +34,9 @@ checks the person's sign-in, asks the database for a code
 (`org_verification_begin`, which only the service role may call, so a code
 never reaches a phone except by email), and posts it to the invite-email
 Worker's `/send-code`, which sends it from the invite address in the admin's
-app language. The admin types the six digits; `org_verification_confirm`
+app language. The email names the organization and the website, and says
+what a blue check means in the app's own sentence (`verified.meaning`), for a
+reader who never opened LangQuest (LAN-571). The admin types the six digits; `org_verification_confirm`
 checks them, and the request then waits for staff.
 
 Limits: a code works for 30 minutes; five wrong tries spend it; an

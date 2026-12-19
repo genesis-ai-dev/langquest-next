@@ -24,6 +24,7 @@
     "subject": "Msimbo wako wa LangQuest: {{code}}",
     "heading": "Thibitisha anwani yako ya barua pepe",
     "intro": "{{org}} imeomba LangQuest alama ya bluu ya uthibitisho kwa tovuti {{domain}}.",
+    "meaning": "Alama ya bluu inamaanisha timu ya LangQuest imethibitisha shirika hili. Si idhini wala uungaji mkono wa kile ambacho shirika linachapisha.",
     "enter": "Ili kuthibitisha anwani hii, weka msimbo huu katika LangQuest:",
     "expires": "Msimbo unafanya kazi kwa dakika {{minutes}}.",
     "ignore": "Ikiwa hukuomba hili, puuza barua pepe hii. Hakuna kitakachobadilika."
