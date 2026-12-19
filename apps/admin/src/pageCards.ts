@@ -104,13 +104,16 @@ function nextSaid(state, own, asked, issue) {
   return '';
 }
 
-/** Why a line's card has no box to tell Claude what to do, by its state; '' when it has one. */
-function noBoxSaid(state, read) {
+/**
+ * Why a line's card has no box to tell Claude what to do, by its state; '' when it has one. act: what the person does
+ * when it is not in a list on this page (alertKinds.ts act).
+ */
+function noBoxSaid(state, read, act) {
   if (!read) return 'Reading the user issues…';
   return {
     none: 'Claude files this problem in Linear within 15 minutes. Then you can tell Claude what to do here.',
     noise: 'Claude looked and found nothing to fix.',
-    person: 'You do this one yourself, in the list on this page.',
+    person: act ? 'Claude writes no fix for this one: a person acts on it.' : 'You do this one yourself, in the list on this page.',
     unreadable: 'The page could not read this part. A refresh reads it again.',
     count: 'Each issue has its own card on User issues.'
   }[state] || '';
@@ -149,7 +152,7 @@ function lineCard(a, group) {
     (link ? outLink(link, 'Open the page', 'button') : '') +
     (issue && row && safeLink(row.issueUrl) ? outLink(row.issueUrl, 'Open ' + esc(issue) + ' in Linear', 'button') : '') +
     (f && f.issues.length > 1 ? '<ul class="eachissue">' + f.issues.map((i) => '<li><a href="' + esc(cardHref('userissues', i)) + '">' + esc(i) + '</a>: tell Claude what to do</li>').join('') + '</ul>' : '') +
-    (why ? '<p class="nobox">' + esc(noBoxSaid(why, unread || !!ud)) + '</p>' : '') +
+    (why ? '<p class="nobox">' + esc(noBoxSaid(why, unread || !!ud, KINDS[a.key] && KINDS[a.key].act)) + '</p>' : '') +
     (unread ? '' : resolveButton([a], a.part, 'button'));
   return issueCard({
     face: lineFace({ a, t, f, row, record, shown, pr, notes, why, merge: !!merge, asked }),
@@ -214,7 +217,7 @@ function lineFace(o) {
   const todo = {
     none: 'Nothing now. Claude files this problem in Linear within 15 minutes.',
     noise: 'Nothing. Claude looked and found nothing to fix.',
-    person: 'Do this yourself, in the list on this page.',
+    person: (KINDS[a.key] && KINDS[a.key].act) || 'Do this yourself, in the list on this page.',
     unreadable: 'Nothing. A refresh reads this part again.',
     count: 'Open the card of each issue, below.'
   }[why] || (f && f.state === 'merged' ? 'Nothing. The line goes when its check runs.' : f && f.state === 'open' && pr ? 'Read pull request ' + pr.number + ', then merge it.' : '');

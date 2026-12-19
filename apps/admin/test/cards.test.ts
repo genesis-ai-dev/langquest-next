@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
-import { CARD_LOGIC } from '../src/pageCards';
+import { failureOf } from '../../../scripts/contact-emails.mjs';
+import { KINDS } from '../src/alertKinds';
+import { CARD_LOGIC, CARD_SCRIPT } from '../src/pageCards';
+import { FACE_LOGIC } from '../src/pageFace';
+import { START_LOGIC } from '../src/pageStart';
+import { contactEmailAlerts, contactFailureSaid } from '../src/sources/ops';
 
 type Row = Record<string, unknown>;
 interface Way { pill: [string, string]; at: number; steps: [string, string][] }
@@ -90,5 +95,53 @@ describe('each Overview line opens its card', () => {
     expect(html).toContain('data-card="\' + esc(storeCardId(platform, c.title))');
     expect(html).not.toContain('function partLines(');
     expect(html).not.toMatch(/ style="/);
+  });
+});
+
+// The real path of a failed read of the contact mailbox (LAN-560): the job's own words (scripts/contact-emails.mjs),
+// the line the dashboard makes of them (sources/ops.ts) and the card the page draws (pageCards.ts lineFace).
+describe('a line that a person acts on says what that person does', () => {
+  const card = new Function('KINDS', `
+    const document = { addEventListener() {} };
+    const esc = (s) => String(s ?? '');
+    const tidy = (s) => String(s);
+    ${FACE_LOGIC}
+    ${START_LOGIC}
+    ${CARD_LOGIC}
+    ${CARD_SCRIPT}
+    return (a) => {
+      const t = splitAlert(tidy(a.text));
+      const face = lineFace({ a, t, f: null, row: null, record: null, shown: null, pr: null, notes: [], why: 'person' });
+      return { ...face, nobox: noBoxSaid('person', true, KINDS[a.key] && KINDS[a.key].act) };
+    };
+  `)(KINDS) as (a: object) => { see: string; why: string; todo: string; nobox: string };
+  const lineOf = (failure: string) => contactEmailAlerts({ emails: [], total: 0, week: 0,
+    mailboxes: [{ mailbox: 'contact@langquest.org', readAt: '2026-12-19T10:00:00Z', failedAt: '2026-12-19T10:10:00Z', failure }] })[0]!;
+
+  it('tells the staff to answer from the mailbox, and who sets the password, never "the list on this page"', () => {
+    // The job's own words for a refused sign-in, and the words it sends when it has no password (contact-emails.mjs main).
+    for (const failure of [failureOf(new Error('NO [AUTHENTICATIONFAILED] Authentication failed.')), 'No password: the GitHub secret CONTACT_MAILBOX_PASSWORD is not set.']) {
+      const said = card(lineOf(failure));
+      expect(said.todo).toBe('Read and answer new emails in the contact mailbox itself until this line goes.');
+      expect(said.why).toBe("A developer gives the job the mailbox's password in GitHub.");
+      expect(said.nobox).not.toContain('in the list on this page');
+      // No code name of a setting or a secret on the card (docs/card-words.md).
+      expect(Object.values(said).join(' ')).not.toMatch(/[A-Z]+_[A-Z_]+/);
+    }
+  });
+
+  it('says each of the job\'s failures in the same plain words in the mailbox list, and keeps a failure that names no secret', () => {
+    expect(contactFailureSaid(failureOf(new Error('socket closed')))).toBe("Reading the mailbox failed. A developer reads the job's log on GitHub for the cause.");
+    expect(contactFailureSaid(failureOf(new Error('getaddrinfo ENOTFOUND')))).toBe(failureOf(new Error('getaddrinfo ENOTFOUND')));
+    const said = contactFailureSaid(failureOf(new Error('NO [AUTHENTICATIONFAILED]')));
+    expect(contactFailureSaid(said)).toBe(said);
+    expect(contactFailureSaid(null)).toBeNull();
+    expect(card(lineOf(failureOf(new Error('socket closed')))).todo).toBe('Read and answer new emails in the contact mailbox itself until this line goes.');
+  });
+
+  it('keeps the shared words for a line whose list on the page is where the person acts', () => {
+    const said = card({ key: 'join-requests-waiting', level: 'problem', text: '2 join requests wait.' });
+    expect(said.todo).toBe('Do this yourself, in the list on this page.');
+    expect(said.nobox).toBe('You do this one yourself, in the list on this page.');
   });
 });

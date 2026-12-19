@@ -1006,13 +1006,28 @@ export interface ContactEmails { emails: ContactEmail[]; total: number; week: nu
 /** The job reads every 10 minutes; GitHub can start a scheduled run late. */
 export const CONTACT_LATE_MS = 2 * 60 * 60_000;
 
+/**
+ * The job's failure (scripts/contact-emails.mjs failureOf) as the staff who read this page need it: what went wrong,
+ * then who does what next. The job's public log names the mailbox's GitHub secret for a developer; this page names no
+ * secret, and says that a developer sets the password (LAN-560). Words already said this way stay as they are.
+ */
+export function contactFailureSaid(failure: string | null): string | null {
+  if (!failure) return failure;
+  if (/password|sign-in/i.test(failure)) {
+    const what = /refused/i.test(failure) ? 'The mail server refused the sign-in.' : 'The job has no password for the mailbox.';
+    return `${what} A developer gives the job the mailbox's password in GitHub.`;
+  }
+  if (/run's log/i.test(failure)) return "Reading the mailbox failed. A developer reads the job's log on GitHub for the cause.";
+  return failure;
+}
+
 export function contactEmailAlerts(c: ContactEmails, now = Date.now()): Alert[] {
   const out: Alert[] = [];
   for (const m of c.mailboxes) {
     const read = m.readAt ? Date.parse(m.readAt) : 0;
     const failed = m.failedAt ? Date.parse(m.failedAt) : 0;
     if (failed > read) {
-      out.push({ level: 'problem', key: 'contact-mailbox-failed', subject: m.mailbox, text: `Emails to ${m.mailbox} do not reach this page: ${m.failure ?? 'the job could not read the mailbox'} (User reports).`, link: 'https://github.com/genesis-ai-dev/langquest-next/actions/workflows/contact-emails.yml' });
+      out.push({ level: 'problem', key: 'contact-mailbox-failed', subject: m.mailbox, text: `Emails to ${m.mailbox} do not reach this page: ${contactFailureSaid(m.failure) ?? 'the job could not read the mailbox'} (User reports).`, link: 'https://github.com/genesis-ai-dev/langquest-next/actions/workflows/contact-emails.yml' });
     } else if (read && now - read > CONTACT_LATE_MS) {
       out.push({ level: 'watch', key: 'contact-mailbox-late', subject: m.mailbox, text: `The job last read ${m.mailbox} ${Math.round((now - read) / 3_600_000)} hours ago: newer emails are not on this page yet (User reports).`, link: 'https://github.com/genesis-ai-dev/langquest-next/actions/workflows/contact-emails.yml' });
     }
@@ -1180,7 +1195,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     }),
     contactemails: build([contactemails], CONTACT_EMAILS_MIGRATION, () => {
       const c = val(contactemails);
-      const v: ContactEmails = { emails: Array.isArray(c.emails) ? c.emails : [], total: num(c.total), week: num(c.week), mailboxes: Array.isArray(c.mailboxes) ? c.mailboxes : [] };
+      const v: ContactEmails = { emails: Array.isArray(c.emails) ? c.emails : [], total: num(c.total), week: num(c.week), mailboxes: Array.isArray(c.mailboxes) ? c.mailboxes.map((m: ContactMailbox) => ({ ...m, failure: contactFailureSaid(m.failure) })) : [] };
       return ok(v, contactEmailAlerts(v));
     }),
     research: build([research], RESEARCH_MIGRATION, () => {
