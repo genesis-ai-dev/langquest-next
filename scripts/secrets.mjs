@@ -69,7 +69,10 @@ export const ADMIN_KEYS = ['ADMIN_CLOUDFLARE_TOKEN', 'ADMIN_CLOUDFLARE_LOGS_TOKE
  * production review: production's go to EAS (EAS_KEYS). NEARBY_SIGNING_KEY is the app Worker's
  * Ed25519 key for nearby sync's certificates and attestations (docs/nearby-sync-plan.md 5.12), one
  * compact JWK with its kid, made by scripts/nearby-signing-key.sh, whose public half is in the
- * Worker's NEARBY_CERT_KEYS var and the app's EXPO_PUBLIC_NEARBY_CERT_KEYS. APK_R2_ACCESS_KEY_ID and
+ * Worker's NEARBY_CERT_KEYS var and the app's EXPO_PUBLIC_NEARBY_CERT_KEYS. BACKUP_SERVER_KEYS is the
+ * server's backup keys (docs/backups.md), kid:base64url(X25519 secret and ML-KEM-768 seed),... made by
+ * scripts/backup-key.sh, whose public halves are the app's EXPO_PUBLIC_BACKUP_KEYS: the app Worker
+ * holds them only to pass to the job that opens an uploaded backup. APK_R2_ACCESS_KEY_ID and
  * APK_R2_SECRET_ACCESS_KEY are the S3 credentials of an R2 token limited to the carried builds'
  * bucket, with which scripts/carried-build.mjs checks for and puts each carried APK
  * (docs/nearby-sync-plan.md 14.4): production's go to EAS (EAS_KEYS). CLAUDE_READ_DATABASE_URL and
@@ -81,14 +84,14 @@ export const ADMIN_KEYS = ['ADMIN_CLOUDFLARE_TOKEN', 'ADMIN_CLOUDFLARE_LOGS_TOKE
  * Worker starts the watch or card-questions.yml with it when an admin sends Claude a message from the
  * ops dashboard (apps/web/worker/startRun.ts); without it the message waits for the schedule.
  */
-export const FILE_KEYS = ['INVITE_RELAY_SECRET', 'PUSH_DELIVERY_SECRET', 'DIAG_DATABASE_URL', 'BIBLE_BRAIN_ACCESS_KEY', 'V2_SUPABASE_ANON_KEY', 'V2_DATABASE_URL', 'WEBHOOK_POKE_SECRET', 'GEMINI_API_KEY', 'YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET', 'LINEAR_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'AGENT_TEAM_CLAUDE_TOKEN', 'APP_STORE_REVIEW_KEY', 'PLAY_REVIEW_KEY', 'APK_R2_ACCESS_KEY_ID', 'APK_R2_SECRET_ACCESS_KEY', 'NEARBY_SIGNING_KEY', 'CLAUDE_READ_DATABASE_URL', 'AGENT_READ_DATABASE_URL', 'CLAUDE_READ_TOKEN', 'OPS_RUN_GITHUB_TOKEN', ...ADMIN_KEYS];
+export const FILE_KEYS = ['INVITE_RELAY_SECRET', 'PUSH_DELIVERY_SECRET', 'DIAG_DATABASE_URL', 'BIBLE_BRAIN_ACCESS_KEY', 'V2_SUPABASE_ANON_KEY', 'V2_DATABASE_URL', 'WEBHOOK_POKE_SECRET', 'GEMINI_API_KEY', 'YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET', 'LINEAR_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'AGENT_TEAM_CLAUDE_TOKEN', 'APP_STORE_REVIEW_KEY', 'PLAY_REVIEW_KEY', 'APK_R2_ACCESS_KEY_ID', 'APK_R2_SECRET_ACCESS_KEY', 'NEARBY_SIGNING_KEY', 'BACKUP_SERVER_KEYS', 'CLAUDE_READ_DATABASE_URL', 'AGENT_READ_DATABASE_URL', 'CLAUDE_READ_TOKEN', 'OPS_RUN_GITHUB_TOKEN', ...ADMIN_KEYS];
 export const REQUIRED_KEYS = ['INVITE_RELAY_SECRET', 'PUSH_DELIVERY_SECRET'];
 /**
  * Placed when the file has them, never required: the Worker answers without
  * them (the Bible routes say 503), so neither a deploy nor this script waits
  * for one. Not in the Worker's `secrets.required` for the same reason.
  */
-export const OPTIONAL_KEYS = ['BIBLE_BRAIN_ACCESS_KEY', 'V2_SUPABASE_ANON_KEY', 'V2_DATABASE_URL', 'WEBHOOK_POKE_SECRET', 'YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET', 'LINEAR_API_KEY', 'NEARBY_SIGNING_KEY'];
+export const OPTIONAL_KEYS = ['BIBLE_BRAIN_ACCESS_KEY', 'V2_SUPABASE_ANON_KEY', 'V2_DATABASE_URL', 'WEBHOOK_POKE_SECRET', 'YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET', 'LINEAR_API_KEY', 'NEARBY_SIGNING_KEY', 'BACKUP_SERVER_KEYS'];
 
 /** The repository whose Actions secrets this script sets: the Gemini key and the Claude token, which no production system reads (decisions.md 183, 186). */
 export const GITHUB_REPO = 'genesis-ai-dev/langquest-next';
@@ -230,6 +233,8 @@ export function destinations(environment, values, ref, serviceRoleKey) {
         ...(values.LINEAR_API_KEY ? { LINEAR_API_KEY: values.LINEAR_API_KEY } : {}),
         // Nearby sync's certificates and attestations (apps/web/worker/nearby.ts): 503 until it is here.
         ...(values.NEARBY_SIGNING_KEY ? { NEARBY_SIGNING_KEY: values.NEARBY_SIGNING_KEY } : {}),
+        // The server's backup keys (docs/backups.md): the Worker passes them to the job that opens an uploaded backup, and holds them nowhere else.
+        ...(values.BACKUP_SERVER_KEYS ? { BACKUP_SERVER_KEYS: values.BACKUP_SERVER_KEYS } : {}),
         // A message to Claude from the ops dashboard starts its workflow at once (apps/web/worker/startRun.ts).
         ...(environment === 'production' && values.OPS_RUN_GITHUB_TOKEN ? { OPS_RUN_GITHUB_TOKEN: values.OPS_RUN_GITHUB_TOKEN } : {})
       },

@@ -345,6 +345,8 @@ Steps:
 4. Signed out: open `/settings` directly, then sign in as TRANS.
 5. TRANS: on "Me", open "Sync and offline". Reload on a slow line, and open
    the Map tab before the app has synced.
+6. TRANS: open a passage while a new version is ready. Tap the update line,
+   and on a slow line open the Map tab before the app has synced.
 
 Expected:
 - Step 1: the app reopens on "Me" (the section), not Sync and offline.
@@ -354,6 +356,8 @@ Expected:
 - Step 4: "Sign In" first; after signing in, "Me".
 - Step 5: LANG-A's map stays open once the app has synced; the address it
   was reloaded at no longer wins (LAN-452). Address `/map/language`.
+- Step 6: LANG-A's map stays open once the app has synced; the passage kept
+  before the restart no longer wins (LAN-518). Address `/map/language`.
 
 ### WEB-019 A refresh never opens a section the person may not open
 Roles: TRANS, VIEW, NOORG · Priority: P1 · Platforms: Web · Run: Auto

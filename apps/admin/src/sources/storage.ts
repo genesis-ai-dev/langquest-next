@@ -138,7 +138,9 @@ const RECONCILE_SQL = `select to_jsonb(r) as v from (select started_at as at, ou
 
 export function storageAlerts(s: Storage, now = Date.now()): Alert[] {
   const out: Alert[] = [];
-  if (s.backups && !s.backups.error) {
+  // A failed check says nothing of the backups: without its own line, a backup that is missing or old stays hidden (LAN-444).
+  if (s.backups?.error) out.push({ level: 'watch', key: 'backup-unread', text: `Could not read the database's backups, so nobody can tell whether a recent backup exists: ${s.backups.error}` });
+  else if (s.backups) {
     const hours = s.backups.latest ? (now - Date.parse(s.backups.latest)) / 3_600_000 : null;
     if (!s.backups.pitr && (hours === null || hours > 36)) out.push({ level: 'urgent', key: 'backup-old', text: `The database's latest backup is ${hours === null ? 'missing' : `${Math.round(hours)} hours old`}, and point-in-time recovery is off.` });
   }

@@ -30,17 +30,18 @@ tags:
       # P-SUBMITTED: set the Back translation aside, with a reason.
       - tapOn:
           id: "tab-map"
-      - tapOn: "Find.*"
-      - inputText: ${P_SUBMITTED.split(':')[0]}
       - runFlow:
-          file: ../common/dismiss-keyboard.yaml
+          file: ../common/map-find.yaml
           env:
+            FIND: ${P_SUBMITTED.split(':')[0]}
+            ROW: ${P_SUBMITTED}
             LABEL: ${LANG_A}
       - tapOn:
           text: "${P_SUBMITTED}.*"
           index: 0
       - extendedWaitUntil:
-          visible: "(?i)Then the team"
+          visible:
+            id: "path-row-record"
           timeout: 30000
       # The row that makes it (decision 252): its sheet sets the Back translation aside (LAN-274).
       # A team card can sit at the page's foot, under the down arrow, where a
@@ -92,13 +93,14 @@ tags:
           text: "${P_ASIDE}.*"
           index: 0
       - extendedWaitUntil:
-          visible: "(?i)Then the team"
+          visible:
+            id: "path-row-record"
           timeout: 30000
       - scrollUntilVisible:
-          element: "Peer check, .*"
+          element: "\\d+\\. Peer check.*"
           direction: DOWN
           centerElement: true
-      - tapOn: "Peer check, .*"
+      - tapOn: "\\d+\\. Peer check.*"
       - tapOn:
           text: "Send to someone else"
           index: 0
@@ -111,7 +113,7 @@ tags:
       - assertVisible:
           id: "toast"
           text: ".*Asked ${TREV_NAME}\\. They get it when this device is connected\\..*"
-      - assertVisible: "Peer check, asked ${TREV_NAME}|asked ${TREV_NAME}"
+      - assertVisible: "\\d+\\. Peer check, asked ${TREV_NAME}|asked ${TREV_NAME}"
       # My Work's sync icon counts what waits to send ("Offline, 3 to send").
       - tapOn:
           id: "header-back"

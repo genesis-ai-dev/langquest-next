@@ -78,13 +78,16 @@ environment that has none (preview, then production; `--rotate` replaces
 it), commits it through `env:update` and applies it with `npm run secrets`.
 `NEARBY_SIGNING_KEY` is optional the same way: the app Worker's Ed25519 key
 for nearby sync's certificates and attestations (The nearby signing key,
-below); without it `/api/nearby/*` answers 503.
+below); without it `/api/nearby/*` answers 503. `BACKUP_SERVER_KEYS` is
+optional too: the server's backup keys (The backup key, below); without it the
+job that opens an uploaded backup refuses each one, and phones whose build
+carries no `EXPO_PUBLIC_BACKUP_KEYS` offer no backup.
 `npm run secrets` puts each where it is used, as `scripts/secrets.mjs`
 declares:
 
 | Destination | Gets |
 | --- | --- |
-| app's Worker | `SUPABASE_SERVICE_ROLE_KEY`, read from Supabase each run, never stored in the repo; `BIBLE_BRAIN_ACCESS_KEY`, `WEBHOOK_POKE_SECRET`, `V2_SUPABASE_ANON_KEY` and `V2_DATABASE_URL` when the file has them, `YOUTUBE_CLIENT_ID` with `YOUTUBE_CLIENT_SECRET` when it has both, `LINEAR_API_KEY` when it has it, `NEARBY_SIGNING_KEY` when it has it, and, in production, `OPS_RUN_GITHUB_TOKEN` when it has it (a message to Claude from the ops dashboard starts its workflow at once, `apps/web/worker/startRun.ts`). Its job containers get them from the Worker at each start: the projection pass the database's, the v2 import v2's too, the tutorial publish job the YouTube client's, the comments job the YouTube client's and Linear's (`docs/server-jobs.md`) |
+| app's Worker | `SUPABASE_SERVICE_ROLE_KEY`, read from Supabase each run, never stored in the repo; `BIBLE_BRAIN_ACCESS_KEY`, `WEBHOOK_POKE_SECRET`, `V2_SUPABASE_ANON_KEY` and `V2_DATABASE_URL` when the file has them, `YOUTUBE_CLIENT_ID` with `YOUTUBE_CLIENT_SECRET` when it has both, `LINEAR_API_KEY` when it has it, `NEARBY_SIGNING_KEY` and `BACKUP_SERVER_KEYS` when it has them, and, in production, `OPS_RUN_GITHUB_TOKEN` when it has it (a message to Claude from the ops dashboard starts its workflow at once, `apps/web/worker/startRun.ts`). Its job containers get them from the Worker at each start: the projection pass the database's, the v2 import v2's too, the tutorial publish job the YouTube client's, the comments job the YouTube client's and Linear's, the job that opens an uploaded backup the backup keys (`docs/server-jobs.md`) |
 | invite-email Worker | `INVITE_RELAY_SECRET` |
 | admin Worker (production only) | each provider token or key (`ADMIN_*`) when the file has them (`docs/admin.md`); `CLAUDE_READ_TOKEN_SHA256`, the SHA-256 of `CLAUDE_READ_TOKEN`, when the file has the token (`docs/production-reads.md`). Never the service-role key |
 | Hyperdrive `langquest-next-diag` (production only) | `DIAG_DATABASE_URL`, as the config's connection; the first run makes the config and writes its id into `apps/admin/wrangler.jsonc` to commit (`docs/admin.md`) |
@@ -217,6 +220,40 @@ the old key signed (batches are carried for months). An environment that
 already has the key keeps it without `--rotate`. Locally, `npm run web:dev`
 passes `NEARBY_SIGNING_KEY` and `NEARBY_CERT_KEYS` from your shell to the
 Worker when they are set (`scripts/web-dev-vars.ts`), never a hosted key.
+
+## The backup key
+
+`BACKUP_SERVER_KEYS` is the server's backup keys (`docs/backups.md`): each is
+an X25519 secret and an ML-KEM-768 seed, the hybrid nearby sessions use, so a
+backup on a card kept for years stays sealed against later quantum attacks.
+Phones seal each backup's data key to the public halves,
+`EXPO_PUBLIC_BACKUP_KEYS` in `apps/mobile/.env.<env>`, and the job that opens
+an uploaded backup (`backup_open`, `docs/server-jobs.md`) holds the private
+halves, passed by the app Worker at each start and held nowhere else. Both are
+lists of `kid:base64url`, so a key can rotate: a rotation appends, phones seal
+to the newest, and a retired `kid` stays in both lists while backups made under
+it may exist. Both are empty until someone makes the key, and until then
+phones offer no backup.
+
+To make it, once per environment, before the first update or build that
+carries backups:
+
+```
+scripts/backup-key.sh production
+npm run secrets -- production
+npm run env:eas -- push production     # if the script's own EAS push was declined
+```
+
+The script makes the pair with Node's crypto and pipes the private halves into
+`env:update`, so they are encrypted into `.env.production` and committed
+without being printed or written in plain text; `--rotate` reads the old list
+through a pipe (`dotenvx get`) and appends. It then sets
+`EXPO_PUBLIC_BACKUP_KEYS` with `env:update`, which commits the app's file and
+offers to push it to EAS. `scripts/backupKeys.test.ts` holds the script to
+this. Development has no backup key, as it has no nearby key: to try backups
+locally, make a pair with `node scripts/backup-keys.mjs make` (the public entry
+lands in the file `BACKUP_PUBLIC_OUT` names) and set both in your shell, never
+a hosted key.
 
 ## The App Store key
 

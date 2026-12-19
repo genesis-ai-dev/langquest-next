@@ -5,6 +5,10 @@ appId: com.frontierrnd.langquestnext
 - extendedWaitUntil:
     visible: "Email or sign-in name"
     timeout: 60000
+# After a sign-out Sign In comes in behind two short loading screens: a tap
+# aimed while it is still coming in can be lost (docs/testing.md).
+- waitForAnimationToEnd:
+    timeout: 5000
 # The fields by their IDs: on an iPhone the label's text matches first, and a
 # tap on it does not put the cursor in the field (iOS 26 simulator, 2026-11-11).
 - tapOn:
@@ -25,6 +29,16 @@ appId: com.frontierrnd.langquestnext
       platform: iOS
     commands:
       - tapOn: "LangQuest"
+# Sign In stays off until both fields hold something. On an iPhone, Maestro aims a
+# tap from the screen as it read it before, calls the tap done when anything
+# changes, and types without checking that the field took the cursor: a missed
+# tap left both fields empty, with no error, after a sign-out (LAN-494, LAN-372).
+# Type both again, as a person who sees empty fields would.
+- runFlow:
+    file: sign-in-retype.yaml
+    env:
+      EMAIL: ${EMAIL}
+      PASSWORD: ${PASSWORD}
 - tapOn:
     id: "primary-action"
 - extendedWaitUntil:

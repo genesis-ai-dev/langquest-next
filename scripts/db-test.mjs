@@ -59,6 +59,7 @@ const SMOKES = [
   'server/nearbySmoke.sql',
   'server/nearbyRelaySmoke.sql',
   'server/nearbyJoinSmoke.sql',
+  'server/backupSmoke.sql',
   'server/surfaceSmoke.sql',
   'server/snapshotPurgeSmoke.sql',
   'server/versionFloorSmoke.sql',

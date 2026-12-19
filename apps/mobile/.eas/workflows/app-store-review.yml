@@ -54,12 +54,20 @@ jobs:
           node scripts/app-store-review.mjs --action-file /tmp/app-store-action || code=$?
           set-output action "$(cat /tmp/app-store-action 2>/dev/null || echo failed)"
           exit $code
+  # The same for Android: `action` is wait, promote, none or no-key
+  # (scripts/play-review.mjs, stepOutput).
   review_android:
     name: Send to Play production review when nothing is in review
     environment: production
+    outputs:
+      action: ${{ steps.review.outputs.action }}
     steps:
       - uses: eas/checkout
-      - name: Send the newest build to production review, or let it wait in internal testing
+      - id: review
+        name: Send the newest build to production review, or let it wait in internal testing
         run: |
           cd ../..
-          node scripts/play-review.mjs
+          code=0
+          node scripts/play-review.mjs --action-file /tmp/play-action || code=$?
+          set-output action "$(cat /tmp/play-action 2>/dev/null || echo failed)"
+          exit $code

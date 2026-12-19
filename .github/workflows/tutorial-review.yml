@@ -107,7 +107,13 @@ jobs:
         if: env.HAS_CLAUDE_TOKEN == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download tutorials -R "$GITHUB_REPOSITORY" -p 'status-*.json' -D .tutorial-review/films || echo "No film state in the tutorials release."
+        # The shared release first (every language's files before 2026-12-18), then each language's own
+        # release (tutorials-<language>), whose file is newer when both have one.
+        run: |
+          gh release download tutorials -R "$GITHUB_REPOSITORY" -p 'status-*.json' -D .tutorial-review/films --clobber || echo "No film state in the shared tutorials release."
+          for tag in $(gh release list -R "$GITHUB_REPOSITORY" -L 100 --json tagName -q '.[].tagName | select(startswith("tutorials-"))'); do
+            gh release download "$tag" -R "$GITHUB_REPOSITORY" -p 'status-*.json' -D .tutorial-review/films --clobber || true
+          done
       # The pictures of the last film run in each of those languages (tutorials.yml's tutorials-<language>
       # artifact): each step's screen, the stills the frame check found wrong (with check.json), and the
       # screen where a film stopped. Claude picks the ones each suggestion is about, for the ops dashboard
@@ -331,7 +337,8 @@ jobs:
           fi
           # The video's state in that language from the tutorials release: tonight's try, why it
           # was held, the changes that slot it, and why its film was made.
-          if gh release download tutorials -R "$GITHUB_REPOSITORY" -p "status-$language.json" -D "$RUNNER_TEMP/status" 2>/dev/null; then
+          if gh release download "tutorials-$language" -R "$GITHUB_REPOSITORY" -p "status-$language.json" -D "$RUNNER_TEMP/status" 2>/dev/null ||
+            gh release download tutorials -R "$GITHUB_REPOSITORY" -p "status-$language.json" -D "$RUNNER_TEMP/status" 2>/dev/null; then
             VIDEO="$video" node -e '
               const all = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
               const one = (all.videos ?? []).find((v) => v.tutorial === process.env.VIDEO);

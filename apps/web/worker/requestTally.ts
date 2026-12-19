@@ -15,7 +15,16 @@ import { statusClass, type JobRun } from '../../../server/jobRuns';
  */
 export type RouteClass =
   | 'blobs_put' | 'blobs_get' | 'blob_access' | 'r2_put' | 'record_blob'
-  | 'reports' | 'agent_api' | 'agent_list' | 'mcp' | 'webhook' | 'device' | 'links' | 'nearby' | 'tutorials' | 'jobs' | 'bible' | 'bible_brain' | 'ops' | 'other';
+  | 'reports' | 'agent_api' | 'agent_list' | 'mcp' | 'webhook' | 'device' | 'links' | 'nearby' | 'tutorials' | 'jobs' | 'bible' | 'bible_brain' | 'reads' | 'ops' | 'other';
+
+/**
+ * The ops dashboard's read gate (apps/admin/src/read.ts, logs.ts): only the agent team and the team's
+ * CLAUDE_READ_TOKEN use it, with a bearer token, never an admin's page. It answers 502 when an outside source
+ * it reads fails or times out (GitHub, App Store Connect, Google Play). Counted in `ops`, those reads made that
+ * route grow from 21 requests on 2026-12-12 to 2,800 on 2026-12-16, and gave every one of its 20 server errors
+ * that day: the watch read them as the dashboard failing for an admin (LAN-327).
+ */
+const READ_GATE = ['/ops/api/read'];
 
 /**
  * A `bible` request that called Bible Brain (bible.ts `upstream`) is counted as `bible_brain`: an answer not
@@ -51,7 +60,7 @@ export async function timeRequest(
  * the cards' check of resolved lines wait for the whole ops dashboard (apps/admin/src/lines.ts), 7 to 20 s
  * since 2026-11-17; timed with people's requests in `other`, they made it look slow (LAN-328).
  */
-const JOB_DOORS = ['/api/user-issues', '/api/card-questions', '/api/tutorial-review', '/api/tutorial-filmed', '/api/merge-checks', '/api/timing-jobs', '/api/claude-sessions'];
+const JOB_DOORS = ['/api/user-issues', '/api/card-questions', '/api/tutorial-review', '/api/tutorial-filmed', '/api/merge-checks', '/api/timing-jobs', '/api/claude-sessions', '/api/backup-files', '/api/contact-emails'];
 
 /** Which kind of request this is; null for what is not counted (the web app and its files). */
 export function routeClass(method: string, path: string): RouteClass | null {
@@ -60,6 +69,7 @@ export function routeClass(method: string, path: string): RouteClass | null {
     if (method === 'GET' || method === 'HEAD') return 'blobs_get';
     return 'other';
   }
+  if (READ_GATE.some((door) => path === door || path.startsWith(door + '/'))) return 'reads';
   if (isOpsPath(path)) return 'ops';
   if (path.startsWith('/api/blob-urls/')) return 'blob_access';
   if (/^\/api\/orgs\/[^/]+\/reports$/.test(path)) return 'reports';

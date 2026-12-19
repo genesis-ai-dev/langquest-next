@@ -226,6 +226,15 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
     expect(b.worker).toContainEqual(expect.objectContaining({ kind: 'upload', title: 'Put 1 new film in en on YouTube' }));
   });
 
+  it('links each video to the version on YouTube now: the newest film that went up, not a newer one that waits', () => {
+    const newer = film({ sha256: sha('b'), madeAt: at(5), chosenAt: null, publishedAt: null, youtubeId: null });
+    expect(en(videoBoard(input({ films: [film(), newer] }), NOW)).youtube).toBe('https://youtu.be/dQw4w9WgXcQ');
+    const again = film({ sha256: sha('c'), madeAt: at(6), publishedAt: at(5), youtubeId: 'secondVer01' });
+    expect(en(videoBoard(input({ films: [film(), again, newer] }), NOW)).youtube).toBe('https://youtu.be/secondVer01');
+    // Never on YouTube: no link.
+    expect(en(videoBoard(input({ films: [newer] }), NOW)).youtube).toBeNull();
+  });
+
   it('pauses the languages not filmed each night, and says so once in the admin list', () => {
     const b = videoBoard(input({ films: [film(), film({ language: 'fr' })] }), NOW);
     expect(b.videos.find((v) => v.language === 'fr')!.states.map((s) => s.key)).toEqual(['paused']);

@@ -482,7 +482,7 @@ Roles: VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 Steps:
 1. On "Progress", tap "Alpha", then "Luke", then chapter 15, then
    "Luke 15:11-32".
-2. Tap each "Then the team" row on the record.
+2. Tap each team check row on the record.
 3. Tap "Something else?".
 
 Expected:

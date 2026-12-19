@@ -18,7 +18,7 @@
 // language's clearing never takes another's files; a file from before this
 // build kept those lists is never cleared, since a language not opened since
 // may need it and nothing on the phone says.
-import { classifyTransferFailure } from '@langquest-next/sync';
+import { classifyTransferFailure, transferFailureCode } from '@langquest-next/sync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
@@ -517,7 +517,7 @@ async function fetchOne(url: string): Promise<void> {
     // Offline or a dead link: expected in the field. Tried again after RETRY_MS; one its source
     // refused, after REFUSED_RETRY_MS, and it stops counting as a file to come (`studyCounts`); one that
     // found no connection, when the pass goes on (`offlineRetryMs`).
-    noteExpected('study file download', e, refusedBy(e) ? 'refused' : undefined);
+    noteExpected('study file download', e, refusedBy(e) ? 'refused' : transferFailureCode(e));
     if (refusedBy(e)) {
       const first = !refusedAt.has(url);
       refusedAt.set(url, Date.now());

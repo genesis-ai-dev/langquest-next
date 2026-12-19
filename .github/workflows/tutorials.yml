@@ -71,11 +71,13 @@ env:
   # From 2026-11-21 the ops dashboard's switches choose the languages (each
   # language's "Film each night", ops.tutorial_filming), read from the Worker
   # with this run's OIDC token; this list is filmed only when that answer
-  # does not come (a run off main, the Worker down).
+  # does not come (a run off main, the Worker down). From 2026-12-17 every
+  # language is filmed again (Caleb: "get content out there in all our
+  # languages").
   # A line is said by Gemini's batch voice, on its paid tier, the first time
   # it is filmed; the release keeps each language's voice
   # (voice-<language>.tgz), so it is never paid twice.
-  NIGHTLY_LANGUAGES: en,fr,es
+  NIGHTLY_LANGUAGES: en,fr,es,pt,ar,sw,ha,am,hi,bn,ne,id,th,my,zh-Hans,tl
 
 jobs:
   languages:
@@ -213,11 +215,15 @@ jobs:
       - name: What the release keeps for this language
         run: |
           mkdir -p "$RUNNER_TEMP/release" e2e/results/tutorials
-          gh release download tutorials -D "$RUNNER_TEMP/release" -p "manifest-$LANGUAGE.json" -p "voice-$LANGUAGE.tgz" || true
+          # Each language's own release (tutorials-<language>, server/tutorialIntakeModel.ts tutorialsTag), else the
+          # shared one, which kept every language's files before 2026-12-18.
+          own() { gh release download "tutorials-$1" -D "$2" -p "$3" --clobber 2>/dev/null || gh release download tutorials -D "$2" -p "$3" --clobber; }
+          own "$LANGUAGE" "$RUNNER_TEMP/release" "manifest-$LANGUAGE.json" || true
+          own "$LANGUAGE" "$RUNNER_TEMP/release" "voice-$LANGUAGE.tgz" || true
           if [ -f "$RUNNER_TEMP/release/voice-$LANGUAGE.tgz" ]; then tar xzf "$RUNNER_TEMP/release/voice-$LANGUAGE.tgz" -C e2e/results/tutorials; fi
           if gh release download tutorials -D "$RUNNER_TEMP" -p pieces-grace.tgz; then tar xzf "$RUNNER_TEMP/pieces-grace.tgz" -C e2e/results/tutorials; fi
           # The trailer records Grace's reading from the English night in every language (trailer/capture.ts).
-          if [ "$LANGUAGE" != en ] && gh release download tutorials -D "$RUNNER_TEMP" -p voice-en.tgz; then
+          if [ "$LANGUAGE" != en ] && own en "$RUNNER_TEMP" voice-en.tgz; then
             tar xzf "$RUNNER_TEMP/voice-en.tgz" -C e2e/results/tutorials speech/en || true
           fi
           ls "$RUNNER_TEMP/release"

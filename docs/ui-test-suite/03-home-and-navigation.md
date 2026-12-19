@@ -577,7 +577,7 @@ Preconditions (in addition to the global ones):
 - NEW holds a custom role "Asking viewer" at LANG-A scope, with Send to
   reviewers and View status only (10 PEOPLE makes the role and the invite).
   It counts as a viewer: home on "Progress", with an "Inbox" tab.
-- From a passage's "Then the team" row, NEW asked REV for a check nobody had
+- From a passage's team check row on the path, NEW asked REV for a check nobody had
   asked for yet, such as P-ASIDE's next check (PASS-038). REV then did it
   (07 REV).
 
@@ -666,7 +666,7 @@ Roles: ADMIN, COORD, LADMIN, TRANS, REV, TREV, VIEW, KEPT · Priority: P1 · Pla
 Steps:
 1. Open P-SUBMITTED from the Map.
 2. Read the main button, then open "Something else?" and read the options.
-3. Tap the "Then the team" row for the first step and read its buttons.
+3. Tap the team check row for the first step and read its buttons.
 4. Open P-CHECK and its Consultant Check row.
 
 Expected:
@@ -694,7 +694,7 @@ Preconditions (in addition to the global ones):
 - A second device signed in as ADMIN.
 
 Steps:
-1. TREV: open P-SUBMITTED and tap its first "Then the team" row. The step
+1. TREV: open P-SUBMITTED and tap its first team check row. The step
    sheet shows "Review it now".
 2. On the second device, ADMIN changes TREV's role to "Translator" (10
    PEOPLE).
@@ -810,7 +810,7 @@ Roles: TRANS · Priority: P1 · Platforms: iOS, Android · Run: Device
 Steps:
 1. Open P-SUBMITTED. Open "Versions and history" → "History" and tap
    "Withdraw" on the open request. Time the toast.
-2. Open P-Q4 (Luke 13:31-35). Tap its first "Then the team" row and set the
+2. Open P-Q4 (Luke 13:31-35). Tap its first team check row and set the
    Back translation aside with "Not needed for this passage" (PASS-023). Time
    the toast without tapping it.
 3. Turn on VoiceOver (iOS) or TalkBack (Android). Repeat step 2 on P-Q3, and

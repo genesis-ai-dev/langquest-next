@@ -263,8 +263,10 @@ document.addEventListener('gesturechange', (e) => {
   zoomTimelines(gestureWidth * e.scale / dayWidth, e.clientX - w.getBoundingClientRect().left);
 });
 document.addEventListener('gestureend', () => { gestureWidth = 0; });
-function markDetail(m) {
-  const d = m.detail || { title: m.text, lines: [], links: [], films: [] };
+function markDetail(m, youtube) {
+  const d0 = m.detail || { title: m.text, lines: [], links: [], films: [] };
+  // Every mark links to the video on YouTube now, unless its own links already open that video.
+  const d = youtube && !d0.links.some((l) => l.href === youtube) ? { ...d0, links: [...d0.links, { text: 'The video on YouTube now', href: youtube }] } : d0;
   return '<div class="head"><b>' + esc(d.title) + '</b> <small class="muted">' + esc(new Date(m.at).toLocaleString()) + '</small><button type="button" data-vclose>Close</button></div>' +
     d.lines.map((l) => detailHtml(l)).join('') + pictureStrip(d.pictures, d.after) +
     (d.quote ? '<blockquote>' + esc(d.quote) + '</blockquote>' : '') +
@@ -284,9 +286,9 @@ document.addEventListener('click', (e) => {
   if (z) { const w = document.querySelector('#video-rows .tlw'); zoomTimelines(z.dataset.vzoom === 'in' ? 1.6 : 1 / 1.6, w ? w.clientWidth / 2 : 0); }
   const mk = t.closest('[data-mark]');
   if (mk) {
-    const { m, row } = shownMarks[Number(mk.dataset.mark)] || {};
+    const { m, row, youtube } = shownMarks[Number(mk.dataset.mark)] || {};
     const box = $('vdet-' + row);
-    if (m && box) { for (const o of document.querySelectorAll('.vdet')) if (o !== box) o.hidden = true; box.innerHTML = markDetail(m); box.hidden = false; }
+    if (m && box) { for (const o of document.querySelectorAll('.vdet')) if (o !== box) o.hidden = true; box.innerHTML = markDetail(m, YT_LINK.test(String(youtube || '')) ? youtube : null); box.hidden = false; }
   }
   const wm = t.closest('[data-cards]');
   if (wm) { const box = $('vcards-' + wm.dataset.cards); if (box) { box.hidden = !box.hidden; openCards = box.hidden ? null : box.dataset.key; wm.setAttribute('aria-expanded', String(!box.hidden)); } }

@@ -6,7 +6,9 @@ const disk = new Map<string, string>();
 const sizes = new Map<string, number>();
 const times = new Map<string, number>();
 const room = { free: 10 * 1024 * 1024 * 1024 };
-const net = { down: new Set<string>(), refused: new Map<string, number>(), fetched: [] as string[], hold: null as null | Promise<void> };
+const net = { down: new Set<string>(), refused: new Map<string, number>(), failWith: new Map<string, Error>(), fetched: [] as string[], hold: null as null | Promise<void> };
+/** What the folder counted as expected (`noteExpected`): where, and the code. */
+const noted: { where: string; code?: string }[] = [];
 // What the phone keeps between runs: each language's wish list, and when the lists were first kept.
 const kv = new Map<string, string>();
 /** Each file's leading bytes, where a test sets them. */
@@ -22,7 +24,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
-vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => {} }));
+vi.mock('../src/diagnostics/report', () => ({ noteExpected: (where: string, _e: unknown, code?: string) => { noted.push({ where, code }); } }));
 vi.mock('../src/diagnostics/diagnostics', () => ({ timedTransfer: async (_dir: string, _where: unknown, run: () => Promise<unknown>) => run() }));
 vi.mock('expo-file-system', () => {
   class File {
@@ -41,6 +43,8 @@ vi.mock('expo-file-system', () => {
       net.fetched.push(url);
       if (net.hold) await net.hold;
       if (net.down.has(url)) throw new Error('offline');
+      const failure = net.failWith.get(url);
+      if (failure) throw failure;
       // What expo-file-system says when the server answers with an error status.
       const status = net.refused.get(url);
       if (status) throw new Error(`Unable to download a file: response has status: ${status}`);
@@ -88,7 +92,7 @@ async function give(links: Awaited<ReturnType<typeof load>>['links'], url: strin
 describe('study files from a teammate\'s phone', () => {
   beforeEach(() => {
     disk.clear(); sizes.clear(); times.clear(); kv.clear(); raw.clear(); room.free = 10 * 1024 * 1024 * 1024; kvFails.set = false;
-    net.down.clear(); net.refused.clear(); net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
+    net.down.clear(); net.refused.clear(); net.failWith.clear(); noted.length = 0; net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
     cover.worn = false;
   });
 
@@ -306,6 +310,24 @@ describe('study files from a teammate\'s phone', () => {
     expect([...disk.values()]).toContain('https://fia.bible/a.mp3');
     expect(folder.hasStudyFile('https://fia.bible/gone.jpg')).toBe(false);
     expect(folder.hasStudyFile('https://fia.bible/a.mp3')).toBe(true);
+  });
+
+  // LAN-440: a fetch that fails in a way no class places keeps the platform's own name for it, not only 'other'.
+  it('a fetch again that fails with a native error is counted under that error\'s name, and the file is kept to try later', async () => {
+    const { folder, links } = await load();
+    const url = 'https://fia.bible/a.mp3';
+    folder.setStudyWanted(new Map([['luke1', [url]]]), false, null, ['luke1']);
+    links.lacking([url]);
+    await give(links, url);
+    // How Android's file download rejects: Expo's code, and the native exception after "Caused by:".
+    net.failWith.set(url, Object.assign(new Error('Unable to download a file: → Caused by: java.io.IOException: closed'), { code: 'ERR_UNEXPECTED' }));
+    folder.setStudyWanted(new Map([['luke1', [url]]]), true, null, ['luke1']);
+    await new Promise((r) => setTimeout(r, folder.STUDY_NEWS_MS + 50));
+    const where = 'study files: a teammate\'s, fetched again';
+    for (let i = 0; i < 20 && !noted.some((n) => n.where === where); i++) await settle();
+    expect(net.fetched).toContain(url);
+    expect(noted).toContainEqual({ where, code: 'IOException' });
+    expect(folder.hasStudyFile(url)).toBe(true);
   });
 
   // The 2026-11-24 review (P12): online, only what a kept passage needs is fetched again; the rest goes once the wish list is whole.

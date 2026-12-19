@@ -13,9 +13,10 @@ process.env['TZ'] = 'UTC';
 
 export default defineConfig({
   resolve: {
-    // The nearby entry first: an alias also matches what starts with it and a slash.
+    // The nearby and backup entries first: an alias also matches what starts with it and a slash.
     alias: {
       '@langquest-next/core/nearby': fileURLToPath(new URL('./packages/core/src/nearby.ts', import.meta.url)),
+      '@langquest-next/core/backup': fileURLToPath(new URL('./packages/core/src/backup.ts', import.meta.url)),
       '@langquest-next/core': fileURLToPath(new URL('./packages/core/src/index.ts', import.meta.url))
     }
   },

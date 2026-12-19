@@ -115,8 +115,8 @@ test('JRN-011 One passage from first recording to done, across every role @p0', 
 
     // Step 7: TRANS logs the Community Check: Already happened, looks good, at Village church.
     await openByLabel(trans, PX);
-    await syncUntil(trans, async () => (await trans.getByRole('button', { name: /^Record .+ back translation, (made|done)/ }).count()) > 0);
-    await trans.getByRole('button', { name: /^Community check, / }).locator('visible=true').first().click();
+    await syncUntil(trans, async () => (await trans.getByRole('button', { name: /^\d+\. Record .+ back translation, (made|done)/ }).count()) > 0);
+    await trans.getByRole('button', { name: /^\d+\. Community check(, |$)/ }).locator('visible=true').first().click();
     await button(trans, 'Already happened').click();
     await button(trans, /^Add details/).click();
     await trans.getByPlaceholder(/^Where/).fill('Village church');
@@ -125,8 +125,8 @@ test('JRN-011 One passage from first recording to done, across every role @p0', 
     await button(trans, 'Looks good').click();
     await expectToast(trans, 'Community check added to the record');
     await openByLabel(trans, PX);
-    await expect(button(trans, /^Community check, looks good/)).toBeVisible();
-    await trans.getByRole('button', { name: /^Community check, / }).locator('visible=true').first().click();
+    await expect(button(trans, /^\d+\. Community check, looks good/)).toBeVisible();
+    await trans.getByRole('button', { name: /^\d+\. Community check(, |$)/ }).locator('visible=true').first().click();
     await expect(text(trans, /Village church/)).toBeVisible();
     // The row opened a sheet, whose backdrop covers the header's Back (a run here failed so): close it first.
     await byId(trans, 'sheet-close').click();
@@ -150,7 +150,7 @@ test('JRN-011 One passage from first recording to done, across every role @p0', 
     // Step 10: VIEW opens P-X: done, and the chapter list counts it done.
     await syncUntil(view, async () => {
       await openByLabel(view, PX);
-      return (await view.getByRole('button', { name: /^Final approval, looks good/ }).count()) > 0;
+      return (await view.getByRole('button', { name: /^\d+\. Final approval, looks good/ }).count()) > 0;
     }, 90_000);
     await expect(await passageRow(view, PX)).toHaveAccessibleName(new RegExp(`^${PX}\\. Done`));
 

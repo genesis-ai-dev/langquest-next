@@ -1,10 +1,11 @@
 import { handleApi } from './api';
 import { agentDeps } from './agent/deps';
 import { supabaseAgentStore } from './agent/store';
-import { sha256Hex } from './agent/tokens';
+import { handlePoke } from './poke';
 import { ORG_STREAM } from '@langquest-next/core';
 import { blobDeps, blobRecorder, r2Bucket } from './r2';
 import { exportDeps } from './orgExports';
+import { backupDeps } from './backups';
 import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
@@ -33,6 +34,7 @@ import { relayDeps } from './relay';
 import { cardQuestionsDeps } from './cardQuestions';
 import { mergeChecksDeps } from './mergeChecks';
 import { claudeSessionsDeps } from './claudeSessions';
+import { contactEmailsDeps } from './contactEmails';
 import { ownTimingsOf, timingJobsDeps } from './timingJobs';
 import { timingReviewRpc } from './timingReview';
 import { userIssuesDeps } from './userIssues';
@@ -111,14 +113,6 @@ async function importTurn(env: Env): Promise<JobRun | null> {
     outcome: errors.length === 0 ? 'ok' : n.importSteps || n.importsPublished ? 'partial' : 'error',
     ...(errors.length ? { errorClass: errorClassOf(errors[0]) } : {})
   };
-}
-
-/** Compared by digest, so the time taken says nothing about the secret. */
-async function sameSecret(given: string, expected: string): Promise<boolean> {
-  const [a, b] = await Promise.all([sha256Hex(given), sha256Hex(expected)]);
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
 }
 
 /** This isolate's request counts (requestTally.ts), written as a job run at most once a minute. */
@@ -320,11 +314,10 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
   if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
   // The database says an organization's log moved (decisions.md 101); its object looks a few seconds later.
   if (url.pathname === '/api/internal/poke' && request.method === 'POST') {
-    if (!env.WEBHOOK_POKE_SECRET || !(await sameSecret(request.headers.get('x-poke-secret') ?? '', env.WEBHOOK_POKE_SECRET))) return new Response(null, { status: 401 });
-    const orgId = ((await request.json().catch(() => null)) as { orgId?: unknown } | null)?.orgId;
-    if (typeof orgId !== 'string' || !orgId) return new Response(null, { status: 400 });
-    ctx.waitUntil(env.ORG_SNAPSHOTS.get(env.ORG_SNAPSHOTS.idFromName(orgId)).webhookPoke(orgId));
-    return new Response(null, { status: 202 });
+    return handlePoke(request, {
+      secret: env.WEBHOOK_POKE_SECRET,
+      wake: (orgId) => ctx.waitUntil(env.ORG_SNAPSHOTS.get(env.ORG_SNAPSHOTS.idFromName(orgId)).webhookPoke(orgId))
+    });
   }
   // Verified here against the project's signing keys when it has
   // asymmetric ones (the keys are fetched once and cached); otherwise
@@ -338,6 +331,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
   const agentStore = supabaseAgentStore(serviceClient(env));
   // GitHub's signing keys, kept in the isolate (githubOidc.ts): the doors GitHub Actions knock on.
   const github = githubOidcCached ??= githubOidc((input, init) => fetch(input, init));
+  const relay = relayDeps(env, profileOf);
   return handleApi(request, {
     profileOf,
     orgsOf: (orgsOfCached ??= cachedOrgsOf((profileId) => agentStore.orgsOf(profileId))),
@@ -371,7 +365,10 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // A newcomer's first contact (nearbyJoin.ts, docs/nearby-sync-plan.md 14.1), and the account the relay shares with it.
     join: joinDeps(env),
     // Teammates' signed work, delivered by whichever phone reaches the server (relay.ts, docs/nearby-sync-plan.md section 6).
-    relay: relayDeps(env, profileOf),
+    relay,
+    // Backups uploaded through the web app (backups.ts, docs/backup-files-plan.md 6.2): the job container opens them
+    // and delivers their signed work through the relay's own checks, as the person who uploaded it.
+    backups: backupDeps(env, profileOf, relay),
     // Questions from the ops dashboard's cards, every 5 minutes from GitHub Actions (cardQuestions.ts,
     // docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md).
     cardQuestions: cardQuestionsDeps(env, github),
@@ -381,6 +378,9 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // The tokens of each Claude session of the agents, each hour from GitHub Actions (claudeSessions.ts,
     // docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
     claudeSessions: claudeSessionsDeps(env, github),
+    // The emails sent to contact@langquest.org, every 10 minutes from GitHub Actions (contactEmails.ts,
+    // docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md).
+    contactEmails: contactEmailsDeps(env, github),
     // The batch run of verse timings, from GitHub Actions (timingJobs.ts,
     // docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md).
     timingJobs: timingJobsDeps(env, github),

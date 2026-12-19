@@ -224,10 +224,15 @@ if (held.size) {
     if (process.env['GITHUB_ACTIONS']) console.log(`::warning title=${escape(`Frame check: ${id} (${language})`).replace(/:/g, '%3A').replace(/,/g, '%2C')}::${escape(found.join('\n'))}`);
   }
 }
+// Slightly wrong content is better than no content (Caleb, 2026-12-17): a held film of a video with no film yet in
+// this language goes up all the same, and stays held on the dashboard's card for a person or an agent to fix. A
+// video with an older film keeps that one until a night's film is right.
+const heldUp = new Set([...held.keys()].filter((id) => filmed.has(id) && !kept.has(id)));
+for (const id of heldUp) console.log(`${language}: ${id}: held, but put up all the same: the video has no film in ${language} yet`);
 const order = Object.keys(TUTORIALS);
 const now = new Date().toISOString();
 for (const id of filmed) {
-  if (held.has(id)) continue;
+  if (held.has(id) && !heldUp.has(id)) continue;
   const tutorial = TUTORIALS[id]!;
   const mp4 = path.join(results, language, `${id}.mp4`);
   const sha256 = createHash('sha256').update(readFileSync(mp4)).digest('hex');
@@ -318,5 +323,5 @@ const summary = [
 ];
 if (summary.length && process.env['GITHUB_STEP_SUMMARY']) appendFileSync(process.env['GITHUB_STEP_SUMMARY'], `${summary.join('\n')}\n`);
 console.log(`${language}: ${filmed.size - held.size} filmed, ${films.length} in the manifest${failed.length ? `, failed: ${failed.join(' ')}` : ''}` +
-  `${held.size ? `, held by the frame check: ${[...held.keys()].join(' ')}` : ''}`);
+  `${held.size ? `, held by the frame check: ${[...held.keys()].join(' ')}` : ''}${heldUp.size ? `, of which up all the same (no film yet): ${[...heldUp].join(' ')}` : ''}`);
 if (failed.length || held.size) process.exit(1);

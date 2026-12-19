@@ -27,19 +27,20 @@ tags:
     visible: "${LANG_A}: .*Open its map.*"
     timeout: 120000
 - tapOn: "${LANG_A}: .*Open its map.*"
-- tapOn: "Find.*"
-- inputText: ${P_DONE.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_DONE.split(':')[0]}
+      ROW: ${P_DONE}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_DONE}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
-- assertVisible: "Peer check, looks good"
+- assertVisible: "\\d+\\. Peer check, looks good"
 # Back translation is two rows (decision 252): made, then checked once the
 # Consultant check that compares it is done (LAN-275, LAN-276).
 - assertVisible: "Record .* back translation, made"
@@ -48,16 +49,16 @@ tags:
 # tapped, so not centred: the last cards cannot reach the middle, and the
 # swipes that try ran past the wait (JRN-006, LAN-335).
 - scrollUntilVisible:
-    element: "Community check, looks good"
+    element: "\\d+\\. Community check, looks good"
     direction: DOWN
 - scrollUntilVisible:
-    element: "Consultant check, looks good"
+    element: "\\d+\\. Consultant check, looks good"
     direction: DOWN
 - scrollUntilVisible:
     element: "Review .* back translation, checked"
     direction: DOWN
 - scrollUntilVisible:
-    element: "Final approval, looks good"
+    element: "\\d+\\. Final approval, looks good"
     direction: DOWN
 # Read only: no record, check, ask or main action.
 - assertNotVisible: "Do the .*"

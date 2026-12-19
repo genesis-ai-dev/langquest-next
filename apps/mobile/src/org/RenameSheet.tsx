@@ -37,10 +37,12 @@ export function RenameSheet(props: {
   }
   return (
     <Sheet visible={visible} title={props.title} sub={props.sub} onClose={props.onClose}
+      problem={warning || error ? <>
+        {warning ? <Banner icon="flag" tone="amber" title={t('org.rename.taken')} body={warning} /> : null}
+        {error ? <Banner icon="flag" tone="amber" title={t('org.rename.failed')} body={error} /> : null}
+      </> : undefined}
       footer={<PrimaryBtn label={t('org.rename.save')} icon="check" busy={busy} disabled={!next || next === current} onPress={() => void save()} />}>
       <Field label={t('org.itsName')} value={name} onChangeText={setName} placeholder={current} autoCapitalize="words" />
-      {warning ? <Banner icon="flag" tone="amber" title={t('org.rename.taken')} body={warning} /> : null}
-      {error ? <Banner icon="flag" tone="amber" title={t('org.rename.failed')} body={error} /> : null}
     </Sheet>
   );
 }

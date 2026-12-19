@@ -12,10 +12,10 @@ runner claims jobs through the app Worker's `/api/timing-jobs`.
 
 ### Install
 
-Python 3.9+ and `ffmpeg` on `PATH`.
+Python 3.10+ and `ffmpeg` on `PATH`.
 
 ```bash
-pip install -e '.[test]'          # torch/torchaudio 2.8.0 are pinned in pyproject.toml
+pip install -e '.[test]'          # torch 2.13.0 and torchaudio 2.11.1 are pinned in pyproject.toml
 export BIBLE_BRAIN_ACCESS_KEY=...  # or put it in ./.env
 ```
 

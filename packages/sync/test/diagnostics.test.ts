@@ -67,6 +67,12 @@ describe('sanitizeDiag: the allowlist is the only way in', () => {
     expect(sanitizeContext({ os: 'android', model: 'SM-A105F', ...({ email: 'a@b.c' } as object) })).toEqual({ os: 'android', model: 'SM-A105F' });
   });
 
+  it('keeps the update a record names when it is a token (LAN-425)', () => {
+    expect(sanitizeDiag({ id: 'r', kind: 'error', at: 1, updateId: '0b1c2d3e-aaaa-bbbb-cccc-000000000001' })?.updateId).toBe('0b1c2d3e-aaaa-bbbb-cccc-000000000001');
+    expect(sanitizeDiag({ id: 'r', kind: 'error', at: 1, updateId: 'a@b.c' })?.updateId).toBeUndefined();
+    expect(sanitizeDiag({ id: 'r', kind: 'error', at: 1, updateId: null })?.updateId).toBeUndefined();
+  });
+
   it('keeps the store build a phone sends as its app version, so a report names it', () => {
     expect(sanitizeContext({ os: 'ios', appVersion: '2026.1030.1319 (48)' })).toEqual({ os: 'ios', appVersion: '2026.1030.1319 (48)' });
   });
@@ -410,6 +416,34 @@ describe('Diagnostics', () => {
     diag.record('load', {});
     await diag.settle();
     expect(diag.takeDropped()).toBe(2);
+  });
+
+  it('stamps each record with the update it was made on, which a restart into another update keeps (LAN-425)', async () => {
+    // Why: a fatal error is recorded just before the app dies and goes out on the next launch. The
+    // delivery's context names the update that sends it, so the dashboard counted the crash against it.
+    const db = nodeDriver();
+    let n = 0;
+    const before = new Diagnostics({ store: await SqliteDiagStore.open(db), newId: () => `d${++n}`, updateId: () => 'update-a' });
+    before.record('error', { t: { name: 'TypeError', fatal: 'yes' } });
+    before.audio({ orgId: 'o', streamId: 'p' }, 'plays');
+    before.closeTallies();
+    await before.settle();
+    // The next launch runs another update; what waited on the phone keeps its own.
+    const after = new Diagnostics({ store: await SqliteDiagStore.open(db), newId: () => `d${++n}`, updateId: () => 'update-b' });
+    after.record('load', {});
+    const sent: DiagRecord[] = [];
+    await after.flush(async (records) => { sent.push(...records); });
+    expect(sent.map((r) => [r.kind, r.updateId])).toEqual([['error', 'update-a'], ['audio', 'update-a'], ['load', 'update-b']]);
+  });
+
+  it('names no update when the app has none (the web), and never fails a record over it', async () => {
+    const store = new MemoryDiagStore();
+    const none = new Diagnostics({ store, newId: () => 'w', updateId: () => null });
+    none.record('load', {});
+    const broken = new Diagnostics({ store, newId: () => 'x', updateId: () => { throw new Error('no updates module'); } });
+    broken.record('load', {});
+    await Promise.all([none.settle(), broken.settle()]);
+    expect(store.records.map((r) => r.updateId)).toEqual([undefined, undefined]);
   });
 });
 

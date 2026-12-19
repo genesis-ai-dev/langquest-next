@@ -46,14 +46,24 @@ export function useRouting(o: {
   // The first screen past Sign In, where the app itself put the person, and whether
   // they have left it since: a tab, a push. Back on that screen later is still a move.
   // Before this, the address's section took over from a person who had moved on while
-  // the folds loaded, and sent them back to it (LAN-452).
+  // the folds loaded, and sent them back to it (LAN-452). The screens this hook itself
+  // sends the person to later (the address's section, a new home) are not a move either:
+  // only the person's own tab or push is, so the page kept before a restart does not
+  // take over from a tab tapped while the app loaded (LAN-518).
   const landedOn = useRef<ScreenId | null>(null);
+  const sentTo = useRef(new Set<ScreenId>());
   const movedOn = useRef(false);
+  const leftLanding = (screen: ScreenId, depth: number): boolean =>
+    depth !== 1 || (screen !== landedOn.current && !sentTo.current.has(screen));
+  const send = (screen: ScreenId): void => {
+    sentTo.current.add(screen);
+    nav.reset({ screen });
+  };
   useEffect(() => {
-    if (!signedIn) { landedOn.current = null; movedOn.current = false; return; }
+    if (!signedIn) { landedOn.current = null; sentTo.current.clear(); movedOn.current = false; return; }
     if (AUTH_SCREENS.includes(nav.current.screen)) return;
     landedOn.current ??= nav.current.screen;
-    if (nav.stack.length !== 1 || nav.current.screen !== landedOn.current) movedOn.current = true;
+    if (leftLanding(nav.current.screen, nav.stack.length)) movedOn.current = true;
   });
   // A returning person first lands on their cached home; once the session is
   // in, the section in the address (a refresh) takes over, if they may open it
@@ -63,7 +73,7 @@ export function useRouting(o: {
     if (AUTH_SCREENS.includes(nav.current.screen)) return;
     if (movedOn.current) { urlSection.current = null; return; }
     const s = takeUrlSection();
-    if (s && nav.current.screen !== s) nav.reset({ screen: s });
+    if (s && nav.current.screen !== s) send(s);
   });
   const homeKey = `home:${o.actorId}:${o.orgId}`;
   const [cachedHome, setCachedHome] = useState<ScreenId | null | undefined>(undefined);
@@ -78,13 +88,17 @@ export function useRouting(o: {
       AsyncStorage.setItem(homeKey, home).catch(() => {});
       // A first sync that did not reach the server routed a new member as one with no team ("What brings you
       // here?"); once their membership is in, they are welcomed as any newcomer is, not sent past it (LAN-454).
-      if (cachedHome && nav.current.screen === cachedHome) nav.reset({ screen: session.isFirstTime ? postSignInScreen(session) : home });
+      if (cachedHome && nav.current.screen === cachedHome) {
+        const next = session.isFirstTime ? postSignInScreen(session) : home;
+        sentTo.current.add(next);
+        nav.reset({ screen: next });
+      }
     }
   }, [loaded, signedIn, session, cachedHome, homeKey, nav]);
   // Welcomed on another device, but that answer came after routing: on to the home (LAN-252).
   useEffect(() => {
     if (signedIn && leaveLateWelcome(nav.current.screen, nav.stack.length, session.isFirstTime, !!o.welcomedLate)) {
-      nav.reset({ screen: postSignInScreen(session) });
+      send(postSignInScreen(session));
     }
   });
   // `nav.current` follows a reset one render late. This effect runs every render, so
@@ -131,7 +145,7 @@ export function useRouting(o: {
     if (AUTH_SCREENS.includes(nav.current.screen)) return;
     if (movedOn.current || nav.stack.length !== 1 || nav.current.screen !== cachedHome) { urlSection.current = null; return; }
     const s = takeUrlSection();
-    if (s && s !== nav.current.screen) nav.reset({ screen: s });
+    if (s && s !== nav.current.screen) send(s);
   }, [loaded, signedIn, cachedHome]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once loading, sign-in and the home are settled, not on every navigation; nav and the address are read as they are then
   // Back from a restart (a store update, an app update, a crash, the phone turned off): the page
   // that was open, once the person is home (shell/reopen.ts, reopenModel.ts says which pages and how long).
@@ -142,8 +156,10 @@ export function useRouting(o: {
     reopenLooked.current = true;
     // Only here, once: the first visit does not carry it.
     void import('./reopenTake').then((m) => m.takeKeptPage(o.actorId)).catch(() => null).then((routes) => {
-      // Moved on already (a link, a push): that wins.
-      if (routes && navRef.isReady() && navRef.getRootState()?.routes.length === 1) nav.restore(routes);
+      // Moved on already (a tab, a link, a push), while the app loaded or while it read the kept page: that wins.
+      const open = navRef.isReady() ? navRef.getRootState()?.routes : undefined;
+      const top = open?.[open.length - 1];
+      if (routes && top && !movedOn.current && !leftLanding(top.name as ScreenId, open.length)) nav.restore(routes);
       setReopenDone(true);
     });
   });

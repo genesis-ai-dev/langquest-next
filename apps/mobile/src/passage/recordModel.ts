@@ -56,7 +56,7 @@ export function recordCan(s: Session): RecordCan {
 }
 
 /**
- * May "Then the team" rows open their step sheet? Only for someone who can do
+ * May the team's check rows on the path open their step sheet? Only for someone who can do
  * something there, and only once a version is published: before that there is
  * nothing to check, and each row's status already says when it comes (LAN-127).
  */
@@ -322,7 +322,7 @@ export function rowBar(acts: SheetRow['acts'], compact: boolean): { others: numb
   return { others, compactButtons: acts.actionable && compact && (!!acts.primary || others > 0) };
 }
 
-/** A "Then the team" step's sheet: its name, what it waits for, each check with its buttons, and moving past a checkpoint. */
+/** A team step's sheet: its name, what it waits for, each check with its buttons, and moving past a checkpoint. */
 export function stepSheet(o: {
   p: PassageState; kinds: KindDef[]; kind: (id: string) => KindDef; step: FlowStepStatus; can: RecordCan; isAuthor: boolean; me: string;
   mine: MineFn; name: NameFn; teamName: (teamId: string) => string | undefined; targets: Record<string, UsualTarget | undefined>;
@@ -386,10 +386,9 @@ export function mainMove(m: RecordMain): RecordMove {
 export function stepMove(st: PathStep, o: { p: PassageState; can: RecordCan; earlier: boolean; feedbackReview: ReviewView | undefined }): RecordMove | undefined {
   const { p, can } = o;
   const doneVersion = (): RecordMove | undefined => (st.state === 'done' && p.latest ? goTo('version_detail', { takeId: p.latest.takeId }) : undefined);
-  if (o.earlier) return st.kind === 'record' || st.kind === 'publish' ? doneVersion() : undefined;
+  if (o.earlier) return st.kind === 'record' ? doneVersion() : undefined;
   if (st.kind === 'study') return goTo('study_guide');
   if (st.kind === 'record') return doneVersion() ?? (can.record ? { id: 'recordOrPick' } : undefined);
-  if (st.kind === 'publish') return doneVersion() ?? (can.record && p.drafting ? { id: 'recordOrPick' } : undefined);
   if ((st.kind === 'feedback' || st.kind === 'fix') && o.feedbackReview) return goTo('review_detail', { reviewId: o.feedbackReview.id });
   return undefined;
 }

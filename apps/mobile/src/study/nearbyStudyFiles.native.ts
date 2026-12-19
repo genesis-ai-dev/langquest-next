@@ -1,4 +1,4 @@
-import { classifyTransferFailure } from '@langquest-next/sync';
+import { transferFailureCode } from '@langquest-next/sync';
 import type { NearbyStudyLinks } from '@langquest-next/sync/nearby';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths, type Directory } from 'expo-file-system';
@@ -315,7 +315,7 @@ async function recheck(): Promise<void> {
         if (refusedBy(e)) {
           dropGiven(dir, url, urls);
           changed = true;
-        } else noteExpected('study files: a teammate\'s, fetched again', e, classifyTransferFailure(e));
+        } else noteExpected('study files: a teammate\'s, fetched again', e, transferFailureCode(e));
         try { if (staged.exists) staged.delete(); } catch { /* next launch */ }
       } finally {
         clearTimeout(timer);

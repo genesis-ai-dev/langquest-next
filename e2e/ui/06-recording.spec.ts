@@ -348,7 +348,7 @@ async function keptPage(browser: Browser): Promise<Page> {
 }
 test.afterAll(async () => { await kept?.context.close(); kept = null; });
 
-/** The passage record's path step rows, as one line each ("1. Record. Version 1 · 0:11"). */
+/** The passage record's path step rows, as one line each ("1. Record. Version 1 · Published just now · asked Rita Reviewer"). */
 async function pathRows(page: Page): Promise<string[]> {
   return page.getByRole('button', { name: /^\d+\. / }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
 }
@@ -405,8 +405,8 @@ test('REC-012 After Done, the record says who was asked, and they find it on My 
   const w = world();
   const page = await keptPage(browser);
   const rows = await pathRows(page);
-  expect(rows.join('\n')).toMatch(/Version 1 · \d+:\d\d/);
-  expect(rows.join('\n')).toMatch(/Published just now · asked /);
+  // Done is the button in the recording, not a step: Record says when it was published and who was asked.
+  expect(rows.join('\n')).toMatch(/Record\. Version 1 · (.+ · )?Published just now · asked /);
   // Asked already: the record does not offer asking for the peer check again.
   await expect(primary(page)).not.toHaveText('Ask for the peer check');
   // REV finds P-NEW's Peer check on My Work.
