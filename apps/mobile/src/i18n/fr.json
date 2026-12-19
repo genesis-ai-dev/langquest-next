@@ -9076,7 +9076,7 @@
       "never": "Aucune copie de secours pour l’instant",
       "saved": "Dernière copie : {{ago}}",
       "folder": "Dans un dossier · mise à jour : {{ago}}",
-      "folderGone": "Le dossier de la copie de secours est absent ou plein",
+      "folderGone": "Le dossier de la copie de secours est absent ou plein. Remettez la carte ou la clé USB, ou libérez de la place.",
       "nothing": "Le serveur a tout votre travail"
     },
     "now": {
@@ -9181,10 +9181,10 @@
       "nothing": "Rien à copier : le serveur a tout votre travail.",
       "wrong-password": "Ce n’est pas le mot de passe avec lequel cette copie de secours a été faite.",
       "no-key": "Les copies de secours ne sont pas prêtes dans cette version de LangQuest.",
-      "not-a-backup": "Ce n’est pas une copie de secours de LangQuest.",
+      "not-a-backup": "Ce n’est pas une copie de secours de LangQuest. Choisissez tous les fichiers de la copie de secours, ou le dossier où elle se trouve.",
       "newer": "Cette copie de secours a été faite par un LangQuest plus récent. Mettez à jour l’application, puis réessayez.",
       "unfinished": "Cette copie de secours n’était pas terminée quand elle a été faite. Faites-en une nouvelle.",
-      "damaged": "Cette copie de secours est abîmée et ne peut pas être ouverte.",
+      "damaged": "Cette copie de secours est abîmée et ne peut pas être ouverte. Choisissez-en un autre exemplaire, ou une copie de secours plus ancienne.",
       "someone-else": "Cette copie de secours appartient à quelqu’un d’autre. Seule la personne qui l’a faite peut la restaurer.",
       "no-room": "La carte ou la clé USB est pleine. Libérez de la place, ou choisissez-en une autre.",
       "gone": "Le dossier est introuvable. Remettez la carte ou la clé USB, ou choisissez un autre dossier.",
