@@ -137,8 +137,10 @@ tags:
     id: "header-close"
 # The passage opens at its top again, with the card under the fold. Only seen,
 # not tapped, so not centred: a card near the end cannot reach the middle
-# (JRN-006, LAN-335).
+# (JRN-006, LAN-335). Back, the card says only its number and name, with its
+# lock: no order word since the path shows its order by number (decision
+# 2026-12-18, LAN-550), and no "moved past".
 - scrollUntilVisible:
-    element: "\\d+\\. Consultant check, next"
+    element: "\\d+\\. Consultant check"
     direction: DOWN
     timeout: 20000
