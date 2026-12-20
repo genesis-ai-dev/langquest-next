@@ -46,11 +46,12 @@ tags:
       # The row that makes it (decision 252): its sheet sets the Back translation aside (LAN-274).
       # A team card can sit at the page's foot, under the down arrow, where a
       # tap on its middle scrolls the page instead (MoreBelow.tsx): bring it up first.
+      # Its card says only its number and name while nothing happens with it (decision of 2026-12-18).
       - scrollUntilVisible:
-          element: "Record .* back translation, .*"
+          element: "\\d+\\. Record .* back translation.*"
           direction: DOWN
           centerElement: true
-      - tapOn: "Record .* back translation, .*"
+      - tapOn: "\\d+\\. Record .* back translation.*"
       # The Back translation's own Set aside is the sheet's second.
       - tapOn:
           text: "Set aside"
