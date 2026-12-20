@@ -148,7 +148,7 @@ describe('tutorial intake', () => {
     expect(going).toMatchObject({ films: 3, failed: 3 });
   });
 
-  it('names the step and the network\'s code of a failed request, not only TypeError (LAN-544)', async () => {
+  it('names the step, the language and the network\'s code of a failed request, not only TypeError (LAN-544)', async () => {
     // Node's fetch throws a bare TypeError for a lost connection: on a refused one, and on a body cut short. The run kept
     // only "TypeError", so nobody could say whether GitHub's release or the Worker failed, or how.
     const server = createServer((_req, res) => {
@@ -174,13 +174,13 @@ describe('tutorial intake', () => {
         download: async () => new Uint8Array(await (await fetch(cut)).arrayBuffer())
       }, fresh());
       // es: the film's body is cut short. fr: its manifest's connection is refused, so fr is not counted.
-      expect(report).toMatchObject({ languages: 1, films: 1, brought: 0, failed: 2, firstError: 'download:TypeError:UND_ERR_SOCKET' });
+      expect(report).toMatchObject({ languages: 1, films: 1, brought: 0, failed: 2, firstError: 'download:es:TypeError:UND_ERR_SOCKET' });
       const manifestOnly = await takeInFilms({ ...w.deps, manifest: async (language) => {
         if (language !== 'fr') return null;
         await fetch(`http://127.0.0.1:${closed}/manifest-${language}.json`);
         return null;
       } }, fresh());
-      expect(manifestOnly).toMatchObject({ languages: 0, failed: 1, firstError: 'manifest:fetch_failed:ECONNREFUSED' });
+      expect(manifestOnly).toMatchObject({ languages: 0, failed: 1, firstError: 'manifest:fr:fetch_failed:ECONNREFUSED' });
     } finally {
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
