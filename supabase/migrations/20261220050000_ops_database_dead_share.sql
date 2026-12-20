@@ -1,10 +1,20 @@
--- The ops dashboard's Database page counted a table's rows from the planner's
--- estimate (pg_class.reltuples), which stays at its old value for a table
--- that was emptied and never analyzed. v2_import.files held 215 dead rows and
--- no live row, but the estimate said 1.27 million, so the dead-rows line
--- fired for an empty table (LAN-572). Rows now are the live and dead rows the
--- statistics count, the same numbers the dead share divides. The rest of
--- diag.ops_database is as in 20261026160000_ops_database_who.sql.
+-- The ops dashboard's dead share of a table divided its dead rows by the live
+-- and dead rows the statistics count. Those counts start again from zero when
+-- the database restarts without a clean stop, while the table keeps its rows:
+-- after the restart of 2026-12-19, v2_import.files held 1.27 million rows,
+-- but the statistics counted 600 live rows (those inserted since) against
+-- 5 318 dead ones (updates since), so the page said "90% dead rows" for a
+-- table that was 0.4% dead (LAN-572). Autovacuum, which reads its own
+-- estimate of the rows, rightly did nothing.
+--
+-- The live rows are now the larger of the statistics' count and the planner's
+-- estimate (pg_class.reltuples, from the last vacuum, analyze or index build)
+-- less the rows deleted since the counts began. While the counts run
+-- unbroken, the first is never smaller, so nothing changes; after a restart,
+-- the second keeps the rows the table still holds. A table that was emptied
+-- by a delete still shows all its dead rows: its deletes are taken off the
+-- estimate. The rest of diag.ops_database is as in
+-- 20261026160000_ops_database_who.sql.
 
 create or replace function diag.ops_database() returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -41,8 +51,10 @@ language sql stable security definer set search_path = '' as $$
     'tables', coalesce((select jsonb_agg(jsonb_build_object('name', x.name, 'bytes', x.bytes, 'rows', x.rows, 'deadRatio', x.dead)
         order by x.bytes desc, x.name)
       from (select t.schemaname || '.' || t.relname as name, pg_total_relation_size(t.relid) as bytes,
-                   (t.n_live_tup + t.n_dead_tup)::bigint as rows,
-                   case when t.n_live_tup + t.n_dead_tup > 0 then round(t.n_dead_tup::numeric / (t.n_live_tup + t.n_dead_tup), 4) end as dead
+                   greatest(c.reltuples, 0)::bigint as rows,
+                   case when t.n_dead_tup > 0 then round(t.n_dead_tup::numeric
+                     / (greatest(t.n_live_tup, c.reltuples::bigint - t.n_tup_del, 0) + t.n_dead_tup), 4)
+                   when t.n_live_tup > 0 then 0 end as dead
             from pg_catalog.pg_stat_user_tables t join pg_catalog.pg_class c on c.oid = t.relid
             order by pg_total_relation_size(t.relid) desc, 1 limit 10) x), '[]'::jsonb),
     'indexes', coalesce((select jsonb_agg(jsonb_build_object('name', x.name, 'table', x.tbl, 'bytes', x.bytes)
