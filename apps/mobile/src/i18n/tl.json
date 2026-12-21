@@ -8690,15 +8690,24 @@
   "backup": {
     "title": "Backup",
     "help": "Kopya ng gawa sa teleponong ito na hindi pa nakakarating sa server, nakakandado sa iyong password. Itago ito sa card o flash drive, malayo sa telepono.",
-    "intro": "Kung mawala o makuha ang teleponong ito bago makarating sa server ang gawa mo, ibinabalik ito ng backup. Nasa loob lang nito ang wala pa sa server, nakakandado sa iyong password. Itago ito sa memory card o flash drive, hiwalay sa telepono.",
+    "intro": "Ibinabalik ng backup ang gawa na hindi pa nakakarating sa server. Nakakandado ito sa iyong password.",
     "save": "Mag-save ng backup",
+    "saveFor": "Para kung mawala, manakaw o masira ang telepono. I-save ito sa memory card o flash drive, saka itago iyon nang malayo sa telepono.",
     "saveHelp": "Pumili ng folder sa memory card o flash drive, at isusulat doon ng telepono ang backup file.",
+    "where": "Susunod, itatanong ng telepono kung saan ito ilalagay. I-tap ang tatlong guhit sa itaas, piliin ang memory card o flash drive, saka gumawa roon ng bagong folder.",
     "restore": "Ibalik mula sa backup",
     "restoreHelp": "Ibinabalik ang gawa sa backup na na-save mo, sa teleponong ito o sa bago. Hindi kailangan ng internet.",
-    "folder": "Kusang mag-update ang backup",
     "folderHand": "Panatilihing napapanahon ang isang backup",
-    "folderSub": "Ina-update ito ng telepono pagkatapos ng bawat sesyon ng trabaho",
     "folderSubHand": "I-update ito dito kapag nakasaksak ang flash drive. Hindi kailangan ng password.",
+    "card": {
+      "label": "Magtago ng kopya sa memory card ng teleponong ito",
+      "sub": "Ito ang maliit na card sa loob ng telepono, madalas katabi ng SIM card. Hindi ito card o flash drive na isinasaksak sa telepono kung saan ikinakabit ang charger. Kusang nag-a-update ang kopya. Nakakatulong ito kung masira o ma-reset ang telepono, pero hindi kung mawala o makuha ang telepono.",
+      "onSub": "Kusa itong nag-a-update habang nasa loob ng telepono ang card.",
+      "goesSaved": "Kung mawala o makuha ang telepono, kasama nitong mawawala ang kopyang ito. Huling backup na ikaw mismo ang nag-save: {{ago}}.",
+      "goesNever": "Kung mawala o makuha ang telepono, kasama nitong mawawala ang kopyang ito. Mag-save din ng backup, at itago ito nang malayo sa telepono.",
+      "where": "Susunod, itatanong ng telepono kung saan ito ilalagay. I-tap ang tatlong guhit sa itaas, piliin ang SD card, saka gumawa roon ng bagong folder.",
+      "notCard": "Wala sa memory card ang folder na iyan. I-tap ang tatlong guhit sa itaas at piliin ang SD card. Kung wala ito roon, gamitin na lang ang Mag-save ng backup."
+    },
     "update": "I-update ang backup",
     "updateHelp": "Piliin ang folder ng backup sa flash drive. Ang bago lang ang isinusulat, at walang hinihinging password.",
     "doneHelp": "Isinasara ito at bumabalik sa Pag-sync at offline.",
@@ -8707,6 +8716,8 @@
       "saved": "Huling na-save: {{ago}}",
       "folder": "Nasa folder · na-update: {{ago}}",
       "folderGone": "Wala o puno na ang folder ng backup",
+      "card": "Nasa memory card · na-update: {{ago}}",
+      "cardGone": "Natanggal o puno na ang memory card",
       "nothing": "Nasa server na ang lahat ng gawa mo"
     },
     "now": {
@@ -8753,7 +8764,9 @@
       "done": "Na-save",
       "doneLine": "Laman nito ang {{holds}}.",
       "parts_one": "Isang file ito.",
-      "parts_other": "{{count, number}} file ito. Panatilihin silang magkakasama."
+      "parts_other": "{{count, number}} file ito. Panatilihin silang magkakasama.",
+      "apart": "Tanggalin ang card o flash drive at itago ito nang malayo sa telepono.",
+      "onPhone": "Nasa telepono mismo ang backup na ito, kaya mawawala ito kapag nawala ang telepono. Mag-save ng isa pa sa memory card o flash drive."
     },
     "restoring": {
       "pick": "Piliin ang backup",

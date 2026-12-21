@@ -32,6 +32,7 @@ import { releasesSection } from './sources/releases';
 import { timelineSection } from './sources/timeline';
 import { issueLineSection } from './sources/issueLine';
 import { ISSUE, issueFlowSection } from './sources/issueFlow';
+import { claudePlanLineSection, planLineDays } from './sources/claudePlanLine';
 import { adoptionSection } from './sources/adoption';
 import { pipelineSection } from './sources/pipeline';
 import { capacitySection, storageSection } from './sources/storage';
@@ -340,6 +341,11 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
   if (section === 'timeline') return json(await memo('timeline', fresh, () => settle('timeline', () => timelineSection(env), 25_000), keep));
   // Every step of each user issue, for the User issues page's timeline (sources/issueLine.ts): read when the timeline opens.
   if (section === 'issueline') return json(await memo('issueline', fresh, () => settle('issueline', () => issueLineSection(env)), keep));
+  // The Frontier Claude plan's readings over a time, for the top line's "Claude plan" window on every page (sources/claudePlanLine.ts).
+  if (section === 'planline') {
+    const days = planLineDays(url.searchParams.get('days'));
+    return json(await memo('planline:' + days, fresh, () => settle('planline', () => claudePlanLineSection(env, days)), keep));
+  }
   // One issue's flow through the agents, with each Claude session's tokens, for the lanes on its card (sources/issueFlow.ts): read when the lanes open.
   if (section === 'flow') {
     const issue = url.searchParams.get('issue') ?? '';

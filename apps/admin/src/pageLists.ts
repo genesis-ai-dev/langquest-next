@@ -453,6 +453,8 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   'data-fold',
   // The Overview's own row and its user issues row (pageOverview.ts): read the parts again, ask Claude to try again. A long table's rest (page.ts table).
   'data-reread', 'data-again-issues', 'data-more-rows', 'data-ptab',
+  // The range and Close of the Claude plan window in the top line (pagePlanLine.ts): outside every part.
+  'data-pldays', 'data-plclose',
   // Remove on an address that gets copies of reports by email (pageOpsRender.ts forwarding).
   'data-fwd-remove',
   // The User issues page's timeline (pageIssueLine.ts): Cards or Timeline, the zoom, and the window's close.

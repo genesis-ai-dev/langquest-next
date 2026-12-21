@@ -16,6 +16,7 @@ import { HOLD_LOGIC, HOLD_SCRIPT } from './pageHold';
 import { MINE_HTML } from './pageMine';
 import { ASK_HTML } from './pageAsk';
 import { SYSMAP_HTML } from './pageSysMap';
+import { PLAN_HTML } from './pagePlanLine';
 import { SESSION_LOGIC } from './pageSession';
 import { RLINE_HTML } from './pageReleaseLine';
 import { CSS_PARTS, SCRIPT_PARTS } from './pageParts';
@@ -47,6 +48,7 @@ ${SHELL_HTML}
   <span class="tools"><button id="expand-all" type="button" hidden>Expand all</button><button id="collapse-all" type="button" hidden>Collapse all</button></span>
   ${ASK_HTML}
   ${MINE_HTML}
+  ${PLAN_HTML}
   <button id="refresh" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS.refresh}</svg>Refresh <small id="checked"></small></button>
   <button id="signout" type="button" hidden>Sign out</button>
 </header>
@@ -200,7 +202,7 @@ async function api(path) {
 }
 
 function showSignIn(message) {
-  $('board').hidden = true; $('refresh').hidden = true; $('signout').hidden = true; $('mfa').hidden = true; $('mine').hidden = true; $('mine-panel').hidden = true; $('ask-top').hidden = true; $('ask-panel').hidden = true;
+  $('board').hidden = true; $('refresh').hidden = true; $('signout').hidden = true; $('mfa').hidden = true; $('mine').hidden = true; $('mine-panel').hidden = true; $('ask-top').hidden = true; $('ask-panel').hidden = true; $('plan').hidden = true;
   $('signin').hidden = false; say(message || '', message ? 'red' : '');
 }
 
@@ -441,6 +443,8 @@ function show(id, s) {
   results[id] = withoutResolved(RAW[id]);
   s = results[id];
   if (id === 'videos' && s && s.state === 'ok') VIDEOS = s.data;
+  // The top line's Claude plan button says how much of the week is used (pagePlanLine.ts).
+  if (id === 'claudeplan') planNow(s);
   if (SENDS.size) pruneSends();
   // The Claude plan at its limit: one line on every page, and the buttons Claude would lose are off (pageLimit.ts).
   if (id === 'claudeplan') drawLimit();
@@ -711,7 +715,7 @@ async function start() {
   // server checks the sign-in. Every call checks it again, so the reads start now too: a refused
   // sign-in hides the page and asks for it (api), and nothing waits for one answer before the rest.
   $('signin').hidden = true; $('mfa').hidden = true; say('');
-  $('board').hidden = false; $('refresh').hidden = false; $('signout').hidden = false; $('mine').hidden = false; $('ask-top').hidden = false; $('expand-all').hidden = false; $('collapse-all').hidden = false;
+  $('board').hidden = false; $('refresh').hidden = false; $('signout').hidden = false; $('mine').hidden = false; $('ask-top').hidden = false; $('plan').hidden = false; $('expand-all').hidden = false; $('collapse-all').hidden = false;
   if (!$('grid').children.length) layout();
   route();
   const me = api('/ops/api/me').catch(() => null);
