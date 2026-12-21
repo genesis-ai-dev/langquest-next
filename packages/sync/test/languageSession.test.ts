@@ -248,6 +248,12 @@ describe('LanguageSession: one language kept and moved (decisions.md 104)', () =
     await listed('[]');
     expect(await meta('files-waiting:org1/luke')).toBe('0');
     expect(uploaded).toEqual([named]);
+    // In reach all along, the session's own list has not changed since, and is still written over the restore's.
+    await store.setMeta('files-unsent:org1/luke', JSON.stringify([[stray, 'm4a']]));
+    await store.setMeta('files-waiting:org1/luke', '1');
+    await session.restored();
+    await listed('[]');
+    expect(await meta('files-waiting:org1/luke')).toBe('0');
     session.close();
   });
 
