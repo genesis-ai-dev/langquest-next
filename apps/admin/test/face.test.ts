@@ -82,7 +82,9 @@ describe('the face of a card', () => {
 
   it('says what to do from what is true now: a conflict stops the merge, whatever Claude wrote (LAN-295)', () => {
     const conflict = logic.issueTodo({ way: { tab: 'you' }, pr: PR({ conflict: true }), fix: FIX, notes: [], issue: 'LAN-295', canMerge: false });
-    expect(conflict).toBe('Pull request 1152 has a conflict with main. Fix the conflict, or tell Claude to write the fix again.');
+    expect(conflict).toBe('Pull request 1152 no longer fits the newest code. Tell Claude to write the fix again, in the box below.');
+    // LAN-562: an admin does not edit code. The line asks only for the step the admin can take, in plain words.
+    expect(conflict).not.toMatch(/conflict|\bmain\b|Fix the/);
     expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], issue: 'LAN-295', canMerge: true })).toBe('Tap Merge pull request 1152, or read it first.');
     expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [{ state: 'waiting' }], issue: 'LAN-295' })).toBe('Nothing. Claude works on your message now.');
     expect(logic.issueTodo({ way: { tab: 'claude' }, pr: PR({ draft: false }), fix: FIX, notes: [] })).toBe('Nothing. Pull request 1152 merges by itself when its checks pass.');
@@ -125,7 +127,7 @@ describe('the face of a card', () => {
     const html = draw.userIssuesHtml({ issues: [LAN_295], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, notes: { 'LAN-295': NOTES }, fixes: { 'LAN-295': FIX } });
     const face = html.slice(html.indexOf('<dl class="three face">'), html.indexOf('</dl>', html.indexOf('<dl class="three face">')) + 5);
     expect(face.match(/<dt>[^<]+<\/dt>/g)).toEqual(['<dt>What you see</dt>', '<dt>Why</dt>', '<dt>Fix</dt>', '<dt>So far</dt>', '<dt>What to do</dt>']);
-    expect(face).toContain('Pull request 1152 has a conflict with main.');
+    expect(face).toContain('Pull request 1152 no longer fits the newest code.');
     // The words of the face, its labels left out: within the limit.
     expect(words(face.replace(/<dt>[^<]+<\/dt>/g, ''))).toBeLessThanOrEqual(logic.FACE_LIMITS.face);
     // No Merge button on a pull request with a conflict: it cannot merge.
