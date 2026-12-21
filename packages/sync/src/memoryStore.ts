@@ -264,6 +264,14 @@ export class MemoryStore implements EventStore {
     return [...use.values()];
   }
 
+  async unsentStreams(): Promise<{ orgId: string; streamId: string }[]> {
+    const seen = new Map<string, { orgId: string; streamId: string }>();
+    for (const l of this.events.values()) {
+      if (l.status !== 'confirmed') seen.set(`${l.event.orgId}/${l.event.streamId}`, { orgId: l.event.orgId, streamId: l.event.streamId });
+    }
+    return [...seen.values()].sort((a, b) => (`${a.orgId}/${a.streamId}` < `${b.orgId}/${b.streamId}` ? -1 : 1));
+  }
+
   async pendingStreamsBy(actorId: string): Promise<{ orgId: string; streamId: string }[]> {
     const seen = new Map<string, { orgId: string; streamId: string }>();
     for (const l of this.events.values()) {

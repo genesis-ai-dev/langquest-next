@@ -144,6 +144,16 @@ describe('stretching a secret', () => {
     }
     expect(pauses).toBe(2);
   });
+
+  it('tells a bar every round as it goes, at each pause and at the end', async () => {
+    const salt = random(16);
+    for (const c of [1, 2_000, 4_100, 10_000]) {
+      const told: number[] = [];
+      await pbkdf2Sha256('river stones 9', salt, c, async () => {}, (rounds) => { told.push(rounds); });
+      expect(told.reduce((a, b) => a + b, 0)).toBe(c);
+      expect(told.every((n) => n >= 0)).toBe(true);
+    }
+  });
 });
 
 describe('wrong guesses', () => {

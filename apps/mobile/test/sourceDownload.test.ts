@@ -727,6 +727,36 @@ describe("the pass says what each kept passage's reference audio is", () => {
     expect(coming()).toBe(false);
   });
 
+  // LAN-558: once a session the pass asks the Worker whether a Bible Brain fileset with chapters on the phone may still
+  // be kept. A "no" deletes them, and none come again that session: so a "no" that is not true costs the translator
+  // the saved audio, which is why the Worker believes a refusal of Bible Brain an hour, not a day.
+  it('Bible Brain: when the Worker says a fileset may no longer be kept, its saved chapters are deleted and none come again', async () => {
+    const web: SourceDoc = {
+      ...sourceDoc, name: 'World English Bible', abbreviation: 'WEB', books: [],
+      provider: { kind: 'biblebrain', bibleId: 'ENGWEB', text: { OT: 'ENGWEBO_ET' }, audio: { OT: 'ENGWEBO2DA' } } as never
+    };
+    fake.docs.set(H('1'), web);
+    fake.held.set(H('1'), web);
+    const units = ['item/GEN.1.1-1.5', 'item/GEN.2.1-2.5', 'item/GEN.3.1-3.5'];
+    const store = fakeStore();
+    const kept = { ...language(store), blobs: { store, scope: new Set<string>(), keptUnits: new Set(units) } };
+    let mayKeep = true;
+    const asked: number[] = [];
+    fake.bibleBrain = { audio: async (_fileset: string, _book: string, chapter: number) => { asked.push(chapter); return { url: `https://cdn/${chapter}`, offline: mayKeep }; } };
+    for (const c of [1, 2, 3]) fake.served.set(`https://cdn/${c}`, `chapter ${c}`);
+    expect(await (await offline()).pass(kept as never, org as never, session as never)).toBe('done');
+    expect(Object.values(index()).map((e) => e.fileset)).toEqual(['ENGWEBO2DA', 'ENGWEBO2DA', 'ENGWEBO2DA']);
+
+    // The next session the Worker says the fileset may only be streamed.
+    mayKeep = false;
+    asked.length = 0;
+    await (await offline()).pass(kept as never, org as never, session as never);
+    expect(store.removed).toHaveLength(3);
+    expect(index()).toEqual({});
+    // Asked once, with a chapter here, and no chapter is asked for or downloaded again.
+    expect(asked).toEqual([1]);
+  });
+
   it('a phone that opens offline knows at once what was last worked out, and what of it is here', async () => {
     serveAll();
     const { store } = await run();

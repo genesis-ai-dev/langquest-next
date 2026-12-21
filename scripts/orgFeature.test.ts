@@ -11,11 +11,11 @@ describe('npm run org-feature (docs/nearby-sync-plan.md 5.10)', () => {
   });
 
   it('takes nearby and nearby_join, and says plainly that nearby covers sharing while open (2026-11-30)', () => {
-    expect(Object.keys(FEATURES)).toEqual(['nearby', 'nearby_join']);
+    expect(Object.keys(FEATURES)).toEqual(['nearby', 'nearby_join', 'backup']);
     expect(featureOf('nearby')).toBe('nearby');
     expect(featureOf('nearby_join')).toBe('nearby_join');
     expect(() => featureOf('nearby_open')).toThrow(/Sharing while LangQuest is open is part of nearby now/);
-    for (const bad of [undefined, '', 'toString', 'nearby\'; drop table x; --', 'NEARBY']) expect(() => featureOf(bad)).toThrow(/Name the feature: nearby, nearby_join\./);
+    for (const bad of [undefined, '', 'toString', 'nearby\'; drop table x; --', 'NEARBY']) expect(() => featureOf(bad)).toThrow(/Name the feature: nearby, nearby_join, backup\./);
   });
 
   it('says what each answer means, and refuses what the database refused', () => {
@@ -24,6 +24,10 @@ describe('npm run org-feature (docs/nearby-sync-plan.md 5.10)', () => {
     expect(answerText('grant', 'nearby_join', 'granted')).toMatch(/only while nearby is on/);
     expect(answerText('revoke', 'nearby', 'revoked')).toMatch(/nearby_join goes with it/);
     expect(answerText('revoke', 'nearby_join', 'revoked')).toMatch(/nearby sharing itself stays on/);
+    // Backups (docs/backups.md): their own words, and nothing about certificates.
+    expect(featureOf('backup')).toBe('backup');
+    expect(answerText('grant', 'backup', 'granted')).toMatch(/only its author can deliver it/);
+    expect(answerText('revoke', 'backup', 'revoked')).toMatch(/still restore on their owner's phone/);
     expect(() => answerText('grant', 'nearby', 'no_org')).toThrow('No organization has that id.');
     expect(() => answerText('grant', 'nearby_open', 'one_feature')).toThrow(/part of nearby now/);
     expect(() => answerText('revoke', 'nearby', 'not_granted')).toThrow(/does not have that feature on/);

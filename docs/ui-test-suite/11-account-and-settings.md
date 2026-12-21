@@ -1398,7 +1398,7 @@ Expected:
   Work, no Inbox), and every header has an eye ("Global Viewer" beside it
   on a wide window). A passage, such as P-NEW, offers no Edit or Record.
   One waiting on a check, such as P-SUBMITTED, offers no review action: its
-  "Then the team" rows open no sheet, there is no report flag, and
+  the team's check rows on the path open no sheet, there is no report flag, and
   "Something else?" has only "What helps here" and keeping it offline. The
   eye opens Global Viewer: ORG under "Viewing now", and
   the search for another organization below it.

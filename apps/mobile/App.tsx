@@ -41,6 +41,8 @@ import { useFirstContact } from './src/nearby/useFirstContact';
 import type { FirstContactView } from './src/session/firstContactModel';
 import { noteAuthEvent } from './src/diagnostics/authDiag';
 import { nearbyAfterAuthEvent } from './src/nearby/nearbySignOut';
+import { backupAfterSignOut } from './src/backup/backupSignOut';
+import { useBackupUpkeep } from './src/backup/useBackupUpkeep';
 import { watchRenewals } from './src/server/renewalWatch';
 import { watchStoppedRequests } from './src/server/stoppedRequests';
 import { C } from './src/ui/theme';
@@ -139,6 +141,8 @@ export default function App() {
       noteAuthEvent(event, authNow.current, s);
       // At any sign-out, chosen or forced by the server, nearby leaves no discovery key in the clear and no nearbyPeers (5.12).
       void nearbyAfterAuthEvent(event, authNow.current);
+      // And no backup password or folder key stays for them (decisions.md 168 as amended, docs/backups.md).
+      if (event === 'SIGNED_OUT' && authNow.current) void backupAfterSignOut(authNow.current.user.id);
       setAuth((now) => afterAuthEvent(now, event, s));
       // In by a password, a code or an invite: an older lock of theirs here is not theirs to come back to (decisions.md 168).
       if (event === 'SIGNED_IN' && s) void signedInHere(s.user.id);
@@ -207,6 +211,9 @@ function Shell(props: Who) {
   const invite = useHeldInvite(props.serverSession ? props.actorId : null, openOrganization);
   // A local person's first contact, here for the same reason: the session it adopts must not remount what is open (14.1, 6).
   const firstContact = useFirstContact({ serverAs: props.serverSession ? props.actorId : null });
+  // Backups' upkeep, for whoever is signed in, whatever is open: the organizations with backups on, a password
+  // waiting for the account, and Android's kept folder (docs/backups.md). Here, not in the shell, so no folder ring grows.
+  useBackupUpkeep({ actorId: props.actorId, signedIn: props.signedIn });
   // Just signed in on a new install: nothing chosen here, so the server is asked which organizations are theirs.
   if (!decided) return <Waiting label={t('shell.openingOrganization')} />;
   return <Workspace key={`${orgId}:${selectionRevision}`} {...props} orgId={orgId} noOrganizations={noOrganizations} openOrganization={openOrganization} invite={invite}

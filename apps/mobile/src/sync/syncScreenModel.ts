@@ -16,7 +16,7 @@ export type StripLink = 'live' | 'checking' | 'offline' | 'refused';
 type FoldTone = 'amber' | 'red' | null;
 
 /** The folds a person can open. */
-export type SyncFold = 'refused' | 'uploads' | 'ready';
+export type SyncFold = 'refused' | 'uploads' | 'ready' | 'backup';
 
 /**
  * The strip's link for the screen's standing: a solid line while live, dashed while the live
@@ -143,7 +143,7 @@ export function refusedRows(rejected: readonly { eventId: string; code: RejectCo
  */
 export function foldsOpenAtFirst(asked: unknown): Set<SyncFold> {
   const open = new Set<SyncFold>(['refused']);
-  if (asked === 'uploads' || asked === 'ready') open.add(asked);
+  if (asked === 'uploads' || asked === 'ready' || asked === 'backup') open.add(asked);
   return open;
 }
 

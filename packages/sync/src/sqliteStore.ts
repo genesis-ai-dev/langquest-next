@@ -9,6 +9,7 @@ import type { EventStore, KeptKind, KeptRecord, LocalEvent, NearbyAttestRow, Nea
  */
 export interface SqlDriver {
   run(sql: string, params?: unknown[]): Promise<void>;
+  /** Sees every `run` and `transaction` that had resolved when it was called, whatever other reads are open: the store reads back what it has just written. */
   all<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]>;
   /**
    * Run `fn` inside one transaction, on a driver bound to that transaction.
@@ -512,6 +513,13 @@ where e.org_id=? and e.stream_id=? and e.status='nearby' group by 1`,
       [orgId, streamId]
     );
     return Number(rows[0]?.n ?? 0);
+  }
+
+  async unsentStreams(): Promise<{ orgId: string; streamId: string }[]> {
+    const rows = await this.db.all<{ org_id: string; stream_id: string }>(
+      `select distinct org_id, stream_id from events where status in ('pending', 'nearby', 'rejected') order by org_id, stream_id`
+    );
+    return rows.map((r) => ({ orgId: r.org_id, streamId: r.stream_id }));
   }
 
   async pendingStreamsBy(actorId: string): Promise<{ orgId: string; streamId: string }[]> {

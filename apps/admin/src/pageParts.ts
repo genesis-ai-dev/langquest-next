@@ -20,7 +20,7 @@ import { SYSMAP_CSS, SYSMAP_LOGIC, SYSMAP_SCRIPT } from './pageSysMap';
 import { FIX_CSS, FIX_LOGIC, FIX_SCRIPT } from './pageFixes';
 import { RESOLVE_CSS, RESOLVE_LOGIC, RESOLVE_SCRIPT } from './pageResolve';
 import { ISSUE_CSS, ISSUE_LOGIC, ISSUE_SCRIPT } from './pageIssues';
-import { REPORT_CSS, REPORT_LOGIC, REPORT_SCRIPT } from './pageReports';
+import { REPORT_CSS, REPORT_LOGIC, REPORT_MARKS_SCRIPT, REPORT_SCRIPT } from './pageReports';
 import { RESEARCH_CSS, RESEARCH_LOGIC, RESEARCH_SCRIPT } from './pageResearch';
 import { ROADMAP_CSS, ROADMAP_LOGIC, ROADMAP_SCRIPT } from './pageRoadmap';
 import { RESEARCH_TEAM } from './researchTeam';
@@ -31,6 +31,7 @@ import { SEND_CSS, SEND_LOGIC, SEND_SCRIPT } from './pageSends';
 import { STEPS_CSS } from './pageSteps';
 import { LIVE_CSS } from './pageLive';
 import { ASK_CSS, ASK_LOGIC, ASK_SCRIPT } from './pageAsk';
+import { LIMIT_CSS, LIMIT_LOGIC, LIMIT_SCRIPT } from './pageLimit';
 import { MINE_CSS, MINE_LOGIC, MINE_SCRIPT } from './pageMine';
 import { SUMMARY_CSS, SUMMARY_LOGIC, SUMMARY_SCRIPT } from './pageSummary';
 import { BLOCKS_CSS, BLOCKS_LOGIC, BLOCKS_SCRIPT, WIDTH_CSS } from './pageBlocks';
@@ -41,6 +42,7 @@ import { RLINE_SCRIPT } from './pageReleaseLineDraw';
 import { RLERR_CSS, RLERR_SCRIPT } from './pageReleaseLineErr';
 import { IL_CSS, IL_LOGIC, IL_SCRIPT } from './pageIssueLine';
 import { FLOW_CSS, FLOW_LOGIC, FLOW_SCRIPT } from './pageFlow';
+import { PLAN_CSS, PL_LOGIC, PL_SCRIPT } from './pagePlanLine';
 import { LN_CSS, LN_LOGIC, LN_SCRIPT } from './pageLine';
 import { RSL_CSS, RSL_LOGIC, RSL_SCRIPT } from './pageLineResearch';
 import { VL_CSS, VL_LOGIC, VL_SCRIPT } from './pageLineVideos';
@@ -55,7 +57,7 @@ export const CSS_PARTS: readonly string[] = [
   SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS,
   CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
   SEND_CSS, STEPS_CSS, LIVE_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
-  LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS
+  LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, LIMIT_CSS, PLAN_CSS
 ];
 
 /** A comment line in the script that says what the parts under it are. */
@@ -93,7 +95,7 @@ export const SCRIPT_PARTS: readonly string[] = [
   heading('the line "After the merge" on a card: what the after-merge check found (pageMergeChecks.ts)'),
   MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT,
   heading('the cards of the User issues page and of a tutorial video\'s questions (pageIssues.ts)'),
-  ISSUE_LOGIC, ISSUE_SCRIPT, REPORT_LOGIC, REPORT_SCRIPT,
+  ISSUE_LOGIC, ISSUE_SCRIPT, REPORT_LOGIC, REPORT_MARKS_SCRIPT, REPORT_SCRIPT,
   heading('the User issues page\'s timeline, and an issue\'s card over it (pageIssueLine.ts)'),
   IL_LOGIC, IL_SCRIPT,
   heading('the agents\' lanes on a user issue\'s card, with each step\'s tokens (pageFlow.ts)'),
@@ -109,8 +111,11 @@ export const SCRIPT_PARTS: readonly string[] = [
   CARD_LOGIC, CARD_SCRIPT,
   heading('Ask Claude on every card and page (pageAsk.ts)'),
   ASK_LOGIC, ASK_SCRIPT,
+  LIMIT_LOGIC, LIMIT_SCRIPT,
   heading('Claude\'s replies in the corner, and a claim on each issue (pageMine.ts)'),
   MINE_LOGIC, MINE_SCRIPT,
+  heading('the Frontier Claude plan over time, from the top line of every page (pagePlanLine.ts)'),
+  PL_LOGIC, PL_SCRIPT,
   heading('each section\'s page: its verdict, numbers with their usual range, lines, and All the details (pageSummary.ts)'),
   SUMMARY_LOGIC, SUMMARY_SCRIPT,
   heading('the blocks of their own some pages show in their summary (pageBlocks.ts)'),
