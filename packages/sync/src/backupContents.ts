@@ -4,7 +4,7 @@ import { filesNamedBy, parseBatchManifest, utf8Encode } from '@langquest-next/co
 import { AUDIO, FILE, type AudioRow } from './keptLanguage';
 import { FILES_WAITING } from './languageSession';
 import type { EventStore, LocalEvent, NearbyBatchRow } from './types';
-import { readUnsentFiles, UNSENT_FILES } from './unsentFiles';
+import { UNSENT_FILES } from './unsentFiles';
 
 /**
  * What a backup holds (docs/backups.md): only what the server lacks. Every pending, nearby or
@@ -34,25 +34,38 @@ function streamOf(tail: string): { orgId: string; streamId: string } | null {
   return cut > 0 && cut < tail.length - 1 ? { orgId: tail.slice(0, cut), streamId: tail.slice(cut + 1) } : null;
 }
 
+/** A language's list as its session wrote it (`unsentFilesText`); null for text this build cannot read. */
+function readUnsentFiles(text: string): { hash: string; format: string }[] | null {
+  try {
+    const rows = JSON.parse(text) as unknown;
+    if (!Array.isArray(rows)) return null;
+    return rows.flatMap((r) => (Array.isArray(r) && isHash(r[0]) && typeof r[1] === 'string' ? [{ hash: r[0], format: r[1] }] : []));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The recordings on this phone still to upload, in every language of these organizations, open or
  * not. A change goes up before its recording does, so a recording can be the server's to miss with
  * no unsent row naming it: a backup made from the rows alone left it out, and a kept folder's next
  * update removed it. Each language's session keeps the list (unsentFiles.ts); for one last open in
- * a build that kept only the count, it is worked out from the phone's tables. `have`: the files on
+ * a build that kept only the count, or a list that does not read, it is worked out from the phone's tables. `have`: the files on
  * this phone.
  */
 export async function unsentFilesHere(store: EventStore, orgIds: ReadonlySet<string>, have: ReadonlySet<string>): Promise<BackupNamedFile[]> {
   const out: BackupNamedFile[] = [];
-  const lists = await store.metaUnder(UNSENT_FILES);
-  for (const [tail, text] of lists) {
+  const listed = new Set<string>();
+  for (const [tail, text] of await store.metaUnder(UNSENT_FILES)) {
     const at = streamOf(tail);
-    if (!at || !orgIds.has(at.orgId)) continue;
-    for (const f of readUnsentFiles(text) ?? []) if (have.has(f.hash)) out.push({ ...f, ...at });
+    const files = readUnsentFiles(text);
+    if (files) listed.add(tail);
+    if (!at || !files || !orgIds.has(at.orgId)) continue;
+    for (const f of files) if (have.has(f.hash)) out.push({ ...f, ...at });
   }
   for (const [tail, count] of await store.metaUnder(FILES_WAITING)) {
     const at = streamOf(tail);
-    if (lists.has(tail) || !at || !orgIds.has(at.orgId) || !(Number(count) > 0)) continue;
+    if (listed.has(tail) || !at || !orgIds.has(at.orgId) || !(Number(count) > 0)) continue;
     out.push(...(await unlistedFilesOf(store, at, have)));
   }
   return out;

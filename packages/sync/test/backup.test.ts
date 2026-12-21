@@ -150,6 +150,9 @@ describe.each(STORES)('backups on the %s store', (_name, make) => {
       { hash: open, format: 'm4a', orgId: ORG, streamId: 'luke' },
       { hash: closed, format: 'wav', orgId: ORG, streamId: 'mark' }
     ]);
+    // A list that does not read (a later build's) is worked out from the log too, not taken for none.
+    await store.setMeta('files-unsent:org1/mark', '{"v":2}');
+    expect((await backupContentsOf(store, new Set([ORG]), new Set([open, closed, sent, other]))).files).toEqual(files);
   });
 
   it('restores onto a new phone: my rows to push, Sam\'s as nearby rows with their batch, refused rows still refused, and the same fold', async () => {
