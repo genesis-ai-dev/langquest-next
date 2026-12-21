@@ -37,7 +37,7 @@ export function onCards(hear: () => void): () => void {
 }
 
 /** A session ended: what it left waiting. */
-export function cardsSessionEnded(r: Pick<SessionReportLike, 'peer' | 'workDone'> & { files: { waiting?: { mine: number; theirs: number; tap: TapNeed } } }, at = Date.now()): void {
+export function cardsSessionEnded(r: Pick<SessionReportLike, 'peer' | 'workDone'> & { files: { waiting?: { mine: number; theirs: number; tap: TapNeed; wifi?: true } } }, at = Date.now()): void {
   set({ ...now, state: cardsAfterEnded(now.state, r, at) });
 }
 

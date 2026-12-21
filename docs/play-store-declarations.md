@@ -662,7 +662,7 @@ sends the same events and recordings a sync sends, to our own Worker and
 storage over HTTPS, deleted within 7 days; the record of the upload (who
 uploaded it and counts of whose work it delivered) goes after the same 7
 days, and within minutes of its uploader deleting their account (from
-2026-12-19, LAN-563; the privacy policy says so). That keeps "Data is
+2026-12-21, LAN-563; the privacy policy says so). That keeps "Data is
 deleted" and the account deletion answers true, so no Play Console answer
 changes. A backup is sealed with
 AES-256-GCM under a random key, wrapped for our server with X25519MLKEM768 and
@@ -705,7 +705,8 @@ Apple's side of it is in `docs/app-store-declarations.md`, "Encryption".
 Backups (2026-12-18, `docs/backups.md`) add a seal for a file the person saves:
 AES-256-GCM (expo-crypto, Android's own `javax.crypto` and Apple's CryptoKit),
 its key wrapped with X25519MLKEM768 and with scrypt over the person's password
-(`@noble/curves`, `@noble/post-quantum`, `@noble/hashes`), the same kind of
+(`@noble/curves`, `@noble/post-quantum`, `@noble/hashes`, scrypt's mixing in the
+app's own code since 2026-12-21), the same kind of
 published standard algorithms protecting the team's own data, so the
 classification above covers them too.
 

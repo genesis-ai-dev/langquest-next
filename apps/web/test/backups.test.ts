@@ -295,7 +295,8 @@ describe('the parts and the end of an upload', () => {
 
     const done = await answer(call(`/api/backups/${upload.id}/complete`, 'POST'));
     expect(done).toMatchObject({ status: 202, body: { upload: { status: 'queued' }, job: 'started' } });
-    expect(s.objects.get(backupKey('ana', upload.backupId, 1))).toEqual(file);
+    // Buffer.compare, not toEqual: on these 50 MB toEqual takes 5 to 30 seconds, and the test ran out of time in CI.
+    expect(Buffer.compare(s.objects.get(backupKey('ana', upload.backupId, 1))!, file)).toBe(0);
     expect(s.starts).toHaveLength(1);
     // No more parts once queued; completing again starts the job again, in case it had not.
     expect((await answer(putPart(upload.id, 2, file.subarray(PART_BYTES)))).status).toBe(409);

@@ -123,6 +123,7 @@
       "recordings": "要与{{name}}共享的录音：{{n}}",
       "recordingsHere": "它们需要更快的连接。趁{{name}}在你身边时，点“共享录音”。",
       "recordingsThere": "它们需要更快的连接。请{{name}}在自己的手机上点“共享录音”。",
+      "recordingsWifi": "它们需要更快的连接。请确认两部手机都已打开 Wi-Fi，即使没有可连接的网络也要打开，然后在两部手机上都点“共享录音”。",
       "recordingsSettings": "它们需要更快的连接，这需要“本地网络”。请在 iPhone 的设置中为 LangQuest 允许它。",
       "shareRecordings": "共享录音",
       "shareRecordingsHelp": "与这位队友全速共享，直到你们都是最新：屏幕保持常亮，录音双向传送。它会自行停止。",

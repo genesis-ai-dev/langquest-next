@@ -710,12 +710,14 @@ export class NearbyRoom {
       // brought no file from it this run (2026-11-30, 2026-12-01).
       const wanted = key !== null ? wantedOf(key) : [];
       const wantedHeld = wanted.length > 0 && this.fruitless.get(tag) !== wantPrint(wanted);
+      // One a tapped share is for, not met in it yet: the recordings that waited left the two finished (2026-12-21).
+      const shareDue = key !== null && !this.dueSpent.has(tag) && this.opt.callFor?.(key) === true;
       inRange.push({
         tag, key, summary, position: position >= 0 ? position : null,
         finished: this.refused.get(tag) ?? (record ? { mine: record.mine, theirs: record.theirs } : null),
         ...this.opt.facts.swap(key), echoed, older: scan > 0, listed: this.opt.facts.listed(key), dueAnyway, ...(docsAgain ? { docsAgain } : {}), ...(filesChanged ? { filesChanged } : {}), ...(recent ? { recent } : {}),
         ...(asked ? { asked } : {}), ...(unitsUnknown ? { unitsUnknown } : {}), ...(cutAgain ? { cutAgain } : {}), ...(wantedHeld ? { wantedHeld } : {}),
-        ...(stale ? { stale } : {}), ...(this.calls(h) ? { called: true } : {}),
+        ...(stale ? { stale } : {}), ...(this.calls(h) ? { called: true } : {}), ...(shareDue ? { shareDue } : {}),
         // Once a run, and never again to a phone the door refused; not on an advert from before the last session.
         greet: !stale && greetDue !== null && !this.dueSpent.has(tag) && !this.refused.has(tag) && greetDue(key),
         ...this.connectsFirstTo(h)

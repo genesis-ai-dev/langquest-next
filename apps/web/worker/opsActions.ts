@@ -12,6 +12,7 @@ import { fileSuggestion } from './fileSuggestion';
 import { startRun, type RunStart, type RunWorkflow } from './startRun';
 import { CARD, PAGE, QUESTION_MAX } from '../../../server/cardQuestions';
 import { parseRoadmapAction, type RoadmapAction } from './roadmapActions';
+import { actOnReport, parseReportAction, type ReportAction, type ReportForIssue, type ReportMark, type ReportSource } from './reportActions';
 
 /**
  * The few things the ops dashboard may do (docs/ops-dashboard-plan.md
@@ -26,7 +27,8 @@ import { parseRoadmapAction, type RoadmapAction } from './roadmapActions';
  * mark a line resolved until its problem comes back, or show it again
  * (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md),
  * mark an account's quiet installs not an issue, claim or release a Linear issue, mark Claude's
- * replies seen (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md), and make or change
+ * replies seen (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md), mark a report or a contact email
+ * or turn it into a Linear issue (reportActions.ts), and make or change
  * an item of the public roadmap or answer a suggestion sent there (docs/roadmap.md). The dashboard's own Worker holds no writer's key; it
  * calls this entrypoint over a service binding with the person's own token,
  * and this Worker checks that token itself (a live session, a Global Viewer
@@ -79,6 +81,11 @@ type Action =
   | { kind: 'line-show'; lines: string[] }
   /** An account's quiet installs marked not an issue, or counted again. */
   | { kind: 'quiet-account'; profile: string; ok: boolean }
+  /**
+   * An address added to the list that gets a copy of each report and contact email by email, or taken off it
+   * (forwardReports.ts, docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md).
+   */
+  | { kind: 'forward-address'; email: string; add: boolean }
   /** A language's tutorial videos filmed each night, or paused (decision 2026-11-21, filming languages switch). */
   | { kind: 'tutorial-filming'; language: string; on: boolean }
   /**
@@ -101,7 +108,9 @@ type Action =
    */
   | { kind: 'issue-info'; issues: string[] }
   /** The public roadmap: an item made or changed, or a suggestion answered (roadmapActions.ts, docs/roadmap.md). */
-  | RoadmapAction;
+  | RoadmapAction
+  /** A report or an email on the User reports page marked, or turned into a Linear issue (reportActions.ts). */
+  | ReportAction;
 
 /** A line as the page showed it when the admin tapped Resolved (migration 20261124013000_ops_line_resolves.sql). */
 interface ResolvedLine {
@@ -159,6 +168,8 @@ interface ActionDeps {
   replyDone(id: string, done: 'posted' | 'none' | 'open', by: string): Promise<string>;
   /** An account's quiet installs marked not an issue or counted again, by this staff member: `marked`, `unmarked`, or `not_found` (`ops_quiet_account_mark`). */
   markQuietAccount(profile: string, ok: boolean, by: string): Promise<string>;
+  /** An address added to the copies' list or taken off it, by this staff member: `added`, `removed`, `exists`, `missing`, `invalid` or `full` (`ops_forward_address`). */
+  forwardAddress(email: string, add: boolean, by: string): Promise<string>;
   /** Closes an issue in Linear (server/linear.ts close): the status's name, or null where Linear is not set up. */
   closeIssue(issue: string, as: 'completed' | 'canceled'): Promise<string | null>;
   /** These issues' states in Linear (server/linear.ts states), or null where Linear is not set up. */
@@ -181,6 +192,14 @@ interface ActionDeps {
   saveRoadmapItem(item: Extract<RoadmapAction, { kind: 'roadmap-item' }>, by: string): Promise<string | null>;
   /** A roadmap suggestion answered by this person (`ops_roadmap_suggestion_decide`): the item's id, `hidden`, or `not_found`. */
   decideRoadmapSuggestion(id: string, decision: 'new' | 'add' | 'hide', item: string | null, by: string): Promise<string>;
+  /** A report or an email marked by this staff member (`ops_report_mark`): `marked`, or `not_found`. */
+  markReport(source: ReportSource, id: string, mark: ReportMark, by: string): Promise<string>;
+  /** A report or an email as its Linear issue may say it (`ops_report_for_issue`), or null when there is none. */
+  reportForIssue(source: ReportSource, id: string): Promise<ReportForIssue | null>;
+  /** A new Linear issue (server/linear.ts create): its id and address, or null where Linear is not set up. */
+  createIssue(title: string, description: string): Promise<{ identifier: string; url: string } | null>;
+  /** The item's new issue kept as the watch keeps one it filed (`ops_report_filed`): `filed`, `has_issue` or `not_found`. */
+  reportFiled(source: ReportSource, id: string, issue: string, url: string, title: string): Promise<string>;
   now(): number;
 }
 
@@ -240,6 +259,7 @@ export function parseAction(input: unknown): Action | null {
   if (typeof input !== 'object' || input === null) return null;
   const kind = (input as { kind?: unknown }).kind;
   if (kind === 'roadmap-item' || kind === 'roadmap-suggestion') return parseRoadmapAction(input);
+  if (kind === 'report-mark' || kind === 'report-issue') return parseReportAction(input);
   const a = input as { kind?: unknown; id?: unknown; status?: unknown; key?: unknown; profile?: unknown; ok?: unknown; askFirst?: unknown };
   if (a.kind === 'feedback' && typeof a.id === 'string' && UUID.test(a.id) && (a.status === 'new' || a.status === 'seen' || a.status === 'done')) {
     return { kind: 'feedback', id: a.id, status: a.status };
@@ -247,6 +267,11 @@ export function parseAction(input: unknown): Action | null {
   if (a.kind === 'run' && typeof a.key === 'string' && isJobKey(a.key)) return { kind: 'run', key: a.key };
   if (a.kind === 'quiet-account' && typeof a.profile === 'string' && UUID.test(a.profile) && typeof a.ok === 'boolean') {
     return { kind: 'quiet-account', profile: a.profile.toLowerCase(), ok: a.ok };
+  }
+  const fa = input as { email?: unknown; add?: unknown };
+  if (a.kind === 'forward-address' && typeof fa.email === 'string' && fa.email.length <= 254
+    && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(fa.email.trim()) && typeof fa.add === 'boolean') {
+    return { kind: 'forward-address', email: fa.email.trim().toLowerCase(), add: fa.add };
   }
   const d = (input as { decision?: unknown }).decision;
   if (a.kind === 'verification' && typeof a.id === 'string' && UUID.test(a.id) && (d === 'grant' || d === 'decline')) return { kind: 'verification', id: a.id, decision: d };
@@ -340,9 +365,9 @@ export function parseAction(input: unknown): Action | null {
  * list to this one.
  */
 export const ACTION_NAMES = [
-  'agent_lesson_remove', 'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'issue_claim', 'issue_close',
+  'agent_lesson_remove', 'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'forward_add', 'forward_remove', 'issue_claim', 'issue_close',
   'issue_info', 'issue_release', 'issue_states', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
-  'reply_none', 'reply_open', 'reply_posted', 'roadmap_item', 'roadmap_suggestion', 'run_job', 'suggestion_accepted',
+  'reply_none', 'reply_open', 'reply_posted', 'report_archived', 'report_in_progress', 'report_issue', 'report_open', 'report_resolved', 'roadmap_item', 'roadmap_suggestion', 'run_job', 'suggestion_accepted',
   'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_note', 'tutorials_publish', 'user_issue_note',
   'verification_decline', 'verification_grant', 'youtube_connect', 'youtube_start'
 ] as const;
@@ -372,6 +397,8 @@ function nameOf(action: Action): { name: ActionName; target: string } {
     case 'line-show': return { name: 'line_shown', target: action.lines[0]!.slice(0, 100) };
     case 'tutorial-filming': return { name: action.on ? 'filming_on' : 'filming_off', target: action.language };
     case 'quiet-account': return { name: action.ok ? 'quiet_ok' : 'quiet_ok_undo', target: action.profile };
+    // Not the address: Claude's read-only logins read ops.actions.
+    case 'forward-address': return { name: action.add ? 'forward_add' : 'forward_remove', target: 'forward list' };
     case 'issue-claim': return { name: action.claim ? 'issue_claim' : 'issue_release', target: action.issue };
     case 'replies-seen': return { name: 'replies_seen', target: 'replies' };
     case 'issue-close': return { name: 'issue_close', target: action.issue };
@@ -380,6 +407,8 @@ function nameOf(action: Action): { name: ActionName; target: string } {
     case 'issue-info': return { name: 'issue_info', target: `${action.issues.length} issues` };
     case 'roadmap-item': return { name: 'roadmap_item', target: action.id ?? 'new item' };
     case 'roadmap-suggestion': return { name: 'roadmap_suggestion', target: action.id };
+    case 'report-mark': return { name: `report_${action.mark}`, target: `${action.source}:${action.id}` };
+    case 'report-issue': return { name: 'report_issue', target: `${action.source}:${action.id}` };
     default: return { name: NAMES[action.kind], target: 'youtube' };
   }
 }
@@ -398,6 +427,7 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
     return { ok: false, status: 403, error: 'Only Global Viewers on a session verified with their authenticator may act here.' };
   }
   try {
+    if (action.kind === 'report-mark' || action.kind === 'report-issue') return await actOnReport(deps, who.profileId, action, name, target);
     if (action.kind === 'roadmap-item') {
       const id = await deps.saveRoadmapItem(action, who.profileId);
       await deps.record({ profileId: who.profileId, action: name, target, result: id ? 'ok' : 'refused', detail: id ? `${action.id ? 'saved' : 'made'}:${action.state}` : 'not_found' });
@@ -427,6 +457,16 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
       await deps.record({ profileId: who.profileId, action: name, target, result: done ? 'ok' : 'refused', ...(done ? {} : { detail: answer }) });
       return done ? { ok: true, result: answer } : answer === 'not_found' ? { ok: false, status: 404, error: 'No request has that id.' }
         : { ok: false, status: 400, error: 'That request is not waiting for staff.' };
+    }
+    if (action.kind === 'forward-address') {
+      const answer = await deps.forwardAddress(action.email, action.add, who.profileId);
+      const done = answer === (action.add ? 'added' : 'removed');
+      await deps.record({ profileId: who.profileId, action: name, target, result: done ? 'ok' : 'refused', ...(done ? {} : { detail: answer }) });
+      return done ? { ok: true, result: answer }
+        : answer === 'exists' ? { ok: false, status: 400, error: 'That address is on the list already.' }
+          : answer === 'missing' ? { ok: false, status: 404, error: 'That address is not on the list.' }
+            : answer === 'full' ? { ok: false, status: 400, error: 'The list has 20 addresses. Take one off first.' }
+              : { ok: false, status: 400, error: 'Not an address that can get copies. A contact mailbox cannot: its copies would make more copies.' };
     }
     if (action.kind === 'quiet-account') {
       const answer = await deps.markQuietAccount(action.profile, action.ok, who.profileId);
@@ -742,6 +782,27 @@ function actionDeps(env: Env): ActionDeps {
     setFilming: async (language, on, by) => {
       const { data, error } = await db().rpc('ops_tutorial_filming_set', { p_language: language, p_on: on, p_by: by });
       if (error) throw new Error(`ops_tutorial_filming_set: ${error.message}`);
+      return String(data);
+    },
+    markReport: async (source, id, mark, by) => {
+      const { data, error } = await db().rpc('ops_report_mark', { p_source: source, p_item: id, p_mark: mark, p_by: by });
+      if (error) throw new Error(`ops_report_mark: ${error.message}`);
+      return String(data);
+    },
+    reportForIssue: async (source, id) => {
+      const { data, error } = await db().rpc('ops_report_for_issue', { p_source: source, p_item: id });
+      if (error) throw new Error(`ops_report_for_issue: ${error.message}`);
+      return (data as ReportForIssue | null) ?? null;
+    },
+    createIssue: async (title, description) => env.LINEAR_API_KEY ? await linearIssues((input, init) => fetch(input, init), env.LINEAR_API_KEY).create(title, description) : null,
+    reportFiled: async (source, id, issue, url, title) => {
+      const { data, error } = await db().rpc('ops_report_filed', { p_source: source, p_item: id, p_issue: issue, p_url: url, p_title: title });
+      if (error) throw new Error(`ops_report_filed: ${error.message}`);
+      return String(data);
+    },
+    forwardAddress: async (email, add, by) => {
+      const { data, error } = await db().rpc('ops_forward_address', { p_email: email, p_add: add, p_by: by });
+      if (error) throw new Error(`ops_forward_address: ${error.message}`);
       return String(data);
     },
     markQuietAccount: async (profile, ok, by) => {
