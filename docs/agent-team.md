@@ -451,9 +451,12 @@ flowchart LR
    before the next, also when the run's job failed and wrote no plan. A try
    an admin's instruction started does not count. After `PLAN_TRIES` (3)
    tries the timer stops (`next_at` is `infinity`): only a new fact starts
-   the next try, one at a time: the failure comes back (the order's `back`),
-   a merge check finds that a merge did not fix it ("still" or "not"), or an
-   admin sends an instruction. The card says "Claude stopped after 3 tries",
+   the next try, one at a time: a merge check finds that a merge did not
+   fix it ("still" or "not"), or an admin sends an instruction. A failure
+   that comes back is no new fact: it counts as one of the 3 tries
+   (`ops.user_issue_tries.backs`), and it hands over no issue whose plan
+   stopped (2026-12-21: LAN-517's job failed every 12 hours and went to the
+   fix team 9 times). The card says "Claude stopped after 3 tries",
    what Claude found and what it needs (docs/decisions/2026-12-17-prove-once-before-the-merge.md).
    A record with a fix, a decision or no plan removes the plan.
 8. A manager whose run ended before it wrote `fix.json` gave no verdict.
@@ -489,7 +492,17 @@ another kind (`sent`;
 `docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`).
 After those, an open issue whose failure came back goes before every other
 issue (`back`), once for each time the watch keeps its logs after the fix
-team last had the issue ("The logs of the moment" below).
+team last had the issue ("The logs of the moment" below), at most 3 times in
+a row and never once its plan stopped: only an admin's instruction or a
+merge that did not fix it starts it again
+(`docs/decisions/2026-12-17-prove-once-before-the-merge.md`, amended
+2026-12-21).
+
+While more than `FIX_PULLS_MAX` (10) of the team's pull requests
+(`user-issue/lan-N`) are open, no new fix starts from the order but what a
+person sent (`sent`); the admins' instructions and the pull requests handed
+back to get into main go on (`orderWhilePullsWait()`,
+`docs/decisions/2026-12-21-no-new-fix-while-ten-fixes-wait.md`).
 Inside each part the order is Linear's priority (Urgent, High, Medium or none, Low), then
 the most people of one of its kinds in 7 days, then how many kinds point to
 it, then how many places the research found with the same mistake, then
@@ -836,6 +849,19 @@ docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
   own token (`CLAUDE_CODE_OAUTH_TOKEN`), as before the team.
   `.github/workflows/claude-plan.yml` reads, with it, how much of the
   account's week is used, each hour, for the ops dashboard's Overview.
+  **While its plan is full the team waits**
+  (`docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md`):
+  the job `plan` of the watch asks the plan at each run
+  (`node scripts/claude-plan.mjs gate`), and while it is full no issue and
+  no instruction goes to the fix jobs, no pull request goes back to the fix
+  team or becomes a draft, the strategist is not asked and the research does
+  not run. Nothing is taken, so no try is counted, and the first run after
+  the plan starts again takes what waits. The watch's own token has the same
+  gate before "Claude looks": while its plan is full no kind is judged, and
+  the kinds come back at the next run. A manager's session that the plan
+  refused before it used any tool is not a try of the issue: its card says
+  "Claude could not start, because its plan is used up", and the issue comes
+  back in 15 minutes with the same try number.
 - `RELEASE_APP_ID` (variable) and `RELEASE_APP_PRIVATE_KEY` (secret):
   LangQuest's GitHub App, which the tutorial videos' fixes already use. It
   opens the pull request so that its checks start, and turns on its merge.

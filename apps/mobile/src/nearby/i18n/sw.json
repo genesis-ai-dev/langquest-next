@@ -123,6 +123,7 @@
       "recordings": "Rekodi za kushiriki na {{name}}: {{n}}",
       "recordingsHere": "Zinahitaji muunganisho wa kasi zaidi. Gusa Shiriki rekodi {{name}} akiwa karibu nawe.",
       "recordingsThere": "Zinahitaji muunganisho wa kasi zaidi. Mwombe {{name}} aguse Shiriki rekodi kwenye simu yake.",
+      "recordingsWifi": "Zinahitaji muunganisho wa kasi zaidi. Hakikisha Wi-Fi imewashwa kwenye simu zote mbili, hata kama hakuna mtandao wa kuunganisha, kisha gusa Shiriki rekodi kwenye zote mbili.",
       "recordingsSettings": "Zinahitaji muunganisho wa kasi zaidi, unaohitaji Mtandao wa Karibu (Local Network). Uruhusu kwa LangQuest kwenye mipangilio ya iPhone.",
       "shareRecordings": "Shiriki rekodi",
       "shareRecordingsHelp": "Hushiriki kwa kasi kamili na mwenzako huyu hadi mtakaposasishwa: skrini hubaki ikiwaka na rekodi hupita pande zote mbili. Husimama yenyewe.",

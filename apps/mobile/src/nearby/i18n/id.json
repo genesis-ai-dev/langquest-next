@@ -123,6 +123,7 @@
       "recordings": "Rekaman untuk dibagikan dengan {{name}}: {{n}}",
       "recordingsHere": "Rekaman ini memerlukan sambungan yang lebih cepat. Ketuk Bagikan rekaman selagi {{name}} berada di dekat Anda.",
       "recordingsThere": "Rekaman ini memerlukan sambungan yang lebih cepat. Minta {{name}} mengetuk Bagikan rekaman di ponselnya.",
+      "recordingsWifi": "Rekaman ini memerlukan sambungan yang lebih cepat. Pastikan Wi-Fi menyala di kedua ponsel, meskipun tidak ada jaringan untuk disambungkan, lalu ketuk Bagikan rekaman di keduanya.",
       "recordingsSettings": "Rekaman ini memerlukan sambungan yang lebih cepat, yang memerlukan Jaringan Lokal. Izinkan untuk LangQuest di pengaturan iPhone.",
       "shareRecordings": "Bagikan rekaman",
       "shareRecordingsHelp": "Berbagi dengan kecepatan penuh dengan rekan tim ini sampai Anda sudah terbaru: layar tetap menyala dan rekaman berpindah ke dua arah. Berhenti sendiri.",

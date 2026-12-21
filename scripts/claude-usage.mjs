@@ -20,7 +20,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { readingOf } from './claude-plan.mjs';
+import { fullOf, readingOf } from './claude-plan.mjs';
 
 export const TITLE = 'Claude usage';
 export const REPO = 'genesis-ai-dev/langquest-next';
@@ -118,6 +118,18 @@ export function planOf(messages) {
   const last = readingOf(lines.slice(-1));
   if (!first && !last) return null;
   return { weekFrom: first?.week?.used ?? null, weekTo: last?.week?.used ?? null, fiveHourFrom: first?.fiveHour?.used ?? null, fiveHourTo: last?.fiveHour?.used ?? null };
+}
+
+/**
+ * Pure: whether the plan refused a session before it did any work: no tool call in its messages, and a plan event
+ * that says a window is full. { until } (fullOf) or null. Such a session is not a try: what it took waits for the
+ * plan (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md).
+ */
+export function refusedOf(messages, now = Date.now()) {
+  const list = (Array.isArray(messages) ? messages : []).filter(isObj);
+  if (!list.length) return null;
+  if (list.some((m) => m.type === 'assistant' && Array.isArray(m.message?.content) && m.message.content.some((c) => c?.type === 'tool_use'))) return null;
+  return fullOf(readingOf(list.map((m) => JSON.stringify(m)), new Date(now)), now);
 }
 
 /** Pure: the record one annotation holds. Names and numbers only. */

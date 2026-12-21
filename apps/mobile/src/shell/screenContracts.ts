@@ -72,7 +72,7 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   invite_member: { emits:['v1.ReviewTeamDefined','v1.ReviewTeamKindSet'],rpcs:['issue_invite_v3','issue_invite_v4'],reads:['org.roles'] },
   members_list: { rpcs:['decide_join_request_v2'],reads:['org.members','join_requests','profiles'] },
   // A new role at the same scope is another MemberAdded (one role per scope).
-  edit_member: { emits:['v1.MemberAdded','v1.MemberRemoved'],rpcs:['decide_join_request_v2','can_help_sign_in','issue_sign_in_code'] },
+  edit_member: { emits:['v1.MemberAdded','v1.MemberRemoved'],rpcs:['decide_join_request_v2','can_help_sign_in','sign_in_name_for','issue_sign_in_code'] },
   role_editor: { emits:['v1.RoleDefined'],reads:['org.roles'] },
   roles_home: { reads:['org.roles'] },
   // Adds the language to the organization's stream, then gives its own

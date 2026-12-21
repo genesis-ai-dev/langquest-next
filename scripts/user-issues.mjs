@@ -63,14 +63,15 @@ import { LINEAR_DAYS, linearClient } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
 import { keptLogs, saveLogs } from './user-issues-logs.mjs';
 import { askStrategist, needsPlan, planSummary } from './user-issues-plan.mjs';
-import { branchComment, cardInLinear, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
+import { messagesOf, refusedOf } from './claude-usage.mjs';
+import { branchComment, cardInLinear, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
 export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, openState, prioritiesToSend, redact, statesToSend, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
 export { LINEAR_DAYS, linearClient, statusFor } from './user-issues-linear.mjs';
 export { API, AUDIENCE, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, phoneFacts, PHONES_PER_KIND, privateOf, quotedBySomeone, withEvidence } from './user-issues-evidence.mjs';
 export { askOf, BUILD_LINE, buildReads, kindLogs, LOGS_BATCH, LOGS_DAY, LOGS_KINDS, LOGS_MINUTES, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs } from './user-issues-logs.mjs';
-export { branchComment, cardInLinear, cardOf, cardText, checkFix, checkResults, CHOICES, choicesOf, dropMergeClaims, dueToTake, FIX_LIMITS, FIX_MAX, FIX_REFUSED, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, ISSUE_OF_BRANCH, lessonOf, LINEAR_CHANGES, linearChanges, noFixComment, noteAnswer, noteIdsOf, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, PRIORITY_NAMES, READ_CELL, READ_ROWS, refusedWhy, repairOf, repairsOf, retryComment, researchToTake, untriedToTake, updateComment, WATCH_SCRIPTS, whyInOrder } from './user-issues-fix.mjs';
+export { branchComment, cardInLinear, cardOf, cardText, checkFix, checkResults, CHOICES, choicesOf, dropMergeClaims, dueToTake, FIX_LIMITS, FIX_MAX, FIX_REFUSED, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, ISSUE_OF_BRANCH, lessonOf, LINEAR_CHANGES, linearChanges, noFixComment, noteAnswer, noteIdsOf, notesToTake, notMerging, OPEN_AGAIN, orderToTake, orderWhilePullsWait, fixPullsWaiting, FIX_PULLS_MAX, PICTURE_SPEC, planReads, planRecord, PRIORITY_NAMES, READ_CELL, READ_ROWS, refusedWhy, repairOf, repairsOf, retryComment, researchToTake, untriedToTake, updateComment, WATCH_SCRIPTS, whyInOrder } from './user-issues-fix.mjs';
 
 export { oldPathsOf, pathsOf };
 
@@ -82,6 +83,26 @@ async function captureLogs(dir) {
   const got = await saveLogs(dir, watch);
   writeFileSync(path, JSON.stringify(got.watch, null, 2));
   output({ logs: got.saved, back: got.watch.logsBack ?? 0 });
+}
+
+/**
+ * How many of the fix team's pull requests are open (fixPullsWaiting), read with the job's own read-only token.
+ * 0 when GitHub cannot say: a failed read never stops the fix team.
+ */
+async function fixPullsOpen() {
+  try {
+    let pulls = [];
+    for (let page = 1; page <= 5; page += 1) {
+      const got = await githubAs('GET', `/pulls?state=open&per_page=100&page=${page}`);
+      if (got.status !== 200 || !Array.isArray(got.json)) throw new Error(`GitHub answered ${got.status}`);
+      pulls = pulls.concat(got.json);
+      if (got.json.length < 100) break;
+    }
+    return fixPullsWaiting(pulls);
+  } catch (e) {
+    console.log(`::warning::could not count the fix pull requests that wait (${e instanceof Error ? e.message : e}); new fixes start as before`);
+    return 0;
+  }
 }
 
 function linearKey() {
@@ -156,10 +177,14 @@ async function file(dir) {
   const watch = readJson(join(dir, 'watch.json'));
   const linear = readJson(join(dir, 'linear.json'));
   const path = join(dir, 'decisions.json');
-  if (watch.look.length && !existsSync(path)) throw new Error('Claude wrote no decisions.json; the kinds come back next run.');
-  const plan = checkDecisions(watch.look.length ? readJson(path) : {}, watch, linear);
+  // While the watch's Claude plan is full, Claude judged nothing (the workflow's gate, scripts/claude-plan.mjs):
+  // every kind comes back next run, and the rest of the filing goes on.
+  const lookHeld = process.env.LOOK_HELD === 'true' && !existsSync(path);
+  if (lookHeld && watch.look.length) console.log(`the watch's Claude plan is full: ${watch.look.length} kinds wait for it and come back next run`);
+  if (watch.look.length && !lookHeld && !existsSync(path)) throw new Error('Claude wrote no decisions.json; the kinds come back next run.');
+  const plan = checkDecisions(watch.look.length && !lookHeld ? readJson(path) : {}, watch, linear);
   for (const d of plan.dropped) console.log(`::warning::decisions.json ${d}`);
-  if (plan.undecided.length) console.log(`::warning::${plan.undecided.length} kinds got no verdict and come back next run`);
+  if (plan.undecided.length && !lookHeld) console.log(`::warning::${plan.undecided.length} kinds got no verdict and come back next run`);
 
   const api = linearClient(linearKey());
   const run = runUrl(process.env);
@@ -281,9 +306,14 @@ async function file(dir) {
   // Which issues the fix jobs get: the instructions, then the order (docs/agent-team.md "Which issue Claude takes first").
   // In mode off the team writes no fix and reads no instruction (scripts/agent-team.mjs MODES).
   // Without its own Claude token (AGENT_TEAM_CLAUDE_TOKEN, docs/agent-team.md) the team does nothing, as when off.
+  // While the team's Claude plan is full (the workflow's gate, scripts/claude-plan.mjs) it takes nothing either: no
+  // instruction and no issue is handed to a fix job, so none is used up and no try is counted
+  // (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md).
   const noToken = process.env.HAS_TEAM_TOKEN !== 'true';
-  const off = modeHere() === 'off' || noToken;
-  if (off) console.log(noToken ? 'the agent team has no AGENT_TEAM_CLAUDE_TOKEN: no fix is written, and instructions wait' : 'the agent team is off: no fix is written');
+  const planFull = process.env.CLAUDE_PLAN_FULL === 'true';
+  const off = modeHere() === 'off' || noToken || planFull;
+  if (off) console.log(noToken ? 'the agent team has no AGENT_TEAM_CLAUDE_TOKEN: no fix is written, and instructions wait'
+    : modeHere() === 'off' ? 'the agent team is off: no fix is written' : 'the agent team\'s Claude plan is full: no fix is written, and the instructions and the issues wait for it');
   // An admin's instruction on a closed issue opens it again in Linear first: the person wants work on it
   // (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
   for (const id of closedWithNotes(watch, opened)) {
@@ -332,6 +362,12 @@ async function file(dir) {
       return null;
     });
   }
+  // While more than FIX_PULLS_MAX of the team's fixes wait for a developer, no new fix starts but what a person sent:
+  // the instructions above and the pull requests `follow` hands back go on (Caleb Koster, 2026-12-21).
+  const waitingPulls = off ? 0 : await fixPullsOpen();
+  const pullsFull = waitingPulls > FIX_PULLS_MAX;
+  if (pullsFull) console.log(`${waitingPulls} fix pull requests wait for a developer (more than ${FIX_PULLS_MAX}): no new fix starts but what a person sent`);
+  if (order) order = orderWhilePullsWait(order, waitingPulls);
   let handed = [];
   if (order) {
     const got = orderToTake(order, noted.fixes);
@@ -341,7 +377,7 @@ async function file(dir) {
       const o = order.find((x) => x.issue === id);
       console.log(`${id}: number ${order.indexOf(o) + 1} of ${order.length} in the order (${o.from}): ${whyInOrder(o)}`);
     }
-  } else if (!off) {
+  } else if (!off && !pullsFull) {
     // Before the order's migration is there, or when it could not be read: as before, the new issues first,
     // then the instructions, the plans whose time came, the research's and the issues never tried, each the oldest first.
     const start = fixes.slice(0, FIX_MAX);
@@ -626,6 +662,12 @@ function fixPatch(dir) {
   const path = join(dir, 'fix.json');
   const small = existsSync(path) && readFileSync(path).length < 100_000;
   const raw = small ? (() => { try { return readJson(path); } catch { return null; } })() : null;
+  // The Claude plan refused the manager before it did any work (it filled after the watch's gate): not a try. The
+  // job `open` leaves the instruction unanswered and the issue's try number as it was, so both come back.
+  if (!isObj(raw) && noStart(process.env.FIX_EXECUTION)) {
+    leaveResult(out, NO_START_NOFIX);
+    return console.log('the Claude plan refused the manager before it did any work: no try is counted, and the issue and its instructions wait for the plan');
+  }
   const fix = checkFix(isObj(raw) ? raw : { noFix: 'Claude wrote no fix.json.', ended: true });
   const leftOut = stageChange(dir);
   let patch = git(['diff', '--cached', '--binary']);
@@ -703,6 +745,30 @@ function fixLost() {
   if (!out) throw new Error('fix-lost needs FIX_OUT');
   mkdirSync(out, { recursive: true });
   if (existsSync(join(out, 'fix.json'))) return console.log('the fix job saved its result; nothing to add');
+  // The step that failed was the manager's own, refused by the Claude plan before it did any work: not a try.
+  if (noStart(process.env.FIX_EXECUTION)) {
+    leaveResult(out, NO_START_NOFIX);
+    return console.log('the Claude plan refused the manager before it did any work: no try is counted, and the issue and its instructions wait for the plan');
+  }
+  const ids = leaveResult(out, LOST_NOFIX);
+  console.log(`the fix job stopped before it saved Claude's change; the job open says so${ids.length ? ` and answers ${plural(ids.length, 'instruction')}` : ''}, and Claude writes the fix again`);
+}
+
+/** Whether the session in this file (the manager's messages) was refused by the Claude plan before it did any work. */
+function noStart(executionPath) {
+  if (!executionPath || !existsSync(executionPath)) return false;
+  try {
+    return refusedOf(messagesOf(readFileSync(executionPath, 'utf8'))) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A fix job's result with no work of Claude's in it, in FIX_OUT: a fix.json with only this reason, the instructions
+ * the job took and the plan, for the job `open`. Returns the instructions' ids.
+ */
+function leaveResult(out, noFix) {
   const notesPath = process.env.FIX_NOTES;
   const notes = notesPath && existsSync(notesPath) ? (() => { try { return readJson(notesPath); } catch { return null; } })() : null;
   const ids = noteIdsOf(notes);
@@ -710,8 +776,8 @@ function fixLost() {
     writeFileSync(join(out, 'notes.json'), JSON.stringify({ ids, changed: false, approved: false, saysMerge: notes?.saysMerge === true, linear: [], go: notes?.go === true, askFirst: notes?.askFirst === true, claimed: notes?.claimed === true }));
   }
   writeFileSync(join(out, 'plan.json'), JSON.stringify(planOf({ model: process.env.FIX_MODEL, effort: process.env.FIX_EFFORT })));
-  writeFileSync(join(out, 'fix.json'), JSON.stringify({ ...checkFix({ ended: true }), ended: false, noFix: LOST_NOFIX }, null, 2));
-  console.log(`the fix job stopped before it saved Claude's change; the job open says so${ids.length ? ` and answers ${plural(ids.length, 'instruction')}` : ''}, and Claude writes the fix again`);
+  writeFileSync(join(out, 'fix.json'), JSON.stringify({ ...checkFix({ ended: true }), ended: false, noFix }, null, 2));
+  return ids;
 }
 
 /** Refuses a patch that changes what a draft fix may not: the paths as git reads them, before it is applied. */
@@ -852,6 +918,16 @@ async function fixOpen(dir, id) {
   const waits = (pr, d = decision) => fixRecord(id, { decision: 'waits', reason: d.reason ?? 'review', why: d.why, pr }, fix, plan, input.vet, shots);
   // Which try this was, from the issue's last plan (fixTryOf), for a fix that goes back to Claude.
   const tryNow = async () => fixTryOf(await call('GET', undefined, `?notes=${id}`).then((n) => n?.plan ?? null).catch(() => null));
+  /**
+   * The Claude plan refused the manager before it did any work (NO_START_NOFIX): the card says so, the issue keeps
+   * its try number and comes back when the watch may hand it out, and an instruction gets no answer, so the next
+   * run takes it again. Nothing is said in Linear: nothing happened to the issue.
+   */
+  const tellNoStart = async () => {
+    const record = fixRecord(id, { decision: 'none', reason: 'app', why: NO_START_SAID }, { ...fix, ended: false, verdict: null }, plan, input.vet, shots);
+    await tell({ record, planFix: { ...fix, ended: false, verdict: 'review', next: noStartAgainOf(await tryNow()) } });
+    console.log(`${id}: the Claude plan refused the run before it did any work; no try is counted${noteIds.length ? `, and ${plural(noteIds.length, 'instruction')} wait` : ''}`);
+  };
   /** The workflow lost this try's work (lostSaid): the card, the instruction's answer and Linear say so, and Claude tries again. */
   const tellLost = async () => {
     const again = lostAgainOf(await tryNow());
@@ -911,6 +987,8 @@ async function fixOpen(dir, id) {
         reason = e instanceof Error ? e.message : String(e);
       }
     }
+    // The Claude plan refused the manager before it did any work: no try, and the instructions stay unanswered.
+    if (fix.noFix === NO_START_NOFIX) return tellNoStart();
     // The fix job stopped before it saved Claude's change (fixLost): not Claude's mistake; Claude writes it again.
     if (fix.noFix === LOST_NOFIX) return tellLost();
     if (reason) {

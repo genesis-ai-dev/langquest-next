@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Text } from '../ui/text';
 import QRCode from 'react-native-qrcode-svg';
 import { t } from '../i18n';
-import { canHelpSignIn, issueSignInCode } from './invites';
+import { canHelpSignIn, helpSignInName, issueSignInCode } from './invites';
 import { APP_URL } from '../web/appUrl';
 import { signInUri } from './inviteCode';
 import { Banner, Card, Group, Ico, PrimaryBtn, Row, Sheet, Toggle } from '../ui/kit';
@@ -21,12 +21,15 @@ import { C, space } from '../ui/theme';
  * server says this session may help this person, at the top of their page so
  * a new invite (a second account) is not the first thing a helper reaches for.
  * It is a row that opens a sheet (UI audit, finding 99): Save stays the page's
- * one filled button, and no live code shows from one stray tap.
+ * one filled button, and no live code shows from one stray tap. The row also says their sign-in
+ * name, which they sign in with when they have set a password (a backup's, or Edit Profile's) and
+ * may never have been shown (decisions.md 59, amended 2026-12-18).
  */
 const HELP_ROW = { flexDirection: 'row', alignItems: 'center', gap: space.md } as const;
 
 export function HelpSignIn(props: { memberId: string; who: string }) {
   const [may, setMay] = useState(false);
+  const [signIn, setSignIn] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [lost, setLost] = useState(false);
   const [key, setKey] = useState<{ code: string; signInName: string; lost: boolean } | null>(null);
@@ -35,6 +38,7 @@ export function HelpSignIn(props: { memberId: string; who: string }) {
   useEffect(() => {
     let active = true;
     void canHelpSignIn(props.memberId).then((ok) => { if (active) setMay(ok); });
+    void helpSignInName(props.memberId).then((name) => { if (active) setSignIn(name); });
     return () => { active = false; };
   }, [props.memberId]);
   if (!may) return null;
@@ -59,7 +63,8 @@ export function HelpSignIn(props: { memberId: string; who: string }) {
         </Card>
       ) : (
         <Group>
-          <Row icon="qr" label={t('org.signIn.row', { name: first })} help={t('org.signIn.rowHelp')} onPress={() => setOpen(true)} last />
+          <Row icon="qr" label={t('org.signIn.row', { name: first })} sub={signIn ? t('org.signIn.name', { name: signIn }) : undefined}
+            help={t('org.signIn.rowHelp')} onPress={() => setOpen(true)} last />
         </Group>
       )}
       <Sheet visible={open} title={t('org.signIn.row', { name: first })} onClose={() => setOpen(false)}

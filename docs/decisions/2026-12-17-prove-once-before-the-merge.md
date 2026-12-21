@@ -70,3 +70,15 @@ counts.
 Reverse if: a fix proven only before its merge turns out broken in
 production more than once a month, or stopped plans leave real problems
 with no new try for more than two weeks.
+
+Amended (2026-12-21, Caleb Koster): a failure that comes back is no new
+fact. LAN-517's batch job failed every 12 hours; each time the order's
+`back` handed the issue to the fix team first, after its plan had stopped at
+3 tries, while its own fix waited for a developer: 9 runs and about 132
+million tokens, with nothing new found. Caleb Koster: "Count a failure that
+comes back as one of the 3 tries". So `back` hands an issue over at most 3
+times in a row (`ops.user_issue_tries.backs`) and never once its plan
+stopped. An admin's instruction and a merge check that finds the failure
+still there are the new facts that start it again
+(migration `20261221214500_back_counts_as_a_try.sql`).
+

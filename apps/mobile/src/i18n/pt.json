@@ -937,6 +937,7 @@
       "willSee": "{{name}} vai ver nas Configurações que você ajudou a pessoa a entrar.",
       "noEmail": "{{name}} não tem e-mail. Em um aparelho novo, mostre a essa pessoa um código de acesso.",
       "row": "Ajudar {{name}} a entrar num dispositivo novo",
+      "name": "Nome de acesso: {{name}}",
       "rowHelp": "Para quem não tem e-mail: abre uma página para criar um código de entrada. Nenhum código é criado até o pedir.",
       "lostSignOut": "O aparelho antigo foi perdido ou roubado: desconectá-lo",
       "lost": "O aparelho antigo foi perdido ou roubado",
@@ -9060,14 +9061,24 @@
   "backup": {
     "title": "Backup",
     "help": "Uma cópia do trabalho deste celular que ainda não chegou ao servidor, protegida com a sua senha. Guarde num cartão ou num pen drive, longe do celular.",
-    "intro": "Se este celular for perdido ou levado antes de o seu trabalho chegar ao servidor, um backup traz o trabalho de volta. Ele guarda só o que o servidor ainda não tem, protegido com a sua senha. Guarde num cartão de memória ou num pen drive, separado do celular.",
+    "intro": "Um backup traz de volta o trabalho que ainda não chegou ao servidor. Ele é protegido com a sua senha.",
     "save": "Salvar um backup",
+    "saveFor": "Para o caso de o celular ser perdido, roubado ou quebrar. Salve num cartão de memória ou num pen drive e guarde longe do celular.",
     "saveHelp": "Escolha uma pasta num cartão de memória ou num pen drive, e o celular grava ali um arquivo de backup.",
+    "where": "Agora o celular pergunta onde guardar. Toque nas três linhas no alto da tela, escolha o cartão de memória ou o pen drive e crie ali uma pasta nova.",
     "restore": "Restaurar de um backup",
     "restoreHelp": "Traz de volta o trabalho de um backup que você salvou, neste celular ou num novo. Não precisa de internet.",
-    "folder": "Manter um backup numa pasta",
-    "folderSub": "O celular atualiza o backup depois de cada sessão de trabalho",
+    "folderHand": "Manter um backup atualizado",
     "folderSubHand": "Atualize aqui quando o pen drive estiver conectado. Não precisa de senha.",
+    "card": {
+      "label": "Manter uma cópia no cartão de memória deste celular",
+      "sub": "A cópia se atualiza sozinha cada vez que você faz trabalho novo. Ela fica num cartão de memória pequeno que você acrescenta ao celular, encaixado ao lado do chip (cartão SIM) em muitos celulares. Não é um cartão nem um pen drive que você coloca na entrada do carregador. A cópia ajuda se o celular quebrar ou for reiniciado de fábrica, mas não se o celular for perdido ou levado.",
+      "onSub": "Ela se atualiza sozinha cada vez que você faz trabalho novo, enquanto o cartão estiver no celular.",
+      "goesSaved": "Se o celular for perdido ou levado, esta cópia vai junto. Último backup que você salvou: {{ago}}.",
+      "goesNever": "Se o celular for perdido ou levado, esta cópia vai junto. Salve também um backup e guarde longe do celular.",
+      "where": "Agora o celular pergunta onde guardar. Toque nas três linhas no alto da tela, escolha Cartão SD e crie ali uma pasta nova.",
+      "notCard": "Essa pasta não está num cartão de memória. Toque nas três linhas no alto da tela e escolha Cartão SD. Se não aparecer, use Salvar um backup."
+    },
     "update": "Atualizar o backup",
     "updateHelp": "Escolha a pasta do backup no pen drive. Só o que é novo é gravado, e nenhuma senha é pedida.",
     "doneHelp": "Fecha isto e volta para Sincronização e uso sem internet.",
@@ -9076,6 +9087,8 @@
       "saved": "Último backup: {{ago}}",
       "folder": "Numa pasta · atualizado: {{ago}}",
       "folderGone": "A pasta do backup sumiu ou está cheia",
+      "card": "No cartão de memória · atualizado: {{ago}}",
+      "cardGone": "O cartão de memória está fora do celular ou cheio",
       "nothing": "O servidor tem todo o seu trabalho"
     },
     "now": {
@@ -9113,6 +9126,7 @@
       "setTitle": "Crie uma senha",
       "setSub": "Um backup é protegido com a sua senha, e este celular ainda não tem uma senha sua.",
       "setForAccount": "Ela também passa a ser a sua senha para entrar, na próxima vez que este celular estiver com internet.",
+      "setForAccountName": "Ela também passa a ser a sua senha para entrar, na próxima vez que este celular estiver com internet. Você entra com {{name}} e esta senha. Anote o nome.",
       "setOwn": "Digite a senha com que você entra. Sem ela, ninguém consegue abrir este backup."
     },
     "saving": {
@@ -9125,7 +9139,9 @@
       "doneLine": "Ele contém {{holds}}.",
       "parts_one": "É um só arquivo.",
       "parts_many": "São {{count, number}} de arquivos. Mantenha todos juntos.",
-      "parts_other": "São {{count, number}} arquivos. Mantenha todos juntos."
+      "parts_other": "São {{count, number}} arquivos. Mantenha todos juntos.",
+      "apart": "Tire o cartão ou o pen drive e guarde longe do celular.",
+      "onPhone": "Este backup está no próprio celular: se você perder o celular, perde o backup também. Salve outro num cartão de memória ou num pen drive."
     },
     "restoring": {
       "pick": "Escolha o backup",
@@ -9143,8 +9159,9 @@
       "done": "Restaurado"
     },
     "parts": {
-      "missing": "Partes que ainda faltam: {{parts}}. Restaure quando tiver essas partes.",
-      "more": "Este backup pode ter mais partes. Restaure quando tiver essas partes."
+      "missing": "Arquivos que ainda faltam: {{files}}. Restaure quando tiver esses arquivos.",
+      "first": "o primeiro arquivo, sem número de parte no nome",
+      "more": "Este backup pode ter mais arquivos. Restaure quando tiver esses arquivos."
     },
     "restored": {
       "own_one": "{{count, number}} das suas mudanças vai para o servidor na próxima vez que você estiver com internet.",
@@ -9168,9 +9185,7 @@
       "refused_one": "{{count, number}} mudança não passou nas verificações e ficou de fora.",
       "refused_many": "{{count, number}} de mudanças não passaram nas verificações e ficaram de fora.",
       "refused_other": "{{count, number}} mudanças não passaram nas verificações e ficaram de fora.",
-      "damaged_one": "{{count, number}} pedaço do backup está danificado e ficou de fora.",
-      "damaged_many": "{{count, number}} de pedaços do backup estão danificados e ficaram de fora.",
-      "damaged_other": "{{count, number}} pedaços do backup estão danificados e ficaram de fora.",
+      "damaged": "Danificado e deixado de fora: {{what}}.",
       "notHere_one": "Baixe mais {{count, number}} idioma para ver tudo.",
       "notHere_many": "Baixe mais {{count, number}} idiomas para ver tudo.",
       "notHere_other": "Baixe mais {{count, number}} idiomas para ver tudo."

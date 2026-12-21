@@ -103,6 +103,20 @@ people using the app their work.
     it out of the card and the summary. (LAN-381: the card tied ten failed
     downloads of an hour before, while the phone was offline, and another
     phone's issue, to a report about the Bible lists. Neither had a link.)
+  - An **email to the contact address** (contact@langquest.org) has
+    `email`: its `subject` and `body` (the text, cut at 2,000 characters;
+    `cut` says there is more), and how many `files` came with it. Email
+    addresses and phone numbers are taken out, and who sent it is never
+    there. Many emails are not about the app at all: a mail server's report
+    (DMARC "Report domain: ...", "Mail delivery failed"), an advert, spam, a
+    question about the project, a thank-you, a test. Those are `noise`, with a
+    `note` that says what it is ("A mail server's daily report, not a
+    person."; "A question for the team, not a problem: answer it from the
+    mailbox."). An email that says something in the app or on the website
+    goes wrong (it crashes, a button does nothing, a recording is lost, a
+    sign-in fails) is a problem a person sent, as a report from help mode
+    is: file it, or add it to the issue the team has. It has no phone's
+    records: find the screen and the code from what it says.
   - `evidence`: what came with the kind, in `.user-issues/evidence`, which
     you open with Read:
     - `screenshot`: the app's screen as the person saw it when they sent the
@@ -199,6 +213,7 @@ A key is the family, then the record's own code-like tags
 - `worker:<route>:5xx`: the app's Worker (`apps/web/worker`) answering with
   server errors.
 - `feedback:<id>`: one problem a person sent from help mode.
+- `email:<id>`: one email a person sent to the contact address.
 - `ops:<kind>:<subject>`: a line the ops dashboard shows that the records do
   not hold (`apps/admin/src/alertKinds.ts` names every kind): an R2 check, a
   Workers Build, an EAS build, a GitHub workflow failing on main, a token
@@ -301,8 +316,8 @@ dashboard read; the issue lists the installs so a developer can read more
    - Not noise, even for one person: lost recordings or files, an upload or
      download stuck over a day, a crash or error boundary, a server job
      stopped or failing, the Worker's 5xx, anything a person took the trouble
-     to send from help mode (unless it is an idea, a thank-you or spam: then
-     noise, saying so).
+     to send from help mode or by email (unless it is an idea, a thank-you,
+     a question, spam or a mail server's report: then noise, saying so).
 7. **Set the priority** (Linear's numbers):
    - `1` Urgent: work lost or at risk, people cannot sign in, open the app,
      record or sync, or a server job everyone depends on stopped.
@@ -1127,8 +1142,9 @@ of what a person sent.
   alone, say `decision` and what the developer must choose.
 - After 3 tries (hand-backs; a try from an admin's instruction does not
   count) the watch stops handing the issue back on a timer. Only a new fact
-  starts the next try: the failure comes back, a merge may change it, or an
-  admin sends an instruction. The card then says what you found and what
+  starts the next try: a merge may change it, or an admin sends an
+  instruction. A failure that comes back counts as a try, and never starts
+  a stopped issue again (Caleb Koster, 2026-12-21). The card then says what you found and what
   you need, so make your third plan's `next` say what a person or a new
   fact must give you (Caleb Koster, 2026-12-17).
 - Always write `fix.json` before your turns or time run out. A run with no

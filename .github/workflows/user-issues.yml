@@ -124,15 +124,47 @@ env:
   USER_ISSUES_ASSIGNEE: ''
 
 jobs:
+  # Whether the agent team's Claude plan is full, asked before anything is taken. While it is full Claude starts
+  # nothing: no pull request goes back to the fix team, no issue and no instruction is handed to the fix jobs and no
+  # try is counted, so all of it waits for the plan and is taken by itself when the plan starts again
+  # (scripts/claude-plan.mjs gate, docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md). The job asks
+  # Claude Code one tiny question with no tools, as claude-plan.yml does every hour, and holds only that token: the
+  # job `follow`, which writes to pull requests, runs no Claude. No reading is not a full plan.
+  plan:
+    if: ${{ github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    outputs:
+      full: ${{ steps.plan.outputs.full }}
+    env:
+      HAS_TEAM_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version, package-manager-cache: false }
+      - name: Is the agent team's Claude plan full
+        id: plan
+        if: env.HAS_TEAM_TOKEN == 'true'
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+        run: node scripts/claude-plan.mjs gate
+
   watch:
-    # After `follow`, which hands back the pull requests that need a change; also when it failed.
-    needs: follow
+    # After `follow`, which hands back the pull requests that need a change; also when it failed. After `plan`,
+    # which says whether the agent team's Claude plan is full.
+    needs: [plan, follow]
     if: ${{ !cancelled() && github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
+      pull-requests: read
     outputs:
       fixes: ${{ steps.file.outputs.fixes }}
       # Each issue's manager: its model and effort, as the coordinator chose them (scripts/agent-team.mjs planOf).
@@ -168,6 +200,15 @@ jobs:
         if: steps.watch.outputs.look != '0' || (steps.watch.outputs.back != '' && steps.watch.outputs.back != '0')
         continue-on-error: true
         run: node scripts/user-issues.mjs logs .user-issues
+      # The same question for the watch's own token, only when it has kinds to judge: while its plan is full Claude
+      # judges none, the kinds come back next run, and the run ends green, not red every 15 minutes.
+      - name: Is the watch's Claude plan full
+        id: lookplan
+        if: steps.watch.outputs.look != '0' && env.HAS_CLAUDE_TOKEN == 'true'
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: node scripts/claude-plan.mjs gate
       - name: Without a Claude token, say so
         if: steps.watch.outputs.look != '0' && env.HAS_CLAUDE_TOKEN != 'true'
         # A block, since YAML takes the colon after the secret's name for a key.
@@ -178,14 +219,14 @@ jobs:
       # relay holds it and passes only reads to the read gate, as agent_reader (docs/production-reads.md,
       # "Reads while Claude runs"). It stops before any Claude with the web.
       - name: Production reads for Claude
-        if: steps.watch.outputs.look != '0'
+        if: steps.watch.outputs.look != '0' && steps.lookplan.outputs.full != 'true'
         run: node "$RUNNER_TEMP/watch/prod-read-relay.mjs" start
       # The note of Claude's tokens is read by a copy made before Claude ran (scripts/claude-usage.mjs).
       - name: The script that notes Claude's tokens
         run: mkdir -p "$RUNNER_TEMP/usage" && cp scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/usage/"
       - name: Claude looks
         id: look
-        if: steps.watch.outputs.look != '0'
+        if: steps.watch.outputs.look != '0' && steps.lookplan.outputs.full != 'true'
         env:
           PROD_READ_RELAY: http://127.0.0.1:47615
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
@@ -217,13 +258,18 @@ jobs:
           REPAIRS: ${{ needs.follow.outputs.repairs }}
           # git log reads main's merges from the copy: Claude could write in .git.
           GIT_DIR: ${{ runner.temp }}/base.git
+          # The plans that are full (the gate above and the job `plan`): no kind judged, nothing handed to the fix jobs.
+          LOOK_HELD: ${{ steps.lookplan.outputs.full }}
+          CLAUDE_PLAN_FULL: ${{ needs.plan.outputs.full }}
+          # Reads only: how many of the fix team's pull requests wait (no new fix while more than 10 do).
+          GITHUB_TOKEN: ${{ github.token }}
         run: node "$RUNNER_TEMP/watch/user-issues.mjs" file .user-issues
       # The strategist (docs/agent-team.md "The strategist's plan"): one call to Claude with no tools, no settings and
       # no MCP servers, when two or more issues wait and the plan is old or misses one. It groups the issues that look
       # like one cause; the order reads the plan from the next run. Its words stay off this log. A failure never stops
       # the watch: the order stays as it was.
       - name: The strategist plans the issues that wait
-        if: steps.watch.outputs.plan == 'yes' && env.HAS_TEAM_TOKEN == 'true'
+        if: steps.watch.outputs.plan == 'yes' && env.HAS_TEAM_TOKEN == 'true' && needs.plan.outputs.full != 'true'
         continue-on-error: true
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
@@ -427,20 +473,16 @@ jobs:
         run: sudo --preserve-env=AGENT_NAME,AGENT_TASK,AGENT_CLAUDE_TOKEN,AGENT_MODEL,AGENT_EFFORT,AGENT_MINUTES,AGENT_RESUME,AGENT_EXECUTION,AGENT_STACK_STATUS,PROD_READ_RELAY,AGENT_PROMPT,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" run
       # A fresh reader (scripts/card-reader.mjs) reads only the face of the manager's card, as a person who opens
       # the dashboard fresh, and asks what the words leave open or could mean two ways ("ticks French": on which
-      # screen?). The manager's own session, which knows the facts, writes those words again; at most two tries.
-      # Caleb Koster, 2026-12-18, on LAN-514. A read or a try that fails leaves the card as it is.
+      # screen?). A short writer with no tool writes those words again from the whole card; at most two tries.
+      # Caleb Koster, 2026-12-18, on LAN-514. Not the manager's own session: resumed, it read its whole long session
+      # each try (Caleb Koster, 2026-12-21). A read or a try that fails leaves the card as it is.
       - name: A fresh reader reads the card
         if: ${{ always() && steps.manager.outputs.session_id != '' }}
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 20
         env:
           AGENT_CLAUDE_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
-          AGENT_MODEL: ${{ env.FIX_MODEL }}
-          AGENT_EFFORT: ${{ env.FIX_EFFORT }}
-          AGENT_RESUME: ${{ steps.manager.outputs.session_id }}
-          AGENT_STACK_STATUS: /srv/agent/stack.json
-          PROD_READ_RELAY: http://127.0.0.1:47615
-        run: sudo --preserve-env=AGENT_NAME,AGENT_TASK,AGENT_CLAUDE_TOKEN,AGENT_MODEL,AGENT_EFFORT,AGENT_RESUME,AGENT_STACK_STATUS,PROD_READ_RELAY,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" card-reader /srv/agent/repo/.user-issues/fix.json
+        run: sudo --preserve-env=AGENT_NAME,AGENT_TASK,AGENT_CLAUDE_TOKEN,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" card-reader /srv/agent/repo/.user-issues/fix.json
       - name: Production reads for Claude, stopped
         if: ${{ always() }}
         run: node "$RUNNER_TEMP/watch/prod-read-relay.mjs" stop
@@ -463,6 +505,8 @@ jobs:
           FIX_OUT: ${{ runner.temp }}/fix-out
           FIX_PRIVATE: ${{ runner.temp }}/private.json
           FIX_NOTES: ${{ runner.temp }}/notes.json
+          # The manager's messages: a run the Claude plan refused before it did any work is not a try (fixPatch).
+          FIX_EXECUTION: ${{ runner.temp }}/manager.json
         # The helpers run as root: a folder one of them made in the checkout's .git must not stop this step from
         # saving the fix (LAN-385, 2026-12-14: the phone helper's objects did, and the fix was lost).
         run: |
@@ -475,6 +519,7 @@ jobs:
         env:
           FIX_OUT: ${{ runner.temp }}/fix-out
           FIX_NOTES: ${{ runner.temp }}/notes.json
+          FIX_EXECUTION: ${{ runner.temp }}/manager.json
         run: node "$RUNNER_TEMP/watch/user-issues.mjs" fix-lost .user-issues
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
@@ -875,7 +920,9 @@ jobs:
   # user-issue-repairs). After 3 tries it becomes a draft that waits for a
   # developer, and the Worker is told why. Runs nothing of any change.
   follow:
-    if: ${{ github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}
+    # After `plan`, also when it failed: without its answer the plan counts as having room.
+    needs: plan
+    if: ${{ !cancelled() && github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # actions: write runs failed jobs again and reads their logs.
@@ -912,6 +959,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           PR_TOKEN: ${{ steps.app.outputs.token }}
           REPAIR_DIR: ${{ runner.temp }}/repairs
+          # 'true' while the agent team's Claude plan is full (the job `plan`): no pull request goes back to the fix
+          # team then, and none becomes a draft or counts a try. It waits for the plan.
+          CLAUDE_PLAN_FULL: ${{ needs.plan.outputs.full }}
         run: node scripts/agent-team.mjs follow
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.follow.outputs.repairs != '' && steps.follow.outputs.repairs != '[]'
@@ -950,10 +1000,21 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/nightly-report.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/user-issues-plan.mjs scripts/user-issues-steps.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/agent-research.mjs scripts/research-team.mjs scripts/research-topics.mjs scripts/research-codemap.mjs scripts/research-prompts.mjs scripts/research-run.mjs scripts/research-twins.mjs scripts/repo-rules.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-linear.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/watch/"
           cp -a .git "$RUNNER_TEMP/base.git"
+      # While the agent team's Claude plan is full no research session could start: the facts step then says there
+      # is no work, and the research runs again tomorrow (scripts/claude-plan.mjs gate,
+      # docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md). No reading is not a full plan.
+      - name: Is the agent team's Claude plan full
+        id: plan
+        if: env.HAS_TEAM_TOKEN == 'true'
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+        run: node scripts/claude-plan.mjs gate
       - name: What the team fixed, in its own words, and today's facts
         id: facts
         env:
           RESEARCH_BEATS: ${{ inputs.beats }}
+          CLAUDE_PLAN_FULL: ${{ steps.plan.outputs.full }}
           # Reads the newest release of each GitHub Action the workflows use.
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/agent-research.mjs facts .research

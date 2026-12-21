@@ -937,6 +937,7 @@
       "willSee": "{{name}} verá en Ajustes que le ayudaste a iniciar sesión.",
       "noEmail": "{{name}} no tiene correo. En un dispositivo nuevo, muéstrale un código de inicio de sesión.",
       "row": "Ayudar a {{name}} a entrar en un dispositivo nuevo",
+      "name": "Nombre de usuario: {{name}}",
       "rowHelp": "Para quien no tiene correo: abre una página para crear un código de entrada. No se crea ningún código hasta que lo pidas.",
       "lostSignOut": "Su dispositivo anterior se perdió o se lo robaron: cerrar la sesión en él",
       "lost": "Su dispositivo anterior se perdió o se lo robaron",
@@ -9060,14 +9061,24 @@
   "backup": {
     "title": "Copia de seguridad",
     "help": "Una copia del trabajo de este teléfono que aún no llegó al servidor, protegida con tu contraseña. Guárdala en una tarjeta o una memoria USB, lejos del teléfono.",
-    "intro": "Si pierdes este teléfono o te lo quitan antes de que tu trabajo llegue al servidor, una copia de seguridad lo recupera. Solo guarda lo que el servidor aún no tiene, protegido con tu contraseña. Guárdala en una tarjeta de memoria o una memoria USB, separada del teléfono.",
+    "intro": "Una copia de seguridad recupera el trabajo que aún no llegó al servidor. Está protegida con tu contraseña.",
     "save": "Guardar una copia de seguridad",
+    "saveFor": "Por si pierdes el teléfono, te lo roban o se rompe. Guárdala en una tarjeta de memoria o una memoria USB, y tenla lejos del teléfono.",
     "saveHelp": "Elige una carpeta en una tarjeta de memoria o una memoria USB, y el teléfono escribe allí un archivo de copia de seguridad.",
+    "where": "Ahora el teléfono te pregunta dónde ponerla. Toca las tres líneas de arriba, elige la tarjeta de memoria o la memoria USB y crea allí una carpeta nueva.",
     "restore": "Restaurar desde una copia de seguridad",
     "restoreHelp": "Recupera el trabajo de una copia de seguridad que guardaste, en este teléfono o en uno nuevo. No necesita internet.",
-    "folder": "Mantener una copia de seguridad en una carpeta",
-    "folderSub": "El teléfono la actualiza después de cada sesión de trabajo",
+    "folderHand": "Mantener una copia de seguridad al día",
     "folderSubHand": "Actualízala aquí cuando la memoria USB esté conectada. Sin contraseña.",
+    "card": {
+      "label": "Mantener una copia en la tarjeta de memoria de este teléfono",
+      "sub": "La copia se actualiza sola cada vez que haces trabajo nuevo. Va en una tarjeta de memoria pequeña que tú le agregas al teléfono, puesta al lado de la tarjeta SIM en muchos teléfonos. No es una tarjeta ni una memoria USB que se conecta donde va el cargador. La copia sirve si el teléfono se rompe o se restablece, pero no si pierdes el teléfono o te lo quitan.",
+      "onSub": "Se actualiza sola cada vez que haces trabajo nuevo, mientras la tarjeta esté en el teléfono.",
+      "goesSaved": "Si pierdes el teléfono o te lo quitan, esta copia se va con él. Última copia de seguridad que guardaste tú: {{ago}}.",
+      "goesNever": "Si pierdes el teléfono o te lo quitan, esta copia se va con él. Guarda también una copia de seguridad y tenla lejos del teléfono.",
+      "where": "Ahora el teléfono te pregunta dónde ponerla. Toca las tres líneas de arriba, elige Tarjeta SD y crea allí una carpeta nueva.",
+      "notCard": "Esa carpeta no está en una tarjeta de memoria. Toca las tres líneas de arriba y elige Tarjeta SD. Si no aparece, usa Guardar una copia de seguridad."
+    },
     "update": "Actualizar la copia de seguridad",
     "updateHelp": "Elige la carpeta de la copia de seguridad en la memoria USB. Solo se escribe lo nuevo, y no se pide contraseña.",
     "doneHelp": "Cierra esto y vuelve a Sincronización y uso sin conexión.",
@@ -9076,6 +9087,8 @@
       "saved": "Última copia guardada: {{ago}}",
       "folder": "En una carpeta · actualizada: {{ago}}",
       "folderGone": "La carpeta de la copia de seguridad no está o está llena",
+      "card": "En la tarjeta de memoria · actualizada: {{ago}}",
+      "cardGone": "La tarjeta de memoria no está puesta o está llena",
       "nothing": "El servidor tiene todo tu trabajo"
     },
     "now": {
@@ -9113,6 +9126,7 @@
       "setTitle": "Crea una contraseña",
       "setSub": "Una copia de seguridad se protege con tu contraseña, y este teléfono todavía no tiene una para ti.",
       "setForAccount": "También será tu contraseña para iniciar sesión, la próxima vez que este teléfono tenga conexión.",
+      "setForAccountName": "También será tu contraseña para iniciar sesión, la próxima vez que este teléfono tenga conexión. Inicias sesión con {{name}} y esta contraseña. Anota el nombre.",
       "setOwn": "Escribe la contraseña con la que inicias sesión. Sin ella, nadie puede abrir esta copia de seguridad."
     },
     "saving": {
@@ -9125,7 +9139,9 @@
       "doneLine": "Contiene {{holds}}.",
       "parts_one": "Es un solo archivo.",
       "parts_many": "Son {{count, number}} archivos. Mantenlos juntos.",
-      "parts_other": "Son {{count, number}} archivos. Mantenlos juntos."
+      "parts_other": "Son {{count, number}} archivos. Mantenlos juntos.",
+      "apart": "Saca la tarjeta o la memoria USB y guárdala lejos del teléfono.",
+      "onPhone": "Esta copia de seguridad está en el propio teléfono: si lo pierdes, también la pierdes. Guarda otra en una tarjeta de memoria o una memoria USB."
     },
     "restoring": {
       "pick": "Elige la copia de seguridad",
@@ -9143,8 +9159,9 @@
       "done": "Restaurada"
     },
     "parts": {
-      "missing": "Todavía faltan partes: {{parts}}. Restáuralas cuando las tengas.",
-      "more": "Puede que esta copia de seguridad tenga más partes. Restáuralas cuando las tengas."
+      "missing": "Todavía faltan archivos: {{files}}. Restáuralos cuando los tengas.",
+      "first": "el primer archivo, sin número de parte en su nombre",
+      "more": "Puede que esta copia de seguridad tenga más archivos. Restáuralos cuando los tengas."
     },
     "restored": {
       "own_one": "{{count, number}} de tus cambios irá al servidor la próxima vez que tengas conexión.",
@@ -9168,9 +9185,7 @@
       "refused_one": "{{count, number}} cambio no pasó sus comprobaciones y se dejó fuera.",
       "refused_many": "{{count, number}} cambios no pasaron sus comprobaciones y se dejaron fuera.",
       "refused_other": "{{count, number}} cambios no pasaron sus comprobaciones y se dejaron fuera.",
-      "damaged_one": "{{count, number}} fragmento de la copia de seguridad está dañado y se dejó fuera.",
-      "damaged_many": "{{count, number}} fragmentos de la copia de seguridad están dañados y se dejaron fuera.",
-      "damaged_other": "{{count, number}} fragmentos de la copia de seguridad están dañados y se dejaron fuera.",
+      "damaged": "Dañado y dejado fuera: {{what}}.",
       "notHere_one": "Descarga {{count, number}} idioma más para verlo todo.",
       "notHere_many": "Descarga {{count, number}} idiomas más para verlo todo.",
       "notHere_other": "Descarga {{count, number}} idiomas más para verlo todo."
