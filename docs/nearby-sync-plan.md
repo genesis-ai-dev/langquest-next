@@ -1201,7 +1201,8 @@ tried in the field. Share nearby stays labelled experimental until that ends.
   only for the languages this phone has opened (decision 37), not all the person can read,
   so an admin's phone holds no key for a language it has never held. The phone asks again
   the first time a language with no key opens, so someone who opens a language in town can
-  still share it offline. So turning an organization off reaches a phone within a day of it
+  still share it offline. A call that got no answer is made again when the phone is back
+  online, and while it stays online after 30 seconds, doubling to 10 minutes. So turning an organization off reaches a phone within a day of it
   being online.
 - **It is still each person's choice.** The radios run only while someone has Share nearby
   open, and permissions are asked for there, so no personal switch for the radios is needed.

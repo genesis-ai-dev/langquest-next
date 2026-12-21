@@ -110,7 +110,9 @@
   // user issues ties to Linear issues (apps/admin/src/lines.ts).
   "services": [
     { "binding": "OPS", "service": "langquest-next-admin" },
-    { "binding": "OPS_LINES", "service": "langquest-next-admin", "entrypoint": "OpsLines" }
+    { "binding": "OPS_LINES", "service": "langquest-next-admin", "entrypoint": "OpsLines" },
+    // The copies of reports and contact emails to the dashboard's list (worker/forwardReports.ts). Production only.
+    { "binding": "MAIL", "service": "langquest-next-invite-email", "entrypoint": "ForwardMail" }
   ],
   // Recordings and guide media (worker/blobs.ts, decisions.md 69). Private:
   // no public access and no r2.dev address; everything goes through

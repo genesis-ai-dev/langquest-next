@@ -5,7 +5,7 @@ Expo 58 app, run as a development build (the native recorder module does not loa
 (its README, decisions.md 105):
 
 1. `src/storage/store.ts`: the expo-sqlite driver behind `SqliteStore` from
-   `@langquest-next/sync`. The store logic itself lives in the sync
+   `@langquest-next/sync` (a phone's in `phoneDriver.ts`). The store logic itself lives in the sync
    package and is contract-tested there against node:sqlite.
 2. `src/sync/useLanguage.ts`: opens the open language's stream, a
    `LanguageSession` from `@langquest-next/sync` (its `SyncClient`,

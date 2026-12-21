@@ -56,7 +56,7 @@ function vlCard(id) {
   const c = (d.line || []).find((x) => x.id === id);
   if (!c) return null;
   const ids = [c.id, ...(c.also || [])];
-  const cards = d.admin.filter((a) => ids.includes(a.sid)).map(adminCard).join('');
+  const cards = d.admin.filter((a) => ids.includes(a.sid)).map((a) => adminCard(a)).join('');
   const said = (st) => VL_STATES[st] || (VL_ENDS[st] || [0, st])[1];
   return (cards ? '<div class="icards vq">' + cards + '</div>' : '') +
     '<article class="icard"><header class="ihead"><div class="ihl"><p class="itags"><span class="tag">' + esc(languageName(c.language)) + '</span></p>' +

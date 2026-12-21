@@ -201,7 +201,7 @@ begin
     'select * from public.password_resets', 'select * from public.push_tokens', 'select secret from public.api_webhooks',
     'select shared_email from diag.feedback', 'select email from v2_import.people_links', 'select * from auth.users',
     'select email from ops.roadmap_notes',
-    'select sender_email from ops.contact_emails', 'select recipients from ops.contact_emails',
+    'select sender_email from ops.contact_emails', 'select recipients from ops.contact_emails', 'select email from ops.forward_addresses',
     -- an email's words only through masked.contact_emails, as the privacy policy says (LAN-559)
     'select subject from ops.contact_emails', 'select body from ops.contact_emails', 'select files from ops.contact_emails',
     'select * from storage.objects', 'select * from vault.secrets',
@@ -258,6 +258,7 @@ begin
     'select details from public.content_reports', 'select token_hash from public.api_tokens',
     'select words from ops.roadmap_notes', 'select email from ops.roadmap_notes',
     'select body from ops.contact_emails', 'select subject from ops.contact_emails', 'select sender_email from ops.contact_emails',
+    'select email from ops.forward_addresses',
     'select email from public.invites', 'select * from public.sign_in_codes', 'select * from public.push_tokens',
     'select email from v2_import.people_links', 'select * from auth.users', 'select * from vault.secrets',
     'select * from diag.find(''x'')',
