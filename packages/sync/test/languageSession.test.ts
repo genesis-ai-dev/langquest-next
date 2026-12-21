@@ -189,6 +189,36 @@ describe('LanguageSession: one language kept and moved (decisions.md 104)', () =
     session.close();
   });
 
+  it.each([false, true])('keeps on its list a file listed before that it cannot name yet, until all of the language is here (kept on disk: %s)', async (keepOnDisk) => {
+    // Why: a recording restored before its language came down was on the list, and opening the language offline wrote an empty
+    // one over it: no count and no backup had it, the card's copy went, and the screen said the server had everything.
+    const [named, stray, gone] = ['a', 'b', 'c'].map((c) => c.repeat(64)) as [string, string, string];
+    const { server, files, store, uploaded, open } = phone({ keepOnDisk });
+    await from(server, 'ruth', 'v1.UnitAdded', unit('Luke 1'));
+    await from(server, 'ruth', 'v1.RecordingAdded', { recordingId: 'r1', unitId: 'Luke 1', kind: 'target', cards: [{ hash: named, durationMs: 1000, format: 'm4a' }] });
+    await store.setMeta('files-unsent:org1/luke', JSON.stringify([[named, 'm4a'], [stray, 'wav'], [gone, 'm4a']]));
+    await store.setMeta('files-waiting:org1/luke', '3');
+    files.put(named, 10);
+    files.put(stray, 20);
+    server.offline = true;
+    const session = await open();
+    session.start();
+    session.triggerUpload();
+    let list: string | undefined;
+    const listed = (text: string) => until(() => { void store.meta('files-unsent:org1/luke').then((v) => { list = v; }); return list === text; });
+    // One no longer on this phone goes.
+    await listed(JSON.stringify([[named, 'm4a'], [stray, 'wav']]));
+    expect(await store.meta('files-waiting:org1/luke')).toBe('2');
+    // All of it here: the one a change names goes up, and the one none does waits for nothing.
+    server.offline = false;
+    session.wake();
+    await until(() => uploaded.includes(named));
+    await listed('[]');
+    expect(uploaded).toEqual([named]);
+    expect(await store.meta('files-waiting:org1/luke')).toBe('0');
+    session.close();
+  });
+
   it('tells screens as a passage starts or stops uploading, not with each of its files', async () => {
     // Why: every download button on a list read the set, and redrew twice for each file.
     const going: (() => void)[] = [];

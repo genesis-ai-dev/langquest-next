@@ -296,8 +296,11 @@ describe('beginning a backup upload', () => {
     expect(again.upload).toMatchObject({ id: upload.id, status: 'uploading', sizeBytes: SIZE + 5_000, partsDone: [], result: null });
     for (const status of ['queued', 'opening'] as const) {
       s.store.rows.get(upload.id)!.status = status;
-      const got = await (await handleBackups(begin(head, SIZE + 9_000), s.deps)).json() as Began;
-      expect(got.upload).toMatchObject({ id: upload.id, status, sizeBytes: SIZE + 5_000 });
+      // Why: answered with the earlier one, the sender read that one's result as this one's.
+      const got = await handleBackups(begin(head, SIZE + 9_000), s.deps);
+      expect(got.status).toBe(409);
+      expect(await got.json()).toMatchObject({ code: 'busy' });
+      expect(s.store.rows.get(upload.id)).toMatchObject({ status, sizeBytes: SIZE + 5_000 });
     }
   });
 });

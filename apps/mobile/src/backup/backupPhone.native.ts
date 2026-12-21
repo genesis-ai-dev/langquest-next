@@ -18,7 +18,7 @@ import { deviceOnlyStorage } from '../server/secureStorage';
 import { getStore } from '../storage/store';
 import { getBlobStore } from '../sync/blobs';
 import { backupCryptoOf, type BackupAes } from './backupCryptoModel';
-import { heldOf, heldRows, notHeld, readHeld, type BackupIds } from './backupHeld';
+import { heldOf, heldIn, notHeld, readHeld, type BackupIds } from './backupHeld';
 import { BackupStopped, backupFileName, backupRecords, goesWithPhone, type BackupOutcome, type BackupRecord, type BackupRecords, type BackupSaved, type BackupWaiting, type PreparedSeal, type SaveAsk } from './backupModel';
 
 /**
@@ -210,7 +210,7 @@ async function filesToSave(named: readonly (Omit<BackupNamedFile, 'mark'> & { ma
 /** What the server lacks of these organizations' work, in every language: the unsent changes, and the recordings on this phone still to upload. */
 async function unsentContents(orgIds: readonly string[]) {
   const blobs = await getBlobStore();
-  return backupContentsOf(await getStore(), new Set(orgIds), blobs.snapshot());
+  return backupContentsOf(await getStore(), new Set(orgIds), blobs.snapshot(), (hash) => blobs.sizeOf(hash));
 }
 
 type Contents = Awaited<ReturnType<typeof unsentContents>>;
@@ -225,7 +225,7 @@ async function planFor(ask: Pick<SaveAsk, 'orgIds'>, seal: BackupSeal) {
   return { planned: await planPieces(seal, pieces, saved), ids: idsOf(pieces, saved) };
 }
 
-const heldIn = async (actorId: string, what: 'apart' | 'folder') => readHeld(await (await getStore()).meta(heldKey(actorId, what)));
+const heldBy = async (actorId: string, what: 'apart' | 'folder') => readHeld(await (await getStore()).meta(heldKey(actorId, what)));
 
 /**
  * What a save would hold now, counted without sealing or reading a recording: the changes the
@@ -245,8 +245,8 @@ export async function unsentHere(ask: Pick<SaveAsk, 'actorId' | 'orgIds'>): Prom
   const { pieces, ids } = await idsIn(ask.orgIds);
   const others = [...(await unsentOrgsHere(await getStore()))].filter((o) => !ask.orgIds.includes(o));
   const off = others.length ? (await idsIn(others)).ids : { rows: [], files: [] };
-  const apart = await heldIn(ask.actorId, 'apart');
-  const folder = (await keptFolder(ask.actorId))?.on ? await heldIn(ask.actorId, 'folder') : null;
+  const apart = await heldBy(ask.actorId, 'apart');
+  const folder = (await keptFolder(ask.actorId))?.on ? await heldBy(ask.actorId, 'folder') : null;
   return {
     changes: ids.rows.length, recordings: ids.files.length,
     refused: pieces.reduce((n, p) => n + p.rows.filter((r) => r.status === 'rejected').length, 0),
@@ -380,7 +380,8 @@ export async function saveBackup(ask: SaveAsk, dir: Directory, sealed?: Promise<
 
 // ---- Keep a backup in a folder ----------------------------------------------------------------
 
-export interface KeptFolder { uri: string; on: boolean }
+/** `lost`: it stopped by itself, its key gone from this phone, and no one has been told yet. */
+export interface KeptFolder { uri: string; on: boolean; lost?: boolean }
 
 /** What the Keystore keeps for the folder: the header and data key, and whether the header changed since the folder last took it. */
 interface KeptSeal { header: BackupHeader; dataKey: string; newHeader?: boolean }
@@ -412,6 +413,15 @@ export async function folderKnown(actorId: string, id: string, seq: number): Pro
   const known = await foldersKnown(actorId);
   if ((known[id] ?? -1) >= seq) return;
   await (await getStore()).setMeta(knownKey(actorId), JSON.stringify({ ...known, [id]: seq }));
+}
+
+/** All of this update of a folder came back to this phone: it may go on from it, and nothing there is only there. */
+export async function folderRestored(actorId: string, id: string, seq: number): Promise<void> {
+  await folderKnown(actorId, id, seq);
+  const { folder } = await readRecords(actorId);
+  if (!folder?.only || (await readKeptSeal(actorId))?.header.id !== id) return;
+  const { only: _, ...rest } = folder;
+  await keepRecord(actorId, rest);
 }
 
 /** Why a folder cannot be kept as it is. */
@@ -477,6 +487,11 @@ export async function stopFolder(actorId: string): Promise<void> {
   await (await getStore()).setMeta(folderKey(actorId), JSON.stringify({ uri: '', on: false } satisfies KeptFolder));
 }
 
+/** The person has read that the copy stopped by itself: it is off, as one they turned off. */
+export async function stoppedSeen(actorId: string): Promise<void> {
+  if ((await keptFolder(actorId))?.lost) await stopFolder(actorId);
+}
+
 /**
  * A password remembered here (Edit Profile, a reset link opened while signed in): the kept
  * folder's key is wrapped for it in place of the old one, so the folder opens with the password
@@ -510,10 +525,11 @@ function oneUpdate(update: () => Promise<BackupSaved>): Promise<BackupSaved> {
 /**
  * Brings the kept folder up to date; one update at a time. `gone`: the card is out or the folder
  * unwritable; `other-backup`: the folder holds someone else's, and nothing was written; `key-gone`:
- * the folder is on but its key is not on this phone, as after an iPhone is set up again from an
- * iCloud backup, which leaves the key out: it goes off, so the screen offers to turn it on again,
- * where the password opens it. Android finds the folder by its address; an iPhone, which keeps no
- * access to it once the app closes, has the person pick it (`picked`), and the picker starts there next time.
+ * the folder is on but its key is not on this phone, as after a phone is set up again from its
+ * maker's own backup, which leaves the key out: it goes off, so the screen offers to turn it on again,
+ * where the password opens it. In the background no one hears that, so Me and the fold say it
+ * (`lost`). Android finds the folder by its address; an iPhone, which keeps no access to it once
+ * the app closes, has the person pick it (`picked`), and the picker starts there next time.
  */
 export function updateFolder(ask: Omit<SaveAsk, 'plainNames'>, picked?: Directory): Promise<BackupSaved> {
   return oneUpdate(async () => {
@@ -522,6 +538,7 @@ export function updateFolder(ask: Omit<SaveAsk, 'plainNames'>, picked?: Director
     const stored = await readKeptSeal(ask.actorId);
     if (stored) return bringUpToDate(ask, kept, stored, picked);
     await stopFolder(ask.actorId);
+    if (!picked) await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify({ uri: '', on: false, lost: true } satisfies KeptFolder));
     diag({}, { event: 'folder', outcome: 'key-gone' });
     return { outcome: 'key-gone' };
   });
@@ -550,14 +567,15 @@ async function bringUpToDate(ask: Omit<SaveAsk, 'plainNames'>, kept: KeptFolder,
     const blobs = await getBlobStore();
     const { planned, ids } = await planFor(ask, seal);
     // What this phone's backups held was unsent here then: gone from its log since, the server has it.
-    const were = heldRows([await heldIn(ask.actorId, 'folder'), await heldIn(ask.actorId, 'apart')]);
+    const were = heldIn([await heldBy(ask.actorId, 'folder'), await heldBy(ask.actorId, 'apart')]);
     const updated = await updateKeptFolder(seal, planned, folderOf(dir), { store, hasFile: (f) => onPhone(blobs, f), wasUnsent: were }, { progress: stopping(ask), newHeader: moved || stored.newHeader === true });
     if (moved || stored.newHeader === true) await headerTaken(ask.actorId, header);
     await folderKnown(ask.actorId, header.id, updated.seq);
     await store.setMeta(heldKey(ask.actorId, 'folder'), JSON.stringify(heldOf(ids)));
     if (picked && picked.uri !== kept.uri) await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify({ uri: picked.uri, on: true } satisfies KeptFolder));
     const summary = summaryOf([updated.index]);
-    await keepRecord(ask.actorId, { at: ask.now, where: 'folder', ...summary, parts: 1 });
+    const { only } = updated;
+    await keepRecord(ask.actorId, { at: ask.now, where: 'folder', ...summary, parts: 1, ...(only.changes + only.recordings > 0 ? { only } : {}) });
     diag({ ms: Date.now() - started, wrote: updated.wrote, kept: updated.kept, removed: updated.removed, ...summary }, { event: 'folder', outcome: 'ok' });
     return { outcome: 'ok', ...summary, parts: 1, names: [] };
   } catch (e) {

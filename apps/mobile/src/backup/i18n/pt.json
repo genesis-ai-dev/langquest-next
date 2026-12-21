@@ -32,13 +32,15 @@
       "folderGone": "A pasta do backup sumiu ou está cheia",
       "card": "No cartão de memória · atualizado: {{ago}}",
       "cardGone": "O cartão de memória está fora do celular ou cheio",
-      "nothing": "O servidor tem todo o seu trabalho"
+      "nothing": "O servidor tem todo o seu trabalho",
+      "stopped": "A cópia de backup parou de ser atualizada"
     },
     "now": {
       "nothing": "O servidor tem todo o seu trabalho. Nada para fazer backup.",
       "waiting": "Ainda não chegou ao servidor: {{what}}.",
       "waitingLive": "Ainda não chegou ao servidor: {{what}}. Está indo para o servidor agora.",
-      "off": "Ainda não chegou ao servidor: {{what}}, em uma organização onde os backups não estão ligados. Não está em nenhum backup."
+      "off": "Ainda não chegou ao servidor: {{what}}, em uma organização onde os backups não estão ligados. Não está em nenhum backup.",
+      "only": "Só no backup que você mantém, não neste celular: {{what}}. Restaure-o para enviar."
     },
     "held": {
       "apartAll": "Tudo está no seu último backup.",
@@ -224,7 +226,8 @@
       "damagedCount_many": "{{count, number}} de pedaços danificados ficaram de fora",
       "damagedCount_other": "{{count, number}} pedaços danificados ficaram de fora",
       "notAllowed": "Os backups não estão ligados para a sua organização, ou você não é membro dela.",
-      "none": "Nenhum backup enviado ainda."
+      "none": "Nenhum backup enviado ainda.",
+      "busy": "O servidor ainda está abrindo o backup enviado antes. Tente de novo em alguns minutos."
     }
   }
 }

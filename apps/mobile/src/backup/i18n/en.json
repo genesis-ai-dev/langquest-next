@@ -32,13 +32,15 @@
       "folderGone": "The backup folder is missing or full",
       "card": "On the memory card · updated {{ago}}",
       "cardGone": "The memory card is out or full",
-      "nothing": "The server has all your work"
+      "nothing": "The server has all your work",
+      "stopped": "The backup copy has stopped updating"
     },
     "now": {
       "nothing": "The server has all your work. Nothing to back up.",
       "waiting": "Not on the server yet: {{what}}.",
       "waitingLive": "Not on the server yet: {{what}}. It is going there now.",
-      "off": "Not on the server yet: {{what}}, in an organization where backups are off. No backup holds it."
+      "off": "Not on the server yet: {{what}}, in an organization where backups are off. No backup holds it.",
+      "only": "Only in the backup you keep, not on this phone: {{what}}. Restore it to send it."
     },
     "held": {
       "apartAll": "All of it is in your last backup.",
@@ -201,7 +203,8 @@
       "damagedCount_one": "{{count, number}} damaged piece left out",
       "damagedCount_other": "{{count, number}} damaged pieces left out",
       "notAllowed": "Backups are not turned on for your organization, or you are not a member of it.",
-      "none": "No backups uploaded yet."
+      "none": "No backups uploaded yet.",
+      "busy": "The server is still opening the backup sent before. Try again in a few minutes."
     }
   }
 }

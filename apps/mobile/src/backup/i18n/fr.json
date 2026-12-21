@@ -32,13 +32,15 @@
       "folderGone": "Le dossier de la copie de secours est absent ou plein",
       "card": "Sur la carte mémoire · mise à jour : {{ago}}",
       "cardGone": "La carte mémoire est retirée ou pleine",
-      "nothing": "Le serveur a tout votre travail"
+      "nothing": "Le serveur a tout votre travail",
+      "stopped": "La copie de secours ne se met plus à jour"
     },
     "now": {
       "nothing": "Le serveur a tout votre travail. Rien à copier.",
       "waiting": "Pas encore sur le serveur : {{what}}.",
       "waitingLive": "Pas encore sur le serveur : {{what}}. Cela part au serveur maintenant.",
-      "off": "Pas encore sur le serveur : {{what}}, dans une organisation où les copies de secours ne sont pas activées. Aucune copie ne les contient."
+      "off": "Pas encore sur le serveur : {{what}}, dans une organisation où les copies de secours ne sont pas activées. Aucune copie ne les contient.",
+      "only": "Seulement dans la copie de secours que vous gardez, pas sur ce téléphone : {{what}}. Restaurez-la pour l’envoyer."
     },
     "held": {
       "apartAll": "Tout est dans votre dernière copie de secours.",
@@ -224,7 +226,8 @@
       "damagedCount_many": "{{count, number}} morceaux abîmés laissés de côté",
       "damagedCount_other": "{{count, number}} morceaux abîmés laissés de côté",
       "notAllowed": "Les copies de secours ne sont pas activées pour votre organisation, ou vous n’en êtes pas membre.",
-      "none": "Aucune copie de secours envoyée pour l’instant."
+      "none": "Aucune copie de secours envoyée pour l’instant.",
+      "busy": "Le serveur ouvre encore la copie envoyée avant. Réessayez dans quelques minutes."
     }
   }
 }

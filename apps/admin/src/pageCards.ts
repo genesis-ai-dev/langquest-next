@@ -240,7 +240,7 @@ function lineFace(o) {
   const todo = {
     none: 'Nothing now. Claude files this problem in Linear within 15 minutes.',
     noise: 'Nothing. Claude looked and found nothing to fix.',
-    person: 'Do this yourself, on this page.',
+    person: (KINDS[a.key] && KINDS[a.key].act) || 'Do this yourself, on this page.',
     unreadable: 'Nothing. A refresh reads this part again.',
     count: 'Open the card of each issue, below.'
   }[why] || (f && f.state === 'merged' ? 'Nothing. The line goes when its check runs.' : f && f.state === 'open' && pr ? 'Read pull request ' + pr.number + ', then merge it.' : '');

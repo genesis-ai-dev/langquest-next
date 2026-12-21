@@ -68,6 +68,19 @@ describe('restoring', () => {
     expect(bars.at(-1)![0]).toBe(bars.at(-1)![1]);
   });
 
+  it('brings a recording back whole where the phone has only part of it', async () => {
+    // Why: a file cut short counted as "already on this phone", so the whole one in the backup was passed over.
+    const r = record(world.phone, ME, 3_000);
+    await world.phone.store.put({ event: r.event, status: 'pending' });
+    const dir = folderAt(STICK);
+    await backup.saveBackup(askOf(), dir);
+    world.phone.blobs.set(r.hash, r.bytes.slice(0, 10));
+    const got = await restore.openPicked(await look({ files: filesOf(dir) }), 'pw');
+    expect(await restore.restoreBackups(got.backups, nothing)).toMatchObject({ outcome: 'ok', report: { files: 1, filesAlready: 0 } });
+    expect(world.phone.blobs.get(r.hash)).toEqual(r.bytes);
+    expect(await restore.restoreBackups(got.backups, nothing)).toMatchObject({ outcome: 'ok', report: { files: 0, filesAlready: 1 } });
+  });
+
   it('finds backups saved by hand in the folder picked, or in a folder on the stick, before any password', async () => {
     // Why: only a kept folder counted, and the person heard it was not a backup only after typing the password.
     const dir = await twoDays();

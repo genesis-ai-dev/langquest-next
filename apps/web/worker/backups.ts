@@ -290,6 +290,7 @@ async function begin(request: Request, profileId: string, deps: BackupDeps): Pro
 
   const key = backupKey(profileId, header.id, header.part);
   const headSha256 = bytesToHex(await subtleSha256(bytes));
+  // A newer update of a folder waits for the one before: answering with that one's upload would show its result as the new one's.
   const otherFile = (r: UploadRow) => r.sizeBytes !== size || (r.headSha256 !== null && r.headSha256 !== headSha256);
   let row = await deps.store.find(profileId, header.id, header.part);
   if (!row) {
@@ -309,6 +310,9 @@ async function begin(request: Request, profileId: string, deps: BackupDeps): Pro
     const again = await deps.store.restart(row.id, row.status, { orgIds: header.orgIds, sizeBytes: size, headSha256, uploadId }, deps.now());
     if (!again) await deps.bucket.abort(key, uploadId).catch(() => undefined);
     row = again ?? (await deps.store.get(row.id)) ?? row;
+  }
+  if ((row.status === 'queued' || row.status === 'opening') && otherFile(row)) {
+    return json(409, { error: 'The server is still opening the backup sent before. Try again in a few minutes.', code: 'busy' });
   }
   return json(200, { upload: viewOf(row), partBytes: partBytesOf(row) });
 }

@@ -33,6 +33,7 @@ those, for the open language alone: the kept copy's update removed them from
 the card, and the fold could say "The server has all your work" when it did
 not. Each language's session now keeps its upload list in the store
 (`packages/sync/src/unsentFiles.ts`), and a save, the count and the kept copy
-read all of them. A restore adds what it brought back to those lists. Work of
+read all of them. A restore adds what it brought back to those lists, and a
+language not all on the phone yet keeps on its list what it cannot name. Work of
 an organization where backups are off is still in no backup, but the fold now
 says that it waits, where it said the server had everything.

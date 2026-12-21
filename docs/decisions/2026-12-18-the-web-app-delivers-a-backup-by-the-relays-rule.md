@@ -43,7 +43,8 @@ work.
 Amended (2026-12-21, Carl Sauder): four changes. An upload is told from
 another of the same backup by a hash of its first bytes as well as its size,
 since a kept folder can be updated and keep its size, and was then taken for
-already uploaded (`head_sha256`). A phone uploads by the same
+already uploaded (`head_sha256`); one sent while the server still opens the
+earlier is refused, to be tried again. A phone uploads by the same
 routes and rule (decision
 `2026-12-18-a-backup-never-signs-anyone-in`, as amended). The parts are 5 MiB,
 storage's smallest, not 50: under 50 MB the bar stayed at nothing until the

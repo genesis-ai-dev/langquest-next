@@ -60,8 +60,12 @@ development has none, as it has no nearby key (`docs/environments.md`, The backu
 has open, so the second kind matters: each language's session keeps its upload list in the
 store's meta (`packages/sync/src/unsentFiles.ts`), and a save, the count in the fold and the kept
 copy's update all read every language's from there. The list is all the server lacks, a teammate's
-file this person may not send among it. A restore adds the recordings it brought back to it, or
-nothing would say they are here while their language is closed. Until 2026-12-21 only a save by hand added
+file this person may not send among it. A restore adds the recordings it brought back to it, and
+those it found here already, since a restore the phone stopped may have brought them; else
+nothing would say they are here while their language is closed. A language that is not all on the
+phone yet (just restored, opened offline, its download cut off) keeps on the list what it cannot
+name so far, and drops it once a sync left all of it here. A file the server has at another size is
+still to upload. Until 2026-12-21 only a save by hand added
 them, and only the open language's: the kept copy's update removed recordings the server did not
 have, and the fold could say the server had all the work when it did not.
 
@@ -135,6 +139,8 @@ after a save and as the open language's queue moves. With nothing unsent, the li
 say the server has all the work, and there is no Save: it would ask for a password and a folder
 only to write nothing. Work of an organization where backups are off is counted apart (`off`): the
 fold says it is not on the server and that no backup holds it, and never that the server has it all.
+Nor does it say so while the kept folder holds something this phone does not and the server is not
+known to have (`only`, counted at each update): the fold says how much, and to restore it.
 Otherwise the fold names what is not on the server yet, and while sync is
 live, that it is going there now, unless all of it was refused; Save stays, since a send can stall
 or be refused (`backupNow`). Being online alone decides nothing. Under that it says whether a
@@ -142,8 +148,8 @@ backup has it already: all of it, or what is not in the last one kept apart from
 with the copy on the card on, what is not on the card yet (`inBackupLine`). For that the phone
 keeps short marks of what each holds, not the ids (`backupHeld.ts`).
 
-When the kept copy could not be written (the card is out or full), the Sync row on Me says so too,
-in the fold's words, and opens the fold (`useBackupTrouble`): nobody opens the fold while they
+When the kept copy could not be written (the card is out or full), or stopped by itself because its
+key is gone from the phone (`lost`), the Sync row on Me says so too, in the fold's words, and opens the fold (`useBackupTrouble`): nobody opens the fold while they
 trust the copy to update by itself. Refused work comes before it.
 
 Whatever takes long shows how far it is, keeps the screen awake (`useKeepAwake`) and has a Cancel,
@@ -202,16 +208,18 @@ offers Try again, with the password still typed (`useBackupWork`, `mayWorkAgain`
   first, with a button for it (`restore-first`). An update removes a piece only when what it holds is
   known to be elsewhere (`packages/sync/src/backupKeep.ts`): a change that is in this phone's log, or
   that it held unsent and holds no more, which only the server's having it brings about; a recording
-  whose file is on this phone, or that the server has at the same size. Anything else stays and
-  still restores: a recording whose file the phone lost, or what another phone of the same person
+  that the server has at the same size, or whose file is on this phone, was on its lists when it last
+  made a backup, and is no more. Anything else stays and still restores: a recording whose file the phone lost, or what another phone of the same person
   wrote to the card. What stays longer than it must does no harm, since a restore finds it already
   on the server. Work of an organization the person left, or whose backups were turned off, goes: the
-  header no longer covers it. A folder that holds anyone else's backup, or one the
+  header no longer covers it. Nor is a recording written over with the phone's file when that no
+  longer matches its hash: one cut short on the phone would replace the whole one. New pieces are
+  written before the old ones are looked at, so an update the phone stops goes on from there. A folder that holds anyone else's backup, or one the
   password does not open, is refused, in words. An update that finds the person's organizations
   changed writes the header again, which names them, so no piece is one the header does not cover.
   Any sign-out drops the key and stops the folder (`backupSignOut.ts`). When the key is not on the
-  phone though the folder is on, as after an iPhone is set up again from an iCloud backup, the folder
-  is turned off and the sheet says to turn it on again (`key-gone`). A password the phone learns while signed in (Edit
+  phone though the folder is on, as after a phone is set up again from an iCloud or Google backup, the folder
+  is turned off and the sheet, or Me and the fold when no sheet is open, says to turn it on again (`key-gone`). A password the phone learns while signed in (Edit
   Profile, a reset link) wraps the kept key for it (`rewrapFolder`), and the next update writes
   the header again, so the folder opens with the password the person has now; no piece is
   written again. A backup saved by hand keeps the password of the day it was saved.
@@ -265,7 +273,9 @@ store because no change on the server names it. **Choose a backup folder**
 in it goes up packed into one file (`packBackupFolders`), which the job opens as the folder it
 came from (`openBackupUpload`). The same folder packs to the same bytes, so it resumes as a file
 does; packed again after the phone updated it, its size or its first bytes differ (the Worker keeps
-their hash, `head_sha256`), and the upload begins again.
+their hash, `head_sha256`), and the upload begins again. While the server still opens the one
+before, it is refused (`busy`) and the person is told to try in a few minutes: answered with the
+earlier upload, they would read that one's result as this one's.
 
 | Route (`apps/web/worker/backups.ts`) | What |
 | --- | --- |

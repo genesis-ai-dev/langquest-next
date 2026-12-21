@@ -177,6 +177,24 @@ describe('what a backup holds', () => {
     expect(await backup.updateFolder(askOf({ password: '' }))).toMatchObject({ outcome: 'ok', recordings: 0, changes: 2 });
   });
 
+  it('says what only the folder has, until it is restored here', async () => {
+    const r = record(world.phone, ME, 3_000);
+    await world.phone.store.put({ event: r.event, status: 'pending' });
+    const dir = folderAt(CARD);
+    await backup.keepFolder(askOf(), dir);
+    expect((await backup.readRecords(ME)).folder?.only).toBeUndefined();
+    world.phone.blobs.delete(r.hash);
+    await sentWithoutItsFile(world.phone, r);
+    await backup.updateFolder(askOf({ password: '' }));
+    expect((await backup.readRecords(ME)).folder?.only).toEqual({ changes: 0, recordings: 1 });
+    const got = await opened({ folder: dir });
+    if (!('backups' in got)) throw new Error('did not open');
+    expect(await restore.restoreBackups(got.backups, { actorId: ME, refold: async () => undefined })).toMatchObject({ outcome: 'ok', report: { files: 1 } });
+    expect((await backup.readRecords(ME)).folder?.only).toBeUndefined();
+    expect(await backup.updateFolder(askOf({ password: '' }))).toMatchObject({ outcome: 'ok', recordings: 1 });
+    expect((await backup.readRecords(ME)).folder?.only).toBeUndefined();
+  });
+
   it('keeps what another phone of theirs wrote on the same card, and drops their own once it is sent and gone from the log', async () => {
     const dir = folderAt(CARD);
     await backup.keepFolder(askOf(), dir);
@@ -215,8 +233,15 @@ describe('what a backup holds', () => {
     world.phone.secure.clear();
     expect(await backup.updateFolder(askOf({ password: '' }))).toEqual({ outcome: 'key-gone' });
     expect((await backup.keptFolder(ME))?.on).toBe(false);
+    // Found in the background, no one heard it: it is kept to say on Me and in the fold, until it is read or turned on again.
+    expect(await backup.keptFolder(ME)).toMatchObject({ on: false, lost: true });
     // Turned on again there, the password opens it and it goes on.
     expect(await backup.keepFolder(askOf(), dir)).toMatchObject({ outcome: 'ok', changes: 1 });
+    expect(await backup.keptFolder(ME)).toEqual({ uri: CARD, on: true });
+    world.phone.secure.clear();
+    await backup.updateFolder(askOf({ password: '' }));
+    await backup.stoppedSeen(ME);
+    expect(await backup.keptFolder(ME)).toEqual({ uri: '', on: false });
   });
 
   it('counts apart what waits in an organization where backups are off', async () => {

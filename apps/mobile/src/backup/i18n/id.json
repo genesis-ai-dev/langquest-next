@@ -32,13 +32,15 @@
       "folderGone": "Folder cadangan hilang atau penuh",
       "card": "Di kartu memori · diperbarui: {{ago}}",
       "cardGone": "Kartu memori dilepas atau penuh",
-      "nothing": "Server sudah punya semua pekerjaan Anda"
+      "nothing": "Server sudah punya semua pekerjaan Anda",
+      "stopped": "Salinan cadangan berhenti diperbarui"
     },
     "now": {
       "nothing": "Server sudah punya semua pekerjaan Anda. Tidak ada yang perlu dicadangkan.",
       "waiting": "Belum ada di server: {{what}}.",
       "waitingLive": "Belum ada di server: {{what}}. Sekarang sedang dikirim ke server.",
-      "off": "Belum ada di server: {{what}}, di organisasi yang belum mengaktifkan cadangan. Tidak ada di cadangan mana pun."
+      "off": "Belum ada di server: {{what}}, di organisasi yang belum mengaktifkan cadangan. Tidak ada di cadangan mana pun.",
+      "only": "Hanya ada di cadangan yang Anda simpan, tidak di ponsel ini: {{what}}. Pulihkan untuk mengirimnya."
     },
     "held": {
       "apartAll": "Semuanya ada di cadangan terakhir Anda.",
@@ -178,7 +180,8 @@
       "leftOut_other": "{{count, number}} rekaman tidak dimasukkan: perubahannya belum ada di server",
       "damagedCount_other": "{{count, number}} potongan rusak tidak dimasukkan",
       "notAllowed": "Cadangan belum diaktifkan untuk organisasi Anda, atau Anda bukan anggotanya.",
-      "none": "Belum ada cadangan yang diunggah."
+      "none": "Belum ada cadangan yang diunggah.",
+      "busy": "Server masih membuka cadangan yang dikirim sebelumnya. Coba lagi beberapa menit lagi."
     }
   }
 }

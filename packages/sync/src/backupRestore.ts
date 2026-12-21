@@ -28,7 +28,8 @@ export interface BackupRestoreTarget {
   me: string;
   check?: BackupBatchCheck;
   files: {
-    has(hash: string): Promise<boolean>;
+    /** Whether it is here whole, at the size the backup says. */
+    has(hash: string, size: number): Promise<boolean>;
     /** Takes a recording's bytes a chunk at a time; `commit` names it once its hash checks, `discard` drops it. */
     begin(entry: { hash: string; format: string }): Promise<{ write(bytes: Uint8Array): Promise<void>; commit(): Promise<boolean>; discard(): Promise<void> }>;
   };
@@ -122,11 +123,11 @@ async function restoreEvents(piece: BackupEvents, target: BackupRestoreTarget, r
   if (!report.streams.some((s) => s.orgId === piece.orgId && s.streamId === piece.streamId)) report.streams.push({ orgId: piece.orgId, streamId: piece.streamId });
 }
 
-/** Whether the recording is on the phone now and was not before. */
+/** Whether the recording is on the phone now. */
 async function restoreFile(opened: OpenedBackup, entry: BackupPiece, target: BackupRestoreTarget, report: BackupRestoreReport): Promise<boolean> {
-  if (await target.files.has(entry.hash)) {
+  if (await target.files.has(entry.hash, entry.size)) {
     report.filesAlready += 1;
-    return false;
+    return true;
   }
   const sink = await target.files.begin({ hash: entry.hash, format: entry.format ?? 'm4a' });
   let ok = false;
@@ -153,17 +154,18 @@ export async function restoreBackupPart(opened: OpenedBackup, target: BackupRest
   const pieces = [...opened.index.pieces].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'events' ? -1 : 1));
   const total = pieces.reduce((n, p) => n + p.size, 0);
   let done = 0;
-  const landed: { hash: string; format: string; orgId: string; streamId: string }[] = [];
+  const here: Parameters<typeof listRestoredFiles>[1][number][] = [];
   try {
     for (const entry of pieces) {
       if (entry.kind === 'events') await restoreEventsPiece(opened, entry, target, report);
-      else if (await restoreFile(opened, entry, target, report)) landed.push({ hash: entry.hash, format: entry.format ?? 'm4a', orgId: entry.orgId, streamId: entry.streamId });
+      else if (await restoreFile(opened, entry, target, report)) here.push({ hash: entry.hash, format: entry.format ?? 'm4a', size: entry.size, orgId: entry.orgId, streamId: entry.streamId });
       done += entry.size;
       target.progress?.(done, total);
     }
   } finally {
-    // One stopped part way keeps what it wrote, so what landed is listed all the same.
-    await listRestoredFiles(target.store, landed);
+    // One stopped part way keeps what it wrote, so what landed is listed all the same. An app killed before this
+    // listed nothing: restored again, its files are found here, and listed then.
+    await listRestoredFiles(target.store, here);
   }
   for (const s of report.streams) await target.refold?.(s.orgId, s.streamId);
   return report;

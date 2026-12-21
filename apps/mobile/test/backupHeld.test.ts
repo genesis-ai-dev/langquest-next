@@ -1,4 +1,4 @@
-import { heldOf, heldRows, notHeld, readHeld } from '../src/backup/backupHeld';
+import { heldOf, heldIn, notHeld, readHeld } from '../src/backup/backupHeld';
 
 /** The marks of what a saved backup holds (src/backup/backupHeld.ts). */
 describe('marks of what a backup holds', () => {
@@ -18,10 +18,11 @@ describe('marks of what a backup holds', () => {
     expect(notHeld(some(ids), [readHeld(JSON.stringify(held))])).toEqual({ changes: 0, recordings: 0 });
   });
 
-  it('answers whether any backup held a change, and null with none to look in', () => {
-    const held = heldRows([null, heldOf(some(['a'])), heldOf(some(['b']))]);
-    expect(['a', 'b', 'c'].map(held)).toEqual([true, true, false]);
-    expect(heldRows([null])('a')).toBe(false);
+  it('answers whether any backup held a change or a recording, and null with none to look in', () => {
+    const held = heldIn([null, heldOf(some(['a'])), heldOf({ rows: ['b'], files: ['f'.repeat(64)] })]);
+    expect(['a', 'b', 'c'].map((id) => held('events', id))).toEqual([true, true, false]);
+    expect([held('file', 'f'.repeat(64)), held('file', 'e'.repeat(64)), held('events', 'f'.repeat(64))]).toEqual([true, false, false]);
+    expect(heldIn([null])('events', 'a')).toBe(false);
     expect(notHeld(some(['a']), [null])).toBeNull();
     expect(readHeld('{"rows":1}')).toBeNull();
   });
