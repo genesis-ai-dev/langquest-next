@@ -40,6 +40,12 @@ td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top
 td.n, th.n { text-align: end; white-space: nowrap; }
 tr:last-child td { border-bottom: 0; }
 .scroll { overflow-x: auto; }
+tr[hidden] { display: none; }
+.ptabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }
+.ptabs button { min-height: 48px; padding: 0 14px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; font: inherit; font-weight: 600; font-size: 14px; color: var(--ink2); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.ptabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--primary); }
+.ptabs button:hover, .ptabs button:focus-visible { color: var(--ink); }
+button.morerows { margin-top: 10px; min-height: 40px; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 .bad { color: var(--red); } .warn { color: var(--amber); } .good { color: var(--green); }
 button, .button { min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }

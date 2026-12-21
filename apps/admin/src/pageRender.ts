@@ -204,15 +204,19 @@ export const RENDER_SCRIPT = `const RENDER = {
   },
   feedback(d) {
     if (!d.items.length) return '<p class="muted">No feedback in the last 30 days.</p>';
-    return d.items.map((f) => '<div class="fb"><span class="tag ' + (f.kind === 'bug' ? 'bad' : 'good') + '">' + esc(f.kind) + '</span><span class="tag">' + esc(f.status || 'new') + '</span>' +
+    // What still waits leads; what is done folds to one line, so the list is as long as the work left (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md).
+    const item = (f) => '<div class="fb"><span class="tag ' + (f.kind === 'bug' ? 'bad' : 'good') + '">' + esc(f.kind) + '</span><span class="tag">' + esc(f.status || 'new') + '</span>' +
       '<small>' + when(f.created_at) + (f.context && f.context.screen ? ' · ' + esc(f.context.screen) : '') + (f.context ? ' · ' + esc([f.context.os, f.context.appVersion, f.context.channel].filter(Boolean).join(' ')) : '') + '</small>' +
       '<p>' + (f.body ? esc(f.body) : '<i class="muted">(voice note)</i>') + '</p>' +
       (f.voice_format ? '<p><button class="link" data-voice="' + esc(f.id) + '">Play the voice note' + (f.voice_ms ? ' (' + ms(f.voice_ms) + ')' : '') + '</button></p>' : '') +
       (f.shared_name || f.shared_email ? '<p><small>From ' + esc([f.shared_name, f.shared_email].filter(Boolean).join(', ')) + ' (shared by them)</small></p>' : '') +
-      (f.install_id ? '<p><button type="button" class="link" data-install="' + esc(f.install_id) + '" data-fb-id="' + esc(f.id) + '">Show this phone\\'s diagnostics</button></p><div class="diag-inline" id="diag-' + esc(f.id) + '" hidden></div>' : '') +
+      (f.install_id ? '<p><button type="button" class="link" data-install="' + esc(f.install_id) + '" data-fb-id="' + esc(f.id) + '">Diagnostics</button></p><div class="diag-inline" id="diag-' + esc(f.id) + '" hidden></div>' : '') +
       (f.has_screenshot ? '<p><button class="link" data-shot="' + esc(f.id) + '" data-what="screenshot">Show screenshot</button></p>' : '') +
       (f.has_picture ? '<p><button class="link" data-shot="' + esc(f.id) + '" data-what="picture">Show picture</button></p>' : '') +
       '<p>' + (f.status !== 'seen' && f.status !== 'done' ? '<button type="button" data-fb="' + esc(f.id) + '" data-status="seen">Seen</button> ' : '') +
-      (f.status !== 'done' ? '<button type="button" data-fb="' + esc(f.id) + '" data-status="done">Done</button>' : '<button type="button" data-fb="' + esc(f.id) + '" data-status="new">Open again</button>') + '</p></div>').join('');
+      (f.status !== 'done' ? '<button type="button" data-fb="' + esc(f.id) + '" data-status="done">Done</button>' : '<button type="button" data-fb="' + esc(f.id) + '" data-status="new">Open again</button>') + '</p></div>';
+    const open = d.items.filter((f) => f.status !== 'done'), done = d.items.filter((f) => f.status === 'done');
+    return (open.length ? open.map(item).join('') : '<p class="muted">Every message is marked done.</p>') +
+      (done.length ? '<details class="nfold"><summary>' + num(done.length) + ' done</summary>' + done.map(item).join('') + '</details>' : '');
   }
 };`;

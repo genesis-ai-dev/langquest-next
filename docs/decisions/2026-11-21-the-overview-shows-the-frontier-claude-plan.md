@@ -28,3 +28,10 @@ into the week we are."
 Reverse if: Anthropic gives the plan's usage to a setup token in another
 way, Claude Code stops sending `rate_limit_event`, or a busy week should
 become a Linear issue after all.
+
+Amended (2026-12-21, Carl Sauder): the monitor's two bars are
+no longer on the Overview at all times. The Overview says the plan only when
+it runs ahead of the week (a chip under Watching) or is 90% used (a row under
+Needs you); the numbers are under Keys and access. The Overview was too long
+to see what needs a person, and a plan that is on track is nothing to act on
+(`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`). It still raises no line.

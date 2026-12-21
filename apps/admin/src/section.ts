@@ -43,8 +43,8 @@ export interface Alert {
   measure?: number;
   /**
    * How many issues the line is about, when one line names several that an admin looks at one by one
-   * (20 open user issues, 3 failed tests, 4 suggestions): the menu and the page count each of them
-   * (pageShell.ts lineCount). Absent for one, and for a size of one problem (installs, events, times).
+   * (20 open user issues, 3 failed tests, 4 suggestions): the record of each page's lines counts each of
+   * them (navCounts.ts lineCount); the menu counts the line as one row. Absent for one, and for a size of one problem (installs, events, times).
    */
   count?: number;
 }

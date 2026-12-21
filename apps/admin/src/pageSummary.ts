@@ -68,13 +68,17 @@ details.srow > summary .m .fx { font-size: 12.5px; }
 details.srow > summary .open { font-size: 13px; font-weight: 600; color: var(--primary); white-space: nowrap; }
 details.srow[open] > summary .open .o, details.srow:not([open]) > summary .open .c { display: none; }
 details.srow > .icards { margin: 0 0 12px; }
-ol.msteps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; list-style: none; margin: 6px 0 0; padding: 0; font-size: 11.5px; font-weight: 560; color: var(--grey); }
-ol.msteps li { display: inline-flex; align-items: center; gap: 5px; }
-ol.msteps li + li::before { content: ''; width: 18px; height: 1.6px; background: var(--line); margin: 0 6px; }
-ol.msteps li i { width: 9px; height: 9px; border-radius: 50%; border: 1.6px solid var(--grey); background: var(--card); flex: none; }
-ol.msteps li.done { color: var(--ink2); } ol.msteps li.done i { background: var(--green); border-color: var(--green); } ol.msteps li.done + li::before { background: var(--green); }
-ol.msteps li.now { color: var(--primary); } ol.msteps li.now i { border-color: var(--primary); border-style: dashed; }
-ol.msteps li.fail { color: var(--red); } ol.msteps li.fail i { background: var(--red); border-color: var(--red); box-shadow: 0 0 0 3px var(--redbg); }
+.frows { display: grid; gap: 10px; max-width: 980px; }
+a.frow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; min-height: 64px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); text-decoration: none; }
+a.frow:hover, a.frow:focus-visible { background: var(--soft); }
+a.frow .ft { display: grid; gap: 2px; min-width: 0; } a.frow .ft small { color: var(--muted); font-size: 13px; }
+a.frow .go { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; color: var(--ink2); } a.frow .go svg.i { width: 16px; height: 16px; }
+a.frow .vmark { flex: none; }
+.sblock.own .failed { margin: 0 0 8px; }
+details.srow.decide > summary .bar { background: var(--yellow); }
+details.nfold { margin-top: 10px; } details.nfold > summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; color: var(--ink2); font-size: 13.5px; font-weight: 500; }
+details.nfold > .quiet { margin-top: 2px; }
+@media (max-width: 900px) { a.frow { grid-template-columns: auto minmax(0, 1fr) auto; } a.frow .go { display: none; } }
 .sempty { margin: 0; color: var(--muted); }
 button.chip { min-height: 28px; border: 0; padding: 3px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .chart.hit { box-shadow: 0 0 0 3px var(--primary); transition: box-shadow .3s; }
@@ -105,6 +109,27 @@ function usualOf(values) {
   return [s[cut], s[s.length - 1 - cut]];
 }
 
+/** Whether a day (ISO, UTC as the buckets are) is a Saturday or a Sunday. */
+const isWeekend = (iso) => { const d = new Date(iso).getUTCDay(); return d === 0 || d === 6; };
+/**
+ * The usual range of the day at 'at', from the days before it of its own
+ * kind: weekend days for a Saturday or a Sunday, weekdays for the rest, since
+ * fewer people work on a weekend and a Sunday is not low for a Sunday
+ * (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md). days is
+ * each value's day; without it every day is read alike (usualOf). ok(i) says
+ * whether day i was counted. Five such days or more are read as usualOf reads
+ * them; two to four give their lowest and highest; fewer give no range.
+ */
+function usualFor(values, days, at, ok) {
+  const idx = [];
+  for (let i = 0; i < at; i++) if (values[i] !== null && values[i] !== undefined && (!ok || ok(i))) idx.push(i);
+  if (!days || !days[at]) return usualOf(idx.map((i) => values[i]));
+  const kind = isWeekend(days[at]);
+  const same = idx.filter((i) => days[i] && isWeekend(days[i]) === kind).map((i) => Number(values[i]));
+  if (same.length >= 5) return usualOf(same);
+  return same.length < 2 ? null : [Math.min(...same), Math.max(...same)];
+}
+
 /** A value against its usual range. */
 function comparedTo(value, usual) {
   if (value === null || value === undefined || !usual) return 'none';
@@ -117,10 +142,11 @@ const WORSE_UP = /fail|error|crash|refused|trouble|lost|slow|stamped|mismatch|wa
 /**
  * What a number of the last 14 days says. The newest bucket is today, not
  * over yet, so a count is read from the last full day, against the days
- * before it; a level (a size, a time) is its newest value. A size says how
- * much it grew a day. zero: it counted nothing in the whole range.
+ * before it of its own kind (usualFor: days is each bucket's day, when a
+ * bucket is a day); a level (a size, a time) is its newest value. A size says
+ * how much it grew a day. zero: it counted nothing in the whole range.
  */
-function healthOf(series, metric, unit, counted) {
+function healthOf(series, metric, unit, counted, days) {
   const vals = (series && series.values || []).map((x) => x === null || x === undefined ? null : Number(x));
   const ok = (i) => vals[i] !== null && (!counted || counted[i] !== false);
   const n = vals.length;
@@ -131,13 +157,12 @@ function healthOf(series, metric, unit, counted) {
   const zero = n > 0 && vals.every((x) => !x);
   if (at < 0) return { value: null, at: -1, usual: null, said: 'none', tone: 'none', zero, grow: null };
   const value = vals[at];
-  const before = vals.slice(0, at).filter((x, i) => ok(i));
   if (unit === 'bytes') {
     const first = vals.findIndex((x, i) => ok(i));
     const grow = at > first && first >= 0 ? (value - vals[first]) / (at - first) : null;
     return { value, at, usual: null, said: 'grow', tone: 'note', zero, grow };
   }
-  const usual = usualOf(before);
+  const usual = usualFor(vals, days, at, ok);
   const said = comparedTo(value, usual);
   const worse = WORSE_UP.test(metric);
   const tone = said === 'normal' ? 'ok' : said === 'none' ? 'none' : (said === 'high') === worse ? 'warn' : 'note';
@@ -146,6 +171,8 @@ function healthOf(series, metric, unit, counted) {
 
 /** The words for healthOf's said. */
 const HEALTH_SAID = { normal: 'Normal', high: 'Higher than usual', low: 'Lower than usual', none: 'No usual range yet', grow: 'Grows' };
+/** A number that is out of its usual range: the only ones a page shows as rows; the rest fold into one line. */
+const offUsual = (h) => h.said === 'high' || h.said === 'low';
 
 /**
  * Where a line belongs on a summary: 'need' (it needs a person: Act now or
@@ -171,6 +198,8 @@ function verdictOf(c) {
   if (c.way) out.push(n('way', 'fix is merged and waits for its check.', 'fixes are merged and wait for their check.'));
   if (c.watch) out.push(n('watch', 'thing to watch.', 'things to watch.'));
   if (c.unread) out.push(n('unread', 'part could not be read.', 'parts could not be read.'));
+  // A part the dashboard could not read is its own fault, not a thing for the reader to do.
+  if (c.unread && out.length === 1 && !c.loading) return { tone: 'watch', text: 'Nothing needs you. ' + out[0] };
   if (!out.length) {
     if (c.loading) return { tone: 'wait', text: 'Checking…' };
     if (c.off && c.off === c.parts) return { tone: 'wait', text: 'Not connected.' };
@@ -192,8 +221,10 @@ const PAGE_TILES = {
   safety: [['safety', 'new_events'], ['safety', 'refused'], ['safety', 'upload_delay_p95_ms'], ['safety', 'canary_mismatched']],
   jobs: [['jobs', 'runs'], ['jobs', 'failed'], ['jobs', 'partial'], ['jobs', 'p95_ms']],
   traffic: [['worker', 'requests'], ['worker', 'server_errors'], ['worker', 'slow'], ['worker', 'refused']],
-  storage: [['capacity', 'db_bytes'], ['capacity', 'events_bytes'], ['storage', 'lost_files_installs'], ['storage', 'lost_recordings_installs']],
-  support: [['support', 'feedback'], ['support', 'content_reports'], ['support', 'account_deletions']],
+  // The database's size is the first meter of "Against the plan", so it is no tile too.
+  storage: [['capacity', 'events_bytes'], ['storage', 'lost_files_installs'], ['storage', 'lost_recordings_installs']],
+  // Feedback is on User reports, its one home.
+  support: [['support', 'content_reports'], ['support', 'account_deletions']],
   access: [['integrations', 'webhook_deliveries']],
   userissues: [['userissues', 'looked_at_first']]
 };
@@ -267,7 +298,7 @@ function healthRow(part, metric) {
   const m = (METRIC[part] || {})[metric];
   const got = seriesOf(part, metric);
   if (!m || !got) return null;
-  const h = healthOf(got.s, metric, m.unit, got.hst.counted);
+  const h = healthOf(got.s, metric, m.unit, got.hst.counted, got.hst.step === 'day' ? got.hst.buckets : null);
   const words = healthWords(h, m.unit);
   const on = h.at < 0 ? '' : h.at === got.s.values.length - 1 ? 'now' : 'on ' + bucketLabel(got.hst.buckets[h.at], got.hst.step);
   const line = h.at === got.s.values.length - 1 ? got.s.values : got.s.values.slice(0, -1);
@@ -295,34 +326,56 @@ function groupLines(g) {
 }
 
 /**
- * How many issues a section's lines hold in each bucket (a line as its lineCount, pageShell.ts, so the
- * page and the menu say the same number), and what its parts answered: what verdictOf reads.
+ * How many rows a section's lines make in each bucket (a line is one row, whatever number its words name, so
+ * the page, the menu and the Overview say the same number), and what its parts answered: what verdictOf reads.
  */
 function groupCounts(g, lines) {
   const c = { need: 0, decide: 0, way: 0, watch: 0, unread: 0, loading: 0, off: 0, parts: g.parts.length };
-  for (const l of lines) { if (l.a.key === 'unreadable') c.unread++; else c[l.bucket] += lineCount(l.a); }
+  for (const l of lines) { if (l.a.key === 'unreadable') c.unread++; else c[l.bucket]++; }
   for (const p of g.parts) { const s = results[p]; if (!s) c.loading++; else if (s.state === 'off') c.off++; }
   return c;
 }
 
-/** A line's steps in small: Found, In Linear, Fix written, Merged, Gone; a fix that did not work says Still here, a problem back after its close Shows again. */
-function miniSteps(f) {
-  if (!f) return '';
-  const way = lineWay(f, false, false);
-  if (!way.at) return '';
-  const stuck = f.state === 'stuck' || f.state === 'back';
-  return '<ol class="msteps" aria-label="' + esc('Step ' + way.at + ' of ' + way.steps.length) + '">' + way.steps.map((st, i) => {
-    const cls = i + 1 < way.at ? 'done' : i + 1 === way.at ? (stuck ? 'fail' : 'now') : '';
-    // The step it waits at is not done yet: it says Next, so a dot never says a step is done when it is not.
-    return '<li' + (cls ? ' class="' + cls + '"' : '') + '><i></i>' + esc(stuck && i + 1 === way.at ? (f.state === 'back' ? 'Shows again' : 'Still here') : (cls === 'now' ? 'Next: ' : '') + st[0]) + '</li>';
-  }).join('') + '</ol>';
+/**
+ * A page whose work is a list of its own (User issues, Research, Tutorial videos: pageBlocks.ts fills these):
+ * how many of the list's items wait on a person, or null before the list is read.
+ */
+const PAGE_YOU = {};
+/** A page's rows that need a person beside its lines (User reports: the open problems people sent). */
+const PAGE_NEED = {};
+/**
+ * A line that only counts what its page's own list holds ("17 suggestions wait for a yes or no"): the
+ * Overview shows it, and its own page shows the list, so the page does not say the count twice.
+ */
+const ownListLine = (l) => l.level === 'watch' && l.a.key !== 'unreadable' && Boolean((KINDS[l.a.key] || {}).person);
+/**
+ * What waits on a person on one page: its lines without those its own list holds, and the rows in each
+ * bucket. The menu's number, the page's sentence and the Overview all read this, so they agree.
+ */
+function pageActs(g) {
+  // A list whose answer the page cannot count (a shape it does not know) counts as not read: its lines stay, and the menu still draws.
+  const own = (f) => { try { const n = f ? f() : null; return typeof n === 'number' && n >= 0 ? n : null; } catch { return null; } };
+  const you = own(PAGE_YOU[g.id]);
+  const lines = groupLines(g).filter((l) => you === null || !ownListLine(l));
+  const c = groupCounts(g, lines);
+  if (you !== null) c.decide += you;
+  const sent = own(PAGE_NEED[g.id]) || 0;
+  c.need += sent;
+  return Object.assign(c, { lines, you, sent });
+}
+/** The sentence under a page's title: the page's own words, if any, then what waits (verdictOf). */
+function pageVerdict(g, c) {
+  const verdict = verdictOf(c);
+  const own = PAGE_SAY[g.id] ? PAGE_SAY[g.id](g) : null;
+  const tone = (PAGE_TONE[g.id] && PAGE_TONE[g.id](g)) || verdict.tone;
+  return own ? { tone, text: own + (verdict.tone === 'ok' && !c.off ? '' : ' ' + verdict.text) } : verdict;
 }
 
-/** A line as one row that opens its card: what is wrong, where, its fix, its steps. */
+/** A line as one row that opens its card: what is wrong, where, and its fix. Its steps are on the card. */
 function lineRow(l, g, cls) {
-  const t = splitAlert(tidy(l.a.text));
+  const t = lineWords(l.a.text);
   return '<details class="srow ' + cls + '" data-row="' + esc(lineCardId(l.a)) + '"><summary><span class="bar"></span><span><b>' + esc(t.title) + '</b>' +
-    '<span class="m"><span>' + esc(PART_TITLE[l.a.part] || titleOf(g.id)) + '</span>' + fixHtml(l.a, true) + '</span>' + miniSteps(l.f) + '</span>' +
+    '<span class="m"><span>' + esc(PART_TITLE[l.a.part] || titleOf(g.id)) + '</span>' + fixHtml(l.a, true) + '</span></span>' +
     '<span class="open"><span class="o">Open</span><span class="c">Close</span></span></summary>' +
     '<div class="icards lcards">' + lineCard(l.a, g.id) + '</div></details>';
 }
@@ -365,16 +418,17 @@ function drawSummaryNow() {
   const v = view();
   const el = $('sum');
   if (!el) return;
-  if (v.name !== 'group') { if (v.name === 'all') sayVerdict(null); redraw(el, ''); return; }
+  drawFold();
+  if (v.name !== 'group') { if (v.name === 'all' || v.name === 'map') sayVerdict(null); redraw(el, ''); return; }
   const g = SECTIONS.find((s) => s.id === v.id);
   if (!g || !g.parts.length) { sayVerdict(null); redraw(el, ''); return; }
-  const lines = groupLines(g);
-  const c = groupCounts(g, lines);
-  const own = PAGE_SAY[g.id] ? PAGE_SAY[g.id](g) : null;
-  const verdict = verdictOf(c);
-  const tone = (PAGE_TONE[g.id] && PAGE_TONE[g.id](g)) || verdict.tone;
-  sayVerdict(own ? { tone, text: own + (verdict.tone === 'ok' && !c.off ? '' : ' ' + verdict.text) } : verdict);
+  const c = pageActs(g);
+  const lines = c.lines;
+  sayVerdict(pageVerdict(g, c));
   const parts = [];
+  // What the dashboard itself could not read: its own fault, with the way to read it again, before the page's problems.
+  const unread = lines.filter((l) => l.a.key === 'unreadable');
+  if (unread.length) parts.push('<section class="sblock own">' + unread.map((l) => failed(l.a.text, retryPart(l.a.part))).join('') + '</section>');
   // Tiles: the page's first numbers, each with its usual range.
   const nums = partsWithNumbers(g.id);
   for (const p of nums) sumHistory(p);
@@ -382,19 +436,21 @@ function drawSummaryNow() {
   const tiles = tileKeys.map(([p, m]) => healthTile(healthRow(p, m))).join('');
   if (tiles) parts.push('<div class="stiles">' + tiles + '</div>');
   else if (tileKeys.length) parts.push('<div class="stiles">' + tileKeys.map(([p, m]) => sumHist[p] && sumHist[p].error ? '<div class="stile"><span class="lb">' + esc(METRIC[p][m].label) + '</span><span class="v none">Could not read</span></div>' : skel('tiles')).join('') + '</div>');
-  // The problems that need a person, and the choices: each as its card, as on the page before.
-  const need = lines.filter((l) => l.bucket === 'need' || l.bucket === 'decide');
-  if (need.length) parts.push(block('Needs you', c.need + c.decide, 'need', '<div class="icards lcards">' + need.map((l) => lineCard(l.a, g.id)).join('') + '</div>'));
+  // The problems that need a person, each as its card; then the choices, each as a row that opens its card.
+  const need = lines.filter((l) => l.bucket === 'need');
+  if (need.length) parts.push(block('Needs you', need.length, 'need', '<div class="icards lcards">' + need.map((l) => lineCard(l.a, g.id)).join('') + '</div>'));
   // Until a part answers, its cards' place shimmers, so the page is never empty while it loads (pageLoading.ts).
   else if (c.loading) parts.push(skel('cards'));
+  const decide = lines.filter((l) => l.bucket === 'decide');
+  if (decide.length) parts.push(block('You decide', decide.length, 'watch', decide.map((l) => lineRow(l, g, 'decide')).join('')));
   if (PAGE_BLOCKS[g.id]) { const own = PAGE_BLOCKS[g.id](g); if (own) parts.push(own); }
   const way = lines.filter((l) => l.bucket === 'way');
-  if (way.length) parts.push(block('On its way', c.way, 'way', way.map((l) => lineRow(l, g, 'way')).join('')));
-  const watch = lines.filter((l) => l.bucket === 'watch');
-  if (watch.length) parts.push(block('Watching', c.watch, 'watch', watch.map((l) => lineRow(l, g, 'watch')).join('')));
-  // Every number of the last 14 days as a row; those that stayed at zero as chips.
+  if (way.length) parts.push(block('On its way', way.length, 'way', way.map((l) => lineRow(l, g, 'way')).join('')));
+  const watch = lines.filter((l) => l.bucket === 'watch' && l.a.key !== 'unreadable');
+  if (watch.length) parts.push(block('Watching', watch.length, 'watch', watch.map((l) => lineRow(l, g, 'watch')).join('')));
+  // The numbers of the last 14 days: a row for each one out of its usual range; the rest fold into one line.
   const shownTiles = new Set(tileKeys.map(([p, m]) => p + '.' + m));
-  const rows = [], quiet = [];
+  const rows = [], usual = [], quiet = [];
   let waiting = false;
   for (const p of nums) {
     if (!sumHist[p]) { waiting = true; continue; }
@@ -402,21 +458,44 @@ function drawSummaryNow() {
       if (shownTiles.has(p + '.' + m)) continue;
       const r = healthRow(p, m);
       if (!r) continue;
-      if (r.quiet) quiet.push(r); else rows.push(r);
+      if (r.quiet) quiet.push(r); else if (offUsual(r.h)) rows.push(r); else usual.push(r);
     }
   }
   const errs = nums.filter((p) => sumHist[p] && sumHist[p].error);
-  if (rows.length || quiet.length || waiting || errs.length) {
-    parts.push(block('Each number, last 14 days', 0, '',
-      (rows.length ? '<div class="hrows">' + rows.map(healthLine).join('') + '</div>' : '') +
-      (quiet.length ? '<div class="quiet"><span>Checked, all at zero:</span>' + quiet.map((r) => '<button type="button" class="chip ok" data-chart="' + esc(r.part + '.' + r.metric) + '">✓ ' + esc(r.label) + '</button>').join('') + '</div>' : '') +
+  if (rows.length || usual.length || quiet.length || waiting || errs.length) {
+    const chip = (r, mark) => '<button type="button" class="chip ok" data-chart="' + esc(r.part + '.' + r.metric) + '">' + mark + esc(r.label) + (mark ? '' : ' · ' + esc(r.value)) + '</button>';
+    parts.push(block(rows.length ? 'Out of their usual range' : 'The numbers, last 14 days', rows.length, 'watch',
+      (rows.length ? '<div class="hrows">' + rows.map(healthLine).join('') + '</div>' : waiting ? '' : '<p class="sempty">Every number is in its usual range.</p>') +
+      (usual.length ? '<details class="nfold"><summary>' + esc(countOf(usual.length, 'number', 'numbers')) + ' in ' + (usual.length === 1 ? 'its' : 'their') + ' usual range</summary><div class="quiet">' + usual.map((r) => chip(r, '')).join('') + '</div></details>' : '') +
+      (quiet.length ? '<details class="nfold"><summary>' + esc(countOf(quiet.length, 'number', 'numbers')) + ' checked, all at zero</summary><div class="quiet">' + quiet.map((r) => chip(r, '✓ ')).join('') + '</div></details>' : '') +
       (waiting ? skel('lines') : '') +
       errs.map((p) => failed('Could not read ' + (PART_TITLE[p] || p) + ': ' + sumHist[p].error, 'data-retry-hist="' + esc(p) + '"')).join('')));
   }
-  // Questions about the whole page, with what it shows (pageAsk.ts).
-  parts.push(askBlock('page:' + g.id, g.id, g.title));
   if (redraw(el, parts.join(''))) { annotate(el); wirePictures(); }
   focusCard();
+}
+
+/**
+ * A folded group's page (pageShell.ts NAV fold, #systems): one row for each of its pages, with the page's
+ * sentence under its name and the rows that wait on a person, so one screen says which system needs a look.
+ */
+function drawFold() {
+  const el = $('fold'), v = view();
+  if (!el || v.name !== 'fold') return;
+  const grp = NAV.find((n) => n.fold === v.id);
+  if (!grp) { redraw(el, ''); return; }
+  let need = 0, decide = 0, loading = 0;
+  const rows = grp.ids.map((id) => {
+    const g = SECTIONS.find((s) => s.id === id);
+    const c = pageActs(g), said = pageVerdict(g, c);
+    need += c.need; decide += c.decide; loading += c.loading ? 1 : 0;
+    const n = c.need + c.decide;
+    return '<a class="frow ' + esc(said.tone) + '" href="#g/' + esc(id) + '">' + verdictMark(said.tone) + '<span class="ft"><b>' + esc(g.title) + '</b><small>' + esc(said.text) + '</small></span>' +
+      (n ? '<span class="cnt ' + (c.need ? 'need' : 'watch') + '">' + num(n) + '</span>' : '<span></span>') + '<span class="go">Open ' + svgIcon('go') + '</span></a>';
+  });
+  sayVerdict(need + decide ? { tone: need ? 'need' : 'watch', text: [need ? countOf(need, 'problem needs', 'problems need') + ' you.' : '', decide ? countOf(decide, 'choice waits', 'choices wait') + ' for you.' : ''].filter(Boolean).join(' ') }
+    : loading ? { tone: 'wait', text: 'Checking…' } : { tone: 'ok', text: 'Nothing needs you.' });
+  redraw(el, '<div class="frows">' + rows.join('') + '</div>');
 }
 
 /** Opens All the details at one number's chart: the range buttons, every key and each bucket's records. */

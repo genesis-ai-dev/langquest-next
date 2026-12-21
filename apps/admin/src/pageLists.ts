@@ -449,6 +449,8 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   'data-resolve', 'data-unresolve', 'data-square', 'data-sqi', 'data-claim-on', 'data-close-as', 'data-sm', 'data-sm-go',
   // The line of a user issue's folded card (pageIssues.ts foldCard), which opens the card.
   'data-fold',
+  // The Overview's own row and its user issues row (pageOverview.ts): read the parts again, ask Claude to try again. A long table's rest (page.ts table).
+  'data-reread', 'data-again-issues', 'data-more-rows', 'data-ptab',
   // Remove on an address that gets copies of reports by email (pageOpsRender.ts forwarding).
   'data-fwd-remove',
   // The User issues page's timeline (pageIssueLine.ts): Cards or Timeline, the zoom, and the window's close.

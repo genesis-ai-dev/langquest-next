@@ -143,8 +143,6 @@ export async function attention(env: Env, fresh: boolean, keep?: Keep): Promise<
 
 /** Each card's questions to Claude, and its answers (docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md; migration 20261123233000_ops_card_questions.sql); before it, the page shows the boxes with no talk. */
 const QUESTIONS_SQL = 'select diag.ops_card_questions() as v';
-/** Each page's count of lines, a value a day (migration 20261130031000_ops_nav_counts.sql); before it, the menu draws no lines. */
-const NAV_COUNTS_SQL = 'select diag.ops_nav_counts() as v';
 /** Each claimed issue with who claimed it, and Claude's replies to this admin (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md). */
 const MINE_SQL = 'select diag.ops_mine($1::uuid) as v';
 
@@ -154,14 +152,12 @@ const MINE_SQL = 'select diag.ops_mine($1::uuid) as v';
  * - glance: the start page's 14 days of each section's number (decisions.md 254).
  * - questions: read again each minute while a question waits.
  * - resolves: the lines the page hides until their problem comes back (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md).
- * - navcounts: for the menu's small lines.
  * - mine: the claims, and the replies on the cards this admin talked on.
  */
 const SMALL_READS: Partial<Record<string, (query: Query, profileId: string) => Promise<unknown>>> = {
   glance,
   questions: (query) => query(QUESTIONS_SQL),
   resolves: (query) => query(RESOLVES_SQL),
-  navcounts: (query) => query(NAV_COUNTS_SQL),
   mine: (query, profileId) => query(MINE_SQL, [profileId])
 };
 

@@ -6,10 +6,12 @@ import { METRICS } from '../src/sources/history';
 
 type Health = { value: number | null; at: number; usual: [number, number] | null; said: string; tone: string; zero: boolean; grow: number | null };
 type Counts = { need: number; decide: number; way: number; watch: number; unread: number; loading: number; off: number; parts: number };
-const logic = new Function(`${SUMMARY_LOGIC}; return { usualOf, comparedTo, healthOf, lineBucket, verdictOf, PAGE_TILES };`)() as {
+const logic = new Function(`${SUMMARY_LOGIC}; return { usualOf, usualFor, offUsual, comparedTo, healthOf, lineBucket, verdictOf, PAGE_TILES };`)() as {
+  usualFor: (values: (number | null)[], days: string[] | null, at: number, ok?: (i: number) => boolean) => [number, number] | null;
+  offUsual: (h: { said: string }) => boolean;
   usualOf: (v: (number | null)[]) => [number, number] | null;
   comparedTo: (v: number | null, u: [number, number] | null) => string;
-  healthOf: (s: { agg: string; values: (number | null)[] }, metric: string, unit?: string, counted?: boolean[]) => Health;
+  healthOf: (s: { agg: string; values: (number | null)[] }, metric: string, unit?: string, counted?: boolean[], days?: string[] | null) => Health;
   lineBucket: (level: string, fix: string) => string;
   verdictOf: (c: Counts) => { tone: string; text: string };
   PAGE_TILES: Record<string, [string, string][]>;
@@ -30,6 +32,33 @@ describe('the usual range of a number', () => {
     expect(logic.comparedTo(12, [5, 9])).toBe('high');
     expect(logic.comparedTo(1, [5, 9])).toBe('low');
     expect(logic.comparedTo(1, null)).toBe('none');
+  });
+});
+
+describe('a day is read against days of its own kind (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md)', () => {
+  // 14 days from Monday 2026-12-07: weekdays about 60, Saturdays and Sundays about 12. The last bucket, a Monday, is not over.
+  const dates = Array.from({ length: 14 }, (_, i) => new Date(Date.UTC(2026, 11, 7 + i)).toISOString());
+  const values = [60, 62, 58, 61, 59, 12, 10, 63, 60, 57, 62, 61, 13, 11];
+  it('does not call a Sunday low because it is under the weekdays', () => {
+    // Sunday the 20th (index 13) against the weekend days before it: 12, 10 and 13.
+    expect(logic.usualFor(values, dates, 13)).toEqual([10, 13]);
+    const h = logic.healthOf({ agg: 'sum', values: values.concat([5]) }, 'active_accounts', undefined, undefined, dates.concat([new Date(Date.UTC(2026, 11, 21)).toISOString()]));
+    expect(h).toMatchObject({ value: 11, at: 13, usual: [10, 13], said: 'normal', tone: 'ok' });
+    // Read with every day alike, as before, the same Sunday is far under its range.
+    expect(logic.healthOf({ agg: 'sum', values: values.concat([5]) }, 'active_accounts').said).toBe('low');
+  });
+  it('reads a weekday against weekdays only, so a weekend does not widen its range', () => {
+    expect(logic.usualFor(values, dates, 11)).toEqual([57, 63]);
+    expect(logic.comparedTo(30, logic.usualFor(values, dates, 11))).toBe('low');
+  });
+  it('gives no range from fewer than two days of the kind, and reads every day alike with no dates', () => {
+    expect(logic.usualFor(values, dates, 6)).toBeNull();
+    expect(logic.usualFor([5, 6, 7, 8, 9, 7], null, 5)).toEqual([5, 9]);
+    // A day that was not counted is left out.
+    expect(logic.usualFor(values, dates, 13, (i) => i !== 5)).toEqual([10, 13]);
+  });
+  it('shows a number as a row only when it is out of its usual range', () => {
+    expect(['high', 'low', 'normal', 'none', 'grow'].map((said) => logic.offUsual({ said }))).toEqual([true, true, false, false, false]);
   });
 });
 
@@ -82,7 +111,9 @@ describe('the sentence under a page title', () => {
     expect(logic.verdictOf({ ...none, off: 1 }).text).toBe('Nothing needs you. 1 part is not connected.');
     expect(logic.verdictOf({ ...none, off: 2 })).toEqual({ tone: 'wait', text: 'Not connected.' });
     expect(logic.verdictOf({ ...none, loading: 1 })).toEqual({ tone: 'wait', text: 'Checking…' });
-    expect(logic.verdictOf({ ...none, unread: 1 })).toMatchObject({ tone: 'watch', text: '1 part could not be read.' });
+    // A part the dashboard could not read is its own fault: nothing for the reader to do.
+    expect(logic.verdictOf({ ...none, unread: 1 })).toMatchObject({ tone: 'watch', text: 'Nothing needs you. 1 part could not be read.' });
+    expect(logic.verdictOf({ ...none, need: 1, unread: 1 })).toMatchObject({ tone: 'need', text: '1 problem needs you. 1 part could not be read.' });
   });
 });
 
