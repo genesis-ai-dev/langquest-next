@@ -8784,8 +8784,9 @@
       "done": "Naibalik"
     },
     "parts": {
-      "missing": "Mga bahaging kulang pa: {{parts}}. Ibalik ang mga ito kapag hawak mo na.",
-      "more": "Maaaring may iba pang bahagi ang backup na ito. Ibalik ang mga ito kapag hawak mo na."
+      "missing": "Mga file na kulang pa: {{files}}. Ibalik ang mga ito kapag hawak mo na.",
+      "first": "ang unang file, na walang numero ng bahagi sa pangalan",
+      "more": "Maaaring may iba pang file ang backup na ito. Ibalik ang mga ito kapag hawak mo na."
     },
     "restored": {
       "own_one": "{{count, number}} sa mga pagbabago mo ang mapupunta sa server sa susunod na online ka.",
@@ -8802,8 +8803,7 @@
       "waiting_other": "{{count, number}} pagbabago ng mga kasamahan ang maipapadala lang mula sa sarili nilang mga telepono o backup.",
       "refused_one": "{{count, number}} pagbabago ang hindi pumasa sa pagsusuri at hindi isinama.",
       "refused_other": "{{count, number}} pagbabago ang hindi pumasa sa pagsusuri at hindi isinama.",
-      "damaged_one": "{{count, number}} piraso ng backup ang sira at hindi isinama.",
-      "damaged_other": "{{count, number}} piraso ng backup ang sira at hindi isinama.",
+      "damaged": "Sira at hindi isinama: {{what}}.",
       "notHere_one": "Mag-download pa ng {{count, number}} wika para makita ang lahat.",
       "notHere_other": "Mag-download pa ng {{count, number}} wika para makita ang lahat."
     },
