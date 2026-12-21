@@ -8701,8 +8701,8 @@
     "folderSubHand": "I-update ito dito kapag nakasaksak ang flash drive. Hindi kailangan ng password.",
     "card": {
       "label": "Magtago ng kopya sa memory card ng teleponong ito",
-      "sub": "Ito ang maliit na card sa loob ng telepono, madalas katabi ng SIM card. Hindi ito card o flash drive na isinasaksak sa telepono kung saan ikinakabit ang charger. Kusang nag-a-update ang kopya. Nakakatulong ito kung masira o ma-reset ang telepono, pero hindi kung mawala o makuha ang telepono.",
-      "onSub": "Kusa itong nag-a-update habang nasa loob ng telepono ang card.",
+      "sub": "Kusang nag-a-update ang kopya tuwing may bago kang gawa. Nakatago ito sa maliit na memory card na ikaw mismo ang nagdaragdag sa telepono, nakalagay sa tabi ng SIM card sa maraming telepono. Hindi ito card o flash drive na isinasaksak sa telepono kung saan ikinakabit ang charger. Nakakatulong ang kopya kung masira o ma-reset ang telepono, pero hindi kung mawala o makuha ang telepono.",
+      "onSub": "Kusa itong nag-a-update tuwing may bago kang gawa, habang nasa telepono ang card.",
       "goesSaved": "Kung mawala o makuha ang telepono, kasama nitong mawawala ang kopyang ito. Huling backup na ikaw mismo ang nag-save: {{ago}}.",
       "goesNever": "Kung mawala o makuha ang telepono, kasama nitong mawawala ang kopyang ito. Mag-save din ng backup, at itago ito nang malayo sa telepono.",
       "where": "Susunod, itatanong ng telepono kung saan ito ilalagay. I-tap ang tatlong guhit sa itaas, piliin ang SD card, saka gumawa roon ng bagong folder.",

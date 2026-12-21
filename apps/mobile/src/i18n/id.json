@@ -8331,8 +8331,8 @@
     "folderSubHand": "Perbarui di sini saat flashdisk terpasang. Tidak perlu kata sandi.",
     "card": {
       "label": "Simpan salinan di kartu memori ponsel ini",
-      "sub": "Ini kartu kecil di dalam ponsel, sering kali di samping kartu SIM. Bukan kartu atau flashdisk yang dicolokkan di lubang untuk mengecas. Salinan ini diperbarui otomatis. Berguna jika ponsel rusak atau di-reset, tetapi tidak berguna jika ponsel hilang atau diambil.",
-      "onSub": "Diperbarui otomatis selama kartu tetap di dalam ponsel.",
+      "sub": "Salinan ini diperbarui otomatis setiap kali Anda menambah pekerjaan baru. Tempatnya di kartu memori kecil yang Anda tambahkan sendiri ke ponsel, di banyak ponsel dipasang di samping kartu SIM. Bukan kartu atau flashdisk yang dicolokkan di lubang untuk mengecas. Salinan ini berguna jika ponsel rusak atau di-reset, tetapi tidak berguna jika ponsel hilang atau diambil.",
+      "onSub": "Diperbarui otomatis setiap kali Anda menambah pekerjaan baru, selama kartu ada di ponsel.",
       "goesSaved": "Jika ponsel hilang atau diambil, salinan ini ikut hilang. Cadangan terakhir yang Anda simpan sendiri: {{ago}}.",
       "goesNever": "Jika ponsel hilang atau diambil, salinan ini ikut hilang. Simpan juga cadangan, dan jauhkan dari ponsel.",
       "where": "Setelah ini, ponsel bertanya di mana menyimpannya. Ketuk tiga garis di bagian atas, pilih Kartu SD, lalu buat folder baru di sana.",

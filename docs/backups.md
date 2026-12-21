@@ -135,7 +135,8 @@ Being online alone decides nothing.
   Android, **Keep one backup up to date** on an iPhone. The two buttons say in sight, under each,
   what they are for, since they do not guard against the same thing: Save, kept apart, is for a
   phone that is lost, stolen or broken; the copy on the card inside the phone is only for a phone
-  that breaks or is reset, because the card goes with the phone. A save ends by saying to take the
+  that breaks or is reset, because the card goes with the phone. The card's line opens with what
+  sets it apart, that it updates by itself, and calls it a card the person adds, not one built in. A save ends by saying to take the
   card or stick out and keep it away from the phone, or, where the folder was on the phone itself,
   that it is lost with the phone (`apartLine`). While the copy on the card is on and there is unsent
   work, the fold says the copy goes with the phone and when the person last saved a backup
