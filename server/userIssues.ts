@@ -84,6 +84,12 @@ export interface WatchKind {
     /** The kinds that phone hit in the same 7 days, to tie the words to the records. */
     installKeys: string[];
   } | null;
+  /**
+   * An email to the contact address (migration 20261221170000_report_marks.sql): its subject and text with addresses
+   * and phone numbers taken out, whether the text was cut, and how many files came with it. Never who sent it.
+   * Absent before that migration, and on every other kind.
+   */
+  email?: { id: number; at: string; subject: string; body: string; cut: boolean; files: number } | null;
 }
 
 /** A filed kind that more people hit since: the workflow adds the new counts to its Linear issue, no look needed. */

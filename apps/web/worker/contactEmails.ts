@@ -1,5 +1,6 @@
 import { REPOSITORY } from '../../../server/tutorialFeedback';
 import { serviceClient, type Env } from './env';
+import { forwardDeps, forwardReports } from './forwardReports';
 import type { GithubRun, OidcRule } from './githubOidc';
 
 /**
@@ -45,6 +46,11 @@ export interface ContactEmailsDeps {
   seen(mailbox: string, uidValidity: number, uids: number[]): Promise<number[]>;
   put(mailbox: string, uidValidity: number, emails: ContactEmail[]): Promise<number>;
   failed(mailbox: string, failure: string): Promise<void>;
+  /**
+   * After new emails are kept: their copies go to the dashboard's list now, not at the next cron
+   * (forwardReports.ts). It never fails the call: the cron tries again.
+   */
+  forward?(): Promise<void>;
 }
 
 export class ContactRefused extends Error {}
@@ -160,7 +166,11 @@ export async function handleContactEmails(request: Request, deps: ContactEmailsD
     throw e;
   }
   if (call.kind === 'seen') return json(200, { missing: await deps.seen(call.mailbox, call.uidValidity, call.uids) });
-  if (call.kind === 'put') return json(200, { kept: await deps.put(call.mailbox, call.uidValidity, call.emails) });
+  if (call.kind === 'put') {
+    const kept = await deps.put(call.mailbox, call.uidValidity, call.emails);
+    if (kept > 0 && deps.forward) await deps.forward().catch((e: unknown) => console.error('contact forward', e));
+    return json(200, { kept });
+  }
   await deps.failed(call.mailbox, call.failure);
   return json(200, { ok: true });
 }
@@ -179,6 +189,10 @@ export function contactEmailsDeps(env: Env, verify: ContactEmailsDeps['verify'])
       return Array.isArray(missing) ? missing.map(Number) : [];
     },
     put: async (box, uidValidity, emails) => Number(await rpc('ops_contact_emails_put', { p: { mailbox: box, uidValidity, emails } })) || 0,
-    failed: async (box, failure) => { await rpc('ops_contact_emails_failed', { p_mailbox: box, p_failure: failure }); }
+    failed: async (box, failure) => { await rpc('ops_contact_emails_failed', { p_mailbox: box, p_failure: failure }); },
+    forward: async () => {
+      const f = forwardDeps(env);
+      if (f) await forwardReports(f);
+    }
   };
 }

@@ -8690,15 +8690,24 @@
   "backup": {
     "title": "Kwafin ajiya",
     "help": "Kwafin aikin da ke wannan waya wanda bai iso sabar ba tukuna, an kulle shi da kalmar sirrinku. Ku ajiye shi a kati ko filashin USB, nesa da wayar.",
-    "intro": "Idan wannan waya ta ɓace ko an ƙwace ta kafin aikinku ya iso sabar, kwafin ajiya zai dawo da shi. Yana ɗauke da abin da sabar ba ta da shi tukuna kawai, an kulle shi da kalmar sirrinku. Ku ajiye shi a katin ƙwaƙwalwa ko filashin USB, dabam da wayar.",
+    "intro": "Kwafin ajiya yana dawo da aikin da bai iso sabar ba tukuna. An kulle shi da kalmar sirrinku.",
     "save": "Yi kwafin ajiya",
+    "saveFor": "Yana taimakawa idan wayar ta ɓace, an sace ta ko ta lalace. Ku yi shi a katin ƙwaƙwalwa ko filashin USB, sannan ku ajiye katin ko filashin nesa da wayar.",
     "saveHelp": "Ku zaɓi foldar a katin ƙwaƙwalwa ko filashin USB, sai wayar ta rubuta fayil ɗin kwafin ajiya a ciki.",
+    "where": "Bayan wannan, wayar za ta tambaya inda za a saka shi. Ku taɓa layuka uku da ke sama, ku zaɓi katin ƙwaƙwalwa ko filashin USB, sannan ku yi sabuwar foldar a ciki.",
     "restore": "Dawo da aiki daga kwafin ajiya",
     "restoreHelp": "Yana dawo da aikin da ke cikin kwafin ajiyar da kuka yi, a wannan waya ko a sabuwa. Ba ya bukatar intanet.",
-    "folder": "Sabunta kwafin ajiya da kansa",
     "folderHand": "Ci gaba da sabunta kwafin ajiya ɗaya",
-    "folderSub": "Wayar tana sabunta shi bayan kowane zaman aiki",
     "folderSubHand": "Ku sabunta shi a nan idan an haɗa filashin USB. Ba a buƙatar kalmar sirri.",
+    "card": {
+      "label": "Riƙe kwafi a katin ƙwaƙwalwa na wannan waya",
+      "sub": "Kwafin yana sabunta kansa duk lokacin da kuka yi sabon aiki. Yana kan ƙaramin katin ƙwaƙwalwa da kuke ƙara wa wayar da kanku, wanda a wayoyi da yawa ake sakawa kusa da katin SIM. Ba kati ko filashin da ake jonawa a inda ake saka caja ba ne. Kwafin yana taimakawa idan wayar ta lalace ko an sake saita ta, amma ba ya taimakawa idan wayar ta ɓace ko an ƙwace ta.",
+      "onSub": "Yana sabunta kansa duk lokacin da kuka yi sabon aiki, muddin katin yana cikin wayar.",
+      "goesSaved": "Idan wayar ta ɓace ko an ƙwace ta, wannan kwafi zai tafi tare da ita. Kwafin ajiya na ƙarshe da kuka yi da kanku: {{ago}}.",
+      "goesNever": "Idan wayar ta ɓace ko an ƙwace ta, wannan kwafi zai tafi tare da ita. Ku yi kwafin ajiya ma, ku ajiye shi nesa da wayar.",
+      "where": "Bayan wannan, wayar za ta tambaya inda za a saka shi. Ku taɓa layuka uku da ke sama, ku zaɓi SD card, sannan ku yi sabuwar foldar a ciki.",
+      "notCard": "Waccan foldar ba ta kan katin ƙwaƙwalwa. Ku taɓa layuka uku da ke sama, ku zaɓi SD card. Idan ba ya nan, ku taɓa Yi kwafin ajiya maimakon haka."
+    },
     "update": "Sabunta kwafin ajiya",
     "updateHelp": "Ku zaɓi foldar kwafin ajiyar a filashin USB. Abin da yake sabo kaɗai ake rubutawa, kuma ba a tambayar kalmar sirri.",
     "doneHelp": "Yana rufe wannan, ya koma Daidaitawa da amfani ba intanet.",
@@ -8707,6 +8716,8 @@
       "saved": "Na ƙarshe: {{ago}}",
       "folder": "Yana cikin foldar · an sabunta: {{ago}}",
       "folderGone": "Foldar kwafin ajiya ba ta nan ko ta cika",
+      "card": "Yana kan katin ƙwaƙwalwa · an sabunta: {{ago}}",
+      "cardGone": "An cire katin ƙwaƙwalwa ko ya cika",
       "nothing": "Sabar tana da duk aikinku"
     },
     "now": {
@@ -8753,7 +8764,9 @@
       "done": "An gama",
       "doneLine": "Yana ɗauke da {{holds}}.",
       "parts_one": "Fayil ɗaya ne.",
-      "parts_other": "Fayiloli {{count, number}} ne. Ku riƙe su tare."
+      "parts_other": "Fayiloli {{count, number}} ne. Ku riƙe su tare.",
+      "apart": "Ku cire katin ko filashin USB, ku ajiye shi nesa da wayar.",
+      "onPhone": "Wannan kwafin ajiya yana kan wayar kanta, don haka idan wayar ta ɓace shi ma zai ɓace. Ku yi wani a katin ƙwaƙwalwa ko filashin USB."
     },
     "restoring": {
       "pick": "Zaɓi kwafin ajiya",

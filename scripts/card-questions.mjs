@@ -51,6 +51,7 @@ import { oidcToken } from './gh.mjs';
 import { askedChanges, linearApi, makeAsked } from './linear-sync.mjs';
 import { fileProblems, foundFixProblems } from './card-words.mjs';
 import { FOUND_LABEL } from './watch-model.mjs';
+import { fullOf, readPlan } from './claude-plan.mjs';
 
 export const API = process.env.CARD_QUESTIONS_URL ?? 'https://next.langquest.org/api/card-questions';
 export const AUDIENCE = 'https://next.langquest.org/api/card-questions';
@@ -229,12 +230,32 @@ export function finalVerdicts(resolves, verdicts) {
   });
 }
 
+/**
+ * Whether the team's Claude plan is full now, asked only when something waits (scripts/claude-plan.mjs): { until }
+ * or null. While it is full the run takes no question and checks no resolved line, so a question's two tries are
+ * not used up on a Claude that cannot start (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md).
+ * No reading, and no token to ask with, is not a full plan.
+ */
+async function planFull() {
+  if (process.env.CLAUDE_PLAN_FULL === 'true') return { until: null };
+  if (!process.env.CLAUDE_CODE_OAUTH_TOKEN) return null;
+  const { reading } = await readPlan().catch(() => ({ reading: null }));
+  return fullOf(reading);
+}
+const fullSaid = (what, full) => `::notice title=Claude plan full::The Claude plan is used up${full.until ? ` until ${full.until}` : ''}: ${what} for it, and no try is counted.`;
+
 async function main([step, dir]) {
   if (!dir) throw new Error('usage: node scripts/card-questions.mjs fetch|web|words|report|resolves|checked <dir>');
   mkdirSync(dir, { recursive: true });
   if (step === 'fetch') {
     const questions = await call('GET');
     writeFileSync(join(dir, 'questions.json'), JSON.stringify(questions, null, 2));
+    const full = questions.length ? await planFull() : null;
+    if (full) {
+      console.log(fullSaid(`${questions.length} question${questions.length === 1 ? ' waits' : 's wait'}`, full));
+      output({ n: 0, full: 'true' });
+      return;
+    }
     if (questions.length) await call('POST', { runUrl: runUrl(), questions: questions.map((q) => ({ id: q.id, taken: true })) });
     console.log(`${questions.length} question${questions.length === 1 ? '' : 's'} to answer.`);
     output({ n: questions.length });
@@ -250,6 +271,12 @@ async function main([step, dir]) {
       console.log('The Worker does not check resolved lines yet.');
     }
     writeFileSync(join(dir, 'resolves.json'), JSON.stringify(resolves, null, 2));
+    const full = resolves.length ? await planFull() : null;
+    if (full) {
+      console.log(fullSaid(`${resolves.length} resolved line${resolves.length === 1 ? ' waits' : 's wait'}`, full));
+      output({ r: 0 });
+      return;
+    }
     console.log(`${resolves.length} resolved line${resolves.length === 1 ? '' : 's'} to check.`);
     output({ r: resolves.length });
     return;
