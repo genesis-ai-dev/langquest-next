@@ -27,7 +27,7 @@ import { RELAY_MAX_BODY, relayAs, type RelayWork } from './relay';
  * The file is deleted once the job has opened it, and after 7 days at most, as the organization
  * export's is; the row goes with it then (`expireBackups`, which the Worker's ten-minute tick also
  * runs, so nothing waits for someone to upload or look). Deleting an account dates its rows now
- * (`_delete_account`, migration 20261221180000_backup_uploads_go.sql), so they go at the next tick.
+ * (`_delete_account`, migration 20261221220500_backup_uploads_go.sql), so they go at the next tick.
  * The rows are private (`backup_uploads`, migration 20261218100000_backups.sql).
  */
 
