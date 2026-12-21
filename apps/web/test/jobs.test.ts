@@ -93,6 +93,18 @@ describe('job runner', () => {
     expect(jobEnv('tutorial-comments', { ...v2, YOUTUBE_CLIENT_SECRET: undefined })).toEqual({ skip: 'disabled' });
   });
 
+  it('copies the Linear issues each half hour at :25 and :55 with Linear\'s key alone, and stays off without it', () => {
+    // Why: until the switch day people still write in Linear, so the copy follows it closely (docs/issues-plan.md);
+    // :25 and :55 keep it off the import's quarter hours and the nightly jobs' minutes.
+    expect(jobsDue(Date.UTC(2026, 11, 21, 23, 25))).toEqual([{ key: 'projection' }, { key: 'issues-copy' }]);
+    expect(jobsDue(Date.UTC(2026, 11, 21, 23, 55))).toEqual([{ key: 'projection' }, { key: 'issues-copy' }]);
+    expect(jobsDue(Date.UTC(2026, 11, 21, 23, 40)).map((j) => j.key)).not.toContain('issues-copy');
+    expect(JOBS['issues-copy']).toMatchObject({ job: 'issues_copy', entrypoint: ['node', 'issuescopy.mjs'], timeLimitMs: 60 * 60_000 });
+    expect(jobEnv('issues-copy', { ...v2, LINEAR_API_KEY: 'lin' }))
+      .toEqual({ env: { ...db, LANGQUEST_JOB: 'issues-copy', NODE_OPTIONS: '--max-old-space-size=3072', LINEAR_API_KEY: 'lin' } });
+    expect(jobEnv('issues-copy', v2)).toEqual({ skip: 'disabled' });
+  });
+
   it('keeps each run inside its time limit, and every limit inside the platform\'s six hours', () => {
     expect(JOBS.projection.timeLimitMs).toBe(45 * 60_000);
     expect(JOBS['v2-import'].timeLimitMs).toBe(340 * 60_000);
@@ -141,7 +153,7 @@ describe('job runner', () => {
     // a language too big would have the container killed instead of failing its fold.
     expect(HEAP_LIMIT_MB).toBe(3072);
     for (const key of Object.keys(JOBS) as (keyof typeof JOBS)[]) {
-      const got = jobEnv(key, v2);
+      const got = jobEnv(key, { ...v2, LINEAR_API_KEY: 'lin' });
       expect('env' in got && got.env.NODE_OPTIONS, key).toBe('--max-old-space-size=3072');
     }
   });
