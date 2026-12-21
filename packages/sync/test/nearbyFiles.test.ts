@@ -219,6 +219,21 @@ describe('nearby files: marks and what counts as this person\'s (5.2, 5.4)', () 
     session.close();
   });
 
+  it('a teammate\'s file someone may not send yet is on the list a backup reads, before the server first answers', async () => {
+    // Why: only what this person may upload was listed, and until the first answered sync that leaves out teammates' files:
+    // opened offline, the language's list was written again without them, and the copy on the card lost them.
+    const out = { on: false };
+    const { session, land, store } = await setUp({ mayUpload: false, upload: async () => { throw new Error('offline'); }, transport: (t) => ({ ...t, pull: async (...a) => { if (out.on) throw new Error('offline'); return t.pull(...a); } }) });
+    out.on = true;
+    await land(SAMS, 4 * MB);
+    session.start();
+    session.triggerUpload();
+    let listed: string[] = [];
+    await until(() => { void store.meta('files-unsent:org1/luke').then((v) => { listed = (JSON.parse(v ?? '[]') as [string][]).map(([h]) => h); }); return listed.includes(SAMS); });
+    expect(listed.sort()).toEqual([MINE, SAMS].sort());
+    session.close();
+  });
+
   it('someone who only views uploads a teammate\'s file an accepted event names, naming that event (section 6)', async () => {
     // Why: any phone can carry the team's work. The server lets a viewer put a file up only by naming an
     // accepted event that names it (blob_named_by), so the upload says which (x-named-by).

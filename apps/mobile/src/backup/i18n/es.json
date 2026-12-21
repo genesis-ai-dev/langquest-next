@@ -37,7 +37,8 @@
     "now": {
       "nothing": "El servidor tiene todo tu trabajo. No hay nada que copiar.",
       "waiting": "Aún sin llegar al servidor: {{what}}.",
-      "waitingLive": "Aún sin llegar al servidor: {{what}}. Ya se está enviando."
+      "waitingLive": "Aún sin llegar al servidor: {{what}}. Ya se está enviando.",
+      "off": "Aún sin llegar al servidor: {{what}}, en una organización donde las copias de seguridad no están activadas. No está en ninguna copia."
     },
     "held": {
       "apartAll": "Todo está en tu última copia de seguridad.",
@@ -115,6 +116,9 @@
       "shut_one": "{{count, number}} más no se abrió con esta contraseña.",
       "shut_many": "{{count, number}} más no se abrieron con esta contraseña.",
       "shut_other": "{{count, number}} más no se abrieron con esta contraseña.",
+      "left_one": "{{count, number}} más se deja fuera.",
+      "left_many": "{{count, number}} más se dejan fuera.",
+      "left_other": "{{count, number}} más se dejan fuera.",
       "go": "Restaurar",
       "goHelp": "Devuelve el trabajo a este teléfono. El tuyo irá al servidor la próxima vez que tengas conexión.",
       "progress": "Restaurando…",
@@ -165,7 +169,7 @@
       "none": "No había nada en esta copia de seguridad."
     },
     "outcome": {
-      "nothing": "No hay nada que copiar: el servidor tiene todo tu trabajo.",
+      "nothing": "No hay nada que copiar.",
       "wrong-password": "Esa no es la contraseña con la que se guardó esta copia de seguridad.",
       "no-key": "Las copias de seguridad no están listas en esta versión de LangQuest.",
       "not-a-backup": "Eso no es una copia de seguridad de LangQuest.",
@@ -178,6 +182,7 @@
       "gone": "No se encuentra la carpeta. Vuelve a poner la tarjeta o la memoria USB, o elige otra carpeta.",
       "other-backup": "Esa carpeta tiene otra copia de seguridad. Elige la carpeta de esta copia, o una vacía.",
       "restore-first": "Esa carpeta tiene una copia de seguridad tuya con trabajo que este teléfono no tiene. Restáurala primero, o elige una carpeta vacía.",
+      "key-gone": "Este teléfono ya no tiene la clave de esta copia de seguridad, así que está desactivada. Actívala de nuevo y elige la misma carpeta.",
       "cancelled": "Detenido.",
       "failed": "La copia de seguridad no se completó. Inténtalo de nuevo."
     },

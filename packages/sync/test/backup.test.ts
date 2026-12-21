@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { backupPackListBytes, newDataKey, newBackupId, parseBackupEvents, utf8Decode, wrapForPassword, wrapForServer, type BackupHeader } from '@langquest-next/core/backup';
-import { backupContentsOf } from '../src/backupContents';
+import { backupContentsOf, unsentOrgsHere } from '../src/backupContents';
+import { updateKeptFolder, type PhoneHolds } from '../src/backupKeep';
 import { openBackupFile, openBackupFolder, openBackupUpload, readBackupHeader, type BackupFolderReadable, type BackupReadable, type OpenedBackup } from '../src/backupRead';
 import { emptyRestoreReport, restoreBackupPart, type BackupRestoreTarget } from '../src/backupRestore';
 import { BackupFolderHeld, planPieces, updateBackupFolder, writeBackupFile, type BackupFile, type BackupFolder, type BackupSeal, type BackupTarget } from '../src/backupWrite';
@@ -301,6 +302,121 @@ describe.each(STORES)('backups on the %s store', (_name, make) => {
     const here = memoryFiles();
     expect(await restoreBackupPart(opened, { store: make(), me: 'me', check, files: here })).toMatchObject({ own: 3, teammates: 0, files: 2 });
     expect(await openBackupFolder({ ...folder, list: async () => new Map() }, crypto, { password: PASSWORD })).toEqual({ error: 'not-a-backup' });
+  });
+
+  it('leaves in the folder what neither this phone nor the server is known to have, until one of them does', async () => {
+    // Why: an update removed every piece the phone could not account for: the last copy of a recording whose file the
+    // phone had lost, and whatever another phone of the same person had written there.
+    const old = await oldPhone();
+    const seal = await sealFor('me');
+    const { folder } = memoryFolder();
+    const [lost, freed, here] = [audio('lost', 900), audio('freed', 800), audio('here', 700)];
+    const contents = await backupContentsOf(old.store, new Set([ORG]));
+    await updateBackupFolder(seal, await planPieces(seal, contents.pieces, [fileOf(lost), fileOf(freed), fileOf(here)]), folder);
+
+    // Another phone of mine, with none of those changes. Its server says it has one of the recordings, and it holds another.
+    const store = make();
+    await store.commit({ kept: { orgId: ORG, streamId: LANG, upsert: [{ kind: 'file', id: freed.hash, unitId: '', ref: '', json: JSON.stringify({ size: 800, stored: true }) }] } });
+    const holds: PhoneHolds = { store, hasFile: (f) => f.hash === here.hash, wasUnsent: () => false };
+    const first = await updateKeptFolder(seal, [], folder, holds);
+    expect(first).toMatchObject({ wrote: 0, kept: contents.pieces.length + 1, removed: 2 });
+    expect(first.index.pieces.filter((p) => p.kind === 'file').map((p) => p.hash)).toEqual([lost.hash]);
+    // What it left there still restores.
+    const opened = await openBackupFolder(folder, crypto, { password: PASSWORD }) as OpenedBackup;
+    expect(await restoreBackupPart(opened, { store: make(), me: 'me', check, files: memoryFiles() })).toMatchObject({ own: 3, teammates: 2, files: 1, damaged: { events: 0, files: 0 } });
+
+    // A copy the server holds at another size did not land whole: the card's stays.
+    const stored = (size: number, serverSeq: number) => store.putMany([{ status: 'confirmed', event: { id: `b${serverSeq}`, type: 'v1.BlobStored', orgId: ORG, streamId: LANG, actorId: 'me', deviceId: 'd', hlc: `00000000000000${serverSeq}:000000:d`, serverSeq, payload: { hash: lost.hash, size } } as never }]);
+    await stored(899, 1);
+    expect(await updateKeptFolder(seal, [], folder, holds)).toMatchObject({ kept: contents.pieces.length + 1, removed: 0 });
+    await stored(900, 2);
+    expect(await updateKeptFolder(seal, [], folder, holds)).toMatchObject({ kept: contents.pieces.length, removed: 1 });
+
+    // A header the card spoiled is written again from the key this phone keeps, and what is there still counts.
+    const { files: spoiled, folder: other } = memoryFolder();
+    for (const name of (await folder.list()).keys()) spoiled.set(name, await folder.read(name, 0, 1 << 20));
+    spoiled.set('header.bin', spoiled.get('header.bin')!.subarray(0, 40));
+    expect(await updateKeptFolder(seal, [], other, holds)).toMatchObject({ kept: contents.pieces.length, removed: 0 });
+
+    // The phone the changes are of: a change of its log, or one it held unsent and holds no more, is the server's or in its own pieces.
+    const ids = contents.pieces.flatMap((p) => p.rows.map((r) => r.event.id));
+    const mine: PhoneHolds = { store: old.store, hasFile: () => false, wasUnsent: () => false };
+    expect(await updateKeptFolder(seal, [], { ...folder, remove: async () => undefined, create: async () => ({ write: async () => undefined, close: async () => undefined }) }, mine)).toMatchObject({ kept: 0 });
+    expect(await updateKeptFolder(seal, [], folder, { ...holds, wasUnsent: (id) => id !== ids[0] })).toMatchObject({ kept: 1, removed: contents.pieces.length - 1 });
+    expect(await updateKeptFolder(seal, [], folder, { ...holds, wasUnsent: (id) => ids.includes(id) })).toMatchObject({ kept: 0, removed: 1 });
+  });
+
+  it('opens as it was before an update cut off at any moment, with the old password or organizations or the new', async () => {
+    // Why: a card pulled out as the index was written left a short one, and only the newest was read: the whole folder was "damaged".
+    const old = await oldPhone();
+    const seal = await sealFor('me');
+    const contents = await backupContentsOf(old.store, new Set([ORG]));
+    const { files, folder } = memoryFolder();
+    await updateBackupFolder(seal, await planPieces(seal, contents.pieces, []), folder);
+    const start = new Map(files);
+    const wider: BackupSeal = { ...seal, header: { ...seal.header, orgIds: [ORG, 'org2'] } };
+    const planned = await planPieces(wider, contents.pieces, [fileOf(audio('a', 3_000))]);
+
+    let steps = Number.POSITIVE_INFINITY;
+    let done = 0;
+    const step = () => { if (done++ >= steps) throw new Error('the card is out'); };
+    const cut: typeof folder = {
+      ...folder,
+      create: async (name) => {
+        step();
+        const out = await folder.create(name);
+        return { write: async (b) => { await out.write(b.subarray(0, b.length >> 1)); step(); await out.write(b.subarray(b.length >> 1)); }, close: out.close };
+      },
+      remove: async (name) => { step(); await folder.remove(name); }
+    };
+    await updateBackupFolder(wider, planned, cut);
+    const all = done;
+    expect(all).toBeGreaterThan(5);
+    const seqs: (number | string)[] = [];
+    for (steps = 0; steps < all; steps++) {
+      files.clear();
+      for (const [n, b] of start) files.set(n, b);
+      done = 0;
+      await expect(updateBackupFolder(wider, planned, cut)).rejects.toThrow('the card is out');
+      const opened = await openBackupFolder(folder, crypto, { password: PASSWORD });
+      seqs.push('error' in opened ? opened.error : opened.index.seq);
+      if ('error' in opened) continue;
+      expect(await restoreBackupPart(opened, { store: make(), me: 'me', check, files: memoryFiles() })).toMatchObject({ own: 3, teammates: 2, damaged: { events: 0, files: 0 } });
+    }
+    // The header itself, rewritten only for new organizations or a new password, is the one file with no older copy beside it.
+    expect(seqs.filter((s) => typeof s === 'string')).toEqual(['unfinished']);
+    expect(seqs.filter((s) => typeof s === 'number')).toEqual([...seqs.filter((s) => s === 1), ...seqs.filter((s) => s === 2)]);
+    // And the next update puts that right.
+    steps = Number.POSITIVE_INFINITY;
+    await updateBackupFolder(wider, planned, folder);
+    expect(await openBackupFolder(folder, crypto, { password: PASSWORD })).toMatchObject({ header: { orgIds: [ORG, 'org2'] } });
+  });
+
+  it('lists a restored recording as still to upload in its language, unless the server has it', async () => {
+    // Why: with its change on the server and its language closed, nothing said it was here: it was in no count, no backup, and left the card.
+    const seal = await sealFor('me');
+    const [a, b, c] = [audio('a', 300), audio('b', 400), audio('c', 500)];
+    const { folder } = memoryFolder();
+    await updateBackupFolder(seal, await planPieces(seal, [], [fileOf(a), fileOf(b), fileOf(c, { streamId: 'mark' })]), folder);
+    const opened = await openBackupFolder(folder, crypto, { password: PASSWORD }) as OpenedBackup;
+    const store = make();
+    const had = 'e'.repeat(64);
+    await store.setMeta(`files-unsent:${ORG}/${LANG}`, JSON.stringify([[had, 'wav']]));
+    await store.setMeta(`files-waiting:${ORG}/${LANG}`, '1');
+    // An older build kept only the count of this one: which they are is worked out from its tables.
+    await store.setMeta(`files-waiting:${ORG}/mark`, '2');
+    await store.commit({ kept: { orgId: ORG, streamId: LANG, upsert: [{ kind: 'file', id: b.hash, unitId: '', ref: '', json: JSON.stringify({ size: 400, stored: true }) }] } });
+    const files = memoryFiles();
+    expect(await restoreBackupPart(opened, { store, me: 'me', files })).toMatchObject({ files: 3 });
+    expect(JSON.parse((await store.meta(`files-unsent:${ORG}/${LANG}`))!)).toEqual([[had, 'wav'], [a.hash, 'm4a']]);
+    expect(await store.meta(`files-waiting:${ORG}/${LANG}`)).toBe('2');
+    expect(await store.meta(`files-unsent:${ORG}/mark`)).toBeUndefined();
+    expect(await store.meta(`files-waiting:${ORG}/mark`)).toBe('3');
+    // So a backup made now holds it. Restored again, nothing is listed twice.
+    expect((await backupContentsOf(store, new Set([ORG]), new Set(files.have.keys()))).files.map((f) => f.hash)).toEqual([a.hash]);
+    await restoreBackupPart(opened, { store, me: 'me', files });
+    expect(await store.meta(`files-waiting:${ORG}/${LANG}`)).toBe('2');
+    expect([...(await unsentOrgsHere(store))]).toEqual([ORG]);
   });
 
   it('takes a header rewrapped for a new password when told to, and writes no piece again', async () => {

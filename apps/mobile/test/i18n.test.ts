@@ -137,6 +137,16 @@ describe('the catalogs', () => {
     expect(readFileSync(join(ROOT, 'src/backup/BackupFold.web.tsx'), 'utf8')).toContain("import './backupWords';");
   });
 
+  it("gives the web backups' upload and outcome words as the catalog has them, and its fold shows no others", () => {
+    const full = catalog('en', BACKUP_DIR).backup as Tree;
+    const web = JSON.parse(readFileSync(join(ROOT, 'src/backup/webWords.json'), 'utf8')) as Tree;
+    expect(web, 'copy the changed words of i18n/en.json into webWords.json').toEqual({ backup: { outcome: full.outcome, upload: full.upload } });
+    for (const file of ['BackupFold.web.tsx', 'backupFiles.web.ts', 'backupFolderPack.ts', 'backupUploadModel.ts', 'uploadBackups.ts', 'useBackupUploads.ts']) {
+      const keys = readFileSync(join(ROOT, 'src/backup', file), 'utf8').match(/['`]backup\.[a-zA-Z]+/g) ?? [];
+      expect(keys.filter((k) => !/backup\.(outcome|upload)$/.test(k)), file).toEqual([]);
+    }
+  });
+
   it("the web's catalog files keep every word when nearby sync's and backups' join them (LAN-365)", () => {
     // Both put words under the same sections ("offline"): a shallow join replaced the catalog's section with nearby sync's.
     for (const l of UI_LANGUAGES) {

@@ -37,7 +37,8 @@
     "now": {
       "nothing": "O servidor tem todo o seu trabalho. Nada para fazer backup.",
       "waiting": "Ainda não chegou ao servidor: {{what}}.",
-      "waitingLive": "Ainda não chegou ao servidor: {{what}}. Está indo para o servidor agora."
+      "waitingLive": "Ainda não chegou ao servidor: {{what}}. Está indo para o servidor agora.",
+      "off": "Ainda não chegou ao servidor: {{what}}, em uma organização onde os backups não estão ligados. Não está em nenhum backup."
     },
     "held": {
       "apartAll": "Tudo está no seu último backup.",
@@ -115,6 +116,9 @@
       "shut_one": "Mais {{count, number}} não abriu com esta senha.",
       "shut_many": "Mais {{count, number}} não abriram com esta senha.",
       "shut_other": "Mais {{count, number}} não abriram com esta senha.",
+      "left_one": "Mais {{count, number}} fica de fora.",
+      "left_many": "Mais {{count, number}} ficam de fora.",
+      "left_other": "Mais {{count, number}} ficam de fora.",
       "go": "Restaurar",
       "goHelp": "Coloca o trabalho de volta neste celular. O seu vai para o servidor na próxima vez que você estiver com internet.",
       "progress": "Restaurando…",
@@ -165,7 +169,7 @@
       "none": "Não havia nada neste backup."
     },
     "outcome": {
-      "nothing": "Nada para fazer backup: o servidor tem todo o seu trabalho.",
+      "nothing": "Nada para fazer backup.",
       "wrong-password": "Essa não é a senha com que este backup foi salvo.",
       "no-key": "Os backups não estão prontos nesta versão do LangQuest.",
       "not-a-backup": "Isso não é um backup do LangQuest.",
@@ -178,6 +182,7 @@
       "gone": "Não foi possível chegar à pasta. Coloque o cartão ou o pen drive de volta, ou escolha outra pasta.",
       "other-backup": "Essa pasta tem outro backup. Escolha a pasta deste backup, ou uma pasta vazia.",
       "restore-first": "Essa pasta tem um backup seu com trabalho que este celular não tem. Restaure esse backup primeiro, ou escolha uma pasta vazia.",
+      "key-gone": "Este celular não tem mais a chave deste backup, por isso ele foi desligado. Ligue de novo e escolha a mesma pasta.",
       "cancelled": "Parado.",
       "failed": "O backup não deu certo. Tente de novo."
     },

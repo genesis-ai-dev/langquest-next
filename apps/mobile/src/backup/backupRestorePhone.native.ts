@@ -1,7 +1,7 @@
 // i18n-ignore-file: files, keys and records; no words shown to people.
 import { backupPackListBytes, partsOf } from '@langquest-next/core/backup';
 import {
-  emptyRestoreReport, FOLDER_HEADER, openBackupFile, openBackupFolder, readBackupHeader, restoreBackupPart,
+  emptyRestoreReport, FOLDER_HEADER, folderIndexes, openBackupFile, openBackupFolder, readBackupHeader, restoreBackupPart,
   type BackupReadable, type BackupRestoreReport, type OpenedBackup
 } from '@langquest-next/sync/backup';
 import { sha256 } from '@noble/hashes/sha2';
@@ -29,51 +29,55 @@ export interface PickedBackup { id: string; files?: File[]; folder?: Directory }
 const FOLDER_FILE = /^(header|index-\d{1,9}|[0-9a-f]{32})\.bin$/;
 /** What a saved backup's file may be called, as saved or renamed by a file app ("backup-20261217 (1).bin"). */
 const SAVED_FILE = /\.(lqb|bin)$/i;
-/** Folders looked into below the one picked, when that holds no backup itself: the stick was picked, and the backup is in a folder on it. */
+/** Folders looked into below the one picked: the stick was picked, and a backup is in a folder on it. */
 const FOLDERS_INSIDE = 40;
 
-/** Files by the backup they are parts of; `error`, why the first that is none is none. */
-async function filesByBackup(files: readonly File[]): Promise<{ backups: PickedBackup[]; error: BackupOutcome | null }> {
+type Unread = Exclude<BackupOutcome, 'ok'>;
+interface Found { backups: PickedBackup[]; unread: Unread[] }
+
+/** Files by the backup they are parts of; `unread`, why each of the others is in none. */
+async function filesByBackup(files: readonly File[]): Promise<Found> {
   const byId = new Map<string, File[]>();
-  let error: BackupOutcome | null = null;
+  const unread: Unread[] = [];
   for (const f of files) {
     const got = await readBackupHeader(readableFile(f));
-    if ('error' in got) error ??= got.error;
+    if ('error' in got) unread.push(got.error);
     else byId.set(got.header.id, [...(byId.get(got.header.id) ?? []), f]);
   }
-  return { backups: [...byId].map(([id, parts]) => ({ id, files: parts })), error };
+  return { backups: [...byId].map(([id, parts]) => ({ id, files: parts })), unread };
 }
 
-async function backupsInFolder(dir: Directory): Promise<{ backups: PickedBackup[]; error: BackupOutcome | null }> {
+async function backupsInFolder(dir: Directory): Promise<Found> {
   const here = filesIn(dir);
-  const out: PickedBackup[] = [];
-  let error: BackupOutcome | null = null;
+  const out: Found = { backups: [], unread: [] };
   const header = here.get(FOLDER_HEADER);
   if (header) {
     const got = await readBackupHeader(readableFile(header));
-    if ('error' in got) error = got.error;
-    else out.push({ id: got.header.id, folder: dir });
+    if ('error' in got) out.unread.push(got.error);
+    else out.backups.push({ id: got.header.id, folder: dir });
   }
   // Backups saved by hand may be in the same folder, or the only ones there.
   const saved = await filesByBackup([...here].filter(([name]) => SAVED_FILE.test(name) && !FOLDER_FILE.test(name)).map(([, f]) => f));
-  return { backups: [...out, ...saved.backups], error: error ?? saved.error };
+  return { backups: [...out.backups, ...saved.backups], unread: [...out.unread, ...saved.unread] };
 }
 
-/** What the person picked, looked at before any password is asked for: the backups in it, or why there is none. */
-export async function lookAtPicked(picked: { files?: File[]; folder?: Directory }): Promise<{ backups: PickedBackup[] } | { outcome: Exclude<BackupOutcome, 'ok'> }> {
-  let found: { backups: PickedBackup[]; error: BackupOutcome | null };
+/** Backups picked that cannot be read, and why the first cannot: said, or a file of three would be missed by no one. */
+export interface LeftOut { count: number; why: Unread }
+
+/** What the person picked, looked at before any password is asked for: the backups in it and what is left out, or why there is none. */
+export async function lookAtPicked(picked: { files?: File[]; folder?: Directory }): Promise<{ backups: PickedBackup[]; left: LeftOut | null } | { outcome: Unread }> {
+  let found: Found;
   if (picked.folder) {
     found = await backupsInFolder(picked.folder);
-    if (!found.backups.length) {
-      const inside = picked.folder.list().filter((x): x is Directory => x instanceof Directory).slice(0, FOLDERS_INSIDE);
-      for (const dir of inside) {
-        const more = await backupsInFolder(dir).catch(() => ({ backups: [], error: null }));
-        found = { backups: [...found.backups, ...more.backups], error: found.error ?? more.error };
-      }
+    for (const dir of picked.folder.list().filter((x): x is Directory => x instanceof Directory).slice(0, FOLDERS_INSIDE)) {
+      const more = await backupsInFolder(dir).catch(() => ({ backups: [], unread: [] }));
+      found = { backups: [...found.backups, ...more.backups], unread: [...found.unread, ...more.unread] };
     }
   } else found = await filesByBackup(picked.files ?? []);
-  if (found.backups.length) return { backups: found.backups };
-  const outcome = (found.error ?? 'not-a-backup') as Exclude<BackupOutcome, 'ok'>;
+  // Whatever else a folder holds is not a backup gone wrong; a file the person chose is.
+  const left = picked.folder ? found.unread.filter((why) => why !== 'not-a-backup') : found.unread;
+  if (found.backups.length) return { backups: found.backups, left: left[0] ? { count: left.length, why: left[0] } : null };
+  const outcome = left[0] ?? found.unread[0] ?? 'not-a-backup';
   diag({}, { event: 'restore', outcome });
   return { outcome };
 }
@@ -195,10 +199,10 @@ export async function restoreBackups(opened: readonly OpenedParts[], ask: Restor
       ask.progress?.(Math.min(total, before + done), total);
     };
     const target = { store, me: actorId, files: await filesTarget(), marks: await nearbyMarks(), refold: ask.refold, progress, ...(check ? { check } : {}) };
-    // A language whose stream held nothing before this restore was never downloaded here: its work waits in the log until it is.
-    const streams = new Map(parts.flatMap((p) => p.index.pieces.filter((x) => x.kind === 'events').map((x) => [`${x.orgId}\n${x.streamId}`, x] as const)));
+    // A language never downloaded here (no row, and no place reached in its log): its work waits until it is.
+    const streams = new Map(parts.flatMap((p) => p.index.pieces.map((x) => [`${x.orgId}\n${x.streamId}`, x] as const)));
     let notHere = 0;
-    for (const s of streams.values()) if ((await store.count(s.orgId, s.streamId)) === 0) notHere += 1;
+    for (const s of streams.values()) if ((await store.cursor(s.orgId, s.streamId)) === 0 && (await store.count(s.orgId, s.streamId)) === 0) notHere += 1;
     const leftOut = () => report.waiting + report.refused + report.damaged.events + report.damaged.files;
     for (const o of opened) {
       const leftBefore = leftOut();
@@ -241,13 +245,11 @@ export async function filesToSend(picked: readonly PickedBackup[]): Promise<Back
   return out;
 }
 
-const INDEX_FILE = /^index-(\d{1,9})\.bin$/;
-
 async function packedFolder(dir: Directory): Promise<BackupReadable> {
   const folder = folderOf(dir);
   const sizes = await folder.list();
-  // Only the newest index, since a reader opens no other, then the pieces.
-  const newest = [...sizes.keys()].filter((n) => INDEX_FILE.test(n)).sort((a, b) => Number(INDEX_FILE.exec(b)![1]) - Number(INDEX_FILE.exec(a)![1])).slice(0, 1);
+  // The newest index, and the one before it where an update was cut off and left both: a reader takes the newest that opens.
+  const newest = folderIndexes(sizes.keys()).slice(0, 2);
   const pieces = [...sizes.keys()].filter((n) => /^[0-9a-f]{32}\.bin$/.test(n)).sort();
   const names = [...newest, ...pieces];
   const header = await folder.read(FOLDER_HEADER, 0, sizes.get(FOLDER_HEADER) ?? 0);

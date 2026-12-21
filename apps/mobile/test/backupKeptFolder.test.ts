@@ -121,6 +121,16 @@ describe('turning on the kept folder', () => {
     expect(await backup.keepFolder(askOf(), dir)).toMatchObject({ outcome: 'ok', changes: 1 });
   });
 
+  it('says a folder\'s backup is damaged when none of it opens, and leaves it as it is', async () => {
+    const dir = folderAt(CARD);
+    await backup.keepFolder(askOf(), dir);
+    await backup.stopFolder(ME);
+    dir.files.get('index-1.bin')!.bytes = new Uint8Array(40);
+    const before = [...dir.files.keys()];
+    expect(await backup.keepFolder(askOf(), dir)).toEqual({ outcome: 'damaged' });
+    expect([...dir.files.keys()]).toEqual(before);
+  });
+
   it('leaves a folder alone that holds someone else\'s backup, or one of another password', async () => {
     const dir = folderAt(CARD);
     world.phone = await newPhone('ben');
@@ -150,12 +160,79 @@ describe('what a backup holds', () => {
     expect(await backup.updateFolder(askOf({ password: '' }))).toMatchObject({ outcome: 'ok', recordings: 0 });
   });
 
+  it('keeps the last copy of a recording whose file this phone lost, though it can save it no more', async () => {
+    // Why: the update could not write the recording again, so it took it for sent and removed it: the only copy there was.
+    const { store } = world.phone;
+    const r = record(world.phone, ME, 3_000);
+    await store.put({ event: r.event, status: 'pending' });
+    const dir = folderAt(CARD);
+    await backup.keepFolder(askOf(), dir);
+    world.phone.blobs.delete(r.hash);
+    await store.put({ event: unsentUnit(ME), status: 'pending' });
+    expect(await backup.updateFolder(askOf({ password: '' }))).toMatchObject({ outcome: 'ok', recordings: 1, changes: 3 });
+    // Its change sent, still not its file.
+    await sentWithoutItsFile(world.phone, r);
+    expect(await backup.updateFolder(askOf({ password: '' }))).toMatchObject({ outcome: 'ok', recordings: 1, changes: 2 });
+    await store.put({ status: 'confirmed', event: { ...(r.event as object), id: 'stored', type: 'v1.BlobStored', serverSeq: 91, payload: { hash: r.hash, size: 3_000 } } as never });
+    expect(await backup.updateFolder(askOf({ password: '' }))).toMatchObject({ outcome: 'ok', recordings: 0, changes: 2 });
+  });
+
+  it('keeps what another phone of theirs wrote on the same card, and drops their own once it is sent and gone from the log', async () => {
+    const dir = folderAt(CARD);
+    await backup.keepFolder(askOf(), dir);
+    const first = world.phone;
+    // The second phone restores the card's work, then keeps the same folder, and adds its own.
+    const second = await newPhone(ME, { empty: true });
+    world.phone = second;
+    const got = await opened({ folder: dir });
+    if (!('backups' in got)) throw new Error('did not open');
+    await restore.restoreBackups(got.backups, { actorId: ME, refold: async () => undefined });
+    const theirs = record(second, ME, 2_000, 'L2');
+    await second.store.put({ event: theirs.event, status: 'pending' });
+    expect(await backup.keepFolder(askOf(), dir)).toMatchObject({ outcome: 'ok', changes: 2, recordings: 1 });
+    // The card back in the first: its next update knows nothing of the second's work.
+    world.phone = first;
+    expect(await backup.updateFolder(askOf({ password: '' }))).toMatchObject({ outcome: 'ok', recordings: 1 });
+    // The first phone's own change goes up, and a checkpoint takes its row from the log.
+    const empty = await newPhone(ME, { empty: true });
+    for (const [k, v] of await first.store.metaUnder('backup')) await empty.store.setMeta(`backup${k}`, v);
+    world.phone = { ...first, store: empty.store };
+    const after = await backup.updateFolder(askOf({ password: '' }));
+    expect(after).toMatchObject({ outcome: 'ok', recordings: 1 });
+    const there = await opened({ folder: dir });
+    if (!('backups' in there)) throw new Error('did not open');
+    const third = await newPhone(ME, { empty: true });
+    world.phone = third;
+    await restore.restoreBackups(there.backups, { actorId: ME, refold: async () => undefined });
+    expect(third.blobs).toEqual(new Map([[theirs.hash, theirs.bytes]]));
+    expect((await third.store.getMany([(theirs.event as { id: string }).id])).length).toBe(1);
+  });
+
+  it('turns the folder off, and says so, when its key did not come with the phone\'s own backup', async () => {
+    // Why: an iPhone set up again from iCloud has the folder's address and not its key. Update then said there was nothing to back up.
+    const dir = folderAt(CARD);
+    await backup.keepFolder(askOf(), dir);
+    world.phone.secure.clear();
+    expect(await backup.updateFolder(askOf({ password: '' }))).toEqual({ outcome: 'key-gone' });
+    expect((await backup.keptFolder(ME))?.on).toBe(false);
+    // Turned on again there, the password opens it and it goes on.
+    expect(await backup.keepFolder(askOf(), dir)).toMatchObject({ outcome: 'ok', changes: 1 });
+  });
+
+  it('counts apart what waits in an organization where backups are off', async () => {
+    const { store } = world.phone;
+    await store.put({ event: unsentUnit(ME, 'o2', 'L9'), status: 'pending' });
+    const r = record(world.phone, ME);
+    await store.setMeta(unsentFilesKey('o3', 'L7'), JSON.stringify([[r.hash, 'm4a']]));
+    expect(await backup.unsentHere(askOf())).toMatchObject({ changes: 1, recordings: 0, off: { changes: 1, recordings: 1 } });
+  });
+
   it('counts and holds the recordings still to upload of every language, not only the open one', async () => {
     // Why: only the open language's were counted, so the screen said the server had all the work when it did not.
     world.phone = await newPhone(ME, { empty: true });
     await sentWithoutItsFile(world.phone, record(world.phone, ME, 1_000, 'L1'), 'L1');
     await sentWithoutItsFile(world.phone, record(world.phone, ME, 1_000, 'L2'), 'L2');
-    expect(await backup.unsentHere(askOf())).toEqual({ changes: 0, recordings: 2, refused: 0, apart: null, card: null });
+    expect(await backup.unsentHere(askOf())).toEqual({ changes: 0, recordings: 2, refused: 0, apart: null, card: null, off: { changes: 0, recordings: 0 } });
     expect(await backup.saveBackup(askOf(), folderAt(STICK))).toMatchObject({ outcome: 'ok', recordings: 2, changes: 0 });
   });
 

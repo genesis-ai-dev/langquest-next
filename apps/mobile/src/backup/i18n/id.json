@@ -37,7 +37,8 @@
     "now": {
       "nothing": "Server sudah punya semua pekerjaan Anda. Tidak ada yang perlu dicadangkan.",
       "waiting": "Belum ada di server: {{what}}.",
-      "waitingLive": "Belum ada di server: {{what}}. Sekarang sedang dikirim ke server."
+      "waitingLive": "Belum ada di server: {{what}}. Sekarang sedang dikirim ke server.",
+      "off": "Belum ada di server: {{what}}, di organisasi yang belum mengaktifkan cadangan. Tidak ada di cadangan mana pun."
     },
     "held": {
       "apartAll": "Semuanya ada di cadangan terakhir Anda.",
@@ -101,6 +102,7 @@
       "looks": "Cadangan ini berisi {{holds}}. Disimpan: {{ago}}.",
       "theirs_other": "{{count, number}} lagi milik orang lain dan tidak dimasukkan.",
       "shut_other": "{{count, number}} lagi tidak terbuka dengan kata sandi ini.",
+      "left_other": "{{count, number}} lagi tidak dimasukkan.",
       "go": "Pulihkan",
       "goHelp": "Mengembalikan pekerjaan ke ponsel ini. Pekerjaan Anda sendiri dikirim ke server saat Anda online berikutnya.",
       "progress": "Memulihkan…",
@@ -135,7 +137,7 @@
       "none": "Tidak ada apa-apa di cadangan ini."
     },
     "outcome": {
-      "nothing": "Tidak ada yang perlu dicadangkan: server sudah punya semua pekerjaan Anda.",
+      "nothing": "Tidak ada yang perlu dicadangkan.",
       "wrong-password": "Itu bukan kata sandi yang dipakai saat cadangan ini disimpan.",
       "no-key": "Cadangan belum siap di versi LangQuest ini.",
       "not-a-backup": "Itu bukan cadangan LangQuest.",
@@ -148,6 +150,7 @@
       "gone": "Folder tidak bisa dijangkau. Pasang lagi kartu atau flashdisk, atau pilih folder lain.",
       "other-backup": "Folder itu berisi cadangan lain. Pilih folder untuk cadangan ini, atau folder yang kosong.",
       "restore-first": "Folder itu berisi cadangan Anda dengan pekerjaan yang tidak ada di ponsel ini. Pulihkan dulu, atau pilih folder yang kosong.",
+      "key-gone": "Ponsel ini tidak lagi punya kunci cadangan ini, jadi cadangan ini dimatikan. Aktifkan lagi, lalu pilih folder yang sama.",
       "cancelled": "Dihentikan.",
       "failed": "Cadangan gagal. Coba lagi."
     },

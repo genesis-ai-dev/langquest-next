@@ -55,7 +55,7 @@ export interface BackupProgress {
 }
 
 /** A piece ready to go: its plain bytes known (events) or read as it goes (a file). */
-type Planned = { entry: Omit<BackupPiece, 'at'>; plain?: Uint8Array; file?: BackupFile };
+export type Planned = { entry: Omit<BackupPiece, 'at'>; plain?: Uint8Array; file?: BackupFile };
 
 const hex = (b: Uint8Array) => bytesToHex(b);
 
@@ -190,6 +190,13 @@ export const FOLDER_HEADER = 'header.bin';
 const INDEX_FILE = /^index-(\d{1,9})\.bin$/;
 const PIECE_FILE = /^([0-9a-f]{32})\.bin$/;
 export const folderIndexName = (seq: number) => `index-${seq}.bin`;
+/** Which update an index file is of; null for any other file. */
+export const indexSeqOf = (name: string): number | null => {
+  const m = INDEX_FILE.exec(name);
+  return m ? Number(m[1]) : null;
+};
+/** A folder's index files, newest first. There are two only when an update was cut off. */
+export const folderIndexes = (names: Iterable<string>): string[] => [...names].filter((n) => INDEX_FILE.test(n)).sort((a, b) => indexSeqOf(b)! - indexSeqOf(a)!);
 export const folderPieceName = (id: string) => `${id}.bin`;
 
 export interface FolderUpdated {
@@ -201,13 +208,25 @@ export interface FolderUpdated {
   index: BackupIndex;
 }
 
+export interface FolderUpdateOptions {
+  progress?: BackupProgress;
+  newHeader?: boolean;
+  /**
+   * Asked before any piece is written, when the folder holds pieces that are not in `planned`: the
+   * entries of those to leave there (backupKeep.ts). Without it, they all go. `names`: the folder's
+   * files and their sizes.
+   */
+  leave?(names: ReadonlyMap<string, number>, gone: ReadonlySet<string>): Promise<readonly BackupPiece[]>;
+}
+
 /**
  * Brings the folder up to date with what the phone holds now. Pieces are named by id, so an
  * update writes only new pieces and a new index, then removes what the server has confirmed
  * since. A piece left half-written by a card pulled out has the wrong size, and is written
- * again. The index is written after every piece it names, so the newest index is always whole.
+ * again. The index is written after every piece it names and the older one goes only after that,
+ * so a card pulled out at any moment leaves an index that opens (backupRead.ts reads the newest that does).
  */
-export async function updateBackupFolder(seal: BackupSeal, planned: readonly Planned[], folder: BackupFolder, o: { progress?: BackupProgress; newHeader?: boolean } = {}): Promise<FolderUpdated> {
+export async function updateBackupFolder(seal: BackupSeal, planned: readonly Planned[], folder: BackupFolder, o: FolderUpdateOptions = {}): Promise<FolderUpdated> {
   const before = await folder.list();
   const held = before.has(FOLDER_HEADER) ? readBackupHead(await folder.read(FOLDER_HEADER, 0, before.get(FOLDER_HEADER) ?? 0)) : null;
   if (held && 'header' in held && held.header.id !== seal.header.id) throw new BackupFolderHeld(held.header.id);
@@ -218,9 +237,17 @@ export async function updateBackupFolder(seal: BackupSeal, planned: readonly Pla
     await out.write(head);
     await out.close();
   };
-  // First in a new folder, so a card pulled out early leaves a folder that says whose it is.
+  // First in a new folder, so a card pulled out early leaves a folder that says whose it is; and first over one that no longer reads.
   const whole = held !== null && 'header' in held;
-  if (!whole) await writeHeader();
+  const names = new Map(before);
+  if (!whole) {
+    await writeHeader();
+    names.set(FOLDER_HEADER, head.length);
+  }
+  const keep = new Set(planned.map((p) => folderPieceName(p.entry.id)));
+  const gone = new Set([...before.keys()].filter((name) => PIECE_FILE.test(name) && !keep.has(name)));
+  // An index names only the header's organizations, so a piece of another cannot stay.
+  const left = gone.size > 0 && o.leave ? (await o.leave(names, gone)).filter((p) => gone.has(folderPieceName(p.id)) && seal.header.orgIds.includes(p.orgId)) : [];
   const fresh = planned.filter((p) => before.get(folderPieceName(p.entry.id)) !== p.entry.sealed);
   const total = fresh.reduce((n, p) => n + p.entry.size, 0);
   let done = 0;
@@ -232,22 +259,16 @@ export async function updateBackupFolder(seal: BackupSeal, planned: readonly Pla
     });
     await out.close();
   }
-  // A header that changed (a new password, or the person's organizations) goes in just before the index that matches it:
-  // the index already there opens only with the old one. Rewrapped for a new password it is the same size, so the caller says so.
-  if (whole && (o.newHeader === true || before.get(FOLDER_HEADER) !== head.length)) await writeHeader();
-  const seqs = [...before.keys()].map((name) => INDEX_FILE.exec(name)?.[1]).filter((s): s is string => s !== undefined).map(Number);
-  const seq = Math.max(0, ...seqs) + 1;
-  const index: BackupIndex = { v: 1, id: seal.header.id, orgIds: seal.header.orgIds, part: 1, last: true, savedBy: seal.savedBy, savedAt: seal.savedAt, seq, pieces: planned.map((p) => p.entry) };
+  const seq = (indexSeqOf(folderIndexes(before.keys())[0] ?? '') ?? 0) + 1;
+  const index: BackupIndex = { v: 1, id: seal.header.id, orgIds: seal.header.orgIds, part: 1, last: true, savedBy: seal.savedBy, savedAt: seal.savedAt, seq, pieces: [...planned.map((p) => p.entry), ...left] };
+  const sealed = await sealedIndex(seal, index);
   const out = await folder.create(folderIndexName(seq));
-  await out.write(await sealedIndex(seal, index));
+  await out.write(sealed);
   await out.close();
-  const keep = new Set(planned.map((p) => folderPieceName(p.entry.id)));
-  let removed = 0;
-  for (const name of before.keys()) {
-    if ((PIECE_FILE.test(name) && !keep.has(name)) || INDEX_FILE.test(name)) {
-      await folder.remove(name);
-      if (PIECE_FILE.test(name)) removed += 1;
-    }
-  }
-  return { seq, wrote: fresh.length, kept: planned.length - fresh.length, removed, index };
+  // A header that changed (a new password, or the person's organizations) goes in just after the index that matches it:
+  // until then the older index, still there, opens with the old one. Rewrapped for a new password it is the same size, so the caller says so.
+  if (whole && (o.newHeader === true || before.get(FOLDER_HEADER) !== head.length)) await writeHeader();
+  for (const p of left) gone.delete(folderPieceName(p.id));
+  for (const name of before.keys()) if (gone.has(name) || INDEX_FILE.test(name)) await folder.remove(name);
+  return { seq, wrote: fresh.length, kept: planned.length - fresh.length + left.length, removed: gone.size, index };
 }

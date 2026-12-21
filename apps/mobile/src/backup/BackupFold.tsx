@@ -112,6 +112,7 @@ export function BackupFold(props: {
         {/* What waits, and whether a backup has it already: what a person opens this to learn. */}
         {now.line ? <Text style={txt.sm} accessibilityLiveRegion="polite">{now.line}</Text> : null}
         {inApart ? <Text style={txt.sm}>{inApart}</Text> : null}
+        {now.off ? <Text style={txt.sm}>{now.off}</Text> : null}
       </View>
       {/* On, it comes first, saying so, and its switch turns it off at once. */}
       {folderOn ? (

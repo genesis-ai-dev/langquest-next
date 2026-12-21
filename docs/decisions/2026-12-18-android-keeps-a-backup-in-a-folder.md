@@ -53,6 +53,12 @@ says a copy the person turned on has stopped, not that they should make one.
 And the copy can be turned on again in the folder it was in, after a sign-out
 or a switch turned off: the phone opens the backup there with the password
 and goes on with it, where it used to refuse the folder as another backup's.
-An update removes what the phone does not hold, so it goes on only with a
-folder this phone wrote or has restored; with any other of the person's own,
-as on a card out of a lost phone, it says to restore that one first.
+It goes on only with a folder this phone wrote or has restored; with any other
+of the person's own, as on a card out of a lost phone, it says to restore that
+one first. And an update no longer removes whatever this phone does not hold,
+which was the last copy of a recording whose file the phone had lost, and of
+what the person's other phone wrote to the same card. It removes only what is
+known to be on the server or on this phone, and leaves the rest, which a
+restore can still read (`packages/sync/src/backupKeep.ts`). A piece may then
+stay after the server has it; that costs some of the card's space and nothing
+else.

@@ -37,7 +37,8 @@
     "now": {
       "nothing": "Seva ina kazi yako yote. Hakuna cha kuweka akiba.",
       "waiting": "Bado haijafika kwenye seva: {{what}}.",
-      "waitingLive": "Bado haijafika kwenye seva: {{what}}. Inaenda kwenye seva sasa."
+      "waitingLive": "Bado haijafika kwenye seva: {{what}}. Inaenda kwenye seva sasa.",
+      "off": "Bado haijafika kwenye seva: {{what}}, katika shirika ambalo nakala za akiba hazijawashwa. Haiko kwenye nakala yoyote ya akiba."
     },
     "held": {
       "apartAll": "Yote iko kwenye nakala yako ya mwisho ya akiba.",
@@ -108,6 +109,8 @@
       "theirs_other": "Nyingine {{count, number}} ni za watu wengine na zimeachwa nje.",
       "shut_one": "Nyingine {{count, number}} haikufunguka kwa nenosiri hili.",
       "shut_other": "Nyingine {{count, number}} hazikufunguka kwa nenosiri hili.",
+      "left_one": "Nyingine {{count, number}} imeachwa nje.",
+      "left_other": "Nyingine {{count, number}} zimeachwa nje.",
       "go": "Rejesha",
       "goHelp": "Hurudisha kazi kwenye simu hii. Kazi yako mwenyewe huenda kwenye seva ukiwa mtandaoni tena.",
       "progress": "Inarejesha…",
@@ -150,7 +153,7 @@
       "none": "Hakukuwa na kitu kwenye nakala hii ya akiba."
     },
     "outcome": {
-      "nothing": "Hakuna cha kuweka akiba: seva ina kazi yako yote.",
+      "nothing": "Hakuna cha kuweka akiba.",
       "wrong-password": "Hilo si nenosiri ambalo nakala hii ya akiba ilihifadhiwa nalo.",
       "no-key": "Nakala za akiba hazijawa tayari katika toleo hili la LangQuest.",
       "not-a-backup": "Hiyo si nakala ya akiba ya LangQuest.",
@@ -163,6 +166,7 @@
       "gone": "Folda haifikiki. Rudisha kadi au flash ya USB, au chagua folda nyingine.",
       "other-backup": "Folda hiyo ina nakala nyingine ya akiba. Chagua folda ya nakala hii ya akiba, au folda tupu.",
       "restore-first": "Folda hiyo ina nakala yako ya akiba yenye kazi ambayo haiko kwenye simu hii. Irejeshe kwanza, au chagua folda tupu.",
+      "key-gone": "Simu hii haina tena ufunguo wa nakala hii ya akiba, kwa hiyo imezimwa. Iwashe tena, na uchague folda ileile.",
       "cancelled": "Imesimamishwa.",
       "failed": "Nakala ya akiba haikufaulu. Jaribu tena."
     },

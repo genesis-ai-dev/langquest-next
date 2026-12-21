@@ -256,6 +256,8 @@ export class LanguageSession {
   private recountAt: unknown;
   /** The upload worker's last work list: what `probe` reports for a language kept on disk. */
   private lastUnsent: BlobRef[] = [];
+  /** All the server lacks, teammates' files this person may not upload included: what a backup holds. */
+  private lacked: BlobRef[] = [];
   /** Files sent this session that the server has not confirmed yet: uploaded, though still on the upload list. */
   private readonly sentFiles = new Set<string>();
   /** Each passage's most recordings waiting since its queue was last empty. */
@@ -352,6 +354,7 @@ export class LanguageSession {
         const all = await plan.upload(this.here(), files.sizes());
         const list = this.near ? this.near.uploadable(all) : all;
         this.lastUnsent = list;
+        this.lacked = all;
         this.countUploads();
         return list;
       }),
@@ -986,7 +989,7 @@ export class LanguageSession {
       void this.o.store.setMeta(filesWaitingKey(this.o.orgId, this.o.languageId), String(files)).catch(() => {});
     }
     // Which they are too, so a backup holds them with this language closed (unsentFiles.ts).
-    const unsent = unsentFilesText(this.lastUnsent.filter((r) => !this.sentFiles.has(r.hash)));
+    const unsent = unsentFilesText(this.lacked.filter((r) => !this.sentFiles.has(r.hash)));
     if (unsent !== this.unsentFilesSaved) {
       this.unsentFilesSaved = unsent;
       void this.o.store.setMeta(unsentFilesKey(this.o.orgId, this.o.languageId), unsent).catch(() => {});

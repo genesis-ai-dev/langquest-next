@@ -37,7 +37,8 @@
     "now": {
       "nothing": "Le serveur a tout votre travail. Rien à copier.",
       "waiting": "Pas encore sur le serveur : {{what}}.",
-      "waitingLive": "Pas encore sur le serveur : {{what}}. Cela part au serveur maintenant."
+      "waitingLive": "Pas encore sur le serveur : {{what}}. Cela part au serveur maintenant.",
+      "off": "Pas encore sur le serveur : {{what}}, dans une organisation où les copies de secours ne sont pas activées. Aucune copie ne les contient."
     },
     "held": {
       "apartAll": "Tout est dans votre dernière copie de secours.",
@@ -115,6 +116,9 @@
       "shut_one": "{{count, number}} autre ne s’est pas ouverte avec ce mot de passe.",
       "shut_many": "{{count, number}} autres ne se sont pas ouvertes avec ce mot de passe.",
       "shut_other": "{{count, number}} autres ne se sont pas ouvertes avec ce mot de passe.",
+      "left_one": "{{count, number}} autre est laissée de côté.",
+      "left_many": "{{count, number}} autres sont laissées de côté.",
+      "left_other": "{{count, number}} autres sont laissées de côté.",
       "go": "Restaurer",
       "goHelp": "Remet le travail sur ce téléphone. Le vôtre part au serveur la prochaine fois que vous serez en ligne.",
       "progress": "Restauration…",
@@ -165,7 +169,7 @@
       "none": "Il n’y avait rien dans cette copie de secours."
     },
     "outcome": {
-      "nothing": "Rien à copier : le serveur a tout votre travail.",
+      "nothing": "Rien à copier.",
       "wrong-password": "Ce n’est pas le mot de passe avec lequel cette copie de secours a été faite.",
       "no-key": "Les copies de secours ne sont pas prêtes dans cette version de LangQuest.",
       "not-a-backup": "Ce n’est pas une copie de secours de LangQuest.",
@@ -178,6 +182,7 @@
       "gone": "Le dossier est introuvable. Remettez la carte ou la clé USB, ou choisissez un autre dossier.",
       "other-backup": "Ce dossier contient une autre copie de secours. Choisissez le dossier de cette copie, ou un dossier vide.",
       "restore-first": "Ce dossier contient une de vos copies de secours, avec du travail que ce téléphone n’a pas. Restaurez-la d’abord, ou choisissez un dossier vide.",
+      "key-gone": "Ce téléphone n’a plus la clé de cette copie de secours, elle est donc désactivée. Activez-la de nouveau et choisissez le même dossier.",
       "cancelled": "Arrêté.",
       "failed": "La copie de secours n’a pas abouti. Réessayez."
     },

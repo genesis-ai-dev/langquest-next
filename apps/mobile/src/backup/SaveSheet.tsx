@@ -121,7 +121,7 @@ export function SaveSheet(props: {
     if (saved.outcome !== 'ok') { finish(saved.outcome); return; }
     finish('ok', [
       // A kept folder can be turned on with nothing unsent: it fills as the person works.
-      saved.changes + saved.recordings > 0 ? t('backup.saving.doneLine', { holds: holdsLine(saved) }) : t('backup.now.nothing'),
+      saved.changes + saved.recordings > 0 ? t('backup.saving.doneLine', { holds: holdsLine(saved) }) : t('backup.outcome.nothing'),
       ...(mode === 'save' ? [t('backup.saving.parts', { count: saved.parts })] : []),
       ...(mode === 'save' || !CARD ? [apartLine(place, !CARD)] : [])
     ]);
@@ -135,7 +135,7 @@ export function SaveSheet(props: {
     const saved = await updateFolder(ask(), folder);
     if (saved.outcome !== 'ok') { finish(saved.outcome); return; }
     finish('ok', [
-      saved.changes + saved.recordings > 0 ? t('backup.saving.doneLine', { holds: holdsLine(saved) }) : t('backup.now.nothing'),
+      saved.changes + saved.recordings > 0 ? t('backup.saving.doneLine', { holds: holdsLine(saved) }) : t('backup.outcome.nothing'),
       apartLine(folderPlace(folder.uri), !CARD)
     ]);
   }, failed);
