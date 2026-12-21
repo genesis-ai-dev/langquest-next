@@ -24,8 +24,8 @@ export function setPasswordLine(forAccount: boolean, signInName: string | null):
 
 /**
  * A backup's seal, made while the person picks a folder: making it stretches the password through
- * scrypt, the slowest part of a save on a cheap phone, and the system picker is native, so the two
- * overlap (backupPhone.native.ts, `startSeal`).
+ * scrypt, the slowest part of a save on a cheap phone, so the two overlap (backupPhone.native.ts,
+ * `startSeal`).
  */
 export interface PreparedSeal { readonly kdfMs: number }
 
@@ -53,15 +53,18 @@ export function backupNow(waiting: BackupWaiting | null, live: boolean): { save:
  * What the Backup sheet shows while it works: a bar filled to `percent` (0 to 100), or a moving bar
  * while the amount is not known yet, and a line saying what it does. Before the first byte a save
  * seals with the password, which takes seconds on a phone, then signs and gathers the work; a
- * restore opens the backup with the password. Without a line there, it looked stopped.
+ * restore opens the backup with the password. Without a line there, it looked stopped. `stretched`:
+ * how far the phone is with the password (0 to 100), which fills the bar until it is done.
  */
-export function backupWorking(mode: 'save' | 'folder' | 'update' | 'restore', progress: { done: number; total: number } | null, opened: boolean): { percent: number | null; line: string } {
+export function backupWorking(
+  mode: 'save' | 'folder' | 'update' | 'restore', progress: { done: number; total: number } | null, opened: boolean, stretched: number | null
+): { percent: number | null; line: string } {
   if (progress && progress.total > 0) {
     return { percent: Math.min(100, (progress.done / progress.total) * 100), line: t('backup.saving.progress', { done: formatBytes(progress.done), total: formatBytes(progress.total) }) };
   }
   const line = mode === 'restore' ? (opened ? t('backup.restoring.progress') : t('backup.restoring.unsealing'))
     : mode === 'update' ? t('backup.saving.gathering') : t('backup.saving.sealing');
-  return { percent: null, line };
+  return { percent: !opened && stretched !== null && stretched > 0 && stretched < 100 ? stretched : null, line };
 }
 
 /** The last backup this phone saved for this person: when, where, and what it held. Kept in the event store's meta. */

@@ -22,7 +22,7 @@ shared with it. The plan and its reasons are `docs/backup-files-plan.md`. The de
   open, not after a rename: Android's storage framework cannot rename a file once written.
 - **No share sheet.** The person picks a folder (a card, a stick, Downloads); Quick Share and
   AirDrop wait for a sharing module the app does not have.
-- **scrypt in JavaScript** (`@noble/hashes`) at N=2^15, not native Argon2id; its time on the
+- **scrypt in JavaScript** (`scryptModel.ts`) at N=2^15, not native Argon2id; its time on the
   cheapest field phone is still to measure, and a later file can ask more.
 - **The kept folder keeps the backup's data key**, not a key derived from the password, and any
   sign-out drops it.
@@ -99,8 +99,10 @@ data key is wrapped twice:
   stored in the file).
 
 On a phone, AES-GCM is expo-crypto's native one and the rest is noble's
-(`apps/mobile/src/backup/backupCryptoModel.ts`); `apps/mobile/test/backupCryptoModel.test.ts`
-checks it against Node's, which the server's job runs.
+(`apps/mobile/src/backup/backupCryptoModel.ts`), but for scrypt's mixing, written out for the
+phone's JavaScript engine (`scryptModel.ts`), which takes a third less time than noble's there.
+`apps/mobile/test/backupCryptoModel.test.ts` and `scryptModel.test.ts` check them against Node's,
+which the server's job runs, and RFC 7914's vectors.
 
 ## On a phone
 
@@ -125,12 +127,14 @@ Being online alone decides nothing.
   a time: the button tapped says it is working (Checking…, Opening…, a spinner), a second tap does
   nothing, and nothing closes the sheet until the work is done. While Continue says Checking…, a
   bar above it fills with the rounds of stretching the password takes (`Stretching` in `lock.ts`;
-  a password set here is stretched once, for its wrap, and not again to check it). The folder
-  picker opens before the backup's seal is made, so the password's scrypt, the slowest part on a
-  cheap phone, runs while the person picks (`startSeal`). A password field starts in small letters (the kit's `Field`).
-  Before the first byte, while the
-  phone seals with the password (seconds) and gathers the work, a moving bar and a line say so
-  (`backupWorking`).
+  a password set here is stretched once, for its wrap, and not again to check it). A password
+  field starts in small letters (the kit's `Field`). Then the sheet says Saving a backup, and the
+  folder picker opens over it: the password's scrypt, the slowest part on a cheap phone, runs while
+  the person picks (`startSeal`), resting every few moments, so the app hears the folder at once and
+  a bar that fills shows how far it is when the picker closes (`backupWorking`). It used to hold
+  JavaScript until done, and the picker closed on the password sheet, which stood there. A picker
+  closed with no folder, or a wrong one, goes back to the password, and the next try uses the seal
+  already made. A moving bar follows while the phone gathers the work.
 - **A kept folder**, one backup kept up to date: **Keep a copy on this phone's memory card** on
   Android, **Keep one backup up to date** on an iPhone. The two buttons say in sight, under each,
   what they are for, since they do not guard against the same thing: Save, kept apart, is for a

@@ -22,7 +22,7 @@ import {
 } from './backupPhone';
 import {
   apartLine, backupLine, backupNow, backupOrgs, cardGoesLine, folderPlace, setPasswordLine, backupWorking, holdsLine, missingLine, outcomeLine, restoredLines,
-  type BackupOutcome, type BackupRecords, type BackupWaiting, type SaveAsk
+  type BackupOutcome, type BackupRecords, type BackupWaiting, type PreparedSeal, type SaveAsk
 } from './backupModel';
 
 type Mode = 'save' | 'folder' | 'update' | 'restore';
@@ -76,7 +76,13 @@ export function BackupFold(props: {
   // How far the phone has stretched the password while Continue says Checking… (seconds on a slow phone).
   const [stretch, setStretch] = useState<number | null>(null);
   const stretched = (done: number, total: number) => setStretch(total > 0 ? (done / total) * 100 : null);
+  // How far it is with the seal, or with opening one, once the password is known to be right.
+  const [sealing, setSealing] = useState<number | null>(null);
   const going = useRef(false);
+  // The seal being made, or made and not used yet: a picker closed with no folder, or a wrong one, does not make the phone start again.
+  const seal = useRef<{ password: string; made: Promise<PreparedSeal> } | null>(null);
+  // Which filling of the bar is the last: one left behind (a password typed anew, the sheet closed) no longer moves it.
+  const filling = useRef(0);
   const [waiting, setWaiting] = useState<BackupWaiting | null>(null);
   const sync = useSyncStatus();
   // The handle may be a new object each render: read through a ref, so it does not restart the count below.
@@ -114,7 +120,9 @@ export function BackupFold(props: {
   if (!BACKUPS_BUILT || orgIds.length === 0) return null;
 
   const close = () => {
-    setMode(null); setPassword(''); setAgain(''); setProblem(null); setProgress(null); setStretch(null); setLines([]); setOpened(null); setPicked(null);
+    seal.current = null;
+    filling.current += 1;
+    setMode(null); setPassword(''); setAgain(''); setProblem(null); setProgress(null); setStretch(null); setSealing(null); setLines([]); setOpened(null); setPicked(null);
     void read().catch((e: unknown) => reportError('backup: read', e));
   };
   const begin = async (m: Mode) => {
@@ -133,6 +141,20 @@ export function BackupFold(props: {
     moreFiles,
     progress: (done, total) => setProgress({ done, total })
   });
+  /** Fills the working step's bar with how far scrypt is, a percent at a time. */
+  const fillsBar = () => {
+    const mine = ++filling.current;
+    let shown = 0;
+    setSealing(null);
+    return (done: number) => {
+      const percent = Math.floor(done * 100);
+      if (filling.current === mine && percent > shown) { shown = percent; setSealing(percent); }
+    };
+  };
+  const sealFor = (asked: SaveAsk): Promise<PreparedSeal> => {
+    if (seal.current?.password !== asked.password) seal.current = { password: asked.password, made: startSeal(asked, fillsBar()) };
+    return seal.current.made;
+  };
   const finish = (outcome: BackupOutcome, done: string[]) => {
     setStep('done'); setWorked(outcome === 'ok');
     setLines(outcome === 'ok' ? done : [outcomeLine(outcome)]);
@@ -144,7 +166,7 @@ export function BackupFold(props: {
     if (mode === 'restore') {
       if (!picked) return;
       setStep('working');
-      const got = await openPicked(picked, password);
+      const got = await openPicked(picked, password, fillsBar());
       if ('outcome' in got) { setStep('password'); setProblem(outcomeLine(got.outcome)); return; }
       setOpened(got);
       if (got.look.savedBy === actorId) setStep('look'); else finish('someone-else', []);
@@ -162,19 +184,20 @@ export function BackupFold(props: {
       if (checked.kind === 'wait') { setProblem(t('backup.password.wait', { time: formatClock(checked.ms) })); return; }
       if (checked.kind !== 'ok') { setProblem(t('backup.password.wrong')); return; }
     }
-    // The picker first, then the seal: the picker is native, so the password's scrypt (the slowest
-    // part on a cheap phone) runs while the person picks. Asked for in this order, the picker opens
-    // before scrypt takes JavaScript.
-    const picking = pickFolder();
+    // The sheet says it is saving before the picker covers it, so the password is not asked for again, as
+    // it seemed, when the picker closes. The password's scrypt, the slowest part on a cheap phone, runs
+    // while the person picks, and its bar goes on from there.
+    setStep('working');
     const asked = ask();
-    const sealing = startSeal(asked);
+    const picking = pickFolder();
+    const made = sealFor(asked);
     const dir = await picking;
-    if (!dir) return;
+    if (!dir) { setStep('password'); return; }
     const place = folderPlace(dir.uri);
     // A copy on the phone itself would be lost with it, or go with a reset: Continue opens the picker again.
     if (CARD && mode === 'folder' && place !== 'removable') { setStep('password'); setProblem(t('backup.card.notCard')); return; }
-    setStep('working');
-    const saved = mode === 'folder' ? await keepFolder(asked, dir, sealing) : await saveBackup(asked, dir, sealing);
+    seal.current = null;
+    const saved = mode === 'folder' ? await keepFolder(asked, dir, made) : await saveBackup(asked, dir, made);
     if (saved.outcome !== 'ok') { finish(saved.outcome, []); return; }
     finish('ok', [
       // A kept folder can be turned on with nothing unsent: it fills as the person works.
@@ -234,7 +257,7 @@ export function BackupFold(props: {
   });
 
   const go = run('go', afterPassword);
-  const working = step === 'working' && mode ? backupWorking(mode, progress, opened !== null) : null;
+  const working = step === 'working' && mode ? backupWorking(mode, progress, opened !== null, sealing) : null;
   const now = backupNow(waiting, syncStanding(language) === 'live');
   const summary = backupLine(records, folderOn ? (CARD ? 'card' : 'folder') : null, Date.now(), !now.save);
   const folderLabel = CARD ? t('backup.card.label') : t('backup.folderHand');
@@ -323,7 +346,7 @@ export function BackupFold(props: {
           ) : null}
           {working ? (
             <>
-              {/* Until the amount is known the bar moves on the native side, so sealing with the password, which keeps JavaScript busy, never looks stopped. */}
+              {/* It fills as the phone stretches the password, moves while the work is gathered, and fills again as it is written. */}
               {working.percent === null ? <MovingBar /> : <ProgressBar value={working.percent} label={working.line} />}
               <Text style={txt.smMuted} accessibilityLiveRegion="polite">{working.line}</Text>
               <Text style={txt.smMuted}>{t('backup.saving.keep')}</Text>

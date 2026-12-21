@@ -18,14 +18,14 @@ export async function pickBackupFiles(): Promise<File[]> { return []; }
 export async function backupOrgsHere(_actorId: string, _heard: readonly string[] | null): Promise<string[]> { return []; }
 export async function readRecords(_actorId: string): Promise<BackupRecords> { return { saved: null, folder: null }; }
 export async function unsentHere(_ask: Pick<SaveAsk, 'orgIds' | 'moreFiles'>): Promise<BackupWaiting | null> { return null; }
-export function startSeal(_ask: Pick<SaveAsk, 'actorId' | 'orgIds' | 'password' | 'now'>): Promise<PreparedSeal> { return Promise.resolve({ kdfMs: 0 }); }
+export function startSeal(_ask: Pick<SaveAsk, 'actorId' | 'orgIds' | 'password' | 'now'>, _heard?: (done: number) => void): Promise<PreparedSeal> { return Promise.resolve({ kdfMs: 0 }); }
 export async function saveBackup(_ask: SaveAsk, _dir: Directory, _sealed?: Promise<PreparedSeal>): Promise<BackupSaved> { return { outcome: 'no-key' }; }
 export async function keptFolder(_actorId: string): Promise<KeptFolder | null> { return null; }
 export async function keepFolder(_ask: SaveAsk, _dir: Directory, _sealed?: Promise<PreparedSeal>): Promise<BackupSaved> { return { outcome: 'no-key' }; }
 export async function stopFolder(_actorId: string): Promise<void> {}
 export async function rewrapFolder(_actorId: string, _password: string): Promise<boolean> { return false; }
 export async function updateFolder(_ask: Omit<SaveAsk, 'plainNames'>, _picked?: Directory): Promise<BackupSaved> { return { outcome: 'nothing' }; }
-export async function openPicked(_picked: { files?: File[]; folder?: Directory }, _password: string): Promise<OpenedParts | { outcome: 'not-a-backup' }> {
+export async function openPicked(_picked: { files?: File[]; folder?: Directory }, _password: string, _heard?: (done: number) => void): Promise<OpenedParts | { outcome: 'not-a-backup' }> {
   return { outcome: 'not-a-backup' };
 }
 export async function restoreParts(_opened: OpenedParts, _actorId: string, _refold: (orgId: string, streamId: string) => Promise<void>,
