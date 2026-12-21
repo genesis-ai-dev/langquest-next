@@ -73,10 +73,16 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts as checked out, for the steps after Claude
         if: env.HAS_TEAM_TOKEN == 'true'
-        run: mkdir -p "$RUNNER_TEMP/ask" && cp scripts/card-questions.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs scripts/linear-client.mjs scripts/gh.mjs "$RUNNER_TEMP/ask/"
+        run: mkdir -p "$RUNNER_TEMP/ask" && cp scripts/card-questions.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/claude-plan.mjs scripts/claude-usage.mjs "$RUNNER_TEMP/ask/"
+      # When a question waits, the step first asks whether the team's Claude plan is full (scripts/claude-plan.mjs:
+      # one tiny question to Claude Code, no tools). While it is full the run takes no question, so a question's two
+      # tries are not used up on a Claude that cannot start: it waits for the plan
+      # (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md).
       - name: The questions that wait
         id: fetch
         if: env.HAS_TEAM_TOKEN == 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
         run: node "$RUNNER_TEMP/ask/card-questions.mjs" fetch .questions
       # Production reads while Claude runs: the action takes the job's OIDC token out of Claude's shell, so a
       # relay holds it and passes only reads to the read gate, as agent_reader (docs/production-reads.md,
@@ -179,6 +185,11 @@ jobs:
       - name: The resolved lines to check
         id: resolves
         if: ${{ !cancelled() && env.HAS_TEAM_TOKEN == 'true' }}
+        env:
+          # As the questions' step: while the plan is full no resolved line is checked (it asks only when one waits
+          # and the questions' step did not ask already).
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+          CLAUDE_PLAN_FULL: ${{ steps.fetch.outputs.full }}
         run: node "$RUNNER_TEMP/ask/card-questions.mjs" resolves .resolves
       # Production reads while Claude runs: the action takes the job's OIDC token out of Claude's shell, so a
       # relay holds it and passes only reads to the read gate, as agent_reader (docs/production-reads.md,

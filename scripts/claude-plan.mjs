@@ -17,7 +17,15 @@
 // Code refuses the question and says so (`status` "rejected", and when the window starts again): that is a
 // reading too, with that window at 100% used, so the dashboard can say the plan is used up and until when
 // (docs/decisions/2026-12-21-the-dashboard-says-when-claudes-plan-is-used-up.md).
+//
+// `node scripts/claude-plan.mjs gate` is the same question asked by a workflow before it starts Claude
+// (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md): it writes `full=true` and `until=<when>`
+// to the step's outputs while a window of the plan is full, so the workflow takes nothing that waits and counts
+// no try. No reading is not a full plan: the workflow goes on.
 import { spawn } from 'node:child_process';
+import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // A static import: a dynamic one inside main() waits for this file's own top-level await, which
 // waits for main(), since claude-usage.mjs imports readingOf from here (exit 13, unsettled await).
@@ -89,6 +97,30 @@ export function readingOf(lines, now = new Date()) {
   return { week, fiveHour, status, readAt: now.toISOString() };
 }
 
+/**
+ * Pure: whether a reading says a window of the plan is full now, and until when: { until } with the time the
+ * later full window starts again (null when Claude Code refused and named no time), or null while the plan has
+ * room and when there is no reading.
+ */
+export function fullOf(reading, now = Date.now()) {
+  if (!reading) return null;
+  const at = (w) => (w && Number(w.used) >= 1 ? Date.parse(w.resetsAt) : NaN);
+  const times = [at(reading.week), at(reading.fiveHour)].filter((t) => Number.isFinite(t) && t > now);
+  if (times.length) return { until: new Date(Math.max(...times)).toISOString() };
+  return reading.status === 'rejected' ? { until: null } : null;
+}
+
+/** Pure: the lines the gate leaves: the step's outputs, and what the run's log says. */
+export function gateLines(reading, why, now = Date.now()) {
+  const full = fullOf(reading, now);
+  return {
+    outputs: { full: full ? 'true' : 'false', until: full?.until ?? '' },
+    said: full ? `::notice title=Claude plan full::The Claude plan is used up${full.until ? ` until ${full.until}` : ''}. Claude starts nothing in this run: what waits is taken when the plan starts again, and no try is counted.`
+      : reading ? 'The Claude plan has room.'
+      : `::warning::The Claude plan gave no reading (${String(why ?? 'no reason').replace(/[\r\n%]+/g, ' ').slice(0, 200)}): the run goes on as if it had room.`
+  };
+}
+
 /** Pure: the errors Claude Code's result line gives, joined, else the words of a result that is an error, or ''. */
 export function errorsOf(lines) {
   let said = '';
@@ -127,15 +159,22 @@ export function annotation(reading, why) {
 }
 
 function runClaude() {
+  // In a new empty folder: a workflow asks from a whole checkout (the gate), and Claude Code must load neither the
+  // repository's settings nor its instructions for a one-word answer.
+  const cwd = mkdtempSync(join(tmpdir(), 'claude-plan-'));
   return new Promise((resolve) => {
     const args = ['-y', CLAUDE_CODE, '-p', ASK, '--model', 'haiku', '--output-format', 'stream-json', '--verbose',
       '--max-turns', '1', '--tools', '', '--system-prompt', ASK, '--strict-mcp-config'];
-    const child = spawn('npx', args, { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    // Only what npx and Claude Code need: a workflow's gate runs in a step that may hold other tokens.
+    const env = Object.fromEntries(['PATH', 'HOME', 'LANG', 'TMPDIR', 'CLAUDE_CODE_OAUTH_TOKEN'].flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])));
+    const child = spawn('npx', args, { cwd, env: { ...env, CI: '1', DISABLE_AUTOUPDATER: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
+    const done = (r) => { try { rmSync(cwd, { recursive: true, force: true }); } catch { /* the runner removes it */ } resolve(r); };
     const timer = setTimeout(() => child.kill('SIGKILL'), 180_000);
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
-    child.on('close', (code) => { clearTimeout(timer); resolve({ code, out, err }); });
+    child.on('error', (e) => { clearTimeout(timer); done({ code: 127, out, err: String(e.message) }); });
+    child.on('close', (code) => { clearTimeout(timer); done({ code, out, err }); });
   });
 }
 
@@ -160,6 +199,13 @@ async function main() {
   if (out) {
     const used = recordOf({ agent: 'plan reading', messages: messagesOf(out) });
     if (used.tokens != null) console.log(usageNote(used));
+  }
+  if (process.argv[2] === 'gate') {
+    const g = gateLines(reading, why);
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(g.outputs).map(([k, v]) => `${k}=${v}\n`).join(''));
+    else console.log(Object.entries(g.outputs).map(([k, v]) => `${k}=${v}`).join('\n'));
+    if (!reading && shape) console.log(`Claude Code printed: ${shape}`);
+    return console.log(g.said);
   }
   if (reading) console.log(`week: ${reading.week ? Math.round(reading.week.used * 100) + '% used, starts again ' + reading.week.resetsAt : 'no number'}${reading.status ? `; ${reading.status}` : ''}`);
   else if (shape) console.log(`Claude Code printed: ${shape}`);

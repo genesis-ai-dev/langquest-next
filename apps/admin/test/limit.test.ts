@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
-import { LIMIT_LOGIC, LIMIT_SCRIPT } from '../src/pageLimit';
+import { LIMIT_LOGIC } from '../src/pageLimit';
 
 // The Claude plan at its limit (docs/decisions/2026-12-21-the-dashboard-says-when-claudes-plan-is-used-up.md):
-// when the page says the plan is used up, and which actions it then holds.
+// when the page says the plan is used up, and that what is sent is kept.
 
 interface Limit { window: 'week' | 'fiveHour'; resetsAt: string }
-const logic = new Function(`${LIMIT_LOGIC}; return { claudeLimit, claudeLoses, limitSaid, heldSaid, LIMIT_TRUST_H };`)() as {
+const logic = new Function(`${LIMIT_LOGIC}; return { claudeLimit, limitSaid, LIMIT_TRUST_H };`)() as {
   claudeLimit: (results: Record<string, unknown>, now: number) => Limit | null;
-  claudeLoses: (action: Record<string, unknown> | null) => boolean;
   limitSaid: (limit: Limit, when: string) => { title: string; text: string };
-  heldSaid: (when: string) => string;
   LIMIT_TRUST_H: number;
 };
 
@@ -40,36 +38,19 @@ describe('the Claude plan at its limit', () => {
     expect(logic.claudeLimit({ claudeplan: { state: 'ok', alerts: [], data: { week: win(1, 40), fiveHour: null, readAt: null } } }, NOW)).toBeNull();
   });
 
-  it('holds nothing on an old reading: the plan may have been filled again since', () => {
+  it('says nothing on an old reading: the plan may have been filled again since', () => {
     expect(logic.claudeLimit(plan(win(1, 40), null, logic.LIMIT_TRUST_H - 0.1), NOW)).not.toBeNull();
     expect(logic.claudeLimit(plan(win(1, 40), null, logic.LIMIT_TRUST_H + 0.1), NOW)).toBeNull();
   });
 });
 
-describe('what Claude would lose', () => {
-  it('is what a run takes once: an instruction on an issue or a video, and Fix it', () => {
-    expect(logic.claudeLoses({ kind: 'user-issue-note', issue: 'LAN-7', text: 'merge it' })).toBe(true);
-    expect(logic.claudeLoses({ kind: 'tutorial-note', tutorial: 'share', text: 'x', instruct: true })).toBe(true);
-    expect(logic.claudeLoses({ kind: 'tutorial-fix', id: 'a', askFirst: false })).toBe(true);
-  });
-
-  it('is not what waits for Claude in the database, nor what needs no Claude', () => {
-    for (const action of [
-      { kind: 'card-question', card: 'c', text: 'why?' }, { kind: 'line-resolve', lines: [] }, { kind: 'tutorial-note', tutorial: null, text: 'for the next look' },
-      { kind: 'report-issue', source: 'report', id: '1' }, { kind: 'feedback', id: '1', status: 'done' }, { kind: 'issue-close', issue: 'LAN-7', as: 'completed' }, { kind: 'run', key: 'k' }
-    ]) expect(logic.claudeLoses(action), action.kind).toBe(false);
-    expect(logic.claudeLoses(null)).toBe(false);
-  });
-});
-
 describe('what the page says', () => {
-  it('says which window is full, when it starts again, what is kept and what is off', () => {
+  it('says which window is full, when it starts again, and that what is sent is kept', () => {
     const week = logic.limitSaid({ window: 'week', resetsAt: at(40) }, 'Wed 14:00');
     expect(week.title).toBe('Claude\'s plan for this week is used up. It starts again Wed 14:00.');
-    expect(week.text).toContain('are kept');
-    expect(week.text).toContain('are off until then');
+    expect(week.text).toContain('Everything you send to Claude is kept');
+    expect(week.text).toContain('you need not send it again');
     expect(logic.limitSaid({ window: 'fiveHour', resetsAt: at(3) }, '15:00').title).toBe('Claude\'s plan is used up for now. It starts again 15:00.');
-    expect(logic.heldSaid('Wed 14:00')).toBe('Not sent: Claude\'s plan is used up, so Claude would lose it. Send it after the plan starts again, Wed 14:00.');
   });
 });
 
@@ -81,23 +62,9 @@ describe('the page', async () => {
     expect(html).toContain("if (id === 'claudeplan') drawLimit();");
   });
 
-  it('sends nothing Claude would lose: the one function every action goes through asks first, before it empties the box', () => {
-    const perform = html.slice(html.indexOf('async function perform(action, button, opts) {'));
-    const gate = perform.indexOf('const held = claudeHolds(action, button);');
-    expect(gate).toBeGreaterThan(0);
-    expect(perform.indexOf("if (held) { const why = heldSaid(limitWhen(held)); say(why, 'red'); sayAt(button, why, 'red'); return; }")).toBeGreaterThan(gate);
-    expect(gate).toBeLessThan(perform.indexOf('button.disabled = true;'));
-    expect(gate).toBeLessThan(perform.indexOf('await post(action)'));
-  });
-
-  it('turns off the buttons of those actions, and no other: not Ask Claude, not a part\'s Try again', () => {
-    const off = /const CLAUDE_OFF = '([^']+)' \+\n\s+'([^']+)';/.exec(LIMIT_SCRIPT)!;
-    const selectors = (off[1]! + off[2]!).split(', ');
-    expect(selectors).toEqual(['[data-uinote]', '[data-uioffer]', '[data-appmerge]', '[data-issuemerge]', '[data-instruct]', '[data-fixapp]', '[data-again-issues]', '[data-rchoice]',
-      'button.vretry[data-retry]', '[data-sg][data-decision="accept"]:not([data-kind="code"]):not([data-kind="new"])']);
-    // Each marker is one the page draws.
-    for (const s of selectors) expect(html, s).toContain(/data-[a-z-]+/.exec(s)![0]);
-    // Try again on a video is the only data-retry held: a part that could not be read keeps its own (pageLoading.ts).
-    expect(html).toContain('class="vretry');
+  it('turns no button off: the workflows keep what is sent, and the answer to a tap says until when', () => {
+    expect(html).not.toContain('data-claude-off');
+    expect(html).not.toContain('claudeHolds');
+    expect(html).toContain("keptUntil: full ? limitWhen(full) : ''");
   });
 });

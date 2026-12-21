@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { annotation, errorsOf, readingOf, shapeOf, TITLE } from './claude-plan.mjs';
+import { annotation, errorsOf, fullOf, gateLines, readingOf, shapeOf, TITLE } from './claude-plan.mjs';
 import { parsePlan } from '../apps/admin/src/sources/claudePlan';
 
 const NOW = new Date('2026-11-21T02:00:00Z');
@@ -85,7 +85,66 @@ describe('the Claude plan reading (claude-plan.mjs)', () => {
 
 // claude-plan.mjs and claude-usage.mjs import each other. A dynamic import of claude-usage.mjs inside main()
 // once waited for this file's own top-level await, so every hourly reading stopped with exit 13 (12-16).
+// The gate of the workflows that run Claude (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md).
+describe('whether the plan is full (fullOf, gateLines)', () => {
+  const now = Date.parse('2026-12-21T12:00:00Z');
+  const at = (hours: number) => new Date(now + hours * 36e5).toISOString();
+  const win = (used: number, hours: number) => ({ used, resetsAt: at(hours) });
+
+  it('is full while a window is used up, until the later full window starts again', () => {
+    expect(fullOf({ week: win(1, 40), fiveHour: win(0.1, 3), status: 'rejected' }, now)).toEqual({ until: at(40) });
+    expect(fullOf({ week: win(0.5, 40), fiveHour: win(1, 3), status: 'rejected' }, now)).toEqual({ until: at(3) });
+    expect(fullOf({ week: win(1, 40), fiveHour: win(1.2, 3), status: null }, now)).toEqual({ until: at(40) });
+  });
+
+  it('has room below the limit, once the window started again, and without a reading', () => {
+    expect(fullOf({ week: win(0.99, 40), fiveHour: win(0.4, 3), status: 'allowed_warning' }, now)).toBeNull();
+    expect(fullOf({ week: win(1, -1), fiveHour: null, status: 'allowed' }, now)).toBeNull();
+    expect(fullOf(null, now)).toBeNull();
+  });
+
+  it('is full on a refusal that names no time', () => {
+    expect(fullOf({ week: null, fiveHour: null, status: 'rejected' }, now)).toEqual({ until: null });
+  });
+
+  it('gives the step its outputs and one line for the log; no reading is not a full plan', () => {
+    const full = gateLines({ week: win(1, 40), fiveHour: null, status: 'rejected' }, null, now);
+    expect(full.outputs).toEqual({ full: 'true', until: at(40) });
+    expect(full.said).toContain('::notice title=Claude plan full::The Claude plan is used up until ' + at(40));
+    expect(full.said).toContain('no try is counted');
+    expect(gateLines({ week: win(0.3, 40), fiveHour: null, status: 'allowed' }, null, now)).toEqual({ outputs: { full: 'false', until: '' }, said: 'The Claude plan has room.' });
+    const none = gateLines(null, 'Claude Code stopped (exit 1)\n::error::x%0A', now);
+    expect(none.outputs).toEqual({ full: 'false', until: '' });
+    expect(none.said).toMatch(/^::warning::The Claude plan gave no reading \(Claude Code stopped \(exit 1\) ::error::x 0A\): the run goes on as if it had room\.$/);
+  });
+});
+
 describe('the script, run as the workflow runs it', () => {
+  it('as a gate, writes whether the plan is full to the step\'s outputs and leaves no reading for the dashboard', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { mkdtempSync, writeFileSync, chmodSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const bin = mkdtempSync(join(tmpdir(), 'plan-gate-'));
+    const later = Math.floor(Date.now() / 1000) + 86400;
+    const lines = [
+      { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day', resetsAt: later } },
+      { type: 'result', subtype: 'success', is_error: true, num_turns: 1 },
+    ];
+    // The stand-in also says what reached it: only the token and what npx needs, never the step's other tokens.
+    writeFileSync(join(bin, 'npx'), `#!/bin/sh\necho "$OTHER_TOKEN$GITHUB_TOKEN" > "${join(bin, 'seen')}"\ncat <<'END'\n${lines.map((l) => JSON.stringify(l)).join('\n')}\nEND\nexit 1\n`);
+    chmodSync(join(bin, 'npx'), 0o755);
+    const outputs = join(bin, 'outputs');
+    writeFileSync(outputs, '');
+    const out = execFileSync(process.execPath, ['scripts/claude-plan.mjs', 'gate'], {
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CLAUDE_CODE_OAUTH_TOKEN: 'stand-in', GITHUB_OUTPUT: outputs, OTHER_TOKEN: 'secret-a', GITHUB_TOKEN: 'secret-b' }, encoding: 'utf8', timeout: 20_000,
+    });
+    expect(readFileSync(outputs, 'utf8')).toBe(`full=true\nuntil=${new Date(later * 1000).toISOString()}\n`);
+    expect(out).toContain('::notice title=Claude plan full::');
+    expect(out).not.toContain(`title=${TITLE}::`);
+    expect(readFileSync(join(bin, 'seen'), 'utf8').trim()).toBe('');
+  });
+
   it('reads the plan and notes its tokens, with a stand-in for Claude Code', async () => {
     const { execFileSync } = await import('node:child_process');
     const { mkdtempSync, writeFileSync, chmodSync } = await import('node:fs');

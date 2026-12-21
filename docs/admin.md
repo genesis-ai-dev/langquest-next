@@ -906,15 +906,19 @@ While a window of the plan is full, Claude Code refuses the hourly question
 and names the window and when it starts again; `readingOf` reads that as the
 window 100% used, and the reading's `status` is `rejected`. Every page then
 shows one line under the top bar (`claudeLimit`, `limitSaid`): the plan is
-used up, and when it starts again. A question from Ask Claude and a line
-marked resolved stay on: they wait in the database and each run takes them
-again until Claude answered. The buttons whose message a run takes once are
-off until the plan starts again (`CLAUDE_OFF`): an instruction or a choice
-on a user issue, "merge it", an instruction on a video, its Try again, Fix
-it, a suggestion accepted for a change Claude makes, and the Overview's Run
-again. `perform()` sends none of those either (`claudeHolds`), so the words
-stay in the box. A reading over 3 hours old holds no button. When a run
-gives no reading, its log says what kinds of lines Claude Code printed
+used up, when it starts again, and that everything sent to Claude is kept.
+Every button stays on. What an admin sends (a question, an instruction or a
+choice on a user issue, "merge it", an instruction on a video, its Try
+again, Fix it, an accepted suggestion) waits in the database, because each
+workflow that runs Claude asks the plan first and takes nothing while it is
+full (`node scripts/claude-plan.mjs gate`,
+`docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md`); the
+first run after the plan starts again takes it. The answer to a tap says so:
+"Sent and kept. Claude's plan is used up: Claude starts on it after the plan
+starts again", with the time (`actionSaid`, `keptUntil`). The line shows only
+on a reading under 3 hours old, and it is the agent team's plan: the watch's
+own token has its own plan, which only its workflow asks. When a run gives
+no reading, its log says what kinds of lines Claude Code printed
 (`shapeOf`).
 
 **What each PR and LAN number is about** (`apps/admin/src/pageRefs.ts`,

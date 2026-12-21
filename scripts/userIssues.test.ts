@@ -11,7 +11,7 @@ import {
   buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
   lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims, groupFor
 } from './user-issues.mjs';
-import { againComment, leftOutSaid, linkedPulls, LOST_NOFIX, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
+import { againComment, leftOutSaid, linkedPulls, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
 import { fixTryOf } from './agent-team.mjs';
 import { agentFamily, agentIssueLooked, agentIssuesToAdd, AGENT_ISSUES_MAX, failedTwice, nightlyNoResult } from './user-issues-text.mjs';
 import { cardWordProblems } from './card-words.mjs';
@@ -84,7 +84,7 @@ describe('user-issues.mjs', () => {
   it('writes a draft fix in jobs that trust each other less: Claude with no key, the checks with none, the push running nothing of it', () => {
     const yml = read('.github/workflows/user-issues.yml');
     const jobs = Object.fromEntries(yml.slice(yml.search(/^jobs:$/m)).split(/^ {2}(?=[\w-]+:$)/m).slice(1).map((b) => [b.match(/^([\w-]+):/)![1], b]));
-    expect(Object.keys(jobs)).toEqual(['watch', 'fix', 'check', 'picture', 'vet', 'open', 'card-again', 'follow', 'research']);
+    expect(Object.keys(jobs)).toEqual(['plan', 'watch', 'fix', 'check', 'picture', 'vet', 'open', 'card-again', 'follow', 'research']);
     // The card of an earlier proof, with no Claude: reads that run's artifacts, pushes nothing (2026-12-17).
     expect(jobs['card-again']).not.toMatch(/claude|PR_TOKEN|contents: write/i);
     expect(jobs['card-again']).toContain('run-id: ${{ matrix.item.run }}');
@@ -136,9 +136,11 @@ describe('user-issues.mjs', () => {
     const lead = research.find((s) => s.includes('research-run.mjs" twins'))!;
     expect(perms('research')).toEqual(['contents: read', 'id-token: write']);
     expect(yml).toContain("- cron: '23 13 * * *'");
-    expect(jobs['follow']).toContain("if: ${{ github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}");
+    // `follow` runs after `plan`, also when it failed: without its answer the plan counts as having room.
+    expect(jobs['follow']).toContain('needs: plan');
+    expect(jobs['follow']).toContain("if: ${{ !cancelled() && github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}");
     // The watch runs after `follow`, also when it failed, so a pull request it hands back reaches the fix jobs.
-    expect(jobs['watch']).toContain('needs: follow');
+    expect(jobs['watch']).toContain('needs: [plan, follow]');
     expect(jobs['watch']).toContain("if: ${{ !cancelled() && github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}");
     expect(jobs['research']).toContain("if: ${{ github.event.schedule == '23 13 * * *' || inputs.research }}");
     expect(yml).toContain("group: user-issues${{ (github.event.schedule == '23 13 * * *' || inputs.research) && '-research' || '' }}");
@@ -152,7 +154,8 @@ describe('user-issues.mjs', () => {
     expect(jobs['research']).not.toContain('anthropics/claude-code-action');
     expect(jobs['watch']).toContain("HAS_TEAM_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN != '' }}");
     expect(jobs['research']).toContain("HAS_TEAM_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN != '' }}");
-    expect(read('scripts/user-issues.mjs')).toContain("const off = modeHere() === 'off' || noToken;");
+    // Nor while the team's Claude plan is full: nothing is handed to the fix jobs, so no instruction is taken.
+    expect(read('scripts/user-issues.mjs')).toContain("const off = modeHere() === 'off' || noToken || planFull;");
     expect(read('scripts/agent-research.mjs')).toContain("process.env.HAS_TEAM_TOKEN !== 'true'");
     // The twins team: its own sessions, run and waited on by the script, as the agents' user, with no web.
     expect(lead).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
@@ -257,6 +260,11 @@ describe('user-issues.mjs', () => {
     expect(perms('follow')).toEqual(['contents: read', 'pull-requests: write', 'checks: read', 'actions: write', 'id-token: write']);
     expect(jobs['follow']).not.toMatch(/\bnpm\b|\bnpx\b|claude-code-action|LINEAR_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|claude_code_oauth_token/);
     expect(jobs['follow']!.match(/secrets\.\w+/g)?.sort()).toEqual(['secrets.AGENT_TEAM_CLAUDE_TOKEN', 'secrets.RELEASE_APP_ID', 'secrets.RELEASE_APP_ID', 'secrets.RELEASE_APP_PRIVATE_KEY']);
+    // The job that asks whether the team's Claude plan is full holds that token and nothing else, and reads only.
+    expect(perms('plan')).toEqual(['contents: read']);
+    expect(jobs['plan']!.match(/secrets\.\w+/g)?.sort()).toEqual(['secrets.AGENT_TEAM_CLAUDE_TOKEN', 'secrets.AGENT_TEAM_CLAUDE_TOKEN']);
+    expect(jobs['plan']).toContain('persist-credentials: false');
+    expect(jobs['plan']).not.toMatch(/id-token|claude-code-action|LINEAR_API_KEY/);
   });
 
   it('lets Claude read production only through the copy of prod-read.mjs made before it, which Claude cannot change (docs/production-reads.md)', () => {
@@ -915,6 +923,79 @@ describe("an admin's instructions from the ops dashboard", () => {
     expect(lost).toBeGreaterThan(steps.findIndex((x) => x.includes('fix-patch .user-issues')));
     expect(steps[lost + 1]).toContain('name: user-issue-fix-${{ matrix.issue }}');
     expect(steps[lost + 1]).toContain('if: ${{ always() }}');
+  });
+
+  // docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md
+  it('counts no try when the Claude plan refused the manager before it did any work', () => {
+    expect(cardWordProblems(NO_START_SAID)).toEqual([]);
+    // The same try again: the next run reads the number back from the plan.
+    for (const n of [1, 2, 3]) expect(fixTryOf({ next: noStartAgainOf(n).do })).toBe(n);
+    expect(noStartAgainOf(2).inHours).toBe(0.25);
+    const tmp = mkdtempSync(join(tmpdir(), 'fix-nostart-'));
+    const out = join(tmp, 'out'), notes = join(tmp, 'notes.json'), session = join(tmp, 'manager.json');
+    const id = '0d000000-0000-4000-8000-0000000000ab';
+    writeFileSync(notes, JSON.stringify({ ids: [id], saysMerge: false, go: false }));
+    const refusal = { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day', resetsAt: Math.floor(Date.now() / 1000) + 86400 } };
+    const run = (messages: unknown[]) => {
+      rmSync(out, { recursive: true, force: true });
+      writeFileSync(session, JSON.stringify(messages));
+      execFileSync('node', [new URL('./user-issues.mjs', import.meta.url).pathname, 'fix-lost', '.user-issues'], { env: { ...process.env, FIX_OUT: out, FIX_NOTES: notes, FIX_EXECUTION: session, FIX_MODEL: 'opus', FIX_EFFORT: 'high' }, encoding: 'utf8' });
+      return JSON.parse(readFileSync(join(out, 'fix.json'), 'utf8'));
+    };
+    const refused = run([refusal, { type: 'result', is_error: true, num_turns: 1 }]);
+    expect(refused.noFix).toBe(NO_START_NOFIX);
+    expect(JSON.parse(readFileSync(join(out, 'notes.json'), 'utf8')).ids).toEqual([id]);
+    // A session that worked and then lost its change is a lost try, as before.
+    const worked = run([{ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: {} }] } }, refusal, { type: 'result', is_error: true }]);
+    expect(worked.noFix).toBe(LOST_NOFIX);
+    rmSync(tmp, { recursive: true, force: true });
+    // The job `open` answers no instruction then (no `result`), so the watch takes it again, and says nothing in Linear.
+    const script = read('scripts/user-issues.mjs');
+    const tell = script.slice(script.indexOf('const tellNoStart = async'), script.indexOf('const tellLost = async'));
+    expect(tell).toContain('next: noStartAgainOf(await tryNow())');
+    expect(tell).not.toMatch(/result:|api\.comment/);
+    expect(script.indexOf('if (fix.noFix === NO_START_NOFIX) return tellNoStart();')).toBeLessThan(script.indexOf('if (fix.noFix === LOST_NOFIX) return tellLost();'));
+    const yml = read('.github/workflows/user-issues.yml');
+    expect(yml.match(/FIX_EXECUTION: \$\{\{ runner\.temp \}\}\/manager\.json/g)).toHaveLength(2);
+  });
+
+  it('starts no Claude while its plan is full: nothing is judged, handed out or handed back, and no try is counted', () => {
+    const yml = read('.github/workflows/user-issues.yml');
+    const jobs = Object.fromEntries(yml.slice(yml.search(/^jobs:$/m)).split(/^ {2}(?=[\w-]+:$)/m).slice(1).map((b) => [b.match(/^([\w-]+):/)![1], b]));
+    const stepsOf = (job: string) => jobs[job].split(/\n {6}- /);
+    const step = (job: string, name: string) => stepsOf(job).find((s) => s.startsWith(`name: ${name}`))!;
+    // Each gate asks with the token of the Claude it guards, before that Claude, and a failed gate stops nothing.
+    for (const job of ['plan', 'research']) {
+      const gate = step(job, "Is the agent team's Claude plan full");
+      expect(gate, job).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
+      expect(gate, job).toContain('continue-on-error: true');
+      expect(gate, job).toContain('run: node scripts/claude-plan.mjs gate');
+      expect(gate, job).toContain("if: env.HAS_TEAM_TOKEN == 'true'");
+    }
+    const look = step('watch', "Is the watch's Claude plan full");
+    expect(look).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}');
+    expect(look).toContain('continue-on-error: true');
+    expect(look).toContain("if: steps.watch.outputs.look != '0' && env.HAS_CLAUDE_TOKEN == 'true'");
+    expect(jobs['watch'].indexOf("Is the watch's Claude plan full")).toBeLessThan(jobs['watch'].indexOf('name: Claude looks'));
+    // The watch: no look, and the step after it knows why there is no verdict and hands the fix jobs nothing.
+    expect(step('watch', 'Claude looks')).toContain("if: steps.watch.outputs.look != '0' && steps.lookplan.outputs.full != 'true'");
+    expect(step('watch', 'Production reads for Claude')).toContain("steps.lookplan.outputs.full != 'true'");
+    expect(jobs['watch']).toContain('LOOK_HELD: ${{ steps.lookplan.outputs.full }}');
+    expect(jobs['watch']).toContain('CLAUDE_PLAN_FULL: ${{ needs.plan.outputs.full }}');
+    expect(jobs['watch']).toContain("env.HAS_TEAM_TOKEN == 'true' && needs.plan.outputs.full != 'true'");
+    expect(jobs['plan']).toContain('full: ${{ steps.plan.outputs.full }}');
+    expect(step('follow', 'The pull requests that did not get into main')).toContain('CLAUDE_PLAN_FULL: ${{ needs.plan.outputs.full }}');
+    expect(jobs['research']).toContain('CLAUDE_PLAN_FULL: ${{ steps.plan.outputs.full }}');
+    const watch = read('scripts/user-issues.mjs');
+    expect(watch).toContain("const lookHeld = process.env.LOOK_HELD === 'true' && !existsSync(path);");
+    expect(watch).toContain("const planFull = process.env.CLAUDE_PLAN_FULL === 'true';");
+    // A pull request that needs a change waits for the plan: it is not handed back, and it does not become a draft.
+    const team = read('scripts/agent-team.mjs');
+    const held = team.indexOf("if (step.act === 'fix' && planFull) {");
+    expect(held).toBeGreaterThan(0);
+    expect(held).toBeLessThan(team.indexOf("if (step.act === 'fix' && repairs.length >= REPAIR_MAX) {"));
+    expect(team).toContain("const team = modeHere() !== 'off' && process.env.HAS_TEAM_TOKEN === 'true';");
+    expect(read('scripts/agent-research.mjs')).toContain("process.env.CLAUDE_PLAN_FULL === 'true'");
   });
 
   it('gives a fix the workflow did not keep back to Claude, up to 3 tries in all', () => {

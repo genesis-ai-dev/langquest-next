@@ -78,7 +78,7 @@ describe('the workflow', () => {
   });
 
   it('copies its scripts before Claude, and runs them from the copy after', () => {
-    const copy = yml.indexOf('cp scripts/card-questions.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs scripts/linear-client.mjs scripts/gh.mjs "$RUNNER_TEMP/ask/"');
+    const copy = yml.indexOf('cp scripts/card-questions.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/claude-plan.mjs scripts/claude-usage.mjs "$RUNNER_TEMP/ask/"');
     expect(copy).toBeGreaterThan(0);
     expect(copy).toBeLessThan(yml.indexOf('anthropics/claude-code-action'));
     expect(yml).not.toMatch(/run: node scripts\//);
@@ -94,7 +94,26 @@ describe('the workflow', () => {
     expect(second).toContain('--allowedTools "Read,Write,WebFetch,WebSearch" --disallowedTools "Bash"');
     expect(second).toContain('.questions/web.json');
     expect(yml.match(/claude_code_oauth_token: \$\{\{ secrets\.AGENT_TEAM_CLAUDE_TOKEN \}\}/g)).toHaveLength(4);
-    expect(yml).not.toContain('CLAUDE_CODE_OAUTH_TOKEN');
+    // The watch's own token is never here. The team's token also goes, as the environment name Claude Code reads,
+    // to the two steps that ask whether the plan is full before they take anything (scripts/claude-plan.mjs).
+    expect(yml).not.toContain('secrets.CLAUDE_CODE_OAUTH_TOKEN');
+    expect(yml.match(/CLAUDE_CODE_OAUTH_TOKEN: \$\{\{ secrets\.AGENT_TEAM_CLAUDE_TOKEN \}\}/g)).toHaveLength(2);
+    expect(yml.match(/CLAUDE_CODE_OAUTH_TOKEN/g)).toHaveLength(2);
+  });
+
+  it('takes no question and checks no resolved line while the Claude plan is full', () => {
+    const steps = yml.split('\n      - ');
+    const fetch = steps.find((s) => s.startsWith('name: The questions that wait'))!;
+    const resolves = steps.find((s) => s.startsWith('name: The resolved lines to check'))!;
+    expect(fetch).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
+    expect(resolves).toContain('CLAUDE_PLAN_FULL: ${{ steps.fetch.outputs.full }}');
+    const script = readFileSync('scripts/card-questions.mjs', 'utf8');
+    // The plan is asked before the questions are marked taken (which counts a try), and only when one waits.
+    const asked = script.indexOf('const full = questions.length ? await planFull() : null;');
+    expect(asked).toBeGreaterThan(0);
+    expect(asked).toBeLessThan(script.indexOf("questions: questions.map((q) => ({ id: q.id, taken: true }))"));
+    expect(script).toContain("output({ n: 0, full: 'true' });");
+    expect(script).toContain('const full = resolves.length ? await planFull() : null;');
   });
 
   it('gives the Linear key only to the step after both Claudes that sends the answers back', () => {

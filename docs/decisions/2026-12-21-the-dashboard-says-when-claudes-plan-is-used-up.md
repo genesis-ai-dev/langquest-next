@@ -51,3 +51,15 @@ the watch (`2026-11-21-the-overview-shows-the-frontier-claude-plan.md`).
 Reverse if: the workflows leave an instruction untaken while the plan is full
 (then nothing is lost and no button need be off), or Claude Code stops
 saying which window is full.
+
+Amended (2026-12-21, Carl Sauder): the workflows now leave what waits
+untaken while the plan is full
+(`2026-12-21-work-waits-while-claudes-plan-is-full.md`), so the second
+reason to reverse came true the same day. No button is off any more:
+`CLAUDE_OFF`, `claudeLoses`, `claudeHolds` and the check in `perform()` are
+gone. The line under the top bar stays, and says that everything sent to
+Claude is kept and taken when the plan starts again. "Kept, where the
+workflow keeps it" was not true of a question when it was written: each run
+that took a question counted one of its two tries, so a question was spent
+after ten minutes of a full plan. The gate in `card-questions.yml` makes it
+true.
