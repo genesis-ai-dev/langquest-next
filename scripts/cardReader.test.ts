@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { esc } from '../apps/admin/src/pageBase';
 import { ISSUE_LOGIC } from '../apps/admin/src/pageIssues';
-import { askedOf, cardOf, faceOf, firstSaid, mendPrompt, READER_LIMITS, READER_SYSTEM, readerArgs, readerPrompt, readSaid, sentencesOf } from './card-reader.mjs';
+import { askedOf, cardOf, faceOf, firstSaid, mendedFix, READER_LIMITS, READER_SYSTEM, readerArgs, readerPrompt, readSaid, sentencesOf, withFirstSaid, WRITER_SYSTEM, writerArgs, writerPrompt, writtenOf } from './card-reader.mjs';
 
 /**
  * The fresh reader of an issue card (docs/decisions/2026-12-18-a-fresh-reader-checks-each-issue-card.md). Caleb
@@ -80,13 +80,48 @@ describe('the reader', () => {
     expect(askedOf(many, f)).toHaveLength(READER_LIMITS.asked);
   });
 
-  it('tells the manager each question, and to change only the words, from facts, then check them', () => {
-    const p = mendPrompt([{ line: 'see', field: 'problem', words: 'ticks French', question: 'On which page?' }, { line: 'fix', field: 'solution', words: '', question: 'What changes for admins?' }]);
-    expect(p).toContain('1. In `card.problem`, the words "ticks French": On which page?');
-    expect(p).toContain('2. In `card.solution`: What changes for admins?');
-    expect(p).toContain('never guess');
-    expect(p).toContain('Change nothing else in the file');
-    expect(p).toContain('node /srv/agent/tools/card-words.mjs .user-issues/fix.json');
+  it('gives a short writer the whole card and each question, never the manager\'s session', () => {
+    const f = faceOf(lan514);
+    const asked = [{ line: 'see', field: 'problem', words: 'ticks French', question: 'On which page?' }, { line: 'fix', field: 'solution', words: '', question: 'What changes for admins?' }];
+    const card = { ...lan514, causeProof: 'The test ticks French on the Languages page while it loads.' };
+    const p = writerPrompt(card, f, asked);
+    // The facts under Details are the writer's facts.
+    expect(p).toContain('causeProof: The test ticks French on the Languages page while it loads.');
+    expect(p).toContain('The test failed once');
+    expect(p).toContain('1. see, the words "ticks French": On which page?');
+    expect(p).toContain('2. fix: What changes for admins?');
+    expect(WRITER_SYSTEM).toContain('Never guess');
+    const args = writerArgs(card, f, asked);
+    expect(args[args.indexOf('--tools') + 1]).toBe('');
+    expect(args).toContain('--no-session-persistence');
+    expect(args).not.toContain('--resume');
+  });
+
+  it('keeps only one short sentence for a line of the face', () => {
+    const f = faceOf(lan514);
+    const said = 'On the Languages page of the web app, an organization admin can lose a tick on French.';
+    expect(writtenOf(JSON.stringify({ lines: [{ line: 'see', said }] }), f)).toEqual({ problem: said });
+    expect(writtenOf(JSON.stringify({ lines: [
+      { line: 'title', said },
+      { line: 'why', said: 'Too short.' },
+      { line: 'fix', said: 'One sentence here. And a second one.' },
+      { line: 'see', said: 'No end mark on this sentence at all' },
+      { line: 'why', said: Array(READER_LIMITS.first + 1).fill('word').join(' ') + '.' }
+    ] }), f)).toEqual({});
+    expect(writtenOf('{"lines":[]}', f)).toEqual({});
+    expect(writtenOf('not json', f)).toBeNull();
+  });
+
+  it('puts the new first sentence in place and keeps the rest of the line and the file', () => {
+    expect(withFirstSaid('An admin  ticks\n French. The test failed once.', 'A new first sentence here.')).toBe('A new first sentence here. The test failed once.');
+    expect(withFirstSaid('', 'Only this one now.')).toBe('Only this one now.');
+    const fix = { verdict: 'fix', why: 'x', card: lan514 };
+    const next = mendedFix(fix, { problem: 'On the Languages page, an admin can lose a tick.', title: 'Not this.' });
+    expect(next.card.problem).toBe('On the Languages page, an admin can lose a tick. The test failed once.');
+    expect(next.card.title).toBe(lan514.title);
+    expect(next.card.known).toBe(lan514.known);
+    expect(next.verdict).toBe('fix');
+    expect(mendedFix(fix, null)).toBe(fix);
   });
 
   it('logs counts only, never the words of the card or the questions', () => {
@@ -108,7 +143,8 @@ describe('the fix job', () => {
     expect(at).toBeLessThan(fixJob.indexOf('- name: The change, as a patch'));
     const step = fixJob.slice(at, fixJob.indexOf('- name:', at + 10));
     expect(step).toContain('continue-on-error: true');
-    expect(step).toContain('AGENT_RESUME: ${{ steps.manager.outputs.session_id }}');
+    // A short writer, never the manager's long session (Caleb Koster, 2026-12-21).
+    expect(step).not.toContain('AGENT_RESUME');
     expect(step).toContain('agent-sandbox.mjs" card-reader /srv/agent/repo/.user-issues/fix.json');
   });
 

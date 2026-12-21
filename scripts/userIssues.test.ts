@@ -90,7 +90,8 @@ describe('user-issues.mjs', () => {
     expect(jobs['card-again']).toContain('run-id: ${{ matrix.item.run }}');
     const perms = (job: string) => /^ {4}permissions:\n((?: {6}.+\n)+)/m.exec(jobs[job]!)?.[1]?.trim().split(/\n\s*/);
     expect(yml).toMatch(/^permissions:\n {2}contents: read\n\n/m);
-    expect(perms('watch')).toEqual(['contents: read', 'id-token: write']);
+    // pull-requests: read for the file step, which counts the fix team's open pull requests (no new fix above 10).
+    expect(perms('watch')).toEqual(['contents: read', 'id-token: write', 'pull-requests: read']);
     // The OpenID Connect token fetches what came with the issue, in the step before Claude, as in the watch job.
     // actions: write only for the phone helper, which holds the token as root (scripts/agent-phones.mjs).
     // pull-requests: read for the step before Claude that lists the open pull requests (othersWork).
@@ -625,6 +626,18 @@ describe('when the cause is not proven yet', () => {
     expect(fixRecord('LAN-9', { decision: 'none', reason: 'unconfirmed', why: 'x' }, checkFix({ ended: true })).verdict).toBeNull();
     expect(planRecord('LAN-9', checkFix({ verdict: 'fix', summary: 'S' }))).toEqual({ issue: 'LAN-9', next: null });
     expect(planRecord('LAN-9', checkFix({ verdict: 'decision', noFix: 'A choice.' }), '', 'decision')).toEqual({ issue: 'LAN-9', next: null });
+  });
+
+  it('starts no new fix but what a person sent while more than 10 fix pull requests wait', async () => {
+    const { FIX_PULLS_MAX, fixPullsWaiting, orderWhilePullsWait } = await import('./user-issues-fix.mjs');
+    const pull = (ref: string, state = 'open') => ({ state, head: { ref } });
+    const pulls = [...Array.from({ length: 11 }, (_, i) => pull(`user-issue/lan-${500 + i}`)), pull('claude/project-thread-x'), pull('user-issue/lan-9', 'closed'), pull('user-issue/lan-9-x'), null];
+    expect(fixPullsWaiting(pulls)).toBe(11);
+    expect(fixPullsWaiting(null)).toBe(0);
+    const order = [{ issue: 'LAN-1', from: 'untried', sent: true }, { issue: 'LAN-2', from: 'back', sent: false }, { issue: 'LAN-3', from: 'research' }];
+    expect(orderWhilePullsWait(order, FIX_PULLS_MAX)).toBe(order);
+    expect(orderWhilePullsWait(order, FIX_PULLS_MAX + 1).map((o) => o.issue)).toEqual(['LAN-1']);
+    expect(orderWhilePullsWait(null, 99)).toEqual([]);
   });
 
   it('takes the most important issues in the order after the instructions, and says why', () => {
