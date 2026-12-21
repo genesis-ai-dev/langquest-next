@@ -451,7 +451,12 @@ async function queue(dir) {
   const refilmed = await refilm(waiting.refilm ?? []);
   const elsewhere = await fixedElsewhere(waiting.failed ?? []);
   const claude = process.env.HAS_CLAUDE_TOKEN === 'true';
-  const take = claude ? (waiting.toFix ?? []).filter((s) => ID.test(s.id) && FIXABLE.includes(s.kind) && VIDEO.test(s.tutorial ?? '')) : [];
+  const fixable = claude ? (waiting.toFix ?? []).filter((s) => ID.test(s.id) && FIXABLE.includes(s.kind) && VIDEO.test(s.tutorial ?? '')) : [];
+  // While the Claude plan is full no change is started, so none fails on a Claude that cannot start: each waits
+  // for the plan (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md). Asked only when one waits.
+  const full = fixable.length ? await planFull() : null;
+  if (full) console.log(`::notice title=Claude plan full::The Claude plan is used up${full.until ? ` until ${full.until}` : ''}: ${fixable.length} accepted change${fixable.length === 1 ? ' waits' : 's wait'} for it.`);
+  const take = full ? [] : fixable;
   const moved = updates.length;
   updates.push(...take.map((s) => ({ id: s.id, state: 'working', pr: null })));
   const sending = updates.length || refilmed.length || elsewhere.length;
@@ -461,8 +466,32 @@ async function queue(dir) {
   updates.slice(0, moved).forEach((u, n) => console.log(`PR ${u.pr}: ${u.state}${u.note ? `: ${u.note}` : ''}${results[n] === 'ok' ? '' : ` (${results[n]})`}`));
   const started = take.filter((_, n) => results[moved + n] === 'ok');
   for (const s of started) writeFileSync(join(dir, `${s.id}.json`), JSON.stringify({ ...s, scope: fixScope(s) }, null, 2));
-  console.log(started.length ? `started: ${started.map((s) => `${s.id.slice(0, 8)} (${s.tutorial})`).join(', ')}` : claude ? 'no accepted change waits' : 'no Claude token: no change started');
+  console.log(started.length ? `started: ${started.map((s) => `${s.id.slice(0, 8)} (${s.tutorial})`).join(', ')}` : full ? 'the Claude plan is full: no change started' : claude ? 'no accepted change waits' : 'no Claude token: no change started');
   output({ fixes: JSON.stringify(started.map((s) => s.id)) });
+}
+
+/** The file a fix job leaves when the Claude plan refused its session before it did any work. */
+const NO_START = 'no-start.json';
+/**
+ * Whether the team's Claude plan is full now (scripts/claude-plan.mjs): { until } or null. No reading, and no token
+ * to ask with, is not a full plan. The plan's script is read only here, so the copies of this script need it only
+ * where they queue or save a fix.
+ */
+async function planFull() {
+  if (!process.env.CLAUDE_CODE_OAUTH_TOKEN) return null;
+  const { fullOf, readPlan } = await import('./claude-plan.mjs');
+  const { reading } = await readPlan().catch(() => ({ reading: null }));
+  return fullOf(reading);
+}
+/** Whether the session in this file was refused by the Claude plan before it did any work (scripts/claude-usage.mjs refusedOf). */
+async function noStart(executionPath) {
+  if (!executionPath || !existsSync(executionPath)) return false;
+  try {
+    const { messagesOf, refusedOf } = await import('./claude-usage.mjs');
+    return refusedOf(messagesOf(readFileSync(executionPath, 'utf8'))) !== null;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -470,10 +499,16 @@ async function queue(dir) {
  * change. The workflow runs it from a copy made before Claude, with GIT_DIR a copy of the repository
  * made then too, so nothing Claude wrote in the checkout (its .git included) runs here.
  */
-function fixPatch(dir) {
+async function fixPatch(dir) {
   const out = process.env.FIX_OUT || join(dir, 'out');
   mkdirSync(out, { recursive: true });
   const path = join(dir, 'fix.json');
+  // The Claude plan refused the session before it did any work (it filled after the queue's gate): the change did
+  // not fail. The job `open` then tells the Worker nothing, and a later fix run takes the change again.
+  if (!existsSync(path) && (await noStart(process.env.FIX_EXECUTION))) {
+    writeFileSync(join(out, NO_START), '{}');
+    console.log('the Claude plan refused Claude before it did any work: the change waits for the plan');
+  }
   let raw = { noFix: 'Claude wrote no fix.json.', why: 'broke' };
   if (existsSync(path) && readFileSync(path).length < 100_000) {
     try {
@@ -562,6 +597,9 @@ async function fixOpen(dir, id) {
     const { results } = await call('POST', { runUrl: run, updates: [{ id, state, pr, note, ...(app ? { app: true } : {}) }] }, '/fixes');
     console.log(`${id.slice(0, 8)}: ${state}${pr ? ` (PR ${pr})` : ''}${app ? ', the cause is in the app' : ''}${results?.[0] === 'ok' ? '' : `, which the Worker answered ${results?.[0]}`}`);
   };
+  // The Claude plan refused the session before it did any work (fixPatch): nothing is told, so the change stays
+  // "working" and a fix run takes it again after 3 hours, when the plan may have room.
+  if (existsSync(join(dir, 'fix', NO_START))) return console.log(`${id.slice(0, 8)}: Claude could not start, its plan is used up; the change waits and is taken again`);
   const suggestion = readJson(join(dir, 'input', `${id}.json`));
   const fixPath = join(dir, 'fix', 'fix.json');
   const fix = existsSync(fixPath) ? checkFix(readJson(fixPath)) : { summary: '', noFix: 'The job that writes it failed.', already: '', why: 'broke', plain: '' };

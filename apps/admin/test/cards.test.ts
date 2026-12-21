@@ -9,12 +9,13 @@ import { contactEmailAlerts, contactFailureSaid } from '../src/sources/ops';
 
 type Row = Record<string, unknown>;
 interface Way { pill: [string, string]; at: number; steps: [string, string][] }
-const logic = new Function(`${CARD_LOGIC}; return { lineCardId, cardHref, viewOf, lineWay, noBoxSaid, nextSaid, LINE_STEPS };`)() as {
+const logic = new Function(`${CARD_LOGIC}; return { lineCardId, cardHref, viewOf, lineWay, noBoxSaid, noWhere, nextSaid, LINE_STEPS };`)() as {
   lineCardId: (a: Row) => string;
   cardHref: (group: string, id: string) => string;
   viewOf: (hash: string, sections: { id: string }[]) => { name: string; id?: string; card?: string };
   lineWay: (f: Row, byClaude: boolean, asked: boolean) => Way;
   noBoxSaid: (state: string, read: boolean) => string;
+  noWhere: (text: string, titles: string[]) => string;
   nextSaid: (state: string, own: boolean, asked: boolean, issue?: string) => string;
   LINE_STEPS: [string, string][];
 };
@@ -61,11 +62,26 @@ describe('each Overview line opens its card', () => {
     expect(logic.LINE_STEPS.map((s) => s[0])).toEqual(['Found', 'In Linear', 'Fix written', 'Merged', 'Gone']);
   });
 
-  it('says why a card has no box to tell Claude what to do', () => {
-    expect(logic.noBoxSaid('none', true)).toContain('Claude files this problem in Linear within 15 minutes');
-    expect(logic.noBoxSaid('person', true)).toContain('You do this one yourself');
+  it('says what to do once, on the card\'s face: beside the buttons only that the user issues are still read', () => {
+    expect(logic.noBoxSaid('none', true)).toBe('');
+    expect(logic.noBoxSaid('person', true)).toBe('');
     expect(logic.noBoxSaid('none', false)).toBe('Reading the user issues…');
     expect(logic.noBoxSaid('issue', true)).toBe('');
+  });
+
+  it('leaves the page\'s name out of a line\'s words: the row says its page beside them', () => {
+    const titles = ['User issues', 'Tutorial videos', 'Support'];
+    expect(logic.noWhere('17 suggestions for the tutorial videos wait for a yes or no (Tutorial videos).', titles)).toBe('17 suggestions for the tutorial videos wait for a yes or no.');
+    expect(logic.noWhere('2 organizations waiting for a blue check (Support, Blue check requests).', titles)).toBe('2 organizations waiting for a blue check.');
+    expect(logic.noWhere('3 problems wait for a later run: it looks at 20 each run (User issues). Then more.', titles)).toBe('3 problems wait for a later run: it looks at 20 each run. Then more.');
+    // Brackets that are not a page's name stay.
+    expect(logic.noWhere('1 webhook switched off (no reason 1).', titles)).toBe('1 webhook switched off (no reason 1).');
+    expect(logic.noWhere('The job (Support) failed.', titles)).toBe('The job (Support) failed.');
+  });
+
+  it('opens the Map and the Systems page by their own addresses', () => {
+    expect(logic.viewOf('#map', SECTIONS)).toEqual({ name: 'map' });
+    expect(logic.viewOf('#systems', SECTIONS)).toEqual({ name: 'fold', id: 'systems' });
   });
 
   it('says who acts next on a nightly test\'s issue, which no agent fixes on its own', () => {
@@ -112,19 +128,19 @@ describe('a line that a person acts on says what that person does', () => {
     return (a) => {
       const t = splitAlert(tidy(a.text));
       const face = lineFace({ a, t, f: null, row: null, record: null, shown: null, pr: null, notes: [], why: 'person' });
-      return { ...face, nobox: noBoxSaid('person', true, KINDS[a.key] && KINDS[a.key].act) };
+      return { ...face, nobox: noBoxSaid('person', true) };
     };
   `)(KINDS) as (a: object) => { see: string; why: string; todo: string; nobox: string };
   const lineOf = (failure: string) => contactEmailAlerts({ emails: [], total: 0, week: 0,
     mailboxes: [{ mailbox: 'contact@langquest.org', readAt: '2026-12-19T10:00:00Z', failedAt: '2026-12-19T10:10:00Z', failure }] })[0]!;
 
-  it('tells the staff to answer from the mailbox, and who sets the password, never "the list on this page"', () => {
+  it('tells the staff to answer from the mailbox, and who sets the password, never "on this page"', () => {
     // The job's own words for a refused sign-in, and the words it sends when it has no password (contact-emails.mjs main).
     for (const failure of [failureOf(new Error('NO [AUTHENTICATIONFAILED] Authentication failed.')), 'No password: the GitHub secret CONTACT_MAILBOX_PASSWORD is not set.']) {
       const said = card(lineOf(failure));
       expect(said.todo).toBe('Read and answer new emails in the contact mailbox itself until this line goes.');
       expect(said.why).toBe("A developer gives the job the mailbox's password in GitHub.");
-      expect(said.nobox).not.toContain('in the list on this page');
+      expect(Object.values(said).join(' ')).not.toContain('on this page');
       // No code name of a setting or a secret on the card (docs/card-words.md).
       expect(Object.values(said).join(' ')).not.toMatch(/[A-Z]+_[A-Z_]+/);
     }
@@ -139,9 +155,9 @@ describe('a line that a person acts on says what that person does', () => {
     expect(card(lineOf(failureOf(new Error('socket closed')))).todo).toBe('Read and answer new emails in the contact mailbox itself until this line goes.');
   });
 
-  it('keeps the shared words for a line whose list on the page is where the person acts', () => {
+  it('keeps the shared words for a line whose page is where the person acts', () => {
     const said = card({ key: 'join-requests-waiting', level: 'problem', text: '2 join requests wait.' });
-    expect(said.todo).toBe('Do this yourself, in the list on this page.');
-    expect(said.nobox).toBe('You do this one yourself, in the list on this page.');
+    expect(said.todo).toBe('Do this yourself, on this page.');
+    expect(said.nobox).toBe('');
   });
 });
