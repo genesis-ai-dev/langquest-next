@@ -198,5 +198,11 @@ td button { white-space: nowrap; }
 .tmbar .tmbg { fill: var(--soft); } .tmbar .tmfg { fill: var(--green); }
 .tmdays { display: block; height: 84px; max-width: 100%; }
 .tmdays rect { fill: var(--primary); } .tmdays text { font-size: 10.5px; fill: var(--muted); text-anchor: middle; }
+.tmline { display: block; width: 100%; height: auto; max-width: 1000px; margin: 4px 0; }
+.tmline .grid { stroke: var(--line); stroke-width: 1; } .tmline .tick { stroke: var(--muted); stroke-width: 1; }
+.tmline text { font-size: 12px; fill: var(--muted); } .tmline .yl { text-anchor: end; } .tmline .xl { text-anchor: middle; }
+.tmline .area { fill: var(--primary); fill-opacity: .1; } .tmline .ln { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linejoin: round; }
+.tmline .hit { fill: transparent; } .tmline .hit:hover { fill: var(--ink); fill-opacity: .05; }
+.tmline .end { fill: var(--primary); stroke: var(--card); stroke-width: 2; } .tmline .endl { text-anchor: end; font-weight: 600; fill: var(--ink); }
 .tmlinks { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .tmlinks a.button { display: inline-flex; align-items: center; text-decoration: none; }`;
