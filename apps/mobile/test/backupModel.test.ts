@@ -32,11 +32,21 @@ describe('backup names and words', () => {
     expect(backupLine({ saved, folder }, 'card', now).line).toBe('On the memory card · updated 5 min ago');
     expect(backupLine({ saved, folder }, 'folder', now).line).toBe('Kept in a folder · updated 5 min ago');
     expect(backupLine({ saved, folder: { ...folder, folderGone: now } }, 'card', now)).toEqual({ line: 'The memory card is out or full', tone: 'amber' });
-    expect(backupLine({ saved, folder: { ...folder, folderGone: now } }, 'folder', now)).toEqual({ line: 'The backup folder is missing or full', tone: 'amber' });
+    expect(backupLine({ saved, folder: { ...folder, folderGone: now } }, 'folder', now)).toEqual({ line: 'The backup folder is missing or full. Put the card or stick back, or free some space.', tone: 'amber' });
     // Turned off: the backup the person saved counts, however new the folder's last update.
     expect(backupLine({ saved, folder: { ...folder, folderGone: now } }, null, now)).toEqual({ line: 'Last saved 3 h ago', tone: null });
     // On, and never written yet.
     expect(backupLine({ saved: null, folder: { ...folder, at: 0 } }, 'card', now).line).toBe('No backup saved yet');
+  });
+
+  /** A line that only says what went wrong stops a person there: one restoring on a new phone did not try another copy. */
+  it('tells the person what to try next when a backup cannot be saved or opened', () => {
+    const step = /\.\s+[A-Z][^.]*\.$/;
+    const canAct: Exclude<BackupOutcome, 'ok'>[] = ['not-a-backup', 'newer', 'unfinished', 'damaged', 'no-room', 'gone', 'other-backup', 'failed'];
+    for (const o of canAct) expect(outcomeLine(o), o).toMatch(step);
+    expect(outcomeLine('damaged')).toMatch(/another copy of it, or an older backup/);
+    const folder = { at: 1, where: 'folder' as const, recordings: 1, changes: 2, people: 1, bytes: 10, parts: 1, folderGone: 2 };
+    expect(backupLine({ saved: null, folder }, 'folder', 3).line).toMatch(step);
   });
 
   it('keeps the date of a backup the person saved apart from the kept folder\'s, which moves after each session', () => {

@@ -284,7 +284,7 @@ earlier upload, they would read that one's result as this one's.
 | `POST /api/backups` | The file's first 64 KiB and `x-backup-size`: the Worker reads the header, checks `backup_may_upload` for its organizations, and begins an R2 multipart upload, or finds the one begun |
 | `PUT /api/backups/:id/parts/:n` | One 5 MiB part (the last shorter), noted by `backup_add_part` under the row's lock. An upload begun with 50 MiB parts before 2026-12-21 goes on with them (`partBytesOf`) |
 | `POST /api/backups/:id/complete` | Ends the upload and starts the `backup-open` job |
-| `GET /api/backups`, `GET /api/backups/:id` | The person's uploads, newest first, with each one's result; expires what is past 7 days |
+| `GET /api/backups`, `GET /api/backups/:id` | The person's uploads, newest first, with each one's result; removes what is past 7 days |
 
 The job (`server/backupOpen.ts`, `docs/server-jobs.md`) opens every uploaded part of one backup
 together with `BACKUP_SERVER_KEYS`, which goes only to it (the Worker reads only the key ids, to
@@ -302,7 +302,13 @@ being opened. For each piece:
   (`backup_file_events`). One that none names is counted as left out, never dropped in silence.
 
 The result is counts and fixed codes only, per author and language (`backup_uploads.result`); the
-file is deleted once opened, and the row after 7 days.
+file is deleted once opened. Past its 7 days an upload expires: its file goes (an unfinished one
+aborted), then its row, so no record of who uploaded what, or whose work it held, stays. The
+Worker's ten-minute tick runs this for everyone (`expireBackups`), as the job does when it starts
+and the list does for its uploader; a row whose file did not go stays expired until the next pass.
+Deleting an account dates the uploads it made now (`_delete_account`), so the next tick removes
+them; one being opened goes once the job settles it. R2's default rule also drops a multipart
+upload left unfinished for 7 days.
 
 ## Diagnostics
 

@@ -27,7 +27,10 @@ import { RELAY_MAX_BODY, relayAs, type RelayWork } from './relay';
  *   POST   /api/backup-files/expire         every upload past its date (the job, service key)
  *
  * The file is deleted once the job has opened it, and after 7 days at most, as the organization
- * export's is. The rows are private (`backup_uploads`, migration 20261218100000_backups.sql).
+ * export's is; the row goes with it then (`expireBackups`, which the Worker's ten-minute tick also
+ * runs, so nothing waits for someone to upload or look). Deleting an account dates its rows now
+ * (`_delete_account`, migration 20261221220500_backup_uploads_go.sql), so they go at the next tick.
+ * The rows are private (`backup_uploads`, migration 20261218100000_backups.sql).
  */
 
 export type UploadStatus = 'uploading' | 'queued' | 'opening' | 'done' | 'failed' | 'expired';
@@ -107,9 +110,12 @@ export interface BackupStore {
   list(uploadedBy: string): Promise<UploadRow[]>;
   /**
    * Rows past their date, as they were before, now expired: the uploader's, or with null everyone's
-   * (at most EXPIRE_BATCH at a time). A row being opened is left to the job.
+   * (at most EXPIRE_BATCH at a time). A row being opened is left to the job. A row already expired
+   * whose file did not go comes again, so its file and the row go at the next pass.
    */
   expire(uploadedBy: string | null, now: number): Promise<UploadRow[]>;
+  /** Deletes expired rows, once their files are gone: no record of who uploaded what stays past the week. */
+  remove(ids: readonly string[]): Promise<void>;
 }
 
 export interface BackupBucket {
@@ -240,14 +246,30 @@ async function nudge(rows: readonly UploadRow[], deps: BackupDeps): Promise<void
   if (waiting) await startJob(deps);
 }
 
-/** Rows past their date expire, and their files go: an unfinished upload is aborted, a whole file deleted. */
-async function expire(uploadedBy: string | null, deps: BackupDeps): Promise<UploadRow[]> {
+/**
+ * Rows past their date expire, their files go (an unfinished upload is aborted, a whole file
+ * deleted), and then the rows go. A row whose file could not be deleted stays expired, and the
+ * next pass tries again, so no file is left with no row to find it.
+ */
+async function expire(uploadedBy: string | null, deps: Pick<BackupDeps, 'store' | 'bucket' | 'now'>): Promise<UploadRow[]> {
   const rows = await deps.store.expire(uploadedBy, deps.now());
+  const gone: string[] = [];
   for (const r of rows) {
     if (r.status === 'uploading' && r.uploadId) await deps.bucket.abort(keyOf(r), r.uploadId).catch(() => undefined);
-    await deps.bucket.delete(keyOf(r)).catch(() => undefined);
+    const deleted = await deps.bucket.delete(keyOf(r)).then(() => true, (e: unknown) => {
+      console.error(`backups: the file of ${r.id} was not deleted`, e);
+      return false;
+    });
+    if (deleted) gone.push(r.id);
   }
+  if (gone.length) await deps.store.remove(gone);
   return rows;
+}
+
+/** Everyone's uploads past their date, one batch (the Worker's ten-minute tick): how many expired, and whether more wait. */
+export async function expireBackups(deps: Pick<BackupDeps, 'store' | 'bucket' | 'now'>): Promise<{ expired: number; more: boolean }> {
+  const rows = await expire(null, deps);
+  return { expired: rows.length, more: rows.length >= EXPIRE_BATCH };
 }
 
 /**
@@ -377,8 +399,7 @@ async function forTheJob(request: Request, url: URL, deps: BackupDeps): Promise<
   if (!(await fromService(request, deps.serviceKey))) return json(403, { error: 'Only the backup job may do this.' });
   if (url.pathname === EXPIRE_PATH) {
     if (method !== 'POST') return json(405, { error: 'Only POST is supported.' });
-    const rows = await expire(null, deps);
-    return json(200, { expired: rows.length, more: rows.length >= EXPIRE_BATCH });
+    return json(200, await expireBackups(deps));
   }
   const m = FILE.exec(url.pathname);
   if (!m) return json(404, { error: 'Not found.' });
@@ -500,17 +521,23 @@ export function supabaseBackupStore(service: SupabaseClient): BackupStore {
       return (data as DbRow[]).map(toRow);
     },
     async expire(uploadedBy, now) {
-      let q = table().select().neq('status', 'expired').neq('status', 'opening').lt('expires_at', iso(now));
+      // Already expired ones too: their file did not go at an earlier pass, or they expired before rows were deleted.
+      let q = table().select().neq('status', 'opening').lt('expires_at', iso(now));
       if (uploadedBy !== null) q = q.eq('uploaded_by', uploadedBy);
       const { data, error } = await q.order('expires_at', { ascending: true }).limit(EXPIRE_BATCH);
       if (error) throw fail('backup_uploads expiring', error);
       const due = (data as DbRow[]).map(toRow);
-      if (due.length === 0) return [];
-      const done = await table().update({ status: 'expired' }).in('id', due.map((r) => r.id)).neq('status', 'expired').neq('status', 'opening')
+      const fresh = due.filter((r) => r.status !== 'expired');
+      if (fresh.length === 0) return due;
+      const done = await table().update({ status: 'expired' }).in('id', fresh.map((r) => r.id)).neq('status', 'expired').neq('status', 'opening')
         .lt('expires_at', iso(now)).select('id');
       if (done.error) throw fail('backup_uploads expire', done.error);
       const ids = new Set((done.data as { id: string }[]).map((r) => r.id));
-      return due.filter((r) => ids.has(r.id));
+      return due.filter((r) => r.status === 'expired' || ids.has(r.id));
+    },
+    async remove(ids) {
+      const { error } = await table().delete().in('id', [...ids]).eq('status', 'expired');
+      if (error) throw fail('backup_uploads delete', error);
     }
   };
   return store;

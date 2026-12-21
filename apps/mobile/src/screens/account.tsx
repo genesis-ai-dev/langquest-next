@@ -81,6 +81,7 @@ import { useInviterName } from '../account/useInviterName';
 import { useOrganizations } from '../account/useOrganizations';
 import { RemovedOrgs, RemoveOrgCard } from '../org/lazyRemoval';
 import { useUnsent } from '../account/useUnsent';
+import { unsentAfterSaves } from '../account/unsentAfterSaves';
 import { deleteThisAccount } from '../account/deleteThisAccount';
 import { reportLink } from '../passage/reportLinkModel';
 
@@ -768,16 +769,23 @@ export function SignOutConfirm(ctx: Ctx) {
     setError('');
     setChoosing('picture');
   }
-  async function leave() {
+  /**
+   * Leave, unless a change shown a moment ago turns out unsent once its write lands (LAN-540): a browser then stays, and
+   * the screen says what waits; a phone hands it over. False when it stayed.
+   */
+  async function leave(): Promise<boolean> {
     const { orgId, languageId, blobs } = ctx.language;
-    await leaveThisDevice(ctx.session.actorId, handsOver, { orgId, languageId, unsent: blobs.unsent });
+    const late = waiting.length === 0 && await unsentAfterSaves({ actorId: ctx.session.actorId, org: ctx.org, language: ctx.language });
+    if (late && !HANDS_OVER) return false;
+    await leaveThisDevice(ctx.session.actorId, handsOver || late, { orgId, languageId, unsent: blobs.unsent });
+    return true;
   }
   async function signOut() {
     if (finishing) return;
     if (needsPattern) { choose(); return; }
     setBusy(true);
     setError('');
-    try { await leave(); } catch (e) { setError(failure('sign out', e)); setBusy(false); }
+    try { if (!await leave()) setBusy(false); } catch (e) { setError(failure('sign out', e)); setBusy(false); }
   }
   /** Drawn once, then again to be sure; the second time saves it and signs out. */
   async function drew(dots: number[]) {
@@ -790,7 +798,7 @@ export function SignOutConfirm(ctx: Ctx) {
     try {
       // Someone took that picture meanwhile: choose again.
       if ((await setLockPattern(ctx.session.actorId, dots, picture ?? -1)).kind !== 'ok') { setBusy(false); choose(); return; }
-      await leave();
+      if (!await leave()) { setBusy(false); setChoosing(null); }
     } catch (e) { setError(failure('sign out', e)); setBusy(false); }
   }
   const blocked = waiting.length > 0 && !handsOver;
@@ -898,6 +906,8 @@ export function DeleteAccount(ctx: Ctx) {
   async function remove() {
     setBusy(true);
     try {
+      // A change shown a moment ago may still be on its way to disk: a deleted account could never send it (LAN-540).
+      if (await unsentAfterSaves({ actorId: ctx.session.actorId, org: ctx.org, language: ctx.language })) { setBusy(false); setConfirming(false); return; }
       await deleteThisAccount(ctx.session.actorId);
     } catch (e) {
       // The sheet closes so the error shows on the screen, not behind it.
