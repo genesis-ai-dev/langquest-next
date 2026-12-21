@@ -42,4 +42,26 @@ describe("a script's English in another language", () => {
     // A name a team gave keeps its capital, and is still found.
     expect(finds(/^Bibles and guides in Kabwa/, chip.replace(/ \S+$/, ' Kabwa'))).toBe(true);
   });
+
+  // The path numbers its rows (docs/decisions/2026-12-18-the-path-shows-its-order-by-number.md). From
+  // 2026-12-18 How LangQuest works and The path of a passage found no "\\d+. Peer check" row in any language
+  // but English, and the nightly films stopped there (LAN-295).
+  it.each(['es', 'fr', 'ar', 'zh-Hans'])('finds a numbered row of the path by any number in %s', async (language) => {
+    vi.stubEnv('TUTORIAL_LANGUAGE', language);
+    vi.resetModules();
+    const { inUi, uiText } = await import('./ui');
+    const finds = (english: RegExp, shown: string) => {
+      const r = inUi(english);
+      return typeof r === 'string' ? r === shown : r.test(shown);
+    };
+    // The check kinds' own names in the film's language, as the row shows them.
+    const peer = uiText('admin.kinds.peer.step');
+    const last = uiText('admin.kinds.final.step');
+    const looksGood = uiText('passage.path.status.looksGood');
+    // As path.tsx labels a check's row: its number, its name, then what is happening with it.
+    expect(finds(/^\d+\. Peer check/, `2. ${peer}, ${looksGood}`)).toBe(true);
+    expect(finds(/^\d+\. Peer check/, `3. ${peer}`)).toBe(true);
+    expect(finds(/^\d+\. Peer check/, `5. ${last}`)).toBe(false);
+    expect(finds(/^\d+\. Final approval/, `5. ${last}`)).toBe(true);
+  });
 });
