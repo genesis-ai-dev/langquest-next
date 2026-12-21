@@ -55,7 +55,6 @@
     "startingSlow": "Memulai lebih lama dari biasanya. Berbagi di sekitar terus mencoba.",
     "startingRetry": "Berbagi di sekitar berhenti sebentar. Akan mencoba lagi dalam satu menit.",
     "looking": "Berbagi sendiri saat rekan tim mendekat. Minta mereka menyalakan Berbagi di sekitar juga.",
-    "upToDate": "Sudah terbaru",
     "upToDateLine": "Ponsel ini sudah terbaru dengan semua orang di sekitar.",
     "sharingWith": "Berbagi dengan {{name}}",
     "aTeammate": "Seorang rekan tim",
@@ -64,6 +63,8 @@
       "maybe": "Mungkin ada rekan tim di sekitar",
       "exchanging": "Sedang berbagi",
       "done": "Sudah terbaru",
+      "waiting": "Rekaman menunggu",
+      "retrying": "Rekaman memerlukan sambungan yang lebih cepat. Pastikan Wi-Fi menyala di kedua ponsel. Akan dicoba lagi.",
       "shared": "Perubahan dan rekaman sudah dibagikan. Sisanya selesai lain kali.",
       "missed": "Belum selesai. Akan dicoba lagi."
     },
@@ -71,7 +72,6 @@
     "connectHelp": "Menyambung ke ponsel ini. Gunakan saat ada rekan tim di dekat Anda tetapi kedua ponsel belum saling menemukan.",
     "connectHelpAll": "Menyambung ke semua ponsel rekan tim di sekitar yang belum menemukan ponsel ini. Satu ketukan berlaku untuk semuanya sampai layar mati.",
     "came": {
-      "title": "Yang sudah dibagikan",
       "changesIn": "Perubahan diterima: {{n}}",
       "changesOut": "Perubahan dikirim: {{n}}",
       "filesIn": "Rekaman diterima: {{n}}",
@@ -87,8 +87,7 @@
       "stalled": "Sambungan macet.",
       "noAnswer": "Ponsel lain tidak menjawab.",
       "heard": "Ponsel lain menghentikannya lebih awal.",
-      "said": "Ponsel ini menghentikannya lebih awal.",
-      "failed": "Ada yang salah. Akan dicoba lagi."
+      "said": "Ponsel ini menghentikannya lebih awal."
     },
     "clockOff": "Jam ponsel rekan tim dan jam ponsel ini berbeda lebih dari lima menit. Periksa tanggal dan jam di kedua ponsel.",
     "newerApp": "Versi aplikasi di ponsel ini dan di ponsel rekan tim terlalu jauh berbeda untuk berbagi. Perbarui aplikasi yang lebih lama lewat toko aplikasi, atau lewat file instalasi dari ponsel yang lain.",

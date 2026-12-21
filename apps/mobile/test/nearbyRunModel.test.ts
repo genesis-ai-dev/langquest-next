@@ -264,11 +264,42 @@ describe('teammates and what came across', () => {
     expect(nearbyRunReducer({ ...s, findError: 'X' }, { t: 'started' }).findError).toBeNull();
   });
 
-  it('keeps the newest lines only', () => {
-    let s = run({ t: 'started' });
-    for (let i = 0; i < NEARBY_SESSIONS_KEPT + 3; i++) s = nearbyRunReducer(s, { t: 'room', report: { t: 'ended', tag: `t${i}`, report: report() }, worn });
+  // Carl's test, 2026-12-21: each session drew a card of its own, so one teammate stood on the page many times over.
+  it('keeps one line for each teammate: counts summed, how it ended from the last, the newest teammates only', () => {
+    const ended = (tag: string, over: Parameters<typeof report>[0] = {}) => ({ t: 'room' as const, report: { t: 'ended' as const, tag, report: report(over) }, worn });
+    const of = (n: number) => ({ profileId: `p${n}`, tag: `t${n}` });
+    let s = run({ t: 'started' }, ended('t1', { peer: of(1) }), ended('t2', { peer: of(2) }), ended('t1', { peer: of(1), ended: { how: 'dropped' } }));
+    expect(s.sessions.map((l) => [l.profileId, l.how, l.filesIn, l.filesOut, l.eventsIn, l.eventsOut])).toEqual([['p2', 'done', 3, 1, 4, 2], ['p1', 'dropped', 6, 2, 8, 4]]);
+    // Tries that move nothing never push out what did go across.
+    const nothing = report({ peer: of(1), got: { events: 0, refused: 0 }, sent: { events: 0 }, files: { got: 0, served: 0, failed: 0, noRoom: false, cutBackups: false } });
+    for (let i = 0; i < NEARBY_SESSIONS_KEPT + 3; i++) s = nearbyRunReducer(s, { t: 'room', report: { t: 'ended', tag: 't1', report: nothing }, worn });
+    expect(s.sessions.map((l) => [l.profileId, l.filesIn])).toEqual([['p2', 3], ['p1', 6]]);
+    for (let i = 3; i < NEARBY_SESSIONS_KEPT + 6; i++) s = nearbyRunReducer(s, ended(`t${i}`, { peer: of(i) }));
     expect(s.sessions).toHaveLength(NEARBY_SESSIONS_KEPT);
-    expect(s.sessions.at(-1)!.tag).toBe(`t${NEARBY_SESSIONS_KEPT + 2}`);
+    expect(s.sessions.at(-1)!.tag).toBe(`t${NEARBY_SESSIONS_KEPT + 5}`);
+  });
+
+  // The same test: "Up to date" stood on both phones while the recording had not gone.
+  it('marks a teammate whose recordings were left behind as waiting, not up to date, until a session brings them', () => {
+    const left = (tap: 'there' | null, n = 1) => ({ got: 0, served: 0, failed: 0, noRoom: false, cutBackups: false, waiting: { mine: n, theirs: 0, tap } });
+    const ended = (files: ReturnType<typeof report>['files']) => ({ t: 'room' as const, report: { t: 'ended' as const, tag: 't1', report: report({ files }) }, worn });
+    let s = run({ t: 'started' }, seen(['t1']), ended(left(null)));
+    expect(s.teammates[0]!.state).toBe('waiting');
+    expect(s.sessions[0]!.triesAgain).toBe(true);
+    expect(nearbyRunReducer(s, ended(left('there'))).sessions[0]!.triesAgain).toBe(false);
+    // Nothing counted waits: only library files wanted a link.
+    expect(nearbyRunReducer(s, ended(left(null, 0))).teammates[0]!.state).toBe('done');
+    s = nearbyRunReducer(s, ended(report().files));
+    expect(s.teammates[0]!.state).toBe('done');
+    expect(s.sessions[0]).toMatchObject({ filesIn: 3, filesOut: 1, triesAgain: false });
+  });
+
+  it('a phone that was connected to shows who it shares with from Hello on, as they share', () => {
+    let s = run({ t: 'started' }, { t: 'room', report: { t: 'session', tag: null, role: 'r' }, worn });
+    s = nearbyRunReducer(s, { t: 'progress', report: report({ role: 'r', peer: null }) });
+    expect(s).toMatchObject({ current: { tag: null }, teammates: [] });
+    s = nearbyRunReducer(s, { t: 'progress', report: report({ role: 'r' }) });
+    expect(s).toMatchObject({ current: { tag: 'aaaaaaaaaaaa', filesIn: 3 }, teammates: [{ tag: 'aaaaaaaaaaaa', profileId: 'sam', state: 'exchanging' }] });
   });
 
   it('keeps one far-ahead line per author, the furthest', () => {

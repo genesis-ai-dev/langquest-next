@@ -55,7 +55,6 @@
     "startingSlow": "Starting is taking longer than usual. Share nearby keeps trying.",
     "startingRetry": "Share nearby stopped for a moment. It tries again within a minute.",
     "looking": "Shares by itself when a teammate comes close. Ask them to turn on Share nearby too.",
-    "upToDate": "Up to date",
     "upToDateLine": "This phone is up to date with everyone nearby.",
     "sharingWith": "Sharing with {{name}}",
     "aTeammate": "A teammate",
@@ -64,6 +63,8 @@
       "maybe": "A teammate may be nearby",
       "exchanging": "Sharing now",
       "done": "Up to date",
+      "waiting": "Recordings waiting",
+      "retrying": "The recordings need a faster connection. Check that both phones have Wi-Fi on. It will try again.",
       "shared": "Changes and recordings shared. The rest finishes next time.",
       "missed": "Did not finish. It will try again."
     },
@@ -71,7 +72,6 @@
     "connectHelp": "Connects to this phone. Use it when a teammate is nearby but the phones have not found each other.",
     "connectHelpAll": "Connects to every teammate's phone nearby that has not found this one. One tap covers them all until the screen goes off.",
     "came": {
-      "title": "What was shared",
       "changesIn": "Changes received: {{n}}",
       "changesOut": "Changes sent: {{n}}",
       "filesIn": "Recordings received: {{n}}",
@@ -87,8 +87,7 @@
       "stalled": "The connection stopped moving.",
       "noAnswer": "The other phone did not answer.",
       "heard": "The other phone ended it early.",
-      "said": "This phone ended it early.",
-      "failed": "Something went wrong. It will try again."
+      "said": "This phone ended it early."
     },
     "clockOff": "A teammate's clock and this phone's differ by more than five minutes. Check the date and time on both phones.",
     "newerApp": "This phone's app and a teammate's are too far apart in version to share. Update the older one from the store, or from the other phone's install file.",
