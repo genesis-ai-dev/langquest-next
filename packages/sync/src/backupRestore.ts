@@ -34,7 +34,7 @@ export interface BackupRestoreTarget {
     begin(entry: { hash: string; format: string }): Promise<{ write(bytes: Uint8Array): Promise<void>; commit(): Promise<boolean>; discard(): Promise<void> }>;
   };
   marks?: NearbyMarks;
-  /** Fold a language that is open on screen again, so its restored rows show at once. */
+  /** Called once per language written to, its files listed: one open on screen is read again, so what came back shows and goes at once. */
   refold?(orgId: string, streamId: string): Promise<void>;
   progress?(done: number, total: number): void;
 }
@@ -120,7 +120,11 @@ async function restoreEvents(piece: BackupEvents, target: BackupRestoreTarget, r
     ...(batch && keepsBatch(plan) ? { batches: [{ orgId: piece.orgId, streamId: piece.streamId, ...batch }] } : {}),
     ...(nearby ? { meta: { [NEARBY_HELD]: '1' } } : {})
   });
-  if (!report.streams.some((s) => s.orgId === piece.orgId && s.streamId === piece.streamId)) report.streams.push({ orgId: piece.orgId, streamId: piece.streamId });
+  wroteTo(report, piece);
+}
+
+function wroteTo(report: BackupRestoreReport, { orgId, streamId }: { orgId: string; streamId: string }): void {
+  if (!report.streams.some((s) => s.orgId === orgId && s.streamId === streamId)) report.streams.push({ orgId, streamId });
 }
 
 /** Whether the recording is on the phone now. */
@@ -139,8 +143,10 @@ async function restoreFile(opened: OpenedBackup, entry: BackupPiece, target: Bac
   } finally {
     if (!ok) await sink.discard();
   }
-  if (ok) report.files += 1;
-  else report.damaged.files += 1;
+  if (ok) {
+    report.files += 1;
+    wroteTo(report, entry);
+  } else report.damaged.files += 1;
   return ok;
 }
 

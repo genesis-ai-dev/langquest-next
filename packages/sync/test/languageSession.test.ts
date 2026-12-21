@@ -219,6 +219,44 @@ describe('LanguageSession: one language kept and moved (decisions.md 104)', () =
     session.close();
   });
 
+  it('counts and sends what a restore wrote while the language was open, and puts right the list the restore added to', async () => {
+    // Why: the screen said "All uploaded" with a restored change still here, then counted that change after it had gone; and a
+    // recording no change names stayed "not on the server yet" until the language was opened again.
+    const { server, files, store, uploaded, open } = phone();
+    const session = await open();
+    session.start();
+    await until(() => session.status.pulled);
+    session.triggerUpload();
+    const meta = async (key: string) => (await store.meta(key)) ?? null;
+    let list: string | null = null;
+    const listed = (text: string) => until(() => { void meta('files-unsent:org1/luke').then((v) => { list = v; }); return list === text; });
+    await listed('[]');
+    server.offline = true;
+    const [named, stray] = ['a'.repeat(64), 'b'.repeat(64)] as [string, string];
+    const row = (id: string, type: string, payload: object, n: number) => ({ status: 'pending' as const, event: { id, type, orgId: 'org1', streamId: 'luke', actorId: 'akol', deviceId: 'old', hlc: `00000000000000${n}:000000:old`, payload } as never });
+    await store.commit({ receive: [row('u', 'v1.UnitAdded', unit('Luke 1'), 1), row('r', 'v1.RecordingAdded', { recordingId: 'r1', unitId: 'Luke 1', kind: 'target', cards: [{ hash: named, durationMs: 1000, format: 'm4a' }] }, 2)] });
+    files.put(named, 10);
+    files.put(stray, 20);
+    await store.setMeta('files-unsent:org1/luke', JSON.stringify([[named, 'm4a'], [stray, 'm4a']]));
+    await store.setMeta('files-waiting:org1/luke', '2');
+    await session.restored();
+    await until(() => session.status.pending === 2);
+    expect(session.state.units['Luke 1']).toBeDefined();
+    server.offline = false;
+    session.wake();
+    await until(() => session.status.pending === 0 && uploaded.includes(named));
+    await listed('[]');
+    expect(await meta('files-waiting:org1/luke')).toBe('0');
+    expect(uploaded).toEqual([named]);
+    // In reach all along, the session's own list has not changed since, and is still written over the restore's.
+    await store.setMeta('files-unsent:org1/luke', JSON.stringify([[stray, 'm4a']]));
+    await store.setMeta('files-waiting:org1/luke', '1');
+    await session.restored();
+    await listed('[]');
+    expect(await meta('files-waiting:org1/luke')).toBe('0');
+    session.close();
+  });
+
   it('tells screens as a passage starts or stops uploading, not with each of its files', async () => {
     // Why: every download button on a list read the set, and redrew twice for each file.
     const going: (() => void)[] = [];

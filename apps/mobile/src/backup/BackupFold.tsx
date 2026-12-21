@@ -15,7 +15,7 @@ import { C, space } from '../ui/theme';
 import { backupLine, backupNow, cardGoesLine, inBackupLine, outcomeLine, type BackupRecords, type BackupWaiting } from './backupModel';
 import { backupOrgs } from './backupOrgsModel';
 import { hasPasswordHere } from './backupPassword';
-import { backupOrgsHere, BACKUPS_BUILT, keptFolder, pickFolder, readRecords, stopFolder, stoppedSeen, unsentHere } from './backupPhone';
+import { backupOrgsHere, BACKUPS_BUILT, keptFolder, pickFolder, readRecords, stopFolder, stoppedSeen, unsentHere, updateFolder } from './backupPhone';
 import { RestoreSheet } from './RestoreSheet';
 import { CARD, SaveSheet, type SaveMode } from './SaveSheet';
 
@@ -101,6 +101,11 @@ export function BackupFold(props: {
   });
   const restore = () => setSheet({ kind: 'restore' });
   const close = () => { setSheet(null); reread(); };
+  /** What came back is on the card at once, and no line says it is not: the copy updates by itself only as the app is left. */
+  const closeRestore = () => {
+    close();
+    if (folderOn && CARD) void updateFolder({ actorId, orgIds, password: '', now: Date.now() }).then(reread, (e: unknown) => reportError('backup: folder', e));
+  };
 
   const now = backupNow(waiting, syncStanding(language) === 'live', folderOn ? records.folder?.only : null);
   const off = stopped && !folderOn;
@@ -159,7 +164,7 @@ export function BackupFold(props: {
       <View style={[styles.part, styles.band]}>
         <GhostBtn label={t('backup.restore')} icon="upload" help={t('backup.restoreHelp')} onPress={restore} />
       </View>
-      {sheet?.kind === 'restore' ? <RestoreSheet actorId={actorId} language={language} onClose={close} /> : null}
+      {sheet?.kind === 'restore' ? <RestoreSheet actorId={actorId} language={language} onClose={closeRestore} /> : null}
       {sheet && sheet.kind !== 'restore' ? (
         <SaveSheet mode={sheet.kind} session={props.session} orgIds={orgIds} plainNames={props.plainNames} passwordHere={sheet.passwordHere}
           {...(sheet.dir ? { dir: sheet.dir } : {})} onRestore={restore} onClose={close} />

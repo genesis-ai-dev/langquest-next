@@ -926,6 +926,15 @@ export class LanguageSession {
     await this.counts();
   }
 
+  /** A restore wrote changes, files and the list of what waits, all outside the session: fold them in, count, and send. */
+  async restored(): Promise<void> {
+    this.filesWaitingSaved = -1;
+    this.unsentFilesSaved = '';
+    await this.client.load();
+    await this.written();
+    this.up.trigger();
+  }
+
   /** The counts are queries; they must not hold a state update. */
   private async counts(): Promise<void> {
     this.set({ revision: this.client.publishedRevision });
