@@ -2347,6 +2347,7 @@ function choosePartner(me: { tag: string; summary: string }, inRange: {
   docsAgain?: boolean; // its last session here ended docsAgain (14.1, review item 15)
   filesChanged?: boolean; // the files this phone holds changed since the two finished (2026-11-25)
   cutAgain?: boolean; // its last session here was cut partway, or it answered busy (2026-11-30)
+  shareDue?: boolean; // a share the person tapped is for it, and the two have not finished a session in it (2026-12-21, 15.27)
   wantedHeld?: boolean; // it holds whole a passage kept here that is not whole here (2026-11-30), or a library file kept passages here need (2026-12-01)
   stale?: boolean; // its advert is from before the last session, which ended settled: own reasons only (2026-11-30)
 }[]): { partner: string; connect: boolean } | null;
@@ -3742,6 +3743,7 @@ For iPhones (phase 5, section 7), answered by phase 5's own test:
 | Can a phone that connects to an iPhone's GATT service read the iPhone's own name (Generic Access, 0x2A00)? | It would name the person's phone to anyone who connects, as Android's did before `setDiscoverable(false)` (section 5.12). |
 | With the advert going off and on again each two seconds for a new name, does Core Bluetooth answer every `startAdvertising` once and in order, and does one ever go unanswered? Read `onSalt` and `ADVERTISE_FAILED` over an hour beside another iPhone. | `BleFind.swift` asks for one start at a time and gives an answer ten seconds (section 15.25). If answers come late or doubled, the name on the air goes stale and the two iPhones stop echoing. |
 | On an iPhone on no Wi-Fi network, with Local Network allowed, does the check answer `granted` (it looks over Apple's direct Wi-Fi since 2026-12-11), and how long does it take? | Under the switch two iPhones use direct Wi-Fi only once the check says yes. If it stays `unknown` in the field, recordings between iPhones wait for a card's tap. |
+| Two iPhones, one with Wi-Fi off in Settings, then both turned off from Control Center instead: does direct Wi-Fi come up in either case, does the card come after the session that left a recording behind, and do Wi-Fi back on and Share recordings on both bring it across? | The card (15.27) rests on Wi-Fi off in Settings stopping direct Wi-Fi. Control Center only leaves the network, as Apple describes it, so there a recording that waits has another cause: read `upCode` and `localNet`. |
 | With an iPhone that has something new beside an Android with LangQuest open and nothing to do, which of the two opens the link, and how long after the iPhone's change? And beside an Android in a long session with a third phone? | The iPhone waits 90 seconds for the Android (`waitForAndroidMs`, 2026-12-11), a number not measured on phones. If the iPhone still opens links to Androids that read its name, the wait is too short; if the Android comes within a few seconds every time, a pair with an older build waits longer than it need. |
 | An iPhone taps Download from an Android's phone, both under the switch: does the Android connect within seconds of the call (15.26), do the save's files and sizes come over the hotspot, and does no pairing request show? | Once the save's share starts, the iPhone's run record says `card` `recordings` and a session with `role` `r` and `link` `hotspot` follows. A session with `role` `i` over `bluetooth` that drops means the Android did not come and the iPhone connected itself. |
 | What does a nearby phone that browses `_nlink._tcp` see of an iPhone's service: is the host name in its SRV record the phone's own name ("Marias-iPhone.local") or a made-up one? | The service's name is random, but the record points at a host name that iOS sets. If it names the phone, anyone browsing learns it while a link comes up, and only a different way to find the port would hide it. |
@@ -6038,8 +6040,10 @@ was (decision 231): no switch, no card, the page's own room after a press.
 - **The cards** (`nearbyCardsModel.ts`, its store `nearbyCards.ts`, `useNearbyCards`):
   - *Recordings*: a session ended with recordings no link could carry (sync's `files.waiting`, below).
     Where this person's tap would bring a link up, "Recordings to share with Sam: 12" and Share
-    recordings; where only the teammate's would, the card asks the person to ask them; an iPhone whose
-    Local Network was refused is sent to its settings, since every Wi-Fi link needs it. It goes when a
+    recordings; where only the teammate's would, the card asks the person to ask them; where no tap
+    alone would and one of the two is an iPhone, it says to check Wi-Fi on both phones, then tap on
+    both (since 2026-12-21, section 15.27); an iPhone whose Local Network was refused is sent to its
+    settings, since every Wi-Fi link needs it. It goes when a
     later session with them gets all the work across, or once they have been out of range ten minutes
     (`NEARBY_CARD_GONE_MS`).
   - *Keep sharing*: a teammate in range whose 14-day window ends within three days or has ended
@@ -6226,6 +6230,36 @@ Android, up to date with the iPhone, had nothing new to connect for. What change
   those it is for), `nearbyPartners.test.ts` (`called`), `nearbySaveModel.test.ts` and
   `nearbySaveStore.test.ts` (waiting not partial, the share started once, at the tap where a card
   said so, none for `there`).
+
+### 15.27 Recordings that wait because Wi-Fi is off on an iPhone (2026-12-21)
+
+The decision is the 2026-12-21 amendment to
+`docs/decisions/2026-12-08-share-nearby-is-one-switch.md`. In Carl's test two iPhones with Wi-Fi off
+shared their changes over Bluetooth, and a recording stayed behind with nothing to say why; it came
+through the server once both were online. An iPhone always says `wifiOn` (`Radios.swift`), since an
+app cannot read it. What changed:
+
+- **The report says so** (sync, `NearbySession.wifiMayBeOff`). `files.waiting` carries `wifi: true`
+  when `tap` is null and either phone's `arrange` said `directByName: false`, which is an iPhone.
+  Never between two Androids: each reads whether its Wi-Fi is on, and shares nothing until it is.
+  It goes in no record: `waitingMine`, `tap` `none` and `upCode` say as much.
+- **The card** (`nearbyCardsModel`, `who: 'wifi'`, `nearby.cards.recordingsWifi`). It needs the
+  person, so the header says "needs you", and its button is Share recordings. It counts as
+  `cardsRecordings`. It asks for the tap on both phones because one whose Local Network answer is
+  not known says `awdl` only in a tapped share, and the check cannot answer while Wi-Fi is off. A
+  refused Local Network still comes first.
+- **A tapped share meets those it is for** (`PartnerInRange.shareDue`, `NearbyRoom.choose`). A
+  session that leaves recordings behind records the pair as finished, and Wi-Fi coming on changes no
+  summary, so the share's room said "Up to date" and met nobody, unless a greeting was due (15.8) or
+  the teammate was an Android an iPhone calls (15.26). Each teammate `callFor` names is now worth a
+  session until one ends `done` in that room. The tags say who connects, so two people tapping at
+  once do not turn each other away.
+- **What it does not do.** Under the switch alone the two do not try again when Wi-Fi comes on. A
+  save from a teammate's phone on the Map (15.26) between two iPhones with Wi-Fi off still ends
+  `partial`, which says that phone did not have all of it.
+- **Tests.** `nearbyRoom.test.ts` (recordings that waited for Wi-Fi: a tap on either phone, on both,
+  and with Wi-Fi still off), `nearbySession.test.ts` (`wifi` for which pairs),
+  `nearbyPartners.test.ts` (`shareDue`) and `nearbyCardsModel.test.ts`. Not yet run on a phone.
 
 ## 16. Sources
 
