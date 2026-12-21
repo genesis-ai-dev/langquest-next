@@ -1,4 +1,5 @@
-import { apartLine, backupFileName, backupLine, backupNow, backupOrgs, backupRecords, backupWorking, cardGoesLine, folderPlace, goesWithPhone, setPasswordLine, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome } from '../src/backup/backupModel';
+import { apartLine, backupFileName, backupLine, backupNow, backupRecords, backupWorking, cardGoesLine, folderPlace, goesWithPhone, setPasswordLine, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome } from '../src/backup/backupModel';
+import { backupOrgs } from '../src/backup/backupOrgsModel';
 
 /** Backups' names and words (src/backup/backupModel.ts, docs/backups.md). */
 describe('backup names and words', () => {

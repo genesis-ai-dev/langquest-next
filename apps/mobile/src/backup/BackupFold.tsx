@@ -21,9 +21,10 @@ import {
   type OpenedParts
 } from './backupPhone';
 import {
-  apartLine, backupLine, backupNow, backupOrgs, cardGoesLine, folderPlace, setPasswordLine, backupWorking, holdsLine, missingLine, outcomeLine, restoredLines,
+  apartLine, backupLine, backupNow, cardGoesLine, folderPlace, setPasswordLine, backupWorking, holdsLine, missingLine, outcomeLine, restoredLines,
   type BackupOutcome, type BackupRecords, type BackupWaiting, type PreparedSeal, type SaveAsk
 } from './backupModel';
+import { backupOrgs } from './backupOrgsModel';
 
 type Mode = 'save' | 'folder' | 'update' | 'restore';
 type Step = 'password' | 'set' | 'pick' | 'working' | 'look' | 'done';

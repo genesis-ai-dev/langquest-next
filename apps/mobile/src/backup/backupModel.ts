@@ -2,8 +2,9 @@ import { t } from '../i18n';
 import { formatAgo, formatBytes, formatNumber } from '../i18n/format';
 
 /**
- * Backups' words and names (docs/backups.md): which organizations a backup holds, a file's
- * name, the Backup fold's line and what a backup holds in plain words. Pure.
+ * Backups' words and names on a phone (docs/backups.md): a file's name, the Backup fold's line and
+ * what a backup holds in plain words. Pure. The web build carries none of it: what the web needs
+ * too is in backupOrgsModel.ts.
  */
 
 export type BackupOutcome =
@@ -159,11 +160,6 @@ export interface SaveAsk {
   /** Recordings the server has not confirmed though their changes went up (the open language's upload list). */
   moreFiles?: () => Promise<{ hash: string; format?: string; orgId: string; streamId: string }[]>;
   progress?: (done: number, total: number) => void;
-}
-
-/** The organizations a backup holds: this person's, where staff turned backups on. */
-export function backupOrgs(features: Record<string, readonly string[]> | null): string[] {
-  return features ? Object.entries(features).filter(([, f]) => f.includes('backup')).map(([org]) => org).sort() : [];
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
