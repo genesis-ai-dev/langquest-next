@@ -18,7 +18,7 @@ import { deviceOnlyStorage } from '../server/secureStorage';
 import { getStore } from '../storage/store';
 import { getBlobStore } from '../sync/blobs';
 import { backupCryptoOf, type BackupAes } from './backupCryptoModel';
-import { backupFileName, type BackupOutcome, type BackupRecord, type BackupSaved, type BackupLook, type BackupRestored, type BackupWaiting, type PreparedSeal, type SaveAsk } from './backupModel';
+import { backupFileName, backupRecords, goesWithPhone, type BackupOutcome, type BackupRecord, type BackupRecords, type BackupSaved, type BackupLook, type BackupRestored, type BackupWaiting, type PreparedSeal, type SaveAsk } from './backupModel';
 
 /**
  * Backups on an Android phone or an iPhone (docs/backups.md): save one to a folder the person
@@ -54,6 +54,7 @@ export const BACKUPS_BUILT = SERVER_KEYS.length > 0;
 
 const MIME = 'application/octet-stream';
 const lastKey = (actorId: string) => `backupLast:${actorId}`;
+const folderLastKey = (actorId: string) => `backupFolderLast:${actorId}`;
 const folderKey = (actorId: string) => `backupFolder:${actorId}`;
 /** The kept folder's seal: its data key and header, device-only in the Keychain or Keystore, so the folder updates without the password. */
 const folderSealKey = (actorId: string) => `backup-folder-seal:${actorId}`;
@@ -217,7 +218,13 @@ async function sealOf(ask: Pick<SaveAsk, 'actorId' | 'orgIds' | 'password'>, now
 }
 
 async function keepRecord(actorId: string, record: BackupRecord): Promise<void> {
-  await (await getStore()).setMeta(lastKey(actorId), JSON.stringify(record));
+  await (await getStore()).setMeta(record.where === 'folder' ? folderLastKey(actorId) : lastKey(actorId), JSON.stringify(record));
+}
+
+/** The kept folder could not be written: its last update's record, with when. */
+async function keepGone(actorId: string, at: number): Promise<void> {
+  const last = (await readRecords(actorId)).folder;
+  await keepRecord(actorId, { ...(last ?? { at: 0, where: 'folder', recordings: 0, changes: 0, people: 0, bytes: 0, parts: 1 }), folderGone: at });
 }
 
 const orgsKey = (actorId: string) => `backupOrgs:${actorId}`;
@@ -240,12 +247,15 @@ export async function backupOrgsHere(actorId: string, heard: readonly string[] |
   }
 }
 
-export async function readRecord(actorId: string): Promise<BackupRecord | null> {
-  try {
-    return JSON.parse((await (await getStore()).meta(lastKey(actorId))) ?? 'null') as BackupRecord | null;
-  } catch {
-    return null;
-  }
+export async function readRecords(actorId: string): Promise<BackupRecords> {
+  const read = async (key: string) => {
+    try {
+      return JSON.parse((await (await getStore()).meta(key)) ?? 'null') as BackupRecord | null;
+    } catch {
+      return null;
+    }
+  };
+  return backupRecords(await read(lastKey(actorId)), await read(folderLastKey(actorId)));
 }
 
 const summaryOf = (index: readonly BackupIndex[]) => {
@@ -278,7 +288,9 @@ export async function saveBackup(ask: SaveAsk, dir: Directory, sealed?: Promise<
       }
     }, { progress: ask.progress });
     const summary = summaryOf(written.index);
-    await keepRecord(ask.actorId, { at: ask.now, where: 'file', ...summary, parts: written.parts });
+    const kept = await keptFolder(ask.actorId);
+    const withPhone = goesWithPhone(dir.uri, kept?.on ? kept.uri : null);
+    await keepRecord(ask.actorId, { at: ask.now, where: 'file', ...summary, parts: written.parts, ...(withPhone ? { withPhone } : {}) });
     diag({ ms: Date.now() - started, kdfMs, ...summary, bytes: written.bytes, parts: written.parts, pieces: written.pieces }, { event: 'save', outcome: 'ok' });
     return { outcome: 'ok', ...summary, parts: written.parts, names: made.map((f) => f.name) };
   } catch (e) {
@@ -373,7 +385,7 @@ export function updateFolder(ask: Omit<SaveAsk, 'plainNames'>, picked?: Director
       dir = picked ?? new Directory(kept.uri);
       if (!dir.exists) throw new Error('gone');
     } catch {
-      await keepRecord(ask.actorId, { ...((await readRecord(ask.actorId)) ?? { at: 0, where: 'folder', recordings: 0, changes: 0, people: 0, bytes: 0, parts: 1 }), folderGone: ask.now });
+      await keepGone(ask.actorId, ask.now);
       diag({ ms: Date.now() - started }, { event: 'folder', outcome: 'gone' });
       return { outcome: 'gone' };
     }
@@ -391,7 +403,7 @@ export function updateFolder(ask: Omit<SaveAsk, 'plainNames'>, picked?: Director
         return { outcome: 'other-backup' };
       }
       const outcome: BackupOutcome = /space|full|ENOSPC/i.test(String(e)) ? 'no-room' : 'gone';
-      await keepRecord(ask.actorId, { ...((await readRecord(ask.actorId)) ?? { at: 0, where: 'folder', recordings: 0, changes: 0, people: 0, bytes: 0, parts: 1 }), folderGone: ask.now });
+      await keepGone(ask.actorId, ask.now);
       diag({ ms: Date.now() - started }, { event: 'folder', outcome, error: e instanceof Error ? e.name : 'unknown' });
       return { outcome };
     }

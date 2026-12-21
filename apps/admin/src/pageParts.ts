@@ -41,6 +41,7 @@ import { RLINE_SCRIPT } from './pageReleaseLineDraw';
 import { RLERR_CSS, RLERR_SCRIPT } from './pageReleaseLineErr';
 import { IL_CSS, IL_LOGIC, IL_SCRIPT } from './pageIssueLine';
 import { FLOW_CSS, FLOW_LOGIC, FLOW_SCRIPT } from './pageFlow';
+import { PLAN_CSS, PL_LOGIC, PL_SCRIPT } from './pagePlanLine';
 import { LN_CSS, LN_LOGIC, LN_SCRIPT } from './pageLine';
 import { RSL_CSS, RSL_LOGIC, RSL_SCRIPT } from './pageLineResearch';
 import { VL_CSS, VL_LOGIC, VL_SCRIPT } from './pageLineVideos';
@@ -55,7 +56,7 @@ export const CSS_PARTS: readonly string[] = [
   SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS,
   CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
   SEND_CSS, STEPS_CSS, LIVE_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
-  LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS
+  LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, PLAN_CSS
 ];
 
 /** A comment line in the script that says what the parts under it are. */
@@ -111,6 +112,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   ASK_LOGIC, ASK_SCRIPT,
   heading('Claude\'s replies in the corner, and a claim on each issue (pageMine.ts)'),
   MINE_LOGIC, MINE_SCRIPT,
+  heading('the Frontier Claude plan over time, from the top line of every page (pagePlanLine.ts)'),
+  PL_LOGIC, PL_SCRIPT,
   heading('each section\'s page: its verdict, numbers with their usual range, lines, and All the details (pageSummary.ts)'),
   SUMMARY_LOGIC, SUMMARY_SCRIPT,
   heading('the blocks of their own some pages show in their summary (pageBlocks.ts)'),
