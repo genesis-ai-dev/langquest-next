@@ -326,9 +326,15 @@ export async function keptFolder(actorId: string): Promise<KeptFolder | null> {
 export async function keepFolder(ask: SaveAsk, dir: Directory, sealed?: Promise<Sealed>): Promise<BackupSaved> {
   if (!BACKUPS_BUILT) return { outcome: 'no-key' };
   const { seal } = await (sealed ?? sealOf(ask, ask.now));
-  await keptKeys.setItem(folderSealKey(ask.actorId), JSON.stringify({ header: seal.header, dataKey: base64urlEncode(seal.dataKey) } satisfies KeptSeal));
-  await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify({ uri: dir.uri, on: true } satisfies KeptFolder));
-  const first = await updateFolder({ ...ask, password: '' }, dir);
+  const stored: KeptSeal = { header: seal.header, dataKey: base64urlEncode(seal.dataKey) };
+  const kept: KeptFolder = { uri: dir.uri, on: true };
+  await keptKeys.setItem(folderSealKey(ask.actorId), JSON.stringify(stored));
+  await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify(kept));
+  // Handed what was just written, not left to read it back: while other reads run, as they do when
+  // the picker closes, a read right after a write can still answer what was there before. Read as
+  // off, the folder was turned on, nothing was written, and the sheet said there was nothing to save.
+  while (updating) await updating.catch(() => undefined);
+  const first = await oneUpdate(() => bringUpToDate({ ...ask, password: '' }, kept, stored, dir));
   // Someone else's backup is there: the folder is not kept, so the person picks another.
   if (first.outcome === 'other-backup') await stopFolder(ask.actorId);
   return first;
@@ -364,6 +370,10 @@ async function headerTaken(actorId: string, header: BackupHeader): Promise<void>
 }
 
 let updating: Promise<BackupSaved> | null = null;
+function oneUpdate(update: () => Promise<BackupSaved>): Promise<BackupSaved> {
+  updating ??= update().finally(() => { updating = null; });
+  return updating;
+}
 
 /**
  * Brings the kept folder up to date; one update at a time. `gone`: the card is out or the folder
@@ -372,43 +382,45 @@ let updating: Promise<BackupSaved> | null = null;
  * has the person pick it (`picked`), and the picker starts there next time.
  */
 export function updateFolder(ask: Omit<SaveAsk, 'plainNames'>, picked?: Directory): Promise<BackupSaved> {
-  updating ??= (async (): Promise<BackupSaved> => {
-    const started = Date.now();
+  return oneUpdate(async () => {
     const kept = await keptFolder(ask.actorId);
     const stored = await readKeptSeal(ask.actorId);
-    if (!kept?.on || !stored) return { outcome: 'nothing' };
-    const dataKey = base64urlDecode(stored.dataKey);
-    if (!dataKey) return { outcome: 'failed' };
-    const seal: BackupSeal = { crypto, dataKey, header: stored.header, savedBy: ask.actorId, savedAt: ask.now };
-    let dir: Directory;
-    try {
-      dir = picked ?? new Directory(kept.uri);
-      if (!dir.exists) throw new Error('gone');
-    } catch {
-      await keepGone(ask.actorId, ask.now);
-      diag({ ms: Date.now() - started }, { event: 'folder', outcome: 'gone' });
-      return { outcome: 'gone' };
+    return kept?.on && stored ? bringUpToDate(ask, kept, stored, picked) : { outcome: 'nothing' };
+  });
+}
+
+async function bringUpToDate(ask: Omit<SaveAsk, 'plainNames'>, kept: KeptFolder, stored: KeptSeal, picked?: Directory): Promise<BackupSaved> {
+  const started = Date.now();
+  const dataKey = base64urlDecode(stored.dataKey);
+  if (!dataKey) return { outcome: 'failed' };
+  const seal: BackupSeal = { crypto, dataKey, header: stored.header, savedBy: ask.actorId, savedAt: ask.now };
+  let dir: Directory;
+  try {
+    dir = picked ?? new Directory(kept.uri);
+    if (!dir.exists) throw new Error('gone');
+  } catch {
+    await keepGone(ask.actorId, ask.now);
+    diag({ ms: Date.now() - started }, { event: 'folder', outcome: 'gone' });
+    return { outcome: 'gone' };
+  }
+  try {
+    const updated = await updateBackupFolder(seal, await planFor(ask, seal), folderOf(dir), { progress: ask.progress, newHeader: stored.newHeader === true });
+    if (stored.newHeader === true) await headerTaken(ask.actorId, stored.header);
+    if (picked && picked.uri !== kept.uri) await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify({ uri: picked.uri, on: true } satisfies KeptFolder));
+    const summary = summaryOf([updated.index]);
+    await keepRecord(ask.actorId, { at: ask.now, where: 'folder', ...summary, parts: 1 });
+    diag({ ms: Date.now() - started, wrote: updated.wrote, kept: updated.kept, removed: updated.removed, ...summary }, { event: 'folder', outcome: 'ok' });
+    return { outcome: 'ok', ...summary, parts: 1, names: [] };
+  } catch (e) {
+    if (e instanceof BackupFolderHeld) {
+      diag({ ms: Date.now() - started }, { event: 'folder', outcome: 'other-backup' });
+      return { outcome: 'other-backup' };
     }
-    try {
-      const updated = await updateBackupFolder(seal, await planFor(ask, seal), folderOf(dir), { progress: ask.progress, newHeader: stored.newHeader === true });
-      if (stored.newHeader === true) await headerTaken(ask.actorId, stored.header);
-      if (picked && picked.uri !== kept.uri) await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify({ uri: picked.uri, on: true } satisfies KeptFolder));
-      const summary = summaryOf([updated.index]);
-      await keepRecord(ask.actorId, { at: ask.now, where: 'folder', ...summary, parts: 1 });
-      diag({ ms: Date.now() - started, wrote: updated.wrote, kept: updated.kept, removed: updated.removed, ...summary }, { event: 'folder', outcome: 'ok' });
-      return { outcome: 'ok', ...summary, parts: 1, names: [] };
-    } catch (e) {
-      if (e instanceof BackupFolderHeld) {
-        diag({ ms: Date.now() - started }, { event: 'folder', outcome: 'other-backup' });
-        return { outcome: 'other-backup' };
-      }
-      const outcome: BackupOutcome = /space|full|ENOSPC/i.test(String(e)) ? 'no-room' : 'gone';
-      await keepGone(ask.actorId, ask.now);
-      diag({ ms: Date.now() - started }, { event: 'folder', outcome, error: e instanceof Error ? e.name : 'unknown' });
-      return { outcome };
-    }
-  })().finally(() => { updating = null; });
-  return updating;
+    const outcome: BackupOutcome = /space|full|ENOSPC/i.test(String(e)) ? 'no-room' : 'gone';
+    await keepGone(ask.actorId, ask.now);
+    diag({ ms: Date.now() - started }, { event: 'folder', outcome, error: e instanceof Error ? e.name : 'unknown' });
+    return { outcome };
+  }
 }
 
 // ---- Restore from a backup -----------------------------------------------------------------
