@@ -52,6 +52,10 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
     },
     setFilming: async (language, on, by) => { done.push(`filming ${language} ${on} by ${by}`); return on ? 'on' : 'off'; },
     markQuietAccount: async (profile, ok, by) => { done.push(`quiet ${profile} ${ok} by ${by}`); return profile === QUIET ? (ok ? 'marked' : 'unmarked') : 'not_found'; },
+    forwardAddress: async (email, add, by) => {
+      done.push(`forward ${add ? 'add' : 'remove'} ${email} by ${by}`);
+      return email === 'full@example.org' ? 'full' : email === 'on@example.org' ? (add ? 'exists' : 'removed') : add ? 'added' : 'missing';
+    },
     instruct: async (row, by) => { done.push(`instruct ${JSON.stringify(row)} by ${by}`); return SUGGESTION; },
     instructIssue: async (issue, text, by) => { done.push(`issue ${issue} ${text} by ${by}`); return issue === 'LAN-284' ? SUGGESTION : issue === 'LAN-285' ? 'full' : 'not_found'; },
     resolveLines: async (lines, by) => { done.push(`resolve ${JSON.stringify(lines)} by ${by}`); return lines.length; },
@@ -631,6 +635,30 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     const e = deps({ fileSuggestion: async () => null });
     expect(await act(e, 'aal2', { kind: 'tutorial-fix', id: CODE })).toEqual({ ok: true, result: 'fixing:waiting' });
     expect(e.rows).toEqual([{ profileId: VIEWER, action: 'suggestion_fix', target: CODE, result: 'ok', detail: 'code' }]);
+  });
+});
+
+describe('the list that gets a copy of each report and contact email', () => {
+  it('takes one address to add or take off, and never logs the address', async () => {
+    expect(parseAction({ kind: 'forward-address', email: ' Ana@Example.ORG ', add: true })).toEqual({ kind: 'forward-address', email: 'ana@example.org', add: true });
+    for (const email of ['not an address', 'a@b', 'a@example.org\r\nBcc: b@example.org', 'a@example.org,b@example.org', 'x'.repeat(250) + '@example.org']) {
+      expect(parseAction({ kind: 'forward-address', email, add: true })).toBeNull();
+    }
+    expect(parseAction({ kind: 'forward-address', email: 'a@example.org', add: 'yes' })).toBeNull();
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'forward-address', email: 'ana@example.org', add: true })).toEqual({ ok: true, result: 'added' });
+    expect(await act(d, 'aal2', { kind: 'forward-address', email: 'on@example.org', add: false })).toEqual({ ok: true, result: 'removed' });
+    expect(await act(d, 'aal2', { kind: 'forward-address', email: 'on@example.org', add: true })).toMatchObject({ ok: false, status: 400, error: 'That address is on the list already.' });
+    expect(await act(d, 'aal2', { kind: 'forward-address', email: 'full@example.org', add: true })).toMatchObject({ ok: false, status: 400 });
+    expect(await act(d, 'aal2', { kind: 'forward-address', email: 'gone@example.org', add: false })).toMatchObject({ ok: false, status: 404 });
+    expect(d.done.filter((x) => x.startsWith('forward'))).toEqual([
+      `forward add ana@example.org by ${VIEWER}`, `forward remove on@example.org by ${VIEWER}`, `forward add on@example.org by ${VIEWER}`,
+      `forward add full@example.org by ${VIEWER}`, `forward remove gone@example.org by ${VIEWER}`
+    ]);
+    expect((d.rows as { action: string; target: string; result: string; detail?: string }[]).map((r) => [r.action, r.target, r.result, r.detail])).toEqual([
+      ['forward_add', 'forward list', 'ok', undefined], ['forward_remove', 'forward list', 'ok', undefined], ['forward_add', 'forward list', 'refused', 'exists'],
+      ['forward_add', 'forward list', 'refused', 'full'], ['forward_remove', 'forward list', 'refused', 'missing']
+    ]);
   });
 });
 

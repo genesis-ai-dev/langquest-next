@@ -26,6 +26,12 @@ export const REPORT_CSS = String.raw`
 .cmail { margin: 0 0 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; }
 .cmail summary { cursor: pointer; line-height: 1.4; }
 .cmail p { margin: 8px 0 0; }
+/* The addresses that get a copy by email (pageOpsRender.ts forwarding). */
+.fwdlist { margin: 0 0 10px; padding: 0; list-style: none; }
+.fwdlist li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.fwdlist li button { margin-inline-start: auto; }
+.fwdadd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.fwdadd input { flex: 1 1 220px; min-width: 0; min-height: 40px; padding: 6px 10px; }
 `;
 
 /** Pure: apps/admin/test/reports.test.ts runs these with new Function. */
