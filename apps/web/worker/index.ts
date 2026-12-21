@@ -5,7 +5,7 @@ import { handlePoke } from './poke';
 import { ORG_STREAM } from '@langquest-next/core';
 import { blobDeps, blobRecorder, r2Bucket } from './r2';
 import { exportDeps } from './orgExports';
-import { backupDeps } from './backups';
+import { backupDeps, expireBackups, r2BackupBucket, supabaseBackupStore } from './backups';
 import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
@@ -154,7 +154,8 @@ export default {
   // import tick, every minute, builds organizations' imports (importTurn). The
   // other, every ten, publishes verse timings asked for LangQuest's own
   // sources (worker/timings.ts), looks at published imports' sources for what
-  // is new, deletes expired device grants, catches up
+  // is new, deletes expired device grants and backup uploads past their week
+  // (worker/backups.ts), catches up
   // webhooks, and once an hour records the app version live in the stores
   // (worker/storeReleases.ts). Each part's failure is caught on its own, so one does not stop
   // the others, and each tick leaves a job run (diag.jobs `job_starts`,
@@ -173,9 +174,9 @@ export default {
       return;
     }
     const startedAt = Date.now();
-    const n = { documentsSized: 0, sizeLookups: 0, sizeFound: 0, documentsLeft: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0, forwarded: 0, forwardMissed: 0, forwardFailed: 0 };
+    const n = { documentsSized: 0, sizeLookups: 0, sizeFound: 0, documentsLeft: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, backupsExpired: 0, backupExpiryFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0, forwarded: 0, forwardMissed: 0, forwardFailed: 0 };
     // Each part's failure in a slot of its own, in the order below, so the run's error class is the first part's, not the first to finish.
-    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'webhookCatchupFailed', 'storeCheckFailed', 'sizesFailed', 'forwardFailed'] as const;
+    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'backupExpiryFailed', 'webhookCatchupFailed', 'storeCheckFailed', 'sizesFailed', 'forwardFailed'] as const;
     const failures = new Map<number, unknown>();
     const failed = (key: typeof PARTS[number], what: string) => (e: unknown) => {
       n[key] = 1;
@@ -196,6 +197,11 @@ export default {
     // App requests for a token, a day after they lapsed: anyone may make one, so they must not pile up.
     const cleanup = supabaseAgentStore(serviceClient(env)).deleteGrantsExpiredBefore(new Date(Date.now() - 86_400_000).toISOString())
       .catch(failed('grantCleanupFailed', 'device grant cleanup'));
+    // Backup uploads past their week, with their files and then their rows, and those of a deleted account: on a
+    // timer, since the backup job runs only when someone uploads, and its uploader may never look again.
+    const backups = expireBackups({ store: supabaseBackupStore(serviceClient(env)), bucket: r2BackupBucket(env.BLOBS), now: () => Date.now() })
+      .then((r) => { n.backupsExpired = r.expired; })
+      .catch(failed('backupExpiryFailed', 'backup expiry'));
     // A poke the database lost, or never sent (no secret yet), waits at most this long (decisions.md 101).
     const catchUp = supabaseAgentStore(serviceClient(env)).webhookOrgs()
       .then((orgs) => {
@@ -230,7 +236,7 @@ export default {
       n.forwarded = r.sent;
       n.forwardMissed = r.failed;
     }).catch(failed('forwardFailed', 'forward reports')) : Promise.resolve();
-    const run = Promise.all([timings, checks, cleanup, catchUp, stores, sizes, forwards]).then((): JobRun => {
+    const run = Promise.all([timings, checks, cleanup, backups, catchUp, stores, sizes, forwards]).then((): JobRun => {
       const errors = [...failures].sort(([a], [b]) => a - b).map(([, e]) => e);
       return {
         job: 'worker_cron', startedAt, ms: Date.now() - startedAt, n,
