@@ -8701,8 +8701,8 @@
     "folderSubHand": "Ku sabunta shi a nan idan an haɗa filashin USB. Ba a buƙatar kalmar sirri.",
     "card": {
       "label": "Riƙe kwafi a katin ƙwaƙwalwa na wannan waya",
-      "sub": "Wannan shi ne ƙaramin katin da ke cikin wayar, sau da yawa kusa da katin SIM. Ba kati ko filashin da ake jonawa a inda ake saka caja ba ne. Kwafin yana sabunta kansa. Yana taimakawa idan wayar ta lalace ko an sake saita ta, amma ba ya taimakawa idan wayar ta ɓace ko an ƙwace ta.",
-      "onSub": "Yana sabunta kansa muddin katin yana cikin wayar.",
+      "sub": "Kwafin yana sabunta kansa duk lokacin da kuka yi sabon aiki. Yana kan ƙaramin katin ƙwaƙwalwa da kuke ƙara wa wayar da kanku, wanda a wayoyi da yawa ake sakawa kusa da katin SIM. Ba kati ko filashin da ake jonawa a inda ake saka caja ba ne. Kwafin yana taimakawa idan wayar ta lalace ko an sake saita ta, amma ba ya taimakawa idan wayar ta ɓace ko an ƙwace ta.",
+      "onSub": "Yana sabunta kansa duk lokacin da kuka yi sabon aiki, muddin katin yana cikin wayar.",
       "goesSaved": "Idan wayar ta ɓace ko an ƙwace ta, wannan kwafi zai tafi tare da ita. Kwafin ajiya na ƙarshe da kuka yi da kanku: {{ago}}.",
       "goesNever": "Idan wayar ta ɓace ko an ƙwace ta, wannan kwafi zai tafi tare da ita. Ku yi kwafin ajiya ma, ku ajiye shi nesa da wayar.",
       "where": "Bayan wannan, wayar za ta tambaya inda za a saka shi. Ku taɓa layuka uku da ke sama, ku zaɓi SD card, sannan ku yi sabuwar foldar a ciki.",

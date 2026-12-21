@@ -8701,8 +8701,8 @@
     "folderSubHand": "Update it here when the stick is plugged in. No password.",
     "card": {
       "label": "Keep a copy on this phone's memory card",
-      "sub": "This is the small card inside the phone, often beside the SIM card. It is not a card or stick you plug in where the charger goes. The copy updates by itself. It helps if the phone breaks or is reset, but not if the phone is lost or taken.",
-      "onSub": "It updates by itself while the card stays inside the phone.",
+      "sub": "The copy updates by itself each time you do new work. It goes on a small memory card that you add to the phone, plugged in beside the SIM card on many phones. It is not a card or stick you plug in where the charger goes. It helps if the phone breaks or is reset, but not if the phone is lost or taken.",
+      "onSub": "It updates by itself each time you do new work, while the card is in the phone.",
       "goesSaved": "If the phone is lost or taken, this copy goes with it. Last backup you saved yourself: {{ago}}.",
       "goesNever": "If the phone is lost or taken, this copy goes with it. Save a backup too, and keep it away from the phone.",
       "where": "Next, the phone asks where to put it. Tap the three lines at the top, choose SD card, then make a new folder there.",

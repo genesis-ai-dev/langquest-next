@@ -8701,8 +8701,8 @@
     "folderSubHand": "Isasishe hapa wakati flash ya USB imechomekwa. Hakuna nenosiri linalohitajika.",
     "card": {
       "label": "Weka nakala kwenye kadi ya kumbukumbu ya simu hii",
-      "sub": "Hii ni kadi ndogo iliyo ndani ya simu, mara nyingi kando ya laini (kadi ya SIM). Si kadi wala flash unayochomeka pale chaja inapochomekwa. Nakala hujisasisha yenyewe. Husaidia simu ikiharibika au ikifutwa kila kitu, lakini haisaidii simu ikipotea au ikichukuliwa.",
-      "onSub": "Hujisasisha yenyewe mradi kadi ibaki ndani ya simu.",
+      "sub": "Nakala hujisasisha yenyewe kila unapofanya kazi mpya. Huwekwa kwenye kadi ndogo ya kumbukumbu unayoongeza mwenyewe kwenye simu, na kwenye simu nyingi huchomekwa kando ya laini (kadi ya SIM). Si kadi wala flash unayochomeka pale chaja inapochomekwa. Nakala husaidia simu ikiharibika au ikifutwa kila kitu, lakini haisaidii simu ikipotea au ikichukuliwa.",
+      "onSub": "Hujisasisha yenyewe kila unapofanya kazi mpya, mradi kadi iwe kwenye simu.",
       "goesSaved": "Simu ikipotea au ikichukuliwa, nakala hii huenda nayo. Nakala ya akiba uliyohifadhi mwenyewe mara ya mwisho: {{ago}}.",
       "goesNever": "Simu ikipotea au ikichukuliwa, nakala hii huenda nayo. Hifadhi pia nakala ya akiba, na uiweke mbali na simu.",
       "where": "Hatua inayofuata, simu itauliza pa kuiweka. Gusa mistari mitatu iliyo juu, chagua Kadi ya SD, kisha tengeneza folda mpya humo.",

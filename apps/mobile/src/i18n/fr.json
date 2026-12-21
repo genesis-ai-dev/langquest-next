@@ -9071,8 +9071,8 @@
     "folderSubHand": "Mettez-la à jour ici quand la clé USB est branchée. Pas besoin de mot de passe.",
     "card": {
       "label": "Garder une copie sur la carte mémoire de ce téléphone",
-      "sub": "C’est la petite carte à l’intérieur du téléphone, souvent à côté de la carte SIM. Ce n’est pas une carte ou une clé USB que l’on branche là où va le chargeur. La copie se met à jour toute seule. Elle aide si le téléphone se casse ou est réinitialisé, mais pas si le téléphone est perdu ou pris.",
-      "onSub": "Elle se met à jour toute seule tant que la carte reste dans le téléphone.",
+      "sub": "La copie se met à jour toute seule chaque fois que vous ajoutez du travail. Elle va sur une petite carte mémoire que vous ajoutez vous-même au téléphone, à côté de la carte SIM sur beaucoup de téléphones. Ce n’est pas une carte ou une clé USB que l’on branche là où va le chargeur. La copie aide si le téléphone se casse ou est réinitialisé, mais pas si le téléphone est perdu ou pris.",
+      "onSub": "Elle se met à jour toute seule chaque fois que vous ajoutez du travail, tant que la carte est dans le téléphone.",
       "goesSaved": "Si le téléphone est perdu ou pris, cette copie part avec lui. Dernière copie de secours que vous avez faite vous-même : {{ago}}.",
       "goesNever": "Si le téléphone est perdu ou pris, cette copie part avec lui. Faites aussi une copie de secours, et gardez-la loin du téléphone.",
       "where": "Ensuite, le téléphone demande où la mettre. Touchez les trois traits en haut, choisissez Carte SD, puis créez-y un nouveau dossier.",
