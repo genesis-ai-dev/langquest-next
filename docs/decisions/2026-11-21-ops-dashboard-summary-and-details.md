@@ -60,3 +60,10 @@ opens the list at that tab; for Support, what waits on staff; for Nightly
 tests, each nightly's suites against the night before). What waits on a
 person is said once, by the page's lines, not again in the page's own
 sentence.
+
+Amended (2026-12-21, Carl Sauder): a page's summary shows a
+number as a row only when it is out of its usual range; the others fold into
+one line. A day is read against days of its own kind (weekend or weekday),
+because the day after a weekend showed most numbers as lower than usual. A
+row no longer draws the five steps; its card does. User reports and Tutorial
+videos show one part at a time behind tabs (`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`).

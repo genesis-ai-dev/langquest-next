@@ -37,6 +37,14 @@ describe('what a tap answers when the app Worker took it', () => {
   it('says where the answer to a question shows', () => {
     expect(logic.actionSaid({ kind: 'card-question' }, {}, page)).toBe('Sent. Claude starts on it at about 10:30. The answer shows under your question.');
     expect(logic.actionSaid({ kind: 'card-question' }, { run: 'started' }, page)).toBe('Sent. Claude starts on it now. The answer shows under your question.');
+    // While the Claude plan is full what was sent is kept, and the page says until when (pageLimit.ts).
+    const full = { ...(page as object), keptUntil: 'Wed 14:00' };
+    const kept = 'Sent and kept. Claude\'s plan is used up: Claude starts on it after the plan starts again, Wed 14:00.';
+    expect(logic.actionSaid({ kind: 'card-question' }, { run: 'started' }, full)).toBe(kept + ' The answer shows under your question.');
+    expect(logic.actionSaid({ kind: 'user-issue-note', issue: 'LAN-7', text: 'merge it' }, { run: 'started' }, full)).toBe(kept);
+    expect(logic.actionSaid({ kind: 'tutorial-note', tutorial: 'share', text: 'x', instruct: true }, { result: 'instructed' }, full)).toBe(kept);
+    expect(logic.actionSaid({ kind: 'tutorial-fix', id: 'a' }, { result: 'fixing:LAN-9' }, full)).toContain('Sent as LAN-9. Claude\'s plan is used up: its agent team starts the app fix after the plan starts again, Wed 14:00.');
+    expect(logic.actionSaid({ kind: 'report-issue', source: 'report', id: '1' }, { result: 'LAN-9', run: 'started' }, full)).toBe('Filed in Linear as LAN-9. Claude\'s plan is used up: its agent team takes it after the plan starts again, Wed 14:00.');
   });
 
   it('counts the lines resolved, one or many', () => {

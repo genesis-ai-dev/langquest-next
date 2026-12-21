@@ -140,6 +140,25 @@ export function lostAgainOf(tryNo = 1) {
 export const LOST_NOFIX = 'The fix job stopped before it saved Claude\'s change.';
 
 /**
+ * The fix job's result when the Claude plan refused the manager before it did any work (scripts/claude-usage.mjs
+ * refusedOf): the plan filled between the watch's gate and the manager's start. It is not a try of the issue: the
+ * issue keeps its try number and the instruction stays unanswered, and the watch hands both back when the plan has
+ * room (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md). The instruction was taken once by
+ * then, which is one of its two takes (ops._user_issue_note_tries); the gate keeps that to these few minutes.
+ */
+export const NO_START_NOFIX = 'Claude could not start: its plan is used up.';
+/** The card's words for such a run. */
+export const NO_START_SAID = 'Claude could not start, because its plan is used up. Nothing was done and nothing is lost. Claude starts on it by itself when the plan starts again.';
+/** Its next step: the same try again (fixTryOf reads the number back), as soon as the watch may hand it out. */
+export function noStartAgainOf(tryNo = 1) {
+  return {
+    do: `Claude writes the fix again (try ${Math.max(1, Math.min(tryNo, TRIES))} of ${TRIES}): its plan was used up before it could start.`,
+    steps: 'Start from the beginning: the last run did no work.',
+    inHours: 0.25, probeAt: null, reads: []
+  };
+}
+
+/**
  * The next step of a fix the workflow did not keep (fixPaths refused it): the watch hands the issue back at its next
  * run, and the manager writes the fix again with the reason, up to TRIES tries, as for a check that failed (retryOf).
  * Before, a refused fix waited for an admin's new message (LAN-385, 2026-12-14). Null after the TRIES-th try.

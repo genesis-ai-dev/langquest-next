@@ -47,10 +47,21 @@ document.addEventListener('click', (e) => {
     const ok = qa.dataset.ok === 'yes';
     if (!ok || confirm('Mark this account not an issue? Its quiet installs stop counting in the warning, now and later.')) perform({ kind: 'quiet-account', profile: qa.dataset.quiet, ok }, qa);
   }
+  const fr = e.target.closest && e.target.closest('[data-fwd-remove]');
+  if (fr && confirm('Stop the copies to ' + fr.dataset.fwdRemove + '?')) perform({ kind: 'forward-address', email: fr.dataset.fwdRemove, add: false }, fr);
   const ver = e.target.closest && e.target.closest('[data-ver]');
   if (ver && confirm((ver.dataset.decision === 'grant' ? 'Grant' : 'Decline') + ' this blue check?')) perform({ kind: 'verification', id: ver.dataset.ver, decision: ver.dataset.decision }, ver);
   const lr = e.target.closest && e.target.closest('[data-langreq]');
   if (lr && confirm(lr.dataset.decision === 'add' ? 'Confirm this language as sent? Search the list for it first: it may be there under another name.' : 'Decline this language? It leaves the list, and the apps unlink it.')) perform({ kind: 'language-request', id: lr.dataset.langreq, decision: lr.dataset.decision }, lr);
+});
+
+// ---- the addresses that get a copy of each report and contact email: Add sends the address typed ----
+document.addEventListener('submit', (e) => {
+  const form = e.target.closest && e.target.closest('[data-fwd-form]');
+  if (!form) return;
+  e.preventDefault();
+  const input = form.querySelector('input'), email = input ? input.value.trim() : '';
+  if (email) perform({ kind: 'forward-address', email, add: true }, form.querySelector('button'));
 });
 
 // ---- feedback on the tutorial videos (decisions.md 186): a yes, a no with why, or the suggestion edited; a note for the next look ----
