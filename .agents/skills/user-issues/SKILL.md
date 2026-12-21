@@ -1142,8 +1142,9 @@ of what a person sent.
   alone, say `decision` and what the developer must choose.
 - After 3 tries (hand-backs; a try from an admin's instruction does not
   count) the watch stops handing the issue back on a timer. Only a new fact
-  starts the next try: the failure comes back, a merge may change it, or an
-  admin sends an instruction. The card then says what you found and what
+  starts the next try: a merge may change it, or an admin sends an
+  instruction. A failure that comes back counts as a try, and never starts
+  a stopped issue again (Caleb Koster, 2026-12-21). The card then says what you found and what
   you need, so make your third plan's `next` say what a person or a new
   fact must give you (Caleb Koster, 2026-12-17).
 - Always write `fix.json` before your turns or time run out. A run with no

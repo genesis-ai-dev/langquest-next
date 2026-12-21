@@ -197,9 +197,12 @@ cannot tell from the words:
   unticked?).
 - **Two meanings:** a word such as "tap", "drop" or "check".
 
-The manager's own session gets the questions, writes the face's sentences
-again from the facts it found, and runs `card-words.mjs`; then the reader
-reads again. At most two tries. `scripts/card-reader.mjs` holds the reader's
+A short writer (a second session with no tool) gets the questions and the
+whole card, the facts the manager wrote under Details, and writes the
+face's sentences again from those facts only. Words that `card-words.mjs`
+finds more wrong with are not kept; then the reader reads again. At most
+two tries. The manager's own session is not resumed: it read its whole
+long session each try (Caleb Koster, 2026-12-21). `scripts/card-reader.mjs` holds the reader's
 words, and `scripts/agent-sandbox.mjs card-reader` runs it in the fix job.
 
 ## The shape of a card
