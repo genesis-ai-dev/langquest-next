@@ -406,8 +406,11 @@ export interface SessionReportLike {
   linkKind: 'wifi-direct' | 'hotspot' | 'awdl' | 'bluetooth' | 'memory' | null;
   got: { events: number; refused: number };
   sent: { events: number };
-  /** `waiting`: recordings no Wi-Fi link could carry, and whose tap would bring one up (2026-12-08). */
-  files: { got: number; served: number; failed: number; noRoom: boolean; cutBackups: boolean; waiting?: { mine: number; theirs: number; tap: 'here' | 'there' | 'either' | null } };
+  /**
+   * `waiting`: recordings no Wi-Fi link could carry, and whose tap would bring one up (2026-12-08); `wifi`, no tap alone
+   * would, and an iPhone among the two may have its Wi-Fi off (2026-12-21).
+   */
+  files: { got: number; served: number; failed: number; noRoom: boolean; cutBackups: boolean; waiting?: { mine: number; theirs: number; tap: 'here' | 'there' | 'either' | null; wifi?: true } };
   /**
    * Guide pictures and audio, and a library Bible's chapter audio, counted apart from recordings (5.12, Library files); null
    * when the two phones did not swap them.

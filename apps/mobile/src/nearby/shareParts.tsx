@@ -145,7 +145,8 @@ export function Cards(props: { cards: readonly NearbyCard[]; actions: NearbyActi
         }
         if (c.t !== 'recordings') return null;
         const name = props.who(c.profileId);
-        const line = c.who === 'here' ? t('nearby.cards.recordingsHere', { name }) : c.who === 'there' ? t('nearby.cards.recordingsThere', { name }) : t('nearby.cards.recordingsSettings');
+        const line = c.who === 'here' ? t('nearby.cards.recordingsHere', { name }) : c.who === 'there' ? t('nearby.cards.recordingsThere', { name })
+          : c.who === 'wifi' ? t('nearby.cards.recordingsWifi') : t('nearby.cards.recordingsSettings');
         return (
           <HelpRow key={`r-${c.key}`} of="nearby.card">
             <Card testID="nearby-card-recordings">
@@ -156,9 +157,9 @@ export function Cards(props: { cards: readonly NearbyCard[]; actions: NearbyActi
               <Text style={txt.smMuted}>{line}</Text>
               {c.who === 'there' ? null : (
                 <View style={styles.cardButtons}>
-                  {c.who === 'here'
-                    ? <SmallBtn label={t('nearby.cards.shareRecordings')} help={t('nearby.cards.shareRecordingsHelp')} tone="primary" onPress={() => props.actions.share(c)} />
-                    : <SmallBtn label={t('nearby.permission.openSettings')} help={t('nearby.cards.settingsHelp')} onPress={() => props.actions.share(c)} />}
+                  {c.who === 'settings'
+                    ? <SmallBtn label={t('nearby.permission.openSettings')} help={t('nearby.cards.settingsHelp')} onPress={() => props.actions.share(c)} />
+                    : <SmallBtn label={t('nearby.cards.shareRecordings')} help={t('nearby.cards.shareRecordingsHelp')} tone="primary" onPress={() => props.actions.share(c)} />}
                 </View>
               )}
             </Card>
