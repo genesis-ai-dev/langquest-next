@@ -160,6 +160,15 @@ account's installs from `first_seen` to `last_seen` plus a few minutes, for
 example). Say what you matched, and say "a person" only when no own account,
 robot or developer explains every run.
 
+The ops dashboard's Phones and browsers part leaves out the same accounts'
+phones (LAN-555, since 2026-12-19): its tables and lines
+(`diag.ops_clients`), the `clients` totals of its charts and the lost files
+and recordings (`diag.daily_compute`), and the records behind a tapped point
+(`diag.detail_filters`) read no record of an account in `ops.watch_ignored`,
+and no install whose last account is one. Their records stay in
+`diag.records`. The fleet's numbers (updates, first downloads) still count
+them.
+
 ## Delivery
 
 - Records wait in their own SQLite file (`langquest-diagnostics.db`), so a
