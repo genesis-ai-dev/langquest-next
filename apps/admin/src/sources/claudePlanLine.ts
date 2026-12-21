@@ -11,7 +11,7 @@ import type { Env } from '../env';
 
 /** How far back the window may ask, in days: the drawing's longest range is 4 weeks. */
 export const PLAN_LINE_DAYS = { least: 1, most: 35, usual: 7 } as const;
-const PLAN_LINE_MIGRATION = 'Needs migration 20261221170000_claude_plan_readings.sql on this database.';
+const PLAN_LINE_MIGRATION = 'Needs migration 20261221173000_claude_plan_readings.sql on this database.';
 
 /** The days the page asked for, as a whole number in range, or the usual. */
 export function planLineDays(asked: string | null): number {
