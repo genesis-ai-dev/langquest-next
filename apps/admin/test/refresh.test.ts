@@ -30,7 +30,7 @@ describe('the five-minute refresh keeps the page still', async () => {
   it('draws a section, the attention list, the Overview and a chart over the old one in place', () => {
     expect(between(html, 'function show(id, s) {', '\nfunction attention()')).toMatch(/redraw\(\$\('body-' \+ g\.id\)/);
     expect(between(html, 'function attention() {', '\n/** The CLI')).toMatch(/redraw\(\$\('attention-list'\)/);
-    for (const box of ['start-you', 'start-tiles', 'start-charts', 'start-shipped']) {
+    for (const box of ['start-you', 'start-tiles', 'start-own', 'start-decide', 'start-way', 'start-watch']) {
       expect(OVERVIEW_SCRIPT).toContain(`redraw($('${box}')`);
       expect(OVERVIEW_SCRIPT).not.toContain(`$('${box}').innerHTML`);
     }

@@ -41,11 +41,13 @@ const ALLOWED: Record<string, string> = {
   'timing_reviews.verdict': 'what a Global Viewer heard when checking a sample of machine-made verse timings (good, close or off), not a status of translation work',
   'timing_jobs.done': 'a count of items a background timing job has finished, not a verdict on translation work',
   'api_device_grants.approved_at': 'when a person approved a device sign-in for the API, not an approval of work',
+  'backup_uploads.status': "where an uploaded backup stands (uploading, queued, opening, done, failed, expired), the backup-open job's own state (docs/backups.md), not a status of work",
   'org_exports.status': "where an organization export request stands (queued, running, ready, failed, expired), the job's own state (decisions.md 206), not a status of work",
   'org_verification_requests.status': "where an organization's blue check request stands, the server's own state (decisions.md 173), not a status of work",
   'languoid_requests.status': 'where a request to add a language to the language list stands, the server\'s own state (docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md), not a status of work',
   'ops.roadmap_items.state': 'which part of the public roadmap a team-written item shows in (docs/roadmap.md), not a status of translation work',
   'ops.roadmap_notes.state': 'whether an admin answered a public roadmap suggestion (new, added or hidden), not a status of translation work',
+  'ops.claude_plan_readings.status': "Claude Code's word for the Frontier plan in an hourly reading (allowed, allowed_warning, rejected; docs/decisions/2026-12-21-every-dashboard-page-shows-the-claude-plan-line.md), not a status of translation work",
   'ops.user_issues.verdict': 'what the watch for user issues decided about a kind of failure the app reported (filed, known, noise or fixed; decisions.md 202), not a status of work',
   'ops.user_issue_fixes.verdict': "what the issue manager of the agent team said about its fix (fix, review, decision and so on; docs/decisions/2026-11-19-an-agent-team-fixes-user-issues.md), kept for the ops dashboard, not a status of work",
 };

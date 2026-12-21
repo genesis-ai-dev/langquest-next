@@ -157,6 +157,8 @@ export interface EventStore {
   pendingIdsBy(orgId: string, streamId: string, actorId: string): Promise<string[]>;
   /** Every stream holding pending events by one person: where a hand-over courier has work (decisions.md 60). */
   pendingStreamsBy(actorId: string): Promise<{ orgId: string; streamId: string }[]>;
+  /** Every stream holding work the server lacks (pending, nearby or rejected rows), by anyone: what a backup holds (docs/backups.md). */
+  unsentStreams(): Promise<{ orgId: string; streamId: string }[]>;
   /** How many events all() returns, without loading them. */
   count(orgId: string, streamId: string): Promise<number>;
   /** Every non-rejected event for a stream (confirmed then pending is fine). */

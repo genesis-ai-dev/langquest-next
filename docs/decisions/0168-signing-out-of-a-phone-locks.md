@@ -123,3 +123,17 @@ asks for their own pattern each time the app opens or is come back to,
 checked against their pattern's wrap here while they stay signed in, and
 wrong tries there count with Sign In's. Forgot? on that lock signs out as
 Sign Out does, and they come back as this entry says.
+
+Amended (2026-12-18, Carl Sauder): the password wrap also checks the
+password a backup is sealed with, offline, so a mistyped password never makes
+a backup nobody can open (`checkPassword` in
+`apps/mobile/src/server/lock.ts`; `docs/backups.md`). Someone with no password
+wrap here (joined by a code, or uses only a pattern) sets one first, offline
+too; it becomes their password wrap at once, and when the phone is next
+online it becomes their account password, if the account has none
+(`useBackupUpkeep`). Until then it waits in the Keychain or Keystore. Any
+sign-out drops it, and the key a kept backup folder updates with, so a
+signed-out phone holds nothing that opens a backup
+(`apps/mobile/src/backup/backupSignOut.ts`). A backup's own seal does not use this wrap's PBKDF2, which
+is too weak for a file that leaves the phone
+(`docs/decisions/2026-12-18-backups-are-sealed-for-the-server-and-the-password.md`).

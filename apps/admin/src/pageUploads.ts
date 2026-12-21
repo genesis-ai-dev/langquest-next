@@ -296,12 +296,10 @@ PAGE_BLOCKS.uploads = () => {
   return h;
 };
 
+// The page's sentence says the one thing its blocks do not: that the count is behind. The week's count is in the block above.
 PAGE_SAY.uploads = () => {
   const d = okData(results, 'uploads');
-  if (!d || !d.week) return null;
-  if (Number(d.behind) > UPLOADS_BEHIND) return 'The count still reads older uploads.';
-  const avg = Math.round((Number(d.week.prior4) || 0) / 4), c = uploadChange(d.week.arrived, avg);
-  return num(d.week.arrived) + ' recordings arrived in the last 7 days' + (c === null ? '.' : ', ' + (c >= 0 ? c + '% more' : -c + '% fewer') + ' than a usual week.');
+  return d && d.week && Number(d.behind) > UPLOADS_BEHIND ? 'The count still reads older uploads.' : null;
 };
 
 // All the details: each day as a row.

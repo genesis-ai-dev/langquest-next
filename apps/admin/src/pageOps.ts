@@ -15,19 +15,24 @@ import { OPS_LOOKUP_SCRIPT } from './pageOpsLookup';
 /**
  * The page's sections, in page order: each one gathers the parts (what one
  * source answers, by its id) about one subject, so a figure is shown once,
- * where it belongs. A part with no title of its own here keeps its source's
+ * where it belongs. What the stores say is with Releases, and every message
+ * people sent is with User reports, not a second list under Support
+ * (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md). A
+ * section with 'tabs' shows one part at a time on its own page, behind a tab
+ * for each (page.ts drawBody), so a long page is one list long, not all of
+ * them. A part with no title of its own here keeps its source's
  * title as its sub-heading (page.ts BASE_SECTIONS, OPS_SECTIONS below).
  * Look up has no parts: it is a tool, right under Needs attention, where a
  * link to an install lands.
  */
 export const GROUPS = [
   { id: 'lookup', title: 'Look up', src: 'An error code someone read out (E-…), an email or profile id, an install id, or an organization or language name', parts: [] },
-  { id: 'userreports', title: 'User reports', src: 'What people sent from help mode in the app: each problem and idea, what the watch for user issues did with it, and its Linear issue. Problems a person sent go first for the fix team', wide: true, parts: ['userreports'] },
+  { id: 'userreports', title: 'User reports', src: 'What people sent from help mode in the app: each problem and idea, what the watch for user issues did with it, and its Linear issue. Problems a person sent go first for the fix team. Then every message as it came in, the emails sent to contact@langquest.org, and the addresses that get a copy of each by email', wide: true, tabs: true, parts: ['userreports', 'feedback', 'contactemails', 'forwarding'] },
   { id: 'userissues', title: 'User issues', src: 'What the watch for user issues filed in Linear or found already fixed, each issue\'s state and the pull request that fixed it', wide: true, parts: ['userissues'] },
   { id: 'research', title: 'Research', src: 'What the research team looked at each day, what it found, recommends and rejected, and what the fix team fixed from it', wide: true, parts: ['research'] },
   { id: 'safety', title: 'Work safety', src: 'Refused work, upload delay, clock skew, the fold canary, projection lag and snapshots, and nearby sync between phones', wide: true, parts: ['safety', 'nearby'] },
   { id: 'phones', title: 'Phones and browsers', src: 'What phones and browsers report, the builds they run and how often each crashes, and phones that are stuck or quiet', wide: true, parts: ['clients', 'fleet'] },
-  { id: 'releases', title: 'Releases', src: 'Where each store build and update is now, main and its CI, what each host serves, migrations, what shipped against errors, phone app builds and updates (Expo)', wide: true, parts: ['pipeline', 'code', 'releases', 'expo', 'adoption'] },
+  { id: 'releases', title: 'Releases', src: 'Where each store build and update is now, main and its CI, what each host serves, migrations, what shipped against errors, phone app builds and updates (Expo), and what Google Play and the App Store say: vitals, review state and reviews', wide: true, parts: ['pipeline', 'code', 'releases', 'expo', 'adoption', 'googleplay', 'appstore'] },
   { id: 'jobs', title: 'Server jobs', src: 'Each job\'s runs and whether it runs now, the database\'s timers (pg_cron), push delivery, and the v2 import', wide: true, parts: ['jobs', 'container', 'cron', 'push', 'v2'] },
   { id: 'database', title: 'Database', src: 'Connections, cache, slow calls, largest tables, long transactions, and the Supabase project', parts: ['database', 'dbdetail', 'supabase'] },
   { id: 'traffic', title: 'Web traffic', src: 'Each Cloudflare Worker\'s requests, errors and latest build, and the app Worker\'s routes', parts: ['cloudflare', 'worker'] },
@@ -35,12 +40,11 @@ export const GROUPS = [
   { id: 'people', title: 'People and organizations', src: 'Counted, never named: accounts, activity, organizations, joining', wide: true, parts: ['people'] },
   { id: 'uploads', title: 'Uploads', src: 'Recordings and files from every organization and language: the LangQuest Next app and LangQuest v2 through the v2 import. People are counted, never named', wide: true, parts: ['uploads'] },
   { id: 'timings', title: 'Verse timings', src: 'The batch run that times the verses of every Bible Brain recording FCBH has no timings for: how far it is, about when it ends, jobs that failed, and the samples people checked by ear', wide: true, parts: ['timings'] },
-  { id: 'support', title: 'Support', src: 'Content reports, suspensions, deletions, feedback, and what was done from this page', wide: true, parts: ['support', 'feedback'] },
+  { id: 'support', title: 'Support', src: 'Content reports, suspensions, deletions, blue checks, and what was done from this page', wide: true, parts: ['support'] },
   { id: 'access', title: 'Keys and access', src: 'Global Viewers, limits hit, tokens, device grants, webhooks, review links, and what expires', parts: ['security', 'integrations', 'expiry', 'claudeplan'] },
-  { id: 'stores', title: 'App stores', src: 'Google Play vitals and reviews, App Store review state, builds and reviews', parts: ['googleplay', 'appstore'] },
   { id: 'nightly', title: 'Nightly tests', src: 'The line each nightly suite left on its latest scheduled run on main: what ran, what passed, and the Linear issue of each test that failed', wide: true, parts: ['nightly'] },
   { id: 'roadmap', title: 'Roadmap', src: 'The public roadmap at /roadmap: each item and its part, how important people said it is and what they wrote, and the suggestions that wait for an answer', wide: true, parts: ['roadmap'] },
-  { id: 'tutorials', title: 'Tutorial videos', src: 'Each video\'s state and timeline in each app language, what an admin must do, what the workers do now and tonight, each channel, Publish, and what came in', wide: true, parts: ['videos', 'tutorials', 'videofeedback'] }
+  { id: 'tutorials', title: 'Tutorial videos', src: 'Each video\'s state and timeline in each app language, what an admin must do, what the workers do now and tonight, each channel, Publish, and what came in', wide: true, tabs: true, parts: ['videos', 'tutorials', 'videofeedback'] }
 ] as const;
 
 /** Sub-headings where a source's own title would repeat its section's, or say too little inside it. */
@@ -48,14 +52,14 @@ export const PART_TITLES: Record<string, string> = {
   pipeline: 'Where each build and update is', clients: 'What phones and browsers report', fleet: 'Builds in the field and stuck phones', code: 'The web app and automatic jobs', releases: 'What shipped',
   expo: 'Phone app builds and updates (Expo)', adoption: 'Update adoption', jobs: 'Jobs', cron: 'Database timers', push: 'Push delivery and Inbox', v2: 'v2 import',
   database: 'Health', dbdetail: 'Where the space goes', supabase: 'Supabase project', cloudflare: 'Cloudflare Workers', worker: 'App Worker routes, last 24 h',
-  storage: 'Storage and backups', capacity: 'Capacity and cost', support: 'Queue', feedback: 'Feedback', security: 'Global Viewers and limits',
+  storage: 'Storage and backups', capacity: 'Capacity and cost', support: 'Queue', feedback: 'Every message as it came in', security: 'Global Viewers and limits',
   integrations: 'Integrations', expiry: 'Expiry dates', googleplay: 'Google Play', appstore: 'App Store', videos: 'Videos and what waits on you', tutorials: 'Channels and videos', videofeedback: 'What came in, and notes',
-  userissues: 'Problems people hit', userreports: 'What people sent', research: 'The research team', nightly: 'Nightly tests', claudeplan: 'Frontier Claude plan this week',
+  userissues: 'Problems people hit', userreports: 'What people sent', contactemails: 'Emails to contact@langquest.org', forwarding: 'Copies by email', research: 'The research team', nightly: 'Nightly tests', claudeplan: 'Frontier Claude plan this week',
   safety: 'Refused work and the pipeline', nearby: 'Nearby sync, last 7 days', timings: 'The batch run'
 };
 
 /** Read as diag_reader in one call (/ops/api/ops). */
-export const OPS_IDS = ['fleet', 'safety', 'people', 'cron', 'dbdetail', 'push', 'worker', 'integrations', 'support', 'security', 'tutorials', 'videofeedback', 'userissues', 'userreports', 'research', 'nearby', 'uploads'] as const;
+export const OPS_IDS = ['fleet', 'safety', 'people', 'cron', 'dbdetail', 'push', 'worker', 'integrations', 'support', 'security', 'tutorials', 'videofeedback', 'userissues', 'userreports', 'contactemails', 'forwarding', 'research', 'nearby', 'uploads'] as const;
 
 /** Each from its own call (/ops/api/<id>), like the providers. */
 export const OWN_CALL_IDS = ['expiry', 'storage', 'capacity', 'releases', 'container', 'adoption', 'videos', 'pipeline', 'nightly', 'claudeplan', 'roadmap', 'timings'] as const;
@@ -83,7 +87,7 @@ export const OPS_SECTIONS = [
   { id: 'storage', title: 'Storage and backups', src: 'Supabase backups, R2, files lost on phones, the nightly R2 check' },
   { id: 'people', title: 'People and organizations', src: 'Counted, never named: accounts, activity, organizations, joining', wide: true },
   { id: 'uploads', title: 'Uploads', src: 'diag.ops_uploads: recordings and files by the day they arrived and the day they were made, each language against its usual week, counted every 10 minutes (pg_cron langquest-ops-uploads)', wide: true },
-  { id: 'support', title: 'Support queue', src: 'Content reports, suspensions, account deletions, open feedback' },
+  { id: 'support', title: 'Support queue', src: 'Content reports, suspensions, account deletions, blue checks' },
   { id: 'security', title: 'Security and limits', src: 'Global Viewers, limits hit, new credentials' },
   { id: 'expiry', title: 'Expiry dates', src: 'Tokens, Apple certificates and profiles, and dates kept in apps/admin/expiry.json' },
   { id: 'capacity', title: 'Capacity and cost', src: 'Database and R2 growth against the plan, Cloudflare usage this month' },
@@ -92,6 +96,8 @@ export const OPS_SECTIONS = [
   { id: 'videofeedback', title: 'Feedback on the videos', src: 'ops.tutorial_inputs and ops.tutorial_suggestions: comments, code changes and notes, and what Claude suggests each night (decisions.md 186)' },
   { id: 'userissues', title: 'User issues', src: 'ops.user_issues: what the watch filed in Linear, closed there, or found already fixed, with the pull request (decisions.md 202)' },
   { id: 'userreports', title: 'User reports', src: 'diag.feedback with ops.user_issues: each report a person sent, what the watch decided and its Linear issue (docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md)' },
+  { id: 'forwarding', title: 'Copies by email', src: 'diag.ops_forwarding: ops.forward_addresses, the addresses that get a copy of each report and each email to contact@langquest.org, sent by the app Worker every 10 minutes (docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md)' },
+  { id: 'contactemails', title: 'Emails to contact@langquest.org', src: 'diag.ops_contact_emails: ops.contact_emails, a copy of each email in the inbox of contact@langquest.org, read every 10 minutes by contact-emails.yml (docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md)' },
   { id: 'research', title: 'Research', src: 'ops.research_reports and ops.research_items: the research team\'s report of each day and what it found (docs/research-team.md)' },
   { id: 'nearby', title: 'Nearby sync', src: 'diag.ops_nearby: the phones\' nearby records of the last 7 days, and the organizations with nearby on, which covers sharing while open, and with joining offline on (decision 235)' },
   { id: 'nightly', title: 'Nightly tests', src: 'GitHub: the line each nightly suite leaves on its latest scheduled run on main (decisions.md 209)' },

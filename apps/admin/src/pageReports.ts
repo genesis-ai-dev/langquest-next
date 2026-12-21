@@ -8,8 +8,10 @@
  * Linear keeps each issue's state: the page only reads it. The box to tell
  * Claude what to do is on the report's card too, with the issue's one talk:
  * the same words and answers as on its card on User issues
- * (docs/decisions/2026-12-08-a-card-shows-claudes-run-live.md). Plain JavaScript inside page.ts's script, like pageIssues.ts;
- * everything shown is escaped.
+ * (docs/decisions/2026-12-08-a-card-shows-claudes-run-live.md). Staff mark each report and each email In progress,
+ * Resolved or Archived, or turn one into a Linear issue for the agent team
+ * (docs/decisions/2026-12-21-staff-mark-reports-and-emails-and-the-watch-reads-emails.md). Plain JavaScript inside
+ * page.ts's script, like pageIssues.ts; everything shown is escaped.
  */
 
 /** The page's look, inside page.ts's style element. */
@@ -22,12 +24,32 @@ export const REPORT_CSS = String.raw`
 .rpshots p { margin: 0; }
 .rpnote { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
 .ibar a.ilink { font-size: 13.5px; font-weight: 600; color: var(--primary); }
+/* The emails sent to contact@langquest.org (pageOpsRender.ts contactemails). */
+.cmail { margin: 0 0 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.cmail summary { cursor: pointer; line-height: 1.4; }
+.cmail p { margin: 8px 0 0; }
+.cmail.done summary { color: var(--muted); }
+/* A report's or an email's marks and Turn into an issue (reportMarks). */
+.rpmarks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0 0; }
+.rpmarks button { min-height: 40px; }
+.rpmarks button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+.rpmarks .rpwho { font-size: 13px; color: var(--muted); }
+.cmtabs { margin: 0 0 10px; }
+/* The addresses that get a copy by email (pageOpsRender.ts forwarding). */
+.fwdlist { margin: 0 0 10px; padding: 0; list-style: none; }
+.fwdlist li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.fwdlist li button { margin-inline-start: auto; }
+.fwdadd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.fwdadd input { flex: 1 1 220px; min-width: 0; min-height: 40px; padding: 6px 10px; }
 `;
 
 /** Pure: apps/admin/test/reports.test.ts runs these with new Function. */
 export const REPORT_LOGIC = String.raw`
 /** The tabs of the User reports page, in order. */
-const REPORT_TABS = [['open', 'Open'], ['waiting', 'Not in Linear yet'], ['idea', 'Ideas'], ['closed', 'Fixed or closed'], ['noise', 'Not a problem'], ['all', 'All']];
+const REPORT_TABS = [['open', 'Open'], ['waiting', 'Not in Linear yet'], ['idea', 'Ideas'], ['closed', 'Fixed or closed'], ['noise', 'Not a problem'], ['archived', 'Archived'], ['all', 'All']];
+/** The marks staff give a report or an email, as each button says them; open is none. */
+const REPORT_MARKS = [['in_progress', 'In progress'], ['resolved', 'Resolved'], ['archived', 'Archived']];
+const MARK_SAID = { in_progress: 'In progress', resolved: 'Resolved', archived: 'Archived' };
 /** Linear's priority names (scripts/user-issues-fix.mjs PRIORITY_NAMES); 0 is none. */
 const REPORT_PRIORITY = ['', 'Urgent', 'High', 'Medium', 'Low'];
 /**
@@ -36,6 +58,9 @@ const REPORT_PRIORITY = ['', 'Urgent', 'High', 'Medium', 'Low'];
  * when the watch judged it noise, and not in Linear yet before the watch looked at it.
  */
 function reportTab(r) {
+  // A staff member's mark goes first: Archived has its own tab, and Resolved is closed.
+  if (r.mark === 'archived') return 'archived';
+  if (r.mark === 'resolved') return 'closed';
   if (r.kind === 'idea') return 'idea';
   if (r.issue) return r.closedAt ? 'closed' : 'open';
   if (r.verdict === 'fixed') return 'closed';
@@ -73,9 +98,103 @@ function reportTitle(r) {
   if (!first) return r.voiceMs ? 'A voice note' : 'A report with no words';
   return first.length <= 90 ? first : first.slice(0, 90).replace(/\s+\S*$/, '') + '…';
 }
+/**
+ * The tab of one email to the contact address (sources/ops.ts ContactEmail), as a report's: a staff member's mark first
+ * (In progress is still open); then what the watch decided: open while its Linear issue is open, closed once it closed
+ * or was fixed already, not a problem when Claude judged so, and new before Claude looked.
+ */
+function emailTab(e) {
+  if (e.mark === 'archived') return 'archived';
+  if (e.mark === 'resolved') return 'closed';
+  if (e.issue) return e.closedAt ? 'closed' : 'open';
+  if (e.verdict === 'fixed') return 'closed';
+  if (e.verdict === 'noise') return 'noise';
+  return e.mark === 'in_progress' ? 'open' : 'waiting';
+}
+/** The tabs of the emails, in order. */
+const EMAIL_TABS = [['open', 'Open'], ['waiting', 'Claude looks next'], ['closed', 'Resolved or closed'], ['noise', 'Not a problem'], ['archived', 'Archived'], ['all', 'All']];
+/** How many emails each tab holds, and the tab to open: the one chosen while it holds one, else the first that does. */
+function emailTabs(emails, chosen) {
+  const count = { all: (emails || []).length };
+  for (const t of EMAIL_TABS) if (t[0] !== 'all') count[t[0]] = (emails || []).filter((e) => emailTab(e) === t[0]).length;
+  const tab = chosen && count[chosen] ? chosen : (EMAIL_TABS.find((t) => count[t[0]]) || ['all'])[0];
+  return { count, tab };
+}
 /** The open problems a person sent: the number on the menu line and the page's first line. */
 function reportsOpen(reports) {
   return (reports || []).filter((r) => reportTab(r) === 'open' || reportTab(r) === 'waiting').length;
+}
+`;
+
+/**
+ * The buttons that mark a report or an email, and the emails to the contact address (pageOpsRender.ts contactemails),
+ * inside page.ts's script before REPORT_SCRIPT. apps/admin/test/renderText.test.ts draws the emails with it.
+ */
+export const REPORT_MARKS_SCRIPT = String.raw`
+let emailTabChosen = null;
+/**
+ * The buttons that mark a report or an email (source 'report' or 'email', its id): In progress, Resolved and Archived,
+ * the one it has pressed (a tap on it opens the item again), and Turn into an issue while it is in no issue.
+ * Each button's value is source:id:mark, or source:id.
+ */
+function reportMarks(source, id, mark, markedAt, issue) {
+  const item = source + ':' + id;
+  return '<div class="rpmarks" role="group" aria-label="Mark it">' +
+    REPORT_MARKS.map((m) => {
+      const on = mark === m[0];
+      return '<button type="button" class="ghost" data-rpmark="' + esc(item + ':' + (on ? 'open' : m[0])) + '" aria-pressed="' + on + '"' +
+        (on ? ' title="Click again to open it again"' : '') + '>' + esc(m[1]) + '</button>';
+    }).join('') +
+    (issue ? '' : '<button type="button" data-rpissue="' + esc(item) + '">Turn into an issue</button>') +
+    (mark && MARK_SAID[mark] && markedAt ? '<span class="rpwho">Marked ' + esc(MARK_SAID[mark].toLowerCase()) + ' ' + when(markedAt) + '</span>' : '') + '</div>';
+}
+/**
+ * The emails sent to contact@langquest.org (docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md),
+ * by tab, the newest first: each with who sent it, its text and its files' names, what Claude decided about it (its
+ * Linear issue, or why it is not a problem), and the buttons that mark it or turn it into an issue. Staff answer
+ * from the mailbox.
+ */
+function contactEmailsHtml(d) {
+  const failing = (m) => m.failedAt && (!m.readAt || Date.parse(m.failedAt) > Date.parse(m.readAt));
+  const box = (m) => esc(m.mailbox) + ': ' + (failing(m) ? '<span class="bad">not read, ' + esc(m.failure || 'the job could not read the mailbox') + '</span> (' + when(m.failedAt) + ')'
+    : m.readAt ? 'read ' + when(m.readAt) : '<span class="muted">not read yet</span>');
+  let h = '<div class="stats">' + stat(num(d.week), 'emails in the last 7 days', '', '') + stat(num(d.total), 'emails in the last 90 days', '', '') + '</div>';
+  h += d.mailboxes.length ? '<p class="muted">' + d.mailboxes.map(box).join('<br>') + '. Every 10 minutes the job copies the new emails here, and Claude reads each one within 15 minutes: it files a problem in Linear for the agent team, or says why it is not one. Answer them from the mailbox: this page shows a copy.</p>'
+    : '<p class="muted">The job has not read contact@langquest.org yet. It reads it every 10 minutes once the GitHub secret CONTACT_MAILBOX_PASSWORD is set.</p>';
+  if (!d.emails.length) return h + '<p class="muted">No emails in the last 90 days.</p>';
+  const t = emailTabs(d.emails, emailTabChosen);
+  const person = (name, address) => (name ? esc(name) + ' ' : '') + '&lt;' + esc(address) + '&gt;';
+  const who = (e) => e.senderEmail ? person(e.senderName, e.senderEmail) : esc(e.senderName || 'no sender');
+  const size = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  const issueLink = (e) => safeLink(e.issueUrl) ? outLink(e.issueUrl, esc(e.issue), 'lin') : '<b>' + esc(e.issue) + '</b>';
+  // What Claude decided, in one line: its issue and the issue's state, or why it is not a problem, or when it looks.
+  const claude = (e) => e.issue ? 'In ' + issueLink(e) + (e.title ? ': ' + esc(e.title) : '') + '. ' + (e.closedAt ? 'Closed in Linear (' + esc(e.state || 'closed') + ').' : 'Claude\'s agent team works on it. ' + esc(e.state || 'Open') + ' in Linear.')
+    : e.verdict === 'fixed' ? 'Claude found it fixed already' + (e.fixedBy ? ' by ' + prLink({ number: e.fixedBy }) : '') + '.' + (e.note ? ' ' + esc(e.note) : '')
+    : e.verdict === 'noise' ? 'Not a problem: ' + esc(e.note || 'Claude judged it not a problem.')
+    : e.mark === 'resolved' || e.mark === 'archived' ? 'Claude did not read it: it was marked ' + esc(MARK_SAID[e.mark].toLowerCase()) + ' first.'
+    : 'Claude reads it at the next run of the watch, ' + watchSaid() + '.';
+  const tag = (e) => {
+    const at = emailTab(e);
+    const said = e.mark && MARK_SAID[e.mark] ? MARK_SAID[e.mark] : { open: 'Open', waiting: 'New', closed: 'Closed', noise: 'Not a problem', archived: 'Archived' }[at];
+    return '<span class="tag' + (at === 'open' || at === 'waiting' ? ' bad' : '') + '">' + esc(said) + '</span>' + (e.issue ? ' ' + esc(e.issue) : '');
+  };
+  return h + '<div class="cmlist"><div class="itabs cmtabs" role="group" aria-label="Emails by state">' +
+    EMAIL_TABS.filter((x) => x[0] === 'all' || x[0] === 'open' || t.count[x[0]]).map((x) =>
+      '<button type="button" data-cmtab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' +
+    // Each email starts closed to its subject, as every list of items does (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md).
+    d.emails.map((e) => {
+      const at = emailTab(e);
+      const done = at === 'closed' || at === 'noise' || at === 'archived';
+      return '<details class="cmail' + (done ? ' done' : '') + '" data-tab="' + at + '"' + (t.tab !== 'all' && at !== t.tab ? ' hidden' : '') + '><summary>' + tag(e) + ' <b>' + esc(e.subject || '(no subject)') + '</b><br><small>' + who(e) + ' · ' + when(e.receivedAt) +
+        (e.files.length ? ' · ' + num(e.files.length) + (e.files.length === 1 ? ' file' : ' files') : '') + '</small></summary>' +
+        (e.replyEmail ? '<p class="muted">Answers go to ' + esc(e.replyEmail) + '.</p>' : '') +
+        (e.recipients.length ? '<p class="muted">To ' + e.recipients.map((r) => person(r.name, r.address)).join(', ') + '</p>' : '') +
+        '<p class="rpsaid">' + esc(e.body || '(no text)') + '</p>' +
+        (e.cut ? '<p class="muted">The text stops here. The whole email is in the mailbox.</p>' : '') +
+        (e.files.length ? '<p class="muted">Files: ' + e.files.map((f) => esc(f.name) + ' (' + esc(f.type) + ', ' + size(f.bytes) + ')').join(', ') + '</p>' : '') +
+        '<p><b>Claude:</b> ' + claude(e) + '</p>' +
+        reportMarks('email', e.id, e.mark, e.markedAt, e.issue) + '</details>';
+    }).join('') + '</div>';
 }
 `;
 
@@ -94,14 +213,16 @@ function reportCard(r, tab, ud, prs) {
     open: way ? [way.pill, way.level] : ['Open', 'you'],
     waiting: ['The watch looks next', 'claude'],
     idea: ['Idea', ''],
-    closed: [closed, closed === 'Fixed' || closed === 'Closed' ? 'done' : ''],
-    noise: ['Not a problem', '']
+    closed: r.mark === 'resolved' ? ['Resolved', 'done'] : [closed, closed === 'Fixed' || closed === 'Closed' ? 'done' : ''],
+    noise: ['Not a problem', ''],
+    archived: ['Archived', '']
   }[at];
   const prio = REPORT_PRIORITY[Number(r.priority)] || '';
   const tags = (r.issue ? (safeLink(r.issueUrl) ? outLink(r.issueUrl, esc(r.issue), 'lin') : '<b>' + esc(r.issue) + '</b>') : '') +
     '<span class="tag">' + (r.kind === 'idea' ? 'Idea' : 'Problem') + '</span>' +
     (prio && at === 'open' ? '<span class="tag' + (Number(r.priority) <= 2 ? ' bad' : '') + '">' + esc(prio) + '</span>' : '') +
-    (r.verdict === 'known' ? '<span class="tag">Added to an issue the team had</span>' : '');
+    (r.verdict === 'known' ? '<span class="tag">Added to an issue the team had</span>' : '') +
+    (r.mark === 'in_progress' ? '<span class="tag">In progress</span>' : '');
   // The screenshot or picture is at the left of the card (pics), as on a prayer-robin card; a voice note is a line.
   const shots = r.voiceMs ? '<p>A voice note, ' + num(Math.max(1, Math.round(Number(r.voiceMs) / 1000))) + ' s: play it in <a href="#g/support">Support</a>.</p>' : '';
   const said = (r.says ? '<blockquote class="rpsaid">' + esc(r.says) + '</blockquote>' : '') + (shots ? '<div class="rpshots">' + shots + '</div>' : '');
@@ -122,7 +243,9 @@ function reportCard(r, tab, ud, prs) {
     open: openNext(),
     waiting: 'The watch for user issues looks at it at its next run, ' + watchSaid() + '. It files it in Linear or adds it to an issue the team has.',
     idea: 'Ideas do not go to Linear. Read it, and tell the team when you want it built.',
-    closed: !r.issue ? (fixedIn ? fixedIn + ' fixed it before the watch looked.' : 'A change on main fixed it before the watch looked.')
+    archived: 'A staff member archived it ' + when(r.markedAt) + '.',
+    closed: r.mark === 'resolved' ? 'A staff member marked it resolved ' + when(r.markedAt) + '.' + (r.issue ? ' ' + esc(r.issue) + ' is ' + esc(r.state || 'open') + ' in Linear.' : '')
+      : !r.issue ? (fixedIn ? fixedIn + ' fixed it before the watch looked.' : 'A change on main fixed it before the watch looked.')
       : (fixedIn ? 'Fixed in ' + fixedIn + '. ' : '') + esc(r.issue) + ' is ' + esc(r.state || 'closed') + ' in Linear' + (r.closedAt ? ', ' + when(r.closedAt) : '') + '.',
     noise: r.note ? esc(r.note) : 'The watch judged it not a problem.'
   }[at];
@@ -132,11 +255,13 @@ function reportCard(r, tab, ud, prs) {
   const face = way && row ? issueFace(row, way, rec, fixFor(rec, way.pr), issueNotes, ud.steps ? ud.steps[r.issue] : [], false) : {
     see: firstSaid(r.problem) || firstSaid(r.says),
     why: at === 'noise' ? firstSaid(r.note) || 'The watch judged it not a problem.' : '',
-    todo: esc({ waiting: 'Nothing. The watch looks at it within 15 minutes.', idea: 'Read it, and tell the team when you want it built.', closed: 'Nothing. It is closed.', noise: 'Nothing.', open: 'Open its card on User issues.' }[at] || '')
+    todo: esc({ waiting: 'Nothing. The watch looks at it within 15 minutes.', idea: 'Read it, and tell the team when you want it built.', closed: 'Nothing. It is closed.', noise: 'Nothing.', archived: 'Nothing. It is archived.', open: 'Open its card on User issues.' }[at] || '')
   };
   return issueCard({
     face: { ...face, labels: { see: 'What they sent' }, see: firstSaid(r.says) ? quoteOf(firstSaid(r.says), 25) : face.see },
     card: 'report:' + r.id, tab: at, hidden: tab !== 'all' && at !== tab,
+    // Folded to its line until the admin opens it, as a user issue's card (pageIssues.ts foldCard).
+    fold: { open: issueOpen.has('report:' + r.id), num: r.issue || '', area: r.kind === 'idea' ? 'Idea' : 'Problem' },
     tags, title: reportTitle(r),
     meta: ['Sent ' + when(r.at), r.screen ? 'from the screen ' + esc(r.screen) : '', r.os ? esc(r.os) : ''].filter(Boolean).join(' · '),
     pill, pics,
@@ -148,7 +273,8 @@ function reportCard(r, tab, ud, prs) {
         ['Next', next]
       ],
       bar: (r.issue && safeLink(r.issueUrl) ? outLink(r.issueUrl, 'Open ' + esc(r.issue) + ' in Linear', 'button') : '') +
-        (r.issue && row ? '<a class="ilink" href="' + esc(cardHref('userissues', r.issue)) + '">Its card on User issues</a>' : '')
+        (r.issue && row ? '<a class="ilink" href="' + esc(cardHref('userissues', r.issue)) + '">Its card on User issues</a>' : '') +
+        reportMarks('report', r.id, r.mark, r.markedAt, r.issue)
     },
     // Tell Claude what to do here, on the report: the box, the words sent, and Claude's work on them live (pageLive.ts).
     talk: r.issue && notes ? issueTalk({ issue: r.issue, closedAt: r.closedAt }, notes, 'rp') : ''
@@ -174,6 +300,28 @@ function userReportsHtml(d) {
     '<p class="rpnote">Each problem is also a card on <a href="#g/userissues">User issues</a>, with the same talk with Claude. Linear keeps each issue\'s state.</p></div>';
 }
 document.addEventListener('click', (e) => {
+  // A mark, or Turn into an issue, on a report or an email (reportMarks).
+  const m = e.target.closest && e.target.closest('[data-rpmark]');
+  if (m) {
+    const v = m.dataset.rpmark.split(':');
+    perform({ kind: 'report-mark', source: v[0], id: v[1], mark: v[2] }, m);
+    return;
+  }
+  const t = e.target.closest && e.target.closest('[data-rpissue]');
+  if (t) {
+    const v = t.dataset.rpissue.split(':');
+    if (confirm('Make a Linear issue of it? Claude\'s agent team then works on it.')) perform({ kind: 'report-issue', source: v[0], id: v[1] }, t);
+    return;
+  }
+  // The emails' tabs (pageOpsRender.ts contactemails).
+  const c = e.target.closest && e.target.closest('[data-cmtab]');
+  const list = c && c.closest('.cmlist');
+  if (list) {
+    emailTabChosen = c.dataset.cmtab;
+    for (const x of list.querySelectorAll('[data-cmtab]')) x.setAttribute('aria-pressed', String(x === c));
+    for (const x of list.querySelectorAll('.cmail[data-tab]')) x.hidden = emailTabChosen !== 'all' && x.dataset.tab !== emailTabChosen;
+    return;
+  }
   const b = e.target.closest && e.target.closest('[data-rptab]');
   const box = b && b.closest('.rplist');
   if (!box) return;

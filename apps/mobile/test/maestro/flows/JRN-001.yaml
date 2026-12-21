@@ -121,7 +121,8 @@ tags:
     text: "${P_NEW}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 - tapOn: "1\\. Record\\..*"
 - extendedWaitUntil:
@@ -150,4 +151,4 @@ tags:
 - extendedWaitUntil:
     visible: "Sent to the Peer check team.*"
     timeout: 20000
-- assertVisible: "Peer check, asked the Peer check team"
+- assertVisible: "\\d+\\. Peer check, asked the Peer check team"

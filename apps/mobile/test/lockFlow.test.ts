@@ -363,3 +363,41 @@ describe('a local person\'s discovery key, with no session (docs/nearby-sync-pla
     expect(fake.secure.has('sb-session')).toBe(false);
   });
 });
+
+describe('the password a backup is sealed with (docs/backups.md)', () => {
+  it('a password set here for backups checks at once, and again the next time', async () => {
+    const lock = await load();
+    expect(await lock.checkPassword('akol', 'river stones 9')).toEqual({ kind: 'none' });
+    expect(await lock.setPasswordHere('akol', 'akol@example.org', 'river stones 9', false)).toEqual({ kind: 'ok' });
+    expect(await lock.checkPassword('akol', 'river stones 9')).toEqual({ kind: 'ok' });
+    expect(await lock.checkPassword('akol', 'river stones 8')).toEqual({ kind: 'wrong' });
+  });
+
+  it('the password someone signed in with checks, and not another person\'s', async () => {
+    const lock = await load();
+    await lock.rememberPassword('akol', 'akol@example.org', 'river stones 9');
+    await lock.rememberPassword('deng', 'deng@example.org', 'cattle camp 4');
+    expect(await lock.checkPassword('akol', 'river stones 9')).toEqual({ kind: 'ok' });
+    expect(await lock.checkPassword('deng', 'cattle camp 4')).toEqual({ kind: 'ok' });
+    expect(await lock.checkPassword('akol', 'cattle camp 4')).toEqual({ kind: 'wrong' });
+  });
+
+  it('a bar follows the stretching while it checks or sets, and ends full', async () => {
+    const lock = await load();
+    const seen = (log: [number, number][]) => ({
+      first: log[0], last: log[log.length - 1],
+      rising: log.every(([done], i) => i === 0 || done >= log[i - 1]![0]),
+      oneTotal: new Set(log.map(([, total]) => total)).size === 1
+    });
+    // Set: the new wrap alone, one stretch; nothing stretches it again to check it.
+    const set: [number, number][] = [];
+    expect(await lock.setPasswordHere('akol', 'akol@example.org', 'river stones 9', false, (d, t) => { set.push([d, t]); })).toEqual({ kind: 'ok' });
+    expect(seen(set)).toEqual({ first: [0, 10_000], last: [10_000, 10_000], rising: true, oneTotal: true });
+    // Check: one stretch, and a wrong password fills it too.
+    for (const typed of ['river stones 9', 'river stones 8']) {
+      const check: [number, number][] = [];
+      await lock.checkPassword('akol', typed, (d, t) => { check.push([d, t]); });
+      expect(seen(check)).toEqual({ first: [0, 10_000], last: [10_000, 10_000], rising: true, oneTotal: true });
+    }
+  });
+});

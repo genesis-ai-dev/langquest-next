@@ -324,6 +324,51 @@ describe('OrgFolder with the report inputs the projection pass stored (decision 
     expect(languagePulls(log).map((p) => p.streamId).sort()).toEqual(['din', 'nus']);
   });
 
+  it('asks for the stored inputs and the heads together, so a pass waits for one trip to the database and not two', async () => {
+    // Why: a page that shows Reports polls every 5 minutes, so each poll is a pass, and the two questions,
+    // asked one after the other, made every poll wait for a second trip to the database (LAN-556).
+    const log = orgLog();
+    const { source } = withInputs(log, ['din', 'nus']);
+    const heads = source.heads!;
+    const reportHeads = source.reportHeads!;
+    const asked: string[] = [];
+    let answerHeads = () => {};
+    source.heads = async (org) => {
+      asked.push('heads');
+      await new Promise<void>((resolve) => { answerHeads = resolve; });
+      return heads(org);
+    };
+    source.reportHeads = async (org) => {
+      asked.push('reportHeads');
+      return reportHeads(org);
+    };
+    const out = new OrgFolder(source, ORG, new MemoryCache(), () => at).reportsFor('admin');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // The heads have not answered yet, and the stored inputs are already asked for.
+    expect(asked.sort()).toEqual(['heads', 'reportHeads']);
+    answerHeads();
+    expect(languages(await out)).toEqual(['din', 'nus']);
+    expect(languagePulls(log)).toEqual([]);
+  });
+
+  it('folds every language when the stored inputs fail while the heads are still on their way', async () => {
+    // The stored inputs are asked before the heads answer: their failure must still mean "fold", never a failed pass.
+    const log = orgLog();
+    const { source } = withInputs(log, ['din', 'nus']);
+    const heads = source.heads!;
+    let answerHeads = () => {};
+    source.heads = async (org) => {
+      await new Promise<void>((resolve) => { answerHeads = resolve; });
+      return heads(org);
+    };
+    source.reportHeads = async () => { throw new Error('relation "language_report_inputs" does not exist'); };
+    const out = new OrgFolder(source, ORG, new MemoryCache(), () => at).reportsFor('admin');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    answerHeads();
+    expect(languages(await out)).toEqual(['din', 'nus']);
+    expect(languagePulls(log).map((p) => p.streamId).sort()).toEqual(['din', 'nus']);
+  });
+
   it('renders again when the day turns or the language is renamed, from the inputs it has, and reads only the ones that moved', async () => {
     // Why: every organization event, and each new day, read every language's inputs again while a phone waited.
     const log = orgLog();
@@ -652,7 +697,8 @@ describe('the reports API', () => {
     expect(local.headers.get('access-control-expose-headers')).toBe('etag, x-as-of, content-range, accept-ranges, content-length');
     const preflight = await handleApi(from('http://127.0.0.1:8081', 'OPTIONS'), deps());
     expect(preflight.status).toBe(204);
-    expect(preflight.headers.get('access-control-allow-headers')).toBe('authorization, if-none-match, content-type, range');
+    // x-backup-size: the size of a backup the web app begins to upload (backups.ts).
+    expect(preflight.headers.get('access-control-allow-headers')).toBe('authorization, if-none-match, content-type, range, x-backup-size');
     expect((await handleApi(from('https://evil.example'), deps())).headers.get('access-control-allow-origin')).toBeNull();
   });
 

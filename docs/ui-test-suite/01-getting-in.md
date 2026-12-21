@@ -143,7 +143,7 @@ Expected:
 - The message does not say which part was wrong.
 - The fields keep what was typed.
 - The screen stays on Sign In.
-- From the second refusal, "Can't sign in?" is open by itself: "Ask someone on your team to show you a sign-in code, then tap Scan a code." and "Write to admin@frontierrnd.com", which opens an email. Tapping "Can't sign in?" closes it (UI audit, finding 30).
+- From the second refusal, "Can't sign in?" is open by itself: "Ask someone on your team to show you a sign-in code, then tap Scan a code." and "Write to contact@langquest.org", which opens an email. Tapping "Can't sign in?" closes it (UI audit, finding 30).
 
 ### AUTH-006 Too many tries
 Roles: GUEST · Priority: P2 · Platforms: iOS, Android, Web · Run: Manual
@@ -232,7 +232,7 @@ Expected:
 - It has four cards, in this order:
   - "Terms of Use", with "Updated 2026-12-08". Its text says "You must be 18 or older." and "You are responsible for following the license of each one you use."
   - "Not allowed", with "Do not record, write or share:" and nine bullets. The first starts "Hate:" and the last starts "Trying to break into LangQuest".
-  - "Reporting and blocking". It says "We act on them within 24 hours." and gives admin@frontierrnd.com.
+  - "Reporting and blocking". It says "We act on them within 24 hours." and gives contact@langquest.org.
   - "Privacy Policy", with "Read the full privacy policy".
 - The page is read only: it has no checkbox or Accept button.
 - Back returns to Sign In, and what was typed in the fields is still there.

@@ -5,6 +5,7 @@ import { handlePoke } from './poke';
 import { ORG_STREAM } from '@langquest-next/core';
 import { blobDeps, blobRecorder, r2Bucket } from './r2';
 import { exportDeps } from './orgExports';
+import { backupDeps } from './backups';
 import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
@@ -33,6 +34,8 @@ import { relayDeps } from './relay';
 import { cardQuestionsDeps } from './cardQuestions';
 import { mergeChecksDeps } from './mergeChecks';
 import { claudeSessionsDeps } from './claudeSessions';
+import { contactEmailsDeps } from './contactEmails';
+import { forwardDeps, forwardReports } from './forwardReports';
 import { ownTimingsOf, timingJobsDeps } from './timingJobs';
 import { timingReviewRpc } from './timingReview';
 import { userIssuesDeps } from './userIssues';
@@ -170,9 +173,9 @@ export default {
       return;
     }
     const startedAt = Date.now();
-    const n = { documentsSized: 0, sizeLookups: 0, sizeFound: 0, documentsLeft: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0 };
+    const n = { documentsSized: 0, sizeLookups: 0, sizeFound: 0, documentsLeft: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0, forwarded: 0, forwardMissed: 0, forwardFailed: 0 };
     // Each part's failure in a slot of its own, in the order below, so the run's error class is the first part's, not the first to finish.
-    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'webhookCatchupFailed', 'storeCheckFailed', 'sizesFailed'] as const;
+    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'webhookCatchupFailed', 'storeCheckFailed', 'sizesFailed', 'forwardFailed'] as const;
     const failures = new Map<number, unknown>();
     const failed = (key: typeof PARTS[number], what: string) => (e: unknown) => {
       n[key] = 1;
@@ -220,7 +223,14 @@ export default {
         return -1;
       });
     }).catch(failed('sizesFailed', 'library sizes'));
-    const run = Promise.all([timings, checks, cleanup, catchUp, stores, sizes]).then((): JobRun => {
+    // A copy of each new report and contact email to the dashboard's list (forwardReports.ts): forwarded counts the
+    // copies that reached every address, forwardMissed those that missed one or more.
+    const fwd = forwardDeps(env);
+    const forwards = fwd ? forwardReports(fwd).then((r) => {
+      n.forwarded = r.sent;
+      n.forwardMissed = r.failed;
+    }).catch(failed('forwardFailed', 'forward reports')) : Promise.resolve();
+    const run = Promise.all([timings, checks, cleanup, catchUp, stores, sizes, forwards]).then((): JobRun => {
       const errors = [...failures].sort(([a], [b]) => a - b).map(([, e]) => e);
       return {
         job: 'worker_cron', startedAt, ms: Date.now() - startedAt, n,
@@ -329,6 +339,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
   const agentStore = supabaseAgentStore(serviceClient(env));
   // GitHub's signing keys, kept in the isolate (githubOidc.ts): the doors GitHub Actions knock on.
   const github = githubOidcCached ??= githubOidc((input, init) => fetch(input, init));
+  const relay = relayDeps(env, profileOf);
   return handleApi(request, {
     profileOf,
     orgsOf: (orgsOfCached ??= cachedOrgsOf((profileId) => agentStore.orgsOf(profileId))),
@@ -362,7 +373,10 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // A newcomer's first contact (nearbyJoin.ts, docs/nearby-sync-plan.md 14.1), and the account the relay shares with it.
     join: joinDeps(env),
     // Teammates' signed work, delivered by whichever phone reaches the server (relay.ts, docs/nearby-sync-plan.md section 6).
-    relay: relayDeps(env, profileOf),
+    relay,
+    // Backups uploaded through the web app (backups.ts, docs/backup-files-plan.md 6.2): the job container opens them
+    // and delivers their signed work through the relay's own checks, as the person who uploaded it.
+    backups: backupDeps(env, profileOf, relay),
     // Questions from the ops dashboard's cards, every 5 minutes from GitHub Actions (cardQuestions.ts,
     // docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md).
     cardQuestions: cardQuestionsDeps(env, github),
@@ -372,6 +386,9 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // The tokens of each Claude session of the agents, each hour from GitHub Actions (claudeSessions.ts,
     // docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
     claudeSessions: claudeSessionsDeps(env, github),
+    // The emails sent to contact@langquest.org, every 10 minutes from GitHub Actions (contactEmails.ts,
+    // docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md).
+    contactEmails: contactEmailsDeps(env, github),
     // The batch run of verse timings, from GitHub Actions (timingJobs.ts,
     // docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md).
     timingJobs: timingJobsDeps(env, github),
