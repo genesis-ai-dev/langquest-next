@@ -12,7 +12,10 @@ event log.
 
 - `apps/mobile/src/i18n/en.json` holds every word, nested by area
   (`account.signOut.title`). The other catalogs beside it (`es.json`,
-  `ar.json`, ...) hold the same keys.
+  `ar.json`, ...) hold the same keys. Three parts keep their words apart,
+  in catalogs of the same shape: the disguise (`src/disguise/i18n`), Share
+  nearby (`src/nearby/i18n`) and backups (`src/backup/i18n`). The web loads the last
+  two only with the screens that show them.
 - Code says `t('account.signOut.title')`, with `t` from `src/i18n`. Keys are
   typed from `en.json`, so a wrong key fails `npm run typecheck`.
 - `apps/mobile/test/i18n.test.ts` (part of `npm test`) fails when:

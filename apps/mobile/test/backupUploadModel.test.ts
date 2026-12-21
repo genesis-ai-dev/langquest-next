@@ -1,3 +1,4 @@
+import '../src/backup/backupWords';
 import { resultLines, stillOpening, uploadErrorLine, uploadLine, uploadsSummary, type UploadShown } from '../src/backup/backupUploadModel';
 
 /** The web app's Upload a backup in words (src/backup/backupUploadModel.ts, docs/backups.md). */

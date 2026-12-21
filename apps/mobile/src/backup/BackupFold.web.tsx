@@ -13,6 +13,8 @@ import { backupOrgs } from './backupOrgsModel';
 import { uploadLine, uploadsSummary } from './backupUploadModel';
 import { canChooseFolder, chooseBackupFiles, chooseBackupFolder } from './backupFiles.web';
 import { useBackupUploads } from './useBackupUploads';
+// The words this fold shows (the web loads them only here, backupWords.web.ts).
+import './backupWords';
 
 /**
  * Upload a backup, on the web app's Sync and offline (docs/backups.md, "Through the web app"):

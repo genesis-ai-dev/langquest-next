@@ -214,7 +214,9 @@ offers Try again, with the password still typed (`useBackupWork`, `mayWorkAgain`
 The engine is `apps/mobile/src/backup/backupPhone.native.ts` (saving, the kept folder) and
 `backupRestorePhone.native.ts` (restoring); the web has a stub (`backupPhone.ts`). The sheets are
 `SaveSheet.tsx` and `RestoreSheet.tsx`. The language open now says how its unsent work is signed
-before a backup is written (`apps/mobile/src/nearby/signOpenLanguage.ts`). The rules are in sync: `writeBackupFile`, `updateBackupFolder`,
+before a backup is written (`apps/mobile/src/nearby/signOpenLanguage.ts`).
+The words are in `apps/mobile/src/backup/i18n`, apart from the app's catalogs, so the web loads them
+only with this fold (`docs/localization.md`). The rules are in sync: `writeBackupFile`, `updateBackupFolder`,
 `openBackupFile`, `openBackupFolder` and `restoreBackupPart`.
 
 ## Through the web app

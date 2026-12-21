@@ -1,3 +1,4 @@
+import '../src/backup/backupWords';
 import { apartLine, backupFileName, backupLine, backupNow, backupRecords, backupWorking, cardGoesLine, folderPlace, goesWithPhone, inBackupLine, keptTrouble, mayWorkAgain, setPasswordLine, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome, type BackupWaiting } from '../src/backup/backupModel';
 import { backupOrgs } from '../src/backup/backupOrgsModel';
 
