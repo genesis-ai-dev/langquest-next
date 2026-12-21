@@ -41,7 +41,7 @@ describe('backup uploads in words', () => {
 
   it('names a refusal the Worker gave, and never shows a code', () => {
     expect(uploadErrorLine('not-allowed')).toMatch(/not turned on/);
-    expect(uploadErrorLine('too-long')).toBe('That is not a LangQuest backup.');
+    expect(uploadErrorLine('too-long')).toBe('That is not a LangQuest backup. Choose every file of the backup, or the folder it is kept in.');
     expect(uploadErrorLine('newer')).toMatch(/newer LangQuest/);
     for (const code of ['mismatch', 'server-error', 'part-size', undefined]) expect(uploadErrorLine(code)).toBe('The server could not open it. Upload it again.');
   });
