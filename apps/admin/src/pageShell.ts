@@ -20,7 +20,7 @@ type GroupId = (typeof GROUPS)[number]['id'];
  */
 export const NAV: readonly { title: string; ids: readonly GroupId[]; fold?: string }[] = [
   { title: 'The product', ids: ['releases', 'phones', 'people', 'uploads', 'safety', 'roadmap'] },
-  { title: 'Care', ids: ['userreports', 'userissues', 'research', 'support', 'tutorials', 'nightly'] },
+  { title: 'Care', ids: ['userreports', 'userissues', 'issues', 'research', 'support', 'tutorials', 'nightly'] },
   { title: 'Systems', ids: ['jobs', 'database', 'traffic', 'storage', 'access', 'timings'], fold: 'systems' }
 ];
 
@@ -34,6 +34,7 @@ export const ICONS: Readonly<Record<string, string>> = {
   timings: '<path d="M4 18V6M8 18V9M12 18V4M16 18v-7M20 18V8"/><path d="M3 21h18"/>',
   safety: '<path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   userissues: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>',
+  issues: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   userreports: '<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M12 8v3.5M12 13.5v.01"/>',
   research: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
   roadmap: '<path d="M4 6h9M4 12h13M4 18h6"/><circle cx="17" cy="6" r="2"/><circle cx="20" cy="18" r="2"/>',

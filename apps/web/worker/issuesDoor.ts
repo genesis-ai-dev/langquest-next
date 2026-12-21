@@ -1,0 +1,140 @@
+import { REPOSITORY } from '../../../server/tutorialFeedback';
+import { serviceClient, type Env } from './env';
+import type { GithubRun, OidcRule } from './githubOidc';
+
+/**
+ * The door to the team's issues for the jobs on GitHub Actions (docs/issues-plan.md,
+ * migration 20261221235500_issue_doors.sql): the watch for user issues, the after-merge checks, the nightly
+ * tests and the rest file, change, comment on and read issues here, as they did in Linear.
+ *
+ *   POST /api/issues   { op, ... }
+ *     get      { issue }                                   one issue whole, or null
+ *     list     { filter }                                  issues by number, state, label, title or change time
+ *     new      { issue: { title, description?, state?, priority?, assignee?, labels?, parent? } }   → { issue, number }
+ *     update   { issue, change: { state?, title?, description?, priority?, assignee?, labelsAdd?, labelsRemove?, parent? } }
+ *     comment  { issue, body }
+ *     link     { issue, url, title? }
+ *     relate   { from, to, type }
+ *   Each write may name who did it (`as`), or it is the workflow's.
+ *
+ * Only a run of one of ISSUE_WORKFLOWS from main gets in, with the OpenID Connect token GitHub gives the job
+ * (githubOidc.ts), as at the other doors of GitHub Actions. GitHub holds no key to production.
+ */
+export const ISSUES_PATH = '/api/issues';
+export const ISSUES_AUDIENCE = 'https://next.langquest.org/api/issues';
+
+/** The workflows that file and change issues, and who their writes are by when they name nobody. */
+export const ISSUE_WORKFLOWS: Record<string, string> = {
+  'linear-sync.yml': 'Merges',
+  'user-issues.yml': 'Claude (user issues)',
+  'guardrails.yml': 'Nightly tests',
+  'card-questions.yml': 'Claude (card questions)',
+  'phone-tests.yml': 'Nightly phone tests',
+  'tutorials.yml': 'Tutorial films'
+};
+
+const ruleFor = (file: string): OidcRule => ({ audience: ISSUES_AUDIENCE, workflowRef: `${REPOSITORY}/.github/workflows/${file}@refs/heads/main` });
+
+/** 200 KB of comment and some room. */
+const MAX_BYTES = 256 * 1024;
+
+export interface IssuesDeps {
+  verify(token: string, rule: OidcRule): Promise<GithubRun | null>;
+  rpc(name: string, args: Record<string, unknown>): Promise<unknown>;
+}
+
+const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } });
+
+/** The workflow file a token says it is, before its signature is checked: which rule to check it against. */
+export function claimedWorkflow(token: string): string | null {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as { workflow_ref?: unknown };
+    const m = /\/\.github\/workflows\/([A-Za-z0-9._-]+\.yml)@/.exec(String(claims.workflow_ref ?? ''));
+    return m?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** A refusal the doors make on purpose (SQLSTATE 22023): its words go back to the job. */
+export class IssuesRefused extends Error {}
+
+const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() && v.length <= max ? v : null);
+const issueOf = (v: unknown) => (typeof v === 'string' && /^(LAN-)?[1-9][0-9]{0,8}$/i.test(v.trim()) ? v.trim().toUpperCase() : null);
+
+/** The call an op makes, or why it is refused. */
+export function opCall(body: unknown, by: string): { name: string; args: Record<string, unknown> } | { refuse: string } {
+  if (!body || typeof body !== 'object') return { refuse: 'send { op, ... }' };
+  const b = body as Record<string, unknown>;
+  const as = text(b['as'], 200) ?? by;
+  const issue = issueOf(b['issue']);
+  switch (b['op']) {
+    case 'get':
+      return issue ? { name: 'ops_issue_get', args: { p_issue: issue } } : { refuse: 'get: issue, as LAN-123' };
+    case 'list':
+      return { name: 'ops_issue_list', args: { p: b['filter'] && typeof b['filter'] === 'object' ? b['filter'] : {} } };
+    case 'new': {
+      const fields = b['issue'];
+      if (!fields || typeof fields !== 'object') return { refuse: 'new: issue { title, ... }' };
+      return { name: 'ops_issue_new', args: { p: { ...(fields as object), creator: as } } };
+    }
+    case 'update':
+      if (!issue || !b['change'] || typeof b['change'] !== 'object') return { refuse: 'update: issue and change' };
+      return { name: 'ops_issue_update', args: { p_issue: issue, p: b['change'], p_actor: as } };
+    case 'comment': {
+      const words = text(b['body'], 200_000);
+      return issue && words ? { name: 'ops_issue_comment_add', args: { p_issue: issue, p_author: as, p_body: words } } : { refuse: 'comment: issue and body' };
+    }
+    case 'link': {
+      const url = typeof b['url'] === 'string' && /^https:\/\/\S+$/.test(b['url']) && b['url'].length <= 4000 ? b['url'] : null;
+      return issue && url ? { name: 'ops_issue_link_add', args: { p_issue: issue, p_url: url, p_title: text(b['title'], 2000), p_author: as } } : { refuse: 'link: issue and an https url' };
+    }
+    case 'relate':
+      return { name: 'ops_issue_relate', args: { p_from: issueOf(b['from']) ?? b['from'], p_to: issueOf(b['to']) ?? b['to'], p_type: b['type'] } };
+    default:
+      return { refuse: 'op: get, list, new, update, comment, link or relate' };
+  }
+}
+
+export async function handleIssues(request: Request, deps: IssuesDeps): Promise<Response> {
+  if (request.method !== 'POST') return json(405, { error: 'Only POST is supported.' });
+  const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
+  const file = token ? claimedWorkflow(token) : null;
+  const run = token && file && ISSUE_WORKFLOWS[file] ? await deps.verify(token, ruleFor(file)).catch(() => null) : null;
+  if (!run || !file) return json(401, { error: `Only ${Object.keys(ISSUE_WORKFLOWS).join(', ')} run from main get in, with a GitHub OIDC token for ${ISSUES_AUDIENCE}.` });
+  const length = Number(request.headers.get('content-length') ?? NaN);
+  if (Number.isFinite(length) && length > MAX_BYTES) return json(413, { error: `A call is at most ${MAX_BYTES / 1024} KB.` });
+  const raw = await request.text();
+  if (raw.length > MAX_BYTES) return json(413, { error: `A call is at most ${MAX_BYTES / 1024} KB.` });
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return json(400, { error: 'not JSON' });
+  }
+  const call = opCall(body, ISSUE_WORKFLOWS[file]!);
+  if ('refuse' in call) return json(400, { error: call.refuse });
+  try {
+    return json(200, { result: (await deps.rpc(call.name, call.args)) ?? null });
+  } catch (e) {
+    if (e instanceof IssuesRefused) return json(400, { error: e.message });
+    throw e;
+  }
+}
+
+/** The door's database calls with the service role (index.ts). A refusal of the doors' own goes back as 400. */
+export function issuesDeps(env: Env, verify: IssuesDeps['verify']): IssuesDeps {
+  return {
+    verify,
+    rpc: async (name, args) => {
+      const { data, error } = await serviceClient(env).rpc(name, args);
+      if (error) {
+        if (error.code === '22023') throw new IssuesRefused(error.message);
+        throw new Error(`${name}: ${error.message}`);
+      }
+      return data;
+    }
+  };
+}

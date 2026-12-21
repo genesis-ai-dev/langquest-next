@@ -34,3 +34,11 @@ Linear the issue hub: 53, `2026-11-17-each-ops-line-has-a-linear-issue`,
 
 Reverse if: the team takes up another tracker it pays for, or the database
 cannot hold the issues' files (the copy keeps each up to 20 MB).
+
+Amended (2026-12-21, Caleb Koster): there is no test week. Caleb: "Let's
+switch it all over right now." The switch follows the Issues page at once.
+Only the issues of this team move, with only the attributes the team uses:
+"we do not need to create a full replacement of linear". The jobs on GitHub
+Actions reach the issues through one door of the app's Worker,
+`/api/issues`, with GitHub's OpenID Connect token for each workflow that
+files issues, so GitHub holds no key to production (the plan, section 5).

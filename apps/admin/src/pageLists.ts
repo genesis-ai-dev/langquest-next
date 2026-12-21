@@ -473,7 +473,9 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   // The Roadmap page (pageRoadmap.ts): open, make, close and save an item, its state and picture, and a suggestion's answer.
   'data-rm-open', 'data-rm-new', 'data-rm-close', 'data-rm-state', 'data-rm-save', 'data-rm-nopic', 'data-rm-sug', 'data-rm-do', 'data-rm-pic', 'data-rm-json',
   // The Uploads page (pageUploads.ts): which day and bar size the chart shows, and the language to open.
-  'data-upmode', 'data-upsize', 'data-uplang'];
+  'data-upmode', 'data-upsize', 'data-uplang',
+  // The Issues page (pageIssueList.ts): find, the state and label lists, Show all, and the open issue's Close.
+  'data-ixq', 'data-ixstate', 'data-ixlabel', 'data-ixall', 'data-ixclose'];
 /** Whether a part's body holds a queue control (above). */
 export const QUEUE_SOURCE = String.raw`\s(?:` + QUEUE_CONTROLS.join('|') + String.raw`)(?=[\s=>])`;
 
