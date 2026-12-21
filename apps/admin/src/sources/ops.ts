@@ -983,7 +983,11 @@ interface UserReport {
   problem: string | null; known: string | null; solution: string | null;
   /** Linear's priority as the watch last read it: 0 none, 1 Urgent, 2 High, 3 Medium, 4 Low. */
   priority: number | null;
+  /** A staff member's newest mark and when (ops.report_marks); absent or null for none, and before migration 20261221170000. */
+  mark?: ReportMark | null; markedAt?: string | null;
 }
+/** A mark staff give a report or an email on the User reports page; open is none (migration 20261221170000_report_marks.sql). */
+export type ReportMark = 'open' | 'in_progress' | 'resolved' | 'archived';
 /** diag.ops_user_reports(): the reports of the last 90 days, the newest first, and how many came from test accounts. */
 export interface UserReports { reports: UserReport[]; test: number }
 
@@ -997,6 +1001,13 @@ export interface ContactEmail {
   senderName: string | null; senderEmail: string | null; replyEmail: string | null;
   recipients: { name: string | null; address: string }[];
   subject: string; body: string; cut: boolean; files: { name: string; type: string; bytes: number }[];
+  /**
+   * A staff member's newest mark, and what the watch for user issues decided about the email (as a report's verdict),
+   * with its Linear issue and the issue's state. Absent before migration 20261221170000_report_marks.sql.
+   */
+  mark?: ReportMark | null; markedAt?: string | null;
+  verdict?: 'filed' | 'known' | 'fixed' | 'noise' | null; note?: string | null; lookedAt?: string | null;
+  issue?: string | null; issueUrl?: string | null; title?: string | null; state?: string | null; closedAt?: string | null; fixedBy?: number | null;
 }
 /** When the job last read a mailbox, and why it last could not (contact-emails.yml). */
 export interface ContactMailbox { mailbox: string; readAt: string | null; failedAt: string | null; failure: string | null }
