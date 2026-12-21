@@ -204,6 +204,8 @@ function researchCard(item, way, tab, d) {
     face: researchFace(item, way, fix, notes),
     tab: way.tab, hidden: !onResearchTab(way, tab) && !researchKept.has(item.issue),
     card: 'research:' + item.tag, pics: fixPictures(fix, item.issue, !!fix, item.steps),
+    // Folded to its line until the admin opens it, as a user issue's card (pageIssues.ts foldCard).
+    fold: { open: issueOpen.has('research:' + item.tag), num: item.issue || '', area: RESEARCH_KINDS[item.kind] || 'Same mistake' },
     tags: sevPill(item.severity) + '<span class="tag">' + esc(RESEARCH_KINDS[item.kind] || 'Same mistake') + '</span>' +
       (item.issue ? (safeLink(item.issueUrl) ? outLink(item.issueUrl, esc(item.issue), 'lin') : '<b>' + esc(item.issue) + '</b>') : '') +
       (item.like ? '<span>Like ' + esc(item.like) + '</span>' : ''),

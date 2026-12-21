@@ -4,12 +4,13 @@ import { CARD_LOGIC } from '../src/pageCards';
 
 type Row = Record<string, unknown>;
 interface Way { pill: [string, string]; at: number; steps: [string, string][] }
-const logic = new Function(`${CARD_LOGIC}; return { lineCardId, cardHref, viewOf, lineWay, noBoxSaid, nextSaid, LINE_STEPS };`)() as {
+const logic = new Function(`${CARD_LOGIC}; return { lineCardId, cardHref, viewOf, lineWay, noBoxSaid, noWhere, nextSaid, LINE_STEPS };`)() as {
   lineCardId: (a: Row) => string;
   cardHref: (group: string, id: string) => string;
   viewOf: (hash: string, sections: { id: string }[]) => { name: string; id?: string; card?: string };
   lineWay: (f: Row, byClaude: boolean, asked: boolean) => Way;
   noBoxSaid: (state: string, read: boolean) => string;
+  noWhere: (text: string, titles: string[]) => string;
   nextSaid: (state: string, own: boolean, asked: boolean, issue?: string) => string;
   LINE_STEPS: [string, string][];
 };
@@ -56,11 +57,26 @@ describe('each Overview line opens its card', () => {
     expect(logic.LINE_STEPS.map((s) => s[0])).toEqual(['Found', 'In Linear', 'Fix written', 'Merged', 'Gone']);
   });
 
-  it('says why a card has no box to tell Claude what to do', () => {
-    expect(logic.noBoxSaid('none', true)).toContain('Claude files this problem in Linear within 15 minutes');
-    expect(logic.noBoxSaid('person', true)).toContain('You do this one yourself');
+  it('says what to do once, on the card\'s face: beside the buttons only that the user issues are still read', () => {
+    expect(logic.noBoxSaid('none', true)).toBe('');
+    expect(logic.noBoxSaid('person', true)).toBe('');
     expect(logic.noBoxSaid('none', false)).toBe('Reading the user issues…');
     expect(logic.noBoxSaid('issue', true)).toBe('');
+  });
+
+  it('leaves the page\'s name out of a line\'s words: the row says its page beside them', () => {
+    const titles = ['User issues', 'Tutorial videos', 'Support'];
+    expect(logic.noWhere('17 suggestions for the tutorial videos wait for a yes or no (Tutorial videos).', titles)).toBe('17 suggestions for the tutorial videos wait for a yes or no.');
+    expect(logic.noWhere('2 organizations waiting for a blue check (Support, Blue check requests).', titles)).toBe('2 organizations waiting for a blue check.');
+    expect(logic.noWhere('3 problems wait for a later run: it looks at 20 each run (User issues). Then more.', titles)).toBe('3 problems wait for a later run: it looks at 20 each run. Then more.');
+    // Brackets that are not a page's name stay.
+    expect(logic.noWhere('1 webhook switched off (no reason 1).', titles)).toBe('1 webhook switched off (no reason 1).');
+    expect(logic.noWhere('The job (Support) failed.', titles)).toBe('The job (Support) failed.');
+  });
+
+  it('opens the Map and the Systems page by their own addresses', () => {
+    expect(logic.viewOf('#map', SECTIONS)).toEqual({ name: 'map' });
+    expect(logic.viewOf('#systems', SECTIONS)).toEqual({ name: 'fold', id: 'systems' });
   });
 
   it('says who acts next on a nightly test\'s issue, which no agent fixes on its own', () => {

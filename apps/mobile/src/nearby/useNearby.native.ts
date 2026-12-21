@@ -148,6 +148,15 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     nearbyOpenSwitch().then(setSwitchShown).catch((e: unknown) => noteExpected('nearby: switch', e));
   }, [radio, actorId, orgId, languageId, readCarry]);
   useEffect(refresh, [refresh]);
+  // A certificate or this language's key that arrives while the page is open shows at once, as on Sync's row: the page
+  // told someone to connect, and went on saying so after they had (Carl, 2026-12-21).
+  useEffect(() => {
+    let live = true;
+    const off = onNearbyHeld(() => {
+      nearbyOfferedFor(actorId, orgId, languageId).then((o) => { if (live) setOffered(o); }).catch((e: unknown) => noteExpected('nearby: offered', e));
+    });
+    return () => { live = false; off(); };
+  }, [actorId, orgId, languageId]);
 
   const focused = useFocus(useCallback(() => { dispatch({ t: 'reopened', worn: wornRef.current }); refresh(); }, [refresh]));
   // Only the room of a phone that wears a cover runs here, and claims the radios while the page is focused.

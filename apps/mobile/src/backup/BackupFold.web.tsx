@@ -9,7 +9,7 @@ import { Disclosure, GhostBtn, PrimaryBtn, ProgressBar } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
-import { backupOrgs } from './backupModel';
+import { backupOrgs } from './backupOrgsModel';
 import { uploadLine, uploadsSummary } from './backupUploadModel';
 import { canChooseFolder, chooseBackupFiles, chooseBackupFolder } from './backupFiles.web';
 import { useBackupUploads } from './useBackupUploads';
