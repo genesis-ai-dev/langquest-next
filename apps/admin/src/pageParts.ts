@@ -20,7 +20,7 @@ import { SYSMAP_CSS, SYSMAP_LOGIC, SYSMAP_SCRIPT } from './pageSysMap';
 import { FIX_CSS, FIX_LOGIC, FIX_SCRIPT } from './pageFixes';
 import { RESOLVE_CSS, RESOLVE_LOGIC, RESOLVE_SCRIPT } from './pageResolve';
 import { ISSUE_CSS, ISSUE_LOGIC, ISSUE_SCRIPT } from './pageIssues';
-import { REPORT_CSS, REPORT_LOGIC, REPORT_SCRIPT } from './pageReports';
+import { REPORT_CSS, REPORT_LOGIC, REPORT_MARKS_SCRIPT, REPORT_SCRIPT } from './pageReports';
 import { RESEARCH_CSS, RESEARCH_LOGIC, RESEARCH_SCRIPT } from './pageResearch';
 import { ROADMAP_CSS, ROADMAP_LOGIC, ROADMAP_SCRIPT } from './pageRoadmap';
 import { RESEARCH_TEAM } from './researchTeam';
@@ -93,7 +93,7 @@ export const SCRIPT_PARTS: readonly string[] = [
   heading('the line "After the merge" on a card: what the after-merge check found (pageMergeChecks.ts)'),
   MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT,
   heading('the cards of the User issues page and of a tutorial video\'s questions (pageIssues.ts)'),
-  ISSUE_LOGIC, ISSUE_SCRIPT, REPORT_LOGIC, REPORT_SCRIPT,
+  ISSUE_LOGIC, ISSUE_SCRIPT, REPORT_LOGIC, REPORT_MARKS_SCRIPT, REPORT_SCRIPT,
   heading('the User issues page\'s timeline, and an issue\'s card over it (pageIssueLine.ts)'),
   IL_LOGIC, IL_SCRIPT,
   heading('the agents\' lanes on a user issue\'s card, with each step\'s tokens (pageFlow.ts)'),

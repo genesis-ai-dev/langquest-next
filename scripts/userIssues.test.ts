@@ -305,12 +305,27 @@ describe('user-issues.mjs', () => {
     expect(model.LESSON_MAX).toBe(LESSON_MAX);
     expect(model.PLAN_TEXT).toBe(PLAN_TEXT);
     expect(model.maskLogLine).toBe(maskLine);
-    // The table's check, as the newest migration that sets it: the nightly tests' failures joined on 2026-12-15.
-    const sql = read('supabase/migrations/20261215234500_nightly_kinds.sql');
+    // The table's check, as the newest migration that sets it: emails to the contact address joined on 2026-12-21.
+    const sql = read('supabase/migrations/20261221170000_report_marks.sql');
     // Postgres allows no repetition count over 255, so the table says the length on its own.
     expect(sql).toContain(`check (length(key) <= 300 and key ~ '^(${FAMILIES.join('|')}):[A-Za-z0-9 _.:()/#@-]+$')`);
     // A tag a record left out is a dash, which a key may hold; never a question mark.
     expect(read('supabase/migrations/20261103180000_user_issues.sql')).not.toMatch(/coalesce\([rn]\.t->>'\w+', '\?'\)/);
+  });
+});
+
+describe('an email to the contact address (migration 20261221170000_report_marks.sql)', () => {
+  it('is a kind of its own, and its issue says what it says, never who sent it', () => {
+    expect(KEY.test('email:12')).toBe(true);
+    const kind = { key: 'email:12', family: 'email', people: 1, peopleDay: 1, installs: 0, count: 1, orgs: 0, firstAt: '2026-12-21T16:00:00Z', lastAt: '2026-12-21T16:00:00Z',
+      platforms: {}, apps: [], installIds: [], stack: null, before: null, peopleAfterFix: null, server: null, feedback: null,
+      email: { id: 12, at: '2026-12-21T16:00:00Z', subject: 'The app crashes', body: 'It closes when I tap Record.\nMail me@example.org', cut: true, files: 1 } };
+    const facts = factsOf(kind);
+    expect(facts).toContain('**Sent to the contact address**');
+    expect(facts).toContain('subject “The app crashes”');
+    expect(facts).toContain('> It closes when I tap Record.');
+    expect(facts).toContain('With 1 attached file');
+    expect(facts).not.toContain('me@example.org');
   });
 });
 
