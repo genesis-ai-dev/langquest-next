@@ -312,7 +312,7 @@ export function OrgWork(props: Who & {
       <ReadOnlyContext.Provider value={readOnly}>
       <SyncStatusContext.Provider value={syncSources}>
       <SyncEffects orgId={props.orgId} orgPulled={org.pulled} refused={language.refused}
-        actorId={props.actorId} signedIn={props.serverSession} org={liveOrg.state} languageId={languageId} />
+        actorId={props.actorId} signedIn={props.serverSession} org={liveOrg.state} languageId={languageId} online={liveLanguage.online} />
       <PeopleContext.Provider value={people}>
       <HeaderExtraContext.Provider value={headerExtra}>
         <View style={{ flex: 1, flexDirection: 'row' }}>
