@@ -584,6 +584,17 @@ describe.each(impls)('%s nearby contract', (_name, make) => {
     await s.clearMeta('nothing-holds-this');
   });
 
+  it("metaKeysHeld gives one prefix's keys, exactly, and leaves out a key cleared to ''", async () => {
+    // Why: a resumed download takes a key it gives as a saved piece; a piece cleared to '' is not one (LAN-524).
+    const s = await make();
+    await s.commit({ meta: { 'snapchunks:o/p:7:0': 'text', 'snapchunks:o/p:7:1': '', 'snapchunks:o/p:7:2': 'text', 'snapchunks:o/p#incoming:7:0': 'text', 'SNAPCHUNKS:o/p:7:3': 'text', 'snapchunks_o/p:7:4': 'text' } });
+    expect((await s.metaKeysHeld('snapchunks:o/p:7:')).sort()).toEqual(['snapchunks:o/p:7:0', 'snapchunks:o/p:7:2']);
+    // Neither `_` nor `%` is a wildcard here.
+    expect(await s.metaKeysHeld('snapchunks%')).toEqual([]);
+    expect((await s.metaKeysHeld('snapchunks_')).sort()).toEqual(['snapchunks_o/p:7:4']);
+    expect(await s.metaKeysHeld('')).toEqual([]);
+  });
+
   it('commit with empty fields changes nothing', async () => {
     const s = await make();
     await s.commit({ receive: [nearby('n', '1')], batches: [batch('A', 1)] });

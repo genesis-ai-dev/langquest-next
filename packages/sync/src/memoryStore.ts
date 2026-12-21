@@ -350,6 +350,11 @@ export class MemoryStore implements EventStore {
     return this.metas.get(key);
   }
 
+  async metaKeysHeld(prefix: string): Promise<string[]> {
+    if (prefix === '') return [];
+    return [...this.metas].filter(([key, value]) => key.startsWith(prefix) && value !== '').map(([key]) => key);
+  }
+
   async setMeta(key: string, value: string): Promise<void> {
     await this.commit({ meta: { [key]: value } });
   }

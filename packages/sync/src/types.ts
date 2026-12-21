@@ -202,6 +202,12 @@ export interface EventStore {
   sweepKept(maxRows: number): Promise<number>;
   /** Small device-level key/value state: device id, persisted clocks. */
   meta(key: string): Promise<string | undefined>;
+  /**
+   * The keys that start with this, exactly and in this case, and hold a value that is not '': which rows are
+   * there, without handing their values over (a resumed download's saved pieces, LAN-524). An empty prefix
+   * gives none.
+   */
+  metaKeysHeld(prefix: string): Promise<string[]>;
   setMeta(key: string, value: string): Promise<void>;
   /** Removes every meta row whose key starts with this, exactly and in this case. An empty prefix removes nothing, since the device id lives here. */
   clearMeta(prefix: string): Promise<void>;

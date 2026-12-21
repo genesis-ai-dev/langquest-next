@@ -628,14 +628,19 @@ export class SyncClient<S = LanguageState> {
       }
     } catch { /* refetch */ }
     // Pieces already here from a download a dropped link cut short. A language
-    // kept on disk only notes which; the text is read again one piece at a time.
+    // kept on disk only notes which, from their keys, and reads the text once after the last piece comes: reading
+    // every saved piece's text first held up each resume of a large language by up to 38 MB of reads (LAN-524).
     // Pieces are reused only for the same snapshot: a quiet language keeps its seq across an app update, and
     // another reducer's pieces joined to these would parse as garbage or as the wrong state (invariant 10).
     const saved = new Map<number, string>();
     if (index.seq === meta.serverSeq && index.version === this.m.version) {
-      for (let i = 0; i < index.chunks; i++) {
-        const text = await this.opts.store.meta(this.pieces.chunkPieceKey(index.seq, i));
-        if (text) saved.set(i, this.kept ? '' : text);
+      if (this.kept) {
+        for (const i of await this.pieces.heldPieces(index.seq, index.chunks)) saved.set(i, '');
+      } else {
+        for (let i = 0; i < index.chunks; i++) {
+          const text = await this.opts.store.meta(this.pieces.chunkPieceKey(index.seq, i));
+          if (text) saved.set(i, text);
+        }
       }
     } else {
       // A download begun before is of a snapshot the server has moved past: what came of it goes, and is said once.
