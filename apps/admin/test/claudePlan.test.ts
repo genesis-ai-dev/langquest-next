@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { claudePlanSection } from '../src/sources/claudePlan';
+import { claudePlanSection, parsePlan } from '../src/sources/claudePlan';
 
 // The Claude plan monitor on the Overview reads the newest finished run of
 // claude-plan.yml. GitHub's `status=completed` filter can leave out a finished
@@ -28,5 +28,12 @@ describe('the Claude plan monitor', () => {
     const d = s.data as { run: { url: string } | null; week: { used: number } | null };
     expect(d.run?.url).toBe('https://github.com/o/r/actions/runs/20');
     expect(d.week?.used).toBe(42);
+  });
+
+  it('passes on what Claude Code said of the plan, one of its own words only', () => {
+    const full = JSON.stringify({ week: { used: 1, resetsAt: '2026-12-23T00:00:00Z' }, fiveHour: null, status: 'rejected', readAt: '2026-12-21T09:00:05Z' });
+    expect(parsePlan('Claude plan', full)).toMatchObject({ week: { used: 1 }, status: 'rejected' });
+    expect(parsePlan('Claude plan', full.replace('rejected', 'Not <a word>'))?.status).toBeNull();
+    expect(parsePlan('Claude plan', 'No reading: Claude Code stopped (exit 1): no error given')).toMatchObject({ week: null, status: null });
   });
 });

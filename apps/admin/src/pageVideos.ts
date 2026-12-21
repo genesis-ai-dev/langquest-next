@@ -200,7 +200,7 @@ function videosHtml(d) { return '<div id="video-part">' + videoPart(d) + '</div>
 /** A tab's cards in order, with the short card each card answered on this tab left in its place. */
 function tabCards(cards, tab) {
   const gone = new Map([...GONE].filter((x) => x[1].tab === tab));
-  return withGone(cards, gone, cardId).map((x) => x.gone ? goneCard(x.gone) : adminCard(x.card)).join('');
+  return withGone(cards, gone, cardId).map((x) => x.gone ? goneCard(x.gone) : adminCard(x.card, { fold: true })).join('');
 }
 /** The cards with the messages sent from this page that the server does not hold yet (pageSends.ts cardWithSend). */
 const withSends = (d) => ({ ...d, admin: d.admin.map((a) => cardWithSend(a, SENDS.get('video:' + cardId(a)))) });
@@ -313,7 +313,7 @@ function videoRows() {
       (v.film ? '<div class="vfilm"><span>Filmed ' + when(v.film.madeAt) + '</span>' + (v.film.causes || []).map(cause).join('') + '</div>' : '') + '</div></div>' +
       '<div class="tlw"><div class="tl">' + cells.map((c, i) => '<span' + (days[i].getUTCDay() === 0 ? ' class="wk"' : '') + '>' + c.map(mark).join('') + '</span>').join('') + '</div></div></div>' +
       '<div class="vdet" id="vdet-' + r + '" hidden></div>' +
-      (cards.length ? '<div class="vcards icards" id="vcards-' + r + '"' + (open ? '' : ' hidden') + ' data-key="' + esc(v.tutorial + '/' + v.language) + '" data-card="' + esc('video:' + v.tutorial + '/' + v.language) + '">' + cards.map(adminCard).join('') + '</div>' : '');
+      (cards.length ? '<div class="vcards icards" id="vcards-' + r + '"' + (open ? '' : ' hidden') + ' data-key="' + esc(v.tutorial + '/' + v.language) + '" data-card="' + esc('video:' + v.tutorial + '/' + v.language) + '">' + cards.map((a) => adminCard(a)).join('') + '</div>' : '');
   });
   return h;
 }
@@ -336,7 +336,7 @@ function squareCards(x) {
     ? (states.length ? 'This square is the video ' + name + '. No card is about this video alone.' : 'This square is the video ' + name + '. Nothing waits on a person or on Claude.')
     : 'This square is the video ' + name + '. ' + (cards.length === 1 ? 'The card about this video is below. It is also on the Tutorial videos page.' : 'The ' + num(cards.length) + ' cards about this video are below. They are also on the Tutorial videos page.');
   return '<div class="vsqcards"><p class="setup">' + esc(said) + '</p><p class="tools">' + watchOnYouTube(x.video.tutorial, x.video.language) + '</p>' + (states.length ? '<p class="vstates">' + states.map((st) => '<span class="tag ' + esc(st.level) + '">' + esc(st.text) + '</span>').join('') + '</p>' : '') +
-    (cards.length ? '<div class="icards">' + cards.map(adminCard).join('') + '</div>' : '') + '</div>';
+    (cards.length ? '<div class="icards">' + cards.map((a) => adminCard(a)).join('') + '</div>' : '') + '</div>';
 }
 /** A card's "Square N in the row" button: the grid scrolls into view and that square is marked. */
 function showSquare(language, i) {
