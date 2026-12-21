@@ -29,3 +29,19 @@ and the folder stays off unless the person turns it on, as everywhere.
 
 Reverse if: the update after each session drains a phone's battery or wears
 cards.
+
+Amended (2026-12-21, Carl Sauder): the kept folder is a copy on the memory
+card inside the phone, and says so. As "Update the backup automatically"
+beside Save a backup it read as the better of the two, but a card that stays
+in the phone goes with the phone: it guards against a phone that breaks or is
+reset, not one that is lost or taken, which is what backups are for first. So
+the button is "Keep a copy on this phone's memory card", a line under each
+button says what it is for, and while the copy is on the fold says when the
+person last saved a backup themselves, a date the phone now keeps apart from
+the folder's. It is a line in the fold, not a reminder (answer 5 stands). A
+stick is no longer offered here: it updates only while it fills the charging
+port. A folder on the phone itself or in a cloud app is refused by its
+address. Considered: offering it only on phones with a card slot. Android
+tells an app which cards and sticks are in now, not whether there is a slot,
+nor which of the two one is, and asking needs a native module and a store
+build; the words do it for now.

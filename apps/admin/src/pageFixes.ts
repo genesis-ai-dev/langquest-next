@@ -300,6 +300,8 @@ function fixHtml(a, compact) {
   // "Could not read" is about the page's own call; "user issues open" counts Linear issues itself.
   if (!a || !a.key || unreadLine(a) || a.key === 'user-issues-open' || a.key === 'user-issues-waiting') return '';
   const f = fixOf(a);
+  // A line a person acts on has no issue and no fix: its heading (You decide) and its card say so.
+  if (f.state === 'person') return '';
   // A line with several issues lists each issue's own fix under its first row (not when compact).
   const each = f.each && !compact
     ? '<span class="each">' + f.each.map((e) => '<span>' + icon(e.state) + linearChip(e) + '<span>' + fixSays(e, true) + '</span></span>').join('') + '</span>'
@@ -312,7 +314,7 @@ function fixHtml(a, compact) {
 function fixSays(f, compact) {
   const says = {
     none: () => compact ? 'No Linear issue yet' : 'No Linear issue yet. The watch for user issues files one.',
-    person: () => 'You act on this in the page',
+    person: () => '',
     noise: () => 'Claude found nothing to fix',
     issue: () => f.each ? 'No fix yet for its ' + f.each.length + ' issues' : 'No fix yet',
     part: () => f.fixed + ' of ' + f.each.length + ' issues ' + (f.fixed === 1 ? 'has' : 'have') + ' a fix',

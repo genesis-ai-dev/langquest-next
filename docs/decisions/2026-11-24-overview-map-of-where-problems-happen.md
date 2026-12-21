@@ -33,3 +33,9 @@ Decided:
 
 Reverse if: the team stops opening the map, or a new part is hard to place in
 the bands (then the layout needs another look, not a box squeezed in).
+
+Amended (2026-12-21, Carl Sauder): the map is its own page, Map,
+in the menu, not a block of the Overview: the Overview keeps only what says
+what to act on. The App Store and Google Play boxes open Releases, which now
+holds what the stores say, and what people sent belongs to the User reports
+box (`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`).
