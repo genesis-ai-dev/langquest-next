@@ -8690,15 +8690,24 @@
   "backup": {
     "title": "Backup",
     "help": "A copy of the work on this phone that has not reached the server, sealed with your password. Keep it on a card or a stick, away from the phone.",
-    "intro": "If this phone is lost or taken before your work reaches the server, a backup brings it back. It holds only what the server does not have yet, sealed with your password. Keep it on a memory card or a USB stick, apart from the phone.",
+    "intro": "A backup brings back work that has not reached the server yet. It is sealed with your password.",
     "save": "Save a backup",
+    "saveFor": "For a phone that is lost, stolen or broken. Save it to a memory card or USB stick, then keep that away from the phone.",
     "saveHelp": "Choose a folder on a memory card or USB stick, and the phone writes a backup file there.",
+    "where": "Next, the phone asks where to put it. Tap the three lines at the top, choose the memory card or USB stick, then make a new folder there.",
     "restore": "Restore from a backup",
     "restoreHelp": "Bring back the work in a backup you saved, on this phone or a new one. It needs no internet.",
-    "folder": "Update the backup automatically",
     "folderHand": "Keep one backup up to date",
-    "folderSub": "The phone updates it after each session of work",
     "folderSubHand": "Update it here when the stick is plugged in. No password.",
+    "card": {
+      "label": "Keep a copy on this phone's memory card",
+      "sub": "The copy updates by itself each time you do new work. It goes on a small memory card that you add to the phone, plugged in beside the SIM card on many phones. It is not a card or stick you plug in where the charger goes. It helps if the phone breaks or is reset, but not if the phone is lost or taken.",
+      "onSub": "It updates by itself each time you do new work, while the card is in the phone.",
+      "goesSaved": "If the phone is lost or taken, this copy goes with it. Last backup you saved yourself: {{ago}}.",
+      "goesNever": "If the phone is lost or taken, this copy goes with it. Save a backup too, and keep it away from the phone.",
+      "where": "Next, the phone asks where to put it. Tap the three lines at the top, choose SD card, then make a new folder there.",
+      "notCard": "That folder is not on a memory card. Tap the three lines at the top and choose SD card. If it is not there, use Save a backup instead."
+    },
     "update": "Update the backup",
     "updateHelp": "Choose the backup's folder on the stick. Only what is new is written, and no password is asked.",
     "doneHelp": "Closes this and goes back to Sync and offline.",
@@ -8707,6 +8716,8 @@
       "saved": "Last saved {{ago}}",
       "folder": "Kept in a folder · updated {{ago}}",
       "folderGone": "The backup folder is missing or full. Put the card or stick back, or free some space.",
+      "card": "On the memory card · updated {{ago}}",
+      "cardGone": "The memory card is out or full",
       "nothing": "The server has all your work"
     },
     "now": {
@@ -8753,7 +8764,9 @@
       "done": "Saved",
       "doneLine": "It holds {{holds}}.",
       "parts_one": "It is one file.",
-      "parts_other": "It is {{count, number}} files. Keep them together."
+      "parts_other": "It is {{count, number}} files. Keep them together.",
+      "apart": "Take the card or stick out and keep it away from the phone.",
+      "onPhone": "This backup is on the phone itself, so it is lost if the phone is. Save another to a memory card or USB stick."
     },
     "restoring": {
       "pick": "Choose the backup",
@@ -8771,8 +8784,9 @@
       "done": "Restored"
     },
     "parts": {
-      "missing": "Parts still missing: {{parts}}. Restore them when you have them.",
-      "more": "This backup may have more parts. Restore them when you have them."
+      "missing": "Files still missing: {{files}}. Restore them when you have them.",
+      "first": "the first file, with no part number in its name",
+      "more": "This backup may have more files. Restore them when you have them."
     },
     "restored": {
       "own_one": "{{count, number}} of your changes will go to the server when you are next online.",
@@ -8789,8 +8803,7 @@
       "waiting_other": "{{count, number}} teammates' changes can go only from their own phones or backups.",
       "refused_one": "{{count, number}} change did not pass its checks and was left out.",
       "refused_other": "{{count, number}} changes did not pass their checks and were left out.",
-      "damaged_one": "{{count, number}} piece of the backup is damaged and was left out.",
-      "damaged_other": "{{count, number}} pieces of the backup are damaged and were left out.",
+      "damaged": "Damaged and left out: {{what}}.",
       "notHere_one": "Download {{count, number}} more language to see all of it.",
       "notHere_other": "Download {{count, number}} more languages to see all of it."
     },

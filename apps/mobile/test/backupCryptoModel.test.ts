@@ -19,7 +19,7 @@ const nobleAes: BackupAes = {
     try { return gcm(key, nonce, aad).decrypt(sealed); } catch { return null; }
   }
 };
-const phone = backupCryptoOf((n) => new Uint8Array(randomBytes(n)), nobleAes);
+const phone = backupCryptoOf((n) => new Uint8Array(randomBytes(n)), nobleAes, async () => undefined);
 const node = nodeBackupCrypto();
 
 describe('a phone\'s backup crypto', () => {

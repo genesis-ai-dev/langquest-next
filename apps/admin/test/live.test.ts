@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
 import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
 import { LIVE_LOGIC } from '../src/pageLive';
-import { REPORT_LOGIC, REPORT_SCRIPT } from '../src/pageReports';
+import { REPORT_LOGIC, REPORT_MARKS_SCRIPT, REPORT_SCRIPT } from '../src/pageReports';
 import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
 import { readFileSync } from 'node:fs';
 import { pickRun, planOf, runAsk, runStages, stageOf, WORK_STEPS } from '../src/sources/claudeRun';
@@ -179,6 +179,7 @@ const draw = new Function(`
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
   ${REPORT_LOGIC}
+  ${REPORT_MARKS_SCRIPT}
   ${REPORT_SCRIPT}
   return { userReportsHtml, data: (d) => { udata = d; }, SENDS };
 `)() as { userReportsHtml: (d: Row) => string; data: (d: Row | null) => void; SENDS: Map<string, Row> };

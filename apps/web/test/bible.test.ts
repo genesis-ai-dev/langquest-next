@@ -412,15 +412,20 @@ describe('the Bible routes', () => {
     const cache = new MemoryCache();
     const first = setup({ cache });
     await first.call('/api/bible/text/ENGESVO_ET/GEN/1');
+    await first.call('/api/bible/audio/ENGESVO1DA/GEN/1');
     await first.call('/api/bible/audio/ENGESVN1DA/MAT/1');
     await first.call('/api/bible/timestamps/ENGBERO1DA/GEN/1');
     const keys = [...cache.store.keys()];
+    const kept = (end: string) => cache.store.get(keys.find((k) => k.endsWith(end))!)!;
     expect(keys.every((k) => !k.includes('good') && !k.includes(KEY))).toBe(true);
-    expect(cache.store.get(keys.find((k) => k.endsWith('/text/ENGESVO_ET/GEN/1'))!)!.maxAge).toBe(86_400);
-    const audio = cache.store.get(keys.find((k) => k.endsWith('/audio/ENGESVN1DA/MAT/1'))!)!.maxAge;
+    expect(kept('/text/ENGESVO_ET/GEN/1').maxAge).toBe(86_400);
+    const audio = kept('/audio/ENGESVO1DA/GEN/1').maxAge;
     expect(audio).toBeGreaterThan(3600);
     expect(audio).toBeLessThanOrEqual(3 * 3600);
-    expect(JSON.parse(cache.store.get(keys.find((k) => k.endsWith('/offline/ENGESVN1DA'))!)!.body)).toBe(false);
+    expect(kept('/offline/ENGESVO1DA')).toEqual({ body: 'true', maxAge: 86_400 });
+    // A refusal, and the streaming link it gives, are kept an hour: Bible Brain's refusals can pass (LAN-558).
+    expect(kept('/audio/ENGESVN1DA/MAT/1').maxAge).toBe(3600);
+    expect(kept('/offline/ENGESVN1DA')).toEqual({ body: 'false', maxAge: 3600 });
 
     const second = setup({ cache });
     await second.call('/api/bible/text/ENGESVO_ET/GEN/1', 'good');
@@ -452,6 +457,57 @@ describe('the Bible routes', () => {
     await call('/api/bible/sizes/audio/ENGWEBN2DA/MAT');
     expect(up.calls).toEqual(['/download/ENGWEBN2DA/MAT']);
     expect((await call('/api/bible/sizes/audio/ENGESVO1DA/FRT')).status).toBe(404);
+  });
+
+  // LAN-558: Bible Brain once refused one machine every /download for half an hour (LAN-517). The Worker took that
+  // passing refusal as "this Bible may not be kept" and believed it a day: each phone that asked in that day was told
+  // to delete its saved chapters and keep none. A refusal is now asked again after an hour.
+  it('asks again an hour after Bible Brain refuses /download, so a passing refusal does not stop phones keeping a Bible for a day (LAN-558)', async () => {
+    const up = bibleBrain();
+    let clock = NOW;
+    // A cache that forgets each answer when its max-age passes, as the Workers Cache API does.
+    const store = new Map<string, { body: string; until: number }>();
+    const cache: ResponseCache = {
+      async match(req) {
+        const hit = store.get(req.url);
+        return hit && hit.until > clock ? new Response(hit.body) : undefined;
+      },
+      async put(req, res) {
+        const maxAge = Number(/max-age=(\d+)/.exec(res.headers.get('cache-control') ?? '')?.[1]);
+        store.set(req.url, { body: await res.text(), until: clock + maxAge * 1000 });
+      }
+    };
+    // Bible Brain refuses every /download for 31 minutes, the ones it allows too, then answers as before.
+    const refusedUntil = NOW + 31 * 60_000;
+    const fetch: NonNullable<BibleDeps['fetch']> = async (url, init) =>
+      clock < refusedUntil && new URL(url).pathname.startsWith('/api/download/') ? new Response('{}', { status: 403 }) : up.fetch(url, init);
+    const deps: ApiDeps = { profileOf: async () => 'p1', orgsOf: async () => [], reports: async () => null, bible: { key: KEY, fetch, cache, now: () => clock } };
+    const call = async (path: string) => {
+      const res = await handleApi(new Request(`https://next.langquest.org${path}`, { headers: { authorization: 'Bearer good' } }), deps);
+      const text = await res.text();
+      seen.push(text);
+      return { status: res.status, body: JSON.parse(text) };
+    };
+
+    // During the refusal: an admin opens the ESV, and a phone checks, as each session does, whether it may keep the
+    // Old Testament audio it saved. Both are told no: the Worker cannot know yet that the refusal will pass.
+    expect((await call('/api/bible/bibles/ENGESV')).body.bible.offline).toEqual({ text: false, audio: false });
+    expect((await call('/api/bible/audio/ENGESVO1DA/GEN/1')).body.offline).toBe(false);
+    expect((await call('/api/bible/sizes/audio/ENGESVO1DA/GEN')).status).toBe(403);
+    // Within the hour the refusal is believed: no new call to /download.
+    clock = NOW + 40 * 60_000;
+    const before = up.calls.length;
+    expect((await call('/api/bible/sizes/audio/ENGESVO1DA/GEN')).status).toBe(403);
+    expect(up.calls.slice(before).filter((c) => c.startsWith('/download/'))).toEqual([]);
+
+    // Two hours later Bible Brain allows it again, and the phone and the admin are told so.
+    clock = NOW + 2 * 3600_000;
+    const audio = (await call('/api/bible/audio/ENGESVO1DA/GEN/1')).body;
+    expect(audio.offline).toBe(true);
+    expect((await call('/api/bible/sizes/audio/ENGESVO1DA/GEN')).status).toBe(200);
+    // The ESV's text may be kept again; its New Testament audio Bible Brain truly refuses, so it still may not.
+    expect((await call('/api/bible/bibles/ENGESV')).body.bible.offline).toEqual({ text: true, audio: false });
+    expect((await call('/api/bible/audio/ENGESVN1DA/MAT/1')).body.offline).toBe(false);
   });
 
   it("measures a book's first chapter of text as a phone keeps it, for the list to say about how large its chapters are", async () => {

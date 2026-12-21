@@ -165,7 +165,8 @@ Backups (2026-12-18, `docs/backups.md`) bring an iPhone one more use of the
 same kind: a backup file the person saves is sealed with AES-256-GCM
 (expo-crypto, on Apple's CryptoKit), its key wrapped with X25519MLKEM768 for
 our server and with scrypt over the person's password (`@noble/curves`,
-`@noble/post-quantum`, `@noble/hashes`). These are published standard
+`@noble/post-quantum`, `@noble/hashes`, scrypt's mixing in the app's own code
+since 2026-12-21). These are published standard
 algorithms protecting the team's own data, as Share nearby's are, so the
 export compliance answer the developer chooses covers them too; **check it
 when the first iPhone build with backups goes to review**. The file goes only

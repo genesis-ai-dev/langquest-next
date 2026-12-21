@@ -8320,15 +8320,24 @@
   "backup": {
     "title": "Cadangan",
     "help": "Salinan pekerjaan di ponsel ini yang belum sampai ke server, dikunci dengan kata sandi Anda. Simpan di kartu memori atau flashdisk, jauh dari ponsel.",
-    "intro": "Jika ponsel ini hilang atau diambil sebelum pekerjaan Anda sampai ke server, cadangan akan mengembalikannya. Isinya hanya yang belum dimiliki server, dikunci dengan kata sandi Anda. Simpan di kartu memori atau flashdisk, terpisah dari ponsel.",
+    "intro": "Cadangan mengembalikan pekerjaan yang belum sampai ke server. Cadangan dikunci dengan kata sandi Anda.",
     "save": "Simpan cadangan",
+    "saveFor": "Untuk ponsel yang hilang, dicuri, atau rusak. Simpan di kartu memori atau flashdisk, lalu jauhkan dari ponsel.",
     "saveHelp": "Pilih folder di kartu memori atau flashdisk, lalu ponsel menulis file cadangan di sana.",
+    "where": "Setelah ini, ponsel bertanya di mana menyimpannya. Ketuk tiga garis di bagian atas, pilih kartu memori atau flashdisk, lalu buat folder baru di sana.",
     "restore": "Pulihkan dari cadangan",
     "restoreHelp": "Mengembalikan pekerjaan dari cadangan yang Anda simpan, di ponsel ini atau ponsel baru. Tidak perlu internet.",
-    "folder": "Perbarui cadangan otomatis",
     "folderHand": "Jaga satu cadangan tetap terbaru",
-    "folderSub": "Ponsel memperbaruinya setelah setiap sesi kerja",
     "folderSubHand": "Perbarui di sini saat flashdisk terpasang. Tidak perlu kata sandi.",
+    "card": {
+      "label": "Simpan salinan di kartu memori ponsel ini",
+      "sub": "Salinan ini diperbarui otomatis setiap kali Anda menambah pekerjaan baru. Tempatnya di kartu memori kecil yang Anda tambahkan sendiri ke ponsel, di banyak ponsel dipasang di samping kartu SIM. Bukan kartu atau flashdisk yang dicolokkan di lubang untuk mengecas. Salinan ini berguna jika ponsel rusak atau di-reset, tetapi tidak berguna jika ponsel hilang atau diambil.",
+      "onSub": "Diperbarui otomatis setiap kali Anda menambah pekerjaan baru, selama kartu ada di ponsel.",
+      "goesSaved": "Jika ponsel hilang atau diambil, salinan ini ikut hilang. Cadangan terakhir yang Anda simpan sendiri: {{ago}}.",
+      "goesNever": "Jika ponsel hilang atau diambil, salinan ini ikut hilang. Simpan juga cadangan, dan jauhkan dari ponsel.",
+      "where": "Setelah ini, ponsel bertanya di mana menyimpannya. Ketuk tiga garis di bagian atas, pilih Kartu SD, lalu buat folder baru di sana.",
+      "notCard": "Folder itu tidak ada di kartu memori. Ketuk tiga garis di bagian atas dan pilih Kartu SD. Jika tidak ada, gunakan Simpan cadangan."
+    },
     "update": "Perbarui cadangan",
     "updateHelp": "Pilih folder cadangan di flashdisk. Hanya yang baru yang ditulis, dan kata sandi tidak diminta.",
     "doneHelp": "Menutup ini dan kembali ke Sinkronisasi dan offline.",
@@ -8337,6 +8346,8 @@
       "saved": "Terakhir disimpan: {{ago}}",
       "folder": "Di folder · diperbarui: {{ago}}",
       "folderGone": "Folder cadangan hilang atau penuh. Pasang lagi kartu atau flashdisk, atau kosongkan sebagian ruang.",
+      "card": "Di kartu memori · diperbarui: {{ago}}",
+      "cardGone": "Kartu memori dilepas atau penuh",
       "nothing": "Server sudah punya semua pekerjaan Anda"
     },
     "now": {
@@ -8379,7 +8390,9 @@
       "keep": "Biarkan LangQuest tetap terbuka sampai selesai.",
       "done": "Tersimpan",
       "doneLine": "Isinya {{holds}}.",
-      "parts_other": "Terdiri dari {{count, number}} file. Simpan semuanya bersama-sama."
+      "parts_other": "Terdiri dari {{count, number}} file. Simpan semuanya bersama-sama.",
+      "apart": "Lepaskan kartu atau flashdisk, lalu simpan jauh dari ponsel.",
+      "onPhone": "Cadangan ini ada di ponsel itu sendiri, jadi ikut hilang jika ponsel hilang. Simpan satu lagi di kartu memori atau flashdisk."
     },
     "restoring": {
       "pick": "Pilih cadangan",
@@ -8397,8 +8410,9 @@
       "done": "Dipulihkan"
     },
     "parts": {
-      "missing": "Bagian yang masih kurang: {{parts}}. Pulihkan bagian itu jika sudah ada.",
-      "more": "Cadangan ini mungkin punya bagian lain. Pulihkan bagian itu jika sudah ada."
+      "missing": "File yang masih kurang: {{files}}. Pulihkan file itu jika sudah ada.",
+      "first": "file pertama, yang namanya tanpa nomor bagian",
+      "more": "Cadangan ini mungkin punya file lain. Pulihkan file itu jika sudah ada."
     },
     "restored": {
       "own_other": "{{count, number}} perubahan Anda akan dikirim ke server saat Anda online berikutnya.",
@@ -8408,7 +8422,7 @@
       "rejected_other": "{{count, number}} perubahan yang pernah ditolak server ditampilkan lagi.",
       "waiting_other": "{{count, number}} perubahan rekan tim hanya bisa dikirim dari ponsel atau cadangan milik mereka sendiri.",
       "refused_other": "{{count, number}} perubahan tidak lolos pemeriksaan dan tidak dimasukkan.",
-      "damaged_other": "{{count, number}} potongan cadangan rusak dan tidak dimasukkan.",
+      "damaged": "Rusak dan tidak dimasukkan: {{what}}.",
       "notHere_other": "Unduh {{count, number}} bahasa lagi untuk melihat semuanya."
     },
     "outcome": {
