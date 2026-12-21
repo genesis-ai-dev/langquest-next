@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { KeyWordDoc } from '@langquest-next/core';
-import { wordFilesByChapter, wordFilesFor } from '../src/keyTerms/wordFilesModel';
+import { mediaForTeam, wordFilesByChapter, wordFilesFor } from '../src/keyTerms/wordFilesModel';
 
 // The key-word recordings a kept passage takes along (docs/offline-content-plan.md section 8).
 
@@ -62,5 +62,30 @@ describe('a list\'s pictures by chapter (docs/decisions/2026-12-18-a-key-word-sh
     const all = new Set([...index.values()].flat().map((f) => f.hash));
     expect(all).toEqual(new Set([H('2'), H('3'), H('5')]));
     expect(wordFilesFor(index, 'MRK', [12]).map((f) => f.hash)).toEqual([H('5')]);
+  });
+});
+
+// Caleb, 2026-12-21: a picture may be in a language (a map's names); a team sees, and its phones keep, only those in
+// its languages, and every picture in none.
+describe('a list word\'s pictures for a team\'s languages', () => {
+  const media = [
+    { kind: 'picture' as const, title: 'A jar', hash: H('1') },
+    { kind: 'picture' as const, title: 'Map (English)', hash: H('2'), language: 'eng' },
+    { kind: 'picture' as const, title: 'Map (French)', hash: H('3'), language: 'fra' },
+    { kind: 'picture' as const, title: 'Map (Swahili)', hash: H('4'), language: 'swa' }
+  ];
+
+  it('keeps the pictures in no language and in the team\'s languages, by any code a reader takes for one', () => {
+    expect(mediaForTeam(media, ['fra']).map((m) => m.title)).toEqual(['A jar', 'Map (French)']);
+    expect(mediaForTeam(media, ['swh', 'eng']).map((m) => m.title)).toEqual(['A jar', 'Map (English)', 'Map (Swahili)']);
+    expect(mediaForTeam(media, []).map((m) => m.title)).toEqual(['A jar']);
+    expect(mediaForTeam(media).length).toBe(4);
+    expect(mediaForTeam(undefined, ['fra'])).toEqual([]);
+  });
+
+  it('keeps on a phone only the pictures the team sees', () => {
+    const map: KeyWordDoc = { id: 'map', term: 'Galilee', gloss: '', links: [{ ref: 'MRK 1:9' }], media };
+    expect(wordFilesFor(wordFilesByChapter([map], ['fra']), 'MRK', [1]).map((f) => f.hash)).toEqual([H('1'), H('3')]);
+    expect(wordFilesFor(wordFilesByChapter([map]), 'MRK', [1]).length).toBe(4);
   });
 });

@@ -96,6 +96,7 @@ describe('documents', () => {
       format: 'material@1', kind: 'key_terms', title: 'Words with pictures', language: 'eng', source: 'UBS Images', versification: H('e'),
       terms: [{ id: 'jar', term: 'alabaster jar', gloss: 'a jar of soft white stone', links: [{ ref: 'MRK 14:3' }], media: [
         { kind: 'picture', title: 'An alabaster jar', hash: H('1'), lowHash: H('2'), format: 'jpg', credit: '© H. Zell, CC BY-SA 3.0' },
+        { kind: 'picture', title: 'A map with French names', hash: H('5'), language: 'fra' },
         { kind: 'picture', title: 'By address', url: 'https://example.org/jar.jpg' },
         { kind: 'video', title: 'A film', lowHash: H('3'), poster: H('4'), seconds: 40 },
         { kind: 'video', title: 'A film by address', url: 'https://example.org/jar.mp4', poster: 'https://example.org/still.jpg' }
@@ -108,7 +109,7 @@ describe('documents', () => {
     for (const bad of [
       {}, [{ title: 'No kind', hash: H('1') }], [{ kind: 'map', title: 'M', hash: H('1') }], [{ kind: 'picture', title: '', hash: H('1') }],
       [{ kind: 'picture', title: 'No file' }], [{ kind: 'picture', title: 'P', hash: 'not a hash' }], [{ kind: 'video', title: 'V', lowHash: H('3'), poster: 'http://x/a.jpg' }],
-      [{ kind: 'picture', title: 'P', hash: H('1'), credit: 3 }]
+      [{ kind: 'picture', title: 'P', hash: H('1'), credit: 3 }], [{ kind: 'picture', title: 'P', hash: H('1'), language: 'French' }]
     ]) expect(validateDoc(withMedia(bad)), JSON.stringify(bad)).toMatch(/pictures and videos/);
   });
 

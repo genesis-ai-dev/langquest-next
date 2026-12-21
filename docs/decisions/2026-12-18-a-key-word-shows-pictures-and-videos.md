@@ -33,8 +33,21 @@ What was chosen:
 - **Every team that has the list has them.** The server already serves an
   organization every file a `material@1` document it has names
   (`_library_files_named` reads each `hash`, `lowHash` and `poster`), so no
-  migration. A word shows them on the list word's page, on the team's own
+  migration. A word shows them in the list word's sheet and on its page, on the team's own
   word made from it, and in the word's sheet over the recorder.
+- **A picture may be in a language** (Caleb, 2026-12-21: "maps for
+  instance might be language specific"). A picture or video with words in
+  it names their language (`language`, ISO 639-3 or a glottocode, as a
+  document's `language`, decision 84). A team sees, and its phones keep, only
+  those in one of the team's languages (decision 130: the main one and any
+  others it added) and every one in no language. Let's say a list has a map
+  with English names, a map with French names and a photo of a jar: a team
+  that reads French sees the French map and the jar. The download sizes a
+  phone shows still count every picture of a list's words, in any language.
+- **The organization that publishes the list decides who sees them.**
+  LangQuest's lists go to every organization that follows them. An
+  organization's own copy of a list stays in that organization unless it
+  shares it; a copy no longer gets the publisher's new versions.
 - **A built-in field, Pictures and videos** (`picture`, after Definition),
   so admins turn the part off as any field (Reference material → Key word
   fields). A picture shows whole, a tap opening it to zoom; a video plays

@@ -334,6 +334,11 @@ export interface KeyWordMedia extends StudyFilmFile {
   title: string;
   /** Its own credit and licence ("© H. Zell, CC BY-SA 3.0, via Wikimedia Commons"); the list's `source` covers one with none. */
   credit?: string;
+  /**
+   * The language its words are in, when it has words (a map's names): ISO 639-3 or a glottocode, as a document's
+   * `language` (decision 84). A team sees it only when it reads that language; one with none, every team.
+   */
+  language?: string;
 }
 
 /** Callout kinds a guide's text may use (`> [!kind] text`); FIA writes `action` ("Stop here"). */
@@ -703,6 +708,7 @@ const keyWordMediaOk = (list: unknown): boolean => Array.isArray(list) && list.e
   && (m['kind'] === 'picture' || m['kind'] === 'video') && str(m['title'])
   && (mediaOk(m) || (isHash(m['lowHash']) && m['hash'] === undefined && m['url'] === undefined))
   && (m['credit'] === undefined || typeof m['credit'] === 'string')
+  && (m['language'] === undefined || (typeof m['language'] === 'string' && /^[a-z0-9]{3,8}$/.test(m['language'])))
   && (m['poster'] === undefined || isHash(m['poster']) || (typeof m['poster'] === 'string' && /^https:\/\/\S+$/.test(m['poster']))));
 const linksOk = (links: unknown) => Array.isArray(links) &&
   links.every((l) => isObj(l) && ((str(l['ref']) && parseRef(l['ref'] as string) !== null) || (str(l['template']) && str(l['node']))));

@@ -1,4 +1,5 @@
-import { mediaFileOf, parseRef, type KeyWordDoc } from '@langquest-next/core';
+import { mediaFileOf, parseRef, type KeyWordDoc, type KeyWordMedia } from '@langquest-next/core';
+import { sameLanguage } from '../reference/languageCodesModel';
 
 /**
  * The recordings and pictures of a key-word list's words that a kept passage takes along (docs/offline-content-plan.md
@@ -18,8 +19,17 @@ const WHOLE = '*';
 /** Chapters one link may span: no book has more, and a link that says more is not read chapter by chapter. */
 const CHAPTERS_MOST = 150;
 
+/**
+ * A list word's pictures and videos a team sees: those in no language (a photo of a jar), and those in one of the
+ * team's languages (a map with French names, for a team that reads French), as material is (decision 84). No
+ * languages given: all of them.
+ */
+export function mediaForTeam(media: readonly KeyWordMedia[] | undefined, languages?: readonly string[]): KeyWordMedia[] {
+  return (media ?? []).filter((m) => !languages || !m.language || languages.some((l) => sameLanguage(l, m.language)));
+}
+
 /** A list's recordings and pictures by the chapters its words are linked to: "LUK 3", and "LUK *" for a word linked to a whole book. */
-export function wordFilesByChapter(words: readonly KeyWordDoc[]): Map<string, WordFile[]> {
+export function wordFilesByChapter(words: readonly KeyWordDoc[], languages?: readonly string[]): Map<string, WordFile[]> {
   const out = new Map<string, WordFile[]>();
   const add = (key: string, file: WordFile) => {
     const at = out.get(key);
@@ -30,7 +40,7 @@ export function wordFilesByChapter(words: readonly KeyWordDoc[]): Map<string, Wo
     const files: WordFile[] = [];
     const stored = mediaFileOf(w.audio, 'audio', false);
     if (stored) files.push({ hash: stored.hash, format: stored.format, ...(w.audio?.url ? { url: w.audio.url } : {}) });
-    for (const m of w.media ?? []) {
+    for (const m of mediaForTeam(w.media, languages)) {
       if (m.kind !== 'picture') continue;
       const picture = mediaFileOf(m, 'image', true);
       // Its address is the whole picture's: beside the smaller copy it would fetch another file.

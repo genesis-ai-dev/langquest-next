@@ -165,7 +165,7 @@ export function KeyTermDetailPage({ ctx }: { ctx: Ctx }) {
         <Text style={[txt.xsStrong, { color: C.primary }]}>{scopeTitles.length ? t('config.keyTerm.appearsIn', { places: listOf(scopeTitles) }) : t('config.keyTerm.everyPassage')}</Text>
       </Card>
       {/* The pictures and videos the key-word list it was made from has for it (docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md). */}
-      {fromList && keyTermFieldShown(fields, 'picture') ? <WordPictures orgId={ctx.language.orgId} media={fromList.word.media} source={fromList.list.source} /> : null}
+      {fromList && keyTermFieldShown(fields, 'picture') ? <WordPictures ctx={ctx} media={fromList.word.media} source={fromList.list.source} /> : null}
 
       {/* The team's dictionaries' articles for the word (decision 2026-12-07). */}
       <LookItUp ctx={ctx} termId={term.termId} term={term.term} />
@@ -297,7 +297,7 @@ function ListWordPage(props: { ctx: Ctx; list: KeyWordList; word: KeyWordDoc; pa
       <Card style={{ backgroundColor: C.light }}>
         <Text style={txt.body}>{word.gloss || plainMeaning(word.body) || t('config.keyTerm.noMeaning')}</Text>
       </Card>
-      {props.pictures ? <WordPictures orgId={ctx.language.orgId} media={word.media} source={list.source} /> : null}
+      {props.pictures ? <WordPictures ctx={ctx} media={word.media} source={list.source} /> : null}
       <View style={{ gap: space.sm }}>
         {canEdit ? <PrimaryBtn label={t('keyTerms.sheet.add')} icon="plus" help={t('keyTerms.sheet.addHelp', { language, name })} onPress={() => setSheet('add')} /> : null}
         <Text style={[txt.smMuted, { textAlign: 'center' }]}>{t('keyTerms.page.notOurs', { language })}</Text>
