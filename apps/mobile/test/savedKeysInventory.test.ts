@@ -65,8 +65,8 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'app-versions:below-days': 'own', 'app-versions:last': 'own', 'first-launch-update:looked': 'own', 'carriedApkKeptUnder': 'own',
   'carriedApkOpened': 'own', 'carriedApkRight': 'own', 'langquest-moved': 'own', 'langquest-reopen': 'own', '__langquestTabLock': 'own',
   'lq.': 'own',
-  // Backups (docs/backups.md): the last one saved, the kept folder, its last update and its key are this phone's own.
-  'backupLast:': 'own', 'backupFolderLast:': 'own', 'backupFolder:': 'own', 'backup-folder-seal:': 'own',
+  // Backups (docs/backups.md): the last one saved, what it and the kept folder hold, the kept folder, those it kept before, its last update and its key are this phone's own.
+  'backupLast:': 'own', 'backupFolderLast:': 'own', 'backupFolder:': 'own', 'backupFoldersKnown:': 'own', 'backupHeld:': 'own', 'backup-folder-seal:': 'own',
   'backupOrgs:': { server: 'which organizations have backups on comes from get_user_state; a newcomer let in offline saves none before first contact, and has nothing unsent of the team\'s beyond what its inviter holds' },
   // Ids and parts of keys the search finds, not saved keys.
   'bb:': 'no-key', 'lib:': 'no-key'

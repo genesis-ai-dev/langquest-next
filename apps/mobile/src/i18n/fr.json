@@ -9071,7 +9071,7 @@
     "folderSubHand": "Mettez-la à jour ici quand la clé USB est branchée. Pas besoin de mot de passe.",
     "card": {
       "label": "Garder une copie sur la carte mémoire de ce téléphone",
-      "sub": "La copie se met à jour toute seule chaque fois que vous ajoutez du travail. Elle va sur une petite carte mémoire que vous ajoutez vous-même au téléphone, à côté de la carte SIM sur beaucoup de téléphones. Ce n’est pas une carte ou une clé USB que l’on branche là où va le chargeur. La copie aide si le téléphone se casse ou est réinitialisé, mais pas si le téléphone est perdu ou pris.",
+      "sub": "Elle se met à jour toute seule chaque fois que vous ajoutez du travail. Il faut une petite carte mémoire dans le téléphone, souvent à côté de la carte SIM, et non une clé USB là où va le chargeur. Elle aide si le téléphone se casse, mais pas s’il est perdu.",
       "onSub": "Elle se met à jour toute seule chaque fois que vous ajoutez du travail, tant que la carte est dans le téléphone.",
       "goesSaved": "Si le téléphone est perdu ou pris, cette copie part avec lui. Dernière copie de secours que vous avez faite vous-même : {{ago}}.",
       "goesNever": "Si le téléphone est perdu ou pris, cette copie part avec lui. Faites aussi une copie de secours, et gardez-la loin du téléphone.",
@@ -9081,9 +9081,11 @@
     "update": "Mettre à jour la copie de secours",
     "updateHelp": "Choisissez le dossier de la copie de secours sur la clé USB. Seul ce qui est nouveau est écrit, et aucun mot de passe n’est demandé.",
     "doneHelp": "Ferme ceci et revient à Synchronisation et hors-ligne.",
+    "cancelHelp": "L’arrête. Vous pourrez recommencer plus tard.",
     "line": {
       "never": "Aucune copie de secours pour l’instant",
       "saved": "Dernière copie : {{ago}}",
+      "all": "Tout est dans votre dernière copie de secours · {{ago}}",
       "folder": "Dans un dossier · mise à jour : {{ago}}",
       "folderGone": "Le dossier de la copie de secours est absent ou plein",
       "card": "Sur la carte mémoire · mise à jour : {{ago}}",
@@ -9094,6 +9096,12 @@
       "nothing": "Le serveur a tout votre travail. Rien à copier.",
       "waiting": "Pas encore sur le serveur : {{what}}.",
       "waitingLive": "Pas encore sur le serveur : {{what}}. Cela part au serveur maintenant."
+    },
+    "held": {
+      "apartAll": "Tout est dans votre dernière copie de secours.",
+      "apartSome": "Pas dans votre dernière copie de secours : {{what}}.",
+      "cardAll": "Tout est sur la carte.",
+      "cardSome": "Pas encore sur la carte : {{what}}."
     },
     "holds": {
       "recordings_one": "{{count, number}} enregistrement",
@@ -9110,9 +9118,9 @@
     },
     "password": {
       "title": "Votre mot de passe",
-      "sub": "Le mot de passe avec lequel vous vous connectez. Sans lui, personne ne peut ouvrir cette copie de secours.",
+      "sub": "Le mot de passe avec lequel vous vous connectez. Il vous le faudra pour ouvrir cette copie de secours plus tard.",
       "field": "Mot de passe",
-      "fieldHelp": "Le mot de passe qui protège la copie de secours. Personne ne peut l’ouvrir sans lui.",
+      "fieldHelp": "Le mot de passe qui protège la copie de secours. Il vous le faut pour l’ouvrir.",
       "again": "Tapez-le encore une fois",
       "againHelp": "Le même mot de passe encore une fois, pour qu’une faute de frappe ne vous empêche pas d’ouvrir la copie de secours.",
       "go": "Continuer",
@@ -9126,7 +9134,7 @@
       "setSub": "Une copie de secours est protégée par votre mot de passe, et ce téléphone n’en a pas encore pour vous.",
       "setForAccount": "Il deviendra aussi votre mot de passe pour vous connecter, la prochaine fois que ce téléphone sera en ligne.",
       "setForAccountName": "Il deviendra aussi votre mot de passe pour vous connecter, la prochaine fois que ce téléphone sera en ligne. Vous vous connectez avec {{name}} et ce mot de passe. Notez ce nom.",
-      "setOwn": "Tapez le mot de passe avec lequel vous vous connectez. Sans lui, personne ne peut ouvrir cette copie de secours."
+      "setOwn": "Tapez le mot de passe avec lequel vous vous connectez. Il vous le faudra pour ouvrir cette copie de secours plus tard."
     },
     "saving": {
       "title": "Copie de secours en cours",
@@ -9139,7 +9147,10 @@
       "parts_one": "C’est un seul fichier.",
       "parts_many": "Ce sont {{count, number}} fichiers. Gardez-les ensemble.",
       "parts_other": "Ce sont {{count, number}} fichiers. Gardez-les ensemble.",
-      "apart": "Retirez la carte ou la clé USB et gardez-la loin du téléphone.",
+      "eject": "Avant de retirer la carte ou la clé USB, ouvrez les paramètres de stockage du téléphone et touchez Éjecter. Gardez-la ensuite loin du téléphone.",
+      "wait": "Attendez quelques secondes, puis retirez la clé USB et gardez-la loin du téléphone.",
+      "cloud": "Ce dossier appartient à une autre application. La copie de secours sera en sécurité quand cette application l’aura envoyée.",
+      "unsure": "Vérifiez que ce dossier n’est pas sur le téléphone lui-même. Une copie de secours gardée là est perdue si le téléphone l’est.",
       "onPhone": "Cette copie de secours est sur le téléphone lui-même : s’il est perdu, elle l’est aussi. Faites-en une autre sur une carte mémoire ou une clé USB."
     },
     "restoring": {
@@ -9148,14 +9159,35 @@
       "pickFolder": "Choisir le dossier de la copie de secours",
       "opening": "Ouverture…",
       "pickFilesHelp": "Ouvre les fichiers du téléphone : choisissez tous les fichiers de la copie de secours, sur une carte, une clé USB ou dans Téléchargements.",
-      "pickFolderHelp": "Choisissez le dossier où le téléphone garde une copie de secours, si la copie a été gardée dans un dossier.",
+      "pickFolderHelp": "Choisissez le dossier où se trouve votre copie de secours. Toutes celles qu’il contient sont trouvées.",
       "pickHelp": "Choisissez tous les fichiers de la copie de secours, ou le dossier où elle se trouve.",
+      "found_one": "{{count, number}} copie de secours trouvée.",
+      "found_many": "{{count, number}} copies de secours trouvées.",
+      "found_other": "{{count, number}} copies de secours trouvées.",
+      "which": "Tapez le mot de passe que vous aviez quand vous l’avez faite.",
+      "noPassword": "Je ne connais pas son mot de passe",
       "looks": "Cette copie de secours contient {{holds}}. Faite : {{ago}}.",
+      "theirs_one": "{{count, number}} autre appartient à quelqu’un d’autre et est laissée de côté.",
+      "theirs_many": "{{count, number}} autres appartiennent à d’autres personnes et sont laissées de côté.",
+      "theirs_other": "{{count, number}} autres appartiennent à d’autres personnes et sont laissées de côté.",
+      "shut_one": "{{count, number}} autre ne s’est pas ouverte avec ce mot de passe.",
+      "shut_many": "{{count, number}} autres ne se sont pas ouvertes avec ce mot de passe.",
+      "shut_other": "{{count, number}} autres ne se sont pas ouvertes avec ce mot de passe.",
       "go": "Restaurer",
       "goHelp": "Remet le travail sur ce téléphone. Le vôtre part au serveur la prochaine fois que vous serez en ligne.",
       "progress": "Restauration…",
       "unsealing": "Ouverture de la copie de secours avec votre mot de passe…",
       "done": "Restaurée"
+    },
+    "send": {
+      "title": "L’envoyer au serveur",
+      "what": "Le serveur peut ouvrir cette copie de secours sans son mot de passe et recevoir le travail que vous pouvez livrer. Il faut internet. Le serveur la supprime dans les 7 jours.",
+      "go": "Envoyer",
+      "sending": "Envoi…",
+      "opening": "Envoyée. Le serveur l’ouvre…",
+      "later": "Envoyée. Le serveur reçoit le travail dans quelques minutes.",
+      "offline": "Pas d’internet. Connectez-vous, puis réessayez. L’envoi reprend là où il s’était arrêté.",
+      "done": "Envoyée"
     },
     "parts": {
       "missing": "Fichiers qui manquent encore : {{files}}. Restaurez-les quand vous les aurez.",
@@ -9187,7 +9219,8 @@
       "damaged": "Abîmé et laissé de côté : {{what}}.",
       "notHere_one": "Téléchargez encore {{count, number}} langue pour tout voir.",
       "notHere_many": "Téléchargez encore {{count, number}} langues pour tout voir.",
-      "notHere_other": "Téléchargez encore {{count, number}} langues pour tout voir."
+      "notHere_other": "Téléchargez encore {{count, number}} langues pour tout voir.",
+      "none": "Il n’y avait rien dans cette copie de secours."
     },
     "outcome": {
       "nothing": "Rien à copier : le serveur a tout votre travail.",
@@ -9197,10 +9230,12 @@
       "newer": "Cette copie de secours a été faite par un LangQuest plus récent. Mettez à jour l’application, puis réessayez.",
       "unfinished": "Cette copie de secours n’était pas terminée quand elle a été faite. Faites-en une nouvelle.",
       "damaged": "Cette copie de secours est abîmée et ne peut pas être ouverte.",
-      "someone-else": "Cette copie de secours appartient à quelqu’un d’autre. Seule la personne qui l’a faite peut la restaurer.",
+      "someone-else": "Cette copie de secours appartient à quelqu’un d’autre, elle ne peut donc pas revenir sur ce téléphone. Le serveur peut en recevoir le travail.",
       "no-room": "La carte ou la clé USB est pleine. Libérez de la place, ou choisissez-en une autre.",
+      "phone-full": "Ce téléphone est plein. Libérez de la place, puis réessayez.",
       "gone": "Le dossier est introuvable. Remettez la carte ou la clé USB, ou choisissez un autre dossier.",
       "other-backup": "Ce dossier contient une autre copie de secours. Choisissez le dossier de cette copie, ou un dossier vide.",
+      "restore-first": "Ce dossier contient une de vos copies de secours, avec du travail que ce téléphone n’a pas. Restaurez-la d’abord, ou choisissez un dossier vide.",
       "cancelled": "Arrêté.",
       "failed": "La copie de secours n’a pas abouti. Réessayez."
     },
@@ -9235,6 +9270,9 @@
       "waitingCount_one": "{{count, number}} attend la copie de secours ou le téléphone de son auteur",
       "waitingCount_many": "{{count, number}} attendent les copies de secours ou les téléphones de leurs auteurs",
       "waitingCount_other": "{{count, number}} attendent les copies de secours ou les téléphones de leurs auteurs",
+      "leftOut_one": "{{count, number}} enregistrement laissé de côté : sa modification n’est pas sur le serveur",
+      "leftOut_many": "{{count, number}} enregistrements laissés de côté : leurs modifications ne sont pas sur le serveur",
+      "leftOut_other": "{{count, number}} enregistrements laissés de côté : leurs modifications ne sont pas sur le serveur",
       "damagedCount_one": "{{count, number}} morceau abîmé laissé de côté",
       "damagedCount_many": "{{count, number}} morceaux abîmés laissés de côté",
       "damagedCount_other": "{{count, number}} morceaux abîmés laissés de côté",

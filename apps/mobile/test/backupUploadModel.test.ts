@@ -17,7 +17,15 @@ describe('backup uploads in words', () => {
     expect(resultLines(result)).toEqual([
       '13 changes delivered', '5 recordings stored', '3 were already on the server', '3 refused', '4 wait for their authors\' own backups or phones'
     ]);
-    expect(resultLines({ byAuthor: [], files: { stored: 0, already: 0, waiting: 0, damaged: 0 }, damaged: 1 })).toEqual(['0 changes delivered', '1 damaged piece left out']);
+    expect(resultLines({ byAuthor: [], files: { stored: 0, already: 0, waiting: 0, damaged: 0 }, damaged: 1 })).toEqual(['1 damaged piece left out']);
+    expect(resultLines({ byAuthor: [], files: { stored: 0, already: 0, waiting: 0, damaged: 0 }, damaged: 0 })).toEqual(['Done']);
+  });
+
+  it('says which recordings it did not store, in amber, since the file goes from the server', () => {
+    const left = { byAuthor: [{ delivered: 1, already: 0, refused: {}, waiting: 0 }], files: { stored: 0, already: 0, waiting: 2, damaged: 0 }, damaged: 0 };
+    expect(uploadLine({ ...base, status: 'done', result: left }, now)).toMatchObject({
+      line: '1 change delivered · 2 recordings left out: their changes are not on the server', tone: 'amber'
+    });
   });
 
   it('says each state, in amber when work waits and red when it failed', () => {

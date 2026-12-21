@@ -8701,7 +8701,7 @@
     "folderSubHand": "I-update ito dito kapag nakasaksak ang flash drive. Hindi kailangan ng password.",
     "card": {
       "label": "Magtago ng kopya sa memory card ng teleponong ito",
-      "sub": "Kusang nag-a-update ang kopya tuwing may bago kang gawa. Nakatago ito sa maliit na memory card na ikaw mismo ang nagdaragdag sa telepono, nakalagay sa tabi ng SIM card sa maraming telepono. Hindi ito card o flash drive na isinasaksak sa telepono kung saan ikinakabit ang charger. Nakakatulong ang kopya kung masira o ma-reset ang telepono, pero hindi kung mawala o makuha ang telepono.",
+      "sub": "Kusa itong nag-a-update tuwing may bago kang gawa. Kailangan nito ng maliit na memory card na nakalagay sa telepono, madalas sa tabi ng SIM card, hindi flash drive sa saksakan ng charger. Nakakatulong ito kung masira ang telepono, pero hindi kung mawala ito.",
       "onSub": "Kusa itong nag-a-update tuwing may bago kang gawa, habang nasa telepono ang card.",
       "goesSaved": "Kung mawala o makuha ang telepono, kasama nitong mawawala ang kopyang ito. Huling backup na ikaw mismo ang nag-save: {{ago}}.",
       "goesNever": "Kung mawala o makuha ang telepono, kasama nitong mawawala ang kopyang ito. Mag-save din ng backup, at itago ito nang malayo sa telepono.",
@@ -8711,9 +8711,11 @@
     "update": "I-update ang backup",
     "updateHelp": "Piliin ang folder ng backup sa flash drive. Ang bago lang ang isinusulat, at walang hinihinging password.",
     "doneHelp": "Isinasara ito at bumabalik sa Pag-sync at offline.",
+    "cancelHelp": "Ihihinto ito. Puwede kang magsimula ulit mamaya.",
     "line": {
       "never": "Wala pang na-save na backup",
       "saved": "Huling na-save: {{ago}}",
+      "all": "Nasa huling backup mo ang lahat · {{ago}}",
       "folder": "Nasa folder · na-update: {{ago}}",
       "folderGone": "Wala o puno na ang folder ng backup",
       "card": "Nasa memory card · na-update: {{ago}}",
@@ -8724,6 +8726,12 @@
       "nothing": "Nasa server na ang lahat ng gawa mo. Walang ibe-backup.",
       "waiting": "Wala pa sa server: {{what}}.",
       "waitingLive": "Wala pa sa server: {{what}}. Papunta na ito sa server."
+    },
+    "held": {
+      "apartAll": "Nasa huling backup mo ang lahat ng ito.",
+      "apartSome": "Wala sa huling backup mo: {{what}}.",
+      "cardAll": "Nasa card ang lahat ng ito.",
+      "cardSome": "Wala pa sa card: {{what}}."
     },
     "holds": {
       "recordings_one": "{{count, number}} rekording",
@@ -8737,9 +8745,9 @@
     },
     "password": {
       "title": "Ang password mo",
-      "sub": "Ang password na ginagamit mo sa pag-sign in. Kung wala ito, walang makakapagbukas ng backup na ito.",
+      "sub": "Ang password na ginagamit mo sa pag-sign in. Kakailanganin mo ito para mabuksan ang backup na ito sa susunod.",
       "field": "Password",
-      "fieldHelp": "Ang password na nagkakandado sa backup. Walang makakapagbukas ng backup kung wala ito.",
+      "fieldHelp": "Ang password na nagkakandado sa backup. Kailangan mo ito para mabuksan ang backup.",
       "again": "I-type ulit",
       "againHelp": "Ang parehong password ulit, para hindi ka mapagsarhan ng backup dahil sa isang maling pag-type.",
       "go": "Magpatuloy",
@@ -8753,7 +8761,7 @@
       "setSub": "Nakakandado ang backup sa password mo, at wala pang password para sa iyo ang teleponong ito.",
       "setForAccount": "Ito na rin ang magiging password mo sa pag-sign in, sa susunod na mag-online ang teleponong ito.",
       "setForAccountName": "Ito na rin ang magiging password mo sa pag-sign in, sa susunod na mag-online ang teleponong ito. Magsa-sign in ka gamit ang {{name}} at ang password na ito. Isulat ang pangalan.",
-      "setOwn": "I-type ang password na ginagamit mo sa pag-sign in. Kung wala ito, walang makakapagbukas ng backup na ito."
+      "setOwn": "I-type ang password na ginagamit mo sa pag-sign in. Kakailanganin mo ito para mabuksan ang backup na ito sa susunod."
     },
     "saving": {
       "title": "Sine-save ang backup",
@@ -8765,7 +8773,10 @@
       "doneLine": "Laman nito ang {{holds}}.",
       "parts_one": "Isang file ito.",
       "parts_other": "{{count, number}} file ito. Panatilihin silang magkakasama.",
-      "apart": "Tanggalin ang card o flash drive at itago ito nang malayo sa telepono.",
+      "eject": "Bago tanggalin ang card o flash drive, buksan ang storage settings ng telepono at i-tap ang Eject. Saka ito itago nang malayo sa telepono.",
+      "wait": "Maghintay ng ilang segundo, saka tanggalin ang flash drive at itago ito nang malayo sa telepono.",
+      "cloud": "Sa ibang app ang folder na iyan. Ligtas na ang backup kapag na-upload na ito ng app na iyon.",
+      "unsure": "Tiyaking wala sa telepono mismo ang folder na ito. Mawawala ang backup doon kapag nawala ang telepono.",
       "onPhone": "Nasa telepono mismo ang backup na ito, kaya mawawala ito kapag nawala ang telepono. Mag-save ng isa pa sa memory card o flash drive."
     },
     "restoring": {
@@ -8774,14 +8785,32 @@
       "pickFolder": "Piliin ang folder ng backup",
       "opening": "Nagbubukas…",
       "pickFilesHelp": "Binubuksan ang mga file ng telepono: piliin ang bawat file ng backup, sa card, flash drive o sa Downloads.",
-      "pickFolderHelp": "Piliin ang folder kung saan nagtatago ng backup ang telepono, kung sa isang folder itinago ang backup.",
+      "pickFolderHelp": "Piliin ang folder kung nasaan ang backup mo. Mahahanap ang lahat ng backup na nasa loob nito.",
       "pickHelp": "Piliin ang bawat file ng backup, o ang folder kung saan ito nakatago.",
+      "found_one": "{{count, number}} backup ang nahanap.",
+      "found_other": "{{count, number}} backup ang nahanap.",
+      "which": "I-type ang password mo noong i-save mo ito.",
+      "noPassword": "Hindi ko alam ang password nito",
       "looks": "Laman ng backup na ito ang {{holds}}. Na-save: {{ago}}.",
+      "theirs_one": "{{count, number}} pa ang sa ibang tao at hindi isinama.",
+      "theirs_other": "{{count, number}} pa ang sa ibang tao at hindi isinama.",
+      "shut_one": "{{count, number}} pa ang hindi nabuksan sa password na ito.",
+      "shut_other": "{{count, number}} pa ang hindi nabuksan sa password na ito.",
       "go": "Ibalik",
       "goHelp": "Ibinabalik ang gawa sa teleponong ito. Mapupunta sa server ang sarili mong gawa sa susunod na online ka.",
       "progress": "Ibinabalik…",
       "unsealing": "Binubuksan ang backup gamit ang iyong password…",
       "done": "Naibalik"
+    },
+    "send": {
+      "title": "Ipadala ito sa server",
+      "what": "Kayang buksan ng server ang backup na ito nang walang password at tanggapin ang gawang puwede mong ihatid. Kailangan nito ng internet. Buburahin ng server ang backup sa loob ng 7 araw.",
+      "go": "Ipadala",
+      "sending": "Ipinapadala…",
+      "opening": "Naipadala na. Binubuksan ito ng server…",
+      "later": "Naipadala na. Tatanggapin ng server ang gawa sa loob ng ilang minuto.",
+      "offline": "Walang internet. Kumonekta, saka subukan ulit. Magpapatuloy ito kung saan huminto.",
+      "done": "Naipadala"
     },
     "parts": {
       "missing": "Mga file na kulang pa: {{files}}. Ibalik ang mga ito kapag hawak mo na.",
@@ -8805,7 +8834,8 @@
       "refused_other": "{{count, number}} pagbabago ang hindi pumasa sa pagsusuri at hindi isinama.",
       "damaged": "Sira at hindi isinama: {{what}}.",
       "notHere_one": "Mag-download pa ng {{count, number}} wika para makita ang lahat.",
-      "notHere_other": "Mag-download pa ng {{count, number}} wika para makita ang lahat."
+      "notHere_other": "Mag-download pa ng {{count, number}} wika para makita ang lahat.",
+      "none": "Walang laman ang backup na ito."
     },
     "outcome": {
       "nothing": "Walang ibe-backup: nasa server na ang lahat ng gawa mo.",
@@ -8815,10 +8845,12 @@
       "newer": "Na-save ang backup na ito ng mas bagong bersiyon ng LangQuest. I-update ang app, saka subukang muli.",
       "unfinished": "Hindi natapos ang backup na ito nang i-save. Mag-save ng bago.",
       "damaged": "Sira ang backup na ito at hindi mabuksan.",
-      "someone-else": "Sa ibang tao ang backup na ito. Ang nag-save lang nito ang makakapagbalik nito.",
+      "someone-else": "Sa ibang tao ang backup na ito, kaya hindi ito maibabalik sa teleponong ito. Kayang tanggapin ng server ang gawang laman nito.",
       "no-room": "Puno na ang card o flash drive. Magbakante ng espasyo, o pumili ng iba.",
+      "phone-full": "Puno na ang teleponong ito. Magbakante ng espasyo, saka subukan ulit.",
       "gone": "Hindi maabot ang folder. Ibalik ang card o flash drive, o pumili ng ibang folder.",
       "other-backup": "May ibang backup sa folder na iyan. Piliin ang folder ng backup na ito, o isang folder na walang laman.",
+      "restore-first": "May backup mo sa folder na iyan na may gawang wala sa teleponong ito. Ibalik muna iyon, o pumili ng folder na walang laman.",
       "cancelled": "Itinigil.",
       "failed": "Hindi natuloy ang backup. Subukang muli."
     },
@@ -8848,6 +8880,8 @@
       "refusedCount_other": "{{count, number}} ang tinanggihan",
       "waitingCount_one": "{{count, number}} ang naghihintay sa sariling backup o telepono ng gumawa nito",
       "waitingCount_other": "{{count, number}} ang naghihintay sa sariling backup o telepono ng mga gumawa nito",
+      "leftOut_one": "{{count, number}} rekording ang hindi isinama: wala sa server ang pagbabago nito",
+      "leftOut_other": "{{count, number}} rekording ang hindi isinama: wala sa server ang mga pagbabago ng mga ito",
       "damagedCount_one": "{{count, number}} sirang piraso ang hindi isinama",
       "damagedCount_other": "{{count, number}} sirang piraso ang hindi isinama",
       "notAllowed": "Hindi naka-on ang mga backup para sa organisasyon mo, o hindi ka miyembro nito.",

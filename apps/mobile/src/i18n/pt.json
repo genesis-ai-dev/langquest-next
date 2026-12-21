@@ -9071,7 +9071,7 @@
     "folderSubHand": "Atualize aqui quando o pen drive estiver conectado. Não precisa de senha.",
     "card": {
       "label": "Manter uma cópia no cartão de memória deste celular",
-      "sub": "A cópia se atualiza sozinha cada vez que você faz trabalho novo. Ela fica num cartão de memória pequeno que você acrescenta ao celular, encaixado ao lado do chip (cartão SIM) em muitos celulares. Não é um cartão nem um pen drive que você coloca na entrada do carregador. A cópia ajuda se o celular quebrar ou for reiniciado de fábrica, mas não se o celular for perdido ou levado.",
+      "sub": "Ela se atualiza sozinha cada vez que você faz trabalho novo. Precisa de um cartão de memória pequeno encaixado no celular, muitas vezes ao lado do chip (cartão SIM), não de um pen drive na entrada do carregador. Ajuda se o celular quebrar, mas não se for perdido.",
       "onSub": "Ela se atualiza sozinha cada vez que você faz trabalho novo, enquanto o cartão estiver no celular.",
       "goesSaved": "Se o celular for perdido ou levado, esta cópia vai junto. Último backup que você salvou: {{ago}}.",
       "goesNever": "Se o celular for perdido ou levado, esta cópia vai junto. Salve também um backup e guarde longe do celular.",
@@ -9081,9 +9081,11 @@
     "update": "Atualizar o backup",
     "updateHelp": "Escolha a pasta do backup no pen drive. Só o que é novo é gravado, e nenhuma senha é pedida.",
     "doneHelp": "Fecha isto e volta para Sincronização e uso sem internet.",
+    "cancelHelp": "Para tudo. Você pode começar de novo depois.",
     "line": {
       "never": "Nenhum backup salvo ainda",
       "saved": "Último backup: {{ago}}",
+      "all": "Tudo está no seu último backup · {{ago}}",
       "folder": "Numa pasta · atualizado: {{ago}}",
       "folderGone": "A pasta do backup sumiu ou está cheia",
       "card": "No cartão de memória · atualizado: {{ago}}",
@@ -9094,6 +9096,12 @@
       "nothing": "O servidor tem todo o seu trabalho. Nada para fazer backup.",
       "waiting": "Ainda não chegou ao servidor: {{what}}.",
       "waitingLive": "Ainda não chegou ao servidor: {{what}}. Está indo para o servidor agora."
+    },
+    "held": {
+      "apartAll": "Tudo está no seu último backup.",
+      "apartSome": "Não está no seu último backup: {{what}}.",
+      "cardAll": "Tudo está no cartão.",
+      "cardSome": "Ainda não está no cartão: {{what}}."
     },
     "holds": {
       "recordings_one": "{{count, number}} gravação",
@@ -9110,9 +9118,9 @@
     },
     "password": {
       "title": "Sua senha",
-      "sub": "A senha com que você entra. Sem ela, ninguém consegue abrir este backup.",
+      "sub": "A senha com que você entra. Você vai precisar dela para abrir este backup depois.",
       "field": "Senha",
-      "fieldHelp": "A senha que protege o backup. Ninguém consegue abrir o backup sem ela.",
+      "fieldHelp": "A senha que protege o backup. Você precisa dela para abrir o backup.",
       "again": "Digite de novo",
       "againHelp": "A mesma senha de novo, para que um erro de digitação não deixe você sem acesso ao backup.",
       "go": "Continuar",
@@ -9126,7 +9134,7 @@
       "setSub": "Um backup é protegido com a sua senha, e este celular ainda não tem uma senha sua.",
       "setForAccount": "Ela também passa a ser a sua senha para entrar, na próxima vez que este celular estiver com internet.",
       "setForAccountName": "Ela também passa a ser a sua senha para entrar, na próxima vez que este celular estiver com internet. Você entra com {{name}} e esta senha. Anote o nome.",
-      "setOwn": "Digite a senha com que você entra. Sem ela, ninguém consegue abrir este backup."
+      "setOwn": "Digite a senha com que você entra. Você vai precisar dela para abrir este backup depois."
     },
     "saving": {
       "title": "Salvando um backup",
@@ -9139,7 +9147,10 @@
       "parts_one": "É um só arquivo.",
       "parts_many": "São {{count, number}} de arquivos. Mantenha todos juntos.",
       "parts_other": "São {{count, number}} arquivos. Mantenha todos juntos.",
-      "apart": "Tire o cartão ou o pen drive e guarde longe do celular.",
+      "eject": "Antes de tirar o cartão ou o pen drive, abra as configurações de armazenamento do celular e toque em Ejetar. Depois guarde longe do celular.",
+      "wait": "Espere alguns segundos, tire o pen drive e guarde longe do celular.",
+      "cloud": "Essa pasta é de outro aplicativo. O backup fica seguro quando esse aplicativo terminar de enviá-lo.",
+      "unsure": "Confira se esta pasta não está no próprio celular. Um backup guardado ali se perde se o celular for perdido.",
       "onPhone": "Este backup está no próprio celular: se você perder o celular, perde o backup também. Salve outro num cartão de memória ou num pen drive."
     },
     "restoring": {
@@ -9148,14 +9159,35 @@
       "pickFolder": "Escolha a pasta do backup",
       "opening": "Abrindo…",
       "pickFilesHelp": "Abre os arquivos do celular: escolha todos os arquivos do backup, num cartão, num pen drive ou em Downloads.",
-      "pickFolderHelp": "Escolha a pasta em que o celular mantém um backup, quando o backup foi mantido numa pasta.",
+      "pickFolderHelp": "Escolha a pasta onde está o seu backup. Todos os backups que estiverem nela são encontrados.",
       "pickHelp": "Escolha todos os arquivos do backup, ou a pasta onde ele está.",
+      "found_one": "{{count, number}} backup encontrado.",
+      "found_many": "{{count, number}} de backups encontrados.",
+      "found_other": "{{count, number}} backups encontrados.",
+      "which": "Digite a senha que você tinha quando o salvou.",
+      "noPassword": "Não sei a senha dele",
       "looks": "Este backup contém {{holds}}. Salvo: {{ago}}.",
+      "theirs_one": "Mais {{count, number}} é de outra pessoa e fica de fora.",
+      "theirs_many": "Mais {{count, number}} são de outras pessoas e ficam de fora.",
+      "theirs_other": "Mais {{count, number}} são de outras pessoas e ficam de fora.",
+      "shut_one": "Mais {{count, number}} não abriu com esta senha.",
+      "shut_many": "Mais {{count, number}} não abriram com esta senha.",
+      "shut_other": "Mais {{count, number}} não abriram com esta senha.",
       "go": "Restaurar",
       "goHelp": "Coloca o trabalho de volta neste celular. O seu vai para o servidor na próxima vez que você estiver com internet.",
       "progress": "Restaurando…",
       "unsealing": "Abrindo o backup com a sua senha…",
       "done": "Restaurado"
+    },
+    "send": {
+      "title": "Enviar para o servidor",
+      "what": "O servidor consegue abrir este backup sem a senha dele e receber o trabalho que você pode entregar. Precisa de internet. O servidor apaga o backup em até 7 dias.",
+      "go": "Enviar",
+      "sending": "Enviando…",
+      "opening": "Enviado. O servidor está abrindo…",
+      "later": "Enviado. O servidor recebe o trabalho em alguns minutos.",
+      "offline": "Sem internet. Conecte-se e tente de novo. Continua de onde parou.",
+      "done": "Enviado"
     },
     "parts": {
       "missing": "Arquivos que ainda faltam: {{files}}. Restaure quando tiver esses arquivos.",
@@ -9187,7 +9219,8 @@
       "damaged": "Danificado e deixado de fora: {{what}}.",
       "notHere_one": "Baixe mais {{count, number}} idioma para ver tudo.",
       "notHere_many": "Baixe mais {{count, number}} idiomas para ver tudo.",
-      "notHere_other": "Baixe mais {{count, number}} idiomas para ver tudo."
+      "notHere_other": "Baixe mais {{count, number}} idiomas para ver tudo.",
+      "none": "Não havia nada neste backup."
     },
     "outcome": {
       "nothing": "Nada para fazer backup: o servidor tem todo o seu trabalho.",
@@ -9197,10 +9230,12 @@
       "newer": "Este backup foi salvo por um LangQuest mais novo. Atualize o aplicativo e tente de novo.",
       "unfinished": "Este backup não foi terminado quando foi salvo. Salve um novo.",
       "damaged": "Este backup está danificado e não pode ser aberto.",
-      "someone-else": "Este backup é de outra pessoa. Só quem o salvou pode restaurá-lo.",
+      "someone-else": "Este backup é de outra pessoa, por isso não pode voltar para este celular. O servidor pode receber o trabalho dele.",
       "no-room": "O cartão ou o pen drive está cheio. Libere espaço ou escolha outro.",
+      "phone-full": "Este celular está cheio. Libere espaço e tente de novo.",
       "gone": "Não foi possível chegar à pasta. Coloque o cartão ou o pen drive de volta, ou escolha outra pasta.",
       "other-backup": "Essa pasta tem outro backup. Escolha a pasta deste backup, ou uma pasta vazia.",
+      "restore-first": "Essa pasta tem um backup seu com trabalho que este celular não tem. Restaure esse backup primeiro, ou escolha uma pasta vazia.",
       "cancelled": "Parado.",
       "failed": "O backup não deu certo. Tente de novo."
     },
@@ -9235,6 +9270,9 @@
       "waitingCount_one": "{{count, number}} espera o backup ou o celular de quem a fez",
       "waitingCount_many": "{{count, number}} esperam os backups ou os celulares de quem as fez",
       "waitingCount_other": "{{count, number}} esperam os backups ou os celulares de quem as fez",
+      "leftOut_one": "{{count, number}} gravação ficou de fora: a mudança dela não está no servidor",
+      "leftOut_many": "{{count, number}} de gravações ficaram de fora: as mudanças delas não estão no servidor",
+      "leftOut_other": "{{count, number}} gravações ficaram de fora: as mudanças delas não estão no servidor",
       "damagedCount_one": "{{count, number}} pedaço danificado ficou de fora",
       "damagedCount_many": "{{count, number}} de pedaços danificados ficaram de fora",
       "damagedCount_other": "{{count, number}} pedaços danificados ficaram de fora",

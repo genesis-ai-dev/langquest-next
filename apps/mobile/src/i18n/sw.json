@@ -8701,7 +8701,7 @@
     "folderSubHand": "Isasishe hapa wakati flash ya USB imechomekwa. Hakuna nenosiri linalohitajika.",
     "card": {
       "label": "Weka nakala kwenye kadi ya kumbukumbu ya simu hii",
-      "sub": "Nakala hujisasisha yenyewe kila unapofanya kazi mpya. Huwekwa kwenye kadi ndogo ya kumbukumbu unayoongeza mwenyewe kwenye simu, na kwenye simu nyingi huchomekwa kando ya laini (kadi ya SIM). Si kadi wala flash unayochomeka pale chaja inapochomekwa. Nakala husaidia simu ikiharibika au ikifutwa kila kitu, lakini haisaidii simu ikipotea au ikichukuliwa.",
+      "sub": "Hujisasisha yenyewe kila unapofanya kazi mpya. Inahitaji kadi ndogo ya kumbukumbu iliyochomekwa kwenye simu, mara nyingi kando ya laini (kadi ya SIM), si flash ya USB pale chaja inapochomekwa. Husaidia simu ikiharibika, lakini si ikipotea.",
       "onSub": "Hujisasisha yenyewe kila unapofanya kazi mpya, mradi kadi iwe kwenye simu.",
       "goesSaved": "Simu ikipotea au ikichukuliwa, nakala hii huenda nayo. Nakala ya akiba uliyohifadhi mwenyewe mara ya mwisho: {{ago}}.",
       "goesNever": "Simu ikipotea au ikichukuliwa, nakala hii huenda nayo. Hifadhi pia nakala ya akiba, na uiweke mbali na simu.",
@@ -8711,9 +8711,11 @@
     "update": "Sasisha nakala ya akiba",
     "updateHelp": "Chagua folda ya nakala ya akiba kwenye flash ya USB. Kilicho kipya pekee ndicho kinachoandikwa, na nenosiri haliulizwi.",
     "doneHelp": "Hufunga hiki na kurudi kwenye Usawazishaji na matumizi nje ya mtandao.",
+    "cancelHelp": "Huisimamisha. Unaweza kuanza tena baadaye.",
     "line": {
       "never": "Bado hakuna nakala ya akiba iliyohifadhiwa",
       "saved": "Ilihifadhiwa mwisho: {{ago}}",
+      "all": "Yote iko kwenye nakala yako ya mwisho ya akiba · {{ago}}",
       "folder": "Iko kwenye folda · imesasishwa: {{ago}}",
       "folderGone": "Folda ya nakala ya akiba haipo au imejaa",
       "card": "Iko kwenye kadi ya kumbukumbu · imesasishwa: {{ago}}",
@@ -8724,6 +8726,12 @@
       "nothing": "Seva ina kazi yako yote. Hakuna cha kuweka akiba.",
       "waiting": "Bado haijafika kwenye seva: {{what}}.",
       "waitingLive": "Bado haijafika kwenye seva: {{what}}. Inaenda kwenye seva sasa."
+    },
+    "held": {
+      "apartAll": "Yote iko kwenye nakala yako ya mwisho ya akiba.",
+      "apartSome": "Haiko kwenye nakala yako ya mwisho ya akiba: {{what}}.",
+      "cardAll": "Yote iko kwenye kadi.",
+      "cardSome": "Bado haiko kwenye kadi: {{what}}."
     },
     "holds": {
       "recordings_one": "rekodi {{count, number}}",
@@ -8737,9 +8745,9 @@
     },
     "password": {
       "title": "Nenosiri lako",
-      "sub": "Nenosiri unaloingia nalo. Bila hilo, hakuna anayeweza kufungua nakala hii ya akiba.",
+      "sub": "Nenosiri unaloingia nalo. Utalihitaji ili kufungua nakala hii ya akiba baadaye.",
       "field": "Nenosiri",
-      "fieldHelp": "Nenosiri ambalo nakala ya akiba imefungwa nalo. Hakuna anayeweza kuifungua bila hilo.",
+      "fieldHelp": "Nenosiri ambalo nakala ya akiba imefungwa nalo. Unalihitaji ili kuifungua.",
       "again": "Liandike tena",
       "againHelp": "Nenosiri lilelile tena, ili kosa la kuandika lisikufungie nje ya nakala ya akiba.",
       "go": "Endelea",
@@ -8753,7 +8761,7 @@
       "setSub": "Nakala ya akiba hufungwa kwa nenosiri lako, na simu hii bado haina nenosiri lako.",
       "setForAccount": "Litakuwa pia nenosiri lako la kuingia, mara ijayo simu hii ikiwa mtandaoni.",
       "setForAccountName": "Litakuwa pia nenosiri lako la kuingia, mara ijayo simu hii ikiwa mtandaoni. Unaingia kwa {{name}} na nenosiri hili. Liandike jina hilo mahali.",
-      "setOwn": "Andika nenosiri unaloingia nalo. Bila hilo, hakuna anayeweza kufungua nakala hii ya akiba."
+      "setOwn": "Andika nenosiri unaloingia nalo. Utalihitaji ili kufungua nakala hii ya akiba baadaye."
     },
     "saving": {
       "title": "Inahifadhi nakala ya akiba",
@@ -8765,7 +8773,10 @@
       "doneLine": "Ina {{holds}}.",
       "parts_one": "Ni faili moja.",
       "parts_other": "Ni faili {{count, number}}. Ziweke pamoja.",
-      "apart": "Toa kadi au flash ya USB na uiweke mbali na simu.",
+      "eject": "Kabla ya kutoa kadi au flash ya USB, fungua mipangilio ya hifadhi ya simu na uguse Ondoa. Kisha iweke mbali na simu.",
+      "wait": "Subiri sekunde chache, kisha toa flash ya USB na uiweke mbali na simu.",
+      "cloud": "Folda hiyo ni ya programu nyingine. Nakala ya akiba iko salama programu hiyo ikishaipakia.",
+      "unsure": "Hakikisha folda hii haiko kwenye simu yenyewe. Nakala ya akiba iliyo hapo hupotea simu ikipotea.",
       "onPhone": "Nakala hii ya akiba iko kwenye simu yenyewe, kwa hivyo simu ikipotea nayo inapotea. Hifadhi nyingine kwenye kadi ya kumbukumbu au flash ya USB."
     },
     "restoring": {
@@ -8774,14 +8785,32 @@
       "pickFolder": "Chagua folda ya nakala ya akiba",
       "opening": "Inafunguka…",
       "pickFilesHelp": "Hufungua faili za simu: chagua kila faili ya nakala ya akiba, kwenye kadi, flash ya USB au kwenye Vipakuliwa.",
-      "pickFolderHelp": "Chagua folda ambamo simu huweka nakala ya akiba, ikiwa nakala iliwekwa kwenye folda.",
+      "pickFolderHelp": "Chagua folda ambamo nakala yako ya akiba imo. Kila nakala ya akiba iliyomo hupatikana.",
       "pickHelp": "Chagua kila faili ya nakala ya akiba, au folda ilimowekwa.",
+      "found_one": "Nakala {{count, number}} ya akiba imepatikana.",
+      "found_other": "Nakala {{count, number}} za akiba zimepatikana.",
+      "which": "Andika nenosiri ulilokuwa nalo ulipoihifadhi.",
+      "noPassword": "Sijui nenosiri lake",
       "looks": "Nakala hii ya akiba ina {{holds}}. Ilihifadhiwa: {{ago}}.",
+      "theirs_one": "Nyingine {{count, number}} ni ya mtu mwingine na imeachwa nje.",
+      "theirs_other": "Nyingine {{count, number}} ni za watu wengine na zimeachwa nje.",
+      "shut_one": "Nyingine {{count, number}} haikufunguka kwa nenosiri hili.",
+      "shut_other": "Nyingine {{count, number}} hazikufunguka kwa nenosiri hili.",
       "go": "Rejesha",
       "goHelp": "Hurudisha kazi kwenye simu hii. Kazi yako mwenyewe huenda kwenye seva ukiwa mtandaoni tena.",
       "progress": "Inarejesha…",
       "unsealing": "Inafungua nakala ya akiba kwa nenosiri lako…",
       "done": "Imerejeshwa"
+    },
+    "send": {
+      "title": "Itume kwenye seva",
+      "what": "Seva inaweza kufungua nakala hii ya akiba bila nenosiri lake na kupokea kazi unayoruhusiwa kuwasilisha. Inahitaji intaneti. Seva huifuta ndani ya siku 7.",
+      "go": "Tuma",
+      "sending": "Inatuma…",
+      "opening": "Imetumwa. Seva inaifungua…",
+      "later": "Imetumwa. Seva itapokea kazi hiyo baada ya dakika chache.",
+      "offline": "Hakuna intaneti. Unganisha, kisha ujaribu tena. Itaendelea pale ilipoishia.",
+      "done": "Imetumwa"
     },
     "parts": {
       "missing": "Faili ambazo bado hazipo: {{files}}. Zirejeshe utakapozipata.",
@@ -8805,7 +8834,8 @@
       "refused_other": "Mabadiliko {{count, number}} hayakupita ukaguzi wake na yaliachwa nje.",
       "damaged": "Vilivyoharibika na kuachwa nje: {{what}}.",
       "notHere_one": "Pakua lugha {{count, number}} zaidi ili uone yote.",
-      "notHere_other": "Pakua lugha {{count, number}} zaidi ili uone yote."
+      "notHere_other": "Pakua lugha {{count, number}} zaidi ili uone yote.",
+      "none": "Hakukuwa na kitu kwenye nakala hii ya akiba."
     },
     "outcome": {
       "nothing": "Hakuna cha kuweka akiba: seva ina kazi yako yote.",
@@ -8815,10 +8845,12 @@
       "newer": "Nakala hii ya akiba ilihifadhiwa na toleo jipya zaidi la LangQuest. Sasisha programu, kisha ujaribu tena.",
       "unfinished": "Nakala hii ya akiba haikukamilika ilipohifadhiwa. Hifadhi mpya.",
       "damaged": "Nakala hii ya akiba imeharibika na haiwezi kufunguliwa.",
-      "someone-else": "Nakala hii ya akiba ni ya mtu mwingine. Ni aliyeihifadhi pekee anayeweza kuirejesha.",
+      "someone-else": "Nakala hii ya akiba ni ya mtu mwingine, kwa hivyo haiwezi kurejeshwa kwenye simu hii. Seva inaweza kupokea kazi yake.",
       "no-room": "Kadi au flash ya USB imejaa. Futa vitu ili kupata nafasi, au chagua nyingine.",
+      "phone-full": "Simu hii imejaa. Futa vitu ili kupata nafasi, kisha ujaribu tena.",
       "gone": "Folda haifikiki. Rudisha kadi au flash ya USB, au chagua folda nyingine.",
       "other-backup": "Folda hiyo ina nakala nyingine ya akiba. Chagua folda ya nakala hii ya akiba, au folda tupu.",
+      "restore-first": "Folda hiyo ina nakala yako ya akiba yenye kazi ambayo haiko kwenye simu hii. Irejeshe kwanza, au chagua folda tupu.",
       "cancelled": "Imesimamishwa.",
       "failed": "Nakala ya akiba haikufaulu. Jaribu tena."
     },
@@ -8848,6 +8880,8 @@
       "refusedCount_other": "Mabadiliko {{count, number}} yamekataliwa",
       "waitingCount_one": "Badiliko {{count, number}} linasubiri nakala ya akiba au simu ya aliyelifanya",
       "waitingCount_other": "Mabadiliko {{count, number}} yanasubiri nakala za akiba au simu za walioyafanya",
+      "leftOut_one": "Rekodi {{count, number}} imeachwa nje: badiliko lake haliko kwenye seva",
+      "leftOut_other": "Rekodi {{count, number}} zimeachwa nje: mabadiliko yake hayako kwenye seva",
       "damagedCount_one": "Kipande {{count, number}} kilichoharibika kimeachwa nje",
       "damagedCount_other": "Vipande {{count, number}} vilivyoharibika vimeachwa nje",
       "notAllowed": "Nakala za akiba hazijawashwa kwa shirika lako, au wewe si mwanachama wake.",

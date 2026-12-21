@@ -1,28 +1,29 @@
 // i18n-ignore-file: files, keys and records; no words shown to people.
 import {
-  backupSummaryOf, newBackupId, newDataKey, parseBackupKeys, partsOf, wrapForPassword, wrapForServer, type BackupCrypto, type BackupHeader, type BackupIndex
+  backupSummaryOf, newBackupId, newDataKey, parseBackupKeys, wrapForPassword, wrapForServer, type BackupCrypto, type BackupHeader, type BackupIndex
 } from '@langquest-next/core/backup';
 import { base64urlDecode, base64urlEncode } from '@langquest-next/core/nearby';
 import {
-  BACKUP_DIAG_SCHEMA, BackupFolderHeld, backupContentsOf, emptyRestoreReport, openBackupFile, openBackupFolder, planPieces, restoreBackupPart, updateBackupFolder, writeBackupFile,
-  type BackupFile, type BackupFolder, type BackupNamedFile, type BackupFolderReadable, type BackupOut, type BackupReadable, type BackupRestoreReport, type BackupSeal, type OpenedBackup
+  BACKUP_DIAG_SCHEMA, BackupFolderHeld, backupContentsOf, FOLDER_HEADER, openBackupFolder, planPieces, updateBackupFolder, writeBackupFile,
+  type BackupFile, type BackupFolder, type BackupNamedFile, type BackupFolderReadable, type BackupOut, type BackupReadable, type BackupSeal
 } from '@langquest-next/sync/backup';
-import type { NearbySigner } from '@langquest-next/sync/nearby';
-import { sha256 } from '@noble/hashes/sha2';
 import * as Crypto from 'expo-crypto';
 import { Directory, File, FileMode } from 'expo-file-system';
+import { Platform } from 'react-native';
 import { diagnostics } from '../diagnostics/diagnostics';
-import { nearbyMarks, phoneSignerFor, readRevoked, ROOT_KEYS } from '../nearby/nearbyPhone.native';
-import { nobleSha256, nobleVerify } from '../nearby/nearbyCryptoModel';
+import { nearbyMarks } from '../nearby/nearbyPhone.native';
+import { signOpenLanguage } from '../nearby/signOpenLanguage';
 import { deviceOnlyStorage } from '../server/secureStorage';
 import { getStore } from '../storage/store';
 import { getBlobStore } from '../sync/blobs';
 import { backupCryptoOf, type BackupAes } from './backupCryptoModel';
-import { backupFileName, backupRecords, goesWithPhone, type BackupOutcome, type BackupRecord, type BackupRecords, type BackupSaved, type BackupLook, type BackupRestored, type BackupWaiting, type PreparedSeal, type SaveAsk } from './backupModel';
+import { heldOf, notHeld, readHeld, type BackupIds } from './backupHeld';
+import { BackupStopped, backupFileName, backupRecords, goesWithPhone, type BackupOutcome, type BackupRecord, type BackupRecords, type BackupSaved, type BackupWaiting, type PreparedSeal, type SaveAsk } from './backupModel';
 
 /**
  * Backups on an Android phone or an iPhone (docs/backups.md): save one to a folder the person
- * picks, keep one up to date in a folder (by itself on Android, by hand on an iPhone), and restore one into this phone's log. The
+ * picks, and keep one up to date in a folder (by itself on Android, by hand on an iPhone).
+ * Restoring one, or sending one to the server, is backupRestorePhone.native.ts. The
  * format, the seal and the restore's rules are core's and sync's; here are the phone's pieces:
  * expo-crypto's native AES-GCM (JavaScript AES is too slow for gigabytes), the folder the system
  * picker grants (no new permission), the event store, the file store and nearby's marks.
@@ -49,7 +50,7 @@ const aes: BackupAes = {
  * call answered from another thread (a key made and dropped), so whatever waits for JavaScript runs
  * first. A timer would not do: Android stops them while its folder picker covers the app.
  */
-const cryptoOf = (heard?: (done: number) => void): BackupCrypto => backupCryptoOf((n) => Crypto.getRandomBytes(n), aes, async (done) => {
+export const cryptoOf = (heard?: (done: number) => void): BackupCrypto => backupCryptoOf((n) => Crypto.getRandomBytes(n), aes, async (done) => {
   heard?.(done);
   await Crypto.AESEncryptionKey.generate();
 });
@@ -65,6 +66,10 @@ const MIME = 'application/octet-stream';
 const lastKey = (actorId: string) => `backupLast:${actorId}`;
 const folderLastKey = (actorId: string) => `backupFolderLast:${actorId}`;
 const folderKey = (actorId: string) => `backupFolder:${actorId}`;
+/** What the last backup kept apart from the phone holds, and what the kept folder holds (backupHeld.ts). */
+const heldKey = (actorId: string, what: 'apart' | 'folder') => `backupHeld:${what}:${actorId}`;
+/** The folders this phone wrote or has restored, by their backup's id, each with the update it knows of. */
+const knownKey = (actorId: string) => `backupFoldersKnown:${actorId}`;
 /** The kept folder's seal: its data key and header, device-only in the Keychain or Keystore, so the folder updates without the password. */
 const folderSealKey = (actorId: string) => `backup-folder-seal:${actorId}`;
 /**
@@ -74,27 +79,26 @@ const folderSealKey = (actorId: string) => `backup-folder-seal:${actorId}`;
 const keptKeys = deviceOnlyStorage;
 
 let allowed = false;
-function diag(n: Record<string, number>, t: Record<string, string>): void {
+export function diag(n: Record<string, number>, t: Record<string, string>): void {
   if (!allowed) { diagnostics.allow(BACKUP_DIAG_SCHEMA); allowed = true; }
   diagnostics.record('backup', { n, t });
 }
 
 // ---- reading and writing the person's files ------------------------------------------------
 
+async function readAt(file: File, offset: number, length: number): Promise<Uint8Array> {
+  const handle = file.open(FileMode.ReadOnly);
+  try {
+    handle.offset = offset;
+    return await handle.readBytes(length);
+  } finally {
+    handle.close();
+  }
+}
+
 /** One file the picker granted, read a piece at a time. */
-function readableFile(file: File): BackupReadable {
-  return {
-    size: file.size ?? 0,
-    async read(offset, length) {
-      const handle = file.open(FileMode.ReadOnly);
-      try {
-        handle.offset = offset;
-        return await handle.readBytes(length);
-      } finally {
-        handle.close();
-      }
-    }
-  };
+export function readableFile(file: File): BackupReadable {
+  return { size: file.size ?? 0, read: (offset, length) => readAt(file, offset, length) };
 }
 
 function writer(file: File): BackupOut {
@@ -106,29 +110,39 @@ function writer(file: File): BackupOut {
 }
 
 /** The files directly in a folder, by name. */
-function filesIn(dir: Directory): Map<string, File> {
+export function filesIn(dir: Directory): Map<string, File> {
   const out = new Map<string, File>();
   for (const item of dir.list()) if (item instanceof File) out.set(item.name, item);
   return out;
 }
 
-function folderOf(dir: Directory): BackupFolder & BackupFolderReadable {
+/**
+ * A folder the person picked. Listed once and followed from there: Android asks the folder's app
+ * for each file's name, one question a file, so listing it again for every piece read or written
+ * cost a folder of 200 recordings 40,000 questions to read back.
+ */
+export function folderOf(dir: Directory): BackupFolder & BackupFolderReadable {
+  let listed: Map<string, File> | null = null;
+  const here = () => (listed ??= filesIn(dir));
   return {
     async list() {
-      return new Map([...filesIn(dir)].map(([name, f]) => [name, f.size ?? 0]));
+      listed = filesIn(dir);
+      return new Map([...listed].map(([name, f]) => [name, f.size ?? 0]));
     },
     async create(name) {
       // A piece is written whole or again: one left half-written by a card pulled out has the wrong size, and goes first.
-      filesIn(dir).get(name)?.delete();
-      return writer(dir.createFile(name, MIME));
+      here().get(name)?.delete();
+      const file = dir.createFile(name, MIME);
+      here().set(name, file);
+      return writer(file);
     },
     async remove(name) {
-      filesIn(dir).get(name)?.delete();
+      here().get(name)?.delete();
+      here().delete(name);
     },
     async read(name, offset, length) {
-      const f = filesIn(dir).get(name);
-      if (!f) return new Uint8Array(0);
-      return readableFile(f).read(offset, length);
+      const f = here().get(name);
+      return f ? readAt(f, offset, length) : new Uint8Array(0);
     }
   };
 }
@@ -152,11 +166,6 @@ export async function pickBackupFiles(): Promise<File[]> {
   }
 }
 
-/** Share nearby's signer for this organization, so what is still unsigned goes signed (decision 236); null where nearby is off. */
-export function backupSigner(orgId: string, actorId: string): Promise<NearbySigner | null> {
-  return phoneSignerFor(orgId, actorId);
-}
-
 // ---- what to save --------------------------------------------------------------------------
 
 /** The recordings unsent work names, read from the file store as they go into the backup. */
@@ -177,30 +186,58 @@ async function filesToSave(named: readonly (Omit<BackupNamedFile, 'mark'> & { ma
   return out;
 }
 
-/** The unsent changes of these organizations, and the recordings they name or the open language still owes the server. */
-async function unsentContents(ask: Pick<SaveAsk, 'orgIds' | 'moreFiles'>) {
-  const contents = await backupContentsOf(await getStore(), new Set(ask.orgIds));
-  const extra = (await ask.moreFiles?.().catch(() => [])) ?? [];
-  return { pieces: contents.pieces, named: [...contents.files, ...extra.filter((f) => !contents.files.some((c) => c.hash === f.hash))] };
+/** What the server lacks of these organizations' work, in every language: the unsent changes, and the recordings on this phone still to upload. */
+async function unsentContents(orgIds: readonly string[]) {
+  const blobs = await getBlobStore();
+  return backupContentsOf(await getStore(), new Set(orgIds), blobs.snapshot());
 }
 
-async function planFor(ask: Pick<SaveAsk, 'orgIds' | 'signFirst' | 'moreFiles'>, seal: BackupSeal) {
+type Contents = Awaited<ReturnType<typeof unsentContents>>;
+const idsOf = (pieces: Contents['pieces'], files: readonly { hash: string }[]): BackupIds => ({ rows: pieces.flatMap((p) => p.rows.map((r) => r.event.id)), files: files.map((f) => f.hash) });
+
+/** A save's pieces, and the ids of what they hold. */
+async function planFor(ask: Pick<SaveAsk, 'orgIds'>, seal: BackupSeal) {
   // What is still unsigned is signed first, where Share nearby can sign, so the web app can deliver it as its author's (decision 236).
-  await ask.signFirst?.().catch(() => undefined);
-  const { pieces, named } = await unsentContents(ask);
-  return planPieces(seal, pieces, await filesToSave(named));
+  await signOpenLanguage().catch(() => undefined);
+  const { pieces, files } = await unsentContents(ask.orgIds);
+  const saved = await filesToSave(files);
+  return { planned: await planPieces(seal, pieces, saved), ids: idsOf(pieces, saved) };
 }
 
 /**
  * What a save would hold now, counted without sealing or reading a recording: the changes the
- * server has not confirmed, and the recordings on this phone it lacks. With neither, Save is not
- * offered: it would ask for a password and a folder only to write nothing (backupNow).
+ * server has not confirmed, and the recordings on this phone it lacks, in every language. With
+ * neither, Save is not offered: it would ask for a password and a folder only to write nothing
+ * (backupNow). And how much of it is in no backup yet: in the last one kept apart from the phone
+ * (`apart`; an iPhone's kept folder is on a stick, so it counts), and in the copy on the phone's
+ * own card (`card`).
  */
-export async function unsentHere(ask: Pick<SaveAsk, 'orgIds' | 'moreFiles'>): Promise<BackupWaiting> {
-  const { pieces, named } = await unsentContents(ask);
+export async function unsentHere(ask: Pick<SaveAsk, 'actorId' | 'orgIds'>): Promise<BackupWaiting> {
+  const { pieces, files } = await unsentContents(ask.orgIds);
   const blobs = await getBlobStore();
-  const recordings = named.filter((f) => blobs.has(f.hash) && blobs.exists({ hash: f.hash, format: (f.format ?? blobs.formatOf(f.hash) ?? 'm4a') as 'm4a' })).length;
-  return { changes: pieces.reduce((n, p) => n + p.rows.length, 0), recordings };
+  const here = files.filter((f) => blobs.has(f.hash) && blobs.exists({ hash: f.hash, format: (f.format ?? blobs.formatOf(f.hash) ?? 'm4a') as 'm4a' }));
+  const ids = idsOf(pieces, here);
+  const store = await getStore();
+  const apart = readHeld(await store.meta(heldKey(ask.actorId, 'apart')));
+  const folder = (await keptFolder(ask.actorId))?.on ? readHeld(await store.meta(heldKey(ask.actorId, 'folder'))) : null;
+  return {
+    changes: ids.rows.length, recordings: ids.files.length,
+    refused: pieces.reduce((n, p) => n + p.rows.filter((r) => r.status === 'rejected').length, 0),
+    apart: notHeld(ids, Platform.OS === 'ios' ? [apart, folder] : [apart]),
+    card: Platform.OS === 'ios' ? null : notHeld(ids, [folder])
+  };
+}
+
+/** Progress as the sheet asked for it, which is also where a person's Cancel takes hold: between two chunks. */
+const stopping = (ask: Pick<SaveAsk, 'progress' | 'stopped'>) => (done: number, total: number) => {
+  if (ask.stopped?.()) throw new BackupStopped();
+  ask.progress?.(done, total);
+};
+
+/** Why writing or restoring stopped, from what was thrown; `otherwise` when it does not say. */
+export function outcomeOf(e: unknown, otherwise: 'failed' | 'gone', full: 'no-room' | 'phone-full' = 'no-room'): Exclude<BackupOutcome, 'ok'> {
+  if (e instanceof BackupStopped) return 'cancelled';
+  return /space|full|ENOSPC/i.test(String(e)) ? full : otherwise;
 }
 
 interface Sealed extends PreparedSeal { seal: BackupSeal }
@@ -267,7 +304,7 @@ export async function readRecords(actorId: string): Promise<BackupRecords> {
   return backupRecords(await read(lastKey(actorId)), await read(folderLastKey(actorId)));
 }
 
-const summaryOf = (index: readonly BackupIndex[]) => {
+export const summaryOf = (index: readonly BackupIndex[]) => {
   const s = backupSummaryOf(index);
   return { recordings: s.recordings, changes: s.changes, people: s.people, bytes: s.bytes };
 };
@@ -283,7 +320,7 @@ export async function saveBackup(ask: SaveAsk, dir: Directory, sealed?: Promise<
     if (!BACKUPS_BUILT) return { outcome: 'no-key' };
     const { seal, kdfMs } = await (sealed ?? sealOf(ask, ask.now));
     kdf = kdfMs;
-    const planned = await planFor(ask, seal);
+    const { planned, ids } = await planFor(ask, seal);
     if (planned.length === 0) {
       diag({ ms: Date.now() - started, kdfMs }, { event: 'save', outcome: 'nothing' });
       return { outcome: 'nothing' };
@@ -295,17 +332,19 @@ export async function saveBackup(ask: SaveAsk, dir: Directory, sealed?: Promise<
         made.push(file);
         return writer(file);
       }
-    }, { progress: ask.progress });
+    }, { progress: stopping(ask) });
     const summary = summaryOf(written.index);
     const kept = await keptFolder(ask.actorId);
     const withPhone = goesWithPhone(dir.uri, kept?.on ? kept.uri : null);
     await keepRecord(ask.actorId, { at: ask.now, where: 'file', ...summary, parts: written.parts, ...(withPhone ? { withPhone } : {}) });
+    // One saved on the phone itself is lost with it, so what an older one kept apart holds still counts.
+    if (!withPhone) await (await getStore()).setMeta(heldKey(ask.actorId, 'apart'), JSON.stringify(heldOf(ids)));
     diag({ ms: Date.now() - started, kdfMs, ...summary, bytes: written.bytes, parts: written.parts, pieces: written.pieces }, { event: 'save', outcome: 'ok' });
     return { outcome: 'ok', ...summary, parts: written.parts, names: made.map((f) => f.name) };
   } catch (e) {
     // Half a backup that looks whole is never left: a file without its trailer is refused anyway, and goes.
     for (const f of made) { try { f.delete(); } catch { /* the card may be gone */ } }
-    const outcome: BackupOutcome = /space|full|ENOSPC/i.test(String(e)) ? 'no-room' : 'failed';
+    const outcome = outcomeOf(e, 'failed');
     diag({ ms: Date.now() - started, kdfMs: kdf }, { event: 'save', outcome, error: e instanceof Error ? e.name : 'unknown' });
     return { outcome };
   }
@@ -331,11 +370,64 @@ export async function keptFolder(actorId: string): Promise<KeptFolder | null> {
   }
 }
 
-/** Turns the folder on: the password is asked once, here, and only the seal it opens is kept. */
+/** The folders this phone knows all of: `id` to the update it wrote or restored last. */
+async function foldersKnown(actorId: string): Promise<Record<string, number>> {
+  try {
+    return (JSON.parse((await (await getStore()).meta(knownKey(actorId))) ?? '{}') as Record<string, number> | null) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** This phone wrote this update of a folder, or took in all it holds: turned on again, the folder may go on from it. */
+export async function folderKnown(actorId: string, id: string, seq: number): Promise<void> {
+  const known = await foldersKnown(actorId);
+  if ((known[id] ?? -1) >= seq) return;
+  await (await getStore()).setMeta(knownKey(actorId), JSON.stringify({ ...known, [id]: seq }));
+}
+
+/**
+ * The backup already in a folder the person turns on: their own, to go on with, or null for a
+ * folder with none. An update removes whatever the phone does not hold, so a folder is only gone
+ * on with when this phone wrote it or has restored it: after a phone is lost, the card that comes
+ * back may hold the only copy of its work (`restore-first`). Anyone else's, or one another password
+ * opens, is `other-backup`.
+ */
+async function backupIn(dir: Directory, ask: SaveAsk): Promise<KeptSeal | 'other-backup' | 'restore-first' | null> {
+  const folder = folderOf(dir);
+  if (!(await folder.list()).has(FOLDER_HEADER)) return null;
+  const got = await openBackupFolder(folder, cryptoOf(ask.heard), { password: ask.password });
+  if ('error' in got) {
+    // A header that does not read, or a first update cut short: nothing there restores, so nothing is lost by starting over.
+    if (got.error === 'not-a-backup') return null;
+    if (got.error === 'unfinished') { await folder.remove(FOLDER_HEADER); return null; }
+    return 'other-backup';
+  }
+  if (got.index.savedBy !== ask.actorId) return 'other-backup';
+  const known = (await foldersKnown(ask.actorId))[got.header.id];
+  if (got.index.pieces.length > 0 && (known === undefined || got.index.seq > known)) return 'restore-first';
+  return { header: got.header, dataKey: base64urlEncode(got.dataKey) };
+}
+
+/** Turns the folder on: the password is asked once, here, and only the seal it opens is kept. The person's own backup already there goes on. */
 export async function keepFolder(ask: SaveAsk, dir: Directory, sealed?: Promise<Sealed>): Promise<BackupSaved> {
   if (!BACKUPS_BUILT) return { outcome: 'no-key' };
-  const { seal } = await (sealed ?? sealOf(ask, ask.now));
-  const stored: KeptSeal = { header: seal.header, dataKey: base64urlEncode(seal.dataKey) };
+  let there: KeptSeal | 'other-backup' | 'restore-first' | null;
+  let stored: KeptSeal;
+  try {
+    there = await backupIn(dir, ask);
+    if (typeof there === 'string') {
+      diag({}, { event: 'folder', outcome: there });
+      return { outcome: there };
+    }
+    if (there) stored = there;
+    else {
+      const { seal } = await (sealed ?? sealOf(ask, ask.now));
+      stored = { header: seal.header, dataKey: base64urlEncode(seal.dataKey) };
+    }
+  } catch (e) {
+    return { outcome: outcomeOf(e, 'gone') };
+  }
   const kept: KeptFolder = { uri: dir.uri, on: true };
   await keptKeys.setItem(folderSealKey(ask.actorId), JSON.stringify(stored));
   await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify(kept));
@@ -344,8 +436,8 @@ export async function keepFolder(ask: SaveAsk, dir: Directory, sealed?: Promise<
   // off, the folder was turned on, nothing was written, and the sheet said there was nothing to save.
   while (updating) await updating.catch(() => undefined);
   const first = await oneUpdate(() => bringUpToDate({ ...ask, password: '' }, kept, stored, dir));
-  // Someone else's backup is there: the folder is not kept, so the person picks another.
-  if (first.outcome === 'other-backup') await stopFolder(ask.actorId);
+  // Someone else's backup is there, or the person stopped it: the folder is not kept.
+  if (first.outcome === 'other-backup' || first.outcome === 'cancelled') await stopFolder(ask.actorId);
   return first;
 }
 
@@ -374,8 +466,8 @@ export async function rewrapFolder(actorId: string, password: string): Promise<b
 /** The folder took this header; unless the key was wrapped again meanwhile, it need not be written again. */
 async function headerTaken(actorId: string, header: BackupHeader): Promise<void> {
   const now = await readKeptSeal(actorId);
-  if (now?.newHeader !== true || now.header.password.salt !== header.password.salt) return;
-  await keptKeys.setItem(folderSealKey(actorId), JSON.stringify({ header: now.header, dataKey: now.dataKey } satisfies KeptSeal));
+  if (!now || now.header.password.salt !== header.password.salt) return;
+  await keptKeys.setItem(folderSealKey(actorId), JSON.stringify({ header, dataKey: now.dataKey } satisfies KeptSeal));
 }
 
 let updating: Promise<BackupSaved> | null = null;
@@ -402,7 +494,11 @@ async function bringUpToDate(ask: Omit<SaveAsk, 'plainNames'>, kept: KeptFolder,
   const started = Date.now();
   const dataKey = base64urlDecode(stored.dataKey);
   if (!dataKey) return { outcome: 'failed' };
-  const seal: BackupSeal = { crypto, dataKey, header: stored.header, savedBy: ask.actorId, savedAt: ask.now };
+  // The organizations it holds are the person's now: a piece of one the header does not name would leave the whole folder unreadable.
+  const orgIds = [...ask.orgIds].sort();
+  const moved = orgIds.join() !== stored.header.orgIds.join();
+  const header = moved ? { ...stored.header, orgIds } : stored.header;
+  const seal: BackupSeal = { crypto, dataKey, header, savedBy: ask.actorId, savedAt: ask.now };
   let dir: Directory;
   try {
     dir = picked ?? new Directory(kept.uri);
@@ -413,8 +509,11 @@ async function bringUpToDate(ask: Omit<SaveAsk, 'plainNames'>, kept: KeptFolder,
     return { outcome: 'gone' };
   }
   try {
-    const updated = await updateBackupFolder(seal, await planFor(ask, seal), folderOf(dir), { progress: ask.progress, newHeader: stored.newHeader === true });
-    if (stored.newHeader === true) await headerTaken(ask.actorId, stored.header);
+    const { planned, ids } = await planFor(ask, seal);
+    const updated = await updateBackupFolder(seal, planned, folderOf(dir), { progress: stopping(ask), newHeader: moved || stored.newHeader === true });
+    if (moved || stored.newHeader === true) await headerTaken(ask.actorId, header);
+    await folderKnown(ask.actorId, header.id, updated.seq);
+    await (await getStore()).setMeta(heldKey(ask.actorId, 'folder'), JSON.stringify(heldOf(ids)));
     if (picked && picked.uri !== kept.uri) await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify({ uri: picked.uri, on: true } satisfies KeptFolder));
     const summary = summaryOf([updated.index]);
     await keepRecord(ask.actorId, { at: ask.now, where: 'folder', ...summary, parts: 1 });
@@ -425,102 +524,10 @@ async function bringUpToDate(ask: Omit<SaveAsk, 'plainNames'>, kept: KeptFolder,
       diag({ ms: Date.now() - started }, { event: 'folder', outcome: 'other-backup' });
       return { outcome: 'other-backup' };
     }
-    const outcome: BackupOutcome = /space|full|ENOSPC/i.test(String(e)) ? 'no-room' : 'gone';
-    await keepGone(ask.actorId, ask.now);
+    const outcome = outcomeOf(e, 'gone');
+    // Stopped by the person: what is in the folder still opens, and the next update goes on from it.
+    if (outcome !== 'cancelled') await keepGone(ask.actorId, ask.now);
     diag({ ms: Date.now() - started }, { event: 'folder', outcome, error: e instanceof Error ? e.name : 'unknown' });
     return { outcome };
   }
-}
-
-// ---- Restore from a backup -----------------------------------------------------------------
-
-export interface OpenedParts {
-  parts: OpenedBackup[];
-  look: BackupLook;
-}
-
-/** Opens what the person picked, each part with the password or the key the first gave, and says what it holds. */
-export async function openPicked(picked: { files?: File[]; folder?: Directory }, password: string, heard?: (done: number) => void): Promise<OpenedParts | { outcome: BackupOutcome }> {
-  const opening = cryptoOf(heard);
-  const parts: OpenedBackup[] = [];
-  let unlock: { password: string } | { dataKey: Uint8Array; id: string } = { password };
-  let firstError: BackupOutcome | null = null;
-  const sources: (() => Promise<OpenedBackup | { error: string }>)[] = picked.folder
-    ? [() => openBackupFolder(folderOf(picked.folder!), opening, unlock)]
-    : (picked.files ?? []).map((f) => () => openBackupFile(readableFile(f), opening, unlock));
-  for (const open of sources) {
-    const got = await open();
-    if ('error' in got) { firstError ??= got.error as BackupOutcome; continue; }
-    // Parts of one backup only: the first decides which.
-    if (parts.length && got.header.id !== parts[0]!.header.id) continue;
-    if (!parts.some((p) => p.index.part === got.index.part && p.index.seq === got.index.seq)) parts.push(got);
-    unlock = { dataKey: got.dataKey, id: got.header.id };
-  }
-  if (!parts.length) {
-    diag({}, { event: 'restore', outcome: firstError ?? 'not-a-backup' });
-    return { outcome: firstError ?? 'not-a-backup' };
-  }
-  const indexes = parts.map((p) => p.index);
-  return { parts, look: { ...summaryOf(indexes), savedBy: indexes[0]!.savedBy, savedAt: indexes[0]!.savedAt, ...partsOf(indexes), orgIds: [...new Set(indexes.flatMap((i) => i.orgIds))] } };
-}
-
-/** A recording, a chunk at a time, into the file store's staging name, named only once its hash checks. */
-async function filesTarget() {
-  const store = await getBlobStore();
-  return {
-    has: async (hash: string) => store.has(hash),
-    async begin(entry: { hash: string; format: string }) {
-      const ref = { hash: entry.hash, format: entry.format as 'm4a' };
-      const staged = store.stagingFor(ref, true);
-      if (staged.exists) staged.delete();
-      staged.create();
-      const handle = staged.open(FileMode.WriteOnly);
-      const hash = sha256.create();
-      let size = 0;
-      return {
-        async write(bytes: Uint8Array) { hash.update(bytes); size += bytes.length; await handle.writeBytes(bytes); },
-        async commit() {
-          handle.close();
-          if (base16(hash.digest()) !== entry.hash) return false;
-          store.commitStaged(ref, size, true);
-          return true;
-        },
-        async discard() {
-          try { handle.close(); } catch { /* closed already */ }
-          try { if (staged.exists) staged.delete(); } catch { /* the store's startup cleanup takes it */ }
-        }
-      };
-    }
-  };
-}
-
-const base16 = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
-
-/** Restores every part opened, insert-only: twice is the same as once. */
-export async function restoreParts(opened: OpenedParts, actorId: string, refold: (orgId: string, streamId: string) => Promise<void>, progress?: (done: number, total: number) => void): Promise<BackupRestored> {
-  const started = Date.now();
-  const store = await getStore();
-  const revoked = new Map<string, Awaited<ReturnType<typeof readRevoked>>>();
-  for (const orgId of opened.look.orgIds) revoked.set(orgId, await readRevoked(orgId).catch(() => null));
-  const check = ROOT_KEYS.size ? { rootKeys: ROOT_KEYS, verify: nobleVerify, sha256: nobleSha256, revoked: (orgId: string) => revoked.get(orgId)?.list } : undefined;
-  const target = { store, me: actorId, files: await filesTarget(), marks: await nearbyMarks(), refold, ...(check ? { check } : {}), ...(progress ? { progress } : {}) };
-  // A language whose stream held nothing before this restore was never downloaded here: its work waits in the log until it is.
-  const streams = new Map(opened.parts.flatMap((p) => p.index.pieces.filter((x) => x.kind === 'events').map((x) => [`${x.orgId}\n${x.streamId}`, x] as const)));
-  let notHere = 0;
-  for (const s of streams.values()) if ((await store.count(s.orgId, s.streamId)) === 0) notHere += 1;
-  let report: BackupRestoreReport = emptyRestoreReport();
-  for (const part of opened.parts) {
-    const done = await restoreBackupPart(part, target, report);
-    if ('refusal' in done) {
-      diag({ ms: Date.now() - started }, { event: 'restore', outcome: done.refusal });
-      return { outcome: done.refusal };
-    }
-    report = done;
-  }
-  const r = report;
-  diag({
-    ms: Date.now() - started, parts: opened.parts.length, own: r.own, teammates: r.teammates, rejected: r.rejected, already: r.already, waiting: r.waiting,
-    refused: r.refused, files: r.files, filesAlready: r.filesAlready, damaged: r.damaged.events + r.damaged.files
-  }, { event: 'restore', outcome: 'ok' });
-  return { outcome: 'ok', report: r, notHere };
 }

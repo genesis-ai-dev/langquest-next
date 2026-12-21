@@ -8689,8 +8689,8 @@
   },
   "backup": {
     "title": "Backup",
-    "help": "A copy of the work on this phone that has not reached the server, sealed with your password. Keep it on a card or a stick, away from the phone.",
-    "intro": "A backup brings back work that has not reached the server yet. It is sealed with your password.",
+    "help": "A copy of the work on this phone that has not reached the server, locked with your password. Keep it on a card or a stick, away from the phone.",
+    "intro": "A backup brings back work that has not reached the server yet. It is locked with your password.",
     "save": "Save a backup",
     "saveFor": "For a phone that is lost, stolen or broken. Save it to a memory card or USB stick, then keep that away from the phone.",
     "saveHelp": "Choose a folder on a memory card or USB stick, and the phone writes a backup file there.",
@@ -8701,7 +8701,7 @@
     "folderSubHand": "Update it here when the stick is plugged in. No password.",
     "card": {
       "label": "Keep a copy on this phone's memory card",
-      "sub": "The copy updates by itself each time you do new work. It goes on a small memory card that you add to the phone, plugged in beside the SIM card on many phones. It is not a card or stick you plug in where the charger goes. It helps if the phone breaks or is reset, but not if the phone is lost or taken.",
+      "sub": "It updates by itself each time you do new work. It needs a small memory card plugged into the phone, often beside the SIM card, not a stick in the charger port. It helps if the phone breaks, but not if it is lost.",
       "onSub": "It updates by itself each time you do new work, while the card is in the phone.",
       "goesSaved": "If the phone is lost or taken, this copy goes with it. Last backup you saved yourself: {{ago}}.",
       "goesNever": "If the phone is lost or taken, this copy goes with it. Save a backup too, and keep it away from the phone.",
@@ -8711,9 +8711,11 @@
     "update": "Update the backup",
     "updateHelp": "Choose the backup's folder on the stick. Only what is new is written, and no password is asked.",
     "doneHelp": "Closes this and goes back to Sync and offline.",
+    "cancelHelp": "Stops it. You can start again later.",
     "line": {
       "never": "No backup saved yet",
       "saved": "Last saved {{ago}}",
+      "all": "All in your last backup · {{ago}}",
       "folder": "Kept in a folder · updated {{ago}}",
       "folderGone": "The backup folder is missing or full",
       "card": "On the memory card · updated {{ago}}",
@@ -8724,6 +8726,12 @@
       "nothing": "The server has all your work. Nothing to back up.",
       "waiting": "Not on the server yet: {{what}}.",
       "waitingLive": "Not on the server yet: {{what}}. It is going there now."
+    },
+    "held": {
+      "apartAll": "All of it is in your last backup.",
+      "apartSome": "Not in your last backup: {{what}}.",
+      "cardAll": "All of it is on the card.",
+      "cardSome": "Not on the card yet: {{what}}."
     },
     "holds": {
       "recordings_one": "{{count, number}} recording",
@@ -8737,9 +8745,9 @@
     },
     "password": {
       "title": "Your password",
-      "sub": "The password you sign in with. Without it, nobody can open this backup.",
+      "sub": "The password you sign in with. You need it to open this backup later.",
       "field": "Password",
-      "fieldHelp": "The password the backup is sealed with. Nobody can open the backup without it.",
+      "fieldHelp": "The password the backup is locked with. You need it to open the backup.",
       "again": "Type it again",
       "againHelp": "The same password again, so a typing mistake cannot shut you out of the backup.",
       "go": "Continue",
@@ -8750,14 +8758,14 @@
       "differ": "The two passwords are not the same.",
       "short": "Use at least 8 characters.",
       "setTitle": "Set a password",
-      "setSub": "A backup is sealed with your password, and this phone has none for you yet.",
+      "setSub": "A backup is locked with your password, and this phone has none for you yet.",
       "setForAccount": "It becomes your password for signing in too, the next time this phone is online.",
       "setForAccountName": "It becomes your password for signing in too, the next time this phone is online. You sign in with {{name}} and this password. Write the name down.",
-      "setOwn": "Type the password you sign in with. Without it, nobody can open this backup."
+      "setOwn": "Type the password you sign in with. You need it to open this backup later."
     },
     "saving": {
       "title": "Saving a backup",
-      "sealing": "Sealing it with your password and gathering your work…",
+      "sealing": "Locking it with your password and gathering your work…",
       "gathering": "Gathering what is new…",
       "progress": "{{done}} of {{total}}",
       "keep": "Keep LangQuest open until it is done.",
@@ -8765,7 +8773,10 @@
       "doneLine": "It holds {{holds}}.",
       "parts_one": "It is one file.",
       "parts_other": "It is {{count, number}} files. Keep them together.",
-      "apart": "Take the card or stick out and keep it away from the phone.",
+      "eject": "Before you take the card or stick out, open the phone's storage settings and tap Eject. Then keep it away from the phone.",
+      "wait": "Wait a few seconds, then take the stick out and keep it away from the phone.",
+      "cloud": "That folder belongs to another app. The backup is safe once that app has uploaded it.",
+      "unsure": "Check that this folder is not on the phone itself. A backup there is lost if the phone is.",
       "onPhone": "This backup is on the phone itself, so it is lost if the phone is. Save another to a memory card or USB stick."
     },
     "restoring": {
@@ -8774,14 +8785,32 @@
       "pickFolder": "Choose the backup folder",
       "opening": "Opening…",
       "pickFilesHelp": "Opens the phone's files: choose every file of the backup, on a card, a stick or in Downloads.",
-      "pickFolderHelp": "Choose the folder the phone keeps a backup in, when the backup was kept in a folder.",
+      "pickFolderHelp": "Choose the folder your backup is in. Every backup in it is found.",
       "pickHelp": "Choose every file of the backup, or the folder it is kept in.",
+      "found_one": "{{count, number}} backup found.",
+      "found_other": "{{count, number}} backups found.",
+      "which": "Type the password you had when you saved it.",
+      "noPassword": "I don't know its password",
       "looks": "This backup holds {{holds}}, saved {{ago}}.",
+      "theirs_one": "{{count, number}} more is someone else's and is left out.",
+      "theirs_other": "{{count, number}} more are someone else's and are left out.",
+      "shut_one": "{{count, number}} more did not open with this password.",
+      "shut_other": "{{count, number}} more did not open with this password.",
       "go": "Restore",
       "goHelp": "Puts the work back on this phone. Your own goes to the server when you are next online.",
       "progress": "Restoring…",
       "unsealing": "Opening the backup with your password…",
       "done": "Restored"
+    },
+    "send": {
+      "title": "Send it to the server",
+      "what": "The server can open this backup without its password and take in the work you may deliver. It needs internet. The server deletes the backup within 7 days.",
+      "go": "Send",
+      "sending": "Sending…",
+      "opening": "Sent. The server is opening it…",
+      "later": "Sent. The server takes in the work in a few minutes.",
+      "offline": "No internet. Connect, then try again. It goes on where it stopped.",
+      "done": "Sent"
     },
     "parts": {
       "missing": "Files still missing: {{files}}. Restore them when you have them.",
@@ -8805,7 +8834,8 @@
       "refused_other": "{{count, number}} changes did not pass their checks and were left out.",
       "damaged": "Damaged and left out: {{what}}.",
       "notHere_one": "Download {{count, number}} more language to see all of it.",
-      "notHere_other": "Download {{count, number}} more languages to see all of it."
+      "notHere_other": "Download {{count, number}} more languages to see all of it.",
+      "none": "There was nothing in this backup."
     },
     "outcome": {
       "nothing": "Nothing to back up: the server has all your work.",
@@ -8815,10 +8845,12 @@
       "newer": "This backup was saved by a newer LangQuest. Update the app, then try again.",
       "unfinished": "This backup was not finished when it was saved. Save a new one.",
       "damaged": "This backup is damaged and cannot be opened.",
-      "someone-else": "This backup is someone else's. Only the person who saved it can restore it.",
+      "someone-else": "This backup is someone else's, so it cannot come back on this phone. The server can take in its work.",
       "no-room": "The card or stick is full. Free some space, or choose another.",
+      "phone-full": "This phone is full. Free some space, then try again.",
       "gone": "The folder cannot be reached. Put the card or stick back, or choose another folder.",
       "other-backup": "That folder holds another backup. Choose this backup's folder, or an empty one.",
+      "restore-first": "That folder holds a backup of yours with work this phone does not have. Restore it first, or choose an empty folder.",
       "cancelled": "Stopped.",
       "failed": "The backup did not go through. Try again."
     },
@@ -8848,6 +8880,8 @@
       "refusedCount_other": "{{count, number}} refused",
       "waitingCount_one": "{{count, number}} waits for its author's own backup or phone",
       "waitingCount_other": "{{count, number}} wait for their authors' own backups or phones",
+      "leftOut_one": "{{count, number}} recording left out: its change is not on the server",
+      "leftOut_other": "{{count, number}} recordings left out: their changes are not on the server",
       "damagedCount_one": "{{count, number}} damaged piece left out",
       "damagedCount_other": "{{count, number}} damaged pieces left out",
       "notAllowed": "Backups are not turned on for your organization, or you are not a member of it.",

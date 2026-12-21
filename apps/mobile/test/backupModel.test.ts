@@ -1,4 +1,4 @@
-import { apartLine, backupFileName, backupLine, backupNow, backupRecords, backupWorking, cardGoesLine, folderPlace, goesWithPhone, setPasswordLine, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome } from '../src/backup/backupModel';
+import { apartLine, backupFileName, backupLine, backupNow, backupRecords, backupWorking, cardGoesLine, folderPlace, goesWithPhone, inBackupLine, keptTrouble, mayWorkAgain, setPasswordLine, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome, type BackupWaiting } from '../src/backup/backupModel';
 import { backupOrgs } from '../src/backup/backupOrgsModel';
 
 /** Backups' names and words (src/backup/backupModel.ts, docs/backups.md). */
@@ -61,14 +61,21 @@ describe('backup names and words', () => {
     // A folder on the phone named like a card's.
     expect(folderPlace(`${android}primary%3A1A2B-3C4D%3A`)).toBe('phone');
     expect(folderPlace('content://com.android.providers.downloads.documents/tree/downloads')).toBe('phone');
-    // A cloud app's folder and an iPhone's say nothing.
-    expect(folderPlace('content://org.example.cloud.documents/tree/1%3Aroot')).toBe('other');
-    expect(folderPlace('file:///private/var/mobile/Library/LiveFiles/stick/Backups/')).toBe('other');
+    // Another app's folder is as safe as that app makes it (Google Drive).
+    expect(folderPlace('content://org.example.cloud.documents/tree/1%3Aroot')).toBe('cloud');
+    // An iPhone mounts a stick apart from iCloud Drive; its own folders and other apps' share a place.
+    expect(folderPlace('file:///private/var/mobile/Library/LiveFiles/com.apple.filesystems.userfsd/STICK/Backups/')).toBe('removable');
+    expect(folderPlace('file:///private/var/mobile/Library/Mobile%20Documents/com~apple~CloudDocs/Backups/')).toBe('cloud');
+    expect(folderPlace('file:///private/var/mobile/Containers/Shared/AppGroup/1F/File%20Provider%20Storage/Backups/')).toBe('unsure');
   });
 
   it('says to keep a saved backup away from the phone, and that a copy on the phone\'s card is lost with it', () => {
-    expect(apartLine(false)).toBe('Take the card or stick out and keep it away from the phone.');
-    expect(apartLine(true)).toMatch(/^This backup is on the phone itself/);
+    // Why: "Take the card out" came for Google Drive and the phone itself too, and before Android had written the last of it.
+    expect(apartLine('removable', false)).toBe('Before you take the card or stick out, open the phone\'s storage settings and tap Eject. Then keep it away from the phone.');
+    expect(apartLine('removable', true)).toBe('Wait a few seconds, then take the stick out and keep it away from the phone.');
+    expect(apartLine('cloud', false)).toMatch(/once that app has uploaded it/);
+    expect(apartLine('unsure', true)).toMatch(/^Check that this folder is not on the phone itself/);
+    expect(apartLine('phone', false)).toMatch(/^This backup is on the phone itself/);
     const now = at.getTime();
     const saved = { at: now - 9 * 86_400_000, where: 'file' as const, recordings: 1, changes: 2, people: 1, bytes: 10, parts: 1 };
     expect(cardGoesLine(saved, now)).toMatch(/^If the phone is lost or taken, this copy goes with it\. Last backup you saved yourself: .+\.$/);
@@ -97,8 +104,10 @@ describe('backup names and words', () => {
   });
 
   it('has words for every way a backup can end', () => {
-    const outcomes: Exclude<BackupOutcome, 'ok'>[] = ['nothing', 'wrong-password', 'no-key', 'not-a-backup', 'newer', 'unfinished', 'damaged', 'someone-else', 'no-room', 'gone', 'cancelled', 'failed'];
+    const outcomes: Exclude<BackupOutcome, 'ok'>[] = ['nothing', 'wrong-password', 'no-key', 'not-a-backup', 'newer', 'unfinished', 'damaged', 'someone-else', 'no-room', 'phone-full', 'gone', 'other-backup', 'restore-first', 'cancelled', 'failed'];
     for (const o of outcomes) expect(outcomeLine(o), o).not.toMatch(/^backup\./);
+    // Another try is offered only where the same tap may work: a card put back, not a backup of someone else's.
+    expect(outcomes.filter(mayWorkAgain)).toEqual(['no-room', 'phone-full', 'gone', 'other-backup', 'cancelled', 'failed']);
   });
 
   it('says what a restore did, what waits for its author, and the files still missing', () => {
@@ -120,6 +129,10 @@ describe('backup names and words', () => {
     expect(missingLine({ have: [2], missing: [1, 3], knownTotal: 3 })).toBe('Files still missing: the first file, with no part number in its name and …-part3. Restore them when you have them.');
     expect(missingLine({ have: [1], missing: [], knownTotal: null })).toMatch(/may have more files/);
     expect(missingLine({ have: [1], missing: [], knownTotal: 1 })).toBeNull();
+    // Nothing is said of a zero, and an empty backup says it was empty.
+    const zero = { own: 0, teammates: 0, rejected: 0, already: 0, waiting: 0, refused: 0, files: 0, filesAlready: 0, damaged: { events: 0, files: 0, changes: 0 }, streams: [] };
+    expect(restoredLines({ ...zero, already: 4 }, 0)).toEqual(['4 were already on this phone.']);
+    expect(restoredLines(zero, 0)).toEqual(['There was nothing in this backup.']);
   });
 
   it('says what a damaged backup lost as changes and recordings, never as pieces (LAN-568)', () => {
@@ -134,7 +147,7 @@ describe('backup names and words', () => {
 describe('what the Backup sheet shows while it works', () => {
   it('moves and says what it does before the first byte, then fills to a percent', () => {
     // Before writing, a save seals with the password (seconds on a phone): the bar fills with it, and moves before and after, never empty.
-    const sealing = 'Sealing it with your password and gathering your work…';
+    const sealing = 'Locking it with your password and gathering your work…';
     expect(backupWorking('save', null, false, null)).toEqual({ percent: null, line: sealing });
     expect(backupWorking('save', null, false, 40)).toEqual({ percent: 40, line: sealing });
     expect(backupWorking('save', null, false, 100)).toEqual({ percent: null, line: sealing });
@@ -152,28 +165,54 @@ describe('what the Backup sheet shows while it works', () => {
 });
 
 describe('what the Backup fold says of the work a backup would hold now', () => {
+  const waits = (changes: number, recordings: number, o: Partial<BackupWaiting> = {}): BackupWaiting => ({ changes, recordings, refused: 0, apart: null, card: null, ...o });
+  const all = { changes: 0, recordings: 0 };
+
   it('offers no Save with nothing unsent, and names what waits otherwise', () => {
     // Not counted yet: Save, as before.
     expect(backupNow(null, false)).toEqual({ save: true, line: null });
     // Nothing unsent, online or not: Save would ask for a password and a folder only to write nothing.
-    expect(backupNow({ changes: 0, recordings: 0 }, true)).toEqual({ save: false, line: 'The server has all your work. Nothing to back up.' });
-    expect(backupNow({ changes: 0, recordings: 0 }, false).save).toBe(false);
-    expect(backupNow({ changes: 12, recordings: 3 }, false)).toEqual({ save: true, line: 'Not on the server yet: 3 recordings and 12 changes.' });
-    expect(backupNow({ changes: 1, recordings: 0 }, false).line).toBe('Not on the server yet: 1 change.');
+    expect(backupNow(waits(0, 0), true)).toEqual({ save: false, line: 'The server has all your work. Nothing to back up.' });
+    expect(backupNow(waits(0, 0), false).save).toBe(false);
+    expect(backupNow(waits(12, 3), false)).toEqual({ save: true, line: 'Not on the server yet: 3 recordings and 12 changes.' });
+    expect(backupNow(waits(1, 0), false).line).toBe('Not on the server yet: 1 change.');
     // A recording whose change went up but whose audio did not.
-    expect(backupNow({ changes: 0, recordings: 2 }, false)).toEqual({ save: true, line: 'Not on the server yet: 2 recordings.' });
+    expect(backupNow(waits(0, 2), false)).toEqual({ save: true, line: 'Not on the server yet: 2 recordings.' });
     // Sync live: it is going now, and Save stays, since a send can stall.
-    expect(backupNow({ changes: 4, recordings: 0 }, true)).toEqual({ save: true, line: 'Not on the server yet: 4 changes. It is going there now.' });
+    expect(backupNow(waits(4, 0), true)).toEqual({ save: true, line: 'Not on the server yet: 4 changes. It is going there now.' });
+    // What the server refused is not going anywhere.
+    expect(backupNow(waits(4, 0, { refused: 1 }), true).line).toBe('Not on the server yet: 4 changes.');
   });
 
-  it('the fold\'s line says there is nothing to back up, unless the kept folder is in trouble', () => {
+  it('says whether that work is in a backup already, which is what a person opens it to learn', () => {
+    expect(inBackupLine(null, 'apart')).toBeNull();
+    expect(inBackupLine(waits(3, 1), 'apart')).toBeNull();
+    // The server has it all: whether a backup does too is no longer the question.
+    expect(inBackupLine(waits(0, 0, { apart: all, card: all }), 'apart')).toBeNull();
+    expect(inBackupLine(waits(3, 1, { apart: all }), 'apart')).toBe('All of it is in your last backup.');
+    expect(inBackupLine(waits(9, 5, { apart: { changes: 6, recordings: 5 } }), 'apart')).toBe('Not in your last backup: 5 recordings and 6 changes.');
+    expect(inBackupLine(waits(9, 5, { card: { changes: 1, recordings: 0 } }), 'card')).toBe('Not on the card yet: 1 change.');
+    expect(inBackupLine(waits(9, 5, { card: all }), 'card')).toBe('All of it is on the card.');
+  });
+
+  it('the fold\'s line says there is nothing to back up, or that all of it is backed up, unless the kept folder is in trouble', () => {
     const at = Date.UTC(2026, 11, 15);
     const record = { at, where: 'file' as const, recordings: 1, changes: 2, people: 1, bytes: 10, parts: 1 };
     const none = { saved: null, folder: null };
-    expect(backupLine({ saved: record, folder: null }, null, at + 86_400_000, true)).toEqual({ line: 'The server has all your work', tone: null });
-    expect(backupLine(none, null, at, true)).toEqual({ line: 'The server has all your work', tone: null });
-    expect(backupLine({ saved: null, folder: { ...record, where: 'folder', folderGone: at } }, 'card', at, true).tone).toBe('amber');
+    const gone = { saved: null, folder: { ...record, where: 'folder' as const, folderGone: at } };
+    expect(backupLine({ saved: record, folder: null }, null, at + 86_400_000, waits(0, 0))).toEqual({ line: 'The server has all your work', tone: null });
+    expect(backupLine(none, null, at, waits(0, 0))).toEqual({ line: 'The server has all your work', tone: null });
+    expect(backupLine(gone, 'card', at, waits(0, 0)).tone).toBe('amber');
     expect(backupLine(none, null, at).line).toBe('No backup saved yet');
+    expect(backupLine({ saved: record, folder: null }, null, at + 5 * 60_000, waits(3, 1, { apart: all })).line).toBe('All in your last backup · 5 min ago');
+    expect(backupLine({ saved: record, folder: null }, null, at + 5 * 60_000, waits(3, 1, { apart: { changes: 1, recordings: 0 } })).line).toBe('Last saved 5 min ago');
+    // An iPhone's kept folder is on a stick: its update is the last backup, when it is the newer.
+    const later = { ...record, at: at + 4 * 60_000, where: 'folder' as const };
+    expect(backupLine({ saved: record, folder: later }, 'folder', at + 5 * 60_000, waits(3, 1, { apart: all })).line).toBe('All in your last backup · 1 min ago');
+    // The same words on Me, and only while the copy is kept.
+    expect(keptTrouble(gone, 'card')).toBe('The memory card is out or full');
+    expect(keptTrouble(gone, null)).toBeNull();
+    expect(keptTrouble(none, 'card')).toBeNull();
   });
 });
 
@@ -183,6 +222,6 @@ describe('what the Set a password sheet says of the password set for a backup', 
     // An own email: nothing to write down.
     expect(setPasswordLine(true, null)).toBe('It becomes your password for signing in too, the next time this phone is online.');
     // The account has a password already: it is the one to type.
-    expect(setPasswordLine(false, 'nyibol-deng-482')).toBe('Type the password you sign in with. Without it, nobody can open this backup.');
+    expect(setPasswordLine(false, 'nyibol-deng-482')).toBe('Type the password you sign in with. You need it to open this backup later.');
   });
 });

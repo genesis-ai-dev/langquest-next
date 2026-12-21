@@ -8701,7 +8701,7 @@
     "folderSubHand": "Ku sabunta shi a nan idan an haɗa filashin USB. Ba a buƙatar kalmar sirri.",
     "card": {
       "label": "Riƙe kwafi a katin ƙwaƙwalwa na wannan waya",
-      "sub": "Kwafin yana sabunta kansa duk lokacin da kuka yi sabon aiki. Yana kan ƙaramin katin ƙwaƙwalwa da kuke ƙara wa wayar da kanku, wanda a wayoyi da yawa ake sakawa kusa da katin SIM. Ba kati ko filashin da ake jonawa a inda ake saka caja ba ne. Kwafin yana taimakawa idan wayar ta lalace ko an sake saita ta, amma ba ya taimakawa idan wayar ta ɓace ko an ƙwace ta.",
+      "sub": "Yana sabunta kansa duk lokacin da kuka yi sabon aiki. Yana buƙatar ƙaramin katin ƙwaƙwalwa da aka saka a cikin wayar, sau da yawa kusa da katin SIM, ba filashin USB a inda ake saka caja ba. Yana taimakawa idan wayar ta lalace, amma ba idan ta ɓace ba.",
       "onSub": "Yana sabunta kansa duk lokacin da kuka yi sabon aiki, muddin katin yana cikin wayar.",
       "goesSaved": "Idan wayar ta ɓace ko an ƙwace ta, wannan kwafi zai tafi tare da ita. Kwafin ajiya na ƙarshe da kuka yi da kanku: {{ago}}.",
       "goesNever": "Idan wayar ta ɓace ko an ƙwace ta, wannan kwafi zai tafi tare da ita. Ku yi kwafin ajiya ma, ku ajiye shi nesa da wayar.",
@@ -8711,9 +8711,11 @@
     "update": "Sabunta kwafin ajiya",
     "updateHelp": "Ku zaɓi foldar kwafin ajiyar a filashin USB. Abin da yake sabo kaɗai ake rubutawa, kuma ba a tambayar kalmar sirri.",
     "doneHelp": "Yana rufe wannan, ya koma Daidaitawa da amfani ba intanet.",
+    "cancelHelp": "Yana tsayar da shi. Kuna iya sake farawa daga baya.",
     "line": {
       "never": "Ba a yi kwafin ajiya ba tukuna",
       "saved": "Na ƙarshe: {{ago}}",
+      "all": "Komai yana cikin kwafin ajiyarku na ƙarshe · {{ago}}",
       "folder": "Yana cikin foldar · an sabunta: {{ago}}",
       "folderGone": "Foldar kwafin ajiya ba ta nan ko ta cika",
       "card": "Yana kan katin ƙwaƙwalwa · an sabunta: {{ago}}",
@@ -8724,6 +8726,12 @@
       "nothing": "Sabar tana da duk aikinku. Babu abin da za a yi wa kwafin ajiya.",
       "waiting": "Abin da bai iso sabar ba tukuna: {{what}}.",
       "waitingLive": "Abin da bai iso sabar ba tukuna: {{what}}. Yana tafiya sabar yanzu."
+    },
+    "held": {
+      "apartAll": "Komai yana cikin kwafin ajiyarku na ƙarshe.",
+      "apartSome": "Abin da ba ya cikin kwafin ajiyarku na ƙarshe: {{what}}.",
+      "cardAll": "Komai yana kan katin.",
+      "cardSome": "Abin da bai shiga katin ba tukuna: {{what}}."
     },
     "holds": {
       "recordings_one": "naɗi {{count, number}}",
@@ -8737,9 +8745,9 @@
     },
     "password": {
       "title": "Kalmar sirrinku",
-      "sub": "Kalmar sirrin da kuke shiga da ita. Ba tare da ita ba, babu wanda zai iya buɗe wannan kwafin ajiya.",
+      "sub": "Kalmar sirrin da kuke shiga da ita. Za ku buƙace ta don buɗe wannan kwafin ajiya daga baya.",
       "field": "Kalmar sirri",
-      "fieldHelp": "Kalmar sirrin da aka kulle kwafin ajiyar da ita. Babu wanda zai iya buɗe shi ba tare da ita ba.",
+      "fieldHelp": "Kalmar sirrin da aka kulle kwafin ajiyar da ita. Kuna buƙatar ta don buɗe shi.",
       "again": "Ku sake rubuta ta",
       "againHelp": "Ainihin kalmar sirrin nan kuma, don kada kuskuren rubutu ya hana ku buɗe kwafin ajiyar.",
       "go": "Ci gaba",
@@ -8753,7 +8761,7 @@
       "setSub": "Ana kulle kwafin ajiya da kalmar sirrinku, kuma wannan waya ba ta da kalmar sirrinku tukuna.",
       "setForAccount": "Za ta zama kalmar sirrinku ta shiga ma, a lokaci na gaba da wannan waya ta samu intanet.",
       "setForAccountName": "Za ta zama kalmar sirrinku ta shiga ma, a lokaci na gaba da wannan waya ta samu intanet. Kuna shiga da {{name}} da wannan kalmar sirri. Ku rubuta sunan a wani wuri.",
-      "setOwn": "Ku rubuta kalmar sirrin da kuke shiga da ita. Ba tare da ita ba, babu wanda zai iya buɗe wannan kwafin ajiya."
+      "setOwn": "Ku rubuta kalmar sirrin da kuke shiga da ita. Za ku buƙace ta don buɗe wannan kwafin ajiya daga baya."
     },
     "saving": {
       "title": "Ana yin kwafin ajiya",
@@ -8765,7 +8773,10 @@
       "doneLine": "Yana ɗauke da {{holds}}.",
       "parts_one": "Fayil ɗaya ne.",
       "parts_other": "Fayiloli {{count, number}} ne. Ku riƙe su tare.",
-      "apart": "Ku cire katin ko filashin USB, ku ajiye shi nesa da wayar.",
+      "eject": "Kafin ku cire katin ko filashin USB, ku buɗe saitunan ma’ajiyar wayar ku taɓa Eject. Sannan ku ajiye shi nesa da wayar.",
+      "wait": "Ku jira ’yan daƙiƙoƙi, sannan ku cire filashin USB ku ajiye shi nesa da wayar.",
+      "cloud": "Waccan foldar ta wata manhaja ce. Kwafin ajiyar zai kasance lafiya da zarar manhajar ta ɗora shi.",
+      "unsure": "Ku tabbatar wannan foldar ba a kan wayar kanta take ba. Kwafin ajiyar da ke can zai ɓace idan wayar ta ɓace.",
       "onPhone": "Wannan kwafin ajiya yana kan wayar kanta, don haka idan wayar ta ɓace shi ma zai ɓace. Ku yi wani a katin ƙwaƙwalwa ko filashin USB."
     },
     "restoring": {
@@ -8774,14 +8785,32 @@
       "pickFolder": "Zaɓi foldar kwafin ajiya",
       "opening": "Ana buɗewa…",
       "pickFilesHelp": "Yana buɗe fayilolin wayar: ku zaɓi kowane fayil na kwafin ajiyar, a kati, filashin USB ko a cikin Downloads.",
-      "pickFolderHelp": "Ku zaɓi foldar da wayar take riƙe kwafin ajiya a ciki, idan an riƙe kwafin ajiyar a foldar.",
+      "pickFolderHelp": "Ku zaɓi foldar da kwafin ajiyarku yake ciki. Ana samo kowane kwafin ajiya da ke ciki.",
       "pickHelp": "Ku zaɓi kowane fayil na kwafin ajiyar, ko foldar da yake ciki.",
+      "found_one": "An samo kwafin ajiya {{count, number}}.",
+      "found_other": "An samo kwafin ajiya {{count, number}}.",
+      "which": "Ku rubuta kalmar sirrin da kuke da ita lokacin da kuka yi shi.",
+      "noPassword": "Ban san kalmar sirrinsa ba",
       "looks": "Wannan kwafin ajiya yana ɗauke da {{holds}}. An yi shi: {{ago}}.",
+      "theirs_one": "Ƙarin {{count, number}} na wani ne, an bar shi waje.",
+      "theirs_other": "Ƙarin {{count, number}} na wasu ne, an bar su waje.",
+      "shut_one": "Ƙarin {{count, number}} bai buɗe da wannan kalmar sirri ba.",
+      "shut_other": "Ƙarin {{count, number}} ba su buɗe da wannan kalmar sirri ba.",
       "go": "Dawo da shi",
       "goHelp": "Yana mayar da aikin a wannan waya. Naku zai tafi sabar idan kun sake samun intanet.",
       "progress": "Ana dawo da shi…",
       "unsealing": "Ana buɗe kwafin ajiyar da kalmar sirrinku…",
       "done": "An dawo da shi"
+    },
+    "send": {
+      "title": "Ku tura shi sabar",
+      "what": "Sabar tana iya buɗe wannan kwafin ajiya ba tare da kalmar sirrinsa ba, ta karɓi aikin da aka yarda ku kai. Yana buƙatar intanet. Sabar tana goge shi cikin kwana 7.",
+      "go": "Tura",
+      "sending": "Ana turawa…",
+      "opening": "An tura. Sabar tana buɗe shi…",
+      "later": "An tura. Sabar za ta karɓi aikin cikin ’yan mintuna.",
+      "offline": "Babu intanet. Ku haɗa, sannan ku sake gwadawa. Zai ci gaba daga inda ya tsaya.",
+      "done": "An tura"
     },
     "parts": {
       "missing": "Fayilolin da har yanzu ba su nan: {{files}}. Ku dawo da su idan kun same su.",
@@ -8805,7 +8834,8 @@
       "refused_other": "Canje-canje {{count, number}} ba su wuce bincike ba, an bar su waje.",
       "damaged": "Sun lalace, an bar su waje: {{what}}.",
       "notHere_one": "Ku sauke ƙarin harshe {{count, number}} don ganin duka.",
-      "notHere_other": "Ku sauke ƙarin harsuna {{count, number}} don ganin duka."
+      "notHere_other": "Ku sauke ƙarin harsuna {{count, number}} don ganin duka.",
+      "none": "Babu komai a cikin wannan kwafin ajiya."
     },
     "outcome": {
       "nothing": "Babu abin da za a yi wa kwafin ajiya: sabar tana da duk aikinku.",
@@ -8815,10 +8845,12 @@
       "newer": "An yi wannan kwafin ajiya da sabuwar sigar LangQuest. Ku sabunta manhajar, sannan ku sake gwadawa.",
       "unfinished": "Ba a gama wannan kwafin ajiya ba lokacin da aka yi shi. Ku yi sabo.",
       "damaged": "Wannan kwafin ajiya ya lalace, ba za a iya buɗe shi ba.",
-      "someone-else": "Wannan kwafin ajiya na wani ne. Wanda ya yi shi ne kaɗai zai iya dawo da shi.",
+      "someone-else": "Wannan kwafin ajiya na wani ne, don haka ba za a iya dawo da shi a wannan waya ba. Sabar tana iya karɓar aikinsa.",
       "no-room": "Katin ko filashin USB ya cika. Ku share wani abu don samun wuri, ko ku zaɓi wani.",
+      "phone-full": "Wannan waya ta cika. Ku share wani abu don samun wuri, sannan ku sake gwadawa.",
       "gone": "Ba a iya kaiwa ga foldar ba. Ku mayar da katin ko filashin USB, ko ku zaɓi wata foldar.",
       "other-backup": "Akwai wani kwafin ajiya a waccan foldar. Ku zaɓi foldar wannan kwafin ajiyar, ko wata foldar da babu komai a ciki.",
+      "restore-first": "Akwai kwafin ajiyarku a waccan foldar mai ɗauke da aikin da babu shi a wannan waya. Ku fara dawo da shi, ko ku zaɓi foldar da babu komai a ciki.",
       "cancelled": "An tsaya.",
       "failed": "Kwafin ajiya bai yi nasara ba. Ku sake gwadawa."
     },
@@ -8848,6 +8880,8 @@
       "refusedCount_other": "An ƙi {{count, number}}",
       "waitingCount_one": "{{count, number}} yana jiran kwafin ajiya ko wayar wanda ya yi shi",
       "waitingCount_other": "{{count, number}} suna jiran kwafin ajiya ko wayoyin waɗanda suka yi su",
+      "leftOut_one": "An bar naɗi {{count, number}} waje: canjinsa ba ya kan sabar",
+      "leftOut_other": "An bar naɗe-naɗe {{count, number}} waje: canje-canjensu ba sa kan sabar",
       "damagedCount_one": "An bar guntu {{count, number}} da ya lalace waje",
       "damagedCount_other": "An bar guntaye {{count, number}} da suka lalace waje",
       "notAllowed": "Ba a kunna kwafin ajiya don ƙungiyarku ba, ko ku ba memba ba ne na ƙungiyar.",
