@@ -22,7 +22,7 @@ shared with it. The plan and its reasons are `docs/backup-files-plan.md`. The de
   open, not after a rename: Android's storage framework cannot rename a file once written.
 - **No share sheet.** The person picks a folder (a card, a stick, Downloads); Quick Share and
   AirDrop wait for a sharing module the app does not have.
-- **scrypt in JavaScript** (`@noble/hashes`) at N=2^15, not native Argon2id; its time on the
+- **scrypt in JavaScript** (`scryptModel.ts`) at N=2^15, not native Argon2id; its time on the
   cheapest field phone is still to measure, and a later file can ask more.
 - **The kept folder keeps the backup's data key**, not a key derived from the password, and any
   sign-out drops it.
@@ -70,7 +70,9 @@ LangQuest's own container (`packages/core/src/backupFormat.ts`), one file or a f
   `unfinished`, never half restored.
 - **Parts.** A file over 2 GB goes in parts (`…-part2.lqb`), each with its own header and index,
   for FAT32 sticks and messaging apps. Each part restores what it holds; a restore says which
-  parts are still missing.
+  files are still missing, as saving calls them, by how their names end (`…-part2`; the first has
+  no number). A damaged piece is refused alone, and the restore says what it lost as changes (the
+  index's `rows` of each damaged events piece) and recordings, never as pieces.
 - **A folder** (a kept folder) holds the same pieces, each its own file named by its id, with
   `header.bin` and `index-N.bin`, so an update writes only what is new. Each update's index is
   sealed under its own number; saving the same file again under a kept key would seal a second
@@ -99,8 +101,10 @@ data key is wrapped twice:
   stored in the file).
 
 On a phone, AES-GCM is expo-crypto's native one and the rest is noble's
-(`apps/mobile/src/backup/backupCryptoModel.ts`); `apps/mobile/test/backupCryptoModel.test.ts`
-checks it against Node's, which the server's job runs.
+(`apps/mobile/src/backup/backupCryptoModel.ts`), but for scrypt's mixing, written out for the
+phone's JavaScript engine (`scryptModel.ts`), which takes a third less time than noble's there.
+`apps/mobile/test/backupCryptoModel.test.ts` and `scryptModel.test.ts` check them against Node's,
+which the server's job runs, and RFC 7914's vectors.
 
 ## On a phone
 
@@ -119,24 +123,40 @@ Being online alone decides nothing.
   password when next online if the account has none. Someone who joined by invite is told the
   sign-in name to type with it, which nothing showed them before (decision 59;
   `setPasswordLine`), as Edit Profile tells them. They pick a folder through the system
-  picker (no new permission), and the phone writes the file there, with progress, then says what
+  picker (no new permission; Android's opens on the phone itself, keeps the card behind its menu
+  and takes no card without a folder on it, so the password sheet says where to tap first), and the phone writes the file there, with progress, then says what
   it holds: "12 recordings and 340 changes, from 3 people · 410 MB". The sheet does one thing at
   a time: the button tapped says it is working (Checking…, Opening…, a spinner), a second tap does
   nothing, and nothing closes the sheet until the work is done. While Continue says Checking…, a
   bar above it fills with the rounds of stretching the password takes (`Stretching` in `lock.ts`;
-  a password set here is stretched once, for its wrap, and not again to check it). The folder
-  picker opens before the backup's seal is made, so the password's scrypt, the slowest part on a
-  cheap phone, runs while the person picks (`startSeal`). A password field starts in small letters (the kit's `Field`).
-  Before the first byte, while the
-  phone seals with the password (seconds) and gathers the work, a moving bar and a line say so
-  (`backupWorking`).
-- **One backup kept up to date in a folder**: **Update the backup automatically** on Android,
-  **Keep one backup up to date** on an iPhone (not "in a folder": every backup goes in one).
+  a password set here is stretched once, for its wrap, and not again to check it). A password
+  field starts in small letters (the kit's `Field`). Then the sheet says Saving a backup, and the
+  folder picker opens over it: the password's scrypt, the slowest part on a cheap phone, runs while
+  the person picks (`startSeal`), resting every few moments, so the app hears the folder at once and
+  a bar that fills shows how far it is when the picker closes (`backupWorking`). It used to hold
+  JavaScript until done, and the picker closed on the password sheet, which stood there. A picker
+  closed with no folder, or a wrong one, goes back to the password, and the next try uses the seal
+  already made. A moving bar follows while the phone gathers the work.
+- **A kept folder**, one backup kept up to date: **Keep a copy on this phone's memory card** on
+  Android, **Keep one backup up to date** on an iPhone. The two buttons say in sight, under each,
+  what they are for, since they do not guard against the same thing: Save, kept apart, is for a
+  phone that is lost, stolen or broken; the copy on the card inside the phone is only for a phone
+  that breaks or is reset, because the card goes with the phone. The card's line opens with what
+  sets it apart, that it updates by itself, and calls it a card the person adds, not one built in. A save ends by saying to take the
+  card or stick out and keep it away from the phone, or, where the folder was on the phone itself,
+  that it is lost with the phone (`apartLine`). While the copy on the card is on and there is unsent
+  work, the fold says the copy goes with the phone and when the person last saved a backup
+  themselves (`cardGoesLine`); the phone keeps that date apart from the kept folder's
+  (`backupRecords`), which moves after each session. One saved on the phone, or on the card the
+  copy is on, does not count (`goesWithPhone`): Android's picker opens at the folder picked last.
   Off, it is a button under Save, since turning it on picks a folder and asks for the password
   as Save does; on, it is a switch at the top of the fold that says so and turns it off at once.
   The person picks a folder and types their password once; the
   phone keeps that backup's data key and header for this device only (`deviceOnlyStorage`: the
-  Keystore, or the Keychain where no iCloud backup carries it). Android updates the folder each
+  Keystore, or the Keychain where no iCloud backup carries it). Android refuses a folder on the
+  phone itself or in a cloud app, by the folder's address (`folderPlace`); it cannot refuse a
+  stick, which Android does not tell from a card, and no app can ask whether a phone has a card
+  slot, so the words under the button say which card is meant. Android updates the folder each
   time the app goes to the background (`useBackupUpkeep`). An iPhone has **Update the backup**:
   the picker opens at the folder, the person taps Open, and what is new is written, with no
   password; an iPhone keeps no access to a folder once the app closes. A folder that holds

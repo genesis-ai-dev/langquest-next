@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { page } from '../src/page';
 import { ASK_LOGIC, ASK_SCRIPT } from '../src/pageAsk';
+import { OVERVIEW_SCRIPT } from '../src/pageOverview';
+import { SUMMARY_SCRIPT } from '../src/pageSummary';
 import { SEND_LOGIC } from '../src/pageSends';
 import { ISSUE_LOGIC } from '../src/pageIssues';
 
@@ -31,8 +34,8 @@ const draw = new Function(`
   ${ISSUE_LOGIC}
   ${ASK_LOGIC}
   ${ASK_SCRIPT}
-  return { askTalk, askBlock, SENDS, set: (q) => { QUESTIONS = q; }, tellSendOf };
-`)() as { askTalk: (card: string, page: string, title: string) => string; askBlock: (card: string, page: string, title: string) => string; SENDS: Map<string, Send>; set: (q: Record<string, Row[]> | null) => void;
+  return { askTalk, drawAskTop, SENDS, set: (q) => { QUESTIONS = q; }, tellSendOf };
+`)() as { askTalk: (card: string, page: string, title: string) => string; drawAskTop: () => void; SENDS: Map<string, Send>; set: (q: Record<string, Row[]> | null) => void;
   tellSendOf: (e: Record<string, unknown>) => unknown };
 
 describe('Ask Claude on every card (pageAsk.ts)', () => {
@@ -101,12 +104,24 @@ describe('Ask Claude on every card (pageAsk.ts)', () => {
   it('keeps the box shut while a question goes, and gives the reason when it was not sent', () => {
     draw.set({});
     draw.SENDS.set('ask:page:start', { key: 'ask:page:start', text: 'What first?', at: Date.now(), state: 'sending' });
-    expect(draw.askBlock('page:start', 'start', 'Overview')).toContain('disabled aria-busy="true">Sending…');
+    expect(draw.askTalk('page:start', 'start', 'Overview')).toContain('disabled aria-busy="true">Sending…');
     draw.SENDS.set('ask:page:start', { key: 'ask:page:start', text: 'What first?', at: Date.now(), state: 'refused', error: 'Three questions on this card wait for Claude already.' });
-    const html = draw.askBlock('page:start', 'start', 'Overview');
+    const html = draw.askTalk('page:start', 'start', 'Overview');
     expect(html).toContain('Not sent: Three questions');
-    expect(html).toContain('Ask Claude about this page');
     draw.SENDS.clear();
+  });
+
+  it('asks about a page from one button in the top line, not from a box at the end of each page', async () => {
+    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
+    expect(html).toContain('<button id="ask-top" type="button" hidden');
+    expect(html).toContain('<div id="ask-panel" role="dialog"');
+    // The panel asks about the page in view; the Map and Systems ask about the whole dashboard, as the Overview does.
+    expect(ASK_SCRIPT).toContain("v.name === 'group' ? { card: 'page:' + v.id, page: v.id, title: titleOf(v.id) } : { card: 'page:start', page: 'start', title: 'Overview' }");
+    expect(SUMMARY_SCRIPT).not.toContain('askBlock(');
+    expect(OVERVIEW_SCRIPT).not.toContain('askBlock(');
+    // What Claude reads is said once, under the pointer on the button, not under every box.
+    expect(draw.askTalk('line:x', 'jobs', 'A line')).not.toContain('<small>Claude reads this');
+    expect(draw.askTalk('line:x', 'jobs', 'A line')).toContain('data-help="Claude reads this card, the code, production and the logs');
   });
 });
 
