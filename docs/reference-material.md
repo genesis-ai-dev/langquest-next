@@ -130,7 +130,7 @@ reference material review and design" (2026-10-05).
   goes together.
 - **A key word's fields are chosen at two levels**
   (`docs/decisions/2026-11-30-key-word-fields.md`, `keyTermFields.ts`).
-  Every language starts with Recording, Definition, Proper noun, Status,
+  Every language starts with Recording, Definition, Pictures and videos, Proper noun, Status,
   Other forms, Notes on this word, Notes on links and History. An organization adds fields
   for every language and a language adds its own (text, one choice, several
   choices, or links to other key words of the language). Reference material
@@ -139,7 +139,11 @@ reference material review and design" (2026-10-05).
   (`v1.KeyTermFieldShown`, which follows the organization until it says
   otherwise). A word's sheet and its page show the fields that are on, and
   whoever fills in key words sets their values (`v1.KeyTermValueSet`,
-  `v1.KeyTermItemSet`); History lists every change.
+  `v1.KeyTermItemSet`); History lists every change. Pictures and videos
+  (`picture`) shows the pictures and videos the word's key-word list has for
+  it (`KeyWordDoc.media`, put in by the list's publisher); no one adds one in
+  the app, and none is chosen by the word's verses
+  (`docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md`).
 - **Shared key words belong to the organization, and words that mean the
   same thing are one row** (`docs/decisions/2026-11-30-shared-key-words.md`,
   `docs/decisions/2026-12-07-key-words-in-rows.md`, `sharedKeyTerms.ts`).
