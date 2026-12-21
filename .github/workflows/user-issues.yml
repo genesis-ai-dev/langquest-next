@@ -164,6 +164,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      pull-requests: read
     outputs:
       fixes: ${{ steps.file.outputs.fixes }}
       # Each issue's manager: its model and effort, as the coordinator chose them (scripts/agent-team.mjs planOf).
@@ -260,6 +261,8 @@ jobs:
           # The plans that are full (the gate above and the job `plan`): no kind judged, nothing handed to the fix jobs.
           LOOK_HELD: ${{ steps.lookplan.outputs.full }}
           CLAUDE_PLAN_FULL: ${{ needs.plan.outputs.full }}
+          # Reads only: how many of the fix team's pull requests wait (no new fix while more than 10 do).
+          GITHUB_TOKEN: ${{ github.token }}
         run: node "$RUNNER_TEMP/watch/user-issues.mjs" file .user-issues
       # The strategist (docs/agent-team.md "The strategist's plan"): one call to Claude with no tools, no settings and
       # no MCP servers, when two or more issues wait and the plan is old or misses one. It groups the issues that look
@@ -470,20 +473,16 @@ jobs:
         run: sudo --preserve-env=AGENT_NAME,AGENT_TASK,AGENT_CLAUDE_TOKEN,AGENT_MODEL,AGENT_EFFORT,AGENT_MINUTES,AGENT_RESUME,AGENT_EXECUTION,AGENT_STACK_STATUS,PROD_READ_RELAY,AGENT_PROMPT,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" run
       # A fresh reader (scripts/card-reader.mjs) reads only the face of the manager's card, as a person who opens
       # the dashboard fresh, and asks what the words leave open or could mean two ways ("ticks French": on which
-      # screen?). The manager's own session, which knows the facts, writes those words again; at most two tries.
-      # Caleb Koster, 2026-12-18, on LAN-514. A read or a try that fails leaves the card as it is.
+      # screen?). A short writer with no tool writes those words again from the whole card; at most two tries.
+      # Caleb Koster, 2026-12-18, on LAN-514. Not the manager's own session: resumed, it read its whole long session
+      # each try (Caleb Koster, 2026-12-21). A read or a try that fails leaves the card as it is.
       - name: A fresh reader reads the card
         if: ${{ always() && steps.manager.outputs.session_id != '' }}
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 20
         env:
           AGENT_CLAUDE_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
-          AGENT_MODEL: ${{ env.FIX_MODEL }}
-          AGENT_EFFORT: ${{ env.FIX_EFFORT }}
-          AGENT_RESUME: ${{ steps.manager.outputs.session_id }}
-          AGENT_STACK_STATUS: /srv/agent/stack.json
-          PROD_READ_RELAY: http://127.0.0.1:47615
-        run: sudo --preserve-env=AGENT_NAME,AGENT_TASK,AGENT_CLAUDE_TOKEN,AGENT_MODEL,AGENT_EFFORT,AGENT_RESUME,AGENT_STACK_STATUS,PROD_READ_RELAY,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" card-reader /srv/agent/repo/.user-issues/fix.json
+        run: sudo --preserve-env=AGENT_NAME,AGENT_TASK,AGENT_CLAUDE_TOKEN,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" card-reader /srv/agent/repo/.user-issues/fix.json
       - name: Production reads for Claude, stopped
         if: ${{ always() }}
         run: node "$RUNNER_TEMP/watch/prod-read-relay.mjs" stop
