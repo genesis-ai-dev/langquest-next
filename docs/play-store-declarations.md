@@ -656,10 +656,12 @@ server does not have yet to a file in a folder the person picks through the
 system's picker (an SD card, a USB stick), and on Android can keep a folder up
 to date; it restores such a file onto the person's own phone. The picker
 grants access to that one folder, so there is no new permission, and the file
-stays on storage the person chose: nothing is sent. Someone may upload a
-teammate's backup, a file or a kept folder, through the web app (a browser, not the Android app), which
-sends the same events and recordings a sync sends, to our own Worker and
-storage over HTTPS, deleted within 7 days. A backup is sealed with
+stays on storage the person chose: saving and restoring send nothing. Someone may send a
+backup the phone cannot open, a teammate's or one whose password is forgotten, from Restore from a
+backup in the app (2026-12-21) or through the web app. That sends the same events and recordings
+a sync sends, already declared, only when the person taps Send, to our own Worker and
+storage over HTTPS, deleted within 7 days. The screen stays on while a backup is written, restored
+or sent (`expo-keep-awake`). A backup is sealed with
 AES-256-GCM under a random key, wrapped for our server with X25519MLKEM768 and
 for the person's password with scrypt (see "Encryption"). A person with no
 password sets one for it, which becomes their account password when next

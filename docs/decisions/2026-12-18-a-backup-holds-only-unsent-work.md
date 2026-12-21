@@ -24,3 +24,13 @@ saved it; a new phone needs the server to sign in anyway (decision
 
 Reverse if: people in the field need to restore on a phone that never
 downloaded the language, often enough to carry its text.
+
+Amended (2026-12-21, Carl Sauder): the recordings are every language's, not
+the open one's. A change goes up before its recording, and a phone syncs only
+the language it has open, so a recording whose change the server has can wait
+in a closed language with no unsent row to name it. Only a save by hand added
+those, for the open language alone: the kept copy's update removed them from
+the card, and the fold could say "The server has all your work" when it did
+not. Each language's session now keeps its upload list in the store
+(`packages/sync/src/unsentFiles.ts`), and a save, the count and the kept copy
+read all of them.
