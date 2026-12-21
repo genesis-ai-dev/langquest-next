@@ -99,8 +99,9 @@ export function BackupFold(props: {
   const summary = backupLine(records, folderOn ? (CARD ? 'card' : 'folder') : null, Date.now(), waiting);
   const folderLabel = CARD ? t('backup.card.label') : t('backup.folderHand');
   const folderSub = CARD ? t('backup.card.sub') : t('backup.folderSubHand');
-  const inApart = inBackupLine(waiting, 'apart');
-  const onCard = inBackupLine(waiting, 'card');
+  const inApart = inBackupLine(waiting, 'apart', records.saved);
+  // With the card out or full, the fold's own line says that; what the card had held would seem to say all is well.
+  const onCard = summary.tone ? null : inBackupLine(waiting, 'card');
 
   return (
     <Disclosure testID="sync-backup" icon="lock" tone={summary.tone ?? undefined} title={t('backup.title')} summary={summary.line}

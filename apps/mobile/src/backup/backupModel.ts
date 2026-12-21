@@ -74,9 +74,11 @@ export function backupNow(waiting: BackupWaiting | null, live: boolean): { save:
 /**
  * Whether the unsent work is in a backup already, which is what a person opens this to learn:
  * all of it, or what is not. `apart`: the last backup kept apart from the phone. `card`: the copy
- * on the phone's own card. Null with nothing unsent, or no such backup.
+ * on the phone's own card. Null with nothing unsent, or no such backup. A last backup saved on that
+ * same card goes with the phone: it is not one kept apart, and "your last backup" would name it.
  */
-export function inBackupLine(waiting: BackupWaiting | null, where: 'apart' | 'card'): string | null {
+export function inBackupLine(waiting: BackupWaiting | null, where: 'apart' | 'card', saved: BackupRecord | null = null): string | null {
+  if (where === 'apart' && saved?.withPhone) return null;
   const missing = waiting && !none(waiting) ? waiting[where] : null;
   if (!missing) return null;
   if (none(missing)) return where === 'apart' ? t('backup.held.apartAll') : t('backup.held.cardAll');
@@ -246,7 +248,7 @@ export function backupLine(records: BackupRecords, kept: 'card' | 'folder' | nul
   if (waiting && none(waiting)) return { line: t('backup.line.nothing'), tone: null };
   // An iPhone's kept folder is on a stick, so it is one kept apart too.
   const apartAt = Math.max(saved?.at ?? 0, kept === 'folder' ? folder?.at ?? 0 : 0);
-  if (waiting?.apart && none(waiting.apart) && apartAt > 0) return { line: t('backup.line.all', { ago: formatAgo(apartAt, now) }), tone: null };
+  if (waiting?.apart && none(waiting.apart) && apartAt > 0 && !saved?.withPhone) return { line: t('backup.line.all', { ago: formatAgo(apartAt, now) }), tone: null };
   if (kept && folder && folder.at > 0) {
     const ago = formatAgo(folder.at, now);
     return { line: kept === 'card' ? t('backup.line.card', { ago }) : t('backup.line.folder', { ago }), tone: null };

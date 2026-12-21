@@ -429,6 +429,7 @@ export function SettingsHome(ctx: Ctx) {
         {/* What is sent, and what comes along to the field, seen before a trip (decisions.md 61, docs/decisions/2026-11-18-sync-and-offline-one-screen.md). */}
         <Row icon="cloud" label={t('account.sync.title')} sub={trouble ?? onlyHere?.line ?? syncLine} help={onlyHere?.help ?? t('account.sync.rowHelp')}
           onPress={() => ctx.go('sync_status', trouble ? { open: 'backup' } : {})}
+          {...(trouble ? { iconColor: TINT.amberText, iconBg: TINT.amber } : {})}
           {...(waiting > 0 ? { badge: formatNumber(waiting) } : {})} />
         <LanguageRow />
         {/* The languages this person knows: their helps and Bibles come first in a review (2026-12-04-each-person-sees-their-languages-first). */}

@@ -192,6 +192,8 @@ describe('what the Backup fold says of the work a backup would hold now', () => 
     expect(inBackupLine(waits(0, 0, { apart: all, card: all }), 'apart')).toBeNull();
     expect(inBackupLine(waits(3, 1, { apart: all }), 'apart')).toBe('All of it is in your last backup.');
     expect(inBackupLine(waits(9, 5, { apart: { changes: 6, recordings: 5 } }), 'apart')).toBe('Not in your last backup: 5 recordings and 6 changes.');
+    // The last one saved is on the phone's own card: "your last backup" would name that one, and it goes with the phone.
+    expect(inBackupLine(waits(3, 1, { apart: all }), 'apart', { at: 1, where: 'file', recordings: 1, changes: 2, people: 1, bytes: 10, parts: 1, withPhone: true })).toBeNull();
     expect(inBackupLine(waits(9, 5, { card: { changes: 1, recordings: 0 } }), 'card')).toBe('Not on the card yet: 1 change.');
     expect(inBackupLine(waits(9, 5, { card: all }), 'card')).toBe('All of it is on the card.');
   });
@@ -207,6 +209,8 @@ describe('what the Backup fold says of the work a backup would hold now', () => 
     expect(backupLine(none, null, at).line).toBe('No backup saved yet');
     expect(backupLine({ saved: record, folder: null }, null, at + 5 * 60_000, waits(3, 1, { apart: all })).line).toBe('All in your last backup · 5 min ago');
     expect(backupLine({ saved: record, folder: null }, null, at + 5 * 60_000, waits(3, 1, { apart: { changes: 1, recordings: 0 } })).line).toBe('Last saved 5 min ago');
+    expect(backupLine({ saved: { ...record, withPhone: true }, folder: { ...record, where: 'folder' as const } }, 'card', at + 5 * 60_000, waits(3, 1, { apart: all })).line)
+      .toBe('On the memory card · updated 5 min ago');
     // An iPhone's kept folder is on a stick: its update is the last backup, when it is the newer.
     const later = { ...record, at: at + 4 * 60_000, where: 'folder' as const };
     expect(backupLine({ saved: record, folder: later }, 'folder', at + 5 * 60_000, waits(3, 1, { apart: all })).line).toBe('All in your last backup · 1 min ago');
