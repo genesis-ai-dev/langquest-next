@@ -117,7 +117,7 @@ async function madeInEnglish(w: UiWorld): Promise<{ label: string; english: stri
 async function needsChanges(page: Page, w: UiWorld, label: string, pictures = false): Promise<void> {
   await open(page, w, 'TREV');
   await openLabel(page, label);
-  await visible(page.getByRole('button', { name: new RegExp(`^${ITS_CHECK}, `) })).first().click();
+  await visible(page.getByRole('button', { name: new RegExp(`^\\d+\\. ${ITS_CHECK}(, |$)`) })).first().click();
   await visible(sheet(page).getByRole('button', { name: 'Review it now' })).first().click();
   await expect(button(page, 'Play the Swahili it was made from')).toBeVisible();
   if (pictures) await shot(page, '10-check-hears-both', [button(page, 'Play the Swahili it was made from'), visible(page.getByRole('button', { name: /^Play the back translation/ }))]);
@@ -198,7 +198,7 @@ test('REV-061 A step makes something from an earlier step, and a check of its ow
   const rev = await device(browser, w, 'REV');
   await openLabel(rev.page, label);
   // Its row says the work, with both languages.
-  const row = visible(rev.page.getByRole('button', { name: new RegExp(`^${MAKE_ROW}, `) })).first();
+  const row = visible(rev.page.getByRole('button', { name: new RegExp(`^\\d+\\. ${MAKE_ROW}(, |$)`) })).first();
   await shot(rev.page, '8-passage-make-it', row);
   // A ring round each row, clear of the icon and the small mark on its corner.
   const rows = rev.page.locator('[data-testid^="team-row-"]:not([data-testid="team-row-icon"])').locator('visible=true');

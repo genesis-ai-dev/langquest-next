@@ -100,15 +100,17 @@ do $$ declare v jsonb; begin
 end $$;
 reset role;
 -- A video whose last version went up less than 7 days ago waits while another waits (decision 180, amended
--- 2026-12-16): Spanish's first version goes before English's new one, whose old one went up today; English goes
--- first again once its last upload is 7 days old. Undone at the end, so the rest of the smoke sees what was.
+-- 2026-12-16 and 2026-12-17): Spanish's first version goes before English's new one, whose old one went up today,
+-- and still goes first once English's last upload is 7 days old. Undone at the end, so the rest of the smoke sees
+-- what was.
 do $$ declare v jsonb; begin
   perform public.ops_tutorials_approve(jsonb_build_array(jsonb_build_array('record-a-passage', 'es', repeat('b', 64))), '0d000000-0000-0000-0000-0000000000aa');
   v := public.ops_tutorials_due(10);
   assert jsonb_array_length(v) = 2 and v->0->>'language' = 'es' and v->1->>'language' = 'en', 'Spanish first, English replaced today waits: %', v;
+  -- A video with nothing up goes first even before a new version of one up 7 days ago or more (amended 2026-12-17).
   update ops.tutorial_videos set published_at = now() - interval '8 days' where youtube_id = 'dQw4w9WgXcQ';
   v := public.ops_tutorials_due(10);
-  assert v->0->>'language' = 'en' and v->1->>'language' = 'es', 'English first again after 7 days: %', v;
+  assert v->0->>'language' = 'es' and v->1->>'language' = 'en', format('the missing Spanish video still first: %s', v);
   raise exception 'undo-rested';
 exception when raise_exception then
   if sqlerrm <> 'undo-rested' then raise; end if;
@@ -767,16 +769,19 @@ exception when insufficient_privilege then null;
 end $$;
 reset role;
 
--- The dashboard's Film each night switches (migration *_tutorial_filming_switch.sql): the three filmed before start on;
--- a person turns one on or off; the filming reads the list, the dashboard every switch.
+-- The dashboard's Film each night switches (migration *_tutorial_filming_switch.sql): every language starts on
+-- (migration *_film_all_languages.sql, 2026-12-17); a person turns one on or off; the filming reads the list, the
+-- dashboard every switch.
 do $$ begin
-  assert public.ops_tutorial_filming_languages() = '["en", "es", "fr"]'::jsonb, 'English, French and Spanish start on: %', public.ops_tutorial_filming_languages();
+  assert jsonb_array_length(public.ops_tutorial_filming_languages()) = 16 and public.ops_tutorial_filming_languages() ? 'tl',
+    format('every language starts on: %s', public.ops_tutorial_filming_languages());
   assert public.ops_tutorial_filming_set('tl', true, '0d000000-0000-0000-0000-0000000000aa') = 'on', 'Tagalog turned on';
   assert public.ops_tutorial_filming_set('fr', false, '0d000000-0000-0000-0000-0000000000aa') = 'off', 'French paused';
-  assert public.ops_tutorial_filming_languages() = '["en", "es", "tl"]'::jsonb, 'the filming reads the switches: %', public.ops_tutorial_filming_languages();
+  assert jsonb_array_length(public.ops_tutorial_filming_languages()) = 15 and not public.ops_tutorial_filming_languages() ? 'fr',
+    format('the filming reads the switches: %s', public.ops_tutorial_filming_languages());
   assert (select set_by = '0d000000-0000-0000-0000-0000000000aa' from ops.tutorial_filming where language = 'tl'), 'who moved it is kept';
   set local role diag_reader;
-  assert (select count(*) = 4 and bool_and(not (e ? 'setBy')) from jsonb_array_elements(diag.ops_tutorial_filming()) e), 'the dashboard reads every switch, not who: %', diag.ops_tutorial_filming();
+  assert (select count(*) = 16 and bool_and(not (e ? 'setBy')) from jsonb_array_elements(diag.ops_tutorial_filming()) e), format('the dashboard reads every switch, not who: %s', diag.ops_tutorial_filming());
   reset role;
   begin
     perform public.ops_tutorial_filming_set('Tagalog', true, null);

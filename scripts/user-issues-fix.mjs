@@ -27,7 +27,7 @@ export const FIX_MAX = 3;
  * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
  * scripts/userIssues.test.ts holds every copied file to it.
  */
-export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report)\.(mjs|d\.mts)$/;
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|card-reader|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report)\.(mjs|d\.mts)$/;
 /**
  * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
  * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
@@ -138,6 +138,25 @@ export function lostAgainOf(tryNo = 1) {
 
 /** The fix job's result when it stopped before it saved Claude's change (fixLost): it says so, and names the instructions it took. */
 export const LOST_NOFIX = 'The fix job stopped before it saved Claude\'s change.';
+
+/**
+ * The fix job's result when the Claude plan refused the manager before it did any work (scripts/claude-usage.mjs
+ * refusedOf): the plan filled between the watch's gate and the manager's start. It is not a try of the issue: the
+ * issue keeps its try number and the instruction stays unanswered, and the watch hands both back when the plan has
+ * room (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md). The instruction was taken once by
+ * then, which is one of its two takes (ops._user_issue_note_tries); the gate keeps that to these few minutes.
+ */
+export const NO_START_NOFIX = 'Claude could not start: its plan is used up.';
+/** The card's words for such a run. */
+export const NO_START_SAID = 'Claude could not start, because its plan is used up. Nothing was done and nothing is lost. Claude starts on it by itself when the plan starts again.';
+/** Its next step: the same try again (fixTryOf reads the number back), as soon as the watch may hand it out. */
+export function noStartAgainOf(tryNo = 1) {
+  return {
+    do: `Claude writes the fix again (try ${Math.max(1, Math.min(tryNo, TRIES))} of ${TRIES}): its plan was used up before it could start.`,
+    steps: 'Start from the beginning: the last run did no work.',
+    inHours: 0.25, probeAt: null, reads: []
+  };
+}
 
 /**
  * The next step of a fix the workflow did not keep (fixPaths refused it): the watch hands the issue back at its next
@@ -386,6 +405,21 @@ export function fixRecord(issue, { decision, reason = null, why = null, pr = nul
     // The manager's card replaces the watch's first words on the dashboard (cardOf); a run with none keeps them.
     ...(fix.card && !fix.ended ? { card: fix.card } : {})
   };
+}
+
+/**
+ * The pull requests of this repository that an issue's links in Linear name, as numbers, newest first, without
+ * `skip` (the branch's own closed draft fix). Another pull request can fix an issue: on 2026-12-17 the manager proved
+ * LAN-387's fix, merged as PR 975 while its draft fix (PR 942) was closed, and the card stayed "not proven".
+ */
+export function linkedPulls(urls, skip = null) {
+  const re = new RegExp(`^https://github\\.com/${REPO.replace('/', '\\/')}/pull/(\\d+)(?:[/?#].*)?$`);
+  const out = new Set();
+  for (const u of urls ?? []) {
+    const n = Number(re.exec(String(u ?? '').trim())?.[1]);
+    if (n > 0 && n !== skip) out.add(n);
+  }
+  return [...out].sort((a, b) => b - a);
 }
 
 /**

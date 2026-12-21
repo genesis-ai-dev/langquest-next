@@ -26,6 +26,8 @@ const page = new Function(`
   const PR_URL = 'https://github.com/o/r/pull/', prLink = (p) => 'PR ' + p.number;
   const pictureStrip = () => '', detailParts = (t) => [String(t || ''), ''], cardId = (a) => a.kind + '-' + a.tutorial, languageName = (c) => 'language ' + c;
   const cardLink = () => '', vicon = (k) => '<i>' + k + '</i>';
+  // The link to a video on YouTube (pageVideos.ts) has tests of its own (videoPage.test.ts): no video is on YouTube here.
+  const youtubeOf = () => null, ytLink = (href, html) => html;
   const FIX_STATE = {}, ADMIN_LEVEL = {}, SUGGESTION_KINDS = {};
   const document = { addEventListener() {}, getElementById() { return null; } };
   let VIDEOS = null, results = {}, udata = null, fixData = null;

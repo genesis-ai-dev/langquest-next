@@ -103,6 +103,20 @@ people using the app their work.
     it out of the card and the summary. (LAN-381: the card tied ten failed
     downloads of an hour before, while the phone was offline, and another
     phone's issue, to a report about the Bible lists. Neither had a link.)
+  - An **email to the contact address** (contact@langquest.org) has
+    `email`: its `subject` and `body` (the text, cut at 2,000 characters;
+    `cut` says there is more), and how many `files` came with it. Email
+    addresses and phone numbers are taken out, and who sent it is never
+    there. Many emails are not about the app at all: a mail server's report
+    (DMARC "Report domain: ...", "Mail delivery failed"), an advert, spam, a
+    question about the project, a thank-you, a test. Those are `noise`, with a
+    `note` that says what it is ("A mail server's daily report, not a
+    person."; "A question for the team, not a problem: answer it from the
+    mailbox."). An email that says something in the app or on the website
+    goes wrong (it crashes, a button does nothing, a recording is lost, a
+    sign-in fails) is a problem a person sent, as a report from help mode
+    is: file it, or add it to the issue the team has. It has no phone's
+    records: find the screen and the code from what it says.
   - `evidence`: what came with the kind, in `.user-issues/evidence`, which
     you open with Read:
     - `screenshot`: the app's screen as the person saw it when they sent the
@@ -199,6 +213,7 @@ A key is the family, then the record's own code-like tags
 - `worker:<route>:5xx`: the app's Worker (`apps/web/worker`) answering with
   server errors.
 - `feedback:<id>`: one problem a person sent from help mode.
+- `email:<id>`: one email a person sent to the contact address.
 - `ops:<kind>:<subject>`: a line the ops dashboard shows that the records do
   not hold (`apps/admin/src/alertKinds.ts` names every kind): an R2 check, a
   Workers Build, an EAS build, a GitHub workflow failing on main, a token
@@ -301,8 +316,8 @@ dashboard read; the issue lists the installs so a developer can read more
    - Not noise, even for one person: lost recordings or files, an upload or
      download stuck over a day, a crash or error boundary, a server job
      stopped or failing, the Worker's 5xx, anything a person took the trouble
-     to send from help mode (unless it is an idea, a thank-you or spam: then
-     noise, saying so).
+     to send from help mode or by email (unless it is an idea, a thank-you,
+     a question, spam or a mail server's report: then noise, saying so).
 7. **Set the priority** (Linear's numbers):
    - `1` Urgent: work lost or at risk, people cannot sign in, open the app,
      record or sync, or a server job everyone depends on stopped.
@@ -841,6 +856,15 @@ card on the ops dashboard and, on an issue the watch filed, its summary and
 title in Linear. Write it for a reader who knows nothing of the problem, in
 the order of a report:
 
+After you end, a second Claude reads only the first sentence of
+`problem`, `known` and `solution`, as a person who opens the dashboard
+fresh, and asks what those words leave open: on which screen, which list,
+a person or a nightly test, which app, what the person sees
+(docs/card-words.md "A fresh reader reads the face"). Your session gets
+its questions and writes those sentences again. Write them so it has none:
+name the screen or page as the app shows it, the list or control, who did
+it and what that person sees.
+
 - `title` (at most 80 characters and 12 words): what a person sees go
   wrong, with the screen's name ("Swahili Bibles are missing from More
   Bibles"). Name the problem the person has, not the part of the code
@@ -1024,10 +1048,15 @@ or `--logs <source> name=value ...` (the issue manager runs its copy at
 `/srv/agent/tools/prod-read.mjs`). A relay that the job starts before you
 passes each read to the read gate as agent_reader
 (`docs/production-reads.md`): every table claude_reader reads, but no
-personal data. `public.events` has no `payload` and `public.profiles` no
-name for it: read `masked.events` for the payloads, and `masked.feedback`,
-`masked.join_requests` and `masked.content_reports` for what people typed,
-with emails, phone numbers and IP addresses taken out. `masked.slow_statements`
+personal data and no people's work. `public.events` has no `payload`, the
+snapshot rows no `json` or `piece`, `passage_lines` no `json` and
+`public.profiles` no name: read the ids, types, times and counts of the same
+rows, and `masked.feedback` and `masked.roadmap_notes` for what people sent,
+with emails, phone numbers and IP addresses taken out. People's work is closed
+to every read-only login
+(`docs/decisions/2026-12-16-claude-reads-no-work-of-people.md`): when a cause
+lies in one event's content, write a test with your own data or say what a
+developer should read. `masked.slow_statements`
 and `masked.connections` show slow statements, waits and locks. Ask for counts and
 groups, not long lists of rows. An answer
 with an error names the problem (a column that is not there, a table

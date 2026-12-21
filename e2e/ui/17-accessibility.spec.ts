@@ -292,7 +292,7 @@ test('A11Y-015 the web app works by keyboard alone', async ({ browser }) => {
     await page.keyboard.press('Enter');
     await tabTo(page, trail, new RegExp(`^${w.passages['P-SUBMITTED'].label}`));
     await page.keyboard.press('Enter');
-    await expect(text(page, 'Version 1 · 0:09', false)).toBeVisible();
+    await expect(text(page, /^Version 1 · (.+ · )?Published /)).toBeVisible();
     await expect(byId(page, 'header-back')).toBeVisible();
     // The workspace's divider answers the arrow keys.
     await home(page);
@@ -324,7 +324,7 @@ test('A11Y-015 the web app works by keyboard alone', async ({ browser }) => {
     await tabTo(page, trail, /^Looks good$/);
     await page.keyboard.press('Space');
     // The verdict is on the passage's path, and it reached the server (the toast may come and go first).
-    await expect(button(page, /^Peer check, looks good/)).toBeVisible();
+    await expect(button(page, /^\d+\. Peer check, looks good/)).toBeVisible();
     await expectSent(page, w);
     await expectNothingRefused(page, w);
     await context.close();

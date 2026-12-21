@@ -54,7 +54,7 @@ describe('what tapping a step of the path does', () => {
     return stepMove(st, { p: r.p, can: r.can, earlier, feedbackReview: r.model.feedbackReview });
   };
 
-  it('opens the version a done Record or Publish step made', () => {
+  it('opens the version a done Record step made', () => {
     const r = record('TRANS', 'P-SUBMITTED');
     expect(move('TRANS', 'P-SUBMITTED', 'record')).toEqual({ id: 'go', to: 'version_detail', extra: { takeId: r.p.latest!.takeId } });
   });
@@ -62,11 +62,6 @@ describe('what tapping a step of the path does', () => {
   it('opens the person\'s draft from Record when they may record, and nothing when they may not', () => {
     expect(move('TRANS', 'P-NEW', 'record')).toEqual({ id: 'recordOrPick' });
     expect(move('VIEW', 'P-NEW', 'record')).toBeUndefined();
-  });
-
-  it('opens Publish only for someone with a draft to publish', () => {
-    expect(move('TRANS', 'P-DRAFT', 'publish')).toEqual({ id: 'recordOrPick' });
-    expect(move('TRANS', 'P-NEW', 'publish')).toBeUndefined();
   });
 
   it('opens the feedback on its steps', () => {

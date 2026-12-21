@@ -1,5 +1,6 @@
-// Puts one language's nightly films into the repository's `tutorials`
-// release (.github/workflows/tutorials.yml, docs/tutorial-videos.md): the new
+// Puts one language's nightly films into the language's own release,
+// `tutorials-<language>` (GitHub keeps at most 1,000 files in one release;
+// .github/workflows/tutorials.yml, docs/tutorial-videos.md): the new
 // films first, then the manifest that names them, so the intake job never
 // reads a manifest naming a film that is not there yet, and each video's
 // state (status-<language>.json, for the chart); then the voice they
@@ -15,7 +16,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { filmName, heldFilmName, heldFilmsOf, heldPrefix, heldStillName, manifestName, readManifest, TUTORIALS_TAG } from '../../server/tutorialIntakeModel';
+import { filmName, heldFilmName, heldFilmsOf, heldPrefix, heldStillName, languageOfAsset, manifestName, readManifest, TUTORIALS_TAG, tutorialsTag } from '../../server/tutorialIntakeModel';
 import type { ChannelLanguage } from '../../server/youtube';
 
 const [language, out] = process.argv.slice(2) as [ChannelLanguage | undefined, string | undefined];
@@ -24,6 +25,14 @@ if (!language || !out) {
   process.exit(2);
 }
 const gh = (...args: string[]) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+// The language's own release (tutorialIntakeModel.ts `tutorialsTag`): GitHub keeps at most 1,000 files in one.
+const TAG = tutorialsTag(language);
+try {
+  gh('release', 'view', TAG, '--json', 'tagName');
+} catch {
+  gh('release', 'create', TAG, '--prerelease', '--latest=false', '--title', `Tutorial videos (${language})`,
+    '--notes', `Each tutorial video's newest film in ${language}, made each night by .github/workflows/tutorials.yml (docs/tutorial-videos.md).`);
+}
 
 const manifest = path.join(out, manifestName(language));
 if (!existsSync(manifest)) {
@@ -32,8 +41,8 @@ if (!existsSync(manifest)) {
 }
 const named = new Set(readManifest(language, JSON.parse(readFileSync(manifest, 'utf8'))).films.map((f) => filmName(language, f.tutorial, f.sha256)));
 const films = readdirSync(out).filter((f) => named.has(f));
-if (films.length) gh('release', 'upload', TUTORIALS_TAG, ...films.map((f) => path.join(out, f)), '--clobber');
-gh('release', 'upload', TUTORIALS_TAG, manifest, '--clobber');
+if (films.length) gh('release', 'upload', TAG, ...films.map((f) => path.join(out, f)), '--clobber');
+gh('release', 'upload', TAG, manifest, '--clobber');
 // Every video's state in the language (nightly.ts): its film, why it was made, what slots it.
 const status = path.join(out, `status-${language}.json`);
 // The held films and stills tonight's status names, before the status that names them.
@@ -41,8 +50,8 @@ const heldNamed = new Set(existsSync(status) ? heldFilmsOf(JSON.parse(readFileSy
   heldFilmName(language, tutorial, held.sha256), ...held.stills.map((s) => heldStillName(language, s.picture.slice(0, 64)))
 ]) : []);
 const heldFiles = readdirSync(out).filter((f) => heldNamed.has(f));
-if (heldFiles.length) gh('release', 'upload', TUTORIALS_TAG, ...heldFiles.map((f) => path.join(out, f)), '--clobber');
-if (existsSync(status)) gh('release', 'upload', TUTORIALS_TAG, status, '--clobber');
+if (heldFiles.length) gh('release', 'upload', TAG, ...heldFiles.map((f) => path.join(out, f)), '--clobber');
+if (existsSync(status)) gh('release', 'upload', TAG, status, '--clobber');
 
 // The voice: each line said, the speaker's readings and the pieces they are
 // made of, so a line is never paid for twice. Kept whenever Gemini said
@@ -56,17 +65,34 @@ if (films.length || existsSync(path.join(results, 'gemini-usage.jsonl'))) {
   if (speech.length || voices.length) {
     const archive = path.join(out, `voice-${language}.tgz`);
     execFileSync('tar', ['czf', archive, '-C', results, ...speech, ...voices]);
-    gh('release', 'upload', TUTORIALS_TAG, archive, '--clobber');
+    gh('release', 'upload', TAG, archive, '--clobber');
   }
 }
 
 const prefix = `${language}.`;
-const assets = gh('release', 'view', TUTORIALS_TAG, '--json', 'assets', '--jq', '.assets[].name').split('\n').filter(Boolean);
+const assets = gh('release', 'view', TAG, '--json', 'assets', '--jq', '.assets[].name').split('\n').filter(Boolean);
 const old = assets.filter((a) => a.startsWith(prefix) && a.endsWith('.mp4') && !named.has(a));
-for (const name of old) gh('release', 'delete-asset', TUTORIALS_TAG, name, '--yes');
+for (const name of old) gh('release', 'delete-asset', TAG, name, '--yes');
 // A held film's assets stay while the status names them; a night that films it right, or holds a newer film, drops them.
 const oldHeld = existsSync(status) ? assets.filter((a) => a.startsWith(heldPrefix(language)) && !heldNamed.has(a)) : [];
-for (const name of oldHeld) gh('release', 'delete-asset', TUTORIALS_TAG, name, '--yes');
+for (const name of oldHeld) gh('release', 'delete-asset', TAG, name, '--yes');
+// The shared release (before 2026-12-18 every language's) gives up what this language's own release holds now, and
+// the films and held files no one names any more. The voice moves over once, so it is never paid for twice.
+let shared: string[] = [];
+try {
+  shared = gh('release', 'view', TUTORIALS_TAG, '--json', 'assets', '--jq', '.assets[].name').split('\n').filter((a) => a && languageOfAsset(a) === language);
+} catch { /* no shared release */ }
+const own = new Set(gh('release', 'view', TAG, '--json', 'assets', '--jq', '.assets[].name').split('\n').filter(Boolean));
+const voice = `voice-${language}.tgz`;
+if (shared.includes(voice) && !own.has(voice)) {
+  gh('release', 'download', TUTORIALS_TAG, '-p', voice, '-D', out, '--clobber');
+  gh('release', 'upload', TAG, path.join(out, voice), '--clobber');
+  own.add(voice);
+}
+const unnamed = (a: string) => (a.endsWith('.mp4') && !named.has(a) && !heldNamed.has(a)) || (a.endsWith('.jpg') && !heldNamed.has(a));
+const leaving = shared.filter((a) => own.has(a) || unnamed(a));
+for (const name of leaving) gh('release', 'delete-asset', TUTORIALS_TAG, name, '--yes');
+if (leaving.length) console.log(`${language}: ${leaving.length} files taken out of the shared release ${TUTORIALS_TAG}`);
 const heldCount = heldFiles.filter((f) => f.endsWith('.mp4')).length;
 console.log(`${language}: ${films.length} films put in the release, ${old.length} older ones taken out; ${heldCount} held films kept for the dashboard, ${oldHeld.length} held files taken out`);
 if (process.env['GITHUB_OUTPUT']) appendFileSync(process.env['GITHUB_OUTPUT'], `films=${films.length}\nheld=${heldCount}\n`);

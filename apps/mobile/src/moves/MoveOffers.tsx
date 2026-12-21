@@ -85,6 +85,7 @@ function OfferSheet(props: { ctx: Ctx; move: LibraryMove; moves: ReturnType<type
   const intoName = places.find((p) => p.itemId === into)?.name;
   return (
     <Sheet visible title={t('moves.offer.title', { name: move.name })} sub={move.fromOrgName} onClose={props.onClose}
+      problem={problem ? <Text accessibilityRole="alert" style={[txt.sm, { color: C.red, fontWeight: '700' }]}>{problem}</Text> : undefined}
       {...(choosing ? { onBack: () => setChoosing(false) } : {})}
       footer={choosing ? undefined : (
         <PrimaryBtn label={finishing ? t('moves.offer.finish') : intoName ? t('moves.offer.takeInto', { name: intoName }) : t('moves.offer.take')}
@@ -114,7 +115,6 @@ function OfferSheet(props: { ctx: Ctx; move: LibraryMove; moves: ReturnType<type
           {!finishing ? <LinkBtn label={t('moves.offer.decline')} help={t('moves.offer.declineHelp')} color={C.muted} onPress={() => void decline()} /> : null}
         </View>
       )}
-      {problem ? <Text accessibilityRole="alert" style={[txt.sm, { color: C.red, fontWeight: '700' }]}>{problem}</Text> : null}
     </Sheet>
   );
 }

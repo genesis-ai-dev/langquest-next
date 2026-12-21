@@ -30,6 +30,8 @@ const draw = new Function(`
   const pictureStrip = (p) => p && p.length ? '<i>pictures</i>' : '';
   const detailParts = (t) => String(t || '').split('|'), cardId = (a) => a.kind, languageName = (c) => 'language ' + c;
   const cardLink = (x) => '<a href="' + x.link + '">Open</a>', vicon = (k) => '<i>' + k + '</i>';
+  // The link to a video on YouTube (pageVideos.ts) has tests of its own (videoPage.test.ts): no video is on YouTube here.
+  const youtubeOf = () => null, ytLink = (href, html) => html;
   const FIX_STATE = { open: 'It merges itself.', working: 'Claude writes it.' }, ADMIN_LEVEL = { fails: 'bad' }, SUGGESTION_KINDS = { voice: 'Voice' };
   const document = { addEventListener() {}, getElementById() { return null; } };
   // The page's state of taps (pageSends.ts), empty: nothing was sent from this page.
@@ -275,6 +277,20 @@ describe('the cards', () => {
     expect(html).toContain('data-card="LAN-10" data-tab="nofix">');
     // The words for the tab with no claim, hidden until the admin taps it.
     expect(html).toContain('<p class="muted" data-inone hidden>You have claimed no open issue.');
+  });
+
+  it('folds a video\'s card to its line in a list, and draws it whole alone', () => {
+    const card = { kind: 'held', title: 'Share (en): the new film was held back', detail: 'A dialog covers the screen.|step 3', at: '2026-11-17T00:00:00Z', who: 'claude', next: 'Claude looks.', tutorial: 'share', language: 'en', instruct: 'The film was held.' };
+    const fold = (draw.adminCard as unknown as (a: Row, o?: unknown) => string)(card, { fold: true });
+    // No Linear numbers in this list, so the line has no number column; its tag is the language.
+    expect(fold).toContain('<article class="icard short fold">');
+    expect(fold).toContain('<button type="button" class="ifold nonum" data-fold="video:held" aria-expanded="false"');
+    expect(fold).not.toContain('class="inum"');
+    expect(fold).toContain('<span class="tag iarea">language en</span>');
+    expect(fold).toContain('<div class="ifoldbody" id="ifold-video_held" hidden>');
+    // A list's index is not a fold: cards.map(adminCard) hands the index as the second argument.
+    expect((draw.adminCard as unknown as (a: Row, o?: unknown) => string)(card, 3)).toContain('<article class="icard short">');
+    expect(draw.adminCard(card)).toContain('<article class="icard short">');
   });
 
   it('draws a video question with what an admin said, where Claude is with it, and the box to say more', () => {

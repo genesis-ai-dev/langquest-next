@@ -213,7 +213,8 @@ export async function phoneSignerFor(orgId: string, signedIn: string): Promise<N
 const NEARBY_STAGING = '.nearby.part';
 
 let marks: Promise<NearbyMarks> | undefined;
-function nearbyMarks(): Promise<NearbyMarks> {
+/** The nearby files' marks; a restored backup marks a teammate's recording here too (docs/backups.md). */
+export function nearbyMarks(): Promise<NearbyMarks> {
   marks ??= fileLedgerDriver().then((driver) => SqliteNearbyMarks.open(driver)).catch((error: unknown) => { marks = undefined; throw error; });
   return marks;
 }

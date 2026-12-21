@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./nearby": "./src/nearby.ts",
+    "./backup": "./src/backup.ts",
     "./package.json": "./package.json"
   },
   "sideEffects": false

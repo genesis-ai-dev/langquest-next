@@ -291,11 +291,10 @@ Object.assign(RENDER, {
     return h;
   },
   support(d) {
-    const fb = d.feedbackOpen;
+    // What people sent is on User reports, its one home, not counted here too.
     return '<div class="stats">' + stat(num(d.reports.open), 'open reports', d.reports.open ? 'warn' : '', oldest(d.reports.oldestAt, 'none open')) +
       stat(num(d.reports.staffOnly), 'only staff can act on', d.reports.staffOnly ? 'warn' : '', NOW) + stat(num(d.reports.resolvedWeek), 'resolved this week', '', LAST_WEEK) +
-      stat(num(d.suspended.total), 'suspended', '', NOW) +
-      stat(fb ? num(fb.open) : '–', 'feedback not done', '', fb ? oldest(fb.oldestAt, 'none open') : 'could not read') + '</div>' +
+      stat(num(d.suspended.total), 'suspended', '', NOW) + '</div>' +
       '<p class="muted">Act on reports with npm run moderation -- --hosted (decision 48).</p>' +
       // Blue checks (decisions.md 173): an admin confirmed an address at the domain; staff check the domain is this organization.
       '<h3>Blue check requests</h3>' + (d.verifications === null ? '<p class="muted">Could not read them (the database lacks diag.org_verification_requests).</p>'
@@ -381,7 +380,7 @@ Object.assign(RENDER, {
     h += table([
       { h: '', v: (w) => w.chosenAt ? '' : '<input type="checkbox" data-yt-item data-t="' + esc(w.tutorial) + '" data-l="' + esc(w.language) + '" data-s="' + esc(w.sha256) + '" aria-label="Choose ' + esc(w.title) + '">' },
       { h: 'Language', v: (w) => esc(languageName(w.language)) },
-      { h: 'Video', v: (w) => esc(w.title) + '<br><small>' + esc(w.playlist) + (w.replaces ? ' · replaces <a href="https://youtu.be/' + esc(w.replaces) + '" target="_blank" rel="noopener noreferrer">' + esc(w.replaces) + '</a>' : '') + '</small>' },
+      { h: 'Video', v: (w) => videoName(w.title, w.tutorial, w.language) + '<br><small>' + esc(w.playlist) + (w.replaces ? ' · replaces <a href="https://youtu.be/' + esc(w.replaces) + '" target="_blank" rel="noopener noreferrer">' + esc(w.replaces) + '</a>' : '') + '</small>' },
       { h: 'Length', n: true, v: (w) => Math.floor(w.seconds / 60) + ':' + String(w.seconds % 60).padStart(2, '0') },
       { h: 'Made', v: (w) => when(w.madeAt) },
       { h: 'State', v: (w) => !w.chosenAt ? '<span class="warn">ready</span>' : w.failed ? '<span class="bad">' + esc(w.failed) + '</span><br><small>' + when(w.failedAt) + '</small>' : 'chosen ' + when(w.chosenAt) },
@@ -393,7 +392,8 @@ Object.assign(RENDER, {
   videofeedback(d) {
     const out = (href, text) => '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + text + '</a>';
     const titles = new Map(d.videos.map((v) => [v.tutorial, v.title]));
-    const video = (t) => t ? esc(titles.get(t) || t) : '';
+    // A video's name links to it on YouTube in the language of what came in (pageVideos.ts videoName); a note has none, so English.
+    const video = (t, l) => t ? videoName(titles.get(t) || t, t, l || 'en') : '';
     // server/tutorialFeedback.ts inputLink
     const link = (i) => i.kind === 'comment' ? (i.youtubeId && i.ref ? 'https://www.youtube.com/watch?v=' + i.youtubeId + '&lc=' + i.ref : 'https://studio.youtube.com')
       : i.kind === 'code' ? (i.pr ? 'https://github.com/genesis-ai-dev/langquest-next/pull/' + i.pr : i.ref ? 'https://github.com/genesis-ai-dev/langquest-next/commit/' + i.ref : null) : null;
@@ -407,7 +407,7 @@ Object.assign(RENDER, {
     h += '<h3>What came in</h3>' + table([
       { h: 'When', v: (i) => when(i.at) },
       { h: 'Kind', v: (i) => where(i) },
-      { h: 'Video', v: (i) => video(i.tutorial) },
+      { h: 'Video', v: (i) => video(i.tutorial, i.language) },
       { h: 'What it says', v: (i) => said(i) },
       { h: 'Reply suggested', v: (i) => i.reply ? esc(i.replyEnglish || i.reply) + (i.language !== 'en' ? '<details><summary>In ' + esc(languageName(i.language)) + '</summary>' + esc(i.reply) + '</details>' : '') : '' },
       { h: 'Claude\'s answer', v: (i) => i.lookedAt ? esc(i.outcome || '') : '<span class="muted">at the next look</span>' },
@@ -423,6 +423,21 @@ Object.assign(RENDER, {
   userissues(d) { return userIssuesHtml(liveIssues(d)); },
   // What people sent from help mode, each with its Linear issue (pageReports.ts).
   userreports(d) { return userReportsHtml(d); },
+  // The emails sent to contact@langquest.org, each with who sent it, its text, its files' names, what Claude decided and
+  // staff's marks (pageReports.ts contactEmailsHtml). Staff answer from the mailbox.
+  contactemails(d) { return contactEmailsHtml(d); },
+  // The addresses that get a copy of each report and contact email by email, with Add and Remove
+  // (docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md); the copies of the last 7 days.
+  forwarding(d) {
+    let h = d.to.length ? '<ul class="fwdlist">' + d.to.map((a) => '<li><span>' + esc(a.email) + '</span> <small class="muted">added ' + when(a.addedAt) + '</small> ' +
+        '<button type="button" class="ghost" data-fwd-remove="' + esc(a.email) + '" aria-label="Remove ' + esc(a.email) + '">Remove</button></li>').join('') + '</ul>'
+      : '<p class="muted">No address gets a copy yet.</p>';
+    h += '<form class="fwdadd" data-fwd-form><label for="fwdnew">Add an address</label> <input id="fwdnew" type="email" autocomplete="off" maxlength="254" placeholder="name@example.org" required> <button type="submit">Add</button></form>';
+    const said = (f) => (f.kind === 'email' ? 'An email' : 'A report') + ' of ' + when(f.at) + ': ' + (f.partly ? 'some addresses did not get it' : 'no address got it') + (f.error ? ' (' + esc(f.error) + ')' : '');
+    h += '<p class="muted">' + num(d.sent) + (d.sent === 1 ? ' copy' : ' copies') + ' went in the last 7 days.' + (d.failed.length ? '' : ' None failed.') + '</p>';
+    if (d.failed.length) h += '<ul class="bad">' + d.failed.map((f) => '<li>' + said(f) + '</li>').join('') + '</ul>';
+    return h;
+  },
   // The research team's report of each day and what it found (pageResearch.ts, docs/research-team.md).
   research(d) { return researchHtml(d); },
   // Last night's tests, every suite together (sources/nightly.ts, decisions.md 209): counts and Linear issues; the detail is in Linear.

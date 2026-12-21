@@ -180,7 +180,7 @@ test('AUTH-005 Wrong password or unknown account', async ({ page }) => {
     ['nobody-here@example.org', 'whatever1'],
     ['nobody-999', 'whatever1']
   ];
-  const stuck = button(page, 'Write to admin@frontierrnd.com');
+  const stuck = button(page, 'Write to contact@langquest.org');
   for (const [i, [who, pw]] of tries.entries()) {
     await signInWithForm(page, who, pw);
     const alert = page.getByRole('alert').locator('visible=true').first();
@@ -232,7 +232,7 @@ test('AUTH-011 The terms are one tap from Sign In', async ({ page }) => {
   expect(rules[0]).toMatch(/^Hate:/);
   expect(rules[8]).toMatch(/^Trying to break into LangQuest/);
   expect(body).toContain('We act on them within 24 hours.');
-  expect(body).toContain('admin@frontierrnd.com');
+  expect(body).toContain('contact@langquest.org');
   await expect(button(page, 'Read the full privacy policy')).toBeVisible();
   await expect(page.getByRole('checkbox')).toHaveCount(0);
   await expect(button(page, /^Accept/)).toHaveCount(0);

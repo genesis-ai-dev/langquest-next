@@ -36,7 +36,7 @@ async function makeRefused(browser: Browser, key: 'P-Q2' | 'P-Q3'): Promise<{ co
   await caughtUp(page, w, 'TRANS');
   await setOffline(context, true);
   await recordAndPublish(page, w, key, 2);
-  await expect(text(page, /^Version 1 · \d+:\d\d$/)).toBeVisible();
+  await expect(text(page, /^Version 1 · (.+ · )?Published /)).toBeVisible();
   await openSync(page);
   const before = (await logHere(page, w)).all;
   expect(before).toBeGreaterThan(0);

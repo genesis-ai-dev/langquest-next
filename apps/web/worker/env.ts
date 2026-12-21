@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { OrgSnapshot } from './orgSnapshot';
 import type { JobRunner } from './jobs';
+import type { ForwardMailRpc } from './forwardReports';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -18,6 +19,12 @@ export interface Env {
    * issues hands to Claude (userIssues.ts). Production only, as OPS.
    */
   OPS_LINES?: { lines(): Promise<{ key: string; level: string; text: string; title: string; part: string; link?: string }[]>; named?(): Promise<string[]>; present?(): Promise<{ lines: string[]; parts: string[] }>; shown?(): Promise<{ id: string; level: string; text: string }[]>; counts?(): Promise<Record<string, number> | null> };
+  /**
+   * The invite email Worker's ForwardMail entrypoint (apps/invite-email/src/forward.ts): it sends the copies of
+   * reports and contact emails to the dashboard's list (forwardReports.ts). Production only: without it nothing
+   * is copied.
+   */
+  MAIL?: ForwardMailRpc;
   /** Recordings and guide media (blobs.ts, decisions.md 69). */
   BLOBS: R2Bucket;
   /**
@@ -113,6 +120,14 @@ export interface Env {
   NEARBY_SIGNING_KEY?: string;
   /** The public keys phones trust, `kid:base64url,...`: a plain var, equal to the app's EXPO_PUBLIC_NEARBY_CERT_KEYS. */
   NEARBY_CERT_KEYS?: string;
+  /**
+   * The server's backup key (docs/backup-files-plan.md section 4): `kid:base64url(x25519 secret ||
+   * ML-KEM-768 seed)`, comma-separated, made by scripts/backup-key.sh. Optional (`npm run secrets`):
+   * the Worker reads only its key ids, to refuse a backup sealed for a key it does not hold before any
+   * byte is uploaded; it hands the whole of it to the backup job's container (jobsModel.ts), which
+   * stays off without it.
+   */
+  BACKUP_SERVER_KEYS?: string;
 }
 
 let shared: { url: string; key: string; client: SupabaseClient } | undefined;

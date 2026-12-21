@@ -84,3 +84,11 @@ its place in the plan (`ops_tutorials_due`). A fix to a wrong video still
 goes up the same night when units are left after the first group. Caleb chose this over
 keeping English and French first, or a 3-day wait, on the Tutorial videos
 page's tab YouTube use (2026-12-16-count-youtube-units).
+
+Amended (2026-12-17, Caleb Koster): a video with nothing on YouTube in its
+language goes up before any new version of a video that is up. The versions
+due now come in three groups: nothing up; last upload 7 days old or more;
+last upload less than 7 days ago. In each group the order stays English,
+French, then the other languages, each by its place in the plan. Caleb:
+"Slightly wrong content is better than no content"
+(2026-12-17-slightly-wrong-video-beats-no-video).

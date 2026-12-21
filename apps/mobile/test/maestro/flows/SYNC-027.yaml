@@ -57,17 +57,18 @@ tags:
     commands:
       - tapOn:
           id: "tab-map"
-      - tapOn: "Find.*"
-      - inputText: ${P_SUBMITTED.split(':')[0]}
       - runFlow:
-          file: ../common/dismiss-keyboard.yaml
+          file: ../common/map-find.yaml
           env:
+            FIND: ${P_SUBMITTED.split(':')[0]}
+            ROW: ${P_SUBMITTED}
             LABEL: ${LANG_A}
       - tapOn:
           text: "${P_SUBMITTED}.*"
           index: 0
       - extendedWaitUntil:
-          visible: "(?i)Then the team"
+          visible:
+            id: "path-row-record"
           timeout: 30000
       - tapOn: "Something else\\?"
       - tapOn: "Add a note"
@@ -135,17 +136,18 @@ tags:
       # The Map and Me work from what is on the phone.
       - tapOn:
           id: "tab-map"
-      - tapOn: "Find.*"
-      - inputText: ${P_SUBMITTED.split(':')[0]}
       - runFlow:
-          file: ../common/dismiss-keyboard.yaml
+          file: ../common/map-find.yaml
           env:
+            FIND: ${P_SUBMITTED.split(':')[0]}
+            ROW: ${P_SUBMITTED}
             LABEL: ${LANG_A}
       - tapOn:
           text: "${P_SUBMITTED}.*"
           index: 0
       - extendedWaitUntil:
-          visible: "(?i)Then the team"
+          visible:
+            id: "path-row-record"
           timeout: 30000
       - tapOn:
           id: "header-back"

@@ -55,7 +55,8 @@ export function Field(props: {
             {...(props.onSubmit && !props.multiline ? { onSubmitEditing: props.onSubmit, returnKeyType: 'go' as const } : {})}
             {...(props.testID ? { testID: props.testID } : {})}
             {...(props.autoFocus ? { autoFocus: true } : {})}
-            multiline={props.multiline} secureTextEntry={props.secure && !shown} keyboardType={props.keyboardType} autoCapitalize={props.autoCapitalize}
+            // A password field starts in small letters: a capital the keyboard adds unasked makes a password typed as meant come out wrong.
+            multiline={props.multiline} secureTextEntry={props.secure && !shown} keyboardType={props.keyboardType} autoCapitalize={props.autoCapitalize ?? (props.secure ? 'none' : undefined)}
             {...(props.secure ? { autoCorrect: false } : {})}
             style={[props.secure ? styles.secureInput : styles.field, inputDirection(), props.multiline && { minHeight: 88, textAlignVertical: 'top', paddingTop: 14 }, props.style]} />
           <HelpCover spot={spot} label={name} />

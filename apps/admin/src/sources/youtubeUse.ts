@@ -17,6 +17,8 @@ export type DayStop = 'units' | 'channel' | 'done' | 'error' | 'none';
 
 export interface UseUpload {
   at: string; tutorial: string; language: string; video: string;
+  /** This version on YouTube (https://youtu.be/…). */
+  youtube: string;
   /** When the version it replaced went up; null when it is the video's first in that language. */
   before: string | null;
 }
@@ -83,7 +85,7 @@ export function youtubeUse(films: UseFilm[] | null, runs: YouTubeRun[] | null, t
     const up = list.filter((f) => f.publishedAt && f.youtubeId).sort((a, b) => a.publishedAt!.localeCompare(b.publishedAt!));
     up.forEach((f, i) => {
       const d = days.get(pacificDay(f.publishedAt!));
-      if (d) d.uploads.push({ at: f.publishedAt!, tutorial: f.tutorial, language: f.language, video: title(f.tutorial), before: i > 0 ? up[i - 1]!.publishedAt : null });
+      if (d) d.uploads.push({ at: f.publishedAt!, tutorial: f.tutorial, language: f.language, video: title(f.tutorial), youtube: `https://youtu.be/${f.youtubeId}`, before: i > 0 ? up[i - 1]!.publishedAt : null });
     });
   }
   const runsOf = new Map<string, YouTubeRun[]>();

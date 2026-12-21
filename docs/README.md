@@ -24,6 +24,7 @@ The design and the data
 - [events.md](./events.md) — The event catalog: each event's shape and merge rule, and what a new event needs
 - [sync-protocol.md](./sync-protocol.md) — How a phone and the server exchange events: push, pull, snapshots, the client's version, delivery for teammates
 - [blobs.md](./blobs.md) — Recordings and other files: uploads, downloads, confirmation by the server, and what a phone may delete
+- [backups.md](./backups.md) — Backups: the phone's unsent work sealed to a card or a stick, kept in a folder on Android, restored on the person's phone or delivered through the web app
 - [library.md](./library.md) — The library: templates, flows and reference material as versioned documents
 - [reference-material.md](./reference-material.md) — Reference material: Bible text and audio, study guides and notes, as library documents placed by where they apply (decision 62)
 - [source-bible-audio.md](./source-bible-audio.md) — Source Bible audio beside the recorder, and the source Bibles an organization manager adds
@@ -81,6 +82,7 @@ LangQuest v2
 - [streams-and-languages.md](./streams-and-languages.md) — Below an organization only languages, each its own stream (decision 63)
 - [book-download-plan.md](./book-download-plan.md) — Downloading a book says how it goes and how it ended, from the server or a teammate's phone
 - [offline-content-plan.md](./offline-content-plan.md) — A person chooses what reference material downloads, by type and with its size, from the server or a teammate's phone; admins turn types on and off
+- [backup-files-plan.md](./backup-files-plan.md) — Backup files: a person saves the phone's unsent work to a card or a stick, and brings it back on their own phone after signing in, or through the web app
 - [big-languages-plan.md](./big-languages-plan.md) — Big languages on a 2 GB phone (decisions 143 and 147)
 - [server-jobs.md](./server-jobs.md) — The server's jobs, and where the heavy ones run (decisions 141, 142 and 147)
 - [breaking-up-the-bible.md](./breaking-up-the-bible.md) — How a language's Bible is set up: its numbering, then how each book is divided into sections (decisions 74 and 80)

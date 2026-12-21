@@ -107,7 +107,13 @@ jobs:
         if: env.HAS_CLAUDE_TOKEN == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download tutorials -R "$GITHUB_REPOSITORY" -p 'status-*.json' -D .tutorial-review/films || echo "No film state in the tutorials release."
+        # The shared release first (every language's files before 2026-12-18), then each language's own
+        # release (tutorials-<language>), whose file is newer when both have one.
+        run: |
+          gh release download tutorials -R "$GITHUB_REPOSITORY" -p 'status-*.json' -D .tutorial-review/films --clobber || echo "No film state in the shared tutorials release."
+          for tag in $(gh release list -R "$GITHUB_REPOSITORY" -L 100 --json tagName -q '.[].tagName | select(startswith("tutorials-"))'); do
+            gh release download "$tag" -R "$GITHUB_REPOSITORY" -p 'status-*.json' -D .tutorial-review/films --clobber || true
+          done
       # The pictures of the last film run in each of those languages (tutorials.yml's tutorials-<language>
       # artifact): each step's screen, the stills the frame check found wrong (with check.json), and the
       # screen where a film stopped. Claude picks the ones each suggestion is about, for the ops dashboard
@@ -255,6 +261,11 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           PR_TOKEN: ${{ steps.app.outputs.token }}
           HAS_CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+          # When an accepted change waits, the step first asks whether the Claude plan is full (scripts/claude-plan.mjs:
+          # one tiny question to Claude Code, with no tools and none of this step's other tokens). While it is full no
+          # change is started: each waits for the plan, and none fails on a Claude that cannot start
+          # (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md).
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: node scripts/tutorial-review.mjs queue "$RUNNER_TEMP/queue"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.queue.outputs.fixes != '' && steps.queue.outputs.fixes != '[]'
@@ -289,7 +300,7 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts and the repository as checked out, for the steps after Claude
         run: |
-          mkdir -p "$RUNNER_TEMP/fix" && cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/fix/"
+          mkdir -p "$RUNNER_TEMP/fix" && cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/fix/"
           cp -a .git "$RUNNER_TEMP/base.git"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -331,7 +342,8 @@ jobs:
           fi
           # The video's state in that language from the tutorials release: tonight's try, why it
           # was held, the changes that slot it, and why its film was made.
-          if gh release download tutorials -R "$GITHUB_REPOSITORY" -p "status-$language.json" -D "$RUNNER_TEMP/status" 2>/dev/null; then
+          if gh release download "tutorials-$language" -R "$GITHUB_REPOSITORY" -p "status-$language.json" -D "$RUNNER_TEMP/status" 2>/dev/null ||
+            gh release download tutorials -R "$GITHUB_REPOSITORY" -p "status-$language.json" -D "$RUNNER_TEMP/status" 2>/dev/null; then
             VIDEO="$video" node -e '
               const all = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
               const one = (all.videos ?? []).find((v) => v.tutorial === process.env.VIDEO);
@@ -361,13 +373,19 @@ jobs:
           EXECUTION: ${{ steps.claude3.outputs.execution_file }}
           TASK: "Claude makes the change"
         run: node "$RUNNER_TEMP/usage/claude-usage.mjs" note --agent "tutorial review" --task "$TASK" "$EXECUTION"
+      # Also when Claude's step failed: a session the Claude plan refused fails that step, and this step must still
+      # say so to the job `open` (FIX_EXECUTION). With no fix.json it saves that there is none, as before.
       - name: The change, as a patch
+        if: ${{ !cancelled() }}
         env:
           GIT_DIR: ${{ runner.temp }}/base.git
           GIT_WORK_TREE: ${{ github.workspace }}
           FIX_OUT: ${{ runner.temp }}/fix-out
+          # Claude's messages: a session the Claude plan refused before it did any work is not a failed change.
+          FIX_EXECUTION: ${{ steps.claude3.outputs.execution_file }}
         run: node "$RUNNER_TEMP/fix/tutorial-review.mjs" fix-patch .tutorial-fix
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
           name: tutorial-fix-${{ matrix.suggestion }}
           path: ${{ runner.temp }}/fix-out/

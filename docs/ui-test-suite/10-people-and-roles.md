@@ -416,6 +416,8 @@ Expected:
   one (decision 59).
 - LADMIN sees the row for KEPT: LADMIN holds Invite and every Translator
   privilege at Alpha, where KEPT joined (decision 75).
+- Under each row, "Sign-in name: …" with the name the person signs in with
+  once they have set a password (decision 59 as amended 2026-12-18).
 - Nyibol {run}'s row shows for each of them. It opens a sheet with "Nyibol
   has no email. On a new device, show them a sign-in code.", the lost-device
   toggle and "Help them sign in".

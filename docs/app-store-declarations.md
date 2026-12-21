@@ -78,6 +78,11 @@ merges:
 
 ## App Privacy
 
+The server keeps the caller's IP address for about an hour to limit password
+resets and v2 sign-ins (the privacy policy says so since 2026-12-12,
+LAN-433). It is never used to tell where someone is, so it is not Coarse
+Location, and App Privacy has no other type for it: no answer changes.
+
 Share nearby sends the team's work straight to teammates' phones, and a phone
 that reaches the internet uploads teammates' unsent work for them (delivery,
 phase 4), as the work the app already sends to our server. What phase 5 adds
@@ -126,6 +131,18 @@ that App Privacy lists it (collected, linked to the user, used for App
 Functionality, not for tracking), as it does for reviews and notes, before the
 first iPhone build with it goes to review.
 
+Two more kinds of data were in the app before the privacy policy named them
+(LAN-431; the policy names them from 2026-12-12). An organization's admin who
+asks for a blue check types an email address at the organization's website
+(decisions.md 173): Apple counts it under **Contact Info → Email Address**,
+the type of the account's own email. Someone who asks to add a language the
+language list lacks types its name, its other names and where people speak it
+(docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md),
+which the public language list shows at once without who asked: Apple counts
+it under **User Content → Other User Content**, as for reviews and notes.
+Neither adds a type: check that App Privacy lists both types (collected,
+linked to the user, used for App Functionality, not for tracking).
+
 ## Encryption (export compliance)
 
 `apps/mobile/app.json` says `ITSAppUsesNonExemptEncryption: false`, which was
@@ -143,6 +160,21 @@ developer decides Apple's export compliance answers from that
 classification and sets `ITSAppUsesNonExemptEncryption` to match**; until
 then it is left as it was, because the value is a declaration only the
 developer can make.
+
+Backups (2026-12-18, `docs/backups.md`) bring an iPhone one more use of the
+same kind: a backup file the person saves is sealed with AES-256-GCM
+(expo-crypto, on Apple's CryptoKit), its key wrapped with X25519MLKEM768 for
+our server and with scrypt over the person's password (`@noble/curves`,
+`@noble/post-quantum`, `@noble/hashes`). These are published standard
+algorithms protecting the team's own data, as Share nearby's are, so the
+export compliance answer the developer chooses covers them too; **check it
+when the first iPhone build with backups goes to review**. The file goes only
+to a place the person picks with the Files picker; a backup kept in a folder
+there is updated when the person taps Update the backup, its key kept in the
+Keychain for this device only. So no usage description and no App Privacy
+answer changes: nothing new is collected or sent, and
+diagnostics' new `backup` kind is more of "Diagnostics → Other diagnostic
+data", with no content.
 
 ## App Review notes
 

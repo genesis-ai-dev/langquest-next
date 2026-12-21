@@ -886,6 +886,34 @@ Expected:
   answer and waits 8 seconds (decision 166).
 - Step 2: "Offline" goes within half a minute, and sync carries on.
 
+### SYNC-037 A sync that spans a frozen hidden tab is not read as slow
+Roles: TRANS · Priority: P2 · Platforms: Web · Run: Auto
+
+Preconditions:
+- The device has caught up: its next sync has nothing to move.
+- The web test holds the language's next pull, and holds the app's first
+  diagnostics delivery until the end, so the records written meanwhile go
+  in the deliveries after it (the app delivers at most every 10 minutes).
+
+Steps:
+1. A sync starts, and its pull is out. Leave the tab for another; the
+   browser freezes the hidden tab (the test says the tab is hidden and stops
+   the page's JavaScript with the debugger, as headless Chromium neither
+   hides nor freezes a tab).
+2. About 12 seconds later the pull is answered, the tab runs again, and
+   the translator comes back to it.
+3. Another device adds a note to P-SUBMITTED, and this one pulls it.
+
+Expected:
+- No `sync` record of the language from step 1 on says the sync took
+  10 seconds or more of its own: `ms`, `applyMs` and `pullNetMs` are each
+  under 10 s (docs/diagnostics.md). The frozen time was nobody's wait.
+- The frozen sync moved nothing, so it has a record only when its own time
+  was 2 s or more; then it gives the time the tab was hidden as `awayMs`,
+  10 s or more.
+- Step 3's sync has its record (it pulled the note), which shows the
+  deliveries held every record written before it.
+
 ### SYNC-035 The day to update by, and the days before the minimum version stops downloads
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android · Run: Manual
 

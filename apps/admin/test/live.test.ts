@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
 import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
 import { LIVE_LOGIC } from '../src/pageLive';
-import { REPORT_LOGIC, REPORT_SCRIPT } from '../src/pageReports';
+import { REPORT_LOGIC, REPORT_MARKS_SCRIPT, REPORT_SCRIPT } from '../src/pageReports';
 import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
 import { readFileSync } from 'node:fs';
 import { pickRun, planOf, runAsk, runStages, stageOf, WORK_STEPS } from '../src/sources/claudeRun';
@@ -179,6 +179,7 @@ const draw = new Function(`
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
   ${REPORT_LOGIC}
+  ${REPORT_MARKS_SCRIPT}
   ${REPORT_SCRIPT}
   return { userReportsHtml, data: (d) => { udata = d; }, SENDS };
 `)() as { userReportsHtml: (d: Row) => string; data: (d: Row | null) => void; SENDS: Map<string, Row> };
@@ -205,6 +206,19 @@ describe('a report card talks with Claude in place', () => {
     expect(sent).toContain('<span class="ipill claude">Claude acts next</span>');
     draw.SENDS.clear();
     draw.data(null);
+  });
+
+  it('draws what the person sent, and the watch wrote of it, as text (LAN-503)', () => {
+    const tag = (field: string) => `'"><x-${field}>`;
+    const sent: Row = { ...report, title: null, says: tag('says'), screen: tag('screen'), os: tag('os'), problem: tag('problem'), known: tag('known'), solution: tag('solution'), note: tag('note') };
+    const html = draw.userReportsHtml({ reports: [
+      { ...sent, id: 'r1' },
+      { ...sent, id: 'r2', issue: null, verdict: 'noise' },
+      { ...sent, id: 'r3', closedAt: '2026-12-06T00:00:00Z', state: 'Canceled' },
+      { ...sent, id: 'r4', title: tag('title'), says: `${tag('says.first')}\n${tag('says.rest')}` }
+    ], test: 0 });
+    expect(html.match(/<x-[^>]*>/g) ?? []).toEqual([]);
+    for (const f of ['says', 'screen', 'os', 'problem', 'known', 'solution', 'note', 'title', 'says.rest']) expect(html).toContain(`&#60;x-${f}&#62;`);
   });
 
   it('shows only what the person sent on a report with no issue', () => {

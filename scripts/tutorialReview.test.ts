@@ -38,8 +38,9 @@ describe('tutorial-review.mjs', () => {
     const vetting = '--allowedTools "Read,Glob,Grep,Write"';
     expect(yml.split('claude_args:').slice(1).map((a) => a.split('\n')[0]!.trim())).toEqual([tools, tools, making, vetting]);
     expect(yml.split('allowed_bots: github-merge-queue')).toHaveLength(5);
-    // The look reads last night's films in each language, from the public release.
-    expect(yml).toContain("gh release download tutorials -R \"$GITHUB_REPOSITORY\" -p 'status-*.json' -D .tutorial-review/films");
+    // The look reads last night's films in each language, from the shared release and each language's own.
+    expect(yml).toContain("gh release download tutorials -R \"$GITHUB_REPOSITORY\" -p 'status-*.json' -D .tutorial-review/films --clobber");
+    expect(yml).toContain('gh release download "$tag" -R "$GITHUB_REPOSITORY" -p \'status-*.json\' -D .tutorial-review/films --clobber');
     expect(existsSync(new URL('../.agents/skills/tutorial-review/SKILL.md', import.meta.url))).toBe(true);
   });
 
@@ -254,6 +255,25 @@ describe('tutorial-review.mjs', () => {
       expect(FIXABLE).toEqual([...FIXABLE_KINDS]);
     });
 
+    // docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md
+    it('starts no change while the Claude plan is full, and fails none that Claude could not start', () => {
+      const script = readFileSync('scripts/tutorial-review.mjs', 'utf8');
+      // The queue asks the plan only when a change waits, and then takes none (`working` counts a try).
+      expect(jobs.queue).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}');
+      expect(script).toContain('const full = fixable.length ? await planFull() : null;');
+      expect(script).toContain('const take = full ? [] : fixable;');
+      // A session the plan refused before it did any work: the fix job says so, also when Claude's step failed,
+      // and the job `open` tells the Worker nothing, so the change is taken again and not marked failed.
+      const patch = jobs.fix.split(/\n {6}- /).find((s) => s.startsWith('name: The change, as a patch'))!;
+      expect(patch).toContain('if: ${{ !cancelled() }}');
+      expect(patch).toContain('FIX_EXECUTION: ${{ steps.claude3.outputs.execution_file }}');
+      const open = script.slice(script.indexOf('async function fixOpen('));
+      const waits = open.indexOf("if (existsSync(join(dir, 'fix', NO_START))) return");
+      expect(waits).toBeGreaterThan(0);
+      expect(waits).toBeLessThan(open.indexOf("return tell('unneeded'"));
+      expect(waits).toBeLessThan(open.indexOf("return tell('failed'"));
+    });
+
     it('trusts each job less than the one before: Claude has no key, the check no key, the opener runs nothing of the patch', () => {
       expect(jobs.queue).toContain('node scripts/tutorial-review.mjs queue');
       expect(jobs.fix).not.toMatch(/id-token|contents: write|pull-requests|secrets\.(?!CLAUDE_CODE_OAUTH_TOKEN)/);
@@ -266,7 +286,7 @@ describe('tutorial-review.mjs', () => {
       expect(jobs.check).toContain('package-manager-cache: false');
       expect(jobs.open).not.toMatch(/npm (ci|install)|npx /);
       expect(jobs.open).toContain('node scripts/tutorial-review.mjs fix-open .tutorial-fix');
-      expect(yml).toContain('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/fix/"');
+      expect(yml).toContain('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/fix/"');
     });
 
     it('has a second Claude read only the change, with no key but its own, before the App opens a pull request that merges itself', () => {

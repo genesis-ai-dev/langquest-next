@@ -54,6 +54,11 @@ projection schedule beside it. Later changes are new migrations as before.
   `validate_payload`, `event_privilege`, `role_may_emit_event` and their
   family functions are not granted to API roles: only functions that run as
   their owner call them (`surfaceSmoke.sql`).
+- Every `ops_*` function in `public` is the service role's alone: the app
+  Worker calls it for the ops dashboard and the agent team.
+  `surfaceSmoke.sql` finds them by the prefix, so a new one that forgets
+  `revoke ... from public, anon, authenticated` fails, and it calls each one
+  as a signed-in and a signed-out caller.
 
 `smoke.sql` exercises all of it; `npm run db:test` resets the db and runs it.
 

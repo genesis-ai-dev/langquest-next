@@ -134,7 +134,8 @@ ol.steps li.now::after { background: var(--primary); border-color: var(--primary
 .icard.fold[data-held]::before { margin: 8px 16px 0; }
 .icard h4.ifoldh { margin: 0; font-size: inherit; font-weight: inherit; letter-spacing: 0; }
 .ifold { display: grid; grid-template-columns: 10px 5.4em minmax(0, 1fr) auto minmax(9.5em, auto); grid-template-areas: "c n t a p" "c n m a p"; gap: 0 14px; align-items: center; width: 100%; min-height: 40px; padding: 3px 16px; border: 0; border-radius: inherit; background: none; color: var(--ink); font-weight: 400; text-align: start; }
-.fold.open .ifold { border-radius: 16px 16px 0 0; }
+.fold.open .ifold { border-radius: 16px 16px 0 0; padding: 18px 22px 8px; }
+.ifold.nonum { grid-template-columns: 10px minmax(0, 1fr) auto minmax(9.5em, auto); grid-template-areas: "c t a p" "c m a p"; }
 .ifold:hover { background: var(--soft); }
 .ifold:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .ichev { grid-area: c; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s; }
@@ -151,8 +152,10 @@ ol.steps li.now::after { background: var(--primary); border-color: var(--primary
 @media (prefers-reduced-motion: reduce) { .ichev { transition: none; } }
 @container (max-width: 640px) {
   .ifold { grid-template-columns: 10px minmax(0, 1fr) auto auto; grid-template-areas: "c n a p" ". t t t" ". m m m"; gap: 2px 8px; padding: 8px 14px; }
+  .ifold.nonum { grid-template-columns: 10px minmax(0, 1fr) auto; grid-template-areas: "c t p" ". m a"; }
   .ititle, .ifold .imeta { white-space: normal; }
   .ifoldbody { padding: 6px 14px 16px; }
+  .fold.open .ifold { padding: 16px 14px 8px; }
 }
 @container (max-width: 760px) {
   .igrid { grid-template-columns: minmax(0, 1fr); }
@@ -601,18 +604,20 @@ function faceCard(c) {
     pill + '</header>' + body + '</article>';
 }
 /**
- * A user issue's short card folded to its line (docs/decisions/2026-12-01-user-issue-cards-start-folded.md): its
- * Linear number, title, product area and who acts next, with the card's line under the title (the people, when it
- * was first seen and the step in words), as one button that opens the card under it. The card opens with its other
- * tags, then the short card's lines, buttons and talk. c.fold is { open, num, area }: num is the Linear number (none
- * for a kind fixed before the watch saw it), area where the watch found it (issueSource).
+ * A card folded to its line (docs/decisions/2026-12-01-user-issue-cards-start-folded.md): its Linear number, title,
+ * a tag and who acts next, with the card's line under the title, as one button that opens the card under it. The
+ * card opens with its other tags, then its lines, buttons and talk. Every list of cards on the dashboard folds this
+ * way (a user issue, a line, a report, a research item, a video's card, a message). c.fold is { open, num, area,
+ * key }: num is the Linear number ('' shows a dash; null leaves the column out, for a list that has no numbers),
+ * area a word for the tag (where the watch found an issue, a line's bucket, a report's kind), key the card's id
+ * for its fold when it has no c.card.
  */
 function foldCard(c, attrs, pill, body) {
-  const f = c.fold, id = 'ifold-' + String(c.card || '').replace(/[^A-Za-z0-9_-]/g, '_');
+  const f = c.fold, key = f.key || c.card || '', id = 'ifold-' + String(key).replace(/[^A-Za-z0-9_-]/g, '_');
   const top = c.tags ? '<div class="ifoldtop"><p class="itags">' + c.tags + '</p></div>' : '';
   return '<article class="icard short fold' + (f.open ? ' open' : '') + (c.cls ? ' ' + esc(c.cls) : '') + '"' + attrs + '>' +
-    '<h4 class="ifoldh"><button type="button" class="ifold" data-fold="' + esc(c.card) + '" aria-expanded="' + !!f.open + '" aria-controls="' + id + '">' +
-    '<span class="ichev" aria-hidden="true"></span><span class="inum">' + (f.num ? esc(f.num) : '–') + '</span><span class="ititle">' + esc(c.title) + '</span>' +
+    '<h4 class="ifoldh"><button type="button" class="ifold' + (f.num === null ? ' nonum' : '') + '" data-fold="' + esc(key) + '" aria-expanded="' + !!f.open + '" aria-controls="' + id + '">' +
+    '<span class="ichev" aria-hidden="true"></span>' + (f.num === null ? '' : '<span class="inum">' + (f.num ? esc(f.num) : '–') + '</span>') + '<span class="ititle">' + esc(c.title) + '</span>' +
     (c.meta ? '<span class="imeta">' + c.meta + '</span>' : '') + (f.area ? '<span class="tag iarea">' + esc(f.area) + '</span>' : '') + pill + '</button></h4>' +
     '<div class="ifoldbody" id="' + id + '"' + (f.open ? '' : ' hidden') + '>' + top + body + '</div></article>';
 }
@@ -627,7 +632,7 @@ const outLink = (href, words, cls) => '<a' + (cls ? ' class="' + cls + '"' : '')
 
 // ---- the User issues page: tabs with counts, one card for each issue ----
 let issueTab = null;
-/** The issues whose card the admin opened (each card starts folded to one line); kept while the page is open, through each redraw. */
+/** The cards the admin opened, by their fold's key (each card of a list starts folded to one line); kept while the page is open, through each redraw. */
 const issueOpen = new Set();
 /** Opens or folds an issue's card in place, and keeps that for the next redraw. */
 function foldSet(card, open) {
@@ -1156,7 +1161,9 @@ function videoFace(a, stop, plain) {
   return { see: firstSaid(plain) || firstSaid(a.about), why: a.suggestion ? 'Claude suggests this change.' : '', soFar, todo };
 }
 /** One thing for an admin: what it is and where it came from, who acts next, the talk so far, and where it applies, the box to tell Claude what to do. */
-function adminCard(a) {
+function adminCard(a, opts) {
+  // In a list the card starts folded to its line (foldCard); alone (under a video's square, in the timeline's window) it is whole.
+  const folds = !!opts && opts.fold === true;
   const ins = a.instructed, id = esc(cardId(a));
   const [plain, technical] = detailParts(a.detail);
   const inputs = a.suggestion && a.suggestion.inputs.length ? '<ul>' + a.suggestion.inputs.map(inputSaid).join('') + '</ul>' : '';
@@ -1175,12 +1182,16 @@ function adminCard(a) {
     : retry + fixAppButton(a) + (retry && tell ? '<details><summary>Tell Claude what to do instead</summary>' + tell + '</details>' : tell);
   const p = a.problem;
   return issueCard({
+    fold: folds ? { key: 'video:' + cardId(a), open: issueOpen.has('video:' + cardId(a)), num: null,
+      area: p ? (p.languages.includes('*') ? 'Every language' : p.languages.map(languageName).join(', ')) : a.tutorial && a.language ? languageName(a.language) : ADMIN_KIND[a.kind] || '' } : null,
     face: videoFace(a, stop, plain),
     // The talk so far goes under Details (pageFace.ts talkParts); the box stays with the buttons.
     talk: a.reply ? '' : talkHtml(ins, a.send),
     pics: p ? '' : pictureStrip(a.pictures),
     tags: (p ? problemIssueTag(p) : '') + '<span class="tag ' + (ADMIN_LEVEL[a.kind] === 'bad' || ADMIN_LEVEL[a.kind] === 'good' ? ADMIN_LEVEL[a.kind] : '') + '">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' +
-      (p ? '<span>' + esc(p.languages.includes('*') ? 'Every language' : p.languages.map(languageName).join(', ')) + '</span>' : a.tutorial && a.language ? '<span>' + esc(languageName(a.language)) + '</span>' : '') + (a.suggestion && !p ? '<span>' + esc(SUGGESTION_KINDS[a.suggestion.kind] || a.suggestion.kind) + '</span>' : ''),
+      (p ? '<span>' + esc(p.languages.includes('*') ? 'Every language' : p.languages.map(languageName).join(', ')) + '</span>' : a.tutorial && a.language ? '<span>' + esc(languageName(a.language)) + '</span>' : '') + (a.suggestion && !p ? '<span>' + esc(SUGGESTION_KINDS[a.suggestion.kind] || a.suggestion.kind) + '</span>' : '') +
+      // The card's video on YouTube now, in the card's language.
+      (a.tutorial && a.language && youtubeOf(VIDEOS, a.tutorial, a.language) ? ytLink(youtubeOf(VIDEOS, a.tutorial, a.language), 'Watch on YouTube', 'tag') : ''),
     title: a.title,
     cls: a.reply ? 'reply' : p ? 'vproblem' : '',
     // A reply to post: the viewer's comment, then the reply and its two steps at the right.

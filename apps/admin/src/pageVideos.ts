@@ -97,6 +97,12 @@ ul.vsame { margin: 0 0 6px; padding-inline-start: 18px; font-size: 13px; color: 
 .vsqi.fail { background: var(--red); } .vsqi.run { background: var(--primary); } .vsqi.ok { background: var(--green); } .vsqi.off { background: var(--grey); }
 .vsqcards { display: grid; gap: 8px; margin: 0 0 12px; } .vsqcards .icards { margin: 0; }
 svg.sq .q.flash { stroke: var(--ink); stroke-width: 3; }
+/* A video's name as a link to it on YouTube (videoName), and the Watch on YouTube button and tag. */
+a.vyt { color: inherit; text-decoration: none; display: inline-flex; gap: 6px; align-items: center; }
+a.vyt:hover, a.vyt:focus-visible { text-decoration: underline; }
+a.vyt svg { width: 18px; height: 13px; flex: none; }
+a.button.vyt { min-height: 48px; padding: 0 14px; font-weight: 600; }
+a.tag.vyt { text-decoration: none; font-weight: 600; }
 @media (max-width: 760px) { .vrow { grid-template-columns: minmax(0, 1fr); } .vrow.head > span:first-child { display: none; } }
 `;
 
@@ -137,6 +143,13 @@ function marksShown(rows) {
   for (const v of rows) for (const m of v.marks) { const k = markKind(m); const c = k === 'film' ? 'film ' + (m.cause || 'unknown') : k; if (!seen.has(c)) seen.set(c, { cls: k === 'film' ? c : k, kind: k, name: MARK_NAMES[c] || k }); }
   return Object.keys(MARK_NAMES).filter((c) => seen.has(c)).map((c) => seen.get(c));
 }
+/** A link to a video on YouTube: only youtu.be links go on the page. */
+const YT_LINK = /^https:\/\/youtu\.be\/[\w-]+$/;
+/** The video on YouTube now, for a video in a language (sources/videos.ts VideoRow.youtube), or null when no film of it went up. */
+function youtubeOf(d, tutorial, language) {
+  const v = d && (d.videos || []).find((x) => x.tutorial === tutorial && x.language === language);
+  return v && YT_LINK.test(String(v.youtube || '')) ? v.youtube : null;
+}
 /** A video's mark at the left of its row: something waits on the admin, a film is held or fails, a worker has it, it is paused, or nothing to do. */
 function rowMark(v, cards) {
   if (cards.some((a) => a.who === 'you')) return 'you';
@@ -168,6 +181,18 @@ const VSHAPE = {
   now: '<path d="M4 12a8 8 0 0114-5.300M20 12a8 8 0 01-14 5.300M18 3v4h-4M6 21v-4h4"/>', down: '<path d="M6 9l6 6 6-6"/>', big: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'
 };
 const vicon = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (VSHAPE[k] || '') + '</svg>';
+const YT_MARK = '<svg viewBox="0 0 24 17" aria-hidden="true"><rect width="24" height="17" rx="4" fill="#FF0000"/><path d="M9.5 4.5v8l6.5-4z" fill="#fff"/></svg>';
+/** html (already escaped) as a link that opens the video on YouTube in a new tab; html alone when href is no YouTube link. */
+function ytLink(href, html, cls) {
+  return YT_LINK.test(String(href || '')) ? '<a class="vyt' + (cls ? ' ' + cls : '') + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" data-help="Open this video on YouTube">' + YT_MARK + html + '</a>' : html;
+}
+/** A video's name, wherever the page says it: a link to the video on YouTube now, when a film of it went up. */
+function videoName(name, tutorial, language) { return ytLink(youtubeOf(VIDEOS, tutorial, language), esc(name)); }
+/** The Watch on YouTube button of a video in a language, or a line that says it is not on YouTube yet. */
+function watchOnYouTube(tutorial, language) {
+  const href = youtubeOf(VIDEOS, tutorial, language);
+  return href ? ytLink(href, 'Watch on YouTube', 'button') : '<span class="muted">Not on YouTube yet in ' + esc(languageName(language)) + '.</span>';
+}
 const ROW_MARKS = { you: 'Something waits on you', bad: 'A film is held or fails', info: 'Claude or a worker acts next', paused: 'This language is paused', good: 'Up to date' };
 
 /** The first part of the Tutorial videos page: the tabs, and the chosen tab's pane. */
@@ -175,7 +200,7 @@ function videosHtml(d) { return '<div id="video-part">' + videoPart(d) + '</div>
 /** A tab's cards in order, with the short card each card answered on this tab left in its place. */
 function tabCards(cards, tab) {
   const gone = new Map([...GONE].filter((x) => x[1].tab === tab));
-  return withGone(cards, gone, cardId).map((x) => x.gone ? goneCard(x.gone) : adminCard(x.card)).join('');
+  return withGone(cards, gone, cardId).map((x) => x.gone ? goneCard(x.gone) : adminCard(x.card, { fold: true })).join('');
 }
 /** The cards with the messages sent from this page that the server does not hold yet (pageSends.ts cardWithSend). */
 const withSends = (d) => ({ ...d, admin: d.admin.map((a) => cardWithSend(a, SENDS.get('video:' + cardId(a)))) });
@@ -227,7 +252,7 @@ function videoPart(raw) {
     const changes = d.changes || [];
     h += changes.length ? table([
       { h: 'When', v: (c) => when(c.at) },
-      { h: 'Video', v: (c) => esc(c.video) + ' <small class="muted">' + esc(languageName(c.language)) + '</small>' },
+      { h: 'Video', v: (c) => videoName(c.video, c.tutorial, c.language) + ' <small class="muted">' + esc(languageName(c.language)) + '</small>' },
       { h: 'Change', v: (c) => esc(detailParts(c.change)[0]) + (c.note ? '<br><small class="' + (c.state === 'failed' && !c.fixedBy ? 'bad' : 'muted') + '">' + esc(c.note) + '</small>' : '') +
         ((c.pictures || []).length || (c.after || []).length ? '<details class="vtech"><summary>Pictures' + ((c.after || []).length ? ', before and after' : '') + '</summary>' + pictureStrip(c.pictures, c.after) + '</details>' : '') },
       { h: 'Yes from', v: (c) => esc(CHANGE_BY[c.by] || c.by) },
@@ -276,19 +301,19 @@ function videoRows() {
   rows.forEach((v, r) => {
     const cells = days.map(() => []);
     for (const m of v.marks) { const i = Math.floor((Date.parse(m.at) - first) / 86400000); if (i >= 0 && i < TIMELINE_DAYS) cells[i].push(m); }
-    const mark = (m) => { shownMarks.push({ m, row: r }); return markButton(m, shownMarks.length - 1); };
+    const mark = (m) => { shownMarks.push({ m, row: r, youtube: v.youtube }); return markButton(m, shownMarks.length - 1); };
     const cards = cardsOf(v), mine = cards.filter((a) => a.who === 'you').length, rm = rowMark(v, cards), open = openCards === v.tutorial + '/' + v.language;
     // A state that waits on the admin opens the video's cards; one a worker has links to where it is.
     const chip = (s) => s.link && s.level === 'info' ? '<a class="tag ' + s.level + '" href="' + esc(s.link) + '" target="_blank" rel="noopener noreferrer">' + esc(s.text) + '</a>' : '<span class="tag ' + s.level + '">' + esc(s.text) + '</span>';
     const cause = (c) => '<span class="vcause"><i class="mk film ' + esc(c.mark) + '">' + vicon('film') + '</i>' + esc(c.text) + c.links.map((l) => ' <a href="' + esc(l.href) + '" target="_blank" rel="noopener noreferrer">' + esc(l.text) + '</a>').join('') + '</span>';
     const need = !cards.length ? '' : '<button type="button" class="vneed ' + (mine ? 'you' : 'claude') + '" data-cards="' + r + '" aria-expanded="' + open + '" aria-controls="vcards-' + r + '">' +
       esc(mine ? num(mine) + (mine === 1 ? ' waits on you' : ' wait on you') : 'Claude acts next') + vicon('down') + '</button>';
-    h += '<div class="vrow"><div class="vname"><span class="vst ' + rm + '" role="img" aria-label="' + esc(ROW_MARKS[rm]) + '" data-help="' + esc(ROW_MARKS[rm]) + '">' + vicon(rm) + '</span><div><b>' + esc(v.title) + '</b>' +
+    h += '<div class="vrow"><div class="vname"><span class="vst ' + rm + '" role="img" aria-label="' + esc(ROW_MARKS[rm]) + '" data-help="' + esc(ROW_MARKS[rm]) + '">' + vicon(rm) + '</span><div><b>' + ytLink(v.youtube, esc(v.title)) + '</b>' +
       '<div class="vstates">' + v.states.map(chip).join('') + need + '</div>' +
       (v.film ? '<div class="vfilm"><span>Filmed ' + when(v.film.madeAt) + '</span>' + (v.film.causes || []).map(cause).join('') + '</div>' : '') + '</div></div>' +
       '<div class="tlw"><div class="tl">' + cells.map((c, i) => '<span' + (days[i].getUTCDay() === 0 ? ' class="wk"' : '') + '>' + c.map(mark).join('') + '</span>').join('') + '</div></div></div>' +
       '<div class="vdet" id="vdet-' + r + '" hidden></div>' +
-      (cards.length ? '<div class="vcards icards" id="vcards-' + r + '"' + (open ? '' : ' hidden') + ' data-key="' + esc(v.tutorial + '/' + v.language) + '" data-card="' + esc('video:' + v.tutorial + '/' + v.language) + '">' + cards.map(adminCard).join('') + '</div>' : '');
+      (cards.length ? '<div class="vcards icards" id="vcards-' + r + '"' + (open ? '' : ' hidden') + ' data-key="' + esc(v.tutorial + '/' + v.language) + '" data-card="' + esc('video:' + v.tutorial + '/' + v.language) + '">' + cards.map((a) => adminCard(a)).join('') + '</div>' : '');
   });
   return h;
 }
@@ -310,8 +335,8 @@ function squareCards(x) {
   const said = !cards.length
     ? (states.length ? 'This square is the video ' + name + '. No card is about this video alone.' : 'This square is the video ' + name + '. Nothing waits on a person or on Claude.')
     : 'This square is the video ' + name + '. ' + (cards.length === 1 ? 'The card about this video is below. It is also on the Tutorial videos page.' : 'The ' + num(cards.length) + ' cards about this video are below. They are also on the Tutorial videos page.');
-  return '<div class="vsqcards"><p class="setup">' + esc(said) + '</p>' + (states.length ? '<p class="vstates">' + states.map((st) => '<span class="tag ' + esc(st.level) + '">' + esc(st.text) + '</span>').join('') + '</p>' : '') +
-    (cards.length ? '<div class="icards">' + cards.map(adminCard).join('') + '</div>' : '') + '</div>';
+  return '<div class="vsqcards"><p class="setup">' + esc(said) + '</p><p class="tools">' + watchOnYouTube(x.video.tutorial, x.video.language) + '</p>' + (states.length ? '<p class="vstates">' + states.map((st) => '<span class="tag ' + esc(st.level) + '">' + esc(st.text) + '</span>').join('') + '</p>' : '') +
+    (cards.length ? '<div class="icards">' + cards.map((a) => adminCard(a)).join('') + '</div>' : '') + '</div>';
 }
 /** A card's "Square N in the row" button: the grid scrolls into view and that square is marked. */
 function showSquare(language, i) {

@@ -1,2 +1,0 @@
-[console_scripts]
-fia-align = fia_align.cli:main

@@ -47,10 +47,21 @@ document.addEventListener('click', (e) => {
     const ok = qa.dataset.ok === 'yes';
     if (!ok || confirm('Mark this account not an issue? Its quiet installs stop counting in the warning, now and later.')) perform({ kind: 'quiet-account', profile: qa.dataset.quiet, ok }, qa);
   }
+  const fr = e.target.closest && e.target.closest('[data-fwd-remove]');
+  if (fr && confirm('Stop the copies to ' + fr.dataset.fwdRemove + '?')) perform({ kind: 'forward-address', email: fr.dataset.fwdRemove, add: false }, fr);
   const ver = e.target.closest && e.target.closest('[data-ver]');
   if (ver && confirm((ver.dataset.decision === 'grant' ? 'Grant' : 'Decline') + ' this blue check?')) perform({ kind: 'verification', id: ver.dataset.ver, decision: ver.dataset.decision }, ver);
   const lr = e.target.closest && e.target.closest('[data-langreq]');
   if (lr && confirm(lr.dataset.decision === 'add' ? 'Confirm this language as sent? Search the list for it first: it may be there under another name.' : 'Decline this language? It leaves the list, and the apps unlink it.')) perform({ kind: 'language-request', id: lr.dataset.langreq, decision: lr.dataset.decision }, lr);
+});
+
+// ---- the addresses that get a copy of each report and contact email: Add sends the address typed ----
+document.addEventListener('submit', (e) => {
+  const form = e.target.closest && e.target.closest('[data-fwd-form]');
+  if (!form) return;
+  e.preventDefault();
+  const input = form.querySelector('input'), email = input ? input.value.trim() : '';
+  if (email) perform({ kind: 'forward-address', email, add: true }, form.querySelector('button'));
 });
 
 // ---- feedback on the tutorial videos (decisions.md 186): a yes, a no with why, or the suggestion edited; a note for the next look ----
@@ -263,8 +274,10 @@ document.addEventListener('gesturechange', (e) => {
   zoomTimelines(gestureWidth * e.scale / dayWidth, e.clientX - w.getBoundingClientRect().left);
 });
 document.addEventListener('gestureend', () => { gestureWidth = 0; });
-function markDetail(m) {
-  const d = m.detail || { title: m.text, lines: [], links: [], films: [] };
+function markDetail(m, youtube) {
+  const d0 = m.detail || { title: m.text, lines: [], links: [], films: [] };
+  // Every mark links to the video on YouTube now, unless its own links already open that video.
+  const d = youtube && !d0.links.some((l) => l.href === youtube) ? { ...d0, links: [...d0.links, { text: 'The video on YouTube now', href: youtube }] } : d0;
   return '<div class="head"><b>' + esc(d.title) + '</b> <small class="muted">' + esc(new Date(m.at).toLocaleString()) + '</small><button type="button" data-vclose>Close</button></div>' +
     d.lines.map((l) => detailHtml(l)).join('') + pictureStrip(d.pictures, d.after) +
     (d.quote ? '<blockquote>' + esc(d.quote) + '</blockquote>' : '') +
@@ -284,9 +297,9 @@ document.addEventListener('click', (e) => {
   if (z) { const w = document.querySelector('#video-rows .tlw'); zoomTimelines(z.dataset.vzoom === 'in' ? 1.6 : 1 / 1.6, w ? w.clientWidth / 2 : 0); }
   const mk = t.closest('[data-mark]');
   if (mk) {
-    const { m, row } = shownMarks[Number(mk.dataset.mark)] || {};
+    const { m, row, youtube } = shownMarks[Number(mk.dataset.mark)] || {};
     const box = $('vdet-' + row);
-    if (m && box) { for (const o of document.querySelectorAll('.vdet')) if (o !== box) o.hidden = true; box.innerHTML = markDetail(m); box.hidden = false; }
+    if (m && box) { for (const o of document.querySelectorAll('.vdet')) if (o !== box) o.hidden = true; box.innerHTML = markDetail(m, YT_LINK.test(String(youtube || '')) ? youtube : null); box.hidden = false; }
   }
   const wm = t.closest('[data-cards]');
   if (wm) { const box = $('vcards-' + wm.dataset.cards); if (box) { box.hidden = !box.hidden; openCards = box.hidden ? null : box.dataset.key; wm.setAttribute('aria-expanded', String(!box.hidden)); } }

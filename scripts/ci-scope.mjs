@@ -106,6 +106,12 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * the shared jobs too. Unit tests anywhere run in `unit`.
  */
 export const RULES = [
+  // The workflows other than guardrails.yml (the watch, the research, the
+  // nightly reviews, the phone tests, the release copies): no shared job
+  // runs them, so `checks` and `unit` hold them (LAN-411). guardrails.yml,
+  // the actions it uses (.github/actions) and every script keep the shared
+  // rule below.
+  { pattern: /^\.github\/workflows\/(?!guardrails\.yml$)[^/]+\.ya?ml$/, jobs: [] },
   // What every shared job runs on: the shared packages, the database, the
   // dependencies, the CI and its scripts, the library that jobs seed.
   { pattern: /^(packages\/(core|sync)|supabase|library|scripts|\.github|\.githooks)\//, jobs: SHARED },
@@ -162,9 +168,10 @@ export const RULES = [
   // The v2 import's pass test runs against the local database in `server`
   // (npm run test:integration), beside its unit tests.
   { pattern: /^packages\/v2-import\//, jobs: ['server'] },
-  // Lint's rules and the invite email Worker are held by `checks` and `unit`
-  // alone (lint, typecheck, unit tests).
-  { pattern: /^(eslint\.config\.mjs|apps\/invite-email\/)/, jobs: [] },
+  // Lint's rules, the invite email Worker and the ops dashboard's Worker are
+  // held by `checks` and `unit` alone (lint, typecheck, unit tests): nothing
+  // that the other jobs run imports the ops dashboard (LAN-411).
+  { pattern: /^(eslint\.config\.mjs|apps\/invite-email\/|apps\/admin\/)/, jobs: [] },
 ];
 
 /** The jobs that a list of changed files needs, and for each, the first file that needs it. */

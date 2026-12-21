@@ -138,6 +138,8 @@ export interface VideoRow {
   states: VideoState[];
   /** The newest film: when it was made and why (in a line, and cause by cause for the page), and whether YouTube has it. */
   film: { madeAt: string; why: string | null; causes: FilmCause[]; up: boolean } | null;
+  /** The video on YouTube now in this language (https://youtu.be/…), or null when no film of it went up. Every place the page names the video links to it. */
+  youtube: string | null;
   marks: Mark[];
 }
 
@@ -611,10 +613,13 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
   // Where to watch a video: the held film (when there is one), the newest film LangQuest keeps, and the one on YouTube,
   // each at the times given (a link to the film itself at a time: #t= on LangQuest's copy, ?t= on YouTube).
   const clockOf = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  /** The film of a video that is on YouTube now: the newest that went up (an older version is unlisted when a new one goes up). */
+  const upNow = (own: FilmRow[]) => [...own].reverse().find((f) => f.youtubeId);
+  const youtubeNow = (own: FilmRow[]) => { const up = upNow(own); return up ? `https://youtu.be/${up.youtubeId}` : null; };
   const watchOf = (tutorial: string, language: string, times: number[], held: HeldFilm | null): Watch[] => {
     const own = filmsOf.get(`${language}\u0000${tutorial}`) ?? [];
     const newest = own[own.length - 1];
-    const up = [...own].reverse().find((f) => f.youtubeId);
+    const up = upNow(own);
     const at = [...new Set(times.map((t) => Math.max(0, Math.floor(t))))].sort((a, b) => a - b);
     const links = (href: string, mark: string) => at.length ? at.map((t) => ({ text: `At ${clockOf(t)}`, href: `${href}${mark}${t}` })) : [{ text: 'From the start', href }];
     const before = held ? ', the film before it' : '';
@@ -822,7 +827,8 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
       videos.push({
         tutorial, language, title: title(tutorial), states, marks,
         film: newest ? { madeAt: newest.madeAt, why: filmWhy, causes: sv?.film && sv.film.sha256 === newest.sha256 ? filmCauses(sv.film.why) : [], up: !!newest.youtubeId }
-          : sv?.film?.filmedAt ? { madeAt: sv.film.filmedAt, why: whyText(sv.film.why), causes: filmCauses(sv.film.why), up: false } : null
+          : sv?.film?.filmedAt ? { madeAt: sv.film.filmedAt, why: whyText(sv.film.why), causes: filmCauses(sv.film.why), up: false } : null,
+        youtube: youtubeNow(own)
       });
       const name = `${title(tutorial)} (${language})`;
       // A held or failing film waits on Claude's next look, which fixes it when the fix is clear or asks a person (a suggestion);
@@ -946,8 +952,11 @@ async function maybe<T>(query: Query, sql: string): Promise<T | null> {
 
 /** status-<language>.json from the public release, or nothing when that language has none yet. */
 async function statusFile(env: GitHubEnv, language: string, fetcher: typeof fetch): Promise<StatusFile | null> {
-  const res = await fetcher(`https://github.com/${env.GITHUB_REPO}/releases/download/tutorials/status-${language}.json`,
+  // The language's own release first (server/tutorialIntakeModel.ts `tutorialsTag`), then the shared one.
+  const get = (tag: string) => fetcher(`https://github.com/${env.GITHUB_REPO}/releases/download/${tag}/status-${language}.json`,
     { headers: { 'user-agent': 'langquest-next-admin' }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  let res = await get(`tutorials-${language}`);
+  if (!res || !res.ok) res = await get('tutorials');
   if (!res || !res.ok) return null;
   const body = await res.json().catch(() => null) as StatusFile | null;
   return body && Array.isArray(body.videos) ? body : null;

@@ -161,6 +161,9 @@ describe('the app Worker and support', () => {
     // The team's workflows wait for this dashboard's whole answer (LAN-328); a door that fails still warns.
     expect(workerAlerts(routeRows({ jobs_2xx: 100, jobs_lt1s: 40, jobs_lt10s: 50, jobs_over10s: 10 }))).toEqual([]);
     expect(workerAlerts(routeRows({ jobs_2xx: 90, jobs_5xx: 10 })).map((a) => a.level)).toEqual(['problem']);
+    // The agent team's read gate waits on the provider it asks (LAN-327); its failures still warn, under its own name.
+    expect(workerAlerts(routeRows({ reads_2xx: 100, reads_lt1s: 40, reads_lt10s: 50, reads_over10s: 10 }))).toEqual([]);
+    expect(workerAlerts(routeRows({ reads_2xx: 90, reads_5xx: 10 })).map((a) => a.watchKey)).toEqual(['worker:reads:5xx']);
     // Bible Brain's wait is counted as its own route and still warns under its own name, not as people's pages (LAN-328).
     expect(workerAlerts(routeRows({ bible_2xx: 100, bible_lt1s: 80, bible_lt10s: 20, other_2xx: 100, other_lt100ms: 60, other_lt1s: 40 })).map((a) => a.subject)).toEqual(['bible']);
     // A Bible request that waited on Bible Brain, an outside service, is no sign our server is slow (LAN-382);
@@ -221,6 +224,14 @@ describe('storage, capacity and releases', () => {
     expect(storageAlerts(storage({ backups: { pitr: false, latest: hoursAgo(48), count: 3 } }), NOW)[0]).toMatchObject({ level: 'urgent' });
     expect(storageAlerts(storage({ backups: { pitr: true, latest: hoursAgo(48), count: 3 } }), NOW)).toEqual([]);
     expect(storageAlerts(storage({ reconcile: { at: hoursAgo(3), outcome: 'partial', n: { missing: 2 } } }), NOW)[0]).toMatchObject({ level: 'urgent', text: expect.stringContaining('2 recordings') });
+  });
+
+  it('raises a line when it cannot read the backups, which could be missing or old', () => {
+    const failed = { pitr: null, latest: null, count: 0, error: 'Supabase backups: HTTP 403. The token needs read access to database backups.' };
+    expect(storageAlerts(storage({ backups: failed }), NOW))
+      .toEqual([{ level: 'watch', key: 'backup-unread', text: expect.stringContaining('HTTP 403') }]);
+    expect(storageAlerts(storage({ backups: { pitr: false, latest: hoursAgo(2), count: 3 } }), NOW)).toEqual([]);
+    expect(storageAlerts(storage(), NOW)).toEqual([]);
   });
 
   it('says to watch recordings the R2 reconciliation copied to the file type the log names, which are safe', () => {

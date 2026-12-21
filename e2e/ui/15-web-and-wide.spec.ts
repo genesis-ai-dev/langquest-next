@@ -448,6 +448,35 @@ test('WEB-018 TRANS A tab opened while a refresh loads stays open', async ({ bro
   await context.close();
 });
 
+test('WEB-018 TRANS A tab opened while an update\'s restart loads stays open', async ({ page }) => {
+  const w = world();
+  // A newer web build is waiting: the update line keeps the open page, then reloads (UpdateBanner.web.tsx, shell/reopen.ts).
+  await page.route('**/version.json', (route) => route.fulfill({ json: { build: 'a-newer-build' } }));
+  await openAs(page, w, 'TRANS');
+  test.skip(process.env['UI_TARGET'] === 'dev', 'Metro\'s dev page has no build id (EXPO_PUBLIC_BUILD_ID): run on the export (the default UI_TARGET).');
+  await openRecord(page, w, 'P-NEW');
+  await expect(text(page, 'Something else?')).toBeVisible();
+  // The restart's first sync waits, as on a slow line, so the person moves before the app has loaded (LAN-518).
+  let release = (): void => {};
+  const held = new Promise<void>((r) => { release = r; });
+  await page.route('**/rest/v1/rpc/**', async (route) => { await held; await route.continue(); });
+  page.on('dialog', (d) => void d.accept());
+  await text(page, 'A new version of LangQuest is ready. Reload to use it.').click();
+  await page.waitForEvent('load');
+  await waitForApp(page);
+  await expect(tab(page, 'map')).toBeVisible({ timeout: 60_000 });
+  await tab(page, 'map').click();
+  await expect.poll(() => path(page)).toBe('/map/language');
+  release();
+  await page.unrouteAll({ behavior: 'wait' });
+  // Once the app has loaded, the page kept before the restart no longer wins: the person is still on Map.
+  await languageArrived(page, 60_000);
+  await page.waitForTimeout(1_000); // sleep: proves a negative (the kept passage page does not come back); nothing to observe
+  await expect(page.getByTestId('map-search').locator('visible=true').first()).toBeVisible();
+  await expect(page.getByText('Something else?', { exact: true }).locator('visible=true')).toHaveCount(0);
+  await expect.poll(() => path(page)).toBe('/map/language');
+});
+
 test('WEB-018 ADMIN A refresh returns to the section', async ({ browser }) => {
   const w = world();
   // ADMIN on a wide window: Reports, then Pace, then a refresh: Reports on Overview.
