@@ -5,7 +5,7 @@ import { dropPendingPassword, onPasswordRemembered, pendingPassword } from '../s
 import { reportError } from '../diagnostics/report';
 import { nearbyFlag, onNearbyFlag } from '../nearby/nearbyFlag';
 import { backupOrgsHere, keptFolder, rewrapFolder, updateFolder } from './backupPhone';
-import { backupOrgs } from './backupModel';
+import { backupOrgs } from './backupOrgsModel';
 
 /**
  * Backups' upkeep while someone is signed in (docs/backups.md), mounted by App.tsx above any

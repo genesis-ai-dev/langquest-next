@@ -1,13 +1,17 @@
 # The tokens of each Claude session of the agents, kept in the database each
 # hour, for the agents' drawing on each issue card of the ops dashboard
-# (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
+# (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md),
+# and claude-plan.yml's hourly readings of the Frontier plan, for the plan's
+# line on every page (docs/decisions/2026-12-21-every-dashboard-page-shows-the-claude-plan-line.md).
 # Each session leaves an annotation "Claude usage" on its own job
 # (scripts/claude-usage.mjs); scripts/claude-sessions.mjs reads the notes of
 # the last 3 hours' jobs of the Claude workflows with the GITHUB_TOKEN, and
 # sends them to the app Worker's /api/claude-sessions, which lets in this
 # workflow on main by its OIDC token. It holds no key and starts no Claude.
 # The same job sent again changes only its numbers, so a late or dropped run
-# is read by the next one. A run by hand can read further back (since).
+# is read by the next one. A run by hand can read further back (since, until),
+# and one workflow only (only: claude-plan.yml fills in many days of readings
+# with few calls).
 name: claude-sessions
 
 on:
@@ -17,6 +21,14 @@ on:
     inputs:
       since:
         description: 'Read the jobs of runs started after this time (ISO, for example 2026-12-16T22:00:00Z). Empty: the last 3 hours.'
+        required: false
+        default: ''
+      until:
+        description: 'Read the jobs of runs started before this time (ISO). Empty: now.'
+        required: false
+        default: ''
+      only:
+        description: 'Read one workflow only, for example claude-plan.yml. Empty: every Claude workflow.'
         required: false
         default: ''
 
@@ -54,4 +66,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SINCE: ${{ inputs.since }}
-        run: node scripts/claude-sessions.mjs ${SINCE:+--since "$SINCE"}
+          UNTIL: ${{ inputs.until }}
+          ONLY: ${{ inputs.only }}
+        run: node scripts/claude-sessions.mjs ${SINCE:+--since "$SINCE"} ${UNTIL:+--until "$UNTIL"} ${ONLY:+--only "$ONLY"}

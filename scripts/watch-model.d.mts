@@ -1,5 +1,5 @@
 // Types for scripts/watch-model.mjs, which is plain Node so that workflows run it before `npm ci`.
-export declare const FAMILIES: readonly ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot', 'job', 'worker', 'feedback', 'ops', 'nightly', 'found'];
+export declare const FAMILIES: readonly ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot', 'job', 'worker', 'feedback', 'ops', 'nightly', 'found', 'email'];
 export declare const KEY: RegExp;
 export declare const ISSUE_PREFIX: 'User issue: ';
 export declare const FOUND_LABEL: string;

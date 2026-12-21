@@ -836,6 +836,19 @@ docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
   own token (`CLAUDE_CODE_OAUTH_TOKEN`), as before the team.
   `.github/workflows/claude-plan.yml` reads, with it, how much of the
   account's week is used, each hour, for the ops dashboard's Overview.
+  **While its plan is full the team waits**
+  (`docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md`):
+  the job `plan` of the watch asks the plan at each run
+  (`node scripts/claude-plan.mjs gate`), and while it is full no issue and
+  no instruction goes to the fix jobs, no pull request goes back to the fix
+  team or becomes a draft, the strategist is not asked and the research does
+  not run. Nothing is taken, so no try is counted, and the first run after
+  the plan starts again takes what waits. The watch's own token has the same
+  gate before "Claude looks": while its plan is full no kind is judged, and
+  the kinds come back at the next run. A manager's session that the plan
+  refused before it used any tool is not a try of the issue: its card says
+  "Claude could not start, because its plan is used up", and the issue comes
+  back in 15 minutes with the same try number.
 - `RELEASE_APP_ID` (variable) and `RELEASE_APP_PRIVATE_KEY` (secret):
   LangQuest's GitHub App, which the tutorial videos' fixes already use. It
   opens the pull request so that its checks start, and turns on its merge.

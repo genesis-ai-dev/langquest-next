@@ -209,6 +209,7 @@ export const KINDS = {
   // The job that copies the emails of contact@langquest.org (contact-emails.yml): a person sets its password.
   'contact-mailbox-failed': { part: 'contactemails', title: 'Emails to the contact address do not reach the dashboard', recheck: { everyMin: 10 }, person: true },
   'contact-mailbox-late': { part: 'contactemails', title: 'The job that reads the contact address is late', recheck: { everyMin: 10 } },
+  'forward-failed': { part: 'forwarding', title: 'Copies of reports and contact emails did not reach every address', recheck: { everyMin: 10 } },
   'roadmap-suggestions': { part: 'roadmap', title: 'Roadmap suggestions wait for an answer', recheck: LIVE, person: true },
   'roadmap-full': { part: 'roadmap', title: 'The public roadmap took its sends of the day', recheck: LIVE },
   'timings-stalled': { part: 'timings', title: 'Verse timing jobs wait, but nothing is timed', recheck: { everyMin: 60 } },

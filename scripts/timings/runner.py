@@ -10,6 +10,11 @@ chapter (fia-align does it); only timings leave the runner.
 
 Needs BIBLE_BRAIN_ACCESS_KEY and the job's ACTIONS_ID_TOKEN_REQUEST_URL / _TOKEN (id-token: write).
 Bible Brain calls are paced (--gap seconds between calls, 3 by default), because the app shares the key.
+
+When Bible Brain refuses this machine rather than one Bible (it cannot read even the list of Bibles:
+a 403, too many requests, a server error, no answer), the runner gives its job back and stops: it never
+ends a job for that. On 19 December 2026 one runner whose address Bible Brain refused ended all 606 waiting
+jobs as "refused" in 30 minutes.
 """
 from __future__ import annotations
 
@@ -30,6 +35,26 @@ from fia_align.romanize import RomanizationError
 API = os.environ.get("TIMING_JOBS_URL", "https://next.langquest.org/api/timing-jobs")
 AUDIENCE = "https://next.langquest.org/api/timing-jobs"
 SAVE_EVERY = 5
+
+
+class MachineRefused(RuntimeError):
+    """Bible Brain refuses this machine, or cannot be reached: not a fault of the job's Bible."""
+
+
+def machine_refused(client: dbp.BibleBrain, e: BaseException) -> bool:
+    """True when Bible Brain refuses this machine, not the job's Bible: the error is one that could be
+    either (not a missing chapter), and this machine cannot read even the list of Bibles, which every
+    key may read. A Bible that only our key may not read stays the Bible's fault, so one such Bible
+    cannot stop every runner in turn."""
+    if isinstance(e, MachineRefused):
+        return True
+    if not isinstance(e, dbp.BibleBrainError) or isinstance(e, dbp.NotAvailable):
+        return False
+    try:
+        client.get("/bibles", limit=1)
+        return False
+    except dbp.BibleBrainError:
+        return True
 
 
 def log(msg: str) -> None:
@@ -132,7 +157,10 @@ def run_job(job: dict, door: Door, client: dbp.BibleBrain, deadline: float) -> b
             t0 = time.time()
             try:
                 doc = run.chapter(book, ch)
-            except dbp.DownloadForbidden:
+            except dbp.DownloadForbidden as e:
+                if machine_refused(client, e):
+                    flush(f"Bible Brain refuses this machine at {book} {ch}; another runner goes on")
+                    raise MachineRefused(str(e)) from None
                 flush("Bible Brain /download refuses this recording")
                 door.call("finish", {"job": job_id, "error": "Bible Brain /download refuses this recording for our key"})
                 return True
@@ -149,6 +177,9 @@ def run_job(job: dict, door: Door, client: dbp.BibleBrain, deadline: float) -> b
                 done += 1
                 continue
             except (AlignError, dbp.BibleBrainError, ValueError, RuntimeError) as e:
+                if machine_refused(client, e):
+                    flush(f"Bible Brain refuses this machine at {book} {ch}; another runner goes on")
+                    raise MachineRefused(str(e)) from None
                 errors.append(f"{book} {ch}: {str(e)[:200]}")
                 done += 1
                 continue
@@ -172,19 +203,11 @@ def run_job(job: dict, door: Door, client: dbp.BibleBrain, deadline: float) -> b
     return True
 
 
-def main() -> int:
-    p = argparse.ArgumentParser()
-    p.add_argument("--minutes", type=float, default=320, help="stop taking chapters after this long")
-    p.add_argument("--name", default="1")
-    p.add_argument("--gap", type=float, default=3.0, help="seconds between Bible Brain API calls")
-    p.add_argument("--max-jobs", type=int, default=0)
-    args = p.parse_args()
-    deadline = time.time() + args.minutes * 60
-    door = Door()
-    client = PacedBibleBrain(os.environ["BIBLE_BRAIN_ACCESS_KEY"], args.gap)
+def serve(door: Door, client: dbp.BibleBrain, deadline: float, name: str, max_jobs: int = 0) -> int:
+    """Claims and times jobs until none waits, the time runs out, or Bible Brain refuses this machine (1)."""
     n = 0
     while time.time() < deadline:
-        job = door.call("claim", {"worker": args.name})
+        job = door.call("claim", {"worker": name})
         if not job:
             log("no job waits")
             break
@@ -193,6 +216,10 @@ def main() -> int:
             if not run_job(job, door, client, deadline):
                 break
         except Exception as e:  # noqa: BLE001 - the job says what went wrong, and the runner goes on
+            if machine_refused(client, e):
+                log(f"job {job['job_id']}: Bible Brain refuses this machine ({e}); the job goes back, this runner stops")
+                door.call("release", {"job": job["job_id"]})
+                return 1
             msg = f"{type(e).__name__}: {e}"[:2000]
             log(f"job {job['job_id']}: {msg}")
             try:
@@ -200,9 +227,20 @@ def main() -> int:
             except Exception as e2:  # noqa: BLE001
                 log(f"could not end the job: {e2}")
         n += 1
-        if args.max_jobs and n >= args.max_jobs:
+        if max_jobs and n >= max_jobs:
             break
     return 0
+
+
+def main() -> int:
+    p = argparse.ArgumentParser()
+    p.add_argument("--minutes", type=float, default=320, help="stop taking chapters after this long")
+    p.add_argument("--name", default="1")
+    p.add_argument("--gap", type=float, default=3.0, help="seconds between Bible Brain API calls")
+    p.add_argument("--max-jobs", type=int, default=0)
+    args = p.parse_args()
+    client = PacedBibleBrain(os.environ["BIBLE_BRAIN_ACCESS_KEY"], args.gap)
+    return serve(Door(), client, time.time() + args.minutes * 60, args.name, args.max_jobs)
 
 
 if __name__ == "__main__":
