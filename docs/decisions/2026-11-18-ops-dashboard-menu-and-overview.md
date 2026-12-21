@@ -89,3 +89,14 @@ its way and Watching numbers and its sentence, and the count the watch keeps
 in `ops.nav_counts` all add the same `lineCount`. The small line leaves out
 days before 2026-12-02, because they kept lines, so it draws no rise that
 did not happen.
+
+Amended (2026-12-21, Carl Sauder): a menu line's number is again
+the rows of its page that wait on a person (Needs you and You decide), each
+line as one row, and the small line of the last 7 days is gone: the count of
+issues named inside a line made numbers such as 611 that were not work to
+do, and they did not agree with the Overview. The menu is shorter: the pages
+behind the scenes are one line, Systems; App stores is part of Releases; All
+sections has no line. The Overview keeps the sentence, four numbers and the
+rows by who acts ("This week, you decide" is now "You decide"); the map is
+its own page, and the eight numbers, the two charts and the merged pull
+requests are only on their own pages (`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`).

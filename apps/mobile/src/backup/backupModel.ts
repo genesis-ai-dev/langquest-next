@@ -2,8 +2,9 @@ import { t } from '../i18n';
 import { formatAgo, formatBytes, formatNumber, joinAnd } from '../i18n/format';
 
 /**
- * Backups' words and names (docs/backups.md): which organizations a backup holds, a file's
- * name, the Backup fold's line and what a backup holds in plain words. Pure.
+ * Backups' words and names on a phone (docs/backups.md): a file's name, the Backup fold's line and
+ * what a backup holds in plain words. Pure. The web build carries none of it: what the web needs
+ * too is in backupOrgsModel.ts.
  */
 
 export type BackupOutcome =
@@ -24,8 +25,8 @@ export function setPasswordLine(forAccount: boolean, signInName: string | null):
 
 /**
  * A backup's seal, made while the person picks a folder: making it stretches the password through
- * scrypt, the slowest part of a save on a cheap phone, and the system picker is native, so the two
- * overlap (backupPhone.native.ts, `startSeal`).
+ * scrypt, the slowest part of a save on a cheap phone, so the two overlap (backupPhone.native.ts,
+ * `startSeal`).
  */
 export interface PreparedSeal { readonly kdfMs: number }
 
@@ -53,15 +54,18 @@ export function backupNow(waiting: BackupWaiting | null, live: boolean): { save:
  * What the Backup sheet shows while it works: a bar filled to `percent` (0 to 100), or a moving bar
  * while the amount is not known yet, and a line saying what it does. Before the first byte a save
  * seals with the password, which takes seconds on a phone, then signs and gathers the work; a
- * restore opens the backup with the password. Without a line there, it looked stopped.
+ * restore opens the backup with the password. Without a line there, it looked stopped. `stretched`:
+ * how far the phone is with the password (0 to 100), which fills the bar until it is done.
  */
-export function backupWorking(mode: 'save' | 'folder' | 'update' | 'restore', progress: { done: number; total: number } | null, opened: boolean): { percent: number | null; line: string } {
+export function backupWorking(
+  mode: 'save' | 'folder' | 'update' | 'restore', progress: { done: number; total: number } | null, opened: boolean, stretched: number | null
+): { percent: number | null; line: string } {
   if (progress && progress.total > 0) {
     return { percent: Math.min(100, (progress.done / progress.total) * 100), line: t('backup.saving.progress', { done: formatBytes(progress.done), total: formatBytes(progress.total) }) };
   }
   const line = mode === 'restore' ? (opened ? t('backup.restoring.progress') : t('backup.restoring.unsealing'))
     : mode === 'update' ? t('backup.saving.gathering') : t('backup.saving.sealing');
-  return { percent: null, line };
+  return { percent: !opened && stretched !== null && stretched > 0 && stretched < 100 ? stretched : null, line };
 }
 
 /** The last backup this phone saved for this person: when, where, and what it held. Kept in the event store's meta. */
@@ -69,8 +73,57 @@ export interface BackupRecord extends BackupHolds {
   at: number;
   where: 'file' | 'folder';
   parts: number;
+  /** Saved on the phone itself, or on the card inside it: lost with the phone, so not one kept apart. */
+  withPhone?: boolean;
   /** When the kept folder last could not be written (the card out, or full); absent once it is written again. */
   folderGone?: number;
+}
+
+/**
+ * The last backup the person saved, and the kept folder's last update. Two dates: a kept folder
+ * updates after each session, so one date hid how old the backup kept apart from the phone was.
+ */
+export interface BackupRecords { saved: BackupRecord | null; folder: BackupRecord | null }
+
+/** The two records from what the phone kept; before they were two, `last` held whichever came later. */
+export function backupRecords(last: BackupRecord | null, folder: BackupRecord | null): BackupRecords {
+  return { saved: last?.where === 'file' ? last : null, folder: folder ?? (last?.where === 'folder' ? last : null) };
+}
+
+/**
+ * Where a picked folder is, from its address. Android's own storage names the volume first
+ * (`tree/primary:Backups`): `primary`, or `home` for Documents, is the phone itself, and anything
+ * else is a card or a stick, which Android does not tell apart. Downloads is the phone too.
+ * `other`: a cloud app's folder, or an iPhone's, whose address does not say.
+ */
+export function folderPlace(uri: string): 'removable' | 'phone' | 'other' {
+  if (/^content:\/\/com\.android\.providers\.downloads\.documents\//.test(uri)) return 'phone';
+  const volume = volumeOf(uri);
+  if (!volume) return 'other';
+  return volume === 'primary' || volume === 'home' ? 'phone' : 'removable';
+}
+
+/** The volume Android's own storage names in a folder's address; null for any other address. */
+const volumeOf = (uri: string) => /^content:\/\/com\.android\.externalstorage\.documents\/tree\/([^/]+?)(?::|%3A)/i.exec(uri)?.[1] ?? null;
+
+/**
+ * Whether a backup saved in `uri` goes with the phone: on the phone itself, or on the card its kept
+ * copy is on (`keptUri`), where Android's picker opens again the next time.
+ */
+export function goesWithPhone(uri: string, keptUri: string | null): boolean {
+  if (folderPlace(uri) === 'phone') return true;
+  const volume = volumeOf(uri);
+  return volume !== null && keptUri !== null && volume === volumeOf(keptUri);
+}
+
+/** After a save: keep it away from the phone, or, saved on the phone itself, that it is lost with it. */
+export function apartLine(onPhone: boolean): string {
+  return onPhone ? t('backup.saving.onPhone') : t('backup.saving.apart');
+}
+
+/** Under a copy on the phone's own card: that it goes with the phone, and how old the backup saved to keep apart is. */
+export function cardGoesLine(saved: BackupRecord | null, now: number): string {
+  return saved && !saved.withPhone ? t('backup.card.goesSaved', { ago: formatAgo(saved.at, now) }) : t('backup.card.goesNever');
 }
 
 export type BackupSaved = { outcome: 'ok'; parts: number; names: string[] } & BackupHolds | { outcome: Exclude<BackupOutcome, 'ok'> };
@@ -109,11 +162,6 @@ export interface SaveAsk {
   progress?: (done: number, total: number) => void;
 }
 
-/** The organizations a backup holds: this person's, where staff turned backups on. */
-export function backupOrgs(features: Record<string, readonly string[]> | null): string[] {
-  return features ? Object.entries(features).filter(([, f]) => f.includes('backup')).map(([org]) => org).sort() : [];
-}
-
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
@@ -146,11 +194,16 @@ export function holdsLine(h: BackupHolds): string {
  * The fold's line: whether the kept folder is in trouble, that there is nothing to back up, or when
  * the last backup was saved. Calm in each but the first: nothing nudges.
  */
-export function backupLine(record: BackupRecord | null, folderOn: boolean, now: number, nothingWaiting = false): { line: string; tone: 'amber' | null } {
-  if (folderOn && record?.folderGone) return { line: t('backup.line.folderGone'), tone: 'amber' };
+export function backupLine(records: BackupRecords, kept: 'card' | 'folder' | null, now: number, nothingWaiting = false): { line: string; tone: 'amber' | null } {
+  const { saved, folder } = records;
+  if (kept && folder?.folderGone) return { line: kept === 'card' ? t('backup.line.cardGone') : t('backup.line.folderGone'), tone: 'amber' };
   if (nothingWaiting) return { line: t('backup.line.nothing'), tone: null };
-  if (!record || record.at === 0) return { line: t('backup.line.never'), tone: null };
-  return { line: folderOn ? t('backup.line.folder', { ago: formatAgo(record.at, now) }) : t('backup.line.saved', { ago: formatAgo(record.at, now) }), tone: null };
+  if (kept && folder && folder.at > 0) {
+    const ago = formatAgo(folder.at, now);
+    return { line: kept === 'card' ? t('backup.line.card', { ago }) : t('backup.line.folder', { ago }), tone: null };
+  }
+  const last = saved ?? folder;
+  return { line: last && last.at > 0 ? t('backup.line.saved', { ago: formatAgo(last.at, now) }) : t('backup.line.never'), tone: null };
 }
 
 /** Why a save, a folder update or a restore did not go through, in words. */
