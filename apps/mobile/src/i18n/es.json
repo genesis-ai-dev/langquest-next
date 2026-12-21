@@ -9071,8 +9071,8 @@
     "folderSubHand": "Actualízala aquí cuando la memoria USB esté conectada. Sin contraseña.",
     "card": {
       "label": "Mantener una copia en la tarjeta de memoria de este teléfono",
-      "sub": "Es la tarjeta pequeña que va dentro del teléfono, a menudo al lado de la tarjeta SIM. No es una tarjeta ni una memoria USB que se conecta donde va el cargador. La copia se actualiza sola. Sirve si el teléfono se rompe o se restablece, pero no si pierdes el teléfono o te lo quitan.",
-      "onSub": "Se actualiza sola mientras la tarjeta siga dentro del teléfono.",
+      "sub": "La copia se actualiza sola cada vez que haces trabajo nuevo. Va en una tarjeta de memoria pequeña que tú le agregas al teléfono, puesta al lado de la tarjeta SIM en muchos teléfonos. No es una tarjeta ni una memoria USB que se conecta donde va el cargador. La copia sirve si el teléfono se rompe o se restablece, pero no si pierdes el teléfono o te lo quitan.",
+      "onSub": "Se actualiza sola cada vez que haces trabajo nuevo, mientras la tarjeta esté en el teléfono.",
       "goesSaved": "Si pierdes el teléfono o te lo quitan, esta copia se va con él. Última copia de seguridad que guardaste tú: {{ago}}.",
       "goesNever": "Si pierdes el teléfono o te lo quitan, esta copia se va con él. Guarda también una copia de seguridad y tenla lejos del teléfono.",
       "where": "Ahora el teléfono te pregunta dónde ponerla. Toca las tres líneas de arriba, elige Tarjeta SD y crea allí una carpeta nueva.",

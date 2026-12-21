@@ -9071,8 +9071,8 @@
     "folderSubHand": "Atualize aqui quando o pen drive estiver conectado. Não precisa de senha.",
     "card": {
       "label": "Manter uma cópia no cartão de memória deste celular",
-      "sub": "É o cartão pequeno que fica dentro do celular, muitas vezes ao lado do chip (cartão SIM). Não é um cartão nem um pen drive que você coloca na entrada do carregador. A cópia se atualiza sozinha. Ela ajuda se o celular quebrar ou for reiniciado de fábrica, mas não se o celular for perdido ou levado.",
-      "onSub": "Ela se atualiza sozinha enquanto o cartão estiver dentro do celular.",
+      "sub": "A cópia se atualiza sozinha cada vez que você faz trabalho novo. Ela fica num cartão de memória pequeno que você acrescenta ao celular, encaixado ao lado do chip (cartão SIM) em muitos celulares. Não é um cartão nem um pen drive que você coloca na entrada do carregador. A cópia ajuda se o celular quebrar ou for reiniciado de fábrica, mas não se o celular for perdido ou levado.",
+      "onSub": "Ela se atualiza sozinha cada vez que você faz trabalho novo, enquanto o cartão estiver no celular.",
       "goesSaved": "Se o celular for perdido ou levado, esta cópia vai junto. Último backup que você salvou: {{ago}}.",
       "goesNever": "Se o celular for perdido ou levado, esta cópia vai junto. Salve também um backup e guarde longe do celular.",
       "where": "Agora o celular pergunta onde guardar. Toque nas três linhas no alto da tela, escolha Cartão SD e crie ali uma pasta nova.",
