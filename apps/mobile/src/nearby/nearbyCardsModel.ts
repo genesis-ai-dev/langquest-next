@@ -10,8 +10,9 @@ import type { ShareRun } from './shareRunModel';
  *
  * - `recordings`: a session with this teammate ended with recordings wanted and no Wi-Fi link to carry them (an iPhone
  *   with an Android phone, or Android phones whose Wi-Fi Direct failed). Its button starts a share at full speed with
- *   them (`shareRunModel`); where only the teammate's tap would help, the card says to ask them; on an iPhone whose
- *   Local Network question was answered no, it points to the settings. It goes when a later session with them leaves
+ *   them (`shareRunModel`); where only the teammate's tap would help, the card says to ask them; where no tap alone would
+ *   and an iPhone is among the two, it says to check that Wi-Fi is on on both, then tap on both; on an iPhone whose Local
+ *   Network question was answered no, it points to the settings. It goes when a later session with them leaves
  *   nothing waiting, or once they have been out of range `NEARBY_CARD_GONE_MS`.
  * - `keep`: a teammate in range whom the switch stops taking within `QUIET_SOON_MS`, or has stopped taking (`QuietLine`).
  *   Its button starts a share for them, which notes the day met and so renews the window. With two or more, one `all`
@@ -34,6 +35,8 @@ interface WaitingWith {
   /** About how many recordings would move, both ways. */
   count: number;
   tap: TapNeed;
+  /** No tap alone would bring a link up, and an iPhone among the two may have its Wi-Fi off (2026-12-21). */
+  wifi?: true;
   at: number;
 }
 
@@ -46,13 +49,13 @@ export interface CardsState {
 export const NO_CARDS_STATE: CardsState = { waiting: new Map(), heardAt: new Map() };
 
 /** A session ended: what it left waiting with that teammate, or nothing once it left nothing. */
-export function cardsAfterEnded(s: CardsState, r: Pick<SessionReportLike, 'peer' | 'workDone'> & { files: { waiting?: { mine: number; theirs: number; tap: TapNeed } } }, now: number): CardsState {
+export function cardsAfterEnded(s: CardsState, r: Pick<SessionReportLike, 'peer' | 'workDone'> & { files: { waiting?: { mine: number; theirs: number; tap: TapNeed; wifi?: true } } }, now: number): CardsState {
   const key = r.peer?.installKey ?? null;
   if (key === null) return s;
   const heardAt = new Map(s.heardAt).set(key, now);
   const waiting = new Map(s.waiting);
   const left = r.files.waiting;
-  if (left) waiting.set(key, { key, profileId: r.peer?.profileId ?? null, count: left.mine + left.theirs, tap: left.tap, at: now });
+  if (left) waiting.set(key, { key, profileId: r.peer?.profileId ?? null, count: left.mine + left.theirs, tap: left.tap, ...(left.wifi ? { wifi: left.wifi } : {}), at: now });
   // All the work went across: nothing waits. A session cut before it said either way leaves the card as it was.
   else if (r.workDone === true) waiting.delete(key);
   return { waiting, heardAt };
@@ -67,8 +70,8 @@ export function cardsAfterHeard(s: CardsState, keys: readonly string[], now: num
 }
 
 export type NearbyCard =
-  /** `who`: `here`, this person's tap; `there`, ask the teammate to tap; `settings`, this iPhone's Local Network is off. */
-  | { t: 'recordings'; key: string; profileId: string | null; count: number; who: 'here' | 'there' | 'settings' }
+  /** `who`: `here`, this person's tap; `there`, ask the teammate to tap; `wifi`, check Wi-Fi on both phones, then both tap; `settings`, this iPhone's Local Network is off. */
+  | { t: 'recordings'; key: string; profileId: string | null; count: number; who: 'here' | 'there' | 'wifi' | 'settings' }
   /** `until`: when the switch stops taking them; null once it has. */
   | { t: 'keep'; key: string; profileId: string; until: number | null }
   | { t: 'all'; keys: readonly string[] }
@@ -101,6 +104,8 @@ export function cardsOf(f: CardFacts): NearbyCard[] {
     if (f.localNet === 'denied') cards.push({ t: 'recordings', key: w.key, profileId: w.profileId, count: w.count, who: 'settings' });
     else if (w.tap === 'here' || w.tap === 'either') cards.push({ t: 'recordings', key: w.key, profileId: w.profileId, count: w.count, who: 'here' });
     else if (w.tap === 'there') cards.push({ t: 'recordings', key: w.key, profileId: w.profileId, count: w.count, who: 'there' });
+    // No tap alone would help. An iPhone cannot say its Wi-Fi is off, so the card asks the person to check it (2026-12-21).
+    else if (w.wifi) cards.push({ t: 'recordings', key: w.key, profileId: w.profileId, count: w.count, who: 'wifi' });
   }
   const keeps: NearbyCard[] = [];
   const seen = new Set<string>();

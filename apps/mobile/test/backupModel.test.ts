@@ -1,4 +1,5 @@
-import { apartLine, backupFileName, backupLine, backupNow, backupOrgs, backupRecords, backupWorking, cardGoesLine, folderPlace, goesWithPhone, setPasswordLine, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome } from '../src/backup/backupModel';
+import { apartLine, backupFileName, backupLine, backupNow, backupRecords, backupWorking, cardGoesLine, folderPlace, goesWithPhone, setPasswordLine, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome } from '../src/backup/backupModel';
+import { backupOrgs } from '../src/backup/backupOrgsModel';
 
 /** Backups' names and words (src/backup/backupModel.ts, docs/backups.md). */
 describe('backup names and words', () => {
@@ -100,9 +101,9 @@ describe('backup names and words', () => {
     for (const o of outcomes) expect(outcomeLine(o), o).not.toMatch(/^backup\./);
   });
 
-  it('says what a restore did, what waits for its author, and the parts still missing', () => {
+  it('says what a restore did, what waits for its author, and the files still missing', () => {
     const lines = restoredLines({
-      own: 3, teammates: 2, rejected: 1, already: 0, waiting: 1, refused: 0, files: 2, filesAlready: 0, damaged: { events: 0, files: 1 },
+      own: 3, teammates: 2, rejected: 1, already: 0, waiting: 1, refused: 0, files: 2, filesAlready: 0, damaged: { events: 0, files: 1, changes: 0 },
       streams: [{ orgId: 'o', streamId: 'here' }, { orgId: 'o', streamId: 'away' }]
     }, 1);
     expect(lines).toEqual([
@@ -111,28 +112,42 @@ describe('backup names and words', () => {
       '2 recordings came back.',
       '1 change the server had refused is shown again.',
       '1 teammate\'s change can go only from their own phone or backup.',
-      '1 piece of the backup is damaged and was left out.',
+      'Damaged and left out: 1 recording.',
       'Download 1 more language to see all of it.'
     ]);
-    expect(missingLine({ have: [1, 3], missing: [2], knownTotal: 3 })).toBe('Parts still missing: 2. Restore them when you have them.');
-    expect(missingLine({ have: [1], missing: [], knownTotal: null })).toMatch(/may have more parts/);
+    // Saving says "It is 3 files": the restore names the same files, as their names end (LAN-568).
+    expect(missingLine({ have: [1, 3], missing: [2], knownTotal: 3 })).toBe('Files still missing: …-part2. Restore them when you have them.');
+    expect(missingLine({ have: [2], missing: [1, 3], knownTotal: 3 })).toBe('Files still missing: the first file, with no part number in its name and …-part3. Restore them when you have them.');
+    expect(missingLine({ have: [1], missing: [], knownTotal: null })).toMatch(/may have more files/);
     expect(missingLine({ have: [1], missing: [], knownTotal: 1 })).toBeNull();
+  });
+
+  it('says what a damaged backup lost as changes and recordings, never as pieces (LAN-568)', () => {
+    const counts = { own: 0, teammates: 0, rejected: 0, already: 0, waiting: 0, refused: 0, files: 0, filesAlready: 0, streams: [] };
+    // One damaged piece of changes held 420 of them: the person reads 420, not "1 piece".
+    expect(restoredLines({ ...counts, damaged: { events: 1, files: 0, changes: 420 } }, 0)).toContain('Damaged and left out: 420 changes.');
+    expect(restoredLines({ ...counts, damaged: { events: 2, files: 3, changes: 700 } }, 0)).toContain('Damaged and left out: 3 recordings and 700 changes.');
+    expect(restoredLines({ ...counts, damaged: { events: 0, files: 0, changes: 0 } }, 0).some((l) => l.startsWith('Damaged'))).toBe(false);
   });
 });
 
 describe('what the Backup sheet shows while it works', () => {
   it('moves and says what it does before the first byte, then fills to a percent', () => {
-    // Before writing, a save seals with the password (seconds on a phone): a moving bar and a line, never an empty bar.
-    expect(backupWorking('save', null, false)).toEqual({ percent: null, line: 'Sealing it with your password and gathering your work…' });
-    expect(backupWorking('folder', { done: 0, total: 0 }, false)).toEqual({ percent: null, line: 'Sealing it with your password and gathering your work…' });
-    expect(backupWorking('update', null, false)).toEqual({ percent: null, line: 'Gathering what is new…' });
-    expect(backupWorking('restore', null, false)).toEqual({ percent: null, line: 'Opening the backup with your password…' });
-    expect(backupWorking('restore', null, true)).toEqual({ percent: null, line: 'Restoring…' });
+    // Before writing, a save seals with the password (seconds on a phone): the bar fills with it, and moves before and after, never empty.
+    const sealing = 'Sealing it with your password and gathering your work…';
+    expect(backupWorking('save', null, false, null)).toEqual({ percent: null, line: sealing });
+    expect(backupWorking('save', null, false, 40)).toEqual({ percent: 40, line: sealing });
+    expect(backupWorking('save', null, false, 100)).toEqual({ percent: null, line: sealing });
+    expect(backupWorking('folder', { done: 0, total: 0 }, false, 100)).toEqual({ percent: null, line: sealing });
+    expect(backupWorking('update', null, false, null)).toEqual({ percent: null, line: 'Gathering what is new…' });
+    expect(backupWorking('restore', null, false, 7)).toEqual({ percent: 7, line: 'Opening the backup with your password…' });
+    // Opened: the restore starts from nothing again, whatever the opening reached.
+    expect(backupWorking('restore', null, true, 99)).toEqual({ percent: null, line: 'Restoring…' });
     // A percent, 0 to 100, as ProgressBar takes it (a fraction left it under 1%).
-    const half = backupWorking('save', { done: 512 * 1024, total: 1024 * 1024 }, false);
+    const half = backupWorking('save', { done: 512 * 1024, total: 1024 * 1024 }, false, 100);
     expect(half.percent).toBe(50);
     expect(half.line).toMatch(/^512 KB of 1(\.0)? MB$/);
-    expect(backupWorking('restore', { done: 3, total: 2 }, true).percent).toBe(100);
+    expect(backupWorking('restore', { done: 3, total: 2 }, true, null).percent).toBe(100);
   });
 });
 

@@ -24,6 +24,7 @@
     "subject": "Votre code LangQuest : {{code}}",
     "heading": "Confirmez votre adresse e-mail",
     "intro": "{{org}} a demandé à LangQuest une coche bleue pour le site web {{domain}}.",
+    "meaning": "Une coche bleue signifie que l'équipe LangQuest a vérifié cette organisation. Ce n'est ni une approbation ni une recommandation de ce que l'organisation publie.",
     "enter": "Pour confirmer cette adresse, saisissez ce code dans LangQuest :",
     "expires": "Le code fonctionne pendant {{minutes}} minutes.",
     "ignore": "Si vous n’avez pas fait cette demande, ignorez cet e-mail. Rien ne changera."

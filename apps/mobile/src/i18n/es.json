@@ -9158,8 +9158,9 @@
       "done": "Restaurada"
     },
     "parts": {
-      "missing": "Todavía faltan partes: {{parts}}. Restáuralas cuando las tengas.",
-      "more": "Puede que esta copia de seguridad tenga más partes. Restáuralas cuando las tengas."
+      "missing": "Todavía faltan archivos: {{files}}. Restáuralos cuando los tengas.",
+      "first": "el primer archivo, sin número de parte en su nombre",
+      "more": "Puede que esta copia de seguridad tenga más archivos. Restáuralos cuando los tengas."
     },
     "restored": {
       "own_one": "{{count, number}} de tus cambios irá al servidor la próxima vez que tengas conexión.",
@@ -9183,9 +9184,7 @@
       "refused_one": "{{count, number}} cambio no pasó sus comprobaciones y se dejó fuera.",
       "refused_many": "{{count, number}} cambios no pasaron sus comprobaciones y se dejaron fuera.",
       "refused_other": "{{count, number}} cambios no pasaron sus comprobaciones y se dejaron fuera.",
-      "damaged_one": "{{count, number}} fragmento de la copia de seguridad está dañado y se dejó fuera.",
-      "damaged_many": "{{count, number}} fragmentos de la copia de seguridad están dañados y se dejaron fuera.",
-      "damaged_other": "{{count, number}} fragmentos de la copia de seguridad están dañados y se dejaron fuera.",
+      "damaged": "Dañado y dejado fuera: {{what}}.",
       "notHere_one": "Descarga {{count, number}} idioma más para verlo todo.",
       "notHere_many": "Descarga {{count, number}} idiomas más para verlo todo.",
       "notHere_other": "Descarga {{count, number}} idiomas más para verlo todo."

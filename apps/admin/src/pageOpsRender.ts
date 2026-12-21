@@ -138,20 +138,24 @@ Object.assign(RENDER, {
     const CAUGHT_UP = 3;
     const update = (u, platform) => {
       const phones = u.phones ? ' · ' + num(u.phones.on) + ' of ' + num(u.phones.of) + ' ' + PHONES[platform] + ' run it' : '';
-      const how = u.waiting ? 'PR open, not merged yet: copy PR ' + u.copy + ' ' + u.waiting + ' · ' : u.copy ? 'copied by PR ' + u.copy + ' · ' : '';
+      // Plain words for an admin who follows a fix to the phones (LAN-564): "pull request", never "PR", and a copy
+      // that waits says first that no phone has it yet.
+      const how = u.waiting ? 'Not on phones yet: copy pull request ' + u.copy + ' ' + u.waiting + ' · ' : u.copy ? 'copied by pull request ' + u.copy + ' · ' : '';
       const small = esc(how) + esc(ago(u.at)) + esc(phones);
       const cls = 'pu' + (u.waiting ? ' pend' : '') + (u.needsPerson ? ' stuck' : '') + (u.copy ? ' cp' : '');
       const link = (n, name, body) => '<a class="' + cls + '" href="https://github.com/' + esc(d.repo) + '/pull/' + encodeURIComponent(n) + '" target="_blank" rel="noopener" title="' + esc(name) + '">' + body + '</a>';
       if (u.rollBack || (!u.pr && !u.copy)) {
-        const name = u.rollBack ? 'Back to the build\'s own code' : 'Update ' + u.id.slice(0, 8);
+        // An update with no pull request is named by when EAS sent it, not by its id.
+        const name = u.rollBack ? 'Back to the build\'s own code' : 'Update of ' + new Date(u.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         return '<div class="' + cls + '" title="' + esc(name) + '"><b>' + esc(name) + '</b><small>' + small + '</small></div>';
       }
-      if (!u.pr) { const name = 'Copy PR ' + u.copy + (u.title ? ' · ' + u.title : ''); return link(u.copy, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }
+      if (!u.pr) { const name = 'Copy pull request ' + u.copy + (u.title ? ' · ' + u.title : ''); return link(u.copy, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }
       const prs = [{ pr: u.pr, title: u.title }].concat(u.also || []);
       const shown = prs.slice(0, prs.length > CAUGHT_UP + 1 ? CAUGHT_UP : prs.length);
       const more = prs.length - shown.length + (u.more || 0);
-      return shown.map((p) => { const name = 'PR ' + p.pr + (p.title ? ' · ' + p.title : ''); return link(p.pr, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }).join('') +
-        (more ? link(u.copy, num(more) + ' more PRs in copy PR ' + u.copy, '<b>' + esc(num(more) + ' more PRs in copy PR ' + u.copy) + '</b><small>' + small + '</small>') : '');
+      const moreName = num(more) + ' more ' + (more === 1 ? 'pull request' : 'pull requests') + ' in copy pull request ' + u.copy;
+      return shown.map((p) => { const name = 'Pull request ' + p.pr + (p.title ? ' · ' + p.title : ''); return link(p.pr, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }).join('') +
+        (more ? link(u.copy, moreName, '<b>' + esc(moreName) + '</b><small>' + small + '</small>') : '');
     };
     const card = (c, platform) => '<div class="pc ' + esc(c.tone) + '" data-card="' + esc(storeCardId(platform, c.title)) + '"><b>' + esc(c.title) + '</b>' + (c.version ? ' <small>' + esc(c.version) + '</small>' : '') +
       '<span>' + esc(c.state) + '</span>' + (c.at ? '<small>' + when(c.at) + '</small>' : '') +

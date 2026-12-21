@@ -10,9 +10,14 @@
 // After the issue manager writes its card, a second Claude reads only the face of the card: the first sentence of
 // `problem`, `known` and `solution`, which is all of Claude's words the dashboard shows until a person taps Details. That
 // reader knows nothing of the issue, the code or the logs. It lists each group of words that a person could read in
-// two ways, or that leaves the person asking where, which, who or what. The manager's own session (which knows the
-// facts) then writes those sentences again, and the reader reads the new face. scripts/agent-sandbox.mjs `card-reader`
-// runs the sessions; this file holds the words and the pure parts, which scripts/cardReader.test.ts tests.
+// two ways, or that leaves the person asking where, which, who or what. A short writer session then writes those
+// sentences again from the whole card (the facts the manager wrote under Details), and the reader reads the new face.
+// scripts/agent-sandbox.mjs `card-reader` runs the sessions; this file holds the words and the pure parts, which
+// scripts/cardReader.test.ts tests.
+//
+// Caleb Koster, 2026-12-21 (yes to "Rewrite in a short new session"): the manager's own session, resumed to write
+// the words again, read its whole long session each time: 10 to 27 million tokens a try, 498 million in four days,
+// 45% of the Claude plan. The writer has no tool and sees only the card, so a try costs a few thousand tokens.
 
 /**
  * The face's lines that come from Claude's card, in the order the dashboard shows them (apps/admin/src/pageFace.ts).
@@ -24,8 +29,10 @@ export const READ_LINES = [
   ['why', 'Why', 'known'],
   ['fix', 'Fix', 'solution']
 ];
-/** Questions a reader may ask in one read, mends of the manager in one run, and the minutes of each session. */
-export const READER_LIMITS = { asked: 6, rounds: 2, readMinutes: 5, mendMinutes: 10, words: 30, question: 30 };
+/** Questions a reader may ask in one read, the writer's tries in one run, and the minutes of each session. */
+export const READER_LIMITS = { asked: 6, rounds: 2, readMinutes: 5, mendMinutes: 5, words: 30, question: 30, first: 20 };
+/** The card's fields the writer reads as its facts: the face and what the dashboard keeps under Details. */
+export const FACT_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'solution', 'proven', 'notProven', 'causeProof'];
 
 /**
  * The sentences of a text, as the dashboard's face splits them (apps/admin/src/pageFace.ts sentencesOf): a sentence
@@ -114,21 +121,79 @@ export function askedOf(answer, face) {
   return out;
 }
 
-/**
- * What the manager's own session is told, resumed, when the reader asked questions. The manager knows the facts, so
- * it writes the words again; it changes nothing but the card's words.
- */
-export function mendPrompt(asked, { file = '.user-issues/fix.json', tool = 'node /srv/agent/tools/card-words.mjs' } = {}) {
-  const lines = asked.map((a, i) => `${i + 1}. In \`card.${a.field}\`${a.words ? `, the words "${a.words}"` : ''}: ${a.question}`);
+/** The writer's instructions. The writer has no tool and no file: it sees only the card and the reader's questions. */
+export const WRITER_SYSTEM = [
+  'You write again the first sentences of one card of the ops dashboard of LangQuest, an app for Bible translation teams, on phones and on the web.',
+  'The dashboard shows only the first sentence of three lines until a person taps Details: see (what a person sees), why (the cause) and fix (what the fix changes). A second reader read those sentences fresh and asked questions about them.',
+  'You get the whole card: its lines in full and its Details. They hold the facts that the writer of the card found. Use only those facts. Never guess, and never add a fact the card does not hold.',
+  '',
+  'For each line that a question is about, write its first sentence again so that it answers the question: name the screen, the page or the control as the app shows it, say which list or thing, say who (a person of a team, or a nightly test of the app) and in which app (the phone app or the web app), and say what the person sees.',
+  `Each sentence has 4 to ${READER_LIMITS.first} words, one sentence, in plain words: no code, no file names. When the card does not hold the fact a question asks for, leave that line out.`,
+  '',
+  'Answer with JSON only, with no other words: {"lines":[{"line":"see|why|fix","said":"the new first sentence"}]}',
+  'When you can answer no question from the card, answer {"lines":[]}.'
+].join('\n');
+
+/** The prompt of one try: the whole card as facts, the face as it is, and the reader's questions. */
+export function writerPrompt(card, face, asked) {
+  const facts = FACT_FIELDS.map((f) => [f, String(card?.[f] ?? '').replace(/\s+/g, ' ').trim()]).filter(([, t]) => t);
   return [
-    'A second Claude read the face of your card as a person who opens the ops dashboard fresh: only the first sentence of `problem`, `known` and `solution`. It knows nothing of the issue. It asked these questions:',
-    '',
-    ...lines,
-    '',
-    `Write those words again in ${file}, so that the face answers each question and a reader cannot understand it in another way. Name the screen, the page or the control as the app shows it (its title on the screen), say which list or thing, say who did it (a person of a team, or a nightly test of the app) and in which app (the phone app or the web app), and say what the person sees. Use only facts you found. When a question asks for a fact you do not know, read the code to find it; never guess.`,
-    'Keep each first sentence at most 20 words, and keep its whole point in it: the dashboard shows only the first sentence until a person taps Details. Change nothing else in the file: not the verdict, not the change, not the proof.',
-    `Then run \`${tool} ${file}\` and mend each line it prints, until it prints none.`
+    'The whole card:', '', ...facts.map(([f, t]) => `${f}: ${t}`), '',
+    'The face as the dashboard shows it:', '', ...face.map((l) => `${l.key} (${l.label}): ${l.text}`), '',
+    'The reader asked:', '', ...asked.map((a, i) => `${i + 1}. ${a.line}${a.words ? `, the words "${a.words}"` : ''}: ${a.question}`)
   ].join('\n');
+}
+
+/** The writer's session arguments: no tool at all, no file, one answer. */
+export function writerArgs(card, face, asked) {
+  return ['-p', writerPrompt(card, face, asked), '--output-format', 'stream-json', '--verbose', '--model', 'opus', '--fallback-model', 'sonnet',
+    '--effort', 'medium', '--tools', '', '--permission-mode', 'dontAsk', '--setting-sources', '', '--strict-mcp-config',
+    '--no-session-persistence', '--append-system-prompt', WRITER_SYSTEM];
+}
+
+/**
+ * The new first sentences of a writer's answer, checked: only lines of the face, one sentence each, 4 to
+ * READER_LIMITS.first words. {} when there are none; null when the answer is not the JSON asked for.
+ */
+export function writtenOf(answer, face) {
+  const t = String(answer ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const start = t.indexOf('{'), end = t.lastIndexOf('}');
+  if (start < 0 || end < start) return null;
+  let j;
+  try { j = JSON.parse(t.slice(start, end + 1)); } catch { return null; }
+  if (!isObj(j) || !Array.isArray(j.lines)) return null;
+  const byKey = new Map(face.map((l) => [l.key, l]));
+  const out = {};
+  for (const l of j.lines) {
+    if (!isObj(l)) continue;
+    const line = byKey.get(String(l.line ?? ''));
+    const said = String(l.said ?? '').replace(/\s+/g, ' ').trim();
+    if (!line || !said || sentencesOf(said).length !== 1 || !/[.!?]["'”’)]?$/.test(said)) continue;
+    const n = words(said);
+    if (n < 4 || n > READER_LIMITS.first) continue;
+    out[line.field] = said;
+  }
+  return out;
+}
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** A text with its first sentence (as the face shows it) put in place of the old one; the rest stays as it was. */
+export function withFirstSaid(text, said) {
+  const t = String(text ?? '');
+  const first = firstSaid(t);
+  if (!first) return said;
+  const m = new RegExp(first.split(' ').map(escapeRe).join('\\s+')).exec(t);
+  return m ? `${t.slice(0, m.index)}${said}${t.slice(m.index + m[0].length)}` : t;
+}
+
+/** The fix.json with each written first sentence in its card; nothing else changes. */
+export function mendedFix(fix, written) {
+  const card = cardOf(fix);
+  if (!card || !written) return fix;
+  const next = { ...card };
+  for (const [field, said] of Object.entries(written)) if (READ_LINES.some(([, , f]) => f === field)) next[field] = withFirstSaid(card[field], said);
+  return { ...fix, card: next };
 }
 
 /** One line for the public log: counts only, never the words of the card or of the questions. */

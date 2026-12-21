@@ -70,7 +70,9 @@ function issueTodo(o) {
   if (way.tab === 'closed') return 'Nothing. ' + issue + ' is closed.';
   if (way.back) return 'Nothing. Claude looks at it again at the next run of the watch.';
   if (way.gone) return 'Close ' + issue + ' if the problem is gone, or tell Claude what to do.';
-  if (n && pr.state === 'open' && pr.conflict) return 'Pull request ' + n + ' has a conflict with main. Fix the conflict, or tell Claude to write the fix again.';
+  // An admin does not edit code, and Claude writes the fix again on today's code (docs/card-words.md: never ask a
+  // person to do a step Claude can do). LAN-562: the line said "Fix the conflict", a step only a developer can do.
+  if (n && pr.state === 'open' && pr.conflict) return 'Pull request ' + n + ' no longer fits the newest code. Tell Claude to write the fix again, in the box below.';
   if (way.tab === 'claude' && n) return 'Nothing. Pull request ' + n + ' merges by itself when its checks pass.';
   if (way.tab === 'merged') return 'Nothing. The fix is merged and goes live by itself.';
   if (way.tab === 'you' && n) {

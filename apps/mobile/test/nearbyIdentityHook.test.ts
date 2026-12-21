@@ -147,7 +147,7 @@ async function load() {
 /** `OrgWork` and its `SyncEffects`, for an account signed in to the server, in an organization this phone created. */
 async function shell() {
   const { useNearbyIdentity, useGlobalViewer, phone } = await load();
-  const props = { actorId: ME, signedIn: true, orgId: 'o1', orgPulled: false, org, languageId: 'L1' };
+  const props = { actorId: ME, signedIn: true, orgId: 'o1', orgPulled: false, org, languageId: 'L1', online: null as boolean | null };
   const effects = new react.Root(() => useNearbyIdentity(props));
   const orgWork = new react.Root(() => { useGlobalViewer(ME, true); });
   // A child's effects run before its parent's.
@@ -156,6 +156,7 @@ async function shell() {
   return {
     phone,
     pulled: () => { props.orgPulled = true; effects.draw(); },
+    online: (online: boolean) => { props.online = online; effects.draw(); },
     serverSays: (state: unknown) => { fake.userState = state; fake.heard!(); }
   };
 }
@@ -177,7 +178,7 @@ beforeEach(() => {
   fake.answer = answered;
 });
 
-afterEach(() => { vi.unstubAllEnvs(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe('the shell asks for a certificate once nearby is on', () => {
   it('when get_user_state answers before the organization is pulled', async () => {
@@ -216,5 +217,48 @@ describe('the shell asks for a certificate once nearby is on', () => {
     expect(await (fake.store as MemoryStore).meta(`nearbyChain:${ME}`) ?? null).toBeNull();
     expect(fake.noted.length).toBeGreaterThan(0);
     expect(new Set(fake.noted)).toEqual(new Set(['nearby certificate: the Worker cannot sign certificates yet (503)']));
+  });
+
+  it('asks again when the phone is back online, after a call that failed', async () => {
+    fake.answer = async () => { throw new Error('no connection'); };
+    const s = await shell();
+    s.serverSays({ orgFeatures: { o1: ['nearby'] } });
+    await settled();
+    s.pulled();
+    s.online(false);
+    await vi.waitFor(() => expect(fake.noted.length).toBeGreaterThan(0));
+    await settled();
+    expect(s.phone.holdsCertificate(ME, 'o1')).toBe(false);
+    fake.answer = answered;
+    s.online(true);
+    await vi.waitFor(() => expect(s.phone.holdsCertificate(ME, 'o1')).toBe(true));
+  });
+
+  it('asks again by itself while online, and stops once it is answered; offline it waits', async () => {
+    fake.answer = async () => { throw new Error('no connection'); };
+    const s = await shell();
+    s.serverSays({ orgFeatures: { o1: ['nearby'] } });
+    await settled();
+    vi.useFakeTimers();
+    s.online(true);
+    s.pulled();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.calls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(fake.calls).toHaveLength(2);
+    // Offline: one check at the change, and no more until the phone is back.
+    s.online(false);
+    await vi.advanceTimersByTimeAsync(0);
+    const offline = fake.calls.length;
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(fake.calls).toHaveLength(offline);
+    s.online(true);
+    await vi.advanceTimersByTimeAsync(0);
+    fake.answer = answered;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(s.phone.holdsCertificate(ME, 'o1')).toBe(true);
+    const done = fake.calls.length;
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(fake.calls).toHaveLength(done);
   });
 });
