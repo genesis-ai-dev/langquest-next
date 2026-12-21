@@ -1,15 +1,15 @@
 // i18n-ignore-file: cryptography; no words shown to people.
 import { x25519 } from '@noble/curves/ed25519';
 import { hkdf } from '@noble/hashes/hkdf';
-import { scryptAsync } from '@noble/hashes/scrypt';
 import { sha256 } from '@noble/hashes/sha2';
 import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
+import { scryptSha256 } from './scryptModel';
 
 /**
  * A backup's cryptography on a phone (docs/backups.md): core's `BackupCrypto`, written here
  * because core and sync take a platform's crypto as an argument (decisions.md 104). X25519 is
- * `@noble/curves`, SHA-256, HKDF and scrypt `@noble/hashes`, ML-KEM-768 `@noble/post-quantum`,
- * as nearby sync's are (nearbyCryptoModel.ts). AES-GCM is passed in: a phone seals gigabytes of
+ * `@noble/curves`, SHA-256 and HKDF `@noble/hashes`, ML-KEM-768 `@noble/post-quantum`,
+ * as nearby sync's are (nearbyCryptoModel.ts), and scrypt scryptModel.ts. AES-GCM is passed in: a phone seals gigabytes of
  * audio, which JavaScript AES is far too slow for, so backupPhone.native.ts gives expo-crypto's
  * native one and the tests give noble's. Pure, with randomness passed in. Nothing here keeps,
  * logs or sends a key.
@@ -27,7 +27,11 @@ export interface BackupAes {
   open(key: Uint8Array, nonce: Uint8Array, sealed: Uint8Array, aad: Uint8Array): Promise<Uint8Array | null>;
 }
 
-export function backupCryptoOf(random: Random, aes: BackupAes) {
+/**
+ * `rest`: awaited every few moments of scrypt, which takes seconds, with how far it is (0 to 1). It
+ * must give JavaScript to other work, so the app draws and hears the folder picker meanwhile.
+ */
+export function backupCryptoOf(random: Random, aes: BackupAes, rest: (done: number) => Promise<void>) {
   return {
     randomBytes: random,
     sha256: (bytes: Uint8Array) => sha256(bytes),
@@ -44,9 +48,6 @@ export function backupCryptoOf(random: Random, aes: BackupAes) {
     mlkemDecapsulate: (cipherText: Uint8Array, seed: Uint8Array) => ml_kem768.decapsulate(cipherText, ml_kem768.keygen(seed).secretKey),
     aesGcmSeal: aes.seal,
     aesGcmOpen: aes.open,
-    // Yields only to promises (noble's nextTick), never to a timer, so JavaScript stays busy until it is done: the Backup
-    // sheet's moving bar runs on the native side, and a save starts it while the native folder picker is open (startSeal).
-    scrypt: (password: Uint8Array, salt: Uint8Array, o: { n: number; r: number; p: number; dkLen: number }) =>
-      scryptAsync(password, salt, { N: o.n, r: o.r, p: o.p, dkLen: o.dkLen, asyncTick: 20, maxmem: 128 * o.n * o.r * o.p + 1024 * 1024 })
+    scrypt: (password: Uint8Array, salt: Uint8Array, o: { n: number; r: number; p: number; dkLen: number }) => scryptSha256(password, salt, o, rest)
   };
 }

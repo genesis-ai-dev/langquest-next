@@ -92,3 +92,40 @@ describe('the privacy policy and the IP addresses our database keeps', () => {
     expect(text).toMatch(/IP addresses and emails kept to limit password resets and sign-ins: an hour/);
   });
 });
+
+/**
+ * The account deletion page (public/delete-account.html) is the page the app stores link for
+ * deleting an account, and many people read only it. Its list of what is deleted and kept said less
+ * than the policy's section 7 for weeks: it left out push tokens, blue-check and language requests,
+ * blocks, names on reports and feedback, and that a requested language stays in the public list
+ * (LAN-569). The two lists must say the same.
+ */
+
+const deletionPage = readFileSync(join(ROOT, 'apps/mobile/public/delete-account.html'), 'utf8');
+const plain = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+/** The items of the first list after a heading, as plain words. */
+function listAfter(html: string, heading: RegExp): string[] {
+  const after = html.split(heading)[1] ?? '';
+  const list = after.match(/<ul>([\s\S]*?)<\/ul>/)?.[1] ?? '';
+  return [...list.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => plain(m[1]!));
+}
+
+describe('the account deletion page and the privacy policy', () => {
+  const page = listAfter(deletionPage, /<h2>What Is Deleted and What Is Kept<\/h2>/);
+  const policySection = listAfter(policy, /<h2>7\. Deleting Your Account<\/h2>/);
+
+  it('lists what is deleted and kept as the policy does', () => {
+    expect(policySection.length).toBeGreaterThan(0);
+    expect(page).toEqual(policySection);
+  });
+
+  it('says a requested language stays in the public language list', () => {
+    expect(page.some((item) => item.startsWith('Kept in the public language list:'))).toBe(true);
+  });
+
+  it('says a backup file in a folder is not deleted with the account', () => {
+    const text = plain(deletionPage);
+    expect(text).toContain("Copies in our database provider's backups are deleted when those backups expire.");
+    expect(text).toMatch(/A backup file saved on a memory card, a USB stick or another folder is not deleted with your account/);
+  });
+});

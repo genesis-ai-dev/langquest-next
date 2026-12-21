@@ -63,3 +63,9 @@ at once" is now chosen. Caleb asked that Claude answer right away, and GitHub
 started the 5-minute schedule each 8 to 15 minutes. The app Worker holds a
 token that can only start runs (`OPS_RUN_GITHUB_TOKEN`):
 `docs/decisions/2026-11-24-a-message-to-claude-starts-its-run-at-once.md`.
+
+Amended (2026-12-21, Carl Sauder): a page and the Overview are
+asked about from one Ask Claude button in the top line, which opens a panel
+for the page in view, not from a box at the end of each page's summary. A
+line's card keeps its own box. The box and its sentence about what Claude
+reads were on every page and card, 26 times on one screen (`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`).

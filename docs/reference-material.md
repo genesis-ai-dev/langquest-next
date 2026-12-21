@@ -602,15 +602,21 @@ How the Worker reads FCBH (`apps/web/worker/bible.ts`):
 - **Offline** for a fileset is whether `/download/{fileset}/{book}/{chapter}`
   answers 200 for our key (403 when it does not), probed once with the first
   chapter of its testament (or with the chapter asked for, on the audio
-  route) and cached a day.
+  route). An allowance is cached a day; a refusal (401/403) an hour, and so
+  are a Bible's details that say a medium may not be kept and a streaming
+  link: Bible Brain has refused one machine every Bible for half an hour
+  (LAN-517), and a phone told `offline: false` deletes what it kept of the
+  fileset (LAN-558).
 - **Every call to FCBH has 20 seconds** (`DBP_LIMIT_MS`), its body
   included; a call that takes longer answers 502, like any other FCBH
   failure. The app's client holds each request to its own 2-minute limit
   (`limitedFetch`).
 - **Caching** uses the Workers Cache API under our own URLs, never the
   caller's token or the key: a day for languages, Bibles, text, timestamps,
-  copyright and the offline probe; up to three hours for an audio link
-  (FCBH signs them for about a day; `expiresAt` comes from the link).
+  copyright and the offline probe that allowed (an hour when it refused);
+  up to three hours for an audio link that may be kept, an hour for a
+  streaming one (FCBH signs them for about a day; `expiresAt` comes from the
+  link).
 - **Every answer is checked not to contain the key**, and an audio link must
   be an https `.mp3` or `.webm` file, or the route answers 404.
 - `abbreviation` is the Bible id without its three-letter language prefix

@@ -9060,15 +9060,24 @@
   "backup": {
     "title": "Copie de secours",
     "help": "Une copie du travail de ce téléphone qui n’est pas encore arrivé au serveur, protégée par votre mot de passe. Gardez-la sur une carte ou une clé USB, loin du téléphone.",
-    "intro": "Si ce téléphone est perdu ou pris avant que votre travail n’arrive au serveur, une copie de secours le fait revenir. Elle ne contient que ce que le serveur n’a pas encore, protégé par votre mot de passe. Gardez-la sur une carte mémoire ou une clé USB, à part du téléphone.",
+    "intro": "Une copie de secours fait revenir le travail qui n’est pas encore arrivé au serveur. Elle est protégée par votre mot de passe.",
     "save": "Faire une copie de secours",
+    "saveFor": "Pour un téléphone perdu, volé ou cassé. Faites-la sur une carte mémoire ou une clé USB, que vous gardez ensuite loin du téléphone.",
     "saveHelp": "Choisissez un dossier sur une carte mémoire ou une clé USB, et le téléphone y écrit un fichier de copie de secours.",
+    "where": "Ensuite, le téléphone demande où la mettre. Touchez les trois traits en haut, choisissez la carte mémoire ou la clé USB, puis créez-y un nouveau dossier.",
     "restore": "Restaurer une copie de secours",
     "restoreHelp": "Fait revenir le travail d’une copie de secours que vous avez faite, sur ce téléphone ou sur un nouveau. Pas besoin d’internet.",
-    "folder": "Mettre à jour la copie de secours automatiquement",
     "folderHand": "Garder une copie de secours à jour",
-    "folderSub": "Le téléphone la met à jour après chaque séance de travail",
     "folderSubHand": "Mettez-la à jour ici quand la clé USB est branchée. Pas besoin de mot de passe.",
+    "card": {
+      "label": "Garder une copie sur la carte mémoire de ce téléphone",
+      "sub": "La copie se met à jour toute seule chaque fois que vous ajoutez du travail. Elle va sur une petite carte mémoire que vous ajoutez vous-même au téléphone, à côté de la carte SIM sur beaucoup de téléphones. Ce n’est pas une carte ou une clé USB que l’on branche là où va le chargeur. La copie aide si le téléphone se casse ou est réinitialisé, mais pas si le téléphone est perdu ou pris.",
+      "onSub": "Elle se met à jour toute seule chaque fois que vous ajoutez du travail, tant que la carte est dans le téléphone.",
+      "goesSaved": "Si le téléphone est perdu ou pris, cette copie part avec lui. Dernière copie de secours que vous avez faite vous-même : {{ago}}.",
+      "goesNever": "Si le téléphone est perdu ou pris, cette copie part avec lui. Faites aussi une copie de secours, et gardez-la loin du téléphone.",
+      "where": "Ensuite, le téléphone demande où la mettre. Touchez les trois traits en haut, choisissez Carte SD, puis créez-y un nouveau dossier.",
+      "notCard": "Ce dossier n’est pas sur une carte mémoire. Touchez les trois traits en haut et choisissez Carte SD. Si elle n’y est pas, utilisez plutôt Faire une copie de secours."
+    },
     "update": "Mettre à jour la copie de secours",
     "updateHelp": "Choisissez le dossier de la copie de secours sur la clé USB. Seul ce qui est nouveau est écrit, et aucun mot de passe n’est demandé.",
     "doneHelp": "Ferme ceci et revient à Synchronisation et hors-ligne.",
@@ -9077,6 +9086,8 @@
       "saved": "Dernière copie : {{ago}}",
       "folder": "Dans un dossier · mise à jour : {{ago}}",
       "folderGone": "Le dossier de la copie de secours est absent ou plein",
+      "card": "Sur la carte mémoire · mise à jour : {{ago}}",
+      "cardGone": "La carte mémoire est retirée ou pleine",
       "nothing": "Le serveur a tout votre travail"
     },
     "now": {
@@ -9127,7 +9138,9 @@
       "doneLine": "Elle contient {{holds}}.",
       "parts_one": "C’est un seul fichier.",
       "parts_many": "Ce sont {{count, number}} fichiers. Gardez-les ensemble.",
-      "parts_other": "Ce sont {{count, number}} fichiers. Gardez-les ensemble."
+      "parts_other": "Ce sont {{count, number}} fichiers. Gardez-les ensemble.",
+      "apart": "Retirez la carte ou la clé USB et gardez-la loin du téléphone.",
+      "onPhone": "Cette copie de secours est sur le téléphone lui-même : s’il est perdu, elle l’est aussi. Faites-en une autre sur une carte mémoire ou une clé USB."
     },
     "restoring": {
       "pick": "Choisir la copie de secours",

@@ -14,6 +14,9 @@ import { ICONS, SHELL_HTML } from './pageShell';
 import { OVERVIEW_HTML } from './pageOverview';
 import { HOLD_LOGIC, HOLD_SCRIPT } from './pageHold';
 import { MINE_HTML } from './pageMine';
+import { ASK_HTML } from './pageAsk';
+import { SYSMAP_HTML } from './pageSysMap';
+import { PLAN_HTML } from './pagePlanLine';
 import { SESSION_LOGIC } from './pageSession';
 import { RLINE_HTML } from './pageReleaseLine';
 import { CSS_PARTS, SCRIPT_PARTS } from './pageParts';
@@ -43,12 +46,15 @@ ${SHELL_HTML}
   <form class="look" id="start-look" role="search"><label for="start-q" hidden>Look up</label>
     <input id="start-q" type="search" placeholder="Look up E-7K2Q01, an install id, an email or a name" required><button type="submit">Look up</button></form>
   <span class="tools"><button id="expand-all" type="button" hidden>Expand all</button><button id="collapse-all" type="button" hidden>Collapse all</button></span>
+  ${ASK_HTML}
   ${MINE_HTML}
+  ${PLAN_HTML}
   <button id="refresh" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS.refresh}</svg>Refresh <small id="checked"></small></button>
   <button id="signout" type="button" hidden>Sign out</button>
 </header>
 <main>
   <div id="out" role="status" aria-live="polite"></div>
+  <div id="claude-limit" role="status" hidden></div>
   <form id="signin" class="signin" hidden>
     <h2>Sign in</h2>
     <p class="muted">With your Global Viewer account. Only LangQuest Global Viewers, on a session verified with their authenticator, can see this page.</p>
@@ -70,8 +76,12 @@ ${START_HTML}
       <ul id="attention-list"></ul>
     </section>
     <section class="card wide" id="org" hidden></section>
-${RLINE_HTML}
+    <div id="fold" hidden></div>
+    <div id="mapv" hidden>
+      ${SYSMAP_HTML}
+    </div>
     <div id="sum"></div>
+${RLINE_HTML}
     <div class="grid" id="grid"></div>
   </div>
 </main>
@@ -117,10 +127,19 @@ const since = (iso) => iso ? 'since ' + day(iso) : 'span unknown';
 /** A queue's span: how long its oldest item has waited. */
 const oldest = (iso, none) => iso ? 'oldest ' + ago(iso) : (none || 'none waiting');
 const reviewSpan = (r) => r && r.count ? num(r.count) + ' reviews ' + since(r.since) : '';
+/**
+ * A table shows its first TABLE_ROWS rows; the rest wait behind one button, so a long list does not push the
+ * page's other parts off the screen. A table a person opened stays open over a refresh (by its headings).
+ */
+const TABLE_ROWS = 20;
+const tablesOpen = new Set();
 function table(cols, rows) {
   if (!rows.length) return '<p class="muted">Nothing here.</p>';
+  const sig = cols.map((c) => c.h).join('|');
+  const all = rows.length <= TABLE_ROWS + 5 || tablesOpen.has(sig);
   return '<div class="scroll"><table><thead><tr>' + cols.map((c) => '<th' + (c.n ? ' class="n"' : '') + '>' + esc(c.h) + '</th>').join('') + '</tr></thead><tbody>' +
-    rows.map((r) => '<tr>' + cols.map((c) => '<td' + (c.n ? ' class="n"' : '') + (c.h ? ' data-h="' + esc(c.h) + '"' : '') + '>' + c.v(r) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+    rows.map((r, i) => '<tr' + (!all && i >= TABLE_ROWS ? ' hidden' : '') + '>' + cols.map((c) => '<td' + (c.n ? ' class="n"' : '') + (c.h ? ' data-h="' + esc(c.h) + '"' : '') + '>' + c.v(r) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' +
+    (all ? '' : '<button type="button" class="morerows" data-more-rows="' + esc(sig) + '">Show all ' + num(rows.length) + ' rows</button>');
 }
 const short = (id) => id ? '<code title="' + esc(id) + '">' + esc(String(id).slice(0, 8)) + '</code>' : '–';
 
@@ -183,7 +202,7 @@ async function api(path) {
 }
 
 function showSignIn(message) {
-  $('board').hidden = true; $('refresh').hidden = true; $('signout').hidden = true; $('mfa').hidden = true; $('mine').hidden = true; $('mine-panel').hidden = true;
+  $('board').hidden = true; $('refresh').hidden = true; $('signout').hidden = true; $('mfa').hidden = true; $('mine').hidden = true; $('mine-panel').hidden = true; $('ask-top').hidden = true; $('ask-panel').hidden = true; $('plan').hidden = true;
   $('signin').hidden = false; say(message || '', message ? 'red' : '');
 }
 
@@ -310,10 +329,10 @@ function pill(g) {
   return ['ok', 'OK'];
 }
 
-/** A part as it reads inside its section: its sub-heading when the section has others, then its body, or why there is none. */
-function partHtml(g, id) {
+/** A part as it reads inside its section: its sub-heading when the section has others (not under its own tab: the tab names it), then its body, or why there is none. */
+function partHtml(g, id, tabbed) {
   const s = results[id];
-  const head = g.parts.length > 1 ? '<h3 class="part"><span data-help-key="section:' + id + '">' + esc(PART_TITLE[id] || id) + '</span></h3>' : '';
+  const head = g.parts.length > 1 && !tabbed ? '<h3 class="part"><span data-help-key="section:' + id + '">' + esc(PART_TITLE[id] || id) + '</span></h3>' : '';
   if (!s) return head + skel('lines');
   if (s.state === 'off') return head + '<p class="setup muted">Not connected. ' + esc(s.setup) + '</p>';
   // Each line is a card (pageCards.ts); the container's answer has no part of its own (show), so its lines read with the jobs'.
@@ -347,6 +366,15 @@ document.addEventListener('toggle', (e) => {
   if (!d.matches || !d.matches('details.numbers')) return;
   if (d.open) openNumbers.add(d.dataset.part); else openNumbers.delete(d.dataset.part);
 }, true);
+// The rest of a long table (table): one tap shows every row, and the table stays open over a refresh.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-more-rows]');
+  if (!b) return;
+  tablesOpen.add(b.dataset.moreRows);
+  const box = b.previousElementSibling;
+  if (box) for (const tr of box.querySelectorAll('tr[hidden]')) tr.hidden = false;
+  b.remove();
+});
 
 /** A part the database counts every 10 minutes (docs/decisions/2026-11-17-ops-phone-counts-every-10-minutes.md): when, and late past 25 minutes. */
 function counted(d) {
@@ -415,7 +443,11 @@ function show(id, s) {
   results[id] = withoutResolved(RAW[id]);
   s = results[id];
   if (id === 'videos' && s && s.state === 'ok') VIDEOS = s.data;
+  // The top line's Claude plan button says how much of the week is used (pagePlanLine.ts).
+  if (id === 'claudeplan') planNow(s);
   if (SENDS.size) pruneSends();
+  // The Claude plan at its limit: one line on every page, and the buttons Claude would lose are off (pageLimit.ts).
+  if (id === 'claudeplan') drawLimit();
   const g = groupOf(id);
   if (!g) return;
   const [cls, text] = pill(g);
@@ -435,10 +467,39 @@ function show(id, s) {
   renderStart();
 }
 
+/**
+ * A section with tabs (pageOps.ts GROUPS tabs) shows one part at a time on its own page: the part chosen
+ * here, its first until a tap. On All sections every part shows, as before.
+ */
+const partTab = {};
+const tabbed = (g) => Boolean(g.tabs) && view().name === 'group';
+const partShown = (g) => (g.parts.includes(partTab[g.id]) ? partTab[g.id] : g.parts[0]);
+function partTabs(g) {
+  const on = partShown(g);
+  return '<div class="ptabs" role="tablist" aria-label="Parts of this page">' + g.parts.map((p) => {
+    const n = ((results[p] && results[p].alerts) || []).length;
+    return '<button type="button" role="tab" aria-selected="' + (p === on) + '" data-ptab="' + esc(g.id + ':' + p) + '">' + esc(PART_TITLE[p] || p) + (n ? '<span class="cnt">' + num(n) + '</span>' : '') + '</button>';
+  }).join('') + '</div>';
+}
+/** Shows a section's part: a tap on its tab, or a link that needs what the part holds (pageBlocks.ts, pageCards.ts). */
+function showPart(id, part) {
+  const g = SECTIONS.find((s) => s.id === id);
+  if (!g || !g.tabs || partShown(g) === part) return;
+  partTab[id] = part;
+  drawBody(g);
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-ptab]');
+  if (!b) return;
+  const [id, part] = b.dataset.ptab.split(':');
+  showPart(id, part);
+});
+
 /** A section's card from its parts' answers, drawn over the old one in place. */
 function drawBody(g) {
   // The container's answer lives in the Jobs table, not as a part of its own.
-  if (redraw($('body-' + g.id), g.parts.filter((p) => p !== 'container').map((p) => partHtml(g, p)).join(''))) {
+  const html = tabbed(g) ? partTabs(g) + partHtml(g, partShown(g), true) : g.parts.filter((p) => p !== 'container').map((p) => partHtml(g, p)).join('');
+  if (redraw($('body-' + g.id), html)) {
     wirePictures();
     if (g.parts.includes('tutorials')) layoutTimelines();
     // The User issues page's timeline, and a card open over it (pageIssueLine.ts).
@@ -612,7 +673,6 @@ const stands = (id) => SLOW.includes(id) && !!results[id] && results[id].state !
 async function loadSmall() {
   const d = await api('/ops/api/start').catch(() => ({}));
   if (d.glance) glanceData = d.glance;
-  takeNavHist(d.navcounts);
   takeResolves(d.resolves);
   // Draws the Overview, with the pictures and the resolves too.
   takeQuestions(d.questions);
@@ -655,7 +715,7 @@ async function start() {
   // server checks the sign-in. Every call checks it again, so the reads start now too: a refused
   // sign-in hides the page and asks for it (api), and nothing waits for one answer before the rest.
   $('signin').hidden = true; $('mfa').hidden = true; say('');
-  $('board').hidden = false; $('refresh').hidden = false; $('signout').hidden = false; $('mine').hidden = false; $('expand-all').hidden = false; $('collapse-all').hidden = false;
+  $('board').hidden = false; $('refresh').hidden = false; $('signout').hidden = false; $('mine').hidden = false; $('ask-top').hidden = false; $('plan').hidden = false; $('expand-all').hidden = false; $('collapse-all').hidden = false;
   if (!$('grid').children.length) layout();
   route();
   const me = api('/ops/api/me').catch(() => null);
