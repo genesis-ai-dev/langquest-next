@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { OrgSnapshot } from './orgSnapshot';
 import type { JobRunner } from './jobs';
+import type { ForwardMailRpc } from './forwardReports';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -18,6 +19,12 @@ export interface Env {
    * issues hands to Claude (userIssues.ts). Production only, as OPS.
    */
   OPS_LINES?: { lines(): Promise<{ key: string; level: string; text: string; title: string; part: string; link?: string }[]>; named?(): Promise<string[]>; present?(): Promise<{ lines: string[]; parts: string[] }>; shown?(): Promise<{ id: string; level: string; text: string }[]>; counts?(): Promise<Record<string, number> | null> };
+  /**
+   * The invite email Worker's ForwardMail entrypoint (apps/invite-email/src/forward.ts): it sends the copies of
+   * reports and contact emails to the dashboard's list (forwardReports.ts). Production only: without it nothing
+   * is copied.
+   */
+  MAIL?: ForwardMailRpc;
   /** Recordings and guide media (blobs.ts, decisions.md 69). */
   BLOBS: R2Bucket;
   /**

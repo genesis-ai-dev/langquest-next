@@ -541,6 +541,7 @@ last 7 days into **kinds**, named by the records' code-like tags:
 | `job` | `job:projection:failing` | a server job failing three times running, or stopped |
 | `worker` | `worker:blobs_get:5xx` | a Worker route answering 5xx at least 5 times in a day |
 | `feedback` | `feedback:<id>` | a problem sent from help mode (bugs, not ideas) |
+| `email` | `email:<id>` | an email to contact@langquest.org, without who sent it (`docs/decisions/2026-12-21-staff-mark-reports-and-emails-and-the-watch-reads-emails.md`) |
 | `ops` | `ops:r2-missing`, `ops:workflow-failed:guardrails` | a line of the ops dashboard the records do not hold, passed in by the app Worker (`OpsLines`, `docs/decisions/2026-11-17-each-ops-line-has-a-linear-issue.md`) |
 
 `nearby` records are not a family: they are for reading a field report, and

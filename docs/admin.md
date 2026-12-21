@@ -109,8 +109,10 @@ first nightly size), `oldest 2 days ago` for a queue, `now` for a state,
 The page has these sections, each about one subject (`apps/admin/src/pageOps.ts`
 `GROUPS`): Look up, User reports, User issues, Research, Work safety, Phones and browsers, Releases,
 Server jobs, Database, Web traffic, Storage and cost, People and
-organizations, Uploads, Verse timings, Support, Keys and access, App stores, Nightly tests, Roadmap and Tutorial
-videos. A section
+organizations, Uploads, Verse timings, Support, Keys and access, Nightly tests, Roadmap and Tutorial
+videos. What the stores say (Google Play, App Store) is part of Releases, and every
+message people sent is part of User reports, not a second list under Support
+(`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`). A section
 gathers the parts below (one source's answer each) under sub-headings, and
 each figure is shown in one place only: the database's size with Capacity,
 deploy times in Releases' timeline, the live commit in The web app and automatic jobs,
@@ -254,8 +256,10 @@ never a profile id.
 
 ## The line of merges
 
-The Releases page opens with every change merged into `main` in the last 30
-days, on a line to scale (docs/decisions/2026-11-26-release-timeline-on-the-releases-page.md).
+Under its summary (where each build is, the web app, who has the newest
+update, what the stores say), the Releases page shows every change merged
+into `main` in the last 30 days, on a line to scale
+(docs/decisions/2026-11-26-release-timeline-on-the-releases-page.md).
 
 - **A card for each merge**: its areas by the paths of its files (App,
   UI/UX, Dashboard, Backend, Videos, Agents and jobs, Tests, Docs, each with
@@ -310,9 +314,14 @@ answers on a Linear issue, 30 days, newest first.
 
 ## Ask Claude on every card and page
 
-Each line's card with no Linear issue, each page (at the end of its summary)
-and the Overview have a box, "Ask Claude" (`apps/admin/src/pageAsk.ts`,
-`docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md`). A card
+Each line's card with no Linear issue has a box, "Ask Claude"
+(`apps/admin/src/pageAsk.ts`,
+`docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md`). A page
+and the Overview are asked from one button in the top line, Ask Claude, which
+opens a small panel for the page in view (`ASK_HTML`, `askTopCard`,
+`drawAskTop`; the Map and Systems ask as the Overview does); the button shows
+how many of the page's questions wait for an answer. What Claude reads is
+said once, under the pointer on the Ask Claude button. A card
 with one Linear issue keeps its box to tell Claude what to do. The question
 goes as `card-question` with the card's key (`line:<key>[:<subject>]` or
 `page:<section>`), its title and its words as the page shows them, without
@@ -336,7 +345,7 @@ Deploying, Verifying and Outage stay with `linear-sync.mjs`.
 
 ## Resolved: a line hidden until its problem comes back
 
-Each Overview row and each line's card has a Resolved button
+Each Overview row and each line's card has a Mark resolved button
 (`apps/admin/src/pageResolve.ts`,
 `docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md`).
 A row's button resolves every line in the row; a card's button resolves its
@@ -748,42 +757,76 @@ with 40,000 installs and 3 years of totals.
 
 ## The Overview, the menu, a section's charts and the records behind a bar
 
-The page has a menu on the left (`apps/admin/src/pageShell.ts`,
-`docs/decisions/2026-11-18-ops-dashboard-menu-and-overview.md`): Overview,
-then one line for each section in three groups, then All sections. A line
-shows how many lines its page lists (Needs you, On its way and Watching; the
-User reports line counts its open problems), a small line of that count over
-the 7 days before today and now, and a dot for its most urgent level. The
-watch for user issues keeps each page's count every 15 minutes as the day's
-value (`ops.nav_counts`, `ops_nav_counts_seen`, counted by
-`apps/admin/src/navCounts.ts` without resolved lines, as the page does);
-`GET /ops/api/navcounts` (`diag.ops_nav_counts`) gives the last 8 days. The page opens on the Overview (`apps/admin/src/pageOverview.ts`;
-what it decides is `startPlan` in `pageStart.ts`, `docs/ops-dashboard-plan.md`
-5.0): one row for each part's alerts that need a person, one for each part's
-alerts to watch, a row for each open issue the watch filed (saying only what
-is verified: Claude works on it now only while a run works on an admin's
-instruction on it), rows for what waits on a store,
-eight numbers, a map of every part where a problem can happen
-(`apps/admin/src/pageSysMap.ts`,
-`docs/decisions/2026-11-24-overview-map-of-where-problems-happen.md`: one box
-for each part, left to right as the work flows, each with its state and its
-open lines; zoom, drag, a search and two walk-throughs), two charts of errors
-over 14 days, and the newest merged pull requests. `GET /ops/api/glance`
-(`diag.ops_glance`) gives a row or a number its 14-day picture: one number
+The page has a short menu on the left (`apps/admin/src/pageShell.ts` `NAV`,
+`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`): Overview;
+The product (Releases, Phones and browsers, People and organizations,
+Uploads, Work safety, Roadmap); Care (User reports, User issues, Research,
+Support, Tutorial videos, Nightly tests); one line Systems; and Map.
+Systems (`#systems`, `drawFold` in `pageSummary.ts`) is a page with one row
+for each page behind the scenes (Server jobs, Database, Web traffic, Storage
+and cost, Keys and access, Verse timings): its dot, its sentence and how many
+of its rows wait on a person. The menu shows those pages' own lines under
+Systems only while one of them, or Systems, is open. `#all` still shows every
+section on one page; no menu line leads there.
+
+A menu line's number is the rows of its page that wait on a person, and its
+dot is the page's most urgent level (`navNow`, `navState`). One rule gives the
+number everywhere (`pageActs` in `pageSummary.ts`): a line is one row,
+whatever number its words name; the rows counted are those in Needs you and
+You decide. A page whose work is a list of its own (User issues, Research,
+Tutorial videos) counts what its list holds under "waits on you" (`PAGE_YOU`)
+in place of the lines that only count that list (`ownListLine`); User reports
+adds its open problems a person sent (`PAGE_NEED`). The menu, the page's
+sentence, the Systems rows and the Overview all read `pageActs`, so they show
+the same number. A part the dashboard could not read turns the dot amber and
+adds nothing to the number: it is nothing for the reader to do. The menu
+draws no line of the last 7 days. The watch for user issues still keeps each
+page's count of lines every 15 minutes (`ops.nav_counts`,
+`apps/admin/src/navCounts.ts`) as a record; the page does not read it.
+
+The page opens on the Overview (`apps/admin/src/pageOverview.ts`
+`overviewPlan`, `drawStart`), which says only what to act on, top to bottom:
+the sentence; four numbers of today; one grey row for the parts the
+dashboard itself could not read, each reason said once, with Read again
+(`unreadSaid`); Needs you; You decide beside On its way; Watching as chips;
+and Resolved. A page whose work is a list is one row of You decide ("User
+issues: 12 wait on you", with what waits in a few words: `issuesYou`,
+`issuesYouSaid`), not a row for each item. An issue whose run ended before it
+wrote a verdict is not a choice: the row counts those apart and has one
+button that sends each back to Claude (`user-issue-note`). Each list shows
+its first 4 rows and a Show all button. The map of every part where a problem
+can happen (`apps/admin/src/pageSysMap.ts`,
+`docs/decisions/2026-11-24-overview-map-of-where-problems-happen.md`) is its
+own page, Map (`#map`). The errors over 14 days are on Phones and browsers,
+and the merges on Releases, where they already were. `GET /ops/api/glance`
+(`diag.ops_glance`) gives a row its 14-day picture: one number
 for each section (`GLANCE` in `sources/history.ts`). `#g/<section>` shows one
 section: its summary, then the section's card as All the details
 (`apps/admin/src/pageSummary.ts`,
 `docs/decisions/2026-11-21-ops-dashboard-summary-and-details.md`). The
-summary is one sentence under the title (`verdictOf`), up to four tiles
-(`PAGE_TILES`), the cards of its lines that need a person, a row for each
-line on its way or to watch (a tap opens its card), each number of the last
-14 days as a row against its usual range (`usualOf`, `healthOf`: the last
-full day against the days before it), and the numbers at zero as chips. A
+summary is one sentence under the title (`pageVerdict`, `verdictOf`), up to
+four tiles (`PAGE_TILES`), a grey row for each part that could not be read
+(with Try again), its lines that need a person, its choices, the page's own
+blocks, its lines on their way and to watch, and the numbers of the last 14
+days. Each line is a card folded to its line (`lineList`, `lineCard`,
+`foldCard`): its title, where it was found, where it stands and who acts
+next; a tap opens the card under it. Only a number out
+of its usual range is a row; those in their usual range fold into one line,
+and so do those at zero. A day is read against days of its own kind, weekend
+days against weekend days (`usualFor`, `healthOf`: the last full day against
+the days before it), so the day after a weekend does not show every number
+as low. Where a page has number rows from more than one part (Phones and
+browsers), each part's name is a small heading above its rows (`healthRows`,
+`byPart`), not a label under each row. The steps (Found, In Linear, Fix
+written, Merged, Gone) are on a line's card. A
 tap on a tile, row or chip opens All the details at that number's chart. All
 the details is each part's lines, picture and tables, then a chart for each
 number over the range; it opens closed on a page with a summary, except on
 User reports, User issues, Research, Support, Tutorial videos and Nightly tests, and keeps
-each page's choice (`lq-ops-details` in the browser). `#all` shows every
+each page's choice (`lq-ops-details` in the browser). User reports and
+Tutorial videos show one part at a time behind a tab for each (`GROUPS`
+`tabs`, `partTabs` in `page.ts`), and a table of more than 25 rows shows its
+first 20 and a button for the rest (`table`, `TABLE_ROWS`). `#all` shows every
 section on one page, each line's card in its part.
 
 Some pages add blocks of their own to the summary (`apps/admin/src/pageBlocks.ts`
@@ -791,10 +834,10 @@ Some pages add blocks of their own to the summary (`apps/admin/src/pageBlocks.ts
 what its parts already answered. Releases: where each store build is, as a
 track of stages with each build as a chip that opens its card; the web app
 against the newest merge (`codeView`); who has the newest update, a meter for
-each store build on the production channel; the automatic jobs on GitHub.
-App stores: Android crashes and freezes as meters against Google's line
-(`CRASH_LINE`, `ANR_LINE`), the App Store's newest versions in words, and the
-reviews. People and organizations: the totals and who waits to join. Phones
+each store build on the production channel; and what the stores say
+(`storeBlocks`): Android crashes and freezes as meters against Google's line
+(`CRASH_LINE`, `ANR_LINE`), TestFlight's crashes and the reviews. The line of
+every merge sits under this summary. People and organizations: the totals and who waits to join. Phones
 and browsers: what people used in the last 7 days, by platform. Work safety:
 nearby sync over the last 7 days in plain facts (`nearbyView`), only where an
 organization has it on or a phone used it.
@@ -805,7 +848,8 @@ box for each tab of the list with its count (`tabStrip`); a tap opens the
 list at that tab. Tutorial videos also shows each app language as a chip
 (paused, in order, or how many videos need a person). Support: what waits on
 staff (`supportWaits`: open content reports and whether the oldest is past
-the 24-hour promise, feedback, blue checks to decide). Nightly tests: each
+the 24-hour promise, blue checks to decide; what people sent is on User
+reports, where done messages fold to one line). Nightly tests: each
 nightly as a meter of the suites that passed, and a nightly that did not run
 in 36 hours (`nightlyView`, `STALE_H`). Their sentence says only what the
 parts read; what waits on a person is said once, by the page's lines.
@@ -824,8 +868,8 @@ recordings. Keys and access: what expires next, a bar of a year each
 (`expiryRows`, red from `PROBLEM_DAYS`, amber from `WARN_DAYS`). pg_cron is
 called Database timers on the page.
 
-The Overview's sentence under its title counts its lines by who acts
-(`lineBucket`): Needs you (Act now, Fix soon), This week, you decide (a
+The Overview's sentence under its title counts its rows by who acts
+(`lineBucket`): Needs you (Act now, Fix soon), You decide (a
 choice at Watch: `person` kinds in `alertKinds.ts`, and the watch's issues
 where Claude stopped, gave no answer, or wrote a draft fix that waits to be
 read), On its way (only what moves without a person, in time order: what
@@ -835,16 +879,17 @@ issue In Progress in Linear, store reviews; each row's colour is who acts
 next) and Watching
 (`docs/decisions/2026-11-21-on-its-way-says-what-happens-next.md`). It leads with four numbers of today (people active, phones and
 browsers, errors, crashes: each part's own last 24 hours) against the usual
-range of the days before; its eight earlier numbers are behind More
-numbers.
+range of the days before of the same kind (`usualFor`). Every other number
+is on its own page.
 
 **How much of the Frontier Claude plan is used** (part `claudeplan`,
 `apps/admin/src/sources/claudePlan.ts`,
 `docs/decisions/2026-11-21-the-overview-shows-the-frontier-claude-plan.md`).
-Under the rows, a small card shows two bars: the share of this week's
-Frontier Claude plan used, and the share of the week gone, with when the week
-starts again. Used more than 10 points ahead of the week turns the bar amber
-and says when the plan runs out at that speed; 90% used turns it red. It
+Keys and access shows the share of this week's Frontier Claude plan used,
+the share of the week gone, and when the week starts again (`planOf`). The
+Overview says it only when it matters: used more than 10 points ahead of the
+week is a chip under Watching that says when the plan runs out at that
+speed; 90% used is a row under Needs you (`planRow`). It
 raises no line, so the watch files nothing for it. The reading comes from
 `.github/workflows/claude-plan.yml`, every hour at :07:
 `scripts/claude-plan.mjs` asks Claude Code one tiny question (Haiku, no
@@ -853,8 +898,28 @@ numbers from Claude Code's `rate_limit_event`, and leaves them as an
 annotation titled "Claude plan" on the run. The Worker reads the latest
 run's annotation with its GitHub token and holds no Claude token. A reading
 over 3 hours old says it is late; a reading from before the week started
-again, or none, shows no number and says why. The same numbers are under
-Keys and access.
+again, or none, shows no number and says why.
+
+**When the plan is used up** (`apps/admin/src/pageLimit.ts`,
+`docs/decisions/2026-12-21-the-dashboard-says-when-claudes-plan-is-used-up.md`).
+While a window of the plan is full, Claude Code refuses the hourly question
+and names the window and when it starts again; `readingOf` reads that as the
+window 100% used, and the reading's `status` is `rejected`. Every page then
+shows one line under the top bar (`claudeLimit`, `limitSaid`): the plan is
+used up, when it starts again, and that everything sent to Claude is kept.
+Every button stays on. What an admin sends (a question, an instruction or a
+choice on a user issue, "merge it", an instruction on a video, its Try
+again, Fix it, an accepted suggestion) waits in the database, because each
+workflow that runs Claude asks the plan first and takes nothing while it is
+full (`node scripts/claude-plan.mjs gate`,
+`docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md`); the
+first run after the plan starts again takes it. The answer to a tap says so:
+"Sent and kept. Claude's plan is used up: Claude starts on it after the plan
+starts again", with the time (`actionSaid`, `keptUntil`). The line shows only
+on a reading under 3 hours old, and it is the agent team's plan: the watch's
+own token has its own plan, which only its workflow asks. When a run gives
+no reading, its log says what kinds of lines Claude Code printed
+(`shapeOf`).
 
 **What each PR and LAN number is about** (`apps/admin/src/pageRefs.ts`,
 `docs/decisions/2026-11-21-pr-and-issue-numbers-say-what-they-are-about.md`).
@@ -1008,7 +1073,13 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   was first seen and the step in words), the product area (`issueSource`) and
   who acts next, so about 20 issues fit on a screen. The line is one button that opens the card
   under it and folds it again; an opened card stays open through each redraw
-  while the page is open, and a link to a card (`focusCard`) opens it. Opened,
+  while the page is open, and a link to a card (`focusCard`) opens it. Every
+  other list of cards on the dashboard folds the same way and starts folded:
+  a page's lines, User reports, each message as it came in, Research, and the
+  Tutorial videos lists (a list with no Linear numbers leaves that column
+  out). The emails to the contact address each start closed to their
+  subject. A card that is shown alone (under a video's square, in a timeline's
+  window) is whole. Opened,
   the card is short
   (`docs/decisions/2026-11-21-short-user-issue-cards.md`): under the title,
   the people, when, and the step in words; then three lines, Wrong
