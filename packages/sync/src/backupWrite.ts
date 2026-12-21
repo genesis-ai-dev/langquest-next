@@ -211,13 +211,16 @@ export async function updateBackupFolder(seal: BackupSeal, planned: readonly Pla
   const before = await folder.list();
   const held = before.has(FOLDER_HEADER) ? readBackupHead(await folder.read(FOLDER_HEADER, 0, before.get(FOLDER_HEADER) ?? 0)) : null;
   if (held && 'header' in held && held.header.id !== seal.header.id) throw new BackupFolderHeld(held.header.id);
+  if (held && 'error' in held && held.error === 'newer') throw new BackupFolderHeld('newer');
   const head = backupHeadBytes({ ...seal.header, part: 1 });
-  // A header rewrapped for a new password is the same size as the old one, so the caller says so.
-  if (o.newHeader === true || before.get(FOLDER_HEADER) !== head.length) {
+  const writeHeader = async () => {
     const out = await folder.create(FOLDER_HEADER);
     await out.write(head);
     await out.close();
-  }
+  };
+  // First in a new folder, so a card pulled out early leaves a folder that says whose it is.
+  const whole = held !== null && 'header' in held;
+  if (!whole) await writeHeader();
   const fresh = planned.filter((p) => before.get(folderPieceName(p.entry.id)) !== p.entry.sealed);
   const total = fresh.reduce((n, p) => n + p.entry.size, 0);
   let done = 0;
@@ -229,6 +232,9 @@ export async function updateBackupFolder(seal: BackupSeal, planned: readonly Pla
     });
     await out.close();
   }
+  // A header that changed (a new password, or the person's organizations) goes in just before the index that matches it:
+  // the index already there opens only with the old one. Rewrapped for a new password it is the same size, so the caller says so.
+  if (whole && (o.newHeader === true || before.get(FOLDER_HEADER) !== head.length)) await writeHeader();
   const seqs = [...before.keys()].map((name) => INDEX_FILE.exec(name)?.[1]).filter((s): s is string => s !== undefined).map(Number);
   const seq = Math.max(0, ...seqs) + 1;
   const index: BackupIndex = { v: 1, id: seal.header.id, orgIds: seal.header.orgIds, part: 1, last: true, savedBy: seal.savedBy, savedAt: seal.savedAt, seq, pieces: planned.map((p) => p.entry) };

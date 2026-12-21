@@ -129,6 +129,29 @@ describe.each(STORES)('backups on the %s store', (_name, make) => {
     for (const p of pieces) expect(parseBackupEvents(JSON.parse(JSON.stringify(p)))).toEqual(p);
   });
 
+  it('holds the recordings still to upload in every language, though their changes went up', async () => {
+    const store = make();
+    const [open, closed, sent, gone, other] = ['1', '2', '3', '4', '5'].map((n) => n.repeat(64)) as [string, string, string, string, string];
+    await store.setMeta('files-waiting:org1/luke', '1');
+    await store.setMeta('files-unsent:org1/luke', JSON.stringify([[open, 'm4a'], [gone, 'm4a'], ['../x', 'm4a']]));
+    await store.setMeta('files-unsent:org2/luke', JSON.stringify([[other, 'm4a']]));
+    // Last open in a build that kept only the count: its log says which.
+    await store.setMeta('files-waiting:org1/mark', '1');
+    const at = (n: number, type: string, payload: unknown) => ({
+      status: 'confirmed' as const,
+      event: { id: `m${n}`, type, orgId: ORG, streamId: 'mark', actorId: 'me', deviceId: 'd', hlc: `00000000000000${n}:000000:d`, serverSeq: n, payload } as never
+    });
+    await store.putMany([
+      at(1, 'v1.RecordingAdded', { recordingId: 'r1', unitId: 'u', kind: 'target', cards: [{ hash: closed, durationMs: 1, format: 'wav' }, { hash: sent, durationMs: 1, format: 'wav' }] }),
+      at(2, 'v1.BlobStored', { hash: sent, size: 1 })
+    ]);
+    const { files } = await backupContentsOf(store, new Set([ORG]), new Set([open, closed, sent, other]));
+    expect(files).toEqual([
+      { hash: open, format: 'm4a', orgId: ORG, streamId: 'luke' },
+      { hash: closed, format: 'wav', orgId: ORG, streamId: 'mark' }
+    ]);
+  });
+
   it('restores onto a new phone: my rows to push, Sam\'s as nearby rows with their batch, refused rows still refused, and the same fold', async () => {
     const old = await oldPhone();
     const { pieces, files } = await backupContentsOf(old.store, new Set([ORG]));

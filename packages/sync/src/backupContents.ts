@@ -1,18 +1,22 @@
 import { isHash, type AnyEvent } from '@langquest-next/core';
 import { BACKUP_EVENTS_PIECE_MAX, type BackupEvents, type BackupRow } from '@langquest-next/core/backup';
 import { filesNamedBy, parseBatchManifest, utf8Encode } from '@langquest-next/core/nearby';
+import { AUDIO, FILE, type AudioRow } from './keptLanguage';
+import { FILES_WAITING } from './languageSession';
 import type { EventStore, LocalEvent, NearbyBatchRow } from './types';
+import { readUnsentFiles, UNSENT_FILES } from './unsentFiles';
 
 /**
  * What a backup holds (docs/backups.md): only what the server lacks. Every pending, nearby or
- * rejected row of the organizations the person saving it belongs to, whoever wrote it, and
- * the files they name. A signed batch goes with its rows, exactly as Share nearby sends it, so
+ * rejected row of the organizations the person saving it belongs to, whoever wrote it, the
+ * files they name, and the recordings still to upload whose changes went up already
+ * (`unsentFilesHere`). A signed batch goes with its rows, exactly as Share nearby sends it, so
  * the relay can deliver each row as its author's (decision 236); the rest go unsigned. A row a
  * claim brought is the server's already, and stays out.
  */
 export interface BackupContents {
   pieces: BackupEvents[];
-  /** Files the pieces' rows name, by hash, with their stream: the app keeps only those on the phone. */
+  /** Files the pieces' rows name, and those still to upload, by hash, with their stream: the app keeps only those on the phone. */
   files: BackupNamedFile[];
 }
 
@@ -22,6 +26,58 @@ export interface BackupNamedFile {
   format?: string;
   orgId: string;
   streamId: string;
+}
+
+/** `org/language` of a meta key's tail; an organization's id has no slash. */
+function streamOf(tail: string): { orgId: string; streamId: string } | null {
+  const cut = tail.indexOf('/');
+  return cut > 0 && cut < tail.length - 1 ? { orgId: tail.slice(0, cut), streamId: tail.slice(cut + 1) } : null;
+}
+
+/**
+ * The recordings on this phone still to upload, in every language of these organizations, open or
+ * not. A change goes up before its recording does, so a recording can be the server's to miss with
+ * no unsent row naming it: a backup made from the rows alone left it out, and a kept folder's next
+ * update removed it. Each language's session keeps the list (unsentFiles.ts); for one last open in
+ * a build that kept only the count, it is worked out from the phone's tables. `have`: the files on
+ * this phone.
+ */
+export async function unsentFilesHere(store: EventStore, orgIds: ReadonlySet<string>, have: ReadonlySet<string>): Promise<BackupNamedFile[]> {
+  const out: BackupNamedFile[] = [];
+  const lists = await store.metaUnder(UNSENT_FILES);
+  for (const [tail, text] of lists) {
+    const at = streamOf(tail);
+    if (!at || !orgIds.has(at.orgId)) continue;
+    for (const f of readUnsentFiles(text) ?? []) if (have.has(f.hash)) out.push({ ...f, ...at });
+  }
+  for (const [tail, count] of await store.metaUnder(FILES_WAITING)) {
+    const at = streamOf(tail);
+    if (lists.has(tail) || !at || !orgIds.has(at.orgId) || !(Number(count) > 0)) continue;
+    out.push(...(await unlistedFilesOf(store, at, have)));
+  }
+  return out;
+}
+
+/** What the last checkpoint and the log since say of a closed language's recordings: named, here, and not said to be stored. */
+async function unlistedFilesOf(store: EventStore, at: { orgId: string; streamId: string }, have: ReadonlySet<string>): Promise<BackupNamedFile[]> {
+  const named = new Map<string, BackupNamedFile>();
+  const stored = new Set<string>();
+  for (const r of await store.keptById(at.orgId, at.streamId, AUDIO, [...have])) {
+    const { f } = JSON.parse(r.json) as AudioRow;
+    named.set(r.id, { hash: r.id, ...(f ? { format: f } : {}), ...at });
+  }
+  for (const r of await store.keptById(at.orgId, at.streamId, FILE, [...have])) if ((JSON.parse(r.json) as { stored?: boolean }).stored) stored.add(r.id);
+  for (let after = 0; ;) {
+    const page = await store.confirmedAfter(at.orgId, at.streamId, after, PAGE);
+    for (const { event } of page) {
+      for (const f of filesNamedBy(event)) if (have.has(f.hash) && !named.has(f.hash)) named.set(f.hash, { hash: f.hash, ...(f.format ? { format: f.format } : {}), ...at });
+      if (event.type === 'v1.BlobStored') stored.add((event.payload as { hash: string }).hash);
+      if (event.type === 'v1.BlobInvalidated') stored.delete((event.payload as { hash: string }).hash);
+    }
+    if (page.length < PAGE) break;
+    after = page[page.length - 1]!.event.serverSeq ?? after;
+  }
+  return [...named.values()].filter((f) => isHash(f.hash) && !stored.has(f.hash));
 }
 
 /** Unsigned rows go in pieces of at most this many. */
@@ -84,7 +140,8 @@ function unsignedPieces(orgId: string, streamId: string, rows: readonly BackupRo
   return out;
 }
 
-export async function backupContentsOf(store: EventStore, orgIds: ReadonlySet<string>): Promise<BackupContents> {
+/** `have`: the files on this phone, for the recordings whose changes went up already. */
+export async function backupContentsOf(store: EventStore, orgIds: ReadonlySet<string>, have: ReadonlySet<string> = new Set()): Promise<BackupContents> {
   const pieces: BackupEvents[] = [];
   const files = new Map<string, BackupNamedFile>();
   const name = (e: AnyEvent) => {
@@ -114,5 +171,6 @@ export async function backupContentsOf(store: EventStore, orgIds: ReadonlySet<st
     pieces.push(...unsignedPieces(orgId, streamId, rows.filter((l) => !signed.has(l.event.id)).sort((a, b) => (a.event.hlc < b.event.hlc ? -1 : 1)).map(rowOf)));
     for (const l of rows) name(l.event);
   }
+  for (const f of await unsentFilesHere(store, orgIds, have)) if (!files.has(f.hash)) files.set(f.hash, f);
   return { pieces, files: [...files.values()] };
 }

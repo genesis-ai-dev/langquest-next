@@ -8,6 +8,7 @@ import { RECORD_KINDS } from './keptLanguage';
 import { LanguageFiles } from './languageFiles';
 import type { NearbyFetchFile, NearbyFilesMaker, NearbyFilesPart } from './nearbyFiles';
 import { noteSent, readSentLog, sameUploads, uploadsByPassage, type PassageUploads, type SentEntry } from './sentLog';
+import { unsentFilesKey, unsentFilesText } from './unsentFiles';
 import { NO_WORK, sameWork, waitingWork, workWaitingKey, type WaitingWork } from './waitingWork';
 import { diagCodeOf, SyncClient, type SyncClientOptions, type SyncResult } from './syncClient';
 import { PLATFORM_TIMERS, schedulerTimers, workerTimers, type SessionTimers } from './sessionTimers';
@@ -224,7 +225,8 @@ export async function keepOfflineUnopened(store: Pick<EventStore, 'meta' | 'setM
 const keepRecordingsKey = (orgId: string, languageId: string) => `keep-recordings:${orgId}/${languageId}`;
 const sentKey = (orgId: string, languageId: string) => `sent:${orgId}/${languageId}`;
 /** Recordings of a language still to upload, as its session last counted them: what other languages' screens say is waiting there. */
-export const filesWaitingKey = (orgId: string, languageId: string) => `files-waiting:${orgId}/${languageId}`;
+export const FILES_WAITING = 'files-waiting:';
+export const filesWaitingKey = (orgId: string, languageId: string) => `${FILES_WAITING}${orgId}/${languageId}`;
 /** How long what went up gathers before the log is written to the store. */
 const SENT_SAVE_MS = 1000;
 /** How long after a passage's last file it is said to have stopped moving. */
@@ -983,8 +985,15 @@ export class LanguageSession {
       this.filesWaitingSaved = files;
       void this.o.store.setMeta(filesWaitingKey(this.o.orgId, this.o.languageId), String(files)).catch(() => {});
     }
+    // Which they are too, so a backup holds them with this language closed (unsentFiles.ts).
+    const unsent = unsentFilesText(this.lastUnsent.filter((r) => !this.sentFiles.has(r.hash)));
+    if (unsent !== this.unsentFilesSaved) {
+      this.unsentFilesSaved = unsent;
+      void this.o.store.setMeta(unsentFilesKey(this.o.orgId, this.o.languageId), unsent).catch(() => {});
+    }
   }
   private filesWaitingSaved = -1;
+  private unsentFilesSaved = '';
 
   /** The server accepted these events of this device's: noted by passage, as far as memory says which. */
   private changesSent(events: readonly AnyEvent[]): void {

@@ -177,12 +177,15 @@ describe('LanguageSession: one language kept and moved (decisions.md 104)', () =
     await until(() => session.status.uploading.has('Luke 1'));
     expect(session.status.uploads.get('Luke 1')).toEqual({ waiting: 1, of: 1 });
     expect(await store.meta('files-waiting:org1/luke')).toBe('1');
+    // Which one it is too, for a backup made with this language closed (unsentFiles.ts).
+    expect(await store.meta('files-unsent:org1/luke')).toBe('[["h1","m4a"]]');
     release();
     await until(() => session.status.uploading.size === 0);
     await until(() => session.status.uploads.size === 0);
     await until(() => session.status.sent.some((e) => e.unitId === 'Luke 1' && e.files === 1));
     let saved: string | null = null;
     await until(() => { void store.meta('files-waiting:org1/luke').then((v) => { saved = v ?? null; }); return saved === '0'; });
+    await until(() => { void store.meta('files-unsent:org1/luke').then((v) => { saved = v ?? null; }); return saved === '[]'; });
     session.close();
   });
 
