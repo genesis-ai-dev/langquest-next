@@ -8,7 +8,7 @@
  * pictures, the second Claude, the pull request), the stage that runs with the step it is
  * at and a clock that counts, and a link to the run on GitHub. The page reads
  * the run's stages each 10 seconds while a card on the page waits for Claude
- * (/ops/api/run, sources/claudeRun.ts), and changes only that part of the
+ * and its run has not ended (/ops/api/run, sources/claudeRun.ts), and changes only that part of the
  * card. When the run ends, the page reads the issues again, so Claude's
  * answer takes the place of the stages. Plain JavaScript inside page.ts's
  * script, joined to pageSends.ts's chunks; everything shown is escaped.
@@ -67,6 +67,15 @@ function runIdOf(url) {
  */
 function liveWanted(n, now) {
   return !!n && (n.state === 'waiting' || n.state === 'working') && (now || Date.now()) - Date.parse(n.at) < 2 * 3600000;
+}
+/**
+ * Whether the page reads an instruction's run from GitHub again: not once the page saw the run end, since an
+ * ended run never changes. Each read costs two calls of the dashboard's GitHub allowance, 5,000 an hour. On
+ * 2026-12-21, 13 cards in two tabs read their ended runs each 10 seconds for 2 hours. GitHub then refused
+ * the dashboard's reads, and 6,741 of them failed (LAN-327).
+ */
+function liveDue(got) {
+  return !(got && got.run && got.run.run && got.run.run.status === 'completed');
 }
 /**
  * What the card says about an instruction that waits for Claude's answer, from what the page knows:
@@ -146,7 +155,10 @@ let liveBusy = false;
 async function liveRead() {
   if (liveBusy || document.visibilityState !== 'visible') return;
   const want = new Map();
-  for (const el of document.querySelectorAll('.ilive[data-live]')) want.set(el.dataset.live + '@' + Date.parse(el.dataset.since), el);
+  for (const el of document.querySelectorAll('.ilive[data-live]')) {
+    const key = el.dataset.live + '@' + Date.parse(el.dataset.since);
+    if (liveDue(RUNS.get(key))) want.set(key, el);
+  }
   if (!want.size) return;
   liveBusy = true;
   let ended = false;

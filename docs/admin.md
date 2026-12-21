@@ -1098,7 +1098,9 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   time, the step that runs now and a link to the run. The page reads
   `GET /ops/api/run?issue=&since=[&run=]` (`sources/claudeRun.ts`, the
   GitHub API with `ADMIN_GITHUB_TOKEN`) each 10 seconds while a card shows a
-  run, and reads the talk again when the run ends. Pictures sit at the left
+  run that has not ended, and reads the talk again when the run ends. It
+  never reads an ended run again, even while the card still waits for
+  Claude's answer (`liveDue`, LAN-327). Pictures sit at the left
   of the card (`fixPictures`): Before and After with captions, a tap opens
   both full size, a dashed box says why a side is missing, and the diagram
   takes their place when there is no picture
