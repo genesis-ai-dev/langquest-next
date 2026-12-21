@@ -1,4 +1,5 @@
-import { apartLine, backupFileName, backupLine, backupNow, backupOrgs, backupRecords, backupWorking, cardGoesLine, folderPlace, goesWithPhone, setPasswordLine, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome } from '../src/backup/backupModel';
+import { apartLine, backupFileName, backupLine, backupNow, backupRecords, backupWorking, cardGoesLine, folderPlace, goesWithPhone, setPasswordLine, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome } from '../src/backup/backupModel';
+import { backupOrgs } from '../src/backup/backupOrgsModel';
 
 /** Backups' names and words (src/backup/backupModel.ts, docs/backups.md). */
 describe('backup names and words', () => {
@@ -122,17 +123,21 @@ describe('backup names and words', () => {
 
 describe('what the Backup sheet shows while it works', () => {
   it('moves and says what it does before the first byte, then fills to a percent', () => {
-    // Before writing, a save seals with the password (seconds on a phone): a moving bar and a line, never an empty bar.
-    expect(backupWorking('save', null, false)).toEqual({ percent: null, line: 'Sealing it with your password and gathering your work…' });
-    expect(backupWorking('folder', { done: 0, total: 0 }, false)).toEqual({ percent: null, line: 'Sealing it with your password and gathering your work…' });
-    expect(backupWorking('update', null, false)).toEqual({ percent: null, line: 'Gathering what is new…' });
-    expect(backupWorking('restore', null, false)).toEqual({ percent: null, line: 'Opening the backup with your password…' });
-    expect(backupWorking('restore', null, true)).toEqual({ percent: null, line: 'Restoring…' });
+    // Before writing, a save seals with the password (seconds on a phone): the bar fills with it, and moves before and after, never empty.
+    const sealing = 'Sealing it with your password and gathering your work…';
+    expect(backupWorking('save', null, false, null)).toEqual({ percent: null, line: sealing });
+    expect(backupWorking('save', null, false, 40)).toEqual({ percent: 40, line: sealing });
+    expect(backupWorking('save', null, false, 100)).toEqual({ percent: null, line: sealing });
+    expect(backupWorking('folder', { done: 0, total: 0 }, false, 100)).toEqual({ percent: null, line: sealing });
+    expect(backupWorking('update', null, false, null)).toEqual({ percent: null, line: 'Gathering what is new…' });
+    expect(backupWorking('restore', null, false, 7)).toEqual({ percent: 7, line: 'Opening the backup with your password…' });
+    // Opened: the restore starts from nothing again, whatever the opening reached.
+    expect(backupWorking('restore', null, true, 99)).toEqual({ percent: null, line: 'Restoring…' });
     // A percent, 0 to 100, as ProgressBar takes it (a fraction left it under 1%).
-    const half = backupWorking('save', { done: 512 * 1024, total: 1024 * 1024 }, false);
+    const half = backupWorking('save', { done: 512 * 1024, total: 1024 * 1024 }, false, 100);
     expect(half.percent).toBe(50);
     expect(half.line).toMatch(/^512 KB of 1(\.0)? MB$/);
-    expect(backupWorking('restore', { done: 3, total: 2 }, true).percent).toBe(100);
+    expect(backupWorking('restore', { done: 3, total: 2 }, true, null).percent).toBe(100);
   });
 });
 

@@ -15,15 +15,16 @@ import { useSyncStatus } from '../sync/useSyncStatus';
 import { Disclosure, Field, GhostBtn, MovingBar, PrimaryBtn, ProgressBar, Sheet, SwitchRow } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
-import { space } from '../ui/theme';
+import { C, space } from '../ui/theme';
 import {
   backupOrgsHere, backupSigner, BACKUPS_BUILT, keepFolder, keptFolder, openPicked, pickBackupFiles, pickFolder, readRecords, restoreParts, saveBackup, startSeal, stopFolder, unsentHere, updateFolder,
   type OpenedParts
 } from './backupPhone';
 import {
-  apartLine, backupLine, backupNow, backupOrgs, cardGoesLine, folderPlace, setPasswordLine, backupWorking, holdsLine, missingLine, outcomeLine, restoredLines,
-  type BackupOutcome, type BackupRecords, type BackupWaiting, type SaveAsk
+  apartLine, backupLine, backupNow, cardGoesLine, folderPlace, setPasswordLine, backupWorking, holdsLine, missingLine, outcomeLine, restoredLines,
+  type BackupOutcome, type BackupRecords, type BackupWaiting, type PreparedSeal, type SaveAsk
 } from './backupModel';
+import { backupOrgs } from './backupOrgsModel';
 
 type Mode = 'save' | 'folder' | 'update' | 'restore';
 type Step = 'password' | 'set' | 'pick' | 'working' | 'look' | 'done';
@@ -68,13 +69,21 @@ export function BackupFold(props: {
   const [problem, setProblem] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [lines, setLines] = useState<string[]>([]);
+  /** Whether what just finished went through: its title says so only then. */
+  const [worked, setWorked] = useState(false);
   const [opened, setOpened] = useState<OpenedParts | null>(null);
   const [picked, setPicked] = useState<{ files?: File[]; folder?: Directory } | null>(null);
   const [busy, setBusy] = useState<Busy | null>(null);
   // How far the phone has stretched the password while Continue says Checking… (seconds on a slow phone).
   const [stretch, setStretch] = useState<number | null>(null);
   const stretched = (done: number, total: number) => setStretch(total > 0 ? (done / total) * 100 : null);
+  // How far it is with the seal, or with opening one, once the password is known to be right.
+  const [sealing, setSealing] = useState<number | null>(null);
   const going = useRef(false);
+  // The seal being made, or made and not used yet: a picker closed with no folder, or a wrong one, does not make the phone start again.
+  const seal = useRef<{ password: string; made: Promise<PreparedSeal> } | null>(null);
+  // Which filling of the bar is the last: one left behind (a password typed anew, the sheet closed) no longer moves it.
+  const filling = useRef(0);
   const [waiting, setWaiting] = useState<BackupWaiting | null>(null);
   const sync = useSyncStatus();
   // The handle may be a new object each render: read through a ref, so it does not restart the count below.
@@ -112,7 +121,9 @@ export function BackupFold(props: {
   if (!BACKUPS_BUILT || orgIds.length === 0) return null;
 
   const close = () => {
-    setMode(null); setPassword(''); setAgain(''); setProblem(null); setProgress(null); setStretch(null); setLines([]); setOpened(null); setPicked(null);
+    seal.current = null;
+    filling.current += 1;
+    setMode(null); setPassword(''); setAgain(''); setProblem(null); setProgress(null); setStretch(null); setSealing(null); setLines([]); setOpened(null); setPicked(null);
     void read().catch((e: unknown) => reportError('backup: read', e));
   };
   const begin = async (m: Mode) => {
@@ -131,8 +142,22 @@ export function BackupFold(props: {
     moreFiles,
     progress: (done, total) => setProgress({ done, total })
   });
+  /** Fills the working step's bar with how far scrypt is, a percent at a time. */
+  const fillsBar = () => {
+    const mine = ++filling.current;
+    let shown = 0;
+    setSealing(null);
+    return (done: number) => {
+      const percent = Math.floor(done * 100);
+      if (filling.current === mine && percent > shown) { shown = percent; setSealing(percent); }
+    };
+  };
+  const sealFor = (asked: SaveAsk): Promise<PreparedSeal> => {
+    if (seal.current?.password !== asked.password) seal.current = { password: asked.password, made: startSeal(asked, fillsBar()) };
+    return seal.current.made;
+  };
   const finish = (outcome: BackupOutcome, done: string[]) => {
-    setStep('done');
+    setStep('done'); setWorked(outcome === 'ok');
     setLines(outcome === 'ok' ? done : [outcomeLine(outcome)]);
   };
 
@@ -142,11 +167,10 @@ export function BackupFold(props: {
     if (mode === 'restore') {
       if (!picked) return;
       setStep('working');
-      const got = await openPicked(picked, password);
+      const got = await openPicked(picked, password, fillsBar());
       if ('outcome' in got) { setStep('password'); setProblem(outcomeLine(got.outcome)); return; }
       setOpened(got);
-      setStep(got.look.savedBy === actorId ? 'look' : 'done');
-      if (got.look.savedBy !== actorId) setLines([outcomeLine('someone-else')]);
+      if (got.look.savedBy === actorId) setStep('look'); else finish('someone-else', []);
       return;
     }
     if (step === 'set') {
@@ -161,19 +185,20 @@ export function BackupFold(props: {
       if (checked.kind === 'wait') { setProblem(t('backup.password.wait', { time: formatClock(checked.ms) })); return; }
       if (checked.kind !== 'ok') { setProblem(t('backup.password.wrong')); return; }
     }
-    // The picker first, then the seal: the picker is native, so the password's scrypt (the slowest
-    // part on a cheap phone) runs while the person picks. Asked for in this order, the picker opens
-    // before scrypt takes JavaScript.
-    const picking = pickFolder();
+    // The sheet says it is saving before the picker covers it, so the password is not asked for again, as
+    // it seemed, when the picker closes. The password's scrypt, the slowest part on a cheap phone, runs
+    // while the person picks, and its bar goes on from there.
+    setStep('working');
     const asked = ask();
-    const sealing = startSeal(asked);
+    const picking = pickFolder();
+    const made = sealFor(asked);
     const dir = await picking;
-    if (!dir) return;
+    if (!dir) { setStep('password'); return; }
     const place = folderPlace(dir.uri);
     // A copy on the phone itself would be lost with it, or go with a reset: Continue opens the picker again.
     if (CARD && mode === 'folder' && place !== 'removable') { setStep('password'); setProblem(t('backup.card.notCard')); return; }
-    setStep('working');
-    const saved = mode === 'folder' ? await keepFolder(asked, dir, sealing) : await saveBackup(asked, dir, sealing);
+    seal.current = null;
+    const saved = mode === 'folder' ? await keepFolder(asked, dir, made) : await saveBackup(asked, dir, made);
     if (saved.outcome !== 'ok') { finish(saved.outcome, []); return; }
     finish('ok', [
       // A kept folder can be turned on with nothing unsent: it fills as the person works.
@@ -233,44 +258,53 @@ export function BackupFold(props: {
   });
 
   const go = run('go', afterPassword);
-  const working = step === 'working' && mode ? backupWorking(mode, progress, opened !== null) : null;
+  const working = step === 'working' && mode ? backupWorking(mode, progress, opened !== null, sealing) : null;
   const now = backupNow(waiting, syncStanding(language) === 'live');
   const summary = backupLine(records, folderOn ? (CARD ? 'card' : 'folder') : null, Date.now(), !now.save);
   const folderLabel = CARD ? t('backup.card.label') : t('backup.folderHand');
   const folderSub = CARD ? t('backup.card.sub') : t('backup.folderSubHand');
-  const title = mode === 'restore' ? (step === 'done' ? t('backup.restoring.done') : step === 'pick' ? t('backup.restoring.pick') : t('backup.restore'))
+  // "Saved" and "Restored" only when it was: what went wrong is said under the name of what was asked for.
+  const title = step === 'done' && !worked ? (mode === 'restore' ? t('backup.restore') : mode === 'folder' ? folderLabel : mode === 'update' ? t('backup.update') : t('backup.save'))
+    : mode === 'restore' ? (step === 'done' ? t('backup.restoring.done') : step === 'pick' ? t('backup.restoring.pick') : t('backup.restore'))
     : step === 'set' ? t('backup.password.setTitle') : step === 'done' ? t('backup.saving.done') : step === 'working' ? t('backup.saving.title') : t('backup.password.title');
 
   return (
     <Disclosure testID="sync-backup" icon="lock" tone={summary.tone ?? undefined} title={t('backup.title')} summary={summary.line}
       help={t('backup.help')} open={props.open} onToggle={props.onToggle}>
-      <View style={styles.body}>
+      {/* Each part has a band above it, and what it says close under its button, so no text seems to belong to the button below it. */}
+      <View style={styles.part}>
         <Text style={txt.smMuted}>{t('backup.intro')}</Text>
         {now.line ? <Text style={txt.sm} accessibilityLiveRegion="polite">{now.line}</Text> : null}
-        {/* On, it comes first, saying so, and its switch turns it off at once. */}
-        {folderOn ? (
-          <SwitchRow label={folderLabel} sub={CARD ? t('backup.card.onSub') : folderSub} on onToggle={toggleFolder} icon="folder" last />
-        ) : null}
-        {/* A card inside the phone is lost with it: said while there is work to save, beside how old the backup kept apart is. */}
-        {CARD && folderOn && now.save ? <Text style={txt.smMuted}>{cardGoesLine(records.saved, Date.now())}</Text> : null}
-        {Platform.OS === 'ios' && folderOn ? (
-          <GhostBtn label={t('backup.update')} icon="folder" help={t('backup.updateHelp')} busy={busy === 'update'} onPress={update} />
-        ) : null}
-        {/* Nothing unsent: no Save, which would ask for a password and a folder only to write nothing. */}
-        {/* What each is for, in sight under it: only one of them helps when the phone itself is gone. */}
-        {now.save ? (
-          <View style={styles.choice}>
-            <PrimaryBtn label={t('backup.save')} icon="download" help={t('backup.saveHelp')} onPress={run('begin', () => begin('save'))} />
-            <Text style={txt.smMuted}>{t('backup.saveFor')}</Text>
-          </View>
-        ) : null}
-        {/* Off, it is a button beside Save, not a switch at the bottom: turning it on picks a folder and asks for the password, as Save does. */}
-        {!folderOn ? (
-          <View style={styles.choice}>
-            <GhostBtn label={folderLabel} icon="folder" help={folderSub} busy={busy === 'switch'} onPress={toggleFolder} />
-            <Text style={txt.smMuted}>{folderSub}</Text>
-          </View>
-        ) : null}
+      </View>
+      {/* On, it comes first, saying so, and its switch turns it off at once. */}
+      {folderOn ? (
+        <View style={[styles.band, styles.switch]}>
+          <SwitchRow label={folderLabel} sub={CARD ? t('backup.card.onSub') : folderSub} on onToggle={toggleFolder} icon="folder" last
+            // A card inside the phone is lost with it: said while there is work to save, beside how old the backup kept apart is.
+            below={CARD && now.save ? <Text style={txt.smMuted}>{cardGoesLine(records.saved, Date.now())}</Text> : undefined} />
+          {!CARD ? (
+            <View style={styles.under}>
+              <GhostBtn label={t('backup.update')} icon="folder" help={t('backup.updateHelp')} busy={busy === 'update'} onPress={update} />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {/* Nothing unsent: no Save, which would ask for a password and a folder only to write nothing. */}
+      {/* What each is for, in sight under it: only one of them helps when the phone itself is gone. */}
+      {now.save ? (
+        <View style={[styles.part, styles.band]}>
+          <PrimaryBtn label={t('backup.save')} icon="download" help={t('backup.saveHelp')} onPress={run('begin', () => begin('save'))} />
+          <Text style={txt.smMuted}>{t('backup.saveFor')}</Text>
+        </View>
+      ) : null}
+      {/* Off, it is a button beside Save, not a switch at the bottom: turning it on picks a folder and asks for the password, as Save does. */}
+      {!folderOn ? (
+        <View style={[styles.part, styles.band]}>
+          <GhostBtn label={folderLabel} icon="folder" help={folderSub} busy={busy === 'switch'} onPress={toggleFolder} />
+          <Text style={txt.smMuted}>{folderSub}</Text>
+        </View>
+      ) : null}
+      <View style={[styles.part, styles.band]}>
         <GhostBtn label={t('backup.restore')} icon="upload" help={t('backup.restoreHelp')} onPress={run('begin', () => begin('restore'))} />
       </View>
       {/* Nothing closes it while it works: the work would go on out of sight, and Save again would start a second backup. */}
@@ -313,7 +347,7 @@ export function BackupFold(props: {
           ) : null}
           {working ? (
             <>
-              {/* Until the amount is known the bar moves on the native side, so sealing with the password, which keeps JavaScript busy, never looks stopped. */}
+              {/* It fills as the phone stretches the password, moves while the work is gathered, and fills again as it is written. */}
               {working.percent === null ? <MovingBar /> : <ProgressBar value={working.percent} label={working.line} />}
               <Text style={txt.smMuted} accessibilityLiveRegion="polite">{working.line}</Text>
               <Text style={txt.smMuted}>{t('backup.saving.keep')}</Text>
@@ -333,7 +367,11 @@ export function BackupFold(props: {
 }
 
 const styles = StyleSheet.create({
-  body: { padding: space.lg, gap: space.md },
-  choice: { gap: space.sm },
+  part: { paddingHorizontal: space.lg, paddingVertical: space.lg, gap: space.sm },
+  // The switch brings its own side and top room; these make its part as roomy as the others.
+  switch: { paddingTop: space.xs, paddingBottom: space.sm },
+  under: { paddingHorizontal: space.lg, paddingBottom: space.sm },
+  // A band of the page's own colour, not the hairline of rows: that one is lost on a cheap screen in the sun.
+  band: { borderTopWidth: space.sm, borderColor: C.bg },
   sheet: { gap: space.md, paddingVertical: space.sm }
 });
