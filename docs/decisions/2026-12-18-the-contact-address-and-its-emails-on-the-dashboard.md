@@ -45,5 +45,5 @@ Amended (2026-12-19, Caleb Koster): claude_reader no longer reads an email's sub
 The privacy policy's "Emails to us" says Claude reads the subject and text only with email addresses and phone
 numbers taken out, and claude_reader is a Claude login too (LAN-559, found by the research team). Both logins now
 read `ops.contact_emails` only for when and where each email came, and its words through `masked.contact_emails`
-(migration `20261221210000_contact_emails_masked_for_claude.sql`); `server/claudeReadersSmoke.sql` fails when
+(migration `20261221221500_contact_emails_masked_for_claude.sql`); `server/claudeReadersSmoke.sql` fails when
 either reads another column of the table. The bullet above on Claude's logins is superseded by this paragraph.
