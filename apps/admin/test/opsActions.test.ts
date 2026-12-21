@@ -37,6 +37,9 @@ describe('what a tap answers when the app Worker took it', () => {
   it('says where the answer to a question shows', () => {
     expect(logic.actionSaid({ kind: 'card-question' }, {}, page)).toBe('Sent. Claude starts on it at about 10:30. The answer shows under your question.');
     expect(logic.actionSaid({ kind: 'card-question' }, { run: 'started' }, page)).toBe('Sent. Claude starts on it now. The answer shows under your question.');
+    // While the Claude plan is full the question is kept, and the page says until when (pageLimit.ts).
+    expect(logic.actionSaid({ kind: 'card-question' }, { run: 'started' }, { ...(page as object), keptUntil: 'Wed 14:00' }))
+      .toBe('Sent and kept. Claude\'s plan is used up: Claude answers after it starts again, Wed 14:00. The answer shows under your question.');
   });
 
   it('counts the lines resolved, one or many', () => {

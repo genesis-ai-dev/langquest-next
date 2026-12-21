@@ -900,6 +900,23 @@ run's annotation with its GitHub token and holds no Claude token. A reading
 over 3 hours old says it is late; a reading from before the week started
 again, or none, shows no number and says why.
 
+**When the plan is used up** (`apps/admin/src/pageLimit.ts`,
+`docs/decisions/2026-12-21-the-dashboard-says-when-claudes-plan-is-used-up.md`).
+While a window of the plan is full, Claude Code refuses the hourly question
+and names the window and when it starts again; `readingOf` reads that as the
+window 100% used, and the reading's `status` is `rejected`. Every page then
+shows one line under the top bar (`claudeLimit`, `limitSaid`): the plan is
+used up, and when it starts again. A question from Ask Claude and a line
+marked resolved stay on: they wait in the database and each run takes them
+again until Claude answered. The buttons whose message a run takes once are
+off until the plan starts again (`CLAUDE_OFF`): an instruction or a choice
+on a user issue, "merge it", an instruction on a video, its Try again, Fix
+it, a suggestion accepted for a change Claude makes, and the Overview's Run
+again. `perform()` sends none of those either (`claudeHolds`), so the words
+stay in the box. A reading over 3 hours old holds no button. When a run
+gives no reading, its log says what kinds of lines Claude Code printed
+(`shapeOf`).
+
 **What each PR and LAN number is about** (`apps/admin/src/pageRefs.ts`,
 `docs/decisions/2026-11-21-pr-and-issue-numbers-say-what-they-are-about.md`).
 Every "PR 596", "pull request 596" and "LAN-316" in the page's text gets a

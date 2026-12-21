@@ -52,6 +52,7 @@ ${SHELL_HTML}
 </header>
 <main>
   <div id="out" role="status" aria-live="polite"></div>
+  <div id="claude-limit" role="status" hidden></div>
   <form id="signin" class="signin" hidden>
     <h2>Sign in</h2>
     <p class="muted">With your Global Viewer account. Only LangQuest Global Viewers, on a session verified with their authenticator, can see this page.</p>
@@ -441,6 +442,8 @@ function show(id, s) {
   s = results[id];
   if (id === 'videos' && s && s.state === 'ok') VIDEOS = s.data;
   if (SENDS.size) pruneSends();
+  // The Claude plan at its limit: one line on every page, and the buttons Claude would lose are off (pageLimit.ts).
+  if (id === 'claudeplan') drawLimit();
   const g = groupOf(id);
   if (!g) return;
   const [cls, text] = pill(g);

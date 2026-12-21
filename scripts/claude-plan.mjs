@@ -13,7 +13,10 @@
 // It leaves one annotation titled "Claude plan" on the run, which the ops
 // dashboard reads (apps/admin/src/sources/claudePlan.ts):
 //   {"week":{"used":0.35,"resetsAt":"…"},"fiveHour":null,"status":"allowed","readAt":"…"}
-// or, when there is no reading, a message that starts "No reading:".
+// or, when there is no reading, a message that starts "No reading:". While a window of the plan is full, Claude
+// Code refuses the question and says so (`status` "rejected", and when the window starts again): that is a
+// reading too, with that window at 100% used, so the dashboard can say the plan is used up and until when
+// (docs/decisions/2026-12-21-the-dashboard-says-when-claudes-plan-is-used-up.md).
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 // A static import: a dynamic one inside main() waits for this file's own top-level await, which
@@ -44,37 +47,77 @@ function windowOf(w) {
   return { used, resetsAt: new Date(at * 1000).toISOString() };
 }
 
+/** The window an event's `rateLimitType` names: the week (also a week of one model), the five hours, or null. */
+const windowNamed = (type) => (/^seven_day/.test(String(type ?? '')) ? 'week' : type === 'five_hour' ? 'fiveHour' : null);
+
+/** The two windows one event gives, each null where it has no number for it. */
+function windowsOf(info) {
+  const windows = info.unifiedWindows && typeof info.unifiedWindows === 'object' ? info.unifiedWindows : {};
+  const named = windowNamed(info.rateLimitType);
+  // An event that refuses the question names the full window and when it starts again, often with no share used.
+  const refused = info.status === 'rejected' && !Number.isFinite(Number(info.utilization ?? NaN));
+  const binding = windowOf({ utilization: refused ? 1 : info.utilization, resetsAt: info.resetsAt });
+  const full = (w) => (w && info.status === 'rejected' ? { ...w, used: Math.max(1, w.used) } : w);
+  return {
+    week: windowOf(windows.seven_day) ?? (named === 'week' ? full(binding) : null),
+    fiveHour: windowOf(windows.five_hour) ?? (named === 'fiveHour' ? full(binding) : null)
+  };
+}
+
 /**
  * Pure: the newest plan reading in Claude Code's stream-json lines, or null.
  * The event names each window under `unifiedWindows`; an older shape gives
- * only the window that binds now, under `rateLimitType`.
+ * only the window that binds now, under `rateLimitType`. A session has more
+ * than one event, and the last may carry no number (while the plan is full
+ * it only says the question is refused): each window keeps the newest
+ * number any event gave, and `status` is the newest event's.
  */
 export function readingOf(lines, now = new Date()) {
-  let info = null;
+  let week = null, fiveHour = null, status = null, any = false;
   for (const line of lines) {
     let m;
     try { m = JSON.parse(line); } catch { continue; }
-    info = infoIn(m) ?? info;
+    const info = infoIn(m);
+    if (!info) continue;
+    any = true;
+    const w = windowsOf(info);
+    week = w.week ?? week;
+    fiveHour = w.fiveHour ?? fiveHour;
+    if (typeof info.status === 'string') status = info.status;
   }
-  if (!info) return null;
-  const windows = info.unifiedWindows && typeof info.unifiedWindows === 'object' ? info.unifiedWindows : {};
-  const binding = { utilization: info.utilization, resetsAt: info.resetsAt };
-  const week = windowOf(windows.seven_day) ?? (info.rateLimitType === 'seven_day' ? windowOf(binding) : null);
-  const fiveHour = windowOf(windows.five_hour) ?? (info.rateLimitType === 'five_hour' ? windowOf(binding) : null);
-  if (!week && !fiveHour) return null;
-  return { week, fiveHour, status: typeof info.status === 'string' ? info.status : null, readAt: now.toISOString() };
+  if (!any || (!week && !fiveHour)) return null;
+  return { week, fiveHour, status, readAt: now.toISOString() };
 }
 
-/** Pure: the errors Claude Code's result line gives, joined, or ''. */
+/** Pure: the errors Claude Code's result line gives, joined, else the words of a result that is an error, or ''. */
 export function errorsOf(lines) {
   let said = '';
   for (const line of lines) {
     try {
       const m = JSON.parse(line);
-      if (m && m.type === 'result' && Array.isArray(m.errors) && m.errors.length) said = m.errors.map(String).join(' ');
+      if (!m || m.type !== 'result') continue;
+      if (Array.isArray(m.errors) && m.errors.length) said = m.errors.map(String).join(' ');
+      else if (m.is_error === true && typeof m.result === 'string' && m.result.trim()) said = m.result.trim();
     } catch { /* not a JSON line */ }
   }
   return said;
+}
+
+/**
+ * Pure: what kinds of lines Claude Code printed, for the run's log when they gave no reading: each line's type, and
+ * for a plan event the names of its fields and its status. Names only, so a new shape of the event can be read here.
+ */
+export function shapeOf(lines) {
+  const kinds = [];
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    let m;
+    try { m = JSON.parse(line); } catch { kinds.push('text'); continue; }
+    const info = infoIn(m);
+    const type = [m && m.type, m && m.subtype].filter((x) => typeof x === 'string').join(':') || 'json';
+    kinds.push(info ? `${type}{${Object.keys(info).sort().join(',')}${typeof info.status === 'string' ? `;status=${info.status}` : ''}}` : type);
+  }
+  return kinds.slice(0, 40).join(' ').slice(0, 1500);
 }
 
 /** The workflow command that leaves the annotation; the message is one line of JSON, or "No reading: …". */
@@ -98,7 +141,8 @@ function runClaude() {
 
 /**
  * The plan's numbers now, with the token in CLAUDE_CODE_OAUTH_TOKEN: { reading } or { reading: null, why }.
- * Claude Code stops with no numbers while a window of the plan is full: then there is no reading.
+ * While a window of the plan is full Claude Code stops (exit 1), and its events still say which window and
+ * when it starts again: that is a reading (readingOf). With no event at all there is none.
  */
 export async function readPlan() {
   if (!process.env.CLAUDE_CODE_OAUTH_TOKEN) return { reading: null, why: 'the workflow has no AGENT_TEAM_CLAUDE_TOKEN.' };
@@ -107,17 +151,18 @@ export async function readPlan() {
   if (reading) return { reading, out };
   // Claude Code's own error, without the token: it never prints the token, and the runner masks secrets too.
   const said = (errorsOf(out.split('\n')) || err.trim().split('\n').pop() || 'no error given').slice(0, 200);
-  return { reading: null, why: code === 0 ? 'Claude Code answered without the plan\'s numbers.' : `Claude Code stopped (exit ${code}): ${said}` };
+  return { reading: null, why: code === 0 ? 'Claude Code answered without the plan\'s numbers.' : `Claude Code stopped (exit ${code}): ${said}`, shape: shapeOf(out.split('\n')) };
 }
 
 async function main() {
-  const { reading, why, out } = await readPlan();
+  const { reading, why, out, shape } = await readPlan();
   // Its own few tokens too, as every Claude session of the agents notes them (scripts/claude-usage.mjs).
   if (out) {
     const used = recordOf({ agent: 'plan reading', messages: messagesOf(out) });
     if (used.tokens != null) console.log(usageNote(used));
   }
-  if (reading) console.log(`week: ${reading.week ? Math.round(reading.week.used * 100) + '% used, starts again ' + reading.week.resetsAt : 'no number'}`);
+  if (reading) console.log(`week: ${reading.week ? Math.round(reading.week.used * 100) + '% used, starts again ' + reading.week.resetsAt : 'no number'}${reading.status ? `; ${reading.status}` : ''}`);
+  else if (shape) console.log(`Claude Code printed: ${shape}`);
   console.log(annotation(reading, why));
 }
 

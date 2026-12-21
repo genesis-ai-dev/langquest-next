@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { annotation, errorsOf, readingOf, TITLE } from './claude-plan.mjs';
+import { annotation, errorsOf, readingOf, shapeOf, TITLE } from './claude-plan.mjs';
 import { parsePlan } from '../apps/admin/src/sources/claudePlan';
 
 const NOW = new Date('2026-11-21T02:00:00Z');
@@ -37,13 +37,40 @@ describe('the Claude plan reading (claude-plan.mjs)', () => {
     const line = annotation(reading);
     const [, title, message] = /^::notice title=([^:]+)::(.*)$/.exec(line)!;
     expect(title).toBe(TITLE);
-    expect(parsePlan(title!, message!)).toEqual({ week: reading.week, fiveHour: null, readAt: NOW.toISOString(), said: null });
+    expect(parsePlan(title!, message!)).toEqual({ week: reading.week, fiveHour: null, status: null, readAt: NOW.toISOString(), said: null });
     const none = annotation(null, 'Claude Code stopped (exit 1):\n100% refused');
     expect(none).toBe('::warning title=Claude plan::No reading: Claude Code stopped (exit 1): 100 refused');
     expect(parsePlan(TITLE, none.split('::')[2]!)).toMatchObject({ week: null, said: 'Claude Code stopped (exit 1): 100 refused' });
   });
 
+  it('reads a full plan as a reading: the refusal names the window and when it starts again', () => {
+    const at = new Date(1795651200 * 1000).toISOString();
+    // As the watch's sessions saw it on 2026-12-21: an event with the numbers, then one that only refuses.
+    const full = readingOf([
+      event({ status: 'allowed_warning', rateLimitType: 'seven_day', unifiedWindows: { seven_day: { utilization: 1, resetsAt: 1795651200 }, five_hour: { utilization: 0, resetsAt: 1795600000 } } }),
+      event({ status: 'rejected', rateLimitType: 'seven_day', resetsAt: 1795651200, isUsingOverage: false }),
+      JSON.stringify({ type: 'result', subtype: 'success', is_error: true })
+    ], NOW)!;
+    expect(full.week).toEqual({ used: 1, resetsAt: at });
+    expect(full.fiveHour?.used).toBe(0);
+    expect(full.status).toBe('rejected');
+    // Only the refusal: the window it names is full, and a week of one model is the week.
+    expect(readingOf([event({ status: 'rejected', rateLimitType: 'seven_day_sonnet', resetsAt: 1795651200 })], NOW)).toMatchObject({ week: { used: 1, resetsAt: at }, fiveHour: null, status: 'rejected' });
+    expect(readingOf([event({ status: 'rejected', rateLimitType: 'five_hour', resetsAt: 1795600000 })], NOW)).toMatchObject({ week: null, fiveHour: { used: 1 }, status: 'rejected' });
+    // A refusal that carries a lower share is still full; one that names no window is no reading.
+    expect(readingOf([event({ status: 'rejected', rateLimitType: 'seven_day', utilization: 0.97, resetsAt: 1795651200 })], NOW)?.week?.used).toBe(1);
+    expect(readingOf([event({ status: 'rejected', resetsAt: 1795651200 })], NOW)).toBeNull();
+    // An event without numbers after one with them does not hide them.
+    expect(readingOf([event({ status: 'allowed', unifiedWindows: { seven_day: { utilization: 0.4, resetsAt: 1795651200 } } }), event({ status: 'allowed' })], NOW)?.week?.used).toBe(0.4);
+  });
+
+  it('says in the log what Claude Code printed when it gave no reading, names only', () => {
+    expect(shapeOf([JSON.stringify({ type: 'system', subtype: 'init' }), 'plain words', '', event({ status: 'rejected', resetsAt: 1795651200, secret: 'x' }), JSON.stringify({ type: 'result', subtype: 'success' })]))
+      .toBe('system:init text rate_limit_event{resetsAt,secret,status;status=rejected} result:success');
+  });
+
   it('says Claude Code\'s own error when there is no reading', () => {
+    expect(errorsOf([JSON.stringify({ type: 'result', is_error: true, result: ' You have hit your limit. ' })])).toBe('You have hit your limit.');
     expect(errorsOf([JSON.stringify({ type: 'result', is_error: true, errors: ['Invalid token.'] }), 'x'])).toBe('Invalid token.');
     expect(errorsOf([JSON.stringify({ type: 'result', is_error: false })])).toBe('');
   });

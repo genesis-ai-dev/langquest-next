@@ -31,6 +31,7 @@ import { SEND_CSS, SEND_LOGIC, SEND_SCRIPT } from './pageSends';
 import { STEPS_CSS } from './pageSteps';
 import { LIVE_CSS } from './pageLive';
 import { ASK_CSS, ASK_LOGIC, ASK_SCRIPT } from './pageAsk';
+import { LIMIT_CSS, LIMIT_LOGIC, LIMIT_SCRIPT } from './pageLimit';
 import { MINE_CSS, MINE_LOGIC, MINE_SCRIPT } from './pageMine';
 import { SUMMARY_CSS, SUMMARY_LOGIC, SUMMARY_SCRIPT } from './pageSummary';
 import { BLOCKS_CSS, BLOCKS_LOGIC, BLOCKS_SCRIPT, WIDTH_CSS } from './pageBlocks';
@@ -55,7 +56,7 @@ export const CSS_PARTS: readonly string[] = [
   SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS,
   CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
   SEND_CSS, STEPS_CSS, LIVE_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
-  LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS
+  LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, LIMIT_CSS
 ];
 
 /** A comment line in the script that says what the parts under it are. */
@@ -109,6 +110,7 @@ export const SCRIPT_PARTS: readonly string[] = [
   CARD_LOGIC, CARD_SCRIPT,
   heading('Ask Claude on every card and page (pageAsk.ts)'),
   ASK_LOGIC, ASK_SCRIPT,
+  LIMIT_LOGIC, LIMIT_SCRIPT,
   heading('Claude\'s replies in the corner, and a claim on each issue (pageMine.ts)'),
   MINE_LOGIC, MINE_SCRIPT,
   heading('each section\'s page: its verdict, numbers with their usual range, lines, and All the details (pageSummary.ts)'),

@@ -22,7 +22,8 @@ const AFTER = { 'tutorial-note': ['videos', 'ops'], 'tutorial-suggestion': ['vid
 function refusedWords(status, body) { return (body && body.error) || ('HTTP ' + status); }
 /**
  * What a tap answers when the app Worker took it, by its kind. page: the page's helpers that read the clock or the
- * page ({ num, languageName, fixRunSaid, watchSaid, askNext, startsSaid }).
+ * page ({ num, languageName, fixRunSaid, watchSaid, askNext, startsSaid }), and keptUntil: while the Claude plan is
+ * full, when it starts again (pageLimit.ts), else ''.
  */
 function actionSaid(action, body, page) {
   const k = action.kind;
@@ -32,7 +33,8 @@ function actionSaid(action, body, page) {
     : k === 'tutorials-publish' ? page.num(action.items.length) + ' chosen. ' + (PUBLISHED[body.result] || body.result)
     : k === 'tutorial-note' ? (body.result === 'instructed' ? 'Sent. Claude starts the change at its next fix run, ' + page.fixRunSaid() + '.' : 'Sent. Claude reads it at its next look (10:00 UTC).')
     : k === 'user-issue-note' ? (body.run === 'started' ? 'Sent. ' + page.startsSaid : 'Sent. Claude reads it at the next run of the watch, ' + page.watchSaid() + '.')
-    : k === 'card-question' ? (body.run === 'started' ? 'Sent. ' + page.startsSaid : 'Sent. Claude starts on it at about ' + page.askNext() + '.') + ' The answer shows under your question.'
+    : k === 'card-question' ? (page.keptUntil ? 'Sent and kept. Claude\'s plan is used up: Claude answers after it starts again, ' + page.keptUntil + '.'
+      : body.run === 'started' ? 'Sent. ' + page.startsSaid : 'Sent. Claude starts on it at about ' + page.askNext() + '.') + ' The answer shows under your question.'
     : k === 'line-resolve' ? (action.lines.length === 1 ? 'Resolved. It shows again when the problem comes back.' : page.num(action.lines.length) + ' resolved. Each shows again when its problem comes back.')
     : k === 'line-show' ? 'It shows again.'
     : k === 'issue-claim' ? (body.result === 'claimed' ? 'You claimed ' + action.issue + '.' : 'You released ' + action.issue + '.')
@@ -111,13 +113,17 @@ function redrawSends() { for (const id of ['videos', 'userissues', 'userreports'
  */
 async function perform(action, button, opts) {
   const o = opts || {}, talk = o.talk || null;
+  // While the Claude plan is full, what Claude would take once and lose is not sent: the words stay in the box (pageLimit.ts).
+  const held = claudeHolds(action, button);
+  if (held) { const why = heldSaid(limitWhen(held)); say(why, 'red'); sayAt(button, why, 'red'); return; }
   const label = button ? button.innerHTML : '';
   if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.textContent = BUSY[action.kind] || 'Working…'; }
   if (talk) { SENDS.set(talk.key, { key: talk.key, text: talk.text, at: Date.now(), state: 'sending' }); const box = talk.box && $(talk.box); if (box) box.value = ''; redrawSends(); liveShow(talk.box); }
   const answer = (text, tone) => { say(text, tone); sayAt(button, text, tone); };
   try {
     const body = await post(action);
-    const said = actionSaid(action, body, { num, languageName, fixRunSaid, watchSaid, askNext, startsSaid: STARTS_SAID });
+    const full = claudeLimit(results, Date.now());
+    const said = actionSaid(action, body, { num, languageName, fixRunSaid, watchSaid, askNext, startsSaid: STARTS_SAID, keptUntil: full ? limitWhen(full) : '' });
     if (talk) { if (action.kind === 'user-issue-note' || action.kind === 'card-question') markStart(talk.key, body.run); SENDS.set(talk.key, { ...SENDS.get(talk.key), state: 'sent' }); say(said, 'good'); if (action.kind === 'user-issue-note') liveSoon(); }
     if (o.card) {
       const c = o.card;
