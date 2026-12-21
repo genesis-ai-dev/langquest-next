@@ -3,7 +3,7 @@ import { x25519 } from '@noble/curves/ed25519';
 import { hkdf } from '@noble/hashes/hkdf';
 import { sha256 } from '@noble/hashes/sha2';
 import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
-import { scryptSha256 } from './scryptModel';
+import { scryptSha256, type NativeMix } from './scryptModel';
 
 /**
  * A backup's cryptography on a phone (docs/backups.md): core's `BackupCrypto`, written here
@@ -30,9 +30,14 @@ export interface BackupAes {
 /**
  * `rest`: awaited every few moments of scrypt, which takes seconds, with how far it is (0 to 1). It
  * must give JavaScript to other work, so the app draws and hears the folder picker meanwhile.
+ * `native`: the build's own mixing and the cost a new backup gets with it (backupPhone.native.ts);
+ * without it, JavaScript mixes and core's own cost stands.
  */
-export function backupCryptoOf(random: Random, aes: BackupAes, rest: (done: number) => Promise<void>) {
+export function backupCryptoOf(
+  random: Random, aes: BackupAes, rest: (done: number) => Promise<void>, native: { mix: NativeMix; cost: { n: number; r: number; p: number } } | null = null
+) {
   return {
+    ...(native ? { passwordCost: native.cost } : {}),
     randomBytes: random,
     sha256: (bytes: Uint8Array) => sha256(bytes),
     hkdfSha256: (ikm: Uint8Array, salt: Uint8Array, info: Uint8Array, length: number) => hkdf(sha256, ikm, salt, info, length),
@@ -48,6 +53,6 @@ export function backupCryptoOf(random: Random, aes: BackupAes, rest: (done: numb
     mlkemDecapsulate: (cipherText: Uint8Array, seed: Uint8Array) => ml_kem768.decapsulate(cipherText, ml_kem768.keygen(seed).secretKey),
     aesGcmSeal: aes.seal,
     aesGcmOpen: aes.open,
-    scrypt: (password: Uint8Array, salt: Uint8Array, o: { n: number; r: number; p: number; dkLen: number }) => scryptSha256(password, salt, o, rest)
+    scrypt: (password: Uint8Array, salt: Uint8Array, o: { n: number; r: number; p: number; dkLen: number }) => scryptSha256(password, salt, o, rest, Date.now, native?.mix)
   };
 }

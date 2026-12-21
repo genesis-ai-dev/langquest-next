@@ -1,6 +1,6 @@
 // i18n-ignore-file: files, keys and records; no words shown to people.
 import {
-  backupSummaryOf, newBackupId, newDataKey, parseBackupKeys, wrapForPassword, wrapForServer, type BackupCrypto, type BackupHeader, type BackupIndex
+  BACKUP_SCRYPT_NATIVE, backupSummaryOf, newBackupId, newDataKey, parseBackupKeys, wrapForPassword, wrapForServer, type BackupCrypto, type BackupHeader, type BackupIndex
 } from '@langquest-next/core/backup';
 import { base64urlDecode, base64urlEncode } from '@langquest-next/core/nearby';
 import {
@@ -10,6 +10,7 @@ import {
 import * as Crypto from 'expo-crypto';
 import { Directory, File, FileMode } from 'expo-file-system';
 import { Platform } from 'react-native';
+import { backupNative } from '../../modules/backup-native';
 import { diagnostics } from '../diagnostics/diagnostics';
 import { nearbyMarks } from '../nearby/nearbyPhone.native';
 import { signOpenLanguage } from '../nearby/signOpenLanguage';
@@ -48,12 +49,13 @@ const aes: BackupAes = {
 /**
  * The phone's crypto. `heard` is told how far the password's scrypt is, 0 to 1. Each rest is a native
  * call answered from another thread (a key made and dropped), so whatever waits for JavaScript runs
- * first. A timer would not do: Android stops them while its folder picker covers the app.
+ * first. A timer would not do: Android stops them while its folder picker covers the app. A build with
+ * the backup-native module mixes there, and gives a new backup the stronger cost that allows.
  */
 export const cryptoOf = (heard?: (done: number) => void): BackupCrypto => backupCryptoOf((n) => Crypto.getRandomBytes(n), aes, async (done) => {
   heard?.(done);
   await Crypto.AESEncryptionKey.generate();
-});
+}, backupNative ? { mix: (block, n, r) => backupNative!.mix(block, n, r), cost: BACKUP_SCRYPT_NATIVE } : null);
 const crypto = cryptoOf();
 
 /** `EXPO_PUBLIC_BACKUP_KEYS`, inlined at bundle time; phones seal to the newest (scripts/backup-key.sh). */
@@ -101,11 +103,24 @@ export function readableFile(file: File): BackupReadable {
   return { size: file.size ?? 0, read: (offset, length) => readAt(file, offset, length) };
 }
 
+/**
+ * A file on the card. Once closed it is forced onto it (the backup-native module), so "Saved" is not said
+ * of bytes still in the phone's memory; a card that failed or went away meanwhile throws, as a write to it does.
+ */
 function writer(file: File): BackupOut {
   const handle = file.open(FileMode.WriteOnly);
   return {
     write: (bytes) => handle.writeBytes(bytes),
-    close: async () => { handle.close(); }
+    async close() {
+      handle.close();
+      try {
+        await backupNative?.force(file.uri);
+      } catch (e) {
+        // Its size can still read right, and an update would keep it for that: it goes, to be written again.
+        try { file.delete(); } catch { /* the card may be gone */ }
+        throw e;
+      }
+    }
   };
 }
 

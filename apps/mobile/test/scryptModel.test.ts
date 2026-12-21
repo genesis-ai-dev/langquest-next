@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { scryptSync } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { scryptSha256 } from '../src/backup/scryptModel';
 
@@ -8,6 +9,40 @@ import { scryptSha256 } from '../src/backup/scryptModel';
 const bytes = (s: string) => new TextEncoder().encode(s);
 const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
 const still = async () => undefined;
+
+/** RFC 7914's scryptROMix, written plainly from its text: what a native mixing must answer. */
+function mixOf(block: Uint8Array, n: number, r: number): Uint8Array {
+  const words = 32 * r;
+  const from = Buffer.from(block);
+  let x = Uint32Array.from({ length: words }, (_, i) => from.readUInt32LE(4 * i));
+  const v: Uint32Array[] = [];
+  const rotl = (a: number, b: number) => (a << b) | (a >>> (32 - b));
+  const salsa = (b: Uint32Array) => {
+    const w = Uint32Array.from(b);
+    const quarter = (a: number, c: number, d: number, e: number) => {
+      w[c]! ^= rotl(w[a]! + w[e]!, 7); w[d]! ^= rotl(w[c]! + w[a]!, 9); w[e]! ^= rotl(w[d]! + w[c]!, 13); w[a]! ^= rotl(w[e]! + w[d]!, 18);
+    };
+    for (let i = 0; i < 4; i++) {
+      quarter(0, 4, 8, 12); quarter(5, 9, 13, 1); quarter(10, 14, 2, 6); quarter(15, 3, 7, 11);
+      quarter(0, 1, 2, 3); quarter(5, 6, 7, 4); quarter(10, 11, 8, 9); quarter(15, 12, 13, 14);
+    }
+    return b.map((word, i) => word + w[i]!);
+  };
+  const blockMix = (b: Uint32Array) => {
+    let t = b.slice(words - 16);
+    const out = new Uint32Array(words);
+    for (let i = 0; i < 2 * r; i++) {
+      t = salsa(t.map((word, k) => word ^ b[16 * i + k]!));
+      out.set(t, 16 * ((i >> 1) + (i & 1 ? r : 0)));
+    }
+    return out;
+  };
+  for (let i = 0; i < n; i++) { v.push(x); x = blockMix(x); }
+  for (let i = 0; i < n; i++) { const at = v[x[words - 16]! & (n - 1)]!; x = blockMix(x.map((word, k) => word ^ at[k]!)); }
+  const out = Buffer.alloc(block.length);
+  x.forEach((word, i) => out.writeUInt32LE(word >>> 0, 4 * i));
+  return new Uint8Array(out);
+}
 
 describe('scryptSha256', () => {
   it("gives RFC 7914's answers", async () => {
@@ -42,6 +77,29 @@ describe('scryptSha256', () => {
     expect(heard).toEqual([...heard].sort((a, b) => a - b));
     expect(heard.at(-1)).toBe(1);
     expect(hex(key)).toBe(scryptSync('p', 's', 32, { N: o.n, r: o.r, p: o.p }).toString('hex'));
+  });
+
+  it('takes a native mixing, block by block, and gives the same key', async () => {
+    const o = { n: 64, r: 4, p: 3, dkLen: 32 };
+    const heard: number[] = [];
+    let asked = 0;
+    const key = await scryptSha256(bytes('p'), bytes('s'), o, async (done) => { heard.push(done); }, Date.now, async (block, n, r) => { asked++; return mixOf(block, n, r); });
+    expect([asked, heard]).toEqual([3, [1 / 3, 2 / 3, 1]]);
+    expect(hex(key)).toBe(scryptSync('p', 's', 32, { N: o.n, r: o.r, p: o.p }).toString('hex'));
+  });
+
+  it('mixes the rest itself when the native one fails, and does not ask it again', async () => {
+    const o = { n: 64, r: 4, p: 3, dkLen: 32 };
+    let asked = 0;
+    const once = async (block: Uint8Array, n: number, r: number) => { if (++asked > 1) throw new Error('scrypt: no memory'); return mixOf(block, n, r); };
+    expect(hex(await scryptSha256(bytes('p'), bytes('s'), o, still, Date.now, once))).toBe(scryptSync('p', 's', 32, { N: o.n, r: o.r, p: o.p }).toString('hex'));
+    expect(asked).toBe(2);
+  });
+
+  it("mixes as the native module's vectors say, which hold its Kotlin and Swift too", () => {
+    const { mix } = JSON.parse(readFileSync('apps/mobile/modules/backup-native/test-vectors.json', 'utf8')) as { mix: { n: number; r: number; block: string; mixed: string }[] };
+    expect(mix.length).toBeGreaterThan(2);
+    for (const v of mix) expect(hex(mixOf(Buffer.from(v.block, 'hex'), v.n, v.r))).toBe(v.mixed);
   });
 
   it('refuses a cost that is not a power of two', async () => {

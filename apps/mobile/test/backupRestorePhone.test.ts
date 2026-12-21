@@ -18,6 +18,8 @@ vi.mock('../src/backup/backupCryptoModel', async () => {
 });
 vi.mock('expo-crypto', () => ({ AESEncryptionKey: { generate: async () => undefined } }));
 vi.mock('expo-file-system', async () => (await import('./backupPhoneFakes')).fileSystem);
+// A build made before the module: everything here goes on without it.
+vi.mock('../modules/backup-native', () => ({ backupNative: null }));
 
 const ME = 'ana';
 const server = backupKeyPair('server');

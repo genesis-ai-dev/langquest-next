@@ -1,0 +1,10 @@
+{
+  "platforms": ["ios", "android"],
+  "ios": {
+    "modules": ["BackupNativeModule"],
+    "podspecPath": "BackupNative.podspec"
+  },
+  "android": {
+    "modules": ["expo.modules.backupnative.BackupNativeModule"]
+  }
+}
