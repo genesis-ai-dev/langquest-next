@@ -19,8 +19,11 @@
 --    moves it only after a run read every issue and comment.
 -- 5. The job runs every half hour, at :25 and :55 UTC (apps/web/worker/jobsModel.ts).
 --
--- Only the job writes (service_role). The read-only logins read the copy as they read the other ops tables; the
--- dashboard's Issues page (step 2) reads it through functions of its own.
+-- Only the job writes (service_role). Claude's read-only login reads the copy as it reads the other ops tables; the
+-- agent teams' (agent_reader) reads all but what people wrote and the files, as for every personal column
+-- (migration 20261124223000_agent_reader_all_but_personal.sql): until the switch day the agents read issues in
+-- Linear, and on that day they get the text with addresses and numbers taken out. The dashboard's Issues page
+-- (step 2) reads the copy through functions of its own.
 
 -- 1. The issues.
 create table if not exists ops.issues (
@@ -160,6 +163,14 @@ create table if not exists ops.issue_copy (
 insert into ops.issue_copy (id) values (true) on conflict (id) do nothing;
 alter table ops.issue_copy enable row level security;
 revoke all on ops.issue_copy from public, anon, authenticated;
+
+-- What people wrote, and the files, are not for the agent teams' login.
+revoke select on ops.issues, ops.issue_comments, ops.issue_files from agent_reader;
+grant select (number, issue, linear_id, title, state, state_type, priority, estimate, assignee, creator, labels, parent,
+              linear_project, due_date, trashed, created_at, updated_at, started_at, completed_at, canceled_at, archived_at,
+              copied_at) on ops.issues to agent_reader;
+grant select (id, issue, parent, author, created_at, updated_at, edited_at, archived_at, copied_at) on ops.issue_comments to agent_reader;
+grant select (path, result, content_type, size, sha256, copied_at) on ops.issue_files to agent_reader;
 
 -- The job's doors (service_role only).
 
