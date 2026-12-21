@@ -20,6 +20,10 @@ export interface Timings {
   lastHour: number;
   lastSavedAt: string | null;
   days: { day: string; n: number }[];
+  /** Chapters saved in each hour of the last 60 days (the hour's start), for the line of chapters timed over time. */
+  hours?: { at: string; n: number }[];
+  /** Chapters saved before the first of those hours, or before the save time was kept: where the line starts. */
+  before?: number;
   /** The latest verdict on each sample chapter (/timings-review). */
   reviews: { good: number; close: number; off: number };
   failedJobs: { bibleId: string; bibleName: string | null; language: string; fileset: string; books: number; error: string; at: string }[];
