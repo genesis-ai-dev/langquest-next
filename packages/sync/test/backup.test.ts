@@ -145,7 +145,7 @@ describe.each(STORES)('backups on the %s store', (_name, make) => {
     const marks = new MemoryNearbyMarks();
     const filesHere = memoryFiles();
     const report = await restoreBackupPart(opened, { store: fresh, me: 'me', check, files: filesHere, marks });
-    expect(report).toMatchObject({ own: 3, teammates: 2, rejected: 1, already: 0, waiting: 0, refused: 0, files: 1, damaged: { events: 0, files: 0 }, streams: [{ orgId: ORG, streamId: LANG }] });
+    expect(report).toMatchObject({ own: 3, teammates: 2, rejected: 1, already: 0, waiting: 0, refused: 0, files: 1, damaged: { events: 0, files: 0, changes: 0 }, streams: [{ orgId: ORG, streamId: LANG }] });
     expect(filesHere.have.get(rec.hash)).toEqual(rec.bytes);
     expect(await marks.all()).toEqual([{ hash: rec.hash, format: 'm4a', languageId: LANG, group: 'needed', copies: 0 }]);
     expect(await rowOf(fresh, old.a.id)).toMatchObject({ status: 'pending', via: { batch: 1, key: me.key } });
@@ -216,7 +216,9 @@ describe.each(STORES)('backups on the %s store', (_name, make) => {
     flip(changed, events.at! + 60);
     const damaged = await openBackupFile(readable(changed), crypto, { password: PASSWORD }) as OpenedBackup;
     const report = await restoreBackupPart(damaged, { store: make(), me: 'me', check, files: memoryFiles() });
-    expect(report).toMatchObject({ damaged: { events: 1, files: 1 }, files: 0 });
+    // The damaged piece is counted as the changes it held, from the sealed index, so the restore says what was lost.
+    expect(events.rows).toBeGreaterThan(1);
+    expect(report).toMatchObject({ damaged: { events: 1, files: 1, changes: events.rows }, files: 0 });
     expect((report as { own: number }).own + (report as { teammates: number }).teammates).toBeGreaterThan(0);
     // The index itself changed: nothing opens.
     const index = bytes.slice();
@@ -242,7 +244,7 @@ describe.each(STORES)('backups on the %s store', (_name, make) => {
       key = { dataKey: opened.dataKey, id: opened.header.id };
       report = await restoreBackupPart(opened, { store: fresh, me: 'me', check, files }, report) as typeof report;
     }
-    expect(report).toMatchObject({ own: 3, teammates: 2, files: 3, damaged: { events: 0, files: 0 } });
+    expect(report).toMatchObject({ own: 3, teammates: 2, files: 3, damaged: { events: 0, files: 0, changes: 0 } });
     expect(await openBackupFile(readable(out.file(1)), crypto, { dataKey: key!.dataKey, id: 'f'.repeat(32) })).toEqual({ error: 'damaged' });
   });
 

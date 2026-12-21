@@ -70,7 +70,9 @@ LangQuest's own container (`packages/core/src/backupFormat.ts`), one file or a f
   `unfinished`, never half restored.
 - **Parts.** A file over 2 GB goes in parts (`…-part2.lqb`), each with its own header and index,
   for FAT32 sticks and messaging apps. Each part restores what it holds; a restore says which
-  parts are still missing.
+  files are still missing, as saving calls them, by how their names end (`…-part2`; the first has
+  no number). A damaged piece is refused alone, and the restore says what it lost as changes (the
+  index's `rows` of each damaged events piece) and recordings, never as pieces.
 - **A folder** (a kept folder) holds the same pieces, each its own file named by its id, with
   `header.bin` and `index-N.bin`, so an update writes only what is new. Each update's index is
   sealed under its own number; saving the same file again under a kept key would seal a second

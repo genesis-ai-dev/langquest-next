@@ -8784,8 +8784,9 @@
       "done": "An dawo da shi"
     },
     "parts": {
-      "missing": "Sassan da har yanzu ba su nan: {{parts}}. Ku dawo da su idan kun same su.",
-      "more": "Wataƙila wannan kwafin ajiya yana da ƙarin sassa. Ku dawo da su idan kun same su."
+      "missing": "Fayilolin da har yanzu ba su nan: {{files}}. Ku dawo da su idan kun same su.",
+      "first": "fayil na farko, wanda sunansa ba shi da lambar sashe",
+      "more": "Wataƙila wannan kwafin ajiya yana da ƙarin fayiloli. Ku dawo da su idan kun same su."
     },
     "restored": {
       "own_one": "Canjinku {{count, number}} zai tafi sabar idan kun sake samun intanet.",
@@ -8802,8 +8803,7 @@
       "waiting_other": "Canje-canjen abokan aiki {{count, number}} za su iya tafiya daga wayoyinsu ko kwafin ajiyarsu kawai.",
       "refused_one": "Canji {{count, number}} bai wuce bincike ba, an bar shi waje.",
       "refused_other": "Canje-canje {{count, number}} ba su wuce bincike ba, an bar su waje.",
-      "damaged_one": "Guntu {{count, number}} na kwafin ajiyar ya lalace, an bar shi waje.",
-      "damaged_other": "Guntaye {{count, number}} na kwafin ajiyar sun lalace, an bar su waje.",
+      "damaged": "Sun lalace, an bar su waje: {{what}}.",
       "notHere_one": "Ku sauke ƙarin harshe {{count, number}} don ganin duka.",
       "notHere_other": "Ku sauke ƙarin harsuna {{count, number}} don ganin duka."
     },
