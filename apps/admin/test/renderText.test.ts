@@ -288,7 +288,7 @@ const cases = (): Case[] => [
   ['timings', {
     jobs: { total: 4, waiting: 1, running: 1, finished: 1, failed: 2 }, bibles: 3, languages: 2, languagesDone: 1,
     chapters: { passed: 10, failed: 1 }, remaining: 40, perHour: 2, lastHour: 0, lastSavedAt: AT,
-    days: [{ day: t('timings.days.day'), n: 5 }], reviews: { good: 1, close: 1, off: 1 },
+    days: [{ day: t('timings.days.day'), n: 5 }], before: 3, hours: [{ at: AT, n: 4 }, { at: cut('timings.hours.at'), n: 2 }], reviews: { good: 1, close: 1, off: 1 },
     failedJobs: [
       { bibleId: 'ENGESV', bibleName: t('timings.failedJobs.bibleName'), language: t('timings.failedJobs.language'), fileset: t('timings.failedJobs.fileset'), books: 2, error: t('timings.failedJobs.error'), at: AT },
       { bibleId: t('timings.failedJobs.bibleId.noname'), bibleName: null, language: 'eng', fileset: 'ENGESVN1DA', books: 1, error: 'timeout', at: null }
@@ -353,5 +353,39 @@ describe('the store builds name pull requests and updates in plain words (LAN-56
     const sent = new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     expect(out).toContain('Update of ' + sent);
     expect(out).not.toContain('a1b2c3d4');
+  });
+});
+
+// Caleb (2026-12-21) asked for a line of all chapters the verse timings run timed since it began. The line adds the
+// chapters of each hour to those saved before the first hour, stays flat in the hours with none, and ends now.
+describe('the Verse timings page draws all chapters timed over time', () => {
+  const HR = 3600_000;
+  const hour = Math.floor(Date.now() / HR) * HR;
+  const at = (hoursAgo: number) => new Date(hour - hoursAgo * HR).toISOString();
+  const data = (hours: unknown[]) => ({
+    jobs: { total: 1, waiting: 0, running: 1, finished: 0, failed: 0 }, bibles: 1, languages: 1, languagesDone: 0,
+    chapters: { passed: 1000, failed: 0 }, remaining: 10, perHour: 1, lastHour: 0, lastSavedAt: at(0),
+    days: [], reviews: { good: 0, close: 0, off: 0 }, failedJobs: [], before: 500, hours
+  });
+
+  it('ends at all chapters, and a stop of two days keeps the line flat', () => {
+    const out = draw.RENDER.timings!(data([{ at: at(72), n: 300 }, { at: at(71), n: 100 }, { at: at(2), n: 100 }]));
+    expect(out).toContain('All chapters timed since the run started');
+    expect(out).toContain('1,000 now');
+    const line = out.match(/<polyline class="ln" points="([^"]+)"/)![1]!.split(' ').map((p) => p.split(',').map(Number));
+    // One point at the start and one at the end of each hour from the first to the one now.
+    expect(line).toHaveLength(74);
+    const ys = line.map(([, y]) => y);
+    expect(new Set(ys.slice(2, 71)).size).toBe(1);
+    expect(ys[0]).toBeGreaterThan(ys[1]!);
+    expect(ys[71]).toBeLessThan(ys[70]!);
+    expect(ys[73]).toBe(ys[71]);
+    expect(out.replace(/<[^>]+>/g, ' ')).toMatch(/1,000 in all at its end/);
+  });
+
+  it('draws no line before the first chapter with a save time', () => {
+    expect(draw.RENDER.timings!(data([]))).not.toContain('tmline');
+    const { hours: _, before: __, ...old } = data([]);
+    expect(draw.RENDER.timings!(old)).not.toContain('tmline');
   });
 });

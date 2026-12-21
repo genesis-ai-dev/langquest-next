@@ -45,6 +45,58 @@ const ageOf = (iso) => iso ? ago(iso) : '–';
 // Intl names tl Filipino; the team and the app call it Tagalog.
 const languageName = (code) => { if (code === 'tl') return 'Tagalog'; try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code; } catch { return code; } };
 
+/**
+ * The line of all chapters timed since the verse timings run began (Caleb 2026-12-21): diag.ops_timings' chapters of
+ * each hour, added up hour by hour from 'before'. The line is flat where the run stopped. Pointing at a day gives its
+ * numbers. SVG with classes only: the page's policy allows no style attribute (admin.test.ts).
+ */
+function timingsLine(d) {
+  const HR = 3600000, now = Date.now();
+  const hrs = (d.hours || []).map((x) => ({ t: Date.parse(x.at), n: Number(x.n) || 0 })).filter((x) => isFinite(x.t)).sort((a, b) => a.t - b.t);
+  if (!hrs.length) return '';
+  const t0 = hrs[0].t, last = Math.max(hrs[hrs.length - 1].t, Math.floor(now / HR) * HR);
+  const by = new Map(hrs.map((x) => [x.t, x.n]));
+  let sum = Number(d.before) || 0;
+  const pts = [{ t: t0, v: sum }];
+  for (let t = t0; t <= last; t += HR) { sum += by.get(t) || 0; pts.push({ t: Math.max(t + 1, Math.min(t + HR, now)), v: sum }); }
+  const tEnd = pts[pts.length - 1].t, total = sum;
+  const W = 1000, H = 250, L = 64, R = 24, T = 14, B = 34;
+  const raw = Math.max(1, total) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw) || mag * 10;
+  const top = Math.max(step, Math.ceil(total * 1.08 / step) * step);
+  const x = (t) => (L + (t - t0) / Math.max(1, tEnd - t0) * (W - L - R)).toFixed(1);
+  const y = (v) => (T + (1 - v / top) * (H - T - B)).toFixed(1);
+  let g = '';
+  for (let v = 0; v <= top; v += step) g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="yl" x="' + (L - 8) + '" y="' + (Number(y(v)) + 4) + '">' + num(v) + '</text>';
+  // A mark and a name at each day's start (the browser's clock), fewer when the run is long.
+  const first = new Date(t0); first.setHours(0, 0, 0, 0);
+  const days = [];
+  for (let a = new Date(first); a.getTime() < tEnd; a.setDate(a.getDate() + 1)) days.push(a.getTime());
+  const every = Math.max(1, Math.ceil(days.length / 12));
+  const dayName = (t) => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  days.forEach((a, i) => {
+    if (a < t0 || i % every) return;
+    g += '<line class="tick" x1="' + x(a) + '" x2="' + x(a) + '" y1="' + (H - B) + '" y2="' + (H - B + 5) + '"/><text class="xl" x="' + x(a) + '" y="' + (H - 12) + '">' + esc(dayName(a)) + '</text>';
+  });
+  const line = pts.map((p) => x(p.t) + ',' + y(p.v)).join(' ');
+  const area = '<path class="area" d="M' + x(t0) + ',' + y(0) + ' L' + line.split(' ').join(' L') + ' L' + x(tEnd) + ',' + y(0) + ' Z"/>';
+  // Each day, a box to point at: the chapters of that day and all chapters at its end.
+  const hits = days.map((a) => {
+    const b = new Date(a); b.setDate(b.getDate() + 1);
+    const s = Math.max(a, t0), e = Math.min(b.getTime(), tEnd);
+    if (e <= s) return '';
+    let inDay = 0, upTo = Number(d.before) || 0;
+    for (const h of hrs) { if (h.t < b.getTime()) upTo += h.n; if (h.t >= a && h.t < b.getTime()) inDay += h.n; }
+    return '<rect class="hit" x="' + x(s) + '" y="' + T + '" width="' + Math.max(1, Number(x(e)) - Number(x(s))).toFixed(1) + '" height="' + (H - T - B) + '"><title>' +
+      esc(dayName(a)) + ': ' + num(inDay) + ' chapters timed on this day, ' + num(upTo) + ' in all at its end</title></rect>';
+  }).join('');
+  const ex = x(tEnd), ey = y(total);
+  return '<h3>All chapters timed since the run started</h3><svg class="tmline" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' +
+    esc('Chapters timed over time: ' + num(total) + ' now') + '">' + g + area + '<polyline class="ln" points="' + line + '"/>' + hits +
+    '<circle class="end" cx="' + ex + '" cy="' + ey + '" r="5"/><text class="endl" x="' + (Number(ex) - 10) + '" y="' + (Number(ey) - 10) + '">' + num(total) + ' now</text></svg>' +
+    '<p class="muted">The line adds the chapters of each hour. A flat part shows a time when no chapter was timed. Point at a day to see its numbers.</p>';
+}
+
 Object.assign(RENDER, {
   safety(d) {
     const today = d.rejected[d.rejected.length - 1] || {};
@@ -485,6 +537,7 @@ Object.assign(RENDER, {
       stat(num(checked), 'samples checked by ear', r.off ? 'warn' : '', num(r.good || 0) + ' good, ' + num(r.close || 0) + ' close, ' + num(r.off || 0) + ' off') + '</div>';
     // SVG, not a style attribute: the page's policy allows none (admin.test.ts).
     h += '<svg class="tmbar" viewBox="0 0 1000 14" preserveAspectRatio="none" role="img" aria-label="' + share + '% of chapters timed"><rect class="tmbg" width="1000" height="14" rx="7"/><rect class="tmfg" width="' + Math.round(Math.min(100, share) * 10) + '" height="14" rx="7"/></svg>';
+    h += timingsLine(d);
     const top = Math.max(1, ...d.days.map((x) => x.n));
     if (d.days.length) h += '<h3>Chapters timed each day</h3><svg class="tmdays" viewBox="0 0 ' + (d.days.length * 40) + ' 84" role="img" aria-label="Chapters timed each day">' + d.days.map((x, i) => {
       const bh = Math.max(2, Math.round(x.n / top * 60));
