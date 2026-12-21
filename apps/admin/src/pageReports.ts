@@ -147,6 +147,8 @@ function reportCard(r, tab, ud, prs) {
   return issueCard({
     face: { ...face, labels: { see: 'What they sent' }, see: firstSaid(r.says) ? quoteOf(firstSaid(r.says), 25) : face.see },
     card: 'report:' + r.id, tab: at, hidden: tab !== 'all' && at !== tab,
+    // Folded to its line until the admin opens it, as a user issue's card (pageIssues.ts foldCard).
+    fold: { open: issueOpen.has('report:' + r.id), num: r.issue || '', area: r.kind === 'idea' ? 'Idea' : 'Problem' },
     tags, title: reportTitle(r),
     meta: ['Sent ' + when(r.at), r.screen ? 'from the screen ' + esc(r.screen) : '', r.os ? esc(r.os) : ''].filter(Boolean).join(' · '),
     pill, pics,

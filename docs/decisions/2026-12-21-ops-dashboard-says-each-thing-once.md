@@ -52,6 +52,11 @@ showed amber "lower than usual". Decided:
 - **A long page shows one list at a time.** User reports and Tutorial videos
   show their parts behind tabs, a long table its first 20 rows, and done
   messages fold.
+- **Every list of items starts folded**, as User issues does
+  (`pageIssues.ts` `foldCard`): a page's lines, User reports, each message,
+  Research and the Tutorial videos lists show one line for each item, and a
+  tap opens its card. Carl: lists "should start collapsed to make dashboard
+  sections smaller when opened". A card shown alone stays whole.
 
 This changes choices in these decisions, each amended in its file:
 `2026-11-18-ops-dashboard-menu-and-overview`,
@@ -59,8 +64,9 @@ This changes choices in these decisions, each amended in its file:
 `2026-11-21-the-overview-shows-the-frontier-claude-plan`,
 `2026-11-23-ask-claude-from-every-dashboard-card`,
 `2026-11-24-overview-map-of-where-problems-happen`,
-`2026-11-24-user-reports-have-their-own-page-and-go-first` and
-`2026-11-26-release-timeline-on-the-releases-page`. How the page works now
+`2026-11-24-user-reports-have-their-own-page-and-go-first`,
+`2026-11-26-release-timeline-on-the-releases-page` and
+`2026-12-01-user-issue-cards-start-folded`. How the page works now
 is in `docs/admin.md`.
 
 Reverse if: admins miss a number or a picture the Overview no longer shows

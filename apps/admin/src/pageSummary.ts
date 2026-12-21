@@ -45,10 +45,11 @@ svg.spk .ln { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin
 svg.spk .end { fill: currentColor; stroke: var(--card); stroke-width: 2; }
 svg.spk.warn { color: var(--amber); } svg.spk.bad { color: var(--red); }
 .hrows { display: grid; }
+h3.hpart { margin: 14px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); } h3.hpart:first-child { margin-top: 0; }
 .hrow { all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(90px, .6fr) minmax(0, 1.2fr) minmax(130px, .7fr); gap: 16px; align-items: center; padding: 11px 6px; border-top: 1px solid var(--line); cursor: pointer; border-radius: 8px; }
 .hrow:first-child { border-top: 0; }
 .hrow:hover { background: var(--soft); } .hrow:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-.hrow .nm { font-weight: 600; font-size: 14px; } .hrow .nm small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+.hrow .nm { font-weight: 600; font-size: 14px; }
 .hrow .big { font-size: 19px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; } .hrow .big small { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
 .hrow .vd { text-align: end; font-size: 13px; } .hrow .vd small { display: block; color: var(--muted); font-size: 12px; }
 .hrow svg.spk { max-height: 46px; }
@@ -56,18 +57,6 @@ svg.spk.warn { color: var(--amber); } svg.spk.bad { color: var(--red); }
 .quiet:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .chip { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 99px; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; background: var(--soft); color: var(--ink2); }
 .chip.ok { background: var(--greenbg); color: var(--green); } .chip.watch { background: var(--amberbg); color: var(--amber); } .chip.need { background: var(--redbg); color: var(--red); } .chip.way { background: var(--soft); color: var(--primary); }
-details.srow { border-top: 1px solid var(--line); }
-details.srow:first-of-type { border-top: 0; }
-details.srow > summary { list-style: none; display: grid; grid-template-columns: 5px minmax(0, 1fr) auto; gap: 0 14px; align-items: center; padding: 11px 0; cursor: pointer; min-height: 48px; }
-details.srow > summary::-webkit-details-marker { display: none; }
-details.srow > summary .bar { align-self: stretch; border-radius: 3px; background: var(--line); }
-details.srow.watch > summary .bar { background: var(--yellow); } details.srow.way > summary .bar { background: var(--primary); } details.srow.need > summary .bar { background: var(--red); }
-details.srow > summary b { font-weight: 600; font-size: 14.5px; display: block; }
-details.srow > summary .m { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
-details.srow > summary .m .fx { font-size: 12.5px; }
-details.srow > summary .open { font-size: 13px; font-weight: 600; color: var(--primary); white-space: nowrap; }
-details.srow[open] > summary .open .o, details.srow:not([open]) > summary .open .c { display: none; }
-details.srow > .icards { margin: 0 0 12px; }
 .frows { display: grid; gap: 10px; max-width: 980px; }
 a.frow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; min-height: 64px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); text-decoration: none; }
 a.frow:hover, a.frow:focus-visible { background: var(--soft); }
@@ -75,7 +64,6 @@ a.frow .ft { display: grid; gap: 2px; min-width: 0; } a.frow .ft small { color: 
 a.frow .go { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; color: var(--ink2); } a.frow .go svg.i { width: 16px; height: 16px; }
 a.frow .vmark { flex: none; }
 .sblock.own .failed { margin: 0 0 8px; }
-details.srow.decide > summary .bar { background: var(--yellow); }
 details.nfold { margin-top: 10px; } details.nfold > summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; color: var(--ink2); font-size: 13.5px; font-weight: 500; }
 details.nfold > .quiet { margin-top: 2px; }
 @media (max-width: 900px) { a.frow { grid-template-columns: auto minmax(0, 1fr) auto; } a.frow .go { display: none; } }
@@ -173,6 +161,12 @@ function healthOf(series, metric, unit, counted, days) {
 const HEALTH_SAID = { normal: 'Normal', high: 'Higher than usual', low: 'Lower than usual', none: 'No usual range yet', grow: 'Grows' };
 /** A number that is out of its usual range: the only ones a page shows as rows; the rest fold into one line. */
 const offUsual = (h) => h.said === 'high' || h.said === 'low';
+/** Rows grouped by their part, in the order the parts first show: [[part, rows]]. */
+function byPart(rows) {
+  const out = [];
+  for (const r of rows) { const g = out.find((x) => x[0] === r.part); if (g) g[1].push(r); else out.push([r.part, [r]]); }
+  return out;
+}
 
 /**
  * Where a line belongs on a summary: 'need' (it needs a person: Act now or
@@ -371,14 +365,8 @@ function pageVerdict(g, c) {
   return own ? { tone, text: own + (verdict.tone === 'ok' && !c.off ? '' : ' ' + verdict.text) } : verdict;
 }
 
-/** A line as one row that opens its card: what is wrong, where, and its fix. Its steps are on the card. */
-function lineRow(l, g, cls) {
-  const t = lineWords(l.a.text);
-  return '<details class="srow ' + cls + '" data-row="' + esc(lineCardId(l.a)) + '"><summary><span class="bar"></span><span><b>' + esc(t.title) + '</b>' +
-    '<span class="m"><span>' + esc(PART_TITLE[l.a.part] || titleOf(g.id)) + '</span>' + fixHtml(l.a, true) + '</span></span>' +
-    '<span class="open"><span class="o">Open</span><span class="c">Close</span></span></summary>' +
-    '<div class="icards lcards">' + lineCard(l.a, g.id) + '</div></details>';
-}
+/** A page's lines of one kind as cards, each folded to its line until a tap opens it (pageCards.ts lineCard, pageIssues.ts foldCard). */
+const lineList = (ls, g) => '<div class="icards lcards">' + ls.map((l) => lineCard(l.a, g.id)).join('') + '</div>';
 
 /** A page's blocks of its own (PRs that follow add them: the Releases page's stages, a job list): id to a function of the section, '' for none. */
 const PAGE_BLOCKS = {};
@@ -400,9 +388,18 @@ function healthTile(r, label) {
 
 /** A number as a row: name, value, line, what it says. */
 function healthLine(r) {
-  return '<button type="button" class="hrow" data-chart="' + esc(r.part + '.' + r.metric) + '"><span class="nm"><span data-help-key="metric:' + esc(r.part + '.' + r.metric) + '">' + esc(r.label) + '</span><small>' + esc(PART_TITLE[r.part] || r.part) + '</small></span>' +
+  return '<button type="button" class="hrow" data-chart="' + esc(r.part + '.' + r.metric) + '"><span class="nm"><span data-help-key="metric:' + esc(r.part + '.' + r.metric) + '">' + esc(r.label) + '</span></span>' +
     '<span class="big">' + esc(r.value) + (r.on ? '<small>' + esc(r.on) + '</small>' : '') + '</span>' + r.spark +
     '<span class="vd"><span class="said ' + r.h.tone + '">' + esc(r.words.said) + '</span>' + (r.words.more ? '<small>' + esc(r.words.more) + '</small>' : '') + '</span></button>';
+}
+
+/**
+ * The rows of numbers, with each part's name said once above its rows when the page has more than one part with
+ * rows (Phones and browsers: what phones report, and builds in the field), not under every row.
+ */
+function healthRows(rows) {
+  const groups = byPart(rows);
+  return groups.map(([part, rs]) => (groups.length > 1 ? '<h3 class="hpart">' + esc(PART_TITLE[part] || part) + '</h3>' : '') + '<div class="hrows">' + rs.map(healthLine).join('') + '</div>').join('');
 }
 
 const block = (title, count, cls, body) => '<section class="sblock"><div class="sh"><h2>' + esc(title) + '</h2>' + (count ? '<span class="cnt ' + cls + '">' + num(count) + '</span>' : '') + '<span class="sp"></span></div>' + body + '</section>';
@@ -436,18 +433,18 @@ function drawSummaryNow() {
   const tiles = tileKeys.map(([p, m]) => healthTile(healthRow(p, m))).join('');
   if (tiles) parts.push('<div class="stiles">' + tiles + '</div>');
   else if (tileKeys.length) parts.push('<div class="stiles">' + tileKeys.map(([p, m]) => sumHist[p] && sumHist[p].error ? '<div class="stile"><span class="lb">' + esc(METRIC[p][m].label) + '</span><span class="v none">Could not read</span></div>' : skel('tiles')).join('') + '</div>');
-  // The problems that need a person, each as its card; then the choices, each as a row that opens its card.
+  // The problems that need a person, then the choices, what is on its way and what to watch: each a card folded to its line.
   const need = lines.filter((l) => l.bucket === 'need');
-  if (need.length) parts.push(block('Needs you', need.length, 'need', '<div class="icards lcards">' + need.map((l) => lineCard(l.a, g.id)).join('') + '</div>'));
+  if (need.length) parts.push(block('Needs you', need.length, 'need', lineList(need, g)));
   // Until a part answers, its cards' place shimmers, so the page is never empty while it loads (pageLoading.ts).
   else if (c.loading) parts.push(skel('cards'));
   const decide = lines.filter((l) => l.bucket === 'decide');
-  if (decide.length) parts.push(block('You decide', decide.length, 'watch', decide.map((l) => lineRow(l, g, 'decide')).join('')));
+  if (decide.length) parts.push(block('You decide', decide.length, 'watch', lineList(decide, g)));
   if (PAGE_BLOCKS[g.id]) { const own = PAGE_BLOCKS[g.id](g); if (own) parts.push(own); }
   const way = lines.filter((l) => l.bucket === 'way');
-  if (way.length) parts.push(block('On its way', way.length, 'way', way.map((l) => lineRow(l, g, 'way')).join('')));
+  if (way.length) parts.push(block('On its way', way.length, 'way', lineList(way, g)));
   const watch = lines.filter((l) => l.bucket === 'watch' && l.a.key !== 'unreadable');
-  if (watch.length) parts.push(block('Watching', watch.length, 'watch', watch.map((l) => lineRow(l, g, 'watch')).join('')));
+  if (watch.length) parts.push(block('Watching', watch.length, 'watch', lineList(watch, g)));
   // The numbers of the last 14 days: a row for each one out of its usual range; the rest fold into one line.
   const shownTiles = new Set(tileKeys.map(([p, m]) => p + '.' + m));
   const rows = [], usual = [], quiet = [];
@@ -465,7 +462,7 @@ function drawSummaryNow() {
   if (rows.length || usual.length || quiet.length || waiting || errs.length) {
     const chip = (r, mark) => '<button type="button" class="chip ok" data-chart="' + esc(r.part + '.' + r.metric) + '">' + mark + esc(r.label) + (mark ? '' : ' · ' + esc(r.value)) + '</button>';
     parts.push(block(rows.length ? 'Out of their usual range' : 'The numbers, last 14 days', rows.length, 'watch',
-      (rows.length ? '<div class="hrows">' + rows.map(healthLine).join('') + '</div>' : waiting ? '' : '<p class="sempty">Every number is in its usual range.</p>') +
+      (rows.length ? healthRows(rows) : waiting ? '' : '<p class="sempty">Every number is in its usual range.</p>') +
       (usual.length ? '<details class="nfold"><summary>' + esc(countOf(usual.length, 'number', 'numbers')) + ' in ' + (usual.length === 1 ? 'its' : 'their') + ' usual range</summary><div class="quiet">' + usual.map((r) => chip(r, '')).join('') + '</div></details>' : '') +
       (quiet.length ? '<details class="nfold"><summary>' + esc(countOf(quiet.length, 'number', 'numbers')) + ' checked, all at zero</summary><div class="quiet">' + quiet.map((r) => chip(r, '✓ ')).join('') + '</div></details>' : '') +
       (waiting ? skel('lines') : '') +

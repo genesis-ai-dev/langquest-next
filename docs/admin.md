@@ -806,15 +806,19 @@ section: its summary, then the section's card as All the details
 `docs/decisions/2026-11-21-ops-dashboard-summary-and-details.md`). The
 summary is one sentence under the title (`pageVerdict`, `verdictOf`), up to
 four tiles (`PAGE_TILES`), a grey row for each part that could not be read
-(with Try again), the cards of its lines that need a person, a row for each
-choice, the page's own blocks, a row for each line on its way or to watch (a
-tap opens its card), and the numbers of the last 14 days. Only a number out
+(with Try again), its lines that need a person, its choices, the page's own
+blocks, its lines on their way and to watch, and the numbers of the last 14
+days. Each line is a card folded to its line (`lineList`, `lineCard`,
+`foldCard`): its title, where it was found, where it stands and who acts
+next; a tap opens the card under it. Only a number out
 of its usual range is a row; those in their usual range fold into one line,
 and so do those at zero. A day is read against days of its own kind, weekend
 days against weekend days (`usualFor`, `healthOf`: the last full day against
 the days before it), so the day after a weekend does not show every number
-as low. A row says what is wrong, its page's part and its fix; the steps
-(Found, In Linear, Fix written, Merged, Gone) are on its card. A
+as low. Where a page has number rows from more than one part (Phones and
+browsers), each part's name is a small heading above its rows (`healthRows`,
+`byPart`), not a label under each row. The steps (Found, In Linear, Fix
+written, Merged, Gone) are on a line's card. A
 tap on a tile, row or chip opens All the details at that number's chart. All
 the details is each part's lines, picture and tables, then a chart for each
 number over the range; it opens closed on a page with a summary, except on
@@ -1048,7 +1052,12 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   was first seen and the step in words), the product area (`issueSource`) and
   who acts next, so about 20 issues fit on a screen. The line is one button that opens the card
   under it and folds it again; an opened card stays open through each redraw
-  while the page is open, and a link to a card (`focusCard`) opens it. Opened,
+  while the page is open, and a link to a card (`focusCard`) opens it. Every
+  other list of cards on the dashboard folds the same way and starts folded:
+  a page's lines, User reports, each message as it came in, Research, and the
+  Tutorial videos lists (a list with no Linear numbers leaves that column
+  out). A card that is shown alone (under a video's square, in a timeline's
+  window) is whole. Opened,
   the card is short
   (`docs/decisions/2026-11-21-short-user-issue-cards.md`): under the title,
   the people, when, and the step in words; then three lines, Wrong

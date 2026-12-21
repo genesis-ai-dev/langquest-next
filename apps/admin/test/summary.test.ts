@@ -6,9 +6,10 @@ import { METRICS } from '../src/sources/history';
 
 type Health = { value: number | null; at: number; usual: [number, number] | null; said: string; tone: string; zero: boolean; grow: number | null };
 type Counts = { need: number; decide: number; way: number; watch: number; unread: number; loading: number; off: number; parts: number };
-const logic = new Function(`${SUMMARY_LOGIC}; return { usualOf, usualFor, offUsual, comparedTo, healthOf, lineBucket, verdictOf, PAGE_TILES };`)() as {
+const logic = new Function(`${SUMMARY_LOGIC}; return { usualOf, usualFor, offUsual, byPart, comparedTo, healthOf, lineBucket, verdictOf, PAGE_TILES };`)() as {
   usualFor: (values: (number | null)[], days: string[] | null, at: number, ok?: (i: number) => boolean) => [number, number] | null;
   offUsual: (h: { said: string }) => boolean;
+  byPart: <T extends { part: string }>(rows: T[]) => [string, T[]][];
   usualOf: (v: (number | null)[]) => [number, number] | null;
   comparedTo: (v: number | null, u: [number, number] | null) => string;
   healthOf: (s: { agg: string; values: (number | null)[] }, metric: string, unit?: string, counted?: boolean[], days?: string[] | null) => Health;
@@ -59,6 +60,25 @@ describe('a day is read against days of its own kind (docs/decisions/2026-12-21-
   });
   it('shows a number as a row only when it is out of its usual range', () => {
     expect(['high', 'low', 'normal', 'none', 'grow'].map((said) => logic.offUsual({ said }))).toEqual([true, true, false, false, false]);
+  });
+});
+
+describe('a page\'s rows say their part once', () => {
+  it('groups the rows of numbers by part, in the order the parts first show', () => {
+    const rows = [{ part: 'clients', m: 'a' }, { part: 'fleet', m: 'b' }, { part: 'clients', m: 'c' }];
+    expect(logic.byPart(rows)).toEqual([['clients', [rows[0], rows[2]]], ['fleet', [rows[1]]]]);
+    expect(logic.byPart([])).toEqual([]);
+  });
+  it('puts the part\'s name above its rows only when the page has rows of more than one part, never under each row', async () => {
+    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
+    expect(html).toContain("(groups.length > 1 ? '<h3 class=\"hpart\">' + esc(PART_TITLE[part] || part) + '</h3>' : '')");
+    expect(html).not.toContain("'</span><small>' + esc(PART_TITLE[r.part] || r.part) + '</small></span>'");
+  });
+  it('lists a page\'s lines of every kind as cards folded to their line, as User issues does', async () => {
+    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
+    for (const [title, list] of [['Needs you', 'need'], ['You decide', 'decide'], ['On its way', 'way'], ['Watching', 'watch']]) expect(html, title).toContain("block('" + title + "', " + list + ".length, '" + (list === 'need' ? 'need' : list === 'way' ? 'way' : 'watch') + "', lineList(" + list + ", g))");
+    expect(html).toContain("fold: opts && opts.whole ? null : { open: issueOpen.has(lineCardId(a)), num: null, area: said },");
+    expect(html).not.toContain('details class="srow');
   });
 });
 

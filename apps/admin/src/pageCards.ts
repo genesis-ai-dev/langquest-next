@@ -141,7 +141,7 @@ export const CARD_SCRIPT = String.raw`
 function lineWords(text) { return splitAlert(noWhere(tidy(text), SECTIONS.map((s) => s.title))); }
 
 /** One line of a part as its card. group is the section the card is in. */
-function lineCard(a, group) {
+function lineCard(a, group, opts) {
   const level = a.level in LEVEL ? a.level : 'watch';
   const t = lineWords(a.text);
   const ud0 = userIssuesData(), ud = ud0 && { ...ud0, notes: notesWithSends(ud0.notes, SENDS) };
@@ -172,10 +172,15 @@ function lineCard(a, group) {
     (f && f.issues.length > 1 ? '<ul class="eachissue">' + f.issues.map((i) => '<li><a href="' + esc(cardHref('userissues', i)) + '">' + esc(i) + '</a>: tell Claude what to do</li>').join('') + '</ul>' : '') +
     (why && noBoxSaid(why, unread || !!ud) ? '<p class="nobox">' + esc(noBoxSaid(why, unread || !!ud)) + '</p>' : '') +
     (unread ? '' : resolveButton([a], a.part, 'button'));
+  const said = unread ? 'Could not read' : bucketTag(level, LEVEL[level].title, f ? f.state : a.key === 'user-issues-open' ? '' : 'person');
   return issueCard({
     face: lineFace({ a, t, f, row, record, shown, pr, notes, why, merge: !!merge, asked }),
     card: lineCardId(a), cls: 'line ' + level,
-    tags: '<span class="tag ' + level + '">' + esc(unread ? 'Could not read' : bucketTag(level, LEVEL[level].title, f ? f.state : a.key === 'user-issues-open' ? '' : 'person')) + '</span>' + backTag(a, 'tag back') +
+    // In a list the card starts folded to its line, as a user issue's card (pageIssues.ts foldCard): its title, where
+    // it was found, where it stands and who acts next.
+    fold: opts && opts.whole ? null : { open: issueOpen.has(lineCardId(a)), num: null, area: said },
+    // Folded, the line says where the card stands; the opened card does not say it again.
+    tags: (opts && opts.whole ? '<span class="tag ' + level + '">' + esc(said) + '</span>' : '') + backTag(a, 'tag back') +
       (issue ? (row && safeLink(row.issueUrl) ? outLink(row.issueUrl, esc(issue), 'lin') : '<b>' + esc(issue) + '</b>') + (row && row.state ? (f && f.state === 'back' ? '<span class="tag bad">Closed in Linear</span>' : '<span>' + esc(row.state) + ' in Linear</span>') : '') + claimTag(issue) : ''),
     title: t.title, meta: where,
     // A line with one Linear issue: the box to tell Claude what to do with it. Any other line: the box to ask Claude about it (pageAsk.ts).

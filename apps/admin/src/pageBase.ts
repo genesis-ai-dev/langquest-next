@@ -59,7 +59,7 @@ input[type=email], input[type=password], input[type=search], input[type=text], t
 .notice.here { grid-column: 1 / -1; margin: 6px 0 0; padding: 10px 12px; font-size: 13.5px; } .notice.here.good { color: var(--green); background: var(--greenbg); }
 .setup { white-space: pre-line; }
 pre { white-space: pre-wrap; word-break: break-word; background: var(--bg); padding: 10px; border-radius: 10px; font-size: 12px; max-height: 360px; overflow: auto; margin: 8px 0; }
-.fb { border-top: 1px solid var(--line); padding: 10px 0; } .fb:first-child { border-top: 0; }
+.fb p { margin: 6px 0; }
 .fb img { max-width: 100%; max-height: 420px; border-radius: 8px; border: 1px solid var(--line); margin-top: 6px; display: block; }
 .tag { display:inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--bg); color: var(--muted); margin-inline-end: 4px; }
 .tag.bad { color: var(--red); background: var(--redbg); } .tag.good { color: var(--green); background: var(--greenbg); }
