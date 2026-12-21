@@ -4,10 +4,9 @@ import { GROUPS } from '../src/pageOps';
 import { ICONS, NAV, SHELL_LOGIC } from '../src/pageShell';
 
 type NavState = Record<string, { count: number; dot: string }>;
-const logic = new Function(`${SHELL_LOGIC}; return { navState, navTrend, navSpark };`)() as {
-  navState: (sections: typeof GROUPS, results: Record<string, unknown>, levels: string[]) => NavState;
-  navTrend: (days: unknown, now: number, today: number) => (number | null)[];
-  navSpark: (values: (number | null)[]) => string;
+const logic = new Function(`${SHELL_LOGIC}; return { navState, navFold };`)() as {
+  navState: (sections: typeof GROUPS, results: Record<string, unknown>, levels: string[], acts?: (a: { level: string; key?: string }, part: string) => boolean) => NavState;
+  navFold: (ids: readonly string[], st: NavState, levels: string[]) => { count: number; dot: string };
 };
 const LEVELS = ['urgent', 'problem', 'watch'];
 const okSection = { state: 'ok', alerts: [] };
@@ -18,7 +17,22 @@ describe('the menu', () => {
     const ids = NAV.flatMap((g) => [...g.ids]);
     expect([...ids].sort()).toEqual(GROUPS.filter((g) => g.parts.length).map((g) => g.id).sort());
     expect(new Set(ids).size).toBe(ids.length);
-    for (const id of [...ids, 'overview', 'all']) expect(ICONS[id], id).toBeTruthy();
+    for (const id of [...ids, 'overview', 'systems', 'map', 'all']) expect(ICONS[id], id).toBeTruthy();
+  });
+
+  it('is short: a line for each page of the product and of care, one line for the systems, and the Map', async () => {
+    expect(NAV.map((g) => g.title)).toEqual(['The product', 'Care', 'Systems']);
+    // The pages behind the scenes are one menu line that opens a page with a row for each (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md).
+    expect(NAV.filter((g) => g.fold).map((g) => [g.fold, [...g.ids]])).toEqual([['systems', ['jobs', 'database', 'traffic', 'storage', 'access', 'timings']]]);
+    expect(NAV.filter((g) => !g.fold).flatMap((g) => [...g.ids]).length).toBe(12);
+    // What the stores say is on Releases, so no page of its own.
+    expect(GROUPS.some((g) => (g.id as string) === 'stores')).toBe(false);
+    expect([...GROUPS.find((g) => g.id === 'releases')!.parts]).toEqual(expect.arrayContaining(['googleplay', 'appstore']));
+    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
+    expect(html).toContain("navLine('#map', 'map', 'Map', v.name === 'map')");
+    // No line for every section on one page, and no small line of the last 7 days.
+    expect(html).not.toContain('All sections\', v.name');
+    expect(html).not.toContain('navSpark');
   });
 
   it('is on the page with the top line, and loads nothing from another host', async () => {
@@ -31,7 +45,7 @@ describe('the menu', () => {
     expect(html).not.toMatch(/https:\/\/fonts\./);
   });
 
-  it('counts every line its page lists, a part not read as one, and shows the most urgent level', () => {
+  it('counts the rows that wait on a person, each line as one row, and shows the most urgent level', () => {
     const results = {
       ...all(okSection),
       jobs: { state: 'ok', alerts: [{ level: 'problem', text: 'a' }, { level: 'urgent', text: 'b' }, { level: 'watch', text: 'c' }] },
@@ -39,42 +53,35 @@ describe('the menu', () => {
       people: { state: 'error', alerts: [], error: 'down' }
     };
     const st = logic.navState(GROUPS, results, LEVELS);
-    expect(st.jobs).toEqual({ count: 3, dot: 'urgent' });
-    expect(st.phones).toEqual({ count: 1, dot: 'watch' });
-    // A part that could not be read is a line to watch, as on the Overview and the page.
-    expect(st.people).toEqual({ count: 1, dot: 'watch' });
+    // Act now and Fix soon need a person; a line to watch does not, so it is no row of the number.
+    expect(st.jobs).toEqual({ count: 2, dot: 'urgent' });
+    expect(st.phones).toEqual({ count: 0, dot: 'watch' });
+    // A part that could not be read is the dashboard's own fault: it turns the dot, and is nothing for the reader to do.
+    expect(st.people).toEqual({ count: 0, dot: 'watch' });
     expect(st.database).toEqual({ count: 0, dot: 'ok' });
     expect(st.lookup).toBeUndefined();
   });
 
-  it('counts each issue a line names, not the line: 20 open user issues are 20 (Caleb, 2026-12-02)', () => {
+  it('counts a line once, whatever number its words name: "20 user issues open" is one row, never 20', () => {
     const results = {
       ...all(okSection),
       userissues: { state: 'ok', alerts: [{ level: 'watch', key: 'user-issues-open', count: 20, text: '20 user issues open in Linear (User issues).' }] },
-      nightly: { state: 'ok', alerts: [{ level: 'watch', key: 'nightly-failed', count: 3, text: 'a' }, { level: 'problem', key: 'nightly-broke', text: 'b' }] },
-      // A count that is not a whole number above one counts the line once.
-      research: { state: 'ok', alerts: [{ level: 'watch', count: 0, text: 'c' }, { level: 'watch', count: 'x', text: 'd' }, { level: 'watch', count: 2.5, text: 'e' }] }
+      nightly: { state: 'ok', alerts: [{ level: 'watch', key: 'nightly-failed', count: 3, text: 'a' }, { level: 'problem', key: 'nightly-broke', count: 611, text: 'b' }] }
     };
     const st = logic.navState(GROUPS, results, LEVELS);
-    expect(st.userissues).toEqual({ count: 20, dot: 'watch' });
-    expect(st.nightly).toEqual({ count: 4, dot: 'problem' });
-    expect(st.research!.count).toBe(4);
+    expect(st.userissues).toEqual({ count: 0, dot: 'watch' });
+    expect(st.nightly).toEqual({ count: 1, dot: 'problem' });
+    // The page says which lines wait on a person (pageSummary.ts lineBucket: a choice at Watch is one too).
+    const acts = (a: { level: string; key?: string }) => a.level !== 'watch' || a.key === 'nightly-failed';
+    expect(logic.navState(GROUPS, results, LEVELS, acts).nightly).toEqual({ count: 2, dot: 'problem' });
   });
 
-  it('draws the last 7 days as the watch kept them, and today as the page counts it now', () => {
-    const today = Date.parse('2026-12-10T03:00:00Z');
-    const days = [['2026-12-02', 9], ['2026-12-03', 2], ['2026-12-05', 4], ['2026-12-09', 5], ['2026-12-10', 7]];
-    // The 2nd is 8 days ago, so not drawn; the kept value for today gives way to the page's own count.
-    expect(logic.navTrend(days, 6, today)).toEqual([2, null, 4, null, null, null, 5, 6]);
-    // Days before 2026-12-02 kept lines, not issues (20 open user issues kept as 1): the line leaves them out.
-    expect(logic.navTrend([['2026-11-30', 1], ['2026-12-01', 1], ['2026-12-03', 20]], 21, Date.parse('2026-12-04T03:00:00Z')))
-      .toEqual([null, null, null, null, null, null, 20, 21]);
-    const svg = logic.navSpark([2, null, 4, null, null, null, 5, 6]);
-    expect(svg).toContain('<polyline points="1.5,');
-    expect(svg).toContain('data-tip="Last 7 days: 2 · – · 4 · – · – · – · 5 · 6"');
-    expect(logic.navSpark([null, null, null, null, null, null, null, 3])).toBe('');
-    expect(logic.navSpark([0, 0, null, 0, 0, 0, 0, 0])).toBe('');
-    expect(logic.navTrend(null, 0, today)).toEqual([null, null, null, null, null, null, null, 0]);
+  it('gives the folded Systems line the rows of all its pages and their most urgent dot', () => {
+    const st: NavState = { jobs: { count: 2, dot: 'problem' }, database: { count: 0, dot: 'ok' }, storage: { count: 1, dot: 'watch' }, access: { count: 0, dot: 'wait' } };
+    expect(logic.navFold(['jobs', 'database', 'storage', 'access'], st, LEVELS)).toEqual({ count: 3, dot: 'problem' });
+    expect(logic.navFold(['database', 'access'], st, LEVELS)).toEqual({ count: 0, dot: 'wait' });
+    expect(logic.navFold(['database'], st, LEVELS)).toEqual({ count: 0, dot: 'ok' });
+    expect(logic.navFold(['x'], { x: { count: 0, dot: 'off' } }, LEVELS)).toEqual({ count: 0, dot: 'off' });
   });
 
   it('says a section still loads or is not connected, never OK before every part answered', () => {
@@ -82,6 +89,6 @@ describe('the menu', () => {
     const part = { ...all(okSection) };
     delete part.expo;
     expect(logic.navState(GROUPS, part, LEVELS).releases!.dot).toBe('wait');
-    expect(logic.navState(GROUPS, all({ state: 'off', alerts: [], setup: 'x' }), LEVELS).stores!.dot).toBe('off');
+    expect(logic.navState(GROUPS, all({ state: 'off', alerts: [], setup: 'x' }), LEVELS).releases!.dot).toBe('off');
   });
 });

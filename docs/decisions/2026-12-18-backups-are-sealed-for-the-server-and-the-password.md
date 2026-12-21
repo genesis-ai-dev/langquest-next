@@ -33,3 +33,15 @@ native one, the rest noble's (`apps/mobile/src/backup/backupCryptoModel.ts`).
 Reverse if: scrypt at this cost proves too slow on the cheapest field phone
 (it was not measured on one before release), or a later need (a spare key, a
 second server) wants a third wrap.
+
+Amended (2026-12-21, Carl Sauder): scrypt's mixing on a phone is the app's own
+(`apps/mobile/src/backup/scryptModel.ts`), not noble's; the function and its
+cost are the same, so every backup opens as before. On a real phone the sheet
+stood on the password for a long time after the folder was picked. noble's
+scrypt gives way only to promises, so the app could not hear the picker or
+draw, and it calls a function for each of 134 million rotations, which Hermes,
+with no machine code, pays for in full. Written in place it takes 2.3 s
+instead of 3.5 as release bytecode on an Android emulator, and it rests on a
+native call, so the app goes on meanwhile. Its answers are held to RFC 7914's
+vectors and Node's. A native scrypt would take a fraction of a second, but
+needs a store build, so phones would get it only from the store.

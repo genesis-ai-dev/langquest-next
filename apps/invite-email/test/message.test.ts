@@ -92,6 +92,14 @@ describe('blue check code email (decisions.md 173)', () => {
     expect(c.html).toContain('Bible &lt;b&gt;Society&lt;/b&gt;');
     expect(c.html).not.toContain('<b>Society');
   });
+  it('says what a blue check is, in the app\'s own words, for a reader who never opened LangQuest', () => {
+    const meaning = 'A blue check means the LangQuest team has verified this organization. It is not an approval or endorsement of what the organization publishes.';
+    const c = verificationCodeContent(parseCodeMessage(code, now)!, now);
+    expect(c.text).toContain(`bible-society.example.\n\n${meaning}\n\n`);
+    expect(c.html).toContain(`<p>${meaning}</p>`);
+    const fr = verificationCodeContent(parseCodeMessage({ ...code, locale: 'fr' }, now)!, now);
+    expect(fr.text).toContain('Une coche bleue signifie que l\'équipe LangQuest a vérifié cette organisation.');
+  });
   it('is written in the admin\'s language, right to left where it reads that way', () => {
     const fr = verificationCodeContent(parseCodeMessage({ ...code, locale: 'fr' }, now)!, now);
     expect(fr.subject).toBe('Votre code LangQuest : 042917');

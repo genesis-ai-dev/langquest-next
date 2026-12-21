@@ -8690,15 +8690,24 @@
   "backup": {
     "title": "Nakala ya akiba",
     "help": "Nakala ya kazi iliyo kwenye simu hii ambayo bado haijafika kwenye seva, imefungwa kwa nenosiri lako. Iweke kwenye kadi au flash ya USB, mbali na simu.",
-    "intro": "Simu hii ikipotea au ikichukuliwa kabla kazi yako haijafika kwenye seva, nakala ya akiba inairudisha. Ina tu kile ambacho seva bado haina, kimefungwa kwa nenosiri lako. Iweke kwenye kadi ya kumbukumbu au flash ya USB, mbali na simu.",
+    "intro": "Nakala ya akiba hurudisha kazi ambayo bado haijafika kwenye seva. Imefungwa kwa nenosiri lako.",
     "save": "Hifadhi nakala ya akiba",
+    "saveFor": "Husaidia simu ikipotea, ikiibiwa au ikiharibika. Ihifadhi kwenye kadi ya kumbukumbu au flash ya USB, kisha weka kadi au flash hiyo mbali na simu.",
     "saveHelp": "Chagua folda kwenye kadi ya kumbukumbu au flash ya USB, na simu itaandika faili ya nakala ya akiba humo.",
+    "where": "Hatua inayofuata, simu itauliza pa kuiweka. Gusa mistari mitatu iliyo juu, chagua kadi ya kumbukumbu au flash ya USB, kisha tengeneza folda mpya humo.",
     "restore": "Rejesha kutoka kwa nakala ya akiba",
     "restoreHelp": "Hurudisha kazi iliyo katika nakala ya akiba uliyohifadhi, kwenye simu hii au simu mpya. Haihitaji intaneti.",
-    "folder": "Nakala ya akiba isasishwe yenyewe",
     "folderHand": "Weka nakala moja ya akiba ikiwa imesasishwa",
-    "folderSub": "Simu huisasisha baada ya kila kipindi cha kazi",
     "folderSubHand": "Isasishe hapa wakati flash ya USB imechomekwa. Hakuna nenosiri linalohitajika.",
+    "card": {
+      "label": "Weka nakala kwenye kadi ya kumbukumbu ya simu hii",
+      "sub": "Nakala hujisasisha yenyewe kila unapofanya kazi mpya. Huwekwa kwenye kadi ndogo ya kumbukumbu unayoongeza mwenyewe kwenye simu, na kwenye simu nyingi huchomekwa kando ya laini (kadi ya SIM). Si kadi wala flash unayochomeka pale chaja inapochomekwa. Nakala husaidia simu ikiharibika au ikifutwa kila kitu, lakini haisaidii simu ikipotea au ikichukuliwa.",
+      "onSub": "Hujisasisha yenyewe kila unapofanya kazi mpya, mradi kadi iwe kwenye simu.",
+      "goesSaved": "Simu ikipotea au ikichukuliwa, nakala hii huenda nayo. Nakala ya akiba uliyohifadhi mwenyewe mara ya mwisho: {{ago}}.",
+      "goesNever": "Simu ikipotea au ikichukuliwa, nakala hii huenda nayo. Hifadhi pia nakala ya akiba, na uiweke mbali na simu.",
+      "where": "Hatua inayofuata, simu itauliza pa kuiweka. Gusa mistari mitatu iliyo juu, chagua Kadi ya SD, kisha tengeneza folda mpya humo.",
+      "notCard": "Folda hiyo haiko kwenye kadi ya kumbukumbu. Gusa mistari mitatu iliyo juu na uchague Kadi ya SD. Ikiwa haipo, tumia Hifadhi nakala ya akiba badala yake."
+    },
     "update": "Sasisha nakala ya akiba",
     "updateHelp": "Chagua folda ya nakala ya akiba kwenye flash ya USB. Kilicho kipya pekee ndicho kinachoandikwa, na nenosiri haliulizwi.",
     "doneHelp": "Hufunga hiki na kurudi kwenye Usawazishaji na matumizi nje ya mtandao.",
@@ -8707,6 +8716,8 @@
       "saved": "Ilihifadhiwa mwisho: {{ago}}",
       "folder": "Iko kwenye folda · imesasishwa: {{ago}}",
       "folderGone": "Folda ya nakala ya akiba haipo au imejaa",
+      "card": "Iko kwenye kadi ya kumbukumbu · imesasishwa: {{ago}}",
+      "cardGone": "Kadi ya kumbukumbu imetolewa au imejaa",
       "nothing": "Seva ina kazi yako yote"
     },
     "now": {
@@ -8753,7 +8764,9 @@
       "done": "Imehifadhiwa",
       "doneLine": "Ina {{holds}}.",
       "parts_one": "Ni faili moja.",
-      "parts_other": "Ni faili {{count, number}}. Ziweke pamoja."
+      "parts_other": "Ni faili {{count, number}}. Ziweke pamoja.",
+      "apart": "Toa kadi au flash ya USB na uiweke mbali na simu.",
+      "onPhone": "Nakala hii ya akiba iko kwenye simu yenyewe, kwa hivyo simu ikipotea nayo inapotea. Hifadhi nyingine kwenye kadi ya kumbukumbu au flash ya USB."
     },
     "restoring": {
       "pick": "Chagua nakala ya akiba",
@@ -8771,8 +8784,9 @@
       "done": "Imerejeshwa"
     },
     "parts": {
-      "missing": "Sehemu ambazo bado hazipo: {{parts}}. Zirejeshe utakapozipata.",
-      "more": "Huenda nakala hii ya akiba ina sehemu zaidi. Zirejeshe utakapozipata."
+      "missing": "Faili ambazo bado hazipo: {{files}}. Zirejeshe utakapozipata.",
+      "first": "faili la kwanza, ambalo jina lake halina namba ya sehemu",
+      "more": "Huenda nakala hii ya akiba ina faili zaidi. Zirejeshe utakapozipata."
     },
     "restored": {
       "own_one": "Badiliko lako {{count, number}} litaenda kwenye seva ukiwa mtandaoni tena.",
@@ -8789,8 +8803,7 @@
       "waiting_other": "Mabadiliko {{count, number}} ya wenzako yanaweza kutumwa tu kutoka kwenye simu zao au nakala zao za akiba.",
       "refused_one": "Badiliko {{count, number}} halikupita ukaguzi wake na liliachwa nje.",
       "refused_other": "Mabadiliko {{count, number}} hayakupita ukaguzi wake na yaliachwa nje.",
-      "damaged_one": "Kipande {{count, number}} cha nakala ya akiba kimeharibika na kiliachwa nje.",
-      "damaged_other": "Vipande {{count, number}} vya nakala ya akiba vimeharibika na viliachwa nje.",
+      "damaged": "Vilivyoharibika na kuachwa nje: {{what}}.",
       "notHere_one": "Pakua lugha {{count, number}} zaidi ili uone yote.",
       "notHere_other": "Pakua lugha {{count, number}} zaidi ili uone yote."
     },

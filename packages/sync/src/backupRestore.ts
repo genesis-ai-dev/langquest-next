@@ -50,14 +50,17 @@ export interface BackupRestoreReport {
   refused: number;
   files: number;
   filesAlready: number;
-  /** Pieces that failed their seal or their hash, by kind: each is refused alone. */
-  damaged: { events: number; files: number };
+  /**
+   * Pieces that failed their seal or their hash, by kind: each is refused alone. `changes` counts
+   * the rows the damaged events pieces held, from the sealed index, so a person reads what was lost.
+   */
+  damaged: { events: number; files: number; changes: number };
   /** Organization and stream of every language the restore wrote to. */
   streams: { orgId: string; streamId: string }[];
 }
 
 export const emptyRestoreReport = (): BackupRestoreReport => ({
-  own: 0, teammates: 0, rejected: 0, already: 0, waiting: 0, refused: 0, files: 0, filesAlready: 0, damaged: { events: 0, files: 0 }, streams: []
+  own: 0, teammates: 0, rejected: 0, already: 0, waiting: 0, refused: 0, files: 0, filesAlready: 0, damaged: { events: 0, files: 0, changes: 0 }, streams: []
 });
 
 /** Why a restore stops before writing anything. */
@@ -150,8 +153,10 @@ export async function restoreBackupPart(opened: OpenedBackup, target: BackupRest
         value = null;
       }
       const piece = parseBackupEvents(value);
-      if (!piece || piece.orgId !== entry.orgId || piece.streamId !== entry.streamId) report.damaged.events += 1;
-      else await restoreEvents(piece, target, report);
+      if (!piece || piece.orgId !== entry.orgId || piece.streamId !== entry.streamId) {
+        report.damaged.events += 1;
+        report.damaged.changes += entry.rows ?? 0;
+      } else await restoreEvents(piece, target, report);
     } else await restoreFile(opened, entry, target, report);
     done += entry.size;
     target.progress?.(done, total);

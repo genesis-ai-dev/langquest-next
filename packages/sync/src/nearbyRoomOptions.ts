@@ -224,7 +224,8 @@ export interface NearbyRoomOptions {
   /** Which way the room runs, for its record when it stops: on Share nearby, or quietly while LangQuest is open. */
   mode?: NearbyRoomMode;
   /**
-   * The teammates, by install key, a share the person tapped is for (a `run`, 2026-12-16): on an iPhone, an Android among
+   * The teammates, by install key, a share the person tapped is for (a `run`, 2026-12-16). Each is worth one session in it,
+   * whatever the two last finished with (`PartnerInRange.shareDue`, 2026-12-21). On an iPhone, an Android among
    * them is called with the iPhone's name and connects at once, as one the room is asked to meet is (`NearbyRoom.ask`).
    */
   callFor?: (installKey: string) => boolean;

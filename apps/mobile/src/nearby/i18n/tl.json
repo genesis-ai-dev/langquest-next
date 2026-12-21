@@ -123,6 +123,7 @@
       "recordings": "Mga rekording na ibabahagi kay {{name}}: {{n}}",
       "recordingsHere": "Kailangan ng mga ito ng mas mabilis na koneksiyon. I-tap ang Ibahagi ang mga rekording habang malapit sa iyo si {{name}}.",
       "recordingsThere": "Kailangan ng mga ito ng mas mabilis na koneksiyon. Sabihan si {{name}} na i-tap ang Ibahagi ang mga rekording sa telepono niya.",
+      "recordingsWifi": "Kailangan ng mga ito ng mas mabilis na koneksiyon. Tiyaking naka-on ang Wi-Fi sa dalawang telepono, kahit walang network na makokonektahan, saka i-tap ang Ibahagi ang mga rekording sa dalawa.",
       "recordingsSettings": "Kailangan ng mga ito ng mas mabilis na koneksiyon, na nangangailangan ng Local Network. Payagan ito para sa LangQuest sa settings ng iPhone.",
       "shareRecordings": "Ibahagi ang mga rekording",
       "shareRecordingsHelp": "Nagbabahagi nang buong bilis sa kasamahang ito hanggang maging napapanahon kayo: nananatiling bukas ang screen at dumadaan ang mga rekording sa magkabilang direksiyon. Kusa itong humihinto.",

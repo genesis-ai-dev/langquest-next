@@ -700,7 +700,8 @@ Apple's side of it is in `docs/app-store-declarations.md`, "Encryption".
 Backups (2026-12-18, `docs/backups.md`) add a seal for a file the person saves:
 AES-256-GCM (expo-crypto, Android's own `javax.crypto` and Apple's CryptoKit),
 its key wrapped with X25519MLKEM768 and with scrypt over the person's password
-(`@noble/curves`, `@noble/post-quantum`, `@noble/hashes`), the same kind of
+(`@noble/curves`, `@noble/post-quantum`, `@noble/hashes`, scrypt's mixing in the
+app's own code since 2026-12-21), the same kind of
 published standard algorithms protecting the team's own data, so the
 classification above covers them too.
 

@@ -176,8 +176,9 @@ export const failureCode = (e: unknown) => (e instanceof YouTubeError ? e.code :
 /**
  * Puts up what is due, then asks again, so videos chosen while it ran go up
  * in the same run; each version is tried once a run, and no more than a
- * day's uploads are tried. A full channel is tried again as soon as its room
- * comes (`hasRoom`), between the other channels' uploads. When only full
+ * day's uploads are tried. As soon as a full channel's room comes
+ * (`roomCame`), the run asks for the list again and tries that channel's
+ * videos first, wherever the order put them (`hasRoom`). When only full
  * channels have videos left, the run waits for room on the one whose room
  * comes first, when it comes soon (`waitForRoom`): on 2026-12-15 the run
  * reached Spanish two seconds before the day-old uploads left Spanish's 24
@@ -189,7 +190,8 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
   await tendChannels(deps, run, report);
   while (!report.outOfQuota && !deps.stopping() && run.tried.size < DAY_UPLOADS) {
     const asked = (await deps.due(ASKED)).filter((v) => !run.tried.has(key(v)));
-    const due = asked.filter((v) => hasRoom(run, v.channelId, now()));
+    for (const channelId of [...run.full.keys()]) hasRoom(run, channelId, now());
+    const due = asked.filter((v) => !run.full.has(v.channelId));
     if (due.length) {
       await publishSome(deps, run, due, report);
       continue;
@@ -278,6 +280,19 @@ function hasRoom(run: Run, channelId: string, now: number): boolean {
   run.full.delete(channelId);
   run.freedAt.set(channelId, run.upOn.get(channelId) ?? 0);
   return true;
+}
+
+/**
+ * Whether a full channel's room came, so the run asks for the due list again
+ * and frees the channel. On 2026-12-21 every Tagalog video came first in the
+ * order, as none was up; Tagalog was full at the start of the morning run, and
+ * its room came two minutes in, when the run had passed Tagalog's place in the
+ * list: the other channels used YouTube's units for the day, and Tagalog got
+ * no video that day.
+ */
+function roomCame(run: Run, now: number): boolean {
+  for (const [channelId, at] of run.full) if (!run.noRoom.has(channelId) && now >= at) return true;
+  return false;
 }
 
 /**
@@ -452,7 +467,9 @@ async function publishSome(deps: PublisherDeps, run: Run, due: Due[], report: Pu
 
   for (const video of due) {
     if (deps.stopping() || run.tried.size >= DAY_UPLOADS) break;
-    if (!hasRoom(run, video.channelId, (deps.now ?? Date.now)())) continue;
+    // Back to the list, so the channel's videos are tried first wherever the order put them.
+    if (roomCame(run, (deps.now ?? Date.now)())) return;
+    if (run.full.has(video.channelId)) continue;
     run.tried.add(key(video));
     report.due += 1;
     const trailer = video.tutorial === TRAILER;
