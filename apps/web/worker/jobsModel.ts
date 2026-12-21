@@ -43,7 +43,10 @@ export const JOBS = {
   'org-export': { job: 'org_export', entrypoint: ['node', 'orgexport.mjs'], timeLimitMs: 240 * 60_000 },
   // Backups uploaded through the web app (server/backupOpen.ts, docs/backup-files-plan.md 6.2): started when an
   // upload is complete, opens each with the server's backup key and delivers its work. A part is at most about 2 GB.
-  'backup-open': { job: 'backup_open', entrypoint: ['node', 'backupopen.mjs'], timeLimitMs: 120 * 60_000 }
+  'backup-open': { job: 'backup_open', entrypoint: ['node', 'backupopen.mjs'], timeLimitMs: 120 * 60_000 },
+  // Every Linear issue of the team copied into the database (server/issuesCopy.ts, docs/issues-plan.md): each half hour
+  // what changed, at most a few calls; the first run all of about 600 issues, 3,000 comments and their files.
+  'issues-copy': { job: 'issues_copy', entrypoint: ['node', 'issuescopy.mjs'], timeLimitMs: 60 * 60_000 }
 } as const satisfies Record<string, JobSpec>;
 
 export type JobKey = keyof typeof JOBS;
@@ -73,7 +76,9 @@ export const JOB_TICK = '*/5 * * * *';
  * for. The day's comments on the videos are read first, at midnight in
  * California, before that intake: the uploads that follow use up YouTube's
  * day of units, and a reading at 23:50 UTC found none left on 4 to 9
- * November 2026 (186, amended 2026-11-13).
+ * November 2026 (186, amended 2026-11-13). The copy of the Linear issues runs
+ * each half hour at :25 and :55, apart from the import's quarter hours
+ * (docs/issues-plan.md).
  */
 export function jobsDue(scheduledTime: number): { key: JobKey; all?: true }[] {
   const t = new Date(scheduledTime);
@@ -84,6 +89,7 @@ export function jobsDue(scheduledTime: number): { key: JobKey; all?: true }[] {
   if (t.getUTCHours() === 4 && minute === 35) due.push({ key: 'blob-reconcile' });
   if (pacificHour(t) === 0 && minute === 0) due.push({ key: 'tutorial-comments' });
   if (pacificHour(t) === 0 && minute === 5) due.push({ key: 'tutorial-intake' });
+  if (minute % 30 === 25) due.push({ key: 'issues-copy' });
   return due;
 }
 
@@ -391,6 +397,8 @@ export function jobEnv(key: JobKey, s: JobSettings): { env: Record<string, strin
     if (!s.API_URL) return { refuse: 'backup open: API_URL not set on the Worker' };
     return { env: { ...env, API_URL: s.API_URL, BACKUP_SERVER_KEYS: s.BACKUP_SERVER_KEYS } };
   }
+  // The copy of the Linear issues reads Linear with its key: off without it (the preview stack has none).
+  if (key === 'issues-copy') return s.LINEAR_API_KEY ? { env: { ...env, LINEAR_API_KEY: s.LINEAR_API_KEY } } : { skip: 'disabled' };
   if (s.V2_IMPORT_ENABLED !== 'true') return { skip: 'disabled' };
   const missing = (['API_URL', 'V2_SUPABASE_ANON_KEY'] as const).filter((k) => !s[k]);
   if (missing.length) return { refuse: `v2 import: ${missing.join(', ')} not set on the Worker (npm run secrets)` };

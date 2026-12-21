@@ -235,7 +235,7 @@ function nearbyView(d) {
 /** Each server job in plain words; its code name stays in its help and in All the details. */
 const JOB_WORDS = {
   account_delete: 'Delete accounts people asked to delete', blob_reconcile: 'Nightly check of recordings against the log', daily_totals: 'Daily totals for the charts',
-  fold_canary: 'Nightly check that saved copies are right', job_starts: 'Start the jobs on time', ops_counts: 'Count the numbers for this dashboard',
+  fold_canary: 'Nightly check that saved copies are right', issues_copy: 'Copy the Linear issues into the database', job_starts: 'Start the jobs on time', ops_counts: 'Count the numbers for this dashboard',
   projection: 'Bring each language up to date', projection_large: 'Bring the large languages up to date', push_delivery: 'Send phone notifications',
   snapshot: 'Make the downloads for each language', snapshot_purge: 'Remove old downloads', tutorial_comments: 'Read comments on the tutorial videos',
   tutorial_intake: 'Take in new tutorial films', tutorial_publish: 'Put tutorial videos on YouTube', tutorial_review: 'Claude’s look at the tutorial videos',
