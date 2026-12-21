@@ -88,8 +88,7 @@ export function RestoreSheet(props: { actorId: string; language: LanguageHandle;
     const done = await restoreBackups(mine, {
       actorId, progress: work.moved, stopped: work.stopped,
       refold: async (orgId, streamId) => {
-        const nearby = language.nearby();
-        if (nearby && orgId === language.orgId && streamId === language.languageId) await nearby.client.load();
+        if (orgId === language.orgId && streamId === language.languageId) await language.restored();
       }
     });
     if (done.outcome !== 'ok') { finish(done.outcome, 'look'); return; }

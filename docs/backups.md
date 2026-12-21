@@ -61,7 +61,9 @@ store's meta (`packages/sync/src/unsentFiles.ts`), and a save, the count in the 
 copy's update all read every language's from there. The list is all the server lacks, a teammate's
 file this person may not send among it. A restore adds the recordings it brought back to it, and
 those it found here already, since a restore the phone stopped may have brought them; else
-nothing would say they are here while their language is closed. A language that is not all on the
+nothing would say they are here while their language is closed. One open on screen is read again
+(`LanguageSession.restored`), so what came back counts and goes at once, and the copy on the card
+is brought up to date as the restore sheet closes. A language that is not all on the
 phone yet (just restored, opened offline, its download cut off) keeps on the list what it cannot
 name so far, and drops it once a sync left all of it here. A file the server has at another size is
 still to upload. Until 2026-12-21 only a save by hand added
