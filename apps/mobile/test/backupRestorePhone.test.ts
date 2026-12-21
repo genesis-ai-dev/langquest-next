@@ -84,6 +84,35 @@ describe('restoring', () => {
     expect(await restore.lookAtPicked({ files: filesOf(other) })).toEqual({ outcome: 'not-a-backup' });
   });
 
+  it('says what was picked and does not read, though another opened, and looks in the folders inside too', async () => {
+    // Why: of three files picked, one cut short was dropped in silence, and a folder with one backup hid those in the folders below it.
+    const dir = await twoDays();
+    const [first] = filesOf(dir) as unknown as FakeFile[];
+    first!.bytes = first!.bytes.slice(0, 30);
+    expect(await restore.lookAtPicked({ files: filesOf(dir) })).toMatchObject({ backups: [{}], left: { count: 1, why: 'unfinished' } });
+    (dir.createFile('photo.bin') as FakeFile).bytes = new Uint8Array(500).fill(7);
+    await twoDays(dir.folder('2025') as never);
+    // Whatever else a folder holds is no backup gone wrong.
+    const got = await restore.lookAtPicked({ folder: dir });
+    expect(got).toMatchObject({ left: { count: 1, why: 'unfinished' } });
+    expect('backups' in got && got.backups).toHaveLength(3);
+    expect(await restore.lookAtPicked({ files: filesOf(folderAt(`${STICK}/2025`)) })).toMatchObject({ backups: [{}, {}], left: null });
+  });
+
+  it('counts the languages this phone never downloaded, those with only a recording to bring back too', async () => {
+    const r = record(world.phone, ME, 2_000, 'L2');
+    await world.phone.store.setMeta('files-unsent:o/L2', JSON.stringify([[r.hash, 'm4a']]));
+    const dir = folderAt(STICK);
+    await backup.saveBackup(askOf(), dir);
+    world.phone = await newPhone(ME, { empty: true });
+    const got = await restore.openPicked(await look({ folder: dir }), 'pw');
+    expect(await restore.restoreBackups(got.backups, nothing)).toMatchObject({ outcome: 'ok', notHere: 2 });
+    // One downloaded whose log a checkpoint emptied is here: only its place in the log says so.
+    world.phone = await newPhone(ME, { empty: true });
+    await world.phone.store.setCursor('o', 'L1', 40);
+    expect(await restore.restoreBackups(got.backups, nothing)).toMatchObject({ outcome: 'ok', notHere: 1 });
+  });
+
   it('opens those the password fits and names the rest', async () => {
     const dir = folderAt(STICK);
     await backup.saveBackup(askOf({ password: 'last year' }), dir);

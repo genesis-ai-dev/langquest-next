@@ -2,9 +2,9 @@ import { isHash, type AnyEvent } from '@langquest-next/core';
 import { BACKUP_EVENTS_PIECE_MAX, type BackupEvents, type BackupRow } from '@langquest-next/core/backup';
 import { filesNamedBy, parseBatchManifest, utf8Encode } from '@langquest-next/core/nearby';
 import { AUDIO, FILE, type AudioRow } from './keptLanguage';
-import { FILES_WAITING } from './languageSession';
+import { FILES_WAITING, filesWaitingKey } from './languageSession';
 import type { EventStore, LocalEvent, NearbyBatchRow } from './types';
-import { UNSENT_FILES } from './unsentFiles';
+import { UNSENT_FILES, unsentFilesKey } from './unsentFiles';
 
 /**
  * What a backup holds (docs/backups.md): only what the server lacks. Every pending, nearby or
@@ -29,7 +29,7 @@ export interface BackupNamedFile {
 }
 
 /** `org/language` of a meta key's tail; an organization's id has no slash. */
-function streamOf(tail: string): { orgId: string; streamId: string } | null {
+function streamOf(tail: string): Stream | null {
   const cut = tail.indexOf('/');
   return cut > 0 && cut < tail.length - 1 ? { orgId: tail.slice(0, cut), streamId: tail.slice(cut + 1) } : null;
 }
@@ -71,26 +71,79 @@ export async function unsentFilesHere(store: EventStore, orgIds: ReadonlySet<str
   return out;
 }
 
+interface Stream { orgId: string; streamId: string }
+
 /** What the last checkpoint and the log since say of a closed language's recordings: named, here, and not said to be stored. */
-async function unlistedFilesOf(store: EventStore, at: { orgId: string; streamId: string }, have: ReadonlySet<string>): Promise<BackupNamedFile[]> {
+async function unlistedFilesOf(store: EventStore, at: Stream, have: ReadonlySet<string>): Promise<BackupNamedFile[]> {
   const named = new Map<string, BackupNamedFile>();
-  const stored = new Set<string>();
   for (const r of await store.keptById(at.orgId, at.streamId, AUDIO, [...have])) {
     const { f } = JSON.parse(r.json) as AudioRow;
     named.set(r.id, { hash: r.id, ...(f ? { format: f } : {}), ...at });
   }
-  for (const r of await store.keptById(at.orgId, at.streamId, FILE, [...have])) if ((JSON.parse(r.json) as { stored?: boolean }).stored) stored.add(r.id);
+  const stored = await storedFilesOf(store, at, have, (event) => {
+    for (const f of filesNamedBy(event)) if (have.has(f.hash) && !named.has(f.hash)) named.set(f.hash, { hash: f.hash, ...(f.format ? { format: f.format } : {}), ...at });
+  });
+  return [...named.values()].filter((f) => isHash(f.hash) && !stored.has(f.hash));
+}
+
+/** Which of these files this phone knows the server has, each with its size there: from the language's last checkpoint and the log since. */
+export async function storedFilesOf(store: EventStore, at: Stream, hashes: Iterable<string>, each?: (event: AnyEvent) => void): Promise<Map<string, number>> {
+  const asked = new Set(hashes);
+  const stored = new Map<string, number>();
+  for (const r of await store.keptById(at.orgId, at.streamId, FILE, [...asked])) {
+    const v = JSON.parse(r.json) as { stored?: boolean; size?: number };
+    if (v.stored) stored.set(r.id, v.size ?? 0);
+  }
   for (let after = 0; ;) {
     const page = await store.confirmedAfter(at.orgId, at.streamId, after, PAGE);
     for (const { event } of page) {
-      for (const f of filesNamedBy(event)) if (have.has(f.hash) && !named.has(f.hash)) named.set(f.hash, { hash: f.hash, ...(f.format ? { format: f.format } : {}), ...at });
-      if (event.type === 'v1.BlobStored') stored.add((event.payload as { hash: string }).hash);
-      if (event.type === 'v1.BlobInvalidated') stored.delete((event.payload as { hash: string }).hash);
+      each?.(event);
+      if (event.type !== 'v1.BlobStored' && event.type !== 'v1.BlobInvalidated') continue;
+      const { hash, size } = event.payload as { hash: string; size?: number };
+      if (event.type === 'v1.BlobInvalidated') stored.delete(hash);
+      else if (asked.has(hash)) stored.set(hash, size ?? 0);
     }
     if (page.length < PAGE) break;
     after = page[page.length - 1]!.event.serverSeq ?? after;
   }
-  return [...named.values()].filter((f) => isHash(f.hash) && !stored.has(f.hash));
+  return stored;
+}
+
+/** Organizations with work this phone has and the server lacks, wherever backups are on: some may be in none. */
+export async function unsentOrgsHere(store: EventStore): Promise<Set<string>> {
+  const out = new Set((await store.unsentStreams()).map((s) => s.orgId));
+  for (const [tail, text] of await store.metaUnder(UNSENT_FILES)) if (readUnsentFiles(text)?.length !== 0) out.add(streamOf(tail)?.orgId ?? '');
+  for (const [tail, count] of await store.metaUnder(FILES_WAITING)) if (Number(count) > 0) out.add(streamOf(tail)?.orgId ?? '');
+  out.delete('');
+  return out;
+}
+
+/**
+ * Recordings a restore put on this phone, on their languages' lists of what is still to upload: a
+ * change goes up before its recording, so one restored may have no unsent row naming it, and with
+ * its language closed nothing else would say it is here, unsent. The count beside each list goes
+ * up with it. A language with only the count, from an older build, keeps no list: what is here
+ * and unsent is worked out from its tables, which finds a restored file too.
+ */
+export async function listRestoredFiles(store: EventStore, files: readonly { hash: string; format: string; orgId: string; streamId: string }[]): Promise<void> {
+  const byStream = new Map<string, { at: Stream; files: { hash: string; format: string }[] }>();
+  for (const { orgId, streamId, hash, format } of files) {
+    const key = `${orgId}/${streamId}`;
+    const s = byStream.get(key) ?? { at: { orgId, streamId }, files: [] };
+    byStream.set(key, s);
+    s.files.push({ hash, format });
+  }
+  for (const { at, files: restored } of byStream.values()) {
+    const stored = await storedFilesOf(store, at, restored.map((f) => f.hash));
+    const text = await store.meta(unsentFilesKey(at.orgId, at.streamId));
+    const listed = readUnsentFiles(text ?? '');
+    const waiting = Number(await store.meta(filesWaitingKey(at.orgId, at.streamId))) || 0;
+    const there = new Set(listed?.map((f) => f.hash));
+    const fresh = restored.filter((f) => !stored.has(f.hash) && !there.has(f.hash));
+    if (fresh.length === 0) continue;
+    if (listed || waiting === 0) await store.setMeta(unsentFilesKey(at.orgId, at.streamId), JSON.stringify([...(listed ?? []), ...fresh].map((f) => [f.hash, f.format])));
+    await store.setMeta(filesWaitingKey(at.orgId, at.streamId), String(Math.max(waiting, listed?.length ?? 0) + fresh.length));
+  }
 }
 
 /** Unsigned rows go in pieces of at most this many. */

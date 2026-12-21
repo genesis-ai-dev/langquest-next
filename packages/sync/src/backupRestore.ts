@@ -1,6 +1,7 @@
-import { keepsBatch, parseBackupEvents, restorePlanOf, utf8Decode, type BackupEvents, type BackupPiece } from '@langquest-next/core/backup';
+import { keepsBatch, restorePlanOf, type BackupEvents, type BackupPiece } from '@langquest-next/core/backup';
 import { parseBatchManifest, type RevocationList, type Sha256, type Verify } from '@langquest-next/core/nearby';
-import type { BackupOpenError, OpenedBackup } from './backupRead';
+import { listRestoredFiles } from './backupContents';
+import { eventsOf, type BackupOpenError, type OpenedBackup } from './backupRead';
 import { checkBatchPage, type NearbyIntake } from './nearbyIntake';
 import type { NearbyMarks } from './nearbyMarks';
 import type { EventStore, LocalEvent } from './types';
@@ -89,6 +90,14 @@ async function checkedIds(piece: BackupEvents, check: BackupBatchCheck | undefin
   return 'reason' in checked ? null : new Set(checked.events.map((e) => e.id));
 }
 
+/** An events piece opened, checked against its entry, and restored; one that does not open or match is counted as damaged. */
+async function restoreEventsPiece(opened: OpenedBackup, entry: BackupPiece, target: BackupRestoreTarget, report: BackupRestoreReport): Promise<void> {
+  const piece = await eventsOf(opened, entry);
+  if (piece && piece.orgId === entry.orgId && piece.streamId === entry.streamId) return restoreEvents(piece, target, report);
+  report.damaged.events += 1;
+  report.damaged.changes += entry.rows ?? 0;
+}
+
 /** Restores one events piece. Rows go in insert-only, with the batch that carries them. */
 async function restoreEvents(piece: BackupEvents, target: BackupRestoreTarget, report: BackupRestoreReport): Promise<void> {
   const plan = restorePlanOf(piece, target.me, await checkedIds(piece, target.check));
@@ -113,10 +122,11 @@ async function restoreEvents(piece: BackupEvents, target: BackupRestoreTarget, r
   if (!report.streams.some((s) => s.orgId === piece.orgId && s.streamId === piece.streamId)) report.streams.push({ orgId: piece.orgId, streamId: piece.streamId });
 }
 
-async function restoreFile(opened: OpenedBackup, entry: BackupPiece, target: BackupRestoreTarget, report: BackupRestoreReport): Promise<void> {
+/** Whether the recording is on the phone now and was not before. */
+async function restoreFile(opened: OpenedBackup, entry: BackupPiece, target: BackupRestoreTarget, report: BackupRestoreReport): Promise<boolean> {
   if (await target.files.has(entry.hash)) {
     report.filesAlready += 1;
-    return;
+    return false;
   }
   const sink = await target.files.begin({ hash: entry.hash, format: entry.format ?? 'm4a' });
   let ok = false;
@@ -130,6 +140,7 @@ async function restoreFile(opened: OpenedBackup, entry: BackupPiece, target: Bac
   }
   if (ok) report.files += 1;
   else report.damaged.files += 1;
+  return ok;
 }
 
 /**
@@ -142,24 +153,17 @@ export async function restoreBackupPart(opened: OpenedBackup, target: BackupRest
   const pieces = [...opened.index.pieces].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'events' ? -1 : 1));
   const total = pieces.reduce((n, p) => n + p.size, 0);
   let done = 0;
-  for (const entry of pieces) {
-    if (entry.kind === 'events') {
-      const plain = await opened.piece(entry);
-      const text = plain ? utf8Decode(plain) : null;
-      let value: unknown = null;
-      try {
-        value = text === null ? null : JSON.parse(text);
-      } catch {
-        value = null;
-      }
-      const piece = parseBackupEvents(value);
-      if (!piece || piece.orgId !== entry.orgId || piece.streamId !== entry.streamId) {
-        report.damaged.events += 1;
-        report.damaged.changes += entry.rows ?? 0;
-      } else await restoreEvents(piece, target, report);
-    } else await restoreFile(opened, entry, target, report);
-    done += entry.size;
-    target.progress?.(done, total);
+  const landed: { hash: string; format: string; orgId: string; streamId: string }[] = [];
+  try {
+    for (const entry of pieces) {
+      if (entry.kind === 'events') await restoreEventsPiece(opened, entry, target, report);
+      else if (await restoreFile(opened, entry, target, report)) landed.push({ hash: entry.hash, format: entry.format ?? 'm4a', orgId: entry.orgId, streamId: entry.streamId });
+      done += entry.size;
+      target.progress?.(done, total);
+    }
+  } finally {
+    // One stopped part way keeps what it wrote, so what landed is listed all the same.
+    await listRestoredFiles(target.store, landed);
   }
   for (const s of report.streams) await target.refold?.(s.orgId, s.streamId);
   return report;

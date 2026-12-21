@@ -1,7 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BACKUP_HEADER_MAX, BACKUP_TRAILER_BYTES, readBackupHead } from '@langquest-next/core/backup';
+import { bytesToHex } from '@langquest-next/core/nearby';
 import { fromService, resolveRange } from './blobs';
 import { serviceClient, type Env } from './env';
+import { subtleSha256 } from './nearbyKeys';
 import { RELAY_MAX_BODY, relayAs, type RelayWork } from './relay';
 
 /**
@@ -46,6 +48,8 @@ export interface UploadRow {
   uploadedBy: string;
   orgIds: string[];
   sizeBytes: number;
+  /** Of the first bytes sent to begin it; null for one begun before 2026-12-21. */
+  headSha256: string | null;
   uploadId: string | null;
   parts: UploadPart[];
   status: UploadStatus;
@@ -84,6 +88,7 @@ export interface NewUpload {
   uploadedBy: string;
   orgIds: string[];
   sizeBytes: number;
+  headSha256: string;
   uploadId: string;
 }
 
@@ -93,7 +98,7 @@ export interface BackupStore {
   /** A new row, uploading; null when one for the same uploader, backup and part was made meanwhile. */
   create(row: NewUpload): Promise<UploadRow | null>;
   /** The row begun again from `from`: a new multipart upload, no parts, no result, a new week; null when its status moved meanwhile. */
-  restart(id: string, from: UploadStatus, row: Pick<NewUpload, 'orgIds' | 'sizeBytes' | 'uploadId'>, now: number): Promise<UploadRow | null>;
+  restart(id: string, from: UploadStatus, row: Pick<NewUpload, 'orgIds' | 'sizeBytes' | 'headSha256' | 'uploadId'>, now: number): Promise<UploadRow | null>;
   /** Records a part (in place of one of the same number) while the row is uploading; null when it no longer is. */
   addPart(id: string, part: UploadPart): Promise<UploadRow | null>;
   /** Moves a row from one status to another, with a code when it failed; null when it was not in `from`. */
@@ -250,8 +255,10 @@ async function expire(uploadedBy: string | null, deps: BackupDeps): Promise<Uplo
  * missing. The head is checked before any byte of the file is taken: a backup, of a format this
  * server reads, sealed for a key it holds, naming an organization the person is a live member of
  * with backups turned on. A queued, opening or done upload answers as it is; a failed or expired
- * one, or one under way for another file of the same id, begins again. So does a done one of
- * another size: a kept folder packed again after it was updated (a file of one id never changes).
+ * one, or one under way or done for another file of the same id, begins again: a kept folder packed
+ * again after it was updated (a saved file of one id never changes). Another size says it is
+ * another file, and so do other first bytes, which name the folder's update: a folder can be
+ * updated and keep its size.
  */
 async function begin(request: Request, profileId: string, deps: BackupDeps): Promise<Response> {
   const size = Number(request.headers.get('x-backup-size'));
@@ -282,22 +289,24 @@ async function begin(request: Request, profileId: string, deps: BackupDeps): Pro
   }
 
   const key = backupKey(profileId, header.id, header.part);
+  const headSha256 = bytesToHex(await subtleSha256(bytes));
+  const otherFile = (r: UploadRow) => r.sizeBytes !== size || (r.headSha256 !== null && r.headSha256 !== headSha256);
   let row = await deps.store.find(profileId, header.id, header.part);
   if (!row) {
     const { uploadId } = await deps.bucket.create(key);
-    row = await deps.store.create({ backupId: header.id, part: header.part, uploadedBy: profileId, orgIds: header.orgIds, sizeBytes: size, uploadId });
+    row = await deps.store.create({ backupId: header.id, part: header.part, uploadedBy: profileId, orgIds: header.orgIds, sizeBytes: size, headSha256, uploadId });
     if (!row) {
       // Another request made the row first (two tabs): this upload goes, and theirs answers.
       await deps.bucket.abort(key, uploadId).catch(() => undefined);
       row = await deps.store.find(profileId, header.id, header.part);
       if (!row) throw new Error('backup_uploads: the row made meanwhile is gone');
     }
-  } else if (row.status === 'failed' || row.status === 'expired' || (row.status === 'done' && row.sizeBytes !== size)
-    || (row.status === 'uploading' && (!row.uploadId || row.sizeBytes !== size || !sameIds(row.orgIds, header.orgIds)))) {
+  } else if (row.status === 'failed' || row.status === 'expired' || (row.status === 'done' && otherFile(row))
+    || (row.status === 'uploading' && (!row.uploadId || otherFile(row) || !sameIds(row.orgIds, header.orgIds)))) {
     // Begun again in a new multipart upload, so no part of another file is mixed in.
     if (row.status === 'uploading' && row.uploadId) await deps.bucket.abort(key, row.uploadId).catch(() => undefined);
     const { uploadId } = await deps.bucket.create(key);
-    const again = await deps.store.restart(row.id, row.status, { orgIds: header.orgIds, sizeBytes: size, uploadId }, deps.now());
+    const again = await deps.store.restart(row.id, row.status, { orgIds: header.orgIds, sizeBytes: size, headSha256, uploadId }, deps.now());
     if (!again) await deps.bucket.abort(key, uploadId).catch(() => undefined);
     row = again ?? (await deps.store.get(row.id)) ?? row;
   }
@@ -423,13 +432,13 @@ export function r2BackupBucket(r2: R2Bucket): BackupBucket {
 }
 
 interface DbRow {
-  id: string; backup_id: string; part: number; uploaded_by: string; org_ids: string[]; size_bytes: number | string; upload_id: string | null;
+  id: string; backup_id: string; part: number; uploaded_by: string; org_ids: string[]; size_bytes: number | string; head_sha256: string | null; upload_id: string | null;
   parts: UploadPart[] | null; status: UploadStatus; created_at: string; started_at: string | null; finished_at: string | null; expires_at: string;
   result: unknown; error: string | null;
 }
 
 const toRow = (r: DbRow): UploadRow => ({
-  id: r.id, backupId: r.backup_id, part: r.part, uploadedBy: r.uploaded_by, orgIds: r.org_ids, sizeBytes: Number(r.size_bytes), uploadId: r.upload_id,
+  id: r.id, backupId: r.backup_id, part: r.part, uploadedBy: r.uploaded_by, orgIds: r.org_ids, sizeBytes: Number(r.size_bytes), headSha256: r.head_sha256, uploadId: r.upload_id,
   parts: Array.isArray(r.parts) ? r.parts : [], status: r.status, createdAt: r.created_at, startedAt: r.started_at, finishedAt: r.finished_at,
   expiresAt: r.expires_at, result: r.result ?? null, error: r.error
 });
@@ -454,7 +463,7 @@ export function supabaseBackupStore(service: SupabaseClient): BackupStore {
     },
     async create(r) {
       const { data, error } = await table().insert({
-        backup_id: r.backupId, part: r.part, uploaded_by: r.uploadedBy, org_ids: r.orgIds, size_bytes: r.sizeBytes, upload_id: r.uploadId
+        backup_id: r.backupId, part: r.part, uploaded_by: r.uploadedBy, org_ids: r.orgIds, size_bytes: r.sizeBytes, head_sha256: r.headSha256, upload_id: r.uploadId
       }).select();
       if (error?.code === '23505') return null;
       if (error) throw fail('backup_uploads insert', error);
@@ -463,7 +472,7 @@ export function supabaseBackupStore(service: SupabaseClient): BackupStore {
     async restart(id, from, r, now) {
       // Dated now, so it lists as the newest: to the person it is a new upload.
       const { data, error } = await table().update({
-        status: 'uploading', org_ids: r.orgIds, size_bytes: r.sizeBytes, upload_id: r.uploadId, parts: [], result: null, error: null,
+        status: 'uploading', org_ids: r.orgIds, size_bytes: r.sizeBytes, head_sha256: r.headSha256, upload_id: r.uploadId, parts: [], result: null, error: null,
         created_at: iso(now), started_at: null, finished_at: null, expires_at: iso(now + KEEP_MS)
       }).eq('id', id).eq('status', from).select();
       if (error) throw fail('backup_uploads restart', error);

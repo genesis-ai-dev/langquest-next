@@ -37,7 +37,8 @@
     "now": {
       "nothing": "The server has all your work. Nothing to back up.",
       "waiting": "Not on the server yet: {{what}}.",
-      "waitingLive": "Not on the server yet: {{what}}. It is going there now."
+      "waitingLive": "Not on the server yet: {{what}}. It is going there now.",
+      "off": "Not on the server yet: {{what}}, in an organization where backups are off. No backup holds it."
     },
     "held": {
       "apartAll": "All of it is in your last backup.",
@@ -108,6 +109,8 @@
       "theirs_other": "{{count, number}} more are someone else's and are left out.",
       "shut_one": "{{count, number}} more did not open with this password.",
       "shut_other": "{{count, number}} more did not open with this password.",
+      "left_one": "{{count, number}} more is left out.",
+      "left_other": "{{count, number}} more are left out.",
       "go": "Restore",
       "goHelp": "Puts the work back on this phone. Your own goes to the server when you are next online.",
       "progress": "Restoring…",
@@ -150,7 +153,7 @@
       "none": "There was nothing in this backup."
     },
     "outcome": {
-      "nothing": "Nothing to back up: the server has all your work.",
+      "nothing": "Nothing to back up.",
       "wrong-password": "That is not the password this backup was saved with.",
       "no-key": "Backups are not ready in this version of LangQuest.",
       "not-a-backup": "That is not a LangQuest backup.",
@@ -163,6 +166,7 @@
       "gone": "The folder cannot be reached. Put the card or stick back, or choose another folder.",
       "other-backup": "That folder holds another backup. Choose this backup's folder, or an empty one.",
       "restore-first": "That folder holds a backup of yours with work this phone does not have. Restore it first, or choose an empty folder.",
+      "key-gone": "This phone no longer has the key to this backup, so it is turned off. Turn it on again, and choose the same folder.",
       "cancelled": "Stopped.",
       "failed": "The backup did not go through. Try again."
     },

@@ -9,9 +9,9 @@ import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
 import { BackupWorking, CancelWork } from './BackupWorking';
-import { backupWorking, BackupStopped, holdsLine, mayWorkAgain, missingLine, outcomeLine, restoredLines, type BackupOutcome } from './backupModel';
+import { backupWorking, BackupStopped, holdsLine, leftOutLine, mayWorkAgain, missingLine, outcomeLine, restoredLines, type BackupOutcome } from './backupModel';
 import { pickBackupFiles, pickFolder } from './backupPhone';
-import { lookAtPicked, openPicked, restoreBackups, type OpenedParts, type PickedBackup } from './backupRestorePhone.native';
+import { lookAtPicked, openPicked, restoreBackups, type LeftOut, type OpenedParts, type PickedBackup } from './backupRestorePhone.native';
 import { sendBackups } from './backupSend';
 import { useBackupWork } from './useBackupWork';
 
@@ -31,6 +31,9 @@ export function RestoreSheet(props: { actorId: string; language: LanguageHandle;
   const [password, setPassword] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [picked, setPicked] = useState<PickedBackup[]>([]);
+  /** What of it did not read as a backup, and what did not open though the password was right. */
+  const [unread, setUnread] = useState<LeftOut | null>(null);
+  const [broken, setBroken] = useState<LeftOut | null>(null);
   const [mine, setMine] = useState<OpenedParts[]>([]);
   /** Those of someone else, and those this password did not open: the server can take both. */
   const [others, setOthers] = useState<{ theirs: PickedBackup[]; shut: PickedBackup[] }>({ theirs: [], shut: [] });
@@ -57,6 +60,7 @@ export function RestoreSheet(props: { actorId: string; language: LanguageHandle;
     const got = await lookAtPicked(folder ? { folder } : { files }).catch(() => ({ outcome: 'gone' as const }));
     if ('outcome' in got) { setProblem(outcomeLine(got.outcome)); return; }
     setPicked(got.backups);
+    setUnread(got.left);
     setStep('password');
   }, () => setProblem(outcomeLine('failed')));
 
@@ -75,6 +79,7 @@ export function RestoreSheet(props: { actorId: string; language: LanguageHandle;
     const ids = new Set(got.backups.filter((b) => b.look.savedBy !== actorId).map((b) => b.id));
     setMine(own);
     setOthers({ theirs: picked.filter((b) => ids.has(b.id)), shut: got.shut });
+    setBroken(got.shut.length && got.why && got.why !== 'wrong-password' ? { count: got.shut.length, why: got.why } : null);
     if (own.length) setStep('look'); else finish('someone-else', 'password');
   }, failed('password'));
 
@@ -148,7 +153,8 @@ export function RestoreSheet(props: { actorId: string; language: LanguageHandle;
         ) : null}
         {step === 'password' ? (
           <>
-            {picked.length > 1 ? <Text style={txt.sm}>{t('backup.restoring.found', { count: picked.length })}</Text> : null}
+            {picked.length > 1 || unread ? <Text style={txt.sm}>{t('backup.restoring.found', { count: picked.length })}</Text> : null}
+            {unread ? <Text style={txt.sm}>{leftOutLine(unread)}</Text> : null}
             <Text style={txt.sm}>{t('backup.restoring.which')}</Text>
             <Field label={t('backup.password.field')} help={t('backup.password.fieldHelp')} value={password} onChangeText={setPassword} secure autoFocus onSubmit={open} />
           </>
@@ -164,7 +170,8 @@ export function RestoreSheet(props: { actorId: string; language: LanguageHandle;
               </View>
             ))}
             {others.theirs.length ? <Text style={txt.smMuted}>{t('backup.restoring.theirs', { count: others.theirs.length })}</Text> : null}
-            {others.shut.length ? <Text style={txt.smMuted}>{t('backup.restoring.shut', { count: others.shut.length })}</Text> : null}
+            {broken ? <Text style={txt.sm}>{leftOutLine(broken)}</Text>
+              : others.shut.length ? <Text style={txt.smMuted}>{t('backup.restoring.shut', { count: others.shut.length })}</Text> : null}
           </>
         ) : null}
         {step === 'done' ? lines.map((l) => <Text key={l} style={txt.sm}>{l}</Text>) : null}

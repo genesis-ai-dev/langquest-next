@@ -1,4 +1,4 @@
--- Backups (docs/backups.md), two functions for the uploads of 20261218100000_backups.sql.
+-- Backups (docs/backups.md): two functions and a column for the uploads of 20261218100000_backups.sql.
 
 -- ---- 1. which accepted events name these recordings
 --
@@ -54,3 +54,11 @@ $$;
 
 revoke all on function public.backup_add_part(uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.backup_add_part(uuid, jsonb) to service_role;
+
+-- ---- 3. which file an upload is of
+--
+-- A kept folder packed twice is one backup id, and an update can leave its
+-- size as it was, so the size alone took the second for the first. The hash
+-- of the first bytes the browser or phone sends, which name the folder's
+-- update, tells them apart. Null for an upload begun before this.
+alter table public.backup_uploads add column if not exists head_sha256 text check (head_sha256 ~ '^[0-9a-f]{64}$');

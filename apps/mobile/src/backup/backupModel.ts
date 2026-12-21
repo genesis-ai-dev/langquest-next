@@ -9,7 +9,7 @@ import { formatAgo, formatBytes, formatNumber, joinAnd } from '../i18n/format';
 
 export type BackupOutcome =
   | 'ok' | 'nothing' | 'wrong-password' | 'no-key' | 'not-a-backup' | 'newer' | 'unfinished' | 'damaged' | 'someone-else' | 'no-room' | 'phone-full' | 'gone' | 'other-backup'
-  | 'restore-first' | 'cancelled' | 'failed';
+  | 'restore-first' | 'key-gone' | 'cancelled' | 'failed';
 
 /** The person pressed Cancel: thrown where the work can stop, between two chunks. */
 export class BackupStopped extends Error {
@@ -51,6 +51,8 @@ export interface BackupWaiting extends BackupCounts {
   apart: BackupCounts | null;
   /** What of it is not in the copy on the phone's own card; null with no copy kept. */
   card: BackupCounts | null;
+  /** Unsent work of organizations where backups are off: in no backup, and not counted in the rest. */
+  off: BackupCounts;
 }
 
 const none = (c: BackupCounts) => c.changes === 0 && c.recordings === 0;
@@ -62,13 +64,15 @@ const none = (c: BackupCounts) => c.changes === 0 && c.recordings === 0;
  * the server has it all instead. Unsent work is named, and while sync is live, that it is going
  * there now, so the person can wait for it rather than save. Online alone says nothing: a send
  * can stall, and what the server refused is going nowhere. Not counted yet (or the count failed):
- * Save, as before.
+ * Save, as before. `off`: that work of an organization where backups are off waits too, in no
+ * backup, so the server does not have it all.
  */
-export function backupNow(waiting: BackupWaiting | null, live: boolean): { save: boolean; line: string | null } {
-  if (!waiting) return { save: true, line: null };
-  if (none(waiting)) return { save: false, line: t('backup.now.nothing') };
+export function backupNow(waiting: BackupWaiting | null, live: boolean): { save: boolean; line: string | null; off: string | null } {
+  if (!waiting) return { save: true, line: null, off: null };
+  const off = none(waiting.off) ? null : t('backup.now.off', { what: countsLine(waiting.off.recordings, waiting.off.changes) });
+  if (none(waiting)) return { save: false, line: off ? null : t('backup.now.nothing'), off };
   const what = countsLine(waiting.recordings, waiting.changes);
-  return { save: true, line: live && waiting.refused === 0 ? t('backup.now.waitingLive', { what }) : t('backup.now.waiting', { what }) };
+  return { save: true, line: live && waiting.refused === 0 ? t('backup.now.waitingLive', { what }) : t('backup.now.waiting', { what }), off };
 }
 
 /**
@@ -245,7 +249,7 @@ export function backupLine(records: BackupRecords, kept: 'card' | 'folder' | nul
   const { saved, folder } = records;
   const trouble = keptTrouble(records, kept);
   if (trouble) return { line: trouble, tone: 'amber' };
-  if (waiting && none(waiting)) return { line: t('backup.line.nothing'), tone: null };
+  if (waiting && none(waiting) && none(waiting.off)) return { line: t('backup.line.nothing'), tone: null };
   // An iPhone's kept folder is on a stick, so it is one kept apart too.
   const apartAt = Math.max(saved?.at ?? 0, kept === 'folder' ? folder?.at ?? 0 : 0);
   if (waiting?.apart && none(waiting.apart) && apartAt > 0 && !saved?.withPhone) return { line: t('backup.line.all', { ago: formatAgo(apartAt, now) }), tone: null };
@@ -266,6 +270,11 @@ export function keptTrouble(records: BackupRecords, kept: 'card' | 'folder' | nu
 /** Why a save, a folder update or a restore did not go through, in words. */
 export function outcomeLine(o: Exclude<BackupOutcome, 'ok'>): string {
   return t(`backup.outcome.${o}`);
+}
+
+/** Backups picked that are left out, and why: a restore that said nothing of them would look whole. */
+export function leftOutLine(left: { count: number; why: Exclude<BackupOutcome, 'ok'> }): string {
+  return `${t('backup.restoring.left', { count: left.count })} ${outcomeLine(left.why)}`;
 }
 
 /** A restore's result, in a few lines; nothing for a zero. */

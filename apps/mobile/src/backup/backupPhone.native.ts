@@ -4,7 +4,7 @@ import {
 } from '@langquest-next/core/backup';
 import { base64urlDecode, base64urlEncode } from '@langquest-next/core/nearby';
 import {
-  BACKUP_DIAG_SCHEMA, BackupFolderHeld, backupContentsOf, FOLDER_HEADER, openBackupFolder, planPieces, updateBackupFolder, writeBackupFile,
+  BACKUP_DIAG_SCHEMA, BackupFolderHeld, backupContentsOf, FOLDER_HEADER, openBackupFolder, planPieces, unsentOrgsHere, updateKeptFolder, writeBackupFile,
   type BackupFile, type BackupFolder, type BackupNamedFile, type BackupFolderReadable, type BackupOut, type BackupReadable, type BackupSeal
 } from '@langquest-next/sync/backup';
 import * as Crypto from 'expo-crypto';
@@ -17,7 +17,7 @@ import { deviceOnlyStorage } from '../server/secureStorage';
 import { getStore } from '../storage/store';
 import { getBlobStore } from '../sync/blobs';
 import { backupCryptoOf, type BackupAes } from './backupCryptoModel';
-import { heldOf, notHeld, readHeld, type BackupIds } from './backupHeld';
+import { heldOf, heldRows, notHeld, readHeld, type BackupIds } from './backupHeld';
 import { BackupStopped, backupFileName, backupRecords, goesWithPhone, type BackupOutcome, type BackupRecord, type BackupRecords, type BackupSaved, type BackupWaiting, type PreparedSeal, type SaveAsk } from './backupModel';
 
 /**
@@ -168,6 +168,12 @@ export async function pickBackupFiles(): Promise<File[]> {
 
 // ---- what to save --------------------------------------------------------------------------
 
+type Blobs = Awaited<ReturnType<typeof getBlobStore>>;
+type Named = Pick<BackupNamedFile, 'hash' | 'format'>;
+const refOf = (blobs: Blobs, f: Named) => ({ hash: f.hash, format: (f.format ?? blobs.formatOf(f.hash) ?? 'm4a') as 'm4a' });
+/** Whether a recording's file is there, and not only listed: one the system took is still listed until the next start. */
+const onPhone = (blobs: Blobs, f: Named) => blobs.has(f.hash) && blobs.exists(refOf(blobs, f));
+
 /** The recordings unsent work names, read from the file store as they go into the backup. */
 async function filesToSave(named: readonly (Omit<BackupNamedFile, 'mark'> & { mark?: BackupFile['mark'] })[]): Promise<BackupFile[]> {
   const store = await getBlobStore();
@@ -177,8 +183,8 @@ async function filesToSave(named: readonly (Omit<BackupNamedFile, 'mark'> & { ma
   for (const raw of named) {
     const group = marks.get(raw.hash);
     const f = group && !raw.mark ? { ...raw, mark: { group } } : raw;
-    const ref = { hash: f.hash, format: (f.format ?? store.formatOf(f.hash) ?? 'm4a') as 'm4a' };
-    if (!store.has(ref.hash) || !store.exists(ref)) continue;
+    if (!onPhone(store, f)) continue;
+    const ref = refOf(store, f);
     const file = store.fileFor(ref);
     const read = readableFile(file);
     out.push({ hash: ref.hash, format: ref.format, orgId: f.orgId, streamId: f.streamId, size: read.size, ...(f.mark ? { mark: f.mark } : {}), read: read.read });
@@ -204,27 +210,34 @@ async function planFor(ask: Pick<SaveAsk, 'orgIds'>, seal: BackupSeal) {
   return { planned: await planPieces(seal, pieces, saved), ids: idsOf(pieces, saved) };
 }
 
+const heldIn = async (actorId: string, what: 'apart' | 'folder') => readHeld(await (await getStore()).meta(heldKey(actorId, what)));
+
 /**
  * What a save would hold now, counted without sealing or reading a recording: the changes the
  * server has not confirmed, and the recordings on this phone it lacks, in every language. With
  * neither, Save is not offered: it would ask for a password and a folder only to write nothing
  * (backupNow). And how much of it is in no backup yet: in the last one kept apart from the phone
  * (`apart`; an iPhone's kept folder is on a stick, so it counts), and in the copy on the phone's
- * own card (`card`).
+ * own card (`card`). And what waits in organizations where backups are off (`off`): no backup holds
+ * it, but the server lacks it, so nothing may say it has everything.
  */
 export async function unsentHere(ask: Pick<SaveAsk, 'actorId' | 'orgIds'>): Promise<BackupWaiting> {
-  const { pieces, files } = await unsentContents(ask.orgIds);
   const blobs = await getBlobStore();
-  const here = files.filter((f) => blobs.has(f.hash) && blobs.exists({ hash: f.hash, format: (f.format ?? blobs.formatOf(f.hash) ?? 'm4a') as 'm4a' }));
-  const ids = idsOf(pieces, here);
-  const store = await getStore();
-  const apart = readHeld(await store.meta(heldKey(ask.actorId, 'apart')));
-  const folder = (await keptFolder(ask.actorId))?.on ? readHeld(await store.meta(heldKey(ask.actorId, 'folder'))) : null;
+  const idsIn = async (orgIds: readonly string[]) => {
+    const { pieces, files } = await unsentContents(orgIds);
+    return { pieces, ids: idsOf(pieces, files.filter((f) => onPhone(blobs, f))) };
+  };
+  const { pieces, ids } = await idsIn(ask.orgIds);
+  const others = [...(await unsentOrgsHere(await getStore()))].filter((o) => !ask.orgIds.includes(o));
+  const off = others.length ? (await idsIn(others)).ids : { rows: [], files: [] };
+  const apart = await heldIn(ask.actorId, 'apart');
+  const folder = (await keptFolder(ask.actorId))?.on ? await heldIn(ask.actorId, 'folder') : null;
   return {
     changes: ids.rows.length, recordings: ids.files.length,
     refused: pieces.reduce((n, p) => n + p.rows.filter((r) => r.status === 'rejected').length, 0),
     apart: notHeld(ids, Platform.OS === 'ios' ? [apart, folder] : [apart]),
-    card: Platform.OS === 'ios' ? null : notHeld(ids, [folder])
+    card: Platform.OS === 'ios' ? null : notHeld(ids, [folder]),
+    off: { changes: off.rows.length, recordings: off.files.length }
   };
 }
 
@@ -386,14 +399,17 @@ export async function folderKnown(actorId: string, id: string, seq: number): Pro
   await (await getStore()).setMeta(knownKey(actorId), JSON.stringify({ ...known, [id]: seq }));
 }
 
+/** Why a folder cannot be kept as it is. */
+type InTheWay = 'other-backup' | 'restore-first' | 'newer' | 'damaged';
+
 /**
  * The backup already in a folder the person turns on: their own, to go on with, or null for a
- * folder with none. An update removes whatever the phone does not hold, so a folder is only gone
- * on with when this phone wrote it or has restored it: after a phone is lost, the card that comes
- * back may hold the only copy of its work (`restore-first`). Anyone else's, or one another password
- * opens, is `other-backup`.
+ * folder with none. A folder is only gone on with when this phone wrote it or has restored it:
+ * after a phone is lost, the card that comes back may hold the only copy of its work, which the
+ * person would think was on this phone (`restore-first`). Anyone else's, or one another password
+ * opens, is `other-backup`; one a newer app wrote, or that no longer opens, says so.
  */
-async function backupIn(dir: Directory, ask: SaveAsk): Promise<KeptSeal | 'other-backup' | 'restore-first' | null> {
+async function backupIn(dir: Directory, ask: SaveAsk): Promise<KeptSeal | InTheWay | null> {
   const folder = folderOf(dir);
   if (!(await folder.list()).has(FOLDER_HEADER)) return null;
   const got = await openBackupFolder(folder, cryptoOf(ask.heard), { password: ask.password });
@@ -401,7 +417,7 @@ async function backupIn(dir: Directory, ask: SaveAsk): Promise<KeptSeal | 'other
     // A header that does not read, or a first update cut short: nothing there restores, so nothing is lost by starting over.
     if (got.error === 'not-a-backup') return null;
     if (got.error === 'unfinished') { await folder.remove(FOLDER_HEADER); return null; }
-    return 'other-backup';
+    return got.error === 'newer' || got.error === 'damaged' ? got.error : 'other-backup';
   }
   if (got.index.savedBy !== ask.actorId) return 'other-backup';
   const known = (await foldersKnown(ask.actorId))[got.header.id];
@@ -412,7 +428,7 @@ async function backupIn(dir: Directory, ask: SaveAsk): Promise<KeptSeal | 'other
 /** Turns the folder on: the password is asked once, here, and only the seal it opens is kept. The person's own backup already there goes on. */
 export async function keepFolder(ask: SaveAsk, dir: Directory, sealed?: Promise<Sealed>): Promise<BackupSaved> {
   if (!BACKUPS_BUILT) return { outcome: 'no-key' };
-  let there: KeptSeal | 'other-backup' | 'restore-first' | null;
+  let there: KeptSeal | InTheWay | null;
   let stored: KeptSeal;
   try {
     there = await backupIn(dir, ask);
@@ -478,15 +494,21 @@ function oneUpdate(update: () => Promise<BackupSaved>): Promise<BackupSaved> {
 
 /**
  * Brings the kept folder up to date; one update at a time. `gone`: the card is out or the folder
- * unwritable; `other-backup`: the folder holds someone else's, and nothing was written. Android
- * finds the folder by its address; an iPhone, which keeps no access to it once the app closes,
- * has the person pick it (`picked`), and the picker starts there next time.
+ * unwritable; `other-backup`: the folder holds someone else's, and nothing was written; `key-gone`:
+ * the folder is on but its key is not on this phone, as after an iPhone is set up again from an
+ * iCloud backup, which leaves the key out: it goes off, so the screen offers to turn it on again,
+ * where the password opens it. Android finds the folder by its address; an iPhone, which keeps no
+ * access to it once the app closes, has the person pick it (`picked`), and the picker starts there next time.
  */
 export function updateFolder(ask: Omit<SaveAsk, 'plainNames'>, picked?: Directory): Promise<BackupSaved> {
   return oneUpdate(async () => {
     const kept = await keptFolder(ask.actorId);
+    if (!kept?.on) return { outcome: 'nothing' };
     const stored = await readKeptSeal(ask.actorId);
-    return kept?.on && stored ? bringUpToDate(ask, kept, stored, picked) : { outcome: 'nothing' };
+    if (stored) return bringUpToDate(ask, kept, stored, picked);
+    await stopFolder(ask.actorId);
+    diag({}, { event: 'folder', outcome: 'key-gone' });
+    return { outcome: 'key-gone' };
   });
 }
 
@@ -509,11 +531,15 @@ async function bringUpToDate(ask: Omit<SaveAsk, 'plainNames'>, kept: KeptFolder,
     return { outcome: 'gone' };
   }
   try {
+    const store = await getStore();
+    const blobs = await getBlobStore();
     const { planned, ids } = await planFor(ask, seal);
-    const updated = await updateBackupFolder(seal, planned, folderOf(dir), { progress: stopping(ask), newHeader: moved || stored.newHeader === true });
+    // What this phone's backups held was unsent here then: gone from its log since, the server has it.
+    const were = heldRows([await heldIn(ask.actorId, 'folder'), await heldIn(ask.actorId, 'apart')]);
+    const updated = await updateKeptFolder(seal, planned, folderOf(dir), { store, hasFile: (f) => onPhone(blobs, f), wasUnsent: were }, { progress: stopping(ask), newHeader: moved || stored.newHeader === true });
     if (moved || stored.newHeader === true) await headerTaken(ask.actorId, header);
     await folderKnown(ask.actorId, header.id, updated.seq);
-    await (await getStore()).setMeta(heldKey(ask.actorId, 'folder'), JSON.stringify(heldOf(ids)));
+    await store.setMeta(heldKey(ask.actorId, 'folder'), JSON.stringify(heldOf(ids)));
     if (picked && picked.uri !== kept.uri) await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify({ uri: picked.uri, on: true } satisfies KeptFolder));
     const summary = summaryOf([updated.index]);
     await keepRecord(ask.actorId, { at: ask.now, where: 'folder', ...summary, parts: 1 });

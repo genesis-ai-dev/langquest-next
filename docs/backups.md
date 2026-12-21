@@ -58,7 +58,9 @@ development has none, as it has no nearby key (`docs/environments.md`, The backu
 `unsentStreams`). A change goes up before its recording, and a phone syncs only the language it
 has open, so the second kind matters: each language's session keeps its upload list in the
 store's meta (`packages/sync/src/unsentFiles.ts`), and a save, the count in the fold and the kept
-copy's update all read every language's from there. Until 2026-12-21 only a save by hand added
+copy's update all read every language's from there. The list is all the server lacks, a teammate's
+file this person may not send among it. A restore adds the recordings it brought back to it, or
+nothing would say they are here while their language is closed. Until 2026-12-21 only a save by hand added
 them, and only the open language's: the kept copy's update removed recordings the server did not
 have, and the fold could say the server had all the work when it did not.
 
@@ -86,12 +88,14 @@ LangQuest's own container (`packages/core/src/backupFormat.ts`), one file or a f
   sealed under its own number; saving the same file again under a kept key would seal a second
   index with the first one's key and nonce, so a key is kept only for a folder. An update writes
   nothing into a folder whose header is another backup's (`BackupFolderHeld`); a header that does
-  not read is written again.
+  not read is written again. An update writes the new pieces, then the index, then a header that
+  changed, and only then removes what went and the older index. So a card pulled out at any moment
+  leaves an index that opens, and a reader takes the newest that does.
 - **A folder packed into one upload**, for the web app: the folder's `header.bin`, so the upload's
   head reads as a file's, then `LQBKPACK`, the list's length and the list (`[name, size]` pairs),
   then each file in the list's order (`readBackupPackList`; the browser writes it in
   `apps/mobile/src/backup/backupFolderPack.ts`, since the web app may not import core's backup
-  entry). Only the newest index goes. No key is needed to make one: every file is sealed.
+  entry). The two newest indexes go, as a reader may need the older. No key is needed to make one: every file is sealed.
 - **Names.** `langquest-backup-2026-12-17-1430.lqb`; on a disguised phone `backup-20261217.bin`
   (`backupFileName`, `apps/mobile/src/backup/backupModel.ts`).
 
@@ -122,7 +126,9 @@ or full (amber); nothing nudges. Inside, it counts what a save would hold now, w
 anything (`unsentHere`: the same unsent changes and recordings a save gathers), as the fold opens,
 after a save and as the open language's queue moves. With nothing unsent, the line and the fold
 say the server has all the work, and there is no Save: it would ask for a password and a folder
-only to write nothing. Otherwise the fold names what is not on the server yet, and while sync is
+only to write nothing. Work of an organization where backups are off is counted apart (`off`): the
+fold says it is not on the server and that no backup holds it, and never that the server has it all.
+Otherwise the fold names what is not on the server yet, and while sync is
 live, that it is going there now, unless all of it was refused; Save stays, since a send can stall
 or be refused (`backupNow`). Being online alone decides nothing. Under that it says whether a
 backup has it already: all of it, or what is not in the last one kept apart from the phone, and
@@ -183,13 +189,22 @@ offers Try again, with the password still typed (`useBackupWork`, `mayWorkAgain`
   the picker opens at the folder, the person taps Open, and what is new is written, with no
   password; an iPhone keeps no access to a folder once the app closes. Turned on again
   in a folder that holds the person's own backup, the phone goes on with it: it opens it with the
-  password and keeps that backup's key. An update removes what the phone does not hold, so it goes
-  on only with a folder it wrote itself or has restored all of (`backupFoldersKnown:<profileId>`);
-  otherwise the card may hold the only copy of a lost phone's work, and the sheet says to restore it
-  first, with a button for it (`restore-first`). A folder that holds anyone else's backup, or one the
+  password and keeps that backup's key. It goes on only with a folder it wrote itself or has
+  restored all of (`backupFoldersKnown:<profileId>`); otherwise the card may hold the only copy of a
+  lost phone's work, which the person would think was on this one, and the sheet says to restore it
+  first, with a button for it (`restore-first`). An update removes a piece only when what it holds is
+  known to be elsewhere (`packages/sync/src/backupKeep.ts`): a change that is in this phone's log, or
+  that it held unsent and holds no more, which only the server's having it brings about; a recording
+  whose file is on this phone, or that the server has at the same size. Anything else stays and
+  still restores: a recording whose file the phone lost, or what another phone of the same person
+  wrote to the card. What stays longer than it must does no harm, since a restore finds it already
+  on the server. Work of an organization the person left, or whose backups were turned off, goes: the
+  header no longer covers it. A folder that holds anyone else's backup, or one the
   password does not open, is refused, in words. An update that finds the person's organizations
   changed writes the header again, which names them, so no piece is one the header does not cover.
-  Any sign-out drops the key and stops the folder (`backupSignOut.ts`). A password the phone learns while signed in (Edit
+  Any sign-out drops the key and stops the folder (`backupSignOut.ts`). When the key is not on the
+  phone though the folder is on, as after an iPhone is set up again from an iCloud backup, the folder
+  is turned off and the sheet says to turn it on again (`key-gone`). A password the phone learns while signed in (Edit
   Profile, a reset link) wraps the kept key for it (`rewrapFolder`), and the next update writes
   the header again, so the folder opens with the password the person has now; no piece is
   written again. A backup saved by hand keeps the password of the day it was saved.
@@ -198,8 +213,9 @@ offers Try again, with the password still typed (`useBackupWork`, `mayWorkAgain`
   backups saved by hand in it. The phone looks at what they picked at once (`lookAtPicked`), so a
   folder with no backup says so before any password. Then they type the password the backup was
   saved with; the phone shows what each one it opened holds and restores them all, one after another
-  with one bar (`restoreBackups`), and says how many the password did not open and how many are
-  someone else's. Only the signed-in person's own backups restore here. A phone with no room left
+  with one bar (`restoreBackups`), and says how many the password did not open, how many are
+  someone else's, and how many of the files they picked do not read, and why. In a folder it looks in
+  the folders inside too. Only the signed-in person's own backups restore here. A phone with no room left
   says so, and what was not restored is still in the backup. Their rows go in `pending`; teammates' as `nearby`, checked
   as Share nearby checks a batch, with their recordings marked as nearby files; rejected rows stay
   rejected. A restore only inserts, so twice is the same as once. A language the phone never
@@ -216,7 +232,8 @@ The engine is `apps/mobile/src/backup/backupPhone.native.ts` (saving, the kept f
 `SaveSheet.tsx` and `RestoreSheet.tsx`. The language open now says how its unsent work is signed
 before a backup is written (`apps/mobile/src/nearby/signOpenLanguage.ts`).
 The words are in `apps/mobile/src/backup/i18n`, apart from the app's catalogs, so the web loads them
-only with this fold (`docs/localization.md`). The rules are in sync: `writeBackupFile`, `updateBackupFolder`,
+only with this fold (`docs/localization.md`), and in English only the two sections it shows
+(`webWords.json`). The rules are in sync: `writeBackupFile`, `updateBackupFolder`,
 `openBackupFile`, `openBackupFolder` and `restoreBackupPart`.
 
 ## Through the web app
@@ -233,7 +250,8 @@ store because no change on the server names it. **Choose a backup folder**
 (where the browser can choose one) takes a kept folder, or a stick holding several: each backup
 in it goes up packed into one file (`packBackupFolders`), which the job opens as the folder it
 came from (`openBackupUpload`). The same folder packs to the same bytes, so it resumes as a file
-does; packed again after the phone updated it, it is another size, and the upload begins again.
+does; packed again after the phone updated it, its size or its first bytes differ (the Worker keeps
+their hash, `head_sha256`), and the upload begins again.
 
 | Route (`apps/web/worker/backups.ts`) | What |
 | --- | --- |

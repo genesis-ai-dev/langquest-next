@@ -166,23 +166,32 @@ describe('what the Backup sheet shows while it works', () => {
 });
 
 describe('what the Backup fold says of the work a backup would hold now', () => {
-  const waits = (changes: number, recordings: number, o: Partial<BackupWaiting> = {}): BackupWaiting => ({ changes, recordings, refused: 0, apart: null, card: null, ...o });
+  const waits = (changes: number, recordings: number, o: Partial<BackupWaiting> = {}): BackupWaiting => ({ changes, recordings, refused: 0, apart: null, card: null, off: { changes: 0, recordings: 0 }, ...o });
   const all = { changes: 0, recordings: 0 };
 
   it('offers no Save with nothing unsent, and names what waits otherwise', () => {
     // Not counted yet: Save, as before.
-    expect(backupNow(null, false)).toEqual({ save: true, line: null });
+    expect(backupNow(null, false)).toEqual({ save: true, line: null, off: null });
     // Nothing unsent, online or not: Save would ask for a password and a folder only to write nothing.
-    expect(backupNow(waits(0, 0), true)).toEqual({ save: false, line: 'The server has all your work. Nothing to back up.' });
+    expect(backupNow(waits(0, 0), true)).toEqual({ save: false, line: 'The server has all your work. Nothing to back up.', off: null });
     expect(backupNow(waits(0, 0), false).save).toBe(false);
-    expect(backupNow(waits(12, 3), false)).toEqual({ save: true, line: 'Not on the server yet: 3 recordings and 12 changes.' });
+    expect(backupNow(waits(12, 3), false)).toEqual({ save: true, line: 'Not on the server yet: 3 recordings and 12 changes.', off: null });
     expect(backupNow(waits(1, 0), false).line).toBe('Not on the server yet: 1 change.');
     // A recording whose change went up but whose audio did not.
-    expect(backupNow(waits(0, 2), false)).toEqual({ save: true, line: 'Not on the server yet: 2 recordings.' });
+    expect(backupNow(waits(0, 2), false)).toEqual({ save: true, line: 'Not on the server yet: 2 recordings.', off: null });
     // Sync live: it is going now, and Save stays, since a send can stall.
-    expect(backupNow(waits(4, 0), true)).toEqual({ save: true, line: 'Not on the server yet: 4 changes. It is going there now.' });
+    expect(backupNow(waits(4, 0), true)).toEqual({ save: true, line: 'Not on the server yet: 4 changes. It is going there now.', off: null });
     // What the server refused is not going anywhere.
     expect(backupNow(waits(4, 0, { refused: 1 }), true).line).toBe('Not on the server yet: 4 changes.');
+  });
+
+  it('never says the server has it all while work of an organization with backups off waits', () => {
+    // Why: only organizations with backups on were counted, so work that no backup would hold was said to be safe.
+    const off = { changes: 2, recordings: 1 };
+    const line = 'Not on the server yet: 1 recording and 2 changes, in an organization where backups are off. No backup holds it.';
+    expect(backupNow(waits(0, 0, { off }), true)).toEqual({ save: false, line: null, off: line });
+    expect(backupNow(waits(4, 0, { off }), false)).toEqual({ save: true, line: 'Not on the server yet: 4 changes.', off: line });
+    expect(backupLine({ saved: null, folder: null }, null, 0, waits(0, 0, { off })).line).toBe('No backup saved yet');
   });
 
   it('says whether that work is in a backup already, which is what a person opens it to learn', () => {
