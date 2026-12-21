@@ -855,6 +855,67 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       expect(air.pipes.length).toBe(1);
     });
 
+    // 2026-12-21: two iPhones with Wi-Fi off have Bluetooth alone, so the changes went and the recording waited. The pair
+    // counted as finished, so Share recordings, tapped once Wi-Fi was on, met nobody.
+    describe('recordings that waited for Wi-Fi between two iPhones', () => {
+      const IOS = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
+      /** Both with Wi-Fi off: Apple's direct Wi-Fi never comes up. Clearing `off` turns it on. */
+      const waited = async () => {
+        const off: ('awdl')[] = ['awdl'];
+        const o = { ...NAMED, knobs: { neverUp: off }, arrange: true, room: { radios: () => IOS } };
+        const [x, y] = await rooms(2, [o, o]);
+        await record(x!.phone, shelf, 'rx');
+        // Work of each phone's, so each knows the other's key, as the app does from names.
+        await unit(y!.phone, 'y1');
+        const ended = () => x!.events.find((e) => e.t === 'ended') as { report: { linkKind: string; files: { waiting?: unknown } } } | undefined;
+        await until([x!, y!], () => ended() !== undefined, 120);
+        expect(ended()!.report.linkKind).toBe('bluetooth');
+        expect(ended()!.report.files.waiting).toEqual({ mine: 1, theirs: 0, tap: null, wifi: true });
+        for (let i = 0; i < 40; i++) await turn(air, time, [x!, y!]);
+        expect(air.pipes.length).toBe(1);
+        expect(y!.phone.files.here.size).toBe(0);
+        return { x: x!, y: y!, off, o };
+      };
+
+      /** Share recordings tapped on this phone for that one: its room stops, and the share's starts. */
+      const tapped = async (tapper: TestRoom, other: TestRoom, o: Parameters<typeof roomFor>[3]) => {
+        await tapper.room.stop();
+        const run = roomFor(tapper.phone, air, time, { ...o, room: { mode: 'run', radios: () => ({ ...IOS, run: true }), callFor: (key) => key === other.phone.who.key } });
+        await run.room.start(time.now());
+        return run;
+      };
+
+      it.each(['x', 'y'] as const)('come across once Wi-Fi is on and %s taps Share recordings, in one session', async (who) => {
+        const { x, y, off, o } = await waited();
+        off.length = 0;
+        const [tapper, other] = who === 'x' ? [x, y] : [y, x];
+        const run = await tapped(tapper, other, o);
+        await until([run, other], () => y.phone.files.here.size === 1, 60);
+        expect(y.phone.files.here.size).toBe(1);
+        for (let i = 0; i < 40; i++) await turn(air, time, [run, other]);
+        expect(air.pipes.length).toBe(2);
+      });
+
+      // The card asks for a tap on both phones: the tags say who connects, so the two never both connect and turn each other away.
+      it('come across when both tap at once', async () => {
+        const { x, y, off, o } = await waited();
+        off.length = 0;
+        const [a, b] = [await tapped(x, y, o), await tapped(y, x, o)];
+        await until([a, b], () => y.phone.files.here.size === 1, 60);
+        expect(y.phone.files.here.size).toBe(1);
+        expect([...a.events, ...b.events].filter((e) => e.t === 'ended').map((e) => (e as { report: { ended: { how: string } } }).report.ended.how)).toEqual(['done', 'done']);
+      });
+
+      it('meet once for a tap with Wi-Fi still off, and still wait', async () => {
+        const { x, y, o } = await waited();
+        const run = await tapped(x, y, o);
+        for (let i = 0; i < 90; i++) await turn(air, time, [run, y]);
+        expect(air.pipes.length).toBe(2);
+        expect(run.events.find((e) => e.t === 'ended')).toMatchObject({ report: { files: { waiting: { mine: 1, tap: null, wifi: true } } } });
+        expect(run.events.some((e) => e.t === 'level')).toBe(true);
+      });
+    });
+
     it('two iPhones going by tag still wait only the shorter time', async () => {
       const LONG = { ...NAMED, room: { tunables: { waitForAndroidMs: 60 * 60_000 } } };
       const [x, y] = await rooms(2, [LONG, LONG]);

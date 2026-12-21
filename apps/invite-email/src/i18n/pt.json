@@ -24,6 +24,7 @@
     "subject": "Seu código do LangQuest: {{code}}",
     "heading": "Confirme o seu endereço de e-mail",
     "intro": "{{org}} pediu ao LangQuest o selo azul de verificação para o site {{domain}}.",
+    "meaning": "O selo azul significa que a equipe do LangQuest verificou esta organização. Não é uma aprovação nem um endosso do que a organização publica.",
     "enter": "Para confirmar este endereço, digite este código no LangQuest:",
     "expires": "O código funciona por {{minutes}} minutos.",
     "ignore": "Se não foi você quem pediu, ignore este e-mail. Nada vai mudar."
