@@ -181,10 +181,11 @@ function contactEmailsHtml(d) {
   return h + '<div class="cmlist"><div class="itabs cmtabs" role="group" aria-label="Emails by state">' +
     EMAIL_TABS.filter((x) => x[0] === 'all' || x[0] === 'open' || t.count[x[0]]).map((x) =>
       '<button type="button" data-cmtab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' +
-    d.emails.map((e, i) => {
+    // Each email starts closed to its subject, as every list of items does (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md).
+    d.emails.map((e) => {
       const at = emailTab(e);
       const done = at === 'closed' || at === 'noise' || at === 'archived';
-      return '<details class="cmail' + (done ? ' done' : '') + '" data-tab="' + at + '"' + (t.tab !== 'all' && at !== t.tab ? ' hidden' : '') + (i < 3 && !done ? ' open' : '') + '><summary>' + tag(e) + ' <b>' + esc(e.subject || '(no subject)') + '</b><br><small>' + who(e) + ' · ' + when(e.receivedAt) +
+      return '<details class="cmail' + (done ? ' done' : '') + '" data-tab="' + at + '"' + (t.tab !== 'all' && at !== t.tab ? ' hidden' : '') + '><summary>' + tag(e) + ' <b>' + esc(e.subject || '(no subject)') + '</b><br><small>' + who(e) + ' · ' + when(e.receivedAt) +
         (e.files.length ? ' · ' + num(e.files.length) + (e.files.length === 1 ? ' file' : ' files') : '') + '</small></summary>' +
         (e.replyEmail ? '<p class="muted">Answers go to ' + esc(e.replyEmail) + '.</p>' : '') +
         (e.recipients.length ? '<p class="muted">To ' + e.recipients.map((r) => person(r.name, r.address)).join(', ') + '</p>' : '') +

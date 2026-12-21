@@ -1056,7 +1056,8 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   other list of cards on the dashboard folds the same way and starts folded:
   a page's lines, User reports, each message as it came in, Research, and the
   Tutorial videos lists (a list with no Linear numbers leaves that column
-  out). A card that is shown alone (under a video's square, in a timeline's
+  out). The emails to the contact address each start closed to their
+  subject. A card that is shown alone (under a video's square, in a timeline's
   window) is whole. Opened,
   the card is short
   (`docs/decisions/2026-11-21-short-user-issue-cards.md`): under the title,

@@ -4,6 +4,7 @@ import { forgetSignIns } from '../src/auth';
 import { handle, smallReads } from '../src/index';
 import { page } from '../src/page';
 import { GROUPS } from '../src/pageOps';
+import { REPORT_MARKS_SCRIPT } from '../src/pageReports';
 import { START_LOGIC, START_SCRIPT } from '../src/pageStart';
 import { SUMMARY_SCRIPT } from '../src/pageSummary';
 import { detailAsk, GLANCE, METRICS, PART_IDS } from '../src/sources/history';
@@ -343,6 +344,11 @@ describe('a long page shows one list at a time (docs/decisions/2026-12-21-ops-da
     expect(html).toContain('const TABLE_ROWS = 20;');
     expect(html).toContain('const all = rows.length <= TABLE_ROWS + 5 || tablesOpen.has(sig);');
     expect(html).toContain('data-more-rows');
+  });
+
+  it('starts every email to the contact address closed to its subject', () => {
+    expect(REPORT_MARKS_SCRIPT).toContain('<details class="cmail');
+    expect(REPORT_MARKS_SCRIPT).not.toContain("? ' open'");
   });
 
   it('never lets one page\'s list break the menu: a count the page cannot work out counts as not read', () => {
