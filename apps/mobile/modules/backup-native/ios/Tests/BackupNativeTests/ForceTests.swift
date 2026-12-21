@@ -10,8 +10,11 @@ final class ForceTests: XCTestCase {
     XCTAssertEqual(try Data(contentsOf: url), Data([1, 2, 3]))
   }
 
+  func testAFileThatIsGoneIsSaidToBe() {
+    XCTAssertThrowsError(try Force.file("file:///nowhere/at/all.bin")) { XCTAssertEqual($0.localizedDescription, "fsync: No such file or directory") }
+  }
+
   func testWhatIsNotAFileHereCannotBeForced() throws {
-    XCTAssertFalse(try Force.file("file:///nowhere/at/all.bin"))
     XCTAssertFalse(try Force.file("content://some/document"))
   }
 }
