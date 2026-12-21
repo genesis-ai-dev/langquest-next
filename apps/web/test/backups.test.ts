@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { backupHeadBytes, newBackupId, newDataKey, wrapForPassword, wrapForServer, type BackupHeader } from '@langquest-next/core/backup';
 import { handleApi } from '../worker/api';
 import {
-  backupKey, backupKeyIds, handleBackups, HEAD_BYTES, PART_BYTES, type BackupBucket, type BackupDeps, type BackupStore, type BackupUploadView,
+  backupKey, backupKeyIds, handleBackups, HEAD_BYTES, OLD_PART_BYTES, PART_BYTES, type BackupBucket, type BackupDeps, type BackupStore, type BackupUploadView,
   type UploadPart, type UploadRow, type UploadStatus
 } from '../worker/backups';
 import type { RpcAnswer } from '../worker/nearby';
@@ -237,6 +237,20 @@ describe('beginning a backup upload', () => {
     await s.store.move(first.upload.id, 'uploading', 'failed', 'damaged');
     const retried = await (await handleBackups(begin(head, SIZE + 1000), s.deps)).json() as Began;
     expect(retried.upload).toMatchObject({ id: first.upload.id, status: 'uploading', error: null, partsDone: [] });
+  });
+
+  it('goes on with the parts an upload began with, when they were 50 MB', async () => {
+    // Why: R2 needs every part but the last alike, so an upload half way when parts got smaller must keep its own size.
+    const s = setup();
+    const head = backupHeadBytes(await headerOf());
+    const size = OLD_PART_BYTES + 10;
+    const { upload } = await (await handleBackups(begin(head, size), s.deps)).json() as Began;
+    expect(upload.partCount).toBe(11);
+    s.store.rows.get(upload.id)!.parts = [{ partNumber: 1, etag: 'old' }];
+    const again = await (await handleBackups(begin(head, size), s.deps)).json() as Began;
+    expect(again).toMatchObject({ partBytes: OLD_PART_BYTES, upload: { partsDone: [1], partCount: 2 } });
+    expect((await handleBackups(putPart(upload.id, 2, new Uint8Array(10)), s.deps)).status).toBe(200);
+    expect(s.store.rows.get(upload.id)!.parts).toEqual([{ partNumber: 1, etag: 'old' }, { partNumber: 2, etag: expect.any(String) }]);
   });
 
   it('answers an upload already queued, being opened or done as it is', async () => {

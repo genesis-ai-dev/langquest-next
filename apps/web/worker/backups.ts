@@ -34,6 +34,8 @@ export type UploadStatus = 'uploading' | 'queued' | 'opening' | 'done' | 'failed
 export interface UploadPart {
   partNumber: number;
   etag: string;
+  /** How long each part of its upload is, but the last. Absent on one begun when parts were OLD_PART_BYTES long. */
+  bytes?: number;
 }
 
 export interface UploadRow {
@@ -65,7 +67,7 @@ export interface BackupUploadView {
   orgIds: string[];
   sizeBytes: number;
   status: UploadStatus;
-  /** The part numbers already uploaded, and how many the file takes, each `partBytes` long but the last. */
+  /** The part numbers already uploaded, and how many the file takes, each the answer's `partBytes` long but the last. */
   partsDone: number[];
   partCount: number;
   createdAt: string;
@@ -131,8 +133,14 @@ export interface BackupDeps {
   now(): number;
 }
 
-/** Each part the browser sends: R2 takes parts of at least 5 MiB but the last, and a Worker a body of at most 100 MB. */
-export const PART_BYTES = 50 * 1024 * 1024;
+/**
+ * Each part sent: the shortest R2 takes (the last may be shorter), since a part is what a dropped
+ * connection loses and what the bar moves by, and backups are sent from places where 50 MB takes
+ * a quarter of an hour. The largest file is then 820 parts, of the 10,000 R2 takes.
+ */
+export const PART_BYTES = 5 * 1024 * 1024;
+/** How long parts were until 2026-12-21: an upload begun then goes on with them, since R2 needs every part but the last alike. */
+export const OLD_PART_BYTES = 50 * 1024 * 1024;
 /** The most a file may be: FAT32 takes 4 GB a file, and a part closes at 2 GB (core `BACKUP_PART_BYTES`). */
 export const MAX_SIZE = 4 * 1024 ** 3 - 1;
 /** The file's first bytes the browser sends to begin: the magic, the length and a header at its largest. */
@@ -143,14 +151,15 @@ export const EXPIRE_BATCH = 200;
 
 export const backupKey = (uploadedBy: string, backupId: string, part: number) => `backups/${uploadedBy}/${backupId}-${part}.lqb`;
 const keyOf = (r: UploadRow) => backupKey(r.uploadedBy, r.backupId, r.part);
-export const partCountOf = (size: number) => Math.max(1, Math.ceil(size / PART_BYTES));
-/** Part n's length: PART_BYTES, the last what is left. */
-export const partLengthOf = (size: number, n: number) => (n < partCountOf(size) ? PART_BYTES : size - PART_BYTES * (partCountOf(size) - 1));
+export const partBytesOf = (r: Pick<UploadRow, 'parts'>) => (r.parts[0] ? r.parts[0].bytes ?? OLD_PART_BYTES : PART_BYTES);
+export const partCountOf = (size: number, each = PART_BYTES) => Math.max(1, Math.ceil(size / each));
+/** Part n's length: `each`, the last what is left. */
+export const partLengthOf = (size: number, n: number, each = PART_BYTES) => (n < partCountOf(size, each) ? each : size - each * (partCountOf(size, each) - 1));
 
 export function viewOf(r: UploadRow): BackupUploadView {
   return {
     id: r.id, backupId: r.backupId, part: r.part, orgIds: r.orgIds, sizeBytes: r.sizeBytes, status: r.status,
-    partsDone: [...new Set(r.parts.map((p) => p.partNumber))].sort((a, b) => a - b), partCount: partCountOf(r.sizeBytes),
+    partsDone: [...new Set(r.parts.map((p) => p.partNumber))].sort((a, b) => a - b), partCount: partCountOf(r.sizeBytes, partBytesOf(r)),
     createdAt: r.createdAt, startedAt: r.startedAt, finishedAt: r.finishedAt, expiresAt: r.expiresAt, result: r.result, error: r.error
   };
 }
@@ -292,21 +301,22 @@ async function begin(request: Request, profileId: string, deps: BackupDeps): Pro
     if (!again) await deps.bucket.abort(key, uploadId).catch(() => undefined);
     row = again ?? (await deps.store.get(row.id)) ?? row;
   }
-  return json(200, { upload: viewOf(row), partBytes: PART_BYTES });
+  return json(200, { upload: viewOf(row), partBytes: partBytesOf(row) });
 }
 
-/** One part, straight into R2: each exactly PART_BYTES long but the last, as R2 needs. Sending one again replaces it. */
+/** One part, straight into R2: each exactly as long as the upload's others but the last, as R2 needs. Sending one again replaces it. */
 async function putPart(request: Request, row: UploadRow, n: number, deps: BackupDeps): Promise<Response> {
   if (row.status !== 'uploading' || !row.uploadId) return json(409, { error: 'This upload takes no more parts.', upload: viewOf(row) });
-  const count = partCountOf(row.sizeBytes);
+  const each = partBytesOf(row);
+  const count = partCountOf(row.sizeBytes, each);
   if (!Number.isInteger(n) || n < 1 || n > count) return json(400, { error: `Parts are numbered from 1 to ${count}.`, code: 'part-number' });
   const length = Number(request.headers.get('content-length') ?? NaN);
   if (!Number.isSafeInteger(length) || length < 0) return json(411, { error: 'Send the part with its length.' });
-  if (length > PART_BYTES) return json(413, { error: `A part is at most ${PART_BYTES} bytes.`, code: 'part-size', want: partLengthOf(row.sizeBytes, n) });
-  const want = partLengthOf(row.sizeBytes, n);
+  const want = partLengthOf(row.sizeBytes, n, each);
+  if (length > each) return json(413, { error: `A part is at most ${each} bytes.`, code: 'part-size', want });
   if (length !== want) return json(400, { error: `Part ${n} must be ${want} bytes.`, code: 'part-size', want });
   const { etag } = await deps.bucket.part(keyOf(row), row.uploadId, n, request.body ?? new ReadableStream(), length);
-  const updated = await deps.store.addPart(row.id, { partNumber: n, etag });
+  const updated = await deps.store.addPart(row.id, { partNumber: n, etag, ...(each === OLD_PART_BYTES ? {} : { bytes: each }) });
   if (!updated) return json(409, { error: 'This upload takes no more parts.' });
   return json(200, { etag, partsDone: viewOf(updated).partsDone });
 }
@@ -323,11 +333,11 @@ async function finish(row: UploadRow, profileId: string, deps: BackupDeps): Prom
   if (!(await deps.mayUpload(profileId, row.orgIds))) {
     return json(403, { error: 'Only a member of its organization may upload this backup, and only where backups are turned on.', code: 'not-allowed' });
   }
-  const count = partCountOf(row.sizeBytes);
+  const count = partCountOf(row.sizeBytes, partBytesOf(row));
   const parts = new Map(row.parts.filter((p) => p.partNumber >= 1 && p.partNumber <= count).map((p) => [p.partNumber, p]));
   const missing = Array.from({ length: count }, (_, i) => i + 1).filter((k) => !parts.has(k));
   if (missing.length) return json(409, { error: 'Some parts are not uploaded yet.', code: 'missing-parts', missing });
-  const { size } = await deps.bucket.complete(keyOf(row), row.uploadId, [...parts.values()].sort((a, b) => a.partNumber - b.partNumber));
+  const { size } = await deps.bucket.complete(keyOf(row), row.uploadId, [...parts.values()].sort((a, b) => a.partNumber - b.partNumber).map(({ partNumber, etag }) => ({ partNumber, etag })));
   if (size !== row.sizeBytes) {
     await deps.bucket.delete(keyOf(row)).catch(() => undefined);
     const failed = await deps.store.move(row.id, 'uploading', 'failed', 'wrong-size');
@@ -460,17 +470,10 @@ export function supabaseBackupStore(service: SupabaseClient): BackupStore {
       return one(data);
     },
     async addPart(id, part) {
-      // Parts arrive side by side: each write holds only if the list is still the one it read.
-      for (let tries = 0; tries < 10; tries++) {
-        const row = await store.get(id);
-        if (!row || row.status !== 'uploading') return null;
-        const parts = [...row.parts.filter((p) => p.partNumber !== part.partNumber), part].sort((a, b) => a.partNumber - b.partNumber);
-        const { data, error } = await table().update({ parts }).eq('id', id).eq('status', 'uploading').eq('parts', JSON.stringify(row.parts)).select();
-        if (error) throw fail('backup_uploads part', error);
-        const written = one(data);
-        if (written) return written;
-      }
-      throw new Error('backup_uploads part: the parts list kept changing');
+      // In the database, whose lock on the row keeps parts that arrive together (migration 20261221200000_backup_files_and_parts.sql).
+      const { data, error } = await service.rpc('backup_add_part', { p_id: id, p_part: part });
+      if (error) throw fail('backup_add_part', error);
+      return one(data);
     },
     async move(id, from, to, error) {
       const ended = to === 'failed' || to === 'done' ? { finished_at: new Date().toISOString() } : {};
