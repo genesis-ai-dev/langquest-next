@@ -208,15 +208,18 @@ export interface FolderUpdated {
   index: BackupIndex;
 }
 
+/** What an update leaves in a folder though it is not in what the phone plans to write (backupKeep.ts). `names`: the folder's files and their sizes. */
+export interface FolderLeaves {
+  /** Of the recordings planned, those there at another size: the entries of those to keep as they are, since the phone's file is not whole. */
+  better(names: ReadonlyMap<string, number>, changed: readonly Planned[]): Promise<readonly Omit<BackupPiece, 'at'>[]>;
+  /** Of the pieces there that are not planned, the entries of those to leave. Without it, they all go. */
+  others(names: ReadonlyMap<string, number>, gone: ReadonlySet<string>): Promise<readonly BackupPiece[]>;
+}
+
 export interface FolderUpdateOptions {
   progress?: BackupProgress;
   newHeader?: boolean;
-  /**
-   * Asked before any piece is written, when the folder holds pieces that are not in `planned`: the
-   * entries of those to leave there (backupKeep.ts). Without it, they all go. `names`: the folder's
-   * files and their sizes.
-   */
-  leave?(names: ReadonlyMap<string, number>, gone: ReadonlySet<string>): Promise<readonly BackupPiece[]>;
+  leave?: FolderLeaves;
 }
 
 /**
@@ -244,11 +247,10 @@ export async function updateBackupFolder(seal: BackupSeal, planned: readonly Pla
     await writeHeader();
     names.set(FOLDER_HEADER, head.length);
   }
-  const keep = new Set(planned.map((p) => folderPieceName(p.entry.id)));
-  const gone = new Set([...before.keys()].filter((name) => PIECE_FILE.test(name) && !keep.has(name)));
-  // An index names only the header's organizations, so a piece of another cannot stay.
-  const left = gone.size > 0 && o.leave ? (await o.leave(names, gone)).filter((p) => gone.has(folderPieceName(p.id)) && seal.header.orgIds.includes(p.orgId)) : [];
-  const fresh = planned.filter((p) => before.get(folderPieceName(p.entry.id)) !== p.entry.sealed);
+  const differs = planned.filter((p) => before.get(folderPieceName(p.entry.id)) !== p.entry.sealed);
+  const changed = differs.filter((p) => p.file && before.has(folderPieceName(p.entry.id)));
+  const better = new Map((changed.length > 0 && o.leave ? await o.leave.better(names, changed) : []).map((e) => [e.id, e]));
+  const fresh = differs.filter((p) => !better.has(p.entry.id));
   const total = fresh.reduce((n, p) => n + p.entry.size, 0);
   let done = 0;
   for (const p of fresh) {
@@ -259,8 +261,13 @@ export async function updateBackupFolder(seal: BackupSeal, planned: readonly Pla
     });
     await out.close();
   }
+  // Asked with what is new on the card already: an app stopped in the background goes on from there next time.
+  const keep = new Set(planned.map((p) => folderPieceName(p.entry.id)));
+  const gone = new Set([...before.keys()].filter((name) => PIECE_FILE.test(name) && !keep.has(name)));
+  // An index names only the header's organizations, so a piece of another cannot stay.
+  const left = gone.size > 0 && o.leave ? (await o.leave.others(names, gone)).filter((p) => gone.has(folderPieceName(p.id)) && seal.header.orgIds.includes(p.orgId)) : [];
   const seq = (indexSeqOf(folderIndexes(before.keys())[0] ?? '') ?? 0) + 1;
-  const index: BackupIndex = { v: 1, id: seal.header.id, orgIds: seal.header.orgIds, part: 1, last: true, savedBy: seal.savedBy, savedAt: seal.savedAt, seq, pieces: [...planned.map((p) => p.entry), ...left] };
+  const index: BackupIndex = { v: 1, id: seal.header.id, orgIds: seal.header.orgIds, part: 1, last: true, savedBy: seal.savedBy, savedAt: seal.savedAt, seq, pieces: [...planned.map((p) => better.get(p.entry.id) ?? p.entry), ...left] };
   const sealed = await sealedIndex(seal, index);
   const out = await folder.create(folderIndexName(seq));
   await out.write(sealed);

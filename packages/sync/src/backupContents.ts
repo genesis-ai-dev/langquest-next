@@ -4,7 +4,7 @@ import { filesNamedBy, parseBatchManifest, utf8Encode } from '@langquest-next/co
 import { AUDIO, FILE, type AudioRow } from './keptLanguage';
 import { FILES_WAITING, filesWaitingKey } from './languageSession';
 import type { EventStore, LocalEvent, NearbyBatchRow } from './types';
-import { UNSENT_FILES, unsentFilesKey } from './unsentFiles';
+import { readUnsentFiles, UNSENT_FILES, unsentFilesKey, unsentFilesText, type UnsentFile } from './unsentFiles';
 
 /**
  * What a backup holds (docs/backups.md): only what the server lacks. Every pending, nearby or
@@ -34,26 +34,15 @@ function streamOf(tail: string): Stream | null {
   return cut > 0 && cut < tail.length - 1 ? { orgId: tail.slice(0, cut), streamId: tail.slice(cut + 1) } : null;
 }
 
-/** A language's list as its session wrote it (`unsentFilesText`); null for text this build cannot read. */
-function readUnsentFiles(text: string): { hash: string; format: string }[] | null {
-  try {
-    const rows = JSON.parse(text) as unknown;
-    if (!Array.isArray(rows)) return null;
-    return rows.flatMap((r) => (Array.isArray(r) && isHash(r[0]) && typeof r[1] === 'string' ? [{ hash: r[0], format: r[1] }] : []));
-  } catch {
-    return null;
-  }
-}
-
 /**
  * The recordings on this phone still to upload, in every language of these organizations, open or
  * not. A change goes up before its recording does, so a recording can be the server's to miss with
  * no unsent row naming it: a backup made from the rows alone left it out, and a kept folder's next
  * update removed it. Each language's session keeps the list (unsentFiles.ts); for one last open in
  * a build that kept only the count, or a list that does not read, it is worked out from the phone's tables. `have`: the files on
- * this phone.
+ * this phone; `sizeOf`: a file's size here, since one the server has at another size did not reach it whole.
  */
-export async function unsentFilesHere(store: EventStore, orgIds: ReadonlySet<string>, have: ReadonlySet<string>): Promise<BackupNamedFile[]> {
+export async function unsentFilesHere(store: EventStore, orgIds: ReadonlySet<string>, have: ReadonlySet<string>, sizeOf?: SizeOf): Promise<BackupNamedFile[]> {
   const out: BackupNamedFile[] = [];
   const listed = new Set<string>();
   for (const [tail, text] of await store.metaUnder(UNSENT_FILES)) {
@@ -66,15 +55,19 @@ export async function unsentFilesHere(store: EventStore, orgIds: ReadonlySet<str
   for (const [tail, count] of await store.metaUnder(FILES_WAITING)) {
     const at = streamOf(tail);
     if (listed.has(tail) || !at || !orgIds.has(at.orgId) || !(Number(count) > 0)) continue;
-    out.push(...(await unlistedFilesOf(store, at, have)));
+    out.push(...(await unlistedFilesOf(store, at, have, sizeOf)));
   }
   return out;
 }
 
 interface Stream { orgId: string; streamId: string }
+type SizeOf = (hash: string) => number | undefined;
+
+/** Whether the server's copy is the whole file: at this size, or at any when the size here is not known. */
+const wholeThere = (there: number | undefined, here: number | undefined) => there !== undefined && (here === undefined || there === here);
 
 /** What the last checkpoint and the log since say of a closed language's recordings: named, here, and not said to be stored. */
-async function unlistedFilesOf(store: EventStore, at: Stream, have: ReadonlySet<string>): Promise<BackupNamedFile[]> {
+async function unlistedFilesOf(store: EventStore, at: Stream, have: ReadonlySet<string>, sizeOf?: SizeOf): Promise<BackupNamedFile[]> {
   const named = new Map<string, BackupNamedFile>();
   for (const r of await store.keptById(at.orgId, at.streamId, AUDIO, [...have])) {
     const { f } = JSON.parse(r.json) as AudioRow;
@@ -83,7 +76,7 @@ async function unlistedFilesOf(store: EventStore, at: Stream, have: ReadonlySet<
   const stored = await storedFilesOf(store, at, have, (event) => {
     for (const f of filesNamedBy(event)) if (have.has(f.hash) && !named.has(f.hash)) named.set(f.hash, { hash: f.hash, ...(f.format ? { format: f.format } : {}), ...at });
   });
-  return [...named.values()].filter((f) => isHash(f.hash) && !stored.has(f.hash));
+  return [...named.values()].filter((f) => isHash(f.hash) && !wholeThere(stored.get(f.hash), sizeOf?.(f.hash)));
 }
 
 /** Which of these files this phone knows the server has, each with its size there: from the language's last checkpoint and the log since. */
@@ -119,19 +112,21 @@ export async function unsentOrgsHere(store: EventStore): Promise<Set<string>> {
 }
 
 /**
- * Recordings a restore put on this phone, on their languages' lists of what is still to upload: a
- * change goes up before its recording, so one restored may have no unsent row naming it, and with
- * its language closed nothing else would say it is here, unsent. The count beside each list goes
- * up with it. A language with only the count, from an older build, keeps no list: what is here
- * and unsent is worked out from its tables, which finds a restored file too.
+ * Recordings a restore put on this phone, or found there, on their languages' lists of what is
+ * still to upload: a change goes up before its recording, so one restored may have no unsent row
+ * naming it, and with its language closed nothing else would say it is here, unsent. One found
+ * there may be what a restore the phone stopped brought back, before it could be listed. Not one
+ * the server is known to have whole. The count beside each list goes up with it. A language with
+ * only the count, from an older build, keeps no list: what is here and unsent is worked out from
+ * its tables, which finds a restored file too.
  */
-export async function listRestoredFiles(store: EventStore, files: readonly { hash: string; format: string; orgId: string; streamId: string }[]): Promise<void> {
-  const byStream = new Map<string, { at: Stream; files: { hash: string; format: string }[] }>();
-  for (const { orgId, streamId, hash, format } of files) {
+export async function listRestoredFiles(store: EventStore, files: readonly (UnsentFile & Stream & { size: number })[]): Promise<void> {
+  const byStream = new Map<string, { at: Stream; files: (UnsentFile & { size: number })[] }>();
+  for (const { orgId, streamId, hash, format, size } of files) {
     const key = `${orgId}/${streamId}`;
     const s = byStream.get(key) ?? { at: { orgId, streamId }, files: [] };
     byStream.set(key, s);
-    s.files.push({ hash, format });
+    s.files.push({ hash, format, size });
   }
   for (const { at, files: restored } of byStream.values()) {
     const stored = await storedFilesOf(store, at, restored.map((f) => f.hash));
@@ -139,9 +134,9 @@ export async function listRestoredFiles(store: EventStore, files: readonly { has
     const listed = readUnsentFiles(text ?? '');
     const waiting = Number(await store.meta(filesWaitingKey(at.orgId, at.streamId))) || 0;
     const there = new Set(listed?.map((f) => f.hash));
-    const fresh = restored.filter((f) => !stored.has(f.hash) && !there.has(f.hash));
+    const fresh = restored.filter((f) => !wholeThere(stored.get(f.hash), f.size) && !there.has(f.hash));
     if (fresh.length === 0) continue;
-    if (listed || waiting === 0) await store.setMeta(unsentFilesKey(at.orgId, at.streamId), JSON.stringify([...(listed ?? []), ...fresh].map((f) => [f.hash, f.format])));
+    if (listed || waiting === 0) await store.setMeta(unsentFilesKey(at.orgId, at.streamId), unsentFilesText([...(listed ?? []), ...fresh]));
     await store.setMeta(filesWaitingKey(at.orgId, at.streamId), String(Math.max(waiting, listed?.length ?? 0) + fresh.length));
   }
 }
@@ -206,8 +201,8 @@ function unsignedPieces(orgId: string, streamId: string, rows: readonly BackupRo
   return out;
 }
 
-/** `have`: the files on this phone, for the recordings whose changes went up already. */
-export async function backupContentsOf(store: EventStore, orgIds: ReadonlySet<string>, have: ReadonlySet<string> = new Set()): Promise<BackupContents> {
+/** `have`: the files on this phone, for the recordings whose changes went up already; `sizeOf`: their sizes here. */
+export async function backupContentsOf(store: EventStore, orgIds: ReadonlySet<string>, have: ReadonlySet<string> = new Set(), sizeOf?: SizeOf): Promise<BackupContents> {
   const pieces: BackupEvents[] = [];
   const files = new Map<string, BackupNamedFile>();
   const name = (e: AnyEvent) => {
@@ -237,6 +232,6 @@ export async function backupContentsOf(store: EventStore, orgIds: ReadonlySet<st
     pieces.push(...unsignedPieces(orgId, streamId, rows.filter((l) => !signed.has(l.event.id)).sort((a, b) => (a.event.hlc < b.event.hlc ? -1 : 1)).map(rowOf)));
     for (const l of rows) name(l.event);
   }
-  for (const f of await unsentFilesHere(store, orgIds, have)) if (!files.has(f.hash)) files.set(f.hash, f);
+  for (const f of await unsentFilesHere(store, orgIds, have, sizeOf)) if (!files.has(f.hash)) files.set(f.hash, f);
   return { pieces, files: [...files.values()] };
 }

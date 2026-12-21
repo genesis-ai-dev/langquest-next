@@ -32,13 +32,15 @@
       "folderGone": "La carpeta de la copia de seguridad no está o está llena",
       "card": "En la tarjeta de memoria · actualizada: {{ago}}",
       "cardGone": "La tarjeta de memoria no está puesta o está llena",
-      "nothing": "El servidor tiene todo tu trabajo"
+      "nothing": "El servidor tiene todo tu trabajo",
+      "stopped": "La copia de seguridad dejó de actualizarse"
     },
     "now": {
       "nothing": "El servidor tiene todo tu trabajo. No hay nada que copiar.",
       "waiting": "Aún sin llegar al servidor: {{what}}.",
       "waitingLive": "Aún sin llegar al servidor: {{what}}. Ya se está enviando.",
-      "off": "Aún sin llegar al servidor: {{what}}, en una organización donde las copias de seguridad no están activadas. No está en ninguna copia."
+      "off": "Aún sin llegar al servidor: {{what}}, en una organización donde las copias de seguridad no están activadas. No está en ninguna copia.",
+      "only": "Solo en la copia de seguridad que mantienes, no en este teléfono: {{what}}. Restáurala para enviarlo."
     },
     "held": {
       "apartAll": "Todo está en tu última copia de seguridad.",
@@ -224,7 +226,8 @@
       "damagedCount_many": "{{count, number}} fragmentos dañados se dejaron fuera",
       "damagedCount_other": "{{count, number}} fragmentos dañados se dejaron fuera",
       "notAllowed": "Las copias de seguridad no están activadas para tu organización, o no eres miembro de ella.",
-      "none": "Aún no se subió ninguna copia de seguridad."
+      "none": "Aún no se subió ninguna copia de seguridad.",
+      "busy": "El servidor todavía está abriendo la copia enviada antes. Inténtalo de nuevo en unos minutos."
     }
   }
 }

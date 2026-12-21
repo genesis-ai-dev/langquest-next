@@ -87,9 +87,16 @@ export const secureStorage = {
 export const blobStore = {
   has: (hash: string) => world.phone.blobs.has(hash),
   exists: (ref: { hash: string }) => world.phone.blobs.has(ref.hash),
+  sizeOf: (hash: string) => world.phone.blobs.get(hash)?.length,
+  storedSize: (ref: { hash: string }) => world.phone.blobs.get(ref.hash)?.length ?? 0,
   formatOf: () => 'm4a',
   snapshot: () => new Set(world.phone.blobs.keys()),
-  fileFor: (ref: { hash: string }) => new FakeFile(`${ref.hash}.m4a`, () => undefined, new Uint8Array(world.phone.blobs.get(ref.hash)!)),
+  fileFor: (ref: { hash: string }) => {
+    const bytes = world.phone.blobs.get(ref.hash);
+    const f = new FakeFile(`${ref.hash}.m4a`, () => { world.phone.blobs.delete(ref.hash); }, new Uint8Array(bytes ?? []));
+    f.exists = bytes !== undefined;
+    return f;
+  },
   staged: new Map<string, FakeFile>(),
   stagingFor(ref: { hash: string }) {
     const there = this.staged.get(ref.hash);
@@ -100,7 +107,8 @@ export const blobStore = {
     return f;
   },
   commitStaged(ref: { hash: string }) {
-    world.phone.blobs.set(ref.hash, this.staged.get(ref.hash)!.bytes);
+    // As the app's: a file already there by this name stays.
+    if (!world.phone.blobs.has(ref.hash)) world.phone.blobs.set(ref.hash, this.staged.get(ref.hash)!.bytes);
     this.staged.delete(ref.hash);
   }
 };

@@ -64,15 +64,16 @@ const none = (c: BackupCounts) => c.changes === 0 && c.recordings === 0;
  * the server has it all instead. Unsent work is named, and while sync is live, that it is going
  * there now, so the person can wait for it rather than save. Online alone says nothing: a send
  * can stall, and what the server refused is going nowhere. Not counted yet (or the count failed):
- * Save, as before. `off`: that work of an organization where backups are off waits too, in no
- * backup, so the server does not have it all.
+ * Save, as before. `also`: work that waits elsewhere, so the server does not have it all: of an
+ * organization where backups are off, in no backup, and what only the kept folder holds (`only`).
  */
-export function backupNow(waiting: BackupWaiting | null, live: boolean): { save: boolean; line: string | null; off: string | null } {
-  if (!waiting) return { save: true, line: null, off: null };
-  const off = none(waiting.off) ? null : t('backup.now.off', { what: countsLine(waiting.off.recordings, waiting.off.changes) });
-  if (none(waiting)) return { save: false, line: off ? null : t('backup.now.nothing'), off };
+export function backupNow(waiting: BackupWaiting | null, live: boolean, only: BackupCounts | null = null): { save: boolean; line: string | null; also: string[] } {
+  const also = only && !none(only) ? [t('backup.now.only', { what: countsLine(only.recordings, only.changes) })] : [];
+  if (!waiting) return { save: true, line: null, also };
+  if (!none(waiting.off)) also.push(t('backup.now.off', { what: countsLine(waiting.off.recordings, waiting.off.changes) }));
+  if (none(waiting)) return { save: false, line: also.length ? null : t('backup.now.nothing'), also };
   const what = countsLine(waiting.recordings, waiting.changes);
-  return { save: true, line: live && waiting.refused === 0 ? t('backup.now.waitingLive', { what }) : t('backup.now.waiting', { what }), off };
+  return { save: true, line: live && waiting.refused === 0 ? t('backup.now.waitingLive', { what }) : t('backup.now.waiting', { what }), also };
 }
 
 /**
@@ -117,6 +118,8 @@ export interface BackupRecord extends BackupHolds {
   withPhone?: boolean;
   /** When the kept folder last could not be written (the card out, or full); absent once it is written again. */
   folderGone?: number;
+  /** What the kept folder holds and this phone does not, as of that update: a recording whose file it lost, or another phone's work. */
+  only?: BackupCounts;
 }
 
 /**
@@ -249,7 +252,7 @@ export function backupLine(records: BackupRecords, kept: 'card' | 'folder' | nul
   const { saved, folder } = records;
   const trouble = keptTrouble(records, kept);
   if (trouble) return { line: trouble, tone: 'amber' };
-  if (waiting && none(waiting) && none(waiting.off)) return { line: t('backup.line.nothing'), tone: null };
+  if (waiting && none(waiting) && none(waiting.off) && !(kept && folder?.only)) return { line: t('backup.line.nothing'), tone: null };
   // An iPhone's kept folder is on a stick, so it is one kept apart too.
   const apartAt = Math.max(saved?.at ?? 0, kept === 'folder' ? folder?.at ?? 0 : 0);
   if (waiting?.apart && none(waiting.apart) && apartAt > 0 && !saved?.withPhone) return { line: t('backup.line.all', { ago: formatAgo(apartAt, now) }), tone: null };

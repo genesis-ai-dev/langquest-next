@@ -32,13 +32,15 @@
       "folderGone": "Wala o puno na ang folder ng backup",
       "card": "Nasa memory card · na-update: {{ago}}",
       "cardGone": "Natanggal o puno na ang memory card",
-      "nothing": "Nasa server na ang lahat ng gawa mo"
+      "nothing": "Nasa server na ang lahat ng gawa mo",
+      "stopped": "Huminto na sa pag-update ang kopya ng backup"
     },
     "now": {
       "nothing": "Nasa server na ang lahat ng gawa mo. Walang ibe-backup.",
       "waiting": "Wala pa sa server: {{what}}.",
       "waitingLive": "Wala pa sa server: {{what}}. Papunta na ito sa server.",
-      "off": "Wala pa sa server: {{what}}, sa isang organisasyong hindi naka-on ang mga backup. Wala ito sa anumang backup."
+      "off": "Wala pa sa server: {{what}}, sa isang organisasyong hindi naka-on ang mga backup. Wala ito sa anumang backup.",
+      "only": "Nasa backup na itinatago mo lang, wala sa teleponong ito: {{what}}. Ibalik ito para maipadala."
     },
     "held": {
       "apartAll": "Nasa huling backup mo ang lahat ng ito.",
@@ -201,7 +203,8 @@
       "damagedCount_one": "{{count, number}} sirang piraso ang hindi isinama",
       "damagedCount_other": "{{count, number}} sirang piraso ang hindi isinama",
       "notAllowed": "Hindi naka-on ang mga backup para sa organisasyon mo, o hindi ka miyembro nito.",
-      "none": "Wala pang na-upload na backup."
+      "none": "Wala pang na-upload na backup.",
+      "busy": "Binubuksan pa ng server ang backup na naunang ipinadala. Subukan ulit pagkalipas ng ilang minuto."
     }
   }
 }

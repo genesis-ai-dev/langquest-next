@@ -11,7 +11,7 @@ import { nearbyMarks, readRevoked, ROOT_KEYS } from '../nearby/nearbyPhone.nativ
 import { getStore } from '../storage/store';
 import { getBlobStore } from '../sync/blobs';
 import { BackupStopped, type BackupLook, type BackupOutcome, type BackupRestored } from './backupModel';
-import { cryptoOf, diag, filesIn, folderKnown, folderOf, outcomeOf, readableFile, summaryOf } from './backupPhone.native';
+import { cryptoOf, diag, filesIn, folderOf, folderRestored, outcomeOf, readableFile, summaryOf } from './backupPhone.native';
 
 /**
  * Restoring backups on a phone (docs/backups.md): what the person picked is looked at before any
@@ -86,7 +86,7 @@ export interface OpenedParts {
   id: string;
   parts: OpenedBackup[];
   look: BackupLook;
-  /** The kept folder's update it is, when it came from one: once restored, that folder may be kept again here (`folderKnown`). */
+  /** The kept folder's update it is, when it came from one: once restored, that folder may be kept again here (`folderRestored`). */
   folderSeq?: number;
 }
 
@@ -140,11 +140,17 @@ export async function openPicked(picked: readonly PickedBackup[], password: stri
   return { backups, shut, why };
 }
 
-/** A recording, a chunk at a time, into the file store's staging name, named only once its hash checks. */
+/**
+ * A recording, a chunk at a time, into the file store's staging name, named only once its hash
+ * checks. One here at another size was cut short, and one the system took is still listed: neither is here.
+ */
 async function filesTarget() {
   const store = await getBlobStore();
   return {
-    has: async (hash: string) => store.has(hash),
+    async has(hash: string, size: number) {
+      const ref = { hash, format: (store.formatOf(hash) ?? 'm4a') as 'm4a' };
+      return store.has(hash) && store.exists(ref) && store.storedSize(ref) === size;
+    },
     async begin(entry: { hash: string; format: string }) {
       const ref = { hash: entry.hash, format: entry.format as 'm4a' };
       const staged = store.stagingFor(ref, true);
@@ -158,6 +164,9 @@ async function filesTarget() {
         async commit() {
           handle.close();
           if (base16(hash.digest()) !== entry.hash) return false;
+          // The store keeps a file already there by this name: this one is known to be whole.
+          const there = store.fileFor(ref);
+          if (there.exists) there.delete();
           store.commitStaged(ref, size, true);
           return true;
         },
@@ -215,7 +224,7 @@ export async function restoreBackups(opened: readonly OpenedParts[], ask: Restor
         before += part.index.pieces.reduce((n, x) => n + x.size, 0);
       }
       // Something left out stays only in that folder, so it is not one this phone may go on from.
-      if (o.folderSeq !== undefined && leftOut() === leftBefore) await folderKnown(actorId, o.id, o.folderSeq);
+      if (o.folderSeq !== undefined && leftOut() === leftBefore) await folderRestored(actorId, o.id, o.folderSeq);
     }
     const r = report;
     diag({

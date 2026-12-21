@@ -58,7 +58,9 @@ of the person's own, as on a card out of a lost phone, it says to restore that
 one first. And an update no longer removes whatever this phone does not hold,
 which was the last copy of a recording whose file the phone had lost, and of
 what the person's other phone wrote to the same card. It removes only what is
-known to be on the server or on this phone, and leaves the rest, which a
-restore can still read (`packages/sync/src/backupKeep.ts`). A piece may then
+known to be on the server, and leaves the rest, which a restore can still read
+(`packages/sync/src/backupKeep.ts`); nor does it write over a whole recording
+with a file the phone has only part of. While the card holds something this
+phone does not, the fold says so, and to restore it. A piece may then
 stay after the server has it; that costs some of the card's space and nothing
 else.

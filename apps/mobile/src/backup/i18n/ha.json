@@ -32,13 +32,15 @@
       "folderGone": "Foldar kwafin ajiya ba ta nan ko ta cika",
       "card": "Yana kan katin ƙwaƙwalwa · an sabunta: {{ago}}",
       "cardGone": "An cire katin ƙwaƙwalwa ko ya cika",
-      "nothing": "Sabar tana da duk aikinku"
+      "nothing": "Sabar tana da duk aikinku",
+      "stopped": "Kwafin ajiya ya daina sabuntawa"
     },
     "now": {
       "nothing": "Sabar tana da duk aikinku. Babu abin da za a yi wa kwafin ajiya.",
       "waiting": "Abin da bai iso sabar ba tukuna: {{what}}.",
       "waitingLive": "Abin da bai iso sabar ba tukuna: {{what}}. Yana tafiya sabar yanzu.",
-      "off": "Abin da bai iso sabar ba tukuna: {{what}}, a ƙungiyar da ba a kunna kwafin ajiya ba. Ba ya cikin kowane kwafin ajiya."
+      "off": "Abin da bai iso sabar ba tukuna: {{what}}, a ƙungiyar da ba a kunna kwafin ajiya ba. Ba ya cikin kowane kwafin ajiya.",
+      "only": "Yana cikin kwafin ajiyar da kuke riƙe kaɗai, ba ya kan wannan waya: {{what}}. Ku dawo da shi don a aika shi."
     },
     "held": {
       "apartAll": "Komai yana cikin kwafin ajiyarku na ƙarshe.",
@@ -201,7 +203,8 @@
       "damagedCount_one": "An bar guntu {{count, number}} da ya lalace waje",
       "damagedCount_other": "An bar guntaye {{count, number}} da suka lalace waje",
       "notAllowed": "Ba a kunna kwafin ajiya don ƙungiyarku ba, ko ku ba memba ba ne na ƙungiyar.",
-      "none": "Ba a ɗora kwafin ajiya ba tukuna."
+      "none": "Ba a ɗora kwafin ajiya ba tukuna.",
+      "busy": "Sabar tana kan buɗe kwafin ajiyar da aka aika a baya. Ku sake gwadawa bayan mintuna kaɗan."
     }
   }
 }

@@ -8,7 +8,7 @@ import { RECORD_KINDS } from './keptLanguage';
 import { LanguageFiles } from './languageFiles';
 import type { NearbyFetchFile, NearbyFilesMaker, NearbyFilesPart } from './nearbyFiles';
 import { noteSent, readSentLog, sameUploads, uploadsByPassage, type PassageUploads, type SentEntry } from './sentLog';
-import { unsentFilesKey, unsentFilesText } from './unsentFiles';
+import { readUnsentFiles, unsentFilesKey, unsentFilesText } from './unsentFiles';
 import { NO_WORK, sameWork, waitingWork, workWaitingKey, type WaitingWork } from './waitingWork';
 import { diagCodeOf, SyncClient, type SyncClientOptions, type SyncResult } from './syncClient';
 import { PLATFORM_TIMERS, schedulerTimers, workerTimers, type SessionTimers } from './sessionTimers';
@@ -351,7 +351,9 @@ export class LanguageSession {
       ...common,
       // Size from the confirmation versus the file here: a mismatch reopens the upload.
       work: () => around('upload', async () => {
+        const { whole } = this;
         const all = await plan.upload(this.here(), files.sizes());
+        this.lackedAll = whole;
         const list = this.near ? this.near.uploadable(all) : all;
         this.lastUnsent = list;
         this.lacked = all;
@@ -473,12 +475,15 @@ export class LanguageSession {
       this.pulling = false;
       more = r.more;
       changed = r.pushed > 0 || r.pulled > 0 || r.rejected > 0;
+      let { filling } = r;
       // Up to date with passages still to fill in: a slice of the fill, outside the pull, so audio moves meanwhile (decisions.md 147).
       if (r.filling && !r.offline && !r.more && r.refused === null) {
         const f = await client.fillSome();
+        filling = f.filling;
         more = f.filling && !f.offline;
         if (f.filled > 0) changed = true;
       }
+      this.whole = !r.offline && r.refused === null && !r.more && !filling && !(await client.holdsCopy());
       const wasOnline = this.current.online;
       // Online is exactly "the server answered". A refusal is an answer, so a
       // device whose membership is missing is online and says so; it must not
@@ -981,22 +986,48 @@ export class LanguageSession {
     for (const [unitId, u] of uploads) this.upPeaks.set(unitId, u.of);
     if (!sameUploads(uploads, this.current.uploads)) this.set({ uploads });
     this.countWork();
-    // Kept for other languages' screens: work waiting here is still waiting when someone opens another.
     let files = 0;
     for (const u of uploads.values()) files += u.waiting;
-    if (files !== this.filesWaitingSaved) {
-      this.filesWaitingSaved = files;
-      void this.o.store.setMeta(filesWaitingKey(this.o.orgId, this.o.languageId), String(files)).catch(() => {});
-    }
-    // Which they are too, so a backup holds them with this language closed (unsentFiles.ts).
-    const unsent = unsentFilesText(this.lacked.filter((r) => !this.sentFiles.has(r.hash)));
-    if (unsent !== this.unsentFilesSaved) {
-      this.unsentFilesSaved = unsent;
-      void this.o.store.setMeta(unsentFilesKey(this.o.orgId, this.o.languageId), unsent).catch(() => {});
-    }
+    // One at a time, each from what the one before left.
+    this.saving = this.saving.then(() => this.saveWaiting(files)).catch(() => {});
   }
+  private saving: Promise<void> = Promise.resolve();
   private filesWaitingSaved = -1;
   private unsentFilesSaved = '';
+  /** Whether the last sync left all of the language here: only then does a file no record names wait for nothing. And whether it had when `lacked` was read. */
+  private whole = false;
+  private lackedAll = false;
+
+  /**
+   * What waits here, kept for when this language is closed: how many files, for other languages'
+   * screens, and which, for a backup (unsentFiles.ts). A file listed before and still here stays
+   * listed while the language is not all here to name it: a recording restored before its language
+   * came down, or one whose language is read again by a new build, would otherwise be in no list
+   * at all, and be taken for sent.
+   */
+  private async saveWaiting(files: number): Promise<void> {
+    const { store, orgId, languageId } = this.o;
+    const unsent = this.lacked.filter((r) => !this.sentFiles.has(r.hash));
+    const key = unsentFilesKey(orgId, languageId);
+    if (!this.lackedAll) {
+      const here = this.here();
+      const listed = new Set(unsent.map((r) => r.hash));
+      const before = (readUnsentFiles((await store.meta(key)) ?? '') ?? []).filter((f) => here.has(f.hash) && !listed.has(f.hash) && !this.sentFiles.has(f.hash));
+      const unnamed = before.length ? await this.plan.unnamed(before.map((f) => f.hash)) : null;
+      const kept = before.filter((f) => unnamed?.has(f.hash));
+      files += kept.length;
+      unsent.push(...kept.map((f) => ({ ...f, unitId: '' }) as BlobRef));
+    }
+    if (files !== this.filesWaitingSaved) {
+      this.filesWaitingSaved = files;
+      await store.setMeta(filesWaitingKey(orgId, languageId), String(files));
+    }
+    const text = unsentFilesText(unsent);
+    if (text !== this.unsentFilesSaved) {
+      this.unsentFilesSaved = text;
+      await store.setMeta(key, text);
+    }
+  }
 
   /** The server accepted these events of this device's: noted by passage, as far as memory says which. */
   private changesSent(events: readonly AnyEvent[]): void {

@@ -47,10 +47,11 @@ export function notHeld(now: BackupIds, backups: readonly (BackupHeld | null)[])
   return { changes: now.rows.filter((id) => !rows.has(rowMark(id))).length, recordings: now.files.filter((h) => !files.has(fileMark(h))).length };
 }
 
-/** Whether any of these backups held a change. */
-export function heldRows(backups: readonly (BackupHeld | null)[]): (id: string) => boolean {
+/** Whether any of these backups held a change, or a recording by its hash. */
+export function heldIn(backups: readonly (BackupHeld | null)[]): (kind: 'events' | 'file', id: string) => boolean {
   const rows = marksIn(backups.map((b) => b?.rows ?? '').join(''));
-  return (id) => rows.has(rowMark(id));
+  const files = marksIn(backups.map((b) => b?.files ?? '').join(''));
+  return (kind, id) => (kind === 'file' ? files.has(fileMark(id)) : rows.has(rowMark(id)));
 }
 
 export function readHeld(text: string | undefined): BackupHeld | null {

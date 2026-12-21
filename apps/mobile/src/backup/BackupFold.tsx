@@ -12,10 +12,10 @@ import { Disclosure, GhostBtn, PrimaryBtn, SwitchRow } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
-import { backupLine, backupNow, cardGoesLine, inBackupLine, type BackupRecords, type BackupWaiting } from './backupModel';
+import { backupLine, backupNow, cardGoesLine, inBackupLine, outcomeLine, type BackupRecords, type BackupWaiting } from './backupModel';
 import { backupOrgs } from './backupOrgsModel';
 import { hasPasswordHere } from './backupPassword';
-import { backupOrgsHere, BACKUPS_BUILT, keptFolder, pickFolder, readRecords, stopFolder, unsentHere } from './backupPhone';
+import { backupOrgsHere, BACKUPS_BUILT, keptFolder, pickFolder, readRecords, stopFolder, stoppedSeen, unsentHere } from './backupPhone';
 import { RestoreSheet } from './RestoreSheet';
 import { CARD, SaveSheet, type SaveMode } from './SaveSheet';
 
@@ -44,6 +44,8 @@ export function BackupFold(props: {
   const [orgIds, setOrgIds] = useState<string[]>([]);
   const [records, setRecords] = useState<BackupRecords>({ saved: null, folder: null });
   const [folderOn, setFolderOn] = useState(false);
+  /** The kept copy stopped by itself: said until this screen closes, and on Me until it is read here. */
+  const [stopped, setStopped] = useState(false);
   const [waiting, setWaiting] = useState<BackupWaiting | null>(null);
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const [busy, setBusy] = useState<'save' | 'folder' | 'update' | null>(null);
@@ -54,7 +56,9 @@ export function BackupFold(props: {
     const { features } = nearbyFlag(actorId);
     setOrgIds(await backupOrgsHere(actorId, features ? backupOrgs(features) : null));
     setRecords(await readRecords(actorId));
-    setFolderOn(!!(await keptFolder(actorId))?.on);
+    const kept = await keptFolder(actorId);
+    setFolderOn(!!kept?.on);
+    if (kept?.lost) setStopped(true);
   }, [actorId]);
   const reread = useCallback(() => { void read().catch((e: unknown) => reportError('backup: read', e)); }, [read]);
   useEffect(() => { reread(); return onNearbyFlag(reread); }, [reread]);
@@ -63,6 +67,9 @@ export function BackupFold(props: {
     const sub = AppState.addEventListener('change', (state) => { if (state === 'active') reread(); });
     return () => sub.remove();
   }, [reread]);
+  useEffect(() => {
+    if (props.open && stopped) void stoppedSeen(actorId).catch((e: unknown) => reportError('backup: stopped', e));
+  }, [actorId, props.open, stopped]);
   // What a save would hold, counted again when the fold opens, after a save, and as the open
   // language's queue moves (a moment after it settles: a sync sends in many steps).
   useEffect(() => {
@@ -95,8 +102,9 @@ export function BackupFold(props: {
   const restore = () => setSheet({ kind: 'restore' });
   const close = () => { setSheet(null); reread(); };
 
-  const now = backupNow(waiting, syncStanding(language) === 'live');
-  const summary = backupLine(records, folderOn ? (CARD ? 'card' : 'folder') : null, Date.now(), waiting);
+  const now = backupNow(waiting, syncStanding(language) === 'live', folderOn ? records.folder?.only : null);
+  const off = stopped && !folderOn;
+  const summary = off ? { line: t('backup.line.stopped'), tone: 'amber' as const } : backupLine(records, folderOn ? (CARD ? 'card' : 'folder') : null, Date.now(), waiting);
   const folderLabel = CARD ? t('backup.card.label') : t('backup.folderHand');
   const folderSub = CARD ? t('backup.card.sub') : t('backup.folderSubHand');
   const inApart = inBackupLine(waiting, 'apart', records.saved);
@@ -112,7 +120,8 @@ export function BackupFold(props: {
         {/* What waits, and whether a backup has it already: what a person opens this to learn. */}
         {now.line ? <Text style={txt.sm} accessibilityLiveRegion="polite">{now.line}</Text> : null}
         {inApart ? <Text style={txt.sm}>{inApart}</Text> : null}
-        {now.off ? <Text style={txt.sm}>{now.off}</Text> : null}
+        {now.also.map((line) => <Text key={line} style={txt.sm}>{line}</Text>)}
+        {off ? <Text style={txt.sm}>{outcomeLine('key-gone')}</Text> : null}
       </View>
       {/* On, it comes first, saying so, and its switch turns it off at once. */}
       {folderOn ? (

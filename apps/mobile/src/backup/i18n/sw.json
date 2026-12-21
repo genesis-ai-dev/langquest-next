@@ -32,13 +32,15 @@
       "folderGone": "Folda ya nakala ya akiba haipo au imejaa",
       "card": "Iko kwenye kadi ya kumbukumbu · imesasishwa: {{ago}}",
       "cardGone": "Kadi ya kumbukumbu imetolewa au imejaa",
-      "nothing": "Seva ina kazi yako yote"
+      "nothing": "Seva ina kazi yako yote",
+      "stopped": "Nakala ya akiba imeacha kusasishwa"
     },
     "now": {
       "nothing": "Seva ina kazi yako yote. Hakuna cha kuweka akiba.",
       "waiting": "Bado haijafika kwenye seva: {{what}}.",
       "waitingLive": "Bado haijafika kwenye seva: {{what}}. Inaenda kwenye seva sasa.",
-      "off": "Bado haijafika kwenye seva: {{what}}, katika shirika ambalo nakala za akiba hazijawashwa. Haiko kwenye nakala yoyote ya akiba."
+      "off": "Bado haijafika kwenye seva: {{what}}, katika shirika ambalo nakala za akiba hazijawashwa. Haiko kwenye nakala yoyote ya akiba.",
+      "only": "Iko tu kwenye nakala ya akiba unayoweka, si kwenye simu hii: {{what}}. Irejeshe ili kuituma."
     },
     "held": {
       "apartAll": "Yote iko kwenye nakala yako ya mwisho ya akiba.",
@@ -201,7 +203,8 @@
       "damagedCount_one": "Kipande {{count, number}} kilichoharibika kimeachwa nje",
       "damagedCount_other": "Vipande {{count, number}} vilivyoharibika vimeachwa nje",
       "notAllowed": "Nakala za akiba hazijawashwa kwa shirika lako, au wewe si mwanachama wake.",
-      "none": "Bado hakuna nakala ya akiba iliyopakiwa."
+      "none": "Bado hakuna nakala ya akiba iliyopakiwa.",
+      "busy": "Seva bado inafungua nakala ya akiba iliyotumwa awali. Jaribu tena baada ya dakika chache."
     }
   }
 }

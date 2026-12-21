@@ -9,7 +9,7 @@ import type { BackupRecords, BackupSaved, BackupWaiting, PreparedSeal, SaveAsk }
  */
 export const BACKUPS_BUILT = false;
 
-export interface KeptFolder { uri: string; on: boolean }
+export interface KeptFolder { uri: string; on: boolean; lost?: boolean }
 
 export async function pickFolder(_startAt?: string): Promise<Directory | null> { return null; }
 export async function pickBackupFiles(): Promise<File[]> { return []; }
@@ -21,5 +21,6 @@ export async function saveBackup(_ask: SaveAsk, _dir: Directory, _sealed?: Promi
 export async function keptFolder(_actorId: string): Promise<KeptFolder | null> { return null; }
 export async function keepFolder(_ask: SaveAsk, _dir: Directory, _sealed?: Promise<PreparedSeal>): Promise<BackupSaved> { return { outcome: 'no-key' }; }
 export async function stopFolder(_actorId: string): Promise<void> {}
+export async function stoppedSeen(_actorId: string): Promise<void> {}
 export async function rewrapFolder(_actorId: string, _password: string): Promise<boolean> { return false; }
 export async function updateFolder(_ask: Omit<SaveAsk, 'plainNames'>, _picked?: Directory): Promise<BackupSaved> { return { outcome: 'nothing' }; }
