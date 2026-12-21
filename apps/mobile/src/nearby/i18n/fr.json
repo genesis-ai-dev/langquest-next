@@ -123,6 +123,7 @@
       "recordings": "Enregistrements à partager avec {{name}} : {{n}}",
       "recordingsHere": "Ils ont besoin d’une connexion plus rapide. Appuyez sur Partager les enregistrements pendant que {{name}} est près de vous.",
       "recordingsThere": "Ils ont besoin d’une connexion plus rapide. Demandez à {{name}} d’appuyer sur Partager les enregistrements sur son téléphone.",
+      "recordingsWifi": "Ils ont besoin d’une connexion plus rapide. Vérifiez que le Wi-Fi est activé sur les deux téléphones, même sans réseau auquel se connecter, puis appuyez sur Partager les enregistrements sur les deux.",
       "recordingsSettings": "Ils ont besoin d’une connexion plus rapide, qui demande Réseau local. Autorisez-le pour LangQuest dans les réglages de l’iPhone.",
       "shareRecordings": "Partager les enregistrements",
       "shareRecordingsHelp": "Partage à pleine vitesse avec ce coéquipier jusqu’à ce que vous soyez à jour : l’écran reste allumé et les enregistrements passent dans les deux sens. Il s’arrête tout seul.",

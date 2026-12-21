@@ -123,6 +123,7 @@
       "recordings": "Recordings to share with {{name}}: {{n}}",
       "recordingsHere": "They need a faster connection. Tap Share recordings while {{name}} is near you.",
       "recordingsThere": "They need a faster connection. Ask {{name}} to tap Share recordings on their phone.",
+      "recordingsWifi": "They need a faster connection. Check that both phones have Wi-Fi on, even with no network to join, then tap Share recordings on both.",
       "recordingsSettings": "They need a faster connection, which needs Local Network. Allow it for LangQuest in the iPhone's settings.",
       "shareRecordings": "Share recordings",
       "shareRecordingsHelp": "Shares at full speed with this teammate until you are up to date: the screen stays on and recordings go both ways. It stops by itself.",
