@@ -15,7 +15,7 @@ const NOW = 5_000_000;
 const sam = { tag: 's', key: 'k-sam', profileId: 'p-sam', state: 'here' as const };
 const ana = { tag: 'a', key: 'k-ana', profileId: 'p-ana', state: 'here' as const };
 
-const ended = (key: string, waiting: { mine: number; theirs: number; tap: TapNeed } | undefined, workDone = false) => ({
+const ended = (key: string, waiting: { mine: number; theirs: number; tap: TapNeed; wifi?: true } | undefined, workDone = false) => ({
   peer: { installKey: key, profileId: key === 'k-sam' ? 'p-sam' : 'p-ana' }, workDone, files: waiting ? { waiting } : {}
 });
 
@@ -43,14 +43,30 @@ describe('what waits with a teammate', () => {
 });
 
 describe('the cards', () => {
-  const waiting = (tap: TapNeed): CardsState => cardsAfterEnded(NO_CARDS_STATE, ended('k-sam', { mine: 2, theirs: 3, tap }), NOW - 60_000);
+  const waiting = (tap: TapNeed, wifi?: true): CardsState => cardsAfterEnded(NO_CARDS_STATE, ended('k-sam', { mine: 2, theirs: 3, tap, ...(wifi ? { wifi } : {}) }), NOW - 60_000);
 
   it('asks this person to tap where their tap brings a faster connection up, and the teammate where only theirs does', () => {
     expect(cardsOf(facts({ state: waiting('here') }))).toEqual([{ t: 'recordings', key: 'k-sam', profileId: 'p-sam', count: 5, who: 'here' }]);
     expect(cardsOf(facts({ state: waiting('either') }))[0]).toMatchObject({ who: 'here' });
     expect(cardsOf(facts({ state: waiting('there') }))[0]).toMatchObject({ who: 'there' });
-    // No tap would help (two iPhones without Local Network, say): no card.
+    // No tap would help, and Wi-Fi is on (two Androids that both tapped): no card.
     expect(cardsOf(facts({ state: waiting(null) }))).toEqual([]);
+  });
+
+  // 2026-12-21: two iPhones with Wi-Fi off shared the changes, the recording waited, and Share nearby said nothing.
+  it('says to check Wi-Fi where an iPhone may have it off, as a card that needs this person, whose button shares with that teammate', () => {
+    for (const localNet of ['granted', 'unknown', null] as const) {
+      const cards = cardsOf(facts({ state: waiting(null, true), localNet }));
+      expect(cards).toEqual([{ t: 'recordings', key: 'k-sam', profileId: 'p-sam', count: 5, who: 'wifi' }]);
+      expect(needsYouOf(cards)).toBe(true);
+      expect(cardKeys(cards[0]!)).toEqual(['k-sam']);
+      expect(cardKindOf(cards[0]!)).toBe('cardsRecordings');
+    }
+    // Local Network refused comes first: no Wi-Fi link comes up without it.
+    expect(cardsOf(facts({ state: waiting(null, true), localNet: 'denied' }))[0]).toMatchObject({ who: 'settings' });
+    // The recordings came across, or a share for them is under way: no card.
+    expect(cardsOf(facts({ state: cardsAfterEnded(waiting(null, true), ended('k-sam', undefined, true), NOW) }))).toEqual([]);
+    expect(cardsOf(facts({ state: waiting(null, true), run: runStarted('recordings', ['k-sam'], NOW) }))).toEqual([]);
   });
 
   it('sends an iPhone whose Local Network was refused to its settings, whoever would tap', () => {
