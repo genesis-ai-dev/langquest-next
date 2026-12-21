@@ -229,7 +229,10 @@ describe('LanguageSession: one language kept and moved (decisions.md 104)', () =
     session.triggerUpload();
     const meta = async (key: string) => (await store.meta(key)) ?? null;
     let list: string | null = null;
-    const listed = (text: string) => until(() => { void meta('files-unsent:org1/luke').then((v) => { list = v; }); return list === text; });
+    const listed = (text: string) => {
+      list = null;
+      return until(() => { void meta('files-unsent:org1/luke').then((v) => { list = v; }); return list === text; });
+    };
     await listed('[]');
     server.offline = true;
     const [named, stray] = ['a'.repeat(64), 'b'.repeat(64)] as [string, string];
