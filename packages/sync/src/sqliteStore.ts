@@ -9,6 +9,7 @@ import type { EventStore, KeptKind, KeptRecord, LocalEvent, NearbyAttestRow, Nea
  */
 export interface SqlDriver {
   run(sql: string, params?: unknown[]): Promise<void>;
+  /** Sees every `run` and `transaction` that had resolved when it was called, whatever other reads are open: the store reads back what it has just written. */
   all<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]>;
   /**
    * Run `fn` inside one transaction, on a driver bound to that transaction.

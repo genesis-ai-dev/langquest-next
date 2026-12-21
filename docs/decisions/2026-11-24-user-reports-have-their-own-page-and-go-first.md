@@ -48,3 +48,8 @@ need a Linear path of their own.
 Reverse if: reports that are mostly noise (tests, a word sent by mistake)
 push real crashes back for days; then a report goes first only after the
 watch filed it with a priority of Medium or more.
+
+Amended (2026-12-21, Carl Sauder): every message as it came in is
+a part of this page too, behind its own tab, and no longer a list under
+Support: the two pages listed the same messages with different counts. Done
+messages fold to one line (`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`).

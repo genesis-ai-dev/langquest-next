@@ -138,20 +138,24 @@ Object.assign(RENDER, {
     const CAUGHT_UP = 3;
     const update = (u, platform) => {
       const phones = u.phones ? ' · ' + num(u.phones.on) + ' of ' + num(u.phones.of) + ' ' + PHONES[platform] + ' run it' : '';
-      const how = u.waiting ? 'PR open, not merged yet: copy PR ' + u.copy + ' ' + u.waiting + ' · ' : u.copy ? 'copied by PR ' + u.copy + ' · ' : '';
+      // Plain words for an admin who follows a fix to the phones (LAN-564): "pull request", never "PR", and a copy
+      // that waits says first that no phone has it yet.
+      const how = u.waiting ? 'Not on phones yet: copy pull request ' + u.copy + ' ' + u.waiting + ' · ' : u.copy ? 'copied by pull request ' + u.copy + ' · ' : '';
       const small = esc(how) + esc(ago(u.at)) + esc(phones);
       const cls = 'pu' + (u.waiting ? ' pend' : '') + (u.needsPerson ? ' stuck' : '') + (u.copy ? ' cp' : '');
       const link = (n, name, body) => '<a class="' + cls + '" href="https://github.com/' + esc(d.repo) + '/pull/' + encodeURIComponent(n) + '" target="_blank" rel="noopener" title="' + esc(name) + '">' + body + '</a>';
       if (u.rollBack || (!u.pr && !u.copy)) {
-        const name = u.rollBack ? 'Back to the build\'s own code' : 'Update ' + u.id.slice(0, 8);
+        // An update with no pull request is named by when EAS sent it, not by its id.
+        const name = u.rollBack ? 'Back to the build\'s own code' : 'Update of ' + new Date(u.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         return '<div class="' + cls + '" title="' + esc(name) + '"><b>' + esc(name) + '</b><small>' + small + '</small></div>';
       }
-      if (!u.pr) { const name = 'Copy PR ' + u.copy + (u.title ? ' · ' + u.title : ''); return link(u.copy, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }
+      if (!u.pr) { const name = 'Copy pull request ' + u.copy + (u.title ? ' · ' + u.title : ''); return link(u.copy, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }
       const prs = [{ pr: u.pr, title: u.title }].concat(u.also || []);
       const shown = prs.slice(0, prs.length > CAUGHT_UP + 1 ? CAUGHT_UP : prs.length);
       const more = prs.length - shown.length + (u.more || 0);
-      return shown.map((p) => { const name = 'PR ' + p.pr + (p.title ? ' · ' + p.title : ''); return link(p.pr, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }).join('') +
-        (more ? link(u.copy, num(more) + ' more PRs in copy PR ' + u.copy, '<b>' + esc(num(more) + ' more PRs in copy PR ' + u.copy) + '</b><small>' + small + '</small>') : '');
+      const moreName = num(more) + ' more ' + (more === 1 ? 'pull request' : 'pull requests') + ' in copy pull request ' + u.copy;
+      return shown.map((p) => { const name = 'Pull request ' + p.pr + (p.title ? ' · ' + p.title : ''); return link(p.pr, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }).join('') +
+        (more ? link(u.copy, moreName, '<b>' + esc(moreName) + '</b><small>' + small + '</small>') : '');
     };
     const card = (c, platform) => '<div class="pc ' + esc(c.tone) + '" data-card="' + esc(storeCardId(platform, c.title)) + '"><b>' + esc(c.title) + '</b>' + (c.version ? ' <small>' + esc(c.version) + '</small>' : '') +
       '<span>' + esc(c.state) + '</span>' + (c.at ? '<small>' + when(c.at) + '</small>' : '') +
@@ -291,11 +295,10 @@ Object.assign(RENDER, {
     return h;
   },
   support(d) {
-    const fb = d.feedbackOpen;
+    // What people sent is on User reports, its one home, not counted here too.
     return '<div class="stats">' + stat(num(d.reports.open), 'open reports', d.reports.open ? 'warn' : '', oldest(d.reports.oldestAt, 'none open')) +
       stat(num(d.reports.staffOnly), 'only staff can act on', d.reports.staffOnly ? 'warn' : '', NOW) + stat(num(d.reports.resolvedWeek), 'resolved this week', '', LAST_WEEK) +
-      stat(num(d.suspended.total), 'suspended', '', NOW) +
-      stat(fb ? num(fb.open) : '–', 'feedback not done', '', fb ? oldest(fb.oldestAt, 'none open') : 'could not read') + '</div>' +
+      stat(num(d.suspended.total), 'suspended', '', NOW) + '</div>' +
       '<p class="muted">Act on reports with npm run moderation -- --hosted (decision 48).</p>' +
       // Blue checks (decisions.md 173): an admin confirmed an address at the domain; staff check the domain is this organization.
       '<h3>Blue check requests</h3>' + (d.verifications === null ? '<p class="muted">Could not read them (the database lacks diag.org_verification_requests).</p>'
@@ -424,27 +427,20 @@ Object.assign(RENDER, {
   userissues(d) { return userIssuesHtml(liveIssues(d)); },
   // What people sent from help mode, each with its Linear issue (pageReports.ts).
   userreports(d) { return userReportsHtml(d); },
-  // The emails sent to contact@langquest.org, the newest first, each with who sent it, its text and its files' names
-  // (docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md). Staff answer from the mailbox.
-  contactemails(d) {
-    const failing = (m) => m.failedAt && (!m.readAt || Date.parse(m.failedAt) > Date.parse(m.readAt));
-    const box = (m) => esc(m.mailbox) + ': ' + (failing(m) ? '<span class="bad">not read, ' + esc(m.failure || 'the job could not read the mailbox') + '</span> (' + when(m.failedAt) + ')'
-      : m.readAt ? 'read ' + when(m.readAt) : '<span class="muted">not read yet</span>');
-    let h = '<div class="stats">' + stat(num(d.week), 'emails in the last 7 days', '', '') + stat(num(d.total), 'emails in the last 90 days', '', '') + '</div>';
-    h += d.mailboxes.length ? '<p class="muted">' + d.mailboxes.map(box).join('<br>') + '. Every 10 minutes the job copies the new emails here. Answer them from the mailbox: this page shows a copy.</p>'
-      : '<p class="muted">The job has not read contact@langquest.org yet. It reads it every 10 minutes once the GitHub secret CONTACT_MAILBOX_PASSWORD is set.</p>';
-    if (!d.emails.length) return h + '<p class="muted">No emails in the last 90 days.</p>';
-    const person = (name, address) => (name ? esc(name) + ' ' : '') + '&lt;' + esc(address) + '&gt;';
-    const who = (e) => e.senderEmail ? person(e.senderName, e.senderEmail) : esc(e.senderName || 'no sender');
-    const size = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
-    return h + d.emails.map((e, i) => '<details class="cmail"' + (i < 3 ? ' open' : '') + '><summary><b>' + esc(e.subject || '(no subject)') + '</b><br><small>' + who(e) + ' · ' + when(e.receivedAt) +
-      (e.files.length ? ' · ' + num(e.files.length) + (e.files.length === 1 ? ' file' : ' files') : '') + '</small></summary>' +
-      (e.replyEmail ? '<p class="muted">Answers go to ' + esc(e.replyEmail) + '.</p>' : '') +
-      (e.recipients.length ? '<p class="muted">To ' + e.recipients.map((r) => person(r.name, r.address)).join(', ') + '</p>' : '') +
-      '<p class="rpsaid">' + esc(e.body || '(no text)') + '</p>' +
-      (e.cut ? '<p class="muted">The text stops here. The whole email is in the mailbox.</p>' : '') +
-      (e.files.length ? '<p class="muted">Files: ' + e.files.map((f) => esc(f.name) + ' (' + esc(f.type) + ', ' + size(f.bytes) + ')').join(', ') + '</p>' : '') +
-      '</details>').join('');
+  // The emails sent to contact@langquest.org, each with who sent it, its text, its files' names, what Claude decided and
+  // staff's marks (pageReports.ts contactEmailsHtml). Staff answer from the mailbox.
+  contactemails(d) { return contactEmailsHtml(d); },
+  // The addresses that get a copy of each report and contact email by email, with Add and Remove
+  // (docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md); the copies of the last 7 days.
+  forwarding(d) {
+    let h = d.to.length ? '<ul class="fwdlist">' + d.to.map((a) => '<li><span>' + esc(a.email) + '</span> <small class="muted">added ' + when(a.addedAt) + '</small> ' +
+        '<button type="button" class="ghost" data-fwd-remove="' + esc(a.email) + '" aria-label="Remove ' + esc(a.email) + '">Remove</button></li>').join('') + '</ul>'
+      : '<p class="muted">No address gets a copy yet.</p>';
+    h += '<form class="fwdadd" data-fwd-form><label for="fwdnew">Add an address</label> <input id="fwdnew" type="email" autocomplete="off" maxlength="254" placeholder="name@example.org" required> <button type="submit">Add</button></form>';
+    const said = (f) => (f.kind === 'email' ? 'An email' : 'A report') + ' of ' + when(f.at) + ': ' + (f.partly ? 'some addresses did not get it' : 'no address got it') + (f.error ? ' (' + esc(f.error) + ')' : '');
+    h += '<p class="muted">' + num(d.sent) + (d.sent === 1 ? ' copy' : ' copies') + ' went in the last 7 days.' + (d.failed.length ? '' : ' None failed.') + '</p>';
+    if (d.failed.length) h += '<ul class="bad">' + d.failed.map((f) => '<li>' + said(f) + '</li>').join('') + '</ul>';
+    return h;
   },
   // The research team's report of each day and what it found (pageResearch.ts, docs/research-team.md).
   research(d) { return researchHtml(d); },
