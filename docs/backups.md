@@ -119,7 +119,8 @@ Being online alone decides nothing.
   password when next online if the account has none. Someone who joined by invite is told the
   sign-in name to type with it, which nothing showed them before (decision 59;
   `setPasswordLine`), as Edit Profile tells them. They pick a folder through the system
-  picker (no new permission), and the phone writes the file there, with progress, then says what
+  picker (no new permission; Android's opens on the phone itself, keeps the card behind its menu
+  and takes no card without a folder on it, so the password sheet says where to tap first), and the phone writes the file there, with progress, then says what
   it holds: "12 recordings and 340 changes, from 3 people · 410 MB". The sheet does one thing at
   a time: the button tapped says it is working (Checking…, Opening…, a spinner), a second tap does
   nothing, and nothing closes the sheet until the work is done. While Continue says Checking…, a
@@ -130,13 +131,25 @@ Being online alone decides nothing.
   Before the first byte, while the
   phone seals with the password (seconds) and gathers the work, a moving bar and a line say so
   (`backupWorking`).
-- **One backup kept up to date in a folder**: **Update the backup automatically** on Android,
-  **Keep one backup up to date** on an iPhone (not "in a folder": every backup goes in one).
+- **A kept folder**, one backup kept up to date: **Keep a copy on this phone's memory card** on
+  Android, **Keep one backup up to date** on an iPhone. The two buttons say in sight, under each,
+  what they are for, since they do not guard against the same thing: Save, kept apart, is for a
+  phone that is lost, stolen or broken; the copy on the card inside the phone is only for a phone
+  that breaks or is reset, because the card goes with the phone. A save ends by saying to take the
+  card or stick out and keep it away from the phone, or, where the folder was on the phone itself,
+  that it is lost with the phone (`apartLine`). While the copy on the card is on and there is unsent
+  work, the fold says the copy goes with the phone and when the person last saved a backup
+  themselves (`cardGoesLine`); the phone keeps that date apart from the kept folder's
+  (`backupRecords`), which moves after each session. One saved on the phone, or on the card the
+  copy is on, does not count (`goesWithPhone`): Android's picker opens at the folder picked last.
   Off, it is a button under Save, since turning it on picks a folder and asks for the password
   as Save does; on, it is a switch at the top of the fold that says so and turns it off at once.
   The person picks a folder and types their password once; the
   phone keeps that backup's data key and header for this device only (`deviceOnlyStorage`: the
-  Keystore, or the Keychain where no iCloud backup carries it). Android updates the folder each
+  Keystore, or the Keychain where no iCloud backup carries it). Android refuses a folder on the
+  phone itself or in a cloud app, by the folder's address (`folderPlace`); it cannot refuse a
+  stick, which Android does not tell from a card, and no app can ask whether a phone has a card
+  slot, so the words under the button say which card is meant. Android updates the folder each
   time the app goes to the background (`useBackupUpkeep`). An iPhone has **Update the backup**:
   the picker opens at the folder, the person taps Open, and what is new is written, with no
   password; an iPhone keeps no access to a folder once the app closes. A folder that holds
