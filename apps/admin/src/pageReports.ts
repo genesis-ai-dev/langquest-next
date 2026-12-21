@@ -171,6 +171,7 @@ function contactEmailsHtml(d) {
   const claude = (e) => e.issue ? 'In ' + issueLink(e) + (e.title ? ': ' + esc(e.title) : '') + '. ' + (e.closedAt ? 'Closed in Linear (' + esc(e.state || 'closed') + ').' : 'Claude\'s agent team works on it. ' + esc(e.state || 'Open') + ' in Linear.')
     : e.verdict === 'fixed' ? 'Claude found it fixed already' + (e.fixedBy ? ' by ' + prLink({ number: e.fixedBy }) : '') + '.' + (e.note ? ' ' + esc(e.note) : '')
     : e.verdict === 'noise' ? 'Not a problem: ' + esc(e.note || 'Claude judged it not a problem.')
+    : e.mark === 'resolved' || e.mark === 'archived' ? 'Claude did not read it: it was marked ' + esc(MARK_SAID[e.mark].toLowerCase()) + ' first.'
     : 'Claude reads it at the next run of the watch, ' + watchSaid() + '.';
   const tag = (e) => {
     const at = emailTab(e);

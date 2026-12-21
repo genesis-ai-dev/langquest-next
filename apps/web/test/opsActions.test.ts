@@ -76,6 +76,8 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
       done.push(`suggestion ${id} ${decision} ${item ?? '-'} by ${by}`);
       return id === ANSWERED ? 'not_found' : decision === 'hide' ? 'hidden' : item ?? ITEM;
     },
+    // Marks and Turn into an issue: reportActions.test.ts tests them.
+    markReport: async () => 'marked', reportForIssue: async () => null, createIssue: async () => null, reportFiled: async () => 'filed',
     now: () => NOW,
     ...over
   };
