@@ -66,6 +66,17 @@ export function factsOf(kind) {
       ...(kind.phoneFacts?.length ? ['', '**That phone in the half hour before**', '', ...kind.phoneFacts.map((l) => `- ${cut(l, 300)}`)] : [])
     ].join('\n');
   }
+  if (kind.email) {
+    const e = kind.email;
+    const words = cut(e.body, 2000).split('\n').map((line) => `> ${line}`).join('\n');
+    return [
+      `**Sent to the contact address** on ${when(e.at)}${e.subject ? `, subject “${cut(e.subject, 300)}”` : ''}. Who sent it is on the [ops dashboard](${OPS}), User reports, never here.`,
+      '',
+      words || '> (no words)',
+      ...(e.cut ? ['', 'The text is longer: the rest is on the ops dashboard.'] : []),
+      ...(e.files ? ['', `With ${plural(e.files, 'attached file')}: in the mailbox.`] : [])
+    ].join('\n');
+  }
   if (kind.server?.line) {
     const l = kind.server.line;
     const level = { urgent: 'Act now', problem: 'Fix soon', watch: 'Watch' }[l.level] ?? l.level ?? '?';

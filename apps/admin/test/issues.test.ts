@@ -279,6 +279,20 @@ describe('the cards', () => {
     expect(html).toContain('<p class="muted" data-inone hidden>You have claimed no open issue.');
   });
 
+  it('folds a video\'s card to its line in a list, and draws it whole alone', () => {
+    const card = { kind: 'held', title: 'Share (en): the new film was held back', detail: 'A dialog covers the screen.|step 3', at: '2026-11-17T00:00:00Z', who: 'claude', next: 'Claude looks.', tutorial: 'share', language: 'en', instruct: 'The film was held.' };
+    const fold = (draw.adminCard as unknown as (a: Row, o?: unknown) => string)(card, { fold: true });
+    // No Linear numbers in this list, so the line has no number column; its tag is the language.
+    expect(fold).toContain('<article class="icard short fold">');
+    expect(fold).toContain('<button type="button" class="ifold nonum" data-fold="video:held" aria-expanded="false"');
+    expect(fold).not.toContain('class="inum"');
+    expect(fold).toContain('<span class="tag iarea">language en</span>');
+    expect(fold).toContain('<div class="ifoldbody" id="ifold-video_held" hidden>');
+    // A list's index is not a fold: cards.map(adminCard) hands the index as the second argument.
+    expect((draw.adminCard as unknown as (a: Row, o?: unknown) => string)(card, 3)).toContain('<article class="icard short">');
+    expect(draw.adminCard(card)).toContain('<article class="icard short">');
+  });
+
   it('draws a video question with what an admin said, where Claude is with it, and the box to say more', () => {
     const html = draw.adminCard({
       kind: 'held', title: 'Share (en): the new film was held back', detail: 'A dialog covers the screen.|step 3', at: '2026-11-17T00:00:00Z', who: 'claude', next: 'Claude looks.',
