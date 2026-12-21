@@ -33,6 +33,21 @@ describe('the privacy policy', () => {
     expect(diagnostics).toContain('battery level');
     expect(diagnostics).toContain('whether the phone was charging');
   });
+
+  // The server keeps the bell's number beside each push token, and each alert carries it for the
+  // app's icon (docs/decisions/2026-12-16-the-app-icon-shows-the-bells-number.md). The policy said
+  // only that a push token is kept and that an alert says there is an update (LAN-567).
+  it('says the server keeps the Inbox number beside the push token and each notification carries it', () => {
+    const root = join(__dirname, '../../..');
+    const migration = readFileSync(join(root, 'supabase/migrations/20261216170000_push_badge.sql'), 'utf8');
+    expect(migration).toMatch(/alter table public\.push_tokens add column if not exists badge integer/);
+    const delivery = readFileSync(join(root, 'server/pushDelivery.ts'), 'utf8');
+    expect(delivery).toMatch(/\{ badge \}/);
+    const push = text(html).split('a push token')[1]?.split('Server logs')[0] ?? '';
+    expect(push).toContain('how many items in your Inbox are new');
+    expect(push).toContain('Each notification carries that number');
+    expect(push).not.toContain('says only that there is an update');
+  });
 });
 
 /**

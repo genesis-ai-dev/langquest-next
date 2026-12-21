@@ -160,7 +160,7 @@ function contactEmailsHtml(d) {
     : m.readAt ? 'read ' + when(m.readAt) : '<span class="muted">not read yet</span>');
   let h = '<div class="stats">' + stat(num(d.week), 'emails in the last 7 days', '', '') + stat(num(d.total), 'emails in the last 90 days', '', '') + '</div>';
   h += d.mailboxes.length ? '<p class="muted">' + d.mailboxes.map(box).join('<br>') + '. Every 10 minutes the job copies the new emails here, and Claude reads each one within 15 minutes: it files a problem in Linear for the agent team, or says why it is not one. Answer them from the mailbox: this page shows a copy.</p>'
-    : '<p class="muted">The job has not read contact@langquest.org yet. It reads it every 10 minutes once the GitHub secret CONTACT_MAILBOX_PASSWORD is set.</p>';
+    : '<p class="muted">The job has not read contact@langquest.org yet. It reads it every 10 minutes once a developer gives the job the mailbox\'s password in GitHub.</p>';
   if (!d.emails.length) return h + '<p class="muted">No emails in the last 90 days.</p>';
   const t = emailTabs(d.emails, emailTabChosen);
   const person = (name, address) => (name ? esc(name) + ' ' : '') + '&lt;' + esc(address) + '&gt;';
