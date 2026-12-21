@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
 import { OPS_RENDER_SCRIPT } from '../src/pageOpsRender';
 import { RENDER_SCRIPT } from '../src/pageRender';
+import { REPORT_LOGIC, REPORT_MARKS_SCRIPT } from '../src/pageReports';
 
 // Every part of the dashboard draws what came from outside as text, never as page code (LAN-503): feedback, store
 // reviews, crash causes, error names, organization and language names, a job's error. Each part is drawn here with a
@@ -40,6 +41,13 @@ const draw = new Function(`
   const videosHtml = () => '', userIssuesHtml = () => '', liveIssues = (d) => d, userReportsHtml = () => '', researchHtml = () => '';
   let planned = null;
   const planOf = () => planned;
+  // The emails' drawer (pageReports.ts contactEmailsHtml), with the page's links as plain text.
+  const safeLink = (u) => /^https:\/\//.test(String(u || '')) ? u : null;
+  const outLink = (href, words) => '<a href="' + esc(href) + '">' + words + '</a>';
+  const prLink = (p) => 'PR ' + esc(p.number);
+  const watchSaid = () => 'at about 10:15';
+  ${REPORT_LOGIC}
+  ${REPORT_MARKS_SCRIPT}
   ${RENDER_SCRIPT}
   ${OPS_RENDER_SCRIPT}
   return { RENDER, plan: (p) => { planned = p; } };
@@ -264,7 +272,11 @@ const cases = (): Case[] => [
       senderEmail: t('contactemails.senderEmail'), replyEmail: t('contactemails.replyEmail'),
       recipients: [{ name: t('contactemails.recipients.name'), address: t('contactemails.recipients.address') }],
       subject: t('contactemails.subject'), body: t('contactemails.body'), cut: true,
-      files: [{ name: t('contactemails.files.name'), type: t('contactemails.files.type'), bytes: 2048 }] }]
+      files: [{ name: t('contactemails.files.name'), type: t('contactemails.files.type'), bytes: 2048 }],
+      mark: 'in_progress', markedAt: AT, verdict: 'filed', issue: 'LAN-12', issueUrl: 'https://linear.app/x/issue/LAN-12',
+      title: t('contactemails.title'), state: t('contactemails.state'), closedAt: null, fixedBy: null },
+    { id: 2, mailbox: 'contact@langquest.org', receivedAt: AT, sentAt: null, senderName: null, senderEmail: null, replyEmail: null, recipients: [],
+      subject: '', body: '', cut: false, files: [], mark: null, markedAt: null, verdict: 'noise', note: t('contactemails.noiseNote'), issue: null }]
   }],
   ['forwarding', {
     to: [{ email: t('forwarding.to.email'), addedAt: AT }], sent: 3,
