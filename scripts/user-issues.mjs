@@ -71,7 +71,7 @@ export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, iss
 export { LINEAR_DAYS, linearClient, statusFor } from './user-issues-linear.mjs';
 export { API, AUDIENCE, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, phoneFacts, PHONES_PER_KIND, privateOf, quotedBySomeone, withEvidence } from './user-issues-evidence.mjs';
 export { askOf, BUILD_LINE, buildReads, kindLogs, LOGS_BATCH, LOGS_DAY, LOGS_KINDS, LOGS_MINUTES, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs } from './user-issues-logs.mjs';
-export { branchComment, cardInLinear, cardOf, cardText, checkFix, checkResults, CHOICES, choicesOf, dropMergeClaims, dueToTake, FIX_LIMITS, FIX_MAX, FIX_REFUSED, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, ISSUE_OF_BRANCH, lessonOf, LINEAR_CHANGES, linearChanges, noFixComment, noteAnswer, noteIdsOf, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, PRIORITY_NAMES, READ_CELL, READ_ROWS, refusedWhy, repairOf, repairsOf, retryComment, researchToTake, untriedToTake, updateComment, WATCH_SCRIPTS, whyInOrder } from './user-issues-fix.mjs';
+export { branchComment, cardInLinear, cardOf, cardText, checkFix, checkResults, CHOICES, choicesOf, dropMergeClaims, dueToTake, FIX_LIMITS, FIX_MAX, FIX_REFUSED, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, ISSUE_OF_BRANCH, lessonOf, LINEAR_CHANGES, linearChanges, noFixComment, noteAnswer, noteIdsOf, notesToTake, notMerging, OPEN_AGAIN, orderToTake, orderWhilePullsWait, fixPullsWaiting, FIX_PULLS_MAX, PICTURE_SPEC, planReads, planRecord, PRIORITY_NAMES, READ_CELL, READ_ROWS, refusedWhy, repairOf, repairsOf, retryComment, researchToTake, untriedToTake, updateComment, WATCH_SCRIPTS, whyInOrder } from './user-issues-fix.mjs';
 
 export { oldPathsOf, pathsOf };
 
@@ -83,6 +83,26 @@ async function captureLogs(dir) {
   const got = await saveLogs(dir, watch);
   writeFileSync(path, JSON.stringify(got.watch, null, 2));
   output({ logs: got.saved, back: got.watch.logsBack ?? 0 });
+}
+
+/**
+ * How many of the fix team's pull requests are open (fixPullsWaiting), read with the job's own read-only token.
+ * 0 when GitHub cannot say: a failed read never stops the fix team.
+ */
+async function fixPullsOpen() {
+  try {
+    let pulls = [];
+    for (let page = 1; page <= 5; page += 1) {
+      const got = await githubAs('GET', `/pulls?state=open&per_page=100&page=${page}`);
+      if (got.status !== 200 || !Array.isArray(got.json)) throw new Error(`GitHub answered ${got.status}`);
+      pulls = pulls.concat(got.json);
+      if (got.json.length < 100) break;
+    }
+    return fixPullsWaiting(pulls);
+  } catch (e) {
+    console.log(`::warning::could not count the fix pull requests that wait (${e instanceof Error ? e.message : e}); new fixes start as before`);
+    return 0;
+  }
 }
 
 function linearKey() {
@@ -342,6 +362,12 @@ async function file(dir) {
       return null;
     });
   }
+  // While more than FIX_PULLS_MAX of the team's fixes wait for a developer, no new fix starts but what a person sent:
+  // the instructions above and the pull requests `follow` hands back go on (Caleb Koster, 2026-12-21).
+  const waitingPulls = off ? 0 : await fixPullsOpen();
+  const pullsFull = waitingPulls > FIX_PULLS_MAX;
+  if (pullsFull) console.log(`${waitingPulls} fix pull requests wait for a developer (more than ${FIX_PULLS_MAX}): no new fix starts but what a person sent`);
+  if (order) order = orderWhilePullsWait(order, waitingPulls);
   let handed = [];
   if (order) {
     const got = orderToTake(order, noted.fixes);
@@ -351,7 +377,7 @@ async function file(dir) {
       const o = order.find((x) => x.issue === id);
       console.log(`${id}: number ${order.indexOf(o) + 1} of ${order.length} in the order (${o.from}): ${whyInOrder(o)}`);
     }
-  } else if (!off) {
+  } else if (!off && !pullsFull) {
     // Before the order's migration is there, or when it could not be read: as before, the new issues first,
     // then the instructions, the plans whose time came, the research's and the issues never tried, each the oldest first.
     const start = fixes.slice(0, FIX_MAX);

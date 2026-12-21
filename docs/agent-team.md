@@ -451,9 +451,12 @@ flowchart LR
    before the next, also when the run's job failed and wrote no plan. A try
    an admin's instruction started does not count. After `PLAN_TRIES` (3)
    tries the timer stops (`next_at` is `infinity`): only a new fact starts
-   the next try, one at a time: the failure comes back (the order's `back`),
-   a merge check finds that a merge did not fix it ("still" or "not"), or an
-   admin sends an instruction. The card says "Claude stopped after 3 tries",
+   the next try, one at a time: a merge check finds that a merge did not
+   fix it ("still" or "not"), or an admin sends an instruction. A failure
+   that comes back is no new fact: it counts as one of the 3 tries
+   (`ops.user_issue_tries.backs`), and it hands over no issue whose plan
+   stopped (2026-12-21: LAN-517's job failed every 12 hours and went to the
+   fix team 9 times). The card says "Claude stopped after 3 tries",
    what Claude found and what it needs (docs/decisions/2026-12-17-prove-once-before-the-merge.md).
    A record with a fix, a decision or no plan removes the plan.
 8. A manager whose run ended before it wrote `fix.json` gave no verdict.
@@ -489,7 +492,17 @@ another kind (`sent`;
 `docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`).
 After those, an open issue whose failure came back goes before every other
 issue (`back`), once for each time the watch keeps its logs after the fix
-team last had the issue ("The logs of the moment" below).
+team last had the issue ("The logs of the moment" below), at most 3 times in
+a row and never once its plan stopped: only an admin's instruction or a
+merge that did not fix it starts it again
+(`docs/decisions/2026-12-17-prove-once-before-the-merge.md`, amended
+2026-12-21).
+
+While more than `FIX_PULLS_MAX` (10) of the team's pull requests
+(`user-issue/lan-N`) are open, no new fix starts from the order but what a
+person sent (`sent`); the admins' instructions and the pull requests handed
+back to get into main go on (`orderWhilePullsWait()`,
+`docs/decisions/2026-12-21-no-new-fix-while-ten-fixes-wait.md`).
 Inside each part the order is Linear's priority (Urgent, High, Medium or none, Low), then
 the most people of one of its kinds in 7 days, then how many kinds point to
 it, then how many places the research found with the same mistake, then

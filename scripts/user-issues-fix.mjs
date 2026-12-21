@@ -570,6 +570,29 @@ export function orderToTake(order, fixes) {
   return { take, handed };
 }
 
+/**
+ * The fix team's pull requests that wait for a developer before new fixes start (Caleb Koster, 2026-12-21, yes to
+ * "Stop new fix jobs while more than 10 fix pull requests wait"): from 18 to 20 December the team opened 25 draft
+ * fixes while none of its fixes merged, and each new fix used the Claude plan for work no one could take yet.
+ */
+export const FIX_PULLS_MAX = 10;
+const FIX_BRANCH = /^user-issue\/lan-[0-9]{1,7}$/i;
+
+/** How many open pull requests of the fix team wait (a branch user-issue/lan-N), from GitHub's list of open ones. */
+export function fixPullsWaiting(pulls) {
+  return (Array.isArray(pulls) ? pulls : []).filter((p) => isObj(p) && p.state === 'open' && FIX_BRANCH.test(text(p.head?.ref))).length;
+}
+
+/**
+ * The order the fix jobs may take from while `waiting` fix pull requests wait: all of it at FIX_PULLS_MAX or fewer;
+ * above it only what a person sent (a report or an email turned into an issue). An admin's instruction and a pull
+ * request handed back to get into main are not in the order: they go on.
+ */
+export function orderWhilePullsWait(order, waiting) {
+  const rows = Array.isArray(order) ? order : [];
+  return Number(waiting) > FIX_PULLS_MAX ? rows.filter((o) => isObj(o) && o.sent === true) : rows;
+}
+
 /** Why an issue has its place in the order, in a few words: "High · 12 people · 3 kinds · 40 times". */
 export function whyInOrder(o) {
   const n = (v, one, many) => (Number(v) > 0 ? `${Number(v)} ${Number(v) === 1 ? one : many}` : '');
