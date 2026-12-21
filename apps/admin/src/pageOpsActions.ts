@@ -22,17 +22,20 @@ const AFTER = { 'tutorial-note': ['videos', 'ops'], 'tutorial-suggestion': ['vid
 function refusedWords(status, body) { return (body && body.error) || ('HTTP ' + status); }
 /**
  * What a tap answers when the app Worker took it, by its kind. page: the page's helpers that read the clock or the
- * page ({ num, languageName, fixRunSaid, watchSaid, askNext, startsSaid }).
+ * page ({ num, languageName, fixRunSaid, watchSaid, askNext, startsSaid }), and keptUntil: while the Claude plan is
+ * full, when it starts again (pageLimit.ts), else ''.
  */
 function actionSaid(action, body, page) {
   const k = action.kind;
+  // While the Claude plan is full, what was sent waits for it: the workflows take nothing until the plan starts again.
+  const kept = page.keptUntil ? 'Sent and kept. Claude\'s plan is used up: Claude starts on it after the plan starts again, ' + page.keptUntil + '.' : '';
   return k === 'run' ? (body.result === 'started' ? 'Started ' + action.key + '.' : action.key + ' was ' + body.result + '; nothing started.')
     : k === 'verification' ? 'Blue check ' + body.result + '.'
     : k === 'language-request' ? (body.result === 'added' ? 'Confirmed. It is no longer pending.' : 'Declined. The apps unlink it.')
     : k === 'tutorials-publish' ? page.num(action.items.length) + ' chosen. ' + (PUBLISHED[body.result] || body.result)
-    : k === 'tutorial-note' ? (body.result === 'instructed' ? 'Sent. Claude starts the change at its next fix run, ' + page.fixRunSaid() + '.' : 'Sent. Claude reads it at its next look (10:00 UTC).')
-    : k === 'user-issue-note' ? (body.run === 'started' ? 'Sent. ' + page.startsSaid : 'Sent. Claude reads it at the next run of the watch, ' + page.watchSaid() + '.')
-    : k === 'card-question' ? (body.run === 'started' ? 'Sent. ' + page.startsSaid : 'Sent. Claude starts on it at about ' + page.askNext() + '.') + ' The answer shows under your question.'
+    : k === 'tutorial-note' ? (body.result === 'instructed' ? kept || 'Sent. Claude starts the change at its next fix run, ' + page.fixRunSaid() + '.' : 'Sent. Claude reads it at its next look (10:00 UTC).')
+    : k === 'user-issue-note' ? kept || (body.run === 'started' ? 'Sent. ' + page.startsSaid : 'Sent. Claude reads it at the next run of the watch, ' + page.watchSaid() + '.')
+    : k === 'card-question' ? (kept || (body.run === 'started' ? 'Sent. ' + page.startsSaid : 'Sent. Claude starts on it at about ' + page.askNext() + '.')) + ' The answer shows under your question.'
     : k === 'line-resolve' ? (action.lines.length === 1 ? 'Resolved. It shows again when the problem comes back.' : page.num(action.lines.length) + ' resolved. Each shows again when its problem comes back.')
     : k === 'line-show' ? 'It shows again.'
     : k === 'issue-claim' ? (body.result === 'claimed' ? 'You claimed ' + action.issue + '.' : 'You released ' + action.issue + '.')
@@ -40,11 +43,12 @@ function actionSaid(action, body, page) {
     : k === 'agent-lesson-remove' ? 'Removed. Claude no longer follows that rule.'
     : k === 'forward-address' ? (body.result === 'added' ? action.email + ' gets a copy of each new report and contact email from now on.' : action.email + ' gets no more copies.')
     : k === 'report-mark' ? ({ in_progress: 'Marked in progress.', resolved: 'Marked resolved.', archived: 'Archived.', open: 'Open again.' }[action.mark] || 'Saved.')
-    : k === 'report-issue' ? 'Filed in Linear as ' + body.result + '. ' + (body.run === 'started' ? 'Claude\'s agent team starts on it now.' : 'Claude\'s agent team takes it at the next run of the watch, ' + page.watchSaid() + '.')
+    : k === 'report-issue' ? 'Filed in Linear as ' + body.result + '. ' + (page.keptUntil ? 'Claude\'s plan is used up: its agent team takes it after the plan starts again, ' + page.keptUntil + '.'
+      : body.run === 'started' ? 'Claude\'s agent team starts on it now.' : 'Claude\'s agent team takes it at the next run of the watch, ' + page.watchSaid() + '.')
     : k === 'quiet-account' ? (action.ok ? 'Marked not an issue. Its quiet installs no longer count in the warning.' : 'Its quiet installs count in the warning again.')
     : k === 'tutorial-filming' ? page.languageName(action.language) + (body.result === 'on' ? ' is filmed from the next filming at 20:10 UTC.' : ' is paused. Its videos on YouTube stay as they are.')
     : k === 'tutorial-reply' ? (body.result === 'posted' ? 'Marked as posted.' : body.result === 'none' ? 'Marked: no reply needed.' : 'The reply waits again.')
-    : k === 'tutorial-fix' ? (body.result === 'fixing:waiting' ? 'Sent. It goes to Linear tonight, then Claude\'s agent team fixes the app.' : 'Sent as ' + body.result.slice(7) + '. Claude\'s agent team starts the app fix within 15 minutes.')
+    : k === 'tutorial-fix' ? (body.result === 'fixing:waiting' ? 'Sent. It goes to Linear tonight, then Claude\'s agent team fixes the app.' : 'Sent as ' + body.result.slice(7) + '. ' + (page.keptUntil ? 'Claude\'s plan is used up: its agent team starts the app fix after the plan starts again, ' + page.keptUntil + '.' : 'Claude\'s agent team starts the app fix within 15 minutes.'))
       + (action.askFirst ? ' The fix waits for your yes before it merges.' : ' The fix merges by itself when it keeps the rules, and then the video is filmed again.')
     : k === 'tutorial-suggestion' ? (DECIDED[body.result] || (body.result.startsWith('accepted:') ? 'Accepted, and filed in Linear as ' + body.result.slice(9) + '.' : body.result))
     : 'Feedback marked ' + body.result + '.';
@@ -117,7 +121,8 @@ async function perform(action, button, opts) {
   const answer = (text, tone) => { say(text, tone); sayAt(button, text, tone); };
   try {
     const body = await post(action);
-    const said = actionSaid(action, body, { num, languageName, fixRunSaid, watchSaid, askNext, startsSaid: STARTS_SAID });
+    const full = claudeLimit(results, Date.now());
+    const said = actionSaid(action, body, { num, languageName, fixRunSaid, watchSaid, askNext, startsSaid: STARTS_SAID, keptUntil: full ? limitWhen(full) : '' });
     if (talk) { if (action.kind === 'user-issue-note' || action.kind === 'card-question') markStart(talk.key, body.run); SENDS.set(talk.key, { ...SENDS.get(talk.key), state: 'sent' }); say(said, 'good'); if (action.kind === 'user-issue-note') liveSoon(); }
     if (o.card) {
       const c = o.card;

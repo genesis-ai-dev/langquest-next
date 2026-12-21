@@ -41,3 +41,13 @@ the admin finished with).
 
 Reverse if: admins open most cards to decide what to do (then the line needs
 Next on it), or the list stays short enough that the open cards fit.
+
+Amended (2026-12-21, Carl Sauder): every list of cards on the ops dashboard
+now folds this way and starts folded, not only User issues: a page's lines
+(Needs you, You decide, On its way, Watching), User reports, each message as
+it came in, Research and the Tutorial videos lists. Carl asked that lists of
+issues and items anywhere on the dashboard be "collapsible like the ones in
+User issues" and "start collapsed to make dashboard sections smaller when
+opened". A list with no Linear numbers leaves the number column out; a card
+shown alone (under a video's square, in a timeline's window) stays whole
+(`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`).

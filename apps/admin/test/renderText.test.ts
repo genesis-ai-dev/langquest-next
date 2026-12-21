@@ -26,7 +26,10 @@ const HELPERS = [
   between(html, 'function longTime(t) {', '\n}\n') + '\n}',
   between(html, 'function storeCardId(lane, title) {', '\n'),
   between(html, 'function nearbyTotals(d) {', '\n}\n') + '\n}',
-  between(html, 'const SQLSTATE = ', '\n')
+  between(html, 'const SQLSTATE = ', '\n'),
+  // A message folds to its line as a user issue's card does (pageIssues.ts foldCard), so its words go through the real one.
+  between(html, 'function foldCard(c, attrs, pill, body) {', '\n}\n') + '\n}',
+  'const issueOpen = new Set();'
 ].join('\n');
 
 // The parts that hand their data to another drawer, with tests of their own text (issues.test.ts, research.test.ts,
