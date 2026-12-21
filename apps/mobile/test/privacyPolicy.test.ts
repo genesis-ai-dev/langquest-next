@@ -129,3 +129,54 @@ describe('the account deletion page and the privacy policy', () => {
     expect(text).toMatch(/A backup file saved on a memory card, a USB stick or another folder is not deleted with your account/);
   });
 });
+
+/**
+ * Emails to the contact address (LAN-565). The mailbox is at an email provider, and a job on GitHub's
+ * servers reads each new email there to copy it to the staff page
+ * (docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md). The policy
+ * said only that the email "stays in that mailbox": it named neither company, gave the mailbox no
+ * end, and left two of the copy's fields out.
+ */
+describe('the privacy policy and emails to the contact address', () => {
+  const text = policy.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
+  const job = readFileSync(join(ROOT, 'scripts/contact-emails.mjs'), 'utf8');
+  const workflow = readFileSync(join(ROOT, '.github/workflows/contact-emails.yml'), 'utf8');
+  const table = readFileSync(join(MIGRATIONS, '20261218190000_contact_emails.sql'), 'utf8');
+  const emailsToUs = text.split('Emails to us')[1]?.split('What the app does not do')[0] ?? '';
+  const providers = text.split('Our service providers,')[1]?.split('The LangQuest team,')[0] ?? '';
+  const keeping = text.split('6. How Long We Keep It')[1]?.split('7. Deleting Your Account')[0] ?? '';
+
+  it('names the email provider that holds the mailbox', () => {
+    expect(job).toMatch(/HOST = [^\n]*mxrouting\.net/);
+    expect(emailsToUs).toMatch(/our mailbox at MXroute/);
+    expect(providers).toMatch(/MXroute \(the mailbox of contact@langquest\.org/);
+  });
+
+  it('names GitHub as running the job that reads each email', () => {
+    expect(workflow).toMatch(/runs-on: ubuntu-latest/);
+    expect(emailsToUs).toMatch(/a job on GitHub's servers reads each new email/);
+    expect(providers).toMatch(/GitHub \([^)]*the job that copies emails to us/);
+  });
+
+  it('names every field of the copy that comes from the sender', () => {
+    expect(table).toMatch(/^\s*reply_email text/m);
+    expect(table).toMatch(/^\s*message_id text/m);
+    expect(emailsToUs).toMatch(/the address you asked for answers at/);
+    expect(emailsToUs).toMatch(/the email's message ID/);
+  });
+
+  it('says in the providers list that Claude may read emails to us, as Emails to us says', () => {
+    expect(emailsToUs).toMatch(/Claude, an AI service from Anthropic, reads the subject and text/);
+    expect(providers).toMatch(/Anthropic \([^]*?and the emails to us, without your name or email/);
+  });
+
+  it('tells a person who asks by email to delete an account that the email itself is kept', () => {
+    const page = readFileSync(join(ROOT, 'apps/mobile/public/delete-account.html'), 'utf8').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
+    const byEmail = page.split('By Email')[1]?.split('What Is Deleted')[0] ?? '';
+    expect(byEmail).toMatch(/Your email itself is kept as any email to us is: in our mailbox at MXroute until LangQuest staff delete it, and its copy on our staff page for one year/);
+  });
+
+  it('says how long the mailbox and the copy keep an email', () => {
+    expect(keeping).toMatch(/Emails to contact@langquest\.org: in our mailbox at MXroute until LangQuest staff delete them; the copy on the staff page, one year after it arrived\./);
+  });
+});
