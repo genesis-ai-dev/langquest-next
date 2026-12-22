@@ -551,7 +551,7 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     expect(feedbackAlerts(feedback({ open: 1 }))).toEqual([{ level: 'watch', key: 'suggestions-wait', text: '1 suggestion for the tutorial videos waits for a yes or no (Tutorial videos).' }]);
     expect(feedbackAlerts(feedback({ open: 4, unfiled: 2 }))).toEqual([
       { level: 'watch', key: 'suggestions-wait', count: 4, text: '4 suggestions for the tutorial videos wait for a yes or no (Tutorial videos).' },
-      { level: 'watch', key: 'changes-not-filed', count: 2, text: '2 accepted code changes not in Linear yet (Tutorial videos).' }
+      { level: 'watch', key: 'changes-not-filed', count: 2, text: '2 accepted code changes not issues yet (Tutorial videos).' }
     ]);
   });
 
@@ -594,9 +594,9 @@ describe('the watch for user issues (decisions.md 202)', () => {
 
   it('says how many issues are open in Linear, and when a look failed', () => {
     expect(userIssueAlerts(issues({ closed: 3, fixed: 1, last: { at: hoursAgo(1), outcome: 'ok', n: { looked: 2 } } }))).toEqual([]);
-    expect(userIssueAlerts(issues({ open: 1 }))).toEqual([{ level: 'watch', key: 'user-issues-open', text: '1 user issue open in Linear (User issues).' }]);
+    expect(userIssueAlerts(issues({ open: 1 }))).toEqual([{ level: 'watch', key: 'user-issues-open', text: '1 user issue open (User issues).' }]);
     expect(userIssueAlerts(issues({ open: 3, last: { at: hoursAgo(1), outcome: 'error', n: null } }))).toEqual([
-      { level: 'watch', key: 'user-issues-open', count: 3, text: '3 user issues open in Linear (User issues).' },
+      { level: 'watch', key: 'user-issues-open', count: 3, text: '3 user issues open (User issues).' },
       { level: 'problem', key: 'user-issue-watch-failed', text: 'The watch for user issues failed to look at or file what it found (User issues).' }
     ]);
   });

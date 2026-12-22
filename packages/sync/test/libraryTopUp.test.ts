@@ -858,6 +858,31 @@ describe.each(STORES)('two members top each other up in a session, on the %s sto
     expect(await a.keep.peers()).toEqual([]);
   });
 
+  // 2026-12-21, two iPhones: direct Wi-Fi timed out, a few documents came over Bluetooth, then one phone stalled at two
+  // minutes and the other called it dropped, every time. A recording waited, and the retry for it begins only after `done`.
+  it('after a direct Wi-Fi attempt that never came up, the documents\' share goes over Bluetooth and the session ends done', async () => {
+    const big = (title: string) => ({ ...guide(title), steps: [{ id: 's1', title: 'Listen', text: 'w'.repeat(100 * 1024) }] });
+    const [forA, forB] = [['A1', 'A2', 'A3', 'A4'].map(big), ['B1', 'B2', 'B3', 'B4'].map(big)];
+    const extra = { ...orgState, library: { ...orgState.library, ...Object.fromEntries([...forA, ...forB].map((d) => [d.title, item(h(d))])) } } as unknown as OrgState;
+    const a = await testPhone(server, make(), ana, shelf);
+    const b = await testPhone(server, make(), sam, shelf);
+    await record(a, shelf, 'ra');
+    const off = { neverUp: ['awdl'] as ('awdl')[] };
+    const air = memoryNearbyAir({ time, files: shelf });
+    const radios = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
+    const pair = memoryNearbyPair({ time, files: shelf, kind: 'bluetooth' });
+    const began = time.now();
+    let ended = 0;
+    const [ra, rb] = await settled<[NearbySessionReport, NearbySessionReport]>(time,
+      sessionFor(a, 'i', pair.a, time, { library: { ...shelfOf([...ALL, ...forB]).library, org: () => extra }, arrange: { radio: air.radio('a', {}, off), radios } }).run(),
+      sessionFor(b, 'r', pair.b, time, { library: { ...shelfOf([...ALL, ...forA]).library, org: () => extra }, arrange: { radio: air.radio('b', {}, off), radios }, onProgress: () => { ended = time.now(); } }).run());
+    expect([ra.ended, rb.ended]).toEqual([{ how: 'done' }, { how: 'done' }]);
+    expect([ra.topUp?.kept, rb.topUp?.kept]).toEqual([2, 2]);
+    expect([ra.topUp?.capped, rb.topUp?.capped]).toEqual([true, true]);
+    expect(ra.files.waiting).toMatchObject({ mine: 1, theirs: 0 });
+    expect(ended - began).toBeLessThan(35_000);
+  });
+
   it('a phone in another language takes the names its team\'s items go by there, of a phone that keeps them (review item 13)', async () => {
     const a = await testPhone(server, make(), ana, shelf);
     const b = await testPhone(server, make(), sam, shelf);

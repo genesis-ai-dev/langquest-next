@@ -45,6 +45,58 @@ const ageOf = (iso) => iso ? ago(iso) : '–';
 // Intl names tl Filipino; the team and the app call it Tagalog.
 const languageName = (code) => { if (code === 'tl') return 'Tagalog'; try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code; } catch { return code; } };
 
+/**
+ * The line of all chapters timed since the verse timings run began (Caleb 2026-12-21): diag.ops_timings' chapters of
+ * each hour, added up hour by hour from 'before'. The line is flat where the run stopped. Pointing at a day gives its
+ * numbers. SVG with classes only: the page's policy allows no style attribute (admin.test.ts).
+ */
+function timingsLine(d) {
+  const HR = 3600000, now = Date.now();
+  const hrs = (d.hours || []).map((x) => ({ t: Date.parse(x.at), n: Number(x.n) || 0 })).filter((x) => isFinite(x.t)).sort((a, b) => a.t - b.t);
+  if (!hrs.length) return '';
+  const t0 = hrs[0].t, last = Math.max(hrs[hrs.length - 1].t, Math.floor(now / HR) * HR);
+  const by = new Map(hrs.map((x) => [x.t, x.n]));
+  let sum = Number(d.before) || 0;
+  const pts = [{ t: t0, v: sum }];
+  for (let t = t0; t <= last; t += HR) { sum += by.get(t) || 0; pts.push({ t: Math.max(t + 1, Math.min(t + HR, now)), v: sum }); }
+  const tEnd = pts[pts.length - 1].t, total = sum;
+  const W = 1000, H = 250, L = 64, R = 24, T = 14, B = 34;
+  const raw = Math.max(1, total) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw) || mag * 10;
+  const top = Math.max(step, Math.ceil(total * 1.08 / step) * step);
+  const x = (t) => (L + (t - t0) / Math.max(1, tEnd - t0) * (W - L - R)).toFixed(1);
+  const y = (v) => (T + (1 - v / top) * (H - T - B)).toFixed(1);
+  let g = '';
+  for (let v = 0; v <= top; v += step) g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="yl" x="' + (L - 8) + '" y="' + (Number(y(v)) + 4) + '">' + num(v) + '</text>';
+  // A mark and a name at each day's start (the browser's clock), fewer when the run is long.
+  const first = new Date(t0); first.setHours(0, 0, 0, 0);
+  const days = [];
+  for (let a = new Date(first); a.getTime() < tEnd; a.setDate(a.getDate() + 1)) days.push(a.getTime());
+  const every = Math.max(1, Math.ceil(days.length / 12));
+  const dayName = (t) => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  days.forEach((a, i) => {
+    if (a < t0 || i % every) return;
+    g += '<line class="tick" x1="' + x(a) + '" x2="' + x(a) + '" y1="' + (H - B) + '" y2="' + (H - B + 5) + '"/><text class="xl" x="' + x(a) + '" y="' + (H - 12) + '">' + esc(dayName(a)) + '</text>';
+  });
+  const line = pts.map((p) => x(p.t) + ',' + y(p.v)).join(' ');
+  const area = '<path class="area" d="M' + x(t0) + ',' + y(0) + ' L' + line.split(' ').join(' L') + ' L' + x(tEnd) + ',' + y(0) + ' Z"/>';
+  // Each day, a box to point at: the chapters of that day and all chapters at its end.
+  const hits = days.map((a) => {
+    const b = new Date(a); b.setDate(b.getDate() + 1);
+    const s = Math.max(a, t0), e = Math.min(b.getTime(), tEnd);
+    if (e <= s) return '';
+    let inDay = 0, upTo = Number(d.before) || 0;
+    for (const h of hrs) { if (h.t < b.getTime()) upTo += h.n; if (h.t >= a && h.t < b.getTime()) inDay += h.n; }
+    return '<rect class="hit" x="' + x(s) + '" y="' + T + '" width="' + Math.max(1, Number(x(e)) - Number(x(s))).toFixed(1) + '" height="' + (H - T - B) + '"><title>' +
+      esc(dayName(a)) + ': ' + num(inDay) + ' chapters timed on this day, ' + num(upTo) + ' in all at its end</title></rect>';
+  }).join('');
+  const ex = x(tEnd), ey = y(total);
+  return '<h3>All chapters timed since the run started</h3><svg class="tmline" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' +
+    esc('Chapters timed over time: ' + num(total) + ' now') + '">' + g + area + '<polyline class="ln" points="' + line + '"/>' + hits +
+    '<circle class="end" cx="' + ex + '" cy="' + ey + '" r="5"/><text class="endl" x="' + (Number(ex) - 10) + '" y="' + (Number(ey) - 10) + '">' + num(total) + ' now</text></svg>' +
+    '<p class="muted">The line adds the chapters of each hour. A flat part shows a time when no chapter was timed. Point at a day to see its numbers.</p>';
+}
+
 Object.assign(RENDER, {
   safety(d) {
     const today = d.rejected[d.rejected.length - 1] || {};
@@ -138,20 +190,24 @@ Object.assign(RENDER, {
     const CAUGHT_UP = 3;
     const update = (u, platform) => {
       const phones = u.phones ? ' · ' + num(u.phones.on) + ' of ' + num(u.phones.of) + ' ' + PHONES[platform] + ' run it' : '';
-      const how = u.waiting ? 'PR open, not merged yet: copy PR ' + u.copy + ' ' + u.waiting + ' · ' : u.copy ? 'copied by PR ' + u.copy + ' · ' : '';
+      // Plain words for an admin who follows a fix to the phones (LAN-564): "pull request", never "PR", and a copy
+      // that waits says first that no phone has it yet.
+      const how = u.waiting ? 'Not on phones yet: copy pull request ' + u.copy + ' ' + u.waiting + ' · ' : u.copy ? 'copied by pull request ' + u.copy + ' · ' : '';
       const small = esc(how) + esc(ago(u.at)) + esc(phones);
       const cls = 'pu' + (u.waiting ? ' pend' : '') + (u.needsPerson ? ' stuck' : '') + (u.copy ? ' cp' : '');
       const link = (n, name, body) => '<a class="' + cls + '" href="https://github.com/' + esc(d.repo) + '/pull/' + encodeURIComponent(n) + '" target="_blank" rel="noopener" title="' + esc(name) + '">' + body + '</a>';
       if (u.rollBack || (!u.pr && !u.copy)) {
-        const name = u.rollBack ? 'Back to the build\'s own code' : 'Update ' + u.id.slice(0, 8);
+        // An update with no pull request is named by when EAS sent it, not by its id.
+        const name = u.rollBack ? 'Back to the build\'s own code' : 'Update of ' + new Date(u.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         return '<div class="' + cls + '" title="' + esc(name) + '"><b>' + esc(name) + '</b><small>' + small + '</small></div>';
       }
-      if (!u.pr) { const name = 'Copy PR ' + u.copy + (u.title ? ' · ' + u.title : ''); return link(u.copy, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }
+      if (!u.pr) { const name = 'Copy pull request ' + u.copy + (u.title ? ' · ' + u.title : ''); return link(u.copy, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }
       const prs = [{ pr: u.pr, title: u.title }].concat(u.also || []);
       const shown = prs.slice(0, prs.length > CAUGHT_UP + 1 ? CAUGHT_UP : prs.length);
       const more = prs.length - shown.length + (u.more || 0);
-      return shown.map((p) => { const name = 'PR ' + p.pr + (p.title ? ' · ' + p.title : ''); return link(p.pr, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }).join('') +
-        (more ? link(u.copy, num(more) + ' more PRs in copy PR ' + u.copy, '<b>' + esc(num(more) + ' more PRs in copy PR ' + u.copy) + '</b><small>' + small + '</small>') : '');
+      const moreName = num(more) + ' more ' + (more === 1 ? 'pull request' : 'pull requests') + ' in copy pull request ' + u.copy;
+      return shown.map((p) => { const name = 'Pull request ' + p.pr + (p.title ? ' · ' + p.title : ''); return link(p.pr, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }).join('') +
+        (more ? link(u.copy, moreName, '<b>' + esc(moreName) + '</b><small>' + small + '</small>') : '');
     };
     const card = (c, platform) => '<div class="pc ' + esc(c.tone) + '" data-card="' + esc(storeCardId(platform, c.title)) + '"><b>' + esc(c.title) + '</b>' + (c.version ? ' <small>' + esc(c.version) + '</small>' : '') +
       '<span>' + esc(c.state) + '</span>' + (c.at ? '<small>' + when(c.at) + '</small>' : '') +
@@ -291,11 +347,10 @@ Object.assign(RENDER, {
     return h;
   },
   support(d) {
-    const fb = d.feedbackOpen;
+    // What people sent is on User reports, its one home, not counted here too.
     return '<div class="stats">' + stat(num(d.reports.open), 'open reports', d.reports.open ? 'warn' : '', oldest(d.reports.oldestAt, 'none open')) +
       stat(num(d.reports.staffOnly), 'only staff can act on', d.reports.staffOnly ? 'warn' : '', NOW) + stat(num(d.reports.resolvedWeek), 'resolved this week', '', LAST_WEEK) +
-      stat(num(d.suspended.total), 'suspended', '', NOW) +
-      stat(fb ? num(fb.open) : '–', 'feedback not done', '', fb ? oldest(fb.oldestAt, 'none open') : 'could not read') + '</div>' +
+      stat(num(d.suspended.total), 'suspended', '', NOW) + '</div>' +
       '<p class="muted">Act on reports with npm run moderation -- --hosted (decision 48).</p>' +
       // Blue checks (decisions.md 173): an admin confirmed an address at the domain; staff check the domain is this organization.
       '<h3>Blue check requests</h3>' + (d.verifications === null ? '<p class="muted">Could not read them (the database lacks diag.org_verification_requests).</p>'
@@ -401,7 +456,7 @@ Object.assign(RENDER, {
     const where = (i) => i.kind === 'comment' ? 'Comment' + (i.language ? ', ' + esc(languageName(i.language)) : '') : i.kind === 'code' ? 'Code change' + (i.pr ? ' #' + i.pr : '') : 'Note';
     const said = (i) => esc(i.english || i.text) + (i.kind === 'comment' && i.english && i.language !== 'en' ? '<details><summary>As written</summary>' + esc(i.text) + '</details>' : '');
     let h = '<div class="stats">' + stat(num(d.open), 'suggestions waiting', d.open ? 'warn' : '', NOW) + stat(num(d.waiting), 'not looked at yet', '', 'Claude looks at 10:00 UTC') +
-      stat(num(d.unfiled), 'not in Linear yet', d.unfiled ? 'warn' : '', NOW) +
+      stat(num(d.unfiled), 'not issues yet', d.unfiled ? 'warn' : '', NOW) +
       stat(d.last ? when(d.last.at) : 'never', 'last look', '', d.last ? num(d.last.looked) + ' looked at, ' + num(d.last.suggested) + ' suggested' : '') + '</div>';
     if (d.last) h += '<p class="muted">' + out(d.last.runUrl, 'The last look\'s run on GitHub') + ', up to ' + out('https://github.com/genesis-ai-dev/langquest-next/commit/' + d.last.sha, '<code>' + esc(d.last.sha.slice(0, 8)) + '</code>') + '.</p>';
     h += '<p class="muted">Suggestions waiting for a yes or no are under Waits on you, above.</p>';
@@ -424,33 +479,26 @@ Object.assign(RENDER, {
   userissues(d) { return userIssuesHtml(liveIssues(d)); },
   // What people sent from help mode, each with its Linear issue (pageReports.ts).
   userreports(d) { return userReportsHtml(d); },
-  // The emails sent to contact@langquest.org, the newest first, each with who sent it, its text and its files' names
-  // (docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md). Staff answer from the mailbox.
-  contactemails(d) {
-    const failing = (m) => m.failedAt && (!m.readAt || Date.parse(m.failedAt) > Date.parse(m.readAt));
-    const box = (m) => esc(m.mailbox) + ': ' + (failing(m) ? '<span class="bad">not read, ' + esc(m.failure || 'the job could not read the mailbox') + '</span> (' + when(m.failedAt) + ')'
-      : m.readAt ? 'read ' + when(m.readAt) : '<span class="muted">not read yet</span>');
-    let h = '<div class="stats">' + stat(num(d.week), 'emails in the last 7 days', '', '') + stat(num(d.total), 'emails in the last 90 days', '', '') + '</div>';
-    h += d.mailboxes.length ? '<p class="muted">' + d.mailboxes.map(box).join('<br>') + '. Every 10 minutes the job copies the new emails here. Answer them from the mailbox: this page shows a copy.</p>'
-      : '<p class="muted">The job has not read contact@langquest.org yet. It reads it every 10 minutes once the GitHub secret CONTACT_MAILBOX_PASSWORD is set.</p>';
-    if (!d.emails.length) return h + '<p class="muted">No emails in the last 90 days.</p>';
-    const person = (name, address) => (name ? esc(name) + ' ' : '') + '&lt;' + esc(address) + '&gt;';
-    const who = (e) => e.senderEmail ? person(e.senderName, e.senderEmail) : esc(e.senderName || 'no sender');
-    const size = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
-    return h + d.emails.map((e, i) => '<details class="cmail"' + (i < 3 ? ' open' : '') + '><summary><b>' + esc(e.subject || '(no subject)') + '</b><br><small>' + who(e) + ' · ' + when(e.receivedAt) +
-      (e.files.length ? ' · ' + num(e.files.length) + (e.files.length === 1 ? ' file' : ' files') : '') + '</small></summary>' +
-      (e.replyEmail ? '<p class="muted">Answers go to ' + esc(e.replyEmail) + '.</p>' : '') +
-      (e.recipients.length ? '<p class="muted">To ' + e.recipients.map((r) => person(r.name, r.address)).join(', ') + '</p>' : '') +
-      '<p class="rpsaid">' + esc(e.body || '(no text)') + '</p>' +
-      (e.cut ? '<p class="muted">The text stops here. The whole email is in the mailbox.</p>' : '') +
-      (e.files.length ? '<p class="muted">Files: ' + e.files.map((f) => esc(f.name) + ' (' + esc(f.type) + ', ' + size(f.bytes) + ')').join(', ') + '</p>' : '') +
-      '</details>').join('');
+  // The emails sent to contact@langquest.org, each with who sent it, its text, its files' names, what Claude decided and
+  // staff's marks (pageReports.ts contactEmailsHtml). Staff answer from the mailbox.
+  contactemails(d) { return contactEmailsHtml(d); },
+  // The addresses that get a copy of each report and contact email by email, with Add and Remove
+  // (docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md); the copies of the last 7 days.
+  forwarding(d) {
+    let h = d.to.length ? '<ul class="fwdlist">' + d.to.map((a) => '<li><span>' + esc(a.email) + '</span> <small class="muted">added ' + when(a.addedAt) + '</small> ' +
+        '<button type="button" class="ghost" data-fwd-remove="' + esc(a.email) + '" aria-label="Remove ' + esc(a.email) + '">Remove</button></li>').join('') + '</ul>'
+      : '<p class="muted">No address gets a copy yet.</p>';
+    h += '<form class="fwdadd" data-fwd-form><label for="fwdnew">Add an address</label> <input id="fwdnew" type="email" autocomplete="off" maxlength="254" placeholder="name@example.org" required> <button type="submit">Add</button></form>';
+    const said = (f) => (f.kind === 'email' ? 'An email' : 'A report') + ' of ' + when(f.at) + ': ' + (f.partly ? 'some addresses did not get it' : 'no address got it') + (f.error ? ' (' + esc(f.error) + ')' : '');
+    h += '<p class="muted">' + num(d.sent) + (d.sent === 1 ? ' copy' : ' copies') + ' went in the last 7 days.' + (d.failed.length ? '' : ' None failed.') + '</p>';
+    if (d.failed.length) h += '<ul class="bad">' + d.failed.map((f) => '<li>' + said(f) + '</li>').join('') + '</ul>';
+    return h;
   },
   // The research team's report of each day and what it found (pageResearch.ts, docs/research-team.md).
   research(d) { return researchHtml(d); },
-  // Last night's tests, every suite together (sources/nightly.ts, decisions.md 209): counts and Linear issues; the detail is in Linear.
+  // Last night's tests, every suite together (sources/nightly.ts, decisions.md 209): counts and issues; the detail is in each issue.
   nightly(d) {
-    const issue = (i) => /^https:\/\/linear\.app\//.test(String(i.url || '')) ? '<a href="' + esc(i.url) + '" target="_blank" rel="noopener noreferrer">' + esc(i.id) + '</a>' : esc(i.id);
+    const issue = (i) => /^LAN-[0-9]{1,9}$/.test(String(i.id || '')) ? '<a href="#g/issues/' + esc(i.id) + '">' + esc(i.id) + '</a>' : esc(i.id);
     const said = (s) => s.detail ? '<br><small>' + esc(s.detail) + '</small>' : '';
     const result = (s) => (s.broke ? '<span class="bad">broke: ' + esc(s.broke) + '</span>'
       : '<span class="' + (s.failed ? 'warn' : 'good') + '">' + (s.ran !== null ? num(s.passed) + ' of ' + num(s.ran) + ' passed' : s.failed ? 'failed' : 'passed') + '</span>') + said(s);
@@ -459,8 +507,8 @@ Object.assign(RENDER, {
       { h: 'Suite', v: (x) => x.s ? esc(x.s.suite) + '<br><small>' + esc(x.r.title) + '</small>' : esc(x.r.title) },
       { h: 'Last night', v: (x) => x.r.run ? '<a href="' + esc(x.r.run.url) + '" target="_blank" rel="noopener">' + when(x.r.run.at) + '</a><br><small><code>' + esc(x.r.run.sha) + '</code></small>' : '<span class="muted">no scheduled run on main yet</span>' },
       { h: 'Result', v: (x) => x.s ? result(x.s) : '' },
-      { h: 'Linear', v: (x) => x.s ? x.s.issues.map(issue).join(', ') : '' }
-    ], rows) + '<p class="muted">Each failure, with its error and screen, is in its Linear issue.</p>';
+      { h: 'Issues', v: (x) => x.s ? x.s.issues.map(issue).join(', ') : '' }
+    ], rows) + '<p class="muted">Each failure, with its error and screen, is in its issue.</p>';
   },
   // The Frontier Claude plan this week (sources/claudePlan.ts): the same words as the Overview's monitor (pageOverview.ts planOf), with the run they came from.
   claudeplan(d) {
@@ -489,6 +537,7 @@ Object.assign(RENDER, {
       stat(num(checked), 'samples checked by ear', r.off ? 'warn' : '', num(r.good || 0) + ' good, ' + num(r.close || 0) + ' close, ' + num(r.off || 0) + ' off') + '</div>';
     // SVG, not a style attribute: the page's policy allows none (admin.test.ts).
     h += '<svg class="tmbar" viewBox="0 0 1000 14" preserveAspectRatio="none" role="img" aria-label="' + share + '% of chapters timed"><rect class="tmbg" width="1000" height="14" rx="7"/><rect class="tmfg" width="' + Math.round(Math.min(100, share) * 10) + '" height="14" rx="7"/></svg>';
+    h += timingsLine(d);
     const top = Math.max(1, ...d.days.map((x) => x.n));
     if (d.days.length) h += '<h3>Chapters timed each day</h3><svg class="tmdays" viewBox="0 0 ' + (d.days.length * 40) + ' 84" role="img" aria-label="Chapters timed each day">' + d.days.map((x, i) => {
       const bh = Math.max(2, Math.round(x.n / top * 60));

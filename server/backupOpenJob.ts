@@ -16,9 +16,10 @@ import { openBackupUpload, type BackupReadable, type OpenedBackup } from '@langq
  *   (`backup_append_events`): anyone can seal a file for the server, since its key is public, so
  *   an unsigned event proves nothing about who wrote it. Someone else's wait for their author.
  * - A file is stored only when an event now on the server names it and the database says the
- *   uploader may carry it for that event (`blob_named_by`, the relay's rule for files). The parts
- *   of one backup opened together share their events: a later part holds files whose events are
- *   in the first. A part opened alone, after the part with its events, has those files waiting.
+ *   uploader may carry it for that event (`blob_named_by`, the relay's rule for files). That event
+ *   may be one this backup held, or one that had reached the server before (`eventsNaming`): a
+ *   phone sends a change before the recordings it names, so a backup often holds the recording
+ *   alone. A file no event there names waits, and is counted so.
  *
  * The result holds counts and fixed words, never content. The index's `savedBy` is who saved the
  * backup, not who uploaded it: only the uploader's own unsigned work goes as theirs.
@@ -66,6 +67,8 @@ export interface OpenDeps {
   append(author: string, events: AnyEvent[], clientVersion: number): Promise<Verdict[]>;
   /** `blob_named_by`: may this person carry the file under this name, because this event, now on the server, names it so? */
   namedBy(name: string, profileId: string, eventId: string): Promise<boolean>;
+  /** `backup_file_events`: the events on the server that name each of these files, by hash, at most a few each. */
+  eventsNaming(orgId: string, streamId: string, hashes: string[]): Promise<{ hash: string; eventId: string }[]>;
   /** Whether the file store holds this name already. */
   hasFile(name: string): Promise<boolean>;
   /** Puts the file in the store under its name; false when the store refused it (not its hash, too big, a name it does not keep). */
@@ -96,7 +99,7 @@ export interface BackupResult {
   files: {
     stored: number;
     already: number;
-    /** No event on the server names it for the uploader: its events were refused, wait for their author, or are in another part. */
+    /** No event on the server names it for the uploader: its events were refused, or wait for their author. */
     waiting: number;
     damaged: number;
   };
@@ -111,6 +114,8 @@ export type OpenOutcome = { result: BackupResult } | { error: OpenFailure };
 
 /** What `backup_append_events` and `append_events` take at once. */
 export const APPEND_EVENTS = 500;
+/** How many files `backup_file_events` is asked about at once. */
+export const NAMING_FILES = 100;
 /** Events that name one file, each asked of the database, before the file counts as waiting. */
 const NAMING_TRIES = 5;
 
@@ -245,6 +250,27 @@ export async function openUploads(uploads: readonly ClaimedUpload[], deps: OpenD
         const slice = own.slice(at, at + APPEND_EVENTS);
         const verdicts = new Map((await deps.append(upload.uploadedBy, slice, clientVersion)).map((v) => [v.id, v]));
         for (const e of slice) count(tally, piece, e, verdicts.get(e.id) ?? { id: e.id, accepted: false, reason: null });
+      }
+    }
+  }
+
+  // Recordings whose changes this backup does not hold, or whose own were not taken: the server may have the change from before.
+  const loose = new Map<string, { orgId: string; streamId: string; hashes: Set<string> }>();
+  for (const { opened } of open) {
+    for (const { kind, orgId, streamId, hash } of opened.index.pieces) {
+      if (kind !== 'file' || named.has(`${orgId}/${streamId}/${hash}`)) continue;
+      const at = loose.get(`${orgId}/${streamId}`) ?? { orgId, streamId, hashes: new Set() };
+      at.hashes.add(hash);
+      loose.set(`${orgId}/${streamId}`, at);
+    }
+  }
+  for (const { orgId, streamId, hashes } of loose.values()) {
+    const all = [...hashes];
+    for (let at = 0; at < all.length; at += NAMING_FILES) {
+      stopHere();
+      for (const { hash, eventId } of await deps.eventsNaming(orgId, streamId, all.slice(at, at + NAMING_FILES))) {
+        const key = `${orgId}/${streamId}/${hash}`;
+        named.set(key, [...(named.get(key) ?? []), { eventId }]);
       }
     }
   }

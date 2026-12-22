@@ -182,18 +182,21 @@ function researchFace(item, way, fix, notes) {
   const ud = userIssuesData() || {};
   const soFar = item.issue ? issueSoFar({ firstAt: item.firstAt, steps: ud.steps ? ud.steps[item.issue] : [], notes }) : item.firstAt ? 'Found ' + dayOf(item.firstAt) + '.' : '';
   const n = fix && fix.pr;
-  const todo = (notes || []).some((x) => x.state === 'waiting' || x.state === 'working') ? 'Nothing. Claude works on your message now.'
+  const going = (notes || []).some((x) => x.state === 'waiting' || x.state === 'working' || (x.local && x.state === 'sending'));
+  // Prove the cause and the fix: a button sends those words to Claude (pageFace.ts askButton, Caleb Koster, 2026-12-22).
+  const ask = !going && n && way.tab === 'you' && !(proof && proof.state === 'proven') && !planGoing(fix) ? proveAsk(n) : null;
+  const todo = going ? 'Nothing. Claude works on your message now.'
     : way.tab === 'reject' ? 'Nothing. The team rejected it.'
     : way.tab === 'watch' ? 'Nothing now. The team looks again later.'
     : way.tab === 'fixed' ? 'Nothing. Claude fixed it.'
     : item.ask && item.issue && !(notes || []).length ? 'Choose a way, with the buttons below.'
-    : n && way.tab === 'you' && !(proof && proof.state === 'proven') ? (planGoing(fix) ? 'Nothing. Claude proves the cause and the fix first.' : 'Tell Claude to prove the cause and the fix, in the box below.')
+    : n && way.tab === 'you' && !(proof && proof.state === 'proven') ? (planGoing(fix) ? 'Nothing. Claude proves the cause and the fix first.' : 'Tap Prove the cause and the fix.')
     : n && way.tab === 'you' ? (mergeButton(item.issue, fix, notes) ? 'Tap Merge pull request ' + n + ', or read it first.' : 'Read pull request ' + n + ', then merge it.')
     : 'Nothing. The fix team takes it next.';
   // The team's why is a case from the people (docs/card-words.md "Start from the people"): its first sentence sets the
   // case, its last says what the person sees or loses. What the team found in the code is under Details.
   const said = sentencesOf(item.why);
-  return { labels: { see: 'The case', why: 'What happens' }, see: said[0] || '', why: said.length > 1 ? said[said.length - 1] : '', fix: fixLineSaid, soFar, todo: esc(todo) };
+  return { labels: { see: 'The case', why: 'What happens' }, see: said[0] || '', why: said.length > 1 ? said[said.length - 1] : '', fix: fixLineSaid, soFar, todo: todoHtml(item.issue, { todo, ask }) };
 }
 function researchCard(item, way, tab, d) {
   const fix = item.issue && d.fixes ? d.fixes[item.issue] || null : null;
@@ -204,6 +207,8 @@ function researchCard(item, way, tab, d) {
     face: researchFace(item, way, fix, notes),
     tab: way.tab, hidden: !onResearchTab(way, tab) && !researchKept.has(item.issue),
     card: 'research:' + item.tag, pics: fixPictures(fix, item.issue, !!fix, item.steps),
+    // Folded to its line until the admin opens it, as a user issue's card (pageIssues.ts foldCard).
+    fold: { open: issueOpen.has('research:' + item.tag), num: item.issue || '', area: RESEARCH_KINDS[item.kind] || 'Same mistake' },
     tags: sevPill(item.severity) + '<span class="tag">' + esc(RESEARCH_KINDS[item.kind] || 'Same mistake') + '</span>' +
       (item.issue ? (safeLink(item.issueUrl) ? outLink(item.issueUrl, esc(item.issue), 'lin') : '<b>' + esc(item.issue) + '</b>') : '') +
       (item.like ? '<span>Like ' + esc(item.like) + '</span>' : ''),
@@ -226,7 +231,7 @@ function researchCard(item, way, tab, d) {
     // While the team's choice waits, the choice is the one action: no Merge beside it.
     side: choicesHtml(item, notes) + (way.tab === 'you' && !choicesHtml(item, notes) ? mergeButton(item.issue, fix, notes) : '') +
       (fix && fix.pr ? outLink(PR_URL + fix.pr, 'Open pull request ' + esc(fix.pr), 'button' + (way.tab === 'you' && mergeButton(item.issue, fix, notes) ? '' : ' dark')) : '') +
-      (item.issue && safeLink(item.issueUrl) ? outLink(item.issueUrl, 'Open ' + esc(item.issue) + ' in Linear', 'button') : ''),
+      (item.issue && safeLink(item.issueUrl) ? outLink(item.issueUrl, 'Open ' + esc(item.issue), 'button') : ''),
     talk: item.decision === 'recommend' && item.issue ? issueTalk({ issue: item.issue, closedAt: null }, d.notes, 'research') : '',
     record: item.issue ? issueRecord(item.issue, item.firstAt ? { at: item.firstAt, who: 'The research team', said: 'found it' } : null, way.pill) : ''
   });

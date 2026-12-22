@@ -24,7 +24,7 @@ Migration `20261121194800_claude_readers.sql` makes them;
 | Who | cloud threads, a laptop | the agent teams (`user-issues.yml` and `card-questions.yml` on main) |
 | Reads | `public`, `diag`, `ops`, `v2_import`, the report functions | the same tables; feedback and roadmap notes through the views of `masked` |
 | Never | sign-in codes, password resets, push tokens, webhook secrets, API and invite token hashes, discovery keys, emails; `auth`, `storage`, `vault`; people's work (below) | the above, and personal data: `profiles.display_name` and `avatar_blob`, `diag.feedback`'s name, screenshot, voice and picture; the report functions |
-| Typed text | feedback, roadmap notes and emails to contact@langquest.org (subject, text, files' names), whole; never an email's sender or recipients | `masked.feedback`, `masked.roadmap_notes`, `masked.contact_emails`: emails, phone numbers and IP addresses taken out (`masked.personal`) |
+| Typed text | feedback and roadmap notes, whole; emails to contact@langquest.org only through `masked.contact_emails`, as the privacy policy says (never an email's sender, recipients, subject, text or files' names in `ops.contact_emails`) | `masked.feedback`, `masked.roadmap_notes`, `masked.contact_emails`: emails, phone numbers and IP addresses taken out (`masked.personal`) |
 | Statistics | `masked.slow_statements` (every login's statements, from `pg_stat_statements`) and `masked.connections` (what each connection runs and waits on, and which it is blocked by): no IP address, emails and numbers masked in the text | the same |
 | Writes | nothing: no grant to insert, update, delete or truncate anywhere | nothing |
 

@@ -171,7 +171,7 @@ function rmEditor(d) {
     '<label for="rm-body-' + key + '">Text</label><textarea id="rm-body-' + key + '" maxlength="2000" rows="4">' + esc(i.body) + '</textarea>' +
     '<label for="rm-file-' + key + '">Picture</label>' + pic + '<input type="file" id="rm-file-' + key + '" accept="image/*" data-rm-pic>' +
     (pic ? '<div class="rmrow"><button type="button" data-rm-nopic>Remove picture</button></div>' : '') +
-    '<label for="rm-issue-' + key + '">Linear issue</label><input type="text" id="rm-issue-' + key + '" maxlength="20" placeholder="LAN-123" value="' + esc(i.issue || '') + '">' +
+    '<label for="rm-issue-' + key + '">Issue</label><input type="text" id="rm-issue-' + key + '" maxlength="20" placeholder="LAN-123" value="' + esc(i.issue || '') + '">' +
     '<div class="rmrow"><button type="button" class="primary" data-rm-save="' + key + '">Save</button></div>' +
     (i.id === 'new' ? '' : '<label>What people wrote (' + num(notes.length) + ')</label>' + (notes.length ? notes.map((n) => '<div class="rmnote"><small>' + rmChip(n.importance) +
       [when(n.at), esc(n.language), n.suggestion ? 'suggested it' : '', n.email ? '<a href="mailto:' + esc(n.email) + '">' + esc(n.email) + '</a>' : ''].filter(Boolean).join(' · ') + '</small>' +

@@ -48,7 +48,7 @@ function chosen(dir: string, files: Map<string, Uint8Array>): File[] {
 const readable = (b: Uint8Array) => ({ size: b.length, read: async (o: number, n: number) => b.slice(o, o + n) });
 
 describe('a kept folder packed in the browser', () => {
-  it('opens in the server\'s reader, newest index only, one pack for each backup on the stick', async () => {
+  it('opens in the server\'s reader, by the newest index, one pack for each backup on the stick', async () => {
     const mine = await keptFolder('me');
     const theirs = await keptFolder('sam');
     const stray = new File([new Uint8Array(4)], '.DS_Store');
@@ -64,6 +64,13 @@ describe('a kept folder packed in the browser', () => {
     expect(await opened.file(opened.index.pieces[0]!, async (plain) => { got += plain.length; })).toBe(true);
     expect(got).toBe(5_000);
     expect(await openBackupUpload(readable(new Uint8Array(await packs[1]!.arrayBuffer())), crypto, { password: 'pw' })).toMatchObject({ header: { id: theirs.id } });
+  });
+
+  it('takes the index before the newest too, which is the one that opens when an update was cut off', async () => {
+    const mine = await keptFolder('me');
+    mine.files.set('index-3.bin', mine.files.get('index-2.bin')!.subarray(0, 40));
+    const [pack] = packBackupFolders(chosen('Ana', mine.files));
+    expect(await openBackupUpload(readable(new Uint8Array(await pack!.arrayBuffer())), crypto, { password: 'pw' })).toMatchObject({ index: { seq: 2 } });
   });
 
   it('packs the same folder to the same bytes, and finds no backup in a folder without a header', async () => {

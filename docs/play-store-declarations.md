@@ -132,9 +132,9 @@ Expected rating: about Teen / 12+ with "Users Interact".
 | Delete some data without deleting the account | No. Account data is deleted with the account; an organization's work belongs to it, and requests about it go to its admins |
 
 Data types. **Shared: No for every type.** Our processors (Supabase,
-Expo, Cloudflare, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic and Linear for the watch for user issues,
-which read diagnostics and feedback, with its screenshots and pictures, to
-find, track and suggest fixes for problems for us; decisions.md 202) are service providers, not sharing in Play's terms.
+Expo, Cloudflare, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic for the watch for user issues,
+which reads diagnostics and feedback, with its screenshots and pictures, to
+find and suggest fixes for problems for us, which the team tracks in its own database (docs/issues-plan.md); decisions.md 202) are service providers, not sharing in Play's terms.
 Work an organization chooses to list publicly or release under an open
 license is the organization's own action. So is connecting another app or an
 AI agent with an access token (docs/agent-api.md, decisions.md 72): a person
@@ -656,10 +656,17 @@ server does not have yet to a file in a folder the person picks through the
 system's picker (an SD card, a USB stick), and on Android can keep a folder up
 to date; it restores such a file onto the person's own phone. The picker
 grants access to that one folder, so there is no new permission, and the file
-stays on storage the person chose: nothing is sent. Someone may upload a
-teammate's backup, a file or a kept folder, through the web app (a browser, not the Android app), which
-sends the same events and recordings a sync sends, to our own Worker and
-storage over HTTPS, deleted within 7 days. A backup is sealed with
+stays on storage the person chose: saving and restoring send nothing. Someone may send a
+backup the phone cannot open, a teammate's or one whose password is forgotten, from Restore from a
+backup in the app (2026-12-21), or upload one, a file or a kept folder, through the web app. That
+sends the same events and recordings a sync sends, already declared, only when the person taps
+Send, to our own Worker and storage over HTTPS, deleted within 7 days; the record of the upload
+(who uploaded it and counts of whose work it delivered) goes after the same 7
+days, and within minutes of its uploader deleting their account (from
+2026-12-21, LAN-563; the privacy policy says so). That keeps "Data is
+deleted" and the account deletion answers true, so no Play Console answer
+changes. The screen stays on while a backup is written, restored
+or sent (`expo-keep-awake`). A backup is sealed with
 AES-256-GCM under a random key, wrapped for our server with X25519MLKEM768 and
 for the person's password with scrypt (see "Encryption"). A person with no
 password sets one for it, which becomes their account password when next
@@ -700,7 +707,8 @@ Apple's side of it is in `docs/app-store-declarations.md`, "Encryption".
 Backups (2026-12-18, `docs/backups.md`) add a seal for a file the person saves:
 AES-256-GCM (expo-crypto, Android's own `javax.crypto` and Apple's CryptoKit),
 its key wrapped with X25519MLKEM768 and with scrypt over the person's password
-(`@noble/curves`, `@noble/post-quantum`, `@noble/hashes`), the same kind of
+(`@noble/curves`, `@noble/post-quantum`, `@noble/hashes`, scrypt's mixing in the
+app's own code since 2026-12-21, in JavaScript, Kotlin and Swift), the same kind of
 published standard algorithms protecting the team's own data, so the
 classification above covers them too.
 

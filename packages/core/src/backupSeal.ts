@@ -26,7 +26,11 @@ export interface BackupCrypto {
   /** Null when the tag does not check. */
   aesGcmOpen(key: Uint8Array, nonce: Uint8Array, sealed: Uint8Array, aad: Uint8Array): Promise<Uint8Array | null>;
   scrypt(password: Uint8Array, salt: Uint8Array, o: { n: number; r: number; p: number; dkLen: number }): Promise<Uint8Array>;
+  /** What this platform's scrypt can afford for a new backup; `BACKUP_SCRYPT` when it does not say. */
+  passwordCost?: BackupScryptCost;
 }
+
+export interface BackupScryptCost { n: number; r: number; p: number }
 
 /** One public half of the server's backup key, as `EXPO_PUBLIC_BACKUP_KEYS` lists it. */
 export interface BackupServerKey {
@@ -54,8 +58,14 @@ const LABELS = {
 
 const ZERO_NONCE = new Uint8Array(12);
 const KID = /^[A-Za-z0-9_-]{1,64}$/;
-/** The scrypt cost a phone uses: 32 MiB, and under a second on V8. Each file says its own, so a later build can change it. */
+/** The scrypt cost of a phone that mixes in JavaScript: 32 MiB, and seconds on Hermes. Each file says its own, so a later build can change it. */
 export const BACKUP_SCRYPT = { n: 2 ** 15, r: 8, p: 1 } as const;
+/**
+ * And of one that mixes in native code: the same 32 MiB three times over, one of the settings OWASP's
+ * Password Storage Cheat Sheet gives as equal to its main one (N=2^17, p=1), which takes 128 MiB, more
+ * than a cheap phone can spare. Within `BACKUP_SCRYPT_LIMITS`, so a build with no native code opens it too, slower.
+ */
+export const BACKUP_SCRYPT_NATIVE = { n: 2 ** 15, r: 8, p: 3 } as const;
 
 function keyList<T>(text: string | undefined, size: number, make: (kid: string, bytes: Uint8Array) => T): T[] {
   const out: T[] = [];
@@ -132,7 +142,7 @@ const passwordBytes = (password: string) => utf8Encode(password.normalize('NFC')
 
 /** The data key, wrapped under the person's password. scrypt's cost is in the wrap, so a later build can raise it. */
 export async function wrapForPassword(
-  crypto: BackupCrypto, dataKey: Uint8Array, password: string, backupId: string, cost: { n: number; r: number; p: number } = BACKUP_SCRYPT
+  crypto: BackupCrypto, dataKey: Uint8Array, password: string, backupId: string, cost: BackupScryptCost = crypto.passwordCost ?? BACKUP_SCRYPT
 ): Promise<BackupPasswordWrap> {
   const salt = crypto.randomBytes(16);
   const kek = await crypto.scrypt(passwordBytes(password), salt, { ...cost, dkLen: 32 });

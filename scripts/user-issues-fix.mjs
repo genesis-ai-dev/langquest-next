@@ -27,7 +27,7 @@ export const FIX_MAX = 3;
  * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
  * scripts/userIssues.test.ts holds every copied file to it.
  */
-export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|card-reader|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report)\.(mjs|d\.mts)$/;
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|issues-door|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|card-reader|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report|film-still)\.(mjs|d\.mts)$/;
 /**
  * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
  * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
@@ -138,6 +138,25 @@ export function lostAgainOf(tryNo = 1) {
 
 /** The fix job's result when it stopped before it saved Claude's change (fixLost): it says so, and names the instructions it took. */
 export const LOST_NOFIX = 'The fix job stopped before it saved Claude\'s change.';
+
+/**
+ * The fix job's result when the Claude plan refused the manager before it did any work (scripts/claude-usage.mjs
+ * refusedOf): the plan filled between the watch's gate and the manager's start. It is not a try of the issue: the
+ * issue keeps its try number and the instruction stays unanswered, and the watch hands both back when the plan has
+ * room (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md). The instruction was taken once by
+ * then, which is one of its two takes (ops._user_issue_note_tries); the gate keeps that to these few minutes.
+ */
+export const NO_START_NOFIX = 'Claude could not start: its plan is used up.';
+/** The card's words for such a run. */
+export const NO_START_SAID = 'Claude could not start, because its plan is used up. Nothing was done and nothing is lost. Claude starts on it by itself when the plan starts again.';
+/** Its next step: the same try again (fixTryOf reads the number back), as soon as the watch may hand it out. */
+export function noStartAgainOf(tryNo = 1) {
+  return {
+    do: `Claude writes the fix again (try ${Math.max(1, Math.min(tryNo, TRIES))} of ${TRIES}): its plan was used up before it could start.`,
+    steps: 'Start from the beginning: the last run did no work.',
+    inHours: 0.25, probeAt: null, reads: []
+  };
+}
 
 /**
  * The next step of a fix the workflow did not keep (fixPaths refused it): the watch hands the issue back at its next
@@ -263,7 +282,12 @@ export function cardOf(raw) {
   const causeProof = cut(redact(text(raw.causeProof)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
   // What the fix's test does not prove (LAN-378): the card says "Fix · not proven" with it.
   const notProven = cut(redact(text(raw.notProven)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
-  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw), ...(causeProof ? { causeProof } : {}), ...(proven ? { proven } : {}), ...(notProven ? { notProven } : {}), ...(also ? { also } : {}) };
+  // What each picture shows, in one sentence, beside it on the card (Caleb Koster, 2026-12-21, on LAN-295: "This is
+  // what users see in the videos now... this is what they should see since the UI was changed on ___").
+  const beforeSays = cut(redact(text(raw.beforeSays)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  const afterSays = cut(redact(text(raw.afterSays)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw), ...(causeProof ? { causeProof } : {}), ...(proven ? { proven } : {}), ...(notProven ? { notProven } : {}), ...(also ? { also } : {}),
+    ...(beforeSays ? { beforeSays } : {}), ...(afterSays ? { afterSays } : {}) };
   return card.problem && card.solution ? card : null;
 }
 
@@ -549,6 +573,29 @@ export function orderToTake(order, fixes) {
   const take = researchToTake(kept, fixes);
   const handed = take.filter((id) => rows.find((o) => o.issue === id)?.from === 'research');
   return { take, handed };
+}
+
+/**
+ * The fix team's pull requests that wait for a developer before new fixes start (Caleb Koster, 2026-12-21, yes to
+ * "Stop new fix jobs while more than 10 fix pull requests wait"): from 18 to 20 December the team opened 25 draft
+ * fixes while none of its fixes merged, and each new fix used the Claude plan for work no one could take yet.
+ */
+export const FIX_PULLS_MAX = 10;
+const FIX_BRANCH = /^user-issue\/lan-[0-9]{1,7}$/i;
+
+/** How many open pull requests of the fix team wait (a branch user-issue/lan-N), from GitHub's list of open ones. */
+export function fixPullsWaiting(pulls) {
+  return (Array.isArray(pulls) ? pulls : []).filter((p) => isObj(p) && p.state === 'open' && FIX_BRANCH.test(text(p.head?.ref))).length;
+}
+
+/**
+ * The order the fix jobs may take from while `waiting` fix pull requests wait: all of it at FIX_PULLS_MAX or fewer;
+ * above it only what a person sent (a report or an email turned into an issue). An admin's instruction and a pull
+ * request handed back to get into main are not in the order: they go on.
+ */
+export function orderWhilePullsWait(order, waiting) {
+  const rows = Array.isArray(order) ? order : [];
+  return Number(waiting) > FIX_PULLS_MAX ? rows.filter((o) => isObj(o) && o.sent === true) : rows;
 }
 
 /** Why an issue has its place in the order, in a few words: "High · 12 people · 3 kinds · 40 times". */

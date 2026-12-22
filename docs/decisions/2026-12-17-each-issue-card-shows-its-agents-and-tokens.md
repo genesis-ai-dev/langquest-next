@@ -33,3 +33,11 @@ So:
 Reverse if: GitHub's annotations stop holding the count (a new Claude Code output), or an agent writes its tokens
 to the database itself: then the copy is not needed. If the boxes of one job hide what Caleb wants to see (a step
 inside a job), split them by step.
+
+Amended (2026-12-22, Caleb Koster): "show a button in the card's simple view
+to open up the bpmn diagram with sticky swimlane labels". The button "Show the
+agents' diagram" is on the opened card, before Details, and the diagram opens
+under it; the Steps section under Details has no button of its own any more, so
+a card never holds the diagram twice. The lanes' names are a drawing of their
+own that stays at the left while the steps scroll. A card drawn again keeps the
+diagram open and in its place.

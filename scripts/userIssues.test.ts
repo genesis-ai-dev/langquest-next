@@ -1,17 +1,18 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import ts from 'typescript';
 import {
   API, AUDIENCE, branchComment, checkDecisions, checkFix, checkResults, EVIDENCE_PHONES, evidencePlan, factsOf, fetchEvidence, FIX_LIMITS, FIX_MAX,
-  fixBody, fixBranch, fixComment, fixRefusal, grewComment, issueDescription, keysIn, leaks, linearKept, LIMITS, linearClient, lookedOf, mergesOf,
+  fixBody, fixBranch, fixComment, fixRefusal, grewComment, issueDescription, keysIn, leaks, linearKept, LIMITS, lookedOf, mergesOf,
   linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, notesToTake, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, statesToSend, updateComment, when, withEvidence,
   repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
   backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs,
   buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
-  lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims, groupFor
+  lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims, groupFor, watchIssues
 } from './user-issues.mjs';
-import { againComment, leftOutSaid, linkedPulls, LOST_NOFIX, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
+import { againComment, leftOutSaid, linkedPulls, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
 import { fixTryOf } from './agent-team.mjs';
 import { agentFamily, agentIssueLooked, agentIssuesToAdd, AGENT_ISSUES_MAX, failedTwice, nightlyNoResult } from './user-issues-text.mjs';
 import { cardWordProblems } from './card-words.mjs';
@@ -66,31 +67,26 @@ describe('user-issues.mjs', () => {
     expect(claude).not.toMatch(/show_full_output|display_report/);
     // Scheduled runs start as the merge queue, which the action refuses otherwise.
     expect(claude).toContain('allowed_bots: github-merge-queue');
-    // Before Claude, from the checkout; after Claude, from the copy made before it.
-    expect(steps.filter((s) => s.includes('LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}')).map((s) => /run: (.+)/.exec(s)?.[1])).toEqual([
-      'node scripts/user-issues.mjs fetch .user-issues', 'node "$RUNNER_TEMP/watch/user-issues.mjs" file .user-issues',
-      'node scripts/user-issues.mjs fix-context .user-issues "$ISSUE"',
-      // The fix job's Linear read holds it as root; the manager asks it for queries only (scripts/agent-linear.mjs).
-      'sudo --preserve-env=LINEAR_API_KEY,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-linear.mjs" start',
-      'node scripts/user-issues.mjs fix-open .user-issues "$ISSUE"',
-      // The open step again on an earlier run's saved proof, with no Claude (card-again, 2026-12-17).
-      'node scripts/user-issues.mjs fix-open .user-issues "$ISSUE"',
-      // The twins team's Linear read, the same, as root (Caleb Koster, 2026-12-15).
-      'sudo --preserve-env=LINEAR_API_KEY,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-linear.mjs" start',
-      'node "$RUNNER_TEMP/watch/agent-research.mjs" report .research'
+    // The issues left Linear (docs/issues-plan.md): no step holds its key, and only the issues reads, as root, keep the
+    // job's OIDC token request, which the manager's and the twins team's users never see (scripts/agent-linear.mjs).
+    expect(yml).not.toContain('LINEAR_API_KEY');
+    expect(steps.filter((s) => s.includes('ACTIONS_ID_TOKEN_REQUEST_TOKEN')).map((s) => /run: (.+)/.exec(s)?.[1])).toEqual([
+      'sudo --preserve-env=ACTIONS_ID_TOKEN_REQUEST_URL,ACTIONS_ID_TOKEN_REQUEST_TOKEN,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-linear.mjs" start',
+      'sudo --preserve-env=ACTIONS_ID_TOKEN_REQUEST_URL,ACTIONS_ID_TOKEN_REQUEST_TOKEN,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-linear.mjs" start'
     ]);
   });
 
   it('writes a draft fix in jobs that trust each other less: Claude with no key, the checks with none, the push running nothing of it', () => {
     const yml = read('.github/workflows/user-issues.yml');
     const jobs = Object.fromEntries(yml.slice(yml.search(/^jobs:$/m)).split(/^ {2}(?=[\w-]+:$)/m).slice(1).map((b) => [b.match(/^([\w-]+):/)![1], b]));
-    expect(Object.keys(jobs)).toEqual(['watch', 'fix', 'check', 'picture', 'vet', 'open', 'card-again', 'follow', 'research']);
+    expect(Object.keys(jobs)).toEqual(['plan', 'watch', 'fix', 'check', 'picture', 'vet', 'open', 'card-again', 'follow', 'research']);
     // The card of an earlier proof, with no Claude: reads that run's artifacts, pushes nothing (2026-12-17).
     expect(jobs['card-again']).not.toMatch(/claude|PR_TOKEN|contents: write/i);
     expect(jobs['card-again']).toContain('run-id: ${{ matrix.item.run }}');
     const perms = (job: string) => /^ {4}permissions:\n((?: {6}.+\n)+)/m.exec(jobs[job]!)?.[1]?.trim().split(/\n\s*/);
     expect(yml).toMatch(/^permissions:\n {2}contents: read\n\n/m);
-    expect(perms('watch')).toEqual(['contents: read', 'id-token: write']);
+    // pull-requests: read for the file step, which counts the fix team's open pull requests (no new fix above 10).
+    expect(perms('watch')).toEqual(['contents: read', 'id-token: write', 'pull-requests: read']);
     // The OpenID Connect token fetches what came with the issue, in the step before Claude, as in the watch job.
     // actions: write only for the phone helper, which holds the token as root (scripts/agent-phones.mjs).
     // pull-requests: read for the step before Claude that lists the open pull requests (othersWork).
@@ -116,8 +112,8 @@ describe('user-issues.mjs', () => {
     expect(at("The manager's programs and proxy, stopped")).toBeLessThan(at('The change, as a patch'));
     expect(fix[at("The manager's programs and proxy, stopped")]).toContain('find /srv/agent/repo/.user-issues -type l -delete');
     expect(claude).not.toMatch(/LINEAR_API_KEY|show_full_output|display_report/);
-    // The key reads the issue before Claude; the patch is taken with the scripts and repository copied before it.
-    expect(fix.findIndex((s) => s.includes('LINEAR_API_KEY'))).toBeLessThan(fix.indexOf(claude));
+    // The issue is read before Claude; the patch is taken with the scripts and repository copied before it.
+    expect(fix.findIndex((s) => s.includes('fix-context .user-issues'))).toBeLessThan(fix.indexOf(claude));
     expect(fix.findIndex((s) => s.includes('cp -a .git "$RUNNER_TEMP/base.git"'))).toBeLessThan(fix.indexOf(claude));
     expect(jobs['fix']).toContain('GIT_DIR: ${{ runner.temp }}/base.git');
     // What was sent is kept outside the checkout before Claude, and the patch step keeps it out of the change.
@@ -136,9 +132,11 @@ describe('user-issues.mjs', () => {
     const lead = research.find((s) => s.includes('research-run.mjs" twins'))!;
     expect(perms('research')).toEqual(['contents: read', 'id-token: write']);
     expect(yml).toContain("- cron: '23 13 * * *'");
-    expect(jobs['follow']).toContain("if: ${{ github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}");
+    // `follow` runs after `plan`, also when it failed: without its answer the plan counts as having room.
+    expect(jobs['follow']).toContain('needs: plan');
+    expect(jobs['follow']).toContain("if: ${{ !cancelled() && github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}");
     // The watch runs after `follow`, also when it failed, so a pull request it hands back reaches the fix jobs.
-    expect(jobs['watch']).toContain('needs: follow');
+    expect(jobs['watch']).toContain('needs: [plan, follow]');
     expect(jobs['watch']).toContain("if: ${{ !cancelled() && github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}");
     expect(jobs['research']).toContain("if: ${{ github.event.schedule == '23 13 * * *' || inputs.research }}");
     expect(yml).toContain("group: user-issues${{ (github.event.schedule == '23 13 * * *' || inputs.research) && '-research' || '' }}");
@@ -152,7 +150,8 @@ describe('user-issues.mjs', () => {
     expect(jobs['research']).not.toContain('anthropics/claude-code-action');
     expect(jobs['watch']).toContain("HAS_TEAM_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN != '' }}");
     expect(jobs['research']).toContain("HAS_TEAM_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN != '' }}");
-    expect(read('scripts/user-issues.mjs')).toContain("const off = modeHere() === 'off' || noToken;");
+    // Nor while the team's Claude plan is full: nothing is handed to the fix jobs, so no instruction is taken.
+    expect(read('scripts/user-issues.mjs')).toContain("const off = modeHere() === 'off' || noToken || planFull;");
     expect(read('scripts/agent-research.mjs')).toContain("process.env.HAS_TEAM_TOKEN !== 'true'");
     // The twins team: its own sessions, run and waited on by the script, as the agents' user, with no web.
     expect(lead).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
@@ -164,9 +163,9 @@ describe('user-issues.mjs', () => {
     // and both stop before the topic teams with the web start (Caleb Koster, 2026-12-15).
     expect(lead).toContain('PROD_READ_RELAY: http://127.0.0.1:47615');
     expect(read('scripts/research-twins.mjs')).toContain("export const TWINS_TOOLS = ['Read', 'Glob', 'Grep', 'Write', ...READ_TOOLS];");
-    const reads = research.find((s) => s.startsWith('name: Production and Linear reads for the twins team'))!;
+    const reads = research.find((s) => s.startsWith('name: Production and issues reads for the twins team'))!;
     expect(reads).toContain('prod-read-relay.mjs" start');
-    const linear = research.find((s) => s.startsWith('name: The Linear read for the twins team'))!;
+    const linear = research.find((s) => s.startsWith('name: The issues read for the twins team'))!;
     expect(linear).toContain('agent-linear.mjs" start');
     expect(research.indexOf(reads)).toBeLessThan(research.indexOf(lead));
     expect(research.indexOf(linear)).toBeLessThan(research.indexOf(lead));
@@ -257,6 +256,11 @@ describe('user-issues.mjs', () => {
     expect(perms('follow')).toEqual(['contents: read', 'pull-requests: write', 'checks: read', 'actions: write', 'id-token: write']);
     expect(jobs['follow']).not.toMatch(/\bnpm\b|\bnpx\b|claude-code-action|LINEAR_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|claude_code_oauth_token/);
     expect(jobs['follow']!.match(/secrets\.\w+/g)?.sort()).toEqual(['secrets.AGENT_TEAM_CLAUDE_TOKEN', 'secrets.RELEASE_APP_ID', 'secrets.RELEASE_APP_ID', 'secrets.RELEASE_APP_PRIVATE_KEY']);
+    // The job that asks whether the team's Claude plan is full holds that token and nothing else, and reads only.
+    expect(perms('plan')).toEqual(['contents: read']);
+    expect(jobs['plan']!.match(/secrets\.\w+/g)?.sort()).toEqual(['secrets.AGENT_TEAM_CLAUDE_TOKEN', 'secrets.AGENT_TEAM_CLAUDE_TOKEN']);
+    expect(jobs['plan']).toContain('persist-credentials: false');
+    expect(jobs['plan']).not.toMatch(/id-token|claude-code-action|LINEAR_API_KEY/);
   });
 
   it('lets Claude read production only through the copy of prod-read.mjs made before it, which Claude cannot change (docs/production-reads.md)', () => {
@@ -305,12 +309,27 @@ describe('user-issues.mjs', () => {
     expect(model.LESSON_MAX).toBe(LESSON_MAX);
     expect(model.PLAN_TEXT).toBe(PLAN_TEXT);
     expect(model.maskLogLine).toBe(maskLine);
-    // The table's check, as the newest migration that sets it: the nightly tests' failures joined on 2026-12-15.
-    const sql = read('supabase/migrations/20261215234500_nightly_kinds.sql');
+    // The table's check, as the newest migration that sets it: emails to the contact address joined on 2026-12-21.
+    const sql = read('supabase/migrations/20261221170000_report_marks.sql');
     // Postgres allows no repetition count over 255, so the table says the length on its own.
     expect(sql).toContain(`check (length(key) <= 300 and key ~ '^(${FAMILIES.join('|')}):[A-Za-z0-9 _.:()/#@-]+$')`);
     // A tag a record left out is a dash, which a key may hold; never a question mark.
     expect(read('supabase/migrations/20261103180000_user_issues.sql')).not.toMatch(/coalesce\([rn]\.t->>'\w+', '\?'\)/);
+  });
+});
+
+describe('an email to the contact address (migration 20261221170000_report_marks.sql)', () => {
+  it('is a kind of its own, and its issue says what it says, never who sent it', () => {
+    expect(KEY.test('email:12')).toBe(true);
+    const kind = { key: 'email:12', family: 'email', people: 1, peopleDay: 1, installs: 0, count: 1, orgs: 0, firstAt: '2026-12-21T16:00:00Z', lastAt: '2026-12-21T16:00:00Z',
+      platforms: {}, apps: [], installIds: [], stack: null, before: null, peopleAfterFix: null, server: null, feedback: null,
+      email: { id: 12, at: '2026-12-21T16:00:00Z', subject: 'The app crashes', body: 'It closes when I tap Record.\nMail me@example.org', cut: true, files: 1 } };
+    const facts = factsOf(kind);
+    expect(facts).toContain('**Sent to the contact address**');
+    expect(facts).toContain('subject “The app crashes”');
+    expect(facts).toContain('> It closes when I tap Record.');
+    expect(facts).toContain('With 1 attached file');
+    expect(facts).not.toContain('me@example.org');
   });
 });
 
@@ -503,61 +522,50 @@ describe('closed in Linear, and the pull requests on main', () => {
   });
 });
 
-describe('Linear', () => {
-  function fake(answers: Record<string, unknown>) {
-    const calls: { query: string; variables: Record<string, unknown> }[] = [];
-    const fetcher = async (_url: string, init: { body: string; headers: Record<string, string> }) => {
-      const body = JSON.parse(init.body) as { query: string; variables: Record<string, unknown> };
-      calls.push(body);
-      expect(init.headers.authorization).toBe('lin_key');
-      const hit = Object.entries(answers).find(([part]) => body.query.includes(part));
-      return Response.json(hit ? hit[1] : { errors: [{ message: 'Entity not found', extensions: { code: 'INVALID_INPUT' } }] });
-    };
-    return { api: linearClient('lin_key', fetcher as unknown as typeof fetch), calls };
+describe('the issues, through the door for the jobs (scripts/issues-door.mjs)', () => {
+  /** A fake door: answers by op, and keeps each call. */
+  function fake(answers: Partial<Record<'get' | 'list' | 'update' | 'comment' | 'relate' | 'link' | 'create', (...a: unknown[]) => unknown>> = {}) {
+    const calls: [string, ...unknown[]][] = [];
+    const op = (name: keyof typeof answers, fallback: unknown) => async (...a: unknown[]) => { calls.push([name, ...a]); return answers[name] ? answers[name]!(...a) : fallback; };
+    const door = { get: op('get', null), list: op('list', []), update: op('update', null), comment: op('comment', null), relate: op('relate', null), link: op('link', null), create: op('create', null) };
+    return { api: watchIssues(door as never), calls };
   }
 
-  it('finds the team and its User issue label, and makes the label when it is missing', async () => {
-    const found = fake({ 'teams(': { data: { teams: { nodes: [{ id: 'team' }] }, issueLabels: { nodes: [{ id: 'other', team: { key: 'ENG' } }, { id: 'label', team: { key: 'LAN' } }] } } } });
-    expect(await found.api.team()).toEqual({ teamId: 'team', labelId: 'label' });
-    const made = fake({
-      'teams(': { data: { teams: { nodes: [{ id: 'team' }] }, issueLabels: { nodes: [] } } },
-      issueLabelCreate: { data: { issueLabelCreate: { issueLabel: { id: 'new' } } } }
-    });
-    expect(await made.api.team()).toEqual({ teamId: 'team', labelId: 'new' });
-    expect(made.calls[1]?.variables).toMatchObject({ input: { teamId: 'team', name: 'User issue' } });
+  it('lists open and recent issues with the kinds each names, and links each to its page on the dashboard', async () => {
+    const { api, calls } = fake({ list: () => [{ issue: 'LAN-1', title: 't', createdAt: 'c', state: 'Todo', stateType: 'unstarted', labels: ['User issue'], description: 'x\n- `job:projection:failing`' }] });
+    const issues = await api.issues('2026-08-05T00:00:00Z');
+    expect(calls[0]).toEqual(['list', { openOrSince: '2026-08-05T00:00:00Z', full: true, limit: 300 }]);
+    expect(issues.map((i) => [i.identifier, i.keys, i.labels, i.url])).toEqual([['LAN-1', ['job:projection:failing'], ['User issue'], 'https://app.langquest.org/ops-dashboard#g/issues/LAN-1']]);
   });
 
-  it('lists open and recent issues page by page, with the kinds each names', async () => {
-    let page = 0;
-    const node = (n: number) => ({ identifier: `LAN-${n}`, title: 't', url: 'u', description: `x\n- \`job:projection:failing\``, createdAt: 'c', state: { name: 'Todo', type: 'unstarted' }, labels: { nodes: [{ name: 'User issue' }] } });
-    const fetcher = async (_u: string, init: { body: string }) => {
-      const { variables } = JSON.parse(init.body) as { variables: { after: string | null } };
-      page += 1;
-      expect(variables.after).toBe(page === 1 ? null : 'c1');
-      return Response.json({ data: { issues: { nodes: [node(page)], pageInfo: { hasNextPage: page === 1, endCursor: `c${page}` } } } });
-    };
-    const issues = await linearClient('lin_key', fetcher as unknown as typeof fetch).issues('2026-08-05T00:00:00Z');
-    expect(issues.map((i) => [i.identifier, i.keys, i.labels])).toEqual([['LAN-1', ['job:projection:failing'], ['User issue']], ['LAN-2', ['job:projection:failing'], ['User issue']]]);
-  });
-
-  it("reads the watch's issues by number, and reopens one in the team's first not-started state", async () => {
+  it("reads the watch's issues by number with their links, and reopens one as Todo", async () => {
     const { api, calls } = fake({
-      'number: { in': { data: { issues: { nodes: [{ identifier: 'LAN-220', title: 't', state: { name: 'Live', type: 'completed' }, completedAt: 'c', canceledAt: null, attachments: { nodes: [{ url: 'p' }] } }] } } },
-      workflowStates: { data: { workflowStates: { nodes: [{ id: 'later', position: 2 }, { id: 'todo', position: 1 }] } } },
-      issueUpdate: { data: { issueUpdate: { success: true } } }
+      list: () => [{ issue: 'LAN-220', title: 't', priority: 2, state: 'Live', stateType: 'completed', closedAt: 'c', links: ['p'] }],
+      update: () => ({ issue: 'LAN-220' })
     });
-    expect(await api.states(['LAN-220', 'LAN-221'])).toEqual([{ identifier: 'LAN-220', title: 't', state: { name: 'Live', type: 'completed' }, completedAt: 'c', canceledAt: null, attachments: [{ url: 'p' }] }]);
-    expect(calls[0]?.variables).toEqual({ key: 'LAN', numbers: [220, 221] });
+    expect(await api.states(['LAN-220', 'LAN-221', 'not-an-issue'])).toEqual([{ identifier: 'LAN-220', title: 't', priority: 2, state: { name: 'Live', type: 'completed' }, completedAt: 'c', canceledAt: null, attachments: [{ url: 'p' }] }]);
+    expect(calls[0]).toEqual(['list', { issues: ['LAN-220', 'LAN-221'], links: true, limit: 2 }]);
     expect(await api.states([])).toEqual([]);
-    await api.reopen('issue-id');
-    expect(calls.at(-1)?.variables).toEqual({ id: 'issue-id', input: { stateId: 'todo' } });
+    expect(await api.reopen('LAN-220')).toBe('Todo');
+    expect(calls.at(-1)).toEqual(['update', 'LAN-220', { state: 'Todo' }]);
   });
 
-  it('answers null for an issue Linear does not have, and says a refusal by its code alone', async () => {
-    const { api } = fake({});
+  it('moves an issue to the state of that name, or to the first state of the kind a word means', async () => {
+    const { api, calls } = fake({ update: () => ({ issue: 'LAN-5' }) });
+    expect(await api.setState('LAN-5', "won't fix")).toBe('Canceled');
+    expect(await api.setState('LAN-5', 'done')).toBe('Live');
+    expect(calls.map((c) => c[2])).toEqual([{ state: 'Canceled' }, { state: 'Live' }]);
+    await expect(api.setState('LAN-5', 'Deploying')).resolves.toBe('Deploying');
+    await expect(api.setState('LAN-5', 'nonsense')).rejects.toThrow('no state named nonsense');
+  });
+
+  it('answers null for an issue there is not, and fails a change or comment on one', async () => {
+    const { api } = fake();
     expect(await api.issue('LAN-404')).toBeNull();
-    const refused = linearClient('lin_key', (async () => Response.json({ errors: [{ message: 'Authentication required', extensions: { code: 'AUTHENTICATION_ERROR' } }] }, { status: 401 })) as unknown as typeof fetch);
-    await expect(refused.issue('LAN-1')).rejects.toThrow('Linear AUTHENTICATION_ERROR: Authentication required');
+    expect(await api.full('LAN-404')).toBeNull();
+    await expect(api.comment('LAN-404', 'x')).rejects.toThrow('no issue LAN-404');
+    await expect(api.update('LAN-404', { priority: 1 })).rejects.toThrow('no issue LAN-404');
+    await expect(api.duplicate('LAN-5', 'LAN-404')).rejects.toThrow('no issue LAN-404');
   });
 });
 
@@ -602,6 +610,18 @@ describe('when the cause is not proven yet', () => {
     expect(fixRecord('LAN-9', { decision: 'none', reason: 'unconfirmed', why: 'x' }, checkFix({ ended: true })).verdict).toBeNull();
     expect(planRecord('LAN-9', checkFix({ verdict: 'fix', summary: 'S' }))).toEqual({ issue: 'LAN-9', next: null });
     expect(planRecord('LAN-9', checkFix({ verdict: 'decision', noFix: 'A choice.' }), '', 'decision')).toEqual({ issue: 'LAN-9', next: null });
+  });
+
+  it('starts no new fix but what a person sent while more than 10 fix pull requests wait', async () => {
+    const { FIX_PULLS_MAX, fixPullsWaiting, orderWhilePullsWait } = await import('./user-issues-fix.mjs');
+    const pull = (ref: string, state = 'open') => ({ state, head: { ref } });
+    const pulls = [...Array.from({ length: 11 }, (_, i) => pull(`user-issue/lan-${500 + i}`)), pull('claude/project-thread-x'), pull('user-issue/lan-9', 'closed'), pull('user-issue/lan-9-x'), null];
+    expect(fixPullsWaiting(pulls)).toBe(11);
+    expect(fixPullsWaiting(null)).toBe(0);
+    const order = [{ issue: 'LAN-1', from: 'untried', sent: true }, { issue: 'LAN-2', from: 'back', sent: false }, { issue: 'LAN-3', from: 'research' }];
+    expect(orderWhilePullsWait(order, FIX_PULLS_MAX)).toBe(order);
+    expect(orderWhilePullsWait(order, FIX_PULLS_MAX + 1).map((o) => o.issue)).toEqual(['LAN-1']);
+    expect(orderWhilePullsWait(null, 99)).toEqual([]);
   });
 
   it('takes the most important issues in the order after the instructions, and says why', () => {
@@ -902,6 +922,79 @@ describe("an admin's instructions from the ops dashboard", () => {
     expect(steps[lost + 1]).toContain('if: ${{ always() }}');
   });
 
+  // docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md
+  it('counts no try when the Claude plan refused the manager before it did any work', () => {
+    expect(cardWordProblems(NO_START_SAID)).toEqual([]);
+    // The same try again: the next run reads the number back from the plan.
+    for (const n of [1, 2, 3]) expect(fixTryOf({ next: noStartAgainOf(n).do })).toBe(n);
+    expect(noStartAgainOf(2).inHours).toBe(0.25);
+    const tmp = mkdtempSync(join(tmpdir(), 'fix-nostart-'));
+    const out = join(tmp, 'out'), notes = join(tmp, 'notes.json'), session = join(tmp, 'manager.json');
+    const id = '0d000000-0000-4000-8000-0000000000ab';
+    writeFileSync(notes, JSON.stringify({ ids: [id], saysMerge: false, go: false }));
+    const refusal = { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day', resetsAt: Math.floor(Date.now() / 1000) + 86400 } };
+    const run = (messages: unknown[]) => {
+      rmSync(out, { recursive: true, force: true });
+      writeFileSync(session, JSON.stringify(messages));
+      execFileSync('node', [new URL('./user-issues.mjs', import.meta.url).pathname, 'fix-lost', '.user-issues'], { env: { ...process.env, FIX_OUT: out, FIX_NOTES: notes, FIX_EXECUTION: session, FIX_MODEL: 'opus', FIX_EFFORT: 'high' }, encoding: 'utf8' });
+      return JSON.parse(readFileSync(join(out, 'fix.json'), 'utf8'));
+    };
+    const refused = run([refusal, { type: 'result', is_error: true, num_turns: 1 }]);
+    expect(refused.noFix).toBe(NO_START_NOFIX);
+    expect(JSON.parse(readFileSync(join(out, 'notes.json'), 'utf8')).ids).toEqual([id]);
+    // A session that worked and then lost its change is a lost try, as before.
+    const worked = run([{ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: {} }] } }, refusal, { type: 'result', is_error: true }]);
+    expect(worked.noFix).toBe(LOST_NOFIX);
+    rmSync(tmp, { recursive: true, force: true });
+    // The job `open` answers no instruction then (no `result`), so the watch takes it again, and says nothing in Linear.
+    const script = read('scripts/user-issues.mjs');
+    const tell = script.slice(script.indexOf('const tellNoStart = async'), script.indexOf('const tellLost = async'));
+    expect(tell).toContain('next: noStartAgainOf(await tryNow())');
+    expect(tell).not.toMatch(/result:|api\.comment/);
+    expect(script.indexOf('if (fix.noFix === NO_START_NOFIX) return tellNoStart();')).toBeLessThan(script.indexOf('if (fix.noFix === LOST_NOFIX) return tellLost();'));
+    const yml = read('.github/workflows/user-issues.yml');
+    expect(yml.match(/FIX_EXECUTION: \$\{\{ runner\.temp \}\}\/manager\.json/g)).toHaveLength(2);
+  });
+
+  it('starts no Claude while its plan is full: nothing is judged, handed out or handed back, and no try is counted', () => {
+    const yml = read('.github/workflows/user-issues.yml');
+    const jobs = Object.fromEntries(yml.slice(yml.search(/^jobs:$/m)).split(/^ {2}(?=[\w-]+:$)/m).slice(1).map((b) => [b.match(/^([\w-]+):/)![1], b]));
+    const stepsOf = (job: string) => jobs[job].split(/\n {6}- /);
+    const step = (job: string, name: string) => stepsOf(job).find((s) => s.startsWith(`name: ${name}`))!;
+    // Each gate asks with the token of the Claude it guards, before that Claude, and a failed gate stops nothing.
+    for (const job of ['plan', 'research']) {
+      const gate = step(job, "Is the agent team's Claude plan full");
+      expect(gate, job).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
+      expect(gate, job).toContain('continue-on-error: true');
+      expect(gate, job).toContain('run: node scripts/claude-plan.mjs gate');
+      expect(gate, job).toContain("if: env.HAS_TEAM_TOKEN == 'true'");
+    }
+    const look = step('watch', "Is the watch's Claude plan full");
+    expect(look).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}');
+    expect(look).toContain('continue-on-error: true');
+    expect(look).toContain("if: steps.watch.outputs.look != '0' && env.HAS_CLAUDE_TOKEN == 'true'");
+    expect(jobs['watch'].indexOf("Is the watch's Claude plan full")).toBeLessThan(jobs['watch'].indexOf('name: Claude looks'));
+    // The watch: no look, and the step after it knows why there is no verdict and hands the fix jobs nothing.
+    expect(step('watch', 'Claude looks')).toContain("if: steps.watch.outputs.look != '0' && steps.lookplan.outputs.full != 'true'");
+    expect(step('watch', 'Production reads for Claude')).toContain("steps.lookplan.outputs.full != 'true'");
+    expect(jobs['watch']).toContain('LOOK_HELD: ${{ steps.lookplan.outputs.full }}');
+    expect(jobs['watch']).toContain('CLAUDE_PLAN_FULL: ${{ needs.plan.outputs.full }}');
+    expect(jobs['watch']).toContain("env.HAS_TEAM_TOKEN == 'true' && needs.plan.outputs.full != 'true'");
+    expect(jobs['plan']).toContain('full: ${{ steps.plan.outputs.full }}');
+    expect(step('follow', 'The pull requests that did not get into main')).toContain('CLAUDE_PLAN_FULL: ${{ needs.plan.outputs.full }}');
+    expect(jobs['research']).toContain('CLAUDE_PLAN_FULL: ${{ steps.plan.outputs.full }}');
+    const watch = read('scripts/user-issues.mjs');
+    expect(watch).toContain("const lookHeld = process.env.LOOK_HELD === 'true' && !existsSync(path);");
+    expect(watch).toContain("const planFull = process.env.CLAUDE_PLAN_FULL === 'true';");
+    // A pull request that needs a change waits for the plan: it is not handed back, and it does not become a draft.
+    const team = read('scripts/agent-team.mjs');
+    const held = team.indexOf("if (step.act === 'fix' && planFull) {");
+    expect(held).toBeGreaterThan(0);
+    expect(held).toBeLessThan(team.indexOf("if (step.act === 'fix' && repairs.length >= REPAIR_MAX) {"));
+    expect(team).toContain("const team = modeHere() !== 'off' && process.env.HAS_TEAM_TOKEN === 'true';");
+    expect(read('scripts/agent-research.mjs')).toContain("process.env.CLAUDE_PLAN_FULL === 'true'");
+  });
+
   it('gives a fix the workflow did not keep back to Claude, up to 3 tries in all', () => {
     const one = refusedAgainOf('refused the draft fix: it is 300 KB, more than 200', 1);
     expect(one?.do).toBe('Claude writes the fix again (try 2 of 3): the workflow did not keep the last fix, because it is 300 KB, more than 200.');
@@ -1073,7 +1166,7 @@ describe('a pull request of the team that did not get into main', () => {
   });
 });
 
-describe('Claude changes an issue in Linear from an admin\'s instruction (docs/decisions/2026-11-24-a-message-to-claude-starts-its-run-at-once.md)', () => {
+describe('Claude changes an issue from an admin\'s instruction (docs/decisions/2026-11-24-a-message-to-claude-starts-its-run-at-once.md)', () => {
   it('keeps only the kinds of change it may make, never a deploy\'s status, at most five', () => {
     expect(linearChanges([{ status: 'Canceled' }, { priority: 2 }, { title: 'Sync stops a@b.org' }, { comment: 'Closed: a new organization works.' }, { duplicateOf: 'LAN-12' }])).toEqual([
       { status: 'Canceled' }, { priority: 2 }, { title: 'Sync stops [address]' }, { comment: 'Closed: a new organization works.' }, { duplicateOf: 'LAN-12' }
@@ -1094,7 +1187,7 @@ describe('Claude changes an issue in Linear from an admin\'s instruction (docs/d
       duplicate: async () => { throw new Error('Linear: no issue LAN-12'); }
     };
     const answer = await linearAsked(api, issue, [{ status: 'Canceled' }, { priority: 4 }, { comment: 'Why.' }, { duplicateOf: 'LAN-12' }], 'The user can make a new organization.');
-    expect(answer).toBe('I set LAN-256 to Canceled in Linear. I set the priority of LAN-256 to Low in Linear. I added a comment to LAN-256 in Linear. I could not mark LAN-256 a duplicate of LAN-12 in Linear. Do it there yourself.\n\nThe user can make a new organization.');
+    expect(answer).toBe('I set LAN-256 to Canceled. I set the priority of LAN-256 to Low. I added a comment to LAN-256. I could not mark LAN-256 a duplicate of LAN-12. Do it yourself on the Issues page of the ops dashboard.\n\nThe user can make a new organization.');
     expect(done).toEqual(['uuid-1 status Canceled', 'uuid-1 {"priority":4}', 'uuid-1 comment Why.']);
     expect(await linearAsked(api, issue, [], 'Only words.')).toBe('Only words.');
   });
@@ -1103,11 +1196,14 @@ describe('Claude changes an issue in Linear from an admin\'s instruction (docs/d
     const issue = { id: 'uuid-1', identifier: 'LAN-327' };
     const live = { setState: async () => 'Live', update: async () => {}, comment: async () => {}, duplicate: async () => {} };
     const words = 'I closed the issue as Done in Linear, and I changed no code.\n\nThe draft fix stays open. A developer can merge it.';
-    expect(await linearAsked(live, issue, [{ status: 'Done' }], words)).toBe('I set LAN-327 to Live in Linear.\n\nThe draft fix stays open. A developer can merge it.');
+    expect(await linearAsked(live, issue, [{ status: 'Done' }], words)).toBe('I set LAN-327 to Live.\n\nThe draft fix stays open. A developer can merge it.');
     const refused = { ...live, setState: async () => { throw new Error('Linear: no status named Done in LAN'); } };
     expect(await linearAsked(refused, issue, [{ status: 'Done' }], words))
-      .toBe('I could not set LAN-327 to Done in Linear. Do it there yourself.\n\nThe draft fix stays open. A developer can merge it.');
+      .toBe('I could not set LAN-327 to Done. Do it yourself on the Issues page of the ops dashboard.\n\nThe draft fix stays open. A developer can merge it.');
     expect(withoutLinearClaims('The errors stopped. I set it to Canceled in Linear. Linear has the logs.')).toBe('The errors stopped. Linear has the logs.');
+    // Without the word Linear too: the issues live on the dashboard now.
+    expect(withoutLinearClaims('The errors stopped. I set LAN-256 to Canceled. I closed the issue. I changed the issue\'s priority to High. I added a test.'))
+      .toBe('The errors stopped. I added a test.');
   });
 
   it('finds the team\'s status for a word it has no status of: Done is Live, Won\'t fix is Canceled, never Outage', () => {
@@ -1519,4 +1615,24 @@ describe('the strategist\'s plan (docs/agent-team.md "The strategist\'s plan")',
     expect(step).toContain('continue-on-error: true');
     expect(step).not.toContain('LINEAR_API_KEY');
   });
+});
+
+describe('the watch uses only names it imports', () => {
+  /**
+   * `export { name } from './part.mjs'` passes a name on but does not bring it into the file. On 2026-12-21 the watch
+   * used FIX_PULLS_MAX, fixPullsWaiting and orderWhilePullsWait that way: every run that took an admin's message
+   * failed at "FIX_PULLS_MAX is not defined", and the message ("merge it") waited with no answer. TypeScript reads
+   * each script of the folder and names every name it cannot find.
+   */
+  it('finds every name that each script in scripts/ uses', () => {
+    const dir = new URL('./', import.meta.url).pathname;
+    const files = readdirSync(dir).filter((f) => f.endsWith('.mjs')).map((f) => join(dir, f));
+    const program = ts.createProgram(files, {
+      allowJs: true, checkJs: true, noEmit: true, noResolve: true, skipLibCheck: true, types: ['node'],
+      target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler
+    });
+    const missing = files.flatMap((f) => program.getSemanticDiagnostics(program.getSourceFile(f)).filter((d) => d.code === 2304)
+      .map((d) => `${f.slice(dir.length)}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`));
+    expect(missing).toEqual([]);
+  }, 60_000);
 });

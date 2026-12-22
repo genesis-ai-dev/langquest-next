@@ -18,21 +18,22 @@
 #           seeded and push delivery scheduled; the Worker runs the
 #           projection pass in its job container (docs/testing.md),
 #           in four shards of two browsers each (see ui-web below).
-# android-native: the nearby link's Kotlin (apps/mobile/modules/nearby-link)
+# android-native: the nearby link's Kotlin (apps/mobile/modules/nearby-link),
+#           the backup module's (apps/mobile/modules/backup-native)
 #           and the http-pings and disguise-launcher modules'
 #           (apps/mobile/modules/http-pings, apps/mobile/modules/disguise-launcher)
 #           compiled in the Android project that `expo prebuild` makes, their
 #           JUnit tests and Android lint; only when a module, the app's
 #           package.json or the root lockfile changes (docs/nearby-sync-plan.md
 #           section 7).
-# ios-native: the nearby link's Swift: its pure parts' XCTest cases against
-#           the golden vectors, and the whole iPhone app compiled for the
+# ios-native: the nearby link's Swift and the backup module's: their pure
+#           parts' XCTest cases against the golden vectors, and the whole iPhone app compiled for the
 #           simulator on a Mac; only when the module's Swift or what both
 #           halves share, the app's package.json or the root lockfile changes
 #           (docs/nearby-sync-plan.md section 7, phase 5).
 # nightly:  the whole web UI suite, a fleet scenario and Stryker on core and sync,
 #           on a schedule; not blocking, but each job files its failures in
-#           Linear (scripts/nightly-report.mjs; a dry run off main) and
+#           the issues (scripts/nightly-report.mjs; a dry run off main) and
 #           leaves one line on the run, which the ops dashboard's Nightly
 #           tests part reads (decisions.md 209). The
 #           flake tracker reads the last runs' reports and files the tests
@@ -510,12 +511,14 @@ jobs:
       # store build after merge (decisions.md 150, amended 2026-12-04). And the
       # disguise-launcher module (Android only, decisions.md 171, amended
       # 2026-12-09), whose JUnit tests hold what an update turns on and off.
-      - name: Compile the nearby, http-pings, disguise-launcher and microphone modules, run the JUnit tests and lint
+      # And the backup module (docs/backups.md), whose JUnit tests hold its
+      # scrypt to the vectors its Swift and the JavaScript are held to.
+      - name: Compile the nearby, backup, http-pings, disguise-launcher and microphone modules, run the JUnit tests and lint
         working-directory: apps/mobile/android
         # Expo's own C++ is compiled on the way, for one processor and not all
         # four: these modules have none of their own. A download that failed
         # (a Gradle plugin, the NDK) is tried again.
-        run: bash "$GITHUB_WORKSPACE/scripts/ci-retry-download.sh" ./gradlew --no-daemon --stacktrace -PreactNativeArchitectures=x86_64 :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug :http-pings:compileReleaseKotlin :http-pings:testDebugUnitTest :http-pings:lintDebug :disguise-launcher:compileReleaseKotlin :disguise-launcher:testDebugUnitTest :disguise-launcher:lintDebug :microphone-energy:compileReleaseKotlin
+        run: bash "$GITHUB_WORKSPACE/scripts/ci-retry-download.sh" ./gradlew --no-daemon --stacktrace -PreactNativeArchitectures=x86_64 :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug :backup-native:compileReleaseKotlin :backup-native:testDebugUnitTest :backup-native:lintDebug :http-pings:compileReleaseKotlin :http-pings:testDebugUnitTest :http-pings:lintDebug :disguise-launcher:compileReleaseKotlin :disguise-launcher:testDebugUnitTest :disguise-launcher:lintDebug :microphone-energy:compileReleaseKotlin
       - name: Keep the test and lint reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -524,6 +527,8 @@ jobs:
           path: |
             apps/mobile/modules/nearby-link/android/build/reports
             apps/mobile/modules/nearby-link/android/build/test-results
+            apps/mobile/modules/backup-native/android/build/reports
+            apps/mobile/modules/backup-native/android/build/test-results
             apps/mobile/modules/http-pings/android/build/reports
             apps/mobile/modules/http-pings/android/build/test-results
             apps/mobile/modules/disguise-launcher/android/build/reports
@@ -556,7 +561,7 @@ jobs:
           echo "build=$(xcodebuild -version | awk '/^Build version/ { print $3 }')" >> "$GITHUB_OUTPUT"
       # A minute, while the app's pods download.
       - name: The pure Swift against the golden vectors, in the background
-        run: bash scripts/ci-background.sh start swift bash -c 'cd apps/mobile/modules/nearby-link/ios && swift test'
+        run: bash scripts/ci-background.sh start swift bash -c 'cd apps/mobile/modules/nearby-link/ios && swift test && cd ../../backup-native/ios && swift test'
       # What Xcode compiled in the nightly run on main, each file by what
       # went into it, so a pull request compiles only what it changes. The
       # nightly saves one for each lockfile, made from nothing so that it
@@ -590,6 +595,10 @@ jobs:
     needs: [scope, checks, unit, coverage, server, web-smoke, ui-web, android-native, ios-native]
     if: always()
     runs-on: ubuntu-latest
+    # id-token: the app Worker's /api/issues lets this workflow file and change issues by it (scripts/issues-door.mjs).
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 5
     steps:
       - name: Every needed job passed
@@ -617,11 +626,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: failure() && github.event_name == 'push' && steps.verdict.outputs.checks-failed == 'true'
         with: { sparse-checkout: scripts }
-      - name: Tell Linear (checks failed on main)
+      - name: Tell the issues (checks failed on main)
         if: failure() && github.event_name == 'push' && steps.verdict.outputs.checks-failed == 'true'
         continue-on-error: true
-        env:
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
         run: node scripts/linear-sync.mjs lane --name checks --status failed --sha "$GITHUB_SHA" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       # A green pull request run names the tree it tested (the pull request
       # merged with main), so the merge queue can take this run for its
@@ -677,9 +684,13 @@ jobs:
           dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
 
   nightly-ui-web:
-    # The whole web UI suite, quarantine apart. Not blocking; its failures go to Linear.
+    # The whole web UI suite, quarantine apart. Not blocking; its failures go to the issues.
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)
     runs-on: ubuntu-latest
+    # id-token: the app Worker's /api/issues lets this workflow file and change issues by it (scripts/issues-door.mjs).
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 120
     env:
       CI: 'true'
@@ -726,10 +737,9 @@ jobs:
         if: always()
         with: { phase: save, job-images: 'true' }
       # An issue per failing test, or one for the run when it broke as a whole.
-      - name: Tell Linear and the ops dashboard
+      - name: Tell the issues and the ops dashboard
         if: always()
         env:
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           JOB_STATUS: ${{ job.status }}
           DRY: ${{ github.ref != 'refs/heads/main' && '--dry-run' || '' }}
         run: node scripts/nightly-report.mjs ui --status "$JOB_STATUS" --sha "$GITHUB_SHA" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" $DRY
@@ -788,7 +798,7 @@ jobs:
     # The tests that do not pass every run. Retries are off, so a flake only
     # shows over many runs: this reads the ui-web report artifacts of the last
     # 40 pull request and push runs (scripts/ui-flake-report.mjs), prints the
-    # tests under 95% (seen in at least 5 runs) and keeps one Linear issue for
+    # tests under 95% (seen in at least 5 runs) and keeps one issue for
     # them, commenting when the list changes. Not blocking, and it needs no
     # dependency, so no npm ci.
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)
@@ -796,6 +806,7 @@ jobs:
     timeout-minutes: 20
     continue-on-error: true
     permissions:
+      id-token: write
       contents: read
       # Lists runs and downloads their artifacts; nothing is written to GitHub.
       actions: read
@@ -806,7 +817,6 @@ jobs:
       - name: Pass rates of the last runs
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           DRY: ${{ github.ref != 'refs/heads/main' && '--dry-run' || '' }}
         run: node scripts/ui-flake-report.mjs --runs 40 --threshold 0.95 --min 5 --sha "$GITHUB_SHA" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" $DRY
 
@@ -816,6 +826,10 @@ jobs:
     # lost exactly, each cost within 10%), every report kept as an artifact.
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)
     runs-on: ubuntu-latest
+    # id-token: the app Worker's /api/issues lets this workflow file and change issues by it (scripts/issues-door.mjs).
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -828,10 +842,9 @@ jobs:
         with:
           name: fleet-guard
           path: fleet-guard.json
-      - name: Tell Linear and the ops dashboard
+      - name: Tell the issues and the ops dashboard
         if: always()
         env:
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           JOB_STATUS: ${{ job.status }}
           DRY: ${{ github.ref != 'refs/heads/main' && '--dry-run' || '' }}
         run: node scripts/nightly-report.mjs job --name nightly-fleet --status "$JOB_STATUS" --sha "$GITHUB_SHA" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" $DRY
@@ -891,13 +904,17 @@ jobs:
 
   nightly-mutation:
     # The shards' reports as one per package, each scored and held to its floor;
-    # the one Linear hears about. The merge fails when a package killed no mutant
+    # the one the issues hear about. The merge fails when a package killed no mutant
     # or scored under its config's thresholds.break (decisions.md 167, amended
     # 2026-12-04), and says each score's change since the last night it has kept,
     # and the files that fell, on the line the ops dashboard shows.
     needs: nightly-mutation-shard
     if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly))
     runs-on: ubuntu-latest
+    # id-token: the app Worker's /api/issues lets this workflow file and change issues by it (scripts/issues-door.mjs).
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -930,10 +947,9 @@ jobs:
           name: mutation
           path: reports/mutation
           if-no-files-found: ignore
-      - name: Tell Linear and the ops dashboard
+      - name: Tell the issues and the ops dashboard
         if: always()
         env:
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           # Failed when a shard failed or was cancelled, or the merge did.
           JOB_STATUS: ${{ needs.nightly-mutation-shard.result != 'success' && needs.nightly-mutation-shard.result || job.status }}
           DRY: ${{ github.ref != 'refs/heads/main' && '--dry-run' || '' }}

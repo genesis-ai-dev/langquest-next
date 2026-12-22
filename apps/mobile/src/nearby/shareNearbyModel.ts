@@ -309,6 +309,7 @@ export const TEAMMATE_WORDS = {
   maybe: 'nearby.state.maybe',
   exchanging: 'nearby.state.exchanging',
   done: 'nearby.state.done',
+  waiting: 'nearby.state.waiting',
   shared: 'nearby.state.shared',
   missed: 'nearby.state.missed'
 } as const satisfies Record<TeammateState, string>;
@@ -323,28 +324,38 @@ export const SEEN_WORDS = {
   'not-since-online': 'nearby.carry.notSinceOnline'
 } as const satisfies Record<CarrySeen, string>;
 
-/** How a session ended, when it did not end well; null for `done`. */
+/** Why a session did not end well, where there is more to say than "Did not finish. It will try again."; null for `done` too. */
 export function endedWords(how: string) {
   switch (how) {
-    case 'done': return null;
     case 'dropped': return 'nearby.came.dropped';
     case 'stalled': return 'nearby.came.stalled';
     case 'no-answer': case 'silent': return 'nearby.came.noAnswer';
     case 'heard': return 'nearby.came.heard';
     case 'said': return 'nearby.came.said';
-    default: return 'nearby.came.failed';
+    default: return null;
   }
 }
 
+/** What went each way with one teammate since LangQuest opened, the session under way in it, and how the last one ended. */
+export type TeammateCame = Pick<NearbySessionLine, 'eventsIn' | 'eventsOut' | 'filesIn' | 'filesOut' | 'guideFilesIn' | 'docsIn'> & { last: NearbySessionLine | null };
+
 /**
- * Sessions worth a line: one with a known teammate, or one where something moved, guide pictures
- * and audio and the library's documents among it. A played-back advert or a stranger's connection moves nothing and names
- * nobody, and draws no line (section 8).
+ * What a teammate's row says went across (2026-12-21): their line (`sessionsWith`) and the session under way, added up, so
+ * the numbers only grow while the row stands. Null where nothing was tried with them.
  */
-export function linesShown(sessions: readonly NearbySessionLine[]): NearbySessionLine[] {
-  const moved = (l: NearbySessionLine) => l.eventsIn + l.eventsOut + l.filesIn + l.filesOut + l.guideFilesIn + l.guideFilesShort + l.docsIn + l.refused + l.filesFailed > 0;
-  return sessions.filter((l) => l.profileId !== null || moved(l)).reverse();
+function cameOf(m: { profileId: string | null; tag: string | null }, sessions: readonly NearbySessionLine[], current: NearbyRunState['current']): TeammateCame | null {
+  const last = sessions.find((l) => (m.profileId !== null ? l.profileId === m.profileId : l.profileId === null && l.tag !== null && l.tag === m.tag)) ?? null;
+  const now = current !== null && current.tag !== null && current.tag === m.tag ? current : null;
+  if (!last && !now) return null;
+  const sum = (k: 'eventsIn' | 'eventsOut' | 'filesIn' | 'filesOut' | 'guideFilesIn' | 'docsIn') => (last?.[k] ?? 0) + (now?.[k] ?? 0);
+  return { eventsIn: sum('eventsIn'), eventsOut: sum('eventsOut'), filesIn: sum('filesIn'), filesOut: sum('filesOut'), guideFilesIn: sum('guideFilesIn'), docsIn: sum('docsIn'), last };
 }
+
+/** The counts a row shows, recordings first, each only when there is one. */
+export const CAME_WORDS = [
+  ['filesOut', 'nearby.came.filesOut'], ['filesIn', 'nearby.came.filesIn'], ['eventsOut', 'nearby.came.changesOut'], ['eventsIn', 'nearby.came.changesIn'],
+  ['guideFilesIn', 'nearby.came.guideFilesIn'], ['docsIn', 'nearby.came.docsIn']
+] as const satisfies readonly (readonly [Exclude<keyof TeammateCame, 'last'>, string])[];
 
 /**
  * Teammates worth a row: a session that named nobody and did not finish was no teammate this phone
@@ -371,24 +382,48 @@ interface TeammateRow {
   tag: string | null;
   state: TeammateState | null;
   held: CarryTeammate | null;
+  /** What went across with them, and how the last session ended (`cameOf`); null where none was tried. */
+  came: TeammateCame | null;
+}
+
+/** What the rows are made of beside who is heard and held. */
+export interface RowFacts {
+  sessions?: readonly NearbySessionLine[];
+  current?: NearbyRunState['current'];
+  /** The room says nobody in range has anything new. */
+  level?: boolean;
+  /** People whose recordings wait (`nearbyCardsModel`'s recordings cards). */
+  waiting?: ReadonlySet<string>;
 }
 
 /**
- * Share nearby's one list of teammates (docs/decisions/2026-11-30-teammates-on-share-nearby.md):
- * those heard this run first, as `teammatesShown` has them, then every other teammate Ready to
- * carry lists, in its order. A person heard under two tags is one row.
+ * Share nearby's one list of teammates (docs/decisions/2026-11-30-teammates-on-share-nearby.md), and the one place that
+ * says how sharing with each stands and what went across (its 2026-12-21 amendment): those heard this run first, as
+ * `teammatesShown` has them, then those shared with since LangQuest opened, newest first, then every other teammate Ready
+ * to carry lists, in its order. A person heard under two tags is one row. A teammate here with nothing new for this phone
+ * (`level`) is up to date, unless their recordings wait.
  */
-export function teammateRowsOf(heard: readonly NearbyTeammate[], held: readonly CarryTeammate[], tapCoversAll = false): TeammateRow[] {
+export function teammateRowsOf(heard: readonly NearbyTeammate[], held: readonly CarryTeammate[], tapCoversAll = false, f: RowFacts = {}): TeammateRow[] {
+  const { sessions = [], current = null, level = false, waiting } = f;
   const heldOf = new Map(held.map((m) => [m.profileId, m]));
   const rows: TeammateRow[] = [];
   const named = new Set<string>();
-  for (const m of teammatesShown(heard, tapCoversAll)) {
+  const add = (m: { profileId: string | null; tag: string | null; state: TeammateState | null }) => {
     if (m.profileId !== null) {
-      if (named.has(m.profileId)) continue;
+      if (named.has(m.profileId)) {
+        // Heard under two names, and sharing under the second: the row says so.
+        const row = rows.find((r) => r.profileId === m.profileId);
+        if (row && m.state === 'exchanging') Object.assign(row, { tag: m.tag, state: m.state, came: cameOf(m, sessions, current) });
+        return;
+      }
       named.add(m.profileId);
     }
-    rows.push({ key: m.profileId ?? `@${m.tag}`, profileId: m.profileId, tag: m.tag, state: m.state, held: m.profileId ? heldOf.get(m.profileId) ?? null : null });
-  }
-  for (const m of held) if (!named.has(m.profileId)) rows.push({ key: m.profileId, profileId: m.profileId, tag: null, state: null, held: m });
+    const quiet = m.state === 'here' || m.state === 'done';
+    const state = quiet && m.profileId !== null && waiting?.has(m.profileId) ? 'waiting' : m.state === 'here' && level ? 'done' : m.state;
+    rows.push({ key: m.profileId ?? `@${m.tag}`, profileId: m.profileId, tag: m.tag, state, held: m.profileId ? heldOf.get(m.profileId) ?? null : null, came: cameOf(m, sessions, current) });
+  };
+  for (const m of teammatesShown(heard, tapCoversAll)) add(m);
+  for (const l of [...sessions].reverse()) if (l.profileId !== null) add({ profileId: l.profileId, tag: null, state: null });
+  for (const m of held) add({ profileId: m.profileId, tag: null, state: null });
   return rows;
 }

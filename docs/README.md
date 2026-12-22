@@ -84,6 +84,7 @@ LangQuest v2
 - [offline-content-plan.md](./offline-content-plan.md) — A person chooses what reference material downloads, by type and with its size, from the server or a teammate's phone; admins turn types on and off
 - [backup-files-plan.md](./backup-files-plan.md) — Backup files: a person saves the phone's unsent work to a card or a stick, and brings it back on their own phone after signing in, or through the web app
 - [big-languages-plan.md](./big-languages-plan.md) — Big languages on a 2 GB phone (decisions 143 and 147)
+- [issues-plan.md](./issues-plan.md) — The team's issues move from Linear into the database and the ops dashboard, step by step
 - [server-jobs.md](./server-jobs.md) — The server's jobs, and where the heavy ones run (decisions 141, 142 and 147)
 - [breaking-up-the-bible.md](./breaking-up-the-bible.md) — How a language's Bible is set up: its numbering, then how each book is divided into sections (decisions 74 and 80)
 - [invites-and-accounts.md](./invites-and-accounts.md) — Invites, accounts and getting back in (decisions 54 and 59)

@@ -1,4 +1,3 @@
-import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { HelpBadge } from '../helpMode/helpBadge';
@@ -20,6 +19,7 @@ import { useBookDownloadState } from '../sync/useBookDownload';
 import { a11yState } from '../ui/a11yModel';
 import { Group, Ico, MovingBar, Row, SmallBtn } from '../ui/kit';
 import { C, pressedShade, TINT } from '../ui/theme';
+import { useKeepAwake } from '../ui/useKeepAwake';
 
 /**
  * Saving from a teammate's phone on the Map
@@ -81,7 +81,7 @@ function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop:
   const sheet = useBookDownloadState().sheet;
   const start = useNearbySaveStart(ctx);
   // The sheet stays awake while the phones must stay close.
-  useKeepAwake(sheet && (save.phase === 'waiting' || save.phase === 'moving'));
+  useKeepAwake('book-download', sheet && (save.phase === 'waiting' || save.phase === 'moving'));
   const state = downloadStateOf(save.phase);
   const name = holderName(ctx, save);
   const counts = parts === 'checking' ? { here: 0, total: 0 } : partsTotal(parts);
@@ -98,16 +98,6 @@ function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop:
     <DownloadSheet visible={sheet} what={save.what} words={words} state={state} parts={parts} testID={`nearby-save-sheet-${save.phase}`}
       onHide={() => downloadSheetOpen(false)} onStop={() => { downloadSheetOpen(false); props.onStop(); }} onContinue={again} onDone={done} />
   );
-}
-
-/** Keeps the screen awake while `on`, for a save whose phones must stay close; its own tag, apart from Share nearby's. */
-function useKeepAwake(on: boolean): void {
-  useEffect(() => {
-    if (!on) return;
-    const tag = 'book-download';
-    void activateKeepAwakeAsync(tag).catch(() => undefined);
-    return () => { void deactivateKeepAwake(tag).catch(() => undefined); };
-  }, [on]);
 }
 
 /** The time, again every 5 seconds while `on`, so what time alone changes keeps up ("Last file: 3 min ago"). */

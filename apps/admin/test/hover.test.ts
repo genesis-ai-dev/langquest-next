@@ -65,15 +65,14 @@ describe('what a chart says under the pointer', () => {
 
   it('is on every chart the page draws, and a mark of a list says its words in the same box, not in a second one of the browser', async () => {
     // Each drawer of a chart with a bucket for each day, hour, week or month hands its values to hvAttr.
-    for (const [drawer, script] of [['function miniSvg', START_SCRIPT], ['function squareSvg', START_SCRIPT], ['function chartSvg', START_SCRIPT], ['function daysSvg', OVERVIEW_SCRIPT], ['function lineSvg', LISTS_SCRIPT]] as const) {
+    for (const [drawer, script] of [['function miniSvg', START_SCRIPT], ['function squareSvg', START_SCRIPT], ['function chartSvg', START_SCRIPT], ['function lineSvg', LISTS_SCRIPT]] as const) {
       const from = script.indexOf(drawer);
       expect(from, drawer).toBeGreaterThan(-1);
       const next = script.indexOf('\nfunction ', from + 1);
       expect(script.slice(from, next < 0 ? undefined : next), drawer).toContain('hvAttr(');
     }
-    // Both small pictures of the Overview pass what the pointer says.
-    expect(OVERVIEW_SCRIPT.match(/miniSvg\([^)]*gl\.say\)/g)).toHaveLength(2);
-    expect(OVERVIEW_SCRIPT).toContain("daysSvg(days, errs, crashes, 'Errors', 'Crashes')");
+    // The small picture of an Overview row passes what the pointer says.
+    expect(OVERVIEW_SCRIPT.match(/miniSvg\([^)]*gl\.say\)/g)).toHaveLength(1);
     // A dot, a square, a bar and a part of a bar carry their words on themselves.
     expect(LISTS_SCRIPT.match(/data-tip="/g)).toHaveLength(3);
     expect(METERS_SCRIPT.match(/data-tip="/g)).toHaveLength(2);

@@ -124,6 +124,24 @@ begin
   if bad is not null then raise exception 'a read-only login reads people''s work: %', bad; end if;
 end $$;
 
+-- Emails to contact@langquest.org: the privacy policy ("Emails to us") says Claude reads
+-- their subject and text only with email addresses and phone numbers taken out. So
+-- neither login reads a column of ops.contact_emails that holds what the sender typed or
+-- attached, only masked.contact_emails (LAN-559). A column added to the table later is
+-- held to the same: only the listed columns, which hold no words of the sender, are readable.
+do $$
+declare
+  bad text;
+begin
+  select string_agg(format('%s %s', r.rolname, c.column_name), ', ') into bad
+    from information_schema.columns c
+    cross join (values ('claude_reader'), ('agent_reader')) r(rolname)
+   where c.table_schema = 'ops' and c.table_name = 'contact_emails'
+     and has_column_privilege(r.rolname, 'ops.contact_emails', c.column_name, 'select')
+     and c.column_name not in ('id', 'mailbox', 'uid_validity', 'uid', 'received_at', 'sent_at', 'cut', 'at');
+  if bad is not null then raise exception 'a read-only login reads an email to us unmasked: %', bad; end if;
+end $$;
+
 do $$
 begin
   if masked.personal('write to ana@example.org or +255 712 345 678, from 10.1.2.3, or 555-123-4567')
@@ -153,7 +171,8 @@ begin
   perform id, type, actor_id, received_at from public.events limit 1;
   perform org_id, stream_id, kind, id, unit_id from public.snapshot_units limit 1;
   perform unit_id, server_seq, digest from public.passage_lines limit 1;
-  perform subject, body, files from ops.contact_emails limit 1;
+  perform id, received_at, cut from ops.contact_emails limit 1;
+  perform subject, body, file_count, has_sender from masked.contact_emails limit 1;
   begin
     insert into public.profiles (id, display_name) values ('claude-readers-smoke', 'x');
     raise exception 'wrote in a read-only transaction';
@@ -182,7 +201,9 @@ begin
     'select * from public.password_resets', 'select * from public.push_tokens', 'select secret from public.api_webhooks',
     'select shared_email from diag.feedback', 'select email from v2_import.people_links', 'select * from auth.users',
     'select email from ops.roadmap_notes',
-    'select sender_email from ops.contact_emails', 'select recipients from ops.contact_emails',
+    'select sender_email from ops.contact_emails', 'select recipients from ops.contact_emails', 'select email from ops.forward_addresses',
+    -- an email's words only through masked.contact_emails, as the privacy policy says (LAN-559)
+    'select subject from ops.contact_emails', 'select body from ops.contact_emails', 'select files from ops.contact_emails',
     'select * from storage.objects', 'select * from vault.secrets',
     -- people's work (docs/decisions/2026-12-16-claude-reads-no-work-of-people.md)
     'select payload from public.events', 'select * from public.events', 'select json from public.snapshot_units',
@@ -237,6 +258,7 @@ begin
     'select details from public.content_reports', 'select token_hash from public.api_tokens',
     'select words from ops.roadmap_notes', 'select email from ops.roadmap_notes',
     'select body from ops.contact_emails', 'select subject from ops.contact_emails', 'select sender_email from ops.contact_emails',
+    'select email from ops.forward_addresses',
     'select email from public.invites', 'select * from public.sign_in_codes', 'select * from public.push_tokens',
     'select email from v2_import.people_links', 'select * from auth.users', 'select * from vault.secrets',
     'select * from diag.find(''x'')',
