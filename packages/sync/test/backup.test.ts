@@ -130,6 +130,44 @@ describe.each(STORES)('backups on the %s store', (_name, make) => {
     for (const p of pieces) expect(parseBackupEvents(JSON.parse(JSON.stringify(p)))).toEqual(p);
   });
 
+  it('writes each signed batch once however many its signer made, so the file and the kept folder open', async () => {
+    const store = make();
+    const client = phone(new FakeServer(), store, me);
+    await client.load();
+    const mine: string[] = [];
+    // Work signed as it is done, a batch each time: the everyday case. One batch alone hid that each was written once for every batch there was.
+    for (const i of [1, 2, 3]) {
+      mine.push((await client.append('v1.UnitAdded', unit(i))).id);
+      await client.signUnsigned(signerOf(me));
+    }
+    const { pieces } = await backupContentsOf(store, new Set([ORG]));
+    expect(pieces.map((p) => p.batch?.n)).toEqual([1, 2, 3]);
+    expect(pieces.flatMap((p) => p.rows.map((r) => r.event.id))).toEqual(mine);
+
+    const seal = await sealFor('me');
+    const planned = await planPieces(seal, pieces, []);
+    const { target, file } = memoryTarget();
+    await writeBackupFile(seal, planned, target);
+    const { folder } = memoryFolder();
+    await updateBackupFolder(seal, planned, folder);
+    for (const opened of [
+      await openBackupFile(readable(file(1)), crypto, { password: PASSWORD }), await openBackupUpload(readable(file(1)), crypto, { secrets: [server.secret] }),
+      await openBackupFolder(folder, crypto, { password: PASSWORD })
+    ]) expect('error' in opened ? opened.error : opened.index.pieces.length).toBe(3);
+  });
+
+  it('opens a backup saved when a batch could be written more than once, each piece once', async () => {
+    const { store } = await oldPhone();
+    const seal = await sealFor('me');
+    const planned = await planPieces(seal, (await backupContentsOf(store, new Set([ORG]))).pieces, []);
+    const { target, file } = memoryTarget();
+    await writeBackupFile(seal, [planned[0]!, planned[0]!, ...planned], target);
+    const opened = await openBackupUpload(readable(file(1)), crypto, { secrets: [server.secret] });
+    if ('error' in opened) throw new Error(opened.error);
+    expect(opened.index.pieces.map((p) => p.id)).toEqual(planned.map((p) => p.entry.id));
+    for (const p of opened.index.pieces) expect(await opened.piece(p)).not.toBeNull();
+  });
+
   it('holds the recordings still to upload in every language, though their changes went up', async () => {
     const store = make();
     const [open, closed, sent, gone, other] = ['1', '2', '3', '4', '5'].map((n) => n.repeat(64)) as [string, string, string, string, string];

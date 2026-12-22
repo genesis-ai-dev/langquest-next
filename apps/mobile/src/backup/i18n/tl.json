@@ -190,6 +190,8 @@
       "unfinished": "Hindi lahat na-upload. Piliin ulit ang parehong mga file.",
       "queued": "Na-upload na. Malapit na itong buksan ng server.",
       "opening": "Binubuksan ito ng server…",
+      "wait": "Karaniwang wala pang isang minuto, at mas matagal kung malaki ang backup. Kusang lalabas dito ang resulta.",
+      "waitLong": "Mas matagal ito kaysa karaniwan. Puwede kang umalis sa pahinang ito: tuloy ang server, at narito ang resulta pagbalik mo.",
       "done": "Tapos na",
       "again": "Hindi ito mabuksan ng server. I-upload ulit.",
       "expired": "Inalis pagkatapos ng 7 araw",

@@ -85,6 +85,11 @@ LangQuest's own container (`packages/core/src/backupFormat.ts`), one file or a f
 - **Whole or refused.** A file is whole only when its trailer and index open. Android's storage
   framework cannot rename a file, so a file cut short (a card pulled out) is refused as
   `unfinished`, never half restored.
+- **Each piece once.** Until 2026-12-22 a phone that had signed several batches in a language
+  wrote each of them once for every batch there was, and the reader refused an index that names a
+  piece twice, so such a backup opened nowhere. Now a piece listed again as it was is read once, so
+  those files and folders open; one id over two different pieces is still refused. A save whose own
+  index would not read back fails (`sealedIndex`), and is never said to be saved.
 - **Parts.** A file over 2 GB goes in parts (`…-part2.lqb`), each with its own header and index,
   for FAT32 sticks and messaging apps. Each part restores what it holds; a restore says which
   files are still missing, as saving calls them, by how their names end (`…-part2`; the first has
@@ -280,7 +285,10 @@ backup, since it forgets everything on sign-out (decision 11); it brings in a te
 their phone is lost or taken. The person chooses every file of the backup; each goes up whole in
 5 MiB parts, so the bar moves and a dropped connection costs little, then each is handed to the
 server's job, one right after another. Choosing the same
-files again goes on where an upload stopped. The list under the button says what the server
+files again goes on where an upload stopped. While the server opens one, a moving bar says it
+usually takes less than a minute and that the result shows by itself; the page reads the list every
+3 seconds, and past 3 minutes every 15, saying it takes longer than usual and that the person may
+leave (`waitLine`, `readAgainMs`). The list under the button says what the server
 delivered, stored, already had, refused, what waits for its author, and any recording it could not
 store because no change on the server names it. **Choose a backup folder**
 (where the browser can choose one) takes a kept folder, or a stick holding several: each backup

@@ -206,6 +206,8 @@
       "unfinished": "Nem tudo foi enviado. Escolha os mesmos arquivos de novo.",
       "queued": "Enviado. O servidor vai abrir em breve.",
       "opening": "O servidor está abrindo…",
+      "wait": "Costuma levar menos de um minuto, e mais se o backup for grande. O resultado aparece aqui sozinho.",
+      "waitLong": "Está demorando mais que o normal. Você pode sair desta página: o servidor continua, e o resultado estará aqui quando você voltar.",
       "done": "Pronto",
       "again": "O servidor não conseguiu abrir. Envie de novo.",
       "expired": "Removido após 7 dias",

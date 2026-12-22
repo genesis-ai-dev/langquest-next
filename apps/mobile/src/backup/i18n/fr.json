@@ -206,6 +206,8 @@
       "unfinished": "Tout n’a pas été envoyé. Choisissez de nouveau les mêmes fichiers.",
       "queued": "Envoyée. Le serveur va bientôt l’ouvrir.",
       "opening": "Le serveur l’ouvre…",
+      "wait": "Cela prend en général moins d’une minute, et plus pour une grande copie. Le résultat s’affiche ici tout seul.",
+      "waitLong": "Cela prend plus de temps que d’habitude. Vous pouvez quitter cette page : le serveur continue, et le résultat sera ici à votre retour.",
       "done": "Terminé",
       "again": "Le serveur n’a pas pu l’ouvrir. Envoyez-la de nouveau.",
       "expired": "Supprimée après 7 jours",

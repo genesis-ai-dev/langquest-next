@@ -190,6 +190,8 @@
       "unfinished": "Not all of it was uploaded. Choose the same files again.",
       "queued": "Uploaded. The server will open it soon.",
       "opening": "The server is opening it…",
+      "wait": "This usually takes less than a minute, and longer for a large backup. The result shows here by itself.",
+      "waitLong": "This is taking longer than usual. You can leave this page: the server goes on, and the result will be here when you come back.",
       "done": "Done",
       "again": "The server could not open it. Upload it again.",
       "expired": "Removed after 7 days",

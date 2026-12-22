@@ -206,6 +206,8 @@
       "unfinished": "No se subió todo. Elige otra vez los mismos archivos.",
       "queued": "Subida. El servidor la abrirá pronto.",
       "opening": "El servidor la está abriendo…",
+      "wait": "Suele tardar menos de un minuto, y más si la copia es grande. El resultado aparece aquí solo.",
+      "waitLong": "Está tardando más de lo normal. Puedes salir de esta página: el servidor sigue, y el resultado estará aquí cuando vuelvas.",
       "done": "Listo",
       "again": "El servidor no pudo abrirla. Súbela otra vez.",
       "expired": "Eliminada después de 7 días",

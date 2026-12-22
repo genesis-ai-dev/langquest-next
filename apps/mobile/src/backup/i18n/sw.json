@@ -190,6 +190,8 @@
       "unfinished": "Haikupakiwa yote. Chagua faili zilezile tena.",
       "queued": "Imepakiwa. Seva itaifungua hivi karibuni.",
       "opening": "Seva inaifungua…",
+      "wait": "Kwa kawaida huchukua chini ya dakika moja, na zaidi kwa nakala kubwa. Matokeo yataonekana hapa yenyewe.",
+      "waitLong": "Hii inachukua muda mrefu kuliko kawaida. Unaweza kuondoka kwenye ukurasa huu: seva inaendelea, na matokeo yatakuwa hapa ukirudi.",
       "done": "Imekamilika",
       "again": "Seva haikuweza kuifungua. Ipakie tena.",
       "expired": "Imeondolewa baada ya siku 7",
