@@ -80,6 +80,9 @@ describe('what a job may ask', () => {
     expect(refused.status).toBe(400);
     expect(await refused.json()).toEqual({ error: 'no state Nowhere' });
     expect((await handleIssues(req(token('user-issues.yml'), '{not json'), d)).status).toBe(400);
-    expect((await handleIssues(req(token('user-issues.yml'), { op: 'comment', issue: 'LAN-1', body: 'x'.repeat(300_000) }), d)).status).toBe(413);
+    expect((await handleIssues(req(token('user-issues.yml'), { op: 'comment', issue: 'LAN-1', body: 'x'.repeat(9_000_000) }), d)).status).toBe(413);
+    expect(opCall({ op: 'file', name: 'shot.png', type: 'image/png', base64: 'iVBORw==' }, 'Nightly phone tests'))
+      .toEqual({ name: 'ops_issue_file_add', args: { p_name: 'shot.png', p_type: 'image/png', p_base64: 'iVBORw==' } });
+    expect('refuse' in opCall({ op: 'file', name: 'x', base64: 'not base64!' }, 'x')).toBe(true);
   });
 });

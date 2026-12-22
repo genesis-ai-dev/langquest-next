@@ -52,6 +52,7 @@ describe('an issue\'s text', () => {
     expect(logic.ixHref('https://linear.app/frontierrandd/issue/LQ-40')).toBe('https://linear.app/frontierrandd/issue/LQ-40');
     expect(logic.ixUploadPath('https://uploads.linear.app/org/a1/shot.png?sig=1')).toBe('org/a1/shot.png');
     expect(logic.ixUploadPath('https://uploads.linear.app/org/../x')).toBeNull();
+    expect(logic.ixUploadPath('issue-file:lan/ab12/shot.png')).toBe('lan/ab12/shot.png');
     expect(logic.ixUploadPath('https://example.org/x.png')).toBeNull();
     const pic = logic.ixMd('![shot](https://uploads.linear.app/org/a1/shot.png)');
     expect(pic).toContain('<img class="ixpic" data-ixfile="org/a1/shot.png" alt="shot">');
@@ -124,7 +125,7 @@ describe('the page', () => {
     expect(html).toContain('<aside class="ixpanel" aria-label="Issue LAN-1">');
     expect(html).toContain('It <strong>closes</strong>.');
     expect(html).toContain('>PR 9</a>');
-    expect(html).toContain('<a href="#g/issues/LAN-7">LAN-7</a>');
+    expect(html).toContain('<div>This issue blocks <a href="#g/issues/LAN-7">LAN-7</a></div>');
     expect(html).toContain('Seen &lt;b&gt;it&lt;/b&gt;');
     expect(html).toContain('Changed the state from Backlog to Todo.');
     draw.open('LAN-9', { error: 'There is no issue LAN-9.' });

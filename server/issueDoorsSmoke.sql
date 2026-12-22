@@ -13,6 +13,7 @@ do $$ declare
   n int;
   c uuid;
   l uuid;
+  path_ text;
 begin
   -- Linear's issues, as the copy left them.
   insert into ops.issues (number, title, state, state_type, created_at, updated_at, labels)
@@ -106,6 +107,14 @@ begin
   assert jsonb_array_length(public.ops_issue_list('{"title": "phones lost the network"}')) = 1, 'by title, any case';
   assert public.ops_issue_list('{"issues": ["LAN-99003"], "full": true}')->0->>'description' = 'It closes.', 'full adds the text';
   assert public.ops_issue_list('{"issues": ["LAN-99003"]}')->0->'description' is null, 'the list leaves out the text';
+  got := public.ops_issue_list('{"issues": ["LAN-99003"], "comments": true, "links": true}')->0;
+  assert got->'comments'->0->>'body' = 'PR 9 merged.' and got->'links' = '["https://github.com/genesis-ai-dev/langquest-next/pull/9"]'::jsonb, format('comments and links: %s', got);
+  assert jsonb_array_length(public.ops_issue_list('{"issues": ["LAN-99001", "LAN-99002", "LAN-99003"], "titleStarts": "Phones"}')) = 1, 'by the start of the title';
+  update ops.issues set state = 'Live', state_type = 'completed', updated_at = now() - interval '30 days' where number = 99001;
+  assert jsonb_array_length(public.ops_issue_list(jsonb_build_object('issues', jsonb_build_array('LAN-99001', 'LAN-99002', 'LAN-99003'),
+         'openOrSince', now() - interval '20 days'))) = 2, 'open, or changed since: not the old closed one';
+  assert jsonb_array_length(public.ops_issue_list(jsonb_build_object('issues', jsonb_build_array('LAN-99001', 'LAN-99002', 'LAN-99003'),
+         'openOrSince', now() - interval '40 days'))) = 3, 'open, or changed since: the closed one changed since then';
 
   -- The dashboard.
   got := diag.ops_issues();
@@ -119,6 +128,18 @@ begin
   values ('org-x/z1/shot.png', 'kept', 'image/png', 3, encode(sha256('\x010203'), 'hex'), '\x010203'), ('org-x/z1/big.mov', 'too_big', null, null, null, null);
   assert diag.ops_issue_file('org-x/z1/shot.png') = '\x010203'::bytea and diag.ops_issue_file_type('org-x/z1/shot.png') = 'image/png', 'a kept file';
   assert diag.ops_issue_file('org-x/z1/big.mov') is null, 'a file too big to keep: none';
+  -- A job's file: kept by its hash, once; a bad name or no bytes refused or made safe.
+  assert public.ops_issue_file_add('shot 1.png', 'image/png', encode('\x89504e47'::bytea, 'base64')) = 'lan/' || left(encode(sha256('\x89504e47'::bytea), 'hex'), 16) || '/shot_1.png', 'kept by its hash';
+  assert public.ops_issue_file_add('shot 1.png', 'image/png', encode('\x89504e47'::bytea, 'base64')) like 'lan/%/shot_1.png', 'the same file again';
+  assert (select count(*) from ops.issue_files where path like 'lan/%/shot_1.png') = 1, 'once';
+  assert public.ops_issue_file_add('../../etc', null, encode('\x01'::bytea, 'base64')) like 'lan/%/file', 'a name that climbs is no name';
+  path_ := public.ops_issue_file_add('x.bin', null, encode('\x0102'::bytea, 'base64'));
+  assert diag.ops_issue_file(path_) = '\x0102'::bytea, 'the page reads it';
+  begin
+    perform public.ops_issue_file_add('x', null, '');
+    assert false, 'no bytes is refused';
+  exception when sqlstate '22023' then null;
+  end;
 end $$;
 
 -- Nobody signed in, and not diag_reader, writes or reads an issue through the doors.
@@ -126,7 +147,7 @@ do $$ declare
   f text;
 begin
   foreach f in array array['public.ops_issue_new(jsonb)', 'public.ops_issue_update(text, jsonb, text)', 'public.ops_issue_comment_add(text, text, text)',
-                           'public.ops_issue_link_add(text, text, text, text)', 'public.ops_issue_relate(text, text, text)',
+                           'public.ops_issue_link_add(text, text, text, text)', 'public.ops_issue_relate(text, text, text)', 'public.ops_issue_file_add(text, text, text)',
                            'public.ops_issue_get(text)', 'public.ops_issue_list(jsonb)'] loop
     assert not has_function_privilege('anon', f, 'execute') and not has_function_privilege('authenticated', f, 'execute')
            and not has_function_privilege('diag_reader', f, 'execute'), f || ': only the service role';

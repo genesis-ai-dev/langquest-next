@@ -24,7 +24,7 @@ export const IX_CSS = String.raw`
 .ixnum { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
 .ixlab { display: inline-block; font-size: 11.5px; padding: 0 7px; margin: 0 4px 2px 0; border-radius: 999px; background: var(--soft); color: var(--ink2); }
 .ixst { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; color: var(--ink2); background: var(--soft); }
-.ixst.ixk-unstarted { color: var(--blue); background: var(--bg); } .ixst.ixk-started { color: var(--amber); background: var(--amberbg); }
+.ixst.ixk-unstarted { color: var(--blue); background: var(--soft); } .ixst.ixk-started { color: var(--amber); background: var(--amberbg); }
 .ixst.ixk-completed { color: var(--green); background: var(--greenbg); } .ixst.ixk-outage { color: var(--red); background: var(--redbg); }
 .ixst.ixk-canceled, .ixst.ixk-duplicate { color: var(--muted); background: var(--bg); text-decoration: line-through; }
 .ixmore { margin: 10px 0 0; }
@@ -47,7 +47,7 @@ export const IX_CSS = String.raw`
 .ixcom > small, .ixev small { color: var(--muted); }
 .ixcom.ixreply { margin-inline-start: 22px; }
 .ixev { padding: 4px 0; font-size: 13.5px; border-top: 1px solid var(--line); }
-.ixlinks a { display: block; padding: 4px 0; overflow-wrap: anywhere; }
+.ixlinks > a, .ixlinks > div { display: block; padding: 4px 0; overflow-wrap: anywhere; }
 `;
 
 /** Pure: apps/admin/test/issueList.test.ts runs these with new Function. */
@@ -55,9 +55,12 @@ export const IX_LOGIC = String.raw`
 const IX_PRIORITY = ['No priority', 'Urgent', 'High', 'Medium', 'Low'];
 /** At most this many rows until a tap shows them all: the page stays fast with every issue Linear had. */
 const IX_ROWS = 300;
-/** The path of a file the copy from Linear kept, from its uploads.linear.app address, as the copy reads it; else null. */
+/**
+ * The path of a file the database keeps: one the copy from Linear kept, from its uploads.linear.app address as the
+ * copy reads it, or one kept since, written issue-file:<path>. Else null.
+ */
 function ixUploadPath(url) {
-  const m = /^https:\/\/uploads\.linear\.app\/([A-Za-z0-9._~%\/-]+)/.exec(String(url || ''));
+  const m = /^(?:https:\/\/uploads\.linear\.app\/|issue-file:)([A-Za-z0-9._~%\/-]+)/.exec(String(url || ''));
   return m && m[1].length <= 300 && !m[1].includes('..') ? m[1] : null;
 }
 /** An address to open from an issue's text: a Linear issue of this team opens here; only http and https go out. */
@@ -229,7 +232,8 @@ function ixPanel() {
     '<dl class="ixmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>' +
     '<h5>Text</h5><div class="ixmd">' + (d.description ? ixMd(d.description) : '<p class="muted">No text.</p>') + '</div>' +
     (links.length ? '<h5>Links (' + num(links.length) + ')</h5><div class="ixlinks">' + links.map((l) => ixLink(l.url, l.title || l.url)).join('') + '</div>' : '') +
-    (rel.length ? '<h5>Related issues</h5><div class="ixlinks">' + rel.map((r) => '<div>' + ixIssueLink(r.from) + ' ' + esc(relWords[r.type] || r.type) + ' ' + ixIssueLink(r.to) + '</div>').join('') + '</div>' : '') +
+    (rel.length ? '<h5>Related issues</h5><div class="ixlinks">' + rel.map((r) => '<div>' + (r.from === d.issue ? 'This issue ' + esc(relWords[r.type] || r.type) + ' ' + ixIssueLink(r.to)
+      : ixIssueLink(r.from) + ' ' + esc(relWords[r.type] || r.type) + ' this issue') + '</div>').join('') + '</div>' : '') +
     '<h5>Comments (' + num(coms.length) + ')</h5>' + (coms.length ? coms.map((c) => '<div class="ixcom' + (c.parent ? ' ixreply' : '') + '"><small>' + esc(c.author || 'Someone') + ' · ' + when(c.at) + '</small><div class="ixmd">' + ixMd(c.body) + '</div></div>').join('') : '<p class="muted">No comments.</p>') +
     (evs.length ? '<h5>History</h5>' + evs.map(([e, t]) => '<div class="ixev"><small>' + when(e.at) + (e.actor ? ' · ' + esc(e.actor) : '') + '</small><br>' + esc(t) + '.</div>').join('') : '') + '</aside>';
 }

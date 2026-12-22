@@ -13,7 +13,8 @@
 --    actions): ops_issue_new gives the next LAN number after the highest there is, so numbers go on from
 --    Linear's; ops_issue_update changes the state, title, text, priority, assignee, labels or parent and keeps
 --    each change in ops.issue_events; ops_issue_comment_add, ops_issue_link_add and ops_issue_relate add a
---    comment, a link (a pull request) and a relation. A person or a job is named by display name only.
+--    comment, a link (a pull request) and a relation; ops_issue_file_add keeps a file the text shows. A person or
+--    a job is named by display name only.
 -- 3. Reading (service_role): ops_issue_get (one issue whole) and ops_issue_list (by number, state, label, title
 --    or change time).
 -- 4. The dashboard (diag_reader): diag.ops_issues() the list, diag.ops_issue(n) one issue with its comments,
@@ -217,6 +218,31 @@ begin
   return v_id;
 end $$;
 
+-- A file a job keeps for an issue's text (a nightly test's picture), at most 20 MB, under the first 16 letters of its
+-- hash: the same file twice is one file. Answers its path; the text names it as issue-file:<path>.
+create or replace function public.ops_issue_file_add(p_name text, p_type text, p_base64 text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_bytes bytea;
+  v_hash text;
+  v_name text := left(regexp_replace(btrim(coalesce(p_name, '')), '[^A-Za-z0-9._-]+', '_', 'g'), 100);
+  v_path text;
+begin
+  begin
+    v_bytes := decode(p_base64, 'base64');
+  exception when others then
+    raise exception 'a file comes as base64' using errcode = '22023';
+  end;
+  if v_bytes is null or octet_length(v_bytes) not between 1 and 20971520 then raise exception 'a file is 1 byte to 20 MB' using errcode = '22023'; end if;
+  if v_name !~ '^[A-Za-z0-9]' or v_name ~ '\.\.' then v_name := 'file'; end if;
+  v_hash := encode(sha256(v_bytes), 'hex');
+  v_path := 'lan/' || left(v_hash, 16) || '/' || v_name;
+  insert into ops.issue_files (path, result, content_type, size, sha256, bytes)
+  values (v_path, 'kept', nullif(left(btrim(p_type), 200), ''), octet_length(v_bytes), v_hash, v_bytes)
+  on conflict (path) do nothing;
+  return v_path;
+end $$;
+
 -- 3. Reading.
 
 -- One issue whole: its row, text, comments, links and relations. Null when there is no such issue.
@@ -234,19 +260,28 @@ language sql stable security definer set search_path = '' as $$
   from ops.issues i where i.number = ops.issue_number(p_issue)
 $$;
 
--- Issues by {issues: ['LAN-1', ...], states: [...], open: true, label, title (any case), since, full, limit (at most
--- 2000)}, the newest change first. `full` adds each issue's text.
+-- Issues by {issues: ['LAN-1', ...], states: [...], open: true, openOrSince (open, or changed since then), label,
+-- title (any case), titleStarts, since, limit (at most 2000)}, the newest change first. `full` adds each issue's
+-- text, `comments` its comments (oldest first) and `links` the addresses of its links.
 create or replace function public.ops_issue_list(p jsonb) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(r order by (r->>'updatedAt')::timestamptz desc, (r->>'number')::int desc), '[]') from (
-    select ops.issue_row(i) || case when coalesce((p->>'full')::boolean, false) then jsonb_build_object('description', i.description) else '{}' end as r
+    select ops.issue_row(i)
+      || case when coalesce((p->>'full')::boolean, false) then jsonb_build_object('description', i.description) else '{}' end
+      || case when coalesce((p->>'comments')::boolean, false) then jsonb_build_object('comments', coalesce((
+           select jsonb_agg(jsonb_build_object('author', c.author, 'body', c.body, 'at', c.created_at) order by c.created_at, c.id)
+           from ops.issue_comments c where c.issue = i.number and c.archived_at is null), '[]')) else '{}' end
+      || case when coalesce((p->>'links')::boolean, false) then jsonb_build_object('links', coalesce((
+           select jsonb_agg(l.url order by l.created_at, l.id) from ops.issue_links l where l.issue = i.number), '[]')) else '{}' end as r
     from ops.issues i
     where not i.trashed
       and (not (p ? 'issues') or i.number = any (array(select ops.issue_number(x) from jsonb_array_elements_text(p->'issues') x)))
       and (not (p ? 'states') or i.state = any (array(select jsonb_array_elements_text(p->'states'))))
       and (not coalesce((p->>'open')::boolean, false) or not ops.issue_closed(i.state, i.state_type))
+      and (p->>'openOrSince' is null or not ops.issue_closed(i.state, i.state_type) or i.updated_at >= (p->>'openOrSince')::timestamptz)
       and (p->>'label' is null or p->>'label' = any (i.labels))
       and (p->>'title' is null or lower(i.title) = lower(btrim(p->>'title')))
+      and (p->>'titleStarts' is null or left(i.title, length(p->>'titleStarts')) = p->>'titleStarts')
       and (p->>'since' is null or i.updated_at >= (p->>'since')::timestamptz)
     order by i.updated_at desc, i.number desc
     limit least(greatest(coalesce((p->>'limit')::int, 500), 1), 2000)
@@ -258,6 +293,7 @@ revoke all on function public.ops_issue_update(text, jsonb, text) from public, a
 revoke all on function public.ops_issue_comment_add(text, text, text) from public, anon, authenticated;
 revoke all on function public.ops_issue_link_add(text, text, text, text) from public, anon, authenticated;
 revoke all on function public.ops_issue_relate(text, text, text) from public, anon, authenticated;
+revoke all on function public.ops_issue_file_add(text, text, text) from public, anon, authenticated;
 revoke all on function public.ops_issue_get(text) from public, anon, authenticated;
 revoke all on function public.ops_issue_list(jsonb) from public, anon, authenticated;
 grant execute on function public.ops_issue_new(jsonb) to service_role;
@@ -265,6 +301,7 @@ grant execute on function public.ops_issue_update(text, jsonb, text) to service_
 grant execute on function public.ops_issue_comment_add(text, text, text) to service_role;
 grant execute on function public.ops_issue_link_add(text, text, text, text) to service_role;
 grant execute on function public.ops_issue_relate(text, text, text) to service_role;
+grant execute on function public.ops_issue_file_add(text, text, text) to service_role;
 grant execute on function public.ops_issue_get(text) to service_role;
 grant execute on function public.ops_issue_list(jsonb) to service_role;
 

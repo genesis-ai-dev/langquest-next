@@ -15,6 +15,7 @@ import type { GithubRun, OidcRule } from './githubOidc';
  *     comment  { issue, body }
  *     link     { issue, url, title? }
  *     relate   { from, to, type }
+ *     file     { name, type, base64 }                      a picture for an issue's text, at most 6 MB → its path (issue-file:<path>)
  *   Each write may name who did it (`as`), or it is the workflow's.
  *
  * Only a run of one of ISSUE_WORKFLOWS from main gets in, with the OpenID Connect token GitHub gives the job
@@ -35,8 +36,8 @@ export const ISSUE_WORKFLOWS: Record<string, string> = {
 
 const ruleFor = (file: string): OidcRule => ({ audience: ISSUES_AUDIENCE, workflowRef: `${REPOSITORY}/.github/workflows/${file}@refs/heads/main` });
 
-/** 200 KB of comment and some room. */
-const MAX_BYTES = 256 * 1024;
+/** A picture of 6 MB as base64, and some room. */
+const MAX_BYTES = 8.5 * 1024 * 1024;
 
 export interface IssuesDeps {
   verify(token: string, rule: OidcRule): Promise<GithubRun | null>;
@@ -58,7 +59,7 @@ export function claimedWorkflow(token: string): string | null {
   }
 }
 
-/** A refusal the doors make on purpose (SQLSTATE 22023): its words go back to the job. */
+/** A refusal the doors make on purpose (SQLSTATE 22023), or data they cannot read: its words go back to the job. */
 export class IssuesRefused extends Error {}
 
 const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() && v.length <= max ? v : null);
@@ -91,10 +92,14 @@ export function opCall(body: unknown, by: string): { name: string; args: Record<
       const url = typeof b['url'] === 'string' && /^https:\/\/\S+$/.test(b['url']) && b['url'].length <= 4000 ? b['url'] : null;
       return issue && url ? { name: 'ops_issue_link_add', args: { p_issue: issue, p_url: url, p_title: text(b['title'], 2000), p_author: as } } : { refuse: 'link: issue and an https url' };
     }
+    case 'file': {
+      const base64 = typeof b['base64'] === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(b['base64']) ? b['base64'] : null;
+      return base64 ? { name: 'ops_issue_file_add', args: { p_name: text(b['name'], 200) ?? 'file', p_type: text(b['type'], 200), p_base64: base64 } } : { refuse: 'file: name, type and base64' };
+    }
     case 'relate':
       return { name: 'ops_issue_relate', args: { p_from: issueOf(b['from']) ?? b['from'], p_to: issueOf(b['to']) ?? b['to'], p_type: b['type'] } };
     default:
-      return { refuse: 'op: get, list, new, update, comment, link or relate' };
+      return { refuse: 'op: get, list, new, update, comment, link, relate or file' };
   }
 }
 
@@ -105,9 +110,10 @@ export async function handleIssues(request: Request, deps: IssuesDeps): Promise<
   const run = token && file && ISSUE_WORKFLOWS[file] ? await deps.verify(token, ruleFor(file)).catch(() => null) : null;
   if (!run || !file) return json(401, { error: `Only ${Object.keys(ISSUE_WORKFLOWS).join(', ')} run from main get in, with a GitHub OIDC token for ${ISSUES_AUDIENCE}.` });
   const length = Number(request.headers.get('content-length') ?? NaN);
-  if (Number.isFinite(length) && length > MAX_BYTES) return json(413, { error: `A call is at most ${MAX_BYTES / 1024} KB.` });
+  const tooBig = () => json(413, { error: `A call is at most ${Math.round(MAX_BYTES / 1024 / 1024)} MB.` });
+  if (Number.isFinite(length) && length > MAX_BYTES) return tooBig();
   const raw = await request.text();
-  if (raw.length > MAX_BYTES) return json(413, { error: `A call is at most ${MAX_BYTES / 1024} KB.` });
+  if (raw.length > MAX_BYTES) return tooBig();
   let body: unknown;
   try {
     body = JSON.parse(raw);
@@ -124,14 +130,15 @@ export async function handleIssues(request: Request, deps: IssuesDeps): Promise<
   }
 }
 
-/** The door's database calls with the service role (index.ts). A refusal of the doors' own goes back as 400. */
+/** The door's database calls with the service role (index.ts). A refusal of the doors' own, or data they cannot read, goes back as 400. */
 export function issuesDeps(env: Env, verify: IssuesDeps['verify']): IssuesDeps {
   return {
     verify,
     rpc: async (name, args) => {
       const { data, error } = await serviceClient(env).rpc(name, args);
       if (error) {
-        if (error.code === '22023') throw new IssuesRefused(error.message);
+        // The doors' own refusals (22023), and what the database could not read as a number or a time (class 22).
+        if (error.code?.startsWith('22')) throw new IssuesRefused(error.message);
         throw new Error(`${name}: ${error.message}`);
       }
       return data;

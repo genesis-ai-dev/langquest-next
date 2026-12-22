@@ -44,7 +44,7 @@ export function issuesDoor({ workflow = 'its workflow', as = null, fetchImpl = f
   return {
     /** One issue whole (text, comments, links, relations), or null. */
     get: (issue) => call('get', { issue }),
-    /** Issues by { issues, states, open, label, title, since, full, limit }, the newest change first. */
+    /** Issues by { issues, states, open, openOrSince, label, title, titleStarts, since, full, comments, links, limit }, the newest change first. */
     list: (filter = {}) => call('list', { filter }),
     /** A new issue: { title, description, state, priority, assignee, labels, parent }. Answers { issue, number }. */
     create: (issue) => call('new', { issue }),
@@ -52,6 +52,8 @@ export function issuesDoor({ workflow = 'its workflow', as = null, fetchImpl = f
     update: (issue, change) => call('update', { issue, change }),
     comment: (issue, body) => call('comment', { issue, body }),
     link: (issue, url, title) => call('link', { issue, url, ...(title ? { title } : {}) }),
-    relate: (from, to, type) => call('relate', { from, to, type })
+    relate: (from, to, type) => call('relate', { from, to, type }),
+    /** Keeps a picture (bytes, at most 6 MB) for an issue's text, and answers the address to write in it: issue-file:<path>. */
+    file: async (name, type, bytes) => `issue-file:${await call('file', { name, type, base64: Buffer.from(bytes).toString('base64') })}`
   };
 }

@@ -10,11 +10,17 @@ export interface DoorIssue {
   issue: string; number: number; title: string; state: string; stateType: string; closed: boolean; priority: number;
   assignee: string | null; creator: string | null; labels: string[]; parent: string | null; createdAt: string; updatedAt: string;
   startedAt: string | null; closedAt: string | null; description?: string;
-  comments?: { id: string; author: string | null; body: string; at: string; parent: string | null }[];
-  links?: { url: string; title: string | null; source: string | null; at: string }[];
+  /** From get: each comment whole; from list with `comments`: author, body and time. */
+  comments?: { id?: string; author: string | null; body: string; at: string; parent?: string | null }[];
+  /** From get: each link; from list with `links`: the addresses. */
+  links?: ({ url: string; title: string | null; source: string | null; at: string } | string)[];
   relations?: { from: string; to: string; type: string }[];
 }
-export interface IssueFilter { issues?: string[]; states?: string[]; open?: boolean; label?: string; title?: string; since?: string; full?: boolean; limit?: number }
+export interface IssueFilter {
+  issues?: string[]; states?: string[]; open?: boolean; openOrSince?: string; label?: string; title?: string; titleStarts?: string; since?: string;
+  /** Adds the text; the comments, oldest first; the links' addresses. */
+  full?: boolean; comments?: boolean; links?: boolean; limit?: number;
+}
 export interface IssueFields { title: string; description?: string; state?: string; priority?: number; assignee?: string | null; labels?: string[]; parent?: string | null }
 export interface IssueChange { state?: string; title?: string; description?: string; priority?: number; assignee?: string | null; labelsAdd?: string[]; labelsRemove?: string[]; parent?: string | null }
 export declare function issuesDoor(opts?: { workflow?: string; as?: string | null; fetchImpl?: typeof fetch; env?: Record<string, string | undefined>; token?: string | null }): {
@@ -25,4 +31,5 @@ export declare function issuesDoor(opts?: { workflow?: string; as?: string | nul
   comment(issue: string, body: string): Promise<string | null>;
   link(issue: string, url: string, title?: string): Promise<string | null>;
   relate(from: string, to: string, type: 'blocks' | 'duplicate' | 'related' | 'similar'): Promise<string>;
+  file(name: string, type: string, bytes: Uint8Array): Promise<string>;
 };
