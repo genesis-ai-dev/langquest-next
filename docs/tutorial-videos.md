@@ -477,8 +477,12 @@ fault is no longer there, `waits` with what a person must choose, which its
 card shows. `check` lists each one left out
 (`docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md`).
 A problem that is gone ends, and the Worker closes its issue with a comment
-that says why (`closeGone` in `apps/web/worker/fileSuggestion.ts`); `send`
-passes on only the ones a newer film or a merged change bears out. `check` holds the look against what the
+that says why (`closeGone` in `apps/web/worker/fileSuggestion.ts`); it
+ends only when it is proven (`scripts/tutorial-review-gone.mjs`): a named
+change on main after the problem with a film newer than that change, or a
+film that stopped and now gets to its end; and a second Claude, with no
+tools, reads the fault beside that change and agrees. That a newer film
+passed the frame check is no proof. `check` holds the look against what the
 Worker takes and what is open; when the Worker would refuse it, or lose part
 of it, Claude is asked once to mend it from the list of problems. `send`
 hands the look to the Worker, which checks it (`parseReview` in

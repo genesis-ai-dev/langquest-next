@@ -138,13 +138,13 @@ async function statusOnMain(language) {
   return null;
 }
 
-/** One question to Claude Code with no tools, in an empty folder; its answer as SCHEMA, or null. */
-async function askClaude(prompt) {
+/** One question to Claude Code with no tools, in an empty folder; its answer in the shape of `schema`, or null. */
+export async function askClaude(prompt, { system, schema, task }) {
   const { CLAUDE_CODE } = await import('./claude-plan.mjs');
   const { annotation, messagesOf, recordOf } = await import('./claude-usage.mjs');
   const cwd = mkdtempSync(join(tmpdir(), 'test-film-'));
   const args = ['-y', CLAUDE_CODE, '-p', '--model', 'sonnet', '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--setting-sources', '',
-    '--system-prompt', 'You compare what a check found in a test film with the fault a change is meant to mend.', '--json-schema', JSON.stringify(SCHEMA)];
+    '--system-prompt', system, '--json-schema', JSON.stringify(schema)];
   // Only what npx and Claude Code need: this step holds GitHub's tokens too.
   const env = Object.fromEntries(['PATH', 'HOME', 'LANG', 'TMPDIR', 'CLAUDE_CODE_OAUTH_TOKEN'].flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])));
   const out = await new Promise((done) => {
@@ -159,7 +159,7 @@ async function askClaude(prompt) {
   });
   rmSync(cwd, { recursive: true, force: true });
   const messages = messagesOf(out);
-  const used = recordOf({ agent: 'tutorial review', task: 'Claude reads the test film', messages });
+  const used = recordOf({ agent: 'tutorial review', task, messages });
   if (used?.tokens != null) console.log(annotation(used));
   const result = [...messages].reverse().find((m) => m?.type === 'result');
   return result && !result.is_error && isObj(result.structured_output) ? result.structured_output : null;
@@ -185,7 +185,8 @@ export async function readTestFilm(suggestion, pr, run) {
     const files = await github('GET', `/pulls/${pr}/files?per_page=100`);
     if (files.status !== 200) return null;
     const patch = files.json.map((f) => `--- ${f.filename}\n${f.patch ?? ''}`).join('\n');
-    return judged(found.ask, await askClaude(testPrompt(suggestion, found.ask, before, patch)));
+    return judged(found.ask, await askClaude(testPrompt(suggestion, found.ask, before, patch),
+      { system: 'You compare what a check found in a test film with the fault a change is meant to mend.', schema: SCHEMA, task: 'Claude reads the test film' }));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

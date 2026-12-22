@@ -1,6 +1,10 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { answerProblems, clearKind, fixRefusal, fixScope, goneRefusal, makes, openPull, openPullOf, testVerdict } from './tutorial-review.mjs';
+import { answerProblems, clearKind, fixRefusal, fixScope, makes, openPull, openPullOf, testVerdict } from './tutorial-review.mjs';
 import { alreadyPassed, filmState, judged, passedNote, testFindings, testPrompt } from './tutorial-review-test.mjs';
+import { gonePrompt, goneRefusal, provenGone } from './tutorial-review-gone.mjs';
 import { clearKind as serverClearKind, parseReview } from '../server/tutorialFeedback';
 
 /**
@@ -55,20 +59,51 @@ describe('a problem that is gone', () => {
   const merged = () => '2026-12-21T09:00:00Z';
   const entry = { suggestion: id(1) };
 
-  it('is borne out by a film newer than the problem, or one held for another fault', () => {
+  it('needs a film that got to its end and is newer than the problem, when no change is named', () => {
     expect(goneRefusal(entry, suggestion(1), status('filmed', '2026-12-22T20:30:00Z'), merged)).toBeNull();
     expect(goneRefusal(entry, suggestion(1), status('held'), merged)).toBeNull();
-    expect(goneRefusal(entry, suggestion(1), status('same'), merged)).toContain('no film in fr newer');
-    expect(goneRefusal(entry, suggestion(1), status('failed'), merged)).toContain('did not get to the end');
-    expect(goneRefusal(entry, suggestion(1), null, merged)).toContain('did not get to the end');
+    for (const s of [status('same'), status('failed', '2026-12-22T20:30:00Z'), null]) expect(goneRefusal(entry, suggestion(1), s, merged)).toContain('no "sha" names the change');
   });
 
-  it('or by a change on main after it, with a try of the video since', () => {
+  it('needs a change on main after the problem, and a film made after that change; the app\'s words need no film', () => {
     const named = { ...entry, sha };
-    expect(goneRefusal(named, suggestion(1), status('same'), merged)).toBeNull();
-    expect(goneRefusal(named, suggestion(1), status('same'), () => null)).toContain('no commit on main');
-    expect(goneRefusal(named, suggestion(1), status('same'), () => '2026-12-19T00:00:00Z')).toContain('no commit on main');
-    expect(goneRefusal(named, suggestion(1), status('same', undefined, '2026-12-21T08:00:00Z'), merged)).toContain('was not tried');
+    const after = status('same', '2026-12-21T10:00:00Z');
+    expect(goneRefusal(named, suggestion(1), after, merged)).toBeNull();
+    expect(goneRefusal(named, suggestion(1), after, () => null)).toContain('no commit on main');
+    expect(goneRefusal(named, suggestion(1), after, () => '2026-12-19T00:00:00Z')).toContain('no commit on main');
+    // Tried since and found the same: the film is older than the change, so nobody saw the change work.
+    expect(goneRefusal(named, suggestion(1), status('same'), merged)).toContain('nobody saw the change work');
+    expect(goneRefusal(named, suggestion(1, { kind: 'code' }), null, merged)).toBeNull();
+  });
+
+  it('ends only when a second Claude agrees, who reads the fault beside the change', async () => {
+    const films = mkdtempSync(join(tmpdir(), 'films-'));
+    writeFileSync(join(films, 'status-fr.json'), JSON.stringify({ at: '2026-12-22T20:00:00Z', videos: [{ tutorial: 'record-a-passage', tonight: 'filmed', film: { filmedAt: '2026-12-22T19:00:00Z' } }] }));
+    const asked: string[] = [];
+    const git = (...args: string[]) => (args.includes('-s') ? merged() : 'The step lights the whole card\n+ part: card');
+    const answer = (faults: object[] | null) => provenGone([{ suggestion: id(1), sha, why: 'Mended.' }, { suggestion: id(2), why: 'It passed the check.' }, { suggestion: id(9), why: 'x' }],
+      [suggestion(1), suggestion(2, { title: 'Only the button is lit' })], films, { git, isAncestor: () => true, ask: async (prompt: string) => { asked.push(prompt); return faults && { faults }; } });
+
+    const done = await answer([{ n: 1, gone: true, why: 'It does.' }, { n: 2, gone: false, why: 'A lit part, not a stop.' }]);
+    expect(done.gone.map((g) => g.suggestion)).toEqual([id(1)]);
+    expect(done.problems).toEqual([expect.stringContaining('does not agree that the fault is gone: A lit part, not a stop.')]);
+    expect(asked).toHaveLength(1);
+    for (const part of ['+ part: card', 'Only the button is lit', 'It passed the check.']) expect(asked[0]).toContain(part);
+
+    // No answer, or one that leaves a fault out: not gone, and nothing for Claude to mend.
+    expect(await answer(null)).toMatchObject({ gone: [], problems: [], unsaid: [expect.any(String), expect.any(String)] });
+    expect((await answer([{ n: 1, gone: 'yes', why: 'x' }])).gone).toEqual([]);
+  });
+
+  it('says to the second Claude that a passed check is no proof', () => {
+    expect(gonePrompt([])).toContain('proves nothing');
+  });
+
+  it('is never a cause for a person to find', () => {
+    const wait = (why: string, o = {}) => answerProblems({ waits: [{ suggestion: id(1), why }] }, { suggestions: [suggestion(1, o)] });
+    expect(wait('A person must find why the video opens the wrong row.').join()).toContain('That is your work');
+    expect(wait('Show the whole list, or only the first check?')).toEqual([]);
+    expect(wait('A person must find why the app shows a plain letter.', { kind: 'code' })).toEqual([]);
   });
 });
 

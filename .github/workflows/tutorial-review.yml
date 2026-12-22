@@ -98,7 +98,7 @@ jobs:
         if: env.HAS_CLAUDE_TOKEN == 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/look/scripts" "$RUNNER_TEMP/look/server"
-          cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/look/scripts/" && cp server/tutorialFeedback.ts "$RUNNER_TEMP/look/server/"
+          cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/tutorial-review-gone.mjs scripts/tutorial-review-test.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs scripts/claude-plan.mjs scripts/claude-usage.mjs "$RUNNER_TEMP/look/scripts/" && cp server/tutorialFeedback.ts "$RUNNER_TEMP/look/server/"
           cp -a .git "$RUNNER_TEMP/base.git"
       - name: What is open, and what main changed
         if: env.HAS_CLAUDE_TOKEN == 'true'
@@ -169,6 +169,8 @@ jobs:
           # git reads the commit from the copy: Claude could write in .git.
           GIT_DIR: ${{ runner.temp }}/base.git
           PICTURES_KNOWN: ${{ runner.temp }}/look/pictures.sha256
+          # A second Claude, with no tools, says of each problem called gone whether it is (tutorial-review-gone.mjs).
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: node "$RUNNER_TEMP/look/scripts/tutorial-review.mjs" check .tutorial-review
       # Once: the problems are in a file Claude reads, never in this prompt.
       - name: Claude mends the look
@@ -195,6 +197,7 @@ jobs:
         env:
           GIT_DIR: ${{ runner.temp }}/base.git
           PICTURES_KNOWN: ${{ runner.temp }}/look/pictures.sha256
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: node "$RUNNER_TEMP/look/scripts/tutorial-review.mjs" send .tutorial-review
       # What Claude wrote and what was wrong with it, when the look was not
       # taken: comments are public on YouTube, and a look names no author.
@@ -504,6 +507,7 @@ jobs:
           cp "$RUNNER_TEMP/fix/fix.patch" .tutorial-vet/fix.patch
       # The note of Claude's tokens is read by a copy made before Claude ran (scripts/claude-usage.mjs).
       - name: The script that notes Claude's tokens
+        if: steps.patch.outputs.yes == 'true'
         run: mkdir -p "$RUNNER_TEMP/usage" && cp scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/usage/"
       - name: A second Claude reads the change
         id: claude4
