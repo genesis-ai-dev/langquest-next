@@ -23,13 +23,26 @@ export const world = {
   /** How often a file's name was asked: one question each to the folder's app, on Android. */
   names: 0,
   /** What writing a file throws, as a full card does. */
-  writeFails: null as string | null
+  writeFails: null as string | null,
+  /** The files forced onto the card (modules/backup-native), by name, in order; and what forcing one throws. */
+  forced: [] as string[],
+  forceFails: null as string | null
+};
+
+/** The build's own backup module, on a phone that has it. */
+export const backupNative = {
+  force: async (uri: string) => {
+    if (world.forceFails) throw new Error(world.forceFails);
+    world.forced.push(uri.split('/').pop()!);
+    return true;
+  }
 };
 
 export class FakeFile {
   constructor(private readonly called: string, private readonly gone: () => void, public bytes = new Uint8Array(0)) {}
   get name() { world.names += 1; return this.called; }
   get size() { return this.bytes.length; }
+  get uri() { return `content://card/${this.called}`; }
   exists = true;
   create() { this.exists = true; }
   delete() { this.exists = false; this.gone(); }

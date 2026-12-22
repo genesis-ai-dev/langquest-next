@@ -25,6 +25,7 @@ vi.mock('../src/backup/backupCryptoModel', async () => {
 });
 vi.mock('expo-crypto', () => ({ AESEncryptionKey: { generate: async () => undefined } }));
 vi.mock('expo-file-system', async () => (await import('./backupPhoneFakes')).fileSystem);
+vi.mock('../modules/backup-native', async () => ({ backupNative: (await import('./backupPhoneFakes')).backupNative }));
 
 const ME = 'ana';
 const CARD = 'content://com.android.externalstorage.documents/tree/6BFE-131A%3ABackups';
@@ -56,7 +57,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   world.disk.clear();
-  world.writeFails = null;
+  Object.assign(world, { writeFails: null, forceFails: null, forced: [] });
   platform.OS = 'android';
   world.phone = await newPhone(ME);
 });
@@ -315,6 +316,33 @@ describe('stopping, and a card in trouble', () => {
     dir.exists = true;
     expect(await backup.updateFolder(askOf({ password: '' }))).toMatchObject({ outcome: 'ok', changes: 2 });
     expect((await backup.readRecords(ME)).folder?.folderGone).toBeUndefined();
+  });
+});
+
+describe('a file forced onto the card', () => {
+  it('is every file, as each is closed: no index before the pieces it names', async () => {
+    // Why: a closed file can still be only in the phone's memory, so a card pulled out at "Saved" lacked it.
+    const dir = folderAt(CARD);
+    await backup.keepFolder(askOf(), dir);
+    expect([...world.forced].sort()).toEqual([...dir.files.keys()].sort());
+    expect(world.forced.at(-1)).toBe('index-1.bin');
+    world.forced = [];
+    const saved = await backup.saveBackup(askOf(), folderAt(STICK));
+    expect('names' in saved && saved.names).toEqual(world.forced);
+  });
+
+  it('is not "saved" when the card fails it, and the next update writes it again', async () => {
+    const dir = folderAt(CARD);
+    await backup.keepFolder(askOf(), dir);
+    const before = [...dir.files.keys()].sort();
+    await world.phone.store.put({ event: unsentUnit(ME), status: 'pending' });
+    world.forceFails = 'fsync: EIO';
+    expect(await backup.updateFolder(askOf({ password: '' }))).toEqual({ outcome: 'gone' });
+    // The one that failed is not left to be taken for whole by its size.
+    expect([...dir.files.keys()].sort()).toEqual(before);
+    expect(await backup.saveBackup(askOf(), folderAt(STICK))).toEqual({ outcome: 'failed' });
+    world.forceFails = null;
+    expect(await backup.updateFolder(askOf({ password: '' }))).toMatchObject({ outcome: 'ok', changes: 2 });
   });
 });
 
