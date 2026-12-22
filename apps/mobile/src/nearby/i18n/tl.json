@@ -108,6 +108,7 @@
       "offOnline": "Naka-off. Nagbabahagi lang ito habang walang internet ang teleponong ito.",
       "permission": "Naka-on, pero hindi pa ito makapagbahagi. Magbigay ng pahintulot ngayon.",
       "settings": "Naka-on, pero hindi pa ito makapagbahagi. Payagan ito sa settings ng telepono ngayon.",
+      "localNet": "Naka-on, pero hindi makakalipat ang mga rekording. Payagan ang Local Network sa settings ng iPhone.",
       "online": "Naka-on. Nagbabahagi lang ito habang walang internet ang teleponong ito.",
       "radios": "Naka-on, pero may kailangang i-on.",
       "looking": "Naka-on. Naghahanap ng mga kasamahang malapit.",
@@ -122,7 +123,7 @@
       "recordings": "Mga rekording na ibabahagi kay {{name}}: {{n}}",
       "recordingsHere": "Kailangan ng mga ito ng mas mabilis na koneksiyon. I-tap ang Ibahagi ang mga rekording habang malapit sa iyo si {{name}}.",
       "recordingsThere": "Kailangan ng mga ito ng mas mabilis na koneksiyon. Sabihan si {{name}} na i-tap ang Ibahagi ang mga rekording sa telepono niya.",
-      "recordingsWifi": "Kailangan ng mga ito ng mas mabilis na koneksiyon. Tiyaking naka-on ang Wi-Fi sa dalawang telepono, kahit walang network na makokonektahan, saka i-tap ang Ibahagi ang mga rekording sa dalawa.",
+      "recordingsWifi": "Kailangan ng mga ito ng mas mabilis na koneksiyon. Tiyaking naka-on ang Wi-Fi sa dalawang telepono, kahit walang network na makokonektahan, saka i-tap ang Ibahagi ang mga rekording sa isa sa mga ito.",
       "recordingsSettings": "Kailangan ng mga ito ng mas mabilis na koneksiyon, na nangangailangan ng Local Network. Payagan ito para sa LangQuest sa settings ng iPhone.",
       "shareRecordings": "Ibahagi ang mga rekording",
       "shareRecordingsHelp": "Nagbabahagi nang buong bilis sa kasamahang ito hanggang maging napapanahon kayo: nananatiling bukas ang screen at dumadaan ang mga rekording sa magkabilang direksiyon. Kusa itong humihinto.",
@@ -133,6 +134,12 @@
       "allLine": "I-tap habang magkakasama kayo, para kusa itong magpatuloy nang dalawang linggo pa.",
       "keepAll": "Ituloy ang pagbabahagi sa lahat ng narito",
       "keepAllHelp": "Nagbabahagi ngayon nang buong bilis sa bawat kasamahang narito, para kusang magpatuloy ang Ibahagi sa malapit sa pagbabahagi sa kanila nang dalawang linggo pa."
+    },
+    "setUp": {
+      "localNet": "Payagan ang Local Network para makapagbahagi ng mga rekording",
+      "localNetLine": "Naka-off ito para sa LangQuest, kaya mga pagbabago lang ang ibinabahagi ng teleponong ito sa telepono ng mga kasamahan, hindi mga rekording. Payagan ito sa settings ng iPhone.",
+      "wifi": "Tiyaking naka-on ang Wi-Fi",
+      "wifiLine": "Kailangan ng mga rekording na naka-on ang Wi-Fi, kahit walang network na makokonektahan. Hindi malaman ng iPhone na ito kung naka-on ito."
     },
     "share": {
       "title": "Nagbabahagi nang buong bilis kay {{name}}",
@@ -156,7 +163,7 @@
     "switchNeed": {
       "location": "Tinatawag ng Android na “lokasyon” ang paghahanap ng mga teleponong malapit. Hindi itinatala ng LangQuest kung nasaan ka. Ginagamit lang nito ito para mahanap ang telepono ng mga kasamahan habang bukas ang LangQuest.",
       "nearbyDevices": "Hihilingin ng Android na payagan ang LangQuest na maghanap at kumonekta sa mga device sa malapit. Ginagamit lang ito habang bukas ang LangQuest.",
-      "bluetooth": "Hihilingin ng iyong iPhone na payagan ang LangQuest na gumamit ng Bluetooth para hanapin ang telepono ng mga kasamahan. Ginagamit lang ito habang bukas ang LangQuest. Kapag nagkonekta ang mga telepono, maaari rin itong humingi ng pahintulot na maghanap ng mga device sa iyong local network at sumali sa Wi-Fi ng isang kasamahan. Payagan din ang mga iyon, para makalipat ang mga rekording."
+      "bluetooth": "Dalawang pahintulot ang hihingin ng iyong iPhone: gumamit ng Bluetooth, at maghanap ng mga device sa iyong local network. Payagan ang dalawa, para makalipat ang mga rekording. Ginagamit lang ito ng LangQuest habang bukas ito, para hanapin ang telepono ng mga kasamahan. Nagtatanong din ito sa bawat pagkakataon bago sumali sa Wi-Fi ng isang Android na telepono."
     },
     "save": {
       "teammate": "isang kasamahan",

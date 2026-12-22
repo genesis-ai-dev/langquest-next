@@ -29,7 +29,7 @@ import { endShareRun, startShareRun } from './shareRun';
 import { runShown, runUntil } from './shareRunModel';
 import { cardKeys, type NearbyCard } from './nearbyCardsModel';
 import { cardsLocalNet } from './nearbyCards';
-import { askLocalNetwork } from './nearbyAwdl.native';
+import { settleLocalNetwork } from './nearbyAwdl.native';
 import { nearbyOwner } from './nearbyOwner';
 import { askingForNearby, askNearbyPermissions, checkNearbyPermissions, openNearbySettings, phoneSystem } from './nearbyPermissions';
 import {
@@ -46,7 +46,7 @@ import { useRadioClaim } from './useRadioClaim';
 import { useRadiosRecheck } from './useRadiosRecheck.native';
 import { radiosReported } from './radiosNow';
 import { sharingTap } from './sharingRunNow';
-import { useNearbyCards, useShareRun, useSharingNoted, useSharingRun } from './useSharingRun';
+import { useLocalNet, useNearbyCards, useShareRun, useSharingNoted, useSharingRun } from './useSharingRun';
 
 /**
  * Share nearby on an Android phone or an iPhone (docs/nearby-sync-plan.md 5.8, 5.11, 5.12, 15.23, and section 7's
@@ -56,7 +56,8 @@ import { useNearbyCards, useShareRun, useSharingNoted, useSharingRun } from './u
  * docs/decisions/2026-12-08-share-nearby-is-one-switch.md), and the page shows what it sees (`useSharingRun`) and the
  * cards that wait on the person (`useNearbyCards`), sets the switch, starts a share at full speed from a card's button
  * (shareRun.ts) and sends Connect to the room (`sharingTap`), so opening the page changes nothing and leaving it cuts
- * nothing. Turning the switch on asks an iPhone's Local Network question once Bluetooth is allowed.
+ * nothing. An iPhone's Local Network question is asked here as soon as the switch is on and Bluetooth is allowed, and what
+ * it means for recordings is said here at once (`setUpNeedOf`), not once recordings wait (2026-12-22).
  *
  * A phone that wears a cover has no switch and no cards, and keeps the page's own room (decision 231): built for the
  * open language from the phone's identity pieces (nearbyRun.native.ts) and run only while `radiosMayRun` says so:
@@ -356,11 +357,21 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     return () => { void stop(); };
   }, [mayRun, start, stop]);
 
-  /** An iPhone's Local Network question, once Bluetooth is allowed and the switch is on (2026-12-08); nothing once answered, or on Android. */
-  const askLocalNet = useCallback(() => {
-    if (os !== 'ios' || worn) return;
-    askLocalNetwork().then((answer) => { if (answer) cardsLocalNet(answer); }).catch((e: unknown) => noteExpected('nearby: local network', e));
-  }, [os, worn]);
+  const granted = state === 'granted' || state === 'none';
+  // An iPhone's Local Network question, the one left once the switch is on and Bluetooth allowed (2026-12-08), however the
+  // two came about: the switch pressed, the phone's question answered, or Bluetooth allowed from its settings (2026-12-22).
+  // Once asked, a yes is taken as heard, and anything else is looked at again each time the page opens or comes back, from
+  // Control Center too, where Wi-Fi is turned on with the page still on screen (`inactive`).
+  const settlesLocalNet = os === 'ios' && !worn && switchOn === true && granted && whyNot === null && focused && onScreen;
+  useEffect(() => {
+    if (!settlesLocalNet) return;
+    const settle = () => {
+      settleLocalNetwork({ recheck: false }).then((a) => { if (a) cardsLocalNet(a); }).catch((e: unknown) => noteExpected('nearby: local network', e));
+    };
+    settle();
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') settle(); });
+    return () => sub.remove();
+  }, [settlesLocalNet]);
 
   const askPermissions = useCallback(async () => {
     if (step.t !== 'explain') return;
@@ -369,10 +380,7 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     setAnswers((before) => afterPrompt(before, got));
     // An iPhone says whether Bluetooth is on only once Bluetooth is allowed.
     radio?.facts().then(setFacts).catch((e: unknown) => noteExpected('nearby: capabilities', e));
-    if (Object.values(got).every((a) => a === 'granted')) askLocalNet();
-  }, [step, radio, askLocalNet]);
-
-  const granted = state === 'granted' || state === 'none';
+  }, [step, radio]);
 
   const actions = useMemo(() => ({
     press: () => dispatch({ t: 'press', worn }),
@@ -391,8 +399,6 @@ export function useNearby(ctx: Ctx): NearbyHandle {
       // Off ends a tapped share too: nothing runs with the switch off.
       if (!on) endShareRun();
       await pressOpenSwitch(on);
-      // On, with Bluetooth allowed already: Local Network now, the one question left (2026-12-08).
-      if (on && granted) askLocalNet();
     },
     share: (card: NearbyCard) => {
       if (worn) return;
@@ -404,7 +410,7 @@ export function useNearby(ctx: Ctx): NearbyHandle {
       startShareRun(card.t, cardKeys(card));
     },
     stopShare: () => endShareRun()
-  }), [worn, askPermissions, tapCoversAll, granted, askLocalNet, radio]);
+  }), [worn, askPermissions, tapCoversAll, radio]);
 
   const members = useMemo(() => [...languagePeople(org.state, languageId).keys()], [org.state, languageId]);
   const carry = useMemo(() => readyToCarryOf({
@@ -417,10 +423,11 @@ export function useNearby(ctx: Ctx): NearbyHandle {
 
   const iphone = os === 'ios';
   const cards = useNearbyCards(tapCoversAll);
+  const localNet = useLocalNet();
   const shareShown = useMemo(() => (runShown(share, { offline }) ? { keys: share.keys, until: runUntil(share) } : null), [share, offline]);
   const view = useMemo(
-    () => nearbyViewOf({ offered: offered === true, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, switchOn, sharing: shareShown, cards, offline, carry, copyNeed, copyHeld, last }),
-    [offered, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, switchOn, shareShown, cards, offline, carry, copyNeed, copyHeld, last]
+    () => nearbyViewOf({ offered: offered === true, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, switchOn, sharing: shareShown, cards, localNet, offline, carry, copyNeed, copyHeld, last }),
+    [offered, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, switchOn, shareShown, cards, localNet, offline, carry, copyNeed, copyHeld, last]
   );
   return useMemo(() => ({ view, actions }), [view, actions]);
 }

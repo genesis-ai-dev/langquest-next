@@ -41,8 +41,9 @@
 # RELEASE_APP_PRIVATE_KEY, as release-branches.yml), whose pull requests
 # start guardrails, and films the video from that branch as a test
 # (tutorials.yml with test: true, which puts nothing up). `queue` turns on
-# auto-merge once that test film passed, or closes the pull request when it
-# failed; a failed fix is tried again, up to 3 times (decisions.md 186,
+# auto-merge once the fault is gone in that test film and the change made no
+# new one, or closes the pull request when not (scripts/tutorial-review-test.mjs;
+# docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md); a failed fix is tried again, up to 3 times (decisions.md 186,
 # amended 2026-12-14). No person reads it; the merge queue merges it when
 # guardrails pass, and the merge films the video again (tutorials.yml). When Claude finds that the cause is in the app, not the
 # video, a change a person accepted goes to the agent team (user-issues.yml,
@@ -237,7 +238,8 @@ jobs:
   # what Claude wrote.
   queue:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Room for Claude to read a few test films' findings, 5 minutes each at most (tutorial-review-test.mjs).
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write

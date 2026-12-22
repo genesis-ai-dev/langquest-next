@@ -190,3 +190,7 @@ without an error. Its `inputText` waits at most 1 s for a keyboard and never
 reads the field back, and a tap is aimed from an earlier read of the screen
 (Maestro issue 3475). It happened once each in SYNC-016 and ACCT-037 on
 2026-12-16 (LAN-493, LAN-494).
+
+Amended (2026-12-22, Caleb Koster): the tutorial filming's jobs close their
+own issue when a night gets to its end, since no commit names it
+(docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md).

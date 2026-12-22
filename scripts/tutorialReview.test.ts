@@ -431,11 +431,11 @@ describe('tutorial-review.mjs', () => {
       expect(testLanguages(['e2e/tutorials/record-a-passage.ts', 'e2e/tutorials/lines/fr.json'])).toBe('');
       expect(testLanguages(['e2e/tutorials/lines/fr.json', 'apps/mobile/src/i18n/es.json'])).toBe('es,fr');
       expect(testLanguages(['apps/mobile/src/i18n/zh-Hans.json'])).toBe('zh-Hans');
-      const run = (o: object) => ({ status: 'completed', conclusion: 'success', created_at: '2026-12-14T19:00:00Z', html_url: 'https://github.com/x/actions/runs/1', ...o });
+      const run = (o: object) => ({ id: 1, status: 'completed', conclusion: 'success', created_at: '2026-12-14T19:00:00Z', html_url: 'https://github.com/x/actions/runs/1', ...o });
       expect(testVerdict([])).toBeNull();
       expect(testVerdict([run({ status: 'in_progress', conclusion: null })])).toBeNull();
-      expect(testVerdict([run({})])).toEqual({ passed: true, url: 'https://github.com/x/actions/runs/1' });
-      expect(testVerdict([run({ conclusion: 'failure' })])).toEqual({ passed: false, url: 'https://github.com/x/actions/runs/1', conclusion: 'failure' });
+      expect(testVerdict([run({})])).toEqual({ passed: true, run: 1, url: 'https://github.com/x/actions/runs/1' });
+      expect(testVerdict([run({ conclusion: 'failure' })])).toEqual({ passed: false, run: 1, url: 'https://github.com/x/actions/runs/1', conclusion: 'failure' });
       // The newest run counts: a film asked for again after one that failed to start.
       expect(testVerdict([run({ conclusion: 'cancelled', created_at: '2026-12-14T18:00:00Z' }), run({ created_at: '2026-12-14T19:30:00Z' })])?.passed).toBe(true);
       expect(TEST_WAIT_MINUTES).toBe(30);
@@ -522,7 +522,7 @@ describe('tutorial-review.mjs', () => {
       expect(body).toContain('typecheck passed; the videos\' tests **failed**');
       expect(body).toContain('from a suggestion a person accepted on the ops dashboard');
       expect(body).toContain('**The second check** (a Claude that read only this change, never what was asked): Only step 2 changes.');
-      expect(body).toContain('First the video is filmed from this branch, as a test that puts nothing on YouTube. When that film passes the frame check, this pull request merges itself once its checks pass');
+      expect(body).toContain('First the video is filmed from this branch, as a test that puts nothing on YouTube. When the fault is gone in that film and the change made no new one, this pull request merges itself once its checks pass');
       expect(fixPull({ ...suggestion, clear: true }, { summary: 's', noFix: '' }, { typecheck: 'passed', tests: 'passed' }, 'https://x', { ok: true, why: 'w' }).body)
         .toContain("from a clear fix Claude found in its nightly look and accepted itself, with no person's yes");
       expect(body).not.toContain('the G is cut off');

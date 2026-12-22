@@ -65,7 +65,8 @@ export function changeMoments(s: LineSuggestion, films: LineFilm[], prs: FixPr[]
     if (app.filmedAt) m.push({ at: app.filmedAt, st: 'filmed' });
     return m;
   }
-  if (!FIXABLE.has(s.kind)) return [...m, { at: s.decidedAt, st: 'linear' }];
+  // The app's words of one language that Claude found clear, and a problem that is gone, are Claude's too.
+  if (!FIXABLE.has(s.kind) && !s.clear && !s.fix) return [...m, { at: s.decidedAt, st: 'linear' }];
   m.push({ at: s.decidedAt, st: 'claude' });
   const fix = s.fix;
   if (!fix) return m;
