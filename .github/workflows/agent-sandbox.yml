@@ -86,7 +86,7 @@ jobs:
           bash scripts/ci-background.sh start stack bash -c 'npm ci --no-audit --no-fund && bash scripts/ci-docker-images.sh warm && bash scripts/ci-retry-pull.sh npm run db:start && docker pull -q busybox'
       - name: Claude Code, and the user, its copy, packages and browser
         run: |
-          npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.341
+          npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.354
           node "$RUNNER_TEMP/watch/agent-sandbox.mjs" setup "$GITHUB_WORKSPACE"
           sudo install -m 644 "$RUNNER_TEMP/watch/prod-read.mjs" "$RUNNER_TEMP/watch/card-words.mjs" /srv/agent/tools/
           sudo install -m 644 "$RUNNER_TEMP/watch/agent-web.mjs" /srv/agent/tools/web.mjs
