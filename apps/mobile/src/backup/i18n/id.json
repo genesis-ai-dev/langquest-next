@@ -7,6 +7,7 @@
     "saveFor": "Untuk ponsel yang hilang, dicuri, atau rusak. Simpan di kartu memori atau flashdisk, lalu jauhkan dari ponsel.",
     "saveHelp": "Pilih folder di kartu memori atau flashdisk, lalu ponsel menulis file cadangan di sana.",
     "where": "Setelah ini, ponsel bertanya di mana menyimpannya. Ketuk tiga garis di bagian atas, pilih kartu memori atau flashdisk, lalu buat folder baru di sana.",
+    "whereOpen": "Selanjutnya, ponsel membuka kartu atau flashdisk. Pilih folder di sana, atau buat yang baru.",
     "restore": "Pulihkan dari cadangan",
     "restoreHelp": "Mengembalikan pekerjaan dari cadangan yang Anda simpan, di ponsel ini atau ponsel baru. Tidak perlu internet.",
     "folderHand": "Jaga satu cadangan tetap terbaru",
@@ -18,6 +19,7 @@
       "goesSaved": "Jika ponsel hilang atau diambil, salinan ini ikut hilang. Cadangan terakhir yang Anda simpan sendiri: {{ago}}.",
       "goesNever": "Jika ponsel hilang atau diambil, salinan ini ikut hilang. Simpan juga cadangan, dan jauhkan dari ponsel.",
       "where": "Setelah ini, ponsel bertanya di mana menyimpannya. Ketuk tiga garis di bagian atas, pilih Kartu SD, lalu buat folder baru di sana.",
+      "again": "Pilih lagi folder itu, atau folder lain di kartu memori. Tidak perlu kata sandi.",
       "notCard": "Folder itu tidak ada di kartu memori. Ketuk tiga garis di bagian atas dan pilih Kartu SD. Jika tidak ada, gunakan Simpan cadangan."
     },
     "update": "Perbarui cadangan",
@@ -31,7 +33,10 @@
       "folder": "Di folder · diperbarui: {{ago}}",
       "folderGone": "Folder cadangan hilang atau penuh. Pasang lagi kartu atau flashdisk, atau kosongkan sebagian ruang.",
       "card": "Di kartu memori · diperbarui: {{ago}}",
-      "cardGone": "Kartu memori dilepas atau penuh",
+      "cardGone": "Salinan di kartu memori tidak bisa diperbarui",
+      "cardFolder": "Folder cadangan diganti namanya atau dihapus",
+      "cardOut": "Kartu memori cadangan tidak ada di ponsel",
+      "cardFull": "Kartu memori penuh",
       "nothing": "Server sudah punya semua pekerjaan Anda",
       "stopped": "Salinan cadangan berhenti diperbarui"
     },

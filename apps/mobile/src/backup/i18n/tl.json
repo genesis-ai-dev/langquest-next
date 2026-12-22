@@ -7,6 +7,7 @@
     "saveFor": "Para kung mawala, manakaw o masira ang telepono. I-save ito sa memory card o flash drive, saka itago iyon nang malayo sa telepono.",
     "saveHelp": "Pumili ng folder sa memory card o flash drive, at isusulat doon ng telepono ang backup file.",
     "where": "Susunod, itatanong ng telepono kung saan ito ilalagay. I-tap ang tatlong guhit sa itaas, piliin ang memory card o flash drive, saka gumawa roon ng bagong folder.",
+    "whereOpen": "Susunod, bubuksan ng telepono ang card o flash drive. Pumili ng folder doon, o gumawa ng bago.",
     "restore": "Ibalik mula sa backup",
     "restoreHelp": "Ibinabalik ang gawa sa backup na na-save mo, sa teleponong ito o sa bago. Hindi kailangan ng internet.",
     "folderHand": "Panatilihing napapanahon ang isang backup",
@@ -18,6 +19,7 @@
       "goesSaved": "Kung mawala o makuha ang telepono, kasama nitong mawawala ang kopyang ito. Huling backup na ikaw mismo ang nag-save: {{ago}}.",
       "goesNever": "Kung mawala o makuha ang telepono, kasama nitong mawawala ang kopyang ito. Mag-save din ng backup, at itago ito nang malayo sa telepono.",
       "where": "Susunod, itatanong ng telepono kung saan ito ilalagay. I-tap ang tatlong guhit sa itaas, piliin ang SD card, saka gumawa roon ng bagong folder.",
+      "again": "Piliin itong muli, o pumili ng ibang folder sa memory card. Hindi kailangan ng password.",
       "notCard": "Wala sa memory card ang folder na iyan. I-tap ang tatlong guhit sa itaas at piliin ang SD card. Kung wala ito roon, gamitin na lang ang Mag-save ng backup."
     },
     "update": "I-update ang backup",
@@ -31,7 +33,10 @@
       "folder": "Nasa folder · na-update: {{ago}}",
       "folderGone": "Wala o puno na ang folder ng backup. Ibalik ang card o flash drive, o magbakante ng espasyo.",
       "card": "Nasa memory card · na-update: {{ago}}",
-      "cardGone": "Natanggal o puno na ang memory card",
+      "cardGone": "Hindi na-update ang kopya sa memory card",
+      "cardFolder": "Pinalitan ang pangalan ng folder ng backup o inalis ito",
+      "cardOut": "Wala sa telepono ang memory card ng backup",
+      "cardFull": "Puno na ang memory card",
       "nothing": "Nasa server na ang lahat ng gawa mo",
       "stopped": "Huminto na sa pag-update ang kopya ng backup"
     },

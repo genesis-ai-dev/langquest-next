@@ -7,6 +7,7 @@
     "saveFor": "Yana taimakawa idan wayar ta ɓace, an sace ta ko ta lalace. Ku yi shi a katin ƙwaƙwalwa ko filashin USB, sannan ku ajiye katin ko filashin nesa da wayar.",
     "saveHelp": "Ku zaɓi foldar a katin ƙwaƙwalwa ko filashin USB, sai wayar ta rubuta fayil ɗin kwafin ajiya a ciki.",
     "where": "Bayan wannan, wayar za ta tambaya inda za a saka shi. Ku taɓa layuka uku da ke sama, ku zaɓi katin ƙwaƙwalwa ko filashin USB, sannan ku yi sabuwar foldar a ciki.",
+    "whereOpen": "Na gaba, wayar za ta buɗe katin ko filashin USB. Ku zaɓi folda a kansa, ko ku ƙirƙiri sabuwa.",
     "restore": "Dawo da aiki daga kwafin ajiya",
     "restoreHelp": "Yana dawo da aikin da ke cikin kwafin ajiyar da kuka yi, a wannan waya ko a sabuwa. Ba ya bukatar intanet.",
     "folderHand": "Ci gaba da sabunta kwafin ajiya ɗaya",
@@ -18,6 +19,7 @@
       "goesSaved": "Idan wayar ta ɓace ko an ƙwace ta, wannan kwafi zai tafi tare da ita. Kwafin ajiya na ƙarshe da kuka yi da kanku: {{ago}}.",
       "goesNever": "Idan wayar ta ɓace ko an ƙwace ta, wannan kwafi zai tafi tare da ita. Ku yi kwafin ajiya ma, ku ajiye shi nesa da wayar.",
       "where": "Bayan wannan, wayar za ta tambaya inda za a saka shi. Ku taɓa layuka uku da ke sama, ku zaɓi SD card, sannan ku yi sabuwar foldar a ciki.",
+      "again": "Ku sake zaɓar ta, ko ku zaɓi wata foldar a kan katin ƙwaƙwalwa. Ba a buƙatar kalmar sirri.",
       "notCard": "Waccan foldar ba ta kan katin ƙwaƙwalwa. Ku taɓa layuka uku da ke sama, ku zaɓi SD card. Idan ba ya nan, ku taɓa Yi kwafin ajiya maimakon haka."
     },
     "update": "Sabunta kwafin ajiya",
@@ -31,7 +33,10 @@
       "folder": "Yana cikin foldar · an sabunta: {{ago}}",
       "folderGone": "Foldar kwafin ajiya ba ta nan ko ta cika. Ku mayar da katin ko filashin USB, ko ku share wani abu don samun wuri.",
       "card": "Yana kan katin ƙwaƙwalwa · an sabunta: {{ago}}",
-      "cardGone": "An cire katin ƙwaƙwalwa ko ya cika",
+      "cardGone": "Ba a iya sabunta kwafin da ke kan katin ƙwaƙwalwa ba",
+      "cardFolder": "An sauya sunan foldar kwafin ajiya ko an cire ta",
+      "cardOut": "Katin ƙwaƙwalwa na kwafin ajiya ba ya cikin wayar",
+      "cardFull": "Katin ƙwaƙwalwa ya cika",
       "nothing": "Sabar tana da duk aikinku",
       "stopped": "Kwafin ajiya ya daina sabuntawa"
     },

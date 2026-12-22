@@ -7,6 +7,7 @@
     "saveFor": "For a phone that is lost, stolen or broken. Save it to a memory card or USB stick, then keep that away from the phone.",
     "saveHelp": "Choose a folder on a memory card or USB stick, and the phone writes a backup file there.",
     "where": "Next, the phone asks where to put it. Tap the three lines at the top, choose the memory card or USB stick, then make a new folder there.",
+    "whereOpen": "Next, the phone opens the card or stick. Choose a folder on it, or make a new one.",
     "restore": "Restore from a backup",
     "restoreHelp": "Bring back the work in a backup you saved, on this phone or a new one. It needs no internet.",
     "folderHand": "Keep one backup up to date",
@@ -18,6 +19,7 @@
       "goesSaved": "If the phone is lost or taken, this copy goes with it. Last backup you saved yourself: {{ago}}.",
       "goesNever": "If the phone is lost or taken, this copy goes with it. Save a backup too, and keep it away from the phone.",
       "where": "Next, the phone asks where to put it. Tap the three lines at the top, choose SD card, then make a new folder there.",
+      "again": "Choose it again, or another folder on the memory card. No password is asked.",
       "notCard": "That folder is not on a memory card. Tap the three lines at the top and choose SD card. If it is not there, use Save a backup instead."
     },
     "update": "Update the backup",
@@ -31,7 +33,10 @@
       "folder": "Kept in a folder · updated {{ago}}",
       "folderGone": "The backup folder is missing or full. Put the card or stick back, or free some space.",
       "card": "On the memory card · updated {{ago}}",
-      "cardGone": "The memory card is out or full",
+      "cardGone": "The copy on the memory card could not be updated",
+      "cardFolder": "The backup folder was renamed or removed",
+      "cardOut": "The backup's memory card is not in the phone",
+      "cardFull": "The memory card is full",
       "nothing": "The server has all your work",
       "stopped": "The backup copy has stopped updating"
     },
