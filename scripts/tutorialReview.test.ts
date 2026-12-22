@@ -21,7 +21,7 @@ describe('tutorial-review.mjs', () => {
     expect(yml).toContain('claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}');
     expect(yml).toContain('node scripts/tutorial-review.mjs fetch .tutorial-review');
     // After Claude, the script as checked out, from a copy made before Claude: Claude can write in the checkout.
-    const copy = yml.indexOf('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/look/scripts/"');
+    const copy = yml.indexOf('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/tutorial-review-gone.mjs scripts/tutorial-review-test.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs scripts/claude-plan.mjs scripts/claude-usage.mjs "$RUNNER_TEMP/look/scripts/"');
     expect(copy).toBeGreaterThan(0);
     expect(yml).toContain('cp server/tutorialFeedback.ts "$RUNNER_TEMP/look/server/"');
     expect(copy).toBeLessThan(yml.indexOf('anthropics/claude-code-action'));

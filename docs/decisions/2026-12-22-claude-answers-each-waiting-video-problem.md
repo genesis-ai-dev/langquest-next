@@ -66,3 +66,17 @@ issues by hand (the next ones would stay open too).
 Reverse if: a fix that merged this way leaves its fault in the new film, or
 an issue closes while its fault is still there, more than once a month; or a
 native speaker takes back words Claude changed.
+
+Amended (2026-12-22, Caleb Koster): a problem is gone only when it is proven.
+The first look, four hours after this decision, closed 22 issues; Claude then
+looked at the films and the words on main, and in 8 the fault was still
+there. Each had been called gone because the newest film "passed the frame
+check", which does not find the same faults each time (one of the 8 was held
+again for the same fault that afternoon). So `gone` now needs a change on
+main, named by its commit, made after the problem and seen in a newer film; or
+a film that stopped and now gets to its end. A second Claude, with no tools,
+reads the fault beside that change and must agree
+(`scripts/tutorial-review-gone.mjs`). In doubt the problem stays: an issue
+open too long costs a look, one closed too early leaves the fault in the
+video. The look may no longer make a problem wait so that a person finds its
+cause. Caleb had the 8 issues opened again ("Open the 8 issues again").

@@ -289,7 +289,8 @@ function axisSvg(part, at, r, mini) {
   return rowSvg(part, at, r, w, h, n, n, body, 'on a line of days left', mini ? 1 : 0);
 }
 
-/** One row's squares, wrapped; each has its name for a pointer (data-tip, pageHover.ts), and a mark for failed, waits and runs, so none rests on color alone. */
+/** One row's squares, wrapped; each has its name for a pointer (data-tip, pageHover.ts), and a mark for failed, waits and runs, so none
+ * rests on color alone. The videos have none: the word in each square's tip and label says it. */
 function listSvg(part, at, r, wrap, mini) {
   if (r.draw === 'track') return trackSvg(part, at, r, mini);
   if (r.draw === 'line') return lineSvg(part, at, r, mini);
@@ -305,7 +306,7 @@ function listSvg(part, at, r, wrap, mini) {
   cells.forEach((c, i) => {
     const x = (i % cols) * st, y = Math.floor(i / cols) * st;
     const tip = share ? (said[c] || c) + ': 1% of ' + num(r.items.length) : itemName(r.items[i]) + ' · ' + (said[c] || c);
-    body += '<rect class="q ' + c + '" data-i="' + i + '" x="' + x + '" y="' + y + '" width="' + size + '" height="' + size + '" rx="2" data-tip="' + esc(tip) + '"/>' + markAt(c, x + 5, y + 5, 1);
+    body += '<rect class="q ' + c + '" data-i="' + i + '" x="' + x + '" y="' + y + '" width="' + size + '" height="' + size + '" rx="2" data-tip="' + esc(tip) + '"/>' + (part === 'videos' ? '' : markAt(c, x + 5, y + 5, 1));
   });
   return rowSvg(part, at, r, w, h, n, cols, body, share ? 'one square for each 1%' : '');
 }
