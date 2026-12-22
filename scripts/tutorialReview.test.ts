@@ -33,9 +33,9 @@ describe('tutorial-review.mjs', () => {
     expect(yml.indexOf('id: mend')).toBeLessThan(yml.indexOf('name: Send the look'));
     // Claude reads, searches, writes its look and reads git; it has no network and no shell besides. Both times.
     // Making an accepted change, it may edit files too, and nothing more. Reading the change, it reads and writes its verdict.
-    const tools = '--allowedTools "Read,Glob,Grep,Write,Bash(git log:*),Bash(git show:*),Bash(git diff:*)"';
-    const making = '--allowedTools "Read,Glob,Grep,Edit,Write,Bash(git log:*),Bash(git show:*),Bash(git diff:*)"';
-    const vetting = '--allowedTools "Read,Glob,Grep,Write"';
+    const tools = '--model sonnet --effort high --allowedTools "Read,Glob,Grep,Write,Bash(git log:*),Bash(git show:*),Bash(git diff:*)"';
+    const making = '--model sonnet --effort high --allowedTools "Read,Glob,Grep,Edit,Write,Bash(git log:*),Bash(git show:*),Bash(git diff:*)"';
+    const vetting = '--model sonnet --effort high --allowedTools "Read,Glob,Grep,Write"';
     expect(yml.split('claude_args:').slice(1).map((a) => a.split('\n')[0]!.trim())).toEqual([tools, tools, making, vetting]);
     expect(yml.split('allowed_bots: github-merge-queue')).toHaveLength(5);
     // The look reads last night's films in each language, from the shared release and each language's own.
