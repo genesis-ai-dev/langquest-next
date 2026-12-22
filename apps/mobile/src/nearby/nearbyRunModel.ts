@@ -2,6 +2,7 @@ import type { NearbyCard } from './nearbyCardsModel';
 import type { FindKey } from './nearbyModel';
 import type { NearbyUnavailable, PermissionsState, PermissionStep, RadioOff } from './nearbyPermissionsModel';
 import type { LastSession } from './lastSessionModel';
+import type { LocalNetAnswer } from './localNetModel';
 import type { ReadyToCarry } from './readyToCarryModel';
 
 /**
@@ -277,10 +278,10 @@ interface RadioTunables {
 
 export const NEARBY_RADIO_TUNABLES: RadioTunables = { joinDirect: true };
 
-/** While LangQuest is open (`radiosFor`'s `quiet`): whether this iPhone's Local Network question was answered yes. */
+/** While LangQuest is open (`radiosFor`'s `quiet`): whether this iPhone may use Apple's direct Wi-Fi. */
 interface QuietRadios {
-  /** Local Network was allowed when the switch was turned on, or an Apple direct Wi-Fi link came up here before (`nearbyAwdl`). */
-  awdlAnswered: boolean;
+  /** Local Network was asked when the switch was turned on, and not refused (`directWifiMayRun`, 2026-12-22). */
+  directWifi: boolean;
 }
 
 /**
@@ -291,7 +292,7 @@ interface QuietRadios {
  * accord, whose server listens on every network and whose join shows a dialog, and an iPhone joins
  * no Android's Wi-Fi, which asks each time: Wi-Fi Direct between two Androids, else events over
  * Bluetooth while recordings wait. Two iPhones use Apple's direct Wi-Fi there too once Local Network
- * was allowed (`awdlAnswered`): iOS asks once, when the switch is turned on (2026-12-08). From
+ * was asked, unless it was refused (`directWifi`): iOS asks once, when the switch is turned on (2026-12-08, 2026-12-22). From
  * 2026-12-08 (docs/decisions/2026-12-08-share-nearby-is-one-switch.md) it also says what a tap would
  * do: a phone that can host makes a hotspot for a partner whose person tapped (`hostsForRun`), and
  * one that can join would, once its own person taps (`joinsInRun`). A tapped share (`run`) says all
@@ -301,7 +302,7 @@ export function radiosFor(caps: RadiosLike, worn: boolean, tunables: RadioTunabl
   const joinDirect = caps.joinDirect === true && tunables.joinDirect;
   if (quiet) {
     return {
-      directByName: caps.directByName, band5: caps.band5, hotspot: false, joinHotspot: false, ...(caps.awdl === true && quiet.awdlAnswered ? { awdl: true } : {}),
+      directByName: caps.directByName, band5: caps.band5, hotspot: false, joinHotspot: false, ...(caps.awdl === true && quiet.directWifi ? { awdl: true } : {}),
       ...(caps.hotspot ? { hostsForRun: true } : {}), ...(caps.joinHotspot || joinDirect ? { joinsInRun: true } : {})
     };
   }
@@ -791,6 +792,8 @@ export interface NearbyView {
   sharing: { keys: readonly string[]; until: number } | null;
   /** What waits on a person now (`nearbyCardsModel`): empty on a phone that wears a cover, and online, where the work goes through the internet. */
   cards: readonly NearbyCard[];
+  /** This iPhone's answer to Local Network, which recordings need (localNetModel.ts); null on Android, never asked, or on a phone that wears a cover. */
+  localNet: LocalNetAnswer | null;
   /** The language is offline: the switch shares only then, so online the screen runs nothing. */
   offline: boolean;
   /** Ready to carry (5.8). */
@@ -855,6 +858,7 @@ interface NearbyViewFacts {
   /** The tapped share under way, or null. */
   sharing?: { keys: readonly string[]; until: number } | null;
   cards?: readonly NearbyCard[];
+  localNet?: LocalNetAnswer | null;
   offline?: boolean;
   carry: ReadyToCarry;
   copyNeed?: 'filling' | 'lost' | 'missing' | null;
@@ -872,7 +876,8 @@ export function nearbyViewOf(f: NearbyViewFacts): NearbyView {
     needsPress: f.worn && !run.pressed, running: run.running, stopped: run.stopped, level: run.level && run.met, teammates: run.teammates,
     sessions: run.sessions, current: run.current, holding: f.holding, farAhead: run.farAhead, clockOff: run.clockOff,
     newerAppNeeded: run.newerAppNeeded, findError: run.findError, hold: f.hold, switchOn: f.worn ? null : f.switchOn ?? null,
-    sharing: f.worn ? null : f.sharing ?? null, cards: f.worn || f.offline !== true ? NO_CARDS : f.cards ?? NO_CARDS, offline: f.offline === true, carry: f.carry,
+    sharing: f.worn ? null : f.sharing ?? null, cards: f.worn || f.offline !== true ? NO_CARDS : f.cards ?? NO_CARDS,
+    localNet: f.worn ? null : f.localNet ?? null, offline: f.offline === true, carry: f.carry,
     copyNeed: f.copyNeed ?? null, copyHeld: f.copyHeld === true, last: f.worn ? NO_LAST : f.last ?? NO_LAST
   };
 }
