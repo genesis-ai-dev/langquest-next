@@ -6,10 +6,12 @@ import { fixPrs, withChecks, type FixPr } from '../src/sources/fixes';
 // "merge it" on the LAN-300 card: the card must show at once what happens now, so the reader knows whether to act.
 
 type Row = Record<string, unknown>;
-type Dot = { key: string; words: string; sub: string; state: string };
+type Dot = { key: string; words: string; sub: string; state: string; ran?: string };
 type Track = { dots: Dot[]; who: string; chip: string };
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const logic = new Function('esc', `${ISSUE_LOGIC}; return { issueTrack, trackHtml, trackDot, issueTodo, issueNext, issueSoFar, runFailed };`)(esc) as {
+const logic = new Function('esc', `${ISSUE_LOGIC}; return { issueTrack, issueWay, trackHtml, trackDot, issueTodo, issueNext, issueSoFar, runFailed, howLong };`)(esc) as {
+  issueWay: (r: Row, prs: Row[], notes?: Row[] | null, fix?: Row | null) => Row & { tab: string; pill: string; pr: Row | null };
+  howLong: (since: string | null, now: number) => string;
   issueTrack: (o: Row) => Track; trackHtml: (id: string, t: Track) => string; trackDot: (t: Track) => string;
   issueTodo: (o: Row) => string; issueNext: (o: Row) => { todo: string; ask: { label: string; text: string } | null }; issueSoFar: (o: Row) => string; runFailed: (got: unknown) => boolean;
 };
@@ -102,6 +104,60 @@ describe('the dots of an issue', () => {
   });
 });
 
+// Caleb Koster, 2026-12-22, on LAN-295: "I should be able to see how long a step in progress has been running for."
+describe('how long a step goes on', () => {
+  const ago = (min: number) => new Date(NOW - min * 60000).toISOString();
+  const ran = (o: Row) => logic.issueTrack({ ...LAN_300, notes: [], ...o }).dots.filter((d) => d.ran).map((d) => d.words + ': ' + d.ran);
+
+  it('says a time in at most two units, and nothing for a time it cannot read', () => {
+    expect([0, 0.5, 1, 12, 60, 65, 24 * 60, 51 * 60].map((m) => logic.howLong(ago(m), NOW)))
+      .toEqual(['less than 1 min', 'less than 1 min', '1 min', '12 min', '1 h', '1 h 5 min', '1 day', '2 days 3 h']);
+    expect(logic.howLong(ago(-1), NOW)).toBe('less than 1 min');
+    expect([logic.howLong(null, NOW), logic.howLong('x', NOW), logic.howLong(ago(-60), NOW)]).toEqual(['', '', '']);
+  });
+
+  it('is under the dot of what happens now, and only there', () => {
+    const pr = { ...PR_1312, draft: false, autoMerge: true, checks: 'running', checksAt: ago(7) };
+    expect(ran({ way: { tab: 'claude', pr } })).toEqual(['Checks run: running for 7 min']);
+    expect(ran({ way: { tab: 'claude', pr: { ...pr, checks: 'passed', checksAt: ago(2) } } })).toEqual(['In the merge queue: running for 2 min']);
+    expect(ran({ way: { tab: 'claude', pr: { ...pr, checksAt: undefined } } })).toEqual([]);
+    expect(ran({ way: { tab: 'claude', pr: { ...pr, checks: 'failed' } } })).toEqual([]);
+    expect(ran({ way: { tab: 'merged', pr: { number: 1312, state: 'merged', mergedAt: ago(20) } } })).toEqual(['Live: running for 20 min']);
+    // While a message waits, the merge's dots wait on it.
+    expect(ran({ way: { tab: 'claude', pr }, notes: [{ at: ago(3), text: 'stop', state: 'waiting' }] })).toEqual(['Waits for Claude: waiting for 3 min']);
+    const got = { run: { run: { status: 'in_progress', createdAt: ago(5) }, stages: [] } };
+    expect(ran({ way: { tab: 'you', pr: PR_1312 }, notes: [{ at: ago(6), text: 'merge it', state: 'working' }], got })).toEqual(['Claude works on it: running for 5 min']);
+    // Between two tries to prove the cause nothing runs.
+    expect(ran({ way: { tab: 'nofix', pr: null }, fix: { plan: { next: 'Read the runs', tries: 1, at: ago(90) } } })).toEqual(['Claude proves the cause: last try 1 h 30 min ago']);
+    expect(logic.trackHtml('LAN-1', logic.issueTrack({ ...LAN_300, notes: [], way: { tab: 'claude', pr } }))).toContain('<small>on GitHub</small><small class="tran">running for 7 min</small>');
+  });
+});
+
+// The same card said "Nothing for you to do now" in its dots, and "Waits on you" in its pill, What to do and the timeline.
+describe('the pill, What to do and the dots say who acts, the same', () => {
+  const row = { issue: 'LAN-300', state: 'Todo', closedAt: null };
+  const FIX = { pr: 1312, decision: 'waits', verdict: 'fix' };
+  it('for each state of a pull request, with Claude\'s record and without', () => {
+    const prs = [{}, { draft: true }, { conflict: true }, { autoMerge: true }, ...['running', 'passed', 'failed'].map((checks) => ({ autoMerge: true, checks })), { autoMerge: true, conflict: true, checks: 'running' }];
+    for (const over of prs) for (const fix of [null, FIX, { ...FIX, decision: 'merge' }]) {
+      const way = logic.issueWay(row, [{ ...PR_1312, draft: false, issues: ['LAN-300'], ...over }], null, fix);
+      const track = logic.issueTrack({ ...LAN_300, way, fix, notes: [] });
+      const todo = logic.issueTodo({ way, pr: way.pr, fix, notes: [], issue: 'LAN-300', track });
+      const said = JSON.stringify([over, fix, way.pill, track.chip, todo]);
+      expect(way.pill === 'Waits on you', said).toBe(/^(Your turn|Failed · tell Claude)$/.test(track.chip));
+      expect(todo.startsWith('Nothing.'), said).toBe(way.pill !== 'Waits on you');
+    }
+  });
+
+  it('follows the pull request of Claude\'s record, not another that names the issue (LAN-295 on 2026-12-22)', () => {
+    const other = { number: 1383, state: 'open', title: 'Make each issue card say how the cause leads to what people see', autoMerge: true, checks: 'running', issues: ['LAN-300'] };
+    const fix = { ...PR_1312, issues: ['LAN-300'] };
+    expect(logic.issueWay(row, [other, fix], null, FIX)).toMatchObject({ tab: 'you', pill: 'Waits on you', pr: { number: 1312 } });
+    // With no open pull request in the record, the one that names the issue is the fix.
+    expect(logic.issueWay(row, [other], null, null)).toMatchObject({ tab: 'claude', pill: 'Merges when checks pass', pr: { number: 1383 } });
+  });
+});
+
 describe('So far and an open pull request', () => {
   it('never says a pull request merged that GitHub says is open (LAN-300: Linear was set Live with 1312 linked)', () => {
     const steps = [{ kind: 'fix', pr: 1312, at: '2026-12-17T15:05:38Z' }, { kind: 'merged', pr: 1312, at: '2026-12-17T19:11:03Z' }];
@@ -130,5 +186,22 @@ describe('the merge of a pull request, as GitHub says it', () => {
     await withChecks(prs, async (n) => { read.push(n); if (n === 4) throw new Error('down'); return { check_runs: runs[n] as never }; });
     expect(read.sort()).toEqual([1, 2, 3, 4]);
     expect(prs.map((p) => p.checks ?? null)).toEqual(['running', 'failed', 'passed', null, null]);
+  });
+
+  it('reads when the merge, its checks and the merge queue began', async () => {
+    const at = (min: number) => `2026-12-22T04:${String(min).padStart(2, '0')}:00Z`;
+    const gha = { slug: 'github-actions' };
+    const prs: FixPr[] = [1, 2, 3, 4].map((n) => ({ number: n, title: 't', url: 'u', state: 'open', mergedAt: null, issues: ['LAN-' + n], autoMerge: true }));
+    const done = { name: 'gate', status: 'completed', conclusion: 'success', app: gha, started_at: at(20), completed_at: at(30) };
+    const runs: Record<number, unknown[]> = {
+      1: [{ name: 'unit (2)', status: 'in_progress', conclusion: null, app: gha, started_at: at(12) }, { name: 'unit (1)', status: 'completed', conclusion: 'success', app: gha, started_at: at(10), completed_at: at(15) }],
+      2: [{ ...done, conclusion: 'failure' }], 3: [done], 4: [done]
+    };
+    const events: Record<number, { event: string; created_at: string }[]> = {
+      1: [{ event: 'auto_merge_enabled', created_at: at(1) }, { event: 'auto_merge_disabled', created_at: at(2) }, { event: 'auto_merge_enabled', created_at: at(9) }],
+      2: [], 3: [{ event: 'auto_merge_enabled', created_at: at(9) }, { event: 'added_to_merge_queue', created_at: at(31) }]
+    };
+    await withChecks(prs, async (n) => ({ check_runs: runs[n] as never }), async (n) => { if (n === 4) throw new Error('down'); return events[n]!; });
+    expect(prs.map((p) => [p.mergeStartedAt ?? null, p.checksAt ?? null])).toEqual([[at(9), at(10)], [null, at(30)], [at(9), at(31)], [null, at(30)]]);
   });
 });

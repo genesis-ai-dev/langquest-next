@@ -434,7 +434,13 @@ describe('the cards', () => {
     const notes = { 'LAN-9': [{ at, text: 'Close it.', state: 'waiting', answeredAt: null, result: null, answer: null, pr: null, runUrl: null }] };
     const page = () => draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, notes }).split('<article')[1]!;
     draw.markStart('issue:LAN-9', 'started');
-    // Under the words, in the place of the answer: Claude got them, and its run starts (pageLive.ts).
+    // At the top of the opened card, under its dots, not under Details: Claude got the words, and its run starts (pageLive.ts).
+    // Caleb Koster, 2026-12-22: "this view that shows up only in the details expanded view should really be in the summary card view".
+    const card = page(), live = card.indexOf('<div class="ilive"');
+    expect(live).toBeGreaterThan(card.indexOf('<div class="itrack"'));
+    expect(live).toBeLessThan(card.indexOf('<dl class="three face">'));
+    expect(card.split('<div class="ilive"')).toHaveLength(2);
+    expect(card.slice(card.indexOf('<summary>Details</summary>'))).toContain('Claude\'s work on it shows at the top of this card.');
     expect(page()).toContain('<p class="said you wait">Close it.</p>');
     expect(page()).toContain('Claude got your words · ');
     expect(page()).toContain('Claude&#39;s run starts. This takes about a minute.');

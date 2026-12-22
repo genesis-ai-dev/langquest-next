@@ -29,6 +29,7 @@ export const TRACK_CSS = String.raw`
 .itrack li i { position: relative; width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--line); background: var(--card); }
 .itrack li span { overflow-wrap: anywhere; }
 .itrack li small { font-size: 11.5px; color: var(--muted); }
+.itrack li small.tran { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink2); }
 .itrack li.tdone { color: var(--ink2); } .itrack li.tdone i { border-color: var(--green); background: var(--green); }
 .itrack li.tnow, .itrack li.twait, .itrack li.tyou, .itrack li.tfailed { color: var(--ink); font-weight: 600; }
 .itrack li.tnow i { border-color: var(--primary); background: var(--primary); }
@@ -47,7 +48,7 @@ export const TRACK_CSS = String.raw`
 @container (max-width: 560px) {
   .itrack ol { flex-direction: column; gap: 10px; }
   .itrack li { grid-template-columns: 16px minmax(0, 1fr); justify-items: start; text-align: left; column-gap: 10px; }
-  .itrack li i { grid-row: span 2; }
+  .itrack li i { grid-row: span 3; }
   .itrack li::before { top: auto; bottom: 50%; right: auto; left: 10px; width: 2px; height: calc(100% + 10px); }
 }
 `;
@@ -68,6 +69,27 @@ function trackNote(notes, now) {
   if (n.state === 'stopped') return (now || Date.now()) - Date.parse(n.at) < 3 * 86400000 ? n : null;
   return ['sending', 'refused', 'waiting', 'working'].includes(n.state) ? n : null;
 }
+/**
+ * How long, in words a reader takes in at once: "less than 1 min", "12 min", "1 h 5 min", "2 days 3 h". '' for a time
+ * that cannot be read. A time a little ahead of this clock (the server's clock is not the reader's) counts as now.
+ */
+function howLong(since, now) {
+  const ms = (now || Date.now()) - Date.parse(since || '');
+  if (!Number.isFinite(ms) || ms < -300000) return '';
+  const min = Math.floor(Math.max(ms, 0) / 60000), h = Math.floor(min / 60), d = Math.floor(h / 24);
+  const two = (a, b) => (b ? a + ' ' + b : a);
+  if (min < 1) return 'less than 1 min';
+  if (h < 1) return min + ' min';
+  if (d < 1) return two(h + ' h', min % 60 ? (min % 60) + ' min' : '');
+  return two(d + (d === 1 ? ' day' : ' days'), h % 24 ? (h % 24) + ' h' : '');
+}
+/** Under the dot of what happens now, how long it goes on (Caleb Koster, 2026-12-22); '' when nobody knows when it began. */
+function trackRan(state, since, now) {
+  const long = since && (state === 'now' || state === 'wait') ? howLong(since, now) : '';
+  return long ? (state === 'now' ? 'running for ' : 'waiting for ') + long : '';
+}
+/** Whether an open pull request cannot merge as it is: it conflicts with main, or a check failed. */
+const prStuck = (pr) => !!pr && (!!pr.conflict || pr.checks === 'failed');
 /** Whether the run that took a message failed: the run ended without success, or one of its stages failed. */
 function runFailed(got) {
   const run = got && got.run;
@@ -78,7 +100,8 @@ function runFailed(got) {
 /**
  * The dots of one issue. o: { way, notes, got (the run of the waiting message, pageLive.ts RUNS), fix (the team's
  * record), firstAt, closedAt, state (Linear's), now, started (the message's run started at once), nextWatch }.
- * Returns { dots: [{ key, words, sub, state }], who: 'you' | 'failed' | 'busy' | 'done' | '', chip }.
+ * Returns { dots: [{ key, words, sub, state, ran, again }], who: 'you' | 'failed' | 'busy' | 'done' | '', chip }. ran: how
+ * long a dot that goes on now has gone on (trackRan). again: a failed dot that Claude tries again without a person.
  */
 function issueTrack(o) {
   const way = o.way || {}, now = o.now || Date.now();
@@ -99,23 +122,28 @@ function issueTrack(o) {
   if (pr) dots.push({ key: 'fix', words: 'Fix written', sub: 'PR ' + pr.number, state: 'done' });
   else if (way.gone) dots.push({ key: 'fix', words: 'Problem gone?', sub: 'close it, or tell Claude', state: 'you' });
   else if (way.back) dots.push({ key: 'fix', words: 'Claude looks again', sub: 'next run of the watch', state: 'wait' });
-  else if (planGoing(fix)) dots.push({ key: 'fix', words: 'Claude proves the cause', sub: fix.plan && fix.plan.nextAt ? 'next try ' + trackClock(fix.plan.nextAt, now) : '', state: 'now' });
+  else if (planGoing(fix)) dots.push({ key: 'fix', words: 'Claude proves the cause', sub: fix.plan && fix.plan.nextAt ? 'next try ' + trackClock(fix.plan.nextAt, now) : '', state: 'now',
+    // Between two tries nothing runs: when the last one ended, not how long one runs.
+    ran: fix.plan && howLong(fix.plan.at, now) ? 'last try ' + howLong(fix.plan.at, now) + ' ago' : '' });
   else if (planStopped(fix) || way.tab === 'you') dots.push({ key: 'fix', words: 'Fix', sub: 'Claude needs your answer', state: 'you' });
   else if (way.tab === 'open') dots.push({ key: 'fix', words: 'Fix', sub: 'reading the pull requests', state: 'next' });
   else dots.push({ key: 'fix', words: 'Fix', sub: 'Claude writes it when the watch hands it on', state: 'wait' });
   // The merge: started (auto-merge on), or waits on a developer, or cannot be done.
-  if (merged || (open && pr.autoMerge)) dots.push({ key: 'merge', words: 'Merge started', sub: '', state: 'done' });
-  else if (open && pr.conflict) dots.push({ key: 'merge', words: 'Merge', sub: 'PR ' + pr.number + ' no longer fits the code', state: 'failed' });
+  // A conflict stops a merge that started too. Claude repairs a fix of its own that merges alone (way.claude).
+  if (open && pr.conflict) dots.push({ key: 'merge', words: 'Merge', sub: 'PR ' + pr.number + ' no longer fits the code', state: 'failed', again: !!way.claude });
+  else if (merged || (open && pr.autoMerge)) dots.push({ key: 'merge', words: 'Merge started', sub: '', state: 'done' });
   else if (open && way.tab === 'claude') dots.push({ key: 'merge', words: 'Merge', sub: 'Claude starts it', state: 'wait' });
   else if (open) dots.push({ key: 'merge', words: 'Merge', sub: pr.draft ? 'draft waits on your yes' : 'waits on your yes', state: 'you' });
   else dots.push({ key: 'merge', words: 'Merge', sub: '', state: 'next' });
   // The checks, before the merge queue merges it.
   if (merged) dots.push({ key: 'checks', words: 'Checks passed', sub: '', state: 'done' });
-  else if (open && pr.checks === 'failed') dots.push({ key: 'checks', words: 'Checks failed', sub: 'PR ' + pr.number, state: 'failed' });
-  else if (open && pr.autoMerge) dots.push({ key: 'checks', words: pr.checks === 'passed' ? 'In the merge queue' : 'Checks run', sub: 'on GitHub', state: 'now' });
+  else if (open && pr.conflict) dots.push({ key: 'checks', words: 'Checks', sub: '', state: 'next' });
+  else if (open && pr.checks === 'failed') dots.push({ key: 'checks', words: 'Checks failed', sub: 'PR ' + pr.number, state: 'failed', again: !!way.claude });
+  else if (open && pr.autoMerge) dots.push({ key: 'checks', words: pr.checks === 'passed' ? 'In the merge queue' : 'Checks run', sub: 'on GitHub', state: 'now', ran: trackRan('now', pr.checksAt, now) });
   else dots.push({ key: 'checks', words: 'Checks', sub: '', state: 'next' });
   dots.push({ key: 'merged', words: 'Merged', sub: merged && pr.mergedAt ? dayOf(pr.mergedAt) : '', state: merged ? 'done' : 'next' });
-  dots.push({ key: 'live', words: 'Live', sub: live && o.closedAt ? dayOf(o.closedAt) : merged && !live ? 'goes live by itself' : '', state: live ? 'done' : merged ? 'now' : 'next' });
+  dots.push({ key: 'live', words: 'Live', sub: live && o.closedAt ? dayOf(o.closedAt) : merged && !live ? 'goes live by itself' : '', state: live ? 'done' : merged ? 'now' : 'next',
+    ran: merged && !live ? trackRan('now', pr.mergedAt, now) : '' });
   // A message that waits for Claude's answer: its two dots after the last done one; what comes after them waits on it.
   const n = trackNote(o.notes, now);
   if (n) {
@@ -127,12 +155,13 @@ function issueTrack(o) {
     if (msg.state === 'done') {
       const took = n.state === 'working' || n.state === 'stopped';
       if (n.state === 'stopped') seg.push({ key: 'claude', words: 'Claude did not answer', sub: 'two runs failed', state: 'failed' });
-      else if (runFailed(o.got)) seg.push({ key: 'claude', words: 'Claude\'s run failed', sub: 'tries again ' + (o.nextWatch || 'at the next run of the watch'), state: 'failed' });
+      else if (runFailed(o.got)) seg.push({ key: 'claude', words: 'Claude\'s run failed', sub: 'tries again ' + (o.nextWatch || 'at the next run of the watch'), state: 'failed', again: true });
       else if (took && now - Date.parse(n.at) > TRACK_RUN_MS && !(o.got && o.got.run && o.got.run.run && o.got.run.run.status !== 'completed')) seg.push({ key: 'claude', words: 'Claude tries again', sub: o.nextWatch || 'at the next run of the watch', state: 'wait' });
-      else if (took || o.started || (o.got && o.got.run && o.got.run.run)) seg.push({ key: 'claude', words: 'Claude works on it', sub: o.got && o.got.run && o.got.run.run ? 'since ' + trackClock(o.got.run.run.createdAt, now) : '', state: 'now' });
-      else seg.push({ key: 'claude', words: 'Waits for Claude', sub: o.nextWatch || 'at the next run of the watch', state: 'wait' });
+      else if (took || o.started || (o.got && o.got.run && o.got.run.run)) seg.push({ key: 'claude', words: 'Claude works on it', sub: o.got && o.got.run && o.got.run.run ? 'since ' + trackClock(o.got.run.run.createdAt, now) : '', state: 'now',
+        ran: o.got && o.got.run && o.got.run.run ? trackRan('now', o.got.run.run.createdAt, now) : '' });
+      else seg.push({ key: 'claude', words: 'Waits for Claude', sub: o.nextWatch || 'at the next run of the watch', state: 'wait', ran: trackRan('wait', n.at, now) });
     }
-    const after = dots.slice(at).map((d) => (d.state === 'done' ? d : { ...d, state: 'next' }));
+    const after = dots.slice(at).map((d) => (d.state === 'done' ? d : { ...d, sub: d.state === 'you' ? '' : d.sub, state: 'next', ran: '' }));
     return trackEnd(dots.slice(0, at).concat(seg, after), o.nextWatch);
   }
   return trackEnd(dots, o.nextWatch);
@@ -152,14 +181,14 @@ function trackEnd(dots, nextWatch) {
   const failed = dots.find((d) => d.state === 'failed');
   let who = '', chip = '';
   if (!cur) { who = 'done'; chip = 'Done'; }
-  else if (failed) { who = 'failed'; chip = failed.key === 'claude' && failed.words !== 'Claude did not answer' ? 'Failed · Claude tries again' : 'Failed · tell Claude'; }
+  else if (failed) { who = 'failed'; chip = failed.again ? 'Failed · Claude tries again' : 'Failed · tell Claude'; }
   else if (cur.state === 'you') { who = 'you'; chip = 'Your turn'; }
   else if (cur.state === 'now' || cur.state === 'wait') { who = 'busy'; chip = 'Nothing for you to do now'; }
   return { dots, who, chip };
 }
 /** The row of dots as HTML, for the card of issue id. */
 function trackHtml(id, t) {
-  const row = (d) => '<li class="t' + esc(d.state) + '"><i aria-hidden="true"></i><span>' + esc(d.words) + '</span>' + (d.sub ? '<small>' + esc(d.sub) + '</small>' : '') +
+  const row = (d) => '<li class="t' + esc(d.state) + '"><i aria-hidden="true"></i><span>' + esc(d.words) + '</span>' + (d.sub ? '<small>' + esc(d.sub) + '</small>' : '') + (d.ran ? '<small class="tran">' + esc(d.ran) + '</small>' : '') +
     '<b class="vh">, ' + esc(TRACK_STATE_SAID[d.state] || d.state) + '</b></li>';
   return '<div class="itrack" data-track="' + esc(id) + '" data-who="' + esc(t.who) + '" role="group" aria-label="Where ' + esc(id) + ' is now">' +
     '<ol>' + t.dots.map(row).join('') + '</ol>' + (t.chip ? '<p class="tchip t' + esc(t.who) + '" role="status" aria-live="polite">' + esc(t.chip) + '</p>' : '') + '</div>';

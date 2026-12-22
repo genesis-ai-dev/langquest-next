@@ -112,6 +112,8 @@ describe('a line\'s state, from its Linear issue and the pull requests that name
     const lines = ud([row()]);
     expect(logic.lineFix(r2, kinds, lines, [], NOW)).toMatchObject({ state: 'issue', issues: ['LAN-301'] });
     expect(logic.lineFix(r2, kinds, lines, [pr(7, 'open', ['LAN-301'])], NOW)).toMatchObject({ state: 'open', pr: { number: 7 } });
+    // The pull request of Claude's record leads, whichever GitHub lists first.
+    expect(logic.lineFix(r2, kinds, { ...lines, fixes: { 'LAN-301': { pr: 7 } } }, [pr(8, 'open', ['LAN-301']), pr(7, 'open', ['LAN-301'])], NOW)).toMatchObject({ state: 'open', pr: { number: 7 } });
     const merged = logic.lineFix(r2, kinds, lines, [pr(7, 'merged', ['LAN-301'], '2026-11-17T20:00:00Z')], NOW);
     expect(merged).toMatchObject({ state: 'merged', pr: { number: 7 } });
     expect(new Date(merged.at!).toISOString()).toBe('2026-11-18T06:35:00.000Z');

@@ -14,9 +14,14 @@
  * - The card the person reads: a card that leaves the open tab while it is on
  *   the screen stays, with "Moved to <tab>" on it, until the person chooses a
  *   tab or goes to another page.
+ * - What the person opened: Details and every other part under a tap stay open,
+ *   and a box scrolled sideways stays where it was, each by the name of its own
+ *   card (Caleb Koster, 2026-12-22: "when I look at the details view for a
+ *   while ..., suddenly the detailed view collapses. Make sure it stays open").
  *
  * Plain JavaScript inside page.ts's script; redraw() calls holdBefore and
- * holdAfter, route() calls holdRoute.
+ * holdAfter, keepOf and keepBack, and so do the windows over the timelines
+ * (pageIssueLine.ts ilCardAgain, pageLine.ts lnCardAgain); route() calls holdRoute.
  */
 
 /** The look, inside page.ts's style element. The browser's own anchor is off: it lets go when a box is drawn again. */
@@ -36,6 +41,13 @@ function holdOrder(keys, was) {
 /** Which cards stay shown outside the open tab: those on the screen, or held already, that the new answer hides. */
 function holdStays(cards, seen) {
   return cards.filter((c) => c.hidden && seen.has(c.key)).map((c) => c.key);
+}
+/** A part under a tap by its card and its words, without their counts: "Show 3 earlier steps" is the same part when it says 4. */
+const keepName = (card, words) => card + '|' + String(words || '').trim().replace(/[0-9][0-9,.]*/g, '#').replace(/s\b/g, '');
+/** Each thing with its name; the second with a name is that name's #2. */
+function keepNamed(list, nameOf) {
+  const seen = {};
+  return list.map((x) => { const k = nameOf(x); seen[k] = (seen[k] || 0) + 1; return [k + '#' + seen[k], x]; });
 }
 `;
 
@@ -143,6 +155,22 @@ function holdAfter(el, seen) {
     c.dataset.held = tab ? tab[1] : c.dataset.tab;
     HOLD.held.add(holdCardKey(c));
   }
+}
+/** The card a part is in, by its id or its fold's key; '' outside a card. */
+function keepCard(el) {
+  const c = el.closest('.icard, [data-card]'), f = c && c.querySelector('[data-fold]');
+  return c ? c.dataset.card || (f ? f.dataset.fold : '') : '';
+}
+const keepDetails = (el) => keepNamed([...el.querySelectorAll('details')], (d) => { const s = d.querySelector('summary'); return keepName(keepCard(d), s ? s.textContent : ''); });
+const keepBoxes = (el) => keepNamed([...el.querySelectorAll('div, ol, ul, pre')], (x) => keepCard(x) + '|' + x.tagName + '|' + x.className);
+/** What the person opened in a box, and how far they scrolled its parts sideways. */
+function keepOf(el) {
+  return { open: new Map(keepDetails(el).map(([k, d]) => [k, d.open])), side: new Map(keepBoxes(el).filter(([, x]) => x.scrollLeft > 0).map(([k, x]) => [k, x.scrollLeft])) };
+}
+/** The same in the box drawn again. A part that was not there keeps what its maker gave it. */
+function keepBack(el, kept) {
+  for (const [k, d] of keepDetails(el)) if (kept.open.has(k)) d.open = kept.open.get(k);
+  if (kept.side.size) for (const [k, x] of keepBoxes(el)) if (kept.side.has(k)) x.scrollLeft = kept.side.get(k);
 }
 /** The person chose a tab: every card shows as its tab says. */
 function holdLetGo(box) {

@@ -43,3 +43,30 @@ dashboard's GitHub allowance).
 Reverse if: admins say the dots and What to do disagree with what happens,
 or the reads of the checks run out the dashboard's GitHub allowance; then the
 dots keep what the page reads already and leave out the checks.
+
+Amended (2026-12-22, Caleb Koster): on the LAN-295 card he asked to see "how
+long a step in progress has been running for", and found that the timeline
+said "Waits on you" while the dots said that the checks run.
+
+- **Under the dot of what happens now stands how long it goes on** ("running
+  for 7 min"). The checks count from the first check of the newest commit,
+  the merge queue from the pull request's entry into it, the deploy from the
+  merge, Claude's work from the start of its run. Between two tries to prove
+  a cause nothing runs, so that dot says when the last try was. A step whose
+  start nobody knows says no time.
+- **One rule says who acts, for the pill, What to do, the dots and the
+  timeline** (`pageIssues.ts issueWay`). An open pull request waits on a
+  person only until its merge started. With auto-merge on, it merges when its
+  checks pass, whoever wrote it. After a conflict or a failed check it waits
+  on a person again, but a fix that Claude merges alone goes back to Claude.
+- **The timeline changes colour when the merge started**, a time GitHub
+  gives. The page reads the events of each pull request whose merge started:
+  one more read each.
+- **The card follows the pull request that Claude's record names as the
+  fix**, when several open ones name the issue. LAN-295's card followed pull
+  request 1383, which named the issue only as an example, while the fix,
+  1381, was a draft that waited for a yes.
+- **Claude's work on a message shows at the top of the opened card**, under
+  the dots: that Claude got the words, how it reads them, and each step with
+  its time (`pageLive.ts`). It was only under Details, where he found it and
+  asked for it on the card. The talk under Details says where it is.

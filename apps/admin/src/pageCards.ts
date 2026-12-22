@@ -68,16 +68,16 @@ const LINE_STEPS = [['Found', ''], ['Filed', 'the watch files it as an issue (ea
 /**
  * Where a line is (f from pageFixes.ts lineFix): the pill [words, level], the
  * step it waits at (0 when the steps do not apply) and the steps' words.
- * byClaude: its open or merged fix merges without a person. asked: an
+ * alone: its open fix merges without a person (Claude's rules, or auto-merge is on). asked: an
  * instruction to Claude waits for an answer, so Claude acts next.
  */
-function lineWay(f, byClaude, asked) {
+function lineWay(f, alone, asked) {
   const steps = LINE_STEPS;
   const way = {
     none: { pill: ['Not an issue yet', ''], at: 2 },
     issue: { pill: ['No fix yet', ''], at: 3 },
     part: { pill: [f.fixed + ' of ' + ((f.each && f.each.length) || 0) + ' issues have a fix', ''], at: 3 },
-    open: byClaude ? { pill: ['Merges when checks pass', 'claude'], at: 4 } : { pill: ['Waits on you', 'you'], at: 4 },
+    open: alone ? { pill: ['Merges when checks pass', 'claude'], at: 4 } : { pill: ['Waits on you', 'you'], at: 4 },
     merged: { pill: ['Fix merged', 'claude'], at: 5 },
     stuck: { pill: ['Still here after its fix', 'you'], at: 5, steps: steps.slice(0, 4).concat([['Gone', 'still here after its check']]) },
     // Linear closed its issue: the line waits for its check, as after a merge. Then still on the page: the problem shows again, and Claude looks again.
@@ -156,9 +156,9 @@ function lineCard(a, group, opts) {
   const notes = issue && ud && ud.notes ? ud.notes[issue] || [] : [];
   const pr = f && f.pr && f.pr.number ? f.pr : null;
   const shown = fixFor(record, pr);
-  const byClaude = !!shown && record.decision === 'merge';
+  const alone = (!!shown && record.decision === 'merge') || !!(pr && pr.autoMerge && !prStuck(pr));
   const asked = notes.some((n) => n.state === 'waiting' || n.state === 'working');
-  const way = f ? lineWay(f, byClaude, asked)
+  const way = f ? lineWay(f, alone, asked)
     : { pill: unread ? ['Could not read', ''] : ['Waits on you', 'you'], at: 0, steps: LINE_STEPS };
   const where = 'Found in ' + esc(PART_TITLE[a.part] || titleOf(group)) + (row && row.firstAt ? ' · first seen ' + when(row.firstAt) : '') + (row && row.people ? ' · ' + num(row.people) + (Number(row.people) === 1 ? ' person' : ' people') : '');
   const link = safeLink(a.link);
@@ -187,6 +187,7 @@ function lineCard(a, group, opts) {
     talk: issue ? issueTalk({ issue, closedAt: row ? row.closedAt : null }, notesWithSends(ud && ud.notes, SENDS) || {}, 'ln-' + lineCardId(a)) : askTalk(lineCardId(a), group, t.title),
     // The picture at the left of the card, as on a prayer-robin card: before and after the fix, or the diagram (pageIssues.ts fixPictures).
     pics: issue ? fixPictures(record, issue, !!shown, ud && ud.diagrams ? ud.diagrams[issue] : null) : '',
+    flow: issue,
     record: issue ? issueRecord(issue, row && row.firstAt ? { at: row.firstAt, who: 'The watch', said: 'found the problem' } : null, way.pill) : '',
     // Short, as a user issue's card (pageIssues.ts shortCard): Wrong, Known and Next, the rest behind Details.
     pill: way.pill,

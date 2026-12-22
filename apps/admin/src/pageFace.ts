@@ -84,6 +84,8 @@ function issueNext(o) {
     return last ? said('Claude did not answer your message. Tap Send it again.', { label: 'Send it again', text: String(last.text) })
       : said('Claude did not answer your message. Send it again, in the box below.');
   }
+  // Claude repairs its own fix that merges alone (scripts/agent-team.mjs nextStep), and hands it to a person after 3 tries.
+  if (failed && failed.again && n) return said('Nothing. ' + (failed.key === 'checks' ? 'The checks of pull request ' + n + ' failed.' : 'Pull request ' + n + ' no longer fits the newest code.') + ' Claude repairs it at the next run of the watch.');
   const fixChecks = (k) => ({ label: 'Fix the checks', text: 'Fix the failed ' + k + ' of pull request ' + n + '.' });
   if (failed && failed.key === 'checks' && n) return said('The checks of pull request ' + n + ' failed. Tap Fix the checks.', fixChecks('checks'));
   const again = dots.find((d) => d.key === 'claude' && d.state === 'wait' && d.words === 'Claude tries again');
@@ -208,10 +210,15 @@ function faceWordCount(face) {
 }
 /**
  * A talk's parts (pageIssues.ts issueTalk, pageAsk.ts askTalk, pageIssues.ts talkHtml): the past messages, which go
- * under Details, and the box to send one, which stays on the face of the card.
+ * under Details, and the box to send one, which stays on the face of the card. live: Claude's work on the newest message
+ * (pageLive.ts liveHtml, which holds no div of its own), for the top of the opened card; the talk then says where it is
+ * (Caleb Koster, 2026-12-22: "It's really nice to see", and it was only under Details).
  */
 function talkParts(html) {
   const t = String(html || ''), i = t.indexOf('<div class="tell">');
-  return i < 0 ? { log: t, box: '' } : { log: t.slice(0, i), box: t.slice(i) };
+  const log = i < 0 ? t : t.slice(0, i), box = i < 0 ? '' : t.slice(i);
+  const from = log.lastIndexOf('<div class="ilive"'), to = from < 0 ? -1 : log.indexOf('</div>', from) + 6;
+  return from < 0 ? { log, box, live: '' }
+    : { log: log.slice(0, from) + '<small>Claude\'s work on it shows at the top of this card.</small>' + log.slice(to), box, live: log.slice(from, to) };
 }
 `;

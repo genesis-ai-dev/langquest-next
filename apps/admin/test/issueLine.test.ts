@@ -7,7 +7,7 @@ import { CARD_SCRIPT } from '../src/pageCards';
 type Seg = { s: number; e: number; st: string };
 type Life = { segs: Seg[]; start: number; end: number | null; endAs: string | null; now: string };
 type Step = { at: string; k: string; dec?: string | undefined; ver?: string | undefined; st?: string | undefined; pr?: number };
-type Way = { tab: string; pill: string };
+type Way = { tab: string; pill: string; pr?: { mergeStartedAt?: string; mergedAt?: string } };
 
 /** The timeline's pure parts, as the page runs them (pageIssueLine.ts IL_LOGIC). */
 const logic = new Function(`${IL_LOGIC}; return { IL_SAID, ilAfter, ilWayState, ilLife, ilPack, ilSpanSaid, ilFound };`)() as {
@@ -34,6 +34,17 @@ describe('the states of an issue over time', () => {
     // An answered instruction does not move the bar; the card's pill says the state.
     const back = logic.ilLife(steps, { firstAt: at(0) }, { tab: 'you', pill: 'Waits on you' }, NOW, [{ at: at(50), state: 'answered' }]);
     expect(states(back)).toEqual(['claude', 'you']);
+  });
+
+  // Caleb Koster, 2026-12-22, on LAN-295: the bar's end said "Waits on you" while the card said that the checks run.
+  it('is a merge from the moment it started, and waits on the developer only up to it', () => {
+    const steps = [{ at: at(0), k: 'filed' }, { at: at(1), k: 'fix', dec: 'waits', ver: 'review', pr: 5 }];
+    const bar = (way: Way) => logic.ilLife(steps, { firstAt: at(0) }, way, NOW).segs.map((g) => [g.st, (g.s - T) / H]);
+    expect(bar({ tab: 'claude', pill: 'Merges when checks pass', pr: { mergeStartedAt: at(99) } })).toEqual([['nofix', 0], ['you', 1], ['merging', 99]]);
+    expect(bar({ tab: 'merged', pill: 'Merged', pr: { mergedAt: at(98) } })).toEqual([['nofix', 0], ['you', 1], ['merged', 98]]);
+    // No time, or one before the last step: the state now from the last step on, as before.
+    expect(bar({ tab: 'claude', pill: 'Merges when checks pass', pr: {} })).toEqual([['nofix', 0], ['merging', 1]]);
+    expect(bar({ tab: 'claude', pill: 'Merges when checks pass', pr: { mergeStartedAt: at(0.5) } })).toEqual([['nofix', 0], ['merging', 1]]);
   });
 
   it('follows the steps: found, Claude tries, a fix waits on a developer, merged, closed', () => {

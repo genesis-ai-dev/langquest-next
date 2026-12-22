@@ -33,6 +33,10 @@ export interface FixPr {
    * merge waits), or passed (the merge queue has it). The card shows it as a dot (pageTrack.ts).
    */
   checks?: 'running' | 'failed' | 'passed';
+  /** When auto-merge was turned on: from then the issue waits on the checks, not on a person (pageIssueLine.ts). */
+  mergeStartedAt?: string;
+  /** When that state of the checks began: the first check started, one failed, or the merge queue took it. */
+  checksAt?: string;
 }
 
 interface Fixes { repo: string; since: string; prs: FixPr[] }
@@ -79,7 +83,8 @@ export async function fixesSection(env: GitHubEnv, fetcher: typeof fetch = fetch
   const prs = fixPrs(pulls, now);
   await withConflicts(prs, (n) => gh<{ mergeable_state?: string }>(`/pulls/${n}`, 'GitHub pull request'));
   const heads = new Map(pulls.map((p) => [p.number, p.head?.sha ?? '']));
-  await withChecks(prs, (n) => (heads.get(n) ? gh<{ check_runs?: CheckRun[] }>(`/commits/${heads.get(n)}/check-runs?per_page=100`, 'GitHub checks') : Promise.resolve({})));
+  await withChecks(prs, (n) => (heads.get(n) ? gh<{ check_runs?: CheckRun[] }>(`/commits/${heads.get(n)}/check-runs?per_page=100`, 'GitHub checks') : Promise.resolve({})),
+    (n) => gh<PrEvent[]>(`/issues/${n}/events?per_page=100`, 'GitHub pull request events'));
   return ok({ repo: env.GITHUB_REPO, since: new Date(since).toISOString(), prs });
 }
 
@@ -99,23 +104,40 @@ export async function withConflicts(prs: FixPr[], read: (n: number) => Promise<{
   }));
 }
 
-interface CheckRun { name?: string; status?: string; conclusion?: string | null; app?: { slug?: string } | null }
+interface CheckRun { name?: string; status?: string; conclusion?: string | null; started_at?: string | null; completed_at?: string | null; app?: { slug?: string } | null }
+interface PrEvent { event?: string; created_at?: string }
 /** Conclusions that stop a merge: the queue waits until a new commit passes. */
 const FAILED_CHECK = new Set(['failure', 'timed_out', 'action_required', 'startup_failure']);
 /**
  * The checks of each open pull request whose merge started (autoMerge), at most CONFLICT_READS: one read each of its
  * newest commit's check runs. Failed when one of GitHub Actions failed; passed when `gate`, the one check main requires
  * (.github/rulesets/main.json), passed and none runs; else running. One that fails to read stays unmarked.
+ * Also when each began, so a card says how long the step runs: the merge and the merge queue from the pull request's
+ * events (one more read each), the checks from their own times.
  */
-export async function withChecks(prs: FixPr[], read: (n: number) => Promise<{ check_runs?: CheckRun[] }>): Promise<void> {
+export async function withChecks(prs: FixPr[], read: (n: number) => Promise<{ check_runs?: CheckRun[] }>, readEvents?: (n: number) => Promise<PrEvent[]>): Promise<void> {
   const started = prs.filter((p) => p.state === 'open' && p.autoMerge).slice(0, CONFLICT_READS);
   await Promise.all(started.map(async (p) => {
+    let events: PrEvent[] = [];
+    try { events = readEvents ? await readEvents(p.number) : []; } catch { /* unread: the card says no time for the merge */ }
+    const newest = (event: string) => timesOf(events.filter((e) => e.event === event).map((e) => e.created_at)).at(-1);
+    const mergeStartedAt = newest('auto_merge_enabled');
+    if (mergeStartedAt) p.mergeStartedAt = mergeStartedAt;
     try {
       const runs = (await read(p.number)).check_runs ?? [];
       // A check of another app (Supabase's preview) does not stop the merge; a job of the workflows does, through gate.
       const ours = runs.filter((r) => r.name === 'gate' || r.app?.slug === 'github-actions');
       p.checks = ours.some((r) => FAILED_CHECK.has(String(r.conclusion))) ? 'failed'
         : ours.some((r) => r.name === 'gate' && r.conclusion === 'success') && ours.every((r) => r.status === 'completed') ? 'passed' : 'running';
+      const ended = timesOf(ours.map((r) => r.completed_at));
+      const checksAt = p.checks === 'running' ? timesOf(ours.map((r) => r.started_at))[0]
+        : p.checks === 'failed' ? timesOf(ours.filter((r) => FAILED_CHECK.has(String(r.conclusion))).map((r) => r.completed_at))[0]
+        // The queue takes it after its checks passed; an older entry is from before this commit.
+        : timesOf([ended.at(-1), newest('added_to_merge_queue')]).at(-1);
+      if (checksAt) p.checksAt = checksAt;
     } catch { /* unread: the card says what it knows */ }
   }));
 }
+/** The times that can be read, the oldest first. */
+const timesOf = (times: (string | null | undefined)[]): string[] =>
+  times.filter((t): t is string => Number.isFinite(Date.parse(t ?? ''))).sort((a, b) => Date.parse(a) - Date.parse(b));

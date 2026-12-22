@@ -20,7 +20,7 @@ export const ISSUE_CSS = String.raw`
 .itabs button[aria-pressed="true"] { background: var(--raised); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .1); }
 .itabs .count { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--line); color: var(--ink); font-variant-numeric: tabular-nums; }
 .itabs button[aria-pressed="true"] .count { background: var(--ink); color: var(--card); }
-.icards { container-type: inline-size; }
+.icards, #il-dlgcard, #ln-dlgcard { container-type: inline-size; }
 .icard { display: grid; gap: 16px; padding: 20px 22px; margin: 14px 0; background: var(--raised); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 4px 16px rgb(0 0 0 / .03); }
 .icard[hidden] { display: none; }
 .ihead { display: flex; gap: 12px 20px; align-items: flex-start; justify-content: space-between; }
@@ -84,7 +84,7 @@ dl.three dd { margin: 0; min-width: 0; overflow-wrap: anywhere; } dl.three dd p 
 .ibar a.button.dark { background: var(--ink); border-color: var(--ink); color: var(--card); }
 .imore { flex-basis: 100%; } .imore > summary { cursor: pointer; min-height: 40px; display: inline-flex; align-items: center; font-size: 13.5px; color: var(--primary); font-weight: 600; }
 .imore[open] > summary { margin-bottom: 8px; } .imore > div { display: grid; gap: 14px; } .imore h5.imh { margin: 0 0 3px; font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); } .imore p { margin: 0 0 4px; }
-.ibar > a.button + .imore { flex-basis: auto; } .ibar:has(.imore[open]) .imore { flex-basis: 100%; } .ibar > ul, .ibar > p { flex-basis: 100%; margin: 0; }
+.ibar > .button + .imore { flex-basis: auto; } .ibar:has(.imore[open]) .imore { flex-basis: 100%; } .ibar > ul, .ibar > p { flex-basis: 100%; margin: 0; }
 .itags { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0 0 6px; font-size: 12px; color: var(--muted); }
 .itags .tag { margin: 0; background: var(--soft); color: var(--ink2); } .itags .tag.bad { color: var(--red); background: var(--redbg); } .itags .tag.good { color: var(--green); background: var(--greenbg); }
 .itags a.lin { font-weight: 600; color: var(--ink); text-decoration: none; letter-spacing: .02em; } .itags a.lin:hover, .itags a.lin:focus-visible { color: var(--primary); text-decoration: underline; }
@@ -154,9 +154,11 @@ ol.steps li.now::after { background: var(--primary); border-color: var(--primary
 .ifoldtop .itags { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .ichev { transition: none; } }
 @container (max-width: 640px) {
-  .ifold { grid-template-columns: 10px minmax(0, 1fr) auto auto; grid-template-areas: "c n a p" ". t t t" ". m m m"; gap: 2px 8px; padding: 8px 14px; }
+  .ifold { grid-template-columns: 10px max-content minmax(0, 1fr) fit-content(8.5em); grid-template-areas: "c n a p" ". t t t" ". m m m"; gap: 2px 8px; padding: 8px 14px; }
   .ifold.nonum { grid-template-columns: 10px minmax(0, 1fr) auto; grid-template-areas: "c t p" ". m a"; }
   .ititle, .ifold .imeta { white-space: normal; }
+  /* A long state ("Merges when checks pass") takes two lines, so the card is never wider than the phone. */
+  .ifold .ipill { white-space: normal; border-radius: 14px; } .ifold .tag.iarea { justify-self: end; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .ifoldbody { padding: 6px 14px 16px; }
   .fold.open .ifold { padding: 16px 14px 8px; }
 }
@@ -201,10 +203,17 @@ const ISSUE_STEPS = [['Found', ''], ['Issue', 'not an issue yet'], ['Fix written
  * then an open issue says only that it is open. fix is the agent team's
  * record of the issue (sources/ops.ts UserIssueFix), when it has one: 'claude'
  * is true for a fix that merges, or merged, without a person.
+ *
+ * An open pull request waits on a person only until its merge started: with auto-merge on, GitHub merges it when its
+ * checks pass, whoever wrote it. Caleb Koster, 2026-12-22, on LAN-295: the dots said "Checks run" and "Nothing for you
+ * to do now", and the pill, What to do and the timeline said "Waits on you".
  */
 function issueWay(r, prs, notes, fix) {
   const naming = r.issue ? (prs || []).filter((p) => (p.issues || []).includes(r.issue)) : [];
-  const open = naming.find((p) => p.state === 'open') || null;
+  // The pull request Claude's record names as the fix comes first: another one can name the issue only as an example
+  // (LAN-295, 2026-12-22: the card followed 1383, a change to the cards, while the fix, 1381, was a draft).
+  const opened = naming.filter((p) => p.state === 'open');
+  const open = opened.find((p) => fix && Number(fix.pr) === Number(p.number)) || opened[0] || null;
   const merged = naming.filter((p) => p.state === 'merged' && p.mergedAt).sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt))[0] ||
     (r.fixedBy ? { number: r.fixedBy, url: '', mergedAt: r.fixedAt || null } : null);
   if (!r.issue) return { tab: 'closed', pill: 'Already fixed', level: 'done', at: 0, pr: merged };
@@ -218,7 +227,7 @@ function issueWay(r, prs, notes, fix) {
   // An instruction Claude has not answered: Claude acts next, in the tab the issue is in.
   const asked = (notes || []).some((n) => n.state === 'waiting' || n.state === 'working');
   const next = (way) => (asked ? { ...way, pill: 'Claude acts next', level: 'claude' } : way);
-  if (open && byClaude(open)) return next({ tab: 'claude', pill: 'Merges when checks pass', level: 'claude', at: 4, pr: open, claude: true });
+  if (open && (byClaude(open) || (open.autoMerge && !prStuck(open)))) return next({ tab: 'claude', pill: 'Merges when checks pass', level: 'claude', at: 4, pr: open, claude: byClaude(open) });
   if (open) return next({ tab: 'you', pill: 'Waits on you', level: 'you', at: 4, pr: open });
   // Merged is what Linear says (docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md): the fix merged and
   // waits on its deploy (Deploying, Verifying). A pull request merged so lately that the watch did not read Linear
@@ -596,13 +605,15 @@ function faceCard(c) {
   const long = (c.short && c.short.lines ? c.short.lines : (c.lines || []).map((l) => [KV_SAID[l[0]] || l[0], l[1]])).filter((l) => l[0] && l[1]).map(kv).join('');
   const talk = talkParts(c.talk);
   const more = (c.steps && c.steps[1] ? '<div class="iprog">' + stepsHtml(c.steps[0], c.steps[1]) + '</div>' : '') + long + ((c.short && c.short.more) || '') + (talk.log ? kv(['Talk with Claude', talk.log]) : '') + (c.record || '');
-  const bar = (c.short && c.short.bar) || c.side || '';
+  // The diagram of the agents: its button on the card itself, and the diagram under it while open (pageFlow.ts).
+  const bar = ((c.short && c.short.bar) || c.side || '') + (c.flow && typeof flowHtml === 'function' ? flowHtml(c.flow) + flowBody(c.flow) : '');
   const attrs = (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.mine ? ' data-mine="1"' : '') + (c.hidden ? ' hidden' : '') : '');
   // The pill's dot pulses while something happens on the issue, red when a step failed (pageTrack.ts).
   const pill = c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + (c.face.dot || '') + esc(c.pill[0]) + '</span>' : '';
   const face = faceHtml(c.face);
-  // Where the issue is now, as a row of dots, above all else on the opened card (pageTrack.ts).
-  const body = (c.face.track || '') + (c.pics ? '<div class="ishort"><div class="ipic">' + c.pics + '</div><div>' + face + '</div></div>' : face) +
+  // Where the issue is now, as a row of dots, above all else on the opened card (pageTrack.ts); under it Claude's work
+  // on the message that waits, step by step (pageLive.ts).
+  const body = (c.face.track || '') + talk.live + (c.pics ? '<div class="ishort"><div class="ipic">' + c.pics + '</div><div>' + face + '</div></div>' : face) +
     (bar || more ? '<div class="ibar">' + bar + (more ? '<details class="imore"><summary>Details</summary><div>' + more + '</div></details>' : '') + '</div>' : '') +
     (talk.box ? '<div class="italk"><h5>Talk with Claude</h5>' + talk.box + '</div>' : '');
   if (c.fold) return foldCard(c, attrs, pill, body);
@@ -813,7 +824,7 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const keys = (r.keys || []).slice(0, 3).map((k) => '<code>' + esc(k) + '</code>').join('<br>') + ((r.keys || []).length > 3 ? '<br><small class="muted">and ' + num(r.keys.length - 3) + ' more</small>' : '');
   const cause = r.issue && !r.closedAt ? causeOf(r, record) : null;
   const proof = r.issue && !r.closedAt ? fixProof(shown) : null;
-  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), cause ? cause.words : '', proof ? proof.words : '', esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
+  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), cause ? cause.words : '', proof ? proof.words : '', way.tab === 'claude' ? 'The fix merges when its checks pass' : esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
   // The watch's first idea of a fix, written before anyone read the code, stands under Claude's own words only when
   // Claude wrote the card (LAN-380 showed a stale "Find why the phone's push registration fails" under a proven cause).
   const fixIdea = r.solution && (r.carded || !record) ? '<small class="muted">' + esc(r.solution) + '</small>' : '';
@@ -863,6 +874,7 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
     },
     pics,
     talk: issueTalk(r, notes),
+    flow: r.issue,
     record: issueRecord(r.issue, r.firstAt ? { at: r.firstAt, who: 'The watch', said: 'found the problem' } : null, [way.pill, way.level])
   });
 }
@@ -871,7 +883,7 @@ function issueRecord(issue, found, turn) {
   if (!issue) return '';
   const ud = userIssuesData();
   const talks = ud && ud.notes ? ud.notes[issue] : [];
-  return timelineHtml(issueTimeline(ud && ud.steps ? ud.steps[issue] : [], cardRecord(ud ? ud.records : [], issue, SENDS, 'issue:' + issue, found), issue, talks), turn, issue);
+  return timelineHtml(issueTimeline(ud && ud.steps ? ud.steps[issue] : [], cardRecord(ud ? ud.records : [], issue, SENDS, 'issue:' + issue, found), issue, talks), turn);
 }
 /**
  * The talk on a user issue's card: each instruction an admin sent with Claude's answer under it, then,

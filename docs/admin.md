@@ -188,8 +188,10 @@ a key lets the page move as the person's action makes it for one second. A
 list of cards keeps the order it had on the page: a new card comes first, and
 a card the part sorts again keeps its place, until the person opens another
 page. A card that leaves the open tab while it is on the screen stays, marked
-"Moved to <tab>", until the person chooses a tab. `test/hold.test.ts` holds
-this.
+"Moved to <tab>", until the person chooses a tab. Details and each other part
+under a tap stay open in their own card, and a box scrolled sideways stays
+where it was, in the list and in a card's window over a timeline.
+`test/hold.test.ts` holds this.
 
 The first load shows the page at once: the menu, the title and each box,
 with a grey shape that shimmers where its answer will go (`skel` in
@@ -1068,8 +1070,10 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   and the page never opens on it by itself. `issueWay` places an issue from
   its Linear state and the pull requests that name it (`/ops/api/fixes`):
   Found, In Linear, Fix written, Merged, Live. It waits on a person only when
-  a pull request that names it is open; the card then links that pull
-  request. Before the pull requests are read, or when they could not be, an
+  a pull request that names it is open and its merge has not started; the
+  card then links that pull request (the one Claude's record names as the
+  fix, when several are open). With auto-merge on, it merges when its checks
+  pass, whoever wrote it. Before the pull requests are read, or when they could not be, an
   open issue says only Open. Each card starts folded
   (`foldCard`, `docs/decisions/2026-12-01-user-issue-cards-start-folded.md`):
   the Linear number, the title with the line under it (the people, when it
@@ -1095,8 +1099,8 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   (`user-issue-note`) the watch hands to Claude at its next run, and Claude's
   answer shows under the admin's words, with the pull request it changed
   (`diag.ops_user_issue_notes`, `docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md`).
-  While an instruction waits, the card says Claude acts next, and under the
-  admin's words it shows Claude's run live (`pageLive.ts`): that Claude got
+  While an instruction waits, the card says Claude acts next, and at the top
+  of the opened card, under the dots, it shows Claude's run live (`pageLive.ts`): that Claude got
   the words, each stage of the run of `user-issues.yml` with its state and
   time, the step that runs now and a link to the run. The page reads
   `GET /ops/api/run?issue=&since=[&run=]` (`sources/claudeRun.ts`, the
@@ -1115,7 +1119,8 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   message and Claude's work on it after the last done dot. The dot of what
   happens now pulses, one that waits on a person is amber, one that failed is
   red, and a word at the end says who acts (Nothing for you to do now, Your
-  turn, Failed). What to do says the same. The dots come from the pull
+  turn, Failed). Under the dot of what happens now stands how long it has
+  run. What to do, the card's pill and the timeline say the same. The dots come from the pull
   request as GitHub says it (`sources/fixes.ts`: auto-merge, and the checks
   of a pull request whose merge started) and from Claude's run as the page
   reads it; the page draws them again each 2 seconds, and reads the pull
