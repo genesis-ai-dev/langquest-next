@@ -321,14 +321,22 @@ newest film's state and pictures, and at main, not only at the suggestion's
 own words. Put each in one of three lists
 (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md):
 
-- `gone`: the fault is no longer there. `{ "suggestion": "<id>", "why":
-  "..." }`, with `"sha"` when a change on main mended it and the video was
-  not filmed again since. `why` says in one or two plain sentences what you
-  saw ("The Spanish film of 22 December goes on past step 9."); it becomes
-  the comment that closes the issue. Look at the step's new picture, or read
-  the words on main, before you say so. A film held for another fault can
-  show that this one is gone. A `failed` suggestion whose fault is gone goes
-  here too.
+- `gone`: the fault is no longer there, and you can prove it.
+  `{ "suggestion": "<id>", "sha": "...", "why": "..." }`. `sha` is the
+  change on main, made after the suggestion, that mended this very fault:
+  find it with `git log` on the video's script, the app's part or the
+  words, and read its lines. The video must have a film newer than that
+  change (the app's words need none). Leave `sha` out for one kind of fault
+  only: the video stopped, and its newest film now gets to its end. That a
+  newer film was not held is NO proof: the frame check does not see the same
+  faults each time. On 22 December 2026, 8 of 22 issues closed for that
+  reason alone while the fault was still in the film. When the script's step
+  is as it was and nothing in the app changed there, the fault is still
+  there: accept it, or say what a person must choose. A second Claude reads
+  the fault beside the change and must agree. `why` says in one or two plain
+  sentences what mended it ("Since 11 December the French words are
+  "demandé à vous", with a small letter."); it becomes the comment that
+  closes the issue. A `failed` suggestion whose fault is gone goes here too.
 - `accept`: the fault is there and it is clear by the rule above.
   `{ "suggestion": "<id>" }`; for a `code` suggestion about one language's
   words that names no `language`, add `"language": "fr"`. You make the
@@ -336,7 +344,9 @@ own words. Put each in one of three lists
 - `waits`: the fault is there and only a person can choose. `{ "suggestion":
   "<id>", "why": "..." }`: in one plain sentence of 25 words or fewer, what
   the person must choose. The card shows it. "Not sure" is no reason: look
-  again.
+  again. To find out why a video's step does what it does is your work, never
+  the person's: read the script, the pictures and the app on main, then accept
+  it, or name the choice.
 
 A suggestion and its repeats (`problem` names the first one) are one
 problem. Accept one of them, the one whose fix mends them all, or give one

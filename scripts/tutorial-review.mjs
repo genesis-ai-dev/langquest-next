@@ -147,6 +147,8 @@ export async function problemsOf(review, state, changes, sha, env) {
   return [...problems, ...wordProblems(review)];
 }
 
+/** A "wait" that hands a person the search for a cause, not a choice. */
+const FIND_WHY = /\b(find|check|see|look)( out| into)? why\b/i;
 /** Whether a comment on YouTube asked for a suggestion: a person answers it, never Claude. */
 const fromComment = (s) => (s?.inputs ?? []).some((i) => i?.kind === 'comment');
 /** The problem a suggestion is of: its lead's id, and for the app's words also the language, whose words mend alone. */
@@ -182,6 +184,11 @@ export function answerProblems(review, state) {
       else if (field === 'gone' && fromComment(s)) problems.push(`gone[${n}].suggestion is ${shown(id)}, which a comment asked for: it waits for a person.`);
     });
   }
+  // Why a video's step does what it does is Claude's to find out, with the script, the pictures and main: no choice of a person.
+  entries(review, 'waits').forEach((w, n) => {
+    const s = byId.get(w?.suggestion);
+    if (['script', 'screen', 'voice'].includes(s?.kind) && FIND_WHY.test(w?.why ?? '')) problems.push(`waits[${n}].why asks a person to find a cause. That is your work: read the video's script, its pictures and the app on main, then put ${shown(w.suggestion)} in accept, or say what the person must choose between.`);
+  });
   const places = [...named('accept'), ...named('gone'), ...named('waits')];
   for (const id of new Set(places.filter((x, i) => x && places.indexOf(x) !== i))) problems.push(`${id} has more than one answer: name it once, in accept, gone or waits.`);
   const waits = new Set(named('waits').map((id) => byId.get(id)).filter(Boolean).map(problemOf));
@@ -194,49 +201,11 @@ export function answerProblems(review, state) {
   return problems;
 }
 
-/**
- * Why nothing newer than a suggestion shows that its fault is gone, or null when something does: a film run after it
- * in its language that got to the end (a new film, or one held for another fault), or, with `sha`, a change merged
- * into main after it and a try of the video since. `status` is the language's status file; `mergedAt(sha)` when a
- * commit on main was made, or null.
- */
-export function goneRefusal(entry, s, status, mergedAt) {
-  const where = `gone ${shown(entry?.suggestion)}`;
-  const v = (status?.videos ?? []).find((x) => x?.tutorial === s?.tutorial);
-  const language = s?.language ?? 'en';
-  if (!s || !v || !['filmed', 'held', 'same'].includes(v.tonight)) return `${where}: the last film run did not get to the end of the video in ${language}, so nothing shows that the fault is gone. Put it in accept or waits.`;
-  const since = Date.parse(s.madeAt);
-  const ran = Date.parse(status.at);
-  if (entry.sha) {
-    const at = Date.parse(mergedAt(entry.sha) ?? '');
-    if (!(at > since)) return `${where}: ${shown(entry.sha)} is no commit on main made after the suggestion.`;
-    if (!(ran > at)) return `${where}: the video was not tried in ${language} since ${entry.sha.slice(0, 8)}. Say so again after the next film run; until then put it in waits.`;
-    return null;
-  }
-  if (v.tonight === 'held' ? ran > since : Date.parse(v.film?.filmedAt ?? '') > since) return null;
-  return `${where}: the video has no film in ${language} newer than the suggestion. Name in "sha" the change on main that mended it, or put it in accept or waits.`;
-}
-
-/** Each `gone` entry the films and main bear out, and a line for each one they do not. */
-function goneChecked(review, state, films) {
-  const byId = new Map((state.suggestions ?? []).map((s) => [s.id, s]));
-  const statusOf = (language) => {
-    try {
-      return readJson(join(films, `status-${language}.json`));
-    } catch {
-      return null;
-    }
-  };
-  const mergedAt = (sha) => (/^[0-9a-f]{40}$/.test(sha) && isAncestor(sha) ? git('show', '-s', '--format=%cI', sha).trim() : null);
-  const problems = [];
-  const gone = entries(review, 'gone').filter((g) => {
-    const s = byId.get(g?.suggestion);
-    if (!s) return false;
-    const why = goneRefusal(g, s, statusOf(s.language ?? 'en'), mergedAt);
-    if (why) problems.push(why);
-    return !why;
-  });
-  return { gone, problems };
+/** Each `gone` entry whose fault really is gone, and a line for each one that is not proven (tutorial-review-gone.mjs). */
+async function goneChecked(review, state, films) {
+  if (!entries(review, 'gone').length) return { gone: [], problems: [], unsaid: [] };
+  const { provenGone } = await import('./tutorial-review-gone.mjs');
+  return provenGone(entries(review, 'gone'), state.suggestions ?? [], films, { git, isAncestor });
 }
 
 /**
@@ -389,7 +358,7 @@ async function check(dir) {
     const state = JSON.parse(readFileSync(join(dir, 'state.json'), 'utf8'));
     const changes = JSON.parse(readFileSync(join(dir, 'changes.json'), 'utf8'));
     const { review, problems: pictureProblems } = withPictures(written, join(dir, 'films'), knownPictures(process.env.PICTURES_KNOWN));
-    problems = [...await problemsOf(review, state, changes, git('rev-parse', 'HEAD').trim(), process.env), ...pictureProblems, ...picturePlaces(review, state), ...goneChecked(review, state, join(dir, 'films')).problems];
+    problems = [...await problemsOf(review, state, changes, git('rev-parse', 'HEAD').trim(), process.env), ...pictureProblems, ...picturePlaces(review, state), ...(await goneChecked(review, state, join(dir, 'films'))).problems];
   } catch (e) {
     problems = [`review.json could not be read: ${e instanceof Error ? e.message.slice(0, 200) : e}. Write it as one JSON object, as the skill says.`];
   }
@@ -469,11 +438,11 @@ async function send(dir) {
     ...(named.pictures !== undefined ? { pictures: entries(named, 'pictures').map((e) => ({ ...e, pictures: keep(e.pictures) })).filter((e) => e.pictures.length || hasWords(e)) } : {})
   };
   if (files.size) console.log(`pictures: ${sent.size} of ${files.size} sent`);
-  // Only what a newer film or a merged change bears out ends a problem, whatever Claude wrote.
+  // Only what a named change or a film that no longer stops bears out ends a problem, and only when a second Claude agrees.
   if (named.gone !== undefined) {
-    const { gone, problems: unproven } = goneChecked(named, readJson(join(dir, 'state.json')), join(dir, 'films'));
+    const { gone, problems: refused, unsaid } = await goneChecked(named, readJson(join(dir, 'state.json')), join(dir, 'films'));
     review.gone = gone;
-    for (const p of unproven) console.log(`::warning title=Tutorial review::${p.replace(/[\r\n%]/g, ' ')}`);
+    for (const p of [...refused, ...unsaid]) console.log(`::warning title=Tutorial review::${p.replace(/[\r\n%]/g, ' ')}`);
   }
   const done = await call('POST', withRun(review, git('rev-parse', 'HEAD').trim(), process.env));
   console.log(`sent: ${done.code} code changes, ${done.looked} looked at, ${done.suggested} suggestions${done.pictured ? `, pictures for ${done.pictured} more` : ''}${done.accepted ? `, ${done.accepted} waiting suggestions accepted as clear` : ''}${done.gone ? `, ${done.gone} problems gone` : ''}${done.waits ? `, ${done.waits} wait for a person` : ''}${done.skipped ? `, ${done.skipped} ids the database did not know` : ''}`);

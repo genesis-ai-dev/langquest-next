@@ -139,6 +139,16 @@ describe('a square for each item of a fixed list (plan 5c2)', () => {
     expect(rows.map(states)).toEqual([['ok', 'fail'], ['off', 'off']]);
   });
 
+  it('draws no mark in the squares of the videos, and one in the squares of other lists', () => {
+    const svg = new Function('part', 'items', `const esc = String, num = String, languageName = String, PART_TITLE = {}, document = { addEventListener() {} }; ${LISTS_LOGIC}; ${LISTS_SCRIPT}
+      return listSvg(part, 0, { label: 'en', items }, 50, false);`) as (part: string, items: Item[]) => string;
+    const items = ['fail', 'part', 'run', 'ok'].map((s) => ({ s, name: s, at: null, fields: [] }));
+    expect(svg('videos', items).match(/class="q /g)).toHaveLength(4);
+    expect(svg('videos', items)).not.toMatch(/class="(mk|dt|rg)"/);
+    expect(svg('videos', items)).toContain('Failed or held');
+    expect(svg('nightly', items).match(/class="(mk|dt|rg)"/g)).toHaveLength(3);
+  });
+
   it('puts each store build on its lane\'s track at its stage, the most urgent build marking the stage', () => {
     const card = (build: string, tone: string, state: string) => ({ title: 'build ' + build, build, version: '2026.1117.1', state, tone, at: '2026-11-17T01:00:00Z', updates: [{ id: 'u' }] });
     const rows = logic.listRows('pipeline', { repo: 'o/r', activeDays: 14, lanes: [{ id: 'ios', title: 'iPhone store builds', notes: [], stages: [
