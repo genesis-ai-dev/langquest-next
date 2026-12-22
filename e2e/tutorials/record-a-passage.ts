@@ -48,10 +48,11 @@ export const recordAPassage: Tutorial = {
     },
     {
       screen: 'workspace',
-      // The card and the verses showing above the divider (13:33 is under the parts); the Bible is in English in every film.
+      // The whole card of the Bible (its play button alone left the card's title outside the light, and the frame check
+      // held the film), and the verses showing above the divider (13:33 is under the parts); the Bible is in English in
+      // every film.
       part: (page) => [
-        page.getByRole('button', { name: uiPattern('recording.player.playTitle') }).locator('visible=true').first(),
-        button(page, uiText('recording.player.addNoteHere')),
+        page.getByRole('button', { name: uiPattern('recording.player.playTitle') }).locator('visible=true').first().locator('xpath=../..'),
         page.getByText(/Go tell that fox/).locator('visible=true').first()
       ],
       say: 'The Bible for this passage is at the top. Read it, or tap play to hear it, before you speak.',
