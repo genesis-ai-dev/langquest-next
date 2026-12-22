@@ -211,7 +211,8 @@
       "damagedCount_other": "Vipande {{count, number}} vilivyoharibika vimeachwa nje",
       "notAllowed": "Nakala za akiba hazijawashwa kwa shirika lako, au wewe si mwanachama wake.",
       "none": "Bado hakuna nakala ya akiba iliyopakiwa.",
-      "busy": "Seva bado inafungua nakala ya akiba iliyotumwa awali. Jaribu tena baada ya dakika chache."
+      "busy": "Seva bado inafungua nakala ya akiba iliyotumwa awali. Jaribu tena baada ya dakika chache.",
+      "tooMany": "Una nakala nyingi mno za akiba zinazopakiwa. Zimalize, au subiri seva izifungue, kisha ujaribu tena."
     }
   }
 }
