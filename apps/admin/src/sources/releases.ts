@@ -6,8 +6,8 @@ import { githubHeaders, githubRepoUrl } from './githubApi';
 /**
  * Release health (docs/ops-dashboard-plan.md 5.7): one 14-day timeline of
  * merges, Worker deploys and EAS updates with the errors phones reported
- * under it, so "it started after the deploy" shows at a glance; the commit
- * each host serves; and the hosted database's migrations against `main`
+ * under it, so "it started after the deploy" shows at a glance; and the
+ * hosted database's migrations against `main`
  * (the check the watchdog ran by hand, `npm run db:check`). Commit titles,
  * never authors.
  */
@@ -26,13 +26,12 @@ export function mergedPull(message: string): { pr: number; title: string } | nul
 export interface Releases {
   timeline: TimelineEvent[];
   errorsByDay: { day: string; errors: number; crashes: number; installs: number }[];
-  hosts: { url: string; build: string | null; error?: string }[];
   migrations: { applied: string | null; main: string | null; behind: number | null; error?: string };
   notes: string[];
 }
 
 type Env = {
-  DIAG?: Hyperdrive; GITHUB_REPO: string; ADMIN_GITHUB_TOKEN?: string; APP_URL: string; PREVIEW_URL: string;
+  DIAG?: Hyperdrive; GITHUB_REPO: string; ADMIN_GITHUB_TOKEN?: string;
   ADMIN_CLOUDFLARE_TOKEN?: string; CLOUDFLARE_ACCOUNT_ID: string; CLOUDFLARE_WORKERS: string; ADMIN_EXPO_TOKEN?: string; EXPO_PROJECT_ID: string;
 };
 
@@ -95,9 +94,6 @@ export async function releasesSection(env: Env, fetcher: typeof fetch = fetch, n
   const updates = expoSection(env, fetcher)
     .then((s) => s.state === 'ok' && s.data ? s.data.updates.filter((u) => u.at >= since).map((u): TimelineEvent => ({ at: u.at, kind: 'update', text: `EAS update on ${u.branch}${u.runtime ? ` (runtime ${u.runtime})` : ''}` })) : [])
     .catch((e: unknown) => { note(e); return [] as TimelineEvent[]; });
-  const host = (url: string) => fetcher(`${url.replace(/\/+$/, '')}/version.json`, { signal: AbortSignal.timeout(8000) })
-    .then(async (r) => (r.ok ? { url, build: String(((await r.json()) as { build?: unknown }).build ?? '') || null } : { url, build: null, error: `HTTP ${r.status}` }))
-    .catch((e: unknown) => ({ url, build: null, error: e instanceof Error ? e.name : 'no answer' }));
   const files = getJson<{ name: string }[]>(fetcher, `${api}/contents/supabase/migrations?ref=main`, { headers: gh }, 'GitHub migrations')
     .then((list) => list.map((f) => f.name));
   const fromDiag = diag(async (q) => {
@@ -108,13 +104,13 @@ export async function releasesSection(env: Env, fetcher: typeof fetch = fetch, n
     return { errors, applied };
   });
 
-  const [m, d, u, prod, preview, d2, fileNames] = await Promise.all([merges, deploys, updates, host(env.APP_URL), host(env.PREVIEW_URL), fromDiag, files.catch((e: unknown) => { note(e); return null; })]);
+  const [m, d, u, d2, fileNames] = await Promise.all([merges, deploys, updates, fromDiag, files.catch((e: unknown) => { note(e); return null; })]);
   const migrations: Releases['migrations'] = d2.applied && fileNames
     ? { applied: d2.applied.latest, ...migrationsBehind(d2.applied.latest, fileNames) }
     : { applied: d2.applied?.latest ?? null, main: null, behind: null, error: d2.applied ? 'Could not list migrations on main.' : 'Needs migration 20261023100000_ops_dashboard.sql on this database.' };
   const r: Releases = {
     timeline: [...m, ...d, ...u].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
-    errorsByDay: d2.errors, hosts: [prod, preview], migrations, notes
+    errorsByDay: d2.errors, migrations, notes
   };
   return ok(r, releaseAlerts(r));
 }

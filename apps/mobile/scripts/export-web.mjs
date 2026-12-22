@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The web build (decisions.md 58): `npm run export:web -- <development|preview|production>`.
+// The web build (decisions.md 58): `npm run export:web -- <development|production>`.
 //
 // 1. `expo export -p web` with that environment's public settings
 //    (apps/mobile/.env.<env>) and EXPO_PUBLIC_BUILD_ID, the commit.
@@ -38,8 +38,8 @@ if (![FIRST_VISIT_BUDGET_BYTES, TOTAL_BUDGET_BYTES].every((n) => Number.isIntege
   throw new Error('webBudget.json needs firstVisitBytes and allChunksBytes, each a whole number of bytes');
 }
 const env = process.argv[2] ?? 'production';
-if (!['development', 'preview', 'production'].includes(env)) {
-  console.error(`usage: npm run export:web -- <development|preview|production>, got ${env}`);
+if (!['development', 'production'].includes(env)) {
+  console.error(`usage: npm run export:web -- <development|production>, got ${env}`);
   process.exit(2);
 }
 const dist = path.join(app, 'dist');

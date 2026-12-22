@@ -2,8 +2,8 @@
 # Change one setting the infrastructure-as-code way (docs/environments.md):
 # write it to its file, commit that file alone, then say or do what applies it.
 #
-#   npm run env:update -- preview EXPO_PUBLIC_FOO 'value'           public: plain in apps/mobile/.env.preview, then EAS
-#   npm run env:update -- preview INVITE_RELAY_SECRET               secret: asks (hidden), encrypts into .env.preview
+#   npm run env:update -- production EXPO_PUBLIC_FOO 'value'        public: plain in apps/mobile/.env.production, then EAS
+#   npm run env:update -- production INVITE_RELAY_SECRET            secret: asks (hidden), encrypts into .env.production
 #   openssl rand -hex 32 | npm run --silent env:update -- production PUSH_DELIVERY_SECRET
 #
 # Pipe a secret in, as above, never pass it as an argument: npm prints a
@@ -17,8 +17,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 env="${1:-}"; key="${2:-}"
-case "$env" in development|preview|production) ;; *)
-  echo "usage: npm run env:update -- <development|preview|production> KEY ['value']" >&2; exit 2 ;;
+case "$env" in development|production) ;; *)
+  echo "usage: npm run env:update -- <development|production> KEY ['value']" >&2; exit 2 ;;
 esac
 [[ "$key" =~ ^[A-Z][A-Z0-9_]*$ ]] || { echo "x KEY must be UPPER_SNAKE_CASE, got '$key'" >&2; exit 2; }
 [[ "$key" == DOTENV_* ]] && { echo "x $key is managed by dotenvx itself" >&2; exit 2; }

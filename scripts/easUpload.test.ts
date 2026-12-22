@@ -19,7 +19,7 @@ it('an upload to EAS leaves out no tracked file but the encrypted env files', ()
   const r = spawnSync('git', ['ls-files', '--cached', '--ignored', '--exclude-from=.easignore'], { cwd: root, encoding: 'utf8' });
   expect(r.status).toBe(0);
   const left = r.stdout.split('\n').filter(Boolean);
-  expect(left.filter((file) => !/(^|\/)\.env\.(development|preview|production)$/.test(file))).toEqual([]);
+  expect(left.filter((file) => !/(^|\/)\.env\.(development|production)$/.test(file))).toEqual([]);
   expect(left).toContain('apps/mobile/.env.production');
 });
 
