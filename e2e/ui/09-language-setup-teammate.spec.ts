@@ -13,9 +13,9 @@ const world = useWorld();
 
 test.beforeEach(async ({ page }) => { await quietReloads(page); });
 
-/** A teammate's change to the organization, sent from another device. */
+/** A change to the organization, sent from another device (an admin's, as only an admin may make every one of these). */
 async function teammate(w: UiWorld, type: string, payload: Record<string, unknown>): Promise<void> {
-  const org = await clientAs(w, 'COORD', 'org');
+  const org = await clientAs(w, 'ADMIN', 'org');
   await org.appendMany([{ id: randomUUID(), type, payload }] as never);
   await send(org as never, `a teammate's ${type}`);
 }
@@ -31,7 +31,7 @@ async function leaveNewRoleWhileATeammateMakes(page: Page, w: UiWorld, name: str
 
 test('SETUP-090 A teammate renames while the rename sheet is open: what was typed stays', async ({ page }) => {
   const w = world();
-  await openAs(page, w, 'COORD');
+  await openAs(page, w, 'ADMIN');
   await orgHome(page, w);
   await byId(page, 'org-rename').click();
   await field(page, 'Its name').fill('My own name for us');

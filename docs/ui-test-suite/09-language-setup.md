@@ -2324,7 +2324,7 @@ Expected:
 ---
 
 ### SETUP-090 A teammate renames while the rename sheet is open
-Roles: COORD · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 What a person types in a sheet stays until they save or close it. Before
 2026-12-22 the teammate's name replaced it. The web test is in
@@ -2336,7 +2336,7 @@ Preconditions (in addition to the global ones):
 Steps:
 1. Device 1: Org home → the pencil beside the name. Type "My own name for
    us". Do not save.
-2. Device 2 (another coordinator or an admin): rename the organization.
+2. Device 2 (another admin): rename the organization.
 3. Device 1: wait until the new name arrives. Read the field.
 4. Close the sheet, and open it again.
 5. Do steps 1 to 3 with a language's name.
