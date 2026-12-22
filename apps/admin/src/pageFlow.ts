@@ -6,7 +6,8 @@
  * the agentic bpmn diagram for each one and see how many tokens were spent at each step (if possible)". No special
  * kinds of node: what passes back and forth, over time. The button is on the opened card, not under Details, and the
  * lanes' names stay at the left while the steps scroll (2026-12-22: "show a button in the card's simple view to open up
- * the bpmn diagram with sticky swimlane labels").
+ * the bpmn diagram with sticky swimlane labels"). The dates stay at the top while the lanes scroll, and the date of the
+ * steps in view stays beside the names (2026-12-22: "The bpmn swimlane diagram should have a sticky date").
  *
  * The facts come from diag.ops_issue_flow (sources/issueFlow.ts): the issue's steps (ops.user_issue_steps), the
  * research item that found it, its after-merge checks, the times of the instructions sent from its card, and the
@@ -14,8 +15,9 @@
  * PR 1282). A session that also worked on other items says so, and the box gives this issue's part. A box from
  * before the notes says "Tokens not kept".
  *
- * FLOW_LOGIC is pure, and apps/admin/test/flow.test.ts runs it with new Function. The drawing is two SVG
- * strings side by side, the names and the steps, placed by their own attributes (the page allows no style attribute), so a redraw of the card keeps it.
+ * FLOW_LOGIC is pure, and apps/admin/test/flow.test.ts runs it with new Function. The drawing is a row of dates over
+ * two SVG strings side by side, the names and the steps, sized by their own attributes (the page allows no style
+ * attribute), so a redraw of the card keeps it.
  */
 
 /** The look, inside page.ts's style element. Every class starts with fl-, so no other file's rule reaches it. */
@@ -25,8 +27,17 @@ export const FLOW_CSS = String.raw`
 .fl-wrap { display: grid; gap: 8px; margin: 4px 0 8px; } .fl-wrap > * { min-width: 0; }
 .fl-wrap .fl-say { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--ink2); }
 .fl-wrap .fl-say b { color: var(--ink); }
-.fl-scroll { overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
-.fl-in { display: flex; width: max-content; }
+/* The diagram scrolls both ways in its own box, as the timelines do (.il-view), so the dates and the names stay in view. */
+.fl-scroll { overflow: auto; max-height: min(640px, 72vh); scroll-padding: 34px 0 0 150px; overscroll-behavior-x: contain; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.fl-in { width: max-content; }
+.fl-rows { display: flex; }
+/* The dates stay at the top. Each day is as wide as its steps, and its words stay beside the names until the next day comes. */
+.fl-days { display: flex; position: sticky; top: 0; z-index: 2; background: var(--card); border-bottom: 1px solid var(--line); }
+.fl-corner { flex: none; position: sticky; left: 0; z-index: 1; background: var(--card); box-shadow: 1px 0 0 var(--line); }
+.fl-day { flex: none; display: grid; align-items: center; justify-items: start; }
+.fl-day > * { grid-area: 1 / 1; }
+.fl-day + .fl-day { box-shadow: -1px 0 0 var(--line); }
+.fl-day > span { position: sticky; left: 150px; padding: 0 8px; font-size: 12px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
 .fl-svg { display: block; flex: none; font-family: inherit; }
 /* The names of the lanes stay at the left while the steps scroll under them. */
 .fl-svg.fl-names { position: sticky; left: 0; z-index: 1; background: var(--card); box-shadow: 1px 0 0 var(--line); }
@@ -34,7 +45,6 @@ export const FLOW_CSS = String.raw`
 .fl-svg .fl-lane.fl-odd { fill: transparent; }
 .fl-svg .fl-lname { font-size: 12px; font-weight: 600; fill: var(--ink); }
 .fl-svg .fl-ltok { font-size: 11px; fill: var(--muted); }
-.fl-svg .fl-day { font-size: 11px; font-weight: 600; fill: var(--muted); letter-spacing: .04em; }
 .fl-svg .fl-sep { stroke: var(--line); stroke-dasharray: 4 4; }
 .fl-svg .fl-arrow { fill: none; stroke: var(--ink2); stroke-width: 1.2; }
 .fl-svg .fl-head { fill: var(--ink2); }
@@ -214,6 +224,8 @@ const flTitle = (titles) => titles.map((x, i) => i ? x.charAt(0).toLowerCase() +
 /** Short numbers for a lane's name: 6.5M, 480K. */
 const flShort = (n) => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n));
 const FL = { label: 150, col: 232, box: 164, boxH: 112, lane: 128, head: 34 };
+/** An empty drawing that gives its box a size: the page allows no style attribute. */
+const flSize = (w, h) => '<svg class="fl-svg" width="' + w + '" height="' + h + '" aria-hidden="true"></svg>';
 /** A lane's name in lines of at most 20 letters, so it stays in its column. */
 function flLines(name) {
   const lines = [''];
@@ -221,35 +233,37 @@ function flLines(name) {
   return lines;
 }
 /**
- * The drawing: one SVG for the lanes' names, which stays at the left, and one for the steps: its lanes, a box for each step in its own column (the oldest at the left), a line between
- * days, and an arrow from each box to the next with what passes. fmt gives the time and the day in the admin's own
+ * The drawing: a row of dates, which stays at the top, over one SVG for the lanes' names, which stays at the left, and
+ * one for the steps: its lanes, a box for each step in its own column (the oldest at the left), a line between days,
+ * and an arrow from each box to the next with what passes. fmt gives the time and the day in the admin's own
  * clock (the page's), so the tests can give fixed words.
  */
 function flowSvg(m, fmt) {
   const t = fmt || { time: (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), day: (ms) => new Date(ms).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) };
   const row = Object.fromEntries(m.lanes.map((l, i) => [l.id, i]));
-  const W = m.boxes.length * FL.col + 24, H = FL.head + m.lanes.length * FL.lane + 8;
-  const x = (i) => i * FL.col + 20, y = (lane) => FL.head + row[lane] * FL.lane + (FL.lane - FL.boxH) / 2;
-  const lane = (i, w) => '<rect class="fl-lane' + (i % 2 ? ' fl-odd' : '') + '" x="0" y="' + (FL.head + i * FL.lane) + '" width="' + w + '" height="' + FL.lane + '"/>';
+  const W = m.boxes.length * FL.col + 24, H = m.lanes.length * FL.lane + 8;
+  const x = (i) => i * FL.col + 20, y = (lane) => row[lane] * FL.lane + (FL.lane - FL.boxH) / 2;
+  const lane = (i, w) => '<rect class="fl-lane' + (i % 2 ? ' fl-odd' : '') + '" x="0" y="' + (i * FL.lane) + '" width="' + w + '" height="' + FL.lane + '"/>';
   const names = '<svg class="fl-svg fl-names" xmlns="http://www.w3.org/2000/svg" width="' + FL.label + '" height="' + H + '" viewBox="0 0 ' + FL.label + ' ' + H + '" role="img" aria-label="' +
     esc('The lanes: ' + m.lanes.map((l) => l.name).join(', ')) + '">' + m.lanes.map((l, i) => {
-      const said = flLines(l.name), mid = FL.head + i * FL.lane + FL.lane / 2 - (said.length - 1) * 7.5;
+      const said = flLines(l.name), mid = i * FL.lane + FL.lane / 2 - (said.length - 1) * 7.5;
       return lane(i, FL.label) + '<text class="fl-lname" y="' + (mid - 4) + '">' + said.map((w, n) => '<tspan x="12" dy="' + (n ? 15 : 0) + '">' + esc(w) + '</tspan>').join('') + '</text>' +
         '<text class="fl-ltok" x="12" y="' + (mid + 13 + (said.length - 1) * 15) + '">' + esc(!l.claude ? 'no Claude' : l.kept ? 'about ' + flShort(l.own) + ' tokens' : 'tokens not kept') + '</text>';
     }).join('') + '</svg>';
   let out = '<svg class="fl-svg" xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' +
     esc('How ' + m.issue + ' moved between the agents, step by step') + '"><defs><marker id="fl-head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="fl-head" d="M0 0 L8 4 L0 8 z"/></marker></defs>';
   m.lanes.forEach((l, i) => { out += lane(i, W); });
-  // A line where a new day starts, with the day over it.
-  let last = '';
+  // A line where a new day starts. Its date is in the row over the drawing, over all the steps of that day.
+  const days = [];
   m.boxes.forEach((b, i) => {
     const d = t.day(b.at);
-    if (d === last) return;
-    last = d;
-    const lx = x(i) - (FL.col - FL.box) / 2;
-    if (i) out += '<line class="fl-sep" x1="' + lx + '" y1="4" x2="' + lx + '" y2="' + H + '"/>';
-    out += '<text class="fl-day" x="' + (lx + 6) + '" y="20">' + esc(d) + '</text>';
+    if (days.length && days[days.length - 1].day === d) return;
+    const from = i ? x(i) - (FL.col - FL.box) / 2 : 0;
+    if (i) out += '<line class="fl-sep" x1="' + from + '" y1="0" x2="' + from + '" y2="' + H + '"/>';
+    days.push({ day: d, from });
   });
+  const dates = '<div class="fl-days"><div class="fl-corner">' + flSize(FL.label, FL.head) + '</div>' + days.map((d, i) =>
+    '<div class="fl-day">' + flSize((i + 1 < days.length ? days[i + 1].from : W) - d.from, FL.head) + '<span>' + esc(d.day) + '</span></div>').join('') + '</div>';
   // The arrows under the boxes: from each box to the next, with what passes.
   for (let i = 0; i + 1 < m.boxes.length; i++) {
     const a = m.boxes[i], b = m.boxes[i + 1];
@@ -269,7 +283,7 @@ function flowSvg(m, fmt) {
       (b.look ? ' fl-' + b.look : '') + '"' + (link ? ' href="' + esc(link) + '" target="_blank" rel="noopener"' : '') + ' title="' + esc(tip) + '"><b>' + esc(flTitle(b.titles)) + '</b>' +
       '<span class="fl-meta">' + esc(meta) + '</span><span class="fl-tok' + (b.tok.kept ? ' fl-kept' : '') + '">' + esc(b.tok.said) + '</span></' + tag + '></foreignObject>';
   });
-  return '<div class="fl-in">' + names + out + '</svg></div>';
+  return '<div class="fl-in">' + dates + '<div class="fl-rows">' + names + out + '</svg></div></div>';
 }
 /** The words over the drawing: the issue's tokens, and what the boxes without a count mean. */
 function flowSaid(m) {
@@ -313,13 +327,13 @@ function flowShow(issue) {
     b.setAttribute('aria-expanded', String(open));
     b.textContent = flowWords(open);
     const old = b.nextElementSibling && b.nextElementSibling.dataset.flowbox ? b.nextElementSibling : null;
-    const was = old && old.querySelector('.fl-scroll'), left = was ? was.scrollLeft : 0;
+    const was = old && old.querySelector('.fl-scroll'), left = was ? was.scrollLeft : 0, top = was ? was.scrollTop : 0;
     if (old) old.remove();
     if (!open) continue;
     b.insertAdjacentHTML('afterend', flowBody(issue));
     // The answer that comes while the person reads keeps the place they scrolled to.
     const box = b.nextElementSibling.querySelector('.fl-scroll');
-    if (box) box.scrollLeft = left;
+    if (box) { box.scrollLeft = left; box.scrollTop = top; }
   }
 }
 async function flowLoad(issue) {
