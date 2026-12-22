@@ -5,6 +5,7 @@ import { fromService, resolveRange } from './blobs';
 import { serviceClient, type Env } from './env';
 import { subtleSha256 } from './nearbyKeys';
 import { RELAY_MAX_BODY, relayAs, type RelayWork } from './relay';
+import { bytesUpTo } from './requestBody';
 
 /**
  * Backups uploaded through the web app (docs/backup-files-plan.md 6.2). A person signed in sends
@@ -287,9 +288,9 @@ async function begin(request: Request, profileId: string, deps: BackupDeps): Pro
   if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_SIZE) {
     return json(400, { error: 'Send x-backup-size: the size of the file in bytes, at most 4 GB.', code: 'size' });
   }
-  if (Number(request.headers.get('content-length') ?? 0) > HEAD_BYTES) return json(413, { error: 'Send only the first 64 KB of the file.', code: 'too-long' });
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.length > HEAD_BYTES) return json(413, { error: 'Send only the first 64 KB of the file.', code: 'too-long' });
+  // Read only up to the head's size, with or without Content-Length (LAN-588): a chunked body has none, and arrayBuffer() would hold all of it.
+  const bytes = await bytesUpTo(request, HEAD_BYTES);
+  if (!bytes) return json(413, { error: 'Send only the first 64 KB of the file.', code: 'too-long' });
   const head = readBackupHead(bytes);
   if ('error' in head) {
     return json(400, head.error === 'newer'

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { body, MAX_BODY_BYTES } from '../worker/agent/http';
 import { handleRoadmap, type RoadmapDeps } from '../worker/roadmap';
-import { textUpTo } from '../worker/requestBody';
+import { bytesUpTo, textUpTo } from '../worker/requestBody';
 import { JSON_BODY_MAX, jsonUpTo } from '../../../supabase/functions/_shared/requestBody';
 
 /**
@@ -57,6 +57,18 @@ describe('textUpTo (worker/requestBody.ts)', () => {
     const { stream, seen } = chunked(64 * KB, 1600);
     expect(await textUpTo(request('https://x/', stream, { 'content-length': String(100 * KB * KB) }), 256 * KB)).toBeNull();
     expect(seen.bytes).toBe(0);
+  });
+});
+
+describe('bytesUpTo (worker/requestBody.ts)', () => {
+  it('gives the bytes of a body within the size as sent, and refuses a chunked one past it after one piece more', async () => {
+    const sent = new Uint8Array([0xef, 0xbb, 0xbf, 0, 255, 7]);
+    const { stream } = chunked(0, 2, (i) => (i === 0 ? sent.subarray(0, 4) : sent.subarray(4)));
+    expect(await bytesUpTo(request('https://x/', stream), 6)).toEqual(sent);
+    expect(await bytesUpTo(new Request('https://x/', { method: 'POST' }), 6)).toEqual(new Uint8Array(0));
+    const big = chunked(64 * KB, 1600);
+    expect(await bytesUpTo(request('https://x/', big.stream), 64 * KB)).toBeNull();
+    expect(big.seen.bytes).toBeLessThanOrEqual(128 * KB);
   });
 });
 

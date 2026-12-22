@@ -220,6 +220,29 @@ describe('beginning a backup upload', () => {
     expect(backupKeyIds(undefined)).toEqual([]);
   });
 
+  it('stops reading a head sent with no Content-Length at 64 KB, so one member cannot fill the Worker\'s memory (LAN-588)', async () => {
+    const s = setup();
+    const piece = 64 * 1024;
+    let taken = 0;
+    let left = 640; // 40 MB, chunked: no Content-Length for the first check to read
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (left-- === 0) return controller.close();
+        taken += piece;
+        controller.enqueue(new Uint8Array(piece));
+      }
+    }, { highWaterMark: 0 });
+    const r = new Request(at('/api/backups'), {
+      method: 'POST', body: stream, duplex: 'half', headers: { 'x-backup-size': String(SIZE), authorization: 'Bearer token-ana' }
+    } as RequestInit);
+    expect(r.headers.get('content-length')).toBeNull();
+    const res = await handleBackups(r, s.deps);
+    expect(res.status).toBe(413);
+    expect(await res.json()).toMatchObject({ code: 'too-long' });
+    expect(taken).toBeLessThanOrEqual(HEAD_BYTES + piece);
+    expect(s.store.rows.size).toBe(0);
+  });
+
   it('resumes an upload where it stopped, and begins again for another file of the same id or one that failed', async () => {
     const s = setup();
     const head = backupHeadBytes(await headerOf());
