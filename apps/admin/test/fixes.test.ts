@@ -151,7 +151,7 @@ describe('a line\'s state, from its Linear issue and the pull requests that name
     const ud = { issues: [lan312, other], fixes: { 'LAN-312': { at: '2026-11-22T06:59:49Z' }, 'LAN-5': { at: '2026-11-22T06:59:49Z' } } };
     const live = logic.withLiveLines(ud, [build], kinds, [], at('2026-11-26T19:00:00Z'));
     expect(live.issues[0]).toMatchObject({ issue: 'LAN-312', back: true, closedAt: '2026-11-24T03:10:53Z' });
-    expect(String(live.issues[0]!.solution)).toContain('LAN-312 is closed in Linear, but the problem shows on this page now.');
+    expect(String(live.issues[0]!.solution)).toContain('LAN-312 is closed, but the problem shows on this page now.');
     // Only the issue whose line shows: LAN-5's line is gone, so its close holds.
     expect(live.issues[1]).toBe(other);
     expect(Object.keys(live.fixes ?? {})).toEqual(['LAN-5']);

@@ -96,7 +96,7 @@ export function forwardMessage(item: ForwardItem): Omit<ForwardMessage, 'to'> {
     ...(item.picture ? ['Attached: a picture the person added.'] : []),
     ...(context.length ? ['', 'The phone:', ...context] : []),
     '', replyTo ? `To answer, reply to this email. The answer goes to ${replyTo}.` : 'The person cannot get an answer by email: they did not share an address.',
-    `The report, with what Claude found and its Linear issue: ${REPORTS_PAGE}`
+    `The report, with what Claude found and its issue: ${REPORTS_PAGE}`
   ].join('\n');
   const said = words ? line(words, 80) : 'a voice note';
   return {

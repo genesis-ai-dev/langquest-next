@@ -1,7 +1,7 @@
 // The rules the watches' scripts and the server share, in one place: the watch for user issues
 // (scripts/user-issues.mjs and the files it is split into, scripts/agent-research.mjs), the nightly look
 // at the tutorial videos (scripts/tutorial-review.mjs), and what the app's Worker checks of what they send
-// (server/userIssues.ts, server/linear.ts, server/tutorialFeedback.ts import these). Plain Node with no
+// (server/userIssues.ts, server/issues.ts, server/tutorialFeedback.ts import these). Plain Node with no
 // import at all, as scripts/card-words.mjs is: the workflows copy it beside the scripts before Claude runs
 // (.github/workflows/user-issues.yml, tutorial-review.yml), so the steps after Claude run a trusted copy.
 // Types: watch-model.d.mts.

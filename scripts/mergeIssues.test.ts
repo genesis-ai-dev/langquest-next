@@ -146,7 +146,7 @@ describe('the workflow', () => {
   it('checks each merge with the agent team\'s token, after the named issues moved, and applies from the copy made before Claude', () => {
     expect(yml).toContain('needs: deploying');
     expect(yml).toContain('secrets.AGENT_TEAM_CLAUDE_TOKEN');
-    const copy = 'cp scripts/merge-issues.mjs scripts/merge-checks-door.mjs scripts/gh.mjs scripts/linear-sync.mjs';
+    const copy = 'cp scripts/merge-issues.mjs scripts/merge-checks-door.mjs scripts/gh.mjs scripts/issues-door.mjs scripts/linear-sync.mjs';
     expect(yml.indexOf(copy)).toBeGreaterThan(-1);
     expect(yml.indexOf(copy)).toBeLessThan(yml.indexOf('claude -p'));
     expect(yml).toContain('--from-copy');

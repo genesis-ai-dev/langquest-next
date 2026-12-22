@@ -33,7 +33,7 @@
 #           (docs/nearby-sync-plan.md section 7, phase 5).
 # nightly:  the whole web UI suite, a fleet scenario and Stryker on core and sync,
 #           on a schedule; not blocking, but each job files its failures in
-#           Linear (scripts/nightly-report.mjs; a dry run off main) and
+#           the issues (scripts/nightly-report.mjs; a dry run off main) and
 #           leaves one line on the run, which the ops dashboard's Nightly
 #           tests part reads (decisions.md 209). The
 #           flake tracker reads the last runs' reports and files the tests
@@ -595,6 +595,10 @@ jobs:
     needs: [scope, checks, unit, coverage, server, web-smoke, ui-web, android-native, ios-native]
     if: always()
     runs-on: ubuntu-latest
+    # id-token: the app Worker's /api/issues lets this workflow file and change issues by it (scripts/issues-door.mjs).
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 5
     steps:
       - name: Every needed job passed
@@ -622,11 +626,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: failure() && github.event_name == 'push' && steps.verdict.outputs.checks-failed == 'true'
         with: { sparse-checkout: scripts }
-      - name: Tell Linear (checks failed on main)
+      - name: Tell the issues (checks failed on main)
         if: failure() && github.event_name == 'push' && steps.verdict.outputs.checks-failed == 'true'
         continue-on-error: true
-        env:
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
         run: node scripts/linear-sync.mjs lane --name checks --status failed --sha "$GITHUB_SHA" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       # A green pull request run names the tree it tested (the pull request
       # merged with main), so the merge queue can take this run for its
@@ -682,9 +684,13 @@ jobs:
           dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
 
   nightly-ui-web:
-    # The whole web UI suite, quarantine apart. Not blocking; its failures go to Linear.
+    # The whole web UI suite, quarantine apart. Not blocking; its failures go to the issues.
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)
     runs-on: ubuntu-latest
+    # id-token: the app Worker's /api/issues lets this workflow file and change issues by it (scripts/issues-door.mjs).
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 120
     env:
       CI: 'true'
@@ -731,10 +737,9 @@ jobs:
         if: always()
         with: { phase: save, job-images: 'true' }
       # An issue per failing test, or one for the run when it broke as a whole.
-      - name: Tell Linear and the ops dashboard
+      - name: Tell the issues and the ops dashboard
         if: always()
         env:
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           JOB_STATUS: ${{ job.status }}
           DRY: ${{ github.ref != 'refs/heads/main' && '--dry-run' || '' }}
         run: node scripts/nightly-report.mjs ui --status "$JOB_STATUS" --sha "$GITHUB_SHA" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" $DRY
@@ -793,7 +798,7 @@ jobs:
     # The tests that do not pass every run. Retries are off, so a flake only
     # shows over many runs: this reads the ui-web report artifacts of the last
     # 40 pull request and push runs (scripts/ui-flake-report.mjs), prints the
-    # tests under 95% (seen in at least 5 runs) and keeps one Linear issue for
+    # tests under 95% (seen in at least 5 runs) and keeps one issue for
     # them, commenting when the list changes. Not blocking, and it needs no
     # dependency, so no npm ci.
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)
@@ -801,6 +806,7 @@ jobs:
     timeout-minutes: 20
     continue-on-error: true
     permissions:
+      id-token: write
       contents: read
       # Lists runs and downloads their artifacts; nothing is written to GitHub.
       actions: read
@@ -811,7 +817,6 @@ jobs:
       - name: Pass rates of the last runs
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           DRY: ${{ github.ref != 'refs/heads/main' && '--dry-run' || '' }}
         run: node scripts/ui-flake-report.mjs --runs 40 --threshold 0.95 --min 5 --sha "$GITHUB_SHA" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" $DRY
 
@@ -821,6 +826,10 @@ jobs:
     # lost exactly, each cost within 10%), every report kept as an artifact.
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)
     runs-on: ubuntu-latest
+    # id-token: the app Worker's /api/issues lets this workflow file and change issues by it (scripts/issues-door.mjs).
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -833,10 +842,9 @@ jobs:
         with:
           name: fleet-guard
           path: fleet-guard.json
-      - name: Tell Linear and the ops dashboard
+      - name: Tell the issues and the ops dashboard
         if: always()
         env:
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           JOB_STATUS: ${{ job.status }}
           DRY: ${{ github.ref != 'refs/heads/main' && '--dry-run' || '' }}
         run: node scripts/nightly-report.mjs job --name nightly-fleet --status "$JOB_STATUS" --sha "$GITHUB_SHA" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" $DRY
@@ -896,13 +904,17 @@ jobs:
 
   nightly-mutation:
     # The shards' reports as one per package, each scored and held to its floor;
-    # the one Linear hears about. The merge fails when a package killed no mutant
+    # the one the issues hear about. The merge fails when a package killed no mutant
     # or scored under its config's thresholds.break (decisions.md 167, amended
     # 2026-12-04), and says each score's change since the last night it has kept,
     # and the files that fell, on the line the ops dashboard shows.
     needs: nightly-mutation-shard
     if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly))
     runs-on: ubuntu-latest
+    # id-token: the app Worker's /api/issues lets this workflow file and change issues by it (scripts/issues-door.mjs).
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -935,10 +947,9 @@ jobs:
           name: mutation
           path: reports/mutation
           if-no-files-found: ignore
-      - name: Tell Linear and the ops dashboard
+      - name: Tell the issues and the ops dashboard
         if: always()
         env:
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           # Failed when a shard failed or was cancelled, or the merge did.
           JOB_STATUS: ${{ needs.nightly-mutation-shard.result != 'success' && needs.nightly-mutation-shard.result || job.status }}
           DRY: ${{ github.ref != 'refs/heads/main' && '--dry-run' || '' }}

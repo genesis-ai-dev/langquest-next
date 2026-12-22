@@ -72,7 +72,7 @@ document.addEventListener('click', (e) => {
     // The card the suggestion is on, when it is in a tab's list: its answer leaves a short card in its place.
     const a = VIDEOS && VIDEOS.admin.find((x) => x.suggestion && x.suggestion.id === id);
     const fixes = sg.dataset.kind !== 'code' && sg.dataset.kind !== 'new';
-    if (d === 'accept' && confirm('Accept this suggestion?' + (sg.dataset.kind === 'code' ? ' It goes to Linear.' : sg.dataset.kind === 'new' ? '' : ' Claude makes the change as a pull request that merges itself when its checks pass.'))) {
+    if (d === 'accept' && confirm('Accept this suggestion?' + (sg.dataset.kind === 'code' ? ' It becomes an issue.' : sg.dataset.kind === 'new' ? '' : ' Claude makes the change as a pull request that merges itself when its checks pass.'))) {
       perform({ kind: 'tutorial-suggestion', id, decision: 'accept', detail: null, reason: null }, sg, { card: a && tabCard(sg, a, {
         pill: fixes ? ['Claude acts next', 'claude'] : ['Accepted', 'done'],
         where: fixes ? ['Claude starts the change at its next fix run, ' + fixRunSaid() + '. The card is now under Automatic.', 'auto', 'Show Automatic'] : ['The card left this list.'] }) });
