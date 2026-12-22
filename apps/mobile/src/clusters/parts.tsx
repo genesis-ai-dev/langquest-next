@@ -10,7 +10,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
-import { Field, Group, Ico, PrimaryBtn, Sheet, CheckRow, IconTile } from '../ui/kit';
+import { Field, FoldHeading, Group, Ico, PrimaryBtn, Sheet, CheckRow, IconTile } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { failureMessage } from '../diagnostics/report';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
@@ -19,7 +19,6 @@ import { Text } from '../ui/text';
 import { C, radius, space, target, TINT, type as T } from '../ui/theme';
 import { clusterEvents, clusterNamed, liveClusterLanguages, newClusterId, type ClusterEvent, type LanguageGroup } from './model';
 import { appendClusterEvents } from './clusterActions';
-import { a11yState } from '../ui/a11yModel';
 
 /** A cluster's tile: layers, in amber. */
 export function ClusterTile(props: { size?: number }) {
@@ -38,23 +37,13 @@ export function LanguageGroupCard(props: { group: LanguageGroup; open: boolean; 
   const cluster = group.kind === 'cluster';
   const title = cluster ? group.name : t('clusters.status.none');
   const count = group.languageIds.length;
-  const toggle = useHelpSpot(title, cluster ? t('org.home.clusterGroupHelp') : t('org.home.looseGroupHelp'), props.onToggle);
   const open = useHelpSpot(t('org.home.openCluster', { cluster: title }), t('org.home.openClusterHelp'), props.onOpenCluster);
   const [bg, fg] = cluster ? [TINT.amber, TINT.amberText] : [TINT.gray, TINT.grayText];
   return (
     <Group style={props.current ? styles.groupCurrent : undefined}>
       <View style={[styles.head, { backgroundColor: bg }, props.open && styles.headOpen]}>
-        <Pressable testID={`language-group-${group.key}`} onPress={toggle.onPress} accessibilityRole="button" {...a11yState({ expanded: props.open }, 'button')}
-          // The web reads only aria-*: whether its languages show.
-          aria-expanded={props.open}
-          accessibilityLabel={t('shell.a11y.labelDetail', { label: title, detail: t('clusters.language.count', { count }) })}
-          accessibilityHint={props.open ? t('shell.kit.hidesDetails') : t('shell.kit.showsDetails')}
-          style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}>
-          <Ico name={props.open ? 'down' : 'right'} size={22} color={fg} />
-          <Text style={styles.title}>{title}</Text>
-          <View style={styles.count}><Text style={[txt.xsStrong, { color: fg }]}>{formatNumber(count)}</Text></View>
-          <HelpBadge spot={toggle} inset />
-        </Pressable>
+        <FoldHeading testID={`language-group-${group.key}`} title={title} count={formatNumber(count)} countSaid={t('clusters.language.count', { count })} color={fg}
+          open={props.open} onToggle={props.onToggle} help={cluster ? t('org.home.clusterGroupHelp') : t('org.home.looseGroupHelp')} />
         {props.onOpenCluster ? (
           <Pressable testID={`language-group-open-${group.key}`} onPress={open.onPress} accessibilityRole="button" accessibilityLabel={t('org.home.openCluster', { cluster: title })}
             style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
@@ -150,9 +139,6 @@ export function LanguageClustersChip(props: { ctx: Ctx; languageId: string; lang
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', minHeight: target.primary, paddingEnd: space.xs },
   headOpen: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.border },
-  toggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: target.primary, paddingVertical: space.sm, paddingStart: space.lg, paddingEnd: space.sm },
-  title: { flexShrink: 1, fontSize: T.base, fontWeight: '700', color: C.dark },
-  count: { minWidth: 28, paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.full, backgroundColor: C.card, alignItems: 'center' },
   more: { width: target.min, height: target.min, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full },
   pressed: { opacity: 0.7 },
   groupCurrent: { borderColor: C.primary, borderWidth: 2 },
