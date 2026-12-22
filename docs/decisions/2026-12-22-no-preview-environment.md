@@ -21,6 +21,10 @@ last published to in October, and one empty recordings bucket.
   `android:install` are gone. A change is tried on the local stack, or as a
   release build made on a developer's machine (`npm run android:release`),
   which reads production's settings, as `npm run start:remote` does.
+- **EAS makes only builds for the field.** The `development` and `simulator`
+  profiles and `npm run sim:build` and `sim:install` are gone too: no workflow
+  used them, and EAS lists one build from them, of 2026-09-29. A development
+  build is made on a developer's machine (`npm run ios`, `npm run android`).
 - **New store builds.** The app no longer claims `next-preview.langquest.org`
   (`app.json`), and that file, `eas.json` and the app's `package.json` scripts
   are part of the native fingerprint, so the merge that carries this makes new

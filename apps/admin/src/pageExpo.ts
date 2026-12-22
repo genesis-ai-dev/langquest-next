@@ -17,8 +17,6 @@ const EAS_STORE = { IOS: 'the App Store', ANDROID: 'Google Play' };
 function easFor(b) {
   if (b.profile === 'production') return 'for ' + (EAS_STORE[b.platform] || 'the store');
   if (b.profile === 'carried') return 'install file to share nearby';
-  if (b.profile === 'development') return 'for developers';
-  if (b.profile === 'simulator') return 'for the iPhone simulator';
   return b.profile || 'build';
 }
 const EAS_STATE = (st) => st === 'ERRORED' ? 'fail' : st === 'FINISHED' ? 'ok' : st === 'CANCELED' ? 'off' : 'run';
@@ -26,7 +24,6 @@ const EAS_RESULT = { fail: 'Failed', ok: 'Built', off: 'Cancelled', run: 'Buildi
 /** Who takes an update branch's updates. */
 function easBranch(name) {
   if (name === 'production') return 'For phones with a store build';
-  if (name === 'development') return 'For developers\' builds';
   return 'Branch ' + name;
 }
 const easPhones = (p) => String(p || '').split(',').map((x) => EAS_PHONE[x.trim().toUpperCase()] || x.trim()).filter(Boolean).join(' and ');

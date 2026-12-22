@@ -11,7 +11,7 @@ them, so no build system holds a key (decisions.md 51).
 
 | Environment | Git branch | Supabase | Cloudflare Workers | App (EAS) |
 | --- | --- | --- | --- | --- |
-| development | your branch | local (`npm run db:start`) | `npm run web:dev` (the Worker, local); `npm run dev` starts both | `npm run app`, development channel |
+| development | your branch | local (`npm run db:start`) | `npm run web:dev` (the Worker, local); `npm run dev` starts both | `npm run app`, on a development build made on your machine (`apps/mobile/README.md`) |
 | production | `main` | the hosted project `xymxnebdwtbkfxlbylch` | `langquest-next`, `langquest-next-invite-email`, `langquest-next-admin` | `production` channel, TestFlight and Play internal |
 
 Pull requests target `main`, and merging one deploys production

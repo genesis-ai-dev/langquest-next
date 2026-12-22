@@ -67,8 +67,6 @@
   "scripts": {
     "start": "node scripts/with-env.mjs development node scripts/with-adb-reverse.mjs expo start",
     "start:remote": "node scripts/with-env.mjs production expo start --dev-client",
-    "sim:build": "eas build --profile simulator --platform ios",
-    "sim:install": "eas build:run --profile simulator --platform ios --latest",
     "android": "node scripts/with-env.mjs development node scripts/with-adb-reverse.mjs expo run:android",
     "android:release": "node scripts/with-env.mjs production expo run:android --variant release --device",
     "ios": "node scripts/with-env.mjs development expo run:ios",

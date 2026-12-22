@@ -203,9 +203,10 @@ Production builds and over-the-air updates come only from merges into
 hook (`scripts/store-build-guard.mjs`) stops a production build that the
 workflow did not start from `main` (decisions.md 156).
 
-Build profiles map to channels of the same name: `development` and
-`production` (`eas.json`), and each profile names the EAS
-environment of the same name. `EXPO_PUBLIC_*` values are inlined into the
+EAS makes only builds for the field (`eas.json`): the `production` profile, and
+`carried`, which extends it. Both take the `production` channel and EAS
+environment. Development builds are made on your machine (Run, above).
+`EXPO_PUBLIC_*` values are inlined into the
 bundle at publish time, so changing one ships as an ordinary update: set it in
 the plain file with `npm run env:update -- production KEY 'value'` from the
 repository root. It commits the file and copies it to EAS, where
