@@ -11,6 +11,7 @@
  */
 
 import { FACE_CSS, FACE_LOGIC } from './pageFace';
+import { TRACK_LOGIC, TRACK_SCRIPT } from './pageTrack';
 
 /** The cards' look, inside page.ts's style element; the face's look (pageFace.ts) after it. */
 export const ISSUE_CSS = String.raw`
@@ -170,6 +171,7 @@ ${FACE_CSS}
 
 /** Pure: apps/admin/test/issues.test.ts runs these with new Function. */
 export const ISSUE_LOGIC = String.raw`${FACE_LOGIC}
+${TRACK_LOGIC}
 /**
  * Where the watch found a user issue, from the family of its first key (scripts/watch-model.mjs FAMILIES).
  * A person who sent it wins over every other key: a report the watch added to an issue it filed for a
@@ -517,6 +519,7 @@ function videoWay(a) {
 
 /** Drawing the cards; uses the page's helpers (esc, when, num, safeLink, prLink, pictureStrip, detailParts) and its state (fixData, VIDEOS). */
 export const ISSUE_SCRIPT = String.raw`
+${TRACK_SCRIPT}
 /** The steps as dots: done, the one it waits at, and those to come; then that in words. Each step is [name, the words while it waits there]. */
 function stepsHtml(steps, at) {
   if (!at) return '';
@@ -593,9 +596,11 @@ function faceCard(c) {
   const more = (c.steps && c.steps[1] ? '<div class="iprog">' + stepsHtml(c.steps[0], c.steps[1]) + '</div>' : '') + long + ((c.short && c.short.more) || '') + (talk.log ? kv(['Talk with Claude', talk.log]) : '') + (c.record || '');
   const bar = (c.short && c.short.bar) || c.side || '';
   const attrs = (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.mine ? ' data-mine="1"' : '') + (c.hidden ? ' hidden' : '') : '');
-  const pill = c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + esc(c.pill[0]) + '</span>' : '';
+  // The pill's dot pulses while something happens on the issue, red when a step failed (pageTrack.ts).
+  const pill = c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + (c.face.dot || '') + esc(c.pill[0]) + '</span>' : '';
   const face = faceHtml(c.face);
-  const body = (c.pics ? '<div class="ishort"><div class="ipic">' + c.pics + '</div><div>' + face + '</div></div>' : face) +
+  // Where the issue is now, as a row of dots, above all else on the opened card (pageTrack.ts).
+  const body = (c.face.track || '') + (c.pics ? '<div class="ishort"><div class="ipic">' + c.pics + '</div><div>' + face + '</div></div>' : face) +
     (bar || more ? '<div class="ibar">' + bar + (more ? '<details class="imore"><summary>Details</summary><div>' + more + '</div></details>' : '') + '</div>' : '') +
     (talk.box ? '<div class="italk"><h5>Talk with Claude</h5>' + talk.box + '</div>' : '');
   if (c.fold) return foldCard(c, attrs, pill, body);
@@ -755,13 +760,26 @@ function issueFace(r, way, record, shown, notes, steps, canMerge) {
   const fix = pr ? [proof ? (proof.state === 'proven' ? 'Proven. ' : 'Not proven. ') : '', prLink(pr) + (pr.state === 'merged' ? ' merged' + (pr.mergedAt ? ' ' + when(pr.mergedAt) : '') + '.' : '.') + (change ? ' ' + esc(change) : ''), proof && proof.state === 'proven' ? 'good' : '']
     : way.tab === 'closed' ? (r.closedAt ? 'Closed ' + when(r.closedAt) + '.' : '')
     : record && record.plan && record.plan.next ? 'No fix yet. Claude proves the cause first.' : 'No fix yet.';
+  // Where the issue is now, as dots (pageTrack.ts); What to do says the same.
+  const t = r.issue ? trackFor(r.issue, { way, notes, fix: record, firstAt: r.firstAt, closedAt: r.closedAt, state: r.state }) : null;
+  const todoArgs = { way, pr, fix: record, notes, issue: r.issue, canMerge, proven: pr ? !!(fixProof(record) && fixProof(record).state === 'proven') : undefined };
+  const todo = issueTodo({ ...todoArgs, track: t });
+  if (t) { const kept = TRACKS.get(r.issue); kept.todo = todoArgs; kept.todoSaid = todo; }
   return {
     see: firstSaid(r.problem) || r.title || '',
     why,
     fix,
-    soFar: issueSoFar({ firstAt: r.firstAt, people: r.people, steps, notes }),
-    todo: esc(issueTodo({ way, pr, fix: record, notes, issue: r.issue, canMerge, proven: pr ? !!(fixProof(record) && fixProof(record).state === 'proven') : undefined }))
+    // A merged step of a pull request that GitHub says is open is not a merge (pageFace.ts issueSoFar).
+    soFar: issueSoFar({ firstAt: r.firstAt, people: r.people, steps, notes, openPrs: openPrNumbers() }),
+    todo: esc(todo),
+    track: t ? trackHtml(r.issue, t) : '',
+    dot: t ? trackDot(t) : ''
   };
+}
+/** The numbers of the pull requests GitHub says are open, as the page read them (sources/fixes.ts). */
+function openPrNumbers() {
+  const prs = typeof fixData !== 'undefined' && fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs || [] : [];
+  return prs.filter((p) => p.state === 'open').map((p) => Number(p.number));
 }
 function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const record = r.issue && fixes ? fixes[r.issue] || null : null;

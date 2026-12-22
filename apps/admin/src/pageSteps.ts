@@ -131,6 +131,8 @@ function stepSaid(s, issue) {
     const said = fixStepSaid(d), proved = d.cause && d.causeProof && /^wrote the fix/.test(said) ? 'proved the cause and ' + said : said;
     return { ...x, said: proved, sub: [causeSaid(d), fixProofSaid(d), who].filter(Boolean).join(' '), look: d.decision === 'merge' ? 'done' : '' };
   }
+  // Linear set done with an open pull request linked: GitHub says it is open, so the step says what happened (LAN-300, 2026-12-17).
+  if (s.kind === 'merged' && typeof openPrNumbers === 'function' && openPrNumbers().includes(Number(s.pr))) return { ...x, who: '', said: issue + ' was marked done in Linear with pull request ' + (s.pr || '') + ', which is not merged.', look: 'bad' };
   if (s.kind === 'merged') return { ...x, who: '', said: 'Pull request ' + (s.pr || '') + ' merged. It fixes ' + issue + '.', look: 'done' };
   if (s.kind === 'state') return { ...x, who: '', said: issue + ' is ' + (d.state || 'changed') + ' in Linear.' };
   if (s.kind === 'closed') return { ...x, who: '', said: issue + ' closed in Linear' + (d.state ? ' as ' + d.state : '') + '.', look: 'done' };

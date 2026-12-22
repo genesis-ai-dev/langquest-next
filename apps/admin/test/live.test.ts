@@ -203,7 +203,7 @@ describe('a report card talks with Claude in place', () => {
     const sent = draw.userReportsHtml({ reports: [report], test: 0 });
     expect(sent).toContain('<p class="said you wait">Say it on the screen.</p>');
     expect(sent).toContain('Claude got your words');
-    expect(sent).toContain('<span class="ipill claude">Claude acts next</span>');
+    expect(sent).toContain('<span class="ipill claude"><i class="tdot" aria-hidden="true"></i>Claude acts next</span>');
     draw.SENDS.clear();
     draw.data(null);
   });
