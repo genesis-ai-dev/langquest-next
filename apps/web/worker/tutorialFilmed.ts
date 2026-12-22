@@ -11,7 +11,8 @@ import type { GithubRun, OidcRule } from './githubOidc';
  *
  * `GET /api/tutorial-filmed` answers the languages filmed each night, as the
  * ops dashboard's switches set them (ops.tutorial_filming, decision
- * 2026-11-21 filming languages switch): `{ languages: ['en', ...] }`.
+ * 2026-11-21 filming languages switch), and how many film at the same time
+ * (ops.tutorial_settings): `{ languages: ['en', ...], atOnce: 5 }`.
  *
  * Only that workflow, run from main, gets in, with the OpenID Connect token
  * GitHub gives the job (githubOidc.ts), as for the nightly look
@@ -29,6 +30,8 @@ export interface FilmedDeps {
   intake(): Promise<'started' | 'running' | 'disabled'>;
   /** The languages filmed each night (`ops_tutorial_filming_languages`). */
   languages(): Promise<string[]>;
+  /** How many languages film at the same time (`ops_tutorial_settings`). */
+  atOnce(): Promise<number>;
 }
 
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } });
@@ -38,6 +41,9 @@ export async function handleTutorialFilmed(request: Request, deps: FilmedDeps): 
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
   const run = token ? await deps.verify(token, FILMED_RULE).catch(() => null) : null;
   if (!run) return json(401, { error: `Only ${FILMED_RULE.workflowRef} gets in, with its GitHub OIDC token.` });
-  if (request.method === 'GET') return json(200, { languages: await deps.languages() });
+  if (request.method === 'GET') {
+    const [languages, atOnce] = await Promise.all([deps.languages(), deps.atOnce()]);
+    return json(200, { languages, atOnce });
+  }
   return json(200, { intake: await deps.intake() });
 }

@@ -78,6 +78,29 @@ begin
   assert (r->>'gone')::int = 1, format('only the failed one: %s', r);
 end $$;
 
+-- How much each stage does at a time (migration *_tutorial_stage_settings.sql): today's numbers until a person
+-- changes one, never outside its limits; the dashboard reads them, and the looks, and never who changed them.
+do $$
+declare v jsonb;
+begin
+  assert (public.ops_tutorial_settings() - 'setAt') = '{"lookFilms": 30, "filmLanguages": 5, "fixChanges": 3}'::jsonb, format('the defaults: %s', public.ops_tutorial_settings());
+  v := public.ops_tutorial_setting_set('lookFilms', 60, '0d000000-0000-0000-0000-0000000000aa');
+  assert (v->>'lookFilms')::int = 60 and (v->>'filmLanguages')::int = 5 and v->>'setAt' is not null, format('one number moved: %s', v);
+  begin perform public.ops_tutorial_setting_set('filmLanguages', 9, null); raise exception 'nine languages at once'; exception when check_violation then null; end;
+  begin perform public.ops_tutorial_setting_set('other', 5, null); raise exception 'no such setting'; exception when invalid_parameter_value then null; end;
+  v := diag.ops_tutorial_stages();
+  assert (v->'settings'->>'lookFilms')::int = 60 and jsonb_array_length(v->'looks') > 0 and v->'looks'->0 ? 'runUrl', format('the dashboard reads the numbers and the looks: %s', v);
+  assert not v->'settings' ? 'setBy', 'not who';
+end $$;
+
+do $$ begin
+  set local role authenticated;
+  perform public.ops_tutorial_settings();
+  raise exception 'a signed-in person read the settings';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+
 do $$ begin
   set local role authenticated;
   perform public.ops_problem_issues_gone();

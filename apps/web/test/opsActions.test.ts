@@ -56,6 +56,7 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
       return issue === 'LAN-500' ? (claim ? 'taken' : 'not_yours') : claim ? 'claimed' : 'released';
     },
     setFilming: async (language, on, by) => { done.push(`filming ${language} ${on} by ${by}`); return on ? 'on' : 'off'; },
+    setSetting: async (key, value, by) => { done.push(`setting ${key} ${value} by ${by}`); },
     markQuietAccount: async (profile, ok, by) => { done.push(`quiet ${profile} ${ok} by ${by}`); return profile === QUIET ? (ok ? 'marked' : 'unmarked') : 'not_found'; },
     forwardAddress: async (email, add, by) => {
       done.push(`forward ${add ? 'add' : 'remove'} ${email} by ${by}`);
@@ -103,6 +104,30 @@ describe('the ops dashboard\'s actions', () => {
     for (const bad of [{ kind: 'quiet-account' }, { kind: 'quiet-account', profile: 'x', ok: true }, { kind: 'quiet-account', profile: QUIET }, { kind: 'quiet-account', profile: QUIET, ok: 'yes' }]) {
       expect(parseAction(bad)).toBeNull();
     }
+  });
+
+  it('changes how much a stage of the tutorial videos does at a time, within its limits, and records it', async () => {
+    for (const bad of [{ key: 'lookFilms', value: 4 }, { key: 'lookFilms', value: 101 }, { key: 'filmLanguages', value: 9 }, { key: 'fixChanges', value: 0 }, { key: 'fixChanges', value: 2.5 }, { key: 'toString', value: 5 }, { key: 'lookFilms' }]) {
+      expect(parseAction({ kind: 'tutorial-setting', ...bad })).toBeNull();
+    }
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'tutorial-setting', key: 'lookFilms', value: 60 })).toEqual({ ok: true, result: 'set' });
+    expect(d.done).toEqual([`setting lookFilms 60 by ${VIEWER}`]);
+    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'tutorial_setting', target: 'lookFilms=60', result: 'ok' }]);
+  });
+
+  it('starts Claude\'s look or the filming now, and says when GitHub did not', async () => {
+    expect(parseAction({ kind: 'tutorial-start', what: 'guardrails' })).toBeNull();
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'look' })).toEqual({ ok: true, result: 'started' });
+    expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'film' })).toEqual({ ok: true, result: 'started' });
+    expect(d.runs).toEqual(['tutorial-review.yml', 'tutorials.yml']);
+    expect(d.rows).toEqual([
+      { profileId: VIEWER, action: 'tutorial_look', target: 'tutorial-review.yml', result: 'ok', detail: 'started' },
+      { profileId: VIEWER, action: 'tutorial_film', target: 'tutorials.yml', result: 'ok', detail: 'started' }
+    ]);
+    expect((await act(deps(), 'aal1', { kind: 'tutorial-start', what: 'look' })).ok).toBe(false);
+    expect(await act(deps({ startRun: async () => 'refused_403' }), 'aal2', { kind: 'tutorial-start', what: 'look' })).toMatchObject({ ok: false, status: 502 });
   });
 
   it('turns a language\'s nightly filming on or off as the person who pressed it, and records it', async () => {

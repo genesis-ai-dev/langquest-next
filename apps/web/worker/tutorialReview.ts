@@ -5,12 +5,13 @@ import { BadDigest, fromService, type BlobBucket } from './blobs';
 import { serviceClient, type Env } from './env';
 import { closeGone, fileProblems, fileSuggestion } from './fileSuggestion';
 import type { GithubRun, OidcRule } from './githubOidc';
+import { tutorialSettings } from './tutorialFilmedDeps';
 
 /**
  * The door Claude's nightly look at the tutorial videos' feedback uses
  * (.github/workflows/tutorial-review.yml, docs/tutorial-videos.md
  * "Feedback", decisions.md 186): `GET /api/tutorial-review` is what is open
- * (`ops_tutorial_review_state`), `POST` what the look made
+ * (`ops_tutorial_review_state`, with `settings`: how many films it answers at a time), `POST` what the look made
  * (server/tutorialFeedback.ts `Review`, checked, then `ops_tutorial_reviewed`).
  * The same workflow's fix jobs (decisions.md 186, amended 2026-11-13) use
  * `GET /api/tutorial-review/fixes`, the accepted changes that wait for Claude
@@ -38,8 +39,6 @@ export const PICTURES_PATH = '/api/tutorial-review/pictures/';
 export const PICTURE_PATH = '/api/tutorial-pictures/';
 /** Where a picture is kept in the blobs bucket. */
 const pictureKey = (name: string) => `tutorial-pictures/${name}`;
-/** At most this many accepted changes are handed to one fix run. */
-export const FIXES_PER_RUN = 3;
 export const REVIEW_RULE: OidcRule = {
   audience: 'https://next.langquest.org/api/tutorial-review',
   workflowRef: `${REPOSITORY}/.github/workflows/tutorial-review.yml@refs/heads/main`
@@ -52,8 +51,8 @@ export interface ReviewDeps {
   state(): Promise<unknown>;
   reviewed(review: Review): Promise<{ review: number; code: number; looked: number; suggested: number; skipped: number }>;
   record(run: JobRun): Promise<void>;
-  /** `ops_tutorial_fixes`: the accepted changes that wait for Claude, and the draft pull requests that wait for a person. */
-  fixes(limit: number): Promise<unknown>;
+  /** `ops_tutorial_fixes`: the accepted changes that wait for Claude, as many as one fix run takes (ops.tutorial_settings), and the draft pull requests that wait for a person. */
+  fixes(): Promise<unknown>;
   /**
    * `ops_tutorial_fixed`: 'ok', 'not_found' or 'refused'. With `app` (the cause is in the app), and 'ok', the
    * change goes to the agent team (`ops_tutorial_fix_to_app`) and is filed as an issue: 'ok:handed', or 'ok:<why not>'.
@@ -114,7 +113,7 @@ export async function handleTutorialReview(request: Request, deps: ReviewDeps): 
 
 /** The fix jobs' door: what waits, and where each fix is now. Each move is taken or refused on its own. */
 async function fixes(request: Request, deps: ReviewDeps, run: GithubRun): Promise<Response> {
-  if (request.method === 'GET') return json(200, await deps.fixes(FIXES_PER_RUN));
+  if (request.method === 'GET') return json(200, await deps.fixes());
   const text = await request.text();
   if (text.length > 256 * 1024) return json(413, { error: 'At most 256 KB.' });
   let sent: ReturnType<typeof parseFixUpdates>;
@@ -194,9 +193,9 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
   return {
     verify,
     state: async () => {
-      const { data, error } = await serviceClient(env).rpc('ops_tutorial_review_state');
+      const [{ data, error }, settings] = await Promise.all([serviceClient(env).rpc('ops_tutorial_review_state'), tutorialSettings(env)]);
       if (error) throw new DbError('ops_tutorial_review_state', error.code, `ops_tutorial_review_state: ${error.message}`);
-      return data;
+      return { ...(data as object), settings };
     },
     reviewed: async (review) => {
       const { data, error } = await serviceClient(env).rpc('ops_tutorial_reviewed', { p: review });
@@ -206,8 +205,9 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
       await closeGone(serviceClient(env)).catch((e: unknown) => console.error(`tutorial problems gone: ${e instanceof Error ? e.name : 'unknown'}`));
       return data;
     },
-    fixes: async (limit) => {
-      const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixes', { p_limit: limit });
+    fixes: async () => {
+      const { fixChanges } = await tutorialSettings(env);
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixes', { p_limit: fixChanges });
       if (error) throw new Error(`ops_tutorial_fixes: ${error.message}`);
       return data;
     },

@@ -1142,8 +1142,7 @@ function squareOf(a) {
   if (!VIDEOS || !a.tutorial || !a.language) return null;
   const row = VIDEOS.videos.filter((v) => v.language === a.language);
   const i = row.findIndex((v) => v.tutorial === a.tutorial);
-  const st = i < 0 ? null : (row[i].states || [])[0];
-  return i < 0 ? null : { language: a.language, i, n: row.length, cls: st && st.key === 'paused' ? 'off' : ({ bad: 'fail', warn: 'part', info: 'run', good: 'ok' })[st && st.level] || 'part' };
+  return i < 0 ? null : { language: a.language, i, n: row.length, cls: videoSquares(VIDEOS).get(a.tutorial + '/' + a.language) };
 }
 function squareChip(a) {
   const q = squareOf(a);
@@ -1185,8 +1184,9 @@ function problemLines(a, stop) {
   const asked = p.asked ? '<p class="setup"><b>You told Claude:</b> ' + esc(p.asked) + '</p>' : '';
   const gone = p.filmedAfter ? '<p class="setup vgone"><b>It may be gone.</b> The ' + esc(languageName(p.filmedAfter.language)) + ' film was made again ' + when(p.filmedAfter.at) +
     ', after this problem was found, and the frame check passed it. Watch it, then reject this card if the problem is gone.</p>' : '';
-  const pics = pictureStrip(a.pictures);
   const tech = technical ? '<details class="vtech"><summary>Technical details for the fix</summary><p class="setup">' + esc(technical) + '</p></details>' : '';
+  // The card's face shows the first pictures; all of them are here when there are more.
+  const pics = (a.pictures || []).length > FACE_PICS ? pictureStrip(a.pictures) : '';
   const fix = p.fix ? '<p>' + outLink(PR_URL + p.fix.pr, 'Pull request ' + esc(p.fix.pr)) + ' · <b>' + (p.fix.proven ? 'Proven' : 'Not proven') + '</b></p><p class="setup">' + esc(p.fix.how) + '</p>'
     : '<p class="setup">No fix yet.</p>';
   return [
@@ -1245,7 +1245,8 @@ function adminCard(a, opts) {
     face: videoFace(a, stop, plain),
     // The talk so far goes under Details (pageFace.ts talkParts); the box stays with the buttons.
     talk: a.reply ? '' : talkHtml(ins, a.send),
-    pics: p ? '' : pictureStrip(a.pictures),
+    // Every card about a video shows a picture on its face: the problem's own, else a still of the film (pageVideoStages.ts).
+    pics: cardPics(a),
     tags: (p ? problemIssueTag(p) : '') + '<span class="tag ' + (ADMIN_LEVEL[a.kind] === 'bad' || ADMIN_LEVEL[a.kind] === 'good' ? ADMIN_LEVEL[a.kind] : '') + '">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' +
       (p ? '<span>' + esc(p.languages.includes('*') ? 'Every language' : p.languages.map(languageName).join(', ')) + '</span>' : a.tutorial && a.language ? '<span>' + esc(languageName(a.language)) + '</span>' : '') + (a.suggestion && !p ? '<span>' + esc(SUGGESTION_KINDS[a.suggestion.kind] || a.suggestion.kind) + '</span>' : '') +
       // The card's video on YouTube now, in the card's language.

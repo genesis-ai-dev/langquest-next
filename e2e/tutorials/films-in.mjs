@@ -10,10 +10,12 @@
 // With --languages it asks the same door which languages to film tonight (the
 // ops dashboard's switches, ops.tutorial_filming) and prints them, separated
 // by commas, or `none`; it prints nothing when it gets no answer, and the
-// workflow then films NIGHTLY_LANGUAGES.
+// workflow then films NIGHTLY_LANGUAGES. How many languages film at the same
+// time (ops.tutorial_settings) comes with them, as the step's output `at_once`.
 //
 //   node e2e/tutorials/films-in.mjs     in tutorials.yml, with id-token: write
 //   node e2e/tutorials/films-in.mjs --languages
+import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,7 +38,7 @@ export async function sayFilmsIn(env, fetcher = fetch) {
   }
 }
 
-/** The languages the dashboard turned on: a list (maybe empty), or null with why there was no answer. */
+/** The languages the dashboard turned on: a list (maybe empty), with how many film at the same time (null when it does not say), or null with why there was no answer. */
 export async function askLanguages(env, fetcher = fetch) {
   const url = env.ACTIONS_ID_TOKEN_REQUEST_URL;
   const bearer = env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
@@ -49,14 +51,16 @@ export async function askLanguages(env, fetcher = fetch) {
     if (!res.ok) return { languages: null, said: `${FILMED_API}: HTTP ${res.status} ${(await res.text()).slice(0, 300)}` };
     const body = await res.json();
     const good = Array.isArray(body?.languages) && body.languages.every((l) => typeof l === 'string' && /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/.test(l));
-    return good ? { languages: body.languages, said: 'ok' } : { languages: null, said: `${FILMED_API}: not a list of languages` };
+    const atOnce = Number.isInteger(body?.atOnce) && body.atOnce >= 1 && body.atOnce <= 8 ? body.atOnce : null;
+    return good ? { languages: body.languages, atOnce, said: 'ok' } : { languages: null, said: `${FILMED_API}: not a list of languages` };
   } catch (e) {
     return { languages: null, said: e instanceof Error ? e.message : String(e) };
   }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]) && process.argv[2] === '--languages') {
-  const { languages, said } = await askLanguages(process.env);
+  const { languages, atOnce, said } = await askLanguages(process.env);
+  if (atOnce && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `at_once=${atOnce}\n`);
   if (languages) console.log(languages.length ? languages.join(',') : 'none');
   else console.error(`::warning title=Filming languages not read::${said.replace(/\r?\n/g, ' ')}; filming NIGHTLY_LANGUAGES.`);
 } else if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
