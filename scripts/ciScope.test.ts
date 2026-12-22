@@ -102,6 +102,16 @@ describe('the jobs that changed files need', () => {
       expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native']);
   });
 
+  it('the backup module compiles the half that changed, or both for what they share', () => {
+    const M = 'apps/mobile/modules/backup-native';
+    for (const file of [`${M}/android/src/main/java/expo/modules/backupnative/Scrypt.kt`, `${M}/android/build.gradle`])
+      expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native']);
+    for (const file of [`${M}/ios/Pure/Scrypt.swift`, `${M}/BackupNative.podspec`])
+      expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'ios-native']);
+    for (const file of [`${M}/test-vectors.json`, `${M}/src/BackupNativeModule.ts`, `${M}/expo-module.config.json`])
+      expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native', 'ios-native']);
+  });
+
   it('what the ONNX Runtime pods come from compiles the whole iPhone app', () => {
     for (const file of [
       'apps/mobile/modules/microphone-energy/MicrophoneEnergy.podspec',
