@@ -784,15 +784,16 @@ function issueFace(r, way, record, shown, notes, steps, canMerge) {
   // Where the issue is now, as dots (pageTrack.ts); What to do says the same.
   const t = r.issue ? trackFor(r.issue, { way, notes, fix: record, firstAt: r.firstAt, closedAt: r.closedAt, state: r.state }) : null;
   const todoArgs = { way, pr, fix: record, notes, issue: r.issue, canMerge, proven: pr ? !!(fixProof(record) && fixProof(record).state === 'proven') : undefined };
-  const todo = issueTodo({ ...todoArgs, track: t });
-  if (t) { const kept = TRACKS.get(r.issue); kept.todo = todoArgs; kept.todoSaid = todo; }
+  const next = issueNext({ ...todoArgs, track: t });
+  if (t) { const kept = TRACKS.get(r.issue); kept.todo = todoArgs; kept.todoSaid = next.todo; }
   return {
     see: firstSaid(r.problem) || r.title || '',
     why,
     fix,
     // A merged step of a pull request that GitHub says is open is not a merge (pageFace.ts issueSoFar).
     soFar: issueSoFar({ issue: r.issue, firstAt: r.firstAt, people: r.people, steps, notes, openPrs: openPrNumbers() }),
-    todo: esc(todo),
+    // What to do, with a button when it asks the admin to send Claude known words (pageFace.ts issueNext).
+    todo: todoHtml(r.issue, next),
     track: t ? trackHtml(r.issue, t) : '',
     dot: t ? trackDot(t) : ''
   };
@@ -1023,6 +1024,14 @@ document.addEventListener('click', (e) => {
   const text = ('Make this change: ' + String(said ? said.textContent : '').trim()).slice(0, 2000);
   const box = (b.closest('.icard') || document).querySelector('.tell textarea');
   perform({ kind: 'user-issue-note', issue: b.dataset.uioffer, text }, b, { talk: { key: 'issue:' + b.dataset.uioffer, text, box: box && box.id } });
+});
+// The button of What to do on a card's face (pageFace.ts askButton): the words the line asks for, sent to Claude as a
+// message on the issue. The box keeps what the admin wrote in it.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-faceask]');
+  if (!b) return;
+  const text = String(b.dataset.text || '').trim().slice(0, 2000);
+  if (text) perform({ kind: 'user-issue-note', issue: b.dataset.faceask, text }, b, { talk: { key: 'issue:' + b.dataset.faceask, text, box: null } });
 });
 
 // ---- a question about a tutorial video (sources/videos.ts AdminItem), in the same card ----

@@ -9,11 +9,11 @@ type Row = Record<string, unknown>;
 type Dot = { key: string; words: string; sub: string; state: string; ran?: string };
 type Track = { dots: Dot[]; who: string; chip: string };
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const logic = new Function('esc', `${ISSUE_LOGIC}; return { issueTrack, issueWay, trackHtml, trackDot, issueTodo, issueSoFar, runFailed, howLong };`)(esc) as {
+const logic = new Function('esc', `${ISSUE_LOGIC}; return { issueTrack, issueWay, trackHtml, trackDot, issueTodo, issueNext, issueSoFar, runFailed, howLong };`)(esc) as {
   issueWay: (r: Row, prs: Row[], notes?: Row[] | null, fix?: Row | null) => Row & { tab: string; pill: string; pr: Row | null };
   howLong: (since: string | null, now: number) => string;
   issueTrack: (o: Row) => Track; trackHtml: (id: string, t: Track) => string; trackDot: (t: Track) => string;
-  issueTodo: (o: Row) => string; issueSoFar: (o: Row) => string; runFailed: (got: unknown) => boolean;
+  issueTodo: (o: Row) => string; issueNext: (o: Row) => { todo: string; ask: { label: string; text: string } | null }; issueSoFar: (o: Row) => string; runFailed: (got: unknown) => boolean;
 };
 
 const NOW = Date.parse('2026-12-22T00:30:00Z');
@@ -54,6 +54,9 @@ describe('the dots of an issue', () => {
     const stopped = logic.issueTrack({ ...LAN_300, way: { tab: 'you', pr: PR_1312 }, notes: [{ ...MERGE_IT, state: 'stopped' }] });
     expect(stopped.chip).toBe('Failed · tell Claude');
     expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR_1312, notes: [], track: stopped })).toBe('Claude did not answer your message. Send it again, in the box below.');
+    // With the message on the page, one tap sends the same words again.
+    expect(logic.issueNext({ way: { tab: 'you' }, pr: PR_1312, notes: [{ ...MERGE_IT, state: 'stopped' }], track: stopped }))
+      .toEqual({ todo: 'Claude did not answer your message. Tap Send it again.', ask: { label: 'Send it again', text: MERGE_IT.text } });
   });
 
   it('says Claude tries again when the run that took a message ended long ago with no answer', () => {
@@ -70,7 +73,8 @@ describe('the dots of an issue', () => {
     expect(said(logic.issueTrack({ ...LAN_300, way: { tab: 'claude', pr: { ...pr, checks: 'passed' } }, notes: [] }))[3]).toBe('In the merge queue:now');
     const failed = logic.issueTrack({ ...LAN_300, way: { tab: 'claude', pr: { ...pr, checks: 'failed' } }, notes: [] });
     expect(said(failed)[3]).toBe('Checks failed:failed');
-    expect(logic.issueTodo({ way: { tab: 'claude' }, pr, notes: [], track: failed })).toBe('The checks of pull request 1312 failed. Tell Claude to fix them, in the box below.');
+    expect(logic.issueNext({ way: { tab: 'claude' }, pr, notes: [], track: failed }))
+      .toEqual({ todo: 'The checks of pull request 1312 failed. Tap Fix the checks.', ask: { label: 'Fix the checks', text: 'Fix the failed checks of pull request 1312.' } });
     const merged = logic.issueTrack({ ...LAN_300, way: { tab: 'merged', pr: { number: 1312, state: 'merged', mergedAt: '2026-12-22T01:00:00Z' } }, notes: [] });
     expect(said(merged)).toEqual(['Found:done', 'Fix written:done', 'Merge started:done', 'Checks passed:done', 'Merged:done', 'Live:now']);
     expect(merged.dots[5]!.sub).toBe('goes live by itself');

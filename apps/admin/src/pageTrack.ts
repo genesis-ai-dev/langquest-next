@@ -236,8 +236,9 @@ function trackRedraw() {
     const card = el.closest('.icard');
     el.outerHTML = html;
     if (!card) continue;
-    const dd = card.querySelector('dl.face dd.todo');
-    if (dd && o.todo && dd.textContent === o.todoSaid) { const said = issueTodo({ ...o.todo, track: t }); dd.textContent = said; o.todoSaid = said; }
+    // What to do and its button (pageFace.ts todoHtml), when the card still shows what the page wrote there.
+    const dd = card.querySelector('dl.face dd.todo'), was = dd && dd.querySelector('.tsaid');
+    if (was && o.todo && was.textContent === o.todoSaid) { const next = issueNext({ ...o.todo, track: t }); dd.innerHTML = todoHtml(id, next); o.todoSaid = next.todo; }
     const pill = card.querySelector('.ipill');
     if (pill) { const old = pill.querySelector('.tdot'); if (old) old.remove(); pill.insertAdjacentHTML('afterbegin', trackDot(t)); }
   }
