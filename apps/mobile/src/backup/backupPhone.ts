@@ -20,6 +20,8 @@ export async function unsentHere(_ask: Pick<SaveAsk, 'actorId' | 'orgIds'>): Pro
 export function startSeal(_ask: Pick<SaveAsk, 'actorId' | 'orgIds' | 'password' | 'now'>, _heard?: (done: number) => void): Promise<PreparedSeal> { return Promise.resolve({ kdfMs: 0 }); }
 export async function saveBackup(_ask: SaveAsk, _dir: Directory, _sealed?: Promise<PreparedSeal>): Promise<BackupSaved> { return { outcome: 'no-key' }; }
 export async function keptFolder(_actorId: string): Promise<KeptFolder | null> { return null; }
+export function onKeptUpdated(_heard: () => void): () => void { return () => undefined; }
+export async function updateKept(_actorId: string, _soon?: boolean): Promise<void> {}
 export async function lookAtKept(_actorId: string): Promise<boolean> { return false; }
 export async function keepFolder(_ask: SaveAsk, _dir: Directory, _sealed?: Promise<PreparedSeal>): Promise<BackupSaved> { return { outcome: 'no-key' }; }
 export async function stopFolder(_actorId: string): Promise<void> {}
