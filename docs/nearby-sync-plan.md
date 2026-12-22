@@ -1565,8 +1565,9 @@ says its holding, ended by `holdings-end`. Both must say it (Documents a languag
 order of what matters, below). `files-when-wanted` (2026-11-24, review P3) says a phone over the
 Bluetooth pipe arranges the link that moves files before the events but brings it up only after
 them, if either phone's `wants` says files should move (it lacks a recording it needs or
-reviews, a backup the other holds or a library file its kept passages need, or holds a file the
-server lacks that the other is not known to hold), or at once if either's `arrange` says `soon`
+reviews, a backup the other holds, a library file its kept passages need or text the other can
+bring (`NearbyLibrary.wantsText`, 2026-12-22), or holds a file the server lacks that the other is
+not known to hold), or at once if either's `arrange` says `soon`
 (a starting copy is coming); holdings then go over that link. Both must say it. `library-files` (2026-11-24) says a phone sends `lib-held` and serves
 and takes library files in step 7 (Library files, below); both must say it. `join-exchange`
 (2026-11-24) says a phone on a QR link runs steps 4 to 8 after a whole starting copy; both
@@ -2348,7 +2349,7 @@ function choosePartner(me: { tag: string; summary: string }, inRange: {
   filesChanged?: boolean; // the files this phone holds changed since the two finished (2026-11-25)
   cutAgain?: boolean; // its last session here was cut partway, or it answered busy (2026-11-30)
   shareDue?: boolean; // a share the person tapped is for it, and the two have not finished a session in it (2026-12-21, 15.27), or recordings still wait and a try is due (15.28)
-  wantedHeld?: boolean; // it holds whole a passage kept here that is not whole here (2026-11-30), or a library file kept passages here need (2026-12-01)
+  wantedHeld?: boolean; // it holds whole a passage kept here that is not whole here (2026-11-30), or a library file kept passages here need (2026-12-01), or text this phone lacks (2026-12-22)
   stale?: boolean; // its advert is from before the last session, which ended settled: own reasons only (2026-11-30)
 }[]): { partner: string; connect: boolean } | null;
 ```
@@ -2552,7 +2553,9 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   Bible's books, a book of notes, a dictionary's articles. It still takes the item's head, so the
   download's list can name it, and what a head marks `always` (`DocHead.always`: its numbering, and
   a dictionary's index of each book, which the list is worked out from). A document the language is
-  set up with (`docsThisLanguageSetsUp`), or one an included item also names, always comes. The
+  set up with (`docsThisLanguageSetsUp`), or one an included item also names, always comes. An
+  item's documents come while any type that needs them is included: a Bible's books for its
+  recordings too, which they name, and a collection's guides for their videos (2026-12-22). The
   app says what is included (`NearbyLibrary.includes`, `phoneIncludes` in
   `apps/mobile/src/nearby/nearbyLibrary.native.ts`): the admins offer the type, and the choice the
   phone remembers or the choice kept with any passage includes it (`includedAnywhere`). The sender
@@ -2691,7 +2694,11 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   source chapters by hash, the study files their guides name by address) that a teammate's last
   `lib-held` named (`nearbyLibHeld`, below), by key (`libraryWanted`, the app's `libraryWantedOf`),
   after its passages in the same list. What is lacking is worked out each turn, so a file just
-  come draws no other session.
+  come draws no other session. And it holds text (2026-12-22, the same decision, amended): the
+  library documents this phone's choice includes and it lacks (`docsLackingOf`) that the teammate
+  said it holds, in its `sizes` answers (`docsWanted`, the app's `docsWantedBy` in
+  `apps/mobile/src/nearby/nearbyText.native.ts`, worked out again as documents come, the choice
+  changes or a teammate answers). With them the text the save under way waits for.
 - **Names in the app's language** (2026-11-24, review item 13). Between phones that say
   `copy-labels`, a member's top-up and a newcomer's copy also ask `labels` for the app's language
   (`takeLabels`): the names other organizations give the followed items the language uses, from
