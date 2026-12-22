@@ -65,7 +65,7 @@ export const FLOW_LOGIC = String.raw`
 /** The lanes from top to bottom: id, name, and whether Claude works in it (its boxes count tokens). */
 const FL_LANES = [['you', 'You, other admins and Claude threads', false], ['research', 'Research team', true], ['watch', 'Watch', true],
   ['strategist', 'Strategist', true], ['fix', 'Fix team', true], ['web', 'Web researcher', true], ['reviewer', 'Fix reviewer', true],
-  ['github', 'GitHub and Linear (no Claude)', false], ['firstlook', 'Merge first look', true], ['proofs', 'Merge proofs', true], ['other', 'Other agents', true]];
+  ['github', 'GitHub and the issues (no Claude)', false], ['firstlook', 'Merge first look', true], ['proofs', 'Merge proofs', true], ['other', 'Other agents', true]];
 const FL_CLAUDE = Object.fromEntries(FL_LANES.map((l) => [l[0], l[2]]));
 const FL_ORDER = Object.fromEntries(FL_LANES.map((l, i) => [l[0], i]));
 /** The lane of an agent, by the name its "Claude usage" note gives (scripts/claude-usage.mjs). */
@@ -112,9 +112,9 @@ function flStepSaid(s, issue) {
     case 'plan': return { lane: 'fix', title: 'Makes a plan to prove the cause', out: 'plan' };
     case 'fix': { const f = flFixSaid(d); return { lane: 'fix', title: f[0], out: s.pr ? 'PR ' + s.pr : f[1], look: d.decision === 'merge' ? 'done' : '', reviewed: Boolean(d.reviewed) }; }
     case 'merged': return { lane: 'github', title: 'Pull request ' + (s.pr || '') + ' merges', out: 'merge', look: 'done' };
-    case 'state': return { lane: 'github', title: 'Linear moves it to ' + (d.state || 'a new state'), out: 'state' };
-    case 'closed': return { lane: 'github', title: 'Linear closes it' + (d.state ? ' as ' + d.state : ''), out: '', look: 'done' };
-    case 'reopened': return { lane: 'github', title: 'Linear opens it again', out: 'open again', look: 'bad' };
+    case 'state': return { lane: 'github', title: 'The issue moves to ' + (d.state || 'a new state'), out: 'state' };
+    case 'closed': return { lane: 'github', title: 'The issue closes' + (d.state ? ' as ' + d.state : ''), out: '', look: 'done' };
+    case 'reopened': return { lane: 'github', title: 'The issue opens again', out: 'open again', look: 'bad' };
     default: return null;
   }
 }

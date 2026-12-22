@@ -28,7 +28,7 @@ const JOB_SAID = {
   'phone-tests.yml': ['Nightly phone tests', 'Tests the app on an Android and an iPhone each night'],
   'release-branches.yml': ['Fixes to older store builds', 'Copies fixes to the builds in the stores'],
   'release-copy-conflict.yml': ['Copy conflicts', 'Asks for help when a fix does not copy'],
-  'linear-sync.yml': ['Linear links', 'Moves the Linear issues that a merge names or fixes'],
+  'linear-sync.yml': ['Issue links', 'Moves the issues that a merge names or fixes'],
   'bible-survey.yml': ['Bible numbering survey', 'Checks the Bible numbering survey'],
   'timings.yml': ['Verse timings for Bible audio', 'Makes verse timings for Bible Brain audio that has none'],
   'video-copies.yml': ['Video copies for phones', 'Makes small phone copies of the dictionary videos each Monday'],

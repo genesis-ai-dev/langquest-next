@@ -132,9 +132,9 @@ Expected rating: about Teen / 12+ with "Users Interact".
 | Delete some data without deleting the account | No. Account data is deleted with the account; an organization's work belongs to it, and requests about it go to its admins |
 
 Data types. **Shared: No for every type.** Our processors (Supabase,
-Expo, Cloudflare, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic and Linear for the watch for user issues,
-which read diagnostics and feedback, with its screenshots and pictures, to
-find, track and suggest fixes for problems for us; decisions.md 202) are service providers, not sharing in Play's terms.
+Expo, Cloudflare, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic for the watch for user issues,
+which reads diagnostics and feedback, with its screenshots and pictures, to
+find and suggest fixes for problems for us, which the team tracks in its own database (docs/issues-plan.md); decisions.md 202) are service providers, not sharing in Play's terms.
 Work an organization chooses to list publicly or release under an open
 license is the organization's own action. So is connecting another app or an
 AI agent with an access token (docs/agent-api.md, decisions.md 72): a person
@@ -659,7 +659,12 @@ grants access to that one folder, so there is no new permission, and the file
 stays on storage the person chose: nothing is sent. Someone may upload a
 teammate's backup, a file or a kept folder, through the web app (a browser, not the Android app), which
 sends the same events and recordings a sync sends, to our own Worker and
-storage over HTTPS, deleted within 7 days. A backup is sealed with
+storage over HTTPS, deleted within 7 days; the record of the upload (who
+uploaded it and counts of whose work it delivered) goes after the same 7
+days, and within minutes of its uploader deleting their account (from
+2026-12-21, LAN-563; the privacy policy says so). That keeps "Data is
+deleted" and the account deletion answers true, so no Play Console answer
+changes. A backup is sealed with
 AES-256-GCM under a random key, wrapped for our server with X25519MLKEM768 and
 for the person's password with scrypt (see "Encryption"). A person with no
 password sets one for it, which becomes their account password when next

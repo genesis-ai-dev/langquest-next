@@ -789,7 +789,7 @@ describe('E. key words', () => {
     const first = await s.ok('GET', '/languages/din/key-words?limit=2', tr);
     expect(first.keyWords.map((k: any) => k.term)).toEqual(['altar', 'grace']);
     expect(first.nextAfter).toBe('2');
-    expect(first.fields.map((f: any) => f.fieldId)).toEqual(['recording', 'definition', 'properNoun', 'status', 'otherForms', 'notes', 'linkNotes', 'history']);
+    expect(first.fields.map((f: any) => f.fieldId)).toEqual(['recording', 'definition', 'picture', 'properNoun', 'status', 'otherForms', 'notes', 'linkNotes', 'history']);
     const second = await s.ok('GET', `/languages/din/key-words?limit=2&after=${first.nextAfter}`, tr);
     expect([second.keyWords.map((k: any) => k.term), second.nextAfter]).toEqual([['mercy'], null]);
     expect((await s.call('GET', '/languages/din/key-words?limit=0', tr)).body.code).toBe('bad_request');
