@@ -35,6 +35,7 @@ describe('the dots of an issue', () => {
     const waiting = logic.issueTrack({ ...LAN_300, way: { tab: 'you', pr: PR_1312 }, notes: [{ ...MERGE_IT, state: 'waiting' }] });
     expect(said(waiting).slice(2, 4)).toEqual(['You wrote "merge it":done', 'Waits for Claude:wait']);
     expect(waiting.dots[3]!.sub).toBe('at about 5:45 PM');
+    expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR_1312, notes: [{ ...MERGE_IT, state: 'waiting' }], track: waiting })).toBe('Nothing. Claude reads your message at about 5:45 PM.');
     const working = logic.issueTrack({ ...LAN_300, way: { tab: 'you', pr: PR_1312 }, notes: [MERGE_IT] });
     expect(said(working).slice(2, 4)).toEqual(['You wrote "merge it":done', 'Claude works on it:now']);
   });
