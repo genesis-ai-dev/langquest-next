@@ -9046,7 +9046,9 @@
       "title": "Qué incluye {{name}}",
       "body": "Lo que actives se descarga ahora. Lo que desactives deja de guardarse, y este dispositivo puede borrarlo.",
       "saveHelp": "Guarda la lista. Lo que añadiste se descarga, y lo que quitaste deja de guardarse.",
-      "saved": "Guardado. Este dispositivo está actualizando lo que guarda."
+      "saved": "Guardado. Este dispositivo está actualizando lo que guarda.",
+      "bodyOnline": "No tienes conexión. Lo que actives se descarga cuando tengas conexión. Lo que desactives deja de guardarse, y este dispositivo puede borrarlo.",
+      "savedOnline": "Guardado. Lo que añadiste se descarga cuando tengas conexión."
     },
     "mine": {
       "title": "Lo que llevan tus pasajes",

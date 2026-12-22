@@ -8306,7 +8306,9 @@
       "title": "Yang disertakan {{name}}",
       "body": "Yang Anda aktifkan diunduh sekarang. Yang Anda matikan tidak lagi disimpan, dan perangkat ini dapat menghapusnya.",
       "saveHelp": "Menyimpan daftar. Yang Anda tambahkan diunduh, dan yang Anda hapus tidak lagi disimpan.",
-      "saved": "Tersimpan. Perangkat ini memperbarui yang disimpannya."
+      "saved": "Tersimpan. Perangkat ini memperbarui yang disimpannya.",
+      "bodyOnline": "Anda sedang offline. Yang Anda aktifkan diunduh setelah Anda online. Yang Anda matikan tidak lagi disimpan, dan perangkat ini dapat menghapusnya.",
+      "savedOnline": "Tersimpan. Yang Anda tambahkan diunduh setelah Anda online."
     },
     "mine": {
       "title": "Yang ikut dengan perikop Anda",

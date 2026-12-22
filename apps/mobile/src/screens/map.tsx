@@ -682,7 +682,7 @@ export function BookMap(ctx: Ctx) {
   // And, offline with a teammate in range who holds passages this phone lacks, saving them from that phone (2026-11-30).
   const bookOffline = (
     <>
-      <GroupOfflineBar ctx={ctx} group={bookGroup} name={title} teammate={teammate.offer} openDownload={teammate.openDownload} testID="book-offline" />
+      <GroupOfflineBar ctx={ctx} group={bookGroup} name={title} teammate={teammate.offer} change={teammate.change} openDownload={teammate.openDownload} testID="book-offline" />
       <TeammateListSheet ctx={ctx} list={teammate.list} />
       {languageId ? <NearbySaveBar ctx={ctx} languageId={languageId} unitIds={unitIds} what={title} /> : null}
     </>

@@ -9046,7 +9046,9 @@
       "title": "Ce que {{name}} inclut",
       "body": "Ce que vous activez se télécharge maintenant. Ce que vous désactivez n'est plus conservé, et cet appareil peut l'effacer.",
       "saveHelp": "Enregistre la liste. Ce que vous avez ajouté se télécharge, et ce que vous avez retiré n'est plus conservé.",
-      "saved": "Enregistré. Cet appareil met à jour ce qu’il garde."
+      "saved": "Enregistré. Cet appareil met à jour ce qu’il garde.",
+      "bodyOnline": "Vous êtes hors ligne. Ce que vous activez se télécharge dès que vous êtes en ligne. Ce que vous désactivez n'est plus conservé, et cet appareil peut l'effacer.",
+      "savedOnline": "Enregistré. Ce que vous avez ajouté se télécharge dès que vous êtes en ligne."
     },
     "mine": {
       "title": "Ce qui accompagne vos passages",
