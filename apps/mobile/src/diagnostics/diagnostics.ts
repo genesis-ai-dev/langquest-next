@@ -74,7 +74,8 @@ export async function phoneContext(): Promise<DiagContext> {
     // A browser has no expo-updates: its build is the commit the page was built from (webBuild.ts).
     runtimeVersion: Platform.OS === 'web' ? BUILD_ID || undefined : Updates.runtimeVersion,
     updateId: Platform.OS === 'web' ? undefined : Updates.updateId,
-    channel: Platform.OS === 'web' ? 'web' : Updates.channel,
+    // A development build has no channel; the server leaves this name out of its counts of people's phones.
+    channel: Platform.OS === 'web' ? 'web' : __DEV__ ? 'development' : Updates.channel,
     embedded: Platform.OS !== 'web' && Updates.isEmbeddedLaunch ? 'yes' : 'no',
     reducerVersion: String(REDUCER_VERSION),
     protocolVersion: String(CLIENT_PROTOCOL_VERSION)

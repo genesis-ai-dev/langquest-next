@@ -86,6 +86,22 @@ describe('githubOidc', () => {
     await verify(await token({ exp: now / 1000 + 300 }), REVIEW_RULE);
     expect(keys.count()).toBe(3);
   });
+
+  it('lets in a good token that comes while the keys are read, or just after a read that failed (LAN-517)', async () => {
+    let answer = () => {};
+    const slow = new Promise<void>((r) => { answer = r; });
+    const verify = githubOidc(async () => { await slow; return Response.json({ keys: [jwk] }); }, () => NOW);
+    const t = await token();
+    const both = Promise.all([verify(t, REVIEW_RULE), verify(t, REVIEW_RULE)]);
+    setTimeout(answer, 5);
+    expect((await both).map((r) => r?.runId)).toEqual(['123456', '123456']);
+
+    let down = true;
+    const after = githubOidc(async () => (down ? new Response('', { status: 503 }) : Response.json({ keys: [jwk] })), () => NOW);
+    await expect(after(t, REVIEW_RULE)).rejects.toThrow('github jwks 503');
+    down = false;
+    expect((await after(t, REVIEW_RULE))?.runId).toBe('123456');
+  });
 });
 
 const review = (over: Record<string, unknown> = {}) => ({
@@ -105,7 +121,7 @@ describe('parseReview', () => {
     expect(r.code[0]).toMatchObject({ key: 'pr-272', pr: 272 });
     expect(r.suggestions[1]).toMatchObject({ kind: 'new', tutorial: null });
     expect(parseReview(review({ code: undefined, comments: undefined, looked: undefined, suggestions: undefined, attach: undefined })))
-      .toEqual({ sha: 'a'.repeat(40), runUrl: RUN, code: [], comments: [], looked: [], suggestions: [], attach: [], pictures: [], accept: [] });
+      .toEqual({ sha: 'a'.repeat(40), runUrl: RUN, code: [], comments: [], looked: [], suggestions: [], attach: [], pictures: [], accept: [], gone: [], waits: [] });
     expect(parseReview(review({ looked: [{ input: INPUT, outcome: '' }] })).looked[0]!.outcome).toBeNull();
   });
 
@@ -137,7 +153,7 @@ describe('parseReview', () => {
     expect(parseReview(review()).suggestions.every((s) => s.pictures.length === 0)).toBe(true);
     // A waiting suggestion's words said again in plain words, with its pictures or alone.
     // A waiting suggestion the look now finds clear (decisions.md 186, amended 2026-12-14); the database checks the rest.
-    expect(parseReview(review({ accept: [{ suggestion: OPEN }] })).accept).toEqual([{ suggestion: OPEN }]);
+    expect(parseReview(review({ accept: [{ suggestion: OPEN }] })).accept).toEqual([{ suggestion: OPEN, language: null }]);
     expect(() => parseReview(review({ accept: [{ suggestion: 'not-an-id' }] }))).toThrow(/accept\[0\]\.suggestion/);
     expect(() => parseReview(review({ accept: 'all' }))).toThrow(ReviewError);
     expect(parseReview(review({ pictures: [{ suggestion: OPEN, pictures: [picture()], title: ' At the end, the screen is half dark ' }, { suggestion: OPEN, detail: 'Picture 1 shows it.' }] })).pictures)

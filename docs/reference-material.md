@@ -676,7 +676,10 @@ docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md):
   (`timing_job_save`), and ends the job; near its time limit it lets go
   (`timing_job_release`), and the next run's claim gets the chapters saved
   so far and goes on. Bible Brain calls are paced, three seconds apart for
-  each runner, since the app shares the key.
+  each runner, since the app shares the key. A job that ends with an error (a
+  chapter Bible Brain lacks, audio that does not match its text) is not run
+  again: that recording has no timings there. The ops dashboard says so only
+  when 10 or more fail in a day.
 - **Door**: the runs reach the queue only through the Worker's
   `/api/timing-jobs` (`apps/web/worker/timingJobs.ts`), which lets in
   `timings.yml` on main by its OIDC token; GitHub holds no production key.

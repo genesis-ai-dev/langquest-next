@@ -9,13 +9,13 @@ const update = (id: string, platform: string, runtime: string, at: string, rollB
   [{ id, platform, runtimeVersion: runtime, createdAt: at, isRollBackToEmbedded: rollBackToEmbedded }];
 const eas = {
   data: { app: { byId: {
-    updateChannels: [{ name: 'production', updateBranches: [{ name: 'production' }] }, { name: 'preview', updateBranches: [{ name: 'preview' }] }],
+    updateChannels: [{ name: 'production', updateBranches: [{ name: 'production' }] }, { name: 'development', updateBranches: [{ name: 'development' }] }],
     updateBranches: [
       { name: 'production', updateGroups: [
         update('01a1786d-ios', 'ios', IOS_RT, '2026-10-26T13:36:00Z'), update('01a1786d-and', 'android', AND_RT, '2026-10-26T13:36:00Z'),
         update('01a17868-ios', 'ios', IOS_RT, '2026-10-26T13:30:00Z'), update('01a17867-and', 'android', AND_RT, '2026-10-26T13:30:00Z')
       ] },
-      { name: 'preview', updateGroups: [update('01a10ecd-and', 'android', 'old-runtime', '2026-10-06T01:22:00Z', true)] }
+      { name: 'development', updateGroups: [update('01a10ecd-and', 'android', 'old-runtime', '2026-10-06T01:22:00Z', true)] }
     ]
   } } }
 };
@@ -42,10 +42,10 @@ describe('update adoption', () => {
   it('says when nothing was published for a runtime, and counts a rollback to embedded as the newest', () => {
     const rows = adoptionFrom(eas, [
       count({ runtime: 'store-build-only', embedded: true, n: 5 }),
-      count({ channel: 'preview', runtime: 'old-runtime', embedded: true, n: 2 })
+      count({ channel: 'development', runtime: 'old-runtime', embedded: true, n: 2 })
     ]);
     expect(rows.find((r) => r.runtime === 'store-build-only')).toMatchObject({ newest: null, installs: 5, embedded: 5, onNewest: 0 });
-    expect(rows.find((r) => r.channel === 'preview')).toMatchObject({ newest: { rollBackToEmbedded: true }, onNewest: 2, embedded: 0 });
+    expect(rows.find((r) => r.channel === 'development')).toMatchObject({ newest: { rollBackToEmbedded: true }, onNewest: 2, embedded: 0 });
   });
 
   it('reads phones only, as counts, over the active window', async () => {

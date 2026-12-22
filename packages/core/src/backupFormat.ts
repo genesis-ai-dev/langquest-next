@@ -404,21 +404,29 @@ function parsePiece(v: unknown, orgIds: ReadonlySet<string>): BackupPiece | null
   return { ...piece, format, ...(mark !== undefined ? { mark: { group: (mark as { group: BackupFileMark['group'] }).group } } : {}) };
 }
 
+/** Whether two entries are of one piece, wherever each copy is in the file. */
+const samePiece = (a: BackupPiece, b: BackupPiece) => canonicalJson({ ...a, at: 0 }) === canonicalJson({ ...b, at: 0 });
+
+/**
+ * A backup's index, or null: then nothing in the backup opens. A piece listed again as it was is
+ * read once; one id over two different pieces is refused.
+ */
 export function parseBackupIndex(v: unknown): BackupIndex | null {
   if (!isObj(v) || v['v'] !== 1 || !Array.isArray(v['pieces'])) return null;
   const orgIds = parseOrgIds(v['orgIds']);
   const { id, part, last, savedBy, savedAt, seq } = v;
   if (!isBackupId(id) || !orgIds || !isCount(part, 999) || part < 1 || typeof last !== 'boolean' || !isRef(savedBy) || !isCount(savedAt) || !isCount(seq)) return null;
   const allowed = new Set(orgIds);
-  const pieces: BackupPiece[] = [];
-  const ids = new Set<string>();
+  const pieces = new Map<string, BackupPiece>();
   for (const p of v['pieces']) {
     const piece = parsePiece(p, allowed);
-    if (!piece || ids.has(piece.id)) return null;
-    ids.add(piece.id);
-    pieces.push(piece);
+    if (!piece) return null;
+    const before = pieces.get(piece.id);
+    // Until 2026-12-22 a phone that had signed several batches wrote each once for every batch: the same piece again is read once.
+    if (before && !samePiece(before, piece)) return null;
+    if (!before) pieces.set(piece.id, piece);
   }
-  return { v: 1, id, orgIds, part, last, savedBy, savedAt, seq, pieces };
+  return { v: 1, id, orgIds, part, last, savedBy, savedAt, seq, pieces: [...pieces.values()] };
 }
 
 const STATUSES: ReadonlySet<string> = new Set(['pending', 'nearby', 'rejected']);

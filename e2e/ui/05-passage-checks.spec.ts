@@ -471,6 +471,8 @@ test('PASS-056 Undo moving past a checkpoint', async ({ browser }) => {
   await expect.poll(() => screenText(page)).toMatch(/Moved past a checkpoint .*brought back/);
   await byId(page, 'header-close').click();
   await expect.poll(async () => (await teamRows(page))[4]).toBe('Final approval');
+  // Back, the checkpoint's row says only its name: no "moved past", and no order word (decision 2026-12-18, LAN-550).
+  expect((await teamRows(page))[3]).toBe('Consultant check');
   // Decided (2026-10-13): taking back an override needs Override checkpoints, as making one does.
   // TRANS sees no Undo on it, and the server refuses it from TRANS anyway.
   const stepId = (await passageAs(world(), 'COORD', 'P-CHECK')).steps[2]!.step.id;

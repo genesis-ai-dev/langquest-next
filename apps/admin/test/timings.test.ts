@@ -33,8 +33,19 @@ describe('the verse timings batch run on the ops dashboard', () => {
     expect(timingsAlerts(data({ lastSavedAt: null }), NOW).map((x) => x.key)).toEqual(['timings-stalled']);
   });
 
-  it('counts the jobs that failed', () => {
-    const a = timingsAlerts(data({ jobs: { total: 720, waiting: 700, running: 16, finished: 1, failed: 3 } }), NOW);
-    expect(a.map((x) => [x.key, x.count])).toEqual([['timings-jobs-failed', 3]]);
+  const failedAt = (n: number, at: string): Timings['failedJobs'] => Array.from({ length: n }, () => (
+    { bibleId: 'GNDWYI', bibleName: null, language: 'gnd', fileset: 'GNDWYIN2DA', books: 27, error: '1 chapters failed: JHN 21', at }));
+
+  it('says nothing about a few jobs that failed, or many over the days: those recordings go without (LAN-517)', () => {
+    const jobs = { total: 720, waiting: 530, running: 16, finished: 144, failed: 30 };
+    expect(timingsAlerts(data({ jobs, failedJobs: failedAt(9, '2026-12-17T05:00:00Z') }), NOW)).toEqual([]);
+    expect(timingsAlerts(data({ jobs, failedJobs: [...failedAt(9, '2026-12-17T05:00:00Z'), ...failedAt(21, '2026-12-16T05:00:00Z')] }), NOW)).toEqual([]);
+  });
+
+  it('says so when 10 or more jobs failed in a day, as when Bible Brain refused one machine', () => {
+    const ten = timingsAlerts(data({ failedJobs: failedAt(10, '2026-12-17T05:00:00Z') }), NOW);
+    expect(ten.map((x) => [x.level, x.key])).toEqual([['watch', 'timings-jobs-failed']]);
+    expect(ten[0]!.text).toContain('10 verse timing jobs ended with an error in the last 24 hours');
+    expect(timingsAlerts(data({ failedJobs: failedAt(30, '2026-12-17T05:00:00Z') }), NOW)[0]!.text).toContain('30 or more');
   });
 });

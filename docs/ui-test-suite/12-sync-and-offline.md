@@ -751,10 +751,9 @@ Expected:
 
 ## The update banner
 
-These need a build with updates turned on (a preview build, not a dev
-client). Publishing an update is a release step: publish only to the
-preview channel, with the developer's go-ahead (AGENTS.md: ask before
-pushing to EAS).
+These need a build with updates turned on: a store build (TestFlight or
+internal testing), not a dev client. Its next update is the one a merge into
+`main` publishes; never publish one by hand.
 
 ### SYNC-029 A new update downloads and restarts on a tap
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android · Run: Manual

@@ -11,8 +11,6 @@ export interface Env {
   CLOUDFLARE_WORKERS: string;
   /** The web app; its /version.json says which commit it runs. */
   APP_URL: string;
-  /** The preview web app, whose commit the release section shows beside production's. */
-  PREVIEW_URL: string;
   /** The recordings bucket, for its size in the storage and capacity sections. */
   R2_BUCKET: string;
   /** The database's size limit on the Supabase plan, in GB, for the weeks left at the current growth. */

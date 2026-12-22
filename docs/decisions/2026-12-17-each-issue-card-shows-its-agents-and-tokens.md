@@ -41,3 +41,10 @@ under it; the Steps section under Details has no button of its own any more, so
 a card never holds the diagram twice. The lanes' names are a drawing of their
 own that stays at the left while the steps scroll. A card drawn again keeps the
 diagram open and in its place.
+
+Amended (2026-12-22, Caleb Koster): "The bpmn swimlane diagram should have a
+sticky date". The dates are a row of their own over the drawing. The row stays
+at the top while the lanes scroll, and the date of the steps in view stays
+beside the lanes' names until the next day reaches it. For this the diagram
+scrolls down in its own box, as the timelines do, and a card drawn again keeps
+both places.

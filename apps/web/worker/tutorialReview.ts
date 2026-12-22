@@ -3,7 +3,7 @@ import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { DbError } from '../../../server/dbError';
 import { BadDigest, fromService, type BlobBucket } from './blobs';
 import { serviceClient, type Env } from './env';
-import { fileProblems, fileSuggestion } from './fileSuggestion';
+import { closeGone, fileProblems, fileSuggestion } from './fileSuggestion';
 import type { GithubRun, OidcRule } from './githubOidc';
 
 /**
@@ -203,6 +203,7 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
       if (error) throw new DbError('ops_tutorial_reviewed', error.code, `ops_tutorial_reviewed: ${error.message}`);
       // Each new problem that waits on a person gets its issue now, for its card; when filing fails, the comments job files it at night.
       await fileProblems(serviceClient(env)).catch((e: unknown) => console.error(`tutorial problems to issues: ${e instanceof Error ? e.name : 'unknown'}`));
+      await closeGone(serviceClient(env)).catch((e: unknown) => console.error(`tutorial problems gone: ${e instanceof Error ? e.name : 'unknown'}`));
       return data;
     },
     fixes: async (limit) => {

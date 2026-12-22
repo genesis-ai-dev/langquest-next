@@ -79,7 +79,7 @@ describe('phone app builds and updates (pageExpo.ts)', () => {
       builds: [b('ANDROID', 'carried', 'FINISHED', '2026-11-17T03:00:00Z', '2026.1117.1'), b('IOS', 'production', 'ERRORED', '2026-11-20T03:00:00Z', '2026.1120.1'),
         b('ANDROID', 'production', 'FINISHED', '2026-11-20T02:00:00Z', '2026.1120.1'), b('IOS', 'production', 'IN_PROGRESS', '2026-11-20T04:00:00Z', null)],
       submissions: [{ platform: 'ANDROID', status: 'FINISHED', at: '2026-11-20T05:00:00Z', error: null, version: '2026.1120.1' }],
-      updates: [{ branch: 'preview', platform: 'ios, android', runtime: '7', group: 'g', at: '2026-11-19T00:00:00Z' }, { branch: 'production', platform: 'android', runtime: '7', group: 'g', at: '2026-11-20T00:00:00Z' }]
+      updates: [{ branch: 'trial', platform: 'ios, android', runtime: '7', group: 'g', at: '2026-11-19T00:00:00Z' }, { branch: 'production', platform: 'android', runtime: '7', group: 'g', at: '2026-11-20T00:00:00Z' }]
     });
     expect(v.builds.map((x) => [x.s, x.name, x.result])).toEqual([
       ['run', 'iPhone, for the App Store', 'Building'], ['fail', 'iPhone, for the App Store · 2026.1120.1', 'Failed'],
@@ -87,7 +87,7 @@ describe('phone app builds and updates (pageExpo.ts)', () => {
     expect(v.builds[2]).toMatchObject({ note: 'Sent to Google Play', sentAt: '2026-11-20T05:00:00Z' });
     expect(v.builds[3]!.note).toBe('Not for a store');
     expect(v.counts).toEqual({ fail: 1, run: 1, ok: 2, off: 0 });
-    expect(v.updates.map((u) => u.name)).toEqual(['For phones with a store build · Android', 'For test phones · iPhone and Android']);
+    expect(v.updates.map((u) => u.name)).toEqual(['For phones with a store build · Android', 'Branch trial · iPhone and Android']);
   });
 
   it('marks a build red when its store send failed', () => {

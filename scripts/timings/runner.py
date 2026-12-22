@@ -94,7 +94,10 @@ class Door:
             except HTTPError as e:
                 detail = (e.read() or b"")[:300].decode("utf-8", "replace")
                 last = RuntimeError(f"/api/timing-jobs?{action}: HTTP {e.code} {detail}")
-                if e.code < 500 and e.code != 429:
+                # The Worker can refuse a good token for a moment, while it reads GitHub's keys: ask with a new one.
+                if e.code == 401:
+                    self._token = None
+                elif e.code < 500 and e.code != 429:
                     raise last from None
             except (URLError, TimeoutError) as e:
                 last = RuntimeError(f"/api/timing-jobs?{action}: {type(e).__name__}")

@@ -180,7 +180,7 @@ describe('the APK route', () => {
     expect(apkNameOf('/api/apk/x')).toBeNull();
   });
 
-  it('runs before the built page, carries the Worker\'s security headers and is counted, and the bucket is bound in both environments', () => {
+  it('runs before the built page, carries the Worker\'s security headers and is counted, and the bucket is bound', () => {
     expect(ownsResponse(new URL(`https://x/apk/${NAME}`), { method: 'GET' })).toBe(true);
     expect(routeClass('GET', `/apk/${NAME}`)).toBe('other');
     const text = readBeside('../wrangler.jsonc', import.meta.url);
@@ -188,7 +188,6 @@ describe('the APK route', () => {
     expect(config.assets.run_worker_first).toContain('/apk/*');
     const apks = (buckets: { binding: string; bucket_name: string }[]) => buckets.find((b) => b.binding === 'APKS')?.bucket_name;
     expect(apks(config.r2_buckets)).toBe('langquest-next-apks');
-    expect(apks(config.env.preview.r2_buckets)).toBe('langquest-next-apks-preview');
     // Apart from teams' recordings: never the recordings bucket.
     expect(apks(config.r2_buckets)).not.toBe(config.r2_buckets.find((b: { binding: string }) => b.binding === 'BLOBS').bucket_name);
     const index = readBeside('../worker/index.ts', import.meta.url);

@@ -66,7 +66,7 @@ Expected:
 - Then "Don't have an account?" with "Create Account", and "Browse public work".
 - No "Sign in to join" banner shows.
 - On the web, the cursor is in "Email or sign-in name" when the page opens, so typing starts at once (LAN-138). On a phone the keyboard stays down until a field is tapped.
-- On a preview build, "Switch persona" does not show.
+- On a store build, "Switch persona" does not show.
 - No tab bar shows.
 - At 360×800 (most low-end Android phones), with no pictures of people signed out here, "Scan a code" and "Create Account" are on screen without scrolling. When pictures show, the scroll bar shows that there is more (UI audit, finding 27).
 - Typing "Nyibol Deng" (a space) with a password keeps "Sign In" disabled, and "A sign-in name has no spaces: letters, digits and dashes, like nyibol-deng-482." shows under the field. "nyibol-deng-482" takes the line away and turns "Sign In" on (finding 35).
@@ -204,15 +204,15 @@ Expected:
 Roles: GUEST · Priority: P2 · Platforms: iOS, Android · Run: Manual
 
 Preconditions (in addition to the global ones):
-- One dev client built with `EXPO_PUBLIC_DEV_EMAIL` and `EXPO_PUBLIC_DEV_PASSWORD` set, and one preview build.
+- One dev client built with `EXPO_PUBLIC_DEV_EMAIL` and `EXPO_PUBLIC_DEV_PASSWORD` set, and one store build (TestFlight or internal testing).
 
 Steps:
 1. Open the dev client, signed out.
-2. Open the preview build, signed out.
+2. Open the store build, signed out.
 
 Expected:
 - Dev client: both fields are filled in from the env file. "Switch persona" shows under "Browse public work".
-- Preview build: both fields are empty. "Switch persona" is not shown, unless the account is a listed persona tester on a local server.
+- Store build: both fields are empty. "Switch persona" is not shown.
 
 ## Terms & Privacy
 

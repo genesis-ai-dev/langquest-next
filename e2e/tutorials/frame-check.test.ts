@@ -24,6 +24,9 @@ describe('the frame check', () => {
       { t: 20.8, says: '' }
     ]);
     expect(promptOf('Grabar un pasaje', 'es')).toContain('with the app in Spanish');
+    // Two right films were held on 2026-12-22 for want of these.
+    expect(promptOf('Grabar un pasaje', 'es')).toContain('Each passage has its own Version 1');
+    expect(promptOf('Grabar un pasaje', 'es')).toContain('Note button at its right only while nothing is being recorded');
   });
 
   it('reads only the stills Claude found something wrong in', () => {

@@ -15,8 +15,7 @@
   "preview_urls": false,
   // No address of its own: the app's Worker hands it /ops-dashboard and
   // /ops/api/* on the app's addresses through its OPS service binding
-  // (apps/web/worker/ops.ts), so nothing reaches it any other way. No preview
-  // copy: preview has no database of its own for it to read yet.
+  // (apps/web/worker/ops.ts), so nothing reaches it any other way.
   // With this on, a deploy uploads the source maps too, so the log's stack
   // traces name our own lines though the script is minified.
   "observability": { "enabled": true },
@@ -40,7 +39,6 @@
     "CLOUDFLARE_WORKERS": "langquest-next,langquest-next-invite-email,langquest-next-admin",
     // Its /version.json names the commit it was built from (apps/mobile/scripts/export-web.mjs).
     "APP_URL": "https://app.langquest.org",
-    "PREVIEW_URL": "https://next-preview.langquest.org",
     // The recordings bucket (apps/web/wrangler.jsonc r2_buckets), for its size.
     "R2_BUCKET": "langquest-next-blobs",
     // The production database's provisioned disk, GB (Supabase > Settings >

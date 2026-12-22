@@ -60,7 +60,7 @@ function world(over: Partial<PipelineInputs> = {}): PipelineInputs {
       { channel: 'production', platform: 'android', runtime: RT_OLD, embedded: false, updateId: 'u-android-old-0000', n: 1 },
       { channel: 'production', platform: 'android', runtime: RT_OLD, embedded: true, updateId: null, n: 1 },
       { channel: 'production', platform: 'ios', runtime: RT_NEW, embedded: false, updateId: 'u-ios-new-0001', n: 2 },
-      { channel: 'preview', platform: 'ios', runtime: RT_NEW, embedded: false, updateId: 'x', n: 9 }
+      { channel: 'development', platform: 'ios', runtime: RT_NEW, embedded: false, updateId: 'x', n: 9 }
     ],
     notes: { ios: [], android: [] },
     ...over

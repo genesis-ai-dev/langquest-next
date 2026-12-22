@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url';
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
 
-/** Hosted environments; development is local and has no secrets. */
-export const HOSTED = ['preview', 'production'];
+/** The hosted environments, of which there is one; development is local and has no secrets. */
+export const HOSTED = ['production'];
 
 /** The encrypted secrets file of a hosted environment. */
 export const secretsPath = (environment) => `.env.${environment}`;
@@ -65,9 +65,4 @@ export function decrypt(envFile, names) {
 /** Parse a wrangler.jsonc file (JSON with comments). */
 export function parseJsonc(text) {
   return JSON.parse(text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1'));
-}
-
-/** A wrangler file's settings for one environment; production is the top level. */
-export function wranglerFor(config, environment) {
-  return environment === 'production' ? config : config.env?.[environment] ?? {};
 }

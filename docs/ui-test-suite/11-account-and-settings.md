@@ -350,7 +350,8 @@ Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Manual
 
 Preconditions:
 - Run A: a dev client against the local stack, signed in with a persona.
-- Run B: a preview build against the preview environment.
+- Run B: a store build (TestFlight or internal testing), signed in with your
+  own account.
 
 Steps:
 1. In each run, tap "Me" and scroll to the end.

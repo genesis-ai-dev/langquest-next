@@ -85,6 +85,11 @@ LangQuest's own container (`packages/core/src/backupFormat.ts`), one file or a f
 - **Whole or refused.** A file is whole only when its trailer and index open. Android's storage
   framework cannot rename a file, so a file cut short (a card pulled out) is refused as
   `unfinished`, never half restored.
+- **Each piece once.** Until 2026-12-22 a phone that had signed several batches in a language
+  wrote each of them once for every batch there was, and the reader refused an index that names a
+  piece twice, so such a backup opened nowhere. Now a piece listed again as it was is read once, so
+  those files and folders open; one id over two different pieces is still refused. A save whose own
+  index would not read back fails (`sealedIndex`), and is never said to be saved.
 - **Parts.** A file over 2 GB goes in parts (`…-part2.lqb`), each with its own header and index,
   for FAT32 sticks and messaging apps. Each part restores what it holds; a restore says which
   files are still missing, as saving calls them, by how their names end (`…-part2`; the first has
@@ -114,7 +119,7 @@ data key is wrapped twice:
 
 - **For the server:** X25519MLKEM768 to the newest key in `EXPO_PUBLIC_BACKUP_KEYS` (`kid:` and
   the 32-byte X25519 and 1184-byte ML-KEM-768 public halves). The private halves are
-  `BACKUP_SERVER_KEYS`, applied by a person (`scripts/backup-key.sh <preview|production>
+  `BACKUP_SERVER_KEYS`, applied by a person (`scripts/backup-key.sh production
   [--rotate]`); a retired id stays listed while backups made under it may exist.
 - **For the person:** their password, normalized to NFC, through scrypt. The cost is stored in the
   file: N=2^15, r=8, p=3 where the build mixes in native code (`BACKUP_SCRYPT_NATIVE`), one of the
@@ -134,8 +139,8 @@ which the server's job runs, and RFC 7914's vectors; the Kotlin and Swift are he
 ## On a phone
 
 The **Backup** fold on Sync and offline (`apps/mobile/src/backup/BackupFold.tsx`), shown where
-backups are on. Its line says when the last backup was saved, or that the kept folder is missing
-or full (amber); nothing nudges. Inside, it counts what a save would hold now, without sealing
+backups are on. Its line says when the last backup was saved, or what is wrong with the kept folder
+(amber); nothing nudges. Inside, it counts what a save would hold now, without sealing
 anything (`unsentHere`: the same unsent changes and recordings a save gathers), as the fold opens,
 after a save and as the open language's queue moves. With nothing unsent, the line and the fold
 say the server has all the work, and there is no Save: it would ask for a password and a folder
@@ -150,9 +155,18 @@ backup has it already: all of it, or what is not in the last one kept apart from
 with the copy on the card on, what is not on the card yet (`inBackupLine`). For that the phone
 keeps short marks of what each holds, not the ids (`backupHeld.ts`).
 
-When the kept copy could not be written (the card is out or full), or stopped by itself because its
+When the kept copy could not be written, or stopped by itself because its
 key is gone from the phone (`lost`), the Sync row on Me says so too, in the fold's words, and opens the fold (`useBackupTrouble`): nobody opens the fold while they
 trust the copy to update by itself. Refused work comes before it.
+
+On Android those words say which it is (`folderWhy`, `keptTrouble`): the card is full; the card is not
+in the phone; the card is in and the folder is not on it, so it was renamed or removed; or, when the
+phone does not say, only that the copy could not be updated. Whether a card is in comes from Android's
+list of what is mounted for the app, `/proc/self/mounts`, which an app may read of itself with no
+permission (`cardsIn`). Beside the words, **Choose the backup folder** goes on with the folder under
+its new name, or writes all of it into another one, with the key the phone kept and no password. The
+fold and Me look at the folder as they are looked at (`lookAtKept`), so a folder renamed since the last
+update is said at once, and a card put back in clears the words.
 
 Whatever takes long shows how far it is, keeps the screen awake (`useKeepAwake`) and has a Cancel,
 which takes hold between two chunks and leaves no half a backup behind; what did not go through
@@ -163,8 +177,10 @@ offers Try again, with the password still typed (`useBackupWork`, `mayWorkAgain`
   password when next online if the account has none. Someone who joined by invite is told the
   sign-in name to type with it, which nothing showed them before (decision 59;
   `setPasswordLine`), as Edit Profile tells them. They pick a folder through the system
-  picker (no new permission; Android's opens on the phone itself, keeps the card behind its menu
-  and takes no card without a folder on it, so the password sheet says where to tap first), and the phone writes the file there, with progress, then says what
+  picker (no new permission; Android's, left to itself, opens on the phone's own folders and keeps the
+  card behind its menu, so it is opened on the card or stick that is in, or in the folder picked last
+  when that is there, `pickerStart`; it takes no card without a folder on it, so the password sheet
+  says to choose one or make one, and with no card in, where to tap), and the phone writes the file there, with progress, then says what
   it holds: "12 recordings and 340 changes, from 3 people · 410 MB". The sheet does one thing at
   a time: the button tapped says it is working (Checking…, Opening…, a spinner), a second tap does
   nothing, and nothing closes the sheet until the work is done. While Continue says Checking…, a
@@ -191,16 +207,20 @@ offers Try again, with the password still typed (`useBackupWork`, `mayWorkAgain`
   work, the fold says the copy goes with the phone and when the person last saved a backup
   themselves (`cardGoesLine`); the phone keeps that date apart from the kept folder's
   (`backupRecords`), which moves after each session. One saved on the phone, or on the card the
-  copy is on, does not count (`goesWithPhone`): Android's picker opens at the folder picked last.
-  Off, it is a button under Save, since turning it on picks a folder and asks for the password
-  as Save does; on, it is a switch at the top of the fold that says so and turns it off at once.
+  copy is on, does not count (`goesWithPhone`). With a stick in as well, Save's picker opens on the
+  stick.
+  It stays under Save, on or off. Off, it is a button, since turning it on picks a folder and asks for
+  the password as Save does; on, it is a switch that says so and turns it off at once.
   The person picks a folder and types their password once; the
   phone keeps that backup's data key and header for this device only (`deviceOnlyStorage`: the
   Keystore, or the Keychain where no iCloud backup carries it). Android refuses a folder on the
   phone itself or in a cloud app, by the folder's address; it cannot refuse a
   stick, which Android does not tell from a card, and no app can ask whether a phone has a card
   slot, so the words under the button say which card is meant. Android updates the folder each
-  time the app goes to the background (`useBackupUpkeep`). An iPhone has **Update the backup**:
+  time the app goes to the background (`useBackupUpkeep`), and soon after work is saved
+  (`useCopySoon`): once nothing more was saved for 15 seconds, or a minute at most while work goes on,
+  and never with the microphone open. That one writes nothing when the folder has all of it. An app
+  swiped away at once is closed by Android before the first can finish; the second leaves it less to lose. An iPhone has **Update the backup**:
   the picker opens at the folder, the person taps Open, and what is new is written, with no
   password; an iPhone keeps no access to a folder once the app closes. Turned on again
   in a folder that holds the person's own backup, the phone goes on with it: it opens it with the
@@ -253,8 +273,13 @@ is forced there. An older build cannot do this, so the sheet asks everyone to ej
 
 The engine is `apps/mobile/src/backup/backupPhone.native.ts` (saving, the kept folder) and
 `backupRestorePhone.native.ts` (restoring); the web has a stub (`backupPhone.ts`). The sheets are
-`SaveSheet.tsx` and `RestoreSheet.tsx`. The language open now says how its unsent work is signed
-before a backup is written (`apps/mobile/src/nearby/signOpenLanguage.ts`).
+`SaveSheet.tsx` and `RestoreSheet.tsx`. Every backup signs its unsent work first (`signUnsent`,
+`packages/sync/src/backupSign.ts`), in every language and with none open, since the store and the
+phone's certificate are all it needs; it takes turns with a language's sync, and work saved between
+the signing and the reading is signed and read again. Nothing it meets stops the backup: what stays
+unsigned is saved so, and field diagnostics say how much and why (`unsigned`, `signing`). Until
+2026-12-22 only the language open was signed, so a copy made as the app was left while it started
+held work that only its author could deliver.
 The words are in `apps/mobile/src/backup/i18n`, apart from the app's catalogs, so the web loads them
 only with this fold (`docs/localization.md`), and in English only the two sections it shows
 (`webWords.json`). The rules are in sync: `writeBackupFile`, `updateBackupFolder`,
@@ -268,7 +293,10 @@ backup, since it forgets everything on sign-out (decision 11); it brings in a te
 their phone is lost or taken. The person chooses every file of the backup; each goes up whole in
 5 MiB parts, so the bar moves and a dropped connection costs little, then each is handed to the
 server's job, one right after another. Choosing the same
-files again goes on where an upload stopped. The list under the button says what the server
+files again goes on where an upload stopped. While the server opens one, a moving bar says it
+usually takes less than a minute and that the result shows by itself; the page reads the list every
+3 seconds, and past 3 minutes every 15, saying it takes longer than usual and that the person may
+leave (`waitLine`, `readAgainMs`). The list under the button says what the server
 delivered, stored, already had, refused, what waits for its author, and any recording it could not
 store because no change on the server names it. **Choose a backup folder**
 (where the browser can choose one) takes a kept folder, or a stick holding several: each backup
@@ -328,7 +356,8 @@ took, sizes and counts. No name, password, key or content.
   holding another backup, packed folders. `languageSession.test.ts` and `storeContract.test.ts`: each
   language's upload list, kept in the store.
 - `apps/mobile/test/backupFolderPack.test.ts`: the browser's pack opens in the job's reader.
-- `apps/mobile/test/backupModel.test.ts`, `backupCryptoModel.test.ts`, `backupUploadModel.test.ts`.
+- `apps/mobile/test/backupModel.test.ts`, `backupCryptoModel.test.ts`, `backupUploadModel.test.ts`;
+  `copySoon.test.ts`: when the copy follows work just saved.
 - `apps/mobile/test/backupNative.test.ts`: both platforms link the module, and the app goes on without
   it. Its own JUnit and XCTest cases run in CI; on a Mac, `swift test` in its `ios` folder.
 - `apps/mobile/test/backupKeptFolder.test.ts` and `backupRestorePhone.test.ts`: the phone's engine

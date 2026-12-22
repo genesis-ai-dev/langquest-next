@@ -236,8 +236,7 @@ Object.assign(RENDER, {
   },
   releases(d) {
     const m = d.migrations;
-    let h = '<div class="stats">' + d.hosts.slice(1).map((x) => stat('<code>' + esc(x.build ? String(x.build).slice(0, 8) : '?') + '</code>', x.url.replace('https://', ''), x.error ? 'bad' : '')).join('') +
-      stat(m.behind === null ? '?' : num(m.behind), 'migrations behind main', m.behind ? 'bad' : '', NOW) + '</div>';
+    let h = '<div class="stats">' + stat(m.behind === null ? '?' : num(m.behind), 'migrations behind main', m.behind ? 'bad' : '', NOW) + '</div>';
     if (m.error) h += '<p class="muted">' + esc(m.error) + '</p>';
     h += '<h3>Errors phones reported</h3>' + table([{ h: 'Day', v: (r) => esc(r.day) }, { h: 'Errors', n: true, v: (r) => num(r.errors) }, { h: 'Crashes', n: true, v: (r) => '<span class="' + (r.crashes ? 'warn' : '') + '">' + num(r.crashes) + '</span>' }, { h: 'Installs', n: true, v: (r) => num(r.installs) }], d.errorsByDay.slice().reverse());
     h += '<h3>What shipped, 14 days</h3>' + table([{ h: 'When', v: (e) => when(e.at) }, { h: 'What', v: (e) => '<span class="tag">' + esc(e.kind) + '</span> ' + esc(e.text) }], d.timeline.slice(0, 40));
@@ -532,7 +531,7 @@ Object.assign(RENDER, {
       stat(num(d.perHour), 'chapters an hour', d.jobs.running && !d.lastHour ? 'warn' : '', num(d.lastHour) + ' in the last hour') +
       stat(num(d.chapters.passed), 'chapters passed the check', d.chapters.failed ? '' : 'good', num(d.chapters.failed) + ' failed it') +
       stat(num(d.jobs.running), 'aligners at work', '', num(d.jobs.waiting) + ' jobs wait') +
-      stat(num(d.jobs.finished), 'jobs finished', d.jobs.failed ? 'warn' : '', num(d.jobs.failed) + ' failed, of ' + num(d.jobs.total)) +
+      stat(num(d.jobs.finished), 'jobs finished', '', num(d.jobs.failed) + ' failed, of ' + num(d.jobs.total)) +
       stat(num(d.languagesDone) + ' of ' + num(d.languages), 'languages complete', '', num(d.bibles) + ' Bibles') +
       stat(num(checked), 'samples checked by ear', r.off ? 'warn' : '', num(r.good || 0) + ' good, ' + num(r.close || 0) + ' close, ' + num(r.off || 0) + ' off') + '</div>';
     // SVG, not a style attribute: the page's policy allows none (admin.test.ts).
@@ -544,7 +543,7 @@ Object.assign(RENDER, {
       return '<g><title>' + esc(x.day) + ': ' + num(x.n) + ' chapters</title><rect x="' + (i * 40 + 11) + '" y="' + (64 - bh) + '" width="18" height="' + bh + '" rx="2"/><text x="' + (i * 40 + 20) + '" y="80">' + esc(x.day.slice(5)) + '</text></g>';
     }).join('') + '</svg>';
     h += '<p class="tmlinks"><a class="button" href="/timings-review">Check samples by ear</a> <a href="https://github.com/genesis-ai-dev/langquest-next/actions/workflows/timings.yml" target="_blank" rel="noopener">The runs on GitHub</a></p>';
-    if (d.failedJobs.length) h += '<h3>Jobs that failed</h3>' + table([
+    if (d.failedJobs.length) h += '<h3>Jobs that failed</h3><p class="muted">Nothing to do: these recordings have no verse timings for the chapters named here, and the audio still plays. 10 or more in a day show as a problem.</p>' + table([
       { h: 'Bible', v: (j) => esc(j.bibleName || j.bibleId) + '<br><small>' + esc(j.language) + ' · ' + esc(j.fileset) + ' · ' + num(j.books) + ' books</small>' },
       { h: 'Why', v: (j) => esc(j.error) }, { h: 'When', v: (j) => j.at ? when(j.at) : '–' }
     ], d.failedJobs);
