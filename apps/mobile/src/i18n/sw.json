@@ -8676,7 +8676,9 @@
       "title": "{{name}} inajumuisha nini",
       "body": "Unachowasha kinapakuliwa sasa. Unachozima hakihifadhiwi tena, na kifaa hiki kinaweza kukifuta.",
       "saveHelp": "Huhifadhi orodha. Ulichoongeza kinapakuliwa, na ulichoondoa hakihifadhiwi tena.",
-      "saved": "Imehifadhiwa. Kifaa hiki kinasasisha kinachohifadhi."
+      "saved": "Imehifadhiwa. Kifaa hiki kinasasisha kinachohifadhi.",
+      "bodyOnline": "Uko nje ya mtandao. Unachowasha kinapakuliwa ukiwa mtandaoni. Unachozima hakihifadhiwi tena, na kifaa hiki kinaweza kukifuta.",
+      "savedOnline": "Imehifadhiwa. Ulichoongeza kitapakuliwa ukiwa mtandaoni."
     },
     "mine": {
       "title": "Vinavyokuja na vifungu vyako",

@@ -28,7 +28,7 @@ export const GROUP_HELP: Record<string, string> = {
   nightly: 'How last night\'s test suites went on main: for each suite, how many tests ran and passed, why a suite broke as a whole, and the issue of each failed test with its fix.',
   timings: 'The batch run on GitHub that makes verse timings for every Bible Brain recording that FCBH has no timings for: how many Bibles and chapters are done, how fast it goes, about when it ends, jobs that failed, and how the samples sounded to the people who checked them.',
   roadmap: 'The public roadmap at next.langquest.org/roadmap: each item, its state (In progress, Planned, Under consideration, Done or Hidden), how important people said it is and what they wrote, and the suggestions no admin answered yet. Emails that people left show only here.',
-  tutorials: 'The how-to videos on YouTube, one channel for each app language. First what waits on an admin, each thing with its buttons; behind the other tabs, what goes on by itself, every video in a language with its state and a timeline of its films, uploads, comments and changes, and the changes Claude made; then each channel, the films not on YouTube yet with Publish, and what came in about the videos.',
+  tutorials: 'The how-to videos on YouTube, one channel for each app language. First where every video is, as a map or a calendar of the stages it goes through. Then what waits on an admin, each thing with its buttons; behind the other tabs, what goes on by itself, every video in a language with its state and a timeline of its films, uploads, comments and changes, and the changes Claude made; then each channel, the films not on YouTube yet with Publish, and what came in about the videos.',
 };
 
 /** Each part of a section (one source's answer), on its sub-heading. */
@@ -162,7 +162,7 @@ export const HELP: Record<string, string> = {
   'On newest': 'Active installs running the newest update, and their share. Low soon after a publish is normal: a phone downloads an update on one launch and runs it on the next.',
   'Older update': 'Active installs running an earlier update for this runtime: not yet relaunched since the newest, or offline.',
   Embedded: 'Active installs running the update built into their store build: they have not downloaded one yet, or were rolled back to it.',
-  Channel: 'Which release line: production, preview, or web for browsers.',
+  Channel: 'Which release line: production for store builds, or web for browsers.',
   'Lowest version that may sync': 'Below it a phone sends its own work but receives nothing new from its team until it updates. It rises by itself to each store version 21 days after that version went live. It waits at a build that needs a newer iOS or Android than the builds below it, until a person raises it past by hand.',
   'Reducer and protocol, installs this week': 'The version of the app\'s data logic (reducer) and sync format (protocol) installs run. One older than the server\'s needs a store update.',
   Reducer: 'The version of the app\'s logic that turns work into what people see.',
@@ -268,6 +268,7 @@ export const HELP: Record<string, string> = {
   'New this week': 'Credentials made this week.',
 
   // ---- tutorial videos
+  'Where every video is': 'Each square is one video in one language, in front of the stage that it waits for. Tap a stage to see how it works, how much it does, its last 14 days and its videos, and to change what can change there. Calendar shows when each stage works next, and when its line ends.',
   'Waits on you': 'Each thing an admin must answer, most urgent first, in every app language. A card leaves when it is answered.',
   Automatic: 'What goes on with no answer from anyone: what Claude looks at next, and the workers\' jobs now and tonight. An admin may still tell Claude what to do on a card here.',
   'All videos': 'Every video in one app language: its state, its newest film and why it was made, and a timeline of what happened to it.',
@@ -282,7 +283,7 @@ export const HELP: Record<string, string> = {
   'Jobs, now and tonight': 'The filming run now, or the next one at 20:10 UTC; videos a screen change slots for tonight\'s check; changes Claude writes; comments Claude reads at 10:00 UTC; films that wait for YouTube\'s daily limit.',
   'The marks': 'Each mark on a timeline is one thing that happened to the video that day. Point at a mark to read what and when; click it for the details, the films before and after, and the links.',
   'languages done': 'App languages whose filming job finished: every video tried, and those that changed filmed and put in the release.',
-  'languages filming now': 'App languages whose job runs now. Five run at once; under each, the step it is on.',
+  'languages filming now': 'App languages whose job runs now. An admin sets how many run at the same time, on the Filming stage; under each, the step it is on.',
   'languages waiting': 'App languages waiting their turn: five film at once.',
   'languages failed': 'App languages whose job failed. Open its Log; a failure only a person can fix also shows under Needs attention.',
   'channels connected': 'Channels LangQuest may post to: someone pressed Connect and chose that channel on Google\'s page.',

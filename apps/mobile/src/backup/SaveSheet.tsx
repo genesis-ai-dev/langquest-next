@@ -13,7 +13,7 @@ import { space } from '../ui/theme';
 import { BackupWorking, CancelWork } from './BackupWorking';
 import { apartLine, backupWorking, BackupStopped, folderPlace, holdsLine, mayWorkAgain, outcomeLine, setPasswordLine, type BackupOutcome, type PreparedSeal, type SaveAsk } from './backupModel';
 import { checkBackupPassword, setBackupPassword } from './backupPassword';
-import { keepFolder, keptFolder, pickFolder, saveBackup, startSeal, updateFolder } from './backupPhone';
+import { keepFolder, pickFolder, saveBackup, startSeal, updateFolder } from './backupPhone';
 import { useBackupWork } from './useBackupWork';
 
 /** Android's kept folder is on the card inside the phone and updates by itself; an iPhone's is on a stick, updated by hand. */
@@ -26,7 +26,7 @@ export type SaveMode = 'save' | 'folder' | 'update';
 type Step = 'password' | 'set' | 'working' | 'done';
 
 /**
- * Save a backup, turn on the kept folder, or bring an iPhone's up to date, each a step at a time: the password (checked on the phone,
+ * Save a backup, turn on the kept folder, or bring one just picked up to date, each a step at a time: the password (checked on the phone,
  * or set where it has none), the folder from the system's picker, how far it is, and what
  * happened in words. Nothing closes it while it works, but Cancel stops it; what did not go
  * through offers another try, with the password still typed.
@@ -38,7 +38,9 @@ export function SaveSheet(props: {
   plainNames: () => boolean;
   /** Whether the phone has a password for this person: one who has none (joined by a code, or uses a pattern) sets one first. */
   passwordHere: boolean;
-  /** An iPhone's kept folder, picked before the sheet opened (`update`). */
+  /** Whether Android's picker opens on a card or stick: with none in, the sheet says where to look for it. */
+  cardIn: boolean;
+  /** The kept folder, picked before the sheet opened (`update`). */
   dir?: Directory;
   onRestore: () => void;
   onClose: () => void;
@@ -66,7 +68,7 @@ export function SaveSheet(props: {
     work.clear();
     setStretch(null);
     setOutcome(o);
-    setLines(o === 'ok' ? done : [outcomeLine(o)]);
+    setLines(o === 'ok' || done.length > 0 ? done : [outcomeLine(o)]);
     setStep('done');
   };
   const failed = (e: unknown) => finish(e instanceof BackupStopped ? 'cancelled' : 'failed');
@@ -82,7 +84,7 @@ export function SaveSheet(props: {
     if (seal.current?.password !== asked.password) seal.current = { password: asked.password, made: startSeal(asked, work.fillsBar()) };
     return seal.current.made;
   };
-  const title = (kind: SaveMode) => (kind === 'save' ? t('backup.save') : kind === 'update' ? t('backup.update') : CARD ? t('backup.card.label') : t('backup.folderHand'));
+  const title = (kind: SaveMode) => (kind === 'save' ? t('backup.save') : kind === 'update' && !CARD ? t('backup.update') : CARD ? t('backup.card.label') : t('backup.folderHand'));
 
   /** The password, checked on the phone or set there; false when it will not do, said on the sheet. */
   const passwordGood = async (): Promise<boolean> => {
@@ -110,7 +112,7 @@ export function SaveSheet(props: {
     // while the person picks, and its bar goes on from there.
     setStep('working');
     const asked = ask();
-    const picking = pickFolder();
+    const picking = pickFolder(actorId, mode === 'save' ? 'saved' : 'kept');
     const made = sealFor(asked);
     const dir = await picking;
     if (!dir) { setStep('password'); return; }
@@ -127,16 +129,17 @@ export function SaveSheet(props: {
     ]);
   }, failed);
 
-  /** An iPhone's kept folder: only what is new is written, with the key the phone kept. `dir` is the folder picked first; another try picks again. */
+  /** The kept folder: only what is new is written, with the key the phone kept. `dir` is the folder picked first; another try picks again. */
   const update = (dir?: Directory) => work.run('update', async () => {
-    const folder = dir ?? await pickFolder((await keptFolder(actorId))?.uri);
+    const folder = dir ?? await pickFolder(actorId, 'kept');
     if (!folder) return;
+    if (CARD && folderPlace(folder.uri) !== 'removable') { finish('gone', [t('backup.card.notCard')]); return; }
     setStep('working');
     const saved = await updateFolder(ask(), folder);
     if (saved.outcome !== 'ok') { finish(saved.outcome); return; }
     finish('ok', [
       saved.changes + saved.recordings > 0 ? t('backup.saving.doneLine', { holds: holdsLine(saved) }) : t('backup.outcome.nothing'),
-      apartLine(folderPlace(folder.uri), !CARD)
+      ...(CARD ? [] : [apartLine(folderPlace(folder.uri), true)])
     ]);
   }, failed);
   const first = useRef(mode === 'update' ? update(props.dir) : null);
@@ -174,8 +177,8 @@ export function SaveSheet(props: {
         {step === 'set' ? <Text style={txt.sm}>{setPasswordLine(hasAccountPassword === false, signInName(props.session.email))}</Text> : null}
         {asksPassword ? (
           <>
-            {/* Android's picker opens on the phone itself, with the card behind its menu, and takes no card without a folder on it. */}
-            {CARD ? <Text style={txt.sm}>{mode === 'folder' ? t('backup.card.where') : t('backup.where')}</Text> : null}
+            {/* Android's picker takes no card without a folder on it, and keeps one put in later behind its menu. */}
+            {CARD ? <Text style={txt.sm}>{props.cardIn ? t('backup.whereOpen') : mode === 'folder' ? t('backup.card.where') : t('backup.where')}</Text> : null}
             <Field label={t('backup.password.field')} help={t('backup.password.fieldHelp')} value={password} onChangeText={setPassword} secure autoFocus
               onSubmit={step === 'password' ? go : undefined} />
             {step === 'set' ? <Field label={t('backup.password.again')} help={t('backup.password.againHelp')} value={again} onChangeText={setAgain} secure onSubmit={go} /> : null}

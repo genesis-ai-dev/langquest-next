@@ -187,7 +187,9 @@ again as each step starts and ends. `scripts/user-issues-steps.mjs`, started
 before Claude, sends the file to the Worker when it changes, and the card
 shows the steps live in the place of the manager's stage. A question gets an
 answer and no change; when the answer finds a change to make, `offer` names
-it and the card shows "Make this change"
+it and the card shows "Make this change". When the admin asks to take the
+draft fix back, `closeDraft` makes the job `open` close its pull request, if
+it is still a draft
 (docs/decisions/2026-12-14-claude-chooses-the-steps-for-each-message.md).
 
 ## The mode
@@ -756,7 +758,9 @@ starts, in this order:
 
 1. The issue and what came with it (`fix-context`), as before.
 2. The local stack starts in the background, as the runner, from main.
-3. Claude Code (pinned, as the research team's), the user `fixer` and its own
+3. Claude Code (the one version every agent runs, which says which model
+   "opus" and "sonnet" are: `CLAUDE_VERSION` in `scripts/agent-sandbox.mjs`,
+   held by `scripts/claudeVersion.test.ts`), the user `fixer` and its own
    copy of the repository at `/srv/agent/repo` with its own packages and
    Playwright's browser. The runner's home and temp folder are closed to it.
    The copies of `prod-read.mjs`, `card-words.mjs` and `agent-web.mjs` (as
@@ -783,9 +787,12 @@ starts, in this order:
    up to 110 minutes; its verdict, when it wrote none, for 20 more.
 8. The card reader (`agent-sandbox.mjs card-reader`, `scripts/card-reader.mjs`):
    a session as `webreader` with no tool reads only the face of the card in
-   `fix.json` and asks what the words leave open; the manager's session,
-   resumed, writes those words again. At most two tries
-   (`docs/card-words.md`, "A fresh reader reads the face").
+   `fix.json` and asks what the words leave open; a short writer with no
+   tool writes those words again from the card. At the same time a reader
+   and a writer do the same for Claude's reply to an admin and the words
+   beside "Make this change". At most two tries each
+   (`docs/card-words.md`, "A fresh reader reads the face" and "A reply in
+   Talk with Claude").
 
 Then the programs it left stop, the proxy says which listed hosts it opened
 and how many it refused, the web researcher says how many questions it

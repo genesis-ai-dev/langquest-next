@@ -403,6 +403,16 @@ jobs:
       # The note of Claude's tokens is read by a copy made before Claude ran (scripts/claude-usage.mjs).
       - name: The script that notes Claude's tokens
         run: mkdir -p "$RUNNER_TEMP/usage" && cp scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/usage/"
+      # The version every agent runs (scripts/claudeVersion.test.ts), put there as the action puts its own, older one: the
+      # version says which model "opus" and "sonnet" are. When this fails, the action installs its own.
+      - name: Claude Code
+        id: claude_code
+        if: steps.summary.outputs.failures != '0' && env.HAS_CLAUDE_TOKEN == 'true' && !inputs.change
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          curl -fsSL https://claude.ai/install.sh | bash -s -- 2.1.354
+          echo "path=$HOME/.local/bin/claude" >> "$GITHUB_OUTPUT"
       - name: Claude looks at each failed screen
         if: steps.summary.outputs.failures != '0' && env.HAS_CLAUDE_TOKEN == 'true' && !inputs.change
         continue-on-error: true
@@ -410,6 +420,7 @@ jobs:
         id: claude1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          path_to_claude_code_executable: ${{ steps.claude_code.outputs.path }}
           github_token: ${{ github.token }}
           # A scheduled run starts as the merge queue, the last to change this file.
           allowed_bots: github-merge-queue
@@ -419,7 +430,7 @@ jobs:
             "what" says what the screen shows and what the flow expected to find there. Write it in ASD-STE100 Simplified Technical English: at most 25 words, active voice, words a person on the team understands without the code, no file names.
             "cause" is "app" when the app did something wrong, "test" when the app looks right and the flow expected something that is no longer there, and "machine" when the phone or the test server failed (a blank screen, a system dialog, no connection, a note that says the flow has no result).
             Write only that file.
-          claude_args: --allowedTools "Read,Glob,Grep,Write"
+          claude_args: --model sonnet --effort high --allowedTools "Read,Glob,Grep,Write"
       # Its tokens, as an annotation "Claude usage" on the job: numbers only (scripts/claude-usage.mjs).
       - name: Claude's tokens, noted (Claude looks at each failed screen)
         if: ${{ always() && steps.claude1.outputs.execution_file != '' }}

@@ -28,6 +28,10 @@ export function holdsContentFile(file: ContentFile): boolean {
   return (!!file.hash && !!files?.has(file.hash)) || (!!file.url && hasStudyFile(file.url));
 }
 
+/** How many answers were kept this run: what is worked out from them is worked out again. */
+let noted = 0;
+export const sizesNoted = (): number => noted;
+
 /** This phone's side of `doc-sizes` for a language. */
 export function phoneSizesFor(orgId: string, languageId: string): NearbySizes {
   openFiles();
@@ -41,6 +45,7 @@ export function phoneSizesFor(orgId: string, languageId: string): NearbySizes {
       await store.setMeta(indexKey(orgId, languageId), JSON.stringify(index));
       // A teammate no longer kept: its answers go, the index's own key staying (`clearMeta` takes a prefix).
       for (const gone of dropped) await store.clearMeta(offersKey(orgId, languageId, gone));
+      noted += 1;
     }
   };
 }
@@ -48,4 +53,10 @@ export function phoneSizesFor(orgId: string, languageId: string): NearbySizes {
 /** What a teammate's phone said of the documents this phone lacked, by document: empty where it was never asked. */
 export async function teammateOffers(orgId: string, languageId: string, key: string): Promise<ReadonlyMap<string, DocOffer>> {
   return readOffers(await (await getStore()).meta(offersKey(orgId, languageId, key)), parseDocSizes);
+}
+
+/** The documents each teammate said its phone holds, of those this phone lacked when it asked, by install key. */
+export async function offersByTeammate(orgId: string, languageId: string): Promise<{ key: string; units: readonly string[] }[]> {
+  const index = readSizesIndex(await (await getStore()).meta(indexKey(orgId, languageId)));
+  return Promise.all(Object.keys(index).map(async (key) => ({ key, units: [...(await teammateOffers(orgId, languageId, key)).keys()] })));
 }

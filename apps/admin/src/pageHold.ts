@@ -163,14 +163,15 @@ function keepCard(el) {
 }
 const keepDetails = (el) => keepNamed([...el.querySelectorAll('details')], (d) => { const s = d.querySelector('summary'); return keepName(keepCard(d), s ? s.textContent : ''); });
 const keepBoxes = (el) => keepNamed([...el.querySelectorAll('div, ol, ul, pre')], (x) => keepCard(x) + '|' + x.tagName + '|' + x.className);
-/** What the person opened in a box, and how far they scrolled its parts sideways. */
+/** What the person opened in a box, and how far they scrolled its parts sideways and down. */
 function keepOf(el) {
-  return { open: new Map(keepDetails(el).map(([k, d]) => [k, d.open])), side: new Map(keepBoxes(el).filter(([, x]) => x.scrollLeft > 0).map(([k, x]) => [k, x.scrollLeft])) };
+  return { open: new Map(keepDetails(el).map(([k, d]) => [k, d.open])),
+    at: new Map(keepBoxes(el).filter(([, x]) => x.scrollLeft > 0 || x.scrollTop > 0).map(([k, x]) => [k, [x.scrollLeft, x.scrollTop]])) };
 }
 /** The same in the box drawn again. A part that was not there keeps what its maker gave it. */
 function keepBack(el, kept) {
   for (const [k, d] of keepDetails(el)) if (kept.open.has(k)) d.open = kept.open.get(k);
-  if (kept.side.size) for (const [k, x] of keepBoxes(el)) if (kept.side.has(k)) x.scrollLeft = kept.side.get(k);
+  if (kept.at.size) for (const [k, x] of keepBoxes(el)) if (kept.at.has(k)) [x.scrollLeft, x.scrollTop] = kept.at.get(k);
 }
 /** The person chose a tab: every card shows as its tab says. */
 function holdLetGo(box) {

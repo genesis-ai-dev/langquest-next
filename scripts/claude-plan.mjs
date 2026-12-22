@@ -31,8 +31,11 @@ import { fileURLToPath } from 'node:url';
 // waits for main(), since claude-usage.mjs imports readingOf from here (exit 13, unsettled await).
 import { annotation as usageNote, messagesOf, recordOf } from './claude-usage.mjs';
 
-/** Pinned, as claude-code-action pins its own: a new release cannot change what this reads without a pull request. */
-export const CLAUDE_CODE = '@anthropic-ai/claude-code@2.1.325';
+/**
+ * Pinned: a new release cannot change what this reads without a pull request. The version every agent runs
+ * (CLAUDE_VERSION in agent-sandbox.mjs, held by claudeVersion.test.ts), since tutorial-review-test.mjs asks Sonnet with it.
+ */
+export const CLAUDE_CODE = '@anthropic-ai/claude-code@2.1.354';
 export const TITLE = 'Claude plan';
 const ASK = 'Reply with the one word ok.';
 

@@ -181,7 +181,6 @@ const cases = (): Case[] => [
   ['adoption', { activeDays: 14, rows: [{ channel: t('adoption.channel'), platform: t('adoption.platform'), runtime: t('adoption.runtime'),
     newest: { id: t('adoption.newest.id'), rollBackToEmbedded: true, at: AT }, installs: 4, onNewest: 1, older: 2, embedded: 1 }] }],
   ['releases', {
-    hosts: [{ url: 'https://main.example.org', build: 'aaaa' }, { url: t('releases.hosts.url'), build: cut('releases.hosts.build'), error: 'down' }],
     migrations: { behind: 1, error: t('releases.migrations.error') },
     errorsByDay: [{ day: t('releases.errorsByDay.day'), errors: 2, crashes: 1, installs: 1 }],
     timeline: [{ at: AT, kind: t('releases.timeline.kind'), text: t('releases.timeline.text') }],

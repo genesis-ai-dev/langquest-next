@@ -7,6 +7,8 @@ import { useAppCovered } from '../shell/useAppCovered';
 import { isOffline } from '../sync/uploadsModel';
 import { nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld } from './nearbyIdentity.native';
 import { nearbyRadio } from './nearbyLink.native';
+import { localNetAnswer } from './nearbyAwdl.native';
+import { cardsLocalNet } from './nearbyCards';
 import { onRadios, radiosOnNow } from './radiosNow';
 import { askingForNearby, checkNearbyPermissions, phoneSystem } from './nearbyPermissions';
 import { permissionsStateOf, radiosOffOf, type PermissionAnswers } from './nearbyPermissionsModel';
@@ -16,7 +18,7 @@ import { useFocus, useNearbyOffered } from './useNearby.native';
 import { useRadiosRecheck } from './useRadiosRecheck.native';
 import { needsYouOf } from './nearbyCardsModel';
 import { runShown } from './shareRunModel';
-import { useNearbyCards, useShareRun, useSharingRun } from './useSharingRun';
+import { useLocalNet, useNearbyCards, useShareRun, useSharingRun } from './useSharingRun';
 
 /**
  * Sharing nearby for Sync's Share nearby row and the header's button
@@ -84,6 +86,8 @@ function useSwitchState(ctx: Ctx, again?: unknown) {
     if (!radio || !usable) return;
     checkNearbyPermissions().then(setAnswers).catch((e: unknown) => noteExpected('nearby: permissions', e));
     radio.facts().then(setFacts).catch((e: unknown) => noteExpected('nearby: capabilities', e));
+    // Only what this iPhone last heard: the page and the sharing room look again.
+    localNetAnswer().then((a) => { if (a) cardsLocalNet(a); }).catch((e: unknown) => noteExpected('nearby: local network', e));
   }, [radio, usable, actorId, worn]);
   useEffect(read, [read, heard, offline, again, answered]);
   useFocus(read);
@@ -106,7 +110,8 @@ function useSwitchState(ctx: Ctx, again?: unknown) {
 
   const permissions = answers ? permissionsStateOf(sdk, answers, os) : null;
   const radiosOff = facts ? radiosOffOf(facts, os) : null;
-  const line = switchLineOf({ on, offline, permissions, radiosOff, run });
+  const localNet = useLocalNet();
+  const line = switchLineOf({ on, offline, permissions, radiosOff, localNet, run });
   const orgOn = !!kept && kept.actorId === actorId && kept.orgs.has(orgId);
   const handle: NearbySwitchHandle | null = usable && orgOn ? { on, sharing, needsYou, line, radiosOn } : null;
   return { handle, known: kept !== null && kept.actorId === actorId, orgOn, worn, radio: !!radio, offered, whyNot };

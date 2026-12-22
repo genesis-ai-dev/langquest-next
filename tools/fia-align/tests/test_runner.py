@@ -66,3 +66,27 @@ def test_machine_refused_ignores_missing_chapters_and_align_errors(fake_server):
     assert not runner.machine_refused(client, dbp.NotAvailable("no MRK 1", 404))
     assert not runner.machine_refused(client, ValueError("bad text"))
     assert not any(r["path"] == "/bibles" for r in fake_server.requests)
+
+
+def test_a_token_refused_for_a_moment_is_asked_again_and_the_job_goes_on(fake_server, monkeypatch):
+    # The Worker answered 401 to a good token once (LAN-517): the runner asks with a new token, and does not raise.
+    import io
+    from urllib.error import HTTPError
+
+    tokens, answers = iter(["one", "two"]), iter([401, 200])
+    sent = []
+
+    def fake_urlopen(req, timeout=0):
+        if req.full_url.startswith("https://github.test/token"):
+            return io.BytesIO(('{"value": "%s"}' % next(tokens)).encode())
+        sent.append(req.get_header("Authorization"))
+        if next(answers) == 401:
+            raise HTTPError(req.full_url, 401, "no", {}, io.BytesIO(b"{}"))
+        return io.BytesIO(b'{"progress": null}')
+
+    monkeypatch.setattr(runner, "urlopen", fake_urlopen)
+    monkeypatch.setattr(runner.time, "sleep", lambda s: None)
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://github.test/token?x=1")
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "bearer")
+    assert runner.Door().call("progress", {"job": "job-1"}) is None
+    assert sent == ["Bearer one", "Bearer two"]

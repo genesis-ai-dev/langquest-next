@@ -53,6 +53,13 @@ export interface NearbyRoomFacts {
    * never met the teammate that held them. Left out, none.
    */
   libraryWanted?(): Promise<(key: string) => readonly string[]>;
+  /**
+   * Read once a turn (Carl, 2026-12-22): the library documents this phone's choice includes and it lacks that a teammate said
+   * its phone holds (`doc-sizes`), by hash. Wanted as those files are, with them (`PartnerInRange.wantedHeld`): a type
+   * switched on in a kept book's list left two phones up to date with each other, and its text, which names the files the
+   * type needs, never came. Left out, none.
+   */
+  docsWanted?(): Promise<(key: string) => readonly string[]>;
 }
 
 /** What the room needs to build a session; the caller adds the store, the files and the crypto. */

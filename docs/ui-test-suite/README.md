@@ -95,8 +95,8 @@ Expected:
 These hold for every test unless the test says otherwise.
 
 **G1. Build**
-- The build under test is a dev client or a preview build of the commit
-  being tested.
+- The build under test is a dev client or a release build of the commit
+  being tested, against the local stack.
 - iOS: an iPhone 17 simulator on iOS 27.
 - Android: the `LangQuest_NetTest` emulator on API 36, Google APIs image,
   started with `-dns-server 8.8.8.8,1.1.1.1`.
@@ -108,7 +108,6 @@ These hold for every test unless the test says otherwise.
 - The local stack is running (`npm run dev`): Supabase, and the Worker
   on :8787 running the projection pass every minute in its job container.
 - The library is seeded (`npm run library:seed`).
-- A release candidate is run a second time against the preview environment.
 - Never run against production or "LangQuest Sample", because Play's
   reviewers use it (`run-app` skill).
 
@@ -484,8 +483,7 @@ copies its `report.json` into `e2e/results/history/`, and
 
 **When to run what** (`docs/testing.md` has the whole table):
 - **Every PR.** CI runs the web suite's `@p0` tests on the export
-  (`.github/workflows/guardrails.yml`, job `ui-web`), and `npm run ship`
-  runs them on the local stack before an update goes out.
+  (`.github/workflows/guardrails.yml`, job `ui-web`).
 - **Nightly.** CI runs the whole web suite, quarantine apart.
 - **Smoke run.** The web suite's `@p0` tests (`--grep @p0`) and
   `--tags smoke` on one phone. Run it on every release candidate.

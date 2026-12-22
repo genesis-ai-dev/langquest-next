@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { answerProblems, CARD_FACE_WORDS, causeProblems, chainProblems, cardWordProblems, CLAUDE_WHY, FACE_LIMITS, fileProblems, firstSentenceProblems, fixNote, foundFixProblems, isAnswersFile, fixWordsProblems, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
+import { answerProblems, CARD_FACE_WORDS, causeProblems, chainProblems, cardWordProblems, chatProblems, CLAUDE_WHY, FACE_LIMITS, fileProblems, firstSentenceProblems, fixNote, foundFixProblems, isAnswersFile, fixWordsProblems, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
 import { wordProblems } from './tutorial-review.mjs';
 
 // The one word standard for every ops dashboard card (docs/card-words.md). The card that started it, word for word
@@ -218,6 +218,30 @@ describe('every card starts from the people and their data', () => {
 
   it('checks only the words of a rejected item: its why says why it does not touch us', () => {
     expect(researchItemProblems({ tag: 'x', decision: 'reject', title: 'Translators never reach this code', why: 'The app never runs this code on a phone.' })).toEqual([]);
+  });
+});
+
+describe('a reply in Talk with Claude and the words beside its button (LAN-539, 2026-12-22)', () => {
+  const answer = 'No. I could not make the test fail again, so the cause is still unknown.\n\nOn December 18, a nightly test tapped the close button on the recording screen, and the screen stayed open. Today I ran the test 11 times, and the screen closed each time.\n\nYou do not need to do anything.';
+  const offer = 'Close the draft fix, pull request 1342, because its reason is wrong. Nothing changes for translators, and the cause of the failed test stays unknown.';
+
+  it('lets a reply that stands alone through, with commands and code marks', () => {
+    expect(chatProblems(answer, offer)).toEqual([]);
+    expect(chatProblems('I cannot find the account from here.\n\n1. Run this command.\n```\nnpm run diag -- --hosted timeline\n```\n2. Read the `profile_id` in the first line.')).toEqual([]);
+    expect(chatProblems('', null)).toEqual([]);
+  });
+
+  it('refuses the offer that Caleb could not read, and a bare yes or no', () => {
+    const p = chatProblems(answer, 'Put back main\'s steps in the microphone test, so that the test keeps no wait that was made for the wrong reason.');
+    for (const w of [/^offer: Says "main's"/, /^offer: Says only what Claude does/, /^offer: Names no person/]) expect(p.some((x) => w.test(x))).toBe(true);
+    expect(chatProblems('No.')).toEqual(['answer: Has no subject. Say in a whole sentence what the yes or no is about.']);
+    expect(chatProblems('No. The pull request is in main since Monday, and the main cause of main effects stays.')).toEqual([]);
+  });
+
+  it('is part of the check of fix.json, once', () => {
+    const p = fileProblems({ verdict: 'unconfirmed', answer: 'No. On main the uploadBlob() call fails.', offer });
+    expect(p.filter((x) => /^answer: /.test(x)).length).toBe(new Set(p.filter((x) => /^answer: /.test(x))).size);
+    expect(p.some((x) => /^answer: Says "On main"/.test(x))).toBe(true);
   });
 });
 

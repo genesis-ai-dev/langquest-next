@@ -1390,15 +1390,24 @@ above, with one more field:
   Technical English: short sentences, active voice, one name for each
   thing. It is public like the rest: no name, address or id of a person,
   and nothing from `evidence`. The card draws its shape, so give it one:
+  - The admin reads only the title of the issue, their own words and your
+    answer. They do not write code, and they do not remember the issue
+    (Caleb Koster, 2026-12-22, on LAN-539: "I have no idea what it's
+    talking about"). Name each thing before you say what happened to it:
+    not "close went back each time", but "each time, the ✕ button closed
+    the recording screen".
   - The first line answers the admin's words directly, in one sentence
-    ("No. The app times the full wait, but not the 3.3 s after the link
-    is signed."). The card shows it in bold. A question gets yes, no or
-    the fact asked for first; an instruction gets what you did or why you
-    did not.
-  - Then, only when needed, an empty line and at most two short sentences
-    on why. Do not repeat what the card already says (the title, Wrong,
-    Known, Next or the diagram), and do not restate the admin's words.
-  - At most 400 characters, unless the admin must run steps.
+    that also names what it is about ("No. I could not make the test fail
+    again, so the cause is still unknown."). The card shows it in bold. A
+    question gets yes, no or the fact asked for first; an instruction gets
+    what you did or why you did not.
+  - Then an empty line and at most four short sentences: what went wrong,
+    for whom and when; what you did now; and what that shows. Say what
+    your earlier guess was before you say that it was wrong. Do not
+    restate the admin's words.
+  - Then an empty line and what the admin must do, or "You do not need to
+    do anything."
+  - At most 90 words, unless the admin must run steps.
   - Steps the admin does go in a numbered list (`1. `), one action in each
     step, each on its own line.
   - A command or SQL goes alone in a block between two lines of three
@@ -1411,10 +1420,29 @@ above, with one more field:
   ```
 
 - `offer` (at most 300 characters, only when you changed no code): a
-  change your answer found and you did not make, in one sentence that
-  starts with a verb ("Hide the old rows at once when the language
-  opens."). Leave it out when there is no such change. The card shows it
-  under your answer with "Make this change".
+  change your answer found and you did not make. The card shows it beside
+  the button "Make this change", so the admin decides from these words
+  alone. Write two or three sentences: what you do when the admin taps,
+  starting with a verb; then what is different after it and for whom. When
+  the change does not solve the problem, say so. "Hide the old verses as
+  soon as a translator opens another language. The translator then never
+  sees verses of the wrong language." Leave it out when there is no such
+  change, or when you do not recommend it.
+- When your answer shows that the draft fix has a wrong reason, never
+  offer to undo its lines: an empty change leaves the draft fix open as it
+  is. Offer to close it: "Close the draft fix, pull request 1342, because
+  its reason is wrong. Nothing changes for translators, and the cause of
+  the failed test stays unknown."
+- `closeDraft`: `true` only when the admin asks you to take the draft fix
+  back or to close it (also with your own offer above). The workflow then
+  closes the draft's pull request and says so under your answer: do not
+  say in `answer` that it is closed. Never set it for a question.
+
+  After you end, a second Claude that sees only the chat says `answer` and
+  `offer` back and asks what they leave open. A short writer then writes
+  them again from `summary`, `cause`, `proof`, `noFix`, `why` and your card
+  (docs/card-words.md "A reply in Talk with Claude"). So keep in those
+  fields the facts that a reader needs: what went wrong, for whom and when.
 - `lesson` (at most 300 characters): learn from the admin's words. Write
   one general rule, in one sentence, that you will follow on later issues
   without being told: what the admin wants done, not what this issue was.

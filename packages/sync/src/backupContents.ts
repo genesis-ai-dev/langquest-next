@@ -169,7 +169,8 @@ async function unsentRowsOf(store: EventStore, orgId: string, streamId: string):
 
 async function batchesOf(store: EventStore, orgId: string, streamId: string): Promise<NearbyBatchRow[]> {
   const out: NearbyBatchRow[] = [];
-  for (const { key } of await store.batchKeys(orgId, streamId)) {
+  // `batchKeys` answers a row for each batch, not for each signer.
+  for (const key of new Set((await store.batchKeys(orgId, streamId)).map((b) => b.key))) {
     for (let after = 0; ;) {
       const page = await store.batchesAfter(orgId, streamId, key, after, PAGE);
       out.push(...page);

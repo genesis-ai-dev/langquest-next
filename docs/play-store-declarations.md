@@ -672,7 +672,8 @@ for the person's password with scrypt (see "Encryption"). A person with no
 password sets one for it, which becomes their account password when next
 online, as Account creation already says a password may be. Diagnostics gain a
 `backup` kind: how long a save, folder update or restore took, its sizes and
-counts, and how it ended, with no name, password, key or content, under the
+counts, and how it ended, and from 2026-12-22 how many changes it could not
+sign and why, with no name, password, key or content, under the
 same Send diagnostics switch. That is more of "App info and performance →
 Diagnostics", and no new data type, so no Play Console answer changes.
 
@@ -774,7 +775,7 @@ this block.
     "kinds": {
       "audio": ["encodeFail", "interrupted", "maxWaitBusyMs", "maxWaitCopyMs", "maxWaitLinkMs", "maxWaitLoadMs", "maxWaitMs", "maxWaitStreamed", "micRefused", "playFail", "playNotHere", "plays", "saveFail", "startFail", "stopFail", "streamFail", "streamWaitMs", "streamWaits", "takeMs", "takes", "tooShort", "waitMs", "waits", "wavKept"],
       "auth": ["accountLeft", "action", "ageH", "attempt", "code", "eventsLeft", "eventsRefused", "ms", "op", "outcome", "pending", "sinceOkMs", "status", "uploadsLeft"],
-      "backup": ["already", "bytes", "changes", "damaged", "error", "event", "files", "filesAlready", "kdfMs", "kept", "ms", "outcome", "own", "parts", "people", "pieces", "recordings", "refused", "rejected", "removed", "teammates", "waiting", "wrote"],
+      "backup": ["already", "bytes", "changes", "damaged", "error", "event", "files", "filesAlready", "kdfMs", "kept", "ms", "outcome", "own", "parts", "people", "pieces", "recordings", "refused", "rejected", "removed", "signing", "teammates", "unsigned", "waiting", "wrote"],
       "checkpoint": ["kb", "ms", "path", "pruned", "seq"],
       "device": ["blobCacheMb", "blobsWanted", "dbMb", "diagDropped", "diagQueued", "freeDiskMb", "journalFailed", "journalPending", "localEvents", "lostFiles", "lostRecordings", "oldestUnsentMin", "streams", "totalDiskMb", "uploadsWaiting", "wantedStuckMin"],
       "error": ["code", "errorId", "fatal", "name", "where"],

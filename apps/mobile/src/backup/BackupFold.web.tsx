@@ -5,12 +5,12 @@ import { t } from '../i18n';
 import { formatBytes } from '../i18n/format';
 import { reportError } from '../diagnostics/report';
 import { nearbyFlag, onNearbyFlag } from '../nearby/nearbyFlag';
-import { Disclosure, GhostBtn, PrimaryBtn, ProgressBar } from '../ui/kit';
+import { Disclosure, GhostBtn, MovingBar, PrimaryBtn, ProgressBar } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
 import { backupOrgs } from './backupOrgsModel';
-import { uploadLine, uploadsSummary } from './backupUploadModel';
+import { uploadLine, uploadsSummary, waitLine } from './backupUploadModel';
 import { canChooseFolder, chooseBackupFiles, chooseBackupFolder } from './backupFiles.web';
 import { useBackupUploads } from './useBackupUploads';
 // The words this fold shows (the web loads them only here, backupWords.web.ts).
@@ -28,7 +28,7 @@ export function BackupFold(props: { session: { actorId: string }; open: boolean;
   const [orgs, setOrgs] = useState<string[]>(() => backupOrgs(nearbyFlag(actorId).features));
   useEffect(() => onNearbyFlag(() => setOrgs(backupOrgs(nearbyFlag(actorId).features))), [actorId]);
   const on = orgs.length > 0;
-  const { uploads, progress, problem, upload, uploadFolder } = useBackupUploads(on);
+  const { uploads, progress, problem, waitingSince, upload, uploadFolder } = useBackupUploads(on);
   if (!on) return null;
 
   const now = Date.now();
@@ -55,6 +55,11 @@ export function BackupFold(props: { session: { actorId: string }; open: boolean;
             <ProgressBar value={progress.total > 0 ? (progress.done / progress.total) * 100 : 0} label={moving!} />
             <Text style={txt.smMuted}>{moving}</Text>
           </>
+        ) : waitingSince !== null ? (
+          <>
+            <MovingBar />
+            <Text style={txt.sm}>{waitLine(now - waitingSince)}</Text>
+          </>
         ) : null}
         {problem ? <Text style={txt.error}>{problem}</Text> : null}
         {(uploads ?? []).map((u) => {
@@ -62,7 +67,7 @@ export function BackupFold(props: { session: { actorId: string }; open: boolean;
           return (
             <View key={u.id} style={styles.row}>
               <Text style={txt.sm}>{row.title}</Text>
-              <Text style={row.tone === 'red' ? txt.error : txt.smMuted}>{row.line}</Text>
+              <Text accessibilityLiveRegion="polite" style={row.tone === 'red' ? txt.error : txt.smMuted}>{row.line}</Text>
             </View>
           );
         })}

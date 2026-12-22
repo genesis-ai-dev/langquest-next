@@ -1,5 +1,5 @@
 import '../src/backup/backupWords';
-import { resultLines, stillOpening, uploadErrorLine, uploadLine, uploadsSummary, type UploadShown } from '../src/backup/backupUploadModel';
+import { readAgainMs, resultLines, stillOpening, uploadErrorLine, uploadLine, uploadsSummary, waitLine, type UploadShown } from '../src/backup/backupUploadModel';
 
 /** The web app's Upload a backup in words (src/backup/backupUploadModel.ts, docs/backups.md). */
 describe('backup uploads in words', () => {
@@ -50,5 +50,12 @@ describe('backup uploads in words', () => {
     expect(stillOpening([{ status: 'done' }, { status: 'opening' }])).toBe(true);
     expect(stillOpening([{ status: 'done' }, { status: 'failed' }])).toBe(false);
     expect(uploadsSummary([], now).line).toBe('No backups uploaded yet.');
+  });
+
+  it('says how long the server takes and that the result comes by itself, and looks often only at first', () => {
+    expect(waitLine(0)).toBe('This usually takes less than a minute, and longer for a large backup. The result shows here by itself.');
+    expect(readAgainMs(0)).toBeLessThanOrEqual(3_000);
+    expect(waitLine(4 * 60_000)).toMatch(/longer than usual.*You can leave this page/);
+    expect(readAgainMs(4 * 60_000)).toBeGreaterThan(readAgainMs(0));
   });
 });

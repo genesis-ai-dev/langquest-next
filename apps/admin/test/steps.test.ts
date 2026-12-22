@@ -74,7 +74,7 @@ describe('the steps on a user issue (docs/decisions/2026-11-24-each-issue-card-s
       ['', 'LAN-9 closed as Done.']
     ]);
     expect(t[2]!.sub).toBe('The next try reads the field diagnostics (2 queries) and the Cloudflare Worker logs.');
-    expect(t[3]!.sub).toBe('Before it starts, it reads the field diagnostics (2 queries) and the Cloudflare Worker logs.');
+    expect(t[3]!.sub).toBe('Before the try, Claude reads the field diagnostics (2 queries) and the Cloudflare Worker logs.');
     expect(t[4]!.sub).toBe('Cause, proven: The retry dropped the language id. The proof: All 12 failed retries sent no language id. Issue manager: Opus, high effort.');
     expect(t[4]!.look).toBe('done');
     expect(t.every((e) => e.run === RUN || e.who === '')).toBe(true);

@@ -5,7 +5,7 @@
 //     a placeholder), with the file name its recording must have:
 //     <hash>.m4a. Give the sheet to whoever records.
 //
-//   npm run help-audio -- upload <lang> <folder> [preview|production]
+//   npm run help-audio -- upload <lang> <folder>
 //     Puts each <hash>.m4a (or <key>.m4a, named by catalog key) from the
 //     folder in the blobs bucket under help-audio/<lang>/, then rewrites that
 //     language's index.json: the recordings whose words are still current.
@@ -81,9 +81,9 @@ function main() {
     return;
   }
   if (command === 'upload') {
-    const [folder, env = 'production'] = rest;
-    if (!folder) throw new Error('Usage: help-audio upload <lang> <folder> [preview|production]');
-    const bucket = env === 'preview' ? 'langquest-next-blobs-preview' : 'langquest-next-blobs';
+    const [folder] = rest;
+    if (!folder) throw new Error('Usage: help-audio upload <lang> <folder>');
+    const bucket = 'langquest-next-blobs';
     const byKey = new Map(lines.map((l) => [l.key, l.hash]));
     const current = new Set(lines.map((l) => l.hash));
     let listed: string[] = [];

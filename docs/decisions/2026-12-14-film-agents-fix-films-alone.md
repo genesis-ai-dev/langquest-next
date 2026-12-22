@@ -71,3 +71,9 @@ refused, as a comment could steer the code Claude writes.
 Reverse if: a fix that merged alone has to be taken back more than once a
 month, or test films hold the GitHub runners so long that the nightly
 filming starts late.
+
+Amended (2026-12-22, Caleb Koster): a fix passes when its own fault is gone
+and it made no new one, not only when the test film has no fault at all;
+the look must answer every waiting problem; and wrong words of the app in
+one language are clear too
+(docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md).

@@ -296,6 +296,45 @@ it that says whose screen it is and when:
   for both or neither, and for each to name a person or the app, page,
   screen or video.
 
+## A reply in Talk with Claude
+
+Caleb Koster, 2026-12-22, on LAN-539
+(docs/decisions/2026-12-22-claudes-replies-follow-the-card-words.md): "To be
+honest, I have no idea what it's talking about. Is it just saying that it
+could not reproduce the issue? The recommended action at the bottom is
+indecipherable to me." The chat said:
+
+> No. The failure did not happen again in 11 Android runs today, and the draft fix's reason is wrong.
+> Android asked again at once in all 11 runs, and close went back each time. A tap outside Android's question leaves the question open, so the question cannot take the close tap. [...]
+>
+> Put back main's steps in the microphone test, so that the test keeps no wait that was made for the wrong reason. **[Make this change]**
+
+Each word was short and each sentence kept the rules of form. But the reply
+took as known the problem, the earlier guess and the draft fix. A reply is
+for a person who sees only the title of the issue, their own words and the
+reply:
+
+1. **The answer first**, in one sentence that names what it is about: "No.
+   I could not make the test fail again, so the cause is still unknown."
+2. **Then what a reader needs to follow it**, in at most four short
+   sentences: what went wrong, for whom and when; what Claude did now; what
+   that shows. An earlier guess is said before it is called wrong.
+3. **Then what the admin must do**, or that there is nothing to do.
+4. **The words beside "Make this change"** say what Claude does after the
+   tap, then what is different after it and for whom, or that the problem
+   stays. An offer is only a change that Claude recommends and that the
+   workflow can make. A draft fix with a wrong reason is offered to be
+   closed (`closeDraft` in `fix.json`), never to be undone line by line.
+
+`chatProblems` in `scripts/card-words.mjs` checks the form (at most
+`CHAT_LIMITS` words, no code words, no "main's", a person in each offer).
+Then the fresh reader reads the chat as the dashboard shows it, says it back
+and asks; a short writer writes the reply and the offer again from the run's
+facts. The new words are kept only when they start with the same yes or no,
+hold no number that the facts do not hold, and keep each command
+(`writtenChatOf` in `scripts/card-reader.mjs`). An offer about a draft fix that is
+closed no longer shows on the card.
+
 ## The shape of a card
 
 1. **What this is about.** Start from high up: who it touches, which part

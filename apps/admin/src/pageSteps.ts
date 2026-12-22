@@ -40,7 +40,10 @@ export const STEPS_CSS = String.raw`
 export const STEPS_LOGIC = String.raw`
 /** The logs a try reads (docs/production-reads.md "Logs"), in words. */
 const LOG_SAID = { 'worker-logs': 'the Cloudflare Worker logs', 'worker-builds': 'the Cloudflare deploys', 'worker-build-log': 'a Cloudflare deploy log',
-  'supabase-logs': 'the Supabase logs', 'eas-builds': 'the EAS builds', 'eas-build-log': 'an EAS build log', 'github-job-log': 'a GitHub job log' };
+  'supabase-logs': 'the Supabase logs', 'eas-builds': 'the EAS builds', 'eas-build-log': 'an EAS build log', 'github-job-log': 'a GitHub job log',
+  'github-api': 'the results of the automatic tests on GitHub', 'cloudflare-graphql': 'the Cloudflare numbers', 'cloudflare-api': 'the Cloudflare settings', 'eas-graphql': 'the records of the app builds',
+  'eas-updates': 'the list of app updates', 'eas-submissions': 'the list of builds sent to the stores', 'app-store-api': 'the App Store records', 'app-store-crash-log': 'an App Store crash report',
+  'app-store-report': 'an App Store report', 'play-crashes': 'the Google Play crash reports', 'google-play-api': 'the Google Play records', 'r2-blobs': 'the list of stored files', 'bible-brain': 'the answers of Bible Brain' };
 /** Words joined as a list: "a", "a and b", "a, b and c". */
 const listSaid = (l) => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1];
 const timesSaid = (n, what) => what + ' (' + n + (n === 1 ? ' query)' : ' queries)');
@@ -116,7 +119,7 @@ function stepSaid(s, issue) {
   if (s.kind === 'taken') return { ...x, said: 'started on the instruction' };
   if (s.kind === 'handed') {
     const reads = readsSaid(d.reads);
-    return { ...x, said: 'started a try to prove the cause and fix it', sub: reads ? 'Before it starts, it reads ' + reads + '.' : '' };
+    return { ...x, said: 'started a try to prove the cause and fix it', sub: reads ? 'Before the try, Claude reads ' + reads + '.' : '' };
   }
   if (s.kind === 'plan') {
     const reads = readsSaid(d.reads);

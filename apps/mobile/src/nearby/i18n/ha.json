@@ -108,6 +108,7 @@
       "offOnline": "A kashe. Yana raba ne kawai yayin da wannan waya ba ta da intanet.",
       "permission": "A kunne, amma ba zai iya rabawa ba tukuna. Ka ba da izini yanzu.",
       "settings": "A kunne, amma ba zai iya rabawa ba tukuna. Ka ba da izini a saitunan wayar yanzu.",
+      "localNet": "A kunne, amma naɗe-naɗe ba za su iya wucewa ba. Ka ba da izinin Local Network a saitunan iPhone.",
       "online": "A kunne. Yana raba ne kawai yayin da wannan waya ba ta da intanet.",
       "radios": "A kunne, amma dole a kunna wani abu.",
       "looking": "A kunne. Ana neman abokan aiki na kusa.",
@@ -122,7 +123,7 @@
       "recordings": "Naɗe-naɗen da za a raba da {{name}}: {{n}}",
       "recordingsHere": "Suna buƙatar haɗi mai sauri. Ka taɓa Raba naɗe-naɗe yayin da {{name}} ke kusa da kai.",
       "recordingsThere": "Suna buƙatar haɗi mai sauri. Ka ce wa {{name}} ya taɓa Raba naɗe-naɗe a wayarsa.",
-      "recordingsWifi": "Suna buƙatar haɗi mai sauri. Ka tabbata Wi-Fi a kunne yake a wayoyin biyu, ko da babu hanyar sadarwar da za a haɗa da ita, sannan ka taɓa Raba naɗe-naɗe a kan duka biyun.",
+      "recordingsWifi": "Suna buƙatar haɗi mai sauri. Ka tabbata Wi-Fi a kunne yake a wayoyin biyu, ko da babu hanyar sadarwar da za a haɗa da ita, sannan ka taɓa Raba naɗe-naɗe a kan ɗayansu.",
       "recordingsSettings": "Suna buƙatar haɗi mai sauri, wanda ke buƙatar Local Network. Ka ba LangQuest izini a saitunan iPhone.",
       "shareRecordings": "Raba naɗe-naɗe",
       "shareRecordingsHelp": "Yana rabawa da cikakken gudu da wannan abokin aiki har komai ya zama sabo: allon yana kasancewa a kunne kuma naɗe-naɗe suna wucewa ta ɓangarorin biyu. Yana tsayawa da kansa.",
@@ -133,6 +134,12 @@
       "allLine": "Ka taɓa yayin da kuke tare, don ya ci gaba da kansa na ƙarin makonni biyu.",
       "keepAll": "Ci gaba da rabawa da duk waɗanda ke nan",
       "keepAllHelp": "Yana rabawa da cikakken gudu da kowane abokin aikin da ke nan yanzu, don Raba da na kusa ya ci gaba da rabawa da su da kansa na ƙarin makonni biyu."
+    },
+    "setUp": {
+      "localNet": "Ka ba da izinin Local Network don raba naɗe-naɗe",
+      "localNetLine": "A kashe yake ga LangQuest, don haka wannan wayar tana raba canje-canje kawai da wayoyin abokan aiki, ba naɗe-naɗe ba. Ka ba da izini a saitunan iPhone.",
+      "wifi": "Ka tabbata Wi-Fi a kunne yake",
+      "wifiLine": "Naɗe-naɗe suna buƙatar Wi-Fi a kunne, ko da babu hanyar sadarwar da za a haɗa da ita. Wannan iPhone ba za ta iya sanin ko a kunne yake ba."
     },
     "share": {
       "title": "Ana rabawa da cikakken gudu da {{name}}",
@@ -156,7 +163,7 @@
     "switchNeed": {
       "location": "Android tana kiran neman wayoyin da ke kusa \"wuri\". LangQuest ba ya rubuta inda kake. Yana amfani da wannan ne kawai don nemo wayoyin abokan aiki yayin da LangQuest ke buɗe.",
       "nearbyDevices": "Android za ta nemi ka bar LangQuest ya nemo kuma ya haɗa da na'urorin da ke kusa. Yana amfani da wannan ne kawai yayin da LangQuest ke buɗe.",
-      "bluetooth": "iPhone ɗinka za ta nemi ka bar LangQuest ya yi amfani da Bluetooth don nemo wayoyin abokan aiki. Yana amfani da wannan ne kawai yayin da LangQuest ke buɗe. Idan wayoyin suka haɗu, za ta iya kuma neman izinin nemo na'urori a cibiyar sadarwarka ta gida da kuma shiga Wi-Fi na abokin aiki. Ka ba da izinin waɗannan ma, don naɗe-naɗe su iya wucewa."
+      "bluetooth": "iPhone ɗinka za ta nemi izinin abubuwa biyu: yin amfani da Bluetooth, da nemo na'urori a cibiyar sadarwarka ta gida. Ka ba da izinin duka biyun, don naɗe-naɗe su iya wucewa. LangQuest yana amfani da su ne kawai yayin da yake buɗe, don nemo wayoyin abokan aiki. Kuma tana tambaya a kowane lokaci kafin ta shiga Wi-Fi na wayar Android."
     },
     "save": {
       "teammate": "wani abokin aiki",
@@ -176,6 +183,9 @@
       "listTitle": "A sauke {{what}} daga wayar {{name}}?",
       "listBody": "Naɗe-naɗensa za su zo daga wayar {{name}}, tare da kayan tunani da kuka haɗa a nan.",
       "listHelp": "Yana ajiye waɗannan sassa a wannan waya kuma ya kawo abin da kuka haɗa daga wayar {{name}}, ba tare da intanet ba, muddin wayoyin biyu suna kusa da juna.",
+      "changeBody": "Abin da kuka kunna zai zo yanzu daga wayar {{name}}, muddin wayoyin biyu suna kusa da juna. Abin da kuka kashe ba za a ƙara ajiye shi ba, kuma wannan waya na iya goge shi.",
+      "changeLater": "Abin da kuka kunna zai zo idan abokin aiki da ke da shi yana kusa, ko idan kun sami intanet. Abin da kuka kashe ba za a ƙara ajiye shi ba, kuma wannan waya na iya goge shi.",
+      "changeSaved": "An adana. Abin da kuka ƙara zai zo idan abokin aiki da ke da shi yana kusa, ko idan kun sami intanet.",
       "keepClose": "Ka bar wayoyin biyu kusa da juna, LangQuest a buɗe.",
       "tapThereSub": "Waɗannan fayiloli suna buƙatar haɗi mai sauri. Ka ce wa {{name}} ya taɓa Raba naɗe-naɗe a wayarsa, ka kuma bar wayoyin biyu kusa da juna.",
       "partialSub": "Fayiloli {{here, number}} cikin {{total, number}} da take da su suna nan. Sauran za su zo daga wani abokin aiki ko ta intanet.",

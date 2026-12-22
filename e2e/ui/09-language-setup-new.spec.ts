@@ -150,7 +150,7 @@ test('SETUP-011 Pick the language from the language list', async ({ page }) => {
   await page.waitForTimeout(1000); // sleep: the language search's typing debounce; absence of a search has no signal
   await expectNotOnScreen(page, 'Searching the language list…', 'Is it one of these?');
   await field(page, 'Its name').fill('Hadiyya');
-  // The local language list is not seeded, so nothing is found: picking an entry needs the preview environment.
+  // The local language list is not seeded, so nothing is found, and picking an entry is not covered.
   // A section label is capitals on screen (innerText), so the match ignores case.
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toMatch(/Is it one of these\?|Nothing in the language list goes by that name\./i);
   if (/Nothing in the language list goes by that name\./.test(await screenText(page))) {

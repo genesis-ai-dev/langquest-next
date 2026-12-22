@@ -1,11 +1,10 @@
 // The public keys phones trust for nearby sync (docs/nearby-sync-plan.md 5.12),
-// in their two public homes: NEARBY_CERT_KEYS in apps/web/wrangler.jsonc (top
-// level for production, env.preview for preview) and EXPO_PUBLIC_NEARBY_CERT_KEYS
-// in apps/mobile/.env.<env>. Both are `kid:base64url,...` and must be equal
+// in their two public homes: NEARBY_CERT_KEYS in apps/web/wrangler.jsonc and
+// EXPO_PUBLIC_NEARBY_CERT_KEYS in apps/mobile/.env.production. Both are `kid:base64url,...` and must be equal
 // (nearbyCertKeys.test.ts). A rotation appends, so phones built before it keep
 // trusting chains signed with the old key, and a retired kid stays listed.
 //
-//   node scripts/nearby-cert-keys.mjs <preview|production> <kid:base64url>
+//   node scripts/nearby-cert-keys.mjs production <kid:base64url>
 //
 // writes the longer list into wrangler.jsonc and prints it, for
 // scripts/nearby-signing-key.sh to set in the app's file with env:update. Only
@@ -13,7 +12,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { parseJsonc, wranglerFor } from './env-files.mjs';
+import { HOSTED, parseJsonc } from './env-files.mjs';
 
 export const WRANGLER = 'apps/web/wrangler.jsonc';
 export const appEnvFile = (environment) => `apps/mobile/.env.${environment}`;
@@ -44,37 +43,30 @@ export function appCertKeys(envText) {
   return m ? m[1].trim().replace(/^(['"])(.*)\1$/, '$2') : '';
 }
 
-/** The Worker's list for one environment. */
-export const workerCertKeys = (wranglerText, environment) => wranglerFor(parseJsonc(wranglerText), environment).vars?.[WORKER_VAR] ?? '';
+/** The Worker's list. */
+export const workerCertKeys = (wranglerText) => parseJsonc(wranglerText).vars?.[WORKER_VAR] ?? '';
 
-/**
- * wrangler.jsonc with one environment's list replaced, comments kept. The
- * production list is the first `"NEARBY_CERT_KEYS"` and preview's the second;
- * the result is read back to be sure the right one changed.
- */
-export function withWorkerCertKeys(wranglerText, environment, list) {
+/** wrangler.jsonc with the list replaced, comments kept; the result is read back to be sure it changed. */
+export function withWorkerCertKeys(wranglerText, list) {
   certKeyEntries(list);
   const pattern = new RegExp(`"${WORKER_VAR}":\\s*"[^"]*"`, 'g');
   const found = [...wranglerText.matchAll(pattern)];
-  if (found.length !== 2) throw new Error(`${WRANGLER} should name ${WORKER_VAR} twice (production, then preview); it names it ${found.length} times`);
-  const at = found[environment === 'production' ? 0 : 1];
+  if (found.length !== 1) throw new Error(`${WRANGLER} should name ${WORKER_VAR} once; it names it ${found.length} times`);
+  const at = found[0];
   const out = `${wranglerText.slice(0, at.index)}"${WORKER_VAR}": "${list}"${wranglerText.slice(at.index + at[0].length)}`;
-  const other = environment === 'production' ? 'preview' : 'production';
-  if (workerCertKeys(out, environment) !== list || workerCertKeys(out, other) !== workerCertKeys(wranglerText, other)) {
-    throw new Error(`could not place ${WORKER_VAR} for ${environment} in ${WRANGLER}`);
-  }
+  if (workerCertKeys(out) !== list) throw new Error(`could not place ${WORKER_VAR} in ${WRANGLER}`);
   return out;
 }
 
 function main([environment, entry]) {
-  if (environment !== 'preview' && environment !== 'production') throw new Error('usage: node scripts/nearby-cert-keys.mjs <preview|production> <kid:base64url>');
+  if (!HOSTED.includes(environment)) throw new Error('usage: node scripts/nearby-cert-keys.mjs production <kid:base64url>');
   const root = fileURLToPath(new URL('..', import.meta.url));
   const wranglerText = readFileSync(`${root}${WRANGLER}`, 'utf8');
   const app = appCertKeys(readFileSync(`${root}${appEnvFile(environment)}`, 'utf8'));
-  const worker = workerCertKeys(wranglerText, environment);
-  if (app !== worker) throw new Error(`${appEnvFile(environment)} and ${WRANGLER} list different nearby keys for ${environment}; put them right before adding one`);
+  const worker = workerCertKeys(wranglerText);
+  if (app !== worker) throw new Error(`${appEnvFile(environment)} and ${WRANGLER} list different nearby keys; put them right before adding one`);
   const list = appendCertKey(worker, entry);
-  writeFileSync(`${root}${WRANGLER}`, withWorkerCertKeys(wranglerText, environment, list));
+  writeFileSync(`${root}${WRANGLER}`, withWorkerCertKeys(wranglerText, list));
   process.stdout.write(`${list}\n`);
 }
 

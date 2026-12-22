@@ -128,10 +128,12 @@ describe('JSON a file holds', () => {
     expect(parseBackupIndex(index())).toEqual(index());
     const [events, file] = index().pieces as [BackupIndex['pieces'][0], BackupIndex['pieces'][0]];
     for (const pieces of [
-      [{ ...events, orgId: 'org-2' }], [{ ...events, sealed: 25 }], [events, events], [{ ...events, rows: undefined }], [{ ...file, format: '../x' }],
+      [{ ...events, orgId: 'org-2' }], [{ ...events, sealed: 25 }], [events, { ...events, rows: 1 }], [events, { ...events, hash: 'e'.repeat(64) }], [{ ...events, rows: undefined }], [{ ...file, format: '../x' }],
       [{ ...file, mark: { group: 'mine' } }], [{ ...events, hash: 'x' }], [{ ...events, kind: 'checkpoint' }], [{ ...events, size: 5 * 1024 * 1024, sealed: sealedSizeOf(5 * 1024 * 1024) }]
     ]) expect(parseBackupIndex({ ...index(), pieces })).toBeNull();
     expect(parseBackupIndex({ ...index(), savedBy: '' })).toBeNull();
+    // The same piece again, further on in the file, as phones wrote it until 2026-12-22: read once.
+    expect(parseBackupIndex({ ...index(), pieces: [{ ...events, at: 10 }, { ...events, at: 50 }, file] })?.pieces).toEqual([{ ...events, at: 10 }, file]);
     expect(parseBackupIndex({ ...index(), pieces: 'all' })).toBeNull();
   });
 

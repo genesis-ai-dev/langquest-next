@@ -1,3 +1,4 @@
+import type { LocalNetAnswer } from './localNetModel';
 import type { NearbyTeammate, SessionReportLike } from './nearbyRunModel';
 import type { QuietLine } from './quietUntilModel';
 import type { ShareRun } from './shareRunModel';
@@ -11,7 +12,7 @@ import type { ShareRun } from './shareRunModel';
  * - `recordings`: a session with this teammate ended with recordings wanted and no Wi-Fi link to carry them (an iPhone
  *   with an Android phone, or Android phones whose Wi-Fi Direct failed). Its button starts a share at full speed with
  *   them (`shareRunModel`); where only the teammate's tap would help, the card says to ask them; where no tap alone would
- *   and an iPhone is among the two, it says to check that Wi-Fi is on on both, then tap on both; on an iPhone whose Local
+ *   and an iPhone is among the two, it says to check that Wi-Fi is on on both, then tap on either; on an iPhone whose Local
  *   Network question was answered no, it points to the settings. It goes when a later session with them leaves
  *   nothing waiting, or once they have been out of range `NEARBY_CARD_GONE_MS`.
  * - `keep`: a teammate in range whom the switch stops taking within `QUIET_SOON_MS`, or has stopped taking (`QuietLine`).
@@ -70,7 +71,7 @@ export function cardsAfterHeard(s: CardsState, keys: readonly string[], now: num
 }
 
 export type NearbyCard =
-  /** `who`: `here`, this person's tap; `there`, ask the teammate to tap; `wifi`, check Wi-Fi on both phones, then both tap; `settings`, this iPhone's Local Network is off. */
+  /** `who`: `here`, this person's tap; `there`, ask the teammate to tap; `wifi`, check Wi-Fi on both phones, then either taps; `settings`, this iPhone's Local Network is off. */
   | { t: 'recordings'; key: string; profileId: string | null; count: number; who: 'here' | 'there' | 'wifi' | 'settings' }
   /** `until`: when the switch stops taking them; null once it has. */
   | { t: 'keep'; key: string; profileId: string; until: number | null }
@@ -85,7 +86,7 @@ export interface CardFacts {
   /** The window's line for each teammate, by person (`quietLineOf`); null where none is worked out. */
   quiet: ReadonlyMap<string, QuietLine> | null;
   /** An iPhone's answer to Local Network; null on Android. */
-  localNet: 'granted' | 'denied' | 'unknown' | null;
+  localNet: LocalNetAnswer | null;
   /** The share under way, if any. */
   run: ShareRun | null;
   /** One Connect covers every phone that never answered (an iPhone, Carl's answer 26). */

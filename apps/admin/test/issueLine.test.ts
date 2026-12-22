@@ -9,8 +9,12 @@ type Life = { segs: Seg[]; start: number; end: number | null; endAs: string | nu
 type Step = { at: string; k: string; dec?: string | undefined; ver?: string | undefined; st?: string | undefined; pr?: number };
 type Way = { tab: string; pill: string; pr?: { mergeStartedAt?: string; mergedAt?: string } };
 
+type Claims = Record<string, { who: string; at: string; mine: boolean }> | null;
 /** The timeline's pure parts, as the page runs them (pageIssueLine.ts IL_LOGIC). */
-const logic = new Function(`${IL_LOGIC}; return { IL_SAID, ilAfter, ilWayState, ilLife, ilPack, ilSpanSaid, ilFound };`)() as {
+const logic = new Function(`${IL_LOGIC}; return { IL_SAID, ilAfter, ilWayState, ilLife, ilPack, ilSpanSaid, ilFound, ilClaimOf, ilClaimChoices, ilNoneSaid };`)() as {
+  ilClaimOf: (issue: string, claims: Claims) => string;
+  ilClaimChoices: (claims: Claims, chosen: string) => [string, string][];
+  ilNoneSaid: (find: string, chosen: string) => string;
   ilFound: (typed: string, text: string) => boolean;
   IL_SAID: Record<string, string>;
   ilWayState: (way: Way | null) => string | null;
@@ -167,6 +171,32 @@ describe('the find box', () => {
     expect(frame.indexOf('id="il-find"')).toBeGreaterThan(-1);
     expect(frame.indexOf('id="il-find"')).toBeLessThan(frame.indexOf('id="il-view"'));
     expect(html).toMatch(/find \? ilFound\(find, x\.r\.issue \+ ' ' \+ \(x\.r\.title \|\| ''\) \+ ' ' \+ \(cards\.get\(x\.r\.issue\) \|\| ''\)\) : onTab\(/);
+  });
+});
+
+// Caleb 12-22: "have a custom filter: claimed by: (you, [other team members], no one)".
+describe('the Claimed by row', () => {
+  const claim = (who: string, mine = false) => ({ who, at: at(1), mine });
+  const claims = { 'LAN-1': claim('Caleb', true), 'LAN-2': claim('Maria'), 'LAN-3': claim('Carl'), 'LAN-4': claim('Maria') };
+  it('says who claimed each issue', () => {
+    expect(['LAN-1', 'LAN-2', 'LAN-3', 'LAN-9'].map((i) => logic.ilClaimOf(i, claims))).toEqual(['you', 'who:Maria', 'who:Carl', 'none']);
+    // A developer with the admin's own name, or named "none", is still another developer.
+    expect(logic.ilClaimOf('LAN-5', { 'LAN-5': claim('none') })).toBe('who:none');
+    expect(logic.ilClaimOf('LAN-5', { 'LAN-5': claim('Caleb') })).toBe('who:Caleb');
+  });
+  it('offers you, each other developer once by name, and no one', () => {
+    expect(logic.ilClaimChoices(claims, '')).toEqual([['', 'All'], ['you', 'You'], ['who:Carl', 'Carl'], ['who:Maria', 'Maria'], ['none', 'No one']]);
+    expect(logic.ilClaimChoices({}, '').map((c) => c[1])).toEqual(['All', 'You', 'No one']);
+  });
+  it('keeps the developer chosen after their last claim is released', () => {
+    expect(logic.ilClaimChoices({}, 'who:Carl').map((c) => c[1])).toEqual(['All', 'You', 'Carl', 'No one']);
+  });
+  it('says why no issue shows', () => {
+    expect(logic.ilNoneSaid('', '')).toBe('');
+    expect(logic.ilNoneSaid('', 'you')).toBe('This tab has no issue that you claimed.');
+    expect(logic.ilNoneSaid('', 'who:Carl')).toBe('This tab has no issue that Carl claimed.');
+    expect(logic.ilNoneSaid('study', 'none')).toBe('No issue that no one claimed has these words.');
+    expect(logic.ilNoneSaid('study', '')).toBe('No issue on any tab has these words.');
   });
 });
 

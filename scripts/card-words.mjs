@@ -290,7 +290,7 @@ export const WHY_STOPPED = {
     youCan: 'Tell Claude again in other words. Say what a viewer must see.', act: 'tell' },
   checksFailed: { label: 'The tests failed', says: 'Claude made the change, but the tests on the change failed. Claude closed the change.',
     youCan: 'Press "Try again". Claude then writes the change again.', act: 'retry' },
-  filmHeld: { label: 'The test film failed', says: 'Claude made the change and filmed the video as a test. The film stopped, or the frame check found a fault. Claude closed the change.',
+  filmHeld: { label: 'The test film failed', says: 'Claude made the change and filmed the video as a test. The fault was still there, or the change made a new one. Claude closed the change.',
     youCan: 'Wait: Claude tries again with the new film, up to 3 times. After that, tell Claude what to do.', act: 'tell' },
   tooSlow: { label: 'The change did not merge in time', says: 'Claude made the change, but the change did not merge within a day. Claude closed the change.',
     youCan: 'Press "Try again".', act: 'retry' },
@@ -414,6 +414,42 @@ export function foundFixProblems(fix) {
   return out;
 }
 
+/**
+ * A reply of the issue manager in "Talk with Claude" (fix.json `answer`) and the change it offers beside the button
+ * "Make this change" (`offer`): the most words of each, and the sentences of an offer (docs/card-words.md "A reply in
+ * Talk with Claude"). The Worker keeps at most 1000 and 300 characters.
+ */
+export const CHAT_LIMITS = { answer: 100, offer: 45, offerSentences: 3 };
+/** "main" as a developer says it, for the newest code: "main's steps", "today's main", "on main". */
+const MAIN_TALK = /\bmain['’]s\b|\b(?:on|today['’]s)\s+main\b|\b(?:of|from)\s+main\b(?!\s+[a-z])/i;
+
+/**
+ * What in a reply of Talk with Claude, or in the offer beside its button, breaks the standard. Caleb Koster,
+ * 2026-12-22, on LAN-539: "I have no idea what it's talking about. Is it just saying that it could not reproduce the
+ * issue? The recommended action at the bottom is indecipherable to me." The offer said "Put back main's steps in the
+ * microphone test, so that the test keeps no wait that was made for the wrong reason." A command the admin must run
+ * stays: code blocks, tables and the code marks inside a sentence are not read.
+ */
+export function chatProblems(answer, offer = null) {
+  const out = [];
+  const main = (t) => { const m = MAIN_TALK.exec(t)?.[0]; return m ? [`Says "${m}", which only developers know. Say "the newest code" or "the app now".`] : []; };
+  const paragraphs = answerProse(answer);
+  if (paragraphs.length) {
+    const prose = paragraphs.join('\n');
+    out.push(...[...cardWordProblems(prose, { max: CHAT_LIMITS.answer }), ...main(prose)].map((p) => `answer: ${p}`));
+    if (paragraphs.length === 1 && wordsOf(prose).length < 4) out.push('answer: Has no subject. Say in a whole sentence what the yes or no is about.');
+  }
+  const o = String(offer ?? '').trim();
+  if (o) {
+    out.push(...[...cardWordProblems(o, { max: CHAT_LIMITS.offer }), ...main(o)].map((p) => `offer: ${p}`));
+    const n = sentencesOf(o).length;
+    if (n < 2) out.push('offer: Says only what Claude does. Add a sentence on what is different after it, for whom, or that the problem stays.');
+    if (n > CHAT_LIMITS.offerSentences) out.push(`offer: Has ${n} sentences. Use ${CHAT_LIMITS.offerSentences} or fewer.`);
+    if (!said(PEOPLE, o) && !/\bpeople\b/i.test(o)) out.push('offer: Names no person. Say for whom something changes, or does not: a translator, a reviewer, an admin, a developer.');
+  }
+  return out;
+}
+
 /** The answers of the card-questions skill (answers.json, web-answers.json): a list of { id, answer }. */
 export const isAnswersFile = (value) => Array.isArray(value) && value.length > 0
   && value.every((a) => !!a && typeof a === 'object' && typeof a.id === 'string' && typeof a.answer === 'string');
@@ -447,7 +483,9 @@ export function fileProblems(value, fields = CARD_FIELDS, { people = true } = {}
   // short enough that the card shows all of it (LAN-380's ran past the 600 characters it is kept in, and was cut).
   const decision = fix && typeof value.why === 'string' && wordsOf(value.why).length > 2
     ? cardWordProblems(value.why).map((p) => `why: ${p}`) : [];
-  const words = [...cardTexts(value, fields).flatMap(({ where, text, max, face }) => [...cardWordProblems(text, { max }), ...(face ? firstSentenceProblems(text) : [])].map((p) => `${where}: ${p}`)), ...decision, ...(fix ? [...causeProblems(value), ...chainProblems(value)] : [])];
+  // Its reply in Talk with Claude, and the change beside the button there, have rules of their own (chatProblems).
+  const chat = fix && fields.includes('answer') ? chatProblems(value.answer, value.offer) : [];
+  const words = [...cardTexts(value, fields).filter(({ where }) => !(fix && where === 'answer')).flatMap(({ where, text, max, face }) => [...cardWordProblems(text, { max }), ...(face ? firstSentenceProblems(text) : [])].map((p) => `${where}: ${p}`)), ...chat, ...decision, ...(fix ? [...causeProblems(value), ...chainProblems(value)] : [])];
   if (!people) return words;
   // The fix line of a change (fixWordsProblems): what changes for the people, never how the fix gets in.
   // And how Claude knows the fix works (Caleb Koster, 2026-12-15, on LAN-378: the card said only "Claude wrote the fix").

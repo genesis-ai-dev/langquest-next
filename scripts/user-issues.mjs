@@ -67,7 +67,7 @@ import { keptLogs, saveLogs } from './user-issues-logs.mjs';
 import { FILM_STILL, filmStillOf } from './film-still.mjs';
 import { askStrategist, needsPlan, planSummary } from './user-issues-plan.mjs';
 import { messagesOf, refusedOf } from './claude-usage.mjs';
-import { branchComment, cardInLinear, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, fixPullsWaiting, FIX_PULLS_MAX, orderWhilePullsWait, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
+import { branchComment, cardInLinear, closedSaid, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, fixPullsWaiting, FIX_PULLS_MAX, orderWhilePullsWait, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
 export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, openState, prioritiesToSend, redact, statesToSend, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
@@ -1000,6 +1000,17 @@ async function fixOpen(dir, id) {
     if (fix.noFix === NO_START_NOFIX) return tellNoStart();
     // The fix job stopped before it saved Claude's change (fixLost): not Claude's mistake; Claude writes it again.
     if (fix.noFix === LOST_NOFIX) return tellLost();
+    // An admin asked to take the draft fix back: its pull request closes, whatever the checkout holds. Only a draft of
+    // the fix team's own branch, and only in a run with an admin's instruction.
+    if (noteIds.length && fix.closeDraft) {
+      const list = await github('GET', `/pulls?head=${REPO.split('/')[0]}:${fixBranch(id)}&state=open&per_page=1`);
+      const pull = Array.isArray(list?.json) ? list.json[0] : null;
+      const draft = pull?.draft === true ? pull.number : null;
+      const closed = draft ? (await github('PATCH', `/pulls/${draft}`, { state: 'closed' }))?.json?.state === 'closed' : false;
+      fix.offer = null;
+      await tell({ result: 'answered', pr: draft, extra: closedSaid(draft, closed) });
+      return console.log(`${id}: an admin asked to take the draft fix back; ${draft ? `PR ${draft} ${closed ? 'is closed' : 'did not close'}` : 'it has none open'}`);
+    }
     if (reason) {
       // An instruction's answer goes to its card; a new issue's missing fix is said in Linear and on its card.
       // A fix that the workflow did not keep: the card says so first, in a person's words, and not Claude's

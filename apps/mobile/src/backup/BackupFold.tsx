@@ -12,14 +12,14 @@ import { Disclosure, GhostBtn, PrimaryBtn, SwitchRow } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
-import { backupLine, backupNow, cardGoesLine, inBackupLine, outcomeLine, type BackupRecords, type BackupWaiting } from './backupModel';
+import { backupLine, backupNow, cardGoesLine, inBackupLine, outcomeLine, troubleHelp, type BackupRecords, type BackupWaiting } from './backupModel';
 import { backupOrgs } from './backupOrgsModel';
 import { hasPasswordHere } from './backupPassword';
-import { backupOrgsHere, BACKUPS_BUILT, keptFolder, pickFolder, readRecords, stopFolder, stoppedSeen, unsentHere, updateFolder } from './backupPhone';
+import { backupOrgsHere, BACKUPS_BUILT, cardsHere, keptFolder, lookAtKept, onKeptUpdated, pickFolder, readRecords, stopFolder, stoppedSeen, unsentHere, updateFolder } from './backupPhone';
 import { RestoreSheet } from './RestoreSheet';
 import { CARD, SaveSheet, type SaveMode } from './SaveSheet';
 
-type OpenSheet = { kind: 'restore' } | { kind: SaveMode; passwordHere: boolean; dir?: Directory };
+type OpenSheet = { kind: 'restore' } | { kind: SaveMode; passwordHere: boolean; cardIn?: boolean; dir?: Directory };
 
 /**
  * Backup on Sync and offline (docs/backups.md, the plan's section 5): a fold whose line says whether
@@ -61,12 +61,18 @@ export function BackupFold(props: {
     if (kept?.lost) setStopped(true);
   }, [actorId]);
   const reread = useCallback(() => { void read().catch((e: unknown) => reportError('backup: read', e)); }, [read]);
-  useEffect(() => { reread(); return onNearbyFlag(reread); }, [reread]);
-  // The kept copy updates as the app goes to the background: back in it, the line says when, or that the card is out.
+  const look = useCallback(async () => {
+    await read();
+    if (await lookAtKept(actorId)) await read();
+  }, [actorId, read]);
+  const lookAgain = useCallback(() => { void look().catch((e: unknown) => reportError('backup: read', e)); }, [look]);
+  useEffect(() => { lookAgain(); return onNearbyFlag(reread); }, [lookAgain, reread]);
+  // The kept copy updates by itself soon after work is saved, and as the app goes to the background: the line says when, or that the card is out.
+  useEffect(() => onKeptUpdated(reread), [reread]);
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') reread(); });
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') lookAgain(); });
     return () => sub.remove();
-  }, [reread]);
+  }, [lookAgain]);
   useEffect(() => {
     if (props.open && stopped) void stoppedSeen(actorId).catch((e: unknown) => reportError('backup: stopped', e));
   }, [actorId, props.open, stopped]);
@@ -89,22 +95,23 @@ export function BackupFold(props: {
     setBusy(key);
     void fn().catch((e: unknown) => reportError('backup', e)).finally(() => { going.current = false; setBusy(null); });
   };
-  const save = run('save', async () => setSheet({ kind: 'save', passwordHere: await hasPasswordHere(actorId) }));
+  const openSave = async (kind: 'save' | 'folder') => setSheet({ kind, passwordHere: await hasPasswordHere(actorId), cardIn: !!(await cardsHere())?.length });
+  const save = run('save', () => openSave('save'));
   const toggleFolder = run('folder', async () => {
     if (folderOn) { await stopFolder(actorId); setFolderOn(false); return; }
-    setSheet({ kind: 'folder', passwordHere: await hasPasswordHere(actorId) });
+    await openSave('folder');
   });
-  /** An iPhone's kept folder: the picker starts at it, before any sheet, since no password is asked. */
+  /** The kept folder, picked before any sheet, since no password is asked: an iPhone's each time, Android's when it cannot be written. */
   const update = run('update', async () => {
-    const dir = await pickFolder((await keptFolder(actorId))?.uri);
+    const dir = await pickFolder(actorId, 'kept');
     if (dir) setSheet({ kind: 'update', passwordHere: true, dir });
   });
   const restore = () => setSheet({ kind: 'restore' });
   const close = () => { setSheet(null); reread(); };
-  /** What came back is on the card at once, and no line says it is not: the copy updates by itself only as the app is left. */
+  /** What came back is on the card at once, and no line says it is not. */
   const closeRestore = () => {
     close();
-    if (folderOn && CARD) void updateFolder({ actorId, orgIds, password: '', now: Date.now() }).then(reread, (e: unknown) => reportError('backup: folder', e));
+    if (folderOn && CARD) void updateFolder({ actorId, orgIds, password: '', now: Date.now() }).catch((e: unknown) => reportError('backup: folder', e));
   };
 
   const now = backupNow(waiting, syncStanding(language) === 'live', folderOn ? records.folder?.only : null);
@@ -113,7 +120,8 @@ export function BackupFold(props: {
   const folderLabel = CARD ? t('backup.card.label') : t('backup.folderHand');
   const folderSub = CARD ? t('backup.card.sub') : t('backup.folderSubHand');
   const inApart = inBackupLine(waiting, 'apart', records.saved);
-  // With the card out or full, the fold's own line says that; what the card had held would seem to say all is well.
+  const again = CARD && folderOn && records.folder?.folderGone ? troubleHelp(records.folder) : null;
+  // With the copy in trouble, the fold's own line says that; what the card had held would seem to say all is well.
   const onCard = summary.tone ? null : inBackupLine(waiting, 'card');
 
   return (
@@ -128,7 +136,15 @@ export function BackupFold(props: {
         {now.also.map((line) => <Text key={line} style={txt.sm}>{line}</Text>)}
         {off ? <Text style={txt.sm}>{outcomeLine('key-gone')}</Text> : null}
       </View>
-      {/* On, it comes first, saying so, and its switch turns it off at once. */}
+      {/* Nothing unsent: no Save, which would ask for a password and a folder only to write nothing. */}
+      {/* What each is for, in sight under it: only one of them helps when the phone itself is gone. */}
+      {now.save ? (
+        <View style={[styles.part, styles.band]}>
+          <PrimaryBtn label={t('backup.save')} icon="download" help={t('backup.saveHelp')} onPress={save} />
+          <Text style={txt.smMuted}>{t('backup.saveFor')}</Text>
+        </View>
+      ) : null}
+      {/* Under Save, on or off, so it stays where the person found it. Off, a button: turning it on picks a folder and asks for the password, as Save does. On, a switch that turns it off at once. */}
       {folderOn ? (
         <View style={[styles.band, styles.switch]}>
           <SwitchRow label={folderLabel} sub={CARD ? t('backup.card.onSub') : folderSub} on onToggle={toggleFolder} icon="folder" last
@@ -143,30 +159,26 @@ export function BackupFold(props: {
             <View style={styles.under}>
               <GhostBtn label={t('backup.update')} icon="folder" help={t('backup.updateHelp')} busy={busy === 'update'} onPress={update} />
             </View>
+          ) : again ? (
+            // The card's folder was renamed or removed, or there is another card now: chosen here, it goes on with no password.
+            <View style={styles.under}>
+              <GhostBtn label={t('backup.restoring.pickFolder')} icon="folder" help={again} busy={busy === 'update'} onPress={update} />
+              <Text style={txt.smMuted}>{again}</Text>
+            </View>
           ) : null}
         </View>
-      ) : null}
-      {/* Nothing unsent: no Save, which would ask for a password and a folder only to write nothing. */}
-      {/* What each is for, in sight under it: only one of them helps when the phone itself is gone. */}
-      {now.save ? (
-        <View style={[styles.part, styles.band]}>
-          <PrimaryBtn label={t('backup.save')} icon="download" help={t('backup.saveHelp')} onPress={save} />
-          <Text style={txt.smMuted}>{t('backup.saveFor')}</Text>
-        </View>
-      ) : null}
-      {/* Off, it is a button beside Save, not a switch at the bottom: turning it on picks a folder and asks for the password, as Save does. */}
-      {!folderOn ? (
+      ) : (
         <View style={[styles.part, styles.band]}>
           <GhostBtn label={folderLabel} icon="folder" help={folderSub} busy={busy === 'folder'} onPress={toggleFolder} />
           <Text style={txt.smMuted}>{folderSub}</Text>
         </View>
-      ) : null}
+      )}
       <View style={[styles.part, styles.band]}>
         <GhostBtn label={t('backup.restore')} icon="upload" help={t('backup.restoreHelp')} onPress={restore} />
       </View>
       {sheet?.kind === 'restore' ? <RestoreSheet actorId={actorId} language={language} onClose={closeRestore} /> : null}
       {sheet && sheet.kind !== 'restore' ? (
-        <SaveSheet mode={sheet.kind} session={props.session} orgIds={orgIds} plainNames={props.plainNames} passwordHere={sheet.passwordHere}
+        <SaveSheet mode={sheet.kind} session={props.session} orgIds={orgIds} plainNames={props.plainNames} passwordHere={sheet.passwordHere} cardIn={sheet.cardIn === true}
           {...(sheet.dir ? { dir: sheet.dir } : {})} onRestore={restore} onClose={close} />
       ) : null}
     </Disclosure>
@@ -177,7 +189,7 @@ const styles = StyleSheet.create({
   part: { paddingHorizontal: space.lg, paddingVertical: space.lg, gap: space.sm },
   // The switch brings its own side and top room; these make its part as roomy as the others.
   switch: { paddingTop: space.xs, paddingBottom: space.sm },
-  under: { paddingHorizontal: space.lg, paddingBottom: space.sm },
+  under: { paddingHorizontal: space.lg, paddingBottom: space.sm, gap: space.sm },
   lines: { gap: space.xs },
   // A band of the page's own colour, not the hairline of rows: that one is lost on a cheap screen in the sun.
   band: { borderTopWidth: space.sm, borderColor: C.bg }
