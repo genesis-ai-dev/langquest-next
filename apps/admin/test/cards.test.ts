@@ -42,7 +42,7 @@ describe('each Overview line opens its card', () => {
 
   it('gives each state of a line its pill and its step, and shows no step that nothing recorded', () => {
     const way = (state: string, extra: Row = {}, byClaude = false, asked = false) => logic.lineWay({ state, issues: ['LAN-1'], ...extra }, byClaude, asked);
-    expect([way('none').pill[0], way('none').at]).toEqual(['Not in Linear yet', 2]);
+    expect([way('none').pill[0], way('none').at]).toEqual(['Not an issue yet', 2]);
     expect([way('issue').pill[0], way('issue').at]).toEqual(['No fix yet', 3]);
     expect(way('open').pill).toEqual(['Waits on you', 'you']);
     expect(way('open', {}, true).pill).toEqual(['Merges when checks pass', 'claude']);
@@ -53,13 +53,13 @@ describe('each Overview line opens its card', () => {
     expect(way('part', { fixed: 1, each: [{}, {}] }).pill[0]).toBe('1 of 2 issues have a fix');
     // Linear closed its issue: it waits for its check as after a merge; still on the page after it, Claude looks again
     // (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
-    expect([way('closing').pill[0], way('closing').at]).toEqual(['Closed in Linear', 5]);
+    expect([way('closing').pill[0], way('closing').at]).toEqual(['Issue closed', 5]);
     expect([way('back').pill, way('back').at]).toEqual([['Claude looks again', 'claude'], 3]);
     expect(way('back').steps.map((st) => st[0])).toEqual(logic.LINE_STEPS.map((st) => st[0]));
     expect(way('back').steps[2]).toEqual(['Fix written', 'the problem shows again after its close']);
     // An instruction that waits for Claude's answer: Claude acts next.
     expect(way('issue', {}, false, true).pill).toEqual(['Claude acts next', 'claude']);
-    expect(logic.LINE_STEPS.map((s) => s[0])).toEqual(['Found', 'In Linear', 'Fix written', 'Merged', 'Gone']);
+    expect(logic.LINE_STEPS.map((s) => s[0])).toEqual(['Found', 'Filed', 'Fix written', 'Merged', 'Gone']);
   });
 
   it('says what to do once, on the card\'s face: beside the buttons only that the user issues are still read', () => {
@@ -95,8 +95,8 @@ describe('each Overview line opens its card', () => {
 
   it('says plainly that Linear closed the issue and the problem shows now, never "Live" and "fixed" with "still here" (LAN-312)', () => {
     const said = logic.nextSaid('back', false, false, 'LAN-312');
-    expect(said).toContain('LAN-312 is closed in Linear, but the problem shows on this page now.');
-    expect(said).toContain('opens LAN-312 again in Linear');
+    expect(said).toContain('LAN-312 is closed, but the problem shows on this page now.');
+    expect(said).toContain('opens LAN-312 again');
     expect(said).toContain('write below');
     expect(said).not.toMatch(/fix merged|after the fix/i);
     expect(logic.nextSaid('back', false, true, 'LAN-312')).toContain('Claude has your instruction.');

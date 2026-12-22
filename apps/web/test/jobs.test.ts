@@ -85,24 +85,17 @@ describe('job runner', () => {
     expect(jobEnv('tutorial-intake', { ...v2, API_URL: undefined })).toEqual({ refuse: expect.stringContaining('API_URL') });
   });
 
-  it('hands the comments job the YouTube client and Linear\'s key when it is set, and stays off without the client', () => {
+  it('hands the comments job the YouTube client, and stays off without it', () => {
     const youtube = { YOUTUBE_CLIENT_ID: 'client.apps.googleusercontent.com', YOUTUBE_CLIENT_SECRET: 'shh' };
     const base = { ...db, LANGQUEST_JOB: 'tutorial-comments', NODE_OPTIONS: '--max-old-space-size=3072', ...youtube };
     expect(jobEnv('tutorial-comments', v2)).toEqual({ env: base });
-    expect(jobEnv('tutorial-comments', { ...v2, LINEAR_API_KEY: 'lin' })).toEqual({ env: { ...base, LINEAR_API_KEY: 'lin' } });
     expect(jobEnv('tutorial-comments', { ...v2, YOUTUBE_CLIENT_SECRET: undefined })).toEqual({ skip: 'disabled' });
   });
 
-  it('copies the Linear issues each half hour at :25 and :55 with Linear\'s key alone, and stays off without it', () => {
-    // Why: until the switch day people still write in Linear, so the copy follows it closely (docs/issues-plan.md);
-    // :25 and :55 keep it off the import's quarter hours and the nightly jobs' minutes.
-    expect(jobsDue(Date.UTC(2026, 11, 21, 23, 25))).toEqual([{ key: 'projection' }, { key: 'issues-copy' }]);
-    expect(jobsDue(Date.UTC(2026, 11, 21, 23, 55))).toEqual([{ key: 'projection' }, { key: 'issues-copy' }]);
-    expect(jobsDue(Date.UTC(2026, 11, 21, 23, 40)).map((j) => j.key)).not.toContain('issues-copy');
-    expect(JOBS['issues-copy']).toMatchObject({ job: 'issues_copy', entrypoint: ['node', 'issuescopy.mjs'], timeLimitMs: 60 * 60_000 });
-    expect(jobEnv('issues-copy', { ...v2, LINEAR_API_KEY: 'lin' }))
-      .toEqual({ env: { ...db, LANGQUEST_JOB: 'issues-copy', NODE_OPTIONS: '--max-old-space-size=3072', LINEAR_API_KEY: 'lin' } });
-    expect(jobEnv('issues-copy', v2)).toEqual({ skip: 'disabled' });
+  it('runs no copy of the Linear issues: the issues live in the database since the switch (docs/issues-plan.md)', () => {
+    // Why: a copy after the switch would put Linear's old states over the changes made on the Issues page.
+    expect(Object.keys(JOBS)).not.toContain('issues-copy');
+    expect(jobsDue(Date.UTC(2026, 11, 21, 23, 25))).toEqual([{ key: 'projection' }]);
   });
 
   it('keeps each run inside its time limit, and every limit inside the platform\'s six hours', () => {
@@ -153,7 +146,7 @@ describe('job runner', () => {
     // a language too big would have the container killed instead of failing its fold.
     expect(HEAP_LIMIT_MB).toBe(3072);
     for (const key of Object.keys(JOBS) as (keyof typeof JOBS)[]) {
-      const got = jobEnv(key, { ...v2, LINEAR_API_KEY: 'lin' });
+      const got = jobEnv(key, v2);
       expect('env' in got && got.env.NODE_OPTIONS, key).toBe('--max-old-space-size=3072');
     }
   });

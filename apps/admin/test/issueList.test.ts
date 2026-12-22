@@ -4,13 +4,14 @@ import { ISSUE_FILE_PATH, issueFileType, issueNumber } from '../src/sources/issu
 
 /** The Issues page (docs/issues-plan.md): every issue of the team, found by number or words, and one open at the side. */
 type Row = Record<string, unknown>;
-const logic = new Function(`${IX_LOGIC}; return { ixMd, ixMatches, ixRowsOf, ixEvent, ixUploadPath, ixHref, ixKind };`)() as {
+const logic = new Function(`${IX_LOGIC}; return { ixMd, ixMatches, ixRowsOf, ixEvent, ixUploadPath, ixHref, ixLocal, ixKind };`)() as {
   ixMd: (s: string) => string;
   ixMatches: (r: Row, q: string, state: string, label: string) => boolean;
   ixRowsOf: (rows: Row[], q: string, state: string, label: string) => Row[];
   ixEvent: (e: Row) => string;
   ixUploadPath: (u: string) => string | null;
   ixHref: (u: string) => string | null;
+  ixLocal: (u: string) => string | null;
   ixKind: (r: Row) => string;
 };
 
@@ -21,8 +22,8 @@ const draw = new Function(`
   const RENDER = {}, results = {}, document = { addEventListener() {} };
   ${IX_LOGIC}
   ${IX_SCRIPT}
-  return { html: issuesHtml, open: (id, d) => { ixOpen = id; ixDetail[id] = d; }, find: (q, s, l) => { ixQ = q; ixState = s; ixLabel = l; } };
-`)() as { html: (d: Row) => string; open: (id: string | null, d?: Row) => void; find: (q: string, s: string, l: string) => void };
+  return { html: issuesHtml, open: (id, d) => { ixOpen = id; ixDetail[id] = d; }, find: (q, s, l) => { ixQ = q; ixState = s; ixLabel = l; }, actionOf: ixActionOf };
+`)() as { html: (d: Row) => string; open: (id: string | null, d?: Row) => void; find: (q: string, s: string, l: string) => void; actionOf: (kind: string, v: Record<string, string>, d: Row | null) => Row | null };
 
 const row = (n: number, more: Row = {}): Row => ({
   issue: `LAN-${n}`, number: n, title: `Issue ${n}`, state: 'Todo', stateType: 'unstarted', closed: false, priority: 0, assignee: null,
@@ -47,9 +48,15 @@ describe('an issue\'s text', () => {
     expect(logic.ixMd('See https://example.org/a.')).toContain('href="https://example.org/a"');
   });
 
-  it('opens a Linear issue of the team here, and shows a file the copy kept from Linear', () => {
+  it('opens an issue of the team here, by Linear\'s old address or the dashboard\'s, and shows a file the copy kept from Linear', () => {
     expect(logic.ixHref('https://linear.app/frontierrandd/issue/LAN-295/record-button')).toBe('#g/issues/LAN-295');
     expect(logic.ixHref('https://linear.app/frontierrandd/issue/LQ-40')).toBe('https://linear.app/frontierrandd/issue/LQ-40');
+    // The dashboard's own address of an issue, as the jobs write it, opens here too, in this tab.
+    expect(logic.ixHref('https://app.langquest.org/ops-dashboard#g/issues/LAN-580')).toBe('#g/issues/LAN-580');
+    expect(logic.ixLocal('https://next.langquest.org/ops-dashboard#g/userissues/LAN-9')).toBe('#g/userissues/LAN-9');
+    expect(logic.ixLocal('https://app.langquest.org/ops-dashboard#g/issues/LAN-5"><script>')).toBeNull();
+    expect(logic.ixLocal('https://evil.example/ops-dashboard#g/issues/LAN-5')).toBeNull();
+    expect(logic.ixLocal('https://github.com/x/y/pull/1')).toBeNull();
     expect(logic.ixUploadPath('https://uploads.linear.app/org/a1/shot.png?sig=1')).toBe('org/a1/shot.png');
     expect(logic.ixUploadPath('https://uploads.linear.app/org/../x')).toBeNull();
     expect(logic.ixUploadPath('issue-file:lan/ab12/shot.png')).toBe('lan/ab12/shot.png');
@@ -107,14 +114,36 @@ describe('finding an issue', () => {
 describe('the page', () => {
   const data = { issues: [row(1, { labels: ['Bug'] }), row(2, { state: 'Live', stateType: 'completed', closed: true })], states: [{ name: 'Todo', kind: 'unstarted', closed: false }], copiedAt: '2026-12-21T23:55:00Z' };
 
-  it('lists the open issues with their links, and says Linear still decides until the switch', () => {
+  it('lists the open issues with their links, and offers New issue with the labels and assignees the issues use', () => {
     draw.find('', 'open', '');
     draw.open(null);
-    const html = draw.html(data);
+    const html = draw.html({ ...data, issues: [...data.issues, row(3, { assignee: 'Carl Sauder' })] });
     expect(html).toContain('href="#g/issues/LAN-1"');
     expect(html).not.toContain('href="#g/issues/LAN-2"');
-    expect(html).toContain('Linear is still the place to change an issue');
-    expect(html).toContain('<b>1 open issues</b>');
+    expect(html).not.toContain('Linear');
+    expect(html).toContain('<b>2 open issues</b>');
+    expect(html).toContain('<details class="ixnew"><summary>New issue</summary><form class="ixform" data-ixnew>');
+    expect(html).toContain('<option value="Bug">Bug</option>');
+    expect(html).toContain('<datalist id="ix-people"><option value="Carl Sauder"></option></datalist>');
+    expect(html).toContain('<button type="submit">File the issue</button>');
+  });
+
+  it('changes the open issue\'s state, assignee and priority, and takes a comment, each sending only what changed', () => {
+    const d = { ...row(4), state: 'Deploying', stateType: 'started', assignee: 'Sam', priority: 2 };
+    draw.open('LAN-4', d);
+    const html = draw.html(data);
+    expect(html).toContain('<form class="ixform" data-ixchange="LAN-4">');
+    // A deploy's state shows as it is, and a person picks only the states a person may set.
+    expect(html).toContain('<option value="Deploying" selected>Deploying</option><option value="Backlog">Backlog</option>');
+    expect(html).toContain('value="Sam"');
+    expect(html).toContain('<option value="2" selected>High</option>');
+    expect(html).toContain('<form class="ixform" data-ixcomment="LAN-4">');
+    expect(draw.actionOf('change', { state: 'Deploying', assignee: 'Sam', priority: '2' }, d)).toBeNull();
+    expect(draw.actionOf('change', { state: 'Live', assignee: ' ', priority: '1' }, d)).toEqual({ kind: 'issue-change', issue: 'LAN-4', state: 'Live', assignee: null, priority: 1 });
+    expect(draw.actionOf('comment', { body: '  ' }, d)).toBeNull();
+    expect(draw.actionOf('comment', { body: 'Seen again.' }, d)).toEqual({ kind: 'issue-comment', issue: 'LAN-4', body: 'Seen again.' });
+    expect(draw.actionOf('new', { title: ' Record closes ', description: 'd', priority: '3', label: 'Bug', assignee: '' }, null))
+      .toEqual({ kind: 'issue-new', title: 'Record closes', description: 'd', priority: 3, labels: ['Bug'], assignee: null });
   });
 
   it('opens an issue at the side with its text, links, comments and history', () => {

@@ -42,3 +42,23 @@ Only the issues of this team move, with only the attributes the team uses:
 Actions reach the issues through one door of the app's Worker,
 `/api/issues`, with GitHub's OpenID Connect token for each workflow that
 files issues, so GitHub holds no key to production (the plan, section 5).
+
+Amended (2026-12-22, Caleb Koster): the switch is done. Every writer now
+files and changes issues in the database: the jobs on GitHub Actions through
+`/api/issues`, the dashboard's buttons and the tutorial comments job directly,
+and people on the Issues page by their own name (New issue, a comment, and a
+change of state, assignee or priority). The copy from Linear stopped, and no
+code calls Linear. A person may set only Backlog, Todo, In Progress, Live,
+Canceled and Duplicate: Deploying, Verifying and Outage stay the deploy's
+(decision 53's states, now kept in the database). The store deploys on EAS
+have no GitHub token, so they report with one key of their own,
+`ISSUES_DEPLOY_KEY`, kept in the production file like the others; it may only
+read issues, comment and change one. The old Linear key is retired: the
+production file may still hold it, and nothing uses it. Each issue address the
+jobs write is its page on the dashboard, and an old linear.app address of a
+LAN issue opens that page too. 53 (where the states live),
+`2026-11-17-each-ops-line-has-a-linear-issue`,
+`2026-11-24-dashboard-claude-changes-linear-from-any-card` and
+`2026-11-26-the-live-check-decides-and-linear-follows` keep their choices with
+the issues in the database in place of Linear; `2026-12-02-one-linear-key-from-the-production-file`
+is superseded.

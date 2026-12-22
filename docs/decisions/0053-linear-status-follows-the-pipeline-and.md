@@ -1,6 +1,6 @@
 # 53. Linear status follows the pipeline, and user-facing flags wait until after prototyping
 
-Date: 2026-10-01 · By: Ryder Wishart · Status: accepted
+Date: 2026-10-01 · By: Ryder Wishart · Status: partly superseded by 2026-12-21-issues-move-from-linear-into-the-database
 
 Reason: we ship by trunk-based development: small changes go straight to
 `main`, deploys are automatic (decisions 42, 43, 45) and a bad change is

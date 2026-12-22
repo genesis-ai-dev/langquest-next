@@ -66,7 +66,7 @@ describe('the menu', () => {
   it('counts a line once, whatever number its words name: "20 user issues open" is one row, never 20', () => {
     const results = {
       ...all(okSection),
-      userissues: { state: 'ok', alerts: [{ level: 'watch', key: 'user-issues-open', count: 20, text: '20 user issues open in Linear (User issues).' }] },
+      userissues: { state: 'ok', alerts: [{ level: 'watch', key: 'user-issues-open', count: 20, text: '20 user issues open (User issues).' }] },
       nightly: { state: 'ok', alerts: [{ level: 'watch', key: 'nightly-failed', count: 3, text: 'a' }, { level: 'problem', key: 'nightly-broke', count: 611, text: 'b' }] }
     };
     const st = logic.navState(GROUPS, results, LEVELS);

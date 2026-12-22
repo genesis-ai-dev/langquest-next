@@ -456,7 +456,7 @@ Object.assign(RENDER, {
     const where = (i) => i.kind === 'comment' ? 'Comment' + (i.language ? ', ' + esc(languageName(i.language)) : '') : i.kind === 'code' ? 'Code change' + (i.pr ? ' #' + i.pr : '') : 'Note';
     const said = (i) => esc(i.english || i.text) + (i.kind === 'comment' && i.english && i.language !== 'en' ? '<details><summary>As written</summary>' + esc(i.text) + '</details>' : '');
     let h = '<div class="stats">' + stat(num(d.open), 'suggestions waiting', d.open ? 'warn' : '', NOW) + stat(num(d.waiting), 'not looked at yet', '', 'Claude looks at 10:00 UTC') +
-      stat(num(d.unfiled), 'not in Linear yet', d.unfiled ? 'warn' : '', NOW) +
+      stat(num(d.unfiled), 'not issues yet', d.unfiled ? 'warn' : '', NOW) +
       stat(d.last ? when(d.last.at) : 'never', 'last look', '', d.last ? num(d.last.looked) + ' looked at, ' + num(d.last.suggested) + ' suggested' : '') + '</div>';
     if (d.last) h += '<p class="muted">' + out(d.last.runUrl, 'The last look\'s run on GitHub') + ', up to ' + out('https://github.com/genesis-ai-dev/langquest-next/commit/' + d.last.sha, '<code>' + esc(d.last.sha.slice(0, 8)) + '</code>') + '.</p>';
     h += '<p class="muted">Suggestions waiting for a yes or no are under Waits on you, above.</p>';
@@ -496,9 +496,9 @@ Object.assign(RENDER, {
   },
   // The research team's report of each day and what it found (pageResearch.ts, docs/research-team.md).
   research(d) { return researchHtml(d); },
-  // Last night's tests, every suite together (sources/nightly.ts, decisions.md 209): counts and Linear issues; the detail is in Linear.
+  // Last night's tests, every suite together (sources/nightly.ts, decisions.md 209): counts and issues; the detail is in each issue.
   nightly(d) {
-    const issue = (i) => /^https:\/\/linear\.app\//.test(String(i.url || '')) ? '<a href="' + esc(i.url) + '" target="_blank" rel="noopener noreferrer">' + esc(i.id) + '</a>' : esc(i.id);
+    const issue = (i) => /^LAN-[0-9]{1,9}$/.test(String(i.id || '')) ? '<a href="#g/issues/' + esc(i.id) + '">' + esc(i.id) + '</a>' : esc(i.id);
     const said = (s) => s.detail ? '<br><small>' + esc(s.detail) + '</small>' : '';
     const result = (s) => (s.broke ? '<span class="bad">broke: ' + esc(s.broke) + '</span>'
       : '<span class="' + (s.failed ? 'warn' : 'good') + '">' + (s.ran !== null ? num(s.passed) + ' of ' + num(s.ran) + ' passed' : s.failed ? 'failed' : 'passed') + '</span>') + said(s);
@@ -507,8 +507,8 @@ Object.assign(RENDER, {
       { h: 'Suite', v: (x) => x.s ? esc(x.s.suite) + '<br><small>' + esc(x.r.title) + '</small>' : esc(x.r.title) },
       { h: 'Last night', v: (x) => x.r.run ? '<a href="' + esc(x.r.run.url) + '" target="_blank" rel="noopener">' + when(x.r.run.at) + '</a><br><small><code>' + esc(x.r.run.sha) + '</code></small>' : '<span class="muted">no scheduled run on main yet</span>' },
       { h: 'Result', v: (x) => x.s ? result(x.s) : '' },
-      { h: 'Linear', v: (x) => x.s ? x.s.issues.map(issue).join(', ') : '' }
-    ], rows) + '<p class="muted">Each failure, with its error and screen, is in its Linear issue.</p>';
+      { h: 'Issues', v: (x) => x.s ? x.s.issues.map(issue).join(', ') : '' }
+    ], rows) + '<p class="muted">Each failure, with its error and screen, is in its issue.</p>';
   },
   // The Frontier Claude plan this week (sources/claudePlan.ts): the same words as the Overview's monitor (pageOverview.ts planOf), with the run they came from.
   claudeplan(d) {

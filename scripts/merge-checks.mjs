@@ -5,8 +5,8 @@
 // through the app Worker's door (apps/web/worker/mergeChecks.ts). The job `prove` of
 // .github/workflows/linear-sync.yml takes the checks whose time came, Claude proves each in a machine of its
 // own (scripts/agent-sandbox.mjs: the tests, the local stack, production reads), and this script sends what
-// Claude found back: to the dashboard's card through the door, and to the Linear issue. Only a proven fix
-// moves an issue in Linear.
+// Claude found back: to the dashboard's card through the door, and to the issue. Only a proven fix
+// moves an issue.
 //
 //   due                                        how many checks wait now: due=<n> and shards=<JSON list> to GITHUB_OUTPUT
 //   recheck <dir> (--all | --items LAN-1,research:x)
@@ -15,7 +15,7 @@
 //   take <dir> [--max <n>]                     takes the checks whose time came, with each item's words, the merge
 //                                              and what it changed, into <dir>/checks.json; n=<checks> to GITHUB_OUTPUT
 //   apply <dir> --from-copy <dir2> [--dry-run] Claude's <dir>/proofs.json, checked against the copy of checks.json made
-//                                              before Claude, to Linear and to the door
+//                                              before Claude, to the issues and to the door
 //
 // Claude writes <dir>/proofs.json:
 //   { "proofs": [{ "id": 12, "finding": "fixed" | "gone" | "still" | "wait" | "not", "by": "records" | "test" | "repro" | "code",
@@ -27,8 +27,9 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPlan } from './claude-plan.mjs';
-import { linearGql, TEAM_KEY } from './linear-client.mjs';
-import { dryApi, linearApi, move } from './linear-sync.mjs';
+import { issuesDoor } from './issues-door.mjs';
+import { TEAM_KEY } from './linear-client.mjs';
+import { dryApi, issuesApi, move } from './linear-sync.mjs';
 import { door, runUrl } from './merge-checks-door.mjs';
 import { FILES_MAX, mergesOf, openForCheck, otherItems, targetFor } from './merge-issues.mjs';
 
@@ -81,7 +82,7 @@ export function claudeStarted(messages) {
   return messages.some((m) => m?.type === 'assistant' && Array.isArray(m.message?.content) && m.message.content.some((c) => c?.type === 'tool_use'));
 }
 
-/** Claude's words, as the card and Linear show them: one paragraph, no address, no link; null when too short. */
+/** Claude's words, as the card and the issue show them: one paragraph, no address, no link; null when too short. */
 export function cleanWords(v, max) {
   if (typeof v !== 'string') return null;
   const t = v.replace(URL_RE, '').replace(EMAIL, '').replace(/\s+/g, ' ').trim();
@@ -138,8 +139,8 @@ const utc = (iso) => `${String(iso).slice(0, 16).replace('T', ' ')} UTC`;
 const prLink = (pr, repo) => `[PR ${pr}](https://github.com/${repo}/pull/${pr})`;
 
 /**
- * What the Linear issue hears, or null for nothing: a proven fix, the first wait, the last try, and the answer to a
- * recheck. A merge that does not fix it ("not", or "still" with a pull request) stays off Linear: the card shows it.
+ * What the issue hears, or null for nothing: a proven fix, the first wait, the last try, and the answer to a
+ * recheck. A merge that does not fix it ("not", or "still" with a pull request)  stays off the issue: the card shows it.
  */
 export function linearCommentFor(check, p, repo) {
   const pr = p.foundPr ?? check.pr;
@@ -167,7 +168,7 @@ export function fixedTarget(p, merge, now = Date.now()) {
   return shipped ? { state: 'Live', line: 'Live · Claude proved the fix after it shipped' } : targetFor(merge.files ?? [], merge.sha, false);
 }
 
-/** Each proof to its Linear issue. Returns the lines for the log: ids, numbers and findings only. */
+/** Each proof to its issue. Returns the lines for the log: ids, numbers and findings only. */
 export async function toLinear(api, proofs, checks, { repo, now = Date.now() }) {
   const byId = new Map(checks.map((c) => [c.id, c]));
   const out = [];
@@ -225,18 +226,19 @@ function output(values) {
 
 const cut = (s, n) => String(s ?? '').slice(0, n);
 
-/** A Linear issue's words for Claude: title, description, state, labels and the newest comments, cut. */
-async function issueWords(gql, id) {
-  const data = await gql(`query($id: String!) { issue(id: $id) { identifier title description createdAt url state { name type } labels { nodes { name } }
-    comments(first: 30, orderBy: createdAt) { nodes { body createdAt } } attachments { nodes { url } } } }`, { id }).catch(() => null);
-  const i = data?.issue;
+/** An issue's words for Claude: title, description, state, labels and the newest comments, cut. */
+export async function issueWords(door, id) {
+  const i = await door.get(id).catch(() => null);
   if (!i) return null;
   return {
-    title: cut(i.title, 300), description: cut(i.description, 4000), createdAt: i.createdAt, state: i.state?.name ?? '', closed: ['completed', 'canceled'].includes(i.state?.type),
-    labels: (i.labels?.nodes ?? []).map((l) => l.name), comments: (i.comments?.nodes ?? []).slice(-30).map((c) => ({ at: c.createdAt, body: cut(c.body, 800) })),
-    prs: [...new Set((i.attachments?.nodes ?? []).map((a) => Number(/github\.com\/[^/]+\/[^/]+\/pull\/(\d+)/.exec(a.url ?? '')?.[1])).filter((n) => n > 0))]
+    title: cut(i.title, 300), description: cut(i.description, 4000), createdAt: i.createdAt, state: i.state ?? '', closed: ['completed', 'canceled', 'duplicate'].includes(i.stateType),
+    labels: i.labels ?? [], comments: (i.comments ?? []).slice(-30).map((c) => ({ at: c.at, body: cut(c.body, 800) })),
+    prs: [...new Set((i.links ?? []).map((a) => Number(/github\.com\/[^/]+\/[^/]+\/pull\/(\d+)/.exec(a.url ?? '')?.[1])).filter((n) => n > 0))]
   };
 }
+
+/** The issues, through the door for the jobs (scripts/issues-door.mjs): the job needs `id-token: write`. */
+const checksDoor = () => issuesDoor({ workflow: 'linear-sync.yml', as: 'Merge checks' });
 
 // ---- prove once, before the merge (docs/decisions/2026-12-17-prove-once-before-the-merge.md) -----------------
 
@@ -282,13 +284,12 @@ async function take(dir, opt) {
   const max = Math.min(Math.max(Number(opt.max) || PER_JOB, 1), 20);
   const taken = await door('POST', `?take=${max}`);
   const checks = Array.isArray(taken) ? taken : [];
-  const key = process.env.LINEAR_API_KEY;
-  const gql = key ? linearGql(key) : null;
+  const issues = checksDoor();
   let others = null;
   for (const c of checks) {
     c.merge = c.pr ? mergeOf(c.pr) : null;
     if (ISSUE.test(c.item)) {
-      const words = gql ? await issueWords(gql, c.item) : null;
+      const words = await issueWords(issues, c.item);
       c.words = words;
       c.closed = !!words?.closed;
       if (!c.closed && !c.pr) {
@@ -357,10 +358,8 @@ async function apply(dir, opt) {
     if (p?.foundPr) c.found = mergedCache.get(p.foundPr) ?? mergeOf(p.foundPr);
   }
   const repo = process.env.GITHUB_REPOSITORY ?? 'genesis-ai-dev/langquest-next';
-  const key = process.env.LINEAR_API_KEY;
-  const api = opt['dry-run'] ? dryApi() : key ? linearApi(key) : null;
-  if (!api) console.log('::warning::No LINEAR_API_KEY: Linear does not hear what the proofs found.');
-  else for (const line of await toLinear(api, proofs, open, { repo })) console.log(line);
+  const api = opt['dry-run'] ? dryApi() : issuesApi(checksDoor());
+  for (const line of await toLinear(api, proofs, open, { repo })) console.log(line);
   const done = [
     ...proofs.map((p) => ({ id: p.id, finding: p.finding, proof: p.proof, missing: p.missing, foundPr: p.foundPr, checkAt: p.checkAt })),
     ...taken.filter((c) => c.closed).map((c) => ({ id: c.id, finding: 'closed', proof: null, missing: null, foundPr: null, checkAt: null }))
@@ -377,9 +376,7 @@ async function apply(dir, opt) {
 async function recheck(dir, opt) {
   const named = typeof opt.items === 'string' ? opt.items.split(',').map((s) => s.trim()).filter(Boolean) : [];
   if (!opt.all && !named.length) throw new Error('recheck: --all, or --items LAN-1,research:<tag>');
-  const key = process.env.LINEAR_API_KEY;
-  if (!key) throw new Error('::error::Add the LINEAR_API_KEY secret: the open issues are in Linear.');
-  const issues = openForCheck(await linearApi(key).openIssues()).map((i) => i.issue);
+  const issues = openForCheck(await issuesApi(checksDoor()).openIssues()).map((i) => i.issue);
   const others = otherItems(await door('GET', '?items=1')).map((i) => i.item);
   const open = new Set([...issues, ...others]);
   const items = opt.all ? [...open] : named.map((i) => (ISSUE.test(i.toUpperCase()) ? i.toUpperCase() : i)).filter((i) => open.has(i));
@@ -392,7 +389,7 @@ async function recheck(dir, opt) {
   }
   let kept = 0;
   for (let i = 0; i < checks.length; i += 400) kept += (await door('POST', '', { runUrl: runUrl(), checks: checks.slice(i, i + 400) })).kept;
-  console.log(`${items.length} open items (${issues.length} Linear issues, ${others.length} other items); ${kept} new checks wait`);
+  console.log(`${items.length} open items (${issues.length} issues, ${others.length} other items); ${kept} new checks wait`);
 }
 
 async function main() {

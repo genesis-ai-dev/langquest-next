@@ -19,7 +19,9 @@ import type { GithubRun, OidcRule } from './githubOidc';
  *   Each write may name who did it (`as`), or it is the workflow's.
  *
  * Only a run of one of ISSUE_WORKFLOWS from main gets in, with the OpenID Connect token GitHub gives the job
- * (githubOidc.ts), as at the other doors of GitHub Actions. GitHub holds no key to production.
+ * (githubOidc.ts), as at the other doors of GitHub Actions. GitHub holds no key to production. The store deploys on
+ * EAS, which have no GitHub token, report with the deploy key instead (`Authorization: Deploy <ISSUES_DEPLOY_KEY>`),
+ * and may only read issues, comment and change one (`node scripts/linear-sync.mjs` with its EAS command).
  */
 export const ISSUES_PATH = '/api/issues';
 export const ISSUES_AUDIENCE = 'https://next.langquest.org/api/issues';
@@ -41,6 +43,8 @@ const MAX_BYTES = 8.5 * 1024 * 1024;
 
 export interface IssuesDeps {
   verify(token: string, rule: OidcRule): Promise<GithubRun | null>;
+  /** The key EAS's store deploys report with (ISSUES_DEPLOY_KEY), or undefined where there is none. */
+  deployKey?: string | undefined;
   rpc(name: string, args: Record<string, unknown>): Promise<unknown>;
 }
 
@@ -103,11 +107,24 @@ export function opCall(body: unknown, by: string): { name: string; args: Record<
   }
 }
 
+/** The ops the store deploys may call with the deploy key. */
+const DEPLOY_OPS = ['get', 'list', 'comment', 'update'];
+/** Whether two keys are the same, in a time that does not say how much of them is. */
+function sameKey(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i % (x.length || 1)] ?? 0) ^ (y[i % (y.length || 1)] ?? 0);
+  return diff === 0 && x.length > 0;
+}
+
 export async function handleIssues(request: Request, deps: IssuesDeps): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'Only POST is supported.' });
-  const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
-  const file = token ? claimedWorkflow(token) : null;
-  const run = token && file && ISSUE_WORKFLOWS[file] ? await deps.verify(token, ruleFor(file)).catch(() => null) : null;
+  const auth = request.headers.get('authorization') ?? '';
+  const sentKey = /^Deploy (.+)$/.exec(auth)?.[1];
+  const deploy = Boolean(sentKey && deps.deployKey && deps.deployKey.length >= 32 && sameKey(sentKey, deps.deployKey));
+  const token = /^Bearer (.+)$/.exec(auth)?.[1];
+  const file = deploy ? 'store deploys' : token ? claimedWorkflow(token) : null;
+  const run = deploy || (token && file && ISSUE_WORKFLOWS[file] ? await deps.verify(token, ruleFor(file)).catch(() => null) : null);
   if (!run || !file) return json(401, { error: `Only ${Object.keys(ISSUE_WORKFLOWS).join(', ')} run from main get in, with a GitHub OIDC token for ${ISSUES_AUDIENCE}.` });
   const length = Number(request.headers.get('content-length') ?? NaN);
   const tooBig = () => json(413, { error: `A call is at most ${Math.round(MAX_BYTES / 1024 / 1024)} MB.` });
@@ -120,7 +137,8 @@ export async function handleIssues(request: Request, deps: IssuesDeps): Promise<
   } catch {
     return json(400, { error: 'not JSON' });
   }
-  const call = opCall(body, ISSUE_WORKFLOWS[file]!);
+  if (deploy && !DEPLOY_OPS.includes(String((body as { op?: unknown } | null)?.op))) return json(403, { error: `The deploy key may only ${DEPLOY_OPS.join(', ')}.` });
+  const call = opCall(body, deploy ? 'Deploys' : ISSUE_WORKFLOWS[file]!);
   if ('refuse' in call) return json(400, { error: call.refuse });
   try {
     return json(200, { result: (await deps.rpc(call.name, call.args)) ?? null });
@@ -134,6 +152,7 @@ export async function handleIssues(request: Request, deps: IssuesDeps): Promise<
 export function issuesDeps(env: Env, verify: IssuesDeps['verify']): IssuesDeps {
   return {
     verify,
+    deployKey: env.ISSUES_DEPLOY_KEY,
     rpc: async (name, args) => {
       const { data, error } = await serviceClient(env).rpc(name, args);
       if (error) {

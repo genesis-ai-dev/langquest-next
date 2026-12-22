@@ -5,12 +5,12 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import {
   API, AUDIENCE, branchComment, checkDecisions, checkFix, checkResults, EVIDENCE_PHONES, evidencePlan, factsOf, fetchEvidence, FIX_LIMITS, FIX_MAX,
-  fixBody, fixBranch, fixComment, fixRefusal, grewComment, issueDescription, keysIn, leaks, linearKept, LIMITS, linearClient, lookedOf, mergesOf,
+  fixBody, fixBranch, fixComment, fixRefusal, grewComment, issueDescription, keysIn, leaks, linearKept, LIMITS, lookedOf, mergesOf,
   linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, notesToTake, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, statesToSend, updateComment, when, withEvidence,
   repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
   backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs,
   buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
-  lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims, groupFor
+  lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims, groupFor, watchIssues
 } from './user-issues.mjs';
 import { againComment, leftOutSaid, linkedPulls, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
 import { fixTryOf } from './agent-team.mjs';
@@ -67,18 +67,12 @@ describe('user-issues.mjs', () => {
     expect(claude).not.toMatch(/show_full_output|display_report/);
     // Scheduled runs start as the merge queue, which the action refuses otherwise.
     expect(claude).toContain('allowed_bots: github-merge-queue');
-    // Before Claude, from the checkout; after Claude, from the copy made before it.
-    expect(steps.filter((s) => s.includes('LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}')).map((s) => /run: (.+)/.exec(s)?.[1])).toEqual([
-      'node scripts/user-issues.mjs fetch .user-issues', 'node "$RUNNER_TEMP/watch/user-issues.mjs" file .user-issues',
-      'node scripts/user-issues.mjs fix-context .user-issues "$ISSUE"',
-      // The fix job's Linear read holds it as root; the manager asks it for queries only (scripts/agent-linear.mjs).
-      'sudo --preserve-env=LINEAR_API_KEY,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-linear.mjs" start',
-      'node scripts/user-issues.mjs fix-open .user-issues "$ISSUE"',
-      // The open step again on an earlier run's saved proof, with no Claude (card-again, 2026-12-17).
-      'node scripts/user-issues.mjs fix-open .user-issues "$ISSUE"',
-      // The twins team's Linear read, the same, as root (Caleb Koster, 2026-12-15).
-      'sudo --preserve-env=LINEAR_API_KEY,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-linear.mjs" start',
-      'node "$RUNNER_TEMP/watch/agent-research.mjs" report .research'
+    // The issues left Linear (docs/issues-plan.md): no step holds its key, and only the issues reads, as root, keep the
+    // job's OIDC token request, which the manager's and the twins team's users never see (scripts/agent-linear.mjs).
+    expect(yml).not.toContain('LINEAR_API_KEY');
+    expect(steps.filter((s) => s.includes('ACTIONS_ID_TOKEN_REQUEST_TOKEN')).map((s) => /run: (.+)/.exec(s)?.[1])).toEqual([
+      'sudo --preserve-env=ACTIONS_ID_TOKEN_REQUEST_URL,ACTIONS_ID_TOKEN_REQUEST_TOKEN,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-linear.mjs" start',
+      'sudo --preserve-env=ACTIONS_ID_TOKEN_REQUEST_URL,ACTIONS_ID_TOKEN_REQUEST_TOKEN,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-linear.mjs" start'
     ]);
   });
 
@@ -118,8 +112,8 @@ describe('user-issues.mjs', () => {
     expect(at("The manager's programs and proxy, stopped")).toBeLessThan(at('The change, as a patch'));
     expect(fix[at("The manager's programs and proxy, stopped")]).toContain('find /srv/agent/repo/.user-issues -type l -delete');
     expect(claude).not.toMatch(/LINEAR_API_KEY|show_full_output|display_report/);
-    // The key reads the issue before Claude; the patch is taken with the scripts and repository copied before it.
-    expect(fix.findIndex((s) => s.includes('LINEAR_API_KEY'))).toBeLessThan(fix.indexOf(claude));
+    // The issue is read before Claude; the patch is taken with the scripts and repository copied before it.
+    expect(fix.findIndex((s) => s.includes('fix-context .user-issues'))).toBeLessThan(fix.indexOf(claude));
     expect(fix.findIndex((s) => s.includes('cp -a .git "$RUNNER_TEMP/base.git"'))).toBeLessThan(fix.indexOf(claude));
     expect(jobs['fix']).toContain('GIT_DIR: ${{ runner.temp }}/base.git');
     // What was sent is kept outside the checkout before Claude, and the patch step keeps it out of the change.
@@ -169,9 +163,9 @@ describe('user-issues.mjs', () => {
     // and both stop before the topic teams with the web start (Caleb Koster, 2026-12-15).
     expect(lead).toContain('PROD_READ_RELAY: http://127.0.0.1:47615');
     expect(read('scripts/research-twins.mjs')).toContain("export const TWINS_TOOLS = ['Read', 'Glob', 'Grep', 'Write', ...READ_TOOLS];");
-    const reads = research.find((s) => s.startsWith('name: Production and Linear reads for the twins team'))!;
+    const reads = research.find((s) => s.startsWith('name: Production and issues reads for the twins team'))!;
     expect(reads).toContain('prod-read-relay.mjs" start');
-    const linear = research.find((s) => s.startsWith('name: The Linear read for the twins team'))!;
+    const linear = research.find((s) => s.startsWith('name: The issues read for the twins team'))!;
     expect(linear).toContain('agent-linear.mjs" start');
     expect(research.indexOf(reads)).toBeLessThan(research.indexOf(lead));
     expect(research.indexOf(linear)).toBeLessThan(research.indexOf(lead));
@@ -528,61 +522,50 @@ describe('closed in Linear, and the pull requests on main', () => {
   });
 });
 
-describe('Linear', () => {
-  function fake(answers: Record<string, unknown>) {
-    const calls: { query: string; variables: Record<string, unknown> }[] = [];
-    const fetcher = async (_url: string, init: { body: string; headers: Record<string, string> }) => {
-      const body = JSON.parse(init.body) as { query: string; variables: Record<string, unknown> };
-      calls.push(body);
-      expect(init.headers.authorization).toBe('lin_key');
-      const hit = Object.entries(answers).find(([part]) => body.query.includes(part));
-      return Response.json(hit ? hit[1] : { errors: [{ message: 'Entity not found', extensions: { code: 'INVALID_INPUT' } }] });
-    };
-    return { api: linearClient('lin_key', fetcher as unknown as typeof fetch), calls };
+describe('the issues, through the door for the jobs (scripts/issues-door.mjs)', () => {
+  /** A fake door: answers by op, and keeps each call. */
+  function fake(answers: Partial<Record<'get' | 'list' | 'update' | 'comment' | 'relate' | 'link' | 'create', (...a: unknown[]) => unknown>> = {}) {
+    const calls: [string, ...unknown[]][] = [];
+    const op = (name: keyof typeof answers, fallback: unknown) => async (...a: unknown[]) => { calls.push([name, ...a]); return answers[name] ? answers[name]!(...a) : fallback; };
+    const door = { get: op('get', null), list: op('list', []), update: op('update', null), comment: op('comment', null), relate: op('relate', null), link: op('link', null), create: op('create', null) };
+    return { api: watchIssues(door as never), calls };
   }
 
-  it('finds the team and its User issue label, and makes the label when it is missing', async () => {
-    const found = fake({ 'teams(': { data: { teams: { nodes: [{ id: 'team' }] }, issueLabels: { nodes: [{ id: 'other', team: { key: 'ENG' } }, { id: 'label', team: { key: 'LAN' } }] } } } });
-    expect(await found.api.team()).toEqual({ teamId: 'team', labelId: 'label' });
-    const made = fake({
-      'teams(': { data: { teams: { nodes: [{ id: 'team' }] }, issueLabels: { nodes: [] } } },
-      issueLabelCreate: { data: { issueLabelCreate: { issueLabel: { id: 'new' } } } }
-    });
-    expect(await made.api.team()).toEqual({ teamId: 'team', labelId: 'new' });
-    expect(made.calls[1]?.variables).toMatchObject({ input: { teamId: 'team', name: 'User issue' } });
+  it('lists open and recent issues with the kinds each names, and links each to its page on the dashboard', async () => {
+    const { api, calls } = fake({ list: () => [{ issue: 'LAN-1', title: 't', createdAt: 'c', state: 'Todo', stateType: 'unstarted', labels: ['User issue'], description: 'x\n- `job:projection:failing`' }] });
+    const issues = await api.issues('2026-08-05T00:00:00Z');
+    expect(calls[0]).toEqual(['list', { openOrSince: '2026-08-05T00:00:00Z', full: true, limit: 300 }]);
+    expect(issues.map((i) => [i.identifier, i.keys, i.labels, i.url])).toEqual([['LAN-1', ['job:projection:failing'], ['User issue'], 'https://app.langquest.org/ops-dashboard#g/issues/LAN-1']]);
   });
 
-  it('lists open and recent issues page by page, with the kinds each names', async () => {
-    let page = 0;
-    const node = (n: number) => ({ identifier: `LAN-${n}`, title: 't', url: 'u', description: `x\n- \`job:projection:failing\``, createdAt: 'c', state: { name: 'Todo', type: 'unstarted' }, labels: { nodes: [{ name: 'User issue' }] } });
-    const fetcher = async (_u: string, init: { body: string }) => {
-      const { variables } = JSON.parse(init.body) as { variables: { after: string | null } };
-      page += 1;
-      expect(variables.after).toBe(page === 1 ? null : 'c1');
-      return Response.json({ data: { issues: { nodes: [node(page)], pageInfo: { hasNextPage: page === 1, endCursor: `c${page}` } } } });
-    };
-    const issues = await linearClient('lin_key', fetcher as unknown as typeof fetch).issues('2026-08-05T00:00:00Z');
-    expect(issues.map((i) => [i.identifier, i.keys, i.labels])).toEqual([['LAN-1', ['job:projection:failing'], ['User issue']], ['LAN-2', ['job:projection:failing'], ['User issue']]]);
-  });
-
-  it("reads the watch's issues by number, and reopens one in the team's first not-started state", async () => {
+  it("reads the watch's issues by number with their links, and reopens one as Todo", async () => {
     const { api, calls } = fake({
-      'number: { in': { data: { issues: { nodes: [{ identifier: 'LAN-220', title: 't', state: { name: 'Live', type: 'completed' }, completedAt: 'c', canceledAt: null, attachments: { nodes: [{ url: 'p' }] } }] } } },
-      workflowStates: { data: { workflowStates: { nodes: [{ id: 'later', position: 2 }, { id: 'todo', position: 1 }] } } },
-      issueUpdate: { data: { issueUpdate: { success: true } } }
+      list: () => [{ issue: 'LAN-220', title: 't', priority: 2, state: 'Live', stateType: 'completed', closedAt: 'c', links: ['p'] }],
+      update: () => ({ issue: 'LAN-220' })
     });
-    expect(await api.states(['LAN-220', 'LAN-221'])).toEqual([{ identifier: 'LAN-220', title: 't', state: { name: 'Live', type: 'completed' }, completedAt: 'c', canceledAt: null, attachments: [{ url: 'p' }] }]);
-    expect(calls[0]?.variables).toEqual({ key: 'LAN', numbers: [220, 221] });
+    expect(await api.states(['LAN-220', 'LAN-221', 'not-an-issue'])).toEqual([{ identifier: 'LAN-220', title: 't', priority: 2, state: { name: 'Live', type: 'completed' }, completedAt: 'c', canceledAt: null, attachments: [{ url: 'p' }] }]);
+    expect(calls[0]).toEqual(['list', { issues: ['LAN-220', 'LAN-221'], links: true, limit: 2 }]);
     expect(await api.states([])).toEqual([]);
-    await api.reopen('issue-id');
-    expect(calls.at(-1)?.variables).toEqual({ id: 'issue-id', input: { stateId: 'todo' } });
+    expect(await api.reopen('LAN-220')).toBe('Todo');
+    expect(calls.at(-1)).toEqual(['update', 'LAN-220', { state: 'Todo' }]);
   });
 
-  it('answers null for an issue Linear does not have, and says a refusal by its code alone', async () => {
-    const { api } = fake({});
+  it('moves an issue to the state of that name, or to the first state of the kind a word means', async () => {
+    const { api, calls } = fake({ update: () => ({ issue: 'LAN-5' }) });
+    expect(await api.setState('LAN-5', "won't fix")).toBe('Canceled');
+    expect(await api.setState('LAN-5', 'done')).toBe('Live');
+    expect(calls.map((c) => c[2])).toEqual([{ state: 'Canceled' }, { state: 'Live' }]);
+    await expect(api.setState('LAN-5', 'Deploying')).resolves.toBe('Deploying');
+    await expect(api.setState('LAN-5', 'nonsense')).rejects.toThrow('no state named nonsense');
+  });
+
+  it('answers null for an issue there is not, and fails a change or comment on one', async () => {
+    const { api } = fake();
     expect(await api.issue('LAN-404')).toBeNull();
-    const refused = linearClient('lin_key', (async () => Response.json({ errors: [{ message: 'Authentication required', extensions: { code: 'AUTHENTICATION_ERROR' } }] }, { status: 401 })) as unknown as typeof fetch);
-    await expect(refused.issue('LAN-1')).rejects.toThrow('Linear AUTHENTICATION_ERROR: Authentication required');
+    expect(await api.full('LAN-404')).toBeNull();
+    await expect(api.comment('LAN-404', 'x')).rejects.toThrow('no issue LAN-404');
+    await expect(api.update('LAN-404', { priority: 1 })).rejects.toThrow('no issue LAN-404');
+    await expect(api.duplicate('LAN-5', 'LAN-404')).rejects.toThrow('no issue LAN-404');
   });
 });
 
@@ -1183,7 +1166,7 @@ describe('a pull request of the team that did not get into main', () => {
   });
 });
 
-describe('Claude changes an issue in Linear from an admin\'s instruction (docs/decisions/2026-11-24-a-message-to-claude-starts-its-run-at-once.md)', () => {
+describe('Claude changes an issue from an admin\'s instruction (docs/decisions/2026-11-24-a-message-to-claude-starts-its-run-at-once.md)', () => {
   it('keeps only the kinds of change it may make, never a deploy\'s status, at most five', () => {
     expect(linearChanges([{ status: 'Canceled' }, { priority: 2 }, { title: 'Sync stops a@b.org' }, { comment: 'Closed: a new organization works.' }, { duplicateOf: 'LAN-12' }])).toEqual([
       { status: 'Canceled' }, { priority: 2 }, { title: 'Sync stops [address]' }, { comment: 'Closed: a new organization works.' }, { duplicateOf: 'LAN-12' }
@@ -1204,7 +1187,7 @@ describe('Claude changes an issue in Linear from an admin\'s instruction (docs/d
       duplicate: async () => { throw new Error('Linear: no issue LAN-12'); }
     };
     const answer = await linearAsked(api, issue, [{ status: 'Canceled' }, { priority: 4 }, { comment: 'Why.' }, { duplicateOf: 'LAN-12' }], 'The user can make a new organization.');
-    expect(answer).toBe('I set LAN-256 to Canceled in Linear. I set the priority of LAN-256 to Low in Linear. I added a comment to LAN-256 in Linear. I could not mark LAN-256 a duplicate of LAN-12 in Linear. Do it there yourself.\n\nThe user can make a new organization.');
+    expect(answer).toBe('I set LAN-256 to Canceled. I set the priority of LAN-256 to Low. I added a comment to LAN-256. I could not mark LAN-256 a duplicate of LAN-12. Do it yourself on the Issues page of the ops dashboard.\n\nThe user can make a new organization.');
     expect(done).toEqual(['uuid-1 status Canceled', 'uuid-1 {"priority":4}', 'uuid-1 comment Why.']);
     expect(await linearAsked(api, issue, [], 'Only words.')).toBe('Only words.');
   });
@@ -1213,11 +1196,14 @@ describe('Claude changes an issue in Linear from an admin\'s instruction (docs/d
     const issue = { id: 'uuid-1', identifier: 'LAN-327' };
     const live = { setState: async () => 'Live', update: async () => {}, comment: async () => {}, duplicate: async () => {} };
     const words = 'I closed the issue as Done in Linear, and I changed no code.\n\nThe draft fix stays open. A developer can merge it.';
-    expect(await linearAsked(live, issue, [{ status: 'Done' }], words)).toBe('I set LAN-327 to Live in Linear.\n\nThe draft fix stays open. A developer can merge it.');
+    expect(await linearAsked(live, issue, [{ status: 'Done' }], words)).toBe('I set LAN-327 to Live.\n\nThe draft fix stays open. A developer can merge it.');
     const refused = { ...live, setState: async () => { throw new Error('Linear: no status named Done in LAN'); } };
     expect(await linearAsked(refused, issue, [{ status: 'Done' }], words))
-      .toBe('I could not set LAN-327 to Done in Linear. Do it there yourself.\n\nThe draft fix stays open. A developer can merge it.');
+      .toBe('I could not set LAN-327 to Done. Do it yourself on the Issues page of the ops dashboard.\n\nThe draft fix stays open. A developer can merge it.');
     expect(withoutLinearClaims('The errors stopped. I set it to Canceled in Linear. Linear has the logs.')).toBe('The errors stopped. Linear has the logs.');
+    // Without the word Linear too: the issues live on the dashboard now.
+    expect(withoutLinearClaims('The errors stopped. I set LAN-256 to Canceled. I closed the issue. I changed the issue\'s priority to High. I added a test.'))
+      .toBe('The errors stopped. I added a test.');
   });
 
   it('finds the team\'s status for a word it has no status of: Done is Live, Won\'t fix is Canceled, never Outage', () => {

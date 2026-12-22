@@ -29,7 +29,8 @@ import { TEAM_KEY } from './linear-client.mjs';
 import { runUrl } from './tutorial-review.mjs';
 import { modeHere } from './agent-team.mjs';
 import { call } from './user-issues-evidence.mjs';
-import { linearClient } from './user-issues-linear.mjs';
+import { issuesDoor } from './issues-door.mjs';
+import { watchIssues } from './user-issues-linear.mjs';
 import { redact, stepsOf } from './user-issues-text.mjs';
 import { beatsFor, beatsMarkdown, BEATS, checkTeamReport, contextMarkdown, counts, factsMarkdown, gatherFacts, PRIORITY, reportFromScouts, sessionOf, teamItemDescription, TWINS } from './research-team.mjs';
 
@@ -217,10 +218,8 @@ async function report(dir) {
   }
 
   const run = runUrl(process.env);
-  const key = process.env.LINEAR_API_KEY;
   const toFile = [...(twins?.items ?? []), ...(team?.items ?? [])].filter((i) => i.decision === 'recommend' && !i.issue);
-  if (toFile.length && !key) throw new Error('No LINEAR_API_KEY: the research cannot file what it recommends.');
-  const api = toFile.length ? linearClient(key) : null;
+  const api = toFile.length ? watchIssues(issuesDoor({ workflow: 'user-issues.yml', as: 'Claude (research)' })) : null;
   const linearTeam = api ? await api.team() : null;
   const urls = new Map();
   let failed = 0;
@@ -254,11 +253,11 @@ async function report(dir) {
     const done = await call('POST', { sha: git(['rev-parse', 'HEAD']), runUrl: run, looked: [], grew: [], states: [], research, ...(reportOut ? { report: reportOut } : {}) });
     console.log(`told the Worker: ${done.research ?? 0} items${reportOut ? ', and the day\'s report' : ''}`);
   }
-  // Only counts reach this public log: the words go to the Worker and to Linear.
+  // Only counts reach this public log: the words go to the Worker and to the issues.
   const all = [...(twins?.items ?? []), ...(team?.items ?? [])];
   const c = counts(all);
   console.log(`research: ${c.recommended} recommended for the fix team (${c.toAsk} need a choice), ${c.watching} to watch, ${c.rejected} rejected`);
-  if (failed) throw new Error(`${failed} Linear calls failed; those items are filed by the next run`);
+  if (failed) throw new Error(`${failed} issue calls failed; those items are filed by the next run`);
 }
 
 const COMMANDS = { facts, report };

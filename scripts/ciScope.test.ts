@@ -128,7 +128,7 @@ describe('the jobs that changed files need', () => {
   it.skipIf(releaseBranch(process.env, branch))('what the Worker imports from server/ also runs the browser jobs, which serve that Worker', () => {
     const imported = workerServerFiles() as string[];
     // apps/web/worker/jobs.ts imports server/jobRuns; cardQuestions.ts imports server/cardQuestions, which imports more.
-    expect(imported).toEqual(expect.arrayContaining(['server/jobRuns.ts', 'server/cardQuestions.ts', 'server/linear.ts']));
+    expect(imported).toEqual(expect.arrayContaining(['server/jobRuns.ts', 'server/cardQuestions.ts', 'server/issues.ts']));
     expect(imported).not.toContain('server/v2.ts');
     expect(imported.every((f) => f.startsWith('server/'))).toBe(true);
     expect(needs('server/jobRuns.ts')).toEqual(SHARED);

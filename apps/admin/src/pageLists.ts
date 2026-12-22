@@ -34,7 +34,7 @@ function listRows(part, d) {
       s: s.broke ? 'fail' : s.failed ? 'part' : 'ok', name: s.suite, at: r.run ? r.run.at : null,
       fields: fieldsOf([['Night', r.run ? r.run.at : null], ['Run', r.run ? '#' + r.run.number + ' on ' + r.run.sha : null],
         ['Tests', s.ran === null || s.ran === undefined ? null : s.passed + ' of ' + s.ran + ' passed'], ['Broke', s.broke], ['Detail', s.detail || null],
-        ['Linear', (s.issues || []).map((i) => i.id).join(', ')]]),
+        ['Issues', (s.issues || []).map((i) => i.id).join(', ')]]),
       link: ((s.issues || []).find((i) => i.url) || {}).url || (r.run ? r.run.url : null)
     })).sort(byState) })).filter((r) => r.items.length);
   }
@@ -65,7 +65,7 @@ function listRows(part, d) {
     const items = (d.issues || []).map((r) => {
       const what = r.title || (r.keys || [])[0] || '';
       return { s: r.verdict === 'fixed' ? 'off' : r.closedAt ? 'ok' : 'part', name: (r.issue ? r.issue + ': ' : '') + what, at: r.firstAt,
-        fields: fieldsOf([['Issue', r.issue], ['In Linear', r.issue ? r.state || (r.closedAt ? 'closed' : 'open') : null], ['People', r.people], ['Found', r.firstAt],
+        fields: fieldsOf([['Issue', r.issue], ['State', r.issue ? r.state || (r.closedAt ? 'closed' : 'open') : null], ['People', r.people], ['Found', r.firstAt],
           ['Closed', r.closedAt], ['Fixed by', r.fixedBy ? 'PR ' + r.fixedBy : null], ['Keys', (r.keys || []).slice(0, 5).join(', ')]]),
         link: r.issueUrl || (r.fixedBy ? PR_URL + r.fixedBy : null) };
     }).sort(byState);
@@ -100,7 +100,7 @@ function listRows(part, d) {
     return [
       { label: 'Suggestions', items: (d.suggestions || []).map((x) => ({ s: fixState(x), name: x.title, at: x.madeAt,
         fields: fieldsOf([['Kind', x.kind], ['Video', x.tutorial], ['Made', x.madeAt], ['Decision', x.decision ? x.decision + (x.clear ? ', a clear fix Claude accepted' : '') : 'waits for you'],
-          ['Why', x.reason], ['Fix', x.fix ? x.fix.state + (x.fix.pr ? ', PR ' + x.fix.pr : '') : null], ['Note', x.fix ? x.fix.note : null], ['Linear', x.issue]]),
+          ['Why', x.reason], ['Fix', x.fix ? x.fix.state + (x.fix.pr ? ', PR ' + x.fix.pr : '') : null], ['Note', x.fix ? x.fix.note : null], ['Issue', x.issue]]),
         link: x.fix && x.fix.pr ? PR_URL + x.fix.pr : x.issueUrl || null })).sort(byState) },
       { label: 'What came in', items: (d.inputs || []).map((i) => ({ s: i.lookedAt ? 'off' : 'none', name: kindOf(i.kind) + (i.tutorial ? ' · ' + i.tutorial : ''), at: i.at,
         fields: fieldsOf([['Kind', kindOf(i.kind)], ['Video', i.tutorial], ['Language', i.language], ['Came in', i.at], ['Says', String(i.english || i.text || '').slice(0, 280)],
@@ -191,7 +191,7 @@ export const LISTS_SCRIPT = String.raw`
 const LIST_SAID = {
   nightly: { one: 'suite', many: 'suites', fail: 'Broke', part: 'Tests failed', ok: 'Passed' },
   v2: { one: 'project', many: 'projects', fail: 'Failed', part: 'Stopped part way', run: 'Running', ok: 'Done' },
-  userissues: { one: 'issue', many: 'issues', part: 'Open in Linear', ok: 'Closed', off: 'Already fixed when seen' },
+  userissues: { one: 'issue', many: 'issues', part: 'Open', ok: 'Closed', off: 'Already fixed when seen' },
   feedback: { one: 'item', many: 'items', part: 'Not seen', run: 'Seen', ok: 'Done' },
   tutorials: { one: 'channel', many: 'channels', fail: 'Failed on YouTube', part: 'Videos or comments wait', ok: 'Connected', none: 'Not connected' },
   videofeedback: { one: 'thing that came in', many: 'things that came in', fail: 'Claude could not', part: 'Waits for you', run: 'Claude works on it', ok: 'Accepted', off: 'No change', none: 'Not looked at yet' },
