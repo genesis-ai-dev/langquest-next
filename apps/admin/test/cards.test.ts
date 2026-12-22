@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
-import { CARD_LOGIC } from '../src/pageCards';
+import { failureOf } from '../../../scripts/contact-emails.mjs';
+import { KINDS } from '../src/alertKinds';
+import { CARD_LOGIC, CARD_SCRIPT } from '../src/pageCards';
+import { FACE_LOGIC } from '../src/pageFace';
+import { START_LOGIC } from '../src/pageStart';
+import { contactEmailAlerts, contactFailureSaid } from '../src/sources/ops';
 
 type Row = Record<string, unknown>;
 interface Way { pill: [string, string]; at: number; steps: [string, string][] }
@@ -37,7 +42,7 @@ describe('each Overview line opens its card', () => {
 
   it('gives each state of a line its pill and its step, and shows no step that nothing recorded', () => {
     const way = (state: string, extra: Row = {}, byClaude = false, asked = false) => logic.lineWay({ state, issues: ['LAN-1'], ...extra }, byClaude, asked);
-    expect([way('none').pill[0], way('none').at]).toEqual(['Not in Linear yet', 2]);
+    expect([way('none').pill[0], way('none').at]).toEqual(['Not an issue yet', 2]);
     expect([way('issue').pill[0], way('issue').at]).toEqual(['No fix yet', 3]);
     expect(way('open').pill).toEqual(['Waits on you', 'you']);
     expect(way('open', {}, true).pill).toEqual(['Merges when checks pass', 'claude']);
@@ -48,13 +53,13 @@ describe('each Overview line opens its card', () => {
     expect(way('part', { fixed: 1, each: [{}, {}] }).pill[0]).toBe('1 of 2 issues have a fix');
     // Linear closed its issue: it waits for its check as after a merge; still on the page after it, Claude looks again
     // (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
-    expect([way('closing').pill[0], way('closing').at]).toEqual(['Closed in Linear', 5]);
+    expect([way('closing').pill[0], way('closing').at]).toEqual(['Issue closed', 5]);
     expect([way('back').pill, way('back').at]).toEqual([['Claude looks again', 'claude'], 3]);
     expect(way('back').steps.map((st) => st[0])).toEqual(logic.LINE_STEPS.map((st) => st[0]));
     expect(way('back').steps[2]).toEqual(['Fix written', 'the problem shows again after its close']);
     // An instruction that waits for Claude's answer: Claude acts next.
     expect(way('issue', {}, false, true).pill).toEqual(['Claude acts next', 'claude']);
-    expect(logic.LINE_STEPS.map((s) => s[0])).toEqual(['Found', 'In Linear', 'Fix written', 'Merged', 'Gone']);
+    expect(logic.LINE_STEPS.map((s) => s[0])).toEqual(['Found', 'Filed', 'Fix written', 'Merged', 'Gone']);
   });
 
   it('says what to do once, on the card\'s face: beside the buttons only that the user issues are still read', () => {
@@ -90,8 +95,8 @@ describe('each Overview line opens its card', () => {
 
   it('says plainly that Linear closed the issue and the problem shows now, never "Live" and "fixed" with "still here" (LAN-312)', () => {
     const said = logic.nextSaid('back', false, false, 'LAN-312');
-    expect(said).toContain('LAN-312 is closed in Linear, but the problem shows on this page now.');
-    expect(said).toContain('opens LAN-312 again in Linear');
+    expect(said).toContain('LAN-312 is closed, but the problem shows on this page now.');
+    expect(said).toContain('opens LAN-312 again');
     expect(said).toContain('write below');
     expect(said).not.toMatch(/fix merged|after the fix/i);
     expect(logic.nextSaid('back', false, true, 'LAN-312')).toContain('Claude has your instruction.');
@@ -106,5 +111,53 @@ describe('each Overview line opens its card', () => {
     expect(html).toContain('data-card="\' + esc(storeCardId(platform, c.title))');
     expect(html).not.toContain('function partLines(');
     expect(html).not.toMatch(/ style="/);
+  });
+});
+
+// The real path of a failed read of the contact mailbox (LAN-560): the job's own words (scripts/contact-emails.mjs),
+// the line the dashboard makes of them (sources/ops.ts) and the card the page draws (pageCards.ts lineFace).
+describe('a line that a person acts on says what that person does', () => {
+  const card = new Function('KINDS', `
+    const document = { addEventListener() {} };
+    const esc = (s) => String(s ?? '');
+    const tidy = (s) => String(s);
+    ${FACE_LOGIC}
+    ${START_LOGIC}
+    ${CARD_LOGIC}
+    ${CARD_SCRIPT}
+    return (a) => {
+      const t = splitAlert(tidy(a.text));
+      const face = lineFace({ a, t, f: null, row: null, record: null, shown: null, pr: null, notes: [], why: 'person' });
+      return { ...face, nobox: noBoxSaid('person', true) };
+    };
+  `)(KINDS) as (a: object) => { see: string; why: string; todo: string; nobox: string };
+  const lineOf = (failure: string) => contactEmailAlerts({ emails: [], total: 0, week: 0,
+    mailboxes: [{ mailbox: 'contact@langquest.org', readAt: '2026-12-19T10:00:00Z', failedAt: '2026-12-19T10:10:00Z', failure }] })[0]!;
+
+  it('tells the staff to answer from the mailbox, and who sets the password, never "on this page"', () => {
+    // The job's own words for a refused sign-in, and the words it sends when it has no password (contact-emails.mjs main).
+    for (const failure of [failureOf(new Error('NO [AUTHENTICATIONFAILED] Authentication failed.')), 'No password: the GitHub secret CONTACT_MAILBOX_PASSWORD is not set.']) {
+      const said = card(lineOf(failure));
+      expect(said.todo).toBe('Read and answer new emails in the contact mailbox itself until this line goes.');
+      expect(said.why).toBe("A developer gives the job the mailbox's password in GitHub.");
+      expect(Object.values(said).join(' ')).not.toContain('on this page');
+      // No code name of a setting or a secret on the card (docs/card-words.md).
+      expect(Object.values(said).join(' ')).not.toMatch(/[A-Z]+_[A-Z_]+/);
+    }
+  });
+
+  it('says each of the job\'s failures in the same plain words in the mailbox list, and keeps a failure that names no secret', () => {
+    expect(contactFailureSaid(failureOf(new Error('socket closed')))).toBe("Reading the mailbox failed. A developer reads the job's log on GitHub for the cause.");
+    expect(contactFailureSaid(failureOf(new Error('getaddrinfo ENOTFOUND')))).toBe(failureOf(new Error('getaddrinfo ENOTFOUND')));
+    const said = contactFailureSaid(failureOf(new Error('NO [AUTHENTICATIONFAILED]')));
+    expect(contactFailureSaid(said)).toBe(said);
+    expect(contactFailureSaid(null)).toBeNull();
+    expect(card(lineOf(failureOf(new Error('socket closed')))).todo).toBe('Read and answer new emails in the contact mailbox itself until this line goes.');
+  });
+
+  it('keeps the shared words for a line whose page is where the person acts', () => {
+    const said = card({ key: 'join-requests-waiting', level: 'problem', text: '2 join requests wait.' });
+    expect(said.todo).toBe('Do this yourself, on this page.');
+    expect(said.nobox).toBe('');
   });
 });

@@ -66,11 +66,22 @@ const dayOf = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTi
 function issueTodo(o) {
   const way = o.way || {}, pr = o.pr || null, fix = o.fix || null, issue = o.issue || 'the issue';
   const n = pr && pr.number ? pr.number : null;
+  // What the dots show failed or going on (pageTrack.ts issueTrack), so this line and the dots say the same.
+  const dots = o.track ? o.track.dots : [];
+  const failed = dots.find((d) => d.state === 'failed');
+  if (failed && failed.key === 'claude') return failed.words === 'Claude did not answer' ? 'Claude did not answer your message. Send it again, in the box below.' : 'Nothing. Claude\'s run failed. Claude tries again ' + failed.sub.replace(/^tries again /, '') + '.';
+  if (failed && failed.key === 'checks' && n) return 'The checks of pull request ' + n + ' failed. Tell Claude to fix them, in the box below.';
+  const again = dots.find((d) => d.key === 'claude' && d.state === 'wait' && d.words === 'Claude tries again');
+  if (again) return 'Nothing. Claude tries again ' + again.sub + '.';
+  const waits = dots.find((d) => d.key === 'claude' && d.state === 'wait' && d.words === 'Waits for Claude');
+  if (waits) return 'Nothing. Claude reads your message ' + waits.sub + '.';
   if ((o.notes || []).some((x) => x.state === 'waiting' || x.state === 'working')) return 'Nothing. Claude works on your message now.';
   if (way.tab === 'closed') return 'Nothing. ' + issue + ' is closed.';
   if (way.back) return 'Nothing. Claude looks at it again at the next run of the watch.';
   if (way.gone) return 'Close ' + issue + ' if the problem is gone, or tell Claude what to do.';
-  if (n && pr.state === 'open' && pr.conflict) return 'Pull request ' + n + ' has a conflict with main. Fix the conflict, or tell Claude to write the fix again.';
+  // An admin does not edit code, and Claude writes the fix again on today's code (docs/card-words.md: never ask a
+  // person to do a step Claude can do). LAN-562: the line said "Fix the conflict", a step only a developer can do.
+  if (n && pr.state === 'open' && pr.conflict) return 'Pull request ' + n + ' no longer fits the newest code. Tell Claude to write the fix again, in the box below.';
   if (way.tab === 'claude' && n) return 'Nothing. Pull request ' + n + ' merges by itself when its checks pass.';
   if (way.tab === 'merged') return 'Nothing. The fix is merged and goes live by itself.';
   if (way.tab === 'you' && n) {
@@ -103,7 +114,10 @@ function issueSoFar(o) {
   const tries = steps.filter((s) => s.kind === 'handed').length;
   const fixes = steps.filter((s) => s.kind === 'fix' && s.pr);
   const last = fixes[fixes.length - 1];
-  const merged = steps.filter((s) => s.kind === 'merged').pop();
+  // A merged step of a pull request that GitHub says is open is not a merge: Linear was set done with it linked
+  // (LAN-300, 2026-12-17: "Pull request 1312 merged on Dec 17", and 1312 was an open draft).
+  const open = (o.openPrs || []).map(Number);
+  const merged = steps.filter((s) => s.kind === 'merged' && !open.includes(Number(s.pr))).pop();
   if (merged) out.push('Pull request ' + merged.pr + ' merged on ' + dayOf(merged.at) + '.');
   else if (last && last.detail && last.detail.reason === 'stalled') out.push('Claude wrote pull request ' + last.pr + ', then tried 3 times to merge it.');
   else if (last) out.push('Claude wrote pull request ' + last.pr + ' on ' + dayOf(last.at) + (tries > 1 ? ', after ' + tries + ' tries' : '') + '.');

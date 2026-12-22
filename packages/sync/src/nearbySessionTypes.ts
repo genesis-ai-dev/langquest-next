@@ -221,11 +221,12 @@ export interface NearbySessionReport {
   /**
    * `waiting`, from 2026-12-08: files were wanted and no Wi-Fi link could carry them. About how many this phone would have
    * taken and given (`mine`) and the other (`theirs`), as each said in `wants`, and whose tap would bring a link up
-   * (`tap`). `limit`: the tier of `fileBytes` this session ran under, for diagnostics.
+   * (`tap`). `wifi`, from 2026-12-21: no tap alone brings one, and one of the two is an iPhone, which cannot tell that its
+   * Wi-Fi is off. `limit`: the tier of `fileBytes` this session ran under, for diagnostics.
    */
   files: {
     got: number; served: number; answeredNo: number; toldNo: number; failed: number; noRoom: boolean; cutBackups: boolean; capped: boolean; wanted?: { mine: boolean; theirs: boolean };
-    waiting?: { mine: number; theirs: number; tap: NearbyTapNeed }; limit?: NearbyFileLimit;
+    waiting?: { mine: number; theirs: number; tap: NearbyTapNeed; wifi?: true }; limit?: NearbyFileLimit;
     /** On a newcomer's join, the first backup is next: the files of the work it was given are in (2026-12-09). */
     backupsBegan?: true;
   };

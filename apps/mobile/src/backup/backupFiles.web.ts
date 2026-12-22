@@ -2,18 +2,17 @@
  * The browser's file and folder choosers for Upload a backup (docs/backups.md): every file of a
  * backup at once, or a folder a phone kept one in. It opens in the tap itself, before anything waits, or a browser refuses to open it.
  */
-/** The files chosen; empty when the person backed out. */
-export function chooseBackupFiles(): Promise<File[]> {
+function choose(what: { multiple?: true; accept?: string; webkitdirectory?: true }): Promise<File[]> {
   return new Promise((resolve) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.multiple = true;
-    input.accept = '.lqb,.bin,application/octet-stream';
+    const input = Object.assign(document.createElement('input'), { type: 'file', ...what });
     input.addEventListener('change', () => resolve([...(input.files ?? [])]));
     input.addEventListener('cancel', () => resolve([]));
     input.click();
   });
 }
+
+/** The files chosen; empty when the person backed out. */
+export const chooseBackupFiles = () => choose({ multiple: true, accept: '.lqb,.bin,application/octet-stream' });
 
 /** Whether this browser can choose a folder: a phone's browser mostly cannot. */
 export function canChooseFolder(): boolean {
@@ -21,13 +20,4 @@ export function canChooseFolder(): boolean {
 }
 
 /** Every file in the folder the person chooses, and in the folders below it; empty when they backed out. */
-export function chooseBackupFolder(): Promise<File[]> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.webkitdirectory = true;
-    input.addEventListener('change', () => resolve([...(input.files ?? [])]));
-    input.addEventListener('cancel', () => resolve([]));
-    input.click();
-  });
-}
+export const chooseBackupFolder = () => choose({ webkitdirectory: true });

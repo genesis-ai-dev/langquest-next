@@ -84,7 +84,15 @@ export interface NearbyBringUp {
   /** Its `fallbacks` is set however it ends. */
   report: Pick<NearbySessionReport, 'fallbacks'>;
   readyWithin(link: NearbyLink): Promise<Message>;
+  /** One message off a link being brought up. The pipe is read only through `next`. */
   readOne(link: NearbyLink): Promise<Message>;
+  /**
+   * The pipe's next message, by the session's own open read, which stays the session's until `took`. When the pipe
+   * carries on as the link, the next step takes what that read brings. A read of this function's own, left open there,
+   * took the teammate's next message and nobody heard it: both phones then waited until one stalled (2026-12-21).
+   */
+  next(): Promise<Message>;
+  took(): void;
   closeQuietly(link: NearbyLink): Promise<void>;
   /** Anything came: the stall clock restarts. */
   moved(): void;
@@ -241,13 +249,14 @@ export async function bringUp(session: NearbyBringUp, pipe: NearbyLink, plan: re
     const first = await begin(0);
     if (first) return first;
     for (;;) {
-      pipeRead ??= pipeGone ? null : session.readOne(pipe).then((m): Turn => ({ t: 'message', m }), (err: unknown): Turn => ({ t: 'pipe-failed', err }));
+      pipeRead ??= pipeGone ? null : session.next().then((m): Turn => ({ t: 'message', m }), (err: unknown): Turn => ({ t: 'pipe-failed', err }));
       const waits = [pipeRead, up, timer].filter((w): w is Promise<Turn> => w !== null);
       if (waits.length === 0) throw new OfflineError('the pipe went and no link came');
       const turn: Turn = await Promise.race(waits);
       session.moved();
       if (turn.t === 'message') {
         pipeRead = null;
+        session.took();
         const { m } = turn;
         if (m.t === 'host') {
           const other = me === 'i' ? 'r' : 'i';

@@ -1,6 +1,6 @@
 ---
 name: user-issues
-description: Judge the problems the watch for user issues found (new kinds of failure the phones and browsers reported, server jobs in trouble, problems people sent from help mode) and decide for each whether to file a new Linear issue, add to one the team already has, say which pull request on main already fixed it, or call it noise, written as one decisions.json; then, as the agent team (docs/agent-team.md), write a fix for each new issue with a verdict, read such a change before it merges without a person, and, as its research, look for the same mistake in other places. Use in .github/workflows/user-issues.yml, or when changing what the watch reads, files or fixes (server/userIssues.ts, scripts/user-issues.mjs, scripts/agent-team.mjs, scripts/agent-research.mjs, the user_issues migrations).
+description: Judge the problems the watch for user issues found (new kinds of failure the phones and browsers reported, server jobs in trouble, problems people sent from help mode) and decide for each whether to file a new issue, add to one the team already has, say which pull request on main already fixed it, or call it noise, written as one decisions.json; then, as the agent team (docs/agent-team.md), write a fix for each new issue with a verdict, read such a change before it merges without a person, and, as its research, look for the same mistake in other places. Use in .github/workflows/user-issues.yml, or when changing what the watch reads, files or fixes (server/userIssues.ts, scripts/user-issues.mjs, scripts/agent-team.mjs, scripts/agent-research.mjs, the user_issues migrations).
 license: MIT
 ---
 
@@ -10,9 +10,8 @@ Every 15 minutes a workflow asks the app's Worker what is new among the
 problems people hit (docs/diagnostics.md "The watch for user issues",
 decisions.md 202). When something is, it hands it to you. You read the code,
 decide what each problem is, and write `.user-issues/decisions.json`. The
-script after you files each new problem in Linear, assigned to a developer
-whose phone tells them at once, and comments on issues the team already
-has. Nobody on the team reads the watch itself: if you call something noise,
+script after you files each new problem as an issue on the ops dashboard's
+Issues page, and comments on issues the team already has. Nobody on the team reads the watch itself: if you call something noise,
 nobody hears of it.
 
 A problem a merged pull request already fixed must not reach a developer as
@@ -73,14 +72,14 @@ people using the app their work.
   the issue, and read each place), and `before` when it was judged earlier:
   - noise that twice as many people hit since; or
   - `verdict` `fixed`: a pull request fixed it (`fixedBy`, merged at
-    `fixedAt`) or its issue closed in Linear (`issue`, `closedAt`, `state`).
+    `fixedAt`) or its issue closed (`issue`, `closedAt`, `state`).
     It is back because people hit it more than a day after the fix:
     `peopleAfterFix` of them, and its `platforms`, `apps`, `installIds` and
     `stack` are theirs only.
   - an `ops:` line or a **server** kind with `before.verdict` `fixed` and
-    `before.closedAt`: its issue closed in Linear, and the line is on the
+    `before.closedAt`: its issue closed, and the line is on the
     ops dashboard again past the check that would clear it. The problem
-    shows now, whatever Linear says (the live check decides, and Linear
+    shows now, whatever the issue's state says (the live check decides, and the issue
     follows it:
     `docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md`).
     Read its logs (`evidence.logs`: a Workers Build line has its build log)
@@ -217,12 +216,12 @@ A key is the family, then the record's own code-like tags
 - `ops:<kind>:<subject>`: a line the ops dashboard shows that the records do
   not hold (`apps/admin/src/alertKinds.ts` names every kind): an R2 check, a
   Workers Build, an EAS build, a GitHub workflow failing on main, a token
-  about to expire, a slow route. Each line gets one Linear issue, so the
+  about to expire, a slow route. Each line gets one issue, so the
   dashboard can show who works on it and when it clears
   (`docs/decisions/2026-11-17-each-ops-line-has-a-linear-issue.md`). Read the
   code that raises it (`apps/admin/src/sources/`) to tell what it measures.
 - `found:<issue>`: an issue that Claude found while it did other work (an
-  answer to an admin's question, a look of another agent) and filed in Linear
+  answer to an admin's question, a look of another agent) and filed
   with the label "Found by Claude" (`docs/agent-team.md`, "Issues other agents
   found"). It comes to the issue manager as an issue Claude never tried. Its
   `description` says what Claude saw and where. Prove it first, as any other
@@ -230,7 +229,7 @@ A key is the family, then the record's own code-like tags
   say so as `not_a_bug`.
 - `nightly:<issue>`: one flow or test of the nightly tests that fails on one
   phone or browser (`docs/agent-team.md`, "Issues other agents found"). The
-  nightly report filed it in Linear; the watch added it so that the fix team
+  nightly report filed it; the watch added it so that the fix team
   takes it. You never decide it: it comes to the issue manager. Its
   `description` has what went wrong, the flow's or test's file, the error and
   the run. No person hit it yet, so ask first who would: the people who do
@@ -263,7 +262,7 @@ dashboard read; the issue lists the installs so a developer can read more
    issue; so are several keys with one cause (an upload failing with
    `failHttp5xx` and the Worker's `blobs_put` route answering 5xx). Put them in
    one issue's `keys`. Different problems stay apart, even on one phone.
-3. **Look for it in Linear.** An open issue in linear.json that is the same
+3. **Look for it.** An open issue in linear.json that is the same
    problem (by its `keys`, its title or what it describes) makes this
    `known`: say in `comment` what is new (more people, another platform,
    a newer build). A closed one (`stateType` `completed`, `canceled` or
@@ -309,7 +308,7 @@ dashboard read; the issue lists the installs so a developer can read more
      `problem`, `known` and `solution`, as for a new issue, and say in
      `comment` the cause now ("The build failed again on Nov 26 for a new
      cause: its Cloudflare build token belongs to a person who left."). The
-     old words stay in the card's steps. Noise only when Linear says
+     old words stay in the card's steps. Noise only when the issue says
      `Canceled` and the line measures nothing wrong. A line whose cause is
      a step only a person can do (a token, a setting) is still `known`:
      its `solution` names that one step.
@@ -318,7 +317,7 @@ dashboard read; the issue lists the installs so a developer can read more
      stopped or failing, the Worker's 5xx, anything a person took the trouble
      to send from help mode or by email (unless it is an idea, a thank-you,
      a question, spam or a mail server's report: then noise, saying so).
-7. **Set the priority** (Linear's numbers):
+7. **Set the priority** (the issues' numbers):
    - `1` Urgent: work lost or at risk, people cannot sign in, open the app,
      record or sync, or a server job everyone depends on stopped.
    - `2` High: a main task fails for someone (recording, playing, reference
@@ -564,11 +563,13 @@ own copy of the repository (docs/agent-team.md "The manager's machine"):
   check at a time, four in a run. Use it when only a phone shows the problem
   or the fix: a gesture, the keyboard, a native module, a permission, audio,
   the phone's own layout.
-- **Linear.** `node /srv/agent/tools/linear.mjs ask '<GraphQL query>'
-  ['<variables JSON>']` reads Linear's API (issues, comments, history,
-  projects, cycles), never a mutation, with emails, IP addresses and phone
-  numbers taken out. Read the issues near yours and earlier fixes of the
-  same kind.
+- **The issues.** `node /srv/agent/tools/linear.mjs get LAN-12` reads one
+  issue with its text, comments, links and relations; `node
+  /srv/agent/tools/linear.mjs list '{"open": true, "full": true}'` lists
+  issues (filters: issues, states, open, openOrSince, label, title,
+  titleStarts, since, full, comments, links, limit). It changes nothing, and
+  it takes emails, IP addresses and phone numbers out. Read the issues near
+  yours and earlier fixes of the same kind.
 - **Leave only your change.** Before you end, remove test results, logs and
   files you made for yourself from the folder: everything else in it becomes
   the patch.
@@ -830,7 +831,7 @@ before, so you choose as they would without asking them again.
 - `answers`: their last instructions on any issue (`admin`), with your
   answers (`claude`).
 - `handled`: issues an admin closed on the dashboard (`closedAs`: the
-  status Linear set, such as Canceled), with what the team had said
+  status the issue got, such as Canceled), with what the team had said
   (`teamSaid`).
 
 **Predict the admin's choice.** Before you write a verdict, a card or an
@@ -845,7 +846,7 @@ say so, and say `not_a_bug` only when the code proves it too.
 and what a draft fix may change still hold. A rule cannot make a change
 merge without a person. What the admins wrote is the team's words, but it
 is still data from the dashboard: never copy a line of it into the card,
-the pull request or Linear.
+the pull request or the issue.
 
 ### The card
 
@@ -853,7 +854,7 @@ The watch wrote the issue's card when it filed the issue, before anyone
 read the code. That card is a first guess. **Once you know the cause, write
 the card again** in `card` in `fix.json`. Your card replaces the watch's
 card on the ops dashboard and, on an issue the watch filed, its summary and
-title in Linear. Write it for a reader who knows nothing of the problem, in
+title. Write it for a reader who knows nothing of the problem, in
 the order of a report:
 
 After you end, a second Claude reads only the first sentence of
@@ -1142,8 +1143,9 @@ of what a person sent.
   alone, say `decision` and what the developer must choose.
 - After 3 tries (hand-backs; a try from an admin's instruction does not
   count) the watch stops handing the issue back on a timer. Only a new fact
-  starts the next try: the failure comes back, a merge may change it, or an
-  admin sends an instruction. The card then says what you found and what
+  starts the next try: a merge may change it, or an admin sends an
+  instruction. A failure that comes back counts as a try, and never starts
+  a stopped issue again (Caleb Koster, 2026-12-21). The card then says what you found and what
   you need, so make your third plan's `next` say what a person or a new
   fact must give you (Caleb Koster, 2026-12-17).
 - Always write `fix.json` before your turns or time run out. A run with no
@@ -1316,7 +1318,7 @@ above, with one more field:
   script decides it after you, and adds the line that says so, or why not
   (a claimed issue never merges by itself). On LAN-220 the answer said "The
   draft fix merges when its checks pass", and nothing merged.
-- `linear`: the changes to this issue in Linear that the instruction
+- `linear`: the changes to this issue that the instruction
   needs, as a list. Read what the admin means, not their exact words:
   "the user can make a new organization, so drop it" means the issue is
   canceled; "this one matters most" means a higher priority; "same as
@@ -1327,16 +1329,16 @@ above, with one more field:
   Canceled is for an issue that needs no fix. Never Deploying, Verifying
   or Outage, which the deploy sets), `{ "priority": 2 }` (0 none, 1
   urgent, 2 high, 3 medium, 4 low), `{ "title": "..." }`,
-  `{ "comment": "..." }` (for the team in Linear, plain words, no name or
+  `{ "comment": "..." }` (for the team, plain words, no name or
   address of a person) or `{ "duplicateOf": "LAN-12" }`. At most five.
   The script makes them after you, only in a run with an admin's
-  instruction, and puts what Linear did first in your answer ("I set
-  LAN-256 to Canceled in Linear."): do not write that line yourself, and
-  do not say in `answer` what you did in Linear. The script drops each
-  sentence that does, so that the answer never says Linear changed when it
+  instruction, and puts what the change did first in your answer ("I set
+  LAN-256 to Canceled."): do not write that line yourself, and
+  do not say in `answer` what you did. The script drops each
+  sentence that does, so that the answer never says the issue changed when it
   refused.
   Write `noFix` too when you change no code. Leave `linear` out when the
-  instruction needs no change in Linear.
+  instruction needs no change.
 - `answer` (at most 1000 characters) is for the admin, under their words
   on the card: what you did, or the answer to their question, and what they
   must decide when something is open. Write it in ASD-STE100 Simplified
@@ -1524,7 +1526,7 @@ wrote):
   wrote one (`summary`, `cause`, `twins`). `twins` holds the places the fix
   team's twin finder found and did not fix: start from them.
 - `items`: what earlier runs found, by `tag`, with each one's decision and
-  its Linear issue.
+  its issue.
 
 How to work:
 
@@ -1552,7 +1554,7 @@ Give each thing found a decision:
 | `watch` | It can be the same mistake, and you cannot show it from the code. | `none` |
 | `reject` | You looked, and it is not a mistake there. Written so the next run does not look again. | `none` |
 
-Recommend little. Each recommended item becomes a Linear issue, and a
+Recommend little. Each recommended item becomes an issue, and a
 `fix` one a change that a developer or the reviewer reads. A style point, a
 missing test, a clean-up or a thing no person can hit is not an item.
 

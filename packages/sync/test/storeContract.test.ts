@@ -584,6 +584,16 @@ describe.each(impls)('%s nearby contract', (_name, make) => {
     await s.clearMeta('nothing-holds-this');
   });
 
+  it('metaUnder answers one prefix by what follows it, exactly, and nothing for an empty one', async () => {
+    const s = await make();
+    for (const k of ['files:o/p', 'files:o/q', 'FILES:o/r', 'filesOther', 'file_:x']) await s.setMeta(k, k);
+    expect(await s.metaUnder('files:')).toEqual(new Map([['o/p', 'files:o/p'], ['o/q', 'files:o/q']]));
+    // Neither `_` nor `%` is a wildcard here.
+    expect(await s.metaUnder('file_')).toEqual(new Map([[':x', 'file_:x']]));
+    expect((await s.metaUnder('files%')).size).toBe(0);
+    expect((await s.metaUnder('')).size).toBe(0);
+  });
+
   it('commit with empty fields changes nothing', async () => {
     const s = await make();
     await s.commit({ receive: [nearby('n', '1')], batches: [batch('A', 1)] });

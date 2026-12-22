@@ -1,22 +1,22 @@
-import { LinearError } from './linear';
+import { IssueError } from './issues';
 import { issueOf, type Suggestion } from './tutorialFeedback';
 import { accessToken, newComments, outOfQuota, YouTubeError, type Client, type Fetch, type VideoComment } from './youtube';
 import type { Channel } from './tutorialPublisher';
 
 /**
  * What the comments job does (server/tutorialComments.ts, decisions.md 186),
- * with the database and Linear given in so a test can play them: it reads
+ * with the database and the issues given in so a test can play them: it reads
  * the comments left since its last run on each connected channel and keeps
  * them as written, for Claude's nightly look (tutorial-review.yml) to put
- * into English and answer with suggestions; and it files in Linear each
+ * into English and answer with suggestions; and it files as an issue each
  * code change a person accepted on the ops dashboard that the app's Worker
- * could not file at the time (no key then, or Linear down). Replying and
+ * could not file at the time (the database refused it then). Replying and
  * moderating stay in YouTube Studio (184).
  *
  * A step that fails leaves its work for the next run.
  */
 
-/** Most issues filed in Linear in a run. */
+/** Most issues filed in a run. */
 export const FILE_MAX = 20;
 /**
  * Comments are kept, and read back, for this long after they were posted:
@@ -35,14 +35,14 @@ export interface CommentsDeps {
   known(ids: string[]): Promise<Set<string>>;
   /** Kept, with the channel's language; how many were new. */
   read(channel: Channel, comments: VideoComment[]): Promise<number>;
-  /** Accepted code changes not yet in Linear, oldest first. */
+  /** Accepted code changes not yet filed as issues, oldest first. */
   toFile(limit: number): Promise<Suggestion[]>;
-  /** Linear, when the job has its key; without it accepted code changes wait, counted on the dashboard. */
+  /** Files an issue (server/issues.ts); null: accepted code changes wait, counted on the dashboard. */
   file: ((title: string, description: string) => Promise<{ identifier: string; url: string }>) | null;
   filed(id: string, identifier: string, url: string): Promise<void>;
   /**
    * The issues of video problems that ended with no change (rejected, or kept as they are), to close as canceled
-   * in Linear, and the call that says one is closed (migration 20261216011500_tutorial_problems.sql). Absent: none.
+   * on the Issues page, and the call that says one is closed (migration 20261216011500_tutorial_problems.sql). Absent: none.
    */
   toClose?(): Promise<string[]>;
   close?: ((issue: string) => Promise<unknown>) | null;
@@ -55,7 +55,7 @@ interface CommentsReport {
   read: number;
   filed: number;
   fileFailed: number;
-  /** Accepted code changes waiting because the job has no Linear key. */
+  /** Accepted code changes waiting because the job could not file issues. */
   unfiled: number;
   outOfQuota: boolean;
   firstError: string | null;
@@ -66,11 +66,11 @@ export const freshReport = (): CommentsReport => ({ channels: 0, read: 0, filed:
 /** A code that fits the job run's error class, from anything thrown. */
 export const commentsCode = (e: unknown) =>
   e instanceof YouTubeError ? e.code
-    : e instanceof LinearError ? `linear_${e.code}`
+    : e instanceof IssueError ? `issues_${e.code}`
       : e instanceof Error ? e.name.replace(/[^A-Za-z0-9_]/g, '').slice(0, 80) || 'Error' : 'unknown';
 
-/** Linear refusing the key refuses every issue: the rest wait for the next run. */
-const linearRefused = (e: unknown) => e instanceof LinearError && /^(authentication|forbidden|401|403)/.test(e.code);
+/** The database out of reach refuses every issue: the rest wait for the next run. */
+const issuesDown = (e: unknown) => e instanceof IssueError && e.code === 'db';
 
 export async function tendComments(deps: CommentsDeps, report: CommentsReport, languageName: (code: string) => string): Promise<CommentsReport> {
   const fail = (e: unknown) => {
@@ -111,7 +111,7 @@ export async function tendComments(deps: CommentsDeps, report: CommentsReport, l
     } catch (e) {
       report.fileFailed += 1;
       fail(e);
-      if (linearRefused(e)) break;
+      if (issuesDown(e)) break;
     }
   }
 

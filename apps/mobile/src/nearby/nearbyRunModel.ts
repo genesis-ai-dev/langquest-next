@@ -406,8 +406,11 @@ export interface SessionReportLike {
   linkKind: 'wifi-direct' | 'hotspot' | 'awdl' | 'bluetooth' | 'memory' | null;
   got: { events: number; refused: number };
   sent: { events: number };
-  /** `waiting`: recordings no Wi-Fi link could carry, and whose tap would bring one up (2026-12-08). */
-  files: { got: number; served: number; failed: number; noRoom: boolean; cutBackups: boolean; waiting?: { mine: number; theirs: number; tap: 'here' | 'there' | 'either' | null } };
+  /**
+   * `waiting`: recordings no Wi-Fi link could carry, and whose tap would bring one up (2026-12-08); `wifi`, no tap alone
+   * would, and an iPhone among the two may have its Wi-Fi off (2026-12-21).
+   */
+  files: { got: number; served: number; failed: number; noRoom: boolean; cutBackups: boolean; waiting?: { mine: number; theirs: number; tap: 'here' | 'there' | 'either' | null; wifi?: true } };
   /**
    * Guide pictures and audio, and a library Bible's chapter audio, counted apart from recordings (5.12, Library files); null
    * when the two phones did not swap them.
@@ -461,9 +464,10 @@ export type NearbyStop = Exclude<RoomStop, 'asked' | 'rest'> | 'left' | 'failed'
  * A teammate as the screen shows it: `here` once echoed (or tapped), `maybe` when no echo came
  * and connecting takes a tap ("A teammate may be nearby"), `exchanging` during a session with
  * them, `done` after one that ended well, `shared` after one cut once all the work had gone across (only the rest of the
- * documents or the closing steps were left, 2026-12-08), `missed` after any other that did not.
+ * documents or the closing steps were left, 2026-12-08), `waiting` after one that ended well and left recordings behind for want
+ * of a Wi-Fi link (2026-12-21: "Up to date" said they had gone), `missed` after any other that did not.
  */
-export type TeammateState = 'here' | 'maybe' | 'exchanging' | 'done' | 'shared' | 'missed';
+export type TeammateState = 'here' | 'maybe' | 'exchanging' | 'done' | 'waiting' | 'shared' | 'missed';
 
 export interface NearbyTeammate {
   tag: string;
@@ -476,7 +480,7 @@ export interface NearbyTeammate {
   state: TeammateState;
 }
 
-/** What came across in one session. */
+/** What came across in one session, or in every session with one teammate (`sessionsWith`), which ended as the last did. */
 export interface NearbySessionLine {
   tag: string | null;
   profileId: string | null;
@@ -514,6 +518,8 @@ export interface NearbySessionLine {
    * the rest of the documents moved (2026-12-08): its line says the work was shared, not how it ended.
    */
   workDone: boolean;
+  /** Recordings were left for want of a Wi-Fi link that no tap alone brings: a tapped share tries again (sync's `filesTryAgain`, 2026-12-21). */
+  triesAgain: boolean;
 }
 
 /** The session under way, as its progress reports come. */
@@ -546,6 +552,7 @@ export interface NearbyRunState {
    */
   met: boolean;
   teammates: NearbyTeammate[];
+  /** One line for each teammate, the last met last (`sessionsWith`, 2026-12-21). */
   sessions: NearbySessionLine[];
   current: NearbyProgress | null;
   /** Authors of batches stamped far ahead, one line each (5.4). */
@@ -600,9 +607,27 @@ export function sessionLineOf(tag: string | null, r: SessionReportLike): NearbyS
     tag: tag ?? r.peer?.tag ?? null, profileId: r.peer?.profileId ?? null, role: r.role, how: r.ended.how, linkKind: r.linkKind,
     eventsIn: r.got.events, eventsOut: r.sent.events, refused: r.got.refused, filesIn: r.files.got, filesOut: r.files.served, filesFailed: r.files.failed,
     guideFilesIn: r.libraryFiles?.got ?? 0, guideFilesShort: r.libraryFiles?.short ?? 0, docsIn: r.topUp?.kept ?? 0, noRoom: r.files.noRoom, cutBackups: r.files.cutBackups, olderFromServer: r.older,
-    workDone: r.workDone === true
+    workDone: r.workDone === true, triesAgain: r.ended.how === 'done' && r.files.waiting?.tap === null
   };
 }
+
+/**
+ * The lines after one more session (2026-12-21): one for each teammate, its counts summed and the rest as the last session
+ * left it, moved to the end; the newest `NEARBY_SESSIONS_KEPT` teammates. A line for each session showed one teammate many
+ * times over, and tries that moved nothing pushed out the one that did.
+ */
+export function sessionsWith(held: readonly NearbySessionLine[], line: NearbySessionLine): NearbySessionLine[] {
+  const whose = (l: NearbySessionLine) => l.profileId ?? `@${l.tag ?? ''}`;
+  const before = held.find((l) => whose(l) === whose(line));
+  const all = before ? {
+    ...line, eventsIn: before.eventsIn + line.eventsIn, eventsOut: before.eventsOut + line.eventsOut, refused: before.refused + line.refused,
+    filesIn: before.filesIn + line.filesIn, filesOut: before.filesOut + line.filesOut, guideFilesIn: before.guideFilesIn + line.guideFilesIn, docsIn: before.docsIn + line.docsIn
+  } : line;
+  return [...held.filter((l) => l !== before), all].slice(-NEARBY_SESSIONS_KEPT);
+}
+
+/** A session that ended well and left recordings behind: no Wi-Fi link came up to carry them. */
+const leftWaiting = (r: Pick<SessionReportLike, 'files'>): boolean => (r.files.waiting ? r.files.waiting.mine + r.files.waiting.theirs > 0 : false);
 
 function withTeammate(list: NearbyTeammate[], tag: string, change: (t: NearbyTeammate) => NearbyTeammate, made: () => NearbyTeammate): NearbyTeammate[] {
   const at = list.findIndex((t) => t.tag === tag);
@@ -645,14 +670,14 @@ function roomReported(s: NearbyRunState, e: RoomReport, worn: boolean, names: Re
     case 'ended': {
       const r = e.report;
       const line = sessionLineOf(e.tag, r);
-      const state: TeammateState = r.ended.how === 'done' ? 'done' : r.workDone ? 'shared' : 'missed';
+      const state: TeammateState = r.ended.how === 'done' ? (leftWaiting(r) ? 'waiting' : 'done') : r.workDone ? 'shared' : 'missed';
       // A responder learns who it was only from the report; the session it showed had no tag.
       const teammates = line.tag === null
         ? s.teammates
         : withTeammate(s.teammates.filter((t) => t.state !== 'exchanging' || t.tag === line.tag), line.tag,
           (t) => ({ ...t, profileId: line.profileId ?? t.profileId, state }), () => stranger(line.tag!));
       return {
-        ...s, current: null, teammates, sessions: [...s.sessions, line].slice(-NEARBY_SESSIONS_KEPT),
+        ...s, current: null, teammates, sessions: sessionsWith(s.sessions, line),
         farAhead: mergeFarAhead(s.farAhead, r.farAhead), clockOff: s.clockOff || r.clockOff, newerAppNeeded: s.newerAppNeeded || r.newerAppNeeded
       };
     }
@@ -689,10 +714,16 @@ export function nearbyRunReducer(s: NearbyRunState, a: NearbyRunAction): NearbyR
       return halted(s, 'failed', false);
     case 'room':
       return roomReported(s, a.report, a.worn, a.names ?? new Map());
-    case 'progress':
+    case 'progress': {
       if (!s.current) return s;
-      return { ...s, current: { ...s.current, eventsIn: a.report.got.events, eventsOut: a.report.sent.events, filesIn: a.report.files.got, filesOut: a.report.files.served,
+      // A phone that was connected to learns who it is at Hello, not only as the session ends: their row says "Sharing now" (2026-12-21).
+      const tag = s.current.tag ?? a.report.peer?.tag ?? null;
+      const profileId = a.report.peer?.profileId || null;
+      const known = tag !== null && (s.current.tag === null || (profileId !== null && s.teammates.some((m) => m.tag === tag && m.profileId === null)));
+      const teammates = known ? withTeammate(s.teammates, tag, (m) => ({ ...m, profileId: m.profileId ?? profileId, state: 'exchanging' }), () => stranger(tag)) : s.teammates;
+      return { ...s, teammates, current: { ...s.current, tag, eventsIn: a.report.got.events, eventsOut: a.report.sent.events, filesIn: a.report.files.got, filesOut: a.report.files.served,
         guideFilesIn: a.report.libraryFiles?.got ?? 0, docsIn: a.report.topUp?.kept ?? 0 } };
+    }
     case 'tapped':
       return {
         ...s, teammates: s.teammates.map((t) => ((t.tag === a.tag || a.all === true) && t.state === 'maybe' ? { ...t, state: 'here' } : t)),
@@ -758,7 +789,7 @@ export interface NearbyView {
    * is under way then (`shareRunModel`); null with none, and always on a phone that wears a cover.
    */
   sharing: { keys: readonly string[]; until: number } | null;
-  /** What waits on a person now (`nearbyCardsModel`): empty on a phone that wears a cover. */
+  /** What waits on a person now (`nearbyCardsModel`): empty on a phone that wears a cover, and online, where the work goes through the internet. */
   cards: readonly NearbyCard[];
   /** The language is offline: the switch shares only then, so online the screen runs nothing. */
   offline: boolean;
@@ -841,7 +872,7 @@ export function nearbyViewOf(f: NearbyViewFacts): NearbyView {
     needsPress: f.worn && !run.pressed, running: run.running, stopped: run.stopped, level: run.level && run.met, teammates: run.teammates,
     sessions: run.sessions, current: run.current, holding: f.holding, farAhead: run.farAhead, clockOff: run.clockOff,
     newerAppNeeded: run.newerAppNeeded, findError: run.findError, hold: f.hold, switchOn: f.worn ? null : f.switchOn ?? null,
-    sharing: f.worn ? null : f.sharing ?? null, cards: f.worn ? NO_CARDS : f.cards ?? NO_CARDS, offline: f.offline === true, carry: f.carry,
+    sharing: f.worn ? null : f.sharing ?? null, cards: f.worn || f.offline !== true ? NO_CARDS : f.cards ?? NO_CARDS, offline: f.offline === true, carry: f.carry,
     copyNeed: f.copyNeed ?? null, copyHeld: f.copyHeld === true, last: f.worn ? NO_LAST : f.last ?? NO_LAST
   };
 }

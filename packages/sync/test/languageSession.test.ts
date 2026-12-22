@@ -177,12 +177,86 @@ describe('LanguageSession: one language kept and moved (decisions.md 104)', () =
     await until(() => session.status.uploading.has('Luke 1'));
     expect(session.status.uploads.get('Luke 1')).toEqual({ waiting: 1, of: 1 });
     expect(await store.meta('files-waiting:org1/luke')).toBe('1');
+    // Which one it is too, for a backup made with this language closed (unsentFiles.ts).
+    expect(await store.meta('files-unsent:org1/luke')).toBe('[["h1","m4a"]]');
     release();
     await until(() => session.status.uploading.size === 0);
     await until(() => session.status.uploads.size === 0);
     await until(() => session.status.sent.some((e) => e.unitId === 'Luke 1' && e.files === 1));
     let saved: string | null = null;
     await until(() => { void store.meta('files-waiting:org1/luke').then((v) => { saved = v ?? null; }); return saved === '0'; });
+    await until(() => { void store.meta('files-unsent:org1/luke').then((v) => { saved = v ?? null; }); return saved === '[]'; });
+    session.close();
+  });
+
+  it.each([false, true])('keeps on its list a file listed before that it cannot name yet, until all of the language is here (kept on disk: %s)', async (keepOnDisk) => {
+    // Why: a recording restored before its language came down was on the list, and opening the language offline wrote an empty
+    // one over it: no count and no backup had it, the card's copy went, and the screen said the server had everything.
+    const [named, stray, gone] = ['a', 'b', 'c'].map((c) => c.repeat(64)) as [string, string, string];
+    const { server, files, store, uploaded, open } = phone({ keepOnDisk });
+    await from(server, 'ruth', 'v1.UnitAdded', unit('Luke 1'));
+    await from(server, 'ruth', 'v1.RecordingAdded', { recordingId: 'r1', unitId: 'Luke 1', kind: 'target', cards: [{ hash: named, durationMs: 1000, format: 'm4a' }] });
+    await store.setMeta('files-unsent:org1/luke', JSON.stringify([[named, 'm4a'], [stray, 'wav'], [gone, 'm4a']]));
+    await store.setMeta('files-waiting:org1/luke', '3');
+    files.put(named, 10);
+    files.put(stray, 20);
+    server.offline = true;
+    const session = await open();
+    session.start();
+    session.triggerUpload();
+    let list: string | undefined;
+    const listed = (text: string) => until(() => { void store.meta('files-unsent:org1/luke').then((v) => { list = v; }); return list === text; });
+    // One no longer on this phone goes.
+    await listed(JSON.stringify([[named, 'm4a'], [stray, 'wav']]));
+    expect(await store.meta('files-waiting:org1/luke')).toBe('2');
+    // All of it here: the one a change names goes up, and the one none does waits for nothing.
+    server.offline = false;
+    session.wake();
+    await until(() => uploaded.includes(named));
+    await listed('[]');
+    expect(uploaded).toEqual([named]);
+    expect(await store.meta('files-waiting:org1/luke')).toBe('0');
+    session.close();
+  });
+
+  it('counts and sends what a restore wrote while the language was open, and puts right the list the restore added to', async () => {
+    // Why: the screen said "All uploaded" with a restored change still here, then counted that change after it had gone; and a
+    // recording no change names stayed "not on the server yet" until the language was opened again.
+    const { server, files, store, uploaded, open } = phone();
+    const session = await open();
+    session.start();
+    await until(() => session.status.pulled);
+    session.triggerUpload();
+    const meta = async (key: string) => (await store.meta(key)) ?? null;
+    let list: string | null = null;
+    const listed = (text: string) => {
+      list = null;
+      return until(() => { void meta('files-unsent:org1/luke').then((v) => { list = v; }); return list === text; });
+    };
+    await listed('[]');
+    server.offline = true;
+    const [named, stray] = ['a'.repeat(64), 'b'.repeat(64)] as [string, string];
+    const row = (id: string, type: string, payload: object, n: number) => ({ status: 'pending' as const, event: { id, type, orgId: 'org1', streamId: 'luke', actorId: 'akol', deviceId: 'old', hlc: `00000000000000${n}:000000:old`, payload } as never });
+    await store.commit({ receive: [row('u', 'v1.UnitAdded', unit('Luke 1'), 1), row('r', 'v1.RecordingAdded', { recordingId: 'r1', unitId: 'Luke 1', kind: 'target', cards: [{ hash: named, durationMs: 1000, format: 'm4a' }] }, 2)] });
+    files.put(named, 10);
+    files.put(stray, 20);
+    await store.setMeta('files-unsent:org1/luke', JSON.stringify([[named, 'm4a'], [stray, 'm4a']]));
+    await store.setMeta('files-waiting:org1/luke', '2');
+    await session.restored();
+    await until(() => session.status.pending === 2);
+    expect(session.state.units['Luke 1']).toBeDefined();
+    server.offline = false;
+    session.wake();
+    await until(() => session.status.pending === 0 && uploaded.includes(named));
+    await listed('[]');
+    expect(await meta('files-waiting:org1/luke')).toBe('0');
+    expect(uploaded).toEqual([named]);
+    // In reach all along, the session's own list has not changed since, and is still written over the restore's.
+    await store.setMeta('files-unsent:org1/luke', JSON.stringify([[stray, 'm4a']]));
+    await store.setMeta('files-waiting:org1/luke', '1');
+    await session.restored();
+    await listed('[]');
+    expect(await meta('files-waiting:org1/luke')).toBe('0');
     session.close();
   });
 

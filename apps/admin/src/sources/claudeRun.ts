@@ -130,7 +130,7 @@ export function runAsk(params: URLSearchParams): { issue: string; since: number;
   const issue = params.get('issue') ?? '';
   const since = Date.parse(params.get('since') ?? '');
   const run = params.get('run');
-  if (!ISSUE.test(issue)) return { error: 'issue is a Linear id, such as LAN-12' };
+  if (!ISSUE.test(issue)) return { error: 'issue is an issue such as LAN-12' };
   if (!Number.isFinite(since) || since < Date.now() - 6 * 3_600_000) return { error: 'since is a time in the last 6 hours' };
   if (run !== null && !/^[0-9]{1,15}$/.test(run)) return { error: 'run is the number of a run' };
   return { issue, since, run: run === null ? null : Number(run) };

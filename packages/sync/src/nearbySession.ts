@@ -218,7 +218,10 @@ export class NearbySession {
     this.report.linkKind = this.link.kind;
     const moves = this.movesFiles();
     // No Wi-Fi link could carry them: how many wait, and whose tap would bring one up, for the card that asks (2026-12-08).
-    if (!moves) this.report.files.waiting = { mine: mine ? count : 0, theirs: theirs.files ? theirs.count ?? 0 : 0, tap: this.tapWouldHelp() };
+    if (!moves) {
+      const tap = this.tapWouldHelp();
+      this.report.files.waiting = { mine: mine ? count : 0, theirs: theirs.files ? theirs.count ?? 0 : 0, tap, ...(tap === null && this.wifiMayBeOff() ? { wifi: true } : {}) };
+    }
     return moves;
   }
 
@@ -239,6 +242,16 @@ export class NearbySession {
     const here = helps(said.mine, said.theirs);
     const there = helps(said.theirs, said.mine);
     return here && there ? 'either' : here ? 'here' : there ? 'there' : null;
+  }
+
+  /**
+   * After no Wi-Fi link came up and no tap would bring one (2026-12-21): whether Wi-Fi may be off on one of the two with
+   * neither able to say so. An app on an iPhone cannot read it; an Android can, and shares nothing until it is on. A phone
+   * that makes no Wi-Fi Direct link by name is an iPhone, as `arrange` says it.
+   */
+  private wifiMayBeOff(): boolean {
+    const said = this.radiosSaid;
+    return said !== null && (!said.mine.directByName || !said.theirs.directByName);
   }
 
   /**
@@ -1047,11 +1060,14 @@ export class NearbySession {
   private async bringUp(pipe: NearbyLink, plan: readonly NearbyAttempt[]): Promise<NearbyLink> {
     // What is still being packed goes first: nothing but the arrangement may reach a teammate that is arranging.
     await this.packing;
-    return bringUp({
+    const link = await bringUp({
       role: this.opt.role, crypto: this.crypto, wifi: this.keys!.wifi, arrange: this.opt.arrange, time: this.opt.time, attemptMs: this.tune.attemptMs, report: this.report,
-      readyWithin: (link) => this.readyWithin(link), readOne: (link) => this.readOne(link), closeQuietly: (link) => this.closeQuietly(link),
-      moved: () => this.moved(), noteUpFailed: (err) => this.noteUpFailed(err)
+      readyWithin: (l) => this.readyWithin(l), readOne: (l) => this.readOne(l), closeQuietly: (l) => this.closeQuietly(l),
+      next: () => this.next(), took: () => { this.reading = null; }, moved: () => this.moved(), noteUpFailed: (err) => this.noteUpFailed(err)
     }, pipe, plan);
+    // A read still open on the pipe is the next step's while the pipe is the link, and nobody's once another link is.
+    if (link !== pipe) this.reading = null;
+    return link;
   }
 
   /** An attempt at a faster link failed: its module code, when it carries one, is the session's `upCode`, the last one kept. */

@@ -27,7 +27,7 @@ export const FIX_MAX = 3;
  * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
  * scripts/userIssues.test.ts holds every copied file to it.
  */
-export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|card-reader|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report)\.(mjs|d\.mts)$/;
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|issues-door|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|card-reader|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report)\.(mjs|d\.mts)$/;
 /**
  * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
  * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
@@ -568,6 +568,29 @@ export function orderToTake(order, fixes) {
   const take = researchToTake(kept, fixes);
   const handed = take.filter((id) => rows.find((o) => o.issue === id)?.from === 'research');
   return { take, handed };
+}
+
+/**
+ * The fix team's pull requests that wait for a developer before new fixes start (Caleb Koster, 2026-12-21, yes to
+ * "Stop new fix jobs while more than 10 fix pull requests wait"): from 18 to 20 December the team opened 25 draft
+ * fixes while none of its fixes merged, and each new fix used the Claude plan for work no one could take yet.
+ */
+export const FIX_PULLS_MAX = 10;
+const FIX_BRANCH = /^user-issue\/lan-[0-9]{1,7}$/i;
+
+/** How many open pull requests of the fix team wait (a branch user-issue/lan-N), from GitHub's list of open ones. */
+export function fixPullsWaiting(pulls) {
+  return (Array.isArray(pulls) ? pulls : []).filter((p) => isObj(p) && p.state === 'open' && FIX_BRANCH.test(text(p.head?.ref))).length;
+}
+
+/**
+ * The order the fix jobs may take from while `waiting` fix pull requests wait: all of it at FIX_PULLS_MAX or fewer;
+ * above it only what a person sent (a report or an email turned into an issue). An admin's instruction and a pull
+ * request handed back to get into main are not in the order: they go on.
+ */
+export function orderWhilePullsWait(order, waiting) {
+  const rows = Array.isArray(order) ? order : [];
+  return Number(waiting) > FIX_PULLS_MAX ? rows.filter((o) => isObj(o) && o.sent === true) : rows;
 }
 
 /** Why an issue has its place in the order, in a few words: "High · 12 people · 3 kinds · 40 times". */

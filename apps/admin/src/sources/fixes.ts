@@ -26,11 +26,18 @@ export interface FixPr {
    * then says so, never that it merges when its checks pass (LAN-295's card, 2026-12-16).
    */
   conflict?: boolean;
+  /** An open pull request that merges by itself when its checks pass: auto-merge is on (the merge started). */
+  autoMerge?: boolean;
+  /**
+   * The checks of an open pull request whose merge started, on its newest commit: running, failed (one failed, so the
+   * merge waits), or passed (the merge queue has it). The card shows it as a dot (pageTrack.ts).
+   */
+  checks?: 'running' | 'failed' | 'passed';
 }
 
 interface Fixes { repo: string; since: string; prs: FixPr[] }
 
-interface Pull { number: number; title: string; html_url: string; state: string; merged_at: string | null; updated_at: string; body: string | null; base?: { ref: string }; draft?: boolean }
+interface Pull { number: number; title: string; html_url: string; state: string; merged_at: string | null; updated_at: string; body: string | null; base?: { ref: string }; draft?: boolean; auto_merge?: unknown; head?: { sha?: string } }
 
 /** How far back a merged fix counts: a line fixed longer ago that still shows is a new problem. */
 export const FIX_DAYS = 14;
@@ -55,7 +62,8 @@ export function fixPrs(pulls: Pull[], now = Date.now()): FixPr[] {
     if (merged && Date.parse(p.merged_at!) < since) return [];
     const issues = namedIssues(p.title, p.body);
     if (!issues.length) return [];
-    return [{ number: p.number, title: p.title.slice(0, 200), url: p.html_url, state: merged ? 'merged' : 'open', mergedAt: p.merged_at, issues, ...(!merged && p.draft ? { draft: true } : {}) }];
+    return [{ number: p.number, title: p.title.slice(0, 200), url: p.html_url, state: merged ? 'merged' : 'open', mergedAt: p.merged_at, issues, ...(!merged && p.draft ? { draft: true } : {}),
+      ...(!merged && p.auto_merge ? { autoMerge: true } : {}) }];
   });
 }
 
@@ -70,6 +78,8 @@ export async function fixesSection(env: GitHubEnv, fetcher: typeof fetch = fetch
   }
   const prs = fixPrs(pulls, now);
   await withConflicts(prs, (n) => gh<{ mergeable_state?: string }>(`/pulls/${n}`, 'GitHub pull request'));
+  const heads = new Map(pulls.map((p) => [p.number, p.head?.sha ?? '']));
+  await withChecks(prs, (n) => (heads.get(n) ? gh<{ check_runs?: CheckRun[] }>(`/commits/${heads.get(n)}/check-runs?per_page=100`, 'GitHub checks') : Promise.resolve({})));
   return ok({ repo: env.GITHUB_REPO, since: new Date(since).toISOString(), prs });
 }
 
@@ -85,6 +95,27 @@ export async function withConflicts(prs: FixPr[], read: (n: number) => Promise<{
   await Promise.all(open.map(async (p) => {
     try {
       if ((await read(p.number)).mergeable_state === 'dirty') p.conflict = true;
+    } catch { /* unread: the card says what it knows */ }
+  }));
+}
+
+interface CheckRun { name?: string; status?: string; conclusion?: string | null; app?: { slug?: string } | null }
+/** Conclusions that stop a merge: the queue waits until a new commit passes. */
+const FAILED_CHECK = new Set(['failure', 'timed_out', 'action_required', 'startup_failure']);
+/**
+ * The checks of each open pull request whose merge started (autoMerge), at most CONFLICT_READS: one read each of its
+ * newest commit's check runs. Failed when one of GitHub Actions failed; passed when `gate`, the one check main requires
+ * (.github/rulesets/main.json), passed and none runs; else running. One that fails to read stays unmarked.
+ */
+export async function withChecks(prs: FixPr[], read: (n: number) => Promise<{ check_runs?: CheckRun[] }>): Promise<void> {
+  const started = prs.filter((p) => p.state === 'open' && p.autoMerge).slice(0, CONFLICT_READS);
+  await Promise.all(started.map(async (p) => {
+    try {
+      const runs = (await read(p.number)).check_runs ?? [];
+      // A check of another app (Supabase's preview) does not stop the merge; a job of the workflows does, through gate.
+      const ours = runs.filter((r) => r.name === 'gate' || r.app?.slug === 'github-actions');
+      p.checks = ours.some((r) => FAILED_CHECK.has(String(r.conclusion))) ? 'failed'
+        : ours.some((r) => r.name === 'gate' && r.conclusion === 'success') && ours.every((r) => r.status === 'completed') ? 'passed' : 'running';
     } catch { /* unread: the card says what it knows */ }
   }));
 }

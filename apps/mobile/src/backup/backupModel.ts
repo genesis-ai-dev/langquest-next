@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { formatAgo, formatBytes, formatNumber } from '../i18n/format';
+import { formatAgo, formatBytes, formatNumber, joinAnd } from '../i18n/format';
 
 /**
  * Backups' words and names on a phone (docs/backups.md): a file's name, the Backup fold's line and
@@ -8,7 +8,17 @@ import { formatAgo, formatBytes, formatNumber } from '../i18n/format';
  */
 
 export type BackupOutcome =
-  | 'ok' | 'nothing' | 'wrong-password' | 'no-key' | 'not-a-backup' | 'newer' | 'unfinished' | 'damaged' | 'someone-else' | 'no-room' | 'gone' | 'other-backup' | 'cancelled' | 'failed';
+  | 'ok' | 'nothing' | 'wrong-password' | 'no-key' | 'not-a-backup' | 'newer' | 'unfinished' | 'damaged' | 'someone-else' | 'no-room' | 'phone-full' | 'gone' | 'other-backup'
+  | 'restore-first' | 'key-gone' | 'cancelled' | 'failed';
+
+/** The person pressed Cancel: thrown where the work can stop, between two chunks. */
+export class BackupStopped extends Error {
+  override name = 'BackupStopped';
+}
+
+/** What went wrong that the same tap may put right: the card back in, room made, another folder chosen. */
+const MAY_WORK_AGAIN = new Set<BackupOutcome>(['no-room', 'phone-full', 'gone', 'other-backup', 'cancelled', 'failed']);
+export const mayWorkAgain = (o: BackupOutcome): boolean => MAY_WORK_AGAIN.has(o);
 
 export interface BackupHolds { recordings: number; changes: number; people: number; bytes: number }
 
@@ -30,8 +40,22 @@ export function setPasswordLine(forAccount: boolean, signInName: string | null):
  */
 export interface PreparedSeal { readonly kdfMs: number }
 
+/** Changes and recordings, counted. */
+export interface BackupCounts { changes: number; recordings: number }
+
 /** What a save would hold now: unsent changes, and the recordings on this phone the server lacks. */
-export interface BackupWaiting { changes: number; recordings: number }
+export interface BackupWaiting extends BackupCounts {
+  /** How many of the changes the server refused: those are not on their way. */
+  refused: number;
+  /** What of it is not in the last backup kept apart from the phone; null with none saved. */
+  apart: BackupCounts | null;
+  /** What of it is not in the copy on the phone's own card; null with no copy kept. */
+  card: BackupCounts | null;
+  /** Unsent work of organizations where backups are off: in no backup, and not counted in the rest. */
+  off: BackupCounts;
+}
+
+const none = (c: BackupCounts) => c.changes === 0 && c.recordings === 0;
 
 /**
  * What the Backup fold says of the work a backup would hold now, and whether it offers Save. A
@@ -39,15 +63,32 @@ export interface BackupWaiting { changes: number; recordings: number }
  * nothing unsent Save would ask for a password and a folder only to write nothing: the fold says
  * the server has it all instead. Unsent work is named, and while sync is live, that it is going
  * there now, so the person can wait for it rather than save. Online alone says nothing: a send
- * can stall or be refused. Not counted yet (or the count failed): Save, as before.
+ * can stall, and what the server refused is going nowhere. Not counted yet (or the count failed):
+ * Save, as before. `also`: work that waits elsewhere, so the server does not have it all: of an
+ * organization where backups are off, in no backup, and what only the kept folder holds (`only`).
  */
-export function backupNow(waiting: BackupWaiting | null, live: boolean): { save: boolean; line: string | null } {
-  if (!waiting) return { save: true, line: null };
-  if (waiting.changes === 0 && waiting.recordings === 0) return { save: false, line: t('backup.now.nothing') };
-  const recordings = t('backup.holds.recordings', { count: waiting.recordings });
-  const changes = t('backup.holds.changes', { count: waiting.changes });
-  const what = waiting.recordings > 0 && waiting.changes > 0 ? t('backup.holds.both', { recordings, changes }) : waiting.recordings > 0 ? recordings : changes;
-  return { save: true, line: live ? t('backup.now.waitingLive', { what }) : t('backup.now.waiting', { what }) };
+export function backupNow(waiting: BackupWaiting | null, live: boolean, only: BackupCounts | null = null): { save: boolean; line: string | null; also: string[] } {
+  const also = only && !none(only) ? [t('backup.now.only', { what: countsLine(only.recordings, only.changes) })] : [];
+  if (!waiting) return { save: true, line: null, also };
+  if (!none(waiting.off)) also.push(t('backup.now.off', { what: countsLine(waiting.off.recordings, waiting.off.changes) }));
+  if (none(waiting)) return { save: false, line: also.length ? null : t('backup.now.nothing'), also };
+  const what = countsLine(waiting.recordings, waiting.changes);
+  return { save: true, line: live && waiting.refused === 0 ? t('backup.now.waitingLive', { what }) : t('backup.now.waiting', { what }), also };
+}
+
+/**
+ * Whether the unsent work is in a backup already, which is what a person opens this to learn:
+ * all of it, or what is not. `apart`: the last backup kept apart from the phone. `card`: the copy
+ * on the phone's own card. Null with nothing unsent, or no such backup. A last backup saved on that
+ * same card goes with the phone: it is not one kept apart, and "your last backup" would name it.
+ */
+export function inBackupLine(waiting: BackupWaiting | null, where: 'apart' | 'card', saved: BackupRecord | null = null): string | null {
+  if (where === 'apart' && saved?.withPhone) return null;
+  const missing = waiting && !none(waiting) ? waiting[where] : null;
+  if (!missing) return null;
+  if (none(missing)) return where === 'apart' ? t('backup.held.apartAll') : t('backup.held.cardAll');
+  const what = countsLine(missing.recordings, missing.changes);
+  return where === 'apart' ? t('backup.held.apartSome', { what }) : t('backup.held.cardSome', { what });
 }
 
 /**
@@ -58,12 +99,12 @@ export function backupNow(waiting: BackupWaiting | null, live: boolean): { save:
  * how far the phone is with the password (0 to 100), which fills the bar until it is done.
  */
 export function backupWorking(
-  mode: 'save' | 'folder' | 'update' | 'restore', progress: { done: number; total: number } | null, opened: boolean, stretched: number | null
+  mode: 'save' | 'folder' | 'update' | 'restore' | 'send', progress: { done: number; total: number } | null, opened: boolean, stretched: number | null
 ): { percent: number | null; line: string } {
   if (progress && progress.total > 0) {
     return { percent: Math.min(100, (progress.done / progress.total) * 100), line: t('backup.saving.progress', { done: formatBytes(progress.done), total: formatBytes(progress.total) }) };
   }
-  const line = mode === 'restore' ? (opened ? t('backup.restoring.progress') : t('backup.restoring.unsealing'))
+  const line = mode === 'send' ? t('backup.send.sending') : mode === 'restore' ? (opened ? t('backup.restoring.progress') : t('backup.restoring.unsealing'))
     : mode === 'update' ? t('backup.saving.gathering') : t('backup.saving.sealing');
   return { percent: !opened && stretched !== null && stretched > 0 && stretched < 100 ? stretched : null, line };
 }
@@ -77,6 +118,8 @@ export interface BackupRecord extends BackupHolds {
   withPhone?: boolean;
   /** When the kept folder last could not be written (the card out, or full); absent once it is written again. */
   folderGone?: number;
+  /** What the kept folder holds and this phone does not, as of that update: a recording whose file it lost, or another phone's work. */
+  only?: BackupCounts;
 }
 
 /**
@@ -90,17 +133,23 @@ export function backupRecords(last: BackupRecord | null, folder: BackupRecord | 
   return { saved: last?.where === 'file' ? last : null, folder: folder ?? (last?.where === 'folder' ? last : null) };
 }
 
+export type FolderPlace = 'removable' | 'phone' | 'cloud' | 'unsure';
+
 /**
  * Where a picked folder is, from its address. Android's own storage names the volume first
  * (`tree/primary:Backups`): `primary`, or `home` for Documents, is the phone itself, and anything
- * else is a card or a stick, which Android does not tell apart. Downloads is the phone too.
- * `other`: a cloud app's folder, or an iPhone's, whose address does not say.
+ * else is a card or a stick, which Android does not tell apart. Downloads is the phone too, and
+ * any other app's folder (Google Drive's) is `cloud`: safe once that app has uploaded it. An
+ * iPhone mounts a stick under `LiveFiles` and keeps iCloud Drive under `Mobile Documents`; the
+ * iPhone's own folders and other apps' share one place, so those are `unsure`.
  */
-export function folderPlace(uri: string): 'removable' | 'phone' | 'other' {
+export function folderPlace(uri: string): FolderPlace {
   if (/^content:\/\/com\.android\.providers\.downloads\.documents\//.test(uri)) return 'phone';
   const volume = volumeOf(uri);
-  if (!volume) return 'other';
-  return volume === 'primary' || volume === 'home' ? 'phone' : 'removable';
+  if (volume) return volume === 'primary' || volume === 'home' ? 'phone' : 'removable';
+  if (/^content:/.test(uri)) return 'cloud';
+  if (/\/LiveFiles\//.test(uri)) return 'removable';
+  return /\/Mobile(?: |%20)Documents\//.test(uri) ? 'cloud' : 'unsure';
 }
 
 /** The volume Android's own storage names in a folder's address; null for any other address. */
@@ -116,9 +165,16 @@ export function goesWithPhone(uri: string, keptUri: string | null): boolean {
   return volume !== null && keptUri !== null && volume === volumeOf(keptUri);
 }
 
-/** After a save: keep it away from the phone, or, saved on the phone itself, that it is lost with it. */
-export function apartLine(onPhone: boolean): string {
-  return onPhone ? t('backup.saving.onPhone') : t('backup.saving.apart');
+/**
+ * After a save, what keeps it safe: a card or stick taken out the right way and kept away from the
+ * phone (Android writes the last of it when it is ejected; an iPhone has no eject, only a
+ * moment to wait), the other app's upload, or, saved on the phone itself, that it is lost with it.
+ */
+export function apartLine(place: FolderPlace, iphone: boolean): string {
+  if (place === 'phone') return t('backup.saving.onPhone');
+  if (place === 'cloud') return t('backup.saving.cloud');
+  if (place === 'unsure') return t('backup.saving.unsure');
+  return iphone ? t('backup.saving.wait') : t('backup.saving.eject');
 }
 
 /** Under a copy on the phone's own card: that it goes with the phone, and how old the backup saved to keep apart is. */
@@ -128,7 +184,7 @@ export function cardGoesLine(saved: BackupRecord | null, now: number): string {
 
 export type BackupSaved = { outcome: 'ok'; parts: number; names: string[] } & BackupHolds | { outcome: Exclude<BackupOutcome, 'ok'> };
 
-/** What a picked backup holds, before it is restored. */
+/** What a picked backup holds, before it is restored. `have`, `missing`: its parts' numbers. */
 export interface BackupLook extends BackupHolds {
   savedBy: string;
   savedAt: number;
@@ -140,7 +196,7 @@ export interface BackupLook extends BackupHolds {
 
 export interface BackupRestoreCounts {
   own: number; teammates: number; rejected: number; already: number; waiting: number; refused: number;
-  files: number; filesAlready: number; damaged: { events: number; files: number };
+  files: number; filesAlready: number; damaged: { events: number; files: number; changes: number };
   streams: { orgId: string; streamId: string }[];
 }
 
@@ -155,11 +211,11 @@ export interface SaveAsk {
   /** Name the file plainly, saying nothing of the app (a phone that wears a cover, decisions.md 171). */
   plainNames: boolean;
   now: number;
-  /** Signs what is still unsigned, where Share nearby can sign. */
-  signFirst?: () => Promise<unknown>;
-  /** Recordings the server has not confirmed though their changes went up (the open language's upload list). */
-  moreFiles?: () => Promise<{ hash: string; format?: string; orgId: string; streamId: string }[]>;
   progress?: (done: number, total: number) => void;
+  /** How far the phone is with the password of a backup already in the folder, 0 to 1. */
+  heard?: (done: number) => void;
+  /** Whether the person pressed Cancel. */
+  stopped?: () => boolean;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -175,23 +231,31 @@ export function backupFileName(at: Date, plain: boolean, part: number): string {
   return plain ? `backup-${day}${suffix}.bin` : `langquest-backup-${day}-${pad(at.getHours())}${pad(at.getMinutes())}${suffix}.lqb`;
 }
 
+/** "12 recordings and 340 changes", "12 recordings" or "340 changes": the words a backup's counts use. */
+function countsLine(recordings: number, changes: number): string {
+  if (recordings > 0 && changes > 0) return t('backup.holds.both', { recordings: t('backup.holds.recordings', { count: recordings }), changes: t('backup.holds.changes', { count: changes }) });
+  return recordings > 0 ? t('backup.holds.recordings', { count: recordings }) : t('backup.holds.changes', { count: changes });
+}
+
 /** "12 recordings and 340 changes, from 3 people · 410 MB". */
 export function holdsLine(h: BackupHolds): string {
-  const what = h.recordings > 0
-    ? t('backup.holds.both', { recordings: t('backup.holds.recordings', { count: h.recordings }), changes: t('backup.holds.changes', { count: h.changes }) })
-    : t('backup.holds.changes', { count: h.changes });
+  const what = countsLine(h.recordings, h.changes);
   const who = h.people > 1 ? t('backup.holds.people', { what, count: h.people }) : what;
   return t('backup.holds.size', { what: who, size: formatBytes(h.bytes) });
 }
 
 /**
- * The fold's line: whether the kept folder is in trouble, that there is nothing to back up, or when
- * the last backup was saved. Calm in each but the first: nothing nudges.
+ * The fold's line: whether the kept folder is in trouble, that there is nothing to back up, that
+ * all of it is in the last backup, or when that was saved. Calm in each but the first: nothing nudges.
  */
-export function backupLine(records: BackupRecords, kept: 'card' | 'folder' | null, now: number, nothingWaiting = false): { line: string; tone: 'amber' | null } {
+export function backupLine(records: BackupRecords, kept: 'card' | 'folder' | null, now: number, waiting: BackupWaiting | null = null): { line: string; tone: 'amber' | null } {
   const { saved, folder } = records;
-  if (kept && folder?.folderGone) return { line: kept === 'card' ? t('backup.line.cardGone') : t('backup.line.folderGone'), tone: 'amber' };
-  if (nothingWaiting) return { line: t('backup.line.nothing'), tone: null };
+  const trouble = keptTrouble(records, kept);
+  if (trouble) return { line: trouble, tone: 'amber' };
+  if (waiting && none(waiting) && none(waiting.off) && !(kept && folder?.only)) return { line: t('backup.line.nothing'), tone: null };
+  // An iPhone's kept folder is on a stick, so it is one kept apart too.
+  const apartAt = Math.max(saved?.at ?? 0, kept === 'folder' ? folder?.at ?? 0 : 0);
+  if (waiting?.apart && none(waiting.apart) && apartAt > 0 && !saved?.withPhone) return { line: t('backup.line.all', { ago: formatAgo(apartAt, now) }), tone: null };
   if (kept && folder && folder.at > 0) {
     const ago = formatAgo(folder.at, now);
     return { line: kept === 'card' ? t('backup.line.card', { ago }) : t('backup.line.folder', { ago }), tone: null };
@@ -200,28 +264,45 @@ export function backupLine(records: BackupRecords, kept: 'card' | 'folder' | nul
   return { line: last && last.at > 0 ? t('backup.line.saved', { ago: formatAgo(last.at, now) }) : t('backup.line.never'), tone: null };
 }
 
+/** That the kept copy could not be written, on the fold and on Me; null when it is well. */
+export function keptTrouble(records: BackupRecords, kept: 'card' | 'folder' | null): string | null {
+  if (!kept || !records.folder?.folderGone) return null;
+  return kept === 'card' ? t('backup.line.cardGone') : t('backup.line.folderGone');
+}
+
 /** Why a save, a folder update or a restore did not go through, in words. */
 export function outcomeLine(o: Exclude<BackupOutcome, 'ok'>): string {
   return t(`backup.outcome.${o}`);
 }
 
-/** A restore's result, in a few lines. */
+/** Backups picked that are left out, and why: a restore that said nothing of them would look whole. */
+export function leftOutLine(left: { count: number; why: Exclude<BackupOutcome, 'ok'> }): string {
+  return `${t('backup.restoring.left', { count: left.count })} ${outcomeLine(left.why)}`;
+}
+
+/** A restore's result, in a few lines; nothing for a zero. */
 export function restoredLines(r: BackupRestoreCounts, notHere: number): string[] {
-  const lines = [t('backup.restored.own', { count: r.own }), t('backup.restored.teammates', { count: r.teammates })];
+  const lines: string[] = [];
+  if (r.own > 0) lines.push(t('backup.restored.own', { count: r.own }));
+  if (r.teammates > 0) lines.push(t('backup.restored.teammates', { count: r.teammates }));
   if (r.files > 0) lines.push(t('backup.restored.files', { count: r.files }));
   if (r.already + r.filesAlready > 0) lines.push(t('backup.restored.already', { count: r.already + r.filesAlready }));
   if (r.rejected > 0) lines.push(t('backup.restored.rejected', { count: r.rejected }));
   if (r.waiting > 0) lines.push(t('backup.restored.waiting', { count: r.waiting }));
   if (r.refused > 0) lines.push(t('backup.restored.refused', { count: r.refused }));
-  const damaged = r.damaged.events + r.damaged.files;
-  if (damaged > 0) lines.push(t('backup.restored.damaged', { count: damaged }));
+  const { changes, files } = r.damaged;
+  if (changes + files > 0) lines.push(t('backup.restored.damaged', { what: countsLine(files, changes) }));
   if (notHere > 0) lines.push(t('backup.restored.notHere', { count: notHere }));
-  return lines;
+  return lines.length ? lines : [t('backup.restored.none')];
 }
 
-/** The parts a restore still needs, as a line; null when it has every one. */
+/**
+ * The files a restore still needs, as a line; null when it has every one. Saving calls each part a
+ * file, and a file is found by its name: the first has no number, the others end in `-part2` and on
+ * (`backupFileName`).
+ */
 export function missingLine(look: Pick<BackupLook, 'missing' | 'knownTotal' | 'have'>): string | null {
-  if (look.missing.length) return t('backup.parts.missing', { parts: look.missing.map((n) => formatNumber(n)).join(', ') });
+  if (look.missing.length) return t('backup.parts.missing', { files: joinAnd(look.missing.map((n) => (n === 1 ? t('backup.parts.first') : `…-part${n}`))) });
   if (look.knownTotal === null) return t('backup.parts.more', { have: formatNumber(look.have.length) });
   return null;
 }

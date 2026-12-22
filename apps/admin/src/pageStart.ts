@@ -182,7 +182,7 @@ const CLAUDE_WORK = {
   proving: 'Claude proves the cause first, then writes the fix.',
   stopped: 'Claude tried and stopped.',
   noanswer: 'Claude started and gave no answer.',
-  person: 'A developer works on it in Linear.',
+  person: 'A developer works on it.',
   queued: 'Claude has not tried it yet.'
 };
 /** The issues Claude never tried, in the order the runs take them: the oldest first. */

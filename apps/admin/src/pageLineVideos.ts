@@ -23,7 +23,7 @@ export const VL_CSS = String.raw`
 /** Pure: the words of each state and end. */
 export const VL_LOGIC = String.raw`
 const VL_STATES = { you: 'Waits on you', claude: 'Claude writes the change', test: 'Test film and checks, then it merges itself', film: 'Merged: waits for the next film', app: 'Claude fixes the app' };
-const VL_ENDS = { filmed: ['✓', 'Filmed again'], unneeded: ['✓', 'No change needed'], rejected: ['×', 'Rejected', true], closed: ['×', 'Closed with no merge', true], linear: ['L', 'Sent to Linear as an app issue', true] };
+const VL_ENDS = { filmed: ['✓', 'Filmed again'], unneeded: ['✓', 'No change needed'], rejected: ['×', 'Rejected', true], closed: ['×', 'Closed with no merge', true], linear: ['L', 'Filed as an app issue', true] };
 /**
  * A change's bar (pageLine.ts lnParts) from its moments (sources/videoLine.ts). sent: when a message to Claude went
  * from one of its cards, sent and not yet in the server's moments (pageSends.ts SENDS): a bar that waits on the

@@ -738,6 +738,12 @@ where e.org_id=? and e.stream_id=? and e.status='nearby' group by 1`,
     await this.writer.run(() => this.db.run(`delete from meta where substr(key, 1, length(?)) = ?`, [prefix, prefix]));
   }
 
+  async metaUnder(prefix: string): Promise<Map<string, string>> {
+    if (prefix === '') return new Map();
+    const rows = await this.db.all<{ key: string; value: string }>(`select key, value from meta where substr(key, 1, length(?)) = ?`, [prefix, prefix]);
+    return new Map(rows.map((r) => [r.key.slice(prefix.length), r.value]));
+  }
+
   private async setMetaOn(db: SqlDriver, key: string, value: string): Promise<void> {
     await db.run(
       `insert into meta (key, value) values (?, ?) on conflict(key) do update set value = excluded.value`,

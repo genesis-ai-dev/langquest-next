@@ -18,7 +18,7 @@
  * record, never a failed pass.
  */
 /** The jobs `diag.job_schedule` knows; the database refuses any other. */
-export type JobName = 'projection' | 'push_delivery' | 'v2_import' | 'job_starts' | 'webhook_dispatch' | 'invite_email' | 'verification_email' | 'password_reset_email' | 'worker_requests' | 'worker_cron' | 'fold_canary' | 'blob_reconcile' | 'account_delete' | 'tutorial_publish' | 'tutorial_intake' | 'tutorial_comments' | 'tutorial_review' | 'user_issue_watch' | 'user_issue_look' | 'snapshot_purge' | 'org_export' | 'backup_open';
+export type JobName = 'projection' | 'push_delivery' | 'v2_import' | 'job_starts' | 'webhook_dispatch' | 'invite_email' | 'verification_email' | 'password_reset_email' | 'worker_requests' | 'worker_cron' | 'fold_canary' | 'blob_reconcile' | 'account_delete' | 'tutorial_publish' | 'tutorial_intake' | 'tutorial_comments' | 'tutorial_review' | 'user_issue_watch' | 'user_issue_look' | 'snapshot_purge' | 'org_export' | 'backup_open' | 'issues_copy';
 export interface JobRun {
     job: JobName;
     /** Milliseconds since 1970. */

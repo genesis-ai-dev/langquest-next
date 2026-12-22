@@ -46,7 +46,7 @@ export const REPORT_CSS = String.raw`
 /** Pure: apps/admin/test/reports.test.ts runs these with new Function. */
 export const REPORT_LOGIC = String.raw`
 /** The tabs of the User reports page, in order. */
-const REPORT_TABS = [['open', 'Open'], ['waiting', 'Not in Linear yet'], ['idea', 'Ideas'], ['closed', 'Fixed or closed'], ['noise', 'Not a problem'], ['archived', 'Archived'], ['all', 'All']];
+const REPORT_TABS = [['open', 'Open'], ['waiting', 'Not an issue yet'], ['idea', 'Ideas'], ['closed', 'Fixed or closed'], ['noise', 'Not a problem'], ['archived', 'Archived'], ['all', 'All']];
 /** The marks staff give a report or an email, as each button says them; open is none. */
 const REPORT_MARKS = [['in_progress', 'In progress'], ['resolved', 'Resolved'], ['archived', 'Archived']];
 const MARK_SAID = { in_progress: 'In progress', resolved: 'Resolved', archived: 'Archived' };
@@ -159,8 +159,8 @@ function contactEmailsHtml(d) {
   const box = (m) => esc(m.mailbox) + ': ' + (failing(m) ? '<span class="bad">not read, ' + esc(m.failure || 'the job could not read the mailbox') + '</span> (' + when(m.failedAt) + ')'
     : m.readAt ? 'read ' + when(m.readAt) : '<span class="muted">not read yet</span>');
   let h = '<div class="stats">' + stat(num(d.week), 'emails in the last 7 days', '', '') + stat(num(d.total), 'emails in the last 90 days', '', '') + '</div>';
-  h += d.mailboxes.length ? '<p class="muted">' + d.mailboxes.map(box).join('<br>') + '. Every 10 minutes the job copies the new emails here, and Claude reads each one within 15 minutes: it files a problem in Linear for the agent team, or says why it is not one. Answer them from the mailbox: this page shows a copy.</p>'
-    : '<p class="muted">The job has not read contact@langquest.org yet. It reads it every 10 minutes once the GitHub secret CONTACT_MAILBOX_PASSWORD is set.</p>';
+  h += d.mailboxes.length ? '<p class="muted">' + d.mailboxes.map(box).join('<br>') + '. Every 10 minutes the job copies the new emails here, and Claude reads each one within 15 minutes: it files a problem as an issue for the agent team, or says why it is not one. Answer them from the mailbox: this page shows a copy.</p>'
+    : '<p class="muted">The job has not read contact@langquest.org yet. It reads it every 10 minutes once a developer gives the job the mailbox\'s password in GitHub.</p>';
   if (!d.emails.length) return h + '<p class="muted">No emails in the last 90 days.</p>';
   const t = emailTabs(d.emails, emailTabChosen);
   const person = (name, address) => (name ? esc(name) + ' ' : '') + '&lt;' + esc(address) + '&gt;';
@@ -168,7 +168,7 @@ function contactEmailsHtml(d) {
   const size = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
   const issueLink = (e) => safeLink(e.issueUrl) ? outLink(e.issueUrl, esc(e.issue), 'lin') : '<b>' + esc(e.issue) + '</b>';
   // What Claude decided, in one line: its issue and the issue's state, or why it is not a problem, or when it looks.
-  const claude = (e) => e.issue ? 'In ' + issueLink(e) + (e.title ? ': ' + esc(e.title) : '') + '. ' + (e.closedAt ? 'Closed in Linear (' + esc(e.state || 'closed') + ').' : 'Claude\'s agent team works on it. ' + esc(e.state || 'Open') + ' in Linear.')
+  const claude = (e) => e.issue ? 'In ' + issueLink(e) + (e.title ? ': ' + esc(e.title) : '') + '. ' + (e.closedAt ? 'Closed (' + esc(e.state || 'closed') + ').' : 'Claude\'s agent team works on it. ' + 'It is ' + esc(e.state || 'Open') + '.')
     : e.verdict === 'fixed' ? 'Claude found it fixed already' + (e.fixedBy ? ' by ' + prLink({ number: e.fixedBy }) : '') + '.' + (e.note ? ' ' + esc(e.note) : '')
     : e.verdict === 'noise' ? 'Not a problem: ' + esc(e.note || 'Claude judged it not a problem.')
     : e.mark === 'resolved' || e.mark === 'archived' ? 'Claude did not read it: it was marked ' + esc(MARK_SAID[e.mark].toLowerCase()) + ' first.'
@@ -235,18 +235,18 @@ function reportCard(r, tab, ud, prs) {
   const pics = r.issue && at === 'open' ? fixPictures(record, r.issue, !!fixFor(record, way ? way.pr : null), ud && ud.diagrams ? ud.diagrams[r.issue] : null, own)
     : r.screenshot || r.picture ? fixPictures(null, '', false, null, own) : '';
   const openNext = () => {
-    if (way && way.pr && way.pr.number) return prLink(way.pr) + (way.tab === 'merged' ? ' merged. ' + esc(r.issue) + ' is ' + esc(r.state || 'open') + ' in Linear.' : way.claude ? ' merges without a person when its checks pass.' : ' waits on its merge.');
+    if (way && way.pr && way.pr.number) return prLink(way.pr) + (way.tab === 'merged' ? ' merged. ' + esc(r.issue) + ' is ' + esc(r.state || 'open') + '.' : way.claude ? ' merges without a person when its checks pass.' : ' waits on its merge.');
     if (fixFor(record, null) && record.decision === 'none') return planGoing(record) ? planLine(record.plan) : noFixSaid(record);
     return r.solution ? esc(r.solution) : way ? esc(stepWords(ISSUE_STEPS, way.at) || way.pill) + '.' : '';
   };
   const next = {
     open: openNext(),
-    waiting: 'The watch for user issues looks at it at its next run, ' + watchSaid() + '. It files it in Linear or adds it to an issue the team has.',
-    idea: 'Ideas do not go to Linear. Read it, and tell the team when you want it built.',
+    waiting: 'The watch for user issues looks at it at its next run, ' + watchSaid() + '. It files it as an issue or adds it to an issue the team has.',
+    idea: 'Ideas do not become issues. Read it, and tell the team when you want it built.',
     archived: 'A staff member archived it ' + when(r.markedAt) + '.',
-    closed: r.mark === 'resolved' ? 'A staff member marked it resolved ' + when(r.markedAt) + '.' + (r.issue ? ' ' + esc(r.issue) + ' is ' + esc(r.state || 'open') + ' in Linear.' : '')
+    closed: r.mark === 'resolved' ? 'A staff member marked it resolved ' + when(r.markedAt) + '.' + (r.issue ? ' ' + esc(r.issue) + ' is ' + esc(r.state || 'open') + '.' : '')
       : !r.issue ? (fixedIn ? fixedIn + ' fixed it before the watch looked.' : 'A change on main fixed it before the watch looked.')
-      : (fixedIn ? 'Fixed in ' + fixedIn + '. ' : '') + esc(r.issue) + ' is ' + esc(r.state || 'closed') + ' in Linear' + (r.closedAt ? ', ' + when(r.closedAt) : '') + '.',
+      : (fixedIn ? 'Fixed in ' + fixedIn + '. ' : '') + esc(r.issue) + ' is ' + esc(r.state || 'closed') + (r.closedAt ? ', ' + when(r.closedAt) : '') + '.',
     noise: r.note ? esc(r.note) : 'The watch judged it not a problem.'
   }[at];
   // The face (pageFace.ts): what the person said, then, for a report on an open issue, its issue's face.
@@ -272,7 +272,7 @@ function reportCard(r, tab, ud, prs) {
         ['Known', r.known && at === 'open' ? '<p>' + esc(r.known) + '</p>' : ''],
         ['Next', next]
       ],
-      bar: (r.issue && safeLink(r.issueUrl) ? outLink(r.issueUrl, 'Open ' + esc(r.issue) + ' in Linear', 'button') : '') +
+      bar: (r.issue && safeLink(r.issueUrl) ? outLink(r.issueUrl, 'Open ' + esc(r.issue), 'button') : '') +
         (r.issue && row ? '<a class="ilink" href="' + esc(cardHref('userissues', r.issue)) + '">Its card on User issues</a>' : '') +
         reportMarks('report', r.id, r.mark, r.markedAt, r.issue)
     },
@@ -287,17 +287,17 @@ function userReportsHtml(d) {
   const t = reportTabs(reports, reportTabChosen);
   const open = t.count.open, waiting = t.count.waiting;
   const lead = open || waiting
-    ? '<p class="rplead"><b>' + (open ? countOf(open, 'problem that people sent is', 'problems that people sent are') + ' open in Linear.' : '') +
+    ? '<p class="rplead"><b>' + (open ? countOf(open, 'problem that people sent is', 'problems that people sent are') + ' open.' : '') +
       (waiting ? ' ' + countOf(waiting, 'new report waits', 'new reports wait') + ' for the watch.' : '') + '</b> The fix team takes these before every other issue.</p>'
     : '<p class="rplead calm"><b>No problem that people sent is open.</b> The fix team takes a new one before every other issue.</p>';
-  const stats = '<div class="stats">' + stat(num(open), 'open in Linear', open ? 'warn' : '', NOW) + stat(num(waiting), 'not in Linear yet', waiting ? 'warn' : '', NOW) +
+  const stats = '<div class="stats">' + stat(num(open), 'open', open ? 'warn' : '', NOW) + stat(num(waiting), 'not issues yet', waiting ? 'warn' : '', NOW) +
     stat(num(t.count.closed), 'fixed or closed', '', '90 days') + stat(num(t.count.idea), 'ideas', '', '90 days') + stat(num(d.test || 0), 'from test accounts, not shown', '', '90 days') + '</div>';
   if (!reports.length) return lead + stats + '<p class="muted">Nobody sent a report in the last 90 days.</p>';
   return lead + stats + '<div class="rplist"><div class="itabs" role="group" aria-label="Reports by state">' +
     REPORT_TABS.filter((x) => x[0] === 'all' || x[0] === 'open' || t.count[x[0]]).map((x) =>
       '<button type="button" data-rptab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' +
     '<div class="icards">' + reports.map((r) => reportCard(r, t.tab, ud, prs)).join('') + '</div>' +
-    '<p class="rpnote">Each problem is also a card on <a href="#g/userissues">User issues</a>, with the same talk with Claude. Linear keeps each issue\'s state.</p></div>';
+    '<p class="rpnote">Each problem is also a card on <a href="#g/userissues">User issues</a>, with the same talk with Claude. The Issues page keeps each issue\'s state.</p></div>';
 }
 document.addEventListener('click', (e) => {
   // A mark, or Turn into an issue, on a report or an email (reportMarks).
@@ -310,7 +310,7 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest && e.target.closest('[data-rpissue]');
   if (t) {
     const v = t.dataset.rpissue.split(':');
-    if (confirm('Make a Linear issue of it? Claude\'s agent team then works on it.')) perform({ kind: 'report-issue', source: v[0], id: v[1] }, t);
+    if (confirm('Make an issue of it? Claude\'s agent team then works on it.')) perform({ kind: 'report-issue', source: v[0], id: v[1] }, t);
     return;
   }
   // The emails' tabs (pageOpsRender.ts contactemails).

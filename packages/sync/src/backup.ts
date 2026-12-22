@@ -5,6 +5,7 @@
  */
 export * from './backupContents';
 export * from './backupWrite';
+export * from './backupKeep';
 export * from './backupRead';
 export * from './backupRestore';
 export * from './backupDiag';

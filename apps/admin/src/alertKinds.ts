@@ -43,6 +43,11 @@ export interface AlertKind {
   /** A person acts on it on a page (grant, publish, renew), not a code change. */
   person?: true;
   /**
+   * What that person does, when it is not in a list on the dashboard: the card says it in place of "Do this
+   * yourself, in the list on this page." (LAN-560).
+   */
+  act?: string;
+  /**
    * The line says the page could not ask a provider, not that LangQuest has a problem: it gets no Linear issue
    * (docs/decisions/2026-11-17-each-ops-line-has-a-linear-issue.md, "Could not read"), and the next check reads it again.
    */
@@ -198,16 +203,18 @@ export const KINDS = {
   'comments-held': { part: 'tutorials', title: 'YouTube comments wait for review', recheck: LIVE, person: true },
   'videos-stuck': { part: 'tutorials', title: 'Chosen videos are not on YouTube', recheck: LIVE },
   'suggestions-wait': { part: 'videofeedback', title: 'Video suggestions wait for a yes or no', recheck: LIVE, person: true },
-  'changes-not-filed': { part: 'videofeedback', title: 'Accepted video changes are not in Linear', recheck: { daily: ['10:00'], takesMin: 30 } },
-  'user-issues-open': { part: 'userissues', title: 'User issues are open in Linear', recheck: LIVE, person: true },
+  'changes-not-filed': { part: 'videofeedback', title: 'Accepted video changes are not issues yet', recheck: { daily: ['10:00'], takesMin: 30 } },
+  'user-issues-open': { part: 'userissues', title: 'User issues are open', recheck: LIVE, person: true },
   'user-issues-waiting': { part: 'userissues', title: 'Problems wait for the watch for user issues', recheck: { everyMin: 15 }, person: true },
   'user-issue-watch-failed': { part: 'userissues', title: 'The watch for user issues failed', recheck: { everyMin: 15 } },
   // Each research item has its Linear issue already (scripts/agent-research.mjs files it): a person acts on these two.
   'research-security-hole': { part: 'research', title: 'A serious security hole waits for a fix', recheck: LIVE, person: true },
   'research-waits': { part: 'research', title: 'Research items wait for a developer', recheck: LIVE, person: true },
   'research-stopped': { part: 'research', title: 'The research team stopped writing reports', recheck: { daily: ['13:23'], takesMin: 60 } },
-  // The job that copies the emails of contact@langquest.org (contact-emails.yml): a person sets its password.
-  'contact-mailbox-failed': { part: 'contactemails', title: 'Emails to the contact address do not reach the dashboard', recheck: { everyMin: 10 }, person: true },
+  // The job that copies the emails of contact@langquest.org (contact-emails.yml): a developer sets its password. The
+  // line's own words (sources/ops.ts contactFailureSaid) say what a developer does; the staff answer from the mailbox.
+  'contact-mailbox-failed': { part: 'contactemails', title: 'Emails to the contact address do not reach the dashboard', recheck: { everyMin: 10 }, person: true,
+    act: 'Read and answer new emails in the contact mailbox itself until this line goes.' },
   'contact-mailbox-late': { part: 'contactemails', title: 'The job that reads the contact address is late', recheck: { everyMin: 10 } },
   'forward-failed': { part: 'forwarding', title: 'Copies of reports and contact emails did not reach every address', recheck: { everyMin: 10 } },
   'roadmap-suggestions': { part: 'roadmap', title: 'Roadmap suggestions wait for an answer', recheck: LIVE, person: true },
