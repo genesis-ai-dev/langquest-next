@@ -21,6 +21,30 @@ export async function fileSuggestion(db: SupabaseClient, id: string): Promise<st
 }
 
 /**
+ * Each problem whose fault the nightly look found gone (migration 20261222200000_tutorial_answers.sql): its issue gets
+ * a comment that says why, and closes as done. One that a pull request closed already gets nothing. Returns how many
+ * it closed; one that fails is tried again after the next look.
+ */
+export async function closeGone(db: SupabaseClient): Promise<number> {
+  const { data, error } = await db.rpc('ops_problem_issues_gone');
+  if (error) throw new Error(`ops_problem_issues_gone: ${error.message}`);
+  const issues = dbIssues(issueRpc(db), 'Tutorial films');
+  const gone = data as { issue: string; why: string[] }[];
+  const closed = new Set((await issues.states(gone.map((g) => g.issue))).filter((s) => s.closed).map((s) => s.issue));
+  let done = 0;
+  for (const { issue, why } of gone) {
+    if (!closed.has(issue)) {
+      await issues.comment(issue, `Claude looked again and the fault is gone.\n\n${why.map((w) => `- ${w}`).join('\n')}`);
+      await issues.close(issue, 'completed');
+      done += 1;
+    }
+    const kept = await db.rpc('ops_problem_issue_closed', { p_issue: issue });
+    if (kept.error) throw new Error(`ops_problem_issue_closed: ${kept.error.message}`);
+  }
+  return done;
+}
+
+/**
  * Each problem of a tutorial video that waits on a person, filed as an issue now (migration
  * 20261216011500_tutorial_problems.sql): after the nightly look made its suggestions, and after a change Claude
  * could not make. At most `limit` in one call; the comments job files the rest at night. Returns how many it filed.

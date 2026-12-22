@@ -294,9 +294,22 @@ jobs:
             e2e/results/tutorials/films/*/*/check.json
             e2e/results/tutorials/films/*/*/check/*
           if-no-files-found: ignore
+      # What a test film's frame check found, for the fix run (scripts/tutorial-review-test.mjs): the fix passes when
+      # its own fault is gone, whatever else is wrong in the video or in another language.
+      - name: Keep what the test film shows
+        if: ${{ always() && inputs.test }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-film-${{ matrix.language }}
+          path: ${{ runner.temp }}/out/status-${{ matrix.language }}.json
+          if-no-files-found: ignore
+          retention-days: 7
+      # A video that failed or was held turns this job red, and has a problem of its own on the dashboard; the job's
+      # own issue is for a night that did not get to the end, and closes when one does (nightly-report.mjs filmsStatus).
       - name: Tell the issues
         if: ${{ always() && !inputs.test }}
         env:
           JOB_STATUS: ${{ job.status }}
+          KEPT: ${{ steps.release.outcome }}
           DRY: ${{ github.ref != 'refs/heads/main' && '--dry-run' || '' }}
-        run: node scripts/nightly-report.mjs job --name "tutorials-$LANGUAGE" --status "$JOB_STATUS" --sha "$GITHUB_SHA" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" $DRY
+        run: node scripts/nightly-report.mjs job --name "tutorials-$LANGUAGE" --status "$JOB_STATUS" --films "$RUNNER_TEMP/out/status-$LANGUAGE.json" --kept "$KEPT" --close --sha "$GITHUB_SHA" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" $DRY

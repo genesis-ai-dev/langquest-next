@@ -19,8 +19,15 @@ import { DISGUISE } from './watch-model.mjs';
 // reads it, and the merge queue merges it when guardrails pass. The merge films the video again (183). A
 // pull request whose checks fail, or that has not merged within a day, is closed by a later `queue`.
 
-/** The changes Claude makes; a code change goes to Linear and a new video is made by a person (server/tutorialFeedback.ts FIXABLE_KINDS). */
+/** The changes Claude makes; a code change becomes an issue and a new video is made by a person (server/tutorialFeedback.ts FIXABLE_KINDS). */
 export const FIXABLE = ['script', 'screen', 'voice', 'instruction'];
+/**
+ * Whether Claude may accept a suggestion itself: a change to a video, or the app's words of one language other than
+ * English (server/tutorialFeedback.ts clearKind says the same).
+ */
+export const clearKind = (kind, language) => ['script', 'screen', 'voice'].includes(kind) || (kind === 'code' && !!language && language !== 'en');
+/** Whether the fix run makes this accepted suggestion: one of FIXABLE, or the app's words Claude found clear. */
+export const makes = (s) => FIXABLE.includes(s?.kind) || (s?.kind === 'code' && s.clear === true && clearKind(s.kind, s.language));
 export const FIX_LIMITS = { files: 20, bytes: 200_000, summary: 3000, noFix: 1000, already: 1000, why: 1000, plain: 300 };
 /** A fix's pull request that has not merged in this long is closed, and its fix failed. */
 export const OPEN_HOURS = 24;
@@ -90,9 +97,12 @@ export function openVerdict(gateRuns, at, now = Date.now()) {
  * (e2e/tutorials/<video>.ts) and what other languages say (e2e/tutorials/lines/<language>.json). `film`: also
  * the film code the videos share and its tests (e2e/tutorials/<name>.ts, never FILM_PIPELINE), and the app's
  * words in one language other than English (apps/mobile/src/i18n/<language>.json, values only: wordsRefusal).
- * A change that a stranger's comment shaped, and no person accepted, stays `video`.
+ * A change that a stranger's comment shaped, and no person accepted, stays `video`. `words`: a clear `code`
+ * suggestion, the app's words of its one language and what the videos say in that language, nothing else
+ * (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md).
  */
 export function fixScope(suggestion) {
+  if (suggestion?.kind === 'code') return 'words';
   const fromComment = (Array.isArray(suggestion?.inputs) ? suggestion.inputs : []).some((i) => i?.kind === 'comment');
   return fromComment && suggestion?.clear === true ? 'video' : 'film';
 }
@@ -127,15 +137,16 @@ export function testLanguages(paths) {
 export const TEST_WAIT_MINUTES = 30;
 
 /**
- * Where a fix's test film is (decisions.md 186, amended 2026-12-14), from tutorials.yml's runs on the fix's
- * branch: null while none has finished (or none started), `passed` when the newest finished green (every video
- * named filmed, and the frame check found nothing wrong), else `failed` with its run.
+ * Where a fix's test film is (decisions.md 186, amended 2026-12-14), from tutorials.yml's runs of the pull request's
+ * own commit (a closed try's run on the same branch says nothing of this one): null while none has finished (or none
+ * started), `passed` when the newest finished green (every video named filmed, and the frame check found nothing
+ * wrong), else not, with its run: tutorial-review-test.mjs then says whether the fault the fix is for is gone.
  */
 export function testVerdict(runs) {
   const newest = [...(runs ?? [])].sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))[0];
   if (!newest || newest.status !== 'completed') return null;
-  if (newest.conclusion === 'success') return { passed: true, url: newest.html_url ?? null };
-  return { passed: false, url: newest.html_url ?? null, conclusion: newest.conclusion ?? 'unknown' };
+  if (newest.conclusion === 'success') return { passed: true, run: newest.id ?? null, url: newest.html_url ?? null };
+  return { passed: false, run: newest.id ?? null, url: newest.html_url ?? null, conclusion: newest.conclusion ?? 'unknown' };
 }
 
 /** The test film of a fix: tutorials.yml on its branch, for its video, in test mode (nothing goes up). */
@@ -149,12 +160,20 @@ export async function dispatchTestFilm(branch, video, paths, token = process.env
 
 /**
  * Why a fix may not go on, or null. With scope `video` it changes only the video's own file and what other
- * languages say; with `film` also the shared film code and one language's app words (fixScope). Never the
- * filming's pipeline, the app's code, English, a workflow or a script.
+ * languages say; with `film` also the shared film code and one language's app words (fixScope); with `words` only
+ * the app's words and the videos' lines of `language`. Never the filming's pipeline, the app's code, English, a workflow or a script.
  */
-export function fixRefusal(paths, bytes, video, scope = 'video') {
+export function fixRefusal(paths, bytes, video, scope = 'video', language = null) {
   if (!VIDEO.test(video ?? '')) return 'it names no video';
   if (!paths.length) return 'it changes nothing';
+  if (scope === 'words') {
+    if (!LANGUAGE.test(language ?? '') || language === 'en') return 'it names no language other than English';
+    const own = [`apps/mobile/src/i18n/${language}.json`, `e2e/tutorials/lines/${language}.json`];
+    const other = paths.find((p) => !own.includes(p));
+    if (other !== undefined) return `it changes ${other}; a fix of one language's words changes only ${own.join(' and ')}`;
+    if (bytes > FIX_LIMITS.bytes) return `it is ${Math.round(bytes / 1000)} KB, more than ${FIX_LIMITS.bytes / 1000}`;
+    return null;
+  }
   const lines = (p) => /^e2e\/tutorials\/lines\/[A-Za-z-]{2,12}\.json$/.test(p);
   const film = (p) => {
     const m = FILM_FILE.exec(p);
@@ -353,7 +372,7 @@ export function fixPull(suggestion, fix, checks, run, vet) {
     '',
     `**The second check** (a Claude that read only this change, never what was asked): ${vet?.why ?? 'not run'}`,
     '',
-    'First the video is filmed from this branch, as a test that puts nothing on YouTube. When that film passes the frame check, this pull request merges itself once its checks pass: no person needs to read or merge it (decisions.md 186, amended 2026-11-16 and 2026-12-14). When the test film fails, the pull request is closed and Claude tries again, up to 3 times. When it is merged into main, the video is filmed again at once, and its film names this pull request as the cause. To stop it, close it.',
+    'First the video is filmed from this branch, as a test that puts nothing on YouTube. When the fault is gone in that film and the change made no new one, this pull request merges itself once its checks pass: no person needs to read or merge it (decisions.md 186, amended 2026-11-16, 2026-12-14 and 2026-12-22). When the test film does not pass, the pull request is closed and Claude tries again, up to 3 times. When it is merged into main, the video is filmed again at once, and its film names this pull request as the cause. To stop it, close it.',
     '',
     // The problem's own Linear issue (migration 20261216011500_tutorial_problems.sql): the pipeline moves it when this merges.
     ...(typeof suggestion.issue === 'string' && /^LAN-\d{1,6}$/.test(suggestion.issue) ? [`Fixes ${suggestion.issue}`, ''] : []),
@@ -362,14 +381,52 @@ export function fixPull(suggestion, fix, checks, run, vet) {
   return { title, body };
 }
 
-export async function github(method, path, body, token = process.env.GITHUB_TOKEN) {
+/** How long a call waits before it asks GitHub again: about 40 seconds over four tries (a test makes it 0). */
+const RETRY = { tries: 4, waitMs: 3000 };
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/**
+ * One call to GitHub. A read that GitHub could not answer (a network error, a 5xx) is asked again; a write is not,
+ * since it may have been done (openPull asks what is there first). A call with no answer at all has status 0.
+ */
+export async function github(method, path, body, token = process.env.GITHUB_TOKEN, retry = RETRY) {
   if (!token) throw new Error('No GITHUB_TOKEN: this job needs it.');
-  const res = await fetch(`${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${REPO}${path}`, {
-    method,
-    headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', ...(body ? { 'content-type': 'application/json' } : {}) },
-    ...(body ? { body: JSON.stringify(body) } : {})
-  });
-  return { status: res.status, json: await res.json().catch(() => ({})) };
+  let last;
+  for (let n = 1; n <= (method === 'GET' ? retry.tries : 1); n += 1) {
+    if (n > 1) await pause(retry.waitMs * 2 ** (n - 1));
+    last = await fetch(`${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${REPO}${path}`, {
+      method,
+      headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', ...(body ? { 'content-type': 'application/json' } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    }).then(async (res) => ({ status: res.status, json: await res.json().catch(() => ({})) }), (e) => ({ status: 0, json: { message: e instanceof Error ? e.message : String(e) } }));
+    if (last.status !== 0 && last.status < 500) break;
+  }
+  return last;
+}
+
+/** The open pull request of a branch, or null: { status, json } as github() gives it, its json the pull request. */
+export async function openPullOf(branch, token = process.env.GITHUB_TOKEN, retry = RETRY) {
+  const got = await github('GET', `/pulls?state=open&base=main&head=${encodeURIComponent(`${REPO.split('/')[0]}:${branch}`)}&per_page=5`, undefined, token, retry);
+  if (got.status !== 200 || !Array.isArray(got.json)) return { status: got.status, json: null };
+  return { status: 200, json: got.json.find((p) => p.head?.ref === branch) ?? null };
+}
+
+/**
+ * Opens a fix's pull request. When GitHub does not answer, or answers with a 5xx, it looks whether the pull request
+ * is there all the same, and asks again when it is not: one short GitHub error no longer ends a fix.
+ */
+export async function openPull(pull, branch, token = process.env.PR_TOKEN, retry = RETRY) {
+  let made;
+  for (let n = 1; n <= retry.tries; n += 1) {
+    if (n > 1) {
+      await pause(retry.waitMs * 2 ** (n - 1));
+      const there = await openPullOf(branch, token, retry);
+      if (there.json) return { status: 201, json: there.json };
+    }
+    made = await github('POST', '/pulls', { title: pull.title, head: branch, base: 'main', body: pull.body, draft: false }, token, retry);
+    if (made.status !== 0 && made.status < 500) break;
+  }
+  return made;
 }
 
 /**

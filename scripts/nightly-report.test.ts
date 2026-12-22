@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
+import { filmsStatus, MANY_FILMS,
   apply,
   issuesOf,
   jobKey,
@@ -177,13 +177,42 @@ describe('what to tell Linear', () => {
     const done: string[] = [];
     const api = {
       create: async (title: string) => { done.push(`create ${title}`); return 'LAN-9'; },
-      comment: async (id: string, body: string) => { done.push(`comment ${id} ${body}`); }
+      comment: async (id: string, body: string) => { done.push(`comment ${id} ${body}`); },
+      close: async (id: string) => { done.push(`close ${id}`); }
     };
     const open = issue('B-2 y [phone]');
     const lines = await apply(api, plan([open], [failing, { key: 'B-2 y [phone]', passed: true }], SHA, URL));
     expect(done).toEqual([`create ${PREFIX}A-1 x [phone]`, `comment ${open.id} ${turnComment('passed', SHA, URL)}`]);
     expect(lines).toEqual([`opened LAN-9: ${PREFIX}A-1 x [phone]`, 'LAN-1: Nightly passed']);
     expect(await apply(api, [])).toEqual(['nothing new to tell Linear']);
+    done.length = 0;
+    expect(await apply(api, plan([open], [{ key: 'B-2 y [phone]', passed: true }], SHA, URL, { close: true }))).toEqual(['LAN-1: closed']);
+    expect(done).toEqual([`comment ${open.id} ${turnComment('passed', SHA, URL)}`, `close ${open.id}`]);
+  });
+
+  it('with close, a pass closes every open issue of that name, also one that said so before, and no closed one', () => {
+    const said = issue('A-1 x [phone]', { id: 'said', comments: [turnComment('passed', 'old0000', URL)] });
+    const closed = issue('A-1 x [phone]', { id: 'closed', stateType: 'completed' });
+    const acts = plan([said, issue('A-1 x [phone]', { id: 'two' }), closed, issue('B-2 y [phone]', { id: 'other' })], [passing], SHA, URL, { close: true });
+    expect(acts.map((a) => a.close?.issue.id)).toEqual(['said', 'two']);
+    expect(plan([said], [failing], SHA, URL, { close: true })[0]!.comment?.issue.id).toBe('said');
+  });
+});
+
+describe('a night of filming', () => {
+  const night = (failed: number, held = 5) => ({ videos: [...Array(failed).fill({ tonight: 'failed' }), ...Array(held).fill({ tonight: 'held' }), { tonight: 'filmed' }] });
+
+  it('is good when it got to its end and kept its films, whatever a few videos did', () => {
+    expect(filmsStatus('failure', night(3), 'success')).toBe('success');
+    expect(filmsStatus('failure', night(MANY_FILMS), 'success')).toBe('success');
+    expect(filmsStatus('success', null, 'skipped')).toBe('success');
+  });
+
+  it('failed when it did not get to its end, did not keep its films, was stopped, or most videos failed', () => {
+    expect(filmsStatus('failure', null, 'success')).toBe('failure');
+    expect(filmsStatus('failure', night(0), 'failure')).toBe('failure');
+    expect(filmsStatus('cancelled', night(0), 'success')).toBe('cancelled');
+    expect(filmsStatus('failure', night(MANY_FILMS + 1), 'success')).toBe('failure');
   });
 });
 

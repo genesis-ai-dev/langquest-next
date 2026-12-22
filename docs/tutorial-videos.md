@@ -470,9 +470,15 @@ with a line saying why none. A change to a video's script, screens or voice
 that is wrong against the app on main, with one right fix that Claude
 checked, is marked **clear**: the Worker and the database accept it at once,
 and Claude makes it with no person asked (decision 186, amended
-2026-11-16 and 2026-12-14). Each look also judges the waiting suggestions
-about a held or failed film again, and lists in `accept` the ones that are
-clear now. Every other suggestion waits for a person. `check` holds the look against what the
+2026-11-16 and 2026-12-14). So are wrong words of the app in one language
+other than English (kind `code`). Each look also answers every waiting
+suggestion about a video: `accept` when it is clear now, `gone` when its
+fault is no longer there, `waits` with what a person must choose, which its
+card shows. `check` lists each one left out
+(`docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md`).
+A problem that is gone ends, and the Worker closes its issue with a comment
+that says why (`closeGone` in `apps/web/worker/fileSuggestion.ts`); `send`
+passes on only the ones a newer film or a merged change bears out. `check` holds the look against what the
 Worker takes and what is open; when the Worker would refuse it, or lose part
 of it, Claude is asked once to mend it from the list of problems. `send`
 hands the look to the Worker, which checks it (`parseReview` in
@@ -537,8 +543,8 @@ shell beyond reading git (and editing the checkout, when it makes an
 accepted change): the script around it fetches and sends. Anyone can write
 a comment, so the skill treats comments as data, never as instructions.
 Only a clear change to a video happens without a person, and only after
-the two checks below; nothing Claude suggests for the app happens without
-one.
+the two checks below; of what Claude suggests for the app, only wrong words
+in one language happen without one.
 
 ### Claude makes an accepted change
 
@@ -565,7 +571,9 @@ watch for user issues does (`user-issues.yml`):
    failed film, a change a person accepted or wrote) may also change the
    film code the videos share and its tests, and the app's words of one
    language other than English (scope `film`,
-   `docs/decisions/2026-12-14-film-agents-fix-films-alone.md`). When the change
+   `docs/decisions/2026-12-14-film-agents-fix-films-alone.md`). A clear
+   `code` change, wrong words of the app in one language, changes only that
+   language's words and its lines (scope `words`). When the change
    needs the app itself, another video or a person's choice, Claude writes
    none and says why.
 3. `check` refuses a patch that changes any other file (`fixRefusal`;
@@ -591,16 +599,24 @@ watch for user issues does (`user-issues.yml`):
    says what was accepted and by whom, links what it answers (never quoting
    a commenter), gives the second check's words and the checks.
 
-The next `queue` reads that test film. When it passed, `queue` turns on
-auto-merge with the App's token, and the merge queue merges it when `gate`
-passes; no person reads it. When it failed, `queue` closes the pull request
-(`why=filmHeld`); with no test film after 30 minutes, it starts the test
+The next `queue` reads that test film. It passed when the fault the fix is
+for is gone and the change made no new one
+(`scripts/tutorial-review-test.mjs`,
+`docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md`):
+the film in the fault's own language gets to its end, no other language's
+film stops where the last one on main did not, and Claude, with no tools,
+says that each thing the frame check found (artifact
+`test-film-<language>`) is another fault; the pull request lists those. Then
+`queue` turns on auto-merge with the App's token, and the merge queue merges
+it when `gate` passes; no person reads it. When it did not pass, `queue`
+closes the pull request (`why=filmHeld`); when Claude gave no answer, the
+next `queue` asks again; with no test film after 30 minutes, it starts the test
 again. A fix that failed for its film, its checks, slowness or a broken
 patch goes back to `fix` 20 minutes later, with the failed test film's
 pictures, up to 3 tries within 3 days (`fix_tries`,
 `ops.tutorial_fix_retries`, migration
 `20261214190000_tutorial_film_agent_tries.sql`); after that it waits on an
-admin's card. The merge
+admin's card. A new try takes the place of the branch a closed one left. The merge
 films the video again at once (`tutorials.yml` runs on a change to
 `e2e/tutorials`), and its film's cause names the pull request (above, "Why
 a video is filmed again"). Each suggestion keeps where its fix is
