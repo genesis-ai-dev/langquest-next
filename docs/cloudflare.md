@@ -12,23 +12,22 @@ Worker" below says how it moved). Workers Builds also deploys the staff
 ops dashboard, `langquest-next-admin` (`docs/admin.md`, decisions.md 160),
 which has no address of its own: the app's Worker hands it `/ops-dashboard`
 and `/ops/api/*` through a service binding.
-Merging to `main` deploys the production Workers, and merging to
-`develop` deploys their `-preview` copies (decisions.md 50,
-`docs/environments.md`); the admin page has none. There is no GitHub Actions workflow and no API token
+Merging to `main` deploys all three; there are no preview copies
+(`docs/environments.md`). There is no GitHub Actions workflow and no API token
 in GitHub. Cloudflare generates the build token. Builds have no secrets at
 all: a deploy carries code and public `vars`, and the Worker keeps the
 secrets `npm run secrets` set on it (decisions.md 51).
 
-| | Invite email | App | Invite email preview | App preview | Admin |
-| --- | --- | --- | --- | --- | --- |
-| Worker name | `langquest-next-invite-email` | `langquest-next` | `langquest-next-invite-email-preview` | `langquest-next-preview` | `langquest-next-admin` |
-| Root directory | repository root | repository root | repository root | repository root | repository root |
-| Production branch | `main` | `main` | `develop` | `develop` | `main` |
-| Non-production branch builds | off | off | off | off | off |
-| Build command | | | | | |
-| Deploy command | `npm run email:deploy` | `npm run web:deploy` | `npm run email:deploy:preview` | `npm run web:deploy:preview` | `npm run admin:deploy` |
-| Build variables and secrets | none | none | none | none | none |
-| Include paths | `apps/invite-email/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs` | `apps/web/*`, `apps/mobile/*`, `packages/core/*`, `packages/sync/*`, `server/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs`, `scripts/build-jobs.mjs`, `scripts/watch-model.mjs`, `scripts/linear-client.mjs` | as invite email | as app | `apps/admin/*`, `server/diagSignals.ts`, `scripts/card-words.mjs`, `packages/core/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs` |
+| | Invite email | App | Admin |
+| --- | --- | --- | --- |
+| Worker name | `langquest-next-invite-email` | `langquest-next` | `langquest-next-admin` |
+| Root directory | repository root | repository root | repository root |
+| Production branch | `main` | `main` | `main` |
+| Non-production branch builds | off | off | off |
+| Build command | | | |
+| Deploy command | `npm run email:deploy` | `npm run web:deploy` | `npm run admin:deploy` |
+| Build variables and secrets | none | none | none |
+| Include paths | `apps/invite-email/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs` | `apps/web/*`, `apps/mobile/*`, `packages/core/*`, `packages/sync/*`, `server/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs`, `scripts/build-jobs.mjs`, `scripts/watch-model.mjs`, `scripts/linear-client.mjs` | `apps/admin/*`, `server/diagSignals.ts`, `scripts/card-words.mjs`, `packages/core/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs` |
 
 The app Worker's include paths cover `server/*` and `scripts/build-jobs.mjs`
 because the job image (The job runner, below) is built from them: without
@@ -56,21 +55,12 @@ peer it would resolve differently: every build failed from 2026-10-16 to
 lockfile too (`npx npm@10 ci --dry-run --ignore-scripts`), should the pin
 ever be lost. The web app's deploy command builds
 the Expo web export first (`npm run export:web`, a few minutes), reading
-`apps/mobile/.env.<env>` and the commit from `WORKERS_CI_COMMIT_SHA`; it fails
+`apps/mobile/.env.production` and the commit from `WORKERS_CI_COMMIT_SHA`; it fails
 if the JavaScript is over its budget. Its custom domains,
-`app.langquest.org`, its alias `next.langquest.org` and
-`next-preview.langquest.org`, are `routes` in
+`app.langquest.org` and its alias `next.langquest.org`, are `routes` in
 `apps/web/wrangler.jsonc` on the `langquest.org` zone in this account; a
 deploy attaches them, and takes the name in DNS without asking. Branch builds stay off so a branch
-never deploys over preview or production.
-
-The preview Workers are the `env.preview` section of each wrangler file
-(vars, bindings and `secrets.required` are not inherited, so they are
-repeated there). `npm run secrets -- preview` creates each one if it does not
-exist yet, so its first deploy finds its secrets. If Workers Builds refuses
-a deploy because the wrangler file's top-level `name` is not the connected
-Worker's, add `"name": "langquest-next-preview"` (or the invite-email
-one) to `env.preview`; it is the name `--env=preview` already deploys.
+never deploys over production.
 
 The token Cloudflare creates has Workers Scripts edit but no email
 permission. If an invite-email deploy is refused for its `send_email`
@@ -105,7 +95,7 @@ nothing while a run is going. A container gets `SUPABASE_URL` and
 `SUPABASE_SERVICE_ROLE_KEY` from the Worker's own env; the import also
 gets the Worker's `API_URL` and the optional secrets `V2_SUPABASE_ANON_KEY`
 and `V2_DATABASE_URL` (`npm run secrets`), and runs only while the var
-`V2_IMPORT_ENABLED` is "true" (production; preview is "false"). A run
+`V2_IMPORT_ENABLED` is "true". A run
 that is killed or reaches its limit (45 minutes for the pass, 340 for the
 import) leaves a job run with `sigterm`, `killed:137` or `stopped` as
 its error class, and each tick a `job_starts` run (`npm run diag -- jobs`).
@@ -135,10 +125,9 @@ curl 'http://localhost:8787/__scheduled?cron=*/5+*+*+*+*'
 ## Recordings and guide media (R2)
 
 The app's Worker binds one private R2 bucket as `BLOBS`
-(`apps/web/wrangler.jsonc`, decisions.md 69): `langquest-next-blobs` for
-production, `langquest-next-blobs-preview` for preview, both with the
+(`apps/web/wrangler.jsonc`, decisions.md 69): `langquest-next-blobs`, with the
 location hint Eastern North America (`enam`), beside the Supabase project.
-`npm run r2:buckets -- <environment>` creates whichever does not exist yet
+`npm run r2:buckets -- production` creates whichever does not exist yet
 and leaves the rest alone; run it before the first deploy that binds one.
 Public access and the `r2.dev` address stay off: everything goes through
 `/api/blobs` (`apps/web/worker/blobs.ts`). Read links are signed with a key
@@ -162,12 +151,12 @@ then emptied and deleted (decisions.md 69); the script that did it is in
 git history (`server/copyBlobsToR2.ts`).
 
 A deploy fails while a secret in `secrets.required` is missing on the
-Worker; run `npm run secrets -- <environment>`. The web app reads
+Worker; run `npm run secrets -- production`. The web app reads
 `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` from the
-plain `apps/mobile/.env.<environment>` at build time.
+plain `apps/mobile/.env.production` at build time.
 
 Guardrails still typecheck (both Workers included) and test every pull
-request and every push to `develop` and `main`. Workers Builds does not wait
+request and every push to `main`. Workers Builds does not wait
 for that job.
 
 ## What each Worker uploads, and where it runs
@@ -230,7 +219,6 @@ Target (decisions.md 210, LAN-219):
 | --- | --- | --- |
 | `app.langquest.org` | the web app, the Worker `langquest-next` | `routes` in `apps/web/wrangler.jsonc` |
 | `next.langquest.org` | the same Worker, an alias for now | the same `routes` |
-| `next-preview.langquest.org` | the preview Worker; the name stays | `env.preview.routes` |
 | `langquest.org` | the new landing page, and the old website's other paths, Vercel project `langquest-website` | Vercel |
 | `legacy.langquest.org` | the old website with its old home page, the same Vercel project | Vercel |
 | `legacy-app.langquest.org` | the legacy web app, Vercel project `langquest` | Vercel |

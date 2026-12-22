@@ -10,18 +10,18 @@ export interface Env {
   JOBS: DurableObjectNamespace<JobRunner>;
   /**
    * The ops dashboard's Worker, langquest-next-admin (ops.ts, decisions.md 160).
-   * Production only: preview has no database of its own for it to read yet.
+   * Absent on a local Worker started without it.
    */
   OPS?: Fetcher;
   /**
    * The same Worker's OpsLines entrypoint (apps/admin/src/lines.ts): the
    * dashboard's lines that need a Linear issue, which the watch for user
-   * issues hands to Claude (userIssues.ts). Production only, as OPS.
+   * issues hands to Claude (userIssues.ts). Absent where OPS is.
    */
   OPS_LINES?: { lines(): Promise<{ key: string; level: string; text: string; title: string; part: string; link?: string }[]>; named?(): Promise<string[]>; present?(): Promise<{ lines: string[]; parts: string[] }>; shown?(): Promise<{ id: string; level: string; text: string }[]>; counts?(): Promise<Record<string, number> | null> };
   /**
    * The invite email Worker's ForwardMail entrypoint (apps/invite-email/src/forward.ts): it sends the copies of
-   * reports and contact emails to the dashboard's list (forwardReports.ts). Production only: without it nothing
+   * reports and contact emails to the dashboard's list (forwardReports.ts). Absent on a local Worker: without it nothing
    * is copied.
    */
   MAIL?: ForwardMailRpc;

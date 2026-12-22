@@ -40,8 +40,8 @@ describe('the server\'s backup keys', () => {
     expect(appBackupKeys('EXPO_PUBLIC_API_URL=x\n')).toBe('');
   });
 
-  it('in each hosted app file, when set, are public keys only', () => {
-    for (const env of ['production', 'preview']) expect(() => publicEntries(appBackupKeys(read(appEnvFile(env)))), env).not.toThrow();
+  it('in production\'s app file, when set, are public keys only', () => {
+    expect(() => publicEntries(appBackupKeys(read(appEnvFile('production'))))).not.toThrow();
   });
 
   it('are made by a script that hands the private keys only to env-update and through pipes, never to the terminal', () => {

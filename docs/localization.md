@@ -146,7 +146,7 @@ shows no play button.
   `<language>\n<words>`, so changing the words retires it.
 - `npm run help-audio -- lines <lang>` writes the sheet of lines to record,
   each with its file name.
-- `npm run help-audio -- upload <lang> <folder> [preview|production]` puts
+- `npm run help-audio -- upload <lang> <folder>` puts
   the recordings in the blobs bucket under `help-audio/<lang>/` and rewrites
   that language's list; the Worker serves them at `/api/help-audio`.
 - Phones keep every recorded line of their language once online, so help

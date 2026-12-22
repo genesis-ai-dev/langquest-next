@@ -106,8 +106,8 @@ for phones every minute (decisions.md 68). Migration
 `20261026170400_push_delivery_when_waiting.sql` schedules that, once a minute and only when something is waiting, wherever the
 Vault secrets `langquest_project_url` and
 `langquest_push_delivery_secret` exist, and keeps the pass off pg_cron;
-`npm run secrets` sets them and runs it again, which is how preview and
-production get the job. Locally, `npm run db:start` and `npm run db:reset`
+`npm run secrets` sets them and runs it again, which is how production
+gets the job. Locally, `npm run db:start` and `npm run db:reset`
 do the same (`scripts/local-db.mjs`: a local secret in the ignored
 `supabase/functions/.env`, the Vault values) and seed the library when there
 is none. `npm run db:test` resets with `supabase db reset` directly, so no
@@ -191,8 +191,7 @@ together:
 | Repository | `genesis-ai-dev/langquest-next` |
 | Working directory | `.` |
 | Deploy to production | on, branch `main` |
-| Persistent branch | `develop`, following git branch `develop`: the preview environment (`docs/environments.md`, decisions.md 50) |
-| Automatic branching | on, limit 3, Supabase changes only (preview branch compute is billed outside the spend cap) |
+| Automatic branching | off: a pull request gets no database of its own (read from Supabase's check on pull requests, 2026-12-22) |
 
 `npm run db:check` shows whether the hosted migrations match `main`;
 `npm run db:apply` still applies them by hand.
@@ -217,9 +216,9 @@ Caleb Koster on 2026-10-12.
 Rate limits (Authentication → Rate Limits) are Supabase's defaults. A 429
 on renewal no longer ends a sign-in (87), so they only slow a renewal down.
 
-The integration does not set secrets. `npm run secrets -- <preview|production>`
+The integration does not set secrets. `npm run secrets -- production`
 sets the Edge Function secrets and the Vault secrets from the root
-`.env.<environment>` and schedules the projection job (`docs/environments.md`);
+`.env.production` and schedules the projection job (`docs/environments.md`);
 run it after changing that file, and with `--check` to compare digests
 without changing anything.
 

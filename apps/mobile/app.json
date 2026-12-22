@@ -20,8 +20,7 @@
       "buildNumber": "4",
       "associatedDomains": [
         "applinks:app.langquest.org",
-        "applinks:next.langquest.org",
-        "applinks:next-preview.langquest.org"
+        "applinks:next.langquest.org"
       ],
       "infoPlist": {
         "NSMicrophoneUsageDescription": "LangQuest records your voice to translate passages.",
@@ -83,16 +82,6 @@
             {
               "scheme": "https",
               "host": "next.langquest.org",
-              "pathPrefix": "/signin"
-            },
-            {
-              "scheme": "https",
-              "host": "next-preview.langquest.org",
-              "pathPrefix": "/invite"
-            },
-            {
-              "scheme": "https",
-              "host": "next-preview.langquest.org",
               "pathPrefix": "/signin"
             }
           ],

@@ -89,7 +89,7 @@ role on a hosted database (`DIAG_DATABASE_URL`) or the local database.
 | `failHttp4xx` | Another refusal the Worker gives no meaning | The Worker's logs for the time window |
 | Plays waited long for sound (`audio` `waits`, `maxWaitMs`, `longestWait`) | The largest part of the longest wait says where: `linkMs` the server's link, `copyMs` the even-loudness copy, `loadMs` the player loading the file, `busyMs` the app's own work holding the screen | Streamed against local averages; the language's audio sizes |
 | An `error` with `fatal` | The app crashed there | `npm run diag -- error <id>` for the frames; a fault on several phones that began on one `firstUpdate` is that update's regression: roll it back first |
-| A line marked `[our own account …]` or `[a preview build]` | Not a person in the field ("Who hit it") | Rule it out before saying "a person" |
+| A line marked `[our own account …]` or `[a development build]` | Not a person in the field ("Who hit it") | Rule it out before saying "a person" |
 | `failHash` | Corrupt or truncated downloads | Storage object sizes vs `v1.BlobStored` (blob reconciler) |
 | `too_old` outcomes | Build below `server_config.min_client_version` | Context `runtimeVersion`, `updateId` |
 | `load` with `staleCheckpointSeq`, then a `snapshot` record | An update changed the reducer: the phone dropped its checkpoint and fetches the stream again (decisions.md 110); it looks partial until that finishes | Snapshot outcome `none` means it pulls the whole log: `language_health.snapshots` for the current reducer |

@@ -149,7 +149,7 @@ interface ActionDeps {
   /** A waiting language request added to the language list or declined, by this staff member: `added`, `declined`, or why not. */
   decideLanguageRequest(id: string, add: boolean, profileId: string): Promise<string>;
   record(row: { profileId: string; action: string; target: string; result: 'ok' | 'refused' | 'error'; detail?: string }): Promise<void>;
-  /** The OAuth client and where Google sends people back; null where YouTube is not set up (preview, a local Worker). */
+  /** The OAuth client and where Google sends people back; null where YouTube is not set up (a local Worker). */
   youtube: { client: Client; redirectUri: string; fetcher: Fetch } | null;
   /** A channel connected: its refresh token into Vault, by this person (`ops_youtube_connected`). */
   connectChannel(row: { channelId: string; language: ChannelLanguage; title: string; refreshToken: string; by: string; section: string }): Promise<void>;

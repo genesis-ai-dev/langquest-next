@@ -1,6 +1,6 @@
 # 50. Three environments, one git branch and one dotenvx key each; preview is a persistent stack fed by `develop`
 
-Date: 2026-10-01 · By: Carl Sauder · Status: partly superseded by 51
+Date: 2026-10-01 · By: Carl Sauder · Status: superseded by 2026-12-22-no-preview-environment
 
 Reason: the team needs development, preview and production, and until now
 preview builds and the dashboard pointed at the production project. Preview
