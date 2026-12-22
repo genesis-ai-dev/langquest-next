@@ -72,3 +72,13 @@ search finds an issue in any state, so a closed issue shows while the open
 tab is chosen. When no issue found is on the screen, the timeline moves to the
 newest one; Enter opens the card when the search finds one issue. The tabs,
 the zoom and the bars are as they were.
+
+Amended (2026-12-22, Caleb Koster): Caleb asked for a filter on the timeline
+by who claimed an issue: you, each other team member, or no one. A "Claimed
+by" row now sits under the find box, with All chosen first. It has a name for
+each developer who has a claim now, since the page knows the team only by its
+claims (`docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md`).
+The row works together with the open tab, or with the words in the find box,
+and each choice shows how many of those issues it holds. The choice is not
+kept after the page is closed, so nobody comes back to a timeline that hides
+issues. The tabs, their counts and the cards are as they were.
