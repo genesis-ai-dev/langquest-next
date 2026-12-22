@@ -55,6 +55,12 @@ export class LanguageFiles {
     return uploadWorkOf(await this.plan({ hashes: present }), present, localSizes);
   }
 
+  /** Which of these files nothing here names, and the server is not said to have: what this phone holds of the language may not be all of it yet. */
+  async unnamed(hashes: readonly string[]): Promise<ReadonlySet<string>> {
+    const plan = await this.plan({ hashes });
+    return new Set(hashes.filter((h) => !plan.refs.has(h) && !plan.verdict(h)?.stored));
+  }
+
   /** Files the server has that these passages need and this phone does not. */
   async download(present: ReadonlySet<string>, scope: ReadonlySet<string>): Promise<BlobRef[]> {
     const plan = await this.plan({ units: scope });

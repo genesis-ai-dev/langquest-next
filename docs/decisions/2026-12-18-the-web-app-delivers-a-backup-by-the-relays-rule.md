@@ -39,3 +39,20 @@ organization export's is (`backup_uploads`).
 Reverse if: carried backups prove to deliver work under the wrong author, or
 organizations with nearby off need teammates to deliver each other's unsigned
 work.
+
+Amended (2026-12-21, Carl Sauder): four changes. An upload is told from
+another of the same backup by a hash of its first bytes as well as its size,
+since a kept folder can be updated and keep its size, and was then taken for
+already uploaded (`head_sha256`); one sent while the server still opens the
+earlier is refused, to be tried again. A phone uploads by the same
+routes and rule (decision
+`2026-12-18-a-backup-never-signs-anyone-in`, as amended). The parts are 5 MiB,
+storage's smallest, not 50: under 50 MB the bar stayed at nothing until the
+end, and a dropped connection began the file over. The database adds each part
+to the upload's list (`backup_add_part`). And a recording whose change
+reached the server before the backup was made is stored: no event in the
+backup names it, so it was dropped with no word. The job now asks the database
+which accepted event of that language names it (`backup_file_events`, the
+service role's alone) and stores it under the same check as any other, the
+uploader's right to carry it by that event (`x-named-by`). A recording no
+event names is counted and shown as left out.

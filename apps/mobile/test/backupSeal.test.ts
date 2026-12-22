@@ -14,6 +14,7 @@ vi.mock('../src/sync/blobs', () => ({}));
 vi.mock('../src/diagnostics/diagnostics', () => ({ diagnostics: {} }));
 vi.mock('../src/nearby/nearbyPhone.native', () => ({ ROOT_KEYS: [] }));
 vi.mock('expo-file-system', () => ({}));
+vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 vi.mock('expo-crypto', async () => {
   const { createCipheriv, randomBytes } = await import('node:crypto');
   return {
