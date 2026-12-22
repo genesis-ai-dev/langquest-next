@@ -1,5 +1,5 @@
 import '../src/backup/backupWords';
-import { apartLine, backupFileName, backupLine, backupNow, backupRecords, backupWorking, cardGoesLine, folderPlace, goesWithPhone, inBackupLine, keptTrouble, mayWorkAgain, setPasswordLine, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome, type BackupWaiting } from '../src/backup/backupModel';
+import { apartLine, cardsIn, troubleHelp, type FolderTrouble, backupFileName, backupLine, backupNow, backupRecords, backupWorking, cardGoesLine, folderPlace, goesWithPhone, inBackupLine, keptTrouble, mayWorkAgain, setPasswordLine, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome, type BackupWaiting } from '../src/backup/backupModel';
 import { backupOrgs } from '../src/backup/backupOrgsModel';
 
 /** Backups' names and words (src/backup/backupModel.ts, docs/backups.md). */
@@ -31,12 +31,41 @@ describe('backup names and words', () => {
     // Android's is the card inside the phone, an iPhone's a folder on a stick.
     expect(backupLine({ saved, folder }, 'card', now).line).toBe('On the memory card · updated 5 min ago');
     expect(backupLine({ saved, folder }, 'folder', now).line).toBe('Kept in a folder · updated 5 min ago');
-    expect(backupLine({ saved, folder: { ...folder, folderGone: now } }, 'card', now)).toEqual({ line: 'The memory card is out or full', tone: 'amber' });
+    expect(backupLine({ saved, folder: { ...folder, folderGone: now } }, 'card', now)).toEqual({ line: 'The copy on the memory card could not be updated', tone: 'amber' });
     expect(backupLine({ saved, folder: { ...folder, folderGone: now } }, 'folder', now)).toEqual({ line: 'The backup folder is missing or full. Put the card or stick back, or free some space.', tone: 'amber' });
     // Turned off: the backup the person saved counts, however new the folder's last update.
     expect(backupLine({ saved, folder: { ...folder, folderGone: now } }, null, now)).toEqual({ line: 'Last saved 3 h ago', tone: null });
     // On, and never written yet.
     expect(backupLine({ saved: null, folder: { ...folder, at: 0 } }, 'card', now).line).toBe('No backup saved yet');
+  });
+
+  it('says which of three things is wrong with the card, and what to do about it', () => {
+    // Why: a renamed folder said "The memory card is out or full", and the person looked at a card that was well.
+    const record = { at: 1, where: 'folder' as const, recordings: 1, changes: 2, people: 1, bytes: 10, parts: 1, folderGone: 2 };
+    const says = (folderWhy?: FolderTrouble) => {
+      const folder = { ...record, ...(folderWhy ? { folderWhy } : {}) };
+      return [keptTrouble({ saved: null, folder }, 'card'), troubleHelp(folder)];
+    };
+    expect(says('folder')).toEqual(['The backup folder was renamed or removed', 'Choose it again, or another folder on the memory card. No password is asked.']);
+    expect(says('out')).toEqual(['The backup\'s memory card is not in the phone', 'The folder cannot be reached. Put the card or stick back, or choose another folder.']);
+    expect(says('full')).toEqual(['The memory card is full', 'The card or stick is full. Free some space, or choose another.']);
+    expect(says()).toEqual(['The copy on the memory card could not be updated', 'The folder cannot be reached. Put the card or stick back, or choose another folder.']);
+  });
+
+  it('reads which cards are in from Android\'s own list of what is mounted, or that it does not say', () => {
+    // As an Android 16 emulator gives it to the app, with a card in.
+    const mounts = [
+      'tmpfs /storage tmpfs rw,seclabel,nosuid,nodev,noexec,relatime,mode=755,gid=1000 0 0',
+      '/dev/fuse /storage/emulated fuse rw,lazytime,nosuid,nodev,noexec,noatime,user_id=0,group_id=0,allow_other 0 0',
+      '/dev/block/dm-54 /data_mirror/storage_area ext4 rw,seclabel,nosuid,nodev,noatime,resgid=1065,errors=panic 0 0'
+    ];
+    const card = '/dev/fuse /storage/47A9-1202 fuse rw,lazytime,nosuid,nodev,noexec,noatime,user_id=0,group_id=0,allow_other 0 0';
+    expect(cardsIn([...mounts, card].join('\n'))).toEqual(['47A9-1202']);
+    // As an older Android: the phone's storage under each person, and itself.
+    expect(cardsIn(['/data/media /storage/emulated sdcardfs rw 0 0', 'tmpfs /storage/self tmpfs rw 0 0', '/mnt/media_rw/47A9-1202 /storage/47A9-1202 sdcardfs rw 0 0'].join('\n'))).toEqual(['47A9-1202']);
+    expect(cardsIn(mounts.join('\n'))).toEqual([]);
+    expect(cardsIn('')).toBeNull();
+    expect(cardsIn(card)).toBeNull();
   });
 
   /** A line that only says what went wrong stops a person there: one restoring on a new phone did not try another copy. */
@@ -247,7 +276,7 @@ describe('what the Backup fold says of the work a backup would hold now', () => 
     const later = { ...record, at: at + 4 * 60_000, where: 'folder' as const };
     expect(backupLine({ saved: record, folder: later }, 'folder', at + 5 * 60_000, waits(3, 1, { apart: all })).line).toBe('All in your last backup · 1 min ago');
     // The same words on Me, and only while the copy is kept.
-    expect(keptTrouble(gone, 'card')).toBe('The memory card is out or full');
+    expect(keptTrouble(gone, 'card')).toBe('The copy on the memory card could not be updated');
     expect(keptTrouble(gone, null)).toBeNull();
     expect(keptTrouble(none, 'card')).toBeNull();
   });
