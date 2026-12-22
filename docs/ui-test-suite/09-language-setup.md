@@ -2323,6 +2323,44 @@ Expected:
 
 ---
 
+### SETUP-090 A teammate renames while the rename sheet is open
+Roles: COORD · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+What a person types in a sheet stays until they save or close it. Before
+2026-12-22 the teammate's name replaced it. The web test is in
+`e2e/ui/09-language-setup-teammate.spec.ts`.
+
+Preconditions (in addition to the global ones):
+- Resets: the organization's name.
+
+Steps:
+1. Device 1: Org home → the pencil beside the name. Type "My own name for
+   us". Do not save.
+2. Device 2 (another coordinator or an admin): rename the organization.
+3. Device 1: wait until the new name arrives. Read the field.
+4. Close the sheet, and open it again.
+5. Do steps 1 to 3 with a language's name.
+
+Expected:
+- Step 3: the field still reads "My own name for us".
+- Step 4: the field reads the name that the organization has now.
+- Step 5: the field still reads what was typed.
+
+### SETUP-091 Get ready: a role that a teammate makes is not picked for you
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+The web test is in `e2e/ui/09-language-setup-teammate.spec.ts`.
+
+Steps:
+1. Open Get ready at question 4 for a language that is not ready yet. Tap
+   "Check".
+2. Tap "Something else: make a new role". Make nothing.
+3. Device 2: a teammate makes a role.
+4. Device 1: go back.
+
+Expected:
+- "Check" is still picked, and the code is for it.
+
 ## The guide editor
 
 ### SETUP-056 Write a guide and publish it

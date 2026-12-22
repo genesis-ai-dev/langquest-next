@@ -31,7 +31,7 @@ import type { Part } from './recorder';
 import { ChosenMic, EDGE, GapSlot, InsertMark, PartGrip } from './slots';
 import { SwipeRow, type SwipeSide } from './swipeRow';
 import { PartBars } from './partBars';
-import { useSwipeHint } from './useSwipeHint';
+import { useOnceHint } from './useOnceHint';
 import { useHoldHint } from './useHoldHint';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import { useBars } from '../audio/useBars';
@@ -236,7 +236,7 @@ export function VerseParts(props: {
   // One row open on its bin at a time; recording or a drag closes it.
   const [open, setOpen] = useState<{ key: string; side: SwipeSide } | null>(null);
   const openSide = (key: string): SwipeSide => (!disabled && !drag.dragging && open?.key === key ? open.side : 0);
-  const hint = useSwipeHint(parts.length > 0 && !disabled);
+  const hint = useOnceHint('swipe', parts.length > 0 && !disabled);
   const firstPart = rows.findIndex((r) => r.kind === 'part');
   const binRow = helpBinRow(rows);
 

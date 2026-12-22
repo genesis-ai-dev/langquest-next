@@ -3,13 +3,14 @@
 // Organization (any license, closed by default) and Organization Home
 // (only more open than now, confirmed, since it cannot be undone).
 import { LICENSE_INFO, licenseChoices, type License } from '@langquest-next/core';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { Text } from '../ui/text';
 import { licenseText } from '../i18n/coreText';
 import { t } from '../i18n';
 import { Banner, GhostBtn, Ico, LinkBtn, PrimaryBtn, Row, Sheet } from '../ui/kit';
 import { txt } from '../ui/textStyles';
+import { useFreshStart } from '../ui/useFreshStart';
 import { C, space } from '../ui/theme';
 
 type LicenseSheetMode = 'choose' | 'open' | 'view';
@@ -38,10 +39,7 @@ export function LicenseSheet(props: {
   const [picked, setPicked] = useState<License>(props.current);
   const [confirming, setConfirming] = useState(false);
   // Opening again starts from where the organization stands now.
-  const { visible, current } = props;
-  useEffect(() => {
-    if (visible) { setPicked(current); setConfirming(false); }
-  }, [visible, current]);
+  useFreshStart(props.visible, () => { setPicked(props.current); setConfirming(false); });
   const floor = props.mode === 'open' ? props.current : 'all-rights-reserved';
   const info = LICENSE_INFO[picked];
   const words = licenseText(picked);
