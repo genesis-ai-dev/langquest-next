@@ -55,7 +55,6 @@
     "startingSlow": "Le démarrage prend plus de temps que d’habitude. Partager à proximité continue d’essayer.",
     "startingRetry": "Partager à proximité s’est arrêté un instant. Il réessaie dans la minute.",
     "looking": "Partage tout seul quand un coéquipier s’approche. Demandez-leur d’activer aussi Partager à proximité.",
-    "upToDate": "À jour",
     "upToDateLine": "Ce téléphone est à jour avec tous ceux qui sont à proximité.",
     "sharingWith": "Partage avec {{name}}",
     "aTeammate": "Un coéquipier",
@@ -64,6 +63,8 @@
       "maybe": "Un coéquipier est peut-être à proximité",
       "exchanging": "Partage en cours",
       "done": "À jour",
+      "waiting": "Enregistrements en attente",
+      "retrying": "Les enregistrements ont besoin d’une connexion plus rapide. Vérifiez que le Wi-Fi est activé sur les deux téléphones. Nouvel essai automatique.",
       "shared": "Modifications et enregistrements partagés. Le reste se termine la prochaine fois.",
       "missed": "Pas terminé. Nouvel essai automatique."
     },
@@ -71,7 +72,6 @@
     "connectHelp": "Se connecte à ce téléphone. Utilisez-le quand un coéquipier est à proximité mais que les téléphones ne se sont pas trouvés.",
     "connectHelpAll": "Se connecte à tous les téléphones de coéquipiers à proximité qui n’ont pas trouvé celui-ci. Un seul appui suffit pour tous jusqu’à ce que l’écran s’éteigne.",
     "came": {
-      "title": "Ce qui a été partagé",
       "changesIn": "Modifications reçues : {{n}}",
       "changesOut": "Modifications envoyées : {{n}}",
       "filesIn": "Enregistrements reçus : {{n}}",
@@ -87,8 +87,7 @@
       "stalled": "La connexion n’avançait plus.",
       "noAnswer": "L’autre téléphone n’a pas répondu.",
       "heard": "L’autre téléphone a arrêté avant la fin.",
-      "said": "Ce téléphone a arrêté avant la fin.",
-      "failed": "Un problème est survenu. Nouvel essai automatique."
+      "said": "Ce téléphone a arrêté avant la fin."
     },
     "clockOff": "L’horloge d’un coéquipier et celle de ce téléphone diffèrent de plus de cinq minutes. Vérifiez la date et l’heure sur les deux téléphones.",
     "newerApp": "L’application de ce téléphone et celle d’un coéquipier ont des versions trop éloignées pour partager. Mettez à jour la plus ancienne depuis le store, ou avec le fichier d’installation de l’autre téléphone.",

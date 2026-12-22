@@ -55,7 +55,6 @@
     "startingSlow": "Farawa yana ɗaukar lokaci fiye da yadda aka saba. Raba da na kusa yana ci gaba da ƙoƙari.",
     "startingRetry": "Raba da na kusa ya tsaya na ɗan lokaci. Zai sake gwadawa cikin minti ɗaya.",
     "looking": "Yana raba da kansa idan abokin aiki ya zo kusa. Ka ce su ma su kunna Raba da na kusa.",
-    "upToDate": "Komai sabo ne",
     "upToDateLine": "Wannan waya ta yi daidai da duk wanda ke kusa.",
     "sharingWith": "Ana rabawa da {{name}}",
     "aTeammate": "Wani abokin aiki",
@@ -64,6 +63,8 @@
       "maybe": "Wataƙila wani abokin aiki yana kusa",
       "exchanging": "Ana rabawa yanzu",
       "done": "Komai sabo ne",
+      "waiting": "Naɗe-naɗe suna jira",
+      "retrying": "Naɗe-naɗen suna buƙatar haɗi mai sauri. Ka tabbata Wi-Fi a kunne yake a wayoyin biyu. Zai sake gwadawa.",
       "shared": "An raba canje-canje da naɗe-naɗe. Sauran zai kammala a gaba.",
       "missed": "Bai gama ba. Zai sake gwadawa."
     },
@@ -71,7 +72,6 @@
     "connectHelp": "Yana haɗawa da wannan waya. Yi amfani da shi idan abokin aiki yana kusa amma wayoyin ba su sami juna ba.",
     "connectHelpAll": "Yana haɗawa da duk wayoyin abokan aiki na kusa da ba su sami wannan ba. Taɓawa ɗaya ta isa ga duka har sai allon ya kashe.",
     "came": {
-      "title": "Abin da aka raba",
       "changesIn": "Canje-canjen da aka karɓa: {{n}}",
       "changesOut": "Canje-canjen da aka aika: {{n}}",
       "filesIn": "Naɗe-naɗen da aka karɓa: {{n}}",
@@ -87,8 +87,7 @@
       "stalled": "Haɗin ya daina tafiya.",
       "noAnswer": "Ɗayan wayar ba ta amsa ba.",
       "heard": "Ɗayan wayar ta tsayar da shi da wuri.",
-      "said": "Wannan waya ta tsayar da shi da wuri.",
-      "failed": "Wani abu ya lalace. Zai sake gwadawa."
+      "said": "Wannan waya ta tsayar da shi da wuri."
     },
     "clockOff": "Agogon wani abokin aiki da na wannan waya sun bambanta da fiye da minti biyar. Duba kwanan wata da lokaci a wayoyin biyu.",
     "newerApp": "Sigogin manhajar wannan waya da ta wani abokin aiki sun yi nisa da juna sosai, don haka ba za su iya rabawa ba. Sabunta tsohuwar daga shago, ko daga fayil ɗin girkawa na ɗayar wayar.",
