@@ -33,7 +33,7 @@ export const recordAPassage: Tutorial = {
     },
     {
       screen: 'passage_record',
-      part: (page) => [id(page, 'path-step-record'), page.getByText(uiPattern('passage.path.thenAskFor')).locator('visible=true').first()],
+      part: (page) => id(page, 'path-step-record'),
       say: 'First you record the passage in your own language. Then you finish it, and ask for a check.'
     },
     {
