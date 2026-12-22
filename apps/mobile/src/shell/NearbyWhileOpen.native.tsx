@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
+import { useCopySoon } from '../backup/useCopySoon.native';
 import { forgetCards } from '../nearby/nearbyCards';
 import { endShareRun } from '../nearby/shareRun';
 import { forgetSharingRun } from '../nearby/sharingRunNow';
 import { usePublishNearbyCanRun } from '../nearby/useNearbyCanRun';
 import { useLibraryNeedsWatch } from '../nearby/useLibraryNeedsWatch.native';
 import { useNearbyWhileOpen, useNoMetUnderCover, useWhileOpenWanted } from '../nearby/useNearbyWhileOpen.native';
-import { useSignsOpenLanguage } from '../nearby/useSignsOpenLanguage.native';
 import type { Ctx } from './ctx';
 import { useAppCovered } from './useAppCovered';
 
@@ -28,8 +28,8 @@ export function NearbyWhileOpen(props: { ctx: Ctx }) {
   useEffect(() => () => { endShareRun(); }, [actorId, orgId, languageId]);
   // What came across in one language is not the next one's, nor what waits.
   useEffect(() => { forgetSharingRun(); forgetCards(); }, [actorId, orgId, languageId]);
-  // A backup made while this language is open signs its unsent work first (docs/backups.md).
-  useSignsOpenLanguage(props.ctx);
+  // The copy on the memory card follows the work as it is saved (docs/backups.md).
+  useCopySoon(props.ctx);
   // Whether Share nearby can run here, for every download button: offline they offer keeping a passage, which a teammate fills (2026-11-25).
   usePublishNearbyCanRun(props.ctx);
   // What kept passages lack of the library, for the Map's offer from a teammate's phone and a save's asks (docs/book-download-plan.md).

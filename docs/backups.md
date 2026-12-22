@@ -217,7 +217,10 @@ offers Try again, with the password still typed (`useBackupWork`, `mayWorkAgain`
   phone itself or in a cloud app, by the folder's address; it cannot refuse a
   stick, which Android does not tell from a card, and no app can ask whether a phone has a card
   slot, so the words under the button say which card is meant. Android updates the folder each
-  time the app goes to the background (`useBackupUpkeep`). An iPhone has **Update the backup**:
+  time the app goes to the background (`useBackupUpkeep`), and soon after work is saved
+  (`useCopySoon`): once nothing more was saved for 15 seconds, or a minute at most while work goes on,
+  and never with the microphone open. That one writes nothing when the folder has all of it. An app
+  swiped away at once is closed by Android before the first can finish; the second leaves it less to lose. An iPhone has **Update the backup**:
   the picker opens at the folder, the person taps Open, and what is new is written, with no
   password; an iPhone keeps no access to a folder once the app closes. Turned on again
   in a folder that holds the person's own backup, the phone goes on with it: it opens it with the
@@ -270,8 +273,13 @@ is forced there. An older build cannot do this, so the sheet asks everyone to ej
 
 The engine is `apps/mobile/src/backup/backupPhone.native.ts` (saving, the kept folder) and
 `backupRestorePhone.native.ts` (restoring); the web has a stub (`backupPhone.ts`). The sheets are
-`SaveSheet.tsx` and `RestoreSheet.tsx`. The language open now says how its unsent work is signed
-before a backup is written (`apps/mobile/src/nearby/signOpenLanguage.ts`).
+`SaveSheet.tsx` and `RestoreSheet.tsx`. Every backup signs its unsent work first (`signUnsent`,
+`packages/sync/src/backupSign.ts`), in every language and with none open, since the store and the
+phone's certificate are all it needs; it takes turns with a language's sync, and work saved between
+the signing and the reading is signed and read again. Nothing it meets stops the backup: what stays
+unsigned is saved so, and field diagnostics say how much and why (`unsigned`, `signing`). Until
+2026-12-22 only the language open was signed, so a copy made as the app was left while it started
+held work that only its author could deliver.
 The words are in `apps/mobile/src/backup/i18n`, apart from the app's catalogs, so the web loads them
 only with this fold (`docs/localization.md`), and in English only the two sections it shows
 (`webWords.json`). The rules are in sync: `writeBackupFile`, `updateBackupFolder`,
@@ -344,7 +352,8 @@ took, sizes and counts. No name, password, key or content.
   holding another backup, packed folders. `languageSession.test.ts` and `storeContract.test.ts`: each
   language's upload list, kept in the store.
 - `apps/mobile/test/backupFolderPack.test.ts`: the browser's pack opens in the job's reader.
-- `apps/mobile/test/backupModel.test.ts`, `backupCryptoModel.test.ts`, `backupUploadModel.test.ts`.
+- `apps/mobile/test/backupModel.test.ts`, `backupCryptoModel.test.ts`, `backupUploadModel.test.ts`;
+  `copySoon.test.ts`: when the copy follows work just saved.
 - `apps/mobile/test/backupNative.test.ts`: both platforms link the module, and the app goes on without
   it. Its own JUnit and XCTest cases run in CI; on a Mac, `swift test` in its `ios` folder.
 - `apps/mobile/test/backupKeptFolder.test.ts` and `backupRestorePhone.test.ts`: the phone's engine

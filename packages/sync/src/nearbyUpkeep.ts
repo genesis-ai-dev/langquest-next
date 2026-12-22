@@ -1,9 +1,10 @@
 import {
-  countBatch, eventDigest, isCounted, NEARBY_BATCH_MAX_EVENTS, NEARBY_VECTOR_MAX_RANGES, parseAttestation, parseBatchManifest, revokedLater, type Attestation, type NearbyVector, type RevocationList, type Sha256
+  countBatch, eventDigest, isCounted, NEARBY_BATCH_MAX_EVENTS, NEARBY_VECTOR_MAX_RANGES, parseAttestation, parseBatchManifest, revokedLater, type Attestation, type RevocationList, type Sha256
 } from '@langquest-next/core/nearby';
 import type { NearbyPort } from './nearbyClient';
 import { duplicateKey } from './nearbyDeliver';
 import { batchIsWhole } from './nearbyIntake';
+import type { NearbyKept } from './nearbyKept';
 import { OfflineError, type LocalEvent, type Transport, type WriteBatch } from './types';
 
 /**
@@ -35,11 +36,8 @@ export interface NearbyPlatform {
 }
 
 /** What nearby's steps need from their `SyncClient`: its port, and the few reads of its own that `nearbyClient.ts` adds. */
-export interface NearbyHost extends NearbyPort {
+export interface NearbyHost extends NearbyPort, NearbyKept {
   platform: NearbyPlatform | undefined;
-  vector(): Promise<NearbyVector>;
-  vectorMeta(vector: NearbyVector): Record<string, string>;
-  number(key: string): Promise<number>;
 }
 
 const byId = (rows: readonly LocalEvent[]) => new Map(rows.map((l) => [l.event.id, l]));
