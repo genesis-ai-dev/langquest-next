@@ -3738,13 +3738,13 @@ For iPhones (phase 5, section 7), answered by phase 5's own test:
 | Does an iPhone hear an Android's advert and scan response in the foreground, and connect to its GATT service? | iPhone with Android rests on it, with no Android change. |
 | Does an iPhone join an Android's local-only hotspot, and its Wi-Fi Direct group as a plain client, on several makers and both bands, and what does each deliver? | One project saw an iPhone 11 fail to join a Galaxy A05s group (section 4). The group is faster, so it goes first if it holds. |
 | How often does an iPhone change its Bluetooth address, and does stopping and starting the advert change it? | It says how far two salts can be linked on an iPhone (phase 5, Find). |
-| Between two iPhones, how long does `awdl` take to come up, and what does it deliver? | It is the only fast link between iPhones. |
+| Between two iPhones, how long does `awdl` take to come up, and what does it deliver? | It is the only fast link between iPhones. An offline iPhone 17e and a Mac: under a second, and 11 to 60 MB a second (15.29). |
 | How do the Bluetooth, Local Network and Wi-Fi prompts read, in what order do they come, and does Local Network's come back once refused? | Each needs a line before it, and a refused Local Network prompt stops every Wi-Fi link to an iPhone. |
 | Can a phone that connects to an iPhone's GATT service read the iPhone's own name (Generic Access, 0x2A00)? | It would name the person's phone to anyone who connects, as Android's did before `setDiscoverable(false)` (section 5.12). |
 | With the advert going off and on again each two seconds for a new name, does Core Bluetooth answer every `startAdvertising` once and in order, and does one ever go unanswered? Read `onSalt` and `ADVERTISE_FAILED` over an hour beside another iPhone. | `BleFind.swift` asks for one start at a time and gives an answer ten seconds (section 15.25). If answers come late or doubled, the name on the air goes stale and the two iPhones stop echoing. |
 | On an iPhone on no Wi-Fi network, with Local Network allowed, does the check answer `granted` (it looks over Apple's direct Wi-Fi since 2026-12-11), and how long does it take? | Under the switch two iPhones use direct Wi-Fi only once the check says yes. If it stays `unknown` in the field, recordings between iPhones wait for a card's tap. |
 | Two iPhones, one with Wi-Fi off in Settings, then both turned off from Control Center instead: does direct Wi-Fi come up in either case, does the card come after the session that left a recording behind, and do Wi-Fi back on and Share recordings on both bring it across? | The card (15.27) rests on Wi-Fi off in Settings stopping direct Wi-Fi. Control Center only leaves the network, as Apple describes it, so there a recording that waits has another cause: read `upCode` and `localNet`. |
-| Two iPhones with Wi-Fi on, both sharing at full speed with one recording to bring: how many sessions does it take, and how long from the tap? Read `upCode` on each session. | A share tries direct Wi-Fi again after 10 seconds, doubling to a minute (15.28). In the first test recorded, every try ended `JOIN_TIMEOUT` at the joining phone, with Wi-Fi on on both. Tests with an iPhone 17e and a Mac on 2026-12-21 showed why: an offline iPhone that has stopped looking for the other never connects. The change is to `Awdl.swift` and needs a store build; until then recordings between two offline iPhones wait. |
+| Two iPhones with Wi-Fi on, both sharing at full speed with one recording to bring: how many sessions does it take, and how long from the tap? Read `upCode` on each session. | A share tries direct Wi-Fi again after 10 seconds, doubling to a minute (15.28). In the first test recorded, every try ended `JOIN_TIMEOUT` at the joining phone, with Wi-Fi on on both. Tests with an iPhone 17e and a Mac on 2026-12-21 showed why: an offline iPhone that has stopped looking for the other never connects. A joining iPhone with the change in 15.29 keeps looking; that needs the new iPhone version, and is not yet measured between two iPhones. |
 | With an iPhone that has something new beside an Android with LangQuest open and nothing to do, which of the two opens the link, and how long after the iPhone's change? And beside an Android in a long session with a third phone? | The iPhone waits 90 seconds for the Android (`waitForAndroidMs`, 2026-12-11), a number not measured on phones. If the iPhone still opens links to Androids that read its name, the wait is too short; if the Android comes within a few seconds every time, a pair with an older build waits longer than it need. |
 | An iPhone taps Download from an Android's phone, both under the switch: does the Android connect within seconds of the call (15.26), do the save's files and sizes come over the hotspot, and does no pairing request show? | Once the save's share starts, the iPhone's run record says `card` `recordings` and a session with `role` `r` and `link` `hotspot` follows. A session with `role` `i` over `bluetooth` that drops means the Android did not come and the iPhone connected itself. |
 | What does a nearby phone that browses `_nlink._tcp` see of an iPhone's service: is the host name in its SRV record the phone's own name ("Marias-iPhone.local") or a made-up one? | The service's name is random, but the record points at a host name that iOS sets. If it names the phone, anyone browsing learns it while a link comes up, and only a different way to find the port would hide it. |
@@ -6299,10 +6299,41 @@ were online. What changed:
   it now gives each waiting read one message, as a phone does.
 - **Direct Wi-Fi between two offline iPhones still does not come up.** The way an iPhone joins
   (`Awdl.join`) is not changed here. Tests with an offline iPhone later the same day found the cause, and
-  the change to it needs a new iPhone version.
+  the change to it (15.29) needs a new iPhone version.
 - **Tests.** `nearbyRoom.test.ts` (recordings that waited for Wi-Fi), `nearbySession.test.ts` and
   `libraryTopUp.test.ts` (direct Wi-Fi that never comes up), `shareRunModel.test.ts`,
   `nearbyRunModel.test.ts` and `shareNearbyModel.test.ts`. Not yet run on a phone.
+
+### 15.29 A joining iPhone keeps looking for as long as the link lives (2026-12-21)
+
+In Carl's tests two iPhones with Wi-Fi on never came to use Apple's direct Wi-Fi: every try ended
+`JOIN_TIMEOUT` at the joining phone. Small test apps on an iPhone 17e (iOS 27.3), unplugged and on no
+network, with a Mac as the other phone, showed why. On such a phone Apple's direct Wi-Fi stays up only
+while the app browses or hosts. A connection alone does not keep it up.
+
+| On the offline iPhone | Result |
+| --- | --- |
+| The shipped join, which never browses (6 seconds each) | 0 of 3 connected |
+| Browse, stop, then connect, as Apple advises ([TN3213](https://developer.apple.com/documentation/technotes/tn3213-moving-from-multipeer-connectivity-to-network-framework.md)) | hung, except once just after another part of the test had been looking |
+| Browse, and go on browsing until connected | every try connected, most in under a second |
+| Browse ended once connected, then 3 or 8 quiet seconds | no answer, 3 of 3; two of the lost questions reached the Mac the moment the phone browsed or hosted again |
+| Browse kept on, then 8 quiet seconds | answered in 0.35 seconds |
+| The iPhone hosts, 12 quiet seconds | answered in 0.18 seconds |
+
+- **The join** (`Awdl.join`). It browses for the host's one-time name, connects to what it found, and keeps
+  the browse on until the link closes (`NetTransport`'s `onClose`). A connection that waits is kept, and
+  told to try again each second (`NetLinks.connectHeld`, `restartMs`). After ten seconds with no connection
+  (`connectMs`) it browses again. The deadline is as before, 25 seconds. Wi-Fi Direct and hotspot joins keep
+  `connectBy`.
+- **The host** is unchanged: its listener is on until the link ends, which keeps direct Wi-Fi up there.
+- **Two codes in place of one.** `upCode` says `PEER_GONE` when the host's service was never seen and
+  `JOIN_TIMEOUT` when it was seen and no connection came up.
+- **Older builds.** The host and what the two phones say are unchanged, so a new build joins an old one and
+  the other way round. Only the joining phone needs the new build.
+- **Speed.** About 60 MB a second with the browse ended, and 11 in the one short run with it kept on, right
+  after a quiet spell. Whether browsing slows a long transfer is not measured.
+- **Not yet measured:** two iPhones, both on no network, and a link quiet for longer than 8 seconds with the
+  iPhone joining. It is Swift, so it moves the iPhone's fingerprint and needs a store build.
 
 ## 16. Sources
 
