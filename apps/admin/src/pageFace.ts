@@ -136,31 +136,51 @@ function todoHtml(issue, next) {
  * So far, for a user issue's card: when it was found, what Claude tried, and the last message with Claude's answer,
  * in at most three short sentences (Caleb Koster, 2026-12-16). From the issue's steps (newest 25, ops.user_issue_steps)
  * and its messages; the whole story stays in Steps and Talk with Claude, under Details.
+ *
+ * In the order of the days (Caleb Koster, 2026-12-21, on LAN-295, docs/card-words.md "A new reader follows the chain"):
+ * the card said "Pull request 1152 merged on Dec 17. Dec 15, an admin wrote "merge it". Claude: I approved the draft
+ * fix in pull request 1152 as…". He could not tell whether "merge it" was about the problem the card showed now. So a
+ * message names the pull request it was about; a merged fix says that the issue opened again after it, and the fix
+ * Claude wrote since; and Claude's answer shows only when the message is the newest event and the answer's whole first
+ * sentence fits, never cut in the middle.
  */
 function issueSoFar(o) {
   const out = [];
+  const t = (iso) => Date.parse(iso) || 0;
   const people = Number(o.people) || 0;
-  if (o.firstAt) out.push('Found ' + dayOf(o.firstAt) + (people ? ', ' + people + (people === 1 ? ' person' : ' people') + ' hit it' : '') + '.');
-  const steps = (o.steps || []).slice().sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  const tries = steps.filter((s) => s.kind === 'handed').length;
-  const fixes = steps.filter((s) => s.kind === 'fix' && s.pr);
-  const last = fixes[fixes.length - 1];
+  const issue = o.issue || 'The issue';
+  if (o.firstAt) out.push([t(o.firstAt), 'Found ' + dayOf(o.firstAt) + (people ? ', ' + people + (people === 1 ? ' person' : ' people') + ' hit it' : '') + '.']);
+  const steps = (o.steps || []).slice().sort((a, b) => t(a.at) - t(b.at));
   // A merged step of a pull request that GitHub says is open is not a merge: Linear was set done with it linked
   // (LAN-300, 2026-12-17: "Pull request 1312 merged on Dec 17", and 1312 was an open draft).
   const open = (o.openPrs || []).map(Number);
   const merged = steps.filter((s) => s.kind === 'merged' && !open.includes(Number(s.pr))).pop();
-  if (merged) out.push('Pull request ' + merged.pr + ' merged on ' + dayOf(merged.at) + '.');
-  else if (last && last.detail && last.detail.reason === 'stalled') out.push('Claude wrote pull request ' + last.pr + ', then tried 3 times to merge it.');
-  else if (last) out.push('Claude wrote pull request ' + last.pr + ' on ' + dayOf(last.at) + (tries > 1 ? ', after ' + tries + ' tries' : '') + '.');
-  else if (tries) out.push('Claude made ' + tries + (tries === 1 ? ' try' : ' tries') + ' and has no fix yet.');
+  // What came after the last merged fix: an issue that opened again is a new story, and its tries count anew.
+  const since = merged ? steps.filter((s) => t(s.at) > t(merged.at)) : steps;
+  const again = merged ? since.find((s) => s.kind === 'reopened') : null;
+  const tries = since.filter((s) => s.kind === 'handed').length;
+  const fixes = since.filter((s) => s.kind === 'fix' && s.pr && (!merged || String(s.pr) !== String(merged.pr)));
+  const last = fixes[fixes.length - 1];
+  if (merged) out.push([t(merged.at), 'Pull request ' + merged.pr + ' merged on ' + dayOf(merged.at) + (again ? ', and ' + issue + ' opened again on ' + dayOf(again.at) : '') + '.']);
+  if (last && last.detail && last.detail.reason === 'stalled') out.push([t(last.at), 'Claude wrote pull request ' + last.pr + ', then tried 3 times to merge it.']);
+  else if (last) out.push([t(last.at), 'Claude wrote pull request ' + last.pr + ' on ' + dayOf(last.at) + (tries > 1 && !merged ? ', after ' + tries + ' tries' : '') + '.']);
+  else if (tries && (!merged || again)) out.push([t(steps[steps.length - 1].at), 'Claude made ' + tries + (tries === 1 ? ' try' : ' tries') + ' and has no fix yet.']);
   const notes = (o.notes || []).filter((n) => !n.local);
   const note = notes[notes.length - 1];
+  let reply = null;
   if (note) {
     const answer = note.state === 'answered' ? firstSaid(note.answer) : '';
-    const reply = quoteOf(answer, 10);
-    out.push(dayOf(note.at) + ', an admin wrote "' + quoteOf(note.text, 8) + '".' + (answer ? ' Claude: ' + reply + (/[.!?…]$/.test(reply) ? '' : '.') : note.state === 'answered' ? '' : ' No answer yet.'));
+    // Claude's answer only when its whole first sentence fits; a cut sentence says less than none.
+    const whole = answer && quoteOf(answer, 16) === answer.replace(/\s+/g, ' ').trim();
+    const said = dayOf(note.at) + ', an admin wrote "' + quoteOf(note.text, 8) + '"' + (note.pr ? ' about pull request ' + note.pr : '') + '.';
+    const after = note.state === 'answered' ? ' Claude answered.' : ' No answer yet.';
+    reply = { at: t(note.at), short: said + after, long: whole ? said + ' Claude: ' + answer : said + after };
   }
-  return out.join(' ');
+  const join = (useLong) => out.concat(reply ? [[reply.at, useLong ? reply.long : reply.short]] : []).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(' ');
+  // Claude's answer only when the message is the last thing that happened; after it, the later steps say more.
+  const latest = reply && out.every((x) => x[0] <= reply.at);
+  const long = join(true);
+  return latest && faceWords(long) <= FACE_LIMITS.soFar ? long : join(false);
 }
 
 /**

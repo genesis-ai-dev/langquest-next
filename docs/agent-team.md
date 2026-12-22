@@ -727,7 +727,11 @@ A developer must see what an issue is without reading code. Each card on
    problem on a screen of the UI suite's fixture world. The issue manager
    writes the steps to that screen (`.user-issues/picture.spec.ts`), also
    when it changes nothing, and the job `picture` makes the picture on
-   main. A display fix has two: Before the fix and After the fix.
+   main. A display fix has two: Before the fix and After the fix. A
+   tutorial video that shows an old screen has two as well: a still of the
+   published video (`.user-issues/film-still.json`, `scripts/film-still.mjs`)
+   and the screen on main. One sentence under each says whose screen it is
+   and when (`card.beforeSays`, `card.afterSays`).
 2. **A diagram**, for every other issue (a failed sync, a server job). The
    coordinator writes 2 to 6 steps for each issue it files (`steps` in
    `decisions.json`): where each happens, what happens, and which step goes

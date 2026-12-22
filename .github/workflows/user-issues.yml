@@ -183,7 +183,7 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts and the repository as checked out, for the steps after Claude
         run: |
-          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/nightly-report.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/user-issues-plan.mjs scripts/user-issues-steps.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/issues-door.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/watch/"
+          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/nightly-report.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/film-still.mjs scripts/user-issues-fix.mjs scripts/user-issues-plan.mjs scripts/user-issues-steps.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/issues-door.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/watch/"
           cp -a .git "$RUNNER_TEMP/base.git"
       - name: What is new
         id: watch
@@ -341,7 +341,7 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts and the repository as checked out, for the steps after Claude
         run: |
-          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/nightly-report.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/user-issues-plan.mjs scripts/user-issues-steps.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/issues-door.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-sandbox.mjs scripts/card-reader.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs scripts/agent-web.mjs scripts/agent-phones.mjs scripts/agent-phone.mjs scripts/phone-change.mjs scripts/agent-linear.mjs scripts/repo-rules.mjs "$RUNNER_TEMP/watch/"
+          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/nightly-report.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/film-still.mjs scripts/user-issues-fix.mjs scripts/user-issues-plan.mjs scripts/user-issues-steps.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/issues-door.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-sandbox.mjs scripts/card-reader.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs scripts/agent-web.mjs scripts/agent-phones.mjs scripts/agent-phone.mjs scripts/phone-change.mjs scripts/agent-linear.mjs scripts/repo-rules.mjs "$RUNNER_TEMP/watch/"
           cp -a .git "$RUNNER_TEMP/base.git"
       # Why a pull request of the team did not get into main, when `follow` handed this issue back.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -625,6 +625,10 @@ jobs:
   # The manager writes the same steps for any problem a person can see on a
   # screen, also with no change: the job then makes one picture, of main, and
   # the issue's card on the ops dashboard shows it.
+  # A tutorial video that shows an old screen (LAN-295, 2026-12-21): the
+  # manager names the film and the second (film-still.json). The picture before
+  # is that still of the film people watch now (scripts/film-still.mjs); the
+  # picture after is the screen on main, which the video should show.
   picture:
     needs: [watch, fix]
     if: ${{ !cancelled() && needs.watch.outputs.fixes != '' && needs.watch.outputs.fixes != '[]' }}
@@ -656,13 +660,23 @@ jobs:
         run: |
           if [ -f "$RUNNER_TEMP/fix/picture.spec.ts" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "yes=false" >> "$GITHUB_OUTPUT"; fi
           if [ -f "$RUNNER_TEMP/fix/fix.patch" ]; then echo "patch=true" >> "$GITHUB_OUTPUT"; else echo "patch=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -f "$RUNNER_TEMP/fix/film-still.json" ]; then echo "film=true" >> "$GITHUB_OUTPUT"; else echo "film=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.spec.outputs.yes == 'true'
+        if: steps.spec.outputs.yes == 'true' || steps.spec.outputs.film == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.spec.outputs.yes == 'true'
+        if: steps.spec.outputs.yes == 'true' || steps.spec.outputs.film == 'true'
         with: { node-version-file: .node-version, package-manager-cache: false }
+      # The film people watch now, at the second the manager named: the picture before. Main's own script, on a file
+      # that film-still.mjs checks (a language, a video's name, a second), so nothing of the patch runs here.
+      - name: The video as people watch it now
+        if: steps.spec.outputs.film == 'true'
+        continue-on-error: true
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+          mkdir -p "$PICTURE_DIR"
+          node scripts/film-still.mjs "$RUNNER_TEMP/fix/film-still.json" "$PICTURE_DIR/before.jpg"
       - name: Only what a draft fix may change
         if: steps.spec.outputs.yes == 'true' && steps.spec.outputs.patch == 'true'
         run: node scripts/user-issues.mjs fix-paths "$RUNNER_TEMP/fix/fix.patch"
@@ -675,16 +689,17 @@ jobs:
           npx playwright install --with-deps chromium
           bash scripts/ci-background.sh wait stack
       # The steps go in as a spec file of the UI suite, which neither run commits.
+      # With a film still, the screen on main is the picture after: what the video should show now.
       - name: The screen without the change
         if: steps.spec.outputs.yes == 'true'
         continue-on-error: true
         env:
-          PICTURE_NAME: before
+          PICTURE_NAME: ${{ steps.spec.outputs.film == 'true' && 'after' || 'before' }}
         run: |
           cp "$RUNNER_TEMP/fix/picture.spec.ts" e2e/ui/zz-picture.spec.ts
           npm run test:ui:web -- e2e/ui/zz-picture.spec.ts --project phone
       - name: The screen with the change
-        if: steps.spec.outputs.yes == 'true' && steps.spec.outputs.patch == 'true'
+        if: steps.spec.outputs.yes == 'true' && steps.spec.outputs.patch == 'true' && steps.spec.outputs.film != 'true'
         continue-on-error: true
         env:
           PICTURE_NAME: after
@@ -693,7 +708,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm run test:ui:web -- e2e/ui/zz-picture.spec.ts --project phone
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.spec.outputs.yes == 'true'
+        if: steps.spec.outputs.yes == 'true' || steps.spec.outputs.film == 'true'
         with:
           name: user-issue-picture-${{ matrix.issue }}
           path: ${{ runner.temp }}/picture/*.jpg
@@ -990,7 +1005,7 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts and the repository as checked out, for the step after Claude
         run: |
-          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/nightly-report.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/user-issues-plan.mjs scripts/user-issues-steps.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/issues-door.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/agent-research.mjs scripts/research-team.mjs scripts/research-topics.mjs scripts/research-codemap.mjs scripts/research-prompts.mjs scripts/research-run.mjs scripts/research-twins.mjs scripts/repo-rules.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-linear.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/watch/"
+          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/nightly-report.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/film-still.mjs scripts/user-issues-fix.mjs scripts/user-issues-plan.mjs scripts/user-issues-steps.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/issues-door.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/agent-research.mjs scripts/research-team.mjs scripts/research-topics.mjs scripts/research-codemap.mjs scripts/research-prompts.mjs scripts/research-run.mjs scripts/research-twins.mjs scripts/repo-rules.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-linear.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/watch/"
           cp -a .git "$RUNNER_TEMP/base.git"
       # While the agent team's Claude plan is full no research session could start: the facts step then says there
       # is no work, and the research runs again tomorrow (scripts/claude-plan.mjs gate,

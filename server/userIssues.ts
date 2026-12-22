@@ -389,6 +389,13 @@ export interface IssueCard {
   causeProof?: string | null;
   /** What the fix's test does not prove, when it does not do what the person did (LAN-378): the card then says "Fix · not proven". */
   notProven?: string | null;
+  /**
+   * What the picture before and the picture after show, one sentence each, under each picture on the card (Caleb
+   * Koster, 2026-12-21, on LAN-295: "This is what users see in the videos now... this is what they should see since the
+   * UI was changed on ___"). docs/decisions/2026-12-21-each-card-face-is-one-chain-from-cause-to-effect.md.
+   */
+  beforeSays?: string | null;
+  afterSays?: string | null;
 }
 /**
  * What the manager does next on an issue whose cause it did not prove yet (docs/agent-team.md "When the cause
@@ -665,7 +672,7 @@ export const CARD_MAX = 2000;
 export const LINE_MAX = 300;
 
 /** One of an issue's three lines for its card: at most LINE_MAX characters and never an address. */
-function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution' | 'also' | 'proven' | 'causeProof' | 'notProven', where: string): string | null {
+function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution' | 'also' | 'proven' | 'causeProof' | 'notProven' | 'beforeSays' | 'afterSays', where: string): string | null {
   const v = o[field];
   if (absent(v) || v === '') return null;
   if (typeof v !== 'string' || v.length > LINE_MAX || EMAIL.test(v)) throw new LookedError(`${where}.${field}: at most ${LINE_MAX} characters, no address`);
@@ -685,7 +692,11 @@ function cardOf(v: unknown, where: string): IssueCard | null {
   const fixSaid = { ...(proven ? { proven } : {}), ...(notProven ? { notProven } : {}) };
   const withProof = JSON.stringify({ ...withCause, ...fixSaid }).length <= CARD_MAX ? { ...withCause, ...fixSaid } : withCause;
   const also = lineOf(v, 'also', where);
-  const card = also && JSON.stringify({ ...withProof, also }).length <= CARD_MAX ? { ...withProof, also } : withProof;
+  const withAlso = also && JSON.stringify({ ...withProof, also }).length <= CARD_MAX ? { ...withProof, also } : withProof;
+  // What each picture shows: both or neither, and last to go in, as the pictures themselves can show it.
+  const beforeSays = lineOf(v, 'beforeSays', where), afterSays = lineOf(v, 'afterSays', where);
+  const says = beforeSays && afterSays ? { beforeSays, afterSays } : {};
+  const card = JSON.stringify({ ...withAlso, ...says }).length <= CARD_MAX ? { ...withAlso, ...says } : withAlso;
   if (!card.problem || !card.solution) throw new LookedError(`${where}: at least what is wrong (problem) and what fixes it (solution)`);
   return card;
 }
