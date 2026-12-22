@@ -1,4 +1,5 @@
 import { MemoryStore } from '@langquest-next/sync';
+import { signUnsent } from '@langquest-next/sync/backup';
 import { unsentFilesKey } from '../../../packages/sync/src/unsentFiles';
 import { backupKeyPair } from '../../../packages/sync/src/testing/backupCrypto';
 import { signerOf, teammate, unitBy } from '../../../packages/sync/test/nearbyFixtures';
@@ -458,6 +459,24 @@ describe('work signed for the backup', () => {
     expect(await backup.keepFolder(askOf(), folderAt(CARD))).toMatchObject({ outcome: 'ok', changes: 2 });
     expect(await waits()).toEqual([1, 2]);
     expect(lastSaid().n).toMatchObject({ unsigned: 0 });
+  });
+
+  it('is read again when another signed it meanwhile, the language open or a backup saved by hand', async () => {
+    // Why: finding nothing left to sign ended the reading, with the work held as it was before it was signed.
+    const { ana, work } = await signing();
+    await world.phone.store.put({ event: work(), status: 'pending' });
+    const { store } = world.phone;
+    const streams = store.unsentStreams.bind(store);
+    let asked = 0;
+    store.unsentStreams = async () => {
+      asked += 1;
+      if (asked === 2) await store.put({ event: work(), status: 'pending' });
+      if (asked === 3) await signUnsent(store, new Set(['o']), { actorId: ME, deviceId: async () => ana.deviceId, signerFor: async () => signerOf(ana) });
+      return streams();
+    };
+    await backup.keepFolder(askOf(), folderAt(CARD));
+    expect(await waits()).toEqual([1, 2]);
+    expect(lastSaid()).toMatchObject({ n: { changes: 2, unsigned: 0 } });
   });
 
   it('is saved unsigned when it cannot be signed, and the phone says how much and why', async () => {

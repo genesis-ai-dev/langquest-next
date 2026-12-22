@@ -261,7 +261,8 @@ async function signedContents(ask: Pick<SaveAsk, 'actorId' | 'orgIds'>) {
   let contents = await unsentContents(ask.orgIds);
   for (let read = 1; read < READS && unsignedWork(contents.pieces) > 0; read++) {
     signed = await sign();
-    if (signed.events === 0) break;
+    // Nothing left to sign may be another's doing, the open language's or a second backup's: read what it signed. Only what cannot be signed ends it.
+    if (signed.events === 0 && signed.signing !== 'ok') break;
     contents = await unsentContents(ask.orgIds);
   }
   const unsigned = unsignedWork(contents.pieces);
