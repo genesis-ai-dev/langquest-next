@@ -44,6 +44,14 @@ Three parts keep it:
    when the issue opened again after a merged fix and names the fix written
    since, and shows Claude's answer only whole and only when the message is
    the newest event.
+4. A card about something a person can see shows a picture before and a
+   picture after, each with one sentence under it (`card.beforeSays`,
+   `card.afterSays`; Caleb Koster, 2026-12-21: "This is what users see in
+   the videos now... this is what they should see since the UI was changed
+   on ___"). For a tutorial video that shows an old screen, the picture
+   before is a still of the published video (`.user-issues/film-still.json`,
+   `scripts/film-still.mjs`), and the picture after is the screen on main.
+   The pair shows also with no pull request.
 
 Not covered: the watch's first card, Ask Claude's answers and the research
 items get only `FIGURES`. Old cards keep their words until the manager writes

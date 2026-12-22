@@ -27,7 +27,7 @@ export const FIX_MAX = 3;
  * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
  * scripts/userIssues.test.ts holds every copied file to it.
  */
-export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|card-reader|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report)\.(mjs|d\.mts)$/;
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|card-reader|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report|film-still)\.(mjs|d\.mts)$/;
 /**
  * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
  * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
@@ -282,7 +282,12 @@ export function cardOf(raw) {
   const causeProof = cut(redact(text(raw.causeProof)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
   // What the fix's test does not prove (LAN-378): the card says "Fix · not proven" with it.
   const notProven = cut(redact(text(raw.notProven)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
-  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw), ...(causeProof ? { causeProof } : {}), ...(proven ? { proven } : {}), ...(notProven ? { notProven } : {}), ...(also ? { also } : {}) };
+  // What each picture shows, in one sentence, beside it on the card (Caleb Koster, 2026-12-21, on LAN-295: "This is
+  // what users see in the videos now... this is what they should see since the UI was changed on ___").
+  const beforeSays = cut(redact(text(raw.beforeSays)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  const afterSays = cut(redact(text(raw.afterSays)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw), ...(causeProof ? { causeProof } : {}), ...(proven ? { proven } : {}), ...(notProven ? { notProven } : {}), ...(also ? { also } : {}),
+    ...(beforeSays ? { beforeSays } : {}), ...(afterSays ? { afterSays } : {}) };
   return card.problem && card.solution ? card : null;
 }
 

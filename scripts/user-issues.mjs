@@ -62,6 +62,7 @@ import { backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComme
 import { LINEAR_DAYS, linearClient } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
 import { keptLogs, saveLogs } from './user-issues-logs.mjs';
+import { FILM_STILL, filmStillOf } from './film-still.mjs';
 import { askStrategist, needsPlan, planSummary } from './user-issues-plan.mjs';
 import { messagesOf, refusedOf } from './claude-usage.mjs';
 import { branchComment, cardInLinear, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
@@ -711,6 +712,12 @@ function fixPatch(dir) {
     const spec = readFileSync(specPath, 'utf8');
     if (!priv || !leaks(spec, priv)) writeFileSync(join(out, PICTURE_SPEC), spec);
   }
+  // A tutorial video that shows an old screen: which film, and the second where the old screen shows. The picture
+  // job takes that still from the published film as the picture before (scripts/film-still.mjs).
+  const stillPath = join(dir, FILM_STILL);
+  const still = existsSync(stillPath) && readFileSync(stillPath).length < 2_000 ? filmStillOf((() => { try { return readJson(stillPath); } catch { return null; } })()) : null;
+  // Not for a display fix: its pictures are the screen without the change and with it, its proof.
+  if (still && !fix.display) writeFileSync(join(out, FILM_STILL), JSON.stringify(still));
   // The manager's own test, which the job `check` runs on main: what it prints goes to the next try. Like the
   // change, it may carry nothing of what was sent, and it never merges.
   const probePath = join(dir, PROBE_TEST);

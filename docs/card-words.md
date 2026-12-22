@@ -271,6 +271,26 @@ How it is kept:
   Claude's answer to a message shows only when the message is the newest
   event and the answer's whole first sentence fits.
 
+### Pictures before and after
+
+A reader follows a chain faster with a picture of each end (Caleb Koster,
+2026-12-21, on LAN-295: "The issue card should really be showing before
+and after images ... 'This is what users see in the videos now... this is
+what they should see since the UI was changed on ___'"). So a card about
+something a person can see shows two pictures, each with one sentence under
+it that says whose screen it is and when:
+
+- A screen of the app: the picture job takes the screen on main and, with a
+  change, the screen with it (`picture.spec.ts`).
+- A tutorial video that shows an old screen: the picture before is a still
+  of the video people watch now (`film-still.json`, taken by
+  `scripts/film-still.mjs`), and the picture after is the screen on main.
+- The words: `card.beforeSays` ("What translators see in the video now.")
+  and `card.afterSays` ("What the app shows since Dec 18."). The card shows
+  them under the pictures and in the full-size view. `chainProblems` asks
+  for both or neither, and for each to name a person or the app, page,
+  screen or video.
+
 ## The shape of a card
 
 1. **What this is about.** Start from high up: who it touches, which part

@@ -737,6 +737,25 @@ what it needed without it. Write no steps when the problem shows on no
 screen (a failed sync, a server job), or only with a person's own data:
 the card then shows the diagram of the issue.
 
+**Words under the two pictures.** When the card shows two pictures, write
+`card.beforeSays` and `card.afterSays`: one sentence each that says whose
+screen it is and when (Caleb Koster, 2026-12-21, on LAN-295: "This is
+what users see in the videos now... this is what they should see since
+the UI was changed on ___"). For example "What translators see in the
+video now." and "What the app shows since Dec 18." Write both or neither;
+`card-words.mjs` refuses one alone.
+
+**A video that shows an old screen.** When a tutorial video shows a screen
+that the app changed, the picture before is a still of the video people
+watch now. Write `.user-issues/film-still.json`:
+`{ "language": "en", "tutorial": "record-a-passage", "seconds": 16 }`,
+with the second where the old screen shows (watch the film at
+https://next.langquest.org/v/<language>/<tutorial>.mp4, or read its
+script). Write `.user-issues/picture.spec.ts` too, with the steps to the
+same screen in the app: the job then takes that picture on main as the
+picture after. A display fix keeps its own two pictures, so the job does
+not take a still for it.
+
 Be honest in the verdict. `fix` on a change you are not sure of puts a
 wrong change into every person's app with nobody reading it; `review` costs
 a developer some minutes.

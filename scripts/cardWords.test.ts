@@ -297,3 +297,16 @@ describe('the face of a card is one chain from cause to effect', () => {
     expect(chainProblems({ verdict: 'fix' })).toEqual([]);
   });
 });
+
+describe('the words under the two pictures', () => {
+  const base = { verdict: 'review', card: { problem: 'Translators who watch the video see a page the app no longer shows.', solution: 'Translators see the page of the app in the video.' } };
+  it('asks for both or neither', () => {
+    expect(chainProblems({ ...base, card: { ...base.card, beforeSays: 'What translators see in the video now.' } })).toEqual([
+      'card.afterSays: Missing. Write the words under both pictures or under neither: "What translators see in the video now." and "What the app shows since Dec 18."']);
+    expect(chainProblems({ ...base, card: { ...base.card, beforeSays: 'What translators see in the video now.', afterSays: 'What the app shows since Dec 18.' } })).toEqual([]);
+  });
+  it('asks whose screen each picture is', () => {
+    expect(chainProblems({ ...base, card: { ...base.card, beforeSays: 'Before the change.', afterSays: 'What the app shows since Dec 18.' } })).toEqual([
+      'card.beforeSays: Say whose screen the picture is: what a person sees now, or what the app or video shows.']);
+  });
+});

@@ -29,7 +29,7 @@ export const JARGON = ['oidc', 'sql', 'rpc', 'regex', 'payload', 'json', 'yaml',
   'digest', 'dependabot', 'toolchain', 'debian', 'dockerfile'];
 
 /** The fields of what Claude writes that a person reads on a card, which the command line checks by default. */
-export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'solution', 'proven', 'notProven', 'causeProof', 'plain', 'answer', 'caption'];
+export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'solution', 'proven', 'notProven', 'causeProof', 'beforeSays', 'afterSays', 'plain', 'answer', 'caption'];
 
 /**
  * The most words on the face of a user issue's card: Wrong, Cause, Also found, Next and Claude's choice together
@@ -245,6 +245,17 @@ export function chainProblems(fix) {
   const why = sentencesOf(card.known)[0] ?? '';
   if (why && String(card.causeProof ?? '').trim() && fix.verdict !== 'not_a_bug' && !LINK.test(why)) {
     out.push('card.known: The first sentence says what changed, but not what that change did. Join the two with "so" or "because": "The passage page no longer shows \'Then ask for the peer check\', so the film test stops at that step."');
+  }
+  // The words under the two pictures (Caleb Koster, 2026-12-21, on LAN-295: "This is what users see in the videos
+  // now... this is what they should see since the UI was changed on ___"): a pair, each saying whose screen it is.
+  const before = String(card.beforeSays ?? '').trim(), after = String(card.afterSays ?? '').trim();
+  if (Boolean(before) !== Boolean(after)) {
+    out.push(`card.${before ? 'afterSays' : 'beforeSays'}: Missing. Write the words under both pictures or under neither: "What translators see in the video now." and "What the app shows since Dec 18."`);
+  }
+  for (const [field, words] of [['beforeSays', before], ['afterSays', after]]) {
+    if (words && !rolesIn(words).length && !/\b(app|page|screen|video|film)\b/i.test(words)) {
+      out.push(`card.${field}: Say whose screen the picture is: what a person sees now, or what the app or video shows.`);
+    }
   }
   if (CHANGE_VERDICTS.includes(fix.verdict)) {
     const fixed = rolesIn(sentencesOf(card.solution)[0] ?? '');
