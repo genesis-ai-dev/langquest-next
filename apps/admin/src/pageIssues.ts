@@ -20,7 +20,7 @@ export const ISSUE_CSS = String.raw`
 .itabs button[aria-pressed="true"] { background: var(--raised); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .1); }
 .itabs .count { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--line); color: var(--ink); font-variant-numeric: tabular-nums; }
 .itabs button[aria-pressed="true"] .count { background: var(--ink); color: var(--card); }
-.icards { container-type: inline-size; }
+.icards, #il-dlgcard, #ln-dlgcard { container-type: inline-size; }
 .icard { display: grid; gap: 16px; padding: 20px 22px; margin: 14px 0; background: var(--raised); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 4px 16px rgb(0 0 0 / .03); }
 .icard[hidden] { display: none; }
 .ihead { display: flex; gap: 12px 20px; align-items: flex-start; justify-content: space-between; }
@@ -84,7 +84,7 @@ dl.three dd { margin: 0; min-width: 0; overflow-wrap: anywhere; } dl.three dd p 
 .ibar a.button.dark { background: var(--ink); border-color: var(--ink); color: var(--card); }
 .imore { flex-basis: 100%; } .imore > summary { cursor: pointer; min-height: 40px; display: inline-flex; align-items: center; font-size: 13.5px; color: var(--primary); font-weight: 600; }
 .imore[open] > summary { margin-bottom: 8px; } .imore > div { display: grid; gap: 14px; } .imore h5.imh { margin: 0 0 3px; font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); } .imore p { margin: 0 0 4px; }
-.ibar > a.button + .imore { flex-basis: auto; } .ibar:has(.imore[open]) .imore { flex-basis: 100%; } .ibar > ul, .ibar > p { flex-basis: 100%; margin: 0; }
+.ibar > .button + .imore { flex-basis: auto; } .ibar:has(.imore[open]) .imore { flex-basis: 100%; } .ibar > ul, .ibar > p { flex-basis: 100%; margin: 0; }
 .itags { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0 0 6px; font-size: 12px; color: var(--muted); }
 .itags .tag { margin: 0; background: var(--soft); color: var(--ink2); } .itags .tag.bad { color: var(--red); background: var(--redbg); } .itags .tag.good { color: var(--green); background: var(--greenbg); }
 .itags a.lin { font-weight: 600; color: var(--ink); text-decoration: none; letter-spacing: .02em; } .itags a.lin:hover, .itags a.lin:focus-visible { color: var(--primary); text-decoration: underline; }
@@ -154,9 +154,11 @@ ol.steps li.now::after { background: var(--primary); border-color: var(--primary
 .ifoldtop .itags { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .ichev { transition: none; } }
 @container (max-width: 640px) {
-  .ifold { grid-template-columns: 10px minmax(0, 1fr) auto auto; grid-template-areas: "c n a p" ". t t t" ". m m m"; gap: 2px 8px; padding: 8px 14px; }
+  .ifold { grid-template-columns: 10px max-content minmax(0, 1fr) fit-content(8.5em); grid-template-areas: "c n a p" ". t t t" ". m m m"; gap: 2px 8px; padding: 8px 14px; }
   .ifold.nonum { grid-template-columns: 10px minmax(0, 1fr) auto; grid-template-areas: "c t p" ". m a"; }
   .ititle, .ifold .imeta { white-space: normal; }
+  /* A long state ("Merges when checks pass") takes two lines, so the card is never wider than the phone. */
+  .ifold .ipill { white-space: normal; border-radius: 14px; } .ifold .tag.iarea { justify-self: end; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .ifoldbody { padding: 6px 14px 16px; }
   .fold.open .ifold { padding: 16px 14px 8px; }
 }
@@ -603,7 +605,8 @@ function faceCard(c) {
   const long = (c.short && c.short.lines ? c.short.lines : (c.lines || []).map((l) => [KV_SAID[l[0]] || l[0], l[1]])).filter((l) => l[0] && l[1]).map(kv).join('');
   const talk = talkParts(c.talk);
   const more = (c.steps && c.steps[1] ? '<div class="iprog">' + stepsHtml(c.steps[0], c.steps[1]) + '</div>' : '') + long + ((c.short && c.short.more) || '') + (talk.log ? kv(['Talk with Claude', talk.log]) : '') + (c.record || '');
-  const bar = (c.short && c.short.bar) || c.side || '';
+  // The diagram of the agents: its button on the card itself, and the diagram under it while open (pageFlow.ts).
+  const bar = ((c.short && c.short.bar) || c.side || '') + (c.flow && typeof flowHtml === 'function' ? flowHtml(c.flow) + flowBody(c.flow) : '');
   const attrs = (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.mine ? ' data-mine="1"' : '') + (c.hidden ? ' hidden' : '') : '');
   // The pill's dot pulses while something happens on the issue, red when a step failed (pageTrack.ts).
   const pill = c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + (c.face.dot || '') + esc(c.pill[0]) + '</span>' : '';
@@ -870,6 +873,7 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
     },
     pics,
     talk: issueTalk(r, notes),
+    flow: r.issue,
     record: issueRecord(r.issue, r.firstAt ? { at: r.firstAt, who: 'The watch', said: 'found the problem' } : null, [way.pill, way.level])
   });
 }
@@ -878,7 +882,7 @@ function issueRecord(issue, found, turn) {
   if (!issue) return '';
   const ud = userIssuesData();
   const talks = ud && ud.notes ? ud.notes[issue] : [];
-  return timelineHtml(issueTimeline(ud && ud.steps ? ud.steps[issue] : [], cardRecord(ud ? ud.records : [], issue, SENDS, 'issue:' + issue, found), issue, talks), turn, issue);
+  return timelineHtml(issueTimeline(ud && ud.steps ? ud.steps[issue] : [], cardRecord(ud ? ud.records : [], issue, SENDS, 'issue:' + issue, found), issue, talks), turn);
 }
 /**
  * The talk on a user issue's card: each instruction an admin sent with Claude's answer under it, then,

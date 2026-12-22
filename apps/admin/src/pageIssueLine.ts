@@ -449,7 +449,7 @@ function ilOpen(id) {
 }
 /**
  * The page was drawn again while a card is open: the new card takes the old one's place in the window, with the
- * words the admin typed in it and the place of the cursor.
+ * words the admin typed in it, the place of the cursor, and each part they opened or scrolled (pageHold.ts keepOf).
  */
 function ilCardAgain() {
   const d = $('il-dlg');
@@ -460,11 +460,12 @@ function ilCardAgain() {
   const typed = new Map([...old.querySelectorAll('textarea[id]')].map((t) => [t.id, t.value]));
   const focus = document.activeElement && old.contains(document.activeElement) && document.activeElement.id ? document.activeElement : null;
   const sel = focus && typeof focus.selectionStart === 'number' ? [focus.selectionStart, focus.selectionEnd] : null;
-  const top = d.scrollTop;
+  const top = d.scrollTop, kept = keepOf(old);
   old.remove();
   fresh.hidden = false;
   box.appendChild(fresh);
   foldSet(fresh, true);
+  keepBack(fresh, kept);
   for (const t of fresh.querySelectorAll('textarea[id]')) if (typed.has(t.id) && !t.value) t.value = typed.get(t.id);
   if (focus) { const f = document.getElementById(focus.id); if (f) { f.focus({ preventScroll: true }); if (sel) try { f.setSelectionRange(sel[0], sel[1]); } catch {} } }
   d.scrollTop = top;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FLOW_LOGIC } from '../src/pageFlow';
+import { FLOW_CSS, FLOW_LOGIC, FLOW_SCRIPT } from '../src/pageFlow';
+import { ISSUE_SCRIPT } from '../src/pageIssues';
 
 /**
  * The agents' lanes on a user issue's card (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md):
@@ -103,9 +104,39 @@ describe('the lanes of an issue', () => {
     expect(svg).toContain('href="https://github.com/genesis-ai-dev/langquest-next/actions/runs/1"');
     expect(svg).toContain('>2026-12-17<');
     expect(svg).not.toContain('style=');
+    // The lanes' names are a drawing of their own, which stays at the left while the steps scroll; a long name takes two lines.
+    const [names, steps] = svg.split('</svg>');
+    expect(names).toContain('class="fl-svg fl-names"');
+    expect(names!.match(/class="fl-lname"/g)!.length).toBe(m.lanes.length);
+    expect(names).toContain('>GitHub and the</tspan><tspan x="12" dy="15">issues (no Claude)</tspan>');
+    expect(steps).not.toContain('fl-lname');
+    expect(FLOW_CSS).toMatch(/\.fl-svg\.fl-names \{ position: sticky; left: 0;[^}]*background: var\(--card\)/);
     const evil = logic.flowModel({ steps: [{ at: '2026-12-17T01:00:00Z', kind: 'state', detail: { state: '<img src=x onerror=alert(1)>' }, run: 'https://evil.example/actions/runs/1' }] }, 'LAN-1');
     const bad = logic.flowSvg(evil, FMT);
     expect(bad).not.toContain('<img');
     expect(bad).not.toContain('evil.example');
+  });
+});
+
+describe('the button that shows the diagram', () => {
+  /** The page's script on a page with no card. */
+  const script = new Function('document', `${esc} ${FLOW_LOGIC}; const api = null; ${FLOW_SCRIPT}; return { flowHtml, flowBody, flowOpen, FLOWS };`)({ addEventListener: () => {} }) as {
+    flowHtml: (issue: string | null) => string; flowBody: (issue: string) => string; flowOpen: Set<string>; FLOWS: Map<string, unknown>;
+  };
+
+  it('says what a tap does, and a card drawn again while the diagram is open keeps the diagram', () => {
+    expect(script.flowHtml('LAN-508')).toContain('aria-expanded="false">Show the agents\' diagram</button>');
+    expect(script.flowBody('LAN-508')).toBe('');
+    script.flowOpen.add('LAN-508'); script.FLOWS.set('LAN-508', FLOW);
+    expect(script.flowHtml('LAN-508')).toContain('aria-expanded="true">Hide the agents\' diagram</button>');
+    expect(script.flowBody('LAN-508')).toContain('fl-names');
+    expect(script.flowBody('LAN-9')).toBe('');
+    expect(script.flowHtml(null)).toBe('');
+  });
+
+  it('is on the opened card, before Details, with the diagram under it', () => {
+    const face = ISSUE_SCRIPT.slice(ISSUE_SCRIPT.indexOf('function faceCard(c) {'), ISSUE_SCRIPT.indexOf('function foldCard('));
+    expect(face).toContain('flowHtml(c.flow) + flowBody(c.flow)');
+    expect(face.indexOf('flowHtml(c.flow)')).toBeLessThan(face.indexOf('<summary>Details</summary>'));
   });
 });

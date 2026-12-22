@@ -405,31 +405,25 @@ const drawnHtml = new WeakMap();
 function fieldKey(el) {
   return el.tagName + el.getAttributeNames().filter((a) => !/^(checked|value|style|class|tabindex|aria-|data-help|data-wired)/.test(a)).sort().map((a) => a + '=' + el.getAttribute(a)).join(' ');
 }
-function keyed(els, keyOf) {
-  const seen = {};
-  return els.map((el) => { const k = keyOf(el); seen[k] = (seen[k] || 0) + 1; return [k + '#' + seen[k], el]; });
-}
 function redraw(el, html) {
   if (!el || drawnHtml.get(el) === html) return false;
-  const summary = (d) => { const s = d.querySelector('summary'); return s ? s.textContent.trim() : ''; };
-  const opened = new Map(keyed([...el.querySelectorAll('details')], summary).map(([k, d]) => [k, d.open]));
-  const fields = new Map(keyed([...el.querySelectorAll('textarea, input, select')], fieldKey).map(([k, f]) => [k, f.type === 'checkbox' || f.type === 'radio' ? f.checked : f.value]));
-  const sideways = [...el.querySelectorAll('*')].filter((x) => x.scrollLeft > 0).map((x) => [fieldKey(x), x.scrollLeft]);
-  const a = document.activeElement, focus = a && a !== el && el.contains(a) ? keyed([...el.querySelectorAll(a.tagName)], fieldKey).find(([, x]) => x === a) : null;
+  // Each part the person opened stays open in its own card, wherever the card comes in the list now (pageHold.ts).
+  const kept = keepOf(el);
+  const fields = new Map(keepNamed([...el.querySelectorAll('textarea, input, select')], fieldKey).map(([k, f]) => [k, f.type === 'checkbox' || f.type === 'radio' ? f.checked : f.value]));
+  const a = document.activeElement, focus = a && a !== el && el.contains(a) ? keepNamed([...el.querySelectorAll(a.tagName)], fieldKey).find(([, x]) => x === a) : null;
   const sel = focus && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
   // The card the person reads keeps its list's order and its place on the screen (pageHold.ts).
   const seen = holdBefore(el);
   el.innerHTML = html;
   holdAfter(el, seen);
   drawnHtml.set(el, html);
-  for (const [k, d] of keyed([...el.querySelectorAll('details')], summary)) if (opened.has(k)) d.open = opened.get(k);
-  for (const [k, f] of keyed([...el.querySelectorAll('textarea, input, select')], fieldKey)) {
+  keepBack(el, kept);
+  for (const [k, f] of keepNamed([...el.querySelectorAll('textarea, input, select')], fieldKey)) {
     if (!fields.has(k)) continue;
     if (f.type === 'checkbox' || f.type === 'radio') f.checked = fields.get(k); else f.value = fields.get(k);
   }
-  for (const [k, left] of sideways) { const x = [...el.querySelectorAll('*')].find((y) => fieldKey(y) === k); if (x) x.scrollLeft = left; }
   if (focus) {
-    const x = keyed([...el.querySelectorAll(a.tagName)], fieldKey).find(([k]) => k === focus[0]);
+    const x = keepNamed([...el.querySelectorAll(a.tagName)], fieldKey).find(([k]) => k === focus[0]);
     if (x) { x[1].focus({ preventScroll: true }); if (sel) try { x[1].setSelectionRange(sel[0], sel[1]); } catch {} }
   }
   return true;
