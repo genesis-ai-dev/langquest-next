@@ -66,6 +66,13 @@ const dayOf = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTi
 function issueTodo(o) {
   const way = o.way || {}, pr = o.pr || null, fix = o.fix || null, issue = o.issue || 'the issue';
   const n = pr && pr.number ? pr.number : null;
+  // What the dots show failed or going on (pageTrack.ts issueTrack), so this line and the dots say the same.
+  const dots = o.track ? o.track.dots : [];
+  const failed = dots.find((d) => d.state === 'failed');
+  if (failed && failed.key === 'claude') return failed.words === 'Claude did not answer' ? 'Claude did not answer your message. Send it again, in the box below.' : 'Nothing. Claude\'s run failed. Claude tries again ' + failed.sub.replace(/^tries again /, '') + '.';
+  if (failed && failed.key === 'checks' && n) return 'The checks of pull request ' + n + ' failed. Tell Claude to fix them, in the box below.';
+  const again = dots.find((d) => d.key === 'claude' && d.state === 'wait' && d.words === 'Claude tries again');
+  if (again) return 'Nothing. Claude tries again ' + again.sub + '.';
   if ((o.notes || []).some((x) => x.state === 'waiting' || x.state === 'working')) return 'Nothing. Claude works on your message now.';
   if (way.tab === 'closed') return 'Nothing. ' + issue + ' is closed.';
   if (way.back) return 'Nothing. Claude looks at it again at the next run of the watch.';
@@ -105,7 +112,10 @@ function issueSoFar(o) {
   const tries = steps.filter((s) => s.kind === 'handed').length;
   const fixes = steps.filter((s) => s.kind === 'fix' && s.pr);
   const last = fixes[fixes.length - 1];
-  const merged = steps.filter((s) => s.kind === 'merged').pop();
+  // A merged step of a pull request that GitHub says is open is not a merge: Linear was set done with it linked
+  // (LAN-300, 2026-12-17: "Pull request 1312 merged on Dec 17", and 1312 was an open draft).
+  const open = (o.openPrs || []).map(Number);
+  const merged = steps.filter((s) => s.kind === 'merged' && !open.includes(Number(s.pr))).pop();
   if (merged) out.push('Pull request ' + merged.pr + ' merged on ' + dayOf(merged.at) + '.');
   else if (last && last.detail && last.detail.reason === 'stalled') out.push('Claude wrote pull request ' + last.pr + ', then tried 3 times to merge it.');
   else if (last) out.push('Claude wrote pull request ' + last.pr + ' on ' + dayOf(last.at) + (tries > 1 ? ', after ' + tries + ' tries' : '') + '.');
