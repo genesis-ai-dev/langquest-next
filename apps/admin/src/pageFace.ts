@@ -24,6 +24,7 @@ dl.three.face { grid-template-columns: 96px minmax(0, 1fr); gap: 8px 14px; }
 dl.three.face dd b.fst { font-weight: 600; margin-right: 4px; }
 dl.three.face dd b.fst.bad { color: var(--red); } dl.three.face dd b.fst.good { color: var(--green); }
 dl.three.face dd.todo { font-weight: 600; }
+dl.three.face dd.todo .faceask { display: block; margin-top: 8px; }
 @container (max-width: 560px) { dl.three.face { grid-template-columns: minmax(0, 1fr); gap: 2px 0; } dl.three.face dd { margin-bottom: 8px; } }
 `;
 
@@ -62,43 +63,73 @@ const dayOf = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTi
  * the issue's way (pageIssues.ts issueWay), its pull request (with its draft and conflict state, sources/fixes.ts),
  * the team's record and the messages to Claude. Never a guess: LAN-295's card said "The draft fix merges when its
  * checks pass" while pull request 1152 was a draft with a conflict, and nothing would merge it.
+ *
+ * When the action is a message with known words to Claude, ask holds them: { label, text }. The card shows a button
+ * with the label that sends the text (askButton), and the line names the button. Caleb Koster, 2026-12-22, on
+ * LAN-517's card ("Tell Claude to write the fix again, in the box below"): "if there is guidance to tell claude to do
+ * something specific, it would be nice to have a button for that specific thing."
  */
-function issueTodo(o) {
+function issueNext(o) {
   const way = o.way || {}, pr = o.pr || null, fix = o.fix || null, issue = o.issue || 'the issue';
   const n = pr && pr.number ? pr.number : null;
+  const said = (todo, ask) => ({ todo, ask: ask || null });
+  // A message sent from this page that the server does not hold yet: no second tap while it goes.
+  if ((o.notes || []).some((x) => x.local && x.state === 'sending')) return said('Nothing. Your message goes to Claude now.');
   // What the dots show failed or going on (pageTrack.ts issueTrack), so this line and the dots say the same.
   const dots = o.track ? o.track.dots : [];
   const failed = dots.find((d) => d.state === 'failed');
-  if (failed && failed.key === 'claude') return failed.words === 'Claude did not answer' ? 'Claude did not answer your message. Send it again, in the box below.' : 'Nothing. Claude\'s run failed. Claude tries again ' + failed.sub.replace(/^tries again /, '') + '.';
-  if (failed && failed.key === 'checks' && n) return 'The checks of pull request ' + n + ' failed. Tell Claude to fix them, in the box below.';
+  if (failed && failed.key === 'claude') {
+    if (failed.words !== 'Claude did not answer') return said('Nothing. Claude\'s run failed. Claude tries again ' + failed.sub.replace(/^tries again /, '') + '.');
+    const last = (o.notes || []).filter((x) => !x.local && x.text).pop();
+    return last ? said('Claude did not answer your message. Tap Send it again.', { label: 'Send it again', text: String(last.text) })
+      : said('Claude did not answer your message. Send it again, in the box below.');
+  }
+  const fixChecks = (k) => ({ label: 'Fix the checks', text: 'Fix the failed ' + k + ' of pull request ' + n + '.' });
+  if (failed && failed.key === 'checks' && n) return said('The checks of pull request ' + n + ' failed. Tap Fix the checks.', fixChecks('checks'));
   const again = dots.find((d) => d.key === 'claude' && d.state === 'wait' && d.words === 'Claude tries again');
-  if (again) return 'Nothing. Claude tries again ' + again.sub + '.';
+  if (again) return said('Nothing. Claude tries again ' + again.sub + '.');
   const waits = dots.find((d) => d.key === 'claude' && d.state === 'wait' && d.words === 'Waits for Claude');
-  if (waits) return 'Nothing. Claude reads your message ' + waits.sub + '.';
-  if ((o.notes || []).some((x) => x.state === 'waiting' || x.state === 'working')) return 'Nothing. Claude works on your message now.';
-  if (way.tab === 'closed') return 'Nothing. ' + issue + ' is closed.';
-  if (way.back) return 'Nothing. Claude looks at it again at the next run of the watch.';
-  if (way.gone) return 'Close ' + issue + ' if the problem is gone, or tell Claude what to do.';
+  if (waits) return said('Nothing. Claude reads your message ' + waits.sub + '.');
+  if ((o.notes || []).some((x) => x.state === 'waiting' || x.state === 'working')) return said('Nothing. Claude works on your message now.');
+  if (way.tab === 'closed') return said('Nothing. ' + issue + ' is closed.');
+  if (way.back) return said('Nothing. Claude looks at it again at the next run of the watch.');
+  if (way.gone) return said('Close ' + issue + ' if the problem is gone, or tell Claude what to do.');
   // An admin does not edit code, and Claude writes the fix again on today's code (docs/card-words.md: never ask a
   // person to do a step Claude can do). LAN-562: the line said "Fix the conflict", a step only a developer can do.
-  if (n && pr.state === 'open' && pr.conflict) return 'Pull request ' + n + ' no longer fits the newest code. Tell Claude to write the fix again, in the box below.';
-  if (way.tab === 'claude' && n) return 'Nothing. Pull request ' + n + ' merges by itself when its checks pass.';
-  if (way.tab === 'merged') return 'Nothing. The fix is merged and goes live by itself.';
+  if (n && pr.state === 'open' && pr.conflict) return said('Pull request ' + n + ' no longer fits the newest code. Tap Write the fix again.',
+    { label: 'Write the fix again', text: 'Write the fix again on the newest code. Pull request ' + n + ' no longer fits it.' });
+  if (way.tab === 'claude' && n) return said('Nothing. Pull request ' + n + ' merges by itself when its checks pass.');
+  if (way.tab === 'merged') return said('Nothing. The fix is merged and goes live by itself.');
   if (way.tab === 'you' && n) {
-    if (fix && fix.reason === 'checks') return 'Read the failed check of pull request ' + n + ', or tell Claude to fix it.';
+    if (fix && fix.reason === 'checks') return said('Read the failed check of pull request ' + n + ', or tap Fix the checks.', fixChecks('check'));
     // Caleb Koster, 2026-12-16: "The cause and the solution always need to be proven". An unproven fix never asks a
     // person to merge it: Claude proves it first (a plan going), or the card asks Claude to.
-    if (o.proven === false) return planGoing(fix) ? 'Nothing. Claude proves the cause and the fix first.' : 'Tell Claude to prove the cause and the fix, in the box below.';
-    if (o.canMerge) return 'Tap Merge pull request ' + n + ', or read it first.';
-    return 'Read pull request ' + n + ', then merge it.';
+    if (o.proven === false) return planGoing(fix) ? said('Nothing. Claude proves the cause and the fix first.') : said('Tap Prove the cause and the fix.', proveAsk(n));
+    if (o.canMerge) return said('Tap Merge pull request ' + n + ', or read it first.');
+    return said('Read pull request ' + n + ', then merge it.');
   }
-  if (way.tab === 'nofix' && planGoing(fix)) return 'Nothing. Claude proves the cause first, then writes the fix.';
-  if (planStopped(fix)) return 'Claude stopped after ' + (Number(fix.plan.tries) || PLAN_TRIES) + ' tries. Tell Claude what to try next, in the box below.';
-  if (way.tab === 'nofix') return 'Nothing. Claude looks at it at the next run of the watch.';
-  if (way.tab === 'open') return 'Nothing yet. The page reads the pull requests.';
-  if (fix && fix.reason === 'decision') return 'Choose a way, in the box below: ' + (fix.why || 'Claude needs your choice.');
-  if (fix && fix.reason === 'not_a_bug') return 'Close ' + issue + ' if you agree that it is not a bug. If not, tell Claude why.';
-  return 'Tell Claude what to do next, in the box below.';
+  if (way.tab === 'nofix' && planGoing(fix)) return said('Nothing. Claude proves the cause first, then writes the fix.');
+  if (planStopped(fix)) return said('Claude stopped after ' + (Number(fix.plan.tries) || PLAN_TRIES) + ' tries. Tell Claude what to try next, in the box below.');
+  if (way.tab === 'nofix') return said('Nothing. Claude looks at it at the next run of the watch.');
+  if (way.tab === 'open') return said('Nothing yet. The page reads the pull requests.');
+  if (fix && fix.reason === 'decision') return said('Choose a way, in the box below: ' + (fix.why || 'Claude needs your choice.'));
+  if (fix && fix.reason === 'not_a_bug') return said('Close ' + issue + ' if you agree that it is not a bug. If not, tell Claude why.');
+  return said('Tell Claude what to do next, in the box below.');
+}
+/** What to do, in words only (issueNext). */
+const issueTodo = (o) => issueNext(o).todo;
+/** The message that asks Claude to prove an unproven fix (issueNext, pageResearch.ts researchFace). */
+const proveAsk = (n) => ({ label: 'Prove the cause and the fix', text: 'Prove the cause of this problem, and prove that pull request ' + n + ' fixes it.' });
+/**
+ * The button of What to do: one tap sends ask.text to Claude as a message on the issue, as if the admin wrote it in
+ * the box (pageIssues.ts, the data-faceask handler). '' with no issue or no ask.
+ */
+function askButton(issue, ask) {
+  return issue && ask ? '<button type="button" class="primary faceask" data-faceask="' + esc(issue) + '" data-text="' + esc(ask.text) + '">' + esc(ask.label) + '</button>' : '';
+}
+/** What to do as HTML: the words, then the button of their ask (pageTrack.ts draws it again from the same). */
+function todoHtml(issue, next) {
+  return '<span class="tsaid">' + esc(next.todo) + '</span>' + askButton(issue, next.ask);
 }
 
 /**

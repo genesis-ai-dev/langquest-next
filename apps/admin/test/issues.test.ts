@@ -231,7 +231,7 @@ describe('the cards', () => {
     const html = draw.userIssuesHtml({ issues: [issue(words)], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
     // The face: one short sentence each, from the first sentence of each line (pageFace.ts).
     expect(html).toContain('<dl class="three face"><dt>What you see</dt><dd>The recording is &#60;gone&#62;.</dd><dt>Why</dt><dd><b class="fst bad">Not proven yet. </b>The phone saw the save start, not its end.</dd>' +
-      '<dt>Fix</dt><dd>No fix yet.</dd><dt>So far</dt><dd>Found Nov 10, 2 people hit it.</dd><dt>What to do</dt><dd class="todo">Nothing. Claude looks at it at the next run of the watch.</dd></dl>');
+      '<dt>Fix</dt><dd>No fix yet.</dd><dt>So far</dt><dd>Found Nov 10, 2 people hit it.</dd><dt>What to do</dt><dd class="todo"><span class="tsaid">Nothing. Claude looks at it at the next run of the watch.</span></dd></dl>');
     // The whole lines are under Details, closed.
     expect(html).toContain('<details class="imore"><summary>Details</summary><div><div><h5 class="imh">Wrong</h5><p>The recording is &#60;gone&#62;.</p></div><div><h5 class="imh">Cause · not proven yet</h5><p><small class="muted">What the records show:</small> The phone saw the save start, not its end.</p></div>' +
       '<div><h5 class="imh">Next</h5>Keep the file until the save ends.</div>');

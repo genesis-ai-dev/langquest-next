@@ -169,6 +169,11 @@ until a person taps Details:
   person to merge it: What to do says that Claude proves both first, or asks
   the person to tell Claude to (Caleb Koster, 2026-12-16: "The cause and the
   solution always need to be proven").
+- When What to do asks the person to send Claude known words (write the fix
+  again, fix the checks, prove the cause and the fix, send a message again),
+  a button under the line sends them, and the line names the button: "Tap
+  Write the fix again." Only a line that needs the person's own words points
+  to the box (`docs/decisions/2026-12-22-what-to-do-has-a-button-for-known-words.md`).
 - Details is closed at first. It holds the long lines, the steps, the talk
   with Claude, the code detail and the records. The box to tell Claude what
   to do stays in view under Details.
