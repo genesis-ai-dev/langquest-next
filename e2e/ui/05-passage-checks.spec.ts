@@ -214,6 +214,8 @@ test('PASS-020 Keep it, say why, and Undo from History', async ({ browser }) => 
 /** PASS-023 for one role: sets Back translation aside on P-SUBMITTED with a reason, then undoes it from History. */
 async function setAsideThenUndo(browser: Browser, who: AccountKey): Promise<Page> {
   const page = await recordAs(browser, world(), who, 'P-SUBMITTED');
+  // Still to come, the row says only its number and name: no status (PASS-068 on the phone finds it so).
+  await expect(teamRow(page, 'Back translation')).toHaveAttribute('aria-label', /^\d+\. Record Alpha to English back translation$/);
   await openTeamRow(page, 'Back translation');
   // The Back translation's own Set aside is the last button of the sheet.
   await sheet(page).getByRole('button', { name: 'Set aside' }).last().click();
