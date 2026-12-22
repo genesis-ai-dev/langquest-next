@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { backupHeadBytes, newBackupId, newDataKey, wrapForPassword, wrapForServer, type BackupHeader } from '@langquest-next/core/backup';
 import { handleApi } from '../worker/api';
 import {
-  backupKey, backupKeyIds, expireBackups, handleBackups, HEAD_BYTES, PART_BYTES, type BackupBucket, type BackupDeps, type BackupStore, type BackupUploadView,
+  backupKey, backupKeyIds, expireBackups, handleBackups, HEAD_BYTES, OLD_PART_BYTES, PART_BYTES, type BackupBucket, type BackupDeps, type BackupStore, type BackupUploadView,
   type UploadPart, type UploadRow, type UploadStatus
 } from '../worker/backups';
 import type { RpcAnswer } from '../worker/nearby';
@@ -54,7 +55,7 @@ function memoryStore(now: () => number): BackupStore & { rows: Map<string, Uploa
       serial += 1;
       const id = `00000000-0000-4000-8000-${String(serial).padStart(12, '0')}`;
       rows.set(id, {
-        id, backupId: n.backupId, part: n.part, uploadedBy: n.uploadedBy, orgIds: n.orgIds, sizeBytes: n.sizeBytes, uploadId: n.uploadId, parts: [], status: 'uploading',
+        id, backupId: n.backupId, part: n.part, uploadedBy: n.uploadedBy, orgIds: n.orgIds, sizeBytes: n.sizeBytes, headSha256: n.headSha256, uploadId: n.uploadId, parts: [], status: 'uploading',
         createdAt: iso(now() + serial), startedAt: null, finishedAt: null, expiresAt: iso(now() + 7 * 86_400_000), result: null, error: null
       });
       return copy(rows.get(id));
@@ -243,6 +244,41 @@ describe('beginning a backup upload', () => {
     expect(retried.upload).toMatchObject({ id: first.upload.id, status: 'uploading', error: null, partsDone: [] });
   });
 
+  it('goes on with the parts an upload began with, when they were 50 MB', async () => {
+    // Why: R2 needs every part but the last alike, so an upload half way when parts got smaller must keep its own size.
+    const s = setup();
+    const head = backupHeadBytes(await headerOf());
+    const size = OLD_PART_BYTES + 10;
+    const { upload } = await (await handleBackups(begin(head, size), s.deps)).json() as Began;
+    expect(upload.partCount).toBe(11);
+    s.store.rows.get(upload.id)!.parts = [{ partNumber: 1, etag: 'old' }];
+    const again = await (await handleBackups(begin(head, size), s.deps)).json() as Began;
+    expect(again).toMatchObject({ partBytes: OLD_PART_BYTES, upload: { partsDone: [1], partCount: 2 } });
+    expect((await handleBackups(putPart(upload.id, 2, new Uint8Array(10)), s.deps)).status).toBe(200);
+    expect(s.store.rows.get(upload.id)!.parts).toEqual([{ partNumber: 1, etag: 'old' }, { partNumber: 2, etag: expect.any(String) }]);
+  });
+
+  it('begins again for a folder updated and packed to the same size, and never mixes the parts of two', async () => {
+    // Why: only the size said it was another file. A folder where one change took the place of another was "already uploaded", or went up half old and half new.
+    const s = setup();
+    const head = backupHeadBytes(await headerOf());
+    const packed = (seq: number) => { const b = new Uint8Array(head.length + 40).fill(seq); b.set(head); return b; };
+    const { upload } = await (await handleBackups(begin(packed(1), SIZE), s.deps)).json() as Began;
+    for (const status of ['uploading', 'done'] as const) {
+      s.store.rows.get(upload.id)!.status = status;
+      s.store.rows.get(upload.id)!.parts = [{ partNumber: 1, etag: 'old', bytes: PART_BYTES }];
+      const same = await (await handleBackups(begin(packed(1), SIZE), s.deps)).json() as Began;
+      expect(same.upload).toMatchObject({ status, partsDone: [1] });
+      const other = await (await handleBackups(begin(packed(2), SIZE), s.deps)).json() as Began;
+      expect(other.upload).toMatchObject({ id: upload.id, status: 'uploading', partsDone: [] });
+      s.store.rows.get(upload.id)!.headSha256 = null;
+      // One begun before the first bytes were kept goes on.
+      s.store.rows.get(upload.id)!.parts = [{ partNumber: 1, etag: 'old', bytes: PART_BYTES }];
+      expect((await (await handleBackups(begin(packed(3), SIZE), s.deps)).json() as Began).upload.partsDone).toEqual([1]);
+      await s.store.restart(upload.id, 'uploading', { orgIds: [ORG], sizeBytes: SIZE, headSha256: createHash('sha256').update(packed(1)).digest('hex'), uploadId: 'u9' }, 0);
+    }
+  });
+
   it('answers an upload already queued, being opened or done as it is', async () => {
     const s = setup();
     const head = backupHeadBytes(await headerOf());
@@ -264,8 +300,11 @@ describe('beginning a backup upload', () => {
     expect(again.upload).toMatchObject({ id: upload.id, status: 'uploading', sizeBytes: SIZE + 5_000, partsDone: [], result: null });
     for (const status of ['queued', 'opening'] as const) {
       s.store.rows.get(upload.id)!.status = status;
-      const got = await (await handleBackups(begin(head, SIZE + 9_000), s.deps)).json() as Began;
-      expect(got.upload).toMatchObject({ id: upload.id, status, sizeBytes: SIZE + 5_000 });
+      // Why: answered with the earlier one, the sender read that one's result as this one's.
+      const got = await handleBackups(begin(head, SIZE + 9_000), s.deps);
+      expect(got.status).toBe(409);
+      expect(await got.json()).toMatchObject({ code: 'busy' });
+      expect(s.store.rows.get(upload.id)).toMatchObject({ status, sizeBytes: SIZE + 5_000 });
     }
   });
 });

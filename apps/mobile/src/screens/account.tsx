@@ -31,6 +31,7 @@ import { t } from '../i18n';
 import { formatAgo, formatDayTime, formatNumber, formatShortDate } from '../i18n/format';
 import { meSyncLine } from '../sync/syncScreenModel';
 import { useOnlyHereNote } from '../nearby/useOnlyHereNote';
+import { useBackupTrouble } from '../backup/useBackupTrouble';
 import { useOfflineSummary } from '../sync/useOfflineSummary';
 import { useSyncStatus } from '../sync/useSyncStatus';
 import { useHelpSpot, useScreenShowing } from '../helpMode/useHelpMode';
@@ -409,6 +410,8 @@ export function SettingsHome(ctx: Ctx) {
   const syncLine = meSyncLine({ refused: p.refused, refusedEvents: p.refusedEvents, live: p.live, online: p.online, work, lastSync: status.lastSync, offline });
   // Offline, this person's recordings no teammate's phone holds come before what waits; a phone only (docs/nearby-sync-plan.md 15.5).
   const onlyHere = useOnlyHereNote(ctx);
+  // The kept backup's card is out or full: after what was refused, before what waits; a phone only (docs/backups.md).
+  const trouble = useBackupTrouble(ctx);
   const local = s.isLocal;
   // Joined has a session but first contact is still open: the card stays, and Sign out does not come yet.
   const finishing = firstContactOpen(useLocalPerson(), s.actorId);
@@ -425,7 +428,9 @@ export function SettingsHome(ctx: Ctx) {
       <Group>
         <Row icon="help" label={t('account.me.tour')} sub={t('account.me.tourSub')} help={t('account.me.tourHelp')} onPress={() => ctx.go('vision')} />
         {/* What is sent, and what comes along to the field, seen before a trip (decisions.md 61, docs/decisions/2026-11-18-sync-and-offline-one-screen.md). */}
-        <Row icon="cloud" label={t('account.sync.title')} sub={onlyHere?.line ?? syncLine} help={onlyHere?.help ?? t('account.sync.rowHelp')} onPress={() => ctx.go('sync_status')}
+        <Row icon="cloud" label={t('account.sync.title')} sub={trouble ?? onlyHere?.line ?? syncLine} help={onlyHere?.help ?? t('account.sync.rowHelp')}
+          onPress={() => ctx.go('sync_status', trouble ? { open: 'backup' } : {})}
+          {...(trouble ? { iconColor: TINT.amberText, iconBg: TINT.amber } : {})}
           {...(waiting > 0 ? { badge: formatNumber(waiting) } : {})} />
         <LanguageRow />
         {/* The languages this person knows: their helps and Bibles come first in a review (2026-12-04-each-person-sees-their-languages-first). */}

@@ -2,8 +2,10 @@
 -- `backup` on by name and an unknown name still fails the check; who may
 -- upload a backup (a live member, not suspended, of an organization it names
 -- where backups are on); backup_append_events appends only as the author's
--- own push, refuses a suspended author and someone else's event, and is the
--- service role's alone, as are the uploads table and the check.
+-- own push, refuses a suspended author and someone else's event;
+-- backup_file_events names the accepted events a recording belongs to;
+-- backup_add_part keeps each part once, in order, while the upload takes any;
+-- and all of them are the service role's alone, as is the uploads table.
 -- Repeatable against a populated database; every write rolls back.
 \set ON_ERROR_STOP on
 begin;
@@ -125,7 +127,29 @@ do $$ declare r record; begin
   exception when invalid_parameter_value then null; end;
 end $$;
 
--- 4. The uploads table and the functions are the service role's alone.
+-- 4. Which accepted events name a recording whose change reached the server before the backup was made.
+do $$ declare v text; h text := repeat('c', 64); begin
+  perform pg_temp.seed(jsonb_build_array(
+    pg_temp.ev('bk-r1', 'bk-L', pg_temp.u('0b'), 'v1.RecordingAdded', jsonb_build_object('recordingId', 'bk-rec', 'unitId', 'u1', 'kind', 'target',
+      'cards', jsonb_build_array(jsonb_build_object('hash', h, 'durationMs', 1000, 'format', 'm4a'), jsonb_build_object('hash', repeat('d', 64), 'durationMs', 1000, 'format', 'm4a'))))));
+  select string_agg(hash || '=' || event_id, ',') into v from public.backup_file_events('bk-org', 'bk-L', array[h, repeat('e', 64)]);
+  if v is distinct from h || '=bk-r1' then raise exception 'the event that names a recording: %', v; end if;
+  if exists (select 1 from public.backup_file_events('bk-org', 'bk-M', array[h])) or exists (select 1 from public.backup_file_events('bk-org2', 'bk-L', array[h])) then
+    raise exception 'another language''s or organization''s event named it';
+  end if;
+  -- The database's rule for who may carry it is asked with that event, as for any other.
+  if not public.blob_named_by('bk-org/bk-L/' || h || '.m4a', pg_temp.u('0b'), 'bk-r1') then raise exception 'its author may not carry it'; end if;
+  if public.blob_named_by('bk-org/bk-L/' || h || '.m4a', pg_temp.u('0e'), 'bk-r1') then raise exception 'an outsider may carry it'; end if;
+  -- Every type whose event can name a file is one it reads.
+  select string_agg(distinct t.type, ', ') into v
+    from pg_proc p cross join lateral (select m[1] as type from regexp_matches(p.prosrc, '''(v[0-9]+\.[A-Za-z]+)''', 'g') m) t
+   where p.pronamespace = 'public'::regnamespace and p.proname like '\_event\_files\_%'
+     and t.type not in (select m[1] from pg_proc b cross join lateral regexp_matches(b.prosrc, '''(v[0-9]+\.[A-Za-z]+)''', 'g') m
+                         where b.pronamespace = 'public'::regnamespace and b.proname = 'backup_file_events');
+  if v is not null then raise exception 'backup_file_events does not read %', v; end if;
+end $$;
+
+-- 5. The uploads table and the functions are the service role's alone.
 do $$ begin
   if has_table_privilege('anon', 'public.backup_uploads', 'select') or has_table_privilege('authenticated', 'public.backup_uploads', 'select')
      or has_table_privilege('authenticated', 'public.backup_uploads', 'insert') or has_table_privilege('authenticated', 'public.backup_uploads', 'update')
@@ -137,6 +161,12 @@ do $$ begin
      or has_function_privilege('public', 'public.backup_append_events(text, jsonb, int)', 'execute')
      or has_function_privilege('authenticated', 'public.backup_may_upload(text, text[])', 'execute')
      or has_function_privilege('anon', 'public.backup_may_upload(text, text[])', 'execute')
+     or has_function_privilege('authenticated', 'public.backup_add_part(uuid, jsonb)', 'execute')
+     or has_function_privilege('anon', 'public.backup_add_part(uuid, jsonb)', 'execute')
+     or not has_function_privilege('service_role', 'public.backup_add_part(uuid, jsonb)', 'execute')
+     or has_function_privilege('authenticated', 'public.backup_file_events(text, text, text[])', 'execute')
+     or has_function_privilege('anon', 'public.backup_file_events(text, text, text[])', 'execute')
+     or not has_function_privilege('service_role', 'public.backup_file_events(text, text, text[])', 'execute')
      or not has_function_privilege('service_role', 'public.backup_append_events(text, jsonb, int)', 'execute')
      or not has_function_privilege('service_role', 'public.backup_may_upload(text, text[])', 'execute') then
     raise exception 'the backup functions are not the service role''s alone';
@@ -152,6 +182,15 @@ do $$ begin
     raise exception 'an id that is no backup''s';
   exception when check_violation then null; end;
   if (select expires_at - created_at from public.backup_uploads where backup_id = repeat('a', 32)) <> interval '7 days' then raise exception 'an upload is kept 7 days'; end if;
+  perform public.backup_add_part(id, '{"partNumber":2,"etag":"two","bytes":5242880}') from public.backup_uploads where backup_id = repeat('a', 32);
+  perform public.backup_add_part(id, '{"partNumber":1,"etag":"first"}') from public.backup_uploads where backup_id = repeat('a', 32);
+  perform public.backup_add_part(id, '{"partNumber":1,"etag":"one","bytes":5242880}') from public.backup_uploads where backup_id = repeat('a', 32);
+  if (select parts from public.backup_uploads where backup_id = repeat('a', 32))
+     <> '[{"partNumber":1,"etag":"one","bytes":5242880},{"partNumber":2,"etag":"two","bytes":5242880}]'::jsonb then raise exception 'an upload''s parts'; end if;
+  update public.backup_uploads set status = 'queued' where backup_id = repeat('a', 32);
+  if exists (select 1 from public.backup_uploads u cross join lateral public.backup_add_part(u.id, '{"partNumber":3,"etag":"late"}') where u.backup_id = repeat('a', 32)) then
+    raise exception 'a part was taken after the upload was whole';
+  end if;
   if not exists (select 1 from diag.job_schedule where job = 'backup_open' and every is null) then raise exception 'the job backup_open is not known'; end if;
 end $$;
 

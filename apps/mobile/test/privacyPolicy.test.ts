@@ -120,7 +120,15 @@ describe('the privacy policy and backup files', () => {
     expect(keep).not.toBeNull();
     const days = Number(keep![1]);
     expect(part).toContain(`after ${days} days at most`);
-    expect(words).toContain(`Backup files uploaded through the web app: deleted once our server has opened them, and after ${days} days at most.`);
+    expect(words).toContain(`Backup files sent to our server, from the app or the web app: deleted once our server has opened them, and after ${days} days at most.`);
+  });
+
+  // A phone sends a backup it cannot open to the server too (apps/mobile/src/backup/backupSend.ts), and
+  // the policy named only the web app.
+  it('says a backup reaches our server from the app as well as the web app', () => {
+    expect(readFileSync(join(ROOT, 'apps/mobile/src/backup/RestoreSheet.tsx'), 'utf8')).toContain("from './backupSend'");
+    expect(part).toContain('send your backup to our server, from the app or through the web app');
+    expect(words).not.toMatch(/uploaded through the web app/);
   });
 
   it('says a saved backup file stays where it was saved, after the app and the account go', () => {

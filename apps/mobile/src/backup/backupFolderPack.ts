@@ -19,7 +19,8 @@ const dirOf = (f: File) => (f.webkitRelativePath || f.name).split('/').slice(0, 
 
 /**
  * One pack for each backup in what the person chose: each folder holding a header and an index.
- * Only the newest index goes, since a reader opens no other, and files that are not the
+ * The two newest indexes go: an update cut off leaves the one before beside its own, and a reader
+ * takes the newest that opens. Files that are not the
  * folder's (a backup file saved by hand beside it, what a computer adds) are left out. Empty
  * when no backup is there.
  */
@@ -29,10 +30,10 @@ export function packBackupFolders(files: readonly File[]): File[] {
   const packs: File[] = [];
   for (const [dir, here] of [...byDir].sort(([a], [b]) => a.localeCompare(b))) {
     const header = here.find((f) => f.name === HEADER);
-    const newest = here.filter((f) => INDEX.test(f.name)).sort((a, b) => indexOf(b) - indexOf(a))[0];
-    if (!header || !newest) continue;
+    const indexes = here.filter((f) => INDEX.test(f.name)).sort((a, b) => indexOf(b) - indexOf(a)).slice(0, 2);
+    if (!header || !indexes[0]) continue;
     const pieces = here.filter((f) => PIECE.test(f.name)).sort((a, b) => (a.name < b.name ? -1 : 1));
-    const listed = [newest, ...pieces];
+    const listed = [...indexes, ...pieces];
     const list = new TextEncoder().encode(JSON.stringify(listed.map((f) => [f.name, f.size])));
     const head = new Uint8Array(12 + list.length);
     head.set(Uint8Array.from(PACK_MAGIC, (c) => c.charCodeAt(0)), 0);
