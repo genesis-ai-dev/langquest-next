@@ -227,7 +227,8 @@
       "damagedCount_other": "{{count, number}} pedaços danificados ficaram de fora",
       "notAllowed": "Os backups não estão ligados para a sua organização, ou você não é membro dela.",
       "none": "Nenhum backup enviado ainda.",
-      "busy": "O servidor ainda está abrindo o backup enviado antes. Tente de novo em alguns minutos."
+      "busy": "O servidor ainda está abrindo o backup enviado antes. Tente de novo em alguns minutos.",
+      "tooMany": "Você tem backups demais sendo enviados. Termine-os, ou espere o servidor abri-los, e tente de novo."
     }
   }
 }

@@ -181,7 +181,8 @@
       "damagedCount_other": "{{count, number}} potongan rusak tidak dimasukkan",
       "notAllowed": "Cadangan belum diaktifkan untuk organisasi Anda, atau Anda bukan anggotanya.",
       "none": "Belum ada cadangan yang diunggah.",
-      "busy": "Server masih membuka cadangan yang dikirim sebelumnya. Coba lagi beberapa menit lagi."
+      "busy": "Server masih membuka cadangan yang dikirim sebelumnya. Coba lagi beberapa menit lagi.",
+      "tooMany": "Terlalu banyak cadangan Anda yang sedang diunggah. Selesaikan, atau tunggu server membukanya, lalu coba lagi."
     }
   }
 }
