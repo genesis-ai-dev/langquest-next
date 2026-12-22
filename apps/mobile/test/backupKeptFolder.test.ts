@@ -56,7 +56,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   world.disk.clear();
-  world.writeFails = null;
+  Object.assign(world, { writeFails: null, cards: ['6BFE-131A', '1A2B-3C4D'], pickedAt: [] });
   platform.OS = 'android';
   world.phone = await newPhone(ME);
 });
@@ -240,7 +240,7 @@ describe('what a backup holds', () => {
     world.phone.secure.clear();
     await backup.updateFolder(askOf({ password: '' }));
     await backup.stoppedSeen(ME);
-    expect(await backup.keptFolder(ME)).toEqual({ uri: '', on: false });
+    expect(await backup.keptFolder(ME)).toEqual({ uri: CARD, on: false });
   });
 
   it('counts apart what waits in an organization where backups are off', async () => {
@@ -315,6 +315,143 @@ describe('stopping, and a card in trouble', () => {
     dir.exists = true;
     expect(await backup.updateFolder(askOf({ password: '' }))).toMatchObject({ outcome: 'ok', changes: 2 });
     expect((await backup.readRecords(ME)).folder?.folderGone).toBeUndefined();
+  });
+
+  const why = async () => (await backup.readRecords(ME)).folder?.folderWhy;
+
+  it('tells a folder renamed or removed from a card taken out, and from a full one', async () => {
+    // Why: a renamed folder said "The memory card is out or full", with the card in the phone and room on it.
+    const dir = folderAt(CARD);
+    await backup.keepFolder(askOf(), dir);
+    dir.exists = false;
+    await backup.updateFolder(askOf({ password: '' }));
+    expect(await why()).toBe('folder');
+    world.cards = ['1A2B-3C4D'];
+    await backup.updateFolder(askOf({ password: '' }));
+    expect(await why()).toBe('out');
+    Object.assign(dir, { exists: true });
+    world.cards = ['6BFE-131A'];
+    await world.phone.store.put({ event: unsentUnit(ME), status: 'pending' });
+    world.writeFails = 'ENOSPC: no space left on device';
+    await backup.updateFolder(askOf({ password: '' }));
+    expect(await why()).toBe('full');
+    // Neither of the three: it says only that it could not be written.
+    world.writeFails = 'EIO: i/o error';
+    await backup.updateFolder(askOf({ password: '' }));
+    expect(await why()).toBeUndefined();
+    world.writeFails = null;
+    await backup.updateFolder(askOf({ password: '' }));
+    expect((await backup.readRecords(ME)).folder).not.toHaveProperty('folderWhy');
+  });
+
+  it('says neither where the phone does not say which cards are in', async () => {
+    const dir = folderAt(CARD);
+    await backup.keepFolder(askOf(), dir);
+    dir.exists = false;
+    world.cards = null;
+    await backup.updateFolder(askOf({ password: '' }));
+    expect(await why()).toBeUndefined();
+  });
+
+  it('is looked at again when it was in trouble, or is not there now though its last update went well', async () => {
+    // Why: a folder renamed after the last update still said "On the memory card · updated Just now", and
+    // a card put back in was still said to be out.
+    await backup.backupOrgsHere(ME, ['o']);
+    expect(await backup.lookAtKept(ME)).toBe(false);
+    const dir = folderAt(CARD);
+    await backup.keepFolder(askOf(), dir);
+    expect(await backup.lookAtKept(ME)).toBe(false);
+    dir.exists = false;
+    expect(await backup.lookAtKept(ME)).toBe(true);
+    expect(await why()).toBe('folder');
+    dir.exists = true;
+    expect(await backup.lookAtKept(ME)).toBe(true);
+    expect((await backup.readRecords(ME)).folder?.folderGone).toBeUndefined();
+    expect(await backup.lookAtKept(ME)).toBe(false);
+    // An iPhone keeps no access to the folder between two updates by hand, so it says nothing of it.
+    dir.exists = false;
+    platform.OS = 'ios';
+    expect(await backup.lookAtKept(ME)).toBe(false);
+  });
+
+  it('goes on in the folder under its new name, or in an empty one, with no password, and by itself from then on', async () => {
+    const dir = folderAt(CARD);
+    await backup.keepFolder(askOf(), dir);
+    const renamed = folderAt(`${CARD}2`);
+    for (const [name, f] of dir.files) renamed.files.set(name, f);
+    dir.exists = false;
+    await backup.updateFolder(askOf({ password: '' }));
+    const header = renamed.files.get('header.bin')!.bytes;
+    expect(await backup.updateFolder(askOf({ password: '' }), renamed)).toMatchObject({ outcome: 'ok', changes: 1 });
+    expect(renamed.files.get('header.bin')!.bytes).toEqual(header);
+    expect((await backup.readRecords(ME)).folder?.folderGone).toBeUndefined();
+
+    renamed.exists = false;
+    const fresh = folderAt(`${CARD}3`);
+    expect(await backup.updateFolder(askOf({ password: '' }), fresh)).toMatchObject({ outcome: 'ok', changes: 1 });
+    expect(await opened({ folder: fresh })).toMatchObject({ backups: [expect.anything()] });
+    await world.phone.store.put({ event: unsentUnit(ME), status: 'pending' });
+    expect(await backup.updateFolder(askOf({ password: '' }))).toMatchObject({ outcome: 'ok', changes: 2 });
+    expect(pieces(fresh)).toBeGreaterThan(0);
+  });
+
+  it('writes the folder just chosen though an update of the old one is still under way', async () => {
+    // Why: Android's picker sends the app to the background, which starts an update of the folder that is
+    // gone; the chosen folder got that one's answer, and nothing was written to it.
+    const dir = folderAt(CARD);
+    await backup.keepFolder(askOf(), dir);
+    dir.exists = false;
+    const old = backup.updateFolder(askOf({ password: '' }));
+    const fresh = folderAt(`${CARD}2`);
+    expect(await backup.updateFolder(askOf({ password: '' }), fresh)).toMatchObject({ outcome: 'ok', changes: 1 });
+    expect(await old).toEqual({ outcome: 'gone' });
+    expect(fresh.files.size).toBeGreaterThan(0);
+    expect((await backup.keptFolder(ME))?.uri).toBe(fresh.uri);
+  });
+});
+
+describe('where the picker opens', () => {
+  const at = (id: string) => `content://com.android.externalstorage.documents/document/${id}`;
+  const opened = async (what: 'kept' | 'saved') => { world.pickedAt = []; await backup.pickFolder(ME, what); return world.pickedAt; };
+
+  it('is on the card, not the phone\'s own folders, and in the folder picked last once there is one', async () => {
+    // Why: Android opened its picker on the phone's own folders with a card in, and the card was behind a menu.
+    world.cards = ['6BFE-131A'];
+    expect(await opened('kept')).toEqual([at('6BFE-131A%3A')]);
+    expect(await opened('saved')).toEqual([at('6BFE-131A%3A')]);
+    const dir = folderAt(CARD);
+    await backup.keepFolder(askOf(), dir);
+    expect(await opened('kept')).toEqual([at('6BFE-131A%3ABackups')]);
+    // Turned off, it is still where the copy was.
+    await backup.stopFolder(ME);
+    expect(await opened('kept')).toEqual([at('6BFE-131A%3ABackups')]);
+    dir.exists = false;
+    expect(await opened('kept')).toEqual([at('6BFE-131A%3A')]);
+    // Restoring starts there too, for files as for a folder.
+    world.pickedAt = [];
+    await backup.pickBackupFiles(ME);
+    expect(world.pickedAt).toEqual([at('6BFE-131A%3A')]);
+  });
+
+  it('is on the stick for a backup kept apart, when the copy is on the card', async () => {
+    await backup.keepFolder(askOf(), folderAt(CARD));
+    expect(await opened('saved')).toEqual([at('1A2B-3C4D%3A')]);
+    await backup.saveBackup(askOf(), folderAt(STICK));
+    expect(await opened('saved')).toEqual([at('1A2B-3C4D%3ABackups')]);
+    world.cards = ['6BFE-131A'];
+    folderAt(STICK).exists = false;
+    expect(await opened('saved')).toEqual([at('6BFE-131A%3A')]);
+  });
+
+  it('is Android\'s own choice with no card in, and an iPhone\'s with no folder yet', async () => {
+    world.cards = [];
+    expect(await opened('kept')).toEqual([undefined]);
+    world.cards = null;
+    expect(await opened('saved')).toEqual([undefined]);
+    platform.OS = 'ios';
+    expect(await opened('kept')).toEqual([undefined]);
+    await backup.keepFolder(askOf(), folderAt('file:///private/var/LiveFiles/stick/Backups/'));
+    expect(await opened('kept')).toEqual(['file:///private/var/LiveFiles/stick/Backups/']);
   });
 });
 

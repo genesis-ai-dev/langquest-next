@@ -1,5 +1,5 @@
 import {
-  BACKUP_INDEX_ID, BACKUP_PART_BYTES, backupHeadBytes, readBackupHead, chunkCountOf, chunkOf, indexSealIdOf, pieceIdOf, pieceKeyOf, recordHeadBytes, sealChunk, sealedSizeOf, sealPiece,
+  BACKUP_INDEX_ID, BACKUP_PART_BYTES, backupHeadBytes, readBackupHead, chunkCountOf, chunkOf, indexSealIdOf, parseBackupIndex, pieceIdOf, pieceKeyOf, recordHeadBytes, sealChunk, sealedSizeOf, sealPiece,
   trailerBytes, type BackupCrypto, type BackupEvents, type BackupFileMark, type BackupHeader, type BackupIndex, type BackupPiece
 } from '@langquest-next/core/backup';
 import { canonicalJson } from '@langquest-next/core';
@@ -102,7 +102,9 @@ async function writePiece(seal: Pick<BackupSeal, 'crypto' | 'dataKey'>, p: Plann
   }
 }
 
+/** The index as it goes on the card. One the reader would refuse fails the save: nothing in that backup would ever open, and the person would be told it is saved. */
 async function sealedIndex(seal: BackupSeal, index: BackupIndex): Promise<Uint8Array> {
+  if (!parseBackupIndex(index)) throw new Error('backup: its index would not read back');
   return sealPiece(seal.crypto, seal.dataKey, indexSealIdOf(index.part, index.seq), utf8Encode(canonicalJson(index)));
 }
 

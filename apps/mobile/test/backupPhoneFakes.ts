@@ -23,7 +23,10 @@ export const world = {
   /** How often a file's name was asked: one question each to the folder's app, on Android. */
   names: 0,
   /** What writing a file throws, as a full card does. */
-  writeFails: null as string | null
+  writeFails: null as string | null,
+  /** The cards and sticks in the phone, by Android's names; and the address each picker was opened at. */
+  cards: ['6BFE-131A', '1A2B-3C4D'] as string[] | null,
+  pickedAt: [] as (string | undefined)[]
 };
 
 export class FakeFile {
@@ -31,6 +34,12 @@ export class FakeFile {
   get name() { world.names += 1; return this.called; }
   get size() { return this.bytes.length; }
   exists = true;
+  /** Only the phone's list of what is mounted is read as text. */
+  async text() {
+    if (!world.cards) throw new Error('EACCES');
+    return ['tmpfs /storage tmpfs rw,nosuid 0 0', '/dev/fuse /storage/emulated fuse rw 0 0', ...world.cards.map((c) => `/dev/fuse /storage/${c} fuse rw 0 0`)].join('\n');
+  }
+  static async pickFileAsync(o: { initialUri?: string }) { world.pickedAt.push(o.initialUri); return { canceled: true }; }
   create() { this.exists = true; }
   delete() { this.exists = false; this.gone(); }
   open(_mode?: string) {
@@ -58,6 +67,7 @@ export class FakeDirectory {
   get exists() { return this.node.exists; }
   set exists(on: boolean) { this.node.exists = on; }
   get files() { return this.node.files; }
+  static async pickDirectoryAsync(at?: string) { world.pickedAt.push(at); throw new Error('canceled'); }
   list() { return [...this.node.files.values(), ...this.node.dirs.values()]; }
   createFile(name: string) {
     const f = new FakeFile(name, () => { this.node.files.delete(name); });
