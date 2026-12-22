@@ -56,3 +56,16 @@ which accepted event of that language names it (`backup_file_events`, the
 service role's alone) and stores it under the same check as any other, the
 uploader's right to carry it by that event (`x-named-by`). A recording no
 event names is counted and shown as left out.
+
+Amended (2026-12-22, LAN-586 fix by the agent team, as an admin chose on the
+ops dashboard): the job started only when an upload completed or its uploader
+looked, so an upload left opening by a run that died stayed, its work not
+delivered and its file not deleted, until someone looked; expiry skipped it.
+The admin chose to start the job again over letting it expire or saying so in
+the privacy policy, because then the server delivers the work late and deletes
+the file. So the Worker's ten-minute tick also starts the job when an upload in
+its week waits: queued, or opening past the job's 2-hour limit
+(`backupTick`). The job's own expiry route does not, since the job would
+start itself. The 7 days stay the limit: an upload still opening by a dead run
+when its week ends expires, with its file, so a backup the job cannot open is
+not taken again every two hours.

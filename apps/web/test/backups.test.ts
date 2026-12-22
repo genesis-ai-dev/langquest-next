@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { backupHeadBytes, newBackupId, newDataKey, wrapForPassword, wrapForServer, type BackupHeader } from '@langquest-next/core/backup';
 import { handleApi } from '../worker/api';
 import {
-  backupKey, backupKeyIds, expireBackups, handleBackups, HEAD_BYTES, OLD_PART_BYTES, PART_BYTES, type BackupBucket, type BackupDeps, type BackupStore, type BackupUploadView,
+  backupKey, backupKeyIds, backupTick, expireBackups, handleBackups, HEAD_BYTES, OLD_PART_BYTES, PART_BYTES, STALE_OPENING_MS, type BackupBucket, type BackupDeps, type BackupStore, type BackupUploadView,
   type UploadPart, type UploadRow, type UploadStatus
 } from '../worker/backups';
 import type { RpcAnswer } from '../worker/nearby';
@@ -40,6 +40,8 @@ function memoryStore(now: () => number): BackupStore & { rows: Map<string, Uploa
   let serial = 0;
   const iso = (ms: number) => new Date(ms).toISOString();
   const copy = (r: UploadRow | undefined) => (r ? structuredClone(r) : null);
+  // As the table's filter: opening, and taken by a run that may still go (no start time is never older).
+  const takenNow = (r: UploadRow, at: number) => r.status === 'opening' && !(r.startedAt !== null && Date.parse(r.startedAt) < at - STALE_OPENING_MS);
   const set = (id: string, from: UploadStatus | null, change: Partial<UploadRow>) => {
     const r = rows.get(id);
     if (!r || (from !== null && r.status !== from)) return null;
@@ -72,13 +74,16 @@ function memoryStore(now: () => number): BackupStore & { rows: Map<string, Uploa
     async list(by) { return [...rows.values()].filter((r) => r.uploadedBy === by).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20).map((r) => copy(r)!); },
     async expire(by, at) {
       // As the table's: already expired ones come again, so a file that did not go is tried again.
-      const due = [...rows.values()].filter((r) => (by === null || r.uploadedBy === by) && r.status !== 'opening' && Date.parse(r.expiresAt) < at);
+      const due = [...rows.values()].filter((r) => (by === null || r.uploadedBy === by) && !takenNow(r, at) && Date.parse(r.expiresAt) < at);
       const before = due.map((r) => copy(r)!);
       for (const r of due) r.status = 'expired';
       return before;
     },
     async remove(ids) {
       for (const id of ids) if (rows.get(id)?.status === 'expired') rows.delete(id);
+    },
+    async waiting(at) {
+      return [...rows.values()].some((r) => Date.parse(r.expiresAt) > at && (r.status === 'queued' || (r.status === 'opening' && !takenNow(r, at))));
     }
   };
 }
@@ -451,6 +456,57 @@ describe('the uploader\'s list, and expiry', () => {
     expect(await res.json()).toEqual({ expired: 1, more: false });
     expect(s.store.rows.has(a.id)).toBe(false);
     expect(s.store.rows.get(b.id)!.status).toBe('opening');
+  });
+});
+
+describe('a backup a run of the job left opening', () => {
+  /** A translator uploads a backup and leaves; the job takes it, and its run dies part way (the Worker's tick only from here). */
+  async function leftOpening() {
+    const s = setup();
+    const head = backupHeadBytes(await headerOf());
+    const up = (await (await handleBackups(begin(head, SIZE), s.deps)).json() as Began).upload;
+    await handleBackups(putPart(up.id, 1, fileOf(head, SIZE)), s.deps);
+    await handleBackups(call(`/api/backups/${up.id}/complete`, 'POST'), s.deps);
+    expect(s.starts).toHaveLength(1);
+    // The job claims it as server/backupOpen.ts does, and the run dies: nothing settles it.
+    Object.assign(s.store.rows.get(up.id)!, { status: 'opening', startedAt: new Date(NOW).toISOString() });
+    return { s, up };
+  }
+
+  it('starts the job again on the Worker\'s timer, with no one looking, once the run is past its time limit', async () => {
+    const { s, up } = await leftOpening();
+    s.later(10 * 60_000);
+    // The run may still go: the timer leaves it alone.
+    expect(await backupTick(s.deps)).toEqual({ expired: 0, more: false, job: null });
+    s.later(STALE_OPENING_MS);
+    expect(await backupTick(s.deps)).toEqual({ expired: 0, more: false, job: 'started' });
+    expect(s.starts).toHaveLength(2);
+    // The new run takes it again (stale, back to queued); the timer starts the job until a run takes it.
+    Object.assign(s.store.rows.get(up.id)!, { status: 'queued', startedAt: null });
+    s.later(10 * 60_000);
+    expect((await backupTick(s.deps)).job).toBe('started');
+    // Opened and done: the timer starts nothing more.
+    Object.assign(s.store.rows.get(up.id)!, { status: 'done', startedAt: new Date(NOW).toISOString() });
+    s.later(10 * 60_000);
+    expect((await backupTick(s.deps)).job).toBe(null);
+    expect(s.starts).toHaveLength(3);
+  });
+
+  it('never keeps the backup past its week: one still not opened then expires, with its file', async () => {
+    const { s, up } = await leftOpening();
+    s.deps.start = async () => 'disabled';
+    s.later(8 * 86_400_000);
+    expect(await backupTick(s.deps)).toEqual({ expired: 1, more: false, job: null });
+    expect(s.store.rows.has(up.id)).toBe(false);
+    expect(s.objects.size).toBe(0);
+  });
+
+  it('is not started by the job\'s own expiry, which would start itself', async () => {
+    const { s } = await leftOpening();
+    s.later(STALE_OPENING_MS + 10 * 60_000);
+    const res = await handleBackups(service('/api/backup-files/expire', { method: 'POST' }), s.deps);
+    expect(await res.json()).toEqual({ expired: 0, more: false });
+    expect(s.starts).toHaveLength(1);
   });
 });
 

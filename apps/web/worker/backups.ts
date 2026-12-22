@@ -28,7 +28,9 @@ import { RELAY_MAX_BODY, relayAs, type RelayWork } from './relay';
  *
  * The file is deleted once the job has opened it, and after 7 days at most, as the organization
  * export's is; the row goes with it then (`expireBackups`, which the Worker's ten-minute tick also
- * runs, so nothing waits for someone to upload or look). Deleting an account dates its rows now
+ * runs, so nothing waits for someone to upload or look). The same tick starts the job again for an
+ * upload left waiting, or left opening by a run that died (`backupTick`), so it is opened late, not
+ * kept unopened until its week ends; one still not opened then expires. Deleting an account dates its rows now
  * (`_delete_account`, migration 20261221220500_backup_uploads_go.sql), so they go at the next tick.
  * The rows are private (`backup_uploads`, migration 20261218100000_backups.sql).
  */
@@ -110,10 +112,13 @@ export interface BackupStore {
   list(uploadedBy: string): Promise<UploadRow[]>;
   /**
    * Rows past their date, as they were before, now expired: the uploader's, or with null everyone's
-   * (at most EXPIRE_BATCH at a time). A row being opened is left to the job. A row already expired
-   * whose file did not go comes again, so its file and the row go at the next pass.
+   * (at most EXPIRE_BATCH at a time). A row being opened is left to the job, unless it was taken
+   * longer than STALE_OPENING_MS ago: its run died. A row already expired whose file did not go
+   * comes again, so its file and the row go at the next pass.
    */
   expire(uploadedBy: string | null, now: number): Promise<UploadRow[]>;
+  /** Whether a row in its week waits for the job: queued, or opening since longer than STALE_OPENING_MS ago (its run died). */
+  waiting(now: number): Promise<boolean>;
   /** Deletes expired rows, once their files are gone: no record of who uploaded what stays past the week. */
   remove(ids: readonly string[]): Promise<void>;
 }
@@ -266,10 +271,24 @@ async function expire(uploadedBy: string | null, deps: Pick<BackupDeps, 'store' 
   return rows;
 }
 
-/** Everyone's uploads past their date, one batch (the Worker's ten-minute tick): how many expired, and whether more wait. */
+/** Everyone's uploads past their date, one batch (the job's route, and the Worker's ten-minute tick): how many expired, and whether more wait. */
 export async function expireBackups(deps: Pick<BackupDeps, 'store' | 'bucket' | 'now'>): Promise<{ expired: number; more: boolean }> {
   const rows = await expire(null, deps);
   return { expired: rows.length, more: rows.length >= EXPIRE_BATCH };
+}
+
+/**
+ * The Worker's ten-minute tick: everyone's uploads past their date expire, and the job starts when
+ * an upload in its week waits for it. A run that died leaves its upload opening, and the job runs
+ * only when an upload completes or its uploader looks, so without this a backup no one looks at
+ * again would stay unopened, its work undelivered, until its week ends. The job takes such an
+ * upload again after STALE_OPENING_MS (server/backupOpen.ts). Not the job's own expiry route: the
+ * job would start itself.
+ */
+export async function backupTick(deps: Pick<BackupDeps, 'store' | 'bucket' | 'now' | 'start'>): Promise<{ expired: number; more: boolean; job: 'started' | 'running' | 'disabled' | 'later' | null }> {
+  const expired = await expireBackups(deps);
+  const job = (await deps.store.waiting(deps.now())) ? await startJob(deps) : null;
+  return { ...expired, job };
 }
 
 /**
@@ -384,7 +403,7 @@ async function finish(row: UploadRow, profileId: string, deps: BackupDeps): Prom
 }
 
 /** The job's start; a refusal leaves the upload queued, and asking to complete it again starts the job again. */
-async function startJob(deps: BackupDeps): Promise<'started' | 'running' | 'disabled' | 'later'> {
+async function startJob(deps: Pick<BackupDeps, 'start'>): Promise<'started' | 'running' | 'disabled' | 'later'> {
   try {
     return await deps.start();
   } catch (e) {
@@ -522,14 +541,16 @@ export function supabaseBackupStore(service: SupabaseClient): BackupStore {
     },
     async expire(uploadedBy, now) {
       // Already expired ones too: their file did not go at an earlier pass, or they expired before rows were deleted.
-      let q = table().select().neq('status', 'opening').lt('expires_at', iso(now));
+      // One opening is the job's while its run may still go; after the job's time limit its run died.
+      const notOpening = `status.neq.opening,started_at.lt."${iso(now - STALE_OPENING_MS)}"`;
+      let q = table().select().or(notOpening).lt('expires_at', iso(now));
       if (uploadedBy !== null) q = q.eq('uploaded_by', uploadedBy);
       const { data, error } = await q.order('expires_at', { ascending: true }).limit(EXPIRE_BATCH);
       if (error) throw fail('backup_uploads expiring', error);
       const due = (data as DbRow[]).map(toRow);
       const fresh = due.filter((r) => r.status !== 'expired');
       if (fresh.length === 0) return due;
-      const done = await table().update({ status: 'expired' }).in('id', fresh.map((r) => r.id)).neq('status', 'expired').neq('status', 'opening')
+      const done = await table().update({ status: 'expired' }).in('id', fresh.map((r) => r.id)).neq('status', 'expired').or(notOpening)
         .lt('expires_at', iso(now)).select('id');
       if (done.error) throw fail('backup_uploads expire', done.error);
       const ids = new Set((done.data as { id: string }[]).map((r) => r.id));
@@ -538,6 +559,15 @@ export function supabaseBackupStore(service: SupabaseClient): BackupStore {
     async remove(ids) {
       const { error } = await table().delete().in('id', [...ids]).eq('status', 'expired');
       if (error) throw fail('backup_uploads delete', error);
+    },
+    async waiting(now) {
+      const inWeek = () => table().select('id').gt('expires_at', iso(now)).limit(1);
+      const queued = await inWeek().eq('status', 'queued');
+      if (queued.error) throw fail('backup_uploads waiting', queued.error);
+      if ((queued.data ?? []).length > 0) return true;
+      const stale = await inWeek().eq('status', 'opening').lt('started_at', iso(now - STALE_OPENING_MS));
+      if (stale.error) throw fail('backup_uploads waiting', stale.error);
+      return (stale.data ?? []).length > 0;
     }
   };
   return store;
@@ -546,6 +576,9 @@ export function supabaseBackupStore(service: SupabaseClient): BackupStore {
 /** The key ids of `BACKUP_SERVER_KEYS` (`kid:secret,...`), never the secrets. */
 export const backupKeyIds = (text: string | undefined): string[] =>
   (text ?? '').split(',').map((e) => e.trim()).filter((e) => e !== '').map((e) => e.slice(0, Math.max(0, e.indexOf(':')))).filter((k) => k !== '');
+
+/** Starts the backup job, or has the run under way take what waits when it ends. */
+export const backupJobStart = (env: Env): BackupDeps['start'] => () => env.JOBS.get(env.JOBS.idFromName('backup-open')).run({ again: true });
 
 /** The backup door with the service role: a member uploads, the job container opens it (index.ts). */
 export function backupDeps(env: Env, profileOf: BackupDeps['profileOf'], relay?: RelayWork): BackupDeps {
@@ -561,7 +594,7 @@ export function backupDeps(env: Env, profileOf: BackupDeps['profileOf'], relay?:
     keyIds: () => keyIds,
     store: supabaseBackupStore(serviceClient(env)),
     bucket: r2BackupBucket(env.BLOBS),
-    start: () => env.JOBS.get(env.JOBS.idFromName('backup-open')).run({ again: true }),
+    start: backupJobStart(env),
     ...(relay ? { relay } : {}),
     now: () => Date.now()
   };
