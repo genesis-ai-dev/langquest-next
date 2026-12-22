@@ -62,7 +62,7 @@ export const WEB_LIMITS = { question: 4000, answer: 20_000, minutes: 12, togethe
 /** The web researcher's tools: search and any page. No shell, no file. */
 export const WEB_TOOLS = ['WebSearch', 'WebFetch'];
 /** The Claude Code the manager runs, as the research team's (research-run.mjs). */
-export const CLAUDE_VERSION = '2.1.341';
+export const CLAUDE_VERSION = '2.1.354';
 
 /**
  * The hosts the manager may open a connection to, through the proxy, on port 443 only. Claude's own API,

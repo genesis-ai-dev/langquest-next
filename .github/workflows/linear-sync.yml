@@ -140,7 +140,7 @@ jobs:
       # refuses a push event ("Unsupported event type: push").
       - name: Claude Code
         if: steps.context.outputs.n != '0'
-        run: npm install -g @anthropic-ai/claude-code@2.1.326
+        run: npm install -g @anthropic-ai/claude-code@2.1.354
       - name: Claude checks the merges against the open issues
         if: steps.context.outputs.n != '0'
         env:
@@ -274,7 +274,7 @@ jobs:
       - name: Claude Code, and Claude's own user, copy of the repository, packages and browser
         if: steps.take.outputs.n != '0'
         run: |
-          npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.341
+          npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.354
           node "$RUNNER_TEMP/check/agent-sandbox.mjs" setup "$GITHUB_WORKSPACE"
           sudo install -m 644 "$RUNNER_TEMP/check/prod-read.mjs" /srv/agent/tools/
           sudo install -m 644 "$RUNNER_TEMP/check/agent-linear.mjs" /srv/agent/tools/linear.mjs
