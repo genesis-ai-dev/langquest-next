@@ -206,6 +206,12 @@ reference material review and design" (2026-10-05).
   will help them), kept as `sourceCode` and then `v1.ReferenceLanguageSet`,
   and drives what is offered. A guide set published in several languages
   (FIA) is one row that follows it (`apps/mobile/src/reference/guideSets.ts`).
+- **A list of material is one row for each kind** (decision 146): Bibles,
+  study guides, key words and notes each start closed, say what is on, and
+  open in place. New language's step 4, a ready language's Reference material
+  and Get ready's question 2 draw it with one component,
+  `apps/mobile/src/reference/KindFold.tsx`; a new page that lists material by
+  kind uses it too.
 - **The record keeps what was used.** Publishing a version and recording a
   review add `v1.ReferencesUsed`: what was offered, and which items were
   opened or played. It is the record, not the work, so it never leaves the

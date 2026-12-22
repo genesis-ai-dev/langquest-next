@@ -148,3 +148,17 @@ move with the scroll view's offset on the native side, as React Native's
 own sticky headers do (`ui/useStickyHead.ts`; a Screen gives the offset
 with `sticky`). React Native's `stickyHeaderIndices` was not used: it only
 holds the scroll view's own children, and these headings sit inside cards.
+
+Amended (2026-12-22, Caleb Koster): a ready language's Reference material
+page (decision 138) and Get ready's question 2 show their lists as step 4
+does: each kind is one row that starts closed and says what is on, an open
+kind's heading stays in view, and Bibles in two or more of the team's
+languages are one part for each language. Caleb asked for it: since the
+2026-12-03 amendment those two pages list every Bible that step 4 does, but
+flat, so an admin had to scroll past all of them to reach the study guides.
+The three pages now share one component (`reference/KindFold.tsx`, its rules
+in `reference/kindFoldModel.ts`), so a change to one reaches the others.
+Only Bibles are parted by language there, since a set of guides or key words
+is one row that can be in several languages at once. A search from the page's
+own search field shows what it finds at once, not folded, and those two pages
+have no second search inside a kind.
