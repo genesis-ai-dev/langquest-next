@@ -5,6 +5,9 @@
  * an instruction on a user issue starts the watch (user-issues.yml), and a
  * question on a card starts card-questions.yml. Without this the message
  * waited for the next scheduled run, which GitHub starts 5 to 25 minutes late.
+ * "Look now" and "Film now" on the Tutorial videos page start tutorial-review.yml
+ * and tutorials.yml the same way, with no inputs: what each does on its schedule
+ * (docs/decisions/2026-12-22-the-video-queues-as-a-map-and-a-calendar.md).
  *
  * The token is OPS_RUN_GITHUB_TOKEN, a fine-grained token for this repository
  * alone with only Actions: Read and write (docs/admin.md). It can start, stop
@@ -14,7 +17,7 @@
  */
 export const RUN_REPO = 'genesis-ai-dev/langquest-next';
 /** The only workflows the Worker starts. */
-const RUN_WORKFLOWS = ['user-issues.yml', 'card-questions.yml'] as const;
+const RUN_WORKFLOWS = ['user-issues.yml', 'card-questions.yml', 'tutorial-review.yml', 'tutorials.yml'] as const;
 export type RunWorkflow = (typeof RUN_WORKFLOWS)[number];
 /** What happened: started, no token here, GitHub's HTTP status when it refused, or no answer. */
 export type RunStart = 'started' | 'no_token' | `refused_${number}` | 'error';

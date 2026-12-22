@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GITHUB_ISSUER, githubOidc } from '../worker/githubOidc';
 import { BadDigest, type BlobBucket } from '../worker/blobs';
-import { FIXES_PER_RUN, handleTutorialPicture, handleTutorialReview, REVIEW_RULE, type ReviewDeps } from '../worker/tutorialReview';
+import { handleTutorialPicture, handleTutorialReview, REVIEW_RULE, type ReviewDeps } from '../worker/tutorialReview';
 import { FIX_UPDATES_MAX, parseFixUpdates, parseReview, PICTURE_MAX, ReviewError, type FixUpdate, type Review } from '../../../server/tutorialFeedback';
 import type { JobRun } from '../../../server/jobRuns';
 
@@ -225,7 +225,7 @@ describe('handleTutorialReview', () => {
       state: async () => ({ last: null, inputs: [], suggestions: [], videos: [] }),
       reviewed: async (r) => { sent.push(r); return { review: 1, code: 1, looked: 1, suggested: 2, skipped: 0 }; },
       record: async (run) => { runs.push(run); },
-      fixes: async (limit) => ({ toFix: [], open: [], limit }),
+      fixes: async () => ({ toFix: [], open: [] }),
       fixed: async (u) => { moves.push(u); return u.id === UNKNOWN ? 'not_found' : 'ok'; },
       refilmed: async (r) => (r.id === UNKNOWN ? 'refused' : 'ok'),
       fixedElsewhere: async (r) => { moves.push(r as never); return r.id === UNKNOWN ? 'not_found' : 'ok'; },
@@ -285,7 +285,7 @@ describe('handleTutorialReview', () => {
     const { d, runs } = deps();
     const FIXES = '/api/tutorial-review/fixes';
     expect((await handleTutorialReview(req('GET', 'stolen', undefined, FIXES), d)).status).toBe(401);
-    expect(await (await handleTutorialReview(req('GET', 'good', undefined, FIXES), d)).json()).toEqual({ toFix: [], open: [], limit: FIXES_PER_RUN });
+    expect(await (await handleTutorialReview(req('GET', 'good', undefined, FIXES), d)).json()).toEqual({ toFix: [], open: [] });
     const runUrl = 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/123456';
     const id = '0d000000-0000-4000-8000-000000000001';
     const posted = await handleTutorialReview(req('POST', 'good', { runUrl, updates: [{ id, state: 'open', pr: 451 }, { id: UNKNOWN, state: 'working' }] }, FIXES), d);

@@ -7,4 +7,4 @@ export function sayFilmsIn(
 export function askLanguages(
   env: Record<string, string | undefined>,
   fetcher?: (input: string, init?: RequestInit) => Promise<Response>
-): Promise<{ languages: string[] | null; said: string }>;
+): Promise<{ languages: string[] | null; atOnce?: number | null; said: string }>;

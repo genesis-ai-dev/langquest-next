@@ -562,7 +562,8 @@ watch for user issues does (`user-issues.yml`):
    GitHub whether each pull request so far was merged or closed, closes one
    whose `gate` check failed or that has not merged within 24 hours (its fix
    is then `failed`, which asks a developer on the dashboard), and starts at
-   most three accepted changes, oldest first.
+   most as many accepted changes, oldest first, as the ops dashboard sets
+   (three unless changed; "The queues").
 2. `fix` has Claude change the video, following the skill's part "Making an
    accepted change", in a checkout with no key and no shell. Claude reads
    the suggestion as accepted (with the person's edits) and, from the last
@@ -676,6 +677,42 @@ The looks' runs are in the dashboard's Server jobs as `tutorial_review`
 on the dashboard.
 
 
+### The queues
+
+Tutorial videos opens on **Where every video is**
+(`apps/admin/src/sources/videoStages.ts`, drawn by
+`apps/admin/src/pageVideoStages.ts`;
+docs/decisions/2026-12-22-the-video-queues-as-a-map-and-a-calendar.md): a map
+of the path, or a calendar of the same lines, with one switch. A square is one
+video in one language, and stands before the stage it waits for:
+
+| Stage | Waits there | At a time | Works |
+|---|---|---|---|
+| Filming | a change to film, a changed screen, no film yet | 5 languages, 1 to 8 (`filmLanguages`) | 20:10 UTC, and Film now |
+| Claude's look | a failed or held film with no answer | 30 films, 5 to 100 (`lookFilms`) | 10:00 UTC, and Look now |
+| A person answers | a suggestion, or a change Claude could not make | no limit | always |
+| Claude makes the change | an accepted change | 3 changes, 1 to 6 (`fixChanges`), one after the other | :20 and :50 |
+| Test film | a change's open pull request | all together | always |
+| YouTube upload | a new film that is not up | Google's 100 uploads and 10,000 units a day | after midnight in California, and Upload now |
+
+A video is in one line of the repair path (look, person, change, test), and
+can also be in the line for the filming and the line for YouTube. After the
+upload the map shows every video: up to date, an older film is up, or not on
+YouTube yet.
+
+A tap on a stage opens its panel: how it works, how much it does, its last 14
+days, its videos, each with the picture of its problem, and what an admin may
+change there. The numbers are `ops.tutorial_settings` (limits in
+`server/tutorialStages.ts` and in the table); the next run reads them
+through the Worker, and uses the usual numbers when it gets no answer. Look
+now and Film now start `tutorial-review.yml` and `tutorials.yml` on main. A
+change of a number and each start is in the record of dashboard actions.
+
+A film that stops keeps the last screen it was on
+(`stopped` in `status-<language>.json`), which goes with the held films'
+stills to R2, so its card shows where it stopped. A card with no picture of
+its own shows a still of the film it is about.
+
 ### On the ops dashboard
 
 Tutorial videos → Videos and what waits on you
@@ -687,7 +724,7 @@ Four tabs with counts; the page opens on the first when something waits:
   most urgent first, as a card with its buttons: Accept, Edit and Reject on
   a suggestion; **Try again** and **Tell Claude what to do** on a change
   Claude could not make; **Tell Claude what to do** on a held or failing
-  film that Claude's look did not fix; the two steps of a reply (below);
+  film when an admin rejected what Claude's look made of it; the two steps of a reply (below);
   films to publish and channels to connect. A suggestion's card shows its
   pictures: numbered, ringed where Claude saw the place, with a caption
   under each. A picture with a small ring shows that part zoomed in. A click

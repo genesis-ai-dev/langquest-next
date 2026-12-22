@@ -94,7 +94,7 @@ ul.vsame { margin: 0 0 6px; padding-inline-start: 18px; font-size: 13px; color: 
 /* Where a card's video is in the grid of squares: a small square and its place, as a button that shows it. */
 .vsquare { display: inline-flex; gap: 6px; align-items: center; min-height: 32px; font-size: 13px; }
 .vsqi { width: 12px; height: 12px; border-radius: 3px; background: var(--amber); display: inline-block; }
-.vsqi.fail { background: var(--red); } .vsqi.run { background: var(--primary); } .vsqi.ok { background: var(--green); } .vsqi.off { background: var(--grey); }
+.vsqi.fail { background: var(--red); } .vsqi.run { background: var(--primary); } .vsqi.tube { background: var(--blue); } .vsqi.none { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); } .vsqi.ok { background: var(--green); } .vsqi.off { background: var(--grey); }
 .vsqcards { display: grid; gap: 8px; margin: 0 0 12px; } .vsqcards .icards { margin: 0; }
 svg.sq .q.flash { stroke: var(--ink); stroke-width: 3; }
 /* A video's name as a link to it on YouTube (videoName), and the Watch on YouTube button and tag. */

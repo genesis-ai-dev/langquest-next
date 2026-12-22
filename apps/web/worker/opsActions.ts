@@ -11,6 +11,7 @@ import { dbIssues, IssueError, issueRpc, type IssueInfo, type IssueState } from 
 import { fileSuggestion } from './fileSuggestion';
 import { startRun, type RunStart, type RunWorkflow } from './startRun';
 import { CARD, PAGE, QUESTION_MAX } from '../../../server/cardQuestions';
+import { SETTING_LIMITS, type SettingKey } from '../../../server/tutorialStages';
 import { parseRoadmapAction, type RoadmapAction } from './roadmapActions';
 import { actOnReport, parseReportAction, type ReportAction, type ReportForIssue, type ReportMark, type ReportSource } from './reportActions';
 
@@ -88,6 +89,10 @@ type Action =
   | { kind: 'forward-address'; email: string; add: boolean }
   /** A language's tutorial videos filmed each night, or paused (decision 2026-11-21, filming languages switch). */
   | { kind: 'tutorial-filming'; language: string; on: boolean }
+  /** How much a stage of the tutorial videos does at a time (ops.tutorial_settings), within SETTING_LIMITS. */
+  | { kind: 'tutorial-setting'; key: SettingKey; value: number }
+  /** Claude's look at the tutorial videos, or the filming, started now and not at its next time. */
+  | { kind: 'tutorial-start'; what: 'look' | 'film' }
   /**
    * A developer claims a Linear issue so that no other developer works on it, or releases it
    * (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md).
@@ -196,6 +201,8 @@ interface ActionDeps {
   claimIssue(issue: string, claim: boolean, by: string): Promise<string>;
   /** A language's nightly filming turned on or off, by this person: `on` or `off` (`ops_tutorial_filming_set`). */
   setFilming(language: string, on: boolean, by: string): Promise<string>;
+  /** How much a stage does at a time, changed by this person (`ops_tutorial_setting_set`). */
+  setSetting(key: SettingKey, value: number, by: string): Promise<void>;
   /** An accepted code change filed in Linear: its issue, or null without a Linear key (the comments job files it later). */
   fileSuggestion(id: string): Promise<string | null>;
   /** A suggestion to fix in the app, by this person (`ops_suggestion_fix_in_app`): what happened, its kind, and its issue when it has one. */
@@ -217,6 +224,8 @@ interface ActionDeps {
 
 /** The languages that can be filmed: the app's languages, each with a YouTube channel. */
 const FILMED = new Set<string>(UI_LANGUAGES.map((l) => l.code));
+/** The workflow each start button of the Tutorial videos page runs. */
+const START_WORKFLOW = { look: 'tutorial-review.yml', film: 'tutorials.yml' } as const satisfies Record<string, RunWorkflow>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TUTORIAL = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const LANGUAGE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/;
@@ -298,6 +307,12 @@ export function parseAction(input: unknown): Action | null {
   if (a.kind === 'tutorial-filming' && typeof f.language === 'string' && FILMED.has(f.language) && typeof f.on === 'boolean') {
     return { kind: 'tutorial-filming', language: f.language, on: f.on };
   }
+  const st = input as { key?: unknown; value?: unknown; what?: unknown };
+  if (a.kind === 'tutorial-setting' && typeof st.key === 'string' && Object.hasOwn(SETTING_LIMITS, st.key) && Number.isInteger(st.value)) {
+    const key = st.key as SettingKey, value = st.value as number;
+    return value >= SETTING_LIMITS[key][0] && value <= SETTING_LIMITS[key][1] ? { kind: 'tutorial-setting', key, value } : null;
+  }
+  if (a.kind === 'tutorial-start' && (st.what === 'look' || st.what === 'film')) return { kind: 'tutorial-start', what: st.what };
   const y = input as { code?: unknown; state?: unknown; items?: unknown };
   if (a.kind === 'youtube-connect' && typeof y.code === 'string' && /^[\x21-\x7e]{10,512}$/.test(y.code) && typeof y.state === 'string' && y.state.length <= 200) {
     return { kind: 'youtube-connect', code: y.code, state: y.state };
@@ -420,7 +435,7 @@ export const ACTION_NAMES = [
   'agent_lesson_remove', 'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'forward_add', 'forward_remove', 'issue_change', 'issue_claim', 'issue_close', 'issue_comment',
   'issue_info', 'issue_new', 'issue_release', 'issue_states', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
   'reply_none', 'reply_open', 'reply_posted', 'report_archived', 'report_in_progress', 'report_issue', 'report_open', 'report_resolved', 'roadmap_item', 'roadmap_suggestion', 'run_job', 'suggestion_accepted',
-  'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_note', 'tutorials_publish', 'user_issue_note',
+  'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_film', 'tutorial_look', 'tutorial_note', 'tutorial_setting', 'tutorials_publish', 'user_issue_note',
   'verification_decline', 'verification_grant', 'youtube_connect', 'youtube_start'
 ] as const;
 type ActionName = (typeof ACTION_NAMES)[number];
@@ -448,6 +463,8 @@ function nameOf(action: Action): { name: ActionName; target: string } {
     case 'line-resolve': return { name: 'line_resolved', target: action.lines[0]!.line.slice(0, 100) };
     case 'line-show': return { name: 'line_shown', target: action.lines[0]!.slice(0, 100) };
     case 'tutorial-filming': return { name: action.on ? 'filming_on' : 'filming_off', target: action.language };
+    case 'tutorial-setting': return { name: 'tutorial_setting', target: `${action.key}=${action.value}` };
+    case 'tutorial-start': return { name: action.what === 'look' ? 'tutorial_look' : 'tutorial_film', target: START_WORKFLOW[action.what] };
     case 'quiet-account': return { name: action.ok ? 'quiet_ok' : 'quiet_ok_undo', target: action.profile };
     // Not the address: Claude's read-only logins read ops.actions.
     case 'forward-address': return { name: action.add ? 'forward_add' : 'forward_remove', target: 'forward list' };
@@ -636,6 +653,16 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
       const answer = await deps.setFilming(action.language, action.on, who.profileId);
       await deps.record({ profileId: who.profileId, action: name, target, result: 'ok' });
       return { ok: true, result: answer };
+    }
+    if (action.kind === 'tutorial-setting') {
+      await deps.setSetting(action.key, action.value, who.profileId);
+      await deps.record({ profileId: who.profileId, action: name, target, result: 'ok' });
+      return { ok: true, result: 'set' };
+    }
+    if (action.kind === 'tutorial-start') {
+      const run = await deps.startRun(START_WORKFLOW[action.what]).catch((): RunStart => 'error');
+      await deps.record({ profileId: who.profileId, action: name, target, result: run === 'started' ? 'ok' : 'refused', detail: run });
+      return run === 'started' ? { ok: true, result: 'started' } : { ok: false, status: 502, error: `GitHub did not start it (${run}). It starts at its next time.` };
     }
     if (action.kind === 'tutorial-suggestion') return await answerSuggestion(deps, who.profileId, action, name, target);
     if (action.kind === 'tutorial-fix') return await fixInApp(deps, who.profileId, action.id, action.askFirst, name, target);
@@ -855,6 +882,10 @@ function actionDeps(env: Env): ActionDeps {
       const { data, error } = await db().rpc('ops_tutorial_filming_set', { p_language: language, p_on: on, p_by: by });
       if (error) throw new Error(`ops_tutorial_filming_set: ${error.message}`);
       return String(data);
+    },
+    setSetting: async (key, value, by) => {
+      const { error } = await db().rpc('ops_tutorial_setting_set', { p_key: key, p_value: value, p_by: by });
+      if (error) throw new Error(`ops_tutorial_setting_set: ${error.message}`);
     },
     markReport: async (source, id, mark, by) => {
       const { data, error } = await db().rpc('ops_report_mark', { p_source: source, p_item: id, p_mark: mark, p_by: by });

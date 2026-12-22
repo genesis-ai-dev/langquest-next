@@ -21,7 +21,7 @@ describe('a message to Claude starts its workflow at once (docs/decisions/2026-1
     const fetcher = async () => { called++; return new Response(null, { status: 204 }); };
     expect(await startRun(undefined, 'user-issues.yml', fetcher)).toBe('no_token');
     expect(await startRun('', 'user-issues.yml', fetcher)).toBe('no_token');
-    expect(await startRun('tok', 'tutorials.yml' as RunWorkflow, fetcher)).toBe('refused_400');
+    expect(await startRun('tok', 'guardrails.yml' as RunWorkflow, fetcher)).toBe('refused_400');
     expect(called).toBe(0);
   });
 
