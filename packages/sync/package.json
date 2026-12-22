@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@langquest-next/core": "*",
-    "@supabase/supabase-js": "^2.120.0"
+    "@supabase/supabase-js": "^2.120.1"
   },
   "devDependencies": {
     "@noble/post-quantum": "0.8.0"
