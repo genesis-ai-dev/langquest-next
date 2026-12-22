@@ -327,7 +327,9 @@ export const OFFER_MAX = 300;
 
 const SHA = /^[0-9a-f]{40}$/;
 const ISSUE = /^[A-Z]{1,10}-[0-9]{1,7}$/;
-const ISSUE_URL = /^https:\/\/linear\.app\/[A-Za-z0-9/_.-]{1,300}$/;
+// An issue's page on the ops dashboard (server/issues.ts issuePage); Linear's address too, from a run that started
+// before the issues left Linear (docs/issues-plan.md).
+const ISSUE_URL = /^https:\/\/(app\.langquest\.org\/ops-dashboard#g\/issues\/LAN-[1-9][0-9]{0,8}|linear\.app\/[A-Za-z0-9/_.-]{1,300})$/;
 const RUN = new RegExp(`^https://github\\.com/${REPOSITORY.replace('/', '\\/')}/actions/runs/[0-9]{1,20}(/attempts/[0-9]{1,5})?$`);
 export const LOOKED_MAX = { looked: 200, grew: 200, states: 100, notes: 60, fixes: 20, research: 70, handed: 10, tried: 10, diagrams: 20, plans: 20, priorities: 100 } as const;
 
@@ -794,7 +796,7 @@ export function parseLooked(input: unknown): Looked {
     const named = typeof issue === 'string' && ISSUE.test(issue) && typeof issueUrl === 'string' && ISSUE_URL.test(issueUrl);
     const none = issue === null && issueUrl === null;
     if (verdict === 'noise' ? !none : verdict === 'fixed' ? !named && !none : !named) {
-      throw new LookedError(`${where}.issue: ${verdict === 'noise' ? 'none for noise' : verdict === 'fixed' ? 'its closed issue (LAN-12) and address, or none' : 'its Linear issue (LAN-12) and address'}`);
+      throw new LookedError(`${where}.issue: ${verdict === 'noise' ? 'none for noise' : verdict === 'fixed' ? 'its closed issue (LAN-12) and address, or none' : 'its issue (LAN-12) and address'}`);
     }
     const note = l['note'] === null || l['note'] === undefined || l['note'] === '' ? null : l['note'];
     if (note !== null && (typeof note !== 'string' || note.length > 500 || EMAIL.test(note))) throw new LookedError(`${where}.note: at most 500 characters, no address`);
@@ -910,7 +912,7 @@ export function parseLooked(input: unknown): Looked {
     if (decision !== 'recommend' && action !== 'none') throw new LookedError(`${where}.action: none unless recommended`);
     const issue = issueOf('issue');
     const issueUrl = absent(r['issueUrl']) || r['issueUrl'] === '' ? null : r['issueUrl'];
-    if (issueUrl !== null && (typeof issueUrl !== 'string' || !ISSUE_URL.test(issueUrl))) throw new LookedError(`${where}.issueUrl: the issue in Linear`);
+    if (issueUrl !== null && (typeof issueUrl !== 'string' || !ISSUE_URL.test(issueUrl))) throw new LookedError(`${where}.issueUrl: the issue's page`);
     if ((issue === null) !== (issueUrl === null)) throw new LookedError(`${where}: an issue with its address, or neither`);
     const steps = absent(r['steps']) ? null : parseSteps(r['steps'], `${where}.steps`);
     const links = list(r, 'links', RESEARCH_TEXT.links).map((x) => {

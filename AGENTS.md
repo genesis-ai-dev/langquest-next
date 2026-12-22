@@ -52,7 +52,7 @@ cause is the change, `main`, or a flaky test.
 
 Commit messages and pull request titles and text name a Linear ID (`LAN-12`)
 only for the issues the work fixes or is part of: the ops dashboard reads
-every ID named as a fix (`CONTRIBUTING.md`, Commit messages and Linear).
+every ID named as a fix (`CONTRIBUTING.md`, Commit messages and issues).
 
 ## Cloud threads (Claude Code on a cloud machine)
 

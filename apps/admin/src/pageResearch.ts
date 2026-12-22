@@ -228,7 +228,7 @@ function researchCard(item, way, tab, d) {
     // While the team's choice waits, the choice is the one action: no Merge beside it.
     side: choicesHtml(item, notes) + (way.tab === 'you' && !choicesHtml(item, notes) ? mergeButton(item.issue, fix, notes) : '') +
       (fix && fix.pr ? outLink(PR_URL + fix.pr, 'Open pull request ' + esc(fix.pr), 'button' + (way.tab === 'you' && mergeButton(item.issue, fix, notes) ? '' : ' dark')) : '') +
-      (item.issue && safeLink(item.issueUrl) ? outLink(item.issueUrl, 'Open ' + esc(item.issue) + ' in Linear', 'button') : ''),
+      (item.issue && safeLink(item.issueUrl) ? outLink(item.issueUrl, 'Open ' + esc(item.issue), 'button') : ''),
     talk: item.decision === 'recommend' && item.issue ? issueTalk({ issue: item.issue, closedAt: null }, d.notes, 'research') : '',
     record: item.issue ? issueRecord(item.issue, item.firstAt ? { at: item.firstAt, who: 'The research team', said: 'found it' } : null, way.pill) : ''
   });

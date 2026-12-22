@@ -27,8 +27,9 @@ import { OPS_LOOKUP_SCRIPT } from './pageOpsLookup';
  */
 export const GROUPS = [
   { id: 'lookup', title: 'Look up', src: 'An error code someone read out (E-…), an email or profile id, an install id, or an organization or language name', parts: [] },
-  { id: 'userreports', title: 'User reports', src: 'What people sent from help mode in the app: each problem and idea, what the watch for user issues did with it, and its Linear issue. Problems a person sent go first for the fix team. Then every message as it came in, the emails sent to contact@langquest.org, and the addresses that get a copy of each by email', wide: true, tabs: true, parts: ['userreports', 'feedback', 'contactemails', 'forwarding'] },
-  { id: 'userissues', title: 'User issues', src: 'What the watch for user issues filed in Linear or found already fixed, each issue\'s state and the pull request that fixed it', wide: true, parts: ['userissues'] },
+  { id: 'userreports', title: 'User reports', src: 'What people sent from help mode in the app: each problem and idea, what the watch for user issues did with it, and its issue. Problems a person sent go first for the fix team. Then every message as it came in, the emails sent to contact@langquest.org, and the addresses that get a copy of each by email', wide: true, tabs: true, parts: ['userreports', 'feedback', 'contactemails', 'forwarding'] },
+  { id: 'userissues', title: 'User issues', src: 'What the watch for user issues filed as issues or found already fixed, each issue\'s state and the pull request that fixed it', wide: true, parts: ['userissues'] },
+  { id: 'issues', title: 'Issues', src: 'ops.issues and its comments, history, links and files: every issue of the team, those Linear kept until 2026-12-22 among them (docs/issues-plan.md)', wide: true, parts: ['issues'] },
   { id: 'research', title: 'Research', src: 'What the research team looked at each day, what it found, recommends and rejected, and what the fix team fixed from it', wide: true, parts: ['research'] },
   { id: 'safety', title: 'Work safety', src: 'Refused work, upload delay, clock skew, the fold canary, projection lag and snapshots, and nearby sync between phones', wide: true, parts: ['safety', 'nearby'] },
   { id: 'phones', title: 'Phones and browsers', src: 'What phones and browsers report, the builds they run and how often each crashes, and phones that are stuck or quiet', wide: true, parts: ['clients', 'fleet'] },
@@ -42,7 +43,7 @@ export const GROUPS = [
   { id: 'timings', title: 'Verse timings', src: 'The batch run that times the verses of every Bible Brain recording FCBH has no timings for: how far it is, about when it ends, jobs that failed, and the samples people checked by ear', wide: true, parts: ['timings'] },
   { id: 'support', title: 'Support', src: 'Content reports, suspensions, deletions, blue checks, and what was done from this page', wide: true, parts: ['support'] },
   { id: 'access', title: 'Keys and access', src: 'Global Viewers, limits hit, tokens, device grants, webhooks, review links, and what expires', parts: ['security', 'integrations', 'expiry', 'claudeplan'] },
-  { id: 'nightly', title: 'Nightly tests', src: 'The line each nightly suite left on its latest scheduled run on main: what ran, what passed, and the Linear issue of each test that failed', wide: true, parts: ['nightly'] },
+  { id: 'nightly', title: 'Nightly tests', src: 'The line each nightly suite left on its latest scheduled run on main: what ran, what passed, and the issue of each test that failed', wide: true, parts: ['nightly'] },
   { id: 'roadmap', title: 'Roadmap', src: 'The public roadmap at /roadmap: each item and its part, how important people said it is and what they wrote, and the suggestions that wait for an answer', wide: true, parts: ['roadmap'] },
   { id: 'tutorials', title: 'Tutorial videos', src: 'Each video\'s state and timeline in each app language, what an admin must do, what the workers do now and tonight, each channel, Publish, and what came in', wide: true, tabs: true, parts: ['videos', 'tutorials', 'videofeedback'] }
 ] as const;
@@ -62,7 +63,7 @@ export const PART_TITLES: Record<string, string> = {
 export const OPS_IDS = ['fleet', 'safety', 'people', 'cron', 'dbdetail', 'push', 'worker', 'integrations', 'support', 'security', 'tutorials', 'videofeedback', 'userissues', 'userreports', 'contactemails', 'forwarding', 'research', 'nearby', 'uploads'] as const;
 
 /** Each from its own call (/ops/api/<id>), like the providers. */
-export const OWN_CALL_IDS = ['expiry', 'storage', 'capacity', 'releases', 'container', 'adoption', 'videos', 'pipeline', 'nightly', 'claudeplan', 'roadmap', 'timings'] as const;
+export const OWN_CALL_IDS = ['expiry', 'storage', 'capacity', 'releases', 'container', 'adoption', 'videos', 'pipeline', 'nightly', 'claudeplan', 'roadmap', 'timings', 'issues'] as const;
 
 /**
  * Parts whose source changes by the hour or the day: an answer under SLOW_MS old still stands, so the page's
@@ -94,8 +95,8 @@ export const OPS_SECTIONS = [
   { id: 'videos', title: 'Tutorial video lists', src: 'diag.ops_tutorial_films, ops_tutorial_feedback and ops_tutorials; status-<language>.json in the tutorials release; the filming run and NIGHTLY_LANGUAGES on GitHub (decisions.md 186)' },
   { id: 'tutorials', title: 'Tutorial videos', src: 'ops.youtube_channels and ops.tutorial_videos (decisions.md 180)' },
   { id: 'videofeedback', title: 'Feedback on the videos', src: 'ops.tutorial_inputs and ops.tutorial_suggestions: comments, code changes and notes, and what Claude suggests each night (decisions.md 186)' },
-  { id: 'userissues', title: 'User issues', src: 'ops.user_issues: what the watch filed in Linear, closed there, or found already fixed, with the pull request (decisions.md 202)' },
-  { id: 'userreports', title: 'User reports', src: 'diag.feedback with ops.user_issues: each report a person sent, what the watch decided and its Linear issue (docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md)' },
+  { id: 'userissues', title: 'User issues', src: 'ops.user_issues: what the watch filed as issues, closed, or found already fixed, with the pull request (decisions.md 202)' },
+  { id: 'userreports', title: 'User reports', src: 'diag.feedback with ops.user_issues: each report a person sent, what the watch decided and its issue (docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md)' },
   { id: 'forwarding', title: 'Copies by email', src: 'diag.ops_forwarding: ops.forward_addresses, the addresses that get a copy of each report and each email to contact@langquest.org, sent by the app Worker every 10 minutes (docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md)' },
   { id: 'contactemails', title: 'Emails to contact@langquest.org', src: 'diag.ops_contact_emails: ops.contact_emails, a copy of each email in the inbox of contact@langquest.org, read every 10 minutes by contact-emails.yml (docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md)' },
   { id: 'research', title: 'Research', src: 'ops.research_reports and ops.research_items: the research team\'s report of each day and what it found (docs/research-team.md)' },
@@ -103,7 +104,8 @@ export const OPS_SECTIONS = [
   { id: 'nightly', title: 'Nightly tests', src: 'GitHub: the line each nightly suite leaves on its latest scheduled run on main (decisions.md 209)' },
   { id: 'claudeplan', title: 'Frontier Claude plan this week', src: 'GitHub: the reading claude-plan.yml leaves on its latest run, every hour, with the agent team\'s token' },
   { id: 'timings', title: 'Verse timings', src: 'diag.ops_timings: public.timing_jobs of the batch run (timings.yml) and their chapters, and the verdicts on its samples (/timings-review)' },
-  { id: 'roadmap', title: 'Roadmap', src: 'diag.ops_roadmap: ops.roadmap_items and ops.roadmap_notes, what people sent from the public roadmap (docs/roadmap.md)' }
+  { id: 'roadmap', title: 'Roadmap', src: 'diag.ops_roadmap: ops.roadmap_items and ops.roadmap_notes, what people sent from the public roadmap (docs/roadmap.md)' },
+  { id: 'issues', title: 'Issues', src: 'diag.ops_issues and diag.ops_issue: ops.issues with its comments, links, relations, history and files (docs/issues-plan.md)' }
 ] as const;
 
 /**

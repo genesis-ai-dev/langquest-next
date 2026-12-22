@@ -41,6 +41,11 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
     approveTutorials: async (items, by) => { done.push(`approve ${items.length} by ${by}`); return items.length; },
     addNote: async (tutorial, text, by) => { done.push(`note ${tutorial} ${text} by ${by}`); },
     replyDone: async (id, state, by) => { done.push(`reply ${id} ${state} by ${by}`); return id === REQUEST ? 'ok' : 'not_found'; },
+    staffIssue: async (by, op, p) => {
+      done.push(`staff ${op} ${JSON.stringify(p)} by ${by}`);
+      if (p['issue'] === 'LAN-999') return null;
+      return op === 'new' ? { issue: 'LAN-580', number: 580 } : op === 'comment' ? 'c0000000-0000-4000-8000-000000000001' : { issue: p['issue'], state: p['state'] ?? 'Todo' };
+    },
     closeIssue: async (issue, as) => { done.push(`close ${issue} ${as}`); return as === 'completed' ? 'Live' : 'Canceled'; },
     issueStates: async (issues) => { done.push(`states ${issues.join(',')}`); return issues.map((issue) => ({ issue, state: 'Live', closed: true, closedAt: '2026-10-28T08:00:00Z', fixedBy: 700 })); },
     keepIssueStates: async (states) => { done.push(`keep ${states.map((x) => x.issue + ':' + x.state).join(',')}`); return states.length; },
@@ -591,10 +596,10 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     expect(d.rows).toEqual([{ profileId: VIEWER, action: 'suggestion_accepted', target: CODE, result: 'ok', detail: 'LAN-170' }]);
     const e = deps({ fileSuggestion: async () => null });
     expect(await act(e, 'aal2', { kind: 'tutorial-suggestion', id: CODE, decision: 'accept' })).toEqual({ ok: true, result: 'accepted:waiting' });
-    const { LinearError } = await import('../../../server/linear');
-    const f = deps({ fileSuggestion: async () => { throw new LinearError('ratelimited'); } });
+    const { IssueError } = await import('../../../server/issues');
+    const f = deps({ fileSuggestion: async () => { throw new IssueError('db'); } });
     expect(await act(f, 'aal2', { kind: 'tutorial-suggestion', id: CODE, decision: 'accept' })).toEqual({ ok: true, result: 'accepted:waiting' });
-    expect(f.rows).toEqual([{ profileId: VIEWER, action: 'suggestion_accepted', target: CODE, result: 'ok', detail: 'linear_ratelimited' }]);
+    expect(f.rows).toEqual([{ profileId: VIEWER, action: 'suggestion_accepted', target: CODE, result: 'ok', detail: 'issues_db' }]);
     // A script change never goes to Linear.
     const g = deps();
     expect(await act(g, 'aal2', { kind: 'tutorial-suggestion', id: SUGGESTION, decision: 'accept' })).toEqual({ ok: true, result: 'accepted' });
@@ -676,7 +681,53 @@ describe('the names a tap is logged under', () => {
   });
 });
 
-describe('an issue closed from its card, and its state in Linear at once (docs/decisions/2026-11-24-close-an-issue-from-its-card.md)', () => {
+describe('the Issues page files, comments on and changes issues by the person\'s name (docs/issues-plan.md)', () => {
+  it('takes a title with words, a comment with words, and only the states a person may set', () => {
+    expect(parseAction({ kind: 'issue-new', title: '  Record   closes the app ', description: 'a\r\nb' }))
+      .toEqual({ kind: 'issue-new', title: 'Record closes the app', description: 'a\nb', priority: 0, labels: [], assignee: null });
+    expect(parseAction({ kind: 'issue-new', title: 'T', priority: 2, labels: [' Bug '], assignee: 'Carl Sauder' }))
+      .toEqual({ kind: 'issue-new', title: 'T', description: '', priority: 2, labels: ['Bug'], assignee: 'Carl Sauder' });
+    expect(parseAction({ kind: 'issue-comment', issue: 'LAN-12', body: 'Seen again.' })).toEqual({ kind: 'issue-comment', issue: 'LAN-12', body: 'Seen again.' });
+    expect(parseAction({ kind: 'issue-change', issue: 'LAN-12', state: 'In Progress', assignee: '' })).toEqual({ kind: 'issue-change', issue: 'LAN-12', state: 'In Progress', assignee: null });
+    expect(parseAction({ kind: 'issue-change', issue: 'LAN-12', priority: 1 })).toEqual({ kind: 'issue-change', issue: 'LAN-12', priority: 1 });
+    // Why: Deploying, Verifying and Outage belong to the deploy's lanes (scripts/linear-sync.mjs), never to a tap.
+    for (const bad of [{ kind: 'issue-new', title: ' ' }, { kind: 'issue-new', title: 'x'.repeat(251) }, { kind: 'issue-new', title: 'T', priority: 5 },
+      { kind: 'issue-new', title: 'T', labels: 'Bug' }, { kind: 'issue-comment', issue: 'LAN-12', body: '  ' }, { kind: 'issue-comment', issue: 'lan-12', body: 'x' },
+      { kind: 'issue-change', issue: 'LAN-12' }, { kind: 'issue-change', issue: 'LAN-12', state: 'Deploying' }, { kind: 'issue-change', issue: 'LAN-12', state: 'Outage' },
+      { kind: 'issue-change', issue: 'LAN-12', priority: 1.5 }]) {
+      expect(parseAction(bad), JSON.stringify(bad)).toBeNull();
+    }
+  });
+
+  it('files a new issue, comments and changes one as the person, keeps a new state on the dashboard, and logs each', async () => {
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'issue-new', title: 'Record closes the app', description: 'd', priority: 2 })).toEqual({ ok: true, result: 'LAN-580' });
+    expect(await act(d, 'aal2', { kind: 'issue-comment', issue: 'LAN-12', body: 'Seen again.' })).toEqual({ ok: true, result: 'ok' });
+    expect(await act(d, 'aal2', { kind: 'issue-change', issue: 'LAN-12', state: 'Canceled' })).toEqual({ ok: true, result: 'Canceled' });
+    expect(d.done).toEqual([
+      `staff new {"title":"Record closes the app","description":"d","priority":2,"labels":[],"assignee":null} by ${VIEWER}`,
+      `staff comment {"issue":"LAN-12","body":"Seen again."} by ${VIEWER}`,
+      `staff change {"issue":"LAN-12","state":"Canceled"} by ${VIEWER}`,
+      'keep LAN-12:Canceled'
+    ]);
+    expect(d.rows).toEqual([
+      { profileId: VIEWER, action: 'issue_new', target: 'new issue', result: 'ok', detail: 'LAN-580' },
+      { profileId: VIEWER, action: 'issue_comment', target: 'LAN-12', result: 'ok' },
+      { profileId: VIEWER, action: 'issue_change', target: 'LAN-12', result: 'ok' }
+    ]);
+  });
+
+  it('says when there is no such issue, and refuses anyone but a Global Viewer on aal2', async () => {
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'issue-comment', issue: 'LAN-999', body: 'x' })).toEqual({ ok: false, status: 404, error: 'There is no such issue.' });
+    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'issue_comment', target: 'LAN-999', result: 'refused', detail: 'not_found' }]);
+    const refused = deps();
+    expect(await act(refused, 'aal1', { kind: 'issue-new', title: 'T' })).toMatchObject({ ok: false, status: 403 });
+    expect(refused.done).toEqual([]);
+  });
+});
+
+describe('an issue closed from its card, and its state on the dashboard at once (docs/decisions/2026-11-24-close-an-issue-from-its-card.md)', () => {
   it('takes an issue and done or no fix needed, and at most 100 issues to read', () => {
     expect(parseAction({ kind: 'issue-close', issue: 'LAN-327', as: 'completed' })).toEqual({ kind: 'issue-close', issue: 'LAN-327', as: 'completed' });
     expect(parseAction({ kind: 'issue-close', issue: 'LAN-327', as: 'canceled' })).toEqual({ kind: 'issue-close', issue: 'LAN-327', as: 'canceled' });
@@ -697,10 +748,10 @@ describe('an issue closed from its card, and its state in Linear at once (docs/d
 
   it('says so when Linear is not set up, or refuses', async () => {
     expect(await act(deps({ closeIssue: async () => null }), 'aal2', { kind: 'issue-close', issue: 'LAN-327', as: 'canceled' }))
-      .toMatchObject({ ok: false, status: 503, error: 'Linear is not set up here. Close it in Linear.' });
-    const { LinearError } = await import('../../../server/linear');
-    const d = deps({ closeIssue: async () => { throw new LinearError('not_found'); } });
-    expect(await act(d, 'aal2', { kind: 'issue-close', issue: 'LAN-9999', as: 'canceled' })).toMatchObject({ ok: false, status: 502, error: 'It did not work (linear_not_found).' });
+      .toMatchObject({ ok: false, status: 503, error: 'The issues are not set up here.' });
+    const { IssueError } = await import('../../../server/issues');
+    const d = deps({ closeIssue: async () => { throw new IssueError('not_found'); } });
+    expect(await act(d, 'aal2', { kind: 'issue-close', issue: 'LAN-9999', as: 'canceled' })).toMatchObject({ ok: false, status: 502, error: 'It did not work (issues_not_found).' });
     expect(d.done).toEqual([]);
   });
 

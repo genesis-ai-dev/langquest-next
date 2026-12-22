@@ -55,7 +55,6 @@
     "startingSlow": "El inicio está tardando más de lo normal. Compartir cerca sigue intentándolo.",
     "startingRetry": "Compartir cerca se detuvo un momento. Volverá a intentarlo en menos de un minuto.",
     "looking": "Comparte solo cuando un compañero se acerca. Pídeles que también activen Compartir cerca.",
-    "upToDate": "Al día",
     "upToDateLine": "Este teléfono está al día con todos los que están cerca.",
     "sharingWith": "Compartiendo con {{name}}",
     "aTeammate": "Un compañero",
@@ -64,6 +63,8 @@
       "maybe": "Puede que haya un compañero cerca",
       "exchanging": "Compartiendo ahora",
       "done": "Al día",
+      "waiting": "Grabaciones en espera",
+      "retrying": "Las grabaciones necesitan una conexión más rápida. Comprueba que los dos teléfonos tengan el Wi-Fi encendido. Lo volverá a intentar.",
       "shared": "Cambios y grabaciones compartidos. El resto se completa la próxima vez.",
       "missed": "No terminó. Lo volverá a intentar."
     },
@@ -71,7 +72,6 @@
     "connectHelp": "Se conecta a este teléfono. Úsalo cuando un compañero esté cerca pero los teléfonos no se hayan encontrado.",
     "connectHelpAll": "Se conecta a todos los teléfonos de compañeros cercanos que no han encontrado este. Un toque sirve para todos hasta que se apague la pantalla.",
     "came": {
-      "title": "Lo que se compartió",
       "changesIn": "Cambios recibidos: {{n}}",
       "changesOut": "Cambios enviados: {{n}}",
       "filesIn": "Grabaciones recibidas: {{n}}",
@@ -87,8 +87,7 @@
       "stalled": "La conexión dejó de avanzar.",
       "noAnswer": "El otro teléfono no respondió.",
       "heard": "El otro teléfono lo terminó antes de tiempo.",
-      "said": "Este teléfono lo terminó antes de tiempo.",
-      "failed": "Algo salió mal. Lo volverá a intentar."
+      "said": "Este teléfono lo terminó antes de tiempo."
     },
     "clockOff": "El reloj de un compañero y el de este teléfono difieren en más de cinco minutos. Revisa la fecha y la hora en ambos teléfonos.",
     "newerApp": "La app de este teléfono y la de un compañero tienen versiones demasiado distintas para compartir. Actualiza la más antigua desde la tienda o con el archivo de instalación del otro teléfono.",

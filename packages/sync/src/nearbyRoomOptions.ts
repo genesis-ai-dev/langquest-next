@@ -137,6 +137,13 @@ export interface NearbyRoomTunables {
    */
   cutAgainMax: number;
   /**
+   * In a tapped share, recordings left waiting because no Wi-Fi link came up are tried again after this long, doubling to
+   * `waitingRetryMaxMs` (2026-12-21; starting guesses). The longest is under `NEARBY_RUN_LEVEL_MS` and `partnerGapMs`: a
+   * person watching sees another try about once a minute.
+   */
+  waitingRetryMs: number;
+  waitingRetryMaxMs: number;
+  /**
    * Connections to this phone whose opening has not checked yet, held at once. Anyone in range may connect and say
    * nothing, and each such holds a session waiting out its reply time: past this many, a new one is closed unanswered.
    * A teammate turned away so finds the pipe gone and tries again after its back-off, as after any pipe that failed.
@@ -146,7 +153,7 @@ export interface NearbyRoomTunables {
 
 export const NEARBY_ROOM_DEFAULTS: NearbyRoomTunables = {
   scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, seenAgainMs: 30_000, tapAfterMs: 60_000, tapAfterLapseMs: 300_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, waitForAndroidMs: 90_000, retryMs: 15_000, retryMaxMs: 300_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
-  partnerGapMs: 150_000, cutAgainMax: 3, strangersMax: 8
+  partnerGapMs: 150_000, cutAgainMax: 3, waitingRetryMs: 10_000, waitingRetryMaxMs: 60_000, strangersMax: 8
 };
 
 /** `rest`: stopped by its caller to rest (the quiet mode, docs/nearby-sync-plan.md 15.8); `asked`, any other stop it was asked for. */
@@ -225,7 +232,8 @@ export interface NearbyRoomOptions {
   mode?: NearbyRoomMode;
   /**
    * The teammates, by install key, a share the person tapped is for (a `run`, 2026-12-16). Each is worth one session in it,
-   * whatever the two last finished with (`PartnerInRange.shareDue`, 2026-12-21). On an iPhone, an Android among
+   * whatever the two last finished with (`PartnerInRange.shareDue`, 2026-12-21), and more while its recordings wait for a
+   * Wi-Fi link that did not come up (`waitingRetryMs`). On an iPhone, an Android among
    * them is called with the iPhone's name and connects at once, as one the room is asked to meet is (`NearbyRoom.ask`).
    */
   callFor?: (installKey: string) => boolean;

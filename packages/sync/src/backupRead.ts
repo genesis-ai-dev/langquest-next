@@ -1,10 +1,10 @@
 import {
-  BACKUP_INDEX_MAX, BACKUP_TAG_BYTES, BACKUP_TRAILER_BYTES, chunkCountOf, chunkOf, indexSealIdOf, openChunk, openPasswordWrap, openPiece, openServerWrap, parseBackupIndex,
-  pieceKeyOf, plainSizeOf, readBackupHead, readBackupPackList, readRecordHead, readTrailer, recordHeadLength, utf8Decode, type BackupCrypto, type BackupHeader, type BackupIndex, type BackupPiece,
+  BACKUP_INDEX_MAX, BACKUP_TAG_BYTES, BACKUP_TRAILER_BYTES, chunkCountOf, chunkOf, indexSealIdOf, openChunk, openPasswordWrap, openPiece, openServerWrap, parseBackupEvents, parseBackupIndex,
+  pieceKeyOf, plainSizeOf, readBackupHead, readBackupPackList, readRecordHead, readTrailer, recordHeadLength, utf8Decode, type BackupCrypto, type BackupEvents, type BackupHeader, type BackupIndex, type BackupPiece,
   type BackupServerSecret
 } from '@langquest-next/core/backup';
 import { bytesToHex } from '@langquest-next/core/nearby';
-import { FOLDER_HEADER, folderPieceName } from './backupWrite';
+import { FOLDER_HEADER, folderIndexes, folderPieceName, indexSeqOf } from './backupWrite';
 
 /**
  * Reading a backup (docs/backups.md): one part of a file, or the folder an Android phone
@@ -50,10 +50,12 @@ export interface OpenedBackup {
   file(entry: BackupPiece, take: (plain: Uint8Array, last: boolean) => Promise<void>): Promise<boolean>;
 }
 
+interface SealedIndex { part: number; seq: number; sealed(): Promise<Uint8Array> }
+
 interface Layout {
   head(): Promise<Uint8Array>;
-  /** The sealed index, or null when there is none. */
-  index(): Promise<{ sealed: Uint8Array; part: number; seq: number } | null>;
+  /** The sealed indexes, newest first, each read when its turn comes; none in a backup cut short. */
+  indexes(): Promise<SealedIndex[]>;
   /** `length` sealed bytes of a piece from `offset`. */
   piece(entry: BackupPiece, offset: number, length: number): Promise<Uint8Array>;
 }
@@ -81,13 +83,13 @@ export async function readBackupHeader(src: BackupReadable): Promise<{ header: B
 function fileLayout(src: BackupReadable): Layout {
   return {
     head: async () => src.read(0, Math.min(12 + 64 * 1024, src.size)),
-    index: async () => {
-      if (src.size < BACKUP_TRAILER_BYTES + 12) return null;
+    indexes: async () => {
+      if (src.size < BACKUP_TRAILER_BYTES + 12) return [];
       const at = readTrailer(await src.read(src.size - BACKUP_TRAILER_BYTES, BACKUP_TRAILER_BYTES));
-      if (at === null || at >= src.size) return null;
+      if (at === null || at >= src.size) return [];
       const head = readRecordHead(await src.read(at, Math.min(64, src.size - at)));
-      if (!head || head.kind !== 'index' || head.sealed > BACKUP_INDEX_MAX + 64 * BACKUP_TAG_BYTES || at + head.length + head.sealed + BACKUP_TRAILER_BYTES !== src.size) return null;
-      return { sealed: await src.read(at + head.length, head.sealed), part: 0, seq: 0 };
+      if (!head || head.kind !== 'index' || head.sealed > BACKUP_INDEX_MAX + 64 * BACKUP_TAG_BYTES || at + head.length + head.sealed + BACKUP_TRAILER_BYTES !== src.size) return [];
+      return [{ part: 0, seq: 0, sealed: () => src.read(at + head.length, head.sealed) }];
     },
     piece: async (entry, offset, length) => {
       if (entry.at === undefined) return new Uint8Array(0);
@@ -99,14 +101,33 @@ function fileLayout(src: BackupReadable): Layout {
 function folderLayout(folder: BackupFolderReadable, names: Map<string, number>): Layout {
   return {
     head: async () => folder.read(FOLDER_HEADER, 0, names.get(FOLDER_HEADER) ?? 0),
-    index: async () => {
-      const newest = [...names.keys()].map((n) => /^index-(\d{1,9})\.bin$/.exec(n)).filter((m): m is RegExpExecArray => m !== null).map((m) => Number(m[1])).sort((a, b) => b - a)[0];
-      if (newest === undefined) return null;
-      const name = `index-${newest}.bin`;
-      return { sealed: await folder.read(name, 0, names.get(name) ?? 0), part: 1, seq: newest };
-    },
+    indexes: async () => folderIndexes(names.keys()).map((name) => ({ part: 1, seq: indexSeqOf(name)!, sealed: () => folder.read(name, 0, names.get(name) ?? 0) })),
     piece: (entry, offset, length) => folder.read(folderPieceName(entry.id), offset, length)
   };
+}
+
+function jsonOf(plain: Uint8Array | null): unknown {
+  const text = plain ? utf8Decode(plain) : null;
+  try {
+    return text === null ? null : JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/** The changes a piece holds; null when it fails its seal or its hash, or does not read. */
+export async function eventsOf(opened: OpenedBackup, entry: BackupPiece): Promise<BackupEvents | null> {
+  return parseBackupEvents(jsonOf(await opened.piece(entry)));
+}
+
+/** An index opened and checked against its header; null when it does not open or is not this backup's. */
+async function indexAt(at: SealedIndex, crypto: BackupCrypto, dataKey: Uint8Array, header: BackupHeader): Promise<BackupIndex | null> {
+  const part = at.part || header.part;
+  const sealed = await at.sealed();
+  const plainSize = plainSizeOf(sealed.length);
+  const plain = plainSize < 0 ? null : await openPiece(crypto, dataKey, indexSealIdOf(part, at.seq), sealed, plainSize);
+  const index = parseBackupIndex(jsonOf(plain));
+  return index && index.id === header.id && index.part === part && index.seq === at.seq && index.orgIds.join() === header.orgIds.join() ? index : null;
 }
 
 async function open(layout: Layout, crypto: BackupCrypto, unlock: BackupUnlock, sizeOf: (entry: BackupPiece) => number | undefined): Promise<OpenedBackup | { error: BackupOpenError }> {
@@ -118,20 +139,12 @@ async function open(layout: Layout, crypto: BackupCrypto, unlock: BackupUnlock, 
   else if ('secrets' in unlock) dataKey = unlock.secrets.some((s) => s.kid === header.server.kid) ? await openServerWrap(crypto, header.server, unlock.secrets, header.id) : null;
   else dataKey = unlock.id === header.id ? unlock.dataKey : null;
   if (!dataKey) return { error: 'password' in unlock ? 'wrong-password' : 'secrets' in unlock && !unlock.secrets.some((s) => s.kid === header.server.kid) ? 'no-key' : 'damaged' };
-  const sealedIndex = await layout.index();
-  if (!sealedIndex) return { error: 'unfinished' };
-  const part = sealedIndex.part || header.part;
-  const plainSize = plainSizeOf(sealedIndex.sealed.length);
-  const plain = plainSize < 0 ? null : await openPiece(crypto, dataKey, indexSealIdOf(part, sealedIndex.seq), sealedIndex.sealed, plainSize);
-  const text = plain ? utf8Decode(plain) : null;
-  let value: unknown = null;
-  try {
-    value = text === null ? null : JSON.parse(text);
-  } catch {
-    value = null;
-  }
-  const index = parseBackupIndex(value);
-  if (!index || index.id !== header.id || index.part !== part || index.seq !== sealedIndex.seq || index.orgIds.join() !== header.orgIds.join()) return { error: 'damaged' };
+  const indexes = await layout.indexes();
+  if (indexes.length === 0) return { error: 'unfinished' };
+  // An update cut off while it wrote its index left the one before beside it, whole, and what that names.
+  let index: BackupIndex | null = null;
+  for (const at of indexes) if ((index = await indexAt(at, crypto, dataKey, header))) break;
+  if (!index) return { error: 'damaged' };
   const key = dataKey;
   return {
     header, index, dataKey: key,
@@ -161,7 +174,7 @@ export function openBackupFile(src: BackupReadable, crypto: BackupCrypto, unlock
   return open(fileLayout(src), crypto, unlock, ends);
 }
 
-/** Opens the folder an Android phone keeps: its newest index. A piece the card lost or cut short fails alone. */
+/** Opens the folder an Android phone keeps, by its newest index that opens. A piece the card lost or cut short fails alone. */
 export async function openBackupFolder(folder: BackupFolderReadable, crypto: BackupCrypto, unlock: BackupUnlock): Promise<OpenedBackup | { error: BackupOpenError }> {
   const names = await folder.list();
   if (!names.has(FOLDER_HEADER)) return { error: 'not-a-backup' };

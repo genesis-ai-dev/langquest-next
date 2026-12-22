@@ -41,6 +41,8 @@ import type { FirstContactView } from './src/session/firstContactModel';
 import { noteAuthEvent } from './src/diagnostics/authDiag';
 import { nearbyAfterAuthEvent } from './src/nearby/nearbySignOut';
 import { backupAfterSignOut } from './src/backup/backupSignOut';
+// Backups' words, on a phone from the start; the web's come with its Backup fold.
+import './src/backup/backupWordsAtStart';
 import { useBackupUpkeep } from './src/backup/useBackupUpkeep';
 import { watchRenewals } from './src/server/renewalWatch';
 import { watchStoppedRequests } from './src/server/stoppedRequests';

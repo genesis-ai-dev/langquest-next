@@ -46,8 +46,8 @@ export interface PartnerInRange {
    */
   asked?: boolean;
   /**
-   * A share the person tapped is for it (`NearbyRoom`'s `callFor`), and the two have not finished a session in it
-   * (2026-12-21): worth one, whatever the two last finished with. Recordings that waited for Wi-Fi leave the pair finished,
+   * A share the person tapped is for it (`NearbyRoom`'s `callFor`), and the two have not finished a session in it, or
+   * finished one that left recordings waiting for a Wi-Fi link (2026-12-21): worth one, whatever the two last finished with. Recordings that waited for Wi-Fi leave the pair finished,
    * and turning Wi-Fi on changes no summary. The teammate counts the pair finished, so it waits to be connected to; the
    * tags say who connects, as for `cutAgain`, since both people may have tapped.
    */

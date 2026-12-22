@@ -15,7 +15,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const BUNDLES = {
   'server/projections.ts': 'projections.mjs', 'server/v2.ts': 'v2.mjs', 'server/foldCanary.ts': 'canary.mjs', 'server/reconcileJob.ts': 'reconcile.mjs',
   'server/tutorialPublish.ts': 'publish.mjs', 'server/tutorialIntake.ts': 'intake.mjs', 'server/tutorialComments.ts': 'comments.mjs', 'server/orgExport.ts': 'orgexport.mjs',
-  'server/backupOpen.ts': 'backupopen.mjs', 'server/issuesCopy.ts': 'issuescopy.mjs'
+  'server/backupOpen.ts': 'backupopen.mjs'
 };
 
 for (const [entry, out] of Object.entries(BUNDLES)) {

@@ -1,6 +1,6 @@
 # Claude makes the changes in Linear an admin asks for from any card's Ask box
 
-Date: 2026-11-24 · By: Caleb Koster · Status: accepted
+Date: 2026-11-24 · By: Caleb Koster · Status: partly superseded by 2026-12-21-issues-move-from-linear-into-the-database
 
 Reason: on 2026-11-24 Caleb asked Claude on a card to close an issue, and
 Claude answered that it could not change Linear from the dashboard. He asked

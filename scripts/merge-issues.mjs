@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // After a merge into main, Claude reads what it changed and every open item of
-// the ops dashboard: each open issue of the LangQuest Next team in Linear, and
-// the research items and tutorial suggestions that have no Linear issue. It
+// the ops dashboard: each open issue of the LangQuest Next team, and
+// the research items and tutorial suggestions that have no issue. It
 // says which items the merge may fix and which it is part of, though no commit
 // names them (docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md,
 // amended by docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
 // A "may fix" is never called fixed here: it becomes a check that waits for its
-// proof (scripts/merge-checks.mjs, the job `prove`), which closes the issue in
-// Linear only with the proof. Linear is where an issue's state lives; the watch
-// for user issues reads it from there for the ops dashboard's cards. Run by
+// proof (scripts/merge-checks.mjs, the job `prove`), which closes the issue
+// only with the proof. The issues live in the database (docs/issues-plan.md),
+// through the app Worker's /api/issues (scripts/issues-door.mjs). Run by
 // .github/workflows/linear-sync.yml:
 //
 //   context <dir> --from <sha> --to <sha>   the pull requests a push merged, the open issues and the other open
@@ -21,7 +21,7 @@
 //   apply <dir> --from-copy <dir2> [--to <sha>] [--dry-run]
 //                                           Claude's <dir>/decisions.json, checked against the copy of
 //                                           merges.json, issues.json and items.json made before Claude: each
-//                                           part to Linear, each maybe to the checks that wait for their proof
+//                                           part to its issue, each maybe to the checks that wait for their proof
 //
 // Claude writes <dir>/decisions.json (the merge-issues skill,
 // .agents/skills/merge-issues/SKILL.md):
@@ -30,7 +30,7 @@
 // maybe: the merge may fix the item. It becomes a check that waits for its proof (ops.merge_checks, through
 // the app Worker's /api/merge-checks); the job `prove` proves it, and only a proven fix moves the issue as if
 // the pull request had named it (scripts/merge-checks.mjs). An older "fixed" counts as maybe. part: a comment
-// on the Linear issue only. A comment carries a mark (MARK below), and an issue is never told twice about the
+// on the issue only. A comment carries a mark (MARK below), and an issue is never told twice about the
 // same pull request: a developer who moves it back keeps it there.
 //
 // What the issues say stays off this public repository's log: the log names
@@ -40,7 +40,8 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TEAM_KEY } from './linear-client.mjs';
-import { deployingComment, dryApi, lanesFor, linearApi } from './linear-sync.mjs';
+import { issuesDoor } from './issues-door.mjs';
+import { deployingComment, dryApi, issuesApi, lanesFor } from './linear-sync.mjs';
 import { door, runUrl } from './merge-checks-door.mjs';
 
 /** Linear states that mean the change already merged: the issue is not open for this check. */
@@ -282,16 +283,12 @@ async function context(dir, opt, api) {
 async function main() {
   const [command, dir, ...rest] = process.argv.slice(2);
   const opt = flags(rest);
-  const key = process.env.LINEAR_API_KEY;
   if (!dir || !['context', 'apply'].includes(command)) {
     console.error('usage: merge-issues.mjs context <dir> (--from <sha> --to <sha> | --days <n>) | apply <dir> --from-copy <dir> [--to <sha>] [--dry-run]');
     process.exit(2);
   }
-  if (!opt['dry-run'] && !key) {
-    console.error('::error::Add the LINEAR_API_KEY secret; the issues a merge fixed cannot be closed without it.');
-    process.exit(1);
-  }
-  const api = opt['dry-run'] && command === 'apply' ? dryApi() : linearApi(key);
+  // The issues, through the door for the jobs (scripts/issues-door.mjs): the job needs `id-token: write`.
+  const api = opt['dry-run'] && command === 'apply' ? dryApi() : issuesApi(issuesDoor({ workflow: 'linear-sync.yml', as: 'Merges' }));
   if (command === 'context') return context(dir, opt, api);
   // The copy made before Claude: Claude could write in <dir>.
   const copy = opt['from-copy'] ?? dir;

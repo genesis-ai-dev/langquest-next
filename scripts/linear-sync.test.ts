@@ -232,7 +232,7 @@ describe('changes in Linear an admin asks for', () => {
   it('sets the status by the team\'s name, with a comment that says an admin asked', async () => {
     const i = issue();
     const said = await makeAsked(fake([i]), [{ issue: 'LAN-256', status: 'canceled' }], 'https://run');
-    expect(said).toEqual(['I set LAN-256 to Canceled in Linear.']);
+    expect(said).toEqual(['I set LAN-256 to Canceled.']);
     expect(i.state).toBe('Canceled');
     expect(i.comments).toEqual(['Set to Canceled by Claude, as an admin asked on the ops dashboard.\n\nhttps://run']);
   });
@@ -240,17 +240,17 @@ describe('changes in Linear an admin asks for', () => {
   it('sets the priority and title, and adds a comment', async () => {
     const i = issue();
     const said = await makeAsked(fake([i]), [{ issue: 'LAN-256', priority: 1 }, { issue: 'LAN-256', title: 'T' }, { issue: 'LAN-256', comment: 'C' }]);
-    expect(said).toEqual(['I set the priority of LAN-256 to Urgent in Linear.', 'I renamed LAN-256 in Linear.', 'I added a comment to LAN-256 in Linear.']);
+    expect(said).toEqual(['I set the priority of LAN-256 to Urgent.', 'I renamed LAN-256.', 'I added a comment to LAN-256.']);
     expect(i.fields).toEqual({ priority: 1, title: 'T' });
     expect(i.comments).toEqual(['C']);
   });
 
   it('says what Linear did not do, and never throws', async () => {
     const i = { ...issue(), state: 'Canceled' };
-    expect(await makeAsked(fake([i]), [{ issue: 'LAN-256', status: 'Canceled' }])).toEqual(['LAN-256 is Canceled in Linear already.']);
+    expect(await makeAsked(fake([i]), [{ issue: 'LAN-256', status: 'Canceled' }])).toEqual(['LAN-256 is Canceled already.']);
     expect(await makeAsked(fake([issue()]), [{ issue: 'LAN-256', status: 'Done' }])).toEqual(['I could not set LAN-256 to Done: the team has no status Done.']);
-    expect(await makeAsked(fake([]), [{ issue: 'LAN-9', status: 'Live' }])).toEqual(['I could not set LAN-9 to Live: Linear has no LAN-9.']);
+    expect(await makeAsked(fake([]), [{ issue: 'LAN-9', status: 'Live' }])).toEqual(['I could not set LAN-9 to Live: there is no issue LAN-9.']);
     const refusing = { ...fake([issue()]), setState: async () => { throw new Error('Linear: no'); } };
-    expect(await makeAsked(refusing, [{ issue: 'LAN-256', status: 'Live' }])).toEqual(['I could not set LAN-256 to Live in Linear. Do it there yourself.']);
+    expect(await makeAsked(refusing, [{ issue: 'LAN-256', status: 'Live' }])).toEqual(['I could not set LAN-256 to Live. Do it yourself on the Issues page of the ops dashboard.']);
   });
 });

@@ -37,16 +37,13 @@ export const JOBS = {
   // most nights a few, the first full set about 705 of about 10 MB, each a download and an upload.
   'tutorial-intake': { job: 'tutorial_intake', entrypoint: ['node', 'intake.mjs'], timeLimitMs: 120 * 60_000 },
   // The comments on the tutorial videos, kept for Claude's nightly look (server/tutorialComments.ts, decisions.md 186):
-  // a day's comments, a page of 100 a call (1 of YouTube's units), and at most 20 Linear issues.
+  // a day's comments, a page of 100 a call (1 of YouTube's units), and at most 20 new issues.
   'tutorial-comments': { job: 'tutorial_comments', entrypoint: ['node', 'comments.mjs'], timeLimitMs: 60 * 60_000 },
   // The organization export (server/orgExport.ts, decisions.md 206): started when an admin asks, builds one zip a request.
   'org-export': { job: 'org_export', entrypoint: ['node', 'orgexport.mjs'], timeLimitMs: 240 * 60_000 },
   // Backups uploaded through the web app (server/backupOpen.ts, docs/backup-files-plan.md 6.2): started when an
   // upload is complete, opens each with the server's backup key and delivers its work. A part is at most about 2 GB.
-  'backup-open': { job: 'backup_open', entrypoint: ['node', 'backupopen.mjs'], timeLimitMs: 120 * 60_000 },
-  // Every Linear issue of the team copied into the database (server/issuesCopy.ts, docs/issues-plan.md): each half hour
-  // what changed, at most a few calls; the first run all of about 600 issues, 3,000 comments and their files.
-  'issues-copy': { job: 'issues_copy', entrypoint: ['node', 'issuescopy.mjs'], timeLimitMs: 60 * 60_000 }
+  'backup-open': { job: 'backup_open', entrypoint: ['node', 'backupopen.mjs'], timeLimitMs: 120 * 60_000 }
 } as const satisfies Record<string, JobSpec>;
 
 export type JobKey = keyof typeof JOBS;
@@ -89,7 +86,6 @@ export function jobsDue(scheduledTime: number): { key: JobKey; all?: true }[] {
   if (t.getUTCHours() === 4 && minute === 35) due.push({ key: 'blob-reconcile' });
   if (pacificHour(t) === 0 && minute === 0) due.push({ key: 'tutorial-comments' });
   if (pacificHour(t) === 0 && minute === 5) due.push({ key: 'tutorial-intake' });
-  if (minute % 30 === 25) due.push({ key: 'issues-copy' });
   return due;
 }
 
@@ -352,7 +348,6 @@ interface JobSettings {
   V2_DATABASE_URL?: string | undefined;
   YOUTUBE_CLIENT_ID?: string | undefined;
   YOUTUBE_CLIENT_SECRET?: string | undefined;
-  LINEAR_API_KEY?: string | undefined;
   BACKUP_SERVER_KEYS?: string | undefined;
 }
 
@@ -379,12 +374,11 @@ export function jobEnv(key: JobKey, s: JobSettings): { env: Record<string, strin
     if (!s.API_URL) return { refuse: 'tutorial publish: API_URL not set on the Worker' };
     return { env: { ...env, API_URL: s.API_URL, YOUTUBE_CLIENT_ID: s.YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET: s.YOUTUBE_CLIENT_SECRET } };
   }
-  // The comments job reads the channels with the OAuth client: off until it is set. Linear is optional:
-  // without it accepted code changes wait on the dashboard.
+  // The comments job reads the channels with the OAuth client: off until it is set. It files issues in the
+  // database with the service role it has already (server/issues.ts).
   if (key === 'tutorial-comments') {
     if (!s.YOUTUBE_CLIENT_ID || !s.YOUTUBE_CLIENT_SECRET) return { skip: 'disabled' };
-    return { env: { ...env, YOUTUBE_CLIENT_ID: s.YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET: s.YOUTUBE_CLIENT_SECRET,
-      ...(s.LINEAR_API_KEY ? { LINEAR_API_KEY: s.LINEAR_API_KEY } : {}) } };
+    return { env: { ...env, YOUTUBE_CLIENT_ID: s.YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET: s.YOUTUBE_CLIENT_SECRET } };
   }
   // The export reads files and puts its zip in R2 through the Worker.
   if (key === 'org-export') return s.API_URL ? { env: { ...env, API_URL: s.API_URL } } : { refuse: 'org export: API_URL not set on the Worker' };
@@ -397,8 +391,6 @@ export function jobEnv(key: JobKey, s: JobSettings): { env: Record<string, strin
     if (!s.API_URL) return { refuse: 'backup open: API_URL not set on the Worker' };
     return { env: { ...env, API_URL: s.API_URL, BACKUP_SERVER_KEYS: s.BACKUP_SERVER_KEYS } };
   }
-  // The copy of the Linear issues reads Linear with its key: off without it (the preview stack has none).
-  if (key === 'issues-copy') return s.LINEAR_API_KEY ? { env: { ...env, LINEAR_API_KEY: s.LINEAR_API_KEY } } : { skip: 'disabled' };
   if (s.V2_IMPORT_ENABLED !== 'true') return { skip: 'disabled' };
   const missing = (['API_URL', 'V2_SUPABASE_ANON_KEY'] as const).filter((k) => !s[k]);
   if (missing.length) return { refuse: `v2 import: ${missing.join(', ')} not set on the Worker (npm run secrets)` };

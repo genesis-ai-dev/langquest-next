@@ -1,4 +1,4 @@
-// Files the nightly guardrails jobs' failures in Linear (decisions.md 102),
+// Files the nightly guardrails jobs' failures as issues (decisions.md 102),
 // so a red night is seen without anyone opening Actions. One issue per
 // failing web UI test, one per nightly job that fails on its own, left
 // unassigned for triage. As in linear-sync.mjs the state lives in the issues:
@@ -22,17 +22,18 @@
 //                         text, when there is one, goes on the line and in a
 //                         failure's issue (the mutation scores)
 //
-// Add --dry-run to print what would be filed without calling Linear.
-// LINEAR_API_KEY is required otherwise; missing, the script fails.
+// Add --dry-run to print what would be filed without changing the issues.
+// Otherwise it files through the issues door for the jobs (scripts/issues-door.mjs),
+// with the job's GitHub OIDC token: the job needs `id-token: write`.
 //
 // Each suite also leaves one line on its run, an annotation titled
 // "Nightly: <suite>" (`nightNotice`): how many passed, or that it broke,
-// and the Linear issue of each failure. The ops dashboard's Nightly tests
+// and the issue of each failure. The ops dashboard's Nightly tests
 // part reads those lines from GitHub (apps/admin/src/sources/nightly.ts,
-// decisions.md 209). The line is written whether Linear answered or not.
+// decisions.md 209). The line is written whether the issues door answered or not.
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { linearGql, TEAM_KEY } from './linear-client.mjs';
+import { issueUrl, issuesDoor } from './issues-door.mjs';
 
 export const PREFIX = 'Nightly: ';
 /** More failing tests than this in one run is one cause (the stack down), filed once. */
@@ -238,45 +239,28 @@ const escapeProperty = (s) => escapeData(s).replace(/:/g, '%3A').replace(/,/g, '
 /** The line as a notice annotation on the job, titled "Nightly: <suite>". */
 export const nightNotice = (suite, night) => `::notice title=${escapeProperty(`${PREFIX}${suite}`)}::${escapeData(nightLine(night))}`;
 
-// --- Linear -----------------------------------------------------------------
+// --- The issues -------------------------------------------------------------
+// In the database since the team's issues left Linear (docs/issues-plan.md), through the door for the jobs.
 
-export function linearApi(key, fetchImpl = fetch) {
-  const gql = linearGql(key, fetchImpl);
-  let teamId;
+/** The calls above on the issues door. `door` is issuesDoor()'s answer (or a fake). */
+export function issuesApi(door) {
   return {
+    /** Every issue titled with PREFIX, open or closed, with its text and comments, oldest comment first. */
     async issues() {
-      const data = await gql(
-        `query($key: String!, $prefix: String!) { issues(first: 250, filter: {
-           team: { key: { eq: $key } }, title: { startsWith: $prefix } }) {
-           nodes { id identifier title description createdAt state { type }
-             comments(first: 100) { nodes { body createdAt } } } } }`,
-        { key: TEAM_KEY, prefix: PREFIX }
-      );
-      return data.issues.nodes.map((n) => ({
-        id: n.id,
-        identifier: n.identifier,
-        title: n.title,
-        description: n.description ?? '',
-        createdAt: n.createdAt,
-        stateType: n.state.type,
-        comments: [...n.comments.nodes].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((c) => c.body)
+      return (await door.list({ titleStarts: PREFIX, full: true, comments: true, limit: 250 })).map((i) => ({
+        id: i.issue, identifier: i.issue, title: i.title, description: i.description ?? '', createdAt: i.createdAt, stateType: i.stateType,
+        comments: (i.comments ?? []).map((c) => c.body)
       }));
     },
     async create(title, description) {
-      teamId ??= (await gql(`query($key: String!) { teams(filter: { key: { eq: $key } }) { nodes { id } } }`, { key: TEAM_KEY }))
-        .teams.nodes[0]?.id;
-      if (!teamId) throw new Error(`Linear has no team ${TEAM_KEY}`);
-      const data = await gql(`mutation($input: IssueCreateInput!) {
-        issueCreate(input: $input) { issue { identifier } } }`, { input: { teamId, title, description } });
-      return data.issueCreate.issue.identifier;
+      return (await door.create({ title, description })).issue;
     },
     async comment(issueId, body) {
-      await gql(`mutation($issueId: String!, $body: String!) {
-        commentCreate(input: { issueId: $issueId, body: $body }) { success } }`, { issueId, body });
+      if (!(await door.comment(issueId, body))) throw new Error(`${issueId}: no such issue`);
     },
-    /** An issue's address in Linear, for the line on the run. */
+    /** An issue's page on the ops dashboard, for the line on the run. */
     async urlOf(identifier) {
-      return (await gql(`query($id: String!) { issue(id: $id) { url } }`, { id: identifier })).issue?.url ?? null;
+      return issueUrl(identifier);
     }
   };
 }
@@ -333,16 +317,11 @@ async function main() {
     outcomes = jobOutcomes(opt.name, status, url, detail);
     night = { ran: null, passed: null, ok: status === 'success', broke: ['success', 'failure'].includes(status) ? null : `The job ${ended(status)}.`, detail };
   }
-  // Linear first, for the issues' ids; the line on the run is written whatever Linear says.
+  // The issues first, for their ids; the line on the run is written whatever the issues door says.
   let issues = [];
   let failed = null;
   try {
-    const key = process.env.LINEAR_API_KEY;
-    if (!opt['dry-run'] && !key) {
-      console.error('::error::Add the LINEAR_API_KEY secret; the nightly failures cannot be filed without it.');
-      throw new Error('LINEAR_API_KEY is missing');
-    }
-    const api = opt['dry-run'] ? dryApi() : linearApi(key);
+    const api = opt['dry-run'] ? dryApi() : issuesApi(issuesDoor({ workflow: 'guardrails.yml', as: 'Nightly tests' }));
     const known = await api.issues();
     const created = new Map();
     for (const line of await apply(api, plan(known, outcomes, sha, url), created)) console.log(line);
