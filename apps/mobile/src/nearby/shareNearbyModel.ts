@@ -1,5 +1,6 @@
 import { joinRows } from './carriedApkModel';
 import type { LetInWhyNot } from './letInModel';
+import type { LocalNetAnswer } from './localNetModel';
 import type { NearbyPermission, PermissionReason, PermissionsState, RadioOff } from './nearbyPermissionsModel';
 import type { NearbyRunState, NearbySessionLine, NearbyStop, NearbyTeammate, NearbyView, NearbyWhyNot, TeammateState } from './nearbyRunModel';
 import type { CarrySeen, CarryTeammate } from './readyToCarryModel';
@@ -54,6 +55,20 @@ export function stageOf(v: NearbyView): NearbyStage {
   return { t: 'starting' };
 }
 
+/**
+ * What recordings need of this iPhone, said on Share nearby as soon as the switch is on, where the person is as they
+ * turn it on, rather than once recordings wait (Carl, 2026-12-22): `settings`, Local Network was refused; `wifi`, it was
+ * asked and the look found nothing, which is mostly Wi-Fi being off. Online too, as the phone's other questions are.
+ * Not while Bluetooth is still to allow, whose question comes first, nor beside a recordings card that says the same.
+ */
+export type SetUpNeed = 'settings' | 'wifi';
+
+export function setUpNeedOf(v: Pick<NearbyView, 'switchOn' | 'whyNot' | 'permissions' | 'localNet' | 'cards'>): SetUpNeed | null {
+  if (!v.switchOn || v.whyNot !== null || v.permissions.step.t !== 'ready') return null;
+  const need = v.localNet === 'denied' ? 'settings' : v.localNet === 'unknown' ? 'wifi' : null;
+  return need === null || v.cards.some((c) => c.t === 'recordings' && c.who === need) ? null : need;
+}
+
 export const WHY_NOT_WORDS = {
   loading: 'nearby.why.loading',
   'not-in-build': 'nearby.why.notInBuild',
@@ -96,6 +111,8 @@ export interface SwitchFacts {
   offline: boolean;
   permissions: PermissionsState | null;
   radiosOff: readonly RadioOff[] | null;
+  /** An iPhone's answer to Local Network; null on Android, never asked, or not read yet. */
+  localNet?: LocalNetAnswer | null;
   run: Pick<NearbyRunState, 'running' | 'current' | 'level' | 'met' | 'teammates'>;
 }
 
@@ -107,6 +124,8 @@ export type SwitchLine =
   | { t: 'permission' }
   /** On, and the phone will not ask again: its settings. */
   | { t: 'settings' }
+  /** On, and this iPhone's Local Network was refused: changes go across, recordings cannot (2026-12-22). */
+  | { t: 'local-net' }
   /** On, and the phone has internet: nothing runs. */
   | { t: 'online' }
   /** On, offline, and radios are off. */
@@ -123,14 +142,16 @@ export type SwitchLine =
  * The switch's line. A permission is asked for online too, since it is granted once and before the
  * person is where there is no internet (Carl, 2026-11-25); a radio only offline. What is not read
  * yet counts as allowed and on. A room still running a moment after the phone came online goes on
- * saying what it does.
+ * saying what it does. Local Network refused is said online too, as a permission is, but after what stops all sharing,
+ * and not over a session under way.
  */
 export function switchLineOf(f: SwitchFacts): SwitchLine {
   if (!f.on) return { t: 'off', offline: f.offline };
   if (f.permissions === 'blocked') return { t: 'settings' };
   if (f.permissions === 'needed' || f.permissions === 'approximate') return { t: 'permission' };
-  if (!f.offline && !f.run.running) return { t: 'online' };
   if (f.offline && f.radiosOff && f.radiosOff.length > 0) return { t: 'radios', off: f.radiosOff };
+  if (f.localNet === 'denied' && !f.run.current) return { t: 'local-net' };
+  if (!f.offline && !f.run.running) return { t: 'online' };
   if (!f.run.running) return { t: 'on' };
   const current = f.run.current;
   if (current) return { t: 'sharing', with: f.run.teammates.find((m) => m.tag === current.tag)?.profileId ?? null };
@@ -164,7 +185,7 @@ export interface NearbySwitchHandle {
  * does not. `off`; `cannot`, the organization has `nearby` but this phone cannot share here (`nearbyButtonOf`), drawn
  * as off; `waiting`, on with internet, when nothing runs, grey with a slash and the internet's mark; `resting`, on and
  * offline with the radios off between their runs (`radiosOn`), pale; `on`, the radios finding, filled; `sharing` with a
- * teammate now; `attention`, on with a permission or a radio missing, which Share nearby, the page it opens, says and
+ * teammate now; `attention`, on with a permission (an iPhone's Local Network too) or a radio missing, which Share nearby, the page it opens, says and
  * fixes; `needs`, on with a card that waits on the person (recordings to share, a teammate the switch stops taking,
  * Connect), drawn like `attention` (docs/decisions/2026-12-08-share-nearby-is-one-switch.md). A session under way
  * shows before a card: the card may be what it settles.
@@ -176,7 +197,7 @@ export function nearbyButtonLookOf(on: boolean, line: SwitchLine, radiosOn: bool
   switch (line.t) {
     case 'sharing': return 'sharing';
     case 'online': return 'waiting';
-    case 'permission': case 'settings': case 'radios': return 'attention';
+    case 'permission': case 'settings': case 'radios': case 'local-net': return 'attention';
     default: return needsYou ? 'needs' : radiosOn ? 'on' : 'resting';
   }
 }
@@ -227,6 +248,7 @@ export const SWITCH_WORDS = {
   offOnline: 'nearby.switch.offOnline',
   permission: 'nearby.switch.permission',
   settings: 'nearby.switch.settings',
+  localNet: 'nearby.switch.localNet',
   online: 'nearby.switch.online',
   radios: 'nearby.switch.radios',
   sharing: 'nearby.sharingWith',

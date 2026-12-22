@@ -37,7 +37,7 @@ import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { useNearby, useQuietUntil } from '../nearby/useNearby';
 import type { NearbyActions, NearbyView } from '../nearby/nearbyRunModel';
-import { PERMISSION_WORDS, phoneWords, stageOf, type NearbyStage } from '../nearby/shareNearbyModel';
+import { PERMISSION_WORDS, phoneWords, setUpNeedOf, stageOf, type NearbyStage } from '../nearby/shareNearbyModel';
 import type { Ctx } from '../shell/ctx';
 import { LetInCoverNote } from '../shell/LetInCoverNote';
 import { contractsFor } from '../shell/screenContracts';
@@ -46,7 +46,7 @@ import { usePerson } from '../ui/usePerson';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space, TINT } from '../ui/theme';
-import { Cards, CarryCard, Job, JoinRows, ShareUnderWay, StageCard, Teammates, Warnings } from '../nearby/shareParts';
+import { Cards, CarryCard, Job, JoinRows, SetUp, ShareUnderWay, StageCard, Teammates, Warnings } from '../nearby/shareParts';
 import { Copying, TwoPictures, Waiting, WorkSetChoice } from '../nearby/letInParts';
 // The words these screens show (the web loads them only here, src/nearby/nearbyWords.web.ts).
 import '../nearby/nearbyWords';
@@ -74,6 +74,8 @@ export function ShareNearby(ctx: Ctx) {
         </Group>
       ) : null}
       {view.switchOn ? <ShareUnderWay view={view} actions={actions} who={who} /> : null}
+      {/* What recordings need of this iPhone, as the switch is turned on and not once they wait (2026-12-22). */}
+      <SetUp need={setUpNeedOf(view)} actions={actions} />
       {view.switchOn ? <Cards cards={view.cards} actions={actions} who={who} /> : null}
       <StageCard stage={stage} view={view} actions={actions} who={who} />
       <Warnings ctx={ctx} view={view} />
