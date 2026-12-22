@@ -22,8 +22,9 @@ shared with it. The plan and its reasons are `docs/backup-files-plan.md`. The de
   open, not after a rename: Android's storage framework cannot rename a file once written.
 - **No share sheet.** The person picks a folder (a card, a stick, Downloads); Quick Share and
   AirDrop wait for a sharing module the app does not have.
-- **scrypt in JavaScript** (`scryptModel.ts`) at N=2^15, not native Argon2id; its time on the
-  cheapest field phone is still to measure, and a later file can ask more.
+- **scrypt, not Argon2id**, its mixing in the app's own native code (`modules/backup-native`), or in
+  JavaScript (`scryptModel.ts`) at a third of the cost in a build made before that module; its time
+  on the cheapest field phone is still to measure, and a later file can ask more.
 - **The kept folder keeps the backup's data key**, not a key derived from the password, and any
   sign-out drops it.
 - **An iPhone keeps a folder too**, updated by hand with no password, where the plan had iPhones
@@ -115,14 +116,20 @@ data key is wrapped twice:
   the 32-byte X25519 and 1184-byte ML-KEM-768 public halves). The private halves are
   `BACKUP_SERVER_KEYS`, applied by a person (`scripts/backup-key.sh <preview|production>
   [--rotate]`); a retired id stays listed while backups made under it may exist.
-- **For the person:** their password, normalized to NFC, through scrypt (N=2^15, r=8, p=1,
-  stored in the file).
+- **For the person:** their password, normalized to NFC, through scrypt. The cost is stored in the
+  file: N=2^15, r=8, p=3 where the build mixes in native code (`BACKUP_SCRYPT_NATIVE`), one of the
+  settings OWASP's Password Storage Cheat Sheet gives as equal to its main one, and p=1 where it
+  mixes in JavaScript (`BACKUP_SCRYPT`). Both take 32 MiB. Either build opens the other's files; one
+  that mixes in JavaScript takes three times as long over a p=3 file.
 
 On a phone, AES-GCM is expo-crypto's native one and the rest is noble's
 (`apps/mobile/src/backup/backupCryptoModel.ts`), but for scrypt's mixing, written out for the
-phone's JavaScript engine (`scryptModel.ts`), which takes a third less time than noble's there.
+phone's JavaScript engine (`scryptModel.ts`), which takes a third less time than noble's there, and
+again in Kotlin and Swift in the module `apps/mobile/modules/backup-native`, which the app uses when
+the build has it. A native mixing that fails (too little memory left) is finished in JavaScript.
 `apps/mobile/test/backupCryptoModel.test.ts` and `scryptModel.test.ts` check them against Node's,
-which the server's job runs, and RFC 7914's vectors.
+which the server's job runs, and RFC 7914's vectors; the Kotlin and Swift are held to the module's
+`test-vectors.json`, as the JavaScript is (the `android-native` and `ios-native` jobs).
 
 ## On a phone
 
@@ -177,7 +184,7 @@ offers Try again, with the password still typed (`useBackupWork`, `mayWorkAgain`
   that breaks or is reset, because the card goes with the phone. The card's line opens with what
   sets it apart, that it updates by itself, and calls it a card plugged into the phone, not one built in. A save ends by saying
   what to do with where it went (`folderPlace`, `apartLine`): eject the card or stick in the phone's
-  storage settings before taking it out, since the phone may still be writing it, and keep it away
+  storage settings before taking it out, and keep it away
   from the phone; on an iPhone, which has no eject, wait a few seconds first; in another app's folder
   (Drive, iCloud), that it is safe once that app has uploaded it; on the phone itself, that it is
   lost with the phone; and where the address does not say, to check it is not on the phone. While the copy on the card is on and there is unsent
@@ -236,6 +243,13 @@ offers Try again, with the password still typed (`useBackupWork`, `mayWorkAgain`
   rule (Through the web app, below), waits up to 90 seconds for what the server did with it, and
   says so, or that the server takes the work in within a few minutes (`backupSend.ts`,
   `uploadBackups.ts`, which both share). It needs internet; a try that stopped goes on where it was.
+
+**On the card before "Saved".** A file that is closed can still be only in the phone's memory for up to
+half a minute. In a build with `modules/backup-native` the phone forces each file onto the card or
+stick as it closes it (`writer` in `backupPhone.native.ts`), so the index is never there before the
+pieces it names, and a card that fails or is pulled out is said at once. The file that failed is
+deleted, or an update would keep it for its right size. A cloud app's folder cannot say, so nothing
+is forced there. An older build cannot do this, so the sheet asks everyone to eject first.
 
 The engine is `apps/mobile/src/backup/backupPhone.native.ts` (saving, the kept folder) and
 `backupRestorePhone.native.ts` (restoring); the web has a stub (`backupPhone.ts`). The sheets are
@@ -311,6 +325,8 @@ took, sizes and counts. No name, password, key or content.
   language's upload list, kept in the store.
 - `apps/mobile/test/backupFolderPack.test.ts`: the browser's pack opens in the job's reader.
 - `apps/mobile/test/backupModel.test.ts`, `backupCryptoModel.test.ts`, `backupUploadModel.test.ts`.
+- `apps/mobile/test/backupNative.test.ts`: both platforms link the module, and the app goes on without
+  it. Its own JUnit and XCTest cases run in CI; on a Mac, `swift test` in its `ios` folder.
 - `apps/mobile/test/backupKeptFolder.test.ts` and `backupRestorePhone.test.ts`: the phone's engine
   over made-up files (`backupPhoneFakes.ts`): the kept folder updated, turned on again and refused;
   several backups restored, a folder looked at before the password, a phone that is full.
