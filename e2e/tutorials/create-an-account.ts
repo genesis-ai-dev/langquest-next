@@ -74,11 +74,18 @@ export const createAnAccount: Tutorial = {
       until: (page) => page.getByText('Join your team', { exact: true }).locator('visible=true').first().waitFor({ timeout: 60_000 }),
       stay: 0.8
     },
+    // The ways on: with their invite, or a new organization. Each card is lit as it is named: one light round both
+    // would take in Find your organization, the card between them.
     {
       screen: 'intent_chooser',
-      // The ways on: with their invite, or a new organization.
-      part: (page) => [button(page, /^Scan their code/), button(page, /^Start a new one/)],
-      say: "You're in. Now join your team with their invite, or start a new organization.",
+      part: (page) => button(page, /^Scan their code/),
+      say: "You're in. Now join your team with their invite.",
+      stay: 0
+    },
+    {
+      screen: 'intent_chooser',
+      part: (page) => button(page, /^Start a new one/),
+      say: 'Or start a new organization.',
       stay: 2
     }
   ]

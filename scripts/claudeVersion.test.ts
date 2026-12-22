@@ -14,6 +14,14 @@ describe('the Claude Code the agents run', () => {
     expect(pins.filter((p) => !p.endsWith(` ${CLAUDE_VERSION}`))).toEqual([]);
   });
 
+  it('is that one in every script that starts Claude itself', () => {
+    const scripts = new URL('./', import.meta.url);
+    const pins = readdirSync(scripts).filter((f) => f.endsWith('.mjs'))
+      .flatMap((f) => [...readFileSync(new URL(f, scripts), 'utf8').matchAll(/@anthropic-ai\/claude-code@([\w.-]+)/g)].map((m) => `${f} ${m[1]}`));
+    expect(pins).toContain(`claude-plan.mjs ${CLAUDE_VERSION}`);
+    expect(pins.filter((p) => !p.endsWith(` ${CLAUDE_VERSION}`))).toEqual([]);
+  });
+
   it('is that one, not the action\'s own, in each step that runs claude-code-action, which names its model', () => {
     let seen = 0;
     for (const { f, text } of workflows) {
