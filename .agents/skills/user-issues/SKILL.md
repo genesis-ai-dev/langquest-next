@@ -738,6 +738,25 @@ what it needed without it. Write no steps when the problem shows on no
 screen (a failed sync, a server job), or only with a person's own data:
 the card then shows the diagram of the issue.
 
+**Words under the two pictures.** When the card shows two pictures, write
+`card.beforeSays` and `card.afterSays`: one sentence each that says whose
+screen it is and when (Caleb Koster, 2026-12-21, on LAN-295: "This is
+what users see in the videos now... this is what they should see since
+the UI was changed on ___"). For example "What translators see in the
+video now." and "What the app shows since Dec 18." Write both or neither;
+`card-words.mjs` refuses one alone.
+
+**A video that shows an old screen.** When a tutorial video shows a screen
+that the app changed, the picture before is a still of the video people
+watch now. Write `.user-issues/film-still.json`:
+`{ "language": "en", "tutorial": "record-a-passage", "seconds": 16 }`,
+with the second where the old screen shows (watch the film at
+https://next.langquest.org/v/<language>/<tutorial>.mp4, or read its
+script). Write `.user-issues/picture.spec.ts` too, with the steps to the
+same screen in the app: the job then takes that picture on main as the
+picture after. A display fix keeps its own two pictures, so the job does
+not take a still for it.
+
 Be honest in the verdict. `fix` on a change you are not sure of puts a
 wrong change into every person's app with nobody reading it; `review` costs
 a developer some minutes.
@@ -857,14 +876,40 @@ card on the ops dashboard and, on an issue the watch filed, its summary and
 title. Write it for a reader who knows nothing of the problem, in
 the order of a report:
 
-After you end, a second Claude reads only the first sentence of
-`problem`, `known` and `solution`, as a person who opens the dashboard
-fresh, and asks what those words leave open: on which screen, which list,
-a person or a nightly test, which app, what the person sees
-(docs/card-words.md "A fresh reader reads the face"). Your session gets
-its questions and writes those sentences again. Write them so it has none:
-name the screen or page as the app shows it, the list or control, who did
-it and what that person sees.
+After you end, a second Claude reads only the title and the first
+sentence of `problem`, `known` and `solution`, as a person who opens the
+dashboard fresh. It says the card back in its own words and asks what the
+words leave open: on which screen, which list, a person or a nightly test,
+which app, what the person sees, how much, how the change made the problem
+(docs/card-words.md "A fresh reader reads the face"). A short writer then
+writes those lines again from your card's facts. Write them so it has
+nothing to ask: name the screen or page as the app shows it, the list or
+control, who did it and what that person sees.
+
+**The face is one chain** (docs/card-words.md "A new reader follows the
+chain"; Caleb Koster, 2026-12-21, on LAN-295, whose card a developer could
+read in four ways). A reader who has seen none of your work must be able to
+say the card back from the title and the three first sentences:
+
+1. `title` and `problem`: who sees what, and how much, of how many ("3 of
+   the 50 videos", "only in Spanish"). Never "the filming fails" when only
+   a part fails.
+2. `known`: what changed and what that change did, in one sentence joined
+   by "so", "because" or "which". Say in a few words what an unknown part
+   does the first time you name it ("Each night a test films the videos by
+   finding each step's words, so the passage page's new words stop it.").
+3. `solution`: what changes for the same people that the first sentence of
+   `problem` names.
+4. One problem on the face. When the issue held an earlier problem that a
+   merged fix ended, `problem` and `known` are about the problem now; name
+   the earlier one in `also` ("An earlier problem of this issue, a false
+   warning about the upload job, ended with pull request 1152.").
+5. Literal words, no figures of speech ("no longer shows the words", not
+   "dropped the words"). Results in the past tense, with the date.
+
+`card-words.mjs` refuses a proven cause whose first sentence has no "so",
+"because" or "which", a `solution` whose role is not in the first sentence
+of `problem`, and the figures of speech it knows.
 
 - `title` (at most 80 characters and 12 words): what a person sees go
   wrong, with the screen's name ("Swahili Bibles are missing from More

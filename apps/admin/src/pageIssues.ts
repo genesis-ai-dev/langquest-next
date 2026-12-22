@@ -61,6 +61,8 @@ ul.lsn li p { margin: 0; font-size: 14px; } ul.lsn li small { grid-column: 1; } 
 .shotbox.none { width: 96px; border-style: dashed; background: transparent; padding: 30px 8px 8px; text-align: center; cursor: default; }
 .shotbox.none .cap { background: var(--soft); color: var(--muted); }
 .shotbox.none small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.shotsays { margin: 0; display: grid; gap: 4px; justify-items: start; max-width: 150px; }
+.shotsays figcaption { font-size: 12px; line-height: 1.35; }
 .shotbox.none.big { width: auto; height: 240px; padding: 16px; }
 .ishort > .ipic .idiagram { grid-auto-flow: row; gap: 22px; width: 260px; }
 .ishort > .ipic .idiagram li:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -21px; transform: translateX(-50%); }
@@ -675,21 +677,29 @@ function diagramHtml(steps) {
  */
 function fixPictures(fix, issue, shown, steps, own) {
   const sent = (own || []).concat((fix && fix.pictures) || []).map((p) => p.screenshot ? { feed: p.id, what: 'screenshot' } : p.picture ? { feed: p.id, what: 'picture' } : null).filter(Boolean);
+  // What each picture shows, in Claude's words on its card (card.beforeSays, card.afterSays; Caleb Koster, 2026-12-21, on
+  // LAN-295: "This is what users see in the videos now... this is what they should see since the UI was changed on
+  // ___"). A pair with its words needs no pull request: a video's old screen beside the app's screen now is one.
+  const says = fix && fix.card && fix.card.beforeSays && fix.card.afterSays ? { before: fix.card.beforeSays, after: fix.card.afterSays } : null;
+  const pair = fix && fix.beforeAfter && (shown || says);
   // A pair from the picture job wins; else what a person sent, which shows the problem as they saw it; else the job's one picture.
-  const before = shown && fix && fix.beforeAfter ? { fix: issue, what: 'before' } : sent[0] || (shown && fix && fix.before ? { fix: issue, what: 'before' } : null);
-  const after = shown && fix && fix.beforeAfter ? { fix: issue, what: 'after' } : null;
+  const before = pair ? { fix: issue, what: 'before' } : sent[0] || (shown && fix && fix.before ? { fix: issue, what: 'before' } : null);
+  const after = pair ? { fix: issue, what: 'after' } : null;
   if (!before && !after) return diagramHtml(steps);
   const key = 'shots:' + (issue || '') + ':' + (before && before.feed ? before.feed : 'fix');
   const img = (x) => x.fix ? '<img alt="" loading="lazy" data-fixpic="' + esc(x.fix) + '" data-what="' + x.what + '">' : '<img alt="" loading="lazy" data-feedpic="' + esc(x.feed) + '" data-what="' + x.what + '">';
   const box = (x, word, none) => x
     ? '<button type="button" class="shotbox" data-shots="' + esc(key) + '" aria-label="' + esc(word + ': show the pictures full size') + '">' + img(x) + '<span class="cap">' + word + '</span></button>'
     : '<div class="shotbox none"><span class="cap">' + word + '</span><small>' + esc(none) + '</small></div>';
-  const said = { before: before ? (before.fix ? 'what was wrong, in the test world' : 'what the person sent with the problem') : '', after: 'with the fix' + (fix && fix.pr ? ', pull request ' + fix.pr : '') };
+  const said = pair && says ? says
+    : { before: before ? (before.fix ? 'what was wrong, in the test world' : 'what the person sent with the problem') : '', after: 'with the fix' + (fix && fix.pr ? ', pull request ' + fix.pr : '') };
+  // The words of each picture stand under it on the card face, not only in the full-size view.
+  const under = (x, words) => pair && says ? '<figure class="shotsays">' + x + '<figcaption>' + esc(words) + '</figcaption></figure>' : x;
   // A report with no issue (an idea, noise, one the watch did not file yet): only what the person sent.
   if (!issue) return '<div class="shots" data-shotset="' + esc(key) + '" data-before="' + esc(said.before) + '">' + box(before, 'Sent', '') + '</div>';
   return '<div class="shots" data-shotset="' + esc(key) + '" data-before="' + esc(said.before) + '" data-after="' + esc(said.after) + '">' +
-    box(before, 'Before', 'No picture of the problem.') + '<span class="arrow" aria-hidden="true">→</span>' +
-    box(after, 'After', shown && fix && fix.pr ? 'The fix changes no screen.' : 'The fix adds this picture.') + '</div>';
+    under(box(before, 'Before', 'No picture of the problem.'), said.before) + '<span class="arrow" aria-hidden="true">→</span>' +
+    under(box(after, 'After', shown && fix && fix.pr ? 'The fix changes no screen.' : 'The fix adds this picture.'), said.after) + '</div>';
 }
 /** Both pictures of a card at full size, side by side, in a dialog: the ones its small boxes show. */
 function showShots(key) {
@@ -770,7 +780,7 @@ function issueFace(r, way, record, shown, notes, steps, canMerge) {
     why,
     fix,
     // A merged step of a pull request that GitHub says is open is not a merge (pageFace.ts issueSoFar).
-    soFar: issueSoFar({ firstAt: r.firstAt, people: r.people, steps, notes, openPrs: openPrNumbers() }),
+    soFar: issueSoFar({ issue: r.issue, firstAt: r.firstAt, people: r.people, steps, notes, openPrs: openPrNumbers() }),
     todo: esc(todo),
     track: t ? trackHtml(r.issue, t) : '',
     dot: t ? trackDot(t) : ''

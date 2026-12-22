@@ -532,6 +532,18 @@ describe('the cards', () => {
     expect(shown).toContain('<img alt="" loading="lazy" data-fixpic="LAN-9" data-what="after"><span class="cap">After</span>');
     expect(shown).toContain('data-after="with the fix, pull request 7"');
     expect(draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ pr: 5, beforeAfter: true }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('data-fixpic');
+    // A video that shows an old screen (LAN-295, 2026-12-21): the still of the film beside the screen on main, each with
+    // Claude's sentence under it, also with no pull request.
+    const card = { title: null, context: null, problem: 'The video shows the old page.', known: null, solution: 'Film the video again.',
+      beforeSays: 'What translators see in the video now.', afterSays: 'What the app shows since Dec 18.' };
+    const film = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ pr: null, decision: 'none', beforeAfter: true, card }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
+    expect(film).toContain('data-fixpic="LAN-9" data-what="before"');
+    expect(film).toContain('data-fixpic="LAN-9" data-what="after"');
+    expect(film).toContain('<figcaption>What translators see in the video now.</figcaption>');
+    expect(film).toContain('<figcaption>What the app shows since Dec 18.</figcaption>');
+    expect(film).toContain('data-after="What the app shows since Dec 18."');
+    // One sentence alone is not a pair of words: the pictures keep the page's own words.
+    expect(draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ beforeAfter: true, card: { ...card, afterSays: null } }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('figcaption>What translators');
     // A change that merges by itself has no Merge button; every one that waits on a developer has one (2026-12-15, LAN-295),
     // with its pictures or without them.
     expect(shown).not.toContain('data-issuemerge');

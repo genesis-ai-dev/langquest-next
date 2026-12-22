@@ -45,7 +45,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { annotation, recordOf, sumRecords } from './claude-usage.mjs';
 import { repoRules } from './repo-rules.mjs';
-import { askedOf, cardOf, faceOf, mendedFix, READER_LIMITS, readerArgs, readSaid, writerArgs, writtenOf } from './card-reader.mjs';
+import { askedOf, cardOf, faceOf, mendedFix, READER_LIMITS, readerArgs, readSaid, saidBackOf, writerArgs, writtenOf } from './card-reader.mjs';
 import { fileProblems } from './card-words.mjs';
 import { leaks } from './user-issues-evidence.mjs';
 
@@ -595,18 +595,21 @@ async function cardReader(file) {
     if (used.tokens != null) usage.push(used);
     const result = r.messages.filter((m) => m?.type === 'result').pop();
     asked = typeof result?.result === 'string' && !result.is_error ? askedOf(result.result, face) : null;
-    log(readSaid(round, asked));
-    if (!asked || !asked.length) break;
+    // The reader's card in its own words: the writer compares them with the facts (docs/card-words.md "A new reader
+    // follows the chain"). With no question, only the first read's words go to the writer, so a clear card costs one try.
+    const said = asked ? saidBackOf(result.result) : '';
+    log(readSaid(round, asked) + (said ? ', and said the card back' : ''));
+    if (!asked || (!asked.length && (!said || round > 1))) break;
     if (round > READER_LIMITS.rounds) break;
     const fix = fixHere(file);
     if (!fix) { log('the card reader: fix.json is not a plain file of the repository; the card stays as it was'); break; }
-    const w = await session({ user: WEB_USER, cwd: join(AGENT_ROOT, 'web'), args: writerArgs(cardOf(fix), face, asked), env: webEnv(), token, minutes: READER_LIMITS.mendMinutes });
+    const w = await session({ user: WEB_USER, cwd: join(AGENT_ROOT, 'web'), args: writerArgs(cardOf(fix), face, asked, said), env: webEnv(), token, minutes: READER_LIMITS.mendMinutes });
     const wrote = recordOf({ agent: `${agent}: card reader`, task, messages: w.messages });
     if (wrote.tokens != null) usage.push(wrote);
     const end = w.messages.filter((x) => x?.type === 'result').pop();
     const written = typeof end?.result === 'string' && !end.is_error ? writtenOf(end.result, face) : null;
     const lines = written ? Object.keys(written).length : 0;
-    if (!lines) { log(`the writer, try ${round}: ${written ? 'no line it could answer from the card' : 'no answer it could read'}`); break; }
+    if (!lines) { log(`the writer, try ${round}: ${written ? 'no line to write again' : 'no answer it could read'}`); break; }
     const next = mendedFix(fix, written);
     // The written words keep the card's rules, or the card stays as it was.
     if (fileProblems(next).length > fileProblems(fix).length) { log(`the writer, try ${round}: its ${lines} lines break the card's word rules; the card stays as it was`); break; }
