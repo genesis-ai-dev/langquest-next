@@ -15,6 +15,8 @@
 #   - with the agent team's token: one real Claude session as the user runs a
 #     test, opens a listed page, asks the web researcher, finds no Claude token
 #     in its shell, and writes a file the job reads;
+#   - with the same token: the fresh reader and the short writer read a reply of
+#     Claude to an admin and write it again, as the fix job does;
 #   - started by hand with `phones` (it takes about 70 minutes): the phone
 #     helper (scripts/agent-phones.mjs) refuses a change outside the app's code,
 #     then runs the user's small change in phone-tests.yml of this branch on an
@@ -32,6 +34,8 @@ on:
     paths:
       - .github/workflows/agent-sandbox.yml
       - scripts/agent-sandbox.mjs
+      - scripts/card-reader.mjs
+      - scripts/fixtures/chat-reader/**
       - scripts/agent-web.mjs
       - scripts/agent-phones.mjs
       - scripts/agent-phone.mjs
@@ -130,6 +134,25 @@ jobs:
           never sudo -u webreader curl -sS -m 8 http://127.0.0.1:47616
           must sudo -u webreader curl -sS -m 20 -f -o /dev/null https://example.com
           exit "$fail"
+      # The fresh reader and the short writer (scripts/card-reader.mjs) on the chat of LAN-539 that Caleb Koster could not
+      # follow (2026-12-22). A nightly test's words, nothing a person sent, so the log may show what they wrote.
+      - name: The readers of a card and of a reply, as in the fix job
+        if: env.HAS_TEAM_TOKEN == 'true'
+        timeout-minutes: 20
+        env:
+          AGENT_CLAUDE_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+        run: |
+          d=/srv/agent/repo/.user-issues
+          sudo mkdir -p "$d"
+          sudo cp scripts/fixtures/chat-reader/fix.json scripts/fixtures/chat-reader/issue.json "$d/"
+          sudo chown -R fixer "$d"
+          sudo --preserve-env=AGENT_CLAUDE_TOKEN,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" card-reader "$d/fix.json"
+          sudo cat "$d/fix.json" | node -e '
+            const now = JSON.parse(require("fs").readFileSync(0, "utf8")), old = JSON.parse(require("fs").readFileSync("scripts/fixtures/chat-reader/fix.json", "utf8"));
+            console.log(now.answer + "\n\n[Make this change] " + now.offer);
+            const same = ["answer", "offer"].filter((k) => now[k] === old[k]);
+            if (same.length) { console.log("::error::nobody wrote again: " + same.join(", ")); process.exit(1); }'
+          sudo rm -f "$d/fix.json" "$d/issue.json"
       - name: The unit tests and a UI test, as the user
         env:
           AGENT_STACK_STATUS: /srv/agent/stack.json

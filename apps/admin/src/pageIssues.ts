@@ -915,7 +915,7 @@ function issueTalk(r, notes, at) {
     const steps = n.local ? [] : stepsBetween(ud && ud.steps ? ud.steps[r.issue] : [], r.issue, n.at, n.answeredAt);
     return '<p class="said you">' + esc(n.text) + '</p><small class="you">' + esc(by) + ' · ' + when(n.at) + '</small>' + (steps.length ? tlineHtml(steps) : '') +
       '<div class="said claude">' + saidHtml(said) + '</div><small>Claude' + (n.answeredAt ? ' · ' + when(n.answeredAt) : '') + where + '</small>' +
-      (offerShown(list, i) ? offerHtml(r.issue, n.offer) : '');
+      (offerShown(list, i) && !draftGone(r.issue) ? offerHtml(r.issue, n.offer) : '');
   }).join('');
   const id = esc(r.issue), busy = list.some((n) => n.local && n.state === 'sending');
   // The box is on every card, also when Linear closed the issue: an instruction opens it again in Linear
@@ -931,6 +931,15 @@ function issueTalk(r, notes, at) {
 function offerShown(list, i) {
   const n = list[i];
   return !!(n && n.state === 'answered' && n.offer && i === list.length - 1);
+}
+/**
+ * Whether the issue's draft fix closed without a merge: a change offered to that draft is then out of date (LAN-539,
+ * 2026-12-22). False until the page has read the pull requests (every open one, and those merged in the last days).
+ */
+function draftGone(issue) {
+  const prs = fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : null, ud = userIssuesData();
+  const n = ud && ud.fixes && ud.fixes[issue] && ud.fixes[issue].decision === 'waits' ? Number(ud.fixes[issue].pr) : 0;
+  return !!(prs && n && !prs.some((p) => Number(p.number) === n));
 }
 function offerHtml(issue, offer) {
   return '<div class="ioffer"><p>' + esc(offer) + '</p><button type="button" class="primary" data-uioffer="' + esc(issue) + '">Make this change</button></div>';

@@ -429,6 +429,17 @@ describe('the cards', () => {
     const later = draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, notes: { 'LAN-9': [note({ offer }), note({ text: 'Thanks.', state: 'waiting', answeredAt: null, result: null, answer: null, at: '2026-12-14T17:20:00Z' })] } });
     expect(later).not.toContain('Make this change');
   });
+
+  it('takes the offer away once the draft fix it was about closed without a merge (LAN-539, 2026-12-22)', () => {
+    const note = { at: '2026-12-22T18:27:00Z', text: 'See if you can reproduce this.', state: 'answered', answeredAt: '2026-12-22T20:18:00Z', result: 'answered', answer: 'No. The cause is still unknown.', pr: null, runUrl: null, offer: 'Close the draft fix. Nothing changes for translators.' };
+    const data = { issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, notes: { 'LAN-9': [note] }, fixes: { 'LAN-9': { decision: 'waits', reason: 'review', pr: 7, at: '2026-12-19T07:43:00Z' } } };
+    const page = (prs: Row[] | null) => { draw.data(data); draw.fixes(prs ? { state: 'ok', data: { prs } } : null); return draw.userIssuesHtml(data); };
+    expect(page([pr(7, 'open', ['LAN-9'])])).toContain('Make this change');
+    expect(page([pr(8, 'open', ['LAN-9'])])).not.toContain('Make this change');
+    // Before the page read the pull requests, the offer stays.
+    expect(page(null)).toContain('Make this change');
+    draw.data(null);
+  });
   it('says Claude starts now when the Worker started the watch at once, and the watch time when it did not', () => {
     const at = new Date().toISOString();
     const notes = { 'LAN-9': [{ at, text: 'Close it.', state: 'waiting', answeredAt: null, result: null, answer: null, pr: null, runUrl: null }] };
