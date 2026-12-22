@@ -60,7 +60,8 @@ export interface Suggestion {
   reason: string | null;
   /**
    * Claude accepted it itself, as a clear fix (decisions.md 186, amended 2026-11-16): a change to a video's script,
-   * screens or voice with one right answer that Claude checked. `decidedAt` is when; no person decided it.
+   * screens or voice, or (2026-12-22) to the app's words of one language other than English, with one right answer
+   * that Claude checked. `decidedAt` is when; no person decided it.
    */
   clear?: boolean;
   issue: string | null;
@@ -77,6 +78,13 @@ export interface Suggestion {
   pictures?: Picture[];
   /** The same places after its fix was merged and the video filmed again. */
   after?: Picture[];
+  /**
+   * The fault is no longer there (migration 20261222200000_tutorial_answers.sql): the nightly look saw it gone in a
+   * newer film or in a change merged since, and why. The problem ended, and its issue closes as done.
+   */
+  gone?: { at: string; why: string } | null;
+  /** Why it waits on a person, as the last nightly look says: what only a person can choose. Null once answered. */
+  waits?: { at: string; why: string } | null;
   /** Where the fix in the app is, once an admin said "Fix it" (`ops.tutorial_app_json`); null before. */
   app?: AppFix | null;
   inputs: FeedbackInput[];
@@ -153,7 +161,7 @@ interface Fix {
 }
 /**
  * The changes Claude makes once a person accepts them, and an admin's instruction (accepted as written); a code
- * change goes to Linear, and a new video is made by a person.
+ * change becomes an issue, unless Claude accepted it itself (`clearKind`), and a new video is made by a person.
  */
 export const FIXABLE_KINDS: readonly StoredSuggestionKind[] = ['script', 'screen', 'voice', 'instruction'];
 
@@ -201,8 +209,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{40}$/;
 const KEY = /^[A-Za-z0-9_-]{1,40}$/;
 const LANGUAGE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/;
-/** The suggestions Claude may accept itself as clear, and make: a change to a video, never the app or a new video. */
-const CLEAR_KINDS: readonly SuggestionKind[] = ['script', 'screen', 'voice'];
+/**
+ * Whether Claude may accept a suggestion itself as clear, and make it: a change to a video, or the app's words of ONE
+ * language other than English (kind `code` with that `language`); never the rest of the app, or a new video
+ * (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md). As `ops.tutorial_clear_kind`.
+ */
+export function clearKind(kind: string, language: string | null | undefined): boolean {
+  return ['script', 'screen', 'voice'].includes(kind) || (kind === 'code' && !!language && language !== 'en');
+}
 const RUN = new RegExp(`^https://github\\.com/${REPOSITORY.replace('/', '\\/')}/actions/runs/[0-9]{1,20}(/attempts/[0-9]{1,5})?$`);
 /**
  * The phone's disguise (decisions.md 171, DISGUISE in scripts/watch-model.mjs, which the nightly look's script
@@ -215,7 +229,7 @@ const noDisguise = (s: string, where: string): string => {
   return s;
 };
 /** More than a night could bring; a look past them is refused whole. */
-const REVIEW_MAX = { code: 200, comments: 2000, looked: 4000, suggestions: 200, attach: 200, inputs: 100, pictures: 400, accept: 200 } as const;
+const REVIEW_MAX = { code: 200, comments: 2000, looked: 4000, suggestions: 200, attach: 200, inputs: 100, pictures: 400, accept: 200, gone: 200, waits: 200 } as const;
 
 /** A code change Claude found, under a key its suggestions can name. */
 interface CodeInput { key: string; sha: string; tutorial: string; pr: number | null; title: string; english: string; at: string }
@@ -228,7 +242,7 @@ export interface Review {
   comments: { id: string; english: string; reply: string; replyEnglish: string }[];
   looked: { input: string; outcome: string | null }[];
   /**
-   * `clear`: Claude accepts it itself (only a change to a video's script, screens or voice); `language`: the film
+   * `clear`: Claude accepts it itself (only what `clearKind` allows, about one video); `language`: the film
    * it is about, when that is not English (a film that fails or is held in one language); `same`: the open
    * suggestion of the same video this one repeats (the same problem in another language, or seen again), which
    * makes them one problem, with one card and one Linear issue.
@@ -243,10 +257,18 @@ export interface Review {
   pictures: { suggestion: string; when: 'now' | 'after'; pictures: Picture[]; title?: string; detail?: string }[];
   /**
    * Waiting suggestions the look now finds clear, and accepts itself (decisions.md 186, amended 2026-12-14): the
-   * database takes only one that changes one video's script, screens or voice, that no admin edited, and that no
-   * comment asked for (`ops_tutorial_reviewed`).
+   * database takes only one about one video that `clearKind` allows, that no admin edited, and that no comment asked
+   * for (`ops_tutorial_reviewed`). `language`: for a `code` suggestion that names none, whose words it changes.
    */
-  accept: { suggestion: string }[];
+  accept: { suggestion: string; language: string | null }[];
+  /**
+   * Suggestions whose fault is no longer there, and how the look saw it: the newest film shows it right, or the
+   * change `sha` merged into main since mended it. The workflow checks each (`goneRefusal` in
+   * scripts/tutorial-review.mjs) and leaves out one that nothing newer than the suggestion shows.
+   */
+  gone: { suggestion: string; why: string; sha: string | null }[];
+  /** Why each other waiting suggestion needs a person: what only a person can choose, in plain words for its card. */
+  waits: { suggestion: string; why: string }[];
 }
 
 export class ReviewError extends Error {
@@ -355,8 +377,10 @@ export function parseReview(input: unknown): Review {
     }
     const clear = s['clear'] ?? false;
     if (typeof clear !== 'boolean') throw new ReviewError(`${where}.clear: true or false`);
-    if (clear && !(CLEAR_KINDS.includes(kind as SuggestionKind) && tutorial !== null)) throw new ReviewError(`${where}.clear: only a change to one video's ${CLEAR_KINDS.join(', ')}`);
     const language = s['language'] ?? null;
+    if (clear && !(tutorial !== null && clearKind(kind, typeof language === 'string' ? language : null))) {
+      throw new ReviewError(`${where}.clear: only a change to one video's script, screen or voice, or a code suggestion about the app's words in one language other than English`);
+    }
     if (language !== null && (typeof language !== 'string' || !LANGUAGE.test(language) || tutorial === null)) throw new ReviewError(`${where}.language: an app language's code for the video's film, or null`);
     const pictures = parsePictures(s, where);
     if (pictures.length && tutorial === null) throw new ReviewError(`${where}.pictures: only for a suggestion about a video`);
@@ -390,9 +414,21 @@ export function parseReview(input: unknown): Review {
   const accept = (input['accept'] === undefined ? [] : list(input, 'accept', REVIEW_MAX.accept)).map((a, n) => {
     const where = `accept[${n}]`;
     if (!isObj(a) || typeof a['suggestion'] !== 'string' || !UUID.test(a['suggestion'])) throw new ReviewError(`${where}.suggestion: a waiting suggestion's id`);
-    return { suggestion: a['suggestion'] };
+    const language = a['language'] ?? null;
+    if (language !== null && (typeof language !== 'string' || !LANGUAGE.test(language))) throw new ReviewError(`${where}.language: an app language's code, or leave it out`);
+    return { suggestion: a['suggestion'], language: language as string | null };
   });
-  return { sha: input['sha'], runUrl: input['runUrl'], code, comments, looked, suggestions, attach, pictures, accept };
+  const answered = (field: 'gone' | 'waits', max: number) => list(input, field, REVIEW_MAX[field]).map((a, n) => {
+    const where = `${field}[${n}]`;
+    if (!isObj(a) || typeof a['suggestion'] !== 'string' || !UUID.test(a['suggestion'])) throw new ReviewError(`${where}.suggestion: a waiting suggestion's id`);
+    return { suggestion: a['suggestion'], why: noDisguise(text(a, 'why', where, max), `${where}.why`), sha: a['sha'] ?? null };
+  });
+  const gone = answered('gone', 900).map((g, n) => {
+    if (g.sha !== null && (typeof g.sha !== 'string' || !SHA.test(g.sha))) throw new ReviewError(`gone[${n}].sha: a commit on main, or leave it out`);
+    return { ...g, sha: g.sha as string | null };
+  });
+  const waits = answered('waits', 300).map(({ suggestion, why }) => ({ suggestion, why }));
+  return { sha: input['sha'], runUrl: input['runUrl'], code, comments, looked, suggestions, attach, pictures, accept, gone, waits };
 }
 
 // ---- where each fix is, as the fix jobs say it (POST /api/tutorial-review/fixes) -------------------

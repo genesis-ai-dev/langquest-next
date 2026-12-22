@@ -129,6 +129,32 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
     expect(held(1, 96).admin[0]).toMatchObject({ kind: 'fixFailed' });
   });
 
+  it('says why Claude asks, and asks nothing about a problem whose change is on its way', () => {
+    const why = suggestion({ waits: { at: at(1), why: 'Show the menu, or skip it?' } });
+    expect(videoBoard(input({ feedback: feedback({ suggestions: [why] }) }), NOW).admin[0]!.next).toMatch(/^Why Claude asks you: Show the menu, or skip it\? Accept, and Claude changes the video/);
+
+    // The problem in English is accepted; its Spanish repeat waits for the same change, until that change fails.
+    const asked = (lead: Record<string, unknown>, repeat: Record<string, unknown> = {}) => videoBoard(input({ feedback: feedback({ suggestions: [
+      suggestion({ decision: 'accepted', decidedAt: at(5), clear: true, ...lead }), suggestion({ id: 's2', problem: 's1', language: 'es', ...repeat })
+    ] }) }), NOW).admin.filter((a) => a.kind === 'approve').map((a) => a.sid);
+    const fix = (state: string, hours: number) => ({ fix: { state, pr: 460, at: at(hours), run: null, note: null } });
+    expect(asked({})).toEqual([]);
+    expect(asked(fix('open', 1))).toEqual([]);
+    expect(asked(fix('merged', 10))).toEqual([]);
+    expect(asked(fix('merged', 24 * 4))).toEqual(['s2']);
+    // A failed change asks once for the problem, on the first one's card.
+    const failed = videoBoard(input({ feedback: feedback({ suggestions: [suggestion({ decision: 'accepted', decidedAt: at(5), ...fix('failed', 1) }), suggestion({ id: 's2', problem: 's1', language: 'es' })] }) }), NOW);
+    expect(failed.admin.filter((a) => a.kind !== 'paused').map((a) => a.kind)).toEqual(['fixFailed']);
+    // The app's words of another language are a change of their own.
+    expect(asked({ kind: 'code', language: 'fr' }, { kind: 'code' })).toEqual(['s2']);
+  });
+
+  it('shows clear words of the app as Claude\'s change, not as an issue', () => {
+    const b = videoBoard(input({ feedback: feedback({ suggestions: [suggestion({ kind: 'code', clear: true, language: 'fr', decision: 'accepted', decidedAt: at(1) })] }) }), NOW);
+    expect(b.worker).toContainEqual(expect.objectContaining({ kind: 'toFix' }));
+    expect(b.admin.filter((a) => a.kind !== 'paused')).toEqual([]);
+  });
+
   it('asks no one about a clear fix, and keeps a record of each change Claude made', () => {
     const clear = suggestion({ kind: 'screen', clear: true, madeAt: at(5), decision: 'accepted', decidedAt: at(5) });
     const b = videoBoard(input({ feedback: feedback({ suggestions: [clear] }) }), NOW);
