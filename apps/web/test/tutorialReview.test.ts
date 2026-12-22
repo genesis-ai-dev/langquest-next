@@ -86,6 +86,22 @@ describe('githubOidc', () => {
     await verify(await token({ exp: now / 1000 + 300 }), REVIEW_RULE);
     expect(keys.count()).toBe(3);
   });
+
+  it('lets in a good token that comes while the keys are read, or just after a read that failed (LAN-517)', async () => {
+    let answer = () => {};
+    const slow = new Promise<void>((r) => { answer = r; });
+    const verify = githubOidc(async () => { await slow; return Response.json({ keys: [jwk] }); }, () => NOW);
+    const t = await token();
+    const both = Promise.all([verify(t, REVIEW_RULE), verify(t, REVIEW_RULE)]);
+    setTimeout(answer, 5);
+    expect((await both).map((r) => r?.runId)).toEqual(['123456', '123456']);
+
+    let down = true;
+    const after = githubOidc(async () => (down ? new Response('', { status: 503 }) : Response.json({ keys: [jwk] })), () => NOW);
+    await expect(after(t, REVIEW_RULE)).rejects.toThrow('github jwks 503');
+    down = false;
+    expect((await after(t, REVIEW_RULE))?.runId).toBe('123456');
+  });
 });
 
 const review = (over: Record<string, unknown> = {}) => ({

@@ -48,3 +48,11 @@ once take about 8 days. So:
 Reverse if: FCBH objects to our timings (then the route stops answering ours),
 the batch starves the repository's other checks of runners (then fewer
 aligners at once), or a host with a GPU becomes cheaper than free runners.
+
+Amended (2026-12-22, Caleb Koster): a job that ends with an error is accepted.
+Timings are nice to have, and most such errors are Bible Brain's (a chapter it
+lacks, audio that does not match its text), so nobody can act on them. The ops
+dashboard's line `timings-jobs-failed`, and so the issue it files, comes only
+when 10 or more jobs fail in 24 hours: that is a fault of the run, as on
+2026-12-19 (606 in half an hour). Before, one failed job kept LAN-517 open for
+good. The Verse timings page still lists each one.
