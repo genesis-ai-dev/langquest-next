@@ -197,6 +197,12 @@ together:
 `npm run db:check` shows whether the hosted migrations match `main`;
 `npm run db:apply` still applies them by hand.
 
+A new migration that deletes or cuts data (a delete, a truncate, a dropped
+table, schema or column, a changed column type, a drop with cascade) fails
+the unit tests until a developer reads it and signs it in the file
+(`CONTRIBUTING.md`, Database changes): the merge applies it to live data
+at once, and no test runs it on live data first.
+
 ### Auth settings in production
 
 The integration does not push auth settings, so production's live in the
