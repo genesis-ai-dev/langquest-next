@@ -756,7 +756,9 @@ starts, in this order:
 
 1. The issue and what came with it (`fix-context`), as before.
 2. The local stack starts in the background, as the runner, from main.
-3. Claude Code (pinned, as the research team's), the user `fixer` and its own
+3. Claude Code (the one version every agent runs, which says which model
+   "opus" and "sonnet" are: `CLAUDE_VERSION` in `scripts/agent-sandbox.mjs`,
+   held by `scripts/claudeVersion.test.ts`), the user `fixer` and its own
    copy of the repository at `/srv/agent/repo` with its own packages and
    Playwright's browser. The runner's home and temp folder are closed to it.
    The copies of `prod-read.mjs`, `card-words.mjs` and `agent-web.mjs` (as
