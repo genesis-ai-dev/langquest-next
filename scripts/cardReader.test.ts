@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { esc } from '../apps/admin/src/pageBase';
 import { ISSUE_LOGIC } from '../apps/admin/src/pageIssues';
-import { askedOf, cardOf, faceOf, firstSaid, mendedFix, READER_LIMITS, READER_SYSTEM, readerArgs, readerPrompt, nightlyTitle, readSaid, saidBackOf, sentencesOf, withFirstSaid, WRITER_SYSTEM, writerArgs, writerPrompt, writtenOf } from './card-reader.mjs';
+import { askedOf, cardOf, CHAT_READER_SYSTEM, CHAT_WRITER_SYSTEM, chatLines, chatOf, chatReaderArgs, chatReaderPrompt, chatWriterArgs, chatWriterPrompt, faceOf, firstSaid, mendedFix, READER_LIMITS, READER_SYSTEM, readerArgs, readerPrompt, nightlyTitle, readSaid, saidBackOf, sentencesOf, withFirstSaid, WRITER_SYSTEM, writerArgs, writerPrompt, writtenChatOf, writtenOf } from './card-reader.mjs';
 
 /**
  * The fresh reader of an issue card (docs/decisions/2026-12-18-a-fresh-reader-checks-each-issue-card.md). Caleb
@@ -163,6 +163,61 @@ describe('the reader', () => {
       .toBe('the card reader, read 1: 3 questions (see 2, fix 1)');
     expect(readSaid(2, [])).toBe('the card reader, read 2: 0 questions');
     expect(readSaid(1, null)).toBe('the card reader, read 1: no answer it could read');
+  });
+});
+
+// The chat of LAN-539 that Caleb could not follow (2026-12-22): "I have no idea what it's talking about."
+const lan539 = {
+  fix: {
+    verdict: 'unconfirmed', noFix: 'The cause is not proven.', summary: 'On Dec 18 the nightly Android test tapped the close button, and the recording screen stayed open. Pull request 1342 makes the test wait for the second microphone question.',
+    answer: 'No. The failure did not happen again in 11 Android runs today, and the draft fix\'s reason is wrong.\n\nAndroid asked again at once in all 11 runs, and close went back each time.',
+    offer: 'Put back main\'s steps in the microphone test, so that the test keeps no wait that was made for the wrong reason.'
+  },
+  issue: { title: 'Nightly: REC-020 Microphone permission refused [Android emulator]', instructions: [{ at: 'x', text: 'See if you can reproduce this issue' }] }
+};
+
+describe('the reader of a reply in Talk with Claude (LAN-539, 2026-12-22)', () => {
+  const chat = chatOf(lan539.fix, lan539.issue)!;
+  it('reads only what the dashboard shows: the title, the admin\'s words, the reply and the button', () => {
+    const p = chatReaderPrompt(chat);
+    for (const w of ['Microphone permission refused', 'See if you can reproduce', 'close went back each time', 'Put back main\'s steps']) expect(p).toContain(w);
+    expect(p).not.toContain('1342');
+    expect(chatLines(chat).map((l) => l.key)).toEqual(['answer', 'offer']);
+    expect(chatReaderPrompt({ ...chat, offer: '' })).toContain('There is no button.');
+    // No message of an admin, or no reply: nothing to read.
+    expect(chatOf(lan539.fix, { title: 'x' })).toBeNull();
+    expect(chatOf({ ...lan539.fix, answer: '' }, lan539.issue)).toBeNull();
+    expect(chatOf(null, lan539.issue)).toBeNull();
+    // Its examples are not the words of the chat it was made for.
+    expect(CHAT_READER_SYSTEM).not.toMatch(/microphone|11 runs|main's/);
+  });
+  it('gives the writer the facts, and neither session a tool', () => {
+    const asked = askedOf(JSON.stringify({ asked: [{ line: 'offer', words: 'main\'s steps', question: 'What happens when I tap?' }] }), chatLines(chat))!;
+    expect(asked).toEqual([{ line: 'offer', field: 'offer', words: 'main\'s steps', question: 'What happens when I tap?' }]);
+    const p = chatWriterPrompt(lan539.fix, chat, asked, 'Claude ran a test.');
+    for (const w of ['summary: On Dec 18', 'The reader said the chat back as:', '1. offer, the words "main\'s steps": What happens when I tap?']) expect(p).toContain(w);
+    for (const args of [chatReaderArgs(chat), chatWriterArgs(lan539.fix, chat, asked)]) {
+      expect(args[args.indexOf('--tools') + 1]).toBe('');
+      expect(args).toContain('--no-session-persistence');
+    }
+    expect(CHAT_WRITER_SYSTEM).toContain('Never guess');
+  });
+  it('keeps new words only with the same yes or no, no new number and each command', () => {
+    const of = (o: object, f: object = lan539.fix, c = chat) => writtenChatOf(JSON.stringify(o), f, c);
+    const answer = 'No. I could not make the test fail again, so the cause is still unknown.\n\nOn Dec 18 the recording screen stayed open. Today I ran the test 11 times, and the screen closed each time.';
+    const offer = 'Close the draft fix, pull request 1342. Nothing changes for translators.';
+    expect(of({ answer, offer })).toEqual({ answer, offer });
+    expect(of({ answer: answer.replace('No.', 'Yes.') })).toEqual({});
+    expect(of({ answer: answer.replace('11', '12') })).toEqual({});
+    expect(of({ offer: 'Close pull request 999. Nothing changes for translators.' })).toEqual({});
+    expect(of({ answer: 'No. ' + 'word '.repeat(300) })).toEqual({});
+    // An offer is never added.
+    expect(of({ offer }, lan539.fix, { ...chat, offer: '' })).toEqual({});
+    const run = { ...chat, answer: 'No. Run this:\n```\nnpm run diag\n```' };
+    expect(of({ answer: 'No. Run the command that reads the records.' }, lan539.fix, run)).toEqual({});
+    expect(of({ answer: 'No. Run the command that reads the records:\n```\nnpm run diag\n```' }, lan539.fix, run)).toHaveProperty('answer');
+    expect(writtenChatOf('no JSON', lan539.fix, chat)).toBeNull();
+    expect(of({})).toEqual({});
   });
 });
 
