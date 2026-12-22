@@ -26,15 +26,16 @@
 // it reads <dir>/resolves.json (each line's words at the resolve and now) and
 // writes <dir>/verdicts.json: [{ "id", "verdict": "same" | "back", "why" }].
 //
-// An admin can also ask for a change in Linear ("LAN-158 is fixed now").
-// Claude has no Linear key: it reads what the admin means and names the
+// An admin can also ask for a change to an issue ("LAN-158 is fixed now").
+// Claude cannot change the issues: it reads what the admin means and names the
 // changes in answers.json (`linear`, linear-sync.mjs askedChanges), and the
-// step `report`, with LINEAR_API_KEY, makes those on an issue the card or the
+// step `report`, through the issues door for the jobs (scripts/issues-door.mjs,
+// the job's `id-token: write`), makes those on an issue the card or the
 // question names (docs/decisions/2026-11-24-dashboard-claude-changes-linear-from-any-card.md).
 //
 // When Claude finds a problem in LangQuest that it can prove and that the
 // team does not have yet, it names it in answers.json (`fix`). The step
-// `report` files it in Linear with the label "Found by Claude", and the watch
+// `report` files it as an issue with the label "Found by Claude", and the watch
 // for user issues gives it to the fix team as a kind `found:<issue>`
 // (docs/decisions/2026-12-15-ask-claude-sends-what-it-finds-to-the-fix-team.md).
 //
@@ -48,7 +49,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { oidcToken } from './gh.mjs';
-import { askedChanges, linearApi, makeAsked } from './linear-sync.mjs';
+import { issuesDoor } from './issues-door.mjs';
+import { askedChanges, issuesApi, makeAsked } from './linear-sync.mjs';
 import { fileProblems, foundFixProblems } from './card-words.mjs';
 import { FOUND_LABEL } from './watch-model.mjs';
 import { fullOf, readPlan } from './claude-plan.mjs';
@@ -107,7 +109,7 @@ export function webAsks(questions, answers) {
  * What the run did with each question it took: the web step's answer when there is one, else Claude's
  * first answer; `none` for a question with neither. answers null: Claude wrote no file at all (it
  * stopped), so the questions are left for the next run. `said`: by question, the line that says what
- * happened in Linear (linearFor), first in the answer.
+ * happened to the issues (linearFor), first in the answer.
  */
 export function finalAnswers(questions, answers, webAnswers, said = new Map()) {
   if (!Array.isArray(answers)) return [];
@@ -121,7 +123,7 @@ export function finalAnswers(questions, answers, webAnswers, said = new Map()) {
 }
 
 /**
- * The changes in Linear Claude named for a question (`linear` in its answer), each on an issue that the
+ * The changes to issues Claude named for a question (`linear` in its answer), each on an issue that the
  * card (its id, title or words) or the admin's question names, so an answer moves only the issues it is
  * about. `refused`: the issues Claude named that neither names.
  */
@@ -134,8 +136,8 @@ export function askedFor(q, a) {
 }
 
 /**
- * Makes in Linear the changes Claude named for each question. Returns, by question, what Linear did, for
- * the first lines of the answer. `api` null: the run has no Linear key, and nothing changes.
+ * Makes the changes to issues Claude named for each question. Returns, by question, what changed, for
+ * the first lines of the answer. `api` null: the run cannot reach the issues, and nothing changes.
  */
 export async function linearFor(questions, answers, api, run = '') {
   const said = new Map();
@@ -145,7 +147,7 @@ export async function linearFor(questions, answers, api, run = '') {
     const { changes, refused } = askedFor(q, byId.get(q.id));
     if (!changes.length && !refused.length) continue;
     const lines = refused.map((id) => `I did not change ${id}: neither this card nor your question names it.`);
-    if (changes.length) lines.unshift(...(api ? await makeAsked(api, changes, run) : ['I changed nothing in Linear: this run has no Linear key.']));
+    if (changes.length) lines.unshift(...(api ? await makeAsked(api, changes, run) : ['I changed nothing: this run cannot reach the issues.']));
     said.set(q.id, lines.join(' '));
   }
   return said;
@@ -176,10 +178,10 @@ export const foundDescription = (fix, run = '') => [
 ].filter(Boolean).join('\n\n');
 
 /**
- * Files in Linear each change Claude found (foundFor), with the label FOUND_LABEL, so the watch gives it to the fix
+ * Files as an issue each change Claude found (foundFor), with the label FOUND_LABEL, so the watch gives it to the fix
  * team (scripts/user-issues-text.mjs agentIssuesToAdd). An open issue with the same title is named instead of a
  * second one. At most FOUND.max a run. Returns, by question, the line that says so, for the first lines of the
- * answer. Never throws: a refusal never loses Claude's answer. `api` null: no Linear key, and nothing is filed.
+ * answer. Never throws: a refusal never loses Claude's answer. `api` null: the run cannot reach the issues, and nothing is filed.
  */
 export async function fileFound(questions, answers, api, run = '') {
   const said = new Map();
@@ -189,18 +191,18 @@ export async function fileFound(questions, answers, api, run = '') {
   for (const q of questions) {
     const fix = foundFor(byId.get(q.id));
     if (!fix) continue;
-    if (!api) { said.set(q.id, 'I filed nothing in Linear: this run has no Linear key.'); continue; }
-    if (filed >= FOUND.max) { said.set(q.id, `I filed nothing in Linear: this run filed ${FOUND.max} already. Ask again to file it.`); continue; }
+    if (!api) { said.set(q.id, 'I filed nothing: this run cannot reach the issues.'); continue; }
+    if (filed >= FOUND.max) { said.set(q.id, `I filed nothing: this run filed ${FOUND.max} already. Ask again to file it.`); continue; }
     try {
       const open = await api.openByTitle(fix.title);
-      if (open) { said.set(q.id, `${open.identifier} in Linear has this problem already. The fix team takes it.`); continue; }
+      if (open) { said.set(q.id, `${open.identifier} has this problem already. The fix team takes it.`); continue; }
       team ??= await api.teamLabel(FOUND_LABEL, 'Claude found it while it did other work; the watch gives it to the fix team (docs/agent-team.md)');
       const made = await api.create({ teamId: team.teamId, labelIds: [team.labelId], title: fix.title, description: foundDescription(fix, run) });
       filed++;
-      said.set(q.id, `I filed ${made.identifier} in Linear for the fix team: ${fix.title}`);
+      said.set(q.id, `I filed ${made.identifier} for the fix team: ${fix.title}`);
     } catch (e) {
-      console.log(`::warning::Linear refused a new issue (${String(e instanceof Error ? e.message : e).slice(0, 160)})`);
-      said.set(q.id, 'I could not file the problem in Linear. The answer says what it is.');
+      console.log(`::warning::the issues door refused a new issue (${String(e instanceof Error ? e.message : e).slice(0, 160)})`);
+      said.set(q.id, 'I could not file the problem as an issue. The answer says what it is.');
     }
   }
   return said;
@@ -306,15 +308,14 @@ async function main([step, dir]) {
   }
   if (step === 'report') {
     const answers = readJson(join(dir, 'answers.json'), null);
-    const key = process.env.LINEAR_API_KEY;
-    const api = key ? linearApi(key) : null;
+    const api = issuesApi(issuesDoor({ workflow: 'card-questions.yml', as: 'Claude (card questions)' }));
     const said = await linearFor(questions, answers, api, runUrl());
     const found = await fileFound(questions, answers, api, runUrl());
     for (const [id, line] of found) said.set(id, [said.get(id), line].filter(Boolean).join(' '));
     const done = finalAnswers(questions, answers, readJson(join(dir, 'web-answers.json'), []), said);
     if (!done.length) { console.log('No answers file: the questions wait for the next run.'); return; }
     const kept = await call('POST', { runUrl: runUrl(), questions: done });
-    console.log(`${kept.answered} answered, ${done.filter((d) => d.result === 'none').length} without an answer, ${said.size} with a change in Linear, ${[...found.values()].filter((l) => l.startsWith('I filed LAN-')).length} filed for the fix team.`);
+    console.log(`${kept.answered} answered, ${done.filter((d) => d.result === 'none').length} without an answer, ${said.size} with a change to an issue, ${[...found.values()].filter((l) => l.startsWith('I filed LAN-')).length} filed for the fix team.`);
     return;
   }
   throw new Error(`no step ${step}: fetch, web, words, report, resolves or checked`);

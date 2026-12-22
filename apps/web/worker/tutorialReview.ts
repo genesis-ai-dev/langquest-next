@@ -56,7 +56,7 @@ export interface ReviewDeps {
   fixes(limit: number): Promise<unknown>;
   /**
    * `ops_tutorial_fixed`: 'ok', 'not_found' or 'refused'. With `app` (the cause is in the app), and 'ok', the
-   * change goes to the agent team (`ops_tutorial_fix_to_app`) and is filed in Linear: 'ok:handed', or 'ok:<why not>'.
+   * change goes to the agent team (`ops_tutorial_fix_to_app`) and is filed as an issue: 'ok:handed', or 'ok:<why not>'.
    */
   fixed(update: FixUpdate, runUrl: string): Promise<string>;
   /** `ops_tutorial_app_refilmed`: the fix in the app merged, and its video was sent to be filmed again. 'ok' or 'refused'. */
@@ -201,8 +201,8 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
     reviewed: async (review) => {
       const { data, error } = await serviceClient(env).rpc('ops_tutorial_reviewed', { p: review });
       if (error) throw new DbError('ops_tutorial_reviewed', error.code, `ops_tutorial_reviewed: ${error.message}`);
-      // Each new problem that waits on a person gets its Linear issue now, for its card; when Linear fails, the comments job files it at night.
-      await fileProblems(serviceClient(env), env.LINEAR_API_KEY).catch((e: unknown) => console.error(`tutorial problems to Linear: ${e instanceof Error ? e.name : 'unknown'}`));
+      // Each new problem that waits on a person gets its issue now, for its card; when filing fails, the comments job files it at night.
+      await fileProblems(serviceClient(env)).catch((e: unknown) => console.error(`tutorial problems to issues: ${e instanceof Error ? e.name : 'unknown'}`));
       return data;
     },
     fixes: async (limit) => {
@@ -213,15 +213,15 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
     fixed: async (u, runUrl) => {
       const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixed', { p_id: u.id, p_state: u.state, p_pr: u.pr, p_run: runUrl, p_note: u.note });
       if (error) throw new Error(`ops_tutorial_fixed: ${error.message}`);
-      // A change Claude could not make waits on a person: its problem gets its Linear issue now, as a new one does.
-      if (data === 'ok' && u.state === 'failed' && !u.app) await fileProblems(serviceClient(env), env.LINEAR_API_KEY, 3).catch((e: unknown) => console.error(`tutorial problems to Linear: ${e instanceof Error ? e.name : 'unknown'}`));
+      // A change Claude could not make waits on a person: its problem gets its issue now, as a new one does.
+      if (data === 'ok' && u.state === 'failed' && !u.app) await fileProblems(serviceClient(env), 3).catch((e: unknown) => console.error(`tutorial problems to issues: ${e instanceof Error ? e.name : 'unknown'}`));
       if (data !== 'ok' || !u.app) return data as string;
       // The cause is in the app: the agent team fixes it, as if the admin who said yes had tapped Fix it.
       const handed = await serviceClient(env).rpc('ops_tutorial_fix_to_app', { p_id: u.id });
       if (handed.error) throw new Error(`ops_tutorial_fix_to_app: ${handed.error.message}`);
       if (handed.data !== 'handed') return `ok:${String(handed.data)}`;
-      // Filed in Linear now, as Fix it on the card does; without a key, or when Linear fails, the comments job files it at night.
-      await fileSuggestion(serviceClient(env), env.LINEAR_API_KEY, u.id).catch((e: unknown) => console.error(`tutorial fix to app: ${e instanceof Error ? e.name : 'unknown'}`));
+      // Filed as an issue now, as Fix it on the card does; when filing fails, the comments job files it at night.
+      await fileSuggestion(serviceClient(env), u.id).catch((e: unknown) => console.error(`tutorial fix to app: ${e instanceof Error ? e.name : 'unknown'}`));
       return 'ok:handed';
     },
     refilmed: async (r) => {

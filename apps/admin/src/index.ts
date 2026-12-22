@@ -382,7 +382,7 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
   // One issue's flow through the agents, with each Claude session's tokens, for the lanes on its card (sources/issueFlow.ts): read when the lanes open.
   if (section === 'flow') {
     const issue = url.searchParams.get('issue') ?? '';
-    if (!ISSUE.test(issue)) return json({ error: 'issue: a Linear id such as LAN-12' }, 400);
+    if (!ISSUE.test(issue)) return json({ error: 'issue: an issue such as LAN-12' }, 400);
     return json(await memo('flow:' + issue, fresh, () => settle('flow', () => issueFlowSection(env, issue)), keep));
   }
   const provider = PROVIDERS[section];

@@ -19,8 +19,9 @@
 // than skipping, as a deploy that could not report is never silent.
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-// The team and the call to Linear are scripts/linear-client.mjs's, which every script that tells Linear shares.
-import { linearGql, TEAM_KEY } from './linear-client.mjs';
+// The team's key (LAN) is scripts/linear-client.mjs's; the issues are the database's, through the door for the jobs.
+import { TEAM_KEY } from './linear-client.mjs';
+import { changeOf, fieldsOf, ISSUE_STATES, issueUrl, issuesDoor } from './issues-door.mjs';
 
 // What the EAS workflow (apps/mobile/.eas/workflows/deploy-to-testers.yml)
 // builds from. Keep in step with its `paths` filter.
@@ -216,8 +217,8 @@ export function askedChanges(raw) {
 const PRIORITY = ['No priority', 'Urgent', 'High', 'Medium', 'Low'];
 
 /**
- * Makes the changes in Linear, and returns one sentence for each, for the admin: what Linear did, or that
- * it refused. Never throws, so a refusal never loses Claude's answer. A status change leaves a comment on
+ * Makes the changes to the issues, and returns one sentence for each, for the admin: what changed, or that
+ * the change was refused. Never throws, so a refusal never loses Claude's answer. A status change leaves a comment on
  * the issue that says an admin asked for it, with the run.
  */
 export async function makeAsked(api, changes, run = '') {
@@ -228,146 +229,90 @@ export async function makeAsked(api, changes, run = '') {
       : c.title ? `rename ${id}` : `add a comment to ${id}`;
     try {
       const issue = await api.getIssue(id);
-      if (!issue) { said.push(`I could not ${what}: Linear has no ${id}.`); continue; }
+      if (!issue) { said.push(`I could not ${what}: there is no issue ${id}.`); continue; }
       if (c.status) {
         const name = Object.keys(issue.states).find((n) => n.toLowerCase() === c.status.toLowerCase());
         if (!name) { said.push(`I could not ${what}: the team has no status ${c.status}.`); continue; }
-        if (issue.state === name) { said.push(`${id} is ${name} in Linear already.`); continue; }
+        if (issue.state === name) { said.push(`${id} is ${name} already.`); continue; }
         await api.setState(issue, name);
         await api.comment(issue.id, `Set to ${name} by Claude, as an admin asked on the ops dashboard.${run ? `\n\n${run}` : ''}`);
-        said.push(`I set ${id} to ${name} in Linear.`);
+        said.push(`I set ${id} to ${name}.`);
       } else if (c.priority !== undefined) {
         await api.update(issue.id, { priority: c.priority });
-        said.push(`I set the priority of ${id} to ${PRIORITY[c.priority]} in Linear.`);
+        said.push(`I set the priority of ${id} to ${PRIORITY[c.priority]}.`);
       } else if (c.title) {
         await api.update(issue.id, { title: c.title });
-        said.push(`I renamed ${id} in Linear.`);
+        said.push(`I renamed ${id}.`);
       } else {
         await api.comment(issue.id, c.comment);
-        said.push(`I added a comment to ${id} in Linear.`);
+        said.push(`I added a comment to ${id}.`);
       }
     } catch (e) {
-      console.log(`::warning::${id}: Linear refused a change (${String(e instanceof Error ? e.message : e).slice(0, 160)})`);
-      said.push(`I could not ${what} in Linear. Do it there yourself.`);
+      console.log(`::warning::${id}: the issues door refused a change (${String(e instanceof Error ? e.message : e).slice(0, 160)})`);
+      said.push(`I could not ${what}. Do it yourself on the Issues page of the ops dashboard.`);
     }
   }
   return said;
 }
 
-// --- Linear -----------------------------------------------------------------
+// --- The issues -------------------------------------------------------------
+// The team's issues live in the database since they left Linear (docs/issues-plan.md): every call goes through the
+// app Worker's door for the jobs (scripts/issues-door.mjs). An issue's id is its name, LAN-12.
 
-export function linearApi(key, fetchImpl = fetch) {
-  const gql = linearGql(key, fetchImpl);
-  const ISSUE = `id identifier state { name } team { states { nodes { id name } } }
-    comments(first: 100) { nodes { body } }`;
-  const shape = (node) => ({
-    id: node.id,
-    identifier: node.identifier,
-    state: node.state.name,
-    states: Object.fromEntries(node.team.states.nodes.map((s) => [s.name, s.id])),
-    comments: node.comments.nodes.map((c) => c.body)
-  });
+/** The calls above on the issues door. `door` is issuesDoor()'s answer (or a fake). */
+export function issuesApi(door) {
+  const states = Object.fromEntries(ISSUE_STATES.map((s) => [s, s]));
+  const shape = (i) => ({ id: i.issue, identifier: i.issue, state: i.state, states, comments: (i.comments ?? []).map((c) => c.body) });
   return {
     async getIssue(id) {
-      try {
-        return shape((await gql(`query($id: String!) { issue(id: $id) { ${ISSUE} } }`, { id })).issue);
-      } catch (err) {
-        if (/not found/i.test(String(err))) return null;
-        throw err;
-      }
+      const i = await door.get(id);
+      return i ? shape(i) : null;
     },
     async listDeploying() {
-      const data = await gql(
-        `query($key: String!) { issues(first: 50, filter: {
-           team: { key: { eq: $key } }, state: { name: { eq: "Deploying" } } }) {
-           nodes { ${ISSUE} } } }`,
-        { key: TEAM_KEY }
-      );
-      return data.issues.nodes.map(shape);
+      return (await door.list({ states: ['Deploying'], comments: true, limit: 50 })).map(shape);
     },
     async comments(issueId) {
-      const data = await gql(
-        `query($id: String!) { issue(id: $id) { comments(first: 100) { nodes { body } } } }`,
-        { id: issueId }
-      );
-      return data.issue.comments.nodes.map((c) => c.body);
+      return ((await door.get(issueId))?.comments ?? []).map((c) => c.body);
     },
     async comment(issueId, body) {
-      await gql(`mutation($issueId: String!, $body: String!) {
-        commentCreate(input: { issueId: $issueId, body: $body }) { success } }`, { issueId, body });
+      if (!(await door.comment(issueId, body))) throw new Error(`${issueId}: no such issue`);
     },
-    /** Changes an issue's fields (priority, title), and fails when Linear says it did not. */
+    /** Changes an issue's fields (priority, title), and fails when there is no such issue. */
     async update(issueId, input) {
-      const done = await gql(`mutation($id: String!, $input: IssueUpdateInput!) {
-        issueUpdate(id: $id, input: $input) { success } }`, { id: issueId, input });
-      if (done.issueUpdate?.success !== true) throw new Error('Linear: the issue did not change');
+      if (!(await door.update(issueId, changeOf(input)))) throw new Error(`${issueId}: no such issue`);
     },
     async setState(issue, name) {
-      const stateId = issue.states[name];
-      if (!stateId) throw new Error(`${issue.identifier}: team has no status named ${name}`);
-      await gql(`mutation($id: String!, $stateId: String!) {
-        issueUpdate(id: $id, input: { stateId: $stateId }) { success } }`, { id: issue.id, stateId });
+      if (!issue.states[name]) throw new Error(`${issue.identifier}: the team has no state named ${name}`);
+      if (!(await door.update(issue.id, { state: name }))) throw new Error(`${issue.identifier}: no such issue`);
     },
-    /**
-     * Every issue of the team that is not done: not started, in the backlog or
-     * started, with its words, labels and the links on it (scripts/merge-issues.mjs).
-     */
+    /** Every issue of the team that is not closed, with its words, labels and the links on it (scripts/merge-issues.mjs). */
     async openIssues() {
-      const out = [];
-      let after = null;
-      for (let page = 0; page < 10; page++) {
-        const data = await gql(
-          `query($key: String!, $after: String) { issues(first: 100, after: $after, filter: {
-             team: { key: { eq: $key } }, state: { type: { in: ["triage", "backlog", "unstarted", "started"] } } }) {
-             nodes { identifier title description createdAt state { name } labels { nodes { name } } attachments { nodes { url } } }
-             pageInfo { hasNextPage endCursor } } }`,
-          { key: TEAM_KEY, after }
-        );
-        out.push(...data.issues.nodes.map((n) => ({
-          identifier: n.identifier, title: n.title, description: n.description ?? '', createdAt: n.createdAt, state: n.state.name,
-          labels: n.labels.nodes.map((l) => l.name), links: n.attachments.nodes.map((a) => a.url)
-        })));
-        if (!data.issues.pageInfo.hasNextPage) break;
-        after = data.issues.pageInfo.endCursor;
-      }
-      return out;
+      return (await door.list({ open: true, full: true, links: true, limit: 2000 })).map((i) => ({
+        identifier: i.issue, title: i.title, description: i.description ?? '', createdAt: i.createdAt, state: i.state, labels: i.labels ?? [], links: i.links ?? []
+      }));
     },
-    /** The team's id and the id of its label `name`, made when missing (as the watch makes its own label). */
-    async teamLabel(name, description) {
-      const data = await gql(`query($key: String!, $label: String!) {
-        teams(filter: { key: { eq: $key } }) { nodes { id } }
-        issueLabels(filter: { name: { eq: $label } }) { nodes { id team { key } } } }`, { key: TEAM_KEY, label: name });
-      const teamId = data.teams.nodes[0]?.id;
-      if (!teamId) throw new Error(`Linear: no team ${TEAM_KEY}`);
-      let labelId = data.issueLabels.nodes.find((l) => !l.team || l.team.key === TEAM_KEY)?.id;
-      if (!labelId) {
-        const made = await gql(`mutation($input: IssueLabelCreateInput!) { issueLabelCreate(input: $input) { issueLabel { id } } }`,
-          { input: { teamId, name, color: '#9B51E0', description } });
-        labelId = made.issueLabelCreate.issueLabel.id;
-      }
-      return { teamId, labelId };
+    /** The label `name`, as fieldsOf takes it: labels need no making here. */
+    async teamLabel(name) {
+      return { teamId: TEAM_KEY, labelId: name };
     },
-    /** The open issue of the team with this title, or null. */
+    /** The open issue of the team with this title (any case), or null. */
     async openByTitle(title) {
-      const data = await gql(`query($key: String!, $title: String!) { issues(first: 1, filter: {
-        team: { key: { eq: $key } }, title: { eqIgnoreCase: $title }, state: { type: { nin: ["completed", "canceled"] } } }) {
-        nodes { identifier url } } }`, { key: TEAM_KEY, title });
-      return data.issues.nodes[0] ?? null;
+      const [i] = await door.list({ title, open: true, limit: 1 });
+      return i ? { identifier: i.issue, url: issueUrl(i.issue) } : null;
     },
-    /** A new issue: its identifier and link. */
+    /** A new issue: its name and page. */
     async create(input) {
-      const data = await gql(`mutation($input: IssueCreateInput!) { issueCreate(input: $input) { issue { identifier url } } }`, { input });
-      return data.issueCreate.issue;
+      const made = await door.create(fieldsOf(input));
+      return { identifier: made.issue, url: issueUrl(made.issue) };
     },
-    /** A link on the issue, as Linear's own pull request links: shown at the top of the issue. */
+    /** A link on the issue (a pull request), shown on its page. */
     async link(issueId, url, title) {
-      await gql(`mutation($issueId: String!, $url: String!, $title: String) {
-        attachmentLinkURL(issueId: $issueId, url: $url, title: $title) { success } }`, { issueId, url, title });
+      await door.link(issueId, url, title);
     }
   };
 }
 
-/** Prints instead of calling Linear; an issue is whatever the IDs say. */
+/** Prints instead of changing the issues; an issue is whatever the IDs say. */
 export function dryApi() {
   const say = (...parts) => console.log('[dry-run]', ...parts);
   return {
@@ -427,12 +372,13 @@ function pushed(from, to) {
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
   const opt = flags(rest);
-  const key = process.env.LINEAR_API_KEY;
-  if (!opt['dry-run'] && !key) {
-    console.error('::error::Add the LINEAR_API_KEY secret; Linear cannot be told about this deploy without it.');
-    process.exit(1);
+  // A lane reports from EAS's workflow, which has no GitHub token: it gets in with the deploy key (ISSUES_DEPLOY_KEY).
+  const lane = command === 'lane' && process.env.ISSUES_DEPLOY_KEY ? process.env.ISSUES_DEPLOY_KEY : null;
+  if (command === 'lane' && !lane && !process.env.ACTIONS_ID_TOKEN_REQUEST_URL && !opt['dry-run']) {
+    console.log('::warning::No ISSUES_DEPLOY_KEY: the issues do not hear how this lane went. Set it on EAS (docs/issues-plan.md).');
+    return;
   }
-  const api = opt['dry-run'] ? dryApi() : linearApi(key);
+  const api = opt['dry-run'] ? dryApi() : issuesApi(issuesDoor({ workflow: 'linear-sync.yml', as: 'Deploys', ...(lane ? { deployKey: lane } : {}) }));
   let lines;
   if (command === 'deploying') {
     const { commits, files } = pushed(opt.from, opt.to ?? 'HEAD');

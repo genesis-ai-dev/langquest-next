@@ -2,6 +2,10 @@
 export declare const ISSUES_API: string;
 export declare const ISSUES_AUDIENCE: string;
 export declare function issueUrl(issue: string): string;
+export declare const ISSUE_STATES: string[];
+export declare const ISSUE_STATE_KINDS: { name: string; type: string; position: number }[];
+export declare function fieldsOf(input: Record<string, unknown>): IssueFields;
+export declare function changeOf(input: Record<string, unknown>): IssueChange;
 export declare class IssuesError extends Error {
   constructor(message: string, status: number);
   readonly status: number;
@@ -23,7 +27,7 @@ export interface IssueFilter {
 }
 export interface IssueFields { title: string; description?: string; state?: string; priority?: number; assignee?: string | null; labels?: string[]; parent?: string | null }
 export interface IssueChange { state?: string; title?: string; description?: string; priority?: number; assignee?: string | null; labelsAdd?: string[]; labelsRemove?: string[]; parent?: string | null }
-export declare function issuesDoor(opts?: { workflow?: string; as?: string | null; fetchImpl?: typeof fetch; env?: Record<string, string | undefined>; token?: string | null }): {
+export declare function issuesDoor(opts?: { workflow?: string; as?: string | null; fetchImpl?: typeof fetch; env?: Record<string, string | undefined>; token?: string | null; deployKey?: string | null }): {
   get(issue: string): Promise<DoorIssue | null>;
   list(filter?: IssueFilter): Promise<DoorIssue[]>;
   create(issue: IssueFields): Promise<{ issue: string; number: number }>;

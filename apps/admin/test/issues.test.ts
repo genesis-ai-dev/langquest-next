@@ -190,7 +190,7 @@ describe('the cards', () => {
     expect(html).toContain('<details class="imore"><summary>Details</summary><div>');
     expect(html).toContain('Step 4 of 5: the fix waits on its merge');
     expect(html).toContain('>Review pull request 7</a>');
-    expect(html).toContain('>Open LAN-9 in Linear</a>');
+    expect(html).toContain('>Open LAN-9</a>');
     // The issue on another tab is drawn, hidden.
     expect(html).toContain('<article class="icard short fold" data-card="LAN-10" data-tab="nofix" hidden>');
     expect(html).toContain('Step 3 of 5: no fix yet');
@@ -412,7 +412,7 @@ describe('the cards', () => {
     // (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
     expect(done).toContain('The cause is the cache.');
     expect(done).toContain('data-uinote="LAN-5"');
-    expect(done).toContain('Sending it opens LAN-5 again in Linear.');
+    expect(done).toContain('Sending it opens LAN-5 again.');
     // Before the database keeps instructions, a card has no box.
     expect(draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('class="tell"');
     draw.fixes(null);
@@ -588,7 +588,7 @@ describe('the cards', () => {
     expect(waits).not.toContain('Claude wrote no fix');
     expect(waits).toContain('<p class="inext"><b>The cause is not proven yet.</b> The cause is not proven.</p><small class="muted">Claude tries again at the next run of the watch.</small>');
     const found = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': { ...none, reason: 'not_a_bug', why: 'The dashboard counted the wait for a connection.' } }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
-    expect(found).toContain('<p class="inext"><b>Claude found no bug.</b> The dashboard counted the wait for a connection.</p><small class="muted">Close the issue in Linear when you agree.');
+    expect(found).toContain('<p class="inext"><b>Claude found no bug.</b> The dashboard counted the wait for a connection.</p><small class="muted">Close the issue when you agree.');
     const choice = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': { ...none, reason: 'decision', why: 'Pick where Remove goes.' } }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
     expect(choice).toContain('<p class="inext"><b>Claude needs your choice.</b> Pick where Remove goes.</p>');
     expect(waits).toContain('<b>The cause is not proven yet.</b> The cause is not proven.');

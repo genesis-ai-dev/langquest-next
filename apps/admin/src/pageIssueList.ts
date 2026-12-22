@@ -1,11 +1,12 @@
 /**
- * The Issues page (docs/issues-plan.md): every issue of the team, as Linear kept them and as the team files them
- * from the switch on. A box finds an issue by its number or by words of its title; a list picks open, closed or one
- * state, and a label. A tap on an issue opens it at the side with its text, pictures, links, related issues,
- * comments and history; its address (#g/issues/LAN-123) opens it from anywhere. Read only: the copy from Linear
- * fills it until the switch. Plain JavaScript inside page.ts's script, like pageRoadmap.ts; everything shown is
- * escaped, and an issue's text is drawn by ixMd, which makes only plain tags and https links. Names start with ix
- * so they never meet another page's.
+ * The Issues page (docs/issues-plan.md): every issue of the team, those Linear kept before 2026-12-22 and those the
+ * team and its jobs file since. A box finds an issue by its number or by words of its title; a list picks open,
+ * closed or one state, and a label. A tap on an issue opens it at the side with its text, pictures, links, related
+ * issues, comments and history; its address (#g/issues/LAN-123) opens it from anywhere. An admin files a new issue,
+ * changes an issue's state, assignee or priority, and adds a comment here, by their own name (the app Worker's
+ * actions issue-new, issue-change and issue-comment, apps/web/worker/opsActions.ts). Plain JavaScript inside
+ * page.ts's script, like pageRoadmap.ts; everything shown is escaped, and an issue's text is drawn by ixMd, which
+ * makes only plain tags and https links. Names start with ix so they never meet another page's.
  */
 
 /** The page's look, inside page.ts's style element. */
@@ -48,6 +49,16 @@ export const IX_CSS = String.raw`
 .ixcom.ixreply { margin-inline-start: 22px; }
 .ixev { padding: 4px 0; font-size: 13.5px; border-top: 1px solid var(--line); }
 .ixlinks > a, .ixlinks > div { display: block; padding: 4px 0; overflow-wrap: anywhere; }
+.ixnew { margin: 0 0 12px; }
+.ixnew > summary { display: inline-flex; align-items: center; min-height: 48px; padding: 0 16px; border-radius: 10px; background: var(--ink); color: var(--card); font-weight: 600; cursor: pointer; list-style: none; }
+.ixnew > summary::-webkit-details-marker { display: none; }
+.ixform { display: grid; gap: 10px; margin: 10px 0 0; max-width: 640px; }
+.ixform label { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.ixform input, .ixform select { min-height: 48px; }
+.ixform textarea { min-height: 96px; font: inherit; }
+.ixform .ixrowf { display: flex; flex-wrap: wrap; gap: 10px; }
+.ixform .ixrowf label { flex: 1 1 160px; }
+.ixform button { justify-self: start; min-height: 48px; }
 `;
 
 /** Pure: apps/admin/test/issueList.test.ts runs these with new Function. */
@@ -63,12 +74,22 @@ function ixUploadPath(url) {
   const m = /^(?:https:\/\/uploads\.linear\.app\/|issue-file:)([A-Za-z0-9._~%\/-]+)/.exec(String(url || ''));
   return m && m[1].length <= 300 && !m[1].includes('..') ? m[1] : null;
 }
-/** An address to open from an issue's text: a Linear issue of this team opens here; only http and https go out. */
+/**
+ * The place on this page an address opens, or null: the dashboard's own address (as the jobs write an issue's,
+ * https://app.langquest.org/ops-dashboard#g/issues/LAN-12), and Linear's old address of a LAN issue, which no
+ * longer opens since the issues left Linear.
+ */
+function ixLocal(url) {
+  const u = String(url || '');
+  const own = /^https:\/\/(?:app|next)\.langquest\.org\/ops-dashboard(#g\/[A-Za-z0-9\/_%.-]+)$/.exec(u);
+  if (own) return own[1];
+  const lan = /^https:\/\/linear\.app\/[^\/]+\/issue\/(LAN-[0-9]{1,9})(?:[\/?#]|$)/i.exec(u);
+  return lan ? '#g/issues/' + lan[1].toUpperCase() : null;
+}
+/** An address to open from an issue's text: an issue of this team opens here; only http and https go out. */
 function ixHref(url) {
   const u = String(url || '');
-  const lan = /^https:\/\/linear\.app\/[^\/]+\/issue\/(LAN-[0-9]{1,9})(?:[\/?#]|$)/i.exec(u);
-  if (lan) return '#g/issues/' + lan[1].toUpperCase();
-  return /^https?:\/\/[^\s]+$/i.test(u) ? u : null;
+  return ixLocal(u) || (/^https?:\/\/[^\s]+$/i.test(u) ? u : null);
 }
 /** The words of a state's kind for its pill's colour: Outage waits for a fix, so it is red, not grey. */
 function ixKind(row) { return row.state === 'Outage' ? 'outage' : String(row.stateType || 'backlog'); }
@@ -208,6 +229,47 @@ let ixQ = '', ixState = 'open', ixLabel = '', ixAll = false, ixOpen = null;
 const ixDetail = {};
 const ixRedraw = () => { if (results.issues) show('issues', results.issues); };
 const ixPill = (r) => '<span class="ixst ixk-' + esc(ixKind(r)) + '">' + esc(r.state) + '</span>';
+/** The states a person may set (apps/web/worker/opsActions.ts ISSUE_STATE_NAMES): a deploy sets Deploying, Verifying and Outage. */
+const IX_SET_STATES = ['Backlog', 'Todo', 'In Progress', 'Live', 'Canceled', 'Duplicate'];
+const ixOpts = (list, now) => list.map(([v, t]) => '<option value="' + esc(v) + '"' + (String(v) === String(now) ? ' selected' : '') + '>' + esc(t) + '</option>').join('');
+/** The form for a new issue, closed until a tap on New issue. labels: the labels the issues use. */
+function ixNewForm(labels) {
+  return '<details class="ixnew"><summary>New issue</summary><form class="ixform" data-ixnew>' +
+    '<label for="ix-new-title">Title<input id="ix-new-title" name="title" required maxlength="250" placeholder="What is wrong, or what to make"></label>' +
+    '<label for="ix-new-text">Text<textarea id="ix-new-text" name="description" rows="6" maxlength="20000" placeholder="What people see, the steps, and where"></textarea></label>' +
+    '<div class="ixrowf"><label for="ix-new-priority">Priority<select id="ix-new-priority" name="priority">' + ixOpts(IX_PRIORITY.map((t, i) => [i, t]), 0) + '</select></label>' +
+    '<label for="ix-new-label">Label<select id="ix-new-label" name="label"><option value="">No label</option>' + ixOpts(labels.map((l) => [l, l]), '') + '</select></label>' +
+    '<label for="ix-new-assignee">Assignee<input id="ix-new-assignee" name="assignee" list="ix-people" maxlength="100" placeholder="Nobody"></label></div>' +
+    '<button type="submit">File the issue</button></form></details>';
+}
+/** The form that changes an open issue's state, assignee and priority, and the box for a comment. */
+function ixEditForms(d) {
+  const id = esc(d.issue);
+  const states = IX_SET_STATES.includes(d.state) ? IX_SET_STATES : [d.state].concat(IX_SET_STATES);
+  return '<h5>Change</h5><form class="ixform" data-ixchange="' + id + '"><div class="ixrowf">' +
+    '<label for="ix-state-' + id + '">State<select id="ix-state-' + id + '" name="state">' + ixOpts(states.map((s) => [s, s]), d.state) + '</select></label>' +
+    '<label for="ix-assignee-' + id + '">Assignee<input id="ix-assignee-' + id + '" name="assignee" list="ix-people" maxlength="100" placeholder="Nobody" value="' + esc(d.assignee || '') + '"></label>' +
+    '<label for="ix-priority-' + id + '">Priority<select id="ix-priority-' + id + '" name="priority">' + ixOpts(IX_PRIORITY.map((t, i) => [i, t]), d.priority || 0) + '</select></label></div>' +
+    '<button type="submit">Save the change</button></form>';
+}
+function ixCommentForm(d) {
+  const id = esc(d.issue);
+  return '<form class="ixform" data-ixcomment="' + id + '"><label for="ix-comment-' + id + '">Your comment<textarea id="ix-comment-' + id + '" name="body" rows="3" maxlength="20000" required></textarea></label>' +
+    '<button type="submit">Add the comment</button></form>';
+}
+/**
+ * What a form sends (apps/web/worker/opsActions.ts parseAction), from its fields and the issue as the page read it:
+ * a change sends only the fields that changed, and null when none did.
+ */
+function ixActionOf(kind, v, d) {
+  if (kind === 'new') return { kind: 'issue-new', title: v.title.trim(), description: v.description, priority: Number(v.priority) || 0, labels: v.label ? [v.label] : [], assignee: v.assignee.trim() || null };
+  if (kind === 'comment') return v.body.trim() ? { kind: 'issue-comment', issue: d.issue, body: v.body } : null;
+  const a = { kind: 'issue-change', issue: d.issue };
+  if (v.state && v.state !== d.state) a.state = v.state;
+  if (v.assignee.trim() !== (d.assignee || '')) a.assignee = v.assignee.trim() || null;
+  if ((Number(v.priority) || 0) !== (d.priority || 0)) a.priority = Number(v.priority) || 0;
+  return Object.keys(a).length > 2 ? a : null;
+}
 const ixIssueLink = (id) => /^LAN-[0-9]{1,9}$/.test(String(id || '')) ? '<a href="#g/issues/' + esc(id) + '">' + esc(id) + '</a>' : esc(id || '');
 function ixRow(r) {
   return '<tr' + (ixOpen === r.issue ? ' aria-current="true"' : '') + '><td><a class="ixrow ixnum" href="#g/issues/' + esc(r.issue) + '" data-ixopen="' + esc(r.issue) + '">' + esc(r.issue) + '</a></td>' +
@@ -234,7 +296,9 @@ function ixPanel() {
     (links.length ? '<h5>Links (' + num(links.length) + ')</h5><div class="ixlinks">' + links.map((l) => ixLink(l.url, l.title || l.url)).join('') + '</div>' : '') +
     (rel.length ? '<h5>Related issues</h5><div class="ixlinks">' + rel.map((r) => '<div>' + (r.from === d.issue ? 'This issue ' + esc(relWords[r.type] || r.type) + ' ' + ixIssueLink(r.to)
       : ixIssueLink(r.from) + ' ' + esc(relWords[r.type] || r.type) + ' this issue') + '</div>').join('') + '</div>' : '') +
+    ixEditForms(d) +
     '<h5>Comments (' + num(coms.length) + ')</h5>' + (coms.length ? coms.map((c) => '<div class="ixcom' + (c.parent ? ' ixreply' : '') + '"><small>' + esc(c.author || 'Someone') + ' · ' + when(c.at) + '</small><div class="ixmd">' + ixMd(c.body) + '</div></div>').join('') : '<p class="muted">No comments.</p>') +
+    ixCommentForm(d) +
     (evs.length ? '<h5>History</h5>' + evs.map(([e, t]) => '<div class="ixev"><small>' + when(e.at) + (e.actor ? ' · ' + esc(e.actor) : '') + '</small><br>' + esc(t) + '.</div>').join('') : '') + '</aside>';
 }
 function issuesHtml(d) {
@@ -244,9 +308,9 @@ function issuesHtml(d) {
   const open = all.filter((r) => !r.closed).length;
   const states = [['open', 'Open'], ['closed', 'Closed'], ['all', 'All']].concat((d.states || []).map((s) => [s.name, s.name]));
   const shown = ixAll ? rows : rows.slice(0, IX_ROWS);
+  const people = [...new Set(all.map((r) => r.assignee).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   return '<div class="stats">' + stat(num(open), 'open issues', '', NOW) + stat(num(all.length - open), 'closed issues', '', NOW) + '</div>' +
-    '<p class="ixnote">Linear is still the place to change an issue. This page shows a copy that the server reads from Linear each 30 minutes' +
-    (d.copiedAt ? ' (the last copy: ' + when(d.copiedAt) + ')' : ' (no copy has finished yet)') + '.</p>' +
+    ixNewForm(labels) + '<datalist id="ix-people">' + people.map((n) => '<option value="' + esc(n) + '"></option>').join('') + '</datalist>' +
     '<div class="ixtop"><label for="ix-q">Find<input type="search" id="ix-q" data-ixq placeholder="LAN-123, or words of the title" value="' + esc(ixQ) + '"></label>' +
     '<label for="ix-state">State<select id="ix-state" data-ixstate>' + states.map(([v, t]) => '<option value="' + esc(v) + '"' + (v === ixState ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></label>' +
     '<label for="ix-label">Label<select id="ix-label" data-ixlabel><option value="">All labels</option>' + labels.map((l) => '<option value="' + esc(l) + '"' + (l === ixLabel ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select></label></div>' +
@@ -268,6 +332,45 @@ function ixShow(issue) {
   }
   ixRedraw();
 }
+/**
+ * Any link on the page to an issue's address (ixLocal) opens it here, in this tab, not in a new one: the cards
+ * keep each issue's address as the jobs wrote it. A tap with a key held still opens a new tab.
+ */
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest && e.target.closest('a[href]');
+  const hash = a && ixLocal(a.getAttribute('href'));
+  if (!hash) return;
+  e.preventDefault();
+  location.hash = hash;
+});
+/** Reads an open issue again after a change, and keeps the old one on the screen until the new one comes. */
+function ixReload(id) {
+  return api('/ops/api/issue/' + encodeURIComponent(id)).then((d) => { ixDetail[id] = d; ixRedraw(); }, () => {});
+}
+/** A form's fields by name. */
+const ixFields = (f) => Object.fromEntries([...f.elements].filter((x) => x.name).map((x) => [x.name, x.value]));
+/** New issue, Save the change and Add the comment: each tap goes through perform (pageOpsActions.ts), which says how it went. */
+document.addEventListener('submit', async (e) => {
+  const f = e.target.closest && e.target.closest('form[data-ixnew], form[data-ixchange], form[data-ixcomment]');
+  if (!f) return;
+  e.preventDefault();
+  const button = f.querySelector('button[type="submit"]');
+  const kind = f.hasAttribute('data-ixnew') ? 'new' : f.hasAttribute('data-ixchange') ? 'change' : 'comment';
+  const id = f.dataset.ixchange || f.dataset.ixcomment || null;
+  const action = ixActionOf(kind, ixFields(f), id ? ixDetail[id] || { issue: id } : null);
+  if (!action) { say(kind === 'change' ? 'Nothing changed. Pick a new state, assignee or priority first.' : 'Write the comment first.', 'red'); return; }
+  const body = await perform(action, button);
+  if (!body) return;
+  if (kind === 'new') {
+    const form = document.querySelector('form[data-ixnew]');
+    if (form) { form.reset(); form.closest('details').open = false; }
+    if (/^LAN-[0-9]{1,9}$/.test(String(body.result))) { history.replaceState(null, '', '#g/issues/' + body.result); ixShow(body.result); }
+    return;
+  }
+  if (kind === 'comment') { const box = document.getElementById('ix-comment-' + id); if (box) box.value = ''; }
+  ixReload(id);
+});
 function ixClose() {
   ixOpen = null;
   if (/^#g\/issues\//.test(location.hash)) history.replaceState(null, '', '#g/issues');
@@ -302,7 +405,7 @@ const ixFiles = {};
 function ixFetch(path) {
   if (!ixFiles[path]) {
     ixFiles[path] = token().then((t) => fetch('/ops/api/issue-file?path=' + encodeURIComponent(path), { headers: { authorization: 'Bearer ' + t } }))
-      .then((res) => { if (!res.ok) throw new Error(res.status === 404 ? 'The copy from Linear did not keep this file' : 'HTTP ' + res.status); return res.blob(); })
+      .then((res) => { if (!res.ok) throw new Error(res.status === 404 ? 'This file was not kept when the issues left Linear' : 'HTTP ' + res.status); return res.blob(); })
       .then((blob) => ({ url: URL.createObjectURL(blob), type: blob.type }))
       .catch((err) => { delete ixFiles[path]; throw err; });
   }

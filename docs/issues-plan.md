@@ -1,6 +1,6 @@
 # Plan: the team's issues move from Linear into the database and the ops dashboard
 
-Kind: plan · Status: in progress: steps 1 (the copy) and 2 (the doors and the Issues page) built · Caleb Koster, with Claude · 2026-12-21
+Kind: plan · Status: in progress: steps 1 to 4 built (the switch on 2026-12-22); step 5 partly · Caleb Koster, with Claude · 2026-12-21
 
 Decision: `docs/decisions/2026-12-21-issues-move-from-linear-into-the-database.md`.
 
@@ -25,7 +25,7 @@ no test week (step 3): the switch follows the Issues page at once.
 
 - Issue numbers. LAN-123 stays LAN-123. New issues continue after Linear's last number, so
   commit messages, pull requests, decisions and the ops tables that already name issues keep
-  working (`CONTRIBUTING.md`, Commit messages and Linear).
+  working (`CONTRIBUTING.md`, Commit messages and issues).
 - The ops tables that name an issue as 'LAN-123' (`ops.user_issues`, the fix team's tables,
   research items, tutorial suggestions, roadmap items) join `ops.issues.issue`.
 
@@ -36,8 +36,8 @@ no test week (step 3): the switch follows the Issues page at once.
 | 1 | The copy: every issue with its comments, labels, links, relations, history and files, into `ops.issues` and its tables, again every half hour | built |
 | 2 | The doors that file, change, comment on and read an issue, the door for the jobs on GitHub Actions, and the Issues page on the ops dashboard (read only): every issue, and a page for each LAN number | built |
 | 3 | A test week: the page is compared with Linear each day; Linear still decides | skipped (Caleb, 2026-12-21) |
-| 4 | The switch day: every writer (the watch, the fix team, merge checks, the tutorial jobs, the dashboard's buttons, GitHub jobs) writes to the database through the doors; New issue, comments, state and assign on the Issues page; nobody writes in Linear from then on | next |
-| 5 | Linear's key, its GitHub link and the privacy page's line on Linear are removed; the copy job is removed | |
+| 4 | The switch day: every writer (the watch, the fix team, merge checks, the tutorial jobs, the dashboard's buttons, GitHub jobs) writes to the database through the doors; New issue, comments, state and assign on the Issues page; nobody writes in Linear from then on | built (2026-12-22, section 6) |
+| 5 | Linear's key, its GitHub link and the privacy page's line on Linear are removed; the copy job is removed | the copy job, the code's key and the privacy line removed; Linear's GitHub link and the key in the production file wait for a person |
 | 6 | Issue tools for Claude threads in the LangQuest MCP, in place of the Linear connector | |
 
 Beside them, for a fault of the database itself: a check every five minutes from Cloudflare
@@ -100,13 +100,44 @@ The Issues page (`apps/admin/src/pageIssueList.ts`, `apps/admin/src/sources/issu
 every issue, the newest change first, and finds one by its number or by words of its title,
 by state or by label. An issue opens at the side with its text, pictures, links, related
 issues, comments and history; `#g/issues/LAN-123` opens it from anywhere. A link in the text
-to a Linear issue of the team opens its page here. A file the copy kept shows as a picture or
+to a Linear issue of the team, or to the issue's page, opens its page here. A file the copy kept shows as a picture or
 a film only when its first bytes say it is one; any other file only downloads.
 
 Checks: `server/issueDoorsSmoke.sql`, `apps/web/test/issuesDoor.test.ts`,
 `scripts/issuesDoor.test.ts`, `apps/admin/test/issueList.test.ts`.
 
-## 6. Open questions
+## 6. Step 4: the switch
+
+Every writer moved at once, so the two places never hand out the same number:
+
+- The jobs on GitHub Actions (the watch, the fix team, research, merge checks and proofs, the
+  deploy's Deploying and Live, card questions, the nightly web and phone tests) call
+  `scripts/issues-door.mjs`, which keeps the calls' old shapes (`scripts/linear-sync.mjs`
+  issuesApi, `scripts/user-issues-linear.mjs` watchIssues). Each workflow that calls it has
+  `id-token: write`; a sandboxed Claude gets only reads, through `scripts/agent-linear.mjs`
+  (`get LAN-12`, `list '<json>'`).
+- The store deploys on EAS have no GitHub token. They send `Authorization: Deploy
+  <ISSUES_DEPLOY_KEY>`, which may only read, comment and change an issue. The key is in the
+  production file; `npm run secrets` gives it to the app's Worker and to EAS.
+- The dashboard's buttons and the tutorial comments job call the doors from the app's Worker
+  (`server/issues.ts`).
+- The Issues page files a new issue and changes or comments on one by the person's own name:
+  the actions `issue-new`, `issue-change` and `issue-comment`
+  (`apps/web/worker/opsActions.ts`), through `public.ops_issue_by_staff`, which takes the
+  name from the person's profile and logs each in `ops.actions`. A person sets only Backlog,
+  Todo, In Progress, Live, Canceled and Duplicate.
+- The address of an issue is its page: `https://app.langquest.org/ops-dashboard#g/issues/LAN-12`.
+  The switch's migration (`20261222020000_issues_switch.sql`) rewrites the linear.app
+  addresses that the watch, research and tutorial rows kept; any link on the dashboard to
+  either address opens the page in the same tab.
+- The copy job and its code are removed; its tables and doors stay. `LINEAR_API_KEY` is
+  retired: `npm run secrets` still accepts a file that holds it, and places it nowhere.
+
+Left for a person: turn off Linear's GitHub link, remove the key from the production file,
+and stop the Linear plan. Checks: `server/issuesSwitchSmoke.sql`,
+`apps/web/test/opsActions.test.ts`, `apps/admin/test/issueList.test.ts`.
+
+## 7. Open questions
 
 - Nine LAN issues carry partner labels (Customer Request, BibleProject, Chinese Lg Project)
   that a monthly Frontier support review reads in Linear. That review needs a new place.

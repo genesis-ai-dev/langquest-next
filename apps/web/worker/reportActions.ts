@@ -5,7 +5,7 @@ import type { RunStart } from './startRun';
  * The ops dashboard's taps on a report or an email on the User reports page
  * (docs/decisions/2026-12-21-staff-mark-reports-and-emails-and-the-watch-reads-emails.md), checked here before
  * opsActions.ts acts on them: a mark (In progress, Resolved, Archived, or Open again), and "Turn into an issue",
- * which files the report or the email in Linear for the agent team. A report is a problem or an idea sent from help
+ * which files the report or the email as an issue for the agent team. A report is a problem or an idea sent from help
  * mode (diag.feedback, a UUID); an email is one sent to the contact address (ops.contact_emails, a number).
  */
 
@@ -61,7 +61,7 @@ export function reportTitle(r: ReportForIssue): string {
 }
 
 /**
- * The Linear issue of a report or an email a staff member turned into one: what the person said, where, and the
+ * The issue of a report or an email a staff member turned into one: what the person said, where, and the
  * agent notes in the watch's form (scripts/user-issues-text.mjs agentNotes), so the watch and the fix team know
  * its kind. Never who sent it.
  */
@@ -128,10 +128,10 @@ export async function actOnReport(deps: ReportDeps, by: string, action: ReportAc
   const issue = await deps.createIssue(title, description);
   if (!issue) {
     await deps.record({ profileId: by, action: name, target, result: 'refused', detail: 'not_set_up' });
-    return { ok: false, status: 503, error: 'Linear is not set up here. Make the issue in Linear.' };
+    return { ok: false, status: 503, error: 'The issues are not set up here.' };
   }
   const kept = await deps.reportFiled(action.source, action.id, issue.identifier, issue.url, title.slice(ISSUE_PREFIX.length));
-  // Another tap filed it a moment before: the issue made here stays in Linear, and the log says so.
+  // Another tap filed it a moment before: the issue made here stays, and the log says so.
   const run = kept === 'filed' ? await deps.startRun('user-issues.yml').catch((): RunStart => 'error') : null;
   await deps.record({ profileId: by, action: name, target, result: 'ok', detail: `${kept}:${issue.identifier}${run ? `:run:${run}` : ''}`.slice(0, 80) });
   return { ok: true, result: issue.identifier, ...(run ? { run } : {}) };

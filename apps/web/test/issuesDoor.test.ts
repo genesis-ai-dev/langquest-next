@@ -52,6 +52,34 @@ describe('who gets in', () => {
   });
 });
 
+describe('the store deploys on EAS, which have no GitHub token', () => {
+  const KEY = 'k'.repeat(64);
+  const deploy = (key: string, body: unknown) =>
+    new Request('https://next.langquest.org/api/issues', { method: 'POST', headers: { authorization: `Deploy ${key}` }, body: JSON.stringify(body) });
+
+  it('lets in the deploy key to read, comment and change, as Deploys', async () => {
+    const { d, calls, checked } = deps();
+    d.deployKey = KEY;
+    expect((await handleIssues(deploy(KEY, { op: 'get', issue: 'LAN-1' }), d)).status).toBe(200);
+    expect((await handleIssues(deploy(KEY, { op: 'comment', issue: 'LAN-1', body: 'Deploy ios ok' }), d)).status).toBe(200);
+    expect(calls.map((c) => c.name)).toEqual(['ops_issue_get', 'ops_issue_comment_add']);
+    expect(JSON.stringify(calls[1]!.args)).toContain('Deploys');
+    expect(checked).toEqual([]);
+  });
+
+  it('refuses a new issue with the deploy key, a wrong key, and any key where the Worker has none or a short one', async () => {
+    const { d, calls } = deps();
+    d.deployKey = KEY;
+    expect((await handleIssues(deploy(KEY, { op: 'new', issue: { title: 'X' } }), d)).status).toBe(403);
+    expect((await handleIssues(deploy('x'.repeat(64), { op: 'get', issue: 'LAN-1' }), d)).status).toBe(401);
+    d.deployKey = undefined;
+    expect((await handleIssues(deploy(KEY, { op: 'get', issue: 'LAN-1' }), d)).status).toBe(401);
+    d.deployKey = 'short';
+    expect((await handleIssues(deploy('short', { op: 'get', issue: 'LAN-1' }), d)).status).toBe(401);
+    expect(calls).toEqual([]);
+  });
+});
+
 describe('what a job may ask', () => {
   it('names the workflow as who wrote it, unless the job names someone', () => {
     expect(opCall({ op: 'new', issue: { title: 'X' } }, 'Merges')).toEqual({ name: 'ops_issue_new', args: { p: { title: 'X', creator: 'Merges' } } });

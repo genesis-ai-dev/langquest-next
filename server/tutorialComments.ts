@@ -5,19 +5,19 @@
  * midnight in California, first in YouTube's day, before the uploads use up
  * its units (apps/web/worker/jobsModel.ts;
  * scripts/build-jobs.mjs bundles this file). It reads each channel's refresh
- * token from Vault, keeps each new comment as written, files in Linear the
- * accepted code changes still waiting when it has LINEAR_API_KEY, and
+ * token from Vault, keeps each new comment as written, files as issues the
+ * accepted code changes still waiting (server/issues.ts, in the database), and
  * records a `tutorial_comments` job run: `channels`, `read`, `filed`,
  * `file_failed` and `unfiled`, `partial` when any failed. The log prints
  * counts, never a comment.
- *   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... YOUTUBE_CLIENT_ID=... YOUTUBE_CLIENT_SECRET=... [LINEAR_API_KEY=...] npx tsx server/tutorialComments.ts
+ *   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... YOUTUBE_CLIENT_ID=... YOUTUBE_CLIENT_SECRET=... npx tsx server/tutorialComments.ts
  * Run by hand it leaves no job run.
  */
 import { createClient } from '@supabase/supabase-js';
 import { UI_LANGUAGES } from '@langquest-next/core';
 import { errorClassOf, noJobRuns } from './jobRuns';
 import { recordCrashes } from './jobCrash';
-import { linearIssues } from './linear';
+import { dbIssues, issueRpc } from './issues';
 import { commentsCode, freshReport, tendComments } from './tutorialCommentsModel';
 import type { Suggestion } from './tutorialFeedback';
 import type { Channel } from './tutorialPublisher';
@@ -27,7 +27,6 @@ const url = process.env['SUPABASE_URL'] ?? 'http://127.0.0.1:54421';
 const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
 const clientId = process.env['YOUTUBE_CLIENT_ID'];
 const clientSecret = process.env['YOUTUBE_CLIENT_SECRET'];
-const linear = process.env['LINEAR_API_KEY'];
 if (!key || !clientId || !clientSecret) {
   console.error('SUPABASE_SERVICE_ROLE_KEY, YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET are required');
   process.exit(1);
@@ -51,11 +50,11 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-// The units of YouTube's day the run spends, for the dashboard (server/youtubeUnits.ts); Linear's calls are not counted.
+// The units of YouTube's day the run spends, for the dashboard (server/youtubeUnits.ts).
 const tally = freshTally();
 const plainFetch = (input: string, init?: RequestInit) => fetch(input, init);
 const fetcher = countingFetcher(plainFetch, tally);
-const issues = linear ? linearIssues(plainFetch, linear) : null;
+const issues = dbIssues(issueRpc(service), 'Tutorial films');
 const languageName = (code: string) => UI_LANGUAGES.find((l) => l.code === code)?.english ?? code;
 
 let error: unknown;
@@ -68,10 +67,10 @@ try {
     known: async (ids) => new Set(ids.length ? await rpc<string[]>('ops_comments_known', { p_ids: ids }) : []),
     read: (channel, comments) => rpc<number>('ops_comments_read', { p_language: channel.language, p_channel: channel.channelId, p_comments: comments }),
     toFile: (limit) => rpc<Suggestion[]>('ops_suggestions_to_file', { p_limit: limit }),
-    file: issues ? (title, description) => issues.create(title, description) : null,
+    file: (title, description) => issues.create(title, description),
     filed: (id, identifier, issueUrl) => rpc<void>('ops_suggestion_filed', { p_id: id, p_issue: identifier, p_url: issueUrl }),
     toClose: () => rpc<string[]>('ops_problem_issues_to_close', {}),
-    close: issues ? (issue) => issues.close(issue, 'canceled') : null,
+    close: (issue) => issues.close(issue, 'canceled'),
     closed: (issue) => rpc<void>('ops_problem_issue_closed', { p_issue: issue }),
     stopping: () => stopping
   }, report, languageName);
@@ -86,7 +85,7 @@ await record({
   n: { channels: report.channels, read: report.read, filed: report.filed, file_failed: report.fileFailed, unfiled: report.unfiled, ...tallyNumbers(tally) },
   ...(errorClass ? { errorClass } : {})
 });
-console.log(`comments: ${report.read} new on ${report.channels} channels, ${report.filed} code changes filed in Linear (${report.fileFailed} failed${linear ? '' : `, ${report.unfiled} waiting for LINEAR_API_KEY`}), ${Math.round((Date.now() - started) / 1000)} s`);
+console.log(`comments: ${report.read} new on ${report.channels} channels, ${report.filed} code changes filed as issues (${report.fileFailed} failed), ${Math.round((Date.now() - started) / 1000)} s`);
 if (error !== undefined) {
   console.error(`failed: ${commentsCode(error)}`);
   process.exit(1);
