@@ -32,6 +32,7 @@ import { nearbyDeps } from './nearby';
 import { joinDeps } from './nearbyJoin';
 import { relayDeps } from './relay';
 import { cardQuestionsDeps } from './cardQuestions';
+import { issuesDeps } from './issuesDoor';
 import { mergeChecksDeps } from './mergeChecks';
 import { claudeSessionsDeps } from './claudeSessions';
 import { contactEmailsDeps } from './contactEmails';
@@ -389,6 +390,8 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // The after-merge check of the dashboard's open items, from GitHub Actions (mergeChecks.ts,
     // docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
     mergeChecks: mergeChecksDeps(env, github),
+    // The team's issues, for the jobs on GitHub Actions that file and change them (issuesDoor.ts, docs/issues-plan.md).
+    issues: issuesDeps(env, github),
     // The tokens of each Claude session of the agents, each hour from GitHub Actions (claudeSessions.ts,
     // docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
     claudeSessions: claudeSessionsDeps(env, github),

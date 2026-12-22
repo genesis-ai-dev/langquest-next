@@ -20,6 +20,7 @@ import { claudeRun, NOTE_STEPS_SQL, planOf, runAsk } from './sources/claudeRun';
 import { askedNumbers, PRS_MAX, prInfos } from './sources/prs';
 import { nightlySection } from './sources/nightly';
 import { roadmapSection } from './sources/roadmap';
+import { ISSUE_FILE_PATH, issueDetail, issueFile, issueFileType, issueNumber, issuesSection } from './sources/issues';
 import { timingsSection } from './sources/timings';
 import { claudePlanSection } from './sources/claudePlan';
 import { supabaseSection } from './sources/supabase';
@@ -88,6 +89,7 @@ const PROVIDERS: Record<string, (env: Env, keep?: Keep) => Promise<Section>> = {
   nightly: (env) => nightlySection(env),
   claudeplan: (env) => claudePlanSection(env),
   roadmap: (env) => roadmapSection(env),
+  issues: (env) => issuesSection(env),
   timings: (env) => timingsSection(env)
 };
 
@@ -298,6 +300,37 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
       const type = mediaType(bytes);
       if (!type || (file[2] === 'voice') !== type.startsWith('audio/')) return json({ error: 'Not a file this page shows' }, 415);
       return new Response(bytes, { headers: { 'content-type': type, 'cache-control': 'private, max-age=300', ...SECURITY_HEADERS } });
+    } catch (e) {
+      return json({ error: errorText(e) }, 502);
+    }
+  }
+  // One issue whole, when an admin opens it on the Issues page (sources/issues.ts).
+  const oneIssue = /^issue\/([A-Za-z0-9-]{1,20})$/.exec(section);
+  if (oneIssue) {
+    const n = issueNumber(oneIssue[1]!);
+    if (!n) return json({ error: 'An issue is a number such as LAN-123.' }, 400);
+    try {
+      const issue = await withDiag(diagConnection(env), (query) => issueDetail(query, n));
+      return issue ? json(issue) : json({ error: 'No such issue' }, 404);
+    } catch (e) {
+      return json({ error: errorText(e) }, 502);
+    }
+  }
+  // A picture or file an issue's text shows, kept by the copy from Linear: a picture or film shows here, by its own
+  // first bytes; anything else only downloads, so no file from an issue runs as a page here.
+  if (section === 'issue-file') {
+    const path = url.searchParams.get('path') ?? '';
+    if (!ISSUE_FILE_PATH.test(path) || path.includes('..')) return json({ error: 'Not a file path' }, 400);
+    try {
+      const file = await withDiag(diagConnection(env), (query) => issueFile(query, path));
+      if (!file) return json({ error: 'No such file' }, 404);
+      const type = issueFileType(file.bytes);
+      const name = (path.split('/').pop() || 'file').replace(/[^A-Za-z0-9._-]/g, '_');
+      return new Response(file.bytes, {
+        headers: type
+          ? { 'content-type': type, 'cache-control': 'private, max-age=3600', ...SECURITY_HEADERS }
+          : { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'private, max-age=3600', ...SECURITY_HEADERS }
+      });
     } catch (e) {
       return json({ error: errorText(e) }, 502);
     }

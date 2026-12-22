@@ -23,6 +23,7 @@ import { ISSUE_CSS, ISSUE_LOGIC, ISSUE_SCRIPT } from './pageIssues';
 import { REPORT_CSS, REPORT_LOGIC, REPORT_MARKS_SCRIPT, REPORT_SCRIPT } from './pageReports';
 import { RESEARCH_CSS, RESEARCH_LOGIC, RESEARCH_SCRIPT } from './pageResearch';
 import { ROADMAP_CSS, ROADMAP_LOGIC, ROADMAP_SCRIPT } from './pageRoadmap';
+import { IX_CSS, IX_LOGIC, IX_SCRIPT } from './pageIssueList';
 import { RESEARCH_TEAM } from './researchTeam';
 import { CARD_CSS, CARD_LOGIC, CARD_SCRIPT } from './pageCards';
 import { MERGE_CHECK_CSS, MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from './pageMergeChecks';
@@ -54,7 +55,7 @@ import { GLANCE, METRICS } from './sources/history';
 /** The style element's parts, in order: the page's own first, then each part's. */
 export const CSS_PARTS: readonly string[] = [
   BASE_CSS,
-  SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS,
+  SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS, IX_CSS,
   CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
   SEND_CSS, STEPS_CSS, LIVE_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
   LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, LIMIT_CSS, PLAN_CSS
@@ -107,6 +108,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   heading('the Research page (pageResearch.ts): the team\'s report, its map and week, and what it found'),
   constant('RESEARCH_TEAM', RESEARCH_TEAM),
   RESEARCH_LOGIC, RESEARCH_SCRIPT, ROADMAP_LOGIC, ROADMAP_SCRIPT,
+  heading('the Issues page (pageIssueList.ts): every issue, and one open at the side'),
+  IX_LOGIC, IX_SCRIPT,
   heading('each line as a card on its section\'s page, and the way from the Overview to it (pageCards.ts)'),
   CARD_LOGIC, CARD_SCRIPT,
   heading('Ask Claude on every card and page (pageAsk.ts)'),

@@ -278,6 +278,8 @@ function focusCard() {
   remark();
   const v = view();
   if (!wantCard || v.name !== 'group') return;
+  // An issue's address (#g/issues/LAN-123) opens it at the side of the Issues page (pageIssueList.ts).
+  if (v.id === 'issues') { const issue = wantCard; wantCard = null; return ixShow(issue); }
   // The summary draws on the next frame, and looks for the card again then.
   if (sumQueued) return;
   // The card is in the page's summary (pageSummary.ts), or in All the details (a build in Where each build and update is).
