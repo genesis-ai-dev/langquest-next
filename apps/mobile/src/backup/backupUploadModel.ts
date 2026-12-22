@@ -77,3 +77,12 @@ export function uploadsSummary(uploads: readonly UploadShown[], now: number): { 
 
 /** Whether the server is still working on one, so the list is read again. */
 export const stillOpening = (uploads: readonly Pick<UploadShown, 'status'>[]): boolean => uploads.some((u) => u.status === 'queued' || u.status === 'opening');
+
+/** Past this, waiting for the server is no longer the usual wait. */
+const LONG_WAIT_MS = 3 * 60_000;
+
+/** What to expect while the server opens one, `waited` ms so far: how long it takes, and that the page needs no reload. */
+export const waitLine = (waited: number): string => t(waited < LONG_WAIT_MS ? 'backup.upload.wait' : 'backup.upload.waitLong');
+
+/** How long until the list is read again: soon at first, since most backups open in seconds, then seldom. */
+export const readAgainMs = (waited: number): number => (waited < LONG_WAIT_MS ? 3_000 : 15_000);

@@ -109,6 +109,9 @@ export function backupWorking(
   return { percent: !opened && stretched !== null && stretched > 0 && stretched < 100 ? stretched : null, line };
 }
 
+/** Why the kept copy could not be written, where the phone can tell: its card is not in, its folder is not on the card, or the card is full. */
+export type FolderTrouble = 'out' | 'folder' | 'full';
+
 /** The last backup this phone saved for this person: when, where, and what it held. Kept in the event store's meta. */
 export interface BackupRecord extends BackupHolds {
   at: number;
@@ -116,8 +119,11 @@ export interface BackupRecord extends BackupHolds {
   parts: number;
   /** Saved on the phone itself, or on the card inside it: lost with the phone, so not one kept apart. */
   withPhone?: boolean;
-  /** When the kept folder last could not be written (the card out, or full); absent once it is written again. */
+  /** The folder it was saved in, where the picker opens the next time. */
+  dir?: string;
+  /** When the kept folder last could not be written, and why; absent once it is written again. */
   folderGone?: number;
+  folderWhy?: FolderTrouble;
   /** What the kept folder holds and this phone does not, as of that update: a recording whose file it lost, or another phone's work. */
   only?: BackupCounts;
 }
@@ -154,6 +160,33 @@ export function folderPlace(uri: string): FolderPlace {
 
 /** The volume Android's own storage names in a folder's address; null for any other address. */
 const volumeOf = (uri: string) => /^content:\/\/com\.android\.externalstorage\.documents\/tree\/([^/]+?)(?::|%3A)/i.exec(uri)?.[1] ?? null;
+
+/** The card or stick a folder is on, by Android's name for it (`6BFE-131A`); null on the phone itself, and for any other address. */
+export const cardOf = (uri: string) => (folderPlace(uri) === 'removable' ? volumeOf(uri) : null);
+
+/**
+ * The cards and sticks in the phone now, by those names, from Android's list of what is mounted for
+ * this app (`/proc/self/mounts`), which every app may read of itself. Null when the list does not
+ * name the phone's own storage either, so its silence about a card says nothing.
+ */
+export function cardsIn(mounts: string): string[] | null {
+  const names = new Set([...mounts.matchAll(/^\S+ \/storage\/([^/\s]+) /gm)].map((m) => m[1]!));
+  return names.has('emulated') ? [...names].filter((n) => n !== 'emulated' && n !== 'self') : null;
+}
+
+/**
+ * Where Android's picker opens. Left to itself it opens on the phone's own folders, with the card
+ * behind its menu. So: in the folder picked `last`, when it is still there; else at the top of its
+ * card; else of a card or stick that is in, another than the one the kept copy is on when there are
+ * two (`keptUri`), since a save is to be kept apart. Undefined with none in: Android decides.
+ */
+export function pickerStart(cards: readonly string[], last: { uri: string; there: boolean } | null, keptUri: string | null): string | undefined {
+  const at = (id: string) => `content://com.android.externalstorage.documents/document/${id}`;
+  const lastCard = last && cardOf(last.uri);
+  if (last?.there && lastCard) return at(/\/tree\/([^/]+)/.exec(last.uri)![1]!);
+  const card = cards.find((c) => c === lastCard) ?? cards.find((c) => c !== (keptUri && cardOf(keptUri))) ?? cards[0];
+  return card && at(`${card}%3A`);
+}
 
 /**
  * Whether a backup saved in `uri` goes with the phone: on the phone itself, or on the card its kept
@@ -267,7 +300,18 @@ export function backupLine(records: BackupRecords, kept: 'card' | 'folder' | nul
 /** That the kept copy could not be written, on the fold and on Me; null when it is well. */
 export function keptTrouble(records: BackupRecords, kept: 'card' | 'folder' | null): string | null {
   if (!kept || !records.folder?.folderGone) return null;
-  return kept === 'card' ? t('backup.line.cardGone') : t('backup.line.folderGone');
+  if (kept === 'folder') return t('backup.line.folderGone');
+  switch (records.folder.folderWhy) {
+    case 'folder': return t('backup.line.cardFolder');
+    case 'out': return t('backup.line.cardOut');
+    case 'full': return t('backup.line.cardFull');
+    default: return t('backup.line.cardGone');
+  }
+}
+
+/** What to do about it, beside the button that chooses the folder again. */
+export function troubleHelp(folder: Pick<BackupRecord, 'folderWhy'>): string {
+  return folder.folderWhy === 'folder' ? t('backup.card.again') : outcomeLine(folder.folderWhy === 'full' ? 'no-room' : 'gone');
 }
 
 /** Why a save, a folder update or a restore did not go through, in words. */
