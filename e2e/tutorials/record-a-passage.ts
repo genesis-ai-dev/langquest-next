@@ -33,7 +33,9 @@ export const recordAPassage: Tutorial = {
     },
     {
       screen: 'passage_record',
-      part: (page) => [id(page, 'path-step-record'), page.getByText(uiPattern('passage.path.thenAskFor')).locator('visible=true').first()],
+      // Record, then the first check of the path: the line "Then ask for the peer check" went on 2026-12-18
+      // (docs/decisions/2026-12-18-the-path-shows-its-order-by-number.md), and the checks are numbered rows.
+      part: (page) => [id(page, 'path-step-record'), button(page, /^\d+\. Peer check/)],
       say: 'First you record the passage in your own language. Then you finish it, and ask for a check.'
     },
     {
