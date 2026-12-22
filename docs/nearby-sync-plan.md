@@ -3744,7 +3744,7 @@ For iPhones (phase 5, section 7), answered by phase 5's own test:
 | With the advert going off and on again each two seconds for a new name, does Core Bluetooth answer every `startAdvertising` once and in order, and does one ever go unanswered? Read `onSalt` and `ADVERTISE_FAILED` over an hour beside another iPhone. | `BleFind.swift` asks for one start at a time and gives an answer ten seconds (section 15.25). If answers come late or doubled, the name on the air goes stale and the two iPhones stop echoing. |
 | On an iPhone on no Wi-Fi network, with Local Network allowed, does the check answer `granted` (it looks over Apple's direct Wi-Fi since 2026-12-11), and how long does it take? | Under the switch two iPhones use direct Wi-Fi only once the check says yes. If it stays `unknown` in the field, recordings between iPhones wait for a card's tap. |
 | Two iPhones, one with Wi-Fi off in Settings, then both turned off from Control Center instead: does direct Wi-Fi come up in either case, does the card come after the session that left a recording behind, and do Wi-Fi back on and Share recordings on both bring it across? | The card (15.27) rests on Wi-Fi off in Settings stopping direct Wi-Fi. Control Center only leaves the network, as Apple describes it, so there a recording that waits has another cause: read `upCode` and `localNet`. |
-| Two iPhones with Wi-Fi on, both sharing at full speed with one recording to bring: how many sessions does it take, and how long from the tap? Read `upCode` on each session. | A share tries direct Wi-Fi again after 10 seconds, doubling to a minute (15.28). If the first try misses often, the 30 seconds one link is given, or the search in `Awdl.swift`, is what to look at, and that needs a store build. |
+| Two iPhones with Wi-Fi on, both sharing at full speed with one recording to bring: how many sessions does it take, and how long from the tap? Read `upCode` on each session. | A share tries direct Wi-Fi again after 10 seconds, doubling to a minute (15.28). In the first test recorded, every try ended `JOIN_TIMEOUT` at the joining phone, with Wi-Fi on on both. Tests with an iPhone 17e and a Mac on 2026-12-21 showed why: an offline iPhone that has stopped looking for the other never connects. The change is to `Awdl.swift` and needs a store build; until then recordings between two offline iPhones wait. |
 | With an iPhone that has something new beside an Android with LangQuest open and nothing to do, which of the two opens the link, and how long after the iPhone's change? And beside an Android in a long session with a third phone? | The iPhone waits 90 seconds for the Android (`waitForAndroidMs`, 2026-12-11), a number not measured on phones. If the iPhone still opens links to Androids that read its name, the wait is too short; if the Android comes within a few seconds every time, a pair with an older build waits longer than it need. |
 | An iPhone taps Download from an Android's phone, both under the switch: does the Android connect within seconds of the call (15.26), do the save's files and sizes come over the hotspot, and does no pairing request show? | Once the save's share starts, the iPhone's run record says `card` `recordings` and a session with `role` `r` and `link` `hotspot` follows. A session with `role` `i` over `bluetooth` that drops means the Android did not come and the iPhone connected itself. |
 | What does a nearby phone that browses `_nlink._tcp` see of an iPhone's service: is the host name in its SRV record the phone's own name ("Marias-iPhone.local") or a made-up one? | The service's name is random, but the record points at a host name that iOS sets. If it names the phone, anyone browsing learns it while a link comes up, and only a different way to find the port would hide it. |
@@ -6288,10 +6288,20 @@ were online. What changed:
   yet, or a phone not known yet. A phone that was connected to learns who it shares with at Hello, not
   only at the end, so its row says "Sharing now". `waiting` is a teammate state beside `done`. The
   "What was shared" cards, the "Up to date" banner and `nearby.came.failed` are gone from 16 catalogs.
-- **The search for the other iPhone stays as it is.** On a Mac, starting the Bonjour search again (after
-  5 seconds, or when it waits) found a service about as fast as one long search. It was not measured
-  between two iPhones.
-- **Tests.** `nearbyRoom.test.ts` (recordings that waited for Wi-Fi), `shareRunModel.test.ts`,
+- **A missed Wi-Fi attempt no longer loses a message** (`bringUp` in `nearbyArrange.ts`). The records of the
+  same test showed what took so long. While a phone waits for a faster link it also reads the Bluetooth
+  pipe. When the attempt failed, the phone that had hosted went back to the pipe with that read still open,
+  and the session began a second one. The first took the teammate's next message and nobody heard it. Both
+  phones then waited, until one stalled at two minutes and the other recorded a drop, so the session never
+  ended `done` and the retry above never began. The attempt now reads through the session's own open read
+  (`next`), which the next step carries on with. This held for any two phones whose Wi-Fi link did not come
+  up, not only iPhones. The tests missed it because `memoryNearbyLink` let a second read replace the first;
+  it now gives each waiting read one message, as a phone does.
+- **Direct Wi-Fi between two offline iPhones still does not come up.** The way an iPhone joins
+  (`Awdl.join`) is not changed here. Tests with an offline iPhone later the same day found the cause, and
+  the change to it needs a new iPhone version.
+- **Tests.** `nearbyRoom.test.ts` (recordings that waited for Wi-Fi), `nearbySession.test.ts` and
+  `libraryTopUp.test.ts` (direct Wi-Fi that never comes up), `shareRunModel.test.ts`,
   `nearbyRunModel.test.ts` and `shareNearbyModel.test.ts`. Not yet run on a phone.
 
 ## 16. Sources
