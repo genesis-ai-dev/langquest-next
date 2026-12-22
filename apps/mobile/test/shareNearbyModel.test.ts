@@ -5,7 +5,7 @@ import { nearbyRunReducer, nearbyViewOf, NEARBY_RUN_START, type NearbyRunAction,
 import { NOTHING_TO_CARRY, type CarrySeen } from '../src/nearby/readyToCarryModel';
 import { nearbyRowShown } from '../src/nearby/nearbyRowModel';
 import {
-  connectHelp, endedWords, linesShown, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, nearbyButtonOf, nearbyRowWords, sameNearbyButton, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
+  CAME_WORDS, connectHelp, endedWords, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, nearbyButtonOf, nearbyRowWords, sameNearbyButton, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
   permissionWordsOf, SWITCH_PERMISSION_WORDS, switchLineOf, teammateRowsOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
 } from '../src/nearby/shareNearbyModel';
 
@@ -17,6 +17,11 @@ type Tree = { [k: string]: string | Tree };
 const en = { ...JSON.parse(readFileSync(join(ROOT, 'src/i18n/en.json'), 'utf8')), ...JSON.parse(readFileSync(join(ROOT, 'src/nearby/i18n/en.json'), 'utf8')) } as Tree;
 const disguiseEn = JSON.parse(readFileSync(join(ROOT, 'src/disguise/i18n/en.json'), 'utf8')) as Tree;
 const has = (tree: Tree, key: string) => typeof key.split('.').reduce<Tree | string | undefined>((at, k) => (typeof at === 'object' ? at[k] : undefined), tree) === 'string';
+
+const LINE = {
+  tag: 't', profileId: null as string | null, role: 'i' as const, how: 'silent', linkKind: null, eventsIn: 0, eventsOut: 0, refused: 0, filesIn: 0, filesOut: 0, filesFailed: 0, guideFilesIn: 0,
+  guideFilesShort: 0, docsIn: 0, noRoom: false, cutBackups: false, olderFromServer: false, workDone: false, triesAgain: false
+};
 
 const view = (over: Partial<Omit<Parameters<typeof nearbyViewOf>[0], 'run'>> = {}, run: Partial<NearbyRunState> = {}): NearbyView => nearbyViewOf({
   offered: true, iphone: false, tapCoversAll: false, whyNot: null, radiosOff: [], permissions: { state: 'granted', step: { t: 'ready' } }, worn: false, holding: 0, hold: true,
@@ -197,25 +202,14 @@ describe('Share nearby\'s states', () => {
     expect(['switch.offTitle', 'switch.offLine', 'switch.onlineTitle', 'switch.onlineLine'].filter((k) => !has(en, `nearby.${k}`))).toEqual([]);
     expect([STOP_WORDS.run, STOP_WORDS.level, STOP_WORDS.left]).toEqual([null, null, null]);
     for (const k of ['start', 'startLine', 'warning', 'warned', 'left', 'run', 'level']) expect(has(disguiseEn, `disguise.nearby.${k}`), k).toBe(true);
-    expect(endedWords('done')).toBeNull();
+    expect([endedWords('done'), endedWords('failed')]).toEqual([null, null]);
+    expect(has(en, 'nearby.state.retrying')).toBe(true);
   });
 
-  it('draws no line or row for a played-back advert or a stranger: nothing moved and nobody named', () => {
-    const line = {
-      tag: 't', profileId: null, role: 'i' as const, how: 'silent', linkKind: null, eventsIn: 0, eventsOut: 0, refused: 0, filesIn: 0, filesOut: 0, filesFailed: 0, guideFilesIn: 0, guideFilesShort: 0, docsIn: 0,
-      noRoom: false, cutBackups: false, olderFromServer: false, workDone: false
-    };
-    expect(linesShown([line])).toEqual([]);
-    expect(linesShown([line, { ...line, profileId: 'sam', how: 'done' }, { ...line, eventsIn: 2 }]).map((l) => l.profileId ?? l.eventsIn)).toEqual([2, 'sam']);
-    // Guide pictures and audio that came are something moved, though no recording or change did (5.12, Library files).
-    expect(linesShown([{ ...line, how: 'done', guideFilesIn: 5 }]).map((l) => l.guideFilesIn)).toEqual([5]);
-    expect(has(en, 'nearby.came.guideFilesIn')).toBe(true);
-    // So are guide files that waited for room: the person learns why they are missing.
-    expect(linesShown([{ ...line, how: 'done', guideFilesShort: 3 }]).map((l) => l.guideFilesShort)).toEqual([3]);
-    expect(has(en, 'nearby.came.guideFilesShort')).toBe(true);
-    // And the library's documents, which come at a session's end (2026-12-07).
-    expect(linesShown([{ ...line, how: 'done', docsIn: 9 }]).map((l) => l.docsIn)).toEqual([9]);
-    expect(has(en, 'nearby.came.docsIn')).toBe(true);
+  it('draws no row for a played-back advert or a stranger: nothing moved and nobody named', () => {
+    expect(teammateRowsOf([], [], false, { sessions: [LINE] })).toEqual([]);
+    expect(CAME_WORDS.map(([, k]) => k).filter((k) => !has(en, k))).toEqual([]);
+    expect(['refused', 'filesFailed', 'noRoom', 'guideFilesShort', 'cutBackups'].filter((k) => !has(en, `nearby.came.${k}`))).toEqual([]);
     expect(teammatesShown([{ tag: 'a', key: null, profileId: null, older: false, state: 'missed' }, { tag: 'b', key: null, profileId: null, older: false, state: 'maybe' }]).map((m) => m.tag)).toEqual(['b']);
   });
 });
@@ -266,8 +260,37 @@ describe("Share nearby's one list of teammates (2026-11-30)", () => {
     ]);
   });
 
+  // Carl's test, 2026-12-21: the numbers for the other phone stood in three or four places, and nothing plainly said a
+  // recording went across. One row says it all, as it moves and after.
+  it('says on the one row what went across: every session so far and the one under way', () => {
+    const sam = { ...LINE, tag: 't1', profileId: 'sam', how: 'done', filesOut: 2, eventsIn: 5 };
+    const current = { tag: 't1', role: 'i' as const, eventsIn: 1, eventsOut: 0, filesIn: 3, filesOut: 0, guideFilesIn: 0, docsIn: 0 };
+    const [row, ...rest] = teammateRowsOf([heard('t1', 'sam', 'exchanging')], [held('sam')], false, { sessions: [sam], current });
+    expect(rest).toEqual([]);
+    expect(row).toMatchObject({ state: 'exchanging', came: { filesOut: 2, filesIn: 3, eventsIn: 6, last: sam } });
+    // Gone from range, or the radios off once back online: the row and its numbers stay, for someone held nowhere too.
+    expect(teammateRowsOf([], [], false, { sessions: [sam, { ...sam, profileId: 'eve' }] }).map((r) => [r.key, r.state, r.came?.filesOut])).toEqual([['eve', null, 2], ['sam', null, 2]]);
+    expect(teammateRowsOf([heard('t1', 'sam', 'here')], []).map((r) => r.came)).toEqual([null]);
+  });
+
+  it('is up to date once nobody has anything new, but never while their recordings wait', () => {
+    const state = (s: Parameters<typeof heard>[2], f: Parameters<typeof teammateRowsOf>[3]) => teammateRowsOf([heard('t1', 'sam', s)], [], false, f)[0]!.state;
+    expect(state('here', {})).toBe('here');
+    expect(state('here', { level: true })).toBe('done');
+    expect(state('here', { level: true, waiting: new Set(['sam']) })).toBe('waiting');
+    expect(state('done', { level: true, waiting: new Set(['sam']) })).toBe('waiting');
+    expect(state('exchanging', { level: false, waiting: new Set(['sam']) })).toBe('exchanging');
+  });
+
+  it('shows no card online, where the work goes through the internet', () => {
+    const cards = [{ t: 'recordings' as const, key: 'k', profileId: 'sam', count: 1, who: 'wifi' as const }];
+    expect(view({ cards }).cards).toEqual(cards);
+    expect(view({ cards, offline: false }).cards).toEqual([]);
+  });
+
   it('shows a person heard under two tags once, and nobody where no one is heard or held', () => {
     expect(teammateRowsOf([heard('t1', 'sam', 'done'), heard('t2', 'sam', 'here')], [held('sam')]).map((r) => [r.key, r.state])).toEqual([['sam', 'done']]);
+    expect(teammateRowsOf([heard('t1', 'sam', 'done'), heard('t2', 'sam', 'exchanging')], []).map((r) => [r.key, r.tag, r.state])).toEqual([['sam', 't2', 'exchanging']]);
     expect(teammateRowsOf([], [])).toEqual([]);
     // A teammate heard but not on this language's list still has a row, with nothing held.
     expect(teammateRowsOf([heard('t1', 'eve', 'here')], []).map((r) => [r.key, r.held])).toEqual([['eve', null]]);

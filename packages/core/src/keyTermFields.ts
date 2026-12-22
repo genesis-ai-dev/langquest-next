@@ -33,17 +33,21 @@ export const KEY_TERM_FIELD_KINDS = ['text', 'choice', 'choices', 'words'] as co
 export type KeyTermFieldKind = (typeof KEY_TERM_FIELD_KINDS)[number];
 
 /** How a built-in field holds its value; a field someone added holds one of `KeyTermFieldKind`. */
-type BuiltInFieldKind = 'recording' | 'text' | 'yesNo' | 'choice' | 'forms' | 'notes' | 'history';
+type BuiltInFieldKind = 'recording' | 'text' | 'yesNo' | 'choice' | 'forms' | 'notes' | 'history' | 'media';
 
 /**
  * The fields every language starts with, in the order a word shows them
  * (fields someone added come after Other forms). Recording, the notes and
  * the history are what the app already kept; Definition, Proper noun,
- * Status and Other forms are new values on a word.
+ * Status and Other forms are new values on a word. Pictures and videos
+ * (`picture`, 2026-12-18) are the key-word list's own (`KeyWordDoc.media`,
+ * libraryDocs.ts): a word shows those of the list word it comes from
+ * (docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md).
  */
 const BUILT_IN_KEY_TERM_FIELDS: readonly { fieldId: string; kind: BuiltInFieldKind }[] = [
   { fieldId: 'recording', kind: 'recording' },
   { fieldId: 'definition', kind: 'text' },
+  { fieldId: 'picture', kind: 'media' },
   { fieldId: 'properNoun', kind: 'yesNo' },
   { fieldId: 'status', kind: 'choice' },
   { fieldId: 'otherForms', kind: 'forms' },
@@ -53,8 +57,8 @@ const BUILT_IN_KEY_TERM_FIELDS: readonly { fieldId: string; kind: BuiltInFieldKi
   { fieldId: 'history', kind: 'history' }
 ];
 
-/** Built-in ids, and the one kept for a field to come (a picture), which no added field may take. */
-export const RESERVED_KEY_TERM_FIELD_IDS: readonly string[] = [...BUILT_IN_KEY_TERM_FIELDS.map((f) => f.fieldId), 'picture'];
+/** Built-in ids, which no added field may take. `picture` was kept for pictures before they were built (2026-11-30). */
+export const RESERVED_KEY_TERM_FIELD_IDS: readonly string[] = BUILT_IN_KEY_TERM_FIELDS.map((f) => f.fieldId);
 
 /** Status's choices (TBX usage status): the word to use, a word in use, a word not to use. */
 export const KEY_TERM_STATUSES = ['preferred', 'inUse', 'doNotUse'] as const;
@@ -222,7 +226,7 @@ function added(defs: Record<string, KeyTermFieldDef> | undefined): [string, KeyT
 
 /**
  * Every field a language's key words have, in the order a word shows them:
- * Recording, Definition, Proper noun, Status, Other forms, the
+ * Recording, Definition, Pictures and videos, Proper noun, Status, Other forms, the
  * organization's own fields, the language's own fields, then the notes and
  * the history. Pass `language` null for the organization's own view (every
  * language that follows it).
@@ -243,8 +247,10 @@ export function keyTermFieldsFor(org: OrgKeyTermFields | undefined, language: La
   const own = (source: 'organization' | 'language') => ([fieldId, d]: [string, KeyTermFieldDef]): KeyTermField => ({
     fieldId, name: d.name.value, kind: d.kind.value as KeyTermFieldKind, source, options: optionsOf(d), ...say(fieldId, source)
   });
-  const head = BUILT_IN_KEY_TERM_FIELDS.slice(0, 5).map((f) => builtIn(f.fieldId, f.kind));
-  const tail = BUILT_IN_KEY_TERM_FIELDS.slice(5).map((f) => builtIn(f.fieldId, f.kind));
+  // The notes and the history come after the fields people added.
+  const notesAt = BUILT_IN_KEY_TERM_FIELDS.findIndex((f) => f.fieldId === 'notes');
+  const head = BUILT_IN_KEY_TERM_FIELDS.slice(0, notesAt).map((f) => builtIn(f.fieldId, f.kind));
+  const tail = BUILT_IN_KEY_TERM_FIELDS.slice(notesAt).map((f) => builtIn(f.fieldId, f.kind));
   const orgFields = added(org?.defs).map(own('organization'));
   const languageFields = language ? added(language.defs).filter(([id]) => !org?.defs[id]?.kind.value).map(own('language')) : [];
   return [...head, ...orgFields, ...languageFields, ...tail];

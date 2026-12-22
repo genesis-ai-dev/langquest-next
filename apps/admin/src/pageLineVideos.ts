@@ -23,7 +23,7 @@ export const VL_CSS = String.raw`
 /** Pure: the words of each state and end. */
 export const VL_LOGIC = String.raw`
 const VL_STATES = { you: 'Waits on you', claude: 'Claude writes the change', test: 'Test film and checks, then it merges itself', film: 'Merged: waits for the next film', app: 'Claude fixes the app' };
-const VL_ENDS = { filmed: ['✓', 'Filmed again'], unneeded: ['✓', 'No change needed'], rejected: ['×', 'Rejected', true], closed: ['×', 'Closed with no merge', true], linear: ['L', 'Sent to Linear as an app issue', true] };
+const VL_ENDS = { filmed: ['✓', 'Filmed again'], unneeded: ['✓', 'No change needed'], rejected: ['×', 'Rejected', true], closed: ['×', 'Closed with no merge', true], linear: ['L', 'Filed as an app issue', true] };
 /**
  * A change's bar (pageLine.ts lnParts) from its moments (sources/videoLine.ts). sent: when a message to Claude went
  * from one of its cards, sent and not yet in the server's moments (pageSends.ts SENDS): a bar that waits on the
@@ -56,7 +56,7 @@ function vlCard(id) {
   const c = (d.line || []).find((x) => x.id === id);
   if (!c) return null;
   const ids = [c.id, ...(c.also || [])];
-  const cards = d.admin.filter((a) => ids.includes(a.sid)).map(adminCard).join('');
+  const cards = d.admin.filter((a) => ids.includes(a.sid)).map((a) => adminCard(a)).join('');
   const said = (st) => VL_STATES[st] || (VL_ENDS[st] || [0, st])[1];
   return (cards ? '<div class="icards vq">' + cards + '</div>' : '') +
     '<article class="icard"><header class="ihead"><div class="ihl"><p class="itags"><span class="tag">' + esc(languageName(c.language)) + '</span></p>' +

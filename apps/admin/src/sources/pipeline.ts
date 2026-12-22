@@ -504,8 +504,8 @@ export function pipelineAlerts(p: Pipeline, now = Date.now()): Alert[] {
   return out;
 }
 
-/** "Choosing study guides …" or "PR 596": what a change does, when its title is known. */
-const changeName = (pr: number | null, title: string | null) => (title ? `"${plainTitle(title)}" (PR ${pr})` : `PR ${pr}`);
+/** "Choosing study guides …" or "pull request 596": what a change does, when its title is known (never "PR", LAN-564). */
+const changeName = (pr: number | null, title: string | null) => (title ? `"${plainTitle(title)}" (pull request ${pr})` : `Pull request ${pr}`);
 
 /**
  * A copy line in plain words: which change people with the store app do not
@@ -518,8 +518,8 @@ function copyLine(platform: 'ios' | 'android', build: string, u: Pick<UpdateCard
   const others = u.also.length + u.more;
   const what = changeName(u.pr, u.title) + (others ? ` and ${others} more ${others === 1 ? 'change' : 'changes'}` : '');
   const are = others ? 'are' : 'is';
-  const todo = u.waiting === BLOCKED_WAIT ? `Fix the copy workflow (release-copy-conflict.yml), then copy PR ${u.copy}.` : `Open copy PR ${u.copy} and finish it.`;
-  return `${what} ${are} not yet in the ${store} app (${phone} ${build}). Copy PR ${u.copy} sends ${others ? 'these changes' : 'this change'} to that build as an update. Copy PR ${u.copy} ${u.waiting}. ${todo}`;
+  const todo = u.waiting === BLOCKED_WAIT ? `Fix the copy workflow (release-copy-conflict.yml), then copy pull request ${u.copy}.` : `Open copy pull request ${u.copy} and finish it.`;
+  return `${what} ${are} not yet in the ${store} app (${phone} ${build}). Copy pull request ${u.copy} sends ${others ? 'these changes' : 'this change'} to that build as an update. Copy pull request ${u.copy} ${u.waiting}. ${todo}`;
 }
 
 export function pipelineFrom(i: PipelineInputs, repo = 'genesis-ai-dev/langquest-next'): Pipeline {

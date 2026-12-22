@@ -1,7 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BACKUP_HEADER_MAX, BACKUP_TRAILER_BYTES, readBackupHead } from '@langquest-next/core/backup';
+import { bytesToHex } from '@langquest-next/core/nearby';
 import { fromService, resolveRange } from './blobs';
 import { serviceClient, type Env } from './env';
+import { subtleSha256 } from './nearbyKeys';
 import { RELAY_MAX_BODY, relayAs, type RelayWork } from './relay';
 
 /**
@@ -25,7 +27,10 @@ import { RELAY_MAX_BODY, relayAs, type RelayWork } from './relay';
  *   POST   /api/backup-files/expire         every upload past its date (the job, service key)
  *
  * The file is deleted once the job has opened it, and after 7 days at most, as the organization
- * export's is. The rows are private (`backup_uploads`, migration 20261218100000_backups.sql).
+ * export's is; the row goes with it then (`expireBackups`, which the Worker's ten-minute tick also
+ * runs, so nothing waits for someone to upload or look). Deleting an account dates its rows now
+ * (`_delete_account`, migration 20261221220500_backup_uploads_go.sql), so they go at the next tick.
+ * The rows are private (`backup_uploads`, migration 20261218100000_backups.sql).
  */
 
 export type UploadStatus = 'uploading' | 'queued' | 'opening' | 'done' | 'failed' | 'expired';
@@ -34,6 +39,8 @@ export type UploadStatus = 'uploading' | 'queued' | 'opening' | 'done' | 'failed
 export interface UploadPart {
   partNumber: number;
   etag: string;
+  /** How long each part of its upload is, but the last. Absent on one begun when parts were OLD_PART_BYTES long. */
+  bytes?: number;
 }
 
 export interface UploadRow {
@@ -44,6 +51,8 @@ export interface UploadRow {
   uploadedBy: string;
   orgIds: string[];
   sizeBytes: number;
+  /** Of the first bytes sent to begin it; null for one begun before 2026-12-21. */
+  headSha256: string | null;
   uploadId: string | null;
   parts: UploadPart[];
   status: UploadStatus;
@@ -65,7 +74,7 @@ export interface BackupUploadView {
   orgIds: string[];
   sizeBytes: number;
   status: UploadStatus;
-  /** The part numbers already uploaded, and how many the file takes, each `partBytes` long but the last. */
+  /** The part numbers already uploaded, and how many the file takes, each the answer's `partBytes` long but the last. */
   partsDone: number[];
   partCount: number;
   createdAt: string;
@@ -82,6 +91,7 @@ export interface NewUpload {
   uploadedBy: string;
   orgIds: string[];
   sizeBytes: number;
+  headSha256: string;
   uploadId: string;
 }
 
@@ -91,7 +101,7 @@ export interface BackupStore {
   /** A new row, uploading; null when one for the same uploader, backup and part was made meanwhile. */
   create(row: NewUpload): Promise<UploadRow | null>;
   /** The row begun again from `from`: a new multipart upload, no parts, no result, a new week; null when its status moved meanwhile. */
-  restart(id: string, from: UploadStatus, row: Pick<NewUpload, 'orgIds' | 'sizeBytes' | 'uploadId'>, now: number): Promise<UploadRow | null>;
+  restart(id: string, from: UploadStatus, row: Pick<NewUpload, 'orgIds' | 'sizeBytes' | 'headSha256' | 'uploadId'>, now: number): Promise<UploadRow | null>;
   /** Records a part (in place of one of the same number) while the row is uploading; null when it no longer is. */
   addPart(id: string, part: UploadPart): Promise<UploadRow | null>;
   /** Moves a row from one status to another, with a code when it failed; null when it was not in `from`. */
@@ -100,9 +110,12 @@ export interface BackupStore {
   list(uploadedBy: string): Promise<UploadRow[]>;
   /**
    * Rows past their date, as they were before, now expired: the uploader's, or with null everyone's
-   * (at most EXPIRE_BATCH at a time). A row being opened is left to the job.
+   * (at most EXPIRE_BATCH at a time). A row being opened is left to the job. A row already expired
+   * whose file did not go comes again, so its file and the row go at the next pass.
    */
   expire(uploadedBy: string | null, now: number): Promise<UploadRow[]>;
+  /** Deletes expired rows, once their files are gone: no record of who uploaded what stays past the week. */
+  remove(ids: readonly string[]): Promise<void>;
 }
 
 export interface BackupBucket {
@@ -131,8 +144,14 @@ export interface BackupDeps {
   now(): number;
 }
 
-/** Each part the browser sends: R2 takes parts of at least 5 MiB but the last, and a Worker a body of at most 100 MB. */
-export const PART_BYTES = 50 * 1024 * 1024;
+/**
+ * Each part sent: the shortest R2 takes (the last may be shorter), since a part is what a dropped
+ * connection loses and what the bar moves by, and backups are sent from places where 50 MB takes
+ * a quarter of an hour. The largest file is then 820 parts, of the 10,000 R2 takes.
+ */
+export const PART_BYTES = 5 * 1024 * 1024;
+/** How long parts were until 2026-12-21: an upload begun then goes on with them, since R2 needs every part but the last alike. */
+export const OLD_PART_BYTES = 50 * 1024 * 1024;
 /** The most a file may be: FAT32 takes 4 GB a file, and a part closes at 2 GB (core `BACKUP_PART_BYTES`). */
 export const MAX_SIZE = 4 * 1024 ** 3 - 1;
 /** The file's first bytes the browser sends to begin: the magic, the length and a header at its largest. */
@@ -143,14 +162,15 @@ export const EXPIRE_BATCH = 200;
 
 export const backupKey = (uploadedBy: string, backupId: string, part: number) => `backups/${uploadedBy}/${backupId}-${part}.lqb`;
 const keyOf = (r: UploadRow) => backupKey(r.uploadedBy, r.backupId, r.part);
-export const partCountOf = (size: number) => Math.max(1, Math.ceil(size / PART_BYTES));
-/** Part n's length: PART_BYTES, the last what is left. */
-export const partLengthOf = (size: number, n: number) => (n < partCountOf(size) ? PART_BYTES : size - PART_BYTES * (partCountOf(size) - 1));
+export const partBytesOf = (r: Pick<UploadRow, 'parts'>) => (r.parts[0] ? r.parts[0].bytes ?? OLD_PART_BYTES : PART_BYTES);
+export const partCountOf = (size: number, each = PART_BYTES) => Math.max(1, Math.ceil(size / each));
+/** Part n's length: `each`, the last what is left. */
+export const partLengthOf = (size: number, n: number, each = PART_BYTES) => (n < partCountOf(size, each) ? each : size - each * (partCountOf(size, each) - 1));
 
 export function viewOf(r: UploadRow): BackupUploadView {
   return {
     id: r.id, backupId: r.backupId, part: r.part, orgIds: r.orgIds, sizeBytes: r.sizeBytes, status: r.status,
-    partsDone: [...new Set(r.parts.map((p) => p.partNumber))].sort((a, b) => a - b), partCount: partCountOf(r.sizeBytes),
+    partsDone: [...new Set(r.parts.map((p) => p.partNumber))].sort((a, b) => a - b), partCount: partCountOf(r.sizeBytes, partBytesOf(r)),
     createdAt: r.createdAt, startedAt: r.startedAt, finishedAt: r.finishedAt, expiresAt: r.expiresAt, result: r.result, error: r.error
   };
 }
@@ -226,14 +246,30 @@ async function nudge(rows: readonly UploadRow[], deps: BackupDeps): Promise<void
   if (waiting) await startJob(deps);
 }
 
-/** Rows past their date expire, and their files go: an unfinished upload is aborted, a whole file deleted. */
-async function expire(uploadedBy: string | null, deps: BackupDeps): Promise<UploadRow[]> {
+/**
+ * Rows past their date expire, their files go (an unfinished upload is aborted, a whole file
+ * deleted), and then the rows go. A row whose file could not be deleted stays expired, and the
+ * next pass tries again, so no file is left with no row to find it.
+ */
+async function expire(uploadedBy: string | null, deps: Pick<BackupDeps, 'store' | 'bucket' | 'now'>): Promise<UploadRow[]> {
   const rows = await deps.store.expire(uploadedBy, deps.now());
+  const gone: string[] = [];
   for (const r of rows) {
     if (r.status === 'uploading' && r.uploadId) await deps.bucket.abort(keyOf(r), r.uploadId).catch(() => undefined);
-    await deps.bucket.delete(keyOf(r)).catch(() => undefined);
+    const deleted = await deps.bucket.delete(keyOf(r)).then(() => true, (e: unknown) => {
+      console.error(`backups: the file of ${r.id} was not deleted`, e);
+      return false;
+    });
+    if (deleted) gone.push(r.id);
   }
+  if (gone.length) await deps.store.remove(gone);
   return rows;
+}
+
+/** Everyone's uploads past their date, one batch (the Worker's ten-minute tick): how many expired, and whether more wait. */
+export async function expireBackups(deps: Pick<BackupDeps, 'store' | 'bucket' | 'now'>): Promise<{ expired: number; more: boolean }> {
+  const rows = await expire(null, deps);
+  return { expired: rows.length, more: rows.length >= EXPIRE_BATCH };
 }
 
 /**
@@ -241,8 +277,10 @@ async function expire(uploadedBy: string | null, deps: BackupDeps): Promise<Uplo
  * missing. The head is checked before any byte of the file is taken: a backup, of a format this
  * server reads, sealed for a key it holds, naming an organization the person is a live member of
  * with backups turned on. A queued, opening or done upload answers as it is; a failed or expired
- * one, or one under way for another file of the same id, begins again. So does a done one of
- * another size: a kept folder packed again after it was updated (a file of one id never changes).
+ * one, or one under way or done for another file of the same id, begins again: a kept folder packed
+ * again after it was updated (a saved file of one id never changes). Another size says it is
+ * another file, and so do other first bytes, which name the folder's update: a folder can be
+ * updated and keep its size.
  */
 async function begin(request: Request, profileId: string, deps: BackupDeps): Promise<Response> {
   const size = Number(request.headers.get('x-backup-size'));
@@ -273,40 +311,47 @@ async function begin(request: Request, profileId: string, deps: BackupDeps): Pro
   }
 
   const key = backupKey(profileId, header.id, header.part);
+  const headSha256 = bytesToHex(await subtleSha256(bytes));
+  // A newer update of a folder waits for the one before: answering with that one's upload would show its result as the new one's.
+  const otherFile = (r: UploadRow) => r.sizeBytes !== size || (r.headSha256 !== null && r.headSha256 !== headSha256);
   let row = await deps.store.find(profileId, header.id, header.part);
   if (!row) {
     const { uploadId } = await deps.bucket.create(key);
-    row = await deps.store.create({ backupId: header.id, part: header.part, uploadedBy: profileId, orgIds: header.orgIds, sizeBytes: size, uploadId });
+    row = await deps.store.create({ backupId: header.id, part: header.part, uploadedBy: profileId, orgIds: header.orgIds, sizeBytes: size, headSha256, uploadId });
     if (!row) {
       // Another request made the row first (two tabs): this upload goes, and theirs answers.
       await deps.bucket.abort(key, uploadId).catch(() => undefined);
       row = await deps.store.find(profileId, header.id, header.part);
       if (!row) throw new Error('backup_uploads: the row made meanwhile is gone');
     }
-  } else if (row.status === 'failed' || row.status === 'expired' || (row.status === 'done' && row.sizeBytes !== size)
-    || (row.status === 'uploading' && (!row.uploadId || row.sizeBytes !== size || !sameIds(row.orgIds, header.orgIds)))) {
+  } else if (row.status === 'failed' || row.status === 'expired' || (row.status === 'done' && otherFile(row))
+    || (row.status === 'uploading' && (!row.uploadId || otherFile(row) || !sameIds(row.orgIds, header.orgIds)))) {
     // Begun again in a new multipart upload, so no part of another file is mixed in.
     if (row.status === 'uploading' && row.uploadId) await deps.bucket.abort(key, row.uploadId).catch(() => undefined);
     const { uploadId } = await deps.bucket.create(key);
-    const again = await deps.store.restart(row.id, row.status, { orgIds: header.orgIds, sizeBytes: size, uploadId }, deps.now());
+    const again = await deps.store.restart(row.id, row.status, { orgIds: header.orgIds, sizeBytes: size, headSha256, uploadId }, deps.now());
     if (!again) await deps.bucket.abort(key, uploadId).catch(() => undefined);
     row = again ?? (await deps.store.get(row.id)) ?? row;
   }
-  return json(200, { upload: viewOf(row), partBytes: PART_BYTES });
+  if ((row.status === 'queued' || row.status === 'opening') && otherFile(row)) {
+    return json(409, { error: 'The server is still opening the backup sent before. Try again in a few minutes.', code: 'busy' });
+  }
+  return json(200, { upload: viewOf(row), partBytes: partBytesOf(row) });
 }
 
-/** One part, straight into R2: each exactly PART_BYTES long but the last, as R2 needs. Sending one again replaces it. */
+/** One part, straight into R2: each exactly as long as the upload's others but the last, as R2 needs. Sending one again replaces it. */
 async function putPart(request: Request, row: UploadRow, n: number, deps: BackupDeps): Promise<Response> {
   if (row.status !== 'uploading' || !row.uploadId) return json(409, { error: 'This upload takes no more parts.', upload: viewOf(row) });
-  const count = partCountOf(row.sizeBytes);
+  const each = partBytesOf(row);
+  const count = partCountOf(row.sizeBytes, each);
   if (!Number.isInteger(n) || n < 1 || n > count) return json(400, { error: `Parts are numbered from 1 to ${count}.`, code: 'part-number' });
   const length = Number(request.headers.get('content-length') ?? NaN);
   if (!Number.isSafeInteger(length) || length < 0) return json(411, { error: 'Send the part with its length.' });
-  if (length > PART_BYTES) return json(413, { error: `A part is at most ${PART_BYTES} bytes.`, code: 'part-size', want: partLengthOf(row.sizeBytes, n) });
-  const want = partLengthOf(row.sizeBytes, n);
+  const want = partLengthOf(row.sizeBytes, n, each);
+  if (length > each) return json(413, { error: `A part is at most ${each} bytes.`, code: 'part-size', want });
   if (length !== want) return json(400, { error: `Part ${n} must be ${want} bytes.`, code: 'part-size', want });
   const { etag } = await deps.bucket.part(keyOf(row), row.uploadId, n, request.body ?? new ReadableStream(), length);
-  const updated = await deps.store.addPart(row.id, { partNumber: n, etag });
+  const updated = await deps.store.addPart(row.id, { partNumber: n, etag, ...(each === OLD_PART_BYTES ? {} : { bytes: each }) });
   if (!updated) return json(409, { error: 'This upload takes no more parts.' });
   return json(200, { etag, partsDone: viewOf(updated).partsDone });
 }
@@ -323,11 +368,11 @@ async function finish(row: UploadRow, profileId: string, deps: BackupDeps): Prom
   if (!(await deps.mayUpload(profileId, row.orgIds))) {
     return json(403, { error: 'Only a member of its organization may upload this backup, and only where backups are turned on.', code: 'not-allowed' });
   }
-  const count = partCountOf(row.sizeBytes);
+  const count = partCountOf(row.sizeBytes, partBytesOf(row));
   const parts = new Map(row.parts.filter((p) => p.partNumber >= 1 && p.partNumber <= count).map((p) => [p.partNumber, p]));
   const missing = Array.from({ length: count }, (_, i) => i + 1).filter((k) => !parts.has(k));
   if (missing.length) return json(409, { error: 'Some parts are not uploaded yet.', code: 'missing-parts', missing });
-  const { size } = await deps.bucket.complete(keyOf(row), row.uploadId, [...parts.values()].sort((a, b) => a.partNumber - b.partNumber));
+  const { size } = await deps.bucket.complete(keyOf(row), row.uploadId, [...parts.values()].sort((a, b) => a.partNumber - b.partNumber).map(({ partNumber, etag }) => ({ partNumber, etag })));
   if (size !== row.sizeBytes) {
     await deps.bucket.delete(keyOf(row)).catch(() => undefined);
     const failed = await deps.store.move(row.id, 'uploading', 'failed', 'wrong-size');
@@ -354,8 +399,7 @@ async function forTheJob(request: Request, url: URL, deps: BackupDeps): Promise<
   if (!(await fromService(request, deps.serviceKey))) return json(403, { error: 'Only the backup job may do this.' });
   if (url.pathname === EXPIRE_PATH) {
     if (method !== 'POST') return json(405, { error: 'Only POST is supported.' });
-    const rows = await expire(null, deps);
-    return json(200, { expired: rows.length, more: rows.length >= EXPIRE_BATCH });
+    return json(200, await expireBackups(deps));
   }
   const m = FILE.exec(url.pathname);
   if (!m) return json(404, { error: 'Not found.' });
@@ -413,13 +457,13 @@ export function r2BackupBucket(r2: R2Bucket): BackupBucket {
 }
 
 interface DbRow {
-  id: string; backup_id: string; part: number; uploaded_by: string; org_ids: string[]; size_bytes: number | string; upload_id: string | null;
+  id: string; backup_id: string; part: number; uploaded_by: string; org_ids: string[]; size_bytes: number | string; head_sha256: string | null; upload_id: string | null;
   parts: UploadPart[] | null; status: UploadStatus; created_at: string; started_at: string | null; finished_at: string | null; expires_at: string;
   result: unknown; error: string | null;
 }
 
 const toRow = (r: DbRow): UploadRow => ({
-  id: r.id, backupId: r.backup_id, part: r.part, uploadedBy: r.uploaded_by, orgIds: r.org_ids, sizeBytes: Number(r.size_bytes), uploadId: r.upload_id,
+  id: r.id, backupId: r.backup_id, part: r.part, uploadedBy: r.uploaded_by, orgIds: r.org_ids, sizeBytes: Number(r.size_bytes), headSha256: r.head_sha256, uploadId: r.upload_id,
   parts: Array.isArray(r.parts) ? r.parts : [], status: r.status, createdAt: r.created_at, startedAt: r.started_at, finishedAt: r.finished_at,
   expiresAt: r.expires_at, result: r.result ?? null, error: r.error
 });
@@ -444,7 +488,7 @@ export function supabaseBackupStore(service: SupabaseClient): BackupStore {
     },
     async create(r) {
       const { data, error } = await table().insert({
-        backup_id: r.backupId, part: r.part, uploaded_by: r.uploadedBy, org_ids: r.orgIds, size_bytes: r.sizeBytes, upload_id: r.uploadId
+        backup_id: r.backupId, part: r.part, uploaded_by: r.uploadedBy, org_ids: r.orgIds, size_bytes: r.sizeBytes, head_sha256: r.headSha256, upload_id: r.uploadId
       }).select();
       if (error?.code === '23505') return null;
       if (error) throw fail('backup_uploads insert', error);
@@ -453,24 +497,17 @@ export function supabaseBackupStore(service: SupabaseClient): BackupStore {
     async restart(id, from, r, now) {
       // Dated now, so it lists as the newest: to the person it is a new upload.
       const { data, error } = await table().update({
-        status: 'uploading', org_ids: r.orgIds, size_bytes: r.sizeBytes, upload_id: r.uploadId, parts: [], result: null, error: null,
+        status: 'uploading', org_ids: r.orgIds, size_bytes: r.sizeBytes, head_sha256: r.headSha256, upload_id: r.uploadId, parts: [], result: null, error: null,
         created_at: iso(now), started_at: null, finished_at: null, expires_at: iso(now + KEEP_MS)
       }).eq('id', id).eq('status', from).select();
       if (error) throw fail('backup_uploads restart', error);
       return one(data);
     },
     async addPart(id, part) {
-      // Parts arrive side by side: each write holds only if the list is still the one it read.
-      for (let tries = 0; tries < 10; tries++) {
-        const row = await store.get(id);
-        if (!row || row.status !== 'uploading') return null;
-        const parts = [...row.parts.filter((p) => p.partNumber !== part.partNumber), part].sort((a, b) => a.partNumber - b.partNumber);
-        const { data, error } = await table().update({ parts }).eq('id', id).eq('status', 'uploading').eq('parts', JSON.stringify(row.parts)).select();
-        if (error) throw fail('backup_uploads part', error);
-        const written = one(data);
-        if (written) return written;
-      }
-      throw new Error('backup_uploads part: the parts list kept changing');
+      // In the database, whose lock on the row keeps parts that arrive together (migration 20261221200000_backup_files_and_parts.sql).
+      const { data, error } = await service.rpc('backup_add_part', { p_id: id, p_part: part });
+      if (error) throw fail('backup_add_part', error);
+      return one(data);
     },
     async move(id, from, to, error) {
       const ended = to === 'failed' || to === 'done' ? { finished_at: new Date().toISOString() } : {};
@@ -484,17 +521,23 @@ export function supabaseBackupStore(service: SupabaseClient): BackupStore {
       return (data as DbRow[]).map(toRow);
     },
     async expire(uploadedBy, now) {
-      let q = table().select().neq('status', 'expired').neq('status', 'opening').lt('expires_at', iso(now));
+      // Already expired ones too: their file did not go at an earlier pass, or they expired before rows were deleted.
+      let q = table().select().neq('status', 'opening').lt('expires_at', iso(now));
       if (uploadedBy !== null) q = q.eq('uploaded_by', uploadedBy);
       const { data, error } = await q.order('expires_at', { ascending: true }).limit(EXPIRE_BATCH);
       if (error) throw fail('backup_uploads expiring', error);
       const due = (data as DbRow[]).map(toRow);
-      if (due.length === 0) return [];
-      const done = await table().update({ status: 'expired' }).in('id', due.map((r) => r.id)).neq('status', 'expired').neq('status', 'opening')
+      const fresh = due.filter((r) => r.status !== 'expired');
+      if (fresh.length === 0) return due;
+      const done = await table().update({ status: 'expired' }).in('id', fresh.map((r) => r.id)).neq('status', 'expired').neq('status', 'opening')
         .lt('expires_at', iso(now)).select('id');
       if (done.error) throw fail('backup_uploads expire', done.error);
       const ids = new Set((done.data as { id: string }[]).map((r) => r.id));
-      return due.filter((r) => ids.has(r.id));
+      return due.filter((r) => r.status === 'expired' || ids.has(r.id));
+    },
+    async remove(ids) {
+      const { error } = await table().delete().in('id', [...ids]).eq('status', 'expired');
+      if (error) throw fail('backup_uploads delete', error);
     }
   };
   return store;

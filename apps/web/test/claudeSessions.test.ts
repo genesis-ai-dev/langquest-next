@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLAUDE_SESSIONS_RULE, handleClaudeSessions, parseSessions, SessionRefused, type ClaudeSessionsDeps } from '../worker/claudeSessions';
+import { CLAUDE_SESSIONS_RULE, handleClaudeSessions, parseReadings, parseSessions, SessionRefused, type ClaudeSessionsDeps } from '../worker/claudeSessions';
 
 /**
  * The door that keeps each Claude session's tokens (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md):
@@ -13,13 +13,18 @@ const SESSION = {
   models: { 'claude-sonnet-5-5[1m]': { input: 30, output: 30000, cacheRead: 7000000, cacheWrite: 193409, usd: 4.1 } }
 };
 
+/** One hourly reading of the Frontier plan (claude-plan.yml), as scripts/claude-sessions.mjs sends it. */
+const READING = { run: 50843657832, readAt: '2026-12-20T14:18:38Z', fiveUsed: 0, fiveResets: '2026-12-20T19:10:00Z', weekUsed: 0.99,
+  weekResets: '2026-12-21T18:00:00Z', status: 'allowed_warning', none: false };
+
 function deps() {
-  const kept: unknown[] = [];
+  const kept: unknown[] = [], readings: unknown[] = [];
   const d: ClaudeSessionsDeps = {
     verify: async (token, rule) => (token === 'good' && rule === CLAUDE_SESSIONS_RULE ? { runId: '1', workflowRef: rule.workflowRef } as never : null),
-    put: async (s) => { kept.push(...s); return s.length; }
+    put: async (s) => { kept.push(...s); return s.length; },
+    putReadings: async (r) => { readings.push(...r); return r.length; }
   };
-  return { d, kept };
+  return { d, kept, readings };
 }
 const req = (auth: string | null, body: unknown, method = 'POST') =>
   new Request('https://next.langquest.org/api/claude-sessions', { method, headers: auth ? { authorization: `Bearer ${auth}` } : {}, ...(method === 'POST' ? { body: JSON.stringify(body) } : {}) });
@@ -61,10 +66,38 @@ describe('the door', () => {
     const { d, kept } = deps();
     const ok = await handleClaudeSessions(req('good', { sessions: [SESSION] }), d);
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ kept: 1 });
+    expect(await ok.json()).toEqual({ kept: 1, readings: 0 });
     expect(kept).toHaveLength(1);
     const no = await handleClaudeSessions(req('good', { sessions: [{ ...SESSION, agent: '' }] }), d);
     expect(no.status).toBe(400);
     expect((await no.json() as { error: string }).error).toMatch(/agent/);
+  });
+});
+
+describe('the plan readings (docs/decisions/2026-12-21-every-dashboard-page-shows-the-claude-plan-line.md)', () => {
+  it('takes the shares and times, and a run with no reading', () => {
+    expect(parseReadings({ sessions: [] })).toEqual([]);
+    expect(parseReadings({ readings: [READING] })[0]).toEqual({ ...READING, readAt: '2026-12-20T14:18:38.000Z', fiveResets: '2026-12-20T19:10:00.000Z', weekResets: '2026-12-21T18:00:00.000Z' });
+    expect(parseReadings({ readings: [{ run: 7, readAt: '2026-12-20T15:13:08Z', none: true }] })[0])
+      .toEqual({ run: 7, readAt: '2026-12-20T15:13:08.000Z', fiveUsed: null, fiveResets: null, weekUsed: null, weekResets: null, status: null, none: true });
+  });
+
+  it('refuses a share out of range, a word that is not a status, a run twice, and a bad time', () => {
+    const bad = (r: Record<string, unknown>) => () => parseReadings({ readings: [{ ...READING, ...r }] });
+    expect(bad({ weekUsed: 3 })).toThrow(SessionRefused);
+    expect(bad({ fiveUsed: -0.1 })).toThrow(SessionRefused);
+    expect(bad({ status: 'see https://example.com' })).toThrow(SessionRefused);
+    expect(bad({ readAt: 'now' })).toThrow(SessionRefused);
+    expect(bad({ none: 'yes' })).toThrow(SessionRefused);
+    expect(() => parseReadings({ readings: [READING, READING] })).toThrow(SessionRefused);
+  });
+
+  it('keeps readings sent with no sessions', async () => {
+    const { d, kept, readings } = deps();
+    const ok = await handleClaudeSessions(req('good', { sessions: [], readings: [READING] }), d);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ kept: 0, readings: 1 });
+    expect(kept).toEqual([]);
+    expect(readings).toHaveLength(1);
   });
 });

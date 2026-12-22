@@ -24,6 +24,7 @@ dl.three.face { grid-template-columns: 96px minmax(0, 1fr); gap: 8px 14px; }
 dl.three.face dd b.fst { font-weight: 600; margin-right: 4px; }
 dl.three.face dd b.fst.bad { color: var(--red); } dl.three.face dd b.fst.good { color: var(--green); }
 dl.three.face dd.todo { font-weight: 600; }
+dl.three.face dd.todo .faceask { display: block; margin-top: 8px; }
 @container (max-width: 560px) { dl.three.face { grid-template-columns: minmax(0, 1fr); gap: 2px 0; } dl.three.face dd { margin-bottom: 8px; } }
 `;
 
@@ -62,60 +63,126 @@ const dayOf = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTi
  * the issue's way (pageIssues.ts issueWay), its pull request (with its draft and conflict state, sources/fixes.ts),
  * the team's record and the messages to Claude. Never a guess: LAN-295's card said "The draft fix merges when its
  * checks pass" while pull request 1152 was a draft with a conflict, and nothing would merge it.
+ *
+ * When the action is a message with known words to Claude, ask holds them: { label, text }. The card shows a button
+ * with the label that sends the text (askButton), and the line names the button. Caleb Koster, 2026-12-22, on
+ * LAN-517's card ("Tell Claude to write the fix again, in the box below"): "if there is guidance to tell claude to do
+ * something specific, it would be nice to have a button for that specific thing."
  */
-function issueTodo(o) {
+function issueNext(o) {
   const way = o.way || {}, pr = o.pr || null, fix = o.fix || null, issue = o.issue || 'the issue';
   const n = pr && pr.number ? pr.number : null;
-  if ((o.notes || []).some((x) => x.state === 'waiting' || x.state === 'working')) return 'Nothing. Claude works on your message now.';
-  if (way.tab === 'closed') return 'Nothing. ' + issue + ' is closed.';
-  if (way.back) return 'Nothing. Claude looks at it again at the next run of the watch.';
-  if (way.gone) return 'Close ' + issue + ' if the problem is gone, or tell Claude what to do.';
-  if (n && pr.state === 'open' && pr.conflict) return 'Pull request ' + n + ' has a conflict with main. Fix the conflict, or tell Claude to write the fix again.';
-  if (way.tab === 'claude' && n) return 'Nothing. Pull request ' + n + ' merges by itself when its checks pass.';
-  if (way.tab === 'merged') return 'Nothing. The fix is merged and goes live by itself.';
+  const said = (todo, ask) => ({ todo, ask: ask || null });
+  // A message sent from this page that the server does not hold yet: no second tap while it goes.
+  if ((o.notes || []).some((x) => x.local && x.state === 'sending')) return said('Nothing. Your message goes to Claude now.');
+  // What the dots show failed or going on (pageTrack.ts issueTrack), so this line and the dots say the same.
+  const dots = o.track ? o.track.dots : [];
+  const failed = dots.find((d) => d.state === 'failed');
+  if (failed && failed.key === 'claude') {
+    if (failed.words !== 'Claude did not answer') return said('Nothing. Claude\'s run failed. Claude tries again ' + failed.sub.replace(/^tries again /, '') + '.');
+    const last = (o.notes || []).filter((x) => !x.local && x.text).pop();
+    return last ? said('Claude did not answer your message. Tap Send it again.', { label: 'Send it again', text: String(last.text) })
+      : said('Claude did not answer your message. Send it again, in the box below.');
+  }
+  // Claude repairs its own fix that merges alone (scripts/agent-team.mjs nextStep), and hands it to a person after 3 tries.
+  if (failed && failed.again && n) return said('Nothing. ' + (failed.key === 'checks' ? 'The checks of pull request ' + n + ' failed.' : 'Pull request ' + n + ' no longer fits the newest code.') + ' Claude repairs it at the next run of the watch.');
+  const fixChecks = (k) => ({ label: 'Fix the checks', text: 'Fix the failed ' + k + ' of pull request ' + n + '.' });
+  if (failed && failed.key === 'checks' && n) return said('The checks of pull request ' + n + ' failed. Tap Fix the checks.', fixChecks('checks'));
+  const again = dots.find((d) => d.key === 'claude' && d.state === 'wait' && d.words === 'Claude tries again');
+  if (again) return said('Nothing. Claude tries again ' + again.sub + '.');
+  const waits = dots.find((d) => d.key === 'claude' && d.state === 'wait' && d.words === 'Waits for Claude');
+  if (waits) return said('Nothing. Claude reads your message ' + waits.sub + '.');
+  if ((o.notes || []).some((x) => x.state === 'waiting' || x.state === 'working')) return said('Nothing. Claude works on your message now.');
+  if (way.tab === 'closed') return said('Nothing. ' + issue + ' is closed.');
+  if (way.back) return said('Nothing. Claude looks at it again at the next run of the watch.');
+  if (way.gone) return said('Close ' + issue + ' if the problem is gone, or tell Claude what to do.');
+  // An admin does not edit code, and Claude writes the fix again on today's code (docs/card-words.md: never ask a
+  // person to do a step Claude can do). LAN-562: the line said "Fix the conflict", a step only a developer can do.
+  if (n && pr.state === 'open' && pr.conflict) return said('Pull request ' + n + ' no longer fits the newest code. Tap Write the fix again.',
+    { label: 'Write the fix again', text: 'Write the fix again on the newest code. Pull request ' + n + ' no longer fits it.' });
+  if (way.tab === 'claude' && n) return said('Nothing. Pull request ' + n + ' merges by itself when its checks pass.');
+  if (way.tab === 'merged') return said('Nothing. The fix is merged and goes live by itself.');
   if (way.tab === 'you' && n) {
-    if (fix && fix.reason === 'checks') return 'Read the failed check of pull request ' + n + ', or tell Claude to fix it.';
+    if (fix && fix.reason === 'checks') return said('Read the failed check of pull request ' + n + ', or tap Fix the checks.', fixChecks('check'));
     // Caleb Koster, 2026-12-16: "The cause and the solution always need to be proven". An unproven fix never asks a
     // person to merge it: Claude proves it first (a plan going), or the card asks Claude to.
-    if (o.proven === false) return planGoing(fix) ? 'Nothing. Claude proves the cause and the fix first.' : 'Tell Claude to prove the cause and the fix, in the box below.';
-    if (o.canMerge) return 'Tap Merge pull request ' + n + ', or read it first.';
-    return 'Read pull request ' + n + ', then merge it.';
+    if (o.proven === false) return planGoing(fix) ? said('Nothing. Claude proves the cause and the fix first.') : said('Tap Prove the cause and the fix.', proveAsk(n));
+    if (o.canMerge) return said('Tap Merge pull request ' + n + ', or read it first.');
+    return said('Read pull request ' + n + ', then merge it.');
   }
-  if (way.tab === 'nofix' && planGoing(fix)) return 'Nothing. Claude proves the cause first, then writes the fix.';
-  if (planStopped(fix)) return 'Claude stopped after ' + (Number(fix.plan.tries) || PLAN_TRIES) + ' tries. Tell Claude what to try next, in the box below.';
-  if (way.tab === 'nofix') return 'Nothing. Claude looks at it at the next run of the watch.';
-  if (way.tab === 'open') return 'Nothing yet. The page reads the pull requests.';
-  if (fix && fix.reason === 'decision') return 'Choose a way, in the box below: ' + (fix.why || 'Claude needs your choice.');
-  if (fix && fix.reason === 'not_a_bug') return 'Close ' + issue + ' if you agree that it is not a bug. If not, tell Claude why.';
-  return 'Tell Claude what to do next, in the box below.';
+  if (way.tab === 'nofix' && planGoing(fix)) return said('Nothing. Claude proves the cause first, then writes the fix.');
+  if (planStopped(fix)) return said('Claude stopped after ' + (Number(fix.plan.tries) || PLAN_TRIES) + ' tries. Tell Claude what to try next, in the box below.');
+  if (way.tab === 'nofix') return said('Nothing. Claude looks at it at the next run of the watch.');
+  if (way.tab === 'open') return said('Nothing yet. The page reads the pull requests.');
+  if (fix && fix.reason === 'decision') return said('Choose a way, in the box below: ' + (fix.why || 'Claude needs your choice.'));
+  if (fix && fix.reason === 'not_a_bug') return said('Close ' + issue + ' if you agree that it is not a bug. If not, tell Claude why.');
+  return said('Tell Claude what to do next, in the box below.');
+}
+/** What to do, in words only (issueNext). */
+const issueTodo = (o) => issueNext(o).todo;
+/** The message that asks Claude to prove an unproven fix (issueNext, pageResearch.ts researchFace). */
+const proveAsk = (n) => ({ label: 'Prove the cause and the fix', text: 'Prove the cause of this problem, and prove that pull request ' + n + ' fixes it.' });
+/**
+ * The button of What to do: one tap sends ask.text to Claude as a message on the issue, as if the admin wrote it in
+ * the box (pageIssues.ts, the data-faceask handler). '' with no issue or no ask.
+ */
+function askButton(issue, ask) {
+  return issue && ask ? '<button type="button" class="primary faceask" data-faceask="' + esc(issue) + '" data-text="' + esc(ask.text) + '">' + esc(ask.label) + '</button>' : '';
+}
+/** What to do as HTML: the words, then the button of their ask (pageTrack.ts draws it again from the same). */
+function todoHtml(issue, next) {
+  return '<span class="tsaid">' + esc(next.todo) + '</span>' + askButton(issue, next.ask);
 }
 
 /**
  * So far, for a user issue's card: when it was found, what Claude tried, and the last message with Claude's answer,
  * in at most three short sentences (Caleb Koster, 2026-12-16). From the issue's steps (newest 25, ops.user_issue_steps)
  * and its messages; the whole story stays in Steps and Talk with Claude, under Details.
+ *
+ * In the order of the days (Caleb Koster, 2026-12-21, on LAN-295, docs/card-words.md "A new reader follows the chain"):
+ * the card said "Pull request 1152 merged on Dec 17. Dec 15, an admin wrote "merge it". Claude: I approved the draft
+ * fix in pull request 1152 as…". He could not tell whether "merge it" was about the problem the card showed now. So a
+ * message names the pull request it was about; a merged fix says that the issue opened again after it, and the fix
+ * Claude wrote since; and Claude's answer shows only when the message is the newest event and the answer's whole first
+ * sentence fits, never cut in the middle.
  */
 function issueSoFar(o) {
   const out = [];
+  const t = (iso) => Date.parse(iso) || 0;
   const people = Number(o.people) || 0;
-  if (o.firstAt) out.push('Found ' + dayOf(o.firstAt) + (people ? ', ' + people + (people === 1 ? ' person' : ' people') + ' hit it' : '') + '.');
-  const steps = (o.steps || []).slice().sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  const tries = steps.filter((s) => s.kind === 'handed').length;
-  const fixes = steps.filter((s) => s.kind === 'fix' && s.pr);
+  const issue = o.issue || 'The issue';
+  if (o.firstAt) out.push([t(o.firstAt), 'Found ' + dayOf(o.firstAt) + (people ? ', ' + people + (people === 1 ? ' person' : ' people') + ' hit it' : '') + '.']);
+  const steps = (o.steps || []).slice().sort((a, b) => t(a.at) - t(b.at));
+  // A merged step of a pull request that GitHub says is open is not a merge: Linear was set done with it linked
+  // (LAN-300, 2026-12-17: "Pull request 1312 merged on Dec 17", and 1312 was an open draft).
+  const open = (o.openPrs || []).map(Number);
+  const merged = steps.filter((s) => s.kind === 'merged' && !open.includes(Number(s.pr))).pop();
+  // What came after the last merged fix: an issue that opened again is a new story, and its tries count anew.
+  const since = merged ? steps.filter((s) => t(s.at) > t(merged.at)) : steps;
+  const again = merged ? since.find((s) => s.kind === 'reopened') : null;
+  const tries = since.filter((s) => s.kind === 'handed').length;
+  const fixes = since.filter((s) => s.kind === 'fix' && s.pr && (!merged || String(s.pr) !== String(merged.pr)));
   const last = fixes[fixes.length - 1];
-  const merged = steps.filter((s) => s.kind === 'merged').pop();
-  if (merged) out.push('Pull request ' + merged.pr + ' merged on ' + dayOf(merged.at) + '.');
-  else if (last && last.detail && last.detail.reason === 'stalled') out.push('Claude wrote pull request ' + last.pr + ', then tried 3 times to merge it.');
-  else if (last) out.push('Claude wrote pull request ' + last.pr + ' on ' + dayOf(last.at) + (tries > 1 ? ', after ' + tries + ' tries' : '') + '.');
-  else if (tries) out.push('Claude made ' + tries + (tries === 1 ? ' try' : ' tries') + ' and has no fix yet.');
+  if (merged) out.push([t(merged.at), 'Pull request ' + merged.pr + ' merged on ' + dayOf(merged.at) + (again ? ', and ' + issue + ' opened again on ' + dayOf(again.at) : '') + '.']);
+  if (last && last.detail && last.detail.reason === 'stalled') out.push([t(last.at), 'Claude wrote pull request ' + last.pr + ', then tried 3 times to merge it.']);
+  else if (last) out.push([t(last.at), 'Claude wrote pull request ' + last.pr + ' on ' + dayOf(last.at) + (tries > 1 && !merged ? ', after ' + tries + ' tries' : '') + '.']);
+  else if (tries && (!merged || again)) out.push([t(steps[steps.length - 1].at), 'Claude made ' + tries + (tries === 1 ? ' try' : ' tries') + ' and has no fix yet.']);
   const notes = (o.notes || []).filter((n) => !n.local);
   const note = notes[notes.length - 1];
+  let reply = null;
   if (note) {
     const answer = note.state === 'answered' ? firstSaid(note.answer) : '';
-    const reply = quoteOf(answer, 10);
-    out.push(dayOf(note.at) + ', an admin wrote "' + quoteOf(note.text, 8) + '".' + (answer ? ' Claude: ' + reply + (/[.!?…]$/.test(reply) ? '' : '.') : note.state === 'answered' ? '' : ' No answer yet.'));
+    // Claude's answer only when its whole first sentence fits; a cut sentence says less than none.
+    const whole = answer && quoteOf(answer, 16) === answer.replace(/\s+/g, ' ').trim();
+    const said = dayOf(note.at) + ', an admin wrote "' + quoteOf(note.text, 8) + '"' + (note.pr ? ' about pull request ' + note.pr : '') + '.';
+    const after = note.state === 'answered' ? ' Claude answered.' : ' No answer yet.';
+    reply = { at: t(note.at), short: said + after, long: whole ? said + ' Claude: ' + answer : said + after };
   }
-  return out.join(' ');
+  const join = (useLong) => out.concat(reply ? [[reply.at, useLong ? reply.long : reply.short]] : []).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(' ');
+  // Claude's answer only when the message is the last thing that happened; after it, the later steps say more.
+  const latest = reply && out.every((x) => x[0] <= reply.at);
+  const long = join(true);
+  return latest && faceWords(long) <= FACE_LIMITS.soFar ? long : join(false);
 }
 
 /**
@@ -143,10 +210,15 @@ function faceWordCount(face) {
 }
 /**
  * A talk's parts (pageIssues.ts issueTalk, pageAsk.ts askTalk, pageIssues.ts talkHtml): the past messages, which go
- * under Details, and the box to send one, which stays on the face of the card.
+ * under Details, and the box to send one, which stays on the face of the card. live: Claude's work on the newest message
+ * (pageLive.ts liveHtml, which holds no div of its own), for the top of the opened card; the talk then says where it is
+ * (Caleb Koster, 2026-12-22: "It's really nice to see", and it was only under Details).
  */
 function talkParts(html) {
   const t = String(html || ''), i = t.indexOf('<div class="tell">');
-  return i < 0 ? { log: t, box: '' } : { log: t.slice(0, i), box: t.slice(i) };
+  const log = i < 0 ? t : t.slice(0, i), box = i < 0 ? '' : t.slice(i);
+  const from = log.lastIndexOf('<div class="ilive"'), to = from < 0 ? -1 : log.indexOf('</div>', from) + 6;
+  return from < 0 ? { log, box, live: '' }
+    : { log: log.slice(0, from) + '<small>Claude\'s work on it shows at the top of this card.</small>' + log.slice(to), box, live: log.slice(from, to) };
 }
 `;

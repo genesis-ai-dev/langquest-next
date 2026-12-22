@@ -46,7 +46,7 @@ import { usePerson } from '../ui/usePerson';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space, TINT } from '../ui/theme';
-import { CameAcross, Cards, CarryCard, Job, JoinRows, ShareUnderWay, StageCard, Teammates, Warnings } from '../nearby/shareParts';
+import { Cards, CarryCard, Job, JoinRows, ShareUnderWay, StageCard, Teammates, Warnings } from '../nearby/shareParts';
 import { Copying, TwoPictures, Waiting, WorkSetChoice } from '../nearby/letInParts';
 // The words these screens show (the web loads them only here, src/nearby/nearbyWords.web.ts).
 import '../nearby/nearbyWords';
@@ -78,7 +78,6 @@ export function ShareNearby(ctx: Ctx) {
       <StageCard stage={stage} view={view} actions={actions} who={who} />
       <Warnings ctx={ctx} view={view} />
       <Teammates view={view} actions={actions} who={who} look={look} quiet={quiet} keeps={view.switchOn ? view.cards : []} />
-      <CameAcross sessions={view.sessions} who={who} />
       {view.whyNot === null ? <CarryCard carry={view.carry} holding={view.holding} who={who} /> : null}
       <JoinRows ctx={ctx} needed={apk.needed} apkOld={apk.stale && ctx.language.online === true} apkNewer={apk.behind && ctx.language.online === true}
         apkStep={apkStep({ needed: apk.needed, opened: apk.opened, kept: apk.kept, canGive: apk.canGive, right: apk.right })} />

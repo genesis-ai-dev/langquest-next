@@ -54,7 +54,7 @@ function readsSaid(r) {
   return listSaid(parts);
 }
 /** Where the watch found a kind of problem, by its family (server/userIssues.ts FAMILIES). */
-const FAMILY_SAID = { feedback: 'A person sent it from help mode.', job: 'A server job reported it.', worker: 'The web traffic showed it.', ops: 'The ops dashboard showed it.', nightly: 'A nightly test failed on a test phone or browser.', found: 'Claude found it while it answered a question or did other work.' };
+const FAMILY_SAID = { feedback: 'A person sent it from help mode.', job: 'A server job reported it.', worker: 'The web traffic showed it.', ops: 'The ops dashboard showed it.', nightly: 'A nightly test failed on a test phone or browser.', found: 'Claude found it while it answered a question or did other work.', email: 'A person sent it by email to the contact address.' };
 const MODEL_SAID = { opus: 'Opus', sonnet: 'Sonnet' };
 /** What a fix record says the team did (ops.user_issue_fixes: decision, reason, verdict). */
 function fixStepSaid(d) {
@@ -110,7 +110,7 @@ const noResult = (s, steps, now) => Boolean(steps) && s.kind === 'handed' && now
 function stepSaid(s, issue) {
   const d = s.detail || {};
   const x = { who: 'Claude', said: '', sub: '', pr: s.pr || null, run: s.run || null, look: '' };
-  if (s.kind === 'filed') return { ...x, who: 'The watch', said: 'found the problem and filed it in Linear as ' + issue, sub: FAMILY_SAID[d.family] || 'Phones and browsers reported it.' };
+  if (s.kind === 'filed') return { ...x, who: 'The watch', said: 'found the problem and filed it as ' + issue, sub: FAMILY_SAID[d.family] || 'Phones and browsers reported it.' };
   if (s.kind === 'known') return { ...x, who: 'The watch', said: 'found a new kind of this problem and added it to ' + issue, sub: FAMILY_SAID[d.family] || '' };
   if (s.kind === 'grew') return { ...x, who: 'The watch', said: 'saw more people hit it: ' + Number(d.people || 0) + ' in 7 days' };
   if (s.kind === 'taken') return { ...x, said: 'started on the instruction' };
@@ -131,10 +131,12 @@ function stepSaid(s, issue) {
     const said = fixStepSaid(d), proved = d.cause && d.causeProof && /^wrote the fix/.test(said) ? 'proved the cause and ' + said : said;
     return { ...x, said: proved, sub: [causeSaid(d), fixProofSaid(d), who].filter(Boolean).join(' '), look: d.decision === 'merge' ? 'done' : '' };
   }
+  // Linear set done with an open pull request linked: GitHub says it is open, so the step says what happened (LAN-300, 2026-12-17).
+  if (s.kind === 'merged' && typeof openPrNumbers === 'function' && openPrNumbers().includes(Number(s.pr))) return { ...x, who: '', said: issue + ' was marked done with pull request ' + (s.pr || '') + ', which is not merged.', look: 'bad' };
   if (s.kind === 'merged') return { ...x, who: '', said: 'Pull request ' + (s.pr || '') + ' merged. It fixes ' + issue + '.', look: 'done' };
-  if (s.kind === 'state') return { ...x, who: '', said: issue + ' is ' + (d.state || 'changed') + ' in Linear.' };
-  if (s.kind === 'closed') return { ...x, who: '', said: issue + ' closed in Linear' + (d.state ? ' as ' + d.state : '') + '.', look: 'done' };
-  if (s.kind === 'reopened') return { ...x, who: '', said: issue + ' is open again in Linear.', look: 'bad' };
+  if (s.kind === 'state') return { ...x, who: '', said: issue + ' is ' + (d.state || 'changed') + '.' };
+  if (s.kind === 'closed') return { ...x, who: '', said: issue + ' closed' + (d.state ? ' as ' + d.state : '') + '.', look: 'done' };
+  if (s.kind === 'reopened') return { ...x, who: '', said: issue + ' is open again.', look: 'bad' };
   return { ...x, said: String(s.kind) };
 }
 /** A step's entries: a fix the reviewer read is two steps, the fix and then the review. */
@@ -194,14 +196,12 @@ function tlineHtml(list) {
 }
 /**
  * An issue's steps on its card: the newest few at a glance, the earlier ones behind one tap, and whose turn it is now.
- * With the issue, the button that shows the agents' lanes and their tokens (pageFlow.ts), and the lanes while open.
  */
-function timelineHtml(entries, turn, issue) {
+function timelineHtml(entries, turn) {
   if (!entries.length) return '';
   const cut = entries.length > STEPS_ALL ? entries.length - STEPS_SHOWN : 0, early = entries.slice(0, cut), late = entries.slice(cut);
-  const lanes = issue && typeof flowHtml === 'function';
   return '<section class="isteps"><div class="shead"><span class="rh">Steps</span>' +
-    (turn ? '<span class="ipill ' + esc(turn[1] || '') + '">Now: ' + esc(turn[0]) + '</span>' : '') + (lanes ? flowHtml(issue) : '') + '</div>' + (lanes ? flowBody(issue) : '') +
+    (turn ? '<span class="ipill ' + esc(turn[1] || '') + '">Now: ' + esc(turn[0]) + '</span>' : '') + '</div>' +
     (early.length ? '<details><summary>Show ' + early.length + ' earlier step' + (early.length === 1 ? '' : 's') + '</summary>' + tlineHtml(early) + '</details>' : '') +
     tlineHtml(late) + '</section>';
 }
