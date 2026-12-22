@@ -306,6 +306,11 @@ does; packed again after the phone updated it, its size or its first bytes diffe
 their hash, `head_sha256`), and the upload begins again. While the server still opens the one
 before, it is refused (`busy`) and the person is told to try in a few minutes: answered with the
 earlier upload, they would read that one's result as this one's.
+One person may hold at most 10 uploads the server has not opened yet (uploading, queued or
+being opened), and at most 16 GiB in them (`MAX_HELD_UPLOADS`, `MAX_HELD_BYTES`): a new one past
+either is refused (`too-many`) and the person is told to finish the ones under way or wait, so
+one member's filler files cannot grow the bill or hold a teammate's backup behind them in the
+job's queue (LAN-585). Resuming an upload is never refused.
 
 | Route (`apps/web/worker/backups.ts`) | What |
 | --- | --- |
