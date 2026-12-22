@@ -8676,7 +8676,9 @@
       "title": "Ano ang kasama sa {{name}}",
       "body": "Ang binuksan mo ay dina-download ngayon. Ang pinatay mo ay hindi na itinatago, at maaari itong burahin ng device na ito.",
       "saveHelp": "Sine-save ang listahan. Dina-download ang idinagdag mo, at hindi na itinatago ang inalis mo.",
-      "saved": "Na-save. Ina-update ng device na ito ang itinatago nito."
+      "saved": "Na-save. Ina-update ng device na ito ang itinatago nito.",
+      "bodyOnline": "Offline ka. Ang binuksan mo ay mada-download kapag online ka na. Ang pinatay mo ay hindi na itinatago, at maaari itong burahin ng device na ito.",
+      "savedOnline": "Na-save. Ang idinagdag mo ay mada-download kapag online ka na."
     },
     "mine": {
       "title": "Ano ang kasama ng mga sipi mo",

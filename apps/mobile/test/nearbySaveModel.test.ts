@@ -1,8 +1,8 @@
 import { downloadPartsOf, partsTotal, type DownloadParts } from '../src/sync/bookDownloadModel';
 import type { KeptOffline } from '../src/sync/offlineText';
 import {
-  askedLibraryOf, askedUnitsOf, bibleAudioLater, bookOfferOf, heardWithSession, holdersOf, inRangeNow, meetingWith, partsFromTeammate, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
-  SAVE_DOWNLOAD_WORDS, saveAskDue, saveShareDue, saveComplete, saveDownloadWords, saveNow, saveProgressOf, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer,
+  askedLibraryOf, askedUnitsOf, bestStocked, bibleAudioLater, bookOfferOf, heardWithSession, holdersOf, inRangeNow, meetingWith, partsFromTeammate, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_TEXT_SETTLE_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
+  SAVE_DOWNLOAD_WORDS, saveAskDue, saveShareDue, saveComplete, saveDownloadWords, saveNow, saveProgressOf, saveRest, saveTextAre, saveTextFrom, saveTextWaits, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer,
   type TransferRoomEvent
 } from '../src/nearby/nearbySaveModel';
 
@@ -103,8 +103,8 @@ const save = (over: Partial<NearbySave> = {}): NearbySave => ({
   orgId: 'o1', languageId: 'L1', key: 'sam', tag: 't-sam', profileId: 'p-sam', what: 'Matthew', unitIds: ['MAT.1', 'MAT.2'], added: ['MAT.2'], phase: 'waiting', at: NOW,
   since: NOW, asked: NOW, ...over
 });
-const ended = (over: Partial<{ key: string | null; how: string; noRoom: boolean; sinceAsk: boolean; tap: 'here' | 'there' | 'either' | null }> = {}) =>
-  ({ t: 'ended' as const, key: 'sam', how: 'done', noRoom: false, sinceAsk: true, tap: null, ...over });
+const ended = (over: Partial<{ key: string | null; how: string; noRoom: boolean; sinceAsk: boolean; tap: 'here' | 'there' | 'either' | null; text: number }> = {}) =>
+  ({ t: 'ended' as const, key: 'sam', how: 'done', noRoom: false, sinceAsk: true, tap: null, text: 0, ...over });
 
 // Carl's offline test of 2026-12-02: the save met the carrier's phone at once, before this phone had looked up the guides
 // of the passages it had just kept, so its session asked for their recordings alone, and it ended "done" with 300 to 400
@@ -200,6 +200,117 @@ describe('a save, as the room\'s sessions go', () => {
   it('an ended save hears nothing more', () => {
     const done = save({ phase: 'done' });
     expect(saveAfter(done, { t: 'session', tag: 't-sam' }, NOW, false)).toBe(done);
+  });
+});
+
+// Carl, 2026-12-22: offline, a type switched on in a kept book's "What it includes" brought nothing. The files a type needs are
+// named in its text, which this phone lacks and a session brings last, after the files: a save that asked once ended with
+// the text here and none of its files, and one whose passages were otherwise whole read as done before anything came.
+describe('a save that needs text first', () => {
+  const both = new Set(['MAT.1', 'MAT.2']);
+  const text = (left: string[], asked = false) => ({ left, asked });
+  const kept = (n: number) => ended({ text: n });
+
+  it('asks for the text at once, before its passages can be worked out, and holds while what text it needs is not known', () => {
+    expect(saveAskDue(save({ asked: null, text: text(['g1']) }), new Set(), NOW)).toBe(true);
+    expect(saveAskDue(save({ asked: null, text: 'working' }), both, NOW + 1_000)).toBe(false);
+    // What it needs could not be worked out: it asks all the same.
+    expect(saveAskDue(save({ asked: null, text: 'working' }), new Set(), NOW + NEARBY_SAVE_SETTLE_MS)).toBe(true);
+    // No text needed: as any save.
+    const none = saveTextAre(save({ asked: null, text: 'working' }), []);
+    expect(none.text).toBeUndefined();
+    expect(saveAskDue(none, new Set(), NOW + 1_000)).toBe(false);
+    expect(saveAskDue(none, both, NOW + 1_000)).toBe(true);
+  });
+
+  it('once a session brought the text, asks again for the files it names, after this phone has had time to work them out', () => {
+    const next = saveAfter(save({ phase: 'moving', text: text(['g1', 'g2']) }), kept(2), NOW + 5_000, false);
+    expect(next).toMatchObject({ phase: 'waiting', asked: null, since: NOW + 5_000, text: { left: ['g1', 'g2'], asked: true } });
+    // Notes' pictures and a Bible's chapters are worked out a few seconds after their text comes, and nothing says so meanwhile.
+    expect(saveAskDue(next, both, NOW + 5_000 + NEARBY_SAVE_TEXT_SETTLE_MS - 1)).toBe(false);
+    expect(saveAskDue(next, both, NOW + 5_000 + NEARBY_SAVE_TEXT_SETTLE_MS)).toBe(true);
+    expect(saveAskDue(next, new Set(['MAT.1']), NOW + 5_000 + NEARBY_SAVE_SETTLE_MS - 1)).toBe(false);
+    expect(saveAskDue(next, new Set(['MAT.1']), NOW + 5_000 + NEARBY_SAVE_SETTLE_MS)).toBe(true);
+  });
+
+  it('asks again as long as sessions bring more text, and ends once one brought none', () => {
+    const asked = save({ phase: 'moving', text: text(['g2'], true) });
+    expect(saveAfter(asked, kept(1), NOW, false)).toMatchObject({ phase: 'waiting', asked: null });
+    expect(saveAfter(asked, kept(0), NOW, false).phase).toBe('partial');
+    // The text did not come: its other files are asked for once all the same.
+    expect(saveAfter(save({ phase: 'moving', text: text(['g1']) }), kept(0), NOW, false)).toMatchObject({ phase: 'waiting', asked: null, text: { left: ['g1'], asked: true } });
+    // Room ran out, or the session was cut, as for any save.
+    expect(saveAfter(asked, ended({ text: 3, noRoom: true }), NOW, false).phase).toBe('noRoom');
+    expect(saveAfter(asked, ended({ text: 3, how: 'dropped' }), NOW, false)).toMatchObject({ phase: 'waiting', asked: NOW });
+  });
+
+  it('a session that brought other text ends a save that needed none, as before', () => {
+    expect(saveAfter(save({ phase: 'moving' }), kept(4), NOW, false).phase).toBe('partial');
+  });
+
+  it('is not done while its text is missing, though every file its passages are known to need is here', () => {
+    expect(saveNow(save({ text: 'working' }), NOW + 1, true, NOW)?.phase).toBe('waiting');
+    expect(saveNow(save({ text: text(['g1']) }), NOW + 1, true, NOW)?.phase).toBe('waiting');
+    expect(saveNow(save({ phase: 'partial', text: text(['g1'], true) }), NOW + 1, true, NOW)?.phase).toBe('partial');
+    expect(saveNow(save({ text: text([], true), asked: NOW }), NOW + 1, true, NOW)?.phase).toBe('done');
+    // The text is here, and what it names is still being worked out: complete by the old count, and not yet done.
+    expect(saveNow(save({ text: text([], true), asked: null }), NOW + 1, true, NOW)?.phase).toBe('waiting');
+    // Text another session brought: the save's own still asks for the files. One that ended is done once all of it came.
+    expect(saveNow(save({ text: text([]) }), NOW + 1, true, NOW)?.phase).toBe('waiting');
+    expect(saveNow(save({ phase: 'gone', text: text([]) }), NOW + 1, true, NOW)?.phase).toBe('done');
+  });
+
+  it('follows the text as it comes, whatever brought it', () => {
+    const s = save({ text: text(['g1', 'g2']) });
+    expect(saveTextAre(s, ['g2']).text).toEqual(text(['g2']));
+    expect(saveTextAre(s, ['g1', 'g2'])).toBe(s);
+    expect(saveTextAre(save({ text: 'working' }), ['g1']).text).toEqual(text(['g1']));
+    expect(saveTextAre(save(), [])).toEqual(save());
+  });
+
+  it('its sheet counts nothing until the text it needs is here or was asked for', () => {
+    expect(saveTextWaits(save({ text: 'working' }))).toBe(true);
+    expect(saveTextWaits(save({ text: text(['g1']) }))).toBe(true);
+    expect(saveTextWaits(save({ text: text(['g1'], true) }))).toBe(false);
+    expect(saveTextWaits(save({ phase: 'partial', text: text(['g1']) }))).toBe(false);
+    expect(saveTextWaits(save())).toBe(false);
+  });
+
+  it('Continue takes the whole save again while text is missing, which no passage counts', () => {
+    const here = new Map(save().unitIds.map((u) => [u, { reason: 'chosen', ready: true } as unknown as KeptOffline]));
+    expect(saveRest(save({ text: text(['g1'], true) }), here)).toEqual(['MAT.1', 'MAT.2']);
+    expect(saveRest(save({ text: text([], true) }), here)).toEqual([]);
+    expect(saveRest(save(), new Map([...here, ['MAT.2', { reason: 'chosen', ready: false } as unknown as KeptOffline]]))).toEqual(['MAT.2']);
+  });
+});
+
+describe('the text a save waits for', () => {
+  const from = (o: Partial<Parameters<typeof saveTextFrom>[0]>) => saveTextFrom({ lacking: ['g1', 'g2', 'n1', 'x'], added: [], offered: new Set(), still: [], ...o });
+
+  it('is what that phone said it holds of what is lacking, never what nobody said they have', () => {
+    expect(from({ offered: new Set(['g1', 'here-already']) })).toEqual(['g1']);
+    expect(from({})).toEqual([]);
+  });
+
+  it('is all the choice just added where that phone described none of it, and only what it holds where it did', () => {
+    expect(from({ added: ['g1', 'g2'] })).toEqual(['g1', 'g2']);
+    // It described something else alone.
+    expect(from({ added: ['g1', 'g2'], offered: new Set(['n1']) })).toEqual(['g1', 'g2', 'n1']);
+    expect(from({ added: ['g1', 'g2'], offered: new Set(['g1']) })).toEqual(['g1']);
+  });
+
+  it('keeps what the save it goes on from still waited for, less what came since', () => {
+    expect(from({ still: ['x', 'came'] })).toEqual(['x']);
+  });
+});
+
+describe('whose phone a kept book is added to from', () => {
+  it('the teammate in range who said their phone holds most of the library, the one heard last where two are alike', () => {
+    const near = heard([['sam', 't-sam', NOW], ['ana', 't-ana', NOW + 5], ['cy', 't-cy', NOW + 3]]);
+    const lists = new Map([['sam', new Set(['a', 'b'])], ['ana', new Set(['a'])], ['away', new Set(['a', 'b', 'c'])]]);
+    expect(bestStocked(near, lists)?.key).toBe('sam');
+    expect(bestStocked(near, new Map())).toEqual({ key: 'ana', tag: 't-ana', profileId: 'p-ana' });
+    expect(bestStocked(new Map(), lists)).toBeNull();
   });
 });
 
