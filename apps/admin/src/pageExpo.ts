@@ -17,7 +17,6 @@ const EAS_STORE = { IOS: 'the App Store', ANDROID: 'Google Play' };
 function easFor(b) {
   if (b.profile === 'production') return 'for ' + (EAS_STORE[b.platform] || 'the store');
   if (b.profile === 'carried') return 'install file to share nearby';
-  if (b.profile === 'preview') return 'for test phones';
   if (b.profile === 'development') return 'for developers';
   if (b.profile === 'simulator') return 'for the iPhone simulator';
   return b.profile || 'build';
@@ -27,7 +26,6 @@ const EAS_RESULT = { fail: 'Failed', ok: 'Built', off: 'Cancelled', run: 'Buildi
 /** Who takes an update branch's updates. */
 function easBranch(name) {
   if (name === 'production') return 'For phones with a store build';
-  if (name === 'preview') return 'For test phones';
   if (name === 'development') return 'For developers\' builds';
   return 'Branch ' + name;
 }
@@ -52,8 +50,7 @@ function expoView(d) {
   });
   const updates = (d.updates || []).slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map((u) => ({
     s: 'ok', name: easBranch(u.branch) + (easPhones(u.platform) ? ' · ' + easPhones(u.platform) : ''), result: 'Sent', at: u.at,
-    note: u.branch === 'production' ? 'Phones take it the next time they open the app. "Update adoption", below, counts them.'
-      : u.branch === 'preview' ? 'Only the team\'s test builds take it.' : '' }));
+    note: u.branch === 'production' ? 'Phones take it the next time they open the app. "Update adoption", below, counts them.' : '' }));
   const counts = Object.fromEntries(['fail', 'run', 'ok', 'off'].map((k) => [k, builds.filter((b) => b.s === k).length]));
   return { builds, updates, counts };
 }

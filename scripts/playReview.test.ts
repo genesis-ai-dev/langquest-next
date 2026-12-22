@@ -179,7 +179,7 @@ describe('the Play key', () => {
     expect(read('scripts/play-review.mjs')).toContain('env.PLAY_REVIEW_KEY');
     expect(EAS_KEYS).toContain('PLAY_REVIEW_KEY');
     const file = { INVITE_RELAY_SECRET: 'r', PUSH_DELIVERY_SECRET: 'p', PLAY_REVIEW_KEY: keyFile };
-    expect(playKey(destinations('production', file, 'ref', 'k').eas)?.clientEmail).toBe('review@p.iam.gserviceaccount.com');
+    expect(playKey(destinations(file, 'ref', 'k').eas)?.clientEmail).toBe('review@p.iam.gserviceaccount.com');
     expect(JSON.parse(read('apps/mobile/app.json')).expo.android.package).toBe(PACKAGE);
   });
 });

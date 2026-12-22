@@ -91,24 +91,15 @@ Event ids come from expo-crypto because Hermes has no `crypto.randomUUID`.
 
 ## A full build on an Android phone
 
-A release build with the JavaScript bundled in, pointed at the preview
-database (the `preview` env, `docs/environments.md`), so it runs without
-Metro or a local Supabase.
-Two ways, both from `apps/mobile`:
+A release build with the JavaScript bundled in, pointed at production
+(`apps/mobile/.env.production`), so it runs without Metro or a local
+Supabase. What you record in it is real: use an organization made for tests.
 
-- **On EAS** (a shareable APK): `npm run android:build`. The `preview`
-  profile builds an APK rather than a Play Store bundle. The first run asks
-  EAS to generate the Android keystore; say yes, EAS keeps it. When it
-  finishes, open the link or scan the QR code on the phone and allow installs
-  from the browser. With the phone plugged in over USB (USB debugging on),
-  `npm run android:install` installs the latest one instead. The build is on
-  the `preview` channel, so `npm run ship` updates it over the air until the
-  native fingerprint changes.
-- **On this machine** (no EAS build, needs Android Studio's SDK and JDK 17):
-  plug the phone in with USB debugging on, then `npm run android:release`.
-  It prebuilds `android/` (git ignores it), signs with the debug keystore and
-  installs. It has no update channel, so it runs only the bundle it was built
-  with; rebuild to pick up changes.
+It is made on this machine (no EAS build, needs Android Studio's SDK and
+JDK 17): plug the phone in with USB debugging on, then, from `apps/mobile`,
+`npm run android:release`. It prebuilds `android/` (git ignores it), signs
+with the debug keystore and installs. It has no update channel, so it runs
+only the bundle it was built with; rebuild to pick up changes.
 
 ## Shipping a change
 
@@ -136,8 +127,7 @@ Play key). Apple and Google release a
 build as soon as they approve it. Each store build's version
 number is the time of its merge (`app.config.js`). It needs the GitHub repository connected to the EAS project
 once, with its base directory set to `apps/mobile` (expo.dev, project
-settings, GitHub). The manual commands below remain for other channels and
-for shipping by hand.
+settings, GitHub). Nothing ships by hand.
 
 ### Google Play, once
 
@@ -184,8 +174,7 @@ Console.
    share the opt-in link. Testers open it on the phone signed in to that
    Google account, accept, and install from Play.
 
-The upload key is the keystore EAS keeps for this package (the one
-`android:build` made); Play App Signing holds the key the store signs with.
+The upload key is the keystore EAS keeps for this package; Play App Signing holds the key the store signs with.
 
 The hosted database and Edge Functions follow the same merge: Supabase's
 GitHub integration applies new migrations and deploys the functions
@@ -197,35 +186,28 @@ project, so which changes need a new binary is decided for you rather than
 guessed:
 
 - **JavaScript only** (screens, hooks, `src/invites/invites.ts`, the packages):
-  `npm run ship -- -m "what changed"`. Typechecks, runs the P0 web UI
-  tests on the local stack (`docs/testing.md`; `SHIP_UNTESTED=1` skips
-  them, loudly), then publishes to the `preview` channel; the fingerprint is unchanged, so installed builds take it
-  on next launch.
-- **Anything native** (a new Expo module, `app.json` plugins or permissions,
-  an SDK bump, `modules/microphone-energy`): the fingerprint changes, the
-  update no longer matches any installed binary, so `npm run ship -- --native`.
-  Pushing an update with a changed fingerprint is not dangerous, it simply
-  reaches nobody until a matching build exists.
-- **Not sure which** you are looking at: `npm run ship -- --check`
-  (`eas fingerprint:compare`) says whether this working tree still matches
-  the last build. `npm run ship -- --status` lists the recent updates on `preview`
-  with the runtime version each landed on, which is where a push that seems
-  to have reached nobody shows itself.
+  the fingerprint is unchanged, so the merge goes out as an over-the-air
+  update and installed builds take it on next launch.
+- **Anything native** (a new Expo module, `app.json` plugins, links or
+  permissions, an SDK bump, `modules/microphone-energy`; also `eas.json` and
+  the scripts in this folder's `package.json`): the fingerprint
+  changes, so the merge makes new store builds. While they wait for review,
+  later fixes reach the public build through its release branch
+  (`.github/workflows/release-branches.yml`, decisions.md 155).
+- **Not sure which** you are looking at: from `apps/mobile`,
+  `npx @expo/fingerprint fingerprint:generate --platform ios` (then
+  `android`) prints the hash; compare it with the same on `main`.
 
-There is no `--prod`: production builds and OTA updates come only from
-merges into `main`, through `.eas/workflows/deploy-to-testers.yml`, and an EAS
-build hook (`scripts/store-build-guard.mjs`) stops a production build that
-the workflow did not start from `main` (decisions.md 156).
-They run from `apps/mobile` (`scripts/ship.mjs`), and the repository root
-forwards `npm run ship` with its arguments.
+Production builds and over-the-air updates come only from merges into
+`main`, through `.eas/workflows/deploy-to-testers.yml`, and an EAS build
+hook (`scripts/store-build-guard.mjs`) stops a production build that the
+workflow did not start from `main` (decisions.md 156).
 
-Build profiles map to channels of the same name: `development`, `preview`,
-`production` (`eas.json`), and each profile and `ship` script names the EAS
+Build profiles map to channels of the same name: `development` and
+`production` (`eas.json`), and each profile names the EAS
 environment of the same name. `EXPO_PUBLIC_*` values are inlined into the
 bundle at publish time, so changing one ships as an ordinary update: set it in
-the plain file with `npm run env:update -- preview KEY 'value'` from the
+the plain file with `npm run env:update -- production KEY 'value'` from the
 repository root. It commits the file and copies it to EAS, where
 builds and updates read it. Change values this way, never in the EAS
-dashboard; `npm run env:eas -- diff preview` shows any drift. Merging to
-`develop` ships to the preview channel (`.eas/workflows/deploy-preview.yml`),
-merging to `main` to testers.
+dashboard; `npm run env:eas -- diff production` shows any drift.

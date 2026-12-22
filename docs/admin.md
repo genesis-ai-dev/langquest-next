@@ -11,9 +11,8 @@ the app's Worker rather than inside it, so the read tokens it holds never
 sit on the Worker that answers the public. It has no address of its own:
 the app's Worker hands it those paths through its `OPS` service binding
 (`apps/web/worker/ops.ts`), and wrangler's `run_worker_first` keeps the
-app's page from ever answering them. Production only: preview has no
-database of its own for it to read yet, so `/ops-dashboard` there says it
-is not set up.
+app's page from ever answering them. On a local Worker started without it,
+`/ops-dashboard` says it is not set up.
 
 It reads, with eight exceptions (decisions.md 162): marking feedback seen,
 done or open again, running a server job now, granting or declining an

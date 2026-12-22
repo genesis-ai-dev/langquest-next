@@ -32,7 +32,7 @@ describe('the toolchain', () => {
 
   it('builds on EAS with that version, in every profile that sets one and every workflow', () => {
     const build = JSON.parse(read('apps/mobile/eas.json')).build as Record<string, { node?: string; extends?: string }>;
-    for (const profile of ['development', 'preview', 'production']) expect(build[profile].node, profile).toBe(node);
+    for (const profile of ['development', 'production']) expect(build[profile].node, profile).toBe(node);
     for (const [name, profile] of Object.entries(build)) if (profile.node) expect(profile.node, name).toBe(node);
     const eas = yamlIn('apps/mobile/.eas/workflows');
     expect(eas.length).toBeGreaterThan(0);

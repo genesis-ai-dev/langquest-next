@@ -231,7 +231,7 @@ describe('a copy onto a release branch', () => {
   it('is a pull request whose base is a release branch, and nothing else', () => {
     expect(ontoRelease('pull_request', pull('release/ios'))).toBe(true);
     expect(ontoRelease('pull_request', pull('release/android'))).toBe(true);
-    for (const ref of ['main', 'develop', 'claude/release/ios', 'releases']) expect(ontoRelease('pull_request', pull(ref)), ref).toBe(false);
+    for (const ref of ['main', 'claude/release/ios', 'releases']) expect(ontoRelease('pull_request', pull(ref)), ref).toBe(false);
     expect(ontoRelease('merge_group', { merge_group: {} })).toBe(false);
     expect(ontoRelease('schedule', {})).toBe(false);
   });

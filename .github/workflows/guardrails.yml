@@ -100,7 +100,7 @@ on:
   # queue, before it merges (.github/rulesets/main.json).
   merge_group:
   push:
-    branches: [main, develop]
+    branches: [main]
   schedule:
     # Nightly, 02:30 UTC: the jobs below with `if: nightly`.
     - cron: '30 2 * * *'

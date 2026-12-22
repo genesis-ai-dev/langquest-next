@@ -28,3 +28,7 @@ Reverse if: a store build has to be made from somewhere else, such as a
 release branch for a build that cannot wait (then let the workflow pass that
 branch's ref and add it to the guard), or EAS gives a setting that limits a
 build profile to a workflow, which would do the guard's job without a hook.
+
+Amended (2026-12-22, Carl Sauder): `npm run ship`, which published to the
+`preview` channel only, is gone with preview
+(`docs/decisions/2026-12-22-no-preview-environment.md`). Nothing ships by hand.

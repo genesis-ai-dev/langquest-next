@@ -261,7 +261,7 @@ What this plan takes from that one, under F:
 | Holds | Where | Status |
 | --- | --- | --- |
 | No workflow holds a production key; the scheduled ones are the test runs | `scripts/workflows.test.ts` | in place |
-| The job container, its object, the job tick and the import's switch are declared for production and preview, one instance per job | `scripts/cloudflare-deploy.test.ts` | in place |
+| The job container, its object, the job tick and the import's switch are declared, one instance per job | `scripts/cloudflare-deploy.test.ts` | in place |
 | The image installs no npm package; psql and ffmpeg are its system packages | `scripts/cloudflare-deploy.test.ts` | in place |
 | Which jobs a tick starts, what each container gets, and that a process killed, out of memory or stopped at the time limit leaves a job run | `apps/web/test/jobs.test.ts` | in place |
 | A start the platform refuses leaves a job run at once and is tried again every five minutes, for an hour; the limit of instances is at least the number of jobs | `apps/web/test/jobRunner.test.ts`, `apps/web/test/jobs.test.ts`, `scripts/cloudflare-deploy.test.ts` | in place |

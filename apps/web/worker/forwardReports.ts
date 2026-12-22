@@ -127,7 +127,7 @@ export async function forwardReports(deps: ForwardDeps): Promise<{ items: number
   return out;
 }
 
-/** The database and the invite email Worker for forwardReports; null where the Worker has no MAIL binding (preview, local). */
+/** The database and the invite email Worker for forwardReports; null where the Worker has no MAIL binding (local). */
 export function forwardDeps(env: Env): ForwardDeps | null {
   const mail = env.MAIL;
   if (!mail) return null;
