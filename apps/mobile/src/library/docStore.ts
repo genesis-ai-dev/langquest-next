@@ -413,6 +413,7 @@ export const docsTold = (): number => told;
 /** How long a teammate's documents wait to be told to the screens together: a session may keep a thousand in a row. */
 export const FETCHED_NOTIFY_MS = 500;
 let notifyTimer: ReturnType<typeof setTimeout> | null = null;
+const teammateListeners = new Set<() => void>();
 
 /** Tells the screens once for every document kept within `FETCHED_NOTIFY_MS`, not once each. */
 function notifySoon() {
@@ -420,7 +421,23 @@ function notifySoon() {
   notifyTimer = setTimeout(() => {
     notifyTimer = null;
     notify();
+    for (const l of teammateListeners) l();
   }, FETCHED_NOTIFY_MS);
+}
+
+/**
+ * Be told when documents came from a teammate's phone, and only then: what works out kept passages' files from their
+ * documents (sources/useSourceOffline.ts, helps/useHelpsAhead.ts) runs again, as the text of a type switched on offline
+ * comes long after the switch (Carl, 2026-12-22). `onDocs` also fires as a pass itself reads documents.
+ */
+export function onTeammateDocs(listener: () => void): () => void {
+  teammateListeners.add(listener);
+  return () => { teammateListeners.delete(listener); };
+}
+
+/** Is this document on this phone, without reading it? */
+export function docHere(hash: string): boolean {
+  return memory.has(hash) || (!!DIR && new File(DIR, `${hash}.json`).exists);
 }
 
 /** Re-render when documents arrive. */

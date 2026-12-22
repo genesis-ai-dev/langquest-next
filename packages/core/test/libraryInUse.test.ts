@@ -541,7 +541,7 @@ describe('docsChoiceLeavesOut', () => {
   });
 
   it('leaves out what lies below an excluded item, held or not, and never its head or the language\'s own numbering', () => {
-    const out = leftOut((type) => type !== 'guides');
+    const out = leftOut((type) => type !== 'guides' && type !== 'videos');
     // Both guides, the one this phone holds and the one it does not.
     expect(out).toEqual([h('e1'), h('e2')].sort());
     expect(out).not.toContain(guides);
@@ -559,6 +559,15 @@ describe('docsChoiceLeavesOut', () => {
     expect(asked).toContainEqual(['guides', 'fia']);
     // A list of key words is one document: nothing lies below it to ask about.
     expect(asked.map(([, itemId]) => itemId)).not.toContain('words');
+  });
+
+  // Carl, 2026-12-22: a type switched on offline brought nothing. A Bible's book names its recordings, and a guide its films, so
+  // a person who takes only those needs the text too: online it is read for them already (`bookHashesFor`, StudyPrefetch).
+  it('keeps the text a Bible\'s recordings, or a guide\'s films, are named in, where only those are included', () => {
+    expect(leftOut((type) => type === 'bible-audio')).toEqual([h('d1'), h('e1'), h('e2')].sort());
+    expect(leftOut((type) => type === 'videos')).toEqual([h('c1'), h('c2'), h('c3'), h('c4'), h('d1')].sort());
+    // By item too: the recordings of one Bible, and nothing of the other.
+    expect(leftOut((type, itemId) => type === 'bible-audio' && itemId === 'bsb')).toEqual([h('c4'), h('d1'), h('e1'), h('e2')].sort());
   });
 
   it('leaves out everything below when every type is off', () => {

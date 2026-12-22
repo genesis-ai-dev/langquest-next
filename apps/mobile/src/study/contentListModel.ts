@@ -267,6 +267,8 @@ export interface ListPart {
    * it, whatever `there` says (Carl, 2026-12-16; before, such a part read as one it has none of).
    */
   thereAtLeast?: true;
+  /** Fixed only in a list from a teammate's phone: a Bible Brain Bible a phone may keep, which still comes from Bible Brain alone. */
+  later?: true;
 }
 
 /**
@@ -452,21 +454,34 @@ export interface ListRow {
   there?: number;
   /** That phone holds a file of it of no known size: `there` is then at least what it holds. */
   thereAtLeast?: true;
+  /** From a teammate's phone: all of it that is not here comes from Bible Brain alone, once online. */
+  later?: true;
 }
 
 /**
  * The list's rows: the types the admins offer that the request has something
  * of, in the table's order. A type with one item is one row; with several, a
  * row for the type and one for each item. Videos are one row whatever shows
- * them.
+ * them. `before`: the choice a kept book's list opened with, whose parts keep
+ * their switch in a list from a teammate's phone.
  */
-export function listRows(parts: readonly ListPart[], choice: ContentChoice | null | undefined, offered: (type: ContentTypeId) => boolean): ListRow[] {
+export function listRows(
+  parts: readonly ListPart[], choice: ContentChoice | null | undefined, offered: (type: ContentTypeId) => boolean, before?: ContentChoice
+): ListRow[] {
   const rows: ListRow[] = [];
   const teammate = parts.some((p) => p.there !== undefined);
   const hereAlready = (p: ListPart) => !!p.size && p.size.bytes === 0 && p.size.unsized === 0;
   // Why a part has no switch: a licence, or a teammate's phone with none of what this phone still lacks.
-  const fixedOf = (p: ListPart): ListRow['fixed'] => p.fixed ?? (teammate && !hereAlready(p) && p.there === 0 && !p.thereAtLeast ? 'notThere' : undefined);
-  const sum = (ps: readonly ListPart[]) => {
+  // Never of what the book takes already (`before`): it can be turned off whatever that phone has.
+  const taken = (p: ListPart) => before !== undefined && choiceIncludes(before, p.type, p.itemId);
+  const fixedOf = (p: ListPart): ListRow['fixed'] => {
+    if (p.fixed) return p.later && taken(p) ? undefined : p.fixed;
+    return teammate && !hereAlready(p) && p.there === 0 && !p.thereAtLeast && !taken(p) ? 'notThere' : undefined;
+  };
+  const sum = (all: readonly ListPart[]) => {
+    // What only Bible Brain brings says nothing of what that phone has of the rest.
+    const from = all.filter((p) => !p.later);
+    const ps = from.length > 0 ? from : all;
     const sized = ps.filter((p) => p.size);
     return {
       bytes: sized.reduce((n, p) => n + p.size!.bytes, 0),
@@ -474,6 +489,7 @@ export function listRows(parts: readonly ListPart[], choice: ContentChoice | nul
       unknown: sized.length === 0,
       here: ps.length > 0 && sized.length === ps.length && sized.every(hereAlready),
       ...(sized.some((p) => p.about) ? { about: true } : {}),
+      ...(all.length > 0 && from.length === 0 ? { later: true as const } : {}),
       // A part whose holdings that phone never said leaves the row saying what is still to fetch.
       ...(teammate && !ps.some((p) => p.there === null)
         ? { there: ps.reduce((n, p) => n + (p.there ?? 0), 0), ...(ps.some((p) => p.thereAtLeast) ? { thereAtLeast: true as const } : {}) }
@@ -511,16 +527,34 @@ export function listRows(parts: readonly ListPart[], choice: ContentChoice | nul
 
 /** What the included rows come to: a type with item rows counts through its items. */
 export function listTotal(rows: readonly ListRow[]): { bytes: number; atLeast: boolean } {
-  const withItems = new Set(rows.filter((r) => r.itemId !== undefined).map((r) => r.type));
   let bytes = 0;
   let atLeast = false;
-  for (const r of rows) {
-    if (!r.on || r.fixed || (r.itemId === undefined && withItems.has(r.type))) continue;
+  for (const r of leaves(rows)) {
+    if (!r.on || r.fixed || r.later) continue;
     // From a teammate's phone, what that phone holds is what comes.
     bytes += r.there ?? r.bytes;
     atLeast ||= r.unknown || (r.there === undefined ? r.atLeast : !!r.thereAtLeast);
   }
   return { bytes, atLeast };
+}
+
+/** The rows a choice is made in, each part once: a type with item rows is its items. */
+function leaves(rows: readonly ListRow[]): ListRow[] {
+  const withItems = new Set(rows.filter((r) => r.itemId !== undefined).map((r) => r.type));
+  return rows.filter((r) => r.itemId !== undefined || !withItems.has(r.type));
+}
+
+/**
+ * In a kept book's list from a teammate's phone: would that phone bring something now? A part that is on, is not all here,
+ * and that phone has some of or never said (Carl, 2026-12-22: the list's button then downloads from it, else it saves).
+ */
+export function listBrings(rows: readonly ListRow[]): boolean {
+  return leaves(rows).some((r) => r.on && !r.fixed && !r.here && !r.later && (r.there === undefined || r.there > 0 || !!r.thereAtLeast));
+}
+
+/** Does a kept book's list turn on something the book did not take (`before`) that is not on this phone yet? */
+export function listAdds(rows: readonly ListRow[], before: ContentChoice): boolean {
+  return leaves(rows).some((r) => r.on && !r.fixed && !r.here && !choiceIncludes(before, r.type, r.itemId));
 }
 
 /**
@@ -550,14 +584,15 @@ const sizeWords = (bytes: number) => formatBytes(bytes > 0 && bytes < 1024 ? 102
  * 2026-12-14); where none of it is, that it is not known. A size worked out rather than listed (`about`, a Bible Brain
  * Bible's text) says "About" (Carl, 2026-12-15).
  */
-export function rowSizeWords(row: Pick<ListRow, 'bytes' | 'atLeast' | 'unknown' | 'here' | 'fixed' | 'there' | 'thereAtLeast' | 'about'>, teammate?: string): string {
+export function rowSizeWords(row: Pick<ListRow, 'bytes' | 'atLeast' | 'unknown' | 'here' | 'fixed' | 'there' | 'thereAtLeast' | 'about' | 'later'>, teammate?: string): string {
   if (row.fixed === 'notThere') return t('contentList.notThere', { name: teammate ?? '' });
   if (row.fixed) return teammate === undefined ? t('contentList.onlineOnly') : t('contentList.needsConnection');
   if (row.here) return t('contentList.here');
+  if (row.later) return t('contentList.needsConnection');
   if (row.unknown || (row.atLeast && row.bytes === 0)) return t('contentList.unknown');
   if (row.there !== undefined) {
     // What that phone holds is all of no known size: it has some, and how much is not known.
-    if (row.there === 0 && row.thereAtLeast) return t('contentList.unknown');
+    if (row.there === 0) return row.thereAtLeast ? t('contentList.unknown') : t('contentList.notThere', { name: teammate ?? '' });
     return row.there < row.bytes ? t('contentList.partThere', { name: teammate ?? '', there: sizeWords(row.there), size: sizeWords(row.bytes) }) : sizeWords(row.bytes);
   }
   return row.about ? t('contentList.about', { size: sizeWords(row.bytes) }) : sizeWords(row.bytes);
