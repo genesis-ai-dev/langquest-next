@@ -233,6 +233,7 @@ function lineFace(o) {
     const face = issueFace(row, way, record, shown, notes, ud && ud.steps ? ud.steps[issue] : [], o.merge);
     const own = !!(a.issues && a.issues.length);
     // The line shows still after its fix merged, or a nightly test's own issue that no agent fixes alone: the reader acts.
+    // These lines ask for the admin's own words: no button.
     if (!o.asked && f && f.state === 'stuck') face.todo = esc('Tell Claude what to do, in the box below. The problem is still here after its fix merged.');
     else if (!o.asked && own && f && (f.state === 'issue' || f.state === 'part')) face.todo = esc('Tell Claude what to do, in the box below. No agent fixes a nightly test failure on its own.');
     return face;

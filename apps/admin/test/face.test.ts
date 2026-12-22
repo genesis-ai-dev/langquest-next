@@ -11,10 +11,11 @@ import { withConflicts, type FixPr } from '../src/sources/fixes';
 type Row = Record<string, unknown>;
 type Face = Record<string, unknown>;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const logic = new Function('esc', `${ISSUE_LOGIC}; return { FACE_LIMITS, sentencesOf, firstSaid, quoteOf, issueTodo, issueSoFar, faceHtml, faceWordCount, talkParts };`)(esc) as {
+const logic = new Function('esc', `${ISSUE_LOGIC}; return { FACE_LIMITS, sentencesOf, firstSaid, quoteOf, issueTodo, issueNext, todoHtml, issueSoFar, faceHtml, faceWordCount, talkParts };`)(esc) as {
   FACE_LIMITS: { line: number; soFar: number; face: number; title: number };
   sentencesOf: (t: string) => string[]; firstSaid: (t: string) => string; quoteOf: (t: string, n: number) => string;
-  issueTodo: (o: Row) => string; issueSoFar: (o: Row) => string; faceHtml: (f: Face) => string; faceWordCount: (f: Face) => number;
+  issueTodo: (o: Row) => string; issueNext: (o: Row) => { todo: string; ask: { label: string; text: string } | null };
+  todoHtml: (issue: string, next: { todo: string; ask: unknown }) => string; issueSoFar: (o: Row) => string; faceHtml: (f: Face) => string; faceWordCount: (f: Face) => number;
   talkParts: (h: string) => { log: string; box: string };
 };
 
@@ -82,7 +83,7 @@ describe('the face of a card', () => {
 
   it('says what to do from what is true now: a conflict stops the merge, whatever Claude wrote (LAN-295)', () => {
     const conflict = logic.issueTodo({ way: { tab: 'you' }, pr: PR({ conflict: true }), fix: FIX, notes: [], issue: 'LAN-295', canMerge: false });
-    expect(conflict).toBe('Pull request 1152 no longer fits the newest code. Tell Claude to write the fix again, in the box below.');
+    expect(conflict).toBe('Pull request 1152 no longer fits the newest code. Tap Write the fix again.');
     // LAN-562: an admin does not edit code. The line asks only for the step the admin can take, in plain words.
     expect(conflict).not.toMatch(/conflict|\bmain\b|Fix the/);
     expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], issue: 'LAN-295', canMerge: true })).toBe('Tap Merge pull request 1152, or read it first.');
@@ -91,9 +92,30 @@ describe('the face of a card', () => {
   });
 
   it('never asks a person to merge a fix that nobody proved (Caleb Koster, 2026-12-16: "Do your job")', () => {
-    expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], canMerge: true, proven: false })).toBe('Tell Claude to prove the cause and the fix, in the box below.');
+    expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], canMerge: true, proven: false })).toBe('Tap Prove the cause and the fix.');
     expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: { ...FIX, plan: { next: 'Read the runs.' } }, notes: [], proven: false })).toBe('Nothing. Claude proves the cause and the fix first.');
     expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], canMerge: true, proven: true })).toBe('Tap Merge pull request 1152, or read it first.');
+  });
+
+  it('gives a button for each What to do that asks for known words to Claude (Caleb Koster, 2026-12-22, LAN-517)', () => {
+    const conflict = logic.issueNext({ way: { tab: 'you' }, pr: PR({ conflict: true }), fix: FIX, notes: [], issue: 'LAN-517' });
+    expect(conflict.ask).toEqual({ label: 'Write the fix again', text: 'Write the fix again on the newest code. Pull request 1152 no longer fits it.' });
+    // The line names the button by its label, so the reader finds it.
+    expect(conflict.todo).toContain('Tap ' + conflict.ask!.label + '.');
+    const html = logic.todoHtml('LAN-517', conflict);
+    expect(html).toContain('<span class="tsaid">Pull request 1152 no longer fits the newest code. Tap Write the fix again.</span>');
+    expect(html).toContain('data-faceask="LAN-517"');
+    expect(html).toContain('data-text="Write the fix again on the newest code. Pull request 1152 no longer fits it."');
+    expect(html).toContain('>Write the fix again</button>');
+    expect(logic.issueNext({ way: { tab: 'you' }, pr: PR(), fix: { reason: 'checks' }, notes: [] }).ask).toEqual({ label: 'Fix the checks', text: 'Fix the failed check of pull request 1152.' });
+    expect(logic.issueNext({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], proven: false }).ask!.label).toBe('Prove the cause and the fix');
+    // No button where the admin's own words are needed, where nothing is to do, or while a message goes.
+    expect(logic.issueNext({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], canMerge: true, proven: true }).ask).toBeNull();
+    expect(logic.issueNext({ way: { tab: 'you' }, notes: [] }).ask).toBeNull();
+    expect(logic.issueNext({ way: { tab: 'claude' }, pr: PR(), notes: [] }).ask).toBeNull();
+    const sending = logic.issueNext({ way: { tab: 'you' }, pr: PR({ conflict: true }), notes: [{ local: true, state: 'sending', text: 'Write the fix again.' }] });
+    expect(sending).toEqual({ todo: 'Nothing. Your message goes to Claude now.', ask: null });
+    expect(logic.todoHtml('LAN-1', { todo: 'Nothing.', ask: null })).toBe('<span class="tsaid">Nothing.</span>');
   });
 
   it('writes every What to do in card words, one short line', () => {
@@ -103,12 +125,16 @@ describe('the face of a card', () => {
       { way: { tab: 'you' }, pr: PR(), fix: { reason: 'checks' } }, { way: { tab: 'you' }, pr: PR(), canMerge: true }, { way: { tab: 'you' }, pr: PR() },
       { way: { tab: 'you' }, pr: PR(), proven: false }, { way: { tab: 'you' }, pr: PR(), proven: false, fix: { plan: { next: 'Read.' } } },
       { way: { tab: 'nofix' }, fix: { plan: { next: 'Read.' } } }, { way: { tab: 'nofix' } }, { way: { tab: 'open' } },
-      { way: { tab: 'you' }, fix: { reason: 'not_a_bug' }, issue: 'LAN-1' }, { way: { tab: 'you' } }, { way: { tab: 'you' }, notes: [{ state: 'working' }] }
+      { way: { tab: 'you' }, fix: { reason: 'not_a_bug' }, issue: 'LAN-1' }, { way: { tab: 'you' } }, { way: { tab: 'you' }, notes: [{ state: 'working' }] },
+      { way: { tab: 'you' }, notes: [{ local: true, state: 'sending' }] }
     ];
     for (const c of cases) {
       const t = logic.issueTodo(c);
       expect(cardWordProblems(t), t).toEqual([]);
       for (const s of logic.sentencesOf(t)) expect(words(s), s).toBeLessThanOrEqual(logic.FACE_LIMITS.line);
+      // The words a button sends are card words too: Claude and the next admin read them in the talk.
+      const ask = logic.issueNext(c).ask;
+      if (ask) expect(cardWordProblems(ask.text), ask.text).toEqual([]);
     }
   });
 

@@ -182,18 +182,21 @@ function researchFace(item, way, fix, notes) {
   const ud = userIssuesData() || {};
   const soFar = item.issue ? issueSoFar({ firstAt: item.firstAt, steps: ud.steps ? ud.steps[item.issue] : [], notes }) : item.firstAt ? 'Found ' + dayOf(item.firstAt) + '.' : '';
   const n = fix && fix.pr;
-  const todo = (notes || []).some((x) => x.state === 'waiting' || x.state === 'working') ? 'Nothing. Claude works on your message now.'
+  const going = (notes || []).some((x) => x.state === 'waiting' || x.state === 'working' || (x.local && x.state === 'sending'));
+  // Prove the cause and the fix: a button sends those words to Claude (pageFace.ts askButton, Caleb Koster, 2026-12-22).
+  const ask = !going && n && way.tab === 'you' && !(proof && proof.state === 'proven') && !planGoing(fix) ? proveAsk(n) : null;
+  const todo = going ? 'Nothing. Claude works on your message now.'
     : way.tab === 'reject' ? 'Nothing. The team rejected it.'
     : way.tab === 'watch' ? 'Nothing now. The team looks again later.'
     : way.tab === 'fixed' ? 'Nothing. Claude fixed it.'
     : item.ask && item.issue && !(notes || []).length ? 'Choose a way, with the buttons below.'
-    : n && way.tab === 'you' && !(proof && proof.state === 'proven') ? (planGoing(fix) ? 'Nothing. Claude proves the cause and the fix first.' : 'Tell Claude to prove the cause and the fix, in the box below.')
+    : n && way.tab === 'you' && !(proof && proof.state === 'proven') ? (planGoing(fix) ? 'Nothing. Claude proves the cause and the fix first.' : 'Tap Prove the cause and the fix.')
     : n && way.tab === 'you' ? (mergeButton(item.issue, fix, notes) ? 'Tap Merge pull request ' + n + ', or read it first.' : 'Read pull request ' + n + ', then merge it.')
     : 'Nothing. The fix team takes it next.';
   // The team's why is a case from the people (docs/card-words.md "Start from the people"): its first sentence sets the
   // case, its last says what the person sees or loses. What the team found in the code is under Details.
   const said = sentencesOf(item.why);
-  return { labels: { see: 'The case', why: 'What happens' }, see: said[0] || '', why: said.length > 1 ? said[said.length - 1] : '', fix: fixLineSaid, soFar, todo: esc(todo) };
+  return { labels: { see: 'The case', why: 'What happens' }, see: said[0] || '', why: said.length > 1 ? said[said.length - 1] : '', fix: fixLineSaid, soFar, todo: todoHtml(item.issue, { todo, ask }) };
 }
 function researchCard(item, way, tab, d) {
   const fix = item.issue && d.fixes ? d.fixes[item.issue] || null : null;
