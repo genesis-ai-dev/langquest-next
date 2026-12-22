@@ -1,7 +1,7 @@
 import { clockCloseEnough, decodeHlc, entityKeyOf, UNDO_TARGETS, UNDO_TYPES, undoTargetOf, validateEvent, type AnyEvent, type LanguageState, type UndoType } from '@langquest-next/core';
 import {
   applyFloor, checkChain, countBatch, doorFactsOf, doorKeptReads, isCounted, NEARBY_VECTOR_MAX_RANGES, nearbyCopy, nearbyDoor, nearbyLookUpRefusal, parseAttestation, parseBatchManifest,
-  parseVector, revokedLater, type BatchManifest, type DoorFacts, type InviteLink, type NearbyPeople, type NearbyVector, type NearbyVia, type PageFacts, type RevocationList
+  revokedLater, type BatchManifest, type DoorFacts, type InviteLink, type NearbyPeople, type NearbyVector, type NearbyVia, type PageFacts, type RevocationList
 } from '@langquest-next/core/nearby';
 import type { Diagnostics } from './diagnostics';
 import { deliverNearby, departureOf, departureRows } from './nearbyDeliver';
@@ -10,6 +10,7 @@ import {
   batchIsWhole, chainAsSigned, chainNameOf, checkBatchPage, checkClaimsPage, nearbyDropped,
   type NearbyBatchPage, type NearbyClaimsPage, type NearbyGate, type NearbyIntake, type NearbyPage, type NearbyReceipt, type NearbyRefusal, type NearbySigned, type NearbySigner
 } from './nearbyIntake';
+import { nearbyKept } from './nearbyKept';
 import { batchPageOf, nextClaimsOf, signBatch } from './nearbySender';
 import { applyRevocationList, attestNearby, claimsFloorOf, isServerVerdict, replaceBareManifest, settleBatches, sweepNearby, type NearbyHost, type NearbyPlatform } from './nearbyUpkeep';
 import { nearbyBudgetOf, passIdOfChain, type EventStore, type KeptRecord, type LocalEvent, type NearbyClaimableBound, type NearbyUse, type Transport, type WriteBatch } from './types';
@@ -216,30 +217,11 @@ class NearbyClient implements NearbyPart {
   private heldBack = false;
 
   constructor(private readonly port: NearbyPort, platform: NearbyPlatform | undefined, private readonly phone: PhoneShare, private readonly bound: NearbyClaimableBound) {
-    this.host = { ...port, platform, vector: () => this.vector(), vectorMeta: (vector) => this.vectorMeta(vector), number: (key) => this.number(key) };
+    this.host = { ...port, platform, ...nearbyKept(port.store, port.key) };
   }
 
   get claimable(): NearbyClaimableBound | null {
     return this.host.platform?.holdsCertificate() ? this.bound : null;
-  }
-
-  /** A row that cannot be read reads as nothing: an entry too low is always safe, because it costs only re-sends. */
-  private async vector(): Promise<NearbyVector> {
-    const raw = await this.port.store.meta(this.port.key('nearbyVector'));
-    if (!raw) return new Map();
-    try {
-      return parseVector(JSON.parse(raw), { maxRanges: Infinity }) ?? new Map();
-    } catch {
-      return new Map();
-    }
-  }
-
-  private vectorMeta(vector: NearbyVector): Record<string, string> {
-    return { [this.port.key('nearbyVector')]: JSON.stringify(Object.fromEntries(vector)) };
-  }
-
-  private async number(key: string): Promise<number> {
-    return Number((await this.port.store.meta(key)) ?? 0) || 0;
   }
 
   private stream(): { orgId: string; streamId: string } {
@@ -262,7 +244,7 @@ class NearbyClient implements NearbyPart {
   /** What Have says of this phone: where the server has it and what it counts as received. Moves nothing on the other side but what it sends. */
   async nearbyHave(): Promise<{ cursor: number; claimedSeq: number; vector: NearbyVector }> {
     const { store, orgId, streamId } = this.port;
-    const [cursor, claimedSeq, vector] = await Promise.all([store.cursor(orgId, streamId), this.number(this.port.key('nearbyClaimed')), this.vector()]);
+    const [cursor, claimedSeq, vector] = await Promise.all([store.cursor(orgId, streamId), this.host.number(this.port.key('nearbyClaimed')), this.host.vector()]);
     return { cursor, claimedSeq, vector };
   }
 
@@ -358,7 +340,7 @@ class NearbyClient implements NearbyPart {
     const manifest = parseBatchManifest(page.manifest, this.stream());
     if (!manifest) return nearbyDropped('bad manifest');
     const { key, n } = manifest;
-    if (isCounted(await this.vector(), key, n)) return { ...nearbyDropped('already counted'), outcome: 'ignored', counted: true };
+    if (isCounted(await this.host.vector(), key, n)) return { ...nearbyDropped('already counted'), outcome: 'ignored', counted: true };
     // A newcomer's batches spend their pass's budget, read here from a chain not yet checked: one naming another pass fails its check below, so it can only drop its own page.
     const passId = passIdOfChain(page.chain);
     const who = nearbyBudgetOf(manifest.actorId, undefined, passId);
@@ -399,10 +381,10 @@ class NearbyClient implements NearbyPart {
       const settled = new Set([...checked.settled, ...door.settled]);
       // 7.
       const counted = await batchIsWhole(manifest, here, settled, this.port.lang(), intake.sha256);
-      let vector = await this.vector();
+      let vector = await this.host.vector();
       if (counted) vector = countBatch(vector, key, n, { maxRanges: intake.maxRanges ?? NEARBY_VECTOR_MAX_RANGES });
       vector = applyFloor(vector, key, floor);
-      const ownCount = key === intake.ownKey ? await this.number(this.port.key('nearbyCount', key)) : null;
+      const ownCount = key === intake.ownKey ? await this.host.number(this.port.key('nearbyCount', key)) : null;
       const isNewest = held.every((b) => b.n <= n);
       const firstHlc = door.rows.reduce<string | null>((low, { event: e }) => (low === null || e.hlc < low ? e.hlc : low), null);
       // A bare manifest from someone this phone no longer lets in (removed, or let in by an inviter since revoked or removed) is not kept, so it does not spread.
@@ -413,7 +395,7 @@ class NearbyClient implements NearbyPart {
         events: folded.rejected,
         ...(keep ? { batches: [{ orgId, streamId, key, n, deviceId: manifest.deviceId, actorId: manifest.actorId, firstHlc, manifest: page.manifest, sig: page.sig, chain: JSON.stringify(chainAsSigned(page.chain)) }] } : {}),
         ...bare,
-        meta: { ...this.port.clockMeta(), ...this.vectorMeta(vector), ...(ownCount !== null && ownCount < n ? { [this.port.key('nearbyCount', key)]: String(n) } : {}), ...bare.meta }
+        meta: { ...this.port.clockMeta(), ...this.host.vectorMeta(vector), ...(ownCount !== null && ownCount < n ? { [this.port.key('nearbyCount', key)]: String(n) } : {}), ...bare.meta }
       }, folded, passId);
       if (!same && (folded.rows.length > 0 || (keep && passId))) this.spendManifest(who, key, page.manifest.length);
       return { outcome: 'taken' as const, kept: folded.rows.length, refused: [...checked.refused, ...door.refused], counted, ...(folded.farAhead ? { farAhead: folded.farAhead } : {}) };
@@ -434,7 +416,7 @@ class NearbyClient implements NearbyPart {
       const here = byId(await this.port.store.getMany(checked.events.map((e) => e.id)));
       const door = await this.throughDoor(checked.events, here, intake.people(), { claim: true, via: (e) => ({ claim: { key: intake.peerKey, seq: checked.seqOf.get(e.id)! } }) });
       const folded = await this.foldNearby(door, intake);
-      const claimed = await this.number(this.port.key('nearbyClaimed'));
+      const claimed = await this.host.number(this.port.key('nearbyClaimed'));
       await this.commitNearby({
         receive: folded.rows,
         events: folded.rejected,

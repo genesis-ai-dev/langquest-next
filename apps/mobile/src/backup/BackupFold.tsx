@@ -15,7 +15,7 @@ import { C, space } from '../ui/theme';
 import { backupLine, backupNow, cardGoesLine, inBackupLine, outcomeLine, troubleHelp, type BackupRecords, type BackupWaiting } from './backupModel';
 import { backupOrgs } from './backupOrgsModel';
 import { hasPasswordHere } from './backupPassword';
-import { backupOrgsHere, BACKUPS_BUILT, cardsHere, keptFolder, lookAtKept, pickFolder, readRecords, stopFolder, stoppedSeen, unsentHere, updateFolder } from './backupPhone';
+import { backupOrgsHere, BACKUPS_BUILT, cardsHere, keptFolder, lookAtKept, onKeptUpdated, pickFolder, readRecords, stopFolder, stoppedSeen, unsentHere, updateFolder } from './backupPhone';
 import { RestoreSheet } from './RestoreSheet';
 import { CARD, SaveSheet, type SaveMode } from './SaveSheet';
 
@@ -67,7 +67,8 @@ export function BackupFold(props: {
   }, [actorId, read]);
   const lookAgain = useCallback(() => { void look().catch((e: unknown) => reportError('backup: read', e)); }, [look]);
   useEffect(() => { lookAgain(); return onNearbyFlag(reread); }, [lookAgain, reread]);
-  // The kept copy updates as the app goes to the background: back in it, the line says when, or that the card is out.
+  // The kept copy updates by itself soon after work is saved, and as the app goes to the background: the line says when, or that the card is out.
+  useEffect(() => onKeptUpdated(reread), [reread]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => { if (state === 'active') lookAgain(); });
     return () => sub.remove();
@@ -107,10 +108,10 @@ export function BackupFold(props: {
   });
   const restore = () => setSheet({ kind: 'restore' });
   const close = () => { setSheet(null); reread(); };
-  /** What came back is on the card at once, and no line says it is not: the copy updates by itself only as the app is left. */
+  /** What came back is on the card at once, and no line says it is not. */
   const closeRestore = () => {
     close();
-    if (folderOn && CARD) void updateFolder({ actorId, orgIds, password: '', now: Date.now() }).then(reread, (e: unknown) => reportError('backup: folder', e));
+    if (folderOn && CARD) void updateFolder({ actorId, orgIds, password: '', now: Date.now() }).catch((e: unknown) => reportError('backup: folder', e));
   };
 
   const now = backupNow(waiting, syncStanding(language) === 'live', folderOn ? records.folder?.only : null);
