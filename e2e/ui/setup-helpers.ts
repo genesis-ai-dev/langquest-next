@@ -58,6 +58,13 @@ export async function referenceMaterial(page: Page): Promise<void> {
   await expect(text(page, 'Add more')).toBeVisible();
 }
 
+/** Open one kind on Reference material (Bibles, Study guides, Key words, Notes): each starts closed (decision 146, amended 2026-12-22). */
+export async function openKind(page: Page, kind: 'source' | 'guide' | 'words' | 'note'): Promise<void> {
+  const row = byId(page, `material-${kind}`);
+  await row.click();
+  await expect(row).toContainText('Hide');
+}
+
 /**
  * A guide set's row on Reference material ("FIA study guides"), to tap: its switch, which a tap waits for. Until every
  * guide others share has come the row cannot be tapped (helpItemsModel.ts, `waits`), and a tap on its words then does

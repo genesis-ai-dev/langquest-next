@@ -6,7 +6,7 @@ import type { Page, Request } from '@playwright/test';
 import {
   back, button, byId, deviceFor, expect, expectToast, field, openAs, primary, screenText, syncNow, tab, test, text, useWorld, type UiWorld
 } from './support';
-import { closeSheet, expectNotOnScreen, expectOnScreen, languagePage, orgHome } from './setup-helpers';
+import { closeSheet, expectNotOnScreen, expectOnScreen, languagePage, openKind, orgHome, referenceMaterial } from './setup-helpers';
 
 const world = useWorld();
 const tag = () => world().run.slice(-4);
@@ -641,10 +641,8 @@ test('SETUP-085 New language draws its six steps before it reads the library, th
   await expectOnScreen(page, '1 of 6 · Language');
 });
 
-test('SETUP-087 Reference material: an open kind keeps its heading in view, and a team of two languages sees each language apart', async ({ page }) => {
-  const w = world();
-  const name = `Mike ${tag()}`;
-  // Bible Brain's lists, by language: many English Bibles, two French ones.
+/** Bible Brain answers 18 English Bibles and two French ones. */
+async function manyBibles(page: Page): Promise<void> {
   const bible = (i: number, n: string, language: string, languageName: string) => ({
     bibleId: `${language.toUpperCase()}${i}`, name: n, abbreviation: `${language}${i}`, language, languageName,
     text: { OT: true, NT: true }, audio: { OT: false, NT: false }, timestamps: { OT: false, NT: false }
@@ -657,6 +655,12 @@ test('SETUP-087 Reference material: an open kind keeps its heading in view, and 
     const lang = new URL(route.request().url()).searchParams.get('lang') ?? '';
     return route.fulfill({ json: { bibles: lists[lang] ?? [] } });
   });
+}
+
+test('SETUP-087 Reference material: an open kind keeps its heading in view, and a team of two languages sees each language apart', async ({ page }) => {
+  const w = world();
+  const name = `Mike ${tag()}`;
+  await manyBibles(page);
   await openAs(page, w, 'ADMIN');
   await orgHome(page, w);
   await startNewLanguage(page);
@@ -697,4 +701,30 @@ test('SETUP-087 Reference material: an open kind keeps its heading in view, and 
   await kind.click();
   await expectNotOnScreen(page, 'English Bible 18');
   await byId(page, 'header-close').click();
+});
+
+test('SETUP-090 Reference material of a ready language: a long list of Bibles stays closed, so every kind is in sight', async ({ page }) => {
+  const w = world();
+  await manyBibles(page);
+  await openAs(page, w, 'ADMIN');
+  await languagePage(page, w, 'Alpha');
+  await referenceMaterial(page);
+  // Closed, each kind says how many of its rows are on, and all four fit on the screen.
+  await expect(byId(page, 'material-source')).toHaveAccessibleName(/^Bibles\. 0 of 18/);
+  for (const kind of ['guide', 'words', 'note']) await expect(byId(page, `material-${kind}`)).toBeInViewport();
+  await expectNotOnScreen(page, 'English Bible 1');
+  await openKind(page, 'source');
+  await expectOnScreen(page, 'English Bible 1', 'English Bible 18');
+  // Scrolled down, the heading stays in view, and one tap on it closes the list.
+  await page.mouse.move(200, 600);
+  await page.mouse.wheel(0, 1000);
+  await expect(page.getByText('English Bible 1', { exact: true }).locator('visible=true').first()).not.toBeInViewport();
+  await expect(byId(page, 'material-source')).toBeInViewport();
+  await byId(page, 'material-source').click();
+  await expectNotOnScreen(page, 'English Bible 18');
+  // The page's own search shows what it finds at once, with nothing to open.
+  await field(page, 'Search Bibles, guides, key words…').fill('Segond');
+  await expectNotOnScreen(page, 'Louis Segond 1910');
+  await field(page, 'Search Bibles, guides, key words…').fill('English Bible 7');
+  await expectOnScreen(page, 'English Bible 7');
 });
