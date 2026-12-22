@@ -8,16 +8,16 @@
  * tap says and gives back, is tested without a browser (LAN-419). The page's helpers come in as an argument.
  */
 export const OPS_ACTIONS_LOGIC = String.raw`
-const DECIDED = { accepted: 'Accepted.', 'accepted:waiting': 'Accepted. The comments job puts it in Linear tonight.', rejected: 'Rejected.', edited: 'Saved.' };
+const DECIDED = { accepted: 'Accepted.', 'accepted:waiting': 'Accepted. The comments job files it as an issue tonight.', rejected: 'Rejected.', edited: 'Saved.' };
 const PUBLISHED = {
   started: 'Going up on YouTube now, 100 a day.', running: 'A run is going; it takes them too, or the next daily run does.',
   disabled: 'Chosen, but publishing is off here (no YouTube client).'
 };
 /** What a button says while its tap goes, by the tap's kind. */
-const BUSY = { run: 'Starting…', 'tutorials-publish': 'Publishing…', 'tutorial-note': 'Sending…', 'user-issue-note': 'Sending…', 'tutorial-suggestion': 'Saving…', 'tutorial-reply': 'Saving…', 'tutorial-filming': 'Saving…', 'tutorial-fix': 'Sending…', 'card-question': 'Sending…', 'line-resolve': 'Saving…', 'line-show': 'Saving…', 'issue-claim': 'Saving…', 'issue-close': 'Closing…', 'forward-address': 'Saving…', 'report-mark': 'Saving…', 'report-issue': 'Filing…' };
+const BUSY = { run: 'Starting…', 'tutorials-publish': 'Publishing…', 'tutorial-note': 'Sending…', 'user-issue-note': 'Sending…', 'tutorial-suggestion': 'Saving…', 'issue-new': 'Filing…', 'issue-comment': 'Sending…', 'issue-change': 'Saving…', 'tutorial-reply': 'Saving…', 'tutorial-filming': 'Saving…', 'tutorial-fix': 'Sending…', 'card-question': 'Sending…', 'line-resolve': 'Saving…', 'line-show': 'Saving…', 'issue-claim': 'Saving…', 'issue-close': 'Closing…', 'forward-address': 'Saving…', 'report-mark': 'Saving…', 'report-issue': 'Filing…' };
 /** The parts a tap changes, read again from their source when it is done (page.ts reread). */
 const AFTER = { 'tutorial-note': ['videos', 'ops'], 'tutorial-suggestion': ['videos', 'ops'], 'tutorial-fix': ['videos', 'ops'], 'tutorial-reply': ['videos', 'ops'], 'tutorial-filming': ['videos', 'ops'], 'tutorials-publish': ['videos', 'ops'],
-  'user-issue-note': ['ops', 'videos'], 'card-question': ['questions'], 'line-resolve': ['resolves'], 'line-show': ['resolves'], 'issue-claim': [], 'issue-close': ['ops'], 'agent-lesson-remove': ['ops'], 'quiet-account': ['ops'], 'forward-address': ['ops'], 'report-mark': ['ops'], 'report-issue': ['ops'], verification: ['ops'], 'language-request': ['ops'], feedback: ['diag'], run: ['diag', 'container'] };
+  'user-issue-note': ['ops', 'videos'], 'card-question': ['questions'], 'line-resolve': ['resolves'], 'line-show': ['resolves'], 'issue-claim': [], 'issue-close': ['ops'], 'issue-new': ['issues'], 'issue-comment': [], 'issue-change': ['issues', 'ops'], 'agent-lesson-remove': ['ops'], 'quiet-account': ['ops'], 'forward-address': ['ops'], 'report-mark': ['ops'], 'report-issue': ['ops'], verification: ['ops'], 'language-request': ['ops'], feedback: ['diag'], run: ['diag', 'container'] };
 /** Why the app Worker refused a tap: its own words, or the HTTP status when it sent none. */
 function refusedWords(status, body) { return (body && body.error) || ('HTTP ' + status); }
 /**
@@ -39,18 +39,21 @@ function actionSaid(action, body, page) {
     : k === 'line-resolve' ? (action.lines.length === 1 ? 'Resolved. It shows again when the problem comes back.' : page.num(action.lines.length) + ' resolved. Each shows again when its problem comes back.')
     : k === 'line-show' ? 'It shows again.'
     : k === 'issue-claim' ? (body.result === 'claimed' ? 'You claimed ' + action.issue + '.' : 'You released ' + action.issue + '.')
-    : k === 'issue-close' ? 'You closed ' + action.issue + ' in Linear. It is ' + body.result + ' there now.'
+    : k === 'issue-close' ? 'You closed ' + action.issue + '. It is ' + body.result + ' now.'
+    : k === 'issue-new' ? 'Filed as ' + body.result + '.'
+    : k === 'issue-comment' ? 'Your comment is on ' + action.issue + '.'
+    : k === 'issue-change' ? 'You changed ' + action.issue + '.' + (action.state ? ' It is ' + action.state + ' now.' : '')
     : k === 'agent-lesson-remove' ? 'Removed. Claude no longer follows that rule.'
     : k === 'forward-address' ? (body.result === 'added' ? action.email + ' gets a copy of each new report and contact email from now on.' : action.email + ' gets no more copies.')
     : k === 'report-mark' ? ({ in_progress: 'Marked in progress.', resolved: 'Marked resolved.', archived: 'Archived.', open: 'Open again.' }[action.mark] || 'Saved.')
-    : k === 'report-issue' ? 'Filed in Linear as ' + body.result + '. ' + (page.keptUntil ? 'Claude\'s plan is used up: its agent team takes it after the plan starts again, ' + page.keptUntil + '.'
+    : k === 'report-issue' ? 'Filed as ' + body.result + '. ' + (page.keptUntil ? 'Claude\'s plan is used up: its agent team takes it after the plan starts again, ' + page.keptUntil + '.'
       : body.run === 'started' ? 'Claude\'s agent team starts on it now.' : 'Claude\'s agent team takes it at the next run of the watch, ' + page.watchSaid() + '.')
     : k === 'quiet-account' ? (action.ok ? 'Marked not an issue. Its quiet installs no longer count in the warning.' : 'Its quiet installs count in the warning again.')
     : k === 'tutorial-filming' ? page.languageName(action.language) + (body.result === 'on' ? ' is filmed from the next filming at 20:10 UTC.' : ' is paused. Its videos on YouTube stay as they are.')
     : k === 'tutorial-reply' ? (body.result === 'posted' ? 'Marked as posted.' : body.result === 'none' ? 'Marked: no reply needed.' : 'The reply waits again.')
-    : k === 'tutorial-fix' ? (body.result === 'fixing:waiting' ? 'Sent. It goes to Linear tonight, then Claude\'s agent team fixes the app.' : 'Sent as ' + body.result.slice(7) + '. ' + (page.keptUntil ? 'Claude\'s plan is used up: its agent team starts the app fix after the plan starts again, ' + page.keptUntil + '.' : 'Claude\'s agent team starts the app fix within 15 minutes.'))
+    : k === 'tutorial-fix' ? (body.result === 'fixing:waiting' ? 'Sent. It becomes an issue tonight, then Claude\'s agent team fixes the app.' : 'Sent as ' + body.result.slice(7) + '. ' + (page.keptUntil ? 'Claude\'s plan is used up: its agent team starts the app fix after the plan starts again, ' + page.keptUntil + '.' : 'Claude\'s agent team starts the app fix within 15 minutes.'))
       + (action.askFirst ? ' The fix waits for your yes before it merges.' : ' The fix merges by itself when it keeps the rules, and then the video is filmed again.')
-    : k === 'tutorial-suggestion' ? (DECIDED[body.result] || (body.result.startsWith('accepted:') ? 'Accepted, and filed in Linear as ' + body.result.slice(9) + '.' : body.result))
+    : k === 'tutorial-suggestion' ? (DECIDED[body.result] || (body.result.startsWith('accepted:') ? 'Accepted, and filed as ' + body.result.slice(9) + '.' : body.result))
     : 'Feedback marked ' + body.result + '.';
 }
 /**
@@ -135,6 +138,7 @@ async function perform(action, button, opts) {
     if (!AFTER[action.kind]) load(false);
     // A button the new answer did not draw again can be tapped again; its answer stays next to it.
     if (button && button.isConnected && !talk && !o.card) { button.disabled = false; button.removeAttribute('aria-busy'); button.innerHTML = label; }
+    return body;
   } catch (err) {
     const box = talk && talk.box && $(talk.box);
     const r = refusalOf(action, err.message, talk, box ? box.value : '');

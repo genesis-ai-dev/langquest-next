@@ -183,7 +183,7 @@ answer.
 Both actions go to the fix team (Caleb Koster, 2026-12-11: a team that
 finds an issue does not only report it). The fix team confirms the item,
 checks its rule, and fixes it on its own or asks a developer on the issue's
-card; with `ask`, your choices go in the Linear issue for it. So recommend
+card; with `ask`, your choices go in the issue for it. So recommend
 only what you checked yourself: a claim you could not show is `watch`.
 
 Severity:
@@ -199,7 +199,7 @@ Severity:
   cost.
 - `info`: worth knowing, nothing to do.
 
-Recommend little. Each recommended item becomes a Linear issue that a
+Recommend little. Each recommended item becomes an issue that a
 developer reads. A new version with no fix we need or a style point is not a
 recommended item. A cleanup or a test is recommended only when its topic's
 brief says so: small, covered by tests, and with no change in what the app

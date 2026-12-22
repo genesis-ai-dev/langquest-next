@@ -361,6 +361,10 @@ export class MemoryStore implements EventStore {
     });
   }
 
+  async metaUnder(prefix: string): Promise<Map<string, string>> {
+    return new Map(prefix === '' ? [] : [...this.metas].filter(([key]) => key.startsWith(prefix)).map(([key, value]) => [key.slice(prefix.length), value]));
+  }
+
   async rejected(orgId?: string, streamId?: string): Promise<LocalEvent[]> {
     return [...this.events.values()]
       .filter((e) => e.status === 'rejected')

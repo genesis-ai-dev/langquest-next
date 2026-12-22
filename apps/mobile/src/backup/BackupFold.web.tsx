@@ -13,6 +13,8 @@ import { backupOrgs } from './backupOrgsModel';
 import { uploadLine, uploadsSummary } from './backupUploadModel';
 import { canChooseFolder, chooseBackupFiles, chooseBackupFolder } from './backupFiles.web';
 import { useBackupUploads } from './useBackupUploads';
+// The words this fold shows (the web loads them only here, backupWords.web.ts).
+import './backupWords';
 
 /**
  * Upload a backup, on the web app's Sync and offline (docs/backups.md, "Through the web app"):
@@ -31,6 +33,7 @@ export function BackupFold(props: { session: { actorId: string }; open: boolean;
 
   const now = Date.now();
   const summary = uploads ? uploadsSummary(uploads, now) : { line: '', tone: null };
+  const moving = progress && t('backup.upload.uploading', { name: progress.name, done: formatBytes(progress.done), total: formatBytes(progress.total) });
   const pick = () => {
     void chooseBackupFiles().then(upload).catch((e: unknown) => reportError('backup uploads: pick', e));
   };
@@ -49,9 +52,8 @@ export function BackupFold(props: { session: { actorId: string }; open: boolean;
         ) : null}
         {progress ? (
           <>
-            <ProgressBar value={progress.total > 0 ? (progress.done / progress.total) * 100 : 0}
-              label={t('backup.upload.uploading', { name: progress.name, done: formatBytes(progress.done), total: formatBytes(progress.total) })} />
-            <Text style={txt.smMuted}>{t('backup.upload.uploading', { name: progress.name, done: formatBytes(progress.done), total: formatBytes(progress.total) })}</Text>
+            <ProgressBar value={progress.total > 0 ? (progress.done / progress.total) * 100 : 0} label={moving!} />
+            <Text style={txt.smMuted}>{moving}</Text>
           </>
         ) : null}
         {problem ? <Text style={txt.error}>{problem}</Text> : null}

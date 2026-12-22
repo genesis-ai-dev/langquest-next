@@ -29,7 +29,7 @@ export const JARGON = ['oidc', 'sql', 'rpc', 'regex', 'payload', 'json', 'yaml',
   'digest', 'dependabot', 'toolchain', 'debian', 'dockerfile'];
 
 /** The fields of what Claude writes that a person reads on a card, which the command line checks by default. */
-export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'solution', 'proven', 'notProven', 'causeProof', 'plain', 'answer', 'caption'];
+export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'solution', 'proven', 'notProven', 'causeProof', 'beforeSays', 'afterSays', 'plain', 'answer', 'caption'];
 
 /**
  * The most words on the face of a user issue's card: Wrong, Cause, Also found, Next and Claude's choice together
@@ -93,6 +93,16 @@ export function causeProblems(fix) {
   return out;
 }
 
+/**
+ * Figures of speech that Claude's cards used, which say one thing and mean another (docs/card-words.md "A new reader
+ * follows the chain"). People who read in a second language understand figurative words more slowly, and a reader
+ * may take them literally (Caleb Koster, 2026-12-21, on LAN-295: "a passage's page dropped the words").
+ * Matched as whole words, any case.
+ */
+export const FIGURES = ['dropped the words', 'dropped its', 'stands out', 'gives away', 'gave away', 'under the hood', 'kicks in', 'blows up',
+  'bubbles up', 'falls through', 'slips through', 'trips over', 'chokes on', 'goes silent', 'silently', 'swallows', 'swallowed', 'lands in',
+  'a score can lie', 'behind the scenes', 'red flag', 'bottleneck', 'rabbit hole', 'on the fly', 'out of the box', 'in the wild'];
+
 /** Words that are the names of things and look like code: allowed. */
 const NAMES = /^(iPhone|iPad|iOS|iPadOS|macOS|eSIM|YouTube|LangQuest|GitHub|TestFlight|WhatsApp|PowerPoint|JavaScript|OpenAI)$/;
 
@@ -124,6 +134,8 @@ export function cardWordProblems(text, { max = LIMITS.line } = {}) {
   if (minute) out.push(`Says a time as minutes only ("${minute}"). Say when in words ("within 30 minutes", "at 10:00 UTC").`);
   const passive = found(/\b(?:is|are|was|were|be|been|being)\s+(?:\w+ly\s+)?\w+(?:ed|en|wn|lt|ne|ng)\s+by\b/i);
   if (passive) out.push(`Uses the passive voice ("${passive}"). Say who does the action first ("The filming draws the light").`);
+  const figure = FIGURES.map((f) => new RegExp(`\\b${f}\\b`, 'i').exec(t)?.[0]).find(Boolean);
+  if (figure) out.push(`Uses a figure of speech ("${figure}"). Say literally what happened ("no longer shows", "stops at step 3").`);
   const first = /^(it|this|that|these|those|they)\b/i.exec(t);
   if (first) out.push(`Starts with "${first[1]}". Start with the name of the thing, so a person who reads only this line knows what it is about.`);
   // "It" and "they" as the one who acts, past the first word: a reader cannot tell which thing it is (Caleb Koster,
@@ -208,6 +220,52 @@ export function fixWordsProblems(text) {
 }
 /** The verdicts of fix.json that come with a change, whose card.solution is "What the fix changes". */
 const CHANGE_VERDICTS = ['fix', 'review', 'approved'];
+
+/** Words that join a change to what it does: the link of a cause line. */
+const LINK = /\b(so|because|which|therefore|and then|so that|as a result)\b/i;
+/** The roles (PEOPLE) a text names, as the words of the list. */
+const rolesIn = (text) => PEOPLE.filter((w) => new RegExp(`\\b${w.replace(/ /g, '\\s+')}(?:s|es|'s|s')?\\b`, 'i').test(text));
+
+/**
+ * What in the face of the issue manager's card breaks the chain from cause to effect (docs/card-words.md "A new reader
+ * follows the chain"). Caleb Koster, 2026-12-21, on LAN-295: the card said that admins see the nightly filming fail,
+ * that a page dropped some words, and that translators get new films; he could not tell how the three joined, or
+ * whether all films failed or one. Two rules a program can check:
+ * - The Why line (the first sentence of `known`, for a proven cause) says what changed AND what that change did, joined
+ *   by a word such as "so" or "because". A change alone leaves the reader to guess the link.
+ * - The Fix line names the same people as the What you see line: the first sentence of `solution` names a role that the
+ *   first sentence of `problem` names too. Else the fix answers a problem that the face never said.
+ * The rest of the chain (how much, a name taught before it is used, one problem on a card) only a reader can judge:
+ * the fresh reader says the card back (scripts/card-reader.mjs).
+ */
+export function chainProblems(fix) {
+  if (!fix || typeof fix !== 'object' || !fix.card || typeof fix.card !== 'object') return [];
+  const card = fix.card;
+  const out = [];
+  const why = sentencesOf(card.known)[0] ?? '';
+  if (why && String(card.causeProof ?? '').trim() && fix.verdict !== 'not_a_bug' && !LINK.test(why)) {
+    out.push('card.known: The first sentence says what changed, but not what that change did. Join the two with "so" or "because": "The passage page no longer shows \'Then ask for the peer check\', so the film test stops at that step."');
+  }
+  // The words under the two pictures (Caleb Koster, 2026-12-21, on LAN-295: "This is what users see in the videos
+  // now... this is what they should see since the UI was changed on ___"): a pair, each saying whose screen it is.
+  const before = String(card.beforeSays ?? '').trim(), after = String(card.afterSays ?? '').trim();
+  if (Boolean(before) !== Boolean(after)) {
+    out.push(`card.${before ? 'afterSays' : 'beforeSays'}: Missing. Write the words under both pictures or under neither: "What translators see in the video now." and "What the app shows since Dec 18."`);
+  }
+  for (const [field, words] of [['beforeSays', before], ['afterSays', after]]) {
+    if (words && !rolesIn(words).length && !/\b(app|page|screen|video|film)\b/i.test(words)) {
+      out.push(`card.${field}: Say whose screen the picture is: what a person sees now, or what the app or video shows.`);
+    }
+  }
+  if (CHANGE_VERDICTS.includes(fix.verdict)) {
+    const fixed = rolesIn(sentencesOf(card.solution)[0] ?? '');
+    const seen = rolesIn(sentencesOf(card.problem)[0] ?? '');
+    if (fixed.length && !fixed.some((r) => seen.includes(r))) {
+      out.push(`card.solution: Names ${fixed[0]}s, but the first sentence of card.problem does not. Say in problem what ${fixed[0]}s see or lose now, so a reader sees what the fix changes for them.`);
+    }
+  }
+  return out;
+}
 
 /** Whether a text keeps the standard. */
 export const plainEnough = (text, opts) => cardWordProblems(text, opts).length === 0;
@@ -389,7 +447,7 @@ export function fileProblems(value, fields = CARD_FIELDS, { people = true } = {}
   // short enough that the card shows all of it (LAN-380's ran past the 600 characters it is kept in, and was cut).
   const decision = fix && typeof value.why === 'string' && wordsOf(value.why).length > 2
     ? cardWordProblems(value.why).map((p) => `why: ${p}`) : [];
-  const words = [...cardTexts(value, fields).flatMap(({ where, text, max, face }) => [...cardWordProblems(text, { max }), ...(face ? firstSentenceProblems(text) : [])].map((p) => `${where}: ${p}`)), ...decision, ...(fix ? causeProblems(value) : [])];
+  const words = [...cardTexts(value, fields).flatMap(({ where, text, max, face }) => [...cardWordProblems(text, { max }), ...(face ? firstSentenceProblems(text) : [])].map((p) => `${where}: ${p}`)), ...decision, ...(fix ? [...causeProblems(value), ...chainProblems(value)] : [])];
   if (!people) return words;
   // The fix line of a change (fixWordsProblems): what changes for the people, never how the fix gets in.
   // And how Claude knows the fix works (Caleb Koster, 2026-12-15, on LAN-378: the card said only "Claude wrote the fix").

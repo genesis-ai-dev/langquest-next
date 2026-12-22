@@ -13,24 +13,39 @@ import { sha256 } from '@noble/hashes/sha2';
  *
  * `rest` is awaited every `REST_MS`, so the app can draw and answer while it runs, and is told how
  * far it is (0 to 1). It must give the engine to other work: a promise already settled does not.
+ *
+ * `native`: a build's own mixing (modules/backup-native), some fifty times as fast. One that fails
+ * (a phone with too little memory left) is not asked again, and the rest is mixed here.
  */
+export type NativeMix = (block: Uint8Array, n: number, r: number) => Promise<Uint8Array>;
 
 const REST_MS = 50;
 
 export async function scryptSha256(
-  password: Uint8Array, salt: Uint8Array, o: { n: number; r: number; p: number; dkLen: number }, rest: (done: number) => Promise<void>, now: () => number = Date.now
+  password: Uint8Array, salt: Uint8Array, o: { n: number; r: number; p: number; dkLen: number }, rest: (done: number) => Promise<void>,
+  now: () => number = Date.now, native: NativeMix | null = null
 ): Promise<Uint8Array> {
   const { n, r, p, dkLen } = o;
   if (n < 2 || (n & (n - 1)) !== 0 || r < 1 || p < 1) throw new Error('scrypt: cost');
   const words = 32 * r;
   const blocks = pbkdf2(sha256, password, salt, { c: 1, dkLen: 4 * words * p });
   const view = new DataView(blocks.buffer, blocks.byteOffset, blocks.byteLength);
-  const v = new Int32Array(words * n);
+  // Its 32 MiB only when it is needed: a native mixing has its own.
+  let v = new Int32Array(0);
   let x = new Int32Array(words);
   let y = new Int32Array(words);
   let last = now();
   for (let part = 0; part < p; part++) {
     const from = 4 * words * part;
+    const mixed = native && await native(blocks.slice(from, from + 4 * words), n, r).catch(() => null);
+    if (mixed && mixed.length === 4 * words) {
+      blocks.set(mixed, from);
+      await rest((part + 1) / p);
+      last = now();
+      continue;
+    }
+    native = null;
+    if (v.length === 0) v = new Int32Array(words * n);
     for (let i = 0; i < words; i++) x[i] = view.getInt32(from + 4 * i, true);
     for (let i = 0; i < 2 * n; i++) {
       if (i < n) {

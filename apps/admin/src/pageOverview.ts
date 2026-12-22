@@ -203,7 +203,7 @@ function alertRow(c) {
 
 /** Who acts next on a row of On its way, with the colour of its edge and its key. */
 const WAY_WHO = { claude: ['by-claude', 'Claude'], check: ['by-check', 'Check'], dev: ['by-dev', 'Developer'], store: ['by-store', 'Store'] };
-const issueLink = (i) => safeLink(i.issueUrl) ? '<a href="' + esc(i.issueUrl) + '" target="_blank" rel="noopener">' + esc(i.issue || 'Linear') + '</a>' : esc(i.issue || '');
+const issueLink = (i) => safeLink(i.issueUrl) ? '<a href="' + esc(i.issueUrl) + '" target="_blank" rel="noopener">' + esc(i.issue || 'Issue') + '</a>' : esc(i.issue || '');
 const prOut = (n) => '<a href="' + PR_URL + Number(n) + '" target="_blank" rel="noopener">pull request ' + Number(n) + '</a>';
 const filedSaid = (i) => [issueLink(i), i.firstAt ? 'filed ' + esc(ago(i.firstAt)) : '', i.people ? num(i.people) + (i.people === 1 ? ' person' : ' people') : ''].filter(Boolean).join(' · ');
 
@@ -243,7 +243,7 @@ function wayItems(plan, work, store, now) {
       said: ordered ? '<span class="order">' + take.map((i) => '<span><b>' + i.place + '.</b> ' + issueLink(i) + (i.title ? ' ' + esc(i.title) : '') + '<small>' + esc(i.whyFirst) + '</small></span>').join('') + '</span>'
         : take.map(issueLink).join(' · ') + ', the oldest first. New problems the watch finds go first.',
       from: (rest > 0 ? num(rest) + ' more ' + (rest === 1 ? 'waits' : 'wait') + ' in line, ' + FIX_ROOM + ' in each run. ' : '') +
-        (ordered ? 'Your instructions on a card go first. Then the order is: priority in Linear, people, kinds of failure, places with the same mistake, times, and the oldest.' : rest > 0 ? 'Claude has not tried ' + (rest === 1 ? 'it' : 'them') + ' yet.' : ''),
+        (ordered ? 'Your instructions on a card go first. Then the order is: the priority of the issue, people, kinds of failure, places with the same mistake, times, and the oldest.' : rest > 0 ? 'Claude has not tried ' + (rest === 1 ? 'it' : 'them') + ' yet.' : ''),
       href: take[0].issue ? cardHref('userissues', take[0].issue) : '#g/userissues' });
   }
   // The cause is not proven yet: Claude goes on with its plan at the time it chose (docs/agent-team.md "When the cause is not proven yet").
@@ -261,13 +261,13 @@ function wayItems(plan, work, store, now) {
     for (const a of r.alerts) {
       const f = fixOf(a), t = lineWords(a.text);
       const at = (f.state === 'merged' || f.state === 'closing') && Number.isFinite(f.at) ? f.at : null;
-      const said = f.state === 'closing' ? 'Closed in Linear with no fix. The next check shows if the problem is gone.' : 'Fixed in ' + prLink(f.pr) + '. The next check shows if the fix works.';
+      const said = f.state === 'closing' ? 'The issue closed with no fix. The next check shows if the problem is gone.' : 'Fixed in ' + prLink(f.pr) + '. The next check shows if the fix works.';
       out.push({ at: at || now + 2, who: 'check', when: at ? whenOf(at, now) : ['Soon', ''],
         title: t.title.replace(/\.$/, ''), said, from: esc(titleOf(r.group)), href: cardHref(r.group, lineCardId(a)) });
     }
   }
   for (const i of work.filter((w) => w.state === 'person')) {
-    out.push({ at: Infinity, who: 'dev', when: ['No time', 'in Linear'], title: i.title || i.issue || 'An issue', said: esc(CLAUDE_WORK.person) + (i.linear ? ' (' + esc(i.linear) + ')' : ''),
+    out.push({ at: Infinity, who: 'dev', when: ['No time', 'an issue'], title: i.title || i.issue || 'An issue', said: esc(CLAUDE_WORK.person) + (i.linear ? ' (' + esc(i.linear) + ')' : ''),
       from: filedSaid(i), href: i.issue ? cardHref('userissues', i.issue) : '#g/userissues' });
   }
   for (const w of store) {

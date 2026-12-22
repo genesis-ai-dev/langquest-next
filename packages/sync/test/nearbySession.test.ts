@@ -1137,6 +1137,27 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       expect(arrangePlan({ ...iphone, awdl: false }, iphone, undefined, { joinDirect: true })).toEqual([pipe]);
     });
 
+    // 2026-12-21, two iPhones on a table: Apple's direct Wi-Fi never came up, and every session then went quiet on
+    // Bluetooth until the phone that had hosted stalled at two minutes, its teammate's next message lost to a read the
+    // attempt had left open.
+    it('two iPhones whose direct Wi-Fi never comes up go on over Bluetooth at once, and no message is lost', async () => {
+      const [a, b] = await two();
+      await record(a, shelf, 'ra');
+      const off = { neverUp: ['awdl'] as ('awdl')[] };
+      const air = memoryNearbyAir({ time, files: shelf });
+      const radios = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
+      const began = time.now();
+      let ended = 0;
+      const [ra, rb] = await run(a, b, pairOf({ kind: 'bluetooth' }), { arrange: { radio: air.radio('a', {}, off), radios } }, {
+        arrange: { radio: air.radio('b', {}, off), radios }, onProgress: () => { ended = time.now(); }
+      });
+      expect([ra.ended, rb.ended]).toEqual([{ how: 'done' }, { how: 'done' }]);
+      expect([ra.linkKind, ra.fallbacks, rb.fallbacks]).toEqual(['bluetooth', 1, 1]);
+      expect(ra.files.waiting).toMatchObject({ mine: 1, theirs: 0 });
+      // The attempt's 30 seconds and nothing after them: the stall clock's minute never runs.
+      expect(ended - began).toBeLessThan(35_000);
+    });
+
     it('two iPhones arrange awdl and move files over it (phase 5)', async () => {
       const [a, b] = await two();
       await record(a, shelf, 'ra');

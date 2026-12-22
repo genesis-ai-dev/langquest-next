@@ -963,7 +963,7 @@ protocol version.
   install file keep theirs (`NearbyIntro.tsx`), which hold their own lines. "With teammates": phones that already have LangQuest
   bring each other up to date; it holds the stage, warnings, teammates, what was shared, what
   this phone holds and Hold teammates' recordings. On screen "What came across" is now "What
-  was shared" and "Ready to carry" is "What this phone holds" (2026-11-19: "share" for the
+  was shared" (since 2026-12-21, lines on each teammate's row, 15.28) and "Ready to carry" is "What this phone holds" (2026-11-19: "share" for the
   act, "up to date" for the result); this plan keeps the older names. "A new person", shown
   only on Let someone in's terms (`joinRows`): give them the app, then let them join from this
   phone; it holds the install file's too-old line and three numbered steps: Download the
@@ -2347,7 +2347,7 @@ function choosePartner(me: { tag: string; summary: string }, inRange: {
   docsAgain?: boolean; // its last session here ended docsAgain (14.1, review item 15)
   filesChanged?: boolean; // the files this phone holds changed since the two finished (2026-11-25)
   cutAgain?: boolean; // its last session here was cut partway, or it answered busy (2026-11-30)
-  shareDue?: boolean; // a share the person tapped is for it, and the two have not finished a session in it (2026-12-21, 15.27)
+  shareDue?: boolean; // a share the person tapped is for it, and the two have not finished a session in it (2026-12-21, 15.27), or recordings still wait and a try is due (15.28)
   wantedHeld?: boolean; // it holds whole a passage kept here that is not whole here (2026-11-30), or a library file kept passages here need (2026-12-01)
   stale?: boolean; // its advert is from before the last session, which ended settled: own reasons only (2026-11-30)
 }[]): { partner: string; connect: boolean } | null;
@@ -3738,12 +3738,13 @@ For iPhones (phase 5, section 7), answered by phase 5's own test:
 | Does an iPhone hear an Android's advert and scan response in the foreground, and connect to its GATT service? | iPhone with Android rests on it, with no Android change. |
 | Does an iPhone join an Android's local-only hotspot, and its Wi-Fi Direct group as a plain client, on several makers and both bands, and what does each deliver? | One project saw an iPhone 11 fail to join a Galaxy A05s group (section 4). The group is faster, so it goes first if it holds. |
 | How often does an iPhone change its Bluetooth address, and does stopping and starting the advert change it? | It says how far two salts can be linked on an iPhone (phase 5, Find). |
-| Between two iPhones, how long does `awdl` take to come up, and what does it deliver? | It is the only fast link between iPhones. |
+| Between two iPhones, how long does `awdl` take to come up, and what does it deliver? | It is the only fast link between iPhones. An offline iPhone 17e and a Mac: under a second, and 11 to 60 MB a second (15.29). |
 | How do the Bluetooth, Local Network and Wi-Fi prompts read, in what order do they come, and does Local Network's come back once refused? | Each needs a line before it, and a refused Local Network prompt stops every Wi-Fi link to an iPhone. |
 | Can a phone that connects to an iPhone's GATT service read the iPhone's own name (Generic Access, 0x2A00)? | It would name the person's phone to anyone who connects, as Android's did before `setDiscoverable(false)` (section 5.12). |
 | With the advert going off and on again each two seconds for a new name, does Core Bluetooth answer every `startAdvertising` once and in order, and does one ever go unanswered? Read `onSalt` and `ADVERTISE_FAILED` over an hour beside another iPhone. | `BleFind.swift` asks for one start at a time and gives an answer ten seconds (section 15.25). If answers come late or doubled, the name on the air goes stale and the two iPhones stop echoing. |
 | On an iPhone on no Wi-Fi network, with Local Network allowed, does the check answer `granted` (it looks over Apple's direct Wi-Fi since 2026-12-11), and how long does it take? | Under the switch two iPhones use direct Wi-Fi only once the check says yes. If it stays `unknown` in the field, recordings between iPhones wait for a card's tap. |
 | Two iPhones, one with Wi-Fi off in Settings, then both turned off from Control Center instead: does direct Wi-Fi come up in either case, does the card come after the session that left a recording behind, and do Wi-Fi back on and Share recordings on both bring it across? | The card (15.27) rests on Wi-Fi off in Settings stopping direct Wi-Fi. Control Center only leaves the network, as Apple describes it, so there a recording that waits has another cause: read `upCode` and `localNet`. |
+| Two iPhones with Wi-Fi on, both sharing at full speed with one recording to bring: how many sessions does it take, and how long from the tap? Read `upCode` on each session. | A share tries direct Wi-Fi again after 10 seconds, doubling to a minute (15.28). In the first test recorded, every try ended `JOIN_TIMEOUT` at the joining phone, with Wi-Fi on on both. Tests with an iPhone 17e and a Mac on 2026-12-21 showed why: an offline iPhone that has stopped looking for the other never connects. A joining iPhone with the change in 15.29 keeps looking; that needs the new iPhone version, and is not yet measured between two iPhones. |
 | With an iPhone that has something new beside an Android with LangQuest open and nothing to do, which of the two opens the link, and how long after the iPhone's change? And beside an Android in a long session with a third phone? | The iPhone waits 90 seconds for the Android (`waitForAndroidMs`, 2026-12-11), a number not measured on phones. If the iPhone still opens links to Androids that read its name, the wait is too short; if the Android comes within a few seconds every time, a pair with an older build waits longer than it need. |
 | An iPhone taps Download from an Android's phone, both under the switch: does the Android connect within seconds of the call (15.26), do the save's files and sizes come over the hotspot, and does no pairing request show? | Once the save's share starts, the iPhone's run record says `card` `recordings` and a session with `role` `r` and `link` `hotspot` follows. A session with `role` `i` over `bluetooth` that drops means the Android did not come and the iPhone connected itself. |
 | What does a nearby phone that browses `_nlink._tcp` see of an iPhone's service: is the host name in its SRV record the phone's own name ("Marias-iPhone.local") or a made-up one? | The service's name is random, but the record points at a host name that iOS sets. If it names the phone, anyone browsing learns it while a link comes up, and only a different way to find the port would hide it. |
@@ -5252,7 +5253,8 @@ come up. A start that failed says `stop` `failed` with the module's code.
 - **What shows while it runs** is the Share nearby row's line on Sync and offline ("Sharing with
   teammates nearby while LangQuest is open"), not the status card's sentence, so the shared Sync
   screen carries none of it on the web. What was shared on Share nearby lists only that screen's
-  own sessions; the Teammates fold shows what the quiet room moved.
+  own sessions; the Teammates fold shows what the quiet room moved. (Since 2026-12-21
+  each teammate's row there shows both, 15.28.)
 - **The switch's help** adds that it stops when the screen goes off and that recordings may wait
   for Share nearby. It is kept per phone (`nearbyOpen`), as Hold teammates' recordings is.
 - **Diagnostics**: `mode` (`screen` or `open`) on every room record from these builds, and for
@@ -5803,7 +5805,8 @@ rows. Carl asked for one view on Share nearby, and for the fold to go
   colour) or Up to date (green). "Did not finish. It will try again." is an amber line under the
   row. Offline, where the phone shares while LangQuest is open, a line says until when
   (`quietWords`, `useQuietUntil`, which has a plain stub on the web), amber from three days before.
-- **Ready to carry** keeps its card, with no teammate rows. What was shared is unchanged.
+- **Ready to carry** keeps its card, with no teammate rows. What was shared is unchanged (until
+  2026-12-21, when it became lines on these rows, 15.28).
 - **Sync and offline** keeps Share nearby's row.
   `useNearbyTeammates`, `teammatesFoldLine`, `FOLD_WORDS` and the fold's three lines go, and so
   does "Teammates nearby", from all 16 catalogs. No new words.
@@ -6260,6 +6263,77 @@ app cannot read it. What changed:
 - **Tests.** `nearbyRoom.test.ts` (recordings that waited for Wi-Fi: a tap on either phone, on both,
   and with Wi-Fi still off), `nearbySession.test.ts` (`wifi` for which pairs),
   `nearbyPartners.test.ts` (`shareDue`) and `nearbyCardsModel.test.ts`. Not yet run on a phone.
+
+### 15.28 One share that keeps trying, and one row per teammate (2026-12-21)
+
+The decisions are the 2026-12-21 amendments to
+`docs/decisions/2026-12-08-share-nearby-is-one-switch.md` and
+`docs/decisions/2026-11-30-teammates-on-share-nearby.md`. In Carl's second test with two iPhones, both
+sharing at full speed, a recording took a long time to come, nothing said it had been sent or received,
+the other phone's numbers stood in three or four places, and the share's card stayed after both phones
+were online. What changed:
+
+- **The room tries again** (sync, `NearbyRoom`, `filesTryAgain`). A tapped share met each teammate it was
+  for once (15.27), so one direct Wi-Fi link that did not come up within its 30 seconds left the
+  recording until something else changed. While `callFor` names a teammate whose last session left
+  `files.waiting` with `tap` null, `shareDue` comes back after `waitingRetryMs` (10 seconds), doubling to
+  `waitingRetryMaxMs` (a minute). The room scans in bursts and does not say `level` meanwhile. A
+  teammate who leaves holds nothing up.
+- **The share ends online** (`runEndsOnline`, `useWhileOpenWanted`). It ends when the room stops counting
+  as offline (`offlineForSharing`) and no session is under way. Share nearby and the header stop showing
+  it as soon as the phone is online with no session (`runShown`), and show no card then.
+- **One row per teammate** (`teammateRowsOf`, `cameOf`, `sessionsWith`). The run keeps one line for each
+  teammate, summed, in place of one for each session. The row shows it with the session under way, and
+  the last session's reasons under it. The stage's card is left with what no row can say: nobody here
+  yet, or a phone not known yet. A phone that was connected to learns who it shares with at Hello, not
+  only at the end, so its row says "Sharing now". `waiting` is a teammate state beside `done`. The
+  "What was shared" cards, the "Up to date" banner and `nearby.came.failed` are gone from 16 catalogs.
+- **A missed Wi-Fi attempt no longer loses a message** (`bringUp` in `nearbyArrange.ts`). The records of the
+  same test showed what took so long. While a phone waits for a faster link it also reads the Bluetooth
+  pipe. When the attempt failed, the phone that had hosted went back to the pipe with that read still open,
+  and the session began a second one. The first took the teammate's next message and nobody heard it. Both
+  phones then waited, until one stalled at two minutes and the other recorded a drop, so the session never
+  ended `done` and the retry above never began. The attempt now reads through the session's own open read
+  (`next`), which the next step carries on with. This held for any two phones whose Wi-Fi link did not come
+  up, not only iPhones. The tests missed it because `memoryNearbyLink` let a second read replace the first;
+  it now gives each waiting read one message, as a phone does.
+- **Direct Wi-Fi between two offline iPhones still does not come up.** The way an iPhone joins
+  (`Awdl.join`) is not changed here. Tests with an offline iPhone later the same day found the cause, and
+  the change to it (15.29) needs a new iPhone version.
+- **Tests.** `nearbyRoom.test.ts` (recordings that waited for Wi-Fi), `nearbySession.test.ts` and
+  `libraryTopUp.test.ts` (direct Wi-Fi that never comes up), `shareRunModel.test.ts`,
+  `nearbyRunModel.test.ts` and `shareNearbyModel.test.ts`. Not yet run on a phone.
+
+### 15.29 A joining iPhone keeps looking for as long as the link lives (2026-12-21)
+
+In Carl's tests two iPhones with Wi-Fi on never came to use Apple's direct Wi-Fi: every try ended
+`JOIN_TIMEOUT` at the joining phone. Small test apps on an iPhone 17e (iOS 27.3), unplugged and on no
+network, with a Mac as the other phone, showed why. On such a phone Apple's direct Wi-Fi stays up only
+while the app browses or hosts. A connection alone does not keep it up.
+
+| On the offline iPhone | Result |
+| --- | --- |
+| The shipped join, which never browses (6 seconds each) | 0 of 3 connected |
+| Browse, stop, then connect, as Apple advises ([TN3213](https://developer.apple.com/documentation/technotes/tn3213-moving-from-multipeer-connectivity-to-network-framework.md)) | hung, except once just after another part of the test had been looking |
+| Browse, and go on browsing until connected | every try connected, most in under a second |
+| Browse ended once connected, then 3 or 8 quiet seconds | no answer, 3 of 3; two of the lost questions reached the Mac the moment the phone browsed or hosted again |
+| Browse kept on, then 8 quiet seconds | answered in 0.35 seconds |
+| The iPhone hosts, 12 quiet seconds | answered in 0.18 seconds |
+
+- **The join** (`Awdl.join`). It browses for the host's one-time name, connects to what it found, and keeps
+  the browse on until the link closes (`NetTransport`'s `onClose`). A connection that waits is kept, and
+  told to try again each second (`NetLinks.connectHeld`, `restartMs`). After ten seconds with no connection
+  (`connectMs`) it browses again. The deadline is as before, 25 seconds. Wi-Fi Direct and hotspot joins keep
+  `connectBy`.
+- **The host** is unchanged: its listener is on until the link ends, which keeps direct Wi-Fi up there.
+- **Two codes in place of one.** `upCode` says `PEER_GONE` when the host's service was never seen and
+  `JOIN_TIMEOUT` when it was seen and no connection came up.
+- **Older builds.** The host and what the two phones say are unchanged, so a new build joins an old one and
+  the other way round. Only the joining phone needs the new build.
+- **Speed.** About 60 MB a second with the browse ended, and 11 in the one short run with it kept on, right
+  after a quiet spell. Whether browsing slows a long transfer is not measured.
+- **Not yet measured:** two iPhones, both on no network, and a link quiet for longer than 8 seconds with the
+  iPhone joining. It is Swift, so it moves the iPhone's fingerprint and needs a store build.
 
 ## 16. Sources
 

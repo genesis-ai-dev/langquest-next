@@ -1106,7 +1106,19 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   both full size, a dashed box says why a side is missing, and the diagram
   takes their place when there is no picture
   (`docs/decisions/2026-12-08-a-card-shows-claudes-run-live.md`). A closed
-  issue keeps the talk and has no box.
+  issue keeps the talk and has no box. Opened, every card of an issue (on
+  User issues, a page's line, a user report) starts with where the issue is
+  now, as a row of dots (`pageTrack.ts`): Found, Fix written, Merge started,
+  Checks, Merged, Live, and, while a message waits for Claude's answer, the
+  message and Claude's work on it after the last done dot. The dot of what
+  happens now pulses, one that waits on a person is amber, one that failed is
+  red, and a word at the end says who acts (Nothing for you to do now, Your
+  turn, Failed). What to do says the same. The dots come from the pull
+  request as GitHub says it (`sources/fixes.ts`: auto-merge, and the checks
+  of a pull request whose merge started) and from Claude's run as the page
+  reads it; the page draws them again each 2 seconds, and reads the pull
+  requests each 2 minutes while a dot waits on GitHub
+  (`docs/decisions/2026-12-22-every-issue-card-shows-where-it-is-now.md`).
 - **Tutorial videos**: each thing for an admin (`adminCard`, from
   `sources/videos.ts` `AdminItem`) is such a card: a suggestion with Accept,
   Reject and Edit, a held or failing film, a comment, a changed screen. Its

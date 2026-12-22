@@ -376,12 +376,12 @@ function appStage(s: { issue: string | null; app?: AppFix | null }, prs: FixPr[]
 const APP_DONE_HOURS = 24;
 /** What happens next at each stage of a fix in the app, and what happens if the admin does nothing. */
 export const APP_NEXT: Record<AppStage, string> = {
-  filing: 'Claude files it in Linear, then its agent team changes the app. When the ops dashboard has no Linear key, the comments job files it at midnight Pacific. Nothing waits on you.',
+  filing: 'Claude files it as an issue, then its agent team changes the app. When that fails, the comments job files it at midnight Pacific. Nothing waits on you.',
   queued: 'Claude\'s agent team starts within 15 minutes (the team runs every 15 minutes). The team changes the app, not the video. Nothing waits on you.',
   writing: 'Claude\'s agent team writes the fix now. Then a second Claude reads the change and the checks run. Nothing waits on you.',
   checks: 'The fix merges by itself when its checks pass. If a check fails, Claude tries again, up to 3 times. Then Claude asks you here. Nothing waits on you.',
   yours: 'Merge it, or tell Claude what to change. Nothing happens until you answer.',
-  none: 'Read Claude\'s answer. Tell Claude what to do instead, or leave the issue in Linear for a person. Nothing happens until you answer.',
+  none: 'Read Claude\'s answer. Tell Claude what to do instead, or leave the issue for a person. Nothing happens until you answer.',
   merged: 'The fix is in main. Claude\'s next fix run, within 30 minutes, films the video again. Nothing waits on you.',
   filming: 'The film run films the video again now. The new film goes to YouTube by itself. Nothing waits on you.',
   filmed: 'Done: the new film is in. This card goes away a day after the film.'
@@ -675,8 +675,8 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     if (!s.decision) admin.push({ kind: 'approve', sid: s.id, title: `${on}${s.title}`, detail: s.detail, at: s.madeAt, who: 'you', ...where, suggestion: s, ...pictures,
       ...(appFixable ? { fixApp: s.id } : {}),
       next: FIXABLE.has(s.kind) && s.tutorial ? 'Accept, and Claude changes the video. The next night films it again. Nothing happens until you answer.'
-        : appFixable ? 'Fix it: Claude changes the app. The fix merges by itself when it keeps the rules, and then the video is filmed again. Tick "Ask me before it merges" to see the change first. Only file in Linear: a person fixes it later. Nothing happens until you answer.'
-        : s.kind === 'code' ? 'Accept, and it goes to Linear as an app issue. Nothing happens until you answer.' : 'Accept or reject it. Nothing happens until you answer.' });
+        : appFixable ? 'Fix it: Claude changes the app. The fix merges by itself when it keeps the rules, and then the video is filmed again. Tick "Ask me before it merges" to see the change first. Only file an issue: a person fixes it later. Nothing happens until you answer.'
+        : s.kind === 'code' ? 'Accept, and it becomes an app issue. Nothing happens until you answer.' : 'Accept or reject it. Nothing happens until you answer.' });
     const app = appStage(s, input.prs);
     // A fix in the app: one card from Fix it to the new film, which Claude's steps move along by themselves.
     if (app && s.tutorial && (app.stage !== 'filmed' || !app.at || now - Date.parse(app.at) < APP_DONE_HOURS * 3600_000)) {
@@ -805,7 +805,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         const decided = sg.clear ? 'Clear fix, accepted by Claude' : sg.decision === 'accepted' ? 'Accepted' : 'Rejected';
         if (sg.decision && recent(sg.decidedAt)) marks.push({ at: sg.decidedAt!, kind: 'decided', cause: sg.decision === 'rejected' ? 'rejected' : 'accepted', text: `${decided}: ${sg.title}`, detail: {
           title: `${decided}: ${sg.title}`, lines: [...about, ...(sg.clear ? ['Claude checked that the video is wrong against the app and that there is one right fix, so no person was asked.'] : []), ...(sg.reason ? [`Why: ${sg.reason}`] : [])],
-          links: sg.issueUrl ? [{ text: `Linear ${sg.issue}`, href: sg.issueUrl }] : [], films: [], ...shown
+          links: sg.issueUrl ? [{ text: `Issue ${sg.issue}`, href: sg.issueUrl }] : [], films: [], ...shown
         } });
         const fixState = sg.fix?.state === 'unneeded' ? 'no change needed' : sg.fix?.state === 'open' ? 'open, merges itself when its test film and checks pass' : sg.fix?.state;
         if (sg.fix && recent(sg.fix.at)) marks.push({ at: sg.fix.at, kind: 'fix', cause: sg.fix.state, text: `Fix ${fixState}${sg.fix.pr ? ` (PR ${sg.fix.pr})` : ''}`, ...(sg.fix.pr ? { link: pr(sg.fix.pr) } : sg.fix.run ? { link: sg.fix.run } : {}), detail: {

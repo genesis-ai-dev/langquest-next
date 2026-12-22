@@ -43,8 +43,8 @@ const note = () => obj({ noteId: text(), text: text(), by: text('The profile id 
 const field = () => obj({
   fieldId: text(),
   name: text('What the organization or the language called it. Empty for a built-in field, which the app names.'),
-  kind: text('How it holds its value. recording, yesNo, forms, notes and history are built-in fields\' kinds.', {
-    enum: [...KEY_TERM_FIELD_KINDS, 'recording', 'yesNo', 'forms', 'notes', 'history']
+  kind: text('How it holds its value. recording, yesNo, forms, notes, history and media (pictures and videos) are built-in fields\' kinds.', {
+    enum: [...KEY_TERM_FIELD_KINDS, 'recording', 'yesNo', 'forms', 'notes', 'history', 'media']
   }),
   source: text(undefined, { enum: ['builtIn', 'organization', 'language'] }),
   shown: bool('Whether a word shows it.'),

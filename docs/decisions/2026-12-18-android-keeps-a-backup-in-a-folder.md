@@ -45,3 +45,22 @@ address. Considered: offering it only on phones with a card slot. Android
 tells an app which cards and sticks are in now, not whether there is a slot,
 nor which of the two one is, and asking needs a native module and a store
 build; the words do it for now.
+
+Amended (2026-12-21, Carl Sauder): two changes. When the copy could not be
+written, because the card is out or full, the Sync row on Me says so, where it
+was said only inside the fold. That is not the reminder answer 5 left out: it
+says a copy the person turned on has stopped, not that they should make one.
+And the copy can be turned on again in the folder it was in, after a sign-out
+or a switch turned off: the phone opens the backup there with the password
+and goes on with it, where it used to refuse the folder as another backup's.
+It goes on only with a folder this phone wrote or has restored; with any other
+of the person's own, as on a card out of a lost phone, it says to restore that
+one first. And an update no longer removes whatever this phone does not hold,
+which was the last copy of a recording whose file the phone had lost, and of
+what the person's other phone wrote to the same card. It removes only what is
+known to be on the server, and leaves the rest, which a restore can still read
+(`packages/sync/src/backupKeep.ts`); nor does it write over a whole recording
+with a file the phone has only part of. While the card holds something this
+phone does not, the fold says so, and to restore it. A piece may then
+stay after the server has it; that costs some of the card's space and nothing
+else.

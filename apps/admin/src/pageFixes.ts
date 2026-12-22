@@ -162,7 +162,7 @@ function withLiveLines(ud, lines, kinds, prs, now) {
   const issues = ud.issues.map((r) => {
     if (!r.closedAt || !back.has(r.issue)) return r;
     if (fixes[r.issue] && Date.parse(fixes[r.issue].at) < Date.parse(r.closedAt)) delete fixes[r.issue];
-    return Object.assign({}, r, { back: true, solution: r.issue + ' is closed in Linear, but the problem shows on this page now. Claude looks at it again at the next run of the watch (each 15 minutes) and opens ' + r.issue + ' again in Linear. To tell Claude what to do now, write below.' });
+    return Object.assign({}, r, { back: true, solution: r.issue + ' is closed, but the problem shows on this page now. Claude looks at it again at the next run of the watch (each 15 minutes) and opens ' + r.issue + ' again. To tell Claude what to do now, write below.' });
   });
   return Object.assign({}, ud, { issues, fixes });
 }
@@ -286,7 +286,7 @@ function waitBar(from, at) {
 function linearChip(f) {
   if (!f.issues.length) return '';
   return f.issues.slice(0, 3).map((id) => {
-    const url = f.row && f.row.issue === id && safeLink(f.row.issueUrl) ? f.row.issueUrl : 'https://linear.app/frontierrandd/issue/' + encodeURIComponent(id);
+    const url = f.row && f.row.issue === id && safeLink(f.row.issueUrl) ? f.row.issueUrl : '#g/issues/' + encodeURIComponent(id);
     // Past its check, the line says the issue's close did not hold: Linear's state ("Live", "Done") is not what is true now.
     const state = f.state !== 'back' && f.row && f.row.issue === id && f.row.state ? ' <small>' + esc(f.row.state) + '</small>' : '';
     return '<a class="lin" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(id) + state + '</a>';
@@ -313,7 +313,7 @@ function fixHtml(a, compact) {
 /** The few words for a state. */
 function fixSays(f, compact) {
   const says = {
-    none: () => compact ? 'No Linear issue yet' : 'No Linear issue yet. The watch for user issues files one.',
+    none: () => compact ? 'No issue yet' : 'No issue yet. The watch for user issues files one.',
     person: () => '',
     noise: () => 'Claude found nothing to fix',
     issue: () => f.each ? 'No fix yet for its ' + f.each.length + ' issues' : 'No fix yet',
@@ -321,8 +321,8 @@ function fixSays(f, compact) {
     open: () => prLink(f.pr) + ' waits on merge' + (compact ? '' : '. After the merge, it clears by <span class="when">' + esc(clock(f.at)) + '</span>' + onPhones(f)),
     merged: () => 'Fixed in ' + prLink(f.pr) + '. Clears by <span class="when">' + esc(clock(f.at)) + '</span>' + onPhones(f),
     stuck: () => '<span class="say">Still here after ' + prLink(f.pr) + '</span>' + (compact ? '' : '. It should have cleared by ' + esc(clock(f.at)) + '.'),
-    closing: () => 'Closed in Linear. Clears by <span class="when">' + esc(clock(f.at)) + '</span>' + onPhones(f),
-    back: () => '<span class="say">Closed in Linear, but the problem shows now</span>' + (compact ? '' : '. Claude looks at it again at the next run of the watch.')
+    closing: () => 'Issue closed. Clears by <span class="when">' + esc(clock(f.at)) + '</span>' + onPhones(f),
+    back: () => '<span class="say">Issue closed, but the problem shows now</span>' + (compact ? '' : '. Claude looks at it again at the next run of the watch.')
   };
   return says[f.state]();
 }
@@ -340,7 +340,7 @@ function resolvedHtml(list, hand) {
       const f = { issues: [l.issue], row: { issue: l.issue, issueUrl: l.issueUrl, state: l.state } };
       return '<div class="rsline">' + icon('done') + '<div><b>' + esc(l.title) + (l.subject ? ' · ' + esc(l.subject) : '') + '</b>' +
         '<span class="fx">' + linearChip(f) + (l.fixedBy ? '<span>Fixed in ' + prLink({ number: l.fixedBy }) + '.</span>' : '') +
-        '<span class="muted">' + (l.closed ? 'Closed ' + esc(ago(new Date(l.at).toISOString())) + '.' : 'Gone from this page. Still open in Linear.') + '</span></span></div></div>';
+        '<span class="muted">' + (l.closed ? 'Closed ' + esc(ago(new Date(l.at).toISOString())) + '.' : 'Gone from this page. The issue is still open.') + '</span></span></div></div>';
     }).join('');
 }
 `;

@@ -20,6 +20,7 @@ import { claudeRun, NOTE_STEPS_SQL, planOf, runAsk } from './sources/claudeRun';
 import { askedNumbers, PRS_MAX, prInfos } from './sources/prs';
 import { nightlySection } from './sources/nightly';
 import { roadmapSection } from './sources/roadmap';
+import { ISSUE_FILE_PATH, issueDetail, issueFile, issueFileType, issueNumber, issuesSection } from './sources/issues';
 import { timingsSection } from './sources/timings';
 import { claudePlanSection } from './sources/claudePlan';
 import { supabaseSection } from './sources/supabase';
@@ -88,6 +89,7 @@ const PROVIDERS: Record<string, (env: Env, keep?: Keep) => Promise<Section>> = {
   nightly: (env) => nightlySection(env),
   claudeplan: (env) => claudePlanSection(env),
   roadmap: (env) => roadmapSection(env),
+  issues: (env) => issuesSection(env),
   timings: (env) => timingsSection(env)
 };
 
@@ -302,6 +304,37 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
       return json({ error: errorText(e) }, 502);
     }
   }
+  // One issue whole, when an admin opens it on the Issues page (sources/issues.ts).
+  const oneIssue = /^issue\/([A-Za-z0-9-]{1,20})$/.exec(section);
+  if (oneIssue) {
+    const n = issueNumber(oneIssue[1]!);
+    if (!n) return json({ error: 'An issue is a number such as LAN-123.' }, 400);
+    try {
+      const issue = await withDiag(diagConnection(env), (query) => issueDetail(query, n));
+      return issue ? json(issue) : json({ error: 'No such issue' }, 404);
+    } catch (e) {
+      return json({ error: errorText(e) }, 502);
+    }
+  }
+  // A picture or file an issue's text shows, kept by the copy from Linear: a picture or film shows here, by its own
+  // first bytes; anything else only downloads, so no file from an issue runs as a page here.
+  if (section === 'issue-file') {
+    const path = url.searchParams.get('path') ?? '';
+    if (!ISSUE_FILE_PATH.test(path) || path.includes('..')) return json({ error: 'Not a file path' }, 400);
+    try {
+      const file = await withDiag(diagConnection(env), (query) => issueFile(query, path));
+      if (!file) return json({ error: 'No such file' }, 404);
+      const type = issueFileType(file.bytes);
+      const name = (path.split('/').pop() || 'file').replace(/[^A-Za-z0-9._-]/g, '_');
+      return new Response(file.bytes, {
+        headers: type
+          ? { 'content-type': type, 'cache-control': 'private, max-age=3600', ...SECURITY_HEADERS }
+          : { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'private, max-age=3600', ...SECURITY_HEADERS }
+      });
+    } catch (e) {
+      return json({ error: errorText(e) }, 502);
+    }
+  }
   // A display fix of the agent team: the screen before the fix, or after it, from the local test world (docs/agent-team.md).
   const shot = /^user-issue-fix\/([A-Z]{1,10}-[0-9]{1,7})\/(before|after)$/.exec(section);
   if (shot) {
@@ -349,7 +382,7 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
   // One issue's flow through the agents, with each Claude session's tokens, for the lanes on its card (sources/issueFlow.ts): read when the lanes open.
   if (section === 'flow') {
     const issue = url.searchParams.get('issue') ?? '';
-    if (!ISSUE.test(issue)) return json({ error: 'issue: a Linear id such as LAN-12' }, 400);
+    if (!ISSUE.test(issue)) return json({ error: 'issue: an issue such as LAN-12' }, 400);
     return json(await memo('flow:' + issue, fresh, () => settle('flow', () => issueFlowSection(env, issue)), keep));
   }
   const provider = PROVIDERS[section];

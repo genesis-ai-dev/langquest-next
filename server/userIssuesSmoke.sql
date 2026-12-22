@@ -851,6 +851,53 @@ end $$;
 reset role;
 rollback to savepoint plans;
 
+-- A failure that comes back is one of the three tries (migration 20261221214500_back_counts_as_a_try.sql): three
+-- hand-overs in a row for a comeback, then only a new fact (an admin's instruction) hands the issue over again; a
+-- stopped plan stops the comebacks too. now() stands still in this transaction: the comeback a minute later stays
+-- newer than each hand-over.
+savepoint backs;
+insert into ops.user_issues (key, verdict, issue, issue_url) values ('error:Back@x:-', 'filed', 'LAN-950', 'https://linear.app/x/issue/LAN-950');
+insert into ops.user_issue_logs (key, at, why, logs) values ('error:Back@x:-', now() + interval '1 minute', 'back', '[]'::jsonb);
+set local role service_role;
+do $$
+declare
+  i int;
+begin
+  for i in 1..3 loop
+    assert exists (select 1 from jsonb_array_elements(public.ops_user_issue_order()) o where o->>'issue' = 'LAN-950' and o->>'from' = 'back'),
+      'comeback % is handed over: %', i, public.ops_user_issue_order();
+    perform public.ops_user_issue_tried(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/95' || i, 'tried', jsonb_build_array('LAN-950')));
+  end loop;
+  assert not exists (select 1 from jsonb_array_elements(public.ops_user_issue_order()) o where o->>'issue' = 'LAN-950'),
+    'the fourth comeback waits for a new fact: %', public.ops_user_issue_order();
+end $$;
+reset role;
+do $$ begin
+  assert (select backs from ops.user_issue_tries where issue = 'LAN-950') = 3, 'three comebacks counted';
+end $$;
+-- An admin's instruction is a new fact: its run counts no comeback and starts the count again.
+insert into ops.user_issue_notes (issue, text, by, taken_at, tries, run_url)
+  values ('LAN-950', 'Read the job''s logs.', gen_random_uuid(), now(), 1, 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/954');
+set local role service_role;
+do $$ begin
+  perform public.ops_user_issue_tried(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/954', 'tried', jsonb_build_array('LAN-950')));
+  assert exists (select 1 from jsonb_array_elements(public.ops_user_issue_order()) o where o->>'issue' = 'LAN-950' and o->>'from' = 'back'),
+    'after the instruction a comeback is handed over again';
+end $$;
+reset role;
+do $$ begin
+  assert (select backs from ops.user_issue_tries where issue = 'LAN-950') = 0, 'an instruction starts the count again';
+end $$;
+-- A plan stopped at its three tries stops the comebacks too.
+insert into ops.user_issue_plans (issue, next, next_at, tries) values ('LAN-950', 'Probe the job.', 'infinity', 3);
+set local role service_role;
+do $$ begin
+  assert not exists (select 1 from jsonb_array_elements(public.ops_user_issue_order()) o where o->>'issue' = 'LAN-950'),
+    'a stopped plan is not handed over for a comeback';
+end $$;
+reset role;
+rollback to savepoint backs;
+
 -- The order the fix team takes the issues that wait (migration 20261122044500_user_issue_order.sql):
 -- Linear's priority, then people, kinds, places, times, and the oldest; an instruction is not in it.
 savepoint ordered;

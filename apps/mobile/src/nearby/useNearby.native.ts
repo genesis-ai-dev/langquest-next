@@ -26,7 +26,7 @@ import { nearbyLibraryOf } from './nearbyLibrary.native';
 import { nearbyBlockedOf } from './nearbyDiagModel';
 import { holdsTeammates, notesMetOf, radiosMayRun } from './nearbyModel';
 import { endShareRun, startShareRun } from './shareRun';
-import { runUntil } from './shareRunModel';
+import { runShown, runUntil } from './shareRunModel';
 import { cardKeys, type NearbyCard } from './nearbyCardsModel';
 import { cardsLocalNet } from './nearbyCards';
 import { askLocalNetwork } from './nearbyAwdl.native';
@@ -417,7 +417,7 @@ export function useNearby(ctx: Ctx): NearbyHandle {
 
   const iphone = os === 'ios';
   const cards = useNearbyCards(tapCoversAll);
-  const shareShown = useMemo(() => (share ? { keys: share.keys, until: runUntil(share) } : null), [share]);
+  const shareShown = useMemo(() => (runShown(share, { offline }) ? { keys: share.keys, until: runUntil(share) } : null), [share, offline]);
   const view = useMemo(
     () => nearbyViewOf({ offered: offered === true, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, switchOn, sharing: shareShown, cards, offline, carry, copyNeed, copyHeld, last }),
     [offered, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, switchOn, shareShown, cards, offline, carry, copyNeed, copyHeld, last]

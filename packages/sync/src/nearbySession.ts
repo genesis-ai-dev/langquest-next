@@ -1060,11 +1060,14 @@ export class NearbySession {
   private async bringUp(pipe: NearbyLink, plan: readonly NearbyAttempt[]): Promise<NearbyLink> {
     // What is still being packed goes first: nothing but the arrangement may reach a teammate that is arranging.
     await this.packing;
-    return bringUp({
+    const link = await bringUp({
       role: this.opt.role, crypto: this.crypto, wifi: this.keys!.wifi, arrange: this.opt.arrange, time: this.opt.time, attemptMs: this.tune.attemptMs, report: this.report,
-      readyWithin: (link) => this.readyWithin(link), readOne: (link) => this.readOne(link), closeQuietly: (link) => this.closeQuietly(link),
-      moved: () => this.moved(), noteUpFailed: (err) => this.noteUpFailed(err)
+      readyWithin: (l) => this.readyWithin(l), readOne: (l) => this.readOne(l), closeQuietly: (l) => this.closeQuietly(l),
+      next: () => this.next(), took: () => { this.reading = null; }, moved: () => this.moved(), noteUpFailed: (err) => this.noteUpFailed(err)
     }, pipe, plan);
+    // A read still open on the pipe is the next step's while the pipe is the link, and nobody's once another link is.
+    if (link !== pipe) this.reading = null;
+    return link;
   }
 
   /** An attempt at a faster link failed: its module code, when it carries one, is the session's `upCode`, the last one kept. */

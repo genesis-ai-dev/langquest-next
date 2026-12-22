@@ -11,6 +11,7 @@
  */
 
 import { FACE_CSS, FACE_LOGIC } from './pageFace';
+import { TRACK_LOGIC, TRACK_SCRIPT } from './pageTrack';
 
 /** The cards' look, inside page.ts's style element; the face's look (pageFace.ts) after it. */
 export const ISSUE_CSS = String.raw`
@@ -60,6 +61,8 @@ ul.lsn li p { margin: 0; font-size: 14px; } ul.lsn li small { grid-column: 1; } 
 .shotbox.none { width: 96px; border-style: dashed; background: transparent; padding: 30px 8px 8px; text-align: center; cursor: default; }
 .shotbox.none .cap { background: var(--soft); color: var(--muted); }
 .shotbox.none small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.shotsays { margin: 0; display: grid; gap: 4px; justify-items: start; max-width: 150px; }
+.shotsays figcaption { font-size: 12px; line-height: 1.35; }
 .shotbox.none.big { width: auto; height: 240px; padding: 16px; }
 .ishort > .ipic .idiagram { grid-auto-flow: row; gap: 22px; width: 260px; }
 .ishort > .ipic .idiagram li:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -21px; transform: translateX(-50%); }
@@ -170,6 +173,7 @@ ${FACE_CSS}
 
 /** Pure: apps/admin/test/issues.test.ts runs these with new Function. */
 export const ISSUE_LOGIC = String.raw`${FACE_LOGIC}
+${TRACK_LOGIC}
 /**
  * Where the watch found a user issue, from the family of its first key (scripts/watch-model.mjs FAMILIES).
  * A person who sent it wins over every other key: a report the watch added to an issue it filed for a
@@ -187,7 +191,7 @@ function issueSource(keys) {
  * A user issue's steps, each with the words for an issue that waits at it.
  * Linear's state Live is what the pipeline sets after the deploy (scripts/linear-sync.mjs).
  */
-const ISSUE_STEPS = [['Found', ''], ['In Linear', 'not in Linear yet'], ['Fix written', 'no fix yet'], ['Merged', 'the fix waits on its merge'], ['Live', 'the fix is not live yet']];
+const ISSUE_STEPS = [['Found', ''], ['Issue', 'not an issue yet'], ['Fix written', 'no fix yet'], ['Merged', 'the fix waits on its merge'], ['Live', 'the fix is not live yet']];
 /**
  * Where one user issue is: its tab, the words for who acts next, its step
  * ('at' is the step it waits at, counted from 1; one more than the last step
@@ -353,7 +357,7 @@ function planSaid(plan, now) {
  */
 function noFixSaid(fix) {
   const why = fix && fix.why ? esc(fix.why) : '';
-  if (fix && fix.reason === 'not_a_bug') return '<p class="inext"><b>Claude found no bug.</b> ' + why + '</p><small class="muted">Close the issue in Linear when you agree. Send an instruction when you do not.</small>';
+  if (fix && fix.reason === 'not_a_bug') return '<p class="inext"><b>Claude found no bug.</b> ' + why + '</p><small class="muted">Close the issue when you agree. Send an instruction when you do not.</small>';
   if (fix && fix.reason === 'decision') return '<p class="inext"><b>Claude needs your choice.</b> ' + why + '</p>';
   if (planStopped(fix)) return '<p class="inext"><b>Claude stopped after ' + (Number(fix.plan.tries) || PLAN_TRIES) + ' tries.</b> ' + why + '</p><small class="muted">What Claude needs: ' + esc(fix.plan.next) +
     ' Claude tries again when the problem comes back, when a merge may change it, or when you send an instruction.</small>';
@@ -491,7 +495,7 @@ function issueTabs(ways, chosen) {
 const APP_STEPS = [['You asked', ''], ['Claude fixes the app', 'Claude\'s agent team changes the app'], ['Checks', 'the checks and a second Claude read the fix'],
   ['Merged', 'the fix waits on its merge'], ['Filmed again', 'the video is filmed again']];
 /** The step each stage of a fix in the app waits at (sources/videos.ts AppStage), and its words when they are not the step's own. */
-const APP_AT = { filing: [2, 'the fix goes to Linear, then to Claude\'s agent team'], queued: [2, 'Claude\'s agent team starts within 15 minutes'], writing: [2, ''],
+const APP_AT = { filing: [2, 'the fix becomes an issue, then goes to Claude\'s agent team'], queued: [2, 'Claude\'s agent team starts within 15 minutes'], writing: [2, ''],
   none: [2, 'Claude made no change: read its answer'], checks: [3, 'the fix merges by itself when its checks pass'], yours: [4, 'the fix waits on your yes'],
   merged: [5, 'Claude\'s next fix run films the video again'], filming: [5, ''], filmed: [6, ''] };
 function appSteps(a) {
@@ -517,6 +521,7 @@ function videoWay(a) {
 
 /** Drawing the cards; uses the page's helpers (esc, when, num, safeLink, prLink, pictureStrip, detailParts) and its state (fixData, VIDEOS). */
 export const ISSUE_SCRIPT = String.raw`
+${TRACK_SCRIPT}
 /** The steps as dots: done, the one it waits at, and those to come; then that in words. Each step is [name, the words while it waits there]. */
 function stepsHtml(steps, at) {
   if (!at) return '';
@@ -593,9 +598,11 @@ function faceCard(c) {
   const more = (c.steps && c.steps[1] ? '<div class="iprog">' + stepsHtml(c.steps[0], c.steps[1]) + '</div>' : '') + long + ((c.short && c.short.more) || '') + (talk.log ? kv(['Talk with Claude', talk.log]) : '') + (c.record || '');
   const bar = (c.short && c.short.bar) || c.side || '';
   const attrs = (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.mine ? ' data-mine="1"' : '') + (c.hidden ? ' hidden' : '') : '');
-  const pill = c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + esc(c.pill[0]) + '</span>' : '';
+  // The pill's dot pulses while something happens on the issue, red when a step failed (pageTrack.ts).
+  const pill = c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + (c.face.dot || '') + esc(c.pill[0]) + '</span>' : '';
   const face = faceHtml(c.face);
-  const body = (c.pics ? '<div class="ishort"><div class="ipic">' + c.pics + '</div><div>' + face + '</div></div>' : face) +
+  // Where the issue is now, as a row of dots, above all else on the opened card (pageTrack.ts).
+  const body = (c.face.track || '') + (c.pics ? '<div class="ishort"><div class="ipic">' + c.pics + '</div><div>' + face + '</div></div>' : face) +
     (bar || more ? '<div class="ibar">' + bar + (more ? '<details class="imore"><summary>Details</summary><div>' + more + '</div></details>' : '') + '</div>' : '') +
     (talk.box ? '<div class="italk"><h5>Talk with Claude</h5>' + talk.box + '</div>' : '');
   if (c.fold) return foldCard(c, attrs, pill, body);
@@ -670,21 +677,29 @@ function diagramHtml(steps) {
  */
 function fixPictures(fix, issue, shown, steps, own) {
   const sent = (own || []).concat((fix && fix.pictures) || []).map((p) => p.screenshot ? { feed: p.id, what: 'screenshot' } : p.picture ? { feed: p.id, what: 'picture' } : null).filter(Boolean);
+  // What each picture shows, in Claude's words on its card (card.beforeSays, card.afterSays; Caleb Koster, 2026-12-21, on
+  // LAN-295: "This is what users see in the videos now... this is what they should see since the UI was changed on
+  // ___"). A pair with its words needs no pull request: a video's old screen beside the app's screen now is one.
+  const says = fix && fix.card && fix.card.beforeSays && fix.card.afterSays ? { before: fix.card.beforeSays, after: fix.card.afterSays } : null;
+  const pair = fix && fix.beforeAfter && (shown || says);
   // A pair from the picture job wins; else what a person sent, which shows the problem as they saw it; else the job's one picture.
-  const before = shown && fix && fix.beforeAfter ? { fix: issue, what: 'before' } : sent[0] || (shown && fix && fix.before ? { fix: issue, what: 'before' } : null);
-  const after = shown && fix && fix.beforeAfter ? { fix: issue, what: 'after' } : null;
+  const before = pair ? { fix: issue, what: 'before' } : sent[0] || (shown && fix && fix.before ? { fix: issue, what: 'before' } : null);
+  const after = pair ? { fix: issue, what: 'after' } : null;
   if (!before && !after) return diagramHtml(steps);
   const key = 'shots:' + (issue || '') + ':' + (before && before.feed ? before.feed : 'fix');
   const img = (x) => x.fix ? '<img alt="" loading="lazy" data-fixpic="' + esc(x.fix) + '" data-what="' + x.what + '">' : '<img alt="" loading="lazy" data-feedpic="' + esc(x.feed) + '" data-what="' + x.what + '">';
   const box = (x, word, none) => x
     ? '<button type="button" class="shotbox" data-shots="' + esc(key) + '" aria-label="' + esc(word + ': show the pictures full size') + '">' + img(x) + '<span class="cap">' + word + '</span></button>'
     : '<div class="shotbox none"><span class="cap">' + word + '</span><small>' + esc(none) + '</small></div>';
-  const said = { before: before ? (before.fix ? 'what was wrong, in the test world' : 'what the person sent with the problem') : '', after: 'with the fix' + (fix && fix.pr ? ', pull request ' + fix.pr : '') };
+  const said = pair && says ? says
+    : { before: before ? (before.fix ? 'what was wrong, in the test world' : 'what the person sent with the problem') : '', after: 'with the fix' + (fix && fix.pr ? ', pull request ' + fix.pr : '') };
+  // The words of each picture stand under it on the card face, not only in the full-size view.
+  const under = (x, words) => pair && says ? '<figure class="shotsays">' + x + '<figcaption>' + esc(words) + '</figcaption></figure>' : x;
   // A report with no issue (an idea, noise, one the watch did not file yet): only what the person sent.
   if (!issue) return '<div class="shots" data-shotset="' + esc(key) + '" data-before="' + esc(said.before) + '">' + box(before, 'Sent', '') + '</div>';
   return '<div class="shots" data-shotset="' + esc(key) + '" data-before="' + esc(said.before) + '" data-after="' + esc(said.after) + '">' +
-    box(before, 'Before', 'No picture of the problem.') + '<span class="arrow" aria-hidden="true">→</span>' +
-    box(after, 'After', shown && fix && fix.pr ? 'The fix changes no screen.' : 'The fix adds this picture.') + '</div>';
+    under(box(before, 'Before', 'No picture of the problem.'), said.before) + '<span class="arrow" aria-hidden="true">→</span>' +
+    under(box(after, 'After', shown && fix && fix.pr ? 'The fix changes no screen.' : 'The fix adds this picture.'), said.after) + '</div>';
 }
 /** Both pictures of a card at full size, side by side, in a dialog: the ones its small boxes show. */
 function showShots(key) {
@@ -755,13 +770,26 @@ function issueFace(r, way, record, shown, notes, steps, canMerge) {
   const fix = pr ? [proof ? (proof.state === 'proven' ? 'Proven. ' : 'Not proven. ') : '', prLink(pr) + (pr.state === 'merged' ? ' merged' + (pr.mergedAt ? ' ' + when(pr.mergedAt) : '') + '.' : '.') + (change ? ' ' + esc(change) : ''), proof && proof.state === 'proven' ? 'good' : '']
     : way.tab === 'closed' ? (r.closedAt ? 'Closed ' + when(r.closedAt) + '.' : '')
     : record && record.plan && record.plan.next ? 'No fix yet. Claude proves the cause first.' : 'No fix yet.';
+  // Where the issue is now, as dots (pageTrack.ts); What to do says the same.
+  const t = r.issue ? trackFor(r.issue, { way, notes, fix: record, firstAt: r.firstAt, closedAt: r.closedAt, state: r.state }) : null;
+  const todoArgs = { way, pr, fix: record, notes, issue: r.issue, canMerge, proven: pr ? !!(fixProof(record) && fixProof(record).state === 'proven') : undefined };
+  const todo = issueTodo({ ...todoArgs, track: t });
+  if (t) { const kept = TRACKS.get(r.issue); kept.todo = todoArgs; kept.todoSaid = todo; }
   return {
     see: firstSaid(r.problem) || r.title || '',
     why,
     fix,
-    soFar: issueSoFar({ firstAt: r.firstAt, people: r.people, steps, notes }),
-    todo: esc(issueTodo({ way, pr, fix: record, notes, issue: r.issue, canMerge, proven: pr ? !!(fixProof(record) && fixProof(record).state === 'proven') : undefined }))
+    // A merged step of a pull request that GitHub says is open is not a merge (pageFace.ts issueSoFar).
+    soFar: issueSoFar({ issue: r.issue, firstAt: r.firstAt, people: r.people, steps, notes, openPrs: openPrNumbers() }),
+    todo: esc(todo),
+    track: t ? trackHtml(r.issue, t) : '',
+    dot: t ? trackDot(t) : ''
   };
+}
+/** The numbers of the pull requests GitHub says are open, as the page read them (sources/fixes.ts). */
+function openPrNumbers() {
+  const prs = typeof fixData !== 'undefined' && fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs || [] : [];
+  return prs.filter((p) => p.state === 'open').map((p) => Number(p.number));
 }
 function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const record = r.issue && fixes ? fixes[r.issue] || null : null;
@@ -770,12 +798,12 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const shown = fixFor(record, pr);
   const words = fixWords(shown);
   // A merged pull request that names the issue while Linear still has it open: a part of the work, not the fix.
-  const partSaid = () => way.part ? prLink(way.part) + ' merged as a part of the work. ' + esc(r.issue) + ' is still ' + esc(r.state || 'open') + ' in Linear.' : '';
+  const partSaid = () => way.part ? prLink(way.part) + ' merged as a part of the work. ' + esc(r.issue) + ' is still ' + esc(r.state || 'open') + '.' : '';
   const solution = {
     // The plain words of the fix lead; the pull request's own title, written for a developer, only when Claude wrote none.
     you: () => pr ? words + prLink(pr) + ' waits on a developer\'s merge.' + (!words && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : '') + (record && record.plan && planGoing(record) ? '<br><small class="muted">After the merge: ' + esc(record.plan.next) + '</small>' : '') : noFixSaid(record),
     claude: () => words + prLink(pr) + ' merges without a person when its checks pass.' + (!words && pr && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : ''),
-    merged: () => words + (pr ? 'Fixed in ' + prLink(pr) + (pr.mergedAt ? ', merged ' + when(pr.mergedAt) : '') + '.' : 'The fix merged.') + ' Linear says ' + esc(r.state || 'open') + '.',
+    merged: () => words + (pr ? 'Fixed in ' + prLink(pr) + (pr.mergedAt ? ', merged ' + when(pr.mergedAt) : '') + '.' : 'The fix merged.') + ' The issue is ' + esc(r.state || 'open') + '.',
     nofix: () => planGoing(record) ? 'Claude proves the cause first, then writes the fix. ' + esc(planSaid(record.plan).when) + '.' : way.part ? '' : 'No pull request names ' + esc(r.issue) + '. <small class="muted">The page reads open ones, and ones merged in the last 14 days.</small>',
     open: () => fixData && fixData.state === 'error' ? '<span class="bad">Could not read the pull requests: ' + esc(fixData.error) + '</span>' : '<span class="muted">Reading the pull requests…</span>',
     closed: () => !r.issue ? (pr && pr.number ? prLink(pr) + ' fixed it before the watch saw it' + (r.fixedAt ? ', ' + when(r.fixedAt) : '') + '.' : 'A change on main fixed it before the watch saw it.')
@@ -826,10 +854,10 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
       bar: claimButton(r.issue, !!r.closedAt) + closeButton(r.issue, !!r.closedAt) + merge +
         (way.tab === 'you' && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button' + (merge ? '' : ' dark')) : '') +
         (way.tab === 'claude' && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Open pull request ' + esc(pr.number), 'button') : '') +
-        (r.issue && safeLink(r.issueUrl) ? outLink(r.issueUrl, 'Open ' + esc(r.issue) + ' in Linear', 'button') : ''),
+        (r.issue ? '<a class="button" href="#g/issues/' + esc(encodeURIComponent(r.issue)) + '">Open ' + esc(r.issue) + '</a>' : ''),
       more: '<div class="iprog">' + stepsHtml(ISSUE_STEPS, way.at) + '</div>' +
         kv('What happened', r.context ? '<p>' + esc(r.context) + '</p>' : '') +
-        kv('Records', (r.issue && r.state ? '<p>' + esc(r.state) + ' in Linear</p>' : '') + '<p>' + keys + '</p>') +
+        kv('Records', (r.issue && r.state ? '<p>Issue: ' + esc(r.state) + '</p>' : '') + '<p>' + keys + '</p>') +
         kv('What Claude did', fix)
     },
     pics,
@@ -881,7 +909,7 @@ function issueTalk(r, notes, at) {
   // (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
   return (talk ? '<div class="talk">' + talk + '</div>' : '') +
     '<div class="tell"><textarea id="uin-' + (at ? esc(at) + '-' : '') + id + '" maxlength="2000" rows="3" aria-label="Your words to Claude"' + (busy ? ' readonly' : '') + ' placeholder="' + (list.length ? 'Send another message…' : 'Ask Claude, or tell it what to do…') + '"></textarea>' +
-      '<small>' + (r.closedAt ? 'Sending it opens ' + id + ' again in Linear. ' : '') + (startsNow() ? 'Claude starts on it when you send it.' : 'Claude reads it at the next run of the watch, ' + watchSaid() + '.') + '</small><button type="button" class="primary" data-uinote="' + id + '"' + (busy ? ' disabled aria-busy="true">Sending…' : '>Send to Claude') + '</button></div>';
+      '<small>' + (r.closedAt ? 'Sending it opens ' + id + ' again. ' : '') + (startsNow() ? 'Claude starts on it when you send it.' : 'Claude reads it at the next run of the watch, ' + watchSaid() + '.') + '</small><button type="button" class="primary" data-uinote="' + id + '"' + (busy ? ' disabled aria-busy="true">Sending…' : '>Send to Claude') + '</button></div>';
 }
 /**
  * A change Claude's answer found and did not make (docs/decisions/2026-12-14-claude-chooses-the-steps-for-each-message.md):
@@ -911,7 +939,7 @@ function userIssuesHtml(raw) {
   // every issue, and their answer moves each one to its own tab (pageCards.ts markedCard).
   const marked = issueTab && !t.count[issueTab] && typeof markedCard !== 'undefined' && markedCard && Date.now() - markedAt < MARK_MS ? rows.find((x) => (x.r.issue || 'keys:' + ((x.r.keys || [])[0] || '')) === markedCard) : null;
   if (marked) { issueTab = marked.way.tab; t = issueTabs(rows.map((x) => x.way), issueTab); }
-  const stats = '<div class="stats">' + stat(num(d.open), 'open in Linear', d.open ? 'warn' : '', NOW) + stat(num(d.closed), 'closed in Linear', '', '90 days') +
+  const stats = '<div class="stats">' + stat(num(d.open), 'open', d.open ? 'warn' : '', NOW) + stat(num(d.closed), 'closed', '', '90 days') +
     stat(num(d.fixed), 'already fixed when seen', '', '90 days') + stat(num(d.noiseWeek), 'judged noise', '', LAST_WEEK) +
     stat(d.last ? when(d.last.at) : 'never', 'last look', d.last && d.last.outcome !== 'ok' ? 'bad' : '', d.last ? d.last.outcome : '') + '</div>';
   if (!rows.length) return stats + '<p class="muted">No issues in the last 90 days.</p>' + researchPointer();
@@ -1015,7 +1043,7 @@ function fixItButton(id, label, primary) {
 function suggestionSide(s, fixApp) {
   // A change in the app: Fix it (the agent team writes it, and it merges on the rules), or only an issue in Linear for a person.
   return '<p class="ibtns">' + (fixApp ? fixItButton(s.id, 'Fix it', true) +
-      '<button type="button" data-sg="' + esc(s.id) + '" data-decision="accept" data-kind="' + esc(s.kind) + '">Only file in Linear</button>'
+      '<button type="button" data-sg="' + esc(s.id) + '" data-decision="accept" data-kind="' + esc(s.kind) + '">Only file an issue</button>'
       : '<button type="button" class="primary" data-sg="' + esc(s.id) + '" data-decision="accept" data-kind="' + esc(s.kind) + '">Accept</button>') +
     '<button type="button" data-sg="' + esc(s.id) + '" data-decision="reject">Reject</button></p>' +
     '<details><summary>Edit</summary><label for="sg-' + esc(s.id) + '">What to change</label><textarea id="sg-' + esc(s.id) + '" maxlength="4000" rows="6">' + esc(s.detail) + '</textarea>' +
@@ -1108,8 +1136,8 @@ function watchHtml(w) {
 }
 /** A video problem's Linear issue as a tag that opens it, or a grey tag when it has none yet. */
 function problemIssueTag(p) {
-  if (!p.issue) return '<span class="tag">No Linear issue yet</span>';
-  const url = safeLink(p.issueUrl) ? p.issueUrl : 'https://linear.app/frontierrandd/issue/' + encodeURIComponent(p.issue);
+  if (!p.issue) return '<span class="tag">No issue yet</span>';
+  const url = safeLink(p.issueUrl) ? p.issueUrl : '#g/issues/' + encodeURIComponent(p.issue);
   return outLink(url, esc(p.issue), 'tag lan');
 }
 /**

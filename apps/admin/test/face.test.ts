@@ -114,10 +114,25 @@ describe('the face of a card', () => {
 
   it('says so far in at most three short sentences: found, what Claude tried, the last message and its answer', () => {
     const said = logic.issueSoFar({ firstAt: LAN_295.firstAt, people: 0, steps: STEPS, notes: NOTES });
-    expect(said).toBe('Found Nov 17. Claude wrote pull request 1152, then tried 3 times to merge it. Dec 15, an admin wrote "merge it". Claude: I approved the draft fix in pull request 1152 as…');
+    expect(said).toBe('Found Nov 17. Dec 15, an admin wrote "merge it" about pull request 1152. Claude answered. Claude wrote pull request 1152, then tried 3 times to merge it.');
     expect(words(said)).toBeLessThanOrEqual(logic.FACE_LIMITS.soFar);
     expect(logic.issueSoFar({ firstAt: '2026-12-01T00:00:00Z', people: 3, steps: [{ at: '2026-12-02T00:00:00Z', kind: 'handed' }, { at: '2026-12-03T00:00:00Z', kind: 'handed' }], notes: [{ at: '2026-12-04T00:00:00Z', text: 'Why does this happen on every phone in the Kabwa team?', state: 'waiting' }] }))
       .toBe('Found Dec 1, 3 people hit it. Claude made 2 tries and has no fix yet. Dec 4, an admin wrote "Why does this happen on every phone in…". No answer yet.');
+  });
+
+  it('says which fix a message was about, and that the issue opened again after a merge, in the order of the days (LAN-295, 2026-12-21)', () => {
+    // Caleb Koster, 2026-12-21: "Is the issue with this card that a dev tapped 'merge it' to resolve whatever this issue
+    // is ... or another issue?" The card said "Pull request 1152 merged on Dec 17. Dec 15, an admin wrote "merge it"."
+    const steps = [...STEPS, { at: '2026-12-17T19:11:00Z', kind: 'merged', pr: 1152 }, { at: '2026-12-19T11:11:00Z', kind: 'reopened' },
+      { at: '2026-12-21T20:52:00Z', kind: 'handed', detail: {} }, { at: '2026-12-21T23:12:00Z', kind: 'fix', pr: 1381, detail: { decision: 'waits' } }];
+    const said = logic.issueSoFar({ issue: 'LAN-295', firstAt: LAN_295.firstAt, people: 0, steps, notes: NOTES });
+    expect(said).toBe('Found Nov 17. Dec 15, an admin wrote "merge it" about pull request 1152. Claude answered. Pull request 1152 merged on Dec 17, and LAN-295 opened again on Dec 19. Claude wrote pull request 1381 on Dec 21.');
+    expect(words(said)).toBeLessThanOrEqual(logic.FACE_LIMITS.soFar);
+    // Never a sentence of Claude's cut in the middle.
+    expect(said).not.toContain('…');
+    // The newest event is the message: its answer shows, whole.
+    expect(logic.issueSoFar({ issue: 'LAN-295', firstAt: LAN_295.firstAt, steps: [], notes: NOTES }))
+      .toBe('Found Nov 17. Dec 15, an admin wrote "merge it" about pull request 1152. Claude: I approved the draft fix in pull request 1152 as it is, and changed nothing.');
   });
 
   it('draws LAN-295 as five short lines, with the rest and the talk under Details, closed', () => {

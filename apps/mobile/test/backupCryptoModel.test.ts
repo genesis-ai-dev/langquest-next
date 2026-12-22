@@ -41,6 +41,18 @@ describe('a phone\'s backup crypto', () => {
     expect(await openPasswordWrap(phone, wrap, 'rio piedra', id)).toBeNull();
   });
 
+  it('gives a new backup the stronger cost where the build mixes in native code, which a build without it opens', async () => {
+    const asked: number[] = [];
+    // One that fails is mixed in JavaScript: the key is the same.
+    const native = backupCryptoOf((n) => new Uint8Array(randomBytes(n)), nobleAes, async () => undefined, { mix: async (block) => { asked.push(block.length); throw new Error('scrypt: no memory'); }, cost: { n: 1024, r: 8, p: 3 } });
+    const dataKey = new Uint8Array(randomBytes(32));
+    const wrap = await wrapForPassword(native, dataKey, 'río piedra', 'id');
+    expect(wrap).toMatchObject({ n: 1024, r: 8, p: 3 });
+    expect(asked).toEqual([1024]);
+    expect(await openPasswordWrap(phone, wrap, 'río piedra', 'id')).toEqual(dataKey);
+    expect(await wrapForPassword(phone, dataKey, 'x', 'id')).toMatchObject({ n: 2 ** 15, r: 8, p: 1 });
+  });
+
   it('seals a chunk the same bytes Node does, and names a piece the same', async () => {
     const key = new Uint8Array(32).map((_, i) => i);
     const plain = new TextEncoder().encode('one chunk of a recording');

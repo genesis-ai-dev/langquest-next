@@ -18,7 +18,7 @@ export const BACKUP_DIAG_SCHEMA = {
       'own', 'teammates', 'rejected', 'already', 'waiting', 'refused', 'files', 'filesAlready', 'damaged'],
     t: {
       event: ['save', 'folder', 'restore'],
-      outcome: ['ok', 'nothing', 'wrong-password', 'no-key', 'not-a-backup', 'newer', 'unfinished', 'damaged', 'someone-else', 'no-room', 'gone', 'other-backup', 'cancelled', 'failed'],
+      outcome: ['ok', 'nothing', 'wrong-password', 'no-key', 'not-a-backup', 'newer', 'unfinished', 'damaged', 'someone-else', 'no-room', 'phone-full', 'gone', 'other-backup', 'restore-first', 'key-gone', 'cancelled', 'failed'],
       error: 'token'
     }
   }

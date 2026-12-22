@@ -103,6 +103,8 @@ export interface Env {
    * when Linear fails then, by the comments job. Optional: without it
    * accepted code changes wait, counted on the dashboard.
    */
+  /** The key the store deploys on EAS report to the issues with (issuesDoor.ts), at least 32 characters. */
+  ISSUES_DEPLOY_KEY?: string;
   LINEAR_API_KEY?: string;
   /**
    * A fine-grained GitHub token for this repository alone, with only Actions:
