@@ -11,11 +11,12 @@ import { withConflicts, type FixPr } from '../src/sources/fixes';
 type Row = Record<string, unknown>;
 type Face = Record<string, unknown>;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const logic = new Function('esc', `${ISSUE_LOGIC}; return { FACE_LIMITS, sentencesOf, firstSaid, quoteOf, issueTodo, issueSoFar, faceHtml, faceWordCount, talkParts };`)(esc) as {
+const logic = new Function('esc', `${ISSUE_LOGIC}; return { FACE_LIMITS, sentencesOf, firstSaid, quoteOf, issueTodo, issueNext, todoHtml, issueSoFar, faceHtml, faceWordCount, talkParts };`)(esc) as {
   FACE_LIMITS: { line: number; soFar: number; face: number; title: number };
   sentencesOf: (t: string) => string[]; firstSaid: (t: string) => string; quoteOf: (t: string, n: number) => string;
-  issueTodo: (o: Row) => string; issueSoFar: (o: Row) => string; faceHtml: (f: Face) => string; faceWordCount: (f: Face) => number;
-  talkParts: (h: string) => { log: string; box: string };
+  issueTodo: (o: Row) => string; issueNext: (o: Row) => { todo: string; ask: { label: string; text: string } | null };
+  todoHtml: (issue: string, next: { todo: string; ask: unknown }) => string; issueSoFar: (o: Row) => string; faceHtml: (f: Face) => string; faceWordCount: (f: Face) => number;
+  talkParts: (h: string) => { log: string; box: string; live: string };
 };
 
 const draw = new Function(`
@@ -82,16 +83,39 @@ describe('the face of a card', () => {
 
   it('says what to do from what is true now: a conflict stops the merge, whatever Claude wrote (LAN-295)', () => {
     const conflict = logic.issueTodo({ way: { tab: 'you' }, pr: PR({ conflict: true }), fix: FIX, notes: [], issue: 'LAN-295', canMerge: false });
-    expect(conflict).toBe('Pull request 1152 has a conflict with main. Fix the conflict, or tell Claude to write the fix again.');
+    expect(conflict).toBe('Pull request 1152 no longer fits the newest code. Tap Write the fix again.');
+    // LAN-562: an admin does not edit code. The line asks only for the step the admin can take, in plain words.
+    expect(conflict).not.toMatch(/conflict|\bmain\b|Fix the/);
     expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], issue: 'LAN-295', canMerge: true })).toBe('Tap Merge pull request 1152, or read it first.');
     expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [{ state: 'waiting' }], issue: 'LAN-295' })).toBe('Nothing. Claude works on your message now.');
     expect(logic.issueTodo({ way: { tab: 'claude' }, pr: PR({ draft: false }), fix: FIX, notes: [] })).toBe('Nothing. Pull request 1152 merges by itself when its checks pass.');
   });
 
   it('never asks a person to merge a fix that nobody proved (Caleb Koster, 2026-12-16: "Do your job")', () => {
-    expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], canMerge: true, proven: false })).toBe('Tell Claude to prove the cause and the fix, in the box below.');
+    expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], canMerge: true, proven: false })).toBe('Tap Prove the cause and the fix.');
     expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: { ...FIX, plan: { next: 'Read the runs.' } }, notes: [], proven: false })).toBe('Nothing. Claude proves the cause and the fix first.');
     expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], canMerge: true, proven: true })).toBe('Tap Merge pull request 1152, or read it first.');
+  });
+
+  it('gives a button for each What to do that asks for known words to Claude (Caleb Koster, 2026-12-22, LAN-517)', () => {
+    const conflict = logic.issueNext({ way: { tab: 'you' }, pr: PR({ conflict: true }), fix: FIX, notes: [], issue: 'LAN-517' });
+    expect(conflict.ask).toEqual({ label: 'Write the fix again', text: 'Write the fix again on the newest code. Pull request 1152 no longer fits it.' });
+    // The line names the button by its label, so the reader finds it.
+    expect(conflict.todo).toContain('Tap ' + conflict.ask!.label + '.');
+    const html = logic.todoHtml('LAN-517', conflict);
+    expect(html).toContain('<span class="tsaid">Pull request 1152 no longer fits the newest code. Tap Write the fix again.</span>');
+    expect(html).toContain('data-faceask="LAN-517"');
+    expect(html).toContain('data-text="Write the fix again on the newest code. Pull request 1152 no longer fits it."');
+    expect(html).toContain('>Write the fix again</button>');
+    expect(logic.issueNext({ way: { tab: 'you' }, pr: PR(), fix: { reason: 'checks' }, notes: [] }).ask).toEqual({ label: 'Fix the checks', text: 'Fix the failed check of pull request 1152.' });
+    expect(logic.issueNext({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], proven: false }).ask!.label).toBe('Prove the cause and the fix');
+    // No button where the admin's own words are needed, where nothing is to do, or while a message goes.
+    expect(logic.issueNext({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], canMerge: true, proven: true }).ask).toBeNull();
+    expect(logic.issueNext({ way: { tab: 'you' }, notes: [] }).ask).toBeNull();
+    expect(logic.issueNext({ way: { tab: 'claude' }, pr: PR(), notes: [] }).ask).toBeNull();
+    const sending = logic.issueNext({ way: { tab: 'you' }, pr: PR({ conflict: true }), notes: [{ local: true, state: 'sending', text: 'Write the fix again.' }] });
+    expect(sending).toEqual({ todo: 'Nothing. Your message goes to Claude now.', ask: null });
+    expect(logic.todoHtml('LAN-1', { todo: 'Nothing.', ask: null })).toBe('<span class="tsaid">Nothing.</span>');
   });
 
   it('writes every What to do in card words, one short line', () => {
@@ -101,21 +125,40 @@ describe('the face of a card', () => {
       { way: { tab: 'you' }, pr: PR(), fix: { reason: 'checks' } }, { way: { tab: 'you' }, pr: PR(), canMerge: true }, { way: { tab: 'you' }, pr: PR() },
       { way: { tab: 'you' }, pr: PR(), proven: false }, { way: { tab: 'you' }, pr: PR(), proven: false, fix: { plan: { next: 'Read.' } } },
       { way: { tab: 'nofix' }, fix: { plan: { next: 'Read.' } } }, { way: { tab: 'nofix' } }, { way: { tab: 'open' } },
-      { way: { tab: 'you' }, fix: { reason: 'not_a_bug' }, issue: 'LAN-1' }, { way: { tab: 'you' } }, { way: { tab: 'you' }, notes: [{ state: 'working' }] }
+      { way: { tab: 'you' }, fix: { reason: 'not_a_bug' }, issue: 'LAN-1' }, { way: { tab: 'you' } }, { way: { tab: 'you' }, notes: [{ state: 'working' }] },
+      { way: { tab: 'you' }, notes: [{ local: true, state: 'sending' }] }
     ];
     for (const c of cases) {
       const t = logic.issueTodo(c);
       expect(cardWordProblems(t), t).toEqual([]);
       for (const s of logic.sentencesOf(t)) expect(words(s), s).toBeLessThanOrEqual(logic.FACE_LIMITS.line);
+      // The words a button sends are card words too: Claude and the next admin read them in the talk.
+      const ask = logic.issueNext(c).ask;
+      if (ask) expect(cardWordProblems(ask.text), ask.text).toEqual([]);
     }
   });
 
   it('says so far in at most three short sentences: found, what Claude tried, the last message and its answer', () => {
     const said = logic.issueSoFar({ firstAt: LAN_295.firstAt, people: 0, steps: STEPS, notes: NOTES });
-    expect(said).toBe('Found Nov 17. Claude wrote pull request 1152, then tried 3 times to merge it. Dec 15, an admin wrote "merge it". Claude: I approved the draft fix in pull request 1152 as…');
+    expect(said).toBe('Found Nov 17. Dec 15, an admin wrote "merge it" about pull request 1152. Claude answered. Claude wrote pull request 1152, then tried 3 times to merge it.');
     expect(words(said)).toBeLessThanOrEqual(logic.FACE_LIMITS.soFar);
     expect(logic.issueSoFar({ firstAt: '2026-12-01T00:00:00Z', people: 3, steps: [{ at: '2026-12-02T00:00:00Z', kind: 'handed' }, { at: '2026-12-03T00:00:00Z', kind: 'handed' }], notes: [{ at: '2026-12-04T00:00:00Z', text: 'Why does this happen on every phone in the Kabwa team?', state: 'waiting' }] }))
       .toBe('Found Dec 1, 3 people hit it. Claude made 2 tries and has no fix yet. Dec 4, an admin wrote "Why does this happen on every phone in…". No answer yet.');
+  });
+
+  it('says which fix a message was about, and that the issue opened again after a merge, in the order of the days (LAN-295, 2026-12-21)', () => {
+    // Caleb Koster, 2026-12-21: "Is the issue with this card that a dev tapped 'merge it' to resolve whatever this issue
+    // is ... or another issue?" The card said "Pull request 1152 merged on Dec 17. Dec 15, an admin wrote "merge it"."
+    const steps = [...STEPS, { at: '2026-12-17T19:11:00Z', kind: 'merged', pr: 1152 }, { at: '2026-12-19T11:11:00Z', kind: 'reopened' },
+      { at: '2026-12-21T20:52:00Z', kind: 'handed', detail: {} }, { at: '2026-12-21T23:12:00Z', kind: 'fix', pr: 1381, detail: { decision: 'waits' } }];
+    const said = logic.issueSoFar({ issue: 'LAN-295', firstAt: LAN_295.firstAt, people: 0, steps, notes: NOTES });
+    expect(said).toBe('Found Nov 17. Dec 15, an admin wrote "merge it" about pull request 1152. Claude answered. Pull request 1152 merged on Dec 17, and LAN-295 opened again on Dec 19. Claude wrote pull request 1381 on Dec 21.');
+    expect(words(said)).toBeLessThanOrEqual(logic.FACE_LIMITS.soFar);
+    // Never a sentence of Claude's cut in the middle.
+    expect(said).not.toContain('…');
+    // The newest event is the message: its answer shows, whole.
+    expect(logic.issueSoFar({ issue: 'LAN-295', firstAt: LAN_295.firstAt, steps: [], notes: NOTES }))
+      .toBe('Found Nov 17. Dec 15, an admin wrote "merge it" about pull request 1152. Claude: I approved the draft fix in pull request 1152 as it is, and changed nothing.');
   });
 
   it('draws LAN-295 as five short lines, with the rest and the talk under Details, closed', () => {
@@ -125,7 +168,7 @@ describe('the face of a card', () => {
     const html = draw.userIssuesHtml({ issues: [LAN_295], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, notes: { 'LAN-295': NOTES }, fixes: { 'LAN-295': FIX } });
     const face = html.slice(html.indexOf('<dl class="three face">'), html.indexOf('</dl>', html.indexOf('<dl class="three face">')) + 5);
     expect(face.match(/<dt>[^<]+<\/dt>/g)).toEqual(['<dt>What you see</dt>', '<dt>Why</dt>', '<dt>Fix</dt>', '<dt>So far</dt>', '<dt>What to do</dt>']);
-    expect(face).toContain('Pull request 1152 has a conflict with main.');
+    expect(face).toContain('Pull request 1152 no longer fits the newest code.');
     // The words of the face, its labels left out: within the limit.
     expect(words(face.replace(/<dt>[^<]+<\/dt>/g, ''))).toBeLessThanOrEqual(logic.FACE_LIMITS.face);
     // No Merge button on a pull request with a conflict: it cannot merge.
@@ -140,8 +183,13 @@ describe('the face of a card', () => {
   });
 
   it('splits a talk into its past messages and its box', () => {
-    expect(logic.talkParts('<div class="talk">a</div><div class="tell">b</div>')).toEqual({ log: '<div class="talk">a</div>', box: '<div class="tell">b</div>' });
-    expect(logic.talkParts('<div class="talk">a</div>')).toEqual({ log: '<div class="talk">a</div>', box: '' });
+    expect(logic.talkParts('<div class="talk">a</div><div class="tell">b</div>')).toEqual({ log: '<div class="talk">a</div>', box: '<div class="tell">b</div>', live: '' });
+    expect(logic.talkParts('<div class="talk">a</div>')).toEqual({ log: '<div class="talk">a</div>', box: '', live: '' });
+    // Claude's work on the newest message leaves the talk, for the top of the card.
+    const live = (n: number) => `<div class="ilive" data-live="LAN-${n}"><p>x</p><ol><li>y</li></ol></div>`;
+    const parts = logic.talkParts(`<div class="talk">${live(1)}b${live(2)}c</div><div class="tell">b</div>`);
+    expect(parts.live).toBe(live(2));
+    expect(parts.log).toBe(`<div class="talk">${live(1)}b<small>Claude's work on it shows at the top of this card.</small>c</div>`);
     expect(logic.faceHtml({ see: '', why: '', todo: '' })).toBe('');
     expect(logic.faceWordCount({ see: 'One two three.', why: ['Not proven yet. ', 'Four five.'] })).toBe(8);
   });

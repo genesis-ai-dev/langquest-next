@@ -1,13 +1,14 @@
-// The watch's questions and changes to Linear (scripts/user-issues.mjs runs the steps), on the call every
-// script shares (scripts/linear-client.mjs). Plain Node with no packages, as every file the watch copies
-// before Claude runs.
-import { LinearError, linearGql, TEAM_KEY } from './linear-client.mjs';
+// The watch's questions and changes to the team's issues (scripts/user-issues.mjs runs the steps), which live in
+// the database since they left Linear (docs/issues-plan.md), through the door for the jobs (scripts/issues-door.mjs).
+// Plain Node with no packages, as every file the watch copies before Claude runs. The calls keep the shapes they had
+// with Linear, so the steps did not change: an issue's id is its name (LAN-12).
+import { changeOf, fieldsOf, ISSUE_STATE_KINDS, issueUrl } from './issues-door.mjs';
 import { FOUND_LABEL, ISSUE_LABEL } from './watch-model.mjs';
 import { keysIn } from './user-issues-text.mjs';
 
-// ---- Linear -----------------------------------------------------------------------------------------
+// ---- The issues -------------------------------------------------------------------------------------
 
-/** Linear issues handed to Claude: every open one, and any changed in this many days. */
+/** Issues handed to Claude: every open one, and any changed in this many days. */
 export const LINEAR_DAYS = 90;
 const LINEAR_MAX = 300;
 const DESCRIPTION_MAX = 600;
@@ -15,136 +16,101 @@ const DESCRIPTION_MAX = 600;
 /** Statuses only linear-sync.mjs sets, from a deploy (lower case). */
 export const SYNC_STATUSES = ['deploying', 'verifying', 'outage'];
 
-/** The watch's calls to Linear, on the call every script shares (scripts/linear-client.mjs). */
-export function linearClient(key, fetchImpl = fetch) {
-  const gql = linearGql(key, fetchImpl);
+const kindOf = (i) => ({ name: i.state, type: i.stateType });
+const missing = (id) => new Error(`no issue ${id}`);
+
+/** The watch's calls to the issues, on the door for the jobs. `door` is issuesDoor()'s answer (or a fake). */
+export function watchIssues(door) {
   return {
-    /** The team's id and the User issue label's, made when missing. */
+    /** The User issue label, as fieldsOf takes it: labels need no making here. */
     async team() {
-      const data = await gql(`query($key: String!, $label: String!) {
-        teams(filter: { key: { eq: $key } }) { nodes { id } }
-        issueLabels(filter: { name: { eq: $label } }) { nodes { id team { key } } } }`, { key: TEAM_KEY, label: ISSUE_LABEL });
-      const teamId = data.teams.nodes[0]?.id;
-      if (!teamId) throw new LinearError(`Linear: no team ${TEAM_KEY}`);
-      let labelId = data.issueLabels.nodes.find((l) => !l.team || l.team.key === TEAM_KEY)?.id;
-      if (!labelId) {
-        const made = await gql(`mutation($input: IssueLabelCreateInput!) { issueLabelCreate(input: $input) { issueLabel { id } } }`, {
-          input: { teamId, name: ISSUE_LABEL, color: '#EB5757', description: 'Filed by the watch for user issues (docs/diagnostics.md)' }
-        });
-        labelId = made.issueLabelCreate.issueLabel.id;
-      }
-      return { teamId, labelId };
+      return { teamId: 'LAN', labelId: ISSUE_LABEL };
     },
     /** Every open issue of the team, and every one changed since `since`, newest first, with the kinds each names. */
     async issues(since) {
-      const out = [];
-      let after = null;
-      do {
-        const data = await gql(`query($key: String!, $since: DateTimeOrDuration!, $after: String) {
-          issues(first: 100, after: $after, orderBy: updatedAt, filter: { team: { key: { eq: $key } },
-            or: [{ state: { type: { nin: ["completed", "canceled"] } } }, { updatedAt: { gt: $since } }] }) {
-            nodes { identifier title url description createdAt state { name type } labels { nodes { name } } }
-            pageInfo { hasNextPage endCursor } } }`, { key: TEAM_KEY, since, after });
-        for (const i of data.issues.nodes) {
-          out.push({
-            identifier: i.identifier, title: i.title, url: i.url, createdAt: i.createdAt, state: i.state.name, stateType: i.state.type,
-            labels: i.labels.nodes.map((l) => l.name), keys: keysIn(i.description), description: String(i.description ?? '').slice(0, DESCRIPTION_MAX)
-          });
-        }
-        after = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
-      } while (after && out.length < LINEAR_MAX);
-      return out;
+      return (await door.list({ openOrSince: since, full: true, limit: LINEAR_MAX })).map((i) => ({
+        identifier: i.issue, title: i.title, url: issueUrl(i.issue), createdAt: i.createdAt, state: i.state, stateType: i.stateType,
+        labels: i.labels ?? [], keys: keysIn(i.description), description: String(i.description ?? '').slice(0, DESCRIPTION_MAX)
+      }));
     },
     /**
      * The team's open issues that other agents filed: the nightly tests' (scripts/nightly-report.mjs PREFIX) and the
-     * ones labelled FOUND_LABEL (Ask Claude's answers), the oldest first. One read, for the watch to add those it does
-     * not know yet (user-issues-text.mjs agentIssuesToAdd).
+     * ones labelled FOUND_LABEL (Ask Claude's answers), the oldest first, at most 100, with their first 20 comments.
      */
     async agentIssues() {
-      const data = await gql(`query($key: String!, $label: String!) {
-        issues(first: 100, orderBy: createdAt, filter: { team: { key: { eq: $key } }, state: { type: { nin: ["completed", "canceled"] } },
-          or: [{ title: { startsWith: "Nightly: " } }, { labels: { some: { name: { eq: $label } } } }] }) {
-          nodes { identifier title url createdAt state { name type } labels { nodes { name } } comments(first: 20, orderBy: createdAt) { nodes { body createdAt } } } } }`, { key: TEAM_KEY, label: FOUND_LABEL });
-      // The comments, oldest first, only for a nightly failure's turns (user-issues-text.mjs failedTwice).
-      return data.issues.nodes.map((i) => ({ identifier: i.identifier, title: i.title, url: i.url, createdAt: i.createdAt, state: i.state.name, stateType: i.state.type, labels: i.labels.nodes.map((l) => l.name),
-        comments: [...(i.comments?.nodes ?? [])].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).map((c) => String(c.body ?? '').slice(0, 300)) }));
+      const open = (await door.list({ open: true, limit: 2000 }))
+        .filter((i) => i.title.startsWith('Nightly: ') || (i.labels ?? []).includes(FOUND_LABEL))
+        .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).slice(0, 100);
+      if (!open.length) return [];
+      const comments = new Map((await door.list({ issues: open.map((i) => i.issue), comments: true, limit: open.length })).map((i) => [i.issue, i.comments ?? []]));
+      return open.map((i) => ({ identifier: i.issue, title: i.title, url: issueUrl(i.issue), createdAt: i.createdAt, state: i.state, stateType: i.stateType, labels: i.labels ?? [],
+        comments: (comments.get(i.issue) ?? []).slice(0, 20).map((c) => String(c.body ?? '').slice(0, 300)) }));
     },
-    /** The watch's issues by their ids (LAN-12): state, when closed, and the links on each (pull requests). */
+    /** The watch's issues by their names (LAN-12): state, when closed, and the links on each (pull requests). */
     async states(identifiers) {
-      const numbers = identifiers.map((id) => Number(id.split('-')[1])).filter((n) => Number.isInteger(n) && n > 0);
-      if (!numbers.length) return [];
-      const data = await gql(`query($key: String!, $numbers: [Float!]) {
-        issues(first: 100, filter: { team: { key: { eq: $key } }, number: { in: $numbers } }) {
-          nodes { identifier title priority state { name type } completedAt canceledAt attachments { nodes { url } } } } }`, { key: TEAM_KEY, numbers: numbers.slice(0, 100) });
-      return data.issues.nodes.map((i) => ({ identifier: i.identifier, title: i.title, priority: i.priority, state: i.state, completedAt: i.completedAt, canceledAt: i.canceledAt, attachments: i.attachments.nodes }));
+      const issues = identifiers.filter((id) => /^LAN-[1-9][0-9]{0,8}$/.test(id)).slice(0, 100);
+      if (!issues.length) return [];
+      return (await door.list({ issues, links: true, limit: issues.length })).map((i) => ({
+        identifier: i.issue, title: i.title, priority: i.priority, state: kindOf(i),
+        completedAt: i.stateType === 'completed' ? i.closedAt : null, canceledAt: ['canceled', 'duplicate'].includes(i.stateType) ? i.closedAt : null,
+        attachments: (i.links ?? []).map((url) => ({ url }))
+      }));
     },
     /**
-     * Moves an issue to the team's status of this name (Canceled, Duplicate, In Progress...), any case, or, for a
-     * word the team has no status of (Done, Closed, Won't fix), to its status of that kind (statusFor). Returns the
-     * status's name.
+     * Moves an issue to the team's state of this name (Canceled, Duplicate, In Progress...), any case, or, for a
+     * word the team has no state of (Done, Closed, Won't fix), to its state of that kind (statusFor). Returns the
+     * state's name.
      */
     async setState(issueId, name) {
-      const data = await gql(`query($key: String!) { workflowStates(filter: { team: { key: { eq: $key } } }) { nodes { id name type position } } }`, { key: TEAM_KEY });
-      const state = statusFor(data.workflowStates.nodes, name);
-      if (!state) throw new LinearError(`Linear: no status named ${name} in ${TEAM_KEY}`);
-      await this.update(issueId, { stateId: state.id });
+      const state = statusFor(ISSUE_STATE_KINDS, name);
+      if (!state) throw new Error(`no state named ${name}`);
+      if (!(await door.update(issueId, { state: state.name }))) throw missing(issueId);
       return state.name;
     },
-    /** Changes an issue's fields (priority, title, status), and fails when Linear says it did not. */
+    /** Changes an issue's fields (priority, title, text, state), and fails when there is no such issue. */
     async update(issueId, input) {
-      const done = await gql(`mutation($id: String!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { success } }`, { id: issueId, input });
-      if (done.issueUpdate?.success !== true) throw new LinearError('Linear: the issue did not change');
+      if (!(await door.update(issueId, changeOf(input)))) throw missing(issueId);
     },
-    /** Marks an issue a duplicate of another of the team's issues (LAN-12): the relation, then the status Duplicate when the team has it. */
+    /** Marks an issue a duplicate of another of the team's issues (LAN-12): the relation, then the state Duplicate. */
     async duplicate(issueId, of) {
-      const other = await gql(`query($id: String!) { issue(id: $id) { id } }`, { id: of });
-      if (!other.issue) throw new LinearError(`Linear: no issue ${of}`);
-      await gql(`mutation($input: IssueRelationCreateInput!) { issueRelationCreate(input: $input) { success } }`, { input: { issueId, relatedIssueId: other.issue.id, type: 'duplicate' } });
+      if (!(await door.get(of))) throw missing(of);
+      await door.relate(issueId, of, 'duplicate');
       await this.setState(issueId, 'Duplicate').catch(() => {});
     },
     /** Opens a closed issue again: the team's first not-started state (Todo). Returns the state's name. */
     async reopen(issueId) {
-      const data = await gql(`query($key: String!) { workflowStates(filter: { team: { key: { eq: $key } }, type: { eq: "unstarted" } }) { nodes { id name position } } }`, { key: TEAM_KEY });
-      const state = [...data.workflowStates.nodes].sort((a, b) => a.position - b.position)[0];
-      if (!state) throw new LinearError(`Linear: no not-started state in ${TEAM_KEY}`);
-      await gql(`mutation($id: String!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { success } }`, { id: issueId, input: { stateId: state.id } });
-      return state.name ?? 'Todo';
+      if (!(await door.update(issueId, { state: 'Todo' }))) throw missing(issueId);
+      return 'Todo';
     },
-    /** One issue by its id (LAN-12), or null when Linear has none. */
+    /** One issue by its name (LAN-12), or null when there is none. */
     async issue(identifier) {
-      try {
-        const data = await gql(`query($id: String!) { issue(id: $id) { id identifier url state { name type } } }`, { id: identifier });
-        return data.issue ? { id: data.issue.id, identifier: data.issue.identifier, url: data.issue.url, state: data.issue.state } : null;
-      } catch (e) {
-        if (e instanceof LinearError && /not found|ENTITY_NOT_FOUND|INVALID_INPUT/i.test(e.message)) return null;
-        throw e;
-      }
+      const i = await door.get(identifier);
+      return i ? { id: i.issue, identifier: i.issue, url: issueUrl(i.issue), state: kindOf(i) } : null;
     },
-    /** One issue's title and description, for Claude to write a draft fix from. */
+    /** One issue's title and text, for Claude to write a draft fix from. */
     async full(identifier) {
-      const data = await gql(`query($id: String!) { issue(id: $id) { id identifier url title description } }`, { id: identifier });
-      return data.issue;
+      const i = await door.get(identifier);
+      return i ? { id: i.issue, identifier: i.issue, url: issueUrl(i.issue), title: i.title, description: i.description ?? '' } : null;
     },
-    /** The links on an issue (its pull requests among them), as URLs. */
+    /** The links on an issue (its pull requests among them), as addresses. */
     async links(identifier) {
-      const data = await gql(`query($id: String!) { issue(id: $id) { attachments { nodes { url } } } }`, { id: identifier });
-      return (data.issue?.attachments?.nodes ?? []).map((a) => a.url);
+      return ((await door.get(identifier))?.links ?? []).map((l) => (typeof l === 'string' ? l : l.url));
     },
     /** A link on an issue (a draft fix's pull request), shown with its title. */
     async attach(issueId, url, title) {
-      await gql(`mutation($input: AttachmentCreateInput!) { attachmentCreate(input: $input) { success } }`, { input: { issueId, url, title } });
+      await door.link(issueId, url, title);
     },
     async create(input) {
-      const data = await gql(`mutation($input: IssueCreateInput!) { issueCreate(input: $input) { issue { id identifier url } } }`, { input });
-      return data.issueCreate.issue;
+      const made = await door.create(fieldsOf(input));
+      return { id: made.issue, identifier: made.issue, url: issueUrl(made.issue) };
     },
     async comment(issueId, body) {
-      await gql(`mutation($input: CommentCreateInput!) { commentCreate(input: $input) { success } }`, { input: { issueId, body } });
+      if (!(await door.comment(issueId, body))) throw missing(issueId);
     }
   };
 }
 
-/** The kind of Linear status a word means, when the team has no status of that name (LAN has Live, not Done). */
+/** The kind of state a word means, when the team has no state of that name (LAN has Live, not Done). */
 const STATUS_KINDS = [[/^(done|closed?|complete[d]?|resolved|fixed|finished)$/, 'completed'], [/^(cancell?ed|won'?t ?fix|wontfix|not a bug|invalid|rejected)$/, 'canceled'],
   [/^(to ?do|open|re-?opened)$/, 'unstarted']];
 /**

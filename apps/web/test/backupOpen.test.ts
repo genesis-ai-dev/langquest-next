@@ -67,13 +67,15 @@ interface World {
   appended: { author: string; ids: string[]; clientVersion: number }[];
   delivered: { upload: string; body: DeliverBody }[];
   named: { name: string; profileId: string; eventId: string }[];
+  asked: string[][];
   stored: Map<string, Uint8Array>;
   reads: number;
 }
 
-function job(files: Map<string, Uint8Array>, o: { answer?: (body: DeliverBody) => BatchAnswer; duplicate?: Set<string>; already?: Set<string>; secrets?: OpenDeps['secrets'] } = {}) {
-  const w: World = { appended: [], delivered: [], named: [], stored: new Map(), reads: 0 };
-  const accepted = new Set<string>();
+function job(files: Map<string, Uint8Array>, o: { answer?: (body: DeliverBody) => BatchAnswer; duplicate?: Set<string>; already?: Set<string>; before?: Map<string, string[]>; secrets?: OpenDeps['secrets'] } = {}) {
+  const w: World = { appended: [], delivered: [], named: [], asked: [], stored: new Map(), reads: 0 };
+  // `before`: the events on the server from before that name a file, by hash.
+  const accepted = new Set<string>([...(o.before ?? new Map<string, string[]>()).values()].flat());
   const deps: OpenDeps = {
     crypto,
     secrets: o.secrets ?? [server.secret],
@@ -96,6 +98,7 @@ function job(files: Map<string, Uint8Array>, o: { answer?: (body: DeliverBody) =
     },
     // As blob_named_by: the event must be on the server.
     namedBy: async (name, profileId, eventId) => { w.named.push({ name, profileId, eventId }); return accepted.has(eventId); },
+    eventsNaming: async (_org, _stream, hashes) => { w.asked.push(hashes); return hashes.flatMap((hash) => (o.before?.get(hash) ?? []).map((eventId) => ({ hash, eventId }))); },
     hasFile: async (name) => w.stored.has(name) || !!o.already?.has(name),
     putFile: async (name, bytes) => { w.stored.set(name, bytes); return true; },
     clientVersion: 7
@@ -135,6 +138,21 @@ describe('opening an uploaded backup', () => {
     expect(w.stored.get(nameOf(mine))).toEqual(mine.bytes);
     // Asked of the database for the uploader and the event that names it.
     expect(w.named).toEqual([{ name: nameOf(mine), profileId: 'ana', eventId: myRecording.id }]);
+  });
+
+  it('stores a recording whose change the server had before, and leaves waiting one no event there names', async () => {
+    // Why: a phone sends a change before its recordings, so the backup held the recording alone; it was left out, and the file deleted.
+    const before = audio('a', 3_000);
+    const nobody = audio('b', 2_000);
+    const b = await backup('ana', [unsigned([note('ana')])], [fileOf(before), fileOf(nobody)]);
+    const upload = b.upload(1, 'ana');
+    const { deps, w } = job(filesFor([upload], b.bytes), { before: new Map([[before.hash, ['sent-last-week']]]) });
+    const out = await openUploads([upload], deps);
+    expect(out.get(upload.id)).toMatchObject({ result: { files: { stored: 1, already: 0, waiting: 1, damaged: 0 } } });
+    expect([...w.stored.keys()]).toEqual([nameOf(before)]);
+    // The database still says whether the uploader may carry it for that event.
+    expect(w.named).toEqual([{ name: nameOf(before), profileId: 'ana', eventId: 'sent-last-week' }]);
+    expect(w.asked.map((h) => [...h].sort())).toEqual([[before.hash, nobody.hash].sort()]);
   });
 
   it('sends a teammate\'s signed batch through the relay whole, counts each answer, and stores the files its accepted events name', async () => {

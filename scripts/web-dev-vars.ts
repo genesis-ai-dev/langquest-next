@@ -17,9 +17,14 @@ const bibleBrain = process.env['BIBLE_BRAIN_ACCESS_KEY']?.trim();
 // app). Without both, /api/nearby/* answers 503.
 const nearbyKey = process.env['NEARBY_SIGNING_KEY']?.trim();
 const nearbyCertKeys = process.env['NEARBY_CERT_KEYS']?.trim();
+// And the server's backup keys (docs/backups.md): a pair of your own from
+// `node scripts/backup-keys.mjs make`, with its public half as the app's
+// EXPO_PUBLIC_BACKUP_KEYS. Without it the job refuses every uploaded backup.
+const backupKeys = process.env['BACKUP_SERVER_KEYS']?.trim();
 writeFileSync(new URL('../apps/web/.dev.vars', import.meta.url),
   `SUPABASE_URL=${LOCAL_URL}\nSUPABASE_ANON_KEY=${localKey('SUPABASE_ANON_KEY')}\nSUPABASE_SERVICE_ROLE_KEY=${localKey('SUPABASE_SERVICE_ROLE_KEY')}\n` +
-  (bibleBrain ? `BIBLE_BRAIN_ACCESS_KEY=${bibleBrain}\n` : '') + (nearbyKey ? `NEARBY_SIGNING_KEY=${nearbyKey}\n` : ''), { mode: 0o600 });
+  (bibleBrain ? `BIBLE_BRAIN_ACCESS_KEY=${bibleBrain}\n` : '') + (nearbyKey ? `NEARBY_SIGNING_KEY=${nearbyKey}\n` : '') +
+  (backupKeys ? `BACKUP_SERVER_KEYS=${backupKeys}\n` : ''), { mode: 0o600 });
 
 // Wrangler loads only the secrets wrangler.jsonc requires, and the Bible
 // Brain key is deliberately not required (a deploy must not stop before a
@@ -42,7 +47,7 @@ delete config.routes;
 // layer would answer it with the page; the Worker gets it first. Production
 // has no such endpoint.
 config.assets = { ...config.assets, run_worker_first: [...(config.assets?.run_worker_first ?? []), '/__scheduled'] };
-const devSecrets = [...(bibleBrain ? ['BIBLE_BRAIN_ACCESS_KEY'] : []), ...(nearbyKey ? ['NEARBY_SIGNING_KEY'] : [])];
+const devSecrets = [...(bibleBrain ? ['BIBLE_BRAIN_ACCESS_KEY'] : []), ...(nearbyKey ? ['NEARBY_SIGNING_KEY'] : []), ...(backupKeys ? ['BACKUP_SERVER_KEYS'] : [])];
 if (devSecrets.length) config.secrets = { required: [...new Set([...(config.secrets?.required ?? []), ...devSecrets])] };
 // The job container (worker/jobs.ts) runs in Docker, where 127.0.0.1 is the
 // container itself; it reaches the local database through Docker's name for

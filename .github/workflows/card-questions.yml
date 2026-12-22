@@ -25,9 +25,9 @@
 # problem an admin resolved came back, from what the line counts
 # (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md).
 #
-# An admin can ask for a change in Linear ("LAN-158 is fixed now"). Claude
+# An admin can ask for a change to an issue ("LAN-158 is fixed now"). Claude
 # reads what the admin means and names the changes; the step that sends the
-# answers back, the only one with LINEAR_API_KEY, makes them on an issue the
+# answers back, the only one that reaches the issues door, makes them on an issue the
 # card or the question names. When Claude proves a problem the team does not
 # have yet, the same step files it with the label "Found by Claude", and the
 # fix team takes it (docs/agent-team.md, "Issues other agents found").
@@ -73,10 +73,16 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts as checked out, for the steps after Claude
         if: env.HAS_TEAM_TOKEN == 'true'
-        run: mkdir -p "$RUNNER_TEMP/ask" && cp scripts/card-questions.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs scripts/linear-client.mjs scripts/gh.mjs "$RUNNER_TEMP/ask/"
+        run: mkdir -p "$RUNNER_TEMP/ask" && cp scripts/card-questions.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/issues-door.mjs scripts/claude-plan.mjs scripts/claude-usage.mjs "$RUNNER_TEMP/ask/"
+      # When a question waits, the step first asks whether the team's Claude plan is full (scripts/claude-plan.mjs:
+      # one tiny question to Claude Code, no tools). While it is full the run takes no question, so a question's two
+      # tries are not used up on a Claude that cannot start: it waits for the plan
+      # (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md).
       - name: The questions that wait
         id: fetch
         if: env.HAS_TEAM_TOKEN == 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
         run: node "$RUNNER_TEMP/ask/card-questions.mjs" fetch .questions
       # Production reads while Claude runs: the action takes the job's OIDC token out of Claude's shell, so a
       # relay holds it and passes only reads to the read gate, as agent_reader (docs/production-reads.md,
@@ -94,7 +100,7 @@ jobs:
         continue-on-error: true
         env:
           PROD_READ_RELAY: http://127.0.0.1:47615
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
           github_token: ${{ github.token }}
@@ -122,7 +128,7 @@ jobs:
         if: steps.web.outputs.web == '1'
         timeout-minutes: 15
         continue-on-error: true
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
           github_token: ${{ github.token }}
@@ -149,7 +155,7 @@ jobs:
         if: ${{ !cancelled() && steps.words.outputs.mend == '1' }}
         timeout-minutes: 10
         continue-on-error: true
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
           github_token: ${{ github.token }}
@@ -165,13 +171,11 @@ jobs:
           EXECUTION: ${{ steps.claude3.outputs.execution_file }}
           TASK: "Claude mends the answers' words"
         run: node "$RUNNER_TEMP/usage/claude-usage.mjs" note --agent "card answers" --task "$TASK" "$EXECUTION"
-      # The Linear key is only here, after the Claudes: it makes the changes an admin asked for
+      # The issues door is only reached here, after the Claudes: it makes the changes an admin asked for
       # (docs/decisions/2026-11-24-dashboard-claude-changes-linear-from-any-card.md), and files each problem Claude
       # found for the fix team (docs/decisions/2026-12-15-ask-claude-sends-what-it-finds-to-the-fix-team.md).
-      - name: Make the changes in Linear admins asked for, file what Claude found, and send the answers back
+      - name: Make the changes to issues admins asked for, file what Claude found, and send the answers back
         if: ${{ !cancelled() && steps.fetch.outputs.n != '' && steps.fetch.outputs.n != '0' }}
-        env:
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
         run: node "$RUNNER_TEMP/ask/card-questions.mjs" report .questions
       # Resolved lines of the dashboard: Claude decides, from the nature of each problem, whether it came
       # back (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md). Each resolve is
@@ -179,6 +183,11 @@ jobs:
       - name: The resolved lines to check
         id: resolves
         if: ${{ !cancelled() && env.HAS_TEAM_TOKEN == 'true' }}
+        env:
+          # As the questions' step: while the plan is full no resolved line is checked (it asks only when one waits
+          # and the questions' step did not ask already).
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+          CLAUDE_PLAN_FULL: ${{ steps.fetch.outputs.full }}
         run: node "$RUNNER_TEMP/ask/card-questions.mjs" resolves .resolves
       # Production reads while Claude runs: the action takes the job's OIDC token out of Claude's shell, so a
       # relay holds it and passes only reads to the read gate, as agent_reader (docs/production-reads.md,
@@ -193,7 +202,7 @@ jobs:
         continue-on-error: true
         env:
           PROD_READ_RELAY: http://127.0.0.1:47615
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
           github_token: ${{ github.token }}

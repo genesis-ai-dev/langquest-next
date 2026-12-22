@@ -205,6 +205,8 @@ export interface EventStore {
   setMeta(key: string, value: string): Promise<void>;
   /** Removes every meta row whose key starts with this, exactly and in this case. An empty prefix removes nothing, since the device id lives here. */
   clearMeta(prefix: string): Promise<void>;
+  /** Every meta row whose key starts with this, exactly and in this case, by what follows it. An empty prefix answers none. */
+  metaUnder(prefix: string): Promise<Map<string, string>>;
   // All required below, so a store missing one cannot silently break a trap in docs/nearby-sync-plan.md 5.4.
   /** Pending and nearby together: what the checkpoint's fast path must not save as confirmed. */
   unconfirmedCount(orgId: string, streamId: string): Promise<number>;

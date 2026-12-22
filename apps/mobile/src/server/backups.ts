@@ -5,7 +5,7 @@ import { answerWithin, limitedFetch, transferLimitMs } from './sessionSafeFetch'
 import { hasSavedSignIn, supabase } from './supabase';
 
 /**
- * Uploading a backup through the web app (docs/backups.md, "Through the web app"): the Worker's
+ * Uploading a backup to the server, from the web app or from a phone (docs/backups.md): the Worker's
  * `/api/backups` routes (apps/web/worker/backups.ts). The file goes in parts straight to storage,
  * so a connection that drops loses one part at most; the server's job opens it, delivers what
  * the uploader may deliver, and deletes it.
@@ -67,21 +67,22 @@ async function call(path: string, init: RequestInit, limitMs?: number): Promise<
 
 /**
  * Starts an upload, or finds the one already begun for this file: the Worker checks the header
- * and that the uploader may upload for its organizations before taking any bytes.
+ * and that the uploader may upload for its organizations before taking any bytes. `head`: the
+ * file's first BACKUP_HEAD_BYTES, or all of a shorter one.
  */
-export async function beginBackupUpload(file: Blob): Promise<{ upload: BackupUpload; partBytes: number }> {
+export async function beginBackupUpload(size: number, head: BodyInit): Promise<{ upload: BackupUpload; partBytes: number }> {
   return await call('/api/backups', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/octet-stream', 'x-backup-size': String(file.size) },
-    body: file.slice(0, Math.min(file.size, BACKUP_HEAD_BYTES))
+    headers: { 'Content-Type': 'application/octet-stream', 'x-backup-size': String(size) },
+    body: head
   }) as { upload: BackupUpload; partBytes: number };
 }
 
-/** Sends one part of the file; given time for its size on a slow link. */
-export async function putBackupPart(id: string, n: number, body: Blob): Promise<number[]> {
+/** Sends one part of the file, `size` bytes of it; given time for its size on a slow link. */
+export async function putBackupPart(id: string, n: number, body: BodyInit, size: number): Promise<number[]> {
   const answer = await call(`/api/backups/${encodeURIComponent(id)}/parts/${n}`, {
     method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body
-  }, transferLimitMs(body.size)) as { partsDone: number[] };
+  }, transferLimitMs(size)) as { partsDone: number[] };
   return answer.partsDone;
 }
 

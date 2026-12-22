@@ -10,22 +10,32 @@
 // After the issue manager writes its card, a second Claude reads only the face of the card: the first sentence of
 // `problem`, `known` and `solution`, which is all of Claude's words the dashboard shows until a person taps Details. That
 // reader knows nothing of the issue, the code or the logs. It lists each group of words that a person could read in
-// two ways, or that leaves the person asking where, which, who or what. The manager's own session (which knows the
-// facts) then writes those sentences again, and the reader reads the new face. scripts/agent-sandbox.mjs `card-reader`
-// runs the sessions; this file holds the words and the pure parts, which scripts/cardReader.test.ts tests.
+// two ways, or that leaves the person asking where, which, who or what. A short writer session then writes those
+// sentences again from the whole card (the facts the manager wrote under Details), and the reader reads the new face.
+// scripts/agent-sandbox.mjs `card-reader` runs the sessions; this file holds the words and the pure parts, which
+// scripts/cardReader.test.ts tests.
+//
+// Caleb Koster, 2026-12-21 (yes to "Rewrite in a short new session"): the manager's own session, resumed to write
+// the words again, read its whole long session each time: 10 to 27 million tokens a try, 498 million in four days,
+// 45% of the Claude plan. The writer has no tool and sees only the card, so a try costs a few thousand tokens.
 
 /**
  * The face's lines that come from Claude's card, in the order the dashboard shows them (apps/admin/src/pageFace.ts).
- * The title is not among them: a nightly test's issue keeps the test's name as its title, whatever the card says
- * (scripts/user-issues-fix.mjs), and card-words.mjs checks a title on its own.
+ * The title is among them since 2026-12-21 (Caleb Koster, on LAN-295's title "Three tutorial films stopped updating, so
+ * the nightly filming fails each night": "Is it saying that this is the reason why all of the nightly films are
+ * failing each night, or one in particular?"). A nightly test's issue keeps the test's name as its title, whatever
+ * the card says (scripts/user-issues-fix.mjs), so the reader skips a title that starts with "Nightly" (nightlyTitle).
  */
 export const READ_LINES = [
+  ['title', 'Title', 'title'],
   ['see', 'What you see', 'problem'],
   ['why', 'Why', 'known'],
   ['fix', 'Fix', 'solution']
 ];
-/** Questions a reader may ask in one read, mends of the manager in one run, and the minutes of each session. */
-export const READER_LIMITS = { asked: 6, rounds: 2, readMinutes: 5, mendMinutes: 10, words: 30, question: 30 };
+/** Questions a reader may ask in one read, the writer's tries in one run, and the minutes of each session. */
+export const READER_LIMITS = { asked: 6, rounds: 2, readMinutes: 5, mendMinutes: 5, words: 30, question: 30, first: 20, said: 90, title: 12 };
+/** The card's fields the writer reads as its facts: the face and what the dashboard keeps under Details. */
+export const FACT_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'solution', 'proven', 'notProven', 'causeProof'];
 
 /**
  * The sentences of a text, as the dashboard's face splits them (apps/admin/src/pageFace.ts sentencesOf): a sentence
@@ -41,13 +51,17 @@ export const firstSaid = (text) => sentencesOf(text)[0] || '';
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
+/** Whether a card's title is a nightly test's name, which the issue keeps whatever the card says. */
+export const nightlyTitle = (title) => /^nightly\b/i.test(String(title ?? '').trim());
+
 /** The card of a fix.json, or null when it has none. */
 export const cardOf = (fix) => (isObj(fix) && isObj(fix.card) ? fix.card : null);
 
 /** The face of a card, as [{ key, label, text }] with only the lines that have words. */
 export function faceOf(card) {
   if (!isObj(card)) return [];
-  return READ_LINES.map(([key, label, field]) => ({ key, label, field, text: firstSaid(card[field]) })).filter((l) => l.text);
+  return READ_LINES.map(([key, label, field]) => ({ key, label, field, text: key === 'title' ? String(card.title ?? '').replace(/\s+/g, ' ').trim() : firstSaid(card[field]) }))
+    .filter((l) => l.text && !(l.key === 'title' && nightlyTitle(l.text)));
 }
 
 /** The reader's instructions. The reader has no tool and no file: it sees only the face. */
@@ -65,12 +79,18 @@ export const READER_SYSTEM = [
   '- Who: a real person, or a nightly test? An admin of which team? Which app: the phone app or the web app?',
   '- A result that is not said: "the recording can go missing" (from where, and what does the person see?), "does not work" (what happens?).',
   '- The fix: what changes for which person, and where.',
+  '- The link: the why line says what changed, but not how that change made the problem. Ask: how does the change cause what the person sees?',
+  '- How much: "the upload fails", "the sync breaks". All of it, or a part? Which ones, of how many?',
+  '- A name that the card did not teach: "the watch", "the projection pass". Ask: what is it, and what does it do?',
+  '- Lines that do not join: the fix helps a person whom the see line does not name, or ends a problem that the see line does not say.',
   '',
-  'Do not ask for file names, code, proof, numbers or history: the card keeps those under Details. Do not ask about style or length. Ask only what a reader needs to know to see the problem in their mind, without guessing.',
+  'First, say the card back in your own words, as you would tell a friend, in at most 3 sentences: what changed, what that change did, who sees what now and how much, and what the fix changes for that person. A part that you cannot say from the card is a question.',
+  '',
+  'Do not ask for file names, code, proof or history: the card keeps those under Details. Do not ask about style or length. Ask only what a reader needs to know to see the problem in their mind, without guessing.',
   `Ask at most ${READER_LIMITS.asked} questions, the most important first. When a line is clear, ask nothing about it.`,
   '',
-  'Answer with JSON only, with no other words: {"asked":[{"line":"see|why|fix","words":"the exact words of the card","question":"the question a reader asks, at most 30 words"}]}',
-  'When the card is clear, answer {"asked":[]}.'
+  'Answer with JSON only, with no other words: {"said":"the card in your own words, at most 3 sentences","asked":[{"line":"title|see|why|fix","words":"the exact words of the card","question":"the question a reader asks, at most 30 words"}]}',
+  'When the card is clear, answer with your words in "said" and "asked":[].'
 ].join('\n');
 
 /** The prompt of one read: the face of the card, line by line. */
@@ -115,20 +135,106 @@ export function askedOf(answer, face) {
 }
 
 /**
- * What the manager's own session is told, resumed, when the reader asked questions. The manager knows the facts, so
- * it writes the words again; it changes nothing but the card's words.
+ * The reader's card in its own words (teach-back: a person who has seen none of the work says the idea back, and the
+ * writer compares that with the facts; Caleb Koster, 2026-12-21, on LAN-295, docs/card-words.md "A new reader follows
+ * the chain"). At most READER_LIMITS.said words; '' when the answer has none or is not the JSON asked for.
  */
-export function mendPrompt(asked, { file = '.user-issues/fix.json', tool = 'node /srv/agent/tools/card-words.mjs' } = {}) {
-  const lines = asked.map((a, i) => `${i + 1}. In \`card.${a.field}\`${a.words ? `, the words "${a.words}"` : ''}: ${a.question}`);
+export function saidBackOf(answer) {
+  const t = String(answer ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const start = t.indexOf('{'), end = t.lastIndexOf('}');
+  if (start < 0 || end < start) return '';
+  let j;
+  try { j = JSON.parse(t.slice(start, end + 1)); } catch { return ''; }
+  const said = isObj(j) && typeof j.said === 'string' ? j.said.replace(/\s+/g, ' ').trim() : '';
+  return said && words(said) <= READER_LIMITS.said ? said : '';
+}
+
+/** The writer's instructions. The writer has no tool and no file: it sees only the card and the reader's questions. */
+export const WRITER_SYSTEM = [
+  'You write again the first sentences of one card of the ops dashboard of LangQuest, an app for Bible translation teams, on phones and on the web.',
+  'The dashboard shows only the first sentence of three lines until a person taps Details: see (what a person sees), why (the cause) and fix (what the fix changes). A second reader read those sentences fresh and asked questions about them.',
+  'You get the whole card: its lines in full and its Details. They hold the facts that the writer of the card found. Use only those facts. Never guess, and never add a fact the card does not hold.',
+  '',
+  'For each line that a question is about, write its first sentence again so that it answers the question: name the screen, the page or the control as the app shows it, say which list or thing, say who (a person of a team, or a nightly test of the app) and in which app (the phone app or the web app), and say what the person sees.',
+  'The reader also said the card back in its own words. Compare those words with the facts of the card. Where they differ (who, how much, which ones, what caused what), write that line again so that no reader can take it that way. When the reader\'s words match the facts and the reader asked nothing, change nothing.',
+  'The three lines are one chain: see says who sees what, and how much; why says what changed and what that change did, joined by "so" or "because"; fix says what changes for the same person that see names. Teach a name before you use it. Use literal words, no figures of speech. Say a result in the past tense.',
+  `Each sentence has 4 to ${READER_LIMITS.first} words, one sentence, in plain words: no code, no file names. A title has 4 to ${READER_LIMITS.title} words and no full stop. When the card does not hold the fact a question asks for, leave that line out.`,
+  '',
+  'Answer with JSON only, with no other words: {"lines":[{"line":"title|see|why|fix","said":"the new first sentence, or the new title"}]}',
+  'When you can answer no question from the card, answer {"lines":[]}.'
+].join('\n');
+
+/** The prompt of one try: the whole card as facts, the face as it is, the reader's own words and its questions. */
+export function writerPrompt(card, face, asked, said = '') {
+  const facts = FACT_FIELDS.map((f) => [f, String(card?.[f] ?? '').replace(/\s+/g, ' ').trim()]).filter(([, t]) => t);
   return [
-    'A second Claude read the face of your card as a person who opens the ops dashboard fresh: only the first sentence of `problem`, `known` and `solution`. It knows nothing of the issue. It asked these questions:',
-    '',
-    ...lines,
-    '',
-    `Write those words again in ${file}, so that the face answers each question and a reader cannot understand it in another way. Name the screen, the page or the control as the app shows it (its title on the screen), say which list or thing, say who did it (a person of a team, or a nightly test of the app) and in which app (the phone app or the web app), and say what the person sees. Use only facts you found. When a question asks for a fact you do not know, read the code to find it; never guess.`,
-    'Keep each first sentence at most 20 words, and keep its whole point in it: the dashboard shows only the first sentence until a person taps Details. Change nothing else in the file: not the verdict, not the change, not the proof.',
-    `Then run \`${tool} ${file}\` and mend each line it prints, until it prints none.`
+    'The whole card:', '', ...facts.map(([f, t]) => `${f}: ${t}`), '',
+    'The face as the dashboard shows it:', '', ...face.map((l) => `${l.key} (${l.label}): ${l.text}`), '',
+    ...(said ? ['The reader said the card back as:', '', said, ''] : []),
+    'The reader asked:', '', ...(asked.length ? asked.map((a, i) => `${i + 1}. ${a.line}${a.words ? `, the words "${a.words}"` : ''}: ${a.question}`) : ['Nothing.'])
   ].join('\n');
+}
+
+/** The writer's session arguments: no tool at all, no file, one answer. */
+export function writerArgs(card, face, asked, said = '') {
+  return ['-p', writerPrompt(card, face, asked, said), '--output-format', 'stream-json', '--verbose', '--model', 'opus', '--fallback-model', 'sonnet',
+    '--effort', 'medium', '--tools', '', '--permission-mode', 'dontAsk', '--setting-sources', '', '--strict-mcp-config',
+    '--no-session-persistence', '--append-system-prompt', WRITER_SYSTEM];
+}
+
+/**
+ * The new first sentences of a writer's answer, checked: only lines of the face, one sentence each, 4 to
+ * READER_LIMITS.first words. {} when there are none; null when the answer is not the JSON asked for.
+ */
+export function writtenOf(answer, face) {
+  const t = String(answer ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const start = t.indexOf('{'), end = t.lastIndexOf('}');
+  if (start < 0 || end < start) return null;
+  let j;
+  try { j = JSON.parse(t.slice(start, end + 1)); } catch { return null; }
+  if (!isObj(j) || !Array.isArray(j.lines)) return null;
+  const byKey = new Map(face.map((l) => [l.key, l]));
+  const out = {};
+  for (const l of j.lines) {
+    if (!isObj(l)) continue;
+    const line = byKey.get(String(l.line ?? ''));
+    const said = String(l.said ?? '').replace(/\s+/g, ' ').trim();
+    if (line?.key === 'title') {
+      // A title: one line of 4 to READER_LIMITS.title words, with no full stop at its end.
+      const title = said.replace(/[.!]+$/, '').trim();
+      const n = words(title);
+      if (title && sentencesOf(title).length === 1 && n >= 4 && n <= READER_LIMITS.title) out.title = title;
+      continue;
+    }
+    if (!line || !said || sentencesOf(said).length !== 1 || !/[.!?]["'”’)]?$/.test(said)) continue;
+    const n = words(said);
+    if (n < 4 || n > READER_LIMITS.first) continue;
+    out[line.field] = said;
+  }
+  return out;
+}
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** A text with its first sentence (as the face shows it) put in place of the old one; the rest stays as it was. */
+export function withFirstSaid(text, said) {
+  const t = String(text ?? '');
+  const first = firstSaid(t);
+  if (!first) return said;
+  const m = new RegExp(first.split(' ').map(escapeRe).join('\\s+')).exec(t);
+  return m ? `${t.slice(0, m.index)}${said}${t.slice(m.index + m[0].length)}` : t;
+}
+
+/** The fix.json with each written first sentence in its card; nothing else changes. */
+export function mendedFix(fix, written) {
+  const card = cardOf(fix);
+  if (!card || !written) return fix;
+  const next = { ...card };
+  for (const [field, said] of Object.entries(written)) {
+    if (field === 'title') { if (!nightlyTitle(card.title)) next.title = said; continue; }
+    if (READ_LINES.some(([, , f]) => f === field)) next[field] = withFirstSaid(card[field], said);
+  }
+  return { ...fix, card: next };
 }
 
 /** One line for the public log: counts only, never the words of the card or of the questions. */

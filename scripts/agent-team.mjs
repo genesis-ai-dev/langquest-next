@@ -640,6 +640,10 @@ async function follow() {
   const got = await github('GET', '/pulls?state=open&per_page=100');
   if (got.status !== 200) throw new Error(`GitHub answered ${got.status} to the list of open pull requests`);
   const team = modeHere() !== 'off' && process.env.HAS_TEAM_TOKEN === 'true';
+  // While the team's Claude plan is full (the workflow's gate, scripts/claude-plan.mjs) no pull request goes back to
+  // the fix team and none counts a try: it waits for the plan, and does not become a draft
+  // (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md).
+  const planFull = process.env.CLAUDE_PLAN_FULL === 'true';
   const app = process.env.PR_TOKEN;
   const repairDir = process.env.REPAIR_DIR || '.user-issues/repairs';
   const fixes = [];
@@ -668,6 +672,10 @@ async function follow() {
     const tries = triesOf(p.body);
     const step = nextStep({ runs: gateRuns, mergeable: p.mergeable_state ?? null, autoMerge: Boolean(p.auto_merge), tries, createdAt: p.created_at, team });
     if (!step) continue;
+    if (step.act === 'fix' && planFull) {
+      console.log(`PR ${p.number} (${issue}): the agent team's Claude plan is full; it waits for the plan`);
+      continue;
+    }
     if (step.act === 'fix' && repairs.length >= REPAIR_MAX) {
       console.log(`PR ${p.number} (${issue}): the fix team has no room this run; next run`);
       continue;

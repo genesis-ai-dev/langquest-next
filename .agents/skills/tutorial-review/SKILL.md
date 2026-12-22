@@ -205,7 +205,7 @@ What the technical part says, by kind:
 - `code`: the app itself, not the video: something a commenter could not do,
   a screen that confused them, a fault they hit. What happens now, what
   should, and where in the code if you found it. No patch. An accepted one
-  becomes a Linear issue.
+  becomes an issue.
 - `new`: a video not made yet (`tutorial` null): its title, who it is for,
   and its steps in a few lines. Look in `videos` first: an existing video
   that covers it makes this a reply instead.
@@ -301,7 +301,7 @@ Name only the ones you checked against main tonight.
 Before suggesting, look at `suggestions`. One waiting that covers it: put the
 inputs in `attach` instead.
 
-One problem is one card on the dashboard and one Linear issue (decisions.md
+One problem is one card on the dashboard and one issue (decisions.md
 186, amended 2026-12-16). So when the problem you found is one a suggestion
 in `suggestions` already names, waiting or failed (the same fault in another
 language's film, or the same fault on another night), still write your

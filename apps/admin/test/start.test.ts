@@ -4,7 +4,9 @@ import { forgetSignIns } from '../src/auth';
 import { handle, smallReads } from '../src/index';
 import { page } from '../src/page';
 import { GROUPS } from '../src/pageOps';
-import { START_LOGIC } from '../src/pageStart';
+import { REPORT_MARKS_SCRIPT } from '../src/pageReports';
+import { START_LOGIC, START_SCRIPT } from '../src/pageStart';
+import { SUMMARY_SCRIPT } from '../src/pageSummary';
 import { detailAsk, GLANCE, METRICS, PART_IDS } from '../src/sources/history';
 
 /** The start page's pure helpers, as the page runs them (pageStart.ts START_LOGIC). */
@@ -49,9 +51,9 @@ describe('the Overview, what needs you first', () => {
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
     // The parts lead (their lines, pictures and numbers), and the charts over the range come after them.
     expect(html).toContain(`'<div class="body" id="body-' + s.id + '"></div><div class="hist" id="hist-' + s.id + '" hidden></div></section>'`);
-    // The menu has a line for each section and one for all of them (pageShell.ts).
+    // The menu has a line for each section (pageShell.ts); the page of all of them keeps its address, with no line.
     expect(html).toContain("navLine('#g/' + id, id, titleOf(id)");
-    expect(html).toContain("navLine('#all', 'all', 'All sections'");
+    expect(html).toContain("if (h === 'all') return { name: 'all' };");
   });
 
   it('shows the most urgent first, an unreadable part as one to watch, and a section with no alert as OK', () => {
@@ -324,5 +326,32 @@ describe('GET /ops/api/start: the small reads in one call', () => {
     expect(Object.keys(d).sort()).toEqual(['glance', 'mine', 'questions', 'resolves']);
     expect(d.resolves).toBeNull();
     expect(asked.find(([text]) => text.includes('ops_mine'))?.[1]).toEqual(['person-1']);
+  });
+});
+
+describe('a long page shows one list at a time (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md)', () => {
+  it('puts the parts of User reports and Tutorial videos behind tabs on their own page, and every part on All sections', async () => {
+    expect(GROUPS.filter((g) => 'tabs' in g && g.tabs).map((g) => g.id)).toEqual(['userreports', 'tutorials']);
+    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
+    expect(html).toContain("const tabbed = (g) => Boolean(g.tabs) && view().name === 'group';");
+    expect(html).toContain("tabbed(g) ? partTabs(g) + partHtml(g, partShown(g), true) : g.parts.filter((p) => p !== 'container').map((p) => partHtml(g, p)).join('')");
+    // A link to a card opens the first part, where the page's list is.
+    expect(START_SCRIPT).toContain("if (v.name === 'group' && v.card) delete partTab[v.id];");
+  });
+
+  it('shows the first 20 rows of a long table and a button for the rest, and a short table whole', async () => {
+    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
+    expect(html).toContain('const TABLE_ROWS = 20;');
+    expect(html).toContain('const all = rows.length <= TABLE_ROWS + 5 || tablesOpen.has(sig);');
+    expect(html).toContain('data-more-rows');
+  });
+
+  it('starts every email to the contact address closed to its subject', () => {
+    expect(REPORT_MARKS_SCRIPT).toContain('<details class="cmail');
+    expect(REPORT_MARKS_SCRIPT).not.toContain("? ' open'");
+  });
+
+  it('never lets one page\'s list break the menu: a count the page cannot work out counts as not read', () => {
+    expect(SUMMARY_SCRIPT).toContain("const own = (f) => { try { const n = f ? f() : null; return typeof n === 'number' && n >= 0 ? n : null; } catch { return null; } };");
   });
 });

@@ -21,7 +21,7 @@ function wireFixPictures() {
   }
 }
 /** Every picture a card shows by itself: a display fix's screens, and what a person sent (pageIssues.ts fixPictures). */
-function wirePictures() { wireScreenshots(); wireFixPictures(); wireFeedPictures(); }
+function wirePictures() { wireScreenshots(); wireFixPictures(); wireFeedPictures(); wireIssueFiles(); }
 /** A screenshot or picture a person sent, in a card's picture box: fetched once as the signed-in admin and kept while the page is open. */
 const feedPics = {};
 function wireFeedPictures() {

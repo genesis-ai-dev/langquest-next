@@ -440,7 +440,19 @@ describe('the nearby module on an iPhone', () => {
     expect(infoPlist.infoPlist?.['NSBonjourServices']).toEqual(['_nlink._tcp']);
     const awdl = swiftOf('Awdl.swift');
     expect(awdl).toMatch(/NWListener\.Service\(name: name, type: serviceType\)/);
-    expect(awdl).toMatch(/NWEndpoint\.service\(name: name, type: serviceType, domain: "local\.", interface: nil\)/);
+    // The joiner browses for that type, over direct Wi-Fi too, takes only the host's one-time name, and connects to what it
+    // found with a connection that is kept while it waits, never begun again for waiting (2026-12-21, plan 15.29).
+    expect(awdl).toMatch(/params\.includePeerToPeer = true\s+let browser = NWBrowser\(for: \.bonjour\(type: serviceType, domain: nil\), using: params\)/);
+    expect(awdl).toMatch(/there == name \{ found\.complete\(r\.endpoint\) \}/);
+    expect(awdl).toMatch(/NetLinks\.connectHeld\(endpoint, params,/);
+    // The browse that found it stays on until the link closes: with none running, an iPhone on no network never connects,
+    // and a link that is quiet for some seconds goes dead.
+    expect(awdl).toMatch(/let \(endpoint, browser\) = try find\(name, deadline, stopped: stopped\) else \{ break \}/);
+    expect(awdl).toMatch(/return NetTransport\(connection, onClose: \{ browser\.cancel\(\) \}\)/);
+    expect(swiftOf('NetLinks.swift')).toMatch(/if already \{ return \}\s+connection\.cancel\(\)\s+onClose\(\)/);
+    expect(awdl).toMatch(/if found\.isDone, let endpoint = try found\.get\(\) \{ return \(endpoint, browser\) \}/);
+    expect(awdl).not.toMatch(/connectBy|connectOnce/);
+    expect(swiftOf('NetLinks.swift')).toMatch(/connection\.restart\(\)/);
     expect(awdl.match(/NetLinks\.tcp\(peerToPeer: true, deadAfterMs: deadAfterMs\)/g)).toHaveLength(2);
     // The Local Network check looks the same way, under a name made as a host's is: nothing in it marks the app (the audit of 2026-12-11).
     const check = swiftOf('LocalNetwork.swift');

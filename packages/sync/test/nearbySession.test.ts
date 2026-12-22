@@ -6,6 +6,7 @@ import {
 import * as v from '../../core/test/nearbyVectors';
 import { nearbyDayOf } from '../src/nearbyKeep';
 import { arrangePlan, mayHandOn } from '../src/nearbyArrange';
+import type { NearbySessionOptions } from '../src/nearbySessionOptions';
 import { NEARBY_OPEN_FILE_BYTES, PACKED_ABILITY, type NearbySessionReport } from '../src/nearbySessionTypes';
 import { NEARBY_UNITS_HELD_MESSAGE } from '../src/nearbyWire';
 import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, sessionKeysOfI, sessionKeysOfR } from '../src/nearbyOpening';
@@ -935,6 +936,31 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       expect(ra2.files.waiting?.tap).toBeNull();
     });
 
+    // 2026-12-21: an iPhone cannot say its Wi-Fi is off, so the recordings of two iPhones waited and nothing said why.
+    it('with no tap to help and an iPhone among the two, the report says Wi-Fi may be off; never where a tap helps, nor between two Androids', async () => {
+      const iphone = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
+      const quiet = { directByName: false, band5: true, hotspot: false, joinHotspot: false, joinsInRun: true };
+      const android = { directByName: true, band5: true, hotspot: true, joinHotspot: true, run: true };
+      const off = { neverUp: ['awdl', 'wifi-direct', 'hotspot'] as ('awdl' | 'wifi-direct' | 'hotspot')[] };
+      type Said = NonNullable<NearbySessionOptions['arrange']>['radios'];
+      const waitingOf = async (x: Said, y: Said) => {
+        const [a, b] = await two();
+        await record(a, shelf, 'ra');
+        const air = memoryNearbyAir({ time, files: shelf });
+        const [ra, rb] = await run(a, b, pairOf({ kind: 'bluetooth' }), { arrange: { radio: air.radio('a', {}, off), radios: x } }, { arrange: { radio: air.radio('b', {}, off), radios: y } });
+        return [ra.files.waiting, rb.files.waiting];
+      };
+      // Wi-Fi off on either of two iPhones, or Local Network not yet answered, so neither says Apple's direct Wi-Fi.
+      for (const radios of [iphone, quiet]) {
+        expect(await waitingOf(radios, radios)).toEqual([{ mine: 1, theirs: 0, tap: null, wifi: true }, { mine: 0, theirs: 1, tap: null, wifi: true }]);
+      }
+      // An iPhone whose person tapped, and still no link to the Android.
+      expect((await waitingOf({ ...iphone, run: true }, android))[0]).toMatchObject({ tap: null, wifi: true });
+      expect((await waitingOf(quiet, android))[0]).toEqual({ mine: 1, theirs: 0, tap: 'here' });
+      // An Android reads whether its Wi-Fi is on, and says so before it shares.
+      expect((await waitingOf(android, android))[0]).toEqual({ mine: 1, theirs: 0, tap: null });
+    });
+
     it('arranges Wi-Fi Direct, moves files over it, and closes the pipe', async () => {
       const [a, b] = await two();
       await record(a, shelf, 'ra');
@@ -1109,6 +1135,27 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       // Two Androids and an iPhone that names nothing new are as before.
       expect(arrangePlan(android, android, undefined, { joinDirect: true })).toEqual(arrangePlan(android, android));
       expect(arrangePlan({ ...iphone, awdl: false }, iphone, undefined, { joinDirect: true })).toEqual([pipe]);
+    });
+
+    // 2026-12-21, two iPhones on a table: Apple's direct Wi-Fi never came up, and every session then went quiet on
+    // Bluetooth until the phone that had hosted stalled at two minutes, its teammate's next message lost to a read the
+    // attempt had left open.
+    it('two iPhones whose direct Wi-Fi never comes up go on over Bluetooth at once, and no message is lost', async () => {
+      const [a, b] = await two();
+      await record(a, shelf, 'ra');
+      const off = { neverUp: ['awdl'] as ('awdl')[] };
+      const air = memoryNearbyAir({ time, files: shelf });
+      const radios = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
+      const began = time.now();
+      let ended = 0;
+      const [ra, rb] = await run(a, b, pairOf({ kind: 'bluetooth' }), { arrange: { radio: air.radio('a', {}, off), radios } }, {
+        arrange: { radio: air.radio('b', {}, off), radios }, onProgress: () => { ended = time.now(); }
+      });
+      expect([ra.ended, rb.ended]).toEqual([{ how: 'done' }, { how: 'done' }]);
+      expect([ra.linkKind, ra.fallbacks, rb.fallbacks]).toEqual(['bluetooth', 1, 1]);
+      expect(ra.files.waiting).toMatchObject({ mine: 1, theirs: 0 });
+      // The attempt's 30 seconds and nothing after them: the stall clock's minute never runs.
+      expect(ended - began).toBeLessThan(35_000);
     });
 
     it('two iPhones arrange awdl and move files over it (phase 5)', async () => {

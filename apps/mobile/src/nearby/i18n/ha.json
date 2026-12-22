@@ -55,7 +55,6 @@
     "startingSlow": "Farawa yana ɗaukar lokaci fiye da yadda aka saba. Raba da na kusa yana ci gaba da ƙoƙari.",
     "startingRetry": "Raba da na kusa ya tsaya na ɗan lokaci. Zai sake gwadawa cikin minti ɗaya.",
     "looking": "Yana raba da kansa idan abokin aiki ya zo kusa. Ka ce su ma su kunna Raba da na kusa.",
-    "upToDate": "Komai sabo ne",
     "upToDateLine": "Wannan waya ta yi daidai da duk wanda ke kusa.",
     "sharingWith": "Ana rabawa da {{name}}",
     "aTeammate": "Wani abokin aiki",
@@ -64,6 +63,8 @@
       "maybe": "Wataƙila wani abokin aiki yana kusa",
       "exchanging": "Ana rabawa yanzu",
       "done": "Komai sabo ne",
+      "waiting": "Naɗe-naɗe suna jira",
+      "retrying": "Naɗe-naɗen suna buƙatar haɗi mai sauri. Ka tabbata Wi-Fi a kunne yake a wayoyin biyu. Zai sake gwadawa.",
       "shared": "An raba canje-canje da naɗe-naɗe. Sauran zai kammala a gaba.",
       "missed": "Bai gama ba. Zai sake gwadawa."
     },
@@ -71,7 +72,6 @@
     "connectHelp": "Yana haɗawa da wannan waya. Yi amfani da shi idan abokin aiki yana kusa amma wayoyin ba su sami juna ba.",
     "connectHelpAll": "Yana haɗawa da duk wayoyin abokan aiki na kusa da ba su sami wannan ba. Taɓawa ɗaya ta isa ga duka har sai allon ya kashe.",
     "came": {
-      "title": "Abin da aka raba",
       "changesIn": "Canje-canjen da aka karɓa: {{n}}",
       "changesOut": "Canje-canjen da aka aika: {{n}}",
       "filesIn": "Naɗe-naɗen da aka karɓa: {{n}}",
@@ -87,8 +87,7 @@
       "stalled": "Haɗin ya daina tafiya.",
       "noAnswer": "Ɗayan wayar ba ta amsa ba.",
       "heard": "Ɗayan wayar ta tsayar da shi da wuri.",
-      "said": "Wannan waya ta tsayar da shi da wuri.",
-      "failed": "Wani abu ya lalace. Zai sake gwadawa."
+      "said": "Wannan waya ta tsayar da shi da wuri."
     },
     "clockOff": "Agogon wani abokin aiki da na wannan waya sun bambanta da fiye da minti biyar. Duba kwanan wata da lokaci a wayoyin biyu.",
     "newerApp": "Sigogin manhajar wannan waya da ta wani abokin aiki sun yi nisa da juna sosai, don haka ba za su iya rabawa ba. Sabunta tsohuwar daga shago, ko daga fayil ɗin girkawa na ɗayar wayar.",
@@ -123,6 +122,7 @@
       "recordings": "Naɗe-naɗen da za a raba da {{name}}: {{n}}",
       "recordingsHere": "Suna buƙatar haɗi mai sauri. Ka taɓa Raba naɗe-naɗe yayin da {{name}} ke kusa da kai.",
       "recordingsThere": "Suna buƙatar haɗi mai sauri. Ka ce wa {{name}} ya taɓa Raba naɗe-naɗe a wayarsa.",
+      "recordingsWifi": "Suna buƙatar haɗi mai sauri. Ka tabbata Wi-Fi a kunne yake a wayoyin biyu, ko da babu hanyar sadarwar da za a haɗa da ita, sannan ka taɓa Raba naɗe-naɗe a kan duka biyun.",
       "recordingsSettings": "Suna buƙatar haɗi mai sauri, wanda ke buƙatar Local Network. Ka ba LangQuest izini a saitunan iPhone.",
       "shareRecordings": "Raba naɗe-naɗe",
       "shareRecordingsHelp": "Yana rabawa da cikakken gudu da wannan abokin aiki har komai ya zama sabo: allon yana kasancewa a kunne kuma naɗe-naɗe suna wucewa ta ɓangarorin biyu. Yana tsayawa da kansa.",

@@ -85,12 +85,17 @@ describe('job runner', () => {
     expect(jobEnv('tutorial-intake', { ...v2, API_URL: undefined })).toEqual({ refuse: expect.stringContaining('API_URL') });
   });
 
-  it('hands the comments job the YouTube client and Linear\'s key when it is set, and stays off without the client', () => {
+  it('hands the comments job the YouTube client, and stays off without it', () => {
     const youtube = { YOUTUBE_CLIENT_ID: 'client.apps.googleusercontent.com', YOUTUBE_CLIENT_SECRET: 'shh' };
     const base = { ...db, LANGQUEST_JOB: 'tutorial-comments', NODE_OPTIONS: '--max-old-space-size=3072', ...youtube };
     expect(jobEnv('tutorial-comments', v2)).toEqual({ env: base });
-    expect(jobEnv('tutorial-comments', { ...v2, LINEAR_API_KEY: 'lin' })).toEqual({ env: { ...base, LINEAR_API_KEY: 'lin' } });
     expect(jobEnv('tutorial-comments', { ...v2, YOUTUBE_CLIENT_SECRET: undefined })).toEqual({ skip: 'disabled' });
+  });
+
+  it('runs no copy of the Linear issues: the issues live in the database since the switch (docs/issues-plan.md)', () => {
+    // Why: a copy after the switch would put Linear's old states over the changes made on the Issues page.
+    expect(Object.keys(JOBS)).not.toContain('issues-copy');
+    expect(jobsDue(Date.UTC(2026, 11, 21, 23, 25))).toEqual([{ key: 'projection' }]);
   });
 
   it('keeps each run inside its time limit, and every limit inside the platform\'s six hours', () => {

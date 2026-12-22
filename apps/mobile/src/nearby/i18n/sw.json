@@ -55,7 +55,6 @@
     "startingSlow": "Kuanza kunachukua muda mrefu kuliko kawaida. Shiriki karibu inaendelea kujaribu.",
     "startingRetry": "Shiriki karibu imesimama kwa muda mfupi. Itajaribu tena ndani ya dakika moja.",
     "looking": "Inashiriki yenyewe mwenzako wa timu akija karibu. Waombe nao wawashe Shiriki karibu.",
-    "upToDate": "Imesasishwa",
     "upToDateLine": "Simu hii imesasishwa na kila mtu aliye karibu.",
     "sharingWith": "Inashiriki na {{name}}",
     "aTeammate": "Mwenzako wa timu",
@@ -64,6 +63,8 @@
       "maybe": "Huenda mwenzako yuko karibu",
       "exchanging": "Inashiriki sasa",
       "done": "Imesasishwa",
+      "waiting": "Rekodi zinasubiri",
+      "retrying": "Rekodi zinahitaji muunganisho wa kasi zaidi. Hakikisha Wi-Fi imewashwa kwenye simu zote mbili. Itajaribu tena.",
       "shared": "Mabadiliko na rekodi zimeshirikiwa. Zilizobaki zitakamilika wakati ujao.",
       "missed": "Haikumaliza. Itajaribu tena."
     },
@@ -71,7 +72,6 @@
     "connectHelp": "Huunganisha na simu hii. Itumie wakati mwenzako yuko karibu lakini simu hazijapatana.",
     "connectHelpAll": "Huunganisha na simu zote za wenzako zilizo karibu ambazo hazijaipata hii. Mguso mmoja unatosha kwa wote hadi skrini izimike.",
     "came": {
-      "title": "Kilichoshirikiwa",
       "changesIn": "Mabadiliko yaliyopokelewa: {{n}}",
       "changesOut": "Mabadiliko yaliyotumwa: {{n}}",
       "filesIn": "Rekodi zilizopokelewa: {{n}}",
@@ -87,8 +87,7 @@
       "stalled": "Muunganisho uliacha kusonga.",
       "noAnswer": "Simu nyingine haikujibu.",
       "heard": "Simu nyingine ilimaliza mapema.",
-      "said": "Simu hii ilimaliza mapema.",
-      "failed": "Kuna tatizo. Itajaribu tena."
+      "said": "Simu hii ilimaliza mapema."
     },
     "clockOff": "Saa ya simu ya mwenzako na ya simu hii zinatofautiana kwa zaidi ya dakika tano. Angalia tarehe na saa kwenye simu zote mbili.",
     "newerApp": "Programu ya simu hii na ya mwenzako ni matoleo yanayotofautiana mno kuweza kushiriki. Sasisha ile ya zamani kutoka dukani, au kwa faili ya kusakinisha ya simu nyingine.",
@@ -123,6 +122,7 @@
       "recordings": "Rekodi za kushiriki na {{name}}: {{n}}",
       "recordingsHere": "Zinahitaji muunganisho wa kasi zaidi. Gusa Shiriki rekodi {{name}} akiwa karibu nawe.",
       "recordingsThere": "Zinahitaji muunganisho wa kasi zaidi. Mwombe {{name}} aguse Shiriki rekodi kwenye simu yake.",
+      "recordingsWifi": "Zinahitaji muunganisho wa kasi zaidi. Hakikisha Wi-Fi imewashwa kwenye simu zote mbili, hata kama hakuna mtandao wa kuunganisha, kisha gusa Shiriki rekodi kwenye zote mbili.",
       "recordingsSettings": "Zinahitaji muunganisho wa kasi zaidi, unaohitaji Mtandao wa Karibu (Local Network). Uruhusu kwa LangQuest kwenye mipangilio ya iPhone.",
       "shareRecordings": "Shiriki rekodi",
       "shareRecordingsHelp": "Hushiriki kwa kasi kamili na mwenzako huyu hadi mtakaposasishwa: skrini hubaki ikiwaka na rekodi hupita pande zote mbili. Husimama yenyewe.",

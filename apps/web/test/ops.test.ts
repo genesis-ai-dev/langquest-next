@@ -27,10 +27,11 @@ describe('the ops dashboard on the app host', () => {
     for (const path of OPS_PATHS) expect(config.assets.run_worker_first).toContain(path);
   });
 
-  it('binds the admin Worker in production only', () => {
+  it('binds the admin Worker, and the invite email Worker for the copies of reports, in production only', () => {
     expect(config.services).toEqual([
       { binding: 'OPS', service: 'langquest-next-admin' },
-      { binding: 'OPS_LINES', service: 'langquest-next-admin', entrypoint: 'OpsLines' }
+      { binding: 'OPS_LINES', service: 'langquest-next-admin', entrypoint: 'OpsLines' },
+      { binding: 'MAIL', service: 'langquest-next-invite-email', entrypoint: 'ForwardMail' }
     ]);
     expect(config.env.preview.services).toBeUndefined();
   });

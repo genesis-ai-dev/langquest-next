@@ -1,6 +1,7 @@
-import { keepsBatch, parseBackupEvents, restorePlanOf, utf8Decode, type BackupEvents, type BackupPiece } from '@langquest-next/core/backup';
+import { keepsBatch, restorePlanOf, type BackupEvents, type BackupPiece } from '@langquest-next/core/backup';
 import { parseBatchManifest, type RevocationList, type Sha256, type Verify } from '@langquest-next/core/nearby';
-import type { BackupOpenError, OpenedBackup } from './backupRead';
+import { listRestoredFiles } from './backupContents';
+import { eventsOf, type BackupOpenError, type OpenedBackup } from './backupRead';
 import { checkBatchPage, type NearbyIntake } from './nearbyIntake';
 import type { NearbyMarks } from './nearbyMarks';
 import type { EventStore, LocalEvent } from './types';
@@ -27,12 +28,13 @@ export interface BackupRestoreTarget {
   me: string;
   check?: BackupBatchCheck;
   files: {
-    has(hash: string): Promise<boolean>;
+    /** Whether it is here whole, at the size the backup says. */
+    has(hash: string, size: number): Promise<boolean>;
     /** Takes a recording's bytes a chunk at a time; `commit` names it once its hash checks, `discard` drops it. */
     begin(entry: { hash: string; format: string }): Promise<{ write(bytes: Uint8Array): Promise<void>; commit(): Promise<boolean>; discard(): Promise<void> }>;
   };
   marks?: NearbyMarks;
-  /** Fold a language that is open on screen again, so its restored rows show at once. */
+  /** Called once per language written to, its files listed: one open on screen is read again, so what came back shows and goes at once. */
   refold?(orgId: string, streamId: string): Promise<void>;
   progress?(done: number, total: number): void;
 }
@@ -50,14 +52,17 @@ export interface BackupRestoreReport {
   refused: number;
   files: number;
   filesAlready: number;
-  /** Pieces that failed their seal or their hash, by kind: each is refused alone. */
-  damaged: { events: number; files: number };
+  /**
+   * Pieces that failed their seal or their hash, by kind: each is refused alone. `changes` counts
+   * the rows the damaged events pieces held, from the sealed index, so a person reads what was lost.
+   */
+  damaged: { events: number; files: number; changes: number };
   /** Organization and stream of every language the restore wrote to. */
   streams: { orgId: string; streamId: string }[];
 }
 
 export const emptyRestoreReport = (): BackupRestoreReport => ({
-  own: 0, teammates: 0, rejected: 0, already: 0, waiting: 0, refused: 0, files: 0, filesAlready: 0, damaged: { events: 0, files: 0 }, streams: []
+  own: 0, teammates: 0, rejected: 0, already: 0, waiting: 0, refused: 0, files: 0, filesAlready: 0, damaged: { events: 0, files: 0, changes: 0 }, streams: []
 });
 
 /** Why a restore stops before writing anything. */
@@ -86,6 +91,14 @@ async function checkedIds(piece: BackupEvents, check: BackupBatchCheck | undefin
   return 'reason' in checked ? null : new Set(checked.events.map((e) => e.id));
 }
 
+/** An events piece opened, checked against its entry, and restored; one that does not open or match is counted as damaged. */
+async function restoreEventsPiece(opened: OpenedBackup, entry: BackupPiece, target: BackupRestoreTarget, report: BackupRestoreReport): Promise<void> {
+  const piece = await eventsOf(opened, entry);
+  if (piece && piece.orgId === entry.orgId && piece.streamId === entry.streamId) return restoreEvents(piece, target, report);
+  report.damaged.events += 1;
+  report.damaged.changes += entry.rows ?? 0;
+}
+
 /** Restores one events piece. Rows go in insert-only, with the batch that carries them. */
 async function restoreEvents(piece: BackupEvents, target: BackupRestoreTarget, report: BackupRestoreReport): Promise<void> {
   const plan = restorePlanOf(piece, target.me, await checkedIds(piece, target.check));
@@ -107,13 +120,18 @@ async function restoreEvents(piece: BackupEvents, target: BackupRestoreTarget, r
     ...(batch && keepsBatch(plan) ? { batches: [{ orgId: piece.orgId, streamId: piece.streamId, ...batch }] } : {}),
     ...(nearby ? { meta: { [NEARBY_HELD]: '1' } } : {})
   });
-  if (!report.streams.some((s) => s.orgId === piece.orgId && s.streamId === piece.streamId)) report.streams.push({ orgId: piece.orgId, streamId: piece.streamId });
+  wroteTo(report, piece);
 }
 
-async function restoreFile(opened: OpenedBackup, entry: BackupPiece, target: BackupRestoreTarget, report: BackupRestoreReport): Promise<void> {
-  if (await target.files.has(entry.hash)) {
+function wroteTo(report: BackupRestoreReport, { orgId, streamId }: { orgId: string; streamId: string }): void {
+  if (!report.streams.some((s) => s.orgId === orgId && s.streamId === streamId)) report.streams.push({ orgId, streamId });
+}
+
+/** Whether the recording is on the phone now. */
+async function restoreFile(opened: OpenedBackup, entry: BackupPiece, target: BackupRestoreTarget, report: BackupRestoreReport): Promise<boolean> {
+  if (await target.files.has(entry.hash, entry.size)) {
     report.filesAlready += 1;
-    return;
+    return true;
   }
   const sink = await target.files.begin({ hash: entry.hash, format: entry.format ?? 'm4a' });
   let ok = false;
@@ -125,8 +143,11 @@ async function restoreFile(opened: OpenedBackup, entry: BackupPiece, target: Bac
   } finally {
     if (!ok) await sink.discard();
   }
-  if (ok) report.files += 1;
-  else report.damaged.files += 1;
+  if (ok) {
+    report.files += 1;
+    wroteTo(report, entry);
+  } else report.damaged.files += 1;
+  return ok;
 }
 
 /**
@@ -139,22 +160,18 @@ export async function restoreBackupPart(opened: OpenedBackup, target: BackupRest
   const pieces = [...opened.index.pieces].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'events' ? -1 : 1));
   const total = pieces.reduce((n, p) => n + p.size, 0);
   let done = 0;
-  for (const entry of pieces) {
-    if (entry.kind === 'events') {
-      const plain = await opened.piece(entry);
-      const text = plain ? utf8Decode(plain) : null;
-      let value: unknown = null;
-      try {
-        value = text === null ? null : JSON.parse(text);
-      } catch {
-        value = null;
-      }
-      const piece = parseBackupEvents(value);
-      if (!piece || piece.orgId !== entry.orgId || piece.streamId !== entry.streamId) report.damaged.events += 1;
-      else await restoreEvents(piece, target, report);
-    } else await restoreFile(opened, entry, target, report);
-    done += entry.size;
-    target.progress?.(done, total);
+  const here: Parameters<typeof listRestoredFiles>[1][number][] = [];
+  try {
+    for (const entry of pieces) {
+      if (entry.kind === 'events') await restoreEventsPiece(opened, entry, target, report);
+      else if (await restoreFile(opened, entry, target, report)) here.push({ hash: entry.hash, format: entry.format ?? 'm4a', size: entry.size, orgId: entry.orgId, streamId: entry.streamId });
+      done += entry.size;
+      target.progress?.(done, total);
+    }
+  } finally {
+    // One stopped part way keeps what it wrote, so what landed is listed all the same. An app killed before this
+    // listed nothing: restored again, its files are found here, and listed then.
+    await listRestoredFiles(target.store, here);
   }
   for (const s of report.streams) await target.refold?.(s.orgId, s.streamId);
   return report;

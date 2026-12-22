@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  movedAnything, NEARBY_RUN_LEVEL_MS, NEARBY_RUN_MAX_MS, NEARBY_RUN_QUIET_MS, runAfter, runOver, runStarted, runTakes, runUntil, type ShareRun
+  movedAnything, NEARBY_RUN_LEVEL_MS, NEARBY_RUN_MAX_MS, NEARBY_RUN_QUIET_MS, runAfter, runEndsOnline, runOver, runShown, runStarted, runTakes, runUntil, type ShareRun
 } from '../src/nearby/shareRunModel';
 
 /**
@@ -71,5 +71,24 @@ describe('a share a person tapped for', () => {
     expect(movedAnything({ ...none, sent: { events: 1 } } as never)).toBe(true);
     expect(movedAnything({ ...none, files: { got: 0, served: 2 } } as never)).toBe(true);
     expect(movedAnything({ ...none, libraryFiles: { got: 3 } } as never)).toBe(true);
+  });
+
+  // Carl's test, 2026-12-21: with both phones back on the internet, "Sharing at full speed" stayed up for minutes. The
+  // radios had stopped; nothing told the share.
+  it('is over once the phone has internet and no session is under way, and not before', () => {
+    const r = runStarted('recordings', ['k1'], T0);
+    expect(runEndsOnline(r, { offline: true })).toBe(false);
+    expect(runEndsOnline(r, { offline: false })).toBe(true);
+    // A session under way finishes first, as the room lets it (`offlineForSharing`).
+    const sharing = runAfter(r, { t: 'session' }, T0 + 1_000);
+    expect(runEndsOnline(sharing, { offline: false })).toBe(false);
+    expect(runEndsOnline(runAfter(sharing, { t: 'ended', key: 'k1', moved: true, workDone: false }, T0 + 2_000), { offline: false })).toBe(true);
+    expect(runEndsOnline(null, { offline: false })).toBe(false);
+  });
+
+  it('is not shown online but for a session finishing, and shows again when the internet goes within the minute', () => {
+    const r = runStarted('recordings', ['k1'], T0);
+    expect([runShown(r, { offline: true }), runShown(r, { offline: false }), runShown(null, { offline: true })]).toEqual([true, false, false]);
+    expect(runShown(runAfter(r, { t: 'session' }, T0 + 1_000), { offline: false })).toBe(true);
   });
 });

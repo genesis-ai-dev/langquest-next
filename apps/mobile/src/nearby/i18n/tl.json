@@ -55,7 +55,6 @@
     "startingSlow": "Mas matagal kaysa karaniwan ang pagsisimula. Patuloy na sumusubok ang Ibahagi sa malapit.",
     "startingRetry": "Sandaling huminto ang Ibahagi sa malapit. Susubok ulit ito sa loob ng isang minuto.",
     "looking": "Kusang nagbabahagi kapag may kasamahang lumapit. Sabihan silang i-on din ang Ibahagi sa malapit.",
-    "upToDate": "Napapanahon",
     "upToDateLine": "Napapanahon ang teleponong ito kasabay ng lahat ng nasa malapit.",
     "sharingWith": "Nagbabahagi kay {{name}}",
     "aTeammate": "Isang kasamahan",
@@ -64,6 +63,8 @@
       "maybe": "Maaaring may kasamahang malapit",
       "exchanging": "Nagbabahagi ngayon",
       "done": "Napapanahon",
+      "waiting": "May mga rekording na naghihintay",
+      "retrying": "Kailangan ng mga rekording ng mas mabilis na koneksiyon. Tiyaking naka-on ang Wi-Fi sa dalawang telepono. Susubukan ulit.",
       "shared": "Naibahagi na ang mga pagbabago at recording. Matatapos ang iba sa susunod.",
       "missed": "Hindi natapos. Susubukan ulit."
     },
@@ -71,7 +72,6 @@
     "connectHelp": "Kumokonekta sa teleponong ito. Gamitin kapag may kasamahang malapit pero hindi pa nagkakahanapan ang mga telepono.",
     "connectHelpAll": "Kumokonekta sa lahat ng telepono ng mga kasamahang malapit na hindi pa nakakahanap sa teleponong ito. Sapat ang isang tap para sa lahat hanggang mamatay ang screen.",
     "came": {
-      "title": "Ang naibahagi",
       "changesIn": "Mga pagbabagong natanggap: {{n}}",
       "changesOut": "Mga pagbabagong naipadala: {{n}}",
       "filesIn": "Mga rekording na natanggap: {{n}}",
@@ -87,8 +87,7 @@
       "stalled": "Tumigil ang koneksiyon.",
       "noAnswer": "Hindi sumagot ang kabilang telepono.",
       "heard": "Maagang tinapos ito ng kabilang telepono.",
-      "said": "Maagang tinapos ito ng teleponong ito.",
-      "failed": "May nangyaring mali. Susubukan ulit."
+      "said": "Maagang tinapos ito ng teleponong ito."
     },
     "clockOff": "Mahigit limang minuto ang pagkakaiba ng orasan sa telepono ng isang kasamahan at sa teleponong ito. Tingnan ang petsa at oras sa parehong telepono.",
     "newerApp": "Masyadong magkalayo ang bersiyon ng app sa teleponong ito at sa telepono ng isang kasamahan para makapagbahagi. I-update ang mas lumang app mula sa store, o mula sa install file ng kabilang telepono.",
@@ -123,6 +122,7 @@
       "recordings": "Mga rekording na ibabahagi kay {{name}}: {{n}}",
       "recordingsHere": "Kailangan ng mga ito ng mas mabilis na koneksiyon. I-tap ang Ibahagi ang mga rekording habang malapit sa iyo si {{name}}.",
       "recordingsThere": "Kailangan ng mga ito ng mas mabilis na koneksiyon. Sabihan si {{name}} na i-tap ang Ibahagi ang mga rekording sa telepono niya.",
+      "recordingsWifi": "Kailangan ng mga ito ng mas mabilis na koneksiyon. Tiyaking naka-on ang Wi-Fi sa dalawang telepono, kahit walang network na makokonektahan, saka i-tap ang Ibahagi ang mga rekording sa dalawa.",
       "recordingsSettings": "Kailangan ng mga ito ng mas mabilis na koneksiyon, na nangangailangan ng Local Network. Payagan ito para sa LangQuest sa settings ng iPhone.",
       "shareRecordings": "Ibahagi ang mga rekording",
       "shareRecordingsHelp": "Nagbabahagi nang buong bilis sa kasamahang ito hanggang maging napapanahon kayo: nananatiling bukas ang screen at dumadaan ang mga rekording sa magkabilang direksiyon. Kusa itong humihinto.",

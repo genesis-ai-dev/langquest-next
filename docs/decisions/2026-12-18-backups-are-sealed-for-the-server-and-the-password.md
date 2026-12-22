@@ -33,3 +33,29 @@ native one, the rest noble's (`apps/mobile/src/backup/backupCryptoModel.ts`).
 Reverse if: scrypt at this cost proves too slow on the cheapest field phone
 (it was not measured on one before release), or a later need (a spare key, a
 second server) wants a third wrap.
+
+Amended (2026-12-21, Carl Sauder): scrypt's mixing on a phone is the app's own
+(`apps/mobile/src/backup/scryptModel.ts`), not noble's; the function and its
+cost are the same, so every backup opens as before. On a real phone the sheet
+stood on the password for a long time after the folder was picked. noble's
+scrypt gives way only to promises, so the app could not hear the picker or
+draw, and it calls a function for each of 134 million rotations, which Hermes,
+with no machine code, pays for in full. Written in place it takes 2.3 s
+instead of 3.5 as release bytecode on an Android emulator, and it rests on a
+native call, so the app goes on meanwhile. Its answers are held to RFC 7914's
+vectors and Node's. A native scrypt would take a fraction of a second, but
+needs a store build, so phones would get it only from the store.
+
+Amended (2026-12-21, Carl Sauder): a build with the native module
+`apps/mobile/modules/backup-native` mixes in Kotlin or Swift and gives a new
+backup N=2^15, r=8, p=3. The audit of backups found p=1 to be about a third of
+what OWASP's Password Storage Cheat Sheet asks, for a file anyone may attack
+at leisure, and JavaScript cannot do more in a time a person waits for. p=3 at
+this N is one of the settings OWASP gives as equal to its main one, N=2^17,
+p=1, which takes 128 MiB, more than a cheap phone can spare; p=3 stays at 32.
+A build without the module still writes p=1 and opens p=3, three times slower,
+so a new phone's backup restores on an old build, and every file saved before
+opens as it did. The same module forces each file onto the card as it is
+closed, so "Saved" is not said of bytes still in the phone's memory. Reaching
+phones only from the stores, it went in on its own, after the fixes that could
+go out as an update (decision 155).

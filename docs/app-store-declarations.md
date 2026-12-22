@@ -165,14 +165,17 @@ Backups (2026-12-18, `docs/backups.md`) bring an iPhone one more use of the
 same kind: a backup file the person saves is sealed with AES-256-GCM
 (expo-crypto, on Apple's CryptoKit), its key wrapped with X25519MLKEM768 for
 our server and with scrypt over the person's password (`@noble/curves`,
-`@noble/post-quantum`, `@noble/hashes`). These are published standard
+`@noble/post-quantum`, `@noble/hashes`, scrypt's mixing in the app's own code
+since 2026-12-21, in JavaScript and in Swift). These are published standard
 algorithms protecting the team's own data, as Share nearby's are, so the
 export compliance answer the developer chooses covers them too; **check it
 when the first iPhone build with backups goes to review**. The file goes only
 to a place the person picks with the Files picker; a backup kept in a folder
 there is updated when the person taps Update the backup, its key kept in the
 Keychain for this device only. So no usage description and no App Privacy
-answer changes: nothing new is collected or sent, and
+answer changes: nothing new is collected or sent. Since 2026-12-21 a person can also
+send a backup their phone cannot open to our server from Restore from a backup: the same
+events and recordings a sync sends, so already declared, and deleted within 7 days. And
 diagnostics' new `backup` kind is more of "Diagnostics → Other diagnostic
 data", with no content.
 

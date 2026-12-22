@@ -237,12 +237,15 @@ describe('the publish job', () => {
     const es = (tutorial: string) => video(tutorial, { sha256: tutorial.padEnd(64, '0').replace(/[^0-9a-f]/g, '0') });
     const en = (tutorial: string) => video(tutorial, { language: 'en', channelId: CHANNELS.en });
 
-    /** Spanish's uploads of the day before, `first` ms after this run's start less a day and `apart` ms apart, and a limit of `limit` in any 24 hours. */
-    function setUp(first: number, count: number, limit: number, apart = 5_000) {
+    /**
+     * Spanish's uploads of the day before, `first` ms after this run's start less a day and `apart` ms apart, and a limit
+     * of `limit` in any 24 hours; `due` in the order the database gives it.
+     */
+    function setUp(first: number, count: number, limit: number, apart = 5_000, due = [en('a'), en('b'), es('c1'), es('c2'), es('c3'), es('c4'), es('c5')]) {
       let clock = start;
       const spanish = Array.from({ length: count }, (_, i) => start - DAY + first + i * apart);
       const yt = youtube({ channelFull: (auth) => auth.endsWith('1//es') && spanish.filter((at) => at > clock - DAY).length >= limit });
-      const d = deps([en('a'), en('b'), es('c1'), es('c2'), es('c3'), es('c4'), es('c5')], yt, { [CHANNELS.es]: '1//es', [CHANNELS.en]: '1//en' });
+      const d = deps(due, yt, { [CHANNELS.es]: '1//es', [CHANNELS.en]: '1//en' });
       const waits: number[] = [];
       const published = d.deps.published;
       Object.assign(d.deps, {
@@ -270,6 +273,98 @@ describe('the publish job', () => {
       // It waited until 15 s past the oldest one's 24 hours, about a minute, not for the whole day.
       expect(waits.reduce((a, b) => a + b, 0)).toBeLessThan(2 * 60_000);
       expect(clock() - start).toBeLessThan(3 * 60_000);
+    });
+
+    it('tries the channel again when its day-old uploads all left its 24 hours while the other languages went up', async () => {
+      // 2026-12-17: Spanish came first in the order, a few seconds before the ten uploads of the day before were a day old.
+      // Twelve English uploads later, none of them was left in Spanish's 24 hours.
+      const english = Array.from({ length: 12 }, (_, i) => en(`e${i}`));
+      const { d, yt, clock } = setUp(10_000, 10, 10, 1_000, [es('c1'), es('c2'), es('c3'), ...english]);
+      expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 15, failed: 0, channelsFull: 1, outOfQuota: false });
+      // Spanish's three went up as soon as its room came, between the English uploads.
+      const spanish = d.marks.filter((m) => /^c\d video\d+$/.test(m)).map((m) => d.marks.indexOf(m));
+      expect(spanish).toHaveLength(3);
+      expect(Math.max(...spanish)).toBeLessThan(d.marks.indexOf('e11 video000015'));
+      // One refused Spanish upload, then the three, with no wait.
+      expect(yt.calls.filter((c) => c === 'POST /upload/youtube/v3/videos')).toHaveLength(16);
+      expect(clock() - start).toBeLessThan(2 * 60_000);
+    });
+
+    it('tries a full channel again as soon as its room comes, before YouTube\'s day ends on the other channels\' uploads', async () => {
+      // 2026-12-19: Arabic put up ten videos in the last minutes of the morning run the day before, so this morning it
+      // was full at the start, and its room came one video at a time from a minute in. The other channels kept the run
+      // busy until YouTube's units for the day were spent, five minutes in, and Arabic got no video that day.
+      const DAY_LIMIT = 10;
+      let clock = start;
+      const arabic = Array.from({ length: DAY_LIMIT }, (_, i) => start - DAY + 60_000 + i * 25_000);
+      const yt = youtube({ uploads: 60, channelFull: (auth) => auth.endsWith('1//ar') && arabic.filter((at) => at > clock - DAY).length >= DAY_LIMIT });
+      const others = ['am', 'bn', 'hi', 'ne', 'th', 'tl'] as const;
+      // The database's order: each place in the plan, in every language.
+      const due = Array.from({ length: 12 }, (_, place) => [
+        video(`ar${place}`, { language: 'ar', channelId: CHANNELS.ar }),
+        ...others.map((language) => video(`${language}${place}`, { language, channelId: CHANNELS[language] }))
+      ]).flat();
+      const refresh = Object.fromEntries(['ar', ...others].map((language) => [CHANNELS[language as 'ar'], `1//${language}`]));
+      const d = deps(due, yt, refresh);
+      const published = d.deps.published;
+      Object.assign(d.deps, {
+        now: () => clock,
+        wait: async (ms: number) => { clock += ms; },
+        // Each upload takes five seconds, and the database keeps when it went up.
+        file: async () => {
+          clock += 5_000;
+          return { body: new Response('video').body!, bytes: 5 };
+        },
+        published: async (v: Due, id: string | null, failed: string | null) => {
+          if (id && v.language === 'ar') arabic.push(clock);
+          await published(v, id, failed);
+        },
+        recent: async (): Promise<Recent[]> => arabic.filter((at) => at > clock - DAY).map((at) => ({ channelId: CHANNELS.ar, at: new Date(at).toISOString() }))
+      });
+      expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 60, outOfQuota: true });
+      const up = d.marks.filter((m) => / video\d+$/.test(m));
+      // From the minute its room came, Arabic caught up the places it missed, and got as many videos as the others.
+      expect(up.filter((m) => m.startsWith('ar')).length).toBe(9);
+      for (const language of others) expect(up.filter((m) => m.startsWith(language)).length).toBeGreaterThanOrEqual(8);
+    });
+
+    it('goes back to a full channel whose videos all came first in the order, as soon as its room comes', async () => {
+      // 2026-12-21: Tagalog's videos had none up, so all of them came first in the order. Tagalog put up ten videos
+      // two minutes into the morning run the day before, so it was full at the start, and its room came two minutes
+      // in. The run had passed Tagalog's place in the list by then, went on with the other channels until YouTube's
+      // units for the day were spent, five minutes in, and Tagalog got no video that day.
+      const DAY_LIMIT = 10;
+      let clock = start;
+      const tagalog = Array.from({ length: DAY_LIMIT }, (_, i) => start - DAY + 100_000 + i * 3_000);
+      const yt = youtube({ uploads: 60, channelFull: (auth) => auth.endsWith('1//tl') && tagalog.filter((at) => at > clock - DAY).length >= DAY_LIMIT });
+      const others = ['am', 'ar', 'bn', 'hi', 'ne', 'th'] as const;
+      // The database's order: the videos with nothing up first, then each place in the plan, in every language.
+      const due = [
+        ...Array.from({ length: 12 }, (_, place) => video(`tl${place}`, { language: 'tl', channelId: CHANNELS.tl })),
+        ...Array.from({ length: 12 }, (_, place) => others.map((language) => video(`${language}${place}`, { language, channelId: CHANNELS[language] }))).flat()
+      ];
+      const refresh = Object.fromEntries(['tl', ...others].map((language) => [CHANNELS[language as 'tl'], `1//${language}`]));
+      const d = deps(due, yt, refresh);
+      const published = d.deps.published;
+      Object.assign(d.deps, {
+        now: () => clock,
+        wait: async (ms: number) => { clock += ms; },
+        // Each upload takes five seconds, and the database keeps when it went up.
+        file: async () => {
+          clock += 5_000;
+          return { body: new Response('video').body!, bytes: 5 };
+        },
+        published: async (v: Due, id: string | null, failed: string | null) => {
+          if (id && v.language === 'tl') tagalog.push(clock);
+          await published(v, id, failed);
+        },
+        recent: async (): Promise<Recent[]> => tagalog.filter((at) => at > clock - DAY).map((at) => ({ channelId: CHANNELS.tl, at: new Date(at).toISOString() }))
+      });
+      expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 60, outOfQuota: true });
+      const up = d.marks.filter((m) => / video\d+$/.test(m));
+      // From the minute its room came, Tagalog got its videos before the other channels went on.
+      expect(up.filter((m) => m.startsWith('tl')).length).toBe(DAY_LIMIT);
+      expect(up.length).toBe(60);
     });
 
     it('leaves the channel for the next run when its room comes later than the wait allows', async () => {

@@ -132,7 +132,8 @@ function ilWayState(way) {
  * One issue's bar: its parts [{ s, e, st }] (times in ms), when it starts, when it ends (null while open) and how
  * (closed or canceled). steps: the issue's steps from sources/issueLine.ts; r: its row on the User issues page
  * (firstAt, closedAt, state); way: where the card says it is now; notes: the instructions sent from its card
- * (pageSends.ts notesWithSends), so that the bar changes where the card changed: at the instruction.
+ * (pageSends.ts notesWithSends), so that the bar changes where the card changed: at the instruction, and at the start
+ * of the merge or the merge itself (way.pr, sources/fixes.ts), which no step holds yet.
  */
 function ilLife(steps, r, way, now, notes) {
   const list = (steps || []).map((s) => ({ ...s, t: Date.parse(s.at) })).filter((s) => Number.isFinite(s.t))
@@ -162,6 +163,8 @@ function ilLife(steps, r, way, now, notes) {
     // The card says Claude acts next since an instruction it has not answered: the bar keeps its state up to it.
     const asked = (notes || []).filter((n) => n && (n.state === 'waiting' || n.state === 'working')).map((n) => Date.parse(n.at)).filter((t) => Number.isFinite(t) && t > at);
     if (wayNow === 'claude' && cur !== 'claude' && asked.length) { const t = Math.min(...asked, now); segs.push({ s: at, e: t, st: cur }); at = t; }
+    const pr = (way && way.pr) || {}, turned = Date.parse((wayNow === 'merging' ? pr.mergeStartedAt : wayNow === 'merged' ? pr.mergedAt : '') || '');
+    if (wayNow !== cur && turned > at && turned <= now) { segs.push({ s: at, e: turned, st: cur }); at = turned; }
     segs.push({ s: at, e: Math.max(now, at), st: wayNow || cur });
   }
   // Parts that touch in the same state are one part.
@@ -340,7 +343,8 @@ function ilDraw() {
     x.segs.forEach((g, i) => {
       const sw = Math.max(ilX(g.e) - ilX(g.s), 2);
       const s = ilPlace(ilEl('span', 'il-s il-' + g.st + (i === 0 ? ' il-first' : '') + (i === x.segs.length - 1 && x.end === null ? ' il-last' : '')), ilX(g.s) - L, null, sw, null);
-      s.title = (IL_SAID[g.st] || g.st) + ' from ' + new Date(g.s).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      s.title = (IL_SAID[g.st] || g.st) + ' from ' + new Date(g.s).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) +
+        (g.st === 'closed' || g.st === 'canceled' ? '' : ', for ' + howLong(new Date(g.s).toISOString(), g.e));
       if (sw > 120 && g.st !== 'closed' && g.st !== 'canceled') s.textContent = IL_SAID[g.st] || '';
       track.appendChild(s);
     });
@@ -445,7 +449,7 @@ function ilOpen(id) {
 }
 /**
  * The page was drawn again while a card is open: the new card takes the old one's place in the window, with the
- * words the admin typed in it and the place of the cursor.
+ * words the admin typed in it, the place of the cursor, and each part they opened or scrolled (pageHold.ts keepOf).
  */
 function ilCardAgain() {
   const d = $('il-dlg');
@@ -456,11 +460,12 @@ function ilCardAgain() {
   const typed = new Map([...old.querySelectorAll('textarea[id]')].map((t) => [t.id, t.value]));
   const focus = document.activeElement && old.contains(document.activeElement) && document.activeElement.id ? document.activeElement : null;
   const sel = focus && typeof focus.selectionStart === 'number' ? [focus.selectionStart, focus.selectionEnd] : null;
-  const top = d.scrollTop;
+  const top = d.scrollTop, kept = keepOf(old);
   old.remove();
   fresh.hidden = false;
   box.appendChild(fresh);
   foldSet(fresh, true);
+  keepBack(fresh, kept);
   for (const t of fresh.querySelectorAll('textarea[id]')) if (typed.has(t.id) && !t.value) t.value = typed.get(t.id);
   if (focus) { const f = document.getElementById(focus.id); if (f) { f.focus({ preventScroll: true }); if (sel) try { f.setSelectionRange(sel[0], sel[1]); } catch {} } }
   d.scrollTop = top;

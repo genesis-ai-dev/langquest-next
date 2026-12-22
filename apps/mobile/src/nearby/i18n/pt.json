@@ -55,7 +55,6 @@
     "startingSlow": "O início está demorando mais que o normal. O Compartilhar por perto continua tentando.",
     "startingRetry": "O Compartilhar por perto parou por um momento. Ele tenta de novo em até um minuto.",
     "looking": "Compartilha sozinho quando um colega chega perto. Peça para eles ligarem o Compartilhar por perto também.",
-    "upToDate": "Atualizado",
     "upToDateLine": "Este celular está atualizado com todos por perto.",
     "sharingWith": "Compartilhando com {{name}}",
     "aTeammate": "Um colega",
@@ -64,6 +63,8 @@
       "maybe": "Pode haver um colega por perto",
       "exchanging": "Compartilhando agora",
       "done": "Atualizado",
+      "waiting": "Gravações em espera",
+      "retrying": "As gravações precisam de uma conexão mais rápida. Confira se o Wi-Fi está ligado nos dois celulares. Vai tentar de novo.",
       "shared": "Mudanças e gravações compartilhadas. O resto termina na próxima vez.",
       "missed": "Não terminou. Vai tentar de novo."
     },
@@ -71,7 +72,6 @@
     "connectHelp": "Conecta a este celular. Use quando um colega estiver por perto, mas os celulares não tiverem se encontrado.",
     "connectHelpAll": "Conecta a todos os celulares de colegas por perto que ainda não encontraram este. Um toque vale para todos até a tela se apagar.",
     "came": {
-      "title": "O que foi compartilhado",
       "changesIn": "Mudanças recebidas: {{n}}",
       "changesOut": "Mudanças enviadas: {{n}}",
       "filesIn": "Gravações recebidas: {{n}}",
@@ -87,8 +87,7 @@
       "stalled": "A conexão parou de avançar.",
       "noAnswer": "O outro celular não respondeu.",
       "heard": "O outro celular encerrou antes da hora.",
-      "said": "Este celular encerrou antes da hora.",
-      "failed": "Algo deu errado. Vai tentar de novo."
+      "said": "Este celular encerrou antes da hora."
     },
     "clockOff": "O relógio de um colega e o deste celular estão diferentes em mais de cinco minutos. Confira a data e a hora nos dois celulares.",
     "newerApp": "O app deste celular e o de um colega têm versões diferentes demais para compartilhar. Atualize o mais antigo pela loja ou com o arquivo de instalação do outro celular.",
@@ -123,6 +122,7 @@
       "recordings": "Gravações para compartilhar com {{name}}: {{n}}",
       "recordingsHere": "Elas precisam de uma conexão mais rápida. Toque em Compartilhar gravações enquanto {{name}} estiver perto de você.",
       "recordingsThere": "Elas precisam de uma conexão mais rápida. Peça para {{name}} tocar em Compartilhar gravações no próprio celular.",
+      "recordingsWifi": "Elas precisam de uma conexão mais rápida. Confira se o Wi-Fi está ligado nos dois celulares, mesmo sem uma rede para se conectar, e depois toque em Compartilhar gravações nos dois.",
       "recordingsSettings": "Elas precisam de uma conexão mais rápida, que precisa da Rede Local. Permita-a para o LangQuest nas configurações do iPhone.",
       "shareRecordings": "Compartilhar gravações",
       "shareRecordingsHelp": "Compartilha em velocidade máxima com este colega até vocês estarem atualizados: a tela fica acesa e as gravações passam nos dois sentidos. Para sozinho.",

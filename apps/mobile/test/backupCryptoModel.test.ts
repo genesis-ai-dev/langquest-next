@@ -19,7 +19,7 @@ const nobleAes: BackupAes = {
     try { return gcm(key, nonce, aad).decrypt(sealed); } catch { return null; }
   }
 };
-const phone = backupCryptoOf((n) => new Uint8Array(randomBytes(n)), nobleAes);
+const phone = backupCryptoOf((n) => new Uint8Array(randomBytes(n)), nobleAes, async () => undefined);
 const node = nodeBackupCrypto();
 
 describe('a phone\'s backup crypto', () => {
@@ -39,6 +39,18 @@ describe('a phone\'s backup crypto', () => {
     // Typed with a combining accent, the same password: both sides take it in NFC.
     expect(await openPasswordWrap(phone, wrap, 'ri\u0301o piedra', id)).toEqual(dataKey);
     expect(await openPasswordWrap(phone, wrap, 'rio piedra', id)).toBeNull();
+  });
+
+  it('gives a new backup the stronger cost where the build mixes in native code, which a build without it opens', async () => {
+    const asked: number[] = [];
+    // One that fails is mixed in JavaScript: the key is the same.
+    const native = backupCryptoOf((n) => new Uint8Array(randomBytes(n)), nobleAes, async () => undefined, { mix: async (block) => { asked.push(block.length); throw new Error('scrypt: no memory'); }, cost: { n: 1024, r: 8, p: 3 } });
+    const dataKey = new Uint8Array(randomBytes(32));
+    const wrap = await wrapForPassword(native, dataKey, 'río piedra', 'id');
+    expect(wrap).toMatchObject({ n: 1024, r: 8, p: 3 });
+    expect(asked).toEqual([1024]);
+    expect(await openPasswordWrap(phone, wrap, 'río piedra', 'id')).toEqual(dataKey);
+    expect(await wrapForPassword(phone, dataKey, 'x', 'id')).toMatchObject({ n: 2 ** 15, r: 8, p: 1 });
   });
 
   it('seals a chunk the same bytes Node does, and names a piece the same', async () => {
