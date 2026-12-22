@@ -64,7 +64,7 @@ function viewOf(hash, sections) {
 }
 
 /** A line's steps, as ISSUE_STEPS: the last is the line going from the page when its check runs after the merge. */
-const LINE_STEPS = [['Found', ''], ['In Linear', 'the watch files it in Linear (each 15 minutes)'], ['Fix written', 'no fix yet'], ['Merged', 'the fix waits on its merge'], ['Gone', 'the line goes when its check runs']];
+const LINE_STEPS = [['Found', ''], ['Filed', 'the watch files it as an issue (each 15 minutes)'], ['Fix written', 'no fix yet'], ['Merged', 'the fix waits on its merge'], ['Gone', 'the line goes when its check runs']];
 /**
  * Where a line is (f from pageFixes.ts lineFix): the pill [words, level], the
  * step it waits at (0 when the steps do not apply) and the steps' words.
@@ -74,14 +74,14 @@ const LINE_STEPS = [['Found', ''], ['In Linear', 'the watch files it in Linear (
 function lineWay(f, byClaude, asked) {
   const steps = LINE_STEPS;
   const way = {
-    none: { pill: ['Not in Linear yet', ''], at: 2 },
+    none: { pill: ['Not an issue yet', ''], at: 2 },
     issue: { pill: ['No fix yet', ''], at: 3 },
     part: { pill: [f.fixed + ' of ' + ((f.each && f.each.length) || 0) + ' issues have a fix', ''], at: 3 },
     open: byClaude ? { pill: ['Merges when checks pass', 'claude'], at: 4 } : { pill: ['Waits on you', 'you'], at: 4 },
     merged: { pill: ['Fix merged', 'claude'], at: 5 },
     stuck: { pill: ['Still here after its fix', 'you'], at: 5, steps: steps.slice(0, 4).concat([['Gone', 'still here after its check']]) },
     // Linear closed its issue: the line waits for its check, as after a merge. Then still on the page: the problem shows again, and Claude looks again.
-    closing: { pill: ['Closed in Linear', ''], at: 5 },
+    closing: { pill: ['Issue closed', ''], at: 5 },
     back: { pill: ['Claude looks again', 'claude'], at: 3, steps: steps.slice(0, 2).concat([['Fix written', 'the problem shows again after its close']], steps.slice(3)) },
     noise: { pill: ['Claude found nothing to fix', ''], at: 0 },
     person: { pill: ['Waits on you', 'you'], at: 0 }
@@ -99,11 +99,11 @@ function lineWay(f, byClaude, asked) {
 function nextSaid(state, own, asked, issue) {
   if (asked) return 'Claude has your instruction. The answer shows under your words below, after the next run of the watch (each 15 minutes).';
   // The live check decides, and Linear follows it (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
-  if (state === 'back') return (issue || 'The issue') + ' is closed in Linear, but the problem shows on this page now. Claude looks at it again at the next run of the watch (each 15 minutes) and opens ' + (issue || 'it') + ' again in Linear. To tell Claude what to do now, write below.';
+  if (state === 'back') return (issue || 'The issue') + ' is closed, but the problem shows on this page now. Claude looks at it again at the next run of the watch (each 15 minutes) and opens ' + (issue || 'it') + ' again. To tell Claude what to do now, write below.';
   if (state === 'stuck') return own
     ? 'The test failed again after the fix merged. The cause can be a new one. No agent works on it now. To get a fix, tell Claude what to do below.'
     : 'The problem is still here after the fix merged. To get a new fix, tell Claude what to do below.';
-  if (own && (state === 'issue' || state === 'part')) return 'The nightly report put this failure in Linear. No agent writes a fix for it on its own. To get a fix, tell Claude what to do below.';
+  if (own && (state === 'issue' || state === 'part')) return 'The nightly report filed this failure as an issue. No agent writes a fix for it on its own. To get a fix, tell Claude what to do below.';
   return '';
 }
 
@@ -168,7 +168,7 @@ function lineCard(a, group, opts) {
   const side = claimButton(issue, !!(row && row.closedAt)) + closeButton(issue, !!(row && row.closedAt)) + merge + (way.pill[1] === 'you' && pr && f.state === 'open' ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button' + (merge ? '' : ' dark')) : '') +
     (pr && f.state !== 'open' ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Open pull request ' + esc(pr.number), 'button') : '') +
     (link ? outLink(link, 'Open the page', 'button') : '') +
-    (issue && row && safeLink(row.issueUrl) ? outLink(row.issueUrl, 'Open ' + esc(issue) + ' in Linear', 'button') : '') +
+    (issue && row && safeLink(row.issueUrl) ? outLink(row.issueUrl, 'Open ' + esc(issue), 'button') : '') +
     (f && f.issues.length > 1 ? '<ul class="eachissue">' + f.issues.map((i) => '<li><a href="' + esc(cardHref('userissues', i)) + '">' + esc(i) + '</a>: tell Claude what to do</li>').join('') + '</ul>' : '') +
     (why && noBoxSaid(why, unread || !!ud) ? '<p class="nobox">' + esc(noBoxSaid(why, unread || !!ud)) + '</p>' : '') +
     (unread ? '' : resolveButton([a], a.part, 'button'));
@@ -181,7 +181,7 @@ function lineCard(a, group, opts) {
     fold: opts && opts.whole ? null : { open: issueOpen.has(lineCardId(a)), num: null, area: said },
     // Folded, the line says where the card stands; the opened card does not say it again.
     tags: (opts && opts.whole ? '<span class="tag ' + level + '">' + esc(said) + '</span>' : '') + backTag(a, 'tag back') +
-      (issue ? (row && safeLink(row.issueUrl) ? outLink(row.issueUrl, esc(issue), 'lin') : '<b>' + esc(issue) + '</b>') + (row && row.state ? (f && f.state === 'back' ? '<span class="tag bad">Closed in Linear</span>' : '<span>' + esc(row.state) + ' in Linear</span>') : '') + claimTag(issue) : ''),
+      (issue ? (row && safeLink(row.issueUrl) ? outLink(row.issueUrl, esc(issue), 'lin') : '<b>' + esc(issue) + '</b>') + (row && row.state ? (f && f.state === 'back' ? '<span class="tag bad">Issue closed</span>' : '<span>' + esc(row.state) + '</span>') : '') + claimTag(issue) : ''),
     title: t.title, meta: where,
     // A line with one Linear issue: the box to tell Claude what to do with it. Any other line: the box to ask Claude about it (pageAsk.ts).
     talk: issue ? issueTalk({ issue, closedAt: row ? row.closedAt : null }, notesWithSends(ud && ud.notes, SENDS) || {}, 'ln-' + lineCardId(a)) : askTalk(lineCardId(a), group, t.title),
@@ -238,7 +238,7 @@ function lineFace(o) {
     return face;
   }
   const todo = {
-    none: 'Nothing now. Claude files this problem in Linear within 15 minutes.',
+    none: 'Nothing now. Claude files this problem as an issue within 15 minutes.',
     noise: 'Nothing. Claude looked and found nothing to fix.',
     person: (KINDS[a.key] && KINDS[a.key].act) || 'Do this yourself, on this page.',
     unreadable: 'Nothing. A refresh reads this part again.',
@@ -278,6 +278,8 @@ function focusCard() {
   remark();
   const v = view();
   if (!wantCard || v.name !== 'group') return;
+  // An issue's address (#g/issues/LAN-123) opens it at the side of the Issues page (pageIssueList.ts).
+  if (v.id === 'issues') { const issue = wantCard; wantCard = null; return ixShow(issue); }
   // The summary draws on the next frame, and looks for the card again then.
   if (sumQueued) return;
   // The card is in the page's summary (pageSummary.ts), or in All the details (a build in Where each build and update is).

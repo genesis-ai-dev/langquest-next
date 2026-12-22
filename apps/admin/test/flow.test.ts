@@ -55,7 +55,7 @@ describe('the lanes of an issue', () => {
     expect(fix.out).toBe('PR 1295');
     expect(fix.tok).toEqual({ own: 2066723, kept: true, said: '2,066,723 tokens' });
     // Linear's state and its close come with the merge: one box.
-    expect(m.boxes[4]!.titles).toEqual(['Pull request 1294 merges', 'Linear moves it to Done', 'Linear closes it as Done']);
+    expect(m.boxes[4]!.titles).toEqual(['Pull request 1294 merges', 'The issue moves to Done', 'The issue closes as Done']);
     expect(m.boxes[4]!.tok.said).toBe('No Claude');
   });
 

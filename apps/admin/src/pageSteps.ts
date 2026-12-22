@@ -110,7 +110,7 @@ const noResult = (s, steps, now) => Boolean(steps) && s.kind === 'handed' && now
 function stepSaid(s, issue) {
   const d = s.detail || {};
   const x = { who: 'Claude', said: '', sub: '', pr: s.pr || null, run: s.run || null, look: '' };
-  if (s.kind === 'filed') return { ...x, who: 'The watch', said: 'found the problem and filed it in Linear as ' + issue, sub: FAMILY_SAID[d.family] || 'Phones and browsers reported it.' };
+  if (s.kind === 'filed') return { ...x, who: 'The watch', said: 'found the problem and filed it as ' + issue, sub: FAMILY_SAID[d.family] || 'Phones and browsers reported it.' };
   if (s.kind === 'known') return { ...x, who: 'The watch', said: 'found a new kind of this problem and added it to ' + issue, sub: FAMILY_SAID[d.family] || '' };
   if (s.kind === 'grew') return { ...x, who: 'The watch', said: 'saw more people hit it: ' + Number(d.people || 0) + ' in 7 days' };
   if (s.kind === 'taken') return { ...x, said: 'started on the instruction' };
@@ -131,10 +131,12 @@ function stepSaid(s, issue) {
     const said = fixStepSaid(d), proved = d.cause && d.causeProof && /^wrote the fix/.test(said) ? 'proved the cause and ' + said : said;
     return { ...x, said: proved, sub: [causeSaid(d), fixProofSaid(d), who].filter(Boolean).join(' '), look: d.decision === 'merge' ? 'done' : '' };
   }
+  // Linear set done with an open pull request linked: GitHub says it is open, so the step says what happened (LAN-300, 2026-12-17).
+  if (s.kind === 'merged' && typeof openPrNumbers === 'function' && openPrNumbers().includes(Number(s.pr))) return { ...x, who: '', said: issue + ' was marked done with pull request ' + (s.pr || '') + ', which is not merged.', look: 'bad' };
   if (s.kind === 'merged') return { ...x, who: '', said: 'Pull request ' + (s.pr || '') + ' merged. It fixes ' + issue + '.', look: 'done' };
-  if (s.kind === 'state') return { ...x, who: '', said: issue + ' is ' + (d.state || 'changed') + ' in Linear.' };
-  if (s.kind === 'closed') return { ...x, who: '', said: issue + ' closed in Linear' + (d.state ? ' as ' + d.state : '') + '.', look: 'done' };
-  if (s.kind === 'reopened') return { ...x, who: '', said: issue + ' is open again in Linear.', look: 'bad' };
+  if (s.kind === 'state') return { ...x, who: '', said: issue + ' is ' + (d.state || 'changed') + '.' };
+  if (s.kind === 'closed') return { ...x, who: '', said: issue + ' closed' + (d.state ? ' as ' + d.state : '') + '.', look: 'done' };
+  if (s.kind === 'reopened') return { ...x, who: '', said: issue + ' is open again.', look: 'bad' };
   return { ...x, said: String(s.kind) };
 }
 /** A step's entries: a fix the reviewer read is two steps, the fix and then the review. */

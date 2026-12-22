@@ -62,7 +62,8 @@ const LIBRARY_AUDIO_ONLY_FORMATS: ReadonlySet<string> = new Set(['webm']);
  * phone's kept passages want. Since 2026-12-11 (docs/offline-content-plan.md section 8) also a
  * key-word list's audio that has an address beside its hash, and a film's phone copy with its
  * still picture (`kind: 'film'`: a guide's, a dictionary article's), which only a phone whose kept
- * passages' downloads include videos takes. Never a film that has no phone copy, and not a file
+ * passages' downloads include videos takes. Since 2026-12-18 also the phone's copy of a key-word
+ * list's word's picture (`kind: 'words'`, as its audio) and its videos as films. Never a film that has no phone copy, and not a file
  * named only by its address (`libraryLinksOf`). Sorted by hash, with no repeats.
  */
 export function libraryFilesOf(doc: LibraryDoc): LibraryFile[] {
@@ -88,6 +89,14 @@ export function libraryFilesOf(doc: LibraryDoc): LibraryFile[] {
     case 'material@1':
       // With or without an address beside it: LangQuest's copy by hash is what phones keep and pass on (2026-12-11).
       for (const w of doc.terms ?? []) { const f = mediaFileOf(w.audio, 'audio', false); add(f ? { ...f, kind: 'words' } : undefined, true); }
+      // Its words' pictures, as a phone keeps them (the phone's copy), as its audio; its videos as a guide's films (2026-12-18).
+      for (const w of doc.terms ?? []) {
+        for (const m of w.media ?? []) {
+          if (m.kind === 'video') { film(m); continue; }
+          const f = mediaFileOf(m, 'image', true);
+          if (f && !out.has(f.hash)) add({ ...f, kind: 'words' });
+        }
+      }
       break;
     case 'dictionaryPart@1':
       for (const e of doc.entries ?? []) film(e.video);
