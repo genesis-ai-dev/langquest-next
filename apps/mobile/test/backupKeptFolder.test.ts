@@ -57,7 +57,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   world.disk.clear();
-  Object.assign(world, { writeFails: null, forceFails: null, forced: [] });
+  Object.assign(world, { writeFails: null, forceFails: null, forced: [], free: null });
   platform.OS = 'android';
   world.phone = await newPhone(ME);
 });
@@ -316,6 +316,49 @@ describe('stopping, and a card in trouble', () => {
     dir.exists = true;
     expect(await backup.updateFolder(askOf({ password: '' }))).toMatchObject({ outcome: 'ok', changes: 2 });
     expect((await backup.readRecords(ME)).folder?.folderGone).toBeUndefined();
+  });
+});
+
+describe('the room kept for recording', () => {
+  // Downloads and study files always leave 500 MB free on the phone for new recordings (RECORDING_RESERVE_BYTES).
+  const RESERVE = 500 * 1024 * 1024;
+  const PHONE = 'content://com.android.externalstorage.documents/tree/primary%3ADocuments';
+  const IPHONE = 'file:///private/var/mobile/Containers/Shared/AppGroup/A1/File%20Provider%20Storage/Backups';
+
+  it('stops a backup saved on the phone itself while 500 MB is still free, and leaves none of it', async () => {
+    // Why: a backup saved on the phone wrote until the phone was full, so the translator had no room to record the next verse.
+    await world.phone.store.put({ event: record(world.phone, ME, 3_000_000).event, status: 'pending' });
+    world.free = RESERVE + 1_000_000;
+    const dir = folderAt(PHONE);
+    expect(await backup.saveBackup(askOf(), dir)).toEqual({ outcome: 'phone-full' });
+    expect(dir.files.size).toBe(0);
+    expect(world.free).toBe(RESERVE + 1_000_000);
+  });
+
+  it('stops an iPhone\'s copy kept on the iPhone itself, leaves no half piece, and says the copy could not be written', async () => {
+    platform.OS = 'ios';
+    const dir = folderAt(IPHONE);
+    expect(await backup.keepFolder(askOf(), dir)).toMatchObject({ outcome: 'ok', changes: 1 });
+    const before = [...dir.files.keys()].sort();
+    await world.phone.store.put({ event: record(world.phone, ME, 3_000_000).event, status: 'pending' });
+    world.free = RESERVE + 1_000_000;
+    expect(await backup.updateFolder(askOf({ password: '' }), dir)).toEqual({ outcome: 'phone-full' });
+    // The changes' small piece went in whole before the recording, and the next update keeps it; nothing of the recording stays.
+    const added = [...dir.files].filter(([name]) => !before.includes(name)).map(([, f]) => f.size);
+    expect(added.every((size) => size < 100_000)).toBe(true);
+    expect(world.free).toBe(RESERVE + 1_000_000 - added.reduce((n, size) => n + size, 0));
+    expect((await backup.readRecords(ME)).folder?.folderGone).toBe(NOW);
+    // With room made, the same update goes through.
+    world.free = RESERVE + 10_000_000;
+    expect(await backup.updateFolder(askOf({ password: '' }), dir)).toMatchObject({ outcome: 'ok', recordings: 1 });
+  });
+
+  it('lets the copy on a memory card go on though the phone itself is short of room', async () => {
+    // The card is not the phone's own storage: writing there takes nothing from the room for recording.
+    await world.phone.store.put({ event: record(world.phone, ME, 3_000_000).event, status: 'pending' });
+    world.free = RESERVE - 1;
+    expect(await backup.keepFolder(askOf(), folderAt(CARD))).toMatchObject({ outcome: 'ok', recordings: 1 });
+    expect(await backup.saveBackup(askOf(), folderAt(STICK))).toMatchObject({ outcome: 'ok', recordings: 1 });
   });
 });
 

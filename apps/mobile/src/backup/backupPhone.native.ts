@@ -8,7 +8,7 @@ import {
   type BackupFile, type BackupFolder, type BackupNamedFile, type BackupFolderReadable, type BackupOut, type BackupReadable, type BackupSeal
 } from '@langquest-next/sync/backup';
 import * as Crypto from 'expo-crypto';
-import { Directory, File, FileMode } from 'expo-file-system';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { backupNative } from '../../modules/backup-native';
 import { diagnostics } from '../diagnostics/diagnostics';
@@ -17,9 +17,10 @@ import { signOpenLanguage } from '../nearby/signOpenLanguage';
 import { deviceOnlyStorage } from '../server/secureStorage';
 import { getStore } from '../storage/store';
 import { getBlobStore } from '../sync/blobs';
+import { RECORDING_RESERVE_BYTES } from '../sync/blobsModel';
 import { backupCryptoOf, type BackupAes } from './backupCryptoModel';
 import { heldOf, heldIn, notHeld, readHeld, type BackupIds } from './backupHeld';
-import { BackupStopped, backupFileName, backupRecords, goesWithPhone, type BackupOutcome, type BackupRecord, type BackupRecords, type BackupSaved, type BackupWaiting, type PreparedSeal, type SaveAsk } from './backupModel';
+import { BackupNoRoom, BackupStopped, backupFileName, backupRecords, folderPlace, goesWithPhone, roomGuard, type BackupOutcome, type BackupRecord, type BackupRecords, type BackupSaved, type BackupWaiting, type PreparedSeal, type SaveAsk } from './backupModel';
 
 /**
  * Backups on an Android phone or an iPhone (docs/backups.md): save one to a folder the person
@@ -103,14 +104,50 @@ export function readableFile(file: File): BackupReadable {
   return { size: file.size ?? 0, read: (offset, length) => readAt(file, offset, length) };
 }
 
+/** Told each write's size before it goes; throws `BackupNoRoom` when it would eat into the room kept for recording. */
+export type RoomCheck = (bytes: number) => void;
+
+/** The phone's own free room; null when the system does not say. */
+function freeRoom(): number | null {
+  try {
+    return Paths.availableDiskSpace;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The guard for a backup or restore that writes to the phone's own storage: it stops while
+ * `RECORDING_RESERVE_BYTES` (500 MB) is still free, so the translator can still record. One run
+ * shares one guard over all its files.
+ */
+export const phoneRoom = (): RoomCheck => roomGuard(freeRoom, RECORDING_RESERVE_BYTES);
+
+/**
+ * The guard for writing into a picked folder, by its address: none on a card or a stick, which is not
+ * the phone's own storage (Android's kept folder is only ever there). A folder on the phone, another
+ * app's (which keeps the file on the phone until it is uploaded) or one the address does not place is.
+ */
+export const roomFor = (uri: string): RoomCheck | undefined => (folderPlace(uri) === 'removable' ? undefined : phoneRoom());
+
 /**
  * A file on the card. Once closed it is forced onto it (the backup-native module), so "Saved" is not said
  * of bytes still in the phone's memory; a card that failed or went away meanwhile throws, as a write to it does.
+ * `room` checks each write first: refused, the file goes at once, so no half piece keeps the room it took.
  */
-function writer(file: File): BackupOut {
+function writer(file: File, room?: RoomCheck): BackupOut {
   const handle = file.open(FileMode.WriteOnly);
   return {
-    write: (bytes) => handle.writeBytes(bytes),
+    async write(bytes) {
+      try {
+        room?.(bytes.length);
+      } catch (e) {
+        try { handle.close(); } catch { /* closed already */ }
+        try { file.delete(); } catch { /* the folder may be gone */ }
+        throw e;
+      }
+      await handle.writeBytes(bytes);
+    },
     async close() {
       handle.close();
       try {
@@ -136,7 +173,7 @@ export function filesIn(dir: Directory): Map<string, File> {
  * for each file's name, one question a file, so listing it again for every piece read or written
  * cost a folder of 200 recordings 40,000 questions to read back.
  */
-export function folderOf(dir: Directory): BackupFolder & BackupFolderReadable {
+export function folderOf(dir: Directory, room?: RoomCheck): BackupFolder & BackupFolderReadable {
   let listed: Map<string, File> | null = null;
   const here = () => (listed ??= filesIn(dir));
   return {
@@ -149,7 +186,7 @@ export function folderOf(dir: Directory): BackupFolder & BackupFolderReadable {
       here().get(name)?.delete();
       const file = dir.createFile(name, MIME);
       here().set(name, file);
-      return writer(file);
+      return writer(file, room);
     },
     async remove(name) {
       here().get(name)?.delete();
@@ -265,6 +302,8 @@ const stopping = (ask: Pick<SaveAsk, 'progress' | 'stopped'>) => (done: number, 
 /** Why writing or restoring stopped, from what was thrown; `otherwise` when it does not say. */
 export function outcomeOf(e: unknown, otherwise: 'failed' | 'gone', full: 'no-room' | 'phone-full' = 'no-room'): Exclude<BackupOutcome, 'ok'> {
   if (e instanceof BackupStopped) return 'cancelled';
+  // Stopped while 500 MB was still free: it is the phone's own room that is short, wherever the backup was going.
+  if (e instanceof BackupNoRoom) return 'phone-full';
   return /space|full|ENOSPC/i.test(String(e)) ? full : otherwise;
 }
 
@@ -354,11 +393,12 @@ export async function saveBackup(ask: SaveAsk, dir: Directory, sealed?: Promise<
       return { outcome: 'nothing' };
     }
     const at = new Date(ask.now);
+    const room = roomFor(dir.uri);
     const written = await writeBackupFile(seal, planned, {
       async openPart(part) {
         const file = dir.createFile(backupFileName(at, ask.plainNames, part), MIME);
         made.push(file);
-        return writer(file);
+        return writer(file, room);
       }
     }, { progress: stopping(ask) });
     const summary = summaryOf(written.index);
@@ -568,7 +608,7 @@ async function bringUpToDate(ask: Omit<SaveAsk, 'plainNames'>, kept: KeptFolder,
     const { planned, ids } = await planFor(ask, seal);
     // What this phone's backups held was unsent here then: gone from its log since, the server has it.
     const were = heldIn([await heldBy(ask.actorId, 'folder'), await heldBy(ask.actorId, 'apart')]);
-    const updated = await updateKeptFolder(seal, planned, folderOf(dir), { store, hasFile: (f) => onPhone(blobs, f), wasUnsent: were }, { progress: stopping(ask), newHeader: moved || stored.newHeader === true });
+    const updated = await updateKeptFolder(seal, planned, folderOf(dir, roomFor(dir.uri)), { store, hasFile: (f) => onPhone(blobs, f), wasUnsent: were }, { progress: stopping(ask), newHeader: moved || stored.newHeader === true });
     if (moved || stored.newHeader === true) await headerTaken(ask.actorId, header);
     await folderKnown(ask.actorId, header.id, updated.seq);
     await store.setMeta(heldKey(ask.actorId, 'folder'), JSON.stringify(heldOf(ids)));

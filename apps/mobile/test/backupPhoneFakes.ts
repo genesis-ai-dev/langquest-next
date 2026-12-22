@@ -26,8 +26,21 @@ export const world = {
   writeFails: null as string | null,
   /** The files forced onto the card (modules/backup-native), by name, in order; and what forcing one throws. */
   forced: [] as string[],
-  forceFails: null as string | null
+  forceFails: null as string | null,
+  /** The phone's own free room, in bytes; null when the system does not say. A file on the phone takes from it, and gives it back when deleted. */
+  free: null as number | null
 };
+
+/** The room the system says is free on the phone, as expo-file-system's `Paths`. */
+export const Paths = {
+  get availableDiskSpace() {
+    if (world.free === null) throw new Error('not known');
+    return world.free;
+  }
+};
+
+/** A folder on a card or a stick, by its volume's name (`6BFE-131A`): not on the phone. */
+const onCard = (uri: string) => /tree\/[0-9A-F]{4}-[0-9A-F]{4}/i.test(uri);
 
 /** The build's own backup module, on a phone that has it. */
 export const backupNative = {
@@ -39,13 +52,17 @@ export const backupNative = {
 };
 
 export class FakeFile {
-  constructor(private readonly called: string, private readonly gone: () => void, public bytes = new Uint8Array(0)) {}
+  constructor(private readonly called: string, private readonly gone: () => void, public bytes = new Uint8Array(0), private readonly onPhone = false) {}
   get name() { world.names += 1; return this.called; }
   get size() { return this.bytes.length; }
   get uri() { return `content://card/${this.called}`; }
   exists = true;
   create() { this.exists = true; }
-  delete() { this.exists = false; this.gone(); }
+  delete() {
+    if (this.onPhone && world.free !== null && this.exists) world.free += this.bytes.length;
+    this.exists = false;
+    this.gone();
+  }
   open(_mode?: string) {
     let offset = 0;
     return {
@@ -53,6 +70,11 @@ export class FakeFile {
       readBytes: async (n: number) => this.bytes.slice(offset, offset + n),
       writeBytes: async (b: Uint8Array) => {
         if (world.writeFails) throw new Error(world.writeFails);
+        if (this.onPhone && world.free !== null) {
+          // As a phone's own storage: what does not fit is not written.
+          if (b.length > world.free) throw new Error('ENOSPC: no space left on device');
+          world.free -= b.length;
+        }
         const both = new Uint8Array(this.bytes.length + b.length);
         both.set(this.bytes); both.set(b, this.bytes.length);
         this.bytes = both;
@@ -73,7 +95,7 @@ export class FakeDirectory {
   get files() { return this.node.files; }
   list() { return [...this.node.files.values(), ...this.node.dirs.values()]; }
   createFile(name: string) {
-    const f = new FakeFile(name, () => { this.node.files.delete(name); });
+    const f = new FakeFile(name, () => { this.node.files.delete(name); }, new Uint8Array(0), !onCard(this.uri));
     this.node.files.set(name, f);
     return f;
   }
@@ -86,7 +108,7 @@ export class FakeDirectory {
 
 export const folderAt = (uri: string) => new FakeDirectory(uri) as unknown as Directory & FakeDirectory;
 
-export const fileSystem = { File: FakeFile, Directory: FakeDirectory, FileMode: { ReadOnly: 'r', WriteOnly: 'w' } };
+export const fileSystem = { File: FakeFile, Directory: FakeDirectory, Paths, FileMode: { ReadOnly: 'r', WriteOnly: 'w' } };
 
 export const secureStorage = {
   deviceOnlyStorage: {
@@ -114,7 +136,7 @@ export const blobStore = {
   stagingFor(ref: { hash: string }) {
     const there = this.staged.get(ref.hash);
     if (there) return there;
-    const f = new FakeFile(ref.hash, () => { this.staged.delete(ref.hash); });
+    const f = new FakeFile(ref.hash, () => { this.staged.delete(ref.hash); }, new Uint8Array(0), true);
     f.exists = false;
     this.staged.set(ref.hash, f);
     return f;
