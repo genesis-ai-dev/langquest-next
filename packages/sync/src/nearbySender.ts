@@ -3,6 +3,7 @@ import {
   batchRowsToSend, countBatch, eventDigest, eventText, isBoundToAuthor, manifestText, NEARBY_BATCH_MAX_EVENTS, NEARBY_BATCH_MAX_TEXT_BYTES, NEARBY_NOT_CARRIED, NEARBY_VECTOR_MAX_RANGES, nearbyBytes, nearbyCopy, parseAttestation, parseBatchManifest, shouldClaim, type BatchManifest
 } from '@langquest-next/core/nearby';
 import type { NearbyBatchPage, NearbyClaimsPage, NearbySigned, NearbySigner } from './nearbyIntake';
+import type { NearbyKept } from './nearbyKept';
 import type { NearbyHost } from './nearbyUpkeep';
 
 /**
@@ -12,8 +13,11 @@ import type { NearbyHost } from './nearbyUpkeep';
 
 const LOG_PAGE = 500;
 
+/** What signing needs: the store and the turn, and no fold, so a backup signs with no language open (backupSign.ts). */
+type SigningHost = NearbyKept & Pick<NearbyHost, 'store' | 'orgId' | 'streamId' | 'actorId' | 'deviceId' | 'key' | 'commit'>;
+
 /** One batch: true when it signed one, so there may be more. */
-export async function signBatch(up: NearbyHost, signer: NearbySigner, out: NearbySigned, walked: { after: string | null }): Promise<boolean> {
+export async function signBatch(up: SigningHost, signer: NearbySigner, out: NearbySigned, walked: { after: string | null }): Promise<boolean> {
   const { store, orgId, streamId, deviceId } = up;
   const key = signer.publicKey;
   const counter = await up.number(up.key('nearbyCount', key));

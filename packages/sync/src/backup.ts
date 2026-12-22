@@ -4,6 +4,7 @@
  * entry is: only a phone saves or restores one, and the server's job opens one.
  */
 export * from './backupContents';
+export * from './backupSign';
 export * from './backupWrite';
 export * from './backupKeep';
 export * from './backupRead';

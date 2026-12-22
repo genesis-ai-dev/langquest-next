@@ -1,7 +1,9 @@
 import { MemoryStore } from '@langquest-next/sync';
+import { signUnsent } from '@langquest-next/sync/backup';
 import { unsentFilesKey } from '../../../packages/sync/src/unsentFiles';
 import { backupKeyPair } from '../../../packages/sync/src/testing/backupCrypto';
-import { blobStore, folderAt, newPhone, record, unsentUnit, world, type Phone } from './backupPhoneFakes';
+import { signerOf, teammate, unitBy } from '../../../packages/sync/test/nearbyFixtures';
+import { backupNative, blobStore, folderAt, newPhone, record, unsentUnit, world, type Phone } from './backupPhoneFakes';
 
 /**
  * Saving a backup and the kept folder on a phone (src/backup/backupPhone.native.ts, docs/backups.md),
@@ -13,8 +15,10 @@ vi.mock('react-native', () => ({ Platform: platform }));
 vi.mock('../src/server/secureStorage', async () => (await import('./backupPhoneFakes')).secureStorage);
 vi.mock('../src/storage/store', () => ({ getStore: async () => world.phone.store }));
 vi.mock('../src/sync/blobs', () => ({ getBlobStore: async () => blobStore }));
-vi.mock('../src/diagnostics/diagnostics', () => ({ diagnostics: { allow: () => undefined, record: () => undefined } }));
-vi.mock('../src/nearby/nearbyPhone.native', () => ({ nearbyMarks: async () => ({ all: async () => [], put: async () => undefined }), phoneSignerFor: async () => null, readRevoked: async () => null, ROOT_KEYS: new Map() }));
+/** What this phone signs with, none unless a test gives it; and what it recorded of its backups. */
+const nearby = vi.hoisted(() => ({ signer: async (_orgId: string): Promise<unknown> => null, said: [] as { n: Record<string, number>; t: Record<string, string> }[] }));
+vi.mock('../src/diagnostics/diagnostics', () => ({ diagnostics: { allow: () => undefined, record: (_kind: string, r: (typeof nearby.said)[number]) => { nearby.said.push(r); } } }));
+vi.mock('../src/nearby/nearbyPhone.native', () => ({ nearbyMarks: async () => ({ all: async () => [], put: async () => undefined }), phoneSignerFor: (orgId: string) => nearby.signer(orgId), readRevoked: async () => null, ROOT_KEYS: new Map() }));
 vi.mock('../src/backup/backupCryptoModel', async () => {
   const { nodeBackupCrypto } = await import('../../../packages/sync/src/testing/backupCrypto');
   return { backupCryptoOf: (_random: unknown, _aes: unknown, rest: (done: number) => Promise<void>) => {
@@ -23,7 +27,7 @@ vi.mock('../src/backup/backupCryptoModel', async () => {
     return { ...node, scrypt: async (...a: Parameters<typeof node.scrypt>) => { await rest(0.5); return node.scrypt(...a); } };
   } };
 });
-vi.mock('expo-crypto', () => ({ AESEncryptionKey: { generate: async () => undefined } }));
+vi.mock('expo-crypto', () => ({ AESEncryptionKey: { generate: async () => undefined }, randomUUID: () => 'd-ana' }));
 vi.mock('expo-file-system', async () => (await import('./backupPhoneFakes')).fileSystem);
 vi.mock('../modules/backup-native', async () => ({ backupNative: (await import('./backupPhoneFakes')).backupNative }));
 
@@ -59,6 +63,7 @@ beforeEach(async () => {
   world.disk.clear();
   Object.assign(world, { writeFails: null, forceFails: null, forced: [], cards: ['6BFE-131A', '1A2B-3C4D'], pickedAt: [] });
   platform.OS = 'android';
+  Object.assign(nearby, { signer: async () => null, said: [] });
   world.phone = await newPhone(ME);
 });
 afterAll(() => { vi.unstubAllEnvs(); });
@@ -408,6 +413,148 @@ describe('stopping, and a card in trouble', () => {
     expect(await old).toEqual({ outcome: 'gone' });
     expect(fresh.files.size).toBeGreaterThan(0);
     expect((await backup.keptFolder(ME))?.uri).toBe(fresh.uri);
+  });
+});
+
+describe('work signed for the backup', () => {
+  /** This phone holds Ana's certificate. No language is open in any of these: the engine asks for none. */
+  async function signing() {
+    const ana = await teammate(ME);
+    nearby.signer = async () => signerOf(ana);
+    world.phone = await newPhone(ME, { empty: true });
+    let n = 0;
+    return { ana, work: (streamId = 'L1') => ({ ...unitBy(ana, `luke${++n}`), orgId: 'o', streamId }) };
+  }
+  const waits = async (streamId = 'L1') => (await world.phone.store.pendingPage('o', streamId, null, 100)).map((l) => (l.via && 'batch' in l.via ? l.via.batch : null));
+  const lastSaid = () => nearby.said.at(-1)!;
+
+  it('is signed with no language open, in every language, in the kept folder and in a backup saved by hand', async () => {
+    // Why: only the open language was signed. A copy made as the app was left while it started held the work unsigned,
+    // and the web app refused it to the admin who uploaded the card (2026-12-22).
+    const { work } = await signing();
+    await world.phone.store.put({ event: work(), status: 'pending' });
+    await world.phone.store.put({ event: work('L2'), status: 'pending' });
+    expect(await backup.keepFolder(askOf(), folderAt(CARD))).toMatchObject({ outcome: 'ok', changes: 2 });
+    expect([await waits(), await waits('L2')]).toEqual([[1], [1]]);
+    expect(lastSaid()).toMatchObject({ n: { unsigned: 0 }, t: { event: 'folder', outcome: 'ok' } });
+    expect(lastSaid().t).not.toHaveProperty('signing');
+
+    await world.phone.store.put({ event: work(), status: 'pending' });
+    expect(await backup.saveBackup(askOf(), folderAt(STICK))).toMatchObject({ outcome: 'ok', changes: 3 });
+    expect(await waits()).toEqual([1, 2]);
+  });
+
+  it('is signed when it was saved while the backup was being made', async () => {
+    const { work } = await signing();
+    await world.phone.store.put({ event: work(), status: 'pending' });
+    // A recording's change lands right after the signing, before the backup reads the log.
+    const { store } = world.phone;
+    const streams = store.unsentStreams.bind(store);
+    let asked = 0;
+    store.unsentStreams = async () => {
+      asked += 1;
+      if (asked === 2) await store.put({ event: work(), status: 'pending' });
+      return streams();
+    };
+    expect(await backup.keepFolder(askOf(), folderAt(CARD))).toMatchObject({ outcome: 'ok', changes: 2 });
+    expect(await waits()).toEqual([1, 2]);
+    expect(lastSaid().n).toMatchObject({ unsigned: 0 });
+  });
+
+  it('is read again when another signed it meanwhile, the language open or a backup saved by hand', async () => {
+    // Why: finding nothing left to sign ended the reading, with the work held as it was before it was signed.
+    const { ana, work } = await signing();
+    await world.phone.store.put({ event: work(), status: 'pending' });
+    const { store } = world.phone;
+    const streams = store.unsentStreams.bind(store);
+    let asked = 0;
+    store.unsentStreams = async () => {
+      asked += 1;
+      if (asked === 2) await store.put({ event: work(), status: 'pending' });
+      if (asked === 3) await signUnsent(store, new Set(['o']), { actorId: ME, deviceId: async () => ana.deviceId, signerFor: async () => signerOf(ana) });
+      return streams();
+    };
+    await backup.keepFolder(askOf(), folderAt(CARD));
+    expect(await waits()).toEqual([1, 2]);
+    expect(lastSaid()).toMatchObject({ n: { changes: 2, unsigned: 0 } });
+  });
+
+  it('is saved unsigned when it cannot be signed, and the phone says how much and why', async () => {
+    const { ana, work } = await signing();
+    await world.phone.store.put({ event: work(), status: 'pending' });
+    nearby.signer = async () => null;
+    expect(await backup.keepFolder(askOf(), folderAt(CARD))).toMatchObject({ outcome: 'ok', changes: 1 });
+    expect(lastSaid()).toMatchObject({ n: { unsigned: 1 }, t: { outcome: 'ok', signing: 'no-key' } });
+    nearby.signer = async () => { throw new TypeError('the key could not be read'); };
+    expect(await backup.updateFolder(askOf({ password: '' }))).toMatchObject({ outcome: 'ok', changes: 1 });
+    expect(lastSaid()).toMatchObject({ n: { unsigned: 1 }, t: { signing: 'failed', error: 'TypeError' } });
+    // Signed at the next update: the unsigned piece goes, and the signed one takes its place.
+    nearby.signer = async () => signerOf(ana);
+    const dir = folderAt(CARD);
+    const before = [...dir.files.keys()];
+    await backup.updateFolder(askOf({ password: '' }));
+    expect(lastSaid()).toMatchObject({ n: { unsigned: 0, wrote: 1, removed: 1 } });
+    expect(pieces(dir)).toBe(1);
+    expect([...dir.files.keys()]).not.toEqual(before);
+  });
+});
+
+describe('the copy following the work by itself', () => {
+  beforeEach(async () => {
+    await backup.backupOrgsHere(ME, ['o']);
+    await backup.keepFolder(askOf(), folderAt(CARD));
+    nearby.said = [];
+  });
+  const add = () => world.phone.store.put({ event: unsentUnit(ME), status: 'pending' });
+  const lacks = async () => (await backup.unsentHere(askOf())).card;
+
+  it('takes in work soon after it is saved, tells the screens, and writes nothing when it has it all', async () => {
+    let told = 0;
+    const off = backup.onKeptUpdated(() => { told += 1; });
+    await backup.updateKept(ME, true);
+    expect([nearby.said.length, told]).toEqual([0, 0]);
+    await add();
+    await backup.updateKept(ME, true);
+    expect([nearby.said.length, told]).toEqual([1, 1]);
+    expect(await lacks()).toEqual({ changes: 0, recordings: 0 });
+    // Also when it could not be written: the line says the card is out.
+    folderAt(CARD).exists = false;
+    await backup.updateKept(ME);
+    off();
+    await backup.updateKept(ME);
+    expect(told).toBe(2);
+  });
+
+  it('is made again when work was saved after the update under way had read it', async () => {
+    // Why: a recording is still being saved as the app is left; the one update there was had read the log before it.
+    let written: () => void = () => undefined;
+    const card = new Promise<void>((done) => { written = done; });
+    let writing = false;
+    const force = vi.spyOn(backupNative, 'force').mockImplementation(async () => { writing = true; await card; return true; });
+    await add();
+    const first = backup.updateKept(ME);
+    await vi.waitFor(() => { expect(writing).toBe(true); });
+    await add();
+    const second = backup.updateKept(ME);
+    await new Promise((r) => setTimeout(r, 5));
+    written();
+    await Promise.all([first, second]);
+    force.mockRestore();
+    expect(nearby.said).toHaveLength(2);
+    expect(await lacks()).toEqual({ changes: 0, recordings: 0 });
+  });
+
+  it('does nothing with the copy off, on an iPhone, or where no organization has backups on', async () => {
+    await add();
+    platform.OS = 'ios';
+    await backup.updateKept(ME);
+    platform.OS = 'android';
+    await backup.backupOrgsHere(ME, []);
+    await backup.updateKept(ME);
+    await backup.backupOrgsHere(ME, ['o']);
+    await backup.stopFolder(ME);
+    await backup.updateKept(ME);
+    expect(nearby.said).toEqual([]);
   });
 });
 

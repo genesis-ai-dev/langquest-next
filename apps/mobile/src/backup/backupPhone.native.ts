@@ -3,8 +3,9 @@ import {
   BACKUP_SCRYPT_NATIVE, backupSummaryOf, newBackupId, newDataKey, parseBackupKeys, wrapForPassword, wrapForServer, type BackupCrypto, type BackupHeader, type BackupIndex
 } from '@langquest-next/core/backup';
 import { base64urlDecode, base64urlEncode } from '@langquest-next/core/nearby';
+import { ensureDeviceId } from '@langquest-next/sync';
 import {
-  BACKUP_DIAG_SCHEMA, BackupFolderHeld, backupContentsOf, FOLDER_HEADER, openBackupFolder, planPieces, unsentOrgsHere, updateKeptFolder, writeBackupFile,
+  BACKUP_DIAG_SCHEMA, BackupFolderHeld, backupContentsOf, FOLDER_HEADER, openBackupFolder, planPieces, signUnsent, unsentOrgsHere, unsignedWork, updateKeptFolder, writeBackupFile,
   type BackupFile, type BackupFolder, type BackupNamedFile, type BackupFolderReadable, type BackupOut, type BackupReadable, type BackupSeal
 } from '@langquest-next/sync/backup';
 import * as Crypto from 'expo-crypto';
@@ -12,8 +13,7 @@ import { Directory, File, FileMode } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { backupNative } from '../../modules/backup-native';
 import { diagnostics } from '../diagnostics/diagnostics';
-import { nearbyMarks } from '../nearby/nearbyPhone.native';
-import { signOpenLanguage } from '../nearby/signOpenLanguage';
+import { nearbyMarks, phoneSignerFor } from '../nearby/nearbyPhone.native';
 import { deviceOnlyStorage } from '../server/secureStorage';
 import { getStore } from '../storage/store';
 import { getBlobStore } from '../sync/blobs';
@@ -243,13 +243,37 @@ async function unsentContents(orgIds: readonly string[]) {
 type Contents = Awaited<ReturnType<typeof unsentContents>>;
 const idsOf = (pieces: Contents['pieces'], files: readonly { hash: string }[]): BackupIds => ({ rows: pieces.flatMap((p) => p.rows.map((r) => r.event.id)), files: files.map((f) => f.hash) });
 
-/** A save's pieces, and the ids of what they hold. */
-async function planFor(ask: Pick<SaveAsk, 'orgIds'>, seal: BackupSeal) {
-  // What is still unsigned is signed first, where Share nearby can sign, so the web app can deliver it as its author's (decision 236).
-  await signOpenLanguage().catch(() => undefined);
-  const { pieces, files } = await unsentContents(ask.orgIds);
+/** How many times a save reads the unsent work, when more is saved on the phone meanwhile. */
+const READS = 3;
+
+/**
+ * The unsent work, signed first where this phone holds its author's certificate, so the web app can
+ * deliver it as its author's (decision 236): in every language, open or not. Work saved between the
+ * signing and the reading, as a recording is while the app is left, is signed too and read again.
+ * `diag` says what still went unsigned, and why.
+ */
+async function signedContents(ask: Pick<SaveAsk, 'actorId' | 'orgIds'>) {
+  const store = await getStore();
+  const sign = () => signUnsent(store, new Set(ask.orgIds), {
+    actorId: ask.actorId, deviceId: () => ensureDeviceId(store, () => Crypto.randomUUID()), signerFor: (orgId) => phoneSignerFor(orgId, ask.actorId)
+  });
+  let signed = await sign();
+  let contents = await unsentContents(ask.orgIds);
+  for (let read = 1; read < READS && unsignedWork(contents.pieces) > 0; read++) {
+    signed = await sign();
+    // Nothing left to sign may be another's doing, the open language's or a second backup's: read what it signed. Only what cannot be signed ends it.
+    if (signed.events === 0 && signed.signing !== 'ok') break;
+    contents = await unsentContents(ask.orgIds);
+  }
+  const unsigned = unsignedWork(contents.pieces);
+  return { ...contents, diag: { n: { unsigned }, t: unsigned > 0 ? { signing: signed.signing, ...(signed.error ? { error: signed.error } : {}) } : {} } };
+}
+
+/** A save's pieces, the ids of what they hold, and what `diag` says of the signing. */
+async function planFor(ask: Pick<SaveAsk, 'actorId' | 'orgIds'>, seal: BackupSeal) {
+  const { pieces, files, diag: signing } = await signedContents(ask);
   const saved = await filesToSave(files);
-  return { planned: await planPieces(seal, pieces, saved), ids: idsOf(pieces, saved) };
+  return { planned: await planPieces(seal, pieces, saved), ids: idsOf(pieces, saved), signing };
 }
 
 const heldBy = async (actorId: string, what: 'apart' | 'folder') => readHeld(await (await getStore()).meta(heldKey(actorId, what)));
@@ -378,7 +402,7 @@ export async function saveBackup(ask: SaveAsk, dir: Directory, sealed?: Promise<
     if (!BACKUPS_BUILT) return { outcome: 'no-key' };
     const { seal, kdfMs } = await (sealed ?? sealOf(ask, ask.now));
     kdf = kdfMs;
-    const { planned, ids } = await planFor(ask, seal);
+    const { planned, ids, signing } = await planFor(ask, seal);
     if (planned.length === 0) {
       diag({ ms: Date.now() - started, kdfMs }, { event: 'save', outcome: 'nothing' });
       return { outcome: 'nothing' };
@@ -397,7 +421,7 @@ export async function saveBackup(ask: SaveAsk, dir: Directory, sealed?: Promise<
     await keepRecord(ask.actorId, { at: ask.now, where: 'file', ...summary, parts: written.parts, ...(withPhone ? { withPhone } : {}), ...(cardOf(dir.uri) ? { dir: dir.uri } : {}) });
     // One saved on the phone itself is lost with it, so what an older one kept apart holds still counts.
     if (!withPhone) await (await getStore()).setMeta(heldKey(ask.actorId, 'apart'), JSON.stringify(heldOf(ids)));
-    diag({ ms: Date.now() - started, kdfMs, ...summary, bytes: written.bytes, parts: written.parts, pieces: written.pieces }, { event: 'save', outcome: 'ok' });
+    diag({ ms: Date.now() - started, kdfMs, ...summary, bytes: written.bytes, parts: written.parts, pieces: written.pieces, ...signing.n }, { event: 'save', outcome: 'ok', ...signing.t });
     return { outcome: 'ok', ...summary, parts: written.parts, names: made.map((f) => f.name) };
   } catch (e) {
     // Half a backup that looks whole is never left: a file without its trailer is refused anyway, and goes.
@@ -549,9 +573,19 @@ async function headerTaken(actorId: string, header: BackupHeader): Promise<void>
 }
 
 let updating: Promise<BackupSaved> | null = null;
+const updated = new Set<() => void>();
 function oneUpdate(update: () => Promise<BackupSaved>): Promise<BackupSaved> {
-  updating ??= update().finally(() => { updating = null; });
+  updating ??= update().finally(() => {
+    updating = null;
+    for (const heard of [...updated]) heard();
+  });
   return updating;
+}
+
+/** Told each time an update of the kept folder ends, however it went: it also updates by itself with the app open, behind a screen that says how it stands. */
+export function onKeptUpdated(heard: () => void): () => void {
+  updated.add(heard);
+  return () => { updated.delete(heard); };
 }
 
 /**
@@ -579,6 +613,26 @@ export async function updateFolder(ask: Omit<SaveAsk, 'plainNames'>, picked?: Di
 }
 
 /**
+ * Android's kept folder brought up to date by itself: as the app leaves the screen, and soon after work
+ * is saved (`soon`, useCopySoon.ts), which writes nothing when the folder has it all. One already
+ * under way may have read the work before the last of it was saved: then another follows.
+ */
+export async function updateKept(actorId: string, soon = false): Promise<void> {
+  if (Platform.OS !== 'android' || !(await keptFolder(actorId))?.on) return;
+  const orgIds = await backupOrgsHere(actorId, null);
+  if (orgIds.length === 0) return;
+  const lacks = async () => {
+    const { card } = await unsentHere({ actorId, orgIds });
+    return !card || card.changes + card.recordings > 0;
+  };
+  if (soon && !(await lacks())) return;
+  const update = () => updateFolder({ actorId, orgIds, password: '', now: Date.now() });
+  const joined = updating !== null;
+  const { outcome } = await update();
+  if (joined && outcome === 'ok' && await lacks()) await update();
+}
+
+/**
  * Android's kept folder as it is now, not as its last update left it, for what the fold and Me say of
  * it: updated again when it was in trouble, since the card may be back in, or when it is not there,
  * renamed or removed since. Whether it was, so what the phone keeps of it is read again.
@@ -587,8 +641,7 @@ export async function lookAtKept(actorId: string): Promise<boolean> {
   const kept = await keptFolder(actorId);
   if (Platform.OS !== 'android' || !kept?.on) return false;
   if (!(await readRecords(actorId)).folder?.folderGone && isThere(() => new Directory(kept.uri))) return false;
-  const orgIds = await backupOrgsHere(actorId, null);
-  if (orgIds.length > 0) await updateFolder({ actorId, orgIds, password: '', now: Date.now() });
+  await updateKept(actorId);
   return true;
 }
 
@@ -612,18 +665,18 @@ async function bringUpToDate(ask: Omit<SaveAsk, 'plainNames'>, kept: KeptFolder,
   try {
     const store = await getStore();
     const blobs = await getBlobStore();
-    const { planned, ids } = await planFor(ask, seal);
+    const { planned, ids, signing } = await planFor(ask, seal);
     // What this phone's backups held was unsent here then: gone from its log since, the server has it.
     const were = heldIn([await heldBy(ask.actorId, 'folder'), await heldBy(ask.actorId, 'apart')]);
-    const updated = await updateKeptFolder(seal, planned, folderOf(dir()), { store, hasFile: (f) => onPhone(blobs, f), wasUnsent: were }, { progress: stopping(ask), newHeader: moved || stored.newHeader === true });
+    const wrote = await updateKeptFolder(seal, planned, folderOf(dir()), { store, hasFile: (f) => onPhone(blobs, f), wasUnsent: were }, { progress: stopping(ask), newHeader: moved || stored.newHeader === true });
     if (moved || stored.newHeader === true) await headerTaken(ask.actorId, header);
-    await folderKnown(ask.actorId, header.id, updated.seq);
+    await folderKnown(ask.actorId, header.id, wrote.seq);
     await store.setMeta(heldKey(ask.actorId, 'folder'), JSON.stringify(heldOf(ids)));
     if (picked && picked.uri !== kept.uri) await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify({ uri: picked.uri, on: true } satisfies KeptFolder));
-    const summary = summaryOf([updated.index]);
-    const { only } = updated;
+    const summary = summaryOf([wrote.index]);
+    const { only } = wrote;
     await keepRecord(ask.actorId, { at: ask.now, where: 'folder', ...summary, parts: 1, ...(only.changes + only.recordings > 0 ? { only } : {}) });
-    diag({ ms: Date.now() - started, wrote: updated.wrote, kept: updated.kept, removed: updated.removed, ...summary }, { event: 'folder', outcome: 'ok' });
+    diag({ ms: Date.now() - started, wrote: wrote.wrote, kept: wrote.kept, removed: wrote.removed, ...summary, ...signing.n }, { event: 'folder', outcome: 'ok', ...signing.t });
     return { outcome: 'ok', ...summary, parts: 1, names: [] };
   } catch (e) {
     if (e instanceof BackupFolderHeld) {
