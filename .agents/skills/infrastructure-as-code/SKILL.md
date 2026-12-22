@@ -12,7 +12,7 @@ that anyone on the team can re-run. Dashboards are for reading: logs,
 metrics, and checking that reality matches the files.
 
 Why it matters here: the team is small and distributed, environments
-(local, preview, production) must match, and PLAN.md section 2 records what
+(local, production) must match, and PLAN.md section 2 records what
 happens when versions and schemas drift apart. A setting made by clicking cannot be
 reviewed, reproduced, rolled back, or noticed when it drifts.
 
@@ -52,11 +52,11 @@ reviewed, reproduced, rolled back, or noticed when it drifts.
 | Hosted project refs | `[remotes.<env>] project_id` in `supabase/config.toml` (plain) | read by scripts | a test holds the dashboard's `SUPABASE_URL` var to it |
 | Edge function secrets | encrypted root `.env.<environment>`; where each goes is `destinations` in `scripts/secrets.mjs` | `npm run secrets -- <env>` | `npm run secrets -- <env> --check` (digests) |
 | Vault secrets | derived by `scripts/secrets.mjs` (`vault.create_secret` / `vault.update_secret`) | the same command | the same check |
-| Cloudflare invite-email Worker | `apps/invite-email/wrangler.jsonc` (`env.preview` is the `-preview` Worker) | Workers Builds: `main` runs `npm run email:deploy`, `develop` runs `email:deploy:preview` (`docs/cloudflare.md`, decisions.md 43 and 50). The same commands deploy by hand | `wrangler deploy --dry-run --env=[preview]` |
-| Cloudflare dashboard | `apps/web/wrangler.jsonc` (`env.preview` likewise); the page reads `apps/mobile/.env.<environment>` | the same, `npm run web:deploy` / `web:deploy:preview` | the same |
-| Worker public settings | `vars` in the wrangler file, per environment | every deploy | `wrangler deploy --dry-run` lists them |
-| Worker secrets | encrypted root `.env.<environment>` (or read from Supabase: the service-role key); names in each environment's `secrets.required` | `npm run secrets -- <env>`, never a deploy; builds hold no key (decisions.md 51) | a deploy fails while one is missing; `npm run secrets -- <env> --check` |
-| Mobile build profiles, channels | `apps/mobile/eas.json`, `apps/mobile/app.json` (`runtimeVersion` policy, plugins, permissions) | `npm run ship -- --native` / `ship` | `npm run ship -- --check` (fingerprint) |
+| Cloudflare invite-email Worker | `apps/invite-email/wrangler.jsonc` | Workers Builds: `main` runs `npm run email:deploy` (`docs/cloudflare.md`, decisions.md 43). The same command deploys by hand | `wrangler deploy --dry-run` |
+| Cloudflare dashboard | `apps/web/wrangler.jsonc`; the page reads `apps/mobile/.env.production` | the same, `npm run web:deploy` | the same |
+| Worker public settings | `vars` in the wrangler file | every deploy | `wrangler deploy --dry-run` lists them |
+| Worker secrets | encrypted root `.env.<environment>` (or read from Supabase: the service-role key); names in `secrets.required` | `npm run secrets -- <env>`, never a deploy; builds hold no key (decisions.md 51) | a deploy fails while one is missing; `npm run secrets -- <env> --check` |
+| Mobile build profiles, channels | `apps/mobile/eas.json`, `apps/mobile/app.json` (`runtimeVersion` policy, plugins, permissions) | merging to `main` (`.eas/workflows/deploy-to-testers.yml`): an update, or store builds when the native fingerprint changed | `npx @expo/fingerprint fingerprint:generate` against `main`'s |
 | Mobile public config (`EXPO_PUBLIC_*`) | plain `apps/mobile/.env.<environment>` | `npm run env:eas -- push <env>`; inlined at bundle time from that EAS environment | `supabaseConfigError` refuses a local URL in a release build |
 | EAS environment variables (builds and updates) | the same plain env files; `environment` on each `eas.json` profile | `npm run env:eas -- push <env>` | `eas env:list --environment <env>` |
 
@@ -68,11 +68,11 @@ setting and its exact values in `docs/` and say so in the task summary.
 
 Public settings are plain, in the platform's own file (`EXPO_PUBLIC_*` in
 `apps/mobile/.env.<env>`, wrangler `vars`, `config.toml` remotes). Secrets
-are committed **encrypted** with [dotenvx](https://dotenvx.com) in one file
-per hosted environment, `.env.preview` and `.env.production` at the
+are committed **encrypted** with [dotenvx](https://dotenvx.com) in one file,
+`.env.production` at the
 repository root, so nobody passes `.env` files around (`docs/environments.md`,
-decisions.md 51). Each carries its public key; the matching private key
-(`DOTENV_PRIVATE_KEY_PREVIEW` or `_PRODUCTION`) sits in the one untracked
+decisions.md 51). It carries its public key; the matching private key
+(`DOTENV_PRIVATE_KEY_PRODUCTION`) sits in the one untracked
 `.env.keys` at the repository root, shared once through a password manager.
 Anyone can add or change a secret with the public key. Only holders of the
 private key can read it. No build system holds a key: `npm run secrets`
@@ -81,16 +81,16 @@ applies secrets, and deploys never carry them.
 | File | Holds | Read by |
 | --- | --- | --- |
 | `apps/mobile/.env.development` | local Supabase URL and key, plain | `npm start`, `ios`, `android`, `web` (through `dotenvx run`, with Expo's own loader off) |
-| `apps/mobile/.env.preview`, `.env.production` | the app's hosted config, plain | `npm run env:eas -- push <env>` copies it to the EAS environment, which EAS Build and `ship` read; the dashboard page's build |
+| `apps/mobile/.env.production` | the app's hosted config, plain | `npm run env:eas -- push production` copies it to the EAS environment, which EAS's builds and updates read; the dashboard page's build |
 | `apps/mobile/.env.development.local` | a person's own dev login | `npm start`; ignored by git |
-| `.env.preview`, `.env.production` | secrets, encrypted | `npm run secrets -- <env>`; `npm run diag -- --hosted` |
+| `.env.production` | secrets, encrypted | `npm run secrets -- production`; `npm run diag -- --hosted` |
 | `apps/mobile/.env.example` | names only | people |
 
 Commands, all from the repository root:
 
 | Task | Command | What it does |
 | --- | --- | --- |
-| Change a value | `npm run env:update -- <env> KEY ['value']` | The name picks the file: `EXPO_PUBLIC_*` goes plain into the app's file, then it shows the EAS diff and asks before pushing (preview and production); anything else is encrypted into `.env.<env>` (asks for the value, hidden, when it is left out). Commits that file alone |
+| Change a value | `npm run env:update -- <env> KEY ['value']` | The name picks the file: `EXPO_PUBLIC_*` goes plain into the app's file, then it shows the EAS diff and asks before pushing (production); anything else is encrypted into `.env.<env>` (asks for the value, hidden, when it is left out). Commits that file alone |
 | Apply secrets | `npm run secrets -- <env> [--check]` | Sets Worker, Edge Function and Vault secrets and the projection job; compares first and asks |
 | Check EAS for drift | `npm run env:eas -- diff <env>` | Names keys that differ between the committed file and EAS; exits 1 on any difference |
 | Push the file to EAS | `npm run env:eas -- push <env>` | Refuses an uncommitted file, shows the diff, asks, pushes |
@@ -113,7 +113,7 @@ Commands, all from the repository root:
 - Never print decrypted values. To check one, show its hostname, length or
   whether it is set.
 - Never hand-edit an encrypted env file or an EAS variable. Use `env:update`.
-- `env:update` of an app setting for preview or production, `env:eas -- push`
+- `env:update` of an app setting for production, `env:eas -- push`
   and `npm run secrets` change hosted systems. Ask before running them unless the user already said to, and let
   the user type secret values at the hidden prompt rather than passing them
   as arguments.

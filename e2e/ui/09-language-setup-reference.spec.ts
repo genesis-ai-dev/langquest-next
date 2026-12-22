@@ -56,7 +56,7 @@ test('SETUP-050 Bibles: the organization\'s and a language\'s', async ({ page })
   await referenceLibrary(page);
   await text(page, 'Bibles').click();
   await expectOnScreen(page, 'What this language’s team is offered', /Recommended · \d+/i);
-  // No Bible is in the local library: Recommend here and Stop recommending here need the preview environment.
+  // No Bible is in the local library, so Recommend here and Stop recommending here are not covered.
   await expectOnScreen(page, /No Bible is recommended here yet\.|Not recommended here/);
 });
 

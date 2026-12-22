@@ -34,8 +34,9 @@ of these kinds, each with a fixed list of fields (`DIAG_SCHEMA`):
 Every delivery also sends the phone's context: install id, OS and version,
 model (Android), the store build installed (`appVersion`: the store's
 version and the build number, `2026.1030.1319 (48)`, since 2026-11-03),
-runtime version, EAS update id and channel, whether the embedded bundle is
-running, reducer and protocol versions. Feedback carries the same.
+runtime version, EAS update id and channel (`development` for a development
+build, since 2026-12-22), whether the embedded bundle is running, reducer and
+protocol versions. Feedback carries the same.
 
 **The update a record was made on:** each record also names the EAS update
 the app ran when it made it (`updateId`, none on the web), and the server
@@ -148,7 +149,9 @@ reset emails read as "one person has no way back" were Google Play's robot):
   every screen; since PR 803 the server sends it no email
   (`docs/decisions/2026-12-01-no-email-for-the-store-review-account.md`).
 - **The team's own phones and builds.** Development builds and other
-  channels than `production` (`diag.installs.context`) are a developer.
+  channels than `production` (`diag.installs.context`) are a developer. Before
+  2026-12-22 a development build made on a developer's machine sent no channel,
+  so older records of one can read as a phone in the field.
 
 A server job run that acts for one account names it in
 `diag.job_runs.profile_id`: the reset, invite and code emails (since

@@ -95,12 +95,12 @@ describe('diagnostic signals', () => {
   });
 
   it('marks our own accounts and developer builds, a level lower, and leaves our accounts out of the members', () => {
-    const sum = { a: install({ profileId: 'review', device: { freeDiskMb: 100, at: '' } }), b: install({ context: { channel: 'preview' }, device: { freeDiskMb: 100, at: '' } }) };
+    const sum = { a: install({ profileId: 'review', device: { freeDiskMb: 100, at: '' } }), b: install({ context: { channel: 'development' }, device: { freeDiskMb: 100, at: '' } }) };
     const t = signals(health(), [{ profile_id: 'review2', roles: 'translator', devices: null, last_event_at: null, installs: null, last_diag_at: null }], sum, [],
       { ours: new Set(['review', 'review2']) }).map((s) => `${s.level}: ${s.text}`);
     expect(t).toEqual([
       'watch: [our own account (store review or test)] Only 100 MB free on the phone.',
-      'watch: [a preview build] Only 100 MB free on the phone.'
+      'watch: [a development build] Only 100 MB free on the phone.'
     ]);
   });
 

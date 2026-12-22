@@ -154,7 +154,7 @@ describe('a square for each item of a fixed list (plan 5c2)', () => {
   });
 
   it('draws errors a day oldest first, with what shipped each day, and a crash day red', () => {
-    const rows = logic.listRows('releases', { hosts: [], migrations: {}, notes: [],
+    const rows = logic.listRows('releases', { migrations: {}, notes: [],
       errorsByDay: [{ day: '2026-11-17', errors: 5, crashes: 0, installs: 3 }, { day: '2026-11-16', errors: 9, crashes: 2, installs: 4 }],
       timeline: [{ at: '2026-11-17T08:00:00Z', kind: 'merge', text: 'PR 486' }, { at: '2026-11-17T09:00:00Z', kind: 'deploy', text: 'Worker' }] })!;
     expect(rows[0]!.draw).toBe('line');

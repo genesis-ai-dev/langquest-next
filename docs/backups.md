@@ -119,7 +119,7 @@ data key is wrapped twice:
 
 - **For the server:** X25519MLKEM768 to the newest key in `EXPO_PUBLIC_BACKUP_KEYS` (`kid:` and
   the 32-byte X25519 and 1184-byte ML-KEM-768 public halves). The private halves are
-  `BACKUP_SERVER_KEYS`, applied by a person (`scripts/backup-key.sh <preview|production>
+  `BACKUP_SERVER_KEYS`, applied by a person (`scripts/backup-key.sh production
   [--rotate]`); a retired id stays listed while backups made under it may exist.
 - **For the person:** their password, normalized to NFC, through scrypt. The cost is stored in the
   file: N=2^15, r=8, p=3 where the build mixes in native code (`BACKUP_SCRYPT_NATIVE`), one of the

@@ -4,7 +4,6 @@
 # app's half goes on to EAS.
 #
 #   scripts/backup-key.sh production            make one, if .env.production has none
-#   scripts/backup-key.sh preview
 #   scripts/backup-key.sh production --rotate   one more key; the old ones stay, so old backups still open
 #
 # A key is X25519 and ML-KEM-768 (the hybrid nearby sessions use), so a card
@@ -25,11 +24,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 KEY=BACKUP_SERVER_KEYS
-usage() { echo "usage: scripts/backup-key.sh <preview|production> [--rotate]" >&2; exit 2; }
+usage() { echo "usage: scripts/backup-key.sh production [--rotate]" >&2; exit 2; }
 env=""; rotate=false
 for arg in "$@"; do
   case "$arg" in
-    preview|production) env="$arg" ;;
+    production) env="$arg" ;;
     --rotate) rotate=true ;;
     *) usage ;;
   esac

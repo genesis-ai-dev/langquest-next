@@ -435,7 +435,7 @@ test('SETUP-027 What will help them: Bibles, study guides and notes', async ({ p
   await openAs(page, w, 'ADMIN');
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
-  // No Bible is in the local library (no source@1): the Bible rows, ticking and the play button need the preview environment.
+  // No Bible is in the local library (no source@1), so the Bible rows, ticking and the play button are not covered.
   await expectOnScreen(page, 'No Bibles yet');
   // A guide that is not a set turns off and on with the same row; no toast offers Undo (decision 134).
   const example = text(page, 'Example study guides');
@@ -649,7 +649,7 @@ test('SETUP-034 Share, let follow and archive a template', async ({ page }) => {
   await page.getByRole('button', { name: /^OpenBible: long sections.*copied from LangQuest/ }).last().click();
   await text(page, 'Unarchive').click();
   await expectToast(page, `${name} is back in the list.`);
-  // Taking an update needs an owner who publishes a newer version: the preview environment.
+  // Taking an update needs an owner who publishes a newer version, so it is not covered here.
   await expectOrgSent(page, w);
   expect(await orgRefused(page, w)).toEqual([]);
 });

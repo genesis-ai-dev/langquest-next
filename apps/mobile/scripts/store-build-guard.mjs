@@ -21,7 +21,7 @@ export function refusal(env) {
   return (
     `A store build (profile ${env.EAS_BUILD_PROFILE}) was started ${from}. Store builds come only from the EAS workflow ` +
     'on merges into main (.eas/workflows/deploy-to-testers.yml, decisions.md 156). Merge the change into main, ' +
-    'or build on the preview profile to try it.'
+    'or try it on a phone with npm run android:release (apps/mobile/README.md).'
   );
 }
 
