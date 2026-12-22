@@ -53,6 +53,19 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
     expect(keys(videoBoard(input({ status: { en: status([{ tonight: 'failed' }]) } }), NOW))[0]).toBe('fails');
   });
 
+  it('has the card of a video that is not on YouTube first, with the languages it misses in', () => {
+    const cards = (up: string | null) => videoBoard(input({ films: [film(), film({ tutorial: 'share', youtubeId: up, publishedAt: up && at(40) })],
+      status: { en: status([{ tonight: 'failed' }, { tutorial: 'share', title: 'Share', tonight: 'held', held: ['a cut word'] }]) } }), NOW).admin.filter((c) => c.tutorial).map((c) => [c.tutorial, c.notUp]);
+    expect(cards(null)).toEqual([['share', ['en']], ['record-a-passage', undefined]]);
+    expect(cards('dQw4w9WgXcQ')).toEqual([['record-a-passage', undefined], ['share', undefined]]);
+  });
+
+  it('keeps the newest instruction on a video with it, for its own window', () => {
+    const told = suggestion({ id: 'i1', kind: 'instruction', language: 'en', decision: 'accepted', decidedAt: at(3), madeAt: at(3), detail: 'Say it slower.' });
+    expect(en(videoBoard(input({ feedback: feedback({ suggestions: [told] }) }), NOW)).told).toMatchObject({ at: at(3), text: 'Say it slower.', fix: null });
+    expect(en(videoBoard(input(), NOW)).told).toBeUndefined();
+  });
+
   it('shows a held film\'s wrong stills, ringed, and links the film at their times (2026-11-24)', () => {
     const still = (c: string) => `${sha(c)}.jpg`;
     const heldFilm = { sha256: sha('h'), bytes: 900, stills: [

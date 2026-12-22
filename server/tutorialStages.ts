@@ -53,20 +53,24 @@ export function filmAnswer(film: { tutorial: string; language: string; at: strin
   return about.some((s) => s.decision === 'rejected' && s.madeAt >= film.at) ? 'rejected' : null;
 }
 
-/** A film the look must answer: which, and what the frame check said of it. */
-export interface FilmToAnswer { tutorial: string; language: string; tonight: 'failed' | 'held'; at: string; held: string[] }
+/** A film the look must answer: which, what the frame check said of it, and whether YouTube has no film of the video in that language. */
+export interface FilmToAnswer { tutorial: string; language: string; tonight: 'failed' | 'held'; at: string; held: string[]; notOnYouTube?: true }
 
 /**
- * The failed and held films with no answer yet, from each language's status file (e2e/tutorials/nightly.ts): the
- * videos with the most such films first, since one change often mends them all, each video's films together.
+ * The failed and held films with no answer yet, from each language's status file (e2e/tutorials/nightly.ts): first
+ * those whose video is not on YouTube in that language (`notUp`, ops.tutorial_not_up), since nobody can watch it at all
+ * (docs/decisions/2026-12-22-videos-not-on-youtube-go-first.md); then the videos with the most such films, since one
+ * change often mends them all, each video's films together.
  */
-export function filmsToAnswer(files: readonly { language: string; at: string; videos: readonly { tutorial: string; tonight: string; held?: string[] | undefined }[] }[], suggestions: readonly Answer[]): FilmToAnswer[] {
+export function filmsToAnswer(files: readonly { language: string; at: string; videos: readonly { tutorial: string; tonight: string; held?: string[] | undefined }[] }[], suggestions: readonly Answer[],
+  notUp: readonly { tutorial: string; language: string }[] = []): FilmToAnswer[] {
+  const none = new Set(notUp.map((v) => `${v.tutorial}/${v.language}`));
   const films = files.flatMap((f) => f.videos.flatMap((v): FilmToAnswer[] => {
     if (v.tonight !== 'failed' && v.tonight !== 'held') return [];
     if (filmAnswer({ tutorial: v.tutorial, language: f.language, at: f.at }, suggestions) !== null) return [];
-    return [{ tutorial: v.tutorial, language: f.language, tonight: v.tonight, at: f.at, held: v.held ?? [] }];
+    return [{ tutorial: v.tutorial, language: f.language, tonight: v.tonight, at: f.at, held: v.held ?? [], ...(none.has(`${v.tutorial}/${f.language}`) ? { notOnYouTube: true as const } : {}) }];
   }));
   const count = new Map<string, number>();
   for (const f of films) count.set(f.tutorial, (count.get(f.tutorial) ?? 0) + 1);
-  return films.sort((a, b) => count.get(b.tutorial)! - count.get(a.tutorial)! || a.tutorial.localeCompare(b.tutorial) || a.language.localeCompare(b.language));
+  return films.sort((a, b) => Number(!a.notOnYouTube) - Number(!b.notOnYouTube) || count.get(b.tutorial)! - count.get(a.tutorial)! || a.tutorial.localeCompare(b.tutorial) || a.language.localeCompare(b.language));
 }

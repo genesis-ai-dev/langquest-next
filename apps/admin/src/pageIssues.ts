@@ -1218,6 +1218,12 @@ function videoFace(a, stop, plain) {
   if (stop) return { see: firstSaid(plain) || a.title, why: [stop.label + '. ', firstSaid(stop.says), 'bad'], soFar, todo };
   return { see: firstSaid(plain) || firstSaid(a.about), why: a.suggestion ? 'Claude suggests this change.' : '', soFar, todo };
 }
+/** The box to tell Claude what to do with a video, and when Claude reads it. */
+function tellBox(a, primary) {
+  const id = esc(cardId(a)), busy = a.send && a.send.state === 'sending';
+  return '<div class="tell"><textarea id="ins-' + id + '" maxlength="2000" rows="3" aria-label="What Claude must do"' + (busy ? ' readonly' : '') + ' placeholder="' + (a.instructed ? 'Send another instruction…' : 'Tell Claude what to do…') + '"></textarea>' +
+    '<small>Claude starts at its next fix run, ' + fixRunSaid() + '.</small><button type="button"' + (primary ? ' class="primary"' : '') + ' data-instruct="' + id + '"' + (busy ? ' disabled aria-busy="true">Sending…' : '>Send to Claude') + '</button></div>';
+}
 /** One thing for an admin: what it is and where it came from, who acts next, the talk so far, and where it applies, the box to tell Claude what to do. */
 function adminCard(a, opts) {
   // In a list the card starts folded to its line (foldCard); alone (under a video's square, in the timeline's window) it is whole.
@@ -1227,9 +1233,8 @@ function adminCard(a, opts) {
   const inputs = a.suggestion && a.suggestion.inputs.length ? '<ul>' + a.suggestion.inputs.map(inputSaid).join('') + '</ul>' : '';
   const from = ADMIN_FROM[a.kind] ? esc(ADMIN_FROM[a.kind]) + (a.at ? ' · ' + when(a.at) : '') : '';
   const retry = retryButton(a);
-  const busy = a.send && a.send.state === 'sending';
-  const tell = a.instruct ? '<div class="tell"><textarea id="ins-' + id + '" maxlength="2000" rows="3" aria-label="What Claude must do"' + (busy ? ' readonly' : '') + ' placeholder="' + (ins ? 'Send another instruction…' : 'Tell Claude what to do…') + '"></textarea>' +
-    '<small>Claude starts at its next fix run, ' + fixRunSaid() + '.</small><button type="button"' + (retry ? '' : ' class="primary"') + ' data-instruct="' + id + '"' + (busy ? ' disabled aria-busy="true">Sending…' : '>Send to Claude') + '</button></div>' : '';
+  // In a video's window the box is the video's own (pageVideoStages.ts vsWindow).
+  const tell = a.instruct && !(opts && opts.tell === false) ? tellBox(a, !retry) : '';
   const stop = a.kind === 'fixFailed' && a.stopped ? a.stopped : null;
   const about = a.about ? '<p class="setup">' + esc(a.about) + '</p>' + squareChip(a) : '';
   // The action the reason recommends is the main button: Try again, Fix it in the app, or the box to tell Claude.
@@ -1247,7 +1252,7 @@ function adminCard(a, opts) {
     talk: a.reply ? '' : talkHtml(ins, a.send),
     // Every card about a video shows a picture on its face: the problem's own, else a still of the film (pageVideoStages.ts).
     pics: cardPics(a),
-    tags: (p ? problemIssueTag(p) : '') + '<span class="tag ' + (ADMIN_LEVEL[a.kind] === 'bad' || ADMIN_LEVEL[a.kind] === 'good' ? ADMIN_LEVEL[a.kind] : '') + '">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' +
+    tags: (p ? problemIssueTag(p) : '') + (a.notUp ? vsNewTag(a.notUp, p ? 2 : 1) : '') + '<span class="tag ' + (ADMIN_LEVEL[a.kind] === 'bad' || ADMIN_LEVEL[a.kind] === 'good' ? ADMIN_LEVEL[a.kind] : '') + '">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' +
       (p ? '<span>' + esc(p.languages.includes('*') ? 'Every language' : p.languages.map(languageName).join(', ')) + '</span>' : a.tutorial && a.language ? '<span>' + esc(languageName(a.language)) + '</span>' : '') + (a.suggestion && !p ? '<span>' + esc(SUGGESTION_KINDS[a.suggestion.kind] || a.suggestion.kind) + '</span>' : '') +
       // The card's video on YouTube now, in the card's language.
       (a.tutorial && a.language && youtubeOf(VIDEOS, a.tutorial, a.language) ? ytLink(youtubeOf(VIDEOS, a.tutorial, a.language), 'Watch on YouTube', 'tag') : ''),

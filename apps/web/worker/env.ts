@@ -18,7 +18,7 @@ export interface Env {
    * dashboard's lines that need a Linear issue, which the watch for user
    * issues hands to Claude (userIssues.ts). Absent where OPS is.
    */
-  OPS_LINES?: { lines(): Promise<{ key: string; level: string; text: string; title: string; part: string; link?: string }[]>; named?(): Promise<string[]>; present?(): Promise<{ lines: string[]; parts: string[] }>; shown?(): Promise<{ id: string; level: string; text: string }[]>; counts?(): Promise<Record<string, number> | null> };
+  OPS_LINES?: { lines(): Promise<{ key: string; level: string; text: string; title: string; part: string; link?: string }[]>; named?(): Promise<string[]>; present?(): Promise<{ lines: string[]; parts: string[] }>; shown?(): Promise<{ id: string; level: string; text: string }[]>; counts?(): Promise<Record<string, number> | null>; places?(): Promise<[tutorial: string, language: string, places: string][] | null> };
   /**
    * The invite email Worker's ForwardMail entrypoint (apps/invite-email/src/forward.ts): it sends the copies of
    * reports and contact emails to the dashboard's list (forwardReports.ts). Absent on a local Worker: without it nothing

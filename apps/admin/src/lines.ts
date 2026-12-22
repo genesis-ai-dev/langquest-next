@@ -2,7 +2,7 @@ import { WorkerEntrypoint } from 'cloudflare:workers';
 import { lineIssues, watchLines, type WatchLine } from './alertKinds';
 import { keepAlive, type Keep } from './auth';
 import type { Env } from './env';
-import { attention } from './index';
+import { attention, videoPlacesNow } from './index';
 import { diagConnection, withDiag } from './db';
 import { navCounts, RESOLVES_SQL, type OpenResolve } from './navCounts';
 
@@ -65,6 +65,15 @@ export class OpsLines extends WorkerEntrypoint<Env> {
     const resolves = await withDiag(diagConnection(this.env), (query) => query<OpenResolve[] | null>(RESOLVES_SQL)).catch(() => undefined);
     if (resolves === undefined) return null;
     return navCounts(a.items, resolves ?? [], a.reportsOpen, Date.now());
+  }
+
+  /**
+   * Where every tutorial video is now, [tutorial, language, places] (sources/videoStages.ts videoPlaces), which the app
+   * Worker keeps every ten minutes for the slider on the map of the videos
+   * (docs/decisions/2026-12-22-drag-the-video-map-through-the-last-72-hours.md). Null when the videos could not be read.
+   */
+  async places(): Promise<[string, string, string][] | null> {
+    return videoPlacesNow(this.env, keepOf(this.ctx));
   }
 
   /** The Linear issues the lines name themselves now (a nightly test's), for an admin's instruction on one. */

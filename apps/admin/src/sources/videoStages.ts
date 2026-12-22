@@ -36,6 +36,8 @@ export interface VideoStages {
   /** The looks, newest first; null before migration *_tutorial_stage_settings.sql. */
   looks: StageRead['looks'] | null;
   lookRun: LookRun | null;
+  /** Each video's place now as a few letters (placeCode), by its place in Videos.videos: the last frame of the map's slider. */
+  codes: string[];
   /** The filming: languages filmed now, those that wait for their turn, and runs that wait for this one to end. */
   filming: { now: number; wait: number; queued: number; url: string | null };
 }
@@ -57,6 +59,27 @@ export function stageOf(v: Pick<VideoRow, 'states'>, answer: ReturnType<typeof f
   if (has('fails', 'held') && answer !== 'live') return answer === 'rejected' ? 'person' : 'look';
   // An answer that is on its way in a manner no state names: the next filming shows it, else a person looks.
   return has('fails', 'held') && !has('tonight') ? 'person' : null;
+}
+
+/** The letter of each line in a video's place (placeCode, ops.tutorial_places). */
+export const PLACE_LETTERS: Record<StageKey, string> = { film: 'f', look: 'l', person: 'p', change: 'c', test: 't', tube: 'y' };
+/**
+ * Where a video is, as ops.tutorial_places keeps it (docs/decisions/2026-12-22-drag-the-video-map-through-the-last-72-hours.md):
+ * a letter for each line it waits in, then what YouTube has of it: n its newest film, o an older one, x none.
+ */
+export function placeCode(lines: readonly StageKey[], up: 'now' | 'old' | 'none'): string {
+  return STAGES.filter((k) => k !== 'tube' && lines.includes(k)).map((k) => PLACE_LETTERS[k]).join('') + (lines.includes('tube') ? 'y' : '') + { now: 'n', old: 'o', none: 'x' }[up];
+}
+
+/**
+ * Where every video is now, for the app Worker to keep (OpsLines.places, public.ops_tutorial_places_note): its id,
+ * its language and its place. A language whose nightly state could not be read is left out, so a read that failed
+ * never looks like videos that moved.
+ */
+export function videoPlaces(board: { videos: readonly Pick<VideoRow, 'tutorial' | 'language'>[]; languages: readonly { language: string; statusAt: string | null }[]; stages?: Pick<VideoStages, 'codes'> }): [tutorial: string, language: string, places: string][] {
+  const read = new Set(board.languages.filter((l) => l.statusAt).map((l) => l.language));
+  const codes = board.stages?.codes ?? [];
+  return board.videos.flatMap((v, i): [string, string, string][] => (read.has(v.language) && codes[i] ? [[v.tutorial, v.language, codes[i]]] : []));
 }
 
 export function videoStages(input: {
@@ -87,7 +110,11 @@ export function videoStages(input: {
     if (v.states.some((s) => s.key === 'upload' && s.level !== 'bad')) lines.tube.push([i, v.film?.madeAt ?? null]);
     (v.youtube ? (v.film?.up && !stopped ? up.now : up.old) : up.none).push(i);
   });
-  for (const k of STAGES) lines[k].sort((a, b) => (a[1] ?? '').localeCompare(b[1] ?? '') || a[0] - b[0]);
+  // First the videos with no film on YouTube, as each stage takes them; then the longest wait.
+  const none = new Set(up.none);
+  for (const k of STAGES) lines[k].sort((a, b) => Number(!none.has(a[0])) - Number(!none.has(b[0])) || (a[1] ?? '').localeCompare(b[1] ?? '') || a[0] - b[0]);
+
+  const codes = videos.map((_, i) => placeCode(STAGES.filter((k) => lines[k].some(([n]) => n === i)), up.now.includes(i) ? 'now' : up.old.includes(i) ? 'old' : 'none'));
 
   const days = Array.from({ length: DAYS }, (_, n) => pacificDay(now - (DAYS - 1 - n) * 86_400_000));
   const done = Object.fromEntries(STAGES.map((k) => [k, { ok: days.map(() => 0), bad: days.map(() => 0) }])) as unknown as VideoStages['done'];
@@ -110,6 +137,6 @@ export function videoStages(input: {
   }
   const jobs = (input.filming?.jobs ?? []).filter((j) => j.language);
   const read = input.read?.settings;
-  return { lines, up, found: input.found, days, done, settings: read ? { ...settingsOf(read), setAt: read.setAt ?? null } : { ...SETTING_DEFAULTS, setAt: null }, looks: input.read?.looks ?? null, lookRun: input.lookRun,
+  return { lines, up, codes, found: input.found, days, done, settings: read ? { ...settingsOf(read), setAt: read.setAt ?? null } : { ...SETTING_DEFAULTS, setAt: null }, looks: input.read?.looks ?? null, lookRun: input.lookRun,
     filming: { now: jobs.filter((j) => j.state === 'running').length, wait: jobs.filter((j) => j.state === 'waiting').length, queued: input.filming?.queued ?? 0, url: input.filming?.run?.url ?? null } };
 }
