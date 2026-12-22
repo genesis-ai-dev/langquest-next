@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { answerProblems, CARD_FACE_WORDS, causeProblems, cardWordProblems, CLAUDE_WHY, FACE_LIMITS, fileProblems, firstSentenceProblems, fixNote, foundFixProblems, isAnswersFile, fixWordsProblems, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
+import { answerProblems, CARD_FACE_WORDS, causeProblems, chainProblems, cardWordProblems, CLAUDE_WHY, FACE_LIMITS, fileProblems, firstSentenceProblems, fixNote, foundFixProblems, isAnswersFile, fixWordsProblems, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
 import { wordProblems } from './tutorial-review.mjs';
 
 // The one word standard for every ops dashboard card (docs/card-words.md). The card that started it, word for word
@@ -248,5 +248,65 @@ describe('a long answer to an admin\'s question (Ask Claude)', () => {
     expect(foundFixProblems({ title: 'Translators wait twice as long for uploads', problem: 'A translator uploads recordings on a slow network. Each upload repeats once.' })).toEqual([]);
     expect(foundFixProblems({ title: 'Fix uploadBlob()', problem: 'The code sends twice.' }).length).toBeGreaterThan(1);
     expect(fileProblems([{ id: 'a', answer: good, fix: { title: '', problem: '' } }])).toEqual(['[0].fix.title: Missing.', '[0].fix.problem: Missing.']);
+  });
+});
+
+// Caleb Koster, 2026-12-21, on the LAN-295 card: "Is it saying that this is the reason why all of the nightly films are
+// failing each night, or one in particular? ... the card doesn't explain the connection between that and films
+// failing." (docs/card-words.md "A new reader follows the chain")
+describe('the face of a card is one chain from cause to effect', () => {
+  const before = {
+    verdict: 'fix',
+    card: {
+      problem: 'LangQuest\'s own admins see the nightly test that films the tutorial videos fail on the ops dashboard since Dec 18. The test drives the web app.',
+      known: 'On Dec 18 a passage\'s page dropped the words "Then ask for the peer check" and numbered its review checks. The test\'s scripts stop.',
+      causeProof: 'The Dec 20 run logs show these 3 films failing in 15 languages, and 1 in English.',
+      solution: 'Translators who tap Watch how in the phone or web app get new films of three videos.',
+      proven: 'A new test finds a numbered check in 4 app languages: it fails without the fix and passes with it.'
+    }
+  };
+  const after = {
+    ...before,
+    card: {
+      ...before.card,
+      problem: 'Translators who tap Watch how still see old films of 3 videos, which show the passage page before Dec 18. Since then the nightly test that films the videos stops in these 3.',
+      known: 'The test that films a video finds each step by its words on screen, so the passage page\'s new words stop it. Record a passage looks for "Then ask for the peer check".',
+      solution: 'Translators who tap Watch how get new films of the 3 videos, with the numbered checks.'
+    }
+  };
+
+  it('rejects the LAN-295 card of 2026-12-21: a change with no link, and a fix for people the card never named', () => {
+    expect(chainProblems(before)).toEqual([
+      expect.stringMatching(/^card\.known: The first sentence says what changed, but not what that change did/),
+      expect.stringMatching(/^card\.solution: Names translators, but the first sentence of card\.problem does not/)
+    ]);
+    // "dropped the words" is a figure of speech: the page did not drop anything.
+    expect(cardWordProblems(before.card.known).join(' ')).toContain('figure of speech ("dropped the words")');
+    expect(fileProblems(before).filter((p) => /figure of speech|what that change did|Names translators/.test(p))).toHaveLength(3);
+  });
+
+  it('lets through the same card written as one chain', () => {
+    expect(chainProblems(after)).toEqual([]);
+    expect(fileProblems(after).filter((p) => /figure of speech|what that change did|Names translators/.test(p))).toEqual([]);
+  });
+
+  it('asks for the link only for a proven cause, and the same people only for a fix', () => {
+    expect(chainProblems({ ...before, card: { ...before.card, causeProof: '' } }).some((p) => p.startsWith('card.known'))).toBe(false);
+    expect(chainProblems({ ...before, verdict: 'not_a_bug' }).some((p) => p.startsWith('card.known'))).toBe(false);
+    expect(chainProblems({ ...before, verdict: 'unconfirmed' }).some((p) => p.startsWith('card.solution'))).toBe(false);
+    expect(chainProblems({ verdict: 'fix' })).toEqual([]);
+  });
+});
+
+describe('the words under the two pictures', () => {
+  const base = { verdict: 'review', card: { problem: 'Translators who watch the video see a page the app no longer shows.', solution: 'Translators see the page of the app in the video.' } };
+  it('asks for both or neither', () => {
+    expect(chainProblems({ ...base, card: { ...base.card, beforeSays: 'What translators see in the video now.' } })).toEqual([
+      'card.afterSays: Missing. Write the words under both pictures or under neither: "What translators see in the video now." and "What the app shows since Dec 18."']);
+    expect(chainProblems({ ...base, card: { ...base.card, beforeSays: 'What translators see in the video now.', afterSays: 'What the app shows since Dec 18.' } })).toEqual([]);
+  });
+  it('asks whose screen each picture is', () => {
+    expect(chainProblems({ ...base, card: { ...base.card, beforeSays: 'Before the change.', afterSays: 'What the app shows since Dec 18.' } })).toEqual([
+      'card.beforeSays: Say whose screen the picture is: what a person sees now, or what the app or video shows.']);
   });
 });

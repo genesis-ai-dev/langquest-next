@@ -46,11 +46,11 @@ const csv = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)
 
 /**
  * The app's words in a language, with the Android disguise's, kept apart so an iPhone build has none
- * (decisions.md 171), and nearby sync's, kept apart so the web need not carry them (decision 233).
+ * (decisions.md 171), and nearby sync's and backups', kept apart so the web need not carry them (decision 233).
  */
 function catalogOf(language: string): Tree {
   let words = JSON.parse(readFileSync(join('apps/mobile/src/i18n', `${language}.json`), 'utf8')) as Tree;
-  for (const dir of ['apps/mobile/src/disguise/i18n', 'apps/mobile/src/nearby/i18n']) {
+  for (const dir of ['apps/mobile/src/disguise/i18n', 'apps/mobile/src/nearby/i18n', 'apps/mobile/src/backup/i18n']) {
     const file = join(dir, `${language}.json`);
     if (existsSync(file)) words = merged(words, JSON.parse(readFileSync(file, 'utf8')) as Tree);
   }

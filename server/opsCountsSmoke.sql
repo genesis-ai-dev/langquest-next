@@ -196,6 +196,60 @@ begin
   end if;
 end $$;
 
+-- Our own accounts' phones are not people's (LAN-555, migration *_ops_phones_leave_out_our_accounts.sql):
+-- the store review account's robots sign in many times a week, and some tries fail. Their records,
+-- installs and device records change no table, no line, no chart total and no tapped point's rows.
+do $$
+declare
+  c0 jsonb := diag.ops_clients();
+  d0 jsonb := (select jsonb_agg(to_jsonb(x) order by x.at, x.part, x.metric, x.key) from diag.daily_compute(now() - interval '7 days', now(), interval '1 day') x
+               where x.part = 'clients' or (x.part = 'storage' and x.metric like 'lost_%'));
+  c1 jsonb;
+  d1 jsonb;
+  m record;
+  v_rows int;
+begin
+  insert into ops.watch_ignored (profile_id, note) values ('oc-robot', 'The smoke''s store review account');
+  insert into diag.installs (install_id, profile_id, context, last_seen) values
+    ('oc-robot-1', 'oc-robot', '{"os":"android","model":"OcRobot","channel":"production","updateId":"oc0c0c0c12345678","runtimeVersion":"rt-1"}', now() - interval '1 hour');
+  insert into diag.records (id, install_id, delivered_by, kind, at, received_at, update_id, n, t)
+  select x.id, 'oc-robot-1', 'oc-robot', x.kind, now() - interval '2 hours', now() - interval '2 hours', 'oc0c0c0c12345678', x.n::jsonb, x.t::jsonb
+  from (values
+    ('oc-robot-a', 'auth', '{}', '{"op":"sign_in","outcome":"server","code":"oc_robot_504"}'),
+    ('oc-robot-b', 'auth', '{}', '{"op":"org_list","outcome":"refused"}'),
+    ('oc-robot-c', 'auth', '{}', '{"op":"sign_in","outcome":"refused","code":"oc_robot_password"}'),
+    ('oc-robot-d', 'error', '{}', '{"name":"OcRobotCrash","where":"home","fatal":"yes"}'),
+    ('oc-robot-e', 'sync', '{}', '{"outcome":"error","phase":"pull","code":"E_ROBOT"}'),
+    ('oc-robot-f', 'expected', '{"count":2}', '{"where":"home","name":"OcRobotOffline"}'),
+    ('oc-robot-g', 'transfer', '{"count":1,"failHttp5xx":1}', '{"dir":"up"}'),
+    ('oc-robot-h', 'audio', '{"saveFail":1}', '{}'),
+    ('oc-robot-i', 'device', '{"freeDiskMb":100,"lostRecordings":1}', '{}')
+  ) x(id, kind, n, t);
+  perform diag.install_facts_add(now() - interval '1 day');
+
+  c1 := diag.ops_clients();
+  if c1 is distinct from c0 then
+    raise exception 'our account''s phone is in the Phones and browsers tables: % against %', c1, c0;
+  end if;
+  d1 := (select jsonb_agg(to_jsonb(x) order by x.at, x.part, x.metric, x.key) from diag.daily_compute(now() - interval '7 days', now(), interval '1 day') x
+         where x.part = 'clients' or (x.part = 'storage' and x.metric like 'lost_%'));
+  if d1 is distinct from d0 then
+    raise exception 'our account''s phone is in the charts'' totals: % against %', d1, d0;
+  end if;
+  for m in select f.part, f.metric from diag.detail_filters f
+           where f.source = 'records' and (f.part = 'clients' or (f.part = 'storage' and f.metric like 'lost_%')) loop
+    select count(*) into v_rows from diag.ops_detail_rows(m.part, m.metric, '', now() - interval '1 day', now(), 0, 1000) x
+    where x.item->>'install' = 'oc-robot-1';
+    if v_rows > 0 then raise exception 'our account''s records are behind a point of %.%', m.part, m.metric; end if;
+  end loop;
+  -- The records stay for whoever reads them.
+  if (select count(*) from diag.records where delivered_by = 'oc-robot') <> 9 then raise exception 'our account''s records went'; end if;
+
+  delete from diag.records where delivered_by = 'oc-robot';
+  delete from diag.installs where install_id = 'oc-robot-1';
+  delete from ops.watch_ignored where profile_id = 'oc-robot';
+end $$;
+
 -- An install a newer install replaced runs nothing any more (LAN-422, migration
 -- *_fleet_replaced_installs.sql, the rule of LAN-315): account 4 reinstalled its tablet with the new
 -- build two days ago, so the old install's reducer 8 and build are no phone's. Account 5's phone

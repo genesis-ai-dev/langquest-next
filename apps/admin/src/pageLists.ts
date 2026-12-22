@@ -34,7 +34,7 @@ function listRows(part, d) {
       s: s.broke ? 'fail' : s.failed ? 'part' : 'ok', name: s.suite, at: r.run ? r.run.at : null,
       fields: fieldsOf([['Night', r.run ? r.run.at : null], ['Run', r.run ? '#' + r.run.number + ' on ' + r.run.sha : null],
         ['Tests', s.ran === null || s.ran === undefined ? null : s.passed + ' of ' + s.ran + ' passed'], ['Broke', s.broke], ['Detail', s.detail || null],
-        ['Linear', (s.issues || []).map((i) => i.id).join(', ')]]),
+        ['Issues', (s.issues || []).map((i) => i.id).join(', ')]]),
       link: ((s.issues || []).find((i) => i.url) || {}).url || (r.run ? r.run.url : null)
     })).sort(byState) })).filter((r) => r.items.length);
   }
@@ -65,7 +65,7 @@ function listRows(part, d) {
     const items = (d.issues || []).map((r) => {
       const what = r.title || (r.keys || [])[0] || '';
       return { s: r.verdict === 'fixed' ? 'off' : r.closedAt ? 'ok' : 'part', name: (r.issue ? r.issue + ': ' : '') + what, at: r.firstAt,
-        fields: fieldsOf([['Issue', r.issue], ['In Linear', r.issue ? r.state || (r.closedAt ? 'closed' : 'open') : null], ['People', r.people], ['Found', r.firstAt],
+        fields: fieldsOf([['Issue', r.issue], ['State', r.issue ? r.state || (r.closedAt ? 'closed' : 'open') : null], ['People', r.people], ['Found', r.firstAt],
           ['Closed', r.closedAt], ['Fixed by', r.fixedBy ? 'PR ' + r.fixedBy : null], ['Keys', (r.keys || []).slice(0, 5).join(', ')]]),
         link: r.issueUrl || (r.fixedBy ? PR_URL + r.fixedBy : null) };
     }).sort(byState);
@@ -100,7 +100,7 @@ function listRows(part, d) {
     return [
       { label: 'Suggestions', items: (d.suggestions || []).map((x) => ({ s: fixState(x), name: x.title, at: x.madeAt,
         fields: fieldsOf([['Kind', x.kind], ['Video', x.tutorial], ['Made', x.madeAt], ['Decision', x.decision ? x.decision + (x.clear ? ', a clear fix Claude accepted' : '') : 'waits for you'],
-          ['Why', x.reason], ['Fix', x.fix ? x.fix.state + (x.fix.pr ? ', PR ' + x.fix.pr : '') : null], ['Note', x.fix ? x.fix.note : null], ['Linear', x.issue]]),
+          ['Why', x.reason], ['Fix', x.fix ? x.fix.state + (x.fix.pr ? ', PR ' + x.fix.pr : '') : null], ['Note', x.fix ? x.fix.note : null], ['Issue', x.issue]]),
         link: x.fix && x.fix.pr ? PR_URL + x.fix.pr : x.issueUrl || null })).sort(byState) },
       { label: 'What came in', items: (d.inputs || []).map((i) => ({ s: i.lookedAt ? 'off' : 'none', name: kindOf(i.kind) + (i.tutorial ? ' · ' + i.tutorial : ''), at: i.at,
         fields: fieldsOf([['Kind', kindOf(i.kind)], ['Video', i.tutorial], ['Language', i.language], ['Came in', i.at], ['Says', String(i.english || i.text || '').slice(0, 280)],
@@ -191,7 +191,7 @@ export const LISTS_SCRIPT = String.raw`
 const LIST_SAID = {
   nightly: { one: 'suite', many: 'suites', fail: 'Broke', part: 'Tests failed', ok: 'Passed' },
   v2: { one: 'project', many: 'projects', fail: 'Failed', part: 'Stopped part way', run: 'Running', ok: 'Done' },
-  userissues: { one: 'issue', many: 'issues', part: 'Open in Linear', ok: 'Closed', off: 'Already fixed when seen' },
+  userissues: { one: 'issue', many: 'issues', part: 'Open', ok: 'Closed', off: 'Already fixed when seen' },
   feedback: { one: 'item', many: 'items', part: 'Not seen', run: 'Seen', ok: 'Done' },
   tutorials: { one: 'channel', many: 'channels', fail: 'Failed on YouTube', part: 'Videos or comments wait', ok: 'Connected', none: 'Not connected' },
   videofeedback: { one: 'thing that came in', many: 'things that came in', fail: 'Claude could not', part: 'Waits for you', run: 'Claude works on it', ok: 'Accepted', off: 'No change', none: 'Not looked at yet' },
@@ -436,8 +436,10 @@ document.addEventListener('keydown', (e) => {
  * tab or a choice the research team asks. A part that
  * shows one keeps its body open under its picture, so an answer never waits behind "Show the numbers".
  */
-export const QUEUE_CONTROLS = ['data-decision', 'data-sg', 'data-instruct', 'data-cards', 'data-note', 'data-yt-connect', 'data-yt-publish', 'data-yt-item', 'data-yt-all', 'data-fb', 'data-itab', 'data-uinote', 'data-uioffer',
-  'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry', 'data-rtab', 'data-rchoice', 'data-filming', 'data-filming-ask', 'data-fixapp', 'data-askfirst', 'data-appmerge', 'data-issuemerge', 'data-lessonoff', 'data-ask', 'data-claim', 'data-rptab', 'data-close'];
+export const QUEUE_CONTROLS = ['data-decision', 'data-sg', 'data-instruct', 'data-cards', 'data-note', 'data-yt-connect', 'data-yt-publish', 'data-yt-item', 'data-yt-all', 'data-fb', 'data-itab', 'data-uinote', 'data-uioffer', 'data-faceask',
+  'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry', 'data-rtab', 'data-rchoice', 'data-filming', 'data-filming-ask', 'data-fixapp', 'data-askfirst', 'data-appmerge', 'data-issuemerge', 'data-lessonoff', 'data-ask', 'data-claim', 'data-rptab', 'data-close',
+  // A report's or an email's mark, Turn into an issue, and the emails' tabs (pageReports.ts reportMarks, contactEmailsHtml).
+  'data-rpmark', 'data-rpissue', 'data-cmtab'];
 /**
  * The controls that may wait behind "Show the numbers": they open, look, move or zoom, or only quiet a
  * warning or start a job early (Not an issue, Run now). A new control goes in one list or the other
@@ -449,6 +451,12 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   'data-resolve', 'data-unresolve', 'data-square', 'data-sqi', 'data-claim-on', 'data-close-as', 'data-sm', 'data-sm-go',
   // The line of a user issue's folded card (pageIssues.ts foldCard), which opens the card.
   'data-fold',
+  // The Overview's own row and its user issues row (pageOverview.ts): read the parts again, ask Claude to try again. A long table's rest (page.ts table).
+  'data-reread', 'data-again-issues', 'data-more-rows', 'data-ptab',
+  // The range and Close of the Claude plan window in the top line (pagePlanLine.ts): outside every part.
+  'data-pldays', 'data-plclose',
+  // Remove on an address that gets copies of reports by email (pageOpsRender.ts forwarding).
+  'data-fwd-remove',
   // The User issues page's timeline (pageIssueLine.ts): Cards or Timeline, the zoom, and the window's close.
   'data-ilview', 'data-ilh', 'data-ilzoom', 'data-ilclose',
   // The agents' lanes on a user issue's card (pageFlow.ts): show or hide them.
@@ -465,7 +473,9 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   // The Roadmap page (pageRoadmap.ts): open, make, close and save an item, its state and picture, and a suggestion's answer.
   'data-rm-open', 'data-rm-new', 'data-rm-close', 'data-rm-state', 'data-rm-save', 'data-rm-nopic', 'data-rm-sug', 'data-rm-do', 'data-rm-pic', 'data-rm-json',
   // The Uploads page (pageUploads.ts): which day and bar size the chart shows, and the language to open.
-  'data-upmode', 'data-upsize', 'data-uplang'];
+  'data-upmode', 'data-upsize', 'data-uplang',
+  // The Issues page (pageIssueList.ts): find, the state and label lists, Show all, and the open issue's Close.
+  'data-ixq', 'data-ixstate', 'data-ixlabel', 'data-ixall', 'data-ixclose'];
 /** Whether a part's body holds a queue control (above). */
 export const QUEUE_SOURCE = String.raw`\s(?:` + QUEUE_CONTROLS.join('|') + String.raw`)(?=[\s=>])`;
 

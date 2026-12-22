@@ -1,5 +1,5 @@
 // Share nearby's parts: its two jobs, the share under way, the cards that wait on the person, the
-// teammates, what came across and what waits to be carried (screens/nearby.tsx ShareNearby).
+// teammates with what went across with each, and what waits to be carried (screens/nearby.tsx ShareNearby).
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { installFileRow, joinRows, type ApkStep } from './carriedApkModel';
 import { useLetInOffered } from './useLetIn';
@@ -14,7 +14,7 @@ import type { NearbyActions, NearbySessionLine, NearbyView, TeammateState } from
 import type { NearbyCard } from './nearbyCardsModel';
 import type { ReadyToCarry } from './readyToCarryModel';
 import {
-  connectHelp, endedWords, linesShown, permissionWordsOf, phoneWords, RADIO_WORDS, STOP_WORDS, teammateRowsOf, TEAMMATE_WORDS, WHY_NOT_WORDS,
+  CAME_WORDS, connectHelp, endedWords, permissionWordsOf, phoneWords, RADIO_WORDS, STOP_WORDS, teammateRowsOf, TEAMMATE_WORDS, WHY_NOT_WORDS,
   type NearbyStage
 } from './shareNearbyModel';
 import type { Ctx } from '../shell/ctx';
@@ -145,7 +145,8 @@ export function Cards(props: { cards: readonly NearbyCard[]; actions: NearbyActi
         }
         if (c.t !== 'recordings') return null;
         const name = props.who(c.profileId);
-        const line = c.who === 'here' ? t('nearby.cards.recordingsHere', { name }) : c.who === 'there' ? t('nearby.cards.recordingsThere', { name }) : t('nearby.cards.recordingsSettings');
+        const line = c.who === 'here' ? t('nearby.cards.recordingsHere', { name }) : c.who === 'there' ? t('nearby.cards.recordingsThere', { name })
+          : c.who === 'wifi' ? t('nearby.cards.recordingsWifi') : t('nearby.cards.recordingsSettings');
         return (
           <HelpRow key={`r-${c.key}`} of="nearby.card">
             <Card testID="nearby-card-recordings">
@@ -156,9 +157,9 @@ export function Cards(props: { cards: readonly NearbyCard[]; actions: NearbyActi
               <Text style={txt.smMuted}>{line}</Text>
               {c.who === 'there' ? null : (
                 <View style={styles.cardButtons}>
-                  {c.who === 'here'
-                    ? <SmallBtn label={t('nearby.cards.shareRecordings')} help={t('nearby.cards.shareRecordingsHelp')} tone="primary" onPress={() => props.actions.share(c)} />
-                    : <SmallBtn label={t('nearby.permission.openSettings')} help={t('nearby.cards.settingsHelp')} onPress={() => props.actions.share(c)} />}
+                  {c.who === 'settings'
+                    ? <SmallBtn label={t('nearby.permission.openSettings')} help={t('nearby.cards.settingsHelp')} onPress={() => props.actions.share(c)} />
+                    : <SmallBtn label={t('nearby.cards.shareRecordings')} help={t('nearby.cards.shareRecordingsHelp')} tone="primary" onPress={() => props.actions.share(c)} />}
                 </View>
               )}
             </Card>
@@ -219,26 +220,24 @@ export function StageCard(props: { stage: NearbyStage; view: NearbyView; actions
       );
     }
     case 'running': {
-      const current = view.current;
-      const sharingWith = current ? view.teammates.find((m) => m.tag === current.tag)?.profileId ?? null : null;
+      // How it goes with each teammate is on their row under Teammates, and nowhere else (2026-12-21). This says only what
+      // no row can: a phone that connected and is not known yet, or nobody here.
+      const unknown = view.current !== null && !view.teammates.some((m) => m.tag === view.current?.tag);
+      const nobody = view.current === null && view.teammates.length === 0;
+      if (!unknown && !nobody && !view.findError) return null;
       return (
         <Card>
-          {stage.level ? <Banner icon="check" tone="green" title={t('nearby.upToDate')} body={t('nearby.upToDateLine')} /> : null}
-          {current ? (
-            <View style={{ gap: space.xs }}>
-              <View style={styles.line}>
-                <ActivityIndicator color={C.primary} />
-                <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{t('nearby.sharingWith', { name: props.who(sharingWith) })}</Text>
-              </View>
-              <Counts eventsIn={current.eventsIn} eventsOut={current.eventsOut} filesIn={current.filesIn} filesOut={current.filesOut} guideFilesIn={current.guideFilesIn}
-                docsIn={current.docsIn} />
+          {unknown ? (
+            <View style={styles.line}>
+              <ActivityIndicator color={C.primary} />
+              <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{t('nearby.sharingWith', { name: props.who(null) })}</Text>
             </View>
-          ) : stage.level ? null : (
+          ) : nobody ? (
             <View style={styles.line}>
               <Ico name="nearby" size={22} color={C.primary} />
               <Text style={[txt.body, { flex: 1 }]}>{t('nearby.looking')}</Text>
             </View>
-          )}
+          ) : null}
           {view.findError ? <Text style={[txt.sm, { color: TINT.amberText }]}>{t('nearby.findError', { code: view.findError })}</Text> : null}
         </Card>
       );
@@ -294,7 +293,8 @@ export function Warnings(props: { ctx: Ctx; view: NearbyView }) {
  * this phone holds of their work (`teammateSub`) and, offline where this phone shares while
  * LangQuest is open, until when (15.8), with Keep sharing while they are here and it stops soon
  * or has (15.24). A phone with a cover keeps no sessions, so its rows say only what it holds.
- * "A teammate may be nearby" keeps its Connect.
+ * "A teammate may be nearby" keeps its Connect. The row is also the one place that says what went across with them since
+ * LangQuest opened, recordings first, as it moves and after, and how the last session ended (2026-12-21).
  */
 export function Teammates(props: {
   view: NearbyView; actions: NearbyActions; who: (p: string | null) => string; look: ReturnType<typeof usePerson>; quiet: ReadonlyMap<string, QuietLine> | null;
@@ -303,7 +303,9 @@ export function Teammates(props: {
 }) {
   const { view, actions, quiet } = props;
   const keepOf = (profileId: string | null) => (profileId ? props.keeps.find((c): c is Extract<NearbyCard, { t: 'keep' }> => c.t === 'keep' && c.profileId === profileId) : undefined);
-  const rows = teammateRowsOf(view.teammates, view.whyNot === null ? view.carry.teammates : [], view.tapCoversAll);
+  const waiting = new Set(view.cards.flatMap((c) => (c.t === 'recordings' && c.profileId !== null ? [c.profileId] : [])));
+  const rows = teammateRowsOf(view.teammates, view.whyNot === null ? view.carry.teammates : [], view.tapCoversAll,
+    { sessions: view.sessions, current: view.current, level: view.level, waiting });
   if (rows.length === 0) return null;
   const today = new Date().setHours(0, 0, 0, 0);
   return (
@@ -331,15 +333,22 @@ export function Teammates(props: {
           const last = r.profileId && !view.worn ? { okAt: kept?.okAt ?? null, failedAt: kept?.failedAt ?? null } : null;
           // "Did not finish. It will try again." is too long for a badge: it is a line under the row instead, and so is a
           // session cut once the work had gone across, in grey, since nothing is in doubt (2026-12-08).
-          const badge = r.state && r.state !== 'missed' && r.state !== 'shared' ? STATE_BADGE[r.state] : null;
+          const badge = r.state && r.state !== 'missed' && r.state !== 'shared' && r.state !== 'waiting' ? STATE_BADGE[r.state] : null;
           const failed = r.state === 'missed' ? t(TEAMMATE_WORDS.missed) : last?.failedAt != null ? lastFailedWords(last.failedAt, today) : null;
           const shared = r.state === 'shared' ? t(TEAMMATE_WORDS.shared) : null;
           const quietLine = quiet && r.profileId ? quiet.get(r.profileId) : undefined;
+          const counts = r.came ? CAME_WORDS.flatMap(([k, words]) => (r.came![k] > 0 ? [t(words, { n: r.came![k] })] : [])) : [];
+          // Too long for a badge, as "Did not finish" is. In a tapped share the recordings are tried again by themselves;
+          // outside one, their card says what to do.
+          const sharedFor = view.teammates.some((m) => m.key !== null && m.profileId === r.profileId && view.sharing?.keys.includes(m.key) === true);
+          const wait = r.state === 'waiting' ? t(sharedFor && r.came?.last?.triesAgain ? 'nearby.state.retrying' : TEAMMATE_WORDS.waiting) : null;
           // Here, and the switch stops taking them soon or has: Keep sharing renews it (2026-12-08).
           const keep = keepOf(r.profileId);
           const sub = last ? lastSharedWords(last.okAt, today) : held;
           const lines = [
             ...(failed ? [{ text: failed, warn: true }] : []),
+            ...(wait ? [{ text: wait, warn: true }] : []),
+            ...lastNotes(r.came?.last ?? null, r.state),
             ...(shared ? [{ text: shared, warn: false }] : []),
             ...(last && held ? [{ text: held, warn: false }] : []),
             ...(quietLine ? [{ text: quietWords(quietLine), warn: quietLine.t !== 'until' }] : [])
@@ -347,11 +356,19 @@ export function Teammates(props: {
           return (
             <HelpRow key={r.key} of="nearby.teammate">
               <Row label={name} {...(sub ? { sub } : {})} {...(last ? { help: t('nearby.last.help') } : {})} leading={avatar} last={isLast}
-                {...(badge ? { badge: t(TEAMMATE_WORDS[badge.state]), badgeTone: badge.tone } : {})}
                 {...(keep ? { right: <SmallBtn label={t('nearby.cards.keep')} help={t('nearby.cards.keepHelp')} tone="primary" onPress={() => actions.share(keep)} /> } : {})}
-                accessibilityLabel={[name, badge ? t(TEAMMATE_WORDS[badge.state]) : null, sub ?? null, ...lines.map((l) => l.text)].filter((w): w is string => w !== null).join(', ')}
-                {...(lines.length > 0 ? {
-                  below: lines.map((l) => <Text key={l.text} style={l.warn ? [txt.sm, { color: TINT.amberText }] : txt.smMuted}>{l.text}</Text>)
+                accessibilityLabel={[name, badge ? t(TEAMMATE_WORDS[badge.state]) : null, sub ?? null, ...counts, ...lines.map((l) => l.text)].filter((w): w is string => w !== null).join(', ')}
+                {...(badge || lines.length + counts.length > 0 ? {
+                  below: (
+                    <View style={{ gap: space.xs }}>
+                      {/* Under the name, not beside it: there it took the width the counts need on a small phone (2026-12-21). */}
+                      {badge ? <View style={styles.state}><Badge label={t(TEAMMATE_WORDS[badge.state])} tone={badge.tone} /></View> : null}
+                      {counts.length > 0 ? (
+                        <View style={styles.counts}>{counts.map((c) => <Text key={c} style={[txt.sm, { fontWeight: '700' }]}>{c}</Text>)}</View>
+                      ) : null}
+                      {lines.map((l) => <Text key={l.text} style={l.warn ? [txt.sm, { color: TINT.amberText }] : txt.smMuted}>{l.text}</Text>)}
+                    </View>
+                  )
                 } : {})} />
             </HelpRow>
           );
@@ -361,59 +378,27 @@ export function Teammates(props: {
   );
 }
 
+/** What the last session with a teammate left to say, under their row: why it ended short, and what did not come. */
+function lastNotes(l: NearbySessionLine | null, state: TeammateState | null): { text: string; warn: boolean }[] {
+  if (!l) return [];
+  const ended = state === 'missed' ? endedWords(l.how) : null;
+  return [
+    ...(ended ? [{ text: t(ended), warn: false }] : []),
+    ...(l.refused ? [{ text: t('nearby.came.refused', { n: l.refused }), warn: false }] : []),
+    ...(l.filesFailed ? [{ text: t('nearby.came.filesFailed', { n: l.filesFailed }), warn: false }] : []),
+    ...(l.noRoom ? [{ text: t('nearby.came.noRoom'), warn: true }] : []),
+    ...(l.guideFilesShort ? [{ text: t('nearby.came.guideFilesShort', { n: l.guideFilesShort }), warn: false }] : []),
+    ...(l.cutBackups ? [{ text: t('nearby.came.cutBackups'), warn: false }] : []),
+    ...(l.olderFromServer ? [{ text: t('nearby.olderFromServer'), warn: false }] : [])
+  ];
+}
+
 /** A teammate heard this run, on a badge: green once up to date, the brand colour while sharing. */
 const STATE_BADGE = {
   here: { state: 'here', tone: 'default' },
   exchanging: { state: 'exchanging', tone: 'brand' },
   done: { state: 'done', tone: 'green' }
-} as const satisfies Record<Exclude<TeammateState, 'maybe' | 'missed' | 'shared'>, { state: TeammateState; tone: 'default' | 'brand' | 'green' }>;
-
-/**
- * Changes and recordings each way, as label and number, so no language needs a plural for them;
- * and guide pictures and audio, and the library's documents, received, only when some came (5.12,
- * Library files; In the order of what matters: the documents come last, so their line is what
- * shows the end of a session moving).
- */
-function Counts(props: { eventsIn: number; eventsOut: number; filesIn: number; filesOut: number; guideFilesIn: number; docsIn: number }) {
-  return (
-    <View style={styles.counts}>
-      <Text style={txt.sm}>{t('nearby.came.changesIn', { n: props.eventsIn })}</Text>
-      <Text style={txt.sm}>{t('nearby.came.changesOut', { n: props.eventsOut })}</Text>
-      <Text style={txt.sm}>{t('nearby.came.filesIn', { n: props.filesIn })}</Text>
-      <Text style={txt.sm}>{t('nearby.came.filesOut', { n: props.filesOut })}</Text>
-      {props.guideFilesIn ? <Text style={txt.sm}>{t('nearby.came.guideFilesIn', { n: props.guideFilesIn })}</Text> : null}
-      {props.docsIn ? <Text style={txt.sm}>{t('nearby.came.docsIn', { n: props.docsIn })}</Text> : null}
-    </View>
-  );
-}
-
-/** What came across in each session, newest first. */
-export function CameAcross(props: { sessions: readonly NearbySessionLine[]; who: (p: string | null) => string }) {
-  const lines = linesShown(props.sessions);
-  if (lines.length === 0) return null;
-  return (
-    <>
-      <SectionLabel label={t('nearby.came.title')} />
-      {lines.map((l, i) => {
-        // Cut once the work had gone across: that, not how the connection ended, is what the person needs (2026-12-08).
-        const ended = l.workDone && l.how !== 'done' ? 'nearby.state.shared' : endedWords(l.how);
-        return (
-          <Card key={`${l.tag ?? ''}-${i}`}>
-            <Text style={[txt.body, { fontWeight: '700' }]}>{props.who(l.profileId)}</Text>
-            <Counts eventsIn={l.eventsIn} eventsOut={l.eventsOut} filesIn={l.filesIn} filesOut={l.filesOut} guideFilesIn={l.guideFilesIn} docsIn={l.docsIn} />
-            {l.refused ? <Text style={txt.smMuted}>{t('nearby.came.refused', { n: l.refused })}</Text> : null}
-            {l.filesFailed ? <Text style={txt.smMuted}>{t('nearby.came.filesFailed', { n: l.filesFailed })}</Text> : null}
-            {ended ? <Text style={txt.smMuted}>{t(ended)}</Text> : null}
-            {l.noRoom ? <Text style={[txt.sm, { color: TINT.amberText }]}>{t('nearby.came.noRoom')}</Text> : null}
-            {l.guideFilesShort ? <Text style={txt.smMuted}>{t('nearby.came.guideFilesShort', { n: l.guideFilesShort })}</Text> : null}
-            {l.cutBackups ? <Text style={txt.smMuted}>{t('nearby.came.cutBackups')}</Text> : null}
-            {l.olderFromServer ? <Text style={txt.smMuted}>{t('nearby.olderFromServer')}</Text> : null}
-          </Card>
-        );
-      })}
-    </>
-  );
-}
+} as const satisfies Record<Exclude<TeammateState, 'maybe' | 'missed' | 'shared' | 'waiting'>, { state: TeammateState; tone: 'default' | 'brand' | 'green' }>;
 
 /** Ready to carry (5.8): whether this phone holds all the team's work it knows of, and what is missing and why. Each teammate is in Teammates above. */
 export function CarryCard(props: { carry: ReadyToCarry; holding: number; who: (p: string | null) => string }) {
@@ -451,6 +436,7 @@ export function CarryCard(props: { carry: ReadyToCarry; holding: number; who: (p
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  state: { alignSelf: 'flex-start', maxWidth: '100%' },
   counts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: space.xs },
   cardButtons: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: space.xs }
 });

@@ -111,6 +111,11 @@ const deps: OpenDeps = {
     check(r, 'blob_named_by');
     return r.data === true;
   },
+  async eventsNaming(orgId, streamId, hashes) {
+    const r = await service.rpc('backup_file_events', { p_org: orgId, p_stream: streamId, p_hashes: hashes });
+    check(r, 'backup_file_events');
+    return ((r.data ?? []) as { hash: string; event_id: string }[]).map((v) => ({ hash: v.hash, eventId: v.event_id }));
+  },
   async hasFile(name) {
     return (await ask(`look for ${name}`, blobPath(name), { method: 'HEAD' }, (s) => s === 200 || s === 404)).status === 200;
   },

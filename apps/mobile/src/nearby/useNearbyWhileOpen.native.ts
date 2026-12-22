@@ -16,7 +16,7 @@ import { getStore } from '../storage/store';
 import { isOffline } from '../sync/uploadsModel';
 import { nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld } from './nearbyIdentity.native';
 import { nearbyRadio } from './nearbyLink.native';
-import { checkShareRun, shareRunHeard, shareRunNow } from './shareRun';
+import { checkShareRun, shareRunHeard, shareRunNow, shareRunOnline } from './shareRun';
 import { movedAnything, runTakes } from './shareRunModel';
 import { cardsHeard, cardsLocalNet, cardsNow, cardsQuiet, cardsSessionEnded } from './nearbyCards';
 import { cardId, cardKindOf, cardsOf, needsYouOf } from './nearbyCardsModel';
@@ -244,6 +244,9 @@ function useWhileOpenOn(ctx: Ctx): boolean {
 export function useWhileOpenWanted(ctx: Ctx): boolean {
   const on = useWhileOpenOn(ctx);
   const offline = useOfflineForSharing(isOffline(ctx.language.online));
+  // A tapped share ends with the internet back, as the room does; its own end is read again as each session ends (2026-12-21).
+  const share = useShareRun();
+  useEffect(() => { shareRunOnline(offline); }, [offline, share]);
   return on && offline;
 }
 

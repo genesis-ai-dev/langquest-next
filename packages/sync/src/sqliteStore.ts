@@ -9,6 +9,7 @@ import type { EventStore, KeptKind, KeptRecord, LocalEvent, NearbyAttestRow, Nea
  */
 export interface SqlDriver {
   run(sql: string, params?: unknown[]): Promise<void>;
+  /** Sees every `run` and `transaction` that had resolved when it was called, whatever other reads are open: the store reads back what it has just written. */
   all<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]>;
   /**
    * Run `fn` inside one transaction, on a driver bound to that transaction.
@@ -735,6 +736,12 @@ where e.org_id=? and e.stream_id=? and e.status='nearby' group by 1`,
   async clearMeta(prefix: string): Promise<void> {
     if (prefix === '') return;
     await this.writer.run(() => this.db.run(`delete from meta where substr(key, 1, length(?)) = ?`, [prefix, prefix]));
+  }
+
+  async metaUnder(prefix: string): Promise<Map<string, string>> {
+    if (prefix === '') return new Map();
+    const rows = await this.db.all<{ key: string; value: string }>(`select key, value from meta where substr(key, 1, length(?)) = ?`, [prefix, prefix]);
+    return new Map(rows.map((r) => [r.key.slice(prefix.length), r.value]));
   }
 
   private async setMetaOn(db: SqlDriver, key: string, value: string): Promise<void> {

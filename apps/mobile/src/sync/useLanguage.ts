@@ -128,6 +128,8 @@ export interface LanguageHandle {
   updatesFor: (actorId: string) => Promise<Update[]>;
   /** Call after recording: clears upload backoff and starts a pass now. */
   triggerUpload: () => void;
+  /** Call after a restore wrote to this language: reads it again, so what came back shows, counts and goes. */
+  restored: () => Promise<void>;
   /** Sync now: clear download backoff and fetch what is missing at once. */
   triggerDownload: () => void;
   append: <T extends EventType>(type: T, payload: EventPayloads[T], parentEventId?: string) => Promise<void>;
@@ -332,6 +334,7 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
     [uriFor, streamUri, wholeUri, files, keptUnits, keepOffline, offlineCost, rates, unsent, scope, lost]
   );
   const triggerUpload = useCallback(() => sessionRef.current?.triggerUpload(), []);
+  const restored = useCallback(async () => { await sessionRef.current?.restored(); }, []);
   const triggerDownload = useCallback(() => sessionRef.current?.triggerDownload(), []);
   const inspect = useCallback(() => sessionRef.current?.inspect() ?? Promise.resolve(null), []);
   const nearby = useCallback((): NearbyLanguage | null => {
@@ -353,10 +356,10 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   const handle = useMemo(
     () => ({
       orgId, languageId, state, online, tooOld, refused, refusedEvents, pulled, live, revision, inspect, nearby, syncStatus, blobs,
-      lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, triggerDownload, append, appendMany, run, sync
+      lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, restored, triggerDownload, append, appendMany, run, sync
     }),
     [orgId, languageId, state, online, tooOld, refused, refusedEvents, pulled, live, revision, inspect, nearby, syncStatus, blobs,
-      lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, triggerDownload, append, appendMany, run, sync]
+      lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, restored, triggerDownload, append, appendMany, run, sync]
   );
   // To the nearest error boundary, which says so with an id to read to support, rather than every screen loading for ever.
   if (openFailed) throw openFailed;

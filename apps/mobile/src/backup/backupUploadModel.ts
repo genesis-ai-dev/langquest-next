@@ -27,6 +27,7 @@ const FILE_OUTCOMES = new Set<string>(['not-a-backup', 'newer', 'unfinished', 'd
 /** Why the Worker or the job would not take a file: its code in words. */
 export function uploadErrorLine(code: string | undefined): string {
   if (code === 'not-allowed') return t('backup.upload.notAllowed');
+  if (code === 'busy') return t('backup.upload.busy');
   if (code === 'size' || code === 'too-long') return t('backup.outcome.not-a-backup');
   if (code && FILE_OUTCOMES.has(code)) return t(`backup.outcome.${code as Exclude<BackupOutcome, 'ok'>}`);
   return t('backup.upload.again');
@@ -41,7 +42,7 @@ export function uploadLine(u: UploadShown, now: number): { title: string; line: 
     case 'opening': return { title, line: t('backup.upload.opening'), tone: null };
     case 'failed': return { title, line: uploadErrorLine(u.error ?? undefined), tone: 'red' };
     case 'expired': return { title, line: u.result ? resultLines(u.result).join(' · ') : t('backup.upload.expired'), tone: null };
-    case 'done': return { title, line: u.result ? resultLines(u.result).join(' · ') : t('backup.upload.done'), tone: u.result && waitingOf(u.result) > 0 ? 'amber' : null };
+    case 'done': return { title, line: u.result ? resultLines(u.result).join(' · ') : t('backup.upload.done'), tone: u.result && waitingOf(u.result) + u.result.files.waiting > 0 ? 'amber' : null };
   }
 }
 
@@ -54,13 +55,16 @@ export function resultLines(r: NonNullable<UploadShown['result']>): string[] {
   const already = sum((a) => a.already);
   const refused = sum((a) => Object.values(a.refused).reduce((n, c) => n + c, 0));
   const waiting = waitingOf(r);
-  const lines = [t('backup.upload.delivered', { count: delivered })];
+  const lines: string[] = [];
+  if (delivered > 0) lines.push(t('backup.upload.delivered', { count: delivered }));
   if (r.files.stored > 0) lines.push(t('backup.upload.files', { count: r.files.stored }));
   if (already + r.files.already > 0) lines.push(t('backup.upload.already', { count: already + r.files.already }));
   if (refused > 0) lines.push(t('backup.upload.refusedCount', { count: refused }));
   if (waiting > 0) lines.push(t('backup.upload.waitingCount', { count: waiting }));
+  // Said, since its file goes from the server: a recording whose change no one has sent yet.
+  if (r.files.waiting > 0) lines.push(t('backup.upload.leftOut', { count: r.files.waiting }));
   if (r.damaged + r.files.damaged > 0) lines.push(t('backup.upload.damagedCount', { count: r.damaged + r.files.damaged }));
-  return lines;
+  return lines.length ? lines : [t('backup.upload.done')];
 }
 
 /** The fold's line: the newest upload's state, or none yet. */

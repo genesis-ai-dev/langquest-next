@@ -1,14 +1,14 @@
 /**
  * Claude's work on an admin's instruction, live on the card
- * (docs/decisions/2026-12-08-a-card-shows-claudes-run-live.md). Under the
- * admin's words, in the place where Claude's answer comes: that Claude got
+ * (docs/decisions/2026-12-08-a-card-shows-claudes-run-live.md). At the top
+ * of the opened card, under its dots (pageFace.ts talkParts): that Claude got
  * them and when, what Claude reads them as, then each step as it happens:
  * the steps Claude chose for the message (a question gets an answer, a change
  * gets a change), then those of the workflow that work for it (the tests, the
  * pictures, the second Claude, the pull request), the stage that runs with the step it is
  * at and a clock that counts, and a link to the run on GitHub. The page reads
  * the run's stages each 10 seconds while a card on the page waits for Claude
- * (/ops/api/run, sources/claudeRun.ts), and changes only that part of the
+ * and its run has not ended (/ops/api/run, sources/claudeRun.ts), and changes only that part of the
  * card. When the run ends, the page reads the issues again, so Claude's
  * answer takes the place of the stages. Plain JavaScript inside page.ts's
  * script, joined to pageSends.ts's chunks; everything shown is escaped.
@@ -17,6 +17,7 @@
 /** The look, inside page.ts's style element. */
 export const LIVE_CSS = String.raw`
 .ilive { justify-self: stretch; max-width: min(560px, 100%); margin: 4px 0 2px; padding: 10px 14px 12px; border: 1px solid var(--line); border-radius: 16px; border-end-start-radius: 4px; background: var(--card); display: grid; gap: 8px; font-size: 13.5px; line-height: 1.4; }
+.itrack + .ilive { max-width: none; margin: 0 0 16px; border-radius: 12px; }
 .ilive .lgot { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 600; color: var(--ink); }
 .ilive .lgot svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--green); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .ilive .lgot.wait svg { stroke: var(--muted); }
@@ -69,6 +70,15 @@ function liveWanted(n, now) {
   return !!n && (n.state === 'waiting' || n.state === 'working') && (now || Date.now()) - Date.parse(n.at) < 2 * 3600000;
 }
 /**
+ * Whether the page reads an instruction's run from GitHub again: not once the page saw the run end, since an
+ * ended run never changes. Each read costs two calls of the dashboard's GitHub allowance, 5,000 an hour. On
+ * 2026-12-21, 13 cards in two tabs read their ended runs each 10 seconds for 2 hours. GitHub then refused
+ * the dashboard's reads, and 6,741 of them failed (LAN-327).
+ */
+function liveDue(got) {
+  return !(got && got.run && got.run.run && got.run.run.status === 'completed');
+}
+/**
  * What the card says about an instruction that waits for Claude's answer, from what the page knows:
  * the note (sent, waiting or working), whether the Worker started its run at once, and the run's stages
  * (sources/claudeRun.ts ClaudeRun) when the page read them. head: the first line; now: the line under it;
@@ -115,7 +125,7 @@ const liveKey = (issue, n) => issue + '@' + Date.parse(n.at);
 const CHECK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
 /** A clock that counts from a time, and stops at another one; the page moves it each second (liveClock). */
 const ticking = (from, to) => '<time data-tick="' + esc(from) + '"' + (to ? ' data-tock="' + esc(to) + '"' : '') + '>' + esc(spanSaid((to ? Date.parse(to) : Date.now()) - Date.parse(from))) + '</time>';
-/** The part under an instruction that waits for Claude: that Claude got it, then the run's stages live. */
+/** The part of an instruction that waits for Claude: that Claude got it, then the run's stages live. No div inside it (pageFace.ts talkParts). */
 function liveHtml(issue, n, started) {
   // A message sent from this page has the page's time; once the server holds it, its own: the same run either way.
   const at = Date.parse(n.at), near = [...RUNS.keys()].find((k) => k.split('@')[0] === issue && Math.abs(Number(k.split('@')[1]) - at) < 600000);
@@ -146,7 +156,10 @@ let liveBusy = false;
 async function liveRead() {
   if (liveBusy || document.visibilityState !== 'visible') return;
   const want = new Map();
-  for (const el of document.querySelectorAll('.ilive[data-live]')) want.set(el.dataset.live + '@' + Date.parse(el.dataset.since), el);
+  for (const el of document.querySelectorAll('.ilive[data-live]')) {
+    const key = el.dataset.live + '@' + Date.parse(el.dataset.since);
+    if (liveDue(RUNS.get(key))) want.set(key, el);
+  }
   if (!want.size) return;
   liveBusy = true;
   let ended = false;
@@ -174,7 +187,7 @@ async function liveRead() {
 function liveSoon() { setTimeout(liveRead, 2500); }
 if (typeof window !== 'undefined') { setInterval(liveRead, 10000); setInterval(liveClock, 1000); }
 /**
- * After a send: the admin's words and Claude's part under them come into view, in the card the box is in,
+ * After a send: Claude's work on the words, at the top of the card the box is in, comes into view,
  * as the tap's own move (pageHold.ts lets the page move for a second after a tap). For 30 seconds the part
  * stays in view as it grows (Claude got it, then the stages), until the admin scrolls.
  */
@@ -188,7 +201,7 @@ function liveShow(boxId) {
   const box = document.getElementById(f.box);
   const card = box && box.closest('.icard');
   const talk = card && card.querySelector('.talk');
-  const last = talk && ([...talk.querySelectorAll('.ilive, .said.you')].pop() || talk.lastElementChild);
+  const last = (card && card.querySelector('.ilive')) || (talk && ([...talk.querySelectorAll('.said.you')].pop() || talk.lastElementChild));
   if (!last) return;
   const r = last.getBoundingClientRect();
   if (r.top >= 0 && r.bottom <= innerHeight) return;

@@ -130,7 +130,7 @@ reference material review and design" (2026-10-05).
   goes together.
 - **A key word's fields are chosen at two levels**
   (`docs/decisions/2026-11-30-key-word-fields.md`, `keyTermFields.ts`).
-  Every language starts with Recording, Definition, Proper noun, Status,
+  Every language starts with Recording, Definition, Pictures and videos, Proper noun, Status,
   Other forms, Notes on this word, Notes on links and History. An organization adds fields
   for every language and a language adds its own (text, one choice, several
   choices, or links to other key words of the language). Reference material
@@ -139,7 +139,11 @@ reference material review and design" (2026-10-05).
   (`v1.KeyTermFieldShown`, which follows the organization until it says
   otherwise). A word's sheet and its page show the fields that are on, and
   whoever fills in key words sets their values (`v1.KeyTermValueSet`,
-  `v1.KeyTermItemSet`); History lists every change.
+  `v1.KeyTermItemSet`); History lists every change. Pictures and videos
+  (`picture`) shows the pictures and videos the word's key-word list has for
+  it (`KeyWordDoc.media`, put in by the list's publisher); no one adds one in
+  the app, and none is chosen by the word's verses
+  (`docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md`).
 - **Shared key words belong to the organization, and words that mean the
   same thing are one row** (`docs/decisions/2026-11-30-shared-key-words.md`,
   `docs/decisions/2026-12-07-key-words-in-rows.md`, `sharedKeyTerms.ts`).
@@ -602,15 +606,21 @@ How the Worker reads FCBH (`apps/web/worker/bible.ts`):
 - **Offline** for a fileset is whether `/download/{fileset}/{book}/{chapter}`
   answers 200 for our key (403 when it does not), probed once with the first
   chapter of its testament (or with the chapter asked for, on the audio
-  route) and cached a day.
+  route). An allowance is cached a day; a refusal (401/403) an hour, and so
+  are a Bible's details that say a medium may not be kept and a streaming
+  link: Bible Brain has refused one machine every Bible for half an hour
+  (LAN-517), and a phone told `offline: false` deletes what it kept of the
+  fileset (LAN-558).
 - **Every call to FCBH has 20 seconds** (`DBP_LIMIT_MS`), its body
   included; a call that takes longer answers 502, like any other FCBH
   failure. The app's client holds each request to its own 2-minute limit
   (`limitedFetch`).
 - **Caching** uses the Workers Cache API under our own URLs, never the
   caller's token or the key: a day for languages, Bibles, text, timestamps,
-  copyright and the offline probe; up to three hours for an audio link
-  (FCBH signs them for about a day; `expiresAt` comes from the link).
+  copyright and the offline probe that allowed (an hour when it refused);
+  up to three hours for an audio link that may be kept, an hour for a
+  streaming one (FCBH signs them for about a day; `expiresAt` comes from the
+  link).
 - **Every answer is checked not to contain the key**, and an audio link must
   be an https `.mp3` or `.webm` file, or the route answers 404.
 - `abbreviation` is the Bible id without its three-letter language prefix

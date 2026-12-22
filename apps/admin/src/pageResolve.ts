@@ -125,7 +125,7 @@ const lineTitle = (a) => splitAlert(tidy(a.text)).title.replace(/\.$/, '');
 function resolveButton(lines, part, cls) {
   const payload = resolvePayload(lines, part, lineTitle, (a) => tidy(a.text));
   if (!payload.length) return '';
-  return '<button type="button" class="' + esc(cls) + ' resolve" data-resolve="' + esc(JSON.stringify(payload)) + '" data-help-key="Resolved button">' + icon('done') + 'Resolved</button>';
+  return '<button type="button" class="' + esc(cls) + ' resolve" data-resolve="' + esc(JSON.stringify(payload)) + '" data-help-key="Resolved button">' + icon('done') + 'Mark resolved</button>';
 }
 /** The tag on a line that came back after a resolve. */
 const backTag = (a, cls) => a && a.back ? '<span class="' + cls + '" data-help-key="Came back: ' + esc(a.back) + '">Came back</span>' : '';

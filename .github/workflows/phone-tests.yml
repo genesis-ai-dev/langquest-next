@@ -15,7 +15,7 @@
 #             the tunnel to the test server.
 # report:     each failed flow's last screen; Claude says in one sentence what
 #             went wrong (the Claude plan's token, CLAUDE_CODE_OAUTH_TOKEN; no
-#             API key); one Linear issue per failing flow and phone, under
+#             API key); one issue per failing flow and phone, under
 #             LAN-210, with its picture (scripts/phone-tests.mjs); and one
 #             line per phone on the run, which the ops dashboard's Nightly
 #             tests part reads from GitHub (decision 209). Off main it files
@@ -378,6 +378,7 @@ jobs:
     # Reads the code and the phones' artifacts, nothing more: Claude's step
     # gets this token too.
     permissions:
+      id-token: write
       contents: read
     env:
       OUT: .phone-tests
@@ -405,7 +406,7 @@ jobs:
       - name: Claude looks at each failed screen
         if: steps.summary.outputs.failures != '0' && env.HAS_CLAUDE_TOKEN == 'true' && !inputs.change
         continue-on-error: true
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         id: claude1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -429,14 +430,13 @@ jobs:
         run: node "$RUNNER_TEMP/usage/claude-usage.mjs" note --agent "phone tests" --task "$TASK" "$EXECUTION"
       - name: Add Claude's words
         run: node scripts/phone-tests.mjs look --out "$OUT"
-      - name: Tell Linear
+      - name: Tell the issues
         if: ${{ !inputs.change }}
         env:
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           DRY: ${{ github.ref != 'refs/heads/main' && '--dry-run' || '' }}
         run: node scripts/phone-tests.mjs linear --out "$OUT" $DRY
       - name: Each phone's line for the ops dashboard
-        # Whatever Linear said: the dashboard reads the night from these lines (decision 209).
+        # Whatever the issues door said: the dashboard reads the night from these lines (decision 209).
         if: always() && steps.summary.outcome == 'success' && !inputs.change
         run: node scripts/phone-tests.mjs notices --out "$OUT"
       - name: The run's summary page

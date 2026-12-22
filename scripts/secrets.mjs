@@ -52,10 +52,11 @@ export const ADMIN_KEYS = ['ADMIN_CLOUDFLARE_TOKEN', 'ADMIN_CLOUDFLARE_LOGS_TOKE
  * (.github/workflows/tutorials.yml), and is read on a laptop. YOUTUBE_CLIENT_ID and
  * YOUTUBE_CLIENT_SECRET are the OAuth client the tutorial channels are connected with and
  * published to (docs/tutorial-videos.md), for the app's Worker and its job. The comments job
- * (decisions.md 186) reads the comments with that client. LINEAR_API_KEY, a Linear personal
- * API key, is how the app's Worker and its comments job file an accepted code change in Linear and
- * the ops dashboard closes an issue there; production's goes to GitHub too, for every workflow that
- * reads or changes Linear (docs/decisions/2026-12-02-one-linear-key-from-the-production-file.md).
+ * (decisions.md 186) reads the comments with that client. LINEAR_API_KEY is retired: the issues left
+ * Linear for the database on 2026-12-22 (docs/issues-plan.md), so the file may still hold it, and this
+ * script places it nowhere. ISSUES_DEPLOY_KEY, 32 random bytes as hex, lets the store deploys on EAS
+ * (apps/mobile/.eas/workflows/deploy-to-testers.yml, scripts/linear-sync.mjs), which have no GitHub
+ * token, report to the app Worker's /api/issues: production's goes to the Worker and to EAS (EAS_KEYS).
  * CLAUDE_CODE_OAUTH_TOKEN signs Claude's nightly look at the videos' feedback
  * (.github/workflows/tutorial-review.yml) and the nightly filming's frame check (tutorials.yml,
  * e2e/tutorials/frame-check.ts) in to a Claude plan: made by `claude setup-token`,
@@ -84,14 +85,14 @@ export const ADMIN_KEYS = ['ADMIN_CLOUDFLARE_TOKEN', 'ADMIN_CLOUDFLARE_LOGS_TOKE
  * Worker starts the watch or card-questions.yml with it when an admin sends Claude a message from the
  * ops dashboard (apps/web/worker/startRun.ts); without it the message waits for the schedule.
  */
-export const FILE_KEYS = ['INVITE_RELAY_SECRET', 'PUSH_DELIVERY_SECRET', 'DIAG_DATABASE_URL', 'BIBLE_BRAIN_ACCESS_KEY', 'V2_SUPABASE_ANON_KEY', 'V2_DATABASE_URL', 'WEBHOOK_POKE_SECRET', 'GEMINI_API_KEY', 'YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET', 'LINEAR_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'AGENT_TEAM_CLAUDE_TOKEN', 'APP_STORE_REVIEW_KEY', 'PLAY_REVIEW_KEY', 'APK_R2_ACCESS_KEY_ID', 'APK_R2_SECRET_ACCESS_KEY', 'NEARBY_SIGNING_KEY', 'BACKUP_SERVER_KEYS', 'CLAUDE_READ_DATABASE_URL', 'AGENT_READ_DATABASE_URL', 'CLAUDE_READ_TOKEN', 'OPS_RUN_GITHUB_TOKEN', ...ADMIN_KEYS];
+export const FILE_KEYS = ['INVITE_RELAY_SECRET', 'PUSH_DELIVERY_SECRET', 'DIAG_DATABASE_URL', 'BIBLE_BRAIN_ACCESS_KEY', 'V2_SUPABASE_ANON_KEY', 'V2_DATABASE_URL', 'WEBHOOK_POKE_SECRET', 'GEMINI_API_KEY', 'YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET', 'LINEAR_API_KEY', 'ISSUES_DEPLOY_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'AGENT_TEAM_CLAUDE_TOKEN', 'APP_STORE_REVIEW_KEY', 'PLAY_REVIEW_KEY', 'APK_R2_ACCESS_KEY_ID', 'APK_R2_SECRET_ACCESS_KEY', 'NEARBY_SIGNING_KEY', 'BACKUP_SERVER_KEYS', 'CLAUDE_READ_DATABASE_URL', 'AGENT_READ_DATABASE_URL', 'CLAUDE_READ_TOKEN', 'OPS_RUN_GITHUB_TOKEN', ...ADMIN_KEYS];
 export const REQUIRED_KEYS = ['INVITE_RELAY_SECRET', 'PUSH_DELIVERY_SECRET'];
 /**
  * Placed when the file has them, never required: the Worker answers without
  * them (the Bible routes say 503), so neither a deploy nor this script waits
  * for one. Not in the Worker's `secrets.required` for the same reason.
  */
-export const OPTIONAL_KEYS = ['BIBLE_BRAIN_ACCESS_KEY', 'V2_SUPABASE_ANON_KEY', 'V2_DATABASE_URL', 'WEBHOOK_POKE_SECRET', 'YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET', 'LINEAR_API_KEY', 'NEARBY_SIGNING_KEY', 'BACKUP_SERVER_KEYS'];
+export const OPTIONAL_KEYS = ['BIBLE_BRAIN_ACCESS_KEY', 'V2_SUPABASE_ANON_KEY', 'V2_DATABASE_URL', 'WEBHOOK_POKE_SECRET', 'YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET', 'ISSUES_DEPLOY_KEY', 'NEARBY_SIGNING_KEY', 'BACKUP_SERVER_KEYS'];
 
 /** The repository whose Actions secrets this script sets: the Gemini key and the Claude token, which no production system reads (decisions.md 183, 186). */
 export const GITHUB_REPO = 'genesis-ai-dev/langquest-next';
@@ -107,7 +108,7 @@ export const GITHUB_REPO = 'genesis-ai-dev/langquest-next';
  * an EAS variable with secret visibility, readable by EAS's jobs and builds
  * only, never in a UI.
  */
-export const EAS_KEYS = ['APP_STORE_REVIEW_KEY', 'PLAY_REVIEW_KEY', 'APK_R2_ACCESS_KEY_ID', 'APK_R2_SECRET_ACCESS_KEY'];
+export const EAS_KEYS = ['APP_STORE_REVIEW_KEY', 'PLAY_REVIEW_KEY', 'APK_R2_ACCESS_KEY_ID', 'APK_R2_SECRET_ACCESS_KEY', 'ISSUES_DEPLOY_KEY'];
 /** The folder that holds the EAS project (eas.json, the project id), where `eas env:*` runs. */
 export const EAS_PROJECT = 'apps/mobile';
 /** Destinations that `--only` can apply alone. */
@@ -228,9 +229,8 @@ export function destinations(environment, values, ref, serviceRoleKey) {
         ...(values.V2_DATABASE_URL ? { V2_DATABASE_URL: values.V2_DATABASE_URL } : {}),
         // Connect YouTube and the publish job (decisions.md 180): both or neither, as one is no use alone.
         ...(values.YOUTUBE_CLIENT_ID && values.YOUTUBE_CLIENT_SECRET ? { YOUTUBE_CLIENT_ID: values.YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET: values.YOUTUBE_CLIENT_SECRET } : {}),
-        // An accepted code change to Linear (decisions.md 186), and an issue closed from its card on the ops dashboard and its state
-        // read there (docs/decisions/2026-11-24-close-an-issue-from-its-card.md).
-        ...(values.LINEAR_API_KEY ? { LINEAR_API_KEY: values.LINEAR_API_KEY } : {}),
+        // The store deploys on EAS report to /api/issues with it (apps/web/worker/issuesDoor.ts): refused without it.
+        ...(values.ISSUES_DEPLOY_KEY ? { ISSUES_DEPLOY_KEY: values.ISSUES_DEPLOY_KEY } : {}),
         // Nearby sync's certificates and attestations (apps/web/worker/nearby.ts): 503 until it is here.
         ...(values.NEARBY_SIGNING_KEY ? { NEARBY_SIGNING_KEY: values.NEARBY_SIGNING_KEY } : {}),
         // The server's backup keys (docs/backups.md): the Worker passes them to the job that opens an uploaded backup, and holds them nowhere else.
@@ -254,15 +254,12 @@ export function destinations(environment, values, ref, serviceRoleKey) {
       ? Object.fromEntries(Object.entries(HYPERDRIVES).filter(([, h]) => values[h.key]).map(([binding, h]) => [binding, { connectionString: values[h.key] }]))
       : null,
     // The nightly filming's voice and frame check (.github/workflows/tutorials.yml), Claude's nightly look at
-    // the videos' feedback (tutorial-review.yml), the survey of Bible Brain's numberings (bible-survey.yml),
-    // and Linear for linear-sync.yml, the watch and the rest that file or move issues there.
+    // the videos' feedback (tutorial-review.yml) and the survey of Bible Brain's numberings (bible-survey.yml).
+    // The workflows that file or move issues need no key: the issues door lets them in by their OIDC token.
     // Never a production key: scripts/workflows.test.ts.
     github: environment === 'production' ? {
       ...(values.GEMINI_API_KEY ? { GEMINI_API_KEY: values.GEMINI_API_KEY } : {}),
       ...(values.BIBLE_BRAIN_ACCESS_KEY ? { BIBLE_BRAIN_ACCESS_KEY: values.BIBLE_BRAIN_ACCESS_KEY } : {}),
-      // The same key as the app's Worker, so both act in Linear as one account
-      // (docs/decisions/2026-12-02-one-linear-key-from-the-production-file.md).
-      ...(values.LINEAR_API_KEY ? { LINEAR_API_KEY: values.LINEAR_API_KEY } : {}),
       ...(values.CLAUDE_CODE_OAUTH_TOKEN ? { CLAUDE_CODE_OAUTH_TOKEN: values.CLAUDE_CODE_OAUTH_TOKEN } : {}),
       // The agent team's own Claude token (docs/agent-team.md), from an account billed to the organization.
       ...(values.AGENT_TEAM_CLAUDE_TOKEN ? { AGENT_TEAM_CLAUDE_TOKEN: values.AGENT_TEAM_CLAUDE_TOKEN } : {})
