@@ -3742,7 +3742,7 @@ For iPhones (phase 5, section 7), answered by phase 5's own test:
 | How do the Bluetooth, Local Network and Wi-Fi prompts read, in what order do they come, and does Local Network's come back once refused? | Each needs a line before it, and a refused Local Network prompt stops every Wi-Fi link to an iPhone. |
 | Can a phone that connects to an iPhone's GATT service read the iPhone's own name (Generic Access, 0x2A00)? | It would name the person's phone to anyone who connects, as Android's did before `setDiscoverable(false)` (section 5.12). |
 | With the advert going off and on again each two seconds for a new name, does Core Bluetooth answer every `startAdvertising` once and in order, and does one ever go unanswered? Read `onSalt` and `ADVERTISE_FAILED` over an hour beside another iPhone. | `BleFind.swift` asks for one start at a time and gives an answer ten seconds (section 15.25). If answers come late or doubled, the name on the air goes stale and the two iPhones stop echoing. |
-| On an iPhone on no Wi-Fi network, with Local Network allowed, does the check answer `granted` (it looks over Apple's direct Wi-Fi since 2026-12-11), and how long does it take? | Under the switch two iPhones use direct Wi-Fi only once the check says yes. If it stays `unknown` in the field, recordings between iPhones wait for a card's tap. |
+| On an iPhone on no Wi-Fi network, with Local Network allowed, does the check answer `granted` (it looks over Apple's direct Wi-Fi since 2026-12-11), and how long does it take? | Since 2026-12-22 `unknown` no longer keeps two iPhones off direct Wi-Fi (15.30), but Share nearby then asks the person to check Wi-Fi, which is wrong if it stays `unknown` with Wi-Fi on. |
 | Two iPhones, one with Wi-Fi off in Settings, then both turned off from Control Center instead: does direct Wi-Fi come up in either case, does the card come after the session that left a recording behind, and do Wi-Fi back on and Share recordings on both bring it across? | The card (15.27) rests on Wi-Fi off in Settings stopping direct Wi-Fi. Control Center only leaves the network, as Apple describes it, so there a recording that waits has another cause: read `upCode` and `localNet`. |
 | Two iPhones with Wi-Fi on, both sharing at full speed with one recording to bring: how many sessions does it take, and how long from the tap? Read `upCode` on each session. | A share tries direct Wi-Fi again after 10 seconds, doubling to a minute (15.28). In the first test recorded, every try ended `JOIN_TIMEOUT` at the joining phone, with Wi-Fi on on both. Tests with an iPhone 17e and a Mac on 2026-12-21 showed why: an offline iPhone that has stopped looking for the other never connects. A joining iPhone with the change in 15.29 keeps looking; that needs the new iPhone version, and is not yet measured between two iPhones. |
 | With an iPhone that has something new beside an Android with LangQuest open and nothing to do, which of the two opens the link, and how long after the iPhone's change? And beside an Android in a long session with a third phone? | The iPhone waits 90 seconds for the Android (`waitForAndroidMs`, 2026-12-11), a number not measured on phones. If the iPhone still opens links to Androids that read its name, the wait is too short; if the Android comes within a few seconds every time, a pair with an older build waits longer than it need. |
@@ -6039,7 +6039,8 @@ was (decision 231): no switch, no card, the page's own room after a press.
   as a phone on no Wi-Fi network has nowhere else to look; section 15.25), a yes when it sees itself, a
   no when iOS refuses the browse, unknown after a minute. The answer is kept (`nearbyLocalNet`) and checked for five seconds
   as each room starts, so a change in Settings is seen; a yes lets two iPhones use Apple's Wi-Fi under
-  the switch (`awdlAnswered`). Android answers `granted` and is never asked.
+  the switch. Android answers `granted` and is never asked. Since 2026-12-22 not known does too, and the
+  question is asked in more cases (section 15.30).
 - **The cards** (`nearbyCardsModel.ts`, its store `nearbyCards.ts`, `useNearbyCards`):
   - *Recordings*: a session ended with recordings no link could carry (sync's `files.waiting`, below).
     Where this person's tap would bring a link up, "Recordings to share with Sam: 12" and Share
@@ -6248,8 +6249,8 @@ app cannot read it. What changed:
   It goes in no record: `waitingMine`, `tap` `none` and `upCode` say as much.
 - **The card** (`nearbyCardsModel`, `who: 'wifi'`, `nearby.cards.recordingsWifi`). It needs the
   person, so the header says "needs you", and its button is Share recordings. It counts as
-  `cardsRecordings`. It asks for the tap on both phones because one whose Local Network answer is
-  not known says `awdl` only in a tapped share, and the check cannot answer while Wi-Fi is off. A
+  `cardsRecordings`. It asked for the tap on both phones because one whose Local Network answer was
+  not known said `awdl` only in a tapped share; since 2026-12-22 one tap is enough (section 15.30). A
   refused Local Network still comes first.
 - **A tapped share meets those it is for** (`PartnerInRange.shareDue`, `NearbyRoom.choose`). A
   session that leaves recordings behind records the pair as finished, and Wi-Fi coming on changes no
@@ -6334,6 +6335,36 @@ while the app browses or hosts. A connection alone does not keep it up.
   after a quiet spell. Whether browsing slows a long transfer is not measured.
 - **Not yet measured:** two iPhones, both on no network, and a link quiet for longer than 8 seconds with the
   iPhone joining. It is Swift, so it moves the iPhone's fingerprint and needs a store build.
+
+### 15.30 Local Network is settled as Share nearby is turned on (2026-12-22)
+
+The decision is the 2026-12-22 amendment to `docs/decisions/2026-12-08-share-nearby-is-one-switch.md`.
+After LangQuest was installed again on one of two iPhones, both had to tap Share recordings before a
+recording went across. Under the switch an iPhone offered direct Wi-Fi only with a Local Network answer of
+yes, and three ways led to none: a reinstall forgets the answer; a look with Wi-Fi off hears nothing; and a
+phone whose page never asked, such as one whose Bluetooth was allowed from the phone's settings, was not
+asked by the room either. What changed:
+
+- **When direct Wi-Fi may run** (`localNetModel.ts`, `directWifiMayRun`). `granted` and `unknown`, yes;
+  `denied` and never asked, no. A link that came up over direct Wi-Fi writes `granted` (`noteAwdlLink`); the
+  older `nearbyAwdl` flag is still read and no longer written.
+- **When it is asked** (`settleLocalNetwork`, `nearbyAwdl.native.ts`). Share nearby's page asks as soon as the
+  switch is on and Bluetooth is allowed, whichever came last, online too. The room asks as it starts where the
+  page never did. The two share one question. Looks last five seconds each and go on for up to a minute while
+  iOS's question is up; with no question up, a first look that hears nothing is followed by one more. The room
+  waits for the answer, because a session begun without direct Wi-Fi leaves recordings behind that the switch
+  alone does not try again (15.27).
+- **What the person sees** (`setUpNeedOf`, `SetUp`, `nearby.setUp.*`). Refused: a card on Share nearby with
+  Open settings, and the switch's line and the header's button say so (`local-net`), before any recording
+  waits. Not known: a card on Share nearby alone that says to check Wi-Fi is on. Neither shows beside a
+  recordings card that says the same. The line before the questions names both of them.
+- **One tap, not two.** With both iPhones offering direct Wi-Fi under the switch, a tap on either is enough
+  after Wi-Fi was off, so the `wifi` card says "on one of them". A partner on an older version whose answer is
+  not known still needs its own tap.
+- **What still needs a tap.** An iPhone with an Android, since iOS asks before each join of the Android's
+  Wi-Fi; Keep sharing; and Connect.
+- **Tests.** `localNetModel.test.ts`, `nearbyAwdl.test.ts`, `shareNearbyModel.test.ts`. Not yet run on two
+  iPhones: read `localNet`, `cardsRecordings` and each session's `link` after a fresh install on both.
 
 ## 16. Sources
 

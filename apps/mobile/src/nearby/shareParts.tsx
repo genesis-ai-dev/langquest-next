@@ -15,7 +15,7 @@ import type { NearbyCard } from './nearbyCardsModel';
 import type { ReadyToCarry } from './readyToCarryModel';
 import {
   CAME_WORDS, connectHelp, endedWords, permissionWordsOf, phoneWords, RADIO_WORDS, STOP_WORDS, teammateRowsOf, TEAMMATE_WORDS, WHY_NOT_WORDS,
-  type NearbyStage
+  type NearbyStage, type SetUpNeed
 } from './shareNearbyModel';
 import type { Ctx } from '../shell/ctx';
 import { NearbyCoverNotes } from '../shell/NearbyCoverNotes';
@@ -167,6 +167,28 @@ export function Cards(props: { cards: readonly NearbyCard[]; actions: NearbyActi
         );
       })}
     </>
+  );
+}
+
+/** What recordings need of this iPhone, said as the switch is turned on (`setUpNeedOf`, 2026-12-22). */
+export function SetUp(props: { need: SetUpNeed | null; actions: NearbyActions }) {
+  if (props.need === null) return null;
+  const settings = props.need === 'settings';
+  return (
+    <HelpRow of="nearby.card">
+      <Card testID="nearby-set-up">
+        <View style={styles.line}>
+          <Ico name={settings ? 'lock' : 'warning'} size={20} color={TINT.amberText} />
+          <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{t(settings ? 'nearby.setUp.localNet' : 'nearby.setUp.wifi')}</Text>
+        </View>
+        <Text style={txt.smMuted}>{t(settings ? 'nearby.setUp.localNetLine' : 'nearby.setUp.wifiLine')}</Text>
+        {settings ? (
+          <View style={styles.cardButtons}>
+            <SmallBtn label={t('nearby.permission.openSettings')} help={t('nearby.cards.settingsHelp')} tone="primary" onPress={() => { void props.actions.openSettings(); }} />
+          </View>
+        ) : null}
+      </Card>
+    </HelpRow>
   );
 }
 

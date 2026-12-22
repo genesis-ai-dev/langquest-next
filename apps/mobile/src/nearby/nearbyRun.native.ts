@@ -17,6 +17,7 @@ import { holdsCertificate, nearbyGateFor, phoneCrypto, phoneSignerFor, readChain
 import { certOrgSeqOf, listedKey, namesOf, NEARBY_RADIO_TUNABLES, nearbyOffered, openFilesOf, orgSeqHereOf, libraryWantedOf, radiosFor, recordUnless, roomLimitsFor, swapOf, unitsWantedOf, type RoomMode } from './nearbyRunModel';
 import { nearbyBatteryLastHeard, nearbyBatteryNow } from './nearbyBattery.native';
 import { noteAwdlLink } from './nearbyAwdl.native';
+import { cardsLocalNet } from './nearbyCards';
 import { noteExpected } from '../diagnostics/report';
 
 /**
@@ -105,8 +106,8 @@ interface NearbyRoomArgs {
    * share a person tapped for, at full speed (`run`, docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
    */
   mode?: RoomMode;
-  /** Under the switch: Local Network was allowed on this iPhone, or a direct Wi-Fi link came up before (`awdlAnswered`), so two iPhones may use it. */
-  awdlAnswered?: boolean;
+  /** Under the switch: Local Network was asked on this iPhone and not refused (`directWifiMayRun`), so two iPhones may use direct Wi-Fi. */
+  directWifi?: boolean;
   /**
    * A tapped share: the teammates it was for, by install key, read as each session opens, since a second card adds to
    * them. Hello takes them whatever their certificate's age, and notes the day met.
@@ -285,15 +286,15 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
     ...roomLimitsFor(worn, mode),
     mode,
     // An iPhone's awdl and joinDirect go through as its module says them, joinDirect while the tunable allows it. Under the
-    // switch, no joinDirect, and awdl only once Local Network was allowed, so it asks nothing; what a tap would do is said
+    // switch, no joinDirect, and awdl only once Local Network was asked, so it asks nothing; what a tap would do is said
     // (`hostsForRun`, `joinsInRun`), and a tapped share says `run` (2026-12-08).
-    radios: (caps) => radiosFor(caps, worn, NEARBY_RADIO_TUNABLES, mode === 'open' ? { awdlAnswered: a.awdlAnswered === true } : null, mode === 'run'),
+    radios: (caps) => radiosFor(caps, worn, NEARBY_RADIO_TUNABLES, mode === 'open' ? { directWifi: a.directWifi === true } : null, mode === 'run'),
     // A tapped share calls those it is for: on an iPhone, an Android among them connects at once (2026-12-16).
     ...(a.tappedFor ? { callFor: a.tappedFor } : {}),
     find: NEARBY_FIND,
     report: (e) => {
-      // A link over Apple's direct Wi-Fi came up: iOS's Local Network question was answered yes (`nearbyAwdl`).
-      if (e.t === 'ended') void noteAwdlLink(e.report.linkKind).catch((x: unknown) => noteExpected('nearby: awdl', x));
+      // A link over Apple's direct Wi-Fi came up: iOS's Local Network question was answered yes.
+      if (e.t === 'ended') void noteAwdlLink(e.report.linkKind).then((yes) => { if (yes) cardsLocalNet(yes); }).catch((x: unknown) => noteExpected('nearby: awdl', x));
       a.report(e);
     },
     diag: recordUnless(withRoomExtras(nearbyDiagFor(orgId, languageId), a.roomExtras), a.silent),
