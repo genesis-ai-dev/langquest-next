@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { t } from '../i18n';
 import { bookOfferOf, transferMoving } from '../nearby/nearbySaveModel';
-import { useNearbyHolders, useNearbyInRange, useNearbySaveStart, useNearbySaveView, useNearbyTransfer } from '../nearby/useNearbySave.native';
+import { teammateVia } from '../nearby/teammateList.native';
+import { useNearbyBestStocked, useNearbyHasText, useNearbyHolders, useNearbyInRange, useNearbySaveStart, useNearbySaveView, useNearbyTransfer } from '../nearby/useNearbySave.native';
 import type { Ctx } from '../shell/ctx';
+import type { TeammateChange } from '../sync/offline';
 import type { WaitReason } from '../sync/bookDownloadModel';
 import { downloadSheetOpen } from '../sync/bookDownload';
 import { isOffline } from '../sync/uploadsModel';
@@ -15,16 +17,20 @@ const holderName = (ctx: Ctx, h: { profileId: string | null }) => (h.profileId ?
  * what the book lacks, as the book's button ("Download from Sam's phone"), which opens the list of what that phone can
  * bring (`list`, drawn by map/TeammateListSheet.native.tsx; docs/offline-content-plan.md section 6), then keeps the
  * whole book and saves what the person included (`bookOfferOf`); and why its kept passages wait, for its line: files coming from a teammate's phone
- * now, a teammate in range whose phone has none of them, or nobody in range.
+ * now, a teammate in range whose phone has none of them, or nobody in range. `change`: a kept book's "What it includes",
+ * worked out from the teammate in range whose phone has the most, and what is added in it downloaded from that phone
+ * (Carl, 2026-12-22: offline its Save only noted the choice, and nothing came).
  */
 export function useBookTeammate(ctx: Ctx, languageId: string, unitIds: readonly string[], what: string): {
   offer: { label: string; help: string; onPress: () => void } | null; wait: WaitReason | null | undefined; openDownload: (() => void) | null;
-  list: TeammateList | null;
+  list: TeammateList | null; change: TeammateChange | null;
 } {
   const [listing, setListing] = useState(false);
   const holders = useNearbyHolders(ctx, languageId);
   const transfer = useNearbyTransfer(ctx, languageId);
   const near = useNearbyInRange(ctx, languageId);
+  const hasText = useNearbyHasText(ctx, languageId);
+  const stocked = useNearbyBestStocked(ctx, languageId);
   const start = useNearbySaveStart(ctx);
   const saving = useNearbySaveView(ctx, languageId, unitIds).save;
   const offline = isOffline(ctx.language.online);
@@ -35,9 +41,20 @@ export function useBookTeammate(ctx: Ctx, languageId: string, unitIds: readonly 
     : transfer && transferMoving(transfer) ? { t: 'coming', name: holderName(ctx, transfer) }
     // A teammate in range whose phone holds these is the button's to offer: the line says only that it waits.
     : offer ? null
+    // One whose phone holds text this phone lacks: what the book waits for may be named in it, and it is coming.
+    : hasText ? null
     : near ? { t: 'near', name: holderName(ctx, near) }
     : { t: 'nobody' };
+  const { orgId } = ctx.language;
+  const from = offline && !saving ? stocked : null;
+  const key = from?.key ?? null;
+  const via = useMemo(() => (key === null ? null : teammateVia({ orgId, languageId, key })), [orgId, languageId, key]);
+  const fromName = from ? holderName(ctx, from) : '';
   return {
+    change: from && via ? {
+      name: fromName, label: t('nearby.save.downloadFrom', { name: fromName }), help: t('nearby.save.listHelp', { name: fromName }), body: t('nearby.save.changeBody', { name: fromName }),
+      via, start: (kept, choice) => start(from, what, kept, true, choice)
+    } : null,
     offer: offer ? {
       label: t('nearby.save.downloadFrom', { name }), help: t('nearby.save.downloadFromHelp', { name }),
       onPress: () => setListing(true)

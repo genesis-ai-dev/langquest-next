@@ -16,6 +16,7 @@ import { parseFindKeys, type FindKey } from './nearbyModel';
 import { holdsCertificate, nearbyGateFor, phoneCrypto, phoneSignerFor, readChains, readRevoked, ROOT_KEYS } from './nearbyPhone.native';
 import { certOrgSeqOf, listedKey, namesOf, NEARBY_RADIO_TUNABLES, nearbyOffered, openFilesOf, orgSeqHereOf, libraryWantedOf, radiosFor, recordUnless, roomLimitsFor, swapOf, unitsWantedOf, type RoomMode } from './nearbyRunModel';
 import { nearbyBatteryLastHeard, nearbyBatteryNow } from './nearbyBattery.native';
+import { docsWantedBy } from './nearbyText.native';
 import { noteAwdlLink } from './nearbyAwdl.native';
 import { noteExpected } from '../diagnostics/report';
 
@@ -182,7 +183,10 @@ const UNITS_KNOWN_FRESH_MS = 30_000;
 const SUMMARY_FRESH_MS = 60_000;
 
 /** The room's facts from the language's store, as a session works them out: the summary after signing, and holdings for what each side lacks. */
-function factsOf(a: NearbyRoomArgs, keep: ReturnType<typeof nearbyKeepOf>, names: () => Promise<ReadonlyMap<string, string>>, notesMetForMs: number | undefined): NearbyRoomFacts {
+function factsOf(
+  a: NearbyRoomArgs, keep: ReturnType<typeof nearbyKeepOf>, names: () => Promise<ReadonlyMap<string, string>>, notesMetForMs: number | undefined,
+  docsWanted: NonNullable<NearbyRoomFacts['docsWanted']> | null
+): NearbyRoomFacts {
   const { client } = a.language;
   const { crypto, signer, revoked } = a.pieces;
   let holdings: Holdings = new Map();
@@ -260,7 +264,9 @@ function factsOf(a: NearbyRoomArgs, keep: ReturnType<typeof nearbyKeepOf>, names
         const keys = [...files, ...await Promise.all(links.map((url) => libraryLinkKey(crypto.sha256, url)))];
         return libraryWantedOf(held, keys, nearbyLibraryKeyOf);
       }
-    } : {})
+    } : {}),
+    // Text this phone lacks that a teammate said its phone holds: worth a session with it, as no summary says (2026-12-22).
+    ...(docsWanted ? { docsWanted } : {})
   };
 }
 
@@ -278,10 +284,13 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
   const certOrgSeq = certOrgSeqOf(pieces.chain);
   // The switch's room notes no day: it must not keep a taken phone in by itself. A tapped share notes the day of those it was for.
   const notesMetForMs = mode !== 'open' ? a.notesMetForMs : undefined;
+  // The text a teammate's phone can bring this one: a reason to meet it, and to bring up the link that moves files (2026-12-22).
+  const docsWanted = a.library?.sizes ? docsWantedBy(a.library, orgId, languageId) : null;
+  const library = a.library && docsWanted ? { ...a.library, wantsText: async (key: string) => (await docsWanted())(key).length > 0 } : a.library;
   return new NearbyRoom({
     radio, crypto: pieces.crypto, keys: () => ({ gen: key.gen, key: key.key, floor: key.floor }),
     // A file gained since two teammates finished makes them meet again, as no summary says it (2026-11-25).
-    facts: { ...factsOf(a, keep, () => nearbyNamesOf(language, orgId), notesMetForMs), filesFingerprint: () => moves?.fingerprint?.() ?? null },
+    facts: { ...factsOf(a, keep, () => nearbyNamesOf(language, orgId), notesMetForMs, docsWanted), filesFingerprint: () => moves?.fingerprint?.() ?? null },
     ...roomLimitsFor(worn, mode),
     mode,
     // An iPhone's awdl and joinDirect go through as its module says them, joinDirect while the tunable allows it. Under the
@@ -313,7 +322,7 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
         generations, older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
         ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting,
         arrange: { radio, radios: args.radios }, time, onProgress: a.progress,
-        ...(a.copy ? { copy: a.copy } : {}), ...(a.takeCopy ? { takeCopy: a.takeCopy } : {}), ...(a.library ? { library: a.library } : {}),
+        ...(a.copy ? { copy: a.copy } : {}), ...(a.takeCopy ? { takeCopy: a.takeCopy } : {}), ...(library ? { library } : {}),
         ...(a.freshWithinMs !== undefined ? { freshWithinMs: a.freshWithinMs } : {}),
         ...(notesMetForMs !== undefined ? { notesMetForMs } : {}),
         ...(a.tappedFor ? { tappedFor: a.tappedFor } : {}),
