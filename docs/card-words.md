@@ -185,7 +185,9 @@ can tell whether words can mean two things
 (docs/decisions/2026-12-18-a-fresh-reader-checks-each-issue-card.md).
 
 So after the issue manager writes its card, a second Claude reads only the
-face: the first sentence of `problem`, `known` and `solution`. It knows
+face: the title (not a nightly test's name) and the first sentence of
+`problem`, `known` and `solution`. It says the card back first (part "A new
+reader follows the chain"). It knows
 nothing of the issue, and has no tool and no file. It asks what a person
 cannot tell from the words:
 
@@ -204,6 +206,70 @@ finds more wrong with are not kept; then the reader reads again. At most
 two tries. The manager's own session is not resumed: it read its whole
 long session each try (Caleb Koster, 2026-12-21). `scripts/card-reader.mjs` holds the reader's
 words, and `scripts/agent-sandbox.mjs card-reader` runs it in the fix job.
+
+## A new reader follows the chain
+
+Caleb Koster, 2026-12-21, on LAN-295 (docs/decisions/2026-12-21-each-card-face-is-one-chain-from-cause-to-effect.md).
+The card's face said:
+
+> **Three tutorial films stopped updating, so the nightly filming fails each night**
+> **What you see:** LangQuest's own admins see the nightly test that films the tutorial videos fail on the ops dashboard since Dec 18.
+> **Why:** Proven. On Dec 18 a passage's page dropped the words "Then ask for the peer check" and numbered its review checks.
+> **Fix:** Proven. PR 1381. Translators who tap Watch how in the phone or web app get new films of three videos.
+> **So far:** Found Nov 17. Pull request 1152 merged on Dec 17. Dec 15, an admin wrote "merge it". Claude: I approved the draft fix in pull request 1152 as…
+
+Each line was true. A developer could still read it in four ways, and Caleb
+listed them: do all the nightly films fail, or one? How does a page change
+make a film fail? Is the problem that a film did not update after the page
+changed? Did "merge it" end this problem, or another? The writer knew the
+links, so the writer left them out (the curse of knowledge: in Newton's
+1990 study, people who tapped a song's rhythm expected listeners to name 1
+song in 2; listeners named 3 of 120).
+
+So the face is one chain, and a reader who has seen none of the work can
+say it back:
+
+1. **Who sees what, and how much.** The title and What you see name the
+   people and what they see, with how many of how many ("3 of the 50
+   videos", "only in Spanish"). Never "the filming fails" when a part of
+   it works.
+2. **What changed, and what that change did.** The Why line joins the two
+   in one sentence with "so", "because" or "which": "Each night a test
+   films the videos by finding each step's words, so the passage page's
+   new words stop it." A change alone leaves the reader to guess the link.
+3. **A name before its use.** A part the reader may not know ("the nightly
+   filming", "the watch") gets a few words on what it does, the first time
+   (Mayer: teaching the names first helped in 10 of 10 tests).
+4. **The same people, from the problem to the fix.** The Fix line names a
+   person whom What you see names. A fix for translators on a card about
+   admins answers a problem that the face never said.
+5. **One problem on a card.** When an issue held an earlier problem that a
+   merged fix ended, the face is about the problem now, and the earlier
+   one goes in `also`. So far writes the events in the order of the days,
+   names the pull request that a message was about, and says when the
+   issue opened again after a merge.
+6. **Literal words, results in the past tense.** "No longer shows the
+   words", not "dropped the words". "8 of 10 tapped head", not "8 of 10 tap
+   head" (which can read as the next step). Known first, new last: each
+   sentence starts from what the line before said (Clark and Haviland
+   1977).
+
+How it is kept:
+
+- `chainProblems` in `scripts/card-words.mjs` refuses a proven cause whose
+  first sentence has no link word, and a fix line whose role is not in the
+  first sentence of `problem`. `FIGURES` lists figures of speech that
+  `cardWordProblems` refuses on every card.
+- The fresh reader (below) first says the card back in its own words, in at
+  most three sentences: what changed, what that did, who sees what and how
+  much, and what the fix changes. A part it cannot say is a question. The
+  writer compares those words with the card's facts, and writes a line
+  again where the reader took it in another way, also when the reader
+  asked nothing. The reader reads the title too, except a nightly test's
+  name.
+- The page writes So far (`issueSoFar` in `apps/admin/src/pageFace.ts`);
+  Claude's answer to a message shows only when the message is the newest
+  event and the answer's whole first sentence fits.
 
 ## The shape of a card
 

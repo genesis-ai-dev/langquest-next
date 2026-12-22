@@ -759,7 +759,7 @@ function issueFace(r, way, record, shown, notes, steps, canMerge) {
     see: firstSaid(r.problem) || r.title || '',
     why,
     fix,
-    soFar: issueSoFar({ firstAt: r.firstAt, people: r.people, steps, notes }),
+    soFar: issueSoFar({ issue: r.issue, firstAt: r.firstAt, people: r.people, steps, notes }),
     todo: esc(issueTodo({ way, pr, fix: record, notes, issue: r.issue, canMerge, proven: pr ? !!(fixProof(record) && fixProof(record).state === 'proven') : undefined }))
   };
 }

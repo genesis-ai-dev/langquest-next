@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { esc } from '../apps/admin/src/pageBase';
 import { ISSUE_LOGIC } from '../apps/admin/src/pageIssues';
-import { askedOf, cardOf, faceOf, firstSaid, mendedFix, READER_LIMITS, READER_SYSTEM, readerArgs, readerPrompt, readSaid, sentencesOf, withFirstSaid, WRITER_SYSTEM, writerArgs, writerPrompt, writtenOf } from './card-reader.mjs';
+import { askedOf, cardOf, faceOf, firstSaid, mendedFix, READER_LIMITS, READER_SYSTEM, readerArgs, readerPrompt, nightlyTitle, readSaid, saidBackOf, sentencesOf, withFirstSaid, WRITER_SYSTEM, writerArgs, writerPrompt, writtenOf } from './card-reader.mjs';
 
 /**
  * The fresh reader of an issue card (docs/decisions/2026-12-18-a-fresh-reader-checks-each-issue-card.md). Caleb
@@ -55,7 +55,7 @@ describe('the reader', () => {
   it('asks where, which, who and what the person sees, and never for code', () => {
     for (const w of ['which screen', 'which list', 'nightly test', 'web app', 'what does the person see', 'Do not ask for file names']) expect(READER_SYSTEM).toContain(w);
     // Its examples are not the words of the card it was made for, so a test on that card proves something.
-    expect(READER_SYSTEM).not.toMatch(/French|lose the tap/);
+    expect(READER_SYSTEM).not.toMatch(/French|lose the tap|film|peer check|merge it/);
   });
 
   it('keeps only questions about a line of the face, short, with words that line holds', () => {
@@ -78,6 +78,40 @@ describe('the reader', () => {
     expect(askedOf('{"asked": "none"}', f)).toBeNull();
     const many = JSON.stringify({ asked: Array.from({ length: 10 }, () => ({ line: 'see', words: '', question: 'Where?' })) });
     expect(askedOf(many, f)).toHaveLength(READER_LIMITS.asked);
+  });
+
+  it('says the card back in its own words, and asks about the link, how much, an untaught name and lines that do not join (LAN-295, 2026-12-21)', () => {
+    for (const w of ['say the card back in your own words', 'The link', 'How much', 'A name that the card did not teach', 'Lines that do not join', '"said"']) expect(READER_SYSTEM).toContain(w);
+    const said = 'A page changed on Dec 18. All the nightly films now fail. Translators get new films.';
+    expect(saidBackOf(JSON.stringify({ said, asked: [] }))).toBe(said);
+    expect(saidBackOf('{"asked":[]}')).toBe('');
+    expect(saidBackOf('not JSON')).toBe('');
+    expect(saidBackOf(JSON.stringify({ said: 'word '.repeat(READER_LIMITS.said + 1) }))).toBe('');
+  });
+
+  it('reads the title of a card, but not a nightly test\'s name (LAN-295: "all of the nightly films ... or one in particular?")', () => {
+    const card = { ...lan514, title: 'Three tutorial films stopped updating, so the nightly filming fails each night' };
+    const f = faceOf(card);
+    expect(f[0]).toMatchObject({ key: 'title', field: 'title', text: card.title });
+    expect(faceOf(lan514).some((l) => l.key === 'title')).toBe(false);
+    expect(nightlyTitle(lan514.title)).toBe(true);
+    const written = writtenOf(JSON.stringify({ lines: [{ line: 'title', said: 'Watch how plays old films of 3 videos since Dec 18.' }] }), f);
+    expect(written).toEqual({ title: 'Watch how plays old films of 3 videos since Dec 18' });
+    expect(writtenOf(JSON.stringify({ lines: [{ line: 'title', said: 'word '.repeat(13) }] }), f)).toEqual({});
+    expect(mendedFix({ verdict: 'fix', card }, written).card.title).toBe('Watch how plays old films of 3 videos since Dec 18');
+  });
+
+  it('gives the writer the reader\'s own words, to compare with the facts, even with no question', () => {
+    const f = faceOf(lan514);
+    const said = 'An admin ticks a language. The tick can go away.';
+    const p = writerPrompt(lan514, f, [], said);
+    expect(p).toContain('The reader said the card back as:\n\n' + said);
+    expect(p).toContain('The reader asked:\n\nNothing.');
+    expect(WRITER_SYSTEM).toContain('Compare those words with the facts of the card');
+    expect(WRITER_SYSTEM).toContain('one chain');
+    expect(writerArgs(lan514, f, [], said)[1]).toBe(p);
+    // Without the reader's words, the prompt is as before.
+    expect(writerPrompt(lan514, f, [])).not.toContain('said the card back');
   });
 
   it('gives a short writer the whole card and each question, never the manager\'s session', () => {
