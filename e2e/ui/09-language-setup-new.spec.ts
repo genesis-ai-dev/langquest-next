@@ -11,9 +11,16 @@ import { closeSheet, expectNotOnScreen, expectOnScreen, languagePage, orgHome } 
 const world = useWorld();
 const tag = () => world().run.slice(-4);
 
-/** Open New language: its six steps, then Start (decision 146). */
+/**
+ * Open New language: its six steps, then Start (decision 146). A tap made while the app still routes after opening can
+ * open nothing (Org home stayed, SETUP-010 on CI 2026-12-22), so it is tapped until Back shows, as setup-helpers.ts
+ * `languagePage` does.
+ */
 async function startNewLanguage(page: Page): Promise<void> {
-  await text(page, 'New language').click();
+  await expect(async () => {
+    if (!(await back(page).isVisible())) await text(page, 'New language').click({ timeout: 5_000 });
+    await expect(back(page)).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
   await expectOnScreen(page, '6 steps', 'Language', 'Content', 'Divide into sections', 'Reference material', 'Review flow', 'People');
   await primary(page).click();
 }
