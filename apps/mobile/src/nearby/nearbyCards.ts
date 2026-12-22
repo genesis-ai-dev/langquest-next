@@ -1,4 +1,5 @@
 import { cardsAfterEnded, cardsAfterHeard, NO_CARDS_STATE, type CardsState, type TapNeed } from './nearbyCardsModel';
+import type { LocalNetAnswer } from './localNetModel';
 import type { SessionReportLike } from './nearbyRunModel';
 import type { QuietLine } from './quietUntilModel';
 
@@ -9,13 +10,11 @@ import type { QuietLine } from './quietUntilModel';
  * only, for the open language; another language or person forgets it (`forgetCards`), as what the room saw is.
  */
 
-/** An iPhone's answer to Local Network, as its short browse heard it when the switch was turned on (`askLocalNetwork`). */
-type LocalNet = 'granted' | 'denied' | 'unknown';
-
 interface CardsNow {
   state: CardsState;
   quiet: ReadonlyMap<string, QuietLine> | null;
-  localNet: LocalNet | null;
+  /** An iPhone's answer to Local Network, as last heard (`settleLocalNetwork`). */
+  localNet: LocalNetAnswer | null;
 }
 
 let now: CardsNow = { state: NO_CARDS_STATE, quiet: null, localNet: null };
@@ -52,7 +51,7 @@ export function cardsQuiet(lines: ReadonlyMap<string, QuietLine> | null): void {
 }
 
 /** An iPhone's answer to Local Network, as last heard. */
-export function cardsLocalNet(answer: LocalNet | null): void {
+export function cardsLocalNet(answer: LocalNetAnswer | null): void {
   set({ ...now, localNet: answer });
 }
 

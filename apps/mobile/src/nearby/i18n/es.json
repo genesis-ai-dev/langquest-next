@@ -108,6 +108,7 @@
       "offOnline": "Desactivado. Solo comparte mientras este teléfono no tiene internet.",
       "permission": "Activado, pero aún no puede compartir. Da permiso ahora.",
       "settings": "Activado, pero aún no puede compartir. Permítelo ahora en los ajustes del teléfono.",
+      "localNet": "Activado, pero las grabaciones no pueden pasar. Permite Red local en los ajustes del iPhone.",
       "online": "Activado. Solo comparte mientras este teléfono no tiene internet.",
       "radios": "Activado, pero hay que encender algo.",
       "looking": "Activado. Buscando compañeros cercanos.",
@@ -122,7 +123,7 @@
       "recordings": "Grabaciones para compartir con {{name}}: {{n}}",
       "recordingsHere": "Necesitan una conexión más rápida. Toca Compartir grabaciones mientras {{name}} esté cerca de ti.",
       "recordingsThere": "Necesitan una conexión más rápida. Pídele a {{name}} que toque Compartir grabaciones en su teléfono.",
-      "recordingsWifi": "Necesitan una conexión más rápida. Comprueba que los dos teléfonos tengan el Wi-Fi encendido, aunque no haya ninguna red a la que conectarse, y luego toca Compartir grabaciones en los dos.",
+      "recordingsWifi": "Necesitan una conexión más rápida. Comprueba que los dos teléfonos tengan el Wi-Fi encendido, aunque no haya ninguna red a la que conectarse, y luego toca Compartir grabaciones en uno de ellos.",
       "recordingsSettings": "Necesitan una conexión más rápida, y para eso hace falta Red local. Permítela para LangQuest en los ajustes del iPhone.",
       "shareRecordings": "Compartir grabaciones",
       "shareRecordingsHelp": "Comparte a toda velocidad con este compañero hasta que estén al día: la pantalla se mantiene encendida y las grabaciones pasan en los dos sentidos. Se detiene por sí solo.",
@@ -133,6 +134,12 @@
       "allLine": "Toca mientras están juntos, para que siga compartiendo por sí solo dos semanas más.",
       "keepAll": "Seguir compartiendo con todos los de aquí",
       "keepAllHelp": "Comparte ahora a toda velocidad con cada compañero que está aquí, para que Compartir cerca siga compartiendo con ellos por sí solo dos semanas más."
+    },
+    "setUp": {
+      "localNet": "Permite Red local para compartir grabaciones",
+      "localNetLine": "Está desactivada para LangQuest, así que este teléfono solo comparte cambios con los teléfonos de tus compañeros, no grabaciones. Permítela en los ajustes del iPhone.",
+      "wifi": "Comprueba que el Wi-Fi esté encendido",
+      "wifiLine": "Las grabaciones necesitan el Wi-Fi encendido, aunque no haya ninguna red a la que conectarse. Este iPhone no puede saber si está encendido."
     },
     "share": {
       "title": "Compartiendo a toda velocidad con {{name}}",
@@ -156,7 +163,7 @@
     "switchNeed": {
       "location": "Android llama \"ubicación\" a buscar teléfonos cercanos. LangQuest no registra dónde estás. Solo lo usa para encontrar los teléfonos de tus compañeros mientras LangQuest está abierto.",
       "nearbyDevices": "Android pedirá permiso para que LangQuest busque dispositivos cercanos y se conecte a ellos. Solo lo usa mientras LangQuest está abierto.",
-      "bluetooth": "Tu iPhone pedirá permiso para que LangQuest use Bluetooth y encuentre los teléfonos de tus compañeros. Solo lo usa mientras LangQuest está abierto. Cuando los teléfonos se conecten, también puede pedir permiso para buscar dispositivos en tu red local y para unirse al Wi-Fi de un compañero. Permítelo también, para que las grabaciones puedan pasar."
+      "bluetooth": "Tu iPhone pedirá permiso para dos cosas: usar Bluetooth y buscar dispositivos en tu red local. Permite las dos, para que las grabaciones puedan pasar. LangQuest solo las usa mientras está abierto, para encontrar los teléfonos de tus compañeros. También pregunta cada vez antes de unirse al Wi-Fi de un teléfono Android."
     },
     "save": {
       "teammate": "un compañero",

@@ -6,7 +6,7 @@ import { NOTHING_TO_CARRY, type CarrySeen } from '../src/nearby/readyToCarryMode
 import { nearbyRowShown } from '../src/nearby/nearbyRowModel';
 import {
   CAME_WORDS, connectHelp, endedWords, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, nearbyButtonOf, nearbyRowWords, sameNearbyButton, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
-  permissionWordsOf, SWITCH_PERMISSION_WORDS, switchLineOf, teammateRowsOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
+  permissionWordsOf, setUpNeedOf, SWITCH_PERMISSION_WORDS, switchLineOf, teammateRowsOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
 } from '../src/nearby/shareNearbyModel';
 
 // Share nearby's states (docs/nearby-sync-plan.md 5.8, section 8): tested through the model, since
@@ -98,6 +98,41 @@ describe('the Share nearby row on Sync', () => {
   });
 });
 
+// Carl, 2026-12-22: what recordings need of an iPhone is said as Share nearby is turned on, not once recordings wait.
+describe('what recordings need of this iPhone, on Share nearby', () => {
+  const view = (over: Partial<Parameters<typeof setUpNeedOf>[0]> = {}): Parameters<typeof setUpNeedOf>[0] => ({
+    switchOn: true, whyNot: null, permissions: { state: 'granted', step: { t: 'ready' } }, localNet: 'granted', cards: [], ...over
+  });
+  const waits = (who: 'settings' | 'wifi' | 'here') => ({ t: 'recordings' as const, key: 'k', profileId: 'p', count: 2, who });
+
+  it('Local Network refused, or Wi-Fi to check while the answer is not known; nothing once allowed, on Android, or before it was asked', () => {
+    expect(setUpNeedOf(view({ localNet: 'denied' }))).toBe('settings');
+    expect(setUpNeedOf(view({ localNet: 'unknown' }))).toBe('wifi');
+    expect(setUpNeedOf(view())).toBeNull();
+    expect(setUpNeedOf(view({ localNet: null }))).toBeNull();
+  });
+
+  it('not with the switch off, while sharing cannot run here, or before Bluetooth is settled', () => {
+    for (const localNet of ['denied', 'unknown'] as const) {
+      expect(setUpNeedOf(view({ localNet, switchOn: false }))).toBeNull();
+      expect(setUpNeedOf(view({ localNet, switchOn: null }))).toBeNull();
+      expect(setUpNeedOf(view({ localNet, whyNot: 'no-pass' }))).toBeNull();
+      expect(setUpNeedOf(view({ localNet, permissions: { state: 'needed', step: { t: 'explain', reason: 'bluetooth', permissions: ['BLUETOOTH'] } } }))).toBeNull();
+    }
+  });
+
+  it('once: not beside a recordings card that says the same', () => {
+    expect(setUpNeedOf(view({ localNet: 'denied', cards: [waits('settings')] }))).toBeNull();
+    expect(setUpNeedOf(view({ localNet: 'unknown', cards: [waits('wifi')] }))).toBeNull();
+    expect(setUpNeedOf(view({ localNet: 'unknown', cards: [waits('here')] }))).toBe('wifi');
+  });
+
+  it('has its words, and the line before the questions names both', () => {
+    for (const k of ['localNet', 'localNetLine', 'wifi', 'wifiLine']) expect(has(en, `nearby.setUp.${k}`), k).toBe(true);
+    expect(en.nearby.switchNeed.bluetooth).toMatch(/Bluetooth.*local network.*Allow both/);
+  });
+});
+
 // The Share nearby switch's line on Work and on Sync and offline (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
 describe('the Share nearby switch', () => {
   const facts = (over: Partial<SwitchFacts> = {}, run: Partial<NearbyRunState> = {}): SwitchFacts => ({
@@ -119,6 +154,22 @@ describe('the Share nearby switch', () => {
     expect(switchLineOf(facts({ permissions: 'blocked', radiosOff: ['wifi'] }))).toEqual({ t: 'settings' });
     expect(switchLineOf(facts({ radiosOff: ['bluetooth'] }))).toEqual({ t: 'radios', off: ['bluetooth'] });
     expect(switchLineOf(facts({ offline: false, radiosOff: ['wifi'] }))).toEqual({ t: 'online' });
+  });
+
+  it("an iPhone whose Local Network was refused says recordings cannot go across, before any wait, and the header's button asks for the person (2026-12-22)", () => {
+    const refused = { t: 'local-net' };
+    expect(switchLineOf(facts({ localNet: 'denied' }))).toEqual(refused);
+    // Online too, where the person turns the switch on, as a permission is.
+    expect(switchLineOf(facts({ localNet: 'denied', offline: false }))).toEqual(refused);
+    // After what stops all sharing, and not over a session under way.
+    expect(switchLineOf(facts({ localNet: 'denied', permissions: 'needed' }))).toEqual({ t: 'permission' });
+    expect(switchLineOf(facts({ localNet: 'denied', radiosOff: ['bluetooth'] }))).toEqual({ t: 'radios', off: ['bluetooth'] });
+    expect(switchLineOf(facts({ localNet: 'denied', on: false }))).toEqual({ t: 'off', offline: true });
+    const current = { peer: null, tag: 's', phase: 'events' } as unknown as NearbyRunState['current'];
+    expect(switchLineOf(facts({ localNet: 'denied' }, { running: true, current, teammates: [sam] })).t).toBe('sharing');
+    // Not known asks nothing of anyone away from Share nearby's page.
+    for (const localNet of ['granted', 'unknown', null] as const) expect(switchLineOf(facts({ localNet })), String(localNet)).toEqual({ t: 'on' });
+    expect(nearbyButtonLookOf(true, { t: 'local-net' }, true)).toBe('attention');
     // An Android that asks nothing, and what is not read yet, count as allowed and on.
     expect(switchLineOf(facts({ permissions: 'none' }))).toEqual({ t: 'on' });
     expect(switchLineOf(facts({ permissions: null, radiosOff: null }))).toEqual({ t: 'on' });

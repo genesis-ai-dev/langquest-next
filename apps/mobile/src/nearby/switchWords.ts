@@ -12,6 +12,7 @@ export function switchWords(line: SwitchLine, name: (profileId: string) => strin
     case 'level': return line.with ? t(SWITCH_WORDS.levelWith, { name: name(line.with) }) : t(SWITCH_WORDS.levelAll);
     case 'permission': return t(SWITCH_WORDS.permission);
     case 'settings': return t(SWITCH_WORDS.settings);
+    case 'local-net': return t(SWITCH_WORDS.localNet);
     case 'online': return t(SWITCH_WORDS.online);
     case 'radios': return t(SWITCH_WORDS.radios);
     case 'looking': return t(SWITCH_WORDS.looking);
