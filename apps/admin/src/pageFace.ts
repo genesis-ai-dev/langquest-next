@@ -73,6 +73,8 @@ function issueTodo(o) {
   if (failed && failed.key === 'checks' && n) return 'The checks of pull request ' + n + ' failed. Tell Claude to fix them, in the box below.';
   const again = dots.find((d) => d.key === 'claude' && d.state === 'wait' && d.words === 'Claude tries again');
   if (again) return 'Nothing. Claude tries again ' + again.sub + '.';
+  const waits = dots.find((d) => d.key === 'claude' && d.state === 'wait' && d.words === 'Waits for Claude');
+  if (waits) return 'Nothing. Claude reads your message ' + waits.sub + '.';
   if ((o.notes || []).some((x) => x.state === 'waiting' || x.state === 'working')) return 'Nothing. Claude works on your message now.';
   if (way.tab === 'closed') return 'Nothing. ' + issue + ' is closed.';
   if (way.back) return 'Nothing. Claude looks at it again at the next run of the watch.';
