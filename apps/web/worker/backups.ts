@@ -108,6 +108,8 @@ export interface BackupStore {
   move(id: string, from: UploadStatus, to: UploadStatus, error?: string): Promise<UploadRow | null>;
   /** The uploader's rows, newest first, at most 20. */
   list(uploadedBy: string): Promise<UploadRow[]>;
+  /** The uploader's rows that hold a file in R2 now (uploading, queued or opening, not past their date): each one's id and size. */
+  held(uploadedBy: string, now: number): Promise<{ id: string; sizeBytes: number }[]>;
   /**
    * Rows past their date, as they were before, now expired: the uploader's, or with null everyone's
    * (at most EXPIRE_BATCH at a time). A row being opened is left to the job. A row already expired
@@ -157,6 +159,16 @@ export const MAX_SIZE = 4 * 1024 ** 3 - 1;
 /** The file's first bytes the browser sends to begin: the magic, the length and a header at its largest. */
 export const HEAD_BYTES = 12 + BACKUP_HEADER_MAX;
 export const KEEP_MS = 7 * 86_400_000;
+/**
+ * What one person may hold at once in uploads not yet opened (LAN-585): each holds its file for a
+ * week, and the job opens the oldest first for everyone, so with no limit one member could grow the
+ * bill and make a teammate's real backup wait behind filler. A backup is a few parts at most, and a
+ * stick of several kept folders a few files; four files at the largest fit. One ends when the job
+ * opens it (its file goes), fails, or passes its week.
+ */
+export const MAX_HELD_UPLOADS = 10;
+export const MAX_HELD_BYTES = 16 * 1024 ** 3;
+const HOLDS: readonly UploadStatus[] = ['uploading', 'queued', 'opening'];
 /** Rows expired at once for everyone, so one call stays short; the job asks again while there are more. */
 export const EXPIRE_BATCH = 200;
 
@@ -314,8 +326,17 @@ async function begin(request: Request, profileId: string, deps: BackupDeps): Pro
   const headSha256 = bytesToHex(await subtleSha256(bytes));
   // A newer update of a folder waits for the one before: answering with that one's upload would show its result as the new one's.
   const otherFile = (r: UploadRow) => r.sizeBytes !== size || (r.headSha256 !== null && r.headSha256 !== headSha256);
+  // A new hold, checked before R2 makes it. One that takes the place of its own row counts that row's file as gone.
+  const tooMuch = async (instead: string | null) => {
+    const held = (await deps.store.held(profileId, deps.now())).filter((h) => h.id !== instead);
+    return held.length >= MAX_HELD_UPLOADS || held.reduce((n, h) => n + h.sizeBytes, 0) + size > MAX_HELD_BYTES;
+  };
+  const refused = () => json(429, {
+    error: 'You have too many backup uploads under way. Finish them, or wait for the server to open them, then try again.', code: 'too-many'
+  });
   let row = await deps.store.find(profileId, header.id, header.part);
   if (!row) {
+    if (await tooMuch(null)) return refused();
     const { uploadId } = await deps.bucket.create(key);
     row = await deps.store.create({ backupId: header.id, part: header.part, uploadedBy: profileId, orgIds: header.orgIds, sizeBytes: size, headSha256, uploadId });
     if (!row) {
@@ -326,6 +347,7 @@ async function begin(request: Request, profileId: string, deps: BackupDeps): Pro
     }
   } else if (row.status === 'failed' || row.status === 'expired' || (row.status === 'done' && otherFile(row))
     || (row.status === 'uploading' && (!row.uploadId || otherFile(row) || !sameIds(row.orgIds, header.orgIds)))) {
+    if (await tooMuch(row.id)) return refused();
     // Begun again in a new multipart upload, so no part of another file is mixed in.
     if (row.status === 'uploading' && row.uploadId) await deps.bucket.abort(key, row.uploadId).catch(() => undefined);
     const { uploadId } = await deps.bucket.create(key);
@@ -519,6 +541,11 @@ export function supabaseBackupStore(service: SupabaseClient): BackupStore {
       const { data, error } = await table().select().eq('uploaded_by', uploadedBy).order('created_at', { ascending: false }).limit(20);
       if (error) throw fail('backup_uploads list', error);
       return (data as DbRow[]).map(toRow);
+    },
+    async held(uploadedBy, now) {
+      const { data, error } = await table().select('id, size_bytes').eq('uploaded_by', uploadedBy).in('status', [...HOLDS]).gt('expires_at', iso(now));
+      if (error) throw fail('backup_uploads held', error);
+      return (data as Pick<DbRow, 'id' | 'size_bytes'>[]).map((r) => ({ id: r.id, sizeBytes: Number(r.size_bytes) }));
     },
     async expire(uploadedBy, now) {
       // Already expired ones too: their file did not go at an earlier pass, or they expired before rows were deleted.

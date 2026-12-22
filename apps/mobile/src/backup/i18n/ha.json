@@ -211,7 +211,8 @@
       "damagedCount_other": "An bar guntaye {{count, number}} da suka lalace waje",
       "notAllowed": "Ba a kunna kwafin ajiya don ƙungiyarku ba, ko ku ba memba ba ne na ƙungiyar.",
       "none": "Ba a ɗora kwafin ajiya ba tukuna.",
-      "busy": "Sabar tana kan buɗe kwafin ajiyar da aka aika a baya. Ku sake gwadawa bayan mintuna kaɗan."
+      "busy": "Sabar tana kan buɗe kwafin ajiyar da aka aika a baya. Ku sake gwadawa bayan mintuna kaɗan.",
+      "tooMany": "Kuna da kwafin ajiya da yawa da ake lodawa yanzu. Ku kammala su, ko ku jira sabar ta buɗe su, sannan ku sake gwadawa."
     }
   }
 }

@@ -234,7 +234,8 @@
       "damagedCount_other": "{{count, number}} morceaux abîmés laissés de côté",
       "notAllowed": "Les copies de secours ne sont pas activées pour votre organisation, ou vous n’en êtes pas membre.",
       "none": "Aucune copie de secours envoyée pour l’instant.",
-      "busy": "Le serveur ouvre encore la copie envoyée avant. Réessayez dans quelques minutes."
+      "busy": "Le serveur ouvre encore la copie envoyée avant. Réessayez dans quelques minutes.",
+      "tooMany": "Vous avez trop de copies de secours en cours d’envoi. Terminez-les, ou attendez que le serveur les ouvre, puis réessayez."
     }
   }
 }
