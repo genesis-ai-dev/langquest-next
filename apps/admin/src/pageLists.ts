@@ -14,7 +14,7 @@
 /** Pure helpers, no page state: apps/admin/test/lists.test.ts runs them with new Function. */
 export const LISTS_LOGIC = String.raw`
 /** A list's states, worst first: failed, waits, runs, done, nothing to do, not started. */
-const LIST_ORDER = ['fail', 'part', 'run', 'ok', 'off', 'none'];
+const LIST_ORDER = ['fail', 'part', 'run', 'tube', 'ok', 'off', 'none'];
 const rankOf = (s) => LIST_ORDER.indexOf(s);
 const byState = (a, b) => rankOf(a.s) - rankOf(b.s);
 const fieldsOf = (pairs) => pairs.filter((p) => p[1] !== null && p[1] !== undefined && p[1] !== '');
@@ -154,11 +154,11 @@ function listRows(part, d) {
     ].filter((r) => r.items.length);
   }
   if (part === 'videos') {
-    const lv = { bad: 'fail', warn: 'part', info: 'run', good: 'ok' };
+    const where = videoSquares(d);
     // A row for each app language, the videos in the same order in each, so a column is one video.
     return (d.languages || []).map((l) => ({ label: l.language, lang: true, items: (d.videos || []).filter((v) => v.language === l.language).map((v) => {
       const st = (v.states || [])[0] || { key: 'new', level: 'info', text: '' };
-      return { s: st.key === 'paused' ? 'off' : lv[st.level] || 'none', name: v.title, at: v.film ? v.film.madeAt : null,
+      return { s: where.get(v.tutorial + '/' + v.language), name: v.title, at: v.film ? v.film.madeAt : null,
         fields: fieldsOf([['Language', v.language], ['Video', v.tutorial], ['State', (v.states || []).map((x) => x.text).filter(Boolean).join(' · ')],
           ['Filmed', v.film ? v.film.madeAt : null], ['Why filmed', v.film ? v.film.why : null], ['On YouTube', v.film ? (v.film.up ? 'yes' : 'no') : null]]),
         link: st.link || null, video: { tutorial: v.tutorial, language: v.language } };
@@ -168,6 +168,19 @@ function listRows(part, d) {
   return typeof meterRows === 'function' ? meterRows(part, d) : null;
 }
 
+/**
+ * Each video's color in the grid, by its tutorial/language: the stage it waits for (sources/videoStages.ts), the same
+ * as on the map over it, a repair before YouTube. A paused language is grey.
+ */
+let squaresOf = null, squaresAre = null;
+function videoSquares(d) {
+  if (squaresOf === d && squaresAre) return squaresAre;
+  const at = new Map(), lines = (d.stages || { lines: {} }).lines;
+  for (const p of [['film', 'none'], ['tube', 'tube'], ['test', 'run'], ['change', 'run'], ['person', 'part'], ['look', 'fail']]) for (const x of lines[p[0]] || []) at.set(x[0], p[1]);
+  squaresAre = new Map((d.videos || []).map((v, i) => [v.tutorial + '/' + v.language, ((v.states || [])[0] || {}).key === 'paused' ? 'off' : at.get(i) || 'ok']));
+  squaresOf = d;
+  return squaresAre;
+}
 /**
  * A long row as n squares, each a share of it, worst first (largest
  * remainder). A state with any item keeps a square, so one failure among
@@ -195,7 +208,7 @@ const LIST_SAID = {
   feedback: { one: 'item', many: 'items', part: 'Not seen', run: 'Seen', ok: 'Done' },
   tutorials: { one: 'channel', many: 'channels', fail: 'Failed on YouTube', part: 'Videos or comments wait', ok: 'Connected', none: 'Not connected' },
   videofeedback: { one: 'thing that came in', many: 'things that came in', fail: 'Claude could not', part: 'Waits for you', run: 'Claude works on it', ok: 'Accepted', off: 'No change', none: 'Not looked at yet' },
-  videos: { one: 'video', many: 'videos', fail: 'Failed or held', part: 'Waits on a person', run: 'Claude or the filming has it', ok: 'Up to date', off: 'Paused',
+  videos: { one: 'video', many: 'videos', fail: 'Waits for Claude\'s look', part: 'Waits on a person', run: 'Claude changes it or tests the change', tube: 'Waits for YouTube', ok: 'Up to date', off: 'Paused', none: 'Waits for the filming',
     how: 'Each square is one video in one language. A row is a language, and a column is the same video in each language. Tap a square to see what is wrong with that video and its cards.' },
   pipeline: { one: 'stage', many: 'stages', pic: 'a dot for each stage, its build above', fail: 'Needs a person', part: 'Waiting', run: 'On its way', ok: 'What people get', none: 'No build' },
   releases: { one: 'day', many: 'days', pic: 'errors and crashes each day, a tick on each day with a change', line: true },
@@ -476,13 +489,15 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   // The Uploads page (pageUploads.ts): which day and bar size the chart shows, and the language to open.
   'data-upmode', 'data-upsize', 'data-uplang',
   // The Issues page (pageIssueList.ts): find, the state and label lists, Show all, and the open issue's Close.
-  'data-ixq', 'data-ixstate', 'data-ixlabel', 'data-ixall', 'data-ixclose'];
+  'data-ixq', 'data-ixstate', 'data-ixlabel', 'data-ixall', 'data-ixclose',
+  // Where every tutorial video is (pageVideoStages.ts), in the page's summary: the view, a stage and its panel, a video, a number, and a start.
+  'data-vsview', 'data-stage', 'data-vsclose', 'data-vsall', 'data-vsv', 'data-vsset', 'data-v', 'data-vsstart', 'data-vsrun'];
 /** Whether a part's body holds a queue control (above). */
 export const QUEUE_SOURCE = String.raw`\s(?:` + QUEUE_CONTROLS.join('|') + String.raw`)(?=[\s=>])`;
 
 export const LISTS_CSS = String.raw`
 .sqhow { margin: 8px 0 0; font-size: 13px; color: var(--ink2); max-width: 72ch; }
-svg.sq .q.run { fill: var(--primary); } svg.sq .q.off { fill: var(--grey); }
+svg.sq .q.run { fill: var(--primary); } svg.sq .q.tube { fill: var(--blue); } svg.sq .q.off { fill: var(--grey); }
 svg.sq .rg { fill: none; stroke: var(--card); stroke-width: 1.4; pointer-events: none; }
 .lstbox svg.sq .q { pointer-events: all; } .lstbox svg.sq circle.q.none { fill: var(--card); stroke: var(--muted); }
 .lstbox svg.sq circle.q.sel { stroke: var(--ink); stroke-width: 2.5; }
@@ -494,7 +509,7 @@ svg.sq .zf { fill: var(--redbg); } svg.sq .zp { fill: var(--amberbg); }
 .sqleg i.ln { height: 2px; background: var(--primary); vertical-align: 3px; } .sqleg i.cx { background: var(--red); } .sqleg i.tick { width: 4px; background: var(--ink); }
 .lstbox svg.sq rect { cursor: pointer; }
 .lstbox .sqleg b { color: var(--ink); font-weight: 600; }
-.sqleg i.run { background: var(--primary); } .sqleg i.off { background: var(--grey); }
+.sqleg i.run { background: var(--primary); } .sqleg i.tube { background: var(--blue); } .sqleg i.off { background: var(--grey); }
 details.numbers { margin: 4px 0 16px; } details.numbers > summary { display: inline-flex; align-items: center; min-height: 48px; padding: 0 16px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font-weight: 600; color: var(--primary); list-style: none; }
 details.numbers > summary::-webkit-details-marker { display: none; } details.numbers[open] > summary { margin-bottom: 8px; }
 details.numbers[open] .sn, details.numbers:not([open]) .hn { display: none; }

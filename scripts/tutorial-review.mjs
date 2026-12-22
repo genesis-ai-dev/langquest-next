@@ -5,6 +5,8 @@
 // `npm ci`.
 //
 //   node scripts/tutorial-review.mjs fetch <dir>   what is open (state.json) and what main changed since the last look (changes.json)
+//   node scripts/tutorial-review.mjs to-answer <dir>   the failed and held films this look must answer (to-answer.json),
+//                                                  from <dir>/films and state.json, as many as the ops dashboard sets
 //   node scripts/tutorial-review.mjs check <dir>   review.json against what the Worker takes and what state.json holds:
 //                                                  each problem a line in <dir>/problems.txt, for Claude to mend once
 //   node scripts/tutorial-review.mjs send <dir>    review.json, as Claude wrote it, to the app's Worker, after the
@@ -18,7 +20,8 @@
 //   node scripts/tutorial-review.mjs queue <dir>                 says which pull requests were merged, closed or failed (closing
 //                                                                one whose checks failed or that waited a day), which changes
 //                                                                that failed a pull request of their own fixed, and starts at
-//                                                                most three accepted changes: <dir>/<id>.json each
+//                                                                most as many accepted changes as the ops dashboard sets
+//                                                                (ops.tutorial_settings): <dir>/<id>.json each
 //   node scripts/tutorial-review.mjs fix-patch <dir>             after Claude: its change as a patch, and its fix.json, checked
 //   node scripts/tutorial-review.mjs fix-paths <patch> <input>   refuses a patch that changes more than its fix may (fixScope:
 //                                                                the video, or also the shared film code and one language's
@@ -36,7 +39,7 @@
 // nothing.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // The workflow copies this file next to the script (docs/card-words.md): why Claude stopped, kept in the fix's note.
@@ -201,6 +204,36 @@ export function answerProblems(review, state) {
   return problems;
 }
 
+/**
+ * The failed and held films of the last film run that no suggestion answers, as many as one look takes
+ * (server/tutorialStages.ts; the number is a setting on the ops dashboard), and how many there are.
+ */
+export async function toAnswer(state, films) {
+  const { filmsToAnswer, settingsOf } = await import('../server/tutorialStages.ts');
+  const files = existsSync(films) ? readdirSync(films).filter((f) => /^status-[A-Za-z-]{2,12}\.json$/.test(f)).sort().flatMap((f) => {
+    try {
+      const s = JSON.parse(readFileSync(join(films, f), 'utf8'));
+      return typeof s?.language === 'string' && typeof s.at === 'string' && Array.isArray(s.videos) ? [s] : [];
+    } catch { return []; }
+  }) : [];
+  const all = filmsToAnswer(files, state.suggestions ?? []);
+  return { films: all.slice(0, settingsOf(state.settings).lookFilms), waiting: all.length };
+}
+
+/** Each of those films the look says nothing about, as a line Claude can act on. */
+export function filmProblems(review, films) {
+  const said = entries(review, 'suggestions');
+  return films.filter((f) => !said.some((s) => s?.tutorial === f.tutorial && (!s.language || s.language === f.language)))
+    .map((f) => `The ${f.language} film of ${f.tutorial} ${f.tonight === 'held' ? 'was held' : 'failed'} and no suggestion is about it: find the cause and add one, with "language": ${JSON.stringify(f.language)}, or with no language when the same change mends it in every language.`);
+}
+
+/** Writes to-answer.json for Claude: the films this look must answer. */
+async function writeToAnswer(dir) {
+  const { films, waiting } = await toAnswer(readJson(join(dir, 'state.json')), join(dir, 'films'));
+  writeFileSync(join(dir, 'to-answer.json'), JSON.stringify(films, null, 2));
+  console.log(`${waiting} failed or held films have no answer; this look takes ${films.length}`);
+}
+
 /** Each `gone` entry whose fault really is gone, and a line for each one that is not proven (tutorial-review-gone.mjs). */
 async function goneChecked(review, state, films) {
   if (!entries(review, 'gone').length) return { gone: [], problems: [], unsaid: [] };
@@ -358,7 +391,7 @@ async function check(dir) {
     const state = JSON.parse(readFileSync(join(dir, 'state.json'), 'utf8'));
     const changes = JSON.parse(readFileSync(join(dir, 'changes.json'), 'utf8'));
     const { review, problems: pictureProblems } = withPictures(written, join(dir, 'films'), knownPictures(process.env.PICTURES_KNOWN));
-    problems = [...await problemsOf(review, state, changes, git('rev-parse', 'HEAD').trim(), process.env), ...pictureProblems, ...picturePlaces(review, state), ...(await goneChecked(review, state, join(dir, 'films'))).problems];
+    problems = [...await problemsOf(review, state, changes, git('rev-parse', 'HEAD').trim(), process.env), ...pictureProblems, ...picturePlaces(review, state), ...filmProblems(review, (await toAnswer(state, join(dir, 'films'))).films), ...(await goneChecked(review, state, join(dir, 'films'))).problems];
   } catch (e) {
     problems = [`review.json could not be read: ${e instanceof Error ? e.message.slice(0, 200) : e}. Write it as one JSON object, as the skill says.`];
   }
@@ -741,7 +774,7 @@ async function fixOpen(dir, id) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, dir, arg] = process.argv.slice(2);
-  const commands = { fetch: fetchState, check, send, queue, 'fix-patch': fixPatch, 'fix-paths': fixPaths, 'vet-out': vetOut, 'fix-open': fixOpen };
+  const commands = { fetch: fetchState, 'to-answer': writeToAnswer, check, send, queue, 'fix-patch': fixPatch, 'fix-paths': fixPaths, 'vet-out': vetOut, 'fix-open': fixOpen };
   if (!dir || !Object.hasOwn(commands, command)) {
     console.error(`usage: node scripts/tutorial-review.mjs <${Object.keys(commands).join('|')}> <dir or patch> [suggestion or video]`);
     process.exit(2);

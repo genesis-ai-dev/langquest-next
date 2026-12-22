@@ -132,11 +132,15 @@ describe('a square for each item of a fixed list (plan 5c2)', () => {
     const video = (tutorial: string, language: string, key: string, level: string) => ({ tutorial, language, title: tutorial, states: [{ key, text: key, level }], film: null, marks: [] });
     const rows = logic.listRows('videos', {
       languages: [{ language: 'en', nightly: true, statusAt: null, issues: 1 }, { language: 'fr', nightly: false, statusAt: null, issues: 0 }, { language: 'tl', nightly: true, statusAt: null, issues: 0 }],
-      videos: [video('a', 'en', 'current', 'good'), video('b', 'en', 'approve', 'bad'), video('a', 'fr', 'paused', 'info'), video('b', 'fr', 'paused', 'info')]
+      videos: [video('a', 'en', 'current', 'good'), video('b', 'en', 'approve', 'bad'), video('a', 'fr', 'paused', 'info'), video('b', 'fr', 'paused', 'info')],
+      stages: { lines: { film: [[1, null]], look: [[1, null]], person: [], change: [], test: [], tube: [[1, null]] } }
     })!;
     expect(rows.map((r) => r.label)).toEqual(['en', 'fr']);
     expect(rows.map((r) => r.items.map((x) => x.name))).toEqual([['a', 'b'], ['a', 'b']]);
     expect(rows.map(states)).toEqual([['ok', 'fail'], ['off', 'off']]);
+    // The color is the stage the video waits for, the same as on the map: only YouTube is not the same as Claude's change.
+    const one = (lines: object) => logic.listRows('videos', { languages: [{ language: 'en', nightly: true, statusAt: null, issues: 0 }], videos: [video('a', 'en', 'upload', 'info')], stages: { lines } })![0]!.items[0]!.s;
+    expect([one({ tube: [[0, null]] }), one({ tube: [[0, null]], test: [[0, null]] }), one({ person: [[0, null]] }), one({ film: [[0, null]] }), one({})]).toEqual(['tube', 'run', 'part', 'none', 'ok']);
   });
 
   it('draws no mark in the squares of the videos, and one in the squares of other lists', () => {
@@ -145,7 +149,7 @@ describe('a square for each item of a fixed list (plan 5c2)', () => {
     const items = ['fail', 'part', 'run', 'ok'].map((s) => ({ s, name: s, at: null, fields: [] }));
     expect(svg('videos', items).match(/class="q /g)).toHaveLength(4);
     expect(svg('videos', items)).not.toMatch(/class="(mk|dt|rg)"/);
-    expect(svg('videos', items)).toContain('Failed or held');
+    expect(svg('videos', items)).toContain('Waits for Claude\'s look');
     expect(svg('nightly', items).match(/class="(mk|dt|rg)"/g)).toHaveLength(3);
   });
 

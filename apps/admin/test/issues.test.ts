@@ -27,7 +27,7 @@ const draw = new Function(`
   const when = (iso) => iso ? 'then' : 'never', num = String, stat = () => '', NOW = '', LAST_WEEK = '';
   const safeLink = (l) => String(l || '').startsWith('https://') ? l : '';
   const PR_URL = 'https://github.com/o/r/pull/', prLink = (p) => 'PR ' + p.number;
-  const pictureStrip = (p) => p && p.length ? '<i>pictures</i>' : '';
+  const FACE_PICS = 2, pictureStrip = (p) => p && p.length ? '<i>pictures</i>' : '', cardPics = (a) => pictureStrip(a.pictures);
   const detailParts = (t) => String(t || '').split('|'), cardId = (a) => a.kind, languageName = (c) => 'language ' + c;
   const cardLink = (x) => '<a href="' + x.link + '">Open</a>', vicon = (k) => '<i>' + k + '</i>';
   // The link to a video on YouTube (pageVideos.ts) has tests of its own (videoPage.test.ts): no video is on YouTube here.
