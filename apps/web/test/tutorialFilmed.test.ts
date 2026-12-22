@@ -32,7 +32,8 @@ function door(answer: 'started' | 'running' | 'disabled' = 'started') {
       intakes += 1;
       return answer;
     },
-    languages: async () => ['en', 'es', 'fr', 'tl']
+    languages: async () => ['en', 'es', 'fr', 'tl'],
+    atOnce: async () => 6
   };
   const knock = (headers: Record<string, string> = {}, method = 'POST') =>
     handleTutorialFilmed(new Request('https://next.langquest.org/api/tutorial-filmed', { method, headers }), deps);
@@ -73,7 +74,7 @@ describe('the filming saying its films are in', () => {
     const d = door();
     const response = await d.knock({ authorization: `Bearer ${await token()}` }, 'GET');
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ languages: ['en', 'es', 'fr', 'tl'] });
+    expect(await response.json()).toEqual({ languages: ['en', 'es', 'fr', 'tl'], atOnce: 6 });
     expect(d.intakes()).toBe(0);
   });
 });

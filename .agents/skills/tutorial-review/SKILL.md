@@ -97,6 +97,10 @@ night's run) and `videos`, each with `tutorial`, `tonight` (`filmed`,
 `why` and `slots` (the changes merged into main that touched its screens,
 with their pull requests). A film is not an input either.
 
+`.tutorial-review/to-answer.json`: the failed and held films this look must
+answer (step 4), the videos with the most such films first: `tutorial`,
+`language`, `tonight`, `at` and `held`.
+
 `.tutorial-review/films/<language>/<video>/`, the pictures of that film run
 in each of those languages (none for a language whose run kept none):
 
@@ -136,16 +140,27 @@ English line.
    comment that needs no answer gets an empty `reply` and `replyEnglish`.
 3. **Notes.** A note is the team asking for something about a video, or a
    video not made yet. Weigh it as you would a comment, more kindly.
-4. **Films that failed or were held.** For each video whose `tonight` is
-   `failed` or `held` in a status file, look in `suggestions` first: one
-   for that video made after the film first failed, or with a fix that is
-   `working` or `open`, already covers it, so add nothing. Otherwise find
-   the cause from `held`, `slots` (`git show` each) and the video's file,
-   and suggest the change to the video (`screen` or `script`) with the
-   film's `language` (leave it out for English) and no inputs. The fix run
-   gets the film's log, pictures and failure screens, so the detail says
-   what you found and which step, not a guess at the fix. When the cause is
-   the app itself (a screen that broke), suggest `code` instead.
+4. **Films that failed or were held.** `.tutorial-review/to-answer.json`
+   lists the films no suggestion answers yet, as many as an admin set on the
+   dashboard. **Every film in it gets an answer in this look**, and the
+   `check` step lists each one you left out: a suggestion about its
+   `tutorial`, with its `language` or with none (which covers every
+   language). Find the cause from `held`, `slots` (`git show` each), the
+   film's pictures and the video's file. Suggest the change to the video
+   (`screen` or `script`), with no inputs; the fix run gets the film's log,
+   pictures and failure screens, so the detail says what you found and
+   which step, not a guess at the fix. When the cause is the app itself (a
+   screen that broke), suggest `code` instead.
+   - **The same fault in several languages is ONE suggestion with no
+     `language`**, and its detail names the languages. A fault in one
+     language's words is one with that `language`.
+   - **A problem that waits already** (an open suggestion with the same
+     cause) gets a suggestion with `same` set to that one's id.
+   - **A false alarm of the frame check** (you looked at the picture, and
+     the film is right) still gets a suggestion: say that the film is
+     right, and what must change so that the check passes it.
+   A film that failed or was held but is not in the file is answered
+   already, or waits for the next look: add nothing for it.
 5. **Every new input ends in one place:** among a new suggestion's
    `inputs`, in `attach` to a waiting suggestion that already covers it, or
    in `looked` with an `outcome` saying in a line why nothing is suggested

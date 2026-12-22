@@ -16,7 +16,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { filmName, heldFilmName, heldFilmsOf, heldPrefix, heldStillName, languageOfAsset, manifestName, readManifest, TUTORIALS_TAG, tutorialsTag } from '../../server/tutorialIntakeModel';
+import { filmName, heldFilmName, heldFilmsOf, heldPrefix, heldStillName, languageOfAsset, manifestName, readManifest, stoppedPicturesOf, TUTORIALS_TAG, tutorialsTag } from '../../server/tutorialIntakeModel';
 import type { ChannelLanguage } from '../../server/youtube';
 
 const [language, out] = process.argv.slice(2) as [ChannelLanguage | undefined, string | undefined];
@@ -45,10 +45,13 @@ if (films.length) gh('release', 'upload', TAG, ...films.map((f) => path.join(out
 gh('release', 'upload', TAG, manifest, '--clobber');
 // Every video's state in the language (nightly.ts): its film, why it was made, what slots it.
 const status = path.join(out, `status-${language}.json`);
-// The held films and stills tonight's status names, before the status that names them.
-const heldNamed = new Set(existsSync(status) ? heldFilmsOf(JSON.parse(readFileSync(status, 'utf8'))).flatMap(({ tutorial, held }) => [
-  heldFilmName(language, tutorial, held.sha256), ...held.stills.map((s) => heldStillName(language, s.picture.slice(0, 64)))
-]) : []);
+// The held films and stills tonight's status names, and the screens where films stopped, before the status that names them.
+const statusNow: unknown = existsSync(status) ? JSON.parse(readFileSync(status, 'utf8')) : null;
+const stillName = (s: { picture: string }) => heldStillName(language, s.picture.slice(0, 64));
+const heldNamed = new Set([
+  ...heldFilmsOf(statusNow).flatMap(({ tutorial, held }) => [heldFilmName(language, tutorial, held.sha256), ...held.stills.map(stillName)]),
+  ...stoppedPicturesOf(statusNow).map(stillName)
+]);
 const heldFiles = readdirSync(out).filter((f) => heldNamed.has(f));
 if (heldFiles.length) gh('release', 'upload', TAG, ...heldFiles.map((f) => path.join(out, f)), '--clobber');
 if (existsSync(status)) gh('release', 'upload', TAG, status, '--clobber');
@@ -95,4 +98,5 @@ for (const name of leaving) gh('release', 'delete-asset', TUTORIALS_TAG, name, '
 if (leaving.length) console.log(`${language}: ${leaving.length} files taken out of the shared release ${TUTORIALS_TAG}`);
 const heldCount = heldFiles.filter((f) => f.endsWith('.mp4')).length;
 console.log(`${language}: ${films.length} films put in the release, ${old.length} older ones taken out; ${heldCount} held films kept for the dashboard, ${oldHeld.length} held files taken out`);
-if (process.env['GITHUB_OUTPUT']) appendFileSync(process.env['GITHUB_OUTPUT'], `films=${films.length}\nheld=${heldCount}\n`);
+// `held` starts the intake (tutorials.yml): a film held, or the screen where one stopped.
+if (process.env['GITHUB_OUTPUT']) appendFileSync(process.env['GITHUB_OUTPUT'], `films=${films.length}\nheld=${heldFiles.length}\n`);
