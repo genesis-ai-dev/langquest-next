@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import ts from 'typescript';
 import {
   API, AUDIENCE, branchComment, checkDecisions, checkFix, checkResults, EVIDENCE_PHONES, evidencePlan, factsOf, fetchEvidence, FIX_LIMITS, FIX_MAX,
   fixBody, fixBranch, fixComment, fixRefusal, grewComment, issueDescription, keysIn, leaks, linearKept, LIMITS, linearClient, lookedOf, mergesOf,
@@ -1628,4 +1629,24 @@ describe('the strategist\'s plan (docs/agent-team.md "The strategist\'s plan")',
     expect(step).toContain('continue-on-error: true');
     expect(step).not.toContain('LINEAR_API_KEY');
   });
+});
+
+describe('the watch uses only names it imports', () => {
+  /**
+   * `export { name } from './part.mjs'` passes a name on but does not bring it into the file. On 2026-12-21 the watch
+   * used FIX_PULLS_MAX, fixPullsWaiting and orderWhilePullsWait that way: every run that took an admin's message
+   * failed at "FIX_PULLS_MAX is not defined", and the message ("merge it") waited with no answer. TypeScript reads
+   * each script of the folder and names every name it cannot find.
+   */
+  it('finds every name that each script in scripts/ uses', () => {
+    const dir = new URL('./', import.meta.url).pathname;
+    const files = readdirSync(dir).filter((f) => f.endsWith('.mjs')).map((f) => join(dir, f));
+    const program = ts.createProgram(files, {
+      allowJs: true, checkJs: true, noEmit: true, noResolve: true, skipLibCheck: true, types: ['node'],
+      target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler
+    });
+    const missing = files.flatMap((f) => program.getSemanticDiagnostics(program.getSourceFile(f)).filter((d) => d.code === 2304)
+      .map((d) => `${f.slice(dir.length)}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`));
+    expect(missing).toEqual([]);
+  }, 60_000);
 });
