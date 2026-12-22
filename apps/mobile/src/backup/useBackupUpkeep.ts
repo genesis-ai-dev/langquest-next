@@ -6,6 +6,7 @@ import { reportError } from '../diagnostics/report';
 import { nearbyFlag, onNearbyFlag } from '../nearby/nearbyFlag';
 import { backupOrgsHere, rewrapFolder, updateKept } from './backupPhone';
 import { backupOrgs } from './backupOrgsModel';
+import { useCopySoon } from './useCopySoon';
 
 /**
  * Backups' upkeep while someone is signed in (docs/backups.md), mounted by App.tsx above any
@@ -13,10 +14,11 @@ import { backupOrgs } from './backupOrgsModel';
  * answer, so Save works offline; a password set for backups with no account password waits
  * here until the server answers, then becomes the account's (decision 168 as amended); and on
  * Android a kept folder is brought up to date each time the app goes to the background (and soon after
- * work is saved, useCopySoon.native.ts), and its key is wrapped again for a new password (Edit Profile, a reset link).
+ * work is saved, useCopySoon.ts), and its key is wrapped again for a new password (Edit Profile, a reset link).
  * On the web it does nothing: the stubs answer nothing.
  */
 export function useBackupUpkeep(props: { actorId: string; signedIn: boolean }) {
+  useCopySoon(props);
   const { actorId, signedIn } = props;
   useEffect(() => {
     if (!signedIn || Platform.OS === 'web') return;

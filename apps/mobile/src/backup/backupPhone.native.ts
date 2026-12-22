@@ -614,7 +614,7 @@ export async function updateFolder(ask: Omit<SaveAsk, 'plainNames'>, picked?: Di
 
 /**
  * Android's kept folder brought up to date by itself: as the app leaves the screen, and soon after work
- * is saved (`soon`, useCopySoon.native.ts), which writes nothing when the folder has it all. One already
+ * is saved (`soon`, useCopySoon.ts), which writes nothing when the folder has it all. One already
  * under way may have read the work before the last of it was saved: then another follows.
  */
 export async function updateKept(actorId: string, soon = false): Promise<void> {
