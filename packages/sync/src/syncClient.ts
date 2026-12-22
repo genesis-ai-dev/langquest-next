@@ -7,6 +7,8 @@ import type { NearbyVector, RevocationList } from '@langquest-next/core/nearby';
 import type { NearbyPart, NearbyPort } from './nearbyClient';
 import type { NearbyBatchPage, NearbyClaimsPage, NearbyGate, NearbyIntake, NearbyPage, NearbyReceipt, NearbySigned, NearbySigner } from './nearbyIntake';
 import type { CopyNeed, CopyReadiness, LocalEvent, NearbyClaimableBound, SnapshotMeta, StartingCopy, SyncInspection, Transport, WriteBatch } from './types';
+import { nearbyKey } from './nearbyKey';
+import { inTurn } from './streamTurns';
 import { WriteQueue } from './writeQueue';
 import { ClientTooOldError, EventTooLargeError, MissingRpcError, NotAuthorizedError, OfflineError, UnrenewedError, NOT_LISTED_TEXT, rejectCodeOf, type RejectCode } from './types';
 import { downloadPieces, fetchSnapshot } from './snapshotFetch';
@@ -40,9 +42,6 @@ const REJECT_FIELD: Record<RejectCode, string> = {
 
 /** Which network ms a call to the server counts toward: sending work (`append`, a teammate's `relay`) or the rest. */
 const callKind = (call: string): 'push' | 'pull' => (call === 'append' || call === 'relay' ? 'push' : 'pull');
-
-/** Per store and stream, the sync, push, pull or refold running now; the next waits for it (`SyncClient.exclusive`). */
-const TURNS = new WeakMap<object, Map<string, Promise<unknown>>>();
 
 /** After the server says it has no snapshot for a stream, how long before asking again. */
 const NO_SNAPSHOT_RECHECK_MS = 5 * 60 * 1000;
@@ -1196,12 +1195,7 @@ export class SyncClient<S = LanguageState> {
    * for the other, so the turn is kept per store and stream, not per client.
    */
   private exclusive<T>(work: () => Promise<T>): Promise<T> {
-    let byStream = TURNS.get(this.opts.store);
-    if (!byStream) TURNS.set(this.opts.store, (byStream = new Map()));
-    const key = `${this.opts.orgId}/${this.opts.streamId}`;
-    const run = (byStream.get(key) ?? Promise.resolve()).then(work, work);
-    byStream.set(key, run.catch(() => undefined));
-    return run;
+    return inTurn(this.opts.store, this.opts.orgId, this.opts.streamId, work);
   }
 
   /**
@@ -2016,7 +2010,7 @@ export class SyncClient<S = LanguageState> {
 
   /** The key of one of nearby's device meta rows for this stream, and one signer when given. */
   private nearbyKey(what: string, signer?: string): string {
-    return `${what}:${this.opts.orgId}/${this.opts.streamId}${signer === undefined ? '' : `:${signer}`}`;
+    return nearbyKey(this.opts.orgId, this.opts.streamId, what, signer);
   }
 
   private get near(): NearbyPart {

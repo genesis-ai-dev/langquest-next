@@ -318,7 +318,7 @@ describe('storage, capacity and releases', () => {
   });
 
   it('calls a hosted database behind main a problem, and a jump in crashes', () => {
-    const r: Releases = { timeline: [], errorsByDay: [], hosts: [], migrations: { applied: 'a', main: 'b', behind: 2 }, notes: [] };
+    const r: Releases = { timeline: [], errorsByDay: [], migrations: { applied: 'a', main: 'b', behind: 2 }, notes: [] };
     expect(releaseAlerts(r)[0]!.text).toContain('2 migrations behind');
     const days = Array.from({ length: 7 }, (_, i) => ({ day: `d${i}`, errors: 2, crashes: 1, installs: 1 }));
     expect(releaseAlerts({ ...r, migrations: { applied: 'b', main: 'b', behind: 0 }, errorsByDay: [...days, { day: 'today', errors: 40, crashes: 30, installs: 20 }] })[0]!.text).toContain('Crashes jumped');

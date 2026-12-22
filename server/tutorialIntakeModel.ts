@@ -78,6 +78,18 @@ export function heldFilmsOf(json: unknown): { tutorial: string; held: HeldFilm }
   });
 }
 
+/**
+ * Where a film stopped, in status-<language>.json: the step (from 1; null before the first), the screen it was on, and
+ * the picture of that screen, kept as a held film's stills are, for the dashboard's card.
+ */
+export interface StoppedFilm { step: number | null; screen: string | null; picture: string; bytes: number }
+/** The pictures of the screens where films stopped that a status-<language>.json names, those that read right. */
+export function stoppedPicturesOf(json: unknown): StoppedFilm[] {
+  const videos = (json as { videos?: unknown } | null)?.videos;
+  if (!Array.isArray(videos)) return [];
+  return videos.flatMap((v: { stopped?: StoppedFilm }) => (v?.stopped && typeof v.stopped.picture === 'string' && PICTURE.test(v.stopped.picture) && whole(v.stopped.bytes, 1, 3 * 1024 * 1024) ? [v.stopped] : []));
+}
+
 /** One film in a manifest: its file, and what YouTube shows, in the manifest's language. */
 export interface Film {
   tutorial: string;
@@ -269,7 +281,7 @@ export async function takeInFilms(deps: IntakeDeps, report: IntakeReport): Promi
   }
   return report;
 
-  /** A language's held films and stills that R2 lacks; false when the server failed twice and the run must stop. */
+  /** A language's held films and stills, and the screens where films stopped, that R2 lacks; false when the server failed twice and the run must stop. */
   async function takeInHeld(deps: IntakeDeps, held: NonNullable<IntakeDeps['held']>, language: ChannelLanguage, fail: (e: unknown) => void): Promise<boolean> {
     let json: unknown;
     try {
@@ -278,14 +290,19 @@ export async function takeInFilms(deps: IntakeDeps, report: IntakeReport): Promi
       fail(e);
       return true;
     }
-    for (const { tutorial, held: film } of heldFilmsOf(json)) {
-      if (deps.stopping()) return true;
-      const steps: [() => Promise<boolean>, () => Promise<Uint8Array<ArrayBuffer>>, number, string, (b: Uint8Array<ArrayBuffer>) => Promise<void>][] = [
+    type Step = [() => Promise<boolean>, () => Promise<Uint8Array<ArrayBuffer>>, number, string, (b: Uint8Array<ArrayBuffer>) => Promise<void>];
+    const pictureStep = (s: { picture: string; bytes: number }): Step => [() => held.storedPicture(s.picture), () => held.asset(heldStillName(language, s.picture.slice(0, 64))), s.bytes, s.picture.slice(0, 64),
+      (b) => held.putPicture(s.picture, b)];
+    const brings: Step[][] = [
+      ...heldFilmsOf(json).map(({ tutorial, held: film }): Step[] => [
         [() => deps.stored(language, { tutorial, sha256: film.sha256 }), () => held.asset(heldFilmName(language, tutorial, film.sha256)), film.bytes, film.sha256,
           (b) => deps.put(language, { tutorial, sha256: film.sha256 }, b)],
-        ...film.stills.map((s) => [() => held.storedPicture(s.picture), () => held.asset(heldStillName(language, s.picture.slice(0, 64))), s.bytes, s.picture.slice(0, 64),
-          (b: Uint8Array<ArrayBuffer>) => held.putPicture(s.picture, b)] as (typeof steps)[number])
-      ];
+        ...film.stills.map(pictureStep)
+      ]),
+      ...stoppedPicturesOf(json).map((s) => [pictureStep(s)])
+    ];
+    for (const steps of brings) {
+      if (deps.stopping()) return true;
       for (const [stored, download, size, hash, put] of steps) {
         try {
           if (await twice(deps, stored)) continue;

@@ -108,6 +108,7 @@
       "offOnline": "已关闭。只在这部手机没有互联网时共享。",
       "permission": "已开启，但还不能共享。请立即授予权限。",
       "settings": "已开启，但还不能共享。请立即在手机设置中允许。",
+      "localNet": "已打开，但录音无法传送。请在 iPhone 的设置中允许“本地网络”。",
       "online": "已开启。只在这部手机没有互联网时共享。",
       "radios": "已开启，但有些功能需要打开。",
       "looking": "已开启。正在查找附近的队友。",
@@ -122,7 +123,7 @@
       "recordings": "要与{{name}}共享的录音：{{n}}",
       "recordingsHere": "它们需要更快的连接。趁{{name}}在你身边时，点“共享录音”。",
       "recordingsThere": "它们需要更快的连接。请{{name}}在自己的手机上点“共享录音”。",
-      "recordingsWifi": "它们需要更快的连接。请确认两部手机都已打开 Wi-Fi，即使没有可连接的网络也要打开，然后在两部手机上都点“共享录音”。",
+      "recordingsWifi": "它们需要更快的连接。请确认两部手机都已打开 Wi-Fi，即使没有可连接的网络也要打开，然后在其中一部手机上点“共享录音”。",
       "recordingsSettings": "它们需要更快的连接，这需要“本地网络”。请在 iPhone 的设置中为 LangQuest 允许它。",
       "shareRecordings": "共享录音",
       "shareRecordingsHelp": "与这位队友全速共享，直到你们都是最新：屏幕保持常亮，录音双向传送。它会自行停止。",
@@ -133,6 +134,12 @@
       "allLine": "趁你们在一起时点按，让它再自行共享两周。",
       "keepAll": "继续与这里的所有人共享",
       "keepAllHelp": "现在与这里的每位队友全速共享，让“附近共享”再自行与他们共享两周。"
+    },
+    "setUp": {
+      "localNet": "允许“本地网络”才能共享录音",
+      "localNetLine": "LangQuest 的“本地网络”已关闭，所以这部手机只和队友的手机共享更改，不共享录音。请在 iPhone 的设置中允许它。",
+      "wifi": "请确认 Wi-Fi 已打开",
+      "wifiLine": "录音需要打开 Wi-Fi，即使没有可连接的网络也要打开。这部 iPhone 无法判断它是否已打开。"
     },
     "share": {
       "title": "正在与{{name}}全速共享",
@@ -156,7 +163,7 @@
     "switchNeed": {
       "location": "Android 把查找附近的手机称为“位置信息”。LangQuest 不会记录你在哪里。它只在 LangQuest 打开时用来查找队友的手机。",
       "nearbyDevices": "Android 会请你允许 LangQuest 查找并连接附近的设备。只在 LangQuest 打开时使用。",
-      "bluetooth": "你的 iPhone 会请你允许 LangQuest 使用 Bluetooth 查找队友的手机。只在 LangQuest 打开时使用。手机连接时，它可能还会请你允许查找本地网络上的设备，以及加入队友的 Wi-Fi。也请允许这些，录音才能传过去。"
+      "bluetooth": "你的 iPhone 会请你允许两件事：使用 Bluetooth，以及查找本地网络上的设备。请两项都允许，录音才能传过去。LangQuest 只在打开时使用它们，用来查找队友的手机。每次加入 Android 手机的 Wi-Fi 之前，它也会先问你。"
     },
     "save": {
       "teammate": "一位队友",
@@ -176,6 +183,9 @@
       "listTitle": "从{{name}}的手机下载{{what}}？",
       "listBody": "它的录音来自{{name}}的手机，连同您在这里包含的参考资料。",
       "listHelp": "把这些段落保留在这部手机上，并在两部手机保持靠近时，不用互联网，从{{name}}的手机带来您包含的内容。",
+      "changeBody": "您打开的内容现在从{{name}}的手机传来，请让两部手机保持靠近。您关闭的内容不再保留，这部手机可以清除它。",
+      "changeLater": "您打开的内容会在有这些内容的队友靠近时，或您联网后传来。您关闭的内容不再保留，这部手机可以清除它。",
+      "changeSaved": "已保存。您添加的内容会在有这些内容的队友靠近时，或您联网后传来。",
       "keepClose": "让两部手机保持靠近，并保持 LangQuest 打开。",
       "tapThereSub": "这些文件需要更快的连接。请{{name}}在自己的手机上点“共享录音”，并让两部手机保持靠近。",
       "partialSub": "它有的 {{total, number}} 个文件中，已有 {{here, number}} 个。其余的会从其他队友或在线获取。",

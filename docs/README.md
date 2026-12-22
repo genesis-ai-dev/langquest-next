@@ -52,8 +52,8 @@ People, organizations and outside apps
 
 Running it
 
-- [environments.md](./environments.md) — Development, preview and production: branches, where public settings and secrets live, `npm run secrets`, setup
-- [cloudflare.md](./cloudflare.md) — Workers Builds: what merging to develop and main deploys; builds hold no secrets
+- [environments.md](./environments.md) — Development and production: where public settings and secrets live, `npm run secrets`, setup
+- [cloudflare.md](./cloudflare.md) — Workers Builds: what merging to main deploys; builds hold no secrets
 - [admin.md](./admin.md) — The ops dashboard: what it shows staff, where each part comes from, who may open it, and what is not built yet
 - [diagnostics.md](./diagnostics.md) — Field diagnostics: the content-free records a phone keeps and sends, so support can answer a field report from records (decision 39)
 - [production-reads.md](./production-reads.md) — Read-only SQL on the production database for Claude's cloud threads and the agent teams: the two logins, the read gate, the logs it hands out (build, Worker, Supabase, EAS, GitHub job), where each key lives

@@ -226,7 +226,7 @@ export function checkFix(raw) {
   // `ended`: the manager wrote no fix.json, or one that does not read (fixPatch), so it gave no verdict (ENDED).
   // `linear`: the changes to the issue in Linear that Claude chose from an admin's instruction (linearChanges).
   const linear = linearChanges(o.linear);
-  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), offer: offerOf(o.offer), ended: o.ended === true };
+  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), offer: offerOf(o.offer), closeDraft: o.closeDraft === true, ended: o.ended === true };
 }
 
 /**
@@ -237,6 +237,16 @@ export function checkFix(raw) {
 export function offerOf(raw) {
   const one = redact(text(raw)).replace(/\s+/g, ' ').trim();
   return one ? cut(one, FIX_LIMITS.offer).replace(/@/g, ' at ') : null;
+}
+
+/**
+ * What the workflow adds to Claude's answer when an admin's message asks to take the draft fix back (`closeDraft` in
+ * fix.json; 2026-12-22, LAN-539: the offer was to undo the draft's change, and an empty change leaves the draft as it
+ * is). `pr`: the open draft fix; `closed`: whether GitHub closed it.
+ */
+export function closedSaid(pr, closed) {
+  if (!pr) return 'There is no open draft fix to close.';
+  return closed ? `I closed the draft fix, pull request ${pr}. Nothing in the app changed.` : `GitHub did not close the draft fix, pull request ${pr}. The draft fix is still open.`;
 }
 
 /**

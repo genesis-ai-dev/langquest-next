@@ -418,6 +418,25 @@ two phones met only over Bluetooth) keeps its switch and says "Size not
 known yet". The button's size is what Sam's phone will bring. A chapter's
 or a passage's own mark still saves at one tap, with the remembered choice.
 
+A kept book's "What it includes" works the same way offline (Carl,
+2026-12-22; `ChangeSheet` in `apps/mobile/src/sync/offline.tsx`). The list
+comes from the teammate in range whose phone holds the most
+(`bestStocked`), what the book already takes keeps its switch
+(`listRows`' `before`), and where that phone can bring something that is on
+(`listBrings`) the button is "Download from Sam's phone"; otherwise it
+saves the choice, and the sheet and its toast say when what was added
+comes. A Bible Brain Bible whose chapters are all here says "On this
+device".
+
+What a type needs is named in its text, which this phone left out until
+then, and a session brings text after the files. So a save first waits for
+that text (`saveTextOf`, `NearbySave.text`), and once a session brought it
+asks again for the files it names: 10 seconds later at the least, since the
+passes that work them out run again a few seconds after a teammate's
+documents come (`onTeammateDocs`), and 30 at the most. It is done only with
+both. Without a save, the same text is a reason for the two phones to meet
+(`docs/nearby-sync-plan.md`, `wantedHeld`).
+
 ### After a join offline
 
 A person let in offline chooses on their own phone
@@ -676,7 +695,10 @@ docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md):
   (`timing_job_save`), and ends the job; near its time limit it lets go
   (`timing_job_release`), and the next run's claim gets the chapters saved
   so far and goes on. Bible Brain calls are paced, three seconds apart for
-  each runner, since the app shares the key.
+  each runner, since the app shares the key. A job that ends with an error (a
+  chapter Bible Brain lacks, audio that does not match its text) is not run
+  again: that recording has no timings there. The ops dashboard says so only
+  when 10 or more fail in a day.
 - **Door**: the runs reach the queue only through the Worker's
   `/api/timing-jobs` (`apps/web/worker/timingJobs.ts`), which lets in
   `timings.yml` on main by its OIDC token; GitHub holds no production key.

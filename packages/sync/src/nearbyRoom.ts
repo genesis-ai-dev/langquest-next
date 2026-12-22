@@ -726,8 +726,8 @@ export class NearbyRoom {
       const recent = last !== undefined && this.now - last < this.tune.partnerGapMs;
       // A known teammate whose passages held whole were never said here: once a run, as a due meeting is (2026-11-30).
       const unitsUnknown = unitsKnown !== null && key !== null && !this.dueSpent.has(tag) && !unitsKnown(key);
-      // Passages kept here that it holds whole, and library files they need that it holds: wanted, unless the same want
-      // brought no file from it this run (2026-11-30, 2026-12-01).
+      // Passages kept here that it holds whole, and library files and documents they need that it holds: wanted, unless the
+      // same want brought nothing from it this run (2026-11-30, 2026-12-01, 2026-12-22).
       const wanted = key !== null ? wantedOf(key) : [];
       const wantedHeld = wanted.length > 0 && this.fruitless.get(tag) !== wantPrint(wanted);
       // One a tapped share is for, not met in it yet, or whose recordings still wait and may be tried again: the
@@ -1110,16 +1110,12 @@ export class NearbyRoom {
     if (wanted.length > 0) this.fruitless.set(tag, wantPrint(wanted));
   }
 
-  /** What this phone wants of each teammate that no summary says: passages it holds whole, then library files it holds. */
+  /** What this phone wants of each teammate that no summary says: passages it holds whole, then library files and documents it holds. */
   private async wants(): Promise<(key: string) => readonly string[]> {
-    const [units, library] = await Promise.all([this.opt.facts.unitsWanted?.() ?? null, this.opt.facts.libraryWanted?.() ?? null]);
-    if (!library) return units ?? NO_WANTS;
-    if (!units) return library;
-    return (key) => {
-      const a = units(key);
-      const b = library(key);
-      return b.length === 0 ? a : a.length === 0 ? b : [...a, ...b];
-    };
+    const { facts } = this.opt;
+    const of = (await Promise.all([facts.unitsWanted?.() ?? null, facts.libraryWanted?.() ?? null, facts.docsWanted?.() ?? null])).filter((f) => f !== null);
+    if (of.length <= 1) return of[0] ?? NO_WANTS;
+    return (key) => of.flatMap((f) => f(key));
   }
 
   /**

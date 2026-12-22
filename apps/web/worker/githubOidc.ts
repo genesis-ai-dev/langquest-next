@@ -57,7 +57,6 @@ export function githubOidc(fetcher: Fetch, now: () => number = Date.now) {
   let fetchedAt = -Infinity;
 
   async function load(): Promise<void> {
-    fetchedAt = now();
     const res = await fetcher(JWKS_URL);
     if (!res.ok) throw new Error(`github jwks ${res.status}`);
     const body = (await res.json()) as { keys?: Jwk[] };
@@ -67,6 +66,9 @@ export function githubOidc(fetcher: Fetch, now: () => number = Date.now) {
       next.set(jwk.kid, await crypto.subtle.importKey('jwk', { kty: 'RSA', n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']));
     }
     keys = next;
+    // Only now: a request that comes while the keys are read, or after a read that failed, reads them itself. With the
+    // time set before the read, such a request found no key and a good token was refused (LAN-517).
+    fetchedAt = now();
   }
 
   async function keyFor(kid: string): Promise<CryptoKey | undefined> {

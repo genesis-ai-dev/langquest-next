@@ -108,6 +108,7 @@
       "offOnline": "Désactivé. Il partage seulement quand ce téléphone n’a pas Internet.",
       "permission": "Activé, mais il ne peut pas encore partager. Donnez l’autorisation maintenant.",
       "settings": "Activé, mais il ne peut pas encore partager. Autorisez-le maintenant dans les réglages du téléphone.",
+      "localNet": "Activé, mais les enregistrements ne peuvent pas passer. Autorisez Réseau local dans les réglages de l’iPhone.",
       "online": "Activé. Il partage seulement quand ce téléphone n’a pas Internet.",
       "radios": "Activé, mais il faut allumer quelque chose.",
       "looking": "Activé. Recherche de coéquipiers à proximité.",
@@ -122,7 +123,7 @@
       "recordings": "Enregistrements à partager avec {{name}} : {{n}}",
       "recordingsHere": "Ils ont besoin d’une connexion plus rapide. Appuyez sur Partager les enregistrements pendant que {{name}} est près de vous.",
       "recordingsThere": "Ils ont besoin d’une connexion plus rapide. Demandez à {{name}} d’appuyer sur Partager les enregistrements sur son téléphone.",
-      "recordingsWifi": "Ils ont besoin d’une connexion plus rapide. Vérifiez que le Wi-Fi est activé sur les deux téléphones, même sans réseau auquel se connecter, puis appuyez sur Partager les enregistrements sur les deux.",
+      "recordingsWifi": "Ils ont besoin d’une connexion plus rapide. Vérifiez que le Wi-Fi est activé sur les deux téléphones, même sans réseau auquel se connecter, puis appuyez sur Partager les enregistrements sur l’un des deux.",
       "recordingsSettings": "Ils ont besoin d’une connexion plus rapide, qui demande Réseau local. Autorisez-le pour LangQuest dans les réglages de l’iPhone.",
       "shareRecordings": "Partager les enregistrements",
       "shareRecordingsHelp": "Partage à pleine vitesse avec ce coéquipier jusqu’à ce que vous soyez à jour : l’écran reste allumé et les enregistrements passent dans les deux sens. Il s’arrête tout seul.",
@@ -133,6 +134,12 @@
       "allLine": "Appuyez pendant que vous êtes ensemble, pour qu’il continue tout seul deux semaines de plus.",
       "keepAll": "Continuer à partager avec tous ceux qui sont ici",
       "keepAllHelp": "Partage maintenant à pleine vitesse avec chaque coéquipier présent, pour que Partager à proximité continue à partager tout seul avec eux pendant deux semaines de plus."
+    },
+    "setUp": {
+      "localNet": "Autorisez Réseau local pour partager les enregistrements",
+      "localNetLine": "Il est désactivé pour LangQuest : ce téléphone ne partage que les modifications avec les téléphones de vos coéquipiers, pas les enregistrements. Autorisez-le dans les réglages de l’iPhone.",
+      "wifi": "Vérifiez que le Wi-Fi est activé",
+      "wifiLine": "Les enregistrements ont besoin du Wi-Fi activé, même sans réseau auquel se connecter. Cet iPhone ne peut pas savoir s’il est activé."
     },
     "share": {
       "title": "Partage à pleine vitesse avec {{name}}",
@@ -156,7 +163,7 @@
     "switchNeed": {
       "location": "Android appelle « localisation » la recherche de téléphones proches. LangQuest n’enregistre pas où vous êtes. Il s’en sert seulement pour trouver les téléphones de vos coéquipiers pendant que LangQuest est ouvert.",
       "nearbyDevices": "Android va demander d’autoriser LangQuest à trouver les appareils à proximité et à s’y connecter. Il s’en sert seulement pendant que LangQuest est ouvert.",
-      "bluetooth": "Votre iPhone va demander d’autoriser LangQuest à utiliser le Bluetooth pour trouver les téléphones de vos coéquipiers. Il s’en sert seulement pendant que LangQuest est ouvert. Quand les téléphones se connectent, il peut aussi demander à trouver des appareils sur votre réseau local et à rejoindre le Wi-Fi d’un coéquipier. Autorisez-les aussi, pour que les enregistrements puissent passer."
+      "bluetooth": "Votre iPhone va demander deux autorisations : utiliser le Bluetooth et trouver des appareils sur votre réseau local. Autorisez les deux, pour que les enregistrements puissent passer. LangQuest s’en sert seulement pendant qu’il est ouvert, pour trouver les téléphones de vos coéquipiers. Il demande aussi chaque fois avant de rejoindre le Wi-Fi d’un téléphone Android."
     },
     "save": {
       "teammate": "votre coéquipier",
@@ -176,6 +183,9 @@
       "listTitle": "Télécharger {{what}} depuis le téléphone de {{name}} ?",
       "listBody": "Ses enregistrements viennent du téléphone de {{name}}, avec les documents de référence que vous incluez ici.",
       "listHelp": "Garde ces passages sur ce téléphone et apporte ce que vous avez inclus depuis le téléphone de {{name}}, sans internet, tant que les deux téléphones restent proches.",
+      "changeBody": "Ce que vous activez vient maintenant du téléphone de {{name}}, tant que les deux téléphones restent proches. Ce que vous désactivez n'est plus conservé, et ce téléphone peut l'effacer.",
+      "changeLater": "Ce que vous activez arrive quand un coéquipier qui l’a est à proximité, ou dès que vous êtes en ligne. Ce que vous désactivez n'est plus conservé, et ce téléphone peut l'effacer.",
+      "changeSaved": "Enregistré. Ce que vous avez ajouté arrive quand un coéquipier qui l’a est à proximité, ou dès que vous êtes en ligne.",
       "keepClose": "Gardez les deux téléphones proches, avec LangQuest ouvert.",
       "tapThereSub": "Ces fichiers ont besoin d’une connexion plus rapide. Demandez à {{name}} d’appuyer sur Partager les enregistrements sur son téléphone, et gardez les deux téléphones proches.",
       "partialSub": "{{here, number}} des {{total, number}} fichiers qu’il avait sont ici. Le reste viendra d’un autre coéquipier ou par internet.",

@@ -27,9 +27,9 @@
 // rest still go out, and a video that failed keeps its last film.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { filmName, heldFilmName, heldStillName, manifestName, readManifest, type Film, type HeldFilm } from '../../server/tutorialIntakeModel';
+import { filmName, heldFilmName, heldStillName, manifestName, readManifest, type Film, type HeldFilm, type StoppedFilm } from '../../server/tutorialIntakeModel';
 import { TRAILER, type ChannelLanguage } from '../../server/youtube';
 import { GROUPS, TUTORIALS } from './all';
 import { videosNamed } from './tutorial';
@@ -301,18 +301,42 @@ const failed = [...ids.filter((id) => !tried.has(id) || (changed.includes(id) &&
 type Tonight = 'filmed' | 'held' | 'failed' | 'same' | 'not tried';
 const tonight = (id: string): Tonight =>
   !ids.includes(id) ? 'not tried' : held.has(id) ? 'held' : filmed.has(id) ? 'filmed' : changed.includes(id) || !tried.has(id) ? 'failed' : 'same';
+/**
+ * The screen where a film stopped (film.ts keepFailure), for the dashboard's card: kept in the release as a held
+ * film's stills are. Null when the film left no picture.
+ */
+function stoppedAt(id: string): StoppedFilm | null {
+  try {
+    const dir = path.join(results, 'films', language!, id);
+    const shots = readdirSync(dir).filter((f) => /^failed-(before|start|step-\d+)\.png$/.test(f));
+    const last = shots.map((f) => ({ f, at: statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.at - a.at)[0]?.f;
+    if (!last) return null;
+    const jpg = path.join(dir, `${path.basename(last, '.png')}.jpg`);
+    execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', path.join(dir, last), '-q:v', '3', jpg]);
+    const bytes = readFileSync(jpg);
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    copyFileSync(jpg, path.join(outDir!, heldStillName(language!, hash)));
+    const step = Number(/step-(\d+)/.exec(last)?.[1]) || null;
+    return { step, screen: step ? TUTORIALS[id]!.steps[step - 1]?.screen ?? null : null, picture: `${hash}.jpg`, bytes: bytes.length };
+  } catch (error) {
+    console.log(`${language}: ${id}: the screen where the film stopped was not kept: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  }
+}
 const slots = new Map<string, Slot[]>();
 const status = Object.keys(TUTORIALS).filter((id) => !TUTORIALS[id]!.staff && !TUTORIALS[id]!.notIn?.includes(language)).map((id) => {
   const film = kept.get(id);
   // A video filmed tonight has answered what slotted it: its causes say which changes.
   const slot = tonight(id) === 'filmed' ? [] : slotsOf(stepScreens(TUTORIALS[id]!), changesSince(lastCheck.get(id)), code);
   if (slot.length) slots.set(id, slot);
+  const stopped = tonight(id) === 'failed' ? stoppedAt(id) : null;
   return {
     tutorial: id, title: TUTORIALS[id]!.title, tonight: tonight(id),
     film: film ? { sha256: film.sha256, filmedAt: film.filmedAt ?? null, commit: film.commit ?? null, why: film.why ?? null } : null,
     why: why.get(id) ?? [], slots: tonight(id) === 'same' ? [] : slot, checked: tonight(id) === 'same' ? slot : [],
     ...(held.has(id) ? { held: held.get(id)! } : {}),
-    ...(heldFilms.has(id) ? { heldFilm: heldFilms.get(id)! } : {})
+    ...(heldFilms.has(id) ? { heldFilm: heldFilms.get(id)! } : {}),
+    ...(stopped ? { stopped } : {})
   };
 });
 writeFileSync(path.join(outDir, `status-${language}.json`), `${JSON.stringify({ language, commit: head ?? null, at: now, videos: status }, null, 2)}\n`);

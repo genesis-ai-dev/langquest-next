@@ -1,5 +1,5 @@
 import { FILMED_RULE } from '../../apps/web/worker/tutorialFilmed';
-import { FILMED_API, sayFilmsIn } from './films-in.mjs';
+import { askLanguages, FILMED_API, sayFilmsIn } from './films-in.mjs';
 
 /** The filming telling the app's Worker its films are in (decisions.md 192). */
 
@@ -17,6 +17,12 @@ describe('the films are in', () => {
     expect(calls.map((c) => c.input)).toEqual([`${env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${encodeURIComponent(FILMED_API)}`, FILMED_API]);
     expect(calls[0]!.init?.headers).toEqual({ authorization: 'bearer runner' });
     expect(calls[1]!.init).toMatchObject({ method: 'POST', headers: { authorization: 'Bearer oidc' } });
+  });
+
+  it('reads the languages, and how many film at the same time, when the answer says so', async () => {
+    const answer = (body: unknown) => askLanguages(env, async (input) => (input === FILMED_API ? Response.json(body) : Response.json({ value: 'oidc' })));
+    expect(await answer({ languages: ['en', 'zh-Hans'], atOnce: 7 })).toEqual({ languages: ['en', 'zh-Hans'], atOnce: 7, said: 'ok' });
+    for (const atOnce of [undefined, 0, 9, '5']) expect((await answer({ languages: ['en'], atOnce })).atOnce).toBeNull();
   });
 
   it('says why when it could not, and never throws: the intake at midnight takes the films in', async () => {

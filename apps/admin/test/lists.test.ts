@@ -132,11 +132,25 @@ describe('a square for each item of a fixed list (plan 5c2)', () => {
     const video = (tutorial: string, language: string, key: string, level: string) => ({ tutorial, language, title: tutorial, states: [{ key, text: key, level }], film: null, marks: [] });
     const rows = logic.listRows('videos', {
       languages: [{ language: 'en', nightly: true, statusAt: null, issues: 1 }, { language: 'fr', nightly: false, statusAt: null, issues: 0 }, { language: 'tl', nightly: true, statusAt: null, issues: 0 }],
-      videos: [video('a', 'en', 'current', 'good'), video('b', 'en', 'approve', 'bad'), video('a', 'fr', 'paused', 'info'), video('b', 'fr', 'paused', 'info')]
+      videos: [video('a', 'en', 'current', 'good'), video('b', 'en', 'approve', 'bad'), video('a', 'fr', 'paused', 'info'), video('b', 'fr', 'paused', 'info')],
+      stages: { lines: { film: [[1, null]], look: [[1, null]], person: [], change: [], test: [], tube: [[1, null]] } }
     })!;
     expect(rows.map((r) => r.label)).toEqual(['en', 'fr']);
     expect(rows.map((r) => r.items.map((x) => x.name))).toEqual([['a', 'b'], ['a', 'b']]);
     expect(rows.map(states)).toEqual([['ok', 'fail'], ['off', 'off']]);
+    // The color is the stage the video waits for, the same as on the map: only YouTube is not the same as Claude's change.
+    const one = (lines: object) => logic.listRows('videos', { languages: [{ language: 'en', nightly: true, statusAt: null, issues: 0 }], videos: [video('a', 'en', 'upload', 'info')], stages: { lines } })![0]!.items[0]!.s;
+    expect([one({ tube: [[0, null]] }), one({ tube: [[0, null]], test: [[0, null]] }), one({ person: [[0, null]] }), one({ film: [[0, null]] }), one({})]).toEqual(['tube', 'run', 'part', 'none', 'ok']);
+  });
+
+  it('draws no mark in the squares of the videos, and one in the squares of other lists', () => {
+    const svg = new Function('part', 'items', `const esc = String, num = String, languageName = String, PART_TITLE = {}, document = { addEventListener() {} }; ${LISTS_LOGIC}; ${LISTS_SCRIPT}
+      return listSvg(part, 0, { label: 'en', items }, 50, false);`) as (part: string, items: Item[]) => string;
+    const items = ['fail', 'part', 'run', 'ok'].map((s) => ({ s, name: s, at: null, fields: [] }));
+    expect(svg('videos', items).match(/class="q /g)).toHaveLength(4);
+    expect(svg('videos', items)).not.toMatch(/class="(mk|dt|rg)"/);
+    expect(svg('videos', items)).toContain('Waits for Claude\'s look');
+    expect(svg('nightly', items).match(/class="(mk|dt|rg)"/g)).toHaveLength(3);
   });
 
   it('puts each store build on its lane\'s track at its stage, the most urgent build marking the stage', () => {
@@ -154,7 +168,7 @@ describe('a square for each item of a fixed list (plan 5c2)', () => {
   });
 
   it('draws errors a day oldest first, with what shipped each day, and a crash day red', () => {
-    const rows = logic.listRows('releases', { hosts: [], migrations: {}, notes: [],
+    const rows = logic.listRows('releases', { migrations: {}, notes: [],
       errorsByDay: [{ day: '2026-11-17', errors: 5, crashes: 0, installs: 3 }, { day: '2026-11-16', errors: 9, crashes: 2, installs: 4 }],
       timeline: [{ at: '2026-11-17T08:00:00Z', kind: 'merge', text: 'PR 486' }, { at: '2026-11-17T09:00:00Z', kind: 'deploy', text: 'Worker' }] })!;
     expect(rows[0]!.draw).toBe('line');

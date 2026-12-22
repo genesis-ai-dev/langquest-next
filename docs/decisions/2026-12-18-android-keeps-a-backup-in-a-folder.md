@@ -64,3 +64,32 @@ with a file the phone has only part of. While the card holds something this
 phone does not, the fold says so, and to restore it. A piece may then
 stay after the server has it; that costs some of the card's space and nothing
 else.
+
+Amended (2026-12-22, Carl Sauder): three changes. A folder renamed or removed
+is told from a card that is out and from a full one, where all three said
+"The memory card is out or full" and sent people to look at a card that was
+well; and the folder can be chosen again there, with no password. The copy
+stays under Save a backup when it is on, where it moved above it. And the
+folder picker opens on the card or stick that is in, for the copy, for Save
+and for a restore, where Android opened it on the phone's own folders, with
+the card behind a menu. Which cards are in comes from Android's list of what
+is mounted for the app (`/proc/self/mounts`), so none of it needs a
+permission, a native module or a store build. That also answers what the
+amendment of 2026-12-21 left open in part: the app can tell whether a card or
+stick is in now, though still not whether the phone has a slot, nor which of
+the two one is. Reverse the reading of that list for Android's
+`StorageManager`, in a native module, if a phone is found that hides it.
+
+Amended (2026-12-22, Carl Sauder): the copy also follows the work while the app
+is open, 15 seconds after the last save or a minute at most while work goes on,
+never with the microphone open (`copySoonModel.ts`). It followed only as the
+app left the screen, and an app swiped away at once was closed by Android
+before the copy was written, with nothing said. It costs more writes to the
+card, each of only what is new, and none when the card has it all, so the
+reversal above still watches battery and cards. And a backup signs its own work,
+in every language, where the language open did it: a copy made as the app was
+left while it started went out unsigned, and the web app rightly refused that
+work to the admin who uploaded the card
+(`2026-12-18-the-web-app-delivers-a-backup-by-the-relays-rule.md`, which
+stands). What still cannot be signed is saved as before, and field diagnostics
+now say so.

@@ -105,7 +105,7 @@ describe('the lanes of an issue', () => {
     expect(svg).toContain('>2026-12-17<');
     expect(svg).not.toContain('style=');
     // The lanes' names are a drawing of their own, which stays at the left while the steps scroll; a long name takes two lines.
-    const [names, steps] = svg.split('</svg>');
+    const [names, steps] = svg.slice(svg.indexOf('<div class="fl-rows">')).split('</svg>');
     expect(names).toContain('class="fl-svg fl-names"');
     expect(names!.match(/class="fl-lname"/g)!.length).toBe(m.lanes.length);
     expect(names).toContain('>GitHub and the</tspan><tspan x="12" dy="15">issues (no Claude)</tspan>');
@@ -115,6 +115,30 @@ describe('the lanes of an issue', () => {
     const bad = logic.flowSvg(evil, FMT);
     expect(bad).not.toContain('<img');
     expect(bad).not.toContain('evil.example');
+  });
+});
+
+describe('the dates over the diagram', () => {
+  const at = (iso: string) => ({ at: iso, kind: 'state', detail: { state: 'Todo' }, run: null });
+  const m = logic.flowModel({ steps: [at('2026-12-15T01:00:00Z'), at('2026-12-15T09:00:00Z'), at('2026-12-16T01:00:00Z'), at('2026-12-18T01:00:00Z')] }, 'LAN-1');
+  const svg = logic.flowSvg(m, FMT);
+  const [dates, rows] = svg.split('<div class="fl-rows">');
+
+  it('are one row over the lanes: each day once, as wide as its steps, up to the line where the next day starts', () => {
+    expect([...dates!.matchAll(/<span>([^<]*)<\/span>/g)].map((x) => x[1])).toEqual(['2026-12-15', '2026-12-16', '2026-12-18']);
+    const [corner, ...wide] = [...dates!.matchAll(/ width="(\d+)"/g)].map((x) => Number(x[1]));
+    const lines = [...rows!.matchAll(/class="fl-sep" x1="(\d+)"/g)].map((x) => Number(x[1]));
+    expect(lines).toEqual([wide[0], wide[0]! + wide[1]!]);
+    const [names, steps] = [...rows!.matchAll(/<svg class="fl-svg[^>]* width="(\d+)"/g)].map((x) => Number(x[1]));
+    expect(corner).toBe(names);
+    expect(wide.reduce((a, b) => a + b, 0)).toBe(steps);
+  });
+
+  it('stay at the top while the lanes scroll in their box, and a date stays beside the names while the steps scroll', () => {
+    expect(FLOW_CSS).toMatch(/\.fl-scroll \{ overflow: auto; max-height: /);
+    expect(FLOW_CSS).toMatch(/\.fl-days \{[^}]*position: sticky; top: 0;[^}]*background: var\(--card\)/);
+    expect(FLOW_CSS).toMatch(/\.fl-day > span \{ position: sticky; left: 150px;/);
+    expect(dates).toMatch(/<div class="fl-corner"><svg [^>]*width="150"/);
   });
 });
 

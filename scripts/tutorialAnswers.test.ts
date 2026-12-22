@@ -1,0 +1,225 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { answerProblems, clearKind, fixRefusal, fixScope, makes, openPull, openPullOf, testVerdict } from './tutorial-review.mjs';
+import { alreadyPassed, filmState, judged, passedNote, testFindings, testPrompt } from './tutorial-review-test.mjs';
+import { gonePrompt, goneRefusal, provenGone } from './tutorial-review-gone.mjs';
+import { clearKind as serverClearKind, parseReview } from '../server/tutorialFeedback';
+
+/**
+ * Claude answers each waiting video problem, a fix passes when its own fault is gone, and a gone problem ends
+ * (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md).
+ */
+
+const id = (n: number) => `0d000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const sha = 'a'.repeat(40);
+const suggestion = (n: number, o: Record<string, unknown> = {}) => ({
+  id: id(n), kind: 'screen', tutorial: 'record-a-passage', language: 'fr', title: 'Light the card', detail: 'x', madeAt: '2026-12-20T10:00:00Z',
+  decision: null, editedAt: null, problem: null, inputs: [], fix: null, ...o
+});
+
+describe('every waiting problem gets an answer', () => {
+  const left = (review: object, list: object[]) => answerProblems(review, { suggestions: list });
+
+  it('names each one left out, but not one an admin edited, one a comment asked for, or a new video', () => {
+    expect(left({}, [suggestion(1)])[0]).toContain(`Suggestion ${id(1)}`);
+    expect(left({}, [suggestion(1, { editedAt: '2026-12-21T00:00:00Z' }), suggestion(2, { inputs: [{ kind: 'comment' }] }),
+      suggestion(3, { kind: 'new', tutorial: null }), suggestion(4, { decision: 'rejected' })])).toEqual([]);
+    for (const field of ['accept', 'gone', 'waits']) expect(left({ [field]: [{ suggestion: id(1), why: 'x' }] }, [suggestion(1)])).toEqual([]);
+  });
+
+  it('takes one accept or one waits for a problem and its repeats, and gone only for the one it names', () => {
+    const both = [suggestion(1), suggestion(2, { problem: id(1), language: 'es' })];
+    expect(left({ accept: [{ suggestion: id(2) }] }, both)).toEqual([]);
+    expect(left({ waits: [{ suggestion: id(1), why: 'x' }] }, both)).toEqual([]);
+    expect(left({ gone: [{ suggestion: id(1), why: 'x' }] }, both)).toHaveLength(1);
+    expect(left({ accept: [{ suggestion: id(1) }, { suggestion: id(2) }] }, both)[0]).toContain('is the same problem');
+    // A change on its way answers for the repeats; one that failed does not.
+    const way = (state: string | null) => [suggestion(1, { decision: 'accepted', fix: state && { state } }), both[1]!];
+    expect([null, 'working', 'open', 'failed', 'merged'].map((s) => left({}, way(s)).length)).toEqual([0, 0, 0, 1, 1]);
+  });
+
+  it('asks for each language of the app\'s words apart', () => {
+    const words = [suggestion(1, { kind: 'code' }), suggestion(2, { kind: 'code', problem: id(1), language: 'es' })];
+    expect(left({ accept: [{ suggestion: id(1) }] }, words)).toHaveLength(1);
+    expect(left({ accept: [{ suggestion: id(1) }, { suggestion: id(2) }] }, words)).toEqual([]);
+  });
+
+  it('refuses two answers for one, an answer for none, and gone for what a comment asked for', () => {
+    expect(left({ accept: [{ suggestion: id(1) }], waits: [{ suggestion: id(1), why: 'x' }] }, [suggestion(1)]).join()).toContain('more than one answer');
+    expect(left({ gone: [{ suggestion: id(9), why: 'x' }] }, []).join()).toContain('no waiting suggestion');
+    expect(left({ gone: [{ suggestion: id(1), why: 'x' }] }, [suggestion(1, { inputs: [{ kind: 'comment' }] })]).join()).toContain('a comment asked for');
+    expect(left({ gone: [{ suggestion: id(1), why: 'x' }] }, [suggestion(1, { decision: 'accepted', fix: { state: 'failed' } })])).toEqual([]);
+  });
+});
+
+describe('a problem that is gone', () => {
+  const status = (tonight: string, filmedAt = '2026-12-01T00:00:00Z', at = '2026-12-22T20:00:00Z') => ({ at, videos: [{ tutorial: 'record-a-passage', tonight, film: { filmedAt } }] });
+  const merged = () => '2026-12-21T09:00:00Z';
+  const entry = { suggestion: id(1) };
+
+  it('needs a film that got to its end and is newer than the problem, when no change is named', () => {
+    expect(goneRefusal(entry, suggestion(1), status('filmed', '2026-12-22T20:30:00Z'), merged)).toBeNull();
+    expect(goneRefusal(entry, suggestion(1), status('held'), merged)).toBeNull();
+    for (const s of [status('same'), status('failed', '2026-12-22T20:30:00Z'), null]) expect(goneRefusal(entry, suggestion(1), s, merged)).toContain('no "sha" names the change');
+  });
+
+  it('needs a change on main after the problem, and a film made after that change; the app\'s words need no film', () => {
+    const named = { ...entry, sha };
+    const after = status('same', '2026-12-21T10:00:00Z');
+    expect(goneRefusal(named, suggestion(1), after, merged)).toBeNull();
+    expect(goneRefusal(named, suggestion(1), after, () => null)).toContain('no commit on main');
+    expect(goneRefusal(named, suggestion(1), after, () => '2026-12-19T00:00:00Z')).toContain('no commit on main');
+    // Tried since and found the same: the film is older than the change, so nobody saw the change work.
+    expect(goneRefusal(named, suggestion(1), status('same'), merged)).toContain('nobody saw the change work');
+    expect(goneRefusal(named, suggestion(1, { kind: 'code' }), null, merged)).toBeNull();
+  });
+
+  it('ends only when a second Claude agrees, who reads the fault beside the change', async () => {
+    const films = mkdtempSync(join(tmpdir(), 'films-'));
+    writeFileSync(join(films, 'status-fr.json'), JSON.stringify({ at: '2026-12-22T20:00:00Z', videos: [{ tutorial: 'record-a-passage', tonight: 'filmed', film: { filmedAt: '2026-12-22T19:00:00Z' } }] }));
+    const asked: string[] = [];
+    const git = (...args: string[]) => (args.includes('-s') ? merged() : 'The step lights the whole card\n+ part: card');
+    const answer = (faults: object[] | null) => provenGone([{ suggestion: id(1), sha, why: 'Mended.' }, { suggestion: id(2), why: 'It passed the check.' }, { suggestion: id(9), why: 'x' }],
+      [suggestion(1), suggestion(2, { title: 'Only the button is lit' })], films, { git, isAncestor: () => true, ask: async (prompt: string) => { asked.push(prompt); return faults && { faults }; } });
+
+    const done = await answer([{ n: 1, gone: true, why: 'It does.' }, { n: 2, gone: false, why: 'A lit part, not a stop.' }]);
+    expect(done.gone.map((g) => g.suggestion)).toEqual([id(1)]);
+    expect(done.problems).toEqual([expect.stringContaining('does not agree that the fault is gone: A lit part, not a stop.')]);
+    expect(asked).toHaveLength(1);
+    for (const part of ['+ part: card', 'Only the button is lit', 'It passed the check.']) expect(asked[0]).toContain(part);
+
+    // No answer, or one that leaves a fault out: not gone, and nothing for Claude to mend.
+    expect(await answer(null)).toMatchObject({ gone: [], problems: [], unsaid: [expect.any(String), expect.any(String)] });
+    expect((await answer([{ n: 1, gone: 'yes', why: 'x' }])).gone).toEqual([]);
+  });
+
+  it('says to the second Claude that a passed check is no proof', () => {
+    expect(gonePrompt([])).toContain('proves nothing');
+  });
+
+  it('is never a cause for a person to find', () => {
+    const wait = (why: string, o = {}) => answerProblems({ waits: [{ suggestion: id(1), why }] }, { suggestions: [suggestion(1, o)] });
+    expect(wait('A person must find why the video opens the wrong row.').join()).toContain('That is your work');
+    expect(wait('Show the whole list, or only the first check?')).toEqual([]);
+    expect(wait('A person must find why the app shows a plain letter.', { kind: 'code' })).toEqual([]);
+  });
+});
+
+describe('the app\'s words of one language', () => {
+  it('are clear in one language other than English, and nothing else of the app is', () => {
+    for (const same of [clearKind, serverClearKind]) {
+      expect([same('code', 'fr'), same('code', 'en'), same('code', null), same('new', 'fr'), same('screen', null)]).toEqual([true, false, false, false, true]);
+    }
+    expect(makes({ kind: 'code', clear: true, language: 'fr' })).toBe(true);
+    // One a person accepted becomes an issue, as before.
+    expect(makes({ kind: 'code', clear: false, language: 'fr' })).toBe(false);
+  });
+
+  it('change only that language\'s words and what its videos say', () => {
+    expect(fixScope({ kind: 'code', clear: true, language: 'pt' })).toBe('words');
+    const refused = (...paths: string[]) => fixRefusal(paths, 100, 'record-a-passage', 'words', 'pt');
+    expect(refused('apps/mobile/src/i18n/pt.json', 'e2e/tutorials/lines/pt.json')).toBeNull();
+    for (const p of ['apps/mobile/src/i18n/fr.json', 'apps/mobile/src/i18n/en.json', 'e2e/tutorials/record-a-passage.ts', 'e2e/tutorials/ui.ts', 'apps/mobile/src/App.tsx']) expect(refused(p)).toContain(p);
+    expect(fixRefusal(['apps/mobile/src/i18n/en.json'], 100, 'record-a-passage', 'words', 'en')).toContain('no language');
+  });
+
+  it('pass the Worker\'s check with their language, and the answers too', () => {
+    const look = (o: object) => parseReview({ sha, runUrl: 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/1', ...o });
+    const code = { kind: 'code', tutorial: 'record-a-passage', clear: true, title: 'T', detail: 'D', inputs: [] };
+    expect(look({ suggestions: [{ ...code, language: 'pt' }] }).suggestions[0]).toMatchObject({ clear: true, language: 'pt' });
+    expect(() => look({ suggestions: [code] })).toThrow('clear');
+    expect(() => look({ suggestions: [{ ...code, language: 'en' }] })).toThrow('clear');
+    expect(look({ accept: [{ suggestion: id(1), language: 'fr' }], gone: [{ suggestion: id(2), why: 'Gone.', sha }], waits: [{ suggestion: id(3), why: 'A choice.' }] }))
+      .toMatchObject({ accept: [{ suggestion: id(1), language: 'fr' }], gone: [{ suggestion: id(2), why: 'Gone.', sha }], waits: [{ suggestion: id(3), why: 'A choice.' }] });
+    expect(() => look({ gone: [{ suggestion: id(2) }] })).toThrow('gone[0].why');
+    expect(() => look({ gone: [{ suggestion: id(2), why: 'x', sha: 'abc' }] })).toThrow('gone[0].sha');
+  });
+});
+
+describe('a test film that did not end green', () => {
+  const film = (tonight: string, held?: string[]) => ({ videos: [{ tutorial: 'record-a-passage', tonight, ...(held ? { held } : {}) }] });
+  const fault = { title: 'Light only the Record card', detail: 'x', tutorial: 'record-a-passage', language: null };
+
+  it('passes with no question when only the other languages\' jobs broke, and never without the fault\'s own language', () => {
+    expect(testFindings(fault, { en: film('filmed') }, {})).toMatchObject({ passed: true });
+    expect(testFindings(fault, { fr: film('filmed') }, {})).toMatchObject({ passed: false, broke: true });
+    expect(testFindings(fault, { en: film('failed') }, { en: film('failed') })).toMatchObject({ passed: false });
+    expect(testFindings(fault, { en: film('held', ['The stills could not be looked at: busy']) }, {})).toMatchObject({ passed: false, broke: true });
+  });
+
+  it('fails when a film stops where it did not before, and asks about one that did', () => {
+    const tested = { en: film('filmed'), sw: film('failed') };
+    expect(testFindings(fault, tested, { sw: film('filmed') })).toMatchObject({ passed: false, why: expect.stringContaining('in sw') });
+    expect(testFindings(fault, tested, { sw: film('failed') }).ask).toMatchObject([{ n: 1, language: 'sw' }]);
+  });
+
+  it('asks Claude which fault each finding is, and passes when none is the fault or made by the change', () => {
+    const { ask } = testFindings(fault, { en: film('held', ['0:40: An arrow covers a card.']), fr: film('held', ['0:41: A doubled word.']) }, {});
+    expect(ask).toHaveLength(2);
+    const prompt = testPrompt(fault, ask!, { en: film('held', ['0:39: The arrow is on the card.']) }, '--- e2e/tutorials/record-a-passage.ts\n+ x');
+    for (const part of ['An arrow covers a card', 'A doubled word', 'The arrow is on the card', 'Light only the Record card', '+ x']) expect(prompt).toContain(part);
+    const answer = (...is: string[]) => ({ findings: is.map((x, i) => ({ n: i + 1, is: x, why: 'because' })) });
+    expect(judged(ask!, answer('other', 'other'))).toMatchObject({ passed: true, others: ['en: 0:40: An arrow covers a card.', 'fr: 0:41: A doubled word.'] });
+    expect(judged(ask!, answer('other', 'fault'))).toMatchObject({ passed: false, why: expect.stringContaining('A doubled word') });
+    expect(judged(ask!, answer('change', 'other'))).toMatchObject({ passed: false, why: expect.stringContaining('new fault') });
+    // An answer that leaves one out is no verdict: the next fix run asks again.
+    for (const none of [answer('other'), answer('other', 'maybe'), null]) expect(judged(ask!, none)).toBeNull();
+  });
+
+  it('is asked about once: the pull request keeps the verdict of that run', () => {
+    const url = 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/7';
+    const body = `The change.\n\n${passedNote({ passed: true, why: 'Gone.', others: ['en: an arrow'] }, url)}`;
+    expect(alreadyPassed(body, url)).toBe(true);
+    expect(alreadyPassed(body, url.replace('/7', '/8'))).toBe(false);
+    expect(alreadyPassed('**The test film passed:** says the change itself', url)).toBe(false);
+    expect(testVerdict([{ id: 7, status: 'completed', conclusion: 'failure', html_url: url }])).toMatchObject({ passed: false, run: 7 });
+  });
+
+  it('reads a video\'s state in a language', () => {
+    expect(['filmed', 'same', 'failed', 'not tried'].map((t) => filmState(film(t), 'record-a-passage')?.state ?? null)).toEqual(['right', 'right', 'stopped', null]);
+    expect(filmState(film('filmed'), 'another')).toBeNull();
+  });
+});
+
+describe('opening the pull request when GitHub does not answer', () => {
+  const retry = { tries: 4, waitMs: 0 };
+  const pull = { title: 'T', body: 'B' };
+  const branch = 'tutorial-fix/0d000000';
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const answers = (...list: ([number, unknown] | Error)[]) => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      calls.push(`${init.method} ${new URL(url).pathname.split('/').pop()}`);
+      const next = list.shift();
+      if (!next) throw new Error('no more answers');
+      if (next instanceof Error) throw next;
+      return Response.json(next[1], { status: next[0] });
+    });
+    return calls;
+  };
+
+  it('asks again, and takes the one that was opened all the same', async () => {
+    let calls = answers([502, {}], [200, []], [201, { number: 9 }]);
+    expect(await openPull(pull, branch, 'x', retry)).toEqual({ status: 201, json: { number: 9 } });
+    expect(calls).toEqual(['POST pulls', 'GET pulls', 'POST pulls']);
+    calls = answers(new Error('socket hang up'), [200, [{ number: 8, head: { ref: branch } }]]);
+    expect(await openPull(pull, branch, 'x', retry)).toMatchObject({ status: 201, json: { number: 8 } });
+  });
+
+  it('does not ask again when GitHub said no, and says when it never answered', async () => {
+    const calls = answers([403, { message: 'no' }]);
+    expect((await openPull(pull, branch, 'x', retry)).status).toBe(403);
+    expect(calls).toHaveLength(1);
+    answers([500, {}], [200, []], [500, {}], [200, []], [500, {}], [200, []], [500, {}]);
+    expect((await openPull(pull, branch, 'x', retry)).status).toBe(500);
+  });
+
+  it('says whether a branch has an open pull request, or that it does not know', async () => {
+    answers([200, []]);
+    expect(await openPullOf(branch, 'x', retry)).toEqual({ status: 200, json: null });
+    answers([404, {}]);
+    expect(await openPullOf(branch, 'x', retry)).toEqual({ status: 404, json: null });
+  });
+});

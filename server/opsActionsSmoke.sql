@@ -21,7 +21,7 @@ do $$ declare a text; begin
     'issue_change', 'issue_claim', 'issue_close', 'issue_comment', 'issue_info', 'issue_new', 'issue_release', 'issue_states', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'quiet_ok',
     'quiet_ok_undo', 'replies_seen', 'reply_none', 'reply_open', 'reply_posted', 'report_archived', 'report_in_progress', 'report_issue', 'report_open',
     'report_resolved', 'roadmap_item', 'roadmap_suggestion', 'run_job',
-    'suggestion_accepted', 'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_note', 'tutorials_publish',
+    'suggestion_accepted', 'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_film', 'tutorial_look', 'tutorial_note', 'tutorial_setting', 'tutorials_publish',
     'user_issue_note', 'verification_decline', 'verification_grant', 'youtube_connect', 'youtube_start'] loop
     begin
       perform public.ops_record_action('0d000000-0000-0000-0000-0000000000aa', a, 'LAN-1', 'ok', null);

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addedLines, AUDIENCE, API, changesOf, CHANGES_MAX, checkFix, checkResults, checkVet, codeRefusal, FILM_PIPELINE, FIX_LIMITS, FIXABLE, fixBranch, fixPull, fixRefusal, fixScope, fixedElsewhereOf, TEST_WAIT_MINUTES, testLanguages, testVerdict, wordsRefusal, knownPictures, namedFiles, OPEN_HOURS, openVerdict, pictureLabel, refilmInputs, pictureOf, picturePlaces, PICTURE_LIMITS, picturesMarkdown, prOf, prStateOf, problemsOf, runUrl, withPictures, withRun } from './tutorial-review.mjs';
-import { FIXES_PATH, FIXES_PER_RUN, PICTURES_PATH, REVIEW_PATH, REVIEW_RULE } from '../apps/web/worker/tutorialReview';
+import { FIXES_PATH, PICTURES_PATH, REVIEW_PATH, REVIEW_RULE } from '../apps/web/worker/tutorialReview';
 import { FIXABLE_KINDS, parseReview, PICTURE_MAX } from '../server/tutorialFeedback';
 
 /** The scripts around Claude's nightly look at the tutorial videos' feedback (decisions.md 186). */
@@ -21,9 +21,9 @@ describe('tutorial-review.mjs', () => {
     expect(yml).toContain('claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}');
     expect(yml).toContain('node scripts/tutorial-review.mjs fetch .tutorial-review');
     // After Claude, the script as checked out, from a copy made before Claude: Claude can write in the checkout.
-    const copy = yml.indexOf('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/look/scripts/"');
+    const copy = yml.indexOf('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/tutorial-review-gone.mjs scripts/tutorial-review-test.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs scripts/claude-plan.mjs scripts/claude-usage.mjs "$RUNNER_TEMP/look/scripts/"');
     expect(copy).toBeGreaterThan(0);
-    expect(yml).toContain('cp server/tutorialFeedback.ts "$RUNNER_TEMP/look/server/"');
+    expect(yml).toContain('cp server/tutorialFeedback.ts server/tutorialStages.ts "$RUNNER_TEMP/look/server/"');
     expect(copy).toBeLessThan(yml.indexOf('anthropics/claude-code-action'));
     expect(yml).toContain('node "$RUNNER_TEMP/look/scripts/tutorial-review.mjs" check .tutorial-review');
     expect(yml).toContain('node "$RUNNER_TEMP/look/scripts/tutorial-review.mjs" send .tutorial-review');
@@ -33,9 +33,9 @@ describe('tutorial-review.mjs', () => {
     expect(yml.indexOf('id: mend')).toBeLessThan(yml.indexOf('name: Send the look'));
     // Claude reads, searches, writes its look and reads git; it has no network and no shell besides. Both times.
     // Making an accepted change, it may edit files too, and nothing more. Reading the change, it reads and writes its verdict.
-    const tools = '--allowedTools "Read,Glob,Grep,Write,Bash(git log:*),Bash(git show:*),Bash(git diff:*)"';
-    const making = '--allowedTools "Read,Glob,Grep,Edit,Write,Bash(git log:*),Bash(git show:*),Bash(git diff:*)"';
-    const vetting = '--allowedTools "Read,Glob,Grep,Write"';
+    const tools = '--model sonnet --effort high --allowedTools "Read,Glob,Grep,Write,Bash(git log:*),Bash(git show:*),Bash(git diff:*)"';
+    const making = '--model sonnet --effort high --allowedTools "Read,Glob,Grep,Edit,Write,Bash(git log:*),Bash(git show:*),Bash(git diff:*)"';
+    const vetting = '--model sonnet --effort high --allowedTools "Read,Glob,Grep,Write"';
     expect(yml.split('claude_args:').slice(1).map((a) => a.split('\n')[0]!.trim())).toEqual([tools, tools, making, vetting]);
     expect(yml.split('allowed_bots: github-merge-queue')).toHaveLength(5);
     // The look reads last night's films in each language, from the shared release and each language's own.
@@ -250,7 +250,6 @@ describe('tutorial-review.mjs', () => {
       expect(yml).toContain("- cron: '20,50 * * * *'");
       expect(jobs.look).toContain("if: github.event_name != 'schedule' || github.event.schedule == '0 10 * * *'");
       expect(FIXES_PATH).toBe(`${REVIEW_PATH}/fixes`);
-      expect(FIXES_PER_RUN).toBe(3);
       expect([...FIXABLE_KINDS]).toEqual(['script', 'screen', 'voice', 'instruction']);
       expect(FIXABLE).toEqual([...FIXABLE_KINDS]);
     });
@@ -431,11 +430,11 @@ describe('tutorial-review.mjs', () => {
       expect(testLanguages(['e2e/tutorials/record-a-passage.ts', 'e2e/tutorials/lines/fr.json'])).toBe('');
       expect(testLanguages(['e2e/tutorials/lines/fr.json', 'apps/mobile/src/i18n/es.json'])).toBe('es,fr');
       expect(testLanguages(['apps/mobile/src/i18n/zh-Hans.json'])).toBe('zh-Hans');
-      const run = (o: object) => ({ status: 'completed', conclusion: 'success', created_at: '2026-12-14T19:00:00Z', html_url: 'https://github.com/x/actions/runs/1', ...o });
+      const run = (o: object) => ({ id: 1, status: 'completed', conclusion: 'success', created_at: '2026-12-14T19:00:00Z', html_url: 'https://github.com/x/actions/runs/1', ...o });
       expect(testVerdict([])).toBeNull();
       expect(testVerdict([run({ status: 'in_progress', conclusion: null })])).toBeNull();
-      expect(testVerdict([run({})])).toEqual({ passed: true, url: 'https://github.com/x/actions/runs/1' });
-      expect(testVerdict([run({ conclusion: 'failure' })])).toEqual({ passed: false, url: 'https://github.com/x/actions/runs/1', conclusion: 'failure' });
+      expect(testVerdict([run({})])).toEqual({ passed: true, run: 1, url: 'https://github.com/x/actions/runs/1' });
+      expect(testVerdict([run({ conclusion: 'failure' })])).toEqual({ passed: false, run: 1, url: 'https://github.com/x/actions/runs/1', conclusion: 'failure' });
       // The newest run counts: a film asked for again after one that failed to start.
       expect(testVerdict([run({ conclusion: 'cancelled', created_at: '2026-12-14T18:00:00Z' }), run({ created_at: '2026-12-14T19:30:00Z' })])?.passed).toBe(true);
       expect(TEST_WAIT_MINUTES).toBe(30);
@@ -522,7 +521,7 @@ describe('tutorial-review.mjs', () => {
       expect(body).toContain('typecheck passed; the videos\' tests **failed**');
       expect(body).toContain('from a suggestion a person accepted on the ops dashboard');
       expect(body).toContain('**The second check** (a Claude that read only this change, never what was asked): Only step 2 changes.');
-      expect(body).toContain('First the video is filmed from this branch, as a test that puts nothing on YouTube. When that film passes the frame check, this pull request merges itself once its checks pass');
+      expect(body).toContain('First the video is filmed from this branch, as a test that puts nothing on YouTube. When the fault is gone in that film and the change made no new one, this pull request merges itself once its checks pass');
       expect(fixPull({ ...suggestion, clear: true }, { summary: 's', noFix: '' }, { typecheck: 'passed', tests: 'passed' }, 'https://x', { ok: true, why: 'w' }).body)
         .toContain("from a clear fix Claude found in its nightly look and accepted itself, with no person's yes");
       expect(body).not.toContain('the G is cut off');

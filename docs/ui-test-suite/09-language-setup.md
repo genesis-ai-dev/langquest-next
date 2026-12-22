@@ -17,8 +17,8 @@ page: one name for each thing, no More).
   below), LANG-A is "Alpha" (code ALP, not linked), LANG-B is "Bravo" (BRA).
 - The local server has no Bible in its library (no `source@1` is seeded)
   and its language list (languoids) returns nothing. Tests that need either
-  say so, run as far as they can, and are completed on the preview
-  environment.
+  say so and run as far as they can; the rest of those steps has no test
+  server to run on.
 - The organization offers FIA's English guides to every language, so a new
   language starts with "What will help them?" answered ("1 of 4").
 - Org home is reached from the Manage tab (ADMIN, COORD). LANG-A's page is
@@ -275,7 +275,7 @@ Expected:
   The language keeps the name "Bravo".
 - Offline, the search says "Connect to the internet to search it."
 - Locally the language list returns nothing, so the test checks the sheet
-  and that "Link it" stays disabled; picking an entry runs on preview.
+  and that "Link it" stays disabled; picking an entry cannot run there.
 
 ### SETUP-086 Ask to add a language the list lacks from its search; others find it pending
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto (e2e/ui/09-language-setup-missing.spec.ts)
@@ -989,8 +989,8 @@ Expected:
 - Each Bible, guide and note offered has a switch.
 - Turning the Bible off says it is no longer offered (a toast with no
   Undo, as in SETUP-050); turning it on offers it again.
-- Locally there is no Bible in the library: the section says "No Bibles
-  yet", and step 2 runs on the preview environment.
+- The local library has no Bible: the section says "No Bibles yet", and
+  step 2 cannot run there.
 - The guide turns off and on with the same row; each toast names it, with
   no Undo.
 - "A Bible" opens "Bibles" with "Add a Bible".
@@ -1181,7 +1181,7 @@ Preconditions (in addition to the global ones):
 - Resets: changes sharing and archive state and puts them back.
 - For the update step: a template ORG follows with "I'll take updates",
   whose owner published a newer version (SETUP-033 step 4, then publish a
-  new version as the owner, or use the preview environment).
+  new version as the owner).
 
 Steps:
 1. Content templates → "Options" on "OpenBible: long sections" (copied in
@@ -1204,8 +1204,7 @@ Expected:
 - "Unarchive" is the way back: "Songs {run} is back in the list."
 - The followed template shows the amber "LangQuest has a newer version.".
   "Take update" toasts "{name} updated. Languages using it move to the new
-  version by themselves." (needs an owner who publishes a newer version:
-  the preview environment).
+  version by themselves." (needs an owner who publishes a newer version).
 
 Changed (2026-10-16, decision 134): no toast offers Undo; the same switch, or "Unarchive", changes it back.
 
@@ -1625,7 +1624,7 @@ Expected:
   again."
 - "Oral Review Path copied. It is yours to change."
 - "Take update" and the "Update" badge need an owner who publishes a newer
-  version (the preview environment).
+  version.
 
 ### SETUP-067 A check's people
 Roles: ADMIN, LADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -1874,8 +1873,8 @@ Preconditions (in addition to the global ones):
 - The organization recommends its English Bible to every language
   (fixture). A second Bible, {Bible 2}, is in the library, not recommended.
   Locally there is no Bible (no `source@1`): the test checks both levels'
-  intros and empty lists; Recommend here and Stop recommending here run on
-  the preview environment.
+  intros and empty lists; Recommend here and Stop recommending here cannot
+  run there.
 - Resets: changes recommendations and changes them back.
 
 Steps:
@@ -2574,8 +2573,8 @@ Expected:
 - Steps 2–3 work, each toast with no Undo ("… is no longer recommended to
   this language's team.", "… is recommended to this language's team."):
   these are Alpha's own events. The row's one button changes each back
-  ("Recommend here", "Stop recommending here"). (No Bible locally: preview
-  environment.)
+  ("Recommend here", "Stop recommending here"). (Not locally: the
+  library there has no Bible.)
 - "Add a Bible" is not offered: it follows LangQuest's Bible or publishes
   Bible Brain's in the organization's library.
 

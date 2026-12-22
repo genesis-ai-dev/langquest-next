@@ -50,6 +50,7 @@ import { RSL_CSS, RSL_LOGIC, RSL_SCRIPT } from './pageLineResearch';
 import { VL_CSS, VL_LOGIC, VL_SCRIPT } from './pageLineVideos';
 import { UL_CSS, UL_LOGIC, UL_SCRIPT } from './pageLineUploads';
 import { YT_CSS, YT_LOGIC, YT_SCRIPT } from './pageYouTubeUse';
+import { VS_CSS, VS_LOGIC, VS_SCRIPT } from './pageVideoStages';
 import { KINDS } from './alertKinds';
 import { GLANCE, METRICS } from './sources/history';
 
@@ -59,7 +60,7 @@ export const CSS_PARTS: readonly string[] = [
   SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS, IX_CSS,
   CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
   SEND_CSS, STEPS_CSS, LIVE_CSS, TRACK_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
-  LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, LIMIT_CSS, PLAN_CSS
+  LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, VS_CSS, LIMIT_CSS, PLAN_CSS
 ];
 
 /** A comment line in the script that says what the parts under it are. */
@@ -106,6 +107,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   LN_LOGIC, LN_SCRIPT, RSL_LOGIC, RSL_SCRIPT, VL_LOGIC, VL_SCRIPT, UL_LOGIC, UL_SCRIPT,
   heading('the Tutorial videos page\'s tab YouTube use: what Google allows each day and what went up (pageYouTubeUse.ts)'),
   YT_LOGIC, YT_SCRIPT,
+  heading('where every tutorial video is: the map, the calendar and a panel for each stage (pageVideoStages.ts)'),
+  VS_LOGIC, VS_SCRIPT,
   heading('the Research page (pageResearch.ts): the team\'s report, its map and week, and what it found'),
   constant('RESEARCH_TEAM', RESEARCH_TEAM),
   RESEARCH_LOGIC, RESEARCH_SCRIPT, ROADMAP_LOGIC, ROADMAP_SCRIPT,

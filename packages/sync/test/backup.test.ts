@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
+import { ORG_STREAM } from '@langquest-next/core';
 import { backupPackListBytes, newDataKey, newBackupId, parseBackupEvents, utf8Decode, wrapForPassword, wrapForServer, type BackupHeader } from '@langquest-next/core/backup';
 import { backupContentsOf, unsentFilesHere, unsentOrgsHere } from '../src/backupContents';
 import { updateKeptFolder, type PhoneHolds } from '../src/backupKeep';
 import { openBackupFile, openBackupFolder, openBackupUpload, readBackupHeader, type BackupFolderReadable, type BackupReadable, type OpenedBackup } from '../src/backupRead';
+import { signUnsent, unsignedWork } from '../src/backupSign';
 import { emptyRestoreReport, restoreBackupPart, type BackupRestoreTarget } from '../src/backupRestore';
 import { BackupFolderHeld, planPieces, updateBackupFolder, writeBackupFile, type BackupFile, type BackupFolder, type BackupSeal, type BackupTarget } from '../src/backupWrite';
+import type { NearbySigner } from '../src/nearbyIntake';
 import { MemoryNearbyMarks } from '../src/nearbyMarks';
 import { backupKeyPair, nodeBackupCrypto, TEST_SCRYPT } from '../src/testing/backupCrypto';
 import { FakeServer } from '../src/testing/fakeServer';
@@ -128,6 +131,94 @@ describe.each(STORES)('backups on the %s store', (_name, make) => {
     expect(pieces.every((p) => p.orgId === ORG)).toBe(true);
     // Each piece reads back as it was written.
     for (const p of pieces) expect(parseBackupEvents(JSON.parse(JSON.stringify(p)))).toEqual(p);
+  });
+
+  it('writes each signed batch once however many its signer made, so the file and the kept folder open', async () => {
+    const store = make();
+    const client = phone(new FakeServer(), store, me);
+    await client.load();
+    const mine: string[] = [];
+    // Work signed as it is done, a batch each time: the everyday case. One batch alone hid that each was written once for every batch there was.
+    for (const i of [1, 2, 3]) {
+      mine.push((await client.append('v1.UnitAdded', unit(i))).id);
+      await client.signUnsigned(signerOf(me));
+    }
+    const { pieces } = await backupContentsOf(store, new Set([ORG]));
+    expect(pieces.map((p) => p.batch?.n)).toEqual([1, 2, 3]);
+    expect(pieces.flatMap((p) => p.rows.map((r) => r.event.id))).toEqual(mine);
+
+    const seal = await sealFor('me');
+    const planned = await planPieces(seal, pieces, []);
+    const { target, file } = memoryTarget();
+    await writeBackupFile(seal, planned, target);
+    const { folder } = memoryFolder();
+    await updateBackupFolder(seal, planned, folder);
+    for (const opened of [
+      await openBackupFile(readable(file(1)), crypto, { password: PASSWORD }), await openBackupUpload(readable(file(1)), crypto, { secrets: [server.secret] }),
+      await openBackupFolder(folder, crypto, { password: PASSWORD })
+    ]) expect('error' in opened ? opened.error : opened.index.pieces.length).toBe(3);
+  });
+
+  it('signs what is unsigned with no language open, in every language, and leaves the organization\'s own stream alone', async () => {
+    const store = make();
+    // Work left in the store by an app that was closed, or is left again before a language opened: no client at all.
+    const ids: Record<string, string> = {};
+    for (const streamId of [LANG, 'lang2']) {
+      const event = { ...unitBy(me, `u-${streamId}`), streamId };
+      ids[streamId] = event.id;
+      await store.put({ event, status: 'pending' });
+    }
+    await store.put({ event: { ...unitBy(me, 'u-org'), id: 'of-the-org', streamId: ORG_STREAM }, status: 'pending' });
+
+    const signed = await signUnsent(store, new Set([ORG]), { actorId: 'me', deviceId: async () => me.deviceId, signerFor: async () => signerOf(me) });
+    expect(signed).toEqual({ events: 2, signing: 'ok' });
+    const { pieces } = await backupContentsOf(store, new Set([ORG]));
+    expect(pieces.filter((p) => p.batch).map((p) => [p.streamId, p.batch!.n, p.rows.map((r) => r.event.id)]).sort()).toEqual([[LANG, 1, [ids[LANG]]], ['lang2', 1, [ids['lang2']]]].sort());
+    expect(unsignedWork(pieces)).toBe(0);
+    expect((await rowOf(store, 'of-the-org'))!.via).toBeUndefined();
+  });
+
+  it('takes turns with the open language: one counter, whoever signs', async () => {
+    const store = make();
+    const client = phone(new FakeServer(), store, me);
+    await client.load();
+    const sign = () => signUnsent(store, new Set([ORG]), { actorId: 'me', deviceId: async () => me.deviceId, signerFor: async () => signerOf(me) });
+    await client.append('v1.UnitAdded', unit(1));
+    // At once: whichever has the first turn signs it, and the other finds nothing left.
+    const [byClient, byBackup] = await Promise.all([client.signUnsigned(signerOf(me)), sign()]);
+    expect(byClient.events + byBackup.events).toBe(1);
+    await client.append('v1.UnitAdded', unit(2));
+    expect(await sign()).toEqual({ events: 1, signing: 'ok' });
+    await client.append('v1.UnitAdded', unit(3));
+    expect(await client.signUnsigned(signerOf(me))).toMatchObject({ batches: 1, events: 1 });
+    const { pieces } = await backupContentsOf(store, new Set([ORG]));
+    expect(pieces.map((p) => p.batch?.n)).toEqual([1, 2, 3]);
+    // The signed work is still this phone's to send.
+    expect(await client.pendingCount()).toBe(3);
+  });
+
+  it('says why work stays unsigned: no key, no certificate, or signing that failed', async () => {
+    const store = make();
+    const client = phone(new FakeServer(), store, me);
+    await client.load();
+    await client.append('v1.UnitAdded', unit(1));
+    const sign = (signerFor: () => Promise<NearbySigner | null>) => signUnsent(store, new Set([ORG]), { actorId: 'me', deviceId: async () => me.deviceId, signerFor });
+    expect(await sign(async () => null)).toEqual({ events: 0, signing: 'no-key' });
+    expect(await sign(async () => signerOf(sam))).toEqual({ events: 0, signing: 'no-certificate' });
+    expect(await sign(async () => { throw new RangeError('locked'); })).toEqual({ events: 0, signing: 'failed', error: 'RangeError' });
+    expect(unsignedWork((await backupContentsOf(store, new Set([ORG]))).pieces)).toBe(1);
+  });
+
+  it('opens a backup saved when a batch could be written more than once, each piece once', async () => {
+    const { store } = await oldPhone();
+    const seal = await sealFor('me');
+    const planned = await planPieces(seal, (await backupContentsOf(store, new Set([ORG]))).pieces, []);
+    const { target, file } = memoryTarget();
+    await writeBackupFile(seal, [planned[0]!, planned[0]!, ...planned], target);
+    const opened = await openBackupUpload(readable(file(1)), crypto, { secrets: [server.secret] });
+    if ('error' in opened) throw new Error(opened.error);
+    expect(opened.index.pieces.map((p) => p.id)).toEqual(planned.map((p) => p.entry.id));
+    for (const p of opened.index.pieces) expect(await opened.piece(p)).not.toBeNull();
   });
 
   it('holds the recordings still to upload in every language, though their changes went up', async () => {

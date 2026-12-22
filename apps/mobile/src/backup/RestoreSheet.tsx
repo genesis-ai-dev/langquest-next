@@ -54,8 +54,8 @@ export function RestoreSheet(props: { actorId: string; language: LanguageHandle;
 
   const pick = (how: 'files' | 'folder') => work.run(how, async () => {
     setProblem(null);
-    const folder = how === 'folder' ? await pickFolder() : null;
-    const files = how === 'files' ? await pickBackupFiles() : [];
+    const folder = how === 'folder' ? await pickFolder(actorId, 'saved') : null;
+    const files = how === 'files' ? await pickBackupFiles(actorId) : [];
     if (!folder && !files.length) return;
     const got = await lookAtPicked(folder ? { folder } : { files }).catch(() => ({ outcome: 'gone' as const }));
     if ('outcome' in got) { setProblem(outcomeLine(got.outcome)); return; }
