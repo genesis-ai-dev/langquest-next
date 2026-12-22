@@ -108,6 +108,7 @@
       "offOnline": "Imezimwa. Hushiriki tu wakati simu hii haina intaneti.",
       "permission": "Imewashwa, lakini bado haiwezi kushiriki. Toa ruhusa sasa.",
       "settings": "Imewashwa, lakini bado haiwezi kushiriki. Iruhusu kwenye mipangilio ya simu sasa.",
+      "localNet": "Imewashwa, lakini rekodi haziwezi kupita. Ruhusu Mtandao wa Karibu (Local Network) kwenye mipangilio ya iPhone.",
       "online": "Imewashwa. Hushiriki tu wakati simu hii haina intaneti.",
       "radios": "Imewashwa, lakini kuna kitu lazima kiwashwe.",
       "looking": "Imewashwa. Inatafuta wenzako wa timu walio karibu.",
@@ -122,7 +123,7 @@
       "recordings": "Rekodi za kushiriki na {{name}}: {{n}}",
       "recordingsHere": "Zinahitaji muunganisho wa kasi zaidi. Gusa Shiriki rekodi {{name}} akiwa karibu nawe.",
       "recordingsThere": "Zinahitaji muunganisho wa kasi zaidi. Mwombe {{name}} aguse Shiriki rekodi kwenye simu yake.",
-      "recordingsWifi": "Zinahitaji muunganisho wa kasi zaidi. Hakikisha Wi-Fi imewashwa kwenye simu zote mbili, hata kama hakuna mtandao wa kuunganisha, kisha gusa Shiriki rekodi kwenye zote mbili.",
+      "recordingsWifi": "Zinahitaji muunganisho wa kasi zaidi. Hakikisha Wi-Fi imewashwa kwenye simu zote mbili, hata kama hakuna mtandao wa kuunganisha, kisha gusa Shiriki rekodi kwenye mojawapo.",
       "recordingsSettings": "Zinahitaji muunganisho wa kasi zaidi, unaohitaji Mtandao wa Karibu (Local Network). Uruhusu kwa LangQuest kwenye mipangilio ya iPhone.",
       "shareRecordings": "Shiriki rekodi",
       "shareRecordingsHelp": "Hushiriki kwa kasi kamili na mwenzako huyu hadi mtakaposasishwa: skrini hubaki ikiwaka na rekodi hupita pande zote mbili. Husimama yenyewe.",
@@ -133,6 +134,12 @@
       "allLine": "Gusa mkiwa pamoja, ili iendelee yenyewe kwa wiki mbili zaidi.",
       "keepAll": "Endelea kushiriki na wote walio hapa",
       "keepAllHelp": "Hushiriki sasa kwa kasi kamili na kila mwenzako aliye hapa, ili Shiriki karibu iendelee kushiriki nao yenyewe kwa wiki mbili zaidi."
+    },
+    "setUp": {
+      "localNet": "Ruhusu Mtandao wa Karibu (Local Network) ili kushiriki rekodi",
+      "localNetLine": "Umezimwa kwa LangQuest, kwa hiyo simu hii inashiriki mabadiliko tu na simu za wenzako, si rekodi. Uruhusu kwenye mipangilio ya iPhone.",
+      "wifi": "Hakikisha Wi-Fi imewashwa",
+      "wifiLine": "Rekodi zinahitaji Wi-Fi iwe imewashwa, hata kama hakuna mtandao wa kuunganisha. iPhone hii haiwezi kujua kama imewashwa."
     },
     "share": {
       "title": "Inashiriki kwa kasi kamili na {{name}}",
@@ -156,7 +163,7 @@
     "switchNeed": {
       "location": "Android huita kutafuta simu zilizo karibu \"mahali\". LangQuest hairekodi ulipo. Inatumia hii tu kutafuta simu za wenzako wa timu LangQuest ikiwa wazi.",
       "nearbyDevices": "Android itaomba kuruhusu LangQuest itafute na iunganishe na vifaa vilivyo karibu. Inatumia hii tu LangQuest ikiwa wazi.",
-      "bluetooth": "iPhone yako itaomba kuruhusu LangQuest itumie Bluetooth kutafuta simu za wenzako wa timu. Inatumia hii tu LangQuest ikiwa wazi. Simu zikiunganishwa, inaweza pia kuomba kutafuta vifaa kwenye mtandao wako wa karibu na kujiunga na Wi-Fi ya mwenzako. Ruhusu hivyo pia, ili rekodi ziweze kupita."
+      "bluetooth": "iPhone yako itaomba ruhusa mbili: kutumia Bluetooth, na kutafuta vifaa kwenye mtandao wako wa karibu. Ruhusu zote mbili, ili rekodi ziweze kupita. LangQuest inazitumia tu ikiwa wazi, kutafuta simu za wenzako wa timu. Pia inauliza kila mara kabla ya kujiunga na Wi-Fi ya simu ya Android."
     },
     "save": {
       "teammate": "mwenzako",
