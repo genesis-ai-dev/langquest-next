@@ -235,7 +235,7 @@ function reportCard(r, tab, ud, prs) {
   const pics = r.issue && at === 'open' ? fixPictures(record, r.issue, !!fixFor(record, way ? way.pr : null), ud && ud.diagrams ? ud.diagrams[r.issue] : null, own)
     : r.screenshot || r.picture ? fixPictures(null, '', false, null, own) : '';
   const openNext = () => {
-    if (way && way.pr && way.pr.number) return prLink(way.pr) + (way.tab === 'merged' ? ' merged. ' + esc(r.issue) + ' is ' + esc(r.state || 'open') + '.' : way.claude ? ' merges without a person when its checks pass.' : ' waits on its merge.');
+    if (way && way.pr && way.pr.number) return prLink(way.pr) + (way.tab === 'merged' ? ' merged. ' + esc(r.issue) + ' is ' + esc(r.state || 'open') + '.' : way.tab === 'claude' ? ' merges without a person when its checks pass.' : ' waits on its merge.');
     if (fixFor(record, null) && record.decision === 'none') return planGoing(record) ? planLine(record.plan) : noFixSaid(record);
     return r.solution ? esc(r.solution) : way ? esc(stepWords(ISSUE_STEPS, way.at) || way.pill) + '.' : '';
   };

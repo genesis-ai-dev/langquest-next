@@ -201,10 +201,17 @@ const ISSUE_STEPS = [['Found', ''], ['Issue', 'not an issue yet'], ['Fix written
  * then an open issue says only that it is open. fix is the agent team's
  * record of the issue (sources/ops.ts UserIssueFix), when it has one: 'claude'
  * is true for a fix that merges, or merged, without a person.
+ *
+ * An open pull request waits on a person only until its merge started: with auto-merge on, GitHub merges it when its
+ * checks pass, whoever wrote it. Caleb Koster, 2026-12-22, on LAN-295: the dots said "Checks run" and "Nothing for you
+ * to do now", and the pill, What to do and the timeline said "Waits on you".
  */
 function issueWay(r, prs, notes, fix) {
   const naming = r.issue ? (prs || []).filter((p) => (p.issues || []).includes(r.issue)) : [];
-  const open = naming.find((p) => p.state === 'open') || null;
+  // The pull request Claude's record names as the fix comes first: another one can name the issue only as an example
+  // (LAN-295, 2026-12-22: the card followed 1383, a change to the cards, while the fix, 1381, was a draft).
+  const opened = naming.filter((p) => p.state === 'open');
+  const open = opened.find((p) => fix && Number(fix.pr) === Number(p.number)) || opened[0] || null;
   const merged = naming.filter((p) => p.state === 'merged' && p.mergedAt).sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt))[0] ||
     (r.fixedBy ? { number: r.fixedBy, url: '', mergedAt: r.fixedAt || null } : null);
   if (!r.issue) return { tab: 'closed', pill: 'Already fixed', level: 'done', at: 0, pr: merged };
@@ -218,7 +225,7 @@ function issueWay(r, prs, notes, fix) {
   // An instruction Claude has not answered: Claude acts next, in the tab the issue is in.
   const asked = (notes || []).some((n) => n.state === 'waiting' || n.state === 'working');
   const next = (way) => (asked ? { ...way, pill: 'Claude acts next', level: 'claude' } : way);
-  if (open && byClaude(open)) return next({ tab: 'claude', pill: 'Merges when checks pass', level: 'claude', at: 4, pr: open, claude: true });
+  if (open && (byClaude(open) || (open.autoMerge && !prStuck(open)))) return next({ tab: 'claude', pill: 'Merges when checks pass', level: 'claude', at: 4, pr: open, claude: byClaude(open) });
   if (open) return next({ tab: 'you', pill: 'Waits on you', level: 'you', at: 4, pr: open });
   // Merged is what Linear says (docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md): the fix merged and
   // waits on its deploy (Deploying, Verifying). A pull request merged so lately that the watch did not read Linear
@@ -601,8 +608,9 @@ function faceCard(c) {
   // The pill's dot pulses while something happens on the issue, red when a step failed (pageTrack.ts).
   const pill = c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + (c.face.dot || '') + esc(c.pill[0]) + '</span>' : '';
   const face = faceHtml(c.face);
-  // Where the issue is now, as a row of dots, above all else on the opened card (pageTrack.ts).
-  const body = (c.face.track || '') + (c.pics ? '<div class="ishort"><div class="ipic">' + c.pics + '</div><div>' + face + '</div></div>' : face) +
+  // Where the issue is now, as a row of dots, above all else on the opened card (pageTrack.ts); under it Claude's work
+  // on the message that waits, step by step (pageLive.ts).
+  const body = (c.face.track || '') + talk.live + (c.pics ? '<div class="ishort"><div class="ipic">' + c.pics + '</div><div>' + face + '</div></div>' : face) +
     (bar || more ? '<div class="ibar">' + bar + (more ? '<details class="imore"><summary>Details</summary><div>' + more + '</div></details>' : '') + '</div>' : '') +
     (talk.box ? '<div class="italk"><h5>Talk with Claude</h5>' + talk.box + '</div>' : '');
   if (c.fold) return foldCard(c, attrs, pill, body);
@@ -812,7 +820,7 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const keys = (r.keys || []).slice(0, 3).map((k) => '<code>' + esc(k) + '</code>').join('<br>') + ((r.keys || []).length > 3 ? '<br><small class="muted">and ' + num(r.keys.length - 3) + ' more</small>' : '');
   const cause = r.issue && !r.closedAt ? causeOf(r, record) : null;
   const proof = r.issue && !r.closedAt ? fixProof(shown) : null;
-  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), cause ? cause.words : '', proof ? proof.words : '', esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
+  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), cause ? cause.words : '', proof ? proof.words : '', way.tab === 'claude' ? 'The fix merges when its checks pass' : esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
   // The watch's first idea of a fix, written before anyone read the code, stands under Claude's own words only when
   // Claude wrote the card (LAN-380 showed a stale "Find why the phone's push registration fails" under a proven cause).
   const fixIdea = r.solution && (r.carded || !record) ? '<small class="muted">' + esc(r.solution) + '</small>' : '';

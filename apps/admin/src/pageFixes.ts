@@ -127,7 +127,9 @@ function lineFix(a, kinds, ud, prs, now) {
   // Linear closed it with the pull request that fixed it (the watch reads that every 15 minutes). A close with no pull request is no fix.
   if (row && row.fixedBy && row.fixedAt && !merged.some((m) => m.number === row.fixedBy)) merged.push({ number: row.fixedBy, url: '', title: '', at: Date.parse(row.fixedAt) });
   merged.sort((x, y) => y.at - x.at);
-  const open = naming.filter((p) => p.state === 'open');
+  // The pull request Claude's record names as the fix comes first, as on the issue's card (pageIssues.ts issueWay).
+  const record = ud && ud.fixes ? ud.fixes[issues[0]] : null, isFix = (p) => (record && Number(record.pr) === Number(p.number) ? 0 : 1);
+  const open = naming.filter((p) => p.state === 'open').sort((x, y) => isFix(x) - isFix(y));
   // Closed in Linear while the line is on the page: the line's check after the close (or after the fix) says whether the problem is still there.
   const closedAt = row && row.closedAt ? Date.parse(row.closedAt) : NaN;
   if (!open.length && Number.isFinite(closedAt)) {

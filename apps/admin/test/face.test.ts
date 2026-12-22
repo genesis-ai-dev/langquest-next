@@ -15,7 +15,7 @@ const logic = new Function('esc', `${ISSUE_LOGIC}; return { FACE_LIMITS, sentenc
   FACE_LIMITS: { line: number; soFar: number; face: number; title: number };
   sentencesOf: (t: string) => string[]; firstSaid: (t: string) => string; quoteOf: (t: string, n: number) => string;
   issueTodo: (o: Row) => string; issueSoFar: (o: Row) => string; faceHtml: (f: Face) => string; faceWordCount: (f: Face) => number;
-  talkParts: (h: string) => { log: string; box: string };
+  talkParts: (h: string) => { log: string; box: string; live: string };
 };
 
 const draw = new Function(`
@@ -157,8 +157,13 @@ describe('the face of a card', () => {
   });
 
   it('splits a talk into its past messages and its box', () => {
-    expect(logic.talkParts('<div class="talk">a</div><div class="tell">b</div>')).toEqual({ log: '<div class="talk">a</div>', box: '<div class="tell">b</div>' });
-    expect(logic.talkParts('<div class="talk">a</div>')).toEqual({ log: '<div class="talk">a</div>', box: '' });
+    expect(logic.talkParts('<div class="talk">a</div><div class="tell">b</div>')).toEqual({ log: '<div class="talk">a</div>', box: '<div class="tell">b</div>', live: '' });
+    expect(logic.talkParts('<div class="talk">a</div>')).toEqual({ log: '<div class="talk">a</div>', box: '', live: '' });
+    // Claude's work on the newest message leaves the talk, for the top of the card.
+    const live = (n: number) => `<div class="ilive" data-live="LAN-${n}"><p>x</p><ol><li>y</li></ol></div>`;
+    const parts = logic.talkParts(`<div class="talk">${live(1)}b${live(2)}c</div><div class="tell">b</div>`);
+    expect(parts.live).toBe(live(2));
+    expect(parts.log).toBe(`<div class="talk">${live(1)}b<small>Claude's work on it shows at the top of this card.</small>c</div>`);
     expect(logic.faceHtml({ see: '', why: '', todo: '' })).toBe('');
     expect(logic.faceWordCount({ see: 'One two three.', why: ['Not proven yet. ', 'Four five.'] })).toBe(8);
   });
