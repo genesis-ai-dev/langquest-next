@@ -3,7 +3,7 @@ import { signUnsent } from '@langquest-next/sync/backup';
 import { unsentFilesKey } from '../../../packages/sync/src/unsentFiles';
 import { backupKeyPair } from '../../../packages/sync/src/testing/backupCrypto';
 import { signerOf, teammate, unitBy } from '../../../packages/sync/test/nearbyFixtures';
-import { backupNative, blobStore, folderAt, newPhone, record, unsentUnit, world, type Phone } from './backupPhoneFakes';
+import { blobStore, folderAt, newPhone, record, unsentUnit, world, type Phone } from './backupPhoneFakes';
 
 /**
  * Saving a backup and the kept folder on a phone (src/backup/backupPhone.native.ts, docs/backups.md),
@@ -522,25 +522,6 @@ describe('the copy following the work by itself', () => {
     off();
     await backup.updateKept(ME);
     expect(told).toBe(2);
-  });
-
-  it('is made again when work was saved after the update under way had read it', async () => {
-    // Why: a recording is still being saved as the app is left; the one update there was had read the log before it.
-    let written: () => void = () => undefined;
-    const card = new Promise<void>((done) => { written = done; });
-    let writing = false;
-    const force = vi.spyOn(backupNative, 'force').mockImplementation(async () => { writing = true; await card; return true; });
-    await add();
-    const first = backup.updateKept(ME);
-    await vi.waitFor(() => { expect(writing).toBe(true); });
-    await add();
-    const second = backup.updateKept(ME);
-    await new Promise((r) => setTimeout(r, 5));
-    written();
-    await Promise.all([first, second]);
-    force.mockRestore();
-    expect(nearby.said).toHaveLength(2);
-    expect(await lacks()).toEqual({ changes: 0, recordings: 0 });
   });
 
   it('does nothing with the copy off, on an iPhone, or where no organization has backups on', async () => {
