@@ -8,13 +8,17 @@
 import type { Page } from 'playwright';
 import { UI_LANGUAGES } from '@langquest-next/core';
 import type { Tutorial } from './tutorial';
-import { FILM_LANGUAGE, asIs, escape } from './ui';
+import { FILM_LANGUAGE, asIs, escape, uiText } from './ui';
 import { recordAPassage } from './record-a-passage';
 import { button } from './workspace';
 
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).locator('visible=true').first();
 const radio = (page: Page, name: RegExp) => page.getByRole('radio', { name: asIs(name) }).locator('visible=true').first();
-const own = new RegExp(`^${escape(UI_LANGUAGES.find((l) => l.code === FILM_LANGUAGE)!.name)}`);
+const ownName = escape(UI_LANGUAGES.find((l) => l.code === FILM_LANGUAGE)!.name);
+const own = new RegExp(`^${ownName}`);
+// Me's Language row, by its word and then the language showing: "Languages I know", under it, starts with the same
+// word in some languages (Swahili "Lugha" and "Lugha ninazozijua").
+const languageRow = (page: Page) => button(page, asIs(new RegExp(`^${escape(uiText('uiLanguage.row'))} ${ownName}`)));
 
 export const chooseTheAppLanguage: Tutorial = {
   id: 'choose-the-app-language',
@@ -28,12 +32,12 @@ export const chooseTheAppLanguage: Tutorial = {
       part: (page) => tab(page, 'Me'),
       say: "Here's how to choose the language LangQuest speaks to you in. Tap Me.",
       tap: true,
-      until: (page) => button(page, /^Language(?!s)/).waitFor({ timeout: 30_000 }),
+      until: (page) => languageRow(page).waitFor({ timeout: 30_000 }),
       stay: 0.6
     },
     {
       screen: 'settings_home',
-      part: (page) => button(page, /^Language(?!s)/),
+      part: (page) => languageRow(page),
       say: 'Tap Language.',
       tap: true,
       until: (page) => radio(page, own).waitFor({ timeout: 10_000 }),
@@ -72,7 +76,7 @@ export const chooseTheAppLanguage: Tutorial = {
       part: (page) => radio(page, own),
       say: 'and choose.',
       tap: true,
-      until: (page) => button(page, /^Language(?!s)/).waitFor({ timeout: 120_000 }),
+      until: (page) => languageRow(page).waitFor({ timeout: 120_000 }),
       stay: 2
     }
   ]
