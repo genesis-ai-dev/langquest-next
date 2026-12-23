@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Browser, BrowserContext, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { axeSerious, cutOff, focused, noHotReload, pressables, smallText, type AxeFinding, type SmallText, type Target } from './17-a11y-helpers';
 import { button, byId, expect, expectNothingRefused, expectSent, openAs, openPassage, openSignedOut, primary, tab, test, text, useWorld, waitForApp, type AccountKey, type UiWorld } from './support';
 
@@ -567,6 +567,50 @@ test('A11Y-020 the browser language picks the app language', async ({ browser })
     // aria-checked is missing on the web (reported with A11Y-axe), and it is not asserted here.
     await context.close();
   }
+});
+
+/** Where the first `words` inside `within` are drawn. */
+const drawnAt = (within: Locator, words: string): Promise<{ left: number; right: number }> => within.evaluate((el, find) => {
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    const at = node.textContent!.indexOf(find);
+    if (at < 0) continue;
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + find.length);
+    const { left, right } = range.getBoundingClientRect();
+    return { left, right };
+  }
+  throw new Error(`${find} is not drawn here`);
+}, words);
+
+test('A11Y-025 an Arabic line keeps its count whole beside a Latin name, and a search hint starts at the right', async ({ page }) => {
+  const w = world();
+  const ar = catalog('ar');
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'ar'));
+  await openAs(page, w, 'COORD');
+  // As the coordinator goes there: Manage, the language, Reference material.
+  await tab(page, 'manage').click();
+  const alpha = button(page, /^Alpha/);
+  await expect(alpha).toContainText('Standard Bible Flow · ');
+  // "Standard Bible Flow · 6 of 613 recorded": read from the right, the name comes first, then the count.
+  const [flow, of613] = [await drawnAt(alpha, 'Standard Bible Flow'), await drawnAt(alpha, '613')];
+  expect(of613.right, 'the count is after the name, from the right').toBeLessThanOrEqual(flow.left + 1);
+  await alpha.click();
+  await text(page, ar['org.language.referenceMaterial']!).click();
+  const guides = byId(page, 'material-guide');
+  await expect(guides).toContainText('FIA · 1 من 2', { timeout: 60_000 });
+  // "FIA study guides · 1 of 2": FIA, then 1, then "of", then 2, each to the left of the one before.
+  const [fia, one, of, two] = [await drawnAt(guides, 'FIA'), await drawnAt(guides, '1'), await drawnAt(guides, 'من'), await drawnAt(guides, '2')];
+  expect(one.right, '1 comes after FIA').toBeLessThanOrEqual(fia.left + 1);
+  expect(of.right, '"of" comes after 1').toBeLessThanOrEqual(one.left + 1);
+  expect(two.right, '2 comes after "of"').toBeLessThanOrEqual(of.left + 1);
+  // The empty search box starts its hint at the right, so a long one loses its end and not its first words.
+  const search = page.getByPlaceholder(ar['getReady.helps.search']!).locator('visible=true').first();
+  await expect(search).toHaveCSS('direction', 'rtl');
+  // A name typed in Latin letters still runs from the left.
+  await search.fill('FIA');
+  await expect(search).toHaveCSS('direction', 'ltr');
 });
 
 test('A11Y-axe the key screens have no serious or critical axe violations', async ({ browser }) => {

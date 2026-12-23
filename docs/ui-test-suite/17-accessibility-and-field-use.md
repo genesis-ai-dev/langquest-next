@@ -425,6 +425,24 @@ Expected:
 Web is automated. Changing a simulator's language needs a device restart,
 so on phones this runs by hand.
 
+### A11Y-025 An Arabic line keeps its count whole beside a Latin name
+Roles: COORD · Priority: P2 · Platforms: Web · Run: Auto
+
+A browser reads a text in the direction of its first letter, so an Arabic
+line that began with an English name ran from the left, its count out of
+order, and a search box lost the first words of its hint (LAN-599).
+
+Steps:
+1. Me → Language → "العربية".
+2. Manage → Alpha → "Reference material" (in Arabic).
+3. Type "FIA" in the search box.
+
+Expected:
+- Step 2: Alpha's row reads, from the right, "Standard Bible Flow", then how
+  many passages are recorded. "Study guides" reads "FIA", then "1 of 2".
+- The search box shows the first words of its hint, beside the magnifier.
+- Step 3: "FIA" runs from the left.
+
 ## Low-end devices and hard conditions
 
 ### A11Y-021 A low-end Android phone keeps up

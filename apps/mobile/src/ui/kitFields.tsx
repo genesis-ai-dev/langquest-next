@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Platform, Pressable, type StyleProp, StyleSheet, TextInput, type TextStyle, View } from 'react-native';
 import { Text } from './text';
 import { useHelpSpot } from '../helpMode/useHelpMode';
-import { isRtl, t } from '../i18n';
+import { hasRtl, isRtl, t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { C, radius, space, target, type as T } from './theme';
@@ -14,10 +14,19 @@ import { HelpCover, IconBtn } from './kitButtons';
 /**
  * A text field starts where the line of reading starts. iOS aligns an empty
  * field (its placeholder) by the text's own direction, not the app's, so in
- * right to left it is told; the web follows the page's `dir`.
+ * right to left it is told (`emptyDirection` tells the web).
  */
 function inputDirection(): TextStyle | null {
-  return isRtl() && Platform.OS === 'ios' ? { textAlign: 'right' } : null;
+  return Platform.OS === 'ios' && isRtl() ? { textAlign: 'right' } : null;
+}
+
+/**
+ * On the web a field takes its direction from what is typed, and an empty one
+ * ran from the left: a long Arabic hint lost its first words (LAN-599). So an
+ * empty one takes it from its hint.
+ */
+function emptyDirection(value: string, hint = ''): { dir: 'rtl' } | false {
+  return Platform.OS === 'web' && !value && hasRtl(hint) && { dir: 'rtl' };
 }
 
 export function Field(props: {
@@ -51,6 +60,7 @@ export function Field(props: {
       <View style={props.secure ? styles.secureField : undefined}>
         <View style={props.secure ? { flex: 1 } : undefined}>
           <TextInput value={props.value} onChangeText={props.onChangeText} placeholder={props.placeholder} placeholderTextColor={C.faint} editable={!spot.id}
+            {...emptyDirection(props.value, props.placeholder)}
             accessibilityLabel={props.label ?? props.accessibilityLabel ?? props.placeholder}
             {...(props.onSubmit && !props.multiline ? { onSubmitEditing: props.onSubmit, returnKeyType: 'go' as const } : {})}
             {...(props.testID ? { testID: props.testID } : {})}
@@ -93,7 +103,7 @@ export function SearchField(props: { value: string; onChangeText: (v: string) =>
         </View>
       ) : null}
       <TextInput {...(props.testID ? { testID: props.testID } : {})} value={props.value} onChangeText={props.onChangeText} placeholder={props.filter ? undefined : props.placeholder} placeholderTextColor={C.faint}
-        editable={!spot.id} autoCapitalize="none" autoCorrect={false} returnKeyType="search" accessibilityLabel={props.placeholder}
+        {...emptyDirection(props.value, props.placeholder)} editable={!spot.id} autoCapitalize="none" autoCorrect={false} returnKeyType="search" accessibilityLabel={props.placeholder}
         style={[styles.searchInput, props.filter && styles.searchInputBeside, inputDirection()]} />
       {props.value ? <IconBtn name="close" label={t('shell.kit.clearSearch')} help={t('help.details.clearSearch')} onPress={() => props.onChangeText('')} bg="transparent" color={C.muted} /> : null}
       <HelpCover spot={spot} label={props.placeholder} />
