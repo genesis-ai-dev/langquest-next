@@ -338,3 +338,11 @@ export function mapForClaude(map: StageMap, live: Live): string {
 export function newLines(before: StageMap, map: StageMap): Set<string> {
   return new Set(allExits(map).filter(({ stage, exit }) => exit.to && stageOf(before, stage.id)?.exits.find((e) => e.id === exit.id)?.to !== exit.to).map(({ stage, exit }) => `${stage.id}/${exit.id}`));
 }
+
+/** The list in a tool's input. Nothing checked it before: Claude can send it as text, or leave it out. */
+export function listGiven(input: unknown, key: string): unknown[] {
+  let list = (input as Record<string, unknown> | null)?.[key];
+  if (typeof list === 'string') { try { list = JSON.parse(list); } catch { throw new Error(`${key} is not valid JSON.`); } }
+  if (!Array.isArray(list) || !list.length || list.some((x) => !x || typeof x !== 'object')) throw new Error(`${key} must be a list of objects.`);
+  return list as unknown[];
+}

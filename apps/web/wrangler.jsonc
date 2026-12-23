@@ -77,12 +77,15 @@
   "durable_objects": {
     "bindings": [
       { "name": "ORG_SNAPSHOTS", "class_name": "OrgSnapshot" },
-      { "name": "JOBS", "class_name": "JobRunner" }
+      { "name": "JOBS", "class_name": "JobRunner" },
+      // The chat on the ops dashboard's map (worker/mapChat.ts, docs/stage-map.md): each question while it is answered.
+      { "name": "MAP_TALKS", "class_name": "MapTalks" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["OrgSnapshot"] },
-    { "tag": "v2", "new_sqlite_classes": ["JobRunner"] }
+    { "tag": "v2", "new_sqlite_classes": ["JobRunner"] },
+    { "tag": "v3", "new_sqlite_classes": ["MapTalks"] }
   ],
   // The job runner's container (docs/server-jobs.md): the image is built
   // from jobs/Dockerfile at deploy, on Workers Builds as on a laptop, around

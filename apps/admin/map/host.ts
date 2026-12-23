@@ -16,24 +16,31 @@ export interface SharedDrafts {
   remove(draft: string): Promise<void>;
 }
 
-/** A turn of the talk, as the Claude API has it. The browser keeps the turns and sends them back as they came. */
-export interface Turn { role: 'user' | 'assistant'; content: string | Block[] }
-export type Block =
-  | { type: 'text'; text: string }
-  | { type: 'tool_use'; id: string; name: string; input: unknown }
-  | { type: 'tool_result'; tool_use_id: string; content: string; is_error?: boolean }
-  | { type: 'thinking' | 'redacted_thinking' | 'fallback'; [key: string]: unknown };
-export interface Answer { content: Block[]; stop: string | null }
-/** Why Claude gives no answer, in words for the person. */
-export class ChatError extends Error {
-  constructor(message: string, readonly off = false) { super(message); }
+/** A question to Claude: all it reads, and the map with its numbers for its tools (apps/web/worker/mapTalk.ts). */
+export interface Question { ask: string; map: StageMap; live: Live }
+/** One line of the answer, as it comes: where the question is, what Claude does now, its words, and its changes. */
+export type Line =
+  | { state: 'sent' | 'machine' | 'claude'; at: number; usual?: number | null }
+  | { now: 'thinks' | 'writes' | 'changes' | 'suggests' | 'looks' }
+  | { text: string }
+  | { use: 'change_map' | 'suggest_map'; input: unknown };
+/** Why there is no whole answer, in words for the person. */
+export class ChatError extends Error {}
+
+/** Where a question is, for the status that every chat of the dashboard shows (src/pageWork.ts). Times in ms. */
+export interface Work {
+  sentAt: number;
+  usual: number | null;
+  steps: { words: string; state: 'waiting' | 'running' | 'done' | 'failed'; from?: number; to?: number; now?: string }[];
 }
 
 export interface Host {
   load(fresh: boolean): Promise<MapData>;
   shared: SharedDrafts | null;
-  /** One answer of Claude; `onText` gets the text while it comes. */
-  chat(turns: Turn[], onText: (text: string) => void, signal: AbortSignal): Promise<Answer>;
+  /** Claude's answer to one question; `on` gets each line as it comes. It ends with the answer, or throws a ChatError. */
+  chat(question: Question, on: (line: Line) => void, signal: AbortSignal): Promise<void>;
+  /** The dashboard's status of a question to Claude: its look, its HTML, and its clocks moved to now. */
+  work: { css: string; html(work: Work): string; tick(root: Element): void };
   /** The address of an issue's page. */
   issueLink(issue: number): string;
 }

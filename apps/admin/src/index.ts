@@ -33,8 +33,6 @@ import { OPS_IDS, SLOW_IDS, SLOW_MS } from './pageOps';
 import { releasesSection } from './sources/releases';
 import { mapDrafts, mapVersions, stageMapSection } from './sources/stageMap';
 import { timelineSection } from './sources/timeline';
-import Anthropic from '@anthropic-ai/sdk';
-import { CHAT_BYTES, answerTalk, talkOf } from './mapChat';
 import { STAGE_MAP_SCRIPT, STAGE_MAP_VERSION } from './generated/stageMapPage';
 import { issueLineSection } from './sources/issueLine';
 import { ISSUE, issueFlowSection } from './sources/issueFlow';
@@ -54,6 +52,9 @@ import { detail, detailAsk, glance, history, isRange, PART_IDS, RANGES } from '.
  * checks it again and acts (decisions.md 162); this Worker writes nowhere.
  */
 
+
+/** The longest question to the map's chat: the map itself, its numbers and the talk so far. */
+const CHAT_BYTES = 600_000;
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...SECURITY_HEADERS } });
@@ -215,8 +216,8 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
     });
   }
   const acting = url.pathname === `${API_BASE}actions` && request.method === 'POST';
-  // A message to Claude about the map of the videos and the issues (mapChat.ts): it changes nothing here.
-  const asking = url.pathname === `${API_BASE}mapchat` && request.method === 'POST';
+  // The chat with Claude on the map of the videos and the issues (mapChat below): it changes nothing here.
+  const asking = url.pathname === `${API_BASE}mapchat` && ['GET', 'POST', 'DELETE'].includes(request.method);
   if (request.method !== 'GET' && request.method !== 'HEAD' && !acting && !asking) return json({ error: 'Only GET' }, 405);
   // The map's script holds no data. Its name has its version, so a browser keeps it until the map changes.
   if (url.pathname === `${PAGE_PATH}/stage-map-${STAGE_MAP_VERSION}.js`) {
@@ -248,7 +249,7 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
     const done = await env.APP_ACTIONS.perform(bearer(request) ?? '', body);
     return done.ok ? json(done) : json({ error: done.error }, done.status);
   }
-  if (asking) return mapChat(request, env, who.profileId);
+  if (asking) return mapChat(request, url, env, who.profileId);
   const fresh = url.searchParams.get('fresh') === '1';
   const section = url.pathname.slice(API_BASE.length);
   // A part's numbers over a range of days, from the totals only (sources/history.ts, decisions.md 254).
@@ -376,15 +377,16 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
       return json({ error: errorText(e) }, 502);
     }
   }
-  // Where Claude is with an admin's instruction on a user issue, live: the stages of its run on GitHub (sources/claudeRun.ts).
+  // Where Claude is with an admin's instruction on a user issue, live: the stages of its run on GitHub (sources/claudeRun.ts); or with a question on a card.
   if (section === 'run') {
     const ask = runAsk(url.searchParams);
     if ('error' in ask) return json(ask, 400);
+    const { issue, since } = ask;
     try {
       // Claude's own steps for the message, from the database: the run's stages show without them when the read fails.
       const [run, plan] = await Promise.all([
         claudeRun(env, ask),
-        withDiag(diagConnection(env), (query) => query<unknown>(NOTE_STEPS_SQL, [ask.issue, new Date(ask.since).toISOString()])).then(planOf).catch(() => null)
+        issue === null ? null : withDiag(diagConnection(env), (query) => query<unknown>(NOTE_STEPS_SQL, [issue, new Date(since).toISOString()])).then(planOf).catch(() => null)
       ]);
       return json({ ...run, plan });
     } catch (e) {
@@ -433,18 +435,29 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
   return json({ error: 'Not found' }, 404);
 }
 
-/** One answer of Claude on the map of the videos and the issues. Without the key the page still works, and says that the chat is not connected. */
-async function mapChat(request: Request, env: Env, profileId: string): Promise<Response> {
-  if (!env.ADMIN_ANTHROPIC_KEY) return json({ error: 'Claude is not connected to this page yet. An admin must add the key ADMIN_ANTHROPIC_KEY. All other parts of the map work.', off: true }, 503);
-  if (env.CHAT_RATE_LIMIT && !(await env.CHAT_RATE_LIMIT.limit({ key: profileId })).success) return json({ error: 'You sent many messages. Wait one minute.' }, 429);
-  const text = await request.text();
-  if (text.length > CHAT_BYTES) return json({ error: 'This talk is too long. Start a new talk.' }, 413);
-  let body: unknown;
-  try { body = JSON.parse(text); } catch { return json({ error: 'Not JSON' }, 400); }
-  const turns = talkOf(body);
-  if (!turns) return json({ error: 'Not a talk' }, 400);
-  const answer = answerTalk(new Anthropic({ apiKey: env.ADMIN_ANTHROPIC_KEY, maxRetries: 1 }), turns, (line) => console.log(line));
-  return new Response(answer, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', ...SECURITY_HEADERS } });
+/**
+ * The chat with Claude on the map of the videos and the issues (docs/stage-map.md). The app's Worker keeps the question
+ * and starts the GitHub machine that answers it (apps/web/worker/mapChat.ts). POST sends a question, GET goes on with
+ * an answer whose connection broke (`id`, and `from`, the first line that is missing): both give one JSON value a line,
+ * as the answer comes. DELETE is the person's Stop.
+ */
+async function mapChat(request: Request, url: URL, env: Env, profileId: string): Promise<Response> {
+  const app = env.APP_ACTIONS;
+  if (!app) return json({ error: 'Claude is not connected here (APP_ACTIONS).' }, 503);
+  const token = bearer(request) ?? '';
+  const id = url.searchParams.get('id') ?? '';
+  if (request.method === 'DELETE') { await app.mapStop(token, id); return json({ ok: true }); }
+  let answer: Awaited<ReturnType<typeof app.mapAsk>>;
+  if (request.method === 'POST') {
+    if (env.CHAT_RATE_LIMIT && !(await env.CHAT_RATE_LIMIT.limit({ key: profileId })).success) return json({ error: 'You sent many messages. Wait one minute.' }, 429);
+    const text = await request.text();
+    if (text.length > CHAT_BYTES) return json({ error: 'This question is too long. Ask it with fewer words.' }, 413);
+    let body: unknown;
+    try { body = JSON.parse(text); } catch { return json({ error: 'Not JSON' }, 400); }
+    answer = await app.mapAsk(token, body);
+  } else answer = await app.mapFollow(token, id, Number(url.searchParams.get('from') ?? 0));
+  if (!answer.ok) return json({ error: answer.error }, answer.status);
+  return new Response(answer.lines, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-question': answer.id, ...SECURITY_HEADERS } });
 }
 
 export default {
