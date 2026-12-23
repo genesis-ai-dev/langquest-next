@@ -1,4 +1,5 @@
-import type { DownloadParts, PartCount } from '../sync/bookDownloadModel';
+import { countTogether } from '@langquest-next/core';
+import type { DownloadParts } from '../sync/bookDownloadModel';
 import type { KeptOffline } from '../sync/offlineText';
 
 /**
@@ -195,21 +196,21 @@ export interface TeammateHolds {
  * this phone from nowhere now stays apart (`cannot`). Done or partial is still every file of the passages (`saveComplete`).
  */
 export function partsFromTeammate(parts: DownloadParts, unitIds: readonly string[], counted: ReadonlyMap<string, KeptOffline>, holds: TeammateHolds): DownloadParts {
-  const short: Record<string, number> = {};
-  const lack = (row: string, n: number) => { short[row] = (short[row] ?? 0) + n; };
+  // Uploaded to the server or not: a teammate's phone may hold a recording no server has.
+  const brings = countTogether(unitIds.flatMap((unitId) => (holds.units?.has(unitId) ? counted.get(unitId) ?? [] : [])));
+  // Each file that phone did not say it holds, once, with the row it counts in: several passages may lack the same one.
+  const lacks = new Map<string, LibraryPart>();
   for (const unitId of unitIds) {
-    const u = counted.get(unitId);
-    if (!u) continue;
-    if (!holds.units?.has(unitId)) lack('recordings', Math.max(0, u.audio - u.here));
-    lack('bible-text', Math.max(0, u.textTotal - u.textHere));
-    const keys = holds.lacking.get(unitId) ?? [];
     const rows = holds.parts.get(unitId) ?? [];
-    keys.forEach((key, i) => { if (!holds.library?.has(holds.prefix(key))) lack(rows[i] ?? 'guides', 1); });
+    (holds.lacking.get(unitId) ?? []).forEach((key, i) => { if (!holds.library?.has(holds.prefix(key))) lacks.set(key, rows[i] ?? 'guides'); });
   }
-  const less = (c: PartCount, row: string): PartCount => ({ here: c.here, total: Math.max(c.here, c.total - (short[row] ?? 0)) });
-  const types = { ...parts.types };
-  for (const id of Object.keys(types) as (keyof typeof types)[]) types[id] = less(types[id], id);
-  return { ...parts, recordings: less(parts.recordings, 'recordings'), types };
+  const types = { ...parts.types, 'bible-text': { here: parts.types['bible-text'].here, total: parts.types['bible-text'].here } };
+  for (const id of ['bible-audio', 'guides', 'helps', 'videos'] as const) {
+    const { here, total } = types[id];
+    types[id] = { here, total: Math.max(here, total - [...lacks.values()].filter((row) => row === id).length) };
+  }
+  const { here } = parts.recordings;
+  return { ...parts, recordings: { here, total: here + brings.toFetch + brings.notSent }, notUploaded: 0, types };
 }
 
 /** What a save asks a session for of the library, first and outside its limit: the lacking keys of its passages. */

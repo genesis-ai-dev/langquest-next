@@ -194,7 +194,7 @@ describe('study files kept for offline (decisions.md 61)', () => {
   it('counts the files a team\'s guide names by hash with the rest, as the download ahead tells them', async () => {
     const f = await import('../src/study/studyFiles');
     f.setStudyWanted(new Map([['luke1', ['https://x/a.mp3']]]), false);
-    f.countStoredStudyFiles((unitId) => ({ ...f.noStudyCounts(), ...(unitId === 'luke1' ? { guides: { here: 1, total: 3 } } : {}) }));
+    f.countStoredStudyFiles({ counts: (units) => ({ ...f.noStudyCounts(), ...(units === 'luke1' ? { guides: { here: 1, total: 3 } } : {}) }), coming: () => false, comingCount: () => 0 });
     expect(f.studyCounts('luke1')).toMatchObject({ here: 1, total: 4, refused: 0 });
     expect(f.studyCounts('other')).toMatchObject({ here: 0, total: 0, refused: 0 });
   });
@@ -397,20 +397,22 @@ describe('study files kept for offline (decisions.md 61)', () => {
 
   it('a kept passage is ready only when its guide is known and its files are here', async () => {
     const f = await import('../src/study/studyFiles');
-    const { withStudy, offlineWords } = await import('../src/sync/offlineText');
+    const { withStudy } = await import('../src/sync/offlineText');
+    const { offlineLook } = await import('../src/sync/offlineModel');
+    const said = (u: ReturnType<typeof withStudy>) => offlineLook(u, { offline: false, downloading: false }).label;
     // Its reference audio is worked out, and it has none: this is about its study guide.
     (await import('../src/sync/referenceCounts')).publishReference({ known: new Set(['luke1', 'luke2']) });
     const audio = { reason: 'chosen' as const, audio: 1, here: 1, toFetch: 0, bytesToFetch: 0, notSent: 0, ready: true };
     // Its guide has not been looked up: its recordings are here, and it is not called ready. Nothing is coming down, so its row says checking.
     expect(withStudy(audio, 'luke1')).toMatchObject({ ready: false, studyUnknown: true, studyTotal: 0 });
-    expect(offlineWords(withStudy(audio, 'luke1'))).toBe('Checking this device…');
+    expect(said(withStudy(audio, 'luke1'))).toBe('Checking this device…');
     // Looked up, one file wanted and not here: not ready, and no longer unknown.
     f.setStudyWanted(new Map([['luke1', ['https://x/a.mp3']]]), false, null, ['luke1', 'luke2']);
     expect(withStudy(audio, 'luke1')).toMatchObject({ ready: false, studyUnknown: false, studyHere: 0, studyTotal: 1 });
     // Looked up and it has no guide: ready on its recordings.
     expect(withStudy(audio, 'luke2')).toMatchObject({ ready: true, studyUnknown: false, studyTotal: 0 });
-    expect(offlineWords(withStudy(audio, 'luke2'))).toBe('On this device');
-    expect(offlineWords(withStudy(audio, 'luke1'))).toBe('Downloading for offline');
+    expect(said(withStudy(audio, 'luke2'))).toBe('On this device');
+    expect(said(withStudy(audio, 'luke1'))).toBe('Only 1 of 2 files on this device');
     // The person's own work takes its study guide too.
     expect(withStudy({ ...audio, reason: 'asked' }, 'luke1')).toMatchObject({ ready: false, studyTotal: 1 });
     // Not kept: nothing of its study guide is counted.
@@ -428,12 +430,14 @@ describe("a kept passage's reference audio", () => {
 
   it('keeps a passage from being ready until it is worked out and here', async () => {
     const r = await import('../src/sync/referenceCounts');
-    const { withStudy, offlineWords } = await import('../src/sync/offlineText');
+    const { withStudy } = await import('../src/sync/offlineText');
+    const { offlineLook } = await import('../src/sync/offlineModel');
+    const said = (u: ReturnType<typeof withStudy>) => offlineLook(u, { offline: false, downloading: false }).label;
     const f = await import('../src/study/studyFiles');
     f.setStudyWanted(new Map(), false, null, ['luke1']);
     // Not worked out yet: its recordings are here, and it is not called ready.
     expect(withStudy(audio, 'luke1')).toMatchObject({ ready: false, refUnknown: true });
-    expect(offlineWords(withStudy(audio, 'luke1'))).toBe('Checking this device…');
+    expect(said(withStudy(audio, 'luke1'))).toBe('Checking this device…');
     // Two chapters wanted, one here: not ready, and counted.
     r.publishReference({ wanted: new Map([['luke1', ['bb:F:LUK:1', 'bb:F:LUK:2']]]), known: new Set(['luke1']), here: new Set(['bb:F:LUK:1']) });
     expect(withStudy(audio, 'luke1')).toMatchObject({ ready: false, refUnknown: false, refHere: 1, refTotal: 2 });
@@ -506,13 +510,40 @@ describe("a kept passage's files by type, and its Bible text", () => {
 
   it("counts its files named by address as its guide's, and those named by hash as the type each comes with", async () => {
     const f = await import('../src/study/studyFiles');
-    f.countStoredStudyFiles(() => ({ guides: { here: 1, total: 1 }, helps: { here: 2, total: 3 }, videos: { here: 0, total: 2 } }));
+    f.countStoredStudyFiles({ counts: () => ({ guides: { here: 1, total: 1 }, helps: { here: 2, total: 3 }, videos: { here: 0, total: 2 } }), coming: () => false, comingCount: () => 0 });
     f.setStudyWanted(new Map([['luke1', ['https://x/a.mp3', 'https://x/b.jpg']]]), false, null, ['luke1']);
     expect(f.studyCounts('luke1')).toEqual({
       here: 3, total: 8, refused: 0, by: { guides: { here: 1, total: 3 }, helps: { here: 2, total: 3 }, videos: { here: 0, total: 2 } }
     });
     const { withStudy } = await import('../src/sync/offlineText');
     expect(withStudy(audio, 'luke1')).toMatchObject({ studyHere: 3, studyTotal: 8, studyBy: { helps: { here: 2, total: 3 } } });
+  });
+
+  // A book's one Bible text document counted 28 times, and its picture for each passage that shows it: more files to come than there were.
+  it('counts a file that several passages share once, when they are counted together', async () => {
+    const f = await import('../src/study/studyFiles');
+    const { materialOf } = await import('../src/sync/offlineText');
+    f.setStudyWanted(new Map([['luke1', ['https://x/map.jpg', 'https://x/a.mp3']], ['luke2', ['https://x/map.jpg']]]), false, null, ['luke1', 'luke2']);
+    (await import('../src/sync/bibleTextCounts')).publishBibleText({ wanted: new Map([['luke1', ['text:doc:B']], ['luke2', ['text:doc:B']]]), known: new Set(['luke1', 'luke2']), here: new Set() });
+    (await import('../src/sync/referenceCounts')).publishReference({ wanted: new Map([['luke1', ['bb:F:LUK:1']], ['luke2', ['bb:F:LUK:1', 'bb:F:LUK:2']]]), known: new Set(['luke1', 'luke2']), here: new Set(['bb:F:LUK:1']) });
+    expect(materialOf(['luke1', 'luke2'])).toEqual({
+      study: { ...f.noStudyCounts(), guides: { here: 0, total: 2 } }, reference: { here: 1, total: 2 }, text: { here: 0, total: 1 }, cannot: 0
+    });
+    expect(materialOf(['luke2'])).toMatchObject({ study: { guides: { here: 0, total: 1 } }, reference: { here: 1, total: 2 }, text: { here: 0, total: 1 } });
+  });
+
+  // Nothing said a guide's files named by hash, or Bible text, were on their way: a book read "Waiting to download" while they came.
+  it('says a passage is coming down while its files named by hash or its Bible text are', async () => {
+    const f = await import('../src/study/studyFiles');
+    const text = await import('../src/sync/bibleTextCounts');
+    f.countStoredStudyFiles({ counts: () => f.noStudyCounts(), coming: (id) => id === 'luke1', comingCount: () => 2 });
+    expect([f.studyComing('luke1'), f.studyComing('luke2'), f.studyComingCount()]).toEqual([true, false, 2]);
+    text.publishBibleText({ wanted: new Map([['luke2', ['text:doc:B', 'text:doc:C']]]), known: new Set(['luke2']), here: new Set() });
+    text.bibleTextComes(['text:doc:B', 'text:doc:C']);
+    expect([text.bibleTextComing('luke2'), text.bibleTextComing('luke1'), text.bibleTextComingCount()]).toEqual([true, false, 2]);
+    text.bibleTextArrived(['text:doc:B']);
+    text.bibleTextFailed('text:doc:C');
+    expect([text.bibleTextComing('luke2'), text.bibleTextComingCount()]).toEqual([false, 0]);
   });
 
   it('keeps a passage from being ready until its Bible text is worked out and here, and names what cannot come', async () => {

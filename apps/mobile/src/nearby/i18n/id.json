@@ -204,7 +204,7 @@
       "cappedSub": "Saat tidak diisi daya dan baterai di bawah separuh, setiap kali ponsel bertemu membawa sekitar 100 MB. Coba lagi, atau isi daya ponsel, untuk membawa sisanya sekarang.",
       "help": "Apakah file kitab ini sedang datang dari ponsel rekan tim di dekat Anda dan kapan file terakhir datang, atau mengapa berhenti.",
       "retryHelp": "Meminta sisa kitab ini dari ponsel {{name}} sekarang, tanpa batas, selama kedua ponsel tetap berdekatan.",
-      "coming": "Datang dari ponsel rekan tim · {{here, number}} dari {{total, number}}"
+      "coming": "Datang dari ponsel rekan tim"
     },
     "carry": {
       "title": "Yang disimpan ponsel ini",
@@ -535,8 +535,8 @@
       "wifiLine": "Ponsel ini membuat jaringan Wi-Fi sendiri. Ponsel baru memindai dua kode dengan kameranya: satu untuk terhubung ke jaringan itu, satu untuk mengunduh LangQuest."
     },
     "wait": {
-      "near": "Ponsel {{name}} ada di dekat Anda tetapi tidak memilikinya · {{here, number}} dari {{total, number}}",
-      "comingFrom": "Datang dari ponsel {{name}} · {{here, number}} dari {{total, number}}",
+      "near": "Ponsel {{name}} ada di dekat Anda tetapi tidak memilikinya",
+      "comingFrom": "Datang dari ponsel {{name}}",
       "passageComing_other": "{{here, number}} dari {{count, number}} file ada di sini · datang dari ponsel {{name}}",
       "passageNear_other": "{{here, number}} dari {{count, number}} file ada di sini · ponsel {{name}} ada di dekat Anda tetapi tidak memilikinya",
       "passageNobody_other": "{{here, number}} dari {{count, number}} file ada di sini · menunggu rekan tim yang memilikinya, atau koneksi",
@@ -576,7 +576,7 @@
       "getWhenPossibleHelp": "Menyimpan kitab ini di ponsel ini. File-filenya datang dari ponsel rekan tim yang memilikinya, atau saat Anda terhubung, dan Anda diberi tahu saat selesai."
     },
     "group": {
-      "statusNoTeammate": "Menunggu rekan tim yang memilikinya, atau koneksi · {{here, number}} dari {{total, number}}"
+      "statusNoTeammate": "Menunggu rekan tim yang memilikinya, atau koneksi"
     }
   }
 }

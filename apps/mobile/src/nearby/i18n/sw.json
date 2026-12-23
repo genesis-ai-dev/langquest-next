@@ -204,7 +204,7 @@
       "cappedSub": "Bila kuchajiwa na betri ikiwa chini ya nusu, kila mara simu zinapokutana huleta karibu 100 MB. Jaribu tena, au chomeka simu kwenye chaja, ili kuleta zilizobaki sasa.",
       "help": "Kama faili za kitabu hiki zinakuja sasa kutoka kwenye simu ya mwenzako aliye karibu na lini ya mwisho ilikuja, au kwa nini zilisimama.",
       "retryHelp": "Inaomba simu ya {{name}} sehemu iliyobaki ya kitabu hiki sasa, bila kikomo, simu hizi mbili zikiwa karibu.",
-      "coming": "Inakuja kutoka kwenye simu ya mwenzako · {{here, number}} kati ya {{total, number}}"
+      "coming": "Inakuja kutoka kwenye simu ya mwenzako"
     },
     "carry": {
       "title": "Kilichomo kwenye simu hii",
@@ -535,8 +535,8 @@
       "wifiLine": "Simu hii hutengeneza mtandao wake yenyewe wa Wi-Fi. Simu mpya husoma misimbo miwili kwa kamera yake: mmoja wa kuunganisha kwenye mtandao huo, mwingine wa kupakua LangQuest."
     },
     "wait": {
-      "near": "Simu ya {{name}} iko karibu lakini haina hizi · {{here, number}} kati ya {{total, number}}",
-      "comingFrom": "Zinakuja kutoka kwenye simu ya {{name}} · {{here, number}} kati ya {{total, number}}",
+      "near": "Simu ya {{name}} iko karibu lakini haina hizi",
+      "comingFrom": "Zinakuja kutoka kwenye simu ya {{name}}",
       "passageComing_one": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · zinakuja kutoka kwenye simu ya {{name}}",
       "passageNear_one": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · simu ya {{name}} iko karibu lakini haina hizi",
       "passageNobody_one": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · inasubiri mwenzako aliye nacho, au muunganisho",
@@ -581,7 +581,7 @@
       "getWhenPossibleHelp": "Inahifadhi kitabu hiki kwenye simu hii. Faili zake zinakuja kutoka kwenye simu ya mwenzako aliye nazo, au utakapounganishwa, na utaambiwa kikimaliza."
     },
     "group": {
-      "statusNoTeammate": "Inasubiri mwenzako aliye nacho, au muunganisho · {{here, number}} kati ya {{total, number}}"
+      "statusNoTeammate": "Inasubiri mwenzako aliye nacho, au muunganisho"
     }
   }
 }

@@ -268,29 +268,40 @@ export type StudyType = 'guides' | 'helps' | 'videos';
 export type StudyTypeCounts = Record<StudyType, { here: number; total: number }>;
 export const noStudyCounts = (): StudyTypeCounts => ({ guides: { here: 0, total: 0 }, helps: { here: 0, total: 0 }, videos: { here: 0, total: 0 } });
 
-/** The files a kept passage's guide names by hash, counted with its study files by type (guideFilesAhead.ts tells them). */
-let storedCounts: ((unitId: string) => StudyTypeCounts) | null = null;
-export function countStoredStudyFiles(counts: (unitId: string) => StudyTypeCounts): void {
-  storedCounts = counts;
+/** What the download of the files kept passages name by hash tells (guideFilesAhead.native.ts): how many of them are here, and which are coming now. */
+interface StoredStudyFiles {
+  /** Of these passages, each file once, by the type it is taken for. */
+  counts: (units: string | readonly string[]) => StudyTypeCounts;
+  /** Is one of this passage's coming now? */
+  coming: (unitId: string) => boolean;
+  /** How many are coming now, for every kept passage. */
+  comingCount: () => number;
+}
+let stored: StoredStudyFiles | null = null;
+export function countStoredStudyFiles(files: StoredStudyFiles): void {
+  stored = files;
   changed();
 }
 
 /**
- * How many of a passage's study files are here: those named by address, and those a team's own
- * guide names by hash (2026-11-24 review, item 20), in all and by type (`by`): those named by address are
- * its guide's. `total` 0 when it has no guide or its guide is not known yet.
+ * How many study files are here of a passage, or of several counted together, a file more than one of
+ * them needs once: those named by address, and those named by hash (2026-11-24 review, item 20), in
+ * all and by type (`by`): those named by address are a guide's. `total` 0 when none has a guide or
+ * its guide is not known yet.
  */
-export function studyCounts(unitId: string): { here: number; total: number; refused: number; by: StudyTypeCounts } {
-  const urls = wanted.get(unitId) ?? [];
+export function studyCounts(units: string | readonly string[]): { here: number; total: number; refused: number; by: StudyTypeCounts } {
+  const urls = typeof units === 'string' ? wanted.get(units) ?? [] : new Set(units.flatMap((u) => wanted.get(u) ?? []));
   let here = 0;
   let refused = 0;
+  let total = 0;
   for (const url of urls) {
+    total++;
     if (hasStudyFile(url)) here++;
     else if (refusedAt.has(url)) refused++;
   }
-  const by = storedCounts?.(unitId) ?? noStudyCounts();
+  const by = stored?.counts(units) ?? noStudyCounts();
   // A file its source refused is not counted as one to come: no wait will bring it (`refused` says how many).
-  by.guides = { here: by.guides.here + here, total: by.guides.total + urls.length - refused };
+  by.guides = { here: by.guides.here + here, total: by.guides.total + total - refused };
   const all = Object.values(by).reduce((n, c) => ({ here: n.here + c.here, total: n.total + c.total }), { here: 0, total: 0 });
   return { ...all, refused, by };
 }
@@ -316,6 +327,7 @@ export function refusedBy(e: unknown): boolean {
  * coming now.
  */
 export function studyComing(unitId: string): boolean {
+  if (stored?.coming(unitId)) return true;
   if (!running || !online) return false;
   return (wanted.get(unitId) ?? []).some((url) => queued.has(url) || inFlight.has(url));
 }
@@ -323,11 +335,10 @@ export function studyComing(unitId: string): boolean {
 /**
  * How many study files are coming down now, for every kept passage: waiting their turn in this
  * download or being fetched, while the device is connected (as `studyComing` asks of one passage).
- * Sync and offline counts them with the recordings coming (syncScreenModel.ts `downloadsNow`).
+ * The sync icon's ring counts them with the recordings coming (syncStanding.ts `downloadsNow`).
  */
 export function studyComingCount(): number {
-  if (!running || !online) return 0;
-  return new Set([...queued, ...inFlight]).size;
+  return (stored?.comingCount() ?? 0) + (running && online ? new Set([...queued, ...inFlight]).size : 0);
 }
 
 /**

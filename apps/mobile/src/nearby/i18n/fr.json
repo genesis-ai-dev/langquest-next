@@ -204,7 +204,7 @@
       "cappedSub": "Hors charge et avec la batterie sous la moitié, chaque rencontre des téléphones apporte environ 100 Mo. Réessayer, ou brancher le téléphone, apporte le reste maintenant.",
       "help": "Indique si les fichiers de ce livre arrivent maintenant du téléphone d’un coéquipier à proximité, quand le dernier est arrivé, ou pourquoi ils se sont arrêtés.",
       "retryHelp": "Demande maintenant au téléphone de {{name}} le reste de ce livre, sans limite, tant que les deux téléphones restent proches.",
-      "coming": "Arrive du téléphone d’un coéquipier · {{here, number}} sur {{total, number}}"
+      "coming": "Arrive du téléphone d’un coéquipier"
     },
     "carry": {
       "title": "Ce que ce téléphone contient",
@@ -535,8 +535,8 @@
       "wifiLine": "Ce téléphone crée son propre réseau Wi-Fi. Le nouveau téléphone scanne deux codes avec son appareil photo : un pour se connecter au réseau, un pour télécharger LangQuest."
     },
     "wait": {
-      "near": "Le téléphone de {{name}} est à proximité mais ne les a pas · {{here, number}} sur {{total, number}}",
-      "comingFrom": "Arrive du téléphone de {{name}} · {{here, number}} sur {{total, number}}",
+      "near": "Le téléphone de {{name}} est à proximité mais ne les a pas",
+      "comingFrom": "Arrive du téléphone de {{name}}",
       "passageComing_one": "{{here, number}} fichier sur {{count, number}} ici · arrive du téléphone de {{name}}",
       "passageNear_one": "{{here, number}} fichier sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais ne les a pas",
       "passageNobody_one": "{{here, number}} fichier sur {{count, number}} ici · en attente d’un coéquipier qui l’a, ou d’une connexion",
@@ -586,7 +586,7 @@
       "getWhenPossibleHelp": "Garde ce livre sur ce téléphone. Ses fichiers viennent du téléphone d’un coéquipier qui les a, ou dès que vous êtes connecté, et vous êtes averti quand c’est terminé."
     },
     "group": {
-      "statusNoTeammate": "En attente d’un coéquipier qui l’a, ou d’une connexion · {{here, number}} sur {{total, number}}"
+      "statusNoTeammate": "En attente d’un coéquipier qui l’a, ou d’une connexion"
     }
   }
 }
