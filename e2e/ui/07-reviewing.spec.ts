@@ -5,7 +5,7 @@
 // Preconditions name, through the real server as the person who would.
 //
 // Passages here (the world's own; other files have theirs):
-// - P-SUBMITTED: REV-001 to 003 (looks good), then Version 2 for REV-011's Background.
+// - P-SUBMITTED: REV-001, 002 and 075 (nothing sent), REV-003 (looks good), then Version 2 for REV-011's Background.
 // - P-Q1: Version 1 (REV-004/005 needs changes), kept in REV-043/044, fixed in REV-048.
 // - P-Q2: Versions 1 and 2 (2 said by voice): REV-006 needs changes, REV-042 fix (Version 3), REV-045 keep.
 // - P-Q3: Version 1: REV-007 needs changes with a retelling; back translation REV-034 to 039; REV-046.
@@ -33,7 +33,8 @@ import { clientAs, send } from './fixture';
 import { cardVerseEvents, checkHelpSpecs, commands, derivePassage } from '@langquest-next/core';
 import { randomUUID } from 'node:crypto';
 import { caughtUp, keepOnDevice } from './sync-helpers';
-import { en, say as words } from './account-helpers';
+import { catalog, en, say as words } from './account-helpers';
+import { cutOff } from './17-a11y-helpers';
 import { closeSheet, openTeamRow, sheet } from './05-passage-helpers';
 
 // One world for the run, kept when a failed test restarts the worker (reviewing-helpers.ts useRunWorld).
@@ -112,6 +113,26 @@ test('REV-002 My Work\'s check row opens the same screen', async ({ page }) => {
   await byId(page, 'header-close').click();
   await expect(text(page, 'Next for you')).toBeVisible();
   await expect(tab(page, 'work')).toBeVisible();
+});
+
+// Before REV-003, which finishes the check it opens. It sends nothing.
+test('REV-075 The retelling row shows its whole title in Tagalog', async ({ page }) => {
+  const tl = catalog('tl');
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'tl'));
+  await open(page, world(), 'REV', { path: '/work' });
+  // My Work's row for the check REV was asked for, by its verses: the words around them are Tagalog.
+  const verses = label('P-SUBMITTED').replace(/^.* /, '');
+  await visible(page.getByRole('button').filter({ hasText: verses })).last().click();
+  await expect(primary(page)).toHaveText(words(tl, 'review.capture.next.decide'));
+  await primary(page).click();
+  await button(page, words(tl, 'review.screen.needsChanges')).click();
+  const title = words(tl, 'review.screen.recordListenerRetelling');
+  await expect(text(page, title)).toBeVisible();
+  // The phone's width, and a small phone's (decision 139).
+  for (const width of [430, 360]) {
+    await page.setViewportSize({ width, height: 932 });
+    expect((await cutOff(page)).map((c) => c.text), `words cut off at ${width}`).toEqual([]);
+  }
 });
 
 test('REV-003 Looks good @p0', async ({ page, browser }) => {
