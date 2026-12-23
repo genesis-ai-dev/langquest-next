@@ -8,6 +8,7 @@
 // Tests that change a name or sign out use their own session or put the
 // name back, so the tests after them see the fixture as it was built.
 import type { Browser, Page } from '@playwright/test';
+import { asPhone } from '../asPhone';
 import { UI_LANGUAGES } from '@langquest-next/core';
 import {
   addNoteUI, catalog, deleteNew, languageLoaded, openHistory, openPassageByBook, quietDevice, quietDevServer, toTabs, expectAccountSent, freshSession, newAccount, noteAs, openOnce, saveName, say, stateFor, type NewAccount
@@ -33,7 +34,7 @@ const LANGUAGE_ROW = /^Language(?!s)/;
 const closeSheet = (page: Page) => button(page, 'Close');
 
 /** Me, top to bottom, on the web (no notifications) for an account with its own email (decision 71, amended 2026-12-01). */
-const ME_ROWS = ['How LangQuest works', 'Listen to a short tour', 'Sync and offline', 'Language', 'English', 'Languages I know', 'English',
+const ME_ROWS = ['How LangQuest works', 'Listen to a short tour', 'Sync', 'Language', 'English', 'Languages I know', 'English',
   'Switch Organization', 'Send diagnostics', 'A phone of mine was lost or taken', 'Sign out'];
 /** The running build, last on Me: a browser has the update line alone. */
 const BUILD = /^(update [0-9a-f]{7}|update unknown|no update)/;
@@ -104,11 +105,12 @@ for (const who of ['TRANS', 'VIEW', 'ADMIN'] as const) {
     await expect(byId(page, 'header-back')).toHaveCount(0);
     const all = await screenText(page);
     expectInOrder(all, [world().accounts[who].name, ...ME_ROWS]);
-    expect(all).toMatch(/Sync and offline (Checking this device…|No passages kept on this device yet|\d+ passages? on this device|\d+ of \d+ passages? ready on this device)/);
+    // A browser offers nothing to keep, so its Sync row says that all is uploaded, not how ready it is for offline (ACCT-011).
+    expect(all).toMatch(/Sync (Checking this device…|All uploaded)/);
     // Deleting the account is on Edit Account, not on Me.
     expect(all).not.toContain('Delete account');
     await expect(button(page, 'Sign out')).toBeVisible();
-    // The running build is last, under Sign out (moved from Sync and offline's details).
+    // The running build is last, under Sign out (moved from the Sync screen's details).
     await expect(byId(page, 'running-build')).toHaveText(BUILD);
     expect(all.slice(all.lastIndexOf('Sign out'))).toMatch(/^Sign out (update [0-9a-f]{7}|update unknown|no update)/);
     // "Me" is lit: its label is the brand colour, the other tabs' are not.
@@ -135,7 +137,7 @@ test('ACCT-003 Each row on Me opens its screen, and Back returns', async ({ page
   };
   await opens(world().accounts.TRANS.name, 'Edit Account');
   // Titled by the row that opened it (UI audit, finding 120).
-  await opens('Sync and offline', 'Sync and offline');
+  await opens('Sync', 'Sync');
   await row(page, 'How LangQuest works').click();
   await expect(heading(page, 'What is LangQuest?')).toBeVisible();
   await expect(text(page, /^1 of \d+$/)).toBeVisible();
@@ -159,7 +161,7 @@ test('ACCT-004 Waiting work shows on Me\'s "Sync and offline" row', async ({ pag
   await offline(page, true);
   await addNoteUI(page, world(), 'P-SUBMITTED', 'ACCT-004 waiting note', { offline: true });
   await openMe(page);
-  const sync = row(page, 'Sync and offline');
+  const sync = row(page, 'Sync');
   // The line says it, and no badge beside it says it again.
   await expect(sync).toContainText(/1 passage waiting to upload$/);
   await offline(page, false);
@@ -214,7 +216,7 @@ test('ACCT-010 Switch Organization is on Me for everyone, and says which organiz
   await openMe(a.page);
   await expect(row(a.page, 'Switch Organization')).toContainText(`${world().orgName} (active)`);
   await expect(row(a.page, 'Switch Organization')).toHaveCount(1);
-  expectInOrder(await screenText(a.page), [world().accounts.ADMIN.name, 'Sync and offline', 'Language', 'Switch Organization', 'Send diagnostics']);
+  expectInOrder(await screenText(a.page), [world().accounts.ADMIN.name, 'Sync', 'Language', 'Switch Organization', 'Send diagnostics']);
   await a.context.close();
   // TRANS is in one: it offers to start a new one.
   const t = await quietDevice(browser, world(), 'TRANS');
@@ -224,6 +226,8 @@ test('ACCT-010 Switch Organization is on Me for everyone, and says which organiz
 });
 
 test('ACCT-011 The Sync and offline row on Me says what needs noticing, else how ready the device is', async ({ page }) => {
+  // How ready it is for offline is a phone's to say.
+  await asPhone(page);
   await openAs(page, world(), 'TRANS');
   // The language must be on the device before it goes offline: the Map offers nothing to open without it.
   await languageLoaded(page);
@@ -726,8 +730,8 @@ test('ACCT-051 In a list, one row takes the help numbers', async ({ page }) => {
   // The first row holds a number, the rest stay dim.
   const numbered = async () => {
     const marks = await page.getByTestId('help-number').locator('visible=true').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 })));
-    // Rows clear of the tab bar: a long list runs on under it, where the tabs' own numbers are.
-    const boxes = await chapters.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.bottom < window.innerHeight - 150).map((r) => ({ x: r.x, y: r.y, r: r.right, b: r.bottom })));
+    // Rows clear of the tab bar and the scroll-down button over it: a long list runs on under both, where their own numbers are.
+    const boxes = await chapters.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.bottom < window.innerHeight - 200).map((r) => ({ x: r.x, y: r.y, r: r.right, b: r.bottom })));
     return boxes.filter((c) => marks.some((m) => m.x >= c.x - 14 && m.x <= c.r && m.y >= c.y - 14 && m.y <= c.b)).length;
   };
   await expect.poll(numbered).toBe(1);
@@ -843,7 +847,7 @@ test('ACCT-040 On the web, sign-out waits for work to send @p0', async ({ browse
   // A way forward: what is waiting, with Sync now (UI audit, finding 115). Offline, nothing says it is uploading.
   await expect(text(page, 'Uploading…')).toHaveCount(0);
   await button(page, 'See what is waiting').click();
-  await expect(heading(page, 'Sync and offline')).toBeVisible();
+  await expect(heading(page, 'Sync')).toBeVisible();
   // It opens with what waits to upload showing: the Uploads fold is open (the web export does not expose its expanded state).
   await expect(text(page, 'Waiting to upload')).toBeVisible();
   await back(page).click();

@@ -5,11 +5,10 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
 import type { InstallItem } from '../nearby/carriedApkModel';
-import { LinkBtn } from '../ui/kit';
+import { Card, LinkBtn } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { t } from '../i18n';
-import { STUDY_FILES_OFFLINE } from '../study/studyFiles';
-import { onColor, space, TINT } from '../ui/theme';
+import { C, onColor, space, TINT } from '../ui/theme';
 import { Block } from './offline';
 import { installBlock } from './syncScreenModel';
 import { isOffline } from './uploadsModel';
@@ -49,17 +48,30 @@ export function ReadyForOffline(props: { ctx: Ctx; notSent: number; install: Ins
       {always ? (
         <>
           <Block icon="check" tint={onColor.green} bg={TINT.green} title={t('offline.card.alwaysTitle')}
-            body={STUDY_FILES_OFFLINE ? t('offline.card.alwaysBodyStudy', { language }) : t('offline.card.alwaysBody', { language })} />
+            body={t('offline.card.alwaysBodyStudy', { language })} />
           <Block icon="cloud" tint={TINT.amberText} bg={TINT.amber} title={t('offline.card.needsTitle')}
             body={[
-              STUDY_FILES_OFFLINE ? t('offline.card.needsNotDownloadedStudy') : t('offline.card.needsNotDownloaded'),
-              STUDY_FILES_OFFLINE ? t('offline.card.needsFilms') : t('offline.card.needsStudyWeb'),
+              t('offline.card.needsNotDownloadedStudy'),
+              t('offline.card.needsFilms'),
               t('offline.card.needsReports'),
               t('offline.card.needsOtherLanguages')
             ].map((l) => t('offline.card.bullet', { line: l })).join('\n')} />
         </>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * In Ready for offline's place in a browser, which cannot open the web app without a connection (decisions.md 58): what to
+ * do when it drops, and that a phone is for working offline. Amber once it has dropped.
+ */
+export function NoConnectionCard(props: { offline: boolean }) {
+  return (
+    <Card>
+      <Block icon="notOnPhone" tint={props.offline ? TINT.amberText : C.primary} bg={props.offline ? TINT.amber : C.light}
+        title={t('offline.web.title')} body={t('offline.web.body')} />
+    </Card>
   );
 }
 

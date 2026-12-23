@@ -3585,7 +3585,9 @@
       "syncNowHelp": "Yana ɗora abin da ke jira, ya sauke abin da yake sabo, nan take.",
       "eventHelp": "Yana buɗe nassin da wannan canji ya shafa.",
       "title": "Aikawa da saukewa",
+      "titleWeb": "Aikawa da saukewa",
       "rowHelp": "Yana buɗe abin da wannan na'ura take ɗorawa da saukewa, da abin da take riƙewa don aiki ba tare da intanet ba.",
+      "rowHelpWeb": "Yana buɗe abin da wannan na'ura take ɗorawa da saukewa.",
       "fold": {
         "join": "{{a}} · {{b}}",
         "refused": "Sabar ta ƙi karɓa",
@@ -4677,7 +4679,9 @@
   "offline": {
     "onDevice": "A wannan na'ura",
     "downloading": "Ana saukewa don lokacin da babu intanet",
+    "downloadingWeb": "Ana saukewa",
     "connectToFinish": "Ku haɗa intanet don kammalawa kafin ku yi tafiya.",
+    "connectToFinishWeb": "Ku haɗa intanet don kammalawa.",
     "teammateToFinish": "Wayar abokin aiki za ta iya kawo sauran.",
     "stayConnected": "Ku zauna a haɗe har sai wannan ya kammala.",
     "reason": {
@@ -4703,13 +4707,10 @@
       "thisLanguage": "wannan harshe",
       "readyTitle": "A shirye ko babu intanet",
       "alwaysTitle": "Kullum a wannan na'ura",
-      "alwaysBody": "Rubutu, matsayi da tarihin kowane nassi a {{language}}. Sautin nassosin da aka roƙe ku ku yi aiki a kansu, ko kuka yi aiki a kansu, ko kuka zaɓi ajiyewa.",
       "alwaysBodyStudy": "Rubutu, matsayi da tarihin kowane nassi a {{language}}. Sauti, hotunan nazari, taswirori da sautin nazari na nassosin da aka roƙe ku ku yi aiki a kansu, ko kuka yi aiki a kansu, ko kuka zaɓi ajiyewa.",
       "needsTitle": "Yana buƙatar intanet",
-      "needsNotDownloaded": "Sautin nassosin da ba a sauke ba.",
       "needsNotDownloadedStudy": "Sauti da kayan nazari na nassosin da ba a sauke ba.",
       "needsFilms": "Fina-finan nazari.",
-      "needsStudyWeb": "Hotunan nazari, taswirori da sautin nazari, a manhajar yanar gizo.",
       "needsReports": "Rahotanni.",
       "needsOtherLanguages": "Sauran harsuna. Ku buɗe ɗaya yayin da kuke da intanet don sabunta shi.",
       "bullet": "• {{line}}",
@@ -4717,6 +4718,10 @@
       "notSent_other": "Naɗe-naɗe {{count, number}} a cikin nassosin da kuka ajiye ba a ɗora su ba tukuna daga na'urar da ta yi su, don haka babu na'urar da za ta iya sauke su.",
       "worksOffline": "Abin da ke aiki ko babu intanet",
       "worksOfflineHelp": "Yana nuna abin da ke kullum a wannan na'ura, da abin da ke buƙatar intanet."
+    },
+    "web": {
+      "title": "Idan intanet ya katse",
+      "body": "Ku bar wannan shafi a buɗe ku ci gaba da aiki. Kada ku sake loda shi: LangQuest ba ta iya buɗewa a burauza ba tare da intanet ba. Don yin aiki ba tare da intanet ba, ku yi amfani da LangQuest a waya."
     },
     "keepHelp": "Yana ajiye sautinsa a wannan na'ura, don ya yi aiki ba tare da intanet ba.",
     "stopKeepingHelp": "Yana bar wannan na'ura ta sake cire sautinsa idan tana buƙatar wuri.",

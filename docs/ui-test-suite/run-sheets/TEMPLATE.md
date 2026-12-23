@@ -125,7 +125,7 @@ Result: pass, fail or n.a. Put the reason for any fail or n.a. in Notes.
 | --- | --- | --- | --- | --- |
 | SYNC-006 | An app too old to sync says so | iOS, Android, Web | | |
 | SYNC-013 | Two devices publish the same passage offline and agree | iOS, Android, Web | | |
-| SYNC-017 | The Sync screen lists what is always here and what needs a connection | iOS, Android, Web | | |
+| SYNC-017 | The Sync screen lists what is always here and what needs a connection | iOS, Android | | |
 | SYNC-022 | An upload cut off by the network carries on | iOS, Android, Web | | |
 | SYNC-023 | Killing the app during an upload | iOS, Android | | |
 | SYNC-024 | A large backlog goes in pages | iOS, Android, Web | | |

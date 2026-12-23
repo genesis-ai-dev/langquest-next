@@ -17,6 +17,7 @@ import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
 import { Card, GhostBtn, Header, HelpInfo, Ico, MovingBar, PrimaryBtn, ProgressBar, Screen, Sheet, SmallBtn, type IconName } from '../ui/kit';
 import { HelpBadge } from '../helpMode/helpBadge';
+import { OFFERS_OFFLINE } from './offersOffline';
 import { isOffline } from './uploadsModel';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { txt } from '../ui/textStyles';
@@ -658,7 +659,7 @@ export function FillBanner(props: { ctx: Ctx }) {
   const offline = isOffline(props.ctx.language.online);
   const count = t('offline.fill.count', { filled: shown.filled, total: shown.total });
   const title = t(shown.done ? 'offline.onDevice' : 'offline.fill.title');
-  const body = shown.done ? count : sentences(count, offline ? t('offline.connectToFinish') : t('offline.stayConnected'));
+  const body = shown.done ? count : sentences(count, !offline ? t('offline.stayConnected') : OFFERS_OFFLINE ? t('offline.connectToFinish') : t('offline.connectToFinishWeb'));
   return (
     <View onLayout={(e) => { if (!shown.done) setHeight(e.nativeEvent.layout.height); }} style={{ minHeight: shown.done ? height : 0 }}>
       <Card style={{ flexGrow: 1 }} accessibilityLabel={t('shell.a11y.labelDetail', { label: title, detail: body })}>

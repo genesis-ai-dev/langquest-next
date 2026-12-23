@@ -3585,7 +3585,9 @@
       "syncNowHelp": "Hupakia kinachosubiri na kupakua kilicho kipya, mara moja.",
       "eventHelp": "Hufungua kifungu ambacho badiliko hili linahusu.",
       "title": "Usawazishaji na matumizi nje ya mtandao",
+      "titleWeb": "Usawazishaji",
       "rowHelp": "Hufungua kile kifaa hiki kinapakia na kupakua, na kile kinahifadhi kwa ajili ya kufanya kazi bila mtandao.",
+      "rowHelpWeb": "Hufungua kile kifaa hiki kinapakia na kupakua.",
       "fold": {
         "join": "{{a}} · {{b}}",
         "refused": "Yamekataliwa na seva",
@@ -4677,7 +4679,9 @@
   "offline": {
     "onDevice": "Kwenye kifaa hiki",
     "downloading": "Inapakua kwa matumizi nje ya mtandao",
+    "downloadingWeb": "Inapakua",
     "connectToFinish": "Unganisha ili kumaliza kabla ya kusafiri.",
+    "connectToFinishWeb": "Unganisha ili kumaliza.",
     "teammateToFinish": "Simu ya mwenzako inaweza kuleta zilizobaki.",
     "stayConnected": "Baki umeunganishwa hadi hii ikamilike.",
     "reason": {
@@ -4703,13 +4707,10 @@
       "thisLanguage": "lugha hii",
       "readyTitle": "Tayari kutumika nje ya mtandao",
       "alwaysTitle": "Kila mara kwenye kifaa hiki",
-      "alwaysBody": "Maandishi, hali na historia ya kila kifungu katika {{language}}. Sauti ya vifungu ulivyoombwa kufanyia kazi, ulivyofanyia kazi, au ulivyochagua kuhifadhi.",
       "alwaysBodyStudy": "Maandishi, hali na historia ya kila kifungu katika {{language}}. Sauti, picha za kujifunza, ramani na sauti za kujifunza za vifungu ulivyoombwa kufanyia kazi, ulivyofanyia kazi, au ulivyochagua kuhifadhi.",
       "needsTitle": "Inahitaji mtandao",
-      "needsNotDownloaded": "Sauti ya vifungu visivyopakuliwa.",
       "needsNotDownloadedStudy": "Sauti na vifaa vya kujifunzia vya vifungu visivyopakuliwa.",
       "needsFilms": "Filamu za kujifunza.",
-      "needsStudyWeb": "Picha za kujifunza, ramani na sauti za kujifunza, katika programu ya wavuti.",
       "needsReports": "Ripoti.",
       "needsOtherLanguages": "Lugha nyingine. Fungua moja ukiwa umeunganishwa ili kuisasisha.",
       "bullet": "• {{line}}",
@@ -4717,6 +4718,10 @@
       "notSent_other": "Rekodi {{count, number}} katika vifungu ulivyohifadhi bado hazijapakiwa kutoka kwenye kifaa kilichozitengeneza, kwa hiyo hakuna kifaa kinachoweza kuzipakua.",
       "worksOffline": "Kinachofanya kazi nje ya mtandao",
       "worksOfflineHelp": "Huonyesha kilicho kwenye kifaa hiki kila mara, na kinachohitaji mtandao."
+    },
+    "web": {
+      "title": "Mtandao ukikatika",
+      "body": "Acha ukurasa huu wazi na uendelee kufanya kazi. Usiupakie upya: LangQuest haiwezi kufunguka kwenye kivinjari bila mtandao. Ili kufanya kazi nje ya mtandao, tumia LangQuest kwenye simu."
     },
     "keepHelp": "Huhifadhi sauti yake kwenye kifaa hiki, ili kifanye kazi bila mtandao.",
     "stopKeepingHelp": "Huruhusu kifaa hiki kuondoa sauti yake tena kinapohitaji nafasi.",

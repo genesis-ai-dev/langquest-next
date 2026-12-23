@@ -3478,7 +3478,9 @@
       "syncNowHelp": "Mengunggah yang menunggu dan mengunduh yang baru, saat ini juga.",
       "eventHelp": "Membuka perikop yang terkait dengan perubahan ini.",
       "title": "Sinkronisasi dan offline",
+      "titleWeb": "Sinkronisasi",
       "rowHelp": "Membuka apa yang diunggah dan diunduh perangkat ini, serta apa yang disimpannya untuk bekerja tanpa koneksi.",
+      "rowHelpWeb": "Membuka apa yang diunggah dan diunduh perangkat ini.",
       "fold": {
         "join": "{{a}} · {{b}}",
         "refused": "Ditolak oleh server",
@@ -4534,7 +4536,9 @@
   "offline": {
     "onDevice": "Di perangkat ini",
     "downloading": "Mengunduh untuk offline",
+    "downloadingWeb": "Mengunduh",
     "connectToFinish": "Sambungkan untuk menyelesaikannya sebelum Anda bepergian.",
+    "connectToFinishWeb": "Sambungkan untuk menyelesaikannya.",
     "teammateToFinish": "Ponsel rekan tim bisa membawa sisanya.",
     "stayConnected": "Tetap terhubung sampai ini selesai.",
     "reason": {
@@ -4558,19 +4562,20 @@
       "thisLanguage": "bahasa ini",
       "readyTitle": "Siap untuk offline",
       "alwaysTitle": "Selalu ada di perangkat ini",
-      "alwaysBody": "Teks, status, dan riwayat setiap perikop dalam {{language}}. Audio perikop yang Anda diminta kerjakan, sudah Anda kerjakan, atau Anda pilih untuk disimpan.",
       "alwaysBodyStudy": "Teks, status, dan riwayat setiap perikop dalam {{language}}. Audio, gambar studi, peta, dan audio studi perikop yang Anda diminta kerjakan, sudah Anda kerjakan, atau Anda pilih untuk disimpan.",
       "needsTitle": "Memerlukan koneksi",
-      "needsNotDownloaded": "Audio perikop yang belum diunduh.",
       "needsNotDownloadedStudy": "Audio dan bahan studi perikop yang belum diunduh.",
       "needsFilms": "Film studi.",
-      "needsStudyWeb": "Gambar studi, peta, dan audio studi, di aplikasi web.",
       "needsReports": "Laporan.",
       "needsOtherLanguages": "Bahasa lain. Buka salah satunya saat terhubung agar diperbarui.",
       "bullet": "• {{line}}",
       "notSent_other": "{{count, number}} rekaman di perikop yang Anda simpan belum diunggah dari perangkat yang membuatnya, jadi belum ada perangkat yang bisa mengunduhnya.",
       "worksOffline": "Yang bisa dipakai tanpa koneksi",
       "worksOfflineHelp": "Menampilkan apa yang selalu ada di perangkat ini, dan apa yang memerlukan koneksi."
+    },
+    "web": {
+      "title": "Jika koneksi terputus",
+      "body": "Biarkan halaman ini terbuka dan lanjutkan bekerja. Jangan muat ulang: LangQuest tidak bisa dibuka di browser tanpa koneksi. Untuk bekerja offline, gunakan LangQuest di ponsel."
     },
     "keepHelp": "Menyimpan audionya di perangkat ini, agar bisa dipakai tanpa koneksi.",
     "stopKeepingHelp": "Membiarkan perangkat ini menghapus audionya lagi saat perlu ruang.",

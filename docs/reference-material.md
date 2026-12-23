@@ -383,8 +383,8 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
 - **Sync and offline** shows the remembered choice and changes it
   (`apps/mobile/src/sync/ContentMineRow.tsx`). A book already downloaded
   keeps its own list.
-- **A browser** keeps no guide files and plays no kept videos, so its list
-  has neither row.
+- **A browser** has no Download button, so no list
+  (`docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md`).
 
 ### From a teammate's phone
 

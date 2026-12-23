@@ -15,6 +15,7 @@ import { useKeptCount } from './useKeptOffline';
 import { fits, groupLook, groupOffline, groupProgress, keepAsk, keepAskAtOnce, letGoWords, noRoomWords, workKept, type GroupCost, type GroupLook, type KeepAsk } from './offlineModel';
 import { useReferenceRevision } from './useOfflineSummary';
 import { useSyncAnswer } from './useSyncStatus';
+import { OFFERS_OFFLINE } from './offersOffline';
 import { isOffline } from './uploadsModel';
 import { useNearbyCanRun } from '../nearby/useNearbyCanRun';
 import { useTeammateMoving } from '../nearby/useTeammateMoving';
@@ -211,6 +212,8 @@ export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boo
   };
 }
 
+const NONE: readonly string[] = [];
+
 /**
  * A book's passages as one download, for a screen that says where they stand
  * in its header (`GroupStatusLine`) and offers the download over them
@@ -218,5 +221,6 @@ export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boo
  * and again in the sheet that asks before it starts.
  */
 export function useBookOffline(ctx: Ctx, unitIds: readonly string[], wait?: WaitReason | null): GroupOffer {
-  return useGroupOffline(ctx, unitIds, true, wait);
+  // A browser offers no download, so nothing is worked out for one.
+  return useGroupOffline(ctx, OFFERS_OFFLINE ? unitIds : NONE, true, wait);
 }

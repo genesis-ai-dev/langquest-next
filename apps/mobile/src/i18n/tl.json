@@ -3585,7 +3585,9 @@
       "syncNowHelp": "Ina-upload ang naghihintay at dina-download ang bago, ngayon din.",
       "eventHelp": "Binubuksan ang siping tinutukoy ng pagbabagong ito.",
       "title": "Pag-sync at offline",
+      "titleWeb": "Pag-sync",
       "rowHelp": "Binubuksan kung ano ang ina-upload at dina-download ng device na ito, at kung ano ang naka-save rito para makapagtrabaho ka nang walang koneksiyon.",
+      "rowHelpWeb": "Binubuksan kung ano ang ina-upload at dina-download ng device na ito.",
       "fold": {
         "join": "{{a}} · {{b}}",
         "refused": "Tinanggihan ng server",
@@ -4677,7 +4679,9 @@
   "offline": {
     "onDevice": "Nasa device na ito",
     "downloading": "Dina-download para sa offline",
+    "downloadingWeb": "Dina-download",
     "connectToFinish": "Kumonekta para matapos bago ka bumiyahe.",
+    "connectToFinishWeb": "Kumonekta para matapos.",
     "teammateToFinish": "Maidadala ng telepono ng isang kasamahan ang iba pa.",
     "stayConnected": "Manatiling nakakonekta hanggang matapos ito.",
     "reason": {
@@ -4703,13 +4707,10 @@
       "thisLanguage": "ang wikang ito",
       "readyTitle": "Handa para sa offline",
       "alwaysTitle": "Laging nasa device na ito",
-      "alwaysBody": "Ang teksto, kalagayan at kasaysayan ng bawat sipi sa {{language}}. Ang audio ng mga siping hiniling sa iyong gawin, ginawa mo na, o pinili mong i-save.",
       "alwaysBodyStudy": "Ang teksto, kalagayan at kasaysayan ng bawat sipi sa {{language}}. Ang audio, mga larawan sa pag-aaral, mapa at audio sa pag-aaral ng mga siping hiniling sa iyong gawin, ginawa mo na, o pinili mong i-save.",
       "needsTitle": "Kailangan ng koneksiyon",
-      "needsNotDownloaded": "Audio ng mga siping hindi na-download.",
       "needsNotDownloadedStudy": "Audio at materyales sa pag-aaral ng mga siping hindi na-download.",
       "needsFilms": "Mga pelikula sa pag-aaral.",
-      "needsStudyWeb": "Mga larawan sa pag-aaral, mapa at audio sa pag-aaral, sa web app.",
       "needsReports": "Mga ulat.",
       "needsOtherLanguages": "Iba pang wika. Buksan ang isa habang nakakonekta para ma-update ito.",
       "bullet": "• {{line}}",
@@ -4717,6 +4718,10 @@
       "notSent_other": "{{count, number}} rekording sa iyong mga naka-save na sipi ang hindi pa naa-upload mula sa device na gumawa ng mga ito, kaya walang device na makapag-download ng mga ito.",
       "worksOffline": "Ang gumagana nang offline",
       "worksOfflineHelp": "Ipinapakita kung ano ang laging nasa device na ito, at kung ano ang kailangan ng koneksiyon."
+    },
+    "web": {
+      "title": "Kung maputol ang koneksiyon",
+      "body": "Panatilihing bukas ang page na ito at magpatuloy sa trabaho. Huwag itong i-reload: hindi mabubuksan ang LangQuest sa browser nang walang koneksiyon. Para magtrabaho nang offline, gamitin ang LangQuest sa telepono."
     },
     "keepHelp": "Sine-save ang audio nito sa device na ito, para gumana ito nang walang koneksiyon.",
     "stopKeepingHelp": "Pinapayagan ulit ang device na ito na alisin ang audio nito kapag kailangan nito ng espasyo.",
