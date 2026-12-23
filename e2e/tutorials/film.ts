@@ -20,6 +20,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { asPhone } from '../asPhone';
 import { buildWorld, browserStateFor } from '../ui/fixture';
 import { giveAddresses } from './addresses';
 import { TUTORIALS } from './all';
@@ -653,6 +654,8 @@ const context = await browser.newContext({ viewport, deviceScaleFactor: 2, permi
 const page = await context.newPage();
 // tsx keeps functions' names with a __name helper, which the page lacks.
 await page.addInitScript({ content: 'globalThis.__name ??= (f) => f;' });
+// A film for the phone shows what a phone offers, the download buttons among it; one for the web, in a window of its own size, what a browser does.
+if (!tutorial.viewport) await asPhone(page);
 for (const [n, s] of speech.entries()) {
   const body = readFileSync(s.file);
   await page.route(`**/__tutorial/speech-${n}.wav`, (r) => r.fulfill({ body, contentType: 'audio/wav' }));

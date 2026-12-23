@@ -272,6 +272,9 @@ Expected:
   ("Download for offline"), an arrow wave while it downloads ("Downloading
   for offline · {here} of {total} files"), green when it is here ("On this
   device").
+- Web: no line on where the passages stand on this device, no download button
+  over the list or on a row, which ends with its chevron (WEB-029). The web
+  test opens the page as a phone (`e2e/asPhone.ts`).
 - A book whose passages are its chapters one each still shows chapter tiles,
   four across on a phone, each with its download button, and the short key
   ("✓ Done • Started") above them. With a filter on, a chapter outside it
@@ -419,8 +422,7 @@ Expected:
 - After "Download for offline": the toast "Kept on this device. It downloads
   while you are connected.", the line turns green "On this device" once the
   audio is in, and the row's button is green.
-- Web: the web app keeps nothing offline (decision 58), though it shows the
-  buttons.
+- Web: no buttons (WEB-029).
 
 ### MAP-032 Bravo, a language that is not ready
 Roles: COORD, ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -502,7 +504,7 @@ Expected:
   no "Say it instead" footer (PASS-009).
 
 ### MAP-036 A whole book downloads for offline with one button
-Roles: VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+Roles: VIEW · Priority: P1 · Platforms: iOS, Android · Run: Auto
 
 A book has its own download button, and so has a section of a language with
 its own outline (`docs/decisions/2026-11-20-a-book-has-its-own-download-button.md`,
@@ -513,6 +515,8 @@ since 2026-12-09 its round mark takes a book's flow, so a tap opens the same
 size sheet as a book's "Download", then the sheet that follows the download,
 and offline it offers a teammate's phone in range or "Get when possible" as a
 book does.
+The web app has none of these buttons (WEB-029); the web test opens the page as
+a phone (`e2e/asPhone.ts`).
 Step 6 needs a phone short of storage and is also checked by hand;
 `apps/mobile/test/offlineTruth.test.ts` holds its words.
 
@@ -648,7 +652,7 @@ Expected:
 ---
 
 ### MAP-037 A book's download list: a type turned off stays behind, and a kept book changes its list
-Roles: VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+Roles: VIEW · Priority: P1 · Platforms: iOS, Android · Run: Auto
 
 A book's download sheet lists the reference material its passages take
 along: a row for each type the admins offer (SETUP-089), with its size and a

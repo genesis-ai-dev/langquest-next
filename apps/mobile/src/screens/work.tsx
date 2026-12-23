@@ -45,6 +45,7 @@ import { useKeyMarks } from '../keyTerms/useKeyMarks';
 import { checkName } from '../flows/kindsModel';
 import { Faces } from '../checks/parts';
 import { HelpRow } from '../helpMode/helpBadge';
+import { OFFERS_OFFLINE } from '../sync/offersOffline';
 import { DownloadButton } from '../sync/offline';
 import { useReadySummary, type ReadySummary } from '../admin/useReadySummary';
 import { switchedFrom } from '../work/switchedFrom';
@@ -141,7 +142,7 @@ function WorkRows(props: { ctx: Ctx; items: WorkItem[]; keyMarks: ReadonlyMap<st
           <Row icon={it.icon} label={it.title} sub={it.sub} last={i === props.items.length - 1} onPress={it.onPress} {...(help ? { help } : {})}
             {...(marked ? { afterLabel: <KeyMark size={22} inline /> } : {})}
             // The row ends with the download button, as it did inside the row, and no chevron (`right` false), as on the Map.
-            {...(it.unitId ? { right: false, action: <DownloadButton ctx={props.ctx} unitId={it.unitId} testID={`work-download-${it.unitId}`} /> } : {})}
+            {...(it.unitId && OFFERS_OFFLINE ? { right: false, action: <DownloadButton ctx={props.ctx} unitId={it.unitId} testID={`work-download-${it.unitId}`} /> } : {})}
             iconBg={it.tone === 'amber' ? TINT.amber : C.light} iconColor={it.tone === 'amber' ? TINT.amberText : C.primary} />
         </HelpRow>
         );
