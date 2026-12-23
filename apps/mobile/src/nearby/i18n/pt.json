@@ -19,7 +19,7 @@
       "noWifiDirect": "Este celular não tem Wi-Fi Direct, e o Compartilhar por perto precisa dele.",
       "noKey": "Este celular ainda não está pronto para compartilhar. Conecte-se à internet uma vez e depois volte.",
       "noCertificate": "Para compartilhar por perto, este celular precisa se conectar à internet uma vez enquanto a sua organização estiver com o Compartilhar por perto ligado.",
-      "limited": "Esta conta configurou celulares novos demais hoje. O Compartilhar por perto vai funcionar neste celular a partir de amanhã.",
+      "limited": "Esta conta configurou celulares demais hoje. O Compartilhar por perto vai funcionar neste celular a partir de amanhã.",
       "readOnly": "Contas que só visualizam organizações não compartilham por perto."
     },
     "radios": {
@@ -335,7 +335,7 @@
         "dropped": "A conexão caiu antes de a pessoa entrar. Crie um código novo.",
         "droppedAfter": "A pessoa entrou, mas a conexão caiu. Qualquer colega com o Compartilhar por perto ligado pode terminar a cópia inicial dela.",
         "droppedDocs": "A pessoa entrou e já pode começar a trabalhar, mas a conexão caiu antes de chegar tudo. Qualquer colega com o Compartilhar por perto ligado pode passar o resto para ela.",
-        "copyShort": "A pessoa entrou, mas este telefone ainda não tinha uma cópia inicial para dar a ela. Qualquer colega com o Compartilhar por perto ligado pode terminá-la.",
+        "copyShort": "A pessoa entrou, mas este celular ainda não tinha uma cópia inicial para dar a ela. Qualquer colega com o Compartilhar por perto ligado pode terminar essa cópia.",
         "stopped": "O código não vale mais porque você saiu desta tela. Crie um novo.",
         "noCertificate": "Este celular precisa se conectar à internet uma vez antes de poder deixar alguém entrar.",
         "failed": "Algo deu errado neste celular. Crie um código novo."
@@ -386,7 +386,7 @@
         "session": "Alguém entrou na conta neste celular. Uma pessoa nova só pode participar sem internet em um celular sem ninguém nele.",
         "others": "Alguém já usou o LangQuest neste celular. Uma pessoa nova só pode participar sem internet em um celular sem ninguém nele.",
         "unsent": "Este celular tem trabalho que não chegou ao servidor. Uma pessoa nova só pode participar sem internet em um celular sem ninguém nele.",
-        "local": "Alguém já participou neste celular sem internet. Só uma pessoa pode."
+        "local": "Alguém já entrou na equipe neste celular sem internet. Só uma pessoa pode."
       },
       "noCode": "Primeiro leia o código no celular do seu colega.",
       "name": "O seu nome",
@@ -409,14 +409,14 @@
       "startNow": "Começar agora",
       "startNowHelp": "Para aqui e abre o LangQuest. Os backups que faltam esperam outra vez em que o celular de um colega estiver por perto.",
       "unfinished": "Você entrou, mas a cópia inicial não está completa",
-      "unfinishedLine": "Qualquer colega com o Compartilhar por perto ligado na mesma versão do app pode terminá-la. Ou ela termina sozinha quando este telefone chegar à internet.",
+      "unfinishedLine": "Qualquer colega que tenha a mesma versão do app e o Compartilhar por perto ligado pode terminá-la. Ou ela termina sozinha quando este celular tiver internet.",
       "look": "Procurar colegas",
       "lookHelp": "Encontra o celular de um colega por perto para terminar a cópia inicial.",
       "looking": "Procurando um colega com o Compartilhar por perto ligado…",
       "stopLooking": "Parar de procurar",
       "stopLookingHelp": "Para de procurar. Você pode procurar de novo depois.",
       "otherVersion": "O app de um colega é de outra versão",
-      "otherVersionLine": "O telefone dele não consegue terminar sua cópia inicial. Um colega com a mesma versão consegue, ou a internet.",
+      "otherVersionLine": "O celular dele não consegue terminar sua cópia inicial. Um colega com a mesma versão consegue, ou a internet.",
       "whole": "Você entrou",
       "installFile": "Este celular não precisa mais do arquivo de instalação. Você pode apagá-lo, a não ser que vá passá-lo adiante.",
       "guideFiles": "As imagens e os áudios dos guias chegam depois, do celular de um colega por perto.",
