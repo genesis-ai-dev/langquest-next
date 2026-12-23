@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { Banner, Field, PrimaryBtn, Sheet } from '../ui/kit';
+import { useFreshStart } from '../ui/useFreshStart';
 import { failureMessage } from '../diagnostics/report';
 
 /**
@@ -18,7 +19,8 @@ export function RenameSheet(props: {
   const [name, setName] = useState(current);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => { if (visible) { setName(current); setError(''); } }, [visible, current]);
+  // A name that arrives from a teammate while this is open leaves what is typed alone.
+  useFreshStart(visible, () => { setName(current); setError(''); });
   const next = name.trim();
   const warning = next && next !== current ? props.warn?.(next) ?? null : null;
   async function save() {

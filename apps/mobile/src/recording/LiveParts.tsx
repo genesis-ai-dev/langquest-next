@@ -40,7 +40,7 @@ import {
 } from './livePartsModel';
 import { useBoxPlayer, useLiveGestures } from './useLiveParts';
 import type { RecordingSession } from './recordingSession';
-import { usePinchHint } from './usePinchHint';
+import { useOnceHint } from './useOnceHint';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import { mmss, partLabel } from './model';
 import { alwaysLtr } from '../ui/alwaysLtr';
@@ -105,7 +105,7 @@ export function LiveParts(props: {
   const bw = size.w / frames;
   const adds = editing && !s.silence && size.w ? addSpots(liveGaps(s), end - frames, bw, size) : [];
   const silenceXs = editing ? boxes.filter((b) => b.silence && !b.open && visibleWidth(b, bw, size) >= SILENCE_X_ROOM) : [];
-  const hint = usePinchHint(editing && boxes.length > 0);
+  const hint = useOnceHint('pinch', editing && boxes.length > 0);
 
   // The gesture handler is made once; it reads what is drawn now from here.
   const now = useRef({ s, session, editing, frames, end, bw, size, boxes, adds, silenceXs, props, player, hint });
