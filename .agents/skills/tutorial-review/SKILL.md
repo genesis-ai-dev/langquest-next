@@ -168,6 +168,11 @@ English line.
      Another fault: a new suggestion, with no `same`. A question about a video
      ("Must it also say X?") is never the cause of a held film
      (docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md).
+   - **A film whose fault a change on main mended since** (merged after the
+     film's `at`) needs no suggestion: put it in `mended`, `{ "tutorial":
+     "...", "language": "...", "sha": "..." }`, or with no `language` for
+     every film of that video in the file. Never write a suggestion that asks
+     for no change.
    - **A problem that waits already** (an open suggestion with the same
      cause) gets a suggestion with `same` set to that one's id.
    - **A false alarm of the frame check** (you looked at the picture, and
@@ -397,7 +402,7 @@ accepted change that stopped the same way (`fix.state` `failed`), whoever
 accepted it, while `fix.tries` is less than 3 and Claude does not try it
 again by itself: the `check` step names each. Look at the
 newest film's state and pictures, and at main, not only at the suggestion's
-own words. Put each in one of three lists
+own words. Put each in one of four lists
 (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md):
 
 - `gone`: the fault is no longer there, and you can prove it.
@@ -416,6 +421,16 @@ own words. Put each in one of three lists
   sentences what mended it ("Since 11 December the French words are
   "demandé à vous", with a small letter."); it becomes the comment that
   closes the issue. A `failed` suggestion whose fault is gone goes here too.
+  So does a "fault" that never was one, because the app does it on purpose:
+  give `"lines": "apps/mobile/src/recording/RecordScreen.tsx:120-150"` (at
+  most 120 lines of the app on main that show it) in place of `sha`. The
+  second Claude reads those lines beside the fault.
+- `mended`: a change on main already mended the fault, and no film shows it
+  yet. `{ "suggestion": "<id>", "sha": "..." }`. The card then asks nobody:
+  the next filming shows it, and the next look puts it in `gone`, or in
+  `accept` when the fault is still there. "The fix is made, wait for a new
+  film" and "you can reject this card" are never a `waits`: a person has
+  nothing to choose there.
 - `accept`: the fault is there and it is clear by the rule above.
   `{ "suggestion": "<id>" }`; for a `code` suggestion about one language's
   words that names no `language`, add `"language": "fr"`. You make the
@@ -517,6 +532,10 @@ never a commit, a pull request's number or a video's id.
   ],
   "gone": [
     { "suggestion": "<waiting suggestion id>", "why": "The Spanish film of 22 December goes on past step 9 to its end." }
+  ],
+  "mended": [
+    { "suggestion": "<waiting suggestion id>", "sha": "<40-hex commit on main>" },
+    { "tutorial": "how-langquest-works", "sha": "<40-hex commit on main>" }
   ],
   "waits": [
     { "suggestion": "<waiting suggestion id>", "why": "You must choose if the video also shows a reviewer how to come back to the map." }

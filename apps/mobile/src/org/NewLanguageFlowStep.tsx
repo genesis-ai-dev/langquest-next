@@ -34,7 +34,7 @@ function flowFrom(c: LibraryChoice): string {
   if (it.source === 'subscription' && it.subscription) {
     return it.subscription.active ? t('org.newLanguage.fromOrg', { org: it.subscription.sourceOrgName }) : t('org.newLanguage.stoppedFollowing', { org: it.subscription.sourceOrgName });
   }
-  return it.versions.length ? t('org.newLanguage.version', { number: formatNumber(it.versions.length) }) : t('org.newLanguage.notPublished');
+  return it.versions.length ? t('org.newLanguage.version', { number: it.versions.length }) : t('org.newLanguage.notPublished');
 }
 
 /** Its review flow: a ready-made one, or none to start from ("I'll choose the checks"). */

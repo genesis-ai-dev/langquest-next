@@ -109,6 +109,25 @@ begin
   assert not ops.tutorial_fix_retries(s), 'one start, one try';
 end $$;
 
+-- What asks nothing of a person (migration *_tutorial_mended_and_seen.sql): another change mended it, and the next film
+-- shows it; and which languages' films show an older suggestion's fault again.
+do $$
+declare
+  r jsonb; v jsonb; one uuid;
+  look constant jsonb := jsonb_build_object('sha', repeat('c', 40), 'runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/913');
+begin
+  insert into ops.tutorial_suggestions (kind, tutorial, title, detail) values ('screen', 'answer-feedback', 'Mended', 'x') returning id into one;
+  r := public.ops_tutorial_reviewed(look || jsonb_build_object('mended', jsonb_build_array(
+    jsonb_build_object('suggestion', one, 'sha', repeat('d', 40), 'at', now()), jsonb_build_object('suggestion', one, 'sha', 'short', 'at', now())),
+    'sameFault', jsonb_build_array(jsonb_build_object('suggestion', one, 'language', 'fr'), jsonb_build_object('suggestion', one, 'language', 'tl'))));
+  assert (r->>'mended')::int = 1 and (r->>'skipped')::int = 1, format('one is mended: %s', r);
+  v := ops.tutorial_suggestion_json((select x from ops.tutorial_suggestions x where x.id = one));
+  assert v->'mended'->>'sha' = repeat('d', 40) and v->'seenIn' ? 'fr' and v->'seenIn' ? 'tl' and v->>'decision' is null, format('it waits for a film: %s', v);
+  r := public.ops_tutorial_reviewed(look || jsonb_build_object('waits', jsonb_build_array(jsonb_build_object('suggestion', one, 'why', 'One or two?'))));
+  v := ops.tutorial_suggestion_json((select x from ops.tutorial_suggestions x where x.id = one));
+  assert v->>'mended' is null and v->'waits'->>'why' = 'One or two?', format('another answer takes it back: %s', v);
+end $$;
+
 -- How much each stage does at a time (migration *_tutorial_stage_settings.sql): today's numbers until a person
 -- changes one, never outside its limits; the dashboard reads them, and the looks, and never who changed them.
 do $$
