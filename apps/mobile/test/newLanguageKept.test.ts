@@ -6,7 +6,7 @@ const kept: NewLanguageKept = {
   v: 1, step: 2, languagePage: 'team', name: 'Dinka', code: 'din',
   picked: { id: 'dink1262', name: 'Dinka', dialect: false, parentName: null, alsoCalled: null, code: 'din' }, filled: 'Dinka',
   many: false, joins: null, newCluster: '', clusterTitle: '', batch: [], existing: [], scope: 'custom', chosenBooks: ['MRK', 'LUK'],
-  materialPage: 'material', ticked: { fia: false }, flowPage: 'pick', flowKey: null, moreFlows: false, readsPicked: ['eng', 'ara'],
+  ticked: { fia: false }, flowPage: 'pick', flowKey: null, moreFlows: false, readsPicked: ['eng', 'ara'],
   translate: { numberingCode: 'eng', everyLanguage: false, what: 'bible', key: null, outlineKey: null, page: 'numbered', found: {}, quizTrail: ['start'] },
   checks: { name: 'Dinka', reads: ['eng'], actorId: 'a', from: 'flow-1', startedMs: 5, given: 1, specs: [{ id: 'e1', type: 'v1.FlowCopied', payload: {} } as never] },
   made: [], created: null

@@ -802,7 +802,7 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
   const {
     step, setStep, languagePage, setLanguagePage, name, code, picked, filled, many, joins, newCluster,
     clusterTitle, batch, existing, madeRef, scope, chosenBooks,
-    materialPage, setMaterialPage, ticked, flowPage, setFlowPage, flowKey,
+    ticked, flowPage, setFlowPage, flowKey,
     setStartAgain, making, setMaking, created, setCreated, busy, setBusy, setError, readsPicked
   } = wizard;
   // A name of the person's own with the picked language in it searches for that language, so Change finds it again (LAN-141).
@@ -985,9 +985,8 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
   function goBack() {
     if (making) { ctx.toast(t('org.newLanguage.making.wait', { language: title })); return; }
     if (step === 2 && tq.retreat()) return;
-    const to = backTarget(step, { languagePage, materialPage, flowPage });
+    const to = backTarget(step, { languagePage, flowPage });
     if (to.languagePage) setLanguagePage(to.languagePage);
-    if (to.materialPage) setMaterialPage(to.materialPage);
     if (to.flowPage) setFlowPage(to.flowPage);
     if (to.step !== undefined) setStep(to.step);
   }
@@ -999,7 +998,7 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
   useHardwareBack(!!making || (step > 1 && step < 5) || (step === 1 && (entered || !onName)), () => (onName && !making ? leave() : goBack()));
   const bodyStyle = { paddingHorizontal: 20, gap: 14 } as const;
   // Every page opens at its top, not as far down as the page before was scrolled.
-  const page = pageOf(step, { languagePage, materialPage, flowPage }, tq.pageId, !!making);
+  const page = pageOf(step, { languagePage, flowPage }, tq.pageId, !!making);
   const frame: StepFrame = { header, bodyStyle, page };
 
   // What was kept on this phone is read before the first page is drawn.
@@ -1026,7 +1025,7 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
 
   // Reference material: what its team will have, in its translators' languages; those can be changed from here too.
   if (step === 3) {
-    return <NewLanguageMaterialStep frame={frame} w={wizard} refs={refs} readsAll={readsAll} reader={reader} title={title} back={back}
+    return <NewLanguageMaterialStep ctx={ctx} frame={frame} w={wizard} refs={refs} readsAll={readsAll} reader={reader} title={title} back={back}
       doc={doc} material={material} isOn={isOn} />;
   }
 

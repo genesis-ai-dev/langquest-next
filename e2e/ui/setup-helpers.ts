@@ -4,7 +4,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { browserStateFor, clientAs, localServer, send, signIn } from './fixture';
-import { back, byId, deviceEvents, expect, primary, savingNow, screenText, tab, text, waitForApp, type AccountKey, type UiWorld } from './support';
+import { back, button, byId, deviceEvents, expect, primary, savingNow, screenText, tab, text, waitForApp, type AccountKey, type UiWorld } from './support';
 
 const visible = (l: Locator) => l.locator('visible=true');
 
@@ -56,6 +56,14 @@ export async function eachBook(page: Page): Promise<void> {
 export async function referenceMaterial(page: Page): Promise<void> {
   await text(page, 'Reference material').click();
   await expect(text(page, 'Add more')).toBeVisible();
+}
+
+/** Add a language with the + beside the Resource languages pills. */
+export async function addResourceLanguage(page: Page, name: string): Promise<void> {
+  await byId(page, 'add-resource-language').click();
+  await byId(page, 'sheet').getByRole('button', { name: new RegExp(`^${name}\\b`) }).click();
+  await expect(byId(page, 'sheet')).toHaveCount(0);
+  await expect(button(page, `Remove ${name}`)).toBeVisible();
 }
 
 /** Open one kind on Reference material (Bibles, Study guides, Key words, Notes): each starts closed (decision 146, amended 2026-12-22). */
