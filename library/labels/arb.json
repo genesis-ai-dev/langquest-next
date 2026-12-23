@@ -4,7 +4,7 @@
     "Bible book names (Arabic)": "أسماء أسفار الكتاب المقدس (العربية)",
     "Bible book names (Bengali)": "أسماء أسفار الكتاب المقدس (البنغالية)",
     "Bible book names (Burmese)": "أسماء أسفار الكتاب المقدس (البورمية)",
-    "Bible book names (Chinese (Simplified))": "أسماء أسفار الكتاب المقدس (الصينية الماندرينية)",
+    "Bible book names (Chinese (Simplified))": "أسماء أسفار الكتاب المقدس (الصينية المبسطة)",
     "Bible book names (English)": "أسماء أسفار الكتاب المقدس (الإنجليزية)",
     "Bible book names (French)": "أسماء أسفار الكتاب المقدس (الفرنسية)",
     "Bible book names (Hausa)": "أسماء أسفار الكتاب المقدس (الهوسا)",
@@ -53,9 +53,9 @@
   "descriptions": {
     "Peer and back translation together, then the community, then a consultant before sign-off.": "فحص الزملاء والترجمة العكسية معًا، ثم المجتمع، ثم مستشار قبل الموافقة النهائية.",
     "A peer listens, then the coordinator signs off.": "يستمع زميل، ثم يعطي المنسق الموافقة النهائية.",
-    "Community playback and retelling together, then sign-off.": "تشغيله للمجتمع وإعادة روايته معًا، ثم الموافقة النهائية.",
+    "Community playback and retelling together, then sign-off.": "تشغيله للمجتمع وإعادة سرده معًا، ثم الموافقة النهائية.",
     "A consultant must check it before sign-off.": "يجب أن يفحصه مستشار قبل الموافقة النهائية.",
     "No reviews: a passage is done once it is recorded.": "لا مراجعات: يكتمل المقطع بمجرد تسجيله.",
-    "Peer review of the first draft, community check of the second, back translation, consultant sessions until approved, then a local check of the polished recording.": "مراجعة الزملاء للمسودة الأولى، وفحص المجتمع للثانية، والترجمة العكسية، وجلسات مع المستشار حتى الموافقة، ثم فحص محلي للتسجيل النهائي."
+    "Peer review of the first draft, community check of the second, back translation, consultant sessions until approved, then a local check of the polished recording.": "فحص الزملاء للمسودة الأولى، وفحص المجتمع للثانية، والترجمة العكسية، وجلسات مع المستشار حتى الموافقة، ثم الفحص المحلي للتسجيل النهائي."
   }
 }
