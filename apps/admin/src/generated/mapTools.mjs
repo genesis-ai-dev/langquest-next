@@ -440,6 +440,14 @@ var STEPS = {
     theExit(stage, step.exit).label = text(step.label);
     return `Renamed an exit of "${stage.name}"`;
   },
+  order_exits(map, step) {
+    const stage = theStage(map, step.stage);
+    const first = listOf(step.exits).map((id) => theExit(stage, id));
+    if (!first.length) refuse('order_exits needs "exits"');
+    stage.exits = [.../* @__PURE__ */ new Set([...first, ...stage.exits])];
+    forgetWays(map, /* @__PURE__ */ new Set([stage.id]));
+    return `Changed the order of the exits of "${stage.name}"`;
+  },
   remove_exit(map, step) {
     const stage = theStage(map, step.stage);
     const exit = theExit(stage, step.exit);
@@ -609,6 +617,7 @@ THE STEPS OF change_map (each is an object with "op"):
 add_stage {id, kind, name, line, after|before: stage id, area?, settings?, exits?: [{id,label,to?}], rules?, otherwise?}
 edit_stage {id, name?, line?, area?, settings?}   remove_stage {id}
 connect {stage, exit, to}   disconnect {stage, exit}   add_exit {stage, id, label, to?}   edit_exit {stage, exit, label}   remove_exit {stage, exit}
+order_exits {stage, exits: [exit ids, from the top]} (the first exit is the usual way: "arrange" puts it in a straight row)
 set_rules {stage, rules: all groups in order, otherwise}
 move_stage {id, after|before|above|below: stage id}   set_line {stage, exit, enter?: left|right|top|bottom, leave?: left|right} (with neither, the line is automatic)   arrange {area?} (all places and lines anew: only when the person asks)
 add_area {id, name, line?, color?, first?}   edit_area {id, name?, line?, color?}   remove_area {id}

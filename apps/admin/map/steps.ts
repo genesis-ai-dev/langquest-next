@@ -131,6 +131,14 @@ const STEPS: Record<string, Do> = {
     theExit(stage, step.exit).label = text(step.label);
     return `Renamed an exit of "${stage.name}"`;
   },
+  order_exits(map, step) {
+    const stage = theStage(map, step.stage);
+    const first = listOf(step.exits as string[]).map((id) => theExit(stage, id));
+    if (!first.length) refuse('order_exits needs "exits"');
+    stage.exits = [...new Set([...first, ...stage.exits])];
+    forgetWays(map, new Set([stage.id]));
+    return `Changed the order of the exits of "${stage.name}"`;
+  },
   remove_exit(map, step) {
     const stage = theStage(map, step.stage);
     const exit = theExit(stage, step.exit);
@@ -312,6 +320,8 @@ function stageDifference(from: StageMap, to: StageMap, was: Stage, s: Stage, nam
     if (old.label !== e.label) out.push(`${name}: the exit "${old.label}" is now "${e.label}".`);
   }
   for (const old of was.exits) if (!s.exits.some((e) => e.id === old.id)) out.push(`${name}: remove the exit "${old.label}".`);
+  const both = (a: Stage, b: Stage) => a.exits.map((e) => e.id).filter((id) => b.exits.some((e) => e.id === id));
+  if (!same(both(s, was), both(was, s))) out.push(`${name}: the exits are now in this order: ${s.exits.map((e) => `"${e.label}"`).join(', ')}.`);
   return out;
 }
 

@@ -75,6 +75,9 @@ LabVIEW:
   one line, and "Arrange" places a whole area.
 - A dot shows where lines join. There the corner is sharp, and other corners
   are round, so the dot is where the lines meet.
+- The exits of a stage move up and down with a drag of their row
+  (`placed`), and their lines come along. The first exit is the usual way,
+  which "Arrange" puts in a straight row.
 - An exit with no line is a stub with a red ×.
 
 ### The rules, and where they come from

@@ -34,39 +34,64 @@ const BESIDE = 0.5;
 
 /** Right, down, left, up. */
 const STEP: readonly (readonly [number, number])[] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+/** What a piece of line under a stage costs, more than its length. */
+const underCost = (length: number) => COST.throughStage + length * 20;
 const half = (v: number) => Math.round(v * 2) / 2;
+
+/** The fewest turns from a place to a goal that is `di`, `dj` away, for a line that goes in `dir` and must arrive in `goal`. */
+function turnsLeft(di: number, dj: number, dir: number, goal: number): number {
+  if (dir === ((goal + 2) & 3)) return 2;
+  if (dir === goal) return (goal & 1 ? di : dj) === 0 ? 0 : 2;
+  // Across the goal's direction: one turn, or three if the line goes away from the goal.
+  return di * STEP[dir]![0] + dj * STEP[dir]![1] < 0 ? 3 : 1;
+}
 
 interface Start { i: number; j: number; dir: number; cost: number }
 
-/** A queue that gives the cheapest entry first. */
+/** A queue that gives the cheapest entry first. Two lists of numbers, not one of pairs: a search puts in 100,000. */
 class Queue {
-  private heap: [cost: number, state: number][] = [];
-  get size() { return this.heap.length; }
+  private readonly costs: number[] = [];
+  private readonly states: number[] = [];
+  /** The cost of the entry that `pop` gave last. */
+  cost = 0;
+  get size() { return this.costs.length; }
   push(cost: number, state: number) {
-    const h = this.heap;
-    let i = h.push([cost, state]) - 1;
+    const { costs, states } = this;
+    let i = costs.length;
+    costs.push(cost);
+    states.push(state);
     while (i > 0) {
       const up = (i - 1) >> 1;
-      if (h[up]![0] <= h[i]![0]) break;
-      [h[up], h[i]] = [h[i]!, h[up]!];
+      const above = costs[up]!;
+      if (above <= cost) break;
+      costs[i] = above;
+      states[i] = states[up]!;
       i = up;
     }
+    costs[i] = cost;
+    states[i] = state;
   }
-  pop(): [cost: number, state: number] {
-    const h = this.heap;
-    const first = h[0]!;
-    const last = h.pop()!;
-    if (h.length) {
-      h[0] = last;
-      for (let i = 0; ;) {
-        let c = 2 * i + 1;
-        if (c >= h.length) break;
-        if (c + 1 < h.length && h[c + 1]![0] < h[c]![0]) c += 1;
-        if (h[i]![0] <= h[c]![0]) break;
-        [h[c], h[i]] = [h[i]!, h[c]!];
-        i = c;
-      }
+  /** The state of the cheapest entry. */
+  pop(): number {
+    const { costs, states } = this;
+    const first = states[0]!;
+    this.cost = costs[0]!;
+    const cost = costs.pop()!;
+    const state = states.pop()!;
+    const size = costs.length;
+    if (!size) return first;
+    let i = 0;
+    for (;;) {
+      let c = 2 * i + 1;
+      if (c >= size) break;
+      if (c + 1 < size && costs[c + 1]! < costs[c]!) c += 1;
+      if (cost <= costs[c]!) break;
+      costs[i] = costs[c]!;
+      states[i] = states[c]!;
+      i = c;
     }
+    costs[i] = cost;
+    states[i] = state;
     return first;
   }
 }
@@ -81,6 +106,8 @@ class Grid {
   /** 0: no line. A net's number: only lines of that net. -1: lines of more than one. */
   private readonly used: { flat: Int32Array; upright: Int32Array; flatAt: Int32Array; uprightAt: Int32Array };
   private readonly size: number;
+  /** For each goal, what a line must pay at least from each place for its pieces under a stage. */
+  private readonly unders = new Map<number, Float64Array>();
 
   constructor(boxes: readonly Box[], xs: number[], ys: number[]) {
     // One more way outside every stage, so that a line can also enter the last stage from its far side.
@@ -134,6 +161,41 @@ class Grid {
 
   start(x: number, y: number, dir: number, cost: number): Start { return { i: this.xAt.get(half(x))!, j: this.yAt.get(half(y))!, dir, cost }; }
 
+  /**
+   * The least that any way from each place to this one pays for its pieces under a stage. Mostly 0. Where stages lie on
+   * each other a line has to go under one, and without this the search tries every other place first.
+   */
+  private under(goal: number): Float64Array {
+    const known = this.unders.get(goal);
+    if (known) return known;
+    const { xs, ys, size } = this;
+    const w = xs.length;
+    const least = new Float64Array(size).fill(Infinity);
+    least[goal] = 0;
+    // Most pieces cost nothing: those places wait in a list, and only the others in the queue.
+    const free = [goal];
+    const later = new Queue();
+    while (free.length || later.size) {
+      const fromFree = free.length > 0;
+      const at = fromFree ? free.pop()! : later.pop();
+      const cost = least[at]!;
+      if (!fromFree && later.cost > cost) continue;
+      const to = (next: number, covered: number, length: number) => {
+        const all = cost + (covered ? underCost(length) : 0);
+        if (all >= least[next]!) return;
+        least[next] = all;
+        if (covered) later.push(all, next); else free.push(next);
+      };
+      const [i, j] = [at % w, Math.floor(at / w)];
+      if (i + 1 < w) to(at + 1, this.covered.flat[at]!, xs[i + 1]! - xs[i]!);
+      if (i > 0) to(at - 1, this.covered.flat[at - 1]!, xs[i]! - xs[i - 1]!);
+      if (j + 1 < ys.length) to(at + w, this.covered.upright[at]!, ys[j + 1]! - ys[j]!);
+      if (j > 0) to(at - w, this.covered.upright[at - w]!, ys[j]! - ys[j - 1]!);
+    }
+    this.unders.set(goal, least);
+    return least;
+  }
+
   /** The cheapest way from a start to a goal. A state is a place on the grid and the direction the line came from. */
   find(starts: readonly Start[], goals: readonly Start[], net: number): { points: Point[]; dir: number } | null {
     const { xs, ys } = this;
@@ -143,22 +205,25 @@ class Grid {
     const done = new Uint8Array(this.size * 4);
     const state = (s: Start) => (s.j * w + s.i) * 4 + s.dir;
     const goalCost = new Map(goals.map((g) => [state(g), g.cost]));
-    // Never more than the real cost: along its own net a line pays 1 - SHARED for each point.
-    const atLeast = (i: number, j: number) => {
+    const unders = goals.map((g) => this.under(g.j * w + g.i));
+    // Never more than the real cost: along its own net a line pays 1 - SHARED for each point, and it pays each turn and
+    // each piece under a stage.
+    const atLeast = (i: number, j: number, dir: number) => {
       let least = Infinity;
-      for (const g of goals) {
-        const all = Math.abs(xs[i]! - xs[g.i]!) + Math.abs(ys[j]! - ys[g.j]!) + g.cost;
+      goals.forEach((g, n) => {
+        const all = (1 - SHARED) * (Math.abs(xs[i]! - xs[g.i]!) + Math.abs(ys[j]! - ys[g.j]!))
+          + COST.turn * turnsLeft(g.i - i, g.j - j, dir, g.dir) + unders[n]![j * w + i]! + g.cost;
         if (all < least) least = all;
-      }
-      return 0.6 * least;
+      });
+      return least;
     };
     const queue = new Queue();
-    for (const s of starts) if (s.cost < cost[state(s)]!) { cost[state(s)] = s.cost; queue.push(s.cost + atLeast(s.i, s.j), state(s)); }
+    for (const s of starts) if (s.cost < cost[state(s)]!) { cost[state(s)] = s.cost; queue.push(s.cost + atLeast(s.i, s.j, s.dir), state(s)); }
     let best = -1;
     let bestCost = Infinity;
     while (queue.size) {
-      const [least, at] = queue.pop();
-      if (least >= bestCost) break;
+      const at = queue.pop();
+      if (queue.cost >= bestCost) break;
       if (done[at]) continue;
       done[at] = 1;
       const end = goalCost.get(at);
@@ -174,7 +239,7 @@ class Grid {
         if (ni < 0 || nj < 0 || ni >= w || nj >= ys.length) continue;
         const total = cost[at]! + this.stepCost(i, j, ni, nj, next !== dir, net);
         const to = (nj * w + ni) * 4 + next;
-        if (total < cost[to]! - 1e-6) { cost[to] = total; cameFrom[to] = at; queue.push(total + atLeast(ni, nj), to); }
+        if (total < cost[to]! - 1e-6) { cost[to] = total; cameFrom[to] = at; queue.push(total + atLeast(ni, nj, next), to); }
       }
     }
     if (best < 0) return null;
@@ -189,7 +254,7 @@ class Grid {
     const piece = Math.min(j, nj) * w + Math.min(i, ni);
     const length = Math.abs(this.xs[ni]! - this.xs[i]!) + Math.abs(this.ys[nj]! - this.ys[j]!);
     let cost = length;
-    if ((flat ? this.covered.flat : this.covered.upright)[piece]) cost += COST.throughStage + length * 20;
+    if ((flat ? this.covered.flat : this.covered.upright)[piece]) cost += underCost(length);
     const along = (flat ? this.used.flat : this.used.upright)[piece]!;
     if (along === net) cost -= length * SHARED;
     else if (along) cost += length * BESIDE + 10;

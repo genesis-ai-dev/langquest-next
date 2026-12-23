@@ -8,7 +8,7 @@
  */
 import { isPhone } from './dom';
 import { lineKey, type Editor, type Line } from './editor';
-import { allExits, clearLine, copyOf, freshId, hasLocked, newStage, refusal, stageOf, takeOut, type Exit, type Stage, type StageMap } from './model';
+import { allExits, clearLine, copyOf, forgetWays, freshId, hasLocked, newStage, placed, refusal, stageOf, takeOut, type Exit, type Stage, type StageMap } from './model';
 import { Drawing } from './drawing';
 import { isFlat, moveParts, nearestPart, shapeOf, touches, type Moving, type Point } from './shape';
 import { COLUMN } from './steps';
@@ -35,7 +35,9 @@ interface MoveStart extends Base { kind: 'start'; stage: Stage; exit: Exit }
 /** The part of a line that a person moves, with the parts of other lines that join it: they stay together. */
 interface HeldPart { flat: boolean; at: number; lines: (Moving & { exit: Exit })[] }
 interface MovePart extends Base { kind: 'part'; key: string; exit: Exit; part: number; at: Point; held: HeldPart }
-type Drag = Pan | Pinch | MoveStage | NewStage | PullLine | MoveStart | MovePart;
+/** An exit that a person moves up or down in its stage. `others`: the other exits, from the top, and their heights. */
+interface MoveRow extends Base { kind: 'row'; stage: Stage; exit: Exit; top: number; others: { exit: Exit; h: number }[] }
+type Drag = MoveRow | Pan | Pinch | MoveStage | NewStage | PullLine | MoveStart | MovePart;
 
 /** How far a pointer goes before a press is a drag. */
 const SLIP = 5;
@@ -111,6 +113,8 @@ export class Hand {
         return { ...base, kind: 'part', key, exit: line.exit, part, at: point, held: this.heldPart(key, part) };
       }
       const stage = stageOf(editor.map, card?.dataset.id);
+      const row = at.closest<HTMLElement>('.n li');
+      if (stage && row && stage.exits.length > 1 && (ev.pointerType !== 'touch' || editor.selected === stage.id)) return { ...base, ...this.heldRow(stage, card!, row) };
       // On a touch screen a stage moves only after it is selected, so that a finger can move the map from any place.
       if (stage && (ev.pointerType !== 'touch' || editor.selected === stage.id)) return this.holdStage(base, stage, editor.view.toMap(ev));
     }
@@ -151,6 +155,7 @@ export class Hand {
     editor.view.holdLines();
     drag.before = JSON.stringify(editor.map);
     if (drag.kind === 'pull') this.drawing = new Drawing(editor, drag.stage, drag.exit, drag.end);
+    if (drag.kind === 'row') { editor.view.heldRow = lineKey(drag.stage, drag.exit); editor.view.draw(); }
   }
   /** Moves what the person holds to where the pointer is. */
   private follow(): void {
@@ -167,6 +172,7 @@ export class Hand {
       this.editor.view.route();
     }
     if (drag.kind === 'part') this.moveLinePart(drag, last);
+    if (drag.kind === 'row') this.moveRow(drag, last);
   }
 
   private pinch(ev: PointerEvent, before: PointerEvent): void {
@@ -214,7 +220,7 @@ export class Hand {
     if (drag.kind === 'new') editor.menus.addStage(drag.of);
     else if (drag.kind === 'pull') this.tapExit(drag, ev);
     else if (drag.kind === 'part') this.tapLine(drag, ev);
-    else if (drag.kind === 'stage') editor.select(drag.stage.id);
+    else if (drag.kind === 'stage' || drag.kind === 'row') editor.select(drag.stage.id);
     else if (drag.kind === 'pan') editor.select((ev.target as Element).closest?.<HTMLElement>('.n')?.dataset.id ?? null);
   }
   /** One press selects a part, two the line, three every line to the same stage. */
@@ -249,6 +255,7 @@ export class Hand {
     if (drag.kind === 'stage') this.dropStage(drag);
     if (drag.kind === 'pull') { const { drawing } = this; this.drawing = null; drawing?.follow(this.editor.view.toMap(ev)); drawing?.finish(ev); }
     if (drag.kind === 'part') this.dropPart(drag);
+    if (drag.kind === 'row') this.dropRow(drag);
     if (drag.kind === 'start') {
       this.editor.commit(`Moved the start of "${drag.exit.label}"`, null, { before: drag.before });
       this.editor.selectLine(lineKey(drag.stage, drag.exit), null);
@@ -263,6 +270,7 @@ export class Hand {
     this.frame = 0;
     this.drag = null;
     editor.view.ghost = null;
+    editor.view.heldRow = null;
     editor.view.guides = [];
     editor.el('stage').classList.remove('pan');
     if (drag?.before && drag.moved) editor.map = JSON.parse(drag.before) as StageMap;
@@ -382,6 +390,30 @@ export class Hand {
     editor.view.routes = routes;
     this.drag = { ...drag, kind: 'stage', moved: true, stage, dx: STAGE_WIDTH / 2, dy: 30, fresh: true, before };
     this.moveStage(this.drag, ev);
+  }
+
+  // ---- an exit in its stage ----
+
+  private heldRow(stage: Stage, card: HTMLElement, row: HTMLElement): Omit<MoveRow, keyof Base> & { kind: 'row' } {
+    const rows = [...card.querySelectorAll<HTMLElement>('li')];
+    const others = rows.filter((li) => li !== row).map((li) => ({ exit: stage.exits.find((e) => e.id === li.dataset.e)!, h: li.offsetHeight }));
+    return { kind: 'row', stage, exit: stage.exits.find((e) => e.id === row.dataset.e)!, top: rows[0]!.offsetTop, others };
+  }
+  /** Puts the held exit between the others where the pointer is. Its line and theirs come along. */
+  private moveRow({ stage, exit, top, others }: MoveRow, ev: PointerEvent): void {
+    const { view } = this.editor;
+    const y = view.toMap(ev)[1] - view.boxes[stage.id]!.y - top;
+    const order = placed(others, exit, y);
+    if (order.every((e, i) => e === stage.exits[i])) return;
+    stage.exits = order;
+    view.draw();
+  }
+  private dropRow(drag: MoveRow): void {
+    const { editor } = this;
+    editor.view.heldRow = null;
+    // Lines that nobody placed find their way again: with the exits in another order they can cross less.
+    if (JSON.stringify(editor.map) !== drag.before) forgetWays(editor.map, new Set([drag.stage.id]));
+    editor.commit(`Moved "${drag.exit.label}" in "${drag.stage.name}"`, null, { before: drag.before });
   }
 
   // ---- a line ----
