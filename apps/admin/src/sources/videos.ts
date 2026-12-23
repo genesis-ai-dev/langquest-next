@@ -684,6 +684,8 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
   const suggestionsOf = new Map<string, FixedSuggestion[]>();
   // A problem whose change Claude makes, or that merged and waits for the new film: its repeats ask nobody meanwhile.
   const problemOf = (s: FixedSuggestion) => `${s.problem ?? s.id}${s.kind === 'code' ? ` ${s.language ?? ''}` : ''}`;
+  /** Whether another change on main mended a waiting problem, as Claude's look said, and no film of that language is newer. */
+  const mendedNow = (s: FixedSuggestion, language: string) => !s.decision && !!s.mended && !(Date.parse(input.status[language]?.at ?? '') > Date.parse(s.mended.at));
   /** A change that failed, which Claude tries again by itself. */
   const triedAgain = (s: FixedSuggestion) => !s.app && !s.fixedBy && triesAgain(s.fix, now);
   // A change that Claude makes now stands before one that merged, for the same problem.
@@ -700,7 +702,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     const where = s.tutorial ? { tutorial: s.tutorial, language: s.language ?? 'en' } : {};
     const pictures = s.pictures?.length ? { pictures: s.pictures } : {};
     const appFixable = s.kind === 'code' && !!s.tutorial;
-    if (!s.decision && !wayOf(s)) admin.push({ kind: 'approve', sid: s.id, title: `${on}${s.title}`, detail: s.detail, at: s.madeAt, who: 'you', ...where, suggestion: s, ...pictures,
+    if (!s.decision && !wayOf(s) && !mendedNow(s, s.language ?? 'en')) admin.push({ kind: 'approve', sid: s.id, title: `${on}${s.title}`, detail: s.detail, at: s.madeAt, who: 'you', ...where, suggestion: s, ...pictures,
       ...(appFixable ? { fixApp: s.id } : {}),
       next: (s.waits ? `Why Claude asks you: ${s.waits.why} ` : '') + (FIXABLE.has(s.kind) && s.tutorial ? 'Accept, and Claude changes the video. The next night films it again. Nothing happens until you answer.'
         : appFixable ? 'Fix it: Claude changes the app. The fix merges by itself when it keeps the rules, and then the video is filmed again. Tick "Ask me before it merges" to see the change first. Only file an issue: a person fixes it later. Nothing happens until you answer.'
@@ -763,7 +765,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
       // A suggestion about one language's film (its voice or lines) shows on that language's row; one about the video, on every row.
       const mineSg = (suggestionsOf.get(tutorial) ?? []).filter((sg) => !sg.language || sg.language === language);
       const stopped = sv?.tonight === 'failed' || sv?.tonight === 'held';
-      const asked = (sg: FixedSuggestion) => Math.max(...[sg.madeAt, sg.waits?.at, sg.fix?.at].flatMap((x) => (x ? [Date.parse(x)] : [])));
+      const asked = (sg: FixedSuggestion) => Math.max(...[sg.madeAt, sg.fix?.at, sg.seenIn?.[language]].flatMap((x) => (x ? [Date.parse(x)] : [])));
       for (const sg of mineSg) {
         // One question about the video in every language is one question: on the English row, and on each film a look says it stops.
         const here = !!sg.language || language === 'en' || (stopped && !!s && asked(sg) >= Date.parse(s.at));
@@ -775,6 +777,8 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         if (moves?.app) add(moves.app.refilmAt ? { key: 'tonight', text: 'App fix merged, films tonight', level: 'info' } : { key: 'fixing', text: 'Claude\'s fix of the app mends it too', level: 'info' });
         else if (moves) add(moves.fix?.state === 'open' ? { key: 'merge', text: 'The same change waits on its test film and checks', level: 'info', ...(moves.fix.pr ? { link: pr(moves.fix.pr) } : {}) }
           : moves.fix?.state === 'merged' ? { key: 'tonight', text: 'Change merged, films tonight', level: 'info' } : { key: 'toFix', text: 'Claude makes the same change', level: 'info' });
+        // Another change mended it, as Claude's look said: the next film shows it, and nobody has to answer.
+        else if (mendedNow(sg, language)) { if (stopped || here) add({ key: 'tonight', text: 'Mended by another change, films tonight', level: 'info' }); }
         else if (!way && !sg.decision && here) add({ key: 'approve', text: 'Suggestion to answer', level: 'warn' });
         const ap = appStage(sg, input.prs);
         if (ap?.stage === 'yours') add({ key: 'approve', text: 'App fix waits on you', level: 'warn', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
