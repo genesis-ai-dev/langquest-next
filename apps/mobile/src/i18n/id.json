@@ -5301,7 +5301,7 @@
       "notRecordedHelp": "Lingkaran putus-putus berarti belum ada yang merekamnya.",
       "draftingHelp": "Lingkaran putus-putus berwarna berarti perekaman sudah dimulai tetapi belum selesai.",
       "feedbackHelp": "Balon percakapan berarti ada masukan yang menunggu dijawab.",
-      "stepsHelp": "Lingkaran menunjukkan {{cleared}} dari {{steps}} tahap pemeriksaan sudah selesai.",
+      "stepsHelp": "Lingkaran menunjukkan perikop ini sudah melewati {{cleared}} dari {{steps}} tahapnya, dihitung seperti di halamannya sendiri.",
       "forYouHelp": "Titik berarti ada sesuatu di dalamnya yang menunggu Anda."
     },
     "marks": {

@@ -5301,7 +5301,7 @@
       "notRecordedHelp": "虚线圆圈表示还没有人录过。",
       "draftingHelp": "彩色虚线圆圈表示已开始录音，但还没录完。",
       "feedbackHelp": "对话气泡表示有反馈待回应。",
-      "stepsHelp": "圆圈表示 {{steps}} 个审核步骤中已完成 {{cleared}} 个。",
+      "stepsHelp": "圆圈表示这个经段的 {{steps}} 个步骤中已过 {{cleared}} 个，计数与它自己的页面相同。",
       "forYouHelp": "圆点表示其中有事情在等你处理。"
     },
     "marks": {
