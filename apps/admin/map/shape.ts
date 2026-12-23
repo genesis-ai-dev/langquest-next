@@ -4,9 +4,11 @@
  * trial of the map: a hand-placed line kept points, and had to pass each of them.
  *
  * The parts behave as the segments of a wire in LabVIEW: a person moves one part, and the parts beside it get longer
- * or shorter; a stage that moves takes the end of its line along, and the rest of the line stays. A line fits when it
- * meets both its stages from outside, crosses no stage and never crosses itself. One that cannot be made to fit finds
- * its own way again (route.ts).
+ * or shorter; a stage that moves takes the end of its line along, and the rest of the line stays.
+ *
+ * A line that found its own way must fit: it meets both its stages from outside, crosses no stage and never crosses
+ * itself. One that does not fit any more finds its way again (route.ts). A line that a person placed goes where they
+ * put it, as in draw.io, also under a stage: `kept` always finds a line with their parts, and only its ends give way.
  */
 import type { Shape, Side } from './model';
 
@@ -86,19 +88,25 @@ export const touches = (points: readonly Point[], b: Pick<Box, 'x' | 'y' | 'w' |
 
 /** Where a line leaves its stage, and where it enters the other. */
 export const startOf = (from: Box, exit: string, leave: 'left' | 'right'): Point => [leave === 'left' ? from.x : from.x + from.w, from.rows[exit] ?? from.enterY];
-export function endOf(to: Box, enter: Side): Point {
-  if (enter === 'left') return [to.x, to.enterY];
-  if (enter === 'right') return [to.x + to.w, to.enterY];
-  return [to.x + to.w / 2, enter === 'top' ? to.y : to.y + to.h];
+/** `at`: how far along that side, from 0 to 1, where a person put the end. Without it, the usual place of the side. */
+export function endOf(to: Box, enter: Side, at?: number): Point {
+  const along = (size: number, corner: number) => Math.round(Math.max(corner, Math.min(size - corner, at! * size)));
+  if (enter === 'left' || enter === 'right') return [enter === 'left' ? to.x : to.x + to.w, at === undefined ? to.enterY : to.y + along(to.h, 12)];
+  return [to.x + (at === undefined ? to.w / 2 : along(to.w, 16)), enter === 'top' ? to.y : to.y + to.h];
+}
+/** How far along a side a height or a distance is, from 0 to 1. Null when it is not beside that side. */
+export function alongSide(to: Box, enter: Side, place: number): number | null {
+  const [from, size, corner] = entersFlat(enter) ? [to.y, to.h, 12] : [to.x, to.w, 16];
+  return place < from + corner || place > from + size - corner ? null : Math.round(((place - from) / size) * 1000) / 1000;
 }
 const entersFlat = (enter: Side) => enter === 'left' || enter === 'right';
 
-export interface Ends { from: Box; to: Box; exit: string; leave: 'left' | 'right'; enter: Side }
+export interface Ends { from: Box; to: Box; exit: string; leave: 'left' | 'right'; enter: Side; at?: number }
 
 /** The line through these places of its parts, upright first; not yet checked. Null when the parts do not lead to the end. */
 export function lineThrough(ends: Ends, places: readonly number[]): Point[] | null {
   const start = startOf(ends.from, ends.exit, ends.leave);
-  const end = endOf(ends.to, ends.enter);
+  const end = endOf(ends.to, ends.enter, ends.at);
   // An upright part comes before a flat end, and a flat part before an upright one.
   const wantsOdd = entersFlat(ends.enter);
   if ((places.length % 2 === 1) !== wantsOdd && !(places.length === 0 && wantsOdd && near(start[1], end[1]))) return null;
@@ -145,11 +153,70 @@ export function fitting(ends: Ends, places: readonly number[], others: readonly 
   const line = withoutLoops(raw);
   if (line.length < 2 || !meetsEnds(line, ends)) return null;
   if (others.some((b) => b !== ends.from && b !== ends.to && touches(line, b))) return null;
-  // It may touch its own two stages only where it starts and ends.
+  return overOwnStage(line, ends) ? null : line;
+}
+/** A line may touch its own two stages only where it starts and ends. */
+function overOwnStage(line: readonly Point[], ends: Ends): boolean {
   const inner = line.slice(1, -1);
-  if (inner.length > 1 && (touches(inner, ends.from, 2) || touches(inner, ends.to, 2))) return null;
-  if (line.length > 2 && (touches(line.slice(1), ends.from, 0) || touches(line.slice(0, -1), ends.to, 0))) return null;
-  return line;
+  return (inner.length > 1 && (touches(inner, ends.from, 2) || touches(inner, ends.to, 2)))
+    || (line.length > 2 && (touches(line.slice(1), ends.from, 0) || touches(line.slice(0, -1), ends.to, 0)));
+}
+/** Just outside a stage, before the end of a line: the x of an upright part, or the y of a flat one. */
+function besideEnd(ends: Ends): number {
+  const end = endOf(ends.to, ends.enter, ends.at);
+  return { left: end[0] - MARGIN, right: end[0] + MARGIN, top: end[1] - MARGIN, bottom: end[1] + MARGIN }[ends.enter];
+}
+/** Just outside a stage, after the start of a line. */
+const besideStart = ({ from, leave }: Ends) => (leave === 'right' ? from.x + from.w + MARGIN : from.x - MARGIN);
+
+/** A part of a line: flat at a height, or upright at a distance. */
+export interface PartAt { flat: boolean; at: number }
+export const hasPart = (line: readonly Point[], p: PartAt) => line.some((q, i) => i > 0 && isFlat(line[i - 1]!, q) === p.flat && near(q[p.flat ? 1 : 0], p.at));
+
+/**
+ * The line that a person placed, with as many of its parts as its two ends allow. It always finds one. `held`: parts
+ * that the person moves now, which count more than anything else; then the line rather makes one more step beside a
+ * stage than give up a part. After a stage moved, it rather gives up the part beside that stage.
+ */
+export function kept(ends: Ends, places: readonly number[], held: readonly PartAt[] = []): { points: Point[]; cost: number } {
+  const [first, last] = [besideStart(ends), besideEnd(ends)];
+  const { from, to } = ends;
+  const start = startOf(from, ends.exit, ends.leave);
+  const end = endOf(to, ends.enter, ends.at);
+  const flatEnd = entersFlat(ends.enter);
+  const above = Math.min(from.y, to.y) - MARGIN;
+  const below = Math.max(from.y + from.h, to.y + to.h) + MARGIN;
+  const heads = [places, ...[from.y - MARGIN, from.y + from.h + MARGIN].map((y) => [first, y, ...places])];
+  if (places.length) heads.push([first, ...places.slice(1)]);
+  const round = flatEnd ? [to.y - MARGIN, to.y + to.h + MARGIN] : [to.x - MARGIN, to.x + to.w + MARGIN];
+  const ways = heads.flatMap((head) => [head, [...head, last], head.slice(0, -1), [...head.slice(0, -1), last], ...round.map((side) => [...head, side, last])]);
+  // The plain ways, for a line with no part that fits.
+  if (flatEnd) ways.push([], [Math.round((start[0] + end[0]) / 2)], [first], [last], ...[above, below, Math.round((start[1] + end[1]) / 2), ...gapBetween(from, to)].map((y) => [first, y, last]));
+  else ways.push([], [first, last], ...[to.x - MARGIN, to.x + to.w + MARGIN].flatMap((x) => [above, below].map((y) => [first, y, x, last])));
+  const wanted = places.map((at, i): PartAt => ({ flat: i % 2 === 1, at }));
+  const lose = held.length ? 400 : 40;
+  let best: { points: Point[]; cost: number } | null = null;
+  for (const way of ways) {
+    const raw = lineThrough(ends, way);
+    if (!raw) continue;
+    const points = withoutLoops(raw);
+    if (points.length < 2 || !meetsEnds(points, ends)) continue;
+    const cost = lineLength(points) / 10 + 30 * points.length + (overOwnStage(points, ends) ? 3000 : 0)
+      + lose * wanted.filter((p) => !hasPart(points, p)).length + 5000 * held.filter((p) => !hasPart(points, p)).length;
+    if (!best || cost < best.cost) best = { points, cost };
+  }
+  return best ?? { points: [start, [first, start[1]], [first, end[1]], end], cost: Infinity };
+}
+/** A line that a person placed, as it is on the map now: exactly as they left it, while its two ends allow that. */
+export function settled(ends: Ends, places: readonly number[]): Point[] {
+  const raw = lineThrough(ends, places);
+  const line = raw && withoutLoops(raw);
+  return line && line.length > 1 && meetsEnds(line, ends) ? line : kept(ends, places).points;
+}
+/** The height in the middle between two stages that lie over each other. */
+function gapBetween(a: Box, b: Box): number[] {
+  const [upper, lower] = a.y < b.y ? [a, b] : [b, a];
+  return lower.y > upper.y + upper.h ? [Math.round((upper.y + upper.h + lower.y) / 2)] : [];
 }
 
 /**
@@ -158,17 +225,16 @@ export function fitting(ends: Ends, places: readonly number[], others: readonly 
  */
 export function stretched(ends: Ends, places: readonly number[], others: readonly Box[]): Point[] | null {
   const flatEnd = entersFlat(ends.enter);
-  const end = endOf(ends.to, ends.enter);
-  const beside = (margin: number) => ({ left: end[0] - margin, right: end[0] + margin, top: end[1] - margin, bottom: end[1] + margin })[ends.enter];
-  const first = ends.leave === 'right' ? ends.from.x + ends.from.w + MARGIN : ends.from.x - MARGIN;
+  const end = endOf(ends.to, ends.enter, ends.at);
+  const [first, last] = [besideStart(ends), besideEnd(ends)];
   if (!places.length && flatEnd) {
     // A straight line gets one turn in its middle.
     const start = startOf(ends.from, ends.exit, ends.leave);
     return fitting(ends, places, others) ?? fitting(ends, [Math.round((start[0] + end[0]) / 2)], others);
   }
   const withFirst = [first, ...places.slice(1)];
-  const withLast = [...places.slice(0, -1), beside(MARGIN)];
-  const withBoth = places.length > 1 ? [first, ...places.slice(1, -1), beside(MARGIN)] : withFirst;
+  const withLast = [...places.slice(0, -1), last];
+  const withBoth = places.length > 1 ? [first, ...places.slice(1, -1), last] : withFirst;
   for (const wish of [places, withFirst, withLast, withBoth]) {
     const line = fitting(ends, wish, others);
     if (line) return line;
@@ -195,23 +261,14 @@ export function firstPoints(from: Box, exit: string, leave: 'left' | 'right'): [
   return [start, [start[0] + (leave === 'right' ? MARGIN : -MARGIN), start[1]]];
 }
 
-/** The line from an exit through a person's corners to a stage, at the side that gives the shortest one. */
-export function joined(ends: Omit<Ends, 'enter'>, corners: readonly Corner[], flatFirst: boolean, boxes: readonly Box[], enter?: Side): { points: Point[]; enter: Side } | null {
+/** The line from an exit through a person's corners to a stage. */
+export function joined(ends: Ends, corners: readonly Corner[], flatFirst: boolean): Point[] {
   const [start, out] = firstPoints(ends.from, ends.exit, ends.leave);
-  let best: { points: Point[]; enter: Side; cost: number } | null = null;
-  for (const side of enter ? [enter] : (['left', 'top', 'right', 'bottom'] as const)) {
-    const end = endOf(ends.to, side);
-    const before: Point = { left: [end[0] - MARGIN, end[1]], right: [end[0] + MARGIN, end[1]], top: [end[0], end[1] - MARGIN], bottom: [end[0], end[1] + MARGIN] }[side] as Point;
-    for (const flat of [flatFirst, !flatFirst]) {
-      const way = withoutLoops([start, out, ...throughCorners(out, [...corners, { at: before, flatFirst: flat }]), end]);
-      const points = fitting({ ...ends, enter: side }, placesOf(way), boxes);
-      if (!points) continue;
-      const missed = corners.filter((c) => nearestPart(points, c.at[0], c.at[1]).distance > 1).length;
-      const cost = lineLength(points) + 60 * points.length + 5000 * missed;
-      if (!best || cost < best.cost) best = { points, enter: side, cost };
-    }
-  }
-  return best && { points: best.points, enter: best.enter };
+  const held = corners.flatMap(({ at }): PartAt[] => [{ flat: true, at: at[1] }, { flat: false, at: at[0] }]);
+  const end = endOf(ends.to, ends.enter, ends.at);
+  const before: Point = entersFlat(ends.enter) ? [besideEnd(ends), end[1]] : [end[0], besideEnd(ends)];
+  const [one, other] = [flatFirst, !flatFirst].map((flat) => kept(ends, placesOf(withoutLoops([start, out, ...throughCorners(out, [...corners, { at: before, flatFirst: flat }]), end])), held));
+  return (other!.cost < one!.cost ? other! : one!).points;
 }
 
 /** How far two lines lie on each other. */
@@ -255,8 +312,12 @@ export function junctions(lines: readonly (readonly Point[])[]): Point[] {
 /** A part of the map that lines to one stage share: a straight row of their parts, each on the next or at its end. */
 export interface Trunk { flat: boolean; at: number; lo: number; hi: number; on: { key: string; parts: number[] }[] }
 
-/** Part `part` of the line `key`, with every part of the lines to the same stage that lies on it or goes on from it. */
-export function trunkOf(lines: ReadonlyMap<string, readonly Point[]>, key: string, part: number): Trunk {
+/**
+ * Part `part` of the line `key`, with every part of the lines to the same stage that lies on it or goes on from it.
+ * `along`: how far along it a person holds it. Then only the lines that go through that point are on it, so that a line
+ * that is alone there can go away from the others.
+ */
+export function trunkOf(lines: ReadonlyMap<string, readonly Point[]>, key: string, part: number, along?: number): Trunk {
   const placeOf = (p: Point, q: Point) => {
     const flat = isFlat(p, q);
     const [lo, hi] = flat ? span(p[0], q[0]) : span(p[1], q[1]);
@@ -264,8 +325,11 @@ export function trunkOf(lines: ReadonlyMap<string, readonly Point[]>, key: strin
   };
   const held = lines.get(key)!;
   const trunk = placeOf(held[part - 1]!, held[part]!);
-  const left = [...lines].flatMap(([k, points]) => points.slice(1).map((q, i) => ({ key: k, part: i + 1, ...placeOf(points[i]!, q) })))
+  const here = along === undefined ? 0 : Math.max(trunk.lo, Math.min(trunk.hi, along));
+  const level = [...lines].flatMap(([k, points]) => points.slice(1).map((q, i) => ({ key: k, part: i + 1, ...placeOf(points[i]!, q) })))
     .filter((p) => p.flat === trunk.flat && Math.abs(p.at - trunk.at) < 1);
+  const through = new Set([key, ...level.filter((p) => p.lo < here - 1 && p.hi > here + 1).map((p) => p.key)]);
+  const left = along === undefined ? level : level.filter((p) => through.has(p.key));
   const on = new Map<string, number[]>();
   for (;;) {
     const next = left.findIndex((p) => p.lo <= trunk.hi + 1 && p.hi >= trunk.lo - 1);
@@ -278,47 +342,39 @@ export function trunkOf(lines: ReadonlyMap<string, readonly Point[]>, key: strin
   return { ...trunk, on: [...on].map(([k, parts]) => ({ key: k, parts })) };
 }
 
-/** A line, and which of its parts a person moves. */
-export interface Moving { ends: Ends; points: readonly Point[]; parts: readonly number[] }
+/** A line, and where a person moves some of its parts. */
+export interface Moving { ends: Ends; points: readonly Point[]; moves: ReadonlyMap<number, number> }
 
-/** The places of a line's parts, and which of them move. The first and the last part belong to the stages: there the line makes a step beside the stage. */
-function placesToMove({ ends, points, parts }: Moving): { places: number[]; moving: number[] } {
+/** The line with parts of it at other places. The first and the last part belong to the stages: there the line makes a step beside the stage. */
+export function moveParts({ ends, points, moves }: Moving): Point[] {
   const start = points[0]!;
-  const end = points[points.length - 1]!;
   const last = points.length - 1;
-  const out = ends.leave === 'right' ? MARGIN : -MARGIN;
-  if (last === 1) return { places: [start[0] + out, start[1], end[0] - out], moving: [1] };
-  const places = placesOf(points);
-  let moving = parts.filter((p) => p > 1 && p < last).map((p) => p - 2);
-  if (parts.includes(last)) {
-    places.push(entersFlat(ends.enter) ? end[1] : end[0], { left: end[0] - MARGIN, right: end[0] + MARGIN, top: end[1] - MARGIN, bottom: end[1] + MARGIN }[ends.enter]);
-    moving.push(places.length - 2);
-  }
-  if (parts.includes(1)) {
-    places.unshift(start[0] + out, start[1]);
-    moving = [1, ...moving.map((i) => i + 2)];
-  }
-  return { places, moving };
-}
-
-/** Moves parts of lines to one `place`, or as near to it as the stages allow for all of them. Null when they can go nowhere. */
-export function moveParts(lines: readonly Moving[], flat: boolean, place: number, boxes: readonly Box[]): Point[][] | null {
-  const all = lines.map((line) => ({ ends: line.ends, ...placesToMove(line) }));
-  const edges = boxes.flatMap((b) => (flat ? [b.y - MARGIN, b.y + b.h + MARGIN] : [b.x - MARGIN, b.x + b.w + MARGIN]));
-  for (const wish of [place, ...edges.sort((a, b) => Math.abs(a - place) - Math.abs(b - place))]) {
-    const moved: Point[][] = [];
-    for (const { ends, places, moving } of all) {
-      const line = fitting(ends, places.map((p, i) => (moving.includes(i) ? wish : p)), boxes);
-      if (!line) break;
-      moved.push(line);
-    }
-    if (moved.length === all.length) return moved;
-  }
-  return null;
+  const held = [...moves].map(([part, at]): PartAt => ({ flat: isFlat(points[part - 1]!, points[part]!), at }));
+  if (last === 1) return kept(ends, [besideStart(ends), moves.get(1) ?? start[1], besideEnd(ends)], held).points;
+  const places = placesOf(points).map((at, i) => moves.get(i + 2) ?? at);
+  if (moves.has(last)) places.push(moves.get(last)!, besideEnd(ends));
+  if (moves.has(1)) places.unshift(besideStart(ends), moves.get(1)!);
+  return kept(ends, places, held).points;
 }
 /** Moves one part of one line. */
-export const movePart = (ends: Ends, points: readonly Point[], part: number, place: number, boxes: readonly Box[]): Point[] | null =>
-  moveParts([{ ends, points, parts: [part] }], isFlat(points[part - 1]!, points[part]!), place, boxes)?.[0] ?? null;
+export const movePart = (ends: Ends, points: readonly Point[], part: number, place: number): Point[] => moveParts({ ends, points, moves: new Map([[part, place]]) });
+
+/** The line with one half of a part at another place: the part breaks in its middle. `first`: the half nearer to the start moves. */
+export function splitPart(ends: Ends, points: readonly Point[], part: number, first: boolean, place: number): Point[] {
+  const [a, b] = [points[part - 1]!, points[part]!];
+  const flat = isFlat(a, b);
+  const at = flat ? a[1] : a[0];
+  const middle = Math.round(flat ? (a[0] + b[0]) / 2 : (a[1] + b[1]) / 2);
+  const last = points.length - 1;
+  // At a stage the line keeps its end there, and makes a step beside it.
+  const halves = first ? [...(part === 1 ? [besideStart(ends)] : []), place, middle, ...(part === last ? [] : [at])]
+    : [...(part === 1 ? [] : [at]), middle, place, ...(part === last ? [besideEnd(ends)] : [])];
+  const places = placesOf(points);
+  if (part === 1) places.unshift(...halves);
+  else if (part === last) places.push(...halves);
+  else places.splice(part - 2, 1, ...halves);
+  return kept(ends, places, [{ flat, at: place }]).points;
+}
 
 export const lineLength = (points: readonly Point[]) => points.reduce((sum, q, i) => (i ? sum + Math.abs(q[0] - points[i - 1]![0]) + Math.abs(q[1] - points[i - 1]![1]) : 0), 0);
 

@@ -10,7 +10,7 @@ export const STYLE = `
 :host([data-full]) { position: fixed; inset: 0; z-index: 60; }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
-.c-violet { --c: var(--violet); } .c-blue { --c: var(--blue); } .c-amber { --c: var(--amber); } .c-grey { --c: var(--grey); } .c-green { --c: var(--green); } .c-pink { --c: var(--pink); } .c-teal { --c: var(--teal); } .c-red { --c: var(--red); } .c-orange { --c: var(--orange); }
+.c-ink { --c: var(--ink); } .c-violet { --c: var(--violet); } .c-blue { --c: var(--blue); } .c-amber { --c: var(--amber); } .c-grey { --c: var(--grey); } .c-green { --c: var(--green); } .c-pink { --c: var(--pink); } .c-teal { --c: var(--teal); } .c-red { --c: var(--red); } .c-orange { --c: var(--orange); }
 #map { height: 100%; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.45; overflow: hidden; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) var(--side, 384px); outline: none; position: relative; }
 #map.shut { grid-template-columns: minmax(0, 1fr); }
 #map.sizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }
@@ -47,17 +47,19 @@ header { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; padd
 .glide .area, .glide .n { transition: transform .34s cubic-bezier(.3, .8, .3, 1), width .34s, height .34s; }
 .glide svg.wires { opacity: 0; }
 svg.wires { position: absolute; left: 0; top: 0; width: 10px; height: 10px; overflow: visible; pointer-events: none; transition: opacity .18s; }
-.w { fill: none; stroke: var(--wire); stroke-width: 2.2; } .w.x { stroke: var(--violet); stroke-width: 3; } .w.no { stroke: var(--red); stroke-dasharray: 3 7; }
-.w.on { stroke: var(--ink); stroke-width: 3.4; } .w.x.on { stroke: var(--violet); stroke-width: 4.4; } .w.off { opacity: .16; } .w.new { stroke: var(--violet); stroke-width: 3.4; }
-.head { fill: var(--wire); } .head.x, .head.new { fill: var(--violet); } .head.on { fill: var(--ink); } .head.x.on { fill: var(--violet); } .head.off { opacity: .16; }
-.hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; stroke-linejoin: round; } .locked .hit { pointer-events: none; }
+.w { fill: none; stroke: var(--c, var(--wire)); stroke-width: 2.4; } .w.x { stroke-width: 3.4; } .w.no { stroke: var(--red); stroke-dasharray: 3 7; }
+.w.on { stroke-width: 4; } .w.x.on { stroke-width: 5; } .w.off { opacity: .16; } .w.new { stroke: var(--violet); stroke-width: 3.4; }
+.head { fill: var(--c, var(--wire)); } .head.new { fill: var(--violet); } .head.off { opacity: .16; }
+.hit { fill: none; stroke: transparent; stroke-width: max(16px, calc(16px * var(--z, 1))); pointer-events: stroke; stroke-linejoin: round; } .locked .hit { pointer-events: none; }
 .pin { fill: var(--violet); stroke: var(--bg); stroke-width: 2.5; }
-.grip { fill: var(--card); stroke: var(--violet); stroke-width: 3; pointer-events: all; cursor: grab; }
-.joint { fill: var(--wire); } .joint.on { fill: var(--ink); } .joint.off { opacity: .16; } .corner { fill: var(--violet); }
+.knob { transform: scale(var(--z, 1)); fill: var(--card); stroke: var(--violet); stroke-width: 2.2; pointer-events: all; } .knob .room { fill: transparent; stroke: none; }
+.knob:hover, .knob.mid, .knob.turn { fill: var(--violet); stroke: var(--card); } .knob.end { cursor: grab; } .knob.turn { cursor: move; } .knob.flat { cursor: ns-resize; } .knob.upright { cursor: ew-resize; }
+.knob.step { opacity: .75; } .knob.port-at { stroke: var(--green); pointer-events: none; } .knob.plug { fill: color-mix(in srgb, var(--green) 35%, transparent); stroke: var(--green); stroke-width: 3; pointer-events: none; } @media (pointer: coarse) { .knob .room { r: 18px; } }
+.joint { fill: var(--c, var(--wire)); } .joint.off { opacity: .16; } .corner { fill: var(--violet); }
 .held { fill: none; stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; } .ants { fill: none; stroke: var(--card); stroke-width: 1.8; stroke-dasharray: 6 6; animation: ants .7s linear infinite; } @keyframes ants { to { stroke-dashoffset: -12; } }
 .w.broken { stroke: var(--ink); stroke-dasharray: 5 4; } .drawing .broken, .drawing .cross { display: none; } .cross { fill: none; stroke: var(--red); stroke-width: 3; }
 .guide { stroke: var(--pink); stroke-width: 1.6; stroke-dasharray: 5 5; }
-.tag { fill: var(--violet); } .tagt { fill: var(--on); font-size: 15px; font-weight: 650; text-anchor: middle; }
+.tag { fill: var(--c, var(--violet)); } .tagt { fill: var(--on); font-size: 15px; font-weight: 650; text-anchor: middle; }
 
 /* a stage */
 .n { position: absolute; left: 0; top: 0; width: 216px; background: var(--card); border-radius: 16px; box-shadow: 0 0 0 1px var(--line), 0 2px 7px rgb(20 20 30 / .06); cursor: pointer; --c: var(--grey); }
@@ -88,7 +90,7 @@ svg.wires { position: absolute; left: 0; top: 0; width: 10px; height: 10px; over
 .bar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; background: var(--card); border-radius: 18px; padding: 6px; box-shadow: var(--lift); z-index: 4; max-width: calc(100% - 20px); overflow-x: auto; scrollbar-width: none; container-type: normal; }
 .bar button { min-width: 44px; min-height: 44px; padding: 0 10px; display: flex; gap: 7px; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 600; white-space: nowrap; touch-action: none; flex: none; }
 .bar button:hover:not(:disabled) { background: var(--soft); } .bar button svg { color: var(--c, currentColor); } .bar hr { width: 1px; height: 26px; border: 0; background: var(--line); margin: 0 5px; flex: none; }
-#ltool { position: absolute; z-index: 5; display: flex; background: var(--card); border-radius: 14px; padding: 4px; box-shadow: var(--lift); transform: translate(-50%, calc(-100% - 14px)); }
+#ltool { position: absolute; z-index: 5; display: flex; background: var(--card); border-radius: 14px; padding: 4px; box-shadow: var(--lift); }
 #ltool button { padding: 0 11px; font-size: 13.5px; font-weight: 600; display: flex; gap: 6px; align-items: center; } #ltool button:hover { background: var(--soft); }
 #menu { position: fixed; z-index: 20; width: 280px; max-height: min(430px, 70vh); overflow: auto; background: var(--card); border-radius: 16px; padding: 8px; box-shadow: var(--lift), 0 0 0 1px var(--line); }
 #menu p { margin: 8px 10px 2px; font-size: 13px; color: var(--muted); font-weight: 600; } #menu p:empty { display: none; }

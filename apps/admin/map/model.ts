@@ -27,8 +27,11 @@ export interface Bend { at: number; area?: string }
  */
 export interface Shape { leave: 'left' | 'right'; enter: Side; bends: Bend[]; auto?: boolean }
 
-/** One way out of a stage. `enter` and `leave`: the sides of the stages a person chose for its line. */
-export interface Exit { id: string; label: string; to: string | null; shape?: Shape; enter?: Side; leave?: 'left' | 'right' }
+/**
+ * One way out of a stage. `enter` and `leave`: the sides of the stages a person chose for its line. `at`: how far along
+ * the side `enter` it goes in, from 0 to 1; without it, at the usual place.
+ */
+export interface Exit { id: string; label: string; to: string | null; shape?: Shape; enter?: Side; at?: number; leave?: 'left' | 'right' }
 /** `locked`: a rule that protects the teams' data, which nobody can take off the map. */
 export interface Rule { text: string; locked?: boolean }
 /** A check's rules for one exit: one true rule is enough. */
@@ -201,12 +204,13 @@ export function placed(others: readonly { exit: Exit; h: number }[], held: Exit,
   return [...exits.slice(0, above), held, ...exits.slice(above)];
 }
 
-/** All lines to a stage go in at one side: those that go in at another one find their way again. */
-export function enterAt(map: StageMap, id: string, side: Side): void {
+/** Makes all lines to a stage go in at one place. Those that went in at another side find their way again. */
+export function enterAt(map: StageMap, id: string, side: Side, at?: number): void {
   for (const { exit } of allExits(map)) {
     if (exit.to !== id) continue;
-    if (exit.shape && exit.shape.enter !== side) delete exit.shape;
-    if (exit.enter && exit.enter !== side) delete exit.enter;
+    if (exit.shape && (exit.shape.enter !== side || exit.shape.auto)) delete exit.shape;
+    exit.enter = side;
+    if (at === undefined) delete exit.at; else exit.at = at;
   }
 }
 
@@ -214,6 +218,7 @@ export function enterAt(map: StageMap, id: string, side: Side): void {
 export function clearLine(exit: Exit): void {
   delete exit.shape;
   delete exit.enter;
+  delete exit.at;
   delete exit.leave;
 }
 

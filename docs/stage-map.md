@@ -53,27 +53,41 @@ run `npm run build:map`; the `pre-commit` hook does it too, and
 
 A line is flat and upright parts in turn, and `shape.ts` keeps one number
 for each part, its place. So a line has no points it must come back to, and
-`withoutLoops` cuts any circle that is left. A line works as a wire does in
-LabVIEW:
+`withoutLoops` cuts any circle that is left. A line that nobody touched works
+as a wire does in LabVIEW, and one that a person moves works as a connector
+does in draw.io: **what the person places stays there**.
 
 - A new line finds its way round the stages, with few turns and crossings
-  (`route.ts`, A* on the places where a line may turn). Lines to one stage
-  join.
-- A line leaves a stage at its right side and goes in at the left side. All
-  lines to one stage go in at one place, as wires into a terminal do. When a
-  person drags the end of a line to another side, the other lines to that
-  stage follow (`enterAt`).
+  (`route.ts`, A* on the places where a line may turn). It leaves a stage at
+  its right side and goes in at the left side. Lines to one stage go in at one
+  place and join, as wires into a terminal do.
 - After that it keeps its shape. When a stage moves, only the parts beside
-  it get longer or shorter (`stretched`). A line that cannot fit any more
-  finds its way again.
+  it get longer or shorter (`stretched`). A line that found its own way and
+  cannot fit any more finds another.
+- A line that a person placed is never refused and never finds another way
+  (`settled`). It goes where they put it, also near or under a stage. When
+  its ends do not allow that, as after a stage moved, it keeps as many of its
+  parts as it can (`kept`).
+- An end goes in at any point on the outline of a stage (`Exit.at`), stays at
+  that point when the stage moves, and takes no other line along. In the
+  middle of a stage it goes to the usual place. The four usual places and the
+  ends of other lines pull it a little; the Alt key turns that off, and turns
+  off the pull to a straight line too. The start goes to the other side of
+  its stage, or to another exit: two exits with lines change them.
+- The selected line has handles of one size at every zoom (`handlesHtml`): its
+  ends, the middle of each part, each corner, and on a long part two that
+  break it in two (`splitPart`). A press takes the nearest line, the selected
+  one first (`lineNear`).
+- A line, its arrow and its dots have the color of the stage that it goes into.
 - While a person draws, a press sets a corner, the space bar changes the
   way it turns, `A` stops the automatic way, Shift and a press take the last
   corner back, and Escape stops.
 - One press selects a part, two the line, three all lines that join it.
-  A part moves with a drag or the arrow keys, together with every part of
-  the lines to the same stage that lies on it or goes on from it (`trunkOf`,
-  `moveParts`): lines that share a part keep it. "Clean up" finds a new way for
-  one line, and "Arrange" places a whole area.
+  A part moves with a drag or the arrow keys, and so does the same part of each
+  line that goes through the point where the person holds it (`trunkOf`,
+  `moveParts`). Held where it is alone, a line goes away from the others, and
+  "Move only this line" does that where they are together. "Clean up" finds a
+  new way for one line, and "Arrange" places a whole area.
 - A dot shows where lines join. There the corner is sharp, and other corners
   are round, so the dot is where the lines meet.
 - The exits of a stage move up and down with a drag of their row
@@ -94,6 +108,8 @@ help pages, and the map keeps them:
 | Nothing lies on a wire, and no wire is hidden | [Wiring techniques to avoid][na] | a line keeps `MARGIN` from each stage; `spread.ts` puts lines to different stages side by side |
 | A dot shows a junction; no dot means that wires only cross | [Block diagram options][no] | `junctions`, sharp corners at a dot |
 | The parts beside a moved part stretch | [Moving wires][nm] | `moveParts` |
+| A connector goes in at any point on the outline of a shape, and stays there | [draw.io: fixed connectors][df] | `Exit.at`, `alongSide` |
+| A person drags any part of a connector to where they want it | [draw.io: waypoints][dw] | `kept`, `settled`, the handles |
 | One click takes a part, two a branch, three the whole wire | [Moving wires][nm] | the same, with a line for a branch |
 | `A` stops the automatic way, the space bar turns the corner | [Routing wires][nr] | `drawing.ts` |
 | "Clean up" for one wire or for the whole diagram | [Routing wires][nr] | "Clean up" and "Arrange" |
@@ -103,6 +119,8 @@ One rule is the other way round. A LabVIEW wire has one source and many ends,
 because it carries a value. Here many stages can send work to one stage, so
 lines join on their way in.
 
+[df]: https://www.drawio.com/docs/manual/connectors/connector-fixed-vs-floating/
+[dw]: https://www.drawio.com/docs/manual/connectors/waypoints-connectors/
 [nd]: https://rajsite.github.io/unofficial-lvdocs/lvconcepts/Designing_the_Block_Diagram.html
 [nr]: https://www.ni.com/docs/en-GB/bundle/labview/page/routing-wires.html
 [na]: https://www.ni.com/docs/en-US/bundle/labview/page/wiring-techniques-to-avoid.html
@@ -126,6 +144,9 @@ line. The number of all of them is beside the name of the videos' area, and
 the replay shows both as they were.
 
 ## Drafts
+
+Every change is kept by itself, without a button. "Save" is there because
+people look for it: it gives the draft a name and says that it is kept.
 
 `ops.map_drafts` holds each draft and `ops.map_versions` its versions, for
 all admins. `ops_map_save` answers `changed` when another person saved after

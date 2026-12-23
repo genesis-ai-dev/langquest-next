@@ -43,6 +43,7 @@ export class Drafts {
 
   constructor(private readonly editor: Editor) {
     editor.el('draft').addEventListener('click', () => this.menu());
+    editor.el('save').addEventListener('click', () => this.askSave());
     editor.el('history').addEventListener('click', () => {
       editor.openPanel(editor.panelName === 'history' ? null : 'history');
       if (editor.panelName === 'history') void this.readVersions();
@@ -117,11 +118,13 @@ export class Drafts {
     clearTimeout(this.saving);
     this.saving = setTimeout(() => { void this.saveNow(); }, SAVE_MS);
   }
-  private async saveNow(): Promise<void> {
+  /** Answers whether the draft is in a store now. */
+  private async saveNow(): Promise<boolean> {
     const here = this.keepHere();
     const there = await this.send();
     if (this.open === 'today') this.say('');
-    else this.say(there ? 'Saved for the team' : here ? 'Saved in this browser' : 'Not saved. Keep this page open.');
+    else this.say(there ? 'Saved' : here ? 'Saved in this browser' : 'Not saved. Keep this page open.');
+    return there || here;
   }
   private keepHere(): boolean {
     // A full store takes fewer versions.
@@ -176,6 +179,25 @@ export class Drafts {
     } catch { /* the versions of this browser show */ }
   }
 
+  /**
+   * "Save": every change is kept without it. A person looks for this button all the same (Caleb Koster, 2026-12-23), so
+   * it gives the draft a name that they know again, and says that the draft is kept and where it is.
+   */
+  private askSave(): void {
+    const { editor } = this;
+    if (editor.look) editor.closeLook();
+    const { draft } = this;
+    editor.menus.askName(editor.el('save'), draft?.name ?? '', (name) => {
+      const kept = draft ?? this.add(editor.map, "today's map");
+      kept.name = name;
+      kept.unsent = true;
+      editor.menus.drawBars();
+      clearTimeout(this.saving);
+      this.say('Saving…');
+      void this.saveNow().then((safe) => editor.say(safe ? `"${name}" is saved, and each later change to it too. Open it again from the menu at the top left.` : 'This is not saved. Keep this page open.'));
+    });
+  }
+
   // ---- the menu of drafts ----
 
   private show(id: string): void {
@@ -194,7 +216,7 @@ export class Drafts {
     const row = (d: Draft) => `<button data-open="${esc(d.id)}">${icon('arrange')}<span>${esc(d.name)}${d === draft ? ' (open)' : ''}<small>${esc(when(d.at))}</small></span></button>`;
     const html = `<button data-open="today">${icon('lock')}<span>Today's map<small>How it works now. It does not change.</small></span></button>`
       + [...this.drafts.values()].sort((a, b) => b.at - a.at).map(row).join('')
-      + `<p>${draft ? `"${esc(draft.name)}"` : ''}</p><button data-new="1">${icon('plus')}<span>${draft ? 'New draft from this one' : 'New draft'}</span></button>`
+      + `<p>${draft ? `"${esc(draft.name)}". ` : ''}Each change is saved by itself.</p><button data-new="1">${icon('plus')}<span>${draft ? 'New draft from this one' : 'New draft'}</span></button>`
       + (draft ? `<button data-rename="1">${icon('check')}<span>Rename</span></button><button data-delete="1" class="c-red">${icon('close')}<span>Delete this draft</span></button>` : '');
     editor.menus.openUnder(button, html, (d) => {
       if (d.open) this.show(d.open);
