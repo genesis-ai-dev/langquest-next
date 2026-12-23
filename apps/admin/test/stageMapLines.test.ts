@@ -3,7 +3,7 @@ import { arrange } from '../map/arrange';
 import type { Exit, Stage } from '../map/model';
 import { copyOf, stageOf } from '../map/model';
 import { lineScore, routeLines, type Edge, type Routes } from '../map/route';
-import { firstPoints, fitting, joined, junctions, lineThrough, movePart, pointAt, selfCrossings, shapeOf, stretched, tidy, together, touches, withoutLoops, type Box, type Point } from '../map/shape';
+import { firstPoints, fitting, joined, junctions, lineThrough, movePart, moveParts, pathOf, pointAt, selfCrossings, shapeOf, stretched, tidy, together, touches, trunkOf, withoutLoops, type Box, type Point } from '../map/shape';
 import { TODAY } from '../map/today';
 
 /** The map as the page lays it out, without a browser: a stage is 216 wide, and each exit is one row of its box. */
@@ -173,6 +173,55 @@ describe('lines as wires in LabVIEW', () => {
     expect(junctions([a, [[0, 50], [200, 50]]])).toEqual([[100, 50]]);
     expect(junctions([a])).toEqual([]);
     expect(together(a, [[50, 1], [90, 1]])).toBe(40);
+  });
+});
+
+describe('lines that join, when a person moves the part they share', () => {
+  const shared = (routes: Routes, key: string) => new Map(Object.entries(routes).filter(([, r]) => r.net === routes[key]!.net).map(([k, r]) => [k, r.points]));
+
+  it('hold each part that lies on it or goes on from it, and no other', () => {
+    const lines = new Map<string, Point[]>([
+      ['a', [[0, 0], [100, 0], [100, 60], [200, 60]]],
+      ['b', [[0, 90], [100, 90], [100, 60], [200, 60]]],
+      ['c', [[0, 200], [100, 200], [100, 150], [200, 150]]],
+      ['d', [[0, 30], [140, 30], [140, 60], [200, 60]]],
+    ]);
+    expect(trunkOf(lines, 'a', 2)).toEqual({ flat: false, at: 100, lo: 0, hi: 90, on: [{ key: 'a', parts: [2] }, { key: 'b', parts: [2] }] });
+    expect(trunkOf(lines, 'c', 2).on).toEqual([{ key: 'c', parts: [2] }]);
+    expect(trunkOf(lines, 'd', 3)).toMatchObject({ flat: true, at: 60, lo: 100, hi: 200, on: [{ key: 'a' }, { key: 'b' }, { key: 'd' }] });
+  });
+
+  it('go to one place, all of them, with no loop, on the whole map', () => {
+    const b = board();
+    const routes = b.route();
+    const next = random(11);
+    const boxes = b.boxes();
+    let many = 0;
+    for (const key of Object.keys(routes)) for (let part = 2; part < routes[key]!.points.length - 1; part += 1) {
+      const trunk = trunkOf(shared(routes, key), key, part);
+      if (trunk.on.length < 2) continue;
+      many += 1;
+      const lines = trunk.on.map(({ key: k, parts }) => {
+        const [id, exit] = k.split('/') as [string, string];
+        const r = routes[k]!;
+        return { parts, points: r.points, ends: { from: boxes[id]!, to: boxes[b.edges().find((e) => e.key === k)!.to!]!, exit, leave: r.leave, enter: r.enter } };
+      });
+      const moved = moveParts(lines, trunk.flat, trunk.at + (next() - 0.5) * 120, Object.values(boxes));
+      if (!moved) continue;
+      expect(moved).toHaveLength(lines.length);
+      for (const points of moved) expect(selfCrossings(points), key).toBe(0);
+      const axis = trunk.flat ? 1 : 0;
+      const held = moved[trunk.on.findIndex((o) => o.key === key)]!;
+      const places = moved.map((points) => new Set(points.slice(1).flatMap((q, i) => (Math.abs(points[i]![axis] - q[axis]) < 0.5 ? [Math.round(q[axis])] : []))));
+      const mine = [...places[moved.indexOf(held)]!];
+      expect(mine.some((at) => places.every((p) => p.has(at))), key).toBe(true);
+    }
+    expect(many).toBeGreaterThan(5);
+  });
+
+  it('meet in a sharp corner, so that the dot is on the lines', () => {
+    const turn: Point[] = [[0, 0], [100, 0], [100, 60], [200, 60]];
+    expect(pathOf(turn, 9, [[100, 60]])).toBe('M0 0L91 0Q100 0 100 9L100 60Q100 60 100 60L200 60');
   });
 });
 

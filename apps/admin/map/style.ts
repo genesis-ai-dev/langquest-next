@@ -53,7 +53,7 @@ svg.wires { position: absolute; left: 0; top: 0; width: 10px; height: 10px; over
 .pin { fill: var(--violet); stroke: var(--bg); stroke-width: 2.5; }
 .grip { fill: var(--card); stroke: var(--violet); stroke-width: 3; pointer-events: all; cursor: grab; }
 .joint { fill: var(--wire); } .joint.on { fill: var(--ink); } .joint.off { opacity: .16; } .corner { fill: var(--violet); }
-.ants { fill: none; stroke: var(--card); stroke-width: 1.8; stroke-dasharray: 6 6; animation: ants .7s linear infinite; } @keyframes ants { to { stroke-dashoffset: -12; } }
+.held { fill: none; stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; } .ants { fill: none; stroke: var(--card); stroke-width: 1.8; stroke-dasharray: 6 6; animation: ants .7s linear infinite; } @keyframes ants { to { stroke-dashoffset: -12; } }
 .w.broken { stroke: var(--ink); stroke-dasharray: 5 4; } .drawing .broken, .drawing .cross { display: none; } .cross { fill: none; stroke: var(--red); stroke-width: 3; }
 .guide { stroke: var(--pink); stroke-width: 1.6; stroke-dasharray: 5 5; }
 .tag { fill: var(--violet); } .tagt { fill: var(--on); font-size: 15px; font-weight: 650; text-anchor: middle; }

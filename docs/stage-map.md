@@ -65,8 +65,12 @@ LabVIEW:
   way it turns, `A` stops the automatic way, Shift and a press take the last
   corner back, and Escape stops.
 - One press selects a part, two the line, three all lines that join it.
-  A part moves with a drag or the arrow keys. "Clean up" finds a new way for
+  A part moves with a drag or the arrow keys, together with every part of
+  the lines to the same stage that lies on it or goes on from it (`trunkOf`,
+  `moveParts`): lines that share a part keep it. "Clean up" finds a new way for
   one line, and "Arrange" places a whole area.
+- A dot shows where lines join. There the corner is sharp, and other corners
+  are round, so the dot is where the lines meet.
 - An exit with no line is a stub with a red ×.
 
 ## The numbers and the replay

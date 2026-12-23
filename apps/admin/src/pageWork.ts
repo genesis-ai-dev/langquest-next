@@ -53,9 +53,12 @@ function aboutSaid(ms) {
   if (ms < 85 * 60000) return Math.round(ms / 60000) + ' min';
   return Math.round(ms / 3600000) + ' h';
 }
-/** How long an answer usually takes, from the last ones: the middle of the newest 10. null with fewer than 3. */
+/**
+ * How long an answer to a person usually takes, from the last ones: the middle of the newest 10. null with fewer than 3.
+ * What Claude's nightly look asked for (claude) does not count: 10 at once wait in a line for hours.
+ */
 function usualMs(items) {
-  const took = (items || []).filter((x) => x && x.at && x.answeredAt).sort((a, b) => Date.parse(b.answeredAt) - Date.parse(a.answeredAt)).slice(0, 10)
+  const took = (items || []).filter((x) => x && x.at && x.answeredAt && !x.claude).sort((a, b) => Date.parse(b.answeredAt) - Date.parse(a.answeredAt)).slice(0, 10)
     .map((x) => Date.parse(x.answeredAt) - Date.parse(x.at)).filter((t) => t > 0).sort((a, b) => a - b);
   return took.length < 3 ? null : took[Math.floor(took.length / 2)];
 }

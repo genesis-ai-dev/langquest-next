@@ -14,7 +14,7 @@ const work = new Function(`
   return { aboutSaid, usualMs, waitSaid, workSteps, workWait };
 `)() as {
   aboutSaid: (ms: number) => string;
-  usualMs: (items: { at?: string; answeredAt?: string | null }[]) => number | null;
+  usualMs: (items: { at?: string; answeredAt?: string | null; claude?: boolean }[]) => number | null;
   waitSaid: (passed: number, usual: number | null) => { text: string; done: number | null; late: boolean };
   workSteps: (steps: Step[]) => string;
   workWait: (at: string, usual: number | null) => string;
@@ -35,6 +35,12 @@ describe('how long an answer takes', () => {
     expect(work.usualMs([took(3, 1), took(90, 2), took(5, 3), { at: '2026-12-04T00:00:00Z', answeredAt: null }])).toBe(5 * MIN);
     // Ten old slow ones do not count once there are ten newer ones.
     expect(work.usualMs([...Array.from({ length: 10 }, (_, i) => took(500, 1 + i)), ...Array.from({ length: 10 }, (_, i) => took(4, 11 + i))])).toBe(4 * MIN);
+  });
+
+  it('counts only what people sent: Claude\'s own ten of a night wait in a line', () => {
+    const took = (min: number, day: number, claude: boolean) => ({ at: new Date(Date.UTC(2026, 11, day)).toISOString(), answeredAt: new Date(Date.UTC(2026, 11, day) + min * MIN).toISOString(), claude });
+    expect(work.usualMs([took(12, 1, false), took(23, 2, false), took(35, 3, false), ...Array.from({ length: 10 }, () => took(370, 4, true))])).toBe(23 * MIN);
+    expect(work.usualMs(Array.from({ length: 10 }, () => took(370, 4, true)))).toBeNull();
   });
 
   it('fills the bar to the usual time, and says when it takes longer', () => {

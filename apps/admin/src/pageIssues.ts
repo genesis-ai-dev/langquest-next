@@ -1058,7 +1058,7 @@ const inputSaid = (i) => '<li><small>' + esc(i.kind === 'comment' ? 'Comment' : 
 function videoWork(ins, started) {
   const fix = ins.fix, open = !!fix && fix.state === 'open';
   const pr = fix && fix.pr ? outLink(PR_URL + fix.pr, 'PR ' + esc(fix.pr)) : fix && safeLink(fix.run) ? outLink(fix.run, 'Watch the run on GitHub') : '';
-  const usual = usualMs(((VIDEOS && VIDEOS.changes) || []).filter((c) => c.state === 'merged').map((c) => ({ at: c.asked, answeredAt: c.at })));
+  const usual = usualMs(((VIDEOS && VIDEOS.changes) || []).filter((c) => c.state === 'merged').map((c) => ({ at: c.asked, answeredAt: c.at, claude: c.by === 'claude' })));
   return '<div class="ilive" role="status" aria-live="polite">' + workGot('Sent', ins.at) + (fix && fix.note ? '<p class="lkind">' + esc(fix.note) + '</p>' : '') +
     '<p class="lnow">' + esc(fix ? FIX_STATE[fix.state] : started ? STARTS_SAID : 'Claude starts on it at its next fix run, ' + fixRunSaid() + '.') + '</p>' +
     workSteps([

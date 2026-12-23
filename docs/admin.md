@@ -1138,7 +1138,8 @@ said, then where Claude is with it) and the box to tell Claude what to do.
 Every chat with Claude shows one status while a message waits
 (`pageWork.ts`, `docs/decisions/2026-12-23-the-map-chat-uses-the-claude-plan.md`):
 that it is sent, each step with its clock, what Claude does now, and the
-usual time for an answer, the middle of the last 10. For a question on a card
+usual time for an answer, the middle of the last 10 that people asked for
+(what Claude's nightly look sent does not count). For a question on a card
 or a page the steps come from the job of `card-questions.yml`
 (`GET /ops/api/run?question=1&since=`, `questionStages`); for an instruction
 on a video, from the record of its change.
