@@ -119,7 +119,9 @@ energy use under **Diagnostics → Performance Data**. This file does not record
 the app's general diagnostics answers, so check that App Privacy lists
 Diagnostics → Performance Data as Play lists App info and performance →
 Diagnostics (collected, used for App Functionality and Analytics, not for
-tracking) before the first iPhone build with it goes to review.
+tracking) before the first iPhone build with it goes to review. From 2026-12-23
+a session's record also says how long its steps took and how many kilobytes
+moved, which is Performance Data too, so no further answer changes.
 
 From 2026-12-23 the server also keeps, beside an iPhone's push token, the
 language the app shows there, so its alerts come in it, and deletes it with
