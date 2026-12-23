@@ -9,6 +9,7 @@ export const STYLE = `
   --on: light-dark(#fff, #16181D); --lift: 0 12px 40px rgb(15 15 30 / .16), 0 2px 6px rgb(15 15 30 / .08); }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
+.c-violet { --c: var(--violet); } .c-blue { --c: var(--blue); } .c-amber { --c: var(--amber); } .c-grey { --c: var(--grey); } .c-green { --c: var(--green); } .c-pink { --c: var(--pink); } .c-teal { --c: var(--teal); } .c-red { --c: var(--red); } .c-orange { --c: var(--orange); }
 #map { height: 100%; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.45; overflow: hidden; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) var(--side, 384px); outline: none; position: relative; }
 #map.shut { grid-template-columns: minmax(0, 1fr); }
 #map.sizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }

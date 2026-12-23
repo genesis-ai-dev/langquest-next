@@ -30,7 +30,7 @@ const MOST_VERSIONS = 60;
 /** How long after the last change a draft goes to the browser's store and to the team. */
 const SAVE_MS = 900;
 
-const freshId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+const freshId = () => crypto.randomUUID();
 const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const day = (at: number) => (new Date(at).toDateString() === new Date().toDateString() ? 'Today' : new Date(at).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }));
 
@@ -195,7 +195,7 @@ export class Drafts {
     const html = `<button data-open="today">${icon('lock')}<span>Today's map<small>How it works now. It does not change.</small></span></button>`
       + [...this.drafts.values()].sort((a, b) => b.at - a.at).map(row).join('')
       + `<p>${draft ? `"${esc(draft.name)}"` : ''}</p><button data-new="1">${icon('plus')}<span>${draft ? 'New draft from this one' : 'New draft'}</span></button>`
-      + (draft ? `<button data-rename="1">${icon('check')}<span>Rename</span></button><button data-delete="1" style="--c:var(--red)">${icon('close')}<span>Delete this draft</span></button>` : '');
+      + (draft ? `<button data-rename="1">${icon('check')}<span>Rename</span></button><button data-delete="1" class="c-red">${icon('close')}<span>Delete this draft</span></button>` : '');
     editor.menus.openUnder(button, html, (d) => {
       if (d.open) this.show(d.open);
       if (d.new) { this.add(editor.map, draft ? `"${draft.name}"` : "today's map"); this.show(this.open); this.save(); }

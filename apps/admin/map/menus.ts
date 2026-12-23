@@ -63,7 +63,7 @@ export class Menus {
     const { map } = this.editor;
     return [...bases, ...map.kinds.map((k) => k.id)].map((id) => {
       const kind = kindOf(map, id);
-      return `<button data-kind="${esc(id)}" style="--c:var(--${kind.color})">${icon(kind.like)}<span>${esc(kind.name)}<small>${esc(kind.about)}</small></span></button>`;
+      return `<button data-kind="${esc(id)}" class="c-${kind.color}">${icon(kind.like)}<span>${esc(kind.name)}<small>${esc(kind.about)}</small></span></button>`;
     }).join('');
   }
   /** Where an exit can go: a new stage, or one of the stages that may take it. */
@@ -73,7 +73,7 @@ export class Menus {
     const can = map.stages.filter((s) => s.id !== exit.to && !refusal(map, stage, exit, s));
     const html = `${exit.to ? `<button data-cut="1">${icon('close')}<span>Remove this line</span></button>` : ''}<p>"${esc(exit.label)}" goes to a new stage</p>`
       + `${this.kindRows(['check', 'claude', 'person', 'auto', 'end'])}<p>Or to</p>`
-      + can.map((s) => { const kind = kindOf(map, s.kind); return `<button data-to="${esc(s.id)}" style="--c:var(--${kind.color})">${icon(kind.like)}<span>${esc(s.name)}</span></button>`; }).join('');
+      + can.map((s) => { const kind = kindOf(map, s.kind); return `<button data-to="${esc(s.id)}" class="c-${kind.color}">${icon(kind.like)}<span>${esc(s.name)}</span></button>`; }).join('');
     this.open(x, y, html, (d) => {
       if (d.cut) editor.commit('Removed a line', () => { exit.to = null; clearLine(exit); });
       const to = stageOf(map, d.to);
@@ -108,7 +108,7 @@ export class Menus {
     const { map } = editor;
     const kinds = [...Object.keys(BASE), ...map.kinds.map((k) => k.id)].map((id) => {
       const kind = kindOf(map, id);
-      return `<button data-add="${esc(id)}" style="--c:var(--${kind.color})" title="${esc(kind.name)}: ${esc(kind.about)}. Drag it to the map." aria-label="Add: ${esc(kind.name)}">${icon(kind.like)}<span>${esc(kind.name)}</span></button>`;
+      return `<button data-add="${esc(id)}" class="c-${kind.color}" title="${esc(kind.name)}: ${esc(kind.about)}. Drag it to the map." aria-label="Add: ${esc(kind.name)}">${icon(kind.like)}<span>${esc(kind.name)}</span></button>`;
     }).join('');
     const tool = (does: string, label: string, drawing: Parameters<typeof icon>[0], off = false) => `<button data-do="${does}" aria-label="${label}" title="${label}"${off ? ' disabled' : ''}>${icon(drawing)}</button>`;
     const html = `${kinds}<hr><button data-do="arrange" title="Put all stages and lines in order">${icon('arrange')}<span>Arrange</span></button><hr>`

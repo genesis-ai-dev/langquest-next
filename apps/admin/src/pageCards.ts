@@ -53,6 +53,8 @@ function viewOf(hash, sections) {
   if (h === 'all') return { name: 'all' };
   // The Map, and the one page of the menu's folded group (pageShell.ts NAV fold).
   if (h === 'map') return { name: 'map' };
+  // The map of the videos and the issues, which a person can change (pageStageMap.ts).
+  if (h === 'stages') return { name: 'stages' };
   if (h === 'systems') return { name: 'fold', id: 'systems' };
   const g = /^g\/([a-z0-9_]+)(?:\/(.+))?$/.exec(h);
   if (g && sections.some((s) => s.id === g[1])) {

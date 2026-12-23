@@ -14,7 +14,7 @@ the app's Worker hands it those paths through its `OPS` service binding
 app's page from ever answering them. On a local Worker started without it,
 `/ops-dashboard` says it is not set up.
 
-It reads, with eight exceptions (decisions.md 162): marking feedback seen,
+It reads, with nine exceptions (decisions.md 162): marking feedback seen,
 done or open again, running a server job now, granting or declining an
 organization's blue check request (decisions.md 173, docs/verified-organizations.md),
 connecting a tutorial channel on YouTube and choosing the videos to put
@@ -22,7 +22,8 @@ up there (decisions.md 180, below), leaving a note about a tutorial
 video or accepting, editing or rejecting a change Claude suggests for one
 (decisions.md 186), saying what became of a reply Claude suggested for a
 comment (posted by a person, or none needed), telling Claude what to do with a user issue
-(`docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md`), and marking an account's quiet installs not an issue. For those the page posts
+(`docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md`), marking an account's quiet installs not an issue, and saving or deleting a
+draft of the Videos and issues map (docs/stage-map.md). For those the page posts
 to `/ops/api/actions`; this Worker, which holds no writer's key, passes the
 action and the person's own token to the app Worker's `OpsActions`
 entrypoint (`APP_ACTIONS` binding), which checks the token itself (a live
@@ -139,6 +140,7 @@ the page loads to exactly one section.
 | User reports | `diag.ops_user_reports` (migration `20261124061500_user_reports.sql`): each report a person sent from help mode in the last 90 days, a problem or an idea, with its words, screen, whether it has a screenshot, picture or voice note, what the watch for user issues decided about it and its Linear issue's state, words and priority; reports from `ops.watch_ignored` accounts only counted. No line of its own: each open problem is a user issue already. The menu line counts the open problems and says Fix soon while one is open | `DIAG_DATABASE_URL`, the migration |
 | User issues | `diag.ops_user_issues`: each Linear issue the watch for user issues filed or commented on and each kind it found already fixed, the last 90 days, open ones first, with its state in Linear, the pull request that fixed it and when, and the last look; each issue's lines in words (`context`, `problem`, `solution`, migration `20261118070000_user_issue_words.sql`; `known`, migration `20261121231500_user_issue_known.sql`); each issue's instructions from an admin with Claude's answers (`diag.ops_user_issue_notes`, migration `20261118073000_user_issue_notes.sql`; before it, the cards have no box); and each dashboard line's decision (`lines`, migration `20261117213500_ops_lines_linear.sql`) (`docs/diagnostics.md`, migration `20261103204500_user_issues_fixed.sql`). Issues open in Linear are a watch; a look that failed is a problem | `DIAG_DATABASE_URL`, the migration |
 | Tutorial videos | `diag.ops_tutorials`: each app language's YouTube channel and when it was connected, each video's newest version not on YouTube (ready, or chosen and waiting, with the last failure's code), and the count up in each language; never a token (migration `20261028090000_tutorial_videos.sql`). `diag.ops_tutorial_feedback`: Claude's suggestions with what each answers, what came in that it has not looked at or suggested nothing for, and its last look (migration `20261029120000_tutorial_feedback.sql`) | `DIAG_DATABASE_URL`, the migrations; Connect and Publish need `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET` on the app's Worker; filing an accepted code change in Linear at once needs `LINEAR_API_KEY` there |
+| Videos and issues map (its own page, `#stages`) | every stage a tutorial video or an issue goes through, with what waits there now, and the last 72 hours as dots along the lines; an admin changes it as a draft, by hand or with Claude (`docs/stage-map.md`). No lines | `DIAG_DATABASE_URL`, migration `20261223180000_stage_map.sql`; `ADMIN_GITHUB_TOKEN` for the pull requests; `ADMIN_ANTHROPIC_KEY` for Claude in its chat |
 | People and organizations | `diag.ops_people` and `ops_orgs`, counted, never named; an organization opens its own page at `/ops-dashboard/org/<id>` (`diag.ops_org` and its installs' sync errors) | `DIAG_DATABASE_URL`, the migration |
 | Storage and backups | Supabase's backups and point-in-time recovery, R2's size (`r2StorageAdaptiveGroups`), files lost on phones, the nightly R2 check | `DIAG_DATABASE_URL`; `ADMIN_SUPABASE_TOKEN` with read access to database backups; `ADMIN_CLOUDFLARE_TOKEN` |
 | Expiry dates | each provider token's end date where its provider reports one (Cloudflare, GitHub), Apple's certificates and provisioning profiles, and the dates in `apps/admin/expiry.json` | the tokens; the file needs nothing |
@@ -515,6 +517,13 @@ without showing it, and once you have the ones you want, run
   permissions: Actions Read and write, nothing else; an expiry. Then
   `npm run env:update -- production OPS_RUN_GITHUB_TOKEN` and
   `npm run secrets -- production`.
+- **`ADMIN_ANTHROPIC_KEY`** (Claude in the chat of the Videos and issues map,
+  `docs/stage-map.md`; not read-only: each message costs money).
+  platform.claude.com > Settings > API keys > Create key, in a workspace of
+  its own with a monthly spend limit. Then
+  `npm run env:update -- production ADMIN_ANTHROPIC_KEY` and
+  `npm run secrets -- production`. Without it the chat says that Claude is
+  not connected, and the rest of the map works.
 - **`ADMIN_EXPO_TOKEN`** (App builds and updates). On expo.dev, open the
   account that owns LangQuest Next > Settings > Robot users > Create
   robot, role Viewer (if builds then show "Could not read", give it
@@ -765,7 +774,8 @@ The page has a short menu on the left (`apps/admin/src/pageShell.ts` `NAV`,
 `docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`): Overview;
 The product (Releases, Phones and browsers, People and organizations,
 Uploads, Work safety, Roadmap); Care (User reports, User issues, Research,
-Support, Tutorial videos, Nightly tests); one line Systems; and Map.
+Support, Tutorial videos, Nightly tests); the Videos and issues map
+(`docs/stage-map.md`); one line Systems; and Map.
 Systems (`#systems`, `drawFold` in `pageSummary.ts`) is a page with one row
 for each page behind the scenes (Server jobs, Database, Web traffic, Storage
 and cost, Keys and access, Verse timings): its dot, its sentence and how many

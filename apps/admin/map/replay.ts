@@ -109,6 +109,8 @@ export class Replay {
       + `<input type="range" id="replay-time" min="${past.from}" max="${past.now}" step="60" aria-label="The last 72 hours"><div class="days">${daysHtml(past)}</div></div>`
       + `<button class="pill" data-replay="now">Now</button><button class="ic" data-replay="close" aria-label="Close the replay">${icon('close')}</button>`
       + `<p class="hint"><i class="sq"></i>a video <i class="rd"></i>an issue${past.note ? `. ${esc(past.note)}` : ''}</p>`;
+    // The dashboard's page allows no style written in HTML.
+    for (const day of this.editor.el('replay').querySelectorAll<HTMLElement>('.days span')) day.style.left = `${day.dataset.left}%`;
   }
   private setPlaying(on: boolean): void {
     const { past } = this;
@@ -277,7 +279,7 @@ function daysHtml(past: Past): string {
   let html = '';
   for (; day.getTime() / 1000 < past.now; day.setDate(day.getDate() + 1)) {
     const left = (100 * (day.getTime() / 1000 - past.from)) / (past.now - past.from);
-    if (left > 4 && left < 96) html += `<span style="left:${left.toFixed(1)}%">${esc(day.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }))}</span>`;
+    if (left > 4 && left < 96) html += `<span data-left="${left.toFixed(1)}">${esc(day.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }))}</span>`;
   }
   return html;
 }
