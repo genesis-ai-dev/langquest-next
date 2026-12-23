@@ -415,6 +415,18 @@ describe('the app\'s own words in small letters inside a sentence', () => {
     expect(lowerOwnWords('se pidió a Alguien', { who: 'Alguien' }, es)).toBe('se pidió a alguien');
   });
 
+  it('joins Portuguese "a" to the article of the app\'s own phrase', () => {
+    const pt = { people: [], languages: [], beforeLanguage: /^$/, joined: ['a equipe ', 'a organização'] };
+    expect(lowerOwnWords('Pedir a a equipe Peer check de novo', { target: 'a equipe Peer check' }, pt)).toBe('Pedir à equipe Peer check de novo');
+    expect(lowerOwnWords('Kabwa adicionado a a organização.', { org: 'a organização' }, pt)).toBe('Kabwa adicionado à organização.');
+    // After another word, alone, or after a word that only ends in "a".
+    expect(lowerOwnWords('Enviar para a equipe Peer check', { target: 'a equipe Peer check' }, pt)).toBe('Enviar para a equipe Peer check');
+    expect(lowerOwnWords('a equipe Peer check', { target: 'a equipe Peer check' }, pt)).toBe('a equipe Peer check');
+    // A person's name, and a word a team gave.
+    expect(lowerOwnWords('Pedir a Ana', { target: 'Ana' }, pt)).toBe('Pedir a Ana');
+    expect(lowerOwnWords('Vincula a a mutu.', { word: 'a mutu' }, pt)).toBe('Vincula a a mutu.');
+  });
+
   it('leaves a name standing alone, and one a team gave', () => {
     expect(lower('Langue : Anglais. La changer', { language: 'Anglais' })).toBe('Langue : Anglais. La changer');
     expect(lower('Mots en Kabwa', { language: 'Kabwa' })).toBe('Mots en Kabwa');

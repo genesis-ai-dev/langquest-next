@@ -1,16 +1,19 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commands, foldLanguage, HlcClock, languageLines, recordTimeline, type AnyEvent, type LanguageState } from '@langquest-next/core';
-import { pathSteps } from '../src/passage/pathModel';
+import { pathSteps, teamSteps } from '../src/passage/pathModel';
 import {
   askButtonLabel, askForLabel, currentCheck, doCheckButton, elseMove, elseOptions, historyAction, historyMove, lastCheckLine, listenerLabel, listenersLine, mainMove, nothingToAsk, passageNoteFor,
   nextAfterDone, noGuideWords, noStudyLine, recordAskLine, recordCan, recordModel, recordPathInput, rowBar, rowMove, sentText, stepMove, stepSheet, studyLine, studyPathInfo,
   usualTargets, type RecordMain
 } from '../src/passage/recordModel';
 import { requestIsMine, teamNameIn } from '../src/passage/sendTarget';
-import { currentStepId } from '../src/passage/recordTextModel';
+import { currentStepId, describeEntry, sendTargetLabel } from '../src/passage/recordTextModel';
 import { passageView } from '../src/passage/passageView';
-import { t } from '../src/i18n';
-import { ID, passageWorld, unitOf, type WorldPassage, type WorldRole } from './passageWorld';
+import { waitingWho } from '../src/work/homeModel';
+import { addCatalog, showLanguage, t } from '../src/i18n';
+import { ID, NAMES, passageWorld, unitOf, type WorldPassage, type WorldRole } from './passageWorld';
 
 const w = passageWorld();
 
@@ -348,12 +351,61 @@ describe('Done asks for the check that comes next (decision 127, recordModel.ts 
   });
 });
 
-/** The world after TRANS publishes Version 2 of `k`, asking nobody; folded onto a copy, as the fold changes the state it is given. */
-function withVersion2(k: WorldPassage): LanguageState {
+/** The world with these events of TRANS after its own; folded onto a copy, as the fold changes the state it is given. */
+function withMore(specs: { type: string; payload: unknown }[]): LanguageState {
   const clock = new HlcClock(ID.TRANS, () => 1_900_000_000_000);
-  const specs = commands(w.state).publishVersion({ commandId: 'v2', unitId: unitOf(k), cardHashes: ['v2-card'], actorId: ID.TRANS, note: 'Slower' });
-  return foldLanguage(specs.map((spec, i) => ({ id: `v2-${i}`, type: spec.type, orgId: 'org-ui', streamId: w.languageId, actorId: ID.TRANS, deviceId: ID.TRANS, hlc: clock.next(), payload: spec.payload }) as AnyEvent), structuredClone(w.state));
+  return foldLanguage(specs.map((spec, i) => ({ id: `more-${i}`, type: spec.type, orgId: 'org-ui', streamId: w.languageId, actorId: ID.TRANS, deviceId: ID.TRANS, hlc: clock.next(), payload: spec.payload }) as AnyEvent), structuredClone(w.state));
 }
+
+/** The world after TRANS publishes Version 2 of `k`, asking nobody. */
+function withVersion2(k: WorldPassage): LanguageState {
+  return withMore(commands(w.state).publishVersion({ commandId: 'v2', unitId: unitOf(k), cardHashes: ['v2-card'], actorId: ID.TRANS, note: 'Slower' }));
+}
+
+describe('asking a check\'s team or a person in Portuguese (i18n/ownWords.ts, LAN-532)', () => {
+  /** What the passage page and My Work say, in Portuguese, when TRANS asks `to` for the Peer check. */
+  const asking = (to: 'team' | 'REV') => {
+    addCatalog('pt', JSON.parse(readFileSync(join(import.meta.dirname, '../src/i18n/pt.json'), 'utf8')) as object);
+    showLanguage('pt');
+    try {
+      const name = w.nameFor('TRANS');
+      const before = record('TRANS', 'P-ASIDE');
+      const target = to === 'team' ? { teamId: 'check:peer', name: 'Peer check' } : { profileId: ID.REV };
+      const button = (p?: typeof before.p) => askButtonLabel({ target, kindId: 'peer', kinds: before.kinds, name, ...(p ? { p } : {}) });
+      const input = { commandId: 'asked', unitId: unitOf('P-ASIDE'), what: 'review' as const, kindId: 'peer', ...(to === 'team' ? { teamId: 'check:peer' } : { profileId: ID.REV }) };
+      const after = record('TRANS', 'P-ASIDE', withMore(commands(w.state).ask(input)));
+      const entry = recordTimeline(after.v.state, after.p).find((e) => e.type === 'request')!;
+      return {
+        button: button(), again: button(record('TRANS', 'P-NEEDS').p),
+        offline: sentText(target, sendTargetLabel(target, name), true), sent: sentText(target, sendTargetLabel(target, name)),
+        row: teamSteps(recordPathInput({ p: after.p, kinds: after.kinds, me: after.me, name, teamName: teamNameIn(after.v.state) })).find((s) => s.kindId === 'peer')!.status,
+        history: describeEntry(entry, { p: after.p, kinds: after.kinds, name, anchor: () => '' }).title,
+        toRecord: t('passage.record.entry.askedToRecord', { who: sendTargetLabel(target, name) }),
+        waiting: waitingWho({ what: 'review', ...input }, { name, checkName: () => 'Peer check' })
+      };
+    } finally { showLanguage('en'); }
+  };
+
+  it('writes "à equipe" where "a" meets the team\'s article, and leaves "para a equipe" and the team alone', () => {
+    const said = asking('team');
+    expect(said).toMatchObject({
+      button: 'Pedir à equipe Peer check', again: 'Pedir à equipe Peer check de novo',
+      offline: 'Pedido à equipe Peer check. Chega quando este aparelho estiver conectado.',
+      sent: 'Enviado para a equipe Peer check: qualquer pessoa da equipe vai ver em Meu trabalho',
+      row: 'pedida à equipe Peer check', toRecord: 'Pediu à equipe Peer check para gravar', waiting: 'a equipe Peer check'
+    });
+    expect(said.history).toMatch(/^Pediu à equipe Peer check: /);
+  });
+
+  it('keeps "a" before a person\'s name', () => {
+    const said = asking('REV');
+    expect(said).toMatchObject({
+      button: `Pedir a ${NAMES.REV}`, again: `Pedir a ${NAMES.REV} de novo`, row: `pedida a ${NAMES.REV}`, waiting: NAMES.REV,
+      offline: `Pedido a ${NAMES.REV}. Chega quando este aparelho estiver conectado.`, toRecord: `Pediu a ${NAMES.REV} para gravar`
+    });
+    expect(said.history.startsWith(`Pediu a ${NAMES.REV}: `)).toBe(true);
+  });
+});
 
 describe('the record asks for a check only an earlier version passed (recordModel.ts nextKinds)', () => {
   it('Version 1, peer check passed: the back translation only, as before', () => {
