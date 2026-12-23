@@ -7,6 +7,7 @@ import { Chat } from './chat';
 import { icon } from './dom';
 import { Drafts } from './drafts';
 import { Editor } from './editor';
+import { Full } from './full';
 import { Hand } from './hand';
 import type { Host } from './host';
 import { Ideas } from './ideas';
@@ -30,6 +31,7 @@ const PAGE = `<div id="map" tabindex="-1">
   <button id="checks" class="pill"><span>Checks</span><b></b></button>
   <button id="history" class="pill">${icon('history')}<span class="lab">History</span></button>
   <button id="open-side" class="pill" hidden>${icon('chat')}<span class="lab">Ask Claude</span></button>
+  <button id="full" class="pill"></button>
 </header>
 <main id="stage" aria-label="Map">
   <div id="world"><div id="areas"></div><svg id="wires" class="wires" aria-hidden="true"></svg><div id="nodes"></div><svg id="over" class="wires" aria-hidden="true"></svg></div>
@@ -103,12 +105,13 @@ export function mount(el: HTMLElement, host: Host): Mounted {
       editor.ideas.drawButton();
     } catch (e) { editor.say(`The numbers are not here: ${e instanceof Error ? e.message : 'no answer'}`); }
   };
-  const again = () => { if (el.isConnected && el.offsetParent && !document.hidden && Date.now() - readAt > AGAIN_MS) void read(false); };
+  const again = () => { if (el.clientWidth && !document.hidden && Date.now() - readAt > AGAIN_MS) void read(false); };
   void read(false);
   setInterval(again, 60_000);
 
   // The whole map stays in view when the window changes, unless the person looks at a part of it.
   let width = el.clientWidth;
+  editor.full = new Full(editor, el, () => { width = 0; });
   let timer: ReturnType<typeof setTimeout> | undefined;
   new ResizeObserver(() => {
     clearTimeout(timer);

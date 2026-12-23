@@ -7,6 +7,7 @@ export const STYLE = `
   --new: light-dark(#FF2DAA, #FF5FBF); --pink: light-dark(#B3247E, #F07BC0); --teal: light-dark(#0F7480, #5BC5D1); --red: light-dark(#C03A26, #F07A6E); --orange: light-dark(#D9622B, #F2955F);
   --a-blue: light-dark(#E6EEFA, #17202F); --a-sand: light-dark(#F2EBDD, #27221B); --a-green: light-dark(#E4F1E9, #17251D); --a-violet: light-dark(#ECE8FA, #221E33); --a-grey: light-dark(#ECEBE7, #212120);
   --on: light-dark(#fff, #16181D); --lift: 0 12px 40px rgb(15 15 30 / .16), 0 2px 6px rgb(15 15 30 / .08); }
+:host([data-full]) { position: fixed; inset: 0; z-index: 60; }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 .c-violet { --c: var(--violet); } .c-blue { --c: var(--blue); } .c-amber { --c: var(--amber); } .c-grey { --c: var(--grey); } .c-green { --c: var(--green); } .c-pink { --c: var(--pink); } .c-teal { --c: var(--teal); } .c-red { --c: var(--red); } .c-orange { --c: var(--orange); }

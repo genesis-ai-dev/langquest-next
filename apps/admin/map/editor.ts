@@ -5,6 +5,7 @@
 import { findingsOf, NO_LIVE, type Finding, type Live } from './checks';
 import type { Chat } from './chat';
 import type { Drafts } from './drafts';
+import type { Full } from './full';
 import type { Hand } from './hand';
 import type { Host } from './host';
 import type { Ideas } from './ideas';
@@ -63,6 +64,7 @@ export class Editor {
 
   // Set once by index.ts.
   view!: View;
+  full!: Full;
   hand!: Hand;
   menus!: Menus;
   panel!: Panel;
