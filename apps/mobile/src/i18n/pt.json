@@ -5701,7 +5701,7 @@
       "notRecordedHelp": "O círculo tracejado quer dizer que ninguém gravou ainda.",
       "draftingHelp": "O círculo tracejado colorido quer dizer que a gravação começou mas não terminou.",
       "feedbackHelp": "O balão de fala quer dizer que há comentários esperando resposta.",
-      "stepsHelp": "O círculo mostra {{cleared}} de {{steps}} etapas de revisão completas.",
+      "stepsHelp": "O círculo mostra que ela já passou por {{cleared}} das suas {{steps}} etapas, contadas como na própria página.",
       "forYouHelp": "O ponto quer dizer que algo nela está esperando por você."
     },
     "marks": {

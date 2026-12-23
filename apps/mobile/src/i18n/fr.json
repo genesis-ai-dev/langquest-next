@@ -5701,7 +5701,7 @@
       "notRecordedHelp": "Le cercle en pointillés signifie que personne ne l’a encore enregistré.",
       "draftingHelp": "Le cercle en pointillés de couleur signifie que l’enregistrement a commencé mais n’est pas fini.",
       "feedbackHelp": "La bulle signifie que des remarques attendent une réponse.",
-      "stepsHelp": "Le cercle montre {{cleared}} étapes de révision faites sur {{steps}}.",
+      "stepsHelp": "Le cercle montre que le passage a franchi {{cleared}} de ses {{steps}} étapes, comptées comme sur sa page.",
       "forYouHelp": "Le point signifie que quelque chose dedans vous attend."
     },
     "marks": {

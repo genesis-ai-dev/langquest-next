@@ -133,8 +133,10 @@ Expected:
 - While typing, the Next link, the pills, the filter chip and the book list
   are replaced by the results.
 - The header line reads "2 passages". The rows are Luke 15:1-10 (P-CHECK)
-  and Luke 15:11-32 (P-SUBMITTED), each with its summary, its disc ("2/4"
-  style for checks cleared) and step marks.
+  and Luke 15:11-32 (P-SUBMITTED), each with its summary, its disc and
+  step marks. The disc counts the steps numbered on the passage's page that
+  are behind it: Study when it has a guide, Record, then the checks. Where
+  no study guide is offered, P-CHECK is "3/5" and P-SUBMITTED "1/5".
 - Tapping a row opens that passage's record. Back returns to the map with
   the search still typed.
 - "luk 15" and "luke 15:3" find the same passages: a book's name is matched
@@ -260,7 +262,8 @@ Expected:
 - Over the list is the book's download button (MAP-036), with no words
   over it: "Download", for the whole book or what is not kept yet (TRANS's
   requests are), with the size of the recordings to come once it is known.
-- Each row has the passage's disc (dashed mic, steps, ✓ when done), its
+- Each row has the passage's disc (dashed mic; the page's steps behind it,
+  as "2/6"; ✓ when done), its
   title and where it stands, and its download button at the end: an outline
   ("Download for offline"), an arrow wave while it downloads ("Downloading
   for offline · {here} of {total}"), green when it is here ("On this
@@ -293,8 +296,8 @@ Steps:
 2. Tap P-NEEDS, then Back.
 
 Expected:
-- P-BT shows "{cleared}/{steps}" ("0/4": its Back Translation is still
-  asked).
+- P-BT shows "1/5", as its page numbers its steps: Record is behind it, and
+  its first check is not (its Back Translation is still asked).
 - Tapping a row opens its record; Back comes to Luke's passages.
 
 ### MAP-023 A book not broken up yet

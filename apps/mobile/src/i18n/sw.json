@@ -5501,7 +5501,7 @@
       "notRecordedHelp": "Duara la vistari linamaanisha bado hakuna aliyekirekodi.",
       "draftingHelp": "Duara la vistari lenye rangi linamaanisha kurekodi kumeanza lakini hakujakamilika.",
       "feedbackHelp": "Kiputo cha maneno kinamaanisha maoni yanasubiri jibu.",
-      "stepsHelp": "Duara linaonyesha hatua {{cleared}} kati ya {{steps}} za ukaguzi zimekamilika.",
+      "stepsHelp": "Duara linaonyesha kifungu kimepita hatua {{cleared}} kati ya {{steps}} zake, zikihesabiwa kama kwenye ukurasa wake.",
       "forYouHelp": "Nukta inamaanisha kuna kitu ndani yake kinachokusubiri."
     },
     "marks": {

@@ -1,7 +1,8 @@
 import {
-  commands, deriveKinds, derivePassage, emptyLanguageState, flowTemplate, foldLanguage, HlcClock, instantiateFlow,
+  commands, deriveKinds, derivePassage, emptyLanguageState, passageLine, flowTemplate, foldLanguage, HlcClock, instantiateFlow,
   type AnyEvent, type EventPayloads, type EventType
 } from '@langquest-next/core';
+import { badgeCounts, pathCount } from '../src/passage/pathCountModel';
 import { pathSteps, teamRuns, teamSteps, type PathInput } from '../src/passage/pathModel';
 
 /**
@@ -173,5 +174,61 @@ describe('the passage path (decision 71)', () => {
     l.record('akol', 'h1');
     expect(pathSteps(l.input('akol', { when: () => 'Just now' }))[0]!.sub).toBe('Version 1 · Published just now');
     expect(pathSteps(l.input('akol'))[0]!.sub).toBe('Version 1 · Published Tuesday');
+  });
+});
+
+describe("the Map's badge counts the path's steps", () => {
+  const study = { name: 'FIA guide', total: 6, done: 0 };
+  /** What the page numbers, with a guide or none: how many of its marks are behind the passage, and its last number. */
+  const page = (l: ReturnType<typeof language>, withStudy: boolean) => {
+    const input = l.input('akol', withStudy ? { study } : {});
+    const steps = pathSteps(input);
+    const runs = teamRuns(teamSteps(input), steps.length);
+    const past = (state: string) => ['done', 'passed', 'setAside', 'movedPast'].includes(state);
+    return { behind: steps.filter((s) => past(s.state)).length + runs.filter((r) => r.rows.every((row) => past(row.state))).length, total: runs.at(-1)?.n ?? steps.length };
+  };
+  /** The badge, from the passage's line in a list, which holds less than its record. */
+  const badge = (l: ReturnType<typeof language>, withStudy: boolean) => pathCount(passageLine(derivePassage(l.state(), 'luk15')), withStudy);
+  const same = (l: ReturnType<typeof language>, plain: string, guided: string) => {
+    for (const [withStudy, says] of [[false, plain], [true, guided]] as const) {
+      const b = badge(l, withStudy);
+      expect(`${b.behind}/${b.total}`).toBe(says);
+      expect(b).toEqual(page(l, withStudy));
+    }
+  };
+
+  it('a passage just recorded has Record behind it, and Study when it has a guide', () => {
+    // Why: it said "0/4", as if nothing had been done (Carl, 2026-12-22).
+    const l = language();
+    l.record('akol', 'h1');
+    same(l, '1/5', '2/6');
+  });
+
+  it('goes up as the page does: by whole steps, with a check set aside and a checkpoint moved past', () => {
+    const l = language();
+    l.record('akol', 'h1');
+    const takeId = derivePassage(l.state(), 'luk15').latest!.takeId;
+    const passes = (id: string, kindId: string) => l.run('ayen', (c) => c.recordReview({ commandId: id, takeIds: [takeId], kindId, outcome: 'looks_good', via: 'app' }));
+    // One of the two checks that share a number: the step is still ahead.
+    passes('r1', 'peer');
+    same(l, '1/5', '2/6');
+    l.run('ayen', (c) => c.depart({ commandId: 'd1', unitId: 'luk15', type: 'skip', kindId: 'bt', reason: 'No bilingual speaker yet.' }));
+    same(l, '2/5', '3/6');
+    passes('r2', 'community');
+    same(l, '3/5', '4/6');
+    const checkpoint = derivePassage(l.state(), 'luk15').steps.find((s) => s.step.checkpoint)!;
+    l.run('lead', (c) => c.depart({ commandId: 'd2', unitId: 'luk15', type: 'override', stepId: checkpoint.step.id, reason: 'The consultant is away.' }));
+    same(l, '4/5', '5/6');
+  });
+
+  it('has a number only on a recorded passage that is not done and has no feedback to answer', () => {
+    const l = language();
+    const shows = () => badgeCounts(passageLine(derivePassage(l.state(), 'luk15')));
+    expect(shows()).toBe(false);
+    l.record('akol', 'h1');
+    expect(shows()).toBe(true);
+    const takeId = derivePassage(l.state(), 'luk15').latest!.takeId;
+    l.run('ayen', (c) => c.recordReview({ commandId: 'r1', takeIds: [takeId], kindId: 'peer', outcome: 'needs_changes', via: 'app', comment: 'Verse 4.' }));
+    expect(shows()).toBe(false);
   });
 });
