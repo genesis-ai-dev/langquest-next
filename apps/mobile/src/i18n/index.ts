@@ -68,6 +68,26 @@ export function isRtl(): boolean {
   return languageInfo(currentLanguage()).dir === 'rtl';
 }
 
+/** Whether some letter of `text` is written from the right (Hebrew, Arabic and the scripts between). */
+export function hasRtl(text: string): boolean {
+  return /[\u0590-\u08ff]/.test(text);
+}
+
+/** A part of a line, and whether it is a name to keep to itself. */
+export type FactPart = readonly [text: string, alone: boolean];
+
+/**
+ * A right-to-left line of facts ("FIA study guides · 1 of 2" in Arabic) as
+ * its parts and the " · " between them, for ui/text.tsx to keep each part
+ * with letters written from the left to itself: a number after a Latin name
+ * was taken as part of the name, and "1 of 2" came apart. False for any other
+ * text, which is drawn as it is (a Bible's English words stay left to right).
+ */
+export function factParts(text: unknown): FactPart[] | false {
+  return typeof text === 'string' && text.includes(' · ') && hasRtl(text)
+    && text.split(/( · )/).map((part) => [part, /[^\P{L}\u0590-\u08ff]/u.test(part)]);
+}
+
 /** The catalogs handed to i18next so far: a language may already hold other words (addWords). */
 const added = new Set<string>([SOURCE_LANGUAGE]);
 

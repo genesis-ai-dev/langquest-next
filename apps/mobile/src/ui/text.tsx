@@ -4,13 +4,27 @@
 // writing direction puts it where Arabic readers start (decision 81). Every
 // screen imports Text from here (apps/mobile/test/i18n.test.ts holds them to it).
 import { Platform, StyleSheet, Text as NativeText, type TextInstance, type TextProps, type TextStyle } from 'react-native';
-import { isRtl } from '../i18n';
+import { factParts, isRtl, type FactPart } from '../i18n';
 
 export function Text(props: TextProps & { ref?: React.Ref<TextInstance> }) {
   if (Platform.OS === 'android') return <NativeText {...props} style={androidWeight(props.style)} />;
-  if (Platform.OS !== 'ios' || !isRtl()) return <NativeText {...props} />;
+  if (Platform.OS === 'web') {
+    const parts = isRtl() && factParts(props.children);
+    return <NativeText {...props} {...(parts && { dir: 'rtl', children: parts.map(webPart) })} />;
+  }
+  if (!isRtl()) return <NativeText {...props} />;
   return <NativeText {...props} style={[{ writingDirection: 'rtl' }, props.style]} />;
 }
+
+/**
+ * In a browser each text takes the direction of its first letter
+ * (react-native-web's `dir="auto"`), so an Arabic line that starts with a
+ * Latin name ran from the left, its count out of order (LAN-599). Such a line
+ * runs from the right, each name an element of its own that keeps its
+ * direction to itself. No hidden marks go in: the words stay as written, to
+ * copy and to find.
+ */
+const webPart = ([text, alone]: FactPart, i: number) => (alone ? <NativeText key={i} {...{ dir: 'auto' }}>{text}</NativeText> : text);
 
 /**
  * Android draws a line in weight 700 that has a line height set wider than
