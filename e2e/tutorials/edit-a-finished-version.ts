@@ -123,7 +123,9 @@ export const editAFinishedVersion: Tutorial = {
     },
     {
       screen: 'passage_record',
-      part: (page) => button(page, /^1\. Record\. Version 2 · /),
+      // Nothing lit: the line names the Record row and the checks under it. The light on the Record row alone left
+      // the checks dimmed (the frame check held the Spanish film), and in Spanish the row and the checks together are
+      // taller than the screen, so one box round them all would scroll the Record row off the top.
       say: 'Version 2 is finished, and the team can hear it. The checks stay done.'
     },
     {
