@@ -270,7 +270,7 @@ Expected:
   as "2/6"; ✓ when done), its
   title and where it stands, and its download button at the end: an outline
   ("Download for offline"), an arrow wave while it downloads ("Downloading
-  for offline · {here} of {total}"), green when it is here ("On this
+  for offline · {here} of {total} files"), green when it is here ("On this
   device").
 - A book whose passages are its chapters one each still shows chapter tiles,
   four across on a phone, each with its download button, and the short key
@@ -412,10 +412,10 @@ Steps:
 Expected:
 - TRANS's five requests in Luke 13 are kept (asked of them): their download
   buttons are green once every file is here, an arrow wave while they
-  download. Their spoken labels end "On this device" or "Downloading for
-  offline". Others end "Audio not kept on this device", with an outline
-  button.
-- VIEW at first: P-DONE's row says "Audio not kept on this device".
+  download, and are spoken as "On this device" or "Downloading for offline ·
+  {here} of {total} files". Others have an outline button, spoken as
+  "Download for offline". The row's own label leaves this to its button.
+- VIEW at first: P-DONE's button says "Download for offline".
 - After "Download for offline": the toast "Kept on this device. It downloads
   while you are connected.", the line turns green "On this device" once the
   audio is in, and the row's button is green.
@@ -543,8 +543,9 @@ Expected:
   device" (none here), "{ready} of 97 on this device" (some) or "On this
   device" (all). Before the person has chosen any of the book, passages kept
   as their work (asked of them, or worked on) say so while they come:
-  "Downloading your passages · {here} of {kept}", or "Waiting to download
-  your passages · {here} of {kept}", counting those passages, not the book's.
+  "Downloading your passages · {here} of {kept} passages", or "Waiting to
+  download your passages · {here} of {kept} passages", counting those
+  passages, not the book's.
   The book's counts are all in the header; neither line says
   "ready". Over the list is a card titled "Offline storage" with only
   buttons on it, no other words: "Download",
@@ -563,8 +564,8 @@ Expected:
   it means, and that a tap on a green one removes that passage's files.
   There is no "Recordings on this device".
 - Step 2: the row's button turns to the arrow wave, then green. The header
-  reads "Downloading for offline · 0 of 97" (or "Waiting to download · 0 of
-  97" until a file starts) and "1 of 97 on this device" once it is here,
+  reads "Downloading for offline · 0 of 97 passages" (or "Waiting to
+  download · 0 of 97 passages" until a file starts) and "1 of 97 on this device" once it is here,
   never "Not on this device" while it is kept and coming, and the book's button
   reads "Download", then "Download · {size}" for the other 96, with "Stop
   keeping" beside it on the same row. Neither the header's line nor the row
@@ -588,12 +589,12 @@ Expected:
   goes, "Stop keeping" stays, and in the button's place "Checking this
   device…" over a moving bar until the device has counted the passages,
   then "{here} of {total} files" over a bar counts the files they need
-  (recordings, study files, reference audio) until every passage is here,
-  blue while files come down and amber while none do. The header reads
-  "Downloading for offline · {ready} of 97" while a recording or study file
-  of any of them comes down, "Waiting to download · {ready} of 97" (amber)
-  when none is moving (offline: "Connect to finish downloading · {ready} of
-  97"), and "On this device" (green) once every one is here, its
+  (recordings, study files, reference audio, Bible text) until every passage
+  is here, blue while files come down and amber while none do. A file that
+  several passages use counts once. While the bar shows, the header says the
+  state with no count of its own: "Downloading for offline" while a file of
+  any of them comes down, "Waiting to download" (amber) when none is moving
+  (offline: "Connect to finish downloading"), and "On this device" (green) once every one is here, its
   reference audio counted with the rest. Where some passage's reference
   audio cannot come (the web UI tests' Bible Brain is out of reach), the
   header still turns green once the rest is here, and reads "On this device
@@ -607,10 +608,10 @@ Expected:
   of its reference audio can't be downloaded now. It plays with a
   connection.") and does not keep it amber; offline, a passage opened
   before its reference audio was worked out reads "Not on this device yet".
-  A passage with a recording not yet sent from the device that made it is
-  green too, and its line says "1 recording hasn't been sent from the device
-  that made it yet."; a book's header then reads "On this device · some
-  recordings not sent yet".
+  A passage with a recording not yet uploaded from the device that made it is
+  green too, and its line says "1 recording hasn't been uploaded from the
+  device that made it yet."; a book's header then reads "On this device ·
+  some recordings not uploaded yet".
 - Step 5: once every passage is kept only "Stop keeping" is left over the
   list. It opens "Stop keeping Luke on this device?": "Its recordings and
   reference material are cleared when this device needs room. Until then

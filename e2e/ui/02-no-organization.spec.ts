@@ -195,7 +195,7 @@ test('NOORG-005 On the web, sign-out waits for account changes still to send', a
   await askFrom(page, world().orgId, org());
   await button(page, 'Done').click();
   await button(page, 'Sign out').click();
-  await expect(text(page, 'Still to send: 1 account change. This device is offline. Sign out once they have synced so they are not stranded here.')).toBeVisible();
+  await expect(text(page, 'Waiting to upload: 1 account change. This device is offline. Sign out once they are uploaded, so they are not stranded here.')).toBeVisible();
   // The confirm is its own screen. Cancel stays signed in; the ask is on the screen under it.
   await button(page, 'Cancel').click();
   await expect(text(page, `Asked ${org()}`)).toBeVisible();

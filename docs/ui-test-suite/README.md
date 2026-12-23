@@ -145,8 +145,8 @@ These hold for every test unless the test says otherwise.
 
 **G7. Starting point**
 - The test starts on the role's home screen, with the tab bar showing.
-- Nothing is waiting to send: My Work shows no sync chip, and Me shows no
-  count on "Sync and offline".
+- Nothing is waiting to upload: My Work's sync icon has no number, and Me's
+  "Sync and offline" says how ready the device is.
 - No toast is showing.
 
 **G8. Audio**

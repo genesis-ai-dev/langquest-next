@@ -298,22 +298,15 @@ describe('one book', () => {
     const tile = (extra: Partial<ReturnType<typeof chapterTiles>[number]>) =>
       ({ n: 3, list: [entry('a', 'luk', [3])], tone: 'todo', steps: 0, cleared: 0, mine: false, matches: true, ...extra }) as ReturnType<typeof chapterTiles>[number];
     it('starts with the chapter and its state', () => {
-      expect(tileLabel(tile({}), [], false)).toBe('Chapter 3: Not recorded');
+      expect(tileLabel(tile({}), false)).toBe('Chapter 3: Not recorded');
     });
     it('names steps cleared while in review', () => {
-      expect(tileLabel(tile({ tone: 'review', steps: 3, cleared: 1 }), [], false)).toBe('Chapter 3: Recorded, in review (1 of 3 steps)');
+      expect(tileLabel(tile({ tone: 'review', steps: 3, cleared: 1 }), false)).toBe('Chapter 3: Recorded, in review (1 of 3 steps)');
     });
     it('adds parts, for you, changed and outside the filter, in that order', () => {
       const two = [entry('a', 'luk', [3]), entry('b', 'luk', [3])];
-      expect(tileLabel(tile({ list: two, mine: true, matches: false }), [], true))
+      expect(tileLabel(tile({ list: two, mine: true, matches: false }), true))
         .toBe('Chapter 3: Not recorded, 2 parts, for you, divisions changed since recorded, outside the filter');
-    });
-    it('says kept: all, some, and downloading until every kept one is ready', () => {
-      const two = [entry('a', 'luk', [3]), entry('b', 'luk', [3])];
-      expect(tileLabel(tile({}), [{ ready: true }], false)).toBe('Chapter 3: Not recorded, kept on this device');
-      expect(tileLabel(tile({ list: two }), [{ ready: true }, { ready: true }], false)).toContain('all parts on this device');
-      expect(tileLabel(tile({ list: two }), [{ ready: true }], false)).toContain('1 of 2 parts on this device');
-      expect(tileLabel(tile({}), [{ ready: false }], false)).toContain('kept on this device (downloading)');
     });
   });
 });

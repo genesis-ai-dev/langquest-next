@@ -8,6 +8,7 @@ import {
 } from './bookDownload';
 import { downloadPartsOf, downloadStateOf, partsComplete, partsTotal, SERVER_DOWNLOAD_WORDS, type DownloadParts, type DownloadState, type ServerDownload } from './bookDownloadModel';
 import type { DownloadWords } from './DownloadSheet';
+import { materialOf } from './offlineText';
 import { useKeptOffline } from './useKeptOffline';
 import { useReferenceRevision } from './useOfflineSummary';
 import { isOffline } from './uploadsModel';
@@ -37,7 +38,7 @@ export function useServerDownload(ctx: Ctx, what: string): ServerDownloadView | 
   const s = useBookDownloadState();
   const download = serverDownloadOf(s, ctx.language.orgId, ctx.language.languageId, what);
   const counted = useKeptOffline(ctx);
-  const parts = useMemo(() => (download ? downloadPartsOf(download.unitIds, counted) : 'checking'), [download, counted]);
+  const parts = useMemo(() => (download ? downloadPartsOf(download.unitIds, counted, materialOf) : 'checking'), [download, counted]);
   const { keepOffline } = ctx.language.blobs;
   const stop = useCallback(() => {
     const added = serverDownloadStop();
@@ -79,7 +80,7 @@ export function useBookDownloadWatch(ctx: Ctx): void {
   const online = !isOffline(ctx.language.online);
   const { keptUnits } = ctx.language.blobs;
   const server = s.server && s.server.orgId === orgId && s.server.languageId === languageId ? s.server : null;
-  const complete = server ? partsComplete(downloadPartsOf(server.unitIds, counted)) : false;
+  const complete = server ? partsComplete(downloadPartsOf(server.unitIds, counted, materialOf)) : false;
   useEffect(() => {
     if (!server) return;
     serverDownloadTick(Date.now(), { complete, online });
@@ -92,9 +93,9 @@ export function useBookDownloadWatch(ctx: Ctx): void {
     const here = s.eventual.filter((e) => e.orgId === orgId && e.languageId === languageId);
     if (here.length === 0) return;
     const gone = here.filter((e) => !e.unitIds.some((u) => keptUnits.has(u)));
-    const finished = here.filter((e) => !gone.includes(e) && partsComplete(downloadPartsOf(e.unitIds, counted)));
+    const finished = here.filter((e) => !gone.includes(e) && partsComplete(downloadPartsOf(e.unitIds, counted, materialOf)));
     for (const e of finished) {
-      const parts = downloadPartsOf(e.unitIds, counted);
+      const parts = downloadPartsOf(e.unitIds, counted, materialOf);
       const cannot = parts === 'checking' ? 0 : parts.cannot;
       toast(cannot > 0 ? t('offline.bookDownload.finishedCannot', { what: e.what, count: cannot }) : t('offline.bookDownload.finished', { what: e.what }));
     }

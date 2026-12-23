@@ -40,10 +40,10 @@ describe('what waits to upload, as people count their work', () => {
     }
   });
 
-  it('gives a passage\'s row its recordings, or saved on this device, and the row of no passage its things done', () => {
+  it('gives a passage\'s row its recordings, nothing where it only waits, and the row of no passage its things done', () => {
     expect(waitingRowWords({ unitId: 'u1', recordings: { waiting: 1, of: 1 }, changes: 0 })).toBe('0 of 1 recording uploaded');
     expect(waitingRowWords({ unitId: 'u1', recordings: { waiting: 2, of: 9 }, changes: 0 })).toBe('7 of 9 recordings uploaded');
-    expect(waitingRowWords({ unitId: 'u3', recordings: null, changes: 0 })).toBe('Saved on this device');
+    expect(waitingRowWords({ unitId: 'u3', recordings: null, changes: 0 })).toBeNull();
     expect(waitingRowWords({ unitId: null, recordings: null, changes: 1 })).toBe('1 change waiting');
   });
 

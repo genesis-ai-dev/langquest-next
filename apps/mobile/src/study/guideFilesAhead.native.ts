@@ -122,17 +122,32 @@ function heardStore(): void {
   }, STUDY_NEWS_MS);
 }
 
-/** How many of a kept passage's files named by hash are here, out of how many it wants, by the type each is taken for. */
-export function guideFileCounts(unitId: string): StudyTypeCounts {
+/** How many of these kept passages' files named by hash are here, out of how many they want, by the type each is taken for: a file several of them want counts once. */
+export function guideFileCounts(units: string | readonly string[]): StudyTypeCounts {
   const out = noStudyCounts();
-  for (const f of wanted.get(unitId) ?? []) {
+  // Passages counted together: a file several of them name counts once.
+  const counted = typeof units === 'string' ? null : new Set<string>();
+  for (const unitId of typeof units === 'string' ? [units] : units) for (const f of wanted.get(unitId) ?? []) {
+    if (counted?.has(f.hash)) continue;
+    counted?.add(f.hash);
     const c = out[f.type ?? 'guides'];
     c.total++;
     if (store?.has(f.hash)) c.here++;
   }
   return out;
 }
-countStoredStudyFiles(guideFileCounts);
+
+/**
+ * The files this pass has still to fetch, by hash, so a passage says it is downloading while they come. The files
+ * named by address said so and these did not: a book whose guide files LangQuest keeps read "Waiting to download" as
+ * they came (2026-12-23). None between passes, nor while the device is offline.
+ */
+const coming = new Set<string>();
+countStoredStudyFiles({
+  counts: guideFileCounts,
+  coming: (unitId) => online && coming.size > 0 && (wanted.get(unitId) ?? []).some((f) => coming.has(f.hash)),
+  comingCount: () => (online ? coming.size : 0)
+});
 
 // A file kept by the guide's address is not cleared while it may yet move under its hash (`adoptKept`).
 keepUntilMoved(function* () {
@@ -216,12 +231,14 @@ async function drain(): Promise<void> {
     }
     const due = [...byHash.values()].filter((f) => !s.has(f.hash));
     const todo = [...due.filter((f) => !haltedOn.has(f.hash)), ...due.filter((f) => haltedOn.has(f.hash))];
+    if (online && orgId !== null && !isRecording()) for (const f of due) if (!guideFileWaiting(f.hash)) coming.add(f.hash);
+    if (coming.size) studyFolder.changed();
     const worker = async () => {
       while (!halted) {
         const f = todo.shift();
         if (!f || isRecording()) return;
         // Kept by address already: moved, online or not.
-        if (await adoptKept(f, s)) { studyFolder.changed(); continue; }
+        if (await adoptKept(f, s)) { coming.delete(f.hash); studyFolder.changed(); continue; }
         if (!online || orgId === null) continue;
         // Refused less than a minute ago for a reason of its own: not asked for, nor noted, again. Each change to
         // the language starts a pass, and on 2026-12-04 the passes of one minute noted 7,161 such refusals.
@@ -230,8 +247,10 @@ async function drain(): Promise<void> {
           await fetchGuideFile(orgId, f, s);
           haltedOn.delete(f.hash);
           stopsInARow = 0;
+          coming.delete(f.hash);
           studyFolder.changed();
         } catch (e) {
+          coming.delete(f.hash);
           // Not there yet: tried again the next time the wish list changes, after a minute's wait. No
           // connection or no sign-in: the pass stops, and goes on by itself (`offlineRetryMs`), this file after the rest.
           const failure = classifyTransferFailure(e);
@@ -246,6 +265,7 @@ async function drain(): Promise<void> {
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   } finally {
     running = false;
+    if (coming.size) { coming.clear(); studyFolder.changed(); }
     const stopped = halted;
     if (halted) {
       halted = false;

@@ -22,11 +22,11 @@ import { NearbyRow } from '../nearby/NearbyRow';
 import { BackupFold } from '../backup/BackupFold';
 import { wornNow } from '../shell/appCovered';
 import { useDeliveryRefusals } from '../nearby/useDeliveryRefusals';
-import { C, space, TINT } from '../ui/theme';
+import { space, TINT } from '../ui/theme';
 import { useInstallFile } from '../nearby/useInstallFile';
 import { ReadyForOffline } from '../sync/readyForOffline';
-import { comingLine, foldsOpenAtFirst, readyLine, refusedLine, refusedRows, refusedWhy, stripLink, uploadsLine } from '../sync/syncScreenModel';
-import { standingTitle, syncStanding, type SyncStanding } from '../sync/syncStanding';
+import { foldsOpenAtFirst, readyLine, refusedLine, refusedRows, refusedWhy, stripLink, uploadsLine } from '../sync/syncScreenModel';
+import { STANDING_COLOR, standingTitle, syncStanding, type SyncStanding } from '../sync/syncStanding';
 import { TransitScene } from '../sync/transitScene';
 import { SentList, WaitingList } from '../sync/uploadLists';
 import { uploadsSummary } from '../sync/uploadListsModel';
@@ -66,7 +66,6 @@ export function SyncStatus(ctx: Ctx) {
   const folds = useFolds(foldsOpenAtFirst(ctx.params['open']));
   const { work, moving: movingUp } = useUploadState(ctx);
   const lastSent = sync.sent.reduce((m, e) => Math.max(m, e.at), 0);
-  // Down is every file of the kept passages coming now: recordings, study files and reference audio, as a book's counter counts them.
   const down = useDownloadsNow(sync, !offline);
   const uploads = uploadsLine(uploadsSummary(work, movingUp, lastSent, Date.now()), offline, movingUp && rates.up ? speed(rates.up) : null);
   // The language's events not yet accepted: this person's own, the Waiting list's passages, counted as the sync icon counts them;
@@ -77,8 +76,7 @@ export function SyncStatus(ctx: Ctx) {
   const install = useInstallFile(ctx);
   // A newer install file is worth saying only while it can be downloaded (docs/decisions/2026-11-19-carried-build-refreshed-daily.md).
   const ready = readyLine(offlineSummaryNow, install.item, {
-    newer: install.behind && !offline, fill: language.fill,
-    coming: comingLine(down, !offline && down.recordings && rates.down ? speed(rates.down) : null)
+    offline, moving: down.moving, rate: rates.down ? speed(rates.down) : null, newer: install.behind && !offline, fill: language.fill
   });
   const syncNow = async () => {
     setBusy(true);
@@ -99,9 +97,8 @@ export function SyncStatus(ctx: Ctx) {
       )}>
       {/* The last try failing to reach the server outranks the live channel, which can take a minute to notice a lost network. */}
       <Card>
-        {/* Up is the work waiting, passages and things done, as the Uploads fold and the sync icon count it. */}
-        <TransitScene up={workCount(work)} down={down.files} link={stripLink(standing)}
-          movingUp={movingUp} movingDown={down.moving} />
+        {/* The packages are the work waiting, passages and things done, as the Uploads fold and the sync icon count it. */}
+        <TransitScene up={workCount(work)} link={stripLink(standing)} movingUp={movingUp} movingDown={down.moving} />
         <View style={styles.profile} accessible accessibilityLabel={standingTitle(standing)}>
           <View style={[styles.liveDot, { backgroundColor: STANDING_COLOR[standing] }]} />
           <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{standingTitle(standing)}</Text>
@@ -141,10 +138,10 @@ export function SyncStatus(ctx: Ctx) {
           <SentList ctx={ctx} allUploaded={workCount(work) === 0} />
         </View>
       </Disclosure>
-      {/* What to pack before a trip (decisions.md 61): kept passages, what is still coming down and, for someone who can let a new person in, the install file. */}
+      {/* What to pack before a trip (decisions.md 61): its line says how many kept passages are here and what is still to come. */}
       <Disclosure testID="sync-ready" icon="onPhone" tone={ready.tone ?? undefined} title={t('offline.card.readyTitle')} summary={ready.line}
         help={t('account.sync.fold.readyHelp')} open={folds.isOpen('ready')} onToggle={() => folds.toggle('ready')}>
-        <ReadyForOffline ctx={ctx} s={offlineSummaryNow} install={install.item} installKeeps={install.keeps} installBehind={install.behind} />
+        <ReadyForOffline ctx={ctx} notSent={offlineSummaryNow?.notSent ?? 0} install={install.item} installKeeps={install.keeps} installBehind={install.behind} />
       </Disclosure>
       {/* Backup, where staff turned backups on (docs/backups.md): a line saying when the last was saved, not a nudge. */}
       <BackupFold session={ctx.session} language={ctx.language} plainNames={wornNow} open={folds.isOpen('backup')} onToggle={() => folds.toggle('backup')} />
@@ -176,12 +173,10 @@ function openUnit(ctx: Ctx, unitId: string | null): (() => void) | undefined {
 /** The store a phone updates from; none on the web, which is always the newest. */
 const STORE = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : null;
 
-const STANDING_COLOR: Record<SyncStanding, string> = { live: C.green, checking: C.faint, offline: C.amber, refused: C.red, tooOld: C.amber, signIn: C.amber };
-
 function standingHelp(s: SyncStanding): string {
   return s === 'signIn' ? t('account.sync.help.signIn') : s === 'live' ? t('account.sync.help.live') : s === 'offline' ? t('account.sync.help.offline')
-    : s === 'checking' ? t('account.sync.help.checking')
-    // Below the minimum version the phone still sends its own work (syncGate.ts); a server that refuses the protocol takes nothing.
+    : s === 'connected' ? t('account.sync.help.connected') : s === 'checking' ? t('account.sync.help.checking')
+    // Below the minimum version the phone still uploads its own work (syncGate.ts); a server that refuses the protocol takes nothing.
     : s === 'tooOld' ? (belowMinimum() ? t('account.sync.tooOldSends') : t('account.sync.tooOld')) : t('account.sync.help.refused');
 }
 

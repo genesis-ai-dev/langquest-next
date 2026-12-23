@@ -115,14 +115,14 @@ tags:
           id: "toast"
           text: ".*Asked ${TREV_NAME}\\. They get it when this device is connected\\..*"
       - assertVisible: "\\d+\\. Peer check, asked ${TREV_NAME}|asked ${TREV_NAME}"
-      # My Work's sync icon counts what waits to send ("Offline, 3 to send").
+      # My Work's sync icon counts what waits to upload ("Offline, 1 passage waiting to upload").
       - tapOn:
           id: "header-back"
       - tapOn:
           id: "tab-work"
       - assertVisible:
           id: "sync-indicator"
-          text: ".*, \\d+ to send"
+          text: ".*, \\d+ passages? waiting to upload"
       - setAirplaneMode: disabled
       - extendedWaitUntil:
           visible:

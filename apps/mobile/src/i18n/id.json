@@ -2972,7 +2972,7 @@
       "findHelp": "Cari organisasi Anda di daftar dan minta bergabung.",
       "startHelp": "Memulai organisasi Anda sendiri, dengan Anda sebagai adminnya.",
       "lookHelp": "Menampilkan pekerjaan penerjemahan yang dibagikan organisasi untuk publik, sebelum Anda bergabung.",
-      "signOutHelp": "Membuka halaman keluar. Di sana Anda diberi tahu dulu jika masih ada yang belum terkirim.",
+      "signOutHelp": "Membuka halaman keluar. Di sana Anda diberi tahu dulu jika masih ada yang belum diunggah.",
       "deleteAccountHelp": "Membuka halaman untuk menghapus akun Anda. Belum ada yang dihapus."
     },
     "createOrg": {
@@ -3283,7 +3283,7 @@
       "tour": "Cara kerja LangQuest",
       "tourSub": "Dengarkan tur singkat",
       "signOut": "Keluar",
-      "signOutHelp": "Keluar dari akun ini di perangkat ini. Pekerjaan yang belum terkirim tetap disimpan sampai terkirim.",
+      "signOutHelp": "Keluar dari akun ini di perangkat ini. Pekerjaan yang belum diunggah tetap disimpan sampai diunggah.",
       "tourHelp": "Membuka tiga kartu singkat tentang kegunaan LangQuest.",
       "accountHelp": "Membuka “Ubah Akun”, untuk mengubah nama, email, atau kata sandi, atau menghapus akun Anda.",
       "local": {
@@ -3332,11 +3332,6 @@
       "switchOrStart": "{{org}} · atau mulai yang baru",
       "thisDevice": "Perangkat ini",
       "syncRefused": "Akun ini tidak dapat menyinkronkan organisasi ini",
-      "syncLive": "Langsung: perubahan masuk saat terjadi",
-      "syncOffline": "Offline: pekerjaan disimpan di perangkat ini",
-      "syncUpToDate": "Sudah terbaru",
-      "syncError": "Tidak dapat memeriksa perubahan. Akan dicoba lagi otomatis.",
-      "syncSaved": "Semuanya tersimpan di perangkat ini",
       "diagnostics": "Kirim data diagnostik",
       "diagnosticsSub": "Mengirim laporan kecepatan dan kesalahan, tidak pernah rekaman, ketikan Anda, atau nama.",
       "blocked": "Orang yang diblokir",
@@ -3346,7 +3341,7 @@
       "removeMeSub": "Sebagai ganti keluar: ponsel ini melupakan Anda",
       "removeMeHelp": "Bertanya dulu. Lalu ponsel ini melupakan Anda dan kembali ke “Masuk”.",
       "removeMeTitle": "Hapus {{name}} dari ponsel ini?",
-      "removeMeUnsent": "Belum terkirim dari ponsel ini: {{things}}. Kecuali ponsel rekan tim sudah membawanya, ini akan hilang.",
+      "removeMeUnsent": "Belum diunggah dari ponsel ini: {{things}}. Kecuali ponsel rekan tim sudah membawanya, ini akan hilang.",
       "removeMeBody": "Ponsel ini melupakan Anda dan kunci Anda, lalu kembali ke “Masuk”. Untuk bekerja di sini lagi, seseorang harus memasukkan Anda lagi, sebagai orang baru.",
       "removeMeButton": "Hapus saya",
       "removing": "Menghapus…",
@@ -3416,9 +3411,9 @@
     "signOut": {
       "helpLine": "Untuk masuk kembali, Anda memerlukan kode dari {{name}} atau admin.",
       "helpLineNoName": "Untuk masuk kembali, Anda memerlukan kode dari orang yang mengundang Anda atau admin.",
-      "handsOver": "Masih perlu dikirim: {{things}}. Semuanya tetap akan dikirim atas nama Anda saat perangkat ini online.",
-      "blocked": "Masih perlu dikirim: {{things}}. Keluarlah setelah semuanya tersinkron agar tidak tertinggal di sini.",
-      "blockedOffline": "Masih perlu dikirim: {{things}}. Perangkat ini sedang offline. Keluarlah setelah semuanya tersinkron agar tidak tertinggal di sini.",
+      "handsOver": "Masih perlu diunggah: {{things}}. Semuanya tetap akan diunggah atas nama Anda saat perangkat ini online.",
+      "blocked": "Masih perlu diunggah: {{things}}. Keluarlah setelah semuanya diunggah agar tidak tertinggal di sini.",
+      "blockedOffline": "Masih perlu diunggah: {{things}}. Perangkat ini sedang offline. Keluarlah setelah semuanya diunggah agar tidak tertinggal di sini.",
       "refused": "Akun ini tidak dapat menyinkronkan organisasi ini: server menolaknya. Keluar tetap aman; semua yang mengantre tetap di perangkat ini.",
       "setPasswordFirst": "Agar bisa masuk lagi tanpa bantuan, tambahkan dulu email Anda atau kata sandi di “Ubah Akun”.",
       "forgets": "Anda dapat masuk kembali kapan saja. Browser ini akan melupakan semua yang disimpannya untuk Anda, jadi orang berikutnya di sini tidak melihat apa pun.",
@@ -3427,9 +3422,9 @@
       "signingOut": "Keluar…",
       "button": "Keluar",
       "notYet": "Belum",
-      "sending": "Mengirim…",
+      "sending": "Mengunggah…",
       "seeWaiting": "Lihat yang menunggu",
-      "seeWaitingHelp": "Membuka “Sinkronisasi dan offline”: yang menunggu dikirim, per perikop, dan tombol “Sinkronkan sekarang”.",
+      "seeWaitingHelp": "Membuka “Sinkronisasi dan offline”: yang menunggu diunggah, per perikop, dan tombol “Sinkronkan sekarang”.",
       "question": "Keluar?"
     },
     "delete": {
@@ -3437,8 +3432,8 @@
       "deleting": "Menghapus…",
       "button": "Hapus Akun Saya",
       "buttonHelp": "Bertanya sekali lagi, lalu menghapus akun ini untuk selamanya.",
-      "sendFirstTitle": "Kirim dulu pekerjaan Anda",
-      "sendFirstBody": "Masih perlu dikirim: {{things}}. Hapus akun Anda setelah semuanya tersinkron, agar organisasi Anda menerimanya.",
+      "sendFirstTitle": "Unggah dulu pekerjaan Anda",
+      "sendFirstBody": "Masih perlu diunggah: {{things}}. Hapus akun Anda setelah semuanya diunggah, agar organisasi Anda menerimanya.",
       "offlineTitle": "Anda sedang offline",
       "offlineBody": "Sambungkan ke internet untuk menghapus akun Anda.",
       "question": "Hapus akun Anda?",
@@ -3454,7 +3449,7 @@
       "syncNow": "Sinkronkan sekarang",
       "refused": "Server menolak akun ini untuk organisasi ini.",
       "tooOld": "Perbarui aplikasi untuk sinkronisasi.",
-      "tooOldSends": "Aplikasi ini terlalu lama untuk menerima perubahan tim Anda. Pekerjaan Anda sendiri tetap terkirim.",
+      "tooOldSends": "Aplikasi ini terlalu lama untuk mengunduh perubahan tim Anda. Pekerjaan Anda sendiri tetap diunggah.",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
@@ -3465,23 +3460,25 @@
       },
       "standing": {
         "live": "Langsung",
-        "checking": "Terhubung",
+        "checking": "Memeriksa…",
+        "connected": "Terhubung",
         "offline": "Offline",
         "refused": "Tidak menyinkronkan",
-        "tooOld": "Perbarui untuk menerima",
+        "tooOld": "Perbarui aplikasi",
         "signIn": "Status masuk belum diperbarui"
       },
       "help": {
-        "live": "Perubahan dari tim Anda langsung tiba, dan perubahan Anda langsung terkirim.",
-        "checking": "Terhubung, tetapi pembaruan langsung sedang tidak berfungsi, jadi perangkat ini memeriksa perubahan setiap beberapa menit. Ketuk “Sinkronkan sekarang” untuk memeriksanya saat ini juga.",
-        "offline": "Tidak ada koneksi. Semua yang Anda lakukan disimpan di perangkat ini dan terkirim otomatis saat Anda kembali online.",
+        "live": "Perubahan dari tim Anda langsung tiba, dan perubahan Anda langsung diunggah.",
+        "checking": "Mencari koneksi. Pekerjaan Anda tetap di perangkat ini sampai diunggah.",
+        "connected": "Terhubung, tetapi pembaruan langsung sedang tidak berfungsi, jadi perangkat ini memeriksa perubahan setiap beberapa menit. Ketuk “Sinkronkan sekarang” untuk memeriksanya saat ini juga.",
+        "offline": "Tidak ada koneksi. Semua yang Anda lakukan disimpan di perangkat ini dan terunggah otomatis saat Anda kembali online.",
         "refused": "Server tidak menerima perubahan dari perangkat ini. Pekerjaan Anda tetap tersimpan di sini.",
-        "signIn": "Status masuk Anda belum bisa diperbarui. Perubahan menunggu di perangkat ini dan terkirim setelah berhasil."
+        "signIn": "Status masuk Anda belum bisa diperbarui. Perubahan menunggu di perangkat ini dan diunggah setelah berhasil."
       },
-      "syncNowHelp": "Mengirim yang menunggu dan mengambil yang baru, saat ini juga.",
+      "syncNowHelp": "Mengunggah yang menunggu dan mengunduh yang baru, saat ini juga.",
       "eventHelp": "Membuka perikop yang terkait dengan perubahan ini.",
       "title": "Sinkronisasi dan offline",
-      "rowHelp": "Membuka apa yang dikirim dan diterima perangkat ini, serta apa yang disimpannya untuk bekerja tanpa koneksi.",
+      "rowHelp": "Membuka apa yang diunggah dan diunduh perangkat ini, serta apa yang disimpannya untuk bekerja tanpa koneksi.",
       "fold": {
         "join": "{{a}} · {{b}}",
         "refused": "Ditolak oleh server",
@@ -3491,10 +3488,6 @@
         "uploads": "Unggahan",
         "uploadsHelp": "Apa yang menunggu diunggah di perangkat ini, per perikop, dan apa yang sudah diunggah.",
         "readyHelp": "Apakah ponsel ini sudah memiliki yang Anda perlukan sebelum Anda offline."
-      },
-      "down": {
-        "count_other": "{{count, number}} rekaman akan diterima",
-        "files_other": "{{count, number}} file akan diterima"
       }
     },
     "lock": {
@@ -3517,7 +3510,7 @@
       "checking": "Memeriksa…",
       "forgot": "Lupa?",
       "forgotHelp": "Lupa pola Anda? Keluar, lalu masuk lagi dengan kata sandi Anda, atau dengan kode masuk dari seseorang di tim Anda. Pekerjaan Anda tetap ada di ponsel ini.",
-      "signOutHelp": "Keluar dari ponsel ini. Pekerjaan Anda tetap ada di ponsel dan dikirim saat bisa.",
+      "signOutHelp": "Keluar dari ponsel ini. Pekerjaan Anda tetap ada di ponsel dan diunggah saat bisa.",
       "backHelp": "Kembali ke titik-titik.",
       "waitFor_other": "Terlalu banyak percobaan. Coba lagi dalam {{count, number}} menit."
     }
@@ -4241,10 +4234,6 @@
       "help": "Hal yang Anda minta dari orang lain dan belum selesai.",
       "rowHelp": "Membuka perikop, untuk melihat keadaannya."
     },
-    "sync": {
-      "toSend_other": "{{count, number}} akan dikirim",
-      "receiving": "menerima file"
-    },
     "join": {
       "wantsToJoin": "{{name}} ingin bergabung",
       "asked": "Diajukan {{when}}",
@@ -4532,19 +4521,19 @@
       "explorer": "Membuka daftar bahasa-bahasa dunia di tab baru: kode setiap bahasa dan di mana bahasa itu dipakai. Ini bukan bahasa-bahasa organisasi Anda."
     },
     "sync": {
-      "live": "Awan dengan tanda centang: terhubung. Pekerjaan Anda dikirim sambil jalan. Ketuk untuk melihat yang sudah terkirim.",
-      "checking": "Awan polos: mencari koneksi. Pekerjaan Anda tetap di perangkat ini sampai terkirim.",
-      "offline": "Awan dicoret: offline. Pekerjaan Anda tetap di perangkat ini dan dikirim setelah terhubung.",
+      "live": "Awan dengan tanda centang: terhubung. Pekerjaan Anda diunggah sambil jalan. Ketuk untuk melihat yang sudah diunggah.",
+      "connected": "Awan polos: terhubung. Perangkat ini memeriksa perubahan setiap beberapa menit.",
+      "checking": "Awan polos: mencari koneksi. Pekerjaan Anda tetap di perangkat ini sampai diunggah.",
+      "offline": "Awan dicoret: offline. Pekerjaan Anda tetap di perangkat ini dan diunggah setelah terhubung.",
       "refused": "Awan merah dengan peringatan: server menolak sesuatu. Ketuk untuk melihat apa, dan apa yang harus dilakukan.",
-      "tooOld": "Awan kuning dengan panah ke bawah: aplikasi ini terlalu lama untuk menerima perubahan tim Anda. Ketuk untuk memperbaruinya.",
-      "withWaiting": "{{standing}} Angkanya menunjukkan berapa banyak yang menunggu dikirim.",
-      "withReceiving": "{{standing}} Cincin berputar selama file diunduh ke perangkat ini. Tidak ada yang menunggu dikirim."
+      "tooOld": "Awan kuning dengan panah ke bawah: aplikasi ini terlalu lama untuk mengunduh perubahan tim Anda. Ketuk untuk memperbaruinya.",
+      "withWaiting": "{{standing}} Angkanya menunjukkan berapa banyak yang menunggu diunggah.",
+      "withReceiving": "{{standing}} Cincin berputar selama file diunduh ke perangkat ini. Tidak ada yang menunggu diunggah."
     }
   },
   "offline": {
     "onDevice": "Di perangkat ini",
     "downloading": "Mengunduh untuk offline",
-    "audioNotKept": "Audio tidak disimpan di perangkat ini",
     "connectToFinish": "Sambungkan untuk menyelesaikannya sebelum Anda bepergian.",
     "teammateToFinish": "Ponsel rekan tim bisa membawa sisanya.",
     "stayConnected": "Tetap terhubung sampai ini selesai.",
@@ -4556,26 +4545,18 @@
     "passage": {
       "onlySomeHere_other": "Hanya {{here, number}} dari {{count, number}} file di perangkat ini",
       "waitingTeammate": "Menunggu ponsel rekan tim",
-      "teammateBringsRest_other": "{{here, number}} dari {{count, number}} file ada di sini · ponsel rekan tim bisa membawa sisanya",
-      "downloadingCount": "Mengunduh untuk offline · {{here, number}} dari {{total, number}}"
+      "teammateBringsRest_other": "{{here, number}} dari {{count, number}} file ada di sini · ponsel rekan tim bisa membawa sisanya"
     },
     "toast": {
       "notKept": "Tidak lagi disimpan. Audionya mungkin dihapus untuk memberi ruang."
     },
     "summary": {
       "checking": "Memeriksa perangkat ini…",
-      "noneKept": "Belum ada perikop yang disimpan. Simpan satu dari halamannya.",
-      "allReady_other": "Semua {{count, number}} perikop yang disimpan ada di perangkat ini",
-      "studyFiles_other": "{{count, number}} file studi",
-      "someReady_other": "{{ready, number}} dari {{count, number}} perikop yang disimpan sudah siap",
-      "someReadyAudio_other": "{{ready, number}} dari {{count, number}} perikop yang disimpan sudah siap · {{size}} audio perlu diunduh",
-      "someReadyStudy_other": "{{ready, number}} dari {{count, number}} perikop yang disimpan sudah siap · {{studyFiles}} perlu diunduh",
-      "someReadyAudioStudy_other": "{{ready, number}} dari {{count, number}} perikop yang disimpan sudah siap · {{size}} audio dan {{studyFiles}} perlu diunduh"
+      "sizeLeft": "{{size}} audio perlu diunduh"
     },
     "card": {
       "thisLanguage": "bahasa ini",
       "readyTitle": "Siap untuk offline",
-      "lineAsSentence": "{{line}}.",
       "alwaysTitle": "Selalu ada di perangkat ini",
       "alwaysBody": "Teks, status, dan riwayat setiap perikop dalam {{language}}. Audio perikop yang Anda diminta kerjakan, sudah Anda kerjakan, atau Anda pilih untuk disimpan.",
       "alwaysBodyStudy": "Teks, status, dan riwayat setiap perikop dalam {{language}}. Audio, gambar studi, peta, dan audio studi perikop yang Anda diminta kerjakan, sudah Anda kerjakan, atau Anda pilih untuk disimpan.",
@@ -4587,9 +4568,7 @@
       "needsReports": "Laporan.",
       "needsOtherLanguages": "Bahasa lain. Buka salah satunya saat terhubung agar diperbarui.",
       "bullet": "• {{line}}",
-      "notSent_other": "{{count, number}} rekaman di perikop yang Anda simpan belum dikirim dari perangkat yang membuatnya, jadi belum ada perangkat yang bisa mengunduhnya.",
-      "barHelp": "Berapa banyak perikop yang Anda simpan sudah lengkap ada di perangkat ini.",
-      "keptTitle": "Perikop yang disimpan",
+      "notSent_other": "{{count, number}} rekaman di perikop yang Anda simpan belum diunggah dari perangkat yang membuatnya, jadi belum ada perangkat yang bisa mengunduhnya.",
       "worksOffline": "Yang bisa dipakai tanpa koneksi",
       "worksOfflineHelp": "Menampilkan apa yang selalu ada di perangkat ini, dan apa yang memerlukan koneksi."
     },
@@ -4612,7 +4591,7 @@
     "teammateCanBring": "Ponsel rekan tim bisa membawanya",
     "keepFromTeammateHelp": "Menyimpan perikop ini di ponsel ini. Rekamannya datang dari ponsel rekan tim saat kalian bertemu, atau dari internet saat Anda terhubung.",
     "checkingHelp": "Perangkat ini sedang menghitung bagian perikop ini yang ada padanya.",
-    "notSent_other": "{{count, number}} rekaman belum dikirim dari perangkat yang membuatnya.",
+    "notSent_other": "{{count, number}} rekaman belum diunggah dari perangkat yang membuatnya.",
     "studyRefused_other": "{{count, number}} file studi tidak bisa diunduh: sumbernya tidak memilikinya.",
     "referenceFull": "Sebagian audio referensinya tidak muat di ruang yang disediakan untuknya di perangkat ini.",
     "referenceUnavailable": "Sebagian audio referensinya tidak bisa diunduh sekarang. Bisa diputar dengan koneksi.",
@@ -4633,7 +4612,7 @@
       "sizing": "Menghitung ukurannya…",
       "whatComes": "Rekaman dan bahan referensi",
       "allHereSub": "Rekaman dan bahan referensinya bisa dipakai tanpa koneksi.",
-      "unsent": "Sebagian rekaman belum dikirim dari perangkat yang membuatnya.",
+      "unsent": "Sebagian rekaman belum diunggah dari perangkat yang membuatnya.",
       "referenceMissing": "Sebagian audio referensi tidak bisa diunduh sekarang. Bisa diputar dengan koneksi.",
       "stillToCome": "Beberapa file masih akan datang.",
       "cardTitle": "Penyimpanan offline",
@@ -4650,16 +4629,17 @@
       "keepTeammate": "Semuanya datang dari ponsel rekan tim saat kalian bertemu, atau dari internet saat Anda terhubung.",
       "keepCancelHelp": "Menutup ini. Tidak ada yang diunduh.",
       "progressFiles_other": "{{here, number}} dari {{count, number}} file",
+      "progressPassages_other": "{{here, number}} dari {{count, number}} perikop",
       "progressHelp": "Berapa banyak file yang dibutuhkan perikop kitab ini yang sudah ada di perangkat ini: rekaman, panduan studi, dan audio referensi.",
-      "unsentShort": "beberapa rekaman belum dikirim",
+      "unsentShort": "beberapa rekaman belum diunggah",
       "referenceMissingShort": "sebagian audio referensi tidak dapat diunduh",
       "nothingYet": "Bahan referensi sekarang, rekaman saat dibuat.",
       "statusNone": "Tidak ada di perangkat ini",
-      "statusWaiting": "Menunggu untuk diunduh · {{here, number}} dari {{total, number}}",
-      "statusWaitingOwn": "Perikop Anda menunggu untuk diunduh · {{here, number}} dari {{total, number}}",
-      "downloadingOwn": "Mengunduh perikop Anda · {{here, number}} dari {{total, number}}",
-      "statusConnect": "Sambungkan untuk menyelesaikan unduhan · {{here, number}} dari {{total, number}}",
-      "statusTeammate": "Menunggu ponsel rekan tim · {{here, number}} dari {{total, number}}",
+      "statusWaiting": "Menunggu untuk diunduh",
+      "statusWaitingOwn": "Perikop Anda menunggu untuk diunduh",
+      "downloadingOwn": "Mengunduh perikop Anda",
+      "statusConnect": "Sambungkan untuk menyelesaikan unduhan",
+      "statusTeammate": "Menunggu ponsel rekan tim",
       "statusSome_other": "{{ready}} dari {{count, number}} di perangkat ini",
       "noRoom": "Ruang di perangkat ini tidak cukup",
       "noRoomNeeds": "Audionya {{size}}. Perangkat ini punya ruang untuk {{room}}.",
@@ -5282,10 +5262,6 @@
       "stateSteps": "{{state}} ({{cleared}} dari {{steps}} tahap)",
       "parts_other": "{{count, number}} bagian",
       "forYou": "untuk Anda",
-      "keptAll": "semua bagian ada di perangkat ini",
-      "kept": "disimpan di perangkat ini",
-      "keptSome_other": "{{kept}} dari {{count, number}} bagian di perangkat ini",
-      "downloading": "{{kept}} (sedang diunduh)",
       "outsideFilter": "di luar saringan",
       "changedSinceRecorded": "pembagian berubah sejak direkam",
       "openHelp": "Membuka perikopnya.",
@@ -5305,8 +5281,6 @@
       "forYouHelp": "Titik berarti ada sesuatu di dalamnya yang menunggu Anda."
     },
     "marks": {
-      "keptHelp": "Tanda perangkat kecil berarti disimpan di perangkat ini.",
-      "downloadingHelp": "Tanda panah kecil berarti masih diunduh ke perangkat ini.",
       "changedHelp": "Bendera berarti bagian-bagiannya berubah setelah direkam.",
       "stepsHelp": "Tanda-tanda kecil: mikrofon hijau untuk rekamannya, lalu satu tanda untuk setiap tahap pemeriksaannya.",
       "partlyHelp": "Setengah hijau: sebagian pemeriksaan di tahap ini sudah selesai, belum semuanya.",
@@ -7312,12 +7286,12 @@
   "lostFiles": {
     "title": "Audio hilang",
     "deleted_other": "Perangkat ini menghapus {{count, number}} file dengan sendirinya.",
-    "unsent_other": "{{count, number}} rekaman belum terkirim. Rekaman itu hilang.",
+    "unsent_other": "{{count, number}} rekaman belum diunggah. Rekaman itu hilang.",
     "recordAgain": "Rekam lagi:",
     "passage": "• {{passage}}",
     "morePassages_other": "dan {{count, number}} perikop lainnya",
     "safe_other": "{{count, number}} file aman di server.",
-    "goOnline": "Sering-seringlah tersambung ke internet agar pekerjaan Anda terkirim.",
+    "goOnline": "Sering-seringlah tersambung ke internet agar pekerjaan Anda diunggah.",
     "lessSpace": "Ruang perangkat ini mungkin lebih kecil dari yang tertulis.",
     "understand": "Saya mengerti",
     "understandHelp": "Menutup ini. Ini muncul lagi hanya jika ada file lain yang hilang."

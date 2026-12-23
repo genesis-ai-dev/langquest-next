@@ -297,7 +297,7 @@ test('NAV-010 TRANS My Work\'s header @p0', async ({ browser }) => {
   await expect(text(page, `Alpha · ${W().orgName}`)).toBeVisible();
   await noBack(page);
   await expect(button(page, /^Updates(, \d+ new)?$/)).toBeVisible();
-  for (const chip of ['Offline', 'Not syncing', /^\d+ to send$/]) await expect(page.getByRole('button', { name: chip }).locator('visible=true'), 'no sync chip').toHaveCount(0);
+  for (const chip of ['Offline', 'Not syncing', /waiting to upload$/]) await expect(page.getByRole('button', { name: chip }).locator('visible=true'), 'no sync chip').toHaveCount(0);
   await context.close();
 });
 
@@ -809,8 +809,8 @@ test('NAV-095 The sync chip on My Work', async ({ page }) => {
   await languageOnDevice(page);
   await page.context().setOffline(true);
   await syncNow(page).catch(() => undefined);
-  // Others' recordings may still be coming down: the icon then says so after the state (decision 165).
-  await expect(button(page, /^Offline(, receiving files)?$/)).toBeVisible({ timeout: 60_000 });
+  // Others' recordings may still be to come: offline none does, and the icon does not say so (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md).
+  await expect(button(page, 'Offline')).toBeVisible({ timeout: 60_000 });
   await button(page, /^\d+ more for you$/).click();
   await text(page, label('P-NEW')).click();
   await text(page, 'Something else?').click();
@@ -820,12 +820,12 @@ test('NAV-095 The sync chip on My Work', async ({ page }) => {
   await expect(byId(page, 'toast')).toContainText('Note added');
   await toTabs(page);
   await expect.poll(() => headerTitle(page)).toBe('My Work');
-  const chip = button(page, 'Offline, 1 to send');
+  const chip = button(page, 'Offline, 1 passage waiting to upload');
   await expect(chip).toBeVisible();
   await chip.click();
   await expect.poll(() => headerTitle(page)).not.toBe('My Work');
   await back(page).click();
   await page.context().setOffline(false);
   await syncNow(page).catch(() => undefined);
-  await expect(page.getByRole('button', { name: /^(Offline|Not syncing)|to send$/ }).locator('visible=true')).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByRole('button', { name: /^(Offline|Not syncing)|waiting to upload$/ }).locator('visible=true')).toHaveCount(0, { timeout: 60_000 });
 });
