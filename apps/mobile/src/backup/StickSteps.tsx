@@ -1,8 +1,9 @@
 // Ports no demo screen: backups came after the partner demo (docs/backups.md).
 import { StyleSheet, View } from 'react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
-import { Check, Folder, Usb } from '../ui/icons';
+import { Check, Folder } from '../ui/icons';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, TINT } from '../ui/theme';
@@ -40,12 +41,21 @@ export function StickIn({ names }: { names: string[] | null }) {
   const isIn = !!names?.length;
   return (
     <View style={[styles.status, isIn ? styles.isIn : null]} accessibilityLiveRegion="polite">
-      <Usb size={22} color={isIn ? TINT.greenText : C.muted} strokeWidth={2.4} />
+      <Stick size={24} color={isIn ? TINT.greenText : C.muted} />
       <Text style={[txt.sm, styles.words, isIn ? styles.inText : null]}>{isIn ? t('backup.stick.in') : t('backup.stick.plug')}</Text>
       {isIn ? <Check size={20} color={TINT.greenText} strokeWidth={3} /> : null}
     </View>
   );
 }
+
+/** Drawn here and not one of ui/icons, which a first web visit downloads: only an iPhone shows it. */
+const Stick = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+    <Rect x="6.5" y="9.5" width="11" height="12.5" rx="2.5" fill={color} />
+    <Path d="M8.5 9.5V2.5h7v7" />
+    <Path d="M11 5.5v.6M13.4 5.5v.6" />
+  </Svg>
+);
 
 const Num = ({ n }: { n: number }) => (
   <View style={styles.num}><Text style={styles.numText} maxFontSizeMultiplier={1.3}>{formatNumber(n)}</Text></View>
@@ -62,7 +72,7 @@ function Drawing() {
       <View style={styles.places}>
         <View style={styles.place}><View style={styles.dot} /><View style={styles.line} /></View>
         <View style={styles.place}><View style={styles.dot} /><View style={[styles.line, styles.short]} /></View>
-        <View style={styles.place}><Usb size={18} color={C.verified} strokeWidth={2.4} /><View style={[styles.line, styles.lit]} /><Num n={2} /></View>
+        <View style={styles.place}><Stick size={20} color={C.verified} /><View style={[styles.line, styles.lit]} /><Num n={2} /></View>
       </View>
       <View style={styles.bar}>
         <View style={styles.dot} />
