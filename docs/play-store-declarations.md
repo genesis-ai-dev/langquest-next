@@ -192,8 +192,16 @@ make no network calls and collect nothing.
 The app's own words come in the person's language (LAN-42, decisions.md 81,
 `docs/localization.md`). `expo-localization` reads the phone's language list
 on the phone to choose one; `i18next` and `react-i18next` are code inside the
-app, and every language's words ship in the app. The language someone picks
-stays on the device. Nothing is collected or sent, so no data type changes.
+app, and every language's words ship in the app. With notifications on, the
+app tells our server the language it shows on that phone, so its alerts come
+in it
+(docs/decisions/2026-12-23-an-alert-comes-in-the-language-the-app-shows.md).
+It is kept beside the push token, which the Device or other IDs answer
+already covers, used only to write that phone's alerts, and deleted with the
+token when notifications go off, the person signs out or deletes the account.
+With notifications off it stays on the device, except in the request for an
+invitation or password email, which is written in it. No new data type,
+purpose or permission, so no Play Console answer changes.
 
 `expo-network` (LAN-47) tells the app when the phone's network comes back,
 so it syncs then instead of polling every few minutes with no signal. It
