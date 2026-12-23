@@ -5701,7 +5701,7 @@
       "notRecordedHelp": "El círculo punteado significa que nadie lo ha grabado todavía.",
       "draftingHelp": "El círculo punteado de color significa que la grabación empezó pero no está terminada.",
       "feedbackHelp": "El globo de diálogo significa que hay comentarios esperando respuesta.",
-      "stepsHelp": "El círculo muestra {{cleared}} de {{steps}} pasos de revisión completos.",
+      "stepsHelp": "El círculo muestra que ya pasó {{cleared}} de sus {{steps}} pasos, contados como en su propia página.",
       "forYouHelp": "El punto significa que algo ahí te está esperando."
     },
     "marks": {
