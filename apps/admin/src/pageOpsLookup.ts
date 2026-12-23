@@ -31,7 +31,7 @@ async function toggleDiag(button) {
   try {
     const r = await api('/ops/api/lookup?q=' + encodeURIComponent(button.dataset.install));
     box.innerHTML = r.kind === 'install' ? installView(r.result)
-      : '<p class="muted">This phone sent no diagnostics in the last 3 days: it may be offline, or have Send diagnostics turned off under Me.</p>';
+      : '<p class="muted">This phone sent no diagnostics in the last 3 days: it may be offline, or have Send diagnostics turned off in Settings.</p>';
     annotate(box);
   } catch (err) { box.innerHTML = '<p class="bad">' + esc(err.message) + '</p>'; }
 }

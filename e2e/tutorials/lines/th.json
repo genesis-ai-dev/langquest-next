@@ -499,7 +499,7 @@
  "A team works in an organization.": "ทีมทำงานในองค์กร",
  "An organization has languages. Each language is its own work.": "องค์กรมีภาษาต่างๆ แต่ละภาษาคืองานชิ้นหนึ่ง",
  "Each language has its people.": "แต่ละภาษามีคนทำงาน",
- "Each person has a role. Admins and leads set up the work. Translators record. Reviewers check. Viewers see the progress.": "แต่ละคนมีหน้าที่ของตน ผู้ดูแลและหัวหน้าจะตั้งค่างาน ผู้แปลอัดเสียง ผู้ตรวจเช็คงาน ผู้ชมดูความคืบหน้า",
+ "Each person has a role. Admins and leads set up the work. Translators record. Reviewers check. Followers see the progress.": "แต่ละคนมีหน้าที่ของตน ผู้ดูแลและหัวหน้าจะตั้งค่างาน ผู้แปลอัดเสียง ผู้ตรวจเช็คงาน ผู้ติดตามดูความคืบหน้า",
  "Each language also has three choices. Each choice has good ready-made options, and you can change every one.": "แต่ละภาษายังมีสามตัวเลือก แต่ละตัวเลือกมีแบบสำเร็จรูปที่ดีเตรียมไว้ และคุณสามารถเปลี่ยนทุกอย่างได้",
  "First, what to translate.": "อย่างแรก จะแปลอะไร",
  "There are ready-made ways to divide the Bible into passages.": "มีวิธีสำเร็จรูปในการแบ่งพระคัมภีร์เป็นตอนๆ",
