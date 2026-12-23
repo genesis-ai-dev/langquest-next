@@ -9,6 +9,7 @@ import { ScrollHoldContext } from '../ui/scrollHoldContext';
 import { useSwipeBackOff } from '../ui/useHardwareBack';
 import { Text } from '../ui/text';
 import { C, radius, space } from '../ui/theme';
+import { useFreshStart } from '../ui/useFreshStart';
 import { addDot, dotAt, dotsAtDrag, MIN_DOTS, PICTURES } from '../session/lockModel';
 import { a11yState } from '../ui/a11yModel';
 import { touches } from '../ui/touches';
@@ -31,7 +32,7 @@ export function PatternPad(props: { onDone: (dots: number[]) => void; disabled?:
   const latest = useRef({ dots, size, tapping, moved: false, from: null as number | null, onDone: props.onDone, onStart: props.onStart, off: !!props.disabled || helping,
     hold: null as ((on: boolean) => void) | null });
   latest.current = { ...latest.current, dots, size, tapping, onDone: props.onDone, onStart: props.onStart, off: !!props.disabled || helping };
-  useEffect(() => { setDots([]); setTapping(false); }, [props.resetKey]);
+  useFreshStart(props.resetKey ?? 0, () => { setDots([]); setTapping(false); });
   // iOS takes a sideways drag anywhere on the screen as "go back" (fullScreenGestureEnabled in App.tsx).
   useSwipeBackOff(true);
   // On iOS the screen's scroll view would take an up-and-down stroke for itself, so it waits while a finger is down.

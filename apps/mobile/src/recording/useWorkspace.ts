@@ -85,7 +85,7 @@ export function useWorkspace(ctx: Ctx, v: PassageView) {
   // fresh device still catching up with the record): until this workspace
   // has kept a change of its own, it follows the draft it was opened for.
   const awaited = root || tipRef.current ? null : draftToOpen(mine, draftId, startsNew);
-  useEffect(() => { if (awaited) setRoot(awaited); }, [awaited]);
+  if (awaited) setRoot(awaited);
   const rootRef = useRef(root);
   rootRef.current = root ?? awaited;
   const draft = draftOf(mine, rootRef.current);

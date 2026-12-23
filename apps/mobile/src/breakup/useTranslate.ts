@@ -1,9 +1,12 @@
 // Translating a template's section names (breakup/TranslateStep.tsx).
 import { emptyBooks, type TemplateDoc, type VersificationDoc } from '@langquest-next/core';
+import * as Crypto from 'expo-crypto';
 import { useMemo, useState } from 'react';
-import { STARTER_TEMPLATE, type LibraryChoice } from '../templates/contentTemplatesModel';
+import { oursKey, STARTER_TEMPLATE, type LibraryChoice } from '../templates/contentTemplatesModel';
 import type { Ctx } from '../shell/ctx';
+import { newItemId } from '../library/model';
 import { useLibraryDocs } from '../library/useLibrary';
+import { useMadeHere } from '../ui/useMadeHere';
 import { QUIZ } from './numberingGuide';
 import { useRecordChoices } from '../admin/useChoices';
 import { baseWay, WAY_ITEMS, wayOf, type TranslateAnswers, type WayRow } from './model';
@@ -36,11 +39,17 @@ export function useTranslate(ctx: Ctx, forLanguage: string | null, languages?: r
   const rec = useRecordChoices(ctx, forLanguage === ctx.language.languageId ? ctx.language.state?.template?.value.itemId : null);
   const [what, setWhat] = useState<'bible' | 'else' | null>(null);
   const [key, setKey] = useState<string | null>(null);
-  const [outlineKey, setOutlineKey] = useState<string | null>(null);
   const { choices: recChoices, kindOf } = rec;
   const allOutlines = useMemo(() => recChoices.filter((c) => kindOf(c) === 'outline'), [recChoices, kindOf]);
   const outlines = allOutlines.filter((c) => c === rec.current || readable(rec.docs.get<TemplateDoc>(c.hash)));
   const hiddenLanguages = allWays.rows.length - ways.rows.length + allOutlines.length - outlines.length;
+  const { picked: outlineKey, pick: setOutlineKey, making } = useMadeHere<string | null>(outlines.map((c) => c.key), null);
+  /** Name the outline about to be made, for the editor to publish it as. */
+  const makingOutline = () => {
+    const itemId = newItemId('outline', Crypto.randomUUID()); // i18n-ignore: an id
+    making(oursKey(itemId));
+    return itemId;
+  };
   // Already in use here: start from what the language has.
   const inUse = ways.rows.find((r) => r.inUse) ?? null;
   const outlineInUse = outlines.find((c) => c === rec.current) ?? null;
@@ -114,7 +123,7 @@ export function useTranslate(ctx: Ctx, forLanguage: string | null, languages?: r
   const canContinue = page === 'what' ? (shownWhat === 'bible' || (shownWhat === 'else' && !!outline))
     : page === 'why' ? true : page === 'numbered' ? !!numbering : page === 'ways' ? ready : false;
   return {
-    ways, rec, what: shownWhat, setWhat, row, setKey, outlines, outline, setOutlineKey, empty, doc, v11n, resolve, languages,
+    ways, rec, what: shownWhat, setWhat, row, setKey, outlines, outline, setOutlineKey, makingOutline, empty, doc, v11n, resolve, languages,
     hiddenLanguages, showEveryLanguage: () => setEveryLanguage(true),
     numbering, setNumbering: (c: string) => { setNumberingCode(c); setKey(null); }, numberingChanged: !!hereCode && !!code && code !== hereCode,
     answers, restoreAnswers,

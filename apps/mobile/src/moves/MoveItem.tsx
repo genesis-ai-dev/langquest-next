@@ -13,6 +13,7 @@ import { Banner, GhostBtn, Group, LinkBtn, PrimaryBtn, Row, SearchField, Sheet }
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
+import { useFreshStart } from '../ui/useFreshStart';
 import { OrgSeal } from '../verified/VerifiedSeal';
 import { moveOfItem } from './model';
 import { useLibraryMoves, type OfferAnswer } from './useLibraryMoves';
@@ -79,7 +80,7 @@ export function MoveSheet(props: { visible: boolean; onClose: () => void; ctx: C
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  useEffect(() => { if (props.visible) { setQuery(''); setFound([]); setTo(null); setProblem(null); } }, [props.visible]);
+  useFreshStart(props.visible, () => { setQuery(''); setFound([]); setTo(null); setProblem(null); });
   useEffect(() => {
     if (query.trim().length < 2) { setFound([]); return; }
     let live = true;

@@ -78,7 +78,10 @@ export function useRouting(o: {
   const homeKey = `home:${o.actorId}:${o.orgId}`;
   const [cachedHome, setCachedHome] = useState<ScreenId | null | undefined>(undefined);
   useEffect(() => {
-    AsyncStorage.getItem(homeKey).then((v) => setCachedHome((v as ScreenId | null) ?? null)).catch(() => setCachedHome(null));
+    let live = true;
+    const set = (home: ScreenId | null) => { if (live) setCachedHome(home); };
+    AsyncStorage.getItem(homeKey).then((v) => set((v as ScreenId | null) ?? null)).catch(() => set(null));
+    return () => { live = false; };
   }, [homeKey]);
   useEffect(() => {
     if (!loaded || !signedIn) return;

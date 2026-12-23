@@ -1182,3 +1182,21 @@ Expected:
 - LADMIN does not see the person report: acting on a person needs Invite at
   organization scope.
 - COORD sees the person report with "Open Members".
+
+### PEOPLE-049 Invite someone: a role that a teammate makes is not picked for you
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+The code on the page gives the role that is picked, so a role is picked only
+when this person picks it or makes it from here. Before 2026-12-22 a
+teammate's new role was picked. The web test is in
+`e2e/ui/09-language-setup-teammate.spec.ts`.
+
+Steps:
+1. Alpha's members → Invite. Tap "Checkers".
+2. Tap "Something else: make a new role". Make nothing.
+3. Device 2: a teammate makes a role.
+4. Device 1: go back. Open "Other roles".
+
+Expected:
+- "Checkers" is still picked, and the code is for it.
+- The teammate's role is in the list and is not picked.
