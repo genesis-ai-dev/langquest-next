@@ -4,6 +4,7 @@
 // Bible rows are checked as far as an empty list goes.
 import type { Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { commands } from '@langquest-next/core';
 import {
   back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectToast, field, openAs, pathTo, primary, screenText, syncNow, test, text,
@@ -289,6 +290,24 @@ test('SETUP-081 Key word fields: hide one in a language, add one, set it on a wo
   await expectOnScreen(page, 'Noun');
   await expectSent(page, w);
   await expectNothingRefused(page, w);
+});
+
+test.describe('in Bangla', () => {
+  test.use({ locale: 'bn-BD' });
+  test('SETUP-081 The Key word fields row counts in Bangla digits', async ({ page }) => {
+    const w = world();
+    const bn = JSON.parse(readFileSync(new URL('../../apps/mobile/src/i18n/bn.json', import.meta.url), 'utf8'));
+    const counted = /^[০-৯]+টির মধ্যে [০-৯]+টি দেখানো হচ্ছে$/;
+    await openAs(page, w, 'COORD');
+    await languagePage(page, w, 'Alpha');
+    await text(page, bn.org.language.referenceMaterial).click();
+    await byId(page, 'material-words').click();
+    await expect(byId(page, 'key-word-fields').getByText(counted)).toBeVisible();
+    // All reference material has the same row.
+    await text(page, bn.getReady.helps.all).click();
+    await expect(text(page, bn.config.reference.keyTermsSection)).toBeVisible();
+    await expect(byId(page, 'key-word-fields').getByText(counted)).toBeVisible();
+  });
 });
 
 test('SETUP-082 Shared key words: add two, put them in a row, put a word of Alpha\'s in the row, note on the row', async ({ page }) => {

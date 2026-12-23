@@ -27,7 +27,7 @@ import { questionLabel } from '../admin/adminModel';
 import { StepBack, type StepProps } from '../admin/ready';
 import { NumberingNote } from '../breakup/parts';
 import { useVerseNumbering } from '../breakup/useBreakup';
-import { helpsCount, sourceFacts } from './model';
+import { fieldsShownLine, helpsCount, sourceFacts } from './model';
 import { KindFold } from './KindFold';
 import type { KindRow } from './kindFoldModel';
 import { helpName, helpSections, inLibrary, matchesWords, plainName, relatedLinks, searchHelps, type HelpItem } from './helpItemsModel';
@@ -419,7 +419,7 @@ export function HelpsPage({ ctx }: { ctx: Ctx }) {
             {/* Which fields this team's key words hold (docs/decisions/2026-11-30-key-word-fields.md). */}
             {h.may ? (
               <Row testID="key-word-fields" icon="sliders" label={t('screens.key_word_fields')}
-                sub={t('keyWordFields.row.sub', { shown: wordFields.filter((f) => f.shown).length, all: wordFields.length })}
+                sub={fieldsShownLine(wordFields)}
                 help={t('keyWordFields.row.helpLanguage', { language: lang })} onPress={() => ctx.go('key_word_fields', { languageId })} />
             ) : null}
             {/* The organization's shared key words, which this team links its own words to (docs/decisions/2026-11-30-shared-key-words.md). */}

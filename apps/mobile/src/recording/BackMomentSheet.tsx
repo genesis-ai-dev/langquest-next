@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
-import { formatClock } from '../i18n/format';
+import { formatClock, formatNumber } from '../i18n/format';
 import { Field, PrimaryBtn, Sheet } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { VoiceNote } from './voiceNote';
@@ -18,7 +18,7 @@ export function MomentSheet(props: {
   const [text, setText] = useState('');
   const spoken = !props.spokenTaken && !!props.hash;
   return (
-    <Sheet visible title={t('backTranslation.noteAtPart', { time: formatClock(props.atMs), part: props.part + 1 })}
+    <Sheet visible title={t('backTranslation.noteAtPart', { time: formatClock(props.atMs), part: formatNumber(props.part + 1) })}
       sub={props.checkedBy ? t('backTranslation.noteSub', { check: props.checkedBy }) : t('backTranslation.noteSubNext')} onClose={props.onClose}
       footer={<PrimaryBtn label={t('backTranslation.addNote')} disabled={!text.trim() && !spoken} onPress={() => props.onSave(text.trim(), spoken)} />}>
       {props.spokenTaken
