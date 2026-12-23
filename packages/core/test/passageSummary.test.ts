@@ -17,9 +17,22 @@ describe('a passage summary', () => {
     expect(passageSummary(asked({ team: { teamId: 't', name: '', memberIds: [] } }), 'me')).toEqual({ key: 'waitingOnTeam', kindId: 'peer', team: null });
     expect(passageSummary(asked({ guest: { name: 'Mary' } }), 'me')).toEqual({ key: 'waitingOnPerson', kindId: 'peer', who: 'Mary' });
     expect(passageSummary(asked({}), 'me')).toEqual({ key: 'waitingOnPerson', kindId: 'peer', who: null });
-    const step = { id: 's', kindIds: ['bt'], checkpoint: false };
-    expect(passageSummary(s({ next: { step } }), 'me')).toEqual({ key: 'next', step });
     expect(passageSummary(s({}), 'me')).toEqual({ key: 'version', n: 1 });
     expect(passageSummary(s({ latest: { n: 4, by: 'me' } }), 'me')).toEqual({ key: 'version', n: 4 });
+  });
+
+  it('says what is next by the checks of the step still to do', () => {
+    // Why: with the peer check done, the line still read "Next: Peer Check + Back Translation" (Carl, 2026-12-23).
+    const step = { id: 's', kindIds: ['peer', 'bt'], checkpoint: false };
+    const next = (peer: string, bt: string) => passageSummary(s({
+      steps: [{ kinds: [{ kindId: 'peer', state: peer }, { kindId: 'bt', state: bt }] as never }], next: { step, index: 0 }
+    }), 'me');
+    expect(next('todo', 'todo')).toEqual({ key: 'next', kindIds: ['peer', 'bt'] });
+    expect(next('approved', 'todo')).toEqual({ key: 'next', kindIds: ['bt'] });
+    expect(next('todo', 'skipped')).toEqual({ key: 'next', kindIds: ['peer'] });
+    // Answered feedback goes back to the check.
+    expect(next('addressed', 'approved')).toEqual({ key: 'next', kindIds: ['peer'] });
+    // A checkpoint whose checks were logged afterwards is still open, so all of it is still to do.
+    expect(next('approved', 'approved')).toEqual({ key: 'next', kindIds: ['peer', 'bt'] });
   });
 });

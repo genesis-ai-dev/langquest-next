@@ -5508,7 +5508,9 @@
       "keptHelp": "Alama ndogo ya kifaa inamaanisha kimehifadhiwa kwenye kifaa hiki.",
       "downloadingHelp": "Alama ndogo ya mshale inamaanisha bado kinapakuliwa kwenye kifaa hiki.",
       "changedHelp": "Bendera inamaanisha mafungu yake yalibadilika baada ya kurekodiwa.",
-      "stepsHelp": "Alama ndogo ni kaguzi zake: alama ya vema imekamilika, saa inasubiri, kiputo kina maoni."
+      "stepsHelp": "Alama ndogo: maikrofoni ya kijani kwa rekodi, kisha moja kwa kila hatua ya kaguzi zake.",
+      "partlyHelp": "Nusu kijani: baadhi ya kaguzi za hatua hii zimekamilika, si zote.",
+      "mustPassHelp": "Alama iliyozungushiwa mstari: lazima kupita hatua hii kabla ya hatua zinazofuata."
     }
   },
   "reports": {

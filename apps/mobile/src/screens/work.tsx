@@ -31,9 +31,11 @@ import { useEarlierSections } from '../breakup/useEarlierSections';
 import type { PendingRequest } from '../invites/invites';
 import { useJoinRequestList } from '../invites/useJoinRequestList';
 import { useServerInbox } from '../account/useInboxSources';
-import { Card, EmptyState, Group, Header, Ico, Row, Screen, SectionLabel, StepMarks, type IconName } from '../ui/kit';
+import { Card, EmptyState, Group, Header, Ico, Row, Screen, SectionLabel, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { isJustNow, when } from '../passage/passageView';
+import { PassageMarks } from '../passage/PassageMarks';
+import { hasStepMarks, stepMarksHelp } from '../passage/stepMarksModel';
 import { contractsFor } from '../shell/screenContracts';
 import { canGo, mapScreenFor } from '../shell/session';
 import { RecentPassagesContext } from '../shell/stackContexts';
@@ -402,10 +404,8 @@ export function MyWork(ctx: Ctx) {
                 <Row icon="history" iconColor={C.muted} iconBg={C.bg} last={i === recent.length - 1}
                   label={unitTitle(state, r.unitId)}
                   sub={passageSummary(r.s, kinds, actorId, (id) => ctx.name(id, true))}
-                  help={r.s.recorded && r.s.steps.length > 0 ? `${t('work.recent.rowHelp')} ${t('map.marks.stepsHelp')}` : t('work.recent.rowHelp')}
-                  right={r.s.recorded && r.s.steps.length > 0
-                    ? <StepMarks steps={r.s.steps.map((st) => ({ kinds: st.kinds, checkpoint: st.step.checkpoint }))} size={14} />
-                    : undefined}
+                  help={hasStepMarks(r.s) ? `${t('work.recent.rowHelp')} ${stepMarksHelp(r.s)}` : t('work.recent.rowHelp')}
+                  right={hasStepMarks(r.s) ? <PassageMarks s={r.s} /> : undefined}
                   onPress={() => ctx.openPassage(r.unitId, r.languageId)} />
               </HelpRow>
             ))}

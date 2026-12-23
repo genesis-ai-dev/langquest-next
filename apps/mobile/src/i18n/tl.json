@@ -5508,7 +5508,9 @@
       "keptHelp": "Ibig sabihin ng maliit na marka ng device ay naka-save ito sa device na ito.",
       "downloadingHelp": "Ibig sabihin ng maliit na marka ng palaso ay dina-download pa ito sa device na ito.",
       "changedHelp": "Ibig sabihin ng bandila ay nagbago ang mga seksiyon nito pagkatapos itong ma-record.",
-      "stepsHelp": "Ang maliliit na marka ay ang mga pagsusuri nito: tapos na ang may tsek, naghihintay ang may orasan, may puna ang may bula."
+      "stepsHelp": "Ang maliliit na marka: berdeng mikropono para sa recording, saka isa para sa bawat hakbang ng mga pagsusuri nito.",
+      "partlyHelp": "Kalahating berde: tapos na ang ilang pagsusuri sa hakbang na ito, hindi pa lahat.",
+      "mustPassHelp": "Markang may guhit sa paligid: kailangang pumasa ang hakbang na ito bago ang mga hakbang pagkatapos nito."
     }
   },
   "reports": {
