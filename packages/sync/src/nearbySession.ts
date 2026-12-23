@@ -21,7 +21,7 @@ import {
   COPY_LABELS_ABILITY, COPY_LIBRARY_ABILITY, COPY_SHARED_ABILITY, DOC_SIZES_ABILITY, DOCS_AFTER_EVENTS_ABILITY, DOCS_AFTER_FILES_ABILITY, FILES_AFTER_DOCS_ABILITY, FILES_WHEN_WANTED_ABILITY,
   JOIN_DIRECT_ABILITY, JOIN_EXCHANGE_ABILITY, JOIN_WORK_SET_ABILITY, LIB_HELD_SIZES_ABILITY, LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, NEARBY_NAMES_REPORTED, NEARBY_PASS_USED_UP,
   ONE_ASK_ABILITY, PACKED_ABILITY, UNITS_HELD_ABILITY,
-  type ByeReason, type HaveMessage, type HelloMessage, type HoldingsMessage, type NearbyAttempt, type NearbyRole, type NearbySessionEnd, type NearbySessionReport,
+  emptySpent, type ByeReason, type HaveMessage, type HelloMessage, type HoldingsMessage, type NearbyAttempt, type NearbyRole, type NearbySessionEnd, type NearbySessionReport,
   type NearbyTapNeed, type Radios
 } from './nearbySessionTypes';
 import { HeardBye, isDrop, SayBye, type NearbyStepWire } from './nearbyStep';
@@ -43,6 +43,9 @@ import { OfflineError, passIdOfChain } from './types';
 /** The parts one holdings entry takes at most, and one more. */
 const HOLDINGS_PARTS_MAX = Math.ceil(NEARBY_HOLDINGS_MAX_FILES / NEARBY_HOLDINGS_MESSAGE_FILES) + 1;
 
+/** How many times within the stall limit the session looks whether anything moved: a phone that went is noticed at most a sixth past it (2026-12-23). */
+const STALL_LOOKS = 6;
+
 const emptyReport = (role: NearbyRole): NearbySessionReport => ({
   role, ended: { how: 'dropped' }, peer: null, names: [], refusedTag: null, newerAppNeeded: false, clockOff: false, linkKind: null, fallbacks: 0, code: null, upCode: null, signed: null,
   got: { pages: 0, events: 0, refused: 0, droppedPages: 0, overBudget: 0, counted: 0 },
@@ -50,7 +53,7 @@ const emptyReport = (role: NearbyRole): NearbySessionReport => ({
   files: { got: 0, served: 0, answeredNo: 0, toldNo: 0, failed: 0, noRoom: false, cutBackups: false, capped: false },
   holdings: { taken: 0, dropped: 0, sent: 0 },
   older: false, farAhead: [], farAheadTaken: 0, handedKey: null, handedKeyRefused: 0, revokedTaken: null, revokedDropped: 0, finals: null, changed: false,
-  join: null, versionsDiffer: false, copy: null, copyRefused: null, copyServed: { parts: 0, no: 0, stateRefused: null }, copyTaken: { parts: 0 }, topUp: null,
+  join: null, versionsDiffer: false, copy: null, copyRefused: null, copyServed: { parts: 0, no: 0, stateRefused: null }, copyTaken: { parts: 0 }, spent: emptySpent(), topUp: null,
   libraryFiles: null, docsAgain: false
 });
 
@@ -157,31 +160,33 @@ export class NearbySession {
     await this.arrange();
     // Phase 6: a copy asked of a teammate after an ordinary Hello comes between steps 2 and 4, and so do documents any member lacks.
     this.report.linkKind = this.link.kind;
-    await this.copyStep.askCopy();
+    await this.timed('docsMs', () => this.copyStep.askCopy());
     // Both say `docs-after-files` (2026-12-07): where every document went, only the few the language is set up with.
     const split = this.copyStep.docsAfterFiles();
     const asks = !this.report.copy;
-    if (asks && !this.copyStep.docsLater()) await this.copyStep.topUp(split ? 'setup' : 'whole');
+    if (asks && !this.copyStep.docsLater()) await this.timed('docsMs', () => this.copyStep.topUp(split ? 'setup' : 'whole'));
     let moveFiles = this.movesFiles();
     const them = await this.have();
     if (moveFiles) await this.holdingsStep(them);
     await this.eventsStep(them);
     // On the Bluetooth pipe, documents after the events, within their share (review P4).
-    if (asks && this.copyStep.docsLater()) await this.copyStep.topUp(split ? 'setup' : 'whole');
-    if (!split) await this.copyStep.docsAfterEvents();
+    if (asks && this.copyStep.docsLater()) await this.timed('docsMs', () => this.copyStep.topUp(split ? 'setup' : 'whole'));
+    if (!split) await this.timed('docsMs', () => this.copyStep.docsAfterEvents());
     // The link that moves files, held back until now: up only if either phone wants files (review P3).
     if (this.heldPlan) {
       moveFiles = await this.linkIfWanted();
       if (moveFiles) await this.holdingsStep(them);
     }
-    if (moveFiles) await this.filesStep.run();
+    if (moveFiles) await this.timed('filesMs', () => this.filesStep.run());
     if (this.workAcross(moveFiles)) this.report.workDone = true;
     // The rest of the language's documents last, over whatever link the files left (2026-12-07, LAN-388): guides and
     // Bible books for passages nobody here keeps never hold up the recordings.
     if (split) {
       this.wantsAgain = moveFiles && this.filesStep.roundAfterDocs();
-      if (asks) await this.copyStep.topUp('rest');
-      await this.copyStep.docsAfterEvents();
+      await this.timed('docsMs', async () => {
+        if (asks) await this.copyStep.topUp('rest');
+        await this.copyStep.docsAfterEvents();
+      });
       if (this.wantsAgain) await this.filesAfterDocs();
     }
     await this.doneStep(moveFiles);
@@ -200,7 +205,17 @@ export class NearbySession {
     const count = came ? await this.filesStep.afterDocs() : 0;
     const theirs = await this.sayWants(count > 0, count, true);
     this.wantsAgain = false;
-    if (count > 0 || theirs.files) await this.filesStep.runAfterDocs();
+    if (count > 0 || theirs.files) await this.timed('filesMs', () => this.filesStep.runAfterDocs());
+  }
+
+  /** Adds how long a step took to the report, cut short or not (`NearbySpent`). */
+  private async timed<T>(step: 'linkUpMs' | 'docsMs' | 'filesMs', work: () => Promise<T>): Promise<T> {
+    const began = this.opt.time.now();
+    try {
+      return await work();
+    } finally {
+      this.report.spent[step] += Math.max(0, this.opt.time.now() - began);
+    }
   }
 
   /** Both say whether they want files; one still asking for documents is answered meanwhile, where `late`. */
@@ -364,11 +379,11 @@ export class NearbySession {
     this.opt.onProgress?.(this.report);
   }
 
-  /** No timer of its own: only what `time` gives, so the fleet runs it on simulated time. */
+  /** Looks more often than its limit, so a phone that went is noticed at about it. No timer of its own: only what `time` gives, so the fleet runs it on simulated time. */
   private async watch(): Promise<void> {
     this.lastMoved = this.opt.time.now();
     while (!this.over) {
-      await this.opt.time.sleep(this.tune.stallMs);
+      await this.opt.time.sleep(this.tune.stallMs / STALL_LOOKS);
       if (this.over) return;
       // A hotspot made under the switch for a tapped partner holds the session no longer than `hostForRunMs` (2026-12-08).
       if (this.hostsForRun && this.link.kind === 'hotspot' && this.opt.time.now() - this.startedAt >= (this.opt.hostForRunMs ?? NEARBY_HOST_FOR_RUN_MS)) {
@@ -385,12 +400,17 @@ export class NearbySession {
     }
   }
 
+  /** When the own work under way began, the first of any at once. */
+  private localSince = 0;
+
   private async local<T>(work: () => Promise<T>): Promise<T> {
+    if (this.localWork === 0) this.localSince = this.opt.time.now();
     this.localWork += 1;
     try {
       return await work();
     } finally {
       this.localWork -= 1;
+      if (this.localWork === 0) this.report.spent.ownMs += Math.max(0, this.opt.time.now() - this.localSince);
       this.moved();
     }
   }
@@ -478,6 +498,7 @@ export class NearbySession {
     const packs = !this.link.canMoveFiles && packable(t, bytes) && this.myCan.includes(PACKED_ABILITY) && !!this.theirHello?.can.includes(PACKED_ABILITY);
     if (!packs && !this.packing) {
       await this.link.send(bytes);
+      this.report.spent.textOut += bytes.length;
       return this.moved();
     }
     const { link, packing: before } = this;
@@ -485,6 +506,7 @@ export class NearbySession {
       const packed = packs ? await packMessage(t, bytes, () => this.opt.time.sleep(0)) : bytes;
       await before;
       await link.send(packed);
+      this.report.spent.textOut += packed.length;
     })();
     const settled = mine.then(() => undefined, () => undefined);
     this.packing = settled;
@@ -510,6 +532,7 @@ export class NearbySession {
     for (;;) {
       const bytes = await link.receive();
       if (bytes === null) throw new OfflineError('the other side closed');
+      this.report.spent.textIn += bytes.length;
       this.moved();
       const parsed = parseMessage(bytes);
       if (parsed.kind === 'unknown') continue;
@@ -856,8 +879,8 @@ export class NearbySession {
     const them = await this.have();
     if (moveFiles) await this.holdingsStep(them);
     await this.eventsStep(them);
-    await this.copyStep.docsAfterEvents();
-    if (moveFiles) await this.filesStep.run();
+    await this.timed('docsMs', () => this.copyStep.docsAfterEvents());
+    if (moveFiles) await this.timed('filesMs', () => this.filesStep.run());
     await this.doneStep(moveFiles);
   }
 
@@ -911,7 +934,7 @@ export class NearbySession {
     const target = answered.target ?? join.target;
     // Said once the passages are filled, before names, documents and the steps after the copy, which setting the person
     // waits on none of (2026-11-24, review items 2 and 3).
-    if (target) await this.copyStep.takeCopyFrom(target, join.whole ? () => join.whole!() : undefined);
+    if (target) await this.timed('docsMs', () => this.copyStep.takeCopyFrom(target, join.whole ? () => join.whole!() : undefined));
     if (this.report.copy?.whole && join.exchange && await this.ownSteps(join.exchange)) return this.exchange();
     await this.send({ t: 'bye', reason: 'done' }).catch((err: unknown) => { if (!isDrop(err)) throw err; });
   }
@@ -1092,11 +1115,11 @@ export class NearbySession {
     // What is still being packed goes first: nothing but the arrangement may reach a teammate that is arranging.
     await this.packing;
     this.askingMs = plan.some((a) => a.asks) ? this.tune.askMs : 0;
-    const link = await bringUp({
+    const link = await this.timed('linkUpMs', () => bringUp({
       role: this.opt.role, crypto: this.crypto, wifi: this.keys!.wifi, arrange: this.opt.arrange, time: this.opt.time, attemptMs: this.tune.attemptMs, askMs: this.tune.askMs, report: this.report,
       readyWithin: (l) => this.readyWithin(l), readOne: (l) => this.readOne(l), closeQuietly: (l) => this.closeQuietly(l),
       next: () => this.next(), took: () => { this.reading = null; }, moved: () => this.moved(), noteUpFailed: (err) => this.noteUpFailed(err)
-    }, pipe, plan).finally(() => { this.askingMs = 0; });
+    }, pipe, plan)).finally(() => { this.askingMs = 0; });
     // A read still open on the pipe is the next step's while the pipe is the link, and nobody's once another link is.
     if (link !== pipe) this.reading = null;
     return link;

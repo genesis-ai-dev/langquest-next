@@ -1,7 +1,7 @@
 import type { DiagSpec } from './diagnostics';
 import type { NearbyCapabilities } from './nearbyLink';
 import { NEARBY_DIAG_CODES, type NearbyDiagCode } from './nearbyDiagCodes';
-import type { NearbyJoinExchangeSkip, NearbySessionReport } from './nearbySessionTypes';
+import { emptySpent, type NearbyJoinExchangeSkip, type NearbySessionReport, type NearbySpent } from './nearbySessionTypes';
 
 export { NEARBY_DIAG_CODES, nearbyCodeOf, type NearbyDiagCode } from './nearbyDiagCodes';
 
@@ -166,6 +166,13 @@ export const NEARBY_DIAG_COPY_NO = ['versions', 'not-filled', 'not-allowed', 'no
  * here (`aim`); Connect starts none, and its taps are the room's `taps`. An iPhone's
  * room says how its Local Network question was answered (`localNet`).
  */
+/**
+ * From 2026-12-23, where a session's time went and how much crossed the radio (`NearbySpent`), for one that took long to
+ * say why: `linkUpMs` bringing up the link that moves files, `docsMs` on documents, `filesMs` on files, and `ownMs` this
+ * phone's own work, such as reading its library, inside those and between them; `filesInKb` and `filesOutKb` the files
+ * that came and went, `textInKb` and `textOutKb` everything else. A quiet room sums them. A join's session leaves out
+ * `ownMs`, which would hold how long its person took to tap.
+ */
 export const NEARBY_DIAG_TAP = ['here', 'there', 'either', 'none'] as const;
 export const NEARBY_DIAG_CARDS = ['recordings', 'keep', 'all'] as const;
 
@@ -180,7 +187,8 @@ export const NEARBY_DIAG_SCHEMA = {
       'waitMs', 'heldFeatureMs', 'heldSwitchMs', 'heldAllowMs', 'heldRadiosMs', 'heldOfferedMs', 'heldAudioMs', 'heldRestMs', 'heldReadyMs',
       'startingMs', 'restPieces', 'restStart', 'restRadio', 'restUnwelcome', 'restStopped', 'filesCapped',
       'batteryStart', 'batteryEnd', 'batteryUsed', 'batterySec',
-      'waitingMine', 'waitingTheirs', 'hostedForRun', 'cardsRecordings', 'cardsKeep', 'cardsConnect', 'cardsSettings', 'awakeWorkMin'],
+      'waitingMine', 'waitingTheirs', 'hostedForRun', 'cardsRecordings', 'cardsKeep', 'cardsConnect', 'cardsSettings', 'awakeWorkMin',
+      'linkUpMs', 'docsMs', 'filesMs', 'ownMs', 'filesInKb', 'filesOutKb', 'textInKb', 'textOutKb'],
     t: {
       event: ['room', 'session', 'find', 'blocked', 'deliver', 'wait'],
       mode: ['screen', 'open', 'run', 'join'],
@@ -247,6 +255,15 @@ function copyDiagOf(report: NearbySessionReport): { n: Record<string, number>; c
   return copyNo ? { n, copyNo } : { n };
 }
 
+/** Where the time went and how much crossed the radio, as the record says it. */
+function spentDiagOf(spent: NearbySpent): Record<string, number> {
+  const kb = (bytes: number) => Math.round(bytes / 1024);
+  const { linkUpMs, docsMs, filesMs, ownMs } = spent;
+  return {
+    linkUpMs, docsMs, filesMs, ownMs, filesInKb: kb(spent.filesIn), filesOutKb: kb(spent.filesOut), textInKb: kb(spent.textIn), textOutKb: kb(spent.textOut)
+  };
+}
+
 /** One of this phone's sessions, as it ended, and in which room's `mode`, or `join`. Nothing in it says who the other phone was. */
 export function sessionDiagOf(report: NearbySessionReport, ms: number, mode?: NearbySessionModeDiag): NearbyDiagInput {
   const { ended, got, sent, files, topUp, libraryFiles: lib, join } = report;
@@ -270,6 +287,7 @@ export function sessionDiagOf(report: NearbySessionReport, ms: number, mode?: Ne
   if (copyNo) t.copyNo = copyNo;
   // A join that ended before Hello has no `join` yet: still not let in (2026-12-04).
   const granted = join ? flag(join.granted) : mode === 'join' ? 0 : undefined;
+  const { ownMs, ...spent } = spentDiagOf(report.spent);
   return {
     t,
     n: {
@@ -282,7 +300,7 @@ export function sessionDiagOf(report: NearbySessionReport, ms: number, mode?: Ne
       ...(lib ? { libHeld: lib.held, libTheirs: lib.theirs, libGot: lib.got, libServed: lib.served } : {}),
       ...(granted !== undefined ? { granted } : {}),
       ...(join ? { exchanged: flag(join.exchange), ...exchangeSkipOf(join.exchangeSkip) } : {}),
-      ...copied.n
+      ...copied.n, ...spent, ...(granted === undefined ? { ownMs } : {})
     }
   };
 }
@@ -353,12 +371,14 @@ export interface NearbySyncedTally {
   older: number;
   cutBackups: number;
   ms: number;
+  /** Where their time went and how much crossed the radio (2026-12-23). */
+  spent: NearbySpent;
 }
 
 export const emptySyncedTally = (): NearbySyncedTally => ({
   events: 0, sent: 0, files: 0, served: 0, fileFails: 0, fallbacks: 0, viaDirect: 0, docsKept: 0, docsRefused: 0, docsMissing: 0, docsCapped: 0, docsUnreadable: 0, filesCapped: 0, libGot: 0, libServed: 0,
   refused: 0, overBudget: 0, keyRefused: 0, farAhead: 0, noRoom: 0, clockOff: 0, older: 0, cutBackups: 0,
-  ms: 0
+  ms: 0, spent: emptySpent()
 });
 
 /** Adds a finished session to the room's sums. */
@@ -391,6 +411,7 @@ export function addSynced(sum: NearbySyncedTally, report: NearbySessionReport, m
     sum.libServed += report.libraryFiles.served;
   }
   sum.ms += ms;
+  for (const k of Object.keys(sum.spent) as (keyof NearbySpent)[]) sum.spent[k] += report.spent[k];
 }
 
 /**
@@ -434,8 +455,8 @@ export function roomDiagOf(tally: NearbyRoomTally, stop: string, ms: number, cap
   const minutes = (x: number) => Math.min(NEARBY_OPEN_MIN_CAP, Math.round(x / 60_000));
   let open: Record<string, number> = {};
   if (how?.mode === 'open') {
-    const { ms: syncMs, ...synced } = how.synced;
-    open = { openMin: minutes(ms), scanMin: minutes(Math.min(how.scanMs, ms)), pauseMin: minutes(Math.min(how.pauseMs, ms)), ...synced, syncMin: minutes(Math.min(syncMs, ms)) };
+    const { ms: syncMs, spent, ...synced } = how.synced;
+    open = { openMin: minutes(ms), scanMin: minutes(Math.min(how.scanMs, ms)), pauseMin: minutes(Math.min(how.pauseMs, ms)), ...synced, ...spentDiagOf(spent), syncMin: minutes(Math.min(syncMs, ms)) };
   }
   return {
     t,
