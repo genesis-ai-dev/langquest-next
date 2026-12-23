@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
@@ -23,7 +23,7 @@ const SIZE = 32;
  */
 export function MoreBelow(props: { show: boolean; onPress: () => void }) {
   const still = useReduceMotion();
-  const fade = useRef(new Animated.Value(0)).current;
+  const [fade] = useState(() => new Animated.Value(0));
   const label = t('common.moreBelow');
   const spot = useHelpSpot(label, t('common.moreBelowHelp'), props.show ? props.onPress : undefined);
   useEffect(() => {

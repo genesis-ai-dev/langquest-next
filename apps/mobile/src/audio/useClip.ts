@@ -25,7 +25,7 @@
 import { isStored, type BlobRef } from '@langquest-next/core';
 import { transferFailureCode, type AudioCounter } from '@langquest-next/sync';
 import { createAudioPlayer } from 'expo-audio';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useInsertionEffect, useRef, useState, type RefObject } from 'react';
 import { Platform } from 'react-native';
 import { t } from '../i18n';
 import { noteExpected, reportError } from '../diagnostics/report';
@@ -127,7 +127,7 @@ export function usePlayback(o: PlaybackOptions): Playback {
   // Report only real changes, so a stop that was already stopped never resumes recording twice.
   const reported = useRef(false);
   const opts = useRef(o);
-  opts.current = o;
+  useInsertionEffect(() => { opts.current = o; });
 
   const setPlaying = (on: boolean) => {
     setPlayingState(on);

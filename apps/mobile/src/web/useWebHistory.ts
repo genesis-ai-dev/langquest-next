@@ -1,5 +1,5 @@
 // The browser's history, kept in step with the app (web/webHistory.ts).
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useInsertionEffect, useLayoutEffect, useRef } from 'react';
 import type { Route } from '../shell/nav';
 import { entryAfterLoad, historyStep, pathFor, shouldFollowPop } from './webPaths';
 import { WEB, adoptDocument, entryDepth, writeDepth } from './webHistory';
@@ -21,12 +21,12 @@ export function useWebHistory(stack: readonly Route[], back: () => void): void {
   const ignorePops = useRef(0);
   const fromPop = useRef(false);
   const depthRef = useRef(depth);
-  depthRef.current = depth;
+  useInsertionEffect(() => { depthRef.current = depth; });
   const backRef = useRef(back);
-  backRef.current = back;
+  useInsertionEffect(() => { backRef.current = back; });
   const path = pathFor(stack);
   const pathRef = useRef(path);
-  pathRef.current = path;
+  useInsertionEffect(() => { pathRef.current = path; });
 
   const syncPath = (): void => {
     const next = pathRef.current + window.location.search;

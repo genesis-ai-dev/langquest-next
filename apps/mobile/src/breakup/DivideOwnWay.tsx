@@ -12,7 +12,7 @@
 // Done divides the book like any other way (useBookChange: the warning, the
 // languages it changes) and drops the draft.
 import { bibleBreaksIn, BIBLES_COUNTED, recommendedFor, wayCovers, type LibraryItemView, type MaterialDoc, type TemplateDoc, type VersificationDoc } from '@langquest-next/core';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
@@ -134,7 +134,7 @@ export function DivideOwnWay(props: {
     book, bookName, doc: props.doc, item: props.item, redo: props.redo, onDone: () => { void draft.clear(); props.onDone(); },
     ...(props.recorded !== undefined ? { recorded: props.recorded } : {})
   });
-  const onViewable = useRef(({ viewableItems }: { viewableItems: { item: number }[] }) => { if (viewableItems[0]) setInView(viewableItems[0].item); }).current;
+  const onViewable = useCallback(({ viewableItems }: { viewableItems: { item: number }[] }) => { if (viewableItems[0]) setInView(viewableItems[0].item); }, []);
 
   /** Change the starts; the sections show it, a screen reader is told, and Undo takes it back. */
   const replace = (next: ReadonlySet<At>, said: string) => {

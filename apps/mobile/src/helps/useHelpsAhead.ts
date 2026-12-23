@@ -3,7 +3,7 @@
 // sources' pass. A pass runs a few seconds after the passages kept, what the
 // person includes, the library or the connection change, or documents come
 // from a teammate's phone; one at a time.
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useInsertionEffect, useMemo, useRef } from 'react';
 import { noteExpected } from '../diagnostics/report';
 import { onTeammateDocs } from '../library/docStore';
 import type { Session } from '../shell/session';
@@ -25,7 +25,7 @@ const PASS_AFTER_MS = 5000;
 
 export function useHelpsAhead(language: LanguageHandle, org: OrgHandle, session: Session): void {
   const latest = useRef({ language, org, session });
-  latest.current = { language, org, session };
+  useInsertionEffect(() => { latest.current = { language, org, session }; });
   const soon = useRef<ReturnType<typeof setTimeout> | null>(null);
   const running = useRef(false);
   const again = useRef(false);

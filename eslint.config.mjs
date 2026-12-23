@@ -220,6 +220,13 @@ export default [
       '@eslint-community/eslint-comments/require-description': 'error'
     }
   },
+  // A ref is read and written after the draw, in an effect or an event, and a component is made once, outside
+  // another (docs/decisions/2026-12-23-refs-change-after-the-draw.md). Share nearby keeps its own ways.
+  {
+    files: [APP, 'apps/mobile/App.tsx'],
+    ignores: ['apps/mobile/src/nearby/**'],
+    rules: { 'react-hooks/refs': 'error', 'react-hooks/static-components': 'error' }
+  },
   // An import only for types says so (`import type`), so the role rules below see it as one.
   {
     files: [APP, 'apps/mobile/App.tsx'],

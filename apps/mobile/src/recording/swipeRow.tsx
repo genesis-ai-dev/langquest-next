@@ -8,14 +8,15 @@
 // back: no words, just the motion. Help mode shows the bin too: while help
 // is on, one part stands open on it, and the bin explains itself (Caleb,
 // 2026-10-20: "is the swipe to delete explained in the question mark icon").
-import { useEffect, useRef, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, PanResponder, Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
+import { useEffect, useInsertionEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpQuiet, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { Ico } from '../ui/kit';
 import { C, radius } from '../ui/theme';
 import { alwaysLtr } from '../ui/alwaysLtr';
+import { usePanResponder } from '../ui/usePanResponder';
 
 /** How far an open row stands aside: the bin's width. */
 const BIN = 72;
@@ -43,10 +44,10 @@ export function SwipeRow(props: {
   last?: boolean;
   children: ReactNode;
 }) {
-  const x = useRef(new Animated.Value(0)).current;
+  const [x] = useState(() => new Animated.Value(0));
   const base = useRef(0);
   const latest = useRef(props);
-  latest.current = props;
+  useInsertionEffect(() => { latest.current = props; });
   // The web's click that ends a swipe is not a tap on what it ended over.
   const swiped = useRef(false);
   const settleTo = (side: SwipeSide) => {
@@ -92,13 +93,13 @@ export function SwipeRow(props: {
   }, [props.hint, x]);
 
   // A phone: the row takes the gesture once it is clearly sideways (the grip keeps its own drag).
-  const responder = useRef(PanResponder.create({
+  const responder = usePanResponder(() => ({
     onMoveShouldSetPanResponderCapture: (_e, g) => !latest.current.disabled && Math.abs(g.dx) > STARTS && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
     onPanResponderGrant: () => { x.stopAnimation(); },
     onPanResponderMove: (_e, g) => x.setValue(clamp(base.current + g.dx)),
     onPanResponderRelease: (_e, g) => letGo(base.current + g.dx),
     onPanResponderTerminate: () => settleTo(latest.current.open)
-  })).current;
+  }));
 
   // The web: pointer events in the capture phase, as a Pressable keeps mouse presses from the responder system there.
   const box = useRef<ViewInstance>(null);
