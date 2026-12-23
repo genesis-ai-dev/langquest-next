@@ -5308,7 +5308,9 @@
       "keptHelp": "Tanda perangkat kecil berarti disimpan di perangkat ini.",
       "downloadingHelp": "Tanda panah kecil berarti masih diunduh ke perangkat ini.",
       "changedHelp": "Bendera berarti bagian-bagiannya berubah setelah direkam.",
-      "stepsHelp": "Tanda-tanda kecil adalah pemeriksaannya: centang berarti selesai, jam berarti menunggu, balon berarti ada masukan."
+      "stepsHelp": "Tanda-tanda kecil: mikrofon hijau untuk rekamannya, lalu satu tanda untuk setiap tahap pemeriksaannya.",
+      "partlyHelp": "Setengah hijau: sebagian pemeriksaan di tahap ini sudah selesai, belum semuanya.",
+      "mustPassHelp": "Tanda yang dikelilingi garis: tahap ini harus lulus sebelum tahap-tahap sesudahnya."
     }
   },
   "reports": {

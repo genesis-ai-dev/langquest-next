@@ -57,6 +57,9 @@ const search = (page: Page) => page.getByTestId('map-search').locator('visible=t
 /** A passage's row in a book's list (decisions.md 166): its spoken label starts with its title. */
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const row = (page: Page, title: string) => button(page, new RegExp(`^${escaped(title)}\\.`));
+/** A row's small marks, first to last: its recording, then one for each step (PassageMarks.tsx). */
+const rowMarks = (page: Page, k: PassageKey) => page.getByTestId(`row-${W().passages[k].unitId}`).locator('visible=true').locator('[data-testid^="step-mark-"]')
+  .evaluateAll((all) => all.map((m) => m.getAttribute('data-testid')!.replace('step-mark-', '')));
 /** The same, showing more of the book until it is drawn (25 at a time, UI audit finding 122). */
 const bookPassage = (page: Page, title: string) => bookRow(page, new RegExp(`^${escaped(title)}\\.`));
 /** Every passage of the book, Show more until none is left. */
@@ -203,6 +206,9 @@ for (const who of ['TRANS', 'VIEW'] as const) {
     expect((await labels(page)).some((l) => l.startsWith(`${label('P-CHECK')}. Next: Consultant`))).toBe(true);
     // The steps behind each, of those its page numbers: Record and the checks. No guide is offered here (with one, PASS-003).
     await expect.poll(() => screen(page)).toMatch(new RegExp(`3/5 ${label('P-CHECK')}.*1/5 ${label('P-SUBMITTED')}`));
+    // The recording, then a mark for each step: two are done, the checkpoint is not, and the last waits for it.
+    expect(await rowMarks(page, 'P-CHECK')).toEqual(['recorded', 'approved', 'approved', 'todo', 'locked']);
+    expect(await rowMarks(page, 'P-SUBMITTED')).toEqual(['recorded', 'asked', 'todo', 'todo', 'locked']);
     await button(page, new RegExp(`^${label('P-SUBMITTED')}\\.`)).click();
     await expect.poll(() => headerTitle(page)).toBe(label('P-SUBMITTED'));
     await back(page).click();
@@ -363,6 +369,8 @@ test('MAP-022 A passage opens from its row, and Back comes to the book', async (
   // Luke 14's passages one after another, with the steps of the one in review.
   await (await bookPassage(page, label('P-BT'))).scrollIntoViewIfNeeded();
   await expect.poll(() => screen(page)).toMatch(new RegExp(`1/5 ${label('P-BT')}`));
+  // One of the first step's two checks is done: its mark is half full, and the number waits for both.
+  expect(await rowMarks(page, 'P-BT')).toEqual(['recorded', 'partly', 'todo', 'todo', 'locked']);
   await (await bookPassage(page, label('P-NEEDS'))).click();
   await expect.poll(() => headerTitle(page)).toBe(label('P-NEEDS'));
   await back(page).click();
