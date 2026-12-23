@@ -171,6 +171,16 @@ export const addALanguage: Tutorial = {
     },
     {
       screen: 'new_language',
+      // The whole list on the screen at once: the first check scrolled up to where the heading was. Left to the film,
+      // the list scrolls to its end, the first check goes off the top and only the last one is lit (the frame check held
+      // the Portuguese film, 2026-12-22).
+      first: async (page) => {
+        const heading = (await words(page, /’s checks$/).boundingBox())!;
+        const top = (await words(page, 'Peer check').boundingBox())!;
+        await page.mouse.move(heading.x, heading.y);
+        await page.mouse.wheel(0, top.y - heading.y);
+        await page.waitForTimeout(600);
+      },
       part: (page) => [words(page, 'Peer check'), words(page, 'Final approval')],
       say: `These are ${NAME}'s checks, in order. You can change them now, or later.`
     },
