@@ -45,7 +45,7 @@ export function ResourceLanguages(props: {
           </HelpRow>
         ))}
         {onChange ? (
-          <IconBtn testID="add-resource-language" name="plus" label={t('referenceLanguage.add')} help={t('referenceLanguage.addHelp')} bg={C.primary} color={C.white}
+          <IconBtn testID="add-resource-language" name="plus" label={t('referenceLanguage.add')} help={t('referenceLanguage.addHelp')} bg={C.card} color={C.primary}
             disabled={!!props.busy} onPress={() => setAdding(true)} />
         ) : null}
       </ChipWrap>
