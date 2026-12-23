@@ -769,6 +769,10 @@ for (const who of ['ADMIN', 'COORD'] as const) {
     await text(p, rev).click();
     await expect(text(p, 'Reviewer · Alpha')).toBeVisible();
     await expect(text(p, 'Choose a role, then where it applies.')).toBeVisible();
+    // The initials in the person's circle have the font of the words beside them, not the browser's serif (LAN-531).
+    const font = (e: Element) => getComputedStyle(e).fontFamily;
+    const initials = p.locator('svg text').locator('visible=true').first();
+    expect(await initials.evaluate(font)).toBe(await text(p, 'Reviewer · Alpha').evaluate(font));
     const roles = await between(p, 'What will they do?', 'Where?');
     for (const r of ['Coordinator', 'Language Lead', 'Translator', 'Translator-Reviewer', 'Reviewer', 'Viewer']) expect(roles).toContain(r);
     if (who === 'COORD') expect(roles).not.toContain('Organization Admin');

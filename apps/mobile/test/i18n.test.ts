@@ -66,6 +66,11 @@ describe('the app writes no words into its code (LAN-42)', { timeout: 30_000 }, 
     expect(direct.map((p) => p.slice(ROOT.length + 1))).toEqual([]);
   });
 
+  it('draws letters in a drawing through src/ui/SvgText.tsx, so the web shows them in the app font', () => {
+    const direct = files.filter((path) => !path.endsWith('src/ui/SvgText.tsx') && /import[^;]*\{[^}]*(?<![\w.])Text(?![\w])[^}]*\}\s*from\s*'react-native-svg'/.test(readFileSync(path, 'utf8')));
+    expect(direct.map((p) => p.slice(ROOT.length + 1))).toEqual([]);
+  });
+
   it('never calls t() at module scope, before the language is known', () => {
     const found = files.flatMap((path) => findModuleScopeT(path, readFileSync(path, 'utf8'), path.slice(ROOT.length + 1)));
     expect(found.map((f) => `${f.file}:${f.line} ${f.text}`)).toEqual([]);
