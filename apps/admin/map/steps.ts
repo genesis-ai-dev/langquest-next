@@ -173,8 +173,9 @@ const STEPS: Record<string, Do> = {
     const exit = theExit(theStage(map, step.stage), step.exit);
     clearLine(exit);
     if (['left', 'right', 'top', 'bottom'].includes(text(step.enter))) {
-      exit.enter = step.enter as Side;
-      if (exit.to) enterAt(map, exit.to, exit.enter);
+      const at = given(step.at) ? Math.max(0, Math.min(1, numberIn(text(step.at)) / 100)) : undefined;
+      if (step.all && exit.to) enterAt(map, exit.to, step.enter as Side, at);
+      else { exit.enter = step.enter as Side; if (at !== undefined) exit.at = at; }
     }
     if (step.leave === 'left' || step.leave === 'right') exit.leave = step.leave;
     return `Placed the line "${exit.label}"`;

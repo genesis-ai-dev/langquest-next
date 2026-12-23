@@ -3,7 +3,7 @@ import { arrange } from '../map/arrange';
 import type { Exit, Stage } from '../map/model';
 import { copyOf, enterAt, stageOf } from '../map/model';
 import { lineScore, routeLines, type Edge, type Routes } from '../map/route';
-import { firstPoints, fitting, joined, junctions, lineThrough, movePart, moveParts, pathOf, pointAt, selfCrossings, shapeOf, stretched, tidy, together, touches, trunkOf, withoutLoops, type Box, type Point } from '../map/shape';
+import { alongSide, endOf, firstPoints, fitting, joined, junctions, kept, lineThrough, movePart, moveParts, pathOf, pointAt, selfCrossings, shapeOf, splitPart, stretched, tidy, together, touches, trunkOf, withoutLoops, type Box, type Point } from '../map/shape';
 import { TODAY } from '../map/today';
 
 /** The map as the page lays it out, without a browser: a stage is 216 wide, and each exit is one row of its box. */
@@ -15,7 +15,7 @@ function board(stages: Stage[] = copyOf(TODAY.stages)) {
     return [s.id, { x: s.x, y, w: 216, h: height(s), enterY: y + 36, rows: Object.fromEntries(s.exits.map((e, i) => [e.id, y + 90 + i * 26])) }];
   }));
   const edges = (): Edge[] => stages.flatMap((s) => s.exits.filter((e) => e.to).map((e) => ({
-    key: `${s.id}/${e.id}`, from: s.id, exit: e.id, to: e.to, ...(e.shape ? { shape: e.shape } : {}), ...(e.enter ? { enter: e.enter } : {}), ...(e.leave ? { leave: e.leave } : {})
+    key: `${s.id}/${e.id}`, from: s.id, exit: e.id, to: e.to, ...(e.shape ? { shape: e.shape } : {}), ...(e.enter ? { enter: e.enter } : {}), ...(e.at === undefined ? {} : { at: e.at }), ...(e.leave ? { leave: e.leave } : {})
   })));
   return { stages, tops, height, boxes, edges, route: (moving?: string) => routeLines(boxes(), edges(), tops, moving) };
 }
@@ -43,7 +43,7 @@ describe('lines that find their own way', () => {
     expect(b.route()['who/person']!.enter).toBe('bottom');
   });
 
-  it('go into a stage at one place, all of them, also when some have a way that goes in at another', () => {
+  it('go into a stage at one place, all of them, until a person gives one line a place of its own', () => {
     const b = board();
     const oneSide = () => {
       const routes = b.route();
@@ -55,13 +55,19 @@ describe('lines that find their own way', () => {
     };
     const first = oneSide();
     for (const s of b.stages) for (const e of s.exits) { const r = first[`${s.id}/${e.id}`]; if (r) e.shape = { ...shapeOf(r.points, r.leave, r.enter, areaAt), auto: true }; }
-    // A person puts the end of one line on another side: the others follow.
+    // A person puts the end of one line on another side, as in draw.io: only that line goes there.
     const map = { ...TODAY, stages: b.stages };
     const into = b.edges().filter((e) => e.to === 'fix');
     expect(into.length).toBeGreaterThan(2);
     const [id, exit] = into[0]!.key.split('/') as [string, string];
     const line = stageOf(map, id)!.exits.find((e) => e.id === exit)!;
-    line.shape = { leave: 'right', enter: 'bottom', bends: [] };
+    Object.assign(line, { enter: 'bottom', at: 0.25 });
+    delete line.shape;
+    const own = b.route();
+    const box = b.boxes().fix!;
+    expect(own[into[0]!.key]!.points.at(-1)).toEqual([box.x + 54, box.y + box.h]);
+    for (const e of into.slice(1)) { own[e.key]!.points.forEach((p, i) => expect(Math.hypot(p[0] - first[e.key]!.points[i]![0], p[1] - first[e.key]!.points[i]![1]), e.key).toBeLessThan(12)); expect(own[e.key]!.net).not.toBe(own[into[0]!.key]!.net); }
+    // Claude can move all of them to one place (steps.ts set_line with `all`).
     enterAt(map, 'fix', 'bottom');
     const after = oneSide();
     for (const e of into) expect(after[e.key]!.enter, e.key).toBe('bottom');
@@ -70,7 +76,7 @@ describe('lines that find their own way', () => {
 
 describe('lines that a person moves', () => {
   // Why: in the trial of the map, 45 random moves left 35 loops in 6 lines, and pulling at a loop made more of them.
-  it('never get a loop, whatever is moved, and stay off every stage', () => {
+  it('never get a loop, whatever is moved: a placed line keeps its place, and the others stay off every stage', () => {
     const next = random(11);
     const b = board();
     let routes = b.route();
@@ -88,8 +94,7 @@ describe('lines that a person moves', () => {
         const part = 1 + Math.floor(next() * (r.points.length - 1));
         const [p, q] = [r.points[part - 1]!, r.points[part]!];
         const at = p[1] === q[1] ? p[1] : p[0];
-        const line = movePart({ from: boxes[edge.from]!, to: boxes[edge.to!]!, exit: edge.exit, leave: r.leave, enter: r.enter }, r.points, part, at + (next() - 0.5) * 500, Object.values(boxes));
-        if (!line) continue;
+        const line = movePart({ from: boxes[edge.from]!, to: boxes[edge.to!]!, exit: edge.exit, leave: r.leave, enter: r.enter }, r.points, part, at + (next() - 0.5) * 500);
         moved += 1;
         const exit = b.stages.find((s) => s.id === edge.from)!.exits.find((e) => e.id === edge.exit)!;
         exit.shape = shapeOf(line, r.leave, r.enter, areaAt);
@@ -104,6 +109,11 @@ describe('lines that a person moves', () => {
       }
       routes = b.route();
       expect(crossed(routes)).toEqual([]);
+      const now = b.boxes();
+      for (const e of b.edges()) {
+        if (e.shape && !e.shape.auto) expect(routes[e.key]!.held, e.key).toBe(true);
+        else if (routes[e.key]!.held) for (const [id, box] of Object.entries(now)) if (id !== e.from && id !== e.to) expect(touches(routes[e.key]!.points, box, 0), `${e.key} over ${id}`).toBe(false);
+      }
     }
     expect(moved).toBeGreaterThan(40);
     expect(Object.values(routes).filter((r) => r.held).length).toBeGreaterThan(5);
@@ -117,18 +127,55 @@ describe('lines that a person moves', () => {
   it('keep the place a person gave a part, and the parts beside it follow', () => {
     const line = fitting(ends, [350], [from, to])!;
     expect(line).toEqual([[200, 80], [350, 80], [350, 236], [500, 236]]);
-    expect(movePart(ends, line, 2, 420, [from, to])).toEqual([[200, 80], [420, 80], [420, 236], [500, 236]]);
+    expect(movePart(ends, line, 2, 420)).toEqual([[200, 80], [420, 80], [420, 236], [500, 236]]);
   });
 
   it('make a step when a person moves the part beside a stage', () => {
-    const line = movePart(ends, fitting(ends, [350], [from, to])!, 1, 20, [from, to])!;
+    const line = movePart(ends, fitting(ends, [350], [from, to])!, 1, 20);
     expect(line).toEqual([[200, 80], [216, 80], [216, 20], [350, 20], [350, 236], [500, 236]]);
   });
 
-  it('stop beside a stage that is in the way', () => {
-    const wall: Box = { x: 380, y: 60, w: 60, h: 300, enterY: 90, rows: {} };
-    const line = movePart(ends, fitting(ends, [300], [from, to, wall]) ?? [[200, 80], [300, 80], [300, 236], [500, 236]], 2, 410, [from, to, wall]);
-    expect(line === null || !touches(line, wall)).toBe(true);
+  // Why: Caleb Koster could not drag lines "to where they need to go" (2026-12-23): the map refused a place near a stage.
+  it('go exactly where a person puts a part, whatever is there', () => {
+    const line: Point[] = [[200, 80], [350, 80], [350, 236], [500, 236]];
+    const has = (points: Point[], flat: boolean, at: number) => points.some((q, i) => i > 0 && (flat ? points[i - 1]![1] === at && q[1] === at : points[i - 1]![0] === at && q[0] === at));
+    for (let at = -300; at <= 900; at += 7) {
+      const upright = movePart(ends, line, 2, at);
+      expect(has(upright, false, at), `upright at ${at}: ${JSON.stringify(upright)}`).toBe(true);
+      const flat = movePart(ends, line, 1, at);
+      expect(has(flat, true, at), `flat at ${at}: ${JSON.stringify(flat)}`).toBe(true);
+      for (const points of [upright, flat]) {
+        expect(selfCrossings(points)).toBe(0);
+        expect([points[0], points.at(-1)]).toEqual([[200, 80], [500, 236]]);
+      }
+    }
+  });
+
+  it('move both parts at a corner, and break a part in two', () => {
+    const line: Point[] = [[200, 80], [300, 80], [300, 160], [420, 160], [420, 236], [500, 236]];
+    expect(moveParts({ ends, points: line, moves: new Map([[2, 320], [3, 120]]) })).toEqual([[200, 80], [320, 80], [320, 120], [420, 120], [420, 236], [500, 236]]);
+    expect(splitPart(ends, line, 3, true, 130)).toEqual([[200, 80], [300, 80], [300, 130], [360, 130], [360, 160], [420, 160], [420, 236], [500, 236]]);
+    expect(splitPart(ends, line, 3, false, 190)).toEqual([[200, 80], [300, 80], [300, 160], [360, 160], [360, 190], [420, 190], [420, 236], [500, 236]]);
+    expect(splitPart(ends, line, 1, false, 40)).toEqual([[200, 80], [250, 80], [250, 40], [300, 40], [300, 160], [420, 160], [420, 236], [500, 236]]);
+    const level = { ...ends, to: { ...to, y: 44, enterY: 80 } };
+    expect(splitPart(level, [[200, 80], [500, 80]], 1, true, 20)).toEqual([[200, 80], [216, 80], [216, 20], [350, 20], [350, 80], [500, 80]]);
+  });
+
+  it('go in at any point on the outline of a stage, and stay there when the stage moves', () => {
+    expect(endOf(to, 'left', 0.75)).toEqual([500, 275]);
+    expect(endOf(to, 'top', 0.25)).toEqual([550, 200]);
+    // Not in a round corner.
+    expect(endOf(to, 'bottom', 0)).toEqual([516, 300]);
+    expect([alongSide(to, 'left', 275), alongSide(to, 'left', 320), alongSide(to, 'top', 550)]).toEqual([0.75, null, 0.25]);
+    const places = [350, 20];
+    for (const [dx, dy] of [[0, 0], [130, 90], [-60, 240], [-420, 60], [40, -400]] as const) {
+      const box = { ...to, x: to.x + dx, y: to.y + dy, enterY: to.enterY + dy };
+      for (const enter of ['left', 'right', 'top', 'bottom'] as const) {
+        const { points } = kept({ ...ends, to: box, enter, at: 0.25 }, places);
+        expect(points.at(-1), `${enter} ${dx} ${dy}`).toEqual(endOf(box, enter, 0.25));
+        expect(selfCrossings(points), `${enter} ${dx} ${dy}`).toBe(0);
+      }
+    }
   });
 
   it('do not fit any more when a stage stands on them, so that the line finds its own way', () => {
@@ -187,10 +234,10 @@ describe('lines as wires in LabVIEW', () => {
 
   it('go through the corners that a person sets', () => {
     expect(firstPoints(from, 'out', 'right')).toEqual([[200, 80], [216, 80]]);
-    const line = joined(ends, [{ at: [300, 400], flatFirst: true }], true, [from, to])!;
-    expect(line.points).toContainEqual([300, 400]);
-    expect(line.points[0]).toEqual([200, 80]);
-    expect(selfCrossings(line.points)).toBe(0);
+    const line = joined(ends, [{ at: [300, 400], flatFirst: true }], true);
+    expect(line).toContainEqual([300, 400]);
+    expect(line[0]).toEqual([200, 80]);
+    expect(selfCrossings(line)).toBe(0);
   });
 
   it('show a dot where they join, and none where they cross', () => {
@@ -212,6 +259,10 @@ describe('lines that join, when a person moves the part they share', () => {
       ['d', [[0, 30], [140, 30], [140, 60], [200, 60]]],
     ]);
     expect(trunkOf(lines, 'a', 2)).toEqual({ flat: false, at: 100, lo: 0, hi: 90, on: [{ key: 'a', parts: [2] }, { key: 'b', parts: [2] }] });
+    // Held where it is alone, a line goes away from the others (Caleb Koster, 2026-12-23).
+    expect(trunkOf(lines, 'a', 2, 30).on).toEqual([{ key: 'a', parts: [2] }]);
+    expect(trunkOf(lines, 'a', 3, 120).on.map((o) => o.key)).toEqual(['a', 'b']);
+    expect(trunkOf(lines, 'a', 3, 170).on.map((o) => o.key)).toEqual(['a', 'b', 'd']);
     expect(trunkOf(lines, 'c', 2).on).toEqual([{ key: 'c', parts: [2] }]);
     expect(trunkOf(lines, 'd', 3)).toMatchObject({ flat: true, at: 60, lo: 100, hi: 200, on: [{ key: 'a' }, { key: 'b' }, { key: 'd' }] });
   });
@@ -226,20 +277,18 @@ describe('lines that join, when a person moves the part they share', () => {
       const trunk = trunkOf(shared(routes, key), key, part);
       if (trunk.on.length < 2) continue;
       many += 1;
-      const lines = trunk.on.map(({ key: k, parts }) => {
+      const place = Math.round(trunk.at + (next() - 0.5) * 120);
+      const moved = trunk.on.map(({ key: k, parts }) => {
         const [id, exit] = k.split('/') as [string, string];
         const r = routes[k]!;
-        return { parts, points: r.points, ends: { from: boxes[id]!, to: boxes[b.edges().find((e) => e.key === k)!.to!]!, exit, leave: r.leave, enter: r.enter } };
+        return moveParts({ moves: new Map(parts.map((p) => [p, place])), points: r.points, ends: { from: boxes[id]!, to: boxes[b.edges().find((e) => e.key === k)!.to!]!, exit, leave: r.leave, enter: r.enter } });
       });
-      const moved = moveParts(lines, trunk.flat, trunk.at + (next() - 0.5) * 120, Object.values(boxes));
-      if (!moved) continue;
-      expect(moved).toHaveLength(lines.length);
       for (const points of moved) expect(selfCrossings(points), key).toBe(0);
       const axis = trunk.flat ? 1 : 0;
-      const held = moved[trunk.on.findIndex((o) => o.key === key)]!;
-      const places = moved.map((points) => new Set(points.slice(1).flatMap((q, i) => (Math.abs(points[i]![axis] - q[axis]) < 0.5 ? [Math.round(q[axis])] : []))));
-      const mine = [...places[moved.indexOf(held)]!];
-      expect(mine.some((at) => places.every((p) => p.has(at))), key).toBe(true);
+      // Too near to the stage for a turn, all of them turn as near to it as they can.
+      const room = boxes[b.edges().find((e) => e.key === key)!.to!]!.x - 16;
+      const goes = (points: Point[], at: number) => points.some((q, i) => i > 0 && Math.abs(points[i - 1]![axis] - at) < 0.6 && Math.abs(q[axis] - at) < 0.6);
+      expect([place, room].some((at) => moved.every((points) => goes(points, at))), `${key} to ${place}: ${JSON.stringify(moved)}`).toBe(true);
     }
     expect(many).toBeGreaterThan(5);
   });

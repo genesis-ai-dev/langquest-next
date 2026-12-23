@@ -162,17 +162,27 @@ export class Menus {
     if (tools.hidden || !line || !points) return;
     const middle = Math.floor(points.length / 2);
     const [a, b] = [points[middle - 1]!, points[middle]!];
+    const shared = editor.linePart && points[editor.linePart] && !editor.wholeWire ? editor.view.trunk(line.key, editor.linePart, editor.lineAt, false).on.length : 1;
     const at: Point = editor.lineAt ?? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    tools.innerHTML = `${editor.wholeWire ? '' : `<button data-line="add">${icon('plus')}Stage</button>`}<button data-line="clean" title="Find the best way again">${icon('automatic')}Clean up</button><button data-line="cut" aria-label="Remove this line">${icon('close')}</button>`;
+    tools.innerHTML = `${shared > 1 ? `<button data-line="alone" aria-pressed="${editor.alone}" title="${editor.alone ? `Move all ${shared} lines that join here` : 'Take this line away from the lines that join it'}">${editor.alone ? `Move all ${shared} lines` : 'Move only this line'}</button>` : ''}${editor.wholeWire ? '' : `<button data-line="add">${icon('plus')}Stage</button>`}<button data-line="clean" title="Find the best way again">${icon('automatic')}Clean up</button><button data-line="cut" aria-label="Remove this line">${icon('close')}</button>`;
     const [x, y] = editor.view.toScreen(at);
-    tools.style.left = `${Math.max(120, Math.min(editor.el('stage').clientWidth - 120, x))}px`;
-    tools.style.top = `${Math.max(70, y)}px`;
+    const { clientWidth, clientHeight } = editor.el('stage');
+    const [w, h] = [tools.offsetWidth, tools.offsetHeight];
+    // The nearest place beside the press that covers no handle of the line.
+    const handles = editor.view.handles.map((p) => editor.view.toScreen(p));
+    const places = [24, 64, 120, 190].flatMap((d): Point[] => [[x - w / 2, y - h - d], [x + d, y - h / 2], [x - w / 2, y + d], [x - w - d, y - h / 2], [x + d, y - h - d], [x - w - d, y - h - d]])
+      .map(([left, top]): Point => [Math.max(8, Math.min(clientWidth - w - 8, left)), Math.max(8, Math.min(clientHeight - h - 8, top))]);
+    const covered = ([left, top]: Point) => [...handles, [x, y]].filter(([hx, hy]) => hx! > left - 12 && hx! < left + w + 12 && hy! > top - 12 && hy! < top + h + 12).length;
+    const [left, top] = places.reduce((best, p) => (covered(p) < covered(best) ? p : best));
+    tools.style.left = `${left}px`;
+    tools.style.top = `${top}px`;
   }
   private pressLineTool(ev: MouseEvent): void {
     const { editor } = this;
     const button = (ev.target as Element).closest('button');
     const line = editor.lineOf(editor.line);
     if (!button || !line) return;
+    if (button.dataset.line === 'alone') { editor.alone = !editor.alone; editor.view.paintOver(); }
     if (button.dataset.line === 'clean') editor.hand.cleanUp(line.key);
     if (button.dataset.line === 'cut') editor.hand.cutLine(line.key);
     if (button.dataset.line === 'add') this.openUnder(button, `<p>Put a stage in this line</p>${this.kindRows(['check', 'claude', 'person', 'auto'])}`, (d) => { if (d.kind) this.putInLine(line.stage, line.exit, d.kind); });

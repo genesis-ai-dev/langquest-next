@@ -50,3 +50,14 @@ stage go in at one place, and lines that share a part move together. Before,
 lines joined and then parted again into two sides of the same stage, which
 people read as two different ways. A person can still place a stage or a line
 anywhere. The list of the rules is in `docs/stage-map.md`.
+
+Amended (2026-12-23, Caleb Koster): a line that a person moves follows the
+rules of draw.io, not those of LabVIEW. He could not "drag them to where they
+need to go or where they need to enter a node": the map refused each place
+that touched a stage, and moved the ends of all lines to a stage together. Now
+what a person places stays: any part goes anywhere, and an end goes in at any
+point on the outline of a stage and takes no other line along. Lines move
+together only when the person holds them at a point that they share. A line
+that nobody touched still follows the rules above. Lines have the color of the
+stage that they go into. The cost: a person can now draw a line under a stage;
+"Clean up" takes it out again.

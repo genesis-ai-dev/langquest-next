@@ -54,8 +54,10 @@ export class Editor {
   lineAt: Point | null = null;
   /** The part of the line that is selected (part i ends at point i), or none: the line as a whole. */
   linePart: number | null = null;
-  /** Every line to the same stage is selected with it. */
+  /** Every line that joins it is selected with it. */
   wholeWire = false;
+  /** A part that lines share moves for the selected line only. */
+  alone = false;
   panelName: PanelName | null = null;
   look: Look | null = null;
   glowing = new Set<string>();
@@ -181,6 +183,7 @@ export class Editor {
   selectLine(key: string, at: Point | null, part: number | null = null, wholeWire = false): void {
     this.leaveField();
     this.selected = null;
+    if (key !== this.line || wholeWire) this.alone = false;
     this.line = key;
     this.lineAt = at;
     this.linePart = part;

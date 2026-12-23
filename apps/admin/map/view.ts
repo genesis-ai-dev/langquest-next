@@ -19,7 +19,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 
 export interface Rect { x: number; y: number; w: number; h: number }
 /** A line while a person draws it, and the corners that they set. */
-export interface Ghost { points: Point[]; refused: boolean; corners?: Point[]; /** Where it joins another line. */ joint?: Point }
+export interface Ghost { points: Point[]; refused: boolean; corners?: Point[]; /** Where it joins another line. */ joint?: Point; /** Where it goes in, when the person holds it on the outline of a stage; `ports`: the usual places of that stage. */ plug?: Point | undefined; ports?: Point[] | undefined }
 
 function arrowHead(points: readonly Point[]): string {
   const [ax, ay] = points[points.length - 2]!;
@@ -66,8 +66,12 @@ export class View {
   ghost: Ghost | null = null;
   /** The exit that a person moves in its stage, as its line's key. */
   heldRow: string | null = null;
-  /** For each stage, the points where the lines to it join. */
-  private joints = new Map<string, Point[]>();
+  /** For the lines that go in at one place, by the number of that place (route.ts net), the points where they join. */
+  private joints = new Map<number, Point[]>();
+  /** How large the map was when the handles were drawn. */
+  private handlesAt = 0;
+  /** Where the handles of the selected line are, so that nothing covers them. */
+  handles: Point[] = [];
   /** Lines that show where a dragged stage is level with another. */
   guides: [x1: number, y1: number, x2: number, y2: number][] = [];
   /** The stage or line under the pointer. */
@@ -281,7 +285,7 @@ export class View {
   edges(): Edge[] {
     return this.editor.linesOfShown().filter(({ exit }) => exit.to && this.boxes[exit.to]).map(({ key, stage, exit }) => ({
       key, from: stage.id, exit: exit.id, to: exit.to,
-      ...(exit.leave ? { leave: exit.leave } : {}), ...(exit.enter ? { enter: exit.enter } : {}), ...(exit.shape ? { shape: exit.shape } : {})
+      ...(exit.leave ? { leave: exit.leave } : {}), ...(exit.enter ? { enter: exit.enter } : {}), ...(exit.at === undefined ? {} : { at: exit.at }), ...(exit.shape ? { shape: exit.shape } : {})
     }));
   }
   /**
@@ -326,13 +330,17 @@ export class View {
   private strength(line: Line): '' | ' on' | ' off' {
     const { editor } = this;
     const { key, stage, exit } = line;
+    const net = (k: string) => this.routes[k]?.net;
     if (editor.walk.on) return editor.walk.passes(key) ? ' on' : ' off';
     const chosen = editor.line ?? this.hot?.line;
-    if (chosen) return key === chosen || (editor.wholeWire && exit.to === editor.lineOf(chosen)?.exit.to) ? ' on' : editor.line ? ' off' : '';
+    if (chosen) return key === chosen || (editor.wholeWire && net(key) === net(chosen)) ? ' on' : editor.line ? ' off' : '';
     const around = editor.selected ?? this.hot?.stage;
     if (around) return stage.id === around || exit.to === around ? ' on' : ' off';
     return '';
   }
+
+  /** The color of the stage that a line goes into: its line, arrow and dots have it too. */
+  private colorOf(to: Stage): string { return kindOf(this.editor.shown, to.kind).color; }
 
   paint(): void {
     const { editor } = this;
@@ -346,9 +354,10 @@ export class View {
       const { points } = this.routes[line.key]!;
       const to = editor.stage(line.exit.to)!;
       const across = line.stage.area !== to.area;
-      const cls = `${across ? ' x' : ''}${strength}${editor.look?.lines.has(line.key) ? ' new' : ''}`;
-      html += `<path class="w${cls}" d="${pathOf(points, 9, this.joints.get(to.id))}"/><path class="head${cls}" d="${arrowHead(points)}"/><path class="hit" data-k="${esc(line.key)}" d="${pathOf(points)}"/>`;
-      if (across && strength !== ' off') tags += this.tagHtml(points, line.stage, to);
+      const cls = `${across ? ' x' : ''}${strength}${editor.look?.lines.has(line.key) ? ' new' : ''} c-${this.colorOf(to)}`;
+      html += `<path class="w${cls}" d="${pathOf(points, 9, this.joints.get(this.routes[line.key]!.net))}"/><path class="head${cls}" d="${arrowHead(points)}"/><path class="hit" data-k="${esc(line.key)}" d="${pathOf(points)}"/>`;
+      // The handles of the selected line need its place.
+      if (across && strength !== ' off' && !(editor.line === line.key && editor.free)) tags += this.tagHtml(points, line.stage, to);
     }
     editor.el('wires').innerHTML = html + this.jointsHtml(drawn) + this.brokenHtml() + tags;
     for (const { key, stage, exit } of lines) {
@@ -356,27 +365,29 @@ export class View {
     }
     this.paintOver();
   }
-  private jointsOf(lines: readonly Line[]): Map<string, Point[]> {
-    const wires = new Map<string, Point[][]>();
-    for (const { key, exit } of lines) wires.set(exit.to!, [...(wires.get(exit.to!) ?? []), this.routes[key]!.points]);
-    return new Map([...wires].map(([to, wire]) => [to, wire.length > 1 ? junctions(wire) : []]));
+  private jointsOf(lines: readonly Line[]): Map<number, Point[]> {
+    const wires = new Map<number, Point[][]>();
+    for (const { key } of lines) { const { net, points } = this.routes[key]!; wires.set(net, [...(wires.get(net) ?? []), points]); }
+    return new Map([...wires].map(([net, wire]) => [net, wire.length > 1 ? junctions(wire) : []]));
   }
-  /** A dot where lines to the same stage join, so that nobody takes a crossing for a joint. */
+  /** A dot where lines join, so that nobody takes a crossing for a joint. */
   private jointsHtml(drawn: readonly { line: Line; strength: string }[]): string {
-    return [...this.joints].map(([to, points]) => {
-      const strength = strongest(drawn.filter((d) => d.line.exit.to === to).map((d) => d.strength));
-      return points.map(([x, y]) => `<circle class="joint${strength}" data-to="${esc(to)}" cx="${x}" cy="${y}" r="4.5"/>`).join('');
+    return [...this.joints].map(([net, points]) => {
+      const strength = strongest(drawn.filter((d) => this.routes[d.line.key]!.net === net).map((d) => d.strength));
+      const to = this.editor.stage(drawn.find((d) => this.routes[d.line.key]!.net === net)?.line.exit.to);
+      return points.map(([x, y]) => `<circle class="joint${strength} c-${to ? this.colorOf(to) : 'grey'}" data-net="${net}" cx="${x}" cy="${y}" r="4.5"/>`).join('');
     }).join('');
   }
-  /** A part of a line, with all that moves with it: the parts of the lines to the same stage that join it. */
-  trunk(key: string, part: number): Trunk {
-    const { net } = this.routes[key]!;
-    return trunkOf(new Map(Object.entries(this.routes).filter(([, r]) => r.net === net).map(([k, r]) => [k, r.points])), key, part);
+  /** A part of a line, with all that moves with it: the parts of the lines that go through the point where the person holds it. */
+  trunk(key: string, part: number, at: Point | null = this.editor.lineAt, alone = this.editor.alone): Trunk {
+    const { net, points: mine } = this.routes[key]!;
+    const along = at?.[isFlat(mine[part - 1]!, mine[part]!) ? 0 : 1];
+    return trunkOf(new Map(Object.entries(this.routes).filter(([k, r]) => (alone ? k === key : r.net === net)).map(([k, r]) => [k, r.points])), key, part, along);
   }
   /** A held part as a path. It stops before a round corner, and goes to the middle of a dot. */
   private trunkPath(key: string, part: number): string {
     const { flat, at, ...ends } = this.trunk(key, part);
-    const joints = this.joints.get(this.editor.lineOf(key)?.exit.to ?? '') ?? [];
+    const joints = this.joints.get(this.routes[key]!.net) ?? [];
     const short = (end: number) => (joints.some(([x, y]) => Math.hypot(x - (flat ? end : at), y - (flat ? at : end)) < 1.5) ? 0 : Math.min(9, (ends.hi - ends.lo) / 3));
     const [lo, hi] = [ends.lo + short(ends.lo), ends.hi - short(ends.hi)];
     return pathOf(flat ? [[lo, at], [hi, at]] : [[at, lo], [at, hi]]);
@@ -402,7 +413,7 @@ export class View {
     const words = to.area === 'issues' && from.area === 'videos' ? 'becomes an issue' : to.area === 'videos' && from.area === 'issues' ? 'film the videos again' : `goes to ${area.name}`;
     const width = words.length * 7.9 + 26;
     if (best.length < width * 0.7) return '';
-    return `<rect class="tag" x="${best.x - width / 2}" y="${best.y - 15}" width="${width}" height="30" rx="15"/><text class="tagt" x="${best.x}" y="${best.y + 5}">${esc(words)}</text>`;
+    return `<rect class="tag c-${this.colorOf(to)}" x="${best.x - width / 2}" y="${best.y - 15}" width="${width}" height="30" rx="15"/><text class="tagt" x="${best.x}" y="${best.y + 5}">${esc(words)}</text>`;
   }
 
   /** What is over the lines: the handles of the selected line, a line being pulled, and the guides of a drag. */
@@ -415,18 +426,42 @@ export class View {
       const part = editor.linePart;
       const held = part && points[part] ? this.trunkPath(editor.line!, part) : '';
       if (held) html += `<path class="held" d="${held}"/>`;
-      html += `<path class="ants" d="${held || pathOf(points, 9, this.joints.get(editor.lineOf(editor.line)?.exit.to ?? ''))}"/>`;
-      const [first, last] = [points[0]!, points[points.length - 1]!];
-      html += `<circle class="grip" data-end="start" cx="${first[0]}" cy="${first[1]}" r="9"/><circle class="grip" data-end="end" cx="${last[0]}" cy="${last[1]}" r="9"/>`;
+      html += `<path class="ants" d="${held || pathOf(points, 9, this.joints.get(route.net))}"/>`;
+      html += this.handlesHtml(editor.line!, points);
     }
     if (this.ghost) {
-      const { points, refused, corners = [], joint } = this.ghost;
+      const { points, refused, corners = [], joint, plug, ports = [] } = this.ghost;
       html += `<path class="w ${refused ? 'no' : 'new'}" d="${pathOf(points, 9, joint && [joint])}"/><path class="head new" d="${arrowHead(points)}"/>${corners.map(([x, y]) => `<circle class="corner" cx="${x}" cy="${y}" r="4"/>`).join('')}`;
+      html += ports.map((p) => knob('port-at', p, '<circle r="3.5"/>')).join('') + (plug ? knob('plug', plug, '<circle r="8"/>') : '');
     }
     for (const [x1, y1, x2, y2] of this.guides) html += `<line class="guide" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
     editor.el('over').innerHTML = html;
     editor.el('wires').classList.toggle('drawing', !!this.ghost);
     editor.menus.placeLineTools();
+  }
+  /**
+   * What a person can hold on the selected line, as in draw.io: its two ends, the middle of each part, each corner, and
+   * on a long part two more points that break it in two. They have one size on the screen, however small the map is, so
+   * a part with no room for them has none.
+   */
+  private handlesHtml(key: string, points: readonly Point[]): string {
+    const { k } = this.camera;
+    const last = points.length - 1;
+    const size = (i: number) => (Math.abs(points[i]![0] - points[i - 1]![0]) + Math.abs(points[i]![1] - points[i - 1]![1])) * k;
+    let html = '';
+    this.handlesAt = k;
+    this.handles = [points[0]!, points[last]!];
+    const hold = (cls: string, at: Point, shape: string, data: string) => { this.handles.push(at); return knob(cls, at, shape, data); };
+    for (let i = 1; i <= last; i += 1) {
+      const [a, b] = [points[i - 1]!, points[i]!];
+      const flat = isFlat(a, b);
+      const at = (share: number): Point => [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share];
+      const way = flat ? 'flat' : 'upright';
+      if (size(i) > 120) for (const half of [1, 2]) if (this.trunk(key, i, at(half === 1 ? 0.25 : 0.75)).on.length < 2) html += hold(`step ${way}`, at(half === 1 ? 0.25 : 0.75), '<circle r="4.5"/>', `data-part="${i}" data-half="${half}"`);
+      if (size(i) > 30) html += hold(`mid ${way}`, at(0.5), flat ? '<rect x="-9" y="-4" width="18" height="8" rx="4"/>' : '<rect x="-4" y="-9" width="8" height="18" rx="4"/>', `data-part="${i}"`);
+      if (i < last && size(i) > (i === 1 ? 22 : 16) && size(i + 1) > (i + 1 === last ? 22 : 16)) html += hold('turn', b, '<rect x="-5" y="-5" width="10" height="10" rx="2.5"/>', `data-turn="${i}"`);
+    }
+    return html + knob('end', points[0]!, '<circle r="7"/>', 'data-end="start"') + knob('end', points[last]!, '<circle r="7"/>', 'data-end="end"');
   }
   /** Changes only how strong the lines are, so that the line under the pointer stays the same element. */
   paintStrength(): void {
@@ -437,7 +472,7 @@ export class View {
       for (const el of drawnParts(hit)) setStrength(el, strength);
     }
     const lines = this.editor.linesOfShown();
-    for (const joint of this.editor.el('wires').querySelectorAll<SVGCircleElement>('.joint')) setStrength(joint, strongest(lines.filter(({ exit }) => exit.to === joint.dataset.to).map((l) => this.strength(l))));
+    for (const joint of this.editor.el('wires').querySelectorAll<SVGCircleElement>('.joint')) setStrength(joint, strongest(lines.filter(({ key }) => String(this.routes[key]?.net) === joint.dataset.net).map((l) => this.strength(l))));
   }
   /** Gives one line on the screen a class: `off` while its end is on the way, `new` when a stage can go into it. */
   classLine(key: string, cls: string, on = true): void {
@@ -462,7 +497,8 @@ export class View {
   private place(): void {
     const { x, y, k } = this.camera;
     this.editor.el('world').style.transform = `translate(${x}px,${y}px) scale(${k})`;
-    this.editor.menus.placeLineTools();
+    this.editor.el('world').style.setProperty('--z', String(1 / k));
+    if (this.editor.line && this.handlesAt !== k) this.paintOver(); else this.editor.menus.placeLineTools();
     this.editor.replay.placeDots();
   }
   /** Goes softly to a place, unless the person asked their device for less motion. */
@@ -524,6 +560,8 @@ export class View {
   svg(name: string): SVGElement { return document.createElementNS(SVG, name); }
 }
 
+/** Something of one size on the screen at a point of the map, with room round it for a finger. */
+const knob = (cls: string, [x, y]: Point, shape: string, data = '') => `<g transform="translate(${x} ${y})"><g class="knob ${cls}" ${data}>${data ? '<circle class="room" r="11"/>' : ''}${shape}</g></g>`;
 const strongest = (all: string[]) => [' on', '', ' off'].find((s) => all.includes(s)) ?? '';
 function setStrength(el: Element, strength: string): void {
   el.classList.toggle('on', strength === ' on');

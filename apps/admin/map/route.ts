@@ -7,11 +7,11 @@
  * at each exit's height. Then spread.ts puts lines side by side where they share a space.
  */
 import type { Shape, Side } from './model';
-import { isFlat, MARGIN, placesFrom, stretched, tidy, withoutLoops, type Box, type Point } from './shape';
+import { endOf, isFlat, MARGIN, settled, placesFrom, stretched, tidy, withoutLoops, type Box, type Point } from './shape';
 import { spread } from './spread';
 
 /** A line to route. `to` is a stage, or `loose` a free point while a person pulls the line. */
-export interface Edge { key: string; from: string; exit: string; to: string | null; loose?: Point; leave?: 'left' | 'right'; enter?: Side; shape?: Shape }
+export interface Edge { key: string; from: string; exit: string; to: string | null; loose?: Point; leave?: 'left' | 'right'; enter?: Side; /** How far along the side it goes in (model.ts Exit). */ at?: number; shape?: Shape }
 export interface Route {
   /** As drawn. */
   points: Point[];
@@ -19,7 +19,7 @@ export interface Route {
   base: Point[];
   leave: 'left' | 'right';
   enter: Side;
-  /** Lines with the same number go to the same stage, and may lie on each other. */
+  /** Lines with the same number go into the same stage at the same place, and may lie on each other. */
   net: number;
   /** It has its own shape: nothing here moves it. */
   held: boolean;
@@ -271,37 +271,30 @@ class Grid {
 const ENTER_BY_DIR: readonly Side[] = ['left', 'top', 'right', 'bottom'];
 
 /**
- * Where the lines to one stage go in: as a person chose, or where a line goes in that a person placed. If nobody
- * chose, it is the left side, and a line leaves at the right side, as in LabVIEW: work goes from left to right.
+ * Where a line goes in: as a person chose, or as they placed it. If nobody chose, it is the left side, for all lines at
+ * the same place, and a line leaves at the right side, as in LabVIEW: work goes from left to right.
  */
-const sideOf = (into: readonly Edge[]): Side => {
-  const chosen = into.flatMap((e) => e.enter ?? []);
-  const sides = chosen.length ? chosen : into.flatMap((e) => (e.shape && !e.shape.auto ? e.shape.enter : []));
-  const count = (side: Side) => sides.filter((s) => s === side).length;
-  return [...ENTER_BY_DIR].sort((a, b) => count(b) - count(a))[0]!;
-};
+const sideOf = (e: Edge): Side => e.enter ?? (e.shape && !e.shape.auto ? e.shape.enter : 'left');
 /** Whether a line can keep its shape: one that nobody placed must leave and go in where lines do now. */
-const keeps = (e: Edge, side: Side) => !!e.shape && e.shape.enter === side && (!e.shape.auto || e.shape.leave === (e.leave ?? 'right'));
+const keeps = (e: Edge, side: Side) => !!e.shape && (!e.shape.auto || (e.shape.enter === side && e.shape.leave === (e.leave ?? 'right')));
 
 /**
- * Every line's way. All lines to one stage go in at one place, as wires into a terminal do: lines that join and then
- * part again into the same stage say nothing. `tops`: where each area starts, for the lines that have a shape. A line whose shape cannot fit now
- * finds its own way, and is not `held`. `moving`: a stage on its way to another place. Lines that do not join it stay
+ * Every line's way. Lines to one stage that nobody placed go in at one place, as wires into a terminal do: lines that
+ * join and then part again into the same stage say nothing. `tops`: where each area starts, for the lines that have a
+ * shape. A line that found its own way and does not fit now finds another, and is not `held`; one that a person placed
+ * always keeps its parts. `moving`: a stage on its way to another place. Lines that do not join it stay
  * as they are, also under it.
  */
 export function routeLines(boxes: Record<string, Box>, edges: readonly Edge[], tops: Record<string, number>, moving?: string): Routes {
   const all = Object.values(boxes);
   const nets = new Map<string, number>();
-  for (const e of edges) { const k = e.to ?? '?'; if (!nets.has(k)) nets.set(k, nets.size + 1); }
-  const netOf = (e: Edge) => nets.get(e.to ?? '?')!;
-
-  const into = new Map<string, Edge[]>();
-  for (const e of edges) if (e.to) into.set(e.to, [...(into.get(e.to) ?? []), e]);
-  const sides = new Map([...into].map(([to, lines]) => [to, sideOf(lines)]));
+  const place = (e: Edge) => (e.to ? `${sideOf(e)} ${e.at ?? ''} ${e.to}` : '?');
+  for (const e of edges) { const k = place(e); if (!nets.has(k)) nets.set(k, nets.size + 1); }
+  const netOf = (e: Edge) => nets.get(place(e))!;
 
   const out: Routes = {};
   for (const e of edges) {
-    if (!e.to || !keeps(e, sides.get(e.to)!)) continue;
+    if (!e.to || !keeps(e, sideOf(e))) continue;
     const passes = moving && e.from !== moving && e.to !== moving ? all.filter((b) => b !== boxes[moving]) : all;
     const held = heldRoute(e, boxes, passes, tops, netOf(e));
     if (held) out[e.key] = held;
@@ -312,11 +305,12 @@ export function routeLines(boxes: Record<string, Box>, edges: readonly Edge[], t
   for (const e of edges) {
     ys.push(boxes[e.from]!.rows[e.exit] ?? boxes[e.from]!.enterY);
     if (e.loose) { xs.push(e.loose[0]); ys.push(e.loose[1]); }
+    if (e.to) { const [x, y] = endOf(boxes[e.to]!, sideOf(e), e.at); xs.push(x); ys.push(y); }
   }
   for (const r of Object.values(out)) for (const [x, y] of r.base) { xs.push(x); ys.push(y); }
   const grid = new Grid(all, xs, ys);
 
-  const find = (e: Edge) => findRoute(grid, e, boxes, netOf(e), sides.get(e.to ?? ''));
+  const find = (e: Edge) => findRoute(grid, e, boxes, netOf(e));
   const layAll = (without?: string) => {
     grid.clear();
     for (const e of edges) if (out[e.key] && e.key !== without) grid.lay(out[e.key]!.base, netOf(e));
@@ -342,11 +336,14 @@ function heldRoute(e: Edge, boxes: Record<string, Box>, all: readonly Box[], top
   const to = e.to ? boxes[e.to] : undefined;
   if (!e.shape || !from || !to) return null;
   const { leave, enter } = e.shape;
-  const line = stretched({ from, to, exit: e.exit, leave, enter }, placesFrom(e.shape, tops), all);
+  const ends = { from, to, exit: e.exit, leave: e.leave ?? leave, enter: e.enter ?? enter, ...(e.at === undefined ? {} : { at: e.at }) };
+  const places = placesFrom(e.shape, tops);
+  if (!e.shape.auto) { const points = settled(ends, places); return { points, base: points, leave: ends.leave, enter: ends.enter, net, held: true }; }
+  const line = stretched(ends, places, all);
   return line ? { points: line, base: line, leave, enter, net, held: true } : null;
 }
 
-function findRoute(grid: Grid, e: Edge, boxes: Record<string, Box>, net: number, side?: Side): Route | null {
+function findRoute(grid: Grid, e: Edge, boxes: Record<string, Box>, net: number): Route | null {
   const from = boxes[e.from]!;
   const to = e.to ? boxes[e.to]! : null;
   const row = from.rows[e.exit] ?? from.enterY;
@@ -354,14 +351,13 @@ function findRoute(grid: Grid, e: Edge, boxes: Record<string, Box>, net: number,
   if (e.leave === 'left') starts.push(grid.start(from.x - MARGIN, row, 2, 0));
   else starts.push(grid.start(from.x + from.w + MARGIN, row, 0, 0));
   const goals: Start[] = [];
-  if (to) {
-    const at: Record<Side, Start> = {
-      left: grid.start(to.x - MARGIN, to.enterY, 0, 0),
-      top: grid.start(to.x + to.w / 2, to.y - MARGIN, 1, 0),
-      bottom: grid.start(to.x + to.w / 2, to.y + to.h + MARGIN, 3, 0),
-      right: grid.start(to.x + to.w + MARGIN, to.enterY, 2, 0)
-    };
-    goals.push(at[side ?? 'left']);
+  const side = sideOf(e);
+  const end = to && endOf(to, side, e.at);
+  if (end) {
+    goals.push({
+      left: grid.start(end[0] - MARGIN, end[1], 0, 0), top: grid.start(end[0], end[1] - MARGIN, 1, 0),
+      right: grid.start(end[0] + MARGIN, end[1], 2, 0), bottom: grid.start(end[0], end[1] + MARGIN, 3, 0)
+    }[side]);
   } else for (let dir = 0; dir < 4; dir += 1) goals.push(grid.start(e.loose![0], e.loose![1], dir, 0));
 
   const way = grid.find(starts, goals, net);
@@ -369,7 +365,7 @@ function findRoute(grid: Grid, e: Edge, boxes: Record<string, Box>, net: number,
   const leave = way.points[0]![0] < from.x ? 'left' : 'right';
   const enter = to ? ENTER_BY_DIR[way.dir]! : 'left';
   const points: Point[] = [[leave === 'left' ? from.x : from.x + from.w, row], ...way.points];
-  if (to) points.push({ left: [to.x, to.enterY], right: [to.x + to.w, to.enterY], top: [to.x + to.w / 2, to.y], bottom: [to.x + to.w / 2, to.y + to.h] }[enter] as Point);
+  if (end) points.push(end);
   const base = withoutLoops(points);
   return { points: base, base, leave, enter, net, held: false };
 }

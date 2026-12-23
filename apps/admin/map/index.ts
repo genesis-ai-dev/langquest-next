@@ -24,7 +24,7 @@ export { ChatError } from './host';
 
 const PAGE = `<div id="map" tabindex="-1">
 <header>
-  <button id="draft" class="pill" aria-haspopup="menu" title="Today's map and the drafts"><span></span>${icon('down')}</button><span id="saved" role="status"></span><span class="space"></span>
+  <button id="draft" class="pill" aria-haspopup="menu" title="Today's map and the drafts"><span></span>${icon('down')}</button><button id="save" class="pill" title="Give this draft a name, and keep it for the team">Save</button><span id="saved" role="status"></span><span class="space"></span>
   <button id="past" class="pill" hidden aria-pressed="false">${icon('play')}<span class="lab">Replay 3 days</span></button>
   <button id="follow" class="pill">${icon('walk')}<span class="lab">Follow one issue</span></button>
   <button id="ideas" class="pill">${icon('idea')}<span class="lab">Suggestions</span><b></b></button>

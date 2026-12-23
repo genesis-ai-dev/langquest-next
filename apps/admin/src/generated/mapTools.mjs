@@ -123,16 +123,19 @@ function refusal(map, stage, exit, to) {
 function forgetWays(map, ids) {
   for (const { stage, exit } of allExits(map)) if (exit.shape?.auto && (ids.has(stage.id) || exit.to && ids.has(exit.to))) delete exit.shape;
 }
-function enterAt(map, id, side) {
+function enterAt(map, id, side, at) {
   for (const { exit } of allExits(map)) {
     if (exit.to !== id) continue;
-    if (exit.shape && exit.shape.enter !== side) delete exit.shape;
-    if (exit.enter && exit.enter !== side) delete exit.enter;
+    if (exit.shape && (exit.shape.enter !== side || exit.shape.auto)) delete exit.shape;
+    exit.enter = side;
+    if (at === void 0) delete exit.at;
+    else exit.at = at;
   }
 }
 function clearLine(exit) {
   delete exit.shape;
   delete exit.enter;
+  delete exit.at;
   delete exit.leave;
 }
 function freshId(map, prefix) {
@@ -485,8 +488,12 @@ var STEPS = {
     const exit = theExit(theStage(map, step.stage), step.exit);
     clearLine(exit);
     if (["left", "right", "top", "bottom"].includes(text(step.enter))) {
-      exit.enter = step.enter;
-      if (exit.to) enterAt(map, exit.to, exit.enter);
+      const at = given(step.at) ? Math.max(0, Math.min(1, numberIn(text(step.at)) / 100)) : void 0;
+      if (step.all && exit.to) enterAt(map, exit.to, step.enter, at);
+      else {
+        exit.enter = step.enter;
+        if (at !== void 0) exit.at = at;
+      }
     }
     if (step.leave === "left" || step.leave === "right") exit.leave = step.leave;
     return `Placed the line "${exit.label}"`;
@@ -619,7 +626,7 @@ edit_stage {id, name?, line?, area?, settings?}   remove_stage {id}
 connect {stage, exit, to}   disconnect {stage, exit}   add_exit {stage, id, label, to?}   edit_exit {stage, exit, label}   remove_exit {stage, exit}
 order_exits {stage, exits: [exit ids, from the top]} (the first exit is the usual way: "arrange" puts it in a straight row)
 set_rules {stage, rules: all groups in order, otherwise}
-move_stage {id, after|before|above|below: stage id}   set_line {stage, exit, enter?: left|right|top|bottom, leave?: left|right} (with neither, the line is automatic)   arrange {area?} (all places and lines anew: only when the person asks)
+move_stage {id, after|before|above|below: stage id}   set_line {stage, exit, enter?: left|right|top|bottom, at?: 0 to 100 (how far along that side, from its top or left end), all?: true (every line to that stage goes in there, so that they stay one line), leave?: left|right} (with none of them, the line is automatic)   arrange {area?} (all places and lines anew: only when the person asks)
 add_area {id, name, line?, color?, first?}   edit_area {id, name?, line?, color?}   remove_area {id}
 add_kind {id, name, about, like: one of the six kinds, color?, fields?: [{key,label,type: text|long|number|yesno}]}   remove_kind {id}
 add_limit {from?: {stage|kind|area}, to?: {stage|kind|area}, across?, why} (a line that this map does not allow)   remove_limit {id}
