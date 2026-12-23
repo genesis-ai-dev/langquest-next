@@ -694,7 +694,7 @@ docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md):
   editions (`langquest.source.*`) also publishes into that item, as above.
   The queue never takes the same recording and books twice
   (`timing_jobs_add_batch`).
-- **Align** (each hour while jobs wait): up to 16 runners (`TIMINGS_RUNNERS`)
+- **Align** (each hour while jobs wait): up to 8 runners (`TIMINGS_RUNNERS`)
   run `scripts/timings/runner.py` with fia-align (`tools/fia-align`, moved
   here from genesis-ai-dev/fia). Each claims a job (a
   person's request first), saves each chapter's `timing@1` as it is made

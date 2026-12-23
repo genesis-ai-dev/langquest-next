@@ -8,7 +8,7 @@
 #   /api/timing-jobs. The queue skips what it has, so a run only adds new
 #   Bibles.
 # - align (each hour while jobs wait, and by hand): up to TIMINGS_RUNNERS
-#   aligners (a repository variable, 16 when unset) each claim jobs and time
+#   aligners (a repository variable, 8 when unset) each claim jobs and time
 #   them with fia-align (tools/fia-align), saving each chapter as it is made. Near five and a half hours an
 #   aligner lets go of its job and the next run goes on. Each aligner slot
 #   runs one at a time, so an hourly run only starts the slots that are free.
@@ -40,7 +40,7 @@ on:
         required: false
         default: ''
       runners:
-        description: 'How many aligners at once (empty: TIMINGS_RUNNERS or 16)'
+        description: 'How many aligners at once (empty: TIMINGS_RUNNERS or 8)'
         required: false
         default: ''
 
@@ -48,7 +48,7 @@ permissions:
   contents: read
 
 env:
-  RUNNERS: ${{ inputs.runners || vars.TIMINGS_RUNNERS || '16' }}
+  RUNNERS: ${{ inputs.runners || vars.TIMINGS_RUNNERS || '8' }}
 
 jobs:
   plan:
