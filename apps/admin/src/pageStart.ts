@@ -298,7 +298,7 @@ function savedRange() { try { const r = localStorage.getItem(RANGE_KEY); return 
 let range = savedRange();
 
 // ---- the views -----------------------------------------------------------------------------
-/** '' the Overview, '#g/<section>' a section, '#g/<section>/<card id>' a section opened at one card (pageCards.ts), '#systems' the Systems pages as rows, '#map' the Map; '#all', every section, has no menu line now. */
+/** '' the Overview, '#g/<section>' a section, '#g/<section>/<card id>' a section opened at one card (pageCards.ts), '#systems' the Systems pages as rows, '#map' the Map, '#stages' the map of the videos and the issues (pageStageMap.ts); '#all', every section, has no menu line now. */
 function view() { return viewOf(location.hash, SECTIONS); }
 function route() {
   // A new page shows its lists in their own order, from its top (pageHold.ts).
@@ -310,6 +310,7 @@ function route() {
   $('grid').hidden = !sections;
   $('fold').hidden = v.name !== 'fold';
   $('mapv').hidden = v.name !== 'map';
+  stagesRoute(v);
   $('sum').hidden = v.name !== 'group';
   if ($('ask-panel') && !$('ask-panel').hidden) closeAskTop();
   $('expand-all').hidden = v.name !== 'all'; $('collapse-all').hidden = v.name !== 'all';

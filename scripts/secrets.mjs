@@ -35,13 +35,14 @@ import { HOSTED, decrypt, envKeyNames, parseJsonc, projectRef, root, secretsPath
 
 /**
  * The ops dashboard's (apps/admin, docs/admin.md), each
- * optional: one read-only token per provider. Who may open it is not a
+ * optional: one read-only token per provider, and the Claude API key the chat on its map of videos and
+ * issues answers with (docs/stage-map.md). Who may open it is not a
  * secret: Global Viewers (npm run global-viewer). Named
  * ADMIN_* so none stands in for a CLI's own login (SUPABASE_ACCESS_TOKEN,
- * GITHUB_TOKEN, EXPO_TOKEN) when a script runs with this file's values.
+ * GITHUB_TOKEN, EXPO_TOKEN, ANTHROPIC_API_KEY) when a script runs with this file's values.
  */
 export const ADMIN_KEYS = ['ADMIN_CLOUDFLARE_TOKEN', 'ADMIN_CLOUDFLARE_LOGS_TOKEN', 'ADMIN_SUPABASE_TOKEN', 'ADMIN_GITHUB_TOKEN', 'ADMIN_EXPO_TOKEN',
-  'ADMIN_GOOGLE_PLAY_KEY', 'ADMIN_APP_STORE_KEY'];
+  'ADMIN_GOOGLE_PLAY_KEY', 'ADMIN_APP_STORE_KEY', 'ADMIN_ANTHROPIC_KEY'];
 
 /**
  * Keys .env.production may hold. DIAG_DATABASE_URL is read on a laptop (npm run diag -- --hosted) and by

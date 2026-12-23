@@ -77,6 +77,7 @@ ${START_HTML}
     </section>
     <section class="card wide" id="org" hidden></section>
     <div id="fold" hidden></div>
+    <div id="stagesv" hidden></div>
     <div id="mapv" hidden>
       ${SYSMAP_HTML}
     </div>
@@ -691,6 +692,8 @@ async function load(fresh) {
     rlineLoad(fresh),
     // Every step of each user issue, only while the User issues page shows its timeline (pageIssueLine.ts).
     ilLoad(fresh),
+    // The map of the videos and the issues reads its own numbers; Refresh asks for new ones (pageStageMap.ts).
+    stagesLoad(fresh),
     // The pull requests that name a line's Linear issue: without them each line still shows its issue.
     // The User issues page says each issue's pull request, so it is drawn again with them.
     api('/ops/api/fixes' + q).then((d) => { fixData = d; if (results.userissues) show('userissues', results.userissues); else { renderStart(); attention(); } })

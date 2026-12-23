@@ -15,7 +15,7 @@ const D104 = 'decisions.md 104';
 const D105 = 'decisions.md 105';
 
 /** Code that runs beside the app (servers, the Worker, jobs, the admin page, the importer): held to one rule, not the app's. */
-const OUTSIDE = ['server/**/*.ts', 'apps/web/worker/**/*.ts', 'apps/web/jobs/**/*.ts', 'apps/admin/src/**/*.ts', 'packages/v2-import/src/**/*.ts'];
+const OUTSIDE = ['server/**/*.ts', 'apps/web/worker/**/*.ts', 'apps/web/jobs/**/*.ts', 'apps/admin/src/**/*.ts', 'apps/admin/map/**/*.ts', 'packages/v2-import/src/**/*.ts'];
 const outsideTheApp = {
   patterns: [
     { regex: '(^|/)packages/[^/]+/src(/|$)', message: 'Import the package (@langquest-next/core, @langquest-next/sync, or @langquest-next/sync/server for server jobs), not its files.' },
