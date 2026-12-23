@@ -205,8 +205,9 @@ function pictureStrip(pictures, after) {
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-instruct]');
   if (!b || !VIDEOS) return;
-  const a = VIDEOS.admin.find((x) => cardId(x) === b.dataset.instruct);
-  const text = (($('ins-' + b.dataset.instruct) || {}).value || '').trim();
+  const a = videoCardOf(b.dataset.instruct);
+  // The box beside the button: the same card can be on the page twice (its list, and its stage's panel).
+  const text = ((b.closest('.tell').querySelector('textarea') || {}).value || '').trim();
   if (!a) return;
   if (!text) { say('Write what Claude must do first.', 'red'); sayAt(b, 'Write what Claude must do first.', 'red'); return; }
   perform({ kind: 'tutorial-note', tutorial: a.tutorial, text: text.slice(0, 2000), instruct: true, problem: a.instruct.slice(0, 200),

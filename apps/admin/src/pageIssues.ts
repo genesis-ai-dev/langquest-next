@@ -509,7 +509,8 @@ const APP_AT = { filing: [2, 'the fix becomes an issue, then goes to Claude\'s a
   merged: [5, 'Claude\'s next fix run films the video again'], filming: [5, ''], filmed: [6, ''] };
 function appSteps(a) {
   const w = APP_AT[a.app.stage] || [2, ''];
-  return [APP_STEPS.map((x, i) => (i === w[0] - 1 && w[1] ? [x[0], w[1]] : x)), w[0]];
+  const steps = a.app.byClaude ? [['Claude found it', ''], ...APP_STEPS.slice(1)] : APP_STEPS;
+  return [steps.map((x, i) => (i === w[0] - 1 && w[1] ? [x[0], w[1]] : x)), w[0]];
 }
 const VIDEO_STEPS = [['Found', ''], ['Claude looks', 'waits on Claude\'s look'], ['You answer', 'waits on your answer'], ['Claude changes the video', 'Claude makes the change'], ['Merged', 'the change waits on its merge']];
 /**
@@ -892,9 +893,9 @@ function issueRecord(issue, found, turn) {
  */
 /**
  * Who wrote a note: the admin the page's records name, or a developer's Claude thread with the GitHub login that sent
- * it (docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md).
+ * it (docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md), or Claude's own look at the tutorial films.
  */
-const noteBy = (n, records) => (n.thread ? 'Claude thread of ' + n.thread : saidBy(records, 'user_issue_note', n.text));
+const noteBy = (n, records) => (n.claude ? 'Claude\'s look at the tutorial films' : n.thread ? 'Claude thread of ' + n.thread : saidBy(records, 'user_issue_note', n.text));
 function issueTalk(r, notes, at) {
   if (!r.issue || !notes) return '';
   const list = notes[r.issue] || [];
@@ -915,7 +916,7 @@ function issueTalk(r, notes, at) {
     const steps = n.local ? [] : stepsBetween(ud && ud.steps ? ud.steps[r.issue] : [], r.issue, n.at, n.answeredAt);
     return '<p class="said you">' + esc(n.text) + '</p><small class="you">' + esc(by) + ' · ' + when(n.at) + '</small>' + (steps.length ? tlineHtml(steps) : '') +
       '<div class="said claude">' + saidHtml(said) + '</div><small>Claude' + (n.answeredAt ? ' · ' + when(n.answeredAt) : '') + where + '</small>' +
-      (offerShown(list, i) ? offerHtml(r.issue, n.offer) : '');
+      (offerShown(list, i) && !draftGone(r.issue) ? offerHtml(r.issue, n.offer) : '');
   }).join('');
   const id = esc(r.issue), busy = list.some((n) => n.local && n.state === 'sending');
   // The box is on every card, also when Linear closed the issue: an instruction opens it again in Linear
@@ -931,6 +932,15 @@ function issueTalk(r, notes, at) {
 function offerShown(list, i) {
   const n = list[i];
   return !!(n && n.state === 'answered' && n.offer && i === list.length - 1);
+}
+/**
+ * Whether the issue's draft fix closed without a merge: a change offered to that draft is then out of date (LAN-539,
+ * 2026-12-22). False until the page has read the pull requests (every open one, and those merged in the last days).
+ */
+function draftGone(issue) {
+  const prs = fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : null, ud = userIssuesData();
+  const n = ud && ud.fixes && ud.fixes[issue] && ud.fixes[issue].decision === 'waits' ? Number(ud.fixes[issue].pr) : 0;
+  return !!(prs && n && !prs.some((p) => Number(p.number) === n));
 }
 function offerHtml(issue, offer) {
   return '<div class="ioffer"><p>' + esc(offer) + '</p><button type="button" class="primary" data-uioffer="' + esc(issue) + '">Make this change</button></div>';
@@ -1133,8 +1143,7 @@ function squareOf(a) {
   if (!VIDEOS || !a.tutorial || !a.language) return null;
   const row = VIDEOS.videos.filter((v) => v.language === a.language);
   const i = row.findIndex((v) => v.tutorial === a.tutorial);
-  const st = i < 0 ? null : (row[i].states || [])[0];
-  return i < 0 ? null : { language: a.language, i, n: row.length, cls: st && st.key === 'paused' ? 'off' : ({ bad: 'fail', warn: 'part', info: 'run', good: 'ok' })[st && st.level] || 'part' };
+  return i < 0 ? null : { language: a.language, i, n: row.length, cls: videoSquares(VIDEOS).get(a.tutorial + '/' + a.language) };
 }
 function squareChip(a) {
   const q = squareOf(a);
@@ -1176,8 +1185,9 @@ function problemLines(a, stop) {
   const asked = p.asked ? '<p class="setup"><b>You told Claude:</b> ' + esc(p.asked) + '</p>' : '';
   const gone = p.filmedAfter ? '<p class="setup vgone"><b>It may be gone.</b> The ' + esc(languageName(p.filmedAfter.language)) + ' film was made again ' + when(p.filmedAfter.at) +
     ', after this problem was found, and the frame check passed it. Watch it, then reject this card if the problem is gone.</p>' : '';
-  const pics = pictureStrip(a.pictures);
   const tech = technical ? '<details class="vtech"><summary>Technical details for the fix</summary><p class="setup">' + esc(technical) + '</p></details>' : '';
+  // The card's face shows the first pictures; all of them are here when there are more.
+  const pics = (a.pictures || []).length > FACE_PICS ? pictureStrip(a.pictures) : '';
   const fix = p.fix ? '<p>' + outLink(PR_URL + p.fix.pr, 'Pull request ' + esc(p.fix.pr)) + ' · <b>' + (p.fix.proven ? 'Proven' : 'Not proven') + '</b></p><p class="setup">' + esc(p.fix.how) + '</p>'
     : '<p class="setup">No fix yet.</p>';
   return [
@@ -1209,6 +1219,12 @@ function videoFace(a, stop, plain) {
   if (stop) return { see: firstSaid(plain) || a.title, why: [stop.label + '. ', firstSaid(stop.says), 'bad'], soFar, todo };
   return { see: firstSaid(plain) || firstSaid(a.about), why: a.suggestion ? 'Claude suggests this change.' : '', soFar, todo };
 }
+/** The box to tell Claude what to do with a video, and when Claude reads it. */
+function tellBox(a, primary) {
+  const id = esc(cardId(a)), busy = a.send && a.send.state === 'sending';
+  return '<div class="tell"><textarea id="ins-' + id + '" maxlength="2000" rows="3" aria-label="What Claude must do"' + (busy ? ' readonly' : '') + ' placeholder="' + (a.instructed ? 'Send another instruction…' : 'Tell Claude what to do…') + '"></textarea>' +
+    '<small>Claude starts at its next fix run, ' + fixRunSaid() + '.</small><button type="button"' + (primary ? ' class="primary"' : '') + ' data-instruct="' + id + '"' + (busy ? ' disabled aria-busy="true">Sending…' : '>Send to Claude') + '</button></div>';
+}
 /** One thing for an admin: what it is and where it came from, who acts next, the talk so far, and where it applies, the box to tell Claude what to do. */
 function adminCard(a, opts) {
   // In a list the card starts folded to its line (foldCard); alone (under a video's square, in the timeline's window) it is whole.
@@ -1218,9 +1234,8 @@ function adminCard(a, opts) {
   const inputs = a.suggestion && a.suggestion.inputs.length ? '<ul>' + a.suggestion.inputs.map(inputSaid).join('') + '</ul>' : '';
   const from = ADMIN_FROM[a.kind] ? esc(ADMIN_FROM[a.kind]) + (a.at ? ' · ' + when(a.at) : '') : '';
   const retry = retryButton(a);
-  const busy = a.send && a.send.state === 'sending';
-  const tell = a.instruct ? '<div class="tell"><textarea id="ins-' + id + '" maxlength="2000" rows="3" aria-label="What Claude must do"' + (busy ? ' readonly' : '') + ' placeholder="' + (ins ? 'Send another instruction…' : 'Tell Claude what to do…') + '"></textarea>' +
-    '<small>Claude starts at its next fix run, ' + fixRunSaid() + '.</small><button type="button"' + (retry ? '' : ' class="primary"') + ' data-instruct="' + id + '"' + (busy ? ' disabled aria-busy="true">Sending…' : '>Send to Claude') + '</button></div>' : '';
+  // In a video's window the box is the video's own (pageVideoStages.ts vsWindow).
+  const tell = a.instruct && !(opts && opts.tell === false) ? tellBox(a, !retry) : '';
   const stop = a.kind === 'fixFailed' && a.stopped ? a.stopped : null;
   const about = a.about ? '<p class="setup">' + esc(a.about) + '</p>' + squareChip(a) : '';
   // The action the reason recommends is the main button: Try again, Fix it in the app, or the box to tell Claude.
@@ -1236,8 +1251,9 @@ function adminCard(a, opts) {
     face: videoFace(a, stop, plain),
     // The talk so far goes under Details (pageFace.ts talkParts); the box stays with the buttons.
     talk: a.reply ? '' : talkHtml(ins, a.send),
-    pics: p ? '' : pictureStrip(a.pictures),
-    tags: (p ? problemIssueTag(p) : '') + '<span class="tag ' + (ADMIN_LEVEL[a.kind] === 'bad' || ADMIN_LEVEL[a.kind] === 'good' ? ADMIN_LEVEL[a.kind] : '') + '">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' +
+    // Every card about a video shows a picture on its face: the problem's own, else a still of the film (pageVideoStages.ts).
+    pics: cardPics(a),
+    tags: (p ? problemIssueTag(p) : '') + (a.notUp ? vsNewTag(a.notUp, p ? 2 : 1) : '') + '<span class="tag ' + (ADMIN_LEVEL[a.kind] === 'bad' || ADMIN_LEVEL[a.kind] === 'good' ? ADMIN_LEVEL[a.kind] : '') + '">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' +
       (p ? '<span>' + esc(p.languages.includes('*') ? 'Every language' : p.languages.map(languageName).join(', ')) + '</span>' : a.tutorial && a.language ? '<span>' + esc(languageName(a.language)) + '</span>' : '') + (a.suggestion && !p ? '<span>' + esc(SUGGESTION_KINDS[a.suggestion.kind] || a.suggestion.kind) + '</span>' : '') +
       // The card's video on YouTube now, in the card's language.
       (a.tutorial && a.language && youtubeOf(VIDEOS, a.tutorial, a.language) ? ytLink(youtubeOf(VIDEOS, a.tutorial, a.language), 'Watch on YouTube', 'tag') : ''),

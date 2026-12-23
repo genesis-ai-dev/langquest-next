@@ -6,12 +6,19 @@
  * `max` bytes, with Content-Length or without it (a chunked body has none).
  */
 export async function textUpTo(request: Request, max: number): Promise<string | null> {
+  const bytes = await bytesUpTo(request, max);
+  // As request.text() decodes: UTF-8, a leading BOM dropped, bad bytes replaced.
+  return bytes && new TextDecoder().decode(bytes);
+}
+
+/** The body's bytes, read as `textUpTo` reads them: null past `max`, with no more than one piece over it taken. */
+export async function bytesUpTo(request: Request, max: number): Promise<Uint8Array | null> {
   const length = Number(request.headers.get('content-length') ?? NaN);
   if (Number.isFinite(length) && length > max) {
     await request.body?.cancel().catch(() => undefined);
     return null;
   }
-  if (!request.body) return '';
+  if (!request.body) return new Uint8Array(0);
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -31,6 +38,5 @@ export async function textUpTo(request: Request, max: number): Promise<string | 
     bytes.set(chunk, at);
     at += chunk.byteLength;
   }
-  // As request.text() decodes: UTF-8, a leading BOM dropped, bad bytes replaced.
-  return new TextDecoder().decode(bytes);
+  return bytes;
 }

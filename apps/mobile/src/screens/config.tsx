@@ -111,7 +111,8 @@ export function RoleEditor(ctx: Ctx) {
   const level = viewLevelFrom(ctx.params, ctx.session.adminScope);
   const requested = ctx.params['roleId'] ?? 'new';
   const isNew = requested === 'new';
-  const [newId] = useState(newRoleId);
+  // The page that asked for a role named it, to pick it when it is made (ui/useMadeHere.ts).
+  const [newId] = useState(() => { const asked = ctx.params['makeId']; return asked && !ctx.org.state?.roles[asked] ? asked : newRoleId(); });
   const roleId = isNew ? newId : requested;
   const org = ctx.org.state;
   const existing = isNew ? undefined : org?.roles[roleId];

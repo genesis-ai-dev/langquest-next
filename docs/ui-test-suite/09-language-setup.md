@@ -945,7 +945,8 @@ Preconditions (in addition to the global ones):
 - Resets: changes FIA's language for Alpha and back.
 
 Steps:
-1. Alpha's page → "Reference material". Tap the row "FIA study guides".
+1. Alpha's page → "Reference material". Open "Study guides". Tap the row
+   "FIA study guides".
 2. In the sheet, tick "French", then tap "Use English and French".
 3. Open the row again; untick "French", tap "Use English".
 
@@ -986,7 +987,9 @@ Steps:
 4. Tap "Add more" → "A Bible".
 
 Expected:
-- Each Bible, guide and note offered has a switch.
+- Each kind (Bibles, Study guides, Key words, Notes for translators) is one
+  row that starts closed; opened, each Bible, guide and note offered has a
+  switch.
 - Turning the Bible off says it is no longer offered (a toast with no
   Undo, as in SETUP-050); turning it on offers it again.
 - The local library has no Bible: the section says "No Bibles yet", and
@@ -1006,16 +1009,18 @@ Preconditions (in addition to the global ones):
 
 Steps:
 1. Alpha's page → "Reference material".
-2. Read the sections, and the last row.
+2. Read the four kinds, closed, then open each, and read the last row.
 3. Tap "Add more". Read the sheet. Tap "Key words".
 
 Expected:
 - The header is "Reference material" (decision 138; it was "What helps
   them").
-- Sections: Bibles, Study guides ("{n} passages covered"), Key words (row
+- Each kind is one row that starts closed and says how many of its rows are
+  on, with the names when one or two are (decision 146, amended 2026-12-22).
+- The kinds: Bibles, Study guides ("{n} passages covered"), Key words (row
   "Key terms", "{n} words · {n} with a Alpha word"), Notes for translators.
-- Empty sections say "No Bibles yet", "No study guides yet" or "No notes
-  yet" with "Add more to offer some".
+- Empty kinds say, closed and open, "No Bibles yet", "No study guides yet" or "No notes
+  yet", and, open, "Add more to offer some".
 - The page ends with "All reference material", the organization's whole
   shelf (SETUP-049).
 - The "Add more" sheet offers "A Bible", "A study guide", "A note for
@@ -2272,6 +2277,31 @@ Expected:
 
 ---
 
+### SETUP-090 Reference material of a ready language: a long list of Bibles stays closed, so every kind is in sight
+Roles: ADMIN · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+A ready language's Reference material shows its lists as New language's
+step 4 does, with the same component (Caleb 2026-12-22, decision 146 amended
+2026-12-22): a long list of Bibles does not hide the study guides under it.
+
+Preconditions (in addition to the global ones):
+- Bible Brain answers 18 English Bibles and 2 French ones.
+
+Steps:
+1. Alpha's page → "Reference material".
+2. Open "Bibles". Scroll down the page. Tap "Bibles" again.
+3. Search "Segond", then "English Bible 7".
+
+Expected:
+- Step 1: "Bibles · 0 of 18", closed. Study guides, Key words and Notes for
+  translators are on the same screen.
+- Step 2: the list opens; "Bibles" stays at the top while it scrolls, and
+  one tap on it closes the list.
+- Step 3: nothing in French is found, since Alpha reads English; "English
+  Bible 7" shows at once, with nothing to open.
+
+---
+
 ### SETUP-089 What phones may download for offline: the organization limits, a language narrows
 Roles: ADMIN, VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
@@ -2322,6 +2352,44 @@ Expected:
 - Step 7: the four types again.
 
 ---
+
+### SETUP-091 A teammate renames while the rename sheet is open
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+What a person types in a sheet stays until they save or close it. Before
+2026-12-22 the teammate's name replaced it. The web test is in
+`e2e/ui/09-language-setup-teammate.spec.ts`.
+
+Preconditions (in addition to the global ones):
+- Resets: the organization's name.
+
+Steps:
+1. Device 1: Org home → the pencil beside the name. Type "My own name for
+   us". Do not save.
+2. Device 2 (another admin): rename the organization.
+3. Device 1: wait until the new name arrives. Read the field.
+4. Close the sheet, and open it again.
+5. Do steps 1 to 3 with a language's name.
+
+Expected:
+- Step 3: the field still reads "My own name for us".
+- Step 4: the field reads the name that the organization has now.
+- Step 5: the field still reads what was typed.
+
+### SETUP-092 Get ready: a role that a teammate makes is not picked for you
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+The web test is in `e2e/ui/09-language-setup-teammate.spec.ts`.
+
+Steps:
+1. Open Get ready at question 4 for a language that is not ready yet. Tap
+   "Check".
+2. Tap "Something else: make a new role". Make nothing.
+3. Device 2: a teammate makes a role.
+4. Device 1: go back.
+
+Expected:
+- "Check" is still picked, and the code is for it.
 
 ## The guide editor
 

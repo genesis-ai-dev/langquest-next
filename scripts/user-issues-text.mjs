@@ -159,9 +159,10 @@ export function closedWithNotes(watch, opened = []) {
   return out;
 }
 
-/** A comment on a closed issue an admin's instruction opened again. Never the instruction's words. */
-export function noteReopenComment(run) {
-  return ['**Open again.** An admin sent Claude an instruction on this issue from the ops dashboard, so the watch opened it again. Claude starts on the instruction now.', '', `The watch for user issues: ${run}`].join('\n');
+/** A comment on a closed issue an instruction opened again: an admin's, or (`film`) Claude's own, of a fault a tutorial film still shows. Never the instruction's words. */
+export function noteReopenComment(run, film = false) {
+  return [film ? '**Open again.** Claude\'s look at the tutorial films still sees this fault in the app, so the watch opened the issue again. Claude starts on a fix now.'
+    : '**Open again.** An admin sent Claude an instruction on this issue from the ops dashboard, so the watch opened it again. Claude starts on the instruction now.', '', `The watch for user issues: ${run}`].join('\n');
 }
 
 /** A comment on an open issue whose failure came back: the watch kept its logs, and Claude starts on it. Never a log line: Linear is read by the whole team, the logs stay in the database. */

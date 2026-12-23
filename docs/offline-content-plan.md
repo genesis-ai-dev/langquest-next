@@ -187,6 +187,10 @@ section 2).
 - **A row says what the teammate has.** Whole: its size. In part: "Sam's phone has 60 of
   85 MB". None: "Not on Sam's phone". Kept from passing on by a licence: "Needs a
   connection".
+- **A kept book's list is filled from that phone too** (Carl, 2026-12-22). Offline, "What it
+  includes" shows what the teammate in range has, and where they have something that is on,
+  Save is "Download from Sam's phone". With nobody in range it says that what is turned on
+  comes when a teammate who has it is near, or once online.
 - **A session asks only for what was included.** The sharing that runs while LangQuest is
   open follows each kept passage's choice too, as it follows kept passages today.
 - **The team's own work does not change**: all of the language's events, and its recordings

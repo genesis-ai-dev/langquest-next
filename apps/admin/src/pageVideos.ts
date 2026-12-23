@@ -94,7 +94,7 @@ ul.vsame { margin: 0 0 6px; padding-inline-start: 18px; font-size: 13px; color: 
 /* Where a card's video is in the grid of squares: a small square and its place, as a button that shows it. */
 .vsquare { display: inline-flex; gap: 6px; align-items: center; min-height: 32px; font-size: 13px; }
 .vsqi { width: 12px; height: 12px; border-radius: 3px; background: var(--amber); display: inline-block; }
-.vsqi.fail { background: var(--red); } .vsqi.run { background: var(--primary); } .vsqi.ok { background: var(--green); } .vsqi.off { background: var(--grey); }
+.vsqi.fail { background: var(--red); } .vsqi.run { background: var(--primary); } .vsqi.tube { background: var(--blue); } .vsqi.none { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); } .vsqi.ok { background: var(--green); } .vsqi.off { background: var(--grey); }
 .vsqcards { display: grid; gap: 8px; margin: 0 0 12px; } .vsqcards .icards { margin: 0; }
 svg.sq .q.flash { stroke: var(--ink); stroke-width: 3; }
 /* A video's name as a link to it on YouTube (videoName), and the Watch on YouTube button and tag. */
@@ -290,7 +290,7 @@ function videoRows() {
   if (chosen) h += filmingSwitch(chosen.language, chosen.nightly, d.videos.filter((v) => v.language === chosen.language).length);
   const admin = withSends(d).admin;
   const cardsOf = (v) => admin.filter((a) => onSquare(a, v));
-  const rows = d.videos.filter((v) => v.language === videoLanguage && (!onlyMine || cardsOf(v).some((a) => a.who === 'you')));
+  const rows = d.videos.filter((v) => v.language === videoLanguage && (!onlyMine || cardsOf(v).some((a) => a.who === 'you'))).sort((a, b) => Number(!!a.youtube) - Number(!!b.youtube));
   if (!rows.length) return h + '<p class="muted">' + (onlyMine ? 'No video in this language waits on you.' : 'No videos in this language yet.') + '</p>';
   const key = marksShown(rows);
   if (key.length) h += '<div class="vkey" data-help-key="The marks">' + key.map((k) => '<span><i class="mk ' + esc(k.cls) + '">' + vicon(k.kind) + '</i>' + esc(k.name) + '</span>').join('') + '</div>';
@@ -309,7 +309,7 @@ function videoRows() {
     const need = !cards.length ? '' : '<button type="button" class="vneed ' + (mine ? 'you' : 'claude') + '" data-cards="' + r + '" aria-expanded="' + open + '" aria-controls="vcards-' + r + '">' +
       esc(mine ? num(mine) + (mine === 1 ? ' waits on you' : ' wait on you') : 'Claude acts next') + vicon('down') + '</button>';
     h += '<div class="vrow"><div class="vname"><span class="vst ' + rm + '" role="img" aria-label="' + esc(ROW_MARKS[rm]) + '" data-help="' + esc(ROW_MARKS[rm]) + '">' + vicon(rm) + '</span><div><b>' + ytLink(v.youtube, esc(v.title)) + '</b>' +
-      '<div class="vstates">' + v.states.map(chip).join('') + need + '</div>' +
+      '<div class="vstates">' + (v.youtube ? '' : vsNewTag([v.language], 1)) + v.states.map(chip).join('') + need + '</div>' +
       (v.film ? '<div class="vfilm"><span>Filmed ' + when(v.film.madeAt) + '</span>' + (v.film.causes || []).map(cause).join('') + '</div>' : '') + '</div></div>' +
       '<div class="tlw"><div class="tl">' + cells.map((c, i) => '<span' + (days[i].getUTCDay() === 0 ? ' class="wk"' : '') + '>' + c.map(mark).join('') + '</span>').join('') + '</div></div></div>' +
       '<div class="vdet" id="vdet-' + r + '" hidden></div>' +
@@ -335,7 +335,7 @@ function squareCards(x) {
   const said = !cards.length
     ? (states.length ? 'This square is the video ' + name + '. No card is about this video alone.' : 'This square is the video ' + name + '. Nothing waits on a person or on Claude.')
     : 'This square is the video ' + name + '. ' + (cards.length === 1 ? 'The card about this video is below. It is also on the Tutorial videos page.' : 'The ' + num(cards.length) + ' cards about this video are below. They are also on the Tutorial videos page.');
-  return '<div class="vsqcards"><p class="setup">' + esc(said) + '</p><p class="tools">' + watchOnYouTube(x.video.tutorial, x.video.language) + '</p>' + (states.length ? '<p class="vstates">' + states.map((st) => '<span class="tag ' + esc(st.level) + '">' + esc(st.text) + '</span>').join('') + '</p>' : '') +
+  return '<div class="vsqcards"><p class="setup">' + esc(said) + '</p><p class="tools">' + watchOnYouTube(x.video.tutorial, x.video.language) + '</p>' + (states.length ? '<p class="vstates">' + (v && !v.youtube ? vsNewTag([v.language], 1) : '') + states.map((st) => '<span class="tag ' + esc(st.level) + '">' + esc(st.text) + '</span>').join('') + '</p>' : '') +
     (cards.length ? '<div class="icards">' + cards.map((a) => adminCard(a)).join('') + '</div>' : '') + '</div>';
 }
 /** A card's "Square N in the row" button: the grid scrolls into view and that square is marked. */

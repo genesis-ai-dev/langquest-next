@@ -15,7 +15,7 @@
 import { newCommandId, commands, CUSTOM_FLOW, deriveFlow, languageName, templateBooks, type EventSpec } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Text } from '../ui/text';
 import { deriveKinds } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
@@ -31,6 +31,8 @@ import { booksInScope, LANGUAGE_SCOPES, languageScopeLabel, mayGrantAt, type Lan
 import { teamLanguages } from '../reference/languages';
 import { failureMessage } from '../diagnostics/report';
 import { contractsFor } from '../shell/screenContracts';
+import { newRoleId } from '../config/configCommands';
+import { useMadeHere } from '../ui/useMadeHere';
 import { HelpsPage, HelpsStep } from '../reference/HelpsStep';
 import { space } from '../ui/theme';
 import { InviteCode } from '../invites/InviteScanCode';
@@ -172,7 +174,7 @@ function RecordStep({ ctx, lang, header, next, only }: StepProps) {
         )}
         <StepBack onPress={tq.page !== 'what' ? () => { tq.retreat(); } : undefined} />
       </>}>
-      <TranslateQuestion ctx={ctx} t={tq} lang={lang} canMake={lib.canWrite('template')} onMake={() => ctx.go('template_editor', { new: '1', kind: 'outline' })} />
+      <TranslateQuestion ctx={ctx} t={tq} lang={lang} canMake={lib.canWrite('template')} onMake={(makeId) => ctx.go('template_editor', { new: '1', kind: 'outline', makeId })} />
       {doc?.bible && tq.last ? (
         <>
           <SectionLabel label={t('getReady.record.whichPart')} />
@@ -215,22 +217,22 @@ function ChecksStep({ ctx, header, next, back }: StepProps) {
   const flow = useMemo(() => deriveFlow(state), [state]);
   const custom = flow.flowId === CUSTOM_FLOW;
   const { entries, current, starter, first, main, rest, kindsOf, titleOf, loaded } = useCheckChoices(ctx, flow.itemId, kinds, teamLanguages(ctx.org.state, state, languageId));
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPickedKey] = useState<string | null>(null);
+  // Back from choosing the checks yourself, the checks saved there are the answer and the footer moves on (UI audit, finding 100):
+  // the flow as it was when the person left to choose them, until they pick something here.
+  const [leftWith, setLeftWith] = useState<typeof flow | null>(null);
+  const setPicked = (k: string) => { setLeftWith(null); setPickedKey(k); };
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
-  const key = picked ?? (custom ? 'custom' : first?.c.key ?? null);
+  const chose = leftWith !== null && leftWith !== flow && custom && flow.steps.length > 0;
+  const key = chose ? 'custom' : picked ?? (custom ? 'custom' : first?.c.key ?? null);
   const canUse = ctx.session.can('manage_flows');
-  // Back from choosing the checks yourself, the checks saved there are the answer and the footer moves on (UI audit, finding 100).
-  const chose = useRef(false);
-  useEffect(() => {
-    if (chose.current && custom && flow.steps.length > 0) { chose.current = false; setPicked('custom'); }
-  }, [custom, flow]);
 
   // Its own checks would be gone for good: it asks before a ready-made set replaces them (decision 134).
   const [replacing, setReplacing] = useState<FlowEntry | null>(null);
   async function answer() {
     if (busy) return;
-    if (key === 'choose') { chose.current = true; ctx.go('flow_editor', { languageId, steps: 'language', done: '1' }); return; }
+    if (key === 'choose') { setLeftWith(flow); ctx.go('flow_editor', { languageId, steps: 'language', done: '1' }); return; }
     const pick = entries.find((e) => e.c.key === key);
     if (!pick || pick.c === current || key === 'custom') { next(); return; }
     if (!canUse) { ctx.toast(t('getReady.checks.onlyChoosers')); return; }
@@ -309,24 +311,20 @@ function InviteStep({ ctx, lang, header, next, back }: StepProps) {
   const languageId = ctx.language.languageId;
   const scope = { level: 'language' as const, languageId };
   const roles = usePlainRoles(ctx, scope);
-  const [choice, setChoice] = useState<PlainRoleId | string>('translate');
-  const [more, setMore] = useState(false);
+  // A role made from here ("Something else: make a new role") comes back chosen, its code shown, as on Invite someone.
+  const role = useMadeHere(roles.others.map((r) => r.id), 'translate');
+  const choice: PlainRoleId | string = role.picked;
+  const [moreAsked, setMore] = useState(false);
+  const more = moreAsked || roles.others.some((r) => r.id === choice);
+  const setChoice = (id: string) => { if (more) setMore(true); role.pick(id); };
   const may = ctx.session.can('invite_members') && mayGrantAt(ctx.org.state, ctx.session.actorId, scope);
   const roleId = roles.choices.find((c) => c.id === choice)?.roleId ?? roles.others.find((r) => r.id === choice)?.id ?? null;
   const invite = useGroupInvite(ctx.language.orgId, may ? roleId : null, may ? scope : null, t('admin.invite.teamLabel', { name: lang }), { pull: ctx.org.sync });
   const uri = invite && 'uri' in invite ? invite.uri : null;
-  // A role made from here ("Something else: make a new role") comes back chosen, its code shown, as on Invite someone.
-  const rolesBefore = useRef<Set<string> | null>(null);
-  const otherIds = roles.others.map((r) => r.id).join('|');
-  useEffect(() => {
-    const before = rolesBefore.current;
-    const made = before ? roles.others.find((r) => !before.has(r.id)) : undefined;
-    if (made) { rolesBefore.current = null; setMore(true); setChoice(made.id); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `otherIds` names what changes in `roles.others`
-  }, [otherIds]);
   function newRole() {
-    rolesBefore.current = new Set(roles.others.map((r) => r.id));
-    ctx.go('role_editor', { roleId: 'new' });
+    const makeId = newRoleId();
+    role.making(makeId);
+    ctx.go('role_editor', { roleId: 'new', makeId });
   }
   return (
     <Screen header={header} bodyStyle={PAD}

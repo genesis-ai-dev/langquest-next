@@ -36,12 +36,13 @@ import { DownloadSheet } from './DownloadSheet';
 import { useServerDownload } from './useBookDownload';
 import type { ServerDownloadView } from './useBookDownload.native';
 import type { WaitReason } from './bookDownloadModel';
-import { choiceOfUnit, NO_CHOICE, type ContentTypeId } from '@langquest-next/core';
+import { choiceOfUnit, NO_CHOICE, type ContentChoice, type ContentTypeId } from '@langquest-next/core';
 import { formatBytes, formatPercent } from '../i18n/format';
 import { shareOfRoom } from '../study/keptVideosModel';
 import { useRoom } from './useRoom';
 import { ContentRows } from '../study/ContentRows';
-import { listTotal, type ListRow } from '../study/contentListModel';
+import { listAdds, listBrings, listTotal, type ListRow } from '../study/contentListModel';
+import type { ListVia } from '../study/useContentList';
 import { askToFree, contentChoices, forgetChoiceFor, keepChoiceFor } from './contentChoice';
 import { useContentChoice } from './useContentChoice';
 import { useListChoice } from './useListChoice';
@@ -268,21 +269,26 @@ function KeepSheet(props: {
 /**
  * A kept book's list (docs/offline-content-plan.md section 2, "A kept book can change"): what its passages take
  * along, to add an item (a further download) or remove one (which frees its files). The same rows as the download's.
+ * Offline with a teammate in range (`from`), the rows say what that phone has, and where it has some of what is on, the
+ * button downloads it from there (Carl, 2026-12-22). `body`: when what is added comes.
  */
 function ChangeSheet(props: {
   name: string; rows: readonly ListRow[] | null; onToggle: (type: ContentTypeId, itemId: string | undefined, on: boolean) => void;
-  visible: boolean; onClose: () => void; onSave: () => void;
+  visible: boolean; onClose: () => void; onSave: () => void; body: string; from: TeammateChange | null;
 }) {
+  const { from } = props;
+  const download = from && props.rows && listBrings(props.rows) ? from : null;
   return (
     <Sheet visible={props.visible} title={t('contentList.change.title', { name: props.name })} onClose={props.onClose}
       footer={(
         <View style={{ gap: space.sm }}>
-          <PrimaryBtn label={t('common.save')} icon="check" onPress={() => { props.onClose(); props.onSave(); }} help={t('contentList.change.saveHelp')} />
+          <PrimaryBtn label={download ? download.label : t('common.save')} icon={download ? 'download' : 'check'}
+            onPress={() => { props.onClose(); props.onSave(); }} help={download ? download.help : t('contentList.change.saveHelp')} />
           <GhostBtn label={t('common.cancel')} onPress={props.onClose} full help={t('offline.group.keepCancelHelp')} />
         </View>
       )}>
-      <Text style={txt.body}>{t('contentList.change.body')}</Text>
-      <ContentRows testID="keep-change-list" rows={props.rows} onToggle={props.onToggle} />
+      <Text style={txt.body}>{props.body}</Text>
+      <ContentRows testID="keep-change-list" rows={props.rows} onToggle={props.onToggle} {...(from ? { teammate: from.name } : {})} />
     </Sheet>
   );
 }
@@ -394,6 +400,8 @@ export function GroupOfflineBar(props: {
   ctx: Ctx; group: GroupOffer; name: string; testID?: string;
   /** Offline, a teammate in range whose phone holds what this book lacks: the download comes from it (map/NearbySave.native.tsx). */
   teammate?: TeammateOffer | null;
+  /** Offline, the teammate in range this kept book's list is added to from. */
+  change?: TeammateChange | null;
   /** A save from a teammate's phone under way for this book: the progress bar opens its sheet again. */
   openDownload?: (() => void) | null;
 }) {
@@ -407,14 +415,26 @@ export function GroupOfflineBar(props: {
   const { orgId, languageId } = props.ctx.language;
   const chosen = props.group.chosen;
   const now = languageId ? contentChoices(orgId, languageId) : null;
-  const kept = useListChoice(props.ctx, chosen, changed, chosen[0] ? choiceOfUnit(now?.kept, now?.choice, chosen[0]) : NO_CHOICE);
-  const saveChange = () => {
+  const before = chosen[0] ? choiceOfUnit(now?.kept, now?.choice, chosen[0]) : NO_CHOICE;
+  // Offline, what is added comes from a teammate's phone: the one in range now, or, where Share nearby can run, one near later.
+  const from = props.change ?? null;
+  const kept = useListChoice(props.ctx, chosen, changed, before, from?.via, true);
+  const offline = isOffline(props.ctx.language.online);
+  const shares = useNearbyCanRun();
+  const saveChange = async () => {
     if (!languageId) return;
-    keepChoiceFor(orgId, languageId, chosen, kept.choice);
+    if (from && kept.rows && listBrings(kept.rows)) {
+      // Another download under way, or no room, is said, and the switches stay as they were set.
+      if (!await from.start(chosen, kept.choice)) return;
+    } else {
+      keepChoiceFor(orgId, languageId, chosen, kept.choice);
+      const adds = offline && kept.rows !== null && listAdds(kept.rows, before);
+      props.ctx.toast(!adds ? t('contentList.change.saved') : shares ? t('nearby.save.changeSaved') : t('contentList.change.savedOnline'));
+    }
     askToFree(orgId, languageId);
     kept.reset();
-    props.ctx.toast(t('contentList.change.saved'));
   };
+  const changeBody = !offline ? t('contentList.change.body') : from ? from.body : shares ? t('nearby.save.changeLater') : t('contentList.change.bodyOnline');
   const [tallest, setTallest] = useState(0);
   const [width, setWidth] = useState(0);
   if (props.group.count === 0) return null;
@@ -451,7 +471,8 @@ export function GroupOfflineBar(props: {
         </Card>
       ) : null}
       {remove ? <RemoveSheet name={props.name} stay={remove.stay} visible={removing} onClose={() => setRemoving(false)} onRemove={remove.run} /> : null}
-      {remove ? <ChangeSheet name={props.name} rows={kept.rows} onToggle={kept.toggle} visible={changing} onClose={() => setChanging(false)} onSave={saveChange} /> : null}
+      {remove ? <ChangeSheet name={props.name} rows={kept.rows} onToggle={kept.toggle} visible={changing} onClose={() => setChanging(false)} onSave={() => { void saveChange(); }}
+        body={changeBody} from={from} /> : null}
       {sheets}
     </>
   );
@@ -459,6 +480,13 @@ export function GroupOfflineBar(props: {
 
 /** Offline, a teammate in range whose phone holds what a book or section lacks: the download from it (map/useBookTeammate.native.ts). */
 type TeammateOffer = { label: string; help: string; onPress: () => void };
+
+/**
+ * Offline, the teammate in range a kept book's list is added to from (map/useBookTeammate.native.ts, Carl, 2026-12-22):
+ * their name, the words for the list and its button, the list as their phone can fill it, and the download of what is on
+ * for the passages kept, which answers whether it began.
+ */
+export interface TeammateChange { name: string; label: string; help: string; body: string; via: ListVia; start: (kept: readonly string[], choice: ContentChoice) => Promise<boolean> }
 
 /**
  * What a book's or an outline section's download does at a tap, and the sheets it opens: one flow for the book's card

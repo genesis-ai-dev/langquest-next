@@ -1,6 +1,6 @@
 ---
 name: tutorial-review
-description: The nightly look at what came in about LangQuest's tutorial videos (comments on the YouTube channels, changes merged into main, notes the team left on the ops dashboard, films that failed or were held) and what to suggest doing about each, written as one review.json for the ops dashboard, with the clear fixes Claude accepts itself; making a change to a video (a clear fix, one a person accepted, or an admin's instruction) as a pull request that merges itself; and reading such a change before it merges. Use in .github/workflows/tutorial-review.yml, or when changing what that look reads or writes (server/tutorialFeedback.ts, scripts/tutorial-review.mjs, the tutorial_feedback, tutorial_fixes and tutorial_clear_fixes migrations).
+description: The nightly look at what came in about LangQuest's tutorial videos (comments on the YouTube channels, changes merged into main, notes the team left on the ops dashboard, films that failed or were held) and what to suggest doing about each, written as one review.json for the ops dashboard, with the clear fixes Claude accepts itself and the faults of the app it hands to the agent team; making a change to a video (a clear fix, one a person accepted, or an admin's instruction) as a pull request that merges itself; and reading such a change before it merges. Use in .github/workflows/tutorial-review.yml, or when changing what that look reads or writes (server/tutorialFeedback.ts, scripts/tutorial-review.mjs, the tutorial_feedback, tutorial_fixes and tutorial_clear_fixes migrations).
 license: MIT
 ---
 
@@ -13,15 +13,17 @@ video wrong, look at the films that failed or were held, and suggest what to
 do. A change to a video that has one right answer, which you checked, you
 mark **clear**: you accept it yourself, and no person sees it before it
 merges (decisions.md 186, amended 2026-11-16). So do you with a wrong word
-of the app in one language other than English (amended 2026-12-22). And you
+of the app in one language other than English (amended 2026-12-22). A fault
+of the app itself that a film shows goes from you to the agent team, which
+fixes the app ("A fault of the app"). And you
 answer every problem that waits, each night ("Every waiting problem gets an
 answer"). Every other suggestion waits
 for a person on the team, who accepts, edits or rejects it on the ops
 dashboard. An accepted change to a video comes back to you to make, as a
 pull request that merges itself when its checks pass (the part "Making an
 accepted change"), after a second Claude reads it (the last part). Nothing
-else you write is posted, filmed or merged without a person: replies, other
-changes to the app and new videos always wait for one.
+else you write is posted, filmed or merged without a person: replies, a
+choice about how the app looks or works, and new videos always wait for one.
 
 ## Rules
 
@@ -97,6 +99,11 @@ night's run) and `videos`, each with `tutorial`, `tonight` (`filmed`,
 `why` and `slots` (the changes merged into main that touched its screens,
 with their pull requests). A film is not an input either.
 
+`.tutorial-review/to-answer.json`: the failed and held films this look must
+answer (step 4): `tutorial`, `language`, `tonight`, `at`, `held`, and
+`notOnYouTube: true` when YouTube has no film of that video in that language
+yet. Those come first, then the videos with the most such films.
+
 `.tutorial-review/films/<language>/<video>/`, the pictures of that film run
 in each of those languages (none for a language whose run kept none):
 
@@ -136,16 +143,29 @@ English line.
    comment that needs no answer gets an empty `reply` and `replyEnglish`.
 3. **Notes.** A note is the team asking for something about a video, or a
    video not made yet. Weigh it as you would a comment, more kindly.
-4. **Films that failed or were held.** For each video whose `tonight` is
-   `failed` or `held` in a status file, look in `suggestions` first: one
-   for that video made after the film first failed, or with a fix that is
-   `working` or `open`, already covers it, so add nothing. Otherwise find
-   the cause from `held`, `slots` (`git show` each) and the video's file,
-   and suggest the change to the video (`screen` or `script`) with the
-   film's `language` (leave it out for English) and no inputs. The fix run
-   gets the film's log, pictures and failure screens, so the detail says
-   what you found and which step, not a guess at the fix. When the cause is
-   the app itself (a screen that broke), suggest `code` instead.
+4. **Films that failed or were held.** `.tutorial-review/to-answer.json`
+   lists the films no suggestion answers yet, as many as an admin set on the
+   dashboard. **Every film in it gets an answer in this look**, and the
+   `check` step lists each one you left out: a suggestion about its
+   `tutorial`, with its `language` or with none (which covers every
+   language). **Start with the films with `notOnYouTube`**: nobody can watch
+   those videos at all, so their answer matters most. Find the cause from `held`, `slots` (`git show` each), the
+   film's pictures and the video's file. Suggest the change to the video
+   (`screen` or `script`), with no inputs; the fix run gets the film's log,
+   pictures and failure screens, so the detail says what you found and
+   which step, not a guess at the fix. When the cause is the app itself (a
+   screen that broke), suggest `code` with `"app": true` instead ("A fault
+   of the app").
+   - **The same fault in several languages is ONE suggestion with no
+     `language`**, and its detail names the languages. A fault in one
+     language's words is one with that `language`.
+   - **A problem that waits already** (an open suggestion with the same
+     cause) gets a suggestion with `same` set to that one's id.
+   - **A false alarm of the frame check** (you looked at the picture, and
+     the film is right) still gets a suggestion: say that the film is
+     right, and what must change so that the check passes it.
+   A film that failed or was held but is not in the file is answered
+   already, or waits for the next look: add nothing for it.
 5. **Every new input ends in one place:** among a new suggestion's
    `inputs`, in `attach` to a waiting suggestion that already covers it, or
    in `looked` with an `outcome` saying in a line why nothing is suggested
@@ -301,8 +321,9 @@ Two kinds are clear nearly every time:
 
 A held or failed film is clear far more often than a comment: when its
 cause is a word, a step or the shared film code, and you see the one fix,
-mark it clear. Leave it for a person only when it needs a choice, the app's
-layout, drawing or behaviour, English words, the voice, the tune, the filming itself
+mark it clear. A fault of the app's layout, drawing, behaviour or English
+words is never clear: it goes to the agent team (below). Leave a film for a
+person only when it needs a choice, the voice, the tune, the filming itself
 (the frame check, the upload) or new test data (decisions.md 186, amended
 2026-12-14).
 
@@ -311,6 +332,52 @@ pull request merges, but a test film of the fixed video must show first that
 the fault is gone and that the change made no new one. When in doubt, it is not clear: a person answers it on
 the dashboard, and then you make it the same way. A suggestion's detail is
 still written for a person, since the dashboard shows it after the fact.
+
+### A fault of the app
+
+A film shows the app as people use it, so a film often finds a fault of the
+app itself. You do not leave it for a person. You hand it to the agent team
+with `"app": true`: on a new `code` suggestion, or in `accept` for one that
+waits (of kind `script`, `screen`, `voice` or `code`). The team finds the
+cause in the app, changes the app and proves it. Its fix merges alone only
+when a test or the pictures before and after prove it, a second Claude
+agrees and all checks pass; else it waits for a developer with the change
+ready. Then the video is filmed again
+(docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md).
+
+Hand over what is plainly wrong on a screen of the app:
+
+- one part covers another (a round arrow on a button or a card), or a part
+  is cut off, half off the screen or drawn outside its box;
+- letters of another style than their neighbours, a wrong shape, or a part
+  that points the wrong way in a language read from right to left;
+- words that the app's code joins wrongly in any language, a wrong plural
+  form, a doubled word, or a spelling mistake in English;
+- a button that does nothing, a screen that stays empty or never ends.
+
+"A change to the app's code", "the app must change" and "the cause is not
+known" are no reasons to keep it from the team. Nor is a doubt whether the
+fix is a choice: the team reads the code, makes the change it recommends
+and lets a developer choose. These wait for a person (`waits`):
+
+- a wish: something new, another order, another way to work;
+- a choice of style between two good words;
+- the app is as it was designed, and the video or its picture is what looks
+  odd (then change the video, or say `gone` when nothing is wrong).
+
+Never hand over what a comment asked for or what an admin edited. Say it
+once: one suggestion with `"app": true` for a fault, with no `language`
+unless only one language shows it, and with the other languages in its
+`detail`. When a suggestion about it waits already, put that one, its
+problem's first, in `accept` with `"app": true`. New suggestions of the same
+fault then get `same` and no `app`. When a fix in the app is on its way (the
+suggestion or a repeat has `app` with no `refilmAt`), give the problem no
+answer. A change you accepted yourself whose fix `failed` because the cause
+is in the app may be handed over with `accept` too.
+
+In the `detail`, "For the fix:" names the screen, the step, the languages,
+and what you found in the app's code. Say what you saw and what you only
+think. The team treats your words as a claim to prove.
 
 ### Every waiting problem gets an answer
 
@@ -321,27 +388,40 @@ newest film's state and pictures, and at main, not only at the suggestion's
 own words. Put each in one of three lists
 (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md):
 
-- `gone`: the fault is no longer there. `{ "suggestion": "<id>", "why":
-  "..." }`, with `"sha"` when a change on main mended it and the video was
-  not filmed again since. `why` says in one or two plain sentences what you
-  saw ("The Spanish film of 22 December goes on past step 9."); it becomes
-  the comment that closes the issue. Look at the step's new picture, or read
-  the words on main, before you say so. A film held for another fault can
-  show that this one is gone. A `failed` suggestion whose fault is gone goes
-  here too.
+- `gone`: the fault is no longer there, and you can prove it.
+  `{ "suggestion": "<id>", "sha": "...", "why": "..." }`. `sha` is the
+  change on main, made after the suggestion, that mended this very fault:
+  find it with `git log` on the video's script, the app's part or the
+  words, and read its lines. The video must have a film newer than that
+  change (the app's words need none). Leave `sha` out for one kind of fault
+  only: the video stopped, and its newest film now gets to its end. That a
+  newer film was not held is NO proof: the frame check does not see the same
+  faults each time. On 22 December 2026, 8 of 22 issues closed for that
+  reason alone while the fault was still in the film. When the script's step
+  is as it was and nothing in the app changed there, the fault is still
+  there: accept it, or say what a person must choose. A second Claude reads
+  the fault beside the change and must agree. `why` says in one or two plain
+  sentences what mended it ("Since 11 December the French words are
+  "demandé à vous", with a small letter."); it becomes the comment that
+  closes the issue. A `failed` suggestion whose fault is gone goes here too.
 - `accept`: the fault is there and it is clear by the rule above.
   `{ "suggestion": "<id>" }`; for a `code` suggestion about one language's
   words that names no `language`, add `"language": "fr"`. You make the
-  change.
+  change. With `"app": true` it is a fault of the app ("A fault of the
+  app"): the agent team changes the app.
 - `waits`: the fault is there and only a person can choose. `{ "suggestion":
   "<id>", "why": "..." }`: in one plain sentence of 25 words or fewer, what
   the person must choose. The card shows it. "Not sure" is no reason: look
-  again.
+  again. To find out why a video's step does what it does is your work, never
+  the person's: read the script, the pictures and the app on main, then accept
+  it, or name the choice. "You must choose if the app changes" is no
+  choice either: when the app is wrong, hand it over with `"app": true`.
 
 A suggestion and its repeats (`problem` names the first one) are one
 problem. Accept one of them, the one whose fix mends them all, or give one
 `waits`: that answers for the others. The app's words are the exception: each
-language is its own fix, so accept one for each language. `gone` answers
+language is its own fix, so accept one for each language. An `accept` with
+`"app": true` answers for the problem in every language. `gone` answers
 only for the suggestion it names. When a change to the problem is already on
 its way (accepted, and its `fix` is null, `working` or `open`), give the
 repeats no answer unless they are gone. The `check` step lists each problem
@@ -410,7 +490,8 @@ never a commit, a pull request's number or a video's id.
     { "suggestion": "<waiting suggestion id>", "inputs": ["<input id>"] }
   ],
   "accept": [
-    { "suggestion": "<waiting suggestion id>" }
+    { "suggestion": "<waiting suggestion id>" },
+    { "suggestion": "<waiting suggestion id about a fault of the app>", "app": true }
   ],
   "gone": [
     { "suggestion": "<waiting suggestion id>", "why": "The Spanish film of 22 December goes on past step 9 to its end." }
@@ -433,9 +514,11 @@ refuses the whole look over the first thing wrong: a `key` is letters,
 digits, `-` and `_` (at most 40); a video is named by its id; `code.at` is a
 time; `english` is at most 5000 characters, a reply 2000, an outcome 500;
 `clear` is true only on a `script`, `screen` or `voice` suggestion for one
-video, or a `code` one with a `language` other than English; an `accept`
-entry names a waiting suggestion of one of those kinds that no admin edited
-and no comment asked for; a `gone` entry's `why` is at most 900 characters,
+video, or a `code` one with a `language` other than English; `app` is true
+only on a `code` suggestion for one video, with no `clear` and no `same`; an
+`accept` entry names a waiting suggestion of one of those kinds that no admin
+edited and no comment asked for (with `app`, a `code` one in any language, or
+none); a `gone` entry's `why` is at most 900 characters,
 a `waits` entry's 300, and `sha` is a whole commit; `language` is an app language's code (`fr`, `zh-Hans`), only with a
 video. A picture that is not in `.tutorial-review/films/`, has no caption,
 or has a ring outside the picture, is listed as a problem and left out;
@@ -589,10 +672,11 @@ failed, a safety check stopped the change, no access, the job broke).
 
 Add `"app": true` when you proved that the cause is in the app (its code,
 its words in `apps/mobile/src/i18n/`, or the library) and a change to the
-app fixes what was asked. A change a person accepted or wrote then goes to
-the agent team, which changes the app; once its pull request merged, the
-video is filmed again
-(docs/decisions/2026-11-21-fix-it-sends-a-video-suggestion-to-the-agent-team.md).
+app fixes what was asked. The change then goes to the agent team, whoever
+accepted it, a person or your look. The team changes the app; once its pull
+request merged, the video is filmed again
+(docs/decisions/2026-11-21-fix-it-sends-a-video-suggestion-to-the-agent-team.md,
+docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md).
 So `noFix` is what the agent team reads first: name the screen, the words
 or the file, and what must change. Leave `app` out when the change needs
 another video, new setup or a person's choice. Name a file by its path in

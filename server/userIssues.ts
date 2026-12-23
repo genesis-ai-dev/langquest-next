@@ -285,11 +285,12 @@ export function parseThreadNote(input: unknown): ThreadNote {
 export interface IssueNotes {
   /**
    * Not answered yet, the oldest first: an admin's words, or a developer's Claude thread's (`thread`: the GitHub
-   * login that dispatched it; migration 20261214223000_thread_notes.sql).
+   * login that dispatched it; migration 20261214223000_thread_notes.sql), or Claude's own hand-over of a fault that a
+   * tutorial film shows (`claude`; migration 20261223010000_film_faults_to_the_app_team.sql).
    */
-  waiting: { id: string; at: string; text: string; thread?: string | null }[];
+  waiting: { id: string; at: string; text: string; thread?: string | null; claude?: boolean }[];
   /** The last answered ones, the oldest first: what was said before. */
-  before: { at: string; text: string; result: NoteResult; answer: string | null; thread?: string | null }[];
+  before: { at: string; text: string; result: NoteResult; answer: string | null; thread?: string | null; claude?: boolean }[];
   /** The manager's last plan for the issue, with what its probe printed, or null. Absent before migration 20261121235200_user_issue_plans.sql. */
   plan?: { next: string; steps: string | null; nextAt: string; probe: string | null; tries: number; at: string; reads?: string[] | null } | null;
   /**

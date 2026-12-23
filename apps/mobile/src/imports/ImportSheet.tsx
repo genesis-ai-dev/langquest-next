@@ -2,7 +2,7 @@
 // Reference Material: an admin chooses what to bring in from where the
 // organization keeps it, LangQuest builds it on its server, and the admin
 // publishes what it made, shared for other organizations to follow.
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
@@ -10,9 +10,11 @@ import { Banner, Group, PrimaryBtn, SectionLabel, Sheet, CheckRow } from '../ui/
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
+import { useFreshStart } from '../ui/useFreshStart';
 import { RunBuilding, RunReady } from './RunParts';
 import { importedItemId, importerName, importerTexts, importLanguageName, isOpen, languageChoices, newsIn, newsTexts, sourceNews, type Importer, type ImportRun } from './model';
 import type { PublishAnswer, StartAnswer } from './useImports';
+import { useSheetWork } from './useSheetWork';
 
 interface ImportActions {
   start: (importer: string, languages: string[]) => Promise<StartAnswer>;
@@ -41,37 +43,27 @@ export function ImportSheet(props: { visible: boolean; onClose: () => void; orgN
   // What is new at the source comes ticked; else English.
   const [picked, setPicked] = useState<Set<string>>(() => new Set(news.languages.length ? news.languages : ['eng']));
   const [share, setShare] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { busy, problem, setProblem, work } = useSheetWork();
   const [published, setPublished] = useState<number | null>(null);
 
-  useEffect(() => { if (props.visible) { setProblem(null); setPublished(null); } }, [props.visible]);
+  useFreshStart(props.visible, () => { setProblem(null); setPublished(null); });
 
   const stage = run?.state === 'ready' ? 'ready' : isOpen(run) ? 'building' : 'choose';
 
-  async function start() {
-    setBusy(true); setProblem(null); setPublished(null);
-    try {
-      const answer = await actions.start(importer.importer, [...picked]);
-      if (answer !== 'started') setProblem(problemText(answer));
-    } finally { setBusy(false); }
-  }
+  const start = () => work(async () => {
+    setPublished(null);
+    const answer = await actions.start(importer.importer, [...picked]);
+    if (answer !== 'started') setProblem(problemText(answer));
+  });
 
-  async function stop() {
-    if (!run) return;
-    setBusy(true); setProblem(null);
-    try { if (!await actions.stop(run.id)) setProblem(problemText('stop')); } finally { setBusy(false); }
-  }
+  const stop = () => work(async () => { if (run && !await actions.stop(run.id)) setProblem(problemText('stop')); });
 
-  async function publish() {
+  const publish = () => work(async () => {
     if (!run) return;
-    setBusy(true); setProblem(null);
-    try {
-      const count = run.manifest.length;
-      const answer = await actions.publish(run, share);
-      if (answer === 'published') setPublished(count); else setProblem(problemText(answer));
-    } finally { setBusy(false); }
-  }
+    const count = run.manifest.length;
+    const answer = await actions.publish(run, share);
+    if (answer === 'published') setPublished(count); else setProblem(problemText(answer));
+  });
 
   const toggle = (code: string) => setPicked((p) => {
     const next = new Set(p);

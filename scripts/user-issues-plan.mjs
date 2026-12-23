@@ -181,7 +181,7 @@ export function readPlan(text, order) {
 }
 
 /** The Claude Code command line for one strategist call: no tools, no settings, no MCP servers; the prompt comes on stdin. */
-export const planArgs = (model = PLAN_MODEL) => ['-p', '--output-format', 'json', '--model', model, '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--permission-mode', 'dontAsk', '--no-session-persistence', '--append-system-prompt', PLAN_SYSTEM];
+export const planArgs = (model = PLAN_MODEL) => ['-p', '--output-format', 'json', '--model', model, '--effort', 'high', '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--permission-mode', 'dontAsk', '--no-session-persistence', '--append-system-prompt', PLAN_SYSTEM];
 
 /**
  * One strategist call: the order in, a checked plan out. It runs in a new empty folder that is also its home, with

@@ -78,10 +78,82 @@ begin
   assert (r->>'gone')::int = 1, format('only the failed one: %s', r);
 end $$;
 
+-- How much each stage does at a time (migration *_tutorial_stage_settings.sql): today's numbers until a person
+-- changes one, never outside its limits; the dashboard reads them, and the looks, and never who changed them.
+do $$
+declare v jsonb;
+begin
+  assert (public.ops_tutorial_settings() - 'setAt') = '{"lookFilms": 30, "filmLanguages": 5, "fixChanges": 3}'::jsonb, format('the defaults: %s', public.ops_tutorial_settings());
+  v := public.ops_tutorial_setting_set('lookFilms', 60, '0d000000-0000-0000-0000-0000000000aa');
+  assert (v->>'lookFilms')::int = 60 and (v->>'filmLanguages')::int = 5 and v->>'setAt' is not null, format('one number moved: %s', v);
+  begin perform public.ops_tutorial_setting_set('filmLanguages', 9, null); raise exception 'nine languages at once'; exception when check_violation then null; end;
+  begin perform public.ops_tutorial_setting_set('other', 5, null); raise exception 'no such setting'; exception when invalid_parameter_value then null; end;
+  v := diag.ops_tutorial_stages();
+  assert (v->'settings'->>'lookFilms')::int = 60 and jsonb_array_length(v->'looks') > 0 and v->'looks'->0 ? 'runUrl', format('the dashboard reads the numbers and the looks: %s', v);
+  assert not v->'settings' ? 'setBy', 'not who';
+end $$;
+
+do $$ begin
+  set local role authenticated;
+  perform public.ops_tutorial_settings();
+  raise exception 'a signed-in person read the settings';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+
 do $$ begin
   set local role authenticated;
   perform public.ops_problem_issues_gone();
   raise exception 'a signed-in person read the issues that are gone';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+
+-- Where each video was (migration *_tutorial_places.sql): only a video that moved is kept, the dashboard reads the last
+-- 72 hours with the place each video had before them, and an old row goes once a newer one says where the video was.
+do $$
+declare v jsonb; n int;
+begin
+  delete from ops.tutorial_places;
+  n := public.ops_tutorial_places_note('[["a-video","en","ly"], ["a-video","en","lyo"], ["a-video","es","n"]]'::jsonb - 0);
+  assert n = 2, format('two new videos: %s', n);
+  assert public.ops_tutorial_places_note('[["a-video","en","lyo"], ["a-video","es","n"]]') = 0, 'nothing moved';
+  update ops.tutorial_places set at = now() - interval '80 hours', seen = false;
+  assert public.ops_tutorial_places_note('[["a-video","en","cyo"], ["a-video","es","n"]]') = 1, 'one moved';
+  v := diag.ops_tutorial_places();
+  assert jsonb_array_length(v->'start') = 2 and jsonb_array_length(v->'moves') = 1 and v->'moves'->0->>3 = 'cyo' and (v->>'seen')::bigint > (v->>'from')::bigint, format('the start and one move: %s', v);
+  update ops.tutorial_places set at = at - interval '40 days';
+  perform public.ops_tutorial_places_note('[["a-video","en","n"]]');
+  assert (select string_agg(places, ' ' order by language, at) from ops.tutorial_places) = 'cyo n n', format('each video keeps its newest old place: %s', (select string_agg(places, ' ' order by language, at) from ops.tutorial_places));
+  begin perform public.ops_tutorial_places_note('[["a-video","en","zz"]]'); raise exception 'no such place'; exception when check_violation then null; end;
+  begin perform public.ops_tutorial_places_note('{}'); raise exception 'not a list'; exception when invalid_parameter_value then null; end;
+end $$;
+
+-- A video not on YouTube in its language goes first (migration *_tutorial_not_up_first.sql): its language's filming, its
+-- change, and the look's list.
+do $$
+declare v jsonb; old uuid; new uuid;
+begin
+  delete from ops.tutorial_places;
+  perform public.ops_tutorial_places_note('[["a-video","tl","lyx"], ["b-video","tl","x"], ["a-video","en","n"], ["b-video","sw","fx"]]');
+  assert public.ops_tutorials_not_up() = '[{"tutorial": "b-video", "language": "sw"}, {"tutorial": "a-video", "language": "tl"}, {"tutorial": "b-video", "language": "tl"}]'::jsonb, format('the videos not up: %s', public.ops_tutorials_not_up());
+  update ops.tutorial_filming set nightly = true;
+  v := public.ops_tutorial_filming_languages();
+  assert v->>0 = 'tl' and v->>1 = 'sw' and v->>2 = 'am' and jsonb_array_length(v) = 16, format('the languages with the most such videos first: %s', v);
+  delete from ops.tutorial_suggestions;
+  insert into ops.tutorial_suggestions (kind, tutorial, language, title, detail, clear, decision, decided_at) values ('script', 'c-video', null, 'Older', 'x', true, 'accepted', now() - interval '2 days') returning id into old;
+  insert into ops.tutorial_suggestions (kind, tutorial, language, title, detail, clear, decision, decided_at) values ('script', 'a-video', 'tl', 'Not up', 'x', true, 'accepted', now()) returning id into new;
+  assert (public.ops_tutorial_fixes(1)->'toFix'->0->>'id')::uuid = new, 'its change comes first';
+  -- Up since the last tick: no longer first.
+  update ops.tutorial_places set at = at - interval '10 minutes';
+  perform public.ops_tutorial_places_note('[["a-video","tl","n"]]');
+  assert (public.ops_tutorial_fixes(1)->'toFix'->0->>'id')::uuid = old, 'then the one that waits longest';
+end $$;
+
+do $$ begin
+  set local role authenticated;
+  perform public.ops_tutorial_places_note('[]');
+  raise exception 'a signed-in person wrote where the videos are';
 exception when insufficient_privilege then null;
 end $$;
 reset role;

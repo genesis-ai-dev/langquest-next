@@ -7,7 +7,7 @@
 // later, from the map; decision 93); for something else, the organization's
 // own outlines or a new one. The walk-through is one tap away.
 import type { VersificationDoc } from '@langquest-next/core';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
@@ -27,17 +27,9 @@ import type { useTranslate } from './useTranslate';
 type Translate = ReturnType<typeof useTranslate>;
 
 /** The question on screen, one page at a time. `lang` names the language ("Hadiyya"). */
-export function TranslateQuestion(props: { ctx: Ctx; t: Translate; lang: string; canMake: boolean; onMake: () => void }) {
+export function TranslateQuestion(props: { ctx: Ctx; t: Translate; lang: string; canMake: boolean; onMake: (makeId: string) => void }) {
   // An outline made from here comes back picked (design principle 12).
-  const outlinesBefore = useRef<Set<string> | null>(null);
-  const outlineKeys = props.t.outlines.map((c) => c.key).join('|');
-  useEffect(() => {
-    const before = outlinesBefore.current;
-    const made = before ? props.t.outlines.find((c) => !before.has(c.key)) : undefined;
-    if (made) { outlinesBefore.current = null; props.t.setOutlineKey(made.key); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `outlineKeys` names what changes in `outlines`
-  }, [outlineKeys]);
-  const makeOwn = () => { outlinesBefore.current = new Set(props.t.outlines.map((c) => c.key)); props.onMake(); };
+  const makeOwn = () => props.onMake(props.t.makingOutline());
   const q = props.t;
   const [lesson, setLesson] = useState(false);
   const [peek, setPeek] = useState<WayRow | null>(null);

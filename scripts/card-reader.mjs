@@ -12,6 +12,7 @@
 // reader knows nothing of the issue, the code or the logs. It lists each group of words that a person could read in
 // two ways, or that leaves the person asking where, which, who or what. A short writer session then writes those
 // sentences again from the whole card (the facts the manager wrote under Details), and the reader reads the new face.
+// The same two sessions read Claude's reply in Talk with Claude and the words beside its button (chatOf, below).
 // scripts/agent-sandbox.mjs `card-reader` runs the sessions; this file holds the words and the pure parts, which
 // scripts/cardReader.test.ts tests.
 //
@@ -237,11 +238,136 @@ export function mendedFix(fix, written) {
   return { ...fix, card: next };
 }
 
+// ---- a reply in Talk with Claude ----------------------------------------------------------------
+//
+// Caleb Koster, 2026-12-22, on LAN-539: "To be honest, I have no idea what it's talking about. Is it just saying that it
+// could not reproduce the issue? The recommended action at the bottom is indecipherable to me." The reply and the words
+// beside its button had only the checks of form, and no reader. So the same two sessions read them: a reader who knows
+// only what the chat shows, and a writer who has the run's facts (docs/card-words.md "A reply in Talk with Claude").
+
+/** The most characters of a written reply and of an offer: FIX_LIMITS.offer, and under its 1000 for a reply, as the script adds a line of its own. */
+export const CHAT_CHARS = { answer: 800, offer: 300 };
+/** The fields of fix.json the writer of a reply reads as facts, beside the card's (FACT_FIELDS). */
+export const CHAT_FACTS = ['summary', 'cause', 'proof', 'tests', 'noFix', 'why', 'twins'];
+
+const one = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
+
+/**
+ * The chat a person sees: the issue's title, the admin's newest words, Claude's reply and the change its button
+ * makes. Null with no instruction or no reply. `issue`: the run's issue.json.
+ */
+export function chatOf(fix, issue) {
+  if (!isObj(fix) || !isObj(issue)) return null;
+  const answer = String(fix.answer ?? '').trim();
+  const told = (Array.isArray(issue.instructions) ? issue.instructions : []).map((n) => one(n?.text)).filter(Boolean);
+  if (!answer || !told.length) return null;
+  return { title: one(issue.title), admin: told.join(' / '), answer, offer: one(fix.offer) };
+}
+/** The chat's lines a reader may ask about, as askedOf takes them. */
+export const chatLines = (chat) => [{ key: 'answer', label: 'Reply', field: 'answer', text: one(chat.answer) },
+  ...(chat.offer ? [{ key: 'offer', label: 'Button', field: 'offer', text: chat.offer }] : [])];
+
+export const CHAT_READER_SYSTEM = [
+  'You read one short chat on the ops dashboard of LangQuest, as an admin of LangQuest who opens it fresh.',
+  'LangQuest is an app for Bible translation teams, on phones and on the web. The ops dashboard lists its problems. On each problem an admin can write to Claude, which reads the code, runs tests and writes fixes. A draft fix is a change that Claude wrote and that is not in the app yet.',
+  'The admin does not write code, sends many such messages, and does not remember this problem. You see only the title of the problem, the admin\'s words, Claude\'s reply, and the words beside a button "Make this change", when there is one.',
+  '',
+  'First, say in your own words, in at most 3 sentences: what Claude found, what is still not known, what the admin must do now, and what happens when the admin taps the button. A part that you cannot say from the words is a question.',
+  '',
+  'Then ask about each group of words that you cannot follow, or that can mean two things. For example:',
+  '- A part of the problem that the reply takes as known: "the wait", "the question", "the close", "the old rows". Ask: what is it, and where?',
+  '- A result with no meaning: tests ran, a thing "went back". Ask: does that mean that the problem is there, or not?',
+  '- A cause that is ruled out, when the reply never said what the cause was thought to be.',
+  '- A button that says what changes in the code, but not what is different after the tap, or whether the problem is then solved.',
+  '- A reply that does not say whether the admin must do something.',
+  '',
+  'Do not ask for file names, code or more proof. Do not ask about style or length. A command or a step that the admin must run is fine as it is.',
+  `Ask at most ${READER_LIMITS.asked} questions, the most important first.`,
+  '',
+  'Answer with JSON only, with no other words: {"said":"your own words, at most 3 sentences","asked":[{"line":"answer|offer","words":"the exact words","question":"the question, at most 30 words"}]}',
+  'When all is clear, answer with your words in "said" and "asked":[].'
+].join('\n');
+
+/** The prompt of one read of the chat: only what the dashboard shows. */
+export function chatReaderPrompt(chat) {
+  return [`The problem: ${chat.title}`, '', `The admin wrote: ${chat.admin}`, '', 'answer (Claude\'s reply):', chat.answer,
+    ...(chat.offer ? ['', `offer (the words beside the button "Make this change"): ${chat.offer}`] : ['', 'There is no button.'])].join('\n');
+}
+
+export const CHAT_WRITER_SYSTEM = [
+  'You write again one reply of Claude in a chat on the ops dashboard of LangQuest, an app for Bible translation teams, on phones and on the web. When the reply has a button "Make this change", you also write the words beside it.',
+  'The admin who reads it does not write code and does not remember the problem. A second reader read the chat fresh, said it back and asked questions.',
+  'You get the chat and the facts of Claude\'s work. Use only those. Never guess, never add a fact, and never change a result, a number or a yes or no.',
+  '',
+  'The reply has this shape:',
+  '1. The first line answers the admin\'s words in one sentence and names the thing it is about: "No. I could not make the test fail again, so the cause is still unknown."',
+  '2. An empty line. Then what a reader must know to follow it, in at most 4 short sentences: what went wrong, for whom and when; what Claude did now; and what that shows. Say what an earlier guess was before you say that it is wrong.',
+  '3. An empty line. Then one sentence on what the admin must do, or "You do not need to do anything." Leave it out when the facts do not say it.',
+  'Keep each command between three backticks, each numbered step and each pull request number exactly as it is.',
+  '',
+  'The words beside the button have 2 or 3 sentences: what Claude does when the admin taps it, starting with a verb; then what is different after it and for whom (a translator, a reviewer, an admin, a developer). When the change does not solve the problem, say so.',
+  '',
+  'Write ASD-STE100 Simplified Technical English: at most 20 words in a sentence, active voice, one name for each thing, literal words. Never say "it" or "they" for the thing that acts: say its name. Say a control as the app shows it. No code and no file names. Never "main": say "the newest code" or "the app now".',
+  `The reply has at most 90 words and ${CHAT_CHARS.answer} characters, the words beside the button at most 40 words.`,
+  '',
+  'Answer with JSON only, with no other words: {"answer":"the new reply","offer":"the new words beside the button"}. Leave out the one that is clear as it is. When nothing needs a change, answer {}.'
+].join('\n');
+
+/** The facts of the run that a writer of a reply may use: fix.json's own lines and its card's. */
+function chatFacts(fix) {
+  const card = cardOf(fix) ?? {};
+  return [...CHAT_FACTS.map((f) => [f, one(fix?.[f])]), ...FACT_FIELDS.map((f) => [`card ${f}`, one(card[f])])].filter(([, t]) => t);
+}
+
+/** The prompt of one try on a reply: the chat, the facts, the reader's own words and the questions. */
+export function chatWriterPrompt(fix, chat, asked, said = '') {
+  const facts = chatFacts(fix);
+  return ['The chat:', '', chatReaderPrompt(chat), '',
+    'The facts of Claude\'s work:', '', ...(facts.length ? facts.map(([f, t]) => `${f}: ${t}`) : ['None but the chat.']), '',
+    ...(said ? ['The reader said the chat back as:', '', said, ''] : []),
+    'The reader asked:', '', ...(asked.length ? asked.map((a, i) => `${i + 1}. ${a.line}${a.words ? `, the words "${a.words}"` : ''}: ${a.question}`) : ['Nothing.'])
+  ].join('\n');
+}
+
+/** The arguments of a session with no tool and no file: `system` its instructions, `prompt` its one message. */
+const plainArgs = (system, prompt) => ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--model', 'opus', '--fallback-model', 'sonnet',
+  '--effort', 'medium', '--tools', '', '--permission-mode', 'dontAsk', '--setting-sources', '', '--strict-mcp-config',
+  '--no-session-persistence', '--append-system-prompt', system];
+export const chatReaderArgs = (chat) => plainArgs(CHAT_READER_SYSTEM, chatReaderPrompt(chat));
+export const chatWriterArgs = (fix, chat, asked, said = '') => plainArgs(CHAT_WRITER_SYSTEM, chatWriterPrompt(fix, chat, asked, said));
+
+const yesNo = (t) => /^(yes|no)\b/i.exec(String(t).trim())?.[1]?.toLowerCase() ?? '';
+const numbersIn = (t) => String(t).match(/\d+(?:[.,:]\d+)*/g) ?? [];
+const blocksIn = (t) => String(t).match(/```[\s\S]*?```/g) ?? [];
+
+/**
+ * The reply and the offer a writer wrote, each kept only when it says the same as the facts as far as a program can
+ * tell: the same yes or no first, no number that the chat and the facts do not hold, each command as it was, and not too
+ * long. An offer is only written again, never added. {} when none is kept; null when the answer is not the JSON asked for.
+ */
+export function writtenChatOf(result, fix, chat) {
+  const t = String(result ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const start = t.indexOf('{'), end = t.lastIndexOf('}');
+  if (start < 0 || end < start) return null;
+  let j;
+  try { j = JSON.parse(t.slice(start, end + 1)); } catch { return null; }
+  if (!isObj(j)) return null;
+  const known = new Set(numbersIn([chatReaderPrompt(chat), ...chatFacts(fix).map(([, f]) => f)].join('\n')));
+  const holds = (s) => numbersIn(s).every((n) => known.has(n));
+  const out = {};
+  const answer = typeof j.answer === 'string' ? j.answer.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim() : '';
+  if (answer && answer !== chat.answer && answer.length <= CHAT_CHARS.answer && words(answer) >= 4 && yesNo(answer) === yesNo(chat.answer) && holds(answer) &&
+    blocksIn(chat.answer).every((b) => answer.includes(b))) out.answer = answer;
+  const offer = typeof j.offer === 'string' ? one(j.offer) : '';
+  if (chat.offer && offer && offer !== chat.offer && offer.length <= CHAT_CHARS.offer && words(offer) >= 4 && holds(offer)) out.offer = offer;
+  return out;
+}
+
 /** One line for the public log: counts only, never the words of the card or of the questions. */
-export function readSaid(round, asked) {
-  if (asked == null) return `the card reader, read ${round}: no answer it could read`;
+export function readSaid(round, asked, who = 'the card reader') {
+  if (asked == null) return `${who}, read ${round}: no answer it could read`;
   const by = {};
   for (const a of asked) by[a.line] = (by[a.line] ?? 0) + 1;
   const parts = Object.entries(by).map(([k, n]) => `${k} ${n}`).join(', ');
-  return `the card reader, read ${round}: ${asked.length} question${asked.length === 1 ? '' : 's'}${parts ? ` (${parts})` : ''}`;
+  return `${who}, read ${round}: ${asked.length} question${asked.length === 1 ? '' : 's'}${parts ? ` (${parts})` : ''}`;
 }

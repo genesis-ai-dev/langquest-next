@@ -5,7 +5,7 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { formatAgo } from '../i18n/format';
 import {
-  bibleAudioLater, partsFromTeammate, saveDownloadWords, stillComing, transferShown, transferWords, type NearbyHolder, type NearbySave, type TeammateTransfer
+  bibleAudioLater, partsFromTeammate, saveDownloadWords, saveRest, saveTextWaits, stillComing, transferShown, transferWords, type NearbyHolder, type NearbySave, type TeammateTransfer
 } from '../nearby/nearbySaveModel';
 import { useNearbyHolders, useNearbySaveStart, useNearbySaveView, useNearbyTransfer, useTeammateHolds } from '../nearby/useNearbySave.native';
 import type { Ctx } from '../shell/ctx';
@@ -73,10 +73,12 @@ function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop:
   const { ctx, save } = props;
   const counted = useKeptOffline(ctx);
   const holds = useTeammateHolds(save.key);
+  // Until the text it needs was asked for, the files its passages are known to need are not all of them: it is counting.
+  const textWaits = saveTextWaits(save);
   const parts = useMemo(() => {
-    const all = downloadPartsOf(save.unitIds, counted);
+    const all = textWaits ? 'checking' : downloadPartsOf(save.unitIds, counted);
     return all === 'checking' ? all : partsFromTeammate(all, save.unitIds, counted, holds);
-  }, [save.unitIds, counted, holds]);
+  }, [textWaits, save.unitIds, counted, holds]);
   // The sheet of this book's save, a chapter's too: opened at the start of a book's, and again from the book's progress bar.
   const sheet = useBookDownloadState().sheet;
   const start = useNearbySaveStart(ctx);
@@ -90,9 +92,10 @@ function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop:
   const words: DownloadWords = { title: t(w.title, { name, what: save.what }), sub: t(w.sub, { name, what: save.what, here: counts.here, total: counts.total }) };
   const done = () => { downloadSheetOpen(false); props.onDismiss(); };
   const again = () => {
-    const rest = stillComing(save.unitIds, counted);
+    const rest = saveRest(save, counted);
+    const text = save.text && save.text !== 'working' ? save.text.left : [];
     props.onDismiss();
-    if (rest.length > 0) void start({ key: save.key, tag: save.tag, profileId: save.profileId }, save.what, rest, true);
+    if (rest.length > 0) void start({ key: save.key, tag: save.tag, profileId: save.profileId }, save.what, rest, true, undefined, text);
   };
   return (
     <DownloadSheet visible={sheet} what={save.what} words={words} state={state} parts={parts} testID={`nearby-save-sheet-${save.phase}`}

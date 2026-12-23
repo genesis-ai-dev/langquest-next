@@ -61,7 +61,7 @@ export function ContentRows(props: {
               {sub ? <Text style={txt.smMuted}>{sub}</Text> : null}
               {fold ? <View testID={`${id}-${row.key}-each`}>{fold}</View> : null}
             </View>
-            {size ? <Text style={[txt.sm, { fontWeight: '700', color: row.on && !row.fixed ? C.dark : C.muted }]}>{size}</Text> : null}
+            {size ? <Text style={[txt.sm, styles.size, { color: row.on && !row.fixed ? C.dark : C.muted }]}>{size}</Text> : null}
             {row.fixed ? null : (
               <Toggle testID={`${id}-${row.key}-switch`} on={row.on} onToggle={() => props.onToggle(row.type, row.itemId, !row.on)}
                 label={size ? t('shell.a11y.labelDetail', { label: name, detail: size }) : name} help={t('contentList.switchHelp', { name })} />
@@ -78,6 +78,8 @@ export function ContentRows(props: {
 const styles = StyleSheet.create({
   list: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  // Never more than half the row: "Sam's phone has 60 MB of 85 MB" left the name one letter wide (2026-12-22).
+  size: { fontWeight: '700', maxWidth: '50%', textAlign: 'right' },
   item: { paddingStart: space.lg },
   fold: { alignSelf: 'flex-start' },
   allOff: { paddingTop: space.sm }

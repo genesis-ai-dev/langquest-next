@@ -6,13 +6,13 @@ import ts from 'typescript';
 import {
   API, AUDIENCE, branchComment, checkDecisions, checkFix, checkResults, EVIDENCE_PHONES, evidencePlan, factsOf, fetchEvidence, FIX_LIMITS, FIX_MAX,
   fixBody, fixBranch, fixComment, fixRefusal, grewComment, issueDescription, keysIn, leaks, linearKept, LIMITS, lookedOf, mergesOf,
-  linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, notesToTake, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, statesToSend, updateComment, when, withEvidence,
+  linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, notesToTake, notesWhilePullsWait, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, statesToSend, updateComment, when, withEvidence,
   repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
   backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs,
   buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
   lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims, groupFor, watchIssues
 } from './user-issues.mjs';
-import { againComment, leftOutSaid, linkedPulls, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
+import { againComment, closedSaid, leftOutSaid, linkedPulls, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
 import { fixTryOf } from './agent-team.mjs';
 import { agentFamily, agentIssueLooked, agentIssuesToAdd, AGENT_ISSUES_MAX, failedTwice, nightlyNoResult } from './user-issues-text.mjs';
 import { cardWordProblems } from './card-words.mjs';
@@ -737,7 +737,7 @@ describe('a draft fix for each new issue', () => {
   });
 
   it('takes Claude\'s summary or its reason for none, cut and without addresses, and only fixed words from the checks', () => {
-    expect(checkFix({ summary: 'Saves the part before closing. Ask a@b.org', tests: 'recorder.test.ts' })).toEqual({ summary: 'Saves the part before closing. Ask [address]', tests: 'recorder.test.ts', noFix: '', answer: '', linear: [], verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false, askFirst: false, next: null, card: null, lesson: null, offer: null, ended: false });
+    expect(checkFix({ summary: 'Saves the part before closing. Ask a@b.org', tests: 'recorder.test.ts' })).toEqual({ summary: 'Saves the part before closing. Ask [address]', tests: 'recorder.test.ts', noFix: '', answer: '', linear: [], verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false, askFirst: false, next: null, card: null, lesson: null, offer: null, closeDraft: false, ended: false });
     expect(checkFix({ summary: 'S', askFirst: true }).askFirst).toBe(true);
     // The manager's card (2026-12-04, LAN-381): a title and the four lines, addresses out; none without what is wrong and the fix.
     const card = { title: 'Swahili Bibles missing from More Bibles', context: 'The Kabwa team opens More Bibles. Ask a@b.org', problem: 'The list shows only English Bibles.', known: 'The list reads only the main reference language.', solution: 'Show the Bibles of each team language.' };
@@ -843,9 +843,30 @@ describe("an admin's instructions from the ops dashboard", () => {
     expect(notesToTake([{ issue: 'LAN-284', ids: [A] }, { issue: 'LAN-292', ids: [B] }], ['LAN-300', 'LAN-301'])).toEqual({ fixes: ['LAN-300', 'LAN-301', 'LAN-284'], taken: [A] });
     // Before the Worker sends any, and for what is not an issue or an id.
     expect(notesToTake(undefined, ['LAN-300'])).toEqual({ fixes: ['LAN-300'], taken: [] });
+    // A fault that a film check found comes after what people wrote, one in a run.
+    const film = (issue: string, id: string) => ({ issue, ids: [id], claude: true });
+    expect(notesToTake([film('LAN-1', A), film('LAN-2', B), { issue: 'LAN-3', ids: [C] }], [])).toEqual({ fixes: ['LAN-3', 'LAN-1'], taken: [C, A] });
+    // While more than 10 fixes wait, it starts only when its fix may merge alone; a person's instruction always does.
+    const both = [film('LAN-1', A), { issue: 'LAN-3', ids: [C], claude: false }];
+    expect(notesWhilePullsWait(both, 11, 'ask')).toEqual([both[1]]);
+    expect(notesWhilePullsWait(both, 11, 'on')).toEqual(both);
+    expect(notesWhilePullsWait(both, 10, 'ask')).toEqual(both);
     expect(notesToTake([{ issue: 'x; rm', ids: [A] }, { issue: 'LAN-284', ids: ['x'] }, null, { issue: 'LAN-292' }], [])).toEqual({ fixes: [], taken: [] });
     expect(noteIdsOf({ ids: [A, A, 'LAN-9', 7, B] })).toEqual([A, B]);
     expect(noteIdsOf(null)).toEqual([]);
+  });
+
+  it('closes the draft fix only when an admin asked to take it back (LAN-539, 2026-12-22)', () => {
+    expect(checkFix({ noFix: 'x', closeDraft: true }).closeDraft).toBe(true);
+    expect(checkFix({ noFix: 'x', closeDraft: 'yes' }).closeDraft).toBe(false);
+    expect(closedSaid(1342, true)).toBe('I closed the draft fix, pull request 1342. Nothing in the app changed.');
+    expect(closedSaid(1342, false)).toContain('still open');
+    expect(closedSaid(null, false)).toBe('There is no open draft fix to close.');
+    for (const t of [closedSaid(1342, true), closedSaid(1342, false)]) expect(cardWordProblems(t)).toEqual([]);
+    const src = readFileSync(new URL('./user-issues.mjs', import.meta.url), 'utf8');
+    const part = src.slice(src.indexOf('if (person && fix.closeDraft)'), src.indexOf('if (person && fix.closeDraft)') + 700);
+    // Only a draft: a pull request that a person marked ready stays open.
+    expect(part).toContain('pull?.draft === true');
   });
 
   it('says in a person\'s words that a fix Claude wrote was not kept, why, and what to do', () => {

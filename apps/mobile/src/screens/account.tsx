@@ -495,7 +495,11 @@ function AccountCard(props: { ctx: Ctx; name: string }) {
   const { roleName, orgName } = useAccountLine(ctx);
   const inviter = useInviterName(ctx);
   const [help, setHelp] = useState<SignInHelp | null>(null);
-  useEffect(() => { void readHelp(s.actorId).then(setHelp); }, [s.actorId]);
+  useEffect(() => {
+    let live = true;
+    void readHelp(s.actorId).then((h) => { if (live) setHelp(h); });
+    return () => { live = false; };
+  }, [s.actorId]);
   const noEmail = s.isManaged || !s.email;
   const email = noEmail ? t('account.more.noEmail') : s.email!;
   const where = `${roleName} · ${orgName}`;

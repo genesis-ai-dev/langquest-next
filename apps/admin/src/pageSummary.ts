@@ -409,7 +409,12 @@ let sumQueued = false;
 function drawSummary() {
   if (sumQueued) return;
   sumQueued = true;
-  requestAnimationFrame(() => { sumQueued = false; drawSummaryNow(); });
+  requestAnimationFrame(() => {
+    sumQueued = false;
+    // While a person drags or plays the videos' last 72 hours, the refresh waits (pageVideoReplay.ts).
+    if (vrBusy()) { setTimeout(drawSummary, 1000); return; }
+    drawSummaryNow();
+  });
 }
 function drawSummaryNow() {
   const v = view();

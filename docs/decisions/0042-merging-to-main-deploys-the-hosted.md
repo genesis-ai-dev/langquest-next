@@ -60,3 +60,20 @@ or snapshots, and we want no extra command to bring a local environment up.
 It is not in `seed.sql`: preview branches run that too, where local values
 would be wrong; and `npm run db:test` resets with plain `supabase db reset`,
 since its smokes count snapshots and Inbox rows.
+
+Amended (2026-12-22, an admin's choice on the ops dashboard, LAN-578): a
+migration that deletes or cuts data waits for a developer's signed line.
+`scripts/migrations.test.ts`, in the `unit` job of every pull request and of
+the merge queue, refuses a new migration that, when it is applied, deletes
+rows, empties a table, drops a table, schema or column, changes a column's
+type or drops with cascade (`scripts/migration-risk.ts`), until a developer
+who makes decisions here writes `-- Signed for data loss by Full Name on
+YYYY-MM-DD: why` in it; an agent never writes the line (`CONTRIBUTING.md`,
+Database changes). Every merge applies its migrations to live data at once,
+and `npm run db:test` starts from an empty database, so such a migration
+passed every check and needed each reader to catch it by eye. The other
+choices were to try each migration on a copy of live data first, which
+costs money, and to keep the review by eye. Migrations up to
+`20261222020000` were applied before the rule and are not read. Reverse
+if: merges deploy to a staging project first, or a copy of live data tries
+each migration before it reaches production.

@@ -85,6 +85,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       list: ${{ steps.list.outputs.list }}
+      at_once: ${{ steps.list.outputs.at_once }}
     env:
       GH_TOKEN: ${{ github.token }}
       ASKED: ${{ inputs.languages }}
@@ -92,12 +93,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ github.ref == 'refs/heads/main' }}
         with: { sparse-checkout: e2e/tutorials }
-      # The languages asked for by hand, else the dashboard's switches, else NIGHTLY_LANGUAGES.
+      # The languages asked for by hand, else the dashboard's switches, else NIGHTLY_LANGUAGES; and how many film at
+      # the same time, as the dashboard set it (films-in.mjs writes `at_once`; 5 when it gets no answer).
       - id: list
         run: |
           chosen="$ASKED"
-          if [ -z "$chosen" ] && [ -f e2e/tutorials/films-in.mjs ]; then
-            chosen="$(node e2e/tutorials/films-in.mjs --languages || true)"
+          if [ -f e2e/tutorials/films-in.mjs ]; then
+            switched="$(node e2e/tutorials/films-in.mjs --languages || true)"
+            [ -n "$chosen" ] || chosen="$switched"
             [ -n "$chosen" ] || echo "::warning title=Filming languages not read::The dashboard's switches did not answer; filming NIGHTLY_LANGUAGES ($NIGHTLY_LANGUAGES)."
           fi
           [ -n "$chosen" ] || chosen="$NIGHTLY_LANGUAGES"
@@ -164,7 +167,8 @@ jobs:
     timeout-minutes: 300
     strategy:
       fail-fast: false
-      max-parallel: 5
+      # How many languages film at the same time: a setting on the ops dashboard (ops.tutorial_settings).
+      max-parallel: ${{ fromJSON(needs.languages.outputs.at_once || '5') }}
       matrix:
         language: ${{ fromJSON(needs.languages.outputs.list) }}
     env:
@@ -254,7 +258,7 @@ jobs:
           if-no-files-found: ignore
       # The frame check is Claude Code, as Sonnet, signed in with the Claude plan's token (frame-check.ts).
       - name: Claude Code, for the frame check
-        run: npm install -g @anthropic-ai/claude-code@2.1.326
+        run: npm install -g @anthropic-ai/claude-code@2.1.354
       - name: Try every video, and film the ones that changed
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

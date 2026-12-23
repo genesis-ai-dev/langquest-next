@@ -158,6 +158,22 @@ if (platform === 'ios') for (const dev of devices) {
   });
 }
 
+// AutoFill Passwords off in the simulator while the run lasts, and put back as
+// it was (Settings → General → AutoFill & Passwords). iOS offers to save each
+// password typed on Sign In, and its "Save Password?" box covers the app, which
+// Maestro then cannot read past. sign-in.yaml waits 30 s for the box, but once
+// it came minutes later, over the Map's keyboard, and the next tap found
+// nothing (P0-coordinator-ask-override, iOS nightly 2026-12-19, LAN-553).
+if (platform === 'ios') for (const dev of devices) {
+  const defaults = (...a) => spawnSync('xcrun', ['simctl', 'spawn', dev, 'defaults', a[0], 'com.apple.WebUI', 'AutoFillPasswords', ...a.slice(1)], { encoding: 'utf8' });
+  const was = defaults('read');
+  defaults('write', '-bool', 'false');
+  process.on('exit', () => {
+    if (was.status === 0) defaults('write', '-bool', was.stdout.trim() === '1' ? 'true' : 'false');
+    else defaults('delete');
+  });
+}
+
 // Airplane mode does not cut adb reverse ports, and a connection already open
 // through one stays open, so a flow that "goes offline" with setAirplaneMode
 // would still reach the local server. While the run lasts, a watcher rejects

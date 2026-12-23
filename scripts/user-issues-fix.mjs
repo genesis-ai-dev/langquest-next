@@ -226,7 +226,7 @@ export function checkFix(raw) {
   // `ended`: the manager wrote no fix.json, or one that does not read (fixPatch), so it gave no verdict (ENDED).
   // `linear`: the changes to the issue in Linear that Claude chose from an admin's instruction (linearChanges).
   const linear = linearChanges(o.linear);
-  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), offer: offerOf(o.offer), ended: o.ended === true };
+  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), offer: offerOf(o.offer), closeDraft: o.closeDraft === true, ended: o.ended === true };
 }
 
 /**
@@ -237,6 +237,16 @@ export function checkFix(raw) {
 export function offerOf(raw) {
   const one = redact(text(raw)).replace(/\s+/g, ' ').trim();
   return one ? cut(one, FIX_LIMITS.offer).replace(/@/g, ' at ') : null;
+}
+
+/**
+ * What the workflow adds to Claude's answer when an admin's message asks to take the draft fix back (`closeDraft` in
+ * fix.json; 2026-12-22, LAN-539: the offer was to undo the draft's change, and an empty change leaves the draft as it
+ * is). `pr`: the open draft fix; `closed`: whether GitHub closed it.
+ */
+export function closedSaid(pr, closed) {
+  if (!pr) return 'There is no open draft fix to close.';
+  return closed ? `I closed the draft fix, pull request ${pr}. Nothing in the app changed.` : `GitHub did not close the draft fix, pull request ${pr}. The draft fix is still open.`;
 }
 
 /**
@@ -507,16 +517,26 @@ export function dueToTake(due, fixes) {
 export const noteIdsOf = (raw) => (Array.isArray(raw?.ids) ? [...new Set(raw.ids.filter((i) => typeof i === 'string' && NOTE_ID.test(i)))].slice(0, 20) : []);
 
 /**
+ * At most this many faults that Claude's look at the tutorial films handed over get a run at a time, so a night that
+ * finds many never takes the places of what people sent (docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md).
+ */
+export const FILM_FAULTS_MAX = 1;
+
+/**
  * Which issues with an admin's instruction get a run of the fix jobs: after the new issues, the
- * oldest instruction first, while FIX_MAX has room. Returns the issues to run and the ids of the
- * instructions those runs take; the rest wait for the next run.
+ * oldest instruction first, while FIX_MAX has room; then Claude's own hand-overs (`claude`), at most
+ * FILM_FAULTS_MAX. Returns the issues to run and the ids of the instructions those runs take; the rest
+ * wait for the next run.
  */
 export function notesToTake(notes, fixes) {
   const out = { fixes: [...fixes], taken: [] };
-  for (const n of Array.isArray(notes) ? notes : []) {
-    if (!isObj(n) || !ISSUE_ID.test(text(n.issue)) || out.fixes.includes(n.issue)) continue;
+  const rows = (Array.isArray(notes) ? notes : []).filter(isObj);
+  let films = 0;
+  for (const n of [...rows.filter((r) => r.claude !== true), ...rows.filter((r) => r.claude === true)]) {
+    if (!ISSUE_ID.test(text(n.issue)) || out.fixes.includes(n.issue)) continue;
     const ids = noteIdsOf(n);
-    if (!ids.length || out.fixes.length >= FIX_MAX) continue;
+    if (!ids.length || out.fixes.length >= FIX_MAX || (n.claude === true && films >= FILM_FAULTS_MAX)) continue;
+    if (n.claude === true) films += 1;
     out.fixes.push(n.issue);
     out.taken.push(...ids);
   }
@@ -596,6 +616,16 @@ export function fixPullsWaiting(pulls) {
 export function orderWhilePullsWait(order, waiting) {
   const rows = Array.isArray(order) ? order : [];
   return Number(waiting) > FIX_PULLS_MAX ? rows.filter((o) => isObj(o) && o.sent === true) : rows;
+}
+
+/**
+ * The instructions the fix jobs may take while `waiting` fix pull requests wait: a person's always; one that Claude's
+ * look at the tutorial films wrote, above FIX_PULLS_MAX, only while such a fix may merge with no person (`films`
+ * `on`, agent-team.mjs filmsModeOf), since it then adds nothing that waits for a developer.
+ */
+export function notesWhilePullsWait(notes, waiting, films) {
+  const rows = Array.isArray(notes) ? notes : [];
+  return Number(waiting) > FIX_PULLS_MAX && films !== 'on' ? rows.filter((n) => isObj(n) && n.claude !== true) : rows;
 }
 
 /** Why an issue has its place in the order, in a few words: "High · 12 people · 3 kinds · 40 times". */

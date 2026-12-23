@@ -206,6 +206,12 @@ reference material review and design" (2026-10-05).
   will help them), kept as `sourceCode` and then `v1.ReferenceLanguageSet`,
   and drives what is offered. A guide set published in several languages
   (FIA) is one row that follows it (`apps/mobile/src/reference/guideSets.ts`).
+- **A list of material is one row for each kind** (decision 146): Bibles,
+  study guides, key words and notes each start closed, say what is on, and
+  open in place. New language's step 4, a ready language's Reference material
+  and Get ready's question 2 draw it with one component,
+  `apps/mobile/src/reference/KindFold.tsx`; a new page that lists material by
+  kind uses it too.
 - **The record keeps what was used.** Publishing a version and recording a
   review add `v1.ReferencesUsed`: what was offered, and which items were
   opened or played. It is the record, not the work, so it never leaves the
@@ -417,6 +423,25 @@ yet (Carl, 2026-12-16). A part nothing here can size (the
 two phones met only over Bluetooth) keeps its switch and says "Size not
 known yet". The button's size is what Sam's phone will bring. A chapter's
 or a passage's own mark still saves at one tap, with the remembered choice.
+
+A kept book's "What it includes" works the same way offline (Carl,
+2026-12-22; `ChangeSheet` in `apps/mobile/src/sync/offline.tsx`). The list
+comes from the teammate in range whose phone holds the most
+(`bestStocked`), what the book already takes keeps its switch
+(`listRows`' `before`), and where that phone can bring something that is on
+(`listBrings`) the button is "Download from Sam's phone"; otherwise it
+saves the choice, and the sheet and its toast say when what was added
+comes. A Bible Brain Bible whose chapters are all here says "On this
+device".
+
+What a type needs is named in its text, which this phone left out until
+then, and a session brings text after the files. So a save first waits for
+that text (`saveTextOf`, `NearbySave.text`), and once a session brought it
+asks again for the files it names: 10 seconds later at the least, since the
+passes that work them out run again a few seconds after a teammate's
+documents come (`onTeammateDocs`), and 30 at the most. It is done only with
+both. Without a save, the same text is a reason for the two phones to meet
+(`docs/nearby-sync-plan.md`, `wantedHeld`).
 
 ### After a join offline
 

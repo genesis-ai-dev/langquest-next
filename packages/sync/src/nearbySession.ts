@@ -263,13 +263,16 @@ export class NearbySession {
   private async wantsFiles(): Promise<{ want: boolean; count: number }> {
     const files = this.opt.files;
     if (!files) return { want: false, count: 0 };
-    const theirs = new Set(this.holdings.get(this.report.peer?.installKey ?? '')?.files ?? []);
+    const peer = this.report.peer?.installKey ?? '';
+    const theirs = new Set(this.holdings.get(peer)?.files ?? []);
     const wanted = await files.wanted(this.holdings);
     const held = await files.held();
     // About how many would move (2026-12-08): what this phone wants that the other is known to hold, and what it holds the
     // server lacks that the other is not known to hold. A want the other is not known to hold may be nobody's here.
     const count = wanted.filter((f) => theirs.has(f.hash)).length + held.filter((h) => !theirs.has(h)).length;
     if (count > 0 || wanted.some((f) => f.group !== 'backup')) return { want: true, count };
+    // Text it can bring that this phone's person switched on (2026-12-22): the documents come over that link too, after the files.
+    if (peer && await this.opt.library?.wantsText?.(peer)) return { want: true, count };
     const reference = files.reference;
     if (!reference?.neededLacking || !this.opt.library) return { want: false, count: 0 };
     const named = await libraryFilesNamed(this.opt.library);
