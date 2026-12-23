@@ -18,6 +18,8 @@ export class Drawing {
   private corners: Corner[] = [];
   private flatFirst = true;
   private at: Point = [0, 0];
+  /** Where it joins another line now. */
+  private joint: Point | null = null;
   /** What is drawn, when it can stay like this: a line that a person shaped. */
   private made: { points: Point[]; enter: Side } | null = null;
   private readonly why: Map<string, string>;
@@ -49,7 +51,7 @@ export class Drawing {
     let points = good?.line ? this.intoLine(good) : null;
     if (!points && (this.corners.length || !this.findsWay || enter)) points = this.byHand(good, enter);
     points ??= this.ownWay(good);
-    view.ghost = { points: points && points.length > 1 ? points : [[at[0] - 1, at[1]], at], refused: !!this.target?.why, corners: this.corners.map((c) => c.at) };
+    view.ghost = { points: points && points.length > 1 ? points : [[at[0] - 1, at[1]], at], refused: !!this.target?.why, corners: this.corners.map((c) => c.at), ...(good?.line && this.made && this.joint ? { joint: this.joint } : {}) };
     view.classLine(this.key, 'off');
     view.paintOver();
   }
@@ -109,6 +111,7 @@ export class Drawing {
     const { part } = nearestPart(other.points, this.at[0], this.at[1]);
     const [a, b] = [other.points[part - 1]!, other.points[part]!];
     const on: Point = Math.abs(a[1] - b[1]) < 1 ? [this.at[0], a[1]] : [a[0], this.at[1]];
+    this.joint = on;
     const [start, out] = firstPoints(this.ends.from, this.exit.id, this.leave);
     const mine = this.corners.length || !this.findsWay ? [start, out, ...throughCorners(out, [...this.corners, { at: on, flatFirst: this.flatFirst }])] : this.ownWay(good);
     if (!mine) return null;

@@ -660,7 +660,9 @@ nightly phone tests (`scripts/phone-tests.mjs`) and the nightly web tests
 `Nightly: <flow or test> [<phone or browser>]`, and Claude files what it
 finds while it does other work with the label "Found by Claude"
 (`FOUND_LABEL` in `scripts/watch-model.mjs`; Ask Claude's answers file them,
-`docs/decisions/2026-12-15-ask-claude-sends-what-it-finds-to-the-fix-team.md`).
+`docs/decisions/2026-12-15-ask-claude-sends-what-it-finds-to-the-fix-team.md`;
+the map's chat files what a person sends from it, with an instruction,
+`docs/stage-map.md` "Send to the fix team").
 Before 2026-12-15 nothing more
 happened: the fix team takes only the issues the watch knows, so they waited
 for a developer

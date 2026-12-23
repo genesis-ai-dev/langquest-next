@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STAGE_MAP_SCRIPT, STAGE_MAP_VERSION } from '../src/generated/stageMapPage';
 import { handle } from '../src/index';
 import type { Env } from '../src/env';
-import { SM_LOGIC } from '../src/pageStageMap';
+import { SM_LOGIC, SM_SCRIPT } from '../src/pageStageMap';
 import { parseMapAction } from '../../web/worker/mapActions';
 
 type Line = Record<string, unknown>;
@@ -74,5 +74,26 @@ describe('the way to the app\'s Worker', () => {
   it('lets nobody ask who is not signed in', async () => {
     const res = await handle(new Request('https://app.langquest.org/ops/api/mapchat', { method: 'POST', body: '{}' }), app({ mapAsk: () => { throw new Error('asked'); } }));
     expect(res.status).toBe(401);
+  });
+});
+
+describe('a request to the fix team', () => {
+  type Note = Record<string, unknown>;
+  /** The function as the page has it, with the page's own helpers as small stand-ins. */
+  const from = SM_SCRIPT.indexOf('function smTeamStatus');
+  const statusOf = (notes: Note[]) => (new Function('userIssuesData', 'notesWithSends', 'liveWanted', 'liveHtml', 'startedFor', 'workGot', 'saidHtml', 'noteSaid', 'outLink', 'cardHref', 'esc',
+    `const SENDS = new Map(), PR_URL = 'https://pr/'; ${SM_SCRIPT.slice(from, SM_SCRIPT.indexOf('\n}\n', from) + 3)} return smTeamStatus(700, '2026-12-23T21:00:00Z');`) as (...a: unknown[]) => { key: string; html: string; ended: boolean })(
+    () => ({ notes: { 'LAN-700': notes } }), (n: unknown) => n, (n: Note) => n['state'] !== 'answered', (issue: string, n: Note) => `live ${issue} ${n['state'] as string}`, () => true,
+    (words: string) => words, (t: string) => t, (n: Note) => n['answer'], (href: string, words: string) => `<a href="${href}">${words}</a>`, (group: string, id: string) => `#g/${group}/${id}`, (t: unknown) => String(t));
+
+  it('shows the run while the team works, before the server has the request too', () => {
+    expect(statusOf([])).toMatchObject({ html: 'live LAN-700 waiting', ended: false });
+    expect(statusOf([{ state: 'working', at: 'x', runUrl: 'https://run/1' }])).toMatchObject({ html: 'live LAN-700 working', ended: false });
+  });
+
+  it('ends with the answer, the pull request, and the card where a person says yes', () => {
+    const { html, ended } = statusOf([{ state: 'answered', at: 'x', answeredAt: 'y', answer: 'Each stage shows the age now.', pr: 1600 }, { state: 'waiting', at: 'z' }]);
+    expect(ended).toBe(true);
+    for (const part of ['Each stage shows the age now.', 'https://pr/1600', '#g/userissues/LAN-700']) expect(html).toContain(part);
   });
 });

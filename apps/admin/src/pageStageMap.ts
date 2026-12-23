@@ -71,6 +71,15 @@ async function smAnswer(open, on, fault, wait) {
 `;
 
 export const SM_SCRIPT = String.raw`
+/** The fix team's work on a request of the map's chat: the live status, then Claude's answer and where to say yes to the change. */
+function smTeamStatus(number, at) {
+  const issue = 'LAN-' + number, ud = userIssuesData();
+  const n = ((notesWithSends(ud ? ud.notes : null, SENDS) || {})[issue] || [])[0] || { at: at, state: 'waiting' };
+  const key = [n.state, n.runUrl || '', n.answeredAt || ''].join(' ');
+  if (liveWanted(n)) return { key: key, html: liveHtml(issue, n, startedFor('issue:' + issue, n)), ended: false };
+  return { key: key, ended: n.state === 'answered', html: '<div class="ilive">' + (n.answeredAt ? workGot('Claude answered', n.answeredAt) : '') + '<div>' + saidHtml(noteSaid(n)) + '</div>' +
+    '<p class="lfoot">' + (n.pr ? outLink(PR_URL + n.pr, 'Pull request ' + esc(n.pr)) : '') + '<a href="' + esc(cardHref('userissues', issue)) + '">Open the card of ' + esc(issue) + '</a></p></div>' };
+}
 let smOn = null, smAsked = null;
 /** The map's script, one time: its name has its version, so the browser keeps it until the map changes. */
 function smScript() {
@@ -123,6 +132,17 @@ const smHost = {
       workSteps(w.steps.map((s) => ({ words: s.words, state: s.state, now: s.now, startedAt: s.from && new Date(s.from).toISOString(), endedAt: s.to && new Date(s.to).toISOString() }))) +
       workWait(new Date(w.sentAt).toISOString(), w.usual) + '</div>',
     tick: workClock
+  },
+  team: {
+    send: async (ask) => {
+      const now = Date.now(), body = await post({ kind: 'team-ask', title: ask.title, text: ask.text }), key = 'issue:' + body.result;
+      markStart(key, body.run);
+      SENDS.set(key, { key: key, text: ask.text, at: now, state: 'sent' });
+      liveSoon();
+      reread(['ops', 'issues']);
+      return { issue: Number(body.result.slice(4)), at: new Date(now).toISOString() };
+    },
+    status: smTeamStatus
   },
   issueLink: (n) => '#g/issues/LAN-' + n
 };

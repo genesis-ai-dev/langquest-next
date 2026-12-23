@@ -21,9 +21,9 @@ export interface Question { ask: string; map: StageMap; live: Live }
 /** One line of the answer, as it comes: where the question is, what Claude does now, its words, and its changes. */
 export type Line =
   | { state: 'sent' | 'machine' | 'claude'; at: number; usual?: number | null }
-  | { now: 'thinks' | 'writes' | 'changes' | 'suggests' | 'looks' }
+  | { now: 'thinks' | 'writes' | 'changes' | 'suggests' | 'asks' | 'looks' }
   | { text: string }
-  | { use: 'change_map' | 'suggest_map'; input: unknown };
+  | { use: 'change_map' | 'suggest_map' | 'ask_team'; input: unknown };
 /** Why there is no whole answer, in words for the person. */
 export class ChatError extends Error {}
 
@@ -34,6 +34,9 @@ export interface Work {
   steps: { words: string; state: 'waiting' | 'running' | 'done' | 'failed'; from?: number; to?: number; now?: string }[];
 }
 
+/** A change of the page for the fix team, as Claude wrote it down: its title and what a person wants to see. */
+export interface TeamAsk { title: string; text: string }
+
 export interface Host {
   load(fresh: boolean): Promise<MapData>;
   shared: SharedDrafts | null;
@@ -41,6 +44,13 @@ export interface Host {
   chat(question: Question, on: (line: Line) => void, signal: AbortSignal): Promise<void>;
   /** The dashboard's status of a question to Claude: its look, its HTML, and its clocks moved to now. */
   work: { css: string; html(work: Work): string; tick(root: Element): void };
+  /** The agents that change the code of the dashboard (docs/agent-team.md). */
+  team: {
+    /** Files the request in the person's name and starts the team; answers the issue's number. Throws the reason in words. */
+    send(ask: TeamAsk): Promise<{ issue: number; at: string }>;
+    /** Where the team's work on it is. `key` changes when the HTML must be drawn again. */
+    status(issue: number, at: string): { key: string; html: string; ended: boolean };
+  };
   /** The address of an issue's page. */
   issueLink(issue: number): string;
 }

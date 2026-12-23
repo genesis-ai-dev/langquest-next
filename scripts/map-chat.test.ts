@@ -31,7 +31,7 @@ describe('Claude\'s messages, as the page gets them', () => {
 });
 
 describe('Claude Code on the machine', () => {
-  it('has the two tools of the map and no other: no shell, no files, no web', () => {
+  it('has the tools of the map and no other: no shell, no files, no web', () => {
     const args = claudeArgs('/tmp/x');
     expect(args[args.indexOf('--tools') + 1]).toBe('');
     expect(args).toContain('--strict-mcp-config');
@@ -42,7 +42,11 @@ describe('Claude Code on the machine', () => {
     const tools = new MapTools({ v: 3, stages: [], areas: [] }, { days: 7, used: 0 });
     const ask = (method: string, params?: Message) => toolAnswer(tools, { jsonrpc: '2.0', id: 1, method, params }) as { result?: { tools?: { name: string }[]; isError?: boolean; content?: { text: string }[] }; error?: unknown };
     expect(toolAnswer(tools, { method: 'notifications/initialized' })).toBeNull();
-    expect(ask('tools/list').result?.tools?.map((t) => t.name)).toEqual(['change_map', 'suggest_map']);
+    expect(ask('tools/list').result?.tools?.map((t) => t.name)).toEqual(['change_map', 'suggest_map', 'ask_team']);
+    // The fix team's tool only shows a text to the person: it answers so, and refuses one with no words.
+    const shown = ask('tools/call', { name: 'ask_team', arguments: { title: ' Show the age of each issue ', text: 'On each stage.' } }).result;
+    expect(JSON.parse(shown?.content?.[0]?.text ?? '')).toMatchObject({ shown: 'Show the age of each issue', next: expect.stringContaining('Nothing is sent') });
+    expect(ask('tools/call', { name: 'ask_team', arguments: { title: 'x', text: ' ' } }).result?.isError).toBe(true);
     const refused = ask('tools/call', { name: 'change_map', arguments: { steps: [{ op: 'remove_stage', id: 'nothing' }] } }).result;
     expect(refused?.isError).toBe(true);
     expect(refused?.content?.[0]?.text).toBeTruthy();

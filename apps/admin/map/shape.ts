@@ -252,37 +252,73 @@ export function junctions(lines: readonly (readonly Point[])[]): Point[] {
   return [...found.values()];
 }
 
-/** Moves one part of a line to `place`, or as near to it as the stages allow. Null when it can go nowhere. */
-export function movePart(ends: Ends, points: readonly Point[], part: number, place: number, boxes: readonly Box[]): Point[] | null {
-  const places = placesOf(points);
-  const flat = isFlat(points[part - 1]!, points[part]!);
-  // The first and the last part belong to the stages. To move one, the line makes a step beside the stage.
-  let index = part - 2;
-  const lastPart = points.length - 1;
-  if (points.length === 2) {
-    const step = Math.max(MARGIN, 0);
-    const dir = ends.leave === 'right' ? 1 : -1;
-    places.push(points[0]![0] + dir * step, points[0]![1], points[1]![0] - dir * step);
-    index = 1;
-  } else if (part === 1) {
-    places.unshift(points[0]![0] + (ends.leave === 'right' ? MARGIN : -MARGIN), points[0]![1]);
-    index = 1;
-  } else if (part === lastPart) {
-    const end = points[lastPart]!;
-    const beside = { left: end[0] - MARGIN, right: end[0] + MARGIN, top: end[1] - MARGIN, bottom: end[1] + MARGIN }[ends.enter];
-    places.push(flat ? end[1] : end[0], beside);
-    index = places.length - 2;
+/** A part of the map that lines to one stage share: a straight row of their parts, each on the next or at its end. */
+export interface Trunk { flat: boolean; at: number; lo: number; hi: number; on: { key: string; parts: number[] }[] }
+
+/** Part `part` of the line `key`, with every part of the lines to the same stage that lies on it or goes on from it. */
+export function trunkOf(lines: ReadonlyMap<string, readonly Point[]>, key: string, part: number): Trunk {
+  const placeOf = (p: Point, q: Point) => {
+    const flat = isFlat(p, q);
+    const [lo, hi] = flat ? span(p[0], q[0]) : span(p[1], q[1]);
+    return { flat, at: flat ? q[1] : q[0], lo, hi };
+  };
+  const held = lines.get(key)!;
+  const trunk = placeOf(held[part - 1]!, held[part]!);
+  const left = [...lines].flatMap(([k, points]) => points.slice(1).map((q, i) => ({ key: k, part: i + 1, ...placeOf(points[i]!, q) })))
+    .filter((p) => p.flat === trunk.flat && Math.abs(p.at - trunk.at) < 1);
+  const on = new Map<string, number[]>();
+  for (;;) {
+    const next = left.findIndex((p) => p.lo <= trunk.hi + 1 && p.hi >= trunk.lo - 1);
+    if (next < 0) break;
+    const [p] = left.splice(next, 1);
+    on.set(p!.key, [...(on.get(p!.key) ?? []), p!.part]);
+    trunk.lo = Math.min(trunk.lo, p!.lo);
+    trunk.hi = Math.max(trunk.hi, p!.hi);
   }
+  return { ...trunk, on: [...on].map(([k, parts]) => ({ key: k, parts })) };
+}
+
+/** A line, and which of its parts a person moves. */
+export interface Moving { ends: Ends; points: readonly Point[]; parts: readonly number[] }
+
+/** The places of a line's parts, and which of them move. The first and the last part belong to the stages: there the line makes a step beside the stage. */
+function placesToMove({ ends, points, parts }: Moving): { places: number[]; moving: number[] } {
+  const start = points[0]!;
+  const end = points[points.length - 1]!;
+  const last = points.length - 1;
+  const out = ends.leave === 'right' ? MARGIN : -MARGIN;
+  if (last === 1) return { places: [start[0] + out, start[1], end[0] - out], moving: [1] };
+  const places = placesOf(points);
+  let moving = parts.filter((p) => p > 1 && p < last).map((p) => p - 2);
+  if (parts.includes(last)) {
+    places.push(entersFlat(ends.enter) ? end[1] : end[0], { left: end[0] - MARGIN, right: end[0] + MARGIN, top: end[1] - MARGIN, bottom: end[1] + MARGIN }[ends.enter]);
+    moving.push(places.length - 2);
+  }
+  if (parts.includes(1)) {
+    places.unshift(start[0] + out, start[1]);
+    moving = [1, ...moving.map((i) => i + 2)];
+  }
+  return { places, moving };
+}
+
+/** Moves parts of lines to one `place`, or as near to it as the stages allow for all of them. Null when they can go nowhere. */
+export function moveParts(lines: readonly Moving[], flat: boolean, place: number, boxes: readonly Box[]): Point[][] | null {
+  const all = lines.map((line) => ({ ends: line.ends, ...placesToMove(line) }));
   const edges = boxes.flatMap((b) => (flat ? [b.y - MARGIN, b.y + b.h + MARGIN] : [b.x - MARGIN, b.x + b.w + MARGIN]));
-  const wishes = [place, ...edges.sort((a, b) => Math.abs(a - place) - Math.abs(b - place))];
-  for (const wish of wishes) {
-    const next = [...places];
-    next[index] = wish;
-    const line = fitting(ends, next, boxes);
-    if (line) return line;
+  for (const wish of [place, ...edges.sort((a, b) => Math.abs(a - place) - Math.abs(b - place))]) {
+    const moved: Point[][] = [];
+    for (const { ends, places, moving } of all) {
+      const line = fitting(ends, places.map((p, i) => (moving.includes(i) ? wish : p)), boxes);
+      if (!line) break;
+      moved.push(line);
+    }
+    if (moved.length === all.length) return moved;
   }
   return null;
 }
+/** Moves one part of one line. */
+export const movePart = (ends: Ends, points: readonly Point[], part: number, place: number, boxes: readonly Box[]): Point[] | null =>
+  moveParts([{ ends, points, parts: [part] }], isFlat(points[part - 1]!, points[part]!), place, boxes)?.[0] ?? null;
 
 export const lineLength = (points: readonly Point[]) => points.reduce((sum, q, i) => (i ? sum + Math.abs(q[0] - points[i - 1]![0]) + Math.abs(q[1] - points[i - 1]![1]) : 0), 0);
 
@@ -323,3 +359,19 @@ export function shapeOf(points: readonly Point[], leave: 'left' | 'right', enter
 }
 /** The places of a kept shape on the map now. */
 export const placesFrom = (shape: Shape, tops: Record<string, number>): number[] => shape.bends.map((b) => b.at + (b.area ? tops[b.area] ?? 0 : 0));
+
+/** The line's path, with round corners. A corner where lines join is sharp, so that they meet in the middle of the dot. */
+export function pathOf(points: readonly Point[], round = 0, joints: readonly Point[] = []): string {
+  let d = `M${points[0]![0]} ${points[0]![1]}`;
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const [a, b, c] = [points[i - 1]!, points[i]!, points[i + 1]!];
+    const before = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+    const after = Math.abs(c[0] - b[0]) + Math.abs(c[1] - b[1]);
+    const r = joints.some((p) => Math.hypot(p[0] - b[0], p[1] - b[1]) < 1.5) ? 0 : Math.min(round, before / 2, after / 2);
+    const from = [b[0] + ((a[0] - b[0]) / (before || 1)) * r, b[1] + ((a[1] - b[1]) / (before || 1)) * r];
+    const to = [b[0] + ((c[0] - b[0]) / (after || 1)) * r, b[1] + ((c[1] - b[1]) / (after || 1)) * r];
+    d += `L${from[0]} ${from[1]}Q${b[0]} ${b[1]} ${to[0]} ${to[1]}`;
+  }
+  const end = points[points.length - 1]!;
+  return `${d}L${end[0]} ${end[1]}`;
+}

@@ -64,6 +64,7 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
     },
     instruct: async (row, by) => { done.push(`instruct ${JSON.stringify(row)} by ${by}`); return SUGGESTION; },
     instructIssue: async (issue, text, by) => { done.push(`issue ${issue} ${text} by ${by}`); return issue === 'LAN-284' ? SUGGESTION : issue === 'LAN-285' ? 'full' : 'not_found'; },
+    instructNamed: async (issue, text, by) => { done.push(`named ${issue} ${text} by ${by}`); return SUGGESTION; },
     resolveLines: async (lines, by) => { done.push(`resolve ${JSON.stringify(lines)} by ${by}`); return lines.length; },
     showLines: async (lines, by) => { done.push(`show ${lines.join(',')} by ${by}`); return lines.length; },
     askCard: async (row, by) => { done.push(`ask ${row.card} ${row.page} ${row.title} [${row.context}] ${row.text} by ${by}`); return row.card === 'page:full' ? 'full' : row.card === 'page:many' ? 'many' : SUGGESTION; },
@@ -397,6 +398,14 @@ describe('an instruction on a user issue (docs/decisions/2026-11-18-an-admin-tel
     expect(await act(aal1, 'aal1', { kind: 'user-issue-note', issue: 'LAN-284', text: 'Fix it.' })).toMatchObject({ ok: false, status: 403 });
     expect(aal1.done).toEqual([]);
     expect(aal1.runs).toEqual([]);
+  });
+
+  it('sends a request of the map\'s chat to the agent team as a new issue with an instruction, by this person', async () => {
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'team-ask', title: 'Show the age', text: 'On each stage.' })).toEqual({ ok: true, result: 'LAN-580', run: 'started' });
+    expect(d.done).toContain(`named LAN-580 On each stage. by ${VIEWER}`);
+    expect(d.runs).toEqual(['user-issues.yml']);
+    expect(await act(deps(), 'aal1', { kind: 'team-ask', title: 'Show the age', text: 'On each stage.' })).toMatchObject({ ok: false, status: 403 });
   });
 
   it('keeps the instruction when the watch cannot start now, and says why in the log', async () => {

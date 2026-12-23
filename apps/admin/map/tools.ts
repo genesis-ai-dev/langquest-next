@@ -1,5 +1,5 @@
 /**
- * Claude's two tools of the map as they run on GitHub's machine (docs/stage-map.md, "Claude in the chat"): the same
+ * Claude's tools of the map as they run on GitHub's machine (docs/stage-map.md, "Claude in the chat"): the same
  * steps and checks as the page, on the map that came with the question. So Claude reads at once whether a change
  * works, and the page gets only changes that do. `npm run build:map` bundles this into src/generated/mapTools.mjs,
  * which scripts/map-chat.mjs runs with no `npm ci`.
@@ -7,7 +7,7 @@
 import type { Live } from './checks';
 import { findingsOf } from './checks';
 import type { StageMap } from './model';
-import { applySteps, listGiven, type Step } from './steps';
+import { applySteps, listGiven, teamAskGiven, type Step } from './steps';
 
 export { MAP_PROMPT, MAP_TOOLS } from './prompt';
 
@@ -21,6 +21,10 @@ export class MapTools {
     try {
       if (name === 'change_map') return answer(this.change(listGiven(input, 'steps') as Step[]));
       if (name === 'suggest_map') return answer(this.suggest(listGiven(input, 'suggestions')));
+      if (name === 'ask_team') {
+        const { title } = teamAskGiven(input);
+        return answer({ shown: title, next: 'The person sees your text with the button "Send to the fix team". Nothing is sent before the person presses it.' });
+      }
       return { text: `There is no tool ${name}.`, refused: true };
     } catch (e) { return { text: e instanceof Error ? e.message : String(e), refused: true }; }
   }

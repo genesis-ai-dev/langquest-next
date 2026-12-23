@@ -149,12 +149,17 @@ function askLiveInner(q, s, got) {
 }
 const liveFoot = (run, got) => '<p class="lfoot">' + (run ? outLink(run.url, 'Watch the run on GitHub') : '') +
   (got && got.error ? '<span class="bad">Could not read the run: ' + esc(got.error) + '</span>' : got && got.readAt ? '<span>Checked <span data-ago="' + esc(got.readAt) + '">just now</span></span>' : '') + '</p>';
+/** Every part on the screen that follows a run. The map keeps its parts in a root of its own (map/index.ts). */
+function liveParts() {
+  const map = document.getElementById('stages-map');
+  return [document, map && map.shadowRoot].flatMap((root) => (root ? [...root.querySelectorAll('.ilive[data-live]')] : []));
+}
 let liveBusy = false;
 /** Reads the run of each instruction on the page that waits for Claude, and changes only its part of the card. */
 async function liveRead() {
   if (liveBusy || document.visibilityState !== 'visible') return;
   const want = new Map();
-  for (const el of document.querySelectorAll('.ilive[data-live]')) {
+  for (const el of liveParts()) {
     const key = liveKey(el.dataset.live, { at: el.dataset.since });
     if (liveDue(RUNS.get(key))) want.set(key, el);
   }
@@ -170,7 +175,7 @@ async function liveRead() {
         if (run.run && run.run.status === 'completed' && !(was && was.run && was.run.run && was.run.run.status === 'completed')) ended = true;
       } catch (err) { RUNS.set(key, { ...(was || {}), error: err.message }); }
     }));
-    for (const el of document.querySelectorAll('.ilive[data-live]')) {
+    for (const el of liveParts()) {
       const key = liveKey(el.dataset.live, { at: el.dataset.since });
       if (!RUNS.has(key)) continue;
       const n = { at: el.dataset.since, state: 'working' }, got = RUNS.get(key);

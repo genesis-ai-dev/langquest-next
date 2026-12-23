@@ -8,7 +8,7 @@ import { esc, icon, stillness } from './dom';
 import type { Editor, Line } from './editor';
 import { AREA_COLORS, kindOf, type Area, type Stage } from './model';
 import { routeLines, type Edge, type Routes } from './route';
-import { isFlat, junctions, shapeOf, together, type Box, type Point } from './shape';
+import { isFlat, junctions, pathOf, shapeOf, together, trunkOf, type Box, type Point, type Trunk } from './shape';
 import { COLUMN } from './steps';
 
 export const STAGE_WIDTH = 216;
@@ -19,23 +19,8 @@ const SVG = 'http://www.w3.org/2000/svg';
 
 export interface Rect { x: number; y: number; w: number; h: number }
 /** A line while a person draws it, and the corners that they set. */
-export interface Ghost { points: Point[]; refused: boolean; corners?: Point[] }
+export interface Ghost { points: Point[]; refused: boolean; corners?: Point[]; /** Where it joins another line. */ joint?: Point }
 
-/** The line's path, with round corners. */
-export function pathOf(points: readonly Point[], round = 0): string {
-  let d = `M${points[0]![0]} ${points[0]![1]}`;
-  for (let i = 1; i < points.length - 1; i += 1) {
-    const [a, b, c] = [points[i - 1]!, points[i]!, points[i + 1]!];
-    const before = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
-    const after = Math.abs(c[0] - b[0]) + Math.abs(c[1] - b[1]);
-    const r = Math.min(round, before / 2, after / 2);
-    const from = [b[0] + ((a[0] - b[0]) / (before || 1)) * r, b[1] + ((a[1] - b[1]) / (before || 1)) * r];
-    const to = [b[0] + ((c[0] - b[0]) / (after || 1)) * r, b[1] + ((c[1] - b[1]) / (after || 1)) * r];
-    d += `L${from[0]} ${from[1]}Q${b[0]} ${b[1]} ${to[0]} ${to[1]}`;
-  }
-  const end = points[points.length - 1]!;
-  return `${d}L${end[0]} ${end[1]}`;
-}
 function arrowHead(points: readonly Point[]): string {
   const [ax, ay] = points[points.length - 2]!;
   const [x, y] = points[points.length - 1]!;
@@ -79,6 +64,8 @@ export class View {
   private world: Rect = { x: 0, y: 0, w: 2000, h: 1600 };
   camera = { x: 0, y: 0, k: 0.5 };
   ghost: Ghost | null = null;
+  /** For each stage, the points where the lines to it join. */
+  private joints = new Map<string, Point[]>();
   /** Lines that show where a dragged stage is level with another. */
   guides: [x1: number, y1: number, x2: number, y2: number][] = [];
   /** The stage or line under the pointer. */
@@ -350,6 +337,7 @@ export class View {
     const lines = editor.linesOfShown().filter(({ key, exit }) => exit.to && this.routes[key]);
     const order = { ' off': 0, '': 1, ' on': 2 };
     const drawn = lines.map((line) => ({ line, strength: this.strength(line) })).sort((a, b) => order[a.strength] - order[b.strength]);
+    this.joints = this.jointsOf(lines);
     let html = '';
     let tags = '';
     for (const { line, strength } of drawn) {
@@ -357,26 +345,39 @@ export class View {
       const to = editor.stage(line.exit.to)!;
       const across = line.stage.area !== to.area;
       const cls = `${across ? ' x' : ''}${strength}${editor.look?.lines.has(line.key) ? ' new' : ''}`;
-      html += `<path class="w${cls}" d="${pathOf(points, 9)}"/><path class="head${cls}" d="${arrowHead(points)}"/><path class="hit" data-k="${esc(line.key)}" d="${pathOf(points)}"/>`;
+      html += `<path class="w${cls}" d="${pathOf(points, 9, this.joints.get(to.id))}"/><path class="head${cls}" d="${arrowHead(points)}"/><path class="hit" data-k="${esc(line.key)}" d="${pathOf(points)}"/>`;
       if (across && strength !== ' off') tags += this.tagHtml(points, line.stage, to);
     }
-    editor.el('wires').innerHTML = html + this.junctionsHtml(drawn) + this.brokenHtml() + tags;
+    editor.el('wires').innerHTML = html + this.jointsHtml(drawn) + this.brokenHtml() + tags;
     for (const { key, stage, exit } of lines) {
       this.cards.get(stage.id)?.querySelector(`li[data-e="${CSS.escape(exit.id)}"] .port`)?.classList.toggle('left', this.routes[key]!.leave === 'left');
     }
     this.paintOver();
   }
+  private jointsOf(lines: readonly Line[]): Map<string, Point[]> {
+    const wires = new Map<string, Point[][]>();
+    for (const { key, exit } of lines) wires.set(exit.to!, [...(wires.get(exit.to!) ?? []), this.routes[key]!.points]);
+    return new Map([...wires].map(([to, wire]) => [to, wire.length > 1 ? junctions(wire) : []]));
+  }
   /** A dot where lines to the same stage join, so that nobody takes a crossing for a joint. */
-  private junctionsHtml(drawn: readonly { line: Line; strength: string }[]): string {
-    const wires = new Map<string, { points: Point[]; strength: string }[]>();
-    for (const { line, strength } of drawn) {
-      const to = line.exit.to!;
-      wires.set(to, [...(wires.get(to) ?? []), { points: this.routes[line.key]!.points, strength }]);
-    }
-    return [...wires].filter(([, w]) => w.length > 1).map(([to, wire]) => {
-      const strength = strongest(wire.map((w) => w.strength));
-      return junctions(wire.map((w) => w.points)).map(([x, y]) => `<circle class="joint${strength}" data-to="${esc(to)}" cx="${x}" cy="${y}" r="4.5"/>`).join('');
+  private jointsHtml(drawn: readonly { line: Line; strength: string }[]): string {
+    return [...this.joints].map(([to, points]) => {
+      const strength = strongest(drawn.filter((d) => d.line.exit.to === to).map((d) => d.strength));
+      return points.map(([x, y]) => `<circle class="joint${strength}" data-to="${esc(to)}" cx="${x}" cy="${y}" r="4.5"/>`).join('');
     }).join('');
+  }
+  /** A part of a line, with all that moves with it: the parts of the lines to the same stage that join it. */
+  trunk(key: string, part: number): Trunk {
+    const { net } = this.routes[key]!;
+    return trunkOf(new Map(Object.entries(this.routes).filter(([, r]) => r.net === net).map(([k, r]) => [k, r.points])), key, part);
+  }
+  /** A held part as a path. It stops before a round corner, and goes to the middle of a dot. */
+  private trunkPath(key: string, part: number): string {
+    const { flat, at, ...ends } = this.trunk(key, part);
+    const joints = this.joints.get(this.editor.lineOf(key)?.exit.to ?? '') ?? [];
+    const short = (end: number) => (joints.some(([x, y]) => Math.hypot(x - (flat ? end : at), y - (flat ? at : end)) < 1.5) ? 0 : Math.min(9, (ends.hi - ends.lo) / 3));
+    const [lo, hi] = [ends.lo + short(ends.lo), ends.hi - short(ends.hi)];
+    return pathOf(flat ? [[lo, at], [hi, at]] : [[at, lo], [at, hi]]);
   }
   /** An exit that goes nowhere: a short broken line with a red cross, as for a broken wire in LabVIEW. */
   private brokenHtml(): string {
@@ -410,13 +411,15 @@ export class View {
     if (route && editor.free && !this.ghost) {
       const { points } = route;
       const part = editor.linePart;
-      html += `<path class="ants" d="${pathOf(part && points[part] ? [points[part - 1]!, points[part]!] : points, 9)}"/>`;
+      const held = part && points[part] ? this.trunkPath(editor.line!, part) : '';
+      if (held) html += `<path class="held" d="${held}"/>`;
+      html += `<path class="ants" d="${held || pathOf(points, 9, this.joints.get(editor.lineOf(editor.line)?.exit.to ?? ''))}"/>`;
       const [first, last] = [points[0]!, points[points.length - 1]!];
       html += `<circle class="grip" data-end="start" cx="${first[0]}" cy="${first[1]}" r="9"/><circle class="grip" data-end="end" cx="${last[0]}" cy="${last[1]}" r="9"/>`;
     }
     if (this.ghost) {
-      const { points, refused, corners = [] } = this.ghost;
-      html += `<path class="w ${refused ? 'no' : 'new'}" d="${pathOf(points, 9)}"/><path class="head new" d="${arrowHead(points)}"/>${corners.map(([x, y]) => `<circle class="corner" cx="${x}" cy="${y}" r="4"/>`).join('')}`;
+      const { points, refused, corners = [], joint } = this.ghost;
+      html += `<path class="w ${refused ? 'no' : 'new'}" d="${pathOf(points, 9, joint && [joint])}"/><path class="head new" d="${arrowHead(points)}"/>${corners.map(([x, y]) => `<circle class="corner" cx="${x}" cy="${y}" r="4"/>`).join('')}`;
     }
     for (const [x1, y1, x2, y2] of this.guides) html += `<line class="guide" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
     editor.el('over').innerHTML = html;

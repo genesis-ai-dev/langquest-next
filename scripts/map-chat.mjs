@@ -6,9 +6,9 @@
 //
 //   node scripts/map-chat.mjs <question id>    takes the question from the app's Worker, starts Claude Code, and
 //                                              sends its words and its changes to the page while they come
-//   node scripts/map-chat.mjs tools <file>     Claude's two tools of the map, for Claude Code (MCP over stdio)
+//   node scripts/map-chat.mjs tools <file>     Claude's tools of the map, for Claude Code (MCP over stdio)
 //
-// Claude has only those two tools: no shell, no files, no web. Its process gets none of the job's keys but the plan's
+// Claude has only those tools: no shell, no files, no web. Its process gets none of the job's keys but the plan's
 // token. This public repository's log says only how long each part took and how many words and changes there were.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -29,6 +29,8 @@ const BEAT_MS = 3000;
 const MOST_MS = 8 * 60_000;
 const INSTALL_MS = 90_000;
 const TOOL = 'mcp__map__';
+/** What the page says while Claude writes for a tool. */
+const DOES = { change_map: 'changes', suggest_map: 'suggests', ask_team: 'asks' };
 const sleep = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
 // ---- Claude's words and tools, as the page takes them ----
@@ -48,7 +50,7 @@ export function pageLines() {
       if (e.type === 'content_block_start') {
         const kind = e.content_block?.type;
         if (kind === 'text') return [...at('writes'), { text: '\n' }];
-        if (kind === 'tool_use') return at(e.content_block.name === `${TOOL}suggest_map` ? 'suggests' : 'changes');
+        if (kind === 'tool_use') return at(DOES[e.content_block.name.slice(TOOL.length)] ?? 'changes');
         return kind === 'thinking' ? at('thinks') : [];
       }
       return e.type === 'content_block_delta' && e.delta?.type === 'text_delta' && e.delta.text ? [{ text: e.delta.text }] : [];
