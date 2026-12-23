@@ -549,6 +549,7 @@ export class Hand {
     if (ev.key === 'Escape') { done(); this.escape(typing ? at : null); return; }
     if (typing) { ev.stopPropagation(); return; }
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { done(); if (ev.shiftKey) editor.redo(); else editor.undo(); return; }
+    if (ev.key.toLowerCase() === 'f' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { done(); editor.full.toggle(); return; }
     if (ev.key === '/') { done(); editor.panel.open(); editor.el('say').focus(); return; }
     if (this.drawing && (ev.key === ' ' || ev.key.toLowerCase() === 'a')) {
       done();
@@ -581,7 +582,8 @@ export class Hand {
     else if (editor.look) editor.closeLook();
     else if (editor.walk.on) editor.walk.stop();
     else if (editor.replay.on) editor.replay.stop();
-    else { editor.line = null; editor.panelName = null; editor.select(null); }
+    else if (editor.selected || editor.line || editor.panelName) { editor.line = null; editor.panelName = null; editor.select(null); }
+    else editor.full.leave();
   }
 
   removeStage(id: string): void {

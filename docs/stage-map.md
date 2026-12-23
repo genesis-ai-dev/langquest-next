@@ -29,7 +29,7 @@ changes the real process
 | `model.ts` | the six kinds of stage and their settings, exits, groups of rules, areas, own kinds, and which lines are allowed (`refusal`). No drawing |
 | `today.ts` | the map of the real process, written by hand. Change it in the pull request that changes the process |
 | `checks.ts` | what is wrong with a map: circles that never stop, work that never ends, work with no limit of tries or tokens, long waits |
-| `steps.ts` | the 19 steps that change a map. Claude's chat and the suggestions use only these. All steps of a change work, or none does |
+| `steps.ts` | the 20 steps that change a map. Claude's chat and the suggestions use only these. All steps of a change work, or none does |
 | `shape.ts`, `route.ts`, `spread.ts`, `arrange.ts` | the lines: their shape, their own way, side by side, and the places of the stages |
 | `view.ts`, `hand.ts`, `drawing.ts` | what is drawn; the mouse, the finger and the keyboard; a line while a person draws it |
 | `editor.ts` | the state: the map, what is selected, undo. `commit` is the only way a person's change goes in |
@@ -37,6 +37,7 @@ changes the real process
 | `drafts.ts`, `ideas.ts`, `builtIn.ts` | drafts with their versions; suggestions a person accepts or rejects |
 | `replay.ts`, `moves.ts`, `walk.ts` | the last 72 hours as dots along the lines; one issue followed by hand |
 | `chat.ts`, `prompt.ts` | the talk with Claude in the page; what Claude knows and its tools |
+| `full.ts` | the map on the whole screen: the button at the top right, or the key `F` |
 | `teamCard.ts` | the card "Send to the fix team" in the talk |
 | `tools.ts` | the tools as they run on the GitHub machine, on a copy of the map. `npm run build:map` writes them to `src/generated/mapTools.mjs` |
 | `host.ts` | all that the page around it gives: numbers, drafts, Claude. A test page can give others |
