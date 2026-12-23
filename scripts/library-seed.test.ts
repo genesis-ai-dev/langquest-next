@@ -59,7 +59,7 @@ describe('LangQuest library seed', { timeout: 60_000 }, () => {
     expect(hindi.get('langquest.bible.chapters')?.name).toBe('अध्याय के अनुसार');
     expect(hindi.get('langquest.bible.chapters.org-66')?.name).toBe('अध्याय के अनुसार');
     expect(hindi.get('langquest.numbering.eng-66')?.name).toBe('अधिकतर अंग्रेज़ी बाइबलों जैसी · 66 पुस्तकें');
-    expect(hindi.get('langquest.flow.quick_check')).toEqual({ itemId: 'langquest.flow.quick_check', name: 'त्वरित जाँच', description: 'एक साथी सुनता है, फिर समन्वयक मंज़ूरी देता है।' });
+    expect(hindi.get('langquest.flow.quick_check')).toEqual({ itemId: 'langquest.flow.quick_check', name: 'त्वरित जाँच', description: 'एक साथी सुनता है, फिर समन्वयक अंतिम मंज़ूरी देता है।' });
     expect(hindi.get('langquest.names.npi')?.name).toBe('बाइबल की पुस्तकों के नाम (नेपाली)');
     // Reference material keeps its own name: the app names it in the language showing.
     expect(hindi.has('langquest.fia.hin')).toBe(false);
