@@ -6549,7 +6549,7 @@
     "feedback": {
       "title": "Puna",
       "toggleHelp": "Ipinapakita o itinatago ang lahat ng talang ginawa mo sa pagrepasong ito. Kasama ang mga ito ng iyong pagrepaso.",
-      "recording": "Recording",
+      "recording": "Rekording",
       "study": "Pag-aaral",
       "change": "Ang nagbago",
       "replies": "Mga sagot",
@@ -8378,7 +8378,7 @@
   },
   "keyWordFields": {
     "builtIn": {
-      "recording": "Recording",
+      "recording": "Rekording",
       "definition": "Kahulugan",
       "picture": "Mga larawan at video",
       "properNoun": "Pangngalang pantangi",
