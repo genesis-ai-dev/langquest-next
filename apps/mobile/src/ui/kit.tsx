@@ -10,7 +10,7 @@
 // from here.
 export { Ico, PlayGlyph, type IconName } from './kitIcons';
 export { Screen, Header, HELP_FOOT_ROOM, HelpToggle, HelpTop, Card, Group, SectionLabel, OrDivider, Row, Disclosure } from './kitLayout';
-export { PrimaryBtn, GhostBtn, SmallBtn, LinkBtn, QuietLinks, IconBtn, Chip, ChipRow, ChipWrap, Toggle, HelpInfo } from './kitButtons';
+export { PrimaryBtn, GhostBtn, SmallBtn, LinkBtn, QuietLinks, IconBtn, Chip, RemovableChip, ChipRow, ChipWrap, Toggle, HelpInfo } from './kitButtons';
 export { Field, SearchField, ShowMore } from './kitFields';
 export { FoldHeading } from './FoldHeading';
 export { Badge, ProgressBar, MovingBar, Segments, EmptyState, StateMark, StepMarks, KindIcon, NoteCard, Banner } from './kitMarks';
