@@ -23,8 +23,8 @@
     "db:stop": "supabase stop",
     "db:reset": "node scripts/local-db.mjs reset",
     "guardrails": "scripts/guardrails.sh",
-    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/sync --noEmit && tsc -p packages/v2-import --noEmit && tsc -p e2e && tsc -p scripts/fleet && tsc -p apps/web/worker && tsc -p apps/web/test && tsc -p apps/web/test/tsconfig.server.json && tsc -p apps/admin && tsc -p apps/admin/test && npm run email:typecheck && tsc -p server && tsc -p apps/mobile --noEmit",
-    "lint": "eslint --max-warnings=0 apps/mobile/App.tsx apps/mobile/src packages/core/src packages/sync/src server apps/web/worker apps/admin/src packages/v2-import/src",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/sync --noEmit && tsc -p packages/v2-import --noEmit && tsc -p e2e && tsc -p scripts/fleet && tsc -p apps/web/worker && tsc -p apps/web/test && tsc -p apps/web/test/tsconfig.server.json && tsc -p apps/admin && tsc -p apps/admin/map && tsc -p apps/admin/test && npm run email:typecheck && tsc -p server && tsc -p apps/mobile --noEmit",
+    "lint": "eslint --max-warnings=0 apps/mobile/App.tsx apps/mobile/src packages/core/src packages/sync/src server apps/web/worker apps/admin/src apps/admin/map packages/v2-import/src",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:integration": "REQUIRE_STACK=1 node scripts/with-local-keys.mjs vitest run packages/sync/test/integration.test.ts packages/v2-import/test/pass.integration.test.ts",
@@ -85,6 +85,7 @@
     "build:edge": "node scripts/build-edge.mjs",
     "build:jobs": "node scripts/build-jobs.mjs",
     "build:explorer": "node scripts/build-explorer-globe.mjs",
+    "build:map": "node scripts/build-stage-map.mjs",
     "email:typecheck": "wrangler types -c apps/invite-email/wrangler.jsonc apps/invite-email/worker-configuration.d.ts && tsc -p apps/invite-email"
   },
   "devDependencies": {
