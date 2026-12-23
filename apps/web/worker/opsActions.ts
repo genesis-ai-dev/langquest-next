@@ -92,7 +92,7 @@ type Action =
   /** How much a stage of the tutorial videos does at a time (ops.tutorial_settings), within SETTING_LIMITS. */
   | { kind: 'tutorial-setting'; key: SettingKey; value: number }
   /** Claude's look at the tutorial videos, or the filming, started now and not at its next time. */
-  | { kind: 'tutorial-start'; what: 'look' | 'film' }
+  | { kind: 'tutorial-start'; what: keyof typeof STARTS }
   /**
    * A developer claims a Linear issue so that no other developer works on it, or releases it
    * (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md).
@@ -167,7 +167,7 @@ interface ActionDeps {
   /** An admin's instruction on a user issue kept for the watch (`ops_user_issue_instruct`): its id, `not_found` or `full`. */
   instructIssue(issue: string, text: string, by: string): Promise<string>;
   /** The workflow that takes a message to Claude, started on main now (startRun.ts): `started`, or why not. */
-  startRun(workflow: RunWorkflow): Promise<RunStart>;
+  startRun(workflow: RunWorkflow, inputs?: Record<string, string>): Promise<RunStart>;
   /** Lines resolved by this person (`ops_line_resolve`): how many. */
   resolveLines(lines: ResolvedLine[], by: string): Promise<number>;
   /** Lines shown again by this person (`ops_line_show`): how many were resolved. */
@@ -225,7 +225,12 @@ interface ActionDeps {
 /** The languages that can be filmed: the app's languages, each with a YouTube channel. */
 const FILMED = new Set<string>(UI_LANGUAGES.map((l) => l.code));
 /** The workflow each start button of the Tutorial videos page runs. */
-const START_WORKFLOW = { look: 'tutorial-review.yml', film: 'tutorials.yml' } as const satisfies Record<string, RunWorkflow>;
+const STARTS = {
+  look: { workflow: 'tutorial-review.yml', inputs: undefined, name: 'tutorial_look', target: 'tutorial-review.yml' },
+  film: { workflow: 'tutorials.yml', inputs: undefined, name: 'tutorial_film', target: 'tutorials.yml' },
+  // The changes that wait for Claude, and the test films that are done: the :20 and :50 run of the same workflow.
+  change: { workflow: 'tutorial-review.yml', inputs: { changes: 'true' }, name: 'run_job', target: 'tutorial-changes' }
+} as const satisfies Record<string, { workflow: RunWorkflow; inputs: Record<string, string> | undefined; name: string; target: string }>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TUTORIAL = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const LANGUAGE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/;
@@ -312,7 +317,7 @@ export function parseAction(input: unknown): Action | null {
     const key = st.key as SettingKey, value = st.value as number;
     return value >= SETTING_LIMITS[key][0] && value <= SETTING_LIMITS[key][1] ? { kind: 'tutorial-setting', key, value } : null;
   }
-  if (a.kind === 'tutorial-start' && (st.what === 'look' || st.what === 'film')) return { kind: 'tutorial-start', what: st.what };
+  if (a.kind === 'tutorial-start' && (st.what === 'look' || st.what === 'film' || st.what === 'change')) return { kind: 'tutorial-start', what: st.what };
   const y = input as { code?: unknown; state?: unknown; items?: unknown };
   if (a.kind === 'youtube-connect' && typeof y.code === 'string' && /^[\x21-\x7e]{10,512}$/.test(y.code) && typeof y.state === 'string' && y.state.length <= 200) {
     return { kind: 'youtube-connect', code: y.code, state: y.state };
@@ -464,7 +469,7 @@ function nameOf(action: Action): { name: ActionName; target: string } {
     case 'line-show': return { name: 'line_shown', target: action.lines[0]!.slice(0, 100) };
     case 'tutorial-filming': return { name: action.on ? 'filming_on' : 'filming_off', target: action.language };
     case 'tutorial-setting': return { name: 'tutorial_setting', target: `${action.key}=${action.value}` };
-    case 'tutorial-start': return { name: action.what === 'look' ? 'tutorial_look' : 'tutorial_film', target: START_WORKFLOW[action.what] };
+    case 'tutorial-start': return { name: STARTS[action.what].name, target: STARTS[action.what].target };
     case 'quiet-account': return { name: action.ok ? 'quiet_ok' : 'quiet_ok_undo', target: action.profile };
     // Not the address: Claude's read-only logins read ops.actions.
     case 'forward-address': return { name: action.add ? 'forward_add' : 'forward_remove', target: 'forward list' };
@@ -660,7 +665,7 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
       return { ok: true, result: 'set' };
     }
     if (action.kind === 'tutorial-start') {
-      const run = await deps.startRun(START_WORKFLOW[action.what]).catch((): RunStart => 'error');
+      const run = await deps.startRun(STARTS[action.what].workflow, STARTS[action.what].inputs).catch((): RunStart => 'error');
       await deps.record({ profileId: who.profileId, action: name, target, result: run === 'started' ? 'ok' : 'refused', detail: run });
       return run === 'started' ? { ok: true, result: 'started' } : { ok: false, status: 502, error: `GitHub did not start it (${run}). It starts at its next time.` };
     }
@@ -823,7 +828,7 @@ function actionDeps(env: Env): ActionDeps {
       return data === true;
     },
     runJob: (key) => env.JOBS.get(env.JOBS.idFromName(key)).run({}),
-    startRun: (workflow) => startRun(env.OPS_RUN_GITHUB_TOKEN, workflow),
+    startRun: (workflow, inputs) => startRun(env.OPS_RUN_GITHUB_TOKEN, workflow, fetch, inputs),
     decideVerification: async (id, grant, profileId) => {
       const { data, error } = await db().rpc('org_verification_decide', { p_request: id, p_grant: grant, p_by: profileId });
       if (error) throw new Error(`org_verification_decide: ${error.message}`);

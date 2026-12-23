@@ -9,6 +9,19 @@
  */
 import { SETTING_LIMITS } from '../../../server/tutorialStages';
 
+/** The boxes of the stages on the map (x, y, width) and the size of the map; the foot of each box holds its button. */
+const MAP_BOX = { film: [176, 60, 190], look: [406, 232, 210], person: [856, 232, 190], change: [570, 402, 218], test: [950, 402, 130], tube: [856, 60, 190] } as const;
+const MAP_W = 1130, MAP_H = 690, BOX_H = 104, FOOT_Y = 62, FOOT_H = 36;
+/** The calendar: the top of its first row, a row's height, and the size of the drawing. */
+const CAL_T = 34, CAL_ROW = 122, CAL_H = CAL_T + 6 * CAL_ROW + 22;
+/** Where a stage's button stands over a drawing, as a share of it, since the drawing grows with the page. */
+const place = (sel: string, x: number, y: number, w: number, h: number, W: number, H: number) =>
+  `${sel} { left: ${(100 * x / W).toFixed(3)}%; top: ${(100 * y / H).toFixed(3)}%; width: ${(100 * w / W).toFixed(3)}%; height: ${(100 * h / H).toFixed(3)}%; }`;
+const RUN_CSS = [
+  ...Object.entries(MAP_BOX).map(([k, [x, y, w]]) => place(`.vs-map .vs-run.r-${k}`, x + 8, y + FOOT_Y, w - 16, FOOT_H, MAP_W, MAP_H)),
+  ...['film', 'look', 'person', 'change', 'test', 'tube'].map((k, r) => place(`.vs-calin .vs-run.r-${k}`, 18, CAL_T + r * CAL_ROW + 70, 226, FOOT_H, MAP_W, CAL_H))
+].join('\n');
+
 /** The look. A stage has one color on the map, the calendar, its panel and the grid of squares (pageLists.ts). */
 export const VS_CSS = String.raw`
 .vs { --st-film: var(--ink2); --st-look: var(--red); --st-person: var(--amber); --st-change: var(--primary); --st-test: var(--primary); --st-tube: var(--blue); }
@@ -33,11 +46,22 @@ export const VS_CSS = String.raw`
 .vs-new { display: inline-flex; gap: 8px; align-items: center; min-height: 48px; font-size: 14px; } .vs-new i { width: 14px; height: 14px; border-radius: 3px; }
 .vs .dayon { fill: var(--soft); } .vs .rule { stroke: var(--line); } .vs .nowline { stroke: var(--ink); stroke-width: 2; }
 .vs .open { fill-opacity: .35; }
+/* Run now, in the foot of each stage's box: a button when the stage can start early, else why it cannot, in a word or two. */
+.vs :is(.vs-map, .vs-calin) { container-type: inline-size; } .vs-calin { position: relative; }
+.vs-map .vs-run, .vs-calin .vs-run { position: absolute; box-sizing: border-box; min-height: 0; padding: 0 4px; font-size: clamp(11px, 1.25cqw, 15px); line-height: 1.1; border-radius: 8px; display: flex; gap: .45em; align-items: center; justify-content: center; white-space: nowrap; }
+.vs-run svg { width: 1.15em; height: 1.15em; fill: currentColor; flex: none; }
+button.vs-run { color: var(--primary); border-color: var(--primary); text-decoration: none; cursor: pointer; } button.vs-run:hover, button.vs-run:focus-visible { background: var(--primary); color: #fff; }
+span.vs-run { color: var(--muted); font-weight: 500; }
+.vs-map.past .vs-run, .vs-list.past .vs-run { visibility: hidden; }
+/* The answer of a tap on the drawing stands at the top of the page: here it would move the drawing. */
+.vs-map > .here, .vs-calin > .here { display: none; }
+${RUN_CSS}
 /* On a phone the map is a list of the stages in the order of the path, and the calendar scrolls sideways. */
 .vs-list { display: none; }
-.vs-list button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; text-align: start; min-height: 56px; padding: 10px 12px; margin: 0 0 8px; background: var(--soft); border-inline-start: 5px solid var(--line); }
-.vs-list button small { grid-column: 1; font-weight: 400; } .vs-list button b { font-size: 20px; grid-row: 1 / 3; grid-column: 2; align-self: center; }
-.vs-list svg { grid-column: 1 / -1; width: 100%; height: auto; max-width: 340px; }
+.vs-list > div { margin: 0 0 8px; } .vs-list .vs-run { display: flex; gap: 8px; align-items: center; justify-content: center; min-height: 48px; width: 100%; font-size: 15px; } .vs-list span.vs-run { min-height: 32px; font-size: 14px; }
+.vs-list [data-stage] { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; text-align: start; min-height: 56px; padding: 10px 12px; margin: 0 0 4px; background: var(--soft); border-inline-start: 5px solid var(--line); }
+.vs-list [data-stage] small { grid-column: 1; font-weight: 400; } .vs-list [data-stage] b { font-size: 20px; grid-row: 1 / 3; grid-column: 2; align-self: center; }
+.vs-list [data-stage] svg { grid-column: 1 / -1; width: 100%; height: auto; max-width: 340px; }
 .vs-list .s-look { border-inline-start-color: var(--st-look); } .vs-list .s-person { border-inline-start-color: var(--st-person); } .vs-list .s-change, .vs-list .s-test { border-inline-start-color: var(--st-change); }
 .vs-list .s-tube { border-inline-start-color: var(--st-tube); } .vs-list .s-film { border-inline-start-color: var(--st-film); } .vs-list .s-up { border-inline-start-color: var(--green); }
 .vs-foot { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
@@ -83,7 +107,7 @@ export const VS_CSS = String.raw`
 /* A still of the video's own film, where a card has no picture (cardPicture). */
 .vstill { margin: 0; } .vstill video { display: block; width: min(340px, 100%); aspect-ratio: 16 / 9; background: #000; border: 1px solid var(--line); border-radius: 8px; }
 .vstill figcaption { font-size: 12px; color: var(--ink2); margin: 4px 0 0; }
-@media (max-width: 760px) { .vs .vs-map { display: none; } .vs-list { display: block; } .vs-cal { overflow-x: auto; } .vs-cal svg.vsdraw { width: 900px; } }
+@media (max-width: 760px) { .vs .vs-map { display: none; } .vs-list { display: block; } .vs-cal { overflow-x: auto; } .vs-calin { width: 900px; } }
 `;
 
 /** Pure: apps/admin/test/videoStages.test.ts runs these with new Function. */
@@ -153,6 +177,35 @@ function stStep(key, value, way) {
   const next = Math.max(lim[0], Math.min(lim[1], way > 0 ? Math.floor(value / by) * by + by : Math.ceil(value / by) * by - by));
   return next === value ? null : next;
 }
+/**
+ * Whether a stage can start early, for its button Run now: { can, words, why }. can: a tap starts it, or opens the
+ * cards of the stage where a person answers. words: what the button says, or the few words in its place. why: the
+ * sentence with them. more: { plan: when Claude's plan starts again, or '', tubeFull: YouTube takes no more today,
+ * clock: a time as the page writes it, cards: the cards to answer, sent: when Run now was pressed here, or 0 }.
+ */
+function stRun(st, key, now, more) {
+  const off = (words, why) => ({ can: false, words, why }), on = (why) => ({ can: true, words: key === 'person' ? 'Answer now' : 'Run now', why });
+  // The test films are read by the run that makes the changes.
+  const run = key === 'look' ? st.lookRun : key === 'change' || key === 'test' ? st.changeRun : null, n = (st.lines[key] || []).length;
+  if (key === 'up') return null;
+  if (key === 'person') return more.cards ? on('Open the cards that wait for an answer.') : off('Nothing waits', 'No card waits for an answer.');
+  if (key === 'film' ? st.filming.on : run && run.status === 'in_progress') return off('Runs now', key === 'film' ? 'A filming runs now.' : key === 'look' ? 'Claude looks now.' : 'Claude works on the changes and the test films now.');
+  // GitHub needs a moment before it shows a run that a tap here started.
+  const seen = run && Date.parse(run.at) > more.sent - 5000;
+  if ((run && run.status !== 'completed') || (more.sent && now - more.sent < 120000 && !seen)) return off('Starts soon', 'It is started. It begins in a moment.');
+  if (key === 'film') return on('Film each video that changed, in each language that is on.');
+  if (key !== 'look' && !n) return off('Nothing waits', 'No video waits here.');
+  if (key === 'tube') return more.tubeFull ? off('Full until ' + more.clock(stNext('tube', now)), 'YouTube takes no more videos today. Its next day starts at ' + more.clock(stNext('tube', now)) + '.') : on('Put up the films that wait, until YouTube takes no more.');
+  // A test film that passed goes live without Claude.
+  if (key === 'test') return on('Read the test films that are ready. A change that passed goes live.');
+  if (more.plan) return off('Claude\'s plan is full', 'Claude\'s plan is used up. It starts again ' + more.plan + '.');
+  return on(key === 'look' ? 'Claude looks at the films that failed or were held, up to ' + st.settings.lookFilms + '.' : 'Claude makes the changes that wait, up to ' + st.settings.fixChanges + '.');
+}
+/** Whether YouTube took all it takes today, from the days of the tab YouTube use. */
+function stTubeFull(youtube, now) {
+  const day = youtube && youtube.days && youtube.days[0];
+  return !!day && day.stop === 'units' && day.day === new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+}
 /** The picture of a video's problem: the card's own, one from a change to the video, or a still of the film the card is about. Null: none. */
 function cardPicture(a) {
   if ((a.pictures || []).length) return { picture: a.pictures[0] };
@@ -184,12 +237,30 @@ function vsSub(d, key) {
   if (key === 'tube') return 'about ' + num(stPerDay(st, 'tube')) + ' each day';
   return 'all ' + num(vsN(st, 'up')) + ' videos';
 }
-/** A look an admin started that waits or runs now. */
+/** A look that waits or runs now. */
 const vsLooks = (st) => !!st.lookRun && st.lookRun.status !== 'completed';
 const vsAttrs = (key, label) => ' data-stage="' + key + '" role="button" tabindex="0" aria-expanded="' + (vsOpen === key) + '" aria-label="' + esc(label) + '"';
 
+/** When Run now was pressed here, by the action it takes, until GitHub shows the run. */
+const VS_SENT = {};
+/** The action of a stage's Run now: the test films are read by the run that makes the changes. */
+const VS_START = { film: 'film', look: 'look', change: 'change', test: 'change', tube: 'tube' };
+/** Whether a stage can start early now (stRun), with what the page knows of the plan, YouTube and the cards. */
+function vsCan(d, key) {
+  const now = Date.now(), full = claudeLimit(results, now);
+  return stRun(d.stages, key, now, { plan: full ? limitWhen(full) : '', tubeFull: stTubeFull(d.youtube, now), clock: vsClock, cards: key === 'person' ? videoTabs(withSends(d), null).you.length : 0, sent: VS_SENT[VS_START[key]] || 0 });
+}
+/** A stage's button Run now, the same on the map, the calendar, the phone's list and its panel; or why it cannot start now. */
+function vsRunHtml(d, key, cls) {
+  const r = vsCan(d, key);
+  if (!r) return '';
+  if (!r.can) return '<span class="' + cls + ' r-' + key + '" data-help="' + esc(r.why) + '">' + esc(r.words) + '</span>';
+  return '<button type="button" class="' + cls + ' r-' + key + '"' + (key === 'person' ? ' data-tabgo="vtab:you"' : ' data-vsstart="' + VS_START[key] + '"') + ' data-help="' + esc(r.why) + '" aria-label="' + esc(r.words + ': ' + STAGE[key].name) + '">' + (key === 'person' ? '' : VR_ICON.play) + esc(r.words) + '</button>';
+}
+const vsRuns = (d) => STAGE_KEYS.slice(0, 6).map((key) => vsRunHtml(d, key, 'vs-run')).join('');
+
 /** The map's piles (x, y, width, height) and the middle of each stage's box; the slider flies squares between them (pageVideoReplay.ts). */
-const VS_PILE = { film: [10, 72, 128, 84], tube: [470, 34, 338, 138], look: [176, 232, 190, 92], person: [700, 232, 118, 84], change: [406, 402, 128, 64], test: [824, 402, 98, 64], up: [18, 560, 1086, 78] };
+const VS_PILE = { film: [10, 72, 128, 84], tube: [470, 34, 338, 138], look: [176, 232, 190, 92], person: [700, 232, 118, 84], change: [406, 402, 128, 64], test: [824, 402, 98, 64], up: [18, 598, 1086, 78] };
 const VS_BOX = { film: [271, 92], tube: [951, 92], look: [511, 264], person: [951, 264], change: [679, 434], test: [1015, 434] };
 /** The map: each stage a box, and in front of it the squares of the videos that wait for it. */
 function vsMap(d) {
@@ -198,45 +269,46 @@ function vsMap(d) {
   const arr = (p) => '<path class="arr" marker-end="url(#vs-a)" d="' + p + '"/>';
   // A pile's words stand over its squares; both stand in front of the stage they wait for.
   const pile = (key) => { const [x, y, w, h] = VS_PILE[key], n = vsN(st, key), m = vsNew(st, key), fit = stFit(n, w, h); return t(x, y - 9, vsCount(n), 'b" data-pn="' + key) + '<path class="c-none" data-pile="' + key + '-none" d="' + stSquares(0, m, fit, x, y) + '"/><path class="c-' + key + '" data-pile="' + key + '" d="' + stSquares(m, n, fit, x, y) + '"/>'; };
-  const box = (key, x, y, w) => '<g' + vsAttrs(key, STAGE[key].name + ': ' + vsSaid(st, key) + '. Open how it works.') + '><rect class="box" x="' + x + '" y="' + y + '" width="' + w + '" height="64" rx="10"/><rect class="c-' + key + '" x="' + x + '" y="' + y + '" width="' + w + '" height="5" rx="2.5"/>' +
-    t(x + w / 2, y + 31, STAGE[key].name, 'b', 'middle') + t(x + w / 2, y + 51, vsSub(d, key), 'm', 'middle') + '</g>';
-  let s = '<svg class="vsdraw" viewBox="0 0 1130 652" role="group" aria-label="The path of a tutorial video"><defs><marker id="vs-a" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path class="arrhead" d="M0 0L8 4L0 8z"/></marker></defs>';
+  const BOX = ${JSON.stringify(MAP_BOX)};
+  const box = (key) => { const [x, y, w] = BOX[key]; return '<g' + vsAttrs(key, STAGE[key].name + ': ' + vsSaid(st, key) + '. Open how it works.') + '><rect class="box" x="' + x + '" y="' + y + '" width="' + w + '" height="${BOX_H}" rx="10"/><rect class="c-' + key + '" x="' + x + '" y="' + y + '" width="' + w + '" height="5" rx="2.5"/>' +
+    t(x + w / 2, y + 31, STAGE[key].name, 'b', 'middle') + t(x + w / 2, y + 51, vsSub(d, key), 'm', 'middle') + '</g>'; };
+  let s = '<svg class="vsdraw" viewBox="0 0 ${MAP_W} ${MAP_H}" role="group" aria-label="The path of a tutorial video"><defs><marker id="vs-a" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path class="arrhead" d="M0 0L8 4L0 8z"/></marker></defs>';
   // Filming, then YouTube when the film passes.
-  s += pile('film') + arr('M142 92H168') + box('film', 176, 60, 190);
-  s += arr('M366 92H458') + t(412, 82, 'passed', 'm', 'middle') + pile('tube') + arr('M812 92H848') + box('tube', 856, 60, 190);
+  s += pile('film') + arr('M142 92H168') + box('film');
+  s += arr('M366 92H458') + t(412, 82, 'passed', 'm', 'middle') + pile('tube') + arr('M812 92H848') + box('tube');
   // A film that failed or was held: Claude's look, then a person when Claude is not sure.
-  s += arr('M271 124V204') + t(281, 156, 'failed or held', 'm') + pile('look') + arr('M370 264H398') + box('look', 406, 232, 210);
-  s += arr('M616 264H688') + t(652, 254, 'not sure', 'm', 'middle') + pile('person') + arr('M822 264H848') + box('person', 856, 232, 190);
+  s += arr('M271 164V204') + t(281, 189, 'failed or held', 'm') + pile('look') + arr('M370 264H398') + box('look');
+  s += arr('M616 264H688') + t(652, 254, 'not sure', 'm', 'middle') + pile('person') + arr('M822 264H848') + box('person');
   // The change, its test film, and back to the filming.
-  s += arr('M440 296V372') + t(450, 330, 'sure', 'm') + arr('M951 296V346H520V372') + t(951, 366, 'the answer', 'm', 'middle') + pile('change') + arr('M538 434H562') + box('change', 570, 402, 218);
-  s += arr('M788 434H812') + pile('test') + arr('M926 434H942') + box('test', 950, 402, 130);
-  s += arr('M1015 466V492H74V168') + t(84, 484, 'the change is live: filmed again', 'm');
+  s += arr('M440 336V372') + t(450, 358, 'sure', 'm') + arr('M951 336V346H520V372') + t(951, 366, 'the answer', 'm', 'middle') + pile('change') + arr('M538 434H562') + box('change');
+  s += arr('M788 434H812') + pile('test') + arr('M926 434H942') + box('test');
+  s += arr('M1015 506V528H74V168') + t(84, 520, 'the change is live: filmed again', 'm');
   // Every video, as it is on YouTube.
-  s += arr('M1100 92V522') + '<path class="arr" d="M1046 92H1100"/>';
+  s += arr('M1100 92V560') + '<path class="arr" d="M1046 92H1100"/>';
   const n = [st.up.now.length, st.up.old.length, st.up.none.length], u = VS_PILE.up, fit = stFit(n[0] + n[1] + n[2], u[2], u[3]);
-  s += '<g' + vsAttrs('up', 'On YouTube: ' + num(n[0]) + ' up to date, ' + num(n[1]) + ' with an older film, ' + num(n[2]) + ' not up yet. Open the list.') + '><rect class="box" x="4" y="526" width="1120" height="122" rx="10"/>' +
-    t(18, 548, 'On YouTube: all ' + num(n[0] + n[1] + n[2]) + ' videos', 'b') + vsUpKey(n, 330) +
+  s += '<g' + vsAttrs('up', 'On YouTube: ' + num(n[0]) + ' up to date, ' + num(n[1]) + ' with an older film, ' + num(n[2]) + ' not up yet. Open the list.') + '><rect class="box" x="4" y="564" width="1120" height="122" rx="10"/>' +
+    t(18, 586, 'On YouTube: all ' + num(n[0] + n[1] + n[2]) + ' videos', 'b') + vsUpKey(n, 330) +
     '<path class="c-now" data-pile="now" d="' + stSquares(0, n[0], fit, u[0], u[1]) + '"/><path class="c-old" data-pile="old" d="' + stSquares(n[0], n[0] + n[1], fit, u[0], u[1]) + '"/><path class="c-none" data-pile="none" d="' + stSquares(n[0] + n[1], n[0] + n[1] + n[2], fit, u[0], u[1]) + '"/></g>';
   return s + '</svg>';
 }
 const VS_UP = [['now', 'Up to date'], ['old', 'Older film'], ['none', 'Not on YouTube yet']];
 /** The panel of the videos on YouTube shows those that are not there first. */
 const VS_UP_LIST = [VS_UP[2], VS_UP[1], VS_UP[0]];
-const vsUpKey = (n, x) => VS_UP.map((u, i) => '<rect class="c-' + u[0] + '" x="' + (x + i * 190) + '" y="537" width="12" height="12" rx="3"/><text x="' + (x + 18 + i * 190) + '" y="548">' + u[1] + ' <tspan class="b" data-pn="' + u[0] + '">' + num(n[i]) + '</tspan></text>').join('');
+const vsUpKey = (n, x) => VS_UP.map((u, i) => '<rect class="c-' + u[0] + '" x="' + (x + i * 190) + '" y="575" width="12" height="12" rx="3"/><text x="' + (x + 18 + i * 190) + '" y="586">' + u[1] + ' <tspan class="b" data-pn="' + u[0] + '">' + num(n[i]) + '</tspan></text>').join('');
 /** The map on a phone: the stages as buttons in the order of the path, each with its line. */
 function vsList(d) {
   const st = d.stages;
   return '<div class="vs-list">' + STAGE_KEYS.map((key) => {
     const n = vsN(st, key), m = key === 'up' ? 0 : vsNew(st, key), fit = stFit(n, 340, 70), h = Math.ceil(n / fit.cols) * (fit.s + 2), a = st.up.now.length, b = a + st.up.old.length;
-    return '<button type="button" class="s-' + key + '" data-stage="' + key + '" aria-expanded="' + (vsOpen === key) + '"><span>' + esc(STAGE[key].name) + '</span><small>' + esc(key === 'up' ? num(a) + ' up to date, ' + num(b - a) + ' with an older film, ' + num(n - b) + ' not on YouTube yet' : vsSub(d, key)) + (m ? '<br>' + num(m) + ' not on YouTube yet' : '') + '</small><b>' + num(n) + '</b>' +
+    return '<div><button type="button" class="s-' + key + '" data-stage="' + key + '" aria-expanded="' + (vsOpen === key) + '"><span>' + esc(STAGE[key].name) + '</span><small>' + esc(key === 'up' ? num(a) + ' up to date, ' + num(b - a) + ' with an older film, ' + num(n - b) + ' not on YouTube yet' : vsSub(d, key)) + (m ? '<br>' + num(m) + ' not on YouTube yet' : '') + '</small><b>' + num(n) + '</b>' +
       (n ? '<svg viewBox="0 0 340 ' + h + '" aria-hidden="true">' + (key === 'up' ? '<path class="c-now" d="' + stSquares(0, a, fit, 0, 0) + '"/><path class="c-old" d="' + stSquares(a, b, fit, 0, 0) + '"/><path class="c-none" d="' + stSquares(b, n, fit, 0, 0) + '"/>'
-        : '<path class="c-none" d="' + stSquares(0, m, fit, 0, 0) + '"/><path class="c-' + key + '" d="' + stSquares(m, n, fit, 0, 0) + '"/>') + '</svg>' : '') + '</button>';
+        : '<path class="c-none" d="' + stSquares(0, m, fit, 0, 0) + '"/><path class="c-' + key + '" d="' + stSquares(m, n, fit, 0, 0) + '"/>') + '</svg>' : '') + '</button>' + vsRunHtml(d, key, 'vs-run') + '</div>';
   }).join('') + '</div>';
 }
 
 /** The calendar: a row for each stage, when it works in the next days, and how many videos then still wait. */
 function vsCalendar(d) {
-  const st = d.stages, now = Date.now(), DAYS = 6, X0 = 270, X1 = 1120, W = (X1 - X0) / DAYS, H = 84, T = 34;
+  const st = d.stages, now = Date.now(), DAYS = 6, X0 = 270, X1 = 1120, W = (X1 - X0) / DAYS, H = ${CAL_ROW}, T = ${CAL_T};
   const first = new Date(now); first.setHours(0, 0, 0, 0);
   const x = (at) => X0 + W * (at - first.getTime()) / 86400000, end = first.getTime() + DAYS * 86400000;
   const t = (px, y, s, c, a) => '<text x="' + px.toFixed(1) + '" y="' + y + '"' + (c ? ' class="' + c + '"' : '') + (a ? ' text-anchor="' + a + '"' : '') + '>' + esc(s) + '</text>';
@@ -292,18 +364,20 @@ function vsSetting(st, key, label) {
 /** What a stage does at a time, when it works next, and what an admin may change or start there. */
 function vsCapacity(d, key) {
   const st = d.stages, f = st.filming, now = Date.now(), n = vsN(st, key), turns = STAGE_KEYS.indexOf(key) < 6 && key !== 'film' && key !== 'person' && key !== 'test' ? stTurns(st, key) : null;
-  const p = (s) => '<p>' + s + '</p>', start = (what, words, off) => '<button type="button" class="primary" data-vsstart="' + what + '"' + (off ? ' disabled' : '') + '>' + words + '</button>';
-  const link = (href, words) => href ? outLink(href, words) : '';
-  if (key === 'film') return p('Now: ' + esc(f.now ? vsSub(d, 'film') : 'no filming runs') + '. Next: ' + vsClock(stNext('film', now)) + ', each day. One language takes 1 to 2 hours.') + vsSetting(st, 'filmLanguages', 'languages at the same time') +
-    '<div class="vs-do">' + start('film', 'Film now', f.queued > 0) + (f.queued > 0 ? '<span>One more filming waits already.</span>' : f.now ? '<span>It starts when the filming that runs now ends.</span>' : '') + link(f.url, 'The last filming') + '</div>' +
+  const p = (s) => '<p>' + s + '</p>', link = (href, words) => href ? outLink(href, words) : '';
+  // Run now, or why the stage cannot start now, as in its box on the map; then what is said or linked beside it.
+  const go = (more) => { const r = vsCan(d, key); return '<div class="vs-do">' + (r.can ? vsRunHtml(d, key, 'primary') : '') + '<span>' + esc(r.why) + '</span>' + (more || '') + '</div>'; };
+  if (key === 'film') return p('Now: ' + esc(f.now ? vsSub(d, 'film') : f.on ? 'a filming starts' : 'no filming runs') + '. Next: ' + vsClock(stNext('film', now)) + ', each day. One language takes 1 to 2 hours.') + vsSetting(st, 'filmLanguages', 'languages at the same time') +
+    go((f.on ? f.queued > 0 ? '<span>One more filming waits already.</span>' : '<button type="button" data-vsstart="film">Film again after it</button>' : '') + link(f.url, 'The last filming')) +
     '<details class="vtech"><summary>Languages that are filmed each night</summary>' + d.languages.map((l) => filmingSwitch(l.language, l.nightly, d.videos.filter((v) => v.language === l.language).length)).join('') + '</details>';
-  if (key === 'look') { const run = vsLooks(st) ? st.lookRun.url : ((st.looks || [])[0] || {}).runUrl; return p(vsLooks(st) ? 'Claude looks now.' : 'Next: ' + vsClock(stNext('look', now)) + ', each day.' + (turns ? ' At this speed the line ends after ' + num(turns) + (turns === 1 ? ' look.' : ' looks.') : '')) + vsSetting(st, 'lookFilms', 'films at each look') +
-    '<div class="vs-do">' + start('look', 'Look now', vsLooks(st)) + link(run, vsLooks(st) ? 'Watch it work' : 'The last look') + '</div>'; }
-  if (key === 'person') return p('It has no limit and no end time. A video waits here until a person answers.') + '<div class="vs-do"><button type="button" class="primary" data-tabgo="vtab:you">Open the cards to answer</button></div>';
-  if (key === 'change') return p('Next: ' + vsClock(stNext('change', now)) + ', then each 30 minutes. Claude writes one change after the other.' + (turns ? ' At this speed the line ends after ' + num(turns) + (turns === 1 ? ' start.' : ' starts.') : '')) + vsSetting(st, 'fixChanges', 'changes at each start');
-  if (key === 'test') return p('All the test films are made at the same time. A test film can fail 3 times. Then a person answers.');
+  if (key === 'look') { const run = vsLooks(st) ? st.lookRun.url : ((st.looks || [])[0] || {}).runUrl; return p('Next: ' + vsClock(stNext('look', now)) + ', each day.' + (turns ? ' At this speed the line ends after ' + num(turns) + (turns === 1 ? ' look.' : ' looks.') : '')) + vsSetting(st, 'lookFilms', 'films at each look') +
+    go(link(run, vsLooks(st) ? 'Watch it work' : 'The last look')); }
+  const changes = st.changeRun ? link(st.changeRun.url, st.changeRun.status === 'completed' ? 'The last run' : 'Watch it work') : '';
+  if (key === 'person') return p('It has no limit and no end time. A video waits here until a person answers.') + go();
+  if (key === 'change') return p('Next: ' + vsClock(stNext('change', now)) + ', then each 30 minutes. Claude writes one change after the other.' + (turns ? ' At this speed the line ends after ' + num(turns) + (turns === 1 ? ' start.' : ' starts.') : '')) + vsSetting(st, 'fixChanges', 'changes at each start') + go(changes);
+  if (key === 'test') return p('All the test films are made at the same time, as soon as the change is written. Claude reads the ones that are ready at ' + vsClock(stNext('change', now)) + ', then each 30 minutes. A test film can fail 3 times. Then a person answers.') + go(changes);
   if (key === 'tube') return p('About ' + num(stPerDay(st, 'tube')) + ' videos go up each day.' + (turns ? ' At this speed the line ends in ' + num(turns) + (turns === 1 ? ' day.' : ' days.') : '') + ' Next: ' + vsClock(stNext('tube', now)) + ', when YouTube starts a new day.') +
-    p('Google sets the limit: 100 uploads and 10,000 units each day, and a lower limit for each new channel. It cannot change here.') + '<div class="vs-do"><button type="button" class="primary" data-vsrun="tutorial-publish">Upload now</button><button type="button" data-tabgo="vtab:yt">See the use of each day</button></div>';
+    p('Google sets the limit: 100 uploads and 10,000 units each day, and a lower limit for each new channel. It cannot change here.') + go('<button type="button" data-tabgo="vtab:yt">See the use of each day</button>');
   return '<p class="vs-key">' + VS_UP.map((u) => '<span><i class="c-' + u[0] + '"></i>' + u[1] + ' <b>' + num(st.up[u[0]].length) + '</b></span>').join('') + '</p>' + p(num(Math.round(100 * st.up.now.length / Math.max(1, n))) + '% of the videos are up to date.');
 }
 
@@ -450,8 +524,8 @@ function videoStagesHtml(raw) {
   setTimeout(() => { vrMount(); lnCardAgain('vsvideo'); }, 0);
   const d = withSends(raw), tab = (k, words) => '<button type="button" role="tab" aria-selected="' + (vsView === k) + '" data-vsview="' + k + '">' + words + '</button>';
   return '<div class="vs" id="vs"><div class="vs-top"><div class="vtabs" role="tablist" aria-label="Where every video is">' + tab('map', 'Map') + tab('cal', 'Calendar') + '</div>' + (d.stages.up.none.length ? '<button type="button" class="vs-new" data-stage="up" aria-expanded="' + (vsOpen === 'up') + '"><i class="c-none"></i>Not on YouTube yet <b>' + num(d.stages.up.none.length) + '</b></button>' : '') + '</div>' +
-    (vsView === 'cal' ? '<div class="vs-cal">' + vsCalendar(d) + '</div><p class="vs-foot">The times after now are estimates from the speed of the last 7 days. New films make the YouTube line longer.</p>'
-      : '<div class="vs-map">' + vsMap(d) + '</div>' + vsList(d) + vrHtml() + '<p class="vs-foot">Each square is one video in one language. It stands in front of the stage that it waits for. A video that waits for a repair can also wait for YouTube or for the next filming.</p>') +
+    (vsView === 'cal' ? '<div class="vs-cal"><div class="vs-calin">' + vsCalendar(d) + vsRuns(d) + '</div></div><p class="vs-foot">The times after now are estimates from the speed of the last 7 days. New films make the YouTube line longer.</p>'
+      : '<div class="vs-map">' + vsMap(d) + vsRuns(d) + '</div>' + vsList(d) + vrHtml() + '<p class="vs-foot">Each square is one video in one language. It stands in front of the stage that it waits for. A video that waits for a repair can also wait for YouTube or for the next filming.</p>') +
     (vsOpen ? vsPanel(d) : '') + '</div>';
 }
 function vsRedraw(focus) {
@@ -470,19 +544,28 @@ function vsStage(key) {
   const p = vsOpen && $('vs-panel');
   if (p) { holdFree(); p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 }
+/** Run now. Its place says Starts soon until GitHub shows the run, so nobody starts it two times; 20 seconds later the page reads the stages again. */
+async function vsGo(button) {
+  const what = button.dataset.vsstart;
+  VS_SENT[what] = Date.now();
+  const body = await perform(what === 'tube' ? { kind: 'run', key: 'tutorial-publish' } : { kind: 'tutorial-start', what }, button);
+  if (!body || (body.result !== 'started' && body.result !== 'running')) { delete VS_SENT[what]; drawSummaryNow(); return; }
+  // The upload is a job, not a run on GitHub: reading the job answers nothing here, so its place is drawn again.
+  if (what === 'tube') drawSummaryNow();
+  setTimeout(() => reread(['videos']), 20000);
+}
 document.addEventListener('click', (e) => {
   const t = e.target.closest && e.target.closest('#vs') ? e.target : null;
   if (!t) return;
   const on = (s) => t.closest(s);
-  const view = on('[data-vsview]'), stage = on('[data-stage]'), v = on('[data-vsv]'), set = on('[data-vsset]'), start = on('[data-vsstart]'), run = on('[data-vsrun]');
+  const view = on('[data-vsview]'), stage = on('[data-stage]'), v = on('[data-vsv]'), set = on('[data-vsset]'), start = on('[data-vsstart]');
   if (view) { vsView = view.dataset.vsview; try { localStorage.setItem('vsView', vsView); } catch (err) { /* only this visit */ } vsRedraw('[data-vsview="' + vsView + '"]'); }
   else if (stage) vsStage(stage.dataset.stage);
   else if (on('[data-vsclose]')) vsStage(vsOpen);
   else if (on('[data-vsall]')) { vsAll = true; vsRedraw(); }
   else if (v) lnOpen('vsvideo', v.dataset.vsv);
   else if (set) perform({ kind: 'tutorial-setting', key: set.dataset.vsset, value: Number(set.dataset.v) }, set);
-  else if (start) perform({ kind: 'tutorial-start', what: start.dataset.vsstart }, start);
-  else if (run) perform({ kind: 'run', key: run.dataset.vsrun }, run);
+  else if (start) vsGo(start);
 });
 document.addEventListener('keydown', (e) => {
   const g = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('#vs g[data-stage]');
