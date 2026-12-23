@@ -581,6 +581,32 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
     expect(ra.ended).toEqual({ how: 'stalled' });
   });
 
+  // 2026-12-23: the clock was read once a minute, so a phone that had gone held the other for up to two (101 seconds in the
+  // three-phone test, 120 in the field's records).
+  it('a teammate who goes quiet is noticed at about a minute, and one slow for less than that is waited for', async () => {
+    for (const goes of [false, true]) {
+      const [a, b] = await two();
+      const pair = pairOf();
+      const have = b.client.nearbyHave.bind(b.client);
+      let calls = 0;
+      // Slow with the first, so its last word comes some way into the other's minute; the third, before `done`, never ends where it goes.
+      b.client.nearbyHave = async () => {
+        calls += 1;
+        if (calls === 1) await time.sleep(goes ? 5_000 : 50_000);
+        return calls === 3 && goes ? new Promise(() => undefined) : have();
+      };
+      const began = time.now();
+      let tookMs = 0;
+      void sessionFor(b, 'r', pair.b, time).run();
+      const [ra] = await settled(time, sessionFor(a, 'i', pair.a, time).run().then((r) => { tookMs = time.now() - began; return r; }));
+      // Whichever phone's clock runs out first closes the link, and the other hears it close.
+      expect(goes ? ['stalled', 'dropped'] : ['done']).toContain(ra.ended.how);
+      if (!goes) continue;
+      expect(tookMs).toBeGreaterThanOrEqual(65_000);
+      expect(tookMs).toBeLessThanOrEqual(80_000);
+    }
+  });
+
   it('a sender that could not send all it knows of says so', async () => {
     const [a, b] = await two();
     a.client.nearbyHoldsLess = async () => true;

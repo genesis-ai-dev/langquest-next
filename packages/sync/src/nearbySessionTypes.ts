@@ -189,6 +189,29 @@ export type NearbySessionEnd =
   /** The port failed, not the teammate: only the store can throw here. */
   | { how: 'failed'; error: string };
 
+/**
+ * Where a session's time went and how much crossed the radio, for diagnostics (2026-12-23): a session said only how long it
+ * took in all, so why one of 26 files took three minutes could not be told. Measures alone, never what moved or with whom.
+ */
+export interface NearbySpent {
+  /** Bringing up the link that moves files, every attempt together. */
+  linkUpMs: number;
+  /** Documents: a starting copy and the library documents, asked for and answered. */
+  docsMs: number;
+  /** Files, from the first list of what each holds to the last one in. */
+  filesMs: number;
+  /** This phone's own work, such as reading its library, however many at once. It falls inside the others and between them. */
+  ownMs: number;
+  /** Bytes of files that came, kept or not, and that went. */
+  filesIn: number;
+  filesOut: number;
+  /** Bytes of everything else that came and went, as it crossed the radio: work, lists and documents. */
+  textIn: number;
+  textOut: number;
+}
+
+export const emptySpent = (): NearbySpent => ({ linkUpMs: 0, docsMs: 0, filesMs: 0, ownMs: 0, filesIn: 0, filesOut: 0, textIn: 0, textOut: 0 });
+
 /** Plain data for the screen. */
 export interface NearbySessionReport {
   role: NearbyRole;
@@ -284,6 +307,7 @@ export interface NearbySessionReport {
    * everything that moved on the link, its own asks too, and showed about twice the inviter's number.
    */
   copyTaken: { parts: number };
+  spent: NearbySpent;
   /** What this phone took of the library documents its language uses, as any member (`library`), or null when it asked for none. */
   topUp: LibraryDocsTaken | null;
   /** With `library-files` on both sides: library files this phone said it holds, how many of theirs it could use, and how many it got and served. */

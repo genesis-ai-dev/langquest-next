@@ -301,6 +301,7 @@ export class NearbyFilesStep {
     try {
       await this.wire.link().sendFile({ transferId: ask.transferId, uri: answer.uri, size: answer.size });
       this.fileBytesMoved += answer.size;
+      this.wire.report.spent.filesOut += answer.size;
       if (reference && this.wire.report.libraryFiles) this.wire.report.libraryFiles.served += 1;
       else files.served += 1;
     } catch (err) {
@@ -480,6 +481,7 @@ export class NearbyFilesStep {
       }
       // What crossed the radio counts against the session's limit, kept or not, unless the person asked for it (2026-11-30).
       if (!this.askedFiles.has(file.hash)) this.fileBytesMoved += outcome.size;
+      report.spent.filesIn += outcome.size;
       // Native wrote and hashed it. A teammate's wrong bytes never get this file's name. A file named by its
       // address has no hash to hold it to: it comes on the teammate's word, and is fetched again once online.
       if (file.group !== 'link' && outcome.sha256 !== file.hash) {
