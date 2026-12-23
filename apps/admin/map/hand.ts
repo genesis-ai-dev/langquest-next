@@ -681,9 +681,9 @@ export class Hand {
     const { editor } = this;
     if (editor.menus.isOpen) editor.menus.close();
     else if (this.drag || this.drawing) this.cancel();
-    else if (field) field.blur();
+    else if (field) editor.el('map').focus({ preventScroll: true });
     else if (editor.look) editor.closeLook();
-    else if (editor.walk.on) editor.walk.stop();
+    else if (editor.walk.on) editor.walk.back();
     else if (editor.replay.on) editor.replay.stop();
     else if (editor.selected || editor.line || editor.panelName) { editor.line = null; editor.panelName = null; editor.select(null); }
     else editor.full.leave();

@@ -93,12 +93,15 @@ function smScript() {
   });
   return smAsked;
 }
+async function smRead(path) {
+  const s = await api('/ops/api/' + path);
+  if (s.state !== 'ok') throw new Error(s.error || s.setup || 'no answer');
+  return s.data;
+}
 const smHost = {
-  load: async (fresh) => {
-    const s = await api('/ops/api/stagemap' + (fresh ? '?fresh=1' : ''));
-    if (s.state !== 'ok') throw new Error(s.error || s.setup || 'no answer');
-    return s.data;
-  },
+  load: (fresh) => smRead('stagemap' + (fresh ? '?fresh=1' : '')),
+  issues: async () => (await smRead('issues')).issues.map((i) => ({ n: i.number, title: i.title, state: i.state, changed: Date.parse(i.updatedAt) / 1000 })),
+  issueWay: (n) => smRead('issueway?issue=' + n),
   shared: {
     list: () => api('/ops/api/mapdrafts'),
     versions: (id) => api('/ops/api/mapdrafts/' + encodeURIComponent(id)),

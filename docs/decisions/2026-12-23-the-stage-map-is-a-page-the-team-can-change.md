@@ -61,3 +61,9 @@ together only when the person holds them at a point that they share. A line
 that nobody touched still follows the rules above. Lines have the color of the
 stage that they go into. The cost: a person can now draw a line under a stage;
 "Clean up" takes it out again.
+
+Amended (2026-12-23, Caleb Koster): "Follow one issue" shows a real issue. A
+person searches or selects it in a list and watches the way that it went.
+Before, the person chose a source and each exit by hand, which showed only
+what could happen, and he found it confusing. The way comes from records the
+database already keeps, so there is no migration.

@@ -21,6 +21,7 @@ import { claudeRun, NOTE_STEPS_SQL, planOf, runAsk } from './sources/claudeRun';
 import { askedNumbers, PRS_MAX, prInfos } from './sources/prs';
 import { nightlySection } from './sources/nightly';
 import { roadmapSection } from './sources/roadmap';
+import { issueWaySection } from './sources/issueWay';
 import { ISSUE_FILE_PATH, issueDetail, issueFile, issueFileType, issueNumber, issuesSection } from './sources/issues';
 import { timingsSection } from './sources/timings';
 import { claudePlanSection } from './sources/claudePlan';
@@ -409,6 +410,12 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
   if (section === 'stagemap') {
     return json(await memo('stagemap', fresh, () => settle('stagemap', () => stageMapSection(env, fixes(env, fresh, keep),
       memo('videos', fresh, () => settle('videos', () => PROVIDERS['videos']!(env, keep)), keep)), 40_000), keep));
+  }
+  // The way that one issue went over that map (sources/issueWay.ts): read when an admin chooses the issue there.
+  if (section === 'issueway') {
+    const n = issueNumber(url.searchParams.get('issue') ?? '');
+    if (!n) return json({ error: 'issue: an issue such as LAN-12' }, 400);
+    return json(await memo('issueway:' + n, fresh, () => settle('issueway', () => issueWaySection(env, n)), keep));
   }
   const drafts = /^mapdrafts(?:\/([^/]+))?$/.exec(section);
   if (drafts) {
