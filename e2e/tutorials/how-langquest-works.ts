@@ -52,7 +52,7 @@ export const howLangQuestWorks: Tutorial = {
     },
     {
       screen: 'members_list',
-      say: 'Each person has a role. Admins and leads set up the work. Translators record. Reviewers check. Followers see the progress.',
+      say: 'Each person has a role. Admins and leads set up the work. Translators record. Reviewers check. Viewers see the progress.',
       stay: 0.4
     },
     {

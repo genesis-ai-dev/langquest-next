@@ -492,7 +492,7 @@ Steps:
 4. Tap "Get started".
 
 Expected:
-- On the web, the camera does not start by itself. The hint reads "Tap Scan to use the camera" and the button reads "Scan QR code".
+- On the web, the camera does not start by itself. The hint reads "Tap Scan QR code to use the camera" and the button reads "Scan QR code".
 - As soon as the link is pasted, the field clears, the card shows "Invite for Test Person", and the button reads "Scan a different code".
 - Step 3 opens the welcome as in AUTH-025.
 - Step 4 opens My Work, with Work, Map and Me tabs.
@@ -762,7 +762,7 @@ Steps:
 Expected:
 - An amber banner "This invite can't be used" with "This invite has expired. Ask {COORD's name} for a new one."
 - No "Join" or "I already have an account" button shows, and no terms line.
-- Step 2: the card and banner go. The scanner shows "Tap Scan to use the camera" (web) or offers "Scan QR code".
+- Step 2: the card and banner go. The scanner shows "Tap Scan QR code to use the camera" (web) or offers "Scan QR code".
 - Until then, the banner stays.
 
 Fixed (2026-10-12): the expired invite was let go a moment after it was read (the app held it only until its own expiry date), so the banner and card vanished by themselves.
@@ -885,7 +885,7 @@ Steps:
 3. Paste an invite link into "Or paste the code or link".
 
 Expected:
-- Step 1: the camera does not start. The hint reads "Tap Scan to use the camera".
+- Step 1: the camera does not start. The hint reads "Tap Scan QR code to use the camera".
 - Step 2: "Camera access is off. You can paste the code below."
 - Step 3: the invite card shows. Pasting works without the camera.
 
