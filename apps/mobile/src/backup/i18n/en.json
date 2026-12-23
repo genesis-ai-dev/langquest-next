@@ -211,7 +211,8 @@
       "damagedCount_other": "{{count, number}} damaged pieces left out",
       "notAllowed": "Backups are not turned on for your organization, or you are not a member of it.",
       "none": "No backups uploaded yet.",
-      "busy": "The server is still opening the backup sent before. Try again in a few minutes."
+      "busy": "The server is still opening the backup sent before. Try again in a few minutes.",
+      "tooMany": "You have too many backup uploads under way. Finish them, or wait for the server to open them, then try again."
     }
   }
 }

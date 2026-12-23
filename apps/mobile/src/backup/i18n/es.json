@@ -234,7 +234,8 @@
       "damagedCount_other": "{{count, number}} fragmentos dañados se dejaron fuera",
       "notAllowed": "Las copias de seguridad no están activadas para tu organización, o no eres miembro de ella.",
       "none": "Aún no se subió ninguna copia de seguridad.",
-      "busy": "El servidor todavía está abriendo la copia enviada antes. Inténtalo de nuevo en unos minutos."
+      "busy": "El servidor todavía está abriendo la copia enviada antes. Inténtalo de nuevo en unos minutos.",
+      "tooMany": "Tienes demasiadas copias de seguridad subiéndose. Termínalas, o espera a que el servidor las abra, y vuelve a intentarlo."
     }
   }
 }

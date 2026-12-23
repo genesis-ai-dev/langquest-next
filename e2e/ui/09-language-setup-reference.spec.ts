@@ -9,7 +9,7 @@ import {
   back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectToast, field, openAs, primary, screenText, syncNow, test, text,
   useWorld
 } from './support';
-import { closeSheet, expectNotOnScreen, expectOnScreen, expectOrgSent, goBack, languagePage, orgHome, orgRefused, referenceLibrary, referenceMaterial, setup } from './setup-helpers';
+import { closeSheet, expectNotOnScreen, expectOnScreen, expectOrgSent, goBack, languagePage, openKind, orgHome, orgRefused, referenceLibrary, referenceMaterial, setup } from './setup-helpers';
 import { act, langAs } from './reviewing-helpers';
 
 const world = useWorld();
@@ -223,6 +223,7 @@ test('SETUP-081 Key word fields: hide one in a language, add one, set it on a wo
   await openAs(page, w, 'ADMIN');
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
+  await openKind(page, 'words');
   await text(page, 'Key word fields').click();
   await expectOnScreen(page, 'Recording', 'Definition', 'Proper noun', 'Status', 'Other forms', 'Notes on this word', 'History');
   // Hidden in Alpha only, it differs from the organization; on again, Alpha follows the organization.
@@ -310,6 +311,7 @@ test('SETUP-082 Shared key words: add two, put them in a row, put a word of Alph
   // Alpha's word goes in the Nepali word's row, so the English word is in it too (docs/decisions/2026-12-07-key-words-in-rows.md).
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
+  await openKind(page, 'words');
   await text(page, /with a Alpha word$/).click();
   await text(page, word).click();
   await button(page, 'Link to a shared word').click();

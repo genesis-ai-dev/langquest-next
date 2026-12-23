@@ -4,7 +4,8 @@
 // 84, 130), then the Bibles, study guides, key words and notes offered to the
 // team, searched from a bar at the top, with what goes with what (decision
 // 172). `HelpsPage` is the same list on a ready language's Reference material
-// (Get ready's `step: 'helps'`, decision 138).
+// (Get ready's `step: 'helps'`, decision 138). Each kind is one row that opens
+// to its list, as New language's step 4 shows it (KindFold.tsx, decision 146).
 import {
   goesWith, helpsSize, libraryCredit, isTemplateDoc, keyTermFieldsFor, keyTermsFor, languageName, materialsFor,
   type CollectionDoc, type LibraryDoc, type SourceDoc
@@ -27,11 +28,13 @@ import { StepBack, type StepProps } from '../admin/ready';
 import { NumberingNote } from '../breakup/parts';
 import { useVerseNumbering } from '../breakup/useBreakup';
 import { helpsCount, sourceFacts } from './model';
-import { helpSections, inLibrary, matchesWords, plainName, relatedLinks, searchHelps, type HelpItem } from './helpItemsModel';
+import { KindFold } from './KindFold';
+import type { KindRow } from './kindFoldModel';
+import { helpName, helpSections, inLibrary, matchesWords, plainName, relatedLinks, searchHelps, type HelpItem } from './helpItemsModel';
 import { useHelpItems, useReferenceLanguageSave } from './useHelpItems';
 import { GuideLanguageSheet } from './GuideLanguageSheet';
 import { patternOf, guideShortName } from './guideSets';
-import { docInLanguages, docLanguage, languagesLine, readerLanguage, teamLanguages, languageLabel } from './languages';
+import { docCodes, docInLanguages, docLanguage, languagesLine, readerLanguage, teamLanguages, languageLabel } from './languages';
 import { ReferenceLanguageChip, ReferenceLanguagePage } from './ReferenceLanguagePage';
 import { useReferenceLanguages } from './useReferenceLanguages';
 import { ContentTypesRow } from './ContentTypesRow';
@@ -176,6 +179,11 @@ function ReferenceLanguageStep({ ctx, lang, header, back, onDone }: StepProps & 
 /** A "Goes with" filter in the search bar: the family it shows, the row whose link put it there, and that row's name. */
 interface GoesWith { family: string; key: string; name: string }
 
+/** A help as its kind's fold lists it (KindFold.tsx): its name without the team's language, and the languages it is in. */
+type HelpRowOf = KindRow & { item: HelpItem };
+const foldRows = (items: readonly HelpItem[], reads: string): HelpRowOf[] =>
+  items.map((x) => ({ key: x.key, label: helpName(x, reads), on: x.on, languages: docCodes(x.doc), item: x }));
+
 const NO_LINKS: ReadonlyMap<string, number> = new Map();
 
 /**
@@ -291,47 +299,27 @@ function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLang
   );
   const rowOf = (x: HelpItem, last: boolean) => (x.kind === 'source' ? bibleRow(x, last) : x.kind === 'guide' ? guideRow(x, last) : x.kind === 'words' ? wordRow(x, last) : noteRow(x, last));
   return (
-    <Screen header={header} bodyStyle={PAD} footer={<>
+    // An open kind's heading stays at the top while its list scrolls (KindFold).
+    <Screen header={header} bodyStyle={PAD} sticky footer={<>
       <PrimaryBtn label={t('common.next')} icon="right" help={t('getReady.nextHelp')} onPress={next} />
       <StepBack onPress={onLanguage} />
     </>}>
       <ReferenceLanguageChip languages={h.languages} onPress={onLanguage} />
       <Question>{questionLabel('helps')}</Question>
       {search.bar}
-      {s.bibles.length || !search.searching ? (
-        <>
-          <SectionLabel label={t('getReady.helps.biblesTheyUnderstand')} />
-          <Group>
-            {s.bibles.map((b, i) => bibleRow(b, search.searching && i === s.bibles.length - 1))}
-            {/* Finding another Bible belongs to the whole list, not to a search of it. */}
-            {!search.searching ? (
-              <Row icon="book" label={t('getReady.helps.findBible')} sub={s.bibles.length ? undefined : t('getReady.helps.noneChosen')} last
-                help={t('getReady.helps.findBibleHelp')} onPress={() => ctx.go('reference_bibles', { languageId })} />
-            ) : null}
-          </Group>
-        </>
-      ) : null}
-      {s.guides.length ? (
-        <>
-          <SectionLabel label={t('getReady.helps.studyGuides')} />
-          <Group>{s.guides.map((g, i) => guideRow(g, i === s.guides.length - 1))}</Group>
-        </>
-      ) : null}
+      <KindFold kind="source" title={t('getReady.helps.biblesTheyUnderstand')} rows={foldRows(s.bibles, reads)} languages={h.languages} searching={search.searching}
+        none={t('getReady.helps.noneChosen')} row={(x, last) => bibleRow(x.item, last)}
+        // Finding another Bible belongs to the whole list, not to a search of it.
+        after={search.searching ? null : (
+          <Row icon="book" label={t('getReady.helps.findBible')} sub={s.bibles.length ? undefined : t('getReady.helps.noneChosen')} last
+            help={t('getReady.helps.findBibleHelp')} onPress={() => ctx.go('reference_bibles', { languageId })} />
+        )} />
+      <KindFold kind="guide" rows={foldRows(s.guides, reads)} searching={search.searching} row={(x, last) => guideRow(x.item, last)} />
       {/* Other organizations' may still be coming, after the library's own. */}
       {h.loading && !search.searching ? <Text style={txt.smMuted}>{t('getReady.helps.lookingForGuides')}</Text> : null}
       {numbering.clash && !search.searching ? <NumberingNote clash={numbering.clash} onIgnore={numbering.ignore} /> : null}
-      {s.words.length ? (
-        <>
-          <SectionLabel label={t('getReady.page.keyWords')} />
-          <Group>{s.words.map((x, i) => wordRow(x, i === s.words.length - 1))}</Group>
-        </>
-      ) : null}
-      {s.notes.length ? (
-        <>
-          <SectionLabel label={t('getReady.helps.notesForTranslators')} />
-          <Group>{s.notes.map((x, i) => noteRow(x, i === s.notes.length - 1))}</Group>
-        </>
-      ) : null}
+      <KindFold kind="words" rows={foldRows(s.words, reads)} searching={search.searching} row={(x, last) => wordRow(x.item, last)} />
+      <KindFold kind="note" rows={foldRows(s.notes, reads)} searching={search.searching} row={(x, last) => noteRow(x.item, last)} />
       {s.notYet.length ? (
         <>
           <SectionLabel label={t('getReady.helps.notInLibrary')} />
@@ -392,70 +380,49 @@ export function HelpsPage({ ctx }: { ctx: Ctx }) {
   const showTerms = !search.goesWith && matchesWords(t('getReady.page.keyWords'), search.query);
   const ownNotes = search.goesWith ? [] : written.filter((m) => matchesWords(m.title, search.query));
   const rendered = terms.filter((term) => term.renderings.length > 0).length;
+  const ownWords = t('getReady.page.keyTermsSub', { count: terms.length, rendered: formatNumber(rendered), language: lang });
+  // The notes offered, then the ones written here, which the team always has.
+  const notes: (HelpRowOf | KindRow)[] = [...foldRows(s.notes, reads), ...ownNotes.map((m) => ({ key: m.materialId, label: m.title, on: true }))];
   const found = search.found.length + ownNotes.length + (showTerms ? 1 : 0);
   const go = (to: Parameters<Ctx['go']>[0], params: Record<string, string>) => { setAdding(false); ctx.go(to, params); };
   return (
-    <Screen header={<Header title={t('org.language.referenceMaterial')} sub={lang} onBack={ctx.back} />} bodyStyle={{ gap: space.sm }}
+    <Screen header={<Header title={t('org.language.referenceMaterial')} sub={lang} onBack={ctx.back} />} bodyStyle={{ gap: space.sm }} sticky
       footer={h.may ? <PrimaryBtn label={t('getReady.page.addMore')} icon="plus" help={t('getReady.page.addMoreHelp')} onPress={() => setAdding(true)} /> : undefined}>
       <ReferenceLanguageChip languages={h.languages} onPress={() => ctx.go('get_ready', { languageId, step: '2', only: '1', page: 'language' })} />
       {search.bar}
-      {s.bibles.length || !search.searching ? (
-        <>
-          <SectionLabel label={t('getReady.page.bibles')} />
-          <Group>{s.bibles.length ? s.bibles.map((b, i) => bibleRow(b, i === s.bibles.length - 1)) : none(t('getReady.page.noBibles'))}</Group>
-        </>
-      ) : null}
-      {s.guides.length || !search.searching ? (
-        <>
-          <SectionLabel label={t('getReady.helps.studyGuides')} />
-          <Group>
-            {s.guides.map((g, i) => guideRow(g, i === s.guides.length - 1 && !h.loading))}
-            {/* Other organizations' may still be coming, after the library's own. */}
-            {h.loading ? <Text style={[txt.smMuted, { paddingHorizontal: space.lg, paddingVertical: space.md }]}>{t('getReady.helps.lookingForGuides')}</Text>
-              : s.guides.length ? null : none(t('getReady.page.noGuides'))}
-          </Group>
-        </>
-      ) : null}
-      {s.words.length || showTerms ? (
-        <>
-          <SectionLabel label={t('getReady.page.keyWords')} />
-          <Group>
-            {/* The team's own words first, then the lists it is offered (FIA's key words). */}
-            {showTerms ? (
-              // Named by what it holds: the section above already says Key words (UI audit, finding 18).
-              <Row label={t('getReady.page.keyTermsSub', { count: terms.length, rendered: formatNumber(rendered), language: lang })}
-                help={t('getReady.page.keyTermsHelp')} onPress={() => ctx.go('key_terms', { languageId })} />
-            ) : null}
+      <KindFold kind="source" rows={foldRows(s.bibles, reads)} languages={h.languages} searching={search.searching} none={t('getReady.page.noBibles')}
+        row={(x, last) => bibleRow(x.item, last)} after={s.bibles.length || search.searching ? null : none(t('getReady.page.noBibles'))} />
+      <KindFold kind="guide" rows={foldRows(s.guides, reads)} searching={search.searching} none={h.loading ? t('getReady.helps.lookingForGuides') : t('getReady.page.noGuides')}
+        row={(x, last) => guideRow(x.item, last)}
+        // Other organizations' may still be coming, after the library's own.
+        after={h.loading && (s.guides.length || !search.searching)
+          ? <Text style={[txt.smMuted, { paddingHorizontal: space.lg, paddingVertical: space.md }]}>{t('getReady.helps.lookingForGuides')}</Text>
+          : s.guides.length || search.searching ? null : none(t('getReady.page.noGuides'))} />
+      <KindFold kind="words" rows={foldRows(s.words, reads)} searching={search.searching} none={ownWords} row={(x, last) => wordRow(x.item, last)}
+        // The team's own words first, then the lists it is offered (FIA's key words).
+        before={showTerms ? (
+          <>
+            {/* Named by what it holds: the row above already says Key words (UI audit, finding 18). */}
+            <Row label={ownWords} help={t('getReady.page.keyTermsHelp')} onPress={() => ctx.go('key_terms', { languageId })} />
             {/* Which fields this team's key words hold (docs/decisions/2026-11-30-key-word-fields.md). */}
-            {showTerms && h.may ? (
+            {h.may ? (
               <Row testID="key-word-fields" icon="sliders" label={t('screens.key_word_fields')}
                 sub={t('keyWordFields.row.sub', { shown: wordFields.filter((f) => f.shown).length, all: wordFields.length })}
                 help={t('keyWordFields.row.helpLanguage', { language: lang })} onPress={() => ctx.go('key_word_fields', { languageId })} />
             ) : null}
             {/* The organization's shared key words, which this team links its own words to (docs/decisions/2026-11-30-shared-key-words.md). */}
-            {showTerms ? (
-              <Row testID="shared-key-words" icon="globe" label={t('screens.shared_key_words')} last={!s.words.length}
-                help={t('sharedWords.row.help')} onPress={() => ctx.go('shared_key_words', { languageId })} />
-            ) : null}
-            {s.words.map((x, i) => wordRow(x, i === s.words.length - 1))}
-          </Group>
-        </>
-      ) : null}
-      {s.notes.length || ownNotes.length || !search.searching ? (
-        <>
-          <SectionLabel label={t('getReady.helps.notesForTranslators')} />
-          <Group>
-            {s.notes.map((x, i) => noteRow(x, i === s.notes.length - 1 && ownNotes.length === 0))}
-            {ownNotes.map((m, i) => (
-              <HelpRow key={m.materialId} of="getReady.writtenNote">
-                <Row label={m.title} sub={t('getReady.page.writtenHere')} last={i === ownNotes.length - 1} help={t('getReady.page.noteHelp')}
-                  onPress={h.may ? () => ctx.go('material_editor', { materialId: m.materialId, languageId }) : undefined} />
-              </HelpRow>
-            ))}
-            {s.notes.length + ownNotes.length === 0 ? none(t('getReady.page.noNotes')) : null}
-          </Group>
-        </>
-      ) : null}
+            <Row testID="shared-key-words" icon="globe" label={t('screens.shared_key_words')} last={!s.words.length}
+              help={t('sharedWords.row.help')} onPress={() => ctx.go('shared_key_words', { languageId })} />
+          </>
+        ) : null} />
+      <KindFold kind="note" rows={notes} searching={search.searching} none={t('getReady.page.noNotes')}
+        row={(x, last) => ('item' in x ? noteRow(x.item, last) : (
+          <HelpRow key={x.key} of="getReady.writtenNote">
+            <Row label={x.label} sub={t('getReady.page.writtenHere')} last={last} help={t('getReady.page.noteHelp')}
+              onPress={h.may ? () => ctx.go('material_editor', { materialId: x.key, languageId }) : undefined} />
+          </HelpRow>
+        ))}
+        after={notes.length || search.searching ? null : none(t('getReady.page.noNotes'))} />
       {s.notYet.length ? (
         <>
           <SectionLabel label={t('getReady.helps.notInLibrary')} />

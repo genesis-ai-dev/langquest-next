@@ -108,6 +108,7 @@
       "offOnline": "Desligado. Ele só compartilha enquanto este celular está sem internet.",
       "permission": "Ligado, mas ainda não consegue compartilhar. Dê permissão agora.",
       "settings": "Ligado, mas ainda não consegue compartilhar. Permita nas configurações do celular agora.",
+      "localNet": "Ligado, mas as gravações não podem passar. Permita a Rede Local nas configurações do iPhone.",
       "online": "Ligado. Ele só compartilha enquanto este celular está sem internet.",
       "radios": "Ligado, mas é preciso ligar algo.",
       "looking": "Ligado. Procurando colegas por perto.",
@@ -122,7 +123,7 @@
       "recordings": "Gravações para compartilhar com {{name}}: {{n}}",
       "recordingsHere": "Elas precisam de uma conexão mais rápida. Toque em Compartilhar gravações enquanto {{name}} estiver perto de você.",
       "recordingsThere": "Elas precisam de uma conexão mais rápida. Peça para {{name}} tocar em Compartilhar gravações no próprio celular.",
-      "recordingsWifi": "Elas precisam de uma conexão mais rápida. Confira se o Wi-Fi está ligado nos dois celulares, mesmo sem uma rede para se conectar, e depois toque em Compartilhar gravações nos dois.",
+      "recordingsWifi": "Elas precisam de uma conexão mais rápida. Confira se o Wi-Fi está ligado nos dois celulares, mesmo sem uma rede para se conectar, e depois toque em Compartilhar gravações em um deles.",
       "recordingsSettings": "Elas precisam de uma conexão mais rápida, que precisa da Rede Local. Permita-a para o LangQuest nas configurações do iPhone.",
       "shareRecordings": "Compartilhar gravações",
       "shareRecordingsHelp": "Compartilha em velocidade máxima com este colega até vocês estarem atualizados: a tela fica acesa e as gravações passam nos dois sentidos. Para sozinho.",
@@ -133,6 +134,12 @@
       "allLine": "Toque enquanto vocês estão juntos, para continuar sozinho por mais duas semanas.",
       "keepAll": "Continuar compartilhando com todos aqui",
       "keepAllHelp": "Compartilha agora em velocidade máxima com cada colega que está aqui, para que o Compartilhar por perto continue compartilhando sozinho com eles por mais duas semanas."
+    },
+    "setUp": {
+      "localNet": "Permita a Rede Local para compartilhar gravações",
+      "localNetLine": "Ela está desativada para o LangQuest, então este celular só compartilha alterações com os celulares dos colegas, não gravações. Permita-a nas configurações do iPhone.",
+      "wifi": "Confira se o Wi-Fi está ligado",
+      "wifiLine": "As gravações precisam do Wi-Fi ligado, mesmo sem uma rede para se conectar. Este iPhone não consegue saber se ele está ligado."
     },
     "share": {
       "title": "Compartilhando em velocidade máxima com {{name}}",
@@ -156,7 +163,7 @@
     "switchNeed": {
       "location": "O Android chama de \"localização\" encontrar celulares próximos. O LangQuest não registra onde você está. Ele usa isso só para encontrar os celulares dos colegas enquanto o LangQuest está aberto.",
       "nearbyDevices": "O Android vai pedir para deixar o LangQuest encontrar dispositivos por perto e se conectar a eles. Ele usa isso só enquanto o LangQuest está aberto.",
-      "bluetooth": "O iPhone vai pedir para deixar o LangQuest usar o Bluetooth para encontrar os celulares dos colegas. Ele usa isso só enquanto o LangQuest está aberto. Quando os celulares se conectarem, ele também pode pedir para encontrar dispositivos na sua rede local e para entrar no Wi-Fi de um colega. Permita isso também, para que as gravações possam passar."
+      "bluetooth": "O iPhone vai pedir duas permissões: usar o Bluetooth e encontrar dispositivos na sua rede local. Permita as duas, para que as gravações possam passar. O LangQuest só as usa enquanto está aberto, para encontrar os celulares dos colegas. Ele também pergunta toda vez antes de entrar no Wi-Fi de um celular Android."
     },
     "save": {
       "teammate": "um colega",
@@ -176,6 +183,9 @@
       "listTitle": "Baixar {{what}} do celular de {{name}}?",
       "listBody": "As gravações vêm do celular de {{name}}, com o material de referência que você incluir aqui.",
       "listHelp": "Guarda estas passagens neste celular e traz o que você incluiu do celular de {{name}}, sem internet, enquanto os dois celulares ficarem perto.",
+      "changeBody": "O que você ativar vem agora do celular de {{name}}, enquanto os dois celulares ficarem perto. O que você desativar deixa de ser guardado, e este celular pode apagá-lo.",
+      "changeLater": "O que você ativar chega quando um colega que o tenha estiver perto, ou quando você tiver conexão. O que você desativar deixa de ser guardado, e este celular pode apagá-lo.",
+      "changeSaved": "Salvo. O que você adicionou chega quando um colega que o tenha estiver perto, ou quando você tiver conexão.",
       "keepClose": "Mantenha os dois celulares perto, com o LangQuest aberto.",
       "tapThereSub": "Estes arquivos precisam de uma conexão mais rápida. Peça para {{name}} tocar em Compartilhar gravações no próprio celular e mantenha os dois celulares perto.",
       "partialSub": "{{here, number}} dos {{total, number}} arquivos que ele tinha estão aqui. O resto vem de outro colega ou pela internet.",

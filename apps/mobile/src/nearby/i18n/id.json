@@ -108,6 +108,7 @@
       "offOnline": "Mati. Hanya berbagi saat ponsel ini tidak ada internet.",
       "permission": "Aktif, tetapi belum bisa berbagi. Berikan izin sekarang.",
       "settings": "Aktif, tetapi belum bisa berbagi. Izinkan di pengaturan ponsel sekarang.",
+      "localNet": "Aktif, tetapi rekaman tidak bisa berpindah. Izinkan Jaringan Lokal di pengaturan iPhone.",
       "online": "Aktif. Hanya berbagi saat ponsel ini tidak ada internet.",
       "radios": "Aktif, tetapi ada yang harus dinyalakan.",
       "looking": "Aktif. Mencari rekan tim di sekitar.",
@@ -122,7 +123,7 @@
       "recordings": "Rekaman untuk dibagikan dengan {{name}}: {{n}}",
       "recordingsHere": "Rekaman ini memerlukan sambungan yang lebih cepat. Ketuk Bagikan rekaman selagi {{name}} berada di dekat Anda.",
       "recordingsThere": "Rekaman ini memerlukan sambungan yang lebih cepat. Minta {{name}} mengetuk Bagikan rekaman di ponselnya.",
-      "recordingsWifi": "Rekaman ini memerlukan sambungan yang lebih cepat. Pastikan Wi-Fi menyala di kedua ponsel, meskipun tidak ada jaringan untuk disambungkan, lalu ketuk Bagikan rekaman di keduanya.",
+      "recordingsWifi": "Rekaman ini memerlukan sambungan yang lebih cepat. Pastikan Wi-Fi menyala di kedua ponsel, meskipun tidak ada jaringan untuk disambungkan, lalu ketuk Bagikan rekaman di salah satunya.",
       "recordingsSettings": "Rekaman ini memerlukan sambungan yang lebih cepat, yang memerlukan Jaringan Lokal. Izinkan untuk LangQuest di pengaturan iPhone.",
       "shareRecordings": "Bagikan rekaman",
       "shareRecordingsHelp": "Berbagi dengan kecepatan penuh dengan rekan tim ini sampai Anda sudah terbaru: layar tetap menyala dan rekaman berpindah ke dua arah. Berhenti sendiri.",
@@ -133,6 +134,12 @@
       "allLine": "Ketuk selagi kalian bersama, agar tetap berjalan sendiri selama dua minggu lagi.",
       "keepAll": "Tetap berbagi dengan semua yang ada di sini",
       "keepAllHelp": "Berbagi sekarang dengan kecepatan penuh dengan setiap rekan tim di sini, agar Berbagi di sekitar terus berbagi sendiri dengan mereka selama dua minggu lagi."
+    },
+    "setUp": {
+      "localNet": "Izinkan Jaringan Lokal untuk berbagi rekaman",
+      "localNetLine": "Jaringan Lokal mati untuk LangQuest, jadi ponsel ini hanya berbagi perubahan dengan ponsel rekan tim, bukan rekaman. Izinkan di pengaturan iPhone.",
+      "wifi": "Pastikan Wi-Fi menyala",
+      "wifiLine": "Rekaman memerlukan Wi-Fi yang menyala, meskipun tidak ada jaringan untuk disambungkan. iPhone ini tidak bisa mengetahui apakah Wi-Fi menyala."
     },
     "share": {
       "title": "Berbagi dengan kecepatan penuh dengan {{name}}",
@@ -156,7 +163,7 @@
     "switchNeed": {
       "location": "Android menyebut pencarian ponsel di sekitar sebagai “lokasi”. LangQuest tidak mencatat di mana Anda berada. Izin ini hanya dipakai untuk menemukan ponsel rekan tim selama LangQuest terbuka.",
       "nearbyDevices": "Android akan meminta izin agar LangQuest bisa menemukan dan tersambung ke perangkat di sekitar. Izin ini hanya dipakai selama LangQuest terbuka.",
-      "bluetooth": "iPhone Anda akan meminta izin agar LangQuest bisa memakai Bluetooth untuk menemukan ponsel rekan tim. Izin ini hanya dipakai selama LangQuest terbuka. Saat ponsel tersambung, iPhone juga bisa meminta izin untuk menemukan perangkat di jaringan lokal Anda dan untuk bergabung ke Wi-Fi rekan tim. Izinkan juga, agar rekaman bisa berpindah."
+      "bluetooth": "iPhone Anda akan meminta dua izin: memakai Bluetooth, dan menemukan perangkat di jaringan lokal Anda. Izinkan keduanya, agar rekaman bisa berpindah. LangQuest hanya memakainya selama terbuka, untuk menemukan ponsel rekan tim. iPhone juga bertanya setiap kali sebelum bergabung ke Wi-Fi ponsel Android."
     },
     "save": {
       "teammate": "seorang rekan tim",
@@ -176,6 +183,9 @@
       "listTitle": "Unduh {{what}} dari ponsel {{name}}?",
       "listBody": "Rekamannya datang dari ponsel {{name}}, bersama bahan referensi yang Anda sertakan di sini.",
       "listHelp": "Menyimpan perikop ini di ponsel ini dan membawa yang Anda sertakan dari ponsel {{name}}, tanpa internet, selama kedua ponsel tetap berdekatan.",
+      "changeBody": "Yang Anda aktifkan datang sekarang dari ponsel {{name}}, selama kedua ponsel tetap berdekatan. Yang Anda matikan tidak lagi disimpan, dan ponsel ini dapat menghapusnya.",
+      "changeLater": "Yang Anda aktifkan datang saat rekan tim yang memilikinya berada di dekat Anda, atau setelah Anda online. Yang Anda matikan tidak lagi disimpan, dan ponsel ini dapat menghapusnya.",
+      "changeSaved": "Tersimpan. Yang Anda tambahkan datang saat rekan tim yang memilikinya berada di dekat Anda, atau setelah Anda online.",
       "keepClose": "Jaga kedua ponsel tetap berdekatan, dengan LangQuest terbuka.",
       "tapThereSub": "File ini memerlukan sambungan yang lebih cepat. Minta {{name}} mengetuk Bagikan rekaman di ponselnya, dan jaga kedua ponsel tetap berdekatan.",
       "partialSub": "{{here, number}} dari {{total, number}} file yang dimilikinya ada di sini. Sisanya datang dari rekan tim lain atau secara online.",

@@ -442,7 +442,7 @@ describe('the room while LangQuest is open', () => {
   it('never offers a hotspot, a hotspot join or a Wi-Fi Direct join of its own accord: Wi-Fi Direct between Androids, else Bluetooth', () => {
     const android = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
     const iphone = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
-    const unanswered = { awdlAnswered: false };
+    const unanswered = { directWifi: false };
     // 2026-12-08: it says what a tap would do: an Android hosts a hotspot for a partner whose person tapped, and each
     // would join a partner's Wi-Fi once its own person taps (sync's `arrangePlan`).
     expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, unanswered)).toEqual({ directByName: true, band5: true, hotspot: false, joinHotspot: false, hostsForRun: true, joinsInRun: true });
@@ -458,12 +458,12 @@ describe('the room while LangQuest is open', () => {
     expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, null).run).toBeUndefined();
   });
 
-  it('two iPhones use Apple\'s Wi-Fi once a link came up on this phone, so iOS asks nothing (2026-12-04)', () => {
+  it('two iPhones use Apple\'s Wi-Fi once Local Network was asked on this phone, so iOS asks nothing then (2026-12-04, 2026-12-22)', () => {
     const iphone = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
-    expect(radiosFor(iphone, false, NEARBY_RADIO_TUNABLES, { awdlAnswered: true })).toEqual({ directByName: false, band5: true, hotspot: false, joinHotspot: false, awdl: true, joinsInRun: true });
+    expect(radiosFor(iphone, false, NEARBY_RADIO_TUNABLES, { directWifi: true })).toEqual({ directByName: false, band5: true, hotspot: false, joinHotspot: false, awdl: true, joinsInRun: true });
     // Never an Android's Wi-Fi of its own accord, which asks each time, and nothing an Android cannot do.
     const android = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
-    expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, { awdlAnswered: true })).toEqual({ directByName: true, band5: true, hotspot: false, joinHotspot: false, hostsForRun: true, joinsInRun: true });
+    expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, { directWifi: true })).toEqual({ directByName: true, band5: true, hotspot: false, joinHotspot: false, hostsForRun: true, joinsInRun: true });
   });
 
   it('keeps the screen awake while it shares or a card waits, up to ten minutes from each, never on a low battery (2026-12-08)', () => {

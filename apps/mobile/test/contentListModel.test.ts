@@ -4,7 +4,7 @@ import { emptyLanguageState, unitsByChoice, withChoice, NO_CHOICE, type Document
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => undefined } }));
 
 import {
-  askedDocs, askedItems, bibleBrainBooks, bibleBrainSizes, fromTeammate, listAllOff, listParts, listRows, listTotal, rowSizeWords, type AskedItem,
+  askedDocs, askedItems, bibleBrainBooks, bibleBrainSizes, fromTeammate, listAdds, listAllOff, listBrings, listParts, listRows, listTotal, rowSizeWords, type AskedItem,
   type ListPart
 } from '../src/study/contentListModel';
 import { heldDocSize, passageFiles } from '../src/study/heldSizeModel';
@@ -489,6 +489,63 @@ describe("the list from a teammate's phone", () => {
     expect(rows[0]!.there).toBeUndefined();
     expect(rowSizeWords(rows[0]!, 'Sam')).toBe('35 MB');
     expect(listTotal(rows)).toEqual({ bytes: 35 * MB, atLeast: false });
+  });
+
+  // Carl, 2026-12-22: a kept book's "What it includes", opened offline with Sam's phone near.
+  describe("a kept book's list, added to from that phone", () => {
+    const none = { bytes: 0, files: 0, unsized: 0 };
+    const words = (rows: ReturnType<typeof listRows>) => Object.fromEntries(rows.map((r) => [r.key, r.fixed ? `(${rowSizeWords(r, 'Sam')})` : `${r.on ? 'on' : 'off'}: ${rowSizeWords(r, 'Sam')}`]));
+
+    it('keeps the switch on what the book already takes, though that phone has none of it, so it can be turned off', () => {
+      const before = withChoice(withChoice(NO_CHOICE, 'videos', undefined, true), 'guides', undefined, false);
+      const parts = fromTeammate(need, theirs);
+      expect(words(listRows(parts, before, all, before))).toMatchObject({ videos: "on: Not on Sam's phone", guides: "(Not on Sam's phone)" });
+      // Turned off in the list, its switch stays, to turn it on again.
+      expect(words(listRows(parts, withChoice(before, 'videos', undefined, false), all, before))).toMatchObject({ videos: "off: Not on Sam's phone" });
+      // A download's list, which no book has yet, offers no switch for it, as before.
+      expect(words(listRows(parts, before, all))).toMatchObject({ videos: "(Not on Sam's phone)" });
+    });
+
+    it('a Bible that comes only from Bible Brain keeps its switch where the book takes it, and says it needs a connection', () => {
+      const web = part('bible-audio', 'web', 0, { size: null, fixed: 'onlineOnly', later: true });
+      const licence = part('bible-audio', 'esv', 0, { size: null, fixed: 'onlineOnly' });
+      const bsb = part('bible-audio', 'bsb', 85 * MB);
+      const parts = fromTeammate([bsb, web, licence], [part('bible-audio', 'bsb', 60 * MB)]);
+      const rows = listRows(parts, NO_CHOICE, all, NO_CHOICE);
+      expect(words(rows)).toEqual({
+        'bible-audio': "on: Sam's phone has 60 MB of 85 MB", 'bible-audio/bsb': "on: Sam's phone has 60 MB of 85 MB", 'bible-audio/web': 'on: Needs a connection', 'bible-audio/esv': '(Needs a connection)'
+      });
+      expect(listTotal(rows)).toEqual({ bytes: 60 * MB, atLeast: false });
+      // Alone, the type's row says so too.
+      expect(words(listRows(fromTeammate([web], []), NO_CHOICE, all, NO_CHOICE))).toEqual({ 'bible-audio': 'on: Needs a connection' });
+      expect(words(listRows(fromTeammate([web], []), NO_CHOICE, all))).toEqual({ 'bible-audio': '(Needs a connection)' });
+    });
+
+    it('that phone brings something only where a part that is on is not here and it has some of it', () => {
+      const off = (type: 'guides' | 'bible-audio') => withChoice(NO_CHOICE, type, undefined, false);
+      const brings = (parts: ListPart[], choice = NO_CHOICE, before = NO_CHOICE) => listBrings(listRows(parts, choice, all, before));
+      const audio = fromTeammate([part('bible-audio', 'bsb', MB)], [part('bible-audio', 'bsb', MB)]);
+      expect(brings(audio)).toBe(true);
+      expect(brings(audio, off('bible-audio'))).toBe(false);
+      // Kept by the book and not on that phone, or from Bible Brain alone; and all here.
+      expect(brings(fromTeammate([part('guides', 'fia', MB)], []))).toBe(false);
+      expect(brings(fromTeammate([part('bible-audio', 'web', 0, { size: null, fixed: 'onlineOnly', later: true })], []))).toBe(false);
+      expect(brings(fromTeammate([part('guides', 'fia', 0, { size: none })], []))).toBe(false);
+      // Nothing here knows how much it is, or whether that phone has it: the session finds out.
+      expect(brings(fromTeammate([part('guides', 'fia', 0, { size: null })], []))).toBe(true);
+      // One item of two: the type's own row is not counted for it.
+      expect(brings(fromTeammate([part('guides', 'a', MB), part('guides', 'b', MB)], [part('guides', 'b', MB)]), withChoice(NO_CHOICE, 'guides', 'b', false))).toBe(false);
+    });
+
+    it('tells what was added from what the book took already, and from what is here', () => {
+      const before = withChoice(NO_CHOICE, 'guides', undefined, false);
+      const parts = [part('guides', 'fia', MB), part('bible-text', 'bsb', MB), part('helps', 'n', 0, { size: none })];
+      const adds = (choice: typeof before) => listAdds(listRows(parts, choice, all), before);
+      expect(adds(before)).toBe(false);
+      expect(adds(NO_CHOICE)).toBe(true);
+      expect(listAdds(listRows([part('guides', 'fia', 0, { size: none })], NO_CHOICE, all), before)).toBe(false);
+      expect(adds(withChoice(before, 'bible-text', undefined, false))).toBe(false);
+    });
   });
 
   it('leaves a list from the server as it was', () => {
