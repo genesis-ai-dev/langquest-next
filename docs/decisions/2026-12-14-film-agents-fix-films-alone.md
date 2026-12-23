@@ -77,3 +77,7 @@ and it made no new one, not only when the test film has no fault at all;
 the look must answer every waiting problem; and wrong words of the app in
 one language are clear too
 (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md).
+
+Amended (2026-12-22, Caleb Koster): a fault of the app itself that a film
+shows goes to the agent team with no person, on that team's rule
+(`docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md`).

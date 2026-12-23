@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { answerProblems, clearKind, fixRefusal, fixScope, makes, openPull, openPullOf, testVerdict } from './tutorial-review.mjs';
+import { answerProblems, clearKind, fixRefusal, fixScope, makes, openPull, openPullOf, problemsOf, testVerdict } from './tutorial-review.mjs';
 import { alreadyPassed, filmState, judged, passedNote, testFindings, testPrompt } from './tutorial-review-test.mjs';
 import { gonePrompt, goneRefusal, provenGone } from './tutorial-review-gone.mjs';
 import { clearKind as serverClearKind, parseReview } from '../server/tutorialFeedback';
@@ -103,7 +103,51 @@ describe('a problem that is gone', () => {
     const wait = (why: string, o = {}) => answerProblems({ waits: [{ suggestion: id(1), why }] }, { suggestions: [suggestion(1, o)] });
     expect(wait('A person must find why the video opens the wrong row.').join()).toContain('That is your work');
     expect(wait('Show the whole list, or only the first check?')).toEqual([]);
-    expect(wait('A person must find why the app shows a plain letter.', { kind: 'code' })).toEqual([]);
+    // Nor is a fault of the app, which the agent team mends.
+    for (const why of ['A person must find why the app shows a plain letter.', 'The app must change, not the video.', 'The letters differ, so you must choose if the app changes.', 'You must choose if the app\'s font needs a clearer hook.']) {
+      expect(wait(why, { kind: 'code' }).join(), why).toContain('"app": true');
+    }
+    expect(wait('You must choose the word for this card: "Rekodi" or "Kirekodi".', { kind: 'code' })).toEqual([]);
+  });
+});
+
+describe('a fault of the app that a film shows', () => {
+  const said = (review: object, list: object[]) => problemsOf({ sha, runUrl: '', ...review }, { suggestions: list, inputs: [] }, [], sha, { GITHUB_REPOSITORY: 'genesis-ai-dev/langquest-next', GITHUB_RUN_ID: '1' });
+  const app = (n: number, o = {}) => suggestion(n, { kind: 'code', language: null, ...o });
+  const hand = (n: number) => ({ accept: [{ suggestion: id(n), app: true }] });
+
+  it('goes to the agent team, from any kind about a video, and answers for the problem in every language', async () => {
+    expect(await said(hand(1), [app(1), app(2, { problem: id(1), language: 'es' }), suggestion(3, { problem: id(1), language: 'fr' })])).toEqual([]);
+    expect(await said(hand(1), [suggestion(1)])).toEqual([]);
+    // With no "app", the app's layout is not clear, and the line says what to write.
+    expect((await said({ accept: [{ suggestion: id(1) }] }, [app(1)])).join()).toContain('set "app": true');
+    // A change Claude accepted itself that failed, whose cause is in the app; never one a person accepted.
+    const failed = { decision: 'accepted', fix: { state: 'failed' } };
+    expect(await said(hand(1), [app(1, { ...failed, clear: true })])).toEqual([]);
+    expect((await said(hand(1), [app(1, { ...failed, clear: false })])).join()).toContain('no waiting suggestion');
+  });
+
+  it('is never what a comment asked for, what an admin edited, or a new video', async () => {
+    expect((await said(hand(1), [app(1, { inputs: [{ kind: 'comment' }] })])).join()).toContain('a comment asked for');
+    expect((await said(hand(1), [app(1, { editedAt: '2026-12-21T00:00:00Z' })])).join()).toContain('an admin edited');
+    expect((await said(hand(1), [app(1, { kind: 'new', tutorial: null })])).join()).toContain('"app" is only for a fault');
+  });
+
+  it('is handed over once: a fix in the app on its way, until the video is filmed again, answers for its repeats', async () => {
+    const way = (o: object) => [app(1, { decision: 'accepted', app: { notes: [], ...o } }), suggestion(2, { problem: id(1) })];
+    expect(await said({}, way({}))).toEqual([]);
+    expect(await said({}, way({ refilmAt: '2026-12-22T10:00:00Z' }))).toHaveLength(1);
+    expect((await said(hand(2), way({}))).join()).toContain('the agent team fixes the app for it');
+    expect((await said({ accept: [{ suggestion: id(1), app: true }, { suggestion: id(2), app: true }] }, [app(1), app(2, { problem: id(1) })])).join()).toContain('the agent team fixes the app for it');
+    const video = suggestion(1, { decision: 'accepted', fix: { state: 'working' } });
+    expect((await said(hand(2), [video, suggestion(2, { problem: id(1) })])).join()).toContain('until that change ends');
+  });
+
+  it('passes the Worker\'s check on a new code suggestion about one video, never with clear or same', () => {
+    const look = (o: object) => parseReview({ sha, runUrl: 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/1', suggestions: [{ kind: 'code', tutorial: 'record-a-passage', title: 'T', detail: 'D', inputs: [], app: true, ...o }] }).suggestions[0];
+    expect(look({})).toMatchObject({ app: true, clear: false });
+    expect(look({ app: undefined })).toMatchObject({ app: false });
+    for (const bad of [{ kind: 'screen' }, { tutorial: null }, { clear: true, language: 'fr' }, { same: id(1) }, { app: 'yes' }]) expect(() => look(bad), JSON.stringify(bad)).toThrow('app');
   });
 });
 
@@ -132,7 +176,7 @@ describe('the app\'s words of one language', () => {
     expect(() => look({ suggestions: [code] })).toThrow('clear');
     expect(() => look({ suggestions: [{ ...code, language: 'en' }] })).toThrow('clear');
     expect(look({ accept: [{ suggestion: id(1), language: 'fr' }], gone: [{ suggestion: id(2), why: 'Gone.', sha }], waits: [{ suggestion: id(3), why: 'A choice.' }] }))
-      .toMatchObject({ accept: [{ suggestion: id(1), language: 'fr' }], gone: [{ suggestion: id(2), why: 'Gone.', sha }], waits: [{ suggestion: id(3), why: 'A choice.' }] });
+      .toMatchObject({ accept: [{ suggestion: id(1), language: 'fr', app: false }], gone: [{ suggestion: id(2), why: 'Gone.', sha }], waits: [{ suggestion: id(3), why: 'A choice.' }] });
     expect(() => look({ gone: [{ suggestion: id(2) }] })).toThrow('gone[0].why');
     expect(() => look({ gone: [{ suggestion: id(2), why: 'x', sha: 'abc' }] })).toThrow('gone[0].sha');
   });

@@ -215,9 +215,10 @@ export interface AdminItem {
    * (docs/decisions/2026-11-21-fix-it-sends-a-video-suggestion-to-the-agent-team.md). `issue` takes the admin's
    * instructions ("ask me first", "merge it"); `pr` is the agent team's pull request; `why` says why it waits on the
    * admin (stage `yours` or `none`); `before` and `after` say whether the agent team kept the screen before and after
-   * its change; `answer` is the team's newest answer to an instruction.
+   * its change; `answer` is the team's newest answer to an instruction; `byClaude`: Claude's look at the films found
+   * the fault and asked for the fix, no admin did.
    */
-  app?: { issue: string | null; stage: AppStage; pr: number | null; summary: string | null; answer: string | null; why: string | null; before: boolean; after: boolean; askFirst: boolean };
+  app?: { issue: string | null; stage: AppStage; pr: number | null; summary: string | null; answer: string | null; why: string | null; before: boolean; after: boolean; askFirst: boolean; byClaude?: boolean };
   /**
    * A video's problem as one card (docs/decisions/2026-12-16-one-card-and-one-issue-for-each-video-problem.md): the
    * card that leads it, with every other card about the same problem folded in. Set on each card about a video.
@@ -683,6 +684,9 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
   const problemOf = (s: FixedSuggestion) => `${s.problem ?? s.id}${s.kind === 'code' ? ` ${s.language ?? ''}` : ''}`;
   const onItsWay = new Map((feedback?.suggestions ?? []).filter((s) => s.decision === 'accepted' && claudeMakes(s) && !s.app
     && (!s.fix || s.fix.state === 'working' || s.fix.state === 'open' || (s.fix.state === 'merged' && now - Date.parse(s.fix.at) < 3 * 24 * 3600_000))).map((s) => [problemOf(s), s]));
+  // A fix in the app mends the problem in every language: its repeats ask nobody until the next films show it.
+  const inApp = new Map((feedback?.suggestions ?? []).filter((s) => s.app && (!s.app.filmedAt || now - Date.parse(s.app.filmedAt) < 3 * 24 * 3600_000)).map((s) => [s.problem ?? s.id, s]));
+  const wayOf = (s: FixedSuggestion) => onItsWay.get(problemOf(s)) ?? inApp.get(s.problem ?? s.id);
   /** A change that failed, which Claude tries again by itself. */
   const triedAgain = (s: FixedSuggestion) => s.fix?.state === 'failed' && !s.app && !s.fixedBy && (s.fix.tries ?? RETRIES) < RETRIES && now - Date.parse(s.fix.at) < 3 * 24 * 3600_000
     && /^why=/.test(s.fix.note ?? '') && RETRIED.includes(stoppedOf(s.fix.note).why);
@@ -693,7 +697,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     const where = s.tutorial ? { tutorial: s.tutorial, language: s.language ?? 'en' } : {};
     const pictures = s.pictures?.length ? { pictures: s.pictures } : {};
     const appFixable = s.kind === 'code' && !!s.tutorial;
-    if (!s.decision && !onItsWay.has(problemOf(s))) admin.push({ kind: 'approve', sid: s.id, title: `${on}${s.title}`, detail: s.detail, at: s.madeAt, who: 'you', ...where, suggestion: s, ...pictures,
+    if (!s.decision && !wayOf(s)) admin.push({ kind: 'approve', sid: s.id, title: `${on}${s.title}`, detail: s.detail, at: s.madeAt, who: 'you', ...where, suggestion: s, ...pictures,
       ...(appFixable ? { fixApp: s.id } : {}),
       next: (s.waits ? `Why Claude asks you: ${s.waits.why} ` : '') + (FIXABLE.has(s.kind) && s.tutorial ? 'Accept, and Claude changes the video. The next night films it again. Nothing happens until you answer.'
         : appFixable ? 'Fix it: Claude changes the app. The fix merges by itself when it keeps the rules, and then the video is filmed again. Tick "Ask me before it merges" to see the change first. Only file an issue: a person fixes it later. Nothing happens until you answer.'
@@ -707,7 +711,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
       admin.push({ kind: 'appFix', sid: s.id, title: `${on}${s.title}`, detail: s.detail, at: s.app!.askedAt, who: app.stage === 'yours' || app.stage === 'none' ? 'you' : 'claude',
         ...where, ...pictures, ...(link ? { link } : {}),
         app: { issue: s.issue, stage: app.stage, pr: app.pr, summary: fixed?.summary ?? null, answer: s.app!.notes.find((n) => n.answer)?.answer ?? null, why,
-          before: !!fixed?.before, after: !!fixed?.beforeAfter, askFirst: !!s.app!.askFirst },
+          before: !!fixed?.before, after: !!fixed?.beforeAfter, askFirst: !!s.app!.askFirst, ...(s.app!.byClaude ? { byClaude: true } : {}) },
         next: (why && app.stage === 'yours' ? `${why} ` : '') + APP_NEXT[app.stage] });
     }
     const fix = s.fix;
@@ -757,8 +761,9 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
       const mineSg = (suggestionsOf.get(tutorial) ?? []).filter((sg) => !sg.language || sg.language === language);
       for (const sg of mineSg) {
         // The same problem's change is on its way: this one asks nobody, and moves with that change.
-        const way = sg.decision ? undefined : onItsWay.get(problemOf(sg));
-        if (way) add(way.fix?.state === 'open' ? { key: 'merge', text: 'The same change waits on its test film and checks', level: 'info', ...(way.fix.pr ? { link: pr(way.fix.pr) } : {}) }
+        const way = sg.decision ? undefined : wayOf(sg);
+        if (way?.app) add(way.app.refilmAt ? { key: 'tonight', text: 'App fix merged, films tonight', level: 'info' } : { key: 'fixing', text: 'Claude\'s fix of the app mends it too', level: 'info' });
+        else if (way) add(way.fix?.state === 'open' ? { key: 'merge', text: 'The same change waits on its test film and checks', level: 'info', ...(way.fix.pr ? { link: pr(way.fix.pr) } : {}) }
           : way.fix?.state === 'merged' ? { key: 'tonight', text: 'Change merged, films tonight', level: 'info' } : { key: 'toFix', text: 'Claude makes the same change', level: 'info' });
         else if (!sg.decision) add({ key: 'approve', text: 'Suggestion to answer', level: 'warn' });
         const ap = appStage(sg, input.prs);

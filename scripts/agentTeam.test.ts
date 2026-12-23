@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import {
-  ACTS, APPROVED_MARK, causeProven, cut, changesOf, claimStops, decisionLines, DEFAULT_PLAN, EFFORTS, gate, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODE_FILE, MODELS, MODES, modeOf, nextStep, OPEN_HOURS,
+  ACTS, APPROVED_MARK, causeProven, cut, changesOf, claimStops, decisionLines, DEFAULT_PLAN, EFFORTS, gate, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODE_FILE, MODELS, MODES, modeOf, filmsModeOf, nextStep, OPEN_HOURS,
   ENDED, NEXT_HOURS, READS_LIMITS, READS_LOGS, runEnd, NEXT_LIMITS, nextOf, pathRefusal, PICTURES, PLAN_TRIES, planNext, planOf, PROBE_DIRS, REASONS, reviewNeeded, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, TRIES, triesOf, VERDICTS, verdictOf, waitingBody, withTry
 } from './agent-team.mjs';
 import * as model from '../server/userIssues';
@@ -240,6 +240,27 @@ describe('the gate', () => {
     expect(gate(all({ ...fixIt, askFirst: true, approved: true, verdict: verdict({ verdict: 'approved' }) })).merge).toBe(true);
     // Without go, an instruction still waits for the developer who sent it.
     expect(gate(all({ instructed: true, mode: 'on' })).reason).toBe('instruction');
+  });
+
+  it('merges the fix of a fault a film check found on the same rule, and only while films is on', () => {
+    // docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md: no person said yes to it.
+    const film = { instructed: true, go: true, byClaude: true, films: 'on', mode: 'ask' };
+    expect(gate(all(film))).toMatchObject({ merge: true, reason: null, why: expect.stringContaining('found this fault in a tutorial film') });
+    for (const films of ['ask', undefined, true]) expect(gate(all({ ...film, films }))).toMatchObject({ merge: false, reason: 'mode' });
+    // The reviewer reads it either way, so it is ready for the developer.
+    expect(reviewNeeded({ ...film, films: 'ask', verdict: verdict(), changes: CHANGES, checks: PASSED })).toBe(true);
+    // A choice, an unproven cause, a path, the reviewer, a claim: each part of the rule holds it as before.
+    expect(gate(all({ ...film, verdict: verdict({ verdict: 'decision', why: 'Two places fit the button.' }) })).reason).toBe('decision');
+    expect(gate(all({ ...film, verdict: verdict({ askFirst: true }) })).reason).toBe('review');
+    expect(gate(all({ ...film, verdict: verdict({ display: true }), pictures: { before: true, after: false } })).reason).toBe('cause');
+    expect(gate(all({ ...film, changes: [...CHANGES, { file: 'apps/mobile/src/sync/pull.ts', lines: 3 }] })).reason).toBe('paths');
+    expect(gate(all({ ...film, vet: { ok: false, why: 'It moves the button to a new place.' } })).reason).toBe('reviewer');
+    expect(gate(all({ ...film, claimed: true })).reason).toBe('claimed');
+  });
+
+  it('reads films as on only when the file says so', () => {
+    expect(filmsModeOf('{"mode":"ask","films":"on"}')).toBe('on');
+    for (const odd of ['', '{"mode":"on"}', '{"films":"ON"}', '{"films":true}', 'null', '{']) expect(filmsModeOf(odd), odd).toBe('ask');
   });
 
   it('reads "ask me first" in an admin\'s words', () => {

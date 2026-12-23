@@ -433,6 +433,22 @@ describe('Fix it: the agent team fixes the app for a suggestion (docs/decisions/
     expect(card(board(code({ app: asked({ fix: record({ decision: 'merge', reason: null }), refilmAt: at(30), refilmPr: 640, filmedAt: at(25) }) })))).toBeUndefined();
   });
 
+  it('follows a fault that Claude\'s look handed over: nobody is asked, in any language, until a choice is left', () => {
+    const film = code({ language: null, app: asked({ byClaude: true, handed: true, notes: [note({ claude: true, takenAt: at(4), tries: 1 })], fix: record({ decision: 'none', reason: 'checks', pr: null }) }) });
+    const repeat = suggestion({ id: 's2', kind: 'screen', language: 'es', problem: 's1' });
+    const both = (first: Record<string, unknown>) => videoBoard(input({ feedback: feedback({ suggestions: [first as never, repeat as never] }) }), NOW);
+    // Between two tries Claude has it; the Spanish repeat asks nobody.
+    const trying = both(film);
+    expect(card(trying)).toMatchObject({ who: 'claude', app: { stage: 'writing', byClaude: true } });
+    expect(trying.admin.filter((a) => a.who === 'you' && a.sid)).toEqual([]);
+    // A choice about the look waits on the admin, with the pull request ready.
+    const choice = both(code({ language: null, app: asked({ byClaude: true, notes: [note({ claude: true, takenAt: at(4), answeredAt: at(3), result: 'changed' })], fix: record({ reason: 'decision', why: 'Two places fit the button.' }) }) }));
+    expect(card(choice)).toMatchObject({ who: 'you', app: { stage: 'yours', pr: 640, why: 'It needs a developer: Two places fit the button.' } });
+    expect(choice.admin.filter((a) => a.sid === 's2')).toEqual([]);
+    // Filmed again some days ago: the repeat asks again, since its own film may still show the fault.
+    expect(both(code({ language: null, app: asked({ byClaude: true, refilmAt: at(120), refilmPr: 640, filmedAt: at(110) }) })).admin.filter((a) => a.sid === 's2')).toHaveLength(1);
+  });
+
   it('says an app fix is proven only from its pictures, and not when the agent team says it changed nothing', () => {
     expect(card(board(code({ app: asked({ fix: record() }) })))!.problem!.fix).toMatchObject({ pr: 640, proven: true });
     const none = card(board(code({ app: asked({ fix: record({ summary: 'No change. Main already says it.', verdict: 'not_a_bug' }) }) })))!;

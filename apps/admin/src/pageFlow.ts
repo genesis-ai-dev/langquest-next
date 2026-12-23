@@ -149,6 +149,7 @@ function flowModel(flow, issue) {
   const add = (b) => { const x = { at: 0, end: null, titles: [], out: '', look: '', run: '', runId: null, pr: null, sessions: [], thread: false, ...b }; boxes.push(x); return x; };
   if (f.found && f.found.at) add({ lane: 'research', at: Date.parse(f.found.at), titles: ['Finds the problem and files ' + issue], out: issue, run: f.found.run || '', runId: flRunId(f.found.run) });
   for (const n of f.notes || []) {
+    if (n.claude) { add({ lane: 'other', at: Date.parse(n.at), titles: ['Claude\'s look at the tutorial films finds a fault of the app'], out: 'instruction' }); continue; }
     add({ lane: 'you', at: Date.parse(n.at), titles: [(n.thread ? 'A Claude thread sends ' : 'An admin sends ') + (n.kind ? String(n.kind).slice(0, 80) : 'an instruction')], out: 'instruction', thread: Boolean(n.thread) });
   }
   // Steps at the same time in the order they happen: a merge, then Linear's state, then its close.

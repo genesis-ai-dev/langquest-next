@@ -509,7 +509,8 @@ const APP_AT = { filing: [2, 'the fix becomes an issue, then goes to Claude\'s a
   merged: [5, 'Claude\'s next fix run films the video again'], filming: [5, ''], filmed: [6, ''] };
 function appSteps(a) {
   const w = APP_AT[a.app.stage] || [2, ''];
-  return [APP_STEPS.map((x, i) => (i === w[0] - 1 && w[1] ? [x[0], w[1]] : x)), w[0]];
+  const steps = a.app.byClaude ? [['Claude found it', ''], ...APP_STEPS.slice(1)] : APP_STEPS;
+  return [steps.map((x, i) => (i === w[0] - 1 && w[1] ? [x[0], w[1]] : x)), w[0]];
 }
 const VIDEO_STEPS = [['Found', ''], ['Claude looks', 'waits on Claude\'s look'], ['You answer', 'waits on your answer'], ['Claude changes the video', 'Claude makes the change'], ['Merged', 'the change waits on its merge']];
 /**
@@ -892,9 +893,9 @@ function issueRecord(issue, found, turn) {
  */
 /**
  * Who wrote a note: the admin the page's records name, or a developer's Claude thread with the GitHub login that sent
- * it (docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md).
+ * it (docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md), or Claude's own look at the tutorial films.
  */
-const noteBy = (n, records) => (n.thread ? 'Claude thread of ' + n.thread : saidBy(records, 'user_issue_note', n.text));
+const noteBy = (n, records) => (n.claude ? 'Claude\'s look at the tutorial films' : n.thread ? 'Claude thread of ' + n.thread : saidBy(records, 'user_issue_note', n.text));
 function issueTalk(r, notes, at) {
   if (!r.issue || !notes) return '';
   const list = notes[r.issue] || [];

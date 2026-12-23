@@ -517,16 +517,26 @@ export function dueToTake(due, fixes) {
 export const noteIdsOf = (raw) => (Array.isArray(raw?.ids) ? [...new Set(raw.ids.filter((i) => typeof i === 'string' && NOTE_ID.test(i)))].slice(0, 20) : []);
 
 /**
+ * At most this many faults that Claude's look at the tutorial films handed over get a run at a time, so a night that
+ * finds many never takes the places of what people sent (docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md).
+ */
+export const FILM_FAULTS_MAX = 1;
+
+/**
  * Which issues with an admin's instruction get a run of the fix jobs: after the new issues, the
- * oldest instruction first, while FIX_MAX has room. Returns the issues to run and the ids of the
- * instructions those runs take; the rest wait for the next run.
+ * oldest instruction first, while FIX_MAX has room; then Claude's own hand-overs (`claude`), at most
+ * FILM_FAULTS_MAX. Returns the issues to run and the ids of the instructions those runs take; the rest
+ * wait for the next run.
  */
 export function notesToTake(notes, fixes) {
   const out = { fixes: [...fixes], taken: [] };
-  for (const n of Array.isArray(notes) ? notes : []) {
-    if (!isObj(n) || !ISSUE_ID.test(text(n.issue)) || out.fixes.includes(n.issue)) continue;
+  const rows = (Array.isArray(notes) ? notes : []).filter(isObj);
+  let films = 0;
+  for (const n of [...rows.filter((r) => r.claude !== true), ...rows.filter((r) => r.claude === true)]) {
+    if (!ISSUE_ID.test(text(n.issue)) || out.fixes.includes(n.issue)) continue;
     const ids = noteIdsOf(n);
-    if (!ids.length || out.fixes.length >= FIX_MAX) continue;
+    if (!ids.length || out.fixes.length >= FIX_MAX || (n.claude === true && films >= FILM_FAULTS_MAX)) continue;
+    if (n.claude === true) films += 1;
     out.fixes.push(n.issue);
     out.taken.push(...ids);
   }
@@ -606,6 +616,16 @@ export function fixPullsWaiting(pulls) {
 export function orderWhilePullsWait(order, waiting) {
   const rows = Array.isArray(order) ? order : [];
   return Number(waiting) > FIX_PULLS_MAX ? rows.filter((o) => isObj(o) && o.sent === true) : rows;
+}
+
+/**
+ * The instructions the fix jobs may take while `waiting` fix pull requests wait: a person's always; one that Claude's
+ * look at the tutorial films wrote, above FIX_PULLS_MAX, only while such a fix may merge with no person (`films`
+ * `on`, agent-team.mjs filmsModeOf), since it then adds nothing that waits for a developer.
+ */
+export function notesWhilePullsWait(notes, waiting, films) {
+  const rows = Array.isArray(notes) ? notes : [];
+  return Number(waiting) > FIX_PULLS_MAX && films !== 'on' ? rows.filter((n) => isObj(n) && n.claude !== true) : rows;
 }
 
 /** Why an issue has its place in the order, in a few words: "High · 12 people · 3 kinds · 40 times". */
