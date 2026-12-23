@@ -2595,7 +2595,10 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   that moves files the first parts of the next two documents are asked ahead, the rest of each in
   its turn. Heads are kept on disk beside the documents (`heads-nearby<NEARBY_HEAD_VERSION>.json`),
   so the first walk after a launch reads one file; documents are hashed by the phone's native
-  hash, a teammate's text is checked once, and a sent text by its hash alone (review P6).
+  hash, a teammate's text is checked once, and a sent text by its hash alone (review P6). A
+  document the phone lacks has no head to keep, so the folder's names are listed once a run and
+  a walk looks no file up that is not among them (`docStore.ts`, 2026-12-23): two phones that
+  both lacked 1,440 guides looked for each four or five times a meeting.
 - **Over the Bluetooth pipe** (2026-11-24, review P4). When both phones say `docs-after-events`,
   a member's documents come after the events, not before Have, so a slow link moves the work
   first and an event that names a document in the same session is covered. The session's first
@@ -6125,7 +6128,10 @@ was (decision 231): no switch, no card, the page's own room after a press.
   `run`; a room's `card`, `aim`, `localNet`, `cardsRecordings`, `cardsKeep`, `cardsConnect`,
   `cardsSettings` and `awakeWorkMin`; a session's `waitingMine`, `waitingTheirs`, `tap`, `limit` and
   `hostedForRun`. How often each card comes up, which tier limits files, and how long the screen is
-  kept on are what the starting guesses are tuned from.
+  kept on are what the starting guesses are tuned from. A session also says where its time went and
+  how much moved, `linkUpMs`, `docsMs`, `filesMs`, `ownMs`, `filesInKb`, `filesOutKb`, `textInKb` and
+  `textOutKb` (`NearbySpent`, migration `20261223200000_diag_nearby_spent.sql`, 2026-12-23), and a room
+  under the switch sums them.
 - **Security** (15.8):
   - A tap exempts only the certificate's age, and only on the phone that tapped: the chain, revocation,
     proof, tag and membership checks stand (`checkHello`). A taken phone cannot renew itself, since the
@@ -6188,7 +6194,9 @@ their unit tests pass, and section 11 has a question for each thing only two pho
   answer that has not come in ten seconds counts as a failure; Bluetooth going off drops the wait;
   and a rotation runs even after a name that would not start, so it is never left unscheduled.
 - **A phone that went** ends a Wi-Fi link in about half a minute, not ten (`deadAfterMs`, section
-  5.12).
+  5.12). Where the link says nothing, the session's stall clock (`stallMs`, a minute with nothing
+  moved; ten while a file moves) looks six times a minute, so it ends at about a minute and not up
+  to two (2026-12-23).
 - **Local Network.** The check looks over Apple's direct Wi-Fi too, and its service is named as
   an awdl host's is (`Awdl.oneTimeName`; it was `lq-` and eight hex digits, which marked the app
   to anyone browsing). A link attempt that iOS refuses for want of Local Network ends at once
