@@ -40,7 +40,8 @@ export const takeBackAReview: Tutorial = {
     },
     {
       screen: 'passage_record',
-      part: (page) => sheet(page).getByRole('button', { name: 'Review it now' }),
+      // The whole Peer check in the sheet, from its title to its last button, so the viewer sees which check is open.
+      part: (page) => [sheet(page).getByText('Peer check', { exact: true }), sheet(page).getByRole('button', { name: 'Set aside', exact: true }).first()],
       say: 'The check is open again. Do it again when you are ready.',
       stay: 2
     }
