@@ -2,7 +2,7 @@ import { downloadPartsOf, partsTotal, type DownloadParts } from '../src/sync/boo
 import type { KeptOffline } from '../src/sync/offlineText';
 import { materialSum } from './materialSum';
 import {
-  askedLibraryOf, askedUnitsOf, bestStocked, bibleAudioLater, bookOfferOf, heardWithSession, holdersOf, inRangeNow, meetingWith, partsFromTeammate, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_TEXT_SETTLE_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
+  needsSettled, askedLibraryOf, askedUnitsOf, bestStocked, bibleAudioLater, bookOfferOf, byStock, comingAlready, heardWithSession, holdersOf, inRangeNow, meetingWith, partsFromTeammate, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_TEXT_SETTLE_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
   SAVE_DOWNLOAD_WORDS, saveAskDue, saveShareDue, saveComplete, saveDownloadWords, saveNow, saveProgressOf, saveRest, saveTextAre, saveTextFrom, saveTextWaits, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer,
   type TransferRoomEvent
 } from '../src/nearby/nearbySaveModel';
@@ -198,6 +198,19 @@ describe('a save, as the room\'s sessions go', () => {
     expect(saveNow(cut, NOW + 60_000 + NEARBY_SAVE_WAIT_MS, false, NOW + 60_000)?.phase).toBe('gone');
   });
 
+  // Carl's test of three phones, 2026-12-23: a phone waited three minutes while the other two shared, and nothing said why.
+  it('its teammate busy with another phone, it waits and says so, until a session with that teammate', () => {
+    const busy = saveAfter(save({ phase: 'moving' }), { t: 'busy', key: 'sam' }, NOW + 5, false);
+    expect(busy).toMatchObject({ phase: 'waiting', at: NOW + 5, busy: true });
+    expect(saveAfter(save(), { t: 'busy', key: 'ana' }, NOW, false)).not.toHaveProperty('busy');
+    expect(saveDownloadWords('waiting', false, undefined, busy.busy)).toEqual({ title: 'nearby.save.waitingTitle', sub: 'nearby.save.busySub' });
+    // Another teammate's session, or the room stopping, is no word on this one.
+    expect(saveAfter(busy, { t: 'session', tag: 't-ana' }, NOW, false).busy).toBe(true);
+    expect(saveAfter(busy, { t: 'session', tag: 't-sam' }, NOW, false)).not.toHaveProperty('busy');
+    expect(saveAfter(busy, ended({ how: 'dropped' }), NOW, false)).not.toHaveProperty('busy');
+    expect(saveDownloadWords('moving', false, undefined, true).sub).toBe('nearby.save.keepClose');
+  });
+
   it('an ended save hears nothing more', () => {
     const done = save({ phase: 'done' });
     expect(saveAfter(done, { t: 'session', tag: 't-sam' }, NOW, false)).toBe(done);
@@ -312,6 +325,27 @@ describe('whose phone a kept book is added to from', () => {
     expect(bestStocked(near, lists)?.key).toBe('sam');
     expect(bestStocked(near, new Map())).toEqual({ key: 'ana', tag: 't-ana', profileId: 'p-ana' });
     expect(bestStocked(new Map(), lists)).toBeNull();
+    expect(byStock(near, lists).map((h) => h.key)).toEqual(['sam', 'ana', 'cy']);
+  });
+});
+
+// Carl's test of three phones, 2026-12-23: a book kept on the carrier's phone was filling from the iPhone, and its card
+// offered "Download from …'s phone" in place of its progress. Why: a tap there asks for what is coming already.
+describe('a book whose files are coming already is offered no download', () => {
+  const meeting = (got: number): TeammateTransfer => ({ phase: 'meeting', key: 'sam', tag: 't-sam', profileId: 'p-sam', got, lastFileAt: got > 0 ? NOW : null, at: NOW });
+  const book = ['GEN.1', 'GEN.2'];
+
+  it('only once a file has come, with every passage kept, and while the session goes on', () => {
+    expect(comingAlready(book, new Set(book), meeting(1))).toBe(true);
+    expect(comingAlready(book, new Set(book), meeting(0))).toBe(false);
+    expect(comingAlready(book, new Set(book), { ...meeting(9), phase: 'cut' })).toBe(false);
+    expect(comingAlready(book, new Set(book), null)).toBe(false);
+  });
+
+  it('a book not kept, or kept in part, is still offered: a download adds the passages a session does not ask for', () => {
+    expect(comingAlready(book, new Set(), meeting(9))).toBe(false);
+    expect(comingAlready(book, new Set(['GEN.1']), meeting(9))).toBe(false);
+    expect(comingAlready([], new Set(book), meeting(9))).toBe(false);
   });
 });
 
@@ -536,5 +570,23 @@ describe('a save counts what its teammate\'s phone can bring', () => {
   it('of a phone that never said what it holds, counts what came', () => {
     const p = partsFromTeammate(all(counted), ['GEN.1', 'GEN.2'], counted, { ...holds, units: undefined, library: undefined });
     expect(partsTotal(p)).toEqual({ here: 4, total: 4 });
+  });
+});
+
+// Carl's test of three phones, 2026-12-23: a session brings a book's guide texts, and their pictures and audio are to come in
+// it too. Why: which files the kept passages need is worked out a while after the text, so asked at once a session finds none.
+describe('what the kept passages need of the text a session just brought', () => {
+  const at = (over: Partial<Parameters<typeof needsSettled>[0]> = {}) => needsSettled({ waitedMs: NEARBY_SAVE_TEXT_SETTLE_MS, kept: 40, workedOut: 40, quietMs: 5_000, ...over });
+
+  it('is worked out once every passage is, nothing changed for a moment, and the passes that begin late have begun', () => {
+    expect(at()).toBe(true);
+    expect(at({ waitedMs: NEARBY_SAVE_TEXT_SETTLE_MS - 1 })).toBe(false);
+    expect(at({ workedOut: 39 })).toBe(false);
+    expect(at({ quietMs: 500 })).toBe(false);
+  });
+
+  it('is not waited for past half a minute, for a guide nobody here holds, nor by a phone that keeps no passage', () => {
+    expect(at({ workedOut: 3, waitedMs: NEARBY_SAVE_SETTLE_MS })).toBe(true);
+    expect(at({ kept: 0, workedOut: 0, waitedMs: 0 })).toBe(true);
   });
 });

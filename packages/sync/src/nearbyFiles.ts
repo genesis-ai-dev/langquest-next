@@ -131,6 +131,11 @@ export interface NearbyFilesPlatform {
    */
   guideFilesWanted?(): ReadonlySet<string>;
   /**
+   * A session's documents came this long ago (2026-12-23): whether `guideFilesWanted`, `sourceAudioWanted` and the study
+   * links say by now what the kept passages need of them, or have had long enough. Absent, they do.
+   */
+  needsSettled?(waitedMs: number): boolean;
+  /**
    * The library files this phone keeps for its own reasons, by hash: its kept passages' guide
    * files and every source chapter the sources keep. Any other library file here is spare: all
    * of them stay within `LIBRARY_SPARE_BYTES`, and they give way before teammates' recordings
@@ -864,6 +869,7 @@ class LanguageNearbyFiles implements NearbyFilesPart {
           // What kept passages' guides need first (2026-11-24 review, item 20).
           return [...missing.filter((f) => guides.has(f.hash)), ...missing.filter((f) => !guides.has(f.hash))];
         },
+        settled: (waitedMs) => this.platform.needsSettled?.(waitedMs) ?? true,
         neededLacking: async (named, urls) => {
           const present = this.here();
           if (named.some((f) => !present.has(f.hash) && this.libraryNeeded(f.hash))) return true;

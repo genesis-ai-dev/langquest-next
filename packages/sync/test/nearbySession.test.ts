@@ -1137,6 +1137,73 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       expect(arrangePlan({ ...iphone, awdl: false }, iphone, undefined, { joinDirect: true })).toEqual([pipe]);
     });
 
+    // Carl's test of three phones, 2026-12-23: an iPhone was asked up to three times for one share. Why: each network it
+    // joins is a question of iOS's, and the two groups' times ran out while the first was on the screen.
+    describe('an iPhone that joins an Android is asked for one Wi-Fi Direct network, and has time to answer', () => {
+      const android = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
+      const iphone = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
+      const pipe = { kind: 'bluetooth', host: 'r', band5: false };
+      const both = { joinDirect: true, oneAsk: true };
+
+      it('one group, then the hotspot, whoever connected; between two of a kind nothing changes', () => {
+        expect(arrangePlan(iphone, android, undefined, both)).toEqual([{ kind: 'wifi-direct', host: 'r', band5: true, asks: true }, { kind: 'hotspot', host: 'r', band5: false, asks: true }, pipe]);
+        expect(arrangePlan(android, iphone, undefined, both)).toEqual([{ kind: 'wifi-direct', host: 'i', band5: true, asks: true }, { kind: 'hotspot', host: 'i', band5: false, asks: true }, pipe]);
+        expect(arrangePlan(iphone, { ...android, band5: false }, undefined, both)[0]).toEqual({ kind: 'wifi-direct', host: 'r', band5: false, asks: true });
+        expect(arrangePlan(android, android, undefined, both)).toEqual(arrangePlan(android, android));
+        expect(arrangePlan(iphone, iphone, undefined, both)).toEqual(arrangePlan(iphone, iphone, undefined, { joinDirect: true }));
+      });
+
+      /** a, the iPhone, and b, the Android, with a file to move; `slow` is how long the iPhone's person takes over each question. */
+      const meet = async (slow: number, older = false) => {
+        const [a, b] = await two();
+        await record(a, shelf, 'ra');
+        const air = memoryNearbyAir({ time, files: shelf });
+        const [ar, br] = [air.radio('a'), air.radio('b')];
+        const joins: { kind: string; deadlineMs: number | undefined }[] = [];
+        const join = ar.join.bind(ar);
+        ar.join = async (kind, details, deadlineMs) => {
+          joins.push({ kind, deadlineMs });
+          await time.sleep(Math.min(slow, deadlineMs ?? 25_000));
+          if (slow > (deadlineMs ?? 25_000)) throw new OfflineError('JOIN_TIMEOUT');
+          return join(kind, details);
+        };
+        const pair = pairOf({ kind: 'bluetooth' });
+        if (older) for (const side of [pair.a, pair.b]) rewrite(side, (m) => (m.t === 'hello' ? { ...m, can: m.can.filter((c) => c !== 'one-ask') } : m));
+        const [ra, rb] = await run(a, b, pair, { arrange: { radio: ar, radios: iphone } }, { arrange: { radio: br, radios: android } });
+        return { ra, rb, joins, br };
+      };
+
+      it('takes 45 seconds over the question, and the first network is the link', async () => {
+        const { ra, rb, joins } = await meet(45_000);
+        expect([ra.ended.how, rb.ended.how, ra.linkKind, ra.fallbacks]).toEqual(['done', 'done', 'wifi-direct', 0]);
+        expect(joins).toEqual([{ kind: 'wifi-direct', deadlineMs: 50_000 }]);
+      });
+
+      it('never answers: two questions, no stall, and the session goes on over Bluetooth', async () => {
+        const { ra, rb, joins } = await meet(Number.POSITIVE_INFINITY);
+        expect([ra.ended.how, rb.ended.how, ra.linkKind]).toEqual(['done', 'done', 'bluetooth']);
+        expect(joins.map((j) => j.kind)).toEqual(['wifi-direct', 'hotspot']);
+      });
+
+      it('with a phone from before it, both work out the attempts and times of before', async () => {
+        const { ra, rb, joins } = await meet(5_000, true);
+        expect([ra.ended.how, rb.ended.how, ra.linkKind]).toEqual(['done', 'done', 'wifi-direct']);
+        expect(joins).toEqual([{ kind: 'wifi-direct', deadlineMs: undefined }]);
+      });
+
+      it('a host that cannot make its group at 5 GHz makes it on any band, with no question more', async () => {
+        const [a, b] = await two();
+        await record(a, shelf, 'ra');
+        const air = memoryNearbyAir({ time, files: shelf });
+        const [ar, br] = [air.radio('a'), air.radio('b')];
+        const bands: boolean[] = [];
+        const host = br.host.bind(br);
+        br.host = async (kind, opts) => { bands.push(opts.band5); if (opts.band5) throw new OfflineError('HOST_FAILED'); return host(kind, opts); };
+        const [ra] = await run(a, b, pairOf({ kind: 'bluetooth' }), { arrange: { radio: ar, radios: iphone } }, { arrange: { radio: br, radios: android } });
+        expect([ra.linkKind, ra.fallbacks, bands]).toEqual(['wifi-direct', 0, [true, false]]);
+      });
+    });
+
     // 2026-12-21, two iPhones on a table: Apple's direct Wi-Fi never came up, and every session then went quiet on
     // Bluetooth until the phone that had hosted stalled at two minutes, its teammate's next message lost to a read the
     // attempt had left open.

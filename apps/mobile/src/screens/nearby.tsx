@@ -76,7 +76,7 @@ export function ShareNearby(ctx: Ctx) {
       {view.switchOn ? <ShareUnderWay view={view} actions={actions} who={who} /> : null}
       {/* What recordings need of this iPhone, as the switch is turned on and not once they wait (2026-12-22). */}
       <SetUp need={setUpNeedOf(view)} actions={actions} />
-      {view.switchOn ? <Cards cards={view.cards} actions={actions} who={who} /> : null}
+      {view.switchOn ? <Cards cards={view.cards} iphone={view.iphone} actions={actions} who={who} /> : null}
       <StageCard stage={stage} view={view} actions={actions} who={who} />
       <Warnings ctx={ctx} view={view} />
       <Teammates view={view} actions={actions} who={who} look={look} quiet={quiet} keeps={view.switchOn ? view.cards : []} />

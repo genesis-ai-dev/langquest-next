@@ -66,6 +66,7 @@
       "waiting": "Rekaman menunggu",
       "retrying": "Rekaman memerlukan sambungan yang lebih cepat. Pastikan Wi-Fi menyala di kedua ponsel. Akan dicoba lagi.",
       "shared": "Perubahan dan rekaman sudah dibagikan. Sisanya selesai lain kali.",
+      "busy": "Sedang berbagi dengan orang lain. Akan dicoba lagi.",
       "missed": "Belum selesai. Akan dicoba lagi."
     },
     "connect": "Sambungkan",
@@ -145,6 +146,7 @@
       "title": "Berbagi dengan kecepatan penuh dengan {{name}}",
       "titleAll": "Berbagi dengan kecepatan penuh dengan rekan tim di sini",
       "line": "Layar tetap menyala. Berhenti otomatis setelah semua pekerjaan terbaru diterima, paling lambat pukul {{time}}.",
+      "joinLine": "Saat iPhone Anda bertanya apakah ingin bergabung ke Wi-Fi rekan tim, setujui. iPhone bertanya setiap kali kedua ponsel tersambung.",
       "stop": "Hentikan",
       "stopHelp": "Menghentikan berbagi dengan kecepatan penuh. Berbagi Jarak Dekat tetap berbagi secara otomatis."
     },
@@ -188,6 +190,7 @@
       "changeSaved": "Tersimpan. Yang Anda tambahkan datang saat rekan tim yang memilikinya berada di dekat Anda, atau setelah Anda online.",
       "keepClose": "Jaga kedua ponsel tetap berdekatan, dengan LangQuest terbuka.",
       "tapThereSub": "File ini memerlukan sambungan yang lebih cepat. Minta {{name}} mengetuk “Bagikan rekaman” di ponselnya, dan jaga kedua ponsel tetap berdekatan.",
+      "busySub": "Ponsel {{name}} sedang berbagi dengan orang lain. Unduhan ini dimulai setelah itu. Jaga kedua ponsel tetap berdekatan.",
       "partialSub": "{{here, number}} dari {{total, number}} file yang dimilikinya ada di sini. Sisanya datang dari rekan tim lain atau secara online.",
       "doneBibleLaterSub": "Disimpan dari ponsel {{name}}. Audio Alkitab datang setelah ponsel ini online: audio itu tidak bisa dibagikan antarponsel.",
       "partialBibleLaterSub": "{{here, number}} dari {{total, number}} file yang dimilikinya ada di sini. Sisanya datang dari rekan tim lain atau secara online. Audio Alkitab hanya datang secara online: audio itu tidak bisa dibagikan antarponsel.",

@@ -14,29 +14,38 @@ import { OfflineError } from './types';
 
 /**
  * `joinDirect` is true only when both Hellos list `JOIN_DIRECT_ABILITY`: a phone on older
- * code works out the plan without it, and both sides must agree attempt by attempt.
+ * code works out the plan without it, and both sides must agree attempt by attempt. `oneAsk`, the same for
+ * `ONE_ASK_ABILITY`: an iPhone, which alone says `joinDirect`, is asked to join one Wi-Fi Direct group, and each network
+ * it joins has the longer time.
  */
 export function arrangePlan(
-  i: Radios, r: Radios, order: readonly Exclude<HostKind, 'bluetooth'>[] = ['wifi-direct', 'awdl', 'hotspot'], opts: { joinDirect?: boolean } = {}
+  i: Radios, r: Radios, order: readonly Exclude<HostKind, 'bluetooth'>[] = ['wifi-direct', 'awdl', 'hotspot'], opts: { joinDirect?: boolean; oneAsk?: boolean } = {}
 ): NearbyAttempt[] {
   const plan: NearbyAttempt[] = [];
   const plain = opts.joinDirect === true;
+  /** A network the iPhone of the two joins. */
+  const asks = (host: NearbyRole) => (opts.oneAsk === true && (host === 'r' ? i : r).joinDirect === true ? { asks: true as const } : {});
   for (const kind of order) {
     if (kind === 'wifi-direct') {
       // Both host and join by name, or one hosts and the other joins as a plain client (an iPhone).
       const host: NearbyRole | null = i.directByName && r.directByName ? 'r' : plain && r.directByName && i.joinDirect ? 'r' : plain && i.directByName && r.joinDirect ? 'i' : null;
       if (!host) continue;
+      if (asks(host).asks) {
+        // The host falls to any band by itself, before anyone is asked (`bringUp`).
+        plan.push({ kind, host, band5: i.band5 && r.band5, asks: true });
+        continue;
+      }
       // 5 GHz only when both report it, then any band.
       if (i.band5 && r.band5) plan.push({ kind, host, band5: true });
       plan.push({ kind, host, band5: false });
     } else if (kind === 'awdl') {
       // Two iPhones, over Apple's own direct Wi-Fi; a phone that does not name it never has it.
       if (i.awdl && r.awdl) plan.push({ kind, host: 'r', band5: false });
-    } else if (r.hotspot && i.joinHotspot) plan.push({ kind, host: 'r', band5: false });
-    else if (i.hotspot && r.joinHotspot) plan.push({ kind, host: 'i', band5: false });
+    } else if (r.hotspot && i.joinHotspot) plan.push({ kind, host: 'r', band5: false, ...asks('r') });
+    else if (i.hotspot && r.joinHotspot) plan.push({ kind, host: 'i', band5: false, ...asks('i') });
     // Under the switch a phone makes a hotspot only for a partner whose person tapped, and never joins one (2026-12-08).
-    else if (r.hostsForRun && i.run && i.joinHotspot) plan.push({ kind, host: 'r', band5: false });
-    else if (i.hostsForRun && r.run && r.joinHotspot) plan.push({ kind, host: 'i', band5: false });
+    else if (r.hostsForRun && i.run && i.joinHotspot) plan.push({ kind, host: 'r', band5: false, ...asks('r') });
+    else if (i.hostsForRun && r.run && r.joinHotspot) plan.push({ kind, host: 'i', band5: false, ...asks('i') });
   }
   // The GATT server speaks last, so a pipe always carries on on both sides.
   plan.push({ kind: 'bluetooth', host: 'r', band5: false });
@@ -72,6 +81,9 @@ function hostDetailsOf(h: HostDetails): HostDetails {
   return out;
 }
 
+/** What the host's making its group takes of `askMs`, about: the iPhone's join has the rest, so it ends before the host moves on. */
+const HOSTING_MS = 10_000;
+
 /** What `bringUp` uses of its session. */
 export interface NearbyBringUp {
   role: NearbyRole;
@@ -81,6 +93,8 @@ export interface NearbyBringUp {
   arrange: NearbyArrangeOptions | undefined;
   time: { sleep(ms: number): Promise<void> };
   attemptMs: number;
+  /** The same for an attempt that `asks`. */
+  askMs: number;
   /** Its `fallbacks` is set however it ends. */
   report: Pick<NearbySessionReport, 'fallbacks'>;
   readyWithin(link: NearbyLink): Promise<Message>;
@@ -212,14 +226,15 @@ export async function bringUp(session: NearbyBringUp, pipe: NearbyLink, plan: re
   const armTimer = () => {
     const turn = myNext(at);
     const armedAt = at;
-    timer = turn < 0 ? null : session.time.sleep(session.attemptMs * (turn - at)).then((): Turn => ({ t: 'time', at: armedAt }));
+    const ms = plan.slice(at, turn < 0 ? at : turn).reduce((sum, a) => sum + (a.asks ? session.askMs : session.attemptMs), 0);
+    timer = turn < 0 ? null : session.time.sleep(ms).then((): Turn => ({ t: 'time', at: armedAt }));
   };
   /** Answers the link once the pipe is it. */
   const begin = async (attempt: number): Promise<NearbyLink | null> => {
     at = attempt;
     up = null;
     await takeDownBefore(attempt);
-    const { kind, host, band5 } = plan[attempt]!;
+    const { kind, host, band5, asks } = plan[attempt]!;
     if (kind === 'bluetooth') {
       if (host === me) {
         await pipe.send(encodeMessage({ t: 'host', attempt, kind }));
@@ -232,7 +247,11 @@ export async function bringUp(session: NearbyBringUp, pipe: NearbyLink, plan: re
     if (host !== me) return null;
     let hosted: Awaited<ReturnType<NearbyArrangeOptions['radio']['host']>> | null = null;
     try {
-      hosted = await session.arrange!.radio.host(kind, kind === 'wifi-direct' ? wifiDirectOptions(session.crypto, band5) : kind === 'awdl' ? awdlOptions(session.crypto) : { band5 });
+      const { radio } = session.arrange!;
+      const direct = (at5: boolean) => radio.host('wifi-direct', wifiDirectOptions(session.crypto, at5));
+      // One attempt for both bands where the other's person is asked: nobody has been, until the group is made (2026-12-23).
+      hosted = kind === 'wifi-direct' ? await (asks && band5 ? direct(true).catch(() => direct(false)) : direct(band5))
+        : await radio.host(kind, kind === 'awdl' ? awdlOptions(session.crypto) : { band5 });
     } catch (err) {
       // Its radio would not host. When the next turn is its own it moves straight on, and otherwise the other's time runs out.
       session.noteUpFailed(err);
@@ -271,7 +290,7 @@ export async function bringUp(session: NearbyBringUp, pipe: NearbyLink, plan: re
           await takeDownBefore(found);
           if (m.kind === 'bluetooth') return pipe;
           armTimer();
-          up = seal(found, session.arrange ? session.arrange.radio.join(m.kind, hostDetailsOf(m)) : Promise.reject(new OfflineError('no radio')));
+          up = seal(found, session.arrange ? session.arrange.radio.join(m.kind, hostDetailsOf(m), planned.asks ? session.askMs - HOSTING_MS : undefined) : Promise.reject(new OfflineError('no radio')));
         } else throw new SayBye('protocol', `${m.t} while arranging`);
       } else if (turn.t === 'pipe-failed') {
         pipeRead = null;

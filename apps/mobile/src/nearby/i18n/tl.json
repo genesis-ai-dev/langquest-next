@@ -66,6 +66,7 @@
       "waiting": "May mga rekording na naghihintay",
       "retrying": "Kailangan ng mga rekording ng mas mabilis na koneksiyon. Tiyaking naka-on ang Wi-Fi sa dalawang telepono. Susubukan ulit.",
       "shared": "Naibahagi na ang mga pagbabago at rekording. Matatapos ang iba sa susunod.",
+      "busy": "Nagbabahagi sa iba ngayon. Susubukan ulit.",
       "missed": "Hindi natapos. Susubukan ulit."
     },
     "connect": "Kumonekta",
@@ -145,6 +146,7 @@
       "title": "Nagbabahagi nang buong bilis kay {{name}}",
       "titleAll": "Nagbabahagi nang buong bilis sa mga kasamahang narito",
       "line": "Nananatiling bukas ang screen. Kusa itong hihinto kapag updated na kayong dalawa, pinakahuli nang {{time}}.",
+      "joinLine": "Kapag nagtanong ang iyong iPhone kung sasali sa Wi-Fi ng kasamahan, pumayag. Nagtatanong ito tuwing kumokonekta ang mga telepono.",
       "stop": "Ihinto",
       "stopHelp": "Inihihinto ang pagbabahagi nang buong bilis. Kusang nagpapatuloy sa pagbabahagi ang Ibahagi sa malapit."
     },
@@ -188,6 +190,7 @@
       "changeSaved": "Na-save. Ang idinagdag mo ay darating kapag malapit ang kasamahang mayroon nito, o kapag online ka na.",
       "keepClose": "Panatilihing magkalapit ang dalawang telepono, nakabukas ang LangQuest.",
       "tapThereSub": "Kailangan ng mga file na ito ng mas mabilis na koneksiyon. Sabihan si {{name}} na i-tap ang Ibahagi ang mga rekording sa telepono niya, at panatilihing magkalapit ang dalawang telepono.",
+      "busySub": "Nagbabahagi sa iba ngayon ang telepono ni {{name}}. Magsisimula ang download na ito pagkatapos niyon. Panatilihing magkalapit ang dalawang telepono.",
       "partialSub": "{{here, number}} sa {{total, number}} file na mayroon ito ang narito. Darating ang iba mula sa ibang kasamahan o online.",
       "doneBibleLaterSub": "Na-save mula sa telepono ni {{name}}. Darating ang audio ng Bibliya kapag naka-online na ang teleponong ito: hindi ito maibabahagi sa pagitan ng mga telepono.",
       "partialBibleLaterSub": "{{here, number}} sa {{total, number}} file na mayroon ito ang narito. Darating ang iba mula sa ibang kasamahan o online. Online lang darating ang audio ng Bibliya: hindi ito maibabahagi sa pagitan ng mga telepono.",

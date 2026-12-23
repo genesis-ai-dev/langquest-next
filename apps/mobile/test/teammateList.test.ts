@@ -25,7 +25,7 @@ vi.mock('../src/nearby/nearbySizes.native', () => ({
 }));
 vi.mock('../src/nearby/nearbyLibraryNeeds.native', () => ({ linkKeyOf: async (url: string) => H(url.length.toString(16).slice(-1)) }));
 
-const { teammateListParts } = await import('../src/nearby/teammateList.native');
+const { bestTeammateVia, teammateListParts } = await import('../src/nearby/teammateList.native');
 const { listRows, listTotal, rowSizeWords } = await import('../src/study/contentListModel');
 
 // FIA's key words for the Bible, each word's recording with no size: Genesis 1 to 3 take two of them.
@@ -133,5 +133,52 @@ describe("the list from a teammate's phone, for a book that phone downloaded who
     // A download's list, or without knowing what is here: no switch, as before.
     expect(listRows(parts, NO_CHOICE, () => true).map((r) => r.fixed)).toEqual([undefined, 'onlineOnly']);
     expect((await rows()).words).toEqual({ 'bible-text': 'Needs a connection', 'bible-audio': 'Needs a connection' });
+  });
+});
+
+// Carl's test of three phones, 2026-12-23: an iPhone that had not downloaded Exodus got its recordings as backups. From then
+// on it offered no download of Exodus from two phones that held the whole book, and nobody saw that its guides were not
+// there. Why: whether a teammate can bring a book is asked of the book's own guides, not of the recordings alone.
+describe('whose phone brings a book this phone has not downloaded', () => {
+  const ANA = 'ana-install';
+  const holds = (who: string, ...files: string[]) => {
+    lists.set(who, new Set(files.map((c) => nearbyLibraryKeyOf(H(c)))));
+    sizes.set(who, new Map(files.map((c) => [nearbyLibraryKeyOf(H(c)), 1_000_000])));
+  };
+  const from = async (...keys: string[]) => (await bestTeammateVia({ orgId: 'o', languageId: 'l', keys }).parts({} as never, () => false))[0]?.from;
+
+  beforeEach(() => {
+    docs.clear(); here.clear(); lists.clear(); sizes.clear();
+    docs.set(H('w'), words);
+    docs.set(H('g'), { ...guide, steps: [{ id: 's1', title: 'Listen', text: '', audio: rec('a') }, { id: 's2', title: 'Map', text: '', audio: rec('b') }] } as unknown as LibraryDoc);
+    items = [
+      { itemId: 'fia', name: 'FIA guides', kind: 'guide', docs: [{ hash: H('g') }] },
+      { itemId: 'words', name: 'FIA key words', kind: 'helps', docs: [{ hash: H('w'), passages: [{ book: 'GEN', chapters: [1, 2, 3] }] }] }
+    ];
+  });
+
+  it('the one with most of its guides\' files, whoever holds more of the rest of the library', async () => {
+    holds(CARL, 'a', 'c', 'd', 'e', 'f');
+    holds(ANA, 'a', 'b');
+    expect(await from(CARL, ANA)).toBe(ANA);
+    expect(await from(CARL)).toBe(CARL);
+  });
+
+  it('nobody, where a teammate holds only the key words every book shares, or none of the book', async () => {
+    holds(CARL, 'c', 'd');
+    expect(await from(CARL)).toBeUndefined();
+    expect(await from()).toBeUndefined();
+  });
+
+  it('nobody, once the guides\' files are all here', async () => {
+    here.add(H('a')); here.add(H('b'));
+    holds(CARL, 'a', 'b', 'c');
+    expect(await from(CARL)).toBeUndefined();
+  });
+
+  it('a file that phone holds and said no size of counts as one it brings', async () => {
+    holds(CARL, 'a');
+    sizes.clear();
+    expect(await from(CARL)).toBe(CARL);
   });
 });

@@ -66,6 +66,7 @@
       "waiting": "Grabaciones en espera",
       "retrying": "Las grabaciones necesitan una conexión más rápida. Comprueba que los dos teléfonos tengan el Wi-Fi encendido. Lo volverá a intentar.",
       "shared": "Cambios y grabaciones compartidos. El resto se completa la próxima vez.",
+      "busy": "Ahora está compartiendo con otra persona. Lo volverá a intentar.",
       "missed": "No terminó. Lo volverá a intentar."
     },
     "connect": "Conectar",
@@ -145,6 +146,7 @@
       "title": "Compartiendo a toda velocidad con {{name}}",
       "titleAll": "Compartiendo a toda velocidad con los compañeros de aquí",
       "line": "La pantalla se mantiene encendida. Se detiene por sí solo cuando estén al día, a más tardar a las {{time}}.",
+      "joinLine": "Cuando tu iPhone pregunte si quieres unirte al Wi-Fi de un compañero, acepta. Pregunta cada vez que los teléfonos se conectan.",
       "stop": "Detener",
       "stopHelp": "Deja de compartir a toda velocidad. “Compartir sin internet” sigue compartiendo por sí solo."
     },
@@ -188,6 +190,7 @@
       "changeSaved": "Guardado. Lo que agregaste llega cuando haya cerca un compañero que lo tenga, o cuando tengas conexión.",
       "keepClose": "Mantén los dos teléfonos cerca, con LangQuest abierto.",
       "tapThereSub": "Estos archivos necesitan una conexión más rápida. Pídele a {{name}} que toque Compartir grabaciones en su teléfono, y mantén los dos teléfonos cerca.",
+      "busySub": "El teléfono de {{name}} está compartiendo ahora con otra persona. Esta descarga empieza después. Mantén los dos teléfonos cerca.",
       "partialSub": "{{here, number}} de los {{total, number}} archivos que tenía están aquí. El resto llegará de otro compañero o por internet.",
       "doneBibleLaterSub": "Guardado desde el teléfono de {{name}}. El audio de la Biblia llegará cuando este teléfono tenga internet: no se puede compartir entre teléfonos.",
       "partialBibleLaterSub": "{{here, number}} de los {{total, number}} archivos que tenía están aquí. El resto llegará de otro compañero o por internet. El audio de la Biblia solo llega por internet: no se puede compartir entre teléfonos.",

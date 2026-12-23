@@ -35,6 +35,21 @@ export const NEARBY_SAVE_SETTLE_MS = 30_000;
  */
 export const NEARBY_SAVE_TEXT_SETTLE_MS = 10_000;
 
+/** How long the needs have to stand still before `needsSettled` takes them for worked out: a book's guides are read one after another. */
+const NEEDS_QUIET_MS = 2_000;
+
+/**
+ * Documents a teammate's phone gave came `waitedMs` ago (2026-12-23): whether what this phone's kept passages need of them
+ * is worked out by now, so the session may ask for those files before it ends. The times are those a save waits: the
+ * passes that find a Bible's chapters and the notes' pictures begin a while after the text (`NEARBY_SAVE_TEXT_SETTLE_MS`),
+ * and one guide no phone here holds does not hold back the rest (`NEARBY_SAVE_SETTLE_MS`). A phone that keeps no passage
+ * needs nothing of them.
+ */
+export function needsSettled(o: { waitedMs: number; kept: number; workedOut: number; quietMs: number }): boolean {
+  if (o.kept === 0 || o.waitedMs >= NEARBY_SAVE_SETTLE_MS) return true;
+  return o.waitedMs >= NEARBY_SAVE_TEXT_SETTLE_MS && o.workedOut >= o.kept && o.quietMs >= NEEDS_QUIET_MS;
+}
+
 export interface NearbyInRange {
   tag: string;
   profileId: string | null;
@@ -83,6 +98,8 @@ export interface NearbySave {
    * the teammate's (`there`), which its sheet asks for. Between an iPhone and an Android, under the switch.
    */
   tap?: 'here' | 'there';
+  /** The teammate's phone answered that it is in a session with another: its sheet says so while it waits (2026-12-23). */
+  busy?: true;
   /** The save started a full-speed share with its teammate (`saveShareDue`): only once. */
   shared?: true;
   /**
@@ -101,6 +118,8 @@ export interface NearbySave {
 type NearbySaveRoomEvent =
   | { t: 'session'; tag: string | null }
   | { t: 'ended'; key: string | null; how: string; noRoom: boolean; sinceAsk: boolean; tap: 'here' | 'there' | 'either' | null; text: number }
+  /** Turned away `busy` by the phone heard as `key`. */
+  | { t: 'busy'; key: string | null }
   | { t: 'stopped' };
 
 const waitingOrMoving = (s: NearbySave) => s.phase === 'waiting' || s.phase === 'moving';
@@ -158,17 +177,15 @@ export function holdersOf(
   return out;
 }
 
-/**
- * The teammate in range a kept book's list is added to from, offline (Carl, 2026-12-22): the one who said their phone holds
- * most of the library's files, the one heard last where two hold as many. Null with nobody in range.
- */
+/** The teammates in range, the one who said their phone holds most of the library's files first, the one heard last where two hold as many. */
+export function byStock(inRange: ReadonlyMap<string, NearbyInRange>, lists: ReadonlyMap<string, ReadonlySet<string>>): NearbyHolder[] {
+  const files = (key: string) => lists.get(key)?.size ?? 0;
+  return [...inRange].sort(([a, x], [b, y]) => files(b) - files(a) || y.at - x.at).map(([key, h]) => ({ key, tag: h.tag, profileId: h.profileId }));
+}
+
+/** The teammate in range a kept book's list is added to from, offline (Carl, 2026-12-22): the first by `byStock`. Null with nobody in range. */
 export function bestStocked(inRange: ReadonlyMap<string, NearbyInRange>, lists: ReadonlyMap<string, ReadonlySet<string>>): NearbyHolder | null {
-  let best: { holder: NearbyHolder; files: number; at: number } | null = null;
-  for (const [key, h] of inRange) {
-    const files = lists.get(key)?.size ?? 0;
-    if (!best || files > best.files || (files === best.files && h.at > best.at)) best = { holder: { key, tag: h.tag, profileId: h.profileId }, files, at: h.at };
-  }
-  return best?.holder ?? null;
+  return byStock(inRange, lists)[0] ?? null;
 }
 
 /** The rows of a download's sheet a library file counts in (sync/bookDownloadModel.ts): Bible text comes as documents, never as files. */
@@ -333,11 +350,17 @@ export function saveRest(save: NearbySave, counted: ReadonlyMap<string, KeptOffl
  * Another teammate's session, or the room stopping, puts a moving save back to waiting.
  *
  * A save that needed text (`NearbySave.text`) has its first whole session for that text, and goes on after it, and after
- * each that brought more: a session brings text last, after the files, so the files it names wait for the next one. Each
- * brings at least one document, so it ends.
+ * each that brought more: a session brings text last, after the files, and asks for the files it names before it ends only
+ * where both phones do (`files-after-docs`, 2026-12-23), as far as they were worked out by then. Each brings at least one
+ * document, so it ends.
  */
-export function saveAfter(save: NearbySave, e: NearbySaveRoomEvent, now: number, complete: boolean): NearbySave {
-  if (!waitingOrMoving(save)) return save;
+export function saveAfter(held: NearbySave, e: NearbySaveRoomEvent, now: number, complete: boolean): NearbySave {
+  if (!waitingOrMoving(held)) return held;
+  if (e.t === 'busy') return e.key !== held.key ? held : { ...held, busy: true, ...(held.phase === 'waiting' ? {} : { phase: 'waiting' as const, at: now }) };
+  // A session with that phone: it is busy with no other now.
+  const { busy, ...rest } = held;
+  const theirs = e.t === 'session' ? e.tag === held.tag || e.tag === null : e.t === 'ended' && e.key === held.key;
+  const save: NearbySave = busy && theirs ? rest : held;
   const to = (phase: NearbySavePhase): NearbySave => (phase === save.phase ? save : { ...save, phase, at: now });
   switch (e.t) {
     case 'session':
@@ -463,6 +486,16 @@ export function transferNow(t: TeammateTransfer | null, now: number): TeammateTr
 export const transferMoving = (t: TeammateTransfer | null): boolean => t?.phase === 'meeting' && t.got > 0;
 
 /**
+ * These passages are coming already: every one is kept here, and a session is bringing files from a teammate's phone. A
+ * download from a teammate would add nothing, since a session asks for all that kept passages lack, so none is offered
+ * and the progress shows in its place (Carl's test of three phones, 2026-12-23: "Download from Sam's phone" stood beside
+ * "Getting files from Sam's phone"). With a passage not kept, a download still adds it.
+ */
+export function comingAlready(unitIds: readonly string[], keptUnits: ReadonlySet<string>, t: TeammateTransfer | null): boolean {
+  return transferMoving(t) && unitIds.length > 0 && unitIds.every((u) => keptUnits.has(u));
+}
+
+/**
  * A session under way with this teammate, as a save reads one (`saveAfter`): under its tag, or with a phone not named yet. A
  * save tapped while one moves files begins moving, not waiting for a session that already began (2026-12-02).
  */
@@ -562,15 +595,17 @@ export const SAVE_DOWNLOAD_WORDS = {
  * (`bibleAudioLater`), a line under it that says so (Carl, 2026-12-03): Matthew said it was on the phone, and once online
  * the phone downloaded many of its files again, with nothing to say why.
  */
-export function saveDownloadWords(phase: NearbySavePhase, bibleLater: boolean, tap?: NearbySave['tap']): SaveWords {
+export function saveDownloadWords(phase: NearbySavePhase, bibleLater: boolean, tap?: NearbySave['tap'], busy = false): SaveWords {
   if (bibleLater && (phase === 'done' || phase === 'partial')) return BIBLE_LATER_WORDS[phase];
   // Its files wait for the teammate to tap Share recordings (2026-12-16).
+  if (phase === 'waiting' && busy) return BUSY_WORDS;
   if (phase === 'waiting' && tap === 'there') return TAP_THERE_WORDS;
   return SAVE_DOWNLOAD_WORDS[phase];
 }
+const BUSY_WORDS = { title: 'nearby.save.waitingTitle', sub: 'nearby.save.busySub' } as const;
 const TAP_THERE_WORDS = { title: 'nearby.save.waitingTitle', sub: 'nearby.save.tapThereSub' } as const;
 const BIBLE_LATER_WORDS = {
   done: { title: 'nearby.save.doneTitle', sub: 'nearby.save.doneBibleLaterSub' },
   partial: { title: 'nearby.save.partialTitle', sub: 'nearby.save.partialBibleLaterSub' }
 } as const;
-type SaveWords = (typeof SAVE_DOWNLOAD_WORDS)[NearbySavePhase] | (typeof BIBLE_LATER_WORDS)[keyof typeof BIBLE_LATER_WORDS] | typeof TAP_THERE_WORDS;
+type SaveWords = (typeof SAVE_DOWNLOAD_WORDS)[NearbySavePhase] | (typeof BIBLE_LATER_WORDS)[keyof typeof BIBLE_LATER_WORDS] | typeof TAP_THERE_WORDS | typeof BUSY_WORDS;
