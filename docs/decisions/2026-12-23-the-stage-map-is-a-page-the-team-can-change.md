@@ -1,0 +1,38 @@
+# The map of the videos and the issues is a page the team can change
+
+Date: 2026-12-23 · By: Caleb Koster · Status: accepted
+
+Reason: nobody could see how a problem goes from a film, a phone or a person
+to a fix, nor why 35 issues waited for a person. The rules that send an issue
+one way or the other were in scripts, so a developer could not discuss or
+improve them without reading code. The map shows every stage with its rules
+and what waits there, and a developer can try a better process on it.
+
+Decided:
+- **A draft is a plan.** The map does not run the process. Today's map
+  (`apps/admin/map/today.ts`) changes in the pull request that changes the
+  process; a draft that the team likes is the order for that pull request.
+- **Claude can change all of it, through steps.** The chat changes the map
+  only with the steps in `map/steps.ts`, which hold the same rules as a
+  person's hand: no way on which Claude's change merges with no test or with
+  no person and no merge rule, and a locked rule stays. Each change can be
+  undone, and a suggestion waits for a yes.
+- **The chat calls the Claude API with a key of its own**
+  (`ADMIN_ANTHROPIC_KEY`, on the ops dashboard's Worker), so that an answer
+  starts in seconds. The instructions and tools are fixed in the Worker, so
+  the key cannot serve another use.
+- **Lines work as wires do in LabVIEW.** A line finds its way once and keeps
+  its shape after that; a moved stage changes only the parts beside it. A
+  shape is one number for each part, not points, so a line cannot form a
+  loop.
+- **Own code, no diagram library.** The page's map is built into one file
+  that loads only when the page opens.
+
+Considered: the agent runs that answer cards today (`card-questions.yml`),
+which cost no new key, but an answer takes 2 to 5 minutes, too slow for a
+talk about a drawing. A diagram library (React Flow, bpmn-js): their lines
+do not keep a hand-placed shape as asked, and the dashboard has no React.
+Letting the map run the process: a wrong line would then stop or merge real
+work; the rules live in tested code.
+Reverse if: the team wants to run the process from the map, or nobody uses
+the drafts.

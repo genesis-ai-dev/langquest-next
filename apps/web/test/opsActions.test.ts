@@ -82,6 +82,8 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
       done.push(`suggestion ${id} ${decision} ${item ?? '-'} by ${by}`);
       return id === ANSWERED ? 'not_found' : decision === 'hide' ? 'hidden' : item ?? ITEM;
     },
+    saveMap: async (a, by) => { done.push(`map ${a.draft} ${a.name} ${a.version.id} after ${a.after} by ${by}`); return a.after === ANSWERED ? 'changed' : 'saved'; },
+    removeMap: async (id, by) => { done.push(`map off ${id} by ${by}`); return id === ITEM; },
     // Marks and Turn into an issue: reportActions.test.ts tests them.
     markReport: async () => 'marked', reportForIssue: async () => null, createIssue: async () => null, reportFiled: async () => 'filed',
     now: () => NOW,
@@ -114,6 +116,20 @@ describe('the ops dashboard\'s actions', () => {
     expect(await act(d, 'aal2', { kind: 'tutorial-setting', key: 'lookFilms', value: 60 })).toEqual({ ok: true, result: 'set' });
     expect(d.done).toEqual([`setting lookFilms 60 by ${VIEWER}`]);
     expect(d.rows).toEqual([{ profileId: VIEWER, action: 'tutorial_setting', target: 'lookFilms=60', result: 'ok' }]);
+  });
+
+  it('keeps a version of a drawn map for the team, says when somebody else saved first, and takes a draft off the list', async () => {
+    const save = { kind: 'map-save', draft: ITEM, name: ' Draft 1 ', version: { id: SUGGESTION, claude: false, name: null, what: ['Moved "Film"'] }, after: null, map: { v: 3, stages: [], areas: [] } };
+    for (const bad of [{ draft: 'x' }, { name: '' }, { name: 'x'.repeat(61) }, { version: { ...save.version, id: '1' } }, { version: { ...save.version, what: 'x' } }, { after: 'x' }, { map: [] }, { map: { stages: [], areas: [], x: 'y'.repeat(240_000) } }]) {
+      expect(parseAction({ ...save, ...bad })).toBeNull();
+    }
+    const d = deps();
+    expect(await act(d, 'aal2', save)).toEqual({ ok: true, result: 'saved' });
+    expect(await act(d, 'aal2', { ...save, after: ANSWERED })).toEqual({ ok: true, result: 'changed' });
+    expect(await act(d, 'aal2', { kind: 'map-remove', draft: ITEM })).toEqual({ ok: true, result: 'removed' });
+    expect(await act(d, 'aal2', { kind: 'map-remove', draft: ANSWERED })).toMatchObject({ ok: false, status: 404 });
+    expect(d.done[0]).toBe(`map ${ITEM} Draft 1 ${SUGGESTION} after null by ${VIEWER}`);
+    expect((d.rows as { action: string; result: string; detail?: string }[]).map((r) => [r.action, r.result, r.detail])).toEqual([['map_save', 'ok', undefined], ['map_save', 'refused', 'changed'], ['map_remove', 'ok', undefined], ['map_remove', 'refused', 'not_found']]);
   });
 
   it('starts Claude\'s look, the filming or the changes that wait now, and says when GitHub did not', async () => {

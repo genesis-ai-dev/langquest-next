@@ -12,6 +12,7 @@ import { fileSuggestion } from './fileSuggestion';
 import { startRun, type RunStart, type RunWorkflow } from './startRun';
 import { CARD, PAGE, QUESTION_MAX } from '../../../server/cardQuestions';
 import { SETTING_LIMITS, type SettingKey } from '../../../server/tutorialStages';
+import { actOnMap, mapDeps, parseMapAction, type MapAction, type MapDeps } from './mapActions';
 import { parseRoadmapAction, type RoadmapAction } from './roadmapActions';
 import { actOnReport, parseReportAction, type ReportAction, type ReportForIssue, type ReportMark, type ReportSource } from './reportActions';
 
@@ -121,6 +122,8 @@ type Action =
   | { kind: 'issue-info'; issues: string[] }
   /** The public roadmap: an item made or changed, or a suggestion answered (roadmapActions.ts, docs/roadmap.md). */
   | RoadmapAction
+  /** A version of a drawn map kept for the team, or a draft taken off the team's list (mapActions.ts, docs/stage-map.md). */
+  | MapAction
   /** A report or an email on the User reports page marked, or turned into a Linear issue (reportActions.ts). */
   | ReportAction;
 
@@ -142,7 +145,7 @@ type ActionResult =
   | { ok: true; result: string; run?: RunStart; issues?: IssueInfo[] }
   | { ok: false; status: 400 | 401 | 403 | 404 | 502 | 503; error: string };
 
-interface ActionDeps {
+interface ActionDeps extends MapDeps {
   /** Who the token is, from its verified claims and a live session; null when it is not good. */
   whoIs(token: string): Promise<{ profileId: string; aal: string | undefined } | null>;
   /** An active Global Viewer grant at this session's level (`_gv_on` refuses anything below aal2). */
@@ -290,6 +293,7 @@ export function parseAction(input: unknown): Action | null {
   if (typeof input !== 'object' || input === null) return null;
   const kind = (input as { kind?: unknown }).kind;
   if (kind === 'roadmap-item' || kind === 'roadmap-suggestion') return parseRoadmapAction(input);
+  if (kind === 'map-save' || kind === 'map-remove') return parseMapAction(input);
   if (kind === 'report-mark' || kind === 'report-issue') return parseReportAction(input);
   const a = input as { kind?: unknown; id?: unknown; status?: unknown; key?: unknown; profile?: unknown; ok?: unknown; askFirst?: unknown };
   if (a.kind === 'feedback' && typeof a.id === 'string' && UUID.test(a.id) && (a.status === 'new' || a.status === 'seen' || a.status === 'done')) {
@@ -438,7 +442,7 @@ export function parseAction(input: unknown): Action | null {
  */
 export const ACTION_NAMES = [
   'agent_lesson_remove', 'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'forward_add', 'forward_remove', 'issue_change', 'issue_claim', 'issue_close', 'issue_comment',
-  'issue_info', 'issue_new', 'issue_release', 'issue_states', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
+  'issue_info', 'issue_new', 'issue_release', 'issue_states', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'map_remove', 'map_save', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
   'reply_none', 'reply_open', 'reply_posted', 'report_archived', 'report_in_progress', 'report_issue', 'report_open', 'report_resolved', 'roadmap_item', 'roadmap_suggestion', 'run_job', 'suggestion_accepted',
   'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_film', 'tutorial_look', 'tutorial_note', 'tutorial_setting', 'tutorials_publish', 'user_issue_note',
   'verification_decline', 'verification_grant', 'youtube_connect', 'youtube_start'
@@ -470,6 +474,8 @@ function nameOf(action: Action): { name: ActionName; target: string } {
     case 'tutorial-filming': return { name: action.on ? 'filming_on' : 'filming_off', target: action.language };
     case 'tutorial-setting': return { name: 'tutorial_setting', target: `${action.key}=${action.value}` };
     case 'tutorial-start': return { name: STARTS[action.what].name, target: STARTS[action.what].target };
+    case 'map-save': return { name: 'map_save', target: action.draft };
+    case 'map-remove': return { name: 'map_remove', target: action.draft };
     case 'quiet-account': return { name: action.ok ? 'quiet_ok' : 'quiet_ok_undo', target: action.profile };
     // Not the address: Claude's read-only logins read ops.actions.
     case 'forward-address': return { name: action.add ? 'forward_add' : 'forward_remove', target: 'forward list' };
@@ -659,6 +665,7 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
       await deps.record({ profileId: who.profileId, action: name, target, result: 'ok' });
       return { ok: true, result: answer };
     }
+    if (action.kind === 'map-save' || action.kind === 'map-remove') return await actOnMap(deps, who.profileId, action, name, target);
     if (action.kind === 'tutorial-setting') {
       await deps.setSetting(action.key, action.value, who.profileId);
       await deps.record({ profileId: who.profileId, action: name, target, result: 'ok' });
@@ -892,6 +899,7 @@ function actionDeps(env: Env): ActionDeps {
       const { error } = await db().rpc('ops_tutorial_setting_set', { p_key: key, p_value: value, p_by: by });
       if (error) throw new Error(`ops_tutorial_setting_set: ${error.message}`);
     },
+    ...mapDeps((fn, args) => db().rpc(fn, args)),
     markReport: async (source, id, mark, by) => {
       const { data, error } = await db().rpc('ops_report_mark', { p_source: source, p_item: id, p_mark: mark, p_by: by });
       if (error) throw new Error(`ops_report_mark: ${error.message}`);

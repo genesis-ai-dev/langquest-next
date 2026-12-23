@@ -1,0 +1,112 @@
+/**
+ * The page "Videos and issues map" (docs/stage-map.md,
+ * docs/decisions/2026-12-23-the-stage-map-is-a-page-the-team-can-change.md): the stages that each tutorial video and
+ * each issue goes through, which a person can change as a draft. The map itself is a program of its own
+ * (apps/admin/map), one script that this part asks for when a person first opens the page. Here is only what the
+ * script gets from the dashboard: the numbers, the team's drafts, and the way to Claude. Plain JavaScript inside
+ * page.ts's script.
+ */
+
+export const STAGES_TITLE = 'Videos and issues map';
+
+/** The map takes the window: the page does not scroll, and the top line is one row. */
+export const SM_CSS = String.raw`
+body.view-stages .shell { height: 100vh; height: 100dvh; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+body.view-stages .mainw { display: flex; flex-direction: column; min-height: 0; }
+body.view-stages .top { width: 100%; max-width: none; margin: 0; padding: 12px 18px; }
+body.view-stages .top h1 { font-size: 20px; }
+body.view-stages main { flex: 1; width: 100%; max-width: none; min-height: 0; margin: 0; padding: 0; position: relative; }
+body.view-stages #out, body.view-stages #claude-limit { position: absolute; z-index: 5; inset: 8px 18px auto; }
+body.view-stages #board { height: 100%; margin: 0; }
+#stagesv { height: 100%; border-top: 1px solid var(--line); } #stagesv > .notice { margin: 18px; }
+/* The map has its own chat with Claude, which answers at once. */
+body.view-stages #ask-top { display: none; }
+@media (max-width: 900px) {
+  body.view-stages .shell { grid-template-rows: auto minmax(0, 1fr); }
+  body.view-stages .top { padding: 6px 12px; } body.view-stages .top h1 { display: none; } body.view-stages .top form.look, body.view-stages #plan, body.view-stages #signout { display: none; }
+}
+`;
+
+/** Pure: apps/admin/test/stageMapPage.test.ts runs these with new Function. */
+export const SM_LOGIC = String.raw`
+/** A version of a draft, as the action map-save takes it (apps/web/worker/mapActions.ts). */
+function smSave(draft, v, after) {
+  return { kind: 'map-save', draft: draft.id, name: draft.name, after: after,
+    version: { id: v.id, claude: v.by === 'Claude', name: v.name || null, what: v.what.slice(-12).map((w) => String(w).slice(0, 400)) }, map: v.map };
+}
+/**
+ * Claude's answer (mapChat.ts): one JSON value a line, the words while they come and then the whole answer. onText
+ * gets the words. An answer that ends with no last line is a connection that stopped.
+ */
+async function smAnswer(body, onText, fault) {
+  const reader = body.getReader(), decoder = new TextDecoder();
+  let rest = '', done = null;
+  const take = (line) => {
+    if (!line.trim()) return;
+    const m = JSON.parse(line);
+    if (m.error) throw fault(m.error, m.off);
+    if (m.text !== undefined) onText(m.text); else done = { content: m.content, stop: m.stop };
+  };
+  for (;;) {
+    const got = await reader.read();
+    rest += got.done ? decoder.decode() : decoder.decode(got.value, { stream: true });
+    const lines = rest.split('\n');
+    rest = lines.pop();
+    lines.forEach(take);
+    if (got.done) break;
+  }
+  take(rest);
+  if (!done) throw fault('The connection to Claude stopped. Send it again.');
+  return done;
+}
+`;
+
+export const SM_SCRIPT = String.raw`
+let smOn = null, smAsked = null;
+/** The map's script, one time: its name has its version, so the browser keeps it until the map changes. */
+function smScript() {
+  smAsked = smAsked || new Promise((good, bad) => {
+    const s = document.createElement('script');
+    s.nonce = document.querySelector('script[nonce]').nonce;
+    s.src = '/ops-dashboard/stage-map-' + STAGE_MAP_VERSION + '.js';
+    s.onload = good;
+    s.onerror = () => { smAsked = null; s.remove(); bad(new Error('no answer')); };
+    document.head.append(s);
+  });
+  return smAsked;
+}
+const smHost = {
+  load: async (fresh) => {
+    const s = await api('/ops/api/stagemap' + (fresh ? '?fresh=1' : ''));
+    if (s.state !== 'ok') throw new Error(s.error || s.setup || 'no answer');
+    return s.data;
+  },
+  shared: {
+    list: () => api('/ops/api/mapdrafts'),
+    versions: (id) => api('/ops/api/mapdrafts/' + encodeURIComponent(id)),
+    save: async (draft, version, after) => (await post(smSave(draft, version, after))).result,
+    remove: async (id) => { await post({ kind: 'map-remove', draft: id }); }
+  },
+  chat: async (turns, onText, signal) => {
+    const fault = (text, off) => new StageMap.ChatError(text, !!off);
+    const t = await token();
+    if (!t) { showSignIn(); throw fault('Your sign-in ended. Sign in again.'); }
+    const res = await fetch('/ops/api/mapchat', { method: 'POST', headers: { authorization: 'Bearer ' + t, 'content-type': 'application/json' }, body: JSON.stringify({ turns }), signal });
+    if (!res.ok) { const b = await res.json().catch(() => ({})); throw fault(b.error || 'Claude did not answer (' + res.status + ').', b.off); }
+    return smAnswer(res.body, onText, fault);
+  },
+  issueLink: (n) => '#g/issues/LAN-' + n
+};
+function stagesRoute(v) {
+  const box = $('stagesv');
+  box.hidden = v.name !== 'stages';
+  if (box.hidden) return;
+  if (smOn) { requestAnimationFrame(() => smOn.shown()); return; }
+  if (smAsked) return;
+  box.innerHTML = skel('lines');
+  smScript().then(() => { box.innerHTML = ''; const el = document.createElement('div'); el.id = 'stages-map'; box.append(el); smOn = StageMap.mount(el, smHost); })
+    .catch((err) => { box.innerHTML = '<p class="notice red">The map did not load (' + esc(err.message) + '). Load the page again.</p>'; });
+}
+/** Refresh reads the numbers again while the map shows; on its own the map reads them every five minutes. */
+function stagesLoad(fresh) { return fresh && smOn && !$('stagesv').hidden ? smOn.refresh(true) : Promise.resolve(); }
+`;
