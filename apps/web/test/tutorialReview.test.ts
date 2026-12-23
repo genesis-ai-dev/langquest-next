@@ -121,7 +121,7 @@ describe('parseReview', () => {
     expect(r.code[0]).toMatchObject({ key: 'pr-272', pr: 272 });
     expect(r.suggestions[1]).toMatchObject({ kind: 'new', tutorial: null });
     expect(parseReview(review({ code: undefined, comments: undefined, looked: undefined, suggestions: undefined, attach: undefined })))
-      .toEqual({ sha: 'a'.repeat(40), runUrl: RUN, code: [], comments: [], looked: [], suggestions: [], attach: [], pictures: [], accept: [], gone: [], waits: [] });
+      .toEqual({ sha: 'a'.repeat(40), runUrl: RUN, code: [], comments: [], looked: [], suggestions: [], attach: [], pictures: [], accept: [], gone: [], waits: [], mended: [], sameFault: [] });
     expect(parseReview(review({ looked: [{ input: INPUT, outcome: '' }] })).looked[0]!.outcome).toBeNull();
   });
 

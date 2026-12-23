@@ -85,6 +85,13 @@ export interface Suggestion {
   gone?: { at: string; why: string } | null;
   /** Why it waits on a person, as the last nightly look says: what only a person can choose. Null once answered; also of a change that stopped. */
   waits?: { at: string; why: string } | null;
+  /**
+   * The change on main that already mended it, as the last look says, when no film shows that yet: nobody has to answer,
+   * and the next look judges it against the new film (docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md).
+   */
+  mended?: { at: string; sha: string } | null;
+  /** The languages whose film a look saw this same fault in, each with when. */
+  seenIn?: Record<string, string>;
   /** Where the fix in the app is, once an admin said "Fix it" (`ops.tutorial_app_json`); null before. */
   app?: AppFix | null;
   inputs: FeedbackInput[];
@@ -237,7 +244,7 @@ const noDisguise = (s: string, where: string): string => {
   return s;
 };
 /** More than a night could bring; a look past them is refused whole. */
-const REVIEW_MAX = { code: 200, comments: 2000, looked: 4000, suggestions: 200, attach: 200, inputs: 100, pictures: 400, accept: 200, gone: 200, waits: 200 } as const;
+const REVIEW_MAX = { code: 200, comments: 2000, looked: 4000, suggestions: 200, attach: 200, inputs: 100, pictures: 400, accept: 200, gone: 200, waits: 200, mended: 200, sameFault: 400 } as const;
 
 /** A code change Claude found, under a key its suggestions can name. */
 interface CodeInput { key: string; sha: string; tutorial: string; pr: number | null; title: string; english: string; at: string }
@@ -281,6 +288,10 @@ export interface Review {
   gone: { suggestion: string; why: string; sha: string | null }[];
   /** Why each other waiting suggestion needs a person: what only a person can choose, in plain words for its card. */
   waits: { suggestion: string; why: string }[];
+  /** Suggestions that a change on main already mended, which no film shows yet, and when that change was made (the workflow says). */
+  mended: { suggestion: string; sha: string; at: string }[];
+  /** The films that show the fault of an older suggestion again. */
+  sameFault: { suggestion: string; language: string }[];
 }
 
 export class ReviewError extends Error {
@@ -448,7 +459,22 @@ export function parseReview(input: unknown): Review {
     return { ...g, sha: g.sha as string | null };
   });
   const waits = answered('waits', 300).map(({ suggestion, why }) => ({ suggestion, why }));
-  return { sha: input['sha'], runUrl: input['runUrl'], code, comments, looked, suggestions, attach, pictures, accept, gone, waits };
+  // Those about a film alone (no `suggestion`) are the look's own check (scripts/tutorial-review.mjs filmProblems): nothing keeps them.
+  const mended = list(input, 'mended', REVIEW_MAX.mended).flatMap((m, n) => {
+    const where = `mended[${n}]`;
+    if (!isObj(m) || typeof m['sha'] !== 'string' || !SHA.test(m['sha'])) throw new ReviewError(`${where}.sha: the change on main that mended it`);
+    if (m['suggestion'] === undefined || m['suggestion'] === null) return [];
+    if (typeof m['suggestion'] !== 'string' || !UUID.test(m['suggestion'])) throw new ReviewError(`${where}.suggestion: a waiting suggestion's id`);
+    if (typeof m['at'] !== 'string' || Number.isNaN(Date.parse(m['at']))) return [];
+    return [{ suggestion: m['suggestion'], sha: m['sha'], at: m['at'] }];
+  });
+  const sameFault = list(input, 'sameFault', REVIEW_MAX.sameFault).map((m, n) => {
+    const where = `sameFault[${n}]`;
+    if (!isObj(m) || typeof m['suggestion'] !== 'string' || !UUID.test(m['suggestion'])) throw new ReviewError(`${where}.suggestion: a waiting suggestion's id`);
+    if (typeof m['language'] !== 'string' || !LANGUAGE.test(m['language'])) throw new ReviewError(`${where}.language: an app language's code`);
+    return { suggestion: m['suggestion'], language: m['language'] };
+  });
+  return { sha: input['sha'], runUrl: input['runUrl'], code, comments, looked, suggestions, attach, pictures, accept, gone, waits, mended, sameFault };
 }
 
 // ---- where each fix is, as the fix jobs say it (POST /api/tutorial-review/fixes) -------------------

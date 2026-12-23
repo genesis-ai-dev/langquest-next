@@ -628,7 +628,9 @@ again by the nightly look: it starts the change again with what the next try
 does another way (`accept` with `how`, `fix_again_at`, migration
 `20261223033000_tutorial_changes_again.sql`), says why a person must answer, or
 says that the fault is gone; the 3 tries count all of them
-(docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md). A new try takes the place of the branch a closed one left. The merge
+(docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md). A
+problem that another change on main already mended asks nobody: the look names
+that change (`mended`), and the next film shows it. A new try takes the place of the branch a closed one left. The merge
 films the video again at once (`tutorials.yml` runs on a change to
 `e2e/tutorials`), and its film's cause names the pull request (above, "Why
 a video is filmed again"). Each suggestion keeps where its fix is
