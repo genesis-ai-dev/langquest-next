@@ -21,13 +21,13 @@ if git diff --cached --name-only | grep -qE '^(server/|packages/core/src/account
 fi
 
 # The same for the map of videos and issues on the ops dashboard, whose page
-# code is built into one committed file (scripts/build-stage-map.mjs,
-# docs/stage-map.md).
-MAP=apps/admin/src/generated/stageMapPage.ts
+# code and Claude's tools are each built into one committed file
+# (scripts/build-stage-map.mjs, docs/stage-map.md).
+MAP=(apps/admin/src/generated/stageMapPage.ts apps/admin/src/generated/mapTools.mjs)
 if git diff --cached --name-only | grep -qE '^(apps/admin/map/|scripts/build-stage-map\.mjs$|package-lock\.json$)'; then
   npm run --silent build:map
-  if ! git diff --quiet -- "$MAP"; then
-    git add -- "$MAP"
-    echo "pre-commit: rebuilt $MAP and added it to this commit"
+  if ! git diff --quiet -- "${MAP[@]}" || [ -n "$(git ls-files --others --exclude-standard -- "${MAP[@]}")" ]; then
+    git add -- "${MAP[@]}"
+    echo "pre-commit: rebuilt ${MAP[*]} and added them to this commit"
   fi
 fi

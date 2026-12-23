@@ -1,16 +1,15 @@
-import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
 import { STAGE_MAP_SCRIPT, STAGE_MAP_VERSION } from '../src/generated/stageMapPage';
 import { handle } from '../src/index';
 import type { Env } from '../src/env';
-import { answerTalk, chatFault, talkOf } from '../src/mapChat';
 import { SM_LOGIC } from '../src/pageStageMap';
 import { parseMapAction } from '../../web/worker/mapActions';
 
-type Answer = { content: unknown[]; stop: string | null };
+type Line = Record<string, unknown>;
+type Open = (from: number) => Promise<ReadableStream<Uint8Array>>;
 const logic = new Function(`${SM_LOGIC}; return { smSave, smAnswer };`)() as {
   smSave: (draft: { id: string; name: string }, v: object, after: string | null) => { version: { claude: boolean; what: string[] } };
-  smAnswer: (body: ReadableStream<Uint8Array>, onText: (t: string) => void, fault: (t: string, off?: boolean) => Error) => Promise<Answer>;
+  smAnswer: (open: Open, on: (line: Line) => void, fault: (t: string) => Error, wait: (ms: number) => Promise<void>) => Promise<void>;
 };
 const ID = '5a000000-0000-4000-8000-000000000001';
 const bodyOf = (...parts: string[]) => new ReadableStream<Uint8Array>({ start(c) { for (const p of parts) c.enqueue(new TextEncoder().encode(p)); c.close(); } });
@@ -37,60 +36,43 @@ describe('the page of the map', () => {
 });
 
 describe('the chat', () => {
-  const read = (body: ReadableStream<Uint8Array>) => { let said = ''; return logic.smAnswer(body, (t) => { said += t; }, (t, off) => Object.assign(new Error(t), { off })).then((a) => ({ ...a, said })); };
+  const final = (text: string) => Object.assign(new Error(text), { final: true });
+  /** Reads an answer whose connection gives these pieces, one list for each time the page asks. */
+  const read = async (...tries: (string[] | Error)[]) => {
+    const got: Line[] = [], from: number[] = [];
+    await logic.smAnswer(async (n) => { from.push(n); const now = tries.shift() ?? new Error('down'); if (now instanceof Error) throw now; return bodyOf(...now); },
+      (line) => got.push(line), final, async () => {});
+    return { got, from };
+  };
+  const line = (n: number, what: Line) => `${JSON.stringify({ n, ...what })}\n`;
 
-  it('reads an answer that comes in pieces, and says why there is none', async () => {
-    const whole = `{"text":"Hé"}\n{"text":"llo"}\n{"content":[{"type":"text","text":"Héllo"}],"stop":"end_turn"}\n`;
+  it('reads the lines as they come, in any pieces, and ends with the last one', async () => {
+    const whole = line(0, { state: 'sent' }) + '\n' + line(1, { text: 'Hé' }) + line(2, { text: 'llo' }) + line(3, { done: true });
     const bytes = new TextEncoder().encode(whole);
     const cut = new ReadableStream<Uint8Array>({ start(c) { for (let i = 0; i < bytes.length; i += 7) c.enqueue(bytes.slice(i, i + 7)); c.close(); } });
-    expect(await read(cut)).toEqual({ said: 'Héllo', content: [{ type: 'text', text: 'Héllo' }], stop: 'end_turn' });
-    await expect(read(bodyOf('{"error":"No key","off":true}\n'))).rejects.toMatchObject({ message: 'No key', off: true });
-    await expect(read(bodyOf('{"text":"Half"}\n'))).rejects.toThrow('connection to Claude stopped');
+    const got: Line[] = [];
+    await logic.smAnswer(async () => cut, (l) => got.push(l), final, async () => {});
+    expect(got).toEqual([{ n: 0, state: 'sent' }, { n: 1, text: 'Hé' }, { n: 2, text: 'llo' }]);
   });
 
-  it('takes only a talk that ends with the person', () => {
-    expect(talkOf({ turns: [{ role: 'user', content: 'Hi', extra: 1 }] })).toEqual([{ role: 'user', content: 'Hi' }]);
-    for (const turns of [undefined, [], [{ role: 'system', content: 'x' }], [{ role: 'user', content: '' }], [{ role: 'user', content: [{}] }], [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }]]) expect(talkOf({ turns })).toBeNull();
+  it('goes on from the first line it misses when the connection breaks, and takes no line twice', async () => {
+    const { got, from } = await read([line(0, { text: 'a' }), '{"n":1,"te'], new Error('down'), [line(0, { text: 'a' }), line(1, { text: 'b' }), line(2, { done: true })]);
+    expect(got.map((l) => l['text'])).toEqual(['a', 'b']);
+    expect(from).toEqual([0, 1, 1]);
   });
 
-  /** A made-up Claude API: its events, or a status. */
-  const claude = (events: object[] | number, seen: { body?: Record<string, unknown>; beta?: string | null } = {}) => new Anthropic({
-    apiKey: 'k', maxRetries: 0,
-    fetch: async (_url, init) => {
-      seen.body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      seen.beta = new Headers(init?.headers as HeadersInit).get('anthropic-beta');
-      if (typeof events === 'number') return Response.json({ type: 'error', error: { type: 'x', message: 'no' } }, { status: events });
-      return new Response(events.map((e) => `event: ${(e as { type: string }).type}\ndata: ${JSON.stringify(e)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
-    }
+  it('says why there is no answer, and gives up when the dashboard stays away', async () => {
+    await expect(read([line(0, { error: 'The GitHub machine stopped.' })])).rejects.toThrow('The GitHub machine stopped.');
+    await expect(read([line(0, { error: 'Our Claude plan is used up for now.', until: '2026-12-24T01:00:00Z' })])).rejects.toThrow(/used up for now\. Claude can answer again .+\.$/);
+    await expect(read(final('Sign in again.'))).rejects.toThrow('Sign in again.');
+    await expect(read()).rejects.toThrow('down');
   });
-  const talk = talkOf({ turns: [{ role: 'user', content: 'Add a check' }] })!;
+});
 
-  it('asks Claude with the fixed words and tools, and passes on the words, the blocks and the stop', async () => {
-    const seen: { body?: Record<string, unknown>; beta?: string | null } = {};
-    const usage = { input_tokens: 1, output_tokens: 1 };
-    const out = await read(answerTalk(claude([
-      { type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-6', content: [], stop_reason: null, stop_sequence: null, usage } },
-      { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } },
-      { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'sig' } }, { type: 'content_block_stop', index: 0 },
-      { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } },
-      { type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'I add it.' } }, { type: 'content_block_stop', index: 1 },
-      { type: 'content_block_start', index: 2, content_block: { type: 'tool_use', id: 't', name: 'change_map', input: {} } },
-      { type: 'content_block_delta', index: 2, delta: { type: 'input_json_delta', partial_json: '{"steps":' } },
-      { type: 'content_block_delta', index: 2, delta: { type: 'input_json_delta', partial_json: '[]}' } }, { type: 'content_block_stop', index: 2 },
-      { type: 'message_delta', delta: { stop_reason: 'tool_use', stop_sequence: null }, usage }, { type: 'message_stop' }
-    ], seen), talk));
-    expect(out).toMatchObject({ said: 'I add it.', stop: 'tool_use', content: [{ type: 'thinking', signature: 'sig' }, { type: 'text' }, { type: 'tool_use', name: 'change_map', input: { steps: [] } }] });
-    expect(seen.body).toMatchObject({ model: 'claude-opus-5-6', fallbacks: 'default', stream: true, messages: [{ role: 'user', content: 'Add a check' }] });
-    expect((seen.body!['tools'] as { name: string }[]).map((t) => t.name)).toEqual(['change_map', 'suggest_map']);
-    expect(seen.body).not.toHaveProperty('thinking');
-    expect(seen.beta).toContain('server-side-fallback-2026-07-01');
-  });
-
-  it('says in plain words why Claude does not answer', async () => {
-    await expect(read(answerTalk(claude(429), talk))).rejects.toThrow('too many questions');
-    await expect(read(answerTalk(claude(401), talk))).rejects.toMatchObject({ off: true });
-    await expect(read(answerTalk(claude(402), talk))).rejects.toMatchObject({ off: true });
-    await expect(read(answerTalk(claude(529), talk))).rejects.toThrow('not available now');
-    expect(chatFault(new SyntaxError('x')).error).toContain('not complete');
+describe('the way to the app\'s Worker', () => {
+  const app = (answer: object) => ({ SUPABASE_URL: 'https://abc.supabase.co', SUPABASE_ANON_KEY: 'k', APP_ACTIONS: answer }) as unknown as Env;
+  it('lets nobody ask who is not signed in', async () => {
+    const res = await handle(new Request('https://app.langquest.org/ops/api/mapchat', { method: 'POST', body: '{}' }), app({ mapAsk: () => { throw new Error('asked'); } }));
+    expect(res.status).toBe(401);
   });
 });

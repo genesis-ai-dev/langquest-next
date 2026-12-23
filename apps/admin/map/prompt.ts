@@ -1,7 +1,7 @@
 /**
- * What Claude knows and can do in the chat on the map (docs/stage-map.md). The Worker sends it (src/mapChat.ts), so
- * that the page can ask nothing else of the team's key; the page runs the tools (chat.ts). The words here do not
- * change from one message to the next, so the API keeps them ready and each answer costs less.
+ * What Claude knows and can do in the chat on the map (docs/stage-map.md). The GitHub
+ * machine that answers gives it to Claude (scripts/map-chat.mjs, by tools.ts), so the page can use the team's plan for
+ * nothing else.
  */
 import { BASE, CLAUDE_MAY } from './model';
 import { STEP_NAMES } from './steps';

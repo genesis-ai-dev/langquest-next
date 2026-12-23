@@ -130,7 +130,8 @@ describe('the cards while a message goes', () => {
   });
   it('show a sent instruction with the time of the run that reads it, and Claude\'s step', () => {
     const html = page.adminCard(logic.cardWithSend(card, { key: 'video:held-v', text: 'Fix it', at: Date.now(), state: 'sent' }));
-    expect(html).toMatch(/<strong>Sent\.<\/strong> Claude starts the change at its next fix run, at about \d{1,2}:[0-5]\d/);
+    expect(html).toMatch(/<span>Sent · [^<]+<\/span>/);
+    expect(html).toMatch(/Claude starts on it at its next fix run, at about \d{1,2}:[0-5]\d/);
     expect(html).toContain('<span class="ipill claude">Claude acts next</span>');
     expect(html).toContain('aria-label="Step 4 of 5');
   });

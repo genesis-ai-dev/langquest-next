@@ -140,7 +140,7 @@ the page loads to exactly one section.
 | User reports | `diag.ops_user_reports` (migration `20261124061500_user_reports.sql`): each report a person sent from help mode in the last 90 days, a problem or an idea, with its words, screen, whether it has a screenshot, picture or voice note, what the watch for user issues decided about it and its Linear issue's state, words and priority; reports from `ops.watch_ignored` accounts only counted. No line of its own: each open problem is a user issue already. The menu line counts the open problems and says Fix soon while one is open | `DIAG_DATABASE_URL`, the migration |
 | User issues | `diag.ops_user_issues`: each Linear issue the watch for user issues filed or commented on and each kind it found already fixed, the last 90 days, open ones first, with its state in Linear, the pull request that fixed it and when, and the last look; each issue's lines in words (`context`, `problem`, `solution`, migration `20261118070000_user_issue_words.sql`; `known`, migration `20261121231500_user_issue_known.sql`); each issue's instructions from an admin with Claude's answers (`diag.ops_user_issue_notes`, migration `20261118073000_user_issue_notes.sql`; before it, the cards have no box); and each dashboard line's decision (`lines`, migration `20261117213500_ops_lines_linear.sql`) (`docs/diagnostics.md`, migration `20261103204500_user_issues_fixed.sql`). Issues open in Linear are a watch; a look that failed is a problem | `DIAG_DATABASE_URL`, the migration |
 | Tutorial videos | `diag.ops_tutorials`: each app language's YouTube channel and when it was connected, each video's newest version not on YouTube (ready, or chosen and waiting, with the last failure's code), and the count up in each language; never a token (migration `20261028090000_tutorial_videos.sql`). `diag.ops_tutorial_feedback`: Claude's suggestions with what each answers, what came in that it has not looked at or suggested nothing for, and its last look (migration `20261029120000_tutorial_feedback.sql`) | `DIAG_DATABASE_URL`, the migrations; Connect and Publish need `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET` on the app's Worker; filing an accepted code change in Linear at once needs `LINEAR_API_KEY` there |
-| Videos and issues map (its own page, `#stages`) | every stage a tutorial video or an issue goes through, with what waits there now, and the last 72 hours as dots along the lines; an admin changes it as a draft, by hand or with Claude (`docs/stage-map.md`). No lines | `DIAG_DATABASE_URL`, migration `20261223180000_stage_map.sql`; `ADMIN_GITHUB_TOKEN` for the pull requests; `ADMIN_ANTHROPIC_KEY` for Claude in its chat |
+| Videos and issues map (its own page, `#stages`) | every stage a tutorial video or an issue goes through, with what waits there now, and the last 72 hours as dots along the lines; an admin changes it as a draft, by hand or with Claude (`docs/stage-map.md`). No lines | `DIAG_DATABASE_URL`, migration `20261223180000_stage_map.sql`; `ADMIN_GITHUB_TOKEN` for the pull requests; `OPS_RUN_GITHUB_TOKEN` for Claude in its chat |
 | People and organizations | `diag.ops_people` and `ops_orgs`, counted, never named; an organization opens its own page at `/ops-dashboard/org/<id>` (`diag.ops_org` and its installs' sync errors) | `DIAG_DATABASE_URL`, the migration |
 | Storage and backups | Supabase's backups and point-in-time recovery, R2's size (`r2StorageAdaptiveGroups`), files lost on phones, the nightly R2 check | `DIAG_DATABASE_URL`; `ADMIN_SUPABASE_TOKEN` with read access to database backups; `ADMIN_CLOUDFLARE_TOKEN` |
 | Expiry dates | each provider token's end date where its provider reports one (Cloudflare, GitHub), Apple's certificates and provisioning profiles, and the dates in `apps/admin/expiry.json` | the tokens; the file needs nothing |
@@ -509,21 +509,14 @@ without showing it, and once you have the ones you want, run
   `langquest-next` repository; Repository permissions: Actions Read and
   Contents Read; an expiry.
 - **`OPS_RUN_GITHUB_TOKEN`** (not read-only, and on the app's Worker, not
-  this one: a message to Claude from a card starts the watch or
-  `card-questions.yml` at once, `apps/web/worker/startRun.ts`; without it the
-  message waits for the schedule). github.com > Settings > Developer
+  this one: a message to Claude starts its run at once,
+  `apps/web/worker/startRun.ts`; without it a message from a card waits for
+  the schedule, and the chat on the map does not answer). github.com > Settings > Developer
   settings > Fine-grained tokens > Generate. Resource owner
   `genesis-ai-dev`; only the `langquest-next` repository; Repository
   permissions: Actions Read and write, nothing else; an expiry. Then
   `npm run env:update -- production OPS_RUN_GITHUB_TOKEN` and
   `npm run secrets -- production`.
-- **`ADMIN_ANTHROPIC_KEY`** (Claude in the chat of the Videos and issues map,
-  `docs/stage-map.md`; not read-only: each message costs money).
-  platform.claude.com > Settings > API keys > Create key, in a workspace of
-  its own with a monthly spend limit. Then
-  `npm run env:update -- production ADMIN_ANTHROPIC_KEY` and
-  `npm run secrets -- production`. Without it the chat says that Claude is
-  not connected, and the rest of the map works.
 - **`ADMIN_EXPO_TOKEN`** (App builds and updates). On expo.dev, open the
   account that owns LangQuest Next > Settings > Robot users > Create
   robot, role Viewer (if builds then show "Could not read", give it
@@ -1141,6 +1134,14 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   steps are Found, Claude looks, You answer, Claude changes the video, Merged
   (`videoWay`). An instruction sent from the box shows as the admin's words,
   and under it the state of Claude's change, its note and its pull request.
+
+Every chat with Claude shows one status while a message waits
+(`pageWork.ts`, `docs/decisions/2026-12-23-the-map-chat-uses-the-claude-plan.md`):
+that it is sent, each step with its clock, what Claude does now, and the
+usual time for an answer, the middle of the last 10. For a question on a card
+or a page the steps come from the job of `card-questions.yml`
+(`GET /ops/api/run?question=1&since=`, `questionStages`); for an instruction
+on a video, from the record of its change.
 
 `apps/admin/test/issues.test.ts` holds both.
 

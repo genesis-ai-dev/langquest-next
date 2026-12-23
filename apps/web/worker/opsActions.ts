@@ -12,6 +12,7 @@ import { fileSuggestion } from './fileSuggestion';
 import { startRun, type RunStart, type RunWorkflow } from './startRun';
 import { CARD, PAGE, QUESTION_MAX } from '../../../server/cardQuestions';
 import { SETTING_LIMITS, type SettingKey } from '../../../server/tutorialStages';
+import { askMap, followMap, stopMap } from './mapChat';
 import { actOnMap, mapDeps, parseMapAction, type MapAction, type MapDeps } from './mapActions';
 import { parseRoadmapAction, type RoadmapAction } from './roadmapActions';
 import { actOnReport, parseReportAction, type ReportAction, type ReportForIssue, type ReportMark, type ReportSource } from './reportActions';
@@ -499,6 +500,16 @@ function nameOf(action: Action): { name: ActionName; target: string } {
 /** A code for the log from what went wrong: YouTube's reason, the issues' doors' (server/issues.ts), or the error's class. */
 const codeOf = (e: unknown) => (e instanceof YouTubeError ? e.code : e instanceof IssueError ? `issues_${e.code}`.slice(0, 80) : e instanceof Error ? e.constructor.name : 'unknown');
 
+/** Who asks, when they may: a Global Viewer on a session verified with their authenticator. */
+async function viewerOf(deps: Pick<ActionDeps, 'whoIs' | 'globalViewerOn'>, token: string): Promise<{ ok: true; profileId: string } | { ok: false; status: number; error: string }> {
+  const who = token ? await deps.whoIs(token) : null;
+  if (!who) return { ok: false, status: 401, error: 'Your sign-in ended. Sign in again.' };
+  return await deps.globalViewerOn(who.profileId, who.aal) ? { ok: true, profileId: who.profileId }
+    : { ok: false, status: 403, error: 'Only Global Viewers on a session verified with their authenticator may act here.' };
+}
+
+type MapAnswer = { ok: true; id: string; lines: ReadableStream<Uint8Array> } | { ok: false; status: number; error: string };
+
 export async function act(deps: ActionDeps, token: string, input: unknown): Promise<ActionResult> {
   const action = parseAction(input);
   if (!action) return { ok: false, status: 400, error: 'Not an action the ops dashboard may take.' };
@@ -578,8 +589,10 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
     if (action.kind === 'tutorial-instruction') {
       const { kind: _kind, ...row } = action;
       const id = await deps.instruct(row, who.profileId);
-      await deps.record({ profileId: who.profileId, action: name, target, result: 'ok', detail: `instruction:${id}` });
-      return { ok: true, result: 'instructed' };
+      // The run that makes the changes starts at once, as Run now does, so the person does not wait for :20 or :50.
+      const run = await deps.startRun(STARTS.change.workflow, STARTS.change.inputs).catch((): RunStart => 'error');
+      await deps.record({ profileId: who.profileId, action: name, target, result: 'ok', detail: `instruction:${id}:run:${run}` });
+      return { ok: true, result: 'instructed', run };
     }
     if (action.kind === 'user-issue-note') {
       const answer = await deps.instructIssue(action.issue, action.text, who.profileId);
@@ -995,5 +1008,28 @@ function actionDeps(env: Env): ActionDeps {
 export class OpsActions extends WorkerEntrypoint<Env> {
   async perform(token: string, action: unknown): Promise<ActionResult> {
     return act(actionDeps(this.env), token, action);
+  }
+
+  /**
+   * The chat on the map of the videos and the issues (mapChat.ts): a question kept and its GitHub machine started; then
+   * the answer's lines as they come, from line `from` on; and the person's Stop. It changes nothing in the database.
+   */
+  async mapAsk(token: string, question: unknown): Promise<MapAnswer> {
+    const who = await viewerOf(actionDeps(this.env), token);
+    if (!who.ok) return who;
+    const id = await askMap(this.env, who.profileId, question);
+    return id ? await this.mapFollow(token, id, 0) : { ok: false, status: 400, error: 'Not a question.' };
+  }
+
+  async mapFollow(token: string, id: string, from: number): Promise<MapAnswer> {
+    const who = await viewerOf(actionDeps(this.env), token);
+    if (!who.ok) return who;
+    const lines = await followMap(this.env, who.profileId, id, from);
+    return lines ? { ok: true, id, lines } : { ok: false, status: 404, error: 'This question is not here any more. Send it again.' };
+  }
+
+  async mapStop(token: string, id: string): Promise<void> {
+    const who = await viewerOf(actionDeps(this.env), token);
+    if (who.ok) await stopMap(this.env, who.profileId, id);
   }
 }

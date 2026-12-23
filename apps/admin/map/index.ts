@@ -65,7 +65,9 @@ export function mount(el: HTMLElement, host: Host): Mounted {
   const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(STYLE);
-  root.adoptedStyleSheets = [sheet];
+  const work = new CSSStyleSheet();
+  work.replaceSync(host.work.css);
+  root.adoptedStyleSheets = [sheet, work];
   root.innerHTML = PAGE;
 
   const editor = new Editor(root, host, TODAY);
