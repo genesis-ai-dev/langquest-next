@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { arrange } from '../map/arrange';
 import type { Exit, Stage } from '../map/model';
-import { copyOf, stageOf } from '../map/model';
+import { copyOf, enterAt, stageOf } from '../map/model';
 import { lineScore, routeLines, type Edge, type Routes } from '../map/route';
 import { firstPoints, fitting, joined, junctions, lineThrough, movePart, moveParts, pathOf, pointAt, selfCrossings, shapeOf, stretched, tidy, together, touches, trunkOf, withoutLoops, type Box, type Point } from '../map/shape';
 import { TODAY } from '../map/today';
@@ -41,6 +41,30 @@ describe('lines that find their own way', () => {
     const b = board();
     (stageOf({ ...TODAY, stages: b.stages }, 'who')!.exits[1] as Exit).enter = 'bottom';
     expect(b.route()['who/person']!.enter).toBe('bottom');
+  });
+
+  it('go into a stage at one place, all of them, also when some have a way that goes in at another', () => {
+    const b = board();
+    const oneSide = () => {
+      const routes = b.route();
+      const sides = new Map<string, Set<string>>();
+      for (const e of b.edges()) sides.set(e.to!, (sides.get(e.to!) ?? new Set()).add(routes[e.key]!.enter));
+      expect([...sides].filter(([, s]) => s.size > 1)).toEqual([]);
+      expect(crossed(routes)).toEqual([]);
+      return routes;
+    };
+    const first = oneSide();
+    for (const s of b.stages) for (const e of s.exits) { const r = first[`${s.id}/${e.id}`]; if (r) e.shape = { ...shapeOf(r.points, r.leave, r.enter, areaAt), auto: true }; }
+    // A person puts the end of one line on another side: the others follow.
+    const map = { ...TODAY, stages: b.stages };
+    const into = b.edges().filter((e) => e.to === 'fix');
+    expect(into.length).toBeGreaterThan(2);
+    const [id, exit] = into[0]!.key.split('/') as [string, string];
+    const line = stageOf(map, id)!.exits.find((e) => e.id === exit)!;
+    line.shape = { leave: 'right', enter: 'bottom', bends: [] };
+    enterAt(map, 'fix', 'bottom');
+    const after = oneSide();
+    for (const e of into) expect(after[e.key]!.enter, e.key).toBe('bottom');
   });
 });
 
@@ -83,7 +107,8 @@ describe('lines that a person moves', () => {
     }
     expect(moved).toBeGreaterThan(40);
     expect(Object.values(routes).filter((r) => r.held).length).toBeGreaterThan(5);
-  });
+  // 7 s alone, and four times that beside all other tests with coverage on.
+  }, 60_000);
 
   const from: Box = { x: 0, y: 0, w: 200, h: 100, enterY: 36, rows: { out: 80 } };
   const to: Box = { x: 500, y: 200, w: 200, h: 100, enterY: 236, rows: {} };
@@ -222,6 +247,21 @@ describe('lines that join, when a person moves the part they share', () => {
   it('meet in a sharp corner, so that the dot is on the lines', () => {
     const turn: Point[] = [[0, 0], [100, 0], [100, 60], [200, 60]];
     expect(pathOf(turn, 9, [[100, 60]])).toBe('M0 0L91 0Q100 0 100 9L100 60Q100 60 100 60L200 60');
+  });
+});
+
+describe('today\'s map', () => {
+  it('goes from left to right: each line leaves at the right and goes in at the left, and the usual way is a row', () => {
+    const b = board();
+    for (const [key, r] of Object.entries(b.route())) expect([r.leave, r.enter], key).toEqual(['right', 'left']);
+    const at = (id: string) => b.stages.find((s) => s.id === id)!;
+    for (const row of [['film', 'right', 'tube', 'youtube'], ['look', 'change', 'testfilm', 'passed', 'vmerge'], ['who', 'fix', 'tests', 'may', 'merge', 'live', 'gone', 'closed']]) {
+      expect(new Set(row.map((id) => at(id).y)).size, row.join(' ')).toBe(1);
+      row.slice(1).forEach((id, i) => expect(at(id).x).toBeGreaterThan(at(row[i]!).x));
+    }
+    // Only a way back goes left: a retry, or work that a person sends back.
+    const back = b.edges().filter((e) => at(e.from).area === at(e.to!).area && at(e.to!).x <= at(e.from).x).map((e) => e.key);
+    expect(back.sort()).toEqual(['answer/ok', 'gone/no', 'passed/no', 'tests/no', 'vmerge/out', 'vperson/ok', 'yes/again', 'yes/ok']);
   });
 });
 

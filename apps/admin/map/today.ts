@@ -16,7 +16,7 @@ export const TODAY: StageMap = {
   limits: [],
   stages: [
     {
-      id: 's-script', kind: 'source', area: 'videos', x: 0, y: 0,
+      id: 's-script', kind: 'source', area: 'videos', x: 0, y: 96,
       name: 'A script or a screen changed', line: 'or a video has no film yet',
       settings: {
         watches: 'The scripts of the tutorial videos, and the screens of the app that they show.',
@@ -27,7 +27,7 @@ export const TODAY: StageMap = {
       where: '.github/workflows/tutorials.yml'
     },
     {
-      id: 's-yt', kind: 'source', area: 'videos', x: 0, y: 260,
+      id: 's-yt', kind: 'source', area: 'videos', x: 612, y: 378,
       name: 'Comments and notes', line: 'YouTube, and notes from the team',
       settings: {
         watches: 'The comments on our YouTube channels, and the notes that the team writes on the dashboard.',
@@ -38,7 +38,7 @@ export const TODAY: StageMap = {
       where: '.github/workflows/tutorial-review.yml'
     },
     {
-      id: 'film', kind: 'auto', area: 'videos', x: 306, y: 0,
+      id: 'film', kind: 'auto', area: 'videos', x: 306, y: 96,
       name: 'Filming', line: 'every day at 1:10 PM, 5 languages together',
       settings: {
         system: 'The film machines on GitHub',
@@ -53,7 +53,7 @@ export const TODAY: StageMap = {
       adminCanChange: ['Languages together (1 to 8)']
     },
     {
-      id: 'right', kind: 'check', area: 'videos', x: 612, y: 0,
+      id: 'right', kind: 'check', area: 'videos', x: 612, y: 96,
       name: 'Is the film right?', line: 'Claude looks at pictures of the film',
       settings: {
         by: 'Claude',
@@ -73,7 +73,7 @@ export const TODAY: StageMap = {
       where: 'docs/tutorial-videos.md, frame check'
     },
     {
-      id: 'tube', kind: 'auto', area: 'videos', x: 918, y: 0,
+      id: 'tube', kind: 'auto', area: 'videos', x: 918, y: 96,
       name: 'YouTube upload', line: 'after midnight, about 66 each day',
       settings: {
         system: 'YouTube',
@@ -87,7 +87,7 @@ export const TODAY: StageMap = {
       where: '.github/workflows/tutorials.yml'
     },
     {
-      id: 'youtube', kind: 'end', area: 'videos', x: 1224, y: 0,
+      id: 'youtube', kind: 'end', area: 'videos', x: 1224, y: 96,
       name: 'On YouTube', line: 'people can watch the video',
       settings: {
         state: 'On YouTube',
@@ -96,7 +96,7 @@ export const TODAY: StageMap = {
       exits: []
     },
     {
-      id: 'look', kind: 'check', area: 'videos', x: 612, y: 240,
+      id: 'look', kind: 'check', area: 'videos', x: 918, y: 378,
       name: 'What is wrong?', line: 'Claude looks at 3 AM, 30 films at most',
       settings: {
         by: 'Claude',
@@ -123,7 +123,7 @@ export const TODAY: StageMap = {
       adminCanChange: ['Films at each look (5 to 100)']
     },
     {
-      id: 'change', kind: 'claude', area: 'videos', x: 918, y: 240,
+      id: 'change', kind: 'claude', area: 'videos', x: 1224, y: 378,
       name: 'Claude changes the video', line: 'every 30 minutes, 3 at a time',
       settings: {
         job: "Change the script, the screens or the voice of the video, or the app's words in one language. Change nothing else.",
@@ -141,7 +141,7 @@ export const TODAY: StageMap = {
       adminCanChange: ['Changes at each start (1 to 6)']
     },
     {
-      id: 'testfilm', kind: 'auto', area: 'videos', x: 1224, y: 240,
+      id: 'testfilm', kind: 'auto', area: 'videos', x: 1530, y: 378,
       name: 'Test film', line: 'films the changed video one time',
       settings: {
         system: 'The film machines on GitHub',
@@ -155,7 +155,7 @@ export const TODAY: StageMap = {
       where: '.github/workflows/tutorials.yml'
     },
     {
-      id: 'passed', kind: 'check', area: 'videos', x: 1530, y: 240,
+      id: 'passed', kind: 'check', area: 'videos', x: 1836, y: 378,
       name: 'Is the fault gone?', line: 'the test film, and a second Claude',
       settings: {
         by: 'Code',
@@ -179,7 +179,7 @@ export const TODAY: StageMap = {
       where: 'scripts/tutorial-review-test.mjs'
     },
     {
-      id: 'vmerge', kind: 'auto', area: 'videos', x: 1836, y: 240,
+      id: 'vmerge', kind: 'auto', area: 'videos', x: 2142, y: 378,
       name: 'The video change merges', line: 'when the checks on GitHub pass',
       settings: {
         system: 'GitHub',
@@ -193,7 +193,7 @@ export const TODAY: StageMap = {
       where: '.github/rulesets/main.json'
     },
     {
-      id: 'vperson', kind: 'person', area: 'videos', x: 918, y: 500,
+      id: 'vperson', kind: 'person', area: 'videos', x: 2142, y: 600,
       name: 'A person answers', line: 'on the card of the video',
       settings: {
         who: 'Any admin',
@@ -205,7 +205,7 @@ export const TODAY: StageMap = {
       where: 'apps/admin/src/pageVideos.ts'
     },
     {
-      id: 'nochange', kind: 'end', area: 'videos', x: 1224, y: 550,
+      id: 'nochange', kind: 'end', area: 'videos', x: 2448, y: 600,
       name: 'No change', line: 'the video stays as it is',
       settings: {
         state: 'Rejected',
@@ -214,7 +214,7 @@ export const TODAY: StageMap = {
       exits: []
     },
     {
-      id: 's-fail', kind: 'source', area: 'issues', x: 0, y: 0,
+      id: 's-fail', kind: 'source', area: 'issues', x: 0, y: 96,
       name: 'Phone and server failures', line: 'every 15 minutes',
       settings: {
         watches: 'Failures that phones, browsers and server jobs record.',
@@ -226,7 +226,7 @@ export const TODAY: StageMap = {
       where: '.github/workflows/user-issues.yml'
     },
     {
-      id: 's-sent', kind: 'source', area: 'issues', x: 0, y: 165,
+      id: 's-sent', kind: 'source', area: 'issues', x: 0, y: 300,
       name: 'Reports and emails', line: 'from people who use the app',
       settings: {
         watches: 'Problems that people send from the app, and emails to contact@langquest.org.',
@@ -238,7 +238,7 @@ export const TODAY: StageMap = {
       where: '.github/workflows/user-issues.yml'
     },
     {
-      id: 's-night', kind: 'source', area: 'issues', x: 0, y: 330,
+      id: 's-night', kind: 'source', area: 'issues', x: 306, y: 414,
       name: 'Nightly tests', line: 'web 7:30 PM, phones 1:30 AM',
       settings: {
         watches: 'The tests of the app on the web, on Android and on iPhone.',
@@ -249,7 +249,7 @@ export const TODAY: StageMap = {
       where: '.github/workflows/phone-tests.yml'
     },
     {
-      id: 's-research', kind: 'source', area: 'issues', x: 0, y: 495,
+      id: 's-research', kind: 'source', area: 'issues', x: 306, y: 618,
       name: "Claude's research", line: 'every day at 6:23 AM',
       settings: {
         watches: 'The code, security news, new versions, and mistakes like those that we fixed.',
@@ -260,7 +260,7 @@ export const TODAY: StageMap = {
       where: '.github/workflows/user-issues.yml'
     },
     {
-      id: 's-person', kind: 'source', area: 'issues', x: 0, y: 660,
+      id: 's-person', kind: 'source', area: 'issues', x: 306, y: 804,
       name: 'A person writes an issue', line: 'on the Issues page',
       settings: {
         watches: 'New issue on the Issues page. Older issues came from Linear.',
@@ -271,7 +271,7 @@ export const TODAY: StageMap = {
       where: 'apps/admin/src/pageIssueList.ts'
     },
     {
-      id: 'real', kind: 'check', area: 'issues', x: 306, y: 0,
+      id: 'real', kind: 'check', area: 'issues', x: 306, y: 198,
       name: 'Is it a real problem?', line: 'Claude looks every 15 minutes',
       settings: {
         by: 'Claude',
@@ -292,7 +292,7 @@ export const TODAY: StageMap = {
       where: '.agents/skills/user-issues/SKILL.md'
     },
     {
-      id: 'noissue', kind: 'end', area: 'issues', x: 612, y: 0,
+      id: 'noissue', kind: 'end', area: 'issues', x: 612, y: 198,
       name: 'No new issue', line: 'the team closes it here',
       settings: {
         state: 'No issue',
@@ -301,7 +301,7 @@ export const TODAY: StageMap = {
       exits: []
     },
     {
-      id: 'who', kind: 'check', area: 'issues', x: 612, y: 230,
+      id: 'who', kind: 'check', area: 'issues', x: 612, y: 504,
       name: 'Who takes it?', line: 'code reads where the issue came from',
       settings: {
         by: 'Code',
@@ -329,7 +329,7 @@ export const TODAY: StageMap = {
       where: 'scripts/user-issues-text.mjs and ops_user_issue_order'
     },
     {
-      id: 'fix', kind: 'claude', area: 'issues', x: 918, y: 150,
+      id: 'fix', kind: 'claude', area: 'issues', x: 918, y: 504,
       name: 'Claude finds the cause and writes the fix', line: 'every 15 minutes, 3 at a time',
       settings: {
         job: 'Make the problem happen again. Prove the cause. Then write the smallest change that fixes it, with a test that proves it.',
@@ -349,7 +349,7 @@ export const TODAY: StageMap = {
       where: '.agents/skills/user-issues/SKILL.md'
     },
     {
-      id: 'tests', kind: 'check', area: 'issues', x: 1224, y: 150,
+      id: 'tests', kind: 'check', area: 'issues', x: 1224, y: 504,
       name: 'Is the fix good?', line: 'the tests, and a second Claude',
       settings: {
         by: 'Code',
@@ -373,7 +373,7 @@ export const TODAY: StageMap = {
       where: 'scripts/agent-team.mjs, gate'
     },
     {
-      id: 'may', kind: 'check', area: 'issues', x: 1530, y: 150,
+      id: 'may', kind: 'check', area: 'issues', x: 1530, y: 504,
       name: 'May it merge with no person?', line: 'the rule that we agreed on Nov 19',
       settings: {
         by: 'Code',
@@ -402,7 +402,7 @@ export const TODAY: StageMap = {
       where: 'scripts/agent-team.mjs, gate, and .github/agent-team.json'
     },
     {
-      id: 'yes', kind: 'person', area: 'issues', x: 1530, y: 500,
+      id: 'yes', kind: 'person', area: 'issues', x: 2142, y: 810,
       name: 'A person says yes to the fix', line: 'Merge button on the card',
       settings: {
         who: 'Any admin, or the developer who claimed it',
@@ -414,7 +414,7 @@ export const TODAY: StageMap = {
       where: 'apps/admin/src/pageFace.ts'
     },
     {
-      id: 'merge', kind: 'auto', area: 'issues', x: 1836, y: 150,
+      id: 'merge', kind: 'auto', area: 'issues', x: 1836, y: 504,
       name: 'Checks run, then it merges', line: '3 tries, then a person looks',
       settings: {
         system: 'GitHub',
@@ -428,7 +428,7 @@ export const TODAY: StageMap = {
       where: '.github/rulesets/main.json'
     },
     {
-      id: 'live', kind: 'auto', area: 'issues', x: 2142, y: 150,
+      id: 'live', kind: 'auto', area: 'issues', x: 2142, y: 504,
       name: 'Goes live', line: 'web, app update or a new store build',
       settings: {
         system: 'GitHub and the stores',
@@ -440,7 +440,7 @@ export const TODAY: StageMap = {
       where: '.github/workflows/linear-sync.yml'
     },
     {
-      id: 'gone', kind: 'check', area: 'issues', x: 2142, y: 410,
+      id: 'gone', kind: 'check', area: 'issues', x: 2448, y: 504,
       name: 'Is the problem gone?', line: 'the watch looks for it again',
       settings: {
         by: 'Claude',
@@ -459,7 +459,7 @@ export const TODAY: StageMap = {
       where: '.agents/skills/merge-issues/SKILL.md'
     },
     {
-      id: 'closed', kind: 'end', area: 'issues', x: 2142, y: 640,
+      id: 'closed', kind: 'end', area: 'issues', x: 2754, y: 504,
       name: 'Live', line: 'the fix is in the app',
       settings: {
         state: 'Live',
@@ -468,7 +468,7 @@ export const TODAY: StageMap = {
       exits: []
     },
     {
-      id: 'answer', kind: 'person', area: 'issues', x: 1224, y: 500,
+      id: 'answer', kind: 'person', area: 'issues', x: 1224, y: 744,
       name: 'A person answers Claude', line: 'on the card of the issue',
       settings: {
         who: 'Any admin',
@@ -480,7 +480,7 @@ export const TODAY: StageMap = {
       where: 'apps/admin/src/pageAsk.ts'
     },
     {
-      id: 'start', kind: 'person', area: 'issues', x: 918, y: 550,
+      id: 'start', kind: 'person', area: 'issues', x: 918, y: 810,
       name: 'A person starts the work', line: 'nothing tells a person to start',
       settings: {
         who: 'A developer, or a Claude thread that a person starts',
@@ -492,7 +492,7 @@ export const TODAY: StageMap = {
       where: 'No code does this step'
     },
     {
-      id: 'canceled', kind: 'end', area: 'issues', x: 1836, y: 660,
+      id: 'canceled', kind: 'end', area: 'issues', x: 2448, y: 786,
       name: 'Canceled', line: 'the team does not fix it',
       settings: {
         state: 'Canceled or duplicate',
