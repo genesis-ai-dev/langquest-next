@@ -193,6 +193,20 @@ offers Try again, with the password still typed (`useBackupWork`, `mayWorkAgain`
   JavaScript until done, and the picker closed on the password sheet, which stood there. A picker
   closed with no folder, or a wrong one, goes back to the password, and the next try uses the seal
   already made. A moving bar follows while the phone gathers the work.
+  An iPhone's picker opens on an empty page the first time, with its button greyed out, and one tap
+  from there is the phone's own storage, where a backup is lost with the phone. No app can change
+  that, nor open it on a stick the person has not picked from before (tried on an iPhone with iOS 27).
+  So a step comes before it, **Choose the USB stick** (`StickSteps.tsx`): whether the stick is in, as
+  it is plugged in (`useStick`); a drawing of the picker with three numbers where to tap; and a line
+  for each, with the stick's own name (`sticks` in the backup-native module, from the phone's list of
+  what is mounted). The lines name a place and a colour, not the picker's own words, which are in the
+  phone's language and not always the app's; the drawing flips in Arabic as the picker does. The
+  scrypt runs while the person reads, and a picker closed with no folder comes back to this step.
+  Restore shows the same steps under its two buttons. After the first time the phone keeps the way back
+  to the folder on the stick (Apple's security-scoped bookmark, `keepWay` and `takeWay`: that one
+  folder, for this app on this phone), and the picker opens in it, for saving, keeping and restoring
+  (`stickStarts`). A build without the module's part says less: it cannot tell that a stick is in, and
+  leaves the iPhone to open where it was last.
 - **A kept folder**, one backup kept up to date: **Keep a copy on this phone's memory card** on
   Android, **Keep one backup up to date** on an iPhone. The two buttons say in sight, under each,
   what they are for, since they do not guard against the same thing: Save, kept apart, is for a
@@ -221,8 +235,10 @@ offers Try again, with the password still typed (`useBackupWork`, `mayWorkAgain`
   (`useCopySoon`): once nothing more was saved for 15 seconds, or a minute at most while work goes on,
   and never with the microphone open. That one writes nothing when the folder has all of it. An app
   swiped away at once is closed by Android before the first can finish; the second leaves it less to lose. An iPhone has **Update the backup**:
-  the picker opens at the folder, the person taps Open, and what is new is written, with no
-  password; an iPhone keeps no access to a folder once the app closes. Turned on again
+  with the stick in, what is new is written at once, with no password and no picker (`keptHere`);
+  with it out, the fold says to plug it in, and a second tap opens the picker. An iPhone lets an app into a folder only until the app
+  closes, so without the way back (a build before it, or a folder kept before it) the picker opens and
+  the person taps its blue button, which keeps the way for the next time. Turned on again
   in a folder that holds the person's own backup, the phone goes on with it: it opens it with the
   password and keeps that backup's key. It goes on only with a folder it wrote itself or has
   restored all of (`backupFoldersKnown:<profileId>`); otherwise the card may hold the only copy of a
@@ -369,8 +385,8 @@ took, sizes and counts. No name, password, key or content.
   `backup_file_events`.
 
 **Before release, on real phones:** an SD card and a USB-C stick on Android, and a stick on an
-iPhone, kept as a folder and updated after the stick was out and back (whether the picker
-reopens at the folder); a backup of over 4 GB onto a FAT32 stick; a card pulled out while a backup is written; a
+iPhone, kept as a folder and updated after the stick was out and back (seen to work on an iPhone with
+iOS 27 and an APFS stick; the name of a FAT32 or exFAT one is still to be seen); a backup of over 4 GB onto a FAT32 stick; a card pulled out while a backup is written; a
 restore before the language has downloaded; a restore with no internet on a new phone signed in
 once in town; one backup restored twice; a backup uploaded through the web app by a teammate
 after the old phone's key was revoked; and how long scrypt takes on the cheapest field phone.

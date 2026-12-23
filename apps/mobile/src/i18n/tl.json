@@ -5501,7 +5501,7 @@
       "notRecordedHelp": "Ibig sabihin ng bilog na may putol-putol na guhit ay wala pang nag-record nito.",
       "draftingHelp": "Ibig sabihin ng may-kulay na bilog na may putol-putol na guhit ay nagsimula na ang pagre-record pero hindi pa tapos.",
       "feedbackHelp": "Ibig sabihin ng speech bubble ay may punang naghihintay ng sagot.",
-      "stepsHelp": "Ipinapakita ng bilog na {{cleared}} sa {{steps}} hakbang ng pagrepaso ang kumpleto na.",
+      "stepsHelp": "Ipinapakita ng bilog na nalampasan na ng sipi ang {{cleared}} sa {{steps}} hakbang nito, ayon sa bilang sa sarili nitong pahina.",
       "forYouHelp": "Ibig sabihin ng tuldok ay may naghihintay sa iyo rito."
     },
     "marks": {

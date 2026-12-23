@@ -5501,7 +5501,7 @@
       "notRecordedHelp": "The dashed circle means nobody has recorded it yet.",
       "draftingHelp": "The coloured dashed circle means recording has started but isn't finished.",
       "feedbackHelp": "The speech bubble means feedback is waiting for an answer.",
-      "stepsHelp": "The circle shows {{cleared}} of {{steps}} review steps complete.",
+      "stepsHelp": "The circle shows it is past {{cleared}} of its {{steps}} steps, counted as on its own page.",
       "forYouHelp": "The dot means something in it is waiting on you."
     },
     "marks": {

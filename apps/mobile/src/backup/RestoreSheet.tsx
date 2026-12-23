@@ -9,6 +9,8 @@ import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
 import { BackupWorking, CancelWork } from './BackupWorking';
+import { CARD } from './SaveSheet';
+import { StickSteps } from './StickSteps';
 import { backupWorking, BackupStopped, holdsLine, leftOutLine, mayWorkAgain, missingLine, outcomeLine, restoredLines, type BackupOutcome } from './backupModel';
 import { pickBackupFiles, pickFolder } from './backupPhone';
 import { lookAtPicked, openPicked, restoreBackups, type LeftOut, type OpenedParts, type PickedBackup } from './backupRestorePhone.native';
@@ -148,6 +150,12 @@ export function RestoreSheet(props: { actorId: string; language: LanguageHandle;
               busyLabel={t('backup.restoring.opening')} disabled={busy !== null} onPress={pick('files')} />
             <GhostBtn label={t('backup.restoring.pickFolder')} icon="folder" help={t('backup.restoring.pickFolderHelp')} busy={busy === 'folder'}
               disabled={busy !== null && busy !== 'folder'} onPress={pick('folder')} />
+            {CARD ? null : (
+              <>
+                <Text style={txt.sm}>{t('backup.stick.look')}</Text>
+                <StickSteps restore />
+              </>
+            )}
           </>
         ) : null}
         {step === 'password' ? (

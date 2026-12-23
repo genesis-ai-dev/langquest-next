@@ -40,7 +40,7 @@ import { useVerseNumbering } from '../breakup/useBreakup';
 import { ChangedMark } from '../breakup/earlier';
 import { useKeyMarks } from '../keyTerms/useKeyMarks';
 import { useEarlierSections } from '../breakup/useEarlierSections';
-import { ActiveFilter, BookBar, BookColumn, ChapterTileView, FilterSheet, FullKey, NextLink, PassageRow, Pills, QuietIconLink, ShortKey } from '../map/mapParts';
+import { ActiveFilter, BookBar, BookColumn, ChapterTileView, FilterSheet, FullKey, NextLink, PassageRows, Pills, QuietIconLink, ShortKey } from '../map/mapParts';
 import { NearbySaveBar, PassageSaveButton } from '../map/NearbySave';
 import { JoinList } from '../map/JoinList';
 import { TeammateListSheet } from '../map/TeammateListSheet';
@@ -312,14 +312,8 @@ function OutlineMap(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; l
           <HelpRow key={name} of="map.section">
             <View style={{ gap: space.sm }}>
               <SectionLabel label={name} action={<SectionDownload ctx={props.ctx} languageId={props.languageId} unitIds={unitIds} name={name} testID={`download-section-${s}`} />} />
-              <Group>
-                {shown.map((e, i) => (
-                  <HelpRow key={e.unitId} of="map.passage">
-                    <PassageRow ctx={props.ctx} state={props.state} kinds={props.kinds} e={e} mine={props.forYou.has(e.unitId)}
-                      last={i === shown.length - 1} onPress={() => props.ctx.openPassage(e.unitId, props.languageId)} />
-                  </HelpRow>
-                ))}
-              </Group>
+              <PassageRows ctx={props.ctx} state={props.state} kinds={props.kinds} entries={shown} mine={props.forYou}
+                onOpen={(e) => props.ctx.openPassage(e.unitId, props.languageId)} />
               <ShowMore remaining={list.length - limit} step={PAGE} onMore={() => setLimits((l) => ({ ...l, [name]: limit + PAGE }))} />
             </View>
           </HelpRow>
@@ -505,14 +499,8 @@ export function MapHome(ctx: Ctx) {
               {passageHits.length ? t('map.passages', { count: passageHits.length }) : t('map.home.noPassageMatch')}
             </Text>
             {passageHits.length > 0 ? (
-              <Group>
-                {passageHits.slice(0, limit).map((e, i, shown) => (
-                  <HelpRow key={e.unitId} of="map.passage">
-                    <PassageRow ctx={ctx} state={state} kinds={kinds} e={e} mine={forYou.has(e.unitId)} last={i === shown.length - 1} changed={earlier.over.has(e.unitId)} keyMark={keyMarks.has(e.unitId)}
-                      onPress={() => ctx.openPassage(e.unitId, languageId)} />
-                  </HelpRow>
-                ))}
-              </Group>
+              <PassageRows ctx={ctx} state={state} kinds={kinds} entries={passageHits.slice(0, limit)} mine={forYou} changed={earlier.over} keyMarks={keyMarks}
+                onOpen={(e) => ctx.openPassage(e.unitId, languageId)} />
             ) : null}
             <ShowMore remaining={passageHits.length - limit} step={PAGE} onMore={() => setLimit((l) => l + PAGE)} />
           </>
@@ -696,13 +684,7 @@ export function BookMap(ctx: Ctx) {
         {bookOffline}
         <ActiveFilter filter={filter} counts={counts} onOpen={() => setFilterOpen(true)} onClear={() => setFilter('all')} />
         {shown.length === 0 ? <Text style={[txt.bodyMuted, { textAlign: 'center', paddingVertical: space.xl }]}>{t('map.nothingMatches')}</Text> : (
-          <Group>
-            {shown.slice(0, limit).map((e, i, list) => (
-              <HelpRow key={e.unitId} of="map.passage">
-                <PassageRow ctx={ctx} state={state} kinds={kinds} e={e} mine={forYou.has(e.unitId)} last={i === list.length - 1} onPress={() => open(e)} changed={earlier.over.has(e.unitId)} keyMark={keyMarks.has(e.unitId)} />
-              </HelpRow>
-            ))}
-          </Group>
+          <PassageRows ctx={ctx} state={state} kinds={kinds} entries={shown.slice(0, limit)} mine={forYou} changed={earlier.over} keyMarks={keyMarks} onOpen={open} />
         )}
         <ShowMore remaining={shown.length - limit} step={PAGE} onMore={() => setLimit((l) => l + PAGE)} />
         {quiet}
@@ -718,15 +700,9 @@ export function BookMap(ctx: Ctx) {
       <Screen header={header}>
         {bookOffline}
         <ActiveFilter filter={filter} counts={counts} onOpen={() => setFilterOpen(true)} onClear={() => { setFilter('all'); setLimit(PAGE); }} />
+        {/* 25 at a time, as decision 166 says, so a book of hundreds of passages does not draw them all at once (UI audit, finding 122). */}
         {shown.length === 0 ? <Text style={[txt.bodyMuted, { textAlign: 'center', paddingVertical: space.xl }]}>{t('map.nothingMatches')}</Text> : (
-          <Group>
-            {/* 25 at a time, as decision 166 says, so a book of hundreds of passages does not draw them all at once (UI audit, finding 122). */}
-            {shown.slice(0, limit).map((e, i, list) => (
-              <HelpRow key={e.unitId} of="map.passage">
-                <PassageRow ctx={ctx} state={state} kinds={kinds} e={e} mine={forYou.has(e.unitId)} last={i === list.length - 1} onPress={() => open(e)} changed={earlier.over.has(e.unitId)} keyMark={keyMarks.has(e.unitId)} />
-              </HelpRow>
-            ))}
-          </Group>
+          <PassageRows ctx={ctx} state={state} kinds={kinds} entries={shown.slice(0, limit)} mine={forYou} changed={earlier.over} keyMarks={keyMarks} onOpen={open} />
         )}
         <ShowMore remaining={shown.length - limit} step={PAGE} onMore={() => setLimit((l) => l + PAGE)} />
         {quiet}
@@ -765,14 +741,8 @@ export function BookMap(ctx: Ctx) {
       {filterSheet}
       <Sheet visible={!!sheet} title={sheet ? t('map.book.chapterTitle', { book: book.name, n: fmt(sheet.n) }) : ''} sub={!sheet ? '' : sheet.matches ? t('map.book.pickPart', { count: sheet.list.length }) : t('map.book.outsideFilter')} onClose={() => setOpenChapter(null)}>
         {sheet ? (
-          <Group>
-            {sheet.list.map((e, i) => (
-              <HelpRow key={e.unitId} of="map.passage">
-                <PassageRow ctx={ctx} state={state} kinds={kinds} e={e} mine={forYou.has(e.unitId)} last={i === sheet.list.length - 1} changed={earlier.over.has(e.unitId)} keyMark={keyMarks.has(e.unitId)}
-                  onPress={() => { setOpenChapter(null); open(e); }} />
-              </HelpRow>
-            ))}
-          </Group>
+          <PassageRows ctx={ctx} state={state} kinds={kinds} entries={sheet.list} mine={forYou} changed={earlier.over} keyMarks={keyMarks}
+            onOpen={(e) => { setOpenChapter(null); open(e); }} />
         ) : null}
       </Sheet>
     </Screen>
