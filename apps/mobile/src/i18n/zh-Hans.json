@@ -698,7 +698,7 @@
         "roles": "角色"
       },
       "titleHelp": "显示只需设置一次、很少更改的内容：内容模板、参考资料、审核流程和角色。",
-      "templatesHelp": "打开把翻译内容划分成经段的各种方式，以及每种语言用的是哪一种。",
+      "templatesHelp": "打开翻译内容的各种经段划分方式，以及每种语言用的是哪一种。",
       "referenceHelp": "打开提供给译者的圣经、学习指南、问题和关键词。",
       "flowsHelp": "打开检查录音的各种方式，以及每种语言用的是哪一种。",
       "rolesHelp": "打开各个角色，以及每个角色允许做什么。",
@@ -1238,7 +1238,7 @@
       "invited": "已邀请"
     },
     "howItWorks": {
-      "text": "回答四个问题，{{language}}就准备好了。他们要录什么：你的译者一个接一个要做的故事或章节。什么能帮助他们：他们看得懂的圣经和学习指南，录音时放在旁边。谁来检查录音：每段录音要经过的步骤，比如另一位译者、社区和顾问，最后由你批准。邀请你的译者：给他们出示一个邀请码来扫。不需要密码，一个邀请码可以给一整组人用。之后，每个经段从“他们要录什么”出发，带上“什么能帮助他们”，再经过“谁来检查”，直到获得批准。",
+      "text": "回答四个问题，{{language}}就准备好了。他们要录什么：你的译者一个接一个要做的故事或章节。什么能帮助他们：他们能听懂或看懂的圣经和学习指南，录音时放在旁边。谁来检查录音：每段录音要经过的步骤，比如另一位译者、社区和顾问，最后由你批准。邀请你的译者：给他们出示一个邀请码，让他们扫码。不需要密码，一个邀请码可以给一整组人用。之后，每个经段从“他们要录什么”出发，带上“什么能帮助他们”，再经过“谁来检查”，直到获得批准。",
       "title": "这是怎么运作的",
       "link": "这是怎么运作的 · {{length}}",
       "detail": "听听这四个问题是怎样配合在一起的。"
@@ -1340,7 +1340,7 @@
       "fromOrg": "来自{{org}}",
       "goesWith": "配合你的{{pattern}}经段",
       "madeFor": "为{{pattern}}的经段制作",
-      "biblesTheyUnderstand": "他们看得懂的圣经",
+      "biblesTheyUnderstand": "他们能听懂或看懂的圣经",
       "findBible": "查找其他圣经",
       "noneChosen": "还没有选择",
       "studyGuides": "学习指南",
@@ -1348,7 +1348,7 @@
       "onInline": "开",
       "offInline": "关",
       "lookingForGuides": "正在查找学习指南……",
-      "notesForTranslators": "译者注释",
+      "notesForTranslators": "给译者的注释",
       "on": "开",
       "off": "关",
       "viewOnly": "只有负责选择圣经和指南的人可以更改这一项。",
@@ -1394,10 +1394,10 @@
     "add": {
       "sub": "帮助{{language}}译者的资料",
       "bible": "圣经",
-      "bibleSub": "他们看得懂的圣经，有文字或音频",
+      "bibleSub": "他们能听懂或看懂的圣经，有文字或音频",
       "guide": "学习指南",
       "guideSub": "使用别人分享的，或者自己编写",
-      "note": "译者注释",
+      "note": "给译者的注释",
       "noteSub": "录音前需要知道的事",
       "keyWordsSub": "每次都要用同样说法的词"
     },
@@ -1467,7 +1467,7 @@
       "separator": "、"
     },
     "moves_other": "{{names}}会自动更新到它。",
-    "partsCount_other": "{{count, number}} {{parts}}",
+    "partsCount_other": "{{count, number}} 个{{parts}}",
     "books_other": "{{count, number}} 卷书",
     "orgFallback": "你的机构",
     "levelsLabel": "层级：{{levels}}",
@@ -1711,7 +1711,7 @@
       "coordinatorBreaks": "在任何人录音之前，由协调员划分{{book}}。",
       "jump": "跳到某一章。",
       "chapter": "第 {{chapter}} 章",
-      "chapterParts_other": "第 {{chapter}} 章，{{count, number}} {{parts}}",
+      "chapterParts_other": "第 {{chapter}} 章，{{count, number}} 个{{parts}}",
       "continues": "{{part}} {{verses}}（续）",
       "chapterChipHelp": "打开各章，可以跳到其中一章。",
       "segmentHelp": "滚动到这个{{part}}开始的地方。",
@@ -1745,7 +1745,7 @@
     },
     "count": {
       "waits": "每卷书都要等协调员划分",
-      "named_other": "{{count, number}} {{parts}}",
+      "named_other": "{{count, number}} 个{{parts}}",
       "parts_other": "{{count, number}} 个部分",
       "passage_other": "{{count, number}} 个经段",
       "chapter_other": "{{count, number}} 章",
@@ -2156,7 +2156,7 @@
       "verseHelp": "选中它。然后可以在这里开始一个段落，或者把它并入前一个段落。",
       "sectionHelp": "打开它：给它起名，或者与前一个段落合并。",
       "firstSectionHelp": "打开它，给它起名。",
-      "suggestionHelp": "像{{bibles}}一样，在{{at}}开始一个段落。",
+      "suggestionHelp": "在{{at}}开始一个段落，{{bibles}}也是这样分的。",
       "nameHelp": "团队对这个段落的叫法。可以不填。",
       "sectionDoneHelp": "保留名称，回到经文。",
       "tabOutlineHelp": "按指南的大纲显示这卷书的各部分。",
@@ -2285,7 +2285,7 @@
         "code": "问题",
         "name": "审核问题"
       },
-      "note": "译者注释",
+      "note": "给译者的注释",
       "document": "文档"
     },
     "questions": {
@@ -2873,7 +2873,7 @@
       "scanHint": "不需要邮箱或密码。邀请会为你创建账号，并把你加入团队。",
       "failed": "无法创建账号。请重试。",
       "confirmHelp": "再输入一次同样的密码，确保没有输错。",
-      "emailHelp": "我们会把链接发到这里。打开它即可完成账号。",
+      "emailHelp": "我们会把链接发到这里。打开链接即可完成注册。",
       "passwordHelp": "至少 6 个字符。登录时要用。",
       "buttonHelp": "创建你的账号，并把链接发到你的邮箱。",
       "scanInviteHelp": "打开相机。邀请会为你创建账号：不需要邮箱。"
@@ -3347,7 +3347,7 @@
       "removeMeHelp": "会先询问。然后这部手机会忘记你，并回到“登录”页面。",
       "removeMeTitle": "要把{{name}}从这部手机移除吗？",
       "removeMeUnsent": "这部手机上还没有发出的：{{things}}。除非队友的手机已经带走，否则会丢失。",
-      "removeMeBody": "这部手机会忘记你和你的密钥，并回到“登录”页面。要再在这里工作，需要有人把你作为新的人重新加入。",
+      "removeMeBody": "这部手机会忘记你和你的密钥，并回到“登录”页面。要再在这里工作，需要有人把你当作新成员，重新让你加入。",
       "removeMeButton": "移除我",
       "removing": "正在移除……",
       "lostPhoneSub": "通过邮件发送链接，用来设置新密码并不再信任那部手机",
@@ -4594,7 +4594,7 @@
       "worksOfflineHelp": "显示始终在本设备上的内容，以及需要联网的内容。"
     },
     "keepHelp": "把它的音频保存在本设备上，不联网也能用。",
-    "stopKeepingHelp": "本设备需要空间时，可以再次删除它的音频。",
+    "stopKeepingHelp": "允许本设备在需要空间时删除它的音频。",
     "fill": {
       "title": "正在下载此语言",
       "count": "{{total, number}} 个经段中有 {{filled, number}} 个已在本设备上。",
@@ -4671,7 +4671,7 @@
       "removeStay_other": "你做的 {{count, number}} 个经段会保留在本设备上。",
       "keepHelp": "把每个经段的录音和参考资料都保存在本设备上，不联网也能用。",
       "keepFromTeammateHelp": "把每个经段的录音和参考资料都保存在这部手机上。见面时会从队友的手机传来，联网后也会从网上下载。",
-      "letGoHelp": "本设备需要空间时，可以再次删除它们的音频。你做的经段会保留。",
+      "letGoHelp": "允许本设备在需要空间时删除它们的音频。你做的经段会保留。",
       "reason": "已保存，因为有人请你做这些经段，或你做过它们。",
       "toast": {
         "letGo": "不再保存。它们的音频可能会被删除以腾出空间。",
@@ -6440,7 +6440,7 @@
     "kind": {
       "source": "圣经",
       "guide": "学习指南",
-      "note": "译者注释",
+      "note": "给译者的注释",
       "questions": "问题集",
       "pictures": "图片",
       "other": "资料",
@@ -6484,7 +6484,7 @@
       "serverRefused": "服务器无法完成这项操作。请稍后再试。",
       "noVersification": "这个机构还没有 {{code}} 经节编排。请先在“内容模板”中关注一个。",
       "jobsNotLoaded": "无法检查时间点任务。",
-      "followedNoTimings": "这本圣经关注的是另一个机构。复制一份才能添加时间点。",
+      "followedNoTimings": "这本圣经是从另一个机构关注来的。复制一份才能添加时间点。",
       "bibleNotHere": "这本圣经还不在本设备上。请在联网后重试。",
       "someBibleNotHere": "这本圣经的部分内容还不在本设备上。请在联网后重试。"
     },
@@ -6551,7 +6551,7 @@
       "follows": "关注{{org}}",
       "followsAnother": "关注另一个机构",
       "followsBody": "时间点由发布它的人添加。复制一份才能添加你自己的。",
-      "viaLangQuest": "这本圣经关注的是 LangQuest。你请求的时间点会添加到 LangQuest 的副本中，所以每个关注它的机构都会得到。",
+      "viaLangQuest": "这本圣经是从 LangQuest 关注来的。你请求的时间点会添加到 LangQuest 的副本中，所以每个关注它的机构都会得到。",
       "allTimed": "每卷有音频的书都有经节时间点。",
       "checking": "正在检查 Bible Brain……",
       "untimedBooks_other": "有 {{count, number}} 卷书的音频没有时间点。有了时间点，译者就可以一节一节地听。",
@@ -6596,7 +6596,7 @@
     },
     "guides": {
       "title": "指南和注释",
-      "newNote": "新的译者注释",
+      "newNote": "给译者的新注释",
       "intro": "学习指南和注释会按经节或内容模板中的某一部分放到对应的经段上。推荐的会优先显示给译者。",
       "filterCount": "筛选 · {{n, number}}",
       "clear": "清除",
@@ -6652,12 +6652,12 @@
       "allHelp": "显示所有经段。",
       "noGuideHelp": "只显示没有指南或注释的经段。数字表示有多少个。",
       "passageHelp": "打开这个经段上的帮助资料，以及每份资料在那里说了什么。",
-      "withNotesHelp": "只显示有译者注释的经段。数字表示有多少个。"
+      "withNotesHelp": "只显示带有“给译者的注释”的经段。数字表示有多少个。"
     },
     "passage": {
       "gone": "这个经段不在这里",
       "placedByHand": "手动放在这里",
-      "notes": "译者注释",
+      "notes": "给译者的注释",
       "hiddenHere": "在这里隐藏",
       "showHere": "在这里显示",
       "hideHere": "在这里隐藏",
@@ -7322,7 +7322,7 @@
   },
   "notes": {
     "onVerses": {
-      "title": "译者注释",
+      "title": "给译者的注释",
       "sub": "{{passage}} · {{language}}",
       "hint": "点一节，再点另一节，选到那一节。",
       "verseHelp": "把注释放在这一节。再点另一节，选到那一节。",
@@ -7460,8 +7460,8 @@
     },
     "marks": {
       "label": "关键词已更改",
-      "rowHelp": "钥匙表示这里的一个关键词有了新词，而最新版本更早。打开经段进行比较。",
-      "passageHelp": "这里的一个关键词有了新词。这个版本更早。点按进行比较。",
+      "rowHelp": "钥匙表示这里有一个关键词换了新词，而最新版本是在换词之前录的。打开经段进行比较。",
+      "passageHelp": "这里有一个关键词换了新词。这个版本是在换词之前录的。点按进行比较。",
       "before": "之前",
       "now": "现在",
       "saidWord": "说出的词",

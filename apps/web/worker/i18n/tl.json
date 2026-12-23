@@ -133,12 +133,12 @@
       "read": "Basahin ang bawat siping ibinahagi para sa pagrepaso, kasama ang mga bersiyon at pagrepaso nito",
       "review": "Magtala ng mga pagrepaso bilang ikaw: puna ng tagapakinig, o isang hakbang ng pagrepaso sa daloy, na may komento o voice note",
       "release": "Sabihin kung saan na-publish ang isang bersiyon (live sa isang app o site), o kung ibinaba ito",
-      "externalValues": "I-save ang sariling mga value ng app kasama ng iyong mga wika, bilang ikaw. Iniingatan lang ito ng LangQuest at hindi kailanman ginagamit",
+      "externalValues": "I-save ang sariling mga value ng app kasama ng iyong mga wika, sa pangalan mo. Iniingatan lang ito ng LangQuest at hindi kailanman ginagamit",
       "manageLanguages": "Magdagdag ng mga wika, baguhin ang pangalan, code, bansa at target ng isang wika, at ilagay ang mga wika sa mga kumpol, bilang ikaw",
-      "manageTemplates": "Gumawa at mag-edit ng mga template ng nilalaman, at piliin ang template ng nilalaman ng isang wika, bilang ikaw",
-      "manageFlows": "Gumawa at mag-edit ng mga daloy ng pagrepaso, at baguhin ang mga pagsusuri ng isang wika, bilang ikaw",
-      "manageReference": "Magdagdag at mag-edit ng sanggunian, at piliin ang iniaalok sa pangkat ng bawat wika, bilang ikaw",
-      "manageKeyWords": "Magdagdag at mag-edit ng mga susing salita, ng mga field nito, ng mga pinagsasaluhang susing salita ng organisasyon at ng mga link sa pagitan ng mga salita, bilang ikaw"
+      "manageTemplates": "Gumawa at mag-edit ng mga template ng nilalaman, at piliin ang template ng nilalaman ng isang wika, sa pangalan mo",
+      "manageFlows": "Gumawa at mag-edit ng mga daloy ng pagrepaso, at baguhin ang mga pagsusuri ng isang wika, sa pangalan mo",
+      "manageReference": "Magdagdag at mag-edit ng sanggunian, at piliin ang iniaalok sa pangkat ng bawat wika, sa pangalan mo",
+      "manageKeyWords": "Magdagdag at mag-edit ng mga susing salita, ng mga field nito, ng mga pinagsasaluhang susing salita ng organisasyon at ng mga link sa pagitan ng mga salita, sa pangalan mo"
     }
   },
   "videos": {

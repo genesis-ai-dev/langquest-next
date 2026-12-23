@@ -342,14 +342,14 @@
       },
       "keep": {
         "keeping": "Guardando una copia en este teléfono…",
-        "kept": "Hay una copia guardada en este teléfono para Dar la app. Puedes eliminar la que está en Descargas.",
+        "kept": "Hay una copia guardada en este teléfono para “Dar la app”. Puedes eliminar la que está en Descargas.",
         "notOurs": "Este no es el archivo de instalación propio de LangQuest. Descárgalo de nuevo mientras tienes internet.",
         "noSpace": "No hay espacio suficiente en este teléfono para guardar una copia. Libera espacio y vuelve a elegirlo.",
         "unreadable": "No se pudo leer este archivo. Vuelve a elegirlo.",
         "failed": "No se pudo guardar una copia. Vuelve a elegirlo.",
         "needsAndroid": "Este teléfono no guarda ninguna copia: Dar la app necesita Android 10 o posterior.",
         "needsUpdate": "Este teléfono aún no guarda ninguna copia. Actualiza la app desde la tienda para darla por Wi-Fi.",
-        "keptBuilt": "Hay una copia del {{date}} guardada en este teléfono para Dar la app. Puedes eliminar la que está en Descargas."
+        "keptBuilt": "Hay una copia del {{date}} guardada en este teléfono para “Dar la app”. Puedes eliminar la que está en Descargas."
       },
       "scanLineGive": "En el teléfono nuevo, abre LangQuest. Encontrará este teléfono por sí solo. Si no lo encuentra, toca Escanear un código y apunta aquí.",
       "minutesLeft": "Minutos restantes: {{n, number}}"

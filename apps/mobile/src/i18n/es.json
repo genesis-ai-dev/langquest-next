@@ -3040,7 +3040,7 @@
       "listed": "Publicado para todos",
       "cardLabel": "{{name}}, {{percent}}",
       "recorded": "Grabado",
-      "signInToAsk": "Entra para pedirlo",
+      "signInToAsk": "Inicia sesión para pedirlo",
       "emptyTitle": "Todavía no hay nada publicado",
       "emptySub": "Las organizaciones aparecen aquí cuando publican su trabajo para todos.",
       "signInHelp": "Inicia sesión y luego podrás pedir unirte a una organización.",
@@ -3936,7 +3936,7 @@
     },
     "record": {
       "unknownKind": "Revisión",
-      "theTeam": "los del equipo {{team}}",
+      "theTeam": "los del equipo de {{team}}",
       "aReviewer": "Un revisor",
       "aReviewerInSentence": "un revisor",
       "theTranslator": "el traductor",
@@ -3967,7 +3967,7 @@
       "sub": {
         "reviewsIt": "{{kind}} lo revisa",
         "askedYou": "{{by}} te lo pidió",
-        "askedYourTeam": "Pedido por {{by}} a tu equipo {{team}}",
+        "askedYourTeam": "Pedido por {{by}} a tu equipo de {{team}}",
         "askedYourReviewTeam": "Pedido por {{by}} a tu equipo de revisión",
         "byLinkOver": "la app no lo envió · {{channel}}",
         "askedForChanges": "Cambios pedidos por {{who}}",
@@ -4451,7 +4451,7 @@
       "deleteVersionHelp": "Elimina esta versión para todos. Las verificaciones que ya se le hicieron quedan en el registro, pero ya no cuentan.",
       "doneHelp": "Abre este borrador para darle un último vistazo, terminarlo y enviarlo a su siguiente verificación.",
       "askForReview": "Pedir revisión",
-      "askForReviewHelp": "Envía esta versión a una verificación. Se elige la próxima verificación de esta versión; puedes elegir otra."
+      "askForReviewHelp": "Envía esta versión a una verificación. Ya viene elegida la siguiente verificación de esta versión; puedes elegir otra."
     },
     "partNotes": {
       "title": "Notas en {{part}}",
@@ -5218,7 +5218,7 @@
       "partLength": "{{part}} · {{length}}",
       "silenceLength": "{{part}}, silencio · {{length}}",
       "silenceSwitch": "Silencios como partes",
-      "silenceSwitchHelp": "Activado: el silencio entre partes se vuelve una parte propia, en un recuadro de rayas. Desactivado: solo lo que se dice se vuelve partes.",
+      "silenceSwitchHelp": "Activado: el silencio entre partes se vuelve una parte propia, en un recuadro de línea discontinua. Desactivado: solo lo que se dice se vuelve partes.",
       "resumeHelp": "Detén la Biblia y sigue grabando.",
       "nextLabel": "{{part}}. {{status}}",
       "listeningForYou": "Escuchándote",
@@ -5304,7 +5304,7 @@
       "useAllOriginal_one": "Usar {{count, number}} originales",
       "useAllOriginal_many": "Usar {{count, number}} originales",
       "useAllOriginal_other": "Usar {{count, number}} originales",
-      "useBoth": "Usar {{cleaned, number}} limpias y {{original, number}} originales",
+      "useBoth": "Usar {{cleaned, number}} sin ruido y {{original, number}} con el sonido original",
       "useHelp": "Guarda lo que elegiste para cada parte. Deshacer lo revierte.",
       "kept": "Se dejó como se grabó",
       "keptLabel": "{{part}}: se dejó como se grabó",
@@ -8144,8 +8144,8 @@
     },
     "marks": {
       "label": "Palabra clave cambiada",
-      "rowHelp": "La llave significa que una palabra clave de aquí tiene una palabra nueva y que la versión más reciente es anterior. Abre el pasaje para comparar.",
-      "passageHelp": "Una palabra clave de aquí tiene una palabra nueva. Esta versión es anterior. Toca para comparar.",
+      "rowHelp": "La llave significa que una palabra clave de aquí tiene una palabra nueva y que la versión más reciente se grabó antes de ese cambio. Abre el pasaje para comparar.",
+      "passageHelp": "Una palabra clave de aquí tiene una palabra nueva. Esta versión es anterior a ese cambio. Toca para comparar.",
       "before": "Antes",
       "now": "Ahora",
       "saidWord": "Palabra dicha",

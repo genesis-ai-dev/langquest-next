@@ -2163,7 +2163,7 @@
       "tabNotesHelp": "Menampilkan catatan pada ayat-ayat kitab ini. Angkanya menunjukkan jumlahnya.",
       "tabGuidesHelp": "Menampilkan semua panduan dan catatan yang disediakan untuk kitab ini.",
       "outlineRowHelp": "Pergi ke tempat bagian ini dimulai di teks.",
-      "useOutlineHelp": "Memulai bagian baru di setiap bagian garis besar. Ketuk “Urungkan” untuk menghapusnya.",
+      "useOutlineHelp": "Menambahkan awal bagian pada setiap pokok garis besar. Ketuk “Urungkan” untuk menghapusnya.",
       "showInTextHelp": "Pergi ke ayat-ayat tempat catatan ini berada.",
       "guideRowHelp": "Pergi ke tempat pertama yang dibahasnya di teks.",
       "undoHelp": "Mengembalikan bagian-bagian seperti sebelum perubahan terakhir Anda.",
@@ -2801,7 +2801,7 @@
       "updated": "Diperbarui {{date}}",
       "intro": "LangQuest dibuat bagi tim penerjemah untuk merekam, memeriksa, dan mengatur pekerjaan mereka. Dengan membuat akun atau masuk, Anda menyetujui ketentuan ini. Anda harus berusia 18 tahun atau lebih. Pakai akun Anda sendiri dan rahasiakan kata sandi Anda.",
       "yourWork": "Apa yang Anda rekam dan tulis adalah bagian dari karya organisasi Anda, dibagikan dengan lisensinya. Anggota organisasi Anda dapat melihatnya.",
-      "licenses": "Alkitab dan alat bantu lain di LangQuest memiliki lisensinya sendiri. Anda bertanggung jawab mematuhi lisensi setiap alat bantu yang Anda gunakan.",
+      "licenses": "Alkitab dan alat bantu lain di LangQuest memiliki lisensinya sendiri. Anda bertanggung jawab mematuhi lisensi masing-masing yang Anda gunakan.",
       "notAllowedTitle": "Tidak diizinkan",
       "notAllowedLead": "Jangan merekam, menulis, atau membagikan:",
       "rules": {
@@ -2895,7 +2895,7 @@
       "joinWhenConnectedHelp": "Bergabung perlu koneksi. Tombol ini aktif otomatis saat ada koneksi.",
       "hintPoint": "Arahkan kamera ke kode",
       "hintRead": "Kode terbaca",
-      "hintTap": "Ketuk “Pindai” untuk memakai kamera",
+      "hintTap": "Ketuk “Pindai kode QR” untuk memakai kamera",
       "from": "Dari {{name}}",
       "roleWhenConnected": "Peran Anda muncul setelah Anda terhubung.",
       "deadTitle": "Undangan ini tidak dapat dipakai",
@@ -3847,7 +3847,7 @@
         "answeredBack": "sudah dijawab · kembali ke pemeriksaan",
         "looksGood": "sudah baik",
         "needsChanges": "perlu perubahan",
-        "askedWho": "diminta ke {{who}}",
+        "askedWho": "diminta kepada {{who}}",
         "asked": "diminta",
         "made": "sudah dibuat",
         "checked": "sudah diperiksa"
@@ -3970,7 +3970,7 @@
         "ask": "Pilih seseorang, sebuah tim, atau seseorang tanpa aplikasi.",
         "log": "Sudah dilakukan di luar aplikasi: catat di riwayat.",
         "skip": "Mengesampingkan pemeriksaan ini. Anda menyebutkan alasannya.",
-        "undo": "Menarik kembali pemeriksaan Anda. Tahap ini terbuka lagi."
+        "undo": "Menarik kembali pemeriksaan Anda. Pemeriksaan ini terbuka lagi."
       },
       "moreHelp": "Menampilkan semua pilihan untuk tahap ini.",
       "movePastHelp": "Lanjutkan tanpa pemeriksaan ini. Anda menyebutkan alasannya, dan itu tercatat di riwayat.",
@@ -3984,7 +3984,7 @@
       "listeners": "Pendengar",
       "liveIn": "Terbit di {{channel}} · {{version}}",
       "listenerCount": "Masukan pendengar: {{count, number}}",
-      "askedOffline": "Sudah diminta ke {{target}}. Permintaan sampai saat perangkat ini terhubung.",
+      "askedOffline": "Permintaan untuk {{target}} sudah dibuat. Permintaan itu sampai kepadanya saat perangkat ini terhubung.",
       "askForAgain": "Minta {{check}} lagi"
     },
     "else": {
@@ -4106,7 +4106,7 @@
       "titleRecord": "Minta seseorang merekam",
       "titleKind": "Minta {{kind}}",
       "titleReview": "Minta pemeriksaan",
-      "doneOutside": "Tersimpan di riwayat, tidak terkirim. Kirim sendiri ke {{name}}.",
+      "doneOutside": "Tersimpan di riwayat, belum dikirim. Kirim sendiri ke {{name}}.",
       "doneTeam": "{{name}} akan melihatnya di “Pekerjaan Saya”",
       "askName": "Minta bantuan {{name}}",
       "saveRequest": "Simpan permintaan",
@@ -4250,7 +4250,7 @@
       "asked": "Diajukan {{when}}",
       "askedJustNow": "Baru saja diajukan",
       "openHelp": "Membuka permintaannya: pilih peran dan izinkan dia masuk.",
-      "connectToLetIn": "Sambungkan ke internet untuk menerimanya"
+      "connectToLetIn": "Sambungkan ke internet untuk mengizinkannya masuk"
     },
     "lead": {
       "getOrgReady": "Siapkan {{org}}",
@@ -4910,7 +4910,7 @@
       "leave": "Selesai",
       "leaveHelp": "Menghentikan rekaman dan menyimpan bagian seperti yang ditunjukkan kotaknya.",
       "stopped": "Berhenti",
-      "stoppedHelp": "Ketuk bagian untuk mendengarnya. Seret tepinya untuk memindahkan awal dan akhirnya. Tanda × membuangnya. Ketuk “Selesai” untuk menyimpan bagian seperti yang ditunjukkan kotaknya; tombol merah merekam lagi. Tanda + memberi kotak pada bagian yang belum punya kotak.",
+      "stoppedHelp": "Ketuk bagian untuk mendengarnya. Seret tepinya untuk memindahkan awal dan akhirnya. Tanda × membuangnya. Ketuk “Selesai” untuk menyimpan bagian seperti yang ditunjukkan kotaknya; tombol merah menambah rekaman. Tanda + membuat kotak di celah yang belum ada bagiannya.",
       "startEarlier": "Mulai lebih awal",
       "startLater": "Mulai lebih lambat",
       "endEarlier": "Selesai lebih awal",
@@ -5647,7 +5647,7 @@
       "nobodyToChase": "Tidak ada yang perlu dihubungi",
       "watchSub": "Sepi selama dua sampai enam minggu, yang paling lama lebih dulu. Setelah 45 hari, bahasa dianggap tidak aktif.",
       "watchEmptySub": "Setiap bahasa yang punya unggahan sudah mengunggah dalam dua minggu terakhir, atau sudah tidak aktif lebih dari enam minggu.",
-      "inactiveIn_other": "tidak aktif {{count, number}} h lagi",
+      "inactiveIn_other": "jadi tidak aktif {{count, number}} h lagi",
       "daysSince_other": "{{count, number}} hari sejak unggahan terakhir",
       "all": "Semua bahasa",
       "columns": {
@@ -7140,7 +7140,7 @@
       "used": "{{language}} sekarang dimulai dari {{name}}",
       "startHelp": "Mengganti pemeriksaan dengan kumpulan siap pakai, untuk diubah sesuka Anda.",
       "useHelp": "Mengganti pemeriksaan {{language}} dengan yang ini. Ketuk “Urungkan” untuk mengembalikannya.",
-      "pickHelp": "Memilihnya. Lalu ketuk “Pakai” di bagian bawah untuk mengganti pemeriksaan dengan pemeriksaannya.",
+      "pickHelp": "Memilihnya. Lalu ketuk “Pakai” di bagian bawah untuk mengganti pemeriksaan yang sekarang dengan pemeriksaan dari alur ini.",
       "replaceAsk": "Ganti pemeriksaan milik {{language}} sendiri dengan {{name}}?",
       "useThese": "Pakai pemeriksaan ini",
       "replaceOwnAsk": "Ganti pemeriksaan milik {{language}} sendiri?"
@@ -7460,8 +7460,8 @@
     },
     "marks": {
       "label": "Kata kunci berubah",
-      "rowHelp": "Kunci berarti sebuah kata kunci di sini punya kata baru, dan versi terbaru lebih lama. Buka perikop untuk membandingkan.",
-      "passageHelp": "Sebuah kata kunci di sini punya kata baru. Versi ini lebih lama. Ketuk untuk membandingkan.",
+      "rowHelp": "Kunci berarti sebuah kata kunci di sini punya kata baru, dan versi terbaru direkam sebelum kata baru itu ada. Buka perikop untuk membandingkan.",
+      "passageHelp": "Sebuah kata kunci di sini punya kata baru. Versi ini direkam sebelum kata baru itu ada. Ketuk untuk membandingkan.",
       "before": "Sebelum",
       "now": "Sekarang",
       "saidWord": "Kata yang diucapkan",

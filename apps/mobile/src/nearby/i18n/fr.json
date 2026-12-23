@@ -18,7 +18,7 @@
       "noBluetoothLe": "Ce téléphone n’a pas Bluetooth Low Energy, dont le Partage à proximité a besoin.",
       "noWifiDirect": "Ce téléphone n’a pas Wi-Fi Direct, dont le Partage à proximité a besoin.",
       "noKey": "Ce téléphone n’est pas encore prêt à partager. Connectez-vous à Internet une fois, puis revenez.",
-      "noCertificate": "Pour partager à proximité, ce téléphone doit se connecter une fois à Internet pendant que votre organisation a activé le Partage à proximité.",
+      "noCertificate": "Pour partager à proximité, ce téléphone doit se connecter une fois à Internet pendant que le Partage à proximité est activé pour votre organisation.",
       "limited": "Ce compte a configuré trop de nouveaux téléphones aujourd’hui. Le Partage à proximité fonctionnera sur ce téléphone à partir de demain.",
       "readOnly": "Les comptes qui consultent seulement les organisations ne partagent pas à proximité."
     },
@@ -101,7 +101,7 @@
     "farAhead": "Le téléphone de {{name}} a une date très en avance. Son travail attend d’arriver au serveur.",
     "olderFromServer": "Le travail plus ancien viendra du serveur.",
     "switch": {
-      "help": "Activez-le une fois pour partager tout seul le travail avec les téléphones de vos coéquipiers à proximité, sur n’importe quel écran, pendant que LangQuest est ouvert et que ce téléphone n’a pas Internet. Avec Internet, il ne fait rien. Les modifications passent entre deux téléphones quels qu’ils soient, et les enregistrements aussi chaque fois que les deux téléphones peuvent établir une connexion rapide. Quand des enregistrements ont besoin de vous, une carte ici le dit, avec un bouton qui partage à pleine vitesse jusqu’à ce que vous soyez à jour. L’écran reste allumé pendant le partage, jusqu’à dix minutes, sauf si la batterie est faible. Hors charge, il envoie moins d’enregistrements à chaque fois, et avec la batterie faible, seulement les enregistrements de votre équipe. Sans Internet pendant plus de deux semaines, touchez Continuer à partager avec chaque coéquipier au moins toutes les deux semaines pour que le partage se poursuive.",
+      "help": "Activez-le une fois pour que le travail se partage tout seul avec les téléphones de vos coéquipiers à proximité, sur n’importe quel écran, pendant que LangQuest est ouvert et que ce téléphone n’a pas Internet. Avec Internet, le Partage à proximité ne fait rien. Les modifications passent entre deux téléphones quels qu’ils soient, et les enregistrements aussi chaque fois que les deux téléphones peuvent établir une connexion rapide. Quand des enregistrements ont besoin de vous, une carte ici le dit, avec un bouton qui partage à pleine vitesse jusqu’à ce que vous soyez à jour. L’écran reste allumé pendant le partage, jusqu’à dix minutes, sauf si la batterie est faible. Hors charge, il envoie moins d’enregistrements à chaque fois, et avec la batterie faible, seulement les enregistrements de votre équipe. Sans Internet pendant plus de deux semaines, touchez Continuer à partager avec chaque coéquipier au moins toutes les deux semaines pour que le partage se poursuive.",
       "row": "Partage à proximité",
       "sub": "Partage tout seul avec les téléphones de vos coéquipiers à proximité, pendant que LangQuest est ouvert et qu’il n’y a pas Internet.",
       "off": "Désactivé. Activez-le pour partager le travail avec les téléphones de vos coéquipiers à proximité.",

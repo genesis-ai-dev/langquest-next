@@ -2,7 +2,7 @@
   "nearby": {
     "experimental": "Majaribio",
     "withTeammates": "Na wenzako wa timu",
-    "withTeammatesLine": "Bila intaneti, simu zilizo karibu bado zinaweza kushiriki kazi. Washa “Shiriki na walio karibu” mara moja, nayo hushiriki yenyewe.",
+    "withTeammatesLine": "Bila intaneti, simu zilizo karibu bado zinaweza kushiriki kazi. Washa “Shiriki na walio karibu” mara moja tu, nayo hushiriki yenyewe.",
     "newPerson": "Mtu mpya",
     "newPersonLine": "Mpe mtu mpya programu, kisha umruhusu ajiunge na timu kupitia simu hii.",
     "step": "{{n}}. {{label}}",
@@ -18,7 +18,7 @@
       "noBluetoothLe": "Simu hii haina Bluetooth Low Energy, ambayo “Shiriki na walio karibu” inahitaji.",
       "noWifiDirect": "Simu hii haina Wi-Fi Direct, ambayo “Shiriki na walio karibu” inahitaji.",
       "noKey": "Simu hii bado haiko tayari kushiriki. Unganisha kwenye intaneti mara moja, kisha urudi.",
-      "noCertificate": "Ili kushiriki na simu zilizo karibu, simu hii lazima iunganishwe kwenye intaneti mara moja wakati shirika lako limewasha “Shiriki na walio karibu”.",
+      "noCertificate": "Ili kushiriki na simu zilizo karibu, simu hii lazima iunganishwe kwenye intaneti angalau mara moja wakati shirika lako limewasha “Shiriki na walio karibu”.",
       "limited": "Akaunti hii imetumiwa kwenye simu mpya nyingi mno leo. “Shiriki na walio karibu” itafanya kazi kwenye simu hii kuanzia kesho.",
       "readOnly": "Akaunti zinazotazama mashirika tu hazishiriki na simu zilizo karibu."
     },
@@ -101,7 +101,7 @@
     "farAhead": "Simu ya {{name}} ina tarehe ya mbali sana mbeleni. Kazi yake inasubiri hadi ifike kwenye seva.",
     "olderFromServer": "Kazi ya zamani zaidi itakuja kutoka kwenye seva.",
     "switch": {
-      "help": "Washa mara moja ili kushiriki kazi yenyewe na simu za wenzako wa timu walio karibu nawe, kwenye skrini yoyote, LangQuest ikiwa wazi na simu hii haina intaneti. Kukiwa na intaneti, haifanyi chochote. Mabadiliko hupita kati ya simu zozote mbili, na rekodi pia kila mara simu hizo mbili zinapoweza kuunganishwa kwa kasi. Rekodi zinapokuhitaji, kadi hapa husema hivyo, pamoja na kitufe kinachoshiriki kwa kasi kamili hadi mtakaposasishwa. Skrini hubaki ikiwaka inaposhiriki, hadi dakika kumi, isipokuwa betri iko chini. Bila kuchajiwa hutuma rekodi chache zaidi kila mara, na betri ikiwa chini, rekodi za timu yako tu. Mkikaa bila intaneti zaidi ya wiki mbili, gusa Endelea kushiriki na kila mwenzako angalau kila wiki mbili ili iendelee.",
+      "help": "Washa mara moja tu ili kushiriki kazi yenyewe na simu za wenzako wa timu walio karibu nawe, kwenye skrini yoyote, LangQuest ikiwa wazi na simu hii haina intaneti. Kukiwa na intaneti, haifanyi chochote. Mabadiliko hupita kati ya simu zozote mbili, na rekodi pia kila mara simu hizo mbili zinapoweza kuunganishwa kwa kasi. Rekodi zinapokuhitaji, kadi hapa husema hivyo, pamoja na kitufe kinachoshiriki kwa kasi kamili hadi mtakaposasishwa. Skrini hubaki ikiwaka inaposhiriki, hadi dakika kumi, isipokuwa betri iko chini. Bila kuchajiwa hutuma rekodi chache zaidi kila mara, na betri ikiwa chini, rekodi za timu yako tu. Mkikaa bila intaneti zaidi ya wiki mbili, gusa Endelea kushiriki na kila mwenzako angalau kila wiki mbili ili iendelee.",
       "row": "Shiriki na walio karibu",
       "sub": "Hushiriki yenyewe na simu za wenzako wa timu walio karibu nawe, LangQuest ikiwa wazi na hakuna intaneti.",
       "off": "Imezimwa. Iwashe ili kushiriki kazi na simu za wenzako wa timu walio karibu nawe.",
@@ -232,7 +232,7 @@
       "ok": "Ilishirikiwa mara ya mwisho {{when}}",
       "unknown": "Kushiriki mara ya mwisho: haijulikani",
       "failed": "Jaribio la mwisho halikumaliza ({{when}})",
-      "help": "Lini simu hii ilimaliza kushiriki na mwenzako huyu mara ya mwisho; haijulikani ikiwa ni zaidi ya siku 14 zilizopita. Chini yake, kazi mpya zaidi yao kwenye simu hii ni ya lini, ikijumuisha kazi iliyoletwa na simu nyingine. “Shiriki na walio karibu” husasisha vyote viwili."
+      "help": "Lini simu hii ilimaliza kushiriki na mwenzako huyu mara ya mwisho; haijulikani ikiwa ni zaidi ya siku 14 zilizopita. Chini ya hapo, kazi mpya zaidi ya mwenzako iliyo kwenye simu hii ni ya lini, ikijumuisha kazi iliyoletwa na simu nyingine. “Shiriki na walio karibu” husasisha vyote viwili."
     },
     "history": {
       "nearby": "Imetoka kwenye simu ya {{name}}, bado haiko kwenye seva",
@@ -309,7 +309,7 @@
         "open": "Upakuaji ukikamilika, gusa Fungua. LangQuest itafunguka na kukagua faili.",
         "openGone": "Ikiwa Fungua imetoweka, rudi kwenye LangQuest kisha gusa {{button}}."
       },
-      "getLine": "Ukiwa nyanjani, itume kwa Mpe mtu programu. Quick Share, kadi ya SD au kebo ya USB pia zinafaa, lakini Quick Share inahitaji huduma za Google Play kwenye simu zote mbili.",
+      "getLine": "Ukiwa nyanjani, itume kwa kutumia “Mpe mtu programu”. Quick Share, kadi ya SD au kebo ya USB pia zinafaa, lakini Quick Share inahitaji huduma za Google Play kwenye simu zote mbili.",
       "getLineOther": "Ukiwa nyanjani, itume kwenye simu mpya kwa Quick Share, kadi ya SD au kebo ya USB. Quick Share inahitaji huduma za Google Play kwenye simu zote mbili. Huenda simu mpya ikaomba kuruhusu kusakinisha kutoka chanzo hiki.",
       "getOffline": "Kupakua faili ya kusakinisha kunahitaji intaneti.",
       "check": "Chagua faili uliyo nayo tayari",

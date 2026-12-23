@@ -7,7 +7,7 @@
     "openLinkOnPhone": "यह लिंक अपने फ़ोन पर खोलें:",
     "openButton": "LangQuest खोलें",
     "openButtonOnPhone": "अपने फ़ोन पर LangQuest खोलें",
-    "orPasteCode": "या LangQuest में “{{screen}}” पर टैप करें और यह कोड पेस्ट करें:",
+    "orPasteCode": "या LangQuest में “{{screen}}” पर टैप करें और यह कोड चिपकाएँ:",
     "joinScreen": "कोड स्कैन करें",
     "expires": "इस निमंत्रण का समय {{date}} को खत्म होगा।",
     "ignore": "अगर आपको इस निमंत्रण की उम्मीद नहीं थी, तो आप इसे अनदेखा कर सकते हैं।"

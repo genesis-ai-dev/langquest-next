@@ -1182,7 +1182,7 @@
       "backtranslate": "Gumawa ng balik-salin",
       "backtranslateChip": "Balik-salin",
       "lead": "Tumulong sa pagpapatakbo ng pangkat",
-      "leadChip": "Magpatakbo ng pangkat",
+      "leadChip": "Tumulong sa pamamahala",
       "translateHelp": "Nire-record nila ang mga sipi sa kanilang wika.",
       "checkHelp": "Pinakikinggan nila ang mga rekording at sinusuri ang mga ito.",
       "backtranslateHelp": "Sinasabi nilang muli ang bawat rekording sa wikang nauunawaan ng mga tagasuri.",
@@ -1436,7 +1436,7 @@
       "guideSub": "Sundan ang isang ibinabahagi ng iba, o sumulat ng sarili mo",
       "note": "Isang tala para sa mga tagasalin",
       "noteSub": "Isang bagay na dapat malaman bago mag-record",
-      "keyWordsSub": "Mga salitang sasabihin sa parehong paraan tuwina"
+      "keyWordsSub": "Mga salitang sasabihin sa parehong paraan sa bawat pagkakataon"
     },
     "checks": {
       "onlyChoosers": "Ang mga pumipili lang kung sino ang susuri ang maaaring magpalit nito.",
@@ -1634,7 +1634,7 @@
     "editor": {
       "levelShownByReference": "Nire-record · ipinapakita ayon sa reference",
       "levelShownByName": "Nire-record · ipinapakita ayon sa pangalan",
-      "levelShownByBoth": "Nire-record · ipinapakita ang pareho",
+      "levelShownByBoth": "Nire-record · ipinapakita ang pangalan at reference",
       "levelHolds": "Naglalaman ng na-record · maaaring i-download",
       "levelFolders": "Naglalaman ng mga folder",
       "outlineTitle": "Balangkas ng Template",
@@ -3450,7 +3450,7 @@
       "removeMeHelp": "Magtatanong muna. Pagkatapos ay kakalimutan ka ng teleponong ito at babalik sa Mag-sign In.",
       "removeMeTitle": "Alisin si {{name}} sa teleponong ito?",
       "removeMeUnsent": "Hindi pa naipapadala mula sa teleponong ito: {{things}}. Maliban kung nadala na ito ng telepono ng isang kasamahan, mawawala ito.",
-      "removeMeBody": "Kakalimutan ka ng teleponong ito at ang iyong susi, at babalik sa Mag-sign In. Para makapagtrabaho ulit dito, kailangang may magpapasok ulit sa iyo, bilang bagong tao.",
+      "removeMeBody": "Mabubura sa teleponong ito ang pagkakakilala sa iyo at ang iyong susi, at babalik ito sa Mag-sign In. Para makapagtrabaho ulit dito, kailangang may magpapasok ulit sa iyo, bilang bagong tao.",
       "removeMeButton": "Alisin ako",
       "removing": "Inaalis…",
       "lostPhoneSub": "Nagpapadala sa email mo ng link para pumili ng bagong password at hindi na pagkatiwalaan ang teleponong iyon",
@@ -3715,7 +3715,7 @@
         "bible": "Bibliya",
         "bibleHint": "Pakinggan at basahin ang sipi.",
         "terms": "Mga susing salita",
-        "termsHint": "Mga salitang sasabihin sa parehong paraan tuwina.",
+        "termsHint": "Mga salitang sasabihin sa parehong paraan sa bawat pagkakataon.",
         "notes": "Mga tala",
         "notesHint": "Ang mga tala ng pangkat sa siping ito.",
         "earlier": "Dati"
@@ -4272,8 +4272,8 @@
       "sendYourself": "Ikaw mismo ang magpadala nito sa kaniya, sa {{channel}}",
       "shareMessage": "Ibahagi ang mensahe",
       "shareMessageHelp": "Binubuksan ang share sheet ng iyong telepono na may mensaheng ito. Sa browser, kinokopya ito.",
-      "whatsappHelp": "Abutin siya sa WhatsApp.",
-      "smsHelp": "Abutin siya sa text message.",
+      "whatsappHelp": "Kontakin siya sa WhatsApp.",
+      "smsHelp": "Kontakin siya sa text message.",
       "askSpecificHelp": "Mag-type ng tanong na sasagutin niya, saka ito idagdag.",
       "answerTypeHelp": "Binabago kung paano siya sasagot: oo o hindi, sa mga salita, o 1 hanggang 5.",
       "addQuestionHelp": "Idinadagdag ang iyong tanong sa mga sasagutin niya.",
@@ -4951,7 +4951,7 @@
       "closeReport": "Isara ang report",
       "keep": "Panatilihin ito",
       "openPassageHelp": "Binubuksan ang ini-report, para matingnan mo bago ka magpasya.",
-      "keepHelp": "Pinapanatili ito sa talaan at isinasara ang report.",
+      "keepHelp": "Pinapanatili ito sa talaan at isinasara ang ulat.",
       "removeHelp": "Nagtatanong ulit nang isang beses, saka ito inaalis sa talaan sa bawat device.",
       "closeReportHelp": "Isinasara ang report. Walang inaalis."
     },
@@ -4960,7 +4960,7 @@
       "byName": "Nakatago dahil na-block mo si {{name}}",
       "show": "Ipakita",
       "showLabel": "Ipakita ang idinagdag ni {{name}}",
-      "showHelp": "Ipinapakita ang idinagdag niya, ngayon lang."
+      "showHelp": "Ipinapakita ang idinagdag niya, sa pagkakataong ito lang."
     },
     "flagHelp": "I-report ito, o i-block ang taong gumawa nito."
   },
@@ -5611,7 +5611,7 @@
       "againstPlan": "Kumpara sa plano ngayon",
       "withTarget_one": "{{part}} sa {{count, number}} wika ang may target",
       "withTarget_other": "{{part}} sa {{count, number}} wika ang may target",
-      "stripSub": "Ang bawat tuldok ay ang agwat ng isang wika mula sa dapat na kinalalagyan nito ngayon ayon sa tuwid na linya mula sa simula nito hanggang sa petsa ng target. Ang may-kulay na guhit ay nasa iskedyul.",
+      "stripSub": "Ang bawat tuldok ay ang agwat ng isang wika mula sa dapat na kinalalagyan nito ngayon ayon sa tuwid na linya mula sa simula nito hanggang sa petsa ng target. Nasa iskedyul ang mga tuldok na nasa loob ng bahaging may kulay.",
       "byPace": "Ayon sa takbo",
       "byPaceSub": "Ipinapakita ng mga bar ang na-record na saklaw ng bawat target; ang marka ay kung saan inaasahan ng plano ang wika ngayon.",
       "ofPlan": "{{actual}} sa {{expected}} ng plano",
@@ -6376,7 +6376,7 @@
       "sendChangeTitle": "Ipadala ang dapat baguhin kasama ng Mukhang maayos?",
       "sendChangeSub": "Sinabi mo kung ano ang dapat baguhin, saka mo pinili ang Mukhang maayos.",
       "leaveItOut": "Huwag isama",
-      "leaveItOutHelp": "Mukhang maayos lang ang ipinapadala. Hindi mapupunta sa talaan ang sinabi mo tungkol sa mga pagbabago.",
+      "leaveItOutHelp": "Ang Mukhang maayos lang ang ipinapadala. Hindi mapupunta sa talaan ang sinabi mo tungkol sa mga pagbabago.",
       "sendItToo": "Ipadala rin ito",
       "sendItTooHelp": "Ipinapadala ang Mukhang maayos kasama ng sinabi mo, para marinig din ito ng tagasalin."
     },
@@ -7000,9 +7000,9 @@
     },
     "keyWords": {
       "none": "Wala pang susing salita sa siping ito.",
-      "noneAdd": "Wala pang susing salita sa siping ito. Magdagdag ng isang dapat sabihin ng iyong pangkat sa parehong paraan tuwina.",
+      "noneAdd": "Wala pang susing salita sa siping ito. Magdagdag ng isang dapat sabihin ng iyong pangkat sa parehong paraan sa bawat pagkakataon.",
       "add": "Magdagdag ng susing salita",
-      "addHint": "Isang salitang dapat sabihin ng iyong pangkat sa parehong paraan tuwina.",
+      "addHint": "Isang salitang dapat sabihin ng iyong pangkat sa parehong paraan sa bawat pagkakataon.",
       "all": "Lahat ng mga susing salita",
       "hearHelp": "Pine-play ang talatang kinalalagyan nito.",
       "noVerseAudio": "Walang audio ang Bibliyang ito para sa talatang iyon.",
@@ -7018,7 +7018,7 @@
       "saySub": "Sabihin kung paano ito sinasabi sa {{language}}. Maririnig ito ng iyong pangkat tuwing lalabas ang salitang ito.",
       "saySubGloss": "{{gloss}}. Sabihin kung paano ito sinasabi sa {{language}}. Maririnig ito ng iyong pangkat tuwing lalabas ang salitang ito.",
       "added": "Naidagdag ang {{term}}.",
-      "addSub": "Isang salitang dapat sabihin ng pangkat sa parehong paraan tuwina. Idinadagdag ito sa mga susing salita ng {{language}}.",
+      "addSub": "Isang salitang dapat sabihin ng pangkat sa parehong paraan sa bawat pagkakataon. Idinadagdag ito sa mga susing salita ng {{language}}.",
       "addWord": "Idagdag ang salita",
       "addWordHelp": "Idinadagdag ang salita kapag nasabi o na-type mo na kung paano ito sinasabi sa {{language}}.",
       "wordPlaceholder": "Ang salita sa Bibliya, hal. pastol",
@@ -7242,7 +7242,7 @@
     },
     "reader": {
       "noAudioForChapter": "Walang audio para sa kabanatang ito.",
-      "noVerses": "Hindi pinangangalanan ng siping ito ang mga talata nito, kaya walang teksto ng Bibliya na maihahanay rito.",
+      "noVerses": "Hindi nakasaad sa siping ito kung aling mga talata ang sakop nito, kaya walang teksto ng Bibliya na maihahanay rito.",
       "moreBibles": "Iba pang Bibliya",
       "playIn": "I-play ang sipi sa {{abbr}}",
       "forwardTen": "Isulong nang 10 segundo",
@@ -7802,8 +7802,8 @@
     },
     "marks": {
       "label": "Nagbago ang susing salita",
-      "rowHelp": "Ang susi ay nangangahulugang may bagong salita ang isang susing salita rito, at mas luma ang pinakabagong bersiyon. Buksan ang sipi para ihambing.",
-      "passageHelp": "May bagong salita ang isang susing salita rito. Mas luma ang bersiyong ito. I-tap para ihambing.",
+      "rowHelp": "Ang susi ay nangangahulugang may bagong salita ang isang susing salita rito, at ni-record ang pinakabagong bersiyon bago nito. Buksan ang sipi para ihambing.",
+      "passageHelp": "May bagong salita ang isang susing salita rito. Ni-record ang bersiyong ito bago nito. I-tap para ihambing.",
       "before": "Dati",
       "now": "Ngayon",
       "saidWord": "Salitang sinabi",
@@ -8399,7 +8399,7 @@
     "kind": {
       "text": "Teksto",
       "choice": "Isa ang pipiliin",
-      "choices": "Ilan ang mapipili",
+      "choices": "Higit sa isa ang mapipili",
       "words": "Mga naka-link na susing salita"
     },
     "kindSub": {
@@ -8514,8 +8514,8 @@
       "linkShared": "I-link sa pinagsasaluhang salita",
       "linkSharedHelp": "Nili-link ang salitang ito sa pinagsasaluhang salita sa ibang wika.",
       "linkOwnWordHelp": "Nili-link ang salitang ito sa salitang ibinabahagi ng organisasyon, halimbawa isang salita sa Nepali.",
-      "linkOwn": "I-link ang salita sa {{language}}",
-      "linkOwnHelp": "Nili-link ang isa sa mga susing salita sa {{language}} sa salitang ito.",
+      "linkOwn": "I-link ang isang salitang {{language}}",
+      "linkOwnHelp": "Nili-link sa salitang ito ang isa sa mga susing salita ng {{language}}.",
       "openLinkHelp": "Binubuksan ang hilerang ito: ang mga salita at mga tala nito."
     },
     "pick": {
@@ -8602,7 +8602,7 @@
     "buttonHelp": "Inaalis ang organisasyong ito para sa lahat ng kasapi nito. Walang binubura. Maibabalik ito ng isang admin.",
     "ask": "Alisin ang {{name}}?",
     "done": "Inalis ang {{name}}",
-    "banner": "Inalis ang {{name}} · {{person}}",
+    "banner": "Inalis ang {{name}} · nag-alis: {{person}}",
     "switchHelp": "Binubuksan ang listahan ng iyong mga organisasyon para magbukas ng iba.",
     "restore": "Ibalik",
     "restoreHelp": "Ibinabalik ang organisasyon sa lahat ng kasapi nito, gaya ng dati.",

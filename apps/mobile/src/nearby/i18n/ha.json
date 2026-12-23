@@ -54,7 +54,7 @@
     "starting": "Ana farawa…",
     "startingSlow": "Farawa yana ɗaukar lokaci fiye da yadda aka saba. Raba da na kusa yana ci gaba da ƙoƙari.",
     "startingRetry": "Raba da na kusa ya tsaya na ɗan lokaci. Zai sake gwadawa cikin minti ɗaya.",
-    "looking": "Yana rabawa da kansa idan abokin aiki ya zo kusa. Ku ce su ma su kunna Raba da na kusa.",
+    "looking": "Yana rabawa da kansa idan abokin aiki ya zo kusa. Ku ce masa shi ma ya kunna Raba da na kusa.",
     "upToDateLine": "Wannan waya ta yi daidai da duk wanda ke kusa.",
     "sharingWith": "Ana rabawa da {{name}}",
     "aTeammate": "Wani abokin aiki",
@@ -338,7 +338,7 @@
         "copyShort": "Ya shiga, amma wannan wayar ba ta da kwafin farko da za ta ba shi tukuna. Duk abokin aikin da ya kunna Raba da na kusa zai iya kammala shi.",
         "stopped": "Lambar ta tafi saboda kun bar wannan shafin. Ku yi sabuwa.",
         "noCertificate": "Dole wannan waya ta haɗa da intanet sau ɗaya kafin ta iya shigar da kowa.",
-        "failed": "Wani abu ya lalace a wannan waya. Ku yi sabuwar lamba."
+        "failed": "Wani abu bai yi daidai ba a wannan waya. Ku yi sabuwar lamba."
       },
       "keep": {
         "keeping": "Ana ajiye kwafi a wannan waya…",
@@ -431,7 +431,7 @@
         "versions": "Manhajarku sigar dabam ce da ta abokin aikinku. Ku nemi fayil ɗin girkawarsa daga gare shi, ku girka shi, sannan ku karanta sabuwar lamba.",
         "refused": "Wannan waya ba ta iya duba amsar abokin aikinku ba. Ku nemi sabuwar lamba.",
         "dropped": "Haɗin ya yanke. Ku nemi sabuwar lamba.",
-        "failed": "Wani abu ya lalace a wannan waya. Ku nemi sabuwar lamba."
+        "failed": "Wani abu bai yi daidai ba a wannan waya. Ku nemi sabuwar lamba."
       }
     },
     "give": {

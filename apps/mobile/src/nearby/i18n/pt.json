@@ -335,7 +335,7 @@
         "dropped": "A conexão caiu antes de a pessoa entrar. Crie um código novo.",
         "droppedAfter": "A pessoa entrou, mas a conexão caiu. Qualquer colega com o Compartilhar por perto ligado pode terminar a cópia inicial dela.",
         "droppedDocs": "A pessoa entrou e já pode começar a trabalhar, mas a conexão caiu antes de chegar tudo. Qualquer colega com o Compartilhar por perto ligado pode passar o resto para ela.",
-        "copyShort": "A pessoa entrou, mas este celular ainda não tinha uma cópia inicial para dar a ela. Qualquer colega com o Compartilhar por perto ligado pode terminá-la.",
+        "copyShort": "A pessoa entrou, mas este celular ainda não tinha uma cópia inicial para dar a ela. Qualquer colega com o Compartilhar por perto ligado pode terminar essa cópia.",
         "stopped": "O código não vale mais porque você saiu desta tela. Crie um novo.",
         "noCertificate": "Este celular precisa se conectar à internet uma vez antes de poder deixar alguém entrar.",
         "failed": "Algo deu errado neste celular. Crie um código novo."
@@ -409,7 +409,7 @@
       "startNow": "Começar agora",
       "startNowHelp": "Para aqui e abre o LangQuest. Os backups que faltam esperam outra vez em que o celular de um colega estiver por perto.",
       "unfinished": "Você entrou, mas a cópia inicial não está completa",
-      "unfinishedLine": "Qualquer colega com o Compartilhar por perto ligado na mesma versão do app pode terminá-la. Ou ela termina sozinha quando este celular tiver internet.",
+      "unfinishedLine": "Qualquer colega que tenha a mesma versão do app e o Compartilhar por perto ligado pode terminá-la. Ou ela termina sozinha quando este celular tiver internet.",
       "look": "Procurar colegas",
       "lookHelp": "Encontra o celular de um colega por perto para terminar a cópia inicial.",
       "looking": "Procurando um colega com o Compartilhar por perto ligado…",

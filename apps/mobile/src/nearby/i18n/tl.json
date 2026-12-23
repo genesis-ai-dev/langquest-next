@@ -232,7 +232,7 @@
       "ok": "Huling naibahagi {{when}}",
       "unknown": "Huling naibahagi: hindi alam",
       "failed": "Hindi natapos ang huling subok ({{when}})",
-      "help": "Kailan huling natapos ng teleponong ito ang pagbabahagi sa kasamahang ito; hindi alam kung mahigit 14 na araw na ang nakalipas. Sa ilalim nito, gaano kabago ang pinakabagong gawa niya sa teleponong ito, kasama ang gawang ipinasa ng ibang telepono. Ina-update ng Ibahagi sa malapit ang dalawa."
+      "help": "Kailan huling natapos ng teleponong ito ang pagbabahagi sa kasamahang ito: \"hindi alam\" kapag mahigit 14 na araw na ang nakalipas. Sa ilalim nito, gaano kabago ang pinakabagong gawa niya sa teleponong ito, kasama ang gawang ipinasa ng ibang telepono. Ina-update ng Ibahagi sa malapit ang dalawa."
     },
     "history": {
       "nearby": "Galing sa telepono ni {{name}}, wala pa sa server",
@@ -271,7 +271,7 @@
       "workHelp": "Piliin ang aklat na gagawin ng bagong tao, o Wala muna, gaya ng pagpili mo ng tungkulin. Mase-save ang mga sipi nito sa telepono niya, at pagpasok niya, ipapadala ng teleponong ito ang mga rekording nito at ang mga larawan at audio ng mga gabay nito. Hindi sasama ang mga gabay ng ibang aklat.",
       "workSheet": "Ano ang gagawin niya?",
       "workNothing": "Wala muna",
-      "workNothingSub": "Walang larawan o audio ng gabay ng anumang aklat ang sasama sa kaniya. Darating ang mga ito mamaya, mula sa telepono ng kasamahang may naka-save na kopya ng aklat.",
+      "workNothingSub": "Walang larawan o audio ng gabay ng anumang aklat ang sasama sa kaniya. Darating ang mga ito sa ibang pagkakataon, mula sa telepono ng kasamahang may naka-save na kopya ng aklat.",
       "workRecorded": "Na-record: {{recorded, number}} sa {{total, number}}",
       "show": "Ipakita ang code",
       "newCode": "Bagong code",
@@ -293,7 +293,7 @@
       "copyRestBook": "Na kay {{name}} na ang panimulang kopya. Ipinapadala ang pinakabagong gawa at mga rekording, at ang mga larawan at audio ng mga gabay ng {{book}}… Mga file na naipadala: {{n, number}}",
       "done": "Nakapasok na si {{name}}",
       "doneLine": "Makakapagtrabaho na siya. Gagawin ang account niya kapag nakakonekta sa internet ang telepono niya, o ang telepono ng isang kasamahang may dala ng gawa niya.",
-      "guideFiles": "Darating sa kaniya mamaya ang mga larawan at audio ng mga gabay, mula sa telepono ng isang kasamahang malapit.",
+      "guideFiles": "Darating sa kaniya sa ibang pagkakataon ang mga larawan at audio ng mga gabay, mula sa telepono ng isang kasamahang malapit.",
       "another": "Magpapasok ng iba pa",
       "anotherHelp": "Nagsisimula ulit gamit ang bagong code.",
       "turnedAway": "May ibang teleponong sumubok sa code na ito at tinanggihan.",
@@ -419,7 +419,7 @@
       "otherVersionLine": "Hindi matatapos ng telepono niya ang panimulang kopya mo. Kaya ito ng kasamahang may parehong bersiyon, o ng internet.",
       "whole": "Nakapasok ka na",
       "installFile": "Hindi na kailangan ng teleponong ito ang install file. Puwede mo itong burahin, maliban kung ipapasa mo ito sa iba.",
-      "guideFiles": "Darating mamaya ang mga larawan at audio ng mga gabay, mula sa telepono ng isang kasamahang malapit.",
+      "guideFiles": "Darating sa ibang pagkakataon ang mga larawan at audio ng mga gabay, mula sa telepono ng isang kasamahang malapit.",
       "scan": "Mag-scan ng bagong code",
       "scanHelp": "Binubuksan ang scanner para sa bagong code mula sa telepono ng kasamahan mo.",
       "back": "Bumalik sa Mag-sign In",
