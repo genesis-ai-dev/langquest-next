@@ -894,8 +894,7 @@ Expected:
   stopped).
 - P-DONE is not a "not kept" passage for TRANS: TRANS recorded it, so
   tapping its line says "Kept because you've worked on it.".
-- Web: record what the line says. The web app keeps no audio offline
-  (decision 58).
+- Web: there is no line (WEB-029).
 
 ### PASS-036 Offline indicators on the record
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android · Run: Auto

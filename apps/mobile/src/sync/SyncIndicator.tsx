@@ -16,6 +16,7 @@ import { useReduceMotion } from '../ui/useReduceMotion';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { Text } from '../ui/text';
+import { OFFERS_OFFLINE, syncTitle } from './offersOffline';
 import { useSignInBlocked } from './useSignInBlocked';
 import { useDownloadsNow } from './useDownloadsNow';
 import { useSyncStatus } from './useSyncStatus';
@@ -59,12 +60,12 @@ export function SyncIndicator(props: { ctx: Ctx; language: Ctx['language']; onPr
   const color = STANDING_COLOR[standing];
   const lap = LAPS[ring.lap]!;
   // The number in the words the Sync screen uses for it, and "Downloading" only while files come down.
-  const label = [named, ...(counts.toUpload > 0 && preview === null ? [waitingWords(work)] : []), ...(down.moving ? [t('offline.downloading')] : [])].join(', ');
+  const label = [named, ...(counts.toUpload > 0 && preview === null ? [waitingWords(work)] : []), ...(down.moving ? [OFFERS_OFFLINE ? t('offline.downloading') : t('offline.downloadingWeb')] : [])].join(', ');
   const help = counts.toUpload > 0 ? t('help.sync.withWaiting', { standing: standingHelp(standing) })
     : down.moving ? t('help.sync.withReceiving', { standing: standingHelp(standing) }) : standingHelp(standing);
   const spot = useHelpSpot(label, help, props.onPress);
   return (
-    <Pressable onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={t('account.sync.title')} testID="sync-indicator" hitSlop={4}
+    <Pressable onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={syncTitle()} testID="sync-indicator" hitSlop={4}
       style={({ pressed }) => [styles.tap, pressed && { opacity: 0.6 }]}>
       <View style={styles.box}>
         <Svg width={SIZE} height={SIZE} style={StyleSheet.absoluteFill}>

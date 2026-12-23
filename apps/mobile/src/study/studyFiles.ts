@@ -6,7 +6,7 @@
 // take along by default.
 //
 // Phones only. The web app needs a connection to open (decisions.md 58), so
-// there study media stay on the web and the offline card says so.
+// there study media stay on the web.
 //
 // A file no kept passage needs, in any language on this phone, is cleared
 // when the device is short of the room it keeps for recording, or, online,

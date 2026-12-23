@@ -287,7 +287,7 @@ only with this fold (`docs/localization.md`), and in English only the two sectio
 
 ## Through the web app
 
-**Upload a backup** on the web app's Sync and offline (`apps/mobile/src/backup/BackupFold.web.tsx`),
+**Upload a backup** on the web app's Sync screen (`apps/mobile/src/backup/BackupFold.web.tsx`),
 shown to a member of an organization where backups are on. A browser saves and restores no
 backup, since it forgets everything on sign-out (decision 11); it brings in a teammate's when
 their phone is lost or taken. The person chooses every file of the backup; each goes up whole in

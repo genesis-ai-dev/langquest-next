@@ -32,6 +32,7 @@ import { t } from '../i18n';
 import { formatAgo, formatDayTime, formatShortDate } from '../i18n/format';
 import { useOnlyHereNote } from '../nearby/useOnlyHereNote';
 import { useBackupTrouble } from '../backup/useBackupTrouble';
+import { OFFERS_OFFLINE, syncTitle } from '../sync/offersOffline';
 import { useOfflineSummary } from '../sync/useOfflineSummary';
 import { useHelpSpot, useScreenShowing } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
@@ -402,7 +403,7 @@ export function SettingsHome(ctx: Ctx) {
   // organization made offline), as they do before sign-out. The line is the only place Me says it: its number
   // stood beside it in a badge as well, and is the sync icon's on every other screen.
   const p = ctx.language;
-  const syncLine = meSyncLine({ refused: p.refused, refusedEvents: p.refusedEvents, work: useUploadState(ctx).work, offline });
+  const syncLine = meSyncLine({ refused: p.refused, refusedEvents: p.refusedEvents, work: useUploadState(ctx).work, offline, offersOffline: OFFERS_OFFLINE });
   // Offline, this person's recordings no teammate's phone holds come before what waits; a phone only (docs/nearby-sync-plan.md 15.5).
   const onlyHere = useOnlyHereNote(ctx);
   // The kept backup's card is out or full: after what was refused, before what waits; a phone only (docs/backups.md).
@@ -423,7 +424,7 @@ export function SettingsHome(ctx: Ctx) {
       <Group>
         <Row icon="help" label={t('account.me.tour')} sub={t('account.me.tourSub')} help={t('account.me.tourHelp')} onPress={() => ctx.go('vision')} />
         {/* What is sent, and what comes along to the field, seen before a trip (decisions.md 61, docs/decisions/2026-11-18-sync-and-offline-one-screen.md). */}
-        <Row icon="cloud" label={t('account.sync.title')} sub={trouble ?? onlyHere?.line ?? syncLine} help={onlyHere?.help ?? t('account.sync.rowHelp')}
+        <Row icon="cloud" label={syncTitle()} sub={trouble ?? onlyHere?.line ?? syncLine} help={onlyHere?.help ?? (OFFERS_OFFLINE ? t('account.sync.rowHelp') : t('account.sync.rowHelpWeb'))}
           onPress={() => ctx.go('sync_status', trouble ? { open: 'backup' } : {})}
           {...(trouble ? { iconColor: TINT.amberText, iconBg: TINT.amber } : {})} />
         <LanguageRow />

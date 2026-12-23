@@ -28,6 +28,13 @@ The screen (docs/decisions/2026-11-18-sync-and-offline-one-screen.md):
   here: it is the last thing on Me (ACCT-001).
 - Only "Refused by the server" and the fold a link asks for arrive open.
   Nothing is remembered between visits.
+- On the web it is titled "Sync", and has a card, "If the connection drops",
+  in place of "Ready for offline": the web app cannot open without a
+  connection, so it offers nothing to keep for offline
+  (`docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md`,
+  WEB-029). Tests here about downloads and Ready for offline are a phone's;
+  their web tests open the page as one (`e2e/asPhone.ts`). Read "Sync" for
+  "Sync and offline" in the others on the web.
 
 How to go offline:
 - iOS simulator: turn off the Mac's network for the simulator (Network Link
@@ -401,17 +408,16 @@ Expected:
   "Kept because you were asked to work on it." and it stays kept.
 
 ### SYNC-017 The Sync screen lists what is always here and what needs a connection
-Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Manual
+Roles: TRANS · Priority: P2 · Platforms: iOS, Android · Run: Manual
 
 Preconditions:
-- On a phone, at least one kept passage is still downloading.
+- At least one kept passage is still downloading.
 
 Steps:
 1. Open "Sync and offline" online. Read the "Ready for offline" line, then
    tap it.
 2. Go offline and read it again.
 3. Tap "What works offline".
-4. Run the test on the web.
 
 Expected:
 - Step 1: the line says what Me's row says ("{ready} of {n} passages ready
@@ -433,10 +439,7 @@ Expected:
   - "Study films." (phones)
   - "Reports."
   - "Other languages. Open one while connected to bring it up to date."
-- Web: "Always on this device" names only text, status, history and audio;
-  "Needs a connection" says "Audio of passages not downloaded." and
-  "Study pictures, maps and study audio, in the web app." instead of
-  "Study films.".
+- Web: none of this shows (WEB-029).
 - When a kept passage holds a recording that has not reached the server:
   "1 recording in your kept passages hasn't been uploaded from the device that
   made it yet, so no device can download it."
@@ -450,7 +453,7 @@ Expected:
   those instead, still in amber.
 
 ### SYNC-036 What your passages take along: the person's own choice, for offline
-Roles: VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+Roles: VIEW · Priority: P1 · Platforms: iOS, Android · Run: Auto
 
 Under Ready for offline, the types of reference material the person's own
 passages (asked of them, or worked on) download for offline with, and a

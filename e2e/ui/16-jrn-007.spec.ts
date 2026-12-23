@@ -132,9 +132,9 @@ test('JRN-007 An organization admin starts from nothing @p0', async ({ page }) =
   await expect(button(page, `${orgName}, active`)).toBeVisible();
   expect(await page.getByRole('button', { name: /^(UI Test Org|UI Second Org)/ }).count()).toBe(0);
 
-  // Every write accepted: Sync and offline, from Me.
+  // Every write accepted: Sync, from Me.
   await back(page).click();
-  await button(page, /^Sync and offline/).click();
+  await button(page, /^Sync/).click();
   await expect(button(page, /^Uploads\. All uploaded/)).toBeVisible({ timeout: 30_000 });
   await expect(byId(page, 'sync-refused')).toHaveCount(0);
   // And on this device's log, across every stream it holds (G10.2).

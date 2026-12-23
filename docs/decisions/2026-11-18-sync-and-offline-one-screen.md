@@ -110,3 +110,7 @@ Downloads are gone: what is coming down is on Ready for offline's line.
 Refused lists passages with a plain reason, and refused work no longer turns
 the status to "Not syncing"
 (docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
+
+Amended (2026-12-23, Carl Sauder): in a browser the screen is "Sync",
+and in place of Ready for offline it says what to do if the connection drops
+(docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md).

@@ -40,7 +40,8 @@ const listSwitch = (page: Page, id: string) => byId(page, id).locator('input');
 const takeAlong = (page: Page) => text(page, /^Passages you work on download for offline with/);
 
 async function on(browser: Browser, who: AccountKey) {
-  return device(browser, world(), who);
+  // What a passage takes along for offline is a phone's to choose (docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md).
+  return device(browser, world(), who, { asPhone: true });
 }
 
 /** Luke, on Alpha's map, once its download button knows how much there is. */

@@ -3692,7 +3692,9 @@
       "syncNowHelp": "Envia o que está esperando e baixa o que é novo, na hora.",
       "eventHelp": "Abre a passagem a que esta mudança se refere.",
       "title": "Sincronização e uso sem internet",
+      "titleWeb": "Sincronização",
       "rowHelp": "Abre o que este aparelho envia e baixa, e o que ele guarda para trabalhar sem internet.",
+      "rowHelpWeb": "Abre o que este aparelho envia e baixa.",
       "fold": {
         "join": "{{a}} · {{b}}",
         "refused": "Recusado pelo servidor",
@@ -4820,7 +4822,9 @@
   "offline": {
     "onDevice": "Neste aparelho",
     "downloading": "Baixando para usar sem internet",
+    "downloadingWeb": "Baixando",
     "connectToFinish": "Conecte-se para terminar antes de viajar.",
+    "connectToFinishWeb": "Conecte-se para terminar.",
     "teammateToFinish": "O celular de um colega pode trazer o resto.",
     "stayConnected": "Fique conectado até isto terminar.",
     "reason": {
@@ -4848,13 +4852,10 @@
       "thisLanguage": "este idioma",
       "readyTitle": "Pronto para usar sem internet",
       "alwaysTitle": "Sempre neste aparelho",
-      "alwaysBody": "O texto, a situação e o histórico de cada passagem em {{language}}. O áudio das passagens em que pediram para você trabalhar, em que você trabalhou ou que você escolheu guardar.",
       "alwaysBodyStudy": "O texto, a situação e o histórico de cada passagem em {{language}}. O áudio, as imagens, os mapas e os áudios do estudo das passagens em que pediram para você trabalhar, em que você trabalhou ou que você escolheu guardar.",
       "needsTitle": "Precisa de conexão",
-      "needsNotDownloaded": "O áudio das passagens não baixadas.",
       "needsNotDownloadedStudy": "O áudio e o material de estudo das passagens não baixadas.",
       "needsFilms": "Vídeos do estudo.",
-      "needsStudyWeb": "Imagens, mapas e áudios do estudo, no aplicativo da web.",
       "needsReports": "Relatórios.",
       "needsOtherLanguages": "Outros idiomas. Abra um enquanto estiver conectado para atualizá-lo.",
       "bullet": "• {{line}}",
@@ -4863,6 +4864,10 @@
       "notSent_other": "{{count, number}} gravações nas suas passagens guardadas ainda não foram enviadas do aparelho que as fez, então nenhum aparelho consegue baixá-las.",
       "worksOffline": "O que funciona sem internet",
       "worksOfflineHelp": "Mostra o que está sempre neste aparelho e o que precisa de conexão."
+    },
+    "web": {
+      "title": "Se a conexão cair",
+      "body": "Deixe esta página aberta e continue trabalhando. Não recarregue: o LangQuest não abre em um navegador sem conexão. Para trabalhar sem internet, use o LangQuest em um celular."
     },
     "keepHelp": "Guarda o áudio dela neste aparelho, para funcionar sem internet.",
     "stopKeepingHelp": "Deixa este aparelho remover o áudio dela de novo quando precisar de espaço.",
