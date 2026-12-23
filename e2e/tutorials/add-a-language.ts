@@ -135,6 +135,9 @@ export const addALanguage: Tutorial = {
     },
     {
       screen: 'new_language',
+      // The page scrolls first, to the card after this one: unscrolled, the app's round down arrow sat on the lit card
+      // (the frame check, the Arabic, Hausa and Amharic films). Where that card already shows, the arrow is below ours.
+      first: (page) => words(page, 'By chapter').scrollIntoViewIfNeeded(),
       part: (page) => words(page, 'FIA passages'),
       say: "Then choose how the Bible is split into passages. FIA passages go with FIA's study guides.",
       tap: true,
