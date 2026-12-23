@@ -52,6 +52,48 @@ event log.
 - **Short and plain.** The words are read by people new to phones and then
   translated; shorter English translates better.
 
+## Translating them
+
+Whoever adds or changes English writes the other fifteen in the same change.
+Say what the sentence means, in the plain words a village team uses, never
+word for word.
+
+- **One thing, one name.** Before you choose a word, search the catalog for
+  the one it already uses. A sentence that names a button or a screen uses
+  exactly its words, and the tutorials' lines (`e2e/tutorials/lines/`) say
+  them too.
+- **Set button names off.** English marks a button's name with capitals.
+  Arabic, Amharic, Hindi, Bengali, Nepali, Chinese, Thai and Burmese have
+  none, so there the name goes in quotation marks, or "tap No" reads "do not
+  tap".
+- **`{{name}}` can be "You"** (`common.you`, for the signed-in person). Where
+  a verb changes with the person, write the line without one: "Corrected ·
+  {{name}}". After a preposition, Spanish, French and Portuguese need
+  nothing: the app turns "por Tú" into "por ti" (`ownWords.ts`).
+- **"You" has one form in each language**: es tú, pt você, fr vous, ar
+  masculine singular, sw wewe, ha ku, am እርስዎ, hi आप, bn আপনি, ne तपाईं, id
+  Anda, zh-Hans 你, th คุณ, my သင်, tl ikaw.
+
+These English words misled translators in most languages:
+
+| English | It means | Not |
+| --- | --- | --- |
+| checkpoint | a check every passage must pass before later steps open | an army or police post, a gate |
+| move past a checkpoint | go on without the check, with a reason: skip it | pass it, overcome it |
+| keep your work closed | do not open your recordings to everyone | stop or finish your work |
+| the record, on the record | the passage's written history | the sound recording |
+| a brief | the instructions a translation is made to | a summary |
+| ask someone | request that they do a job | put a question to them |
+| say it back, back translation | say in another language what the recording says | say it again, backwards, or in the past |
+| record | record sound | save, note down |
+| version | a new recording of the whole passage | a Bible edition |
+| keep | leave it on the phone | save, hide |
+| set aside | decide not to do it | postpone it |
+| undo | reverse the last act | delete again |
+| puts this away | hides this tip | saves it |
+| Share nearby | a feature's name | an order to share |
+| Not saved, Nothing was deleted | reports of what happened | "you must not save" |
+
 ## What is not translated
 
 Mark a string that a person never reads with an `i18n-ignore` comment on its
@@ -95,7 +137,8 @@ who approved it for release. The app follows the phone's language into any
 approved catalog, and Me → Language (and the globe on the sign-in screen)
 offers every language. The first fourteen, and Tagalog (LAN-223), are
 machine translations approved as they are (decision 81): corrections come
-from the teams using them. A language not yet approved is a draft: it can be
+from the teams using them and from audits of the words. No native speaker has
+read any of them through. A language not yet approved is a draft: it can be
 picked by hand and says so, and the phone's language never switches to it.
 
 Tagalog's code is `tl`, but phones and browsers call it Filipino (`fil`):

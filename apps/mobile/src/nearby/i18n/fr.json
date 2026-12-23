@@ -2,24 +2,24 @@
   "nearby": {
     "experimental": "Expérimental",
     "withTeammates": "Avec vos coéquipiers",
-    "withTeammatesLine": "Sans Internet, des téléphones proches peuvent quand même partager le travail. Activez Partager à proximité une fois, et il partage tout seul.",
+    "withTeammatesLine": "Sans Internet, des téléphones proches peuvent quand même partager le travail. Activez le Partage à proximité une fois, et il partage tout seul.",
     "newPerson": "Une nouvelle personne",
     "newPersonLine": "Donnez l’application à une nouvelle personne, puis laissez-la rejoindre l’équipe depuis ce téléphone.",
     "step": "{{n}}. {{label}}",
-    "row": "Partager à proximité",
+    "row": "Partage à proximité",
     "rowSub": "Partager le travail avec vos coéquipiers sans Internet",
     "rowSubJoin": "Partager le travail avec vos coéquipiers, ou faire entrer une nouvelle personne, sans Internet",
-    "rowHelp": "Ouvre Partager à proximité, où les téléphones proches partagent le travail sans Internet.",
-    "rowHelpJoin": "Ouvre Partager à proximité, où les téléphones proches partagent le travail sans Internet, et où vous donnez l’application à une nouvelle personne et la laissez rejoindre l’équipe.",
+    "rowHelp": "Ouvre Partage à proximité, où les téléphones proches partagent le travail sans Internet.",
+    "rowHelpJoin": "Ouvre Partage à proximité, où les téléphones proches partagent le travail sans Internet, et où vous donnez l’application à une nouvelle personne et la laissez rejoindre l’équipe.",
     "why": {
       "loading": "Vérification de ce téléphone…",
-      "notInBuild": "Cette version de l’application ne peut pas partager à proximité. Mettez-la à jour depuis le store.",
-      "androidTooOld": "Partager à proximité nécessite Android 10 ou plus récent, et ce téléphone a une version plus ancienne.",
-      "noBluetoothLe": "Ce téléphone n’a pas Bluetooth Low Energy, dont Partager à proximité a besoin.",
-      "noWifiDirect": "Ce téléphone n’a pas Wi-Fi Direct, dont Partager à proximité a besoin.",
+      "notInBuild": "Cette version de l’application ne peut pas partager à proximité. Mettez-la à jour depuis le Play Store ou l’App Store.",
+      "androidTooOld": "Le Partage à proximité nécessite Android 10 ou plus récent, et ce téléphone a une version plus ancienne.",
+      "noBluetoothLe": "Ce téléphone n’a pas Bluetooth Low Energy, dont le Partage à proximité a besoin.",
+      "noWifiDirect": "Ce téléphone n’a pas Wi-Fi Direct, dont le Partage à proximité a besoin.",
       "noKey": "Ce téléphone n’est pas encore prêt à partager. Connectez-vous à Internet une fois, puis revenez.",
-      "noCertificate": "Pour partager à proximité, ce téléphone doit se connecter une fois à Internet pendant que votre organisation a activé Partager à proximité.",
-      "limited": "Ce compte a configuré trop de nouveaux téléphones aujourd’hui. Partager à proximité fonctionnera sur ce téléphone à partir de demain.",
+      "noCertificate": "Pour partager à proximité, ce téléphone doit se connecter une fois à Internet pendant que votre organisation a activé le Partage à proximité.",
+      "limited": "Ce compte a configuré trop de nouveaux téléphones aujourd’hui. Le Partage à proximité fonctionnera sur ce téléphone à partir de demain.",
       "readOnly": "Les comptes qui consultent seulement les organisations ne partagent pas à proximité."
     },
     "radios": {
@@ -45,16 +45,16 @@
     "stopped": {
       "idle": "Arrêté après un moment sans personne de nouveau à proximité.",
       "wait": "Arrêté après une longue attente d’un coéquipier occupé.",
-      "failed": "Partager à proximité n’a pas pu démarrer le Bluetooth et le Wi-Fi.",
+      "failed": "Le Partage à proximité n’a pas pu démarrer le Bluetooth et le Wi-Fi.",
       "lookAgainLine": "Si un coéquipier arrive, touchez Chercher à nouveau."
     },
     "lookAgain": "Chercher à nouveau",
     "lookAgainHelp": "Rallume le Bluetooth et le Wi-Fi pour trouver des coéquipiers à proximité.",
     "findError": "Le Bluetooth ne fonctionne plus ({{code}}). Éteignez puis rallumez le Bluetooth.",
     "starting": "Démarrage…",
-    "startingSlow": "Le démarrage prend plus de temps que d’habitude. Partager à proximité continue d’essayer.",
-    "startingRetry": "Partager à proximité s’est arrêté un instant. Il réessaie dans la minute.",
-    "looking": "Partage tout seul quand un coéquipier s’approche. Demandez-leur d’activer aussi Partager à proximité.",
+    "startingSlow": "Le démarrage prend plus de temps que d’habitude. Le Partage à proximité continue d’essayer.",
+    "startingRetry": "Le Partage à proximité s’est arrêté un instant. Il réessaie dans la minute.",
+    "looking": "Partage tout seul quand un coéquipier s’approche. Demandez-lui d’activer aussi le Partage à proximité.",
     "upToDateLine": "Ce téléphone est à jour avec tous ceux qui sont à proximité.",
     "sharingWith": "Partage avec {{name}}",
     "aTeammate": "Un coéquipier",
@@ -90,19 +90,19 @@
       "said": "Ce téléphone a arrêté avant la fin."
     },
     "clockOff": "L’horloge d’un coéquipier et celle de ce téléphone diffèrent de plus de cinq minutes. Vérifiez la date et l’heure sur les deux téléphones.",
-    "newerApp": "L’application de ce téléphone et celle d’un coéquipier ont des versions trop éloignées pour partager. Mettez à jour la plus ancienne depuis le store, ou avec le fichier d’installation de l’autre téléphone.",
-    "newerAppIphone": "L’application de ce téléphone et celle d’un coéquipier ont des versions trop éloignées pour partager. Mettez à jour la plus ancienne depuis le store.",
+    "newerApp": "L’application de ce téléphone et celle d’un coéquipier ont des versions trop éloignées pour partager. Mettez à jour la plus ancienne depuis le Play Store ou l’App Store, ou avec le fichier d’installation de l’autre téléphone.",
+    "newerAppIphone": "L’application de ce téléphone et celle d’un coéquipier ont des versions trop éloignées pour partager. Mettez à jour la plus ancienne depuis l’App Store ou le Play Store.",
     "copy": {
-      "lost": "Une mise à jour de l’application a effacé le travail de l’équipe que ce téléphone avait reçu d’un coéquipier. Restez près d’un coéquipier qui a activé Partager à proximité pour le recevoir à nouveau.",
-      "short": "Ce téléphone n’a pas encore tout le travail de l’équipe. Restez près d’un coéquipier qui a activé Partager à proximité pour recevoir le reste.",
+      "lost": "Une mise à jour de l’application a effacé le travail de l’équipe que ce téléphone avait reçu d’un coéquipier. Restez près d’un coéquipier qui a activé le Partage à proximité pour le recevoir à nouveau.",
+      "short": "Ce téléphone n’a pas encore tout le travail de l’équipe. Restez près d’un coéquipier qui a activé le Partage à proximité pour recevoir le reste.",
       "keepVersion": "Tant que ce téléphone ne s’est pas connecté à Internet, n’y installez pas une autre version de LangQuest. Le travail de l’équipe reçu d’un coéquipier serait effacé, et un coéquipier devrait le donner à nouveau."
     },
-    "tooOld": "Cette application est trop ancienne pour partager. Mettez-la à jour depuis le store.",
+    "tooOld": "Cette application est trop ancienne pour partager. Mettez-la à jour depuis le Play Store ou l’App Store.",
     "farAhead": "Le téléphone de {{name}} a une date très en avance. Son travail attend d’arriver au serveur.",
     "olderFromServer": "Le travail plus ancien viendra du serveur.",
     "switch": {
-      "help": "Activez-le une fois pour partager tout seul le travail avec les téléphones de vos coéquipiers à proximité, sur n’importe quel écran, pendant que LangQuest est ouvert et que ce téléphone n’a pas Internet. Avec Internet, il ne fait rien. Les modifications passent entre deux téléphones quels qu’ils soient, et les enregistrements aussi chaque fois que les deux téléphones peuvent établir une connexion rapide. Quand des enregistrements ont besoin de vous, une carte ici le dit, avec un bouton qui partage à pleine vitesse jusqu’à ce que vous soyez à jour. L’écran reste allumé pendant le partage, jusqu’à dix minutes, sauf si la batterie est faible. Hors charge, il envoie moins d’enregistrements à chaque fois, et avec la batterie faible, seulement les enregistrements de votre équipe. Sans Internet pendant plus de deux semaines, appuyez sur Continuer à partager avec chaque coéquipier au moins toutes les deux semaines pour que le partage se poursuive.",
-      "row": "Partager à proximité",
+      "help": "Activez-le une fois pour partager tout seul le travail avec les téléphones de vos coéquipiers à proximité, sur n’importe quel écran, pendant que LangQuest est ouvert et que ce téléphone n’a pas Internet. Avec Internet, il ne fait rien. Les modifications passent entre deux téléphones quels qu’ils soient, et les enregistrements aussi chaque fois que les deux téléphones peuvent établir une connexion rapide. Quand des enregistrements ont besoin de vous, une carte ici le dit, avec un bouton qui partage à pleine vitesse jusqu’à ce que vous soyez à jour. L’écran reste allumé pendant le partage, jusqu’à dix minutes, sauf si la batterie est faible. Hors charge, il envoie moins d’enregistrements à chaque fois, et avec la batterie faible, seulement les enregistrements de votre équipe. Sans Internet pendant plus de deux semaines, touchez Continuer à partager avec chaque coéquipier au moins toutes les deux semaines pour que le partage se poursuive.",
+      "row": "Partage à proximité",
       "sub": "Partage tout seul avec les téléphones de vos coéquipiers à proximité, pendant que LangQuest est ouvert et qu’il n’y a pas Internet.",
       "off": "Désactivé. Activez-le pour partager le travail avec les téléphones de vos coéquipiers à proximité.",
       "offOnline": "Désactivé. Il partage seulement quand ce téléphone n’a pas Internet.",
@@ -114,26 +114,26 @@
       "looking": "Activé. Recherche de coéquipiers à proximité.",
       "on": "Activé. Partage avec les coéquipiers à proximité pendant que LangQuest est ouvert.",
       "upToDateWith": "À jour avec {{name}}",
-      "offTitle": "Partager à proximité est désactivé",
+      "offTitle": "Le Partage à proximité est désactivé",
       "offLine": "Activez-le ci-dessus.",
       "onlineTitle": "Ce téléphone a Internet",
-      "onlineLine": "Votre travail passe maintenant par Internet. Partager à proximité commence quand ce téléphone n’a plus Internet."
+      "onlineLine": "Votre travail passe maintenant par Internet. Le Partage à proximité commence quand ce téléphone n’a plus Internet."
     },
     "cards": {
       "recordings": "Enregistrements à partager avec {{name}} : {{n}}",
-      "recordingsHere": "Ils ont besoin d’une connexion plus rapide. Appuyez sur Partager les enregistrements pendant que {{name}} est près de vous.",
-      "recordingsThere": "Ils ont besoin d’une connexion plus rapide. Demandez à {{name}} d’appuyer sur Partager les enregistrements sur son téléphone.",
-      "recordingsWifi": "Ils ont besoin d’une connexion plus rapide. Vérifiez que le Wi-Fi est activé sur les deux téléphones, même sans réseau auquel se connecter, puis appuyez sur Partager les enregistrements sur l’un des deux.",
+      "recordingsHere": "Ils ont besoin d’une connexion plus rapide. Touchez Partager les enregistrements pendant que {{name}} est près de vous.",
+      "recordingsThere": "Ils ont besoin d’une connexion plus rapide. Demandez à {{name}} de toucher Partager les enregistrements sur son téléphone.",
+      "recordingsWifi": "Ils ont besoin d’une connexion plus rapide. Vérifiez que le Wi-Fi est activé sur les deux téléphones, même sans réseau auquel se connecter, puis touchez Partager les enregistrements sur l’un des deux.",
       "recordingsSettings": "Ils ont besoin d’une connexion plus rapide, qui demande Réseau local. Autorisez-le pour LangQuest dans les réglages de l’iPhone.",
       "shareRecordings": "Partager les enregistrements",
       "shareRecordingsHelp": "Partage à pleine vitesse avec ce coéquipier jusqu’à ce que vous soyez à jour : l’écran reste allumé et les enregistrements passent dans les deux sens. Il s’arrête tout seul.",
       "settingsHelp": "Ouvre les réglages de LangQuest, où vous activez Réseau local.",
       "keep": "Continuer à partager",
-      "keepHelp": "Partage maintenant à pleine vitesse avec ce coéquipier, pour que Partager à proximité continue à partager tout seul avec lui pendant deux semaines de plus.",
-      "all": "Il va bientôt cesser de partager tout seul avec les coéquipiers présents",
-      "allLine": "Appuyez pendant que vous êtes ensemble, pour qu’il continue tout seul deux semaines de plus.",
+      "keepHelp": "Partage maintenant à pleine vitesse avec ce coéquipier, pour que le Partage à proximité continue tout seul avec lui pendant deux semaines de plus.",
+      "all": "Le partage automatique avec les coéquipiers présents va bientôt s’arrêter",
+      "allLine": "Touchez pendant que vous êtes ensemble, pour que le partage continue tout seul deux semaines de plus.",
       "keepAll": "Continuer à partager avec tous ceux qui sont ici",
-      "keepAllHelp": "Partage maintenant à pleine vitesse avec chaque coéquipier présent, pour que Partager à proximité continue à partager tout seul avec eux pendant deux semaines de plus."
+      "keepAllHelp": "Partage maintenant à pleine vitesse avec chaque coéquipier présent, pour que le Partage à proximité continue tout seul avec eux pendant deux semaines de plus."
     },
     "setUp": {
       "localNet": "Autorisez Réseau local pour partager les enregistrements",
@@ -146,18 +146,18 @@
       "titleAll": "Partage à pleine vitesse avec les coéquipiers présents",
       "line": "L’écran reste allumé. Il s’arrête tout seul quand vous êtes à jour, au plus tard à {{time}}.",
       "stop": "Arrêter",
-      "stopHelp": "Arrête le partage à pleine vitesse. Partager à proximité continue à partager tout seul."
+      "stopHelp": "Arrête le partage à pleine vitesse. Le Partage à proximité continue tout seul."
     },
     "button": {
-      "off": "Partager à proximité : désactivé",
-      "cannot": "Partager à proximité : ne peut pas partager ici pour l’instant",
-      "on": "Partager à proximité : activé",
-      "sharing": "Partager à proximité : partage avec un coéquipier",
-      "waiting": "Partager à proximité : activé, attend que ce téléphone n’ait plus Internet",
-      "resting": "Partager à proximité : activé, cherche moins souvent pour économiser la batterie",
-      "attention": "Partager à proximité : activé, demande votre attention",
-      "needs": "Partager à proximité : activé, a besoin de vous",
-      "help": "Indique si Partager à proximité est activé et ce qu’il fait. Un point ambre signifie que quelque chose a besoin de vous, et un petit badge de personnes, qu’il partage à pleine vitesse. Appuyez dessus pour ouvrir Partager à proximité.",
+      "off": "Partage à proximité : désactivé",
+      "cannot": "Partage à proximité : impossible ici pour l’instant",
+      "on": "Partage à proximité : activé",
+      "sharing": "Partage à proximité : en cours avec un coéquipier",
+      "waiting": "Partage à proximité : activé, attend que ce téléphone n’ait plus Internet",
+      "resting": "Partage à proximité : activé, cherche moins souvent pour économiser la batterie",
+      "attention": "Partage à proximité : activé, demande votre attention",
+      "needs": "Partage à proximité : activé, a besoin de vous",
+      "help": "Indique si le Partage à proximité est activé et ce qu’il fait. Un point ambre signifie que quelque chose a besoin de vous, et un petit badge de personnes, qu’il partage à pleine vitesse. Touchez pour ouvrir Partage à proximité.",
       "inShare": "{{state}}, partage à pleine vitesse"
     },
     "switchNeed": {
@@ -183,11 +183,11 @@
       "listTitle": "Télécharger {{what}} depuis le téléphone de {{name}} ?",
       "listBody": "Ses enregistrements viennent du téléphone de {{name}}, avec les documents de référence que vous incluez ici.",
       "listHelp": "Garde ces passages sur ce téléphone et apporte ce que vous avez inclus depuis le téléphone de {{name}}, sans internet, tant que les deux téléphones restent proches.",
-      "changeBody": "Ce que vous activez vient maintenant du téléphone de {{name}}, tant que les deux téléphones restent proches. Ce que vous désactivez n'est plus conservé, et ce téléphone peut l'effacer.",
-      "changeLater": "Ce que vous activez arrive quand un coéquipier qui l’a est à proximité, ou dès que vous êtes en ligne. Ce que vous désactivez n'est plus conservé, et ce téléphone peut l'effacer.",
-      "changeSaved": "Enregistré. Ce que vous avez ajouté arrive quand un coéquipier qui l’a est à proximité, ou dès que vous êtes en ligne.",
+      "changeBody": "Ce que vous activez vient maintenant du téléphone de {{name}}, tant que les deux téléphones restent proches. Ce que vous désactivez n’est plus conservé, et ce téléphone peut l’effacer.",
+      "changeLater": "Ce que vous activez arrive quand un coéquipier qui l’a est à proximité, ou dès que vous êtes en ligne. Ce que vous désactivez n’est plus conservé, et ce téléphone peut l’effacer.",
+      "changeSaved": "Sauvegardé. Ce que vous avez ajouté arrive quand un coéquipier qui l’a est à proximité, ou dès que vous êtes en ligne.",
       "keepClose": "Gardez les deux téléphones proches, avec LangQuest ouvert.",
-      "tapThereSub": "Ces fichiers ont besoin d’une connexion plus rapide. Demandez à {{name}} d’appuyer sur Partager les enregistrements sur son téléphone, et gardez les deux téléphones proches.",
+      "tapThereSub": "Ces fichiers ont besoin d’une connexion plus rapide. Demandez à {{name}} de toucher Partager les enregistrements sur son téléphone, et gardez les deux téléphones proches.",
       "partialSub": "{{here, number}} des {{total, number}} fichiers qu’il avait sont ici. Le reste viendra d’un autre coéquipier ou par internet.",
       "doneBibleLaterSub": "Sauvegardé depuis le téléphone de {{name}}. L’audio de la Bible viendra quand ce téléphone aura internet : il ne peut pas être partagé entre téléphones.",
       "partialBibleLaterSub": "{{here, number}} des {{total, number}} fichiers qu’il avait sont ici. Le reste viendra d’un autre coéquipier ou par internet. L’audio de la Bible vient seulement par internet : il ne peut pas être partagé entre téléphones.",
@@ -222,17 +222,17 @@
       "notSinceOnline": "Ce téléphone n’a aucun travail de sa part depuis votre dernière connexion",
       "teamTitle": "Coéquipiers",
       "quietUntil": "Partage tout seul jusqu’au {{day}}",
-      "quietSoon": "Cesse de partager tout seul le {{day}}. Appuyez sur Continuer à partager quand vous êtes ensemble.",
-      "quietLapsed": "Ne partage plus tout seul avec cette personne. Appuyez sur Continuer à partager quand vous êtes ensemble.",
+      "quietSoon": "Cesse de partager tout seul le {{day}}. Touchez Continuer à partager quand vous êtes ensemble.",
+      "quietLapsed": "Ne partage plus tout seul avec cette personne. Touchez Continuer à partager quand vous êtes ensemble.",
       "onlyHere": "Enregistrements qui ne sont que sur ce téléphone : {{n}}",
-      "onlyHereHelp": "Vos enregistrements qu’aucun téléphone de coéquipier n’a, pour autant que ce téléphone le sache. Restez près d’un coéquipier qui a activé Partager à proximité pour qu’ils soient sur deux téléphones."
+      "onlyHereHelp": "Vos enregistrements qu’aucun téléphone de coéquipier n’a, pour autant que ce téléphone le sache. Restez près d’un coéquipier qui a activé le Partage à proximité pour qu’ils soient sur deux téléphones."
     },
     "last": {
       "okToday": "Dernier partage aujourd’hui à {{time}}",
       "ok": "Dernier partage : {{when}}",
       "unknown": "Dernier partage : inconnu",
       "failed": "Le dernier essai n’a pas abouti ({{when}})",
-      "help": "Quand ce téléphone a terminé un partage avec ce coéquipier pour la dernière fois ; inconnu si c’était il y a plus de 14 jours. En dessous, à quand remonte le travail le plus récent de ce coéquipier sur ce téléphone, y compris celui transmis par un autre téléphone. Partager à proximité met les deux à jour."
+      "help": "Quand ce téléphone a terminé un partage avec ce coéquipier pour la dernière fois ; inconnu si c’était il y a plus de 14 jours. En dessous, à quand remonte le travail le plus récent de ce coéquipier sur ce téléphone, y compris celui transmis par un autre téléphone. Le Partage à proximité met les deux à jour."
     },
     "history": {
       "nearby": "Venu du téléphone de {{name}}, pas encore sur le serveur",
@@ -263,8 +263,8 @@
       "daysLeft": "Jours restants pour faire entrer des personnes depuis ce téléphone : {{n, number}}",
       "renewSoon": "Connectez-vous une fois à Internet avant qu’ils s’écoulent, pour que ce téléphone puisse continuer à faire entrer des personnes. Les personnes déjà entrées ne sont pas concernées.",
       "role": "Son rôle",
-      "roleHelp": "Le rôle que reçoit la nouvelle personne. Un administrateur peut le changer quand elle se sera connectée à Internet.",
-      "asRole": "Elle rejoint en tant que {{role}}. Un administrateur peut le changer quand elle se sera connectée à Internet.",
+      "roleHelp": "Le rôle que reçoit la nouvelle personne. Un administrateur pourra le changer quand elle se sera connectée à Internet.",
+      "asRole": "Elle rejoint l’équipe en tant que {{role}}. Un administrateur pourra le changer quand elle se sera connectée à Internet.",
       "workTitle": "Elle travaillera sur",
       "workNone": "Choisir…",
       "workSub": "Ce téléphone lui envoie les enregistrements du livre, et les images et audios de ses guides.",
@@ -333,23 +333,23 @@
         "clock": "Les horloges des deux téléphones diffèrent de plus de cinq minutes. Mettez la bonne heure sur le nouveau téléphone, puis créez un nouveau code.",
         "refused": "Ce téléphone n’a pas pu faire entrer cette personne avec ce rôle. Connectez-vous une fois à Internet, puis réessayez.",
         "dropped": "La connexion a été coupée avant que la personne soit entrée. Créez un nouveau code.",
-        "droppedAfter": "La personne est entrée, mais la connexion a été coupée. Tout coéquipier qui a activé Partager à proximité peut terminer sa copie de départ.",
-        "droppedDocs": "La personne est entrée et peut commencer à travailler, mais la connexion a été coupée avant que tout arrive. Tout coéquipier qui a activé Partager à proximité peut lui donner le reste.",
-        "copyShort": "La personne est entrée, mais ce téléphone n’avait pas encore de copie de départ à lui donner. Tout coéquipier qui a activé Partager à proximité peut la terminer.",
+        "droppedAfter": "La personne est entrée, mais la connexion a été coupée. Tout coéquipier qui a activé le Partage à proximité peut terminer sa copie de départ.",
+        "droppedDocs": "La personne est entrée et peut commencer à travailler, mais la connexion a été coupée avant que tout arrive. Tout coéquipier qui a activé le Partage à proximité peut lui donner le reste.",
+        "copyShort": "La personne est entrée, mais ce téléphone n’avait pas encore de copie de départ à lui donner. Tout coéquipier qui a activé le Partage à proximité peut la terminer.",
         "stopped": "Le code n’existe plus car vous avez quitté cet écran. Créez-en un nouveau.",
         "noCertificate": "Ce téléphone doit se connecter une fois à Internet avant de pouvoir faire entrer quelqu’un.",
         "failed": "Un problème est survenu sur ce téléphone. Créez un nouveau code."
       },
       "keep": {
-        "keeping": "Enregistrement d’une copie sur ce téléphone…",
+        "keeping": "Sauvegarde d’une copie sur ce téléphone…",
         "kept": "Une copie est gardée sur ce téléphone pour Donner l’application. Vous pouvez supprimer celle des Téléchargements.",
         "notOurs": "Ce n’est pas le fichier d’installation de LangQuest. Téléchargez-le à nouveau tant que vous avez internet.",
         "noSpace": "Pas assez de place sur ce téléphone pour garder une copie. Libérez de l’espace et choisissez-le à nouveau.",
         "unreadable": "Ce fichier n’a pas pu être lu. Choisissez-le à nouveau.",
         "failed": "Impossible de garder une copie. Choisissez-le à nouveau.",
         "needsAndroid": "Ce téléphone ne garde pas de copie : Donner l’application nécessite Android 10 ou plus récent.",
-        "needsUpdate": "Ce téléphone ne garde pas encore de copie. Mettez à jour l’application depuis le store pour la donner par Wi-Fi.",
-        "keptBuilt": "Une copie construite le {{date}} est gardée sur ce téléphone pour Donner l’application. Vous pouvez supprimer celle des Téléchargements."
+        "needsUpdate": "Ce téléphone ne garde pas encore de copie. Mettez à jour l’application depuis le Play Store pour la donner par Wi-Fi.",
+        "keptBuilt": "Une copie de la version du {{date}} est gardée sur ce téléphone pour Donner l’application. Vous pouvez supprimer celle des Téléchargements."
       },
       "scanLineGive": "Sur le nouveau téléphone, ouvrez LangQuest. Il trouve ce téléphone tout seul. Sinon, touchez Scanner un code, et pointez-le ici.",
       "minutesLeft": "Minutes restantes : {{n, number}}"
@@ -375,25 +375,25 @@
       "newerNow": "Téléchargez-le tant que vous avez internet, puis choisissez-le. Il peut corriger des problèmes importants pour la nouvelle personne.",
       "newerLater": "Téléchargez-le la prochaine fois que vous aurez internet. Il peut corriger des problèmes importants pour la nouvelle personne.",
       "stillWorks": "Le fichier que vous avez fonctionne toujours si vous ne pouvez pas obtenir le plus récent.",
-      "stillWorksBuilt": "Le fichier que vous avez, construit le {{date}}, fonctionne toujours si vous ne pouvez pas obtenir le plus récent."
+      "stillWorksBuilt": "Le fichier que vous avez, version du {{date}}, fonctionne toujours si vous ne pouvez pas obtenir le plus récent."
     },
     "join": {
       "intro": "Rejoignez votre équipe depuis le téléphone d’un coéquipier, sans Internet. Votre compte est créé la première fois que votre téléphone se connecte à Internet.",
       "checking": "Vérification de ce téléphone…",
-      "notInBuild": "Pour rejoindre sans Internet, il faut un téléphone Android.",
+      "notInBuild": "Pour rejoindre l’équipe sans Internet, il faut un téléphone Android.",
       "notEmpty": {
         "title": "Ce téléphone contient déjà le travail de quelqu’un",
-        "session": "Quelqu’un est connecté sur ce téléphone. Une nouvelle personne ne peut rejoindre sans Internet que sur un téléphone où il n’y a personne.",
-        "others": "Quelqu’un a déjà utilisé LangQuest sur ce téléphone. Une nouvelle personne ne peut rejoindre sans Internet que sur un téléphone où il n’y a personne.",
-        "unsent": "Ce téléphone contient du travail qui n’est pas arrivé au serveur. Une nouvelle personne ne peut rejoindre sans Internet que sur un téléphone où il n’y a personne.",
-        "local": "Quelqu’un a déjà rejoint sur ce téléphone sans Internet. Une seule personne le peut."
+        "session": "Quelqu’un est connecté sur ce téléphone. Une nouvelle personne ne peut rejoindre l’équipe sans Internet que sur un téléphone où il n’y a personne.",
+        "others": "Quelqu’un a déjà utilisé LangQuest sur ce téléphone. Une nouvelle personne ne peut rejoindre l’équipe sans Internet que sur un téléphone où il n’y a personne.",
+        "unsent": "Ce téléphone contient du travail qui n’est pas arrivé au serveur. Une nouvelle personne ne peut rejoindre l’équipe sans Internet que sur un téléphone où il n’y a personne.",
+        "local": "Quelqu’un a déjà rejoint l’équipe sur ce téléphone sans Internet. Une seule personne le peut."
       },
       "noCode": "Scannez d’abord le code sur le téléphone de votre coéquipier.",
       "name": "Votre nom",
       "namePlaceholder": "Comme votre équipe vous connaît",
       "nameHelp": "Le nom que votre coéquipier voit avant de vous faire entrer.",
       "nameLine": "Quand vous toucherez Rejoindre, Android demandera d’autoriser LangQuest à utiliser les appareils à proximité. Il en a besoin pour joindre le téléphone de votre coéquipier.",
-      "stale": "Ce code est peut-être trop ancien. Si vous n’arrivez pas à rejoindre, demandez-en un nouveau.",
+      "stale": "Ce code est peut-être trop ancien. Si vous n’arrivez pas à rejoindre l’équipe, demandez-en un nouveau.",
       "join": "Rejoindre",
       "tryAgain": "Réessayer",
       "joinHelp": "Joint le téléphone de votre coéquipier et demande à entrer.",
@@ -409,10 +409,10 @@
       "startNow": "Commencer maintenant",
       "startNowHelp": "S’arrête ici et ouvre LangQuest. Les sauvegardes encore à venir attendent une autre fois où le téléphone d’un coéquipier sera proche.",
       "unfinished": "Vous êtes entré, mais la copie de départ n’est pas complète",
-      "unfinishedLine": "Tout coéquipier qui a activé Partager à proximité sur la même version de l’application peut la terminer. Sinon, elle se termine d’elle-même quand ce téléphone accède à Internet.",
+      "unfinishedLine": "Tout coéquipier qui a activé le Partage à proximité sur la même version de l’application peut la terminer. Sinon, elle se termine d’elle-même quand ce téléphone accède à Internet.",
       "look": "Chercher des coéquipiers",
       "lookHelp": "Trouve le téléphone d’un coéquipier à proximité pour terminer la copie de départ.",
-      "looking": "Recherche d’un coéquipier qui a activé Partager à proximité…",
+      "looking": "Recherche d’un coéquipier qui a activé le Partage à proximité…",
       "stopLooking": "Arrêter de chercher",
       "stopLookingHelp": "Arrête de chercher. Vous pourrez chercher à nouveau plus tard.",
       "otherVersion": "L’application d’un coéquipier est d’une autre version",
@@ -422,8 +422,8 @@
       "guideFiles": "Les images et les audios des guides arrivent plus tard, depuis le téléphone d’un coéquipier à proximité.",
       "scan": "Scanner un nouveau code",
       "scanHelp": "Ouvre le scanner pour un nouveau code du téléphone de votre coéquipier.",
-      "back": "Retour à Connexion",
-      "backHelp": "Revient à Connexion.",
+      "back": "Retour à l’écran Connexion",
+      "backHelp": "Revient à l’écran Connexion.",
       "end": {
         "notLetIn": "On ne vous a pas fait entrer. Si vous deviez entrer, demandez un nouveau code à votre coéquipier.",
         "noAnswer": "Le téléphone de votre coéquipier n’a pas répondu. Demandez un nouveau code.",
@@ -446,7 +446,7 @@
       "noFile": "Téléchargez d’abord le fichier d’installation tant que vous avez internet.",
       "unsupported": {
         "android": "Donner l’application nécessite Android 10 ou plus récent, et ce téléphone a une version plus ancienne. Envoyez plutôt le fichier d’installation par Quick Share, une carte SD ou un câble USB.",
-        "update": "Cette version de l’application ne peut pas donner l’application. Mettez-la à jour depuis le store."
+        "update": "Cette version de l’application ne peut pas donner l’application. Mettez-la à jour depuis le Play Store."
       },
       "join": {
         "title": "1. Se connecter au réseau Wi-Fi de ce téléphone",
@@ -490,7 +490,7 @@
         "permission": "LangQuest a besoin de l’autorisation Appareils à proximité (Localisation sur les téléphones plus anciens) pour créer son réseau Wi-Fi. Autorisez-la, puis réessayez.",
         "busy": "Le Wi-Fi de ce téléphone est occupé. Attendez un instant, puis réessayez.",
         "failed": "Le réseau Wi-Fi de ce téléphone n’a pas démarré. Réessayez.",
-        "permissionCovered": "Ouvrez d’abord Partager à proximité et autorisez ce qu’il demande. Puis revenez et réessayez."
+        "permissionCovered": "Ouvrez d’abord Partage à proximité et autorisez ce qui est demandé. Puis revenez et réessayez."
       },
       "quickShare": {
         "button": "Envoyer par Quick Share",
@@ -522,7 +522,7 @@
         "stepInstall": "Touchez Installer.",
         "stepJoin": "Ouvrez LangQuest. Il trouve tout seul le téléphone de votre coéquipier. Sinon, revenez sur cette page et touchez Rejoindre.",
         "join": "Rejoindre",
-        "wait": "Le téléphone de votre coéquipier n'est pas encore prêt à vous faire entrer. Demandez-lui de toucher Faire entrer la personne, de choisir votre rôle et de toucher Montrer le code. Puis touchez à nouveau Rejoindre."
+        "wait": "Le téléphone de votre coéquipier n’est pas encore prêt à vous faire entrer. Demandez-lui de toucher Faire entrer la personne, de choisir votre rôle et de toucher Montrer le code. Puis touchez à nouveau Rejoindre."
       },
       "ways": "Choisissez une façon de l’envoyer",
       "way": {

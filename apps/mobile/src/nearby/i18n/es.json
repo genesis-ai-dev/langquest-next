@@ -2,25 +2,25 @@
   "nearby": {
     "experimental": "Experimental",
     "withTeammates": "Con tus compañeros",
-    "withTeammatesLine": "Sin internet, los teléfonos cercanos pueden compartir el trabajo igualmente. Activa Compartir cerca una vez, y comparte por sí solo.",
+    "withTeammatesLine": "Aunque no haya internet, los teléfonos cercanos pueden compartir el trabajo. Activa “Compartir sin internet” una vez, y comparte por sí solo.",
     "newPerson": "Una persona nueva",
     "newPersonLine": "Dale la app a una persona nueva y luego déjala unirse al equipo desde este teléfono.",
     "step": "{{n}}. {{label}}",
-    "row": "Compartir cerca",
-    "rowSub": "Comparte el trabajo con tus compañeros sin internet",
-    "rowSubJoin": "Comparte el trabajo con tus compañeros, o deja entrar a una persona nueva, sin internet",
-    "rowHelp": "Abre Compartir cerca, donde los teléfonos cercanos comparten el trabajo sin internet.",
-    "rowHelpJoin": "Abre Compartir cerca, donde los teléfonos cercanos comparten el trabajo sin internet, y donde le das la app a una persona nueva y la dejas unirse al equipo.",
+    "row": "Compartir sin internet",
+    "rowSub": "Comparte el trabajo con los teléfonos cercanos de tus compañeros",
+    "rowSubJoin": "Comparte el trabajo con los teléfonos cercanos, o deja entrar a una persona nueva",
+    "rowHelp": "Abre “Compartir sin internet”, donde los teléfonos cercanos se pasan el trabajo unos a otros.",
+    "rowHelpJoin": "Abre “Compartir sin internet”, donde los teléfonos cercanos se pasan el trabajo unos a otros, y donde le das la app a una persona nueva y la dejas unirse al equipo.",
     "why": {
       "loading": "Revisando este teléfono…",
-      "notInBuild": "Esta versión de la app no puede compartir cerca. Actualízala desde la tienda.",
-      "androidTooOld": "Compartir cerca necesita Android 10 o posterior, y este teléfono tiene una versión más antigua.",
-      "noBluetoothLe": "Este teléfono no tiene Bluetooth Low Energy, que Compartir cerca necesita.",
-      "noWifiDirect": "Este teléfono no tiene Wi-Fi Direct, que Compartir cerca necesita.",
+      "notInBuild": "Esta versión de la app no puede compartir sin internet. Actualízala desde la tienda.",
+      "androidTooOld": "“Compartir sin internet” necesita Android 10 o posterior, y este teléfono tiene una versión más antigua.",
+      "noBluetoothLe": "Este teléfono no tiene Bluetooth Low Energy, y “Compartir sin internet” lo necesita.",
+      "noWifiDirect": "Este teléfono no tiene Wi-Fi Direct, y “Compartir sin internet” lo necesita.",
       "noKey": "Este teléfono todavía no está listo para compartir. Conéctate a internet una vez y luego vuelve.",
-      "noCertificate": "Para compartir cerca, este teléfono debe conectarse a internet una vez mientras tu organización tenga Compartir cerca activado.",
-      "limited": "Esta cuenta configuró demasiados teléfonos nuevos hoy. Compartir cerca funcionará en este teléfono a partir de mañana.",
-      "readOnly": "Las cuentas que solo ven organizaciones no comparten cerca."
+      "noCertificate": "Para compartir sin internet, este teléfono primero debe conectarse a internet una vez, mientras tu organización tenga activado “Compartir sin internet”.",
+      "limited": "Esta cuenta configuró demasiados teléfonos nuevos hoy. “Compartir sin internet” funcionará en este teléfono a partir de mañana.",
+      "readOnly": "Las cuentas que solo ven organizaciones no pueden compartir sin internet."
     },
     "radios": {
       "title": "Activa esto en los ajustes del teléfono y luego vuelve:",
@@ -29,7 +29,7 @@
       "location": "Ubicación"
     },
     "permission": {
-      "location": "Android llama \"ubicación\" a buscar teléfonos cercanos. LangQuest no registra dónde estás. Solo lo usa para encontrar los teléfonos de tus compañeros mientras esta pantalla está abierta.",
+      "location": "Android llama “ubicación” a buscar teléfonos cercanos. LangQuest no registra dónde estás. Solo lo usa para encontrar los teléfonos de tus compañeros mientras esta pantalla está abierta.",
       "nearbyAndLocation": "Android preguntará dos veces: para buscar dispositivos cercanos y luego para la ubicación, que Wi-Fi Direct necesita. LangQuest no registra dónde estás.",
       "nearbyDevices": "Android pedirá permiso para que LangQuest busque dispositivos cercanos y se conecte a ellos. Solo lo usa mientras esta pantalla está abierta.",
       "precise": "Android solo dio la ubicación aproximada, y Wi-Fi Direct necesita la ubicación exacta para conectarse. LangQuest sigue sin registrar dónde estás.",
@@ -45,16 +45,16 @@
     "stopped": {
       "idle": "Se detuvo después de un rato sin nadie nuevo cerca.",
       "wait": "Se detuvo después de esperar mucho a un compañero ocupado.",
-      "failed": "Compartir cerca no pudo encender el Bluetooth y el Wi-Fi.",
+      "failed": "“Compartir sin internet” no pudo encender el Bluetooth y el Wi-Fi.",
       "lookAgainLine": "Si llega un compañero, toca Buscar de nuevo."
     },
     "lookAgain": "Buscar de nuevo",
     "lookAgainHelp": "Vuelve a encender el Bluetooth y el Wi-Fi para encontrar compañeros cercanos.",
     "findError": "El Bluetooth dejó de funcionar ({{code}}). Apaga el Bluetooth y vuelve a encenderlo.",
     "starting": "Iniciando…",
-    "startingSlow": "El inicio está tardando más de lo normal. Compartir cerca sigue intentándolo.",
-    "startingRetry": "Compartir cerca se detuvo un momento. Volverá a intentarlo en menos de un minuto.",
-    "looking": "Comparte solo cuando un compañero se acerca. Pídeles que también activen Compartir cerca.",
+    "startingSlow": "El inicio está tardando más de lo normal. “Compartir sin internet” sigue intentándolo.",
+    "startingRetry": "“Compartir sin internet” se detuvo un momento. Volverá a intentarlo en menos de un minuto.",
+    "looking": "Comparte por sí solo cuando un compañero se acerca. Pídele que también active “Compartir sin internet”.",
     "upToDateLine": "Este teléfono está al día con todos los que están cerca.",
     "sharingWith": "Compartiendo con {{name}}",
     "aTeammate": "Un compañero",
@@ -93,8 +93,8 @@
     "newerApp": "La app de este teléfono y la de un compañero tienen versiones demasiado distintas para compartir. Actualiza la más antigua desde la tienda o con el archivo de instalación del otro teléfono.",
     "newerAppIphone": "La app de este teléfono y la de un compañero tienen versiones demasiado distintas para compartir. Actualiza la más antigua desde la tienda.",
     "copy": {
-      "lost": "Una actualización de la app borró el trabajo del equipo que este teléfono recibió de un compañero. Quédate cerca de un compañero con Compartir cerca activado para recibirlo de nuevo.",
-      "short": "Este teléfono todavía no tiene todo el trabajo del equipo. Quédate cerca de un compañero con Compartir cerca activado para recibir el resto.",
+      "lost": "Una actualización de la app borró el trabajo del equipo que este teléfono recibió de un compañero. Quédate cerca de un compañero que tenga activado “Compartir sin internet” para recibirlo de nuevo.",
+      "short": "Este teléfono todavía no tiene todo el trabajo del equipo. Quédate cerca de un compañero que tenga activado “Compartir sin internet” para recibir el resto.",
       "keepVersion": "Hasta que este teléfono se conecte a internet, no instales otra versión de LangQuest en él. Se borraría el trabajo del equipo que recibió de un compañero, y un compañero tendría que dárselo de nuevo."
     },
     "tooOld": "Esta app es demasiado antigua para compartir. Actualízala desde la tienda.",
@@ -102,7 +102,7 @@
     "olderFromServer": "El trabajo más antiguo llegará desde el servidor.",
     "switch": {
       "help": "Actívalo una vez para compartir el trabajo con los teléfonos de tus compañeros cercanos por sí solo, en cualquier pantalla, mientras LangQuest está abierto y este teléfono no tiene internet. Con internet no hace nada. Los cambios pasan entre dos teléfonos cualesquiera, y también las grabaciones siempre que los dos teléfonos puedan hacer una conexión rápida. Cuando las grabaciones te necesitan, aquí aparece una tarjeta que lo dice, con un botón que comparte a toda velocidad hasta que estén al día. La pantalla se mantiene encendida mientras comparte, hasta diez minutos, salvo que la batería esté baja. Sin cargar envía menos grabaciones cada vez, y con la batería baja solo las grabaciones de tu equipo. Si pasas más de dos semanas sin internet, toca Seguir compartiendo con cada compañero al menos cada dos semanas para que siga funcionando.",
-      "row": "Compartir cerca",
+      "row": "Compartir sin internet",
       "sub": "Comparte por sí solo con los teléfonos de tus compañeros cercanos, mientras LangQuest está abierto y no hay internet.",
       "off": "Desactivado. Actívalo para compartir el trabajo con los teléfonos de tus compañeros cercanos.",
       "offOnline": "Desactivado. Solo comparte mientras este teléfono no tiene internet.",
@@ -114,10 +114,10 @@
       "looking": "Activado. Buscando compañeros cercanos.",
       "on": "Activado. Comparte con compañeros cercanos mientras LangQuest está abierto.",
       "upToDateWith": "Al día con {{name}}",
-      "offTitle": "Compartir cerca está desactivado",
+      "offTitle": "“Compartir sin internet” está desactivado",
       "offLine": "Actívalo arriba.",
       "onlineTitle": "Este teléfono tiene internet",
-      "onlineLine": "Ahora tu trabajo va por internet. Compartir cerca empieza cuando este teléfono no tenga internet."
+      "onlineLine": "Ahora tu trabajo va por internet. “Compartir sin internet” empieza cuando este teléfono no tenga conexión."
     },
     "cards": {
       "recordings": "Grabaciones para compartir con {{name}}: {{n}}",
@@ -129,11 +129,11 @@
       "shareRecordingsHelp": "Comparte a toda velocidad con este compañero hasta que estén al día: la pantalla se mantiene encendida y las grabaciones pasan en los dos sentidos. Se detiene por sí solo.",
       "settingsHelp": "Abre los ajustes de LangQuest, donde activas Red local.",
       "keep": "Seguir compartiendo",
-      "keepHelp": "Comparte ahora a toda velocidad con este compañero, para que Compartir cerca siga compartiendo con él por sí solo dos semanas más.",
+      "keepHelp": "Comparte ahora a toda velocidad con este compañero, para que “Compartir sin internet” siga compartiendo con él por sí solo dos semanas más.",
       "all": "Pronto dejará de compartir por sí solo con los compañeros que están aquí",
       "allLine": "Toca mientras están juntos, para que siga compartiendo por sí solo dos semanas más.",
       "keepAll": "Seguir compartiendo con todos los de aquí",
-      "keepAllHelp": "Comparte ahora a toda velocidad con cada compañero que está aquí, para que Compartir cerca siga compartiendo con ellos por sí solo dos semanas más."
+      "keepAllHelp": "Comparte ahora a toda velocidad con cada compañero que está aquí, para que “Compartir sin internet” siga compartiendo con ellos por sí solo dos semanas más."
     },
     "setUp": {
       "localNet": "Permite Red local para compartir grabaciones",
@@ -146,22 +146,22 @@
       "titleAll": "Compartiendo a toda velocidad con los compañeros de aquí",
       "line": "La pantalla se mantiene encendida. Se detiene por sí solo cuando estén al día, a más tardar a las {{time}}.",
       "stop": "Detener",
-      "stopHelp": "Deja de compartir a toda velocidad. Compartir cerca sigue compartiendo por sí solo."
+      "stopHelp": "Deja de compartir a toda velocidad. “Compartir sin internet” sigue compartiendo por sí solo."
     },
     "button": {
-      "off": "Compartir cerca: desactivado",
-      "cannot": "Compartir cerca: no puede compartir aquí ahora",
-      "on": "Compartir cerca: activado",
-      "sharing": "Compartir cerca: compartiendo con un compañero",
-      "waiting": "Compartir cerca: activado, esperando a que no haya internet",
-      "resting": "Compartir cerca: activado, buscando con menos frecuencia para ahorrar batería",
-      "attention": "Compartir cerca: activado, necesita tu atención",
-      "needs": "Compartir cerca: activado, te necesita",
-      "help": "Muestra si Compartir cerca está activado y qué está haciendo. Un punto ámbar significa que algo te necesita, y una pequeña insignia de personas, que comparte a toda velocidad. Tócalo para abrir Compartir cerca.",
+      "off": "Compartir sin internet: desactivado",
+      "cannot": "Compartir sin internet: no puede compartir aquí ahora",
+      "on": "Compartir sin internet: activado",
+      "sharing": "Compartir sin internet: compartiendo con un compañero",
+      "waiting": "Compartir sin internet: activado, esperando a que no haya internet",
+      "resting": "Compartir sin internet: activado, buscando con menos frecuencia para ahorrar batería",
+      "attention": "Compartir sin internet: activado, necesita tu atención",
+      "needs": "Compartir sin internet: activado, te necesita",
+      "help": "Muestra si “Compartir sin internet” está activado y qué está haciendo. Un punto ámbar significa que algo te necesita, y una pequeña insignia de personas, que comparte a toda velocidad. Tócalo para abrir “Compartir sin internet”.",
       "inShare": "{{state}}, compartiendo a toda velocidad"
     },
     "switchNeed": {
-      "location": "Android llama \"ubicación\" a buscar teléfonos cercanos. LangQuest no registra dónde estás. Solo lo usa para encontrar los teléfonos de tus compañeros mientras LangQuest está abierto.",
+      "location": "Android llama “ubicación” a buscar teléfonos cercanos. LangQuest no registra dónde estás. Solo lo usa para encontrar los teléfonos de tus compañeros mientras LangQuest está abierto.",
       "nearbyDevices": "Android pedirá permiso para que LangQuest busque dispositivos cercanos y se conecte a ellos. Solo lo usa mientras LangQuest está abierto.",
       "bluetooth": "Tu iPhone pedirá permiso para dos cosas: usar Bluetooth y buscar dispositivos en tu red local. Permite las dos, para que las grabaciones puedan pasar. LangQuest solo las usa mientras está abierto, para encontrar los teléfonos de tus compañeros. También pregunta cada vez antes de unirse al Wi-Fi de un teléfono Android."
     },
@@ -185,7 +185,7 @@
       "listHelp": "Guarda estos pasajes en este teléfono y trae lo que incluiste del teléfono de {{name}}, sin internet, mientras los dos teléfonos estén cerca.",
       "changeBody": "Lo que actives viene ahora del teléfono de {{name}}, mientras los dos teléfonos estén cerca. Lo que desactives deja de guardarse, y este teléfono puede borrarlo.",
       "changeLater": "Lo que actives llega cuando haya cerca un compañero que lo tenga, o cuando tengas conexión. Lo que desactives deja de guardarse, y este teléfono puede borrarlo.",
-      "changeSaved": "Guardado. Lo que añadiste llega cuando haya cerca un compañero que lo tenga, o cuando tengas conexión.",
+      "changeSaved": "Guardado. Lo que agregaste llega cuando haya cerca un compañero que lo tenga, o cuando tengas conexión.",
       "keepClose": "Mantén los dos teléfonos cerca, con LangQuest abierto.",
       "tapThereSub": "Estos archivos necesitan una conexión más rápida. Pídele a {{name}} que toque Compartir grabaciones en su teléfono, y mantén los dos teléfonos cerca.",
       "partialSub": "{{here, number}} de los {{total, number}} archivos que tenía están aquí. El resto llegará de otro compañero o por internet.",
@@ -225,14 +225,14 @@
       "quietSoon": "Deja de compartir por sí solo el {{day}}. Toca Seguir compartiendo cuando estén juntos.",
       "quietLapsed": "Ya no comparte por sí solo con esta persona. Toca Seguir compartiendo cuando estén juntos.",
       "onlyHere": "Grabaciones que solo están en este teléfono: {{n}}",
-      "onlyHereHelp": "Tus grabaciones que ningún teléfono de tus compañeros tiene, hasta donde sabe este teléfono. Quédate cerca de un compañero con Compartir cerca activado para que estén en dos teléfonos."
+      "onlyHereHelp": "Tus grabaciones que ningún teléfono de tus compañeros tiene, hasta donde sabe este teléfono. Quédate cerca de un compañero que tenga activado “Compartir sin internet” para que estén en dos teléfonos."
     },
     "last": {
       "okToday": "Compartido por última vez hoy a las {{time}}",
       "ok": "Compartido por última vez el {{when}}",
       "unknown": "Compartido por última vez: desconocido",
       "failed": "El último intento no terminó ({{when}})",
-      "help": "Cuándo este teléfono terminó de compartir por última vez con este compañero; desconocido si fue hace más de 14 días. Debajo, qué tan reciente es el trabajo más nuevo de esa persona en este teléfono, contando el trabajo que pasó otro teléfono. Compartir cerca pone ambos al día."
+      "help": "Cuándo este teléfono terminó de compartir por última vez con este compañero; desconocido si fue hace más de 14 días. Debajo, qué tan reciente es el trabajo más nuevo de esa persona en este teléfono, contando el trabajo que pasó otro teléfono. “Compartir sin internet” pone los dos al día."
     },
     "history": {
       "nearby": "Llegó del teléfono de {{name}}, aún no está en el servidor",
@@ -285,7 +285,7 @@
       "compare": "Revisa que el teléfono nuevo muestre las mismas dos imágenes. Si son diferentes, toca No.",
       "whatGoes": "Recibirá el trabajo de este idioma y los nombres de su equipo.",
       "letIn": "Dejar entrar a {{name}}",
-      "letInHelp": "Lo deja entrar con el rol elegido y luego le envía una copia inicial de este idioma.",
+      "letInHelp": "Deja entrar a esta persona con el rol elegido y luego le envía una copia inicial de este idioma.",
       "no": "No",
       "noHelp": "No le envía nada y termina la conexión.",
       "copying": "Enviando a {{name}} una copia inicial… Partes enviadas: {{n, number}}",
@@ -322,7 +322,7 @@
       "getAgainHelp": "Vuelve a abrir el navegador del teléfono, por si la descarga no terminó.",
       "checkOther": "Este archivo es de otra versión: necesitas {{file}}",
       "checkChose": "Elegiste {{name}}",
-      "fileHelp": "Cuando hayan entrado todos por los que viniste, borra este archivo. Necesitas internet para volver a conseguirlo.",
+      "fileHelp": "Cuando hayan entrado todos por los que viniste, elimina este archivo. Necesitas internet para volver a conseguirlo.",
       "picturesLabel": "Dos imágenes. Compáralas con el otro teléfono.",
       "end": {
         "expired": "Nadie usó el código a tiempo. Crea uno nuevo.",
@@ -331,25 +331,25 @@
         "versions": "Su app es de otra versión. Necesita {{file}}",
         "versionsUnnamed": "Su app es de otra versión. Necesita el archivo de instalación de la versión de este teléfono.",
         "clock": "Los relojes de los dos teléfonos difieren en más de cinco minutos. Pon la hora correcta en el teléfono nuevo y luego crea un código nuevo.",
-        "refused": "Este teléfono no pudo dejarlo entrar con ese rol. Conéctate a internet una vez y vuelve a intentarlo.",
+        "refused": "Este teléfono no pudo dejar entrar a esta persona con ese rol. Conéctate a internet una vez y vuelve a intentarlo.",
         "dropped": "La conexión se cortó antes de que entrara. Crea un código nuevo.",
-        "droppedAfter": "Ya entró, pero la conexión se cortó. Cualquier compañero con Compartir cerca activado puede terminar su copia inicial.",
-        "droppedDocs": "Ya entró y puede empezar a trabajar, pero la conexión se cortó antes de que llegara todo. Cualquier compañero con Compartir cerca activado puede darle el resto.",
-        "copyShort": "Ya entró, pero este teléfono aún no tenía una copia inicial para darle. Cualquier compañero con Compartir cerca activado puede terminarla.",
+        "droppedAfter": "Ya entró, pero la conexión se cortó. Cualquier compañero que tenga activado “Compartir sin internet” puede terminar su copia inicial.",
+        "droppedDocs": "Ya entró y puede empezar a trabajar, pero la conexión se cortó antes de que llegara todo. Cualquier compañero que tenga activado “Compartir sin internet” puede darle el resto.",
+        "copyShort": "Ya entró, pero este teléfono aún no tenía una copia inicial para darle. Cualquier compañero que tenga activado “Compartir sin internet” puede terminarla.",
         "stopped": "El código ya no sirve porque saliste de esta pantalla. Crea uno nuevo.",
         "noCertificate": "Este teléfono debe conectarse a internet una vez antes de poder dejar entrar a alguien.",
         "failed": "Algo salió mal en este teléfono. Crea un código nuevo."
       },
       "keep": {
         "keeping": "Guardando una copia en este teléfono…",
-        "kept": "Hay una copia guardada en este teléfono para Dar la app. Puedes borrar la que está en Descargas.",
+        "kept": "Hay una copia guardada en este teléfono para Dar la app. Puedes eliminar la que está en Descargas.",
         "notOurs": "Este no es el archivo de instalación propio de LangQuest. Descárgalo de nuevo mientras tienes internet.",
         "noSpace": "No hay espacio suficiente en este teléfono para guardar una copia. Libera espacio y vuelve a elegirlo.",
         "unreadable": "No se pudo leer este archivo. Vuelve a elegirlo.",
         "failed": "No se pudo guardar una copia. Vuelve a elegirlo.",
         "needsAndroid": "Este teléfono no guarda ninguna copia: Dar la app necesita Android 10 o posterior.",
         "needsUpdate": "Este teléfono aún no guarda ninguna copia. Actualiza la app desde la tienda para darla por Wi-Fi.",
-        "keptBuilt": "Hay una copia del {{date}} guardada en este teléfono para Dar la app. Puedes borrar la que está en Descargas."
+        "keptBuilt": "Hay una copia del {{date}} guardada en este teléfono para Dar la app. Puedes eliminar la que está en Descargas."
       },
       "scanLineGive": "En el teléfono nuevo, abre LangQuest. Encontrará este teléfono por sí solo. Si no lo encuentra, toca Escanear un código y apunta aquí.",
       "minutesLeft": "Minutos restantes: {{n, number}}"
@@ -409,16 +409,16 @@
       "startNow": "Empezar ahora",
       "startNowHelp": "Se detiene aquí y abre LangQuest. Las copias de seguridad que faltan esperan a otra vez que el teléfono de un compañero esté cerca.",
       "unfinished": "Ya entraste, pero la copia inicial no está completa",
-      "unfinishedLine": "Cualquier compañero con Compartir cerca activado en la misma versión de la app puede terminarla. O se termina sola cuando este teléfono llegue a internet.",
+      "unfinishedLine": "Cualquier compañero con la misma versión de la app y “Compartir sin internet” activado puede terminarla. O se termina sola cuando este teléfono se conecte a internet.",
       "look": "Buscar compañeros",
       "lookHelp": "Busca el teléfono de un compañero cercano para terminar la copia inicial.",
-      "looking": "Buscando un compañero con Compartir cerca activado…",
+      "looking": "Buscando un compañero que tenga activado “Compartir sin internet”…",
       "stopLooking": "Dejar de buscar",
       "stopLookingHelp": "Deja de buscar. Puedes volver a buscar después.",
       "otherVersion": "La app de un compañero es de otra versión",
       "otherVersionLine": "Su teléfono no puede terminar tu copia inicial. Puede hacerlo un compañero con la misma versión, o internet.",
       "whole": "Ya entraste",
-      "installFile": "Este teléfono ya no necesita el archivo de instalación. Puedes borrarlo, a menos que vayas a pasárselo a alguien.",
+      "installFile": "Este teléfono ya no necesita el archivo de instalación. Puedes eliminarlo, a menos que vayas a pasárselo a alguien.",
       "guideFiles": "Las imágenes y los audios de las guías llegan después, desde el teléfono de un compañero cercano.",
       "scan": "Escanear un código nuevo",
       "scanHelp": "Abre el escáner para un código nuevo del teléfono de tu compañero.",
@@ -472,10 +472,10 @@
       "sending": "Enviando: {{sent}} de {{total}} MB",
       "sent": "3. Instalarlo",
       "sentLine": "El archivo se envió. En el teléfono nuevo, abre el archivo descargado y toca Instalar. Puede que pida una vez permitir instalaciones desde esta fuente. Después, deja entrar a la persona desde este teléfono.",
-      "sentLineFinds": "El archivo se envió. En el teléfono nuevo, abre el archivo descargado y toca Instalar. Puede que pida una vez permitir instalaciones desde esta fuente. Cuando LangQuest esté instalado y abierto en el teléfono nuevo, encontrará este teléfono solo. Toca Dejarla entrar y elige su rol.",
+      "sentLineFinds": "El archivo se envió. En el teléfono nuevo, abre el archivo descargado y toca Instalar. Puede que pida una vez permitir instalaciones desde esta fuente. Cuando LangQuest esté instalado y abierto en el teléfono nuevo, encontrará este teléfono por sí solo. Toca Dejar entrar y elige su rol.",
       "another": "Dársela a otro teléfono",
       "anotherHelp": "Vuelve a mostrar los dos códigos, para otro teléfono nuevo.",
-      "letIn": "Dejarla entrar",
+      "letIn": "Dejar entrar",
       "letInHelp": "Abre Dejar entrar a alguien, para que el teléfono nuevo se una al equipo.",
       "stop": "Detener",
       "stopHelp": "Apaga la red Wi-Fi de este teléfono.",
@@ -490,13 +490,13 @@
         "permission": "LangQuest necesita el permiso Dispositivos cercanos (Ubicación en teléfonos más antiguos) para crear su red Wi-Fi. Permítelo y luego inténtalo de nuevo.",
         "busy": "El Wi-Fi de este teléfono está ocupado. Espera un momento y luego inténtalo de nuevo.",
         "failed": "La red Wi-Fi de este teléfono no se inició. Inténtalo de nuevo.",
-        "permissionCovered": "Primero abre Compartir cerca y permite lo que pida. Luego vuelve e inténtalo de nuevo."
+        "permissionCovered": "Primero abre “Compartir sin internet” y permite lo que pida. Luego vuelve e inténtalo de nuevo."
       },
       "quickShare": {
         "button": "Enviar con Quick Share",
         "help": "Abre el menú para compartir de este teléfono con el archivo de instalación.",
         "failed": "El menú para compartir no se abrió. Inténtalo de nuevo.",
-        "letInHelp": "Abre Dejar entrar a alguien, para dejarla entrar cuando LangQuest esté instalado en el teléfono nuevo.",
+        "letInHelp": "Abre Dejar entrar a alguien, para que la persona entre cuando LangQuest esté instalado en el teléfono nuevo.",
         "on": {
           "newFirst": "Primero, en el teléfono nuevo",
           "this": "Después, en este teléfono",
@@ -508,7 +508,7 @@
           "visible": "Elige Todos, para que este teléfono pueda encontrarlo. Tenlo cerca, con la pantalla encendida.",
           "send": "Toca Enviar con Quick Share. En el menú para compartir, toca Quick Share y luego el nombre del teléfono nuevo.",
           "accept": "Toca Aceptar. Cuando haya llegado el archivo, toca Abrir. Si Abrir ya no aparece, busca el archivo en la app de archivos, en Descargas.",
-          "letIn": "Cuando LangQuest esté instalado y abierto en el teléfono nuevo, toca Dejarla entrar.",
+          "letIn": "Cuando LangQuest esté instalado y abierto en el teléfono nuevo, toca Dejar entrar.",
           "install": "Permite instalar desde esta fuente, si el teléfono lo pide. Toca Instalar."
         }
       },
@@ -522,7 +522,7 @@
         "stepInstall": "Toca Instalar.",
         "stepJoin": "Abre LangQuest. Encuentra solo el teléfono de tu compañero. Si no lo encuentra, vuelve a esta página y toca Unirse.",
         "join": "Unirse",
-        "wait": "El teléfono de tu compañero todavía no está listo para dejarte entrar. Pídele que toque Dejarla entrar, elija tu rol y toque Mostrar el código. Luego toca Unirse otra vez."
+        "wait": "El teléfono de tu compañero todavía no está listo para dejarte entrar. Pídele que toque Dejar entrar, elija tu rol y toque Mostrar el código. Luego toca Unirse otra vez."
       },
       "ways": "Elige una forma de enviarlo",
       "way": {

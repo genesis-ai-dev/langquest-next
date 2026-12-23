@@ -80,7 +80,8 @@ function RoundBtn(props: {
   return (
     <Pressable onPress={spot.onPress} disabled={props.disabled} accessibilityRole="button" accessibilityLabel={props.label}
       {...a11yState({ disabled: !!props.disabled }, 'button')}
-      style={({ pressed }) => [styles.round, { width: size, height: size, borderRadius: size / 2 },
+      // A word wider than the circle widens it (Amharic's Note), as the large player's Note does.
+      style={({ pressed }) => [styles.round, { minWidth: size, height: size, borderRadius: size / 2 }, props.word ? { paddingHorizontal: space.xs } : null,
         brand ? { backgroundColor: C.primary, borderColor: C.primary } : props.tone === 'white' ? { borderColor: C.card } : null,
         props.disabled && styles.off, pressed && styles.pressed]}>
       <Ico name={props.icon} size={props.word ? 16 : 20} color={fg} strokeWidth={2.4} />
