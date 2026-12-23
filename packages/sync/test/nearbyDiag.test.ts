@@ -1,6 +1,6 @@
 import { Diagnostics, MemoryDiagStore, sanitizeDiag } from '../src/diagnostics';
-import { addSynced, emptySyncedTally, nearbyCodeOf, NEARBY_BATTERY_SEC_CAP, NEARBY_DIAG_SCHEMA, NEARBY_ROOM_MS_CAP, roomDiagOf, sessionDiagOf, withBatteryOf, type NearbyDiagInput } from '../src/nearbyDiag';
-import { NEARBY_PASS_USED_UP, type NearbySessionReport } from '../src/nearbySessionTypes';
+import { addSynced, emptyRoomTally, emptySyncedTally, nearbyCodeOf, NEARBY_BATTERY_SEC_CAP, NEARBY_DIAG_SCHEMA, NEARBY_ROOM_MS_CAP, roomDiagOf, sessionDiagOf, withBatteryOf, type NearbyDiagInput } from '../src/nearbyDiag';
+import { emptySpent, NEARBY_PASS_USED_UP, type NearbySessionReport } from '../src/nearbySessionTypes';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSigner, memoryNearbyAir, type MemoryFiles, type MemoryNearbyAir } from '../src/testing/memoryNearbyLink';
 import { OfflineError } from '../src/types';
@@ -24,7 +24,7 @@ const report = {
   got: { pages: 3, events: 40, refused: 1, droppedPages: 0, overBudget: 0, counted: 40 }, sent: { batches: 1, claims: 0, events: 12, skipped: 0 },
   files: { got: 2, served: 1, answeredNo: 0, toldNo: 0, failed: 1, noRoom: true, cutBackups: false, capped: false }, holdings: { taken: 1, dropped: 0, sent: 1 },
   older: false, farAhead: [{ actorId: 'sam', hlc: '1' }, { actorId: 'kim', hlc: '2' }], farAheadTaken: 1, handedKey: null, handedKeyRefused: 0, revokedTaken: null, revokedDropped: 0, finals: null, changed: true,
-  join: null, versionsDiffer: false, copy: null, copyRefused: null, copyServed: { parts: 0, no: 0, stateRefused: null }, copyTaken: { parts: 0 }, topUp: null, libraryFiles: null, docsAgain: false
+  join: null, versionsDiffer: false, copy: null, copyRefused: null, copyServed: { parts: 0, no: 0, stateRefused: null }, copyTaken: { parts: 0 }, spent: emptySpent(), topUp: null, libraryFiles: null, docsAgain: false
 } satisfies NearbySessionReport;
 
 describe('nearby diagnostics: the fields', () => {
@@ -54,6 +54,25 @@ describe('nearby diagnostics: the fields', () => {
     addSynced(sum, capped, 10);
     addSynced(sum, report, 10);
     expect(sum.filesCapped).toBe(2);
+  });
+
+  // The three-phone test of 2026-12-23: a session of 178 seconds for 26 files could not say what took the time.
+  it('says where a session\'s time went and how much came and went, and a quiet room sums it', () => {
+    const spent = { linkUpMs: 9_000, docsMs: 20_000, filesMs: 140_000, ownMs: 31_000, filesIn: 5 * 1024 * 1024, filesOut: 2_048, textIn: 300 * 1024, textOut: 700 };
+    const said = { linkUpMs: 9_000, docsMs: 20_000, filesMs: 140_000, ownMs: 31_000, filesInKb: 5_120, filesOutKb: 2, textInKb: 300, textOutKb: 1 };
+    expect(clean(sessionDiagOf({ ...report, spent }, 178_000, 'run'))?.n).toMatchObject({ ms: 178_000, ...said });
+    // Nothing moved is said too: 0 is a measure, and none at all is an older app.
+    expect(clean(sessionDiagOf(report, 1_000, 'run'))?.n).toMatchObject({ linkUpMs: 0, ownMs: 0, filesInKb: 0, textOutKb: 0 });
+    // A join's own work holds the wait for its person's tap, so it is not said.
+    const join = clean(sessionDiagOf({ ...report, spent }, 178_000, 'join'))?.n;
+    expect(join).toMatchObject({ docsMs: 20_000, filesInKb: 5_120 });
+    expect(join).not.toHaveProperty('ownMs');
+    // Summed as bytes: small ones are not each rounded away.
+    const synced = emptySyncedTally();
+    for (let i = 0; i < 4; i++) addSynced(synced, { ...report, spent: { ...spent, textOut: 400 } }, 10);
+    const room = clean(roomDiagOf(emptyRoomTally(), 'asked', 60_000, null, { mode: 'open', scanMs: 0, pauseMs: 0, synced }));
+    expect(room?.n).toMatchObject({ linkUpMs: 36_000, ownMs: 124_000, filesInKb: 20_480, textOutKb: 2 });
+    expect(room?.n).not.toHaveProperty('spent');
   });
 
   it('a code is one of the module\'s codes, from a drop\'s message or an error\'s code, and nothing else', () => {
