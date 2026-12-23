@@ -158,7 +158,7 @@ function listRows(part, d) {
     // A row for each app language, the videos in the same order in each, so a column is one video.
     return (d.languages || []).map((l) => ({ label: l.language, lang: true, items: (d.videos || []).filter((v) => v.language === l.language).map((v) => {
       const st = (v.states || [])[0] || { key: 'new', level: 'info', text: '' };
-      return { s: where.get(v.tutorial + '/' + v.language), name: v.title, at: v.film ? v.film.madeAt : null,
+      return { s: where.get(v.tutorial + '/' + v.language), fresh: !v.youtube, name: v.title, at: v.film ? v.film.madeAt : null,
         fields: fieldsOf([['Language', v.language], ['Video', v.tutorial], ['State', (v.states || []).map((x) => x.text).filter(Boolean).join(' · ')],
           ['Filmed', v.film ? v.film.madeAt : null], ['Why filmed', v.film ? v.film.why : null], ['On YouTube', v.film ? (v.film.up ? 'yes' : 'no') : null]]),
         link: st.link || null, video: { tutorial: v.tutorial, language: v.language } };
@@ -319,7 +319,7 @@ function listSvg(part, at, r, wrap, mini) {
   cells.forEach((c, i) => {
     const x = (i % cols) * st, y = Math.floor(i / cols) * st;
     const tip = share ? (said[c] || c) + ': 1% of ' + num(r.items.length) : itemName(r.items[i]) + ' · ' + (said[c] || c);
-    body += '<rect class="q ' + c + '" data-i="' + i + '" x="' + x + '" y="' + y + '" width="' + size + '" height="' + size + '" rx="2" data-tip="' + esc(tip) + '"/>' + (part === 'videos' ? '' : markAt(c, x + 5, y + 5, 1));
+    body += '<rect class="q ' + c + '" data-i="' + i + '" x="' + x + '" y="' + y + '" width="' + size + '" height="' + size + '" rx="2" data-tip="' + esc(tip + (!share && r.items[i].fresh ? ' · Not on YouTube yet' : '')) + '"/>' + (!share && r.items[i].fresh ? '<rect class="fresh" x="' + (x + 1) + '" y="' + (y + 1) + '" width="8" height="8" rx="1"/>' : '') + (part === 'videos' ? '' : markAt(c, x + 5, y + 5, 1));
   });
   return rowSvg(part, at, r, w, h, n, cols, body, share ? 'one square for each 1%' : '');
 }
@@ -347,7 +347,8 @@ function listBox(part, d, mini) {
     (said.how && !mini ? '<p class="sqhow">' + esc(said.how) + '</p>' : '') +
     (said.line ? '<div class="sqleg"><span><i class="ln"></i>Errors a day</span><span><i class="cx"></i>Crashes <b>' + num(all.reduce((a, x) => a + (x.crashes || 0), 0)) + '</b></span>' +
       '<span><i class="tick"></i>Shipped <b>' + num(all.reduce((a, x) => a + (x.shipped || 0), 0)) + '</b></span></div></div>'
-      : '<div class="sqleg">' + LIST_ORDER.filter((s) => said[s] && (!mini || all.some((x) => x.s === s))).map((s) => '<span><i class="' + s + '"></i>' + esc(said[s]) + ' <b>' + num(weigh(all.filter((x) => x.s === s))) + '</b></span>').join('') + '</div></div>');
+      : '<div class="sqleg">' + LIST_ORDER.filter((s) => said[s] && (!mini || all.some((x) => x.s === s))).map((s) => '<span><i class="' + s + '"></i>' + esc(said[s]) + ' <b>' + num(weigh(all.filter((x) => x.s === s))) + '</b></span>').join('') +
+        (all.some((x) => x.fresh) ? '<span><i class="fresh"></i>Not on YouTube yet <b>' + num(all.filter((x) => x.fresh).length) + '</b></span>' : '') + '</div></div>');
 }
 
 /** The nightly R2 check: blob_reconcile's row of the job squares, a square a night for 14 nights (the Jobs totals). */
@@ -491,13 +492,16 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   // The Issues page (pageIssueList.ts): find, the state and label lists, Show all, and the open issue's Close.
   'data-ixq', 'data-ixstate', 'data-ixlabel', 'data-ixall', 'data-ixclose',
   // Where every tutorial video is (pageVideoStages.ts), in the page's summary: the view, a stage and its panel, a video, a number, and a start.
-  'data-vsview', 'data-stage', 'data-vsclose', 'data-vsall', 'data-vsv', 'data-vsset', 'data-v', 'data-vsstart', 'data-vsrun'];
+  'data-vsview', 'data-stage', 'data-vsclose', 'data-vsall', 'data-vsv', 'data-vsset', 'data-v', 'data-vsstart', 'data-vsrun',
+  // The slider of the videos' last 72 hours (pageVideoReplay.ts).
+  'data-vrplay', 'data-vrnow'];
 /** Whether a part's body holds a queue control (above). */
 export const QUEUE_SOURCE = String.raw`\s(?:` + QUEUE_CONTROLS.join('|') + String.raw`)(?=[\s=>])`;
 
 export const LISTS_CSS = String.raw`
 .sqhow { margin: 8px 0 0; font-size: 13px; color: var(--ink2); max-width: 72ch; }
 svg.sq .q.run { fill: var(--primary); } svg.sq .q.tube { fill: var(--blue); } svg.sq .q.off { fill: var(--grey); }
+svg.sq .fresh { fill: none; stroke: var(--new); stroke-width: 2.5; pointer-events: none; } .sqleg i.fresh { background: none; box-shadow: inset 0 0 0 3px var(--new); }
 svg.sq .rg { fill: none; stroke: var(--card); stroke-width: 1.4; pointer-events: none; }
 .lstbox svg.sq .q { pointer-events: all; } .lstbox svg.sq circle.q.none { fill: var(--card); stroke: var(--muted); }
 .lstbox svg.sq circle.q.sel { stroke: var(--ink); stroke-width: 2.5; }

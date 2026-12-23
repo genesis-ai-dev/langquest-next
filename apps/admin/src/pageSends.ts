@@ -213,7 +213,7 @@ function pruneSends() {
   for (const [key, s] of SENDS) {
     if (s.state !== 'sent' || key.startsWith('ask:')) continue;
     if (key.startsWith('video:')) {
-      const a = VIDEOS && VIDEOS.admin.find((x) => 'video:' + cardId(x) === key);
+      const a = videoCardOf(key.slice(6));
       if (!a || (a.instructed && sendHeld(s, [a.instructed]))) SENDS.delete(key);
     } else {
       const issue = key.slice(6);

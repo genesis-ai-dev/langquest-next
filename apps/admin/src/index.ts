@@ -14,7 +14,8 @@ import { appStoreSection } from './sources/appstore';
 import { expoSection } from './sources/expo';
 import { googlePlaySection } from './sources/googleplay';
 import { codeSection } from './sources/github';
-import { videosSection } from './sources/videos';
+import { videosSection, type Videos } from './sources/videos';
+import { videoPlaces } from './sources/videoStages';
 import { fixesSection } from './sources/fixes';
 import { claudeRun, NOTE_STEPS_SQL, planOf, runAsk } from './sources/claudeRun';
 import { askedNumbers, PRS_MAX, prInfos } from './sources/prs';
@@ -144,6 +145,16 @@ export async function attention(env: Env, fresh: boolean, keep?: Keep): Promise<
   return { checkedAt: new Date().toISOString(), urgent: count('urgent'), problems: count('problem'), watch: count('watch'), items, answered, reportsOpen };
 }
 
+/** Where every tutorial video is now, from the same read as the page's; null when it could not be read (lines.ts places). */
+export async function videoPlacesNow(env: Env, keep?: Keep): Promise<[string, string, string][] | null> {
+  const s = await memo('videos', false, () => settle('videos', () => PROVIDERS['videos']!(env, keep)), keep);
+  const places = s.state === 'ok' ? videoPlaces(s.data as Videos) : [];
+  return places.length ? places : null;
+}
+
+/** Where each tutorial video was in the last 72 hours, for the slider on their map (pageVideoReplay.ts): read when the map opens. */
+const VIDEO_PLACES_SQL = 'select diag.ops_tutorial_places() as v';
+
 /** Each card's questions to Claude, and its answers (docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md; migration 20261123233000_ops_card_questions.sql); before it, the page shows the boxes with no talk. */
 const QUESTIONS_SQL = 'select diag.ops_card_questions() as v';
 /** Each claimed issue with who claimed it, and Claude's replies to this admin (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md). */
@@ -270,6 +281,13 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
       return json(await withDiag(diagConnection(env), userIssuesSection));
     } catch (e) {
       return json(unreachable(e));
+    }
+  }
+  if (section === 'videoplaces') {
+    try {
+      return json(await withDiag(diagConnection(env), (query) => query(VIDEO_PLACES_SQL)));
+    } catch (e) {
+      return json({ error: errorText(e) }, 502);
     }
   }
   if (section === 'attention') return json(await attention(env, fresh, keep));

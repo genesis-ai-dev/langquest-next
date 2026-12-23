@@ -148,6 +148,8 @@ export interface VideoRow {
   /** The video on YouTube now in this language (https://youtu.be/…), or null when no film of it went up. Every place the page names the video links to it. */
   youtube: string | null;
   marks: Mark[];
+  /** The newest instruction to Claude on this video in this language, and how it goes: the talk in the video's own window. */
+  told?: { at: string; text: string; looked: boolean; fix: Fix | null };
 }
 
 /**
@@ -168,6 +170,8 @@ export interface AdminItem {
   at: string | null;
   /** Who acts next: an admin, Claude (at its next run), or nobody: `done` (a change that failed, which a pull request of its own fixed). */
   who: 'you' | 'claude' | 'done';
+  /** The languages of the card in which YouTube has no film of the video at all: the card comes first, and says so. */
+  notUp?: string[];
   /** What happens next, and what happens if the admin does nothing. */
   next: string;
   /**
@@ -949,9 +953,24 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
   // A problem whose instruction became a fix that failed is said by that fix's own card, which joins its problem; a
   // problem whose instruction ended with no change needed ("keep it as it is") is over.
   for (let k = admin.length - 1; k >= 0; k--) if (admin[k]!.instructed?.fix?.state === 'failed' || admin[k]!.instructed?.fix?.state === 'unneeded') admin.splice(k, 1);
+  // The languages of each card's video in which YouTube has no film of it: those cards come first, and say so.
+  const markNotUp = () => {
+    for (const a of admin) {
+      if (!a.tutorial || a.kind === 'paused') continue;
+      const about = a.problem?.languages ?? [a.language ?? 'en'];
+      const none = videos.filter((v) => v.tutorial === a.tutorial && !v.youtube && about.some((l) => l === '*' || l === v.language)).map((v) => v.language);
+      if (none.length) a.notUp = none;
+    }
+  };
+  // The newest instruction of the last 30 days on each video in its language: the talk in the video's own window.
+  for (const v of videos) {
+    const ins = instructions.filter((x) => x.tutorial === v.tutorial && (x.language ?? 'en') === v.language && now - Date.parse(x.madeAt) < 30 * 24 * 3600_000).sort((x, y) => y.madeAt.localeCompare(x.madeAt))[0];
+    if (ins) v.told = { at: ins.madeAt, text: ins.detail, looked: true, fix: ins.fix ? { ...ins.fix, note: ins.fix.state === 'failed' ? stoppedSaid(stoppedOf(ins.fix.note)) : ins.fix.note } : null };
+  }
   groupProblems(admin, feedback?.suggestions ?? [], instructionFrom, status, feedback?.videos ?? []);
+  markNotUp();
   const ADMIN_ORDER: AdminItem['kind'][] = ['fails', 'held', 'fixFailed', 'approve', 'fixed', 'reply', 'comment', 'screen', 'connect', 'empty', 'publish', 'paused'];
-  admin.sort((a, b) => Number(a.who !== 'you') - Number(b.who !== 'you') || ADMIN_ORDER.indexOf(a.kind) - ADMIN_ORDER.indexOf(b.kind) || (b.at ?? '').localeCompare(a.at ?? ''));
+  admin.sort((a, b) => Number(a.who !== 'you') - Number(b.who !== 'you') || Number(!a.notUp) - Number(!b.notUp) || ADMIN_ORDER.indexOf(a.kind) - ADMIN_ORDER.indexOf(b.kind) || (b.at ?? '').localeCompare(a.at ?? ''));
   worker.sort((a, b) => Number(a.when !== 'now') - Number(b.when !== 'now'));
 
   const missing = [

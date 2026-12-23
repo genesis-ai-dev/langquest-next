@@ -205,7 +205,7 @@ function pictureStrip(pictures, after) {
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-instruct]');
   if (!b || !VIDEOS) return;
-  const a = VIDEOS.admin.find((x) => cardId(x) === b.dataset.instruct);
+  const a = videoCardOf(b.dataset.instruct);
   // The box beside the button: the same card can be on the page twice (its list, and its stage's panel).
   const text = ((b.closest('.tell').querySelector('textarea') || {}).value || '').trim();
   if (!a) return;
