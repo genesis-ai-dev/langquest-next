@@ -1,0 +1,39 @@
+# A trial of scripts/map-chat.mjs on the branch only. It is removed before the pull request.
+name: map-chat-try
+on:
+  push:
+    branches: [claude/project-thread-i8pqar]
+permissions:
+  contents: read
+jobs:
+  answer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CLAUDE_CODE_FILE: ${{ github.workspace }}/../claude-code-path
+    steps:
+      - name: Claude Code starts to install
+        run: |
+          install() {
+            curl -fsSL https://claude.ai/install.sh | bash -s -- 2.1.354
+            if [ -x "$HOME/.local/bin/claude" ]; then echo "$HOME/.local/bin/claude" > "$CLAUDE_CODE_FILE.new"; else : > "$CLAUDE_CODE_FILE.new"; fi
+            mv "$CLAUDE_CODE_FILE.new" "$CLAUDE_CODE_FILE"
+          }
+          install > /dev/null 2>&1 < /dev/null &
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/map-chat.mjs
+            /scripts/gh.mjs
+            /scripts/claude-plan.mjs
+            /scripts/claude-usage.mjs
+            /scripts/try/
+            /apps/admin/src/generated/mapTools.mjs
+      - name: The machine
+        run: date -u +%T; node --version; ls -la "$CLAUDE_CODE_FILE" || true
+      - name: Claude answers
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+        run: node scripts/try/try.mjs
