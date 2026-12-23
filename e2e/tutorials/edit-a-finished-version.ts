@@ -123,7 +123,10 @@ export const editAFinishedVersion: Tutorial = {
     },
     {
       screen: 'passage_record',
-      part: (page) => button(page, /^1\. Record\. Version 2 · /),
+      // The whole Record row and the checks under it that show on a phone, lit as one box: the line says the checks
+      // stay done, so their green ticks are lit too. Found by their ids, which are the same in every language. The
+      // checks done at the same time are lit by their one border, so the light does not cut it.
+      part: (page) => [id(page, 'path-row-record'), page.getByTestId('path-same-time').locator('visible=true').first(), id(page, 'team-row-community')],
       say: 'Version 2 is finished, and the team can hear it. The checks stay done.'
     },
     {
