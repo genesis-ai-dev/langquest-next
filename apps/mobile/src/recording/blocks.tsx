@@ -71,18 +71,14 @@ function RefChip<T extends string>(props: { item: ChipItem<T>; on: boolean; onPr
 /** A round button with an icon (and a word under it when given), 48pt. */
 function RoundBtn(props: {
   icon: IconName; label: string; hint?: string; onPress: () => void; disabled?: boolean; word?: string;
-  tone?: 'plain' | 'brand' | 'amber' | 'white'; size?: number;
+  tone?: 'plain' | 'amber' | 'white';
 }) {
-  const size = props.size ?? target.min;
   const spot = useHelpSpot(props.label, props.hint, props.onPress);
-  const brand = props.tone === 'brand';
-  const fg = brand ? C.white : props.tone === 'amber' ? TINT.amberText : C.dark;
+  const fg = props.tone === 'amber' ? TINT.amberText : C.dark;
   return (
     <Pressable onPress={spot.onPress} disabled={props.disabled} accessibilityRole="button" accessibilityLabel={props.label}
       {...a11yState({ disabled: !!props.disabled }, 'button')}
-      // A word wider than the circle widens it (Amharic's Note), as the large player's Note does.
-      style={({ pressed }) => [styles.round, { minWidth: size, height: size, borderRadius: size / 2 }, props.word ? { paddingHorizontal: space.xs } : null,
-        brand ? { backgroundColor: C.primary, borderColor: C.primary } : props.tone === 'white' ? { borderColor: C.card } : null,
+      style={({ pressed }) => [styles.round, props.tone === 'white' && { borderColor: C.card },
         props.disabled && styles.off, pressed && styles.pressed]}>
       <Ico name={props.icon} size={props.word ? 16 : 20} color={fg} strokeWidth={2.4} />
       {props.word ? <Text style={[styles.roundWord, { color: fg }]}>{props.word}</Text> : null}
