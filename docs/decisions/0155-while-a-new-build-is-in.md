@@ -330,3 +330,15 @@ runs no browser job until it has files. `MACHINERY` now takes `ci-scope.mjs`,
 this follows it. The phone tests' smoke run no longer starts on a copy. Reverse
 if: an update from a release branch breaks in a way that one of those jobs
 would have caught.
+
+Amended (2026-12-22, Carl Sauder): each look at Apple's lookup asks at an
+address of its own (`&t=<time>`), because Apple's cache keeps the answer of
+each address for a day (`cache-control: max-age=86400`). Build 94
+(2026.1222.316) went public at 21:36 UTC, but the hourly runs at 22:24 and
+23:24 were told 2026.1216.1926, so `release/ios` stayed on build 92 and the
+copies of PRs 1414, 1415, 1418 and 1419 went there instead of to the public
+build. At 23:58 the plain address answered 2026.1222.311 each time, from the
+cache, and the same address with a new `t` answered 2026.1222.316 each time.
+Old copies in the cache are the likely cause of the turns of 2026-12-09 too.
+The newest version a store has shown still stands (`liveOf`). The website's
+store check (decision 154) asks the same way. Google Play's page is not cached.
