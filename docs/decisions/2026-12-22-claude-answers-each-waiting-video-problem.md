@@ -85,3 +85,8 @@ Amended (2026-12-22, Caleb Koster): English words, layout, drawing and
 behaviour of the app no longer wait for a person when they are plainly wrong:
 the look hands them to the agent team
 (`docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md`).
+
+Amended (2026-12-22, Caleb Koster): the look also judges each accepted change
+that stopped, until its third try, and an old question no longer counts as the
+answer to a newer film
+(`docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md`).

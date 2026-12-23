@@ -54,6 +54,39 @@ describe('every waiting problem gets an answer', () => {
   });
 });
 
+describe('a change that stopped', () => {
+  const ago = (hours: number) => new Date(Date.now() - hours * 3600_000).toISOString();
+  const stopped = (o: object = {}, s: object = {}) => suggestion(1, { decision: 'accepted', fix: { state: 'failed', at: ago(100), tries: 1, note: 'why=safety\nIt changed another file.', ...o }, ...s });
+  const said = (review: object, list: object[]) => problemsOf({ sha, runUrl: '', ...review }, { suggestions: list, inputs: [] }, [], sha, { GITHUB_REPOSITORY: 'genesis-ai-dev/langquest-next', GITHUB_RUN_ID: '1' });
+  const again = { accept: [{ suggestion: id(1), how: 'Change only the French words.' }] };
+
+  it('gets an answer each night until its third try, whoever accepted it', async () => {
+    expect((await said({}, [stopped()])).join()).toContain('accepted change that stopped');
+    expect(await said(again, [stopped()])).toEqual([]);
+    expect(await said({ waits: [{ suggestion: id(1), why: 'Show the whole list, or only the first check?' }] }, [stopped()])).toEqual([]);
+    expect((await said({ accept: [{ suggestion: id(1) }] }, [stopped()])).join()).toContain('"how"');
+    // Three tries: a developer has it.
+    expect(await said({}, [stopped({ tries: 3 })])).toEqual([]);
+    expect((await said(again, [stopped({ tries: 3 })])).join()).toContain('tried 3 times');
+  });
+
+  it('gets none while Claude tries again by itself, when a pull request mended it, or when a comment asked for it', async () => {
+    expect(await said({}, [stopped({ at: ago(1), note: 'why=filmHeld\nx' })])).toEqual([]);
+    expect(await said({}, [stopped({ again: ago(1) })])).toEqual([]);
+    expect(await said({}, [stopped({}, { fixedBy: { pr: 5 } })])).toEqual([]);
+    expect(await said({}, [stopped({}, { inputs: [{ kind: 'comment' }] })])).toEqual([]);
+    // Its repeats wait for that try.
+    expect(await said({}, [stopped({ again: ago(1) }), suggestion(2, { problem: id(1) })])).toEqual([]);
+  });
+
+  it('passes the Worker\'s check with how the next try differs, never the disguise', () => {
+    const look = (o: object) => parseReview({ sha, runUrl: 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/1', accept: [{ suggestion: id(1), ...o }], sameFault: [{ tutorial: 'x', language: 'fr', suggestion: id(1) }] }).accept[0];
+    expect(look({ how: 'Another part.' })).toMatchObject({ how: 'Another part.' });
+    expect(look({})).toMatchObject({ how: null });
+    for (const how of ['x'.repeat(301), 5, 'Open the calculator.']) expect(() => look({ how })).toThrow('how');
+  });
+});
+
 describe('a problem that is gone', () => {
   const status = (tonight: string, filmedAt = '2026-12-01T00:00:00Z', at = '2026-12-22T20:00:00Z') => ({ at, videos: [{ tutorial: 'record-a-passage', tonight, film: { filmedAt } }] });
   const merged = () => '2026-12-21T09:00:00Z';

@@ -4,6 +4,7 @@
  * how much each stage does at a time, which an admin changes on the dashboard (ops.tutorial_settings), and which
  * failed or held films Claude's look has not answered. Pure: no database, no network.
  */
+import { triesAgain } from '../scripts/watch-model.mjs';
 
 /** How much each stage does at a time. */
 export interface TutorialSettings {
@@ -31,46 +32,76 @@ export function settingsOf(json: unknown): TutorialSettings {
 
 /** What a suggestion must say here (server/tutorialFeedback.ts Suggestion). */
 interface Answer {
-  tutorial: string | null; language?: string | null; madeAt: string; decision: 'accepted' | 'rejected' | null;
-  fix?: { state: string; at: string } | null;
-  app?: { filmedAt?: string | null } | null;
+  id?: string; kind?: string; tutorial: string | null; language?: string | null; madeAt: string; decision: 'accepted' | 'rejected' | null; clear?: boolean; problem?: string | null;
+  fix?: { state: string; at: string; note?: string | null; tries?: number; again?: string | null } | null;
+  app?: { askedAt?: string; filmedAt?: string | null } | null;
+  fixedBy?: object | null;
+  waits?: { at: string } | null;
+}
+type Film = { tutorial: string; language: string; at: string };
+
+/** A fix in the app is on its way for so long; one asked for before that, with no new film yet, hides no film from the look. */
+const APP_DAYS = 7;
+const MADE_BY_CLAUDE = ['script', 'screen', 'voice', 'instruction'];
+const after = (at: string, film: Film) => Date.parse(at) > Date.parse(film.at);
+/** Whether a change is Claude's now, or merged and not filmed yet at `film.at`: it needs nobody. */
+function onItsWay(s: Answer, film: Film, now: number): boolean {
+  if (s.decision !== 'accepted') return false;
+  if (s.app) return s.app.filmedAt ? after(s.app.filmedAt, film) : !s.app.askedAt || now - Date.parse(s.app.askedAt) < APP_DAYS * 24 * 3600_000;
+  if (!s.fix) return s.kind === undefined || MADE_BY_CLAUDE.includes(s.kind) || !!s.clear;
+  if (s.fix.state === 'working' || s.fix.state === 'open') return true;
+  return s.fix.state === 'failed' ? !s.fixedBy && triesAgain(s.fix, now) : s.fix.state !== 'unneeded' && after(s.fix.at, film);
+}
+/** Whether it asks something of a person: no answer yet, a change that stopped for good, or one in the app that nobody made. */
+const waitsOnAPerson = (s: Answer) => !s.decision || (s.decision === 'accepted' && !s.fixedBy && (s.fix ? s.fix.state === 'failed' : !s.app?.filmedAt));
+/** When Claude or a person last said something of it. */
+const saidAt = (s: Answer) => [s.madeAt, s.waits?.at, s.fix?.at].filter((x): x is string => !!x).map((x) => Date.parse(x)).reduce((a, b) => Math.max(a, b));
+
+/**
+ * What the suggestions say of a film that failed or was held at `at`:
+ * - `live`, a change to it is on its way, or a look said since that film that a person must answer;
+ * - `again`, only suggestions older than the film are about it (`ids`): they may be about the same fault or not, so
+ *   the look reads the film. Before 2026-12-22 one such question about a video ("must it also say X?") hid every new
+ *   fault of that video in every language (docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md);
+ * - `rejected`, a person said no to what a look made of it;
+ * - null, no look answered it.
+ * One about the video in that language, or in every language (no `language`). A change to a problem of every language
+ * counts in each, whichever language's film it was seen in: the change is to the video. A change that merged, or that
+ * needed nothing, before the film no longer counts: the film failed all the same.
+ */
+export function filmAnswer(film: Film, suggestions: readonly Answer[], now = Date.now()): { how: 'live' | 'again' | 'rejected'; ids: string[] } | null {
+  const video = suggestions.filter((s) => s.tutorial === film.tutorial);
+  const about = video.filter((s) => !s.language || s.language === film.language);
+  const wide = new Set(about.filter((s) => !s.language && !s.problem).map((s) => s.id));
+  if (about.some((s) => onItsWay(s, film, now)) || video.some((s) => s.kind !== 'code' && !!s.problem && wide.has(s.problem) && onItsWay(s, film, now))) return { how: 'live', ids: [] };
+  const waiting = about.filter(waitsOnAPerson);
+  if (waiting.some((s) => saidAt(s) >= Date.parse(film.at))) return { how: 'live', ids: [] };
+  if (about.some((s) => s.decision === 'rejected' && Date.parse(s.madeAt) >= Date.parse(film.at))) return { how: 'rejected', ids: [] };
+  return waiting.length ? { how: 'again', ids: waiting.flatMap((s) => s.id ?? []) } : null;
 }
 
 /**
- * What the suggestions say of a film that failed or was held at `at`: `live`, one about that video in that language
- * (or in every language) waits for an answer or is on its way; `rejected`, a person said no to what a look made of
- * it; or null, no look answered it. A change that merged, or that needed nothing, before the film no longer counts:
- * the film failed all the same.
+ * A film the look must answer: which, what the frame check said of it, whether YouTube has no film of the video in that
+ * language, and the older suggestions that wait and may be about the same fault (`waiting`, their ids).
  */
-export function filmAnswer(film: { tutorial: string; language: string; at: string }, suggestions: readonly Answer[]): 'live' | 'rejected' | null {
-  const about = suggestions.filter((s) => s.tutorial === film.tutorial && (!s.language || s.language === film.language));
-  const over = (s: Answer) => {
-    if (s.app?.filmedAt) return s.app.filmedAt <= film.at;
-    if (!s.fix) return false;
-    return s.fix.state === 'unneeded' || ((s.fix.state === 'merged' || s.fix.state === 'closed') && s.fix.at <= film.at);
-  };
-  if (about.some((s) => s.decision !== 'rejected' && !over(s))) return 'live';
-  return about.some((s) => s.decision === 'rejected' && s.madeAt >= film.at) ? 'rejected' : null;
-}
-
-/** A film the look must answer: which, what the frame check said of it, and whether YouTube has no film of the video in that language. */
-export interface FilmToAnswer { tutorial: string; language: string; tonight: 'failed' | 'held'; at: string; held: string[]; notOnYouTube?: true }
+export interface FilmToAnswer { tutorial: string; language: string; tonight: 'failed' | 'held'; at: string; held: string[]; notOnYouTube?: true; waiting?: string[] }
 
 /**
  * The failed and held films with no answer yet, from each language's status file (e2e/tutorials/nightly.ts): first
  * those whose video is not on YouTube in that language (`notUp`, ops.tutorial_not_up), since nobody can watch it at all
- * (docs/decisions/2026-12-22-videos-not-on-youtube-go-first.md); then the videos with the most such films, since one
- * change often mends them all, each video's films together.
+ * (docs/decisions/2026-12-22-videos-not-on-youtube-go-first.md); then those no suggestion is about; then the videos with
+ * the most such films, since one change often mends them all, each video's films together.
  */
 export function filmsToAnswer(files: readonly { language: string; at: string; videos: readonly { tutorial: string; tonight: string; held?: string[] | undefined }[] }[], suggestions: readonly Answer[],
-  notUp: readonly { tutorial: string; language: string }[] = []): FilmToAnswer[] {
+  notUp: readonly { tutorial: string; language: string }[] = [], now = Date.now()): FilmToAnswer[] {
   const none = new Set(notUp.map((v) => `${v.tutorial}/${v.language}`));
   const films = files.flatMap((f) => f.videos.flatMap((v): FilmToAnswer[] => {
     if (v.tonight !== 'failed' && v.tonight !== 'held') return [];
-    if (filmAnswer({ tutorial: v.tutorial, language: f.language, at: f.at }, suggestions) !== null) return [];
-    return [{ tutorial: v.tutorial, language: f.language, tonight: v.tonight, at: f.at, held: v.held ?? [], ...(none.has(`${v.tutorial}/${f.language}`) ? { notOnYouTube: true as const } : {}) }];
+    const answer = filmAnswer({ tutorial: v.tutorial, language: f.language, at: f.at }, suggestions, now);
+    if (answer && answer.how !== 'again') return [];
+    return [{ tutorial: v.tutorial, language: f.language, tonight: v.tonight, at: f.at, held: v.held ?? [], ...(none.has(`${v.tutorial}/${f.language}`) ? { notOnYouTube: true as const } : {}), ...(answer ? { waiting: answer.ids } : {}) }];
   }));
   const count = new Map<string, number>();
   for (const f of films) count.set(f.tutorial, (count.get(f.tutorial) ?? 0) + 1);
-  return films.sort((a, b) => Number(!a.notOnYouTube) - Number(!b.notOnYouTube) || count.get(b.tutorial)! - count.get(a.tutorial)! || a.tutorial.localeCompare(b.tutorial) || a.language.localeCompare(b.language));
+  return films.sort((a, b) => Number(!a.notOnYouTube) - Number(!b.notOnYouTube) || Number(!!a.waiting) - Number(!!b.waiting) || count.get(b.tutorial)! - count.get(a.tutorial)! || a.tutorial.localeCompare(b.tutorial) || a.language.localeCompare(b.language));
 }

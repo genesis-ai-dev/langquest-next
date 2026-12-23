@@ -78,6 +78,37 @@ begin
   assert (r->>'gone')::int = 1, format('only the failed one: %s', r);
 end $$;
 
+-- A change that stopped (migration *_tutorial_changes_again.sql): the look starts it again with what the next try does
+-- another way, before its third try only, keeping whose yes it had; or says why a person must answer.
+do $$
+declare
+  r jsonb; s ops.tutorial_suggestions; stopped uuid; third uuid; rep uuid;
+  look constant jsonb := jsonb_build_object('sha', repeat('b', 40), 'runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/912');
+begin
+  insert into ops.tutorial_suggestions (kind, tutorial, language, title, detail, decision, decided_by, decided_at, fix_state, fix_at, fix_tries, fix_note)
+    values ('screen', 'answer-feedback', 'fr', 'Stopped', 'x', 'accepted', '0d000000-0000-0000-0000-0000000000aa', now() - interval '9 days', 'failed', now() - interval '8 days', 1, 'why=safety' || E'\n' || repeat('n', 980)) returning id into stopped;
+  insert into ops.tutorial_suggestions (kind, tutorial, language, title, detail, problem) values ('screen', 'answer-feedback', 'es', 'Its repeat', 'x', stopped) returning id into rep;
+  insert into ops.tutorial_suggestions (kind, tutorial, language, title, detail, decision, decided_by, decided_at, fix_state, fix_at, fix_tries, fix_note)
+    values ('screen', 'see-your-history', 'fr', 'Third', 'x', 'accepted', '0d000000-0000-0000-0000-0000000000aa', now() - interval '9 days', 'failed', now() - interval '8 days', 3, 'why=filmHeld') returning id into third;
+  assert not exists (select 1 from jsonb_array_elements(public.ops_tutorial_fixes(10)->'toFix') x where (x->>'id')::uuid = stopped), 'it stopped';
+
+  r := public.ops_tutorial_reviewed(look || jsonb_build_object('waits', jsonb_build_array(jsonb_build_object('suggestion', stopped, 'why', 'Two ways.'))));
+  assert ops.tutorial_suggestion_json((select x from ops.tutorial_suggestions x where x.id = stopped))->'waits'->>'why' = 'Two ways.', format('its card says why: %s', r);
+
+  r := public.ops_tutorial_reviewed(look || jsonb_build_object('accept', jsonb_build_array(jsonb_build_object('suggestion', stopped))));
+  assert (r->>'accepted')::int = 0, 'never the same try again';
+  r := public.ops_tutorial_reviewed(look || jsonb_build_object('accept', jsonb_build_array(
+    jsonb_build_object('suggestion', stopped, 'how', repeat('h', 300)), jsonb_build_object('suggestion', third, 'how', 'Another way.'), jsonb_build_object('suggestion', rep))));
+  assert (r->>'accepted')::int = 1 and (r->>'skipped')::int = 2, format('one starts again, not the third try, and not its repeat too: %s', r);
+  select * into s from ops.tutorial_suggestions where id = stopped;
+  assert not s.clear and s.decided_at < now() - interval '1 day' and s.waits_at is null and s.fix_note ~ '^why=safety\y' and s.fix_note like '%another way: ' || repeat('h', 300), 'the yes stays, and the next try reads how';
+  assert ops.tutorial_suggestion_json(s)->'fix'->>'again' is not null, 'the dashboard knows';
+  assert exists (select 1 from jsonb_array_elements(public.ops_tutorial_fixes(10)->'toFix') x where (x->>'id')::uuid = stopped), 'the next fix run takes it';
+  -- It stops again: it waits for the next look.
+  update ops.tutorial_suggestions set fix_state = 'failed', fix_tries = 2, fix_at = now() + interval '1 second', fix_note = 'why=safety' where id = stopped returning * into s;
+  assert not ops.tutorial_fix_retries(s), 'one start, one try';
+end $$;
+
 -- How much each stage does at a time (migration *_tutorial_stage_settings.sql): today's numbers until a person
 -- changes one, never outside its limits; the dashboard reads them, and the looks, and never who changed them.
 do $$

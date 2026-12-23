@@ -539,6 +539,28 @@ describe('one card for each problem of a video (docs/decisions/2026-12-16-one-ca
     expect(b.languages.find((l) => l.language === 'fr')).toMatchObject({ issues: 1 });
   });
 
+  it('asks a question about the video in every language on the English row, and on a stopped film it is newer than', () => {
+    const sg = suggestion({ id: 's1', kind: 'screen', language: null, title: 'Must it also say how to come back?', madeAt: at(30) });
+    const keysOf = (list: NonNullable<VideosInput['feedback']>['suggestions'], tonight: V['tonight'] = 'same') => {
+      const b = videoBoard(two({ status: { en: status([{}]), fr: fr([{ tonight, held: tonight === 'held' ? ['0:34: the arrow covers the card'] : [] }]) }, feedback: feedback({ suggestions: list }) }), NOW);
+      return ['en', 'fr'].map((l) => b.videos.find((v) => v.language === l)!.states.map((s) => s.key));
+    };
+    expect(keysOf([sg])).toEqual([expect.arrayContaining(['approve']), expect.not.arrayContaining(['approve'])]);
+    expect(keysOf([sg], 'held')[1]).not.toContain('approve');
+    expect(keysOf([{ ...sg, waits: { at: at(0), why: 'Say it, or not?' } }], 'held')[1]).toContain('approve');
+    // Claude makes the change for the Spanish film's repeat: the stopped French film waits for that change too.
+    const made = suggestion({ id: 's2', kind: 'screen', language: 'es', madeAt: at(20), problem: 's1', decision: 'accepted', decidedAt: at(20), clear: true });
+    expect(keysOf([sg, made], 'held')[1]).toContain('toFix');
+  });
+
+  it('says that Claude tries a change again that the look started again', () => {
+    const fix = { state: 'failed' as const, pr: null, at: at(100), run: null, note: 'why=safety\nx', tries: 1 };
+    const b = (again: string | null) => videoBoard(input({ feedback: feedback({ suggestions: [suggestion({ id: 's1', kind: 'screen', decision: 'accepted', decidedAt: at(120), fix: { ...fix, again } })] }) }), NOW);
+    expect(b(null).admin.map((a) => a.kind)).toContain('fixFailed');
+    expect(b(at(1)).admin.map((a) => a.kind)).not.toContain('fixFailed');
+    expect(b(at(1)).worker).toContainEqual(expect.objectContaining({ kind: 'toFix', title: expect.stringContaining('try 2 of 3') }));
+  });
+
   it('folds a held film into the card of a suggestion that covers its language', () => {
     const sg = suggestion({ id: 's1', kind: 'screen', language: 'fr', title: 'The French film is held at the arrow' });
     const b = videoBoard(two({ status: { en: status([{}]), fr: fr([{ tonight: 'held', held: ['0:34: the arrow covers the card'] }]) }, feedback: feedback({ suggestions: [sg] }) }), NOW);
