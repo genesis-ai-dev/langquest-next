@@ -15,6 +15,16 @@ export function badgeCounts(s: Pick<PassageGlance, 'recorded' | 'done' | 'awaiti
 }
 
 /**
+ * Is a recorded passage's flow step behind it: complete, or a checkpoint moved
+ * past. A line does not say a checkpoint was moved past (core `override`), but
+ * `next` is the first step still open that was not: one before it that is not
+ * complete was moved past.
+ */
+export function stepBehind(s: Pick<PassageGlance, 'steps' | 'next'>, index: number): boolean {
+  return !!s.steps[index]?.complete || index < (s.next?.index ?? s.steps.length);
+}
+
+/**
  * A recorded passage's steps behind it, and all its steps: Study when it has
  * a guide, Record, then the flow's steps. A study nobody finished before
  * recording is behind it, as the page's dash says, and so are a check set
@@ -22,9 +32,6 @@ export function badgeCounts(s: Pick<PassageGlance, 'recorded' | 'done' | 'awaiti
  */
 export function pathCount(s: Pick<PassageGlance, 'steps' | 'next'>, study: boolean): { behind: number; total: number } {
   const own = study ? 2 : 1;
-  // A line does not say a checkpoint was moved past (core `override`), but `next` is the first step still open that
-  // was not: one before it that is not complete was moved past.
-  const next = s.next?.index ?? s.steps.length;
-  const cleared = s.steps.filter((st, i) => st.complete || i < next).length;
+  const cleared = s.steps.filter((_, i) => stepBehind(s, i)).length;
   return { behind: own + cleared, total: own + s.steps.length };
 }

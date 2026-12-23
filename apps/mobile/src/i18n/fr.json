@@ -5708,7 +5708,9 @@
       "keptHelp": "La petite marque d’appareil signifie qu’il est gardé sur cet appareil.",
       "downloadingHelp": "La petite flèche signifie qu’il est encore en cours de téléchargement sur cet appareil.",
       "changedHelp": "Le drapeau signifie que ses sections ont changé après son enregistrement.",
-      "stepsHelp": "Les petites marques sont ses vérifications : une coche est faite, une horloge attend, une bulle a des remarques."
+      "stepsHelp": "Les petites marques : un microphone vert pour l’enregistrement, puis une pour chaque étape de ses vérifications.",
+      "partlyHelp": "À moitié verte : certaines vérifications de cette étape sont faites, mais pas toutes.",
+      "mustPassHelp": "Une marque entourée d’un trait : cette étape doit être validée avant les étapes suivantes."
     }
   },
   "reports": {

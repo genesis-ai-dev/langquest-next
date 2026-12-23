@@ -137,6 +137,10 @@ Expected:
   step marks. The disc counts the steps numbered on the passage's page that
   are behind it: Study when it has a guide, Record, then the checks. Where
   no study guide is offered, P-CHECK is "3/5" and P-SUBMITTED "1/5".
+- The marks are a green microphone for the recording, then one for each step
+  of the checks. P-CHECK: two green ticks, an outlined empty ring (the
+  checkpoint) and a lock. P-SUBMITTED: a clock (its Peer Review is asked),
+  an empty ring, an outlined empty ring and a lock.
 - Tapping a row opens that passage's record. Back returns to the map with
   the search still typed.
 - "luk 15" and "luke 15:3" find the same passages: a book's name is matched
@@ -297,7 +301,8 @@ Steps:
 
 Expected:
 - P-BT shows "1/5", as its page numbers its steps: Record is behind it, and
-  its first check is not (its Back Translation is still asked).
+  its first step is not (its Peer Review is done and its Back Translation is
+  still asked). That step's mark is half green.
 - Tapping a row opens its record; Back comes to Luke's passages.
 
 ### MAP-023 A book not broken up yet

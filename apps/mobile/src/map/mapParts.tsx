@@ -22,12 +22,14 @@ import type { Ctx } from '../shell/ctx';
 import { passageSummary } from '../i18n/coreText';
 import { MAP_FILTERS, type MapFilter } from '../reference/canon';
 import { useOfflineWords } from '../sync/useKeptOffline';
-import { Badge, Chip, Group, IconBtn, Row, Sheet, StepMarks } from '../ui/kit';
+import { Badge, Chip, Group, IconBtn, Row, Sheet } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { useOpenDetail } from '../ui/useLayout';
 import { ChangedMark } from '../breakup/earlier';
 import { KeyMark } from '../keyTerms/KeyMarks';
 import { badgeCounts, pathCount, type HasStudy } from '../passage/pathCountModel';
+import { PassageMarks } from '../passage/PassageMarks';
+import { hasStepMarks, stepMarksHelp } from '../passage/stepMarksModel';
 import { useHasStudy } from '../study/useHasStudy';
 import { filterLabel, sentences, type Entry } from './mapModel';
 import { PassageSaveButton } from './NearbySave';
@@ -309,7 +311,7 @@ function rowHelp(s: PassageGlance, o: { study: HasStudy; mine: boolean; changed:
     o.mine ? t('map.row.forYouHelp') : null,
     o.changed ? t('map.marks.changedHelp') : null,
     o.keyMark ? t('keyTerms.marks.rowHelp') : null,
-    s.recorded && s.steps.length > 0 ? t('map.marks.stepsHelp') : null
+    hasStepMarks(s) ? stepMarksHelp(s) : null
   ].filter(Boolean).join(' ');
 }
 
@@ -346,7 +348,7 @@ function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; e
   const summary = passageSummary(e.s, props.kinds, me, (id) => ctx.name(id, true));
   const beside = useOpenDetail();
   const offline = useOfflineWords(ctx, e.unitId);
-  const marks = e.s.recorded && e.s.steps.length > 0;
+  const marks = hasStepMarks(e.s);
   // With the step marks at the end too, "for you" goes under the title so the title keeps its room.
   const badgeBelow = !!props.mine && marks;
   return (
@@ -365,7 +367,7 @@ function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; e
         </View>
       )}
       // Its download button at the end, beside the step marks (decisions.md 166).
-      right={marks && <StepMarks steps={e.s.steps.map((st) => ({ kinds: st.kinds, checkpoint: st.step.checkpoint }))} size={14} />}
+      right={marks && <PassageMarks s={e.s} />}
       // Or, offline with a teammate in range who holds it, the button that saves it from their phone (2026-11-30).
       action={<PassageSaveButton ctx={ctx} languageId={ctx.params['languageId'] ?? ctx.languageId} unitId={e.unitId} what={title} testID={`download-${e.unitId}`} />} />
   );

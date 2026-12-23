@@ -5708,7 +5708,9 @@
       "keptHelp": "A pequena marca de aparelho quer dizer que está guardada neste aparelho.",
       "downloadingHelp": "A pequena marca de seta quer dizer que ainda está baixando para este aparelho.",
       "changedHelp": "A bandeira quer dizer que as seções mudaram depois da gravação.",
-      "stepsHelp": "As pequenas marcas são as verificações: um visto é pronta, um relógio está esperando, um balão tem comentários."
+      "stepsHelp": "As pequenas marcas: um microfone verde para a gravação e depois uma para cada etapa das verificações.",
+      "partlyHelp": "Metade verde: algumas verificações desta etapa estão prontas, mas não todas.",
+      "mustPassHelp": "Uma marca com um contorno em volta: esta etapa precisa passar antes das etapas seguintes."
     }
   },
   "reports": {
