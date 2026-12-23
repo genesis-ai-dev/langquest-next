@@ -15,8 +15,11 @@ changes the real process
                                               ▼
  diag.ops_stage_map() ──► sources/stageMap.ts ──► the map in the browser ──► OpsActions map-save ──► ops.map_drafts
  GitHub, tutorial places ─┘  (which stage)          │        ▲                                       ops.map_versions
-                                                    ▼        │ answer, tool calls
-                                        POST /ops/api/mapchat (mapChat.ts) ──► the Claude API
+                                          question  ▼        │ words and changes, line by line
+                                        /ops/api/mapchat ──► OpsActions ──► MapTalks (one object per question)
+                                                                                   ▲ │ /api/map-chat/<id>
+                                                                                   │ ▼
+                                                    map-chat.yml: a GitHub machine with Claude Code and the team's plan
 ```
 
 ## The parts
@@ -33,7 +36,8 @@ changes the real process
 | `panel.ts`, `stageForm.ts`, `menus.ts` | the side panel, its form for a stage, the tool bar and the menus |
 | `drafts.ts`, `ideas.ts`, `builtIn.ts` | drafts with their versions; suggestions a person accepts or rejects |
 | `replay.ts`, `moves.ts`, `walk.ts` | the last 72 hours as dots along the lines; one issue followed by hand |
-| `chat.ts`, `prompt.ts` | the talk with Claude in the page; what Claude knows and its two tools, which only the Worker sends |
+| `chat.ts`, `prompt.ts` | the talk with Claude in the page; what Claude knows and its two tools |
+| `tools.ts` | the two tools as they run on the GitHub machine, on a copy of the map. `npm run build:map` writes them to `src/generated/mapTools.mjs` |
 | `host.ts` | all that the page around it gives: numbers, drafts, Claude. A test page can give others |
 
 The map lives in a shadow root, so its styles and the dashboard's never
@@ -85,27 +89,50 @@ a name. Saving goes through the app Worker's `OpsActions`
 
 ## Claude in the chat
 
-`POST /ops/api/mapchat` takes the talk and streams one answer. The Worker
-adds the instructions and the two tools (`change_map`, `suggest_map`), so
-the key serves this page and nothing else. The page runs the tools and sends
-the results back, at most 8 times for one question. A change of Claude's is
-one step of undo. The talk stays in the browser: neither our database nor
-our logs keep it. The logs keep the count of tokens.
+A question costs no more money: Claude Code answers it on a GitHub machine
+with the team's Claude plan
+(`docs/decisions/2026-12-23-the-map-chat-uses-the-claude-plan.md`).
 
-- The key is `ADMIN_ANTHROPIC_KEY` (`docs/admin.md`, Tokens). Without it the
-  chat says so, and all other parts work.
-- Each person can send 40 messages a minute (`CHAT_RATE_LIMIT`).
-- The model is Claude Opus 5.6, whose terms keep a talk 30 days at
-  Anthropic. When its safety check stops an answer, another Claude model
-  answers in the same call.
+1. The page sends the question with the map, its counts and the last 12
+   messages of the talk to `POST /ops/api/mapchat`.
+2. The app's Worker keeps it in a Durable Object (`MapTalks`,
+   `apps/web/worker/mapTalk.ts`) and starts `map-chat.yml` with the
+   question's id and nothing else (`startRun.ts`, `OPS_RUN_GITHUB_TOKEN`).
+3. The machine (`scripts/map-chat.mjs`) takes the question at
+   `/api/map-chat/<id>`, with the OIDC token that GitHub gives this workflow
+   on `main`. Only the first run that comes gets it.
+4. Claude has the two tools `change_map` and `suggest_map`, and no shell, no
+   files and no web. A tool tries the steps on the machine's copy of the map
+   and tells Claude at once when one is refused.
+5. The machine sends Claude's words, and each change that worked, to the
+   object about 3 times a second. The page reads them as lines of JSON and
+   makes the same steps on the person's map. One change is one undo.
+
+- **When a connection breaks**, the page asks again from the first line it
+  misses (`GET ?id=&from=`), and the machine sends a call again with the
+  number of its first line, so nothing shows twice.
+- **Stop** ends the question; the machine hears it with its next call. A
+  machine that is silent for 45 seconds, or none after 150, ends it with a
+  reason in words.
+- When the plan is used up, the chat says when it has room again.
+- Each person can send 6 messages a minute (`CHAT_RATE_LIMIT`).
+- The question and the answer are gone from the object an hour after the
+  end. Neither our database nor the public log of the run keeps them; the
+  log has only times and counts.
 - What goes to Anthropic is the map, its counts and the admin's words. No
   data of the app's users is in it.
+
+The status under a question is the one that every chat of the dashboard
+shows (`apps/admin/src/pageWork.ts`): each step with its clock, what Claude
+does now, and the usual time, from the last 20 answers.
 
 ## Tests
 
 `apps/admin/test/stageMap.test.ts` (rules, checks, steps),
 `stageMapLines.test.ts` (no line crosses a stage or itself, whatever a
 person moves), `stageMapSource.test.ts` (stages and moves from facts),
-`stageMapPage.test.ts` (the page, its policy, the chat's answers),
+`stageMapPage.test.ts` (the page, its policy, the lines of an answer),
+`work.test.ts` (the status), `apps/web/test/mapTalk.test.ts` (the object and
+the machine's door), `scripts/map-chat.test.ts` (the machine),
 `apps/web/test/opsActions.test.ts` (saving) and `server/stageMapSmoke.sql`
 (the database's functions).

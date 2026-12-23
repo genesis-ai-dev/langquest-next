@@ -1,5 +1,8 @@
 import type { JobStatusRpc } from './sources/container';
 
+/** An answer's lines as they come (apps/web/worker/mapTalk.ts MapLine). */
+type MapAnswer = { ok: true; id: string; lines: ReadableStream<Uint8Array> } | { ok: false; status: number; error: string };
+
 export interface Env {
   SUPABASE_URL: string;
   /** The public key every app build carries; the page signs in with it, and the Worker checks sign-ins with it. */
@@ -38,9 +41,7 @@ export interface Env {
   READ_AGENT?: Hyperdrive;
   /** SHA-256 of CLAUDE_READ_TOKEN, hex: the token itself is never on the Worker. */
   CLAUDE_READ_TOKEN_SHA256?: string;
-  /** Claude's API key for the chat on the map of the videos and the issues (mapChat.ts), and nothing else. */
-  ADMIN_ANTHROPIC_KEY?: string;
-  /** Messages a minute to that chat, per person. */
+  /** Questions a minute to Claude on the map of the videos and the issues, per person. */
   CHAT_RATE_LIMIT?: RateLimit;
   /** Statements a minute through the read gate, per login. */
   READ_RATE_LIMIT?: RateLimit;
@@ -73,7 +74,13 @@ export interface Env {
    * it checks the person's own token again and acts with its own key, so
    * this Worker still holds no writer's key (decisions.md 162).
    */
-  APP_ACTIONS?: { perform(token: string, action: unknown): Promise<{ ok: true; result: string } | { ok: false; status: number; error: string }> };
+  APP_ACTIONS?: {
+    perform(token: string, action: unknown): Promise<{ ok: true; result: string } | { ok: false; status: number; error: string }>;
+    /** The chat on the map of the videos and the issues: a question, the rest of an answer, and Stop. */
+    mapAsk(token: string, question: unknown): Promise<MapAnswer>;
+    mapFollow(token: string, id: string, from: number): Promise<MapAnswer>;
+    mapStop(token: string, id: string): Promise<void>;
+  };
 }
 
 /** A comma-separated var as trimmed, non-empty items. */

@@ -1,27 +1,23 @@
 /**
- * The chat with Claude beside the map (docs/stage-map.md). The page keeps the talk and runs Claude's two tools; the
- * Worker holds the key and what Claude knows (prompt.ts). Each question goes with the map as it is then.
+ * The chat with Claude beside the map (docs/stage-map.md). Each question goes with the map as it is then and the last
+ * words of the talk to a GitHub machine, where Claude knows what prompt.ts says and tries its changes with tools.ts.
+ * Its words and its changes come back while it works; the page makes the changes, so a person can undo each one.
  */
 import type { Finding } from './checks';
 import { esc, icon } from './dom';
 import type { Editor } from './editor';
-import { ChatError, type Block, type Turn } from './host';
+import { ChatError, type Host, type Line, type Work } from './host';
 import { copyOf, listOf } from './model';
 import type { Idea } from './builtIn';
-import { applySteps, difference, mapForClaude, type Step } from './steps';
+import { applySteps, difference, listGiven, mapForClaude, type Step } from './steps';
 
 type Press = [words: string, does: () => void];
-/** How often Claude may use a tool for one question. */
-const MOST_ROUNDS = 8;
-/** A talk longer than this starts again, with its last words: a long talk costs more and helps less. */
-const LONG_TALK = 260_000;
+/** How many of the last messages Claude reads again with a new question. */
+const EARLIER = 12;
 
 export class Chat {
-  /** The talk as the API has it. It only grows: Claude's own notes in it are valid only while nothing before them changes. */
-  private turns: Turn[] = [];
-  /** The words of the talk, for a talk that starts again. */
-  private words: string[] = [];
-  private sentMap = '';
+  /** The talk: what the person said, and what Claude said and did. */
+  private readonly words: string[] = [];
   private stopper: AbortController | null = null;
 
   constructor(private readonly editor: Editor) {
@@ -122,60 +118,40 @@ export class Chat {
     editor.panel.open();
     this.log.querySelector('.chips')?.remove();
     this.add('msg me', text);
-    if (JSON.stringify(this.turns).length > LONG_TALK) this.startAgain();
-    const before = this.turns.length;
-    const mapBefore = this.sentMap;
-    this.turns.push({ role: 'user', content: `${this.context()}\n\nTHE PERSON SAYS:\n${text}` });
-    this.stopper = new AbortController();
+    const stopper = this.stopper = new AbortController();
     this.drawButton();
+    const status = new Status(editor.host, this.log);
+    let said = '';
+    let shown: HTMLElement | null = null;
+    let fresh = '';
     try {
-      const said = await this.talk(this.stopper.signal);
-      this.words.push(`Person: ${text}`, `Claude: ${said}`);
+      const earlier = this.words.slice(-EARLIER).join('\n');
+      const ask = `${earlier ? `EARLIER IN THIS TALK:\n${earlier}\n\n` : ''}${this.context()}\n\nTHE PERSON SAYS:\n${text}`;
+      await editor.host.chat({ ask, map: editor.map, live: editor.live }, (line) => {
+        if ('text' in line) {
+          fresh += line.text;
+          said += line.text;
+          if (fresh.trim()) { shown ??= this.add('msg'); shown.textContent = fresh.trim(); }
+        } else if ('use' in line) {
+          // What Claude says next is about the change, so it comes under it.
+          said += `\n(${this.use(line.use, line.input)})\n`;
+          shown = null;
+          fresh = '';
+        } else status.take(line);
+        status.last();
+        this.toEnd();
+      }, stopper.signal);
+      status.end();
+      this.words.push(`Person: ${text}`, `Claude: ${said.trim()}`);
     } catch (e) {
-      // A question with no whole answer leaves the talk as it was before.
-      this.turns.length = before;
-      this.sentMap = mapBefore;
-      if (!this.stopper.signal.aborted) this.add('msg t', e instanceof ChatError ? e.message : 'The answer stopped because of a connection fault. Send it again.');
+      status.end();
+      if (stopper.signal.aborted) this.words.push(`Person: ${text}`, `Claude: ${said.trim()} (The person stopped the answer.)`);
+      else this.add('msg t', e instanceof ChatError ? e.message : 'The answer stopped because of a connection fault. Send it again.');
     } finally {
       this.stopper = null;
       this.drawButton();
+      this.toEnd();
     }
-  }
-  /** Claude's answers, with the tools it uses, until it has no more to do. */
-  private async talk(signal: AbortSignal): Promise<string> {
-    let said = '';
-    for (let round = 0; ; round += 1) {
-      const waiting = this.add('msg t', round ? 'Claude looks at the result…' : 'Thinking…');
-      let shown: HTMLElement | null = null;
-      let text = '';
-      try {
-        const answer = await this.editor.host.chat(this.turns, (more) => {
-          text += more;
-          if (!text.trim()) return;
-          waiting.remove();
-          shown ??= this.add('msg');
-          shown.textContent = text.trim();
-          this.toEnd();
-        }, signal);
-        said = [said, text.trim()].filter(Boolean).join('\n');
-        if (answer.stop === 'refusal') throw new ChatError('Claude did not answer that. Ask in another way.');
-        const calls = answer.content.filter((b): b is Extract<Block, { type: 'tool_use' }> => b.type === 'tool_use');
-        if (answer.stop !== 'tool_use' || !calls.length) {
-          // A call that was cut short does not run, and must not stay in the talk without its result.
-          this.turns.push({ role: 'assistant', content: calls.length ? [{ type: 'text', text: text || 'The answer was cut short.' }] : answer.content });
-          if (answer.stop === 'max_tokens') this.add('msg t', 'The answer was cut short. Ask for a smaller part.');
-          return said;
-        }
-        if (round >= MOST_ROUNDS) throw new ChatError('Claude needed too many steps. Ask for a smaller part.');
-        this.turns.push({ role: 'assistant', content: answer.content }, { role: 'user', content: calls.map((c) => this.use(c.id, c.name, c.input)) });
-      } finally { waiting.remove(); }
-    }
-  }
-  private startAgain(): void {
-    this.turns = [];
-    this.sentMap = '';
-    const last = this.words.slice(-12).join('\n');
-    if (last) this.turns.push({ role: 'user', content: `EARLIER IN THIS TALK:\n${last}` }, { role: 'assistant', content: 'I know what we said.' });
   }
 
   private context(): string {
@@ -185,30 +161,34 @@ export class Chat {
     const line = editor.lineOf(editor.line);
     const open = editor.drafts.open === 'today' ? "today's map, how the work really goes" : `a draft, "${editor.drafts.name}"`;
     const changes = editor.drafts.open === 'today' ? [] : difference(editor.today, map).text;
-    const now = `THE MAP NOW is ${open}. Token costs are at API prices, for the last ${live.days} days: all of Claude's automatic work used $${Math.round(live.used)}.\n${mapForClaude(map, live)}\n\n`
+    return `THE MAP NOW is ${open}. Token costs are at API prices, for the last ${live.days} days: all of Claude's automatic work used $${Math.round(live.used)}.\n${mapForClaude(map, live)}\n\n`
       + `DIFFERENCES FROM TODAY'S MAP: ${changes.slice(0, 40).join(' ') || 'none'}\n\n`
       + `WHAT THE PAGE'S OWN CHECKS FOUND:\n${editor.findings.map((f) => `${f.bad ? 'Must change: ' : 'Look at: '}${f.text}`).join('\n') || 'nothing'}\n\n`
-      + `SUGGESTIONS THAT THE PERSON REVIEWS NOW: ${JSON.stringify(editor.ideas.forClaude)}`;
-    const same = now === this.sentMap;
-    this.sentMap = now;
-    return `${same ? 'THE MAP did not change since your last look.' : now}\n\nTHE PERSON HAS SELECTED: ${stage ? `the stage "${stage.name}" (${stage.id})` : line ? `the line "${line.exit.label}" from "${line.stage.name}" (${line.stage.id}, exit ${line.exit.id})` : 'nothing'}`;
+      + `SUGGESTIONS THAT THE PERSON REVIEWS NOW: ${JSON.stringify(editor.ideas.forClaude)}\n\n`
+      + `THE PERSON HAS SELECTED: ${stage ? `the stage "${stage.name}" (${stage.id})` : line ? `the line "${line.exit.label}" from "${line.stage.name}" (${line.stage.id}, exit ${line.exit.id})` : 'nothing'}`;
   }
 
   // ---- the tools ----
 
-  private use(id: string, name: string, input: unknown): Block {
-    const result = (content: unknown, wrong = false): Block => ({ type: 'tool_result', tool_use_id: id, content: typeof content === 'string' ? content : JSON.stringify(content), ...(wrong ? { is_error: true } : {}) });
+  /**
+   * Makes Claude's change on the map on the screen, and answers what it was, for the talk. It worked on the map that
+   * went with the question; when the person changed the map since then and it does not fit any more, the chat says so.
+   */
+  private use(name: string, input: unknown): string {
+    const { editor } = this;
     try {
-      const { editor } = this;
       editor.hand.cancel();
       editor.walk.stop();
       editor.replay.stop();
-      if (name === 'change_map') return result(this.changeMap(given(input, 'steps') as Step[]));
-      if (name === 'suggest_map') return result(this.suggest(given(input, 'suggestions')));
-      return result(`There is no tool ${name}.`, true);
-    } catch (e) { return result(e instanceof Error ? e.message : String(e), true); }
+      if (name === 'change_map') return this.changeMap(listGiven(input, 'steps') as Step[]);
+      return this.suggest(listGiven(input, 'suggestions'));
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      this.note(`You changed the map after you asked, and Claude's change does not fit it now. ${why}`, [['Ask Claude again', () => this.start('Look at the map as it is now, and make your change again.')]], 'did bad');
+      return `The change did not fit the map: ${why}`;
+    }
   }
-  private changeMap(steps: Step[]): object {
+  private changeMap(steps: Step[]): string {
     const { editor } = this;
     editor.closeLook();
     editor.view.holdLines();
@@ -217,12 +197,12 @@ export class Chat {
     const old = copyOf(editor.map);
     const { added, changed } = difference(old, applied.map);
     const whole = steps.some((s) => s.op === 'arrange');
-    if (!editor.commit(applied.done, () => { editor.map = applied.map; }, { by: 'Claude', glide: true })) return { did: [], problems: [], note: 'Nothing is different.' };
+    if (!editor.commit(applied.done, () => { editor.map = applied.map; }, { by: 'Claude', glide: true })) return 'Nothing was different.';
     const ids = [...added, ...changed].filter((id) => editor.stage(id));
     editor.glow(ids);
     if (whole) editor.view.showAll(); else editor.view.show(ids);
     this.showChange(applied.done, ids);
-    return { did: applied.done, problems: editor.findings.filter((f) => f.bad).map((f) => f.text) };
+    return `Changed the map: ${applied.done.join(' ')}`;
   }
   /** What Claude changed, with a button to undo it. */
   private showChange(done: string[], ids: string[]): void {
@@ -240,21 +220,52 @@ export class Chat {
     if (ids.length) box.append(this.button('Show', () => editor.view.show(ids.filter((id) => editor.stage(id)))));
     this.toEnd();
   }
-  private suggest(list: unknown[]): object {
+  private suggest(list: unknown[]): string {
     const { editor } = this;
     const ideas = list.slice(0, 8).map((i): Idea => {
       const idea = i as Partial<Idea>;
       return { title: String(idea.title || 'A change'), why: String(idea.why ?? ''), effect: String(idea.effect ?? ''), steps: listOf(idea.steps as Step[]) };
     });
-    const doNotWork = editor.ideas.offer(ideas, 'From Claude, from the numbers of each stage. Nothing changes until you accept.');
-    return { shown: ideas.length, doNotWork, problemsWithAll: editor.findings.filter((f) => f.bad).map((f) => f.text) };
+    editor.ideas.offer(ideas, 'From Claude, from the numbers of each stage. Nothing changes until you accept.');
+    return `Showed the suggestions: ${ideas.map((i) => i.title).join('; ')}`;
   }
 }
 
-/** The list in a tool's input. Nothing checked it before: Claude can send it as text, or leave it out. */
-function given(input: unknown, key: string): unknown[] {
-  let list = (input as Record<string, unknown> | null)?.[key];
-  if (typeof list === 'string') { try { list = JSON.parse(list); } catch { throw new Error(`${key} is not valid JSON.`); } }
-  if (!Array.isArray(list) || !list.length || list.some((x) => !x || typeof x !== 'object')) throw new Error(`${key} must be a list of objects.`);
-  return list as unknown[];
+/** Where the question is now, under the person's words, until the answer is there: the same status as in every chat of the dashboard. */
+class Status {
+  private readonly box = document.createElement('div');
+  private readonly work: Work = { sentAt: Date.now(), usual: null, steps: [
+    { words: 'A GitHub machine starts', state: 'running', from: Date.now() },
+    { words: 'The machine gets Claude ready', state: 'waiting' },
+    { words: 'Claude answers', state: 'waiting' }
+  ] };
+  private readonly timer: ReturnType<typeof setInterval>;
+
+  constructor(private readonly host: Host, private readonly log: HTMLElement) {
+    this.draw();
+    this.last();
+    this.timer = setInterval(() => host.work.tick(this.box), 1000);
+  }
+  take(line: Exclude<Line, { text: string } | { use: string }>): void {
+    const { work } = this;
+    if ('now' in line) work.steps[2]!.now = NOW[line.now];
+    else {
+      if (line.usual !== undefined) work.usual = line.usual;
+      // Times are the page's own: the server's clock can be some seconds away from it.
+      this.begin(({ sent: 0, machine: 1, claude: 2 })[line.state]);
+    }
+    this.draw();
+  }
+  private begin(step: number): void {
+    const now = Date.now();
+    this.work.steps.forEach((s, i) => {
+      if (i < step && s.state !== 'done') Object.assign(s, { state: 'done', from: s.from ?? now, to: now });
+      if (i === step && s.state === 'waiting') Object.assign(s, { state: 'running', from: now });
+    });
+  }
+  private draw(): void { this.box.innerHTML = this.host.work.html(this.work); }
+  /** It stays under everything Claude said so far. */
+  last(): void { if (this.log.lastElementChild !== this.box) this.log.append(this.box); }
+  end(): void { clearInterval(this.timer); this.box.remove(); }
 }
+const NOW = { thinks: 'Claude thinks', writes: 'Claude writes', changes: 'Claude prepares a change', suggests: 'Claude prepares suggestions', looks: 'Claude checks the result' };

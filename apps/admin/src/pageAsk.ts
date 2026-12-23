@@ -71,6 +71,8 @@ function questionsWithSends(questions, sends) {
 function askWaits(questions) {
   return Object.values(questions || {}).some((list) => (list || []).some((q) => q.state === 'waiting' || q.state === 'working' || q.state === 'sending'));
 }
+/** Whether the page follows a question live, step by step: it has no answer yet, and it was sent in the last 2 hours. */
+function askLives(q, now) { return (q.state === 'waiting' || q.state === 'working') && (now || Date.now()) - Date.parse(q.at) < 2 * 3600000; }
 /** Claude's side of the talk for a question with no answer yet, in words; next is the clock time of the next run. */
 function askSaid(q, next) {
   if (q.state === 'waiting') return (q.local ? 'Sent. ' : '') + (q.started ? STARTS_SAID + ' The answer shows here.' : 'Claude starts on it at its next run, at about ' + next + '. The answer shows here.');
@@ -119,6 +121,7 @@ function askTalk(card, page, title) {
     if (q.local && q.state === 'sending') return '<p class="said you sending">' + esc(q.text) + '</p><small class="you sending">Sending…</small>';
     if (q.local && q.state === 'refused') return '<p class="said you refused">' + esc(q.text) + '</p><small class="you">Not sent</small>' +
       '<div class="said claude refused" role="alert"><p>' + esc('Not sent: ' + q.error + ' Your words are back in the box. Send them again.') + '</p></div><small></small>';
+    if (askLives(q)) return '<p class="said you wait">' + esc(q.text) + '</p><small class="you">' + esc(q.local ? 'You' : q.who || 'An admin') + ' · ' + when(q.at) + '</small>' + askLiveHtml(card, q, startedFor('ask:' + card, q)) + '<small></small>';
     const said = askSaid(q.state === 'waiting' && startedFor('ask:' + card, q) ? { ...q, started: true } : q, askNext());
     const run = q.state === 'working' || q.state === 'stopped' ? safeLink(q.runUrl) : '';
     return '<p class="said you">' + esc(q.text) + '</p><small class="you">' + esc(q.local ? 'You' : q.who || 'An admin') + ' · ' + when(q.at) + '</small>' +

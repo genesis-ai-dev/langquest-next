@@ -303,8 +303,9 @@ describe('the cards', () => {
     });
     expect(html).toContain('<article class="icard short">');
     expect(html).toContain('<span class="ipill claude">Claude acts next</span>');
-    expect(html).toContain('<p class="said you">Dismiss &#60;the&#62; dialog.</p>');
-    expect(html).toContain('<div class="said claude"><p><strong>It merges itself.</strong></p><p>A new step taps Allow.</p></div>');
+    expect(html).toContain('<p class="said you wait">Dismiss &#60;the&#62; dialog.</p>');
+    expect(html).toContain('<p class="lkind">A new step taps Allow.</p>');
+    expect(html).toMatch(/<li class="done">.*Claude changes the video<\/span>.*<li class="running">.*The tests and a test film check the change/);
     expect(html).toContain('>PR 507</a>');
     expect(html).toContain('Step 5 of 5: the change waits on its merge');
     expect(html).toContain('<h5 class=\"imh\">What happened</h5>');

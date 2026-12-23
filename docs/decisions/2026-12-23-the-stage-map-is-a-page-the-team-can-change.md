@@ -36,3 +36,9 @@ Letting the map run the process: a wrong line would then stop or merge real
 work; the rules live in tested code.
 Reverse if: the team wants to run the process from the map, or nobody uses
 the drafts.
+
+Amended (2026-12-23, Caleb Koster): the chat does not call the Claude API with
+a key of its own. It uses the team's Claude plan on a GitHub machine, so a
+message costs no more money
+(`docs/decisions/2026-12-23-the-map-chat-uses-the-claude-plan.md`).
+`ADMIN_ANTHROPIC_KEY` was never set, and is gone.

@@ -162,6 +162,7 @@ describe('what the card says while Claude works (pageLive.ts)', () => {
  */
 const livePage = (cards: Row[], runStatus: () => string) => new Function('cards', 'runStatus', `
   const esc = (s) => String(s ?? '');
+  const userIssuesData = () => ({ notes: {} });
   const sendClock = () => '', watchSaid = () => 'soon', holdFree = () => {}, outLink = (u, t) => t;
   const calls = [];
   const api = async (path) => {

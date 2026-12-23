@@ -1,0 +1,74 @@
+# One question of the chat on the ops dashboard's "Videos and issues map"
+# (docs/stage-map.md, "Claude in the chat";
+# docs/decisions/2026-12-23-the-map-chat-uses-the-claude-plan.md). The app's
+# Worker starts it when a person sends a question (apps/web/worker/mapChat.ts),
+# and the person waits for it on the page: so it has no `npm ci`, takes only
+# the files it needs, uses the Node of GitHub's machine, and installs Claude
+# Code while the rest gets ready. Each question has its own machine, which
+# ends with the answer.
+#
+# Claude signs in with the agent team's token (AGENT_TEAM_CLAUDE_TOKEN), so an
+# answer uses the organization's Claude plan and costs no more money. This
+# workflow holds no production key: it reaches its question only through the
+# app's Worker, which lets in this workflow on main by the OIDC token GitHub
+# gives the job. Claude has two tools, which change the map on the person's
+# page, and no shell, no files and no web.
+#
+# The question and the answer stay between the page, the Worker and this
+# machine: this public repository's log says only how long each part took.
+name: map-chat
+
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: The question's id, from the app's Worker
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  answer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CLAUDE_CODE_FILE: ${{ github.workspace }}/../claude-code-path
+    steps:
+      # The version every agent runs (scripts/claudeVersion.test.ts). It installs on while the next steps run: the file
+      # holds its place when it is there, and nothing when the install failed.
+      - name: Claude Code starts to install
+        run: |
+          install() {
+            curl -fsSL https://claude.ai/install.sh | bash -s -- 2.1.354
+            if [ -x "$HOME/.local/bin/claude" ]; then echo "$HOME/.local/bin/claude" > "$CLAUDE_CODE_FILE.new"; else : > "$CLAUDE_CODE_FILE.new"; fi
+            mv "$CLAUDE_CODE_FILE.new" "$CLAUDE_CODE_FILE"
+          }
+          install > /dev/null 2>&1 < /dev/null &
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/map-chat.mjs
+            /scripts/gh.mjs
+            /scripts/claude-plan.mjs
+            /scripts/claude-usage.mjs
+            /apps/admin/src/generated/mapTools.mjs
+      - name: Claude answers on the page
+        env:
+          ID: ${{ inputs.id }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+          EXECUTION: ${{ runner.temp }}/execution.json
+        run: node scripts/map-chat.mjs "$ID"
+      # Its tokens, as an annotation "Claude usage" on the job: numbers only (scripts/claude-usage.mjs).
+      - name: Claude's tokens, noted
+        if: ${{ always() }}
+        continue-on-error: true
+        env:
+          EXECUTION: ${{ runner.temp }}/execution.json
+        run: if [ -s "$EXECUTION" ]; then node scripts/claude-usage.mjs note --agent "map chat" --task "A question on the map" "$EXECUTION"; fi

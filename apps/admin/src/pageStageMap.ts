@@ -19,7 +19,7 @@ body.view-stages main { flex: 1; width: 100%; max-width: none; min-height: 0; ma
 body.view-stages #out, body.view-stages #claude-limit { position: absolute; z-index: 5; inset: 8px 18px auto; }
 body.view-stages #board { height: 100%; margin: 0; }
 #stagesv { height: 100%; border-top: 1px solid var(--line); } #stagesv > .notice { margin: 18px; }
-/* The map has its own chat with Claude, which answers at once. */
+/* The map has its own chat with Claude, which can change it. */
 body.view-stages #ask-top { display: none; }
 @media (max-width: 900px) {
   body.view-stages .shell { grid-template-rows: auto minmax(0, 1fr); }
@@ -35,29 +35,38 @@ function smSave(draft, v, after) {
     version: { id: v.id, claude: v.by === 'Claude', name: v.name || null, what: v.what.slice(-12).map((w) => String(w).slice(0, 400)) }, map: v.map };
 }
 /**
- * Claude's answer (mapChat.ts): one JSON value a line, the words while they come and then the whole answer. onText
- * gets the words. An answer that ends with no last line is a connection that stopped.
+ * Claude's answer as it comes (apps/web/worker/mapTalk.ts MapLine): one JSON value a line, each with its number. open
+ * asks for the lines from a number on; when a connection breaks, the page asks again from the first line it misses.
+ * It ends with the line "done", or throws the reason in words.
  */
-async function smAnswer(body, onText, fault) {
-  const reader = body.getReader(), decoder = new TextDecoder();
-  let rest = '', done = null;
-  const take = (line) => {
-    if (!line.trim()) return;
-    const m = JSON.parse(line);
-    if (m.error) throw fault(m.error, m.off);
-    if (m.text !== undefined) onText(m.text); else done = { content: m.content, stop: m.stop };
+async function smAnswer(open, on, fault, wait) {
+  let next = 0, done = false, broken = 0;
+  const take = (text) => {
+    if (!text.trim()) return;
+    const line = JSON.parse(text);
+    if (line.n < next) return;
+    next = line.n + 1;
+    broken = 0;
+    if (line.error) throw fault(line.error + (line.until ? ' Claude can answer again ' + new Date(line.until).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' }) + '.' : ''));
+    if (line.done) done = true; else on(line);
   };
-  for (;;) {
-    const got = await reader.read();
-    rest += got.done ? decoder.decode() : decoder.decode(got.value, { stream: true });
-    const lines = rest.split('\n');
-    rest = lines.pop();
-    lines.forEach(take);
-    if (got.done) break;
+  while (!done) {
+    let rest = '';
+    let body = null;
+    try { body = await open(next); } catch (e) { if (e.final || broken >= 5) throw e; }
+    const reader = body && body.getReader(), decoder = new TextDecoder();
+    while (reader && !done) {
+      const got = await reader.read().catch(() => null);
+      if (!got || got.done) break;
+      const lines = (rest + decoder.decode(got.value, { stream: true })).split('\n');
+      rest = lines.pop();
+      lines.forEach(take);
+    }
+    if (done) break;
+    broken += 1;
+    if (broken > 5) throw fault('The connection stopped. Send your question again.');
+    await wait(broken * 600);
   }
-  take(rest);
-  if (!done) throw fault('The connection to Claude stopped. Send it again.');
-  return done;
 }
 `;
 
@@ -87,13 +96,33 @@ const smHost = {
     save: async (draft, version, after) => (await post(smSave(draft, version, after))).result,
     remove: async (id) => { await post({ kind: 'map-remove', draft: id }); }
   },
-  chat: async (turns, onText, signal) => {
-    const fault = (text, off) => new StageMap.ChatError(text, !!off);
-    const t = await token();
-    if (!t) { showSignIn(); throw fault('Your sign-in ended. Sign in again.'); }
-    const res = await fetch('/ops/api/mapchat', { method: 'POST', headers: { authorization: 'Bearer ' + t, 'content-type': 'application/json' }, body: JSON.stringify({ turns }), signal });
-    if (!res.ok) { const b = await res.json().catch(() => ({})); throw fault(b.error || 'Claude did not answer (' + res.status + ').', b.off); }
-    return smAnswer(res.body, onText, fault);
+  chat: async (question, on, signal) => {
+    const fault = (text) => Object.assign(new StageMap.ChatError(text), { final: true });
+    let id = '';
+    const send = async (method, query, body) => {
+      const t = await token();
+      if (!t) { showSignIn(); throw fault('Your sign-in ended. Sign in again.'); }
+      return fetch('/ops/api/mapchat' + query, { method, headers: { authorization: 'Bearer ' + t, ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body } : {}), signal: method === 'DELETE' ? undefined : signal });
+    };
+    const open = async (from) => {
+      if (signal.aborted) throw fault('Stopped.');
+      // Before the page has the question's number, a second try could ask it twice: then the first fault ends it.
+      const res = id ? await send('GET', '?id=' + id + '&from=' + from) : await send('POST', '', JSON.stringify(question)).catch((e) => { throw signal.aborted || e.final ? e : fault('Your question did not reach the dashboard. Look at your connection, then send it again.'); });
+      if (!res.ok) { const b = await res.json().catch(() => ({})); throw fault(b.error || 'Claude did not answer (' + res.status + ').'); }
+      id = id || res.headers.get('x-question') || '';
+      return res.body;
+    };
+    const stop = () => { if (id) send('DELETE', '?id=' + id).catch(() => {}); };
+    signal.addEventListener('abort', stop);
+    try { await smAnswer(open, on, fault, (ms) => new Promise((go) => setTimeout(go, ms))); } finally { signal.removeEventListener('abort', stop); }
+    if (signal.aborted) throw fault('Stopped.');
+  },
+  work: {
+    css: WORK_CSS,
+    html: (w) => '<div class="ilive" role="status">' + workGot('Sent', new Date(w.sentAt).toISOString()) +
+      workSteps(w.steps.map((s) => ({ words: s.words, state: s.state, now: s.now, startedAt: s.from && new Date(s.from).toISOString(), endedAt: s.to && new Date(s.to).toISOString() }))) +
+      workWait(new Date(w.sentAt).toISOString(), w.usual) + '</div>',
+    tick: workClock
   },
   issueLink: (n) => '#g/issues/LAN-' + n
 };

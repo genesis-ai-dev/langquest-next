@@ -14,33 +14,15 @@
  * script, joined to pageSends.ts's chunks; everything shown is escaped.
  */
 
-/** The look, inside page.ts's style element. */
+import { WORK_LOGIC, WORK_SCRIPT } from './pageWork';
+
+/** The look, inside page.ts's style element. The status itself has its look in pageWork.ts. */
 export const LIVE_CSS = String.raw`
-.ilive { justify-self: stretch; max-width: min(560px, 100%); margin: 4px 0 2px; padding: 10px 14px 12px; border: 1px solid var(--line); border-radius: 16px; border-end-start-radius: 4px; background: var(--card); display: grid; gap: 8px; font-size: 13.5px; line-height: 1.4; }
-.itrack + .ilive { max-width: none; margin: 0 0 16px; border-radius: 12px; }
-.ilive .lgot { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 600; color: var(--ink); }
-.ilive .lgot svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--green); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.ilive .lgot.wait svg { stroke: var(--muted); }
-.ilive .lnow { margin: 0; color: var(--ink2); }
-.ilive ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.ilive li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 0 8px; align-items: start; padding: 3px 0; color: var(--muted); }
-.ilive li i { width: 12px; height: 12px; margin: 3px 4px 0; border-radius: 50%; border: 2px solid var(--line); box-sizing: border-box; }
-.ilive li.done { color: var(--ink2); } .ilive li.done i { border-color: var(--green); background: var(--green); }
-.ilive li.running { color: var(--ink); font-weight: 600; } .ilive li.running i { border-color: var(--primary); border-right-color: transparent; animation: busy .9s linear infinite; }
-.ilive li.failed { color: var(--red); } .ilive li.failed i { border-color: var(--red); background: var(--red); }
-.ilive li.skipped { text-decoration: line-through; text-decoration-color: var(--line); }
-.ilive li.left i { border-style: dashed; }
-.ilive .lkind { margin: 0; font-weight: 600; color: var(--ink); }
-.ilive li small { grid-column: 2 / span 2; font-weight: 400; color: var(--ink2); font-size: 12.5px; }
-.ilive li time { font-variant-numeric: tabular-nums; font-weight: 400; white-space: nowrap; font-size: 12.5px; }
-.ilive .lfoot { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; font-size: 12px; color: var(--muted); }
-.ilive .lfoot a { color: var(--primary); font-weight: 600; }
 .said.you.wait { background: none; color: var(--ink); border: 1.5px dashed var(--primary); }
-@media (prefers-reduced-motion: reduce) { .ilive li.running i { animation: none; } }
 `;
 
 /** Pure: apps/admin/test/live.test.ts runs these with new Function. */
-export const LIVE_LOGIC = String.raw`
+export const LIVE_LOGIC = WORK_LOGIC + String.raw`
 /**
  * The stages of the agent team's run on one issue, in words (sources/claudeRun.ts STAGE_KEYS). The manager's
  * stage gives way to the steps Claude chose for the message once it wrote them
@@ -50,13 +32,6 @@ export const LIVE_LOGIC = String.raw`
 const LIVE_STAGES = { watch: 'Claude gets your words', fix: 'Claude reads your words and chooses the steps', check: 'The tests run on the change',
   picture: 'Pictures of the screen, before and after', vet: 'A second Claude reads the change', open: 'The pull request opens' };
 const LIVE_AFTER = ['check', 'picture', 'vet', 'open'];
-/** A time span in minutes and seconds: "45 s", "3 min 05 s", "1 h 02 min". */
-function spanSaid(ms) {
-  const s = Math.max(0, Math.round(ms / 1000));
-  if (s < 60) return s + ' s';
-  if (s < 3600) return Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s';
-  return Math.floor(s / 3600) + ' h ' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ' min';
-}
 /** The run's number in a run's address on GitHub, or null. */
 function runIdOf(url) {
   const m = /\/actions\/runs\/([0-9]{1,15})/.exec(String(url || ''));
@@ -115,49 +90,72 @@ function liveSaid(n, started, run, nextWatch) {
   const kind = plan && plan.kind ? 'Claude reads this as ' + plan.kind.replace(/[.!?]+$/, '') + '.' : '';
   return { head: 'Claude got your words', kind, now, stages, ended, failed: !!failed };
 }
+/** The steps of the run that answers a question, in words (sources/claudeRun.ts QUESTION_STEPS). */
+const ASK_STAGES = { machine: 'A GitHub machine gets ready', answer: 'Claude reads the code, production and the logs, and answers', web: 'Claude looks on the web',
+  words: 'Claude makes the words clear', send: 'The answer comes to this page' };
+/** What the status of a question says (askLiveHtml). started: its run started at once; next: the clock time of the next run. */
+function askLiveSaid(started, run, next) {
+  const known = run && run.run;
+  const steps = known ? run.stages : [{ key: 'machine', state: started ? 'running' : 'waiting' }, { key: 'answer', state: 'waiting' }, { key: 'send', state: 'waiting' }];
+  const stages = steps.filter((s) => !((s.key === 'web' || s.key === 'words') && (s.state === 'waiting' || s.state === 'skipped'))).map((s) => ({ ...s, now: null, words: ASK_STAGES[s.key] || s.key }));
+  const now = known && run.run.status === 'completed' ? 'The run ended. The answer shows here in a moment.'
+    : known && ['queued', 'pending', 'waiting'].includes(run.run.status) ? 'Claude answers another question first, or GitHub looks for a free machine.'
+    : !known && !started ? 'Claude starts on it at about ' + next + '.' : '';
+  return { now, stages };
+}
 `;
 
 /** The live part's state and drawing; uses the page's helpers (esc, api, reread, sendClock, watchSaid). */
-export const LIVE_SCRIPT = String.raw`
+export const LIVE_SCRIPT = WORK_SCRIPT + String.raw`
 /** Each instruction's run as last read, by 'LAN-1@<time sent>': { run, readAt, error }. */
 const RUNS = new Map();
 const liveKey = (issue, n) => issue + '@' + Date.parse(n.at);
-const CHECK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
-/** A clock that counts from a time, and stops at another one; the page moves it each second (liveClock). */
-const ticking = (from, to) => '<time data-tick="' + esc(from) + '"' + (to ? ' data-tock="' + esc(to) + '"' : '') + '>' + esc(spanSaid((to ? Date.parse(to) : Date.now()) - Date.parse(from))) + '</time>';
+/** A message's run. A message sent from this page has the page's time; once the server holds it, its own: the same run either way. */
+function liveGot(issue, n) {
+  const at = Date.parse(n.at), near = [...RUNS.keys()].find((k) => k.slice(0, k.lastIndexOf('@')) === issue && Math.abs(Number(k.slice(k.lastIndexOf('@') + 1)) - at) < 600000);
+  return RUNS.get(liveKey(issue, n)) || (near ? RUNS.get(near) : null);
+}
+/** While the Claude plan is used up, no run takes a message: it waits, and the status says until when (pageLimit.ts). */
+function livePlan(run) {
+  const full = !run && typeof claudeLimit === 'function' ? claudeLimit(results, Date.now()) : null;
+  return full ? 'Our Claude plan is used up. Your message is kept, and Claude starts on it after the plan starts again, ' + limitWhen(full) + '.' : '';
+}
 /** The part of an instruction that waits for Claude: that Claude got it, then the run's stages live. No div inside it (pageFace.ts talkParts). */
 function liveHtml(issue, n, started) {
-  // A message sent from this page has the page's time; once the server holds it, its own: the same run either way.
-  const at = Date.parse(n.at), near = [...RUNS.keys()].find((k) => k.split('@')[0] === issue && Math.abs(Number(k.split('@')[1]) - at) < 600000);
-  const got = RUNS.get(liveKey(issue, n)) || (near ? RUNS.get(near) : null);
+  const got = liveGot(issue, n);
   const s = liveSaid(n, started, got ? got.run : null, watchSaid());
   return '<div class="ilive" data-live="' + esc(issue) + '" data-since="' + esc(n.at) + '"' + (runIdOf(n.runUrl) ? ' data-run="' + esc(runIdOf(n.runUrl)) + '"' : '') + (started || n.state === 'working' ? ' data-started="1"' : '') + ' role="status" aria-live="polite">' + liveInner(n, s, got) + '</div>';
 }
 function liveInner(n, s, got) {
-  const run = got && got.run && got.run.run;
-  const row = (x) => '<li class="' + esc(x.state) + '"><i aria-hidden="true"></i><span>' + esc(x.words) + (x.state === 'skipped' ? ' (not needed)' : '') + '</span>' +
-    (x.startedAt && (x.state === 'done' || x.state === 'running' || x.state === 'failed') ? ticking(x.startedAt, x.endedAt) : '<time></time>') +
-    (x.state === 'running' && x.now ? '<small>Now: ' + esc(x.now) + '</small>' : '') + '</li>';
-  return '<p class="lgot">' + CHECK_SVG + '<span>' + esc(s.head) + ' · ' + esc(sendClock(Date.parse(n.at))) + '</span></p>' +
+  const run = got && got.run && got.run.run, plan = livePlan(run);
+  return workGot(s.head, n.at) +
     (s.kind ? '<p class="lkind">' + esc(s.kind) + '</p>' : '') +
-    '<p class="lnow">' + esc(s.now) + (run && !s.ended ? ' ' + ticking(run.createdAt) : '') + '</p>' +
-    (s.stages.length ? '<ol aria-label="What Claude does">' + s.stages.map(row).join('') + '</ol>' : '') +
-    '<p class="lfoot">' + (run ? outLink(run.url, 'Watch the run on GitHub') : '') +
-    (got && got.error ? '<span class="bad">Could not read the run: ' + esc(got.error) + '</span>' : got && got.readAt ? '<span>Checked <span data-ago="' + esc(got.readAt) + '">just now</span></span>' : '') + '</p>';
+    '<p class="lnow">' + esc(plan || s.now) + '</p>' + workSteps(s.stages) +
+    (plan ? '' : workWait(n.at, usualMs(Object.values((userIssuesData() || {}).notes || {}).flat()))) + liveFoot(run, got);
 }
-/** Moves every clock on the page by a second, and says how long ago each run was read. */
-function liveClock() {
-  if (!document.querySelectorAll) return;
-  for (const t of document.querySelectorAll('time[data-tick]')) t.textContent = spanSaid((t.dataset.tock ? Date.parse(t.dataset.tock) : Date.now()) - Date.parse(t.dataset.tick));
-  for (const t of document.querySelectorAll('[data-ago]')) { const s = Math.round((Date.now() - Date.parse(t.dataset.ago)) / 1000); t.textContent = s < 5 ? 'just now' : s + ' s ago'; }
+/**
+ * A question on a card or a page (pageAsk.ts) that waits for its answer: the same status, from the steps of the run
+ * that answers it (sources/claudeRun.ts questionStages).
+ */
+function askLiveHtml(card, q, started) {
+  const got = liveGot('ask:' + card, q);
+  return '<div class="ilive" data-live="' + esc('ask:' + card) + '" data-since="' + esc(q.at) + '"' + (runIdOf(q.runUrl) ? ' data-run="' + esc(runIdOf(q.runUrl)) + '"' : '') + (started || q.state === 'working' ? ' data-started="1"' : '') + ' role="status" aria-live="polite">' +
+    askLiveInner(q, askLiveSaid(started || q.state === 'working', got ? got.run : null, askNext()), got) + '</div>';
 }
+function askLiveInner(q, s, got) {
+  const run = got && got.run && got.run.run;
+  const plan = livePlan(run), now = plan || s.now;
+  return workGot('Sent', q.at) + (now ? '<p class="lnow">' + esc(now) + '</p>' : '') + workSteps(s.stages) + (plan ? '' : workWait(q.at, usualMs(Object.values(QUESTIONS || {}).flat()))) + liveFoot(run, got);
+}
+const liveFoot = (run, got) => '<p class="lfoot">' + (run ? outLink(run.url, 'Watch the run on GitHub') : '') +
+  (got && got.error ? '<span class="bad">Could not read the run: ' + esc(got.error) + '</span>' : got && got.readAt ? '<span>Checked <span data-ago="' + esc(got.readAt) + '">just now</span></span>' : '') + '</p>';
 let liveBusy = false;
 /** Reads the run of each instruction on the page that waits for Claude, and changes only its part of the card. */
 async function liveRead() {
   if (liveBusy || document.visibilityState !== 'visible') return;
   const want = new Map();
   for (const el of document.querySelectorAll('.ilive[data-live]')) {
-    const key = el.dataset.live + '@' + Date.parse(el.dataset.since);
+    const key = liveKey(el.dataset.live, { at: el.dataset.since });
     if (liveDue(RUNS.get(key))) want.set(key, el);
   }
   if (!want.size) return;
@@ -167,25 +165,26 @@ async function liveRead() {
     await Promise.all([...want].map(async ([key, el]) => {
       const was = RUNS.get(key);
       try {
-        const run = await api('/ops/api/run?issue=' + encodeURIComponent(el.dataset.live) + '&since=' + encodeURIComponent(el.dataset.since) + (el.dataset.run ? '&run=' + el.dataset.run : ''));
+        const run = await api('/ops/api/run?' + (el.dataset.live.startsWith('ask:') ? 'question=1' : 'issue=' + encodeURIComponent(el.dataset.live)) + '&since=' + encodeURIComponent(el.dataset.since) + (el.dataset.run ? '&run=' + el.dataset.run : ''));
         RUNS.set(key, { run, readAt: new Date().toISOString(), error: '' });
         if (run.run && run.run.status === 'completed' && !(was && was.run && was.run.run && was.run.run.status === 'completed')) ended = true;
       } catch (err) { RUNS.set(key, { ...(was || {}), error: err.message }); }
     }));
     for (const el of document.querySelectorAll('.ilive[data-live]')) {
-      const key = el.dataset.live + '@' + Date.parse(el.dataset.since);
+      const key = liveKey(el.dataset.live, { at: el.dataset.since });
       if (!RUNS.has(key)) continue;
       const n = { at: el.dataset.since, state: 'working' }, got = RUNS.get(key);
-      el.innerHTML = liveInner(n, liveSaid(n, !!el.dataset.started, got.run, watchSaid()), got);
+      el.innerHTML = el.dataset.live.startsWith('ask:') ? askLiveInner(n, askLiveSaid(!!el.dataset.started, got.run, askNext()), got) : liveInner(n, liveSaid(n, !!el.dataset.started, got.run, watchSaid()), got);
     }
   } finally { liveBusy = false; }
   liveShow();
   // The run ended: Claude's answer is in the database now, or in a moment.
-  if (ended) { await reread(['ops']); setTimeout(() => reread(['ops']), 20000); }
+  if (ended && [...want.keys()].some((k) => k.startsWith('ask:'))) { await loadQuestions(); setTimeout(loadQuestions, 10000); }
+  if (ended && [...want.keys()].some((k) => !k.startsWith('ask:'))) { await reread(['ops']); setTimeout(() => reread(['ops']), 20000); }
 }
-/** The first read soon after a send, then each 10 seconds; the clocks each second. */
+/** The first read soon after a send, then each 10 seconds; the clocks move each second (pageWork.ts). */
 function liveSoon() { setTimeout(liveRead, 2500); }
-if (typeof window !== 'undefined') { setInterval(liveRead, 10000); setInterval(liveClock, 1000); }
+if (typeof window !== 'undefined') setInterval(liveRead, 10000);
 /**
  * After a send: Claude's work on the words, at the top of the card the box is in, comes into view,
  * as the tap's own move (pageHold.ts lets the page move for a second after a tap). For 30 seconds the part

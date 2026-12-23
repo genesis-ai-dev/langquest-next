@@ -169,6 +169,7 @@ describe('the jobs that changed files need', () => {
       '.github/workflows/user-issues.yml',
       '.github/workflows/phone-tests.yml',
       '.github/workflows/card-questions.yml',
+      'scripts/map-chat.mjs',
     ])
       expect(needs(file), file).toEqual([]);
     // guardrails.yml and the actions it uses are what the shared jobs run, and every script, the agent team's and research team's too, keeps the shared jobs.
