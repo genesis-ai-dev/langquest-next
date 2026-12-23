@@ -40,7 +40,8 @@ Expected:
   - "Sync and offline", with one of: "Checking this device…", "No passages
     kept on this device yet", "{n} passage(s) on this device", or
     "{ready} of {n} passage(s) ready on this device" (nothing is waiting
-    or refused here; ACCT-011 has those lines).
+    or refused here; ACCT-011 has those lines). On the web it is "Sync",
+    with "All uploaded" (WEB-029), here and in the tests below.
   - "Language", with the name of the language the app shows, in that
     language ("English").
   - On iOS and Android, "Notifications", a switch, with "Hear about
@@ -128,7 +129,7 @@ Expected:
   badge beside it says it again
   (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md).
 - After step 3, the sub-line says how ready the device is again ("{n} passages on this device" or the like, as in
-  ACCT-001).
+  ACCT-001), and on the web "All uploaded".
 
 Resets: P-SUBMITTED has one more note.
 
@@ -294,6 +295,8 @@ Expected:
   sync this organization" (PEOPLE-046, SYNC-018); when it refuses some
   work, "Refused · {n}" (SYNC-019). These come before waiting work.
 - Tapping the row at any point opens "Sync and offline".
+- Web: with nothing waiting or refused, the row says "All uploaded"
+  (WEB-029). The web test opens the page as a phone (`e2e/asPhone.ts`).
 
 ### ACCT-012 Send diagnostics is on by default and can be turned off
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Manual

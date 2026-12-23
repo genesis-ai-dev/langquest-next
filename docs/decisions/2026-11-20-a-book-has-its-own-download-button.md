@@ -114,3 +114,7 @@ Amended (2026-12-15, Carl Sauder): a book's own Download button says the size it
 Amended (2026-12-16, Carl Sauder): a kept passage is ready only once its Bible text is worked out and on the phone too, like its guide's files and its reference audio. Before, a book's download could say it was done while the text its sheet had sized was still to come. Text that cannot come now, Bible Brain's text offline or a chapter it refuses, is named and not waited for (docs/decisions/2026-12-16-a-downloads-sheet-counts-by-the-lists-types.md).
 
 Amended (2026-12-23, Carl Sauder): while the bar under a book's header counts its files, the header says only the state ("Downloading for offline"), with no count: "3 of 28" over "97 of 122 files" were two answers to one question. When no bar shows, the count names what it counts ("Waiting to download · 40 of 97 passages"). The line stays, so the passages do not move. A file that several of the book's passages use counts once (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md).
+
+Amended (2026-12-23, Carl Sauder): a book and a section have these buttons
+on a phone only
+(docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md).

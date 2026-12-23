@@ -20,6 +20,7 @@
 // - REV-052 to 056 (LAN-317): each a passage nobody recorded, with a version REV's device does not hold.
 // - REV-074 (LAN-505): a passage nobody recorded, with TRANS's Version 1, reviewed across an update's restart.
 import type { Page } from '@playwright/test';
+import { asPhone } from '../asPhone';
 import {
   back, button, byId, deviceEvents, expect, expectNothingRefused, expectSent, field, primary,
   screenText, tab, test, text
@@ -611,6 +612,7 @@ test('REV-021 Nothing to review yet', async ({ page }) => {
 });
 
 test('REV-022 Review offline', async ({ page, context }) => {
+  await asPhone(page);
   await open(page, world(), 'REV');
   await startCheck(page, 'P-S');
   await byId(page, 'header-close').click();
@@ -628,6 +630,7 @@ test('REV-022 Review offline', async ({ page, context }) => {
 });
 
 test('REV-023 A review the server refuses is not lost silently', async ({ page, context }) => {
+  await asPhone(page);
   const w = world();
   await publishVersion(w, 'TRANS', 'P-Q4', { parts: 2 });
   await open(page, w, 'REV');
@@ -728,6 +731,8 @@ const FEEDBACK = 'Or type it — what worked, what didn\'t';
 
 /** REV on the record of a passage of TRANS's that REV's device holds the events of, and not the audio. */
 async function onUnkeptRecord(page: Page, label: string): Promise<void> {
+  // The line that says it is not kept is a phone's.
+  await asPhone(page);
   await open(page, world(), 'REV');
   await caughtUp(page, world(), 'REV');
   await openLabel(page, label);
@@ -1187,6 +1192,7 @@ test('REV-041 Record a fix answers the feedback with Version 2 @p0', async ({ pa
 });
 
 test('REV-042 Record a fix offline', async ({ page, context }) => {
+  await asPhone(page);
   await open(page, world(), 'TRANS');
   await openRecord(page, world(), 'P-Q2');
   // Kept on the device first: a fix starts from Version 2's parts, and a draft with a part that is not here is

@@ -32,6 +32,7 @@ import { hasStepMarks, stepMarksHelp } from '../passage/stepMarksModel';
 import { useHasStudy } from '../study/useHasStudy';
 import { filterLabel, sentences, type Entry } from './mapModel';
 import { PassageSaveButton } from './NearbySave';
+import { OFFERS_OFFLINE } from '../sync/offersOffline';
 
 /** What the "Next" disc's icon says is to be done there, for help mode (rule 3). */
 function nextIconLine(icon: IconName): string | null {
@@ -364,10 +365,12 @@ function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; e
           {props.changed ? <ChangedMark /> : null}
         </View>
       )}
-      // Its download button at the end, beside the step marks (decisions.md 166).
-      right={marks && <PassageMarks s={e.s} />}
-      // Or, offline with a teammate in range who holds it, the button that saves it from their phone (2026-11-30).
-      action={<PassageSaveButton ctx={ctx} languageId={ctx.params['languageId'] ?? ctx.languageId} unitId={e.unitId} what={title} testID={`download-${e.unitId}`} />} />
+      {...(OFFERS_OFFLINE ? {
+        // Its download button at the end, beside the step marks (decisions.md 166).
+        right: marks && <PassageMarks s={e.s} />,
+        // Or, offline with a teammate in range who holds it, the button that saves it from their phone (2026-11-30).
+        action: <PassageSaveButton ctx={ctx} languageId={ctx.params['languageId'] ?? ctx.languageId} unitId={e.unitId} what={title} testID={`download-${e.unitId}`} />
+      } : marks ? { right: <PassageMarks s={e.s} /> } : {})} />
   );
 }
 

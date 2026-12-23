@@ -23,6 +23,7 @@ import { useLabels } from '../library/useLabels';
 import { itemName } from '../library/labelsModel';
 import { formatNumber, formatPercent } from '../i18n/format';
 import { DownloadKey, FillBanner, GroupDownloadButton, GroupOfflineBar, GroupStatusLine } from '../sync/offline';
+import { OFFERS_OFFLINE } from '../sync/offersOffline';
 import { useBookOffline } from '../sync/useGroupOffline';
 
 import { indexesFor } from '../sync/indexes';
@@ -299,7 +300,7 @@ function OutlineMap(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; l
   const all = useMemo(() => props.entries.map((e) => e.unitId), [props.entries]);
   return (
     <>
-      <DownloadKeyLink />
+      {OFFERS_OFFLINE ? <DownloadKeyLink /> : null}
       {/* A save from a teammate's phone, a section's or a passage's: its sheet, or how the quiet room's sessions are doing,
           once over all the sections, as over a book's chapters (Carl, 2026-12-09). */}
       <NearbySaveBar ctx={props.ctx} languageId={props.languageId} unitIds={all} what={languageName(props.ctx.org.state, props.languageId)} />
@@ -309,7 +310,8 @@ function OutlineMap(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; l
         return (
           <HelpRow key={name} of="map.section">
             <View style={{ gap: space.sm }}>
-              <SectionLabel label={name} action={<SectionDownload ctx={props.ctx} languageId={props.languageId} unitIds={unitIds} name={name} testID={`download-section-${s}`} />} />
+              <SectionLabel label={name}
+                {...(OFFERS_OFFLINE ? { action: <SectionDownload ctx={props.ctx} languageId={props.languageId} unitIds={unitIds} name={name} testID={`download-section-${s}`} /> } : {})} />
               <PassageRows ctx={props.ctx} state={props.state} kinds={props.kinds} entries={shown} mine={props.forYou}
                 onOpen={(e) => props.ctx.openPassage(e.unitId, props.languageId)} />
               <ShowMore remaining={list.length - limit} step={PAGE} onMore={() => setLimits((l) => ({ ...l, [name]: limit + PAGE }))} />
@@ -566,7 +568,7 @@ function Tile(props: { ctx: Ctx; c: ChapterTile; languageId: string; what: strin
     <ChapterTileView {...(props.testID ? { testID: props.testID } : {})} n={c.n} stage={chapterStage(c.tone)} dim={!c.matches} current={!!props.current} disabled={parts === 0} label={label} onPress={props.onPress}
       help={help}
       corner={props.changed ? <ChangedMark /> : undefined}
-      below={only ? <PassageSaveButton ctx={props.ctx} languageId={props.languageId} unitId={only.unitId} what={props.what} testID={`download-${only.unitId}`} size={40} fill /> : undefined} />
+      below={only && OFFERS_OFFLINE ? <PassageSaveButton ctx={props.ctx} languageId={props.languageId} unitId={only.unitId} what={props.what} testID={`download-${only.unitId}`} size={40} fill /> : undefined} />
   );
 }
 
@@ -611,8 +613,9 @@ export function BookMap(ctx: Ctx) {
     : undefined;
   // The demo's book (MapBook): the book's name and how many of its passages are recorded, and under that where they
   // stand on this device: the book's counts in one place, not one "of 97 passages" over another (Carl, 2026-11-23).
+  const recordedLine = inLanguage(t('map.book.sub', { count: entries.length, recorded: fmt(recordedCount) }));
   const header = <Header title={title} crumbs={crumbs} onBack={ctx.back}
-    subNode={<GroupStatusLine group={bookGroup} lead={inLanguage(t('map.book.sub', { count: entries.length, recorded: fmt(recordedCount) }))} testID="book-status" />}
+    {...(OFFERS_OFFLINE ? { subNode: <GroupStatusLine group={bookGroup} lead={recordedLine} testID="book-status" /> } : { sub: recordedLine })}
     {...(filterLink ? { action: filterLink } : {})} />;
   if (!languageId || (!book && bookId !== OTHER)) {
     return <Screen header={header}><EmptyState icon="book" title={t('map.book.notHere')} sub={t('map.book.notHereSub')} /></Screen>;
@@ -647,9 +650,13 @@ export function BookMap(ctx: Ctx) {
           <FullKey none={chapters.some((c) => c.tone === 'none')} />
         </>
       ) : null}
-      {/* Every book's passages have download buttons, tiles or rows: their marks, each one named. */}
-      <SectionLabel label={t('offline.key.title')} />
-      <DownloadKey />
+      {/* On a phone every book's passages have download buttons, tiles or rows: their marks, each one named. */}
+      {OFFERS_OFFLINE ? (
+        <>
+          <SectionLabel label={t('offline.key.title')} />
+          <DownloadKey />
+        </>
+      ) : null}
     </FilterSheet>
   );
   // The less likely way on, quiet, under the chapters: shaping the book, for those who may. It opens the ways to
@@ -664,7 +671,7 @@ export function BookMap(ctx: Ctx) {
   // Over the book's passages: what downloading them brings, and the button that does it (decisions.md 166, LAN-316).
   // What each passage's mark means is under Filter: a link here took a row over the chapters on every book (Carl, 2026-11-23).
   // And, offline with a teammate in range who holds passages this phone lacks, saving them from that phone (2026-11-30).
-  const bookOffline = (
+  const bookOffline = !OFFERS_OFFLINE ? null : (
     <>
       <GroupOfflineBar ctx={ctx} group={bookGroup} name={title} teammate={teammate.offer} change={teammate.change} openDownload={teammate.openDownload} testID="book-offline" />
       <TeammateListSheet ctx={ctx} list={teammate.list} />

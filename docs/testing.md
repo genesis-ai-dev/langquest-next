@@ -115,6 +115,13 @@ These keep the suite fast enough to run and stable enough to trust.
 - **The export, not Metro.** The web suite runs against `npm run export:web`
   served by the Worker (`e2e/ui-web.sh`), the build people get.
   `UI_TARGET=dev` runs it on Metro for working on a test against live code.
+- **A browser, unless the test says a phone.** The web app offers nothing to
+  keep for offline
+  (`docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md`),
+  so a web test of downloads, "On this device" or Ready for offline calls
+  `asPhone` (`e2e/asPhone.ts`) before the page loads, and a film for phones
+  does too. Only a test build answers it. A test of what people get on the web
+  never does.
 - **Signals, not sleeps.** A test waits on something it can observe: a
   locator, the device log, or the test-state probe the app exposes in test
   builds (`__langquestTestState`: sync idle, pending count, writes the

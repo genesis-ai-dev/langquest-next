@@ -171,8 +171,8 @@ Roles: TRANS · Priority: P1 · Platforms: Web (390 px and 1280 px), iOS, iPad �
 Preconditions: None.
 
 Steps:
-1. At each width, open: P-NEEDS's record; its Version 1; "Me", then "Sync
-   and offline"; Back, then the account card ("Edit Account"); the recording
+1. At each width, open: P-NEEDS's record; its Version 1; "Me", then "Sync"
+   ("Sync and offline" on a device); Back, then the account card ("Edit Account"); the recording
    workspace for P-NEW; "Sign out".
 
 Expected:
@@ -180,7 +180,7 @@ Expected:
 | Screen | Phone | Tablet and desktop |
 | --- | --- | --- |
 | Passage record, Version | no tabs | tabs |
-| Sync and offline, Edit Account | no tabs | tabs |
+| Sync, Edit Account | no tabs | tabs |
 | Recording workspace | no tabs | no tabs |
 | Sign out | no tabs | no tabs |
 
@@ -339,17 +339,17 @@ Roles: TRANS, ADMIN · Priority: P1 · Platforms: Web · Run: Auto
 Preconditions: None.
 
 Steps:
-1. TRANS: on "Me", open "Sync and offline". Reload.
+1. TRANS: on "Me", open "Sync". Reload.
 2. TRANS: open the Map tab. Reload.
 3. ADMIN at 1280 px: open Reports, then "Pace". Reload.
 4. Signed out: open `/settings` directly, then sign in as TRANS.
-5. TRANS: on "Me", open "Sync and offline". Reload on a slow line, and open
+5. TRANS: on "Me", open "Sync". Reload on a slow line, and open
    the Map tab before the app has synced.
 6. TRANS: open a passage while a new version is ready. Tap the update line,
    and on a slow line open the Map tab before the app has synced.
 
 Expected:
-- Step 1: the app reopens on "Me" (the section), not Sync and offline.
+- Step 1: the app reopens on "Me" (the section), not Sync.
   Address `/settings`.
 - Step 2: LANG-A's map. Address `/map/language`.
 - Step 3: Reports, on "Overview".
@@ -392,13 +392,13 @@ Roles: TRANS · Priority: P2 · Platforms: Web · Run: Auto
 Preconditions: None.
 
 Steps:
-1. Open My Work, P-NEEDS, Me, Sync and offline, Edit Account, and Switch
+1. Open My Work, P-NEEDS, Me, Sync, Edit Account, and Switch
    Organization. Read the browser tab's title each time.
 2. Sign out and read it on Sign In.
 
 Expected:
 - "My Work · LangQuest", "Passage Record · LangQuest", "Me · LangQuest",
-  "Sync and offline · LangQuest", "Edit Account · LangQuest",
+  "Sync · LangQuest", "Edit Account · LangQuest",
   "Switch Org · LangQuest", "Sign In · LangQuest".
 - The title follows the app's language (in Spanish, the screen's Spanish
   name, then "· LangQuest").
@@ -563,3 +563,35 @@ Expected:
 Resets: unblock both (MOD-012).
 
 Changed (2026-10-16, decision 134): no toast offers Undo; "Unblock" (MOD-012) takes a block back, and every toast lasts 3.5 s on the web.
+
+### WEB-029 The web app offers nothing to keep for offline
+Roles: TRANS, REV · Priority: P1 · Platforms: Web (390 px and 1280 px) · Run: Auto
+
+The web app needs a connection to open (WEB-027), so it does not offer to
+download anything (`docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md`).
+
+Preconditions: None.
+
+Steps:
+1. TRANS: read My Work, then on the Map tap "Luke". Tap "Filter", read the
+   sheet and close it.
+2. Open P-NEEDS and read its top.
+3. On "Me", read the "Sync" row and tap it.
+4. REV: once the app has caught up, go offline with the page open. Open
+   P-SUBMITTED and start the review.
+
+Expected:
+- Step 1: no download buttons and no "Offline storage" card. The header says
+  "Alpha · {recorded} of 97 recorded" and nothing about this device; the
+  passages come straight under it. Filter has no "What the download buttons
+  mean".
+- Step 2: nothing says whether the passage is on this device.
+- Step 3: the row says "All uploaded". The screen is titled "Sync". It has the
+  status card, "Uploads", and "If the connection drops": "Keep this page open
+  and go on working. Don't reload it: LangQuest can't open in a browser without
+  a connection. To work offline, use LangQuest on a phone." There is no "Ready
+  for offline". At 1280 px the picture shows a computer and is no wider than
+  400 px.
+- Step 4: Version 1 plays and "Next: decide" is enabled: a browser keeps the
+  recordings of a person's own passages by itself, for a tab left open.
+- Where backups are on, "Upload a backup" is still on the screen.

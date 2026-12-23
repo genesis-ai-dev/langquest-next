@@ -6,6 +6,7 @@
 // 03-home-and-navigation-b.spec.ts; phone-only tests are Maestro flows
 // (apps/mobile/test/maestro/flows/NAV-*.yaml).
 import type { Browser, Page } from '@playwright/test';
+import { asPhone } from '../asPhone';
 import {
   askTeam, askToJoin, createEmptyOrg, headerTitle, labels, leaveBookWaiting, litTab, settled
 } from './nav-helpers';
@@ -318,13 +319,14 @@ test('NAV-011 Next for you: a record request opens the passage @p0', async ({ pa
 });
 
 test('NAV-012 Then: three rows, and the rest one tap on', async ({ page }) => {
+  await asPhone(page);
   await open(page, 'TRANS');
   await expect(text(page, 'Then')).toBeVisible();
   const rows = ['P-Q3', 'P-Q2', 'P-Q1'] as const;
   for (const k of rows) await expect(text(page, label(k))).toBeVisible();
   for (const k of ['P-NEW', 'P-DRAFT', 'P-NEEDS'] as const) await expect(text(page, label(k))).toHaveCount(0);
   await expect(text(page, 'Record · asked by Cora Coordinator')).toBeVisible();
-  // Each row ends with its passage's download button, so "ready offline" shows before the passage opens (LAN-19, decisions.md 166).
+  // On a phone each row ends with its passage's download button, so "ready offline" shows before the passage opens (LAN-19, decisions.md 166).
   for (const k of rows) await expect(byId(page, `work-download-${W().passages[k].unitId}`)).toHaveAttribute('aria-label', /^(On this device|Download for offline|Downloading for offline|Only \d+ of \d+ files|Not on this device yet|Checking this device…)/);
   await button(page, '3 more for you').click();
   const all = await screen(page);
@@ -780,7 +782,7 @@ test('NAV-060 Header Back and ✕', async ({ page }) => {
 // ---- Sync chip ---------------------------------------------------------------------------------
 
 // docs/decisions/2026-11-30-share-nearby-in-every-header.md: the sync icon in every header, not My Work's alone; it opens
-// Sync and offline from wherever it is. (The Share nearby button beside it is a phone's alone: the web has none.)
+// Sync, which a phone calls Sync and offline, from wherever it is. (The Share nearby button beside it is a phone's alone: the web has none.)
 test('NAV-096 The sync icon is in every header and opens Sync and offline @p0', async ({ page }) => {
   await open(page, 'TRANS');
   const icon = () => byId(page, 'sync-indicator').locator('visible=true').first();
@@ -788,17 +790,17 @@ test('NAV-096 The sync icon is in every header and opens Sync and offline @p0', 
     await tab(page, where).click();
     await expect(icon()).toBeVisible();
   }
-  // A screen with Back: Sync and offline's own header has it too, and Back leaves it.
+  // A screen with Back: Sync's own header has it too, and Back leaves it.
   await icon().click();
-  await expect.poll(() => headerTitle(page)).toBe('Sync and offline');
+  await expect.poll(() => headerTitle(page)).toBe('Sync');
   await expect(icon()).toBeVisible();
   await back(page).click();
   await expect.poll(() => headerTitle(page)).toBe('Me');
-  // From the Map, the same: it opens Sync and offline, and Back returns to the Map.
+  // From the Map, the same: it opens Sync, and Back returns to the Map.
   await tab(page, 'map').click();
   const mapTitle = await headerTitle(page);
   await icon().click();
-  await expect.poll(() => headerTitle(page)).toBe('Sync and offline');
+  await expect.poll(() => headerTitle(page)).toBe('Sync');
   await back(page).click();
   await expect.poll(() => headerTitle(page)).toBe(mapTitle);
 });

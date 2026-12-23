@@ -3478,7 +3478,9 @@
       "syncNowHelp": "立即上传等待中的内容，并下载新内容。",
       "eventHelp": "打开这项更改所涉及的经段。",
       "title": "同步与离线",
+      "titleWeb": "同步",
       "rowHelp": "打开本设备上传和下载的内容，以及为离线工作保存的内容。",
+      "rowHelpWeb": "打开本设备上传和下载的内容。",
       "fold": {
         "join": "{{a}} · {{b}}",
         "refused": "被服务器拒绝",
@@ -4534,7 +4536,9 @@
   "offline": {
     "onDevice": "在本设备上",
     "downloading": "正在下载以便离线使用",
+    "downloadingWeb": "正在下载",
     "connectToFinish": "出行前请联网完成下载。",
+    "connectToFinishWeb": "请联网完成下载。",
     "teammateToFinish": "其余的可以由队友的手机带过来。",
     "stayConnected": "请保持联网，直到完成。",
     "reason": {
@@ -4558,19 +4562,20 @@
       "thisLanguage": "这种语言",
       "readyTitle": "可以离线使用",
       "alwaysTitle": "始终在本设备上",
-      "alwaysBody": "{{language}}中每个经段的文字、状态和历史记录。有人请你做的、你做过的或你选择保存的经段的音频。",
       "alwaysBodyStudy": "{{language}}中每个经段的文字、状态和历史记录。有人请你做的、你做过的或你选择保存的经段的音频、学习图片、地图和学习音频。",
       "needsTitle": "需要联网",
-      "needsNotDownloaded": "未下载经段的音频。",
       "needsNotDownloadedStudy": "未下载经段的音频和学习资料。",
       "needsFilms": "学习影片。",
-      "needsStudyWeb": "网页版中的学习图片、地图和学习音频。",
       "needsReports": "报告。",
       "needsOtherLanguages": "其他语言。联网时打开一种语言，就能把它更新到最新。",
       "bullet": "• {{line}}",
       "notSent_other": "你保存的经段中有 {{count, number}} 段录音还没有从录制它们的设备上传，所以任何设备都还无法下载。",
       "worksOffline": "离线能用什么",
       "worksOfflineHelp": "显示始终在本设备上的内容，以及需要联网的内容。"
+    },
+    "web": {
+      "title": "如果网络断开",
+      "body": "请保持此页面打开，继续工作。不要重新加载：没有网络连接时，LangQuest 无法在浏览器中打开。要离线工作，请在手机上使用 LangQuest。"
     },
     "keepHelp": "把它的音频保存在本设备上，不联网也能用。",
     "stopKeepingHelp": "允许本设备在需要空间时删除它的音频。",
