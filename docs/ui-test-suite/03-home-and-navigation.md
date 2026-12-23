@@ -909,6 +909,6 @@ Steps:
 
 Expected:
 - Offline, a small chip reads "Offline" beside the bell.
-- With the note waiting, it reads "1 to send".
+- With the note waiting, it reads "Offline, 1 passage waiting to upload".
 - Tapping the chip opens Sync (12 SYNC).
-- Back online, the chip goes away once the note is sent (G10.3).
+- Back online, the icon says so no more once the note is uploaded (G10.3).

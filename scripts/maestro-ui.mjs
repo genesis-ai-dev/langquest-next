@@ -257,6 +257,8 @@ for (const [key, p] of Object.entries(world.passages)) {
   const k = key.toUpperCase().replace(/-/g, '_');
   env[k] = p.label;
   env[`${k}_REF`] = p.ref;
+  // Its download button in a list carries its id in the testID (download-<id>).
+  env[`${k}_UNIT`] = p.unitId;
   // What to type in the Map's search to list it: its book and chapter ("Luke 13").
   env[`${k}_SEARCH`] = p.ref.replace(/:.*$/, '');
 }

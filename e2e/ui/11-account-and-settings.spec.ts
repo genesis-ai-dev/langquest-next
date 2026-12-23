@@ -160,8 +160,8 @@ test('ACCT-004 Waiting work shows on Me\'s "Sync and offline" row', async ({ pag
   await addNoteUI(page, world(), 'P-SUBMITTED', 'ACCT-004 waiting note', { offline: true });
   await openMe(page);
   const sync = row(page, 'Sync and offline');
-  await expect(sync).toContainText('1 passage waiting to upload');
-  await expect(sync).toContainText(/upload1$/);
+  // The line says it, and no badge beside it says it again.
+  await expect(sync).toContainText(/1 passage waiting to upload$/);
   await offline(page, false);
   await expect(sync).not.toContainText('waiting to upload', { timeout: 45_000 });
   await expectSent(page, world());
@@ -242,11 +242,10 @@ test('ACCT-011 The Sync and offline row on Me says what needs noticing, else how
   await expect(sync).toContainText(ready);
   await addNoteUI(page, world(), 'P-SUBMITTED', 'ACCT-011 waiting note', { offline: true });
   await openMe(page);
-  await expect(sync).toContainText('1 passage waiting to upload');
-  await expect(sync).toContainText(/upload1$/);
+  // The line says it, and no badge beside it says it again.
+  await expect(sync).toContainText(/1 passage waiting to upload$/);
   await offline(page, false);
   await expect(sync).toContainText(ready, { timeout: 45_000 });
-  await expect(sync).not.toContainText(/upload\d$/);
   await sync.click();
   await expect(heading(page, 'Sync and offline')).toBeVisible();
 });
@@ -355,7 +354,7 @@ test('ACCT-017 A name changed offline is saved and sent later', async ({ page })
     // On the web, sign-out waits for it (ACCT-040).
     await button(page, 'Sign out').click();
     await expect(text(page, 'Not yet')).toBeVisible();
-    await expect(text(page, 'Still to send: 1 account change.', false)).toBeVisible();
+    await expect(text(page, 'Waiting to upload: 1 account change.', false)).toBeVisible();
     await button(page, 'Cancel').click();
     await openBell(page);
     const saved = await screenText(page);
@@ -699,7 +698,7 @@ test('ACCT-034 The ? explains each part of the screen', async ({ page }) => {
   await expect(tip).toBeHidden();
   await expect(byId(page, 'header-help')).toHaveAccessibleName('Turn help off');
   await button(page, 'Sign out').click();
-  await expect(button(page, /^Sign out\. Leaves this account on this device\. Work not yet sent is kept until it is\./)).toBeVisible();
+  await expect(button(page, /^Sign out\. Leaves this account on this device\. Work not uploaded yet is kept until it is\./)).toBeVisible();
   await expect(heading(page, 'Me')).toBeVisible();
   await byId(page, 'header-help').click();
   await expect(byId(page, 'header-help')).toHaveAccessibleName('Help: explain this screen');
@@ -839,10 +838,10 @@ test('ACCT-040 On the web, sign-out waits for work to send @p0', async ({ browse
   await openMe(page);
   await button(page, 'Sign out').click();
   await expect(text(page, 'Not yet')).toBeVisible();
-  await expect(text(page, 'Still to send: 1 change. This device is offline. Sign out once they have synced so they are not stranded here.')).toBeVisible();
+  await expect(text(page, 'Waiting to upload: 1 passage. This device is offline. Sign out once they are uploaded, so they are not stranded here.')).toBeVisible();
   await expect(primary(page)).toBeDisabled();
-  // A way forward: what is waiting, with Sync now (UI audit, finding 115). Offline, nothing says it is sending.
-  await expect(text(page, 'Sending…')).toHaveCount(0);
+  // A way forward: what is waiting, with Sync now (UI audit, finding 115). Offline, nothing says it is uploading.
+  await expect(text(page, 'Uploading…')).toHaveCount(0);
   await button(page, 'See what is waiting').click();
   await expect(heading(page, 'Sync and offline')).toBeVisible();
   // It opens with what waits to upload showing: the Uploads fold is open (the web export does not expose its expanded state).
@@ -904,9 +903,9 @@ test('ACCT-063 On the web, sign-out waits for a change the browser is still savi
   await expect(text(page, 'Not yet').or(text(page, 'Sign out?'))).toBeVisible();
   // The person taps Sign Out at once, before the browser has saved the note.
   if (await primary(page).isEnabled()) await primary(page).click();
-  // The browser keeps the note, and says it still has to send it.
+  // The browser keeps the note, and says it still has to upload it.
   await expect(text(page, 'Not yet')).toBeVisible({ timeout: 45_000 });
-  await expect(text(page, 'Still to send: 1 change. This device is offline. Sign out once they have synced so they are not stranded here.')).toBeVisible();
+  await expect(text(page, 'Waiting to upload: 1 passage. This device is offline. Sign out once they are uploaded, so they are not stranded here.')).toBeVisible();
   await expect(primary(page)).toBeDisabled();
   expect((await deviceEvents(page, w.languages.A.orgId, w.languages.A.languageId)).filter((r) => r.status === 'pending')).toHaveLength(1);
   await context.close();
@@ -961,7 +960,7 @@ test('ACCT-044 The Delete Account screen says what goes and what stays @p0', asy
   await expect(primary(page)).toHaveAccessibleName('Cancel');
   await expect(deleteButton(page)).toBeEnabled({ timeout: 30_000 });
   const all = await screenText(page);
-  expect(all).not.toMatch(/You're offline|Send your work first/);
+  expect(all).not.toMatch(/You're offline|Upload your work first/);
   await expect(tab(page, 'me')).toBeHidden();
   // Deleting asks once more, by name; Cancel there keeps the account.
   await deleteButton(page).click();
@@ -993,8 +992,8 @@ test('ACCT-046 Deleting waits for work to send @p0', async ({ page }) => {
   await offline(page, true);
   await addNoteUI(page, w, 'P-SUBMITTED', 'ACCT-046 waiting note', { offline: true });
   await openDelete(page);
-  await expect(text(page, 'Send your work first')).toBeVisible();
-  await expect(text(page, 'Still to send: 1 change. Delete your account once they have synced, so your organization gets them.')).toBeVisible();
+  await expect(text(page, 'Upload your work first')).toBeVisible();
+  await expect(text(page, 'Waiting to upload: 1 passage. Delete your account once they are uploaded, so your organization gets them.')).toBeVisible();
   await expect(text(page, "You're offline")).toHaveCount(0);
   await expect(deleteButton(page)).toBeDisabled();
   await offline(page, false);
@@ -1002,7 +1001,7 @@ test('ACCT-046 Deleting waits for work to send @p0', async ({ page }) => {
   await back(page).click();
   await expect(heading(page, 'Edit Account')).toBeVisible();
   await button(page, 'Delete account').click();
-  await expect(text(page, 'Send your work first')).toBeHidden();
+  await expect(text(page, 'Upload your work first')).toBeHidden();
   await expect(deleteButton(page)).toBeEnabled();
 });
 
@@ -1020,7 +1019,7 @@ test('ACCT-064 Deleting waits for a change the browser is still saving (LAN-540)
     await deleteButton(page).click();
     await expect(text(page, /^Delete .+’s account\?$/)).toBeVisible();
     await deleteButton(page).click();
-    // The account stays, and the note goes to the team (online, the "Send your work first" banner may show only a moment).
+    // The account stays, and the note goes to the team (online, the "Upload your work first" banner may show only a moment).
     await expect(text(page, /^Delete .+’s account\?$/)).toBeHidden({ timeout: 45_000 });
     await expectSent(page, w, 'A', 45_000);
     await expect(heading(page, 'Delete Account')).toBeVisible();

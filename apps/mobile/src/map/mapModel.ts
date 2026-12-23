@@ -471,34 +471,31 @@ export function chapterRows(chapters: readonly ChapterTile[], cols: number): Cha
 
 /**
  * A tile's spoken label: the chapter and its state, then what the three
- * marks leave out (parts, for you, kept on this device, changed since
- * recorded, outside the filter). `kept` is the chapter's passages that are
- * kept on this device; the mark is green only when every kept one is ready
- * (decisions.md 61).
+ * marks leave out (parts, for you, changed since recorded, outside the
+ * filter). Whether its passage is on this device is its download button's to
+ * say, a stop of its own on the tile: the label said "kept (downloading)"
+ * for one that waited offline.
  */
-export function tileLabel(c: ChapterTile, kept: readonly { ready: boolean }[], changed: boolean): string {
+export function tileLabel(c: ChapterTile, changed: boolean): string {
   const parts = c.list.length;
-  const keptWhere = kept.length === parts ? (parts > 1 ? t('map.tile.keptAll') : t('map.tile.kept')) : t('map.tile.keptSome', { count: parts, kept: fmt(kept.length) });
-  const keptLabel = kept.length === 0 ? null : kept.every((u) => u.ready) ? keptWhere : t('map.tile.downloading', { kept: keptWhere });
   const state = c.tone === 'review' && c.steps
     ? t('map.tile.stateSteps', { state: toneLabel(c.tone), cleared: fmt(c.cleared), steps: fmt(c.steps) }) : toneLabel(c.tone);
   return clauses([
     t('map.tile.chapter', { n: fmt(c.n), state }),
     ...(parts > 1 ? [t('map.tile.parts', { count: parts })] : []),
     ...(c.mine ? [t('map.tile.forYou')] : []),
-    ...(keptLabel ? [keptLabel] : []),
     ...(changed ? [t('map.tile.changedSinceRecorded')] : []),
     ...(c.matches ? [] : [t('map.tile.outsideFilter')])
   ]);
 }
 
-/** What help mode says a chapter tile does, and what the marks on it mean: the corner shows the kept mark, else the changed flag. */
-export function tileHelp(c: ChapterTile, kept: readonly { ready: boolean }[], changed: boolean): string {
+/** What help mode says a chapter tile does, and what the marks on it mean. */
+export function tileHelp(c: ChapterTile, changed: boolean): string {
   const parts = c.list.length;
   return [
     parts > 1 ? t('map.tile.pickHelp', { count: parts }) : parts === 1 ? t('map.tile.openHelp') : t('map.tile.noneHelp'),
     parts ? t('map.tile.marksHelp') : null,
-    kept.length ? (kept.every((u) => u.ready) ? t('map.marks.keptHelp') : t('map.marks.downloadingHelp')) : changed ? t('map.marks.changedHelp') : null,
+    changed ? t('map.marks.changedHelp') : null,
     c.matches ? null : t('map.tile.outsideHelp')
   ].filter(Boolean).join(' ');
 }

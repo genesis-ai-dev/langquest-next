@@ -34,17 +34,17 @@ tags:
     visible:
       id: "sync-ready"
     timeout: 10000
-- assertNotVisible: ".*to receive.*"
+- assertNotVisible: ".*of audio to download.*"
 # (The coordinator runs sync-wrap.ts rev-voice-note now.)
 - extendedWaitUntil:
-    visible: ".*1 recording to receive.*"
+    visible: ".*of audio to download.*"
     timeout: 180000
 # A local server sends it too fast to be sure of catching the speed.
 - assertVisible:
-    text: ".*1 recording to receive · .*(B|KB|MB)/s.*"
+    text: ".*Downloading for offline · .*(B|KB|MB)/s.*"
     optional: true
 - extendedWaitUntil:
-    notVisible: ".*to receive.*"
+    notVisible: ".*of audio to download.*"
     timeout: 120000
 # It plays offline on the passage: its file is on this phone.
 - tapOn:

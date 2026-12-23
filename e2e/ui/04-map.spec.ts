@@ -77,8 +77,9 @@ const DOWNLOAD_ALL = /^Download( · .+)?$/;
  * Where Luke's passages stand on this device, in its header under how many are recorded: none, some or all, or on the
  * way; all of them, with what they lack (the web UI tests' Bible Brain is out of reach, so reference audio can't come).
  * Before any is chosen, the passages kept as the person's work are counted apart while they come (Carl, 2026-12-02).
+ * While a bar counts the files, the header says the state alone (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md).
  */
-const BOOK_STATUS = /^(Checking this device…|Not on this device|\d+ of 97 on this device|On this device( · .+)?|(Downloading for offline|Waiting to download) · \d+ of 97|(Downloading|Waiting to download) your passages · \d+ of \d+)$/;
+const BOOK_STATUS = /^(Checking this device…|Not on this device|\d+ of 97 on this device|On this device( · .+)?|(Downloading for offline|Waiting to download)( · \d+ of 97 passages)?|(Downloading|Waiting to download) your passages( · \d+ of \d+ passages?)?)$/;
 const closeSheet = (page: Page) => page.getByRole('button', { name: 'Close' }).locator('visible=true').first().click({ position: { x: 10, y: 10 } });
 
 // ---- All languages -------------------------------------------------------------------------
@@ -566,12 +567,12 @@ test('MAP-036 A whole book downloads for offline with one button', async ({ brow
   await primary(page).click();
   // Every passage is kept, and no row offers a download any more.
   await expect(byId(page, 'book-offline-download')).toHaveCount(0);
-  // Where the button was, how many of the files the passages need are here, until all are; the header counts passages.
+  // Where the button was, how many of the files the passages need are here, until all are; the header says the state, with no second count.
   const progress = byId(page, 'book-offline-progress');
   await expect.poll(async () => ((await progress.count()) ? await progress.getAttribute('aria-label') : await status.textContent()))
-    .toMatch(/^(Checking this device…|\d+ of [\d,]+ files?|On this device( · .+)?|(Downloading for offline|Waiting to download) · \d+ of 97)$/);
+    .toMatch(/^(Checking this device…|\d+ of [\d,]+ files?|On this device( · .+)?|(Downloading for offline|Waiting to download)( · \d+ of 97 passages)?)$/);
   // Kept: coming down, waiting its turn, or here; never "Not on this device" as if nothing had been asked (Carl, 2026-11-23).
-  await expect(status).toHaveText(/^(On this device( · .+)?|(Downloading for offline|Waiting to download) · \d+ of 97)$/);
+  await expect(status).toHaveText(/^(On this device( · .+)?|(Downloading for offline|Waiting to download)( · \d+ of 97 passages)?)$/);
   // What the book includes can be changed from the same row once nothing is coming: beside a download's bar it would not
   // fit a phone's row (docs/offline-content-plan.md section 2).
   await expect.poll(async () => (await progress.count()) + (await byId(page, 'book-offline-change').count())).toBe(1);
