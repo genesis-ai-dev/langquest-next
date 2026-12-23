@@ -6,7 +6,7 @@ import { NOTHING_TO_CARRY, type CarrySeen } from '../src/nearby/readyToCarryMode
 import { nearbyRowShown } from '../src/nearby/nearbyRowModel';
 import {
   CAME_WORDS, connectHelp, endedWords, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, nearbyButtonOf, nearbyRowWords, sameNearbyButton, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
-  permissionWordsOf, setUpNeedOf, SWITCH_PERMISSION_WORDS, switchLineOf, teammateRowsOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
+  permissionWordsOf, setUpNeedOf, SWITCH_PERMISSION_WORDS, switchLineOf, teammateRowsOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, sharingNow, type SwitchFacts
 } from '../src/nearby/shareNearbyModel';
 
 // Share nearby's states (docs/nearby-sync-plan.md 5.8, section 8): tested through the model, since
@@ -462,5 +462,39 @@ describe('the Share nearby button in every header', () => {
     expect(permissionWordsOf(false)).toBe(SWITCH_PERMISSION_WORDS);
     // A phone that wears a cover has no switch and shares only from the screen, after a press (decision 231).
     expect(permissionWordsOf(true)).toBe(PERMISSION_WORDS);
+  });
+});
+
+// Carl's test of three phones, 2026-12-23: the iPhone's full-speed share was tapped for one Android and moved files with the
+// other, and its card named the first throughout. Why: a person holds the phones close to the one the card names.
+describe('whom a full-speed share says it is sharing with', () => {
+  const mate = (key: string, state: TeammateState) => ({ tag: `t-${key}`, key, profileId: `p-${key}`, older: false, state });
+  const under = (tag: string | null) => ({ tag, role: 'i' as const, eventsIn: 0, eventsOut: 0, filesIn: 0, filesOut: 0, guideFilesIn: 0, docsIn: 0 });
+  const at = (teammates: ReturnType<typeof mate>[], over: { current?: ReturnType<typeof under> | null; level?: boolean; keys?: string[] } = {}) =>
+    sharingNow({ sharing: { keys: over.keys ?? ['sam'], until: 0 }, teammates, current: over.current ?? null, level: over.level ?? false });
+
+  it('the phone the session is with, whoever it was tapped for', () => {
+    expect(at([mate('sam', 'here'), mate('ana', 'exchanging')], { current: under('t-ana') })).toEqual({ title: 'nearby.share.title', profileId: 'p-ana', busy: false });
+    // Not known yet who connected: nobody is named.
+    expect(at([mate('sam', 'here')], { current: under(null) })).toEqual({ title: 'nearby.share.titleAll', profileId: null, busy: false });
+  });
+
+  it('with no session yet, that it waits for the one it was tapped for, and whether that phone is busy', () => {
+    expect(at([mate('sam', 'here'), mate('ana', 'done')])).toEqual({ title: 'nearby.save.waitingTitle', profileId: 'p-sam', busy: false });
+    expect(at([mate('sam', 'busy')])).toEqual({ title: 'nearby.save.waitingTitle', profileId: 'p-sam', busy: true });
+    // Out of range: still the one waited for, without a name.
+    expect(at([])).toEqual({ title: 'nearby.save.waitingTitle', profileId: null, busy: false });
+  });
+
+  it('once shared with them, or up to date, it waits for nobody; for several it names none', () => {
+    for (const state of ['done', 'shared', 'waiting'] as const) expect(at([mate('sam', state)])).toEqual({ title: 'nearby.share.title', profileId: 'p-sam', busy: false });
+    expect(at([mate('sam', 'here')], { level: true }).title).toBe('nearby.share.title');
+    expect(at([mate('sam', 'busy')], { keys: ['sam', 'ana'] }).title).toBe('nearby.share.titleAll');
+  });
+
+  it('a busy teammate\'s row says so, unless all are up to date', () => {
+    expect(teammateRowsOf([mate('sam', 'busy')], [])[0]!.state).toBe('busy');
+    expect(teammateRowsOf([mate('sam', 'busy')], [], false, { level: true })[0]!.state).toBe('done');
+    expect(has(en, TEAMMATE_WORDS.busy)).toBe(true);
   });
 });

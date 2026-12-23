@@ -331,6 +331,9 @@ describe('hosting and joining', () => {
     f.fail.set('join', coded('JOIN_TIMEOUT'));
     await expect(radio.join('hotspot', { kind: 'hotspot' })).rejects.toMatchObject({ code: 'JOIN_TIMEOUT' });
     expect(radio.joiningHotspot()).toBe(false);
+    // Sync's own time where it gives one: an iPhone's person reads the question first (2026-12-23).
+    await expect(radio.join('hotspot', { kind: 'hotspot' }, 50_000)).rejects.toMatchObject({ code: 'JOIN_TIMEOUT' });
+    expect(f.calls.at(-1)!.at(-1)).toBe(50_000);
   });
 
   // The audit of 2026-12-11: one Cancel on "wants to join Wi-Fi network" brought the next network's question, and the next session's.

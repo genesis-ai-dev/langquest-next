@@ -267,6 +267,8 @@ export interface ListPart {
    * it, whatever `there` says (Carl, 2026-12-16; before, such a part read as one it has none of).
    */
   thereAtLeast?: true;
+  /** In the list of the teammate in range who brings most (`bestTeammateVia`): that teammate's install key. */
+  from?: string;
   /** Fixed only in a list from a teammate's phone: a Bible Brain Bible a phone may keep, which still comes from Bible Brain alone. */
   later?: true;
 }
