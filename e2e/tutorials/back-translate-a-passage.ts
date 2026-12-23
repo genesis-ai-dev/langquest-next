@@ -57,7 +57,8 @@ export const backTranslateAPassage: Tutorial = {
     },
     {
       screen: 'back_translation',
-      part: (page) => [button(page, /^Part 1/), button(page, /^Part 3/)],
+      // The rows, not the record button: in some languages its name begins with "Part 1" too.
+      part: (page) => [button(page, /^Part 1(,|$)/), button(page, /^Part 3(,|$)/)],
       say: 'The recording comes in its parts. You say each one, in turn.'
     },
     {
