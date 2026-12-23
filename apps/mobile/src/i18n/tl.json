@@ -6111,9 +6111,12 @@
       "noSteps": "Walang hakbang ng pagrepaso ang daloy ng wikang ito, kaya tapos na ang siping na-record.",
       "sub": "Ilan sa mga na-record na sipi ang nakalampas sa bawat hakbang, at ilan ang naghihintay rito.",
       "checkpoint": "Checkpoint",
-      "cleared": "{{cleared}} ang nakalampas",
-      "clearedWaiting": "{{cleared}} ang nakalampas · {{waiting}} ang naghihintay",
-      "bar": "{{name}}: {{share}} ang nakalampas"
+      "cleared_one": "{{count, number}} ang nakalampas",
+      "cleared_other": "{{count, number}} ang nakalampas",
+      "waiting_one": "{{count, number}} ang naghihintay",
+      "waiting_other": "{{count, number}} ang naghihintay",
+      "bar_one": "{{name}}: {{share}} ang nakalampas",
+      "bar_other": "{{name}}: {{share}} ang nakalampas"
     },
     "settings": {
       "saved": "Nai-save.",

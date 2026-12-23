@@ -6369,9 +6369,15 @@
       "noSteps": "O fluxo deste idioma não tem etapas de revisão, então uma passagem gravada já está pronta.",
       "sub": "Quantas passagens gravadas passaram por cada etapa, e quantas esperam nela.",
       "checkpoint": "Ponto de controle",
-      "cleared": "{{cleared}} passaram",
-      "clearedWaiting": "{{cleared}} passaram · {{waiting}} esperando",
-      "bar": "{{name}}: {{share}} passaram"
+      "cleared_one": "{{count, number}} passou",
+      "cleared_many": "{{count, number}} passaram",
+      "cleared_other": "{{count, number}} passaram",
+      "waiting_one": "{{count, number}} esperando",
+      "waiting_many": "{{count, number}} esperando",
+      "waiting_other": "{{count, number}} esperando",
+      "bar_one": "{{name}}: {{share}} passou",
+      "bar_many": "{{name}}: {{share}} passaram",
+      "bar_other": "{{name}}: {{share}} passaram"
     },
     "settings": {
       "saved": "Salvo.",

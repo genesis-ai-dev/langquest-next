@@ -6111,9 +6111,12 @@
       "noSteps": "इस भाषा के क्रम में कोई समीक्षा चरण नहीं है, इसलिए रिकॉर्ड हुआ अंश पूरा माना जाता है।",
       "sub": "कितने रिकॉर्ड हुए अंश हर चरण पार कर चुके हैं, और कितने उस पर इंतज़ार कर रहे हैं।",
       "checkpoint": "चेकपॉइंट",
-      "cleared": "{{cleared}} पार हुए",
-      "clearedWaiting": "{{cleared}} पार हुए · {{waiting}} इंतज़ार में",
-      "bar": "{{name}}: {{share}} पार हुए"
+      "cleared_one": "{{count, number}} पार हुआ",
+      "cleared_other": "{{count, number}} पार हुए",
+      "waiting_one": "{{count, number}} इंतज़ार में",
+      "waiting_other": "{{count, number}} इंतज़ार में",
+      "bar_one": "{{name}}: {{share}} पार हुए",
+      "bar_other": "{{name}}: {{share}} पार हुए"
     },
     "settings": {
       "saved": "सहेजा गया।",

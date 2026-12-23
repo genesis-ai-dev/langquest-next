@@ -6111,9 +6111,12 @@
       "noSteps": "Tsarin wannan harshe ba shi da matakan bita, don haka nassin da aka naɗa ya kammala.",
       "sub": "Nassosin da aka naɗa nawa ne suka wuce kowane mataki, da nawa ke jira a wurinsa.",
       "checkpoint": "Shingen dubawa",
-      "cleared": "{{cleared}} sun wuce",
-      "clearedWaiting": "{{cleared}} sun wuce · {{waiting}} suna jira",
-      "bar": "{{name}}: {{share}} sun wuce"
+      "cleared_one": "{{count, number}} ya wuce",
+      "cleared_other": "{{count, number}} sun wuce",
+      "waiting_one": "{{count, number}} yana jira",
+      "waiting_other": "{{count, number}} suna jira",
+      "bar_one": "{{name}}: {{share}} sun wuce",
+      "bar_other": "{{name}}: {{share}} sun wuce"
     },
     "settings": {
       "saved": "An ajiye.",
