@@ -4412,12 +4412,12 @@
         "entriesJustNow_few": "{{count, number}} إدخالات · الآن",
         "entriesJustNow_many": "{{count, number}} إدخالًا · الآن",
         "entriesJustNow_other": "{{count, number}} إدخال · الآن",
-        "entriesSince_zero": "{{count, number}} إدخال منذ {{when}}",
-        "entriesSince_one": "إدخال واحد منذ {{when}}",
-        "entriesSince_two": "إدخالان منذ {{when}}",
-        "entriesSince_few": "{{count, number}} إدخالات منذ {{when}}",
-        "entriesSince_many": "{{count, number}} إدخالًا منذ {{when}}",
-        "entriesSince_other": "{{count, number}} إدخال منذ {{when}}"
+        "entriesSince_zero": "{{count, number}} إدخال، أقدمها {{when}}",
+        "entriesSince_one": "إدخال واحد · {{when}}",
+        "entriesSince_two": "إدخالان، أقدمهما {{when}}",
+        "entriesSince_few": "{{count, number}} إدخالات، أقدمها {{when}}",
+        "entriesSince_many": "{{count, number}} إدخالًا، أقدمها {{when}}",
+        "entriesSince_other": "{{count, number}} إدخال، أقدمها {{when}}"
       },
       "answer": {
         "rating": "{{value}} / 5",
