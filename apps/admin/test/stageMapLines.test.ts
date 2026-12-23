@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { arrange } from '../map/arrange';
 import type { Exit, Stage } from '../map/model';
-import { copyOf, stageOf } from '../map/model';
+import { copyOf, enterAt, stageOf } from '../map/model';
 import { lineScore, routeLines, type Edge, type Routes } from '../map/route';
 import { firstPoints, fitting, joined, junctions, lineThrough, movePart, moveParts, pathOf, pointAt, selfCrossings, shapeOf, stretched, tidy, together, touches, trunkOf, withoutLoops, type Box, type Point } from '../map/shape';
 import { TODAY } from '../map/today';
@@ -41,6 +41,30 @@ describe('lines that find their own way', () => {
     const b = board();
     (stageOf({ ...TODAY, stages: b.stages }, 'who')!.exits[1] as Exit).enter = 'bottom';
     expect(b.route()['who/person']!.enter).toBe('bottom');
+  });
+
+  it('go into a stage at one place, all of them, also when some have a way that goes in at another', () => {
+    const b = board();
+    const oneSide = () => {
+      const routes = b.route();
+      const sides = new Map<string, Set<string>>();
+      for (const e of b.edges()) sides.set(e.to!, (sides.get(e.to!) ?? new Set()).add(routes[e.key]!.enter));
+      expect([...sides].filter(([, s]) => s.size > 1)).toEqual([]);
+      expect(crossed(routes)).toEqual([]);
+      return routes;
+    };
+    const first = oneSide();
+    for (const s of b.stages) for (const e of s.exits) { const r = first[`${s.id}/${e.id}`]; if (r) e.shape = { ...shapeOf(r.points, r.leave, r.enter, areaAt), auto: true }; }
+    // A person puts the end of one line on another side: the others follow.
+    const map = { ...TODAY, stages: b.stages };
+    const into = b.edges().filter((e) => e.to === 'fix');
+    expect(into.length).toBeGreaterThan(2);
+    const [id, exit] = into[0]!.key.split('/') as [string, string];
+    const line = stageOf(map, id)!.exits.find((e) => e.id === exit)!;
+    line.shape = { leave: 'right', enter: 'bottom', bends: [] };
+    enterAt(map, 'fix', 'bottom');
+    const after = oneSide();
+    for (const e of into) expect(after[e.key]!.enter, e.key).toBe('bottom');
   });
 });
 

@@ -4,7 +4,7 @@
  * starts the automatic way, the space bar changes which way the line turns, Shift and a press take a corner back.
  */
 import { lineKey, type Editor } from './editor';
-import { allExits, clearLine, refusal, type Exit, type Side, type Stage } from './model';
+import { allExits, clearLine, enterAt, refusal, type Exit, type Side, type Stage } from './model';
 import { routeLines } from './route';
 import { fitting, firstPoints, joined, nearestPart, placesOf, shapeOf, tidy, throughCorners, withoutLoops, type Corner, type Point } from './shape';
 
@@ -94,11 +94,17 @@ export class Drawing {
     const pulled = { key: '~', from: this.stage.id, exit: this.exit.id, ...(leave ? { leave } : {}), ...(good && !good.line ? { to: good.stage.id } : { to: null, loose: this.at }) };
     return routeLines(view.boxes, [...view.edges().filter((e) => e.key !== this.key), pulled], view.tops)['~']?.points ?? null;
   }
+  /** The side at which the other lines go into a stage. */
+  private sideInto(stage: Stage): Side | undefined {
+    const { view } = this.editor;
+    const other = view.edges().find((e) => e.to === stage.id && e.key !== this.key);
+    return other && view.routes[other.key]?.enter;
+  }
   /** Through the corners that the person set. */
   private byHand(good: Target | null, enter?: Side): Point[] | null {
     const { boxes } = this.editor.view;
     if (good) {
-      this.made = joined({ ...this.ends, to: boxes[good.stage.id]! }, this.corners, this.flatFirst, Object.values(boxes), enter);
+      this.made = joined({ ...this.ends, to: boxes[good.stage.id]! }, this.corners, this.flatFirst, Object.values(boxes), enter ?? this.sideInto(good.stage));
       return this.made?.points ?? null;
     }
     const [start, out] = firstPoints(this.ends.from, this.exit.id, this.leave);
@@ -146,7 +152,13 @@ export class Drawing {
       const to = target.stage;
       const what = exit.to === to.id ? `Moved the line "${exit.label}"` : `Connected "${stage.name}" to "${to.name}"`;
       const shape = made && shapeOf(made.points, this.leave, made.enter, (y) => view.areaAt(y));
-      editor.commit(what, () => { clearLine(exit); exit.to = to.id; if (shape) exit.shape = shape; });
+      editor.commit(what, (map) => {
+        clearLine(exit);
+        exit.to = to.id;
+        if (!shape) return;
+        exit.shape = shape;
+        enterAt(map, to.id, shape.enter);
+      });
       if (this.end) editor.selectLine(this.key, this.at);
       return;
     }

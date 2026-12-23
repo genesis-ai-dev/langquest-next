@@ -1,6 +1,6 @@
 /**
  * How each line of the map finds its way (docs/stage-map.md): flat and upright parts only, round the stages, with few
- * turns and few crossings. Lines to the same stage share their way. A line that has a shape keeps it, also when a stage
+ * turns and few crossings. Lines to the same stage go in at one place, and share their way. A line that has a shape keeps it, also when a stage
  * at its end moves (shape.ts stretched), and new lines go round it.
  *
  * The way is the cheapest one (A*) on a grid of only the places a line may turn: beside each stage, at its middle and
@@ -135,7 +135,7 @@ class Grid {
   start(x: number, y: number, dir: number, cost: number): Start { return { i: this.xAt.get(half(x))!, j: this.yAt.get(half(y))!, dir, cost }; }
 
   /** The cheapest way from a start to a goal. A state is a place on the grid and the direction the line came from. */
-  find(starts: readonly Start[], goals: readonly Start[], net: number): { points: Point[]; dir: number } | null {
+  find(starts: readonly Start[], goals: readonly Start[], net: number): { points: Point[]; dir: number; cost: number } | null {
     const { xs, ys } = this;
     const w = xs.length;
     const cost = new Float64Array(this.size * 4).fill(Infinity);
@@ -180,7 +180,7 @@ class Grid {
     if (best < 0) return null;
     const points: Point[] = [];
     for (let s = best; s >= 0; s = cameFrom[s]!) points.unshift([xs[(s >> 2) % w]!, ys[Math.floor((s >> 2) / w)]!]);
-    return { points, dir: best & 3 };
+    return { points, dir: best & 3, cost: bestCost };
   }
 
   private stepCost(i: number, j: number, ni: number, nj: number, turns: boolean, net: number): number {
@@ -205,8 +205,16 @@ class Grid {
 
 const ENTER_BY_DIR: readonly Side[] = ['left', 'top', 'right', 'bottom'];
 
+/** The side that most of these have; the left one first. */
+const mostUsed = (sides: readonly Side[]): Side | undefined => ENTER_BY_DIR.filter((s) => sides.includes(s)).sort((a, b) => sides.filter((s) => s === b).length - sides.filter((s) => s === a).length)[0];
+/** Where the lines to one stage go in: as a person chose, or as the lines that have a shape do. */
+const sideOf = (into: readonly Edge[]): Side | undefined => mostUsed(into.flatMap((e) => e.enter ?? []))
+  ?? mostUsed(into.flatMap((e) => (e.shape && !e.shape.auto ? e.shape.enter : [])))
+  ?? mostUsed(into.flatMap((e) => e.shape?.enter ?? []));
+
 /**
- * Every line's way. `tops`: where each area starts, for the lines that have a shape. A line whose shape cannot fit now
+ * Every line's way. All lines to one stage go in at one place, as wires into a terminal do: lines that join and then
+ * part again into the same stage say nothing. `tops`: where each area starts, for the lines that have a shape. A line whose shape cannot fit now
  * finds its own way, and is not `held`. `moving`: a stage on its way to another place. Lines that do not join it stay
  * as they are, also under it.
  */
@@ -216,8 +224,13 @@ export function routeLines(boxes: Record<string, Box>, edges: readonly Edge[], t
   for (const e of edges) { const k = e.to ?? '?'; if (!nets.has(k)) nets.set(k, nets.size + 1); }
   const netOf = (e: Edge) => nets.get(e.to ?? '?')!;
 
+  const into = new Map<string, Edge[]>();
+  for (const e of edges) if (e.to) into.set(e.to, [...(into.get(e.to) ?? []), e]);
+  const sides = new Map([...into].map(([to, lines]) => [to, sideOf(lines)]));
+
   const out: Routes = {};
   for (const e of edges) {
+    if (e.shape && e.shape.enter !== sides.get(e.to ?? '')) continue;
     const passes = moving && e.from !== moving && e.to !== moving ? all.filter((b) => b !== boxes[moving]) : all;
     const held = heldRoute(e, boxes, passes, tops, netOf(e));
     if (held) out[e.key] = held;
@@ -232,7 +245,7 @@ export function routeLines(boxes: Record<string, Box>, edges: readonly Edge[], t
   for (const r of Object.values(out)) for (const [x, y] of r.base) { xs.push(x); ys.push(y); }
   const grid = new Grid(all, xs, ys);
 
-  const find = (e: Edge) => findRoute(grid, e, boxes, netOf(e));
+  const find = (e: Edge, side = sides.get(e.to ?? '')) => findRoute(grid, e, boxes, netOf(e), side);
   const layAll = (without?: string) => {
     grid.clear();
     for (const e of edges) if (out[e.key] && e.key !== without) grid.lay(out[e.key]!.base, netOf(e));
@@ -245,9 +258,24 @@ export function routeLines(boxes: Record<string, Box>, edges: readonly Edge[], t
   };
   const todo = edges.filter((e) => !out[e.key]).sort((a, b) => apart(a) - apart(b));
   layAll();
-  for (const e of todo) { const r = find(e); if (r) { out[e.key] = r; grid.lay(r.base, r.net); } }
+  for (const e of todo) { const r = find(e); if (r) { out[e.key] = r.route; grid.lay(r.route.base, r.route.net); } }
+  for (const [to, lines] of into) {
+    const used = ENTER_BY_DIR.filter((side) => lines.some((e) => out[e.key]?.enter === side));
+    if (sides.get(to) || used.length < 2) continue;
+    // Each line alone would go in at another side. Work goes from left to right, so all take the left side if one of
+    // them does. If none does, they take the side that costs least for all of them.
+    const ways = (used.includes('left') ? used.slice(0, 1) : used).map((side) => {
+      grid.clear();
+      for (const e of edges) if (out[e.key] && e.to !== to) grid.lay(out[e.key]!.base, netOf(e));
+      const found = lines.map((e) => { const r = find(e, side); if (r) grid.lay(r.route.base, r.route.net); return r; });
+      return { side, found, cost: found.reduce((sum, r) => sum + (r?.cost ?? Infinity), 0) };
+    });
+    const best = ways.sort((a, b) => a.cost - b.cost)[0]!;
+    sides.set(to, best.side);
+    lines.forEach((e, i) => { const r = best.found[i]; if (r) out[e.key] = r.route; });
+  }
   // A second look for each line, now that the others have a place.
-  if (todo.length > 1) for (const e of todo) { layAll(e.key); const r = find(e); if (r) out[e.key] = r; }
+  if (todo.length > 1) for (const e of todo) { layAll(e.key); const r = find(e, sides.get(e.to ?? '') ?? out[e.key]?.enter); if (r) out[e.key] = r.route; }
 
   spread(out, all);
   return out;
@@ -262,7 +290,7 @@ function heldRoute(e: Edge, boxes: Record<string, Box>, all: readonly Box[], top
   return line ? { points: line, base: line, leave, enter, net, held: true } : null;
 }
 
-function findRoute(grid: Grid, e: Edge, boxes: Record<string, Box>, net: number): Route | null {
+function findRoute(grid: Grid, e: Edge, boxes: Record<string, Box>, net: number, side?: Side): { route: Route; cost: number } | null {
   const from = boxes[e.from]!;
   const to = e.to ? boxes[e.to]! : null;
   const row = from.rows[e.exit] ?? from.enterY;
@@ -271,13 +299,13 @@ function findRoute(grid: Grid, e: Edge, boxes: Record<string, Box>, net: number)
   if (e.leave !== 'right') starts.push(grid.start(from.x - MARGIN, row, 2, COST.leaveLeft));
   const goals: Start[] = [];
   if (to) {
-    const sides: Record<Side, Start> = {
+    const at: Record<Side, Start> = {
       left: grid.start(to.x - MARGIN, to.enterY, 0, 0),
       top: grid.start(to.x + to.w / 2, to.y - MARGIN, 1, COST.enterTop),
       bottom: grid.start(to.x + to.w / 2, to.y + to.h + MARGIN, 3, COST.enterTop),
       right: grid.start(to.x + to.w + MARGIN, to.enterY, 2, COST.enterRight)
     };
-    goals.push(...(e.enter ? [sides[e.enter]] : Object.values(sides)));
+    goals.push(...(side ? [at[side]] : Object.values(at)));
   } else for (let dir = 0; dir < 4; dir += 1) goals.push(grid.start(e.loose![0], e.loose![1], dir, 0));
 
   const way = grid.find(starts, goals, net);
@@ -287,7 +315,7 @@ function findRoute(grid: Grid, e: Edge, boxes: Record<string, Box>, net: number)
   const points: Point[] = [[leave === 'left' ? from.x : from.x + from.w, row], ...way.points];
   if (to) points.push({ left: [to.x, to.enterY], right: [to.x + to.w, to.enterY], top: [to.x + to.w / 2, to.y], bottom: [to.x + to.w / 2, to.y + to.h] }[enter] as Point);
   const base = withoutLoops(points);
-  return { points: base, base, leave, enter, net, held: false };
+  return { route: { points: base, base, leave, enter, net, held: false }, cost: way.cost };
 }
 
 /** How often lines to different stages cross, how far they lie on each other, and how much line there is: for tests and for "Arrange". */

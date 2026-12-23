@@ -58,6 +58,12 @@ LabVIEW:
 - A new line finds its way round the stages, with few turns and crossings
   (`route.ts`, A* on the places where a line may turn). Lines to one stage
   join.
+- All lines to one stage go in at one place, as wires into a terminal do. It
+  is the left side when one of them would go there alone, because work goes
+  from left to right. If none would, it is the side that costs least for all
+  of them (`route.ts`). When a
+  person drags the end of a line to another side, the others follow
+  (`enterAt`).
 - After that it keeps its shape. When a stage moves, only the parts beside
   it get longer or shorter (`stretched`). A line that cannot fit any more
   finds its way again.

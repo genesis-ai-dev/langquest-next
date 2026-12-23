@@ -2,7 +2,7 @@
  * The steps that change a map: what Claude's chat and its suggestions may do (docs/stage-map.md). All steps of one
  * change work, or none does. Also: what differs between two maps, in words, and the map as Claude reads it.
  */
-import { AREA_COLORS, allExits, BASE, CLAUDE_MAY, clearLine, copyOf, forgetWays, hasLocked, isBase, KIND_COLORS, kindOf, likeOf, listOf, newStage, numberIn, refusal, stageOf, takeOut } from './model';
+import { AREA_COLORS, allExits, BASE, CLAUDE_MAY, clearLine, copyOf, enterAt, forgetWays, hasLocked, isBase, KIND_COLORS, kindOf, likeOf, listOf, newStage, numberIn, refusal, stageOf, takeOut } from './model';
 import type { Exit, Field, FieldType, RuleGroup, Side, Stage, StageMap, Which } from './model';
 import { type Live } from './checks';
 
@@ -164,7 +164,10 @@ const STEPS: Record<string, Do> = {
   set_line(map, step) {
     const exit = theExit(theStage(map, step.stage), step.exit);
     clearLine(exit);
-    if (['left', 'right', 'top', 'bottom'].includes(text(step.enter))) exit.enter = step.enter as Side;
+    if (['left', 'right', 'top', 'bottom'].includes(text(step.enter))) {
+      exit.enter = step.enter as Side;
+      if (exit.to) enterAt(map, exit.to, exit.enter);
+    }
     if (step.leave === 'left' || step.leave === 'right') exit.leave = step.leave;
     return `Placed the line "${exit.label}"`;
   },

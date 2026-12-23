@@ -123,6 +123,13 @@ function refusal(map, stage, exit, to) {
 function forgetWays(map, ids) {
   for (const { stage, exit } of allExits(map)) if (exit.shape?.auto && (ids.has(stage.id) || exit.to && ids.has(exit.to))) delete exit.shape;
 }
+function enterAt(map, id, side) {
+  for (const { exit } of allExits(map)) {
+    if (exit.to !== id) continue;
+    if (exit.shape && exit.shape.enter !== side) delete exit.shape;
+    if (exit.enter && exit.enter !== side) delete exit.enter;
+  }
+}
 function clearLine(exit) {
   delete exit.shape;
   delete exit.enter;
@@ -469,7 +476,10 @@ var STEPS = {
   set_line(map, step) {
     const exit = theExit(theStage(map, step.stage), step.exit);
     clearLine(exit);
-    if (["left", "right", "top", "bottom"].includes(text(step.enter))) exit.enter = step.enter;
+    if (["left", "right", "top", "bottom"].includes(text(step.enter))) {
+      exit.enter = step.enter;
+      if (exit.to) enterAt(map, exit.to, exit.enter);
+    }
     if (step.leave === "left" || step.leave === "right") exit.leave = step.leave;
     return `Placed the line "${exit.label}"`;
   },

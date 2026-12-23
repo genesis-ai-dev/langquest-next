@@ -42,3 +42,9 @@ a key of its own. It uses the team's Claude plan on a GitHub machine, so a
 message costs no more money
 (`docs/decisions/2026-12-23-the-map-chat-uses-the-claude-plan.md`).
 `ADMIN_ANTHROPIC_KEY` was never set, and is gone.
+
+Amended (2026-12-23, Caleb Koster): all lines to one stage go in at one
+place, as wires into a terminal do, and lines that share a part move
+together. Before, lines joined and then parted again into two sides of the
+same stage, which people read as two different ways. A person can still
+choose the side; it then counts for every line into that stage.
