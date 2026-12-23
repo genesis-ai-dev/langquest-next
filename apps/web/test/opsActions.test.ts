@@ -28,7 +28,7 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
   const runs: string[] = [];
   return {
     rows, done, runs,
-    startRun: async (workflow) => { runs.push(workflow); return 'started'; },
+    startRun: async (workflow, inputs) => { runs.push(inputs ? `${workflow} ${JSON.stringify(inputs)}` : workflow); return 'started'; },
     whoIs: async (token) => (token === 'aal2' ? { profileId: VIEWER, aal: 'aal2' } : token === 'aal1' ? { profileId: VIEWER, aal: 'aal1' } : null),
     globalViewerOn: async (_profile, aal) => aal === 'aal2',
     setFeedbackStatus: async (id, status) => { done.push(`feedback ${id} ${status}`); return id === FEEDBACK; },
@@ -116,15 +116,17 @@ describe('the ops dashboard\'s actions', () => {
     expect(d.rows).toEqual([{ profileId: VIEWER, action: 'tutorial_setting', target: 'lookFilms=60', result: 'ok' }]);
   });
 
-  it('starts Claude\'s look or the filming now, and says when GitHub did not', async () => {
+  it('starts Claude\'s look, the filming or the changes that wait now, and says when GitHub did not', async () => {
     expect(parseAction({ kind: 'tutorial-start', what: 'guardrails' })).toBeNull();
     const d = deps();
     expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'look' })).toEqual({ ok: true, result: 'started' });
     expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'film' })).toEqual({ ok: true, result: 'started' });
-    expect(d.runs).toEqual(['tutorial-review.yml', 'tutorials.yml']);
+    expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'change' })).toEqual({ ok: true, result: 'started' });
+    expect(d.runs).toEqual(['tutorial-review.yml', 'tutorials.yml', 'tutorial-review.yml {"changes":"true"}']);
     expect(d.rows).toEqual([
       { profileId: VIEWER, action: 'tutorial_look', target: 'tutorial-review.yml', result: 'ok', detail: 'started' },
-      { profileId: VIEWER, action: 'tutorial_film', target: 'tutorials.yml', result: 'ok', detail: 'started' }
+      { profileId: VIEWER, action: 'tutorial_film', target: 'tutorials.yml', result: 'ok', detail: 'started' },
+      { profileId: VIEWER, action: 'run_job', target: 'tutorial-changes', result: 'ok', detail: 'started' }
     ]);
     expect((await act(deps(), 'aal1', { kind: 'tutorial-start', what: 'look' })).ok).toBe(false);
     expect(await act(deps({ startRun: async () => 'refused_403' }), 'aal2', { kind: 'tutorial-start', what: 'look' })).toMatchObject({ ok: false, status: 502 });

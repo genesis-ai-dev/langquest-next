@@ -8,7 +8,7 @@ import { failed, ok, type Section } from '../section';
 import { filmingSection, type Filming } from './filming';
 import { changeLine, type LineChange } from './videoLine';
 import { youtubeUse, type YouTubeRun, type YouTubeUse } from './youtubeUse';
-import { videoStages, type LookRun, type StageRead, type VideoStages } from './videoStages';
+import { videoStages, type ReviewRun, type ReviewRuns, type StageRead, type VideoStages } from './videoStages';
 import { fixesSection, type FixPr } from './fixes';
 import { githubApi, type GitHubEnv } from './githubApi';
 import { tutorialsOf, type CardRecord, type Feedback, type Tutorials } from './ops';
@@ -94,7 +94,7 @@ export interface VideosInput {
   prs?: FixPr[] | null;
   /** How much each stage does at a time and Claude's looks (diag.ops_tutorial_stages), and the newest look an admin started, for the queues. */
   stages?: StageRead | null;
-  lookRun?: LookRun | null;
+  review?: ReviewRuns | null;
   /** The runs of the jobs that spend YouTube's day (diag.ops_youtube_runs), for the tab YouTube use. */
   runs?: YouTubeRun[] | null;
 }
@@ -998,7 +998,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         + admin.filter((a) => a.language === l && !a.tutorial && a.who === 'you').length })),
     videos, admin, worker, changes, missing, line: changeLine(feedback?.suggestions ?? [], films, input.prs, title, now),
     youtube: youtubeUse(films, input.runs ?? null, title, now),
-    stages: videoStages({ videos, films: films ?? [], suggestions: feedback?.suggestions ?? [], status, read: input.stages ?? null, lookRun: input.lookRun ?? null, filming: input.filming, found }, now)
+    stages: videoStages({ videos, films: films ?? [], suggestions: feedback?.suggestions ?? [], status, read: input.stages ?? null, review: input.review ?? null, filming: input.filming, found }, now)
   };
 }
 
@@ -1025,11 +1025,18 @@ async function statusFile(env: GitHubEnv, language: string, fetcher: typeof fetc
   return body && Array.isArray(body.videos) ? body : null;
 }
 
-/** The newest look an admin started from the dashboard (a run of tutorial-review.yml by hand): whether it waits, runs or ended. */
-async function lookRunOf(gh: ReturnType<typeof githubApi>): Promise<LookRun | null> {
-  const runs = await gh<{ workflow_runs: { status: string | null; conclusion: string | null; created_at: string; html_url: string }[] }>('/actions/workflows/tutorial-review.yml/runs?event=workflow_dispatch&branch=main&per_page=1', 'GitHub look runs');
-  const r = runs.workflow_runs[0];
-  return r ? { status: r.status ?? 'unknown', conclusion: r.conclusion, at: r.created_at, url: r.html_url } : null;
+interface ReviewRunRow { display_title?: string | null; status: string | null; conclusion: string | null; created_at: string; html_url: string }
+/** The newest look and the newest run of the changes, by the name tutorial-review.yml gives each (its run-name). */
+export function reviewRuns(rows: readonly ReviewRunRow[]): ReviewRuns {
+  const newest = (title: string): ReviewRun | null => {
+    const r = rows.find((x) => x.display_title === title);
+    return r ? { status: r.status ?? 'unknown', conclusion: r.conclusion, at: r.created_at, url: r.html_url } : null;
+  };
+  return { look: newest('Tutorial look'), change: newest('Tutorial changes') };
+}
+/** Whether Claude looks or makes changes now, by the schedule or by Run now. */
+async function reviewRunsOf(gh: ReturnType<typeof githubApi>): Promise<ReviewRuns> {
+  return reviewRuns((await gh<{ workflow_runs: ReviewRunRow[] }>('/actions/workflows/tutorial-review.yml/runs?branch=main&per_page=20', 'GitHub look runs')).workflow_runs);
 }
 
 /** `fixes` is the page's own read of the pull requests (index.ts), so one load asks GitHub for them once. */
@@ -1059,13 +1066,13 @@ export async function videosSection(env: VideosEnv, fetcher: typeof fetch = fetc
   const statuses = Promise.all(Object.keys(CHANNELS).map(async (l) => [l, await statusFile(env, l, fetcher)] as const));
   // Where each fix in the app is on GitHub (Fix it): without it a card still shows what the agent team recorded.
   const prs = fixes().then((s) => (s.state === 'ok' ? (s.data as { prs: FixPr[] }).prs : null)).catch(() => null);
-  const looks = lookRunOf(gh).catch(() => null);
-  const [d, nightly, run, files, named, lookRun] = await Promise.all([db, workflow, filming, statuses, prs, looks]);
+  const reviews = reviewRunsOf(gh).catch(() => null);
+  const [d, nightly, run, files, named, review] = await Promise.all([db, workflow, filming, statuses, prs, reviews]);
   if (!d.films && !d.feedback && !d.tutorials && !run) return failed('Could not read the database or GitHub for the tutorial videos.');
   const status: Partial<Record<string, StatusFile>> = {};
   for (const [l, f] of files) if (f) status[l] = f;
   // The dashboard's switches choose the languages; tutorials.yml's list only where the database has no switches yet.
   const chosen = Array.isArray(d.switches) ? d.switches.filter((x) => x.nightly).map((x) => x.language) : nightly;
-  const board = videoBoard({ films: d.films, feedback: d.feedback, tutorials: d.tutorials ? tutorialsOf(d.tutorials) : null, status, filming: run, nightly: chosen, prs: named, runs: d.runs, stages: d.stages, lookRun });
+  const board = videoBoard({ films: d.films, feedback: d.feedback, tutorials: d.tutorials ? tutorialsOf(d.tutorials) : null, status, filming: run, nightly: chosen, prs: named, runs: d.runs, stages: d.stages, review });
   return ok(d.records ? { ...board, records: d.records } : board);
 }

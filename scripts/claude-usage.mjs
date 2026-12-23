@@ -221,9 +221,11 @@ async function report(opt) {
           for (const a of notes) if (a.title === 'Claude plan') { try { plan.push(JSON.parse(a.message)); } catch { /* No reading */ } }
         }
         const records = notes.filter((a) => a.title === TITLE).map((a) => parseNote(a.message)).filter(Boolean);
-        jobs.push({ workflow: run.name, run: run.id, attempt: run.run_attempt, job: job.id, name: job.name, event: run.event,
+        // The file's name, not run.name: a workflow with a run-name gives each run its own.
+        const workflow = wf.replace(/\.ya?ml$/, '');
+        jobs.push({ workflow, run: run.id, attempt: run.run_attempt, job: job.id, name: job.name, event: run.event,
           started: job.started_at, completed: job.completed_at, conclusion: job.conclusion,
-          agent: records[0]?.agent ?? agentOfJob(run.name, job.name), records, tokensKnown: records.length > 0 });
+          agent: records[0]?.agent ?? agentOfJob(workflow, job.name), records, tokensKnown: records.length > 0 });
       }
     }
   }
