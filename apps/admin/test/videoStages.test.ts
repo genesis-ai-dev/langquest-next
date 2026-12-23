@@ -38,6 +38,8 @@ describe('the stage a video waits for', () => {
     expect(stageOf(row([['held'], ['toFix']]), 'live')).toBe('change');
     expect(stageOf(row([['held'], ['approve']]), 'live')).toBe('person');
     expect(stageOf(row([['held'], ['slotted']]), null)).toBe('look');
+    // An older question about the video does not hide a film that no look read.
+    for (const a of [null, 'again'] as const) expect(stageOf(row([['held'], ['approve'], ['fixFailed']]), a)).toBe('look');
     expect(stageOf(row([['fails']]), 'rejected')).toBe('person');
     // Its change merged: the next filming shows whether it is gone.
     expect(stageOf(row([['held'], ['tonight']]), 'live')).toBeNull();

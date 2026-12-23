@@ -153,7 +153,7 @@ describe('parseReview', () => {
     expect(parseReview(review()).suggestions.every((s) => s.pictures.length === 0)).toBe(true);
     // A waiting suggestion's words said again in plain words, with its pictures or alone.
     // A waiting suggestion the look now finds clear (decisions.md 186, amended 2026-12-14); the database checks the rest.
-    expect(parseReview(review({ accept: [{ suggestion: OPEN }] })).accept).toEqual([{ suggestion: OPEN, language: null, app: false }]);
+    expect(parseReview(review({ accept: [{ suggestion: OPEN }] })).accept).toEqual([{ suggestion: OPEN, language: null, app: false, how: null }]);
     expect(parseReview(review({ accept: [{ suggestion: OPEN, app: true }] })).accept[0]!.app).toBe(true);
     expect(() => parseReview(review({ accept: [{ suggestion: OPEN, app: 'yes' }] }))).toThrow(/accept\[0\]\.app/);
     expect(() => parseReview(review({ accept: [{ suggestion: 'not-an-id' }] }))).toThrow(/accept\[0\]\.suggestion/);

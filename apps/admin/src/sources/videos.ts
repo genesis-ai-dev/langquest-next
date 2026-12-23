@@ -13,6 +13,7 @@ import { fixesSection, type FixPr } from './fixes';
 import { githubApi, type GitHubEnv } from './githubApi';
 import { tutorialsOf, type CardRecord, type Feedback, type Tutorials } from './ops';
 import { fixNoteParts, plainEnough, sentencesOf, WHY_STOPPED, type WhyStopped } from '../../../../scripts/card-words.mjs';
+import { FIX_TRIES, triesAgain } from '../../../../scripts/watch-model.mjs';
 
 /**
  * The tutorial videos as three lists (docs/tutorial-videos.md "On the ops
@@ -70,11 +71,8 @@ export interface StatusFile {
  * A suggestion's fix (server/tutorialFeedback.ts FIX_STATES): Claude writes it as a pull request that merges itself when
  * its checks pass (`open` until then), or finds the video already does it (`unneeded`).
  */
-/** `tries`: how many times Claude started the change (decisions.md 186, amended 2026-12-14: up to 3 on its own). */
-export interface Fix { state: 'working' | 'open' | 'merged' | 'closed' | 'failed' | 'unneeded'; pr: number | null; at: string; run: string | null; note: string | null; tries?: number }
-/** A failed change Claude tries again by itself, as ops.tutorial_fix_retries says: its test film, checks, merge or job failed. */
-const RETRIES = 3;
-const RETRIED: readonly string[] = ['filmHeld', 'checksFailed', 'tooSlow', 'broke'];
+/** `tries`: how many times Claude started the change (decisions.md 186, amended 2026-12-14: up to 3 on its own). `again`: when a nightly look started it again after it stopped. */
+export interface Fix { state: 'working' | 'open' | 'merged' | 'closed' | 'failed' | 'unneeded'; pr: number | null; at: string; run: string | null; note: string | null; tries?: number; again?: string | null }
 /** A suggestion with its fix; an admin's instruction is a suggestion of kind 'instruction', with the language of the film it is about. */
 /**
  * A pull request of its own fixed a change whose fix failed, and a film of the video came in after its merge
@@ -686,14 +684,15 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
   const suggestionsOf = new Map<string, FixedSuggestion[]>();
   // A problem whose change Claude makes, or that merged and waits for the new film: its repeats ask nobody meanwhile.
   const problemOf = (s: FixedSuggestion) => `${s.problem ?? s.id}${s.kind === 'code' ? ` ${s.language ?? ''}` : ''}`;
+  /** A change that failed, which Claude tries again by itself. */
+  const triedAgain = (s: FixedSuggestion) => !s.app && !s.fixedBy && triesAgain(s.fix, now);
+  // A change that Claude makes now stands before one that merged, for the same problem.
   const onItsWay = new Map((feedback?.suggestions ?? []).filter((s) => s.decision === 'accepted' && claudeMakes(s) && !s.app
-    && (!s.fix || s.fix.state === 'working' || s.fix.state === 'open' || (s.fix.state === 'merged' && now - Date.parse(s.fix.at) < 3 * 24 * 3600_000))).map((s) => [problemOf(s), s]));
+    && (!s.fix || triedAgain(s) || s.fix.state === 'working' || s.fix.state === 'open' || (s.fix.state === 'merged' && now - Date.parse(s.fix.at) < 3 * 24 * 3600_000)))
+    .sort((a, b) => Number(b.fix?.state === 'merged') - Number(a.fix?.state === 'merged')).map((s) => [problemOf(s), s]));
   // A fix in the app mends the problem in every language: its repeats ask nobody until the next films show it.
   const inApp = new Map((feedback?.suggestions ?? []).filter((s) => s.app && (!s.app.filmedAt || now - Date.parse(s.app.filmedAt) < 3 * 24 * 3600_000)).map((s) => [s.problem ?? s.id, s]));
   const wayOf = (s: FixedSuggestion) => onItsWay.get(problemOf(s)) ?? inApp.get(s.problem ?? s.id);
-  /** A change that failed, which Claude tries again by itself. */
-  const triedAgain = (s: FixedSuggestion) => s.fix?.state === 'failed' && !s.app && !s.fixedBy && (s.fix.tries ?? RETRIES) < RETRIES && now - Date.parse(s.fix.at) < 3 * 24 * 3600_000
-    && /^why=/.test(s.fix.note ?? '') && RETRIED.includes(stoppedOf(s.fix.note).why);
   for (const s of feedback?.suggestions ?? []) {
     if (s.tutorial) suggestionsOf.set(s.tutorial, [...(suggestionsOf.get(s.tutorial) ?? []), s]);
     const on = s.tutorial ? `${title(s.tutorial)}: ` : '';
@@ -727,7 +726,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     const yes = s.kind === 'instruction' ? `Your instruction: ${s.detail}` : s.clear ? `${s.title}. Claude found it clear and accepted it itself.` : `${s.title}. You accepted it.`;
     if (fix?.state === 'open' && fix.pr) worker.push({ when: 'now', kind: 'merging', title: `${on}Claude films its change as a test, then the change merges itself (PR ${fix.pr})`, detail: `${yes} The test film must pass the frame check, and the checks must pass. If one fails, Claude closes the change and tries again, up to 3 times. Then Claude asks you under Waits on you.`, at: fix.at, link: pr(fix.pr) });
     const retrying = triedAgain(s);
-    if (retrying) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude tries the change again (try ${(fix!.tries ?? 0) + 1} of ${RETRIES})`, detail: `${yes} The last try stopped: ${stoppedOf(fix!.note).label.toLowerCase()}. Claude writes the change again with what the last try found.`, at: fix!.at, ...(fix!.pr ? { link: pr(fix!.pr) } : fix!.run ? { link: fix!.run } : {}) });
+    if (retrying) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude tries the change again (try ${(fix!.tries ?? 0) + 1} of ${FIX_TRIES})`, detail: `${yes} The last try stopped: ${stoppedOf(fix!.note).label.toLowerCase()}. Claude writes the change again with what the last try found.`, at: fix!.at, ...(fix!.pr ? { link: pr(fix!.pr) } : fix!.run ? { link: fix!.run } : {}) });
     if (fix?.state === 'failed' && !s.app && !fixedBy && !retrying) {
       const stopped = stoppedOf(fix.note);
       const video = s.tutorial ? `the "${title(s.tutorial)}" video` : 'a video';
@@ -735,7 +734,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         ...(fix.pr ? { link: pr(fix.pr) } : fix.run ? { link: fix.run } : {}), stopped,
         ...(s.tutorial ? { fixApp: s.id } : {}),
         about: `${s.kind === 'instruction' ? 'You told Claude to change' : s.clear ? 'Claude found a mistake in' : 'You accepted a change to'} ${video}${s.tutorial ? `, in ${langName(s.language ?? 'en')}` : ''}. Claude tried to make the change and stopped before the end.`,
-        next: stopped.youCan, ...where, ...(s.tutorial ? { instruct: `Claude could not make the change "${s.title}" (${stopped.label}: ${fix.note ?? 'no reason given'}).`.slice(0, 2000), retry: `Try this change again: ${s.title}. ${s.detail}`.slice(0, 2000) } : {}) });
+        next: s.waits?.why ?? stopped.youCan, ...where, ...(s.tutorial ? { instruct: `Claude could not make the change "${s.title}" (${stopped.label}: ${fix.note ?? 'no reason given'}).`.slice(0, 2000), retry: `Try this change again: ${s.title}. ${s.detail}`.slice(0, 2000) } : {}) });
     }
     if (fix?.state === 'working') worker.push({ when: 'now', kind: 'fixing', title: `${on}Claude writes the change now`, detail: `${yes} When done, Claude films the change as a test. The pull request merges itself when that film and its checks pass.`, at: fix.at, ...(fix.run ? { link: fix.run } : {}) });
     if (s.decision === 'accepted' && !fix && s.tutorial && claudeMakes(s)) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude starts the change at its next fix run, within 30 minutes`, detail: `${yes} Claude makes it as a pull request, films it as a test, and the pull request merges itself when that film and its checks pass.`, at: s.decidedAt });
@@ -763,13 +762,20 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
       if (sv?.tonight === 'held') { add({ key: 'held', text: 'Film held', level: 'bad', ...(j?.url ? { link: j.url } : {}) }); }
       // A suggestion about one language's film (its voice or lines) shows on that language's row; one about the video, on every row.
       const mineSg = (suggestionsOf.get(tutorial) ?? []).filter((sg) => !sg.language || sg.language === language);
+      const stopped = sv?.tonight === 'failed' || sv?.tonight === 'held';
+      const asked = (sg: FixedSuggestion) => Math.max(...[sg.madeAt, sg.waits?.at, sg.fix?.at].flatMap((x) => (x ? [Date.parse(x)] : [])));
       for (const sg of mineSg) {
-        // The same problem's change is on its way: this one asks nobody, and moves with that change.
-        const way = sg.decision ? undefined : wayOf(sg);
-        if (way?.app) add(way.app.refilmAt ? { key: 'tonight', text: 'App fix merged, films tonight', level: 'info' } : { key: 'fixing', text: 'Claude\'s fix of the app mends it too', level: 'info' });
-        else if (way) add(way.fix?.state === 'open' ? { key: 'merge', text: 'The same change waits on its test film and checks', level: 'info', ...(way.fix.pr ? { link: pr(way.fix.pr) } : {}) }
-          : way.fix?.state === 'merged' ? { key: 'tonight', text: 'Change merged, films tonight', level: 'info' } : { key: 'toFix', text: 'Claude makes the same change', level: 'info' });
-        else if (!sg.decision) add({ key: 'approve', text: 'Suggestion to answer', level: 'warn' });
+        // One question about the video in every language is one question: on the English row, and on each film a look says it stops.
+        const here = !!sg.language || language === 'en' || (stopped && !!s && asked(sg) >= Date.parse(s.at));
+        // The same problem's change is on its way: this one asks nobody, and moves with that change. So does a stopped film
+        // of the video when that change is to a problem of every language, whichever language's film it was seen in.
+        const way = !sg.decision ? wayOf(sg) : stopped && !sg.language && !sg.problem && sg.kind !== 'code' ? [onItsWay.get(sg.id)].find((o) => o && !mineSg.includes(o)) : undefined;
+        // Merged and filmed since: the film says how it is now.
+        const moves = way && !way.app && way.fix?.state === 'merged' && s && Date.parse(way.fix.at) <= Date.parse(s.at) ? undefined : way;
+        if (moves?.app) add(moves.app.refilmAt ? { key: 'tonight', text: 'App fix merged, films tonight', level: 'info' } : { key: 'fixing', text: 'Claude\'s fix of the app mends it too', level: 'info' });
+        else if (moves) add(moves.fix?.state === 'open' ? { key: 'merge', text: 'The same change waits on its test film and checks', level: 'info', ...(moves.fix.pr ? { link: pr(moves.fix.pr) } : {}) }
+          : moves.fix?.state === 'merged' ? { key: 'tonight', text: 'Change merged, films tonight', level: 'info' } : { key: 'toFix', text: 'Claude makes the same change', level: 'info' });
+        else if (!way && !sg.decision && here) add({ key: 'approve', text: 'Suggestion to answer', level: 'warn' });
         const ap = appStage(sg, input.prs);
         if (ap?.stage === 'yours') add({ key: 'approve', text: 'App fix waits on you', level: 'warn', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
         if (ap?.stage === 'none') add({ key: 'approve', text: 'No app fix: read Claude\'s answer', level: 'warn' });
@@ -777,7 +783,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         if (ap?.stage === 'checks') add({ key: 'merge', text: 'App fix waits on its checks', level: 'info', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
         if (ap?.stage === 'merged' || ap?.stage === 'filming') add({ key: 'filming', text: 'App fix merged, filmed again now', level: 'info', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
         if (triedAgain(sg)) add({ key: 'toFix', text: 'Claude tries the change again', level: 'info' });
-        else if (sg.fix?.state === 'failed' && !sg.app && !sg.fixedBy) add({ key: 'fixFailed', text: 'Change not made', level: 'bad', ...(sg.fix.pr ? { link: pr(sg.fix.pr) } : sg.fix.run ? { link: sg.fix.run } : {}) });
+        else if (sg.fix?.state === 'failed' && !sg.app && !sg.fixedBy && here) add({ key: 'fixFailed', text: 'Change not made', level: 'bad', ...(sg.fix.pr ? { link: pr(sg.fix.pr) } : sg.fix.run ? { link: sg.fix.run } : {}) });
         if (sg.fix?.state === 'open') add({ key: 'merge', text: 'Change waits on its test film and checks', level: 'info', ...(sg.fix.pr ? { link: pr(sg.fix.pr) } : {}) });
         if (sg.fix?.state === 'working') add({ key: 'fixing', text: 'Claude writes the change', level: 'info' });
         if (sg.decision === 'accepted' && !sg.fix && claudeMakes(sg)) add({ key: 'toFix', text: sg.kind === 'instruction' ? 'Claude has your instruction' : sg.clear ? 'Clear fix, Claude starts it next' : 'Accepted, Claude starts the change next', level: 'info' });
@@ -874,7 +880,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
       const name = `${title(tutorial)} (${language})`;
       // A held or failing film waits on Claude's next look, which fixes it when the fix is clear or asks a person (a suggestion);
       // once what the look made of it was rejected, it waits on an admin. A film no look answered yet waits on the next one.
-      const filmWho: AdminItem['who'] = s && filmAnswer({ tutorial, language, at: s.at }, feedback?.suggestions ?? []) === 'rejected' ? 'you' : 'claude';
+      const filmWho: AdminItem['who'] = s && filmAnswer({ tutorial, language, at: s.at }, feedback?.suggestions ?? [], now)?.how === 'rejected' ? 'you' : 'claude';
       const heldFilm = sv?.tonight === 'held' ? sv.heldFilm ?? null : null;
       if (sv?.tonight === 'held') admin.push({ kind: 'held', title: `${name}: the new film was held back`, detail: `The frame check found: ${(sv.held ?? []).join('; ') || 'a problem in a frame'}. YouTube keeps the old film.`, at: s!.at, tutorial, language, who: filmWho,
         ...(heldFilm?.stills.length ? { pictures: heldPictures(tutorial, language, heldFilm) } : {}),

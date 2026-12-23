@@ -45,7 +45,7 @@ import { fileURLToPath } from 'node:url';
 // The workflow copies this file next to the script (docs/card-words.md): why Claude stopped, kept in the fix's note.
 import { cardWordProblems, fixNote, peopleProblems } from './card-words.mjs';
 // The phone's disguise (decisions.md 171), as server/tutorialFeedback.ts refuses it: no video shows or explains it.
-import { DISGUISE } from './watch-model.mjs';
+import { DISGUISE, FIX_TRIES, triesAgain } from './watch-model.mjs';
 import { oidcToken } from './gh.mjs';
 import { checkFix, checkResults, checkVet, codeRefusal, cut, dispatchTestFilm, FIX_BOT, clearKind, fixBranch, fixedElsewhere, fixPull, fixRefusal, fixScope, github, ID, isObj, makes, oldPathsOf, OPEN_HOURS, openPull, openPullOf, openVerdict, pathsOf, prStateOf, refilm, REPO, TEST_WAIT_MINUTES, testVerdict, VIDEO, wordsRefusal, WORDS_FILE } from './tutorial-review-fix.mjs';
 
@@ -136,7 +136,10 @@ export async function problemsOf(review, state, changes, sha, env) {
   const acceptable = new Map((state.suggestions ?? []).map((s) => [s.id, s]));
   entries(review, 'accept').forEach((a, n) => {
     const s = acceptable.get(a?.suggestion);
-    if (!s || (s.decision && !(a.app === true && failedAlone(s)))) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, which is no waiting suggestion's id in state.json.`);
+    if (s && a.app !== true && stoppedChange(s)) {
+      if (!startsAgain(s)) problems.push(`accept[${n}].suggestion is ${shown(a.suggestion)}, which Claude tried ${FIX_TRIES} times: a developer looks at it now. Leave it out.`);
+      else if (typeof a.how !== 'string' || !a.how.trim()) problems.push(`accept[${n}] starts a change again that stopped: say in "how" what the next try does another way, after you read why it stopped (its fix.note).`);
+    } else if (!s || (s.decision && !(a.app === true && failedAlone(s)))) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, which is no waiting suggestion's id in state.json.`);
     else if (s.editedAt) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, which an admin edited: it waits for a person.`);
     else if (a.app === true && (!s.tutorial || !APP_KINDS.includes(s.kind))) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, a ${s.kind} suggestion: "app" is only for a fault that a film of one video shows on a screen of the app.`);
     else if (a.app === true && fromComment(s)) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, which a comment asked for: it waits for a person.`);
@@ -161,6 +164,13 @@ const APP_MUST = /\b(the app|the code|a screen of the app)( itself)? must change
 const APP_KINDS = ['script', 'screen', 'voice', 'code'];
 /** A change Claude accepted itself whose fix failed: its cause may be in the app, and no person has it. */
 const failedAlone = (s) => s.decision === 'accepted' && s.clear === true && s.fix?.state === 'failed' && !s.app && !s.fixedBy;
+/**
+ * An accepted change that stopped and that Claude does not take again by itself: until its third try the look reads it
+ * again too (docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md); then a developer has it.
+ */
+const stoppedChange = (s) => s.decision === 'accepted' && s.kind !== 'instruction' && !!s.tutorial && makes(s) && s.fix?.state === 'failed' && !s.app && !s.fixedBy
+  && !fromComment(s) && !triesAgain(s.fix, Date.now());
+const startsAgain = (s) => stoppedChange(s) && (s.fix.tries ?? FIX_TRIES) < FIX_TRIES;
 /** Whether a comment on YouTube asked for a suggestion: a person answers it, never Claude. */
 const fromComment = (s) => (s?.inputs ?? []).some((i) => i?.kind === 'comment');
 /** The problem a suggestion is of: its lead's id, and for the app's words also the language, whose words mend alone. */
@@ -168,7 +178,7 @@ const problemOf = (s) => `${s.problem ?? s.id}${s.kind === 'code' ? ` ${s.langua
 /** A fix in the app is on its way (an admin's Fix it, or Claude's hand-over): it mends every language's film. */
 const inAppNow = (s) => !!s.app && !s.app.refilmAt;
 /** A change to a problem that Claude makes, or takes next: its repeats wait for it. */
-const onItsWay = (s) => s.decision === 'accepted' && makes(s) && !s.app && (!s.fix || ['working', 'open'].includes(s.fix.state));
+const onItsWay = (s) => s.decision === 'accepted' && makes(s) && !s.app && (!s.fix || ['working', 'open'].includes(s.fix.state) || (!s.fixedBy && triesAgain(s.fix, Date.now())));
 
 /**
  * Every waiting problem the look left with no answer, and every answer that does not fit, each as a line Claude can
@@ -188,7 +198,7 @@ export function answerProblems(review, state) {
   const inApp = new Map(all.filter(inAppNow).map((s) => [lead(s), s.id]));
   entries(review, 'accept').forEach((a, n) => {
     const s = byId.get(a?.suggestion);
-    if (!s || (s.decision && !(a.app === true && failedAlone(s)))) return;
+    if (!s || (s.decision && !(a.app === true ? failedAlone(s) : startsAgain(s)))) return;
     if (inApp.has(lead(s))) {
       problems.push(`accept[${n}].suggestion is ${shown(a.suggestion)}, but ${inApp.get(lead(s))} is the same problem and the agent team fixes the app for it: leave this one out.`);
       return;
@@ -206,7 +216,7 @@ export function answerProblems(review, state) {
   for (const field of ['gone', 'waits']) {
     named(field).forEach((id, n) => {
       const s = byId.get(id);
-      const open = s && (!s.decision || (field === 'gone' && s.decision === 'accepted' && s.fix?.state === 'failed'));
+      const open = s && (!s.decision || (field === 'gone' ? s.decision === 'accepted' && s.fix?.state === 'failed' : startsAgain(s)));
       if (!open) problems.push(`${field}[${n}].suggestion is ${shown(id)}, which is no waiting suggestion's id in state.json.`);
       else if (field === 'gone' && fromComment(s)) problems.push(`gone[${n}].suggestion is ${shown(id)}, which a comment asked for: it waits for a person.`);
     });
@@ -227,9 +237,10 @@ export function answerProblems(review, state) {
   const waits = new Set(named('waits').map((id) => byId.get(id)).filter(Boolean).map(problemOf));
   const answered = new Set(places);
   for (const s of all) {
-    if (s.decision || s.editedAt || !s.tutorial || !['script', 'screen', 'voice', 'code'].includes(s.kind) || fromComment(s)) continue;
+    const stopped = startsAgain(s);
+    if (!stopped && (s.decision || s.editedAt || !s.tutorial || !['script', 'screen', 'voice', 'code'].includes(s.kind) || fromComment(s))) continue;
     if (answered.has(s.id) || inApp.has(lead(s)) || taken.has(problemOf(s)) || waits.has(problemOf(s))) continue;
-    problems.push(`Suggestion ${s.id} (${s.tutorial}, ${s.language ?? 'en'}: ${shown(s.title)}) waits with no answer: put it in accept, gone or waits.`);
+    problems.push(`Suggestion ${s.id} (${s.tutorial}, ${s.language ?? 'en'}: ${shown(s.title)}) ${stopped ? 'is an accepted change that stopped, with no answer: put it in accept with "how"' : 'waits with no answer: put it in accept'}, gone or waits.`);
   }
   return problems;
 }
@@ -250,11 +261,15 @@ export async function toAnswer(state, films) {
   return { films: all.slice(0, settingsOf(state.settings).lookFilms), waiting: all.length };
 }
 
-/** Each of those films the look says nothing about, as a line Claude can act on. */
+/**
+ * Each of those films the look says nothing about, as a line Claude can act on. A film that older suggestions may be
+ * about (`waiting`) is answered by a new suggestion, or by `sameFault`, which names the one whose fault it shows.
+ */
 export function filmProblems(review, films) {
-  const said = entries(review, 'suggestions');
-  return films.filter((f) => !said.some((s) => s?.tutorial === f.tutorial && (!s.language || s.language === f.language)))
-    .map((f) => `The ${f.language} film of ${f.tutorial} ${f.tonight === 'held' ? 'was held' : 'failed'} and no suggestion is about it: find the cause and add one, with "language": ${JSON.stringify(f.language)}, or with no language when the same change mends it in every language.`);
+  const said = entries(review, 'suggestions'), same = entries(review, 'sameFault');
+  return films.filter((f) => !said.some((s) => s?.tutorial === f.tutorial && (!s.language || s.language === f.language))
+    && !same.some((s) => s?.tutorial === f.tutorial && s.language === f.language && f.waiting?.includes(s.suggestion)))
+    .map((f) => f.waiting ? `The ${f.language} film of ${f.tutorial} ${f.tonight === 'held' ? 'was held' : 'failed'} after ${f.waiting.join(', ')} ${f.waiting.length === 1 ? 'was' : 'were'} written. Look at what stopped this film: the same fault goes in "sameFault" as { "tutorial": ${JSON.stringify(f.tutorial)}, "language": ${JSON.stringify(f.language)}, "suggestion": "<that one's id>" }; another fault is a new suggestion.` : `The ${f.language} film of ${f.tutorial} ${f.tonight === 'held' ? 'was held' : 'failed'} and no suggestion is about it: find the cause and add one, with "language": ${JSON.stringify(f.language)}, or with no language when the same change mends it in every language.`);
 }
 
 /** Writes to-answer.json for Claude: the films this look must answer. */

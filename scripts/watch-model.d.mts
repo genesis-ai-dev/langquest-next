@@ -12,3 +12,7 @@ export declare const PLAN_TEXT: { readonly next: number; readonly steps: number;
 export declare function maskLogLine(line: string | null | undefined): string;
 export declare function isClosedState(state: { name?: string; type?: string } | null | undefined): boolean;
 export declare const DISGUISE: RegExp;
+/** How many times Claude starts one change to a video on its own. */
+export const FIX_TRIES: number;
+/** Whether Claude takes a video change that failed again by itself, as ops.tutorial_fix_retries says. */
+export function triesAgain(fix: { state?: string; at?: string; note?: string | null; tries?: number; again?: string | null } | null | undefined, now: number): boolean;
