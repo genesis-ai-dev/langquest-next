@@ -66,6 +66,7 @@
       "waiting": "Recordings waiting",
       "retrying": "The recordings need a faster connection. Check that both phones have Wi-Fi on. It will try again.",
       "shared": "Changes and recordings shared. The rest finishes next time.",
+      "busy": "Sharing with someone else now. It will try again.",
       "missed": "Did not finish. It will try again."
     },
     "connect": "Connect",
@@ -145,6 +146,7 @@
       "title": "Sharing at full speed with {{name}}",
       "titleAll": "Sharing at full speed with teammates here",
       "line": "The screen stays on. It stops by itself when you are up to date, by {{time}} at the latest.",
+      "joinLine": "When your iPhone asks to join a teammate's Wi-Fi, tap Join. It asks each time the phones connect.",
       "stop": "Stop",
       "stopHelp": "Stops sharing at full speed. Share nearby goes on sharing by itself."
     },
@@ -188,6 +190,7 @@
       "changeSaved": "Saved. What you added comes when a teammate who has it is near, or once you're online.",
       "keepClose": "Keep both phones close, with LangQuest open.",
       "tapThereSub": "These files need a faster connection. Ask {{name}} to tap Share recordings on their phone, and keep both phones close.",
+      "busySub": "{{name}}'s phone is sharing with someone else now. This download starts after that. Keep both phones close.",
       "partialSub": "{{here, number}} of the {{total, number}} files it had are here. The rest comes from another teammate or online.",
       "doneBibleLaterSub": "Saved from {{name}}'s phone. Bible audio comes once this phone is online: it can't be shared between phones.",
       "partialBibleLaterSub": "{{here, number}} of the {{total, number}} files it had are here. The rest comes from another teammate or online. Bible audio comes only online: it can't be shared between phones.",

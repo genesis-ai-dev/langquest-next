@@ -4,12 +4,15 @@ import { libraryFilesNamed } from './nearbyCopy';
 import { nearbyCodeOf } from './nearbyDiagCodes';
 import type { NearbyCrypto } from './nearbyLink';
 import type { NearbySessionTunables } from './nearbySessionOptions';
-import { JOIN_WORK_SET_ABILITY, LIB_HELD_SIZES_ABILITY, LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, UNITS_HELD_ABILITY, type NearbyFileMoves } from './nearbySessionTypes';
+import { FILES_AFTER_DOCS_ABILITY, JOIN_WORK_SET_ABILITY, LIB_HELD_SIZES_ABILITY, LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, UNITS_HELD_ABILITY, type NearbyFileMoves } from './nearbySessionTypes';
 import { HeardBye, isDrop, SayBye, type NearbyStepWire } from './nearbyStep';
 import { NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_LINKS_REFUSED_MAX, NEARBY_UNITS_HELD_MAX, NEARBY_UNITS_HELD_MESSAGE } from './nearbyWire';
 
 /** No file asked for by the person (`NearbyFileMoves.asked`). */
 const NONE_ASKED: ReadonlySet<string> = new Set();
+
+/** How often a phone whose documents just came looks whether its app has worked out what its kept passages need of them. */
+const SETTLED_LOOK_MS = 500;
 
 /** Each address's SHA-256, the key `lib-held` names it by, kept once worked out (review P7); at most this many. */
 const LINK_KEYS = new WeakMap<object, Map<string, string>>();
@@ -42,6 +45,16 @@ export class NearbyFilesStep {
   /** The addresses its documents name, by the SHA-256 of each (`lib-held` and `file-ask` carry that). */
   private libraryLinks: Map<string, string> | null = null;
   private readonly theirLibrary = new Set<string>();
+  /**
+   * All the other's `lib-held` named, with each one's size where it said (0 where not), and the addresses it said were
+   * refused: this phone's documents name more of them once the rest of the documents came (`files-after-docs`).
+   */
+  private readonly heardLibrary = new Map<string, number>();
+  private heardRefused: readonly [string, number][] = [];
+  /** What `run` listed to ask for: never listed a second time in the session, however it went. */
+  private readonly listed = new Set<string>();
+  /** What `afterDocs` found the documents name that this phone takes and the other holds, for `runAfterDocs`. */
+  private named: WantedFile[] = [];
   private readonly fileNos = new Map<string, (reason: string) => void>();
   /**
    * Asks whose file failed on this phone's end before the teammate answered (too big for the room left, a write that
@@ -80,13 +93,7 @@ export class NearbyFilesStep {
     const sizesOn = this.wire.myCan().includes(LIB_HELD_SIZES_ABILITY) && !!this.wire.theirHello()?.can.includes(LIB_HELD_SIZES_ABILITY);
     const { mine, mySizes } = await this.wire.local(async () => {
       const reference = opt.files!.reference!;
-      const named = await libraryFilesNamed(opt.library!);
-      this.libraryFiles = named.files;
-      const links = new Map<string, string>();
-      if (reference.links) {
-        for (const url of named.links) links.set(await libraryLinkKey(this.wire.crypto.sha256, url), url);
-      }
-      this.libraryLinks = links;
+      const { named, links } = await this.nameLibrary();
       const linksHere = reference.links ? new Set(await reference.links.held([...links.values()])) : new Set<string>();
       const keysHere = [...links].filter(([, url]) => linksHere.has(url)).map(([key]) => key);
       const hashesHere = await reference.held([...named.files.keys()]);
@@ -130,33 +137,50 @@ export class NearbyFilesStep {
         });
       }
     };
-    const theirRefused: { url: string; at: number }[] = [];
-    /** What the other said each file it holds that this phone's documents name is, where it said. */
-    const theirSizes = new Map<string, number>();
     const reading = async () => {
       let heard = 0;
       for (;;) {
         const m = await this.wire.expect('lib-held');
         heard += m.files.length;
         if (heard > NEARBY_HOLDINGS_MAX_FILES) throw new SayBye('protocol', 'too many library files');
-        m.files.forEach((h, i) => {
-          if (!this.libraryFiles?.has(h) && !this.libraryLinks?.has(h)) return;
-          this.theirLibrary.add(h);
-          const n = sizesOn ? (m.sizes?.[i] ?? 0) : 0;
-          if (n > 0) theirSizes.set(h, n);
-        });
-        // Only addresses this phone's own documents name, and only from a teammate that said it would send them.
-        if (refusals && m.refused) for (const [key, at] of m.refused) {
-          const url = this.libraryLinks?.get(key);
-          if (url) theirRefused.push({ url, at });
-        }
+        m.files.forEach((h, i) => { this.heardLibrary.set(h, sizesOn ? (m.sizes?.[i] ?? 0) : 0); });
+        // Only from a teammate that said it would send them.
+        if (refusals && m.refused) this.heardRefused = [...this.heardRefused, ...m.refused].slice(0, NEARBY_LINKS_REFUSED_MAX);
         if (!m.more) return;
       }
     };
     await Promise.all([sending(), reading()]);
+    await this.takeHeard();
+  }
+
+  /** The library files and addresses this phone's documents name now, for what the other says it holds and asks for. */
+  private async nameLibrary(): Promise<{ named: { files: Map<string, LibraryFile> }; links: Map<string, string> }> {
+    const opt = this.wire.opt();
+    const named = await libraryFilesNamed(opt.library!);
+    const links = new Map<string, string>();
+    if (opt.files!.reference!.links) {
+      for (const url of named.links) links.set(await libraryLinkKey(this.wire.crypto.sha256, url), url);
+    }
+    this.libraryFiles = named.files;
+    this.libraryLinks = links;
+    return { named, links };
+  }
+
+  /** Of all the other said it holds (`lib-held`), what this phone's documents name now: taken, and kept under its install key. */
+  private async takeHeard(): Promise<void> {
+    const opt = this.wire.opt();
+    /** What the other said each file it holds that this phone's documents name is, where it said. */
+    const theirSizes = new Map<string, number>();
+    for (const [h, n] of this.heardLibrary) {
+      if (!this.libraryFiles?.has(h) && !this.libraryLinks?.has(h)) continue;
+      this.theirLibrary.add(h);
+      if (n > 0) theirSizes.set(h, n);
+    }
+    // Only addresses this phone's own documents name.
+    const theirRefused = this.heardRefused.flatMap(([key, at]) => { const url = this.libraryLinks?.get(key); return url ? [{ url, at }] : []; });
     const noteRefused = opt.files!.reference!.links?.noteRefused;
     if (theirRefused.length > 0 && noteRefused) await this.wire.local(() => noteRefused(theirRefused));
-    said.theirs = this.theirLibrary.size;
+    if (this.wire.report.libraryFiles) this.wire.report.libraryFiles.theirs = this.theirLibrary.size;
     const key = this.wire.report.peer?.installKey;
     const note = opt.keep.noteLibraryHeld;
     // A join's list names only the work the inviter gave this newcomer, and key words (`JOIN_WORK_SET_ABILITY`), which it
@@ -178,6 +202,43 @@ export class NearbyFilesStep {
    */
   async run(): Promise<void> {
     if (this.referenceFiles()) await this.libHeldStep();
+    await this.askAndServe(() => this.askFiles());
+  }
+
+  /** Both phones do a second round after the rest of the documents, on a link that moves files (`files-after-docs`, 2026-12-23). */
+  roundAfterDocs(): boolean {
+    return this.referenceFiles() && this.wire.myCan().includes(FILES_AFTER_DOCS_ABILITY) && !!this.wire.theirHello()?.can.includes(FILES_AFTER_DOCS_ABILITY);
+  }
+
+  /**
+   * Documents came in this session (2026-12-23): how many of the files they name this phone takes now, of those the
+   * other said it holds. The app works out what its kept passages need of new documents a while after they come, so this
+   * waits for that (`settled`), as long as the link stands.
+   */
+  async afterDocs(): Promise<number> {
+    const opt = this.wire.opt();
+    const reference = opt.files!.reference!;
+    const since = opt.time.now();
+    while (reference.settled && !reference.settled(opt.time.now() - since)) {
+      if (!this.session.linkUp()) return 0;
+      await opt.time.sleep(SETTLED_LOOK_MS);
+    }
+    await this.wire.local(() => this.nameLibrary());
+    await this.takeHeard();
+    this.askedFiles = (await opt.files!.asked?.()) ?? NONE_ASKED;
+    const { library, links, late } = await this.libraryWanted();
+    const found = [...library, ...links, ...late].filter((f) => !this.listed.has(f.hash));
+    this.named = [...found.filter((f) => this.askedFiles.has(f.hash)), ...found.filter((f) => !this.askedFiles.has(f.hash))];
+    // Past the session's limit nothing is asked for but what the person asked to save.
+    return this.named.some((f) => this.askedFiles.has(f.hash)) || !this.overFileBytes(this.named.length > 0) ? this.named.length : 0;
+  }
+
+  /** The round after the rest of the documents, once either phone said it wants files. */
+  async runAfterDocs(): Promise<void> {
+    await this.askAndServe(() => this.askFor(this.named));
+  }
+
+  private async askAndServe(ask: () => Promise<void>): Promise<void> {
     const queue: { transferId: string; hash: string; format: string }[] = [];
     const waiting: { wake: (() => void) | null } = { wake: null };
     let theirsDone = false;
@@ -192,7 +253,7 @@ export class NearbyFilesStep {
     })();
     serving.catch(() => undefined);
     let asksDone = false;
-    const asking = this.askFiles().then(() => { asksDone = true; });
+    const asking = ask().then(() => { asksDone = true; });
     const asksOver = asking.then((): null => null);
     while (!(theirsDone && asksDone)) {
       const m = asksDone ? await this.wire.take() : await Promise.race([this.wire.next(), asksOver]);
@@ -252,19 +313,16 @@ export class NearbyFilesStep {
     }
   }
 
-  private async askFiles(): Promise<void> {
+  /**
+   * The library files the other said it holds that this phone takes: by hash, by address (FIA's), and apart, as `late`, a
+   * source's chapter audio and films, which are large.
+   */
+  private async libraryWanted(): Promise<{ library: WantedFile[]; links: WantedFile[]; late: WantedFile[] }> {
     const opt = this.wire.opt();
-    const { report } = this.wire;
-    const { tune } = this.session;
-    const recordings = await opt.files!.wanted(this.session.holdings());
-    // What the person asked to save from a teammate's phone now goes first, and outside the limit (2026-11-30).
-    const asked = (await opt.files!.asked?.()) ?? NONE_ASKED;
-    this.askedFiles = asked;
     // Library files after what this person needs and reviews, before backups (Carl, 2026-11-24: small files first), and only those the other said it holds.
     const reference = opt.files!.reference;
     // A newcomer whose inviter offered only the work it gave them takes all of it (`JOIN_WORK_SET_ABILITY`, 2026-12-09).
-    const newcomerJoin = opt.join?.as === 'newcomer';
-    const joinWork = newcomerJoin && !!this.wire.theirHello()?.can.includes(JOIN_WORK_SET_ABILITY) ? { join: true } : undefined;
+    const joinWork = opt.join?.as === 'newcomer' && !!this.wire.theirHello()?.can.includes(JOIN_WORK_SET_ABILITY) ? { join: true } : undefined;
     const library = this.libraryFiles && reference
       ? reference.lacking([...this.libraryFiles.values()].filter((f) => this.theirLibrary.has(f.hash)), joinWork).map((f): WantedFile => ({ hash: f.hash, format: f.format, group: 'reference' }))
       : [];
@@ -281,23 +339,37 @@ export class NearbyFilesStep {
     // A source's chapter audio last, after backups (Carl, 2026-11-24): large, and the phone can play it from the web meanwhile.
     // Films with it (2026-12-11): larger still, and nobody's recording waits behind one.
     const sourceAudio = new Set([...(this.libraryFiles?.values() ?? [])].filter((f) => f.kind === 'source' || f.kind === 'film').map((f) => f.hash));
+    return { library: library.filter((f) => !sourceAudio.has(f.hash)), links, late: library.filter((f) => sourceAudio.has(f.hash)) };
+  }
+
+  private async askFiles(): Promise<void> {
+    const opt = this.wire.opt();
+    const recordings = await opt.files!.wanted(this.session.holdings());
+    // What the person asked to save from a teammate's phone now goes first, and outside the limit (2026-11-30).
+    const asked = (await opt.files!.asked?.()) ?? NONE_ASKED;
+    this.askedFiles = asked;
+    const { library, links, late } = await this.libraryWanted();
     // On a newcomer's join its book's chapters come before backups (Carl, 2026-12-09): the person works offline, and
     // whatever comes before backups is in when the new phone offers to start (`files.backupsBegan`).
-    const inOrder = newcomerJoin
-      ? [
-        ...recordings.filter((f) => f.group !== 'backup'), ...library.filter((f) => !sourceAudio.has(f.hash)), ...links,
-        ...library.filter((f) => sourceAudio.has(f.hash)), ...recordings.filter((f) => f.group === 'backup')
-      ]
-      : [
-        ...recordings.filter((f) => f.group !== 'backup'), ...library.filter((f) => !sourceAudio.has(f.hash)), ...links,
-        ...recordings.filter((f) => f.group === 'backup'), ...library.filter((f) => sourceAudio.has(f.hash))
-      ];
+    const own = recordings.filter((f) => f.group !== 'backup');
+    const backups = recordings.filter((f) => f.group === 'backup');
+    const inOrder = opt.join?.as === 'newcomer' ? [...own, ...library, ...links, ...late, ...backups] : [...own, ...library, ...links, ...backups, ...late];
+    await this.askFor(asked.size === 0 ? inOrder : [...inOrder.filter((f) => asked.has(f.hash)), ...inOrder.filter((f) => !asked.has(f.hash))]);
+  }
+
+  /** Asks for these in turn, and says `files-done`. */
+  private async askFor(wanted: readonly WantedFile[]): Promise<void> {
+    const opt = this.wire.opt();
+    const { report } = this.wire;
+    const { tune } = this.session;
+    const asked = this.askedFiles;
+    for (const f of wanted) this.listed.add(f.hash);
+    const newcomerJoin = opt.join?.as === 'newcomer';
     const backupsBegin = () => {
       if (!newcomerJoin || report.files.backupsBegan) return;
       report.files.backupsBegan = true;
       opt.onProgress?.(report);
     };
-    const wanted = asked.size === 0 ? inOrder : [...inOrder.filter((f) => asked.has(f.hash)), ...inOrder.filter((f) => !asked.has(f.hash))];
     const theirs = new Set(this.session.holdings().get(report.peer!.installKey)?.files ?? []);
     let backupsFrom: number | null = null;
     if (opt.files!.take) {
@@ -383,10 +455,11 @@ export class NearbyFilesStep {
   }
 
   /** This session has moved its limit of file bytes (`fileBytes`): it asks for no more, and says so. Never before a first file. */
-  private overFileBytes(): boolean {
+  private overFileBytes(more = true): boolean {
     const limit = this.wire.opt().fileBytes;
     if (limit === undefined || this.fileBytesMoved < limit) return false;
-    this.wire.report.files.capped = true;
+    // Capped only where something was left to ask for.
+    if (more) this.wire.report.files.capped = true;
     return true;
   }
 

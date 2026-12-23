@@ -104,6 +104,11 @@ export interface NearbyFileMoves {
      * only the files of the passages it gave the newcomer to work on, and key words: every one not here.
      */
     lacking(files: readonly LibraryFile[], o?: { join?: boolean }): LibraryFile[];
+    /**
+     * Documents came `waitedMs` ago (2026-12-23): whether the app has worked out by now what its kept passages need of
+     * them, as `lacking` reads it, or has had long enough. Absent, it has.
+     */
+    settled?(waitedMs: number): boolean;
     /** Where to read one to serve it, if `held` still says so. */
     serve(file: LibraryFile): Promise<{ uri: string; size: number } | null>;
     /** Of these held here, each one's size on this phone, where known (`lib-held-sizes`). Absent, none is said. */
@@ -314,6 +319,8 @@ export interface NearbyAttempt {
   kind: HostKind;
   host: NearbyRole;
   band5: boolean;
+  /** The other joins with a question to its person, an iPhone's, so the attempt has `askMs` (`ONE_ASK_ABILITY`). */
+  asks?: true;
 }
 
 /**
@@ -328,6 +335,13 @@ export const NEARBY_NAMES_REPORTED = 64;
 
 /** Hello's ability that says this phone's plan lets a phone that cannot host join a Wi-Fi Direct group as a plain client (phase 5). */
 export const JOIN_DIRECT_ABILITY = 'join-direct';
+/**
+ * With an iPhone, this phone makes one Wi-Fi Direct group and not two, and gives each network the iPhone joins `askMs`
+ * (2026-12-23). iOS asks "wants to join Wi-Fi network" for every network, and the time ran while the question stood on
+ * the screen: in Carl's test two attempts ran out and a third worked, each with a question of its own. Both must say it,
+ * since both work the attempts and their times out alike.
+ */
+export const ONE_ASK_ABILITY = 'one-ask';
 /**
  * This phone answers `copy-ask` `held` and serves the library documents its language uses of every
  * format (2026-11-24): with `starting-copy` on the same versions, and with `library` on any.
@@ -365,6 +379,13 @@ export const FILES_WHEN_WANTED_ABILITY = 'files-when-wanted';
  * must say it; else the documents go where `docs-after-events` puts them, as an older phone expects.
  */
 export const DOCS_AFTER_FILES_ABILITY = 'docs-after-files';
+/**
+ * After the rest of the documents, on a link that moves files, this phone says again whether it wants files (`wants`):
+ * those the documents just named, of what the other's `lib-held` said it holds; and if either does, both ask and serve
+ * once more before `done` (2026-12-23). Before, a guide's pictures and audio waited for the next session: on an iPhone,
+ * another "wants to join Wi-Fi network". Only with `docs-after-files` and `library-files`, and both must say it.
+ */
+export const FILES_AFTER_DOCS_ABILITY = 'files-after-docs';
 /**
  * This phone reads messages packed for the Bluetooth pipe (2026-12-11, nearbyPack.ts): the long ones come to about half
  * their size. Sent packed only over the pipe, and only when both phones name it; an older phone reads one as malformed.

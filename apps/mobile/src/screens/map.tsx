@@ -597,7 +597,7 @@ export function BookMap(ctx: Ctx) {
   const language = languageId ? languageName(ctx.org.state, languageId) : '';
   const title = (book && state ? bookNameOf(state, usfmOf(book.id)) : undefined) ?? book?.name ?? t('map.other');
   // Offline, a teammate in range whose phone holds what the book lacks, and why its kept passages wait (docs/book-download-plan.md).
-  const teammate = useBookTeammate(ctx, languageId ?? '', unitIds, title);
+  const teammate = useBookTeammate(ctx, languageId ?? '', unitIds, title, true);
   // Where the book's passages stand on this device, said in the header, and its download over the passages: one count.
   const bookGroup = useBookOffline(ctx, unitIds, teammate.wait);
   const recordedCount = entries.filter((e) => e.s.recorded).length;
