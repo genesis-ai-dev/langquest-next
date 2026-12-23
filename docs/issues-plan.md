@@ -130,7 +130,9 @@ Every writer moved at once, so the two places never hand out the same number:
   The switch's migration (`20261222020000_issues_switch.sql`) rewrites the linear.app
   addresses that the watch, research and tutorial rows kept; any link on the dashboard to
   either address opens the page in the same tab.
-- The copy job and its code are removed; its tables and doors stay. `LINEAR_API_KEY` is
+- The copy job and its code are removed; its tables and doors stay, and its row in
+  `diag.job_schedule` has no schedule, so nothing reports it as stopped
+  (`20261223013000_issues_copy_ended.sql`). `LINEAR_API_KEY` is
   retired: `npm run secrets` still accepts a file that holds it, and places it nowhere.
 
 Left for a person: turn off Linear's GitHub link, remove the key from the production file,

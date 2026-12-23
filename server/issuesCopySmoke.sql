@@ -1,7 +1,8 @@
 -- The copy of the Linear issues (migration 20261221233000_issues_copy.sql, docs/issues-plan.md step 1): a page of
 -- issues keeps each issue with its labels, links, relations and history, and a copy again updates the same rows; a
 -- comment on an issue the copy lacks waits; the files the copied text names are wanted until a run reads them, kept
--- whole with their hash; the next run starts where a whole run said; and nobody signed in reads or writes any of it.
+-- whole with their hash; the next run starts where a whole run said; the job, which ended on
+-- 2026-12-22, is not reported as stopped; and nobody signed in reads or writes any of it.
 -- Made-up issues only. Run by `npm run db:test`. Every write rolls back.
 \set ON_ERROR_STOP on
 begin;
@@ -61,7 +62,22 @@ begin
   -- Where the next run starts.
   perform public.ops_issue_copy_done('2026-12-21T23:15:00Z', '{"issues": 2}');
   assert public.ops_issue_copy_since() = '2026-12-21T23:15:00Z'::timestamptz, 'the next run starts there';
-  assert exists (select 1 from diag.job_schedule where job = 'issues_copy' and every = interval '30 minutes'), 'the job is known';
+end $$;
+
+-- The job ended with the switch (migration 20261223013000_issues_copy_ended.sql): its last good run, however old,
+-- is not a job that stopped, on the dashboard (diag.jobs) or in the watch (ops.user_issue_server). A job that still
+-- has a schedule is, with the same run.
+insert into diag.job_schedule (job, every, slack, runs_on) values
+  ('ic_scheduled', interval '30 minutes', interval '30 minutes', 'server/issuesCopySmoke.sql');
+insert into diag.job_runs (job, started_at, ms, outcome, n) values
+  ('issues_copy', now() - interval '3 hours', 1000, 'ok', '{"issues": 2}'),
+  ('ic_scheduled', now() - interval '3 hours', 1000, 'ok', '{}');
+do $$ begin
+  assert (select stale from diag.jobs() where job = 'ic_scheduled'), 'a scheduled job with no run for 3 hours stopped';
+  assert exists (select 1 from ops.user_issue_server() where key = 'job:ic_scheduled:stopped'), 'and the watch says so';
+  assert (select not stale from diag.jobs() where job = 'issues_copy'), 'the ended copy job is not a stopped job';
+  assert not exists (select 1 from ops.user_issue_server() where key = 'job:issues_copy:stopped'), 'and the watch does not report it';
+  assert (select last_ok_at is not null from diag.jobs() where job = 'issues_copy'), 'its old runs stay';
 end $$;
 
 -- Nobody signed in reads the copy or writes to it.

@@ -333,6 +333,8 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   (within twice the schedule plus the slack) found a run of the job going
   and not past its time limit; a hung run (`overdue`) does not hold it off.
   `diag.job_history` gives one job's runs.
+  A change that ends a job also sets its `every` to null in a migration, or
+  the job is reported as stopped for good; the row stays for its old runs.
 - `diag.inbox_health(org)`: push delivery for an organization, counts and
   ages only (pending, oldest pending, those only the Inbox will show
   (`inboxOnly`), attempts, the last errors by code, members with no push
