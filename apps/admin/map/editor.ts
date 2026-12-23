@@ -30,7 +30,7 @@ export interface Look {
   /** The numbers of the suggestions that change a stage. */
   marks: Record<string, number[]>;
 }
-export type PanelName = 'stage' | 'checks' | 'history' | 'ideas';
+export type PanelName = 'stage' | 'checks' | 'history' | 'ideas' | 'follow';
 export type Author = 'You' | 'Claude';
 export interface CommitOptions {
   by?: Author;
@@ -169,6 +169,7 @@ export class Editor {
 
   /** Selects a stage, and shows it in the panel. */
   select(id: string | null): void {
+    if (this.walk.on) { this.walk.lead(id); return; }
     this.leaveField();
     this.line = null;
     this.selected = id;
@@ -195,6 +196,7 @@ export class Editor {
   }
   openPanel(name: PanelName | null): void {
     this.leaveField();
+    if (name !== 'follow') this.walk.stop();
     if (this.look && !(this.look.of === 'ideas' && name === 'ideas')) this.closeLook();
     this.selected = null;
     this.panelName = name;

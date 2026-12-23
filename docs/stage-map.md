@@ -35,7 +35,7 @@ changes the real process
 | `editor.ts` | the state: the map, what is selected, undo. `commit` is the only way a person's change goes in |
 | `panel.ts`, `stageForm.ts`, `menus.ts` | the side panel, its form for a stage, the tool bar and the menus |
 | `drafts.ts`, `ideas.ts`, `builtIn.ts` | drafts with their versions; suggestions a person accepts or rejects |
-| `replay.ts`, `moves.ts`, `walk.ts` | the last 72 hours as dots along the lines; one issue followed by hand |
+| `replay.ts`, `moves.ts`, `walk.ts`, `way.ts` | the last 72 hours as dots along the lines; the way of one issue |
 | `chat.ts`, `prompt.ts` | the talk with Claude in the page; what Claude knows and its tools |
 | `full.ts` | the map on the whole screen: the button at the top right, or the key `F` |
 | `teamCard.ts` | the card "Send to the fix team" in the talk |
@@ -142,6 +142,21 @@ A pink square is a video that is not on YouTube at all in its language, as on
 the Tutorial videos page (`live.notUp`, `past.notUp`). They are first in each
 line. The number of all of them is beside the name of the videos' area, and
 the replay shows both as they were.
+
+**Follow one issue** lists every issue of the team in the side panel. A person
+searches by number or by words of the title, chooses one, and watches the way
+that it went: a tag with its number goes along the lines, from its source to
+where it is now. The panel has each stage with its time, what happened, and
+how long the issue was there; above them, how long all took and where it was
+longest. The rest of the map is pale. A press on a stage goes to the next
+time that the issue was there.
+
+`sources/issueWay.ts` makes the way of one issue when a person chooses it
+(`/ops/api/issueway`), from the changes of its state (`diag.ops_issue`) and the
+steps of the watch and the fix team (`diag.ops_issue_flow`), with the rules of
+`stageAfter`. A record says when an issue came to a stage; which lines it took
+between two records is the shortest way on the map that shows, and the page
+says so. An issue from before a stage was there is on today's map too.
 
 ## Drafts
 

@@ -8,7 +8,8 @@ import { esc, icon, stillness } from './dom';
 import type { Editor, Line } from './editor';
 import { AREA_COLORS, kindOf, type Area, type Stage } from './model';
 import { routeLines, type Edge, type Routes } from './route';
-import { isFlat, junctions, pathOf, shapeOf, together, trunkOf, type Box, type Point, type Trunk } from './shape';
+import { wayBetween } from './moves';
+import { isFlat, junctions, pathOf, shapeOf, tidy, together, trunkOf, type Box, type Point, type Trunk } from './shape';
 import { COLUMN } from './steps';
 
 export const STAGE_WIDTH = 216;
@@ -331,7 +332,7 @@ export class View {
     const { editor } = this;
     const { key, stage, exit } = line;
     const net = (k: string) => this.routes[k]?.net;
-    if (editor.walk.on) return editor.walk.passes(key) ? ' on' : ' off';
+    if (editor.walk.on) return editor.walk.strength(key);
     const chosen = editor.line ?? this.hot?.line;
     if (chosen) return key === chosen || (editor.wholeWire && net(key) === net(chosen)) ? ' on' : editor.line ? ' off' : '';
     const around = editor.selected ?? this.hot?.stage;
@@ -487,7 +488,7 @@ export class View {
     for (const [id, card] of this.cards) {
       const kind = kindOf(editor.shown, editor.stage(id)!.kind);
       const has = (cls: string, on: boolean | undefined) => (on ? ` ${cls}` : '');
-      card.className = `n ${kind.like}${has('sel', editor.selected === id)}${has('bad', !editor.look && bad.has(id))}${has('glow', editor.glowing.has(id))}`
+      card.className = `n ${kind.like}${has('sel', editor.selected === id || editor.walk.isAt(id))}${has('bad', !editor.look && bad.has(id))}${has('glow', editor.glowing.has(id))}`
         + `${has('off', editor.walk.on && !editor.walk.visits(id))}${has('add', editor.look?.added.has(id))}${has('mod', editor.look?.changed.has(id))}`;
     }
   }
@@ -556,6 +557,22 @@ export class View {
   }
   /** A place on the map, inside the map's part of the page. */
   toScreen([x, y]: Point): Point { return [x * this.camera.k + this.camera.x, y * this.camera.k + this.camera.y]; }
+
+  /** The way of a dot from one stage to another: along each line, and through each stage between two lines. Null when no lines lead there. */
+  wayPoints(from: string, to: string): { lines: string[]; points: Point[] } | null {
+    const lines = wayBetween(this.editor.shown, from, to);
+    return lines?.every((key) => this.routes[key]) ? { lines, points: this.joined(lines) } : null;
+  }
+  joined(lines: readonly string[]): Point[] {
+    const points: Point[] = [];
+    for (const key of lines) {
+      const route = this.routes[key]!.points;
+      const last = points[points.length - 1];
+      if (last) points.push([route[0]![0], last[1]]);
+      points.push(...route);
+    }
+    return tidy(points);
+  }
 
   svg(name: string): SVGElement { return document.createElementNS(SVG, name); }
 }

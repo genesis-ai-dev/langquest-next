@@ -5,8 +5,8 @@
  */
 import { counted, esc, icon, stillness } from './dom';
 import type { Editor } from './editor';
-import { movesPerHour, Places, wayBetween, type Counts, type Move, type Past } from './moves';
-import { lineLength, pointAt, tidy, type Point } from './shape';
+import { movesPerHour, Places, type Counts, type Move, type Past } from './moves';
+import { lineLength, pointAt, type Point } from './shape';
 import { marksHtml, notUpHtml } from './view';
 
 /** How long the whole time takes to play. */
@@ -176,21 +176,11 @@ export class Replay {
       this.dots.push({ points, length, start: now + wait * APART_MS, time: Math.min(3400, 700 + length * 0.75), video: item < this.past!.videos, notUp: this.places!.isNotUp(item, at), to });
     }
   }
-  /** The way of a dot: along each line, and through each stage between two lines. */
   private wayPoints(from: string, to: string): Point[] | null {
     const key = `${from}>${to}`;
     const known = this.ways.get(key);
     if (known !== undefined) return known;
-    const lines = wayBetween(this.editor.shown, from, to);
-    let points: Point[] | null = lines ? [] : null;
-    for (const line of lines ?? []) {
-      const route = this.editor.view.routes[line]?.points;
-      if (!route || !points) { points = null; break; }
-      const last = points[points.length - 1];
-      if (last) points.push([route[0]![0], last[1]]);
-      points.push(...route);
-    }
-    if (points) points = tidy(points);
+    const points = this.editor.view.wayPoints(from, to)?.points ?? null;
     this.ways.set(key, points);
     return points;
   }

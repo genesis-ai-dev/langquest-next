@@ -54,7 +54,7 @@ export const sourceOf = (i: Pick<IssueFacts, 'title' | 'kinds'>): IssueSource =>
   i.title === 'Tutorial feedback' ? 'film' : i.title === 'Nightly' ? 'night' : i.title === 'Research' ? 'research'
     : i.kinds?.some((k) => k === 'feedback' || k === 'email') ? 'sent' : i.kinds?.length || i.title === 'User issue' ? 'failure' : 'person';
 /** The map's stage where an issue of each source starts. */
-const SOURCE_STAGE: Record<IssueSource, string> = { film: 'look', night: 's-night', research: 's-research', sent: 's-sent', failure: 's-fail', person: 's-person' };
+export const SOURCE_STAGE: Record<IssueSource, string> = { film: 'look', night: 's-night', research: 's-research', sent: 's-sent', failure: 's-fail', person: 's-person' };
 
 const DONE = ['completed', 'canceled', 'duplicate'];
 export const isOpen = (i: Pick<IssueFacts, 'type'>) => !DONE.includes(i.type);

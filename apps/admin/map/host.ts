@@ -37,8 +37,25 @@ export interface Work {
 /** A change of the page for the fix team, as Claude wrote it down: its title and what a person wants to see. */
 export interface TeamAsk { title: string; text: string }
 
+/** An issue in the list of "Follow one issue". `changed`: when it last changed, in seconds. */
+export interface IssueLine { n: number; title: string; state: string; changed: number }
+/** One step on the way of an issue: when (seconds), the stage it came to, and the record that says so (src/sources/issueWay.ts). */
+export interface WayStep {
+  at: number; to: string;
+  /** The watch's kind of step, or `made`, `began`, `again`, `state`, `now`. */
+  k: string;
+  /** What a fix ended with, the issue's new state, and the pull request. */
+  dec?: string; st?: string; pr?: number;
+  /** A stage that it went through to come there. */
+  via?: string;
+}
+export interface IssueWay { n: number; title: string; state: string; closed: boolean; /** In seconds. */ made: number; /** The source it came from. */ from: string; steps: WayStep[] }
+
 export interface Host {
   load(fresh: boolean): Promise<MapData>;
+  /** Every issue of the team, and the way of one. */
+  issues(): Promise<IssueLine[]>;
+  issueWay(n: number): Promise<IssueWay>;
   shared: SharedDrafts | null;
   /** Claude's answer to one question; `on` gets each line as it comes. It ends with the answer, or throws a ChatError. */
   chat(question: Question, on: (line: Line) => void, signal: AbortSignal): Promise<void>;

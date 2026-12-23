@@ -26,7 +26,7 @@ export class Panel {
     });
     body.addEventListener('click', (ev) => this.press(ev));
     this.listenForRules(body);
-    editor.el('close-top').addEventListener('click', () => { if (editor.look) editor.closeLook(); editor.line = null; editor.panelName = null; editor.select(null); });
+    editor.el('close-top').addEventListener('click', () => { if (editor.look) editor.closeLook(); editor.walk.stop(); editor.line = null; editor.panelName = null; editor.select(null); });
     editor.el('checks').addEventListener('click', () => editor.openPanel(editor.panelName === 'checks' ? null : 'checks'));
     this.listenForSize();
   }
@@ -112,7 +112,8 @@ export class Panel {
     if (editor.panelName === 'stage' && !stage) editor.panelName = null;
     const name = editor.panelName;
     editor.el('top').hidden = !name;
-    for (const id of ['checks', 'history', 'ideas']) editor.el(id).setAttribute('aria-pressed', String(name === id));
+    editor.el('map').classList.toggle('follows', name === 'follow');
+    for (const id of ['checks', 'history', 'ideas', 'follow']) editor.el(id).setAttribute('aria-pressed', String(name === id));
     editor.chat.drawAbout();
     if (!name) return;
     const body = editor.el('body');
@@ -122,11 +123,12 @@ export class Panel {
     const bar = editor.el('topbar');
     const kind = stage && name === 'stage' ? kindOf(editor.shown, stage.kind) : null;
     bar.style.setProperty('--c', kind ? `var(--${kind.color})` : 'var(--ink)');
-    bar.querySelector('span')!.textContent = kind ? `${kind.name}: ${kind.about}` : capital(name === 'ideas' ? 'suggestions' : name);
+    bar.querySelector('span')!.textContent = kind ? `${kind.name}: ${kind.about}` : capital(name === 'ideas' ? 'suggestions' : name === 'follow' ? 'follow one issue' : name);
     if (name === 'stage') body.innerHTML = stageHtml(editor, stage!);
     if (name === 'checks') body.innerHTML = this.checksHtml();
     if (name === 'history') body.innerHTML = editor.drafts.historyHtml();
     if (name === 'ideas') body.innerHTML = editor.ideas.html();
+    if (name === 'follow') body.innerHTML = editor.walk.html();
     body.scrollTop = scrolled;
     body.querySelectorAll('textarea').forEach(grow);
   }
@@ -155,6 +157,7 @@ export class Panel {
     if (d.hide !== undefined && key) { editor.commit('Hid a check', (map) => { (map.hidden ??= []).push(key); }); return; }
     if (d.showHidden !== undefined) { editor.commit('Showed the hidden checks', (map) => { delete map.hidden; }); return; }
     if (d.deep !== undefined) { void editor.chat.ask(DEEP); return; }
+    if (editor.panelName === 'follow') { editor.walk.press(d); return; }
     if (editor.panelName === 'ideas') { editor.ideas.press(d); return; }
     if (editor.panelName === 'history') { editor.drafts.press(d, button); return; }
     const stage = editor.stage(editor.selected);

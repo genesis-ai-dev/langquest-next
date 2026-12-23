@@ -34,7 +34,7 @@ const PAGE = `<div id="map" tabindex="-1">
   <button id="full" class="pill"></button>
 </header>
 <main id="stage" aria-label="Map">
-  <div id="world"><div id="areas"></div><svg id="wires" class="wires" aria-hidden="true"></svg><div id="nodes"></div><svg id="over" class="wires" aria-hidden="true"></svg></div>
+  <div id="world"><div id="areas"></div><svg id="wires" class="wires" aria-hidden="true"></svg><div id="nodes"></div><svg id="over" class="wires" aria-hidden="true"></svg><div id="rider" aria-hidden="true" hidden></div></div>
   <canvas id="dots" aria-hidden="true"></canvas>
   <div id="ltool" hidden></div><div class="bar" id="bar" role="toolbar" aria-label="Tools"></div><div id="replay" hidden></div>
   <div id="toast" role="status" hidden></div><div id="look" hidden></div><div id="walk" hidden></div>
