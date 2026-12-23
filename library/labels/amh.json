@@ -4,7 +4,7 @@
     "Bible book names (Arabic)": "የመጽሐፍ ቅዱስ መጻሕፍት ስሞች (ዓረብኛ)",
     "Bible book names (Bengali)": "የመጽሐፍ ቅዱስ መጻሕፍት ስሞች (ቤንጋሊኛ)",
     "Bible book names (Burmese)": "የመጽሐፍ ቅዱስ መጻሕፍት ስሞች (በርምኛ)",
-    "Bible book names (Chinese (Simplified))": "የመጽሐፍ ቅዱስ መጻሕፍት ስሞች (ማንዳሪን ቻይንኛ)",
+    "Bible book names (Chinese (Simplified))": "የመጽሐፍ ቅዱስ መጻሕፍት ስሞች (ቀለል ያለ ቻይንኛ)",
     "Bible book names (English)": "የመጽሐፍ ቅዱስ መጻሕፍት ስሞች (እንግሊዝኛ)",
     "Bible book names (French)": "የመጽሐፍ ቅዱስ መጻሕፍት ስሞች (ፈረንሳይኛ)",
     "Bible book names (Hausa)": "የመጽሐፍ ቅዱስ መጻሕፍት ስሞች (ሐውሳ)",
@@ -34,9 +34,9 @@
     "Like the Hebrew and Greek · 66 books": "እንደ ዕብራይስጥና ግሪክ · 66 መጻሕፍት",
     "Like the Latin Vulgate · 73 books (Catholic)": "እንደ ላቲን ቩልጌት · 73 መጻሕፍት (ካቶሊክ)",
     "New Testament chapters (English)": "የአዲስ ኪዳን ምዕራፎች (እንግሊዝኛ)",
-    "OpenBible: long sections": "OpenBible፦ ረጅም ክፍሎች",
-    "OpenBible: short sections": "OpenBible፦ አጭር ክፍሎች",
-    "OpenBible: usual sections": "OpenBible፦ የተለመዱ ክፍሎች",
+    "OpenBible: long sections": "OpenBible፦ ረጃጅም ምንባቦች",
+    "OpenBible: short sections": "OpenBible፦ አጫጭር ምንባቦች",
+    "OpenBible: usual sections": "OpenBible፦ የተለመዱ ምንባቦች",
     "Oral Review Path": "የቃል ግምገማ መንገድ",
     "Original (Hebrew and Greek)": "መነሻ (ዕብራይስጥና ግሪክ)",
     "Quick Check": "ፈጣን ፍተሻ",
@@ -53,9 +53,9 @@
   "descriptions": {
     "Peer and back translation together, then the community, then a consultant before sign-off.": "የአቻ ፍተሻና ተመላሽ ትርጉም በአንድ ላይ፣ ከዚያ ማኅበረሰቡ፣ ከዚያ ከመጨረሻው ማጽደቅ በፊት አማካሪ።",
     "A peer listens, then the coordinator signs off.": "አንድ አቻ ያዳምጣል፣ ከዚያ አስተባባሪው በመጨረሻ ያጸድቃል።",
-    "Community playback and retelling together, then sign-off.": "ለማኅበረሰቡ ማሰማትና መልሶ ማስተረክ በአንድ ላይ፣ ከዚያ የመጨረሻ ማጽደቅ።",
+    "Community playback and retelling together, then sign-off.": "ለማኅበረሰቡ ማሰማትና መልሶ መተረክ በአንድ ላይ፣ ከዚያ የመጨረሻ ማጽደቅ።",
     "A consultant must check it before sign-off.": "ከመጨረሻው ማጽደቅ በፊት አማካሪ ሊፈትሸው ይገባል።",
     "No reviews: a passage is done once it is recorded.": "ግምገማ የለም፦ ክፍሉ እንደተቀዳ ይጠናቀቃል።",
-    "Peer review of the first draft, community check of the second, back translation, consultant sessions until approved, then a local check of the polished recording.": "የመጀመሪያው ረቂቅ የአቻ ግምገማ፣ የሁለተኛው የማኅበረሰብ ፍተሻ፣ ተመላሽ ትርጉም፣ እስኪጸድቅ ድረስ ከአማካሪ ጋር ቆይታዎች፣ ከዚያ የተጠናቀቀው ቅጂ የአካባቢ ፍተሻ።"
+    "Peer review of the first draft, community check of the second, back translation, consultant sessions until approved, then a local check of the polished recording.": "የመጀመሪያው ረቂቅ የአቻ ፍተሻ፣ የሁለተኛው የማኅበረሰብ ፍተሻ፣ ተመላሽ ትርጉም፣ እስኪጸድቅ ድረስ ከአማካሪ ጋር ቆይታዎች፣ ከዚያ የተጠናቀቀው ቀረጻ የአካባቢው አድማጮች ፍተሻ።"
   }
 }

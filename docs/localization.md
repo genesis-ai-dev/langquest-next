@@ -108,7 +108,8 @@ To add a language: add it to `packages/core/src/uiLanguages.ts`, add
 rule to `plurals.ts`, add it to `supportedLocales` for `expo-localization` in
 `app.json` and to `scripts/native-locales.mjs`, then run that script (a new
 build). The test says what is missing. The same language also wants its
-invite email (`apps/invite-email/src/i18n/`), the Worker's pages
+invite email (`apps/invite-email/src/i18n/`), its alert
+(`server/pushWords.ts`, which does not compile without it), the Worker's pages
 (`apps/web/worker/i18n/`), Bible book names and library labels
 (`library/names/`, `library/labels/`, `npm run library:seed`), and its
 YouTube words and playlists (`server/youtube.ts`, `server/youtubePlaylists.ts`,
@@ -119,13 +120,19 @@ To correct a translation, change its catalog; the test checks the keys,
 placeholders and plural forms. To release a draft, put who approved it and
 the date in its `approved` field.
 
-## Emails and the Worker's own pages
+## Emails, alerts and the Worker's own pages
 
 - Emails (`apps/invite-email/src/i18n/`) go in the sender's app language: the
   phone sends `locale` with an invite, `send-invite` passes it on, and the
   Worker writes the invite in that catalog (English when it has none). The
   Forgot password email (`passwordResetContent`) goes in the language the
   app showed when it was asked for (decisions.md 200).
+- A phone's alert (`server/pushWords.ts`, one line for each language) goes in
+  the language the app shows on that phone, which the app tells the server
+  while notifications are on (`tellPushLanguage`,
+  [2026-12-23-an-alert-comes-in-the-language-the-app-shows](decisions/2026-12-23-an-alert-comes-in-the-language-the-app-shows.md)).
+  It calls the Inbox what that language's catalog does. After a change to it,
+  `npm run build:edge`.
 - The shared review link page (`/r/<code>`), the connect page
   (`/connect`) and the tutorial videos page (`/videos`) are written by the
   web Worker (`apps/web/worker/i18n/`). They
