@@ -180,6 +180,19 @@ function light(els: Node[] | null): void {
     return best ?? e;
   };
   /**
+   * A card's row with a tap and a button of its own, named whole by the video: it runs from side to side of the card,
+   * and the card holds other rows' buttons too. It is lit itself where it has no edge to stop at (the last row, which
+   * has no line under it), never the whole card of rows.
+   */
+  const cardRow = (e: Element): boolean => {
+    const card = e.parentElement;
+    if (!card || !drawn(card, getComputedStyle(card))) return false;
+    const [r, c] = [of(e.getBoundingClientRect()), of(card.getBoundingClientRect())];
+    const buttons = (a: Element) => [...a.querySelectorAll('*')].filter(control);
+    return r.l - c.l <= 3 && c.r - r.r <= 3 && buttons(e).length >= 2 &&
+      buttons(card).some((b) => !e.contains(b) && !!(b.textContent ?? '').trim());
+  };
+  /**
    * What is lit: the button or card each lit part is in, together; how round its corners are (the one box's, the least
    * round of several); and whether each has a box a viewer sees.
    */
@@ -201,7 +214,7 @@ function light(els: Node[] | null): void {
           const inside = found;
           if ([...a.querySelectorAll('*')].some((x) => control(x) && !inside.contains(x) && !x.contains(inside) && !!(x.textContent ?? '').trim() && x.getBoundingClientRect().width > 0)) break;
           if (drawn(a, getComputedStyle(a))) found = a;
-        } else if (control(a) || drawn(a, getComputedStyle(a))) found = a;
+        } else if (control(a) || drawn(a, getComputedStyle(a)) || (a === e && cardRow(a))) found = a;
       }
       return face(found ?? e);
     });
