@@ -1,0 +1,10 @@
+# From a screen with the tabs, open Me's "Sync and offline".
+appId: com.frontierrnd.langquestnext
+---
+- tapOn:
+    id: "tab-me"
+- tapOn: "Sync and offline.*"
+- extendedWaitUntil:
+    visible:
+      id: "sync-uploads"
+    timeout: 20000
