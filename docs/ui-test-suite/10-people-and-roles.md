@@ -615,6 +615,7 @@ Steps:
 
 Expected:
 - The header is REV's name with "Reviewer · Alpha".
+- The initials in REV's circle have the same font as the words beside them.
 - The intro: "Choose a role, then where it applies." (Plain words since
   the UI audit, 2026-10-28.)
 - "What will they do?" lists the roles the editor may grant at Alpha, plus

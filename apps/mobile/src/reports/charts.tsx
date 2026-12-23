@@ -2,7 +2,8 @@ import { PASSAGE_WORK, percent, RECENCY_DAYS, type ActivityWeek, type PaceBand, 
 import { useState, type ReactNode } from 'react';
 import { Pressable, View, type LayoutChangeEvent } from 'react-native';
 import { Text } from '../ui/text';
-import Svg, { Circle, G, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import { SvgText } from '../ui/SvgText';
+import Svg, { Circle, G, Line, Path, Polyline, Rect } from 'react-native-svg';
 import { t } from '../i18n';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
