@@ -44,8 +44,14 @@ function arrowHead(points: readonly Point[]): string {
   return `M${x - Math.cos(turn) * 1.5} ${y - Math.sin(turn) * 1.5}L${corner(0.46)}L${corner(-0.46)}Z`;
 }
 
-/** One small mark for each item, so that a queue looks as long as it is: squares for videos, dots for issues. */
-export function marksHtml(count: number, round: boolean, height?: number): string {
+/** How many videos of a line YouTube has no film of, with the mark that the Tutorial videos page gives them. */
+export const notUpHtml = (n: number, words = 'not up') => (n ? `<i class="nu"></i>${n} ${words}` : '');
+
+/**
+ * One small mark for each item, so that a queue looks as long as it is: squares for videos, dots for issues. The first
+ * `notUp` have the color of a video that is not on YouTube yet: they are first in each line (server/tutorialStages.ts).
+ */
+export function marksHtml(count: number, round: boolean, height?: number, notUp = 0): string {
   const width = 190;
   let size = count > 220 ? 3 : count > 60 ? 5 : 8;
   const gapOf = (s: number) => (s > 3 ? 2 : 1.5);
@@ -54,13 +60,14 @@ export function marksHtml(count: number, round: boolean, height?: number): strin
   const step = size + gapOf(size);
   const across = Math.floor((width + gapOf(size)) / step);
   const r = size / 2;
-  let d = '';
+  let d = '', first = '';
   for (let i = 0; i < count; i += 1) {
     const x = (i % across) * step;
     const y = Math.floor(i / across) * step;
-    d += round ? `M${x} ${y + r}a${r} ${r} 0 1 0 ${size} 0a${r} ${r} 0 1 0 -${size} 0` : `M${x} ${y}h${size}v${size}h-${size}z`;
+    const mark = round ? `M${x} ${y + r}a${r} ${r} 0 1 0 ${size} 0a${r} ${r} 0 1 0 -${size} 0` : `M${x} ${y}h${size}v${size}h-${size}z`;
+    if (i < notUp) first += mark; else d += mark;
   }
-  return `<svg width="${width}" height="${height ?? rowsOf(size) * step}" aria-hidden="true"><path fill="var(--c)" d="${d}"/></svg>`;
+  return `<svg width="${width}" height="${height ?? rowsOf(size) * step}" aria-hidden="true">${first ? `<path fill="var(--new)" d="${first}"/>` : ''}<path fill="var(--c)" d="${d}"/></svg>`;
 }
 
 export class View {
@@ -164,12 +171,12 @@ export class View {
     const marks = editor.look?.marks[stage.id];
     const sign = marks ? `<em>${marks.join(' ')}</em>`
       : found.length ? `<i class="${found.some((f) => f.bad) ? 'bad' : ''}" title="${esc(found[0]!.text)}"></i>` : '';
-    const waits = (n: number, words: string, round: boolean) => (n ? `<div class="wait" data-of="${round ? 'issues' : 'videos'}"><span>${words}</span>${marksHtml(n, round)}</div>` : '');
+    const waits = (n: number, words: string, round: boolean, notUp = 0) => (n ? `<div class="wait" data-of="${round ? 'issues' : 'videos'}"><span>${words}</span><small>${notUpHtml(notUp)}</small>${marksHtml(n, round, undefined, notUp)}</div>` : '');
     const videoWords = kind.like === 'end' ? `${videos} videos` : `${videos} ${videos === 1 ? 'video waits' : 'videos wait'}`;
     const exits = stage.exits.map((e) => `<li data-e="${esc(e.id)}">${esc(e.label)}<span class="port${e.to ? '' : ' open'}"></span></li>`).join('');
     return `<div><div class="k">${icon(kind.like)}<span>${esc(kind.name)}${kind.like === 'check' && stage.settings.by === 'Claude' ? ' by Claude' : ''}</span>${sign}</div>`
       + `<b>${esc(stage.name)}</b>${stage.line ? `<small>${esc(stage.line)}</small>` : ''}`
-      + waits(videos, videoWords, false) + waits(issues, `${issues} ${issues === 1 ? 'issue waits' : 'issues wait'}`, true)
+      + waits(videos, videoWords, false, editor.live.notUp?.[stage.id]) + waits(issues, `${issues} ${issues === 1 ? 'issue waits' : 'issues wait'}`, true)
       + `${exits ? `<ul>${exits}</ul>` : ''}</div>`;
   }
 
@@ -244,7 +251,8 @@ export class View {
       box.style.transform = `translate(${this.world.x}px,${y}px)`;
       box.style.width = `${this.world.w}px`;
       box.style.height = `${h}px`;
-      const html = `<h2>${esc(area.name)}</h2><p>${esc(area.unit)}</p>`;
+      const none = this.stagesIn(area).some((s) => s.id === 'youtube') ? this.editor.live.youtube.none : 0;
+      const html = `<h2>${esc(area.name)}</h2><p>${esc(area.unit)}<span class="none">${notUpHtml(none, 'not on YouTube yet')}</span></p>`;
       if (this.drawn.get(box) !== html) { box.innerHTML = html; this.drawn.set(box, html); }
     });
   }

@@ -78,6 +78,11 @@ the process changes, change `stageNow`, `stageAfter` and `map/today.ts`
 together; `apps/admin/test/stageMapSource.test.ts` holds their stage ids
 together. Issue numbers and counts leave the database, no title and no name.
 
+A pink square is a video that is not on YouTube at all in its language, as on
+the Tutorial videos page (`live.notUp`, `past.notUp`). They are first in each
+line. The number of all of them is beside the name of the videos' area, and
+the replay shows both as they were.
+
 ## Drafts
 
 `ops.map_drafts` holds each draft and `ops.map_versions` its versions, for

@@ -142,12 +142,21 @@ export function videoMoves(was: string, is: string): [from: string, to: string][
   return [...out, ...left.map((from): [string, string] => [from, ''])];
 }
 
+/** How many of the videos in each line are not on YouTube at all. */
+function notUpOf(s: NonNullable<Videos['stages']>): Record<string, number> {
+  const none = new Set(s.up.none);
+  const n = (line: readonly (readonly [number, ...unknown[]])[]) => line.filter(([i]) => none.has(i)).length;
+  const { film, look, person, change, test, tube } = s.lines;
+  return { film: n(film), look: n(look), vperson: n(person), change: n(change), testfilm: n(test), tube: n(tube) };
+}
+
 export function pastOf(places: PlaceFacts | null, videos: Pick<Videos, 'videos' | 'stages'> | null, issues: ReturnType<typeof issueMoves>, from: number, now: number): Past {
   const items: string[] = [], start: Past['start'] = [], moves: Move[] = [];
-  const known = new Map<string, number>(), code: string[] = [];
+  const known = new Map<string, number>(), code: string[] = [], upAt = new Map<number, number | null>();
   const add = (key: string, name: string, at: string) => {
     known.set(key, items.length);
     for (const s of stagesOf(at)) start.push([items.length, s]);
+    if (at.endsWith('x')) upAt.set(items.length, null);
     items.push(name);
     code.push(at);
   };
@@ -158,6 +167,7 @@ export function pastOf(places: PlaceFacts | null, videos: Pick<Videos, 'videos' 
     const item = known.get(key)!;
     for (const [a, b] of videoMoves(code[item]!, to)) moves.push([at, item, a, b]);
     code[item] = to;
+    if (upAt.get(item) === null && !to.endsWith('x')) upAt.set(item, at);
   };
   for (const [t, l, at, to] of places?.moves ?? []) {
     const key = `${t}/${l}`;
@@ -175,7 +185,7 @@ export function pastOf(places: PlaceFacts | null, videos: Pick<Videos, 'videos' 
     for (const [at, a, b] of i.moves) moves.push([at, items.length, a, b]);
     items.push(`LAN-${i.n}`);
   }
-  return { from, now, items, videos: count, start, moves: moves.sort((a, b) => a[0] - b[0]), note: 'Issues move at the times that Claude and the Issues page wrote down' };
+  return { from, now, items, videos: count, start, moves: moves.sort((a, b) => a[0] - b[0]), notUp: [...upAt], note: 'Issues move at the times that Claude and the Issues page wrote down' };
 }
 
 /** The agents of Claude that work at each stage (ops.claude_sessions). */
@@ -228,6 +238,7 @@ export function stageMapData(f: StageFacts, prs: readonly FixPr[], videos: Video
   const live: Live = {
     issues,
     videos: s ? { film: s.lines.film.length, look: s.lines.look.length, vperson: s.lines.person.length, change: s.lines.change.length, testfilm: s.lines.test.length, tube: s.lines.tube.length, youtube: up.now + up.old } : {},
+    ...(s ? { notUp: notUpOf(s) } : {}),
     youtube: up,
     cost, used: Math.round(used), days: 3,
     facts: factsOf(f, doneFixes.length),

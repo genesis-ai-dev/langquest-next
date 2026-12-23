@@ -7,7 +7,7 @@ import { counted, esc, icon, stillness } from './dom';
 import type { Editor } from './editor';
 import { movesPerHour, Places, wayBetween, type Counts, type Move, type Past } from './moves';
 import { lineLength, pointAt, tidy, type Point } from './shape';
-import { marksHtml } from './view';
+import { marksHtml, notUpHtml } from './view';
 
 /** How long the whole time takes to play. */
 const PLAY_S = 45;
@@ -16,7 +16,7 @@ const MOST_DOTS = 160;
 /** Items that move at the same moment go one after the other, so that a person sees how many there are. */
 const APART_MS = 55;
 
-interface Dot { points: Point[]; length: number; start: number; time: number; video: boolean; to: string }
+interface Dot { points: Point[]; length: number; start: number; time: number; video: boolean; notUp: boolean; to: string }
 
 export class Replay {
   on = false;
@@ -29,7 +29,7 @@ export class Replay {
   private dots: Dot[] = [];
   private written = '';
   private ways = new Map<string, Point[] | null>();
-  private colors = { video: '', issue: '', edge: '' };
+  private colors = { video: '', notUp: '', issue: '', edge: '' };
   /** How high the marks of each stage are now: the past keeps that height, so that no stage moves. */
   private room = new Map<string, number>();
 
@@ -69,7 +69,7 @@ export class Replay {
     this.ways.clear();
     this.room.clear();
     for (const [id, card] of editor.view.cards) for (const block of card.querySelectorAll<HTMLElement>('.wait')) this.room.set(`${id}/${block.dataset.of}`, block.querySelector('svg')!.height.baseVal.value);
-    this.colors = { video: colorOf(editor.el('map'), '--blue'), issue: colorOf(editor.el('map'), '--orange'), edge: colorOf(editor.el('map'), '--card') };
+    this.colors = { video: colorOf(editor.el('map'), '--blue'), notUp: colorOf(editor.el('map'), '--new'), issue: colorOf(editor.el('map'), '--orange'), edge: colorOf(editor.el('map'), '--card') };
     this.drawBox(past);
     this.state();
     editor.view.showAll();
@@ -108,7 +108,7 @@ export class Replay {
     this.editor.el('replay').innerHTML = `<button class="play" data-replay="play"></button><p id="replay-at" role="status"></p><div class="time"><svg viewBox="0 0 1000 34" preserveAspectRatio="none" aria-hidden="true">${bars}</svg>`
       + `<input type="range" id="replay-time" min="${past.from}" max="${past.now}" step="60" aria-label="The last 72 hours"><div class="days">${daysHtml(past)}</div></div>`
       + `<button class="pill" data-replay="now">Now</button><button class="ic" data-replay="close" aria-label="Close the replay">${icon('close')}</button>`
-      + `<p class="hint"><i class="sq"></i>a video <i class="rd"></i>an issue${past.note ? `. ${esc(past.note)}` : ''}</p>`;
+      + `<p class="hint"><i class="sq"></i>a video ${past.notUp?.length ? '<i class="nu"></i>a video that is not on YouTube yet ' : ''}<i class="rd"></i>an issue${past.note ? `. ${esc(past.note)}` : ''}</p>`;
     // The dashboard's page allows no style written in HTML.
     for (const day of this.editor.el('replay').querySelectorAll<HTMLElement>('.days span')) day.style.left = `${day.dataset.left}%`;
   }
@@ -165,7 +165,7 @@ export class Replay {
   private send(moves: Move[]): void {
     const now = performance.now();
     const behind = new Map<string, number>();
-    for (const [, item, from, to] of moves.slice(-MOST_DOTS)) {
+    for (const [at, item, from, to] of moves.slice(-MOST_DOTS)) {
       if (this.dots.length >= MOST_DOTS || !from || !to) continue;
       const points = this.wayPoints(from, to);
       if (!points) continue;
@@ -173,7 +173,7 @@ export class Replay {
       const wait = behind.get(key) ?? 0;
       behind.set(key, wait + 1);
       const length = lineLength(points);
-      this.dots.push({ points, length, start: now + wait * APART_MS, time: Math.min(3400, 700 + length * 0.75), video: item < this.past!.videos, to });
+      this.dots.push({ points, length, start: now + wait * APART_MS, time: Math.min(3400, 700 + length * 0.75), video: item < this.past!.videos, notUp: this.places!.isNotUp(item, at), to });
     }
   }
   /** The way of a dot: along each line, and through each stage between two lines. */
@@ -213,7 +213,7 @@ export class Replay {
       const t = (now - dot.start) / dot.time;
       if (t < 0 || t > 1) continue;
       const [x, y] = this.editor.view.toScreen(pointAt(dot.points, dot.length * (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2)));
-      g.fillStyle = dot.video ? this.colors.video : this.colors.issue;
+      g.fillStyle = dot.notUp ? this.colors.notUp : dot.video ? this.colors.video : this.colors.issue;
       g.beginPath();
       if (dot.video) g.rect(x - size * 0.85, y - size * 0.85, size * 1.7, size * 1.7); else g.arc(x, y, size, 0, Math.PI * 2);
       g.fill();
@@ -227,11 +227,17 @@ export class Replay {
   private write(): void {
     const { view } = this.editor;
     if (this.isNow && !this.dots.length) {
-      if (this.written !== 'now') { this.written = 'now'; for (const card of view.cards.values()) card.querySelector('.then')?.remove(); view.writeAgain(); }
+      if (this.written !== 'now') { this.written = 'now'; for (const card of view.cards.values()) card.querySelector('.then')?.remove(); view.writeAgain(); this.writeNone(this.editor.live.youtube.none); }
       return;
     }
     const counts = this.places!.counts();
-    for (const d of this.dots) { const c = counts[d.to]; if (c) c[d.video ? 'videos' : 'issues'] -= 1; }
+    for (const d of this.dots) {
+      const c = counts[d.to];
+      if (!c) continue;
+      c[d.video ? 'videos' : 'issues'] -= 1;
+      if (d.notUp && c.notUp) c.notUp -= 1;
+    }
+    this.writeNone(this.places!.notUp);
     const all = JSON.stringify(counts);
     if (all === this.written) return;
     const before = (this.written && this.written !== 'now' ? JSON.parse(this.written) : {}) as Counts;
@@ -240,8 +246,14 @@ export class Replay {
     for (const [id, card] of view.cards) {
       const c = counts[id] ?? { videos: 0, issues: 0 };
       const was = before[id] ?? { videos: 0, issues: 0 };
-      if (whole || c.videos !== was.videos || c.issues !== was.issues) this.writeCard(id, card, c);
+      if (whole || c.videos !== was.videos || c.issues !== was.issues || c.notUp !== was.notUp) this.writeCard(id, card, c);
     }
+  }
+  /** The number of all videos that were not on YouTube, beside the area's name. */
+  private writeNone(n: number): void {
+    const place = this.editor.el('areas').querySelector('.none:not(:empty)');
+    const html = notUpHtml(n, 'not on YouTube yet') || notUpHtml(1, 'not on YouTube yet').replace('1 ', '0 ');
+    if (place && place.innerHTML !== html) place.innerHTML = html;
   }
   private writeCard(id: string, card: HTMLElement, c: Counts[string]): void {
     let sign = '';
@@ -250,7 +262,9 @@ export class Replay {
       const block = card.querySelector<HTMLElement>(`.wait[data-of="${of}"]`);
       if (block) {
         block.querySelector('span')!.textContent = of === 'videos' ? counted(n, 'video', 'videos') : counted(n, 'issue', 'issues');
-        block.querySelector('svg')!.outerHTML = marksHtml(n, of === 'issues', this.room.get(`${id}/${of}`));
+        const notUp = of === 'videos' ? Math.max(0, c.notUp ?? 0) : 0;
+        block.querySelector('small')!.innerHTML = notUpHtml(notUp);
+        block.querySelector('svg')!.outerHTML = marksHtml(n, of === 'issues', this.room.get(`${id}/${of}`), notUp);
       } else if (n) sign += `<u class="${of}">${n}</u>`;
     }
     let then = card.querySelector('.then');

@@ -327,6 +327,7 @@ export function mapForClaude(map: StageMap, live: Live): string {
         exits: s.exits.map((e) => ({ id: e.id, label: e.label, to: e.to })),
         issuesThatWait: issues.length ? Object.fromEntries(issues) : undefined,
         videosThatWait: s.id === 'youtube' ? undefined : live.videos[s.id] || undefined,
+        ofThemNotOnYouTubeAtAll: s.id === 'youtube' ? undefined : live.notUp?.[s.id] || undefined,
         dollarsOfTokens: live.cost[s.id] ? Math.round(live.cost[s.id]!) : undefined,
         howItDid: live.facts[s.id], note: s.note?.[1]
       };

@@ -12,6 +12,8 @@ export interface Live {
   issues: Record<string, Partial<Record<IssueSource, number[]>>>;
   /** How many videos wait at a stage; `youtube`: how many are up. */
   videos: Record<string, number>;
+  /** How many of them YouTube has no film of in their language: nobody can watch those at all. */
+  notUp?: Record<string, number>;
   /** What YouTube has: the newest film, an older one, or none. */
   youtube: { now: number; old: number; none: number };
   /** Claude's use at a stage in the last `days` days, in dollars at API prices, and in all. */
