@@ -177,3 +177,8 @@ Uploads fold, whose line says it for all of them, and a chapter tile's or a
 passage row's spoken name leaves what is on the device to its download button.
 A download's count names what it counts, passages or files
 (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md).
+
+Amended (2026-12-23, Carl Sauder): the download buttons and what is on the device
+are a phone's. A browser shows neither, and its Sync screen shows what uploads
+and what to do if the connection drops
+(docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md).

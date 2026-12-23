@@ -16,6 +16,7 @@
 import { randomUUID } from 'node:crypto';
 import { commands, derivePassage, draftsBy, type LanguageState } from '@langquest-next/core';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
+import { asPhone } from '../asPhone';
 import {
   chip, deletePart, swipePart, deviceLog, expectIdle, expectUploaded, expectParts, holdPart, installMicControl, lastComposed, leaveSession, mic, openWorkspace, draftParts, partCount, partsTitle,
   publishButton, recordButton, recordSaid, recordStep, redoButton, savedMark, say, secondDevice, startFromRecord, stopRecording, undoButton, verseSpace, workspaceSub,
@@ -715,6 +716,7 @@ test('REC-031 Tapping record and stop very fast', async ({ page }) => {
 
 test('REC-033 Record and publish in airplane mode @p0', async ({ page, context }) => {
   const w = world();
+  await asPhone(page);
   const label = w.passages['P-Q1'].label;
   await openAs(page, w, 'TRANS');
   // Precondition: TRANS's draft of P-Q1, two parts. In the whole file REC-031

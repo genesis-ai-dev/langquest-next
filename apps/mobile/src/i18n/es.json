@@ -3692,7 +3692,9 @@
       "syncNowHelp": "Sube lo que está esperando y descarga lo nuevo, enseguida.",
       "eventHelp": "Abre el pasaje del que trata este cambio.",
       "title": "Sincronización y uso sin conexión",
+      "titleWeb": "Sincronización",
       "rowHelp": "Abre lo que este dispositivo sube y descarga, y lo que guarda para trabajar sin conexión.",
+      "rowHelpWeb": "Abre lo que este dispositivo sube y descarga.",
       "fold": {
         "join": "{{a}} · {{b}}",
         "refused": "Rechazados por el servidor",
@@ -4820,7 +4822,9 @@
   "offline": {
     "onDevice": "En este dispositivo",
     "downloading": "Descargando para usar sin conexión",
+    "downloadingWeb": "Descargando",
     "connectToFinish": "Conéctate para terminar antes de viajar.",
+    "connectToFinishWeb": "Conéctate para terminar.",
     "teammateToFinish": "El teléfono de un compañero puede traer el resto.",
     "stayConnected": "Mantente conectado hasta que esto termine.",
     "reason": {
@@ -4848,13 +4852,10 @@
       "thisLanguage": "este idioma",
       "readyTitle": "Listo para usar sin conexión",
       "alwaysTitle": "Siempre en este dispositivo",
-      "alwaysBody": "El texto, el estado y el historial de cada pasaje en {{language}}. El audio de los pasajes en los que te pidieron trabajar, en los que trabajaste o que elegiste guardar.",
       "alwaysBodyStudy": "El texto, el estado y el historial de cada pasaje en {{language}}. El audio, las imágenes, los mapas y el audio del estudio de los pasajes en los que te pidieron trabajar, en los que trabajaste o que elegiste guardar.",
       "needsTitle": "Necesita conexión",
-      "needsNotDownloaded": "El audio de los pasajes no descargados.",
       "needsNotDownloadedStudy": "El audio y el material de estudio de los pasajes no descargados.",
       "needsFilms": "Las películas del estudio.",
-      "needsStudyWeb": "Las imágenes, los mapas y el audio del estudio, en la app web.",
       "needsReports": "Los informes.",
       "needsOtherLanguages": "Otros idiomas. Abre uno mientras tengas conexión para ponerlo al día.",
       "bullet": "• {{line}}",
@@ -4863,6 +4864,10 @@
       "notSent_other": "{{count, number}} grabaciones de tus pasajes guardados todavía no se han subido desde el dispositivo que las hizo, así que ningún dispositivo puede descargarlas.",
       "worksOffline": "Lo que funciona sin conexión",
       "worksOfflineHelp": "Muestra lo que está siempre en este dispositivo y lo que necesita conexión."
+    },
+    "web": {
+      "title": "Si se corta la conexión",
+      "body": "Deja esta página abierta y sigue trabajando. No vuelvas a cargarla: LangQuest no puede abrirse en un navegador sin conexión. Para trabajar sin conexión, usa LangQuest en un teléfono."
     },
     "keepHelp": "Guarda su audio en este dispositivo, para que funcione sin conexión.",
     "stopKeepingHelp": "Permite que este dispositivo vuelva a quitar su audio cuando necesite espacio.",

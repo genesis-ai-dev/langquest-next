@@ -9,6 +9,7 @@
 // it waits until the device has caught up with the server (`caughtUp`), as a
 // person's device would have before they set out.
 import type { Page, Route } from '@playwright/test';
+import { asPhone } from '../asPhone';
 import {
   button, byId, expect, expectNothingRefused, expectSent, expectSyncIdle, openAs, screenText, syncNow, tab, test, text, useWorld
 } from './support';
@@ -29,6 +30,8 @@ const updates = (page: Page) => page.getByRole('button', { name: /^Updates/ }).l
 
 test('SYNC-001 The Sync screen, online', async ({ page }) => {
   const w = world();
+  // With Ready for offline, a phone's; the web's own screen is WEB-029.
+  await asPhone(page);
   await openAs(page, w, 'TRANS');
   await caughtUp(page, w, 'TRANS');
   await openSync(page);
@@ -145,7 +148,7 @@ test('SYNC-007 My Work\'s sync icon says the state and what waits', async ({ pag
   const box = await chip.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(48);
   await chip.click();
-  await expect(page.getByRole('heading', { name: 'Sync and offline', exact: true }).locator('visible=true')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sync', exact: true }).locator('visible=true')).toBeVisible();
   await setOffline(context, false);
   await expectSent(page, w);
   await toTab(page, 'work');
@@ -196,6 +199,7 @@ test('SYNC-009 A translator records and publishes offline @p0', async ({ page, c
 
 test('SYNC-010 A reviewer reviews offline @p0', async ({ page, context, browser }) => {
   const w = world();
+  await asPhone(page);
   await openAs(page, w, 'REV');
   await caughtUp(page, w, 'REV');
   // P-SUBMITTED is kept because REV was asked to review it: its audio comes down before REV sets out.
@@ -251,6 +255,7 @@ test('SYNC-011 A coordinator asks someone offline', async ({ page, context, brow
 
 test('SYNC-012 A translator answers feedback offline', async ({ page, context, browser }) => {
   const w = world();
+  await asPhone(page);
   await openAs(page, w, 'TRANS');
   await caughtUp(page, w, 'TRANS');
   await openRecord(page, w, 'P-NEEDS');
@@ -327,6 +332,7 @@ test('SYNC-032 The web offers a reload for a new version', async ({ page }) => {
 // Decision 166: offline, every line says only what this device knows.
 test('SYNC-033 Offline, nothing claims a download, an upload or that nothing is new @p0', async ({ page, context }) => {
   const w = world();
+  await asPhone(page);
   await openAs(page, w, 'TRANS');
   await caughtUp(page, w, 'TRANS');
   await setOffline(context, true);

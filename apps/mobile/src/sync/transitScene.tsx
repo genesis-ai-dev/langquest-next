@@ -11,9 +11,10 @@ import { touches } from '../ui/touches';
 import type { StripLink } from './syncScreenModel';
 import { Package } from './transit';
 
-/** The scene is drawn in these units and scaled to the card. */
+/** The scene is drawn in these units and scaled to the card, up to a phone's width: a wide window's card is no taller for it. */
 const W = 320;
 const H = 250;
+const MAX_WIDTH = 400;
 const UP_X = 174;
 const DOWN_X = 146;
 const PHONE_TOP = 172;
@@ -40,9 +41,10 @@ const set = (f: Flight, x: number, y: number, s: number, o: number) =>
  * while a download is; offline, the front one rises to the no-signal line and
  * drops back. The lines say the link as the side strip did: solid green while
  * live, dashed while connected without the live channel or still checking, an alert on the cloud where the server refuses.
+ * `computer` draws a computer in the phone's place, for a browser in a wide window.
  * Hidden from screen readers: the status word and its sentence say it.
  */
-export function TransitScene(props: { up: number; link: StripLink; movingUp: boolean; movingDown: boolean }) {
+export function TransitScene(props: { up: number; link: StripLink; movingUp: boolean; movingDown: boolean; computer?: boolean }) {
   const { up, link } = props;
   const offline = link === 'offline';
   const reduce = useReduceMotion();
@@ -108,7 +110,7 @@ export function TransitScene(props: { up: number; link: StripLink; movingUp: boo
     </Animated.View>
   );
   return (
-    <View testID="transit-scene" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ width: '100%', aspectRatio: W / H }}
+    <View testID="transit-scene" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', aspectRatio: W / H }}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {width > 0 ? (
         <>
@@ -135,8 +137,17 @@ export function TransitScene(props: { up: number; link: StripLink; movingUp: boo
               {[204, 232, 260, 288].map((cx) => <Circle key={cx} cx={cx} cy={236} r={3} fill={C.faint} />)}
             </G>
             <G x={160} y={205}>
-              <Rect x={-24} y={-38} width={48} height={76} rx={10} fill={C.white} stroke={C.primary} strokeWidth={2.5} />
-              <Rect x={-8} y={-33} width={16} height={3} rx={1.5} fill={C.faint} />
+              {props.computer ? (
+                <>
+                  <Rect x={-30} y={-36} width={60} height={46} rx={6} fill={C.white} stroke={C.primary} strokeWidth={2.5} />
+                  <Rect x={-36} y={14} width={72} height={8} rx={4} fill={C.primary} />
+                </>
+              ) : (
+                <>
+                  <Rect x={-24} y={-38} width={48} height={76} rx={10} fill={C.white} stroke={C.primary} strokeWidth={2.5} />
+                  <Rect x={-8} y={-33} width={16} height={3} rx={1.5} fill={C.faint} />
+                </>
+              )}
             </G>
           </Svg>
           {belt.map((i) => (

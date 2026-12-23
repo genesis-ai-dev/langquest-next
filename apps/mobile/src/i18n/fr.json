@@ -3692,7 +3692,9 @@
       "syncNowHelp": "Envoie ce qui attend et télécharge ce qui est nouveau, tout de suite.",
       "eventHelp": "Ouvre le passage concerné par cette modification.",
       "title": "Synchronisation et hors-ligne",
+      "titleWeb": "Synchronisation",
       "rowHelp": "Ouvre ce que cet appareil envoie et télécharge, et ce qu’il garde pour travailler sans connexion.",
+      "rowHelpWeb": "Ouvre ce que cet appareil envoie et télécharge.",
       "fold": {
         "join": "{{a}} · {{b}}",
         "refused": "Refusé par le serveur",
@@ -4820,7 +4822,9 @@
   "offline": {
     "onDevice": "Sur cet appareil",
     "downloading": "Téléchargement pour le hors-ligne",
+    "downloadingWeb": "Téléchargement",
     "connectToFinish": "Connectez-vous pour terminer avant de partir.",
+    "connectToFinishWeb": "Connectez-vous pour terminer.",
     "teammateToFinish": "Le téléphone d’un coéquipier peut apporter le reste.",
     "stayConnected": "Restez connecté jusqu’à la fin.",
     "reason": {
@@ -4848,13 +4852,10 @@
       "thisLanguage": "cette langue",
       "readyTitle": "Prêt pour le hors-ligne",
       "alwaysTitle": "Toujours sur cet appareil",
-      "alwaysBody": "Le texte, l’état et l’historique de chaque passage en {{language}}. L’audio des passages sur lesquels on vous a demandé de travailler, sur lesquels vous avez travaillé, ou que vous avez choisi de garder.",
       "alwaysBodyStudy": "Le texte, l’état et l’historique de chaque passage en {{language}}. L’audio, les images d’étude, les cartes et l’audio d’étude des passages sur lesquels on vous a demandé de travailler, sur lesquels vous avez travaillé, ou que vous avez choisi de garder.",
       "needsTitle": "A besoin d’une connexion",
-      "needsNotDownloaded": "L’audio des passages non téléchargés.",
       "needsNotDownloadedStudy": "L’audio et le matériel d’étude des passages non téléchargés.",
       "needsFilms": "Les films d’étude.",
-      "needsStudyWeb": "Les images, les cartes et l’audio d’étude, dans l’application web.",
       "needsReports": "Les rapports.",
       "needsOtherLanguages": "Les autres langues. Ouvrez-en une quand vous êtes connecté pour la mettre à jour.",
       "bullet": "• {{line}}",
@@ -4863,6 +4864,10 @@
       "notSent_other": "{{count, number}} enregistrements de vos passages gardés n’ont pas encore été envoyés par l’appareil qui les a faits, donc aucun appareil ne peut les télécharger.",
       "worksOffline": "Ce qui fonctionne sans connexion",
       "worksOfflineHelp": "Affiche ce qui est toujours sur cet appareil, et ce qui a besoin d’une connexion."
+    },
+    "web": {
+      "title": "Si la connexion est coupée",
+      "body": "Gardez cette page ouverte et continuez à travailler. Ne la rechargez pas : LangQuest ne peut pas s’ouvrir dans un navigateur sans connexion. Pour travailler hors ligne, utilisez LangQuest sur un téléphone."
     },
     "keepHelp": "Garde son audio sur cet appareil, pour qu’il fonctionne sans connexion.",
     "stopKeepingHelp": "Laisse cet appareil retirer à nouveau son audio quand il a besoin de place.",

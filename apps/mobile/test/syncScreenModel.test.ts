@@ -151,7 +151,7 @@ describe('which folds open by themselves', () => {
 
 describe('Me\'s row for Sync and offline', () => {
   const none = { passages: 0, teammates: 0, other: 0 };
-  const quiet = { refused: null, refusedEvents: 0, work: none, offline: { kept: 14, ready: 12 } };
+  const quiet = { refused: null, refusedEvents: 0, work: none, offline: { kept: 14, ready: 12 }, offersOffline: true };
   it('says first what needs noticing, then how ready this device is for offline', () => {
     expect(meSyncLine({ ...quiet, refused: 'NOT_MEMBER', work: { ...none, other: 2 } })).toBe(t('account.more.syncRefused'));
     expect(meSyncLine({ ...quiet, refusedEvents: 2, work: { ...none, other: 3 } })).toBe(t('account.sync.refusedCount', { n: 2 }));
@@ -161,5 +161,12 @@ describe('Me\'s row for Sync and offline', () => {
     expect(meSyncLine({ ...quiet, work: { ...none, passages: 2, other: 5 } })).toBe(waitingWords({ ...none, passages: 2, other: 5 }));
     // Nothing waiting: the screen says live or offline; Me says what comes along.
     expect(meSyncLine(quiet)).toBe(offlineCount(quiet.offline));
+  });
+  it('in a browser, which offers nothing to keep, says that all is uploaded once it has counted', () => {
+    const web = { ...quiet, offersOffline: false };
+    expect(meSyncLine(web)).toBe('All uploaded');
+    expect(meSyncLine({ ...web, offline: null })).toBe(t('map.me.checking'));
+    expect(meSyncLine({ ...web, work: { ...none, passages: 2 } })).toBe('2 passages waiting to upload');
+    expect(meSyncLine({ ...web, refusedEvents: 2 })).toBe(t('account.sync.refusedCount', { n: 2 }));
   });
 });

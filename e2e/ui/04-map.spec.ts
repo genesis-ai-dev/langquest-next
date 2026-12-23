@@ -5,6 +5,7 @@
 // waiting, MAP-034 gives TRANS Bravo). Phone-only tests are Maestro flows
 // (apps/mobile/test/maestro/flows/MAP-*.yaml).
 import type { Browser, Page } from '@playwright/test';
+import { asPhone } from '../asPhone';
 import {
   addLanguages, chapterUnits, createEmptyOrg, finishPassages, headerTitle, headings, invite, labels, leaveBookWaiting, settled
 } from './nav-helpers';
@@ -33,8 +34,9 @@ async function open(page: Page, who: AccountKey): Promise<void> {
   await syncNow(page);
 }
 
-async function device(browser: Browser, who: AccountKey, width = 430) {
-  const context = await browser.newContext({ viewport: { width, height: 932 } });
+async function device(browser: Browser, who: AccountKey, opts: { asPhone?: boolean } = {}) {
+  const context = await browser.newContext({ viewport: { width: 430, height: 932 } });
+  if (opts.asPhone) await asPhone(context);
   const page = await context.newPage();
   await open(page, who);
   return { context, page };
@@ -310,7 +312,7 @@ for (const who of ['TRANS', 'COORD'] as const) {
 for (const who of ['TRANS', 'VIEW'] as const) {
   test(`MAP-020 ${who} A book divided into passages lists them, each with its download button @p0`, async ({ browser }) => {
     await luke3Done();
-    const { context, page } = await device(browser, who);
+    const { context, page } = await device(browser, who, { asPhone: true });
     await alphaMap(page);
     await button(page, /^Luke\./).click();
     await expect.poll(() => headerTitle(page)).toBe('Luke');
@@ -476,6 +478,7 @@ test('MAP-034 Switching language from the map', async ({ page }) => {
 });
 
 test('MAP-035 The viewer\'s map is read-only', async ({ page }) => {
+  await asPhone(page);
   await open(page, 'VIEW');
   await alphaMap(page);
   await expect(button(page, /^Next: /)).toHaveCount(0);
@@ -503,8 +506,8 @@ test('MAP-035 The viewer\'s map is read-only', async ({ page }) => {
 
 // A book has its own download button (docs/decisions/2026-11-20-a-book-has-its-own-download-button.md, LAN-316).
 test('MAP-036 A whole book downloads for offline with one button', async ({ browser }) => {
-  // A device of its own: what is kept is the device's, and VIEW keeps nothing by default.
-  const { context, page } = await device(browser, 'VIEW');
+  // A device of its own: what is kept is the device's, and VIEW keeps nothing by default. A phone's: the web offers none (WEB-029).
+  const { context, page } = await device(browser, 'VIEW', { asPhone: true });
   await alphaMap(page);
   await button(page, /^Luke\./).click();
   await expect.poll(() => headerTitle(page)).toBe('Luke');

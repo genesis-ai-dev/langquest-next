@@ -891,7 +891,8 @@ Expected:
   My Work's alone, and on a phone where Share nearby's switch exists, the
   Share nearby button beside it (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
 - It opens Sync and offline from wherever it is; that screen's header has
-  it too, and Back returns to where it was opened.
+  it too, and Back returns to where it was opened. On the web the screen is
+  "Sync" (WEB-029).
 - On a phone, a screen with Back whose header buttons leave the title too
   little room shows the title on its own line under them. The Share nearby
   button, its sheet and that layout are checked on a phone; the web has no
