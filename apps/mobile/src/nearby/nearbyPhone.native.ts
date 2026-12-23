@@ -13,7 +13,7 @@ import { nobleSha256, nobleVerify, phoneCryptoOf } from './nearbyCryptoModel';
 import { parseCertKeys, parseChains, parsePasses, passesFor, passLanguagesBesides, type HeldChains, type HeldPass, type SignedText } from './nearbyModel';
 import type { NearbyFilesOptions } from './nearbyPhone';
 import { wornNow } from '../shell/appCovered';
-import { askedLibraryFor, askedUnitsFor } from './nearbySave.native';
+import { askedLibraryFor, askedUnitsFor, libraryNeedsSettled } from './nearbySave.native';
 
 /**
  * Nearby sync's pieces on an Android phone or an iPhone (docs/nearby-sync-plan.md 5.5, 5.12): the Worker's
@@ -275,6 +275,8 @@ export async function nearbyFilesFor(orgId: string, actorId: string, languageId:
       sourceAudioWanted,
       // Kept passages' guide files first, and spare library files bounded and first to go (2026-11-24 review, items 20 and 24).
       guideFilesWanted,
+      // And once a session brought guide texts, whether the files they name are worked out, so they come in it too (2026-12-23).
+      needsSettled: libraryNeedsSettled,
       libraryFilesKept: () => {
         const guides = guideFilesKeptAnywhere();
         const sources = sourceAudioKept();

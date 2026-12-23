@@ -178,6 +178,10 @@ ends with the same results as a book's (section 3), in the same words.
   `packages/sync/src/nearbyFiles.ts`). A guide file that lands from a teammate's phone moves the counts: the guide
   files pass hears the file store, as the sources pass does for its chapters (`guideFilesAhead.native.ts`, 2026-12-16).
   Before, nothing told the counts, and Genesis stayed at 39 files after 928 had come.
+- **Offered when it helps** (2026-12-23, docs/nearby-sync-plan.md 15.31). A book whose passages are not all kept is
+  offered from a teammate's phone that holds its guides' files, though every recording is here already
+  (`useNearbyBringer`; a book's page only, not an outline's sections). Nothing is offered while a session is bringing a
+  book whose passages are all kept (`comingAlready`): its progress shows.
 - **The line's reasons** (`groupLook`'s `wait`): "Coming from Sam's phone", "Sam's phone is nearby but doesn't have
   these", "Waiting for a teammate who has it, or a connection". A passage's own line says the same, after its files here
   of all ("3 of 12 files here · coming from Sam's phone"), or alone while it has none to count (`offlineLook`'s `wait`,

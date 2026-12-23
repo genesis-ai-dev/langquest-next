@@ -254,6 +254,20 @@ describe('teammates and what came across', () => {
     expect(silent.teammates).toHaveLength(1);
   });
 
+  // Carl's test of three phones, 2026-12-23: a teammate sharing with a third phone read "Did not finish" for minutes. Why:
+  // nothing was tried with it, so nothing failed, and the person should know that it is busy and that they need do nothing.
+  it('a teammate that answers busy is busy, not missed, with no line of its own, until a session with it', () => {
+    const busy = { t: 'room' as const, report: { t: 'ended' as const, tag: 't1', report: report({ peer: null, ended: { how: 'heard', reason: 'busy' } }) }, worn };
+    const s = run({ t: 'started' }, seen(['t1']), { t: 'room', report: { t: 'session', tag: 't1', role: 'i' }, worn }, busy);
+    expect(s.teammates[0]).toMatchObject({ tag: 't1', state: 'busy' });
+    expect(s.sessions).toEqual([]);
+    // Heard again meanwhile, it is still busy; turned away for another reason, or once met, it is not.
+    expect(nearbyRunReducer(s, seen(['t1'])).teammates[0]!.state).toBe('busy');
+    const other = { ...busy, report: { ...busy.report, report: report({ ended: { how: 'heard', reason: 'protocol' } }) } };
+    expect(nearbyRunReducer(s, other).teammates[0]!.state).toBe('missed');
+    expect(nearbyRunReducer(s, { ...busy, report: { ...busy.report, report: report() } }).teammates[0]!.state).toBe('done');
+  });
+
   it('a stop clears who is here, keeps what came across, and progress with no session changes nothing', () => {
     let s = run({ t: 'started' }, seen(['t1']), { t: 'room', report: { t: 'ended', tag: 't1', report: report() }, worn });
     expect(nearbyRunReducer(s, { t: 'progress', report: report() })).toBe(s);

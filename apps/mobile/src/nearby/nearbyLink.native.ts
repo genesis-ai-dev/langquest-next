@@ -27,11 +27,12 @@ export class NearbyNativeError extends Error {
 /** How long `host` and `join` may take natively; arguments from JavaScript, because a Kotlin edit needs a store review. */
 interface NearbyRadioOptions {
   hostDeadlineMs: number;
+  /** Where sync gives no time of its own: an iPhone's question has longer (`askMs`, 2026-12-23). */
   joinDeadlineMs: number;
   /**
    * How long an iPhone whose person said no to "wants to join Wi-Fi network" is not asked again. A session tries a
-   * teammate's Wi-Fi Direct group, then the group on any band, then their hotspot, and each asks; and the next session
-   * asks again. Until this has passed, or the person taps a card's button (`forgetDeclined`), a join that would ask ends
+   * teammate's Wi-Fi Direct group (twice with one from before 2026-12-23), then their hotspot, and each asks; and the
+   * next session asks again. Until this has passed, or the person taps a card's button (`forgetDeclined`), a join that would ask ends
    * at once as the no it was, and the session goes on over Bluetooth.
    */
   joinDeclinedMs: number;
@@ -303,14 +304,14 @@ export function nearbyRadioOver(native: NearbyBinding, options: Partial<NearbyRa
     onFindError: (hear) => listen((h) => native.addListener('onFindError', (e) => h(e.code)), hear),
     openPipe: (peer, salt, scan) => call(async () => linkOf(await native.openPipe(peer, salt, scan), 'bluetooth')),
     host: async (kind, opts) => hostedOf(await call(() => native.host(kind, hostOptionsOf(opts), o.hostDeadlineMs)), kind),
-    join: async (kind, details) => {
+    join: async (kind, details, deadlineMs) => {
       const asks = asksToJoin(kind, iphone);
       // An iPhone answers its own person's no as NO_PERMISSION (`WifiJoin.swift`); an Android's hotspot dialog does not say.
       const mayDecline = asks && iphone;
       if (mayDecline && declinedAt !== null && o.now() - declinedAt < o.joinDeclinedMs) throw new NearbyNativeError('NO_PERMISSION');
       if (asks) joining += 1;
       try {
-        const link = linkOf(await call(() => native.join(kind, joinDetailsOf(details), o.joinDeadlineMs)), kind);
+        const link = linkOf(await call(() => native.join(kind, joinDetailsOf(details), deadlineMs ?? o.joinDeadlineMs)), kind);
         if (mayDecline) declinedAt = null;
         return link;
       } catch (error) {

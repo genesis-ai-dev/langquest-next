@@ -467,9 +467,10 @@ export type NearbyStop = Exclude<RoomStop, 'asked' | 'rest'> | 'left' | 'failed'
  * and connecting takes a tap ("A teammate may be nearby"), `exchanging` during a session with
  * them, `done` after one that ended well, `shared` after one cut once all the work had gone across (only the rest of the
  * documents or the closing steps were left, 2026-12-08), `waiting` after one that ended well and left recordings behind for want
- * of a Wi-Fi link (2026-12-21: "Up to date" said they had gone), `missed` after any other that did not.
+ * of a Wi-Fi link (2026-12-21: "Up to date" said they had gone), `busy` when it answered that it is in a session with
+ * another phone (2026-12-23: it read "Did not finish"), `missed` after any other that did not.
  */
-export type TeammateState = 'here' | 'maybe' | 'exchanging' | 'done' | 'waiting' | 'shared' | 'missed';
+export type TeammateState = 'here' | 'maybe' | 'exchanging' | 'done' | 'waiting' | 'shared' | 'busy' | 'missed';
 
 export interface NearbyTeammate {
   tag: string;
@@ -628,6 +629,9 @@ export function sessionsWith(held: readonly NearbySessionLine[], line: NearbySes
   return [...held.filter((l) => l !== before), all].slice(-NEARBY_SESSIONS_KEPT);
 }
 
+/** A teammate's phone in a session with another: it said so before Hello, so nothing was tried and nothing went across. */
+export const answeredBusy = (r: Pick<SessionReportLike, 'ended'>): boolean => r.ended.how === 'heard' && r.ended.reason === 'busy';
+
 /** A session that ended well and left recordings behind: no Wi-Fi link came up to carry them. */
 const leftWaiting = (r: Pick<SessionReportLike, 'files'>): boolean => (r.files.waiting ? r.files.waiting.mine + r.files.waiting.theirs > 0 : false);
 
@@ -672,14 +676,15 @@ function roomReported(s: NearbyRunState, e: RoomReport, worn: boolean, names: Re
     case 'ended': {
       const r = e.report;
       const line = sessionLineOf(e.tag, r);
-      const state: TeammateState = r.ended.how === 'done' ? (leftWaiting(r) ? 'waiting' : 'done') : r.workDone ? 'shared' : 'missed';
+      const busy = answeredBusy(r);
+      const state: TeammateState = r.ended.how === 'done' ? (leftWaiting(r) ? 'waiting' : 'done') : r.workDone ? 'shared' : busy ? 'busy' : 'missed';
       // A responder learns who it was only from the report; the session it showed had no tag.
       const teammates = line.tag === null
         ? s.teammates
         : withTeammate(s.teammates.filter((t) => t.state !== 'exchanging' || t.tag === line.tag), line.tag,
           (t) => ({ ...t, profileId: line.profileId ?? t.profileId, state }), () => stranger(line.tag!));
       return {
-        ...s, current: null, teammates, sessions: sessionsWith(s.sessions, line),
+        ...s, current: null, teammates, sessions: busy ? s.sessions : sessionsWith(s.sessions, line),
         farAhead: mergeFarAhead(s.farAhead, r.farAhead), clockOff: s.clockOff || r.clockOff, newerAppNeeded: s.newerAppNeeded || r.newerAppNeeded
       };
     }
