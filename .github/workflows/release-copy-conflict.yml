@@ -102,11 +102,22 @@ jobs:
       # The note of Claude's tokens is read by a copy made before Claude ran (scripts/claude-usage.mjs).
       - name: The script that notes Claude's tokens
         run: mkdir -p "$RUNNER_TEMP/usage" && cp scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/usage/"
+      # The version every agent runs (scripts/claudeVersion.test.ts), put there as the action puts its own, older one: the
+      # version says which model "opus" and "sonnet" are. When this fails, the action installs its own.
+      - name: Claude Code
+        id: claude_code
+        if: env.HAS_CLAUDE_KEY == 'true'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          curl -fsSL https://claude.ai/install.sh | bash -s -- 2.1.354
+          echo "path=$HOME/.local/bin/claude" >> "$GITHUB_OUTPUT"
       - id: claude
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         if: env.HAS_CLAUDE_KEY == 'true'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          path_to_claude_code_executable: ${{ steps.claude_code.outputs.path }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ steps.token.outputs.token }}
           allowed_bots: langquest-release-branches
@@ -127,7 +138,7 @@ jobs:
             6. Last, write `.release-copy.json` in the repository's root with the Write tool (git ignores it), with one entry for each listed commit, oldest first: `{"commits": [{"sha": "<full sha>", "result": "copied", "why": "<one sentence>"}]}`, where result is "copied", "copied in part" or "left out". A commit copied in whole or in part must be on this branch with its "cherry picked from commit" line. When you could not finish (a conflict or a failure you could not resolve), write `{"unfinished": "<one sentence: what is left, and why>"}` instead; Claude tries again later from your commits.
             Never push to any branch.
             Run each command on its own: do not join commands with `;`, `&&` or `|`, and do not send output to a file with `>`. A joined command is refused whole when one part is not allowed (2026-11-20: `npm ci > /tmp/ci.log; tail -3 /tmp/ci.log` was refused, so the copies went unchecked).
-          claude_args: --allowedTools "Bash(git:*),Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(grep:*),Bash(ls:*),Bash(wc:*),Bash(gh pr checks:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh run view:*),Bash(gh run list:*),Read,Edit,Write,Glob,Grep"
+          claude_args: --model sonnet --effort high --allowedTools "Bash(git:*),Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(grep:*),Bash(ls:*),Bash(wc:*),Bash(gh pr checks:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh run view:*),Bash(gh run list:*),Read,Edit,Write,Glob,Grep"
       # Its tokens, as an annotation "Claude usage" on the job: numbers only (scripts/claude-usage.mjs).
       - name: Claude's tokens, noted
         if: ${{ always() && steps.claude.outputs.execution_file != '' }}
