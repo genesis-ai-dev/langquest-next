@@ -47,15 +47,12 @@ export const GROUPS = [
   {
     title: 'Ship and deploy',
     scripts: {
-      ship: 'the mobile app on preview: an update, a native build, or --check (apps/mobile/README.md)',
       'db:check': 'hosted migrations against this branch (-- --diff for the live schema)',
       'db:apply': 'push migrations to the linked hosted project',
       'web:deploy': 'the app Worker, production (Cloudflare Workers Builds runs it)',
-      'web:deploy:preview': 'the app Worker, preview (Cloudflare Workers Builds runs it)',
       'email:deploy': 'the invite email Worker, production (Cloudflare Workers Builds runs it)',
-      'email:deploy:preview': 'the invite email Worker, preview (Cloudflare Workers Builds runs it)',
       'admin:deploy': 'the ops dashboard Worker, production (Cloudflare Workers Builds runs it)',
-      'r2:buckets': "create an environment's R2 buckets when missing",
+      'r2:buckets': 'create the R2 buckets the app Worker binds when missing (-- production)',
       'github:rules': 'the GitHub rulesets in .github/rulesets, .github/actions-permissions.json and .github/labels.json: what would change (-- --apply to apply)',
     },
   },
@@ -66,7 +63,7 @@ export const GROUPS = [
       'env:check': 'no plaintext secret or misplaced key in committed env files',
       'env:update': 'change one setting or secret in its file and commit it',
       'env:eas': 'compare or push an EAS environment to its committed file',
-      secrets: "apply one environment's secrets to Cloudflare, Supabase, GitHub and EAS (-- --only eas: EAS alone)",
+      secrets: "apply production's secrets to Cloudflare, Supabase, GitHub and EAS (-- --only eas: EAS alone)",
     },
   },
   {
@@ -118,6 +115,7 @@ export const GROUPS = [
       'build:edge': 'bundle what the Edge Functions take from server/ into supabase/functions',
       'build:jobs': "bundle the job runner's jobs into apps/web/jobs/dist",
       'build:explorer': 'bundle the languoid explorer globe into apps/mobile/public',
+      'build:map': "bundle the ops dashboard's videos and issues map into apps/admin/src/generated",
       'email:typecheck': 'the invite email Worker, with its generated types',
     },
   },

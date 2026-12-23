@@ -3,14 +3,15 @@ import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { DbError } from '../../../server/dbError';
 import { BadDigest, fromService, type BlobBucket } from './blobs';
 import { serviceClient, type Env } from './env';
-import { fileProblems, fileSuggestion } from './fileSuggestion';
+import { closeGone, fileProblems, fileSuggestion } from './fileSuggestion';
 import type { GithubRun, OidcRule } from './githubOidc';
+import { tutorialSettings } from './tutorialFilmedDeps';
 
 /**
  * The door Claude's nightly look at the tutorial videos' feedback uses
  * (.github/workflows/tutorial-review.yml, docs/tutorial-videos.md
  * "Feedback", decisions.md 186): `GET /api/tutorial-review` is what is open
- * (`ops_tutorial_review_state`), `POST` what the look made
+ * (`ops_tutorial_review_state`, with `settings`: how many films it answers at a time, and `notUp`: the videos not on YouTube), `POST` what the look made
  * (server/tutorialFeedback.ts `Review`, checked, then `ops_tutorial_reviewed`).
  * The same workflow's fix jobs (decisions.md 186, amended 2026-11-13) use
  * `GET /api/tutorial-review/fixes`, the accepted changes that wait for Claude
@@ -38,8 +39,6 @@ export const PICTURES_PATH = '/api/tutorial-review/pictures/';
 export const PICTURE_PATH = '/api/tutorial-pictures/';
 /** Where a picture is kept in the blobs bucket. */
 const pictureKey = (name: string) => `tutorial-pictures/${name}`;
-/** At most this many accepted changes are handed to one fix run. */
-export const FIXES_PER_RUN = 3;
 export const REVIEW_RULE: OidcRule = {
   audience: 'https://next.langquest.org/api/tutorial-review',
   workflowRef: `${REPOSITORY}/.github/workflows/tutorial-review.yml@refs/heads/main`
@@ -52,11 +51,11 @@ export interface ReviewDeps {
   state(): Promise<unknown>;
   reviewed(review: Review): Promise<{ review: number; code: number; looked: number; suggested: number; skipped: number }>;
   record(run: JobRun): Promise<void>;
-  /** `ops_tutorial_fixes`: the accepted changes that wait for Claude, and the draft pull requests that wait for a person. */
-  fixes(limit: number): Promise<unknown>;
+  /** `ops_tutorial_fixes`: the accepted changes that wait for Claude, as many as one fix run takes (ops.tutorial_settings), and the draft pull requests that wait for a person. */
+  fixes(): Promise<unknown>;
   /**
    * `ops_tutorial_fixed`: 'ok', 'not_found' or 'refused'. With `app` (the cause is in the app), and 'ok', the
-   * change goes to the agent team (`ops_tutorial_fix_to_app`) and is filed in Linear: 'ok:handed', or 'ok:<why not>'.
+   * change goes to the agent team (`ops_tutorial_fix_to_app`) and is filed as an issue: 'ok:handed', or 'ok:<why not>'.
    */
   fixed(update: FixUpdate, runUrl: string): Promise<string>;
   /** `ops_tutorial_app_refilmed`: the fix in the app merged, and its video was sent to be filmed again. 'ok' or 'refused'. */
@@ -114,7 +113,7 @@ export async function handleTutorialReview(request: Request, deps: ReviewDeps): 
 
 /** The fix jobs' door: what waits, and where each fix is now. Each move is taken or refused on its own. */
 async function fixes(request: Request, deps: ReviewDeps, run: GithubRun): Promise<Response> {
-  if (request.method === 'GET') return json(200, await deps.fixes(FIXES_PER_RUN));
+  if (request.method === 'GET') return json(200, await deps.fixes());
   const text = await request.text();
   if (text.length > 256 * 1024) return json(413, { error: 'At most 256 KB.' });
   let sent: ReturnType<typeof parseFixUpdates>;
@@ -194,34 +193,38 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
   return {
     verify,
     state: async () => {
-      const { data, error } = await serviceClient(env).rpc('ops_tutorial_review_state');
+      const [{ data, error }, settings, none] = await Promise.all([serviceClient(env).rpc('ops_tutorial_review_state'), tutorialSettings(env), serviceClient(env).rpc('ops_tutorials_not_up')]);
       if (error) throw new DbError('ops_tutorial_review_state', error.code, `ops_tutorial_review_state: ${error.message}`);
-      return data;
+      // Without the list the look still runs, in its other order.
+      if (none.error) console.error(`ops_tutorials_not_up: ${none.error.message}`);
+      return { ...(data as object), settings, notUp: (none.data as unknown) ?? [] };
     },
     reviewed: async (review) => {
       const { data, error } = await serviceClient(env).rpc('ops_tutorial_reviewed', { p: review });
       if (error) throw new DbError('ops_tutorial_reviewed', error.code, `ops_tutorial_reviewed: ${error.message}`);
-      // Each new problem that waits on a person gets its Linear issue now, for its card; when Linear fails, the comments job files it at night.
-      await fileProblems(serviceClient(env), env.LINEAR_API_KEY).catch((e: unknown) => console.error(`tutorial problems to Linear: ${e instanceof Error ? e.name : 'unknown'}`));
+      // Each new problem that waits on a person gets its issue now, for its card; when filing fails, the comments job files it at night.
+      await fileProblems(serviceClient(env)).catch((e: unknown) => console.error(`tutorial problems to issues: ${e instanceof Error ? e.name : 'unknown'}`));
+      await closeGone(serviceClient(env)).catch((e: unknown) => console.error(`tutorial problems gone: ${e instanceof Error ? e.name : 'unknown'}`));
       return data;
     },
-    fixes: async (limit) => {
-      const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixes', { p_limit: limit });
+    fixes: async () => {
+      const { fixChanges } = await tutorialSettings(env);
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixes', { p_limit: fixChanges });
       if (error) throw new Error(`ops_tutorial_fixes: ${error.message}`);
       return data;
     },
     fixed: async (u, runUrl) => {
       const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixed', { p_id: u.id, p_state: u.state, p_pr: u.pr, p_run: runUrl, p_note: u.note });
       if (error) throw new Error(`ops_tutorial_fixed: ${error.message}`);
-      // A change Claude could not make waits on a person: its problem gets its Linear issue now, as a new one does.
-      if (data === 'ok' && u.state === 'failed' && !u.app) await fileProblems(serviceClient(env), env.LINEAR_API_KEY, 3).catch((e: unknown) => console.error(`tutorial problems to Linear: ${e instanceof Error ? e.name : 'unknown'}`));
+      // A change Claude could not make waits on a person: its problem gets its issue now, as a new one does.
+      if (data === 'ok' && u.state === 'failed' && !u.app) await fileProblems(serviceClient(env), 3).catch((e: unknown) => console.error(`tutorial problems to issues: ${e instanceof Error ? e.name : 'unknown'}`));
       if (data !== 'ok' || !u.app) return data as string;
-      // The cause is in the app: the agent team fixes it, as if the admin who said yes had tapped Fix it.
+      // The cause is in the app: the agent team fixes it, as if the admin who said yes had tapped Fix it, or on Claude's own finding.
       const handed = await serviceClient(env).rpc('ops_tutorial_fix_to_app', { p_id: u.id });
       if (handed.error) throw new Error(`ops_tutorial_fix_to_app: ${handed.error.message}`);
       if (handed.data !== 'handed') return `ok:${String(handed.data)}`;
-      // Filed in Linear now, as Fix it on the card does; without a key, or when Linear fails, the comments job files it at night.
-      await fileSuggestion(serviceClient(env), env.LINEAR_API_KEY, u.id).catch((e: unknown) => console.error(`tutorial fix to app: ${e instanceof Error ? e.name : 'unknown'}`));
+      // Filed as an issue now, as Fix it on the card does; when filing fails, the comments job files it at night.
+      await fileSuggestion(serviceClient(env), u.id).catch((e: unknown) => console.error(`tutorial fix to app: ${e instanceof Error ? e.name : 'unknown'}`));
       return 'ok:handed';
     },
     refilmed: async (r) => {

@@ -68,7 +68,7 @@ function statusWords(language: string): { unsteady: RegExp; kept: RegExp; saving
   const saved = any(['saved.saved', 'saved.saving']);
   const found = {
     unsteady: new RegExp(`${uploads}|^\\s*- img "(${saved})"`, 'u'),
-    kept: new RegExp(any(['offline.passage.downloadingCount', 'offline.downloading', 'offline.download', 'offline.onDevice']), 'gu'),
+    kept: new RegExp(any(['offline.downloading', 'offline.download', 'offline.onDevice']), 'gu'),
     // Or Me still counting the passages this device keeps ("Checking this device…", then "12 passages on this
     // device"): read at either one, a screen looked changed though nothing was (choose-the-app-language, 2026-11-13).
     // In any app language: that video reads Me in Arabic too.

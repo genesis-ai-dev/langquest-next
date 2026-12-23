@@ -11,7 +11,9 @@ import { handleBackups, isBackupPath, type BackupDeps } from './backups';
 import { handleDbl, type DblDoorDeps } from './dbl';
 import { FILMED_PATH, handleTutorialFilmed, type FilmedDeps } from './tutorialFilmed';
 import { handleUserIssues, USER_ISSUES_PATH, type UserIssuesDeps } from './userIssues';
+import { handleMapChat, MAP_CHAT_PATH, type MapChatDeps } from './mapChatDoor';
 import { CARD_QUESTIONS_PATH, handleCardQuestions, type CardQuestionsDeps } from './cardQuestions';
+import { handleIssues, ISSUES_PATH, type IssuesDeps } from './issuesDoor';
 import { handleMergeChecks, MERGE_CHECKS_PATH, type MergeChecksDeps } from './mergeChecks';
 import { handleTimingJobs, TIMING_JOBS_PATH, type TimingJobsDeps } from './timingJobs';
 import { CLAUDE_SESSIONS_PATH, handleClaudeSessions, type ClaudeSessionsDeps } from './claudeSessions';
@@ -62,8 +64,12 @@ export interface ApiDeps {
   userIssues?: UserIssuesDeps;
   /** Questions from the ops dashboard's cards (`/api/card-questions`, cardQuestions.ts); without it that route answers 503. */
   cardQuestions?: CardQuestionsDeps;
+  /** The GitHub machine that answers in the chat on the dashboard's map (`/api/map-chat/<id>`, mapChatDoor.ts). */
+  mapChat?: MapChatDeps;
   /** The after-merge check of the dashboard's open items (`/api/merge-checks`, mergeChecks.ts); without it that route answers 503. */
   mergeChecks?: MergeChecksDeps;
+  /** The team's issues for the jobs on GitHub Actions (`/api/issues`, issuesDoor.ts); without it that route answers 503. */
+  issues?: IssuesDeps;
   /** The batch run of verse timings onto the timing job queue (`/api/timing-jobs`, timingJobs.ts); without it that route answers 503. */
   timingJobs?: TimingJobsDeps;
   /** The tokens of each Claude session of the agents (`/api/claude-sessions`, claudeSessions.ts); without it that route answers 503. */
@@ -151,8 +157,10 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   if (url.pathname === TIMING_JOBS_PATH) return deps.timingJobs ? handleTimingJobs(request, deps.timingJobs) : json(503, { error: 'The timing job queue is not set up here.' });
   if (url.pathname === CONTACT_EMAILS_PATH) return deps.contactEmails ? handleContactEmails(request, deps.contactEmails) : json(503, { error: 'The contact mailbox is not set up here.' });
   if (url.pathname === CLAUDE_SESSIONS_PATH) return deps.claudeSessions ? handleClaudeSessions(request, deps.claudeSessions) : json(503, { error: 'The Claude sessions record is not set up here.' });
+  if (url.pathname === ISSUES_PATH) return deps.issues ? handleIssues(request, deps.issues) : json(503, { error: 'The issues door is not set up here.' });
   if (url.pathname === MERGE_CHECKS_PATH) return deps.mergeChecks ? handleMergeChecks(request, deps.mergeChecks) : json(503, { error: 'The after-merge check is not set up here.' });
   if (url.pathname === CARD_QUESTIONS_PATH) return deps.cardQuestions ? handleCardQuestions(request, deps.cardQuestions) : json(503, { error: 'Questions from the ops dashboard are not set up here.' });
+  if (url.pathname.startsWith(MAP_CHAT_PATH)) return deps.mapChat ? handleMapChat(request, deps.mapChat) : json(503, { error: 'The chat on the map is not set up here.' });
   if (url.pathname === FILMED_PATH) return deps.tutorialFilmed ? handleTutorialFilmed(request, deps.tutorialFilmed) : json(503, { error: 'The tutorial intake is not set up here.' });
   if (url.pathname === JOIN_PATH) return deps.join ? handleJoin(request, deps.join) : json(503, { error: 'Nearby sync is not set up here yet.' });
   if (isNearbyPath(url.pathname)) return deps.nearby ? handleNearby(request, deps.nearby) : json(503, { error: 'Nearby sync is not set up here yet.' });

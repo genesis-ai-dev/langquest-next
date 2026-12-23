@@ -28,8 +28,8 @@ tags:
 - extendedWaitUntil:
     visible: ".*12 passages on this device.*"
     timeout: 300000
-# The row opens Sync and offline; Ready for offline's fold says the same, and opens to the kept passages
-# and, under its own link, what always works offline.
+# The row opens Sync and offline; Ready for offline's fold says the same, once: opened, no card in it
+# says it again. Under its own link it lists what always works offline.
 - tapOn: "Sync and offline.*"
 - extendedWaitUntil:
     visible:
@@ -45,7 +45,7 @@ tags:
     centerElement: true
 - tapOn:
     id: "sync-ready"
-- assertVisible: ".*All 12 kept passages are on this device\\..*"
+- assertNotVisible: "Kept passages"
 # Centred first: just under the footer's Sync now it counts as in sight, and the tap lands on Sync now.
 - scrollUntilVisible:
     element: "What works offline"

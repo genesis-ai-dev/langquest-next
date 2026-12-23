@@ -84,6 +84,12 @@ export interface WatchKind {
     /** The kinds that phone hit in the same 7 days, to tie the words to the records. */
     installKeys: string[];
   } | null;
+  /**
+   * An email to the contact address (migration 20261221170000_report_marks.sql): its subject and text with addresses
+   * and phone numbers taken out, whether the text was cut, and how many files came with it. Never who sent it.
+   * Absent before that migration, and on every other kind.
+   */
+  email?: { id: number; at: string; subject: string; body: string; cut: boolean; files: number } | null;
 }
 
 /** A filed kind that more people hit since: the workflow adds the new counts to its Linear issue, no look needed. */
@@ -279,11 +285,12 @@ export function parseThreadNote(input: unknown): ThreadNote {
 export interface IssueNotes {
   /**
    * Not answered yet, the oldest first: an admin's words, or a developer's Claude thread's (`thread`: the GitHub
-   * login that dispatched it; migration 20261214223000_thread_notes.sql).
+   * login that dispatched it; migration 20261214223000_thread_notes.sql), or Claude's own hand-over of a fault that a
+   * tutorial film shows (`claude`; migration 20261223010000_film_faults_to_the_app_team.sql).
    */
-  waiting: { id: string; at: string; text: string; thread?: string | null }[];
+  waiting: { id: string; at: string; text: string; thread?: string | null; claude?: boolean }[];
   /** The last answered ones, the oldest first: what was said before. */
-  before: { at: string; text: string; result: NoteResult; answer: string | null; thread?: string | null }[];
+  before: { at: string; text: string; result: NoteResult; answer: string | null; thread?: string | null; claude?: boolean }[];
   /** The manager's last plan for the issue, with what its probe printed, or null. Absent before migration 20261121235200_user_issue_plans.sql. */
   plan?: { next: string; steps: string | null; nextAt: string; probe: string | null; tries: number; at: string; reads?: string[] | null } | null;
   /**
@@ -321,7 +328,9 @@ export const OFFER_MAX = 300;
 
 const SHA = /^[0-9a-f]{40}$/;
 const ISSUE = /^[A-Z]{1,10}-[0-9]{1,7}$/;
-const ISSUE_URL = /^https:\/\/linear\.app\/[A-Za-z0-9/_.-]{1,300}$/;
+// An issue's page on the ops dashboard (server/issues.ts issuePage); Linear's address too, from a run that started
+// before the issues left Linear (docs/issues-plan.md).
+const ISSUE_URL = /^https:\/\/(app\.langquest\.org\/ops-dashboard#g\/issues\/LAN-[1-9][0-9]{0,8}|linear\.app\/[A-Za-z0-9/_.-]{1,300})$/;
 const RUN = new RegExp(`^https://github\\.com/${REPOSITORY.replace('/', '\\/')}/actions/runs/[0-9]{1,20}(/attempts/[0-9]{1,5})?$`);
 export const LOOKED_MAX = { looked: 200, grew: 200, states: 100, notes: 60, fixes: 20, research: 70, handed: 10, tried: 10, diagrams: 20, plans: 20, priorities: 100 } as const;
 
@@ -381,6 +390,13 @@ export interface IssueCard {
   causeProof?: string | null;
   /** What the fix's test does not prove, when it does not do what the person did (LAN-378): the card then says "Fix · not proven". */
   notProven?: string | null;
+  /**
+   * What the picture before and the picture after show, one sentence each, under each picture on the card (Caleb
+   * Koster, 2026-12-21, on LAN-295: "This is what users see in the videos now... this is what they should see since the
+   * UI was changed on ___"). docs/decisions/2026-12-21-each-card-face-is-one-chain-from-cause-to-effect.md.
+   */
+  beforeSays?: string | null;
+  afterSays?: string | null;
 }
 /**
  * What the manager does next on an issue whose cause it did not prove yet (docs/agent-team.md "When the cause
@@ -657,7 +673,7 @@ export const CARD_MAX = 2000;
 export const LINE_MAX = 300;
 
 /** One of an issue's three lines for its card: at most LINE_MAX characters and never an address. */
-function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution' | 'also' | 'proven' | 'causeProof' | 'notProven', where: string): string | null {
+function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution' | 'also' | 'proven' | 'causeProof' | 'notProven' | 'beforeSays' | 'afterSays', where: string): string | null {
   const v = o[field];
   if (absent(v) || v === '') return null;
   if (typeof v !== 'string' || v.length > LINE_MAX || EMAIL.test(v)) throw new LookedError(`${where}.${field}: at most ${LINE_MAX} characters, no address`);
@@ -677,7 +693,11 @@ function cardOf(v: unknown, where: string): IssueCard | null {
   const fixSaid = { ...(proven ? { proven } : {}), ...(notProven ? { notProven } : {}) };
   const withProof = JSON.stringify({ ...withCause, ...fixSaid }).length <= CARD_MAX ? { ...withCause, ...fixSaid } : withCause;
   const also = lineOf(v, 'also', where);
-  const card = also && JSON.stringify({ ...withProof, also }).length <= CARD_MAX ? { ...withProof, also } : withProof;
+  const withAlso = also && JSON.stringify({ ...withProof, also }).length <= CARD_MAX ? { ...withProof, also } : withProof;
+  // What each picture shows: both or neither, and last to go in, as the pictures themselves can show it.
+  const beforeSays = lineOf(v, 'beforeSays', where), afterSays = lineOf(v, 'afterSays', where);
+  const says = beforeSays && afterSays ? { beforeSays, afterSays } : {};
+  const card = JSON.stringify({ ...withAlso, ...says }).length <= CARD_MAX ? { ...withAlso, ...says } : withAlso;
   if (!card.problem || !card.solution) throw new LookedError(`${where}: at least what is wrong (problem) and what fixes it (solution)`);
   return card;
 }
@@ -777,7 +797,7 @@ export function parseLooked(input: unknown): Looked {
     const named = typeof issue === 'string' && ISSUE.test(issue) && typeof issueUrl === 'string' && ISSUE_URL.test(issueUrl);
     const none = issue === null && issueUrl === null;
     if (verdict === 'noise' ? !none : verdict === 'fixed' ? !named && !none : !named) {
-      throw new LookedError(`${where}.issue: ${verdict === 'noise' ? 'none for noise' : verdict === 'fixed' ? 'its closed issue (LAN-12) and address, or none' : 'its Linear issue (LAN-12) and address'}`);
+      throw new LookedError(`${where}.issue: ${verdict === 'noise' ? 'none for noise' : verdict === 'fixed' ? 'its closed issue (LAN-12) and address, or none' : 'its issue (LAN-12) and address'}`);
     }
     const note = l['note'] === null || l['note'] === undefined || l['note'] === '' ? null : l['note'];
     if (note !== null && (typeof note !== 'string' || note.length > 500 || EMAIL.test(note))) throw new LookedError(`${where}.note: at most 500 characters, no address`);
@@ -893,7 +913,7 @@ export function parseLooked(input: unknown): Looked {
     if (decision !== 'recommend' && action !== 'none') throw new LookedError(`${where}.action: none unless recommended`);
     const issue = issueOf('issue');
     const issueUrl = absent(r['issueUrl']) || r['issueUrl'] === '' ? null : r['issueUrl'];
-    if (issueUrl !== null && (typeof issueUrl !== 'string' || !ISSUE_URL.test(issueUrl))) throw new LookedError(`${where}.issueUrl: the issue in Linear`);
+    if (issueUrl !== null && (typeof issueUrl !== 'string' || !ISSUE_URL.test(issueUrl))) throw new LookedError(`${where}.issueUrl: the issue's page`);
     if ((issue === null) !== (issueUrl === null)) throw new LookedError(`${where}: an issue with its address, or neither`);
     const steps = absent(r['steps']) ? null : parseSteps(r['steps'], `${where}.steps`);
     const links = list(r, 'links', RESEARCH_TEXT.links).map((x) => {

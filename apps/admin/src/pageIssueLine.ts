@@ -7,7 +7,8 @@
  * the card list shows it; a tap outside the card, or Escape, closes it. Each issue's name starts with its state now,
  * in the card pill's words and the bar's colour, and the arrow at the open bar's end has that colour too. The box
  * over the timeline finds issues: the timeline then shows, from every tab, only the issues whose LAN number, title or
- * card has all the words typed.
+ * card has all the words typed. The Claimed by row under the box shows only the issues that the admin, one other
+ * developer, or no one claimed (pageMine.ts), on the open tab or among the issues found.
  *
  * The states come from the issue's steps (ops.user_issue_steps, read by sources/issueLine.ts): the page keeps
  * no record of each pill. The open bar ends in the state the card's pill says now (pageIssues.ts issueWay).
@@ -35,6 +36,10 @@ export const IL_CSS = String.raw`
 .il-find svg { width: 15px; height: 15px; flex: none; }
 .il-findn { font-size: 13px; white-space: nowrap; }
 @media (pointer: coarse) { .il-find { min-height: 48px; } .il-find input { min-height: 46px; } }
+.il-claims { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 10px; }
+.il-claims[hidden] { display: none; }
+.il-claims .itabs { margin: 0; }
+@media (pointer: coarse) { .il-claims .itabs button { min-height: 48px; } }
 .il-zoom { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 8px; }
 .il-sq { min-height: 40px; min-width: 44px; font-size: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
 .il-zlab { color: var(--ink2); font-size: 14px; }
@@ -132,7 +137,8 @@ function ilWayState(way) {
  * One issue's bar: its parts [{ s, e, st }] (times in ms), when it starts, when it ends (null while open) and how
  * (closed or canceled). steps: the issue's steps from sources/issueLine.ts; r: its row on the User issues page
  * (firstAt, closedAt, state); way: where the card says it is now; notes: the instructions sent from its card
- * (pageSends.ts notesWithSends), so that the bar changes where the card changed: at the instruction.
+ * (pageSends.ts notesWithSends), so that the bar changes where the card changed: at the instruction, and at the start
+ * of the merge or the merge itself (way.pr, sources/fixes.ts), which no step holds yet.
  */
 function ilLife(steps, r, way, now, notes) {
   const list = (steps || []).map((s) => ({ ...s, t: Date.parse(s.at) })).filter((s) => Number.isFinite(s.t))
@@ -162,6 +168,8 @@ function ilLife(steps, r, way, now, notes) {
     // The card says Claude acts next since an instruction it has not answered: the bar keeps its state up to it.
     const asked = (notes || []).filter((n) => n && (n.state === 'waiting' || n.state === 'working')).map((n) => Date.parse(n.at)).filter((t) => Number.isFinite(t) && t > at);
     if (wayNow === 'claude' && cur !== 'claude' && asked.length) { const t = Math.min(...asked, now); segs.push({ s: at, e: t, st: cur }); at = t; }
+    const pr = (way && way.pr) || {}, turned = Date.parse((wayNow === 'merging' ? pr.mergeStartedAt : wayNow === 'merged' ? pr.mergedAt : '') || '');
+    if (wayNow !== cur && turned > at && turned <= now) { segs.push({ s: at, e: turned, st: cur }); at = turned; }
     segs.push({ s: at, e: Math.max(now, at), st: wayNow || cur });
   }
   // Parts that touch in the same state are one part.
@@ -195,6 +203,29 @@ function ilFound(typed, text) {
   const hay = String(text || '').toLowerCase();
   return words.every((w) => hay.includes(w));
 }
+/**
+ * Who claimed an issue, as a choice of the Claimed by row: 'you', 'who:' and the developer's display name, or 'none'.
+ * claims: pageMine.ts MINE.claims, by issue.
+ */
+function ilClaimOf(issue, claims) {
+  const c = claims && Object.hasOwn(claims, issue) ? claims[issue] : null;
+  return !c ? 'none' : c.mine ? 'you' : 'who:' + c.who;
+}
+/**
+ * The choices of the Claimed by row, [key, words]: All, You, each other developer with a claim by name, and No one.
+ * The one chosen stays when that developer released the last claim, so the row still says what the timeline shows.
+ */
+function ilClaimChoices(claims, chosen) {
+  const others = new Set(Object.keys(claims || {}).map((issue) => ilClaimOf(issue, claims)).filter((k) => k.startsWith('who:')));
+  if (String(chosen || '').startsWith('who:')) others.add(chosen);
+  return [['', 'All'], ['you', 'You'], ...[...others].sort((a, b) => a.localeCompare(b)).map((k) => [k, k.slice(4)]), ['none', 'No one']];
+}
+/** What the line under the timeline says when no issue shows. */
+function ilNoneSaid(find, chosen) {
+  const by = !chosen ? '' : chosen === 'none' ? 'that no one claimed' : 'that ' + (chosen === 'you' ? 'you' : chosen.slice(4)) + ' claimed';
+  if (find) return by ? 'No issue ' + by + ' has these words.' : 'No issue on any tab has these words.';
+  return by ? 'This tab has no issue ' + by + '.' : '';
+}
 /** How much time shows, in words, as on the Releases page. */
 function ilSpanSaid(hours) {
   if (hours >= 36) return 'About ' + Math.round(hours / 24) + ' days on screen';
@@ -202,7 +233,7 @@ function ilSpanSaid(hours) {
 }
 `;
 
-/** Uses page.ts's $, esc, api, redraw, drawBody, groupOf, drawnHtml; pageIssues.ts foldSet, issueTab and onTab. */
+/** Uses page.ts's $, esc, api, redraw, drawBody, groupOf, drawnHtml; pageIssues.ts foldSet, issueTab and onTab; pageMine.ts mineClaims. */
 export const IL_SCRIPT = String.raw`
 // ---- the User issues page's timeline (pageIssueLine.ts) ----
 /**
@@ -220,6 +251,8 @@ let ilMarked = 0;
 let ilHours = 168, ilMid = null, ilSel = '';
 /** The words in the find box over the timeline: while it holds a word, the timeline shows the issues that have them, on every tab. */
 let ilFind = '';
+/** The choice of the Claimed by row (ilClaimChoices): '' shows every issue. */
+let ilClaim = '';
 let ilT0 = 0, ilT1 = 0, ilPx = 1, ilNow = Date.now();
 /** The items and rows of the last drawing, for the strip while the line scrolls. */
 let ilLast = { items: [], rows: 0 };
@@ -236,6 +269,7 @@ function ilFrame() {
     '<span><i class="il-closed"></i>Closed, then open again</span>';
   return '<div class="il-box" id="il-box"><label class="il-find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>' +
     '<input id="il-find" type="search" autocomplete="off" placeholder="Find an issue: LAN-378, a title or a word" aria-label="Find an issue" value="' + esc(ilFind) + '"><span class="il-findn" id="il-findn" aria-live="polite"></span></label>' +
+    '<div class="il-claims" id="il-claims" hidden><span class="il-zlab">Claimed by</span><div class="itabs" role="group" aria-label="Issues by who claimed them"></div></div>' +
     '<div class="il-zoom"><div class="il-seg" role="group" aria-label="Time on screen">' +
     IL_PRESETS.map((p) => '<button type="button" data-ilh="' + p[0] + '">' + p[1] + '</button>').join('') + '</div>' +
     '<button type="button" class="il-sq" data-ilzoom="out" aria-label="Show more time">−</button><button type="button" class="il-sq" data-ilzoom="in" aria-label="Show less time">+</button>' +
@@ -269,27 +303,55 @@ async function ilLoad(fresh) {
 function ilEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 const ilPlace = (e, left, top, width, height) => { e.style.left = left + 'px'; if (top !== null) e.style.top = top + 'px'; if (width !== null) e.style.width = width + 'px'; if (height !== null) e.style.height = height + 'px'; return e; };
 const ilX = (t) => (t - ilT0) / IL_H * ilPx;
-/** The issues on the open tab, with their bars and rows. */
-function ilItems() {
-  ilNow = Date.now();
-  const items = [];
+/** The issues on the open tab, or on every tab the ones the find box finds; the Claimed by row then chooses among them. */
+function ilListed() {
   // The find box looks in each card's words too: the card list under the timeline holds every card, hidden.
   const find = ilFind.trim(), cards = find ? new Map([...document.querySelectorAll('.icard[data-card]')].map((c) => [c.dataset.card, c.textContent])) : null;
-  for (const x of ilIssues) {
-    if (!x.r.issue || !(find ? ilFound(find, x.r.issue + ' ' + (x.r.title || '') + ' ' + (cards.get(x.r.issue) || '')) : onTab(x.way, issueTab || ilTab))) continue;
+  return ilIssues.filter((x) => x.r.issue && (find ? ilFound(find, x.r.issue + ' ' + (x.r.title || '') + ' ' + (cards.get(x.r.issue) || '')) : onTab(x.way, issueTab || ilTab)));
+}
+/** The issues the timeline shows, with their bars. */
+function ilItems(listed) {
+  ilNow = Date.now();
+  const items = [], claims = mineClaims();
+  for (const x of listed) {
+    if (ilClaim && claims && ilClaimOf(x.r.issue, claims) !== ilClaim) continue;
     const life = ilLife(ILD && ILD.steps ? ILD.steps[x.r.issue] : null, x.r, x.way, ilNow, ilNotes[x.r.issue]);
     if (!life.segs.length) continue;
     items.push({ id: x.r.issue, title: x.r.title || x.r.issue, ...life });
   }
   return items;
 }
+/** The Claimed by row, once the claims are read: each choice with its count. The buttons stay while the choices do, so a tap keeps the focus. */
+function ilClaimRow(listed) {
+  const row = $('il-claims'), claims = mineClaims();
+  if (!row) return;
+  row.hidden = !claims;
+  if (!claims) return;
+  const box = row.querySelector('.itabs'), choices = ilClaimChoices(claims, ilClaim);
+  if (JSON.stringify([...box.children].map((b) => b.dataset.ilclaim)) !== JSON.stringify(choices.map((c) => c[0]))) {
+    box.textContent = '';
+    for (const [key, words] of choices) {
+      const b = ilEl('button', '', words);
+      b.type = 'button'; b.dataset.ilclaim = key;
+      b.appendChild(ilEl('span', 'count'));
+      box.appendChild(b);
+    }
+  }
+  for (const b of box.children) {
+    const key = b.dataset.ilclaim;
+    b.setAttribute('aria-pressed', String(key === ilClaim));
+    b.querySelector('.count').textContent = String(listed.filter((x) => !key || ilClaimOf(x.r.issue, claims) === key).length);
+  }
+}
 function ilDraw() {
   const view = $('il-view'), can = $('il-can');
   if (!view || !can) return;
+  const listed = ilListed();
+  ilClaimRow(listed);
   if (!ILD) { $('il-say').textContent = ilFail ? 'Could not read the issues\' steps: ' + ilFail : 'Reading every step of each issue…'; return; }
-  const items = ilItems();
+  const items = ilItems(listed);
   const find = ilFind.trim();
-  $('il-say').textContent = ilFail ? 'The last read failed: ' + ilFail : find && !items.length ? 'No issue on any tab has these words.' : 'Tap an issue to open its card.';
+  $('il-say').textContent = ilFail ? 'The last read failed: ' + ilFail : !items.length && ilNoneSaid(find, ilClaim) ? ilNoneSaid(find, ilClaim) : 'Tap an issue to open its card.';
   const found = $('il-findn');
   if (found) found.textContent = find ? (items.length === 1 ? '1 issue' : items.length + ' issues') + ', all tabs' : '';
   const rows = ilPack(items, 8 * IL_H);
@@ -340,7 +402,8 @@ function ilDraw() {
     x.segs.forEach((g, i) => {
       const sw = Math.max(ilX(g.e) - ilX(g.s), 2);
       const s = ilPlace(ilEl('span', 'il-s il-' + g.st + (i === 0 ? ' il-first' : '') + (i === x.segs.length - 1 && x.end === null ? ' il-last' : '')), ilX(g.s) - L, null, sw, null);
-      s.title = (IL_SAID[g.st] || g.st) + ' from ' + new Date(g.s).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      s.title = (IL_SAID[g.st] || g.st) + ' from ' + new Date(g.s).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) +
+        (g.st === 'closed' || g.st === 'canceled' ? '' : ', for ' + howLong(new Date(g.s).toISOString(), g.e));
       if (sw > 120 && g.st !== 'closed' && g.st !== 'canceled') s.textContent = IL_SAID[g.st] || '';
       track.appendChild(s);
     });
@@ -445,7 +508,7 @@ function ilOpen(id) {
 }
 /**
  * The page was drawn again while a card is open: the new card takes the old one's place in the window, with the
- * words the admin typed in it and the place of the cursor.
+ * words the admin typed in it, the place of the cursor, and each part they opened or scrolled (pageHold.ts keepOf).
  */
 function ilCardAgain() {
   const d = $('il-dlg');
@@ -456,11 +519,12 @@ function ilCardAgain() {
   const typed = new Map([...old.querySelectorAll('textarea[id]')].map((t) => [t.id, t.value]));
   const focus = document.activeElement && old.contains(document.activeElement) && document.activeElement.id ? document.activeElement : null;
   const sel = focus && typeof focus.selectionStart === 'number' ? [focus.selectionStart, focus.selectionEnd] : null;
-  const top = d.scrollTop;
+  const top = d.scrollTop, kept = keepOf(old);
   old.remove();
   fresh.hidden = false;
   box.appendChild(fresh);
   foldSet(fresh, true);
+  keepBack(fresh, kept);
   for (const t of fresh.querySelectorAll('textarea[id]')) if (typed.has(t.id) && !t.value) t.value = typed.get(t.id);
   if (focus) { const f = document.getElementById(focus.id); if (f) { f.focus({ preventScroll: true }); if (sel) try { f.setSelectionRange(sel[0], sel[1]); } catch {} } }
   d.scrollTop = top;
@@ -501,10 +565,17 @@ document.addEventListener('keydown', (e) => {
   ilFind = e.target.value; ilDraw();
   if (ilFind.trim() && ilLast.items.length === 1) ilOpen(ilLast.items[0].id); else ilFindShow();
 });
-/** When no issue found is on the screen, the line goes to the newest time of the newest one. */
+// Claimed by: the timeline shows only the issues of the one chosen, and goes to the newest of them when none shows.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-ilclaim]');
+  if (!b) return;
+  ilClaim = b.dataset.ilclaim;
+  ilDraw(); ilFindShow();
+});
+/** When no issue found or chosen is on the screen, the line goes to the newest time of the newest one. */
 function ilFindShow() {
   const view = $('il-view');
-  if (!view || !ilFind.trim() || !ilLast.items.length) return;
+  if (!view || !(ilFind.trim() || ilClaim) || !ilLast.items.length) return;
   const a = view.scrollLeft, b = a + view.clientWidth;
   const ends = ilLast.items.map((x) => [ilX(x.start), ilX(x.end === null ? ilNow : x.end)]);
   if (ends.some(([l, r]) => r >= a && l <= b)) return;

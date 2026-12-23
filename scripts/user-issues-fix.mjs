@@ -27,7 +27,7 @@ export const FIX_MAX = 3;
  * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
  * scripts/userIssues.test.ts holds every copied file to it.
  */
-export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|card-reader|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report)\.(mjs|d\.mts)$/;
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|issues-door|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|card-reader|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report|film-still)\.(mjs|d\.mts)$/;
 /**
  * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
  * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
@@ -140,6 +140,25 @@ export function lostAgainOf(tryNo = 1) {
 export const LOST_NOFIX = 'The fix job stopped before it saved Claude\'s change.';
 
 /**
+ * The fix job's result when the Claude plan refused the manager before it did any work (scripts/claude-usage.mjs
+ * refusedOf): the plan filled between the watch's gate and the manager's start. It is not a try of the issue: the
+ * issue keeps its try number and the instruction stays unanswered, and the watch hands both back when the plan has
+ * room (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md). The instruction was taken once by
+ * then, which is one of its two takes (ops._user_issue_note_tries); the gate keeps that to these few minutes.
+ */
+export const NO_START_NOFIX = 'Claude could not start: its plan is used up.';
+/** The card's words for such a run. */
+export const NO_START_SAID = 'Claude could not start, because its plan is used up. Nothing was done and nothing is lost. Claude starts on it by itself when the plan starts again.';
+/** Its next step: the same try again (fixTryOf reads the number back), as soon as the watch may hand it out. */
+export function noStartAgainOf(tryNo = 1) {
+  return {
+    do: `Claude writes the fix again (try ${Math.max(1, Math.min(tryNo, TRIES))} of ${TRIES}): its plan was used up before it could start.`,
+    steps: 'Start from the beginning: the last run did no work.',
+    inHours: 0.25, probeAt: null, reads: []
+  };
+}
+
+/**
  * The next step of a fix the workflow did not keep (fixPaths refused it): the watch hands the issue back at its next
  * run, and the manager writes the fix again with the reason, up to TRIES tries, as for a check that failed (retryOf).
  * Before, a refused fix waited for an admin's new message (LAN-385, 2026-12-14). Null after the TRIES-th try.
@@ -207,7 +226,7 @@ export function checkFix(raw) {
   // `ended`: the manager wrote no fix.json, or one that does not read (fixPatch), so it gave no verdict (ENDED).
   // `linear`: the changes to the issue in Linear that Claude chose from an admin's instruction (linearChanges).
   const linear = linearChanges(o.linear);
-  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), offer: offerOf(o.offer), ended: o.ended === true };
+  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), offer: offerOf(o.offer), closeDraft: o.closeDraft === true, ended: o.ended === true };
 }
 
 /**
@@ -218,6 +237,16 @@ export function checkFix(raw) {
 export function offerOf(raw) {
   const one = redact(text(raw)).replace(/\s+/g, ' ').trim();
   return one ? cut(one, FIX_LIMITS.offer).replace(/@/g, ' at ') : null;
+}
+
+/**
+ * What the workflow adds to Claude's answer when an admin's message asks to take the draft fix back (`closeDraft` in
+ * fix.json; 2026-12-22, LAN-539: the offer was to undo the draft's change, and an empty change leaves the draft as it
+ * is). `pr`: the open draft fix; `closed`: whether GitHub closed it.
+ */
+export function closedSaid(pr, closed) {
+  if (!pr) return 'There is no open draft fix to close.';
+  return closed ? `I closed the draft fix, pull request ${pr}. Nothing in the app changed.` : `GitHub did not close the draft fix, pull request ${pr}. The draft fix is still open.`;
 }
 
 /**
@@ -263,7 +292,12 @@ export function cardOf(raw) {
   const causeProof = cut(redact(text(raw.causeProof)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
   // What the fix's test does not prove (LAN-378): the card says "Fix · not proven" with it.
   const notProven = cut(redact(text(raw.notProven)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
-  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw), ...(causeProof ? { causeProof } : {}), ...(proven ? { proven } : {}), ...(notProven ? { notProven } : {}), ...(also ? { also } : {}) };
+  // What each picture shows, in one sentence, beside it on the card (Caleb Koster, 2026-12-21, on LAN-295: "This is
+  // what users see in the videos now... this is what they should see since the UI was changed on ___").
+  const beforeSays = cut(redact(text(raw.beforeSays)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  const afterSays = cut(redact(text(raw.afterSays)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw), ...(causeProof ? { causeProof } : {}), ...(proven ? { proven } : {}), ...(notProven ? { notProven } : {}), ...(also ? { also } : {}),
+    ...(beforeSays ? { beforeSays } : {}), ...(afterSays ? { afterSays } : {}) };
   return card.problem && card.solution ? card : null;
 }
 
@@ -483,16 +517,26 @@ export function dueToTake(due, fixes) {
 export const noteIdsOf = (raw) => (Array.isArray(raw?.ids) ? [...new Set(raw.ids.filter((i) => typeof i === 'string' && NOTE_ID.test(i)))].slice(0, 20) : []);
 
 /**
+ * At most this many faults that Claude's look at the tutorial films handed over get a run at a time, so a night that
+ * finds many never takes the places of what people sent (docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md).
+ */
+export const FILM_FAULTS_MAX = 1;
+
+/**
  * Which issues with an admin's instruction get a run of the fix jobs: after the new issues, the
- * oldest instruction first, while FIX_MAX has room. Returns the issues to run and the ids of the
- * instructions those runs take; the rest wait for the next run.
+ * oldest instruction first, while FIX_MAX has room; then Claude's own hand-overs (`claude`), at most
+ * FILM_FAULTS_MAX. Returns the issues to run and the ids of the instructions those runs take; the rest
+ * wait for the next run.
  */
 export function notesToTake(notes, fixes) {
   const out = { fixes: [...fixes], taken: [] };
-  for (const n of Array.isArray(notes) ? notes : []) {
-    if (!isObj(n) || !ISSUE_ID.test(text(n.issue)) || out.fixes.includes(n.issue)) continue;
+  const rows = (Array.isArray(notes) ? notes : []).filter(isObj);
+  let films = 0;
+  for (const n of [...rows.filter((r) => r.claude !== true), ...rows.filter((r) => r.claude === true)]) {
+    if (!ISSUE_ID.test(text(n.issue)) || out.fixes.includes(n.issue)) continue;
     const ids = noteIdsOf(n);
-    if (!ids.length || out.fixes.length >= FIX_MAX) continue;
+    if (!ids.length || out.fixes.length >= FIX_MAX || (n.claude === true && films >= FILM_FAULTS_MAX)) continue;
+    if (n.claude === true) films += 1;
     out.fixes.push(n.issue);
     out.taken.push(...ids);
   }
@@ -549,6 +593,39 @@ export function orderToTake(order, fixes) {
   const take = researchToTake(kept, fixes);
   const handed = take.filter((id) => rows.find((o) => o.issue === id)?.from === 'research');
   return { take, handed };
+}
+
+/**
+ * The fix team's pull requests that wait for a developer before new fixes start (Caleb Koster, 2026-12-21, yes to
+ * "Stop new fix jobs while more than 10 fix pull requests wait"): from 18 to 20 December the team opened 25 draft
+ * fixes while none of its fixes merged, and each new fix used the Claude plan for work no one could take yet.
+ */
+export const FIX_PULLS_MAX = 10;
+const FIX_BRANCH = /^user-issue\/lan-[0-9]{1,7}$/i;
+
+/** How many open pull requests of the fix team wait (a branch user-issue/lan-N), from GitHub's list of open ones. */
+export function fixPullsWaiting(pulls) {
+  return (Array.isArray(pulls) ? pulls : []).filter((p) => isObj(p) && p.state === 'open' && FIX_BRANCH.test(text(p.head?.ref))).length;
+}
+
+/**
+ * The order the fix jobs may take from while `waiting` fix pull requests wait: all of it at FIX_PULLS_MAX or fewer;
+ * above it only what a person sent (a report or an email turned into an issue). An admin's instruction and a pull
+ * request handed back to get into main are not in the order: they go on.
+ */
+export function orderWhilePullsWait(order, waiting) {
+  const rows = Array.isArray(order) ? order : [];
+  return Number(waiting) > FIX_PULLS_MAX ? rows.filter((o) => isObj(o) && o.sent === true) : rows;
+}
+
+/**
+ * The instructions the fix jobs may take while `waiting` fix pull requests wait: a person's always; one that Claude's
+ * look at the tutorial films wrote, above FIX_PULLS_MAX, only while such a fix may merge with no person (`films`
+ * `on`, agent-team.mjs filmsModeOf), since it then adds nothing that waits for a developer.
+ */
+export function notesWhilePullsWait(notes, waiting, films) {
+  const rows = Array.isArray(notes) ? notes : [];
+  return Number(waiting) > FIX_PULLS_MAX && films !== 'on' ? rows.filter((n) => isObj(n) && n.claude !== true) : rows;
 }
 
 /** Why an issue has its place in the order, in a few words: "High · 12 people · 3 kinds · 40 times". */

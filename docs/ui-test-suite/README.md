@@ -33,17 +33,17 @@ screens follow the simple redesign (decision 71 and its amendments) and
 | 06 | [06-recording.md](06-recording.md) | The recording workspace, voice detection, parts, Done, interruptions | `REC` | 60 |
 | 07 | [07-reviewing.md](07-reviewing.md) | Review it, questions, verdicts, feedback, back translation, answering feedback | `REV` | 69 |
 | 08 | [08-study-and-reference.md](08-study-and-reference.md) | The study, key words, Bibles beside a passage, reference for one passage | `STUDY` | 43 |
-| 09 | [09-language-setup.md](09-language-setup.md) | New language and clusters, Get ready, templates, dividing books, review flows, reference material, the guide editor, licence | `SETUP` | 78 |
+| 09 | [09-language-setup.md](09-language-setup.md) | New language and clusters, Get ready, templates, dividing books, review flows, reference material, the guide editor, licence | `SETUP` | 80 |
 | 10 | [10-people-and-roles.md](10-people-and-roles.md) | Members, invites, join requests, editing members, roles, review teams, the limits on granting | `PEOPLE` | 48 |
-| 11 | [11-account-and-settings.md](11-account-and-settings.md) | Me, Edit Account, notifications, switching organization, app language, help mode, signing out, deleting an account, Global Viewers, the app icon disguise, adding or changing an email | `ACCT` | 62 |
+| 11 | [11-account-and-settings.md](11-account-and-settings.md) | Me, Edit Account, notifications, switching organization, app language, help mode, signing out, deleting an account, Global Viewers, the app icon disguise, adding or changing an email | `ACCT` | 64 |
 | 12 | [12-sync-and-offline.md](12-sync-and-offline.md) | The Sync and offline screen, offline work, Ready for offline, handing over, two devices, refused work, the update banner | `SYNC` | 36 |
 | 13 | [13-moderation.md](13-moderation.md) | Reporting, blocking, hidden content, removal, reports in the Inbox | `MOD` | 24 |
 | 14 | [14-reports.md](14-reports.md) | The Reports section on wide windows | `RPT` | 22 |
-| 15 | [15-web-and-wide.md](15-web-and-wide.md) | Wide layouts, panes, one tab at a time, browser history, forgetting the browser | `WEB` | 27 |
+| 15 | [15-web-and-wide.md](15-web-and-wide.md) | Wide layouts, panes, one tab at a time, browser history, forgetting the browser | `WEB` | 28 |
 | 16 | [16-role-journeys.md](16-role-journeys.md) | Whole jobs per role, and the passage lifecycle across every role | `JRN` | 14 |
 | 17 | [17-accessibility-and-field-use.md](17-accessibility-and-field-use.md) | Screen readers, target sizes, text size, colour, RTL, outdoor and low-end use | `A11Y` | 24 |
 
-**739 tests in all.**
+**747 tests in all.**
 
 ## How a test is written
 
@@ -95,8 +95,8 @@ Expected:
 These hold for every test unless the test says otherwise.
 
 **G1. Build**
-- The build under test is a dev client or a preview build of the commit
-  being tested.
+- The build under test is a dev client or a release build of the commit
+  being tested, against the local stack.
 - iOS: an iPhone 17 simulator on iOS 27.
 - Android: the `LangQuest_NetTest` emulator on API 36, Google APIs image,
   started with `-dns-server 8.8.8.8,1.1.1.1`.
@@ -108,7 +108,6 @@ These hold for every test unless the test says otherwise.
 - The local stack is running (`npm run dev`): Supabase, and the Worker
   on :8787 running the projection pass every minute in its job container.
 - The library is seeded (`npm run library:seed`).
-- A release candidate is run a second time against the preview environment.
 - Never run against production or "LangQuest Sample", because Play's
   reviewers use it (`run-app` skill).
 
@@ -146,8 +145,9 @@ These hold for every test unless the test says otherwise.
 
 **G7. Starting point**
 - The test starts on the role's home screen, with the tab bar showing.
-- Nothing is waiting to send: My Work shows no sync chip, and Me shows no
-  count on "Sync and offline".
+- Nothing is waiting to upload: My Work's sync icon has no number, and Me's
+  "Sync and offline" says how ready the device is (on the web, "Sync" says
+  "All uploaded").
 - No toast is showing.
 
 **G8. Audio**
@@ -484,8 +484,7 @@ copies its `report.json` into `e2e/results/history/`, and
 
 **When to run what** (`docs/testing.md` has the whole table):
 - **Every PR.** CI runs the web suite's `@p0` tests on the export
-  (`.github/workflows/guardrails.yml`, job `ui-web`), and `npm run ship`
-  runs them on the local stack before an update goes out.
+  (`.github/workflows/guardrails.yml`, job `ui-web`).
 - **Nightly.** CI runs the whole web suite, quarantine apart.
 - **Smoke run.** The web suite's `@p0` tests (`--grep @p0`) and
   `--tags smoke` on one phone. Run it on every release candidate.

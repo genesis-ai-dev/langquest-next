@@ -9,11 +9,12 @@ import { useReduceMotion } from '../ui/useReduceMotion';
 import { C, onColor, TINT } from '../ui/theme';
 import { touches } from '../ui/touches';
 import type { StripLink } from './syncScreenModel';
-import { Count, Package } from './transit';
+import { Package } from './transit';
 
-/** The scene is drawn in these units and scaled to the card. */
+/** The scene is drawn in these units and scaled to the card, up to a phone's width: a wide window's card is no taller for it. */
 const W = 320;
 const H = 250;
+const MAX_WIDTH = 400;
 const UP_X = 174;
 const DOWN_X = 146;
 const PHONE_TOP = 172;
@@ -32,17 +33,19 @@ const set = (f: Flight, x: number, y: number, s: number, o: number) =>
   Animated.parallel([to(f.x, x, 0), to(f.y, y, 0), to(f.s, s, 0), to(f.o, o, 0)]);
 
 /**
- * The phone and the cloud (decision 166), with how much waits to go up
- * (bottom: recordings and changes, the sync icon's number) and how many
- * recordings to come down (top). Online, packages leave the phone's belt
+ * The phone and the cloud (decision 166), with what waits to upload as
+ * packages on the belt (`up`, the sync icon's number). Its counts are the
+ * lines' under it, the Uploads fold's and Ready for offline's
+ * (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md). Online, packages leave the phone's belt
  * for the cloud one at a time while an upload is under way and arrive from it
  * while a download is; offline, the front one rises to the no-signal line and
  * drops back. The lines say the link as the side strip did: solid green while
- * live, dashed while checking, an alert on the cloud where the server refuses.
+ * live, dashed while connected without the live channel or still checking, an alert on the cloud where the server refuses.
+ * `computer` draws a computer in the phone's place, for a browser in a wide window.
  * Hidden from screen readers: the status word and its sentence say it.
  */
-export function TransitScene(props: { up: number; down: number; link: StripLink; movingUp: boolean; movingDown: boolean }) {
-  const { up, down, link } = props;
+export function TransitScene(props: { up: number; link: StripLink; movingUp: boolean; movingDown: boolean; computer?: boolean }) {
+  const { up, link } = props;
   const offline = link === 'offline';
   const reduce = useReduceMotion();
   const [width, setWidth] = useState(0);
@@ -107,7 +110,7 @@ export function TransitScene(props: { up: number; down: number; link: StripLink;
     </Animated.View>
   );
   return (
-    <View testID="transit-scene" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ width: '100%', aspectRatio: W / H }}
+    <View testID="transit-scene" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', aspectRatio: W / H }}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {width > 0 ? (
         <>
@@ -134,8 +137,17 @@ export function TransitScene(props: { up: number; down: number; link: StripLink;
               {[204, 232, 260, 288].map((cx) => <Circle key={cx} cx={cx} cy={236} r={3} fill={C.faint} />)}
             </G>
             <G x={160} y={205}>
-              <Rect x={-24} y={-38} width={48} height={76} rx={10} fill={C.white} stroke={C.primary} strokeWidth={2.5} />
-              <Rect x={-8} y={-33} width={16} height={3} rx={1.5} fill={C.faint} />
+              {props.computer ? (
+                <>
+                  <Rect x={-30} y={-36} width={60} height={46} rx={6} fill={C.white} stroke={C.primary} strokeWidth={2.5} />
+                  <Rect x={-36} y={14} width={72} height={8} rx={4} fill={C.primary} />
+                </>
+              ) : (
+                <>
+                  <Rect x={-24} y={-38} width={48} height={76} rx={10} fill={C.white} stroke={C.primary} strokeWidth={2.5} />
+                  <Rect x={-8} y={-33} width={16} height={3} rx={1.5} fill={C.faint} />
+                </>
+              )}
             </G>
           </Svg>
           {belt.map((i) => (
@@ -145,9 +157,6 @@ export function TransitScene(props: { up: number; down: number; link: StripLink;
           ))}
           {moving(upF, C.primary)}
           {moving(downF, onColor.green)}
-          {/* Offline the device cannot know what is new on the server: no count unless one is known to be waiting. */}
-          {offline && down === 0 ? null : <Count k={k} x={240} y={30} n={down} arrow="arrowDown" fg={onColor.green} bg={TINT.green} />}
-          <Count k={k} x={80} y={205} n={up} arrow="arrowUp" fg={C.primary} bg={C.light} />
         </>
       ) : null}
     </View>

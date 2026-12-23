@@ -155,6 +155,8 @@ Expected:
 - The team's checks: "Peer check" reads "asked {REV}"; "Back translation"
   sits in its border and reads nothing; "Community check" and "Consultant
   check" (a lock) read nothing, each one number more.
+- On the Map the passage's disc counts these same numbers: "2/6" with the
+  guide (Study and Record are behind it), "1/5" without one.
 - The main button:
 
   | Role | Main button | Opens |
@@ -883,7 +885,7 @@ Expected:
   button (decision 166). "Something else?" has no offline card.
 - Tapping shows "Kept on this device. It downloads while you are
   connected." There is no Undo. The line shows "Downloading for offline ·
-  {here} of {total}" with an arrow wave, then a green "On this device".
+  {here} of {total} files" with an arrow wave, then a green "On this device".
 - Tapping the green line (kept by choice) shows "No longer kept. Its audio
   may be removed to make room." and the line goes back to "Download for
   offline".
@@ -892,8 +894,7 @@ Expected:
   stopped).
 - P-DONE is not a "not kept" passage for TRANS: TRANS recorded it, so
   tapping its line says "Kept because you've worked on it.".
-- Web: record what the line says. The web app keeps no audio offline
-  (decision 58).
+- Web: there is no line (WEB-029).
 
 ### PASS-036 Offline indicators on the record
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android · Run: Auto
@@ -910,7 +911,7 @@ Expected:
   this device" (decision 166).
 - The record opens and its text, status and history show while offline.
 - Just under the header, the record says "On this device" /
-  "Downloading for offline · {here} of {total}" / "Download for offline"
+  "Downloading for offline · {here} of {total} files" / "Download for offline"
   (decision 166: the line is the passage's download button).
 - Fixed (2026-10-12): the one-line indicator (`PassageOfflineLine` in
   `offline.tsx`) was imported by `passage.tsx` but never drawn; it now shows
@@ -1558,7 +1559,7 @@ Expected:
 - Each act shows its usual toast at once, with no Undo. None of them waits
   for the network.
 - The record shows each change straight away.
-- My Work's chip reads "{n} to send" while offline.
+- My Work's sync icon reads "Offline, {n} passages waiting to upload".
 - Online, the chip goes away. A second device sees every change (G10.3,
   G10.4).
 - Sync and offline shows no "Refused by the server" (G10.2).

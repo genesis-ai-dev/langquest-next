@@ -32,6 +32,7 @@ const fake = vi.hoisted(() => {
 vi.mock('react', () => ({
   useState: <T,>(init: T) => [init, () => undefined],
   useRef: <T,>(value: T) => ({ current: value }),
+  useInsertionEffect: (run: () => void) => run(),
   useEffect: () => undefined
 }));
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' }, PanResponder: { create: () => ({}) } }));

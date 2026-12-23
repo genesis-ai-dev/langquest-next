@@ -115,6 +115,13 @@ These keep the suite fast enough to run and stable enough to trust.
 - **The export, not Metro.** The web suite runs against `npm run export:web`
   served by the Worker (`e2e/ui-web.sh`), the build people get.
   `UI_TARGET=dev` runs it on Metro for working on a test against live code.
+- **A browser, unless the test says a phone.** The web app offers nothing to
+  keep for offline
+  (`docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md`),
+  so a web test of downloads, "On this device" or Ready for offline calls
+  `asPhone` (`e2e/asPhone.ts`) before the page loads, and a film for phones
+  does too. Only a test build answers it. A test of what people get on the web
+  never does.
 - **Signals, not sleeps.** A test waits on something it can observe: a
   locator, the device log, or the test-state probe the app exposes in test
   builds (`__langquestTestState`: sync idle, pending count, writes the
@@ -249,9 +256,8 @@ These keep the suite fast enough to run and stable enough to trust.
 | PR (CI `server`) | `db:test`, `library:seed`, `test:integration` (the sync client's and the v2 import's; it fails when the stack does not answer, where `npm test` skips them) | under 15 min |
 | PR (CI `web-smoke`) | the export in three engines | under 20 min |
 | PR (CI `ui-web`) | `@p0` web tests on the export, in four shards of two browsers, cut by recorded duration | under 20 min |
-| Nightly (CI) | the whole web suite, `@quarantine` apart; the fleet guard (`normalDay`, `membership`, `orgWeek` held to `scripts/fleet/expected.json`); Stryker on core and sync | not blocking; failures filed in Linear, unassigned (`scripts/nightly-report.mjs`); the ops dashboard's Nightly tests part shows last night (decision 209) |
+| Nightly (CI) | the whole web suite, `@quarantine` apart; the fleet guard (`normalDay`, `membership`, `orgWeek` held to `scripts/fleet/expected.json`); Stryker on core and sync | not blocking; failures filed as issues, unassigned (`scripts/nightly-report.mjs`); the ops dashboard's Nightly tests part shows last night (decision 209) |
 | Nightly (CI, `phone-tests`) | every Maestro flow but `voice`, on an Android emulator and an iPhone simulator; a PR that changes the workflow or its scripts runs the `smoke` flows | not blocking; each failure filed in Linear under LAN-210 with its screen (`scripts/phone-tests.mjs`); the ops dashboard's Nightly tests part shows the night (decisions 208, 209) |
-| `npm run ship` | typecheck, then `@p0` web tests on the local stack (`SHIP_UNTESTED=1` skips, loudly) | |
 | Store release | full web suite, every Maestro flow on both phones, the run sheet | |
 
 The PR jobs start together, so a PR waits for the slowest of them, not for

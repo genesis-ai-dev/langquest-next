@@ -5,6 +5,12 @@
  * an instruction on a user issue starts the watch (user-issues.yml), and a
  * question on a card starts card-questions.yml. Without this the message
  * waited for the next scheduled run, which GitHub starts 5 to 25 minutes late.
+ * Run now on the Tutorial videos page start tutorial-review.yml
+ * and tutorials.yml the same way: what each does on its schedule. The changes
+ * of tutorial-review.yml are the one start with an input (`changes`)
+ * (docs/decisions/2026-12-23-run-now-on-each-stage-of-the-tutorial-videos.md).
+ * A question in the chat on the map of the videos and the issues starts
+ * map-chat.yml with the question's id (mapChat.ts).
  *
  * The token is OPS_RUN_GITHUB_TOKEN, a fine-grained token for this repository
  * alone with only Actions: Read and write (docs/admin.md). It can start, stop
@@ -14,14 +20,14 @@
  */
 export const RUN_REPO = 'genesis-ai-dev/langquest-next';
 /** The only workflows the Worker starts. */
-const RUN_WORKFLOWS = ['user-issues.yml', 'card-questions.yml'] as const;
+const RUN_WORKFLOWS = ['user-issues.yml', 'card-questions.yml', 'tutorial-review.yml', 'tutorials.yml', 'map-chat.yml'] as const;
 export type RunWorkflow = (typeof RUN_WORKFLOWS)[number];
 /** What happened: started, no token here, GitHub's HTTP status when it refused, or no answer. */
 export type RunStart = 'started' | 'no_token' | `refused_${number}` | 'error';
 
 type Fetch = (input: string, init: RequestInit) => Promise<Response>;
 
-export async function startRun(token: string | undefined, workflow: RunWorkflow, fetcher: Fetch = fetch): Promise<RunStart> {
+export async function startRun(token: string | undefined, workflow: RunWorkflow, fetcher: Fetch = fetch, inputs?: Record<string, string>): Promise<RunStart> {
   if (!token) return 'no_token';
   if (!RUN_WORKFLOWS.includes(workflow)) return 'refused_400';
   try {
@@ -31,7 +37,7 @@ export async function startRun(token: string | undefined, workflow: RunWorkflow,
         authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28',
         'user-agent': 'langquest-next-ops', 'content-type': 'application/json'
       },
-      body: JSON.stringify({ ref: 'main' }),
+      body: JSON.stringify({ ref: 'main', ...(inputs ? { inputs } : {}) }),
       signal: AbortSignal.timeout(5000)
     });
     // GitHub answers 204 (or 200 with the run's id, from 2026) when the run is made.

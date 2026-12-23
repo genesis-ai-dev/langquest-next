@@ -1,5 +1,6 @@
 import { joinRows } from './carriedApkModel';
 import type { LetInWhyNot } from './letInModel';
+import type { LocalNetAnswer } from './localNetModel';
 import type { NearbyPermission, PermissionReason, PermissionsState, RadioOff } from './nearbyPermissionsModel';
 import type { NearbyRunState, NearbySessionLine, NearbyStop, NearbyTeammate, NearbyView, NearbyWhyNot, TeammateState } from './nearbyRunModel';
 import type { CarrySeen, CarryTeammate } from './readyToCarryModel';
@@ -54,6 +55,20 @@ export function stageOf(v: NearbyView): NearbyStage {
   return { t: 'starting' };
 }
 
+/**
+ * What recordings need of this iPhone, said on Share nearby as soon as the switch is on, where the person is as they
+ * turn it on, rather than once recordings wait (Carl, 2026-12-22): `settings`, Local Network was refused; `wifi`, it was
+ * asked and the look found nothing, which is mostly Wi-Fi being off. Online too, as the phone's other questions are.
+ * Not while Bluetooth is still to allow, whose question comes first, nor beside a recordings card that says the same.
+ */
+export type SetUpNeed = 'settings' | 'wifi';
+
+export function setUpNeedOf(v: Pick<NearbyView, 'switchOn' | 'whyNot' | 'permissions' | 'localNet' | 'cards'>): SetUpNeed | null {
+  if (!v.switchOn || v.whyNot !== null || v.permissions.step.t !== 'ready') return null;
+  const need = v.localNet === 'denied' ? 'settings' : v.localNet === 'unknown' ? 'wifi' : null;
+  return need === null || v.cards.some((c) => c.t === 'recordings' && c.who === need) ? null : need;
+}
+
 export const WHY_NOT_WORDS = {
   loading: 'nearby.why.loading',
   'not-in-build': 'nearby.why.notInBuild',
@@ -96,6 +111,8 @@ export interface SwitchFacts {
   offline: boolean;
   permissions: PermissionsState | null;
   radiosOff: readonly RadioOff[] | null;
+  /** An iPhone's answer to Local Network; null on Android, never asked, or not read yet. */
+  localNet?: LocalNetAnswer | null;
   run: Pick<NearbyRunState, 'running' | 'current' | 'level' | 'met' | 'teammates'>;
 }
 
@@ -107,6 +124,8 @@ export type SwitchLine =
   | { t: 'permission' }
   /** On, and the phone will not ask again: its settings. */
   | { t: 'settings' }
+  /** On, and this iPhone's Local Network was refused: changes go across, recordings cannot (2026-12-22). */
+  | { t: 'local-net' }
   /** On, and the phone has internet: nothing runs. */
   | { t: 'online' }
   /** On, offline, and radios are off. */
@@ -123,14 +142,16 @@ export type SwitchLine =
  * The switch's line. A permission is asked for online too, since it is granted once and before the
  * person is where there is no internet (Carl, 2026-11-25); a radio only offline. What is not read
  * yet counts as allowed and on. A room still running a moment after the phone came online goes on
- * saying what it does.
+ * saying what it does. Local Network refused is said online too, as a permission is, but after what stops all sharing,
+ * and not over a session under way.
  */
 export function switchLineOf(f: SwitchFacts): SwitchLine {
   if (!f.on) return { t: 'off', offline: f.offline };
   if (f.permissions === 'blocked') return { t: 'settings' };
   if (f.permissions === 'needed' || f.permissions === 'approximate') return { t: 'permission' };
-  if (!f.offline && !f.run.running) return { t: 'online' };
   if (f.offline && f.radiosOff && f.radiosOff.length > 0) return { t: 'radios', off: f.radiosOff };
+  if (f.localNet === 'denied' && !f.run.current) return { t: 'local-net' };
+  if (!f.offline && !f.run.running) return { t: 'online' };
   if (!f.run.running) return { t: 'on' };
   const current = f.run.current;
   if (current) return { t: 'sharing', with: f.run.teammates.find((m) => m.tag === current.tag)?.profileId ?? null };
@@ -164,7 +185,7 @@ export interface NearbySwitchHandle {
  * does not. `off`; `cannot`, the organization has `nearby` but this phone cannot share here (`nearbyButtonOf`), drawn
  * as off; `waiting`, on with internet, when nothing runs, grey with a slash and the internet's mark; `resting`, on and
  * offline with the radios off between their runs (`radiosOn`), pale; `on`, the radios finding, filled; `sharing` with a
- * teammate now; `attention`, on with a permission or a radio missing, which Share nearby, the page it opens, says and
+ * teammate now; `attention`, on with a permission (an iPhone's Local Network too) or a radio missing, which Share nearby, the page it opens, says and
  * fixes; `needs`, on with a card that waits on the person (recordings to share, a teammate the switch stops taking,
  * Connect), drawn like `attention` (docs/decisions/2026-12-08-share-nearby-is-one-switch.md). A session under way
  * shows before a card: the card may be what it settles.
@@ -176,7 +197,7 @@ export function nearbyButtonLookOf(on: boolean, line: SwitchLine, radiosOn: bool
   switch (line.t) {
     case 'sharing': return 'sharing';
     case 'online': return 'waiting';
-    case 'permission': case 'settings': case 'radios': return 'attention';
+    case 'permission': case 'settings': case 'radios': case 'local-net': return 'attention';
     default: return needsYou ? 'needs' : radiosOn ? 'on' : 'resting';
   }
 }
@@ -227,6 +248,7 @@ export const SWITCH_WORDS = {
   offOnline: 'nearby.switch.offOnline',
   permission: 'nearby.switch.permission',
   settings: 'nearby.switch.settings',
+  localNet: 'nearby.switch.localNet',
   online: 'nearby.switch.online',
   radios: 'nearby.switch.radios',
   sharing: 'nearby.sharingWith',
@@ -309,6 +331,7 @@ export const TEAMMATE_WORDS = {
   maybe: 'nearby.state.maybe',
   exchanging: 'nearby.state.exchanging',
   done: 'nearby.state.done',
+  waiting: 'nearby.state.waiting',
   shared: 'nearby.state.shared',
   missed: 'nearby.state.missed'
 } as const satisfies Record<TeammateState, string>;
@@ -323,28 +346,38 @@ export const SEEN_WORDS = {
   'not-since-online': 'nearby.carry.notSinceOnline'
 } as const satisfies Record<CarrySeen, string>;
 
-/** How a session ended, when it did not end well; null for `done`. */
+/** Why a session did not end well, where there is more to say than "Did not finish. It will try again."; null for `done` too. */
 export function endedWords(how: string) {
   switch (how) {
-    case 'done': return null;
     case 'dropped': return 'nearby.came.dropped';
     case 'stalled': return 'nearby.came.stalled';
     case 'no-answer': case 'silent': return 'nearby.came.noAnswer';
     case 'heard': return 'nearby.came.heard';
     case 'said': return 'nearby.came.said';
-    default: return 'nearby.came.failed';
+    default: return null;
   }
 }
 
+/** What went each way with one teammate since LangQuest opened, the session under way in it, and how the last one ended. */
+export type TeammateCame = Pick<NearbySessionLine, 'eventsIn' | 'eventsOut' | 'filesIn' | 'filesOut' | 'guideFilesIn' | 'docsIn'> & { last: NearbySessionLine | null };
+
 /**
- * Sessions worth a line: one with a known teammate, or one where something moved, guide pictures
- * and audio and the library's documents among it. A played-back advert or a stranger's connection moves nothing and names
- * nobody, and draws no line (section 8).
+ * What a teammate's row says went across (2026-12-21): their line (`sessionsWith`) and the session under way, added up, so
+ * the numbers only grow while the row stands. Null where nothing was tried with them.
  */
-export function linesShown(sessions: readonly NearbySessionLine[]): NearbySessionLine[] {
-  const moved = (l: NearbySessionLine) => l.eventsIn + l.eventsOut + l.filesIn + l.filesOut + l.guideFilesIn + l.guideFilesShort + l.docsIn + l.refused + l.filesFailed > 0;
-  return sessions.filter((l) => l.profileId !== null || moved(l)).reverse();
+function cameOf(m: { profileId: string | null; tag: string | null }, sessions: readonly NearbySessionLine[], current: NearbyRunState['current']): TeammateCame | null {
+  const last = sessions.find((l) => (m.profileId !== null ? l.profileId === m.profileId : l.profileId === null && l.tag !== null && l.tag === m.tag)) ?? null;
+  const now = current !== null && current.tag !== null && current.tag === m.tag ? current : null;
+  if (!last && !now) return null;
+  const sum = (k: 'eventsIn' | 'eventsOut' | 'filesIn' | 'filesOut' | 'guideFilesIn' | 'docsIn') => (last?.[k] ?? 0) + (now?.[k] ?? 0);
+  return { eventsIn: sum('eventsIn'), eventsOut: sum('eventsOut'), filesIn: sum('filesIn'), filesOut: sum('filesOut'), guideFilesIn: sum('guideFilesIn'), docsIn: sum('docsIn'), last };
 }
+
+/** The counts a row shows, recordings first, each only when there is one. */
+export const CAME_WORDS = [
+  ['filesOut', 'nearby.came.filesOut'], ['filesIn', 'nearby.came.filesIn'], ['eventsOut', 'nearby.came.changesOut'], ['eventsIn', 'nearby.came.changesIn'],
+  ['guideFilesIn', 'nearby.came.guideFilesIn'], ['docsIn', 'nearby.came.docsIn']
+] as const satisfies readonly (readonly [Exclude<keyof TeammateCame, 'last'>, string])[];
 
 /**
  * Teammates worth a row: a session that named nobody and did not finish was no teammate this phone
@@ -371,24 +404,48 @@ interface TeammateRow {
   tag: string | null;
   state: TeammateState | null;
   held: CarryTeammate | null;
+  /** What went across with them, and how the last session ended (`cameOf`); null where none was tried. */
+  came: TeammateCame | null;
+}
+
+/** What the rows are made of beside who is heard and held. */
+export interface RowFacts {
+  sessions?: readonly NearbySessionLine[];
+  current?: NearbyRunState['current'];
+  /** The room says nobody in range has anything new. */
+  level?: boolean;
+  /** People whose recordings wait (`nearbyCardsModel`'s recordings cards). */
+  waiting?: ReadonlySet<string>;
 }
 
 /**
- * Share nearby's one list of teammates (docs/decisions/2026-11-30-teammates-on-share-nearby.md):
- * those heard this run first, as `teammatesShown` has them, then every other teammate Ready to
- * carry lists, in its order. A person heard under two tags is one row.
+ * Share nearby's one list of teammates (docs/decisions/2026-11-30-teammates-on-share-nearby.md), and the one place that
+ * says how sharing with each stands and what went across (its 2026-12-21 amendment): those heard this run first, as
+ * `teammatesShown` has them, then those shared with since LangQuest opened, newest first, then every other teammate Ready
+ * to carry lists, in its order. A person heard under two tags is one row. A teammate here with nothing new for this phone
+ * (`level`) is up to date, unless their recordings wait.
  */
-export function teammateRowsOf(heard: readonly NearbyTeammate[], held: readonly CarryTeammate[], tapCoversAll = false): TeammateRow[] {
+export function teammateRowsOf(heard: readonly NearbyTeammate[], held: readonly CarryTeammate[], tapCoversAll = false, f: RowFacts = {}): TeammateRow[] {
+  const { sessions = [], current = null, level = false, waiting } = f;
   const heldOf = new Map(held.map((m) => [m.profileId, m]));
   const rows: TeammateRow[] = [];
   const named = new Set<string>();
-  for (const m of teammatesShown(heard, tapCoversAll)) {
+  const add = (m: { profileId: string | null; tag: string | null; state: TeammateState | null }) => {
     if (m.profileId !== null) {
-      if (named.has(m.profileId)) continue;
+      if (named.has(m.profileId)) {
+        // Heard under two names, and sharing under the second: the row says so.
+        const row = rows.find((r) => r.profileId === m.profileId);
+        if (row && m.state === 'exchanging') Object.assign(row, { tag: m.tag, state: m.state, came: cameOf(m, sessions, current) });
+        return;
+      }
       named.add(m.profileId);
     }
-    rows.push({ key: m.profileId ?? `@${m.tag}`, profileId: m.profileId, tag: m.tag, state: m.state, held: m.profileId ? heldOf.get(m.profileId) ?? null : null });
-  }
-  for (const m of held) if (!named.has(m.profileId)) rows.push({ key: m.profileId, profileId: m.profileId, tag: null, state: null, held: m });
+    const quiet = m.state === 'here' || m.state === 'done';
+    const state = quiet && m.profileId !== null && waiting?.has(m.profileId) ? 'waiting' : m.state === 'here' && level ? 'done' : m.state;
+    rows.push({ key: m.profileId ?? `@${m.tag}`, profileId: m.profileId, tag: m.tag, state, held: m.profileId ? heldOf.get(m.profileId) ?? null : null, came: cameOf(m, sessions, current) });
+  };
+  for (const m of teammatesShown(heard, tapCoversAll)) add(m);
+  for (const l of [...sessions].reverse()) if (l.profileId !== null) add({ profileId: l.profileId, tag: null, state: null });
+  for (const m of held) add({ profileId: m.profileId, tag: null, state: null });
   return rows;
 }

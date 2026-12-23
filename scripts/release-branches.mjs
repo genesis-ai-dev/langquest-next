@@ -75,7 +75,7 @@ const APP_FILES = [/^apps\/mobile\//, /^packages\/(core|sync)\/src\//, /^package
 /** In those folders but not in the phone's bundle: tests, scripts, the website's files, EAS's own settings, docs, the Node-only test helpers of packages/sync. */
 const NOT_APP_FILES = [
   /^apps\/mobile\/(\.claude|\.eas|dist[^/]*|explorer|public|scripts|test)\//,
-  /^apps\/mobile\/(store-builds\.json|webBudget\.json|\.env\.(development|preview|example)|LICENSE)$/,
+  /^apps\/mobile\/(store-builds\.json|webBudget\.json|\.env\.(development|example)|LICENSE)$/,
   /^packages\/sync\/src\/testing\//,
   /\.md$/, /\.web\.tsx?$/, /\.test\.tsx?$/
 ];
@@ -254,7 +254,8 @@ export function atLeast(a, b) {
  * in 30 hours. `remember` is the version to tag: one of ours (from
  * 2026 on, and no later than `now`, so that a page read wrong cannot stand
  * for good) that is newer than every one seen. A store that could not be
- * read stays null, which keeps the branch.
+ * read stays null, which keeps the branch. (`liveVersion` now asks past
+ * Apple's cache, the likely cause; this holds if an old answer still comes.)
  */
 export function liveOf({ read, seen, now = Date.now() }) {
   if (!read) return { live: null, remember: null };
@@ -494,14 +495,20 @@ function copy(platform, shas) {
   console.log(`${conflict ? 'conflict' : 'copy'}: ${shas.map((s) => s.slice(0, 8)).join(' ')} onto ${branchOf(platform)}`);
 }
 
-/** The version that people can download now from a platform's store, or null when it cannot be read. */
-async function liveVersion(platform) {
+/**
+ * The version that people can download now from a platform's store, or null
+ * when it cannot be read. Apple's lookup is cached for a day at each address
+ * (`cache-control: max-age=86400`), so `t` makes each run's address a new
+ * one: on 2026-12-22 the plain address still gave build 92 two hours after
+ * build 94 went public, and release/ios stayed on build 92.
+ */
+export async function liveVersion(platform, { fetcher = fetch, now = Date.now() } = {}) {
   if (platform === 'ios') {
-    const res = await fetch('https://itunes.apple.com/lookup?id=6812492008&country=us');
+    const res = await fetcher(`https://itunes.apple.com/lookup?id=6812492008&country=us&t=${now}`);
     if (!res.ok) throw new Error(`Apple's lookup answered ${res.status}`);
     return (await res.json()).results?.[0]?.version ?? null;
   }
-  const res = await fetch('https://play.google.com/store/apps/details?id=com.frontierrnd.langquestnext&hl=en&gl=us', { headers: { 'user-agent': 'Mozilla/5.0 (compatible; LangQuest release branches)' } });
+  const res = await fetcher('https://play.google.com/store/apps/details?id=com.frontierrnd.langquestnext&hl=en&gl=us', { headers: { 'user-agent': 'Mozilla/5.0 (compatible; LangQuest release branches)' } });
   if (!res.ok) throw new Error(`Google Play's page answered ${res.status}`);
   return /\[\[\["(\d+(?:\.\d+){0,2})"\]\]/.exec(await res.text())?.[1] ?? null;
 }

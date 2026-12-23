@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FLOW_LOGIC } from '../src/pageFlow';
+import { FLOW_CSS, FLOW_LOGIC, FLOW_SCRIPT } from '../src/pageFlow';
+import { ISSUE_SCRIPT } from '../src/pageIssues';
 
 /**
  * The agents' lanes on a user issue's card (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md):
@@ -42,6 +43,11 @@ const FLOW = {
 };
 
 describe('the lanes of an issue', () => {
+  it('puts a fault that a tutorial film shows in Claude\'s lane, not a person\'s', () => {
+    const m = logic.flowModel({ issue: 'LAN-1', steps: [], notes: [{ at: '2026-12-16T22:26:00Z', claude: true, thread: false }] }, 'LAN-1');
+    expect(m.boxes).toMatchObject([{ lane: 'other', titles: ['Claude\'s look at the tutorial films finds a fault of the app'] }]);
+  });
+
   it('put each agent in its own lane, by the name its note gives', () => {
     expect(['watch', 'strategist', 'research team', 'fix team', 'fix team: web researcher', 'fix reviewer', 'merge first look', 'merge proofs', 'card answers'].map(logic.flLaneOf))
       .toEqual(['watch', 'strategist', 'research', 'fix', 'web', 'reviewer', 'firstlook', 'proofs', 'other']);
@@ -55,7 +61,7 @@ describe('the lanes of an issue', () => {
     expect(fix.out).toBe('PR 1295');
     expect(fix.tok).toEqual({ own: 2066723, kept: true, said: '2,066,723 tokens' });
     // Linear's state and its close come with the merge: one box.
-    expect(m.boxes[4]!.titles).toEqual(['Pull request 1294 merges', 'Linear moves it to Done', 'Linear closes it as Done']);
+    expect(m.boxes[4]!.titles).toEqual(['Pull request 1294 merges', 'The issue moves to Done', 'The issue closes as Done']);
     expect(m.boxes[4]!.tok.said).toBe('No Claude');
   });
 
@@ -103,9 +109,63 @@ describe('the lanes of an issue', () => {
     expect(svg).toContain('href="https://github.com/genesis-ai-dev/langquest-next/actions/runs/1"');
     expect(svg).toContain('>2026-12-17<');
     expect(svg).not.toContain('style=');
+    // The lanes' names are a drawing of their own, which stays at the left while the steps scroll; a long name takes two lines.
+    const [names, steps] = svg.slice(svg.indexOf('<div class="fl-rows">')).split('</svg>');
+    expect(names).toContain('class="fl-svg fl-names"');
+    expect(names!.match(/class="fl-lname"/g)!.length).toBe(m.lanes.length);
+    expect(names).toContain('>GitHub and the</tspan><tspan x="12" dy="15">issues (no Claude)</tspan>');
+    expect(steps).not.toContain('fl-lname');
+    expect(FLOW_CSS).toMatch(/\.fl-svg\.fl-names \{ position: sticky; left: 0;[^}]*background: var\(--card\)/);
     const evil = logic.flowModel({ steps: [{ at: '2026-12-17T01:00:00Z', kind: 'state', detail: { state: '<img src=x onerror=alert(1)>' }, run: 'https://evil.example/actions/runs/1' }] }, 'LAN-1');
     const bad = logic.flowSvg(evil, FMT);
     expect(bad).not.toContain('<img');
     expect(bad).not.toContain('evil.example');
+  });
+});
+
+describe('the dates over the diagram', () => {
+  const at = (iso: string) => ({ at: iso, kind: 'state', detail: { state: 'Todo' }, run: null });
+  const m = logic.flowModel({ steps: [at('2026-12-15T01:00:00Z'), at('2026-12-15T09:00:00Z'), at('2026-12-16T01:00:00Z'), at('2026-12-18T01:00:00Z')] }, 'LAN-1');
+  const svg = logic.flowSvg(m, FMT);
+  const [dates, rows] = svg.split('<div class="fl-rows">');
+
+  it('are one row over the lanes: each day once, as wide as its steps, up to the line where the next day starts', () => {
+    expect([...dates!.matchAll(/<span>([^<]*)<\/span>/g)].map((x) => x[1])).toEqual(['2026-12-15', '2026-12-16', '2026-12-18']);
+    const [corner, ...wide] = [...dates!.matchAll(/ width="(\d+)"/g)].map((x) => Number(x[1]));
+    const lines = [...rows!.matchAll(/class="fl-sep" x1="(\d+)"/g)].map((x) => Number(x[1]));
+    expect(lines).toEqual([wide[0], wide[0]! + wide[1]!]);
+    const [names, steps] = [...rows!.matchAll(/<svg class="fl-svg[^>]* width="(\d+)"/g)].map((x) => Number(x[1]));
+    expect(corner).toBe(names);
+    expect(wide.reduce((a, b) => a + b, 0)).toBe(steps);
+  });
+
+  it('stay at the top while the lanes scroll in their box, and a date stays beside the names while the steps scroll', () => {
+    expect(FLOW_CSS).toMatch(/\.fl-scroll \{ overflow: auto; max-height: /);
+    expect(FLOW_CSS).toMatch(/\.fl-days \{[^}]*position: sticky; top: 0;[^}]*background: var\(--card\)/);
+    expect(FLOW_CSS).toMatch(/\.fl-day > span \{ position: sticky; left: 150px;/);
+    expect(dates).toMatch(/<div class="fl-corner"><svg [^>]*width="150"/);
+  });
+});
+
+describe('the button that shows the diagram', () => {
+  /** The page's script on a page with no card. */
+  const script = new Function('document', `${esc} ${FLOW_LOGIC}; const api = null; ${FLOW_SCRIPT}; return { flowHtml, flowBody, flowOpen, FLOWS };`)({ addEventListener: () => {} }) as {
+    flowHtml: (issue: string | null) => string; flowBody: (issue: string) => string; flowOpen: Set<string>; FLOWS: Map<string, unknown>;
+  };
+
+  it('says what a tap does, and a card drawn again while the diagram is open keeps the diagram', () => {
+    expect(script.flowHtml('LAN-508')).toContain('aria-expanded="false">Show the agents\' diagram</button>');
+    expect(script.flowBody('LAN-508')).toBe('');
+    script.flowOpen.add('LAN-508'); script.FLOWS.set('LAN-508', FLOW);
+    expect(script.flowHtml('LAN-508')).toContain('aria-expanded="true">Hide the agents\' diagram</button>');
+    expect(script.flowBody('LAN-508')).toContain('fl-names');
+    expect(script.flowBody('LAN-9')).toBe('');
+    expect(script.flowHtml(null)).toBe('');
+  });
+
+  it('is on the opened card, before Details, with the diagram under it', () => {
+    const face = ISSUE_SCRIPT.slice(ISSUE_SCRIPT.indexOf('function faceCard(c) {'), ISSUE_SCRIPT.indexOf('function foldCard('));
+    expect(face).toContain('flowHtml(c.flow) + flowBody(c.flow)');
+    expect(face.indexOf('flowHtml(c.flow)')).toBeLessThan(face.indexOf('<summary>Details</summary>'));
   });
 });

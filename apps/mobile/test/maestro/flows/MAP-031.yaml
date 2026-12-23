@@ -1,7 +1,7 @@
 # MAP-031, download buttons for passages kept on this device (docs/ui-test-suite/04-map.md,
-# decisions 61 and 166): TRANS's five requests in Luke 13 are kept, so their rows say
-# "On this device"; VIEW keeps nothing until it downloads P-DONE from the top of
-# the passage, then its row says so once its audio is in.
+# decisions 61 and 166): TRANS's five requests in Luke 13 are kept, so their rows' download
+# buttons say "On this device"; VIEW keeps nothing until it downloads P-DONE from the top of
+# the passage, then its row's button says so once its audio is in.
 appId: com.frontierrnd.langquestnext
 name: "MAP-031 Download buttons for passages kept on this device"
 tags:
@@ -28,20 +28,24 @@ tags:
       id: "map-search"
     timeout: 60000
 - tapOn: "Luke\\..*"
-# Kept (asked of TRANS) and downloaded: each row's download button, and its spoken label, say so.
+# Kept (asked of TRANS) and downloaded: each row's download button says so.
 - runFlow:
     file: ../common/show-passage.yaml
     env:
       ROW: "${P_NEW}\\..*"
 - extendedWaitUntil:
-    visible: "${P_NEW}\\..*On this device.*"
+    visible:
+      id: "download-${P_NEW_UNIT}"
+      text: "On this device"
     timeout: 180000
 - runFlow:
     file: ../common/show-passage.yaml
     env:
       ROW: "${P_Q4}\\..*"
 - extendedWaitUntil:
-    visible: "${P_Q4}\\..*On this device.*"
+    visible:
+      id: "download-${P_Q4_UNIT}"
+      text: "On this device"
     timeout: 180000
 
 # VIEW keeps nothing at first.
@@ -65,7 +69,9 @@ tags:
     file: ../common/show-passage.yaml
     env:
       ROW: "${P_DONE}\\..*"
-- assertVisible: "${P_DONE}\\..*Audio not kept on this device.*"
+- assertVisible:
+    id: "download-${P_DONE_UNIT}"
+    text: "Download for offline"
 - tapOn:
     text: "${P_DONE}\\..*"
     index: 0
@@ -85,5 +91,7 @@ tags:
     env:
       ROW: "${P_DONE}\\..*"
 - extendedWaitUntil:
-    visible: "${P_DONE}\\..*On this device.*"
+    visible:
+      id: "download-${P_DONE_UNIT}"
+      text: "On this device"
     timeout: 180000

@@ -52,9 +52,10 @@ People, organizations and outside apps
 
 Running it
 
-- [environments.md](./environments.md) — Development, preview and production: branches, where public settings and secrets live, `npm run secrets`, setup
-- [cloudflare.md](./cloudflare.md) — Workers Builds: what merging to develop and main deploys; builds hold no secrets
+- [environments.md](./environments.md) — Development and production: where public settings and secrets live, `npm run secrets`, setup
+- [cloudflare.md](./cloudflare.md) — Workers Builds: what merging to main deploys; builds hold no secrets
 - [admin.md](./admin.md) — The ops dashboard: what it shows staff, where each part comes from, who may open it, and what is not built yet
+- [stage-map.md](./stage-map.md) — The map of the tutorial videos and the issues on the ops dashboard: its stages and rules, how lines work, the drafts, and Claude in its chat
 - [diagnostics.md](./diagnostics.md) — Field diagnostics: the content-free records a phone keeps and sends, so support can answer a field report from records (decision 39)
 - [production-reads.md](./production-reads.md) — Read-only SQL on the production database for Claude's cloud threads and the agent teams: the two logins, the read gate, the logs it hands out (build, Worker, Supabase, EAS, GitHub job), where each key lives
 - [agent-team.md](./agent-team.md) — The agent team: Claude agents that write a fix for each user issue, the rule that decides whether it merges without a person, and the research that looks for the same mistake in other places
@@ -84,6 +85,7 @@ LangQuest v2
 - [offline-content-plan.md](./offline-content-plan.md) — A person chooses what reference material downloads, by type and with its size, from the server or a teammate's phone; admins turn types on and off
 - [backup-files-plan.md](./backup-files-plan.md) — Backup files: a person saves the phone's unsent work to a card or a stick, and brings it back on their own phone after signing in, or through the web app
 - [big-languages-plan.md](./big-languages-plan.md) — Big languages on a 2 GB phone (decisions 143 and 147)
+- [issues-plan.md](./issues-plan.md) — The team's issues move from Linear into the database and the ops dashboard, step by step
 - [server-jobs.md](./server-jobs.md) — The server's jobs, and where the heavy ones run (decisions 141, 142 and 147)
 - [breaking-up-the-bible.md](./breaking-up-the-bible.md) — How a language's Bible is set up: its numbering, then how each book is divided into sections (decisions 74 and 80)
 - [invites-and-accounts.md](./invites-and-accounts.md) — Invites, accounts and getting back in (decisions 54 and 59)

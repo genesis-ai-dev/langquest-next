@@ -55,7 +55,6 @@
     "startingSlow": "Starting is taking longer than usual. Share nearby keeps trying.",
     "startingRetry": "Share nearby stopped for a moment. It tries again within a minute.",
     "looking": "Shares by itself when a teammate comes close. Ask them to turn on Share nearby too.",
-    "upToDate": "Up to date",
     "upToDateLine": "This phone is up to date with everyone nearby.",
     "sharingWith": "Sharing with {{name}}",
     "aTeammate": "A teammate",
@@ -64,6 +63,8 @@
       "maybe": "A teammate may be nearby",
       "exchanging": "Sharing now",
       "done": "Up to date",
+      "waiting": "Recordings waiting",
+      "retrying": "The recordings need a faster connection. Check that both phones have Wi-Fi on. It will try again.",
       "shared": "Changes and recordings shared. The rest finishes next time.",
       "missed": "Did not finish. It will try again."
     },
@@ -71,7 +72,6 @@
     "connectHelp": "Connects to this phone. Use it when a teammate is nearby but the phones have not found each other.",
     "connectHelpAll": "Connects to every teammate's phone nearby that has not found this one. One tap covers them all until the screen goes off.",
     "came": {
-      "title": "What was shared",
       "changesIn": "Changes received: {{n}}",
       "changesOut": "Changes sent: {{n}}",
       "filesIn": "Recordings received: {{n}}",
@@ -87,8 +87,7 @@
       "stalled": "The connection stopped moving.",
       "noAnswer": "The other phone did not answer.",
       "heard": "The other phone ended it early.",
-      "said": "This phone ended it early.",
-      "failed": "Something went wrong. It will try again."
+      "said": "This phone ended it early."
     },
     "clockOff": "A teammate's clock and this phone's differ by more than five minutes. Check the date and time on both phones.",
     "newerApp": "This phone's app and a teammate's are too far apart in version to share. Update the older one from the store, or from the other phone's install file.",
@@ -109,6 +108,7 @@
       "offOnline": "Off. It shares only while this phone has no internet.",
       "permission": "On, but it cannot share yet. Give permission now.",
       "settings": "On, but it cannot share yet. Allow it in the phone's settings now.",
+      "localNet": "On, but recordings cannot go across. Allow Local Network in the iPhone's settings.",
       "online": "On. It shares only while this phone has no internet.",
       "radios": "On, but something must be turned on.",
       "looking": "On. Looking for teammates nearby.",
@@ -123,6 +123,7 @@
       "recordings": "Recordings to share with {{name}}: {{n}}",
       "recordingsHere": "They need a faster connection. Tap Share recordings while {{name}} is near you.",
       "recordingsThere": "They need a faster connection. Ask {{name}} to tap Share recordings on their phone.",
+      "recordingsWifi": "They need a faster connection. Check that both phones have Wi-Fi on, even with no network to join, then tap Share recordings on one of them.",
       "recordingsSettings": "They need a faster connection, which needs Local Network. Allow it for LangQuest in the iPhone's settings.",
       "shareRecordings": "Share recordings",
       "shareRecordingsHelp": "Shares at full speed with this teammate until you are up to date: the screen stays on and recordings go both ways. It stops by itself.",
@@ -133,6 +134,12 @@
       "allLine": "Tap while you are together, so it goes on by itself for two more weeks.",
       "keepAll": "Keep sharing with everyone here",
       "keepAllHelp": "Shares at full speed with every teammate here now, so Share nearby goes on sharing with them by itself for two more weeks."
+    },
+    "setUp": {
+      "localNet": "Allow Local Network to share recordings",
+      "localNetLine": "It is off for LangQuest, so this phone shares only changes with teammates' phones, not recordings. Allow it in the iPhone's settings.",
+      "wifi": "Check that Wi-Fi is on",
+      "wifiLine": "Recordings need Wi-Fi on, even with no network to join. This iPhone cannot tell whether it is on."
     },
     "share": {
       "title": "Sharing at full speed with {{name}}",
@@ -156,7 +163,7 @@
     "switchNeed": {
       "location": "Android calls finding nearby phones \"location\". LangQuest does not record where you are. It uses this only to find teammates' phones while LangQuest is open.",
       "nearbyDevices": "Android will ask to let LangQuest find and connect to nearby devices. It uses this only while LangQuest is open.",
-      "bluetooth": "Your iPhone will ask to let LangQuest use Bluetooth to find teammates' phones. It uses this only while LangQuest is open. When the phones connect, it may also ask to find devices on your local network and to join a teammate's Wi-Fi. Allow those too, so recordings can come across."
+      "bluetooth": "Your iPhone will ask for two things: to use Bluetooth, and to find devices on your local network. Allow both, so recordings can come across. LangQuest uses them only while it is open, to find teammates' phones. It also asks each time before it joins an Android phone's Wi-Fi."
     },
     "save": {
       "teammate": "a teammate",
@@ -176,6 +183,9 @@
       "listTitle": "Download {{what}} from {{name}}'s phone?",
       "listBody": "Its recordings come from {{name}}'s phone, with the reference material you include here.",
       "listHelp": "Keeps these passages on this phone and brings what you included from {{name}}'s phone, without internet, while the two phones stay close.",
+      "changeBody": "What you turn on comes from {{name}}'s phone now, while the two phones stay close. What you turn off is no longer kept, so this phone can clear it.",
+      "changeLater": "What you turn on comes when a teammate who has it is near, or once you're online. What you turn off is no longer kept, so this phone can clear it.",
+      "changeSaved": "Saved. What you added comes when a teammate who has it is near, or once you're online.",
       "keepClose": "Keep both phones close, with LangQuest open.",
       "tapThereSub": "These files need a faster connection. Ask {{name}} to tap Share recordings on their phone, and keep both phones close.",
       "partialSub": "{{here, number}} of the {{total, number}} files it had are here. The rest comes from another teammate or online.",
@@ -194,7 +204,7 @@
       "cappedSub": "Off the charger with the battery under half, each time the phones meet brings about 100 MB. Try again, or plug in the phone, to bring the rest now.",
       "help": "Whether files for this book are coming from a teammate's phone nearby now, and when the last came, or why they stopped.",
       "retryHelp": "Asks {{name}}'s phone for the rest of this book now, with no limit, while the two phones stay close.",
-      "coming": "Coming from a teammate's phone · {{here, number}} of {{total, number}}"
+      "coming": "Coming from a teammate's phone"
     },
     "carry": {
       "title": "What this phone holds",
@@ -258,7 +268,7 @@
       "workTitle": "They will work on",
       "workNone": "Choose…",
       "workSub": "This phone sends them the book's recordings, and its guide pictures and audio.",
-      "workHelp": "Choose the book the new person will work on, or Nothing for now, as you choose the role. Its passages are kept on their phone, and this phone sends them its recordings and its guide pictures and audio when they join. Other books' guides do not go.",
+      "workHelp": "Choose the book the new person will work on, or Nothing for now. Its passages are kept on their phone, and this phone sends them its recordings and its guide pictures and audio when they join. Other books' guides do not go.",
       "workSheet": "What will they work on?",
       "workNothing": "Nothing for now",
       "workNothingSub": "No book's guide pictures and audio go with them. They come later, from a teammate's phone that keeps the book.",
@@ -525,8 +535,8 @@
       "wifiLine": "This phone makes its own Wi-Fi network. The new phone scans two codes with its camera: one to join the network, one to download LangQuest."
     },
     "wait": {
-      "near": "{{name}}'s phone is nearby but doesn't have these · {{here, number}} of {{total, number}}",
-      "comingFrom": "Coming from {{name}}'s phone · {{here, number}} of {{total, number}}",
+      "near": "{{name}}'s phone is nearby but doesn't have these",
+      "comingFrom": "Coming from {{name}}'s phone",
       "passageComing_one": "{{here, number}} of {{count, number}} files here · coming from {{name}}'s phone",
       "passageNear_one": "{{here, number}} of {{count, number}} files here · {{name}}'s phone is nearby but doesn't have these",
       "passageNobody_one": "{{here, number}} of {{count, number}} files here · waiting for a teammate who has it, or a connection",
@@ -571,7 +581,7 @@
       "getWhenPossibleHelp": "Keeps this book on this phone. Its files come from a teammate's phone that has them, or once you are connected, and you are told when it has finished."
     },
     "group": {
-      "statusNoTeammate": "Waiting for a teammate who has it, or a connection · {{here, number}} of {{total, number}}"
+      "statusNoTeammate": "Waiting for a teammate who has it, or a connection"
     }
   }
 }

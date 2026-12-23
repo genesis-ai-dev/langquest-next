@@ -6,7 +6,7 @@
 // useRecorder (the clip lands in the blob store and is named only by the
 // review that keeps it, decision 30); playback is useClip's (audio/useClip.ts),
 // so starting one stops every other player.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useInsertionEffect, useRef, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { AudioLanguage } from '../audio/audioTally';
 import { Text } from '../ui/text';
@@ -22,7 +22,9 @@ import { txt } from '../ui/textStyles';
 import type { VoiceAnswer } from './capture';
 import { lift } from '../ui/shadow';
 import { C, onColor, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
-import { useRecorder, type RecordedCard } from '../recording/useRecorder';
+import { useRecorder } from '../recording/useRecorder';
+import type { RecordedCard } from '../recording/useTakeDelivery';
+import { useRecordingSeconds } from '../recording/useRecordingSeconds';
 import { MicRefused } from '../recording/micRefused';
 import { canSpeak, synth, Utterance } from './speech';
 
@@ -65,16 +67,10 @@ export function BigMic(props: {
   language?: AudioLanguage | null;
 }) {
   const latest = useRef(props);
-  latest.current = props;
+  useInsertionEffect(() => { latest.current = props; });
   const persist = (card: RecordedCard) => { latest.current.onClip({ hash: card.ref.hash, durationMs: card.durationMs, format: card.ref.format }); };
   const rec = useRecorder(persist, undefined, props.language);
-  const [elapsed, setElapsed] = useState(0);
-  useEffect(() => {
-    if (!rec.manualOn) return;
-    setElapsed(0);
-    const t = setInterval(() => setElapsed((e) => e + 1), 1000);
-    return () => clearInterval(t);
-  }, [rec.manualOn]);
+  const elapsed = useRecordingSeconds(rec.manualOn);
   const recording = rec.manualOn;
   const size = props.size ?? 112;
   const fill = props.tone === 'brand' ? C.primary : C.red;

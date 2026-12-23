@@ -66,6 +66,17 @@ export function factsOf(kind) {
       ...(kind.phoneFacts?.length ? ['', '**That phone in the half hour before**', '', ...kind.phoneFacts.map((l) => `- ${cut(l, 300)}`)] : [])
     ].join('\n');
   }
+  if (kind.email) {
+    const e = kind.email;
+    const words = cut(e.body, 2000).split('\n').map((line) => `> ${line}`).join('\n');
+    return [
+      `**Sent to the contact address** on ${when(e.at)}${e.subject ? `, subject “${cut(e.subject, 300)}”` : ''}. Who sent it is on the [ops dashboard](${OPS}), User reports, never here.`,
+      '',
+      words || '> (no words)',
+      ...(e.cut ? ['', 'The text is longer: the rest is on the ops dashboard.'] : []),
+      ...(e.files ? ['', `With ${plural(e.files, 'attached file')}: in the mailbox.`] : [])
+    ].join('\n');
+  }
   if (kind.server?.line) {
     const l = kind.server.line;
     const level = { urgent: 'Act now', problem: 'Fix soon', watch: 'Watch' }[l.level] ?? l.level ?? '?';
@@ -148,9 +159,10 @@ export function closedWithNotes(watch, opened = []) {
   return out;
 }
 
-/** A comment on a closed issue an admin's instruction opened again. Never the instruction's words. */
-export function noteReopenComment(run) {
-  return ['**Open again.** An admin sent Claude an instruction on this issue from the ops dashboard, so the watch opened it again. Claude starts on the instruction now.', '', `The watch for user issues: ${run}`].join('\n');
+/** A comment on a closed issue an instruction opened again: an admin's, or (`film`) Claude's own, of a fault a tutorial film still shows. Never the instruction's words. */
+export function noteReopenComment(run, film = false) {
+  return [film ? '**Open again.** Claude\'s look at the tutorial films still sees this fault in the app, so the watch opened the issue again. Claude starts on a fix now.'
+    : '**Open again.** An admin sent Claude an instruction on this issue from the ops dashboard, so the watch opened it again. Claude starts on the instruction now.', '', `The watch for user issues: ${run}`].join('\n');
 }
 
 /** A comment on an open issue whose failure came back: the watch kept its logs, and Claude starts on it. Never a log line: Linear is read by the whole team, the logs stay in the database. */

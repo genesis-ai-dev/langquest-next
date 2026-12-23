@@ -24,9 +24,10 @@ const NO_UNITS: readonly string[] = [];
 
 /**
  * Another way to work the parts out than asking the server: a teammate's phone, from what this phone keeps of it
- * (nearby/teammateList.native.ts). `key` names it, so the list is worked out again when it changes.
+ * (nearby/teammateList.native.ts). `key` names it, so the list is worked out again when it changes. `kept`: which
+ * chapters from Bible Brain are on this phone.
  */
-export interface ListVia { key: string; parts: (ask: Omit<ListAsk, 'get'>) => Promise<ListPart[]> }
+export interface ListVia { key: string; parts: (ask: Omit<ListAsk, 'get'>, kept: BibleBrainKept) => Promise<ListPart[]> }
 
 /** The list's parts for these passages: null while they are worked out, and while not `shown`. */
 export function useContentList(ctx: Ctx, unitIds: readonly string[], shown: boolean, via?: ListVia): ListPart[] | null {
@@ -77,7 +78,7 @@ export function useContentList(ctx: Ctx, unitIds: readonly string[], shown: bool
       const kept: BibleBrainKept = (type, c) =>
         (type === 'bible-text' ? textKept(c.fileset, c.book, c.chapter) : !!keptAudio(store, bbKey(c.fileset, c.book, c.chapter)));
       const ask = { org, state, unitIds: units.split('\n'), bibles, guides };
-      const found = via ? await via.parts(ask) : await requestParts(ask, { orgId, online, have, sizes: documentSizes, kept, bibleBrain });
+      const found = via ? await via.parts(ask, kept) : await requestParts(ask, { orgId, online, have, sizes: documentSizes, kept, bibleBrain });
       if (live) setParts({ key, parts: found });
     };
     run().catch((e: unknown) => { noteExpected('content list', e); if (live) setParts({ key, parts: [] }); });

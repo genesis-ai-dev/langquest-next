@@ -50,3 +50,14 @@ the room of the scroll bar so nothing moves sideways), and a scroll at the
 end of a dialog, a side panel or a box over the page stops there
 (`overscroll-behavior: contain`). The page is where it was when the window
 closes.
+
+Amended (2026-12-22, Caleb Koster): what the person opened stays open too.
+"When I look at the details view for a while (e.g., the bpmn swim lanes for
+an issue), suddenly the detailed view collapses. Make sure it stays open."
+The page reads its parts again every 5 minutes, and each new answer closed
+Details in a card in a window over a timeline. In the card list it knew an
+open Details by its place on the page, so after a new issue came first, a
+different card opened and the one the person read closed. Now the page knows
+each part under a tap by its own card and its words, without the counts in
+them (`pageHold.ts` `keepOf`, `keepBack`), and gives it back its state and how
+far it was scrolled sideways, in the list and in both windows.

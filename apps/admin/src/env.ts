@@ -1,5 +1,8 @@
 import type { JobStatusRpc } from './sources/container';
 
+/** An answer's lines as they come (apps/web/worker/mapTalk.ts MapLine). */
+type MapAnswer = { ok: true; id: string; lines: ReadableStream<Uint8Array> } | { ok: false; status: number; error: string };
+
 export interface Env {
   SUPABASE_URL: string;
   /** The public key every app build carries; the page signs in with it, and the Worker checks sign-ins with it. */
@@ -11,8 +14,6 @@ export interface Env {
   CLOUDFLARE_WORKERS: string;
   /** The web app; its /version.json says which commit it runs. */
   APP_URL: string;
-  /** The preview web app, whose commit the release section shows beside production's. */
-  PREVIEW_URL: string;
   /** The recordings bucket, for its size in the storage and capacity sections. */
   R2_BUCKET: string;
   /** The database's size limit on the Supabase plan, in GB, for the weeks left at the current growth. */
@@ -40,6 +41,8 @@ export interface Env {
   READ_AGENT?: Hyperdrive;
   /** SHA-256 of CLAUDE_READ_TOKEN, hex: the token itself is never on the Worker. */
   CLAUDE_READ_TOKEN_SHA256?: string;
+  /** Questions a minute to Claude on the map of the videos and the issues, per person. */
+  CHAT_RATE_LIMIT?: RateLimit;
   /** Statements a minute through the read gate, per login. */
   READ_RATE_LIMIT?: RateLimit;
 
@@ -71,7 +74,13 @@ export interface Env {
    * it checks the person's own token again and acts with its own key, so
    * this Worker still holds no writer's key (decisions.md 162).
    */
-  APP_ACTIONS?: { perform(token: string, action: unknown): Promise<{ ok: true; result: string } | { ok: false; status: number; error: string }> };
+  APP_ACTIONS?: {
+    perform(token: string, action: unknown): Promise<{ ok: true; result: string } | { ok: false; status: number; error: string }>;
+    /** The chat on the map of the videos and the issues: a question, the rest of an answer, and Stop. */
+    mapAsk(token: string, question: unknown): Promise<MapAnswer>;
+    mapFollow(token: string, id: string, from: number): Promise<MapAnswer>;
+    mapStop(token: string, id: string): Promise<void>;
+  };
 }
 
 /** A comma-separated var as trimmed, non-empty items. */

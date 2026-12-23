@@ -1,15 +1,15 @@
 import { canonicalJson, docHeadOf, type ContentFile, type LanguageState, type LibraryDoc, type OrgState } from '@langquest-next/core';
 import { bytesToHex, utf8Encode } from '@langquest-next/core/nearby';
 import {
-  docsLackingOf, LibraryDocsSender, libraryFilesNamed, parseDocSizes, takeDocSizes, takeLibraryDocs,
+  docsLackingOf, docsLackingSince, LibraryDocsSender, libraryFilesNamed, parseDocSizes, takeDocSizes, takeLibraryDocs,
   type ContentIncludes, type CopyAsker, type DocOffer, type NearbyDocs, type NearbyLibrary, type NearbySizes
 } from '../src/nearbyCopy';
 import { DOC_SIZES_ABILITY, type NearbySessionReport } from '../src/nearbySessionTypes';
 import { encodeMessage, parseMessage, type Message } from '../src/nearbyWire';
 import { FakeServer } from '../src/testing/fakeServer';
-import { fakeSha256, memoryNearbyPair, type MemoryFiles } from '../src/testing/memoryNearbyLink';
+import { fakeSha256, memoryNearbyAir, memoryNearbyPair, type MemoryFiles } from '../src/testing/memoryNearbyLink';
 import { STORES, teammate, type Teammate } from './nearbyFixtures';
-import { newTime, sessionFor, settled, testPhone } from './nearbyKit';
+import { newTime, roomFacts, roomFor, sessionFor, settled, testPhone, turn, unit } from './nearbyKit';
 
 /**
  * A person's choice of what downloads, between two phones (docs/offline-content-plan.md section 6). Why: a person
@@ -70,7 +70,7 @@ function askerTo(sender: LibraryDocsSender) {
   return { asker, asks };
 }
 
-const noGuides: ContentIncludes = (type) => type !== 'guides';
+const noGuides: ContentIncludes = (type) => type !== 'guides' && type !== 'videos';
 /** A phone that holds only the first guide's step recording. */
 const holdsStep = (file: ContentFile) => file.hash === H('a');
 
@@ -184,6 +184,22 @@ describe('a phone asks for the sizes of what it lacks', () => {
   });
 });
 
+describe('the documents a phone lacks, and those a change of choice asked for', () => {
+  const held = [numbering, collection, words];
+
+  it('names what the choice before left out and this one includes, apart from what was lacking already', async () => {
+    const all = shelfOf([numbering, collection], { includes: async () => () => true }).library;
+    expect(await docsLackingSince(all, noGuides)).toEqual({ lacking: [h(guideOne), h(guideTwo), h(words)].sort(), added: [h(guideOne), h(guideTwo)].sort() });
+  });
+
+  it('adds nothing where the choice did not grow, where a phone has no say, and what a phone holds already', async () => {
+    expect((await docsLackingSince(shelfOf(held, { includes: async () => () => true }).library, () => true)).added).toEqual([]);
+    expect((await docsLackingSince(shelfOf(held).library, null)).added).toEqual([]);
+    expect(await docsLackingSince(shelfOf(ALL, { includes: async () => () => true }).library, noGuides)).toEqual({ lacking: [], added: [] });
+    expect(await docsLackingSince(shelfOf(held, { includes: async () => noGuides }).library, () => true)).toEqual({ lacking: [], added: [] });
+  });
+});
+
 describe.each(STORES)('two phones in a session, on the %s store', (_name, make) => {
   let server: FakeServer;
   let shelf: MemoryFiles;
@@ -264,5 +280,75 @@ describe('the organization\'s shared key words\' recordings are among the files 
     expect(files.has('')).toBe(false);
     // An organization with no shared words names none.
     expect([...(await libraryFilesNamed(shelfOf(ALL).library)).files.values()].some((f) => f.kind === 'words' && f.format === 'wav')).toBe(false);
+  });
+});
+
+// Carl, 2026-12-22, two iPhones offline with Share nearby on: he switched a type on in a kept book's "What it includes",
+// and nothing came, though the other phone had it. The two were up to date, and text a phone lacks was no reason to meet.
+describe.each(STORES)('a type switched on after two phones finished, on the %s store', (_name, make) => {
+  const server = new FakeServer();
+  let shelf: MemoryFiles;
+  let time: ReturnType<typeof newTime>;
+  let ana: Teammate;
+  let sam: Teammate;
+
+  beforeEach(async () => {
+    shelf = new Map();
+    time = newTime();
+    ana = await teammate('ana');
+    sam = await teammate('sam');
+  });
+
+  const WIFI = { radios: () => ({ directByName: true, band5: false, hotspot: false, joinHotspot: false }), idleLimitMs: 1e9, waitLimitMs: 1e9 };
+
+  async function finished(theirs: readonly unknown[]) {
+    const air = memoryNearbyAir({ time, files: shelf });
+    const pa = await testPhone(server, make(), ana, shelf);
+    const pb = await testPhone(server, make(), sam, shelf);
+    const choice = { now: noGuides };
+    const da = shelfOf([], { includes: async () => choice.now });
+    const db = shelfOf(theirs);
+    // What Sam's phone said it holds of what Ana's left out (`doc-sizes`), as the app keeps it.
+    const said = new Set([h(guideOne), h(guideTwo)]);
+    const docsWanted = async () => {
+      const lacking = (await docsLackingOf(da.library)).filter((x) => said.has(x));
+      return (key: string) => (key === sam.key ? lacking : []);
+    };
+    const a = roomFor(pa, air, time, { arrange: true, room: { ...WIFI, facts: { ...roomFacts(pa), docsWanted } }, session: { library: { ...da.library, wantsText: async (key) => (await docsWanted())(key).length > 0 } } });
+    const b = roomFor(pb, air, time, { arrange: true, room: WIFI, session: { library: db.library } });
+    for (const r of [a, b]) await r.room.start(time.now());
+    const links = () => a.events.flatMap((e) => (e.t === 'ended' ? [e.report.linkKind] : []));
+    // Both have work, so each knows the other's install key from it.
+    await unit(pa, 'a1');
+    await unit(pb, 's1');
+    const go = async (n: number) => { for (let i = 0; i < n; i++) await turn(air, time, [a, b]); };
+    await go(60);
+    expect(air.pipes.length).toBe(1);
+    expect(da.docs.has(h(guideOne))).toBe(false);
+    return { air, da, go, links, stop: async () => { for (const r of [a, b]) await r.room.stop(); }, turnOn: () => { choice.now = () => true; } };
+  }
+
+  it('its text, which the teammate said its phone holds, makes them meet, and comes', async () => {
+    const { air, da, go, links, stop, turnOn } = await finished(ALL);
+    const before = links().length;
+    turnOn();
+    await go(30);
+    expect(air.pipes.length).toBe(2);
+    expect([h(guideOne), h(guideTwo)].every((x) => da.docs.has(x))).toBe(true);
+    // A publisher's guides are tens of MB, which Bluetooth would take a day over: the text alone brings Wi-Fi up.
+    expect(links().slice(before)).toEqual(['wifi-direct']);
+    // Nothing more is lacking: up to date again.
+    await go(30);
+    expect(air.pipes.length).toBe(2);
+    await stop();
+  });
+
+  it('text the teammate no longer holds meets them once, not again and again', async () => {
+    const { air, da, go, stop, turnOn } = await finished([numbering, collection, words]);
+    turnOn();
+    await go(120);
+    expect(air.pipes.length).toBe(2);
+    expect(da.docs.has(h(guideOne))).toBe(false);
+    await stop();
   });
 });

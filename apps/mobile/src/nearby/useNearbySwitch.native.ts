@@ -7,6 +7,8 @@ import { useAppCovered } from '../shell/useAppCovered';
 import { isOffline } from '../sync/uploadsModel';
 import { nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld } from './nearbyIdentity.native';
 import { nearbyRadio } from './nearbyLink.native';
+import { localNetAnswer } from './nearbyAwdl.native';
+import { cardsLocalNet } from './nearbyCards';
 import { onRadios, radiosOnNow } from './radiosNow';
 import { askingForNearby, checkNearbyPermissions, phoneSystem } from './nearbyPermissions';
 import { permissionsStateOf, radiosOffOf, type PermissionAnswers } from './nearbyPermissionsModel';
@@ -15,7 +17,8 @@ import { nearbyButtonOf, sameNearbyButton, switchLineOf, type NearbyButtonState,
 import { useFocus, useNearbyOffered } from './useNearby.native';
 import { useRadiosRecheck } from './useRadiosRecheck.native';
 import { needsYouOf } from './nearbyCardsModel';
-import { useNearbyCards, useShareRun, useSharingRun } from './useSharingRun';
+import { runShown } from './shareRunModel';
+import { useLocalNet, useNearbyCards, useShareRun, useSharingRun } from './useSharingRun';
 
 /**
  * Sharing nearby for Sync's Share nearby row and the header's button
@@ -61,7 +64,7 @@ function useSwitchState(ctx: Ctx, again?: unknown) {
   const offline = isOffline(ctx.language.online);
   // The one sharing room: Share nearby's page on a phone with no cover runs none of its own (2026-12-04).
   const run = useSharingRun();
-  const sharing = useShareRun() !== null;
+  const sharing = runShown(useShareRun(), { offline });
   // Filled or pale on the header's button: whichever room holds the radios says it (radiosNow.ts).
   const radiosOn = useSyncExternalStore(onRadios, radiosOnNow);
   const usable = !!radio && !readOnly && !worn && offered && whyNot === null;
@@ -83,6 +86,8 @@ function useSwitchState(ctx: Ctx, again?: unknown) {
     if (!radio || !usable) return;
     checkNearbyPermissions().then(setAnswers).catch((e: unknown) => noteExpected('nearby: permissions', e));
     radio.facts().then(setFacts).catch((e: unknown) => noteExpected('nearby: capabilities', e));
+    // Only what this iPhone last heard: the page and the sharing room look again.
+    localNetAnswer().then((a) => { if (a) cardsLocalNet(a); }).catch((e: unknown) => noteExpected('nearby: local network', e));
   }, [radio, usable, actorId, worn]);
   useEffect(read, [read, heard, offline, again, answered]);
   useFocus(read);
@@ -100,11 +105,13 @@ function useSwitchState(ctx: Ctx, again?: unknown) {
   useRadiosRecheck(usable ? radio : null, facts, os, on && offline && !worn, setFacts);
   // What waits on the person: the header's button says it ("needs you"). Only while the switch is on, which runs the room.
   const cards = useNearbyCards(facts?.scanResponse === false);
-  const needsYou = on && needsYouOf(cards);
+  // Not online: the work goes through the internet, and Share nearby shows no card then (2026-12-21).
+  const needsYou = on && offline && needsYouOf(cards);
 
   const permissions = answers ? permissionsStateOf(sdk, answers, os) : null;
   const radiosOff = facts ? radiosOffOf(facts, os) : null;
-  const line = switchLineOf({ on, offline, permissions, radiosOff, run });
+  const localNet = useLocalNet();
+  const line = switchLineOf({ on, offline, permissions, radiosOff, localNet, run });
   const orgOn = !!kept && kept.actorId === actorId && kept.orgs.has(orgId);
   const handle: NearbySwitchHandle | null = usable && orgOn ? { on, sharing, needsYou, line, radiosOn } : null;
   return { handle, known: kept !== null && kept.actorId === actorId, orgOn, worn, radio: !!radio, offered, whyNot };

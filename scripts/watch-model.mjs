@@ -1,7 +1,7 @@
 // The rules the watches' scripts and the server share, in one place: the watch for user issues
 // (scripts/user-issues.mjs and the files it is split into, scripts/agent-research.mjs), the nightly look
 // at the tutorial videos (scripts/tutorial-review.mjs), and what the app's Worker checks of what they send
-// (server/userIssues.ts, server/linear.ts, server/tutorialFeedback.ts import these). Plain Node with no
+// (server/userIssues.ts, server/issues.ts, server/tutorialFeedback.ts import these). Plain Node with no
 // import at all, as scripts/card-words.mjs is: the workflows copy it beside the scripts before Claude runs
 // (.github/workflows/user-issues.yml, tutorial-review.yml), so the steps after Claude run a trusted copy.
 // Types: watch-model.d.mts.
@@ -15,7 +15,7 @@
  * (scripts/user-issues-text.mjs agentIssuesToAdd), so the fix team takes it as any other issue. `found`: an issue
  * another agent of the dashboard found and filed with the label FOUND_LABEL (Ask Claude), taken the same way.
  */
-export const FAMILIES = ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot', 'job', 'worker', 'feedback', 'ops', 'nightly', 'found'];
+export const FAMILIES = ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot', 'job', 'worker', 'feedback', 'ops', 'nightly', 'found', 'email'];
 
 /**
  * A kind of problem, as the database names it: its family, then the record's code-like tags
@@ -87,3 +87,17 @@ export const isClosedState = (state) => state?.type === 'completed' || ((state?.
  * reply or suggestion shows or explains it (Caleb, 2026-10-29): a public how-to teaches anyone to see through it.
  */
 export const DISGUISE = /\b(disguis\w*|calculators?|notepads?)\b/i;
+
+/** How many times Claude starts one change to a video on its own; then a developer looks (ops.tutorial_fix_retries). */
+export const FIX_TRIES = 3;
+const TRIED_AGAIN = /^why=(filmHeld|checksFailed|tooSlow|broke)\b/;
+/**
+ * Whether Claude takes a video change that failed again by itself, as ops.tutorial_fix_retries says: fewer than 3
+ * tries, in the last 3 days, and its film, checks, merge or job stopped it, or a nightly look started it again
+ * (`again`, docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md).
+ */
+export function triesAgain(fix, now) {
+  if (fix?.state !== 'failed' || !((fix.tries ?? FIX_TRIES) < FIX_TRIES)) return false;
+  const fresh = (at) => now - Date.parse(at) < 3 * 24 * 3600_000;
+  return (!!fix.again && Date.parse(fix.again) >= Date.parse(fix.at) && fresh(fix.again)) || (TRIED_AGAIN.test(fix.note ?? '') && fresh(fix.at));
+}

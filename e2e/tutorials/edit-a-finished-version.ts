@@ -88,12 +88,14 @@ export const editAFinishedVersion: Tutorial = {
       part: (page) => id(page, 'publish-button'),
       say: 'When every change is made, tap Done.',
       tap: true,
-      until: (page) => button(page, /^Say what changed\./).waitFor({ timeout: 30_000 }),
+      // The row's words, with no full stop: with one, the pattern is translated from the app's error line,
+      // which says it another way in Thai and Chinese.
+      until: (page) => button(page, /^Say what changed/).waitFor({ timeout: 30_000 }),
       stay: 0.8
     },
     {
       screen: 'workspace',
-      part: (page) => button(page, /^Say what changed\./),
+      part: (page) => button(page, /^Say what changed/),
       say: 'Say what changed, so the team knows what to listen for. Tap here.',
       tap: true,
       until: (page) => words(page, 'What changed?').waitFor({ timeout: 10_000 }),
@@ -124,7 +126,20 @@ export const editAFinishedVersion: Tutorial = {
     {
       screen: 'passage_record',
       part: (page) => button(page, /^1\. Record\. Version 2 · /),
-      say: 'Version 2 is finished, and the team can hear it. The checks stay done.'
+      say: 'Version 2 is finished, and the team can hear it.'
+    },
+    {
+      screen: 'passage_record',
+      // The Record row and all the checks do not fit on the screen together: the list scrolls the checks up first.
+      first: async (page) => {
+        const checks = (await page.getByTestId('path-same-time').locator('visible=true').first().boundingBox())!;
+        await page.mouse.move(checks.x + checks.width / 2, checks.y);
+        await page.mouse.wheel(0, checks.y - 100);
+        await page.waitForTimeout(600);
+      },
+      // From the first checks' border to the last check, lit as one box.
+      part: (page) => [page.getByTestId('path-same-time').locator('visible=true').first(), id(page, 'team-row-final')],
+      say: 'The checks stay done.'
     },
     {
       screen: 'passage_record',

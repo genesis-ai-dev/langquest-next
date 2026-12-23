@@ -5,13 +5,22 @@ import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
 import { asIs, escape } from './ui';
-import { button, toastGone } from './workspace';
+import { button, id, toastGone } from './workspace';
 
 // A library item's name as written; in another language the app adds the item's language after it ("(English)").
 const toggle = (page: Page, name: string) =>
   page.getByRole('switch', { name: asIs(new RegExp(`^${escape(name)}( \\(.+\\))?$`)) }).locator('visible=true').first();
 // The languages a set comes in, on the sheet that asks which one.
 const languages = (page: Page) => page.getByRole('radio').locator('visible=true');
+
+/** Opens one kind's list: each starts closed (reference/KindFold.tsx). */
+const openKind = (kind: 'source' | 'guide' | 'words', first: string): Tutorial['steps'][number] => ({
+  screen: 'reference_home',
+  part: (page) => id(page, `material-${kind}`),
+  tap: true,
+  until: (page) => toggle(page, first).waitFor({ timeout: 10_000 }),
+  stay: 0.6
+});
 
 export const chooseReferenceMaterial: Tutorial = {
   id: 'choose-reference-material',
@@ -44,14 +53,16 @@ export const chooseReferenceMaterial: Tutorial = {
     },
     {
       screen: 'reference_home',
-      part: (page) => button(page, /^Bibles and guides in English/),
+      part: (page) => id(page, 'resource-languages'),
       say: 'First, the languages they read. Lumari reads English.'
     },
+    openKind('source', 'Berean Standard Bible, read by Frederick Surrey'),
     {
       screen: 'reference_home',
       part: (page) => toggle(page, 'Berean Standard Bible, read by Frederick Surrey'),
       say: 'Each switch that is on, they see. This Bible has audio and text.'
     },
+    openKind('guide', 'Example study guides'),
     {
       screen: 'reference_home',
       part: (page) => toggle(page, 'Example study guides'),
@@ -61,6 +72,7 @@ export const chooseReferenceMaterial: Tutorial = {
       // The note that it is recommended covers the next switch: the wait for it to go is left out.
       offCamera: toastGone
     },
+    openKind('words', 'FIA key words'),
     {
       screen: 'reference_home',
       part: (page) => toggle(page, 'FIA key words'),

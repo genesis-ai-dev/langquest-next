@@ -133,8 +133,14 @@ Expected:
 - While typing, the Next link, the pills, the filter chip and the book list
   are replaced by the results.
 - The header line reads "2 passages". The rows are Luke 15:1-10 (P-CHECK)
-  and Luke 15:11-32 (P-SUBMITTED), each with its summary, its disc ("2/4"
-  style for checks cleared) and step marks.
+  and Luke 15:11-32 (P-SUBMITTED), each with its summary, its disc and
+  step marks. The disc counts the steps numbered on the passage's page that
+  are behind it: Study when it has a guide, Record, then the checks. Where
+  no study guide is offered, P-CHECK is "3/5" and P-SUBMITTED "1/5".
+- The marks are a green microphone for the recording, then one for each step
+  of the checks. P-CHECK: two green ticks, an outlined empty ring (the
+  checkpoint) and a lock. P-SUBMITTED: a clock (its Peer Review is asked),
+  an empty ring, an outlined empty ring and a lock.
 - Tapping a row opens that passage's record. Back returns to the map with
   the search still typed.
 - "luk 15" and "luke 15:3" find the same passages: a book's name is matched
@@ -260,11 +266,15 @@ Expected:
 - Over the list is the book's download button (MAP-036), with no words
   over it: "Download", for the whole book or what is not kept yet (TRANS's
   requests are), with the size of the recordings to come once it is known.
-- Each row has the passage's disc (dashed mic, steps, ✓ when done), its
+- Each row has the passage's disc (dashed mic; the page's steps behind it,
+  as "2/6"; ✓ when done), its
   title and where it stands, and its download button at the end: an outline
   ("Download for offline"), an arrow wave while it downloads ("Downloading
-  for offline · {here} of {total}"), green when it is here ("On this
+  for offline · {here} of {total} files"), green when it is here ("On this
   device").
+- Web: no line on where the passages stand on this device, no download button
+  over the list or on a row, which ends with its chevron (WEB-029). The web
+  test opens the page as a phone (`e2e/asPhone.ts`).
 - A book whose passages are its chapters one each still shows chapter tiles,
   four across on a phone, each with its download button, and the short key
   ("✓ Done • Started") above them. With a filter on, a chapter outside it
@@ -293,8 +303,9 @@ Steps:
 2. Tap P-NEEDS, then Back.
 
 Expected:
-- P-BT shows "{cleared}/{steps}" ("0/4": its Back Translation is still
-  asked).
+- P-BT shows "1/5", as its page numbers its steps: Record is behind it, and
+  its first step is not (its Peer Review is done and its Back Translation is
+  still asked). That step's mark is half green.
 - Tapping a row opens its record; Back comes to Luke's passages.
 
 ### MAP-023 A book not broken up yet
@@ -404,15 +415,14 @@ Steps:
 Expected:
 - TRANS's five requests in Luke 13 are kept (asked of them): their download
   buttons are green once every file is here, an arrow wave while they
-  download. Their spoken labels end "On this device" or "Downloading for
-  offline". Others end "Audio not kept on this device", with an outline
-  button.
-- VIEW at first: P-DONE's row says "Audio not kept on this device".
+  download, and are spoken as "On this device" or "Downloading for offline ·
+  {here} of {total} files". Others have an outline button, spoken as
+  "Download for offline". The row's own label leaves this to its button.
+- VIEW at first: P-DONE's button says "Download for offline".
 - After "Download for offline": the toast "Kept on this device. It downloads
   while you are connected.", the line turns green "On this device" once the
   audio is in, and the row's button is green.
-- Web: the web app keeps nothing offline (decision 58), though it shows the
-  buttons.
+- Web: no buttons (WEB-029).
 
 ### MAP-032 Bravo, a language that is not ready
 Roles: COORD, ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -494,7 +504,7 @@ Expected:
   no "Say it instead" footer (PASS-009).
 
 ### MAP-036 A whole book downloads for offline with one button
-Roles: VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+Roles: VIEW · Priority: P1 · Platforms: iOS, Android · Run: Auto
 
 A book has its own download button, and so has a section of a language with
 its own outline (`docs/decisions/2026-11-20-a-book-has-its-own-download-button.md`,
@@ -505,6 +515,8 @@ since 2026-12-09 its round mark takes a book's flow, so a tap opens the same
 size sheet as a book's "Download", then the sheet that follows the download,
 and offline it offers a teammate's phone in range or "Get when possible" as a
 book does.
+The web app has none of these buttons (WEB-029); the web test opens the page as
+a phone (`e2e/asPhone.ts`).
 Step 6 needs a phone short of storage and is also checked by hand;
 `apps/mobile/test/offlineTruth.test.ts` holds its words.
 
@@ -535,8 +547,9 @@ Expected:
   device" (none here), "{ready} of 97 on this device" (some) or "On this
   device" (all). Before the person has chosen any of the book, passages kept
   as their work (asked of them, or worked on) say so while they come:
-  "Downloading your passages · {here} of {kept}", or "Waiting to download
-  your passages · {here} of {kept}", counting those passages, not the book's.
+  "Downloading your passages · {here} of {kept} passages", or "Waiting to
+  download your passages · {here} of {kept} passages", counting those
+  passages, not the book's.
   The book's counts are all in the header; neither line says
   "ready". Over the list is a card titled "Offline storage" with only
   buttons on it, no other words: "Download",
@@ -555,8 +568,8 @@ Expected:
   it means, and that a tap on a green one removes that passage's files.
   There is no "Recordings on this device".
 - Step 2: the row's button turns to the arrow wave, then green. The header
-  reads "Downloading for offline · 0 of 97" (or "Waiting to download · 0 of
-  97" until a file starts) and "1 of 97 on this device" once it is here,
+  reads "Downloading for offline · 0 of 97 passages" (or "Waiting to
+  download · 0 of 97 passages" until a file starts) and "1 of 97 on this device" once it is here,
   never "Not on this device" while it is kept and coming, and the book's button
   reads "Download", then "Download · {size}" for the other 96, with "Stop
   keeping" beside it on the same row. Neither the header's line nor the row
@@ -580,12 +593,12 @@ Expected:
   goes, "Stop keeping" stays, and in the button's place "Checking this
   device…" over a moving bar until the device has counted the passages,
   then "{here} of {total} files" over a bar counts the files they need
-  (recordings, study files, reference audio) until every passage is here,
-  blue while files come down and amber while none do. The header reads
-  "Downloading for offline · {ready} of 97" while a recording or study file
-  of any of them comes down, "Waiting to download · {ready} of 97" (amber)
-  when none is moving (offline: "Connect to finish downloading · {ready} of
-  97"), and "On this device" (green) once every one is here, its
+  (recordings, study files, reference audio, Bible text) until every passage
+  is here, blue while files come down and amber while none do. A file that
+  several passages use counts once. While the bar shows, the header says the
+  state with no count of its own: "Downloading for offline" while a file of
+  any of them comes down, "Waiting to download" (amber) when none is moving
+  (offline: "Connect to finish downloading"), and "On this device" (green) once every one is here, its
   reference audio counted with the rest. Where some passage's reference
   audio cannot come (the web UI tests' Bible Brain is out of reach), the
   header still turns green once the rest is here, and reads "On this device
@@ -599,10 +612,10 @@ Expected:
   of its reference audio can't be downloaded now. It plays with a
   connection.") and does not keep it amber; offline, a passage opened
   before its reference audio was worked out reads "Not on this device yet".
-  A passage with a recording not yet sent from the device that made it is
-  green too, and its line says "1 recording hasn't been sent from the device
-  that made it yet."; a book's header then reads "On this device · some
-  recordings not sent yet".
+  A passage with a recording not yet uploaded from the device that made it is
+  green too, and its line says "1 recording hasn't been uploaded from the
+  device that made it yet."; a book's header then reads "On this device ·
+  some recordings not uploaded yet".
 - Step 5: once every passage is kept only "Stop keeping" is left over the
   list. It opens "Stop keeping Luke on this device?": "Its recordings and
   reference material are cleared when this device needs room. Until then
@@ -639,7 +652,7 @@ Expected:
 ---
 
 ### MAP-037 A book's download list: a type turned off stays behind, and a kept book changes its list
-Roles: VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+Roles: VIEW · Priority: P1 · Platforms: iOS, Android · Run: Auto
 
 A book's download sheet lists the reference material its passages take
 along: a row for each type the admins offer (SETUP-089), with its size and a

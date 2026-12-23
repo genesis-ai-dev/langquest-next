@@ -1,4 +1,5 @@
-import { resultLines, stillOpening, uploadErrorLine, uploadLine, uploadsSummary, type UploadShown } from '../src/backup/backupUploadModel';
+import '../src/backup/backupWords';
+import { readAgainMs, resultLines, stillOpening, uploadErrorLine, uploadLine, uploadsSummary, waitLine, type UploadShown } from '../src/backup/backupUploadModel';
 
 /** The web app's Upload a backup in words (src/backup/backupUploadModel.ts, docs/backups.md). */
 describe('backup uploads in words', () => {
@@ -17,7 +18,15 @@ describe('backup uploads in words', () => {
     expect(resultLines(result)).toEqual([
       '13 changes delivered', '5 recordings stored', '3 were already on the server', '3 refused', '4 wait for their authors\' own backups or phones'
     ]);
-    expect(resultLines({ byAuthor: [], files: { stored: 0, already: 0, waiting: 0, damaged: 0 }, damaged: 1 })).toEqual(['0 changes delivered', '1 damaged piece left out']);
+    expect(resultLines({ byAuthor: [], files: { stored: 0, already: 0, waiting: 0, damaged: 0 }, damaged: 1 })).toEqual(['1 damaged piece left out']);
+    expect(resultLines({ byAuthor: [], files: { stored: 0, already: 0, waiting: 0, damaged: 0 }, damaged: 0 })).toEqual(['Done']);
+  });
+
+  it('says which recordings it did not store, in amber, since the file goes from the server', () => {
+    const left = { byAuthor: [{ delivered: 1, already: 0, refused: {}, waiting: 0 }], files: { stored: 0, already: 0, waiting: 2, damaged: 0 }, damaged: 0 };
+    expect(uploadLine({ ...base, status: 'done', result: left }, now)).toMatchObject({
+      line: '1 change delivered · 2 recordings left out: their changes are not on the server', tone: 'amber'
+    });
   });
 
   it('says each state, in amber when work waits and red when it failed', () => {
@@ -32,7 +41,8 @@ describe('backup uploads in words', () => {
 
   it('names a refusal the Worker gave, and never shows a code', () => {
     expect(uploadErrorLine('not-allowed')).toMatch(/not turned on/);
-    expect(uploadErrorLine('too-long')).toBe('That is not a LangQuest backup.');
+    expect(uploadErrorLine('too-many')).toMatch(/too many backup uploads under way/);
+    expect(uploadErrorLine('too-long')).toBe('That is not a LangQuest backup. Choose every file of the backup, or the folder it is kept in.');
     expect(uploadErrorLine('newer')).toMatch(/newer LangQuest/);
     for (const code of ['mismatch', 'server-error', 'part-size', undefined]) expect(uploadErrorLine(code)).toBe('The server could not open it. Upload it again.');
   });
@@ -41,5 +51,12 @@ describe('backup uploads in words', () => {
     expect(stillOpening([{ status: 'done' }, { status: 'opening' }])).toBe(true);
     expect(stillOpening([{ status: 'done' }, { status: 'failed' }])).toBe(false);
     expect(uploadsSummary([], now).line).toBe('No backups uploaded yet.');
+  });
+
+  it('says how long the server takes and that the result comes by itself, and looks often only at first', () => {
+    expect(waitLine(0)).toBe('This usually takes less than a minute, and longer for a large backup. The result shows here by itself.');
+    expect(readAgainMs(0)).toBeLessThanOrEqual(3_000);
+    expect(waitLine(4 * 60_000)).toMatch(/longer than usual.*You can leave this page/);
+    expect(readAgainMs(4 * 60_000)).toBeGreaterThan(readAgainMs(0));
   });
 });

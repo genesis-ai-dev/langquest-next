@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The web build (decisions.md 58): `npm run export:web -- <development|preview|production>`.
+// The web build (decisions.md 58): `npm run export:web -- <development|production>`.
 //
 // 1. `expo export -p web` with that environment's public settings
 //    (apps/mobile/.env.<env>) and EXPO_PUBLIC_BUILD_ID, the commit.
@@ -38,8 +38,8 @@ if (![FIRST_VISIT_BUDGET_BYTES, TOTAL_BUDGET_BYTES].every((n) => Number.isIntege
   throw new Error('webBudget.json needs firstVisitBytes and allChunksBytes, each a whole number of bytes');
 }
 const env = process.argv[2] ?? 'production';
-if (!['development', 'preview', 'production'].includes(env)) {
-  console.error(`usage: npm run export:web -- <development|preview|production>, got ${env}`);
+if (!['development', 'production'].includes(env)) {
+  console.error(`usage: npm run export:web -- <development|production>, got ${env}`);
   process.exit(2);
 }
 const dist = path.join(app, 'dist');
@@ -54,17 +54,19 @@ if (!supabaseUrl) throw new Error(`.env.${env} has no EXPO_PUBLIC_SUPABASE_URL`)
 
 // The other languages' words, fetched by a browser when someone picks one
 // (src/i18n/catalogs.web.ts), so a first visit downloads English only. Nearby
-// sync's words (src/nearby/i18n) join each file, since the web bundles only
-// their English, with the nearby screens (src/nearby/nearbyWords.web.ts).
-// Joined section by section (mergeWords.cjs): both hold words under "offline".
+// sync's words (src/nearby/i18n) and backups' (src/backup/i18n) join each
+// file, since the web bundles only their English, with the screens that show
+// them (src/nearby/nearbyWords.web.ts, src/backup/backupWords.web.ts).
+// Joined section by section (mergeWords.cjs): two of them hold words under "offline".
 // The app asks for them by the words' own id (EXPO_PUBLIC_WORDS_ID), not the
 // build's, so a deploy that changed no words leaves a browser the file it has.
 const catalogs = path.join(app, 'src/i18n');
-const nearbyWords = path.join(app, 'src/nearby/i18n');
+const wordsApart = ['src/nearby/i18n', 'src/backup/i18n'].map((dir) => path.join(app, dir));
 const wordFiles = fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') && f !== 'en.json').sort().map((name) => {
   const words = JSON.parse(fs.readFileSync(path.join(catalogs, name), 'utf8'));
-  const nearby = path.join(nearbyWords, name);
-  if (fs.existsSync(nearby)) mergeWords(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
+  for (const file of wordsApart.map((dir) => path.join(dir, name))) {
+    if (fs.existsSync(file)) mergeWords(words, JSON.parse(fs.readFileSync(file, 'utf8')));
+  }
   return [name, JSON.stringify(words)];
 });
 const wordsId = createHash('md5').update(JSON.stringify(wordFiles)).digest('hex').slice(0, 12);

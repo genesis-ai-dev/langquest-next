@@ -5,7 +5,7 @@
 // The microphone itself stays open through playback (decisions.md 106), so
 // picking up again is instant and the first words after the source are kept;
 // what it hears while the source plays is never kept.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { stopAudioPlayback } from '../audio/audioSession';
 import { useScreenShowing } from '../helpMode/useHelpMode';
@@ -26,7 +26,7 @@ export function useListenLoop(rec: Recorder) {
   const listeningRef = useRef(false);
   const setListening = (on: boolean) => { listeningRef.current = on; setListeningState(on); };
   const recRef = useRef(rec);
-  recRef.current = rec;
+  useInsertionEffect(() => { recRef.current = rec; });
   const pausing = useRef<Promise<void> | null>(null);
   const resuming = useRef(false);
 

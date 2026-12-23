@@ -9,8 +9,9 @@
 // world until PASS-066 adds a note last.
 // The tests that change passages are in 05-passage-actions.spec.ts and
 // 05-passage-checks.spec.ts, each with a world of its own.
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { back, button, byId, expect, screenText, test, text, type AccountKey } from './support';
+import { back, button, byId, expect, screenText, tab, test, text, type AccountKey } from './support';
 import { offerExampleGuides, useRunWorld } from './reviewing-helpers';
 import {
   actAs, closeSheet, expand, header, id, mainButton, openTeamRow, pathStep, recordAs, sheet, sheetButtons, sheetText, shows, somethingElse,
@@ -85,6 +86,22 @@ test('PASS-003 TRANS P-SUBMITTED: Version 1, Peer check asked of REV @p0', async
   await expect(header(page)).toHaveText(L);
 });
 
+test("PASS-003 TRANS P-SUBMITTED: the Map's badge counts the numbers on the page @p0", async ({ browser }) => {
+  const L = label('P-SUBMITTED');
+  const page = await recordAs(browser, world(), 'TRANS', 'P-SUBMITTED');
+  await expect(pathStep(page, 'Study')).toHaveAttribute('aria-label', /^1\. Study\./, { timeout: 30_000 });
+  const last = /^(\d+)\. Final approval/.exec((await teamRowsNumbered(page)).at(-1)!)![1];
+  expect(last).toBe('6');
+  await expect(async () => {
+    if (!await tab(page, 'map').isVisible()) await back(page).click();
+    await tab(page, 'map').click();
+    await expect(byId(page, 'map-search')).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await byId(page, 'map-search').fill('Luke 15');
+  // Study was left behind and Record is done: past 2 of the 6.
+  await expect.poll(() => screenText(page)).toContain(`2/${last} ${L}`);
+});
+
 test('PASS-003 REV P-SUBMITTED: Do the peer check opens the review @p0', async ({ browser }) => {
   const L = label('P-SUBMITTED');
   const page = await recordAs(browser, world(), 'REV', 'P-SUBMITTED');
@@ -150,6 +167,44 @@ test('PASS-008 TRANS P-DONE: every check complete @p0', async ({ browser }) => {
   const all = await screenText(page);
   for (const gone of ['Someone else should do this', 'We already did this', 'aside Say why']) expect(all, gone).not.toContain(gone);
   expect(all).toContain('Record a new version');
+});
+
+/**
+ * The team-card texts a phone flow looks for, as Maestro reads them: each selector a regular expression that
+ * must match a card's whole spoken label, case ignored (Maestro's Filters.textMatches).
+ */
+function flowCardSelectors(flow: string, about: RegExp): RegExp[] {
+  const yaml = readFileSync(new URL(`../../apps/mobile/test/maestro/flows/${flow}`, import.meta.url), 'utf8');
+  return [...yaml.matchAll(/^\s*-?\s*(?:assertVisible|element|tapOn): "(.*)"$/gm)].map((m) => m[1]!.replace(/\\\\/g, '\\'))
+    .filter((pattern) => about.test(pattern)).map((pattern) => new RegExp(`^(?:${pattern})$`, 'is'));
+}
+
+/** Every team card's spoken label on the open passage, the back translation's two among them (decision 252). */
+async function cardLabels(page: Page): Promise<string[]> {
+  await expect(teamRow(page, 'Final approval')).toBeVisible();
+  return page.locator('[data-testid^="team-row-"]:not([data-testid="team-row-icon"])').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
+}
+
+/** The selectors that find no card, with the cards' labels to say why. */
+async function unmatched(page: Page, selectors: RegExp[]): Promise<{ missing: string[]; cards: string }> {
+  const cards = await cardLabels(page);
+  return { missing: selectors.filter((re) => !cards.some((card) => re.test(card))).map(String), cards: cards.join(' | ') };
+}
+
+test('PASS-008 VIEW P-DONE: the phone flow finds each of the viewer\'s cards (LAN-552)', async ({ browser }) => {
+  const page = await recordAs(browser, world(), 'VIEW', 'P-DONE');
+  const selectors = flowCardSelectors('P0-viewer-done.yaml', /check|approval|back translation/);
+  expect(selectors.length).toBeGreaterThanOrEqual(6);
+  const { missing, cards } = await unmatched(page, selectors);
+  expect(missing, cards).toEqual([]);
+});
+
+test('PASS-068 TRANS P-SUBMITTED: the phone flow finds the back translation\'s card (LAN-552)', async ({ browser }) => {
+  const page = await recordAs(browser, world(), 'TRANS', 'P-SUBMITTED');
+  const selectors = flowCardSelectors('PASS-068.yaml', /Record .* back translation/);
+  expect(selectors.length).toBe(2);
+  const { missing, cards } = await unmatched(page, selectors);
+  expect(missing, cards).toEqual([]);
 });
 
 test('PASS-009 VIEW The viewer\'s record is read-only', async ({ browser }) => {
@@ -226,8 +281,8 @@ test('PASS-021 REV What a step offers', async ({ browser }) => {
 
 test('PASS-026 TRANS Something else? on a passage nobody has recorded', async ({ browser }) => {
   const page = await recordAs(browser, world(), 'TRANS', 'P-NEW');
-  // Whether it comes along offline is at the top of the passage now, not under Something else? (decisions.md 166).
-  await expect(byId(page, 'passage-offline')).toHaveAttribute('aria-label', /^(On this device|Download for offline|Downloading for offline|Only \d+ of \d+ files|Not on this device yet|Checking this device…)/);
+  // Whether it comes along offline is at the top of the passage on a phone (MAP-035), not under Something else? (decisions.md 166); a browser offers none of it (WEB-029).
+  await expect(byId(page, 'passage-offline')).toHaveCount(0);
   await somethingElse(page);
   const all = await screenText(page);
   expect(all).toContain(`Something else? ${label('P-NEW')} · Record`);

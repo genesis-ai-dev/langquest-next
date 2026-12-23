@@ -6,7 +6,7 @@
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
-import { button, reviewOfMade } from './workspace';
+import { button, id, reviewOfMade } from './workspace';
 
 const words = (page: Page, s: string | RegExp) => page.getByText(s, { exact: true }).locator('visible=true').first();
 const tab = (page: Page, name: string | RegExp) => page.getByRole('tab', { name }).locator('visible=true').first();
@@ -52,7 +52,7 @@ export const howLangQuestWorks: Tutorial = {
     },
     {
       screen: 'members_list',
-      say: 'Each person has a role. Admins and leads set up the work. Translators record. Reviewers check. Followers see the progress.',
+      say: 'Each person has a role. Admins and leads set up the work. Translators record. Reviewers check. Viewers see the progress.',
       stay: 0.4
     },
     {
@@ -102,7 +102,16 @@ export const howLangQuestWorks: Tutorial = {
     },
     {
       screen: 'reference_home',
-      part: (page) => [switches(page).first(), switches(page).last()],
+      // Each kind starts closed (reference/KindFold.tsx). With the Bibles open, their switches and the rows of the
+      // other two kinds are all in sight.
+      part: (page) => id(page, 'material-source'),
+      tap: true,
+      until: (page) => switches(page).first().waitFor({ timeout: 10_000 }),
+      stay: 0.4
+    },
+    {
+      screen: 'reference_home',
+      part: (page) => [id(page, 'material-source'), id(page, 'material-words')],
       say: 'Bibles, study guides and key words are ready to use. Turn each one on or off.'
     },
     {

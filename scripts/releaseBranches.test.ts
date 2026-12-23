@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { afterLive, afterMerge, atLeast, changesTheApp, BLOCKED_LABEL, CLAUDE_LABEL, CONFLICT_LABEL, citedDecisions, commitOfCopy, commitsOfCopy, CLAUDE_MINUTES, copiedOn, conflictNote, copyBranch, copyResult, DISPATCH_EVENT, FIX_TRIES, isTry, listedRebuilds, liveOf, liveTag, MACHINERY, mergeName, mergesToCopy, needsHand, nextForCopy, PERSON_LABEL, servesAnother, newBuildPublic, platformsFrom, startFrom, storeVersion } from './release-branches.mjs';
+import { afterLive, afterMerge, atLeast, changesTheApp, BLOCKED_LABEL, CLAUDE_LABEL, CONFLICT_LABEL, citedDecisions, commitOfCopy, commitsOfCopy, CLAUDE_MINUTES, copiedOn, conflictNote, copyBranch, copyResult, DISPATCH_EVENT, FIX_TRIES, isTry, listedRebuilds, liveOf, liveTag, liveVersion, MACHINERY, mergeName, mergesToCopy, needsHand, nextForCopy, PERSON_LABEL, servesAnother, newBuildPublic, platformsFrom, startFrom, storeVersion } from './release-branches.mjs';
 
 /**
  * The public build keeps getting fixes while a new build is in store review
@@ -119,6 +119,25 @@ describe('the hourly cleanup', () => {
 
   it('starts a branch for the newly public build when a newer one is still in review', () => {
     expect(afterLive({ rebuilds: [r207, r208], liveVersion: storeVersion(r207.time) })).toEqual({ action: 'restart', from: 'c208' });
+  });
+});
+
+describe('asking a store which version is live', () => {
+  it('asks Apple at an address no run asked before, since its lookup is cached for a day (release/ios, 2026-12-22)', async () => {
+    // Apple's cache keeps one answer for each address: it gives an address it knows the version of up to a day ago.
+    const cache = new Map<string, string>();
+    let live = '2026.1216.1926';
+    const apple = (async (url: string) => {
+      if (!cache.has(url)) cache.set(url, live);
+      return Response.json({ results: [{ version: cache.get(url) }] });
+    }) as unknown as typeof fetch;
+    expect(await liveVersion('ios', { fetcher: apple, now: Date.parse('2026-12-22T21:23:00Z') })).toBe('2026.1216.1926');
+    live = '2026.1222.316';
+    expect(await liveVersion('ios', { fetcher: apple, now: Date.parse('2026-12-22T22:23:00Z') })).toBe('2026.1222.316');
+    for (const url of cache.keys()) {
+      expect(new URL(url).searchParams.get('id')).toBe('6812492008');
+      expect(new URL(url).searchParams.get('country')).toBe('us');
+    }
   });
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GITHUB_ISSUER, githubOidc } from '../worker/githubOidc';
 import { BadDigest, type BlobBucket } from '../worker/blobs';
-import { FIXES_PER_RUN, handleTutorialPicture, handleTutorialReview, REVIEW_RULE, type ReviewDeps } from '../worker/tutorialReview';
+import { handleTutorialPicture, handleTutorialReview, REVIEW_RULE, type ReviewDeps } from '../worker/tutorialReview';
 import { FIX_UPDATES_MAX, parseFixUpdates, parseReview, PICTURE_MAX, ReviewError, type FixUpdate, type Review } from '../../../server/tutorialFeedback';
 import type { JobRun } from '../../../server/jobRuns';
 
@@ -86,6 +86,22 @@ describe('githubOidc', () => {
     await verify(await token({ exp: now / 1000 + 300 }), REVIEW_RULE);
     expect(keys.count()).toBe(3);
   });
+
+  it('lets in a good token that comes while the keys are read, or just after a read that failed (LAN-517)', async () => {
+    let answer = () => {};
+    const slow = new Promise<void>((r) => { answer = r; });
+    const verify = githubOidc(async () => { await slow; return Response.json({ keys: [jwk] }); }, () => NOW);
+    const t = await token();
+    const both = Promise.all([verify(t, REVIEW_RULE), verify(t, REVIEW_RULE)]);
+    setTimeout(answer, 5);
+    expect((await both).map((r) => r?.runId)).toEqual(['123456', '123456']);
+
+    let down = true;
+    const after = githubOidc(async () => (down ? new Response('', { status: 503 }) : Response.json({ keys: [jwk] })), () => NOW);
+    await expect(after(t, REVIEW_RULE)).rejects.toThrow('github jwks 503');
+    down = false;
+    expect((await after(t, REVIEW_RULE))?.runId).toBe('123456');
+  });
 });
 
 const review = (over: Record<string, unknown> = {}) => ({
@@ -105,7 +121,7 @@ describe('parseReview', () => {
     expect(r.code[0]).toMatchObject({ key: 'pr-272', pr: 272 });
     expect(r.suggestions[1]).toMatchObject({ kind: 'new', tutorial: null });
     expect(parseReview(review({ code: undefined, comments: undefined, looked: undefined, suggestions: undefined, attach: undefined })))
-      .toEqual({ sha: 'a'.repeat(40), runUrl: RUN, code: [], comments: [], looked: [], suggestions: [], attach: [], pictures: [], accept: [] });
+      .toEqual({ sha: 'a'.repeat(40), runUrl: RUN, code: [], comments: [], looked: [], suggestions: [], attach: [], pictures: [], accept: [], gone: [], waits: [], mended: [], sameFault: [] });
     expect(parseReview(review({ looked: [{ input: INPUT, outcome: '' }] })).looked[0]!.outcome).toBeNull();
   });
 
@@ -137,7 +153,9 @@ describe('parseReview', () => {
     expect(parseReview(review()).suggestions.every((s) => s.pictures.length === 0)).toBe(true);
     // A waiting suggestion's words said again in plain words, with its pictures or alone.
     // A waiting suggestion the look now finds clear (decisions.md 186, amended 2026-12-14); the database checks the rest.
-    expect(parseReview(review({ accept: [{ suggestion: OPEN }] })).accept).toEqual([{ suggestion: OPEN }]);
+    expect(parseReview(review({ accept: [{ suggestion: OPEN }] })).accept).toEqual([{ suggestion: OPEN, language: null, app: false, how: null }]);
+    expect(parseReview(review({ accept: [{ suggestion: OPEN, app: true }] })).accept[0]!.app).toBe(true);
+    expect(() => parseReview(review({ accept: [{ suggestion: OPEN, app: 'yes' }] }))).toThrow(/accept\[0\]\.app/);
     expect(() => parseReview(review({ accept: [{ suggestion: 'not-an-id' }] }))).toThrow(/accept\[0\]\.suggestion/);
     expect(() => parseReview(review({ accept: 'all' }))).toThrow(ReviewError);
     expect(parseReview(review({ pictures: [{ suggestion: OPEN, pictures: [picture()], title: ' At the end, the screen is half dark ' }, { suggestion: OPEN, detail: 'Picture 1 shows it.' }] })).pictures)
@@ -209,7 +227,7 @@ describe('handleTutorialReview', () => {
       state: async () => ({ last: null, inputs: [], suggestions: [], videos: [] }),
       reviewed: async (r) => { sent.push(r); return { review: 1, code: 1, looked: 1, suggested: 2, skipped: 0 }; },
       record: async (run) => { runs.push(run); },
-      fixes: async (limit) => ({ toFix: [], open: [], limit }),
+      fixes: async () => ({ toFix: [], open: [] }),
       fixed: async (u) => { moves.push(u); return u.id === UNKNOWN ? 'not_found' : 'ok'; },
       refilmed: async (r) => (r.id === UNKNOWN ? 'refused' : 'ok'),
       fixedElsewhere: async (r) => { moves.push(r as never); return r.id === UNKNOWN ? 'not_found' : 'ok'; },
@@ -269,7 +287,7 @@ describe('handleTutorialReview', () => {
     const { d, runs } = deps();
     const FIXES = '/api/tutorial-review/fixes';
     expect((await handleTutorialReview(req('GET', 'stolen', undefined, FIXES), d)).status).toBe(401);
-    expect(await (await handleTutorialReview(req('GET', 'good', undefined, FIXES), d)).json()).toEqual({ toFix: [], open: [], limit: FIXES_PER_RUN });
+    expect(await (await handleTutorialReview(req('GET', 'good', undefined, FIXES), d)).json()).toEqual({ toFix: [], open: [] });
     const runUrl = 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/123456';
     const id = '0d000000-0000-4000-8000-000000000001';
     const posted = await handleTutorialReview(req('POST', 'good', { runUrl, updates: [{ id, state: 'open', pr: 451 }, { id: UNKNOWN, state: 'working' }] }, FIXES), d);

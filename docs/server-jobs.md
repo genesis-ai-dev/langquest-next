@@ -30,7 +30,7 @@ Now, on a hosted project (decisions 141, 142):
 | R2 reconciliation without hashing, missing and orphaned files counted (`server/reconcileJob.ts`) | job container `JobRunner` blob-reconcile | 4 GiB | daily, 04:35 UTC | the Worker's job tick |
 | Tutorial videos chosen by the intake or on the ops dashboard, put up on YouTube (`server/tutorialPublish.ts`, decisions 180, 192) | job container `JobRunner` tutorial-publish | 4 GiB | after each intake, and on Publish | the end of an intake run (`AFTER`); the dashboard's Publish |
 | Tutorial films the nightly filming on GitHub made, brought into R2, the wide ones chosen for YouTube (`server/tutorialIntake.ts`, decisions 183, 192) | job container `JobRunner` tutorial-intake | 4 GiB | when the filming's films are in, and daily at 00:05 Pacific | `/api/tutorial-filmed` from `tutorials.yml`; the Worker's job tick |
-| Comments on the tutorial videos, kept for Claude's nightly look; accepted code changes filed in Linear (`server/tutorialComments.ts`, decision 186) | job container `JobRunner` tutorial-comments | 4 GiB | daily at 00:00 Pacific, first in YouTube's day | the Worker's job tick |
+| Comments on the tutorial videos, kept for Claude's nightly look; accepted code changes filed as issues (`server/tutorialComments.ts`, `server/issues.ts`, decision 186) | job container `JobRunner` tutorial-comments | 4 GiB | daily at 00:00 Pacific, first in YouTube's day | the Worker's job tick |
 | Organization export: a zip of an organization's recordings, manifest, sheets and event log, built when an admin asks (`server/orgExport.ts`, decision 206) | job container `JobRunner` org-export | 4 GiB | on request | an organization admin's request (`/api/orgs/:org/exports`) |
 | Backup opening: a backup uploaded through the web app, opened with the server's backup key, its signed work delivered through the relay's path as the uploader and its unsigned work only from its author, then deleted (`server/backupOpen.ts`, `docs/backups.md`) | job container `JobRunner` backup-open | 4 GiB | on request, and again from the list while one waits | a member completing an upload (`/api/backups/:id/complete`) |
 | Push delivery | Edge Function `push-delivery` | 256 MB | 1 min | pg_cron |
@@ -261,7 +261,7 @@ What this plan takes from that one, under F:
 | Holds | Where | Status |
 | --- | --- | --- |
 | No workflow holds a production key; the scheduled ones are the test runs | `scripts/workflows.test.ts` | in place |
-| The job container, its object, the job tick and the import's switch are declared for production and preview, one instance per job | `scripts/cloudflare-deploy.test.ts` | in place |
+| The job container, its object, the job tick and the import's switch are declared, one instance per job | `scripts/cloudflare-deploy.test.ts` | in place |
 | The image installs no npm package; psql and ffmpeg are its system packages | `scripts/cloudflare-deploy.test.ts` | in place |
 | Which jobs a tick starts, what each container gets, and that a process killed, out of memory or stopped at the time limit leaves a job run | `apps/web/test/jobs.test.ts` | in place |
 | A start the platform refuses leaves a job run at once and is tried again every five minutes, for an hour; the limit of instances is at least the number of jobs | `apps/web/test/jobRunner.test.ts`, `apps/web/test/jobs.test.ts`, `scripts/cloudflare-deploy.test.ts` | in place |

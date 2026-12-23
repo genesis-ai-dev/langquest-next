@@ -4,14 +4,18 @@
  * docs/decisions/2026-11-21-ops-dashboard-summary-and-details.md): what a
  * person looks for first on that page, drawn from what its parts already
  * answered. Releases: where each store build is, the web app, who has the
- * newest update and the automatic jobs. App stores: crashes and freezes
- * against Google's line, the App Store's versions and the reviews. People:
+ * newest update, and what the stores say (Android crashes and freezes
+ * against Google's line, TestFlight's crash reports, the reviews). People:
  * the totals and who waits to join. Phones and browsers: what people use.
  * User issues, Research and Tutorial videos: where the work is, a box for
- * each tab of the list. Support: what waits on staff. Nightly tests: each
- * nightly's suites. Server jobs: each job in plain words. Database: what it
- * does now. Web traffic: each Worker. Storage and cost: the plan and this
- * month's use, and what keeps data safe. Keys and access: what expires next.
+ * each tab of the list, and how many of its items wait on a person
+ * (PAGE_YOU: the menu's number). Support: what waits on staff. Nightly
+ * tests: each nightly's suites. Server jobs: each job in plain words.
+ * Database: what it does now. Web traffic: each Worker. Storage and cost:
+ * the plan and this month's use, and what keeps data safe. Keys and access:
+ * what expires next. A page has a sentence of its own (PAGE_SAY) only where
+ * it says what no block under it says
+ * (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md).
  * Every figure is a part's own; a part that did not answer gives no block.
  * Plain JavaScript run inside page.ts's script after pageSummary.ts and
  * pageCode.ts; everything shown is escaped.
@@ -176,15 +180,14 @@ function nightlySay(v) {
 function supportWaits(s, now) {
   if (!s) return null;
   const late = Boolean(s.reports.open && s.reports.oldestAt && (now - Date.parse(s.reports.oldestAt)) / 36e5 > 24);
-  const feedback = s.feedbackOpen ? s.feedbackOpen.open : null;
   const blue = s.verifications ? s.verifications.filter((v) => v.status === 'waiting').length : null;
-  return { reports: s.reports.open, late, feedback, blue, read: feedback !== null && blue !== null };
+  // What people sent from help mode is on User reports, its one home: Support does not count it too.
+  return { reports: s.reports.open, late, blue, read: blue !== null };
 }
 function supportSay(w) {
   if (!w) return null;
   const out = [];
   if (w.reports) out.push(countOf(w.reports, 'content report is', 'content reports are') + ' open' + (w.late ? ', the oldest past the 24-hour promise' : '') + '.');
-  if (w.feedback) out.push(countOf(w.feedback, 'feedback message waits', 'feedback messages wait') + '.');
   // A blue check to decide is a problem of its own on the page: the verdict after this says it.
   if (out.length) return out.join(' ');
   return w.read && !w.blue ? 'Nothing waits on staff.' : 'No content report is open.';
@@ -232,7 +235,7 @@ function nearbyView(d) {
 /** Each server job in plain words; its code name stays in its help and in All the details. */
 const JOB_WORDS = {
   account_delete: 'Delete accounts people asked to delete', blob_reconcile: 'Nightly check of recordings against the log', daily_totals: 'Daily totals for the charts',
-  fold_canary: 'Nightly check that saved copies are right', job_starts: 'Start the jobs on time', ops_counts: 'Count the numbers for this dashboard',
+  fold_canary: 'Nightly check that saved copies are right', issues_copy: 'Copy the Linear issues into the database (ended on 2026-12-22)', job_starts: 'Start the jobs on time', ops_counts: 'Count the numbers for this dashboard',
   projection: 'Bring each language up to date', projection_large: 'Bring the large languages up to date', push_delivery: 'Send phone notifications',
   snapshot: 'Make the downloads for each language', snapshot_purge: 'Remove old downloads', tutorial_comments: 'Read comments on the tutorial videos',
   tutorial_intake: 'Take in new tutorial films', tutorial_publish: 'Put tutorial videos on YouTube', tutorial_review: 'Claude’s look at the tutorial videos',
@@ -320,24 +323,19 @@ function adoptionRows(a) {
       '<span><b>' + num(r.onNewest) + ' of ' + num(r.installs) + '</b> phones' + (r.newest ? '' : '<span class="warn">No update for this build</span>') + '</span></div>';
   }).join('') + '</div>');
 }
-function jobsOnGitHub(code) {
-  const v = codeView(code);
-  if (!v.jobs.length) return '';
-  const pills = JOB_ORDER.filter((k) => v.counts[k]).map((k) => '<span class="cdp ' + k + '">' + num(v.counts[k]) + ' ' + CODE_PILL[k] + '</span>').join(' ');
-  return '<section class="sblock"><div class="sh"><h2>Automatic jobs on GitHub</h2>' + pills + '<span class="sp"></span></div><ul class="cdj">' + v.jobs.map(codeJob).join('') + '</ul></section>';
-}
 PAGE_BLOCKS.releases = () => {
   const pipe = okData(results, 'pipeline'), code = okData(results, 'code');
+  // Where each build is leads; what the stores say about the app follows it. The jobs on GitHub are in All the details.
   return (pipe ? buildTracks(pipe) : '') +
     (code ? block('The web app', 0, '', webRow(code)) : '') +
-    '<div class="bpair">' + (okData(results, 'adoption') ? adoptionRows(okData(results, 'adoption')) : '') + (code ? jobsOnGitHub(code) : '') + '</div>';
+    (okData(results, 'adoption') ? adoptionRows(okData(results, 'adoption')) : '') + storeBlocks();
 };
 PAGE_SAY.releases = () => {
   const pipe = okData(results, 'pipeline'), code = okData(results, 'code');
   return pipe || code ? releaseSay(pipe, code ? codeView(code).web : null) || null : null;
 };
 
-// ---- App stores ------------------------------------------------------------------------------
+// ---- What the stores say, on the Releases page ---------------------------------------------------
 function rateRow(label, value, line) {
   const m = againstLine(value, line);
   if (!m) return '';
@@ -345,31 +343,17 @@ function rateRow(label, value, line) {
     '<span><b>' + esc((value * 100).toFixed(2)) + '%</b> of people · line ' + esc((line * 100).toFixed(2)) + '%</span></div>';
 }
 const starsOf = (avg) => avg === null || avg === undefined ? '' : '<span class="stars" aria-hidden="true">' + '★'.repeat(Math.round(avg)) + '☆'.repeat(5 - Math.round(avg)) + '</span> ';
-PAGE_BLOCKS.stores = () => {
+function storeBlocks() {
   const play = okData(results, 'googleplay'), apple = okData(results, 'appstore');
   let out = '';
   if (play && (play.crash || play.anr)) out += block('Android crashes and freezes against Google’s line', 0, '', '<div class="mrows">' +
     (play.crash ? rateRow('Crashes', play.crash.userPerceived, CRASH_LINE) : '') + (play.anr ? rateRow('Freezes', play.anr.userPerceived, ANR_LINE) : '') + '</div>');
-  const versions = apple ? (apple.versions || []).slice(0, 4) : [];
-  const appleBox = versions.length ? block('App Store versions', 0, '', '<div class="mrows">' + versions.map((v) => {
-    const [said, tone] = appleState(v.state);
-    return '<div class="mrow"><span><b>' + esc(v.version) + '</b></span><span class="said ' + (tone === 'bad' ? 'warn' : tone) + '">' + esc(said) + '</span><span>' + (v.at ? esc(ago(v.at)) : '') + '</span></div>';
-  }).join('') + (apple.testflightCrashes ? '<p class="sempty">TestFlight crash reports in 7 days: ' + num(apple.testflightCrashes.week) + '</p>' : '') + '</div>') : '';
+  // Each version's review state is in Where each build is, above: here only TestFlight's crash reports.
+  const appleBox = apple && apple.testflightCrashes && apple.testflightCrashes.week ? block('TestFlight', 0, '', '<p class="sempty">Crash reports in 7 days: ' + num(apple.testflightCrashes.week) + '</p>') : '';
   const rev = (r, name) => r ? '<div class="fact' + (r.lowWeek ? ' warn' : '') + '"><b>' + starsOf(r.average) + (r.average === null ? '–' : esc(Number(r.average).toFixed(1))) + '</b><span>' + esc(name) + (r.count ? ', ' + num(r.count) + ' reviews' : '') + (r.lowWeek ? ' · ' + num(r.lowWeek) + ' low this week' : '') + '</span></div>' : '';
   const reviews = (play && play.reviews) || (apple && apple.reviews) ? block('Reviews', 0, '', '<div class="facts">' + rev(play && play.reviews, 'Google Play') + rev(apple && apple.reviews, 'App Store') + '</div>') : '';
-  return out + '<div class="bpair">' + appleBox + reviews + '</div>';
-};
-PAGE_SAY.stores = () => {
-  const play = okData(results, 'googleplay'), apple = okData(results, 'appstore');
-  const out = [];
-  if (play && play.crash) {
-    const past = [play.crash.userPerceived >= CRASH_LINE ? 'crashes' : '', play.anr && play.anr.userPerceived >= ANR_LINE ? 'freezes' : ''].filter(Boolean);
-    out.push(past.length ? 'Android ' + past.join(' and ') + ' are past Google’s line.' : 'Android crashes and freezes are under Google’s line.');
-  }
-  const v = apple && (apple.versions || [])[0];
-  if (v) out.push('App Store version ' + v.version + ': ' + appleState(v.state)[0] + '.');
-  return out.join(' ') || null;
-};
+  return out + (appleBox || reviews ? '<div class="bpair">' + appleBox + reviews + '</div>' : '');
+}
 
 // ---- People and organizations --------------------------------------------------------------
 PAGE_BLOCKS.people = () => {
@@ -380,10 +364,6 @@ PAGE_BLOCKS.people = () => {
     fact(d.accounts.total, 'accounts') + fact(d.orgs.total, 'organizations') + fact(d.languages.total, 'languages') +
     fact(d.activeProfiles.week, 'active this week') + fact(d.joining.pendingRequests, d.joining.oldestRequestAt ? 'wait to join, oldest ' + ago(d.joining.oldestRequestAt) : 'wait to join', d.joining.pendingRequests > 0) +
     fact(d.globalViewers.active, 'Global Viewers') + (d.accounts.suspended ? fact(d.accounts.suspended, 'suspended accounts') : '') + '</div>');
-};
-PAGE_SAY.people = () => {
-  const d = okData(results, 'people');
-  return d ? num(d.activeProfiles.day) + ' people were active today, ' + num(d.activeProfiles.week) + ' this week.' : null;
 };
 
 // ---- Work safety -------------------------------------------------------------------------------
@@ -423,6 +403,8 @@ document.addEventListener('click', (e) => {
   if (v.name !== 'group') return;
   setOpen(v.id, true);
   saveDetails(v.id, true);
+  // The list is the page's first part: its tab shows it (page.ts showPart).
+  showPart(v.id, (SECTIONS.find((s) => s.id === v.id) || { parts: [] }).parts[0]);
   const go = () => {
     const t = document.querySelector('#card-' + v.id + ' [data-' + attr + '="' + tab + '"]');
     if (!t) return false;
@@ -451,19 +433,14 @@ PAGE_BLOCKS.userissues = () => {
 };
 // ---- User reports (pageReports.ts): the open problems people sent, before the counts ----------------
 function reportsData() { return okData(results, 'userreports'); }
-PAGE_SAY.userreports = () => {
-  const d = reportsData();
-  if (!d) return null;
-  const n = reportsOpen(d.reports);
-  return n ? countOf(n, 'problem that people sent waits', 'problems that people sent wait') + ' for a fix. The fix team takes them first.' : 'No problem that people sent is open.';
-};
-PAGE_TONE.userreports = () => { const d = reportsData(); return d && reportsOpen(d.reports) ? 'need' : null; };
+// Each open problem a person sent is a row that needs a person: the menu, the sentence and the page count them.
+PAGE_NEED.userreports = () => { const d = reportsData(); return d ? reportsOpen(d.reports) : 0; };
+PAGE_YOU.userissues = () => { const c = issueCounts(); return c ? c.count.you || 0 : null; };
 PAGE_SAY.userissues = () => {
   const c = issueCounts();
   if (!c) return null;
-  const you = c.count.you || 0;
-  return (c.d.open ? countOf(c.d.open, 'problem is', 'problems are') + ' open in Linear.' : 'No problem is open in Linear.') +
-    (you ? ' ' + countOf(you, 'waits', 'wait') + ' on you.' : '') + (c.d.last ? ' The watch last looked ' + ago(c.d.last.at) + '.' : '');
+  // What waits on you is the page's count (PAGE_YOU), said once after this.
+  return (c.d.open ? countOf(c.d.open, 'problem is', 'problems are') + ' open.' : 'No problem is open.') + (c.d.last ? ' The watch last looked ' + ago(c.d.last.at) + '.' : '');
 };
 
 // ---- Research --------------------------------------------------------------------------------
@@ -477,6 +454,7 @@ PAGE_BLOCKS.research = () => {
   const c = researchCounts();
   return c && c.d.items && c.d.items.length ? tabStrip('Where the findings are, 90 days', 'rtab', RESEARCH_TABS, c.count, 'you') : '';
 };
+PAGE_YOU.research = () => { const c = researchCounts(); return c ? c.count.you || 0 : null; };
 PAGE_SAY.research = () => {
   const c = researchCounts();
   if (!c) return null;
@@ -493,7 +471,7 @@ PAGE_BLOCKS.support = () => {
   const fact = (n, label, warn) => n === null ? '' : '<div class="fact' + (warn ? ' warn' : '') + '"><b>' + esc(num(n)) + '</b><span>' + esc(label) + '</span></div>';
   const s = okData(results, 'support');
   return block('Waits on staff', 0, '', '<div class="facts">' +
-    fact(w.reports, w.late ? 'content reports open, past 24 hours' : 'content reports open', w.late) + fact(w.feedback, 'feedback messages wait', w.feedback > 0) +
+    fact(w.reports, w.late ? 'content reports open, past 24 hours' : 'content reports open', w.late) +
     fact(w.blue, 'blue checks to decide', w.blue > 0) + fact(s.reports.resolvedWeek, 'reports closed this week') + fact(s.suspended.total, 'suspended accounts') + '</div>');
 };
 PAGE_SAY.support = () => supportSay(supportWaits(okData(results, 'support'), Date.now()));
@@ -507,8 +485,10 @@ PAGE_BLOCKS.tutorials = () => {
     // A paused language with something that waits on you (Tagalog's empty channel) shows it, not only the pause.
     '<span class="lchip' + (l.issues ? ' warn' : !l.nightly ? ' off' : ' ok') + '" data-help="' + esc((!l.nightly ? 'Filming is paused.' + (l.issues ? ' ' : '') : '') + (l.issues ? countOf(l.issues, 'thing waits', 'things wait') + ' on you.' : l.nightly ? 'Every video is in order.' : '')) + '">' +
     esc(l.language) + (l.issues ? ' · ' + num(l.issues) : '') + '</span>').join('') + '</div>') : '';
-  return tabStrip('Where the work is', 'vtab', VIDEO_TABS, t.count, 'you') + langs;
+  const stages = videoStagesHtml(d);
+  return (stages ? block('Where every video is', 0, '', stages) : '') + tabStrip('Where the work is', 'vtab', VIDEO_TABS, t.count, 'you') + langs;
 };
+PAGE_YOU.tutorials = () => { const d = okData(results, 'videos'); return d ? videoTabs(d, null).count.you || 0 : null; };
 PAGE_SAY.tutorials = () => {
   const d = okData(results, 'videos'), ch = okData(results, 'tutorials');
   if (!d && !ch) return null;
@@ -549,14 +529,6 @@ PAGE_BLOCKS.jobs = () => {
     '<small>' + esc(r.state[1]) + (r.j.last_at ? ' · last run ' + esc(ago(r.j.last_at)) : '') + '</small></span>' +
     '<span class="jnum"><b>' + num(r.j.runs) + '</b> runs' + (r.j.failures ? ' · <span class="bad">' + num(r.j.failures) + ' failed</span>' : '') + '</span></div>').join('') + '</div>');
 };
-PAGE_SAY.jobs = () => {
-  const d = okData(results, 'jobs');
-  if (!d) return null;
-  const c = okData(results, 'container');
-  const running = c ? (c.jobs || []).filter((j) => j.running).length : 0;
-  return countOf((d.jobs || []).length, 'job', 'jobs') + ' ran in the last 2 days.' + (running ? ' ' + countOf(running, 'runs', 'run') + ' now.' : '');
-};
-
 // ---- Database --------------------------------------------------------------------------------
 PAGE_BLOCKS.database = () => {
   const d = okData(results, 'database'), x = okData(results, 'dbdetail');
@@ -571,11 +543,6 @@ PAGE_BLOCKS.database = () => {
     (d && d.stats ? fact(num(d.stats.deadlocks), 'deadlocks', d.stats.deadlocks > 0) : '') + '</div>';
   return block('Now', 0, '', conn + (conn ? '<div class="gap"></div>' : '') + facts);
 };
-PAGE_SAY.database = () => {
-  const d = okData(results, 'database');
-  return d ? num(d.connections) + ' of ' + num(d.maxConnections) + ' connections are in use. The database is ' + bytes(d.sizeBytes) + '.' : null;
-};
-
 // ---- Web traffic -----------------------------------------------------------------------------
 PAGE_BLOCKS.traffic = () => {
   const d = okData(results, 'cloudflare');
@@ -589,13 +556,6 @@ PAGE_BLOCKS.traffic = () => {
       '<span><b>' + num(w.requests) + '</b> requests · ' + (w.errors ? '<span class="' + (rate >= 0.01 ? 'warn' : '') + '">' + num(w.errors) + ' errors (' + pctWords(rate) + ')</span>' : 'no errors') + '</span></div>';
   }).join('') + '</div>');
 };
-PAGE_SAY.traffic = () => {
-  const d = okData(results, 'cloudflare');
-  if (!d || !(d.workers || []).length) return null;
-  const req = d.workers.reduce((a, w) => a + w.requests, 0), err = d.workers.reduce((a, w) => a + w.errors, 0);
-  return 'The Workers answered ' + num(req) + ' requests in the last 24 hours' + (err ? ', ' + pctWords(req ? err / req : 0) + ' with an error.' : ' with no error.');
-};
-
 // ---- Storage and cost ------------------------------------------------------------------------
 PAGE_BLOCKS.storage = () => {
   const rows = capacityView(okData(results, 'capacity'));
@@ -611,16 +571,6 @@ PAGE_BLOCKS.storage = () => {
     (st.r2 && !st.r2.error ? '<div class="fact"><b>' + esc(num(st.r2.objects)) + '</b><span>recordings and files kept</span></div>' : '') + '</div>') : '';
   return plan + keep;
 };
-PAGE_SAY.storage = () => {
-  const rows = capacityView(okData(results, 'capacity')) || [];
-  const db = rows.find((r) => r.id === 'db');
-  const st = okData(results, 'storage'), b = st && st.backups && !st.backups.error ? st.backups : null;
-  const out = [];
-  if (db) out.push('The database uses ' + Math.round(db.share * 100) + '% of its plan' + (db.weeks !== null && db.weeks !== undefined ? ', about ' + countOf(Math.round(db.weeks), 'week', 'weeks') + ' left' : '') + '.');
-  if (b) out.push(b.latest ? 'The newest backup is from ' + ago(b.latest) + '.' : 'No backup is listed.');
-  return out.join(' ') || null;
-};
-
 // ---- Keys and access -------------------------------------------------------------------------
 PAGE_BLOCKS.access = () => {
   const e = okData(results, 'expiry');
@@ -629,11 +579,6 @@ PAGE_BLOCKS.access = () => {
   return block('What expires next', 0, '', '<div class="mrows">' + rows.map((r) =>
     '<div class="mrow"><span><b>' + esc(r.what) + '</b><span class="sub">' + esc(r.source) + '</span></span><span class="meter"><i class="' + wcls(Math.max(0, Math.min(1, r.left / 365))) + (r.tone === 'ok' ? '' : ' ' + r.tone) + '"></i></span>' +
     '<span><b>' + esc(daysWords(r.left)) + '</b><span class="sub">' + esc(r.expires.slice(0, 10)) + '</span></span></div>').join('') + '</div><p class="sempty">The bar is a year: a short bar expires soon.</p>');
-};
-PAGE_SAY.access = () => {
-  const e = okData(results, 'expiry');
-  const r = e ? expiryRows(e.items, Date.now())[0] : null;
-  return r ? 'The next thing to expire is ' + r.what + ', ' + daysWords(r.left) + '.' : null;
 };
 `;
 

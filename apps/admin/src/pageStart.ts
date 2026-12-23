@@ -182,7 +182,7 @@ const CLAUDE_WORK = {
   proving: 'Claude proves the cause first, then writes the fix.',
   stopped: 'Claude tried and stopped.',
   noanswer: 'Claude started and gave no answer.',
-  person: 'A developer works on it in Linear.',
+  person: 'A developer works on it.',
   queued: 'Claude has not tried it yet.'
 };
 /** The issues Claude never tried, in the order the runs take them: the oldest first. */
@@ -298,7 +298,7 @@ function savedRange() { try { const r = localStorage.getItem(RANGE_KEY); return 
 let range = savedRange();
 
 // ---- the views -----------------------------------------------------------------------------
-/** '' the Overview, '#g/<section>' a section, '#g/<section>/<card id>' a section opened at one card (pageCards.ts), '#all' every section. */
+/** '' the Overview, '#g/<section>' a section, '#g/<section>/<card id>' a section opened at one card (pageCards.ts), '#systems' the Systems pages as rows, '#map' the Map, '#stages' the map of the videos and the issues (pageStageMap.ts); '#all', every section, has no menu line now. */
 function view() { return viewOf(location.hash, SECTIONS); }
 function route() {
   // A new page shows its lists in their own order, from its top (pageHold.ts).
@@ -306,10 +306,17 @@ function route() {
   const v = view();
   $('start').hidden = v.name !== 'start';
   $('attention').hidden = v.name !== 'all';
-  $('grid').hidden = v.name === 'start';
+  const sections = v.name === 'group' || v.name === 'all';
+  $('grid').hidden = !sections;
+  $('fold').hidden = v.name !== 'fold';
+  $('mapv').hidden = v.name !== 'map';
+  stagesRoute(v);
   $('sum').hidden = v.name !== 'group';
+  if ($('ask-panel') && !$('ask-panel').hidden) closeAskTop();
   $('expand-all').hidden = v.name !== 'all'; $('collapse-all').hidden = v.name !== 'all';
   drawNav();
+  // A link to a card opens the page's first part, where its list is (page.ts partTab).
+  if (v.name === 'group' && v.card) delete partTab[v.id];
   for (const s of SECTIONS) {
     const card = $('card-' + s.id);
     if (!card) continue;
@@ -322,7 +329,8 @@ function route() {
     if (s.parts.length) drawBody(s);
   }
   drawSummary();
-  if (v.name === 'start') renderStart();
+  if (v.name === 'start' || v.name === 'map') renderStart();
+  if (v.name !== 'group') window.scrollTo(0, 0);
   // The page's 14 days of numbers are asked for now, ahead of the parts' answers, not a frame later (drawSummary).
   if (v.name === 'group') { for (const p of partsWithNumbers(v.id)) sumHistory(p); renderHist(v.id); window.scrollTo(0, 0); wantCard = v.card || null; if (!wantCard) markedCard = null; focusCard(); }
   else markedCard = null;

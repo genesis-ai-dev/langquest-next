@@ -24,3 +24,12 @@ waits on the card.
 
 Reverse if: people lose phones far from internet often enough that working
 before they reach it matters more than the keys it needs.
+
+Amended (2026-12-21, Carl Sauder): a phone still restores only its signed-in
+person's backups, but it can send any backup it cannot open to the server,
+from Restore from a backup: one whose password is forgotten, or one someone
+else saved. The server opens it with its own key and delivers what the sender
+may deliver, by the web app's rule and routes, so nothing is granted that the
+web app did not grant. Before this a forgotten password was a dead end on the
+phone, though the server could always open the file, and the app told people
+nobody could.

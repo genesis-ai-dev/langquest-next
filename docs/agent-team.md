@@ -13,7 +13,7 @@ research team that looks for the same mistake in other places.
 flowchart TD
   P[Phones, browsers, server jobs,<br/>problems sent from help mode] --> W
   subgraph run [".github/workflows/user-issues.yml (each 15 minutes)"]
-    W["Coordinator<br/>judges each problem, files it in Linear,<br/>chooses the manager's model and effort"]
+    W["Coordinator<br/>judges each problem, files it as an issue,<br/>chooses the manager's model and effort"]
     W --> M["Issue manager (one for each issue)<br/>finds the root cause, writes the fix and a test,<br/>gives a verdict"]
     M -.starts.-> F["Finder<br/>haiku or sonnet"]
     M -.starts.-> X["Fixer<br/>sonnet or opus"]
@@ -34,7 +34,7 @@ flowchart TD
     L["Twins lead (opus)<br/>reads what the team fixed and each fix's change"]
     L --> SC["Scouts, side by side<br/>haiku or sonnet"]
     SC --> LC["Twins lead checks<br/>each place"]
-    LC --> RC["Script<br/>checks each place, files in Linear"]
+    LC --> RC["Script<br/>checks each place, files issues"]
   end
   RC --> O
   RC -->|"every recommended item"| M
@@ -44,7 +44,7 @@ flowchart TD
 
 | Agent | Where | Model | It can | It cannot |
 | --- | --- | --- | --- | --- |
-| Coordinator | job `watch` | the action's default | read the code, write `decisions.json` | change code, reach Linear or the network |
+| Coordinator | job `watch` | the action's default | read the code, write `decisions.json` | change code, change issues or the network |
 | Issue manager | job `fix`, as the Linux user `fixer` ("The manager's machine" below) | `sonnet` or `opus`, effort `low` to `max`, as the coordinator chose (`manager` in `decisions.json`) | as a coding thread: any command in its own copy of the repository, the tests, the typecheck, the web export and Playwright on the local stack; start helpers; read production and the logs as `agent_reader` (`docs/production-reads.md`); search the web and open the listed sites; ask the web researcher; write a probe test that the job `check` runs | hold a key besides Claude's, use sudo or Docker, reach a host off the proxy's list |
 | Web researcher | inside the job `fix`, as the Linux user `webreader`, one session per question | `opus` | search the web and open any page, answer the manager's question with the address of each page | see a file, the issue, production or this machine's servers; get a question that carries what people sent |
 | Card reader | inside the job `fix`, as the Linux user `webreader`, after the manager | `opus` | read only the face of the manager's card and ask what a person cannot tell from it | use any tool, read a file, see the issue or the code |
@@ -158,6 +158,25 @@ merges", when an instruction on the card asks that in words (`saysAskFirst`),
 or when the manager says `askFirst` in `fix.json`. A repair of such a fix
 (below) keeps `go`. After the merge, the video fix run films the video again.
 
+### A fault of the app that a film check finds
+
+Claude's nightly look at the tutorial films hands a fault of the app to the
+team with no person
+(`docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md`),
+and so does the video fix run for a change Claude accepted itself. The
+instruction on its issue is Claude's own (`ops.user_issue_notes.claude`).
+
+| What the film shows | What happens |
+| --- | --- |
+| A plain fault: a part covers another, words are cut off, a shape is wrong, the code joins words wrongly | The team fixes the app. The fix merges with no person on the same rule as after Fix it, while `films` is `on` ("The mode") |
+| A choice about appearance, user experience, navigation or meaning | The team writes the change it recommends. It waits on the card with a Merge button |
+| Something the rule never merges alone (sync, the server, the database, sign-in) | It waits for a developer |
+
+It differs from an admin's instruction in three ways. The team takes at most
+one in a run, after what people sent (`FILM_FAULTS_MAX`). The team tries it
+up to 3 times by itself (`ops._note_tries`). And its words change nothing in
+the issue, close no draft and teach the team no rule.
+
 A developer can also merge a draft fix from the ops dashboard: write "merge
 it" in the box on the issue's card. The manager then says `approved` and
 changes nothing; the script checks both, and the draft pull request merges
@@ -170,13 +189,13 @@ waits, or with the pull request a person already merged (`provedRecord` in
 `scripts/user-issues-fix.mjs`). Before 2026-12-16 such a proof reached only
 the answer, and the card still said "not proven".
 
-An instruction can also change the issue in Linear: its status, priority
+An instruction can also change the issue: its status, priority
 or title, a comment, or the issue it duplicates. The manager decides from
 what the admin means, with no list of words, and writes the changes in
 `fix.json` (`linear`, checked by `linearChanges`). The job `open`, which
-holds the Linear key, makes them on this issue only, and only in a run with
+may change issues, makes them on this issue only, and only in a run with
 an admin's instruction, so what people reported cannot ask for one. Claude's
-answer on the card starts with what Linear did or refused (`linearAsked`).
+answer on the card starts with what the change did or was refused (`linearAsked`).
 The deploy's statuses (Deploying, Verifying, Outage) stay with
 `linear-sync.mjs`.
 
@@ -187,7 +206,9 @@ again as each step starts and ends. `scripts/user-issues-steps.mjs`, started
 before Claude, sends the file to the Worker when it changes, and the card
 shows the steps live in the place of the manager's stage. A question gets an
 answer and no change; when the answer finds a change to make, `offer` names
-it and the card shows "Make this change"
+it and the card shows "Make this change". When the admin asks to take the
+draft fix back, `closeDraft` makes the job `open` close its pull request, if
+it is still a draft
 (docs/decisions/2026-12-14-claude-chooses-the-steps-for-each-message.md).
 
 ## The mode
@@ -199,6 +220,12 @@ it and the card shows "Make this change"
 | `ask` | Every fix waits for a developer, except one an admin asked for with Fix it on a tutorial video's card (above). The record says when a fix passed every other part of the rule. This is where it starts. |
 | `on` | A fix that passes the rule merges without a person. |
 | `off` | The team writes no fix. The watch still files issues. |
+
+`films` in the same file is for a fault of the app that a film check found
+(above), whatever `mode` says. `"films": "on"`: its fix merges without a
+person when it passes the rule. Missing, or anything else: it waits for a
+developer, with its Merge button, and while more than 10 fixes wait no new
+one starts.
 
 Only a pull request that a person merges changes the file: no fix may touch
 `.github/`. A file that is missing or odd means `ask`.
@@ -256,7 +283,7 @@ the order of a report: who saw what and where (`context`), what is wrong and
 what they expected (`problem`), the cause (`known`), and the fix
 (`solution`). Its card replaces the watch's lines on the dashboard
 (`withCards`) and, on an issue the watch filed, the watch's summary and
-title in Linear. The fix record keeps the newest card (column `card`,
+title. The fix record keeps the newest card (column `card`,
 migration `20261204170000_user_issue_fix_card.sql`): a record with none
 keeps the last. Caleb Koster, 2026-12-04, on
 [LAN-381](https://linear.app/frontierrandd/issue/LAN-381): "the general
@@ -267,7 +294,7 @@ before explaining it"
 Each card also shows its **Steps**, the oldest first: the watch filed it,
 each try (with the reads of the field diagnostics, the production database
 and the logs it ran first), each plan, the fix and the reviewer, the merge
-and Linear's state, each with its run. The steps of a run on an admin's
+and the issue's state, each with its run. The steps of a run on an admin's
 instruction show under the instruction. Triggers on the issue's tables keep
 them in `ops.user_issue_steps` (migration
 `20261124193000_user_issue_steps.sql`), so the team's scripts write nothing
@@ -300,7 +327,7 @@ never "started a try":
 - A fix with a pull request: the record names it.
 - GitHub refuses to open the pull request: the record says so (no change,
   reason `app`, with GitHub's answer), and the plan tries again in 6 hours.
-  The branch stays, and the Linear issue has a link to open it by hand.
+  The branch stays, and the issue has a link to open it by hand.
 - Claude's change has parts a fix may not have. The empty files that
   Claude Code's own command sandbox leaves (`.env.development`, `.npmrc`,
   `yarn.lock` and others, in any folder) are left out with no word. A
@@ -446,14 +473,17 @@ flowchart LR
    Claude takes first", while `FIX_MAX` has room. `issue.json` then holds `plan`: the last plan, its
    tries and what the probe printed.
 6. The issue's card says what Claude does next and when, never only "not
-   proven". A Linear comment says the same.
+   proven". A comment on the issue says the same.
 7. Each hand-back counts one try, and the issue waits at least 2 hours
    before the next, also when the run's job failed and wrote no plan. A try
    an admin's instruction started does not count. After `PLAN_TRIES` (3)
    tries the timer stops (`next_at` is `infinity`): only a new fact starts
-   the next try, one at a time: the failure comes back (the order's `back`),
-   a merge check finds that a merge did not fix it ("still" or "not"), or an
-   admin sends an instruction. The card says "Claude stopped after 3 tries",
+   the next try, one at a time: a merge check finds that a merge did not
+   fix it ("still" or "not"), or an admin sends an instruction. A failure
+   that comes back is no new fact: it counts as one of the 3 tries
+   (`ops.user_issue_tries.backs`), and it hands over no issue whose plan
+   stopped (2026-12-21: LAN-517's job failed every 12 hours and went to the
+   fix team 9 times). The card says "Claude stopped after 3 tries",
    what Claude found and what it needs (docs/decisions/2026-12-17-prove-once-before-the-merge.md).
    A record with a fix, a decision or no plan removes the plan.
 8. A manager whose run ended before it wrote `fix.json` gave no verdict.
@@ -489,13 +519,25 @@ another kind (`sent`;
 `docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`).
 After those, an open issue whose failure came back goes before every other
 issue (`back`), once for each time the watch keeps its logs after the fix
-team last had the issue ("The logs of the moment" below).
-Inside each part the order is Linear's priority (Urgent, High, Medium or none, Low), then
+team last had the issue ("The logs of the moment" below), at most 3 times in
+a row and never once its plan stopped: only an admin's instruction or a
+merge that did not fix it starts it again
+(`docs/decisions/2026-12-17-prove-once-before-the-merge.md`, amended
+2026-12-21).
+
+While more than `FIX_PULLS_MAX` (10) of the team's pull requests
+(`user-issue/lan-N`) are open, no new fix starts from the order but what a
+person sent (`sent`); the admins' instructions and the pull requests handed
+back to get into main go on (`orderWhilePullsWait()`,
+`docs/decisions/2026-12-21-no-new-fix-while-ten-fixes-wait.md`). A fault that
+a film check found goes on too, but only while `films` is `on`
+(`notesWhilePullsWait()`): its fix then merges alone and adds none that waits.
+Inside each part the order is the issue's priority (Urgent, High, Medium or none, Low), then
 the most people of one of its kinds in 7 days, then how many kinds point to
 it, then how many places the research found with the same mistake, then
 times, then the oldest. Each run reads each open issue's priority with its
 state (`ops.user_issue_priorities`), so a developer who changes a priority
-in Linear changes the order at the next run. The run that files new issues
+on the Issues page changes the order at the next run. The run that files new issues
 reads the order again after it files them, so a new urgent issue goes
 first at once. The job log says each issue's place and why. The Overview's
 "On its way" shows the next run's issues in this order with the same why
@@ -526,7 +568,7 @@ copied from the strategist of the prayer-robin app).
 4. `orderToTake()` takes at most one issue of a group and one of an area
    in a run. It takes none of a group while another of it is in work:
    handed to the fix team in the last 12 hours, or In Progress or In
-   Review in Linear (`held`).
+   Review (`held`).
 5. The manager gets the issue's group in `issue.json` (`group`), with the
    other open issues' titles. It proves for each whether its change takes
    that problem away too, and names in the pull request only the ones it
@@ -534,7 +576,7 @@ copied from the strategist of the prayer-robin app).
    strategist's plan").
 
 The plan is a guess from titles. It changes only the order and what goes
-together in one run. Linear gets no parent issue from it: a parent issue
+together in one run. The issues get no parent issue from it: a parent issue
 comes only after the fix team proves a shared cause. A failed call, or a
 plan the Worker refuses, leaves the order as it was. The job log shows
 only ids and counts; the plan's words are in the database
@@ -579,13 +621,13 @@ flowchart LR
    and the Worker take them out again with the same `maskLogLine`
    (`scripts/watch-model.mjs`, which also takes an address with a letter
    outside ASCII before the @). No log line goes to
-   Linear, a pull request or the job log, which says counts and keys only.
+   an issue, a pull request or the job log, which says counts and keys only.
 4. Claude in the watch reads them in `evidence.logs`. The fix team reads
    every save of the issue's kinds, the newest first, in
    `.user-issues/evidence/logs-kept.json` (`GET /api/user-issues?logs=LAN-12`,
    `ops_user_issue_logs_of()`), named by `issue.json` `evidence.logs`.
 5. A `back` issue goes first in the order at the same run (the step `file`
-   reads the order again), and its Linear issue gets a comment that the
+   reads the order again), and its issue gets a comment that the
    failure came back (`backComment`). A failure that stays gets its logs
    kept again after 12 hours, and goes to the fix team again then.
 
@@ -601,7 +643,7 @@ no fix record, and no run handed them over (`ops_user_issue_untried()` has
 the same rule). Each run tells the Worker
 every issue it handed over (`tried`, kept in `ops.user_issue_tries`), so an
 issue is not tried twice this way, and the ops dashboard knows when Claude
-started on it. An issue a developer has In Progress or In Review in Linear
+started on it. An issue a developer has In Progress or In Review
 is left alone. An issue whose try gave no record comes back only on an
 admin's instruction from its card
 (`docs/decisions/2026-11-21-on-its-way-says-what-happens-next.md`).
@@ -612,7 +654,7 @@ read, is under "This week, you decide".
 
 ## Issues other agents found
 
-Other agents file issues in Linear that the fix team did not take: the
+Other agents file issues that the fix team did not take: the
 nightly phone tests (`scripts/phone-tests.mjs`) and the nightly web tests
 (`scripts/nightly-report.mjs`) file each failing flow or test, titled
 `Nightly: <flow or test> [<phone or browser>]`, and Claude files what it
@@ -626,7 +668,7 @@ for a developer
 
 ```mermaid
 flowchart LR
-  N[Nightly report: Nightly: flow phone<br/>Claude: label Found by Claude] --> L[(Linear)]
+  N[Nightly report: Nightly: flow phone<br/>Claude: label Found by Claude] --> L[(Issues)]
   L --> W[The watch reads<br/>these open issues]
   W --> K[A kind nightly:LAN-x or found:LAN-x,<br/>filed under that issue]
   K --> O[The order: never tried]
@@ -676,7 +718,7 @@ and presents what it finds on the ops dashboard.
    keeps only what it can show with `file:line`. No session has the web.
    Since 2026-12-15 each session's shell runs two reads only, as the fix
    team's: production as agent_reader (`/srv/research/tools/prod-read.mjs`,
-   through the relay) and Linear, queries only (`/srv/research/tools/linear.mjs`,
+   through the relay) and the issues, reads only (`/srv/research/tools/linear.mjs`,
    `scripts/agent-linear.mjs` as root). So the lead proves that a place
    touches people with counts before it keeps it. The job stops both reads,
    and the script removes their folder, before the topic teams, which read
@@ -686,7 +728,7 @@ and presents what it finds on the ops dashboard.
    kept so that it is not found again).
 4. `scripts/agent-research.mjs report` checks the report in code: a place
    must be a file of main, and a recommended item with no place left
-   becomes `watch`. It files a Linear issue (`Research: ...`) for each
+   becomes `watch`. It files an issue (`Research: ...`) for each
    recommended item that has none, and tells the Worker (`research` in
    `server/userIssues.ts`, table `ops.research_items`).
 5. The next run of the watch hands each recommended issue to the fix team,
@@ -697,7 +739,7 @@ and presents what it finds on the ops dashboard.
 
 The ops dashboard shows them on the **Research** page (menu Care), with
 the items of the team that looks ahead: what was found, why it matters,
-where (each place a link to the file on main), its Linear issue, and the
+where (each place a link to the file on main), its issue, and the
 record of its fix when the fix team wrote one. **User issues** links to it
 under its cards. In mode `off` there is no research.
 
@@ -714,7 +756,11 @@ A developer must see what an issue is without reading code. Each card on
    problem on a screen of the UI suite's fixture world. The issue manager
    writes the steps to that screen (`.user-issues/picture.spec.ts`), also
    when it changes nothing, and the job `picture` makes the picture on
-   main. A display fix has two: Before the fix and After the fix.
+   main. A display fix has two: Before the fix and After the fix. A
+   tutorial video that shows an old screen has two as well: a still of the
+   published video (`.user-issues/film-still.json`, `scripts/film-still.mjs`)
+   and the screen on main. One sentence under each says whose screen it is
+   and when (`card.beforeSays`, `card.afterSays`).
 2. **A diagram**, for every other issue (a failed sync, a server job). The
    coordinator writes 2 to 6 steps for each issue it files (`steps` in
    `decisions.json`): where each happens, what happens, and which step goes
@@ -739,7 +785,9 @@ starts, in this order:
 
 1. The issue and what came with it (`fix-context`), as before.
 2. The local stack starts in the background, as the runner, from main.
-3. Claude Code (pinned, as the research team's), the user `fixer` and its own
+3. Claude Code (the one version every agent runs, which says which model
+   "opus" and "sonnet" are: `CLAUDE_VERSION` in `scripts/agent-sandbox.mjs`,
+   held by `scripts/claudeVersion.test.ts`), the user `fixer` and its own
    copy of the repository at `/srv/agent/repo` with its own packages and
    Playwright's browser. The runner's home and temp folder are closed to it.
    The copies of `prod-read.mjs`, `card-words.mjs` and `agent-web.mjs` (as
@@ -758,17 +806,20 @@ starts, in this order:
    <android|ios|both> [tags]` puts the manager's change (the app's code and
    the phone flows only) into `phone-tests.yml` on main, and `phone.mjs wait
    <id>` gives back each phone's flows, errors and pictures, in
-   `/srv/agent/phones/<id>`. The Linear read on `127.0.0.1:47619`
-   (`scripts/agent-linear.mjs`, as root, with the Linear key): `linear.mjs ask
-   '<query>'`, never a mutation, with emails, IP addresses and phone numbers
-   taken out.
+   `/srv/agent/phones/<id>`. The issues read on `127.0.0.1:47619`
+   (`scripts/agent-linear.mjs`, as root, with the job's OIDC token request):
+   `linear.mjs get LAN-12` or `linear.mjs list '<filters>'`, never a change,
+   with emails, IP addresses and phone numbers taken out.
 7. The manager: `claude -p` as `fixer`, with Claude Code's default tools, for
    up to 110 minutes; its verdict, when it wrote none, for 20 more.
 8. The card reader (`agent-sandbox.mjs card-reader`, `scripts/card-reader.mjs`):
    a session as `webreader` with no tool reads only the face of the card in
-   `fix.json` and asks what the words leave open; the manager's session,
-   resumed, writes those words again. At most two tries
-   (`docs/card-words.md`, "A fresh reader reads the face").
+   `fix.json` and asks what the words leave open; a short writer with no
+   tool writes those words again from the card. At the same time a reader
+   and a writer do the same for Claude's reply to an admin and the words
+   beside "Make this change". At most two tries each
+   (`docs/card-words.md`, "A fresh reader reads the face" and "A reply in
+   Talk with Claude").
 
 Then the programs it left stop, the proxy says which listed hosts it opened
 and how many it refused, the web researcher says how many questions it
@@ -819,8 +870,8 @@ Each hour `.github/workflows/claude-sessions.yml` copies the last 3 hours'
 notes into `ops.claude_sessions` through the Worker's `/api/claude-sessions`
 (scripts/claude-sessions.mjs; run it by hand with a `since` time to read
 further back). Each user issue's card then shows the agents in lanes, with
-the tokens of each step: the Steps section's "Show the agent lanes and
-tokens" (apps/admin/src/pageFlow.ts,
+the tokens of each step: the opened card's button "Show the agents'
+diagram" (apps/admin/src/pageFlow.ts,
 docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
 
 ## What it needs
@@ -836,6 +887,19 @@ docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
   own token (`CLAUDE_CODE_OAUTH_TOKEN`), as before the team.
   `.github/workflows/claude-plan.yml` reads, with it, how much of the
   account's week is used, each hour, for the ops dashboard's Overview.
+  **While its plan is full the team waits**
+  (`docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md`):
+  the job `plan` of the watch asks the plan at each run
+  (`node scripts/claude-plan.mjs gate`), and while it is full no issue and
+  no instruction goes to the fix jobs, no pull request goes back to the fix
+  team or becomes a draft, the strategist is not asked and the research does
+  not run. Nothing is taken, so no try is counted, and the first run after
+  the plan starts again takes what waits. The watch's own token has the same
+  gate before "Claude looks": while its plan is full no kind is judged, and
+  the kinds come back at the next run. A manager's session that the plan
+  refused before it used any tool is not a try of the issue: its card says
+  "Claude could not start, because its plan is used up", and the issue comes
+  back in 15 minutes with the same try number.
 - `RELEASE_APP_ID` (variable) and `RELEASE_APP_PRIVATE_KEY` (secret):
   LangQuest's GitHub App, which the tutorial videos' fixes already use. It
   opens the pull request so that its checks start, and turns on its merge.

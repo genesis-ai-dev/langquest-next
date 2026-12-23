@@ -2,8 +2,8 @@
  * The page's own style (page.ts), the first of its parts (pageParts.ts CSS_PARTS): the colours in light and dark,
  * the type, the cards, tables and pills every part uses, and the narrow screen. A part's own rules come after it.
  */
-export const BASE_CSS = `:root { --primary:#5A43D4; --bg:#F5F4F0; --card:#FFFFFF; --raised:#fff; --soft:#F0EEE8; --ink:#16181D; --ink2:#3A3D45; --muted:#6F727B; --line:#E7E5DF; --red:#C03A26; --redbg:#FBE6E1; --orange:#EC835A; --yellow:#E8A317; --blue:#1D5FD6; --amber:#9A5F05; --amberbg:#FBF0D9; --green:#167A4C; --greenbg:#E5F3EB; --grey:#8F9299; --sh:0 1px 2px rgb(20 20 30 / .04), 0 4px 18px rgb(20 20 30 / .05); color-scheme: light; }
-@media (prefers-color-scheme: dark) { :root { --primary:#A48BF0; --bg:#0F0F0E; --card:#1A1A19; --raised:#20201F; --soft:#242422; --ink:#F0EFEC; --ink2:#C3C2B7; --muted:#A3A198; --line:#2C2C2A; --red:#F07A6E; --redbg:#3A1C19; --orange:#EC835A; --yellow:#FAB219; --blue:#3987E5; --amber:#FAB219; --amberbg:#31270F; --green:#5CC28C; --greenbg:#15291A; --grey:#898781; --sh:none; color-scheme: dark; } }
+export const BASE_CSS = `:root { --primary:#5A43D4; --bg:#F5F4F0; --card:#FFFFFF; --raised:#fff; --soft:#F0EEE8; --ink:#16181D; --ink2:#3A3D45; --muted:#6F727B; --line:#E7E5DF; --red:#C03A26; --new:#FF2DAA; --redbg:#FBE6E1; --orange:#EC835A; --yellow:#E8A317; --blue:#1D5FD6; --amber:#9A5F05; --amberbg:#FBF0D9; --green:#167A4C; --greenbg:#E5F3EB; --grey:#8F9299; --sh:0 1px 2px rgb(20 20 30 / .04), 0 4px 18px rgb(20 20 30 / .05); color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --primary:#A48BF0; --bg:#0F0F0E; --card:#1A1A19; --raised:#20201F; --soft:#242422; --ink:#F0EFEC; --ink2:#C3C2B7; --muted:#A3A198; --line:#2C2C2A; --red:#F07A6E; --new:#FF5FBF; --redbg:#3A1C19; --orange:#EC835A; --yellow:#FAB219; --blue:#3987E5; --amber:#FAB219; --amberbg:#31270F; --green:#5CC28C; --greenbg:#15291A; --grey:#898781; --sh:none; color-scheme: dark; } }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
 main { max-width: 1280px; margin: 0 auto; }
@@ -40,6 +40,12 @@ td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top
 td.n, th.n { text-align: end; white-space: nowrap; }
 tr:last-child td { border-bottom: 0; }
 .scroll { overflow-x: auto; }
+tr[hidden] { display: none; }
+.ptabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }
+.ptabs button { min-height: 48px; padding: 0 14px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; font: inherit; font-weight: 600; font-size: 14px; color: var(--ink2); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.ptabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--primary); }
+.ptabs button:hover, .ptabs button:focus-visible { color: var(--ink); }
+button.morerows { margin-top: 10px; min-height: 40px; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 .bad { color: var(--red); } .warn { color: var(--amber); } .good { color: var(--green); }
 button, .button { min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
@@ -53,10 +59,10 @@ input[type=email], input[type=password], input[type=search], input[type=text], t
 .notice.here { grid-column: 1 / -1; margin: 6px 0 0; padding: 10px 12px; font-size: 13.5px; } .notice.here.good { color: var(--green); background: var(--greenbg); }
 .setup { white-space: pre-line; }
 pre { white-space: pre-wrap; word-break: break-word; background: var(--bg); padding: 10px; border-radius: 10px; font-size: 12px; max-height: 360px; overflow: auto; margin: 8px 0; }
-.fb { border-top: 1px solid var(--line); padding: 10px 0; } .fb:first-child { border-top: 0; }
+.fb p { margin: 6px 0; }
 .fb img { max-width: 100%; max-height: 420px; border-radius: 8px; border: 1px solid var(--line); margin-top: 6px; display: block; }
 .tag { display:inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--bg); color: var(--muted); margin-inline-end: 4px; }
-.tag.bad { color: var(--red); background: var(--redbg); } .tag.good { color: var(--green); background: var(--greenbg); }
+.tag.bad { color: var(--red); background: var(--redbg); } .tag.new, .itags .tag.new { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 2px var(--new); } .tag.good { color: var(--green); background: var(--greenbg); }
 .wide { grid-column: 1 / -1; }
 .diag-inline { border-inline-start: 3px solid var(--line); padding-inline-start: 12px; margin: 6px 0 4px; }
 /* Tutorial videos (sources/videos.ts): the admin's list and the workers' list side by side, then each video with its states and a day-by-day timeline. */
@@ -192,5 +198,11 @@ td button { white-space: nowrap; }
 .tmbar .tmbg { fill: var(--soft); } .tmbar .tmfg { fill: var(--green); }
 .tmdays { display: block; height: 84px; max-width: 100%; }
 .tmdays rect { fill: var(--primary); } .tmdays text { font-size: 10.5px; fill: var(--muted); text-anchor: middle; }
+.tmline { display: block; width: 100%; height: auto; max-width: 1000px; margin: 4px 0; }
+.tmline .grid { stroke: var(--line); stroke-width: 1; } .tmline .tick { stroke: var(--muted); stroke-width: 1; }
+.tmline text { font-size: 12px; fill: var(--muted); } .tmline .yl { text-anchor: end; } .tmline .xl { text-anchor: middle; }
+.tmline .area { fill: var(--primary); fill-opacity: .1; } .tmline .ln { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linejoin: round; }
+.tmline .hit { fill: transparent; } .tmline .hit:hover { fill: var(--ink); fill-opacity: .05; }
+.tmline .end { fill: var(--primary); stroke: var(--card); stroke-width: 2; } .tmline .endl { text-anchor: end; font-weight: 600; fill: var(--ink); }
 .tmlinks { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .tmlinks a.button { display: inline-flex; align-items: center; text-decoration: none; }`;

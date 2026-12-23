@@ -20,13 +20,13 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { readingOf } from './claude-plan.mjs';
+import { fullOf, readingOf } from './claude-plan.mjs';
 
 export const TITLE = 'Claude usage';
 export const REPO = 'genesis-ai-dev/langquest-next';
 /** The workflows that start Claude (with the Frontier token), by file. */
 export const WORKFLOWS = ['user-issues.yml', 'linear-sync.yml', 'card-questions.yml', 'tutorial-review.yml', 'tutorials.yml',
-  'phone-tests.yml', 'release-copy-conflict.yml', 'agent-sandbox.yml', 'claude-plan.yml'];
+  'phone-tests.yml', 'release-copy-conflict.yml', 'agent-sandbox.yml', 'claude-plan.yml', 'map-chat.yml'];
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0);
@@ -120,6 +120,18 @@ export function planOf(messages) {
   return { weekFrom: first?.week?.used ?? null, weekTo: last?.week?.used ?? null, fiveHourFrom: first?.fiveHour?.used ?? null, fiveHourTo: last?.fiveHour?.used ?? null };
 }
 
+/**
+ * Pure: whether the plan refused a session before it did any work: no tool call in its messages, and a plan event
+ * that says a window is full. { until } (fullOf) or null. Such a session is not a try: what it took waits for the
+ * plan (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md).
+ */
+export function refusedOf(messages, now = Date.now()) {
+  const list = (Array.isArray(messages) ? messages : []).filter(isObj);
+  if (!list.length) return null;
+  if (list.some((m) => m.type === 'assistant' && Array.isArray(m.message?.content) && m.message.content.some((c) => c?.type === 'tool_use'))) return null;
+  return fullOf(readingOf(list.map((m) => JSON.stringify(m)), new Date(now)), now);
+}
+
 /** Pure: the record one annotation holds. Names and numbers only. */
 export function recordOf({ agent, task, messages }) {
   const clean = (s, n) => String(s ?? '').replace(/[\r\n%]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -192,6 +204,7 @@ export function agentOfJob(workflow, job) {
   if (w === 'release-copy-conflict') return 'release copies';
   if (w === 'agent-sandbox') return 'sandbox check';
   if (w === 'claude-plan') return 'plan reading';
+  if (w === 'map-chat') return 'map chat';
   return w;
 }
 
@@ -209,9 +222,11 @@ async function report(opt) {
           for (const a of notes) if (a.title === 'Claude plan') { try { plan.push(JSON.parse(a.message)); } catch { /* No reading */ } }
         }
         const records = notes.filter((a) => a.title === TITLE).map((a) => parseNote(a.message)).filter(Boolean);
-        jobs.push({ workflow: run.name, run: run.id, attempt: run.run_attempt, job: job.id, name: job.name, event: run.event,
+        // The file's name, not run.name: a workflow with a run-name gives each run its own.
+        const workflow = wf.replace(/\.ya?ml$/, '');
+        jobs.push({ workflow, run: run.id, attempt: run.run_attempt, job: job.id, name: job.name, event: run.event,
           started: job.started_at, completed: job.completed_at, conclusion: job.conclusion,
-          agent: records[0]?.agent ?? agentOfJob(run.name, job.name), records, tokensKnown: records.length > 0 });
+          agent: records[0]?.agent ?? agentOfJob(workflow, job.name), records, tokensKnown: records.length > 0 });
       }
     }
   }

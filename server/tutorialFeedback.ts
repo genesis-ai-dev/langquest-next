@@ -60,7 +60,8 @@ export interface Suggestion {
   reason: string | null;
   /**
    * Claude accepted it itself, as a clear fix (decisions.md 186, amended 2026-11-16): a change to a video's script,
-   * screens or voice with one right answer that Claude checked. `decidedAt` is when; no person decided it.
+   * screens or voice, or (2026-12-22) to the app's words of one language other than English, with one right answer
+   * that Claude checked. `decidedAt` is when; no person decided it.
    */
   clear?: boolean;
   issue: string | null;
@@ -77,6 +78,20 @@ export interface Suggestion {
   pictures?: Picture[];
   /** The same places after its fix was merged and the video filmed again. */
   after?: Picture[];
+  /**
+   * The fault is no longer there (migration 20261222200000_tutorial_answers.sql): the nightly look saw it gone in a
+   * newer film or in a change merged since, and why. The problem ended, and its issue closes as done.
+   */
+  gone?: { at: string; why: string } | null;
+  /** Why it waits on a person, as the last nightly look says: what only a person can choose. Null once answered; also of a change that stopped. */
+  waits?: { at: string; why: string } | null;
+  /**
+   * The change on main that already mended it, as the last look says, when no film shows that yet: nobody has to answer,
+   * and the next look judges it against the new film (docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md).
+   */
+  mended?: { at: string; sha: string } | null;
+  /** The languages whose film a look saw this same fault in, each with when. */
+  seenIn?: Record<string, string>;
   /** Where the fix in the app is, once an admin said "Fix it" (`ops.tutorial_app_json`); null before. */
   app?: AppFix | null;
   inputs: FeedbackInput[];
@@ -95,6 +110,8 @@ export interface AppFix {
   askedAt: string;
   askFirst?: boolean;
   handed?: boolean;
+  /** Claude's look, or the video fix run for a change Claude accepted itself, asked for it: no admin did (docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md). */
+  byClaude?: boolean;
   notes: { at: string; text: string; takenAt: string | null; tries: number; answeredAt: string | null; result: 'changed' | 'answered' | 'none' | null; answer: string | null; pr: number | null }[];
   fix: {
     decision: 'merge' | 'waits' | 'none'; reason: string | null; why: string | null; pr: number | null; verdict: string | null;
@@ -150,10 +167,13 @@ interface Fix {
   /** The Actions run that wrote it. */
   run: string | null;
   note: string | null;
+  /** How many times Claude started it, and when a nightly look started it again after it stopped (scripts/watch-model.mjs triesAgain). */
+  tries?: number;
+  again?: string | null;
 }
 /**
  * The changes Claude makes once a person accepts them, and an admin's instruction (accepted as written); a code
- * change goes to Linear, and a new video is made by a person.
+ * change becomes an issue, unless Claude accepted it itself (`clearKind`), and a new video is made by a person.
  */
 export const FIXABLE_KINDS: readonly StoredSuggestionKind[] = ['script', 'screen', 'voice', 'instruction'];
 
@@ -185,10 +205,13 @@ export function issueOf(s: Suggestion, languageName: (code: string) => string): 
       ...(answers.length ? ['What it answers:', '', ...answers] : []),
       ...(s.reason && s.decision === 'accepted' ? [`Accepted with: ${s.reason}`, ''] : []),
       ...(s.fix?.state === 'failed' && s.fix.note ? [`When Claude tried to change the video: ${s.fix.note.replace(/^why=\w+\n/, '').trim()}`, ''] : []),
-      ...(s.app ? [s.app.handed
+      ...(s.app ? [s.app.byClaude
+        ? 'Claude\'s look at the films found this fault of the app: the agent team changes the app (docs/agent-team.md). The fix merges with no person when it keeps the agent team\'s rule, and then the video is filmed again. A choice about how the app looks or works waits for a developer, with the change ready.'
+        : s.app.handed
         ? 'An admin accepted this change, and Claude found that its cause is in the app: the agent team changes the app (docs/agent-team.md). The fix merges with no person when it keeps the agent team\'s rule, and then the video is filmed again.'
         : `An admin said "Fix it" on the ops dashboard: the agent team changes the app (docs/agent-team.md). ${s.app.askFirst ? 'The admin asked to see the change before it merges.' : 'The fix merges with no person when it keeps the agent team\'s rule, and then the video is filmed again.'}`, ''] : []),
-      s.decision === 'accepted' ? 'Suggested by Claude and accepted on the ops dashboard (docs/tutorial-videos.md, decisions.md 186).'
+      s.app?.byClaude ? 'Found by Claude in its nightly look at the films (docs/tutorial-videos.md, decisions.md 186).'
+        : s.decision === 'accepted' ? 'Suggested by Claude and accepted on the ops dashboard (docs/tutorial-videos.md, decisions.md 186).'
         : 'Claude found this problem in its nightly look at the films. It waits for an answer on the ops dashboard, on the Tutorial videos page: one card for this problem, with this issue\'s number (docs/tutorial-videos.md, decisions.md 186, amended 2026-12-16).'
     ].join('\n')
   };
@@ -201,8 +224,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{40}$/;
 const KEY = /^[A-Za-z0-9_-]{1,40}$/;
 const LANGUAGE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/;
-/** The suggestions Claude may accept itself as clear, and make: a change to a video, never the app or a new video. */
-const CLEAR_KINDS: readonly SuggestionKind[] = ['script', 'screen', 'voice'];
+/**
+ * Whether Claude may accept a suggestion itself as clear, and make it: a change to a video, or the app's words of ONE
+ * language other than English (kind `code` with that `language`); never the rest of the app, or a new video
+ * (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md). As `ops.tutorial_clear_kind`.
+ */
+export function clearKind(kind: string, language: string | null | undefined): boolean {
+  return ['script', 'screen', 'voice'].includes(kind) || (kind === 'code' && !!language && language !== 'en');
+}
 const RUN = new RegExp(`^https://github\\.com/${REPOSITORY.replace('/', '\\/')}/actions/runs/[0-9]{1,20}(/attempts/[0-9]{1,5})?$`);
 /**
  * The phone's disguise (decisions.md 171, DISGUISE in scripts/watch-model.mjs, which the nightly look's script
@@ -215,7 +244,7 @@ const noDisguise = (s: string, where: string): string => {
   return s;
 };
 /** More than a night could bring; a look past them is refused whole. */
-const REVIEW_MAX = { code: 200, comments: 2000, looked: 4000, suggestions: 200, attach: 200, inputs: 100, pictures: 400, accept: 200 } as const;
+const REVIEW_MAX = { code: 200, comments: 2000, looked: 4000, suggestions: 200, attach: 200, inputs: 100, pictures: 400, accept: 200, gone: 200, waits: 200, mended: 200, sameFault: 400 } as const;
 
 /** A code change Claude found, under a key its suggestions can name. */
 interface CodeInput { key: string; sha: string; tutorial: string; pr: number | null; title: string; english: string; at: string }
@@ -228,12 +257,13 @@ export interface Review {
   comments: { id: string; english: string; reply: string; replyEnglish: string }[];
   looked: { input: string; outcome: string | null }[];
   /**
-   * `clear`: Claude accepts it itself (only a change to a video's script, screens or voice); `language`: the film
+   * `clear`: Claude accepts it itself (only what `clearKind` allows, about one video); `language`: the film
    * it is about, when that is not English (a film that fails or is held in one language); `same`: the open
    * suggestion of the same video this one repeats (the same problem in another language, or seen again), which
-   * makes them one problem, with one card and one Linear issue.
+   * makes them one problem, with one card and one Linear issue. `app`: a fault of the app itself, which the agent
+   * team fixes with no person's word first (only kind `code` about one video, never a repeat).
    */
-  suggestions: { kind: SuggestionKind; tutorial: string | null; language: string | null; clear: boolean; title: string; detail: string; inputs: string[]; pictures: Picture[]; same: string | null }[];
+  suggestions: { kind: SuggestionKind; tutorial: string | null; language: string | null; clear: boolean; app: boolean; title: string; detail: string; inputs: string[]; pictures: Picture[]; same: string | null }[];
   attach: { suggestion: string; inputs: string[] }[];
   /**
    * Pictures for a suggestion made before: `now`, for one that has none yet or still waits for a person; `after`,
@@ -243,10 +273,25 @@ export interface Review {
   pictures: { suggestion: string; when: 'now' | 'after'; pictures: Picture[]; title?: string; detail?: string }[];
   /**
    * Waiting suggestions the look now finds clear, and accepts itself (decisions.md 186, amended 2026-12-14): the
-   * database takes only one that changes one video's script, screens or voice, that no admin edited, and that no
-   * comment asked for (`ops_tutorial_reviewed`).
+   * database takes only one about one video that `clearKind` allows, that no admin edited, and that no comment asked
+   * for (`ops_tutorial_reviewed`). `language`: for a `code` suggestion that names none, whose words it changes.
+   * `app`: the cause is in the app, so the agent team changes the app and not the video
+   * (docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md). Also a change that stopped before its
+   * third try, which starts again: `how` says what the next try does another way.
    */
-  accept: { suggestion: string }[];
+  accept: { suggestion: string; language: string | null; app: boolean; how: string | null }[];
+  /**
+   * Suggestions whose fault is no longer there, and how the look saw it: the newest film shows it right, or the
+   * change `sha` merged into main since mended it. The workflow checks each (`goneRefusal` in
+   * scripts/tutorial-review.mjs) and leaves out one that nothing newer than the suggestion shows.
+   */
+  gone: { suggestion: string; why: string; sha: string | null }[];
+  /** Why each other waiting suggestion needs a person: what only a person can choose, in plain words for its card. */
+  waits: { suggestion: string; why: string }[];
+  /** Suggestions that a change on main already mended, which no film shows yet, and when that change was made (the workflow says). */
+  mended: { suggestion: string; sha: string; at: string }[];
+  /** The films that show the fault of an older suggestion again. */
+  sameFault: { suggestion: string; language: string }[];
 }
 
 export class ReviewError extends Error {
@@ -355,15 +400,21 @@ export function parseReview(input: unknown): Review {
     }
     const clear = s['clear'] ?? false;
     if (typeof clear !== 'boolean') throw new ReviewError(`${where}.clear: true or false`);
-    if (clear && !(CLEAR_KINDS.includes(kind as SuggestionKind) && tutorial !== null)) throw new ReviewError(`${where}.clear: only a change to one video's ${CLEAR_KINDS.join(', ')}`);
     const language = s['language'] ?? null;
+    if (clear && !(tutorial !== null && clearKind(kind, typeof language === 'string' ? language : null))) {
+      throw new ReviewError(`${where}.clear: only a change to one video's script, screen or voice, or a code suggestion about the app's words in one language other than English`);
+    }
     if (language !== null && (typeof language !== 'string' || !LANGUAGE.test(language) || tutorial === null)) throw new ReviewError(`${where}.language: an app language's code for the video's film, or null`);
+    const app = s['app'] ?? false;
+    if (typeof app !== 'boolean') throw new ReviewError(`${where}.app: true or false`);
+    if (app && (kind !== 'code' || tutorial === null || clear)) throw new ReviewError(`${where}.app: only on a code suggestion about one video, and not with clear`);
     const pictures = parsePictures(s, where);
     if (pictures.length && tutorial === null) throw new ReviewError(`${where}.pictures: only for a suggestion about a video`);
     const same = s['same'] ?? null;
     if (same !== null && (typeof same !== 'string' || !UUID.test(same) || tutorial === null)) throw new ReviewError(`${where}.same: an open suggestion's id, of the same video, or null`);
+    if (app && same !== null) throw new ReviewError(`${where}.app: not on a repeat; put the suggestion it repeats in accept with "app": true`);
     return {
-      kind: kind as SuggestionKind, tutorial: tutorial as string | null, language: language as string | null, clear, same: same as string | null,
+      kind: kind as SuggestionKind, tutorial: tutorial as string | null, language: language as string | null, clear, app, same: same as string | null,
       title: noDisguise(text(s, 'title', where, 200), `${where}.title`),
       detail: noDisguise(text(s, 'detail', where, 4000), `${where}.detail`), inputs: refs(s, where), pictures
     };
@@ -390,9 +441,40 @@ export function parseReview(input: unknown): Review {
   const accept = (input['accept'] === undefined ? [] : list(input, 'accept', REVIEW_MAX.accept)).map((a, n) => {
     const where = `accept[${n}]`;
     if (!isObj(a) || typeof a['suggestion'] !== 'string' || !UUID.test(a['suggestion'])) throw new ReviewError(`${where}.suggestion: a waiting suggestion's id`);
-    return { suggestion: a['suggestion'] };
+    const language = a['language'] ?? null;
+    if (language !== null && (typeof language !== 'string' || !LANGUAGE.test(language))) throw new ReviewError(`${where}.language: an app language's code, or leave it out`);
+    const app = a['app'] ?? false;
+    if (typeof app !== 'boolean') throw new ReviewError(`${where}.app: true or false`);
+    // Of a change that stopped: what the next try does another way (docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md).
+    const how = a['how'] === undefined || a['how'] === null ? null : noDisguise(text(a, 'how', where, 300), `${where}.how`);
+    return { suggestion: a['suggestion'], language: language as string | null, app, how };
   });
-  return { sha: input['sha'], runUrl: input['runUrl'], code, comments, looked, suggestions, attach, pictures, accept };
+  const answered = (field: 'gone' | 'waits', max: number) => list(input, field, REVIEW_MAX[field]).map((a, n) => {
+    const where = `${field}[${n}]`;
+    if (!isObj(a) || typeof a['suggestion'] !== 'string' || !UUID.test(a['suggestion'])) throw new ReviewError(`${where}.suggestion: a waiting suggestion's id`);
+    return { suggestion: a['suggestion'], why: noDisguise(text(a, 'why', where, max), `${where}.why`), sha: a['sha'] ?? null };
+  });
+  const gone = answered('gone', 900).map((g, n) => {
+    if (g.sha !== null && (typeof g.sha !== 'string' || !SHA.test(g.sha))) throw new ReviewError(`gone[${n}].sha: a commit on main, or leave it out`);
+    return { ...g, sha: g.sha as string | null };
+  });
+  const waits = answered('waits', 300).map(({ suggestion, why }) => ({ suggestion, why }));
+  // Those about a film alone (no `suggestion`) are the look's own check (scripts/tutorial-review.mjs filmProblems): nothing keeps them.
+  const mended = list(input, 'mended', REVIEW_MAX.mended).flatMap((m, n) => {
+    const where = `mended[${n}]`;
+    if (!isObj(m) || typeof m['sha'] !== 'string' || !SHA.test(m['sha'])) throw new ReviewError(`${where}.sha: the change on main that mended it`);
+    if (m['suggestion'] === undefined || m['suggestion'] === null) return [];
+    if (typeof m['suggestion'] !== 'string' || !UUID.test(m['suggestion'])) throw new ReviewError(`${where}.suggestion: a waiting suggestion's id`);
+    if (typeof m['at'] !== 'string' || Number.isNaN(Date.parse(m['at']))) return [];
+    return [{ suggestion: m['suggestion'], sha: m['sha'], at: m['at'] }];
+  });
+  const sameFault = list(input, 'sameFault', REVIEW_MAX.sameFault).map((m, n) => {
+    const where = `sameFault[${n}]`;
+    if (!isObj(m) || typeof m['suggestion'] !== 'string' || !UUID.test(m['suggestion'])) throw new ReviewError(`${where}.suggestion: a waiting suggestion's id`);
+    if (typeof m['language'] !== 'string' || !LANGUAGE.test(m['language'])) throw new ReviewError(`${where}.language: an app language's code`);
+    return { suggestion: m['suggestion'], language: m['language'] };
+  });
+  return { sha: input['sha'], runUrl: input['runUrl'], code, comments, looked, suggestions, attach, pictures, accept, gone, waits, mended, sameFault };
 }
 
 // ---- where each fix is, as the fix jobs say it (POST /api/tutorial-review/fixes) -------------------

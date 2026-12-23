@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
 import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
-import { LIVE_LOGIC } from '../src/pageLive';
-import { REPORT_LOGIC, REPORT_SCRIPT } from '../src/pageReports';
+import { LIVE_LOGIC, LIVE_SCRIPT } from '../src/pageLive';
+import { REPORT_LOGIC, REPORT_MARKS_SCRIPT, REPORT_SCRIPT } from '../src/pageReports';
 import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
 import { readFileSync } from 'node:fs';
 import { pickRun, planOf, runAsk, runStages, stageOf, WORK_STEPS } from '../src/sources/claudeRun';
@@ -156,6 +156,51 @@ describe('what the card says while Claude works (pageLive.ts)', () => {
   });
 });
 
+/**
+ * The page's own reads of the runs (LIVE_SCRIPT liveRead), on a page whose cards wait for Claude, with the
+ * page's helpers as stand-ins: `api` answers /ops/api/run as the Worker does and counts the calls.
+ */
+const livePage = (cards: Row[], runStatus: () => string) => new Function('cards', 'runStatus', `
+  const esc = (s) => String(s ?? '');
+  const userIssuesData = () => ({ notes: {} });
+  const sendClock = () => '', watchSaid = () => 'soon', holdFree = () => {}, outLink = (u, t) => t;
+  const calls = [];
+  const api = async (path) => {
+    calls.push(path);
+    return { run: { id: 1, url: 'https://github.com/o/r/actions/runs/1', status: runStatus(), conclusion: null, createdAt: '2026-12-21T14:30:00Z' }, stages: [], plan: null, readAt: '' };
+  };
+  const reread = async () => {};
+  const els = cards.map((d) => ({ dataset: d, innerHTML: '' }));
+  const document = { visibilityState: 'visible', querySelectorAll: () => els, addEventListener() {} };
+  ${LIVE_LOGIC}
+  ${LIVE_SCRIPT}
+  return { liveRead, calls };
+`)(cards, runStatus) as { liveRead: () => Promise<void>; calls: string[] };
+
+describe('the page reads a run from GitHub only while it runs (LAN-327)', () => {
+  // 13 instructions sent in 15 minutes, as an admin did on 2026-12-21, each with the run the Worker started.
+  const cards = Array.from({ length: 13 }, (_, i) => ({ live: 'LAN-' + (500 + i), since: new Date(Date.parse('2026-12-21T14:28:00Z') + i * 70_000).toISOString(), run: String(50823824500 + i), started: '1' }));
+  const twoHours = 2 * 3600 / 10;
+
+  it('stops reading a run once the run ended, though the card still waits for Claude\'s answer', async () => {
+    const page = livePage(cards, () => 'completed');
+    for (let tick = 0; tick < twoHours; tick++) await page.liveRead();
+    // Each read is two calls to GitHub: on 2026-12-21 the page read each ended run each 10 seconds until the card's 2 hours ran out.
+    expect(page.calls).toHaveLength(13);
+  });
+
+  it('reads a run each 10 seconds while it runs, and stops when it ends', async () => {
+    let status = 'in_progress';
+    const page = livePage(cards.slice(0, 1), () => status);
+    for (let tick = 0; tick < 30; tick++) await page.liveRead();
+    expect(page.calls).toHaveLength(30);
+    status = 'completed';
+    for (let tick = 0; tick < 30; tick++) await page.liveRead();
+    expect(page.calls).toHaveLength(31);
+    expect(page.calls[0]).toBe('/ops/api/run?issue=LAN-500&since=2026-12-21T14%3A28%3A00.000Z&run=50823824500');
+  });
+});
+
 /** The User reports page drawn with the page's helpers as plain stand-ins (as in issues.test.ts). */
 const draw = new Function(`
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
@@ -179,6 +224,7 @@ const draw = new Function(`
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
   ${REPORT_LOGIC}
+  ${REPORT_MARKS_SCRIPT}
   ${REPORT_SCRIPT}
   return { userReportsHtml, data: (d) => { udata = d; }, SENDS };
 `)() as { userReportsHtml: (d: Row) => string; data: (d: Row | null) => void; SENDS: Map<string, Row> };
@@ -202,7 +248,7 @@ describe('a report card talks with Claude in place', () => {
     const sent = draw.userReportsHtml({ reports: [report], test: 0 });
     expect(sent).toContain('<p class="said you wait">Say it on the screen.</p>');
     expect(sent).toContain('Claude got your words');
-    expect(sent).toContain('<span class="ipill claude">Claude acts next</span>');
+    expect(sent).toContain('<span class="ipill claude"><i class="tdot" aria-hidden="true"></i>Claude acts next</span>');
     draw.SENDS.clear();
     draw.data(null);
   });

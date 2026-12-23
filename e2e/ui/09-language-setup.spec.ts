@@ -9,7 +9,7 @@ import {
   back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectToast, field, openAs, openSignedOut, primary, screenText, syncNow, tab, test,
   text, useWorld, waitForApp
 } from './support';
-import { closeSheet, addBareLanguage, contentTemplate, eachBook, expectNotOnScreen, expectOnScreen, expectOrgSent, goBack, guideSetRow, languageChecks, languagePage, orgHome, listingOf, openAsIn, orgRefused, publiclyListed, referenceLibrary, referenceMaterial, reviewFlows, setup, switchNamed } from './setup-helpers';
+import { closeSheet, addBareLanguage, contentTemplate, eachBook, expectNotOnScreen, expectOnScreen, expectOrgSent, goBack, guideSetRow, languageChecks, languagePage, orgHome, listingOf, openAsIn, openKind, orgRefused, publiclyListed, referenceLibrary, referenceMaterial, reviewFlows, setup, switchNamed } from './setup-helpers';
 
 const world = useWorld();
 
@@ -413,6 +413,7 @@ test('SETUP-026 What will help them: FIA\'s language', async ({ page }) => {
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
   await expectOnScreen(page, 'Reference material', 'FIA study guides');
+  await openKind(page, 'guide');
   // The guide set's row: its switch opens the language sheet.
   await guideSetRow(page, 'FIA study guides').click();
   // Several languages may be ticked (decision 84, amended 2026-12-08): each person reads the one they know.
@@ -435,8 +436,9 @@ test('SETUP-027 What will help them: Bibles, study guides and notes', async ({ p
   await openAs(page, w, 'ADMIN');
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
-  // No Bible is in the local library (no source@1): the Bible rows, ticking and the play button need the preview environment.
+  // No Bible is in the local library (no source@1), so the Bible rows, ticking and the play button are not covered.
   await expectOnScreen(page, 'No Bibles yet');
+  await openKind(page, 'guide');
   // A guide that is not a set turns off and on with the same row; no toast offers Undo (decision 134).
   const example = text(page, 'Example study guides');
   if (await example.count()) {
@@ -458,7 +460,11 @@ test('SETUP-028 The "Reference material" page and "Add more"', async ({ page }) 
   await openAs(page, w, 'ADMIN');
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
-  await expectOnScreen(page, 'Reference material', 'Bibles', 'Study guides', 'Key words', /\d+ words? · \d+ with a Alpha word/, 'Notes for translators');
+  await expectOnScreen(page, 'Reference material', 'Bibles', 'Study guides', 'Key words', 'No Bibles yet', 'Notes for translators', 'No notes yet');
+  // Each kind opens to its list, and starts closed (decision 146, amended 2026-12-22).
+  await expectNotOnScreen(page, 'Add more to offer some');
+  for (const kind of ['source', 'guide', 'words', 'note'] as const) await openKind(page, kind);
+  await expectOnScreen(page, /\d+ words? · \d+ with a Alpha word/);
   // Last, the organization's whole shelf (decision 138), not a row in Add more.
   await expectOnScreen(page, 'No Bibles yet', 'No notes yet', 'Add more to offer some', /passages? covered/, 'All reference material');
   await text(page, 'Add more').click();
@@ -649,7 +655,7 @@ test('SETUP-034 Share, let follow and archive a template', async ({ page }) => {
   await page.getByRole('button', { name: /^OpenBible: long sections.*copied from LangQuest/ }).last().click();
   await text(page, 'Unarchive').click();
   await expectToast(page, `${name} is back in the list.`);
-  // Taking an update needs an owner who publishes a newer version: the preview environment.
+  // Taking an update needs an owner who publishes a newer version, so it is not covered here.
   await expectOrgSent(page, w);
   expect(await orgRefused(page, w)).toEqual([]);
 });

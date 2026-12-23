@@ -38,7 +38,7 @@ config.watcher = {
 };
 config.resolver.assetExts.push('wasm');
 // In development the browser fetches the other languages' words from here,
-// with nearby sync's merged in, section by section (scripts/mergeWords.cjs);
+// with nearby sync's and backups' merged in, section by section (scripts/mergeWords.cjs);
 // an export copies them beside the page (src/i18n/catalogs.web.ts,
 // scripts/export-web.mjs).
 const path = require('node:path');
@@ -52,8 +52,10 @@ config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
     const file = path.join(__dirname, 'src/i18n', `${catalog[1]}.json`);
     if (fs.existsSync(file)) {
       const words = JSON.parse(fs.readFileSync(file, 'utf8'));
-      const nearby = path.join(__dirname, 'src/nearby/i18n', `${catalog[1]}.json`);
-      if (fs.existsSync(nearby)) mergeWords(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
+      for (const apart of ['src/nearby/i18n', 'src/backup/i18n']) {
+        const more = path.join(__dirname, apart, `${catalog[1]}.json`);
+        if (fs.existsSync(more)) mergeWords(words, JSON.parse(fs.readFileSync(more, 'utf8')));
+      }
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify(words));
       return;

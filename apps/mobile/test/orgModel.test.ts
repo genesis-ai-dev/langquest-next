@@ -65,7 +65,7 @@ describe('a member row\'s "joined" line', () => {
     addCatalog('fr', JSON.parse(readFileSync(join(__dirname, '../src/i18n/fr.json'), 'utf8')));
     showLanguage('fr');
     try {
-      expect(memberJoined('Traducteur', now - 10_000, now)).toBe('Traducteur · a rejoint à l’instant');
+      expect(memberJoined('Traducteur', now - 10_000, now)).toBe('Traducteur · a rejoint l’équipe à l’instant');
     } finally {
       showLanguage('en');
     }

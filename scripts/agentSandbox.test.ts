@@ -4,7 +4,7 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { allowed, claudeArgs, claudeEnv, containerRules, firewallRules, webFirewallRules, HOSTS, OTHER_SOURCES_OUT, PROXY_PORT, PROXY_URL, sandboxLeftovers, questionRefusal, stackEnv, TOOLS, WEB_LIMITS, WEB_SYSTEM, WEB_TOOLS, webArgs } from './agent-sandbox.mjs';
+import { allowed, claudeArgs, claudeEnv, CLAUDE_VERSION, containerRules, firewallRules, webFirewallRules, HOSTS, OTHER_SOURCES_OUT, PROXY_PORT, PROXY_URL, sandboxLeftovers, questionRefusal, stackEnv, TOOLS, WEB_LIMITS, WEB_SYSTEM, WEB_TOOLS, webArgs } from './agent-sandbox.mjs';
 
 /**
  * The issue manager works as a coding thread does, as a Linux user of its own
@@ -145,7 +145,7 @@ describe('the fix job', () => {
       expect(s, name).not.toMatch(/LINEAR_API_KEY|GITHUB_TOKEN|github\.token/);
     }
     expect(fix).not.toContain('anthropics/claude-code-action');
-    expect(fix).toContain('@anthropic-ai/claude-code@2.1.341');
+    expect(fix).toContain(`@anthropic-ai/claude-code@${CLAUDE_VERSION}`);
   });
 
   it('tells the manager to run the tests itself, ask the web researcher and leave only its change', () => {

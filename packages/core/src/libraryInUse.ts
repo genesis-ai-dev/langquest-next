@@ -62,7 +62,8 @@ const LIBRARY_AUDIO_ONLY_FORMATS: ReadonlySet<string> = new Set(['webm']);
  * phone's kept passages want. Since 2026-12-11 (docs/offline-content-plan.md section 8) also a
  * key-word list's audio that has an address beside its hash, and a film's phone copy with its
  * still picture (`kind: 'film'`: a guide's, a dictionary article's), which only a phone whose kept
- * passages' downloads include videos takes. Never a film that has no phone copy, and not a file
+ * passages' downloads include videos takes. Since 2026-12-18 also the phone's copy of a key-word
+ * list's word's picture (`kind: 'words'`, as its audio) and its videos as films. Never a film that has no phone copy, and not a file
  * named only by its address (`libraryLinksOf`). Sorted by hash, with no repeats.
  */
 export function libraryFilesOf(doc: LibraryDoc): LibraryFile[] {
@@ -88,6 +89,14 @@ export function libraryFilesOf(doc: LibraryDoc): LibraryFile[] {
     case 'material@1':
       // With or without an address beside it: LangQuest's copy by hash is what phones keep and pass on (2026-12-11).
       for (const w of doc.terms ?? []) { const f = mediaFileOf(w.audio, 'audio', false); add(f ? { ...f, kind: 'words' } : undefined, true); }
+      // Its words' pictures, as a phone keeps them (the phone's copy), as its audio; its videos as a guide's films (2026-12-18).
+      for (const w of doc.terms ?? []) {
+        for (const m of w.media ?? []) {
+          if (m.kind === 'video') { film(m); continue; }
+          const f = mediaFileOf(m, 'image', true);
+          if (f && !out.has(f.hash)) add({ ...f, kind: 'words' });
+        }
+      }
       break;
     case 'dictionaryPart@1':
       for (const e of doc.entries ?? []) film(e.video);
@@ -361,19 +370,25 @@ export function docsThisLanguageSetsUp(org: OrgLibrary, state: LanguageState, ge
   return [...out].sort();
 }
 
-/** The type of what lies below a head read a passage at a time: what a person's choice is asked about. */
-const BELOW_TYPE: Readonly<Record<string, ContentTypeId>> = { 'collection@1': 'guides', 'source@1': 'bible-text', 'helps@1': 'helps', 'dictionary@1': 'helps' };
+/**
+ * The types that need what lies below a head read a passage at a time: what a person's choice is asked about. Any one
+ * of them brings the text: a Bible's book names its recordings and a guide its films, so a person who takes only those
+ * needs the documents too, as the app reads them online (`bookHashesFor`, StudyPrefetch.tsx).
+ */
+const BELOW_TYPES: Readonly<Record<string, readonly ContentTypeId[]>> = {
+  'collection@1': ['guides', 'videos'], 'source@1': ['bible-text', 'bible-audio'], 'helps@1': ['helps'], 'dictionary@1': ['helps']
+};
 
 /** Is this the format of an item's head, with its documents below it read a passage at a time (a Bible, a guide collection, study notes, a dictionary)? */
 export function isItemHeadFormat(format: unknown): boolean {
-  return typeof format === 'string' && Object.prototype.hasOwnProperty.call(BELOW_TYPE, format);
+  return typeof format === 'string' && Object.prototype.hasOwnProperty.call(BELOW_TYPES, format);
 }
 
 /**
  * The documents of a language's list (`docsThisLanguageUses`) that a person's choice leaves out
  * (docs/offline-content-plan.md section 6): what lies below a guide collection, a Bible, study
  * notes or a dictionary (`READ_A_PASSAGE_AT_A_TIME`) whose item the choice does not include for
- * its type. A phone does not ask a teammate for these. The head itself always comes, so the
+ * any type that needs it (`BELOW_TYPES`). A phone does not ask a teammate for these. The head itself always comes, so the
  * download's list can name the item, with its numbering and a dictionary's indexes
  * (`DocHead.always`), so the list can say which of its documents some passages need; and so
  * does an item that is one document (a single guide, a list of key words). A document the language is set up with (`docsThisLanguageSetsUp`: its
@@ -390,9 +405,9 @@ export function docsChoiceLeavesOut(
   const kept = new Set<string>();
   for (const root of list) {
     const head = get(root);
-    const type = head ? BELOW_TYPE[head.format] : undefined;
-    if (!head || !type || !head.refs) continue;
-    const to = includes(type, itemOf.get(root)) ? kept : out;
+    const types = head ? BELOW_TYPES[head.format] : undefined;
+    if (!head || !types || !head.refs) continue;
+    const to = types.some((type) => includes(type, itemOf.get(root))) ? kept : out;
     // Everything below it: a Bible's books and their timings, a collection's guides.
     const seen = new Set<string>([root, ...(head.always ?? [])]);
     const queue = head.refs.filter((r) => isHash(r) && !seen.has(r));

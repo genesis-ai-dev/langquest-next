@@ -40,8 +40,8 @@ export function HelpBadge(props: { spot: HelpSpot<unknown>; inset?: boolean }) {
   const part = props.spot.id;
   const what = useMemo<HelpLit | null>(() => (part ? { kind: 'part', part, mark: props.inset ? 'inset' : 'corner', ...(clip ? { clip } : {}), ...(rows ? { rows } : {}), ...(quiet ? { quiet } : {}) } : null),
     [part, props.inset, clip, rows, quiet]);
-  const lit = useLit(what, id);
-  return part ? <View ref={lit.ref} onLayout={lit.onLayout} collapsable={false} style={[touches.none, styles.box]} /> : null;
+  const { ref, onLayout } = useLit(what, id);
+  return part ? <View ref={ref} onLayout={onLayout} collapsable={false} style={[touches.none, styles.box]} /> : null;
 }
 
 /** Keeps a control lit while help is on without numbering it: the ? that turns help off. */
@@ -50,8 +50,8 @@ export function HelpLit() {
   const on = useHelpOn();
   const clip = useContext(HelpClipContext);
   const what = useMemo<HelpLit | null>(() => (on ? { kind: 'lit', ...(clip ? { clip } : {}) } : null), [on, clip]);
-  const lit = useLit(what, id);
-  return what ? <View ref={lit.ref} onLayout={lit.onLayout} collapsable={false} style={[touches.none, styles.box]} /> : null;
+  const { ref, onLayout } = useLit(what, id);
+  return what ? <View ref={ref} onLayout={onLayout} collapsable={false} style={[touches.none, styles.box]} /> : null;
 }
 
 /**
@@ -93,11 +93,11 @@ export function HelpClip(props: { style?: StyleProp<ViewStyle>; children: ReactN
   const id = useId();
   const on = useHelpOn();
   const what = useMemo<HelpLit | null>(() => (on ? { kind: 'clip' } : null), [on]);
-  const lit = useLit(what, id);
+  const { ref, onLayout } = useLit(what, id);
   return (
     <View style={props.style}>
       <HelpClipContext.Provider value={id}>{props.children}</HelpClipContext.Provider>
-      {what ? <View ref={lit.ref} onLayout={lit.onLayout} collapsable={false} style={[touches.none, styles.box]} /> : null}
+      {what ? <View ref={ref} onLayout={onLayout} collapsable={false} style={[touches.none, styles.box]} /> : null}
     </View>
   );
 }

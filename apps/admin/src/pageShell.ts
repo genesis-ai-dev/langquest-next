@@ -1,22 +1,28 @@
 /**
- * The ops dashboard's frame (docs/decisions/2026-11-18-ops-dashboard-menu-and-overview.md):
- * a menu on the left with one line for each section, in three groups, and a
- * top line with the page's title, Look up and Refresh. Each menu line says
- * how many lines its page lists, with a small line of the last 7 days, and
- * shows a dot for its most urgent level, so the state of every section is on
- * every page. Plain
- * JavaScript run inside page.ts's script, like pageStart.ts; everything shown
- * is escaped.
+ * The ops dashboard's frame (docs/decisions/2026-11-18-ops-dashboard-menu-and-overview.md,
+ * as docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md changed it):
+ * a menu on the left and a top line with the page's title, Ask Claude, Look
+ * up and Refresh. The menu has a line for each page of the product and of
+ * care, one line Systems for the pages behind the scenes (its pages show
+ * under it while one of them is open), and the Map. The map of the videos
+ * and the issues (pageStageMap.ts) has a line under Care. A line's number is how
+ * many rows of its page wait on a person, the same number its page and the
+ * Overview say; its dot is its most urgent level, so the state of every page
+ * is on every page. Plain JavaScript run inside page.ts's script, like
+ * pageStart.ts; everything shown is escaped.
  */
 import { GROUPS } from './pageOps';
 
 type GroupId = (typeof GROUPS)[number]['id'];
 
-/** The menu's groups, in order. Every section but Look up (the top line has it) is in exactly one (test/shell.test.ts). */
-export const NAV: readonly { title: string; ids: readonly GroupId[] }[] = [
-  { title: 'The product', ids: ['releases', 'phones', 'people', 'uploads', 'timings', 'safety', 'stores', 'roadmap'] },
-  { title: 'Care', ids: ['userreports', 'userissues', 'research', 'support', 'tutorials', 'nightly'] },
-  { title: 'Behind the scenes', ids: ['jobs', 'database', 'traffic', 'storage', 'access'] }
+/**
+ * The menu's groups, in order. Every section but Look up (the top line has it) is in exactly one (test/shell.test.ts).
+ * A group with 'fold' is one menu line that opens a page with a row for each of its sections (#systems).
+ */
+export const NAV: readonly { title: string; ids: readonly GroupId[]; fold?: string }[] = [
+  { title: 'The product', ids: ['releases', 'phones', 'people', 'uploads', 'safety', 'roadmap'] },
+  { title: 'Care', ids: ['userreports', 'userissues', 'issues', 'research', 'support', 'tutorials', 'nightly'] },
+  { title: 'Systems', ids: ['jobs', 'database', 'traffic', 'storage', 'access', 'timings'], fold: 'systems' }
 ];
 
 /** One small line drawing for each menu line and map box: the inside of an svg, 24 by 24. */
@@ -28,8 +34,8 @@ export const ICONS: Readonly<Record<string, string>> = {
   uploads: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V15"/>',
   timings: '<path d="M4 18V6M8 18V9M12 18V4M16 18v-7M20 18V8"/><path d="M3 21h18"/>',
   safety: '<path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
-  stores: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/>',
   userissues: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>',
+  issues: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   userreports: '<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M12 8v3.5M12 13.5v.01"/>',
   research: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
   roadmap: '<path d="M4 6h9M4 12h13M4 18h6"/><circle cx="17" cy="6" r="2"/><circle cx="20" cy="18" r="2"/>',
@@ -42,11 +48,16 @@ export const ICONS: Readonly<Record<string, string>> = {
   storage: '<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/>',
   access: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
   all: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  systems: '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>',
+  stages: '<rect x="3" y="4" width="7" height="5" rx="1.2"/><rect x="14" y="4" width="7" height="5" rx="1.2"/><rect x="14" y="15" width="7" height="5" rx="1.2"/><path d="M10 6.5h4M17.5 9v6M14 17.5H8.5a2 2 0 01-2-2V9"/>',
+  map: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 6h10M6 7.7l5 8.6M18 7.7l-5 8.6"/>',
+  ask: '<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M9.5 9a2.5 2.5 0 114 2c-.9.6-1.5 1-1.5 2M12 15v.01"/>',
   web: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
   go: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   alert: '<path d="M12 3l10 17H2z"/><path d="M12 10v4M12 17v.01"/>',
   look: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>',
   refresh: '<path d="M20 12a8 8 0 11-2.6-5.9M20 4v4h-4"/>',
+  gauge: '<path d="M4 17a8 8 0 1116 0"/><path d="M12 17l4-5"/><path d="M4 20h16"/>',
   bell: '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 004 0"/>',
   person: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/>',
   merge: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 3-6 2-9 4.5"/>'
@@ -70,9 +81,8 @@ export const SHELL_CSS = String.raw`
 .nav a .count { font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 1px 7px; border-radius: 999px; background: var(--line); color: var(--ink); }
 .nav a .count.urgent, .nav a .count.problem { background: var(--redbg); color: var(--red); } .nav a .count.watch { background: var(--amberbg); color: var(--amber); }
 .nav a[aria-current="page"] .count { background: rgb(255 255 255 / .2); color: var(--card); }
-.nav a svg.nspk { flex: none; width: 30px; margin-inline-end: -4px; height: 14px; overflow: visible; fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.nav a svg.nspk circle { fill: var(--muted); stroke: none; } .nav a svg.nspk .tipz { fill: transparent; stroke: none; }
-.nav a[aria-current="page"] svg.nspk { stroke: var(--card); } .nav a[aria-current="page"] svg.nspk circle { fill: var(--card); }
+.nav a.sub { padding-inline-start: 26px; min-height: 32px; font-size: 13px; }
+.nav .group.sep { padding: 0; margin: 8px 10px 6px; border-top: 1px solid var(--line); }
 .nav a .dot { margin-top: 0; width: 8px; height: 8px; }
 .nav a .dot.off { background: transparent; border: 1.5px solid var(--grey); }
 svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -107,73 +117,35 @@ export const SHELL_HTML = String.raw`
 /** Pure: apps/admin/test/shell.test.ts runs it with new Function. */
 export const SHELL_LOGIC = String.raw`
 /**
- * How many issues a line counts for: its 'count' when it names several that an admin looks at one by one
- * (section.ts Alert count: "20 user issues open in Linear" is 20), else 1. navCounts.ts lineCount is the same.
+ * What each section's menu line says. 'count' is how many rows of its page
+ * wait on a person: its lines under Needs you and You decide (acts(line,
+ * part) says which: pageSummary.ts lineBucket), each line one row whatever
+ * number its words name, so the menu, the page and the Overview say the same
+ * number. Without acts, a line of Act now or Fix soon. 'dot' is its most
+ * urgent level, else 'off' when no part is connected, 'wait' while a part has
+ * not answered, or 'ok'. A part that could not be read is the dashboard's own
+ * fault: it turns the dot to Watch and adds no row.
  */
-function lineCount(a) {
-  const n = a && a.count;
-  return typeof n === 'number' && Number.isFinite(n) && n > 1 ? Math.floor(n) : 1;
-}
-
-/**
- * What each section's menu line says: 'count' is how many issues its page
- * lists (Needs you, On its way and Watching: pageSummary.ts groupLines), each
- * line as its lineCount, so "20 user issues open" counts 20; a part that
- * could not be read counts one. 'dot' is its most urgent
- * level, else 'off' when no part is connected, 'wait' while a part has not
- * answered, or 'ok'. A part that could not be read is a line to watch, as on
- * the Overview. The watch for user issues keeps the same count each day
- * (navCounts.ts), for the line of the last 7 days.
- */
-function navState(sections, results, levels) {
+function navState(sections, results, levels, acts) {
   const out = {};
+  const needs = acts || ((a) => a.level === 'urgent' || a.level === 'problem');
   for (const g of sections) {
     if (!g.parts.length) continue;
-    const got = g.parts.map((p) => results[p]).filter(Boolean);
-    const alerts = got.flatMap((s) => s.alerts || []);
-    const unread = got.filter((s) => s.state === 'error').length;
-    const top = levels.find((l) => alerts.some((a) => (levels.includes(a.level) ? a.level : 'watch') === l)) || (unread ? 'watch' : null);
-    out[g.id] = { count: alerts.reduce((n, a) => n + lineCount(a), 0) + unread, dot: top || (got.length < g.parts.length ? 'wait' : got.every((s) => s.state === 'off') ? 'off' : 'ok') };
+    const got = g.parts.filter((p) => results[p]);
+    const lines = got.flatMap((p) => (results[p].alerts || []).map((a) => [a, p]));
+    const unread = got.filter((p) => results[p].state === 'error').length;
+    const top = levels.find((l) => lines.some(([a]) => (levels.includes(a.level) ? a.level : 'watch') === l)) || (unread ? 'watch' : null);
+    out[g.id] = { count: lines.filter(([a, p]) => needs(a, p)).length, dot: top || (got.length < g.parts.length ? 'wait' : got.every((p) => results[p].state === 'off') ? 'off' : 'ok') };
   }
   return out;
 }
 
-/** The days of the menu's line: the 7 UTC days before today, and today. */
-const NAV_DAYS = 8;
-/**
- * The first day the watch kept issues, not lines (2026-12-02): a day before it kept "20 user issues open"
- * as 1, so the line leaves it out rather than draw a rise that did not happen.
- */
-const NAV_ISSUES_FROM = '2026-12-02';
-/**
- * A page's counts for the menu's line, oldest first: each of the 7 days before today as the watch kept it
- * (diag.ops_nav_counts: [[day, count], ...]), null for a day it kept none, and today's count as the page
- * shows it now, so the line ends at the menu's number.
- */
-function navTrend(days, now, today) {
-  const kept = {};
-  for (const d of days || []) if (Array.isArray(d) && typeof d[1] === 'number' && String(d[0]).slice(0, 10) >= NAV_ISSUES_FROM) kept[String(d[0]).slice(0, 10)] = d[1];
-  const out = [];
-  for (let i = NAV_DAYS - 1; i > 0; i--) out.push(kept[new Date(today - i * 86400000).toISOString().slice(0, 10)] ?? null);
-  out.push(now);
-  return out;
-}
-
-/**
- * The small line of a page's counts: up when the count grew, down when it fell. Nothing while fewer than two
- * days have a count, or while every count is zero.
- */
-function navSpark(values) {
-  const pts = values.map((v, i) => (v === null || v === undefined ? null : [i, v])).filter(Boolean);
-  if (pts.length < 2 || pts.every((p) => p[1] === 0)) return '';
-  const w = 30, h = 14, hi = Math.max(1, ...pts.map((p) => p[1]));
-  const x = (i) => 1.5 + (i * (w - 3)) / (values.length - 1), y = (v) => h - 1.5 - (v / hi) * (h - 3);
-  const line = pts.map((p) => x(p[0]).toFixed(1) + ',' + y(p[1]).toFixed(1)).join(' ');
-  const end = pts[pts.length - 1];
-  const tip = 'Last 7 days: ' + values.map((v) => (v === null || v === undefined ? '–' : String(v))).join(' · ');
-  return '<svg class="nspk" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + tip + '">' +
-    '<polyline points="' + line + '"/><circle cx="' + x(end[0]).toFixed(1) + '" cy="' + y(end[1]).toFixed(1) + '" r="1.8"/>' +
-    '<rect class="tipz" width="' + w + '" height="' + h + '" data-tip="' + tip + '"/></svg>';
+/** A folded group's one line (NAV fold): the rows of all its pages, and the most urgent of their dots. */
+function navFold(ids, st, levels) {
+  const all = ids.map((id) => st[id]).filter(Boolean);
+  const order = levels.concat(['wait', 'ok', 'off']);
+  const dot = order.find((d) => all.some((x) => x.dot === d)) || 'ok';
+  return { count: all.reduce((n, x) => n + x.count, 0), dot: all.length && all.every((x) => x.dot === 'off') ? 'off' : dot };
 }
 `;
 
@@ -182,34 +154,49 @@ export const SHELL_SCRIPT = String.raw`
 const svgIcon = (name) => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (SHAPES[name] || '') + '</svg>';
 const DOT_SAID = { urgent: 'Act now', problem: 'Fix soon', watch: 'Watch', off: 'Not connected' };
 
-/** Each page's counts of the last 8 days (diag.ops_nav_counts), or null before the page read them. */
-let navHist = null;
-function takeNavHist(read) {
-  navHist = read === undefined ? navHist || {} : read || {};
-  drawNav();
+function navLine(href, icon, title, here, st, sub) {
+  const n = st ? st.count : 0;
+  const count = n ? '<span class="count ' + esc(st.dot) + '" aria-label="' + n + (n === 1 ? ' waits on you' : ' wait on you') + '">' + num(n) + '</span>' : '';
+  const dot = st && DOT_SAID[st.dot] ? '<span class="dot ' + st.dot + '" role="img" aria-label="' + DOT_SAID[st.dot] + '"></span>' : '';
+  return '<a href="' + href + '"' + (sub ? ' class="sub"' : '') + (here ? ' aria-current="page"' : '') + '>' + svgIcon(icon) + '<span>' + esc(title) + '</span>' + count + dot + '</a>';
 }
 
-function navLine(href, icon, title, here, st, days) {
-  const n = st ? st.count : 0;
-  const count = n ? '<span class="count ' + esc(st.dot) + '" aria-label="' + n + (st.open ? (n === 1 ? ' open problem a person sent' : ' open problems people sent') : (n === 1 ? ' issue' : ' issues')) + '">' + num(n) + '</span>' : '';
-  const spark = n && days ? navSpark(navTrend(days, n, Date.now())) : '';
-  const dot = st && DOT_SAID[st.dot] ? '<span class="dot ' + st.dot + '" role="img" aria-label="' + DOT_SAID[st.dot] + '"></span>' : '';
-  return '<a href="' + href + '"' + (here ? ' aria-current="page"' : '') + '>' + svgIcon(icon) + '<span>' + esc(title) + '</span>' + spark + count + dot + '</a>';
+/**
+ * Each page's menu state: navState with the rows that wait on a person (pageSummary.ts pageActs), so a page
+ * whose work is a list of its own (User issues, Research, Tutorial videos, User reports) counts that list.
+ */
+function navNow() {
+  const st = navState(SECTIONS, results, LEVELS);
+  for (const g of SECTIONS) {
+    if (!st[g.id]) continue;
+    const acts = pageActs(g);
+    st[g.id].count = acts.need + acts.decide;
+    // User reports raise no line of their own (each is a user issue): open problems people sent say Fix soon.
+    if (g.id === 'userreports' && acts.need && st[g.id].dot !== 'urgent') st[g.id].dot = 'problem';
+  }
+  return st;
 }
 
 function drawNav() {
   const v = view();
-  const st = navState(SECTIONS, results, LEVELS);
-  // User reports raise no line of their own (each is a user issue): the menu counts its open problems and says Fix soon.
-  const rp = results.userreports && results.userreports.state === 'ok' ? reportsOpen(results.userreports.data.reports) : 0;
-  if (rp && st.userreports) st.userreports = { count: rp, open: true, dot: st.userreports.dot === 'urgent' ? 'urgent' : 'problem' };
+  const st = navNow();
+  const inFold = (grp) => (v.name === 'fold' && v.id === grp.fold) || (v.name === 'group' && grp.ids.includes(v.id));
+  const page = (id, sub) => navLine('#g/' + id, id, titleOf(id), v.name === 'group' && v.id === id, st[id], sub);
   $('nav').innerHTML = navLine('#', 'overview', 'Overview', v.name === 'start') +
-    NAV.map((grp) => '<div class="group">' + esc(grp.title) + '</div>' +
-      grp.ids.map((id) => navLine('#g/' + id, id, titleOf(id), v.name === 'group' && v.id === id, st[id], navHist && navHist[id])).join('')).join('') +
-    '<div class="group">Everything</div>' + navLine('#all', 'all', 'All sections', v.name === 'all');
-  const title = v.name === 'start' ? 'Overview' : v.name === 'all' ? 'All sections' : titleOf(v.id);
+    NAV.map((grp) => grp.fold
+      // One line for the group; its pages show under it while one of them, or the group's page, is open.
+      ? '<div class="group sep"></div>' + navLine('#' + grp.fold, grp.fold, grp.title, v.name === 'fold' && v.id === grp.fold, navFold(grp.ids, st, LEVELS)) +
+        (inFold(grp) ? grp.ids.map((id) => page(id, true)).join('') : '')
+      : '<div class="group">' + esc(grp.title) + '</div>' + grp.ids.map((id) => page(id)).join('') +
+        // The map of how the videos and the issues go through their stages stands with their pages.
+        (grp.ids.includes('issues') ? navLine('#stages', 'stages', STAGES_TITLE, v.name === 'stages') : '')).join('') +
+    navLine('#map', 'map', 'Map', v.name === 'map');
+  const title = v.name === 'start' ? 'Overview' : v.name === 'all' ? 'All sections' : v.name === 'map' ? 'Map' : v.name === 'stages' ? STAGES_TITLE : v.name === 'fold' ? (NAV.find((n) => n.fold === v.id) || {}).title || v.id : titleOf(v.id);
   $('view-title').textContent = title;
   document.title = title + ' · LangQuest operations';
   document.body.classList.toggle('view-group', v.name === 'group');
+  document.body.classList.toggle('view-stages', v.name === 'stages');
+  // Ask Claude about the page in view, from the top line (pageAsk.ts).
+  drawAskTop();
 }
 `;

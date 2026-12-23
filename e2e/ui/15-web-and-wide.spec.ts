@@ -14,7 +14,7 @@ import {
 import { browserStateFor, signIn } from './fixture';
 import { inviteRole } from './people-helpers';
 import { expectParts } from './06-recording-helpers';
-import { addNote, caughtUp, deviceAs, openRecord, openSync, quietReloads, setOffline, SYNC_CLEAR, syncChip, toTab } from './sync-helpers';
+import { addNote, caughtUp, deviceAs, openRecord, openSync, passageAs, quietReloads, setOffline, SYNC_CLEAR, syncChip, toTab } from './sync-helpers';
 
 const world = useWorld();
 
@@ -255,7 +255,7 @@ test('WEB-010 Where the tabs show @wide', async ({ page }) => {
     if (!phone) await expect(tab(page, 'map')).toHaveAttribute('aria-selected', 'true');
     await toTab(page, 'me');
     // Me shows the tabs: on a phone they go once the pushed screen has slid in.
-    await button(page, /^Sync and offline[ ,.]/).click();
+    await button(page, /^Sync[ ,.]/).click();
     await expect.poll(tabsOn, { message: `sync at ${width}` }).toBe(!phone);
     if (!phone) {
       await expect(tab(page, 'me')).toHaveAttribute('aria-selected', 'true');
@@ -550,8 +550,8 @@ test('WEB-020 The tab title names the screen', async ({ page }) => {
   await expect(page).toHaveTitle('Passage Record · LangQuest');
   await toTab(page, 'me');
   await expect(page).toHaveTitle('Me · LangQuest');
-  await button(page, /^Sync and offline[ ,.]/).click();
-  await expect(page).toHaveTitle('Sync and offline · LangQuest');
+  await button(page, /^Sync[ ,.]/).click();
+  await expect(page).toHaveTitle('Sync · LangQuest');
   await back(page).click();
   await byId(page, 'me-account').click();
   await expect(page).toHaveTitle('Edit Account · LangQuest');
@@ -774,4 +774,65 @@ test('WEB-027 The web app needs a connection to open', async ({ page, context })
   await expect.poll(() => waiting(page, w.orgId), { timeout: 30_000 }).toBe(0);
   await toTab(page, 'work');
   await expect(syncChip(page)).toHaveAccessibleName(SYNC_CLEAR, { timeout: 30_000 });
+});
+
+// A browser cannot open the app without a connection (WEB-027), so it offers nothing to keep for offline
+// (docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md). What a phone offers is MAP-020, MAP-036 and SYNC-001.
+for (const width of [390, 1280]) {
+  test(`WEB-029 TRANS at ${width} px The web app offers nothing to keep for offline`, async ({ browser }) => {
+    const w = world();
+    const { context, page } = await deviceAs(browser, w, 'TRANS', { width, height: 900 });
+    await caughtUp(page, w, 'TRANS');
+    const offers = page.locator('[data-testid^="download-"], [data-testid^="work-download-"], [data-testid^="book-offline"], [data-testid="book-status"], [data-testid="passage-offline"]').locator('visible=true');
+    const none = async (where: string) => {
+      await expect(offers, where).toHaveCount(0);
+      expect(await screenText(page), where).not.toMatch(/Offline storage|on this device|for offline/i);
+    };
+    // My Work's rows, three of them passages to record, end with their chevron.
+    await expect(text(page, 'Then')).toBeVisible();
+    await none('My Work');
+    // A book: how many of its passages are recorded, then the passages.
+    await tab(page, 'map').click();
+    await button(page, /^Luke\./).click();
+    await expect(text(page, /\d+ of 97 recorded$/)).toBeVisible();
+    await expect(page.locator('[data-testid^="row-"]').locator('visible=true').first()).toBeVisible();
+    await none('Luke');
+    await button(page, 'Filter').click();
+    await expect(text(page, 'Show only the passages that match')).toBeVisible();
+    await expect(text(page, 'What the download buttons mean')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Close' }).locator('visible=true').first().click({ position: { x: 10, y: 10 } });
+    // A passage kept for TRANS as TRANS's own work, unasked: no line says so.
+    await openRecord(page, w, 'P-NEEDS');
+    await none('P-NEEDS');
+    // Me and the Sync screen: what is sent, and what to do when the connection drops.
+    await toTab(page, 'me');
+    await expect(button(page, /^Sync[ ,.]/)).toContainText('All uploaded', { timeout: 30_000 });
+    await openSync(page);
+    await expect(title(page)).toHaveText('Sync');
+    await expect(button(page, /^Uploads\. All uploaded/)).toBeVisible();
+    await expect(byId(page, 'sync-ready')).toHaveCount(0);
+    await expect(text(page, 'If the connection drops')).toBeVisible();
+    await expect(text(page, /To work offline, use LangQuest on a phone\.$/)).toBeVisible();
+    await none('Sync');
+    // The picture is no taller on a wide window than on a phone's.
+    expect((await byId(page, 'transit-scene').boundingBox())!.width).toBeLessThanOrEqual(400);
+    await context.close();
+  });
+}
+
+test('WEB-029 REV A browser keeps the recordings of a person\'s own passages, unasked, for an open tab offline', async ({ page, context }) => {
+  const w = world();
+  await openAs(page, w, 'REV');
+  await caughtUp(page, w, 'REV');
+  // P-SUBMITTED was asked of REV, so its recordings come by themselves; nothing on screen says when.
+  const hashes = (await passageAs(w, 'REV', w.passages['P-SUBMITTED'].unitId)).view.latest!.cardHashes;
+  expect(hashes.length).toBeGreaterThan(0);
+  await expect.poll(async () => (await browserTraces(page)).files.filter((name) => hashes.some((h) => name.includes(h))).length, { timeout: 60_000 }).toBe(hashes.length);
+  await setOffline(context, true);
+  await openRecord(page, w, 'P-SUBMITTED');
+  await button(page, /^Do the peer (check|review)$/).click();
+  // Listen is open: the version plays, and the reviewer may go on to decide.
+  await expect(button(page, /^Play Version 1 · recorded by /)).toBeEnabled({ timeout: 30_000 });
+  await expect(button(page, 'Next: decide')).toBeEnabled();
+  await setOffline(context, false);
 });

@@ -5,6 +5,7 @@
 // waiting, MAP-034 gives TRANS Bravo). Phone-only tests are Maestro flows
 // (apps/mobile/test/maestro/flows/MAP-*.yaml).
 import type { Browser, Page } from '@playwright/test';
+import { asPhone } from '../asPhone';
 import {
   addLanguages, chapterUnits, createEmptyOrg, finishPassages, headerTitle, headings, invite, labels, leaveBookWaiting, settled
 } from './nav-helpers';
@@ -33,8 +34,9 @@ async function open(page: Page, who: AccountKey): Promise<void> {
   await syncNow(page);
 }
 
-async function device(browser: Browser, who: AccountKey, width = 430) {
-  const context = await browser.newContext({ viewport: { width, height: 932 } });
+async function device(browser: Browser, who: AccountKey, opts: { asPhone?: boolean } = {}) {
+  const context = await browser.newContext({ viewport: { width: 430, height: 932 } });
+  if (opts.asPhone) await asPhone(context);
   const page = await context.newPage();
   await open(page, who);
   return { context, page };
@@ -57,6 +59,9 @@ const search = (page: Page) => page.getByTestId('map-search').locator('visible=t
 /** A passage's row in a book's list (decisions.md 166): its spoken label starts with its title. */
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const row = (page: Page, title: string) => button(page, new RegExp(`^${escaped(title)}\\.`));
+/** A row's small marks, first to last: its recording, then one for each step (PassageMarks.tsx). */
+const rowMarks = (page: Page, k: PassageKey) => page.getByTestId(`row-${W().passages[k].unitId}`).locator('visible=true').locator('[data-testid^="step-mark-"]')
+  .evaluateAll((all) => all.map((m) => m.getAttribute('data-testid')!.replace('step-mark-', '')));
 /** The same, showing more of the book until it is drawn (25 at a time, UI audit finding 122). */
 const bookPassage = (page: Page, title: string) => bookRow(page, new RegExp(`^${escaped(title)}\\.`));
 /** Every passage of the book, Show more until none is left. */
@@ -74,8 +79,9 @@ const DOWNLOAD_ALL = /^Download( · .+)?$/;
  * Where Luke's passages stand on this device, in its header under how many are recorded: none, some or all, or on the
  * way; all of them, with what they lack (the web UI tests' Bible Brain is out of reach, so reference audio can't come).
  * Before any is chosen, the passages kept as the person's work are counted apart while they come (Carl, 2026-12-02).
+ * While a bar counts the files, the header says the state alone (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md).
  */
-const BOOK_STATUS = /^(Checking this device…|Not on this device|\d+ of 97 on this device|On this device( · .+)?|(Downloading for offline|Waiting to download) · \d+ of 97|(Downloading|Waiting to download) your passages · \d+ of \d+)$/;
+const BOOK_STATUS = /^(Checking this device…|Not on this device|\d+ of 97 on this device|On this device( · .+)?|(Downloading for offline|Waiting to download)( · \d+ of 97 passages)?|(Downloading|Waiting to download) your passages( · \d+ of \d+ passages?)?)$/;
 const closeSheet = (page: Page) => page.getByRole('button', { name: 'Close' }).locator('visible=true').first().click({ position: { x: 10, y: 10 } });
 
 // ---- All languages -------------------------------------------------------------------------
@@ -201,7 +207,11 @@ for (const who of ['TRANS', 'VIEW'] as const) {
     // Each row with its summary (people's names arrive from the server after the record).
     await expect.poll(async () => (await labels(page)).some((l) => l.startsWith(`${label('P-SUBMITTED')}. Waiting on Rita Reviewer`))).toBe(true);
     expect((await labels(page)).some((l) => l.startsWith(`${label('P-CHECK')}. Next: Consultant`))).toBe(true);
-    expect(await screen(page)).toMatch(new RegExp(`2/4 ${label('P-CHECK')}.*0/4 ${label('P-SUBMITTED')}`));
+    // The steps behind each, of those its page numbers: Record and the checks. No guide is offered here (with one, PASS-003).
+    await expect.poll(() => screen(page)).toMatch(new RegExp(`3/5 ${label('P-CHECK')}.*1/5 ${label('P-SUBMITTED')}`));
+    // The recording, then a mark for each step: two are done, the checkpoint is not, and the last waits for it.
+    expect(await rowMarks(page, 'P-CHECK')).toEqual(['recorded', 'approved', 'approved', 'todo', 'locked']);
+    expect(await rowMarks(page, 'P-SUBMITTED')).toEqual(['recorded', 'asked', 'todo', 'todo', 'locked']);
     await button(page, new RegExp(`^${label('P-SUBMITTED')}\\.`)).click();
     await expect.poll(() => headerTitle(page)).toBe(label('P-SUBMITTED'));
     await back(page).click();
@@ -302,7 +312,7 @@ for (const who of ['TRANS', 'COORD'] as const) {
 for (const who of ['TRANS', 'VIEW'] as const) {
   test(`MAP-020 ${who} A book divided into passages lists them, each with its download button @p0`, async ({ browser }) => {
     await luke3Done();
-    const { context, page } = await device(browser, who);
+    const { context, page } = await device(browser, who, { asPhone: true });
     await alphaMap(page);
     await button(page, /^Luke\./).click();
     await expect.poll(() => headerTitle(page)).toBe('Luke');
@@ -361,7 +371,9 @@ test('MAP-022 A passage opens from its row, and Back comes to the book', async (
   await button(page, /^Luke\./).click();
   // Luke 14's passages one after another, with the steps of the one in review.
   await (await bookPassage(page, label('P-BT'))).scrollIntoViewIfNeeded();
-  expect(await screen(page)).toMatch(new RegExp(`0/4 ${label('P-BT')}`));
+  await expect.poll(() => screen(page)).toMatch(new RegExp(`1/5 ${label('P-BT')}`));
+  // One of the first step's two checks is done: its mark is half full, and the number waits for both.
+  expect(await rowMarks(page, 'P-BT')).toEqual(['recorded', 'partly', 'todo', 'todo', 'locked']);
   await (await bookPassage(page, label('P-NEEDS'))).click();
   await expect.poll(() => headerTitle(page)).toBe(label('P-NEEDS'));
   await back(page).click();
@@ -466,6 +478,7 @@ test('MAP-034 Switching language from the map', async ({ page }) => {
 });
 
 test('MAP-035 The viewer\'s map is read-only', async ({ page }) => {
+  await asPhone(page);
   await open(page, 'VIEW');
   await alphaMap(page);
   await expect(button(page, /^Next: /)).toHaveCount(0);
@@ -493,8 +506,8 @@ test('MAP-035 The viewer\'s map is read-only', async ({ page }) => {
 
 // A book has its own download button (docs/decisions/2026-11-20-a-book-has-its-own-download-button.md, LAN-316).
 test('MAP-036 A whole book downloads for offline with one button', async ({ browser }) => {
-  // A device of its own: what is kept is the device's, and VIEW keeps nothing by default.
-  const { context, page } = await device(browser, 'VIEW');
+  // A device of its own: what is kept is the device's, and VIEW keeps nothing by default. A phone's: the web offers none (WEB-029).
+  const { context, page } = await device(browser, 'VIEW', { asPhone: true });
   await alphaMap(page);
   await button(page, /^Luke\./).click();
   await expect.poll(() => headerTitle(page)).toBe('Luke');
@@ -557,12 +570,12 @@ test('MAP-036 A whole book downloads for offline with one button', async ({ brow
   await primary(page).click();
   // Every passage is kept, and no row offers a download any more.
   await expect(byId(page, 'book-offline-download')).toHaveCount(0);
-  // Where the button was, how many of the files the passages need are here, until all are; the header counts passages.
+  // Where the button was, how many of the files the passages need are here, until all are; the header says the state, with no second count.
   const progress = byId(page, 'book-offline-progress');
   await expect.poll(async () => ((await progress.count()) ? await progress.getAttribute('aria-label') : await status.textContent()))
-    .toMatch(/^(Checking this device…|\d+ of [\d,]+ files?|On this device( · .+)?|(Downloading for offline|Waiting to download) · \d+ of 97)$/);
+    .toMatch(/^(Checking this device…|\d+ of [\d,]+ files?|On this device( · .+)?|(Downloading for offline|Waiting to download)( · \d+ of 97 passages)?)$/);
   // Kept: coming down, waiting its turn, or here; never "Not on this device" as if nothing had been asked (Carl, 2026-11-23).
-  await expect(status).toHaveText(/^(On this device( · .+)?|(Downloading for offline|Waiting to download) · \d+ of 97)$/);
+  await expect(status).toHaveText(/^(On this device( · .+)?|(Downloading for offline|Waiting to download)( · \d+ of 97 passages)?)$/);
   // What the book includes can be changed from the same row once nothing is coming: beside a download's bar it would not
   // fit a phone's row (docs/offline-content-plan.md section 2).
   await expect.poll(async () => (await progress.count()) + (await byId(page, 'book-offline-change').count())).toBe(1);

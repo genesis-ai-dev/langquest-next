@@ -26,7 +26,8 @@ export function useBackTranslationDraft(key: string, fromTakeId: string) {
   // parts that land quickly one after another are all kept, in order.
   const chain = useRef<Promise<unknown> | null>(null);
   const mounted = useRef(true);
-  if (!chain.current) {
+  const started = useCallback(() => {
+    if (chain.current) return chain.current;
     chain.current = AsyncStorage.getItem(key).then((raw) => {
       current.current = parseBackTranslationDraft(raw);
       if (mounted.current) { setDraft(current.current); setLoaded(true); }
@@ -36,14 +37,16 @@ export function useBackTranslationDraft(key: string, fromTakeId: string) {
       throw new DraftUnreadable('draft unreadable'); // i18n-ignore: an internal error's message, never shown
     });
     chain.current.catch(() => undefined); // reported above; writes see the refusal
-  }
+    return chain.current;
+  }, [key]);
   useEffect(() => {
     mounted.current = true;
+    void started();
     return () => { mounted.current = false; };
-  }, []);
+  }, [started]);
 
   const write = useCallback((change: (d: BackTranslationDraft | null) => BackTranslationDraft | null): Promise<void> => {
-    const run = chain.current!.then(async () => {
+    const run = started().then(async () => {
       const next = change(current.current);
       if (next && next.cards.length > 0) await AsyncStorage.setItem(key, JSON.stringify(next));
       else await AsyncStorage.removeItem(key);
@@ -57,7 +60,7 @@ export function useBackTranslationDraft(key: string, fromTakeId: string) {
       noteExpected('back translation draft: write', e, recorderFaultCode(e) === 'nospace' ? 'nospace' : 'write');
     });
     return run;
-  }, [key]);
+  }, [key, started]);
 
   return {
     draft,

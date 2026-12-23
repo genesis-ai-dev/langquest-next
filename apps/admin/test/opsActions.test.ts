@@ -37,6 +37,14 @@ describe('what a tap answers when the app Worker took it', () => {
   it('says where the answer to a question shows', () => {
     expect(logic.actionSaid({ kind: 'card-question' }, {}, page)).toBe('Sent. Claude starts on it at about 10:30. The answer shows under your question.');
     expect(logic.actionSaid({ kind: 'card-question' }, { run: 'started' }, page)).toBe('Sent. Claude starts on it now. The answer shows under your question.');
+    // While the Claude plan is full what was sent is kept, and the page says until when (pageLimit.ts).
+    const full = { ...(page as object), keptUntil: 'Wed 14:00' };
+    const kept = 'Sent and kept. Claude\'s plan is used up: Claude starts on it after the plan starts again, Wed 14:00.';
+    expect(logic.actionSaid({ kind: 'card-question' }, { run: 'started' }, full)).toBe(kept + ' The answer shows under your question.');
+    expect(logic.actionSaid({ kind: 'user-issue-note', issue: 'LAN-7', text: 'merge it' }, { run: 'started' }, full)).toBe(kept);
+    expect(logic.actionSaid({ kind: 'tutorial-note', tutorial: 'share', text: 'x', instruct: true }, { result: 'instructed' }, full)).toBe(kept);
+    expect(logic.actionSaid({ kind: 'tutorial-fix', id: 'a' }, { result: 'fixing:LAN-9' }, full)).toContain('Sent as LAN-9. Claude\'s plan is used up: its agent team starts the app fix after the plan starts again, Wed 14:00.');
+    expect(logic.actionSaid({ kind: 'report-issue', source: 'report', id: '1' }, { result: 'LAN-9', run: 'started' }, full)).toBe('Filed as LAN-9. Claude\'s plan is used up: its agent team takes it after the plan starts again, Wed 14:00.');
   });
 
   it('counts the lines resolved, one or many', () => {
@@ -45,7 +53,12 @@ describe('what a tap answers when the app Worker took it', () => {
   });
 
   it('names the issue an admin closed or claimed, with the status Linear set', () => {
-    expect(logic.actionSaid({ kind: 'issue-close', issue: 'LAN-7' }, { result: 'Canceled' }, page)).toBe('You closed LAN-7 in Linear. It is Canceled there now.');
+    expect(logic.actionSaid({ kind: 'issue-close', issue: 'LAN-7' }, { result: 'Canceled' }, page)).toBe('You closed LAN-7. It is Canceled now.');
+    // The Issues page (pageIssueList.ts): a new issue, a comment, and a change.
+    expect(logic.actionSaid({ kind: 'issue-new', title: 'T' }, { result: 'LAN-580' }, page)).toBe('Filed as LAN-580.');
+    expect(logic.actionSaid({ kind: 'issue-comment', issue: 'LAN-7', body: 'x' }, { result: 'ok' }, page)).toBe('Your comment is on LAN-7.');
+    expect(logic.actionSaid({ kind: 'issue-change', issue: 'LAN-7', state: 'Live' }, { result: 'Live' }, page)).toBe('You changed LAN-7. It is Live now.');
+    expect(logic.actionSaid({ kind: 'issue-change', issue: 'LAN-7', assignee: null }, { result: 'Todo' }, page)).toBe('You changed LAN-7.');
     expect(logic.actionSaid({ kind: 'issue-claim', issue: 'LAN-7' }, { result: 'claimed' }, page)).toBe('You claimed LAN-7.');
     expect(logic.actionSaid({ kind: 'issue-claim', issue: 'LAN-7' }, { result: 'released' }, page)).toBe('You released LAN-7.');
   });
@@ -54,12 +67,12 @@ describe('what a tap answers when the app Worker took it', () => {
     expect(logic.actionSaid({ kind: 'tutorial-fix', askFirst: true }, { result: 'fixing:LAN-9' }, page))
       .toBe('Sent as LAN-9. Claude\'s agent team starts the app fix within 15 minutes. The fix waits for your yes before it merges.');
     expect(logic.actionSaid({ kind: 'tutorial-fix', askFirst: false }, { result: 'fixing:waiting' }, page))
-      .toBe('Sent. It goes to Linear tonight, then Claude\'s agent team fixes the app. The fix merges by itself when it keeps the rules, and then the video is filmed again.');
+      .toBe('Sent. It becomes an issue tonight, then Claude\'s agent team fixes the app. The fix merges by itself when it keeps the rules, and then the video is filmed again.');
   });
 
   it('says a suggestion\'s decision, with its Linear issue when one was filed', () => {
     expect(logic.actionSaid({ kind: 'tutorial-suggestion' }, { result: 'rejected' }, page)).toBe('Rejected.');
-    expect(logic.actionSaid({ kind: 'tutorial-suggestion' }, { result: 'accepted:LAN-12' }, page)).toBe('Accepted, and filed in Linear as LAN-12.');
+    expect(logic.actionSaid({ kind: 'tutorial-suggestion' }, { result: 'accepted:LAN-12' }, page)).toBe('Accepted, and filed as LAN-12.');
   });
 
   it('says the rest by their kind, and feedback last', () => {

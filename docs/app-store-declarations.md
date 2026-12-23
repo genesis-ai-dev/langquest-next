@@ -27,7 +27,7 @@ The words iOS shows in each prompt are `ios.infoPlist` in `apps/mobile/app.json`
 | --- | --- | --- |
 | `NSMicrophoneUsageDescription` | the first build | Recording passages. |
 | `NSBluetoothAlwaysUsageDescription` | phase 5 | Share nearby finds teammates' phones over Bluetooth while its screen is open, and, from phase 10, while LangQuest is open and offline; since 2026-11-29 only with the Share nearby switch on and only offline (`docs/nearby-sync-plan.md` 15.6, 15.15). Asked once, after a line saying why, on Share nearby or under the switch's row (`askPermission`); the quiet room never asks and runs only once it was allowed. |
-| `NSLocalNetworkUsageDescription` | phase 5 | Share nearby moves work over Wi-Fi to the teammate's phone. iOS asks at the first such connection; since 2026-12-08 the app asks ahead, when the person turns Share nearby on, by looking for its own one-time Bonjour service (`LocalNetwork.swift`; `docs/nearby-sync-plan.md` 15.24). |
+| `NSLocalNetworkUsageDescription` | phase 5 | Share nearby moves work over Wi-Fi to the teammate's phone. iOS asks at the first such connection; since 2026-12-08 the app asks ahead, when the person turns Share nearby on (or, where that was missed, as sharing first starts), by looking for its own one-time Bonjour service (`LocalNetwork.swift`; `docs/nearby-sync-plan.md` 15.24). |
 | `NSBonjourServices`: `_nlink._tcp` | phase 5 | Two iPhones meet over Apple's own direct Wi-Fi as a Bonjour service of this type, under a one-time name, only while a link comes up; since 2026-12-08 also for up to a minute when Share nearby is turned on, and five seconds as its room starts, to ask and read the Local Network answer (the listener refuses every connection). Since 2026-12-11 that check looks over Apple's direct Wi-Fi as well as the Wi-Fi network the phone is on, and its service has the same kind of random name as a link's (`docs/nearby-sync-plan.md` 15.25). |
 
 No background modes: the radios run only while LangQuest is open and in
@@ -121,6 +121,14 @@ Diagnostics → Performance Data as Play lists App info and performance →
 Diagnostics (collected, used for App Functionality and Analytics, not for
 tracking) before the first iPhone build with it goes to review.
 
+From 2026-12-23 the server also keeps, beside an iPhone's push token, the
+language the app shows there, so its alerts come in it, and deletes it with
+the token
+(docs/decisions/2026-12-23-an-alert-comes-in-the-language-the-app-shows.md).
+It is part of the **Identifiers → Device ID** entry the push token has
+(linked to the user, App Functionality, not for tracking): no App Privacy
+answer changes.
+
 From 2026-12-04 the account also keeps the languages a person says they know
 (Me → Languages I know), so their reviews show helps and Bibles in those
 languages first
@@ -165,14 +173,17 @@ Backups (2026-12-18, `docs/backups.md`) bring an iPhone one more use of the
 same kind: a backup file the person saves is sealed with AES-256-GCM
 (expo-crypto, on Apple's CryptoKit), its key wrapped with X25519MLKEM768 for
 our server and with scrypt over the person's password (`@noble/curves`,
-`@noble/post-quantum`, `@noble/hashes`). These are published standard
+`@noble/post-quantum`, `@noble/hashes`, scrypt's mixing in the app's own code
+since 2026-12-21, in JavaScript and in Swift). These are published standard
 algorithms protecting the team's own data, as Share nearby's are, so the
 export compliance answer the developer chooses covers them too; **check it
 when the first iPhone build with backups goes to review**. The file goes only
 to a place the person picks with the Files picker; a backup kept in a folder
 there is updated when the person taps Update the backup, its key kept in the
 Keychain for this device only. So no usage description and no App Privacy
-answer changes: nothing new is collected or sent, and
+answer changes: nothing new is collected or sent. Since 2026-12-21 a person can also
+send a backup their phone cannot open to our server from Restore from a backup: the same
+events and recordings a sync sends, so already declared, and deleted within 7 days. And
 diagnostics' new `backup` kind is more of "Diagnostics → Other diagnostic
 data", with no content.
 

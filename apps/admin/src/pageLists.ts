@@ -14,7 +14,7 @@
 /** Pure helpers, no page state: apps/admin/test/lists.test.ts runs them with new Function. */
 export const LISTS_LOGIC = String.raw`
 /** A list's states, worst first: failed, waits, runs, done, nothing to do, not started. */
-const LIST_ORDER = ['fail', 'part', 'run', 'ok', 'off', 'none'];
+const LIST_ORDER = ['fail', 'part', 'run', 'tube', 'ok', 'off', 'none'];
 const rankOf = (s) => LIST_ORDER.indexOf(s);
 const byState = (a, b) => rankOf(a.s) - rankOf(b.s);
 const fieldsOf = (pairs) => pairs.filter((p) => p[1] !== null && p[1] !== undefined && p[1] !== '');
@@ -34,7 +34,7 @@ function listRows(part, d) {
       s: s.broke ? 'fail' : s.failed ? 'part' : 'ok', name: s.suite, at: r.run ? r.run.at : null,
       fields: fieldsOf([['Night', r.run ? r.run.at : null], ['Run', r.run ? '#' + r.run.number + ' on ' + r.run.sha : null],
         ['Tests', s.ran === null || s.ran === undefined ? null : s.passed + ' of ' + s.ran + ' passed'], ['Broke', s.broke], ['Detail', s.detail || null],
-        ['Linear', (s.issues || []).map((i) => i.id).join(', ')]]),
+        ['Issues', (s.issues || []).map((i) => i.id).join(', ')]]),
       link: ((s.issues || []).find((i) => i.url) || {}).url || (r.run ? r.run.url : null)
     })).sort(byState) })).filter((r) => r.items.length);
   }
@@ -65,7 +65,7 @@ function listRows(part, d) {
     const items = (d.issues || []).map((r) => {
       const what = r.title || (r.keys || [])[0] || '';
       return { s: r.verdict === 'fixed' ? 'off' : r.closedAt ? 'ok' : 'part', name: (r.issue ? r.issue + ': ' : '') + what, at: r.firstAt,
-        fields: fieldsOf([['Issue', r.issue], ['In Linear', r.issue ? r.state || (r.closedAt ? 'closed' : 'open') : null], ['People', r.people], ['Found', r.firstAt],
+        fields: fieldsOf([['Issue', r.issue], ['State', r.issue ? r.state || (r.closedAt ? 'closed' : 'open') : null], ['People', r.people], ['Found', r.firstAt],
           ['Closed', r.closedAt], ['Fixed by', r.fixedBy ? 'PR ' + r.fixedBy : null], ['Keys', (r.keys || []).slice(0, 5).join(', ')]]),
         link: r.issueUrl || (r.fixedBy ? PR_URL + r.fixedBy : null) };
     }).sort(byState);
@@ -100,7 +100,7 @@ function listRows(part, d) {
     return [
       { label: 'Suggestions', items: (d.suggestions || []).map((x) => ({ s: fixState(x), name: x.title, at: x.madeAt,
         fields: fieldsOf([['Kind', x.kind], ['Video', x.tutorial], ['Made', x.madeAt], ['Decision', x.decision ? x.decision + (x.clear ? ', a clear fix Claude accepted' : '') : 'waits for you'],
-          ['Why', x.reason], ['Fix', x.fix ? x.fix.state + (x.fix.pr ? ', PR ' + x.fix.pr : '') : null], ['Note', x.fix ? x.fix.note : null], ['Linear', x.issue]]),
+          ['Why', x.reason], ['Fix', x.fix ? x.fix.state + (x.fix.pr ? ', PR ' + x.fix.pr : '') : null], ['Note', x.fix ? x.fix.note : null], ['Issue', x.issue]]),
         link: x.fix && x.fix.pr ? PR_URL + x.fix.pr : x.issueUrl || null })).sort(byState) },
       { label: 'What came in', items: (d.inputs || []).map((i) => ({ s: i.lookedAt ? 'off' : 'none', name: kindOf(i.kind) + (i.tutorial ? ' · ' + i.tutorial : ''), at: i.at,
         fields: fieldsOf([['Kind', kindOf(i.kind)], ['Video', i.tutorial], ['Language', i.language], ['Came in', i.at], ['Says', String(i.english || i.text || '').slice(0, 280)],
@@ -154,11 +154,11 @@ function listRows(part, d) {
     ].filter((r) => r.items.length);
   }
   if (part === 'videos') {
-    const lv = { bad: 'fail', warn: 'part', info: 'run', good: 'ok' };
+    const where = videoSquares(d);
     // A row for each app language, the videos in the same order in each, so a column is one video.
     return (d.languages || []).map((l) => ({ label: l.language, lang: true, items: (d.videos || []).filter((v) => v.language === l.language).map((v) => {
       const st = (v.states || [])[0] || { key: 'new', level: 'info', text: '' };
-      return { s: st.key === 'paused' ? 'off' : lv[st.level] || 'none', name: v.title, at: v.film ? v.film.madeAt : null,
+      return { s: where.get(v.tutorial + '/' + v.language), fresh: !v.youtube, name: v.title, at: v.film ? v.film.madeAt : null,
         fields: fieldsOf([['Language', v.language], ['Video', v.tutorial], ['State', (v.states || []).map((x) => x.text).filter(Boolean).join(' · ')],
           ['Filmed', v.film ? v.film.madeAt : null], ['Why filmed', v.film ? v.film.why : null], ['On YouTube', v.film ? (v.film.up ? 'yes' : 'no') : null]]),
         link: st.link || null, video: { tutorial: v.tutorial, language: v.language } };
@@ -168,6 +168,19 @@ function listRows(part, d) {
   return typeof meterRows === 'function' ? meterRows(part, d) : null;
 }
 
+/**
+ * Each video's color in the grid, by its tutorial/language: the stage it waits for (sources/videoStages.ts), the same
+ * as on the map over it, a repair before YouTube. A paused language is grey.
+ */
+let squaresOf = null, squaresAre = null;
+function videoSquares(d) {
+  if (squaresOf === d && squaresAre) return squaresAre;
+  const at = new Map(), lines = (d.stages || { lines: {} }).lines;
+  for (const p of [['film', 'none'], ['tube', 'tube'], ['test', 'run'], ['change', 'run'], ['person', 'part'], ['look', 'fail']]) for (const x of lines[p[0]] || []) at.set(x[0], p[1]);
+  squaresAre = new Map((d.videos || []).map((v, i) => [v.tutorial + '/' + v.language, ((v.states || [])[0] || {}).key === 'paused' ? 'off' : at.get(i) || 'ok']));
+  squaresOf = d;
+  return squaresAre;
+}
 /**
  * A long row as n squares, each a share of it, worst first (largest
  * remainder). A state with any item keeps a square, so one failure among
@@ -191,11 +204,11 @@ export const LISTS_SCRIPT = String.raw`
 const LIST_SAID = {
   nightly: { one: 'suite', many: 'suites', fail: 'Broke', part: 'Tests failed', ok: 'Passed' },
   v2: { one: 'project', many: 'projects', fail: 'Failed', part: 'Stopped part way', run: 'Running', ok: 'Done' },
-  userissues: { one: 'issue', many: 'issues', part: 'Open in Linear', ok: 'Closed', off: 'Already fixed when seen' },
+  userissues: { one: 'issue', many: 'issues', part: 'Open', ok: 'Closed', off: 'Already fixed when seen' },
   feedback: { one: 'item', many: 'items', part: 'Not seen', run: 'Seen', ok: 'Done' },
   tutorials: { one: 'channel', many: 'channels', fail: 'Failed on YouTube', part: 'Videos or comments wait', ok: 'Connected', none: 'Not connected' },
   videofeedback: { one: 'thing that came in', many: 'things that came in', fail: 'Claude could not', part: 'Waits for you', run: 'Claude works on it', ok: 'Accepted', off: 'No change', none: 'Not looked at yet' },
-  videos: { one: 'video', many: 'videos', fail: 'Failed or held', part: 'Waits on a person', run: 'Claude or the filming has it', ok: 'Up to date', off: 'Paused',
+  videos: { one: 'video', many: 'videos', fail: 'Waits for Claude\'s look', part: 'Waits on a person', run: 'Claude changes it or tests the change', tube: 'Waits for YouTube', ok: 'Up to date', off: 'Paused', none: 'Waits for the filming',
     how: 'Each square is one video in one language. A row is a language, and a column is the same video in each language. Tap a square to see what is wrong with that video and its cards.' },
   pipeline: { one: 'stage', many: 'stages', pic: 'a dot for each stage, its build above', fail: 'Needs a person', part: 'Waiting', run: 'On its way', ok: 'What people get', none: 'No build' },
   releases: { one: 'day', many: 'days', pic: 'errors and crashes each day, a tick on each day with a change', line: true },
@@ -289,7 +302,8 @@ function axisSvg(part, at, r, mini) {
   return rowSvg(part, at, r, w, h, n, n, body, 'on a line of days left', mini ? 1 : 0);
 }
 
-/** One row's squares, wrapped; each has its name for a pointer (data-tip, pageHover.ts), and a mark for failed, waits and runs, so none rests on color alone. */
+/** One row's squares, wrapped; each has its name for a pointer (data-tip, pageHover.ts), and a mark for failed, waits and runs, so none
+ * rests on color alone. The videos have none: the word in each square's tip and label says it. */
 function listSvg(part, at, r, wrap, mini) {
   if (r.draw === 'track') return trackSvg(part, at, r, mini);
   if (r.draw === 'line') return lineSvg(part, at, r, mini);
@@ -305,7 +319,7 @@ function listSvg(part, at, r, wrap, mini) {
   cells.forEach((c, i) => {
     const x = (i % cols) * st, y = Math.floor(i / cols) * st;
     const tip = share ? (said[c] || c) + ': 1% of ' + num(r.items.length) : itemName(r.items[i]) + ' · ' + (said[c] || c);
-    body += '<rect class="q ' + c + '" data-i="' + i + '" x="' + x + '" y="' + y + '" width="' + size + '" height="' + size + '" rx="2" data-tip="' + esc(tip) + '"/>' + markAt(c, x + 5, y + 5, 1);
+    body += '<rect class="q ' + c + '" data-i="' + i + '" x="' + x + '" y="' + y + '" width="' + size + '" height="' + size + '" rx="2" data-tip="' + esc(tip + (!share && r.items[i].fresh ? ' · Not on YouTube yet' : '')) + '"/>' + (!share && r.items[i].fresh ? '<rect class="fresh" x="' + (x + 1) + '" y="' + (y + 1) + '" width="8" height="8" rx="1"/>' : '') + (part === 'videos' ? '' : markAt(c, x + 5, y + 5, 1));
   });
   return rowSvg(part, at, r, w, h, n, cols, body, share ? 'one square for each 1%' : '');
 }
@@ -333,7 +347,8 @@ function listBox(part, d, mini) {
     (said.how && !mini ? '<p class="sqhow">' + esc(said.how) + '</p>' : '') +
     (said.line ? '<div class="sqleg"><span><i class="ln"></i>Errors a day</span><span><i class="cx"></i>Crashes <b>' + num(all.reduce((a, x) => a + (x.crashes || 0), 0)) + '</b></span>' +
       '<span><i class="tick"></i>Shipped <b>' + num(all.reduce((a, x) => a + (x.shipped || 0), 0)) + '</b></span></div></div>'
-      : '<div class="sqleg">' + LIST_ORDER.filter((s) => said[s] && (!mini || all.some((x) => x.s === s))).map((s) => '<span><i class="' + s + '"></i>' + esc(said[s]) + ' <b>' + num(weigh(all.filter((x) => x.s === s))) + '</b></span>').join('') + '</div></div>');
+      : '<div class="sqleg">' + LIST_ORDER.filter((s) => said[s] && (!mini || all.some((x) => x.s === s))).map((s) => '<span><i class="' + s + '"></i>' + esc(said[s]) + ' <b>' + num(weigh(all.filter((x) => x.s === s))) + '</b></span>').join('') +
+        (all.some((x) => x.fresh) ? '<span><i class="fresh"></i>Not on YouTube yet <b>' + num(all.filter((x) => x.fresh).length) + '</b></span>' : '') + '</div></div>');
 }
 
 /** The nightly R2 check: blob_reconcile's row of the job squares, a square a night for 14 nights (the Jobs totals). */
@@ -436,8 +451,10 @@ document.addEventListener('keydown', (e) => {
  * tab or a choice the research team asks. A part that
  * shows one keeps its body open under its picture, so an answer never waits behind "Show the numbers".
  */
-export const QUEUE_CONTROLS = ['data-decision', 'data-sg', 'data-instruct', 'data-cards', 'data-note', 'data-yt-connect', 'data-yt-publish', 'data-yt-item', 'data-yt-all', 'data-fb', 'data-itab', 'data-uinote', 'data-uioffer',
-  'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry', 'data-rtab', 'data-rchoice', 'data-filming', 'data-filming-ask', 'data-fixapp', 'data-askfirst', 'data-appmerge', 'data-issuemerge', 'data-lessonoff', 'data-ask', 'data-claim', 'data-rptab', 'data-close'];
+export const QUEUE_CONTROLS = ['data-decision', 'data-sg', 'data-instruct', 'data-cards', 'data-note', 'data-yt-connect', 'data-yt-publish', 'data-yt-item', 'data-yt-all', 'data-fb', 'data-itab', 'data-uinote', 'data-uioffer', 'data-faceask',
+  'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry', 'data-rtab', 'data-rchoice', 'data-filming', 'data-filming-ask', 'data-fixapp', 'data-askfirst', 'data-appmerge', 'data-issuemerge', 'data-lessonoff', 'data-ask', 'data-claim', 'data-rptab', 'data-close',
+  // A report's or an email's mark, Turn into an issue, and the emails' tabs (pageReports.ts reportMarks, contactEmailsHtml).
+  'data-rpmark', 'data-rpissue', 'data-cmtab'];
 /**
  * The controls that may wait behind "Show the numbers": they open, look, move or zoom, or only quiet a
  * warning or start a job early (Not an issue, Run now). A new control goes in one list or the other
@@ -449,6 +466,12 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   'data-resolve', 'data-unresolve', 'data-square', 'data-sqi', 'data-claim-on', 'data-close-as', 'data-sm', 'data-sm-go',
   // The line of a user issue's folded card (pageIssues.ts foldCard), which opens the card.
   'data-fold',
+  // The Overview's own row and its user issues row (pageOverview.ts): read the parts again, ask Claude to try again. A long table's rest (page.ts table).
+  'data-reread', 'data-again-issues', 'data-more-rows', 'data-ptab',
+  // The range and Close of the Claude plan window in the top line (pagePlanLine.ts): outside every part.
+  'data-pldays', 'data-plclose',
+  // Remove on an address that gets copies of reports by email (pageOpsRender.ts forwarding).
+  'data-fwd-remove',
   // The User issues page's timeline (pageIssueLine.ts): Cards or Timeline, the zoom, and the window's close.
   'data-ilview', 'data-ilh', 'data-ilzoom', 'data-ilclose',
   // The agents' lanes on a user issue's card (pageFlow.ts): show or hide them.
@@ -465,13 +488,20 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   // The Roadmap page (pageRoadmap.ts): open, make, close and save an item, its state and picture, and a suggestion's answer.
   'data-rm-open', 'data-rm-new', 'data-rm-close', 'data-rm-state', 'data-rm-save', 'data-rm-nopic', 'data-rm-sug', 'data-rm-do', 'data-rm-pic', 'data-rm-json',
   // The Uploads page (pageUploads.ts): which day and bar size the chart shows, and the language to open.
-  'data-upmode', 'data-upsize', 'data-uplang'];
+  'data-upmode', 'data-upsize', 'data-uplang',
+  // The Issues page (pageIssueList.ts): find, the state and label lists, Show all, and the open issue's Close.
+  'data-ixq', 'data-ixstate', 'data-ixlabel', 'data-ixall', 'data-ixclose',
+  // Where every tutorial video is (pageVideoStages.ts), in the page's summary: the view, a stage and its panel, a video, a number, and a start.
+  'data-vsview', 'data-stage', 'data-vsclose', 'data-vsall', 'data-vsv', 'data-vsset', 'data-v', 'data-vsstart', 'data-vsrun',
+  // The slider of the videos' last 72 hours (pageVideoReplay.ts).
+  'data-vrplay', 'data-vrnow'];
 /** Whether a part's body holds a queue control (above). */
 export const QUEUE_SOURCE = String.raw`\s(?:` + QUEUE_CONTROLS.join('|') + String.raw`)(?=[\s=>])`;
 
 export const LISTS_CSS = String.raw`
 .sqhow { margin: 8px 0 0; font-size: 13px; color: var(--ink2); max-width: 72ch; }
-svg.sq .q.run { fill: var(--primary); } svg.sq .q.off { fill: var(--grey); }
+svg.sq .q.run { fill: var(--primary); } svg.sq .q.tube { fill: var(--blue); } svg.sq .q.off { fill: var(--grey); }
+svg.sq .fresh { fill: none; stroke: var(--new); stroke-width: 2.5; pointer-events: none; } .sqleg i.fresh { background: none; box-shadow: inset 0 0 0 3px var(--new); }
 svg.sq .rg { fill: none; stroke: var(--card); stroke-width: 1.4; pointer-events: none; }
 .lstbox svg.sq .q { pointer-events: all; } .lstbox svg.sq circle.q.none { fill: var(--card); stroke: var(--muted); }
 .lstbox svg.sq circle.q.sel { stroke: var(--ink); stroke-width: 2.5; }
@@ -483,7 +513,7 @@ svg.sq .zf { fill: var(--redbg); } svg.sq .zp { fill: var(--amberbg); }
 .sqleg i.ln { height: 2px; background: var(--primary); vertical-align: 3px; } .sqleg i.cx { background: var(--red); } .sqleg i.tick { width: 4px; background: var(--ink); }
 .lstbox svg.sq rect { cursor: pointer; }
 .lstbox .sqleg b { color: var(--ink); font-weight: 600; }
-.sqleg i.run { background: var(--primary); } .sqleg i.off { background: var(--grey); }
+.sqleg i.run { background: var(--primary); } .sqleg i.tube { background: var(--blue); } .sqleg i.off { background: var(--grey); }
 details.numbers { margin: 4px 0 16px; } details.numbers > summary { display: inline-flex; align-items: center; min-height: 48px; padding: 0 16px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font-weight: 600; color: var(--primary); list-style: none; }
 details.numbers > summary::-webkit-details-marker { display: none; } details.numbers[open] > summary { margin-bottom: 8px; }
 details.numbers[open] .sn, details.numbers:not([open]) .hn { display: none; }

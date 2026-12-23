@@ -5,8 +5,8 @@ import { nearbyRunReducer, nearbyViewOf, NEARBY_RUN_START, type NearbyRunAction,
 import { NOTHING_TO_CARRY, type CarrySeen } from '../src/nearby/readyToCarryModel';
 import { nearbyRowShown } from '../src/nearby/nearbyRowModel';
 import {
-  connectHelp, endedWords, linesShown, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, nearbyButtonOf, nearbyRowWords, sameNearbyButton, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
-  permissionWordsOf, SWITCH_PERMISSION_WORDS, switchLineOf, teammateRowsOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
+  CAME_WORDS, connectHelp, endedWords, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, nearbyButtonOf, nearbyRowWords, sameNearbyButton, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
+  permissionWordsOf, setUpNeedOf, SWITCH_PERMISSION_WORDS, switchLineOf, teammateRowsOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
 } from '../src/nearby/shareNearbyModel';
 
 // Share nearby's states (docs/nearby-sync-plan.md 5.8, section 8): tested through the model, since
@@ -17,6 +17,11 @@ type Tree = { [k: string]: string | Tree };
 const en = { ...JSON.parse(readFileSync(join(ROOT, 'src/i18n/en.json'), 'utf8')), ...JSON.parse(readFileSync(join(ROOT, 'src/nearby/i18n/en.json'), 'utf8')) } as Tree;
 const disguiseEn = JSON.parse(readFileSync(join(ROOT, 'src/disguise/i18n/en.json'), 'utf8')) as Tree;
 const has = (tree: Tree, key: string) => typeof key.split('.').reduce<Tree | string | undefined>((at, k) => (typeof at === 'object' ? at[k] : undefined), tree) === 'string';
+
+const LINE = {
+  tag: 't', profileId: null as string | null, role: 'i' as const, how: 'silent', linkKind: null, eventsIn: 0, eventsOut: 0, refused: 0, filesIn: 0, filesOut: 0, filesFailed: 0, guideFilesIn: 0,
+  guideFilesShort: 0, docsIn: 0, noRoom: false, cutBackups: false, olderFromServer: false, workDone: false, triesAgain: false
+};
 
 const view = (over: Partial<Omit<Parameters<typeof nearbyViewOf>[0], 'run'>> = {}, run: Partial<NearbyRunState> = {}): NearbyView => nearbyViewOf({
   offered: true, iphone: false, tapCoversAll: false, whyNot: null, radiosOff: [], permissions: { state: 'granted', step: { t: 'ready' } }, worn: false, holding: 0, hold: true,
@@ -93,6 +98,41 @@ describe('the Share nearby row on Sync', () => {
   });
 });
 
+// Carl, 2026-12-22: what recordings need of an iPhone is said as Share nearby is turned on, not once recordings wait.
+describe('what recordings need of this iPhone, on Share nearby', () => {
+  const view = (over: Partial<Parameters<typeof setUpNeedOf>[0]> = {}): Parameters<typeof setUpNeedOf>[0] => ({
+    switchOn: true, whyNot: null, permissions: { state: 'granted', step: { t: 'ready' } }, localNet: 'granted', cards: [], ...over
+  });
+  const waits = (who: 'settings' | 'wifi' | 'here') => ({ t: 'recordings' as const, key: 'k', profileId: 'p', count: 2, who });
+
+  it('Local Network refused, or Wi-Fi to check while the answer is not known; nothing once allowed, on Android, or before it was asked', () => {
+    expect(setUpNeedOf(view({ localNet: 'denied' }))).toBe('settings');
+    expect(setUpNeedOf(view({ localNet: 'unknown' }))).toBe('wifi');
+    expect(setUpNeedOf(view())).toBeNull();
+    expect(setUpNeedOf(view({ localNet: null }))).toBeNull();
+  });
+
+  it('not with the switch off, while sharing cannot run here, or before Bluetooth is settled', () => {
+    for (const localNet of ['denied', 'unknown'] as const) {
+      expect(setUpNeedOf(view({ localNet, switchOn: false }))).toBeNull();
+      expect(setUpNeedOf(view({ localNet, switchOn: null }))).toBeNull();
+      expect(setUpNeedOf(view({ localNet, whyNot: 'no-pass' }))).toBeNull();
+      expect(setUpNeedOf(view({ localNet, permissions: { state: 'needed', step: { t: 'explain', reason: 'bluetooth', permissions: ['BLUETOOTH'] } } }))).toBeNull();
+    }
+  });
+
+  it('once: not beside a recordings card that says the same', () => {
+    expect(setUpNeedOf(view({ localNet: 'denied', cards: [waits('settings')] }))).toBeNull();
+    expect(setUpNeedOf(view({ localNet: 'unknown', cards: [waits('wifi')] }))).toBeNull();
+    expect(setUpNeedOf(view({ localNet: 'unknown', cards: [waits('here')] }))).toBe('wifi');
+  });
+
+  it('has its words, and the line before the questions names both', () => {
+    for (const k of ['localNet', 'localNetLine', 'wifi', 'wifiLine']) expect(has(en, `nearby.setUp.${k}`), k).toBe(true);
+    expect(en.nearby.switchNeed.bluetooth).toMatch(/Bluetooth.*local network.*Allow both/);
+  });
+});
+
 // The Share nearby switch's line on Work and on Sync and offline (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
 describe('the Share nearby switch', () => {
   const facts = (over: Partial<SwitchFacts> = {}, run: Partial<NearbyRunState> = {}): SwitchFacts => ({
@@ -114,6 +154,22 @@ describe('the Share nearby switch', () => {
     expect(switchLineOf(facts({ permissions: 'blocked', radiosOff: ['wifi'] }))).toEqual({ t: 'settings' });
     expect(switchLineOf(facts({ radiosOff: ['bluetooth'] }))).toEqual({ t: 'radios', off: ['bluetooth'] });
     expect(switchLineOf(facts({ offline: false, radiosOff: ['wifi'] }))).toEqual({ t: 'online' });
+  });
+
+  it("an iPhone whose Local Network was refused says recordings cannot go across, before any wait, and the header's button asks for the person (2026-12-22)", () => {
+    const refused = { t: 'local-net' };
+    expect(switchLineOf(facts({ localNet: 'denied' }))).toEqual(refused);
+    // Online too, where the person turns the switch on, as a permission is.
+    expect(switchLineOf(facts({ localNet: 'denied', offline: false }))).toEqual(refused);
+    // After what stops all sharing, and not over a session under way.
+    expect(switchLineOf(facts({ localNet: 'denied', permissions: 'needed' }))).toEqual({ t: 'permission' });
+    expect(switchLineOf(facts({ localNet: 'denied', radiosOff: ['bluetooth'] }))).toEqual({ t: 'radios', off: ['bluetooth'] });
+    expect(switchLineOf(facts({ localNet: 'denied', on: false }))).toEqual({ t: 'off', offline: true });
+    const current = { peer: null, tag: 's', phase: 'events' } as unknown as NearbyRunState['current'];
+    expect(switchLineOf(facts({ localNet: 'denied' }, { running: true, current, teammates: [sam] })).t).toBe('sharing');
+    // Not known asks nothing of anyone away from Share nearby's page.
+    for (const localNet of ['granted', 'unknown', null] as const) expect(switchLineOf(facts({ localNet })), String(localNet)).toEqual({ t: 'on' });
+    expect(nearbyButtonLookOf(true, { t: 'local-net' }, true)).toBe('attention');
     // An Android that asks nothing, and what is not read yet, count as allowed and on.
     expect(switchLineOf(facts({ permissions: 'none' }))).toEqual({ t: 'on' });
     expect(switchLineOf(facts({ permissions: null, radiosOff: null }))).toEqual({ t: 'on' });
@@ -197,25 +253,14 @@ describe('Share nearby\'s states', () => {
     expect(['switch.offTitle', 'switch.offLine', 'switch.onlineTitle', 'switch.onlineLine'].filter((k) => !has(en, `nearby.${k}`))).toEqual([]);
     expect([STOP_WORDS.run, STOP_WORDS.level, STOP_WORDS.left]).toEqual([null, null, null]);
     for (const k of ['start', 'startLine', 'warning', 'warned', 'left', 'run', 'level']) expect(has(disguiseEn, `disguise.nearby.${k}`), k).toBe(true);
-    expect(endedWords('done')).toBeNull();
+    expect([endedWords('done'), endedWords('failed')]).toEqual([null, null]);
+    expect(has(en, 'nearby.state.retrying')).toBe(true);
   });
 
-  it('draws no line or row for a played-back advert or a stranger: nothing moved and nobody named', () => {
-    const line = {
-      tag: 't', profileId: null, role: 'i' as const, how: 'silent', linkKind: null, eventsIn: 0, eventsOut: 0, refused: 0, filesIn: 0, filesOut: 0, filesFailed: 0, guideFilesIn: 0, guideFilesShort: 0, docsIn: 0,
-      noRoom: false, cutBackups: false, olderFromServer: false, workDone: false
-    };
-    expect(linesShown([line])).toEqual([]);
-    expect(linesShown([line, { ...line, profileId: 'sam', how: 'done' }, { ...line, eventsIn: 2 }]).map((l) => l.profileId ?? l.eventsIn)).toEqual([2, 'sam']);
-    // Guide pictures and audio that came are something moved, though no recording or change did (5.12, Library files).
-    expect(linesShown([{ ...line, how: 'done', guideFilesIn: 5 }]).map((l) => l.guideFilesIn)).toEqual([5]);
-    expect(has(en, 'nearby.came.guideFilesIn')).toBe(true);
-    // So are guide files that waited for room: the person learns why they are missing.
-    expect(linesShown([{ ...line, how: 'done', guideFilesShort: 3 }]).map((l) => l.guideFilesShort)).toEqual([3]);
-    expect(has(en, 'nearby.came.guideFilesShort')).toBe(true);
-    // And the library's documents, which come at a session's end (2026-12-07).
-    expect(linesShown([{ ...line, how: 'done', docsIn: 9 }]).map((l) => l.docsIn)).toEqual([9]);
-    expect(has(en, 'nearby.came.docsIn')).toBe(true);
+  it('draws no row for a played-back advert or a stranger: nothing moved and nobody named', () => {
+    expect(teammateRowsOf([], [], false, { sessions: [LINE] })).toEqual([]);
+    expect(CAME_WORDS.map(([, k]) => k).filter((k) => !has(en, k))).toEqual([]);
+    expect(['refused', 'filesFailed', 'noRoom', 'guideFilesShort', 'cutBackups'].filter((k) => !has(en, `nearby.came.${k}`))).toEqual([]);
     expect(teammatesShown([{ tag: 'a', key: null, profileId: null, older: false, state: 'missed' }, { tag: 'b', key: null, profileId: null, older: false, state: 'maybe' }]).map((m) => m.tag)).toEqual(['b']);
   });
 });
@@ -266,8 +311,37 @@ describe("Share nearby's one list of teammates (2026-11-30)", () => {
     ]);
   });
 
+  // Carl's test, 2026-12-21: the numbers for the other phone stood in three or four places, and nothing plainly said a
+  // recording went across. One row says it all, as it moves and after.
+  it('says on the one row what went across: every session so far and the one under way', () => {
+    const sam = { ...LINE, tag: 't1', profileId: 'sam', how: 'done', filesOut: 2, eventsIn: 5 };
+    const current = { tag: 't1', role: 'i' as const, eventsIn: 1, eventsOut: 0, filesIn: 3, filesOut: 0, guideFilesIn: 0, docsIn: 0 };
+    const [row, ...rest] = teammateRowsOf([heard('t1', 'sam', 'exchanging')], [held('sam')], false, { sessions: [sam], current });
+    expect(rest).toEqual([]);
+    expect(row).toMatchObject({ state: 'exchanging', came: { filesOut: 2, filesIn: 3, eventsIn: 6, last: sam } });
+    // Gone from range, or the radios off once back online: the row and its numbers stay, for someone held nowhere too.
+    expect(teammateRowsOf([], [], false, { sessions: [sam, { ...sam, profileId: 'eve' }] }).map((r) => [r.key, r.state, r.came?.filesOut])).toEqual([['eve', null, 2], ['sam', null, 2]]);
+    expect(teammateRowsOf([heard('t1', 'sam', 'here')], []).map((r) => r.came)).toEqual([null]);
+  });
+
+  it('is up to date once nobody has anything new, but never while their recordings wait', () => {
+    const state = (s: Parameters<typeof heard>[2], f: Parameters<typeof teammateRowsOf>[3]) => teammateRowsOf([heard('t1', 'sam', s)], [], false, f)[0]!.state;
+    expect(state('here', {})).toBe('here');
+    expect(state('here', { level: true })).toBe('done');
+    expect(state('here', { level: true, waiting: new Set(['sam']) })).toBe('waiting');
+    expect(state('done', { level: true, waiting: new Set(['sam']) })).toBe('waiting');
+    expect(state('exchanging', { level: false, waiting: new Set(['sam']) })).toBe('exchanging');
+  });
+
+  it('shows no card online, where the work goes through the internet', () => {
+    const cards = [{ t: 'recordings' as const, key: 'k', profileId: 'sam', count: 1, who: 'wifi' as const }];
+    expect(view({ cards }).cards).toEqual(cards);
+    expect(view({ cards, offline: false }).cards).toEqual([]);
+  });
+
   it('shows a person heard under two tags once, and nobody where no one is heard or held', () => {
     expect(teammateRowsOf([heard('t1', 'sam', 'done'), heard('t2', 'sam', 'here')], [held('sam')]).map((r) => [r.key, r.state])).toEqual([['sam', 'done']]);
+    expect(teammateRowsOf([heard('t1', 'sam', 'done'), heard('t2', 'sam', 'exchanging')], []).map((r) => [r.key, r.tag, r.state])).toEqual([['sam', 't2', 'exchanging']]);
     expect(teammateRowsOf([], [])).toEqual([]);
     // A teammate heard but not on this language's list still has a row, with nothing held.
     expect(teammateRowsOf([heard('t1', 'eve', 'here')], []).map((r) => [r.key, r.held])).toEqual([['eve', null]]);

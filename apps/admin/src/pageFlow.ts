@@ -4,7 +4,10 @@
  * right in the order it happened, an arrow from each box to the next with what passes, and on each box of a Claude
  * agent the tokens its session used. Caleb Koster, 2026-12-17: "for each and every issue, I should be able to look at
  * the agentic bpmn diagram for each one and see how many tokens were spent at each step (if possible)". No special
- * kinds of node: what passes back and forth, over time.
+ * kinds of node: what passes back and forth, over time. The button is on the opened card, not under Details, and the
+ * lanes' names stay at the left while the steps scroll (2026-12-22: "show a button in the card's simple view to open up
+ * the bpmn diagram with sticky swimlane labels"). The dates stay at the top while the lanes scroll, and the date of the
+ * steps in view stays beside the names (2026-12-22: "The bpmn swimlane diagram should have a sticky date").
  *
  * The facts come from diag.ops_issue_flow (sources/issueFlow.ts): the issue's steps (ops.user_issue_steps), the
  * research item that found it, its after-merge checks, the times of the instructions sent from its card, and the
@@ -12,25 +15,37 @@
  * PR 1282). A session that also worked on other items says so, and the box gives this issue's part. A box from
  * before the notes says "Tokens not kept".
  *
- * FLOW_LOGIC is pure, and apps/admin/test/flow.test.ts runs it with new Function. The drawing is one SVG string,
- * placed by its own attributes (the page allows no style attribute), so a redraw of the card keeps it.
+ * FLOW_LOGIC is pure, and apps/admin/test/flow.test.ts runs it with new Function. The drawing is a row of dates over
+ * two SVG strings side by side, the names and the steps, sized by their own attributes (the page allows no style
+ * attribute), so a redraw of the card keeps it.
  */
 
 /** The look, inside page.ts's style element. Every class starts with fl-, so no other file's rule reaches it. */
 export const FLOW_CSS = String.raw`
-.fl-open { min-height: 40px; padding: 0 14px; font-size: 13px; font-weight: 600; }
-.fl-wrap { display: grid; gap: 8px; margin: 4px 0 8px; }
+.ibar > [data-flow] { min-height: 44px; font-size: 14px; }
+.ibar > .fl-wrap { flex-basis: 100%; min-width: 0; }
+.fl-wrap { display: grid; gap: 8px; margin: 4px 0 8px; } .fl-wrap > * { min-width: 0; }
 .fl-wrap .fl-say { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--ink2); }
 .fl-wrap .fl-say b { color: var(--ink); }
-.fl-scroll { overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
-.fl-svg { display: block; font-family: inherit; }
+/* The diagram scrolls both ways in its own box, as the timelines do (.il-view), so the dates and the names stay in view. */
+.fl-scroll { overflow: auto; max-height: min(640px, 72vh); scroll-padding: 34px 0 0 150px; overscroll-behavior-x: contain; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.fl-in { width: max-content; }
+.fl-rows { display: flex; }
+/* The dates stay at the top. Each day is as wide as its steps, and its words stay beside the names until the next day comes. */
+.fl-days { display: flex; position: sticky; top: 0; z-index: 2; background: var(--card); border-bottom: 1px solid var(--line); }
+.fl-corner { flex: none; position: sticky; left: 0; z-index: 1; background: var(--card); box-shadow: 1px 0 0 var(--line); }
+.fl-day { flex: none; display: grid; align-items: center; justify-items: start; }
+.fl-day > * { grid-area: 1 / 1; }
+.fl-day + .fl-day { box-shadow: -1px 0 0 var(--line); }
+.fl-day > span { position: sticky; left: 150px; padding: 0 8px; font-size: 12px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
+.fl-svg { display: block; flex: none; font-family: inherit; }
+/* The names of the lanes stay at the left while the steps scroll under them. */
+.fl-svg.fl-names { position: sticky; left: 0; z-index: 1; background: var(--card); box-shadow: 1px 0 0 var(--line); }
 .fl-svg .fl-lane { fill: rgb(0 0 0 / .022); }
 .fl-svg .fl-lane.fl-odd { fill: transparent; }
 .fl-svg .fl-lname { font-size: 12px; font-weight: 600; fill: var(--ink); }
 .fl-svg .fl-ltok { font-size: 11px; fill: var(--muted); }
-.fl-svg .fl-day { font-size: 11px; font-weight: 600; fill: var(--muted); letter-spacing: .04em; }
 .fl-svg .fl-sep { stroke: var(--line); stroke-dasharray: 4 4; }
-.fl-svg .fl-bar { stroke: var(--line); }
 .fl-svg .fl-arrow { fill: none; stroke: var(--ink2); stroke-width: 1.2; }
 .fl-svg .fl-head { fill: var(--ink2); }
 .fl-svg .fl-what { font-size: 10.5px; fill: var(--ink2); paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
@@ -65,7 +80,7 @@ export const FLOW_LOGIC = String.raw`
 /** The lanes from top to bottom: id, name, and whether Claude works in it (its boxes count tokens). */
 const FL_LANES = [['you', 'You, other admins and Claude threads', false], ['research', 'Research team', true], ['watch', 'Watch', true],
   ['strategist', 'Strategist', true], ['fix', 'Fix team', true], ['web', 'Web researcher', true], ['reviewer', 'Fix reviewer', true],
-  ['github', 'GitHub and Linear (no Claude)', false], ['firstlook', 'Merge first look', true], ['proofs', 'Merge proofs', true], ['other', 'Other agents', true]];
+  ['github', 'GitHub and the issues (no Claude)', false], ['firstlook', 'Merge first look', true], ['proofs', 'Merge proofs', true], ['other', 'Other agents', true]];
 const FL_CLAUDE = Object.fromEntries(FL_LANES.map((l) => [l[0], l[2]]));
 const FL_ORDER = Object.fromEntries(FL_LANES.map((l, i) => [l[0], i]));
 /** The lane of an agent, by the name its "Claude usage" note gives (scripts/claude-usage.mjs). */
@@ -112,9 +127,9 @@ function flStepSaid(s, issue) {
     case 'plan': return { lane: 'fix', title: 'Makes a plan to prove the cause', out: 'plan' };
     case 'fix': { const f = flFixSaid(d); return { lane: 'fix', title: f[0], out: s.pr ? 'PR ' + s.pr : f[1], look: d.decision === 'merge' ? 'done' : '', reviewed: Boolean(d.reviewed) }; }
     case 'merged': return { lane: 'github', title: 'Pull request ' + (s.pr || '') + ' merges', out: 'merge', look: 'done' };
-    case 'state': return { lane: 'github', title: 'Linear moves it to ' + (d.state || 'a new state'), out: 'state' };
-    case 'closed': return { lane: 'github', title: 'Linear closes it' + (d.state ? ' as ' + d.state : ''), out: '', look: 'done' };
-    case 'reopened': return { lane: 'github', title: 'Linear opens it again', out: 'open again', look: 'bad' };
+    case 'state': return { lane: 'github', title: 'The issue moves to ' + (d.state || 'a new state'), out: 'state' };
+    case 'closed': return { lane: 'github', title: 'The issue closes' + (d.state ? ' as ' + d.state : ''), out: '', look: 'done' };
+    case 'reopened': return { lane: 'github', title: 'The issue opens again', out: 'open again', look: 'bad' };
     default: return null;
   }
 }
@@ -134,6 +149,7 @@ function flowModel(flow, issue) {
   const add = (b) => { const x = { at: 0, end: null, titles: [], out: '', look: '', run: '', runId: null, pr: null, sessions: [], thread: false, ...b }; boxes.push(x); return x; };
   if (f.found && f.found.at) add({ lane: 'research', at: Date.parse(f.found.at), titles: ['Finds the problem and files ' + issue], out: issue, run: f.found.run || '', runId: flRunId(f.found.run) });
   for (const n of f.notes || []) {
+    if (n.claude) { add({ lane: 'other', at: Date.parse(n.at), titles: ['Claude\'s look at the tutorial films finds a fault of the app'], out: 'instruction' }); continue; }
     add({ lane: 'you', at: Date.parse(n.at), titles: [(n.thread ? 'A Claude thread sends ' : 'An admin sends ') + (n.kind ? String(n.kind).slice(0, 80) : 'an instruction')], out: 'instruction', thread: Boolean(n.thread) });
   }
   // Steps at the same time in the order they happen: a merge, then Linear's state, then its close.
@@ -208,36 +224,47 @@ function flBoxTokens(b, since) {
 const flTitle = (titles) => titles.map((x, i) => i ? x.charAt(0).toLowerCase() + x.slice(1) : x).join(', then ');
 /** Short numbers for a lane's name: 6.5M, 480K. */
 const flShort = (n) => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n));
-const FL = { label: 190, col: 232, box: 164, boxH: 112, lane: 128, head: 34 };
+const FL = { label: 150, col: 232, box: 164, boxH: 112, lane: 128, head: 34 };
+/** An empty drawing that gives its box a size: the page allows no style attribute. */
+const flSize = (w, h) => '<svg class="fl-svg" width="' + w + '" height="' + h + '" aria-hidden="true"></svg>';
+/** A lane's name in lines of at most 20 letters, so it stays in its column. */
+function flLines(name) {
+  const lines = [''];
+  for (const w of String(name).split(' ')) { const l = lines[lines.length - 1]; if (l && (l + ' ' + w).length > 20) lines.push(w); else lines[lines.length - 1] = l ? l + ' ' + w : w; }
+  return lines;
+}
 /**
- * The drawing: one SVG, its lanes, a box for each step in its own column (the oldest at the left), a line between
- * days, and an arrow from each box to the next with what passes. fmt gives the time and the day in the admin's own
+ * The drawing: a row of dates, which stays at the top, over one SVG for the lanes' names, which stays at the left, and
+ * one for the steps: its lanes, a box for each step in its own column (the oldest at the left), a line between days,
+ * and an arrow from each box to the next with what passes. fmt gives the time and the day in the admin's own
  * clock (the page's), so the tests can give fixed words.
  */
 function flowSvg(m, fmt) {
   const t = fmt || { time: (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), day: (ms) => new Date(ms).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) };
   const row = Object.fromEntries(m.lanes.map((l, i) => [l.id, i]));
-  const W = FL.label + m.boxes.length * FL.col + 24, H = FL.head + m.lanes.length * FL.lane + 8;
-  const x = (i) => FL.label + i * FL.col + 20, y = (lane) => FL.head + row[lane] * FL.lane + (FL.lane - FL.boxH) / 2;
+  const W = m.boxes.length * FL.col + 24, H = m.lanes.length * FL.lane + 8;
+  const x = (i) => i * FL.col + 20, y = (lane) => row[lane] * FL.lane + (FL.lane - FL.boxH) / 2;
+  const lane = (i, w) => '<rect class="fl-lane' + (i % 2 ? ' fl-odd' : '') + '" x="0" y="' + (i * FL.lane) + '" width="' + w + '" height="' + FL.lane + '"/>';
+  const names = '<svg class="fl-svg fl-names" xmlns="http://www.w3.org/2000/svg" width="' + FL.label + '" height="' + H + '" viewBox="0 0 ' + FL.label + ' ' + H + '" role="img" aria-label="' +
+    esc('The lanes: ' + m.lanes.map((l) => l.name).join(', ')) + '">' + m.lanes.map((l, i) => {
+      const said = flLines(l.name), mid = i * FL.lane + FL.lane / 2 - (said.length - 1) * 7.5;
+      return lane(i, FL.label) + '<text class="fl-lname" y="' + (mid - 4) + '">' + said.map((w, n) => '<tspan x="12" dy="' + (n ? 15 : 0) + '">' + esc(w) + '</tspan>').join('') + '</text>' +
+        '<text class="fl-ltok" x="12" y="' + (mid + 13 + (said.length - 1) * 15) + '">' + esc(!l.claude ? 'no Claude' : l.kept ? 'about ' + flShort(l.own) + ' tokens' : 'tokens not kept') + '</text>';
+    }).join('') + '</svg>';
   let out = '<svg class="fl-svg" xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' +
     esc('How ' + m.issue + ' moved between the agents, step by step') + '"><defs><marker id="fl-head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="fl-head" d="M0 0 L8 4 L0 8 z"/></marker></defs>';
-  m.lanes.forEach((l, i) => {
-    const top = FL.head + i * FL.lane;
-    out += '<rect class="fl-lane' + (i % 2 ? ' fl-odd' : '') + '" x="0" y="' + top + '" width="' + W + '" height="' + FL.lane + '"/>' +
-      '<line class="fl-bar" x1="' + (FL.label - 8) + '" y1="' + (top + 8) + '" x2="' + (FL.label - 8) + '" y2="' + (top + FL.lane - 8) + '"/>' +
-      '<text class="fl-lname" x="12" y="' + (top + FL.lane / 2 - 4) + '">' + esc(l.name) + '</text>' +
-      '<text class="fl-ltok" x="12" y="' + (top + FL.lane / 2 + 13) + '">' + esc(!l.claude ? 'no Claude' : l.kept ? 'about ' + flShort(l.own) + ' tokens' : 'tokens not kept') + '</text>';
-  });
-  // A line where a new day starts, with the day over it.
-  let last = '';
+  m.lanes.forEach((l, i) => { out += lane(i, W); });
+  // A line where a new day starts. Its date is in the row over the drawing, over all the steps of that day.
+  const days = [];
   m.boxes.forEach((b, i) => {
     const d = t.day(b.at);
-    if (d === last) return;
-    last = d;
-    const lx = x(i) - (FL.col - FL.box) / 2;
-    if (i) out += '<line class="fl-sep" x1="' + lx + '" y1="4" x2="' + lx + '" y2="' + H + '"/>';
-    out += '<text class="fl-day" x="' + (lx + 6) + '" y="20">' + esc(d) + '</text>';
+    if (days.length && days[days.length - 1].day === d) return;
+    const from = i ? x(i) - (FL.col - FL.box) / 2 : 0;
+    if (i) out += '<line class="fl-sep" x1="' + from + '" y1="0" x2="' + from + '" y2="' + H + '"/>';
+    days.push({ day: d, from });
   });
+  const dates = '<div class="fl-days"><div class="fl-corner">' + flSize(FL.label, FL.head) + '</div>' + days.map((d, i) =>
+    '<div class="fl-day">' + flSize((i + 1 < days.length ? days[i + 1].from : W) - d.from, FL.head) + '<span>' + esc(d.day) + '</span></div>').join('') + '</div>';
   // The arrows under the boxes: from each box to the next, with what passes.
   for (let i = 0; i + 1 < m.boxes.length; i++) {
     const a = m.boxes[i], b = m.boxes[i + 1];
@@ -257,7 +284,7 @@ function flowSvg(m, fmt) {
       (b.look ? ' fl-' + b.look : '') + '"' + (link ? ' href="' + esc(link) + '" target="_blank" rel="noopener"' : '') + ' title="' + esc(tip) + '"><b>' + esc(flTitle(b.titles)) + '</b>' +
       '<span class="fl-meta">' + esc(meta) + '</span><span class="fl-tok' + (b.tok.kept ? ' fl-kept' : '') + '">' + esc(b.tok.said) + '</span></' + tag + '></foreignObject>';
   });
-  return out + '</svg>';
+  return '<div class="fl-in">' + dates + '<div class="fl-rows">' + names + out + '</svg></div></div>';
 }
 /** The words over the drawing: the issue's tokens, and what the boxes without a count mean. */
 function flowSaid(m) {
@@ -277,11 +304,12 @@ export const FLOW_SCRIPT = String.raw`
 // ---- the agents' lanes on a user issue's card (pageFlow.ts) ----
 /** The issues whose lanes are open, and each one's flow (sources/issueFlow.ts) or why it could not be read. */
 const flowOpen = new Set(), FLOWS = new Map();
-/** The lanes' part of the Steps section: the button, and the drawing while it is open. */
+const flowWords = (open) => open ? 'Hide the agents\' diagram' : 'Show the agents\' diagram';
+/** The button on an opened card that shows the diagram of the agents, and the diagram while it is open (flowBody). */
 function flowHtml(issue) {
   if (!issue) return '';
   const open = flowOpen.has(issue);
-  return '<button type="button" class="fl-open' + (open ? '' : ' dark') + '" data-flow="' + esc(issue) + '" aria-expanded="' + open + '">' + (open ? 'Hide the agent lanes' : 'Show the agent lanes and tokens') + '</button>';
+  return '<button type="button" class="button" data-flow="' + esc(issue) + '" aria-expanded="' + open + '">' + flowWords(open) + '</button>';
 }
 function flowBody(issue) {
   if (!issue || !flowOpen.has(issue)) return '';
@@ -298,11 +326,15 @@ function flowShow(issue) {
     if (b.dataset.flow !== issue) continue;
     const open = flowOpen.has(issue);
     b.setAttribute('aria-expanded', String(open));
-    b.classList.toggle('dark', !open);
-    b.textContent = open ? 'Hide the agent lanes' : 'Show the agent lanes and tokens';
-    const sec = b.closest('.isteps'), old = sec && sec.querySelector('[data-flowbox]');
+    b.textContent = flowWords(open);
+    const old = b.nextElementSibling && b.nextElementSibling.dataset.flowbox ? b.nextElementSibling : null;
+    const was = old && old.querySelector('.fl-scroll'), left = was ? was.scrollLeft : 0, top = was ? was.scrollTop : 0;
     if (old) old.remove();
-    if (open && sec) sec.querySelector('.shead').insertAdjacentHTML('afterend', flowBody(issue));
+    if (!open) continue;
+    b.insertAdjacentHTML('afterend', flowBody(issue));
+    // The answer that comes while the person reads keeps the place they scrolled to.
+    const box = b.nextElementSibling.querySelector('.fl-scroll');
+    if (box) { box.scrollLeft = left; box.scrollTop = top; }
   }
 }
 async function flowLoad(issue) {

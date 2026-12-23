@@ -40,7 +40,8 @@ Expected:
   - "Sync and offline", with one of: "Checking this device…", "No passages
     kept on this device yet", "{n} passage(s) on this device", or
     "{ready} of {n} passage(s) ready on this device" (nothing is waiting
-    or refused here; ACCT-011 has those lines).
+    or refused here; ACCT-011 has those lines). On the web it is "Sync",
+    with "All uploaded" (WEB-029), here and in the tests below.
   - "Language", with the name of the language the app shows, in that
     language ("English").
   - On iOS and Android, "Notifications", a switch, with "Hear about
@@ -121,16 +122,14 @@ Steps:
 3. Turn the network back on and wait 30 seconds.
 
 Expected:
-- After step 2, "Sync and offline" has a count badge {n} (the work
-  waiting, by passage: 1 for the note), and its sub-line says "{n}
-  passage(s) waiting to upload", in the Uploads fold's words (a recording on
-  the same passage adds nothing; a change about no passage: "{n}
-  passage(s) and {m} other change(s) waiting to upload", adding up to the
-  badge).
-- No other row on Me has a count.
-- After step 3, the badge is gone and the sub-line says how ready the
-  device is again ("{n} passages on this device" or the like, as in
-  ACCT-001).
+- After step 2, "Sync and offline"'s sub-line says "{n} passage(s) waiting to
+  upload" (the work waiting, by passage: 1 for the note), in the Uploads
+  fold's words (a recording on the same passage adds nothing; a change about
+  no passage: "{n} passage(s) and {m} other change(s) waiting to upload"). No
+  badge beside it says it again
+  (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md).
+- After step 3, the sub-line says how ready the device is again ("{n} passages on this device" or the like, as in
+  ACCT-001), and on the web "All uploaded".
 
 Resets: P-SUBMITTED has one more note.
 
@@ -290,13 +289,14 @@ Expected:
   app listens to: there it turns when the live channel's heartbeat goes
   unanswered, after up to a minute. With nothing waiting, the row on Me
   still says how ready the device is.
-- Step 3: "{n} passage(s) waiting to upload", with a count badge {n} on the
-  row.
-- Step 4: back to how ready the device is, with no badge.
+- Step 3: "{n} passage(s) waiting to upload".
+- Step 4: back to how ready the device is.
 - When the server refuses the account, the row says "This account cannot
   sync this organization" (PEOPLE-046, SYNC-018); when it refuses some
   work, "Refused · {n}" (SYNC-019). These come before waiting work.
 - Tapping the row at any point opens "Sync and offline".
+- Web: with nothing waiting or refused, the row says "All uploaded"
+  (WEB-029). The web test opens the page as a phone (`e2e/asPhone.ts`).
 
 ### ACCT-012 Send diagnostics is on by default and can be turned off
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Manual
@@ -350,7 +350,8 @@ Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Manual
 
 Preconditions:
 - Run A: a dev client against the local stack, signed in with a persona.
-- Run B: a preview build against the preview environment.
+- Run B: a store build (TestFlight or internal testing), signed in with your
+  own account.
 
 Steps:
 1. In each run, tap "Me" and scroll to the end.
@@ -891,7 +892,7 @@ Expected:
   account."). The app does not open Edit Account.
 - Step 3: the tooltip closes. Help stays on.
 - Step 4: the tooltip says "Sign out" and "Leaves this account on this
-  device. Work not yet sent is kept until it is." The app does not leave Me.
+  device. Work not uploaded yet is kept until it is." The app does not leave Me.
 - Step 5: the dimming and numbers go. Tapping a row works again.
 - A main button anywhere says "The main thing to do on this screen." in its
   tooltip, and a quiet link says "Another way forward, less often needed."
@@ -1040,9 +1041,9 @@ Steps:
 6. Device 1 (REV): open P-NEW and play Version 1.
 
 Expected:
-- Step 2: an amber cloud icon, the title "Sign out?", and "Still to send:
-  {n} changes, {m} recording(s). All of it will still be sent, as you, when
-  this device is online." "Sign Out" is enabled.
+- Step 2: an amber cloud icon, the title "Sign out?", and "Waiting to
+  upload: 1 passage. All of it will still be uploaded, as you, when this
+  device is online." "Sign Out" is enabled.
 - Step 3: works offline. "Sign In" shows.
 - Step 5: Device 2 shows Version 1 of P-NEW by {TRANS}, not by {REV}. Its
   audio plays.
@@ -1069,8 +1070,8 @@ Steps:
 3. Open My Work and look beside the bell. Wait 30 seconds.
 
 Expected:
-- Step 3: if the note had not gone yet, the chip shows "1 to send" briefly,
-  then goes. The note reaches the server once, as TRANS (COORD sees one
+- Step 3: if the note had not gone yet, the sync icon shows "1 passage waiting to
+  upload" briefly, then only where the phone stands. The note reaches the server once, as TRANS (COORD sees one
   note, not two).
 
 ### ACCT-040 On the web, sign-out waits for work to send
@@ -1086,19 +1087,35 @@ Steps:
 4. Tap "Sign Out".
 
 Expected:
-- Step 2: an amber cloud icon, the title "Not yet", and "Still to send: 1
-  change. This device is offline. Sign out once they have synced so they
-  are not stranded here." "Sign Out" is disabled. "Cancel" works.
+- Step 2: an amber cloud icon, the title "Not yet", and "Waiting to
+  upload: 1 passage. This device is offline. Sign out once they are uploaded,
+  so they are not stranded here." "Sign Out" is disabled. "Cancel" works.
 - Under it, "See what is waiting" opens "Sync and offline" with "Uploads"
   open: the change by passage, and Sync now. Back returns here (UI audit,
   finding 115).
 - If the browser is online but the work has not gone yet, the text is
-  "Still to send: 1 change. Sign out once they have synced so they are not
-  stranded here.", with a spinner and "Sending…"
+  "Waiting to upload: 1 passage. Sign out once they are uploaded, so they are
+  not stranded here.", with a spinner and "Uploading…"
 - Step 3: the title becomes "Sign out?" with "You can sign back in anytime.
   This browser forgets everything it kept for you, so the next person here
   sees none of it." "Sign Out" is enabled.
 - Step 4: the page reloads to "Sign In" (what is forgotten is in WEB-023).
+
+### ACCT-063 On the web, sign-out waits for a change the browser is still saving
+Roles: TRANS · Priority: P1 · Platforms: Web · Run: Auto
+
+Preconditions:
+- The browser is offline. Its database is busy for some seconds (the test
+  holds it with one long read, as a page of a big language's sync does).
+
+Steps:
+1. Add a note to P-SUBMITTED and close the sheet at once.
+2. Tap "Me", then "Sign out", then "Sign Out" before the note is saved.
+
+Expected:
+- The browser does not sign out: once the note is saved, the screen says
+  "Not yet" with "Waiting to upload: 1 passage. ...", as in ACCT-040. The note
+  stays in this browser (LAN-540).
 
 ### ACCT-041 A looked-after account is warned before signing out
 Roles: KEPT · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto (Web added as for ACCT-006; the hand-over case below is phones only, as a browser waits for the work instead)
@@ -1222,21 +1239,37 @@ Preconditions:
 
 Steps:
 1. Add a note to P-SUBMITTED. (Recording and publishing a version of Luke
-   17:1-10, not started in the fixture, also adds "1 recording" to the
-   list; ACCT-047 needs that version.)
+   17:1-10, not started in the fixture, makes it two passages; ACCT-047 needs that version.)
 2. Open "Delete account".
 3. Go online and wait until the Sync screen's "Uploads" says "All uploaded".
    Open "Delete account" again.
 
 Expected:
-- Step 2: an amber banner "Send your work first" with "Still to send: 1
-  change. Delete your account once they have synced, so your organization
-  gets them." (with a recording: "{n} changes, 1 recording"). It shows
-  instead of the offline banner. "Delete My Account" is disabled.
+- Step 2: an amber banner "Upload your work first" with "Waiting to
+  upload: 1 passage. Delete your account once they are uploaded, so your
+  organization gets them." (the version of Luke 17:1-10 makes it "2
+  passages"). It shows instead of the offline banner. "Delete My Account" is disabled.
 - Step 3: no banner; the button is enabled.
 
 Resets: P-SUBMITTED has a note by NEW-1 (and LANG-A a version of Luke
 17:1-10 if it was recorded).
+
+### ACCT-064 Deleting waits for a change the browser is still saving
+Roles: NEW · Priority: P1 · Platforms: Web · Run: Auto
+
+Preconditions:
+- NEW-3, a Translator at LANG-A, online. The browser's database is busy for
+  some seconds, as in ACCT-063.
+
+Steps:
+1. Add a note to P-SUBMITTED and close the sheet at once.
+2. Open "Delete account" and delete before the note is saved.
+
+Expected:
+- The account is not deleted: the screen stays on "Delete Account", the
+  note goes to the server, and NEW-3 can still sign in (LAN-540).
+
+Resets: NEW-3 is deleted at the end.
 
 ### ACCT-047 Deleting the account keeps the work without a name
 Roles: NEW, COORD · Priority: P0 · Platforms: iOS, Android, Web · Run: Device

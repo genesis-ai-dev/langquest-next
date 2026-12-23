@@ -2,46 +2,41 @@
 
 Kind: reference
 
-Three environments, one git branch each (decisions.md 50). Public settings are
-plain, in each platform's own file. Secrets are encrypted in one file per
-hosted environment, and a person applies them with one command when they
-change; deploys never carry them, so no build system holds a key
-(decisions.md 51).
+Two environments: development, on your machine, and production, which
+`main` deploys. There is no preview or staging environment
+(`docs/decisions/2026-12-22-no-preview-environment.md`). Public settings are
+plain, in each platform's own file. Secrets are encrypted in one file, and a
+person applies them with one command when they change; deploys never carry
+them, so no build system holds a key (decisions.md 51).
 
 | Environment | Git branch | Supabase | Cloudflare Workers | App (EAS) |
 | --- | --- | --- | --- | --- |
-| development | your branch | local (`npm run db:start`) | `npm run web:dev` (the Worker, local); `npm run dev` starts both | `npm run app`, development channel |
-| preview | `develop` | persistent branch `develop` of the hosted project | `langquest-next-preview`, `langquest-next-invite-email-preview` | `preview` channel and profile |
-| production | `main` | the hosted project `xymxnebdwtbkfxlbylch` | `langquest-next`, `langquest-next-invite-email` | `production` channel, TestFlight and Play internal |
+| development | your branch | local (`npm run db:start`) | `npm run web:dev` (the Worker, local); `npm run dev` starts both | `npm run app`, on a development build made on your machine (`apps/mobile/README.md`) |
+| production | `main` | the hosted project `xymxnebdwtbkfxlbylch` | `langquest-next`, `langquest-next-invite-email`, `langquest-next-admin` | `production` channel, TestFlight and Play internal |
 
-Pull requests target `develop`. Merging one deploys preview. A release is a
-pull request from `develop` to `main`, merged with a merge commit (not
-squash, so the branches stay in step), and deploys production. A hotfix
-branches from `main`, merges to `main`, then `main` is merged back into
-`develop`.
+Pull requests target `main`, and merging one deploys production
+(`CONTRIBUTING.md`).
 
 Each platform deploys code through its own git integration. GitHub holds no
-deploy token and no key; guardrails runs on pull requests and on pushes to
-both branches.
+deploy token and no key; guardrails runs on pull requests, in the merge
+queue and on pushes to `main`.
 
-| Platform | On a push to `develop` | On a push to `main` |
-| --- | --- | --- |
-| Supabase (GitHub integration) | migrations and functions to the `develop` branch | the same to production (`server/README.md`) |
-| Cloudflare (Workers Builds) | `npm run web:deploy:preview`, `npm run email:deploy:preview` | `npm run web:deploy`, `npm run email:deploy` (`docs/cloudflare.md`) |
-| EAS workflows | `.eas/workflows/deploy-preview.yml`: update or internal build | `.eas/workflows/deploy-to-testers.yml`: update or store build |
+| Platform | On a push to `main` |
+| --- | --- |
+| Supabase (GitHub integration) | migrations and functions to production (`server/README.md`) |
+| Cloudflare (Workers Builds) | `npm run web:deploy`, `npm run email:deploy`, `npm run admin:deploy` (`docs/cloudflare.md`) |
+| EAS workflows | `.eas/workflows/deploy-to-testers.yml`: update or store build |
 
-Per-pull-request Supabase branches still open automatically for database
-changes. They have their own URL and no secrets, so they test migrations,
-not the app.
+Commands take the environment by name (`<env>` below). `production` is the
+only hosted one; development needs no secrets.
 
 ## Addresses
 
-| Environment | The app | Links it makes, and machines |
-| --- | --- | --- |
-| production | `https://app.langquest.org`, with `https://next.langquest.org` as an alias | `https://next.langquest.org`, until the later steps in `docs/cloudflare.md` |
-| preview | `https://next-preview.langquest.org` | the same |
+The app is at `https://app.langquest.org`, with `https://next.langquest.org`
+as an alias. Links it makes, and machines, use `https://next.langquest.org`
+until the later steps in `docs/cloudflare.md`.
 
-Both production hosts are one Worker, so a browser at either has the page and
+Both hosts are one Worker, so a browser at either has the page and
 API of its own origin (decisions.md 210). A browser's storage belongs to its
 origin, so work and sign-in do not carry from one to the other.
 
@@ -50,15 +45,15 @@ origin, so work and sign-in do not carry from one to the other.
 | Setting | File | Reaches the platform by |
 | --- | --- | --- |
 | The app's public config (`EXPO_PUBLIC_*`), plain | `apps/mobile/.env.<env>` | `npm run env:eas -- push <env>` (EAS builds and updates); the web build (`npm run export:web`) reads it too |
-| Worker public config, plain | `vars` in each `wrangler.jsonc` (top level is production, `env.preview` is preview) | every deploy |
+| Worker public config, plain | `vars` in each `wrangler.jsonc` | every deploy |
 | Hosted Supabase project refs, plain | `[remotes.<env>] project_id` in `supabase/config.toml` | read by scripts; the app Worker's `SUPABASE_URL` var must match (a test checks) |
-| Secrets, encrypted | `.env.preview`, `.env.production` at the repository root | `npm run secrets -- <env>` |
+| Secrets, encrypted | `.env.production` at the repository root | `npm run secrets -- production` |
 | Hosted Auth settings (`[auth*]`, such as `[auth.mfa.totp]`; a project's site URL and redirect list in `[remotes.<env>.auth]`), plain | `supabase/config.toml` | `npx supabase config push` by hand, below; merging does not apply them |
 
-The secrets file holds `INVITE_RELAY_SECRET` and `PUSH_DELIVERY_SECRET`,
-and production also `DIAG_DATABASE_URL` (read on a laptop by
+The secrets file holds `INVITE_RELAY_SECRET`, `PUSH_DELIVERY_SECRET`
+and `DIAG_DATABASE_URL` (read on a laptop by
 `npm run diag -- --hosted`, and by the admin page's Worker through the
-Hyperdrive config `npm run secrets` makes from it). Production may
+Hyperdrive config `npm run secrets` makes from it). It may
 also hold the ops dashboard's `ADMIN_*` keys: one read-only token per
 provider, each optional (`docs/admin.md`), `APP_STORE_REVIEW_KEY`,
 the key that sends new iPhone builds to App Review (The App Store key,
@@ -68,14 +63,13 @@ internal testing to production review (The Play key, below), and
 bucket token (The carried build, below). It may also hold `BIBLE_BRAIN_ACCESS_KEY`, Faith Comes By
 Hearing's key for the Worker's Bible routes (`docs/reference-material.md`). That one is optional: it is not
 in the Worker's `secrets.required`, so a deploy never waits for it, and
-until a person sets it (`npm run env:update -- <env> BIBLE_BRAIN_ACCESS_KEY`,
-then `npm run secrets -- <env>`) the Bible routes answer 503.
+until a person sets it (`npm run env:update -- production BIBLE_BRAIN_ACCESS_KEY`,
+then `npm run secrets -- production`) the Bible routes answer 503.
 `WEBHOOK_POKE_SECRET` is optional the same way: with it, the database pokes
 the Worker within seconds of a push to an organization that has webhooks
 (decisions.md 101); without it, webhooks wait for the Worker's ten-minute
-cron. `scripts/webhook-poke-secret.sh` makes a random one for each
-environment that has none (preview, then production; `--rotate` replaces
-it), commits it through `env:update` and applies it with `npm run secrets`.
+cron. `scripts/webhook-poke-secret.sh` makes a random one when there is
+none (`--rotate` replaces it), commits it through `env:update` and applies it with `npm run secrets`.
 `NEARBY_SIGNING_KEY` is optional the same way: the app Worker's Ed25519 key
 for nearby sync's certificates and attestations (The nearby signing key,
 below); without it `/api/nearby/*` answers 503. `BACKUP_SERVER_KEYS` is
@@ -87,13 +81,13 @@ declares:
 
 | Destination | Gets |
 | --- | --- |
-| app's Worker | `SUPABASE_SERVICE_ROLE_KEY`, read from Supabase each run, never stored in the repo; `BIBLE_BRAIN_ACCESS_KEY`, `WEBHOOK_POKE_SECRET`, `V2_SUPABASE_ANON_KEY` and `V2_DATABASE_URL` when the file has them, `YOUTUBE_CLIENT_ID` with `YOUTUBE_CLIENT_SECRET` when it has both, `LINEAR_API_KEY` when it has it, `NEARBY_SIGNING_KEY` and `BACKUP_SERVER_KEYS` when it has them, and, in production, `OPS_RUN_GITHUB_TOKEN` when it has it (a message to Claude from the ops dashboard starts its workflow at once, `apps/web/worker/startRun.ts`). Its job containers get them from the Worker at each start: the projection pass the database's, the v2 import v2's too, the tutorial publish job the YouTube client's, the comments job the YouTube client's and Linear's, the job that opens an uploaded backup the backup keys (`docs/server-jobs.md`) |
+| app's Worker | `SUPABASE_SERVICE_ROLE_KEY`, read from Supabase each run, never stored in the repo; `BIBLE_BRAIN_ACCESS_KEY`, `WEBHOOK_POKE_SECRET`, `V2_SUPABASE_ANON_KEY` and `V2_DATABASE_URL` when the file has them, `YOUTUBE_CLIENT_ID` with `YOUTUBE_CLIENT_SECRET` when it has both, `LINEAR_API_KEY` when it has it, `NEARBY_SIGNING_KEY` and `BACKUP_SERVER_KEYS` when it has them, and `OPS_RUN_GITHUB_TOKEN` when it has it (a message to Claude from the ops dashboard starts its workflow at once, `apps/web/worker/startRun.ts`). Its job containers get them from the Worker at each start: the projection pass the database's, the v2 import v2's too, the tutorial publish job the YouTube client's, the comments job the YouTube client's and Linear's, the job that opens an uploaded backup the backup keys (`docs/server-jobs.md`) |
 | invite-email Worker | `INVITE_RELAY_SECRET` |
-| admin Worker (production only) | each provider token or key (`ADMIN_*`) when the file has them (`docs/admin.md`); `CLAUDE_READ_TOKEN_SHA256`, the SHA-256 of `CLAUDE_READ_TOKEN`, when the file has the token (`docs/production-reads.md`). Never the service-role key |
-| Hyperdrive `langquest-next-diag` (production only) | `DIAG_DATABASE_URL`, as the config's connection; the first run makes the config and writes its id into `apps/admin/wrangler.jsonc` to commit (`docs/admin.md`) |
-| Hyperdrive `langquest-next-read-claude` and `langquest-next-read-agent` (production only) | `CLAUDE_READ_DATABASE_URL` and `AGENT_READ_DATABASE_URL`, the read gate's logins, made the same way (bindings `READ_CLAUDE` and `READ_AGENT`, `docs/production-reads.md`) |
-| GitHub Actions secrets of this repository (production only) | `GEMINI_API_KEY` when the file has it, for the nightly filming of the tutorial videos (`.github/workflows/tutorials.yml`, `docs/tutorial-videos.md`); `CLAUDE_CODE_OAUTH_TOKEN` when it has it, a Claude plan's sign-in for the nightly look at the videos' feedback (`.github/workflows/tutorial-review.yml`, `docs/tutorial-videos.md` "Feedback") and the watch for user issues (`.github/workflows/user-issues.yml`, `docs/diagnostics.md`). `LINEAR_API_KEY` when it has it, the app's Worker's key, for every workflow that reads or changes Linear (`linear-sync.yml`, the watch, `card-questions.yml`, `phone-tests.yml`, `tutorials.yml` and the nightly test runs that file their failures): until the file has one, the secret set there by hand stays; once it has one, applying replaces it, and the workflows act in Linear as that key's account (`docs/decisions/2026-12-02-one-linear-key-from-the-production-file.md`). Never a production key (`scripts/workflows.test.ts`); needs `gh` signed in |
-| EAS's `production` environment (production only) | `APP_STORE_REVIEW_KEY`, `PLAY_REVIEW_KEY`, `APK_R2_ACCESS_KEY_ID` and `APK_R2_SECRET_ACCESS_KEY` when the file has them, as variables with secret visibility, which only EAS's jobs and builds can read: the App Review and Play review steps of the EAS workflows, and the carried build's (The App Store key, The Play key and The carried build, below). Needs `eas` signed in (`npx eas login`) |
+| admin Worker | each provider token or key (`ADMIN_*`) when the file has them (`docs/admin.md`); `CLAUDE_READ_TOKEN_SHA256`, the SHA-256 of `CLAUDE_READ_TOKEN`, when the file has the token (`docs/production-reads.md`). Never the service-role key |
+| Hyperdrive `langquest-next-diag` | `DIAG_DATABASE_URL`, as the config's connection; the first run makes the config and writes its id into `apps/admin/wrangler.jsonc` to commit (`docs/admin.md`) |
+| Hyperdrive `langquest-next-read-claude` and `langquest-next-read-agent` | `CLAUDE_READ_DATABASE_URL` and `AGENT_READ_DATABASE_URL`, the read gate's logins, made the same way (bindings `READ_CLAUDE` and `READ_AGENT`, `docs/production-reads.md`) |
+| GitHub Actions secrets of this repository | `GEMINI_API_KEY` when the file has it, for the nightly filming of the tutorial videos (`.github/workflows/tutorials.yml`, `docs/tutorial-videos.md`); `CLAUDE_CODE_OAUTH_TOKEN` when it has it, a Claude plan's sign-in for the nightly look at the videos' feedback (`.github/workflows/tutorial-review.yml`, `docs/tutorial-videos.md` "Feedback") and the watch for user issues (`.github/workflows/user-issues.yml`, `docs/diagnostics.md`). `LINEAR_API_KEY` when it has it, the app's Worker's key, for every workflow that reads or changes Linear (`linear-sync.yml`, the watch, `card-questions.yml`, `phone-tests.yml`, `tutorials.yml` and the nightly test runs that file their failures): until the file has one, the secret set there by hand stays; once it has one, applying replaces it, and the workflows act in Linear as that key's account (`docs/decisions/2026-12-02-one-linear-key-from-the-production-file.md`). Never a production key (`scripts/workflows.test.ts`); needs `gh` signed in |
+| EAS's `production` environment | `APP_STORE_REVIEW_KEY`, `PLAY_REVIEW_KEY`, `APK_R2_ACCESS_KEY_ID` and `APK_R2_SECRET_ACCESS_KEY` when the file has them, as variables with secret visibility, which only EAS's jobs and builds can read: the App Review and Play review steps of the EAS workflows, and the carried build's (The App Store key, The Play key and The carried build, below). Needs `eas` signed in (`npx eas login`) |
 | Edge Function secrets | `INVITE_RELAY_SECRET`, `PUSH_DELIVERY_SECRET` (once `PROJECTION_WORKER_SECRET`, which this unsets), `INVITE_RELAY_URL` (public, derived from the Worker's name) |
 | Vault | `langquest_project_url`, `langquest_push_delivery_secret`; with `WEBHOOK_POKE_SECRET`, also `langquest_webhook_poke_secret` and `langquest_dashboard_url` (public, the app's Worker's route) |
 | pg_cron | the push-delivery job: its migration (`20261026170400_push_delivery_when_waiting.sql`) schedules it, calling the function only when something is waiting, only where Vault already has the secrets, and leaves the projection pass to the Worker's job container, so this runs that migration again |
@@ -106,10 +100,9 @@ setting in the secrets file.
 
 ## Keys
 
-Two private keys, `DOTENV_PRIVATE_KEY_PREVIEW` and
-`DOTENV_PRIVATE_KEY_PRODUCTION`, each in its own password-manager entry and in
-the `.env.keys` of whoever changes or applies that environment's secrets.
-Nothing else holds a key: not GitHub, Cloudflare, Supabase or EAS. Running the
+One private key, `DOTENV_PRIVATE_KEY_PRODUCTION`, in the password manager and
+in the `.env.keys` of whoever changes or applies production's secrets.
+Nothing else holds the key: not GitHub, Cloudflare, Supabase or EAS. Running the
 app or its Worker locally needs none. The Bible routes locally need the
 Bible Brain key in your shell when `npm run web:dev` starts
 (`scripts/web-dev-vars.ts` copies it into the ignored `apps/web/.dev.vars`
@@ -121,7 +114,7 @@ in the Worker's job container while `npm run web:dev` runs (Docker needed),
 as on a hosted project (decision 148).
 
 Workers Builds still keeps branch builds off on every Worker, so a branch
-never deploys over preview or production.
+never deploys over production.
 
 ## Commands
 
@@ -130,7 +123,7 @@ never deploys over preview or production.
 | Set one value | `npm run env:update -- <env> KEY ['value']`: `EXPO_PUBLIC_*` goes plain into the app's file and on to EAS; anything else is encrypted into `.env.<env>` (asks for the value, hidden, when it is left out). Pipe a secret in (`jq -c . key.json \| npm run --silent env:update -- production KEY`), never pass it as an argument: npm prints a script's arguments, so it would land in the terminal and any agent's log (the Play key, 2026-11-05) |
 | Apply secrets | `npm run secrets -- <env>` (shows what differs, asks); `--check` only compares; `--only eas` does either for EAS's secrets alone, with no Supabase or Cloudflare sign-in |
 | Push the app's file to EAS | `npm run env:eas -- push <env>` |
-| Deploy a Worker by hand | `npm run web:deploy[:preview]`, `npm run email:deploy[:preview]` |
+| Deploy a Worker by hand | `npm run web:deploy`, `npm run email:deploy`, `npm run admin:deploy` |
 | Create the R2 buckets the Worker binds | `npm run r2:buckets -- <env>` |
 | Check this machine | `npm run env:doctor` |
 
@@ -139,10 +132,10 @@ never deploys over preview or production.
 Merging applies migrations but not `supabase/config.toml`'s Auth settings,
 so a change under `[auth*]` reaches a hosted project only when someone runs
 `config push` by hand (decided 2026-10-20, decisions.md 158). After such a
-change is on `main`, for preview and then production:
+change is on `main`:
 
 ```bash
-npx supabase link --project-ref <ref from [remotes.<env>]>
+npx supabase link --project-ref <ref from [remotes.production]>
 npx supabase config push
 ```
 
@@ -191,13 +184,13 @@ of pulled work. It is one compact JWK with its `kid`, a secret of its own, never
 derived from the service-role key, since rotating that would strand phones
 that are offline for months. Its public half is a public setting in two places
 that must be equal (`scripts/nearbyCertKeys.test.ts`): `NEARBY_CERT_KEYS` in the
-app Worker's `vars` (top level for production, `env.preview` for preview) and
-`EXPO_PUBLIC_NEARBY_CERT_KEYS` in `apps/mobile/.env.<env>`, each a list of
+app Worker's `vars` and
+`EXPO_PUBLIC_NEARBY_CERT_KEYS` in `apps/mobile/.env.production`, each a list of
 `kid:base64url` so that a key can rotate. Both are empty until someone makes
 the key: the Worker answers 503 and phones refuse every chain.
 
-To make it, once per environment, before the first update or build that
-carries nearby sync (production at the merge, `docs/nearby-sync-plan.md` 7):
+To make it, once, before the first update or build that
+carries nearby sync (`docs/nearby-sync-plan.md` 7):
 
 ```
 scripts/nearby-signing-key.sh production
@@ -216,8 +209,8 @@ with that very public key, so a key that phones would not trust is never used.
 
 To rotate, `--rotate` makes a new key and appends its public half; the old
 `kid` stays listed, so phones built before the rotation keep trusting what
-the old key signed (batches are carried for months). An environment that
-already has the key keeps it without `--rotate`. Locally, `npm run web:dev`
+the old key signed (batches are carried for months). A key that is
+already there is kept without `--rotate`. Locally, `npm run web:dev`
 passes `NEARBY_SIGNING_KEY` and `NEARBY_CERT_KEYS` from your shell to the
 Worker when they are set (`scripts/web-dev-vars.ts`), never a hosted key.
 
@@ -227,7 +220,7 @@ Worker when they are set (`scripts/web-dev-vars.ts`), never a hosted key.
 an X25519 secret and an ML-KEM-768 seed, the hybrid nearby sessions use, so a
 backup on a card kept for years stays sealed against later quantum attacks.
 Phones seal each backup's data key to the public halves,
-`EXPO_PUBLIC_BACKUP_KEYS` in `apps/mobile/.env.<env>`, and the job that opens
+`EXPO_PUBLIC_BACKUP_KEYS` in `apps/mobile/.env.production`, and the job that opens
 an uploaded backup (`backup_open`, `docs/server-jobs.md`) holds the private
 halves, passed by the app Worker at each start and held nowhere else. Both are
 lists of `kid:base64url`, so a key can rotate: a rotation appends, phones seal
@@ -235,7 +228,7 @@ to the newest, and a retired `kid` stays in both lists while backups made under
 it may exist. Both are empty until someone makes the key, and until then
 phones offer no backup.
 
-To make it, once per environment, before the first update or build that
+To make it, once, before the first update or build that
 carries backups:
 
 ```
@@ -425,8 +418,8 @@ Once, as a person (agents may not do these):
    than one entry means more than one signing key, which the script refuses.
 2. Create the buckets the Worker binds, before the merge, because a deploy
    with a binding to a bucket that does not exist fails:
-   `npm run r2:buckets -- production` (and `preview`), which makes
-   `langquest-next-apks` (`langquest-next-apks-preview`) beside the
+   `npm run r2:buckets -- production`, which makes
+   `langquest-next-apks` beside the
    recordings bucket, private, with no r2.dev address.
 3. Cloudflare dashboard > R2 > Manage API tokens > Create Account API
    token: Object Read & Write, applied to `langquest-next-apks` only. It
@@ -523,42 +516,14 @@ is sent; if it cannot be read, the build waits. The label itself is kept in
 `.github/labels.json`, and `npm run github:rules -- --apply` makes it on
 GitHub.
 
-## Setting up preview (once)
-
-1. **Git.** Create `develop` from `main`, make it the default branch (so pull
-   requests target it), and protect both branches (pull request required,
-   guardrails `checks` passing):
-   `git push origin main:develop && gh repo edit --default-branch develop`.
-2. **Supabase.** Create the persistent branch:
-   `npx supabase branches create develop --persistent --git-branch develop --remote=xymxnebdwtbkfxlbylch`
-   (its compute is billed). It starts with the migrations and no data.
-3. **Public settings,** with the branch's ref and anon key
-   (`npx supabase projects api-keys --remote=<ref>`):
-   - `[remotes.preview]` with `project_id = "<ref>"` in `supabase/config.toml`
-   - `"vars": { "SUPABASE_URL": "https://<ref>.supabase.co" }` in `env.preview`
-     of `apps/web/wrangler.jsonc`
-   - `npm run env:update -- preview EXPO_PUBLIC_SUPABASE_URL https://<ref>.supabase.co`
-     and `npm run env:update -- preview EXPO_PUBLIC_SUPABASE_ANON_KEY <anon key>`
-4. **Secrets.**
-   `openssl rand -hex 32 | npm run --silent env:update -- preview INVITE_RELAY_SECRET`,
-   `openssl rand -hex 32 | npm run --silent env:update -- preview PUSH_DELIVERY_SECRET`,
-   then `npm run secrets -- preview`. That also creates the two `-preview`
-   Workers, so their first deploy finds its secrets.
-5. **Cloudflare.** Connect each `-preview` Worker to the repository in Workers
-   Builds as `docs/cloudflare.md` lists, and create its R2 bucket:
-   `npm run r2:buckets -- preview`.
-6. **EAS.** Nothing to set: `deploy-preview.yml` runs on the first push to
-   `develop` that touches the app. iOS internal builds install only on
-   registered devices (`npx eas device:create`).
-
 ## Rotating
 
 A leaked secret: set a new value with `env:update`, then `npm run secrets`.
 Both ends of the relay and of the projection secret change together, so
 nothing is left mismatched. The service-role key is rotated in Supabase; then
-run `npm run secrets` for that environment.
+run `npm run secrets -- production`.
 
-A leaked private key: decrypt that environment's `.env.<env>`, delete its
-`DOTENV_PUBLIC_KEY_<ENV>` line and the private key, encrypt again (a new pair
+A leaked private key: decrypt `.env.production`, delete its
+`DOTENV_PUBLIC_KEY_PRODUCTION` line and the private key, encrypt again (a new pair
 is made), share the new key, and rotate every secret in the file as above.
 Git history still holds the old ciphertext, which the old key can read.

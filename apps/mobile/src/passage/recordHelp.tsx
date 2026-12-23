@@ -1,5 +1,4 @@
 // What the record says in help mode and in its reason sheets (screens/passage.tsx and the parts in passage/).
-import type { KindState } from '@langquest-next/core';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import type { RowAction } from './recordTextModel';
@@ -23,19 +22,6 @@ export function mainHelp(m: RecordMain): string {
     case 'study': return t('passage.page.mainHelp.study');
     case 'record': return t('passage.page.mainHelp.record');
     case 'ask': return t('passage.page.mainHelp.ask');
-  }
-}
-
-/** What a check's round mark means (its colour and icon), as help mode says it. */
-export function markHelp(state: KindState): string {
-  switch (state) {
-    case 'approved': return t('passage.page.marks.approved');
-    case 'addressed': return t('passage.page.marks.addressed');
-    case 'suggestions': return t('passage.page.marks.suggestions');
-    case 'asked': return t('passage.page.marks.asked');
-    case 'skipped': return t('passage.page.marks.skipped');
-    case 'locked': return t('passage.page.marks.locked');
-    case 'todo': return t('passage.page.marks.todo');
   }
 }
 

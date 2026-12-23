@@ -9,8 +9,9 @@ import { findOnMap } from './passage-nav';
 
 const words = (page: Page, s: string | RegExp) => page.getByText(s, { exact: true }).locator('visible=true').first();
 const lumari = (page: Page) => button(page, /^Lumari: /);
-/** Lumari's whole card, its bar and the steps under it: the voice names the language's bar, not the bar alone. */
-const lumariCard = (page: Page): Locator => lumari(page).locator('xpath=ancestor::*[.//*[@role="progressbar"]][1]');
+/** Lumari's whole card, its bar and the steps under it: the voice names the language's bar, not the bar alone.
+ * The card is the button itself; its parent holds every card and the summary, so lighting that lit the wrong part. */
+const lumariCard = (page: Page): Locator => lumari(page);
 const [find, open] = findOnMap('Luke 16:19–31', 'Luke 16:19');
 /** The passage's whole row, its download button too: the row's own button stops before it. */
 const wholeRow = (page: Page): Locator => page.getByText('Luke 16:19–31', { exact: true }).locator('visible=true').first()

@@ -717,7 +717,7 @@ export function feedbackOf(row: Feedback): Feedback {
 export function feedbackAlerts(f: Feedback): Alert[] {
   const out: Alert[] = [];
   if (f.open) out.push({ level: 'watch', key: 'suggestions-wait', ...many(f.open), text: `${plural(f.open, 'suggestion')} for the tutorial videos ${f.open === 1 ? 'waits' : 'wait'} for a yes or no (Tutorial videos).` });
-  if (f.unfiled) out.push({ level: 'watch', key: 'changes-not-filed', ...many(f.unfiled), text: `${plural(f.unfiled, 'accepted code change')} not in Linear yet (Tutorial videos).` });
+  if (f.unfiled) out.push({ level: 'watch', key: 'changes-not-filed', ...many(f.unfiled), text: `${plural(f.unfiled, 'accepted code change')} not issues yet (Tutorial videos).` });
   return out;
 }
 
@@ -767,6 +767,8 @@ interface UserIssueNote {
   answeredAt: string | null; result: 'changed' | 'answered' | 'none' | null; answer: string | null; pr: number | null; runUrl: string | null;
   /** A developer's Claude thread wrote it: the GitHub login that sent it (migration 20261214223000_thread_notes.sql). */
   thread?: string | null;
+  /** Claude's look at the tutorial films wrote it: a fault of the app that a film shows (migration 20261223010000_film_faults_to_the_app_team.sql). */
+  claude?: boolean;
 }
 
 /**
@@ -825,7 +827,7 @@ interface UserIssueFix {
    * The card the issue manager wrote once it knew the cause (server/userIssues.ts IssueCard). It replaces the
    * watch's first words on the card (withCards). Absent before migration 20261204170000_user_issue_fix_card.sql.
    */
-  card?: { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null; also?: string | null; proven?: string | null; causeProof?: string | null; notProven?: string | null } | null;
+  card?: { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null; also?: string | null; proven?: string | null; causeProof?: string | null; notProven?: string | null; beforeSays?: string | null; afterSays?: string | null } | null;
 }
 
 /**
@@ -962,7 +964,7 @@ export function userIssuesOf(row: UserIssues): UserIssues {
 
 export function userIssueAlerts(u: UserIssues): Alert[] {
   const out: Alert[] = [];
-  if (u.open) out.push({ level: 'watch', key: 'user-issues-open', ...many(u.open), text: `${plural(u.open, 'user issue')} open in Linear (User issues).` });
+  if (u.open) out.push({ level: 'watch', key: 'user-issues-open', ...many(u.open), text: `${plural(u.open, 'user issue')} open (User issues).` });
   if (num(u.waiting) > 0) out.push({ level: 'watch', key: 'user-issues-waiting', ...many(num(u.waiting)), text: `${plural(num(u.waiting), 'problem')} the watch found ${num(u.waiting) === 1 ? 'waits' : 'wait'} for a later run: it looks at 20 each run (User issues).` });
   if (u.last && u.last.outcome !== 'ok') out.push({ level: 'problem', key: 'user-issue-watch-failed', text: 'The watch for user issues failed to look at or file what it found (User issues).' });
   return out;
@@ -983,7 +985,11 @@ interface UserReport {
   problem: string | null; known: string | null; solution: string | null;
   /** Linear's priority as the watch last read it: 0 none, 1 Urgent, 2 High, 3 Medium, 4 Low. */
   priority: number | null;
+  /** A staff member's newest mark and when (ops.report_marks); absent or null for none, and before migration 20261221170000. */
+  mark?: ReportMark | null; markedAt?: string | null;
 }
+/** A mark staff give a report or an email on the User reports page; open is none (migration 20261221170000_report_marks.sql). */
+export type ReportMark = 'open' | 'in_progress' | 'resolved' | 'archived';
 /** diag.ops_user_reports(): the reports of the last 90 days, the newest first, and how many came from test accounts. */
 export interface UserReports { reports: UserReport[]; test: number }
 
@@ -997,6 +1003,13 @@ export interface ContactEmail {
   senderName: string | null; senderEmail: string | null; replyEmail: string | null;
   recipients: { name: string | null; address: string }[];
   subject: string; body: string; cut: boolean; files: { name: string; type: string; bytes: number }[];
+  /**
+   * A staff member's newest mark, and what the watch for user issues decided about the email (as a report's verdict),
+   * with its Linear issue and the issue's state. Absent before migration 20261221170000_report_marks.sql.
+   */
+  mark?: ReportMark | null; markedAt?: string | null;
+  verdict?: 'filed' | 'known' | 'fixed' | 'noise' | null; note?: string | null; lookedAt?: string | null;
+  issue?: string | null; issueUrl?: string | null; title?: string | null; state?: string | null; closedAt?: string | null; fixedBy?: number | null;
 }
 /** When the job last read a mailbox, and why it last could not (contact-emails.yml). */
 export interface ContactMailbox { mailbox: string; readAt: string | null; failedAt: string | null; failure: string | null }
@@ -1006,13 +1019,28 @@ export interface ContactEmails { emails: ContactEmail[]; total: number; week: nu
 /** The job reads every 10 minutes; GitHub can start a scheduled run late. */
 export const CONTACT_LATE_MS = 2 * 60 * 60_000;
 
+/**
+ * The job's failure (scripts/contact-emails.mjs failureOf) as the staff who read this page need it: what went wrong,
+ * then who does what next. The job's public log names the mailbox's GitHub secret for a developer; this page names no
+ * secret, and says that a developer sets the password (LAN-560). Words already said this way stay as they are.
+ */
+export function contactFailureSaid(failure: string | null): string | null {
+  if (!failure) return failure;
+  if (/password|sign-in/i.test(failure)) {
+    const what = /refused/i.test(failure) ? 'The mail server refused the sign-in.' : 'The job has no password for the mailbox.';
+    return `${what} A developer gives the job the mailbox's password in GitHub.`;
+  }
+  if (/run's log/i.test(failure)) return "Reading the mailbox failed. A developer reads the job's log on GitHub for the cause.";
+  return failure;
+}
+
 export function contactEmailAlerts(c: ContactEmails, now = Date.now()): Alert[] {
   const out: Alert[] = [];
   for (const m of c.mailboxes) {
     const read = m.readAt ? Date.parse(m.readAt) : 0;
     const failed = m.failedAt ? Date.parse(m.failedAt) : 0;
     if (failed > read) {
-      out.push({ level: 'problem', key: 'contact-mailbox-failed', subject: m.mailbox, text: `Emails to ${m.mailbox} do not reach this page: ${m.failure ?? 'the job could not read the mailbox'} (User reports).`, link: 'https://github.com/genesis-ai-dev/langquest-next/actions/workflows/contact-emails.yml' });
+      out.push({ level: 'problem', key: 'contact-mailbox-failed', subject: m.mailbox, text: `Emails to ${m.mailbox} do not reach this page: ${contactFailureSaid(m.failure) ?? 'the job could not read the mailbox'} (User reports).`, link: 'https://github.com/genesis-ai-dev/langquest-next/actions/workflows/contact-emails.yml' });
     } else if (read && now - read > CONTACT_LATE_MS) {
       out.push({ level: 'watch', key: 'contact-mailbox-late', subject: m.mailbox, text: `The job last read ${m.mailbox} ${Math.round((now - read) / 3_600_000)} hours ago: newer emails are not on this page yet (User reports).`, link: 'https://github.com/genesis-ai-dev/langquest-next/actions/workflows/contact-emails.yml' });
     }
@@ -1020,7 +1048,24 @@ export function contactEmailAlerts(c: ContactEmails, now = Date.now()): Alert[] 
   return out;
 }
 
+/**
+ * diag.ops_forwarding(): the addresses that get a copy of each report and contact email by email, and the copies of
+ * the last 7 days (docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md). A failed copy
+ * missed every address 3 times, or (partly) went to some and missed the others; error is Cloudflare's code.
+ */
+export interface Forwarding {
+  to: { email: string; addedAt: string }[];
+  sent: number;
+  failed: { kind: 'feedback' | 'email'; at: string; error: string | null; tries: number; partly: boolean }[];
+}
+export function forwardingAlerts(f: Forwarding): Alert[] {
+  if (!f.failed.length) return [];
+  const n = f.failed.length;
+  return [{ level: 'problem', key: 'forward-failed', text: `${n} ${n === 1 ? 'copy' : 'copies'} of reports or contact emails did not reach every address on the list in the last 7 days: ${f.failed[0]!.error ?? 'no reason'} (User reports).` }];
+}
+
 const CONTACT_EMAILS_MIGRATION = 'Needs migration 20261218190000_contact_emails.sql on this database.';
+const FORWARDING_MIGRATION = 'Needs migration 20261218220000_forward_reports.sql on this database.';
 const USER_ISSUES_MIGRATION = 'Needs migration 20261103204500_user_issues_fixed.sql on this database.';
 const USER_REPORTS_MIGRATION = 'Needs migration 20261124061500_user_reports.sql on this database.';
 const RESEARCH_MIGRATION = 'Needs migration 20261119234319_agent_research.sql on this database.';
@@ -1032,7 +1077,7 @@ const UPLOADS_MIGRATION = 'Needs migration 20261211194500_ops_uploads.sql on thi
 export interface OpsSections {
   fleet: Section; safety: Section; people: Section; cron: Section; dbdetail: Section;
   push: Section; worker: Section; integrations: Section; support: Section; security: Section; tutorials: Section; videofeedback: Section;
-  userissues: Section; userreports: Section; contactemails: Section; research: Section; nearby: Section; uploads: Section;
+  userissues: Section; userreports: Section; contactemails: Section; forwarding: Section; research: Section; nearby: Section; uploads: Section;
 }
 
 /** What the User issues part is made of, each read on its own. */
@@ -1070,7 +1115,7 @@ export const userIssuesSection = async (query: Query): Promise<Section> => userI
 export async function opsSections(query: Query): Promise<OpsSections> {
   const issueReads = userIssueReads(query);
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, nearby, languageRequests, floors, uploads] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, forwarding, nearby, languageRequests, floors, uploads] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -1099,6 +1144,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<Research>(query, `select diag.ops_research() as v`),
     part<UserReports>(query, `select diag.ops_user_reports() as v`),
     part<ContactEmails>(query, `select diag.ops_contact_emails() as v`),
+    part<Forwarding>(query, `select diag.ops_forwarding() as v`),
     part<Nearby>(query, `select diag.ops_nearby() as v`),
     part<LanguageRequestRow[]>(query, `select diag.languoid_requests() as v`),
     part<VersionFloor[]>(query, `select diag.ops_version_floor() as v`),
@@ -1180,8 +1226,13 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     }),
     contactemails: build([contactemails], CONTACT_EMAILS_MIGRATION, () => {
       const c = val(contactemails);
-      const v: ContactEmails = { emails: Array.isArray(c.emails) ? c.emails : [], total: num(c.total), week: num(c.week), mailboxes: Array.isArray(c.mailboxes) ? c.mailboxes : [] };
+      const v: ContactEmails = { emails: Array.isArray(c.emails) ? c.emails : [], total: num(c.total), week: num(c.week), mailboxes: Array.isArray(c.mailboxes) ? c.mailboxes.map((m: ContactMailbox) => ({ ...m, failure: contactFailureSaid(m.failure) })) : [] };
       return ok(v, contactEmailAlerts(v));
+    }),
+    forwarding: build([forwarding], FORWARDING_MIGRATION, () => {
+      const f = val(forwarding);
+      const v: Forwarding = { to: Array.isArray(f.to) ? f.to : [], sent: num(f.sent), failed: Array.isArray(f.failed) ? f.failed : [] };
+      return ok(v, forwardingAlerts(v));
     }),
     research: build([research], RESEARCH_MIGRATION, () => {
       const r: Research = { ...val(research), ...(issues.notes.ok ? { notes: issues.notes.value } : {}), ...(issues.fixes.ok ? { fixes: issues.fixes.value } : {}) };

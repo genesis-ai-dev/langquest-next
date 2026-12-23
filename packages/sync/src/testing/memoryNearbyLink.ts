@@ -177,7 +177,11 @@ class MemoryFileError extends Error {
 /** One direction. */
 class Direction {
   frames: Frame[] = [];
-  taker: ((f: Frame) => void) | null = null;
+  /**
+   * Reads still waiting, oldest first. Each takes one message, as each waiting `receive` does on a phone: a read a step
+   * left behind takes the next message and nobody hears it (2026-12-21).
+   */
+  takers: ((f: Frame) => void)[] = [];
   blocked: { frame: Frame; resolve: () => void; reject: (e: Error) => void }[] = [];
   opening: number[] = [];
   openingWaiter: (() => void) | null = null;
@@ -268,9 +272,8 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
         }
         const frame = { bytes: new Uint8Array(message), key: keys.send };
         sent[me].frames.push(frame.bytes);
-        if (out.taker) {
-          const take = out.taker;
-          out.taker = null;
+        const take = out.takers.shift();
+        if (take) {
           take(frame);
           return;
         }
@@ -301,7 +304,7 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
         }
         if (closedBy[them]) return null;
         const f = await pending<Frame | null>((resolve) => {
-          inbound.taker = resolve;
+          inbound.takers.push(resolve);
           failures.push(() => resolve(null));
         });
         if (f === null) {
@@ -367,13 +370,9 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
         if (closedBy[me] || dropped) return;
         closedBy[me] = true;
         // This side's own waits end as a drop. The other reads what is queued, then null, and anything it sends from now on is refused.
-        const mine = inbound.taker;
-        inbound.taker = null;
-        mine?.(null as unknown as Frame);
+        for (const mine of inbound.takers.splice(0)) mine(null as unknown as Frame);
         for (const b of out.blocked.splice(0)) b.reject(offline('closed here'));
-        const theirs = out.taker;
-        out.taker = null;
-        theirs?.(null as unknown as Frame);
+        for (const theirs of out.takers.splice(0)) theirs(null as unknown as Frame);
         inbound.openingWaiter?.();
         out.openingWaiter?.();
         for (const b of inbound.blocked.splice(0)) b.resolve();

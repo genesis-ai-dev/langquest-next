@@ -51,6 +51,22 @@ describe('the store check', () => {
     ]);
   });
 
+  it('asks Apple at an address no check asked before, since its lookup is cached for a day', async () => {
+    const asked: string[] = [];
+    const fetcher = (async (url: string) => {
+      if (String(url).includes('itunes')) asked.push(String(url));
+      return store(playPage('2026.1021.900'))(url);
+    }) as unknown as typeof fetch;
+    await checkStores(recorder().db, fetcher, Date.parse('2026-12-22T21:00:00Z'));
+    await checkStores(recorder().db, fetcher, Date.parse('2026-12-22T22:00:00Z'));
+    expect(asked).toHaveLength(2);
+    expect(asked[0]).not.toBe(asked[1]);
+    for (const url of asked) {
+      expect(new URL(url).searchParams.get('id')).toBe('6812492008');
+      expect(new URL(url).searchParams.get('country')).toBe('us');
+    }
+  });
+
   it('records nothing for Android when Google sends the request to its consent page, and says so', async () => {
     const { calls, db } = recorder();
     const { counts, problems } = await checkStores(db, store(response('<html>Before you continue</html>', 200, 'https://consent.google.com/ml?continue=x')));

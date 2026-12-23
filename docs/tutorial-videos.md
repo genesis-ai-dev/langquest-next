@@ -63,7 +63,7 @@ GEMINI_API_KEY`); run with it as `npx dotenvx run -f .env.production -fk
 | File | What it does |
 | --- | --- |
 | `all.ts`, `<id>.ts` | the scripts: who is signed in, the world they start from, each step (what is lit, what is said, what is tapped) |
-| `film.ts` | plays one script against the web export and keeps every frame with its time, when each line is said, what the speaker says into the microphone and what the app plays aloud; it lights each step's part with a spotlight: the rest of the screen dims, and the part's whole button, row or card stays bright, exactly to its own edge and corners, so no line is drawn; a part with no box of its own (words, an icon) is lit 6 points round, nearer where that would take in other words or an edge; several parts lit as one box take in whole any button, line of words or icon its edge would cut (a button by what shows of it, its box or face, not its tap area; a box the edge only grazes, by under a quarter, is not cut); a button with no box of its own is lit as the round face or card it shows (a part's play button) |
+| `film.ts` | plays one script against the web export, which shows what a phone offers (its download buttons: `e2e/asPhone.ts`) unless the video is one for the web, and keeps every frame with its time, when each line is said, what the speaker says into the microphone and what the app plays aloud; it lights each step's part with a spotlight: the rest of the screen dims, and the part's whole button, row or card stays bright, exactly to its own edge and corners, so no line is drawn; a part with no box of its own (words, an icon) is lit 6 points round, nearer where that would take in other words or an edge; several parts lit as one box take in whole any button, line of words or icon its edge would cut (a button by what shows of it, its box or face, not its tap area; a box the edge only grazes, by under a quarter, is not cut); a button with no box of its own is lit as the round face or card it shows (a part's play button) |
 | `compose.ts` | puts a film together as a wide (16:9) MP4: the frames in a phone beside the app's mark and the title (or in a browser window under the title, for web videos), the camera moving in on what each step lights (then 2560x1440, so YouTube makes its sharper versions, and the title fades while the camera is in and comes back whenever it is out on the whole page), and the sound evened to -16 LUFS |
 | `camera.ts` | where the camera looks: in on each lit part (its words about twice their size), further out where a close shot would be mostly empty screen, back out to the whole page where a step lights nothing or something most of the screen's height, at the start and at the end |
 | `frame-check.ts` | a new film's stills, one while each line is said, looked at by Claude (Sonnet, through Claude Code) for what is drawn wrong |
@@ -233,7 +233,9 @@ starts: it reads each language's manifest, puts each film R2 lacks there
 through the Worker, checking its hash, and lists it on the ops dashboard,
 chosen for YouTube when it is wide (a tall film left from before waits for
 a person's Publish). The publish job starts as the intake ends. An intake
-already running takes the films in once more when it ends. The first job of
+already running takes the films in once more when it ends. A connection lost
+in the middle of a film is asked once more in the same run (LAN-544); the job
+run counts it as `lost` and names its step. The first job of
 each run tells the Worker too, for films an earlier run put in without
 saying, and the intake also runs at five past midnight in California, as
 YouTube's day of uploads begins, with the publish after it. A run by hand:
@@ -470,9 +472,20 @@ with a line saying why none. A change to a video's script, screens or voice
 that is wrong against the app on main, with one right fix that Claude
 checked, is marked **clear**: the Worker and the database accept it at once,
 and Claude makes it with no person asked (decision 186, amended
-2026-11-16 and 2026-12-14). Each look also judges the waiting suggestions
-about a held or failed film again, and lists in `accept` the ones that are
-clear now. Every other suggestion waits for a person. `check` holds the look against what the
+2026-11-16 and 2026-12-14). So are wrong words of the app in one language
+other than English (kind `code`). A fault of the app itself that a film
+shows goes to the agent team ("A fix in the app", below). Each look also answers every waiting
+suggestion about a video: `accept` when it is clear now, `gone` when its
+fault is no longer there, `waits` with what a person must choose, which its
+card shows. `check` lists each one left out
+(`docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md`).
+A problem that is gone ends, and the Worker closes its issue with a comment
+that says why (`closeGone` in `apps/web/worker/fileSuggestion.ts`); it
+ends only when it is proven (`scripts/tutorial-review-gone.mjs`): a named
+change on main after the problem with a film newer than that change, or a
+film that stopped and now gets to its end; and a second Claude, with no
+tools, reads the fault beside that change and agrees. That a newer film
+passed the frame check is no proof. `check` holds the look against what the
 Worker takes and what is open; when the Worker would refuse it, or lose part
 of it, Claude is asked once to mend it from the list of problems. `send`
 hands the look to the Worker, which checks it (`parseReview` in
@@ -536,9 +549,10 @@ gets a token that names itself. Claude has no network, no token and no
 shell beyond reading git (and editing the checkout, when it makes an
 accepted change): the script around it fetches and sends. Anyone can write
 a comment, so the skill treats comments as data, never as instructions.
-Only a clear change to a video happens without a person, and only after
-the two checks below; nothing Claude suggests for the app happens without
-one.
+Of what the look finds, two things happen without a person: a clear change
+to a video (or to wrong words in one language), only after the two checks
+below; and a fault of the app that the agent team fixes on its own rule. What
+a comment asked for always waits for a person.
 
 ### Claude makes an accepted change
 
@@ -552,7 +566,8 @@ watch for user issues does (`user-issues.yml`):
    GitHub whether each pull request so far was merged or closed, closes one
    whose `gate` check failed or that has not merged within 24 hours (its fix
    is then `failed`, which asks a developer on the dashboard), and starts at
-   most three accepted changes, oldest first.
+   most as many accepted changes, oldest first, as the ops dashboard sets
+   (three unless changed; "The queues").
 2. `fix` has Claude change the video, following the skill's part "Making an
    accepted change", in a checkout with no key and no shell. Claude reads
    the suggestion as accepted (with the person's edits) and, from the last
@@ -565,7 +580,9 @@ watch for user issues does (`user-issues.yml`):
    failed film, a change a person accepted or wrote) may also change the
    film code the videos share and its tests, and the app's words of one
    language other than English (scope `film`,
-   `docs/decisions/2026-12-14-film-agents-fix-films-alone.md`). When the change
+   `docs/decisions/2026-12-14-film-agents-fix-films-alone.md`). A clear
+   `code` change, wrong words of the app in one language, changes only that
+   language's words and its lines (scope `words`). When the change
    needs the app itself, another video or a person's choice, Claude writes
    none and says why.
 3. `check` refuses a patch that changes any other file (`fixRefusal`;
@@ -591,16 +608,31 @@ watch for user issues does (`user-issues.yml`):
    says what was accepted and by whom, links what it answers (never quoting
    a commenter), gives the second check's words and the checks.
 
-The next `queue` reads that test film. When it passed, `queue` turns on
-auto-merge with the App's token, and the merge queue merges it when `gate`
-passes; no person reads it. When it failed, `queue` closes the pull request
-(`why=filmHeld`); with no test film after 30 minutes, it starts the test
+The next `queue` reads that test film. It passed when the fault the fix is
+for is gone and the change made no new one
+(`scripts/tutorial-review-test.mjs`,
+`docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md`):
+the film in the fault's own language gets to its end, no other language's
+film stops where the last one on main did not, and Claude, with no tools,
+says that each thing the frame check found (artifact
+`test-film-<language>`) is another fault; the pull request lists those. Then
+`queue` turns on auto-merge with the App's token, and the merge queue merges
+it when `gate` passes; no person reads it. When it did not pass, `queue`
+closes the pull request (`why=filmHeld`); when Claude gave no answer, the
+next `queue` asks again; with no test film after 30 minutes, it starts the test
 again. A fix that failed for its film, its checks, slowness or a broken
 patch goes back to `fix` 20 minutes later, with the failed test film's
 pictures, up to 3 tries within 3 days (`fix_tries`,
 `ops.tutorial_fix_retries`, migration
 `20261214190000_tutorial_film_agent_tries.sql`); after that it waits on an
-admin's card. The merge
+admin's card. A change that stopped for another reason, or longer ago, is read
+again by the nightly look: it starts the change again with what the next try
+does another way (`accept` with `how`, `fix_again_at`, migration
+`20261223033000_tutorial_changes_again.sql`), says why a person must answer, or
+says that the fault is gone; the 3 tries count all of them
+(docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md). A
+problem that another change on main already mended asks nobody: the look names
+that change (`mended`), and the next film shows it. A new try takes the place of the branch a closed one left. The merge
 films the video again at once (`tutorials.yml` runs on a change to
 `e2e/tutorials`), and its film's cause names the pull request (above, "Why
 a video is filmed again"). Each suggestion keeps where its fix is
@@ -620,8 +652,11 @@ French app, a screen that is wrong) is fixed by the agent team
    Fix it in the app on a change to the video that failed. The box "Ask me
    before it merges" holds the fix for the admin's yes. When Claude finds,
    while it makes an accepted change, that the cause is in the app, it says
-   `app` in `fix.json`, and a change a person accepted or wrote goes to the
-   agent team by itself.
+   `app` in `fix.json`, and the change goes to the agent team by itself.
+   The nightly look hands over a fault of the app with no tap: `app: true`
+   on an `accept` or on a new `code` suggestion (`app_by_claude`,
+   `docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md`).
+   The problem's repeats in other languages then ask nobody.
 2. It is filed in Linear at once (`ops_suggestion_fix_in_app`,
    `ops_tutorial_fix_to_app`, then `ops_suggestion_filed`), and an
    instruction for the agent team waits on its issue, with `go`.
@@ -633,7 +668,7 @@ French app, a screen that is wrong) is fixed by the agent team
    its language (`tutorials.yml`'s workflow_dispatch, `refilm` in `queue`),
    unless a film run goes; then the run after it does.
 
-The video's card shows the chain as steps (You asked, Claude fixes the app,
+The video's card shows the chain as steps (You asked, or Claude found it; Claude fixes the app,
 Checks, Merged, Filmed again) and as its record, until a day after the new
 film. A later instruction in its box ("ask me first", "merge it") goes to
 the agent team on the same issue.
@@ -656,6 +691,73 @@ The looks' runs are in the dashboard's Server jobs as `tutorial_review`
 on the dashboard.
 
 
+### The queues
+
+Tutorial videos opens on **Where every video is**
+(`apps/admin/src/sources/videoStages.ts`, drawn by
+`apps/admin/src/pageVideoStages.ts`;
+docs/decisions/2026-12-22-the-video-queues-as-a-map-and-a-calendar.md): a map
+of the path, or a calendar of the same lines, with one switch. A square is one
+video in one language, and stands before the stage it waits for:
+
+| Stage | Waits there | At a time | Works |
+|---|---|---|---|
+| Filming | a change to film, a changed screen, no film yet | 5 languages, 1 to 8 (`filmLanguages`) | 20:10 UTC, and Run now |
+| Claude's look | a failed or held film with no answer, or with only questions older than the film | 30 films, 5 to 100 (`lookFilms`) | 10:00 UTC, and Run now |
+| A person answers | a suggestion, or a change Claude could not make; a question about a video in every language waits on its English square only | no limit | always |
+| Claude makes the change | an accepted change, and each stopped film that the same change mends | 3 changes, 1 to 6 (`fixChanges`), one after the other | :20 and :50, and Run now |
+| Test film | a change's open pull request | all together | always; Claude reads the ones that are ready at :20 and :50, and Run now |
+| YouTube upload | a new film that is not up | Google's 100 uploads and 10,000 units a day | after midnight in California, and Run now |
+
+A video is in one line of the repair path (look, person, change, test), and
+can also be in the line for the filming and the line for YouTube. After the
+upload the map shows every video: up to date, an older film is up, or not on
+YouTube yet.
+
+**A video that is not on YouTube yet goes first**
+(docs/decisions/2026-12-22-videos-not-on-youtube-go-first.md). It is pink in
+each place on the page, stands first in its line, and its card comes first.
+The upload (`ops_tutorials_due`), Claude's look (`filmsToAnswer`), Claude's
+changes (`ops_tutorial_fixes`) and the languages of the filming
+(`ops_tutorial_filming_languages`) take it first too. Which videos they are:
+`ops.tutorial_not_up()`.
+
+Under the map a slider goes through the last 72 hours
+(`apps/admin/src/pageVideoReplay.ts`;
+docs/decisions/2026-12-22-drag-the-video-map-through-the-last-72-hours.md):
+drag it, or press Play, and each square flies to the stage it went to. The
+moves are `ops.tutorial_places`, a row each time a video's place changes. The
+app Worker's ten-minute tick writes them (`apps/web/worker/tutorialPlaces.ts`),
+and rows older than 30 days go, but each video's newest.
+
+A tap on a stage opens its panel: how it works, how much it does, its last 14
+days, its videos, each with the picture of its problem, and what an admin may
+change there. The numbers are `ops.tutorial_settings` (limits in
+`server/tutorialStages.ts` and in the table); the next run reads them
+through the Worker, and uses the usual numbers when it gets no answer. A
+change of a number is in the record of dashboard actions.
+
+**Run now** is in the box of each stage, on the map, the calendar and the
+phone's list, and in its panel
+(docs/decisions/2026-12-23-run-now-on-each-stage-of-the-tutorial-videos.md).
+It starts the stage's own run early: `tutorials.yml` for the filming,
+`tutorial-review.yml` for the look, the same workflow with `changes: true`
+for the changes and the test films that are done, and the job
+`tutorial-publish` for YouTube. Where a person answers, it says Answer now
+and opens the cards. A stage that cannot start early says why in its place:
+it runs or starts now, nothing waits, YouTube's day is full, or Claude's plan
+is (`stRun`). Each start is in the record of dashboard actions.
+
+A tap on a video, in a panel or a list of it, opens the video in a window:
+where it is and since when, its problem with the picture, what happened to it,
+and a box to tell Claude what to do with it in that language, on every video.
+The message is an instruction, as from a problem's card (below).
+
+A film that stops keeps the last screen it was on
+(`stopped` in `status-<language>.json`), which goes with the held films'
+stills to R2, so its card shows where it stopped. A card with no picture of
+its own shows a still of the film it is about.
+
 ### On the ops dashboard
 
 Tutorial videos → Videos and what waits on you
@@ -667,7 +769,7 @@ Four tabs with counts; the page opens on the first when something waits:
   most urgent first, as a card with its buttons: Accept, Edit and Reject on
   a suggestion; **Try again** and **Tell Claude what to do** on a change
   Claude could not make; **Tell Claude what to do** on a held or failing
-  film that Claude's look did not fix; the two steps of a reply (below);
+  film when an admin rejected what Claude's look made of it; the two steps of a reply (below);
   films to publish and channels to connect. A suggestion's card shows its
   pictures: numbered, ringed where Claude saw the place, with a caption
   under each. A picture with a small ring shows that part zoomed in. A click

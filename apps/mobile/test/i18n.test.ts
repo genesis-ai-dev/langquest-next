@@ -14,13 +14,14 @@ import { mergeWords } from '../scripts/mergeWords.cjs';
 // English, with the plural forms that language needs. The Android phone's
 // disguise keeps its words apart (src/disguise/i18n, decisions.md 171), so
 // that an iPhone build carries none of them, and nearby sync keeps its own
-// apart (src/nearby/i18n, decision 233), so that the web need not carry them
-// on every visit; both are held to the same rules.
+// apart (src/nearby/i18n, decision 233), as backups do (src/backup/i18n), so
+// that the web need not carry them on every visit; all are held to the same rules.
 
 const ROOT = join(import.meta.dirname, '..');
 const DIR = join(ROOT, 'src/i18n');
 const DISGUISE_DIR = join(ROOT, 'src/disguise/i18n');
 const NEARBY_DIR = join(ROOT, 'src/nearby/i18n');
+const BACKUP_DIR = join(ROOT, 'src/backup/i18n');
 type Tree = { [k: string]: string | Tree };
 const catalog = (code: string, dir = DIR): Tree => JSON.parse(readFileSync(join(dir, `${code}.json`), 'utf8')) as Tree;
 
@@ -43,6 +44,8 @@ const disguiseEn = leaves(catalog('en', DISGUISE_DIR));
 const disguiseBases = basesOf(disguiseEn);
 const nearbyEn = leaves(catalog('en', NEARBY_DIR));
 const nearbyBases = basesOf(nearbyEn);
+const backupEn = leaves(catalog('en', BACKUP_DIR));
+const backupBases = basesOf(backupEn);
 const placeholders = (s: string) => new Set([...s.matchAll(/\{\{\s*([\w.]+)[^}]*\}\}/g)].map((m) => m[1]!));
 const tags = (s: string) => [...s.matchAll(/<\/?(\w+)\s*\/?>/g)].map((m) => m[0]).sort();
 
@@ -80,11 +83,11 @@ describe('the app writes no words into its code (LAN-42)', { timeout: 30_000 }, 
     }
     // A string literal that is a key is a use (t('a.b'), or a key kept in a table and passed to t later).
     // `native.*` is read by iOS from apps/mobile/locales (checked below), not by the code.
-    const unused = [...enBases, ...disguiseBases, ...nearbyBases].filter((k) => !k.startsWith('native.') && !literals.has(k) && ![...prefixes].some((p) => k.startsWith(p)));
+    const unused = [...enBases, ...disguiseBases, ...nearbyBases, ...backupBases].filter((k) => !k.startsWith('native.') && !literals.has(k) && ![...prefixes].some((p) => k.startsWith(p)));
     expect(unused).toEqual([]);
     // Every `t('…')` names a key English has (the typecheck says so too, unless a key is built at run time).
     const tCalls = files.flatMap((path) => [...readFileSync(path, 'utf8').matchAll(/\bt\(\s*'([^'$]+)'/g)].map((m) => m[1]!));
-    expect(tCalls.filter((k) => !enBases.has(k) && !disguiseBases.has(k) && !nearbyBases.has(k))).toEqual([]);
+    expect(tCalls.filter((k) => !enBases.has(k) && !disguiseBases.has(k) && !nearbyBases.has(k) && !backupBases.has(k))).toEqual([]);
     // The disguise's words are used only where an iPhone build never goes (disguiseIphone.test.ts).
     const disguiseUsers = files.filter((path) => [...readFileSync(path, 'utf8').matchAll(/\bt\(\s*'([^'$]+)'/g)].some((m) => disguiseBases.has(m[1]!)));
     expect(disguiseUsers.map((p) => p.slice(ROOT.length + 1)).filter((p) => !p.startsWith('src/disguise/'))).toEqual([]);
@@ -121,17 +124,41 @@ describe('the catalogs', () => {
     expect(readFileSync(join(ROOT, 'src/screens/nearby.tsx'), 'utf8')).toContain("import '../nearby/nearbyWords';");
   });
 
-  it("the web's catalog files keep every word when nearby sync's join them (LAN-365)", () => {
+  it("has backups' words for each language too, a loader for each, and none in the catalogs every visit carries", () => {
+    const files = readdirSync(BACKUP_DIR).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '')).sort();
+    expect(files).toEqual(UI_LANGUAGES.map((l) => l.code).sort());
+    const loaders = readFileSync(join(ROOT, 'src/backup/backupWords.ts'), 'utf8');
+    for (const l of UI_LANGUAGES) if (l.code !== 'en') expect(loaders).toContain(`case '${l.code}': return require('./i18n/${l.code}.json');`);
+    for (const l of UI_LANGUAGES) expect([...leaves(catalog(l.code)).keys()].filter((k) => backupBases.has(k.replace(PLURAL, ''))), l.code).toEqual([]);
+    // A phone loads them with its catalogs; the web, with the fold only.
+    expect(readFileSync(join(ROOT, 'App.tsx'), 'utf8')).toContain("import './src/backup/backupWordsAtStart';");
+    expect(readFileSync(join(ROOT, 'src/backup/backupWordsAtStart.ts'), 'utf8')).toContain("import './backupWords';");
+    expect(readFileSync(join(ROOT, 'src/backup/backupWordsAtStart.web.ts'), 'utf8')).not.toContain('import');
+    expect(readFileSync(join(ROOT, 'src/backup/BackupFold.web.tsx'), 'utf8')).toContain("import './backupWords';");
+  });
+
+  it("gives the web backups' upload and outcome words as the catalog has them, and its fold shows no others", () => {
+    const full = catalog('en', BACKUP_DIR).backup as Tree;
+    const web = JSON.parse(readFileSync(join(ROOT, 'src/backup/webWords.json'), 'utf8')) as Tree;
+    expect(web, 'copy the changed words of i18n/en.json into webWords.json').toEqual({ backup: { outcome: full.outcome, upload: full.upload } });
+    for (const file of ['BackupFold.web.tsx', 'backupFiles.web.ts', 'backupFolderPack.ts', 'backupUploadModel.ts', 'uploadBackups.ts', 'useBackupUploads.ts']) {
+      const keys = readFileSync(join(ROOT, 'src/backup', file), 'utf8').match(/['`]backup\.[a-zA-Z]+/g) ?? [];
+      expect(keys.filter((k) => !/backup\.(outcome|upload)$/.test(k)), file).toEqual([]);
+    }
+  });
+
+  it("the web's catalog files keep every word when nearby sync's and backups' join them (LAN-365)", () => {
     // Both put words under the same sections ("offline"): a shallow join replaced the catalog's section with nearby sync's.
     for (const l of UI_LANGUAGES) {
       if (l.code === 'en') continue;
-      const merged = leaves(mergeWords(catalog(l.code), catalog(l.code, NEARBY_DIR)) as Tree);
-      const lost = [...leaves(catalog(l.code)).keys(), ...leaves(catalog(l.code, NEARBY_DIR)).keys()].filter((k) => !merged.has(k));
+      const merged = leaves(mergeWords(mergeWords(catalog(l.code), catalog(l.code, NEARBY_DIR)), catalog(l.code, BACKUP_DIR)) as Tree);
+      const lost = [DIR, NEARBY_DIR, BACKUP_DIR].flatMap((dir) => [...leaves(catalog(l.code, dir)).keys()]).filter((k) => !merged.has(k));
       expect(lost, l.code).toEqual([]);
     }
     for (const file of ['scripts/export-web.mjs', 'metro.config.js']) {
       const source = readFileSync(join(ROOT, file), 'utf8');
       expect(source, file).toContain('mergeWords(words, ');
+      expect(source, file).toContain("'src/nearby/i18n', 'src/backup/i18n'");
       expect(source, file).not.toContain('Object.assign(words');
     }
   });
@@ -158,7 +185,7 @@ describe('the catalogs', () => {
 
   it("names the review's Feedback card with the word its Inbox filter uses, in every language", () => {
     // French had "Retours" on the card and "Avis" in the Inbox, and the frame check held the film of do-a-check
-    // (2026-12-09); Hausa, Hindi, Burmese and Thai had the same. Arabic's card adds the article: الملاحظات, ملاحظات.
+    // (2026-12-09); Hausa, Hindi, Burmese and Thai had the same. Arabic's card adds the article: التعليقات, تعليقات.
     const word = (s = '') => s.toLowerCase().replace(/^ال/, '').replace(/’/g, "'");
     const apart = UI_LANGUAGES.map(({ code }) => [code, leaves(catalog(code))] as const)
       .filter(([, w]) => word(w.get('review.feedback.title')) !== word(w.get('account.inbox.actions.feedback')))
@@ -169,7 +196,8 @@ describe('the catalogs', () => {
   const sources = [
     { where: 'src/i18n', dir: DIR, en, enBases, pluralBases: pluralsOf(en) },
     { where: 'src/disguise/i18n', dir: DISGUISE_DIR, en: disguiseEn, enBases: disguiseBases, pluralBases: pluralsOf(disguiseEn) },
-    { where: 'src/nearby/i18n', dir: NEARBY_DIR, en: nearbyEn, enBases: nearbyBases, pluralBases: pluralsOf(nearbyEn) }
+    { where: 'src/nearby/i18n', dir: NEARBY_DIR, en: nearbyEn, enBases: nearbyBases, pluralBases: pluralsOf(nearbyEn) },
+    { where: 'src/backup/i18n', dir: BACKUP_DIR, en: backupEn, enBases: backupBases, pluralBases: pluralsOf(backupEn) }
   ];
   for (const { where, dir, en, enBases, pluralBases } of sources) for (const lang of UI_LANGUAGES.filter((l) => l.code !== 'en')) {
     describe(`${lang.english} (${lang.code}) in ${where}`, () => {
@@ -256,6 +284,27 @@ describe('plurals, dates and numbers', () => {
       expect(rule.resolvedOptions().pluralCategories.sort(), lang.code).toEqual([...intl.resolvedOptions().pluralCategories].sort());
       for (const n of samples) expect(`${lang.code} ${n} ${rule.select(n)}`).toBe(`${lang.code} ${n} ${intl.select(n)}`);
     }
+  });
+
+  it("says one passage of a language's review flow in the singular (LAN-474)", () => {
+    // French said "1 passés" for a step one passage had passed, and the frame check held the film of
+    // reports-on-the-web (2026-11-16); seven more languages had a plural verb there too.
+    const lines = (code: string, count: number) => {
+      addCatalog(code, catalog(code));
+      showLanguage(code);
+      try {
+        return [t('reports.flow.cleared', { count }), t('reports.flow.waiting', { count }), t('reports.flow.bar', { count, name: 'X', share: `${count}%` })];
+      } finally {
+        showLanguage('en');
+      }
+    };
+    expect(lines('fr', 1)).toEqual(['1 passé', '1 en attente', 'X\u00a0: 1% passé']);
+    expect(lines('fr', 0)).toEqual(['0 passé', '0 en attente', 'X\u00a0: 0% passé']);
+    expect(lines('fr', 2)).toEqual(['2 passés', '2 en attente', 'X\u00a0: 2% passés']);
+    expect(lines('es', 1)).toEqual(['1 pasó', '1 espera', 'X: 1% pasó']);
+    expect(lines('es', 2)).toEqual(['2 pasaron', '2 esperan', 'X: 2% pasaron']);
+    expect(lines('pt', 1)).toEqual(['1 passou', '1 esperando', 'X: 1% passou']);
+    for (const code of ['am', 'ha', 'hi', 'ne', 'sw']) expect(lines(code, 1)[0]!.replace('1', '2'), code).not.toBe(lines(code, 2)[0]);
   });
 
   it('formats in the language showing, and comes back to English', () => {

@@ -1,4 +1,3 @@
-import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { HelpBadge } from '../helpMode/helpBadge';
@@ -6,12 +5,13 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { formatAgo } from '../i18n/format';
 import {
-  bibleAudioLater, partsFromTeammate, saveDownloadWords, stillComing, transferShown, transferWords, type NearbyHolder, type NearbySave, type TeammateTransfer
+  bibleAudioLater, partsFromTeammate, saveDownloadWords, saveRest, saveTextWaits, stillComing, transferShown, transferWords, type NearbyHolder, type NearbySave, type TeammateTransfer
 } from '../nearby/nearbySaveModel';
 import { useNearbyHolders, useNearbySaveStart, useNearbySaveView, useNearbyTransfer, useTeammateHolds } from '../nearby/useNearbySave.native';
 import type { Ctx } from '../shell/ctx';
 import { downloadSheetOpen } from '../sync/bookDownload';
 import { downloadPartsOf, downloadStateOf, partsTotal } from '../sync/bookDownloadModel';
+import { materialOf } from '../sync/offlineText';
 import { DownloadSheet, type DownloadWords } from '../sync/DownloadSheet';
 import { DownloadButton } from '../sync/offline';
 import { useKeptOffline } from '../sync/useKeptOffline';
@@ -20,6 +20,7 @@ import { useBookDownloadState } from '../sync/useBookDownload';
 import { a11yState } from '../ui/a11yModel';
 import { Group, Ico, MovingBar, Row, SmallBtn } from '../ui/kit';
 import { C, pressedShade, TINT } from '../ui/theme';
+import { useKeepAwake } from '../ui/useKeepAwake';
 
 /**
  * Saving from a teammate's phone on the Map
@@ -73,15 +74,17 @@ function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop:
   const { ctx, save } = props;
   const counted = useKeptOffline(ctx);
   const holds = useTeammateHolds(save.key);
+  // Until the text it needs was asked for, the files its passages are known to need are not all of them: it is counting.
+  const textWaits = saveTextWaits(save);
   const parts = useMemo(() => {
-    const all = downloadPartsOf(save.unitIds, counted);
+    const all = textWaits ? 'checking' : downloadPartsOf(save.unitIds, counted, materialOf);
     return all === 'checking' ? all : partsFromTeammate(all, save.unitIds, counted, holds);
-  }, [save.unitIds, counted, holds]);
+  }, [textWaits, save.unitIds, counted, holds]);
   // The sheet of this book's save, a chapter's too: opened at the start of a book's, and again from the book's progress bar.
   const sheet = useBookDownloadState().sheet;
   const start = useNearbySaveStart(ctx);
   // The sheet stays awake while the phones must stay close.
-  useKeepAwake(sheet && (save.phase === 'waiting' || save.phase === 'moving'));
+  useKeepAwake('book-download', sheet && (save.phase === 'waiting' || save.phase === 'moving'));
   const state = downloadStateOf(save.phase);
   const name = holderName(ctx, save);
   const counts = parts === 'checking' ? { here: 0, total: 0 } : partsTotal(parts);
@@ -90,24 +93,15 @@ function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop:
   const words: DownloadWords = { title: t(w.title, { name, what: save.what }), sub: t(w.sub, { name, what: save.what, here: counts.here, total: counts.total }) };
   const done = () => { downloadSheetOpen(false); props.onDismiss(); };
   const again = () => {
-    const rest = stillComing(save.unitIds, counted);
+    const rest = saveRest(save, counted);
+    const text = save.text && save.text !== 'working' ? save.text.left : [];
     props.onDismiss();
-    if (rest.length > 0) void start({ key: save.key, tag: save.tag, profileId: save.profileId }, save.what, rest, true);
+    if (rest.length > 0) void start({ key: save.key, tag: save.tag, profileId: save.profileId }, save.what, rest, true, undefined, text);
   };
   return (
     <DownloadSheet visible={sheet} what={save.what} words={words} state={state} parts={parts} testID={`nearby-save-sheet-${save.phase}`}
       onHide={() => downloadSheetOpen(false)} onStop={() => { downloadSheetOpen(false); props.onStop(); }} onContinue={again} onDone={done} />
   );
-}
-
-/** Keeps the screen awake while `on`, for a save whose phones must stay close; its own tag, apart from Share nearby's. */
-function useKeepAwake(on: boolean): void {
-  useEffect(() => {
-    if (!on) return;
-    const tag = 'book-download';
-    void activateKeepAwakeAsync(tag).catch(() => undefined);
-    return () => { void deactivateKeepAwake(tag).catch(() => undefined); };
-  }, [on]);
 }
 
 /** The time, again every 5 seconds while `on`, so what time alone changes keeps up ("Last file: 3 min ago"). */

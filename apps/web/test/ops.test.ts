@@ -10,7 +10,6 @@ import { ownsResponse } from '../worker/securityHeaders';
 const config = parseJsonc(readBeside('../wrangler.jsonc', import.meta.url)) as {
   assets: { run_worker_first: string[] };
   services?: { binding: string; service: string; entrypoint?: string }[];
-  env: { preview: { services?: unknown } };
 };
 
 describe('the ops dashboard on the app host', () => {
@@ -27,12 +26,12 @@ describe('the ops dashboard on the app host', () => {
     for (const path of OPS_PATHS) expect(config.assets.run_worker_first).toContain(path);
   });
 
-  it('binds the admin Worker in production only', () => {
+  it('binds the admin Worker, and the invite email Worker for the copies of reports', () => {
     expect(config.services).toEqual([
       { binding: 'OPS', service: 'langquest-next-admin' },
-      { binding: 'OPS_LINES', service: 'langquest-next-admin', entrypoint: 'OpsLines' }
+      { binding: 'OPS_LINES', service: 'langquest-next-admin', entrypoint: 'OpsLines' },
+      { binding: 'MAIL', service: 'langquest-next-invite-email', entrypoint: 'ForwardMail' }
     ]);
-    expect(config.env.preview.services).toBeUndefined();
   });
 
   it('passes the request on unchanged', async () => {
@@ -45,7 +44,7 @@ describe('the ops dashboard on the app host', () => {
   });
 
   it('says it is not set up where there is no binding, instead of showing the app', async () => {
-    const res = await toOps(new Request('https://next-preview.langquest.org/ops-dashboard'), undefined);
+    const res = await toOps(new Request('http://localhost:8787/ops-dashboard'), undefined);
     expect(res.status).toBe(503);
     expect(await res.text()).toContain('not set up here');
   });

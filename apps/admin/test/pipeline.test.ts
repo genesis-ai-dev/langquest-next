@@ -60,7 +60,7 @@ function world(over: Partial<PipelineInputs> = {}): PipelineInputs {
       { channel: 'production', platform: 'android', runtime: RT_OLD, embedded: false, updateId: 'u-android-old-0000', n: 1 },
       { channel: 'production', platform: 'android', runtime: RT_OLD, embedded: true, updateId: null, n: 1 },
       { channel: 'production', platform: 'ios', runtime: RT_NEW, embedded: false, updateId: 'u-ios-new-0001', n: 2 },
-      { channel: 'preview', platform: 'ios', runtime: RT_NEW, embedded: false, updateId: 'x', n: 9 }
+      { channel: 'development', platform: 'ios', runtime: RT_NEW, embedded: false, updateId: 'x', n: 9 }
     ],
     notes: { ios: [], android: [] },
     ...over
@@ -254,9 +254,9 @@ describe('over-the-air updates', () => {
     ]);
     const alerts = pipelineAlerts({ ...pipelineFrom(world()), lanes: [pipelineFrom(world()).lanes[0]!, lane] }, NOW);
     expect(alerts.map((a) => [a.level, a.text, a.link])).toEqual([
-      ['problem', '"Fix" (PR 359) is not yet in the Google Play app (Android build 48). Copy PR 360 sends this change to that build as an update. Copy PR 360 failed its tests after 3 tries by Claude, so it needs a person. Open copy PR 360 and finish it.', 'https://github.com/genesis-ai-dev/langquest-next/pull/360'],
-      ['problem', '"T355" (PR 355) and 3 more changes are not yet in the Google Play app (Android build 48). Copy PR 362 sends these changes to that build as an update. Copy PR 362 has been open for hours, and Claude has not finished it. Open copy PR 362 and finish it.', 'https://github.com/genesis-ai-dev/langquest-next/pull/362'],
-      ['problem', '"Fix" (PR 363) is not yet in the Google Play app (Android build 48). Copy PR 364 sends this change to that build as an update. Copy PR 364 is not finished after 3 tries by Claude, so it needs a person. Open copy PR 364 and finish it.', 'https://github.com/genesis-ai-dev/langquest-next/pull/364']
+      ['problem', '"Fix" (pull request 359) is not yet in the Google Play app (Android build 48). Copy pull request 360 sends this change to that build as an update. Copy pull request 360 failed its tests after 3 tries by Claude, so it needs a person. Open copy pull request 360 and finish it.', 'https://github.com/genesis-ai-dev/langquest-next/pull/360'],
+      ['problem', '"T355" (pull request 355) and 3 more changes are not yet in the Google Play app (Android build 48). Copy pull request 362 sends these changes to that build as an update. Copy pull request 362 has been open for hours, and Claude has not finished it. Open copy pull request 362 and finish it.', 'https://github.com/genesis-ai-dev/langquest-next/pull/362'],
+      ['problem', '"Fix" (pull request 363) is not yet in the Google Play app (Android build 48). Copy pull request 364 sends this change to that build as an update. Copy pull request 364 is not finished after 3 tries by Claude, so it needs a person. Open copy pull request 364 and finish it.', 'https://github.com/genesis-ai-dev/langquest-next/pull/364']
     ]);
   });
 
@@ -270,7 +270,7 @@ describe('over-the-air updates', () => {
       [380, "is stuck: the copy workflow refused Claude's commands, so Claude could not test it", true]
     ]);
     expect(pipelineAlerts({ ...pipelineFrom(world()), lanes: [pipelineFrom(world()).lanes[0]!, lane] }, NOW).map((a) => a.text)).toEqual([
-      "\"Fix\" (PR 379) is not yet in the Google Play app (Android build 48). Copy PR 380 sends this change to that build as an update. Copy PR 380 is stuck: the copy workflow refused Claude's commands, so Claude could not test it. Fix the copy workflow (release-copy-conflict.yml), then copy PR 380."
+      "\"Fix\" (pull request 379) is not yet in the Google Play app (Android build 48). Copy pull request 380 sends this change to that build as an update. Copy pull request 380 is stuck: the copy workflow refused Claude's commands, so Claude could not test it. Fix the copy workflow (release-copy-conflict.yml), then copy pull request 380."
     ]);
   });
 

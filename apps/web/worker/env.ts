@@ -1,23 +1,33 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { OrgSnapshot } from './orgSnapshot';
 import type { JobRunner } from './jobs';
+import type { MapTalks } from './mapChat';
+import type { ForwardMailRpc } from './forwardReports';
 
 export interface Env {
   ASSETS: Fetcher;
   ORG_SNAPSHOTS: DurableObjectNamespace<OrgSnapshot>;
   /** The job runner (jobs.ts, decisions.md 141): one object per server job, started by the cron. */
   JOBS: DurableObjectNamespace<JobRunner>;
+  /** The questions of the chat on the ops dashboard's map while they are answered (mapChat.ts): one object per question. */
+  MAP_TALKS: DurableObjectNamespace<MapTalks>;
   /**
    * The ops dashboard's Worker, langquest-next-admin (ops.ts, decisions.md 160).
-   * Production only: preview has no database of its own for it to read yet.
+   * Absent on a local Worker started without it.
    */
   OPS?: Fetcher;
   /**
    * The same Worker's OpsLines entrypoint (apps/admin/src/lines.ts): the
    * dashboard's lines that need a Linear issue, which the watch for user
-   * issues hands to Claude (userIssues.ts). Production only, as OPS.
+   * issues hands to Claude (userIssues.ts). Absent where OPS is.
    */
-  OPS_LINES?: { lines(): Promise<{ key: string; level: string; text: string; title: string; part: string; link?: string }[]>; named?(): Promise<string[]>; present?(): Promise<{ lines: string[]; parts: string[] }>; shown?(): Promise<{ id: string; level: string; text: string }[]>; counts?(): Promise<Record<string, number> | null> };
+  OPS_LINES?: { lines(): Promise<{ key: string; level: string; text: string; title: string; part: string; link?: string }[]>; named?(): Promise<string[]>; present?(): Promise<{ lines: string[]; parts: string[] }>; shown?(): Promise<{ id: string; level: string; text: string }[]>; counts?(): Promise<Record<string, number> | null>; places?(): Promise<[tutorial: string, language: string, places: string][] | null> };
+  /**
+   * The invite email Worker's ForwardMail entrypoint (apps/invite-email/src/forward.ts): it sends the copies of
+   * reports and contact emails to the dashboard's list (forwardReports.ts). Absent on a local Worker: without it nothing
+   * is copied.
+   */
+  MAIL?: ForwardMailRpc;
   /** Recordings and guide media (blobs.ts, decisions.md 69). */
   BLOBS: R2Bucket;
   /**
@@ -96,6 +106,8 @@ export interface Env {
    * when Linear fails then, by the comments job. Optional: without it
    * accepted code changes wait, counted on the dashboard.
    */
+  /** The key the store deploys on EAS report to the issues with (issuesDoor.ts), at least 32 characters. */
+  ISSUES_DEPLOY_KEY?: string;
   LINEAR_API_KEY?: string;
   /**
    * A fine-grained GitHub token for this repository alone, with only Actions:

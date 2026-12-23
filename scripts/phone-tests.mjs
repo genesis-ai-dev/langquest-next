@@ -3,7 +3,7 @@
  * The nightly phone tests' report (.github/workflows/phone-tests.yml,
  * decision 208). Each night the phone flows (apps/mobile/test/maestro) run
  * on an Android emulator and an iPhone simulator; this turns what they left
- * into one summary, files each failure in Linear with a picture of its
+ * into one summary, files each failure as an issue with a picture of its
  * screen, and leaves one line per phone on the run for the ops dashboard.
  *
  *   summary  --in <dir> --out <dir> --sha <sha> --url <run> [--event <e>] [--status android=success,ios=failure]
@@ -13,7 +13,7 @@
  *            when Maestro's driver stopped) and writes <out>/summary.json
  *            and <out>/shots/
  *   look     --out <dir>   adds Claude's words (<out>/look.json) to the summary
- *   linear   --out <dir> [--dry-run]   files failures in Linear, as the web
+ *   linear   --out <dir> [--dry-run]   files failures as issues, as the web
  *            suite's nightly does (scripts/nightly-report.mjs): one issue per
  *            failing flow and phone, under LAN-210, with its picture; one for
  *            a phone's run when it broke as a whole; a failure that stays adds
@@ -31,7 +31,7 @@
  *            the job's `toJSON(steps)`) and why, when the step wrote why.txt
  *            there. The summary gives it as the reason a phone left no report.
  *
- * The pictures go to Linear and to the run's artifacts, which are public as
+ * The pictures go to the database with the issue and to the run's artifacts, which are public as
  * the repository is: they show the test server's made-up organization and
  * people only, never anyone's real work.
  */
@@ -39,8 +39,8 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noDriver } from './maestro-plan.mjs';
-import { linearGql } from './linear-client.mjs';
-import { dryApi, flags, linearApi, nightNotice, plan, PREFIX } from './nightly-report.mjs';
+import { issuesDoor } from './issues-door.mjs';
+import { dryApi, flags, issuesApi, nightNotice, plan, PREFIX } from './nightly-report.mjs';
 
 export const PLATFORMS = {
   android: { label: 'Android emulator', short: 'Android' },
@@ -328,30 +328,19 @@ export function phoneOutcomes(summary) {
   return out;
 }
 
-/** Linear as the reporter uses it, plus a parent for new issues and a picture upload. */
-export function phoneLinearApi(key) {
-  const base = linearApi(key);
-  const gql = linearGql(key);
-  let ids;
+/** The issues as the reporter uses them (nightly-report.mjs issuesApi), plus a parent for new issues and a picture kept with them. */
+export function phoneIssuesApi(door) {
+  const base = issuesApi(door);
   return {
     issues: base.issues,
     comment: base.comment,
     urlOf: base.urlOf,
     async create(title, description) {
-      ids ??= await gql(`query($id: String!) { issue(id: $id) { id team { id } } }`, { id: PARENT }).then((d) => ({ parentId: d.issue.id, teamId: d.issue.team.id }));
-      const data = await gql(`mutation($input: IssueCreateInput!) { issueCreate(input: $input) { issue { identifier } } }`,
-        { input: { teamId: ids.teamId, parentId: ids.parentId, title, description } });
-      return data.issueCreate.issue.identifier;
+      return (await door.create({ title, description, parent: PARENT })).issue;
     },
-    /** Puts a picture in Linear's own storage and returns its address, so an issue keeps its picture after the run's artifacts expire. */
+    /** Keeps a picture in the database and returns the address its issue's text names, so an issue keeps its picture after the run's artifacts expire. */
     async upload(file) {
-      const bytes = readFileSync(file);
-      const data = await gql(`mutation($type: String!, $name: String!, $size: Int!) { fileUpload(contentType: $type, filename: $name, size: $size) { uploadFile { uploadUrl assetUrl headers { key value } } } }`,
-        { type: 'image/png', name: basename(file), size: bytes.length });
-      const u = data.fileUpload.uploadFile;
-      const res = await fetch(u.uploadUrl, { method: 'PUT', body: bytes, headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000', ...Object.fromEntries(u.headers.map((h) => [h.key, h.value])) } });
-      if (!res.ok) throw new Error(`Linear upload: HTTP ${res.status}`);
-      return u.assetUrl;
+      return door.file(basename(file), 'image/png', readFileSync(file));
     }
   };
 }
@@ -508,12 +497,7 @@ async function main() {
   if (command === 'look') {
     writeFileSync(summaryFile, JSON.stringify(addLook(summary, readJson(join(out, 'look.json'), [])), null, 2));
   } else if (command === 'linear') {
-    const key = process.env.LINEAR_API_KEY;
-    if (!opt['dry-run'] && !key) {
-      console.error('::error::Add the LINEAR_API_KEY secret; the nightly phone failures cannot be filed without it.');
-      process.exit(1);
-    }
-    const api = opt['dry-run'] ? dryApi() : phoneLinearApi(key);
+    const api = opt['dry-run'] ? dryApi() : phoneIssuesApi(issuesDoor({ workflow: 'phone-tests.yml', as: 'Nightly phone tests' }));
     for (const line of await file(api, summary, join(out, 'shots'))) console.log(line);
     writeFileSync(summaryFile, JSON.stringify(summary, null, 2));
   } else if (command === 'notices') {

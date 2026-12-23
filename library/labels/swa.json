@@ -4,7 +4,7 @@
     "Bible book names (Arabic)": "Majina ya vitabu vya Biblia (Kiarabu)",
     "Bible book names (Bengali)": "Majina ya vitabu vya Biblia (Kibengali)",
     "Bible book names (Burmese)": "Majina ya vitabu vya Biblia (Kiburma)",
-    "Bible book names (Chinese (Simplified))": "Majina ya vitabu vya Biblia (Kichina cha Mandarin)",
+    "Bible book names (Chinese (Simplified))": "Majina ya vitabu vya Biblia (Kichina Kilichorahisishwa)",
     "Bible book names (English)": "Majina ya vitabu vya Biblia (Kiingereza)",
     "Bible book names (French)": "Majina ya vitabu vya Biblia (Kifaransa)",
     "Bible book names (Hausa)": "Majina ya vitabu vya Biblia (Kihausa)",
@@ -34,9 +34,9 @@
     "Like the Hebrew and Greek · 66 books": "Kama Kiebrania na Kigiriki · vitabu 66",
     "Like the Latin Vulgate · 73 books (Catholic)": "Kama Vulgata ya Kilatini · vitabu 73 (Katoliki)",
     "New Testament chapters (English)": "Sura za Agano Jipya (Kiingereza)",
-    "OpenBible: long sections": "OpenBible: sehemu ndefu",
-    "OpenBible: short sections": "OpenBible: sehemu fupi",
-    "OpenBible: usual sections": "OpenBible: sehemu za kawaida",
+    "OpenBible: long sections": "OpenBible: mafungu marefu",
+    "OpenBible: short sections": "OpenBible: mafungu mafupi",
+    "OpenBible: usual sections": "OpenBible: mafungu ya kawaida",
     "Oral Review Path": "Njia ya Ukaguzi wa Mdomo",
     "Original (Hebrew and Greek)": "Asili (Kiebrania na Kigiriki)",
     "Quick Check": "Ukaguzi wa Haraka",
@@ -53,9 +53,9 @@
   "descriptions": {
     "Peer and back translation together, then the community, then a consultant before sign-off.": "Ukaguzi wa mwenzako na tafsiri rejeshi pamoja, kisha jamii, kisha mshauri kabla ya idhini ya mwisho.",
     "A peer listens, then the coordinator signs off.": "Mwenzako anasikiliza, kisha mratibu anatoa idhini ya mwisho.",
-    "Community playback and retelling together, then sign-off.": "Kuichezea jamii na kuisimulia upya pamoja, kisha idhini ya mwisho.",
+    "Community playback and retelling together, then sign-off.": "Jamii inasikiliza rekodi na kuisimulia tena katika hatua moja, kisha idhini ya mwisho.",
     "A consultant must check it before sign-off.": "Mshauri lazima akikague kabla ya idhini ya mwisho.",
     "No reviews: a passage is done once it is recorded.": "Hakuna ukaguzi: kifungu kimekamilika mara kinaporekodiwa.",
-    "Peer review of the first draft, community check of the second, back translation, consultant sessions until approved, then a local check of the polished recording.": "Ukaguzi wa mwenzako wa rasimu ya kwanza, ukaguzi wa jamii wa ya pili, tafsiri rejeshi, vikao na mshauri hadi kiidhinishwe, kisha ukaguzi wa mahali hapo wa rekodi iliyokamilika."
+    "Peer review of the first draft, community check of the second, back translation, consultant sessions until approved, then a local check of the polished recording.": "Ukaguzi wa mwenzako wa rasimu ya kwanza, ukaguzi wa jamii wa rasimu ya pili, tafsiri rejeshi, vikao na mshauri hadi kiidhinishwe, kisha ukaguzi wa wenyeji wa rekodi iliyokamilika."
   }
 }

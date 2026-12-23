@@ -14,12 +14,14 @@ import { appStoreSection } from './sources/appstore';
 import { expoSection } from './sources/expo';
 import { googlePlaySection } from './sources/googleplay';
 import { codeSection } from './sources/github';
-import { videosSection } from './sources/videos';
+import { videosSection, type Videos } from './sources/videos';
+import { videoPlaces } from './sources/videoStages';
 import { fixesSection } from './sources/fixes';
 import { claudeRun, NOTE_STEPS_SQL, planOf, runAsk } from './sources/claudeRun';
 import { askedNumbers, PRS_MAX, prInfos } from './sources/prs';
 import { nightlySection } from './sources/nightly';
 import { roadmapSection } from './sources/roadmap';
+import { ISSUE_FILE_PATH, issueDetail, issueFile, issueFileType, issueNumber, issuesSection } from './sources/issues';
 import { timingsSection } from './sources/timings';
 import { claudePlanSection } from './sources/claudePlan';
 import { supabaseSection } from './sources/supabase';
@@ -29,9 +31,12 @@ import { opsSections, orgDetail, userIssuesSection, type OpsSections, type UserR
 import { lineCount, reportOpen, RESOLVES_SQL } from './navCounts';
 import { OPS_IDS, SLOW_IDS, SLOW_MS } from './pageOps';
 import { releasesSection } from './sources/releases';
+import { mapDrafts, mapVersions, stageMapSection } from './sources/stageMap';
 import { timelineSection } from './sources/timeline';
+import { STAGE_MAP_SCRIPT, STAGE_MAP_VERSION } from './generated/stageMapPage';
 import { issueLineSection } from './sources/issueLine';
 import { ISSUE, issueFlowSection } from './sources/issueFlow';
+import { claudePlanLineSection, planLineDays } from './sources/claudePlanLine';
 import { adoptionSection } from './sources/adoption';
 import { pipelineSection } from './sources/pipeline';
 import { capacitySection, storageSection } from './sources/storage';
@@ -47,6 +52,9 @@ import { detail, detailAsk, glance, history, isRange, PART_IDS, RANGES } from '.
  * checks it again and acts (decisions.md 162); this Worker writes nowhere.
  */
 
+
+/** The longest question to the map's chat: the map itself, its numbers and the talk so far. */
+const CHAT_BYTES = 600_000;
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...SECURITY_HEADERS } });
@@ -87,6 +95,7 @@ const PROVIDERS: Record<string, (env: Env, keep?: Keep) => Promise<Section>> = {
   nightly: (env) => nightlySection(env),
   claudeplan: (env) => claudePlanSection(env),
   roadmap: (env) => roadmapSection(env),
+  issues: (env) => issuesSection(env),
   timings: (env) => timingsSection(env)
 };
 
@@ -141,10 +150,18 @@ export async function attention(env: Env, fresh: boolean, keep?: Keep): Promise<
   return { checkedAt: new Date().toISOString(), urgent: count('urgent'), problems: count('problem'), watch: count('watch'), items, answered, reportsOpen };
 }
 
+/** Where every tutorial video is now, from the same read as the page's; null when it could not be read (lines.ts places). */
+export async function videoPlacesNow(env: Env, keep?: Keep): Promise<[string, string, string][] | null> {
+  const s = await memo('videos', false, () => settle('videos', () => PROVIDERS['videos']!(env, keep)), keep);
+  const places = s.state === 'ok' ? videoPlaces(s.data as Videos) : [];
+  return places.length ? places : null;
+}
+
+/** Where each tutorial video was in the last 72 hours, for the slider on their map (pageVideoReplay.ts): read when the map opens. */
+const VIDEO_PLACES_SQL = 'select diag.ops_tutorial_places() as v';
+
 /** Each card's questions to Claude, and its answers (docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md; migration 20261123233000_ops_card_questions.sql); before it, the page shows the boxes with no talk. */
 const QUESTIONS_SQL = 'select diag.ops_card_questions() as v';
-/** Each page's count of lines, a value a day (migration 20261130031000_ops_nav_counts.sql); before it, the menu draws no lines. */
-const NAV_COUNTS_SQL = 'select diag.ops_nav_counts() as v';
 /** Each claimed issue with who claimed it, and Claude's replies to this admin (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md). */
 const MINE_SQL = 'select diag.ops_mine($1::uuid) as v';
 
@@ -154,14 +171,12 @@ const MINE_SQL = 'select diag.ops_mine($1::uuid) as v';
  * - glance: the start page's 14 days of each section's number (decisions.md 254).
  * - questions: read again each minute while a question waits.
  * - resolves: the lines the page hides until their problem comes back (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md).
- * - navcounts: for the menu's small lines.
  * - mine: the claims, and the replies on the cards this admin talked on.
  */
 const SMALL_READS: Partial<Record<string, (query: Query, profileId: string) => Promise<unknown>>> = {
   glance,
   questions: (query) => query(QUESTIONS_SQL),
   resolves: (query) => query(RESOLVES_SQL),
-  navcounts: (query) => query(NAV_COUNTS_SQL),
   mine: (query, profileId) => query(MINE_SQL, [profileId])
 };
 
@@ -201,7 +216,13 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
     });
   }
   const acting = url.pathname === `${API_BASE}actions` && request.method === 'POST';
-  if (request.method !== 'GET' && request.method !== 'HEAD' && !acting) return json({ error: 'Only GET' }, 405);
+  // The chat with Claude on the map of the videos and the issues (mapChat below): it changes nothing here.
+  const asking = url.pathname === `${API_BASE}mapchat` && ['GET', 'POST', 'DELETE'].includes(request.method);
+  if (request.method !== 'GET' && request.method !== 'HEAD' && !acting && !asking) return json({ error: 'Only GET' }, 405);
+  // The map's script holds no data. Its name has its version, so a browser keeps it until the map changes.
+  if (url.pathname === `${PAGE_PATH}/stage-map-${STAGE_MAP_VERSION}.js`) {
+    return new Response(STAGE_MAP_SCRIPT, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable', ...SECURITY_HEADERS } });
+  }
   if (url.pathname === PAGE_PATH || url.pathname.startsWith(PAGE_PATH + '/')) {
     const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
     return page({ supabaseUrl: env.SUPABASE_URL, anonKey: env.SUPABASE_ANON_KEY }, nonce);
@@ -228,6 +249,7 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
     const done = await env.APP_ACTIONS.perform(bearer(request) ?? '', body);
     return done.ok ? json(done) : json({ error: done.error }, done.status);
   }
+  if (asking) return mapChat(request, url, env, who.profileId);
   const fresh = url.searchParams.get('fresh') === '1';
   const section = url.pathname.slice(API_BASE.length);
   // A part's numbers over a range of days, from the totals only (sources/history.ts, decisions.md 254).
@@ -273,6 +295,13 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
       return json(unreachable(e));
     }
   }
+  if (section === 'videoplaces') {
+    try {
+      return json(await withDiag(diagConnection(env), (query) => query(VIDEO_PLACES_SQL)));
+    } catch (e) {
+      return json({ error: errorText(e) }, 502);
+    }
+  }
   if (section === 'attention') return json(await attention(env, fresh, keep));
   const org = /^org\/([^/]{1,200})$/.exec(section);
   if (org) {
@@ -305,6 +334,37 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
       return json({ error: errorText(e) }, 502);
     }
   }
+  // One issue whole, when an admin opens it on the Issues page (sources/issues.ts).
+  const oneIssue = /^issue\/([A-Za-z0-9-]{1,20})$/.exec(section);
+  if (oneIssue) {
+    const n = issueNumber(oneIssue[1]!);
+    if (!n) return json({ error: 'An issue is a number such as LAN-123.' }, 400);
+    try {
+      const issue = await withDiag(diagConnection(env), (query) => issueDetail(query, n));
+      return issue ? json(issue) : json({ error: 'No such issue' }, 404);
+    } catch (e) {
+      return json({ error: errorText(e) }, 502);
+    }
+  }
+  // A picture or file an issue's text shows, kept by the copy from Linear: a picture or film shows here, by its own
+  // first bytes; anything else only downloads, so no file from an issue runs as a page here.
+  if (section === 'issue-file') {
+    const path = url.searchParams.get('path') ?? '';
+    if (!ISSUE_FILE_PATH.test(path) || path.includes('..')) return json({ error: 'Not a file path' }, 400);
+    try {
+      const file = await withDiag(diagConnection(env), (query) => issueFile(query, path));
+      if (!file) return json({ error: 'No such file' }, 404);
+      const type = issueFileType(file.bytes);
+      const name = (path.split('/').pop() || 'file').replace(/[^A-Za-z0-9._-]/g, '_');
+      return new Response(file.bytes, {
+        headers: type
+          ? { 'content-type': type, 'cache-control': 'private, max-age=3600', ...SECURITY_HEADERS }
+          : { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'private, max-age=3600', ...SECURITY_HEADERS }
+      });
+    } catch (e) {
+      return json({ error: errorText(e) }, 502);
+    }
+  }
   // A display fix of the agent team: the screen before the fix, or after it, from the local test world (docs/agent-team.md).
   const shot = /^user-issue-fix\/([A-Z]{1,10}-[0-9]{1,7})\/(before|after)$/.exec(section);
   if (shot) {
@@ -317,15 +377,16 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
       return json({ error: errorText(e) }, 502);
     }
   }
-  // Where Claude is with an admin's instruction on a user issue, live: the stages of its run on GitHub (sources/claudeRun.ts).
+  // Where Claude is with an admin's instruction on a user issue, live: the stages of its run on GitHub (sources/claudeRun.ts); or with a question on a card.
   if (section === 'run') {
     const ask = runAsk(url.searchParams);
     if ('error' in ask) return json(ask, 400);
+    const { issue, since } = ask;
     try {
       // Claude's own steps for the message, from the database: the run's stages show without them when the read fails.
       const [run, plan] = await Promise.all([
         claudeRun(env, ask),
-        withDiag(diagConnection(env), (query) => query<unknown>(NOTE_STEPS_SQL, [ask.issue, new Date(ask.since).toISOString()])).then(planOf).catch(() => null)
+        issue === null ? null : withDiag(diagConnection(env), (query) => query<unknown>(NOTE_STEPS_SQL, [issue, new Date(since).toISOString()])).then(planOf).catch(() => null)
       ]);
       return json({ ...run, plan });
     } catch (e) {
@@ -344,15 +405,59 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
   if (section === 'timeline') return json(await memo('timeline', fresh, () => settle('timeline', () => timelineSection(env), 25_000), keep));
   // Every step of each user issue, for the User issues page's timeline (sources/issueLine.ts): read when the timeline opens.
   if (section === 'issueline') return json(await memo('issueline', fresh, () => settle('issueline', () => issueLineSection(env)), keep));
+  // The map of the videos and the issues (sources/stageMap.ts): where each one is, the last 72 hours, and the team's drafts.
+  if (section === 'stagemap') {
+    return json(await memo('stagemap', fresh, () => settle('stagemap', () => stageMapSection(env, fixes(env, fresh, keep),
+      memo('videos', fresh, () => settle('videos', () => PROVIDERS['videos']!(env, keep)), keep)), 40_000), keep));
+  }
+  const drafts = /^mapdrafts(?:\/([^/]+))?$/.exec(section);
+  if (drafts) {
+    if (drafts[1] && !UUID.test(drafts[1])) return json({ error: 'Not a draft id' }, 400);
+    try {
+      return json(drafts[1] ? await mapVersions(env, drafts[1], who.profileId) : await mapDrafts(env, who.profileId));
+    } catch (e) {
+      return json({ error: errorText(e) }, 502);
+    }
+  }
+  // The Frontier Claude plan's readings over a time, for the top line's "Claude plan" window on every page (sources/claudePlanLine.ts).
+  if (section === 'planline') {
+    const days = planLineDays(url.searchParams.get('days'));
+    return json(await memo('planline:' + days, fresh, () => settle('planline', () => claudePlanLineSection(env, days)), keep));
+  }
   // One issue's flow through the agents, with each Claude session's tokens, for the lanes on its card (sources/issueFlow.ts): read when the lanes open.
   if (section === 'flow') {
     const issue = url.searchParams.get('issue') ?? '';
-    if (!ISSUE.test(issue)) return json({ error: 'issue: a Linear id such as LAN-12' }, 400);
+    if (!ISSUE.test(issue)) return json({ error: 'issue: an issue such as LAN-12' }, 400);
     return json(await memo('flow:' + issue, fresh, () => settle('flow', () => issueFlowSection(env, issue)), keep));
   }
   const provider = PROVIDERS[section];
   if (provider) return json(await memo(section, fresh, () => settle(section, () => provider(env, keep)), keep));
   return json({ error: 'Not found' }, 404);
+}
+
+/**
+ * The chat with Claude on the map of the videos and the issues (docs/stage-map.md). The app's Worker keeps the question
+ * and starts the GitHub machine that answers it (apps/web/worker/mapChat.ts). POST sends a question, GET goes on with
+ * an answer whose connection broke (`id`, and `from`, the first line that is missing): both give one JSON value a line,
+ * as the answer comes. DELETE is the person's Stop.
+ */
+async function mapChat(request: Request, url: URL, env: Env, profileId: string): Promise<Response> {
+  const app = env.APP_ACTIONS;
+  if (!app) return json({ error: 'Claude is not connected here (APP_ACTIONS).' }, 503);
+  const token = bearer(request) ?? '';
+  const id = url.searchParams.get('id') ?? '';
+  if (request.method === 'DELETE') { await app.mapStop(token, id); return json({ ok: true }); }
+  let answer: Awaited<ReturnType<typeof app.mapAsk>>;
+  if (request.method === 'POST') {
+    if (env.CHAT_RATE_LIMIT && !(await env.CHAT_RATE_LIMIT.limit({ key: profileId })).success) return json({ error: 'You sent many messages. Wait one minute.' }, 429);
+    const text = await request.text();
+    if (text.length > CHAT_BYTES) return json({ error: 'This question is too long. Ask it with fewer words.' }, 413);
+    let body: unknown;
+    try { body = JSON.parse(text); } catch { return json({ error: 'Not JSON' }, 400); }
+    answer = await app.mapAsk(token, body);
+  } else answer = await app.mapFollow(token, id, Number(url.searchParams.get('from') ?? 0));
+  if (!answer.ok) return json({ error: answer.error }, answer.status);
+  return new Response(answer.lines, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-question': answer.id, ...SECURITY_HEADERS } });
 }
 
 export default {

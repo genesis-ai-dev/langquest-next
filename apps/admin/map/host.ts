@@ -1,0 +1,46 @@
+/** What the dashboard's page gives the map (src/pageStageMap.ts): its data, the team's drafts and the way to Claude. */
+import type { Live } from './checks';
+import type { StageMap } from './model';
+import type { Past } from './moves';
+
+/** What the map shows of the real process now, and of the last 72 hours. */
+export interface MapData { live: Live; past: Past | null; /** When the numbers were read, in ms. */ at: number }
+
+export interface Version { id: string; at: number; by: string; what: string[]; map: StageMap; name?: string }
+export interface SharedDraft { id: string; name: string; at: number; by: string; map: StageMap; /** Its last version. */ version: string }
+/** The drafts of the team. `save` answers 'changed' when somebody else saved after the version the person started from. */
+export interface SharedDrafts {
+  list(): Promise<SharedDraft[]>;
+  versions(draft: string): Promise<Version[]>;
+  save(draft: { id: string; name: string }, version: Version, after: string | null): Promise<'saved' | 'changed'>;
+  remove(draft: string): Promise<void>;
+}
+
+/** A question to Claude: all it reads, and the map with its numbers for its tools (apps/web/worker/mapTalk.ts). */
+export interface Question { ask: string; map: StageMap; live: Live }
+/** One line of the answer, as it comes: where the question is, what Claude does now, its words, and its changes. */
+export type Line =
+  | { state: 'sent' | 'machine' | 'claude'; at: number; usual?: number | null }
+  | { now: 'thinks' | 'writes' | 'changes' | 'suggests' | 'looks' }
+  | { text: string }
+  | { use: 'change_map' | 'suggest_map'; input: unknown };
+/** Why there is no whole answer, in words for the person. */
+export class ChatError extends Error {}
+
+/** Where a question is, for the status that every chat of the dashboard shows (src/pageWork.ts). Times in ms. */
+export interface Work {
+  sentAt: number;
+  usual: number | null;
+  steps: { words: string; state: 'waiting' | 'running' | 'done' | 'failed'; from?: number; to?: number; now?: string }[];
+}
+
+export interface Host {
+  load(fresh: boolean): Promise<MapData>;
+  shared: SharedDrafts | null;
+  /** Claude's answer to one question; `on` gets each line as it comes. It ends with the answer, or throws a ChatError. */
+  chat(question: Question, on: (line: Line) => void, signal: AbortSignal): Promise<void>;
+  /** The dashboard's status of a question to Claude: its look, its HTML, and its clocks moved to now. */
+  work: { css: string; html(work: Work): string; tick(root: Element): void };
+  /** The address of an issue's page. */
+  issueLink(issue: number): string;
+}

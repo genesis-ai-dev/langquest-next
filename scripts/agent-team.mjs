@@ -72,6 +72,19 @@ export function modeOf(text) {
   }
 }
 
+/**
+ * Whether a fault of the app that Claude's own look at the tutorial films handed over may merge without a person
+ * (`films` in the same file): only `on`; anything odd or missing is `ask`, so a broken file never merges
+ * (docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md).
+ */
+export function filmsModeOf(text) {
+  try {
+    return JSON.parse(String(text))?.films === 'on' ? 'on' : 'ask';
+  } catch {
+    return 'ask';
+  }
+}
+
 /** The manager's model and effort as the coordinator chose them; anything else is the default. */
 export function planOf(raw) {
   const o = isObj(raw) ? raw : {};
@@ -268,6 +281,9 @@ export const CLAIMED_WHY = 'A developer claimed this issue on the ops dashboard.
  *   go           the issue's fix was asked for with Fix it on a tutorial video's card (ops.user_issue_notes
  *                `go`), in this run or before it (a repair): the admin's word is the yes, so neither the
  *                instruction nor mode `ask` holds the fix, and every other part of the rule still does
+ *   byClaude     no person gave that `go`: Claude's look at the tutorial films found the fault and handed it over. The
+ *                rule is the same, and it merges only while `films` is `on`
+ *   films        filmsModeOf(MODE_FILE)
  *   askFirst     the admin asked to see the change before it merges (Fix it's box, the instruction's words, or
  *                the manager's reading of them): the fix waits for the admin
  *   approved     that instruction says to merge the draft fix, the manager's verdict is `approved`, and the
@@ -277,7 +293,7 @@ export const CLAIMED_WHY = 'A developer claimed this issue on the ops dashboard.
  *   app          the job holds LangQuest's GitHub App's token (it opens the pull request so its checks start)
  *   pictures     { before, after }: the picture job made a picture of the screen without the change and with it
  */
-export function gate({ mode = 'ask', verdict, changes = [], checks = {}, vet = null, instructed = false, go = false, askFirst = false, approved = false, claimed = false, app = true, pictures = {} }) {
+export function gate({ mode = 'ask', verdict, changes = [], checks = {}, vet = null, instructed = false, go = false, byClaude = false, films = 'ask', askFirst = false, approved = false, claimed = false, app = true, pictures = {} }) {
   const wait = (reason, why) => ({ merge: false, reason, why: cut(said(why), 600) });
   if (!verdict) return wait('unconfirmed', 'The manager gave no verdict.');
   if (!changes.length) {
@@ -293,6 +309,7 @@ export function gate({ mode = 'ask', verdict, changes = [], checks = {}, vet = n
   // A developer works on it: Claude's change is a suggestion for them, never a merge of its own.
   if (claimed) return wait('claimed', CLAIMED_WHY);
   const asked = askFirst || verdict.askFirst === true;
+  if (go && byClaude && asked) return wait('review', verdict.why || 'Claude asks a developer to read the change before it merges.');
   if (go && asked) return wait('instruction', 'The admin asked on the tutorial video\'s card to see the change before it merges. Say "merge it" on the card to merge it.');
   if (instructed && !go) return wait('instruction', 'It follows an instruction from the ops dashboard. The developer who sent it reads the change.');
   if (verdict.verdict === 'decision') return wait('decision', verdict.why || 'The fix needs a choice from a developer.');
@@ -310,6 +327,10 @@ export function gate({ mode = 'ask', verdict, changes = [], checks = {}, vet = n
   }
   if (!vet) return wait('reviewer', 'The reviewer did not run.');
   if (!vet.ok) return wait('reviewer', `The reviewer asks a developer to look: ${vet.why}`);
+  if (go && byClaude) {
+    if (films !== 'on') return wait('mode', 'Claude found this fault in a tutorial film. The fix passed every part of the rule, and the setting for such fixes says that a developer reads each one.');
+    return { merge: true, reason: null, why: `Claude found this fault in a tutorial film, and the fix keeps every part of the rule. ${vet.why}` };
+  }
   if (go) return { merge: true, reason: null, why: `An admin said Fix it on a tutorial video's card, and the fix keeps every part of the rule. ${vet.why}` };
   if (mode !== 'on') return wait('mode', 'The agent team is in mode ask: every fix waits for a developer. This fix passed every other part of the rule.');
   return { merge: true, reason: null, why: vet.why };
@@ -320,7 +341,7 @@ export const REASONS = ['mode', 'review', 'decision', 'not_a_bug', 'unconfirmed'
 
 /** Whether the reviewer must read the change: only when everything before it in the gate passes. */
 export function reviewNeeded(input) {
-  const before = gate({ ...input, mode: 'on', vet: { ok: true, why: '-' }, app: true });
+  const before = gate({ ...input, mode: 'on', films: 'on', vet: { ok: true, why: '-' }, app: true });
   return before.merge && !input.approved;
 }
 
@@ -492,8 +513,11 @@ export function pictureOf(path) {
   }
 }
 
+const modeFile = (root) => (existsSync(join(root, MODE_FILE)) ? readFileSync(join(root, MODE_FILE), 'utf8') : '');
 /** The mode on this checkout of main. */
-export const modeHere = (root = '.') => modeOf(existsSync(join(root, MODE_FILE)) ? readFileSync(join(root, MODE_FILE), 'utf8') : '');
+export const modeHere = (root = '.') => modeOf(modeFile(root));
+/** Whether what Claude's look at the films hands over may merge without a person, on this checkout of main. */
+export const filmsModeHere = (root = '.') => filmsModeOf(modeFile(root));
 
 /**
  * What the gate reads about a change, from the artifacts in <dir>: fix.json and
@@ -514,7 +538,7 @@ export function gateInput(dir) {
     pictures,
     verdict: fix ? verdictOf(fix) : null, changes, checks: { typecheck: one(check.typecheck), tests: one(check.tests) },
     vet: vetRaw ? checkVet(vetRaw) : null, instructed: Array.isArray(notes?.ids) && notes.ids.length > 0, approved: notes?.approved === true,
-    go: notes?.go === true, askFirst: notes?.askFirst === true, claimed: notes?.claimed === true
+    go: notes?.go === true, byClaude: notes?.byClaude === true, askFirst: notes?.askFirst === true, claimed: notes?.claimed === true
   };
 }
 
@@ -640,6 +664,10 @@ async function follow() {
   const got = await github('GET', '/pulls?state=open&per_page=100');
   if (got.status !== 200) throw new Error(`GitHub answered ${got.status} to the list of open pull requests`);
   const team = modeHere() !== 'off' && process.env.HAS_TEAM_TOKEN === 'true';
+  // While the team's Claude plan is full (the workflow's gate, scripts/claude-plan.mjs) no pull request goes back to
+  // the fix team and none counts a try: it waits for the plan, and does not become a draft
+  // (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md).
+  const planFull = process.env.CLAUDE_PLAN_FULL === 'true';
   const app = process.env.PR_TOKEN;
   const repairDir = process.env.REPAIR_DIR || '.user-issues/repairs';
   const fixes = [];
@@ -668,6 +696,10 @@ async function follow() {
     const tries = triesOf(p.body);
     const step = nextStep({ runs: gateRuns, mergeable: p.mergeable_state ?? null, autoMerge: Boolean(p.auto_merge), tries, createdAt: p.created_at, team });
     if (!step) continue;
+    if (step.act === 'fix' && planFull) {
+      console.log(`PR ${p.number} (${issue}): the agent team's Claude plan is full; it waits for the plan`);
+      continue;
+    }
     if (step.act === 'fix' && repairs.length >= REPAIR_MAX) {
       console.log(`PR ${p.number} (${issue}): the fix team has no room this run; next run`);
       continue;

@@ -77,12 +77,15 @@
   "durable_objects": {
     "bindings": [
       { "name": "ORG_SNAPSHOTS", "class_name": "OrgSnapshot" },
-      { "name": "JOBS", "class_name": "JobRunner" }
+      { "name": "JOBS", "class_name": "JobRunner" },
+      // The chat on the ops dashboard's map (worker/mapChat.ts, docs/stage-map.md): each question while it is answered.
+      { "name": "MAP_TALKS", "class_name": "MapTalks" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["OrgSnapshot"] },
-    { "tag": "v2", "new_sqlite_classes": ["JobRunner"] }
+    { "tag": "v2", "new_sqlite_classes": ["JobRunner"] },
+    { "tag": "v3", "new_sqlite_classes": ["MapTalks"] }
   ],
   // The job runner's container (docs/server-jobs.md): the image is built
   // from jobs/Dockerfile at deploy, on Workers Builds as on a laptop, around
@@ -95,7 +98,7 @@
   // sends SIGTERM and allows 15 more, so the nightly whole v2 read (40 to 70
   // minutes) finishes instead of starting over at every evening merge.
   // One instance per job (max_instances is the number of jobs in worker/jobsModel.ts JOBS,
-  // 9 since the backup job; scripts/cloudflare-deploy.test.ts holds it): no job waits for a
+  // 9 again since the copy of the Linear issues ended; scripts/cloudflare-deploy.test.ts holds it): no job waits for a
   // free slot, or is refused, while the others run. It stayed at 4 while the jobs grew to 8,
   // and on 2026-11-19 the upload run after the midnight intake was refused, so no video went
   // up that day (docs/decisions/2026-11-19-a-refused-job-start-is-tried-again.md).
@@ -104,13 +107,14 @@
   ],
   // The ops dashboard (worker/ops.ts, docs/admin.md, decisions.md 160): its
   // own Worker, with no address of its own, reached only through this
-  // binding, so its read tokens never sit on this one. Production only: the
-  // preview stack has no database of its own for it to read yet. OPS_LINES:
-  // its one read-only entrypoint, the dashboard's lines that the watch for
-  // user issues ties to Linear issues (apps/admin/src/lines.ts).
+  // binding, so its read tokens never sit on this one. OPS_LINES: its one
+  // read-only entrypoint, the dashboard's lines that the watch for user
+  // issues ties to Linear issues (apps/admin/src/lines.ts).
   "services": [
     { "binding": "OPS", "service": "langquest-next-admin" },
-    { "binding": "OPS_LINES", "service": "langquest-next-admin", "entrypoint": "OpsLines" }
+    { "binding": "OPS_LINES", "service": "langquest-next-admin", "entrypoint": "OpsLines" },
+    // The copies of reports and contact emails to the dashboard's list (worker/forwardReports.ts).
+    { "binding": "MAIL", "service": "langquest-next-invite-email", "entrypoint": "ForwardMail" }
   ],
   // Recordings and guide media (worker/blobs.ts, decisions.md 69). Private:
   // no public access and no r2.dev address; everything goes through
@@ -122,7 +126,7 @@
     // Play-signed universal APK that scripts/carried-build.mjs puts here,
     // served to anyone at /apk/<name> and nothing else (no listing). Public
     // by design and apart from teams' recordings and their auth. A person
-    // creates it (npm run r2:buckets -- <env>) and the token limited to it
+    // creates it (npm run r2:buckets -- production) and the token limited to it
     // (docs/environments.md, "The carried build") before the merge, as a
     // deploy with a binding to a bucket that does not exist fails.
     { "binding": "APKS", "bucket_name": "langquest-next-apks" }
@@ -138,39 +142,5 @@
     { "name": "JOIN_RATE_LIMIT", "namespace_id": "7007", "simple": { "limit": 20, "period": 60 } },
     // What a reader sends from the public roadmap (worker/roadmap.ts), per address, signed out.
     { "name": "ROADMAP_RATE_LIMIT", "namespace_id": "7009", "simple": { "limit": 6, "period": 60 } }
-  ],
-  // The preview stack (docs/environments.md): langquest-next-preview,
-  // deployed from develop. Vars, secrets and bindings are not inherited, so
-  // they are repeated here. Add "vars": { "SUPABASE_URL": ... } with the
-  // preview branch's ref once [remotes.preview] names it.
-  "env": {
-    "preview": {
-      "routes": [{ "pattern": "next-preview.langquest.org", "custom_domain": true }],
-      // The preview app build's public key (apps/mobile/.env.preview).
-      // Preview never imports from v2: it has no v2 keys. NEARBY_CERT_KEYS
-      // equals EXPO_PUBLIC_NEARBY_CERT_KEYS in apps/mobile/.env.preview.
-      "vars": { "API_URL": "https://next-preview.langquest.org", "V2_IMPORT_ENABLED": "false", "V2_IMPORT_CONCURRENCY": "8", "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh5bXhuZWJkd3Ria2Z4bGJ5bGNoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk0OTE1NDYsImV4cCI6MjEwNTA2NzU0Nn0.25nzSvDd07448L-jjQeVUjJ3UIUE-KlRJkUFWkmNz50", "NEARBY_CERT_KEYS": "" },
-      "secrets": { "required": ["SUPABASE_SERVICE_ROLE_KEY"] },
-      "durable_objects": {
-        "bindings": [
-          { "name": "ORG_SNAPSHOTS", "class_name": "OrgSnapshot" },
-          { "name": "JOBS", "class_name": "JobRunner" }
-        ]
-      },
-      "containers": [
-        { "class_name": "JobRunner", "image": "./jobs/Dockerfile", "instance_type": "standard-1", "max_instances": 9, "constraints": { "regions": ["ENAM"] }, "rollout_active_grace_period": 5400 }
-      ],
-      "r2_buckets": [
-        { "binding": "BLOBS", "bucket_name": "langquest-next-blobs-preview" },
-        { "binding": "APKS", "bucket_name": "langquest-next-apks-preview" }
-      ],
-      "ratelimits": [
-        { "name": "DEVICE_RATE_LIMIT", "namespace_id": "7002", "simple": { "limit": 20, "period": 60 } },
-        { "name": "LINK_RATE_LIMIT", "namespace_id": "7004", "simple": { "limit": 300, "period": 60 } },
-        { "name": "NEARBY_RATE_LIMIT", "namespace_id": "7006", "simple": { "limit": 10, "period": 60 } },
-        { "name": "JOIN_RATE_LIMIT", "namespace_id": "7008", "simple": { "limit": 20, "period": 60 } },
-        { "name": "ROADMAP_RATE_LIMIT", "namespace_id": "7010", "simple": { "limit": 6, "period": 60 } }
-      ]
-    }
-  }
+  ]
 }

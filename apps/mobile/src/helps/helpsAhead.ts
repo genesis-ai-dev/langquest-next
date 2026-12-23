@@ -18,7 +18,7 @@ import { bibleBrain, myKey, readMine, textKept } from '../sources/store';
 import { chaptersOf, filesetsFor, unitCoordinates, type SourceOption } from '../sources/model';
 import { bibleBrainTextKey, offlineOptions, sourceHashes, textAheadOptions } from '../sources/offlineModel';
 import { BibleError } from '../sources/bibleBrain';
-import { bibleTextFailed, bibleTextState } from '../sync/bibleTextCounts';
+import { bibleTextArrived, bibleTextComes, bibleTextFailed, bibleTextState } from '../sync/bibleTextCounts';
 import { readContentChoices } from '../sync/contentChoice';
 import { readAskedItems } from '../study/contentList';
 import { referenceUnits } from '../sync/offlineModel';
@@ -32,6 +32,13 @@ const CHAPTERS_PER_PASS = 60;
 
 /** One pass. Answers whether more is left for the next (Bible Brain chapters past this pass's share). */
 export async function helpsAheadPass(language: LanguageHandle, org: OrgHandle, session: Session): Promise<boolean> {
+  // What the pass before left for this one is still coming, until this one ends with nothing left, however it ends: a
+  // recording, a lost connection or a failed read may stop it before it comes to the text.
+  let more = false;
+  try { return more = await onePass(language, org, session); } finally { if (!more) bibleTextComes([]); }
+}
+
+async function onePass(language: LanguageHandle, org: OrgHandle, session: Session): Promise<boolean> {
   const state = language.state;
   const languageId = language.languageId;
   if (!state || !languageId || language.online === false || isRecording()) return false;
@@ -77,7 +84,9 @@ export async function helpsAheadPass(language: LanguageHandle, org: OrgHandle, s
     const bible = await bibleBrain.keptBible(m.bibleId).catch(() => null);
     if (bible) picks.push({ itemId: m.itemId, kind: 'biblebrain', from: 'mine', name: m.name, abbreviation: m.abbreviation, language: m.language, bible });
   }
-  let read = 0;
+  // What is still to read, a chapter that several passages share once: worked out before the first is asked for, so
+  // that its passages say they are downloading (sync/bibleTextCounts.ts).
+  const toRead = new Map<string, { fileset: string; book: string; chapter: number }>();
   for (const option of textAheadOptions(library, picks)) {
     for (const g of groups) {
       if (!choiceIncludes(g.choice, 'bible-text', option.itemId)) continue;
@@ -85,21 +94,26 @@ export async function helpsAheadPass(language: LanguageHandle, org: OrgHandle, s
         const range = unitCoordinates(unitId);
         const fileset = range ? filesetsFor(option, range.book).text : null;
         if (!range || !fileset) continue;
-        for (const c of chaptersOf(range)) {
+        for (const chapter of chaptersOf(range)) {
+          const key = bibleBrainTextKey(fileset, range.book, chapter);
           // One Bible Brain would not send is not asked again until the language opens anew.
-          if (textKept(fileset, range.book, c) || bibleTextState().failed.has(bibleBrainTextKey(fileset, range.book, c))) continue;
-          if (read >= CHAPTERS_PER_PASS) return true;
-          if (isRecording()) return false;
-          try { await bibleBrain.text(fileset, range.book, c); read++; }
-          catch (e) {
-            // A chapter Bible Brain says it has not, or will not send now: its passages name it rather than wait for it
-            // (sync/bibleTextCounts.ts), as for its audio. A dropped connection is tried again.
-            if (e instanceof BibleError && e.kind !== 'offline' && e.kind !== 'failed') bibleTextFailed(bibleBrainTextKey(fileset, range.book, c));
-            noteExpected('helps ahead: bible text', e);
-            return false;
-          }
+          if (!textKept(fileset, range.book, chapter) && !bibleTextState().failed.has(key)) toRead.set(key, { fileset, book: range.book, chapter });
         }
       }
+    }
+  }
+  bibleTextComes(toRead.keys());
+  let read = 0;
+  for (const [key, { fileset, book, chapter }] of toRead) {
+    if (read >= CHAPTERS_PER_PASS) return true;
+    if (isRecording()) return false;
+    try { await bibleBrain.text(fileset, book, chapter); read++; bibleTextArrived([key]); }
+    catch (e) {
+      // A chapter Bible Brain says it has not, or will not send now: its passages name it rather than wait for it
+      // (sync/bibleTextCounts.ts), as for its audio. A dropped connection is tried again.
+      if (e instanceof BibleError && e.kind !== 'offline' && e.kind !== 'failed') bibleTextFailed(key);
+      noteExpected('helps ahead: bible text', e);
+      return false;
     }
   }
   return false;

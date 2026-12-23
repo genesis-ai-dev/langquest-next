@@ -118,4 +118,20 @@ describe("the list from a teammate's phone, for a book that phone downloaded who
     expect(out.filter((r) => r.fixed)).toEqual([]);
     expect(out.every((r) => r.there === undefined)).toBe(true);
   });
+
+  // Carl, 2026-12-22: in a kept book's list, a Bible Brain Bible this phone has whole read "Needs a connection".
+  it('a Bible from Bible Brain says it is on this device once all its chapters are, and else needs a connection', async () => {
+    const chapter = (fileset: string, n: number) => ({ fileset, book: 'GEN', chapter: n });
+    items = [{ itemId: 'web', name: 'World English Bible', kind: 'source', docs: [], unsized: true, chapters: { 'bible-text': [chapter('T', 1), chapter('T', 2)], 'bible-audio': [chapter('A', 1), chapter('A', 2)] } }];
+    carlHolds('a');
+    const kept = (type: string, c: { chapter: number }) => type === 'bible-text' || c.chapter === 1;
+    const parts = await teammateListParts({} as never, { orgId: 'o', languageId: 'l', key: CARL }, kept);
+    const out = listRows(parts, NO_CHOICE, () => true, NO_CHOICE);
+    expect(out.map((r) => [r.key, r.on, r.fixed, rowSizeWords(r, 'Carl Sauder')])).toEqual([
+      ['bible-text', true, undefined, 'On this device'], ['bible-audio', true, undefined, 'Needs a connection']
+    ]);
+    // A download's list, or without knowing what is here: no switch, as before.
+    expect(listRows(parts, NO_CHOICE, () => true).map((r) => r.fixed)).toEqual([undefined, 'onlineOnly']);
+    expect((await rows()).words).toEqual({ 'bible-text': 'Needs a connection', 'bible-audio': 'Needs a connection' });
+  });
 });

@@ -1,5 +1,5 @@
 import { CommandError, type EventSpec } from '@langquest-next/core';
-import { useCallback, useRef } from 'react';
+import { useCallback, useInsertionEffect, useRef } from 'react';
 import { commandErrorText } from '../i18n/coreText';
 import { t } from '../i18n';
 import type { ToastSpec } from '../ui/kit';
@@ -22,7 +22,7 @@ export function useActions(language: LanguageHandle) {
     showToast.current(spec);
   }, []);
   const languageRef = useRef(language);
-  languageRef.current = language;
+  useInsertionEffect(() => { languageRef.current = language; });
   const act = useCallback(async (specs: EventSpec[], message: string) => {
     try {
       await languageRef.current.run(specs);

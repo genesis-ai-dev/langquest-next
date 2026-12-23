@@ -46,8 +46,8 @@ runs `checks`, `unit`, `coverage` and at most `ui-web` (decisions.md 155).
 | `server` | SQL smokes, SQL-to-core parity, the client and v2 import integration tests (which fail, not skip, when the stack does not answer) | `npm run guardrails -- --all` (Docker) |
 | `web-smoke` | the release web export (and its JavaScript size budget, `apps/mobile/webBudget.json`, held by `apps/mobile/scripts/export-web.mjs`) in Chromium, Firefox, WebKit | `npm run guardrails -- --web` for the build and budget, `npm run test:web-smoke` for the browsers |
 | `ui-web` | a `@p0` web UI test on the export (zero retries) | `npm run guardrails -- --all`, or one file: `npm run test:ui:web -- e2e/ui/<file>` |
-| `android-native` | the nearby module's Kotlin (`apps/mobile/modules/nearby-link`) in the project `expo prebuild` makes: compile, its JUnit tests (the golden vectors) or Android lint; the http-pings and disguise-launcher modules' the same; the microphone module's Kotlin compile; only when one of those modules, the app's plugins or config (`apps/mobile/plugins`, `app.json`, `app.config.js`), `apps/mobile/package.json` or the root lockfile changes (decisions.md 150, 234) | Not on a machine without a JDK 17 and the Android SDK, which `npm run guardrails` does not need, so mostly CI only. With them: `npx expo prebuild -p android --no-install` in `apps/mobile`, then `./gradlew :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug` in `apps/mobile/android` |
-| `ios-native` | the nearby module's Swift (`apps/mobile/modules/nearby-link/ios`): its Swift package's tests (the golden vectors) or the iPhone app's simulator build on a Mac, which compiles every module's Swift; only when the nearby module's Swift or what both halves share, the microphone module's Swift, podspec, vendor folder or plugin, the app's plugins or config (`apps/mobile/plugins`, `app.json`, `app.config.js`), `apps/mobile/package.json` or the root lockfile changes (decisions.md 150, 256) | CI only on a machine with no Mac. On a Mac: `swift test` in `apps/mobile/modules/nearby-link/ios`, then `node scripts/maestro-build.mjs --platform ios --build-only` |
+| `android-native` | the nearby module's Kotlin (`apps/mobile/modules/nearby-link`) in the project `expo prebuild` makes: compile, its JUnit tests (the golden vectors) or Android lint; the backup, http-pings and disguise-launcher modules' the same; the microphone module's Kotlin compile; only when one of those modules, the app's plugins or config (`apps/mobile/plugins`, `app.json`, `app.config.js`), `apps/mobile/package.json` or the root lockfile changes (decisions.md 150, 234) | Not on a machine without a JDK 17 and the Android SDK, which `npm run guardrails` does not need, so mostly CI only. With them: `npx expo prebuild -p android --no-install` in `apps/mobile`, then `./gradlew :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug` in `apps/mobile/android` |
+| `ios-native` | the nearby module's Swift (`apps/mobile/modules/nearby-link/ios`): its Swift package's tests (the golden vectors), the backup module's (`apps/mobile/modules/backup-native/ios`) or the iPhone app's simulator build on a Mac, which compiles every module's Swift; only when the nearby or backup module's Swift or what both halves share, the microphone module's Swift, podspec, vendor folder or plugin, the app's plugins or config (`apps/mobile/plugins`, `app.json`, `app.config.js`), `apps/mobile/package.json` or the root lockfile changes (decisions.md 150, 256) | CI only on a machine with no Mac. On a Mac: `swift test` in `apps/mobile/modules/nearby-link/ios`, then `node scripts/maestro-build.mjs --platform ios --build-only` |
 
 A new job gets its row here.
 
@@ -81,10 +81,11 @@ and find whether the cause is the change, `main`, or a flaky test. A test
 that fails without a product cause is tagged `@quarantine` with an owner
 (`docs/testing.md`), never retried until it passes or skipped quietly.
 
-## Commit messages and Linear
+## Commit messages and issues
 
-Put the Linear issue ID (`LAN-12`) in the commit message of work that comes
-from an issue. The pipeline moves that issue to Deploying, then Live or
+Put the issue's ID (`LAN-12`, its number on the ops dashboard's Issues page,
+`docs/issues-plan.md`) in the commit message of work that comes from an
+issue. The pipeline moves that issue to Deploying, then Live or
 Outage (`scripts/linear-sync.mjs`, decisions.md 53). No ID, no status change.
 Name there, and in the pull request's title and text, only the issues the
 work fixes or is part of: the ops dashboard shows a pull request as the fix
@@ -109,6 +110,28 @@ public settings are plain (`docs/environments.md`). Change either with
 `npm run env:update -- <env> KEY`, never by hand or in a dashboard, and apply
 secrets with `npm run secrets -- <env>`. Hosted settings live in repo files,
 not dashboards (the `infrastructure-as-code` skill).
+
+## Database changes
+
+A merge to `main` applies each new migration to the hosted database at once
+(decisions.md 42), and `npm run db:test` starts from an empty database, so a
+migration that deletes or cuts data passes every test and still takes rows
+from live data. `scripts/migrations.test.ts` (in `unit`) refuses a new
+migration that, when it is applied, deletes rows, empties a table, drops a
+table, a schema or a column, changes a column's type, or drops with
+`cascade` (`scripts/migration-risk.ts` reads the top level and DO blocks; a
+function's body and a scheduled job's command run later and are read as
+code). It passes once a developer has read the migration and written in it:
+
+```sql
+-- Signed for data loss by Full Name on YYYY-MM-DD: why the loss is meant.
+```
+
+The name is a developer's who makes decisions in `docs/decisions/` (their
+`By`). An agent never writes this line, not even for the developer who
+drives its session: it says which statements the test names and asks the
+developer, who reads the migration and writes the line. Migrations up to
+`20261222020000` were applied before the rule and are not read.
 
 ## Store declarations
 

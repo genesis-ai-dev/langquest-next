@@ -7,7 +7,7 @@
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
-import { button, divider, id, partRow, recordOffCamera, verseSpace } from './workspace';
+import { button, divider, id, recordOffCamera, verseSpace } from './workspace';
 
 const tile = (page: Page, verse: number) => page.getByRole('button', { name: new RegExp(`^Verse ${verse}$`) }).locator('visible=true').last();
 
@@ -22,7 +22,9 @@ export const giveEachPartItsVerse: Tutorial = {
   steps: [
     {
       screen: 'workspace',
-      part: (page) => [button(page, /^Parts 1–5, 5 parts · /), ...partRow(page, 4)],
+      // The whole list of parts, as the pane that scrolls them: the last part runs on below it until the divider
+      // is dragged, and the + buttons hang off the card's edge, so a light round rows or the card cuts them.
+      part: (page) => page.getByLabel('Your recording', { exact: true }).locator('visible=true').first(),
       say: "Here's how to give each part its verse.",
       stay: 0.3
     },

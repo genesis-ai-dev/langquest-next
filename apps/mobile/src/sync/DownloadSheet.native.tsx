@@ -112,20 +112,22 @@ function DownloadCount(props: { parts: DownloadParts | 'checking'; tone: Downloa
  */
 function PartsList(props: { parts: DownloadParts }) {
   const { parts } = props;
+  // A recording its own device has not uploaded cannot come yet either: the count over this list leaves both out.
+  const cannot = parts.cannot + parts.notUploaded;
   const rows: [key: string, label: string, count: PartCount][] = [
     ['recordings', t('offline.group.keepWhat', { count: parts.count }), parts.recordings],
     ...CONTENT_TYPES.map((c): [string, string, PartCount] => [c.id, contentTypeName(c.id), parts.types[c.id]])
   ];
   const shown = rows.filter(([, , p]) => p.total > 0);
-  if (shown.length === 0 && parts.cannot === 0) return null;
+  if (shown.length === 0 && cannot === 0) return null;
   return (
     <Group>
       {shown.map(([key, label, p], i) => (
         <Row key={key} testID={`download-part-${key}`} label={label} sub={t('offline.bookDownload.parts.count', { here: p.here, total: p.total })}
-          last={i === shown.length - 1 && parts.cannot === 0} />
+          last={i === shown.length - 1 && cannot === 0} />
       ))}
-      {parts.cannot > 0 ? (
-        <Row testID="download-part-cannot" label={t('offline.bookDownload.cannot', { count: parts.cannot })} sub={t('offline.bookDownload.cannotSub')} last />
+      {cannot > 0 ? (
+        <Row testID="download-part-cannot" label={t('offline.bookDownload.cannot', { count: cannot })} sub={t('offline.bookDownload.cannotSub')} last />
       ) : null}
     </Group>
   );

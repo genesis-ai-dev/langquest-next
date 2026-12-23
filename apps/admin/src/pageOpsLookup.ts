@@ -25,13 +25,13 @@ function installView(result) {
 /** Under a feedback item: the diagnostics its phone sent in the last 3 days, opened and closed in place. */
 async function toggleDiag(button) {
   const box = $('diag-' + button.dataset.fbId);
-  if (!box.hidden) { box.hidden = true; button.textContent = "Show this phone's diagnostics"; return; }
-  box.hidden = false; button.textContent = "Hide this phone's diagnostics";
+  if (!box.hidden) { box.hidden = true; button.textContent = 'Diagnostics'; return; }
+  box.hidden = false; button.textContent = 'Hide diagnostics';
   box.innerHTML = skel('lines');
   try {
     const r = await api('/ops/api/lookup?q=' + encodeURIComponent(button.dataset.install));
     box.innerHTML = r.kind === 'install' ? installView(r.result)
-      : '<p class="muted">This phone sent no diagnostics in the last 3 days: it may be offline, or have Send diagnostics turned off in Settings.</p>';
+      : '<p class="muted">This phone sent no diagnostics in the last 3 days: it may be offline, or have Send diagnostics turned off under Me.</p>';
     annotate(box);
   } catch (err) { box.innerHTML = '<p class="bad">' + esc(err.message) + '</p>'; }
 }

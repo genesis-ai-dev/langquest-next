@@ -29,8 +29,8 @@
 //   sudo node scripts/agent-sandbox.mjs web-start      the web researcher's door on 127.0.0.1, in the background
 //   sudo node scripts/agent-sandbox.mjs web            that door itself
 //   sudo node scripts/agent-sandbox.mjs card-reader <fix.json>
-//                                                      a fresh reader reads the card's face; the manager's session
-//                                                      (AGENT_RESUME) writes again what the reader could misread
+//                                                      a fresh reader reads the card's face; a short writer
+//                                                      writes again, from the card alone, what the reader could misread
 //
 // `run` reads AGENT_PROMPT, AGENT_MODEL, AGENT_EFFORT, AGENT_MINUTES, AGENT_RESUME (a session id) and the
 // token in AGENT_CLAUDE_TOKEN; it writes the session's messages as one JSON array to AGENT_EXECUTION (what
@@ -38,14 +38,15 @@
 // numbers reach this public log: never what Claude or people wrote.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, existsSync, lstatSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { annotation, recordOf, sumRecords } from './claude-usage.mjs';
 import { repoRules } from './repo-rules.mjs';
-import { askedOf, cardOf, faceOf, mendPrompt, READER_LIMITS, readerArgs, readSaid } from './card-reader.mjs';
+import { askedOf, cardOf, chatLines, chatOf, chatReaderArgs, chatWriterArgs, faceOf, mendedFix, READER_LIMITS, readerArgs, readSaid, saidBackOf, writerArgs, writtenChatOf, writtenOf } from './card-reader.mjs';
+import { chatProblems, fileProblems } from './card-words.mjs';
 import { leaks } from './user-issues-evidence.mjs';
 
 export const AGENT_USER = process.env.AGENT_USER || 'fixer';
@@ -61,7 +62,7 @@ export const WEB_LIMITS = { question: 4000, answer: 20_000, minutes: 12, togethe
 /** The web researcher's tools: search and any page. No shell, no file. */
 export const WEB_TOOLS = ['WebSearch', 'WebFetch'];
 /** The Claude Code the manager runs, as the research team's (research-run.mjs). */
-export const CLAUDE_VERSION = '2.1.341';
+export const CLAUDE_VERSION = '2.1.354';
 
 /**
  * The hosts the manager may open a connection to, through the proxy, on port 443 only. Claude's own API,
@@ -533,27 +534,58 @@ function webEnv() {
     CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR: '3' };
 }
 
+/**
+ * A JSON file (fix.json, issue.json) as root reads it, only when it is a plain file in a folder that is no link: the manager's user wrote the
+ * folder, and a link there could point root at the runner's own files. null otherwise.
+ */
+function plainJson(file) {
+  try {
+    const at = resolve(file);
+    if (realpathSync(dirname(at)) !== dirname(at) || !lstatSync(at).isFile()) return null;
+    const value = JSON.parse(readFileSync(at, 'utf8'));
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+/** fix.json, read as plainJson does, when it has a card. */
+function fixHere(file) {
+  const fix = plainJson(file);
+  return cardOf(fix) ? fix : null;
+}
+
+/** Writes fix.json again, as plainJson reads it: never through a link (O_NOFOLLOW). false when it could not. */
+function writeFixHere(file, fix) {
+  const at = resolve(file);
+  let fd = null;
+  try {
+    if (realpathSync(dirname(at)) !== dirname(at)) return false;
+    fd = openSync(at, constants.O_WRONLY | constants.O_TRUNC | constants.O_NOFOLLOW);
+    writeSync(fd, `${JSON.stringify(fix, null, 2)}\n`);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== null) closeSync(fd);
+  }
+}
+
 /** The face of the manager's card from fix.json, or [] when there is no card. */
 function faceInFix(file) {
-  try { return faceOf(cardOf(JSON.parse(readFileSync(file, 'utf8')))); } catch { return []; }
+  return faceOf(cardOf(fixHere(file)));
 }
 
 /**
  * The fresh reader of the manager's card (scripts/card-reader.mjs; Caleb Koster, 2026-12-18, on LAN-514: "Clicks
  * French where exactly?"). A session as WEB_USER, with no tool and no file, reads only the face of the card in
- * fix.json and asks what a reader cannot tell from it. When it asks, the manager's own session (AGENT_RESUME), which
- * knows the facts, writes the words again; then the reader reads the new face. At most READER_LIMITS.rounds mends.
- * Logs only counts: never the words of the card or of the questions.
- * Run as root (sudo). Never fails the job: a read or a mend that fails leaves the card as it is.
+ * fix.json and asks what a reader cannot tell from it. When it asks, a writer (a second short session as WEB_USER,
+ * with no tool, that sees only the whole card and the questions) writes those first sentences again; then the reader
+ * reads the new face. The manager's own session is not resumed: it read 10 to 27 million tokens a try (Caleb Koster,
+ * 2026-12-21). A written card that card-words.mjs finds more wrong with stays as it was. At most READER_LIMITS.rounds
+ * tries. Logs only counts: never the words of the card or of the questions.
+ * Run as root (sudo). Never fails the job: a read or a try that fails leaves the card as it is.
  */
-async function cardReader(file) {
-  const token = process.env.AGENT_CLAUDE_TOKEN || '';
-  if (!token) throw new Error('no AGENT_CLAUDE_TOKEN: the card reader cannot start');
-  const resume = process.env.AGENT_RESUME || '';
-  const agent = process.env.AGENT_NAME || 'manager';
-  const task = process.env.AGENT_TASK || '';
-  const repo = join(AGENT_ROOT, 'repo');
-  const usage = [];
+async function readFace(file, { token, agent, task, usage }) {
   let asked = null;
   for (let round = 1; round <= READER_LIMITS.rounds + 1; round += 1) {
     const face = faceInFix(file);
@@ -563,19 +595,77 @@ async function cardReader(file) {
     if (used.tokens != null) usage.push(used);
     const result = r.messages.filter((m) => m?.type === 'result').pop();
     asked = typeof result?.result === 'string' && !result.is_error ? askedOf(result.result, face) : null;
-    log(readSaid(round, asked));
-    if (!asked || !asked.length) break;
+    // The reader's card in its own words: the writer compares them with the facts (docs/card-words.md "A new reader
+    // follows the chain"). With no question, only the first read's words go to the writer, so a clear card costs one try.
+    const said = asked ? saidBackOf(result.result) : '';
+    log(readSaid(round, asked) + (said ? ', and said the card back' : ''));
+    if (!asked || (!asked.length && (!said || round > 1))) break;
     if (round > READER_LIMITS.rounds) break;
-    if (!resume) { log('the card reader: no session of the manager to write the words again'); break; }
-    const before = new Set(topEntries(repo).map((e) => e.name));
-    const m = await session({ user: AGENT_USER, cwd: repo, env: managerEnv(), token, minutes: READER_LIMITS.mendMinutes, label: 'manager mends the card',
-      args: claudeArgs({ prompt: mendPrompt(asked), model: process.env.AGENT_MODEL, effort: process.env.AGENT_EFFORT, resume, rules: repoRules(repo) }) });
-    for (const name of sandboxLeftovers(before, topEntries(repo))) rmSync(join(repo, name), { force: true });
-    const mended = recordOf({ agent, task, messages: m.messages });
-    if (mended.tokens != null) usage.push(mended);
-    const end = m.messages.filter((x) => x?.type === 'result').pop();
-    log(`the manager wrote the card again, try ${round}: ended with code ${m.code}${m.timedOut ? ' (its minutes ran out)' : ''}; result: ${end?.subtype ?? 'none'}; tool calls: ${m.tools}`);
+    const fix = fixHere(file);
+    if (!fix) { log('the card reader: fix.json is not a plain file of the repository; the card stays as it was'); break; }
+    const w = await session({ user: WEB_USER, cwd: join(AGENT_ROOT, 'web'), args: writerArgs(cardOf(fix), face, asked, said), env: webEnv(), token, minutes: READER_LIMITS.mendMinutes });
+    const wrote = recordOf({ agent: `${agent}: card reader`, task, messages: w.messages });
+    if (wrote.tokens != null) usage.push(wrote);
+    const end = w.messages.filter((x) => x?.type === 'result').pop();
+    const written = typeof end?.result === 'string' && !end.is_error ? writtenOf(end.result, face) : null;
+    const lines = written ? Object.keys(written).length : 0;
+    if (!lines) { log(`the writer, try ${round}: ${written ? 'no line to write again' : 'no answer it could read'}`); break; }
+    const next = mendedFix(fix, written);
+    // The written words keep the card's rules, or the card stays as it was.
+    if (fileProblems(next).length > fileProblems(fix).length) { log(`the writer, try ${round}: its ${lines} lines break the card's word rules; the card stays as it was`); break; }
+    // The file as it is now: the reader of the chat writes it too (readChat).
+    if (!writeFixHere(file, { ...(plainJson(file) ?? next), card: next.card })) { log('the card reader: fix.json is not a plain file of the repository; the card stays as it was'); break; }
+    log(`the writer, try ${round}: wrote ${lines} line${lines === 1 ? '' : 's'} again`);
   }
+}
+
+/**
+ * The same for Claude's reply to an admin in Talk with Claude and the words beside its button "Make this change"
+ * (Caleb Koster, 2026-12-22, on LAN-539; docs/card-words.md "A reply in Talk with Claude"): a reader sees only the
+ * chat, and a writer with the run's facts writes it again. Nothing in a run with no instruction. Never fails the job.
+ */
+async function readChat(file, { token, agent, task, usage }) {
+  const issue = plainJson(join(dirname(resolve(file)), 'issue.json'));
+  const who = 'the chat reader';
+  const ask = async (args, minutes) => {
+    const r = await session({ user: WEB_USER, cwd: join(AGENT_ROOT, 'web'), args, env: webEnv(), token, minutes });
+    const used = recordOf({ agent: `${agent}: card reader`, task, messages: r.messages });
+    if (used.tokens != null) usage.push(used);
+    const end = r.messages.filter((m) => m?.type === 'result').pop();
+    return typeof end?.result === 'string' && !end.is_error ? end.result : null;
+  };
+  for (let round = 1; round <= READER_LIMITS.rounds + 1; round += 1) {
+    const chat = chatOf(plainJson(file), issue);
+    if (!chat) { log(`${who}: no reply to an admin to read`); return; }
+    const read = await ask(chatReaderArgs(chat), READER_LIMITS.readMinutes);
+    const asked = read === null ? null : askedOf(read, chatLines(chat));
+    const said = asked ? saidBackOf(read) : '';
+    log(readSaid(round, asked, who) + (said ? ', and said the chat back' : ''));
+    if (!asked || (!asked.length && (!said || round > 1)) || round > READER_LIMITS.rounds) return;
+    const fix = plainJson(file);
+    if (!fix) { log(`${who}: fix.json is not a plain file of the repository; the reply stays as it was`); return; }
+    const wrote = await ask(chatWriterArgs(fix, chat, asked, said), READER_LIMITS.mendMinutes);
+    const written = wrote === null ? null : writtenChatOf(wrote, fix, chat);
+    // Each of the two stays as it was when the new words break more of the rules.
+    const worse = (key, now, then) => written?.[key] && now.length > then.length;
+    if (worse('answer', chatProblems(written?.answer), chatProblems(chat.answer))) delete written.answer;
+    if (worse('offer', chatProblems('', written?.offer), chatProblems('', chat.offer))) delete written.offer;
+    const keys = written ? Object.keys(written) : [];
+    if (!keys.length) { log(`the chat's writer, try ${round}: ${written ? 'no words to keep' : 'no answer it could read'}`); return; }
+    // The file as it is now: the card's own reader writes it too.
+    if (!writeFixHere(file, { ...(plainJson(file) ?? fix), ...written })) { log(`${who}: fix.json is not a plain file of the repository; the reply stays as it was`); return; }
+    log(`the chat's writer, try ${round}: wrote ${keys.join(' and ')} again`);
+  }
+}
+
+/** Both readers at the same time (each reads fix.json just before it writes it), then the tokens they used. */
+async function cardReader(file) {
+  const token = process.env.AGENT_CLAUDE_TOKEN || '';
+  if (!token) throw new Error('no AGENT_CLAUDE_TOKEN: the card reader cannot start');
+  const agent = process.env.AGENT_NAME || 'manager';
+  const task = process.env.AGENT_TASK || '';
+  const usage = [];
+  await Promise.all([readFace(file, { token, agent, task, usage }), readChat(file, { token, agent, task, usage })]);
   const sum = sumRecords(usage);
   if (sum) log(annotation({ v: 1, agent: `${agent}: card reader`, task: task || null, sessions: usage.length, ...sum, plan: null }));
 }

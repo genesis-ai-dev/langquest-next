@@ -31,9 +31,11 @@ import { useEarlierSections } from '../breakup/useEarlierSections';
 import type { PendingRequest } from '../invites/invites';
 import { useJoinRequestList } from '../invites/useJoinRequestList';
 import { useServerInbox } from '../account/useInboxSources';
-import { Card, EmptyState, Group, Header, Ico, Row, Screen, SectionLabel, StepMarks, type IconName } from '../ui/kit';
+import { Card, EmptyState, Group, Header, Ico, Row, Screen, SectionLabel, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { isJustNow, when } from '../passage/passageView';
+import { PassageMarks } from '../passage/PassageMarks';
+import { hasStepMarks, stepMarksHelp } from '../passage/stepMarksModel';
 import { contractsFor } from '../shell/screenContracts';
 import { canGo, mapScreenFor } from '../shell/session';
 import { RecentPassagesContext } from '../shell/stackContexts';
@@ -43,6 +45,7 @@ import { useKeyMarks } from '../keyTerms/useKeyMarks';
 import { checkName } from '../flows/kindsModel';
 import { Faces } from '../checks/parts';
 import { HelpRow } from '../helpMode/helpBadge';
+import { OFFERS_OFFLINE } from '../sync/offersOffline';
 import { DownloadButton } from '../sync/offline';
 import { useReadySummary, type ReadySummary } from '../admin/useReadySummary';
 import { switchedFrom } from '../work/switchedFrom';
@@ -139,7 +142,7 @@ function WorkRows(props: { ctx: Ctx; items: WorkItem[]; keyMarks: ReadonlyMap<st
           <Row icon={it.icon} label={it.title} sub={it.sub} last={i === props.items.length - 1} onPress={it.onPress} {...(help ? { help } : {})}
             {...(marked ? { afterLabel: <KeyMark size={22} inline /> } : {})}
             // The row ends with the download button, as it did inside the row, and no chevron (`right` false), as on the Map.
-            {...(it.unitId ? { right: false, action: <DownloadButton ctx={props.ctx} unitId={it.unitId} testID={`work-download-${it.unitId}`} /> } : {})}
+            {...(it.unitId && OFFERS_OFFLINE ? { right: false, action: <DownloadButton ctx={props.ctx} unitId={it.unitId} testID={`work-download-${it.unitId}`} /> } : {})}
             iconBg={it.tone === 'amber' ? TINT.amber : C.light} iconColor={it.tone === 'amber' ? TINT.amberText : C.primary} />
         </HelpRow>
         );
@@ -169,7 +172,7 @@ export function MyWork(ctx: Ctx) {
   const languageId = ctx.languageId;
   // Read off each passage's line (decisions.md 143), never every passage's record.
   const lines = ctx.language.lines;
-  const opened = useContext(RecentPassagesContext).list;
+  const opened = useContext(RecentPassagesContext).list();
   const lists = useMemo(() => {
     if (!state) return null;
     const forYou = highlightsOf(lines, state, actorId, { canRecord, canReview });
@@ -402,10 +405,8 @@ export function MyWork(ctx: Ctx) {
                 <Row icon="history" iconColor={C.muted} iconBg={C.bg} last={i === recent.length - 1}
                   label={unitTitle(state, r.unitId)}
                   sub={passageSummary(r.s, kinds, actorId, (id) => ctx.name(id, true))}
-                  help={r.s.recorded && r.s.steps.length > 0 ? `${t('work.recent.rowHelp')} ${t('map.marks.stepsHelp')}` : t('work.recent.rowHelp')}
-                  right={r.s.recorded && r.s.steps.length > 0
-                    ? <StepMarks steps={r.s.steps.map((st) => ({ kinds: st.kinds, checkpoint: st.step.checkpoint }))} size={14} />
-                    : undefined}
+                  help={hasStepMarks(r.s) ? `${t('work.recent.rowHelp')} ${stepMarksHelp(r.s)}` : t('work.recent.rowHelp')}
+                  right={hasStepMarks(r.s) ? <PassageMarks s={r.s} /> : undefined}
                   onPress={() => ctx.openPassage(r.unitId, r.languageId)} />
               </HelpRow>
             ))}

@@ -306,6 +306,20 @@ function spellings(choice: string): string[] {
 
 function inUiPattern(english: RegExp): RegExp {
   if (keptAsIs.has(english) || made.has(english)) return english;
+  // A row of the passage's path by any number ("^\\d+\\. Peer check"): the number the app puts before
+  // the row's words (apps/mobile/src/passage/path.tsx), then those words as by themselves. Looked up
+  // whole, "\\d+\\. Peer" was a value of "{{kind}} checks", and from 2026-12-18 the films of the path
+  // found no Peer check row in any language but English (LAN-295).
+  const row = /^\^(\\d\+|\d+)\\\. (.+)$/s.exec(english.source);
+  if (row) {
+    const rest = inUiPattern(new RegExp(`^${row[2]}`, english.flags));
+    if (rest.source !== `^${row[2]}`) {
+      const ended = row[2]!.endsWith('$') && !row[2]!.endsWith('\\$');
+      const r = new RegExp(`^${row[1]}\\. (?:${unanchored(rest.source)})${ended ? '$' : ''}`, english.flags);
+      made.add(r);
+      return r;
+    }
+  }
   // Words, then a mark or the end ("^Part 2(,|$)"): the words open at their end, then the
   // film language's mark or the end, so "Record part 2" (Burmese "Part 2 ကို …") does not fit.
   const edge = /^(.+?)\((?:\?:)?([,.:;$](?:\|[,.:;$])*)\)$/s.exec(english.source);

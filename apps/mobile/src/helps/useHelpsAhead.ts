@@ -1,9 +1,11 @@
 // Runs the pass that takes kept passages' notes, dictionaries and Bible Brain
 // text along (helps/helpsAhead.ts): mounted once with the app, beside the
 // sources' pass. A pass runs a few seconds after the passages kept, what the
-// person includes, the library or the connection change; one at a time.
-import { useEffect, useMemo, useRef } from 'react';
+// person includes, the library or the connection change, or documents come
+// from a teammate's phone; one at a time.
+import { useEffect, useInsertionEffect, useMemo, useRef } from 'react';
 import { noteExpected } from '../diagnostics/report';
+import { onTeammateDocs } from '../library/docStore';
 import type { Session } from '../shell/session';
 import { onContentChoice } from '../sync/contentChoice';
 import { referenceUnits } from '../sync/offlineModel';
@@ -23,7 +25,7 @@ const PASS_AFTER_MS = 5000;
 
 export function useHelpsAhead(language: LanguageHandle, org: OrgHandle, session: Session): void {
   const latest = useRef({ language, org, session });
-  latest.current = { language, org, session };
+  useInsertionEffect(() => { latest.current = { language, org, session }; });
   const soon = useRef<ReturnType<typeof setTimeout> | null>(null);
   const running = useRef(false);
   const again = useRef(false);
@@ -53,5 +55,7 @@ export function useHelpsAhead(language: LanguageHandle, org: OrgHandle, session:
   const libraryKey = org.state ? Object.keys(org.state.recommendations ?? {}).length + ':' + Object.keys(org.state.library ?? {}).length : '';
   useEffect(() => { later.current(); }, [scope, libraryKey, language.online, language.languageId]);
   useEffect(() => onContentChoice(() => later.current()), []);
+  // Notes a teammate's phone brought name pictures no pass has worked out yet.
+  useEffect(() => onTeammateDocs(() => later.current()), []);
   useEffect(() => () => { if (soon.current) clearTimeout(soon.current); }, []);
 }

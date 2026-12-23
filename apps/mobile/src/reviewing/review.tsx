@@ -633,7 +633,8 @@ const styles = StyleSheet.create({
   picker: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: target.min, paddingHorizontal: space.md, borderRadius: radius.full,
     borderWidth: 1.5, borderColor: TINT.noteBorder, backgroundColor: TINT.note, maxWidth: 160 },
   pickList: { borderRadius: radius.lg, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
-  track: { height: 32, justifyContent: 'center' },
+  // In by half the handle, which stays within the card at either end (as in audio/clipPlayer.tsx).
+  track: { height: 32, justifyContent: 'center', marginHorizontal: 11 },
   rail: { position: 'absolute', left: 0, right: 0, height: 6, borderRadius: 3, backgroundColor: C.light },
   fill: { position: 'absolute', left: 0, height: 6, borderRadius: 3, backgroundColor: C.primary },
   thumb: { position: 'absolute', width: 22, height: 22, marginLeft: -11, borderRadius: 11, backgroundColor: C.white, borderWidth: 3, borderColor: C.primary },

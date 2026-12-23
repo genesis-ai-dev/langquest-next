@@ -3,7 +3,7 @@
 // pills, a book as one row with a bar and a count, a chapter tile in three
 // states marked as well as coloured, and the quiet "Filter" link that keeps
 // the filters and the full key one tap deeper. Every press goes through help
-// mode. Also a passage as a row with its disc and marks, and the filter
+// mode. Also passages as rows, each with its disc and marks, and the filter
 // sheet and the filter showing above a list, which a language's map and a
 // book's both use (screens/map.tsx).
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
@@ -21,14 +21,18 @@ import { unitTitle, type KindDef, type LanguageState, type PassageGlance } from 
 import type { Ctx } from '../shell/ctx';
 import { passageSummary } from '../i18n/coreText';
 import { MAP_FILTERS, type MapFilter } from '../reference/canon';
-import { useOfflineWords } from '../sync/useKeptOffline';
-import { Badge, Chip, IconBtn, Row, Sheet, StepMarks } from '../ui/kit';
+import { Badge, Chip, Group, IconBtn, Row, Sheet } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { useOpenDetail } from '../ui/useLayout';
 import { ChangedMark } from '../breakup/earlier';
 import { KeyMark } from '../keyTerms/KeyMarks';
+import { badgeCounts, pathCount, type HasStudy } from '../passage/pathCountModel';
+import { PassageMarks } from '../passage/PassageMarks';
+import { hasStepMarks, stepMarksHelp } from '../passage/stepMarksModel';
+import { useHasStudy } from '../study/useHasStudy';
 import { filterLabel, sentences, type Entry } from './mapModel';
 import { PassageSaveButton } from './NearbySave';
+import { OFFERS_OFFLINE } from '../sync/offersOffline';
 
 /** What the "Next" disc's icon says is to be done there, for help mode (rule 3). */
 function nextIconLine(icon: IconName): string | null {
@@ -269,8 +273,13 @@ export function QuietIconLink(props: { icon: IconName; label: string; onPress: (
   );
 }
 
-/** Where a passage stands as one glyph: not started, recording, in review (steps cleared), done. Never colour alone. */
-function PassageDisc(props: { s: PassageGlance }) {
+/**
+ * Where a passage stands as one glyph: not started, recording, recorded (how
+ * many of its page's numbered steps are behind it, "2/6"), done. Never colour
+ * alone. No number while its study guide is being looked up (`study` null):
+ * one that then changed would say the passage had moved.
+ */
+function PassageDisc(props: { s: PassageGlance; study: HasStudy }) {
   const s = props.s;
   if (s.done) return <View style={[styles.disc, { backgroundColor: onColor.green }]}><Ico name="check" size={22} color={C.white} /></View>;
   if (!s.recorded) {
@@ -280,31 +289,57 @@ function PassageDisc(props: { s: PassageGlance }) {
       </View>
     );
   }
-  const cleared = s.steps.filter((st) => st.complete).length;
   const feedback = s.awaitingResponse.length > 0;
+  const count = props.study === null ? null : pathCount(s, props.study);
   return (
     <View style={[styles.disc, { borderWidth: 3, borderColor: feedback ? C.amber : C.primary, backgroundColor: feedback ? TINT.amber : C.light }]}>
-      {feedback ? <Ico name="chat" size={18} color={TINT.amberText} /> : <Text style={[txt.xsStrong, { color: C.dark }]}>{formatNumber(cleared)}/{formatNumber(s.steps.length)}</Text>}
+      {feedback ? <Ico name="chat" size={18} color={TINT.amberText} />
+        : count ? <Text style={[txt.xsStrong, { color: C.dark }]}>{formatNumber(count.behind)}/{formatNumber(count.total)}</Text> : null}
     </View>
   );
 }
 
 /** What a passage's row says in help mode: it opens, and what each mark on it means (rule 3). */
-function rowHelp(s: PassageGlance, o: { mine: boolean; changed: boolean; keyMark: boolean }): string {
+function rowHelp(s: PassageGlance, o: { study: HasStudy; mine: boolean; changed: boolean; keyMark: boolean }): string {
+  const count = o.study === null ? null : pathCount(s, o.study);
   const disc = s.done ? t('map.row.doneHelp')
     : !s.recorded ? (s.drafting ? t('map.row.draftingHelp') : t('map.row.notRecordedHelp'))
     : s.awaitingResponse.length > 0 ? t('map.row.feedbackHelp')
-    : t('map.row.stepsHelp', { cleared: formatNumber(s.steps.filter((st) => st.complete).length), steps: formatNumber(s.steps.length) });
+    : count ? t('map.row.stepsHelp', { cleared: formatNumber(count.behind), steps: formatNumber(count.total) }) : null;
   return [
     t('map.row.openHelp'), disc,
     o.mine ? t('map.row.forYouHelp') : null,
     o.changed ? t('map.marks.changedHelp') : null,
     o.keyMark ? t('keyTerms.marks.rowHelp') : null,
-    s.recorded && s.steps.length > 0 ? t('map.marks.stepsHelp') : null
+    hasStepMarks(s) ? stepMarksHelp(s) : null
   ].filter(Boolean).join(' ');
 }
 
-export function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; e: Entry; mine: boolean; last: boolean; onPress: () => void; changed?: boolean;
+type Has = { has(unitId: string): boolean };
+const NONE: Has = new Set<string>();
+
+/** Passages as a card of rows, on every list of the Map: its search, an outline's sections, a book, a chapter's parts. */
+export function PassageRows(props: {
+  ctx: Ctx; state: LanguageState; kinds: KindDef[]; entries: readonly Entry[]; onOpen: (e: Entry) => void;
+  /** Passages with something for this person; whose divisions changed since they were recorded; with a key word that has a new word. */
+  mine: Has; changed?: Has; keyMarks?: Has;
+}) {
+  const { ctx, entries, changed = NONE, keyMarks = NONE } = props;
+  // Looked up only for the rows whose badge has a number.
+  const study = useHasStudy(ctx, entries.filter((e) => badgeCounts(e.s)).map((e) => e.unitId));
+  return (
+    <Group>
+      {entries.map((e, i) => (
+        <HelpRow key={e.unitId} of="map.passage">
+          <PassageRow ctx={ctx} state={props.state} kinds={props.kinds} e={e} study={study(e.unitId)} last={i === entries.length - 1} onPress={() => props.onOpen(e)}
+            mine={props.mine.has(e.unitId)} changed={changed.has(e.unitId)} keyMark={keyMarks.has(e.unitId)} />
+        </HelpRow>
+      ))}
+    </Group>
+  );
+}
+
+function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; e: Entry; study: HasStudy; mine: boolean; last: boolean; onPress: () => void; changed?: boolean;
   /** A key word here has a new word, said after its newest version (docs/decisions/2026-12-02-key-word-change-flags.md). */
   keyMark?: boolean }) {
   const { e, ctx } = props;
@@ -312,29 +347,30 @@ export function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindD
   const title = unitTitle(props.state, e.unitId);
   const summary = passageSummary(e.s, props.kinds, me, (id) => ctx.name(id, true));
   const beside = useOpenDetail();
-  const offline = useOfflineWords(ctx, e.unitId);
-  const marks = e.s.recorded && e.s.steps.length > 0;
+  const marks = hasStepMarks(e.s);
   // With the step marks at the end too, "for you" goes under the title so the title keeps its room.
   const badgeBelow = !!props.mine && marks;
   return (
     <Row testID={`row-${e.unitId}`} label={title} sub={summary} last={props.last} onPress={props.onPress}
-      help={rowHelp(e.s, { mine: props.mine, changed: !!props.changed, keyMark: !!props.keyMark })}
+      help={rowHelp(e.s, { study: props.study, mine: props.mine, changed: !!props.changed, keyMark: !!props.keyMark })}
       {...(props.keyMark ? { afterLabel: <KeyMark size={24} inline /> } : {})}
       current={beside?.screen === 'passage_record' && beside.params['unitId'] === e.unitId}
-      accessibilityLabel={sentences([title, summary, ...(props.mine ? [t('map.forYou')] : []), ...(props.changed ? [t('map.changedSinceRecorded')] : []), ...(props.keyMark ? [t('keyTerms.marks.label')] : []), offline])}
+      accessibilityLabel={sentences([title, summary, ...(props.mine ? [t('map.forYou')] : []), ...(props.changed ? [t('map.changedSinceRecorded')] : []), ...(props.keyMark ? [t('keyTerms.marks.label')] : [])])}
       {...(props.mine && !badgeBelow ? { badge: t('map.forYou'), badgeTone: 'amber' as const } : {})}
       {...(badgeBelow ? { below: <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}><Badge label={t('map.forYou')} tone="amber" /></View> } : {})}
       leading={(
         <View>
-          <PassageDisc s={e.s} />
+          <PassageDisc s={e.s} study={props.study} />
           {props.mine ? <View style={styles.discDot} /> : null}
           {props.changed ? <ChangedMark /> : null}
         </View>
       )}
-      // Its download button at the end, beside the step marks (decisions.md 166).
-      right={marks && <StepMarks steps={e.s.steps.map((st) => ({ kinds: st.kinds, checkpoint: st.step.checkpoint }))} size={14} />}
-      // Or, offline with a teammate in range who holds it, the button that saves it from their phone (2026-11-30).
-      action={<PassageSaveButton ctx={ctx} languageId={ctx.params['languageId'] ?? ctx.languageId} unitId={e.unitId} what={title} testID={`download-${e.unitId}`} />} />
+      {...(OFFERS_OFFLINE ? {
+        // Its download button at the end, beside the step marks (decisions.md 166).
+        right: marks && <PassageMarks s={e.s} />,
+        // Or, offline with a teammate in range who holds it, the button that saves it from their phone (2026-11-30).
+        action: <PassageSaveButton ctx={ctx} languageId={ctx.params['languageId'] ?? ctx.languageId} unitId={e.unitId} what={title} testID={`download-${e.unitId}`} />
+      } : marks ? { right: <PassageMarks s={e.s} /> } : {})} />
   );
 }
 

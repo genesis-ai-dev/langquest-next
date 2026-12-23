@@ -5,11 +5,12 @@
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
-import { button, id } from './workspace';
+import { id } from './workspace';
 
 const NAME = 'Selani';
 const words = (page: Page, s: string | RegExp) => page.getByText(s, { exact: true }).locator('visible=true').first();
 const until = (s: string | RegExp, timeout = 10_000) => (page: Page) => words(page, s).waitFor({ timeout });
+const role = (page: Page, name: string) => page.getByTestId(`invite-role-${name}`).locator('visible=true').first();
 
 export const addALanguage: Tutorial = {
   id: 'add-a-language',
@@ -135,6 +136,12 @@ export const addALanguage: Tutorial = {
     },
     {
       screen: 'new_language',
+      // The list is scrolled up first: the app's round down arrow floats over the foot of the list, on this card,
+      // until the list is scrolled.
+      first: async (page) => {
+        await words(page, 'FIA passages').hover();
+        await page.mouse.wheel(0, 200);
+      },
       part: (page) => words(page, 'FIA passages'),
       say: "Then choose how the Bible is split into passages. FIA passages go with FIA's study guides.",
       tap: true,
@@ -171,6 +178,16 @@ export const addALanguage: Tutorial = {
     },
     {
       screen: 'new_language',
+      // The whole list on the screen at once: the first check scrolled up to where the heading was. Left to the film,
+      // the list scrolls to its end, the first check goes off the top and only the last one is lit (the frame check held
+      // the Portuguese film, 2026-12-22).
+      first: async (page) => {
+        const heading = (await words(page, /’s checks$/).boundingBox())!;
+        const top = (await words(page, 'Peer check').boundingBox())!;
+        await page.mouse.move(heading.x, heading.y);
+        await page.mouse.wheel(0, top.y - heading.y);
+        await page.waitForTimeout(600);
+      },
       part: (page) => [words(page, 'Peer check'), words(page, 'Final approval')],
       say: `These are ${NAME}'s checks, in order. You can change them now, or later.`
     },
@@ -188,7 +205,9 @@ export const addALanguage: Tutorial = {
     },
     {
       screen: 'new_language',
-      part: (page) => [words(page, 'Time to invite people'), button(page, 'Done')],
+      // The heading and the roles to invite, not down to Done: that box took in the foot of the list, where the app's
+      // round down arrow floats over the invite code.
+      part: (page) => [words(page, 'Time to invite people'), role(page, 'Translators'), role(page, 'Team leads')],
       say: `${NAME} is added. Last, invite its people, now or later.`,
       stay: 2
     }

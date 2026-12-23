@@ -15,7 +15,7 @@ const D104 = 'decisions.md 104';
 const D105 = 'decisions.md 105';
 
 /** Code that runs beside the app (servers, the Worker, jobs, the admin page, the importer): held to one rule, not the app's. */
-const OUTSIDE = ['server/**/*.ts', 'apps/web/worker/**/*.ts', 'apps/web/jobs/**/*.ts', 'apps/admin/src/**/*.ts', 'packages/v2-import/src/**/*.ts'];
+const OUTSIDE = ['server/**/*.ts', 'apps/web/worker/**/*.ts', 'apps/web/jobs/**/*.ts', 'apps/admin/src/**/*.ts', 'apps/admin/map/**/*.ts', 'packages/v2-import/src/**/*.ts'];
 const outsideTheApp = {
   patterns: [
     { regex: '(^|/)packages/[^/]+/src(/|$)', message: 'Import the package (@langquest-next/core, @langquest-next/sync, or @langquest-next/sync/server for server jobs), not its files.' },
@@ -219,6 +219,13 @@ export default [
       'react-hooks/exhaustive-deps': 'error',
       '@eslint-community/eslint-comments/require-description': 'error'
     }
+  },
+  // A ref is read and written after the draw, in an effect or an event, and a component is made once, outside
+  // another (docs/decisions/2026-12-23-refs-change-after-the-draw.md). Share nearby keeps its own ways.
+  {
+    files: [APP, 'apps/mobile/App.tsx'],
+    ignores: ['apps/mobile/src/nearby/**'],
+    rules: { 'react-hooks/refs': 'error', 'react-hooks/static-components': 'error' }
   },
   // An import only for types says so (`import type`), so the role rules below see it as one.
   {

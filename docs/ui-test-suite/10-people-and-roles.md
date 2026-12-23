@@ -368,8 +368,8 @@ Expected:
   Assignment" stays the page's one filled button.)
 - After step 2: a QR, "Sign-in code for Kept Person", "On their new device,
   Kept opens LangQuest, taps Scan a code and points it here. It works once,
-  for one hour." and "Kept will see in Settings that you helped them sign
-  in."
+  for one hour." and "Kept will see on their Me page that you helped
+  them sign in."
 - Step 3 shows "Someone is helping you sign in" with "Nothing to type: this
   signs you in on this device, with all your work."
 - KEPT is signed in with their work, and "Signed in with {ADMIN name}'s
@@ -698,9 +698,9 @@ Steps:
 2. Pick "Coordinator", then "Organization Admin". Do not save.
 
 Expected:
-- A banner reads "You are the only one who can manage roles" and "Give
-  someone else a role with Manage roles first. Then this role can change,
-  or be removed." (for someone else's row, "{name} is the only one who can
+- A banner reads "You are the only one who can manage roles" and "First
+  give someone else a role with “Make and change roles”. Then this role can
+  change, or be removed." (for someone else's row, "{name} is the only one who can
   manage roles").
 - No "Remove from organization"; "Save role" stays disabled for a
   role without Manage roles (and for no change).
@@ -972,12 +972,12 @@ Steps:
 
 Expected:
 - The sub is "Language"; the intro ends "Roles belong to the whole
-  organization, so here you can only look. Change them from Organization
+  organization, so here you can only look. Change them from Org
   Home." (Plain words since the UI audit, 2026-10-28.)
-- Each row has a lock, "View only · change it from Organization Home" and
+- Each row has a lock, "View only · change it from Org Home" and
   a "View only" badge.
 - The role opens with "View only" / "Made for the whole organization.
-  Change it from Organization Home." and no Save.
+  Change it from Org Home." and no Save.
 
 ### PEOPLE-039 Retiring a role
 Roles: ADMIN · Priority: P2 · Platforms: iOS, Android, Web · Run: Manual
@@ -1182,3 +1182,21 @@ Expected:
 - LADMIN does not see the person report: acting on a person needs Invite at
   organization scope.
 - COORD sees the person report with "Open Members".
+
+### PEOPLE-049 Invite someone: a role that a teammate makes is not picked for you
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+The code on the page gives the role that is picked, so a role is picked only
+when this person picks it or makes it from here. Before 2026-12-22 a
+teammate's new role was picked. The web test is in
+`e2e/ui/09-language-setup-teammate.spec.ts`.
+
+Steps:
+1. Alpha's members → Invite. Tap "Checkers".
+2. Tap "Something else: make a new role". Make nothing.
+3. Device 2: a teammate makes a role.
+4. Device 1: go back. Open "Other roles".
+
+Expected:
+- "Checkers" is still picked, and the code is for it.
+- The teammate's role is in the list and is not picked.

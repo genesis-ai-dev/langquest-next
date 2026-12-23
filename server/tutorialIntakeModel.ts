@@ -79,6 +79,18 @@ export function heldFilmsOf(json: unknown): { tutorial: string; held: HeldFilm }
   });
 }
 
+/**
+ * Where a film stopped, in status-<language>.json: the step (from 1; null before the first), the screen it was on, and
+ * the picture of that screen, kept as a held film's stills are, for the dashboard's card.
+ */
+export interface StoppedFilm { step: number | null; screen: string | null; picture: string; bytes: number }
+/** The pictures of the screens where films stopped that a status-<language>.json names, those that read right. */
+export function stoppedPicturesOf(json: unknown): StoppedFilm[] {
+  const videos = (json as { videos?: unknown } | null)?.videos;
+  if (!Array.isArray(videos)) return [];
+  return videos.flatMap((v: { stopped?: StoppedFilm }) => (v?.stopped && typeof v.stopped.picture === 'string' && PICTURE.test(v.stopped.picture) && whole(v.stopped.bytes, 1, 3 * 1024 * 1024) ? [v.stopped] : []));
+}
+
 /** One film in a manifest: its file, and what YouTube shows, in the manifest's language. */
 export interface Film {
   tutorial: string;
@@ -213,23 +225,24 @@ export interface IntakeReport {
   stopped?: boolean;
   /** Held films and stills brought into R2 by this run, for the dashboard. */
   held?: number;
+  /** Connections lost in the middle of a step, each asked once more (lostConnection). */
+  lost?: number;
+  /** The first lost connection's code: the job run names it also when the second try worked. */
+  firstLost?: string;
 }
-
-/** What the intake was doing when a step failed, for the job run's code. */
-type Step = 'manifest' | 'stored' | 'download' | 'put' | 'made' | 'held_status' | 'held_stored' | 'held_download' | 'held_put';
 
 /**
- * A code for the job run, from anything thrown: the name the intake gave a failure (`download_404`, `film_digest`),
- * else the step, the language and what Node said (`manifest:fr:fetch_failed:ECONNRESET`,
- * `download:es:TypeError:UND_ERR_SOCKET`). Node's fetch throws a bare TypeError for a lost connection; the runs of
- * 2026-12-18 kept only "TypeError", so nobody could say whether GitHub's release or the Worker failed, how, or whether
- * it was the language the filming was putting in its release at that minute (LAN-544).
+ * Node's fetch throws a TypeError, `fetch failed` before an answer and `terminated` in the middle of one, when the
+ * connection is lost, and never asks again by itself. The intake lost 7 files in about 5,600 that way from
+ * 2026-12-18 to 23, and each waited for a later run, up to 34 minutes (LAN-544): such a step is asked once more.
  */
-export function intakeCode(e: unknown, step?: Step, language?: string): string {
-  const name = e instanceof Error ? e.name.replace(/[^A-Za-z0-9_]/g, '').slice(0, 80) : '';
-  if (step && !/^[a-z][a-z0-9]*_[a-z0-9_]+$/.test(name)) return [step, language, errorClassOf(e)].filter(Boolean).join(':').slice(0, 80);
-  return e instanceof Error ? name || 'Error' : 'unknown';
-}
+const lostConnection = (e: unknown) => e instanceof TypeError && (e.message === 'fetch failed' || e.message === 'terminated');
+
+/** What the intake was asking for when a step failed, for the job run's code. */
+type Step = 'manifest' | 'stored' | 'download' | 'put' | 'held_status' | 'held_stored' | 'held_download' | 'held_put';
+
+/** A code for the job run, from anything thrown. */
+export const intakeCode = (e: unknown) => (e instanceof Error ? e.name.replace(/[^A-Za-z0-9_:]/g, '').slice(0, 80) || 'Error' : 'unknown');
 
 const named = (name: string, message = name) => Object.assign(new Error(message), { name });
 
@@ -240,17 +253,33 @@ async function hex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
 
 /** Every language's manifest, in turn; each film R2 lacks is brought, and each is listed once. */
 export async function takeInFilms(deps: IntakeDeps, report: IntakeReport): Promise<IntakeReport> {
-  const fail = (e: unknown, step?: Step, language?: string) => {
+  const fail = (e: unknown) => {
     report.failed += 1;
-    report.firstError ??= intakeCode(e, step, language);
+    report.firstError ??= intakeCode(e);
+  };
+  /** A request, asked once more when its connection was lost; one lost again fails with its step, language and code. */
+  const ask = async <T>(step: Step, language: ChannelLanguage, request: () => Promise<T>): Promise<T> => {
+    const code = (e: unknown) => `${step}:${language}:${errorClassOf(e)}`.slice(0, 80);
+    try {
+      return await request();
+    } catch (e) {
+      if (!lostConnection(e)) throw e;
+      report.lost = (report.lost ?? 0) + 1;
+      report.firstLost ??= code(e);
+    }
+    try {
+      return await request();
+    } catch (e) {
+      throw lostConnection(e) ? named(code(e)) : e;
+    }
   };
   languages: for (const language of Object.keys(CHANNELS) as ChannelLanguage[]) {
     if (deps.stopping()) break;
     let json: unknown;
     try {
-      json = await deps.manifest(language);
+      json = await ask('manifest', language, () => deps.manifest(language));
     } catch (e) {
-      fail(e, 'manifest', language);
+      fail(e);
       continue;
     }
     if (json === null) continue;
@@ -260,20 +289,16 @@ export async function takeInFilms(deps: IntakeDeps, report: IntakeReport): Promi
     for (const film of films) {
       if (deps.stopping()) break;
       report.films += 1;
-      let step: Step = 'stored';
       try {
-        if (!(await twice(deps, () => deps.stored(language, film)))) {
-          step = 'download';
-          const bytes = await deps.download(language, film);
+        if (!(await twice(deps, () => ask('stored', language, () => deps.stored(language, film))))) {
+          const bytes = await ask('download', language, () => deps.download(language, film));
           if (bytes.length !== film.bytes || (await hex(bytes)) !== film.sha256) throw named('film_digest');
-          step = 'put';
-          await twice(deps, () => deps.put(language, film, bytes));
+          await twice(deps, () => ask('put', language, () => deps.put(language, film, bytes)));
           report.brought += 1;
         }
-        step = 'made';
         if (await deps.made(language, film)) report.listed += 1;
       } catch (e) {
-        fail(e, step, language);
+        fail(e);
         if (serverFailed(e)) {
           report.stopped = true;
           break languages;
@@ -287,35 +312,37 @@ export async function takeInFilms(deps: IntakeDeps, report: IntakeReport): Promi
   }
   return report;
 
-  /** A language's held films and stills that R2 lacks; false when the server failed twice and the run must stop. */
-  async function takeInHeld(deps: IntakeDeps, held: NonNullable<IntakeDeps['held']>, language: ChannelLanguage, fail: (e: unknown, step?: Step, language?: string) => void): Promise<boolean> {
+  /** A language's held films and stills, and the screens where films stopped, that R2 lacks; false when the server failed twice and the run must stop. */
+  async function takeInHeld(deps: IntakeDeps, held: NonNullable<IntakeDeps['held']>, language: ChannelLanguage, fail: (e: unknown) => void): Promise<boolean> {
     let json: unknown;
     try {
-      json = await held.status(language);
+      json = await ask('held_status', language, () => held.status(language));
     } catch (e) {
-      fail(e, 'held_status', language);
+      fail(e);
       return true;
     }
-    for (const { tutorial, held: film } of heldFilmsOf(json)) {
-      if (deps.stopping()) return true;
-      const steps: [() => Promise<boolean>, () => Promise<Uint8Array<ArrayBuffer>>, number, string, (b: Uint8Array<ArrayBuffer>) => Promise<void>][] = [
+    type Step = [() => Promise<boolean>, () => Promise<Uint8Array<ArrayBuffer>>, number, string, (b: Uint8Array<ArrayBuffer>) => Promise<void>];
+    const pictureStep = (s: { picture: string; bytes: number }): Step => [() => held.storedPicture(s.picture), () => held.asset(heldStillName(language, s.picture.slice(0, 64))), s.bytes, s.picture.slice(0, 64),
+      (b) => held.putPicture(s.picture, b)];
+    const brings: Step[][] = [
+      ...heldFilmsOf(json).map(({ tutorial, held: film }): Step[] => [
         [() => deps.stored(language, { tutorial, sha256: film.sha256 }), () => held.asset(heldFilmName(language, tutorial, film.sha256)), film.bytes, film.sha256,
           (b) => deps.put(language, { tutorial, sha256: film.sha256 }, b)],
-        ...film.stills.map((s) => [() => held.storedPicture(s.picture), () => held.asset(heldStillName(language, s.picture.slice(0, 64))), s.bytes, s.picture.slice(0, 64),
-          (b: Uint8Array<ArrayBuffer>) => held.putPicture(s.picture, b)] as (typeof steps)[number])
-      ];
+        ...film.stills.map(pictureStep)
+      ]),
+      ...stoppedPicturesOf(json).map((s) => [pictureStep(s)])
+    ];
+    for (const steps of brings) {
+      if (deps.stopping()) return true;
       for (const [stored, download, size, hash, put] of steps) {
-        let step: Step = 'held_stored';
         try {
-          if (await twice(deps, stored)) continue;
-          step = 'held_download';
-          const bytes = await download();
+          if (await twice(deps, () => ask('held_stored', language, stored))) continue;
+          const bytes = await ask('held_download', language, download);
           if (bytes.length !== size || (await hex(bytes)) !== hash) throw named('held_digest');
-          step = 'held_put';
-          await twice(deps, () => put(bytes));
+          await twice(deps, () => ask('held_put', language, () => put(bytes)));
           report.held = (report.held ?? 0) + 1;
         } catch (e) {
-          fail(e, step, language);
+          fail(e);
           if (serverFailed(e)) return false;
         }
       }

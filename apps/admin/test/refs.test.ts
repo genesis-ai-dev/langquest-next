@@ -102,8 +102,8 @@ describe('the box over a number', () => {
       597: { number: 597, title: 'Study guides', summary: null, state: 'open', at: null, copyFor: 'ios', copyOf: 596 }
     };
     const s = logic.refSays('pr:597', prs, null, [], NOW);
-    expect(s.kind).toBe('Copy PR 597');
-    expect(s.summary).toBe('The same change as PR 596, sent as an update to the iPhone app people have from the App Store.\nThe app is fast.');
+    expect(s.kind).toBe('Copy pull request 597');
+    expect(s.summary).toBe('The same change as pull request 596, sent as an update to the iPhone app people have from the App Store.\nThe app is fast.');
     expect(s.state).toEqual({ dot: 'open', text: 'Open: not merged yet' });
   });
 
@@ -111,16 +111,16 @@ describe('the box over a number', () => {
     const ud = { issues: [{ issue: 'LAN-316', title: 'Study guides slow the app (LAN-316)', state: 'In Progress', closedAt: null, problem: 'Opening a passage takes seconds.', solution: 'Look up fewer guides.' }] };
     const s = logic.refSays('lan:LAN-316', {}, ud, [{ number: 596, title: 'Study guides no longer slow the app (LAN-316)', state: 'merged', issues: ['LAN-316'] }], NOW);
     expect(s).toMatchObject({
-      kind: 'Linear issue LAN-316', title: 'Study guides slow the app',
-      summary: 'Opening a passage takes seconds.\nFix: Look up fewer guides.\nFixed in PR 596 "Study guides no longer slow the app"',
-      state: { dot: 'open', text: 'Linear: In Progress' }, url: 'https://linear.app/frontierrandd/issue/LAN-316'
+      kind: 'Issue LAN-316', title: 'Study guides slow the app',
+      summary: 'Opening a passage takes seconds.\nFix: Look up fewer guides.\nFixed in pull request 596 "Study guides no longer slow the app"',
+      state: { dot: 'open', text: 'Issue: In Progress' }, url: '#g/issues/LAN-316'
     });
   });
 
   it('takes a Linear issue\'s title from the pull request that names it when the watch has none', () => {
     const s = logic.refSays('lan:LAN-284', {}, null, [{ number: 509, title: 'iPhone flows wait for the passage (LAN-284, LAN-287)', state: 'open', issues: ['LAN-284', 'LAN-287'] }], NOW);
-    expect([s.title, s.summary]).toEqual(['iPhone flows wait for the passage', 'Fix waits on merge: PR 509']);
-    expect(logic.refSays('lan:LAN-1', {}, null, [], NOW).title).toBe('Open it in Linear for its title.');
+    expect([s.title, s.summary]).toEqual(['iPhone flows wait for the passage', 'Fix waits on merge: pull request 509']);
+    expect(logic.refSays('lan:LAN-1', {}, null, [], NOW).title).toBe('Open the issue for its title.');
   });
 
   it('is part of the page', async () => {

@@ -102,6 +102,16 @@ describe('the jobs that changed files need', () => {
       expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native']);
   });
 
+  it('the backup module compiles the half that changed, or both for what they share', () => {
+    const M = 'apps/mobile/modules/backup-native';
+    for (const file of [`${M}/android/src/main/java/expo/modules/backupnative/Scrypt.kt`, `${M}/android/build.gradle`])
+      expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native']);
+    for (const file of [`${M}/ios/Pure/Scrypt.swift`, `${M}/BackupNative.podspec`])
+      expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'ios-native']);
+    for (const file of [`${M}/test-vectors.json`, `${M}/src/BackupNativeModule.ts`, `${M}/expo-module.config.json`])
+      expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native', 'ios-native']);
+  });
+
   it('what the ONNX Runtime pods come from compiles the whole iPhone app', () => {
     for (const file of [
       'apps/mobile/modules/microphone-energy/MicrophoneEnergy.podspec',
@@ -128,7 +138,7 @@ describe('the jobs that changed files need', () => {
   it.skipIf(releaseBranch(process.env, branch))('what the Worker imports from server/ also runs the browser jobs, which serve that Worker', () => {
     const imported = workerServerFiles() as string[];
     // apps/web/worker/jobs.ts imports server/jobRuns; cardQuestions.ts imports server/cardQuestions, which imports more.
-    expect(imported).toEqual(expect.arrayContaining(['server/jobRuns.ts', 'server/cardQuestions.ts', 'server/linear.ts']));
+    expect(imported).toEqual(expect.arrayContaining(['server/jobRuns.ts', 'server/cardQuestions.ts', 'server/issues.ts']));
     expect(imported).not.toContain('server/v2.ts');
     expect(imported.every((f) => f.startsWith('server/'))).toBe(true);
     expect(needs('server/jobRuns.ts')).toEqual(SHARED);
@@ -159,6 +169,7 @@ describe('the jobs that changed files need', () => {
       '.github/workflows/user-issues.yml',
       '.github/workflows/phone-tests.yml',
       '.github/workflows/card-questions.yml',
+      'scripts/map-chat.mjs',
     ])
       expect(needs(file), file).toEqual([]);
     // guardrails.yml and the actions it uses are what the shared jobs run, and every script, the agent team's and research team's too, keeps the shared jobs.
@@ -221,7 +232,7 @@ describe('a copy onto a release branch', () => {
   it('is a pull request whose base is a release branch, and nothing else', () => {
     expect(ontoRelease('pull_request', pull('release/ios'))).toBe(true);
     expect(ontoRelease('pull_request', pull('release/android'))).toBe(true);
-    for (const ref of ['main', 'develop', 'claude/release/ios', 'releases']) expect(ontoRelease('pull_request', pull(ref)), ref).toBe(false);
+    for (const ref of ['main', 'claude/release/ios', 'releases']) expect(ontoRelease('pull_request', pull(ref)), ref).toBe(false);
     expect(ontoRelease('merge_group', { merge_group: {} })).toBe(false);
     expect(ontoRelease('schedule', {})).toBe(false);
   });

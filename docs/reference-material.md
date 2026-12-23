@@ -130,7 +130,7 @@ reference material review and design" (2026-10-05).
   goes together.
 - **A key word's fields are chosen at two levels**
   (`docs/decisions/2026-11-30-key-word-fields.md`, `keyTermFields.ts`).
-  Every language starts with Recording, Definition, Proper noun, Status,
+  Every language starts with Recording, Definition, Pictures and videos, Proper noun, Status,
   Other forms, Notes on this word, Notes on links and History. An organization adds fields
   for every language and a language adds its own (text, one choice, several
   choices, or links to other key words of the language). Reference material
@@ -139,7 +139,11 @@ reference material review and design" (2026-10-05).
   (`v1.KeyTermFieldShown`, which follows the organization until it says
   otherwise). A word's sheet and its page show the fields that are on, and
   whoever fills in key words sets their values (`v1.KeyTermValueSet`,
-  `v1.KeyTermItemSet`); History lists every change.
+  `v1.KeyTermItemSet`); History lists every change. Pictures and videos
+  (`picture`) shows the pictures and videos the word's key-word list has for
+  it (`KeyWordDoc.media`, put in by the list's publisher); no one adds one in
+  the app, and none is chosen by the word's verses
+  (`docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md`).
 - **Shared key words belong to the organization, and words that mean the
   same thing are one row** (`docs/decisions/2026-11-30-shared-key-words.md`,
   `docs/decisions/2026-12-07-key-words-in-rows.md`, `sharedKeyTerms.ts`).
@@ -202,6 +206,12 @@ reference material review and design" (2026-10-05).
   will help them), kept as `sourceCode` and then `v1.ReferenceLanguageSet`,
   and drives what is offered. A guide set published in several languages
   (FIA) is one row that follows it (`apps/mobile/src/reference/guideSets.ts`).
+- **A list of material is one row for each kind** (decision 146): Bibles,
+  study guides, key words and notes each start closed, say what is on, and
+  open in place. New language's step 4, a ready language's Reference material
+  and Get ready's question 2 draw it with one component,
+  `apps/mobile/src/reference/KindFold.tsx`; a new page that lists material by
+  kind uses it too.
 - **The record keeps what was used.** Publishing a version and recording a
   review add `v1.ReferencesUsed`: what was offered, and which items were
   opened or played. It is the record, not the work, so it never leaves the
@@ -373,8 +383,8 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
 - **Sync and offline** shows the remembered choice and changes it
   (`apps/mobile/src/sync/ContentMineRow.tsx`). A book already downloaded
   keeps its own list.
-- **A browser** keeps no guide files and plays no kept videos, so its list
-  has neither row.
+- **A browser** has no Download button, so no list
+  (`docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md`).
 
 ### From a teammate's phone
 
@@ -413,6 +423,25 @@ yet (Carl, 2026-12-16). A part nothing here can size (the
 two phones met only over Bluetooth) keeps its switch and says "Size not
 known yet". The button's size is what Sam's phone will bring. A chapter's
 or a passage's own mark still saves at one tap, with the remembered choice.
+
+A kept book's "What it includes" works the same way offline (Carl,
+2026-12-22; `ChangeSheet` in `apps/mobile/src/sync/offline.tsx`). The list
+comes from the teammate in range whose phone holds the most
+(`bestStocked`), what the book already takes keeps its switch
+(`listRows`' `before`), and where that phone can bring something that is on
+(`listBrings`) the button is "Download from Sam's phone"; otherwise it
+saves the choice, and the sheet and its toast say when what was added
+comes. A Bible Brain Bible whose chapters are all here says "On this
+device".
+
+What a type needs is named in its text, which this phone left out until
+then, and a session brings text after the files. So a save first waits for
+that text (`saveTextOf`, `NearbySave.text`), and once a session brought it
+asks again for the files it names: 10 seconds later at the least, since the
+passes that work them out run again a few seconds after a teammate's
+documents come (`onTeammateDocs`), and 30 at the most. It is done only with
+both. Without a save, the same text is a reason for the two phones to meet
+(`docs/nearby-sync-plan.md`, `wantedHeld`).
 
 ### After a join offline
 
@@ -602,15 +631,21 @@ How the Worker reads FCBH (`apps/web/worker/bible.ts`):
 - **Offline** for a fileset is whether `/download/{fileset}/{book}/{chapter}`
   answers 200 for our key (403 when it does not), probed once with the first
   chapter of its testament (or with the chapter asked for, on the audio
-  route) and cached a day.
+  route). An allowance is cached a day; a refusal (401/403) an hour, and so
+  are a Bible's details that say a medium may not be kept and a streaming
+  link: Bible Brain has refused one machine every Bible for half an hour
+  (LAN-517), and a phone told `offline: false` deletes what it kept of the
+  fileset (LAN-558).
 - **Every call to FCBH has 20 seconds** (`DBP_LIMIT_MS`), its body
   included; a call that takes longer answers 502, like any other FCBH
   failure. The app's client holds each request to its own 2-minute limit
   (`limitedFetch`).
 - **Caching** uses the Workers Cache API under our own URLs, never the
   caller's token or the key: a day for languages, Bibles, text, timestamps,
-  copyright and the offline probe; up to three hours for an audio link
-  (FCBH signs them for about a day; `expiresAt` comes from the link).
+  copyright and the offline probe that allowed (an hour when it refused);
+  up to three hours for an audio link that may be kept, an hour for a
+  streaming one (FCBH signs them for about a day; `expiresAt` comes from the
+  link).
 - **Every answer is checked not to contain the key**, and an audio link must
   be an https `.mp3` or `.webm` file, or the route answers 404.
 - `abbreviation` is the Bible id without its three-letter language prefix
@@ -659,14 +694,17 @@ docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md):
   editions (`langquest.source.*`) also publishes into that item, as above.
   The queue never takes the same recording and books twice
   (`timing_jobs_add_batch`).
-- **Align** (each hour while jobs wait): up to 16 runners (`TIMINGS_RUNNERS`)
+- **Align** (each hour while jobs wait): up to 8 runners (`TIMINGS_RUNNERS`)
   run `scripts/timings/runner.py` with fia-align (`tools/fia-align`, moved
   here from genesis-ai-dev/fia). Each claims a job (a
   person's request first), saves each chapter's `timing@1` as it is made
   (`timing_job_save`), and ends the job; near its time limit it lets go
   (`timing_job_release`), and the next run's claim gets the chapters saved
   so far and goes on. Bible Brain calls are paced, three seconds apart for
-  each runner, since the app shares the key.
+  each runner, since the app shares the key. A job that ends with an error (a
+  chapter Bible Brain lacks, audio that does not match its text) is not run
+  again: that recording has no timings there. The ops dashboard says so only
+  when 10 or more fail in a day.
 - **Door**: the runs reach the queue only through the Worker's
   `/api/timing-jobs` (`apps/web/worker/timingJobs.ts`), which lets in
   `timings.yml` on main by its OIDC token; GitHub holds no production key.

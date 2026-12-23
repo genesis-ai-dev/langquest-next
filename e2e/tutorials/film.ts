@@ -20,6 +20,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { asPhone } from '../asPhone';
 import { buildWorld, browserStateFor } from '../ui/fixture';
 import { giveAddresses } from './addresses';
 import { TUTORIALS } from './all';
@@ -180,6 +181,19 @@ function light(els: Node[] | null): void {
     return best ?? e;
   };
   /**
+   * A card's row with a tap and a button of its own, named whole by the video: it runs from side to side of the card,
+   * and the card holds other rows' buttons too. It is lit itself where it has no edge to stop at (the last row, which
+   * has no line under it), never the whole card of rows.
+   */
+  const cardRow = (e: Element): boolean => {
+    const card = e.parentElement;
+    if (!card || !drawn(card, getComputedStyle(card))) return false;
+    const [r, c] = [of(e.getBoundingClientRect()), of(card.getBoundingClientRect())];
+    const buttons = (a: Element) => [...a.querySelectorAll('*')].filter(control);
+    return r.l - c.l <= 3 && c.r - r.r <= 3 && buttons(e).length >= 2 &&
+      buttons(card).some((b) => !e.contains(b) && !!(b.textContent ?? '').trim());
+  };
+  /**
    * What is lit: the button or card each lit part is in, together; how round its corners are (the one box's, the least
    * round of several); and whether each has a box a viewer sees.
    */
@@ -201,7 +215,7 @@ function light(els: Node[] | null): void {
           const inside = found;
           if ([...a.querySelectorAll('*')].some((x) => control(x) && !inside.contains(x) && !x.contains(inside) && !!(x.textContent ?? '').trim() && x.getBoundingClientRect().width > 0)) break;
           if (drawn(a, getComputedStyle(a))) found = a;
-        } else if (control(a) || drawn(a, getComputedStyle(a))) found = a;
+        } else if (control(a) || drawn(a, getComputedStyle(a)) || (a === e && cardRow(a))) found = a;
       }
       return face(found ?? e);
     });
@@ -640,6 +654,8 @@ const context = await browser.newContext({ viewport, deviceScaleFactor: 2, permi
 const page = await context.newPage();
 // tsx keeps functions' names with a __name helper, which the page lacks.
 await page.addInitScript({ content: 'globalThis.__name ??= (f) => f;' });
+// A film for the phone shows what a phone offers, the download buttons among it; one for the web, in a window of its own size, what a browser does.
+if (!tutorial.viewport) await asPhone(page);
 for (const [n, s] of speech.entries()) {
   const body = readFileSync(s.file);
   await page.route(`**/__tutorial/speech-${n}.wav`, (r) => r.fulfill({ body, contentType: 'audio/wav' }));

@@ -33,7 +33,11 @@ export const recordAPassage: Tutorial = {
     },
     {
       screen: 'passage_record',
-      part: (page) => [id(page, 'path-step-record'), page.getByText(uiPattern('passage.path.thenAskFor')).locator('visible=true').first()],
+      // Record, then the first check of the path: the line "Then ask for the peer check" went on 2026-12-18
+      // (docs/decisions/2026-12-18-the-path-shows-its-order-by-number.md), and the checks are numbered rows. The
+      // Peer check shares its step's one border with the back translation, so the light holds the whole border: on
+      // the Peer check alone it cut through the border (the frame check held the Spanish film, 2026-12-22).
+      part: (page) => [id(page, 'path-step-record'), page.getByTestId('path-same-time').locator('visible=true').first()],
       say: 'First you record the passage in your own language. Then you finish it, and ask for a check.'
     },
     {
@@ -46,10 +50,11 @@ export const recordAPassage: Tutorial = {
     },
     {
       screen: 'workspace',
-      // The card and the verses showing above the divider (13:33 is under the parts); the Bible is in English in every film.
+      // The whole card of the Bible (its play button alone left the card's title outside the light, and the frame check
+      // held the film), and the verses showing above the divider (13:33 is under the parts); the Bible is in English in
+      // every film.
       part: (page) => [
-        page.getByRole('button', { name: uiPattern('recording.player.playTitle') }).locator('visible=true').first(),
-        button(page, uiText('recording.player.addNoteHere')),
+        page.getByRole('button', { name: uiPattern('recording.player.playTitle') }).locator('visible=true').first().locator('xpath=../..'),
         page.getByText(/Go tell that fox/).locator('visible=true').first()
       ],
       say: 'The Bible for this passage is at the top. Read it, or tap play to hear it, before you speak.',
@@ -86,7 +91,9 @@ export const recordAPassage: Tutorial = {
     },
     {
       screen: 'workspace',
-      part: (page) => id(page, 'live-part-1'),
+      // With the handle on its right edge, which stands half outside the part: the light on the part alone cut the handle
+      // in two (the frame check held the film in eight languages, 2026-12-23).
+      part: (page) => [id(page, 'live-part-1'), id(page, 'live-edge-1-to')],
       say: 'Tap a part to hear it.',
       help: 'recording.recorder.stoppedHelp',
       tap: true,

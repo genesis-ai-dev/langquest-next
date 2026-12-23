@@ -120,9 +120,9 @@ export function KeyboardSafe(props: { style?: StyleProp<ViewStyle>; children: Re
 }
 
 function PhoneKeyboardSafe(props: { style?: StyleProp<ViewStyle>; children: ReactNode }) {
-  const keyboard = useKeyboardCover();
+  const { ref, covered, onLayout } = useKeyboardCover();
   return (
-    <View ref={keyboard.ref} style={[props.style, keyboard.covered ? { paddingBottom: keyboard.covered } : null]} onLayout={keyboard.onLayout}>
+    <View ref={ref} style={[props.style, covered ? { paddingBottom: covered } : null]} onLayout={onLayout}>
       {props.children}
     </View>
   );
@@ -530,7 +530,7 @@ export function Disclosure(props: { icon: IconName; title: string; summary: stri
   /** What help mode says is inside, where the title alone does not. */ help?: string;
   /** Open, its heading stays at the top while what is inside scrolls under it (`useStickyHead`; the Screen needs `sticky`). */ sticky?: boolean }) {
   const { open } = props;
-  const stick = useStickyHead(open && !!props.sticky);
+  const { active: sticks, box, onBoxLayout, onHeadLayout, headStyle, below } = useStickyHead(open && !!props.sticky);
   const spot = useHelpSpot(props.title, props.help ?? (open ? t('help.details.disclosureOpen') : t('help.details.disclosure')), props.onToggle);
   const tint = props.tone === 'red' ? TINT.redText : props.tone === 'amber' ? TINT.amberText : null;
   const head = (
@@ -553,12 +553,12 @@ export function Disclosure(props: { icon: IconName; title: string; summary: stri
       <HelpBadge spot={spot} inset />
     </Pressable>
   );
-  if (stick.active) {
+  if (sticks) {
     // The heading's line under it moves with it, so what scrolls under it stays apart from it.
     return (
-      <View ref={stick.box} onLayout={stick.onBoxLayout} style={[styles.disclosure, CLIP]}>
-        <Animated.View onLayout={stick.onHeadLayout} style={[styles.stickyHead, stick.headStyle]}>{toggle}</Animated.View>
-        <StickyOffsetContext.Provider value={stick.below}>{props.children}</StickyOffsetContext.Provider>
+      <View ref={box} onLayout={onBoxLayout} style={[styles.disclosure, CLIP]}>
+        <Animated.View onLayout={onHeadLayout} style={[styles.stickyHead, headStyle]}>{toggle}</Animated.View>
+        <StickyOffsetContext.Provider value={below}>{props.children}</StickyOffsetContext.Provider>
       </View>
     );
   }

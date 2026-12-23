@@ -12,7 +12,11 @@ event log.
 
 - `apps/mobile/src/i18n/en.json` holds every word, nested by area
   (`account.signOut.title`). The other catalogs beside it (`es.json`,
-  `ar.json`, ...) hold the same keys.
+  `ar.json`, ...) hold the same keys. Three parts keep their words apart,
+  in catalogs of the same shape: the disguise (`src/disguise/i18n`), Share
+  nearby (`src/nearby/i18n`) and backups (`src/backup/i18n`). The web loads the last
+  two only with the screens that show them, and of backups' English only what a
+  browser shows (`src/backup/webWords.json`, a copy the test below holds alike).
 - Code says `t('account.signOut.title')`, with `t` from `src/i18n`. Keys are
   typed from `en.json`, so a wrong key fails `npm run typecheck`.
 - `apps/mobile/test/i18n.test.ts` (part of `npm test`) fails when:
@@ -47,6 +51,48 @@ event log.
   too.
 - **Short and plain.** The words are read by people new to phones and then
   translated; shorter English translates better.
+
+## Translating them
+
+Whoever adds or changes English writes the other fifteen in the same change.
+Say what the sentence means, in the plain words a village team uses, never
+word for word.
+
+- **One thing, one name.** Before you choose a word, search the catalog for
+  the one it already uses. A sentence that names a button or a screen uses
+  exactly its words, and the tutorials' lines (`e2e/tutorials/lines/`) say
+  them too.
+- **Set button names off.** English marks a button's name with capitals.
+  Arabic, Amharic, Hindi, Bengali, Nepali, Chinese, Thai and Burmese have
+  none, so there the name goes in quotation marks, or "tap No" reads "do not
+  tap".
+- **`{{name}}` can be "You"** (`common.you`, for the signed-in person). Where
+  a verb changes with the person, write the line without one: "Corrected ·
+  {{name}}". After a preposition, Spanish, French and Portuguese need
+  nothing: the app turns "por Tú" into "por ti" (`ownWords.ts`).
+- **"You" has one form in each language**: es tú, pt você, fr vous, ar
+  masculine singular, sw wewe, ha ku, am እርስዎ, hi आप, bn আপনি, ne तपाईं, id
+  Anda, zh-Hans 你, th คุณ, my သင်, tl ikaw.
+
+These English words misled translators in most languages:
+
+| English | It means | Not |
+| --- | --- | --- |
+| checkpoint | a check every passage must pass before later steps open | an army or police post, a gate |
+| move past a checkpoint | go on without the check, with a reason: skip it | pass it, overcome it |
+| keep your work closed | do not open your recordings to everyone | stop or finish your work |
+| the record, on the record | the passage's written history | the sound recording |
+| a brief | the instructions a translation is made to | a summary |
+| ask someone | request that they do a job | put a question to them |
+| say it back, back translation | say in another language what the recording says | say it again, backwards, or in the past |
+| record | record sound | save, note down |
+| version | a new recording of the whole passage | a Bible edition |
+| keep | leave it on the phone | save, hide |
+| set aside | decide not to do it | postpone it |
+| undo | reverse the last act | delete again |
+| puts this away | hides this tip | saves it |
+| Share nearby | a feature's name | an order to share |
+| Not saved, Nothing was deleted | reports of what happened | "you must not save" |
 
 ## What is not translated
 
@@ -91,7 +137,8 @@ who approved it for release. The app follows the phone's language into any
 approved catalog, and Me → Language (and the globe on the sign-in screen)
 offers every language. The first fourteen, and Tagalog (LAN-223), are
 machine translations approved as they are (decision 81): corrections come
-from the teams using them. A language not yet approved is a draft: it can be
+from the teams using them and from audits of the words. No native speaker has
+read any of them through. A language not yet approved is a draft: it can be
 picked by hand and says so, and the phone's language never switches to it.
 
 Tagalog's code is `tl`, but phones and browsers call it Filipino (`fil`):
@@ -104,7 +151,8 @@ To add a language: add it to `packages/core/src/uiLanguages.ts`, add
 rule to `plurals.ts`, add it to `supportedLocales` for `expo-localization` in
 `app.json` and to `scripts/native-locales.mjs`, then run that script (a new
 build). The test says what is missing. The same language also wants its
-invite email (`apps/invite-email/src/i18n/`), the Worker's pages
+invite email (`apps/invite-email/src/i18n/`), its alert
+(`server/pushWords.ts`, which does not compile without it), the Worker's pages
 (`apps/web/worker/i18n/`), Bible book names and library labels
 (`library/names/`, `library/labels/`, `npm run library:seed`), and its
 YouTube words and playlists (`server/youtube.ts`, `server/youtubePlaylists.ts`,
@@ -115,13 +163,19 @@ To correct a translation, change its catalog; the test checks the keys,
 placeholders and plural forms. To release a draft, put who approved it and
 the date in its `approved` field.
 
-## Emails and the Worker's own pages
+## Emails, alerts and the Worker's own pages
 
 - Emails (`apps/invite-email/src/i18n/`) go in the sender's app language: the
   phone sends `locale` with an invite, `send-invite` passes it on, and the
   Worker writes the invite in that catalog (English when it has none). The
   Forgot password email (`passwordResetContent`) goes in the language the
   app showed when it was asked for (decisions.md 200).
+- A phone's alert (`server/pushWords.ts`, one line for each language) goes in
+  the language the app shows on that phone, which the app tells the server
+  while notifications are on (`tellPushLanguage`,
+  [2026-12-23-an-alert-comes-in-the-language-the-app-shows](decisions/2026-12-23-an-alert-comes-in-the-language-the-app-shows.md)).
+  It calls the Inbox what that language's catalog does. After a change to it,
+  `npm run build:edge`.
 - The shared review link page (`/r/<code>`), the connect page
   (`/connect`) and the tutorial videos page (`/videos`) are written by the
   web Worker (`apps/web/worker/i18n/`). They
@@ -142,7 +196,7 @@ shows no play button.
   `<language>\n<words>`, so changing the words retires it.
 - `npm run help-audio -- lines <lang>` writes the sheet of lines to record,
   each with its file name.
-- `npm run help-audio -- upload <lang> <folder> [preview|production]` puts
+- `npm run help-audio -- upload <lang> <folder>` puts
   the recordings in the blobs bucket under `help-audio/<lang>/` and rewrites
   that language's list; the Worker serves them at `/api/help-audio`.
 - Phones keep every recorded line of their language once online, so help

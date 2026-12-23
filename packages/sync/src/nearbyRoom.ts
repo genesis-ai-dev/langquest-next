@@ -90,6 +90,12 @@ function closingWith(link: NearbyLink, closed: () => void): NearbyLink {
   };
 }
 
+/** Whether a session left recordings waiting that another try alone may bring: no Wi-Fi link came up, and no tap is what it needs. */
+export function filesTryAgain(report: Pick<NearbySessionReport, 'files'>): boolean {
+  const { waiting } = report.files;
+  return waiting !== undefined && waiting.tap === null;
+}
+
 export class NearbyRoom {
   private readonly opt: NearbyRoomOptions;
   private readonly tune: NearbyRoomTunables;
@@ -133,6 +139,12 @@ export class NearbyRoom {
    */
   private readonly cutWanted = new Set<string>();
   private readonly cutTries = new Map<string, number>();
+  /**
+   * Teammates a tapped share is for (`callFor`) whose last session here left recordings waiting though both phones could
+   * try again (`filesTryAgain`, 2026-12-21), and how many ran so in a row: worth another session in the share after a wait
+   * that doubles (`waitingRetryMs`), since a link that did not come up once often does the next time, and Wi-Fi may come on.
+   */
+  private readonly filesTries = new Map<string, number>();
   /**
    * Teammates whose last session here did not end settled: short of done, refused, or done with no partner line recorded
    * (backups cut, the session's file bytes used, documents again). Heard under an advert from before that session, only
@@ -264,6 +276,7 @@ export class NearbyRoom {
     this.tappedAll = false;
     this.docsAgainTries.clear();
     this.cutTries.clear();
+    this.filesTries.clear();
     this.fruitless.clear();
     // Each start begins with a meetup, and sleep counts from it while nobody is heard; or it carries on from `from`.
     this.timing.begin(now, from);
@@ -384,6 +397,13 @@ export class NearbyRoom {
       if (this.session || this.connecting) return;
       const choice = await this.choose();
       if (!this.running) return;
+      if (choice === null && this.filesWaitForTry()) {
+        // Recordings wait for the next try in a tapped share: not "Up to date", and it goes on looking (2026-12-21).
+        this.level = false;
+        if (this.paused) await this.resume();
+        await this.scanInBursts();
+        return;
+      }
       if (choice === null) {
         if (!this.level) {
           this.opt.report({ t: 'level' });
@@ -706,16 +726,19 @@ export class NearbyRoom {
       const recent = last !== undefined && this.now - last < this.tune.partnerGapMs;
       // A known teammate whose passages held whole were never said here: once a run, as a due meeting is (2026-11-30).
       const unitsUnknown = unitsKnown !== null && key !== null && !this.dueSpent.has(tag) && !unitsKnown(key);
-      // Passages kept here that it holds whole, and library files they need that it holds: wanted, unless the same want
-      // brought no file from it this run (2026-11-30, 2026-12-01).
+      // Passages kept here that it holds whole, and library files and documents they need that it holds: wanted, unless the
+      // same want brought nothing from it this run (2026-11-30, 2026-12-01, 2026-12-22).
       const wanted = key !== null ? wantedOf(key) : [];
       const wantedHeld = wanted.length > 0 && this.fruitless.get(tag) !== wantPrint(wanted);
+      // One a tapped share is for, not met in it yet, or whose recordings still wait and may be tried again: the
+      // recordings that waited left the two finished (2026-12-21).
+      const shareDue = key !== null && (!this.dueSpent.has(tag) || this.filesTries.has(tag)) && this.opt.callFor?.(key) === true;
       inRange.push({
         tag, key, summary, position: position >= 0 ? position : null,
         finished: this.refused.get(tag) ?? (record ? { mine: record.mine, theirs: record.theirs } : null),
         ...this.opt.facts.swap(key), echoed, older: scan > 0, listed: this.opt.facts.listed(key), dueAnyway, ...(docsAgain ? { docsAgain } : {}), ...(filesChanged ? { filesChanged } : {}), ...(recent ? { recent } : {}),
         ...(asked ? { asked } : {}), ...(unitsUnknown ? { unitsUnknown } : {}), ...(cutAgain ? { cutAgain } : {}), ...(wantedHeld ? { wantedHeld } : {}),
-        ...(stale ? { stale } : {}), ...(this.calls(h) ? { called: true } : {}),
+        ...(stale ? { stale } : {}), ...(this.calls(h) ? { called: true } : {}), ...(shareDue ? { shareDue } : {}),
         // Once a run, and never again to a phone the door refused; not on an advert from before the last session.
         greet: !stale && greetDue !== null && !this.dueSpent.has(tag) && !this.refused.has(tag) && greetDue(key),
         ...this.connectsFirstTo(h)
@@ -768,6 +791,16 @@ export class NearbyRoom {
     const h = this.heard.get(tag);
     const android = h !== undefined && this.advertAlone() && !h.alone && !h.seen.viaName;
     return android && h.echoed ? this.tune.waitForAndroidMs : this.tune.waitToConnectMs;
+  }
+
+  /** A teammate a tapped share is for is here, and its recordings wait for the next try (`filesTries`). */
+  private filesWaitForTry(): boolean {
+    for (const h of this.heard.values()) {
+      if (!this.filesTries.has(h.seen.tag)) continue;
+      const key = this.keyOfTag.get(`${h.seen.scan}:${h.seen.tag}`);
+      if (key !== undefined && this.opt.callFor?.(key) === true) return true;
+    }
+    return false;
   }
 
   /** Before this session began, someone else in range had something to swap: backups may be cut. */
@@ -942,6 +975,7 @@ export class NearbyRoom {
         }
         this.cutWanted.delete(tag);
         this.cutTries.delete(tag);
+        this.noteFilesWaiting(tag, report);
       } else if ((ended.how === 'said' || ended.how === 'heard') && (ended.reason === 'not-member' || ended.reason === 'identity')) {
         // So a refused newcomer does not keep picking the same teammate.
         this.refused.set(tag, { mine, theirs: theirs ?? this.heard.get(tag)?.seen.summary ?? '' });
@@ -1076,16 +1110,12 @@ export class NearbyRoom {
     if (wanted.length > 0) this.fruitless.set(tag, wantPrint(wanted));
   }
 
-  /** What this phone wants of each teammate that no summary says: passages it holds whole, then library files it holds. */
+  /** What this phone wants of each teammate that no summary says: passages it holds whole, then library files and documents it holds. */
   private async wants(): Promise<(key: string) => readonly string[]> {
-    const [units, library] = await Promise.all([this.opt.facts.unitsWanted?.() ?? null, this.opt.facts.libraryWanted?.() ?? null]);
-    if (!library) return units ?? NO_WANTS;
-    if (!units) return library;
-    return (key) => {
-      const a = units(key);
-      const b = library(key);
-      return b.length === 0 ? a : a.length === 0 ? b : [...a, ...b];
-    };
+    const { facts } = this.opt;
+    const of = (await Promise.all([facts.unitsWanted?.() ?? null, facts.libraryWanted?.() ?? null, facts.docsWanted?.() ?? null])).filter((f) => f !== null);
+    if (of.length <= 1) return of[0] ?? NO_WANTS;
+    return (key) => of.flatMap((f) => f(key));
   }
 
   /**
@@ -1115,6 +1145,22 @@ export class NearbyRoom {
     this.cutTries.set(tag, tries);
     if (tries < this.tune.cutAgainMax) this.cutWanted.add(tag);
     else this.cutWanted.delete(tag);
+  }
+
+  /**
+   * After a finished session in a tapped share (2026-12-21): recordings still waiting, with no tap to wait for, are tried
+   * again after `waitingRetryMs`, doubling to `waitingRetryMaxMs`, for as long as the share goes on. Counted by this phone
+   * alone, so a pair where one phone tapped is tried from that one.
+   */
+  private noteFilesWaiting(tag: string, report: NearbySessionReport): void {
+    const key = report.peer?.installKey;
+    if (!filesTryAgain(report) || !key || this.opt.callFor?.(key) !== true) {
+      this.filesTries.delete(tag);
+      return;
+    }
+    const tries = (this.filesTries.get(tag) ?? 0) + 1;
+    this.filesTries.set(tag, tries);
+    this.backoff.set(tag, { fails: 0, until: this.now + Math.min(this.tune.waitingRetryMaxMs, this.tune.waitingRetryMs * 2 ** (tries - 1)) });
   }
 
   private backOff(tag: string): void {

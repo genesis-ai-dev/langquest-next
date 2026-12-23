@@ -78,7 +78,7 @@ describe('the workflow', () => {
   });
 
   it('copies its scripts before Claude, and runs them from the copy after', () => {
-    const copy = yml.indexOf('cp scripts/card-questions.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs scripts/linear-client.mjs scripts/gh.mjs "$RUNNER_TEMP/ask/"');
+    const copy = yml.indexOf('cp scripts/card-questions.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/issues-door.mjs scripts/claude-plan.mjs scripts/claude-usage.mjs "$RUNNER_TEMP/ask/"');
     expect(copy).toBeGreaterThan(0);
     expect(copy).toBeLessThan(yml.indexOf('anthropics/claude-code-action'));
     expect(yml).not.toMatch(/run: node scripts\//);
@@ -94,14 +94,34 @@ describe('the workflow', () => {
     expect(second).toContain('--allowedTools "Read,Write,WebFetch,WebSearch" --disallowedTools "Bash"');
     expect(second).toContain('.questions/web.json');
     expect(yml.match(/claude_code_oauth_token: \$\{\{ secrets\.AGENT_TEAM_CLAUDE_TOKEN \}\}/g)).toHaveLength(4);
-    expect(yml).not.toContain('CLAUDE_CODE_OAUTH_TOKEN');
+    // The watch's own token is never here. The team's token also goes, as the environment name Claude Code reads,
+    // to the two steps that ask whether the plan is full before they take anything (scripts/claude-plan.mjs).
+    expect(yml).not.toContain('secrets.CLAUDE_CODE_OAUTH_TOKEN');
+    expect(yml.match(/CLAUDE_CODE_OAUTH_TOKEN: \$\{\{ secrets\.AGENT_TEAM_CLAUDE_TOKEN \}\}/g)).toHaveLength(2);
+    expect(yml.match(/CLAUDE_CODE_OAUTH_TOKEN/g)).toHaveLength(2);
   });
 
-  it('gives the Linear key only to the step after both Claudes that sends the answers back', () => {
+  it('takes no question and checks no resolved line while the Claude plan is full', () => {
     const steps = yml.split('\n      - ');
-    const keyed = steps.filter((s) => s.includes('secrets.LINEAR_API_KEY'));
+    const fetch = steps.find((s) => s.startsWith('name: The questions that wait'))!;
+    const resolves = steps.find((s) => s.startsWith('name: The resolved lines to check'))!;
+    expect(fetch).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
+    expect(resolves).toContain('CLAUDE_PLAN_FULL: ${{ steps.fetch.outputs.full }}');
+    const script = readFileSync('scripts/card-questions.mjs', 'utf8');
+    // The plan is asked before the questions are marked taken (which counts a try), and only when one waits.
+    const asked = script.indexOf('const full = questions.length ? await planFull() : null;');
+    expect(asked).toBeGreaterThan(0);
+    expect(asked).toBeLessThan(script.indexOf("questions: questions.map((q) => ({ id: q.id, taken: true }))"));
+    expect(script).toContain("output({ n: 0, full: 'true' });");
+    expect(script).toContain('const full = resolves.length ? await planFull() : null;');
+  });
+
+  it('changes issues only in the step after both Claudes that sends the answers back, through the issues door', () => {
+    const steps = yml.split('\n      - ');
+    expect(yml).not.toContain('LINEAR_API_KEY');
+    const keyed = steps.filter((s) => s.includes('card-questions.mjs" report'));
     expect(keyed).toHaveLength(1);
-    expect(keyed[0]).toMatch(/^name: Make the changes in Linear admins asked for, file what Claude found, and send the answers back/);
+    expect(keyed[0]).toMatch(/^name: Make the changes to issues admins asked for, file what Claude found, and send the answers back/);
     expect(keyed[0]).toContain('card-questions.mjs" report');
     expect(keyed[0]).not.toContain('claude-code-action');
   });
@@ -123,7 +143,7 @@ describe('the workflow', () => {
     expect(mend).toContain('--allowedTools "Read,Write,Bash(node /home/runner/work/_temp/ask/card-words.mjs:*)"');
     expect(mend).not.toMatch(/WebFetch|WebSearch|prod-read|LINEAR_API_KEY|PROD_READ_RELAY/);
     expect(at('Claude looks them up')).toBeLessThan(at('The words of the answers'));
-    expect(at('Claude mends the answers\' words')).toBeLessThan(at('Make the changes in Linear'));
+    expect(at('Claude mends the answers\' words')).toBeLessThan(at('Make the changes to issues'));
   });
 
   it('has its skill', () => {
@@ -154,13 +174,13 @@ describe('changes in Linear an admin asks for', () => {
     const answers = [{ id: C, answer: 'The suite passed the last 2 nights.', web: null, linear: [{ issue: 'LAN-158', status: 'Live' }] }];
     const said = await linearFor([q], answers, api, 'https://run');
     expect(issue.state).toBe('Live');
-    expect(finalAnswers([q], answers, [], said)[0]).toEqual({ id: C, taken: false, result: 'answered', answer: 'I set LAN-158 to Live in Linear.\n\nThe suite passed the last 2 nights.' });
+    expect(finalAnswers([q], answers, [], said)[0]).toEqual({ id: C, taken: false, result: 'answered', answer: 'I set LAN-158 to Live.\n\nThe suite passed the last 2 nights.' });
   });
 
   it('changes nothing for an issue no one named, or with no Linear key', async () => {
     const { issue, api } = fake();
     expect((await linearFor([q], [{ id: C, answer: '', linear: [{ issue: 'LAN-9', status: 'Canceled' }] }], api)).get(C)).toBe('I did not change LAN-9: neither this card nor your question names it.');
-    expect((await linearFor([q], [{ id: C, answer: '', linear: [{ issue: 'LAN-158', status: 'Live' }] }], null)).get(C)).toMatch(/no Linear key/);
+    expect((await linearFor([q], [{ id: C, answer: '', linear: [{ issue: 'LAN-158', status: 'Live' }] }], null)).get(C)).toMatch(/cannot reach the issues/);
     expect(issue.state).toBe('Todo');
     expect(await linearFor([q], null, api)).toEqual(new Map());
   });
@@ -204,15 +224,15 @@ describe('a problem Claude found, sent to the fix team', () => {
     expect(made[0].labelIds).toEqual([`label:${FOUND_LABEL}`]);
     expect(made[0].description).toBe(foundDescription(fix, 'https://run'));
     expect(made[0].description).not.toContain('What people wrote');
-    expect(said.get(D)).toBe(`I filed LAN-901 in Linear for the fix team: ${fix.title}`);
+    expect(said.get(D)).toBe(`I filed LAN-901 for the fix team: ${fix.title}`);
     expect(agentFamily({ title: fix.title, labels: [FOUND_LABEL] })).toBe('found');
   });
 
   it('names the open issue with the same title instead of a second one, and files nothing without a key', async () => {
     const { made, api } = fake({ identifier: 'LAN-77', url: '' });
-    expect((await fileFound([q], [{ id: D, answer: 'a', fix }], api)).get(D)).toMatch(/^LAN-77 in Linear has this problem already/);
+    expect((await fileFound([q], [{ id: D, answer: 'a', fix }], api)).get(D)).toMatch(/^LAN-77 has this problem already/);
     expect(made).toHaveLength(0);
-    expect((await fileFound([q], [{ id: D, answer: 'a', fix }], null)).get(D)).toMatch(/no Linear key/);
+    expect((await fileFound([q], [{ id: D, answer: 'a', fix }], null)).get(D)).toMatch(/cannot reach the issues/);
   });
 
   it('files at most FOUND.max a run', async () => {

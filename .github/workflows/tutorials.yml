@@ -17,7 +17,7 @@
 # reaches the app only through the Worker's /api/tutorial-filmed, which lets
 # in this workflow on main by its GitHub OIDC token (scripts/workflows.test.ts).
 # A late or dropped run only leaves the videos as they were a day longer.
-# Each language's job files its failure in Linear, as the guardrails
+# Each language's job files its failure as an issue, as the guardrails
 # nightly jobs do (scripts/nightly-report.mjs).
 name: tutorials
 
@@ -42,7 +42,7 @@ on:
         description: Only these videos, by id, separated by spaces, filmed whether or not they look changed (empty for every one that changed)
         default: ''
       # A tutorial fix's test film (tutorial-review.yml, decisions.md 186 amended 2026-12-14): the videos are
-      # filmed and checked from the fix's branch, and nothing goes into the release, to LangQuest or to Linear.
+      # filmed and checked from the fix's branch, and nothing goes into the release, to LangQuest or to the issues.
       # The run passes only when every video named was filmed and passed the frame check.
       test:
         description: A test film of a fix's branch (nothing goes up)
@@ -85,6 +85,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       list: ${{ steps.list.outputs.list }}
+      at_once: ${{ steps.list.outputs.at_once }}
     env:
       GH_TOKEN: ${{ github.token }}
       ASKED: ${{ inputs.languages }}
@@ -92,12 +93,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ github.ref == 'refs/heads/main' }}
         with: { sparse-checkout: e2e/tutorials }
-      # The languages asked for by hand, else the dashboard's switches, else NIGHTLY_LANGUAGES.
+      # The languages asked for by hand, else the dashboard's switches, else NIGHTLY_LANGUAGES; and how many film at
+      # the same time, as the dashboard set it (films-in.mjs writes `at_once`; 5 when it gets no answer).
       - id: list
         run: |
           chosen="$ASKED"
-          if [ -z "$chosen" ] && [ -f e2e/tutorials/films-in.mjs ]; then
-            chosen="$(node e2e/tutorials/films-in.mjs --languages || true)"
+          if [ -f e2e/tutorials/films-in.mjs ]; then
+            switched="$(node e2e/tutorials/films-in.mjs --languages || true)"
+            [ -n "$chosen" ] || chosen="$switched"
             [ -n "$chosen" ] || echo "::warning title=Filming languages not read::The dashboard's switches did not answer; filming NIGHTLY_LANGUAGES ($NIGHTLY_LANGUAGES)."
           fi
           [ -n "$chosen" ] || chosen="$NIGHTLY_LANGUAGES"
@@ -164,7 +167,8 @@ jobs:
     timeout-minutes: 300
     strategy:
       fail-fast: false
-      max-parallel: 5
+      # How many languages film at the same time: a setting on the ops dashboard (ops.tutorial_settings).
+      max-parallel: ${{ fromJSON(needs.languages.outputs.at_once || '5') }}
       matrix:
         language: ${{ fromJSON(needs.languages.outputs.list) }}
     env:
@@ -254,7 +258,7 @@ jobs:
           if-no-files-found: ignore
       # The frame check is Claude Code, as Sonnet, signed in with the Claude plan's token (frame-check.ts).
       - name: Claude Code, for the frame check
-        run: npm install -g @anthropic-ai/claude-code@2.1.326
+        run: npm install -g @anthropic-ai/claude-code@2.1.354
       - name: Try every video, and film the ones that changed
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -294,10 +298,22 @@ jobs:
             e2e/results/tutorials/films/*/*/check.json
             e2e/results/tutorials/films/*/*/check/*
           if-no-files-found: ignore
-      - name: Tell Linear
+      # What a test film's frame check found, for the fix run (scripts/tutorial-review-test.mjs): the fix passes when
+      # its own fault is gone, whatever else is wrong in the video or in another language.
+      - name: Keep what the test film shows
+        if: ${{ always() && inputs.test }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-film-${{ matrix.language }}
+          path: ${{ runner.temp }}/out/status-${{ matrix.language }}.json
+          if-no-files-found: ignore
+          retention-days: 7
+      # A video that failed or was held turns this job red, and has a problem of its own on the dashboard; the job's
+      # own issue is for a night that did not get to the end, and closes when one does (nightly-report.mjs filmsStatus).
+      - name: Tell the issues
         if: ${{ always() && !inputs.test }}
         env:
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           JOB_STATUS: ${{ job.status }}
+          KEPT: ${{ steps.release.outcome }}
           DRY: ${{ github.ref != 'refs/heads/main' && '--dry-run' || '' }}
-        run: node scripts/nightly-report.mjs job --name "tutorials-$LANGUAGE" --status "$JOB_STATUS" --sha "$GITHUB_SHA" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" $DRY
+        run: node scripts/nightly-report.mjs job --name "tutorials-$LANGUAGE" --status "$JOB_STATUS" --films "$RUNNER_TEMP/out/status-$LANGUAGE.json" --kept "$KEPT" --close --sha "$GITHUB_SHA" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" $DRY

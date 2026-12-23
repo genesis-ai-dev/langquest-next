@@ -6,8 +6,8 @@
 // Pause until sound comes. It says which part plays and how far into it
 // (nowPlaying.ts), for the parts' rows under it. Every card's player keeps
 // the audio session active, as a listening player's must.
-import { useRef, type ReactNode } from 'react';
-import { PanResponder, Platform, Pressable, StyleSheet, View, type AccessibilityActionEvent, type KeyDownEvent, type LayoutChangeEvent } from 'react-native';
+import { useInsertionEffect, useRef, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View, type AccessibilityActionEvent, type KeyDownEvent, type LayoutChangeEvent } from 'react-native';
 import { Text } from '../ui/text';
 import type { ListenHooks } from '../recording/useListenLoop';
 import { useHelpSpot } from '../helpMode/useHelpMode';
@@ -19,6 +19,7 @@ import { txt } from '../ui/textStyles';
 import { C, radius, space, TINT, type as T } from '../ui/theme';
 import type { LanguageHandle } from '../sync/useLanguage';
 import { a11yState } from '../ui/a11yModel';
+import { usePanResponder } from '../ui/usePanResponder';
 import { clock, lengthClock, UNKNOWN_LENGTH } from './clipTime';
 import { useClip } from './useClip';
 
@@ -77,16 +78,16 @@ export function ClipPlayer(props: {
   // The timeline: tap anywhere, or drag the thumb.
   const width = useRef(1);
   const totalRef = useRef(total);
-  totalRef.current = total;
+  useInsertionEffect(() => { totalRef.current = total; });
   const seekRef = useRef(clip.seekTo);
-  seekRef.current = clip.seekTo;
-  const pan = useRef(PanResponder.create({
+  useInsertionEffect(() => { seekRef.current = clip.seekTo; });
+  const pan = usePanResponder(() => ({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: () => true,
     onPanResponderGrant: (e) => { seekRef.current((e.nativeEvent.locationX / width.current) * totalRef.current); },
     onPanResponderRelease: (e) => { seekRef.current((e.nativeEvent.locationX / width.current) * totalRef.current); },
     onPanResponderTerminationRequest: () => false
-  })).current;
+  }));
   // A screen reader's swipe up or down, or the arrow keys on the web, move by ten seconds; Home and End go to the ends.
   const stepBy = (seconds: number) => seekRef.current(Math.max(0, Math.min(totalRef.current, elapsed + seconds)));
   const onAction = (e: AccessibilityActionEvent) => stepBy(e.nativeEvent.actionName === 'increment' ? 10 : -10);
@@ -162,14 +163,18 @@ export function ClipPlayer(props: {
   );
 }
 
+/** The round handle on the bar, centred on where the recording is. */
+const THUMB = 22;
+
 const styles = StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, padding: space.md, gap: space.sm },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  // 48 high to touch (the field's minimum target); the rail drawn within stays thin.
-  track: { height: 48, justifyContent: 'center' },
+  // 48 high to touch (the field's minimum target); the rail drawn within stays thin. In by half the handle, so at
+  // either end it stays within the player: it hung out, 1 pt from the passage path's tick (Carl Sauder, 2026-12-23).
+  track: { height: 48, justifyContent: 'center', marginHorizontal: THUMB / 2 },
   rail: { position: 'absolute', left: 0, right: 0, height: 6, borderRadius: 3, backgroundColor: C.light },
   fill: { position: 'absolute', left: 0, height: 6, borderRadius: 3 },
-  thumb: { position: 'absolute', width: 22, height: 22, marginLeft: -11, borderRadius: 11, backgroundColor: C.white, borderWidth: 3 },
+  thumb: { position: 'absolute', width: THUMB, height: THUMB, marginLeft: -THUMB / 2, borderRadius: THUMB / 2, backgroundColor: C.white, borderWidth: 3 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.lg },
   times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -space.xs },
   side: { minWidth: 52, height: 52, paddingHorizontal: 6, borderRadius: 26, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },

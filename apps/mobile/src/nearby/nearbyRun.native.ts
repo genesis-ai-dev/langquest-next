@@ -16,7 +16,9 @@ import { parseFindKeys, type FindKey } from './nearbyModel';
 import { holdsCertificate, nearbyGateFor, phoneCrypto, phoneSignerFor, readChains, readRevoked, ROOT_KEYS } from './nearbyPhone.native';
 import { certOrgSeqOf, listedKey, namesOf, NEARBY_RADIO_TUNABLES, nearbyOffered, openFilesOf, orgSeqHereOf, libraryWantedOf, radiosFor, recordUnless, roomLimitsFor, swapOf, unitsWantedOf, type RoomMode } from './nearbyRunModel';
 import { nearbyBatteryLastHeard, nearbyBatteryNow } from './nearbyBattery.native';
+import { docsWantedBy } from './nearbyText.native';
 import { noteAwdlLink } from './nearbyAwdl.native';
+import { cardsLocalNet } from './nearbyCards';
 import { noteExpected } from '../diagnostics/report';
 
 /**
@@ -105,8 +107,8 @@ interface NearbyRoomArgs {
    * share a person tapped for, at full speed (`run`, docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
    */
   mode?: RoomMode;
-  /** Under the switch: Local Network was allowed on this iPhone, or a direct Wi-Fi link came up before (`awdlAnswered`), so two iPhones may use it. */
-  awdlAnswered?: boolean;
+  /** Under the switch: Local Network was asked on this iPhone and not refused (`directWifiMayRun`), so two iPhones may use direct Wi-Fi. */
+  directWifi?: boolean;
   /**
    * A tapped share: the teammates it was for, by install key, read as each session opens, since a second card adds to
    * them. Hello takes them whatever their certificate's age, and notes the day met.
@@ -182,7 +184,10 @@ const UNITS_KNOWN_FRESH_MS = 30_000;
 const SUMMARY_FRESH_MS = 60_000;
 
 /** The room's facts from the language's store, as a session works them out: the summary after signing, and holdings for what each side lacks. */
-function factsOf(a: NearbyRoomArgs, keep: ReturnType<typeof nearbyKeepOf>, names: () => Promise<ReadonlyMap<string, string>>, notesMetForMs: number | undefined): NearbyRoomFacts {
+function factsOf(
+  a: NearbyRoomArgs, keep: ReturnType<typeof nearbyKeepOf>, names: () => Promise<ReadonlyMap<string, string>>, notesMetForMs: number | undefined,
+  docsWanted: NonNullable<NearbyRoomFacts['docsWanted']> | null
+): NearbyRoomFacts {
   const { client } = a.language;
   const { crypto, signer, revoked } = a.pieces;
   let holdings: Holdings = new Map();
@@ -260,7 +265,9 @@ function factsOf(a: NearbyRoomArgs, keep: ReturnType<typeof nearbyKeepOf>, names
         const keys = [...files, ...await Promise.all(links.map((url) => libraryLinkKey(crypto.sha256, url)))];
         return libraryWantedOf(held, keys, nearbyLibraryKeyOf);
       }
-    } : {})
+    } : {}),
+    // Text this phone lacks that a teammate said its phone holds: worth a session with it, as no summary says (2026-12-22).
+    ...(docsWanted ? { docsWanted } : {})
   };
 }
 
@@ -278,22 +285,25 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
   const certOrgSeq = certOrgSeqOf(pieces.chain);
   // The switch's room notes no day: it must not keep a taken phone in by itself. A tapped share notes the day of those it was for.
   const notesMetForMs = mode !== 'open' ? a.notesMetForMs : undefined;
+  // The text a teammate's phone can bring this one: a reason to meet it, and to bring up the link that moves files (2026-12-22).
+  const docsWanted = a.library?.sizes ? docsWantedBy(a.library, orgId, languageId) : null;
+  const library = a.library && docsWanted ? { ...a.library, wantsText: async (key: string) => (await docsWanted())(key).length > 0 } : a.library;
   return new NearbyRoom({
     radio, crypto: pieces.crypto, keys: () => ({ gen: key.gen, key: key.key, floor: key.floor }),
     // A file gained since two teammates finished makes them meet again, as no summary says it (2026-11-25).
-    facts: { ...factsOf(a, keep, () => nearbyNamesOf(language, orgId), notesMetForMs), filesFingerprint: () => moves?.fingerprint?.() ?? null },
+    facts: { ...factsOf(a, keep, () => nearbyNamesOf(language, orgId), notesMetForMs, docsWanted), filesFingerprint: () => moves?.fingerprint?.() ?? null },
     ...roomLimitsFor(worn, mode),
     mode,
     // An iPhone's awdl and joinDirect go through as its module says them, joinDirect while the tunable allows it. Under the
-    // switch, no joinDirect, and awdl only once Local Network was allowed, so it asks nothing; what a tap would do is said
+    // switch, no joinDirect, and awdl only once Local Network was asked, so it asks nothing; what a tap would do is said
     // (`hostsForRun`, `joinsInRun`), and a tapped share says `run` (2026-12-08).
-    radios: (caps) => radiosFor(caps, worn, NEARBY_RADIO_TUNABLES, mode === 'open' ? { awdlAnswered: a.awdlAnswered === true } : null, mode === 'run'),
+    radios: (caps) => radiosFor(caps, worn, NEARBY_RADIO_TUNABLES, mode === 'open' ? { directWifi: a.directWifi === true } : null, mode === 'run'),
     // A tapped share calls those it is for: on an iPhone, an Android among them connects at once (2026-12-16).
     ...(a.tappedFor ? { callFor: a.tappedFor } : {}),
     find: NEARBY_FIND,
     report: (e) => {
-      // A link over Apple's direct Wi-Fi came up: iOS's Local Network question was answered yes (`nearbyAwdl`).
-      if (e.t === 'ended') void noteAwdlLink(e.report.linkKind).catch((x: unknown) => noteExpected('nearby: awdl', x));
+      // A link over Apple's direct Wi-Fi came up: iOS's Local Network question was answered yes.
+      if (e.t === 'ended') void noteAwdlLink(e.report.linkKind).then((yes) => { if (yes) cardsLocalNet(yes); }).catch((x: unknown) => noteExpected('nearby: awdl', x));
       a.report(e);
     },
     diag: recordUnless(withRoomExtras(nearbyDiagFor(orgId, languageId), a.roomExtras), a.silent),
@@ -313,7 +323,7 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
         generations, older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
         ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting,
         arrange: { radio, radios: args.radios }, time, onProgress: a.progress,
-        ...(a.copy ? { copy: a.copy } : {}), ...(a.takeCopy ? { takeCopy: a.takeCopy } : {}), ...(a.library ? { library: a.library } : {}),
+        ...(a.copy ? { copy: a.copy } : {}), ...(a.takeCopy ? { takeCopy: a.takeCopy } : {}), ...(library ? { library } : {}),
         ...(a.freshWithinMs !== undefined ? { freshWithinMs: a.freshWithinMs } : {}),
         ...(notesMetForMs !== undefined ? { notesMetForMs } : {}),
         ...(a.tappedFor ? { tappedFor: a.tappedFor } : {}),

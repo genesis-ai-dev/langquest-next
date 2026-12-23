@@ -92,7 +92,7 @@ export async function caughtUp(page: Page, world: UiWorld, who: AccountKey, lang
   await expectSyncIdle(page, 15_000);
 }
 
-/** Wait until the open passage's offline line says it is all on this device. */
+/** Wait until the open passage's offline line, a phone's alone (`asPhone`), says it is all on this device. */
 export async function keptHere(page: Page): Promise<void> {
   await expect(page.locator('[aria-label="On this device"]').locator('visible=true').first()).toBeVisible({ timeout: 60_000 });
 }
@@ -102,7 +102,7 @@ export async function keptHere(page: Page): Promise<void> {
  * line when it offers the download, then wait for "On this device". A
  * recording that cannot be heard on a device is not checked, said back or
  * changed from it (LAN-317), so a test about working offline that is not
- * about missing audio keeps the passage first.
+ * about missing audio keeps the passage first. The line is a phone's alone: the page opens `asPhone`.
  */
 export async function keepOnDevice(page: Page): Promise<void> {
   const line = byId(page, 'passage-offline');
@@ -113,11 +113,11 @@ export async function keepOnDevice(page: Page): Promise<void> {
   }).toPass({ timeout: 60_000 });
 }
 
-/** Me, Sync and offline (docs/decisions/2026-11-18-sync-and-offline-one-screen.md). */
+/** Me, then Sync, which a phone calls Sync and offline (docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md). */
 export async function openSync(page: Page): Promise<void> {
   await toTab(page, 'me');
-  await button(page, /^Sync and offline/).click();
-  await expect(page.getByRole('heading', { name: 'Sync and offline', exact: true }).locator('visible=true').first()).toBeVisible();
+  await button(page, /^Sync/).click();
+  await expect(page.getByRole('heading', { name: /^Sync( and offline)?$/ }).locator('visible=true').first()).toBeVisible();
   // On a phone the screen has no tab bar, and Me's still shows as this slides over it: a test going on to a tab pressed that one.
   if ((page.viewportSize()?.width ?? 0) < 768) await expect(tab(page, 'me')).toBeHidden();
 }
@@ -326,13 +326,13 @@ export async function orgWrite(world: UiWorld, who: AccountKey, type: string, pa
   await send(c as SyncClient<unknown>, `${who} ${type}`);
 }
 
-/** My Work's sync icon. Its spoken name is the state ("Live", "Offline", "Not syncing"), then ", 3 to send" while work waits. */
+/** My Work's sync icon. Its spoken name is the state ("Live", "Offline", "Not syncing"), then ", 3 passages waiting to upload" while work waits. */
 export function syncChip(page: Page): Locator {
   return page.getByTestId('sync-indicator').locator('visible=true').first();
 }
 
 /**
- * The sync icon's name when nothing waits to send and the server takes this device's work. Others'
- * recordings may still be coming down: the ring turns and the name says so, but nothing is to send.
+ * The sync icon's name when nothing waits to upload and the server takes this device's work. Others'
+ * recordings may still be coming down: the ring turns and the name says so, but nothing is left to upload.
  */
-export const SYNC_CLEAR = /^(Live|Connected)(, receiving files)?$/;
+export const SYNC_CLEAR = /^(Live|Connected)(, Downloading( for offline)?)?$/;

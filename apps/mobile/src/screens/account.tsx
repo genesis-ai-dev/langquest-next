@@ -26,13 +26,14 @@ import { deriveKinds, kindOf } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
 import { canGo, homeScreenFor } from '../shell/session';
 import { Bell } from '../work/home';
+import { meSyncLine } from '../account/meModel';
 import { updateTarget } from '../work/homeModel';
 import { t } from '../i18n';
-import { formatAgo, formatDayTime, formatNumber, formatShortDate } from '../i18n/format';
-import { meSyncLine } from '../sync/syncScreenModel';
+import { formatAgo, formatDayTime, formatShortDate } from '../i18n/format';
 import { useOnlyHereNote } from '../nearby/useOnlyHereNote';
+import { useBackupTrouble } from '../backup/useBackupTrouble';
+import { OFFERS_OFFLINE, syncTitle } from '../sync/offersOffline';
 import { useOfflineSummary } from '../sync/useOfflineSummary';
-import { useSyncStatus } from '../sync/useSyncStatus';
 import { useHelpSpot, useScreenShowing } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { reasonLabel, reportSummary, reportTitle, type ReportGroup } from '../moderation/model';
@@ -67,8 +68,7 @@ import { AppIconRow } from '../shell/AppIconRow';
 import { AppLockRow } from '../shell/AppLockRow';
 import { useNotificationsOffered } from '../shell/useNotificationsOffered';
 import { PersonAvatar } from '../ui/UserChip';
-import { waitingHere, workCount } from '../sync/uploadsModel';
-import { useWaitingElsewhere } from '../sync/useWaitingElsewhere';
+import { useUploadState } from '../sync/useUploadState';
 import { LanguageRow } from '../account/uiLanguage';
 import { KnownRow } from '../account/KnownLanguages';
 import { inSeveral, remoteRowView } from '../account/model';
@@ -80,6 +80,7 @@ import { useInviterName } from '../account/useInviterName';
 import { useOrganizations } from '../account/useOrganizations';
 import { RemovedOrgs, RemoveOrgCard } from '../org/lazyRemoval';
 import { useUnsent } from '../account/useUnsent';
+import { unsentAfterSaves } from '../account/unsentAfterSaves';
 import { deleteThisAccount } from '../account/deleteThisAccount';
 import { reportLink } from '../passage/reportLinkModel';
 
@@ -397,17 +398,16 @@ export function SettingsHome(ctx: Ctx) {
   const diag = useDiagnosticsSwitch(ctx);
   const [blockedOpen, setBlockedOpen] = useState(false);
   const blocked = ctx.blocks.ids.length;
-  // Sync needs noticing when work is waiting to send or was refused: Sync and offline's row says so, else
+  // Sync needs noticing when work is waiting to upload or was refused: Sync and offline's row says so, else
   // how ready this device is for offline. The organization's changes count too (a language or
-  // organization made offline), as they do before sign-out.
+  // organization made offline), as they do before sign-out. The line is the only place Me says it: its number
+  // stood beside it in a badge as well, and is the sync icon's on every other screen.
   const p = ctx.language;
-  const status = useSyncStatus();
-  // One number for what waits to send, the sync icon's, as people count their work (UI audit, finding 118).
-  const work = waitingHere(status, useWaitingElsewhere(ctx));
-  const waiting = workCount(work);
-  const syncLine = meSyncLine({ refused: p.refused, refusedEvents: p.refusedEvents, live: p.live, online: p.online, work, lastSync: status.lastSync, offline });
+  const syncLine = meSyncLine({ refused: p.refused, refusedEvents: p.refusedEvents, work: useUploadState(ctx).work, offline, offersOffline: OFFERS_OFFLINE });
   // Offline, this person's recordings no teammate's phone holds come before what waits; a phone only (docs/nearby-sync-plan.md 15.5).
   const onlyHere = useOnlyHereNote(ctx);
+  // The kept backup's card is out or full: after what was refused, before what waits; a phone only (docs/backups.md).
+  const trouble = useBackupTrouble(ctx);
   const local = s.isLocal;
   // Joined has a session but first contact is still open: the card stays, and Sign out does not come yet.
   const finishing = firstContactOpen(useLocalPerson(), s.actorId);
@@ -424,8 +424,9 @@ export function SettingsHome(ctx: Ctx) {
       <Group>
         <Row icon="help" label={t('account.me.tour')} sub={t('account.me.tourSub')} help={t('account.me.tourHelp')} onPress={() => ctx.go('vision')} />
         {/* What is sent, and what comes along to the field, seen before a trip (decisions.md 61, docs/decisions/2026-11-18-sync-and-offline-one-screen.md). */}
-        <Row icon="cloud" label={t('account.sync.title')} sub={onlyHere?.line ?? syncLine} help={onlyHere?.help ?? t('account.sync.rowHelp')} onPress={() => ctx.go('sync_status')}
-          {...(waiting > 0 ? { badge: formatNumber(waiting) } : {})} />
+        <Row icon="cloud" label={syncTitle()} sub={trouble ?? onlyHere?.line ?? syncLine} help={onlyHere?.help ?? (OFFERS_OFFLINE ? t('account.sync.rowHelp') : t('account.sync.rowHelpWeb'))}
+          onPress={() => ctx.go('sync_status', trouble ? { open: 'backup' } : {})}
+          {...(trouble ? { iconColor: TINT.amberText, iconBg: TINT.amber } : {})} />
         <LanguageRow />
         {/* The languages this person knows: their helps and Bibles come first in a review (2026-12-04-each-person-sees-their-languages-first). */}
         <KnownRow ctx={ctx} last={!notifications} />
@@ -489,7 +490,11 @@ function AccountCard(props: { ctx: Ctx; name: string }) {
   const { roleName, orgName } = useAccountLine(ctx);
   const inviter = useInviterName(ctx);
   const [help, setHelp] = useState<SignInHelp | null>(null);
-  useEffect(() => { void readHelp(s.actorId).then(setHelp); }, [s.actorId]);
+  useEffect(() => {
+    let live = true;
+    void readHelp(s.actorId).then((h) => { if (live) setHelp(h); });
+    return () => { live = false; };
+  }, [s.actorId]);
   const noEmail = s.isManaged || !s.email;
   const email = noEmail ? t('account.more.noEmail') : s.email!;
   const where = `${roleName} · ${orgName}`;
@@ -763,16 +768,23 @@ export function SignOutConfirm(ctx: Ctx) {
     setError('');
     setChoosing('picture');
   }
-  async function leave() {
+  /**
+   * Leave, unless a change shown a moment ago turns out unsent once its write lands (LAN-540): a browser then stays, and
+   * the screen says what waits; a phone hands it over. False when it stayed.
+   */
+  async function leave(): Promise<boolean> {
     const { orgId, languageId, blobs } = ctx.language;
-    await leaveThisDevice(ctx.session.actorId, handsOver, { orgId, languageId, unsent: blobs.unsent });
+    const late = waiting.length === 0 && await unsentAfterSaves({ actorId: ctx.session.actorId, org: ctx.org, language: ctx.language });
+    if (late && !HANDS_OVER) return false;
+    await leaveThisDevice(ctx.session.actorId, handsOver || late, { orgId, languageId, unsent: blobs.unsent });
+    return true;
   }
   async function signOut() {
     if (finishing) return;
     if (needsPattern) { choose(); return; }
     setBusy(true);
     setError('');
-    try { await leave(); } catch (e) { setError(failure('sign out', e)); setBusy(false); }
+    try { if (!await leave()) setBusy(false); } catch (e) { setError(failure('sign out', e)); setBusy(false); }
   }
   /** Drawn once, then again to be sure; the second time saves it and signs out. */
   async function drew(dots: number[]) {
@@ -785,7 +797,7 @@ export function SignOutConfirm(ctx: Ctx) {
     try {
       // Someone took that picture meanwhile: choose again.
       if ((await setLockPattern(ctx.session.actorId, dots, picture ?? -1)).kind !== 'ok') { setBusy(false); choose(); return; }
-      await leave();
+      if (!await leave()) { setBusy(false); setChoosing(null); }
     } catch (e) { setError(failure('sign out', e)); setBusy(false); }
   }
   const blocked = waiting.length > 0 && !handsOver;
@@ -893,6 +905,8 @@ export function DeleteAccount(ctx: Ctx) {
   async function remove() {
     setBusy(true);
     try {
+      // A change shown a moment ago may still be on its way to disk: a deleted account could never send it (LAN-540).
+      if (await unsentAfterSaves({ actorId: ctx.session.actorId, org: ctx.org, language: ctx.language })) { setBusy(false); setConfirming(false); return; }
       await deleteThisAccount(ctx.session.actorId);
     } catch (e) {
       // The sheet closes so the error shows on the screen, not behind it.

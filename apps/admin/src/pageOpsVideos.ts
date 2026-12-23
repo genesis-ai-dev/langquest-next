@@ -47,10 +47,21 @@ document.addEventListener('click', (e) => {
     const ok = qa.dataset.ok === 'yes';
     if (!ok || confirm('Mark this account not an issue? Its quiet installs stop counting in the warning, now and later.')) perform({ kind: 'quiet-account', profile: qa.dataset.quiet, ok }, qa);
   }
+  const fr = e.target.closest && e.target.closest('[data-fwd-remove]');
+  if (fr && confirm('Stop the copies to ' + fr.dataset.fwdRemove + '?')) perform({ kind: 'forward-address', email: fr.dataset.fwdRemove, add: false }, fr);
   const ver = e.target.closest && e.target.closest('[data-ver]');
   if (ver && confirm((ver.dataset.decision === 'grant' ? 'Grant' : 'Decline') + ' this blue check?')) perform({ kind: 'verification', id: ver.dataset.ver, decision: ver.dataset.decision }, ver);
   const lr = e.target.closest && e.target.closest('[data-langreq]');
   if (lr && confirm(lr.dataset.decision === 'add' ? 'Confirm this language as sent? Search the list for it first: it may be there under another name.' : 'Decline this language? It leaves the list, and the apps unlink it.')) perform({ kind: 'language-request', id: lr.dataset.langreq, decision: lr.dataset.decision }, lr);
+});
+
+// ---- the addresses that get a copy of each report and contact email: Add sends the address typed ----
+document.addEventListener('submit', (e) => {
+  const form = e.target.closest && e.target.closest('[data-fwd-form]');
+  if (!form) return;
+  e.preventDefault();
+  const input = form.querySelector('input'), email = input ? input.value.trim() : '';
+  if (email) perform({ kind: 'forward-address', email, add: true }, form.querySelector('button'));
 });
 
 // ---- feedback on the tutorial videos (decisions.md 186): a yes, a no with why, or the suggestion edited; a note for the next look ----
@@ -61,7 +72,7 @@ document.addEventListener('click', (e) => {
     // The card the suggestion is on, when it is in a tab's list: its answer leaves a short card in its place.
     const a = VIDEOS && VIDEOS.admin.find((x) => x.suggestion && x.suggestion.id === id);
     const fixes = sg.dataset.kind !== 'code' && sg.dataset.kind !== 'new';
-    if (d === 'accept' && confirm('Accept this suggestion?' + (sg.dataset.kind === 'code' ? ' It goes to Linear.' : sg.dataset.kind === 'new' ? '' : ' Claude makes the change as a pull request that merges itself when its checks pass.'))) {
+    if (d === 'accept' && confirm('Accept this suggestion?' + (sg.dataset.kind === 'code' ? ' It becomes an issue.' : sg.dataset.kind === 'new' ? '' : ' Claude makes the change as a pull request that merges itself when its checks pass.'))) {
       perform({ kind: 'tutorial-suggestion', id, decision: 'accept', detail: null, reason: null }, sg, { card: a && tabCard(sg, a, {
         pill: fixes ? ['Claude acts next', 'claude'] : ['Accepted', 'done'],
         where: fixes ? ['Claude starts the change at its next fix run, ' + fixRunSaid() + '. The card is now under Automatic.', 'auto', 'Show Automatic'] : ['The card left this list.'] }) });
@@ -194,8 +205,9 @@ function pictureStrip(pictures, after) {
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-instruct]');
   if (!b || !VIDEOS) return;
-  const a = VIDEOS.admin.find((x) => cardId(x) === b.dataset.instruct);
-  const text = (($('ins-' + b.dataset.instruct) || {}).value || '').trim();
+  const a = videoCardOf(b.dataset.instruct);
+  // The box beside the button: the same card can be on the page twice (its list, and its stage's panel).
+  const text = ((b.closest('.tell').querySelector('textarea') || {}).value || '').trim();
   if (!a) return;
   if (!text) { say('Write what Claude must do first.', 'red'); sayAt(b, 'Write what Claude must do first.', 'red'); return; }
   perform({ kind: 'tutorial-note', tutorial: a.tutorial, text: text.slice(0, 2000), instruct: true, problem: a.instruct.slice(0, 200),

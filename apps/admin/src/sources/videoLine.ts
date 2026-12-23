@@ -1,6 +1,6 @@
 import type { AppFix, Suggestion } from '../../../../server/tutorialFeedback';
 import type { FixPr } from './fixes';
-import { fixNoteParts } from '../../../../scripts/card-words.mjs';
+import { triesAgain } from '../../../../scripts/watch-model.mjs';
 
 /**
  * The Tutorial videos page's timeline (pageLineVideos.ts, docs/decisions/2026-12-15-timelines-on-research-videos-and-uploads.md):
@@ -33,9 +33,6 @@ type LineFilm = { tutorial: string; language: string; madeAt: string };
 
 /** What Claude changes in a video itself: its script, screens or voice, or what an admin told it. */
 const FIXABLE = new Set(['script', 'screen', 'voice', 'instruction']);
-/** A failed change Claude tries again by itself, up to 3 times, for 3 days, when one of these stopped it (sources/videos.ts RETRIES). */
-const RETRIES = 3;
-const RETRIED: readonly string[] = ['filmHeld', 'checksFailed', 'tooSlow', 'broke'];
 
 /** The moments of one change. films: the films of its video in its language, any order. */
 export function changeMoments(s: LineSuggestion, films: LineFilm[], prs: FixPr[] | null | undefined, now: number): LineChange['moments'] {
@@ -51,7 +48,9 @@ export function changeMoments(s: LineSuggestion, films: LineFilm[], prs: FixPr[]
     const work: LineChange['moments'] = [{ at: app.askedAt, st: 'app' }];
     // A fix that waits on the admin (sources/videos.ts appStage: yours, none) waits until an instruction on its
     // issue ("merge it", or what to change): then the agent team has it, until it answers.
-    if (fix && fix.decision !== 'merge') {
+    // Claude's own hand-over that has no answer yet is tried again: nobody has to act (scripts/user-issues.mjs retake).
+    const tried = app.byClaude && app.notes[0] && !app.notes[0].answeredAt;
+    if (fix && fix.decision !== 'merge' && !tried) {
       work.push({ at: fix.at, st: 'you' });
       for (const n of [...app.notes].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
         if (!(Date.parse(n.at) > Date.parse(fix.at))) continue;
@@ -65,7 +64,8 @@ export function changeMoments(s: LineSuggestion, films: LineFilm[], prs: FixPr[]
     if (app.filmedAt) m.push({ at: app.filmedAt, st: 'filmed' });
     return m;
   }
-  if (!FIXABLE.has(s.kind)) return [...m, { at: s.decidedAt, st: 'linear' }];
+  // The app's words of one language that Claude found clear, and a problem that is gone, are Claude's too.
+  if (!FIXABLE.has(s.kind) && !s.clear && !s.fix) return [...m, { at: s.decidedAt, st: 'linear' }];
   m.push({ at: s.decidedAt, st: 'claude' });
   const fix = s.fix;
   if (!fix) return m;
@@ -79,10 +79,7 @@ export function changeMoments(s: LineSuggestion, films: LineFilm[], prs: FixPr[]
   if (fix.state === 'failed') {
     if (s.fixedBy) m.push({ at: fix.at, st: 'you' }, { at: s.fixedBy.mergedAt, st: 'film' }, { at: s.fixedBy.filmedAt, st: 'filmed' });
     // Claude tries again by itself (sources/videos.ts retrying): it stays Claude's.
-    else {
-      const retrying = (fix.tries ?? RETRIES) < RETRIES && now - Date.parse(fix.at) < 3 * 24 * 3600_000 && /^why=/.test(fix.note ?? '') && RETRIED.includes(fixNoteParts(fix.note, false).why);
-      m.push({ at: fix.at, st: retrying ? 'claude' : 'you' });
-    }
+    else m.push({ at: fix.at, st: triesAgain(fix, now) ? 'claude' : 'you' });
   }
   return m;
 }

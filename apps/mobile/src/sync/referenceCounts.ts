@@ -73,20 +73,23 @@ export function referenceState(): ReferenceState {
 }
 
 /**
- * How much of a passage's reference audio is on this device: `total` leaves
- * out what cannot come, which `full` and `unavailable` count instead.
+ * How much of a passage's reference audio is on this device, or of several
+ * passages' together, a chapter more than one of them wants once: `total`
+ * leaves out what cannot come, which `full` and `unavailable` count instead.
  */
-export function referenceCounts(unitId: string): { here: number; total: number; full: number; unavailable: number } {
+export function referenceCounts(units: string | readonly string[]): { here: number; total: number; full: number; unavailable: number } {
+  let all = 0;
   let here = 0;
   let full = 0;
   let unavailable = 0;
-  const keys = current.wanted.get(unitId) ?? [];
+  const keys = typeof units === 'string' ? current.wanted.get(units) ?? [] : new Set(units.flatMap((u) => current.wanted.get(u) ?? []));
   for (const key of keys) {
+    all++;
     if (current.here.has(key)) here++;
     else if (current.missing.get(key) === 'full') full++;
     else if (current.missing.get(key) === 'unavailable') unavailable++;
   }
-  return { here, total: keys.length - full - unavailable, full, unavailable };
+  return { here, total: all - full - unavailable, full, unavailable };
 }
 
 /** Have this passage's wants been worked out, so that `referenceCounts` is the whole answer? */
@@ -99,7 +102,7 @@ export function referenceComing(unitId: string): boolean {
   return (current.wanted.get(unitId) ?? []).some((key) => current.coming.has(key));
 }
 
-/** How many chapters of reference audio are coming down now, for every kept passage (syncScreenModel.ts `downloadsNow`). */
+/** How many chapters of reference audio are coming down now, for every kept passage (syncStanding.ts `downloadsNow`). */
 export function referenceComingCount(): number {
   return current.coming.size;
 }

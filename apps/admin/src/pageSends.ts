@@ -122,7 +122,7 @@ function recordSaid(r) {
     suggestion_accepted: 'accepted Claude\'s suggestion', suggestion_rejected: 'rejected Claude\'s suggestion', suggestion_edited: 'changed the words of Claude\'s suggestion',
     tutorial_note: String(r.detail || '').startsWith('instruction:') || !ok ? 'sent an instruction to Claude' : 'added a note for Claude\'s next look',
     user_issue_note: 'sent an instruction to Claude',
-    issue_claim: 'claimed the issue', issue_release: 'released the claim', issue_close: 'closed the issue in Linear',
+    issue_claim: 'claimed the issue', issue_release: 'released the claim', issue_close: 'closed the issue',
     reply_posted: 'posted the reply on YouTube', reply_none: 'said that no reply is needed', reply_open: 'put the reply back on the list',
     suggested: 'suggested a change', answered: r.detail === 'changed' ? 'answered and changed the draft fix' : r.detail === 'none' ? 'wrote no answer' : 'answered',
     fix: FIX_DONE[r.detail] || 'changed the video',
@@ -213,7 +213,7 @@ function pruneSends() {
   for (const [key, s] of SENDS) {
     if (s.state !== 'sent' || key.startsWith('ask:')) continue;
     if (key.startsWith('video:')) {
-      const a = VIDEOS && VIDEOS.admin.find((x) => 'video:' + cardId(x) === key);
+      const a = videoCardOf(key.slice(6));
       if (!a || (a.instructed && sendHeld(s, [a.instructed]))) SENDS.delete(key);
     } else {
       const issue = key.slice(6);

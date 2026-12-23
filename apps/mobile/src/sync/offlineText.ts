@@ -1,7 +1,5 @@
 // What is kept on this phone, and how it is said (sync/offline.tsx).
-import type { OfflineSummary, UnitOffline } from '@langquest-next/core';
-import { t } from '../i18n';
-import { formatBytes } from '../i18n/format';
+import type { UnitOffline } from '@langquest-next/core';
 import { noStudyCounts, studyCounts, studyKnown, studyRevision, type StudyTypeCounts } from '../study/studyFiles';
 import { bibleTextCounts, bibleTextKnown, bibleTextRevision } from './bibleTextCounts';
 import { referenceCounts, referenceKnown, referenceRevision } from './referenceCounts';
@@ -34,6 +32,30 @@ export type KeptOffline = UnitOffline & {
 /** What a passage kept by nobody counts of its reference material: none of it. */
 const NO_MATERIAL = { studyHere: 0, studyTotal: 0, studyUnknown: false, refHere: 0, refTotal: 0, refUnknown: false, textHere: 0, textTotal: 0, textUnknown: false } as const;
 export const noMaterial = (): Omit<KeptOffline, keyof UnitOffline> => ({ ...NO_MATERIAL, studyBy: noStudyCounts() });
+
+/**
+ * The reference material of a group's kept passages counted together, a file that several of them share once: a book's
+ * one Bible text document counted for each of its 28 passages, and its picture for each that shows it, so the book said
+ * more files were to come than there were. What a book's bar, its download's sheet and a teammate's save all count
+ * (bookDownloadModel.ts `downloadPartsOf`).
+ */
+export interface Material {
+  study: StudyTypeCounts;
+  reference: { here: number; total: number };
+  text: { here: number; total: number };
+  /** Files that cannot come to this phone now, left out of the totals. */
+  cannot: number;
+}
+
+export function materialOf(unitIds: readonly string[]): Material {
+  const study = studyCounts(unitIds);
+  const reference = referenceCounts(unitIds);
+  const text = bibleTextCounts(unitIds);
+  return {
+    study: study.by, reference: { here: reference.here, total: reference.total }, text: { here: text.here, total: text.total },
+    cannot: study.refused + reference.unavailable + reference.full + text.unavailable
+  };
+}
 
 export const materialUnknown = (u: KeptOffline): boolean => u.studyUnknown || u.refUnknown || u.textUnknown;
 
@@ -93,31 +115,6 @@ export function referenceStanding(unitId: string): string {
     study.here, study.total, study.refused, studyKnown(unitId), ref.here, ref.total, ref.full, ref.unavailable, referenceKnown(unitId),
     text.here, text.total, text.unavailable, bibleTextKnown(unitId)
   ].join(' ');
-}
-
-/** The whole scope: audio from core, with passages counted ready only once their study files are here too. */
-export type OfflineOverview = OfflineSummary & { studyToFetch: number };
-
-/** Words for a Map row's screen reader label. */
-export function offlineWords(u: KeptOffline | undefined): string {
-  if (!u?.reason) return t('offline.audioNotKept');
-  if (u.ready) return t('offline.onDevice');
-  // Its recordings are here and its reference material not worked out yet: nothing is coming down, the device is still checking.
-  return (u.studyUnknown || u.refUnknown) && u.toFetch === 0 ? t('offline.summary.checking') : t('offline.downloading');
-}
-
-/** Settings' one line. */
-export function offlineLine(s: OfflineOverview | null): string {
-  if (!s) return t('offline.summary.checking');
-  if (s.kept === 0) return t('offline.summary.noneKept');
-  if (s.ready === s.kept) return t('offline.summary.allReady', { count: s.kept });
-  const size = s.bytesToFetch ? formatBytes(s.bytesToFetch) : null;
-  const studyFiles = s.studyToFetch ? t('offline.summary.studyFiles', { count: s.studyToFetch }) : null;
-  const counts = { ready: s.ready, count: s.kept };
-  if (size && studyFiles) return t('offline.summary.someReadyAudioStudy', { ...counts, size, studyFiles });
-  if (size) return t('offline.summary.someReadyAudio', { ...counts, size });
-  if (studyFiles) return t('offline.summary.someReadyStudy', { ...counts, studyFiles });
-  return t('offline.summary.someReady', counts);
 }
 
 /** Whole sentences, one after another. */

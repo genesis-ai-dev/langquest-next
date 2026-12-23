@@ -1,20 +1,20 @@
-// Put one hosted environment's secrets where they are used
+// Put production's secrets where they are used
 // (docs/environments.md). Deploys never carry secrets; this is the one way
 // they reach Cloudflare, Supabase, GitHub and EAS, run by a person when a
 // secret changes.
 //
-//   npm run secrets -- preview                compare (names only), ask, apply
+//   npm run secrets -- production             compare (names only), ask, apply
 //   npm run secrets -- production --check     exit 1 if anything is missing or differs
-//   npm run secrets -- preview --yes          apply without asking
+//   npm run secrets -- production --yes       apply without asking
 //   npm run secrets -- production --only eas  the same for EAS's secrets alone, needing
 //                                             neither Supabase nor Cloudflare
 //
-// Sources: the encrypted .env.<env> at the repository root, the project ref
-// in supabase/config.toml [remotes.<env>], and the project's service-role key,
+// Sources: the encrypted .env.production at the repository root, the project ref
+// in supabase/config.toml [remotes.production], and the project's service-role key,
 // read from Supabase each time rather than stored. Destinations: each
 // Worker's secrets, the Edge Function secrets, the Gemini key as a GitHub
 // Actions secret of this repository and the App Store key as a secret of EAS's
-// production environment (production's file only), the two Vault
+// production environment, the two Vault
 // secrets the push delivery cron job reads, and that job itself (by running its
 // scheduling migration again, which also keeps the projection pass off
 // pg_cron: it runs in the Worker's job container, decisions.md 141, 148).
@@ -34,7 +34,7 @@ import { authArgs, targetArgs } from './cloudflare-deploy.mjs';
 import { HOSTED, decrypt, envKeyNames, parseJsonc, projectRef, root, secretsPath } from './env-files.mjs';
 
 /**
- * The ops dashboard's (apps/admin, docs/admin.md), production only and each
+ * The ops dashboard's (apps/admin, docs/admin.md), each
  * optional: one read-only token per provider. Who may open it is not a
  * secret: Global Viewers (npm run global-viewer). Named
  * ADMIN_* so none stands in for a CLI's own login (SUPABASE_ACCESS_TOKEN,
@@ -44,29 +44,30 @@ export const ADMIN_KEYS = ['ADMIN_CLOUDFLARE_TOKEN', 'ADMIN_CLOUDFLARE_LOGS_TOKE
   'ADMIN_GOOGLE_PLAY_KEY', 'ADMIN_APP_STORE_KEY'];
 
 /**
- * Keys .env.<env> may hold. DIAG_DATABASE_URL is read on a laptop (npm run diag -- --hosted) and by
+ * Keys .env.production may hold. DIAG_DATABASE_URL is read on a laptop (npm run diag -- --hosted) and by
  * the admin Worker; V2_DATABASE_URL (scripts/v2-access.sh) goes to the app's Worker for the v2
  * import's job (decisions.md 141) and is read on a laptop by npm run v2 -- --production.
  * GEMINI_API_KEY is the tutorial videos' voice and translations (docs/tutorial-videos.md):
- * production's goes to this repository's GitHub Actions secrets, for the nightly filming
+ * it goes to this repository's GitHub Actions secrets, for the nightly filming
  * (.github/workflows/tutorials.yml), and is read on a laptop. YOUTUBE_CLIENT_ID and
  * YOUTUBE_CLIENT_SECRET are the OAuth client the tutorial channels are connected with and
  * published to (docs/tutorial-videos.md), for the app's Worker and its job. The comments job
- * (decisions.md 186) reads the comments with that client. LINEAR_API_KEY, a Linear personal
- * API key, is how the app's Worker and its comments job file an accepted code change in Linear and
- * the ops dashboard closes an issue there; production's goes to GitHub too, for every workflow that
- * reads or changes Linear (docs/decisions/2026-12-02-one-linear-key-from-the-production-file.md).
+ * (decisions.md 186) reads the comments with that client. LINEAR_API_KEY is retired: the issues left
+ * Linear for the database on 2026-12-22 (docs/issues-plan.md), so the file may still hold it, and this
+ * script places it nowhere. ISSUES_DEPLOY_KEY, 32 random bytes as hex, lets the store deploys on EAS
+ * (apps/mobile/.eas/workflows/deploy-to-testers.yml, scripts/linear-sync.mjs), which have no GitHub
+ * token, report to the app Worker's /api/issues: it goes to the Worker and to EAS (EAS_KEYS).
  * CLAUDE_CODE_OAUTH_TOKEN signs Claude's nightly look at the videos' feedback
  * (.github/workflows/tutorial-review.yml) and the nightly filming's frame check (tutorials.yml,
  * e2e/tutorials/frame-check.ts) in to a Claude plan: made by `claude setup-token`,
- * it lasts a year, and production's goes to this repository's GitHub Actions secrets. Anyone
+ * it lasts a year, and goes to this repository's GitHub Actions secrets. Anyone
  * on the team can replace it with their own plan's. AGENT_TEAM_CLAUDE_TOKEN is the same kind of
  * token from a Claude account billed to the organization, for the agent team that fixes user issues
- * (.github/workflows/user-issues.yml, docs/agent-team.md); production's goes to GitHub too, and the
+ * (.github/workflows/user-issues.yml, docs/agent-team.md); it goes to GitHub too, and the
  * team does nothing without it. APP_STORE_REVIEW_KEY is the App Store
  * Connect key (App Manager) that sends new iPhone builds to App Review, and PLAY_REVIEW_KEY the
  * Google Play service account key that moves new Android builds from internal testing to
- * production review: production's go to EAS (EAS_KEYS). NEARBY_SIGNING_KEY is the app Worker's
+ * production review: both go to EAS (EAS_KEYS). NEARBY_SIGNING_KEY is the app Worker's
  * Ed25519 key for nearby sync's certificates and attestations (docs/nearby-sync-plan.md 5.12), one
  * compact JWK with its kid, made by scripts/nearby-signing-key.sh, whose public half is in the
  * Worker's NEARBY_CERT_KEYS var and the app's EXPO_PUBLIC_NEARBY_CERT_KEYS. BACKUP_SERVER_KEYS is the
@@ -75,29 +76,29 @@ export const ADMIN_KEYS = ['ADMIN_CLOUDFLARE_TOKEN', 'ADMIN_CLOUDFLARE_LOGS_TOKE
  * holds them only to pass to the job that opens an uploaded backup. APK_R2_ACCESS_KEY_ID and
  * APK_R2_SECRET_ACCESS_KEY are the S3 credentials of an R2 token limited to the carried builds'
  * bucket, with which scripts/carried-build.mjs checks for and puts each carried APK
- * (docs/nearby-sync-plan.md 14.4): production's go to EAS (EAS_KEYS). CLAUDE_READ_DATABASE_URL and
+ * (docs/nearby-sync-plan.md 14.4): both go to EAS (EAS_KEYS). CLAUDE_READ_DATABASE_URL and
  * AGENT_READ_DATABASE_URL are the read gate's two read-only logins, claude_reader and agent_reader
  * (scripts/claude-read-access.sh, docs/production-reads.md): each goes to a Hyperdrive config of its
  * own, never to a Worker. CLAUDE_READ_TOKEN is the bearer token Claude's cloud threads send the gate;
- * the admin Worker gets only its SHA-256 (CLAUDE_READ_TOKEN_SHA256). OPS_RUN_GITHUB_TOKEN, production
- * only, is a fine-grained GitHub token for this repository with only Actions: Read and write: the app's
+ * the admin Worker gets only its SHA-256 (CLAUDE_READ_TOKEN_SHA256). OPS_RUN_GITHUB_TOKEN
+ * is a fine-grained GitHub token for this repository with only Actions: Read and write: the app's
  * Worker starts the watch or card-questions.yml with it when an admin sends Claude a message from the
  * ops dashboard (apps/web/worker/startRun.ts); without it the message waits for the schedule.
  */
-export const FILE_KEYS = ['INVITE_RELAY_SECRET', 'PUSH_DELIVERY_SECRET', 'DIAG_DATABASE_URL', 'BIBLE_BRAIN_ACCESS_KEY', 'V2_SUPABASE_ANON_KEY', 'V2_DATABASE_URL', 'WEBHOOK_POKE_SECRET', 'GEMINI_API_KEY', 'YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET', 'LINEAR_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'AGENT_TEAM_CLAUDE_TOKEN', 'APP_STORE_REVIEW_KEY', 'PLAY_REVIEW_KEY', 'APK_R2_ACCESS_KEY_ID', 'APK_R2_SECRET_ACCESS_KEY', 'NEARBY_SIGNING_KEY', 'BACKUP_SERVER_KEYS', 'CLAUDE_READ_DATABASE_URL', 'AGENT_READ_DATABASE_URL', 'CLAUDE_READ_TOKEN', 'OPS_RUN_GITHUB_TOKEN', ...ADMIN_KEYS];
+export const FILE_KEYS = ['INVITE_RELAY_SECRET', 'PUSH_DELIVERY_SECRET', 'DIAG_DATABASE_URL', 'BIBLE_BRAIN_ACCESS_KEY', 'V2_SUPABASE_ANON_KEY', 'V2_DATABASE_URL', 'WEBHOOK_POKE_SECRET', 'GEMINI_API_KEY', 'YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET', 'LINEAR_API_KEY', 'ISSUES_DEPLOY_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'AGENT_TEAM_CLAUDE_TOKEN', 'APP_STORE_REVIEW_KEY', 'PLAY_REVIEW_KEY', 'APK_R2_ACCESS_KEY_ID', 'APK_R2_SECRET_ACCESS_KEY', 'NEARBY_SIGNING_KEY', 'BACKUP_SERVER_KEYS', 'CLAUDE_READ_DATABASE_URL', 'AGENT_READ_DATABASE_URL', 'CLAUDE_READ_TOKEN', 'OPS_RUN_GITHUB_TOKEN', ...ADMIN_KEYS];
 export const REQUIRED_KEYS = ['INVITE_RELAY_SECRET', 'PUSH_DELIVERY_SECRET'];
 /**
  * Placed when the file has them, never required: the Worker answers without
  * them (the Bible routes say 503), so neither a deploy nor this script waits
  * for one. Not in the Worker's `secrets.required` for the same reason.
  */
-export const OPTIONAL_KEYS = ['BIBLE_BRAIN_ACCESS_KEY', 'V2_SUPABASE_ANON_KEY', 'V2_DATABASE_URL', 'WEBHOOK_POKE_SECRET', 'YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET', 'LINEAR_API_KEY', 'NEARBY_SIGNING_KEY', 'BACKUP_SERVER_KEYS'];
+export const OPTIONAL_KEYS = ['BIBLE_BRAIN_ACCESS_KEY', 'V2_SUPABASE_ANON_KEY', 'V2_DATABASE_URL', 'WEBHOOK_POKE_SECRET', 'YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET', 'ISSUES_DEPLOY_KEY', 'NEARBY_SIGNING_KEY', 'BACKUP_SERVER_KEYS'];
 
 /** The repository whose Actions secrets this script sets: the Gemini key and the Claude token, which no production system reads (decisions.md 183, 186). */
 export const GITHUB_REPO = 'genesis-ai-dev/langquest-next';
 
 /**
- * Production's secrets for EAS, which its workflows read on Expo's servers:
+ * The secrets for EAS, which its workflows read on Expo's servers:
  * the App Store key that `scripts/app-store-review.mjs` sends new iPhone
  * builds to App Review with, and the Play key that `scripts/play-review.mjs`
  * sends new Android builds to production review with (decisions.md 157),
@@ -107,7 +108,7 @@ export const GITHUB_REPO = 'genesis-ai-dev/langquest-next';
  * an EAS variable with secret visibility, readable by EAS's jobs and builds
  * only, never in a UI.
  */
-export const EAS_KEYS = ['APP_STORE_REVIEW_KEY', 'PLAY_REVIEW_KEY', 'APK_R2_ACCESS_KEY_ID', 'APK_R2_SECRET_ACCESS_KEY'];
+export const EAS_KEYS = ['APP_STORE_REVIEW_KEY', 'PLAY_REVIEW_KEY', 'APK_R2_ACCESS_KEY_ID', 'APK_R2_SECRET_ACCESS_KEY', 'ISSUES_DEPLOY_KEY'];
 /** The folder that holds the EAS project (eas.json, the project id), where `eas env:*` runs. */
 export const EAS_PROJECT = 'apps/mobile';
 /** Destinations that `--only` can apply alone. */
@@ -116,11 +117,9 @@ export const ONLY = ['eas'];
 /** LangQuest v2's production project, read (never written) by the v2 import and v2-sign-in (docs/v2-import.md). */
 export const V2_SUPABASE_URL = 'https://unsxkmlcyxgtgmtzfonb.supabase.co';
 
-/** Where the app's Worker answers in an environment, from its own routes. */
-export function appUrl(environment) {
-  const config = parseJsonc(readFileSync(join(root, WORKERS.app), 'utf8'));
-  const routes = environment === 'production' ? config.routes : config.env?.[environment]?.routes;
-  return `https://${routes[0].pattern}`;
+/** Where the app's Worker answers, from its own routes. */
+export function appUrl() {
+  return `https://${parseJsonc(readFileSync(join(root, WORKERS.app), 'utf8')).routes[0].pattern}`;
 }
 
 /** Read by the database's webhook poke (decisions.md 95). */
@@ -133,15 +132,9 @@ export const WORKERS = {
   admin: 'apps/admin/wrangler.jsonc'
 };
 
-/** The Workers an environment has: the admin page has no preview copy. */
-export const workersIn = (environment) =>
-  Object.fromEntries(Object.entries(WORKERS).filter(([worker]) => worker !== 'admin' || environment === 'production'));
-
-/** The account's workers.dev subdomain, where the invite-email Workers answer. */
+/** The account's workers.dev subdomain, where the invite-email Worker answers. */
 export const WORKERS_SUBDOMAIN = 'blue-darkness-7674';
-const inviteEmailName = parseJsonc(readFileSync(join(root, WORKERS['invite-email']), 'utf8')).name;
-export const relayUrl = (environment) =>
-  `https://${inviteEmailName}${environment === 'production' ? '' : `-${environment}`}.${WORKERS_SUBDOMAIN}.workers.dev/send-invite`;
+export const RELAY_URL = `https://${parseJsonc(readFileSync(join(root, WORKERS['invite-email']), 'utf8')).name}.${WORKERS_SUBDOMAIN}.workers.dev/send-invite`;
 
 /** The one pg_cron job that needs these secrets: it calls the Edge Function push-delivery every minute (decisions.md 68, 148). */
 export const CRON_JOB = 'langquest-push-delivery';
@@ -216,7 +209,7 @@ export function withHyperdriveId(configText, id, binding = 'DIAG') {
 }
 
 /** Every secret, by where it goes. */
-export function destinations(environment, values, ref, serviceRoleKey) {
+export function destinations(values, ref, serviceRoleKey) {
   return {
     workers: {
       app: {
@@ -228,51 +221,47 @@ export function destinations(environment, values, ref, serviceRoleKey) {
         ...(values.V2_DATABASE_URL ? { V2_DATABASE_URL: values.V2_DATABASE_URL } : {}),
         // Connect YouTube and the publish job (decisions.md 180): both or neither, as one is no use alone.
         ...(values.YOUTUBE_CLIENT_ID && values.YOUTUBE_CLIENT_SECRET ? { YOUTUBE_CLIENT_ID: values.YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET: values.YOUTUBE_CLIENT_SECRET } : {}),
-        // An accepted code change to Linear (decisions.md 186), and an issue closed from its card on the ops dashboard and its state
-        // read there (docs/decisions/2026-11-24-close-an-issue-from-its-card.md).
-        ...(values.LINEAR_API_KEY ? { LINEAR_API_KEY: values.LINEAR_API_KEY } : {}),
+        // The store deploys on EAS report to /api/issues with it (apps/web/worker/issuesDoor.ts): refused without it.
+        ...(values.ISSUES_DEPLOY_KEY ? { ISSUES_DEPLOY_KEY: values.ISSUES_DEPLOY_KEY } : {}),
         // Nearby sync's certificates and attestations (apps/web/worker/nearby.ts): 503 until it is here.
         ...(values.NEARBY_SIGNING_KEY ? { NEARBY_SIGNING_KEY: values.NEARBY_SIGNING_KEY } : {}),
         // The server's backup keys (docs/backups.md): the Worker passes them to the job that opens an uploaded backup, and holds them nowhere else.
         ...(values.BACKUP_SERVER_KEYS ? { BACKUP_SERVER_KEYS: values.BACKUP_SERVER_KEYS } : {}),
         // A message to Claude from the ops dashboard starts its workflow at once (apps/web/worker/startRun.ts).
-        ...(environment === 'production' && values.OPS_RUN_GITHUB_TOKEN ? { OPS_RUN_GITHUB_TOKEN: values.OPS_RUN_GITHUB_TOKEN } : {})
+        ...(values.OPS_RUN_GITHUB_TOKEN ? { OPS_RUN_GITHUB_TOKEN: values.OPS_RUN_GITHUB_TOKEN } : {})
       },
       'invite-email': { INVITE_RELAY_SECRET: values.INVITE_RELAY_SECRET },
       // The ops dashboard's provider tokens, each optional. Its database logins are not Worker
       // secrets but the Hyperdrive configs' (below); never the service-role key (docs/admin.md).
       // The read gate's token only as its SHA-256 (apps/admin/src/read.ts).
-      ...(environment === 'production' && (ADMIN_KEYS.some((key) => values[key]) || values.CLAUDE_READ_TOKEN) ? {
+      ...(ADMIN_KEYS.some((key) => values[key]) || values.CLAUDE_READ_TOKEN ? {
         admin: {
           ...Object.fromEntries(ADMIN_KEYS.filter((key) => values[key]).map((key) => [key, values[key]])),
           ...(values.CLAUDE_READ_TOKEN ? { CLAUDE_READ_TOKEN_SHA256: createHash('sha256').update(values.CLAUDE_READ_TOKEN).digest('hex') } : {})
         }
       } : {})
     },
-    // Each login the file has, by its binding; null when it has none (preview has no such login).
-    hyperdrive: environment === 'production' && Object.values(HYPERDRIVES).some((h) => values[h.key])
+    // Each login the file has, by its binding; null when it has none.
+    hyperdrive: Object.values(HYPERDRIVES).some((h) => values[h.key])
       ? Object.fromEntries(Object.entries(HYPERDRIVES).filter(([, h]) => values[h.key]).map(([binding, h]) => [binding, { connectionString: values[h.key] }]))
       : null,
     // The nightly filming's voice and frame check (.github/workflows/tutorials.yml), Claude's nightly look at
-    // the videos' feedback (tutorial-review.yml), the survey of Bible Brain's numberings (bible-survey.yml),
-    // and Linear for linear-sync.yml, the watch and the rest that file or move issues there.
+    // the videos' feedback (tutorial-review.yml) and the survey of Bible Brain's numberings (bible-survey.yml).
+    // The workflows that file or move issues need no key: the issues door lets them in by their OIDC token.
     // Never a production key: scripts/workflows.test.ts.
-    github: environment === 'production' ? {
+    github: {
       ...(values.GEMINI_API_KEY ? { GEMINI_API_KEY: values.GEMINI_API_KEY } : {}),
       ...(values.BIBLE_BRAIN_ACCESS_KEY ? { BIBLE_BRAIN_ACCESS_KEY: values.BIBLE_BRAIN_ACCESS_KEY } : {}),
-      // The same key as the app's Worker, so both act in Linear as one account
-      // (docs/decisions/2026-12-02-one-linear-key-from-the-production-file.md).
-      ...(values.LINEAR_API_KEY ? { LINEAR_API_KEY: values.LINEAR_API_KEY } : {}),
       ...(values.CLAUDE_CODE_OAUTH_TOKEN ? { CLAUDE_CODE_OAUTH_TOKEN: values.CLAUDE_CODE_OAUTH_TOKEN } : {}),
       // The agent team's own Claude token (docs/agent-team.md), from an account billed to the organization.
       ...(values.AGENT_TEAM_CLAUDE_TOKEN ? { AGENT_TEAM_CLAUDE_TOKEN: values.AGENT_TEAM_CLAUDE_TOKEN } : {})
-    } : {},
+    },
     // EAS's production environment: the store keys for the App Review and Play review steps (decisions.md 157).
-    eas: environment === 'production' ? Object.fromEntries(EAS_KEYS.filter((key) => values[key]).map((key) => [key, values[key]])) : {},
+    eas: Object.fromEntries(EAS_KEYS.filter((key) => values[key]).map((key) => [key, values[key]])),
     // Read with Deno.env.get in supabase/functions. The relay URL is public
     // but has no other way into a function.
     functions: {
-      INVITE_RELAY_URL: relayUrl(environment),
+      INVITE_RELAY_URL: RELAY_URL,
       INVITE_RELAY_SECRET: values.INVITE_RELAY_SECRET,
       PUSH_DELIVERY_SECRET: values.PUSH_DELIVERY_SECRET,
       // v2's publishable key is public (its app ships it); without it, signing in with a v2 account answers 503.
@@ -283,7 +272,7 @@ export function destinations(environment, values, ref, serviceRoleKey) {
       langquest_project_url: `https://${ref}.supabase.co`,
       langquest_push_delivery_secret: values.PUSH_DELIVERY_SECRET,
       // Read by events_notify (WEBHOOK_MIGRATION); without them it pokes nobody and the cron catches up.
-      ...(values.WEBHOOK_POKE_SECRET ? { langquest_dashboard_url: appUrl(environment), langquest_webhook_poke_secret: values.WEBHOOK_POKE_SECRET } : {})
+      ...(values.WEBHOOK_POKE_SECRET ? { langquest_dashboard_url: appUrl(), langquest_webhook_poke_secret: values.WEBHOOK_POKE_SECRET } : {})
     }
   };
 }
@@ -396,9 +385,9 @@ export function unreadable(what, output, otherwise = '', profile = authArgs()[1]
 }
 
 /** A Worker's secret names, or null when the Worker does not exist; any other failure stops the script. */
-function workerSecretNames(worker, environment) {
+function workerSecretNames(worker) {
   try {
-    const listed = JSON.parse(run('wrangler', ['secret', 'list', ...targetArgs(WORKERS[worker], environment), '--format', 'json', ...authArgs()]));
+    const listed = JSON.parse(run('wrangler', ['secret', 'list', ...targetArgs(WORKERS[worker]), '--format', 'json', ...authArgs()]));
     return listed.map((s) => s.name);
   } catch (err) {
     const output = err instanceof Error ? err.message : String(err);
@@ -459,7 +448,7 @@ function hostedState(environment, ref, wanted) {
   const scheduled = jobs.includes(CRON_JOB) && !jobs.includes(RETIRED_JOB);
   const absent = [];
   const workers = Object.fromEntries(Object.keys(wanted.workers).map((worker) => {
-    const present = workerSecretNames(worker, environment);
+    const present = workerSecretNames(worker);
     if (present === null) absent.push(worker);
     return [worker, Object.fromEntries(Object.keys(wanted.workers[worker]).map((name) =>
       [name, present?.includes(name) ? 'set' : 'missing']))];
@@ -506,7 +495,7 @@ export function summarize(state) {
   let behind = false;
   const mark = (s) => (s === 'same' || s === 'set' ? '✓' : s === 'missing' ? '+' : '~');
   for (const [worker, names] of Object.entries(state.workers ?? {})) {
-    // A deployed environment's Workers all exist, so this is most often the wrong account.
+    // The Workers all exist, so this is most often the wrong account.
     if (state.absent?.includes(worker)) {
       lines.push(`  ! ${worker} Worker is not on the Cloudflare account wrangler is signed in to (npx wrangler whoami); applying makes it there`);
       behind = true;
@@ -594,9 +583,9 @@ async function confirm(question) {
 
 /** `--only eas`: EAS's secrets alone, with no Supabase project or Cloudflare login. */
 async function applyEasOnly(environment, file, values, { check, yes }) {
-  const wanted = destinations(environment, values, '', '').eas;
+  const wanted = destinations(values, '', '').eas;
   if (!Object.keys(wanted).length) {
-    console.log(`${file} holds none of EAS's secrets (${EAS_KEYS.join(', ')}; production only), so there is nothing to apply.`);
+    console.log(`${file} holds none of EAS's secrets (${EAS_KEYS.join(', ')}), so there is nothing to apply.`);
     return;
   }
   console.log(`Comparing ${file} with EAS's ${environment} environment:`);
@@ -620,7 +609,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const { environment } = args;
   if (!HOSTED.includes(environment) || args.unknown || (args.only !== null && !ONLY.includes(args.only)) || (args.check && args.yes)) {
-    console.error(`usage: npm run secrets -- <preview|production> [--check|--yes] [--only ${ONLY.join('|')}]`);
+    console.error(`usage: npm run secrets -- production [--check|--yes] [--only ${ONLY.join('|')}]`);
     process.exit(2);
   }
   const file = secretsPath(environment);
@@ -630,7 +619,7 @@ async function main() {
     process.exit(1);
   }
   if (args.only === 'eas') return applyEasOnly(environment, file, decrypt(file, EAS_KEYS), args);
-  const values = decrypt(file, [...REQUIRED_KEYS, ...OPTIONAL_KEYS, ...(environment === 'production' ? ['DIAG_DATABASE_URL', 'CLAUDE_READ_DATABASE_URL', 'AGENT_READ_DATABASE_URL', 'CLAUDE_READ_TOKEN', 'GEMINI_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'AGENT_TEAM_CLAUDE_TOKEN', 'OPS_RUN_GITHUB_TOKEN', ...EAS_KEYS, ...ADMIN_KEYS] : [])]);
+  const values = decrypt(file, [...REQUIRED_KEYS, ...OPTIONAL_KEYS, 'DIAG_DATABASE_URL', 'CLAUDE_READ_DATABASE_URL', 'AGENT_READ_DATABASE_URL', 'CLAUDE_READ_TOKEN', 'GEMINI_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'AGENT_TEAM_CLAUDE_TOKEN', 'OPS_RUN_GITHUB_TOKEN', ...EAS_KEYS, ...ADMIN_KEYS]);
   const missing = REQUIRED_KEYS.filter((name) => !values[name]);
   if (missing.length) {
     console.error(`x ${file} is missing ${missing.join(', ')}.`);
@@ -654,7 +643,7 @@ async function main() {
     console.error(`x project ${ref} reported no service_role key`);
     process.exit(1);
   }
-  const wanted = destinations(environment, values, ref, serviceRoleKey);
+  const wanted = destinations(values, ref, serviceRoleKey);
 
   console.log(`Comparing ${file} with ${environment} (project ${ref}):`);
   // What is hosted, and its summary: applying reads the first (the Hyperdrive config, retired secrets), the person the second.
@@ -672,7 +661,7 @@ async function main() {
 
   for (const [worker, secrets] of Object.entries(wanted.workers)) {
     withTempFile('secrets.json', JSON.stringify(secrets), (f) =>
-      run('wrangler', ['secret', 'bulk', f, ...targetArgs(WORKERS[worker], environment), ...authArgs()]));
+      run('wrangler', ['secret', 'bulk', f, ...targetArgs(WORKERS[worker]), ...authArgs()]));
   }
   for (const [binding, { connectionString }] of Object.entries(wanted.hyperdrive ?? {})) applyHyperdrive(binding, connectionString, hosted.hyperdrive[binding]);
   for (const [name, value] of Object.entries(wanted.github)) setGithubSecret(name, value);

@@ -375,14 +375,14 @@ Steps:
 Expected:
 - Steps 2–3:
   - Every action shows its usual toast.
-  - My Work shows the "Offline" chip, then "{n} to send".
+  - My Work's sync icon says "Offline", then "Offline, {n} passages waiting to upload".
 - Step 4:
   - The app opens on My Work.
   - The three versions and the requests are still there.
   - Me shows the passages as kept.
 - Step 5:
   - The chip goes away within 30 seconds.
-  - Sync's "Audio uploading" ends at "Up to date".
+  - Sync and offline's "Uploads" ends at "All uploaded".
 - Step 6: REV sees three checks asked. Each version plays all the way through.
 
 ### JRN-013 A shared phone: one person's unsent work goes as theirs after they sign out
@@ -396,7 +396,7 @@ Steps:
 5. Wait for sync. Open P-Q2.
 
 Expected:
-- Step 3: the title reads "Sign out?". The body begins "Still to send:" and says the work "will still be sent, as you, when this device is online". The button is enabled.
+- Step 3: the title reads "Sign out?". The body begins "Waiting to upload:" and says the work "will still be uploaded, as you, when this device is online". The button is enabled.
 - Step 5:
   - P-Q2's new version is credited to TRANS, not REV.
   - REV's Sync shows nothing refused.

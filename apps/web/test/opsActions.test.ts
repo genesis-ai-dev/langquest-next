@@ -1,7 +1,7 @@
 import { readBeside } from '../../../scripts/testFiles';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {} }));
+vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {}, DurableObject: class {} }));
 const { ACTION_NAMES, act, instructIssue, parseAction, PUBLISH_MAX } = await import('../worker/opsActions');
 const { CHANNELS, signState } = await import('../../../server/youtube');
 type Deps = Parameters<typeof act>[0];
@@ -28,7 +28,7 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
   const runs: string[] = [];
   return {
     rows, done, runs,
-    startRun: async (workflow) => { runs.push(workflow); return 'started'; },
+    startRun: async (workflow, inputs) => { runs.push(inputs ? `${workflow} ${JSON.stringify(inputs)}` : workflow); return 'started'; },
     whoIs: async (token) => (token === 'aal2' ? { profileId: VIEWER, aal: 'aal2' } : token === 'aal1' ? { profileId: VIEWER, aal: 'aal1' } : null),
     globalViewerOn: async (_profile, aal) => aal === 'aal2',
     setFeedbackStatus: async (id, status) => { done.push(`feedback ${id} ${status}`); return id === FEEDBACK; },
@@ -41,6 +41,11 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
     approveTutorials: async (items, by) => { done.push(`approve ${items.length} by ${by}`); return items.length; },
     addNote: async (tutorial, text, by) => { done.push(`note ${tutorial} ${text} by ${by}`); },
     replyDone: async (id, state, by) => { done.push(`reply ${id} ${state} by ${by}`); return id === REQUEST ? 'ok' : 'not_found'; },
+    staffIssue: async (by, op, p) => {
+      done.push(`staff ${op} ${JSON.stringify(p)} by ${by}`);
+      if (p['issue'] === 'LAN-999') return null;
+      return op === 'new' ? { issue: 'LAN-580', number: 580 } : op === 'comment' ? 'c0000000-0000-4000-8000-000000000001' : { issue: p['issue'], state: p['state'] ?? 'Todo' };
+    },
     closeIssue: async (issue, as) => { done.push(`close ${issue} ${as}`); return as === 'completed' ? 'Live' : 'Canceled'; },
     issueStates: async (issues) => { done.push(`states ${issues.join(',')}`); return issues.map((issue) => ({ issue, state: 'Live', closed: true, closedAt: '2026-10-28T08:00:00Z', fixedBy: 700 })); },
     keepIssueStates: async (states) => { done.push(`keep ${states.map((x) => x.issue + ':' + x.state).join(',')}`); return states.length; },
@@ -51,7 +56,12 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
       return issue === 'LAN-500' ? (claim ? 'taken' : 'not_yours') : claim ? 'claimed' : 'released';
     },
     setFilming: async (language, on, by) => { done.push(`filming ${language} ${on} by ${by}`); return on ? 'on' : 'off'; },
+    setSetting: async (key, value, by) => { done.push(`setting ${key} ${value} by ${by}`); },
     markQuietAccount: async (profile, ok, by) => { done.push(`quiet ${profile} ${ok} by ${by}`); return profile === QUIET ? (ok ? 'marked' : 'unmarked') : 'not_found'; },
+    forwardAddress: async (email, add, by) => {
+      done.push(`forward ${add ? 'add' : 'remove'} ${email} by ${by}`);
+      return email === 'full@example.org' ? 'full' : email === 'on@example.org' ? (add ? 'exists' : 'removed') : add ? 'added' : 'missing';
+    },
     instruct: async (row, by) => { done.push(`instruct ${JSON.stringify(row)} by ${by}`); return SUGGESTION; },
     instructIssue: async (issue, text, by) => { done.push(`issue ${issue} ${text} by ${by}`); return issue === 'LAN-284' ? SUGGESTION : issue === 'LAN-285' ? 'full' : 'not_found'; },
     resolveLines: async (lines, by) => { done.push(`resolve ${JSON.stringify(lines)} by ${by}`); return lines.length; },
@@ -72,6 +82,10 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
       done.push(`suggestion ${id} ${decision} ${item ?? '-'} by ${by}`);
       return id === ANSWERED ? 'not_found' : decision === 'hide' ? 'hidden' : item ?? ITEM;
     },
+    saveMap: async (a, by) => { done.push(`map ${a.draft} ${a.name} ${a.version.id} after ${a.after} by ${by}`); return a.after === ANSWERED ? 'changed' : 'saved'; },
+    removeMap: async (id, by) => { done.push(`map off ${id} by ${by}`); return id === ITEM; },
+    // Marks and Turn into an issue: reportActions.test.ts tests them.
+    markReport: async () => 'marked', reportForIssue: async () => null, createIssue: async () => null, reportFiled: async () => 'filed',
     now: () => NOW,
     ...over
   };
@@ -92,6 +106,46 @@ describe('the ops dashboard\'s actions', () => {
     for (const bad of [{ kind: 'quiet-account' }, { kind: 'quiet-account', profile: 'x', ok: true }, { kind: 'quiet-account', profile: QUIET }, { kind: 'quiet-account', profile: QUIET, ok: 'yes' }]) {
       expect(parseAction(bad)).toBeNull();
     }
+  });
+
+  it('changes how much a stage of the tutorial videos does at a time, within its limits, and records it', async () => {
+    for (const bad of [{ key: 'lookFilms', value: 4 }, { key: 'lookFilms', value: 101 }, { key: 'filmLanguages', value: 9 }, { key: 'fixChanges', value: 0 }, { key: 'fixChanges', value: 2.5 }, { key: 'toString', value: 5 }, { key: 'lookFilms' }]) {
+      expect(parseAction({ kind: 'tutorial-setting', ...bad })).toBeNull();
+    }
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'tutorial-setting', key: 'lookFilms', value: 60 })).toEqual({ ok: true, result: 'set' });
+    expect(d.done).toEqual([`setting lookFilms 60 by ${VIEWER}`]);
+    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'tutorial_setting', target: 'lookFilms=60', result: 'ok' }]);
+  });
+
+  it('keeps a version of a drawn map for the team, says when somebody else saved first, and takes a draft off the list', async () => {
+    const save = { kind: 'map-save', draft: ITEM, name: ' Draft 1 ', version: { id: SUGGESTION, claude: false, name: null, what: ['Moved "Film"'] }, after: null, map: { v: 3, stages: [], areas: [] } };
+    for (const bad of [{ draft: 'x' }, { name: '' }, { name: 'x'.repeat(61) }, { version: { ...save.version, id: '1' } }, { version: { ...save.version, what: 'x' } }, { after: 'x' }, { map: [] }, { map: { stages: [], areas: [], x: 'y'.repeat(240_000) } }]) {
+      expect(parseAction({ ...save, ...bad })).toBeNull();
+    }
+    const d = deps();
+    expect(await act(d, 'aal2', save)).toEqual({ ok: true, result: 'saved' });
+    expect(await act(d, 'aal2', { ...save, after: ANSWERED })).toEqual({ ok: true, result: 'changed' });
+    expect(await act(d, 'aal2', { kind: 'map-remove', draft: ITEM })).toEqual({ ok: true, result: 'removed' });
+    expect(await act(d, 'aal2', { kind: 'map-remove', draft: ANSWERED })).toMatchObject({ ok: false, status: 404 });
+    expect(d.done[0]).toBe(`map ${ITEM} Draft 1 ${SUGGESTION} after null by ${VIEWER}`);
+    expect((d.rows as { action: string; result: string; detail?: string }[]).map((r) => [r.action, r.result, r.detail])).toEqual([['map_save', 'ok', undefined], ['map_save', 'refused', 'changed'], ['map_remove', 'ok', undefined], ['map_remove', 'refused', 'not_found']]);
+  });
+
+  it('starts Claude\'s look, the filming or the changes that wait now, and says when GitHub did not', async () => {
+    expect(parseAction({ kind: 'tutorial-start', what: 'guardrails' })).toBeNull();
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'look' })).toEqual({ ok: true, result: 'started' });
+    expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'film' })).toEqual({ ok: true, result: 'started' });
+    expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'change' })).toEqual({ ok: true, result: 'started' });
+    expect(d.runs).toEqual(['tutorial-review.yml', 'tutorials.yml', 'tutorial-review.yml {"changes":"true"}']);
+    expect(d.rows).toEqual([
+      { profileId: VIEWER, action: 'tutorial_look', target: 'tutorial-review.yml', result: 'ok', detail: 'started' },
+      { profileId: VIEWER, action: 'tutorial_film', target: 'tutorials.yml', result: 'ok', detail: 'started' },
+      { profileId: VIEWER, action: 'run_job', target: 'tutorial-changes', result: 'ok', detail: 'started' }
+    ]);
+    expect((await act(deps(), 'aal1', { kind: 'tutorial-start', what: 'look' })).ok).toBe(false);
+    expect(await act(deps({ startRun: async () => 'refused_403' }), 'aal2', { kind: 'tutorial-start', what: 'look' })).toMatchObject({ ok: false, status: 502 });
   });
 
   it('turns a language\'s nightly filming on or off as the person who pressed it, and records it', async () => {
@@ -520,12 +574,13 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     }
   });
 
-  it('keeps an instruction as an accepted change by this person, and records which', async () => {
+  it('keeps an instruction as an accepted change by this person, starts the run that makes it, and records both', async () => {
     const d = deps();
     const sent = { kind: 'tutorial-note', tutorial: 'answer-feedback', text: 'Change the script.', instruct: true, problem: 'Answer feedback (en): the film fails', language: 'en', inputs: [REQUEST] };
-    expect(await act(d, 'aal2', sent)).toEqual({ ok: true, result: 'instructed' });
+    expect(await act(d, 'aal2', sent)).toEqual({ ok: true, result: 'instructed', run: 'started' });
+    expect(d.runs).toEqual(['tutorial-review.yml {"changes":"true"}']);
     expect(d.done).toEqual([`instruct ${JSON.stringify({ tutorial: 'answer-feedback', text: 'Change the script.', problem: 'Answer feedback (en): the film fails', language: 'en', inputs: [REQUEST] })} by ${VIEWER}`]);
-    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'tutorial_note', target: 'answer-feedback', result: 'ok', detail: `instruction:${SUGGESTION}` }]);
+    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'tutorial_note', target: 'answer-feedback', result: 'ok', detail: `instruction:${SUGGESTION}:run:started` }]);
     const aal1 = deps();
     expect(await act(aal1, 'aal1', sent)).toMatchObject({ ok: false, status: 403 });
     expect(aal1.done).toEqual([]);
@@ -585,10 +640,10 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     expect(d.rows).toEqual([{ profileId: VIEWER, action: 'suggestion_accepted', target: CODE, result: 'ok', detail: 'LAN-170' }]);
     const e = deps({ fileSuggestion: async () => null });
     expect(await act(e, 'aal2', { kind: 'tutorial-suggestion', id: CODE, decision: 'accept' })).toEqual({ ok: true, result: 'accepted:waiting' });
-    const { LinearError } = await import('../../../server/linear');
-    const f = deps({ fileSuggestion: async () => { throw new LinearError('ratelimited'); } });
+    const { IssueError } = await import('../../../server/issues');
+    const f = deps({ fileSuggestion: async () => { throw new IssueError('db'); } });
     expect(await act(f, 'aal2', { kind: 'tutorial-suggestion', id: CODE, decision: 'accept' })).toEqual({ ok: true, result: 'accepted:waiting' });
-    expect(f.rows).toEqual([{ profileId: VIEWER, action: 'suggestion_accepted', target: CODE, result: 'ok', detail: 'linear_ratelimited' }]);
+    expect(f.rows).toEqual([{ profileId: VIEWER, action: 'suggestion_accepted', target: CODE, result: 'ok', detail: 'issues_db' }]);
     // A script change never goes to Linear.
     const g = deps();
     expect(await act(g, 'aal2', { kind: 'tutorial-suggestion', id: SUGGESTION, decision: 'accept' })).toEqual({ ok: true, result: 'accepted' });
@@ -634,6 +689,30 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
   });
 });
 
+describe('the list that gets a copy of each report and contact email', () => {
+  it('takes one address to add or take off, and never logs the address', async () => {
+    expect(parseAction({ kind: 'forward-address', email: ' Ana@Example.ORG ', add: true })).toEqual({ kind: 'forward-address', email: 'ana@example.org', add: true });
+    for (const email of ['not an address', 'a@b', 'a@example.org\r\nBcc: b@example.org', 'a@example.org,b@example.org', 'x'.repeat(250) + '@example.org']) {
+      expect(parseAction({ kind: 'forward-address', email, add: true })).toBeNull();
+    }
+    expect(parseAction({ kind: 'forward-address', email: 'a@example.org', add: 'yes' })).toBeNull();
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'forward-address', email: 'ana@example.org', add: true })).toEqual({ ok: true, result: 'added' });
+    expect(await act(d, 'aal2', { kind: 'forward-address', email: 'on@example.org', add: false })).toEqual({ ok: true, result: 'removed' });
+    expect(await act(d, 'aal2', { kind: 'forward-address', email: 'on@example.org', add: true })).toMatchObject({ ok: false, status: 400, error: 'That address is on the list already.' });
+    expect(await act(d, 'aal2', { kind: 'forward-address', email: 'full@example.org', add: true })).toMatchObject({ ok: false, status: 400 });
+    expect(await act(d, 'aal2', { kind: 'forward-address', email: 'gone@example.org', add: false })).toMatchObject({ ok: false, status: 404 });
+    expect(d.done.filter((x) => x.startsWith('forward'))).toEqual([
+      `forward add ana@example.org by ${VIEWER}`, `forward remove on@example.org by ${VIEWER}`, `forward add on@example.org by ${VIEWER}`,
+      `forward add full@example.org by ${VIEWER}`, `forward remove gone@example.org by ${VIEWER}`
+    ]);
+    expect((d.rows as { action: string; target: string; result: string; detail?: string }[]).map((r) => [r.action, r.target, r.result, r.detail])).toEqual([
+      ['forward_add', 'forward list', 'ok', undefined], ['forward_remove', 'forward list', 'ok', undefined], ['forward_add', 'forward list', 'refused', 'exists'],
+      ['forward_add', 'forward list', 'refused', 'full'], ['forward_remove', 'forward list', 'refused', 'missing']
+    ]);
+  });
+});
+
 describe('the names a tap is logged under', () => {
   it('are the names server/opsActionsSmoke.sql logs on the database, where the log\'s check must allow each one', () => {
     // A name the check does not allow refused every Close on an issue's card with "It did not work (Error)".
@@ -646,7 +725,53 @@ describe('the names a tap is logged under', () => {
   });
 });
 
-describe('an issue closed from its card, and its state in Linear at once (docs/decisions/2026-11-24-close-an-issue-from-its-card.md)', () => {
+describe('the Issues page files, comments on and changes issues by the person\'s name (docs/issues-plan.md)', () => {
+  it('takes a title with words, a comment with words, and only the states a person may set', () => {
+    expect(parseAction({ kind: 'issue-new', title: '  Record   closes the app ', description: 'a\r\nb' }))
+      .toEqual({ kind: 'issue-new', title: 'Record closes the app', description: 'a\nb', priority: 0, labels: [], assignee: null });
+    expect(parseAction({ kind: 'issue-new', title: 'T', priority: 2, labels: [' Bug '], assignee: 'Carl Sauder' }))
+      .toEqual({ kind: 'issue-new', title: 'T', description: '', priority: 2, labels: ['Bug'], assignee: 'Carl Sauder' });
+    expect(parseAction({ kind: 'issue-comment', issue: 'LAN-12', body: 'Seen again.' })).toEqual({ kind: 'issue-comment', issue: 'LAN-12', body: 'Seen again.' });
+    expect(parseAction({ kind: 'issue-change', issue: 'LAN-12', state: 'In Progress', assignee: '' })).toEqual({ kind: 'issue-change', issue: 'LAN-12', state: 'In Progress', assignee: null });
+    expect(parseAction({ kind: 'issue-change', issue: 'LAN-12', priority: 1 })).toEqual({ kind: 'issue-change', issue: 'LAN-12', priority: 1 });
+    // Why: Deploying, Verifying and Outage belong to the deploy's lanes (scripts/linear-sync.mjs), never to a tap.
+    for (const bad of [{ kind: 'issue-new', title: ' ' }, { kind: 'issue-new', title: 'x'.repeat(251) }, { kind: 'issue-new', title: 'T', priority: 5 },
+      { kind: 'issue-new', title: 'T', labels: 'Bug' }, { kind: 'issue-comment', issue: 'LAN-12', body: '  ' }, { kind: 'issue-comment', issue: 'lan-12', body: 'x' },
+      { kind: 'issue-change', issue: 'LAN-12' }, { kind: 'issue-change', issue: 'LAN-12', state: 'Deploying' }, { kind: 'issue-change', issue: 'LAN-12', state: 'Outage' },
+      { kind: 'issue-change', issue: 'LAN-12', priority: 1.5 }]) {
+      expect(parseAction(bad), JSON.stringify(bad)).toBeNull();
+    }
+  });
+
+  it('files a new issue, comments and changes one as the person, keeps a new state on the dashboard, and logs each', async () => {
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'issue-new', title: 'Record closes the app', description: 'd', priority: 2 })).toEqual({ ok: true, result: 'LAN-580' });
+    expect(await act(d, 'aal2', { kind: 'issue-comment', issue: 'LAN-12', body: 'Seen again.' })).toEqual({ ok: true, result: 'ok' });
+    expect(await act(d, 'aal2', { kind: 'issue-change', issue: 'LAN-12', state: 'Canceled' })).toEqual({ ok: true, result: 'Canceled' });
+    expect(d.done).toEqual([
+      `staff new {"title":"Record closes the app","description":"d","priority":2,"labels":[],"assignee":null} by ${VIEWER}`,
+      `staff comment {"issue":"LAN-12","body":"Seen again."} by ${VIEWER}`,
+      `staff change {"issue":"LAN-12","state":"Canceled"} by ${VIEWER}`,
+      'keep LAN-12:Canceled'
+    ]);
+    expect(d.rows).toEqual([
+      { profileId: VIEWER, action: 'issue_new', target: 'new issue', result: 'ok', detail: 'LAN-580' },
+      { profileId: VIEWER, action: 'issue_comment', target: 'LAN-12', result: 'ok' },
+      { profileId: VIEWER, action: 'issue_change', target: 'LAN-12', result: 'ok' }
+    ]);
+  });
+
+  it('says when there is no such issue, and refuses anyone but a Global Viewer on aal2', async () => {
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'issue-comment', issue: 'LAN-999', body: 'x' })).toEqual({ ok: false, status: 404, error: 'There is no such issue.' });
+    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'issue_comment', target: 'LAN-999', result: 'refused', detail: 'not_found' }]);
+    const refused = deps();
+    expect(await act(refused, 'aal1', { kind: 'issue-new', title: 'T' })).toMatchObject({ ok: false, status: 403 });
+    expect(refused.done).toEqual([]);
+  });
+});
+
+describe('an issue closed from its card, and its state on the dashboard at once (docs/decisions/2026-11-24-close-an-issue-from-its-card.md)', () => {
   it('takes an issue and done or no fix needed, and at most 100 issues to read', () => {
     expect(parseAction({ kind: 'issue-close', issue: 'LAN-327', as: 'completed' })).toEqual({ kind: 'issue-close', issue: 'LAN-327', as: 'completed' });
     expect(parseAction({ kind: 'issue-close', issue: 'LAN-327', as: 'canceled' })).toEqual({ kind: 'issue-close', issue: 'LAN-327', as: 'canceled' });
@@ -667,10 +792,10 @@ describe('an issue closed from its card, and its state in Linear at once (docs/d
 
   it('says so when Linear is not set up, or refuses', async () => {
     expect(await act(deps({ closeIssue: async () => null }), 'aal2', { kind: 'issue-close', issue: 'LAN-327', as: 'canceled' }))
-      .toMatchObject({ ok: false, status: 503, error: 'Linear is not set up here. Close it in Linear.' });
-    const { LinearError } = await import('../../../server/linear');
-    const d = deps({ closeIssue: async () => { throw new LinearError('not_found'); } });
-    expect(await act(d, 'aal2', { kind: 'issue-close', issue: 'LAN-9999', as: 'canceled' })).toMatchObject({ ok: false, status: 502, error: 'It did not work (linear_not_found).' });
+      .toMatchObject({ ok: false, status: 503, error: 'The issues are not set up here.' });
+    const { IssueError } = await import('../../../server/issues');
+    const d = deps({ closeIssue: async () => { throw new IssueError('not_found'); } });
+    expect(await act(d, 'aal2', { kind: 'issue-close', issue: 'LAN-9999', as: 'canceled' })).toMatchObject({ ok: false, status: 502, error: 'It did not work (issues_not_found).' });
     expect(d.done).toEqual([]);
   });
 

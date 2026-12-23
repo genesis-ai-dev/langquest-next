@@ -13,7 +13,6 @@ import type { ScreenId } from '../shell/flow';
 import { t } from '../i18n';
 import type { IconName } from '../ui/kit';
 import { andList, feedbackSource, kindInSentence, versionTitle, when } from './passageView';
-import { formatNumber } from '../i18n/format';
 import type { GuideWait } from '../study/prefetchModel';
 import { studySummary, type StudyProgress } from '../study/progress';
 import { canGo, type Session } from '../shell/session';
@@ -563,13 +562,13 @@ export function lastCheckLine(p: Pick<PassageState, 'reviews' | 'versions'>, kin
   const r = lastReview(p, kindId);
   if (!r) return null;
   const who = feedbackSource(r, name);
-  const version = formatNumber(r.versionN);
+  const version = r.versionN;
   if (r.outcome === 'looks_good') return t('passage.ask.last.good', { name: who, version });
   if (r.outcome === 'recorded') return t('passage.ask.last.recorded', { name: who, version });
   if (r.response?.decision === 'kept') return t('passage.ask.last.kept', { name: who, version });
   const answer = r.response?.decision === 'revised' ? p.versions.find((v) => v.takeId === r.response!.revisedTakeId)?.n : undefined;
   return answer !== undefined
-    ? t('passage.ask.last.answered', { name: who, version, answer: formatNumber(answer) })
+    ? t('passage.ask.last.answered', { name: who, version, answer })
     : t('passage.ask.last.changes', { name: who, version });
 }
 

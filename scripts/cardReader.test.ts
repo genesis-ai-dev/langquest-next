@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { esc } from '../apps/admin/src/pageBase';
 import { ISSUE_LOGIC } from '../apps/admin/src/pageIssues';
-import { askedOf, cardOf, faceOf, firstSaid, mendPrompt, READER_LIMITS, READER_SYSTEM, readerArgs, readerPrompt, readSaid, sentencesOf } from './card-reader.mjs';
+import { askedOf, cardOf, CHAT_READER_SYSTEM, CHAT_WRITER_SYSTEM, chatLines, chatOf, chatReaderArgs, chatReaderPrompt, chatWriterArgs, chatWriterPrompt, faceOf, firstSaid, mendedFix, READER_LIMITS, READER_SYSTEM, readerArgs, readerPrompt, nightlyTitle, readSaid, saidBackOf, sentencesOf, withFirstSaid, WRITER_SYSTEM, writerArgs, writerPrompt, writtenChatOf, writtenOf } from './card-reader.mjs';
 
 /**
  * The fresh reader of an issue card (docs/decisions/2026-12-18-a-fresh-reader-checks-each-issue-card.md). Caleb
@@ -55,7 +55,7 @@ describe('the reader', () => {
   it('asks where, which, who and what the person sees, and never for code', () => {
     for (const w of ['which screen', 'which list', 'nightly test', 'web app', 'what does the person see', 'Do not ask for file names']) expect(READER_SYSTEM).toContain(w);
     // Its examples are not the words of the card it was made for, so a test on that card proves something.
-    expect(READER_SYSTEM).not.toMatch(/French|lose the tap/);
+    expect(READER_SYSTEM).not.toMatch(/French|lose the tap|film|peer check|merge it/);
   });
 
   it('keeps only questions about a line of the face, short, with words that line holds', () => {
@@ -80,13 +80,82 @@ describe('the reader', () => {
     expect(askedOf(many, f)).toHaveLength(READER_LIMITS.asked);
   });
 
-  it('tells the manager each question, and to change only the words, from facts, then check them', () => {
-    const p = mendPrompt([{ line: 'see', field: 'problem', words: 'ticks French', question: 'On which page?' }, { line: 'fix', field: 'solution', words: '', question: 'What changes for admins?' }]);
-    expect(p).toContain('1. In `card.problem`, the words "ticks French": On which page?');
-    expect(p).toContain('2. In `card.solution`: What changes for admins?');
-    expect(p).toContain('never guess');
-    expect(p).toContain('Change nothing else in the file');
-    expect(p).toContain('node /srv/agent/tools/card-words.mjs .user-issues/fix.json');
+  it('says the card back in its own words, and asks about the link, how much, an untaught name and lines that do not join (LAN-295, 2026-12-21)', () => {
+    for (const w of ['say the card back in your own words', 'The link', 'How much', 'A name that the card did not teach', 'Lines that do not join', '"said"']) expect(READER_SYSTEM).toContain(w);
+    const said = 'A page changed on Dec 18. All the nightly films now fail. Translators get new films.';
+    expect(saidBackOf(JSON.stringify({ said, asked: [] }))).toBe(said);
+    expect(saidBackOf('{"asked":[]}')).toBe('');
+    expect(saidBackOf('not JSON')).toBe('');
+    expect(saidBackOf(JSON.stringify({ said: 'word '.repeat(READER_LIMITS.said + 1) }))).toBe('');
+  });
+
+  it('reads the title of a card, but not a nightly test\'s name (LAN-295: "all of the nightly films ... or one in particular?")', () => {
+    const card = { ...lan514, title: 'Three tutorial films stopped updating, so the nightly filming fails each night' };
+    const f = faceOf(card);
+    expect(f[0]).toMatchObject({ key: 'title', field: 'title', text: card.title });
+    expect(faceOf(lan514).some((l) => l.key === 'title')).toBe(false);
+    expect(nightlyTitle(lan514.title)).toBe(true);
+    const written = writtenOf(JSON.stringify({ lines: [{ line: 'title', said: 'Watch how plays old films of 3 videos since Dec 18.' }] }), f);
+    expect(written).toEqual({ title: 'Watch how plays old films of 3 videos since Dec 18' });
+    expect(writtenOf(JSON.stringify({ lines: [{ line: 'title', said: 'word '.repeat(13) }] }), f)).toEqual({});
+    expect(mendedFix({ verdict: 'fix', card }, written).card.title).toBe('Watch how plays old films of 3 videos since Dec 18');
+  });
+
+  it('gives the writer the reader\'s own words, to compare with the facts, even with no question', () => {
+    const f = faceOf(lan514);
+    const said = 'An admin ticks a language. The tick can go away.';
+    const p = writerPrompt(lan514, f, [], said);
+    expect(p).toContain('The reader said the card back as:\n\n' + said);
+    expect(p).toContain('The reader asked:\n\nNothing.');
+    expect(WRITER_SYSTEM).toContain('Compare those words with the facts of the card');
+    expect(WRITER_SYSTEM).toContain('one chain');
+    expect(writerArgs(lan514, f, [], said)[1]).toBe(p);
+    // Without the reader's words, the prompt is as before.
+    expect(writerPrompt(lan514, f, [])).not.toContain('said the card back');
+  });
+
+  it('gives a short writer the whole card and each question, never the manager\'s session', () => {
+    const f = faceOf(lan514);
+    const asked = [{ line: 'see', field: 'problem', words: 'ticks French', question: 'On which page?' }, { line: 'fix', field: 'solution', words: '', question: 'What changes for admins?' }];
+    const card = { ...lan514, causeProof: 'The test ticks French on the Languages page while it loads.' };
+    const p = writerPrompt(card, f, asked);
+    // The facts under Details are the writer's facts.
+    expect(p).toContain('causeProof: The test ticks French on the Languages page while it loads.');
+    expect(p).toContain('The test failed once');
+    expect(p).toContain('1. see, the words "ticks French": On which page?');
+    expect(p).toContain('2. fix: What changes for admins?');
+    expect(WRITER_SYSTEM).toContain('Never guess');
+    const args = writerArgs(card, f, asked);
+    expect(args[args.indexOf('--tools') + 1]).toBe('');
+    expect(args).toContain('--no-session-persistence');
+    expect(args).not.toContain('--resume');
+  });
+
+  it('keeps only one short sentence for a line of the face', () => {
+    const f = faceOf(lan514);
+    const said = 'On the Languages page of the web app, an organization admin can lose a tick on French.';
+    expect(writtenOf(JSON.stringify({ lines: [{ line: 'see', said }] }), f)).toEqual({ problem: said });
+    expect(writtenOf(JSON.stringify({ lines: [
+      { line: 'title', said },
+      { line: 'why', said: 'Too short.' },
+      { line: 'fix', said: 'One sentence here. And a second one.' },
+      { line: 'see', said: 'No end mark on this sentence at all' },
+      { line: 'why', said: Array(READER_LIMITS.first + 1).fill('word').join(' ') + '.' }
+    ] }), f)).toEqual({});
+    expect(writtenOf('{"lines":[]}', f)).toEqual({});
+    expect(writtenOf('not json', f)).toBeNull();
+  });
+
+  it('puts the new first sentence in place and keeps the rest of the line and the file', () => {
+    expect(withFirstSaid('An admin  ticks\n French. The test failed once.', 'A new first sentence here.')).toBe('A new first sentence here. The test failed once.');
+    expect(withFirstSaid('', 'Only this one now.')).toBe('Only this one now.');
+    const fix = { verdict: 'fix', why: 'x', card: lan514 };
+    const next = mendedFix(fix, { problem: 'On the Languages page, an admin can lose a tick.', title: 'Not this.' });
+    expect(next.card.problem).toBe('On the Languages page, an admin can lose a tick. The test failed once.');
+    expect(next.card.title).toBe(lan514.title);
+    expect(next.card.known).toBe(lan514.known);
+    expect(next.verdict).toBe('fix');
+    expect(mendedFix(fix, null)).toBe(fix);
   });
 
   it('logs counts only, never the words of the card or the questions', () => {
@@ -94,6 +163,61 @@ describe('the reader', () => {
       .toBe('the card reader, read 1: 3 questions (see 2, fix 1)');
     expect(readSaid(2, [])).toBe('the card reader, read 2: 0 questions');
     expect(readSaid(1, null)).toBe('the card reader, read 1: no answer it could read');
+  });
+});
+
+// The chat of LAN-539 that Caleb could not follow (2026-12-22): "I have no idea what it's talking about."
+const lan539 = {
+  fix: {
+    verdict: 'unconfirmed', noFix: 'The cause is not proven.', summary: 'On Dec 18 the nightly Android test tapped the close button, and the recording screen stayed open. Pull request 1342 makes the test wait for the second microphone question.',
+    answer: 'No. The failure did not happen again in 11 Android runs today, and the draft fix\'s reason is wrong.\n\nAndroid asked again at once in all 11 runs, and close went back each time.',
+    offer: 'Put back main\'s steps in the microphone test, so that the test keeps no wait that was made for the wrong reason.'
+  },
+  issue: { title: 'Nightly: REC-020 Microphone permission refused [Android emulator]', instructions: [{ at: 'x', text: 'See if you can reproduce this issue' }] }
+};
+
+describe('the reader of a reply in Talk with Claude (LAN-539, 2026-12-22)', () => {
+  const chat = chatOf(lan539.fix, lan539.issue)!;
+  it('reads only what the dashboard shows: the title, the admin\'s words, the reply and the button', () => {
+    const p = chatReaderPrompt(chat);
+    for (const w of ['Microphone permission refused', 'See if you can reproduce', 'close went back each time', 'Put back main\'s steps']) expect(p).toContain(w);
+    expect(p).not.toContain('1342');
+    expect(chatLines(chat).map((l) => l.key)).toEqual(['answer', 'offer']);
+    expect(chatReaderPrompt({ ...chat, offer: '' })).toContain('There is no button.');
+    // No message of an admin, or no reply: nothing to read.
+    expect(chatOf(lan539.fix, { title: 'x' })).toBeNull();
+    expect(chatOf({ ...lan539.fix, answer: '' }, lan539.issue)).toBeNull();
+    expect(chatOf(null, lan539.issue)).toBeNull();
+    // Its examples are not the words of the chat it was made for.
+    expect(CHAT_READER_SYSTEM).not.toMatch(/microphone|11 runs|main's/);
+  });
+  it('gives the writer the facts, and neither session a tool', () => {
+    const asked = askedOf(JSON.stringify({ asked: [{ line: 'offer', words: 'main\'s steps', question: 'What happens when I tap?' }] }), chatLines(chat))!;
+    expect(asked).toEqual([{ line: 'offer', field: 'offer', words: 'main\'s steps', question: 'What happens when I tap?' }]);
+    const p = chatWriterPrompt(lan539.fix, chat, asked, 'Claude ran a test.');
+    for (const w of ['summary: On Dec 18', 'The reader said the chat back as:', '1. offer, the words "main\'s steps": What happens when I tap?']) expect(p).toContain(w);
+    for (const args of [chatReaderArgs(chat), chatWriterArgs(lan539.fix, chat, asked)]) {
+      expect(args[args.indexOf('--tools') + 1]).toBe('');
+      expect(args).toContain('--no-session-persistence');
+    }
+    expect(CHAT_WRITER_SYSTEM).toContain('Never guess');
+  });
+  it('keeps new words only with the same yes or no, no new number and each command', () => {
+    const of = (o: object, f: object = lan539.fix, c = chat) => writtenChatOf(JSON.stringify(o), f, c);
+    const answer = 'No. I could not make the test fail again, so the cause is still unknown.\n\nOn Dec 18 the recording screen stayed open. Today I ran the test 11 times, and the screen closed each time.';
+    const offer = 'Close the draft fix, pull request 1342. Nothing changes for translators.';
+    expect(of({ answer, offer })).toEqual({ answer, offer });
+    expect(of({ answer: answer.replace('No.', 'Yes.') })).toEqual({});
+    expect(of({ answer: answer.replace('11', '12') })).toEqual({});
+    expect(of({ offer: 'Close pull request 999. Nothing changes for translators.' })).toEqual({});
+    expect(of({ answer: 'No. ' + 'word '.repeat(300) })).toEqual({});
+    // An offer is never added.
+    expect(of({ offer }, lan539.fix, { ...chat, offer: '' })).toEqual({});
+    const run = { ...chat, answer: 'No. Run this:\n```\nnpm run diag\n```' };
+    expect(of({ answer: 'No. Run the command that reads the records.' }, lan539.fix, run)).toEqual({});
+    expect(of({ answer: 'No. Run the command that reads the records:\n```\nnpm run diag\n```' }, lan539.fix, run)).toHaveProperty('answer');
+    expect(writtenChatOf('no JSON', lan539.fix, chat)).toBeNull();
+    expect(of({})).toEqual({});
   });
 });
 
@@ -108,7 +232,8 @@ describe('the fix job', () => {
     expect(at).toBeLessThan(fixJob.indexOf('- name: The change, as a patch'));
     const step = fixJob.slice(at, fixJob.indexOf('- name:', at + 10));
     expect(step).toContain('continue-on-error: true');
-    expect(step).toContain('AGENT_RESUME: ${{ steps.manager.outputs.session_id }}');
+    // A short writer, never the manager's long session (Caleb Koster, 2026-12-21).
+    expect(step).not.toContain('AGENT_RESUME');
     expect(step).toContain('agent-sandbox.mjs" card-reader /srv/agent/repo/.user-issues/fix.json');
   });
 

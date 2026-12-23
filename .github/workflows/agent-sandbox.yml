@@ -15,6 +15,8 @@
 #   - with the agent team's token: one real Claude session as the user runs a
 #     test, opens a listed page, asks the web researcher, finds no Claude token
 #     in its shell, and writes a file the job reads;
+#   - with the same token: the fresh reader and the short writer read a reply of
+#     Claude to an admin and write it again, as the fix job does;
 #   - started by hand with `phones` (it takes about 70 minutes): the phone
 #     helper (scripts/agent-phones.mjs) refuses a change outside the app's code,
 #     then runs the user's small change in phone-tests.yml of this branch on an
@@ -32,6 +34,8 @@ on:
     paths:
       - .github/workflows/agent-sandbox.yml
       - scripts/agent-sandbox.mjs
+      - scripts/card-reader.mjs
+      - scripts/fixtures/chat-reader/**
       - scripts/agent-web.mjs
       - scripts/agent-phones.mjs
       - scripts/agent-phone.mjs
@@ -75,7 +79,7 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts, as the fix job copies them
         run: |
-          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/nightly-report.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/user-issues-plan.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-sandbox.mjs scripts/card-reader.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs scripts/agent-web.mjs scripts/agent-phones.mjs scripts/agent-phone.mjs scripts/phone-change.mjs scripts/repo-rules.mjs "$RUNNER_TEMP/watch/"
+          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/nightly-report.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/film-still.mjs scripts/user-issues-fix.mjs scripts/user-issues-plan.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/issues-door.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-sandbox.mjs scripts/card-reader.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs scripts/agent-web.mjs scripts/agent-phones.mjs scripts/agent-phone.mjs scripts/phone-change.mjs scripts/repo-rules.mjs "$RUNNER_TEMP/watch/"
           cp -a .git "$RUNNER_TEMP/base.git"
           echo '{"ids":["3f2a9c11-aaaa-bbbb-cccc-000000000001"],"words":["the recording stopped when I locked my phone"]}' > "$RUNNER_TEMP/private.json"
       - name: Make room on the disk
@@ -86,7 +90,7 @@ jobs:
           bash scripts/ci-background.sh start stack bash -c 'npm ci --no-audit --no-fund && bash scripts/ci-docker-images.sh warm && bash scripts/ci-retry-pull.sh npm run db:start && docker pull -q busybox'
       - name: Claude Code, and the user, its copy, packages and browser
         run: |
-          npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.341
+          npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.354
           node "$RUNNER_TEMP/watch/agent-sandbox.mjs" setup "$GITHUB_WORKSPACE"
           sudo install -m 644 "$RUNNER_TEMP/watch/prod-read.mjs" "$RUNNER_TEMP/watch/card-words.mjs" /srv/agent/tools/
           sudo install -m 644 "$RUNNER_TEMP/watch/agent-web.mjs" /srv/agent/tools/web.mjs
@@ -130,6 +134,25 @@ jobs:
           never sudo -u webreader curl -sS -m 8 http://127.0.0.1:47616
           must sudo -u webreader curl -sS -m 20 -f -o /dev/null https://example.com
           exit "$fail"
+      # The fresh reader and the short writer (scripts/card-reader.mjs) on the chat of LAN-539 that Caleb Koster could not
+      # follow (2026-12-22). A nightly test's words, nothing a person sent, so the log may show what they wrote.
+      - name: The readers of a card and of a reply, as in the fix job
+        if: env.HAS_TEAM_TOKEN == 'true'
+        timeout-minutes: 20
+        env:
+          AGENT_CLAUDE_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+        run: |
+          d=/srv/agent/repo/.user-issues
+          sudo mkdir -p "$d"
+          sudo cp scripts/fixtures/chat-reader/fix.json scripts/fixtures/chat-reader/issue.json "$d/"
+          sudo chown -R fixer "$d"
+          sudo --preserve-env=AGENT_CLAUDE_TOKEN,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" card-reader "$d/fix.json"
+          sudo cat "$d/fix.json" | node -e '
+            const now = JSON.parse(require("fs").readFileSync(0, "utf8")), old = JSON.parse(require("fs").readFileSync("scripts/fixtures/chat-reader/fix.json", "utf8"));
+            console.log(now.answer + "\n\n[Make this change] " + now.offer);
+            const same = ["answer", "offer"].filter((k) => now[k] === old[k]);
+            if (same.length) { console.log("::error::nobody wrote again: " + same.join(", ")); process.exit(1); }'
+          sudo rm -f "$d/fix.json" "$d/issue.json"
       - name: The unit tests and a UI test, as the user
         env:
           AGENT_STACK_STATUS: /srv/agent/stack.json

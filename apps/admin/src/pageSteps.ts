@@ -40,7 +40,10 @@ export const STEPS_CSS = String.raw`
 export const STEPS_LOGIC = String.raw`
 /** The logs a try reads (docs/production-reads.md "Logs"), in words. */
 const LOG_SAID = { 'worker-logs': 'the Cloudflare Worker logs', 'worker-builds': 'the Cloudflare deploys', 'worker-build-log': 'a Cloudflare deploy log',
-  'supabase-logs': 'the Supabase logs', 'eas-builds': 'the EAS builds', 'eas-build-log': 'an EAS build log', 'github-job-log': 'a GitHub job log' };
+  'supabase-logs': 'the Supabase logs', 'eas-builds': 'the EAS builds', 'eas-build-log': 'an EAS build log', 'github-job-log': 'a GitHub job log',
+  'github-api': 'the results of the automatic tests on GitHub', 'cloudflare-graphql': 'the Cloudflare numbers', 'cloudflare-api': 'the Cloudflare settings', 'eas-graphql': 'the records of the app builds',
+  'eas-updates': 'the list of app updates', 'eas-submissions': 'the list of builds sent to the stores', 'app-store-api': 'the App Store records', 'app-store-crash-log': 'an App Store crash report',
+  'app-store-report': 'an App Store report', 'play-crashes': 'the Google Play crash reports', 'google-play-api': 'the Google Play records', 'r2-blobs': 'the list of stored files', 'bible-brain': 'the answers of Bible Brain' };
 /** Words joined as a list: "a", "a and b", "a, b and c". */
 const listSaid = (l) => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1];
 const timesSaid = (n, what) => what + ' (' + n + (n === 1 ? ' query)' : ' queries)');
@@ -54,7 +57,7 @@ function readsSaid(r) {
   return listSaid(parts);
 }
 /** Where the watch found a kind of problem, by its family (server/userIssues.ts FAMILIES). */
-const FAMILY_SAID = { feedback: 'A person sent it from help mode.', job: 'A server job reported it.', worker: 'The web traffic showed it.', ops: 'The ops dashboard showed it.', nightly: 'A nightly test failed on a test phone or browser.', found: 'Claude found it while it answered a question or did other work.' };
+const FAMILY_SAID = { feedback: 'A person sent it from help mode.', job: 'A server job reported it.', worker: 'The web traffic showed it.', ops: 'The ops dashboard showed it.', nightly: 'A nightly test failed on a test phone or browser.', found: 'Claude found it while it answered a question or did other work.', email: 'A person sent it by email to the contact address.' };
 const MODEL_SAID = { opus: 'Opus', sonnet: 'Sonnet' };
 /** What a fix record says the team did (ops.user_issue_fixes: decision, reason, verdict). */
 function fixStepSaid(d) {
@@ -110,13 +113,13 @@ const noResult = (s, steps, now) => Boolean(steps) && s.kind === 'handed' && now
 function stepSaid(s, issue) {
   const d = s.detail || {};
   const x = { who: 'Claude', said: '', sub: '', pr: s.pr || null, run: s.run || null, look: '' };
-  if (s.kind === 'filed') return { ...x, who: 'The watch', said: 'found the problem and filed it in Linear as ' + issue, sub: FAMILY_SAID[d.family] || 'Phones and browsers reported it.' };
+  if (s.kind === 'filed') return { ...x, who: 'The watch', said: 'found the problem and filed it as ' + issue, sub: FAMILY_SAID[d.family] || 'Phones and browsers reported it.' };
   if (s.kind === 'known') return { ...x, who: 'The watch', said: 'found a new kind of this problem and added it to ' + issue, sub: FAMILY_SAID[d.family] || '' };
   if (s.kind === 'grew') return { ...x, who: 'The watch', said: 'saw more people hit it: ' + Number(d.people || 0) + ' in 7 days' };
   if (s.kind === 'taken') return { ...x, said: 'started on the instruction' };
   if (s.kind === 'handed') {
     const reads = readsSaid(d.reads);
-    return { ...x, said: 'started a try to prove the cause and fix it', sub: reads ? 'Before it starts, it reads ' + reads + '.' : '' };
+    return { ...x, said: 'started a try to prove the cause and fix it', sub: reads ? 'Before the try, Claude reads ' + reads + '.' : '' };
   }
   if (s.kind === 'plan') {
     const reads = readsSaid(d.reads);
@@ -131,10 +134,12 @@ function stepSaid(s, issue) {
     const said = fixStepSaid(d), proved = d.cause && d.causeProof && /^wrote the fix/.test(said) ? 'proved the cause and ' + said : said;
     return { ...x, said: proved, sub: [causeSaid(d), fixProofSaid(d), who].filter(Boolean).join(' '), look: d.decision === 'merge' ? 'done' : '' };
   }
+  // Linear set done with an open pull request linked: GitHub says it is open, so the step says what happened (LAN-300, 2026-12-17).
+  if (s.kind === 'merged' && typeof openPrNumbers === 'function' && openPrNumbers().includes(Number(s.pr))) return { ...x, who: '', said: issue + ' was marked done with pull request ' + (s.pr || '') + ', which is not merged.', look: 'bad' };
   if (s.kind === 'merged') return { ...x, who: '', said: 'Pull request ' + (s.pr || '') + ' merged. It fixes ' + issue + '.', look: 'done' };
-  if (s.kind === 'state') return { ...x, who: '', said: issue + ' is ' + (d.state || 'changed') + ' in Linear.' };
-  if (s.kind === 'closed') return { ...x, who: '', said: issue + ' closed in Linear' + (d.state ? ' as ' + d.state : '') + '.', look: 'done' };
-  if (s.kind === 'reopened') return { ...x, who: '', said: issue + ' is open again in Linear.', look: 'bad' };
+  if (s.kind === 'state') return { ...x, who: '', said: issue + ' is ' + (d.state || 'changed') + '.' };
+  if (s.kind === 'closed') return { ...x, who: '', said: issue + ' closed' + (d.state ? ' as ' + d.state : '') + '.', look: 'done' };
+  if (s.kind === 'reopened') return { ...x, who: '', said: issue + ' is open again.', look: 'bad' };
   return { ...x, said: String(s.kind) };
 }
 /** A step's entries: a fix the reviewer read is two steps, the fix and then the review. */
@@ -194,14 +199,12 @@ function tlineHtml(list) {
 }
 /**
  * An issue's steps on its card: the newest few at a glance, the earlier ones behind one tap, and whose turn it is now.
- * With the issue, the button that shows the agents' lanes and their tokens (pageFlow.ts), and the lanes while open.
  */
-function timelineHtml(entries, turn, issue) {
+function timelineHtml(entries, turn) {
   if (!entries.length) return '';
   const cut = entries.length > STEPS_ALL ? entries.length - STEPS_SHOWN : 0, early = entries.slice(0, cut), late = entries.slice(cut);
-  const lanes = issue && typeof flowHtml === 'function';
   return '<section class="isteps"><div class="shead"><span class="rh">Steps</span>' +
-    (turn ? '<span class="ipill ' + esc(turn[1] || '') + '">Now: ' + esc(turn[0]) + '</span>' : '') + (lanes ? flowHtml(issue) : '') + '</div>' + (lanes ? flowBody(issue) : '') +
+    (turn ? '<span class="ipill ' + esc(turn[1] || '') + '">Now: ' + esc(turn[0]) + '</span>' : '') + '</div>' +
     (early.length ? '<details><summary>Show ' + early.length + ' earlier step' + (early.length === 1 ? '' : 's') + '</summary>' + tlineHtml(early) + '</details>' : '') +
     tlineHtml(late) + '</section>';
 }
