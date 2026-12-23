@@ -1,7 +1,8 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { orgLanguages, type OrgState } from '@langquest-next/core';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { openLanguage } from './languages';
+import { TEXT } from '../storage/savedValue';
+import { useSaved } from '../storage/useSaved';
 
 /**
  * The language this person works in (MAP-7), and so the stream open:
@@ -9,10 +10,8 @@ import { openLanguage } from './languages';
  * organization on this device, else the organization's first.
  */
 export function useWorkingLanguage(org: OrgState | null, actorId: string, orgId: string, paramLanguage: string | undefined, readsAll = false) {
-  const languageKey = `language:${actorId}:${orgId}`;
-  const [savedLanguage, setSavedLanguage] = useState<string | null>(null);
-  useEffect(() => { AsyncStorage.getItem(languageKey).then(setSavedLanguage).catch(() => {}); }, [languageKey]);
-  const setLanguage = useCallback((id: string) => { setSavedLanguage(id); AsyncStorage.setItem(languageKey, id).catch(() => {}); }, [languageKey]);
+  const { value: savedLanguage, change } = useSaved(`language:${actorId}:${orgId}`, TEXT);
+  const setLanguage = useCallback((id: string) => change(() => id), [change]);
   const languageId = useMemo(() => openLanguage(org, actorId, { param: paramLanguage, saved: savedLanguage }, readsAll),
     [org, actorId, paramLanguage, savedLanguage, readsAll]);
   // A screen about a language makes it the one this person works in.

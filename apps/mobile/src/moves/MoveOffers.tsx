@@ -3,7 +3,7 @@
 // as a new item or in place of one of this organization's own, or turn it
 // down. Only someone who manages that kind here sees them.
 import { orgName, type LibraryKind } from '@langquest-next/core';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { failureMessage } from '../diagnostics/report';
 import { HelpRow } from '../helpMode/helpBadge';
@@ -13,6 +13,7 @@ import { Group, LinkBtn, PrimaryBtn, Row, SectionLabel, Sheet } from '../ui/kit'
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
+import { useFreshStart } from '../ui/useFreshStart';
 import { OrgLine } from '../verified/VerifiedSeal';
 import { offersFor, placesFor, type LibraryMove } from './model';
 import { useLibraryMoves, type TakeAnswer } from './useLibraryMoves';
@@ -57,7 +58,7 @@ function OfferSheet(props: { ctx: Ctx; move: LibraryMove; moves: ReturnType<type
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  useEffect(() => { setInto(null); setChoosing(false); setProblem(null); }, [move.id]);
+  useFreshStart(move.id, () => { setInto(null); setChoosing(false); setProblem(null); });
   const finishing = move.state === 'accepted';
 
   async function take() {

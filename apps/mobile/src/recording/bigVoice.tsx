@@ -2,7 +2,7 @@
 // a-keepWhy, r-ReviewSayWhy): tap to speak, tap to stop, then hear it back
 // or say it again. Like VoiceNote, the audio lands in the content-addressed
 // store and is named only by the event that uses it (decisions.md 30).
-import { useEffect, useInsertionEffect, useRef, useState } from 'react';
+import { useInsertionEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { AudioClip } from '../audio/audioClip';
@@ -16,6 +16,7 @@ import { txt } from '../ui/textStyles';
 import { C, radius, space, TINT, withAlpha } from '../ui/theme';
 import { useRecorder } from './useRecorder';
 import type { RecordedCard } from './useTakeDelivery';
+import { useRecordingSeconds } from './useRecordingSeconds';
 import { MicRefused } from './micRefused';
 
 export function BigVoice(props: {
@@ -35,13 +36,7 @@ export function BigVoice(props: {
     latest.current.onChange(card.ref.hash, { durationMs: card.durationMs, format: card.ref.format });
   };
   const rec = useRecorder(persist, undefined, props.ctx.language);
-  const [elapsed, setElapsed] = useState(0);
-  useEffect(() => {
-    if (!rec.manualOn) return;
-    setElapsed(0);
-    const timer = setInterval(() => setElapsed((e) => e + 1), 1000);
-    return () => clearInterval(timer);
-  }, [rec.manualOn]);
+  const elapsed = useRecordingSeconds(rec.manualOn);
   const recording = rec.manualOn;
   const toggle = useHelpSpot(props.label, t('recording.bigVoice.toggleHelp'), () => void (recording ? rec.manualUp() : rec.manualDown()));
   const again = useHelpSpot(t('recording.bigVoice.sayAgain'), t('recording.bigVoice.sayAgainHelp'), () => props.onChange(null));

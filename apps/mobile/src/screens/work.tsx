@@ -169,7 +169,7 @@ export function MyWork(ctx: Ctx) {
   const languageId = ctx.languageId;
   // Read off each passage's line (decisions.md 143), never every passage's record.
   const lines = ctx.language.lines;
-  const opened = useContext(RecentPassagesContext).list;
+  const opened = useContext(RecentPassagesContext).list();
   const lists = useMemo(() => {
     if (!state) return null;
     const forYou = highlightsOf(lines, state, actorId, { canRecord, canReview });

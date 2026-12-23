@@ -519,7 +519,7 @@ export function InviteMember(ctx: Ctx) {
         header={(back, s) => <Header title={t('org.invite.title')} sub={!s ? v.orgName : s.scope.level === 'org' ? v.orgName : s.label} onBack={back} />}
         label={(s) => t('admin.invite.teamLabel', { name: s.scope.level === 'org' ? v.orgName : s.label })}
         onDone={ctx.back}
-        {...(ctx.session.can('manage_roles') ? { onNewRole: () => ctx.go('role_editor', { roleId: 'new' }) } : {})}
+        {...(ctx.session.can('manage_roles') ? { onNewRole: (makeId: string) => ctx.go('role_editor', { roleId: 'new', makeId }) } : {})}
         disabled={scopes.length === 0 ? t('org.invite.cannot') : undefined}
         links={(roleId, s) => [
           { label: t('org.invite.byEmail'), icon: 'send' as const, help: t('org.invite.byEmailHelp'), onPress: () => setEmail({ roleId, scope: s.scope }) },

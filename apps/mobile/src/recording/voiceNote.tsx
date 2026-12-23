@@ -3,7 +3,7 @@
 // content-addressed store and is named only by the note, review or reason
 // that uses it (docs/decisions.md 30); that event is what uploads it. A
 // voice note someone records and then abandons never reaches the log.
-import { useEffect, useInsertionEffect, useRef, useState, type ReactNode } from 'react';
+import { useInsertionEffect, useRef, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { AudioClip } from '../audio/audioClip';
@@ -17,6 +17,7 @@ import { txt } from '../ui/textStyles';
 import { C, radius, space, TINT } from '../ui/theme';
 import { useRecorder } from './useRecorder';
 import type { RecordedCard } from './useTakeDelivery';
+import { useRecordingSeconds } from './useRecordingSeconds';
 import { MicRefused } from './micRefused';
 
 export function VoiceNote(props: {
@@ -35,13 +36,7 @@ export function VoiceNote(props: {
   // note itself is saved.
   const persist = (card: RecordedCard) => { latest.current.onChange(card.ref.hash, { durationMs: card.durationMs, format: card.ref.format }); };
   const rec = useRecorder(persist, undefined, props.ctx.language);
-  const [elapsed, setElapsed] = useState(0);
-  useEffect(() => {
-    if (!rec.manualOn) return;
-    setElapsed(0);
-    const timer = setInterval(() => setElapsed((e) => e + 1), 1000);
-    return () => clearInterval(timer);
-  }, [rec.manualOn]);
+  const elapsed = useRecordingSeconds(rec.manualOn);
   const toggle = useHelpSpot(rec.manualOn ? t('common.stopRecording') : props.label,
     rec.manualOn ? t('recording.voiceNote.stopHelp') : t('recording.voiceNote.recordHelp'),
     props.hash && !rec.manualOn ? undefined : () => void (rec.manualOn ? rec.manualUp() : rec.manualDown()));
