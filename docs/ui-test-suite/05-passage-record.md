@@ -155,6 +155,8 @@ Expected:
 - The team's checks: "Peer check" reads "asked {REV}"; "Back translation"
   sits in its border and reads nothing; "Community check" and "Consultant
   check" (a lock) read nothing, each one number more.
+- On the Map the passage's disc counts these same numbers: "2/6" with the
+  guide (Study and Record are behind it), "1/5" without one.
 - The main button:
 
   | Role | Main button | Opens |

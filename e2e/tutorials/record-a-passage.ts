@@ -91,7 +91,9 @@ export const recordAPassage: Tutorial = {
     },
     {
       screen: 'workspace',
-      part: (page) => id(page, 'live-part-1'),
+      // With the handle on its right edge, which stands half outside the part: the light on the part alone cut the handle
+      // in two (the frame check held the film in eight languages, 2026-12-23).
+      part: (page) => [id(page, 'live-part-1'), id(page, 'live-edge-1-to')],
       say: 'Tap a part to hear it.',
       help: 'recording.recorder.stoppedHelp',
       tap: true,

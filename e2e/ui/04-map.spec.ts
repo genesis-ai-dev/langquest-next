@@ -202,7 +202,8 @@ for (const who of ['TRANS', 'VIEW'] as const) {
     // Each row with its summary (people's names arrive from the server after the record).
     await expect.poll(async () => (await labels(page)).some((l) => l.startsWith(`${label('P-SUBMITTED')}. Waiting on Rita Reviewer`))).toBe(true);
     expect((await labels(page)).some((l) => l.startsWith(`${label('P-CHECK')}. Next: Consultant`))).toBe(true);
-    expect(await screen(page)).toMatch(new RegExp(`2/4 ${label('P-CHECK')}.*0/4 ${label('P-SUBMITTED')}`));
+    // The steps behind each, of those its page numbers: Record and the checks. No guide is offered here (with one, PASS-003).
+    await expect.poll(() => screen(page)).toMatch(new RegExp(`3/5 ${label('P-CHECK')}.*1/5 ${label('P-SUBMITTED')}`));
     await button(page, new RegExp(`^${label('P-SUBMITTED')}\\.`)).click();
     await expect.poll(() => headerTitle(page)).toBe(label('P-SUBMITTED'));
     await back(page).click();
@@ -362,7 +363,7 @@ test('MAP-022 A passage opens from its row, and Back comes to the book', async (
   await button(page, /^Luke\./).click();
   // Luke 14's passages one after another, with the steps of the one in review.
   await (await bookPassage(page, label('P-BT'))).scrollIntoViewIfNeeded();
-  expect(await screen(page)).toMatch(new RegExp(`0/4 ${label('P-BT')}`));
+  await expect.poll(() => screen(page)).toMatch(new RegExp(`1/5 ${label('P-BT')}`));
   await (await bookPassage(page, label('P-NEEDS'))).click();
   await expect.poll(() => headerTitle(page)).toBe(label('P-NEEDS'));
   await back(page).click();

@@ -163,14 +163,18 @@ export function ClipPlayer(props: {
   );
 }
 
+/** The round handle on the bar, centred on where the recording is. */
+const THUMB = 22;
+
 const styles = StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, padding: space.md, gap: space.sm },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  // 48 high to touch (the field's minimum target); the rail drawn within stays thin.
-  track: { height: 48, justifyContent: 'center' },
+  // 48 high to touch (the field's minimum target); the rail drawn within stays thin. In by half the handle, so at
+  // either end it stays within the player: it hung out, 1 pt from the passage path's tick (Carl Sauder, 2026-12-23).
+  track: { height: 48, justifyContent: 'center', marginHorizontal: THUMB / 2 },
   rail: { position: 'absolute', left: 0, right: 0, height: 6, borderRadius: 3, backgroundColor: C.light },
   fill: { position: 'absolute', left: 0, height: 6, borderRadius: 3 },
-  thumb: { position: 'absolute', width: 22, height: 22, marginLeft: -11, borderRadius: 11, backgroundColor: C.white, borderWidth: 3 },
+  thumb: { position: 'absolute', width: THUMB, height: THUMB, marginLeft: -THUMB / 2, borderRadius: THUMB / 2, backgroundColor: C.white, borderWidth: 3 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.lg },
   times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -space.xs },
   side: { minWidth: 52, height: 52, paddingHorizontal: 6, borderRadius: 26, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },

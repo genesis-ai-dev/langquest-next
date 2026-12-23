@@ -51,7 +51,7 @@ function actionSaid(action, body, page) {
     : k === 'quiet-account' ? (action.ok ? 'Marked not an issue. Its quiet installs no longer count in the warning.' : 'Its quiet installs count in the warning again.')
     : k === 'tutorial-filming' ? page.languageName(action.language) + (body.result === 'on' ? ' is filmed from the next filming at 20:10 UTC.' : ' is paused. Its videos on YouTube stay as they are.')
     : k === 'tutorial-setting' ? 'Saved: ' + page.num(action.value) + '. The next run uses it.'
-    : k === 'tutorial-start' ? (action.what === 'look' ? 'Started. Claude looks at the videos now.' : 'Started. The filming begins, or it begins when the run that films now ends.')
+    : k === 'tutorial-start' ? (action.what === 'look' ? 'Started. Claude looks at the videos now.' : action.what === 'change' ? 'Started. Claude reads the test films that are ready, then makes the changes that wait.' : 'Started. The filming begins, or it begins when the run that films now ends.')
     : k === 'tutorial-reply' ? (body.result === 'posted' ? 'Marked as posted.' : body.result === 'none' ? 'Marked: no reply needed.' : 'The reply waits again.')
     : k === 'tutorial-fix' ? (body.result === 'fixing:waiting' ? 'Sent. It becomes an issue tonight, then Claude\'s agent team fixes the app.' : 'Sent as ' + body.result.slice(7) + '. ' + (page.keptUntil ? 'Claude\'s plan is used up: its agent team starts the app fix after the plan starts again, ' + page.keptUntil + '.' : 'Claude\'s agent team starts the app fix within 15 minutes.'))
       + (action.askFirst ? ' The fix waits for your yes before it merges.' : ' The fix merges by itself when it keeps the rules, and then the video is filmed again.')

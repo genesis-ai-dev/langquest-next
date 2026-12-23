@@ -628,7 +628,9 @@ again by the nightly look: it starts the change again with what the next try
 does another way (`accept` with `how`, `fix_again_at`, migration
 `20261223033000_tutorial_changes_again.sql`), says why a person must answer, or
 says that the fault is gone; the 3 tries count all of them
-(docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md). A new try takes the place of the branch a closed one left. The merge
+(docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md). A
+problem that another change on main already mended asks nobody: the look names
+that change (`mended`), and the next film shows it. A new try takes the place of the branch a closed one left. The merge
 films the video again at once (`tutorials.yml` runs on a change to
 `e2e/tutorials`), and its film's cause names the pull request (above, "Why
 a video is filmed again"). Each suggestion keeps where its fix is
@@ -698,12 +700,12 @@ video in one language, and stands before the stage it waits for:
 
 | Stage | Waits there | At a time | Works |
 |---|---|---|---|
-| Filming | a change to film, a changed screen, no film yet | 5 languages, 1 to 8 (`filmLanguages`) | 20:10 UTC, and Film now |
-| Claude's look | a failed or held film with no answer, or with only questions older than the film | 30 films, 5 to 100 (`lookFilms`) | 10:00 UTC, and Look now |
+| Filming | a change to film, a changed screen, no film yet | 5 languages, 1 to 8 (`filmLanguages`) | 20:10 UTC, and Run now |
+| Claude's look | a failed or held film with no answer, or with only questions older than the film | 30 films, 5 to 100 (`lookFilms`) | 10:00 UTC, and Run now |
 | A person answers | a suggestion, or a change Claude could not make; a question about a video in every language waits on its English square only | no limit | always |
-| Claude makes the change | an accepted change, and each stopped film that the same change mends | 3 changes, 1 to 6 (`fixChanges`), one after the other | :20 and :50 |
-| Test film | a change's open pull request | all together | always |
-| YouTube upload | a new film that is not up | Google's 100 uploads and 10,000 units a day | after midnight in California, and Upload now |
+| Claude makes the change | an accepted change, and each stopped film that the same change mends | 3 changes, 1 to 6 (`fixChanges`), one after the other | :20 and :50, and Run now |
+| Test film | a change's open pull request | all together | always; Claude reads the ones that are ready at :20 and :50, and Run now |
+| YouTube upload | a new film that is not up | Google's 100 uploads and 10,000 units a day | after midnight in California, and Run now |
 
 A video is in one line of the repair path (look, person, change, test), and
 can also be in the line for the filming and the line for YouTube. After the
@@ -730,9 +732,19 @@ A tap on a stage opens its panel: how it works, how much it does, its last 14
 days, its videos, each with the picture of its problem, and what an admin may
 change there. The numbers are `ops.tutorial_settings` (limits in
 `server/tutorialStages.ts` and in the table); the next run reads them
-through the Worker, and uses the usual numbers when it gets no answer. Look
-now and Film now start `tutorial-review.yml` and `tutorials.yml` on main. A
-change of a number and each start is in the record of dashboard actions.
+through the Worker, and uses the usual numbers when it gets no answer. A
+change of a number is in the record of dashboard actions.
+
+**Run now** is in the box of each stage, on the map, the calendar and the
+phone's list, and in its panel
+(docs/decisions/2026-12-23-run-now-on-each-stage-of-the-tutorial-videos.md).
+It starts the stage's own run early: `tutorials.yml` for the filming,
+`tutorial-review.yml` for the look, the same workflow with `changes: true`
+for the changes and the test films that are done, and the job
+`tutorial-publish` for YouTube. Where a person answers, it says Answer now
+and opens the cards. A stage that cannot start early says why in its place:
+it runs or starts now, nothing waits, YouTube's day is full, or Claude's plan
+is (`stRun`). Each start is in the record of dashboard actions.
 
 A tap on a video, in a panel or a list of it, opens the video in a window:
 where it is and since when, its problem with the picture, what happened to it,

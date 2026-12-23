@@ -198,7 +198,7 @@ function BoxTools(props: { box: LiveBox; bw: number; size: { w: number; h: numbe
   const x = dropSpot(x0, x1, size);
   return (
     <>
-      {box.silence ? null : [x0, x1].map((ex, i) => ex >= 0 && ex <= size.w ? <View key={i} style={[touches.none, styles.handle, { left: ex - 3.5, top: size.h / 2 - 16, backgroundColor: ink.mark }]} /> : null)}
+      {box.silence ? null : [x0, x1].map((ex, i) => ex >= 0 && ex <= size.w ? <View key={i} testID={`live-edge-${box.n}-${i ? 'to' : 'from'}`} style={[touches.none, styles.handle, { left: ex - 3.5, top: size.h / 2 - 16, backgroundColor: ink.mark }]} /> : null)}
       <View style={[touches.none, styles.drop, { left: x.cx - MARK_SIZE / 2, top: x.cy - MARK_SIZE / 2, backgroundColor: ink.mark }]}>
         <Ico name="close" size={14} color={ink.markText} strokeWidth={3} />
       </View>

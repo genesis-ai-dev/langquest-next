@@ -35,6 +35,13 @@ describe('which failed or held films have an answer', () => {
     // Asked since that film, or judged since: the look saw the film, and a person has it.
     expect(how([said({ madeAt: AFTER })])).toBe('live');
     expect(how([said({ waits: { at: AFTER } })])).toBe('live');
+    // A question about the video in every language, judged since, says nothing of this film; one seen in it does.
+    expect(how([said({ language: null, waits: { at: AFTER } })])).toBe('again');
+    expect(how([said({ language: null, seenIn: { fr: AFTER } })])).toBe('live');
+    expect(how([said({ language: null, seenIn: { es: AFTER } })])).toBe('again');
+    // Mended by another change that no film shows yet.
+    expect(how([said({ language: null, mended: { at: AFTER } })])).toBe('live');
+    expect(how([said({ language: null, mended: { at: BEFORE } })])).toBe('again');
     const { waiting } = filmsToAnswer([{ language: 'fr', at: AT, videos: [{ tutorial: film.tutorial, tonight: 'held' }] }], [said({ id: 'a' })], [], NOW)[0]!;
     expect(waiting).toEqual(['a']);
   });
@@ -95,6 +102,7 @@ describe('the look and its films', () => {
       expect(filmProblems({}, old)[0]).toContain('"sameFault"');
       expect(filmProblems({ sameFault: [{ tutorial: 'video-6', language: 'fr', suggestion: 'q' }] }, old)).toEqual([]);
       expect(filmProblems({ sameFault: [{ tutorial: 'video-6', language: 'fr', suggestion: 'x' }] }, old)).toHaveLength(1);
+      expect(filmProblems({}, old, [{ tutorial: 'video-6', language: 'fr' }])).toEqual([]);
       expect(filmProblems({ sameFault: [{ tutorial: 'video-1', language: 'fr', suggestion: 'q' }] }, got.films.slice(0, 1))).toHaveLength(1);
       expect((await toAnswer({ suggestions: [] }, join(dir, 'none'))).films).toEqual([]);
     } finally {

@@ -37,6 +37,8 @@ interface Answer {
   app?: { askedAt?: string; filmedAt?: string | null } | null;
   fixedBy?: object | null;
   waits?: { at: string } | null;
+  mended?: { at: string } | null;
+  seenIn?: Record<string, string> | null;
 }
 type Film = { tutorial: string; language: string; at: string };
 
@@ -46,6 +48,8 @@ const MADE_BY_CLAUDE = ['script', 'screen', 'voice', 'instruction'];
 const after = (at: string, film: Film) => Date.parse(at) > Date.parse(film.at);
 /** Whether a change is Claude's now, or merged and not filmed yet at `film.at`: it needs nobody. */
 function onItsWay(s: Answer, film: Film, now: number): boolean {
+  // Another change on main mended it, as a look said: the next film shows it.
+  if (!s.decision && s.mended && after(s.mended.at, film)) return true;
   if (s.decision !== 'accepted') return false;
   if (s.app) return s.app.filmedAt ? after(s.app.filmedAt, film) : !s.app.askedAt || now - Date.parse(s.app.askedAt) < APP_DAYS * 24 * 3600_000;
   if (!s.fix) return s.kind === undefined || MADE_BY_CLAUDE.includes(s.kind) || !!s.clear;
@@ -54,8 +58,12 @@ function onItsWay(s: Answer, film: Film, now: number): boolean {
 }
 /** Whether it asks something of a person: no answer yet, a change that stopped for good, or one in the app that nobody made. */
 const waitsOnAPerson = (s: Answer) => !s.decision || (s.decision === 'accepted' && !s.fixedBy && (s.fix ? s.fix.state === 'failed' : !s.app?.filmedAt));
-/** When Claude or a person last said something of it. */
-const saidAt = (s: Answer) => [s.madeAt, s.waits?.at, s.fix?.at].filter((x): x is string => !!x).map((x) => Date.parse(x)).reduce((a, b) => Math.max(a, b));
+/**
+ * When something was last said of it that is about this film: when it was made, or its change stopped; when a look saw
+ * its fault in this language's film (`seenIn`); and, for one about this language alone, when a look judged it. That a
+ * look judged a question about the video in every language says nothing of this film.
+ */
+const saidAt = (s: Answer, film: Film) => [s.madeAt, s.fix?.at, s.seenIn?.[film.language], s.language ? s.waits?.at : null].filter((x): x is string => !!x).map((x) => Date.parse(x)).reduce((a, b) => Math.max(a, b));
 
 /**
  * What the suggestions say of a film that failed or was held at `at`:
@@ -75,7 +83,7 @@ export function filmAnswer(film: Film, suggestions: readonly Answer[], now = Dat
   const wide = new Set(about.filter((s) => !s.language && !s.problem).map((s) => s.id));
   if (about.some((s) => onItsWay(s, film, now)) || video.some((s) => s.kind !== 'code' && !!s.problem && wide.has(s.problem) && onItsWay(s, film, now))) return { how: 'live', ids: [] };
   const waiting = about.filter(waitsOnAPerson);
-  if (waiting.some((s) => saidAt(s) >= Date.parse(film.at))) return { how: 'live', ids: [] };
+  if (waiting.some((s) => saidAt(s, film) >= Date.parse(film.at))) return { how: 'live', ids: [] };
   if (about.some((s) => s.decision === 'rejected' && Date.parse(s.madeAt) >= Date.parse(film.at))) return { how: 'rejected', ids: [] };
   return waiting.length ? { how: 'again', ids: waiting.flatMap((s) => s.id ?? []) } : null;
 }
