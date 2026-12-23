@@ -598,8 +598,88 @@ describe('where the picker opens', () => {
     expect(await opened('saved')).toEqual([undefined]);
     platform.OS = 'ios';
     expect(await opened('kept')).toEqual([undefined]);
-    await backup.keepFolder(askOf(), folderAt('file:///private/var/LiveFiles/stick/Backups/'));
-    expect(await opened('kept')).toEqual(['file:///private/var/LiveFiles/stick/Backups/']);
+  });
+});
+
+describe('an iPhone and its stick', () => {
+  const stick = (name: string) => `file:///private/var/mobile/Library/LiveFiles/com.apple.filesystems.userfsd/2C1B/${name}/`;
+  const ownStorage = 'file:///private/var/mobile/Containers/Shared/AppGroup/1F/File%20Provider%20Storage/Mine/';
+  const cloud = 'file:///private/var/mobile/Library/Mobile%20Documents/com~apple~CloudDocs/Backups/';
+  const opened = async (what: 'kept' | 'saved') => { world.pickedAt = []; await backup.pickFolder(ME, what); return world.pickedAt; };
+  beforeEach(() => { platform.OS = 'ios'; world.sticks = []; });
+  afterEach(() => { world.sticks = null; });
+
+  it('opens the picker on the stick used last for every kind of backup, and says so', async () => {
+    // Why: it opened on an empty page, or in the phone's own folders, with the stick plugged in.
+    world.sticks = ['IOS'];
+    expect(await backup.stickNow(ME, 'saved')).toEqual({ names: ['IOS'], opens: false });
+    // One saved on the phone itself is no place to start from.
+    await backup.saveBackup(askOf(), folderAt(ownStorage));
+    expect(await opened('saved')).toEqual([undefined]);
+    await backup.saveBackup(askOf(), folderAt(stick('Saved')));
+    expect(await opened('saved')).toEqual([stick('Saved')]);
+    expect(await opened('kept')).toEqual([stick('Saved')]);
+    expect(await backup.stickNow(ME, 'kept')).toEqual({ names: ['IOS'], opens: true });
+    world.pickedAt = [];
+    await backup.pickBackupFiles(ME);
+    expect(world.pickedAt).toEqual([stick('Saved')]);
+    await backup.keepFolder(askOf(), folderAt(stick('Kept')));
+    expect(await opened('kept')).toEqual([stick('Kept')]);
+    expect(await opened('saved')).toEqual([stick('Saved')]);
+    // Out, nothing on it can be opened: the sheet asks for it, and sees it come back.
+    world.sticks = [];
+    expect(await backup.stickNow(ME, 'kept')).toEqual({ names: [], opens: false });
+    expect(await opened('kept')).toEqual([undefined]);
+    world.sticks = ['IOS'];
+    expect(await backup.stickNow(ME, 'kept')).toEqual({ names: ['IOS'], opens: true });
+  });
+
+  it('opens it in the kept folder wherever that is, but no save starts in iCloud for it', async () => {
+    await backup.keepFolder(askOf(), folderAt(cloud));
+    expect(await opened('kept')).toEqual([cloud]);
+    expect((await backup.stickNow(ME, 'kept')).opens).toBe(false);
+    expect(await opened('saved')).toEqual([undefined]);
+  });
+
+  it('brings the kept folder up to date with no picker while its stick is in, and says when it is out', async () => {
+    world.sticks = ['IOS'];
+    const dir = folderAt(stick('Kept'));
+    await backup.keepFolder(askOf(), dir);
+    world.pickedAt = [];
+    const here = await backup.keptHere(ME);
+    if (!here || here === 'out') throw new Error('not reached');
+    expect(here.uri).toBe(stick('Kept'));
+    await world.phone.store.put({ event: unsentUnit(ME), status: 'pending' });
+    expect(await backup.updateFolder(askOf({ password: '' }), here)).toMatchObject({ outcome: 'ok', changes: 2 });
+    expect(world.pickedAt).toEqual([]);
+    world.sticks = [];
+    expect(await backup.keptHere(ME)).toBe('out');
+    // In, but the folder is gone from it, or it is another stick: the person picks.
+    world.sticks = ['OTHER'];
+    dir.exists = false;
+    expect(await backup.keptHere(ME)).toBeNull();
+  });
+
+  it('keeps its way to the folder when the copy is turned off and on again', async () => {
+    world.sticks = ['IOS'];
+    await backup.keepFolder(askOf(), folderAt(stick('Kept')));
+    await backup.stopFolder(ME);
+    expect(await opened('kept')).toEqual([stick('Kept')]);
+  });
+
+  it('is left to open where it was last in a build that cannot reach the stick, and learns the way once it can', async () => {
+    // Why: given the folder's address alone, a real iPhone did not open on the stick.
+    world.sticks = null;
+    const dir = folderAt(stick('Kept'));
+    await backup.keepFolder(askOf(), dir);
+    expect(await opened('kept')).toEqual([undefined]);
+    expect(await backup.stickNow(ME, 'kept')).toEqual({ names: null, opens: true });
+    expect(await backup.keptHere(ME)).toBeNull();
+    // The build that can, after one update by the picker.
+    world.sticks = ['IOS'];
+    expect(await backup.keptHere(ME)).toBeNull();
+    await backup.updateFolder(askOf({ password: '' }), dir);
+    expect(await backup.keptHere(ME)).toMatchObject({ uri: stick('Kept') });
   });
 });
 

@@ -100,6 +100,7 @@ export { default as Trash2 } from 'lucide-react-native/icons/trash';
 export { default as TriangleAlert } from 'lucide-react-native/icons/triangle-alert';
 export { default as Undo2 } from 'lucide-react-native/icons/undo-2';
 export { default as Upload } from 'lucide-react-native/icons/upload';
+export { default as Usb } from 'lucide-react-native/icons/usb';
 export { default as User } from 'lucide-react-native/icons/user';
 export { default as Users } from 'lucide-react-native/icons/users';
 export { default as Video } from 'lucide-react-native/icons/video';
