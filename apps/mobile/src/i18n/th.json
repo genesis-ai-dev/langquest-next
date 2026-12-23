@@ -5853,9 +5853,9 @@
       "noSteps": "ลำดับการตรวจของภาษานี้ไม่มีขั้นตอนการตรวจ ตอนที่อัดแล้วจึงเสร็จ",
       "sub": "ตอนที่อัดแล้วผ่านแต่ละขั้นไปกี่ตอน และรออยู่ที่ขั้นนั้นกี่ตอน",
       "checkpoint": "จุดตรวจ",
-      "cleared": "ผ่านแล้ว {{cleared}}",
-      "clearedWaiting": "ผ่านแล้ว {{cleared}} · รอ {{waiting}}",
-      "bar": "{{name}}: ผ่านแล้ว {{share}}"
+      "cleared_other": "ผ่านแล้ว {{count, number}}",
+      "waiting_other": "รอ {{count, number}}",
+      "bar_other": "{{name}}: ผ่านแล้ว {{share}}"
     },
     "settings": {
       "saved": "บันทึกแล้ว",

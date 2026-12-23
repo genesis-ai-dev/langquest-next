@@ -6111,9 +6111,12 @@
       "noSteps": "এই ভাষার পদ্ধতিতে কোনো পর্যালোচনার ধাপ নেই, তাই রেকর্ড হওয়া অংশ শেষ ধরা হয়।",
       "sub": "রেকর্ড হওয়া কতগুলো অংশ প্রতিটি ধাপ পার হয়েছে, আর কতগুলো সেখানে অপেক্ষায়।",
       "checkpoint": "চেকপয়েন্ট",
-      "cleared": "{{cleared}}টি পার হয়েছে",
-      "clearedWaiting": "{{cleared}}টি পার হয়েছে · {{waiting}}টি অপেক্ষায়",
-      "bar": "{{name}}: {{share}} পার হয়েছে"
+      "cleared_one": "{{count, number}}টি পার হয়েছে",
+      "cleared_other": "{{count, number}}টি পার হয়েছে",
+      "waiting_one": "{{count, number}}টি অপেক্ষায়",
+      "waiting_other": "{{count, number}}টি অপেক্ষায়",
+      "bar_one": "{{name}}: {{share}} পার হয়েছে",
+      "bar_other": "{{name}}: {{share}} পার হয়েছে"
     },
     "settings": {
       "saved": "সংরক্ষিত হয়েছে।",

@@ -6111,9 +6111,12 @@
       "noSteps": "यो भाषाको क्रममा कुनै जाँच चरण छैन, त्यसैले रेकर्ड भएको खण्ड सकिएको मानिन्छ।",
       "sub": "कति रेकर्ड भएका खण्डहरूले हरेक चरण पार गरे, र कति त्यहाँ पर्खिरहेका छन्।",
       "checkpoint": "जाँच बिन्दु",
-      "cleared": "{{cleared}} पार भए",
-      "clearedWaiting": "{{cleared}} पार भए · {{waiting}} पर्खिरहेका",
-      "bar": "{{name}}: {{share}} पार भए"
+      "cleared_one": "{{count, number}} पार भयो",
+      "cleared_other": "{{count, number}} पार भए",
+      "waiting_one": "{{count, number}} पर्खिरहेको",
+      "waiting_other": "{{count, number}} पर्खिरहेका",
+      "bar_one": "{{name}}: {{share}} पार भए",
+      "bar_other": "{{name}}: {{share}} पार भए"
     },
     "settings": {
       "saved": "सेभ भयो।",

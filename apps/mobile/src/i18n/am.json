@@ -6111,9 +6111,12 @@
       "noSteps": "የዚህ ቋንቋ ሂደት የግምገማ ደረጃዎች የሉትም፤ ስለዚህ የተቀረጸ ክፍል ተከናውኗል።",
       "sub": "ምን ያህል የተቀረጹ ክፍሎች እያንዳንዱን ደረጃ እንዳለፉና ምን ያህሉ በእሱ ላይ እንደሚጠብቁ።",
       "checkpoint": "ኬላ",
-      "cleared": "{{cleared}} አልፈዋል",
-      "clearedWaiting": "{{cleared}} አልፈዋል · {{waiting}} በመጠበቅ ላይ",
-      "bar": "{{name}}፦ {{share}} አልፈዋል"
+      "cleared_one": "{{count, number}} አልፏል",
+      "cleared_other": "{{count, number}} አልፈዋል",
+      "waiting_one": "{{count, number}} በመጠበቅ ላይ",
+      "waiting_other": "{{count, number}} በመጠበቅ ላይ",
+      "bar_one": "{{name}}፦ {{share}} አልፈዋል",
+      "bar_other": "{{name}}፦ {{share}} አልፈዋል"
     },
     "settings": {
       "saved": "ተቀምጧል።",

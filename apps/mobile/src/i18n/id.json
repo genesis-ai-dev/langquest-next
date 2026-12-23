@@ -5853,9 +5853,9 @@
       "noSteps": "Alur bahasa ini tidak punya tahap pemeriksaan, jadi perikop yang sudah direkam dianggap selesai.",
       "sub": "Berapa banyak perikop terekam yang sudah melewati setiap tahap, dan berapa yang menunggu di tahap itu.",
       "checkpoint": "Titik periksa",
-      "cleared": "{{cleared}} lewat",
-      "clearedWaiting": "{{cleared}} lewat · {{waiting}} menunggu",
-      "bar": "{{name}}: {{share}} lewat"
+      "cleared_other": "{{count, number}} lewat",
+      "waiting_other": "{{count, number}} menunggu",
+      "bar_other": "{{name}}: {{share}} lewat"
     },
     "settings": {
       "saved": "Tersimpan.",

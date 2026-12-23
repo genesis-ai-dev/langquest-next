@@ -286,6 +286,27 @@ describe('plurals, dates and numbers', () => {
     }
   });
 
+  it("says one passage of a language's review flow in the singular (LAN-474)", () => {
+    // French said "1 passés" for a step one passage had passed, and the frame check held the film of
+    // reports-on-the-web (2026-11-16); seven more languages had a plural verb there too.
+    const lines = (code: string, count: number) => {
+      addCatalog(code, catalog(code));
+      showLanguage(code);
+      try {
+        return [t('reports.flow.cleared', { count }), t('reports.flow.waiting', { count }), t('reports.flow.bar', { count, name: 'X', share: `${count}%` })];
+      } finally {
+        showLanguage('en');
+      }
+    };
+    expect(lines('fr', 1)).toEqual(['1 passé', '1 en attente', 'X\u00a0: 1% passé']);
+    expect(lines('fr', 0)).toEqual(['0 passé', '0 en attente', 'X\u00a0: 0% passé']);
+    expect(lines('fr', 2)).toEqual(['2 passés', '2 en attente', 'X\u00a0: 2% passés']);
+    expect(lines('es', 1)).toEqual(['1 pasó', '1 espera', 'X: 1% pasó']);
+    expect(lines('es', 2)).toEqual(['2 pasaron', '2 esperan', 'X: 2% pasaron']);
+    expect(lines('pt', 1)).toEqual(['1 passou', '1 esperando', 'X: 1% passou']);
+    for (const code of ['am', 'ha', 'hi', 'ne', 'sw']) expect(lines(code, 1)[0]!.replace('1', '2'), code).not.toBe(lines(code, 2)[0]);
+  });
+
   it('formats in the language showing, and comes back to English', () => {
     expect(currentLanguage()).toBe('en');
     expect(formatNumber(1234)).toBe('1,234');

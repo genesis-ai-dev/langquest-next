@@ -6111,9 +6111,12 @@
       "noSteps": "Mtiririko wa lugha hii hauna hatua za ukaguzi, kwa hiyo kifungu kilichorekodiwa kimekamilika.",
       "sub": "Vifungu vingapi vilivyorekodiwa vimepita kila hatua, na vingapi vinasubiri hapo.",
       "checkpoint": "Kituo cha ukaguzi",
-      "cleared": "{{cleared}} vimepita",
-      "clearedWaiting": "{{cleared}} vimepita · {{waiting}} vinasubiri",
-      "bar": "{{name}}: {{share}} vimepita"
+      "cleared_one": "{{count, number}} kimepita",
+      "cleared_other": "{{count, number}} vimepita",
+      "waiting_one": "{{count, number}} kinasubiri",
+      "waiting_other": "{{count, number}} vinasubiri",
+      "bar_one": "{{name}}: {{share}} vimepita",
+      "bar_other": "{{name}}: {{share}} vimepita"
     },
     "settings": {
       "saved": "Imehifadhiwa.",

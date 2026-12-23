@@ -5853,9 +5853,9 @@
       "noSteps": "这个语言的流程没有审核步骤，所以经段录好就算完成。",
       "sub": "每一步有多少已录音的经段已经通过，有多少在等待。",
       "checkpoint": "检查点",
-      "cleared": "已通过 {{cleared}}",
-      "clearedWaiting": "已通过 {{cleared}} · 等待中 {{waiting}}",
-      "bar": "{{name}}：已通过 {{share}}"
+      "cleared_other": "已通过 {{count, number}}",
+      "waiting_other": "等待中 {{count, number}}",
+      "bar_other": "{{name}}：已通过 {{share}}"
     },
     "settings": {
       "saved": "已保存。",

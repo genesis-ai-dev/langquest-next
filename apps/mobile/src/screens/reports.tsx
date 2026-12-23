@@ -308,16 +308,17 @@ function FlowPanel(props: { report: LanguageReport }) {
       {r.stages.map((s, i) => {
         const cleared = r.progress.steps[i]?.cleared ?? 0;
         const name = stageName(s.name);
+        const share = percent(cleared, r.progress.total);
         return (
           <View key={s.stepId} style={{ gap: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
               <Text style={[txt.sm, { fontWeight: '700' }]}>{name}</Text>
               {s.checkpoint ? <ToneBadge tone="amber" label={t('reports.flow.checkpoint')} /> : null}
               <Text style={[txt.xs, { marginStart: 'auto' }]}>
-                {s.passages > 0 ? t('reports.flow.clearedWaiting', { cleared: num(cleared), waiting: num(s.passages) }) : t('reports.flow.cleared', { cleared: num(cleared) })}
+                {[t('reports.flow.cleared', { count: cleared }), s.passages > 0 ? t('reports.flow.waiting', { count: s.passages }) : ''].filter(Boolean).join(' · ')}
               </Text>
             </View>
-            <Bar value={percent(cleared, r.progress.total)} tone="green" label={t('reports.flow.bar', { name, share: pctText(percent(cleared, r.progress.total)) })} />
+            <Bar value={share} tone="green" label={t('reports.flow.bar', { count: share, name, share: pctText(share) })} />
           </View>
         );
       })}

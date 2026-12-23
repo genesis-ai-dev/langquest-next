@@ -6369,9 +6369,15 @@
       "noSteps": "Le circuit de cette langue n’a pas d’étapes de révision, donc un passage enregistré est terminé.",
       "sub": "Combien de passages enregistrés ont passé chaque étape, et combien y attendent.",
       "checkpoint": "Point de contrôle",
-      "cleared": "{{cleared}} passés",
-      "clearedWaiting": "{{cleared}} passés · {{waiting}} en attente",
-      "bar": "{{name}} : {{share}} passés"
+      "cleared_one": "{{count, number}} passé",
+      "cleared_many": "{{count, number}} passés",
+      "cleared_other": "{{count, number}} passés",
+      "waiting_one": "{{count, number}} en attente",
+      "waiting_many": "{{count, number}} en attente",
+      "waiting_other": "{{count, number}} en attente",
+      "bar_one": "{{name}} : {{share}} passé",
+      "bar_many": "{{name}} : {{share}} passés",
+      "bar_other": "{{name}} : {{share}} passés"
     },
     "settings": {
       "saved": "Sauvegardé.",
