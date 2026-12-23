@@ -9046,7 +9046,9 @@
       "title": "O que {{name}} inclui",
       "body": "O que você ativar é baixado agora. O que você desativar deixa de ser guardado, e este dispositivo pode apagá-lo.",
       "saveHelp": "Salva a lista. O que você adicionou é baixado, e o que você removeu deixa de ser guardado.",
-      "saved": "Salvo. Este dispositivo está atualizando o que guarda."
+      "saved": "Salvo. Este dispositivo está atualizando o que guarda.",
+      "bodyOnline": "Você está sem internet. O que você ativar é baixado quando você tiver conexão. O que você desativar deixa de ser guardado, e este dispositivo pode apagá-lo.",
+      "savedOnline": "Salvo. O que você adicionou é baixado quando você tiver conexão."
     },
     "mine": {
       "title": "O que vem com as suas passagens",

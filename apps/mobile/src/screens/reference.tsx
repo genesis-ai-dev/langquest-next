@@ -68,6 +68,7 @@ import { contractsFor } from '../shell/screenContracts';
 import { bibleErrorText } from '../sources/bibleBrain';
 import { useBibleBrainBibles } from '../sources/useBibleBrainBibles';
 import { useBibleBrainLanguages } from '../sources/useBibleBrainLanguages';
+import { FIND_FROM } from '../reference/kindFoldModel';
 import { useOfferedLanguageSearch } from '../reference/useOfferedLanguageSearch';
 import { LanguoidPicker } from '../org/languoidPicker';
 import type { LanguoidHit } from '../org/languoidModel';
@@ -191,9 +192,6 @@ export function ReferenceBibles(ctx: Ctx) {
   );
 }
 
-/** More of LangQuest's ready Bibles than this, and a field finds one by its name or language. */
-const READY_SEARCH_FROM = 8;
-
 /** Add a Bible: one of LangQuest's ready sources (followed, updating itself), or one from Bible Brain (published here). Either is then recommended at this level. */
 function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeof useSharedItems>; rec: ReturnType<typeof useRecommend>; onClose: () => void }) {
   const { ctx, level, shared, rec } = props;
@@ -303,7 +301,7 @@ function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeo
               : ready.length === 0 ? <Text style={txt.smMuted}>{shared.error ? t('reference.addBible.listNotLoaded') : t('reference.addBible.nothingMore')}</Text>
               : (
                 <>
-                  {ready.length > READY_SEARCH_FROM ? <SearchField value={readyQ} onChangeText={setReadyQ} placeholder={t('reference.addBible.readySearchPlaceholder')} help={t('reference.addBible.readySearchHelp')} /> : null}
+                  {ready.length >= FIND_FROM ? <SearchField value={readyQ} onChangeText={setReadyQ} placeholder={t('reference.addBible.readySearchPlaceholder')} help={t('reference.addBible.readySearchHelp')} /> : null}
                   {readyShown.length === 0 ? <Text style={txt.smMuted}>{t('common.nothingMatches', { query: readyQ.trim() })}</Text> : (
                     <Group>
                       {readyShown.map((s, i) => {

@@ -211,7 +211,8 @@
       "damagedCount_other": "{{count, number}} sirang piraso ang hindi isinama",
       "notAllowed": "Hindi naka-on ang mga backup para sa organisasyon mo, o hindi ka miyembro nito.",
       "none": "Wala pang na-upload na backup.",
-      "busy": "Binubuksan pa ng server ang backup na naunang ipinadala. Subukan ulit pagkalipas ng ilang minuto."
+      "busy": "Binubuksan pa ng server ang backup na naunang ipinadala. Subukan ulit pagkalipas ng ilang minuto.",
+      "tooMany": "Masyadong marami ang backup mong ina-upload pa. Tapusin ang mga ito, o hintaying buksan ng server, saka subukan ulit."
     }
   }
 }

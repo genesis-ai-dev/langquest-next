@@ -8676,7 +8676,9 @@
       "title": "What {{name}} includes",
       "body": "What you turn on downloads now. What you turn off is no longer kept, so this device can clear it.",
       "saveHelp": "Saves the list. What you added downloads, and what you removed is no longer kept.",
-      "saved": "Saved. This device is updating what it keeps."
+      "saved": "Saved. This device is updating what it keeps.",
+      "bodyOnline": "You're offline. What you turn on downloads once you're online. What you turn off is no longer kept, so this device can clear it.",
+      "savedOnline": "Saved. What you added downloads once you're online."
     },
     "mine": {
       "title": "What your passages take along",
