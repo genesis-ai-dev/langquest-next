@@ -547,7 +547,12 @@ describe('one card for each problem of a video (docs/decisions/2026-12-16-one-ca
     };
     expect(keysOf([sg])).toEqual([expect.arrayContaining(['approve']), expect.not.arrayContaining(['approve'])]);
     expect(keysOf([sg], 'held')[1]).not.toContain('approve');
-    expect(keysOf([{ ...sg, waits: { at: at(0), why: 'Say it, or not?' } }], 'held')[1]).toContain('approve');
+    expect(keysOf([{ ...sg, waits: { at: at(0), why: 'Say it, or not?' } }], 'held')[1]).not.toContain('approve');
+    expect(keysOf([{ ...sg, seenIn: { fr: at(0) } }], 'held')[1]).toContain('approve');
+    // Another change mended it, and no film shows it yet: nobody has to answer.
+    const mended = [{ ...sg, mended: { at: at(0), sha: 'a'.repeat(40) } }];
+    expect(keysOf(mended, 'held')).toEqual([['tonight'], expect.arrayContaining(['held', 'tonight'])]);
+    expect(videoBoard(two({ feedback: feedback({ suggestions: mended }) }), NOW).admin.filter((a) => a.kind === 'approve')).toEqual([]);
     // Claude makes the change for the Spanish film's repeat: the stopped French film waits for that change too.
     const made = suggestion({ id: 's2', kind: 'screen', language: 'es', madeAt: at(20), problem: 's1', decision: 'accepted', decidedAt: at(20), clear: true });
     expect(keysOf([sg, made], 'held')[1]).toContain('toFix');

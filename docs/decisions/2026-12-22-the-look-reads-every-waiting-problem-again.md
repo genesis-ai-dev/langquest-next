@@ -54,3 +54,21 @@ an old question (two cards and two issues for one problem).
 Reverse if: started-again changes pass their test film less than one time in
 five over a month; or the look writes the same fault twice more than once a
 week.
+
+Amended (2026-12-23, Caleb Koster): a problem with nothing to choose asks no
+person. The first look with this decision left 15 problems to a person, and 7
+of them had no choice in them: "the fix is made, wait for a new film", or "you
+can reject this card". It also made a new card that said "you need to change
+nothing", which stood for 12 films, and each question it judged again counted
+as the answer to all stopped films of its video. So:
+
+- `mended` is a new answer: a named change on main mended it and no film shows
+  it yet. The card asks nobody, and the next look judges the new film. The
+  workflow checks that the change is on main, touches a video or the app, and
+  is newer than the film. Nothing closes on it.
+- `gone` also takes a fault that never was one, with the lines of the app that
+  show it is on purpose; the second Claude reads them and must agree.
+- The look's check refuses a `waits` that leaves nothing to choose, and a new
+  suggestion that asks for no change.
+- That a look judged a question about a video in every language no longer
+  answers its films. Only a film a look saw that fault in counts (`seen_in`).

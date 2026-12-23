@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { answerProblems, clearKind, fixRefusal, fixScope, makes, openPull, openPullOf, problemsOf, testVerdict } from './tutorial-review.mjs';
 import { alreadyPassed, filmState, judged, passedNote, testFindings, testPrompt } from './tutorial-review-test.mjs';
-import { gonePrompt, goneRefusal, provenGone } from './tutorial-review-gone.mjs';
+import { codeLines, gonePrompt, goneRefusal, mendedNow, provenGone } from './tutorial-review-gone.mjs';
 import { clearKind as serverClearKind, parseReview } from '../server/tutorialFeedback';
 
 /**
@@ -87,6 +87,64 @@ describe('a change that stopped', () => {
   });
 });
 
+describe('a problem that asks nothing of a person', () => {
+  const answers = (review: object, o = {}) => answerProblems(review, { suggestions: [suggestion(1, o)] });
+
+  it('is no wait: a film that must come first, a change already made, or a card to reject', () => {
+    for (const why of ['The fix is made. No new film shows the fix yet, so wait for one.', 'Two earlier changes already mend both cut lights, so you can reject this card.', 'The button hides on purpose, so you can reject this card.']) {
+      expect(answers({ waits: [{ suggestion: id(1), why }] }).join(), why).toContain('nothing to choose');
+    }
+    for (const why of ['You must choose if the video lights only the bar, or the whole card.', 'Swahili has no word for "a", so you must choose if these two lines need different words.']) expect(answers({ waits: [{ suggestion: id(1), why }] }), why).toEqual([]);
+  });
+
+  it('is answered with mended, for its repeats too, and once', () => {
+    expect(answers({ mended: [{ suggestion: id(1), sha }] })).toEqual([]);
+    expect(answerProblems({ mended: [{ suggestion: id(1), sha }] }, { suggestions: [suggestion(1), suggestion(2, { problem: id(1), language: 'es' })] })).toEqual([]);
+    expect(answers({ mended: [{ suggestion: id(1), sha }], accept: [{ suggestion: id(1) }] }).join()).toContain('more than one answer');
+  });
+
+  it('is no new suggestion either', () => {
+    const said = (title: string, detail: string) => answerProblems({ suggestions: [{ tutorial: 'x', title, detail }] }, { suggestions: [] });
+    expect(said('The video stopped in all 16 languages, already mended', 'A viewer got no new video.').join()).toContain('asks for no change');
+    expect(said('The video stops', 'A viewer sees it stop. You need to change nothing.\nFor the fix: x')).toHaveLength(1);
+    expect(said('The video stops', 'A viewer sees it stop at step 4.\nFor the fix: the ids are already fixed there.')).toEqual([]);
+  });
+
+  it('is mended only by a change to the videos or the app, made after the film and not filmed since', () => {
+    const film = { tutorial: 'x', language: 'fr', at: '2026-12-22T20:00:00Z', tonight: 'held', held: [] };
+    const run = (m: object, o: { at?: string | null; files?: string[]; filmed?: string } = {}) => mendedNow([{ sha, ...m }], [suggestion(1)], [film], () => ({ at: o.filmed ?? '2026-12-20T09:00:00Z' }),
+      { mergedAt: () => (o.at === undefined ? '2026-12-23T01:00:00Z' : o.at), filesOf: () => o.files ?? ['e2e/tutorials/x.ts'] });
+    expect(run({ suggestion: id(1) })).toEqual({ mended: [{ suggestion: id(1), sha, at: '2026-12-23T01:00:00Z' }], films: [], problems: [] });
+    expect(run({ tutorial: 'x' }).films).toEqual([film]);
+    expect(run({ suggestion: id(1) }, { filmed: '2026-12-23T04:00:00Z' }).problems.join()).toContain('filmed again after');
+    expect(run({ tutorial: 'x' }, { at: '2026-12-22T19:00:00Z' }).problems.join()).toContain('no commit on main made after');
+    expect(run({ tutorial: 'x' }, { files: ['docs/admin.md'] }).problems.join()).toContain('changes no video');
+    expect(run({ tutorial: 'x' }, { at: null }).problems).toHaveLength(1);
+    for (const m of [{ tutorial: 'y' }, { tutorial: 'x', language: 'es' }, { suggestion: id(9) }]) expect(run(m).problems).toHaveLength(1);
+  });
+
+  it('is gone when lines of the app show it is on purpose, which the second Claude reads', async () => {
+    const file = Array.from({ length: 200 }, (_, n) => `line ${n + 1}`).join('\n');
+    const read = () => file;
+    expect(codeLines('apps/mobile/src/A.tsx:3-4', read)).toBe('apps/mobile/src/A.tsx\nline 3\nline 4');
+    for (const bad of ['apps/mobile/src/A.tsx', 'apps/mobile/src/A.tsx:4-3', 'apps/mobile/src/A.tsx:1-121', 'apps/mobile/../../.env.json:1-2', '.env.production:1-2', 'apps/mobile/src/A.tsx:900-901', null]) expect(codeLines(bad, read), String(bad)).toBeNull();
+    const asked: string[] = [];
+    const done = await provenGone([{ suggestion: id(1), why: 'It hides on purpose.', lines: 'apps/mobile/src/A.tsx:3-4' }, { suggestion: id(2), why: 'x', lines: 'README.md:1-2' }], [suggestion(1), suggestion(2)], '/none',
+      { git: () => file, isAncestor: () => true, ask: async (prompt: string) => { asked.push(prompt); return { faults: [{ n: 1, gone: true, why: 'On purpose.' }] }; } });
+    expect(done.gone.map((g) => g.suggestion)).toEqual([id(1)]);
+    expect(done.problems.join()).toContain('"lines" is');
+    expect(asked[0]).toContain('line 4');
+  });
+
+  it('passes the Worker\'s check: only what is about a suggestion is sent on', () => {
+    const look = (o: object) => parseReview({ sha, runUrl: 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/1', ...o });
+    const at = '2026-12-23T01:00:00Z';
+    expect(look({ mended: [{ suggestion: id(1), sha, at }, { tutorial: 'x', sha }], sameFault: [{ tutorial: 'x', language: 'fr', suggestion: id(2) }] }))
+      .toMatchObject({ mended: [{ suggestion: id(1), sha, at }], sameFault: [{ suggestion: id(2), language: 'fr' }] });
+    for (const bad of [{ mended: [{ suggestion: id(1), sha: 'abc' }] }, { mended: [{ suggestion: 'x', sha }] }, { sameFault: [{ language: 'French', suggestion: id(1) }] }]) expect(() => look(bad)).toThrow();
+  });
+});
+
 describe('a problem that is gone', () => {
   const status = (tonight: string, filmedAt = '2026-12-01T00:00:00Z', at = '2026-12-22T20:00:00Z') => ({ at, videos: [{ tutorial: 'record-a-passage', tonight, film: { filmedAt } }] });
   const merged = () => '2026-12-21T09:00:00Z';
@@ -103,7 +161,11 @@ describe('a problem that is gone', () => {
     const after = status('same', '2026-12-21T10:00:00Z');
     expect(goneRefusal(named, suggestion(1), after, merged)).toBeNull();
     expect(goneRefusal(named, suggestion(1), after, () => null)).toContain('no commit on main');
-    expect(goneRefusal(named, suggestion(1), after, () => '2026-12-19T00:00:00Z')).toContain('no commit on main');
+    expect(goneRefusal(named, suggestion(1), after, () => '2026-12-18T00:00:00Z')).toContain('no commit on main');
+    // Merged between the film and the look that saw the fault in it: a film newer than both shows it.
+    const between = () => '2026-12-19T20:00:00Z';
+    expect(goneRefusal(named, suggestion(1), after, between)).toBeNull();
+    expect(goneRefusal(named, suggestion(1), status('same', '2026-12-20T02:00:00Z'), between)).toContain('nobody saw the change work');
     // Tried since and found the same: the film is older than the change, so nobody saw the change work.
     expect(goneRefusal(named, suggestion(1), status('same'), merged)).toContain('nobody saw the change work');
     expect(goneRefusal(named, suggestion(1, { kind: 'code' }), null, merged)).toBeNull();
