@@ -1,4 +1,4 @@
-// SETUP-090, SETUP-091 and PEOPLE-049: a teammate's change arrives while
+// SETUP-091, SETUP-092 and PEOPLE-049: a teammate's change arrives while
 // someone types or has just looked at the new role page. What they typed and
 // what they picked stays theirs (docs/ui-test-suite/09-language-setup.md,
 // docs/ui-test-suite/10-people-and-roles.md).
@@ -29,7 +29,7 @@ async function leaveNewRoleWhileATeammateMakes(page: Page, w: UiWorld, name: str
   await back(page).click();
 }
 
-test('SETUP-090 A teammate renames while the rename sheet is open: what was typed stays', async ({ page }) => {
+test('SETUP-091 A teammate renames while the rename sheet is open: what was typed stays', async ({ page }) => {
   const w = world();
   await openAs(page, w, 'ADMIN');
   await orgHome(page, w);
@@ -57,7 +57,7 @@ test('SETUP-090 A teammate renames while the rename sheet is open: what was type
   await closeSheet(page);
 });
 
-test('SETUP-091 Get ready: a role that a teammate makes is not picked for you', async ({ page }) => {
+test('SETUP-092 Get ready: a role that a teammate makes is not picked for you', async ({ page }) => {
   const w = world();
   const november = await addBareLanguage(w, 'November', 'nov');
   await openAsIn(page, w, 'ADMIN', november);

@@ -2353,7 +2353,7 @@ Expected:
 
 ---
 
-### SETUP-090 A teammate renames while the rename sheet is open
+### SETUP-091 A teammate renames while the rename sheet is open
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 What a person types in a sheet stays until they save or close it. Before
@@ -2376,7 +2376,7 @@ Expected:
 - Step 4: the field reads the name that the organization has now.
 - Step 5: the field still reads what was typed.
 
-### SETUP-091 Get ready: a role that a teammate makes is not picked for you
+### SETUP-092 Get ready: a role that a teammate makes is not picked for you
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 The web test is in `e2e/ui/09-language-setup-teammate.spec.ts`.
