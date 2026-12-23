@@ -4,7 +4,7 @@ export const STYLE = `
   --bg: light-dark(#F6F5F1, #111110); --card: light-dark(#fff, #1E1E1D); --soft: light-dark(#F1EFE9, #2A2A28); --ink: light-dark(#16181D, #F0EFEC); --ink2: light-dark(#3A3D45, #C9C8BE);
   --muted: light-dark(#656871, #A3A198); --line: light-dark(#E2DFD7, #383835); --wire: light-dark(#8B8E96, #7D7C75);
   --violet: light-dark(#5A43D4, #A48BF0); --blue: light-dark(#1D5FD6, #6AA8F5); --amber: light-dark(#9A5F05, #FAB219); --grey: light-dark(#62656E, #A3A198); --green: light-dark(#167A4C, #5CC28C);
-  --pink: light-dark(#B3247E, #F07BC0); --teal: light-dark(#0F7480, #5BC5D1); --red: light-dark(#C03A26, #F07A6E); --orange: light-dark(#D9622B, #F2955F);
+  --new: light-dark(#FF2DAA, #FF5FBF); --pink: light-dark(#B3247E, #F07BC0); --teal: light-dark(#0F7480, #5BC5D1); --red: light-dark(#C03A26, #F07A6E); --orange: light-dark(#D9622B, #F2955F);
   --a-blue: light-dark(#E6EEFA, #17202F); --a-sand: light-dark(#F2EBDD, #27221B); --a-green: light-dark(#E4F1E9, #17251D); --a-violet: light-dark(#ECE8FA, #221E33); --a-grey: light-dark(#ECEBE7, #212120);
   --on: light-dark(#fff, #16181D); --lift: 0 12px 40px rgb(15 15 30 / .16), 0 2px 6px rgb(15 15 30 / .08); }
 * { box-sizing: border-box; min-width: 0; }
@@ -71,7 +71,8 @@ svg.wires { position: absolute; left: 0; top: 0; width: 10px; height: 10px; over
 .n .k em { margin-inline-start: auto; font-style: normal; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--violet); color: var(--on); display: grid; place-items: center; font-weight: 700; }
 .n b { display: block; padding: 3px 13px 0; font-size: 16px; line-height: 1.22; font-weight: 680; }
 .n small { display: block; padding: 3px 13px 0; font-size: 13px; line-height: 1.32; color: var(--muted); }
-.n .wait { padding: 7px 13px 0; font-size: 13px; font-weight: 680; font-variant-numeric: tabular-nums; } .n .wait svg { display: block; margin-top: 4px; }
+.n .wait { padding: 7px 13px 0; font-size: 13px; font-weight: 680; font-variant-numeric: tabular-nums; } .n .wait svg { display: block; margin-top: 4px; } .n .wait small { display: inline; float: inline-end; margin: 0; padding: 0; font-size: 11.5px; line-height: 19px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
+.nu { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-inline-end: 4px; background: var(--new); } .area .none { margin-inline-start: 16px; font-size: 17px; font-weight: 680; color: var(--ink); } .area .nu { width: 12px; height: 12px; }
 .n ul { list-style: none; margin: 9px 0 0; padding: 4px 0; border-top: 1px solid var(--line); }
 .n li { position: relative; padding: 4px 16px 4px 13px; font-size: 13px; line-height: 1.3; color: var(--ink2); text-align: end; }
 .n > div:first-child { padding-bottom: 13px; } .n.end { border-radius: 28px; }
@@ -107,7 +108,7 @@ svg.wires { position: absolute; left: 0; top: 0; width: 10px; height: 10px; over
 #replay .time svg { display: block; width: 100%; height: 30px; } #replay rect { fill: var(--line); } #replay rect.on { fill: var(--violet); }
 #replay input { display: block; width: 100%; height: 32px; margin: -6px 0; accent-color: var(--violet); cursor: ew-resize; }
 .days { position: relative; height: 18px; font-size: 12px; color: var(--muted); } .days span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
-#replay .hint { grid-column: 2 / -1; margin: 2px 0 0; font-size: 12.5px; } #replay .hint i { display: inline-block; width: 10px; height: 10px; margin-inline: 0 5px; } #replay .hint i.rd { margin-inline-start: 12px; }
+#replay .hint { grid-column: 2 / -1; margin: 2px 0 0; font-size: 12.5px; } #replay .hint i { display: inline-block; width: 10px; height: 10px; margin-inline: 0 5px; } #replay .hint i.rd, #replay .hint i.nu { margin-inline-start: 12px; }
 .sq { background: var(--blue); } .rd { background: var(--orange); border-radius: 50%; }
 
 /* the side: details above, the chat below */

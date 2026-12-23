@@ -32,6 +32,7 @@ describe('the map of today', () => {
     const text = mapForClaude(TODAY, BUSY);
     expect(text).toContain('A person starts the work');
     expect(text.length).toBeLessThan(40_000);
+    expect(mapForClaude(TODAY, { ...BUSY, notUp: { tube: 4, look: 0 } })).toContain('"videosThatWait":9,"ofThemNotOnYouTubeAtAll":4');
   });
 });
 

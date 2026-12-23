@@ -17,19 +17,25 @@ export interface Past {
   start: [item: number, stage: string][];
   /** In time order. */
   moves: Move[];
+  /** The videos that YouTube had no film of at the start, each with the second when its first film was up, or null. */
+  notUp?: [item: number, until: number | null][];
   /** What a person must know about how sure the past is. */
   note?: string;
 }
 
-/** How many videos and issues each stage had at one time. */
-export type Counts = Record<string, { videos: number; issues: number }>;
+/** How many videos and issues each stage had at one time, and how many of the videos were not on YouTube at all. */
+export type Counts = Record<string, { videos: number; issues: number; notUp?: number }>;
 
 /** Follows the moves to a time. Going back starts again from the start: a few thousand moves take a millisecond. */
 export class Places {
   private at: Set<string>[] = [];
   private next = 0;
   private time = -Infinity;
-  constructor(private readonly past: Past) { this.reset(); }
+  private readonly upFrom: Map<number, number>;
+  constructor(private readonly past: Past) {
+    this.upFrom = new Map((past.notUp ?? []).map(([item, until]) => [item, until ?? Infinity]));
+    this.reset();
+  }
   private reset() {
     this.at = this.past.items.map(() => new Set<string>());
     for (const [item, stage] of this.past.start) this.at[item]?.add(stage);
@@ -51,12 +57,17 @@ export class Places {
     this.time = time;
     return back ? [] : passed;
   }
+  /** Whether YouTube had no film of this item at a time. */
+  isNotUp(item: number, time = this.time): boolean { return time < (this.upFrom.get(item) ?? -Infinity); }
+  /** How many videos YouTube had no film of at this time. */
+  get notUp(): number { return [...this.upFrom.values()].filter((until) => this.time < until).length; }
   counts(): Counts {
     const out: Counts = {};
     this.at.forEach((stages, item) => {
       for (const s of stages) {
         const c = (out[s] ??= { videos: 0, issues: 0 });
         if (item < this.past.videos) c.videos += 1; else c.issues += 1;
+        if (this.isNotUp(item)) c.notUp = (c.notUp ?? 0) + 1;
       }
     });
     return out;

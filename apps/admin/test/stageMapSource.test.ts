@@ -96,10 +96,30 @@ describe('the last 72 hours', () => {
     expect(videoMoves('n', 'fn')).toEqual([['', 'film']]);
   });
 
+  it('knows which videos were not on YouTube, and when the first film of one came up', () => {
+    const videos = {
+      videos: [{ tutorial: 'a', language: 'en', title: 'A' }, { tutorial: 'b', language: 'tl', title: 'B' }],
+      stages: { codes: ['n', 'yx'], lines: { film: [], look: [], person: [], change: [], test: [], tube: [[1, null]] }, up: { now: [0], old: [], none: [1] } }
+    } as unknown as Videos;
+    const { past, live } = stageMapData(facts({}), [], videos, { from, start: [['a', 'en', from - 5, 'yx'], ['b', 'tl', from - 5, 'fx']], moves: [['a', 'en', S - H, 'n'], ['b', 'tl', S - 2 * H, 'yx']] }, NOW);
+    expect(live.notUp).toMatchObject({ tube: 1, film: 0 });
+    expect(live.youtube.none).toBe(1);
+    const places = new Places(past!);
+    places.goTo(past!.from);
+    expect(places.notUp).toBe(2);
+    expect(places.counts()).toMatchObject({ tube: { videos: 1, notUp: 1 }, film: { videos: 1, notUp: 1 } });
+    places.goTo(past!.now);
+    expect(places.notUp).toBe(1);
+    expect(places.counts()).toMatchObject({ tube: { videos: 1, notUp: 1 } });
+    expect(places.counts().youtube).toEqual({ videos: 1, issues: 0 });
+  });
+
   it('ends where the page is now', () => {
     const videos = { videos: [{ tutorial: 'a', language: 'en', title: 'A' }, { tutorial: 'b', language: 'fr', title: 'B' }], stages: { codes: ['ln', 'x'], lines: { film: [], look: [[0, null]], person: [], change: [], test: [], tube: [] }, up: { now: [0], old: [], none: [1] } } } as unknown as Videos;
     const { past, live } = stageMapData(facts({ issues: [issue()] }), [], videos, { from, start: [['a', 'en', from - 5, 'fn']], moves: [['a', 'en', S - H, 'yn']] }, NOW);
     expect(live.videos).toMatchObject({ look: 1, youtube: 1 });
+    expect(live.notUp).toMatchObject({ look: 0, tube: 0 });
+    expect(past!.notUp).toEqual([[1, null]]);
     expect(past!.items).toEqual(['A (en)', 'B (fr)', 'LAN-1']);
     expect(past!.videos).toBe(2);
     const places = new Places(past!);
