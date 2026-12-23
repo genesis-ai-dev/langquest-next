@@ -9,7 +9,7 @@ import { useReduceMotion } from '../ui/useReduceMotion';
 import { C, onColor, TINT } from '../ui/theme';
 import { touches } from '../ui/touches';
 import type { StripLink } from './syncScreenModel';
-import { Count, Package } from './transit';
+import { Package } from './transit';
 
 /** The scene is drawn in these units and scaled to the card. */
 const W = 320;
@@ -32,17 +32,18 @@ const set = (f: Flight, x: number, y: number, s: number, o: number) =>
   Animated.parallel([to(f.x, x, 0), to(f.y, y, 0), to(f.s, s, 0), to(f.o, o, 0)]);
 
 /**
- * The phone and the cloud (decision 166), with how much waits to go up
- * (bottom: recordings and changes, the sync icon's number) and how many
- * recordings to come down (top). Online, packages leave the phone's belt
+ * The phone and the cloud (decision 166), with what waits to upload as
+ * packages on the belt (`up`, the sync icon's number). Its counts are the
+ * lines' under it, the Uploads fold's and Ready for offline's
+ * (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md). Online, packages leave the phone's belt
  * for the cloud one at a time while an upload is under way and arrive from it
  * while a download is; offline, the front one rises to the no-signal line and
  * drops back. The lines say the link as the side strip did: solid green while
- * live, dashed while checking, an alert on the cloud where the server refuses.
+ * live, dashed while connected without the live channel or still checking, an alert on the cloud where the server refuses.
  * Hidden from screen readers: the status word and its sentence say it.
  */
-export function TransitScene(props: { up: number; down: number; link: StripLink; movingUp: boolean; movingDown: boolean }) {
-  const { up, down, link } = props;
+export function TransitScene(props: { up: number; link: StripLink; movingUp: boolean; movingDown: boolean }) {
+  const { up, link } = props;
   const offline = link === 'offline';
   const reduce = useReduceMotion();
   const [width, setWidth] = useState(0);
@@ -145,9 +146,6 @@ export function TransitScene(props: { up: number; down: number; link: StripLink;
           ))}
           {moving(upF, C.primary)}
           {moving(downF, onColor.green)}
-          {/* Offline the device cannot know what is new on the server: no count unless one is known to be waiting. */}
-          {offline && down === 0 ? null : <Count k={k} x={240} y={30} n={down} arrow="arrowDown" fg={onColor.green} bg={TINT.green} />}
-          <Count k={k} x={80} y={205} n={up} arrow="arrowUp" fg={C.primary} bg={C.light} />
         </>
       ) : null}
     </View>

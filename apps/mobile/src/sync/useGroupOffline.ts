@@ -8,8 +8,9 @@ import type { Ctx } from '../shell/ctx';
 import { noteExpected } from '../diagnostics/report';
 import { onStudyFiles, studyComing } from '../study/studyFiles';
 import { onReferenceFiles, referenceComing } from './referenceCounts';
+import { bibleTextComing, onBibleText } from './bibleTextCounts';
 import { useSlowly } from '../ui/useSlowly';
-import { keptOfflineMap } from './offlineText';
+import { keptOfflineMap, materialOf } from './offlineText';
 import { useKeptCount } from './useKeptOffline';
 import { fits, groupLook, groupOffline, groupProgress, keepAsk, keepAskAtOnce, letGoWords, noRoomWords, workKept, type GroupCost, type GroupLook, type KeepAsk } from './offlineModel';
 import { useReferenceRevision } from './useOfflineSummary';
@@ -24,9 +25,10 @@ import { contentChoices, forgetChoiceFor, keepChoiceFor } from './contentChoice'
 
 /**
  * Is a file of any of these passages coming down now: one of its recordings
- * (the session's transfers), its study guide's files (study/studyFiles.ts) or
- * its reference audio (referenceCounts.ts)? Its button says "Downloading" only
- * then (decisions.md 166). Its reader redraws when the answer changes, not with
+ * (the session's transfers), its study guide's files (study/studyFiles.ts),
+ * its reference audio (referenceCounts.ts) or its Bible text
+ * (bibleTextCounts.ts)? Its button says "Downloading" only then (decisions.md
+ * 166). Its reader redraws when the answer changes, not with
  * every file: a list shows a button for each passage.
  */
 export function useComing(unitIds: readonly string[]): boolean {
@@ -35,7 +37,9 @@ export function useComing(unitIds: readonly string[]): boolean {
   const study = useSyncExternalStore(onStudyFiles, studyNow, studyNow);
   const referenceNow = () => unitIds.some(referenceComing);
   const reference = useSyncExternalStore(onReferenceFiles, referenceNow, referenceNow);
-  return recording || study || reference;
+  const textNow = () => unitIds.some(bibleTextComing);
+  const text = useSyncExternalStore(onBibleText, textNow, textNow);
+  return recording || study || reference || text;
 }
 
 /**
@@ -188,7 +192,7 @@ export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boo
       return { now: keepAskAtOnce(name, count, answer, fromTeammate), fresh };
     },
     keep: (choice) => { void keepNow(choice).catch((e: unknown) => noteExpected('book download: keep', e)); },
-    progress: groupProgress(g, unitIds, counted),
+    progress: groupProgress(g, unitIds, counted, materialOf),
     via: look.tap !== 'keep' ? null : offline ? (nearby ? 'later' : null) : 'server',
     // The size sheet asked the room already; what it keeps is the download its sheet then follows (Carl, 2026-12-01).
     startDownload: (name, choice) => {

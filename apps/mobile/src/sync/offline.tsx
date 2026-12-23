@@ -313,7 +313,7 @@ function RoomLine(props: { bytes: number; room: number | null }) {
 /**
  * Where the Download button was, once a book's download is asked for: how
  * many of the files its passages need are on this device, in words and as a
- * bar (Carl, 2026-11-25). The header still says how many passages. Amber
+ * bar (Carl, 2026-11-25): the one count on the page while it shows. Amber
  * while nothing is coming down, as the header is.
  */
 function GroupProgress(props: { progress: { here: number; total: number } | 'checking'; tone: GroupLook['tone']; testID: string; onPress?: (() => void) | null }) {
@@ -351,23 +351,25 @@ function GroupProgress(props: { progress: { here: number; total: number } | 'che
 /**
  * A book's header line under how many of its passages are recorded: where
  * they stand on this device, and what they still lack there (a recording not
- * sent yet, reference audio that cannot come). The book's counts are in one
+ * uploaded yet, reference audio that cannot come). The book's counts are in one
  * place, the header, rather than one "of 97 passages" over another (Carl,
- * 2026-11-23). Held at the tallest it has been on this screen, as the buttons
+ * 2026-11-23), until a download is asked for: while the bar under it counts the
+ * files (`GroupProgress`), the header says only whether they come or wait. Held at the tallest it has been on this screen, as the buttons
  * under it are, so a word that wraps in one state and not the next does not
  * move the page.
  */
 export function GroupStatusLine(props: { group: GroupOffer; lead: string; testID?: string }) {
   const [tallest, setTallest] = useState(0);
   const centred = useLayout().kind === 'phone';
-  const { look } = props.group;
+  const { look, progress } = props.group;
+  const words = progress ? look.state : look.title;
   const align = centred ? { textAlign: 'center' as const } : null;
   const color = look.tone === 'ready' ? TINT.greenText : look.tone === 'waiting' ? TINT.amberText : look.tone === 'downloading' ? C.primary : C.muted;
   return (
     <View onLayout={(e) => { const h = e.nativeEvent.layout.height; if (h > tallest) setTallest(h); }} style={{ minHeight: tallest, alignItems: centred ? 'center' : 'flex-start' }}>
       <Text style={[txt.xs, align]}>{props.lead}</Text>
       {props.group.count > 0 ? (
-        <Text testID={props.testID} style={[txt.xs, { fontWeight: '700', color }, align]}>{look.note ? `${look.title} · ${look.note}` : look.title}</Text>
+        <Text testID={props.testID} style={[txt.xs, { fontWeight: '700', color }, align]}>{look.note ? `${words} · ${look.note}` : words}</Text>
       ) : null}
     </View>
   );

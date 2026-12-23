@@ -7,10 +7,8 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { Ico } from '../ui/kit';
-import { Text } from '../ui/text';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import { C, onColor } from '../ui/theme';
-import { touches } from '../ui/touches';
 
 /**
  * Three chevrons lit one after another in the direction of travel: in a
@@ -45,17 +43,6 @@ export function Package(props: { color: string; k: number }) {
   return (
     <View style={[styles.pkg, { width: 20 * k, height: 16 * k, borderRadius: 4 * k, backgroundColor: props.color, gap: 2.5 * k }]}>
       {[6, 10, 4].map((h, i) => <View key={i} style={{ width: 2 * k, height: h * k, borderRadius: k, backgroundColor: C.white }} />)}
-    </View>
-  );
-}
-
-/** How many wait to come down (by the cloud) or to go up (by the phone), in the app's own type. */
-export function Count(props: { k: number; x: number; y: number; n: number; arrow: 'arrowUp' | 'arrowDown'; fg: string; bg: string }) {
-  const { k } = props;
-  return (
-    <View style={[touches.none, styles.abs, styles.count, { left: (props.x - 26) * k, top: (props.y - 13) * k, width: 52 * k, height: 26 * k, borderRadius: 13 * k, backgroundColor: props.bg }]}>
-      <Ico name={props.arrow} size={Math.round(13 * k)} color={props.fg} strokeWidth={2.75} />
-      <Text style={{ fontSize: 14 * k, fontWeight: '800', color: props.fg, fontVariant: ['tabular-nums'] }}>{String(props.n)}</Text>
     </View>
   );
 }

@@ -26,14 +26,13 @@ import { deriveKinds, kindOf } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
 import { canGo, homeScreenFor } from '../shell/session';
 import { Bell } from '../work/home';
+import { meSyncLine } from '../account/meModel';
 import { updateTarget } from '../work/homeModel';
 import { t } from '../i18n';
-import { formatAgo, formatDayTime, formatNumber, formatShortDate } from '../i18n/format';
-import { meSyncLine } from '../sync/syncScreenModel';
+import { formatAgo, formatDayTime, formatShortDate } from '../i18n/format';
 import { useOnlyHereNote } from '../nearby/useOnlyHereNote';
 import { useBackupTrouble } from '../backup/useBackupTrouble';
 import { useOfflineSummary } from '../sync/useOfflineSummary';
-import { useSyncStatus } from '../sync/useSyncStatus';
 import { useHelpSpot, useScreenShowing } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { reasonLabel, reportSummary, reportTitle, type ReportGroup } from '../moderation/model';
@@ -68,8 +67,7 @@ import { AppIconRow } from '../shell/AppIconRow';
 import { AppLockRow } from '../shell/AppLockRow';
 import { useNotificationsOffered } from '../shell/useNotificationsOffered';
 import { PersonAvatar } from '../ui/UserChip';
-import { waitingHere, workCount } from '../sync/uploadsModel';
-import { useWaitingElsewhere } from '../sync/useWaitingElsewhere';
+import { useUploadState } from '../sync/useUploadState';
 import { LanguageRow } from '../account/uiLanguage';
 import { KnownRow } from '../account/KnownLanguages';
 import { inSeveral, remoteRowView } from '../account/model';
@@ -399,15 +397,12 @@ export function SettingsHome(ctx: Ctx) {
   const diag = useDiagnosticsSwitch(ctx);
   const [blockedOpen, setBlockedOpen] = useState(false);
   const blocked = ctx.blocks.ids.length;
-  // Sync needs noticing when work is waiting to send or was refused: Sync and offline's row says so, else
+  // Sync needs noticing when work is waiting to upload or was refused: Sync and offline's row says so, else
   // how ready this device is for offline. The organization's changes count too (a language or
-  // organization made offline), as they do before sign-out.
+  // organization made offline), as they do before sign-out. The line is the only place Me says it: its number
+  // stood beside it in a badge as well, and is the sync icon's on every other screen.
   const p = ctx.language;
-  const status = useSyncStatus();
-  // One number for what waits to send, the sync icon's, as people count their work (UI audit, finding 118).
-  const work = waitingHere(status, useWaitingElsewhere(ctx));
-  const waiting = workCount(work);
-  const syncLine = meSyncLine({ refused: p.refused, refusedEvents: p.refusedEvents, live: p.live, online: p.online, work, lastSync: status.lastSync, offline });
+  const syncLine = meSyncLine({ refused: p.refused, refusedEvents: p.refusedEvents, work: useUploadState(ctx).work, offline });
   // Offline, this person's recordings no teammate's phone holds come before what waits; a phone only (docs/nearby-sync-plan.md 15.5).
   const onlyHere = useOnlyHereNote(ctx);
   // The kept backup's card is out or full: after what was refused, before what waits; a phone only (docs/backups.md).
@@ -430,8 +425,7 @@ export function SettingsHome(ctx: Ctx) {
         {/* What is sent, and what comes along to the field, seen before a trip (decisions.md 61, docs/decisions/2026-11-18-sync-and-offline-one-screen.md). */}
         <Row icon="cloud" label={t('account.sync.title')} sub={trouble ?? onlyHere?.line ?? syncLine} help={onlyHere?.help ?? t('account.sync.rowHelp')}
           onPress={() => ctx.go('sync_status', trouble ? { open: 'backup' } : {})}
-          {...(trouble ? { iconColor: TINT.amberText, iconBg: TINT.amber } : {})}
-          {...(waiting > 0 ? { badge: formatNumber(waiting) } : {})} />
+          {...(trouble ? { iconColor: TINT.amberText, iconBg: TINT.amber } : {})} />
         <LanguageRow />
         {/* The languages this person knows: their helps and Bibles come first in a review (2026-12-04-each-person-sees-their-languages-first). */}
         <KnownRow ctx={ctx} last={!notifications} />

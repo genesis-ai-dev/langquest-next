@@ -882,6 +882,18 @@ export interface UnitOffline {
   notSent: number;
   /** Kept, and every file that can be fetched is here. */
   ready: boolean;
+  /** Which of these files other passages may play too; absent when none. `countTogether` counts them once. */
+  shared?: SharedFiles;
+}
+
+/**
+ * The files of a passage's counts that are not its alone, by hash: material and key words' recordings of an outline
+ * section, of several passages or of the whole language. Each is among the passage's own counts as well.
+ */
+export interface SharedFiles {
+  here: readonly string[];
+  toFetch: readonly string[];
+  notSent: readonly string[];
 }
 
 /** Why a person keeps passages: those asked of them, and those they keep by default (asked of them or worked in). */
@@ -898,38 +910,57 @@ export function offlineCountsOf(
   chosen: ReadonlySet<string>,
   why: OfflineReasons
 ): Map<string, UnitOffline> {
-  // What the whole language shares is the same for every passage: count it once.
-  const shared = new Set(plan.idx.everywhere);
-  const sharedCount = tally(plan, shared, present);
+  // What the whole language shares is the same for every passage: look it up once.
+  const everywhere = new Set(plan.idx.everywhere);
+  const everywhereCount = tally(plan, everywhere, present);
+  const everywhereFiles = everywhere.size ? sharedOf(everywhereCount) : undefined;
   const out = new Map<string, UnitOffline>();
   for (const unitId of unitIds) {
     if (out.has(unitId)) continue;
     const reason: OfflineReason | null = why.asked.has(unitId) ? 'asked' : why.mine.has(unitId) ? 'worked' : chosen.has(unitId) ? 'chosen' : null;
     const own = unitHashes(plan, unitId);
-    for (const hash of shared) own.delete(hash);
+    for (const hash of everywhere) own.delete(hash);
+    const scoped = new Set<string>();
+    for (const at of unitAncestry(plan, unitId)) for (const hash of plan.idx.byScope.get(at) ?? []) if (own.delete(hash)) scoped.add(hash);
     const c = tally(plan, own, present);
-    const audio = own.size + shared.size;
-    const toFetch = c.toFetch + sharedCount.toFetch;
+    // Few passages have audio of an outline section's or a key word's own; the rest share one list, the language's.
+    const s = scoped.size ? tally(plan, [...everywhere, ...scoped], present) : everywhereCount;
+    const audio = own.size + scoped.size + everywhere.size;
+    const toFetch = c.toFetch.length + s.toFetch.length;
     out.set(unitId, {
-      reason, audio, here: c.here + sharedCount.here, toFetch, bytesToFetch: c.bytesToFetch + sharedCount.bytesToFetch,
-      notSent: c.notSent + sharedCount.notSent, ready: reason !== null && toFetch === 0
+      reason, audio, here: c.here.length + s.here.length, toFetch, bytesToFetch: c.bytesToFetch + s.bytesToFetch,
+      notSent: c.notSent.length + s.notSent.length, ready: reason !== null && toFetch === 0,
+      ...(scoped.size ? { shared: sharedOf(s) } : everywhereFiles ? { shared: everywhereFiles } : {})
     });
   }
   return out;
 }
 
-function tally(plan: FilePlan, hashes: Iterable<string>, present: ReadonlySet<string>) {
-  let here = 0;
-  let toFetch = 0;
-  let bytesToFetch = 0;
-  let notSent = 0;
+const sharedOf = (s: SharedFiles): SharedFiles => ({ here: s.here, toFetch: s.toFetch, notSent: s.notSent });
+
+function tally(plan: FilePlan, hashes: Iterable<string>, present: ReadonlySet<string>): { [K in keyof SharedFiles]: string[] } & { bytesToFetch: number } {
+  const out = { here: [] as string[], toFetch: [] as string[], notSent: [] as string[], bytesToFetch: 0 };
   for (const hash of hashes) {
     const verdict = plan.verdict(hash);
-    if (present.has(hash)) here++;
-    else if (verdict?.stored) { toFetch++; bytesToFetch += verdict.size; }
-    else notSent++;
+    if (present.has(hash)) out.here.push(hash);
+    else if (verdict?.stored) { out.toFetch.push(hash); out.bytesToFetch += verdict.size; }
+    else out.notSent.push(hash);
   }
-  return { here, toFetch, bytesToFetch, notSent };
+  return out;
+}
+
+/**
+ * Passages' audio counted together, as one download: a file several of them play counts once (`UnitOffline.shared`).
+ * Adding the passages' own counts counted a key word's recording once for each passage of a book.
+ */
+export function countTogether(units: Iterable<Pick<UnitOffline, 'here' | 'toFetch' | 'notSent' | 'shared'>>): { here: number; toFetch: number; notSent: number } {
+  const own = { here: 0, toFetch: 0, notSent: 0 };
+  const shared = { here: new Set<string>(), toFetch: new Set<string>(), notSent: new Set<string>() };
+  for (const u of units) for (const k of ['here', 'toFetch', 'notSent'] as const) {
+    own[k] += u[k] - (u.shared?.[k].length ?? 0);
+    for (const hash of u.shared?.[k] ?? []) shared[k].add(hash);
+  }
+  return { here: own.here + shared.here.size, toFetch: own.toFetch + shared.toFetch.size, notSent: own.notSent + shared.notSent.size };
 }
 
 /** The whole offline scope at a glance: how many kept passages are ready, and what is left to fetch. */

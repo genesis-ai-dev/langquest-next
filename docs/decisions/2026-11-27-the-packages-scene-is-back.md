@@ -35,3 +35,9 @@ Amended (2026-12-01, Carl Sauder): the up count under the phone, and the
 packages on its belt, are the work waiting, by passage, the sync icon's
 number, where they counted recordings alone while any waited
 (docs/decisions/2026-12-01-sync-counts-work-by-passage.md).
+
+Amended (2026-12-23, Carl Sauder): the up and down counts are gone from the
+scene. The Uploads fold and Ready for offline's line, just under it, say how
+much waits, in words. The belt still holds a package for each passage waiting,
+and packages still rise and come down only while something does
+(docs/decisions/2026-12-23-each-status-is-true-and-said-once.md).

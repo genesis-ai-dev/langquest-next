@@ -1,4 +1,4 @@
-import { defaultOfflineScope, deriveDownloadWork, filePlanOf, isStored, offlineCountsOf, offlineSummary, referencedBlobs } from '../src/blobs';
+import { countTogether, defaultOfflineScope, deriveDownloadWork, filePlanOf, isStored, offlineCountsOf, offlineSummary, referencedBlobs } from '../src/blobs';
 import type { AnyEvent } from '../src/events';
 import { unitAncestry } from '../src/materials';
 import { unitsAskedOf } from '../src/passageLines';
@@ -91,9 +91,19 @@ describe('offline planning, indexed', () => {
     for (const present of presentSets) {
       const got = countsFor(state, units, present, new Set());
       for (const unitId of units) {
-        const { reason: _reason, ready: _ready, ...counts } = got.get(unitId)!;
+        const { reason: _reason, ready: _ready, shared: _shared, ...counts } = got.get(unitId)!;
         expect(counts, unitId).toEqual(referenceCounts(state, unitId, present));
       }
+    }
+  });
+
+  // A key word's recording and a book's material are in every passage's counts, and a book's download counted them once for each.
+  it('counts passages together as one download, a file several of them play once', () => {
+    for (const present of presentSets) for (const together of [['luke1'], ['luke1', 'luke'], units]) {
+      const got = countsFor(state, together, present, new Set());
+      const want = { here: 0, toFetch: 0, notSent: 0 };
+      for (const hash of new Set(together.flatMap((u) => [...referenceHashes(state, new Set([u]))]))) want[present.has(hash) ? 'here' : isStored(state, hash) ? 'toFetch' : 'notSent']++;
+      expect(countTogether(together.map((u) => got.get(u)!)), together.join()).toEqual(want);
     }
   });
 

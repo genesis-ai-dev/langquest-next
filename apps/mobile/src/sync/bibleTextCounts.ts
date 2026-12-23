@@ -22,9 +22,11 @@ export interface BibleTextState {
   unavailable: ReadonlySet<string>;
   /** Keys whose reading failed this run, for a reason a connection will not mend: until one comes after all. */
   failed: ReadonlySet<string>;
+  /** Keys being read now, or waiting their turn in this pass (helps/helpsAhead.ts): their passages are downloading. */
+  coming: ReadonlySet<string>;
 }
 
-const EMPTY: BibleTextState = { wanted: new Map(), known: new Set(), here: new Set(), unavailable: new Set(), failed: new Set() };
+const EMPTY: BibleTextState = { wanted: new Map(), known: new Set(), here: new Set(), unavailable: new Set(), failed: new Set(), coming: new Set() };
 let current: BibleTextState = EMPTY;
 
 /** As for reference audio (referenceCounts.ts `REFERENCE_NEWS_MS`): the first news after a quiet spell at once, the rest at most this often. */
@@ -47,22 +49,33 @@ export function publishBibleText(next: Partial<BibleTextState>): void {
   changed();
 }
 
-/** Some of the text arrived: on this device, and no longer failed. */
+/** Some of the text arrived: on this device, and no longer coming or failed. */
 export function bibleTextArrived(keys: Iterable<string>): void {
   const here = new Set(current.here);
   const failed = new Set(current.failed);
+  const coming = new Set(current.coming);
   let news = false;
   for (const key of keys) {
     if (!here.has(key)) { here.add(key); news = true; }
+    if (coming.delete(key)) news = true;
     failed.delete(key);
   }
-  if (news) publishBibleText({ here, failed });
+  if (news) publishBibleText({ here, failed, coming });
 }
 
 /** Reading this text failed, and a connection will not mend it: it cannot come now. */
 export function bibleTextFailed(key: string): void {
   if (current.failed.has(key)) return;
-  publishBibleText({ failed: new Set(current.failed).add(key) });
+  const coming = new Set(current.coming);
+  coming.delete(key);
+  publishBibleText({ failed: new Set(current.failed).add(key), coming });
+}
+
+/** The text a pass is about to read, or none once it stops. */
+export function bibleTextComes(keys: Iterable<string>): void {
+  const coming = new Set(keys);
+  if (coming.size === 0 && current.coming.size === 0) return;
+  publishBibleText({ coming });
 }
 
 /** Back to knowing nothing, as when another language opens. */
@@ -74,21 +87,36 @@ export function bibleTextState(): BibleTextState {
   return current;
 }
 
-/** How much of a passage's Bible text is on this device: `total` leaves out what cannot come now, which `unavailable` counts. */
-export function bibleTextCounts(unitId: string): { here: number; total: number; unavailable: number } {
+/**
+ * How much of a passage's Bible text is on this device, or of several passages' together, where a book's one document,
+ * the text of each of its passages, counts once: `total` leaves out what cannot come now, which `unavailable` counts.
+ */
+export function bibleTextCounts(units: string | readonly string[]): { here: number; total: number; unavailable: number } {
+  let all = 0;
   let here = 0;
   let unavailable = 0;
-  const keys = current.wanted.get(unitId) ?? [];
+  const keys = typeof units === 'string' ? current.wanted.get(units) ?? [] : new Set(units.flatMap((u) => current.wanted.get(u) ?? []));
   for (const key of keys) {
+    all++;
     if (current.here.has(key)) here++;
     else if (current.unavailable.has(key) || current.failed.has(key)) unavailable++;
   }
-  return { here, total: keys.length - unavailable, unavailable };
+  return { here, total: all - unavailable, unavailable };
 }
 
 /** Have this passage's wants been worked out, so that `bibleTextCounts` is the whole answer? */
 export function bibleTextKnown(unitId: string): boolean {
   return current.known.has(unitId);
+}
+
+/** Is some of this passage's Bible text coming down now? */
+export function bibleTextComing(unitId: string): boolean {
+  return current.coming.size > 0 && (current.wanted.get(unitId) ?? []).some((key) => current.coming.has(key));
+}
+
+/** How much Bible text is coming down now, for every kept passage (syncStanding.ts `downloadsNow`). */
+export function bibleTextComingCount(): number {
+  return current.coming.size;
 }
 
 /** Bumped as news is told, for `useSyncExternalStore`. */

@@ -1,8 +1,8 @@
 // What a passage's download button and line say, from what this device knows (decisions.md 166). Pure.
 import { t } from '../i18n';
 import { formatBytes, formatNumber } from '../i18n/format';
-import type { WaitReason } from './bookDownloadModel';
-import type { KeptOffline } from './offlineText';
+import { downloadPartsOf, partsTotal, type WaitReason } from './bookDownloadModel';
+import type { KeptOffline, Material } from './offlineText';
 
 /**
  * Where a passage's audio stands on this device, as its download button and
@@ -48,7 +48,7 @@ export function offlineLook(u: KeptOffline | 'checking', o: { offline: boolean; 
   const total = u.audio + u.studyTotal + u.refTotal + u.textTotal;
   // Kept, but its rows have not reached this device yet (decisions.md 147); offline where nearby runs, a teammate brings them.
   if (total === 0) return { kind: 'partial', label: fromTeammate ? passageWaitWords(o.wait, null) ?? t('offline.passage.waitingTeammate') : t('offline.notHere.title') };
-  if (o.downloading && !o.offline) return { kind: 'downloading', label: t('offline.passage.downloadingCount', { here, total }) };
+  if (o.downloading && !o.offline) return { kind: 'downloading', label: joined(t('offline.downloading'), t('offline.group.progressFiles', { here, count: total })) };
   const counts = { here, count: total };
   return { kind: 'partial', label: fromTeammate ? passageWaitWords(o.wait, counts) ?? t('offline.passage.teammateBringsRest', counts) : t('offline.passage.onlySomeHere', counts) };
 }
@@ -118,6 +118,11 @@ export interface GroupLook {
    */
   title: string;
   /**
+   * `title` with no count of the passages, for the header while the bar over them counts the files (`groupProgress`):
+   * "Downloading for offline · 3 of 28" over "97 of 122 files" read as two answers to one question.
+   */
+  state: string;
+  /**
    * How `title` is coloured: all here (green), kept and not all here yet with nothing coming down (amber), a file
    * coming down now, or none of that.
    */
@@ -185,48 +190,48 @@ export function groupLook(
   // Where a tap does nothing, help mode has nothing to light, so there are no help words. The download button is there
   // already, dimmed, so the line has its height before the device has counted.
   if (g.checking) {
-    return { kind: 'checking', title: t('offline.summary.checking'), tone: 'plain', sub: t('offline.group.whatComes'), help: '', tap: null, ...none, blocked: t('offline.summary.checking') };
+    return { kind: 'checking', title: t('offline.summary.checking'), state: t('offline.summary.checking'), tone: 'plain', sub: t('offline.group.whatComes'), help: '', tap: null, ...none, blocked: t('offline.summary.checking') };
   }
   // None, some or all: "ready" said kept and here at once, and read wrong where only one was true (Carl, 2026-11-23).
   // Passages kept and not all here yet say whether they are coming down, waiting their turn or need a connection: a
   // book just downloaded read "Not on this device" with nothing to say it had been asked for (Carl, 2026-11-23).
   const waiting = g.count - g.toKeep.length - g.ready;
-  const counted = { here: g.ready, total: g.count };
   // Kept only as the person's work (asked of them, or worked on), none chosen: online the header says so and counts
   // those. A phone signed in again downloads them unasked, and "Downloading for offline · 3 of 28" read as the whole book
-  // downloading before anything was asked for (Carl, 2026-12-02).
-  const own = g.chosen.length === 0 ? { here: g.ready, total: g.count - g.toKeep.length } : null;
-  const { title: here, tone } = waiting > 0
-    ? o.downloading && !o.offline ? own ? { title: t('offline.group.downloadingOwn', own), tone: 'downloading' as const }
-      : { title: t('offline.passage.downloadingCount', counted), tone: 'downloading' as const }
+  // downloading before anything was asked for (Carl, 2026-12-02). Where that is every passage, it is the whole book.
+  const own = g.chosen.length === 0 && g.toKeep.length > 0;
+  const counted = { here: g.ready, count: own && !o.offline ? g.count - g.toKeep.length : g.count };
+  const whole = (words: string, tone: GroupLook['tone']) => ({ state: words, title: words, tone });
+  const partly = (words: string, tone: GroupLook['tone']) => ({ state: words, title: joined(words, t('offline.group.progressPassages', counted)), tone });
+  const stands = waiting > 0
+    ? o.downloading && !o.offline ? partly(own ? t('offline.group.downloadingOwn') : t('offline.downloading'), 'downloading')
       // Only a phone says it, so its words are nearby sync's, which the web does not carry.
-      : fromTeammate && o.wait?.t === 'coming' ? { title: t('nearby.wait.comingFrom', { ...counted, name: o.wait.name }), tone: 'downloading' as const }
-      : fromTeammate && !o.wait && o.teammateMoving ? { title: t('nearby.transfer.coming', counted), tone: 'downloading' as const }
+      : fromTeammate && o.wait?.t === 'coming' ? partly(t('nearby.wait.comingFrom', { name: o.wait.name }), 'downloading')
+      : fromTeammate && !o.wait && o.teammateMoving ? partly(t('nearby.transfer.coming'), 'downloading')
       // Why it waits, so "Waiting for a teammate's phone" no longer stands for every case (Carl, 2026-12-01).
-      : fromTeammate && o.wait?.t === 'near' ? { title: t('nearby.wait.near', { ...counted, name: o.wait.name }), tone: 'waiting' as const }
-      : fromTeammate && o.wait?.t === 'nobody' ? { title: t('offline.group.statusNoTeammate', counted), tone: 'waiting' as const }
-      : fromTeammate ? { title: t('offline.group.statusTeammate', counted), tone: 'waiting' as const }
-      : o.offline ? { title: t('offline.group.statusConnect', counted), tone: 'waiting' as const }
-      : own ? { title: t('offline.group.statusWaitingOwn', own), tone: 'waiting' as const }
-      : { title: t('offline.group.statusWaiting', counted), tone: 'waiting' as const }
-    : g.ready === 0 ? { title: t('offline.group.statusNone'), tone: 'plain' as const }
-    : g.ready === g.count ? { title: t('offline.onDevice'), tone: 'ready' as const }
-    : { title: t('offline.group.statusSome', { ready: formatNumber(g.ready), count: g.count }), tone: 'plain' as const };
+      : fromTeammate && o.wait?.t === 'near' ? partly(t('nearby.wait.near', { name: o.wait.name }), 'waiting')
+      : fromTeammate && o.wait?.t === 'nobody' ? partly(t('offline.group.statusNoTeammate'), 'waiting')
+      : fromTeammate ? partly(t('offline.group.statusTeammate'), 'waiting')
+      : o.offline ? partly(t('offline.group.statusConnect'), 'waiting')
+      : partly(own ? t('offline.group.statusWaitingOwn') : t('offline.group.statusWaiting'), 'waiting')
+    : g.ready === 0 ? whole(t('offline.group.statusNone'), 'plain')
+    : g.ready === g.count ? whole(t('offline.onDevice'), 'ready')
+    : whole(t('offline.group.statusSome', { ready: formatNumber(g.ready), count: g.count }), 'plain');
   if (g.toKeep.length > 0) {
     if (o.offline && !fromTeammate) {
       const sub = t('offline.needsConnection');
-      return { kind: 'noConnection', title: here, tone, sub, help: '', tap: null, ...none, blocked: sub };
+      return { kind: 'noConnection', ...stands, sub, help: '', tap: null, ...none, blocked: sub };
     }
     if (o.filling) {
       const sub = t('map.joinSentences', { first: t('offline.fill.title'), next: t('offline.stayConnected') });
-      return { kind: 'checking', title: here, tone, sub, help: '', tap: null, ...none, blocked: sub };
+      return { kind: 'checking', ...stands, sub, help: '', tap: null, ...none, blocked: sub };
     }
-    if (o.sizing) return { kind: 'none', title: here, tone, sub: t('offline.group.sizing'), help: t('offline.group.keepHelp'), tap: 'keep', ...none };
+    if (o.sizing) return { kind: 'none', ...stands, sub: t('offline.group.sizing'), help: t('offline.group.keepHelp'), tap: 'keep', ...none };
     const bytes = o.cost?.bytes ?? 0;
     if (!fits(bytes, o.room)) {
       // A tap asks again, since room changes: it keeps them if they fit by then, and says so if they do not.
       const sub = noRoomWords(bytes, o.room ?? 0);
-      return { kind: 'noRoom', title: here, tone, sub, help: t('offline.group.noRoomHelp'), tap: 'keep', ...none, size: formatBytes(bytes), bytes, blocked: sub };
+      return { kind: 'noRoom', ...stands, sub, help: t('offline.group.noRoomHelp'), tap: 'keep', ...none, size: formatBytes(bytes), bytes, blocked: sub };
     }
     // How much of the recordings would come, or that there are none yet, so a book nobody has recorded does not look
     // like a download that never starts. Their reference material is the sheet's list (study/ContentRows.tsx).
@@ -235,7 +240,7 @@ export function groupLook(
     const sub = bytes > 0 ? t('offline.group.sizeLine', { size: formatBytes(bytes) })
       : o.cost?.files === 0 && !o.cost.here ? t('offline.group.nothingYet')
       : t('offline.group.whatComes');
-    return { kind: 'none', title: here, tone, sub, help: t(fromTeammate ? 'offline.group.keepFromTeammateHelp' : 'offline.group.keepHelp'), tap: 'keep', ...none, size: bytes > 0 ? formatBytes(bytes) : null, bytes };
+    return { kind: 'none', ...stands, sub, help: t(fromTeammate ? 'offline.group.keepFromTeammateHelp' : 'offline.group.keepHelp'), tap: 'keep', ...none, size: bytes > 0 ? formatBytes(bytes) : null, bytes };
   }
   // Every passage is kept: a tap lets go what the person chose, or says why none of it was a choice.
   const tap: GroupTap = g.chosen.length ? 'letGo' : 'why';
@@ -246,12 +251,12 @@ export function groupLook(
   const missing = g.unsent ? t('offline.group.unsent') : g.referenceMissing ? t('offline.group.referenceMissing') : null;
   if (g.ready === g.count) {
     const note = g.unsent ? t('offline.group.unsentShort') : g.referenceMissing ? t('offline.group.referenceMissingShort') : null;
-    return { kind: 'ready', title: here, tone, sub: missing ?? (g.chosen.length ? t('offline.group.allHereSub') : help), help, tap, ...none, note };
+    return { kind: 'ready', ...stands, sub: missing ?? (g.chosen.length ? t('offline.group.allHereSub') : help), help, tap, ...none, note };
   }
   if (o.downloading && !o.offline) {
-    return { kind: 'downloading', title: here, tone, sub: t('offline.stayConnected'), help, tap, ...none };
+    return { kind: 'downloading', ...stands, sub: t('offline.stayConnected'), help, tap, ...none };
   }
-  return { kind: 'partial', title: here, tone, sub: fromTeammate ? t('offline.teammateToFinish') : o.offline ? t('offline.connectToFinish') : t('offline.group.stillToCome'), help, tap, ...none };
+  return { kind: 'partial', ...stands, sub: fromTeammate ? t('offline.teammateToFinish') : o.offline ? t('offline.connectToFinish') : t('offline.group.stillToCome'), help, tap, ...none };
 }
 
 /**
@@ -342,28 +347,23 @@ export function groupButtonSize(look: GroupLook, extra: { bytes: number } | null
 
 /**
  * How far a group's download has come, once it is asked for: of the files
- * its kept passages need (recordings that can come, study guide files,
- * reference audio), how many are on this device, from the same counts each
- * passage's own button reads (decisions.md 166). Files that cannot come (a
- * recording not sent yet, a study file its source refused, reference audio
- * with no room) are not counted, so it can reach the end. `checking` from
- * the tap until the device has counted the passages just kept, which can take
- * some seconds: a count of some of them would jump. Null while a download is
- * still offered (the button is there instead), once every passage is here, or
- * when they need no file at all.
+ * its kept passages need, how many are on this device, by the count its
+ * sheet shows (`downloadPartsOf`), so the bar and the sheet say one number.
+ * Files that cannot come (a recording not uploaded yet, a study file its
+ * source refused, reference audio with no room) are not counted, so it can
+ * reach the end. `checking` from the tap until the device has counted the
+ * passages just kept, which can take some seconds: a count of some of them
+ * would jump. Null while a download is still offered (the button is there
+ * instead), once every passage is here, or when they need no file at all.
  */
-export function groupProgress(g: GroupOffline, unitIds: readonly string[], counted: ReadonlyMap<string, KeptOffline>): { here: number; total: number } | 'checking' | null {
+export function groupProgress(
+  g: GroupOffline, unitIds: readonly string[], counted: ReadonlyMap<string, KeptOffline>, materialOf: (unitIds: readonly string[]) => Material
+): { here: number; total: number } | 'checking' | null {
   if (g.checking || g.toKeep.length > 0 || g.ready === g.count) return null;
-  let here = 0;
-  let total = 0;
-  for (const unitId of unitIds) {
-    const u = counted.get(unitId);
-    // Not kept to be offered, so kept a moment ago: the count has not caught up with it yet.
-    if (!u?.reason) return 'checking';
-    here += u.here + u.studyHere + u.refHere + u.textHere;
-    total += u.here + u.toFetch + u.studyTotal + u.refTotal + u.textTotal;
-  }
-  return total > 0 ? { here: Math.min(here, total), total } : null;
+  const parts = downloadPartsOf(unitIds, counted, materialOf);
+  if (parts === 'checking') return parts;
+  const all = partsTotal(parts);
+  return all.total > 0 ? all : null;
 }
 
 /** Would this much audio fit in the room the device has to spare (`BlobStore.roomBytes`)? A device that cannot say (`null`) is not held back. */
@@ -410,6 +410,9 @@ type SectionTap = 'follow' | 'teammate' | 'download' | 'letGo' | 'why';
 export function sectionTapOf(can: Readonly<Record<SectionTap, boolean>>): SectionTap | null {
   return (['follow', 'teammate', 'download', 'letGo', 'why'] as const).find((k) => can[k]) ?? null;
 }
+
+/** Two parts of one line, in the order each language joins them. */
+const joined = (a: string, b: string): string => t('account.sync.fold.join', { a, b });
 
 /** A group's two lines, as one spoken label: a first line that already ends a sentence ("Checking this device…") takes no second stop. */
 export function groupSpoken(look: GroupLook): string {

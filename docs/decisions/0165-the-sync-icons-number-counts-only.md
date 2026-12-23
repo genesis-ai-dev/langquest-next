@@ -36,3 +36,9 @@ recordings, and the spoken name says "Live, receiving files"
 2026-11-18-sync-and-offline-one-screen). A passage kept for its person
 brought those files for a minute after its recordings, and the phone looked
 done while its book counted them up.
+
+Amended (2026-12-23, Carl Sauder): the ring turns only while something moves,
+up or down, where it turned for anything waiting. Offline it stood almost full
+over the number for hours, as if an upload were about to finish. "Receiving
+files" in the spoken name is "Downloading for offline", said only while a file
+comes (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md).
