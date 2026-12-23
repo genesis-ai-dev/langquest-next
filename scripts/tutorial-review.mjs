@@ -136,9 +136,12 @@ export async function problemsOf(review, state, changes, sha, env) {
   const acceptable = new Map((state.suggestions ?? []).map((s) => [s.id, s]));
   entries(review, 'accept').forEach((a, n) => {
     const s = acceptable.get(a?.suggestion);
-    if (!s || s.decision) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, which is no waiting suggestion's id in state.json.`);
+    if (!s || (s.decision && !(a.app === true && failedAlone(s)))) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, which is no waiting suggestion's id in state.json.`);
     else if (s.editedAt) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, which an admin edited: it waits for a person.`);
-    else if (!s.tutorial || !clearKind(s.kind, s.language ?? a?.language)) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, a ${s.kind} suggestion: only a change to one video's script, screens or voice is clear, or the app's words of one language other than English (then "language" names it).`);
+    else if (a.app === true && (!s.tutorial || !APP_KINDS.includes(s.kind))) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, a ${s.kind} suggestion: "app" is only for a fault that a film of one video shows on a screen of the app.`);
+    else if (a.app === true && fromComment(s)) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, which a comment asked for: it waits for a person.`);
+    else if (a.app === true) return;
+    else if (!s.tutorial || !clearKind(s.kind, s.language ?? a?.language)) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, a ${s.kind} suggestion: only a change to one video's script, screens or voice is clear, or the app's words of one language other than English (then "language" names it). For a fault of the app itself, set "app": true.`);
     else if (fromComment(s)) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, which a comment asked for: it waits for a person.`);
   });
   problems.push(...answerProblems(review, state));
@@ -152,10 +155,18 @@ export async function problemsOf(review, state, changes, sha, env) {
 
 /** A "wait" that hands a person the search for a cause, not a choice. */
 const FIND_WHY = /\b(find|check|see|look)( out| into)? why\b/i;
+/** A "wait" that hands a person a change in the app that has one right answer, or asks only whether to make it. */
+const APP_MUST = /\b(the app|the code|a screen of the app)( itself)? must change\b|\ba person must (fix|change|mend|correct)\b|\bchoose (if|whether) the app('s \w+)? (should change|must change|changes|needs)\b/i;
+/** What a look may hand to the agent team as a fault of the app (server/tutorialFeedback.ts, ops_tutorial_reviewed). */
+const APP_KINDS = ['script', 'screen', 'voice', 'code'];
+/** A change Claude accepted itself whose fix failed: its cause may be in the app, and no person has it. */
+const failedAlone = (s) => s.decision === 'accepted' && s.clear === true && s.fix?.state === 'failed' && !s.app && !s.fixedBy;
 /** Whether a comment on YouTube asked for a suggestion: a person answers it, never Claude. */
 const fromComment = (s) => (s?.inputs ?? []).some((i) => i?.kind === 'comment');
 /** The problem a suggestion is of: its lead's id, and for the app's words also the language, whose words mend alone. */
 const problemOf = (s) => `${s.problem ?? s.id}${s.kind === 'code' ? ` ${s.language ?? ''}` : ''}`;
+/** A fix in the app is on its way (an admin's Fix it, or Claude's hand-over): it mends every language's film. */
+const inAppNow = (s) => !!s.app && !s.app.refilmAt;
 /** A change to a problem that Claude makes, or takes next: its repeats wait for it. */
 const onItsWay = (s) => s.decision === 'accepted' && makes(s) && !s.app && (!s.fix || ['working', 'open'].includes(s.fix.state));
 
@@ -163,7 +174,8 @@ const onItsWay = (s) => s.decision === 'accepted' && makes(s) && !s.app && (!s.f
  * Every waiting problem the look left with no answer, and every answer that does not fit, each as a line Claude can
  * act on (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md). An answer is `accept`, `gone` or
  * `waits`. One `accept` or `waits` answers for the problem's repeats too, and so does a change on its way; `gone`
- * answers only for the suggestion it names, since the fault can be gone in one language and not in another. A
+ * answers only for the suggestion it names, since the fault can be gone in one language and not in another. A fix in
+ * the app, on its way or asked for here (`accept` with `app`), answers for the problem in every language. A
  * suggestion that an admin edited, or that a comment asked for, needs no answer: a person has it.
  */
 export function answerProblems(review, state) {
@@ -172,9 +184,21 @@ export function answerProblems(review, state) {
   const problems = [];
   const named = (field) => entries(review, field).map((a) => a?.suggestion);
   const taken = new Map(all.filter(onItsWay).map((s) => [problemOf(s), s.id]));
+  const lead = (s) => s.problem ?? s.id;
+  const inApp = new Map(all.filter(inAppNow).map((s) => [lead(s), s.id]));
   entries(review, 'accept').forEach((a, n) => {
     const s = byId.get(a?.suggestion);
-    if (!s || s.decision) return;
+    if (!s || (s.decision && !(a.app === true && failedAlone(s)))) return;
+    if (inApp.has(lead(s))) {
+      problems.push(`accept[${n}].suggestion is ${shown(a.suggestion)}, but ${inApp.get(lead(s))} is the same problem and the agent team fixes the app for it: leave this one out.`);
+      return;
+    }
+    if (a.app === true) {
+      const moving = all.find((o) => lead(o) === lead(s) && ['working', 'open'].includes(o.fix?.state));
+      if (moving) problems.push(`accept[${n}].suggestion is ${shown(a.suggestion)}, but Claude makes a change to the video for ${moving.id}, the same problem: leave this one out until that change ends.`);
+      else inApp.set(lead(s), s.id);
+      return;
+    }
     const key = problemOf({ ...s, language: s.language ?? a.language ?? null });
     if (taken.has(key)) problems.push(`accept[${n}].suggestion is ${shown(a.suggestion)}, but ${taken.get(key)} is the same problem and Claude makes that change: accept one of them.`);
     else taken.set(key, s.id);
@@ -192,13 +216,19 @@ export function answerProblems(review, state) {
     const s = byId.get(w?.suggestion);
     if (['script', 'screen', 'voice'].includes(s?.kind) && FIND_WHY.test(w?.why ?? '')) problems.push(`waits[${n}].why asks a person to find a cause. That is your work: read the video's script, its pictures and the app on main, then put ${shown(w.suggestion)} in accept, or say what the person must choose between.`);
   });
+  // A fault of the app with one right answer is no choice either: the agent team mends it, and waits where a choice is left.
+  entries(review, 'waits').forEach((w, n) => {
+    const s = byId.get(w?.suggestion);
+    const why = w?.why ?? '';
+    if (s && !fromComment(s) && (APP_MUST.test(why) || (s.kind === 'code' && FIND_WHY.test(why)))) problems.push(`waits[${n}].why hands a person a fault of the app. That is the agent team's work: put ${shown(w.suggestion)} in accept with "app": true, or say what the person must choose between.`);
+  });
   const places = [...named('accept'), ...named('gone'), ...named('waits')];
   for (const id of new Set(places.filter((x, i) => x && places.indexOf(x) !== i))) problems.push(`${id} has more than one answer: name it once, in accept, gone or waits.`);
   const waits = new Set(named('waits').map((id) => byId.get(id)).filter(Boolean).map(problemOf));
   const answered = new Set(places);
   for (const s of all) {
     if (s.decision || s.editedAt || !s.tutorial || !['script', 'screen', 'voice', 'code'].includes(s.kind) || fromComment(s)) continue;
-    if (answered.has(s.id) || taken.has(problemOf(s)) || waits.has(problemOf(s))) continue;
+    if (answered.has(s.id) || inApp.has(lead(s)) || taken.has(problemOf(s)) || waits.has(problemOf(s))) continue;
     problems.push(`Suggestion ${s.id} (${s.tutorial}, ${s.language ?? 'en'}: ${shown(s.title)}) waits with no answer: put it in accept, gone or waits.`);
   }
   return problems;

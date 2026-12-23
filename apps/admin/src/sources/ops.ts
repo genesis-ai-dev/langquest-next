@@ -767,6 +767,8 @@ interface UserIssueNote {
   answeredAt: string | null; result: 'changed' | 'answered' | 'none' | null; answer: string | null; pr: number | null; runUrl: string | null;
   /** A developer's Claude thread wrote it: the GitHub login that sent it (migration 20261214223000_thread_notes.sql). */
   thread?: string | null;
+  /** Claude's look at the tutorial films wrote it: a fault of the app that a film shows (migration 20261223010000_film_faults_to_the_app_team.sql). */
+  claude?: boolean;
 }
 
 /**

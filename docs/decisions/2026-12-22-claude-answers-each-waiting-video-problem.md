@@ -80,3 +80,8 @@ reads the fault beside that change and must agree
 open too long costs a look, one closed too early leaves the fault in the
 video. The look may no longer make a problem wait so that a person finds its
 cause. Caleb had the 8 issues opened again ("Open the 8 issues again").
+
+Amended (2026-12-22, Caleb Koster): English words, layout, drawing and
+behaviour of the app no longer wait for a person when they are plainly wrong:
+the look hands them to the agent team
+(`docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md`).

@@ -6,7 +6,7 @@ import ts from 'typescript';
 import {
   API, AUDIENCE, branchComment, checkDecisions, checkFix, checkResults, EVIDENCE_PHONES, evidencePlan, factsOf, fetchEvidence, FIX_LIMITS, FIX_MAX,
   fixBody, fixBranch, fixComment, fixRefusal, grewComment, issueDescription, keysIn, leaks, linearKept, LIMITS, lookedOf, mergesOf,
-  linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, notesToTake, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, statesToSend, updateComment, when, withEvidence,
+  linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, notesToTake, notesWhilePullsWait, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, statesToSend, updateComment, when, withEvidence,
   repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
   backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs,
   buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
@@ -843,6 +843,14 @@ describe("an admin's instructions from the ops dashboard", () => {
     expect(notesToTake([{ issue: 'LAN-284', ids: [A] }, { issue: 'LAN-292', ids: [B] }], ['LAN-300', 'LAN-301'])).toEqual({ fixes: ['LAN-300', 'LAN-301', 'LAN-284'], taken: [A] });
     // Before the Worker sends any, and for what is not an issue or an id.
     expect(notesToTake(undefined, ['LAN-300'])).toEqual({ fixes: ['LAN-300'], taken: [] });
+    // A fault that a film check found comes after what people wrote, one in a run.
+    const film = (issue: string, id: string) => ({ issue, ids: [id], claude: true });
+    expect(notesToTake([film('LAN-1', A), film('LAN-2', B), { issue: 'LAN-3', ids: [C] }], [])).toEqual({ fixes: ['LAN-3', 'LAN-1'], taken: [C, A] });
+    // While more than 10 fixes wait, it starts only when its fix may merge alone; a person's instruction always does.
+    const both = [film('LAN-1', A), { issue: 'LAN-3', ids: [C], claude: false }];
+    expect(notesWhilePullsWait(both, 11, 'ask')).toEqual([both[1]]);
+    expect(notesWhilePullsWait(both, 11, 'on')).toEqual(both);
+    expect(notesWhilePullsWait(both, 10, 'ask')).toEqual(both);
     expect(notesToTake([{ issue: 'x; rm', ids: [A] }, { issue: 'LAN-284', ids: ['x'] }, null, { issue: 'LAN-292' }], [])).toEqual({ fixes: [], taken: [] });
     expect(noteIdsOf({ ids: [A, A, 'LAN-9', 7, B] })).toEqual([A, B]);
     expect(noteIdsOf(null)).toEqual([]);
@@ -856,7 +864,7 @@ describe("an admin's instructions from the ops dashboard", () => {
     expect(closedSaid(null, false)).toBe('There is no open draft fix to close.');
     for (const t of [closedSaid(1342, true), closedSaid(1342, false)]) expect(cardWordProblems(t)).toEqual([]);
     const src = readFileSync(new URL('./user-issues.mjs', import.meta.url), 'utf8');
-    const part = src.slice(src.indexOf('if (noteIds.length && fix.closeDraft)'), src.indexOf('if (noteIds.length && fix.closeDraft)') + 700);
+    const part = src.slice(src.indexOf('if (person && fix.closeDraft)'), src.indexOf('if (person && fix.closeDraft)') + 700);
     // Only a draft: a pull request that a person marked ready stays open.
     expect(part).toContain('pull?.draft === true');
   });

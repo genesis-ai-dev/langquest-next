@@ -219,7 +219,7 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
       // A change Claude could not make waits on a person: its problem gets its issue now, as a new one does.
       if (data === 'ok' && u.state === 'failed' && !u.app) await fileProblems(serviceClient(env), 3).catch((e: unknown) => console.error(`tutorial problems to issues: ${e instanceof Error ? e.name : 'unknown'}`));
       if (data !== 'ok' || !u.app) return data as string;
-      // The cause is in the app: the agent team fixes it, as if the admin who said yes had tapped Fix it.
+      // The cause is in the app: the agent team fixes it, as if the admin who said yes had tapped Fix it, or on Claude's own finding.
       const handed = await serviceClient(env).rpc('ops_tutorial_fix_to_app', { p_id: u.id });
       if (handed.error) throw new Error(`ops_tutorial_fix_to_app: ${handed.error.message}`);
       if (handed.data !== 'handed') return `ok:${String(handed.data)}`;

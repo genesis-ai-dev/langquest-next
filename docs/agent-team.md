@@ -158,6 +158,25 @@ merges", when an instruction on the card asks that in words (`saysAskFirst`),
 or when the manager says `askFirst` in `fix.json`. A repair of such a fix
 (below) keeps `go`. After the merge, the video fix run films the video again.
 
+### A fault of the app that a film check finds
+
+Claude's nightly look at the tutorial films hands a fault of the app to the
+team with no person
+(`docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md`),
+and so does the video fix run for a change Claude accepted itself. The
+instruction on its issue is Claude's own (`ops.user_issue_notes.claude`).
+
+| What the film shows | What happens |
+| --- | --- |
+| A plain fault: a part covers another, words are cut off, a shape is wrong, the code joins words wrongly | The team fixes the app. The fix merges with no person on the same rule as after Fix it, while `films` is `on` ("The mode") |
+| A choice about appearance, user experience, navigation or meaning | The team writes the change it recommends. It waits on the card with a Merge button |
+| Something the rule never merges alone (sync, the server, the database, sign-in) | It waits for a developer |
+
+It differs from an admin's instruction in three ways. The team takes at most
+one in a run, after what people sent (`FILM_FAULTS_MAX`). The team tries it
+up to 3 times by itself (`ops._note_tries`). And its words change nothing in
+the issue, close no draft and teach the team no rule.
+
 A developer can also merge a draft fix from the ops dashboard: write "merge
 it" in the box on the issue's card. The manager then says `approved` and
 changes nothing; the script checks both, and the draft pull request merges
@@ -201,6 +220,12 @@ it is still a draft
 | `ask` | Every fix waits for a developer, except one an admin asked for with Fix it on a tutorial video's card (above). The record says when a fix passed every other part of the rule. This is where it starts. |
 | `on` | A fix that passes the rule merges without a person. |
 | `off` | The team writes no fix. The watch still files issues. |
+
+`films` in the same file is for a fault of the app that a film check found
+(above), whatever `mode` says. `"films": "on"`: its fix merges without a
+person when it passes the rule. Missing, or anything else: it waits for a
+developer, with its Merge button, and while more than 10 fixes wait no new
+one starts.
 
 Only a pull request that a person merges changes the file: no fix may touch
 `.github/`. A file that is missing or odd means `ask`.
@@ -504,7 +529,9 @@ While more than `FIX_PULLS_MAX` (10) of the team's pull requests
 (`user-issue/lan-N`) are open, no new fix starts from the order but what a
 person sent (`sent`); the admins' instructions and the pull requests handed
 back to get into main go on (`orderWhilePullsWait()`,
-`docs/decisions/2026-12-21-no-new-fix-while-ten-fixes-wait.md`).
+`docs/decisions/2026-12-21-no-new-fix-while-ten-fixes-wait.md`). A fault that
+a film check found goes on too, but only while `films` is `on`
+(`notesWhilePullsWait()`): its fix then merges alone and adds none that waits.
 Inside each part the order is the issue's priority (Urgent, High, Medium or none, Low), then
 the most people of one of its kinds in 7 days, then how many kinds point to
 it, then how many places the research found with the same mistake, then

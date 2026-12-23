@@ -25,3 +25,9 @@ at the pace of 18 to 20 December.
 
 Reverse if: the fixes that wait are reviewed within a day, or a person's
 issue waits for room more than once a week.
+
+Amended (2026-12-22, Caleb Koster): a fault of the app that a film check
+found goes on above the limit while `films` is `on` in
+`.github/agent-team.json`, since its fix then merges with no person. While
+`films` is not on, the limit holds it
+(`docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md`).

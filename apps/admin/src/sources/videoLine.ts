@@ -51,7 +51,9 @@ export function changeMoments(s: LineSuggestion, films: LineFilm[], prs: FixPr[]
     const work: LineChange['moments'] = [{ at: app.askedAt, st: 'app' }];
     // A fix that waits on the admin (sources/videos.ts appStage: yours, none) waits until an instruction on its
     // issue ("merge it", or what to change): then the agent team has it, until it answers.
-    if (fix && fix.decision !== 'merge') {
+    // Claude's own hand-over that has no answer yet is tried again: nobody has to act (scripts/user-issues.mjs retake).
+    const tried = app.byClaude && app.notes[0] && !app.notes[0].answeredAt;
+    if (fix && fix.decision !== 'merge' && !tried) {
       work.push({ at: fix.at, st: 'you' });
       for (const n of [...app.notes].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
         if (!(Date.parse(n.at) > Date.parse(fix.at))) continue;

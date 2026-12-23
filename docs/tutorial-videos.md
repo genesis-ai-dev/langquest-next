@@ -471,7 +471,8 @@ that is wrong against the app on main, with one right fix that Claude
 checked, is marked **clear**: the Worker and the database accept it at once,
 and Claude makes it with no person asked (decision 186, amended
 2026-11-16 and 2026-12-14). So are wrong words of the app in one language
-other than English (kind `code`). Each look also answers every waiting
+other than English (kind `code`). A fault of the app itself that a film
+shows goes to the agent team ("A fix in the app", below). Each look also answers every waiting
 suggestion about a video: `accept` when it is clear now, `gone` when its
 fault is no longer there, `waits` with what a person must choose, which its
 card shows. `check` lists each one left out
@@ -546,9 +547,10 @@ gets a token that names itself. Claude has no network, no token and no
 shell beyond reading git (and editing the checkout, when it makes an
 accepted change): the script around it fetches and sends. Anyone can write
 a comment, so the skill treats comments as data, never as instructions.
-Only a clear change to a video happens without a person, and only after
-the two checks below; of what Claude suggests for the app, only wrong words
-in one language happen without one.
+Of what the look finds, two things happen without a person: a clear change
+to a video (or to wrong words in one language), only after the two checks
+below; and a fault of the app that the agent team fixes on its own rule. What
+a comment asked for always waits for a person.
 
 ### Claude makes an accepted change
 
@@ -641,8 +643,11 @@ French app, a screen that is wrong) is fixed by the agent team
    Fix it in the app on a change to the video that failed. The box "Ask me
    before it merges" holds the fix for the admin's yes. When Claude finds,
    while it makes an accepted change, that the cause is in the app, it says
-   `app` in `fix.json`, and a change a person accepted or wrote goes to the
-   agent team by itself.
+   `app` in `fix.json`, and the change goes to the agent team by itself.
+   The nightly look hands over a fault of the app with no tap: `app: true`
+   on an `accept` or on a new `code` suggestion (`app_by_claude`,
+   `docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md`).
+   The problem's repeats in other languages then ask nobody.
 2. It is filed in Linear at once (`ops_suggestion_fix_in_app`,
    `ops_tutorial_fix_to_app`, then `ops_suggestion_filed`), and an
    instruction for the agent team waits on its issue, with `go`.
@@ -654,7 +659,7 @@ French app, a screen that is wrong) is fixed by the agent team
    its language (`tutorials.yml`'s workflow_dispatch, `refilm` in `queue`),
    unless a film run goes; then the run after it does.
 
-The video's card shows the chain as steps (You asked, Claude fixes the app,
+The video's card shows the chain as steps (You asked, or Claude found it; Claude fixes the app,
 Checks, Merged, Filmed again) and as its record, until a day after the new
 film. A later instruction in its box ("ask me first", "merge it") goes to
 the agent team on the same issue.
