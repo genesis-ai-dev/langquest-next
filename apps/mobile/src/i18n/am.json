@@ -3071,7 +3071,7 @@
       "findHelp": "ድርጅትዎን በዝርዝር ውስጥ ይፈልጉና ለመቀላቀል ይጠይቁ።",
       "startHelp": "እርስዎ አስተዳዳሪው የሆኑበት የራስዎን ድርጅት ይጀምራል።",
       "lookHelp": "አንዱን ከመቀላቀልዎ በፊት ድርጅቶች ለሕዝብ የሚያጋሩትን የትርጉም ሥራ ያሳያል።",
-      "signOutHelp": "መውጫውን ይከፍታል። ገና የሚላክ ነገር ካለ መጀመሪያ ይነግርዎታል።",
+      "signOutHelp": "መውጫውን ይከፍታል። ገና የሚሰቀል ነገር ካለ መጀመሪያ ይነግርዎታል።",
       "deleteAccountHelp": "መለያዎን የሚሰርዙበትን ገጽ ይከፍታል። እስካሁን ምንም አይሰረዝም።"
     },
     "createOrg": {
@@ -3385,7 +3385,7 @@
       "tour": "LangQuest እንዴት እንደሚሠራ",
       "tourSub": "አጭር ጉብኝት ያዳምጡ",
       "signOut": "ይውጡ",
-      "signOutHelp": "በዚህ መሣሪያ ላይ ከዚህ መለያ ይወጣል። ገና ያልተላከ ሥራ እስኪላክ ድረስ ይቀመጣል።",
+      "signOutHelp": "በዚህ መሣሪያ ላይ ከዚህ መለያ ይወጣል። ገና ያልተሰቀለ ሥራ እስኪሰቀል ድረስ ይቀመጣል።",
       "tourHelp": "LangQuest ለምን እንደሆነ የሚያሳዩ ሦስት አጭር ካርዶችን ይከፍታል።",
       "accountHelp": "«መለያ ያርትዑ»ን ይከፍታል፤ ስምዎን፣ ኢሜይልዎን ወይም የይለፍ ቃልዎን ለመቀየር ወይም መለያዎን ለመሰረዝ።",
       "local": {
@@ -3434,11 +3434,6 @@
       "switchOrStart": "{{org}} · ወይም አዲስ ይጀምሩ",
       "thisDevice": "ይህ መሣሪያ",
       "syncRefused": "ይህ መለያ ይህን ድርጅት ማመሳሰል አይችልም",
-      "syncLive": "በቀጥታ፦ ለውጦች ሲከሰቱ ይደርሳሉ",
-      "syncOffline": "ከመስመር ውጭ፦ ሥራ በዚህ መሣሪያ ላይ ይቀመጣል",
-      "syncUpToDate": "ወቅታዊ ነው",
-      "syncError": "ለውጦችን መፈተሽ አልተቻለም። በራሱ እንደገና ይሞክራል።",
-      "syncSaved": "ሁሉም ነገር በዚህ መሣሪያ ላይ ተቀምጧል",
       "diagnostics": "የምርመራ መረጃ ይላኩ",
       "diagnosticsSub": "የፍጥነትና የስህተት ሪፖርቶችን ይልካል፤ ቀረጻዎችን፣ የሚጽፉትን ወይም ስሞችን ፈጽሞ አይልክም።",
       "blocked": "የታገዱ ሰዎች",
@@ -3449,7 +3444,7 @@
       "removeMeSub": "ከመውጣት ይልቅ፦ ይህ ስልክ እርስዎን ይረሳል",
       "removeMeHelp": "መጀመሪያ ይጠይቃል። ከዚያ ይህ ስልክ እርስዎን ረስቶ ወደ መግቢያ ይመለሳል።",
       "removeMeTitle": "{{name}}ን ከዚህ ስልክ ያስወግዱ?",
-      "removeMeUnsent": "ከዚህ ስልክ ገና ያልተላከ፦ {{things}}። የቡድን አጋር ስልክ ካልወሰደው ይጠፋል።",
+      "removeMeUnsent": "ከዚህ ስልክ ገና ያልተሰቀለ፦ {{things}}። የቡድን አጋር ስልክ ካልወሰደው ይጠፋል።",
       "removeMeBody": "ይህ ስልክ እርስዎንና ቁልፍዎን ይረሳል፣ ወደ መግቢያም ይመለሳል። እዚህ እንደገና ለመሥራት አንድ ሰው እንደ አዲስ ሰው እንደገና ሊያስገባዎት ይገባል።",
       "removeMeButton": "አስወግዱኝ",
       "removing": "በማስወገድ ላይ…",
@@ -3523,9 +3518,9 @@
     "signOut": {
       "helpLine": "ተመልሰው ለመግባት ከ{{name}} ወይም ከአስተዳዳሪ ኮድ ያስፈልግዎታል።",
       "helpLineNoName": "ተመልሰው ለመግባት ከጋበዘዎት ሰው ወይም ከአስተዳዳሪ ኮድ ያስፈልግዎታል።",
-      "handsOver": "ገና የሚላክ፦ {{things}}። ይህ መሣሪያ መስመር ላይ ሲሆን ሁሉም በእርስዎ ስም ይላካል።",
-      "blocked": "ገና የሚላክ፦ {{things}}። እዚህ ተጣብቀው እንዳይቀሩ ከተመሳሰሉ በኋላ ይውጡ።",
-      "blockedOffline": "ገና የሚላክ፦ {{things}}። ይህ መሣሪያ ከመስመር ውጭ ነው። እዚህ ተጣብቀው እንዳይቀሩ ከተመሳሰሉ በኋላ ይውጡ።",
+      "handsOver": "ገና የሚሰቀል፦ {{things}}። ይህ መሣሪያ መስመር ላይ ሲሆን ሁሉም በእርስዎ ስም ይሰቀላል።",
+      "blocked": "ገና የሚሰቀል፦ {{things}}። እዚህ ተጣብቀው እንዳይቀሩ ከተሰቀሉ በኋላ ይውጡ።",
+      "blockedOffline": "ገና የሚሰቀል፦ {{things}}። ይህ መሣሪያ ከመስመር ውጭ ነው። እዚህ ተጣብቀው እንዳይቀሩ ከተሰቀሉ በኋላ ይውጡ።",
       "refused": "ይህ መለያ ይህን ድርጅት ማመሳሰል አይችልም፦ አገልጋዩ እምቢ ብሏል። መውጣት ችግር የለውም፤ በወረፋ ያለ ማንኛውም ነገር በዚህ መሣሪያ ላይ ይቆያል።",
       "setPasswordFirst": "ያለ እገዛ ተመልሰው ለመግባት፣ መጀመሪያ በ«መለያ ያርትዑ» ውስጥ ኢሜይልዎን ወይም የይለፍ ቃል ያክሉ።",
       "forgets": "በማንኛውም ጊዜ ተመልሰው መግባት ይችላሉ። ይህ አሳሽ ለእርስዎ የያዘውን ሁሉ ይረሳል፣ ስለዚህ ቀጣዩ ሰው ምንም አያይም።",
@@ -3534,9 +3529,9 @@
       "signingOut": "በመውጣት ላይ…",
       "button": "ይውጡ",
       "notYet": "ገና ነው",
-      "sending": "በመላክ ላይ…",
+      "sending": "በመስቀል ላይ…",
       "seeWaiting": "የሚጠብቀውን ይመልከቱ",
-      "seeWaitingHelp": "ማስመርን ይከፍታል፦ ለመላክ የሚጠብቀው በክፍል፣ እና አሁን አስምር።",
+      "seeWaitingHelp": "ማስመርን ይከፍታል፦ ለመስቀል የሚጠብቀው በክፍል፣ እና አሁን አስምር።",
       "question": "ይውጡ?"
     },
     "delete": {
@@ -3544,8 +3539,8 @@
       "deleting": "በመሰረዝ ላይ…",
       "button": "መለያዬን ሰርዝ",
       "buttonHelp": "አንድ ጊዜ እንደገና ይጠይቃል፤ ከዚያ ይህን መለያ ለዘለቄታው ይሰርዛል።",
-      "sendFirstTitle": "መጀመሪያ ሥራዎን ይላኩ",
-      "sendFirstBody": "ገና የሚላክ፦ {{things}}። ድርጅትዎ እንዲያገኛቸው ከተመሳሰሉ በኋላ መለያዎን ይሰርዙ።",
+      "sendFirstTitle": "መጀመሪያ ሥራዎን ይስቀሉ",
+      "sendFirstBody": "ገና የሚሰቀል፦ {{things}}። ድርጅትዎ እንዲያገኛቸው ከተሰቀሉ በኋላ መለያዎን ይሰርዙ።",
       "offlineTitle": "ከመስመር ውጭ ነዎት",
       "offlineBody": "መለያዎን ለመሰረዝ ከኢንተርኔት ጋር ይገናኙ።",
       "question": "መለያዎን ይሰርዛሉ?",
@@ -3561,7 +3556,7 @@
       "syncNow": "አሁን ያመሳስሉ",
       "refused": "አገልጋዩ ይህን መለያ ለዚህ ድርጅት እምቢ ብሏል።",
       "tooOld": "ለማመሳሰል መተግበሪያውን ያዘምኑ።",
-      "tooOldSends": "ይህ መተግበሪያ የቡድንዎን ለውጦች ለመቀበል በጣም አሮጌ ነው። የራስዎ ሥራ ግን አሁንም ይላካል።",
+      "tooOldSends": "ይህ መተግበሪያ የቡድንዎን ለውጦች ለማውረድ በጣም አሮጌ ነው። የራስዎ ሥራ ግን አሁንም ይሰቀላል።",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
@@ -3572,23 +3567,25 @@
       },
       "standing": {
         "live": "በቀጥታ",
-        "checking": "ተገናኝቷል",
+        "checking": "በመፈተሽ ላይ…",
+        "connected": "ተገናኝቷል",
         "offline": "ከመስመር ውጭ",
         "refused": "እያሰመረ አይደለም",
-        "tooOld": "ለመቀበል ያዘምኑ",
+        "tooOld": "መተግበሪያውን ያዘምኑ",
         "signIn": "Sign-in not renewed"
       },
       "help": {
-        "live": "የቡድንዎ ለውጦች ወዲያውኑ ይደርሳሉ፣ የእርስዎም ወዲያውኑ ይላካሉ።",
-        "checking": "ተገናኝቷል፣ ግን የቀጥታ ቻናሉ ተቋርጧል፣ ስለዚህ ይህ መሣሪያ በጥቂት ደቂቃዎች ልዩነት ለውጦችን ይፈትሻል። አሁን አሰምር ወዲያውኑ ይፈትሻል።",
-        "offline": "ግንኙነት የለም። የሚያደርጉት ሁሉ በዚህ መሣሪያ ላይ ይቀመጣል፣ እንደገና መስመር ላይ ሲሆኑ ራሱ ይላካል።",
+        "live": "የቡድንዎ ለውጦች ወዲያውኑ ይደርሳሉ፣ የእርስዎም ወዲያውኑ ይሰቀላሉ።",
+        "checking": "ግንኙነት እየፈለገ ነው። ሥራዎ እስኪሰቀል ድረስ በዚህ መሣሪያ ላይ ይቆያል።",
+        "connected": "ተገናኝቷል፣ ግን የቀጥታ ቻናሉ ተቋርጧል፣ ስለዚህ ይህ መሣሪያ በጥቂት ደቂቃዎች ልዩነት ለውጦችን ይፈትሻል። አሁን አሰምር ወዲያውኑ ይፈትሻል።",
+        "offline": "ግንኙነት የለም። የሚያደርጉት ሁሉ በዚህ መሣሪያ ላይ ይቀመጣል፣ እንደገና መስመር ላይ ሲሆኑ ራሱ ይሰቀላል።",
         "refused": "አገልጋዩ ከዚህ መሣሪያ ለውጦችን እየተቀበለ አይደለም። ሥራዎ አሁንም እዚህ ተቀምጧል።",
-        "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
+        "signIn": "መግቢያዎን ገና ማደስ አልተቻለም። ለውጦች በዚህ መሣሪያ ላይ ይጠብቃሉ፣ ሲሠራ ይሰቀላሉ።"
       },
-      "syncNowHelp": "የሚጠብቀውን ወዲያውኑ ይልካል፣ አዲሱንም ያመጣል።",
+      "syncNowHelp": "የሚጠብቀውን ወዲያውኑ ይሰቅላል፣ አዲሱንም ያወርዳል።",
       "eventHelp": "ይህ ለውጥ የሚመለከተውን ክፍል ይከፍታል።",
       "title": "ማመሳሰል እና ከመስመር ውጭ",
-      "rowHelp": "ይህ መሣሪያ የሚልከውንና የሚቀበለውን፣ እንዲሁም ያለ ግንኙነት ለመሥራት የሚይዘውን ይከፍታል።",
+      "rowHelp": "ይህ መሣሪያ የሚሰቅለውንና የሚያወርደውን፣ እንዲሁም ያለ ግንኙነት ለመሥራት የሚይዘውን ይከፍታል።",
       "fold": {
         "join": "{{a}} · {{b}}",
         "refused": "በአገልጋዩ ውድቅ የተደረጉ",
@@ -3599,12 +3596,6 @@
         "uploads": "መስቀል",
         "uploadsHelp": "በዚህ መሣሪያ ላይ ለመስቀል የሚጠብቀው በየክፍሉ፣ እንዲሁም የተሰቀለው።",
         "readyHelp": "ከመስመር ውጭ ከመሆንዎ በፊት ይህ ስልክ የሚያስፈልግዎትን ይዞ እንደሆነ።"
-      },
-      "down": {
-        "count_one": "{{count, number}} የሚቀበል ቀረጻ",
-        "count_other": "{{count, number}} የሚቀበሉ ቀረጻዎች",
-        "files_one": "{{count, number}} የሚቀበሉ ፋይሎች",
-        "files_other": "{{count, number}} የሚቀበሉ ፋይሎች"
       }
     },
     "lock": {
@@ -3627,7 +3618,7 @@
       "checking": "በመፈተሽ ላይ…",
       "forgot": "ረሱት?",
       "forgotHelp": "ስርዓተ-ጥለትዎን ረሱት? ይውጡ፣ ከዚያ በይለፍ ቃልዎ ወይም በቡድንዎ ውስጥ ካለ ሰው የመግቢያ ኮድ እንደገና ይግቡ። ሥራዎ በዚህ ስልክ ላይ ይቆያል።",
-      "signOutHelp": "ከዚህ ስልክ ያስወጣዎታል። ሥራዎ በስልኩ ላይ ይቆያል፣ ሲቻልም ይላካል።",
+      "signOutHelp": "ከዚህ ስልክ ያስወጣዎታል። ሥራዎ በስልኩ ላይ ይቆያል፣ ሲቻልም ይሰቀላል።",
       "backHelp": "ወደ ነጥቦቹ ይመልሳል።",
       "waitFor_one": "በጣም ብዙ ሙከራዎች። ከ{{count, number}} ደቂቃ በኋላ እንደገና ይሞክሩ።",
       "waitFor_other": "በጣም ብዙ ሙከራዎች። ከ{{count, number}} ደቂቃዎች በኋላ እንደገና ይሞክሩ።"
@@ -4378,11 +4369,6 @@
       "help": "ሌላ ሰው እንዲሠራ የጠየቁትና ገና ያልተከናወነው።",
       "rowHelp": "ያለበትን ሁኔታ ለማየት ክፍሉን ይከፍታል።"
     },
-    "sync": {
-      "toSend_one": "{{count, number}} የሚላክ",
-      "toSend_other": "{{count, number}} የሚላኩ",
-      "receiving": "ፋይሎችን በመቀበል ላይ"
-    },
     "join": {
       "wantsToJoin": "{{name}} መቀላቀል ይፈልጋል",
       "asked": "{{when}} ጠይቋል",
@@ -4678,19 +4664,19 @@
       "explorer": "የዓለምን ቋንቋዎች ዝርዝር በአዲስ ትር ይከፍታል፦ የእያንዳንዱ ኮዶችና የሚነገርበት ቦታ። እነዚህ የድርጅትዎ ቋንቋዎች አይደሉም።"
     },
     "sync": {
-      "live": "ምልክት ያለው ደመና፦ ተገናኝቷል። ሥራዎ እየሰሩ ይላካል። የተላከውን ለማየት ይንኩ።",
-      "checking": "ባዶ ደመና፦ ግንኙነት እየፈለገ ነው። ሥራዎ እስኪላክ ድረስ በዚህ መሣሪያ ላይ ይቆያል።",
-      "offline": "የተሰረዘ ደመና፦ ከመስመር ውጭ። ሥራዎ በዚህ መሣሪያ ላይ ይቆያል፣ ሲገናኙ ይላካል።",
+      "live": "ምልክት ያለው ደመና፦ ተገናኝቷል። ሥራዎ እየሰሩ ይሰቀላል። የተሰቀለውን ለማየት ይንኩ።",
+      "connected": "ባዶ ደመና፦ ተገናኝቷል። ይህ መሣሪያ በጥቂት ደቂቃዎች ልዩነት ለውጦችን ይፈትሻል።",
+      "checking": "ባዶ ደመና፦ ግንኙነት እየፈለገ ነው። ሥራዎ እስኪሰቀል ድረስ በዚህ መሣሪያ ላይ ይቆያል።",
+      "offline": "የተሰረዘ ደመና፦ ከመስመር ውጭ። ሥራዎ በዚህ መሣሪያ ላይ ይቆያል፣ ሲገናኙ ይሰቀላል።",
       "refused": "ማስጠንቀቂያ ያለው ቀይ ደመና፦ አገልጋዩ አንድ ነገር አልተቀበለም። ምን እንደሆነና ምን እንደሚደረግ ለማየት ይንኩ።",
-      "tooOld": "ወደ ታች ቀስት ያለው ብርቱካናማ ደመና፦ ይህ መተግበሪያ የቡድንዎን ለውጦች ለመቀበል በጣም አሮጌ ነው። ለማዘመን ይንኩ።",
-      "withWaiting": "{{standing}} ቁጥሩ ለመላክ የሚጠብቁ ነገሮችን ብዛት ያሳያል።",
-      "withReceiving": "{{standing}} ፋይሎች ወደዚህ መሣሪያ እየወረዱ ሳለ ቀለበቱ ይዞራል። የሚላክ ምንም የለም።"
+      "tooOld": "ወደ ታች ቀስት ያለው ብርቱካናማ ደመና፦ ይህ መተግበሪያ የቡድንዎን ለውጦች ለማውረድ በጣም አሮጌ ነው። ለማዘመን ይንኩ።",
+      "withWaiting": "{{standing}} ቁጥሩ ለመስቀል የሚጠብቁ ነገሮችን ብዛት ያሳያል።",
+      "withReceiving": "{{standing}} ፋይሎች ወደዚህ መሣሪያ እየወረዱ ሳለ ቀለበቱ ይዞራል። የሚሰቀል ምንም የለም።"
     }
   },
   "offline": {
     "onDevice": "በዚህ መሣሪያ ላይ",
     "downloading": "ከመስመር ውጭ ለመጠቀም በማውረድ ላይ",
-    "audioNotKept": "ድምፁ በዚህ መሣሪያ ላይ አልተቀመጠም",
     "connectToFinish": "ከመጓዝዎ በፊት ለመጨረስ ከኢንተርኔት ጋር ይገናኙ።",
     "teammateToFinish": "ቀሪውን የቡድን አጋር ስልክ ሊያመጣ ይችላል።",
     "stayConnected": "ይህ እስኪያልቅ ድረስ ከኢንተርኔት እንደተገናኙ ይቆዩ።",
@@ -4704,32 +4690,18 @@
       "onlySomeHere_other": "በዚህ መሣሪያ ላይ ከ{{count, number}} ፋይሎች {{here, number}} ብቻ",
       "waitingTeammate": "የቡድን አጋር ስልክ በመጠበቅ ላይ",
       "teammateBringsRest_one": "እዚህ ከ{{count, number}} ፋይል {{here, number}} · ቀሪውን የቡድን አጋር ስልክ ሊያመጣ ይችላል",
-      "teammateBringsRest_other": "እዚህ ከ{{count, number}} ፋይሎች {{here, number}} · ቀሪውን የቡድን አጋር ስልክ ሊያመጣ ይችላል",
-      "downloadingCount": "ከመስመር ውጭ ለመጠቀም በማውረድ ላይ · {{here, number}} ከ{{total, number}}"
+      "teammateBringsRest_other": "እዚህ ከ{{count, number}} ፋይሎች {{here, number}} · ቀሪውን የቡድን አጋር ስልክ ሊያመጣ ይችላል"
     },
     "toast": {
       "notKept": "ከአሁን በኋላ አይቀመጥም። ቦታ ለማስለቀቅ ድምፁ ሊወገድ ይችላል።"
     },
     "summary": {
       "checking": "ይህን መሣሪያ በመፈተሽ ላይ…",
-      "noneKept": "እስካሁን የተቀመጡ ክፍሎች የሉም። ከገጹ አንዱን ያቆዩ።",
-      "allReady_one": "ያቆዩት {{count, number}} ክፍል በዚህ መሣሪያ ላይ ነው",
-      "allReady_other": "ያቆዩዋቸው {{count, number}} ክፍሎች በሙሉ በዚህ መሣሪያ ላይ ናቸው",
-      "studyFiles_one": "{{count, number}} የጥናት ፋይል",
-      "studyFiles_other": "{{count, number}} የጥናት ፋይሎች",
-      "someReady_one": "ከ{{count, number}} የተቀመጠ ክፍል {{ready, number}} ዝግጁ ነው",
-      "someReady_other": "ከ{{count, number}} የተቀመጡ ክፍሎች {{ready, number}} ዝግጁ ናቸው",
-      "someReadyAudio_one": "ከ{{count, number}} የተቀመጠ ክፍል {{ready, number}} ዝግጁ ነው · {{size}} ድምፅ የሚወርድ",
-      "someReadyAudio_other": "ከ{{count, number}} የተቀመጡ ክፍሎች {{ready, number}} ዝግጁ ናቸው · {{size}} ድምፅ የሚወርድ",
-      "someReadyStudy_one": "ከ{{count, number}} የተቀመጠ ክፍል {{ready, number}} ዝግጁ ነው · {{studyFiles}} የሚወርድ",
-      "someReadyStudy_other": "ከ{{count, number}} የተቀመጡ ክፍሎች {{ready, number}} ዝግጁ ናቸው · {{studyFiles}} የሚወርድ",
-      "someReadyAudioStudy_one": "ከ{{count, number}} የተቀመጠ ክፍል {{ready, number}} ዝግጁ ነው · {{size}} ድምፅና {{studyFiles}} የሚወርድ",
-      "someReadyAudioStudy_other": "ከ{{count, number}} የተቀመጡ ክፍሎች {{ready, number}} ዝግጁ ናቸው · {{size}} ድምፅና {{studyFiles}} የሚወርድ"
+      "sizeLeft": "{{size}} ድምፅ የሚወርድ"
     },
     "card": {
       "thisLanguage": "ይህ ቋንቋ",
       "readyTitle": "ከመስመር ውጭ ለመሥራት ዝግጁ",
-      "lineAsSentence": "{{line}}።",
       "alwaysTitle": "ሁልጊዜ በዚህ መሣሪያ ላይ",
       "alwaysBody": "በ{{language}} ያለ የእያንዳንዱ ክፍል ጽሑፍ፣ ሁኔታና ታሪክ። እንዲሠሩባቸው የተጠየቁባቸው፣ የሠሩባቸው ወይም ለማቆየት የመረጧቸው ክፍሎች ድምፅ።",
       "alwaysBodyStudy": "በ{{language}} ያለ የእያንዳንዱ ክፍል ጽሑፍ፣ ሁኔታና ታሪክ። እንዲሠሩባቸው የተጠየቁባቸው፣ የሠሩባቸው ወይም ለማቆየት የመረጧቸው ክፍሎች ድምፅ፣ የጥናት ስዕሎች፣ ካርታዎችና የጥናት ድምፅ።",
@@ -4741,10 +4713,8 @@
       "needsReports": "ሪፖርቶች።",
       "needsOtherLanguages": "ሌሎች ቋንቋዎች። ወቅታዊ ለማድረግ ከኢንተርኔት ጋር ተገናኝተው አንዱን ይክፈቱ።",
       "bullet": "• {{line}}",
-      "notSent_one": "ባቆዩዋቸው ክፍሎች ውስጥ ያለ {{count, number}} ቀረጻ ከሠራው መሣሪያ ገና አልተላከም፤ ስለዚህ ማንም መሣሪያ ሊያወርደው አይችልም።",
-      "notSent_other": "ባቆዩዋቸው ክፍሎች ውስጥ ያሉ {{count, number}} ቀረጻዎች ከሠሯቸው መሣሪያዎች ገና አልተላኩም፤ ስለዚህ ማንም መሣሪያ ሊያወርዳቸው አይችልም።",
-      "barHelp": "ካቆዩዋቸው ክፍሎች ምን ያህሉ ሙሉ በሙሉ በዚህ መሣሪያ ላይ እንዳሉ።",
-      "keptTitle": "ያቆዩዋቸው ክፍሎች",
+      "notSent_one": "ባቆዩዋቸው ክፍሎች ውስጥ ያለ {{count, number}} ቀረጻ ከሠራው መሣሪያ ገና አልተሰቀለም፤ ስለዚህ ማንም መሣሪያ ሊያወርደው አይችልም።",
+      "notSent_other": "ባቆዩዋቸው ክፍሎች ውስጥ ያሉ {{count, number}} ቀረጻዎች ከሠሯቸው መሣሪያዎች ገና አልተሰቀሉም፤ ስለዚህ ማንም መሣሪያ ሊያወርዳቸው አይችልም።",
       "worksOffline": "ከመስመር ውጭ የሚሠራው",
       "worksOfflineHelp": "ሁልጊዜ በዚህ መሣሪያ ላይ ያለውንና ግንኙነት የሚያስፈልገውን ያሳያል።"
     },
@@ -4767,8 +4737,8 @@
     "teammateCanBring": "የቡድን አጋር ስልክ ሊያመጣው ይችላል",
     "keepFromTeammateHelp": "ይህን ክፍል በዚህ ስልክ ላይ ያቆያል። ቀረጻዎቹ ስትገናኙ ከቡድን አጋር ስልክ፣ ወይም ኢንተርኔት ሲኖር ከኢንተርኔት ይመጣሉ።",
     "checkingHelp": "ይህ መሣሪያ የዚህን ምንባብ ምን ያህል እንዳለው እየቆጠረ ነው።",
-    "notSent_one": "{{count, number}} ቀረጻ ከሠራው መሣሪያ ገና አልተላከም።",
-    "notSent_other": "{{count, number}} ቀረጻዎች ከሠሯቸው መሣሪያዎች ገና አልተላኩም።",
+    "notSent_one": "{{count, number}} ቀረጻ ከሠራው መሣሪያ ገና አልተሰቀለም።",
+    "notSent_other": "{{count, number}} ቀረጻዎች ከሠሯቸው መሣሪያዎች ገና አልተሰቀሉም።",
     "studyRefused_one": "{{count, number}} የጥናት ፋይል ሊወርድ አይችልም፤ ምንጩ ይህ ፋይል የለውም።",
     "studyRefused_other": "{{count, number}} የጥናት ፋይሎች ሊወርዱ አይችሉም፤ ምንጫቸው እነዚህ ፋይሎች የሉትም።",
     "referenceFull": "ከማጣቀሻ ድምፁ የተወሰነው በዚህ መሣሪያ ላይ ለእሱ በተያዘው ቦታ አይበቃም።",
@@ -4790,7 +4760,7 @@
       "sizing": "መጠኑ እየተሰላ ነው…",
       "whatComes": "ቀረጻዎችና የማጣቀሻ ጽሑፎች",
       "allHereSub": "ቀረጻዎቻቸውና የማጣቀሻ ጽሑፎቻቸው ያለ ግንኙነት ይሠራሉ።",
-      "unsent": "አንዳንድ ቀረጻዎች ከሠሯቸው መሣሪያዎች ገና አልተላኩም።",
+      "unsent": "አንዳንድ ቀረጻዎች ከሠሯቸው መሣሪያዎች ገና አልተሰቀሉም።",
       "referenceMissing": "አንዳንድ የማጣቀሻ ድምፅ አሁን ሊወርድ አይችልም። በግንኙነት ይጫወታል።",
       "stillToCome": "አንዳንድ ፋይሎች ገና ይመጣሉ።",
       "cardTitle": "ከመስመር ውጭ ማከማቻ",
@@ -4809,16 +4779,18 @@
       "keepCancelHelp": "ይህን ይዘጋል። ምንም አይወርድም።",
       "progressFiles_one": "ከ{{count, number}} ፋይል {{here, number}}",
       "progressFiles_other": "ከ{{count, number}} ፋይሎች {{here, number}}",
+      "progressPassages_one": "ከ{{count, number}} ክፍል {{here, number}}",
+      "progressPassages_other": "ከ{{count, number}} ክፍሎች {{here, number}}",
       "progressHelp": "የዚህ መጽሐፍ ክፍሎች ከሚያስፈልጓቸው ፋይሎች ምን ያህሉ በዚህ መሣሪያ ላይ እንዳሉ፦ ቀረጻዎች፣ የጥናት መመሪያዎችና የማጣቀሻ ድምፅ።",
-      "unsentShort": "አንዳንድ ቀረጻዎች ገና አልተላኩም",
+      "unsentShort": "አንዳንድ ቀረጻዎች ገና አልተሰቀሉም",
       "referenceMissingShort": "አንዳንድ የማጣቀሻ ድምፆች ሊወርዱ አይችሉም",
       "nothingYet": "የማጣቀሻ ጽሑፎች አሁን፣ ቀረጻዎች ሲሠሩ።",
       "statusNone": "በዚህ መሣሪያ ላይ የለም",
-      "statusWaiting": "ለማውረድ በመጠበቅ ላይ · {{here, number}} ከ{{total, number}}",
-      "statusWaitingOwn": "የእርስዎን ክፍሎች ለማውረድ በመጠበቅ ላይ · {{here, number}} ከ{{total, number}}",
-      "downloadingOwn": "የእርስዎን ክፍሎች በማውረድ ላይ · {{here, number}} ከ{{total, number}}",
-      "statusConnect": "ማውረዱን ለመጨረስ ይገናኙ · {{here, number}} ከ{{total, number}}",
-      "statusTeammate": "የቡድን አጋር ስልክ በመጠበቅ ላይ · {{here, number}} ከ{{total, number}}",
+      "statusWaiting": "ለማውረድ በመጠበቅ ላይ",
+      "statusWaitingOwn": "የእርስዎን ክፍሎች ለማውረድ በመጠበቅ ላይ",
+      "downloadingOwn": "የእርስዎን ክፍሎች በማውረድ ላይ",
+      "statusConnect": "ማውረዱን ለመጨረስ ይገናኙ",
+      "statusTeammate": "የቡድን አጋር ስልክ በመጠበቅ ላይ",
       "statusSome_one": "ከ{{count, number}} ክፍል {{ready}} በዚህ መሣሪያ ላይ",
       "statusSome_other": "ከ{{count, number}} ክፍሎች {{ready}} በዚህ መሣሪያ ላይ",
       "noRoom": "በዚህ መሣሪያ ላይ በቂ ቦታ የለም",
@@ -5480,11 +5452,6 @@
       "parts_one": "{{count, number}} ክፍል",
       "parts_other": "{{count, number}} ክፍሎች",
       "forYou": "ለእርስዎ",
-      "keptAll": "ሁሉም ክፍሎች በዚህ መሣሪያ ላይ",
-      "kept": "በዚህ መሣሪያ ላይ ተቀምጧል",
-      "keptSome_one": "ከ{{count, number}} ክፍል {{kept}} በዚህ መሣሪያ ላይ",
-      "keptSome_other": "ከ{{count, number}} ክፍሎች {{kept}} በዚህ መሣሪያ ላይ",
-      "downloading": "{{kept}} (በማውረድ ላይ)",
       "outsideFilter": "ከማጣሪያው ውጭ",
       "changedSinceRecorded": "ከተቀረጸ በኋላ ክፍፍሉ ተለውጧል",
       "openHelp": "ክፍሉን ይከፍታል።",
@@ -5505,8 +5472,6 @@
       "forYouHelp": "ነጥቡ በውስጡ እርስዎን የሚጠብቅ ነገር አለ ማለት ነው።"
     },
     "marks": {
-      "keptHelp": "ትንሹ የመሣሪያ ምልክት በዚህ መሣሪያ ላይ ተቀምጧል ማለት ነው።",
-      "downloadingHelp": "ትንሹ የቀስት ምልክት አሁንም ወደዚህ መሣሪያ እየወረደ ነው ማለት ነው።",
       "changedHelp": "ባንዲራው ከተቀረጸ በኋላ ክፍሎቹ ተለውጠዋል ማለት ነው።",
       "stepsHelp": "ትንንሾቹ ምልክቶች ፍተሻዎቹ ናቸው፦ ምልክት ተከናውኗል፣ ሰዓት በመጠበቅ ላይ፣ አረፋ አስተያየት አለው።"
     }
@@ -7638,15 +7603,15 @@
     "title": "ድምፅ ጠፍቷል",
     "deleted_one": "ይህ መሣሪያ {{count, number}} ፋይል በራሱ ሰርዟል።",
     "deleted_other": "ይህ መሣሪያ {{count, number}} ፋይሎችን በራሱ ሰርዟል።",
-    "unsent_one": "{{count, number}} ቀረጻ አልተላከም። ጠፍቷል።",
-    "unsent_other": "{{count, number}} ቀረጻዎች አልተላኩም። ጠፍተዋል።",
+    "unsent_one": "{{count, number}} ቀረጻ አልተሰቀለም። ጠፍቷል።",
+    "unsent_other": "{{count, number}} ቀረጻዎች አልተሰቀሉም። ጠፍተዋል።",
     "recordAgain": "እንደገና ይቅረጹ፦",
     "passage": "• {{passage}}",
     "morePassages_one": "እና ሌላ {{count, number}} ክፍል",
     "morePassages_other": "እና ሌሎች {{count, number}} ክፍሎች",
     "safe_one": "{{count, number}} ፋይል በአገልጋዩ ላይ ደህና ነው።",
     "safe_other": "{{count, number}} ፋይሎች በአገልጋዩ ላይ ደህና ናቸው።",
-    "goOnline": "ሥራዎ እንዲላክ ብዙ ጊዜ ከኢንተርኔት ጋር ይገናኙ።",
+    "goOnline": "ሥራዎ እንዲሰቀል ብዙ ጊዜ ከኢንተርኔት ጋር ይገናኙ።",
     "lessSpace": "ይህ መሣሪያ ከሚለው ያነሰ ቦታ ሊኖረው ይችላል።",
     "understand": "ገብቶኛል",
     "understandHelp": "ይህን ይዘጋል። እንደገና የሚታየው ተጨማሪ ፋይሎች ከጠፉ ብቻ ነው።"

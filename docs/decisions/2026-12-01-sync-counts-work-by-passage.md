@@ -85,3 +85,9 @@ Amended (2026-12-10, Carl Sauder): Sync and offline has no Details, so nothing
 on it counts events
 (docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md). The
 sign-out check and the leave guard still do.
+
+Amended (2026-12-23, Carl Sauder): Me's line has no badge beside it and the
+packages scene no count, since each repeated words next to it. The sign-out
+check still holds for any event or file of this person's, and now names the
+work by passage too; it names events and recordings only when the count by
+passage finds none (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md).

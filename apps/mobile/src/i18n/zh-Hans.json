@@ -2972,7 +2972,7 @@
       "findHelp": "在列表中找到你的机构并申请加入。",
       "startHelp": "新建你自己的机构，由你担任管理员。",
       "lookHelp": "在你加入机构之前，显示各机构公开分享的翻译工作。",
-      "signOutHelp": "打开退出登录。如果还有内容没发送，会先告诉你。",
+      "signOutHelp": "打开退出登录。如果还有内容没上传，会先告诉你。",
       "deleteAccountHelp": "打开删除账号的页面。现在还不会删除任何内容。"
     },
     "createOrg": {
@@ -3283,7 +3283,7 @@
       "tour": "LangQuest 是怎么运作的",
       "tourSub": "听一段简短的介绍",
       "signOut": "退出登录",
-      "signOutHelp": "在本设备上退出这个账号。还没发送的工作会保留到发送完成为止。",
+      "signOutHelp": "在本设备上退出这个账号。还没上传的工作会保留到上传完成为止。",
       "tourHelp": "打开三张简短的卡片，介绍 LangQuest 的用途。",
       "accountHelp": "打开“编辑账号”，修改名字、邮箱或密码，或删除你的账号。",
       "local": {
@@ -3332,11 +3332,6 @@
       "switchOrStart": "{{org}} · 或者新建一个",
       "thisDevice": "本设备",
       "syncRefused": "这个账号无法同步这个机构",
-      "syncLive": "实时：更改会随时送达",
-      "syncOffline": "离线：工作保存在本设备上",
-      "syncUpToDate": "已是最新",
-      "syncError": "无法检查更改。它会自动重试。",
-      "syncSaved": "所有内容都已保存在本设备上",
       "diagnostics": "发送诊断信息",
       "diagnosticsSub": "发送速度和错误报告，绝不会发送录音、你输入的内容或名字。",
       "blocked": "已屏蔽的人",
@@ -3346,7 +3341,7 @@
       "removeMeSub": "代替退出登录：这部手机会忘记你",
       "removeMeHelp": "会先询问。然后这部手机会忘记你，并回到登录。",
       "removeMeTitle": "要把{{name}}从这部手机移除吗？",
-      "removeMeUnsent": "这部手机上还没有发出的：{{things}}。除非队友的手机已经带走，否则会丢失。",
+      "removeMeUnsent": "这部手机上还没有上传的：{{things}}。除非队友的手机已经带走，否则会丢失。",
       "removeMeBody": "这部手机会忘记你和你的密钥，并回到登录。要再在这里工作，需要有人把你作为新的人重新加入。",
       "removeMeButton": "移除我",
       "removing": "正在移除…",
@@ -3416,9 +3411,9 @@
     "signOut": {
       "helpLine": "要重新登录，你需要{{name}}或管理员给你的代码。",
       "helpLineNoName": "要重新登录，你需要邀请你的人或管理员给你的代码。",
-      "handsOver": "还要发送：{{things}}。本设备联网后，这些都会以你的名义发送出去。",
-      "blocked": "还要发送：{{things}}。请等它们同步完成后再退出登录，以免滞留在这里。",
-      "blockedOffline": "还要发送：{{things}}。本设备处于离线状态。请等它们同步完成后再退出登录，以免滞留在这里。",
+      "handsOver": "还要上传：{{things}}。本设备联网后，这些都会以你的名义上传。",
+      "blocked": "还要上传：{{things}}。请等它们上传完成后再退出登录，以免滞留在这里。",
+      "blockedOffline": "还要上传：{{things}}。本设备处于离线状态。请等它们上传完成后再退出登录，以免滞留在这里。",
       "refused": "这个账号无法同步这个机构：服务器拒绝了。退出登录是安全的；排队等待的内容会留在本设备上。",
       "setPasswordFirst": "要在没人帮忙的情况下重新登录，请先在“编辑账号”中添加邮箱或密码。",
       "forgets": "你随时可以重新登录。这个浏览器会清除为你保存的所有内容，下一个使用的人什么都看不到。",
@@ -3427,9 +3422,9 @@
       "signingOut": "正在退出登录……",
       "button": "退出登录",
       "notYet": "暂不退出",
-      "sending": "正在发送…",
+      "sending": "正在上传……",
       "seeWaiting": "查看等待发送的内容",
-      "seeWaitingHelp": "打开同步：按经段列出等待发送的内容，以及立即同步。",
+      "seeWaitingHelp": "打开同步：按经段列出等待上传的内容，以及立即同步。",
       "question": "要退出登录吗？"
     },
     "delete": {
@@ -3437,8 +3432,8 @@
       "deleting": "正在删除……",
       "button": "删除我的账号",
       "buttonHelp": "再确认一次，然后永久删除这个账号。",
-      "sendFirstTitle": "请先发送你的工作",
-      "sendFirstBody": "还要发送：{{things}}。请等它们同步完成后再删除账号，这样你的机构才能收到。",
+      "sendFirstTitle": "请先上传你的工作",
+      "sendFirstBody": "还要上传：{{things}}。请等它们上传完成后再删除账号，这样你的机构才能收到。",
       "offlineTitle": "你处于离线状态",
       "offlineBody": "请连接互联网后再删除账号。",
       "question": "要删除你的账号吗？",
@@ -3454,7 +3449,7 @@
       "syncNow": "立即同步",
       "refused": "服务器拒绝了这个账号访问这个机构。",
       "tooOld": "请更新应用后再同步。",
-      "tooOldSends": "这个应用版本太旧，收不到团队的更改。你自己的工作仍会发送出去。",
+      "tooOldSends": "这个应用版本太旧，无法下载团队的更改。你自己的工作仍会上传。",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
@@ -3465,23 +3460,25 @@
       },
       "standing": {
         "live": "实时",
-        "checking": "已连接",
+        "checking": "正在检查……",
+        "connected": "已连接",
         "offline": "离线",
         "refused": "未同步",
-        "tooOld": "更新后才能接收",
+        "tooOld": "更新应用",
         "signIn": "Sign-in not renewed"
       },
       "help": {
-        "live": "团队的更改会即时到达，你的更改也会立刻发出。",
-        "checking": "已连接，但实时通道中断，所以本设备每隔几分钟检查一次更改。“立即同步”会马上检查。",
-        "offline": "没有网络连接。你所做的一切都保存在本设备上，重新联网后会自动发送。",
+        "live": "团队的更改会即时到达，你的更改也会立刻上传。",
+        "checking": "正在寻找网络。上传之前，你的工作留在这台设备上。",
+        "connected": "已连接，但实时通道中断，所以本设备每隔几分钟检查一次更改。“立即同步”会马上检查。",
+        "offline": "没有网络连接。你所做的一切都保存在本设备上，重新联网后会自动上传。",
         "refused": "服务器不接受本设备的更改。你的工作仍保存在这里。",
-        "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
+        "signIn": "暂时无法续期你的登录。更改会留在本设备上，登录恢复后上传。"
       },
-      "syncNowHelp": "立即发送等待中的内容，并获取新内容。",
+      "syncNowHelp": "立即上传等待中的内容，并下载新内容。",
       "eventHelp": "打开这项更改所涉及的经段。",
       "title": "同步与离线",
-      "rowHelp": "打开本设备发送和接收的内容，以及为离线工作保存的内容。",
+      "rowHelp": "打开本设备上传和下载的内容，以及为离线工作保存的内容。",
       "fold": {
         "join": "{{a}} · {{b}}",
         "refused": "被服务器拒绝",
@@ -3491,10 +3488,6 @@
         "uploads": "上传",
         "uploadsHelp": "本设备上按经段列出的等待上传的内容，以及已上传的内容。",
         "readyHelp": "离线之前，这部手机上是否已有你需要的内容。"
-      },
-      "down": {
-        "count_other": "{{count, number}} 段录音待接收",
-        "files_other": "{{count, number}} 个文件待接收"
       }
     },
     "lock": {
@@ -3517,7 +3510,7 @@
       "checking": "正在检查……",
       "forgot": "忘记了？",
       "forgotHelp": "忘记图案了？请退出登录，再用密码或团队成员给你的登录码重新登录。你的工作仍保留在这部手机上。",
-      "signOutHelp": "退出这部手机的登录。你的工作仍保留在手机上，并会在可以时发送。",
+      "signOutHelp": "退出这部手机的登录。你的工作仍保留在手机上，并会在可以时上传。",
       "backHelp": "返回点。",
       "waitFor_other": "尝试次数太多。请 {{count, number}} 分钟后再试。"
     }
@@ -4241,10 +4234,6 @@
       "help": "你请别人做、但还没完成的事。",
       "rowHelp": "打开这个经段，查看它的进展。"
     },
-    "sync": {
-      "toSend_other": "{{count, number}} 项待发送",
-      "receiving": "正在接收文件"
-    },
     "join": {
       "wantsToJoin": "{{name}}想加入",
       "asked": "{{when}}申请",
@@ -4532,19 +4521,19 @@
       "explorer": "在新标签页中打开世界语言列表：每种语言的代码，以及在哪里使用。这些不是你们组织的语言。"
     },
     "sync": {
-      "live": "带勾的云：已联网。你的工作会随时发送。点按查看发送了什么。",
-      "checking": "普通的云：正在寻找网络。发送之前，你的工作留在这台设备上。",
-      "offline": "划掉的云：离线。你的工作留在这台设备上，联网后发送。",
+      "live": "带勾的云：已联网。你的工作会随时上传。点按查看上传了什么。",
+      "connected": "普通的云：已联网。本设备每隔几分钟检查一次更改。",
+      "checking": "普通的云：正在寻找网络。上传之前，你的工作留在这台设备上。",
+      "offline": "划掉的云：离线。你的工作留在这台设备上，联网后上传。",
       "refused": "带警告的红色云：服务器拒绝了某些内容。点按查看是什么，以及该怎么做。",
-      "tooOld": "琥珀色带向下箭头的云：这个应用版本太旧，收不到团队的更改。点按即可更新。",
-      "withWaiting": "{{standing}}数字表示有多少项等待发送。",
-      "withReceiving": "{{standing}} 文件下载到此设备时，圆环会转动。没有等待发送的内容。"
+      "tooOld": "琥珀色带向下箭头的云：这个应用版本太旧，无法下载团队的更改。点按即可更新。",
+      "withWaiting": "{{standing}}数字表示有多少项等待上传。",
+      "withReceiving": "{{standing}} 文件下载到此设备时，圆环会转动。没有等待上传的内容。"
     }
   },
   "offline": {
     "onDevice": "在本设备上",
     "downloading": "正在下载以便离线使用",
-    "audioNotKept": "音频未保存在本设备上",
     "connectToFinish": "出行前请联网完成下载。",
     "teammateToFinish": "剩下的队友手机可以带过来。",
     "stayConnected": "请保持联网，直到完成。",
@@ -4556,26 +4545,18 @@
     "passage": {
       "onlySomeHere_other": "本设备上只有 {{here, number}}/{{count, number}} 个文件",
       "waitingTeammate": "正在等队友的手机",
-      "teammateBringsRest_other": "这里有 {{here, number}}/{{count, number}} 个文件 · 剩下的队友手机可以带过来",
-      "downloadingCount": "正在下载以便离线使用 · {{here, number}}/{{total, number}}"
+      "teammateBringsRest_other": "这里有 {{here, number}}/{{count, number}} 个文件 · 剩下的队友手机可以带过来"
     },
     "toast": {
       "notKept": "不再保存。它的音频可能会被删除以腾出空间。"
     },
     "summary": {
       "checking": "正在检查本设备……",
-      "noneKept": "还没有保存任何经段。可以在经段页面上保存。",
-      "allReady_other": "保存的 {{count, number}} 个经段都已在本设备上",
-      "studyFiles_other": "{{count, number}} 个学习文件",
-      "someReady_other": "保存的 {{count, number}} 个经段中已有 {{ready, number}} 个就绪",
-      "someReadyAudio_other": "保存的 {{count, number}} 个经段中已有 {{ready, number}} 个就绪 · 还要下载 {{size}} 音频",
-      "someReadyStudy_other": "保存的 {{count, number}} 个经段中已有 {{ready, number}} 个就绪 · 还要下载{{studyFiles}}",
-      "someReadyAudioStudy_other": "保存的 {{count, number}} 个经段中已有 {{ready, number}} 个就绪 · 还要下载 {{size}} 音频和{{studyFiles}}"
+      "sizeLeft": "还要下载 {{size}} 音频"
     },
     "card": {
       "thisLanguage": "这个语言",
       "readyTitle": "可以离线使用",
-      "lineAsSentence": "{{line}}。",
       "alwaysTitle": "始终在本设备上",
       "alwaysBody": "{{language}}中每个经段的文字、状态和历史记录。有人请你做的、你做过的或你选择保存的经段的音频。",
       "alwaysBodyStudy": "{{language}}中每个经段的文字、状态和历史记录。有人请你做的、你做过的或你选择保存的经段的音频、学习图片、地图和学习音频。",
@@ -4587,9 +4568,7 @@
       "needsReports": "报告。",
       "needsOtherLanguages": "其他语言。联网时打开一个语言，就能把它更新到最新。",
       "bullet": "• {{line}}",
-      "notSent_other": "你保存的经段中有 {{count, number}} 段录音还没有从录制它们的设备上发送出来，所以任何设备都还无法下载。",
-      "barHelp": "你保存的经段中，有多少已完整下载到本设备上。",
-      "keptTitle": "保存的经段",
+      "notSent_other": "你保存的经段中有 {{count, number}} 段录音还没有从录制它们的设备上传，所以任何设备都还无法下载。",
       "worksOffline": "离线能用什么",
       "worksOfflineHelp": "显示始终在本设备上的内容，以及需要联网的内容。"
     },
@@ -4612,7 +4591,7 @@
     "teammateCanBring": "队友的手机可以带过来",
     "keepFromTeammateHelp": "把这个经段保存在这部手机上。见面时它的录音会从队友的手机传来，联网后也会从网上下载。",
     "checkingHelp": "本设备正在清点它有这一段落的哪些内容。",
-    "notSent_other": "有 {{count, number}} 段录音还没有从录制它们的设备上发送出来。",
+    "notSent_other": "有 {{count, number}} 段录音还没有从录制它们的设备上传。",
     "studyRefused_other": "有 {{count, number}} 个学习文件无法下载：来源没有这些文件。",
     "referenceFull": "它的部分参考音频超出了本设备为其预留的空间。",
     "referenceUnavailable": "它的部分参考音频现在无法下载，联网后可以播放。",
@@ -4633,7 +4612,7 @@
       "sizing": "正在计算大小…",
       "whatComes": "录音和参考资料",
       "allHereSub": "它们的录音和参考资料不联网也能用。",
-      "unsent": "有些录音还没有从录制它们的设备上发送出来。",
+      "unsent": "有些录音还没有从录制它们的设备上传。",
       "referenceMissing": "部分参考音频现在无法下载，联网后可以播放。",
       "stillToCome": "还有一些文件尚未下载。",
       "cardTitle": "离线存储",
@@ -4650,16 +4629,17 @@
       "keepTeammate": "见面时会从队友的手机传来，联网后也会从网上下载。",
       "keepCancelHelp": "关闭此页。不会下载任何内容。",
       "progressFiles_other": "{{here, number}}/{{count, number}} 个文件",
+      "progressPassages_other": "{{here, number}}/{{count, number}} 个经段",
       "progressHelp": "这本书的经段所需的文件中，有多少已在本设备上：录音、学习指南和参考音频。",
-      "unsentShort": "部分录音尚未发送",
+      "unsentShort": "部分录音尚未上传",
       "referenceMissingShort": "部分参考音频无法下载",
       "nothingYet": "参考资料现在下载，录音做好后就会到来。",
       "statusNone": "不在本设备上",
-      "statusWaiting": "等待下载 · {{here, number}}/{{total, number}}",
-      "statusWaitingOwn": "你的经段等待下载 · {{here, number}}/{{total, number}}",
-      "downloadingOwn": "正在下载你的经段 · {{here, number}}/{{total, number}}",
-      "statusConnect": "请联网以完成下载 · {{here, number}}/{{total, number}}",
-      "statusTeammate": "正在等队友的手机 · {{here, number}}/{{total, number}}",
+      "statusWaiting": "等待下载",
+      "statusWaitingOwn": "你的经段等待下载",
+      "downloadingOwn": "正在下载你的经段",
+      "statusConnect": "请联网以完成下载",
+      "statusTeammate": "正在等队友的手机",
       "statusSome_other": "{{ready}}/{{count, number}} 在本设备上",
       "noRoom": "本设备空间不足",
       "noRoomNeeds": "它们的音频有 {{size}}。本设备还有 {{room}} 空间。",
@@ -5282,10 +5262,6 @@
       "stateSteps": "{{state}}（已完成 {{cleared}}/{{steps}} 步）",
       "parts_other": "{{count, number}} 个部分",
       "forYou": "给你的",
-      "keptAll": "所有部分都在本设备上",
-      "kept": "已保存在本设备上",
-      "keptSome_other": "{{count, number}} 个部分中有 {{kept}} 个在本设备上",
-      "downloading": "{{kept}}（正在下载）",
       "outsideFilter": "不在筛选范围内",
       "changedSinceRecorded": "录音之后划分已改变",
       "openHelp": "打开它的经段。",
@@ -5305,8 +5281,6 @@
       "forYouHelp": "圆点表示其中有事情在等你处理。"
     },
     "marks": {
-      "keptHelp": "小设备标记表示它已保存在本设备上。",
-      "downloadingHelp": "小箭头标记表示它还在下载到本设备上。",
       "changedHelp": "旗帜表示录音之后它的划分改变了。",
       "stepsHelp": "这些小标记是它的检查：勾表示已完成，时钟表示在等待，气泡表示有反馈。"
     }
@@ -7310,12 +7284,12 @@
   "lostFiles": {
     "title": "音频丢失了",
     "deleted_other": "这台设备自己删除了 {{count, number}} 个文件。",
-    "unsent_other": "有 {{count, number}} 段录音还没发送，已经丢失。",
+    "unsent_other": "有 {{count, number}} 段录音还没上传，已经丢失。",
     "recordAgain": "请重新录制：",
     "passage": "• {{passage}}",
     "morePassages_other": "还有 {{count, number}} 个经段",
     "safe_other": "有 {{count, number}} 个文件安全保存在服务器上。",
-    "goOnline": "请经常连接互联网，让你的工作发送出去。",
+    "goOnline": "请经常连接互联网，让你的工作上传。",
     "lessSpace": "这台设备的实际空间可能比显示的少。",
     "understand": "我知道了",
     "understandHelp": "关闭。只有再有文件丢失时才会再次显示。"

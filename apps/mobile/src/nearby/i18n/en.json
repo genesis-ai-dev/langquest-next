@@ -204,7 +204,7 @@
       "cappedSub": "Off the charger with the battery under half, each time the phones meet brings about 100 MB. Try again, or plug in the phone, to bring the rest now.",
       "help": "Whether files for this book are coming from a teammate's phone nearby now, and when the last came, or why they stopped.",
       "retryHelp": "Asks {{name}}'s phone for the rest of this book now, with no limit, while the two phones stay close.",
-      "coming": "Coming from a teammate's phone · {{here, number}} of {{total, number}}"
+      "coming": "Coming from a teammate's phone"
     },
     "carry": {
       "title": "What this phone holds",
@@ -535,8 +535,8 @@
       "wifiLine": "This phone makes its own Wi-Fi network. The new phone scans two codes with its camera: one to join the network, one to download LangQuest."
     },
     "wait": {
-      "near": "{{name}}'s phone is nearby but doesn't have these · {{here, number}} of {{total, number}}",
-      "comingFrom": "Coming from {{name}}'s phone · {{here, number}} of {{total, number}}",
+      "near": "{{name}}'s phone is nearby but doesn't have these",
+      "comingFrom": "Coming from {{name}}'s phone",
       "passageComing_one": "{{here, number}} of {{count, number}} files here · coming from {{name}}'s phone",
       "passageNear_one": "{{here, number}} of {{count, number}} files here · {{name}}'s phone is nearby but doesn't have these",
       "passageNobody_one": "{{here, number}} of {{count, number}} files here · waiting for a teammate who has it, or a connection",
@@ -581,7 +581,7 @@
       "getWhenPossibleHelp": "Keeps this book on this phone. Its files come from a teammate's phone that has them, or once you are connected, and you are told when it has finished."
     },
     "group": {
-      "statusNoTeammate": "Waiting for a teammate who has it, or a connection · {{here, number}} of {{total, number}}"
+      "statusNoTeammate": "Waiting for a teammate who has it, or a connection"
     }
   }
 }

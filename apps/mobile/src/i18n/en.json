@@ -3071,7 +3071,7 @@
       "findHelp": "Find your organization in a list and ask to join it.",
       "startHelp": "Starts an organization of your own, with you as its admin.",
       "lookHelp": "Shows translation work organizations share publicly, before you join one.",
-      "signOutHelp": "Opens sign out. It says first if anything is still to send.",
+      "signOutHelp": "Opens sign out. It says first if anything is still to upload.",
       "deleteAccountHelp": "Opens the page to delete your account. Nothing is deleted yet."
     },
     "createOrg": {
@@ -3385,7 +3385,7 @@
       "tour": "How LangQuest works",
       "tourSub": "Listen to a short tour",
       "signOut": "Sign out",
-      "signOutHelp": "Leaves this account on this device. Work not yet sent is kept until it is.",
+      "signOutHelp": "Leaves this account on this device. Work not uploaded yet is kept until it is.",
       "tourHelp": "Opens three short cards on what LangQuest is for.",
       "accountHelp": "Opens Edit Account, to change your name, email or password, or delete your account.",
       "local": {
@@ -3434,11 +3434,6 @@
       "switchOrStart": "{{org}} · or start a new one",
       "thisDevice": "This device",
       "syncRefused": "This account cannot sync this organization",
-      "syncLive": "Live: changes arrive as they happen",
-      "syncOffline": "Offline: work is kept on this device",
-      "syncUpToDate": "Up to date",
-      "syncError": "Could not check for changes. It tries again by itself.",
-      "syncSaved": "Everything is saved on this device",
       "diagnostics": "Send diagnostics",
       "diagnosticsSub": "Sends speed and error reports, never recordings, what you type or names.",
       "blocked": "Blocked people",
@@ -3449,7 +3444,7 @@
       "removeMeSub": "Instead of signing out: this phone forgets you",
       "removeMeHelp": "Asks first. Then this phone forgets you and goes back to Sign In.",
       "removeMeTitle": "Remove {{name}} from this phone?",
-      "removeMeUnsent": "Not sent from this phone yet: {{things}}. Unless a teammate's phone has carried it, it will be lost.",
+      "removeMeUnsent": "Not uploaded from this phone yet: {{things}}. Unless a teammate's phone has carried it, it will be lost.",
       "removeMeBody": "This phone forgets you and your key, and goes back to Sign In. To work here again, someone has to let you in again, as a new person.",
       "removeMeButton": "Remove me",
       "removing": "Removing…",
@@ -3523,9 +3518,9 @@
     "signOut": {
       "helpLine": "To sign back in, you'll need a code from {{name}} or an admin.",
       "helpLineNoName": "To sign back in, you'll need a code from the person who invited you or an admin.",
-      "handsOver": "Still to send: {{things}}. All of it will still be sent, as you, when this device is online.",
-      "blocked": "Still to send: {{things}}. Sign out once they have synced so they are not stranded here.",
-      "blockedOffline": "Still to send: {{things}}. This device is offline. Sign out once they have synced so they are not stranded here.",
+      "handsOver": "Waiting to upload: {{things}}. All of it will still be uploaded, as you, when this device is online.",
+      "blocked": "Waiting to upload: {{things}}. Sign out once they are uploaded, so they are not stranded here.",
+      "blockedOffline": "Waiting to upload: {{things}}. This device is offline. Sign out once they are uploaded, so they are not stranded here.",
       "refused": "This account cannot sync this organization: the server refused it. Signing out is safe; anything queued stays on this device.",
       "setPasswordFirst": "To sign back in without help, add your email or a password in Edit Account first.",
       "forgets": "You can sign back in anytime. This browser forgets everything it kept for you, so the next person here sees none of it.",
@@ -3534,9 +3529,9 @@
       "signingOut": "Signing out…",
       "button": "Sign Out",
       "notYet": "Not yet",
-      "sending": "Sending…",
+      "sending": "Uploading…",
       "seeWaiting": "See what is waiting",
-      "seeWaitingHelp": "Opens Sync: what waits to send, by passage, and Sync now.",
+      "seeWaitingHelp": "Opens Sync: what waits to upload, by passage, and Sync now.",
       "question": "Sign out?"
     },
     "delete": {
@@ -3544,8 +3539,8 @@
       "deleting": "Deleting…",
       "button": "Delete My Account",
       "buttonHelp": "Asks once more, then deletes this account for good.",
-      "sendFirstTitle": "Send your work first",
-      "sendFirstBody": "Still to send: {{things}}. Delete your account once they have synced, so your organization gets them.",
+      "sendFirstTitle": "Upload your work first",
+      "sendFirstBody": "Waiting to upload: {{things}}. Delete your account once they are uploaded, so your organization gets them.",
       "offlineTitle": "You're offline",
       "offlineBody": "Connect to the internet to delete your account.",
       "question": "Delete your account?",
@@ -3561,7 +3556,7 @@
       "syncNow": "Sync now",
       "refused": "The server refused this account for this organization.",
       "tooOld": "Update the app to sync.",
-      "tooOldSends": "This app is too old to receive your team’s changes. Your own work still goes out.",
+      "tooOldSends": "This app is too old to download your team’s changes. Your own work still uploads.",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
@@ -3572,23 +3567,25 @@
       },
       "standing": {
         "live": "Live",
-        "checking": "Connected",
+        "checking": "Checking…",
+        "connected": "Connected",
         "offline": "Offline",
         "refused": "Not syncing",
-        "tooOld": "Update to receive",
+        "tooOld": "Update the app",
         "signIn": "Sign-in not renewed"
       },
       "help": {
-        "live": "Changes from your team arrive as they happen, and yours go out right away.",
-        "checking": "Connected, but the live channel is down, so this device checks for changes every few minutes. Sync now checks at once.",
-        "offline": "No connection. Everything you do is kept on this device and sends by itself when you are back online.",
+        "live": "Changes from your team arrive as they happen, and yours upload right away.",
+        "checking": "Looking for a connection. Your work stays on this device until it is uploaded.",
+        "connected": "Connected, but the live channel is down, so this device checks for changes every few minutes. Sync now checks at once.",
+        "offline": "No connection. Everything you do is kept on this device and uploads by itself when you are back online.",
         "refused": "The server is not accepting changes from this device. Your work is still kept here.",
-        "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
+        "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and upload once it works."
       },
-      "syncNowHelp": "Sends what is waiting and gets what is new, right away.",
+      "syncNowHelp": "Uploads what is waiting and downloads what is new, right away.",
       "eventHelp": "Opens the passage this change is about.",
       "title": "Sync and offline",
-      "rowHelp": "Opens what this device sends and receives, and what it keeps for working without a connection.",
+      "rowHelp": "Opens what this device uploads and downloads, and what it keeps for working without a connection.",
       "fold": {
         "join": "{{a}} · {{b}}",
         "refused": "Refused by the server",
@@ -3599,12 +3596,6 @@
         "uploads": "Uploads",
         "uploadsHelp": "What waits on this device to upload, by passage, and what went up.",
         "readyHelp": "Whether this phone has what you need before you go offline."
-      },
-      "down": {
-        "count_one": "{{count, number}} recording to receive",
-        "count_other": "{{count, number}} recordings to receive",
-        "files_one": "1 file to receive",
-        "files_other": "{{count, number}} files to receive"
       }
     },
     "lock": {
@@ -3627,7 +3618,7 @@
       "checking": "Checking…",
       "forgot": "Forgot?",
       "forgotHelp": "Forgot your pattern? Sign out, then sign in again with your password, or with a sign-in code from someone on your team. Your work stays on this phone.",
-      "signOutHelp": "Signs out of this phone. Your work stays on it and is sent when it can be.",
+      "signOutHelp": "Signs out of this phone. Your work stays on it and is uploaded when it can be.",
       "backHelp": "Goes back to the dots.",
       "waitFor_one": "Too many tries. Try again in {{count, number}} minute.",
       "waitFor_other": "Too many tries. Try again in {{count, number}} minutes."
@@ -4378,11 +4369,6 @@
       "help": "What you asked of someone else that is not done yet.",
       "rowHelp": "Opens the passage, to see where it stands."
     },
-    "sync": {
-      "toSend_one": "{{count, number}} to send",
-      "toSend_other": "{{count, number}} to send",
-      "receiving": "receiving files"
-    },
     "join": {
       "wantsToJoin": "{{name}} wants to join",
       "asked": "Asked {{when}}",
@@ -4678,19 +4664,19 @@
       "explorer": "Opens a list of the world's languages in a new tab: each one's codes and where it is spoken. These are not your organization's languages."
     },
     "sync": {
-      "live": "Cloud with a tick: connected. Your work is sent as you go. Tap to see what was sent.",
-      "checking": "Plain cloud: looking for a connection. Your work stays on this device until it is sent.",
-      "offline": "Cloud crossed out: offline. Your work stays on this device and is sent once you are connected.",
+      "live": "Cloud with a tick: connected. Your work uploads as you go. Tap to see what was uploaded.",
+      "connected": "Plain cloud: connected. This device checks for changes every few minutes.",
+      "checking": "Plain cloud: looking for a connection. Your work stays on this device until it is uploaded.",
+      "offline": "Cloud crossed out: offline. Your work stays on this device and uploads once you are connected.",
       "refused": "Red cloud with a warning: the server refused something. Tap to see what, and what to do.",
-      "tooOld": "Amber cloud with a down arrow: this app is too old to receive your team’s changes. Tap to update it.",
-      "withWaiting": "{{standing}} The number is how many things wait to send.",
-      "withReceiving": "{{standing}} The ring turns while files download to this device. Nothing waits to send."
+      "tooOld": "Amber cloud with a down arrow: this app is too old to download your team’s changes. Tap to update it.",
+      "withWaiting": "{{standing}} The number is how many things wait to upload.",
+      "withReceiving": "{{standing}} The ring turns while files download to this device. Nothing waits to upload."
     }
   },
   "offline": {
     "onDevice": "On this device",
     "downloading": "Downloading for offline",
-    "audioNotKept": "Audio not kept on this device",
     "connectToFinish": "Connect to finish before you travel.",
     "teammateToFinish": "A teammate's phone can bring the rest.",
     "stayConnected": "Stay connected until this finishes.",
@@ -4704,32 +4690,18 @@
       "onlySomeHere_other": "Only {{here, number}} of {{count, number}} files on this device",
       "waitingTeammate": "Waiting for a teammate's phone",
       "teammateBringsRest_one": "{{here, number}} of {{count, number}} files here · a teammate's phone can bring the rest",
-      "teammateBringsRest_other": "{{here, number}} of {{count, number}} files here · a teammate's phone can bring the rest",
-      "downloadingCount": "Downloading for offline · {{here, number}} of {{total, number}}"
+      "teammateBringsRest_other": "{{here, number}} of {{count, number}} files here · a teammate's phone can bring the rest"
     },
     "toast": {
       "notKept": "No longer kept. Its audio may be removed to make room."
     },
     "summary": {
       "checking": "Checking this device…",
-      "noneKept": "No passages kept yet. Keep one from its page.",
-      "allReady_one": "Your {{count, number}} kept passage is on this device",
-      "allReady_other": "All {{count, number}} kept passages are on this device",
-      "studyFiles_one": "{{count, number}} study file",
-      "studyFiles_other": "{{count, number}} study files",
-      "someReady_one": "{{ready, number}} of {{count, number}} kept passage ready",
-      "someReady_other": "{{ready, number}} of {{count, number}} kept passages ready",
-      "someReadyAudio_one": "{{ready, number}} of {{count, number}} kept passage ready · {{size}} of audio to download",
-      "someReadyAudio_other": "{{ready, number}} of {{count, number}} kept passages ready · {{size}} of audio to download",
-      "someReadyStudy_one": "{{ready, number}} of {{count, number}} kept passage ready · {{studyFiles}} to download",
-      "someReadyStudy_other": "{{ready, number}} of {{count, number}} kept passages ready · {{studyFiles}} to download",
-      "someReadyAudioStudy_one": "{{ready, number}} of {{count, number}} kept passage ready · {{size}} of audio and {{studyFiles}} to download",
-      "someReadyAudioStudy_other": "{{ready, number}} of {{count, number}} kept passages ready · {{size}} of audio and {{studyFiles}} to download"
+      "sizeLeft": "{{size}} of audio to download"
     },
     "card": {
       "thisLanguage": "this language",
       "readyTitle": "Ready for offline",
-      "lineAsSentence": "{{line}}.",
       "alwaysTitle": "Always on this device",
       "alwaysBody": "Every passage's text, status and history in {{language}}. Audio of passages you were asked to work on, have worked on, or chose to keep.",
       "alwaysBodyStudy": "Every passage's text, status and history in {{language}}. Audio, study pictures, maps and study audio of passages you were asked to work on, have worked on, or chose to keep.",
@@ -4741,10 +4713,8 @@
       "needsReports": "Reports.",
       "needsOtherLanguages": "Other languages. Open one while connected to bring it up to date.",
       "bullet": "• {{line}}",
-      "notSent_one": "{{count, number}} recording in your kept passages hasn't been sent from the device that made it yet, so no device can download it.",
-      "notSent_other": "{{count, number}} recordings in your kept passages haven't been sent from the device that made them yet, so no device can download them.",
-      "barHelp": "How many of your kept passages are fully on this device.",
-      "keptTitle": "Kept passages",
+      "notSent_one": "{{count, number}} recording in your kept passages hasn't been uploaded from the device that made it yet, so no device can download it.",
+      "notSent_other": "{{count, number}} recordings in your kept passages haven't been uploaded from the device that made them yet, so no device can download them.",
       "worksOffline": "What works offline",
       "worksOfflineHelp": "Shows what is always on this device, and what needs a connection."
     },
@@ -4767,8 +4737,8 @@
     "teammateCanBring": "A teammate's phone can bring it",
     "keepFromTeammateHelp": "Keeps this passage on this phone. Its recordings come from a teammate's phone when you meet, or from the internet once you're online.",
     "checkingHelp": "This device is counting what of this passage it has.",
-    "notSent_one": "{{count, number}} recording hasn't been sent from the device that made it yet.",
-    "notSent_other": "{{count, number}} recordings haven't been sent from the device that made them yet.",
+    "notSent_one": "{{count, number}} recording hasn't been uploaded from the device that made it yet.",
+    "notSent_other": "{{count, number}} recordings haven't been uploaded from the device that made them yet.",
     "studyRefused_one": "{{count, number}} study file can't be downloaded: its source doesn't have it.",
     "studyRefused_other": "{{count, number}} study files can't be downloaded: their source doesn't have them.",
     "referenceFull": "Some of its reference audio doesn't fit in the space kept for it on this device.",
@@ -4790,7 +4760,7 @@
       "sizing": "Working out the size…",
       "whatComes": "Recordings and reference material",
       "allHereSub": "Their recordings and reference material work without a connection.",
-      "unsent": "Some recordings haven't been sent from the device that made them yet.",
+      "unsent": "Some recordings haven't been uploaded from the device that made them yet.",
       "referenceMissing": "Some reference audio can't be downloaded now. It plays with a connection.",
       "stillToCome": "Some files are still to come.",
       "cardTitle": "Offline storage",
@@ -4809,16 +4779,18 @@
       "keepCancelHelp": "Closes this. Nothing is downloaded.",
       "progressFiles_one": "{{here, number}} of {{count, number}} file",
       "progressFiles_other": "{{here, number}} of {{count, number}} files",
+      "progressPassages_one": "{{here, number}} of {{count, number}} passage",
+      "progressPassages_other": "{{here, number}} of {{count, number}} passages",
       "progressHelp": "How many of the files this book's passages need are on this device: recordings, study guides and reference audio.",
-      "unsentShort": "some recordings not sent yet",
+      "unsentShort": "some recordings not uploaded yet",
       "referenceMissingShort": "some reference audio can't be downloaded",
       "nothingYet": "Reference material now, recordings as they are made.",
       "statusNone": "Not on this device",
-      "statusWaiting": "Waiting to download · {{here, number}} of {{total, number}}",
-      "statusWaitingOwn": "Waiting to download your passages · {{here, number}} of {{total, number}}",
-      "downloadingOwn": "Downloading your passages · {{here, number}} of {{total, number}}",
-      "statusConnect": "Connect to finish downloading · {{here, number}} of {{total, number}}",
-      "statusTeammate": "Waiting for a teammate's phone · {{here, number}} of {{total, number}}",
+      "statusWaiting": "Waiting to download",
+      "statusWaitingOwn": "Waiting to download your passages",
+      "downloadingOwn": "Downloading your passages",
+      "statusConnect": "Connect to finish downloading",
+      "statusTeammate": "Waiting for a teammate's phone",
       "statusSome_one": "{{ready}} of {{count, number}} on this device",
       "statusSome_other": "{{ready}} of {{count, number}} on this device",
       "noRoom": "Not enough room on this device",
@@ -5480,11 +5452,6 @@
       "parts_one": "{{count, number}} part",
       "parts_other": "{{count, number}} parts",
       "forYou": "for you",
-      "keptAll": "all parts on this device",
-      "kept": "kept on this device",
-      "keptSome_one": "{{kept}} of {{count, number}} part on this device",
-      "keptSome_other": "{{kept}} of {{count, number}} parts on this device",
-      "downloading": "{{kept}} (downloading)",
       "outsideFilter": "outside the filter",
       "changedSinceRecorded": "divisions changed since recorded",
       "openHelp": "Opens its passage.",
@@ -5505,8 +5472,6 @@
       "forYouHelp": "The dot means something in it is waiting on you."
     },
     "marks": {
-      "keptHelp": "The small device mark means it is kept on this device.",
-      "downloadingHelp": "The small arrow mark means it is still downloading to this device.",
       "changedHelp": "The flag means its sections changed after it was recorded.",
       "stepsHelp": "The small marks are its checks: a tick is done, a clock is waiting, a bubble has feedback."
     }
@@ -7638,15 +7603,15 @@
     "title": "Audio is missing",
     "deleted_one": "This device deleted {{count, number}} file by itself.",
     "deleted_other": "This device deleted {{count, number}} files by itself.",
-    "unsent_one": "{{count, number}} recording was not sent. It is gone.",
-    "unsent_other": "{{count, number}} recordings were not sent. They are gone.",
+    "unsent_one": "{{count, number}} recording was not uploaded. It is gone.",
+    "unsent_other": "{{count, number}} recordings were not uploaded. They are gone.",
     "recordAgain": "Record again:",
     "passage": "• {{passage}}",
     "morePassages_one": "and {{count, number}} more passage",
     "morePassages_other": "and {{count, number}} more passages",
     "safe_one": "{{count, number}} file is safe on the server.",
     "safe_other": "{{count, number}} files are safe on the server.",
-    "goOnline": "Connect to the internet often, so your work is sent.",
+    "goOnline": "Connect to the internet often, so your work is uploaded.",
     "lessSpace": "This device may have less space than it says.",
     "understand": "I understand",
     "understandHelp": "Closes this. It shows again only if more files go missing."

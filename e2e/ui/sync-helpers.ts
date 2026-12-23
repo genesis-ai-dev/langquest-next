@@ -326,13 +326,13 @@ export async function orgWrite(world: UiWorld, who: AccountKey, type: string, pa
   await send(c as SyncClient<unknown>, `${who} ${type}`);
 }
 
-/** My Work's sync icon. Its spoken name is the state ("Live", "Offline", "Not syncing"), then ", 3 to send" while work waits. */
+/** My Work's sync icon. Its spoken name is the state ("Live", "Offline", "Not syncing"), then ", 3 passages waiting to upload" while work waits. */
 export function syncChip(page: Page): Locator {
   return page.getByTestId('sync-indicator').locator('visible=true').first();
 }
 
 /**
- * The sync icon's name when nothing waits to send and the server takes this device's work. Others'
- * recordings may still be coming down: the ring turns and the name says so, but nothing is to send.
+ * The sync icon's name when nothing waits to upload and the server takes this device's work. Others'
+ * recordings may still be coming down: the ring turns and the name says so, but nothing is left to upload.
  */
-export const SYNC_CLEAR = /^(Live|Connected)(, receiving files)?$/;
+export const SYNC_CLEAR = /^(Live|Connected)(, Downloading for offline)?$/;

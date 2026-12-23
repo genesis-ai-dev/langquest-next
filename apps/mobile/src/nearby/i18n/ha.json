@@ -204,7 +204,7 @@
       "cappedSub": "Idan ba a caji wayar ba kuma batir ya yi ƙasa da rabi, duk lokacin da wayoyin suka haɗu suna kawo kusan 100 MB. Sake gwadawa, ko saka wayar a caji, yana kawo sauran yanzu.",
       "help": "Ko fayilolin wannan littafi suna zuwa yanzu daga wayar wani abokin aiki da ke kusa da kuma lokacin da na ƙarshe ya zo, ko dalilin da suka tsaya.",
       "retryHelp": "Yana roƙon wayar {{name}} sauran wannan littafi yanzu, ba tare da iyaka ba, muddin wayoyin biyu suna kusa.",
-      "coming": "Yana zuwa daga wayar abokin aiki · {{here, number}} cikin {{total, number}}"
+      "coming": "Yana zuwa daga wayar abokin aiki"
     },
     "carry": {
       "title": "Abin da wannan waya ke ɗauke da shi",
@@ -535,8 +535,8 @@
       "wifiLine": "Wannan waya tana ƙirƙirar hanyar sadarwar Wi-Fi ta kanta. Sabuwar wayar tana karanta lambobi biyu da kyamararta: ɗaya don haɗawa da hanyar sadarwar, ɗaya don sauke LangQuest."
     },
     "wait": {
-      "near": "Wayar {{name}} tana kusa amma ba ta da waɗannan · {{here, number}} cikin {{total, number}}",
-      "comingFrom": "Suna zuwa daga wayar {{name}} · {{here, number}} cikin {{total, number}}",
+      "near": "Wayar {{name}} tana kusa amma ba ta da waɗannan",
+      "comingFrom": "Suna zuwa daga wayar {{name}}",
       "passageComing_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · suna zuwa daga wayar {{name}}",
       "passageNear_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · wayar {{name}} tana kusa amma ba ta da waɗannan",
       "passageNobody_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · ana jiran abokin aiki da ke da shi, ko intanet",
@@ -581,7 +581,7 @@
       "getWhenPossibleHelp": "Yana ajiye wannan littafin a wannan wayar. Fayilolinsa suna zuwa daga wayar abokin aiki da ke da su, ko idan kun haɗu da intanet, kuma za a gaya muku idan ya gama."
     },
     "group": {
-      "statusNoTeammate": "Ana jiran abokin aiki da ke da shi, ko intanet · {{here, number}} cikin {{total, number}}"
+      "statusNoTeammate": "Ana jiran abokin aiki da ke da shi, ko intanet"
     }
   }
 }

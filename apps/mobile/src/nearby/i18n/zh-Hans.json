@@ -204,7 +204,7 @@
       "cappedSub": "手机未充电且电量低于一半时，手机每次相遇约传 100 MB。点“重试”或给手机充电可立即传来其余部分。",
       "help": "这本书的文件现在是否正从附近队友的手机传来、最后一个何时到达，或者为何停止。",
       "retryHelp": "现在向{{name}}的手机索取这本书的其余部分，不限大小，只要两部手机保持靠近。",
-      "coming": "正从队友的手机传来 · {{here, number}}/{{total, number}}"
+      "coming": "正从队友的手机传来"
     },
     "carry": {
       "title": "这部手机上有什么",
@@ -535,8 +535,8 @@
       "wifiLine": "这部手机会建立自己的 Wi-Fi 网络。新手机用相机扫两个码：一个用来连接这个网络，一个用来下载 LangQuest。"
     },
     "wait": {
-      "near": "{{name}}的手机在附近，但没有这些 · {{here, number}}/{{total, number}}",
-      "comingFrom": "正在从{{name}}的手机传来 · {{here, number}}/{{total, number}}",
+      "near": "{{name}}的手机在附近，但没有这些",
+      "comingFrom": "正在从{{name}}的手机传来",
       "passageComing_other": "这里有 {{here, number}}/{{count, number}} 个文件 · 正在从{{name}}的手机传来",
       "passageNear_other": "这里有 {{here, number}}/{{count, number}} 个文件 · {{name}}的手机在附近，但没有这些",
       "passageNobody_other": "这里有 {{here, number}}/{{count, number}} 个文件 · 正在等待有这些内容的队友或网络连接",
@@ -576,7 +576,7 @@
       "getWhenPossibleHelp": "把这本书保留在这部手机上。它的文件会从有这些文件的队友手机传来，或在联网时下载，完成后会通知你。"
     },
     "group": {
-      "statusNoTeammate": "正在等待有这些内容的队友或网络连接 · {{here, number}}/{{total, number}}"
+      "statusNoTeammate": "正在等待有这些内容的队友或网络连接"
     }
   }
 }

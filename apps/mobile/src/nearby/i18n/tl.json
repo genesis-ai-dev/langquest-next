@@ -204,7 +204,7 @@
       "cappedSub": "Kapag hindi nagcha-charge at kulang sa kalahati ang baterya, mga 100 MB ang dala sa bawat pagkikita ng mga telepono. Dinadala ng Subukang muli, o ng pag-charge sa telepono, ang iba pa ngayon.",
       "help": "Kung dumarating ngayon ang mga file ng aklat na ito mula sa telepono ng isang kasamahang malapit at kailan dumating ang huli, o kung bakit huminto.",
       "retryHelp": "Hinihingi ngayon sa telepono ni {{name}} ang natitira sa aklat na ito, walang limitasyon, habang magkalapit ang dalawang telepono.",
-      "coming": "Dumarating mula sa telepono ng isang kasamahan · {{here, number}} sa {{total, number}}"
+      "coming": "Dumarating mula sa telepono ng isang kasamahan"
     },
     "carry": {
       "title": "Ang hawak ng teleponong ito",
@@ -535,8 +535,8 @@
       "wifiLine": "Gumagawa ang teleponong ito ng sarili nitong Wi-Fi network. Dalawang code ang ini-scan ng bagong telepono gamit ang camera nito: isa para kumonekta sa network, isa para i-download ang LangQuest."
     },
     "wait": {
-      "near": "Malapit ang telepono ni {{name}} pero wala nito · {{here, number}} sa {{total, number}}",
-      "comingFrom": "Dumarating mula sa telepono ni {{name}} · {{here, number}} sa {{total, number}}",
+      "near": "Malapit ang telepono ni {{name}} pero wala nito",
+      "comingFrom": "Dumarating mula sa telepono ni {{name}}",
       "passageComing_one": "{{here, number}} sa {{count, number}} file ang narito · dumarating mula sa telepono ni {{name}}",
       "passageNear_one": "{{here, number}} sa {{count, number}} file ang narito · malapit ang telepono ni {{name}} pero wala nito",
       "passageNobody_one": "{{here, number}} sa {{count, number}} file ang narito · hinihintay ang kasamahang mayroon nito, o koneksiyon",
@@ -581,7 +581,7 @@
       "getWhenPossibleHelp": "Itinatago ang aklat na ito sa teleponong ito. Darating ang mga file nito mula sa telepono ng kasamahang mayroon nito, o kapag nakakonekta ka, at sasabihan ka kapag tapos na."
     },
     "group": {
-      "statusNoTeammate": "Hinihintay ang kasamahang mayroon nito, o koneksiyon · {{here, number}} sa {{total, number}}"
+      "statusNoTeammate": "Hinihintay ang kasamahang mayroon nito, o koneksiyon"
     }
   }
 }

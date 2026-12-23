@@ -204,7 +204,7 @@
       "cappedSub": "ቻርጅ በማይደረግበት እና ባትሪው ከግማሽ በታች በሆነ ጊዜ፣ ስልኮቹ በተገናኙ ቁጥር ወደ 100 MB ያመጣሉ። ቀሪውን አሁን ለማምጣት እንደገና ይሞክሩ፣ ወይም ስልኩን ቻርጅ ያድርጉ።",
       "help": "የዚህ መጽሐፍ ፋይሎች አሁን በአቅራቢያ ካለ የቡድን አጋር ስልክ እየመጡ እንደሆነ እና የመጨረሻው መቼ እንደመጣ፣ ወይም ለምን እንደቆሙ።",
       "retryHelp": "የዚህን መጽሐፍ ቀሪ ክፍል ከ{{name}} ስልክ አሁን ይጠይቃል፣ ያለ ገደብ፣ ሁለቱ ስልኮች ቅርብ እስካሉ ድረስ።",
-      "coming": "ከቡድን አጋር ስልክ በመምጣት ላይ · {{here, number}} ከ{{total, number}}"
+      "coming": "ከቡድን አጋር ስልክ በመምጣት ላይ"
     },
     "carry": {
       "title": "ይህ ስልክ የያዘው",
@@ -535,8 +535,8 @@
       "wifiLine": "ይህ ስልክ የራሱን የWi-Fi አውታረ መረብ ይፈጥራል። አዲሱ ስልክ በካሜራው ሁለት ኮዶችን ይቃኛል፦ አንዱ ከአውታረ መረቡ ጋር ለመገናኘት፣ ሌላው LangQuestን ለማውረድ።"
     },
     "wait": {
-      "near": "የ{{name}} ስልክ በአቅራቢያ ነው ግን እነዚህ የሉትም · {{here, number}} ከ{{total, number}}",
-      "comingFrom": "ከ{{name}} ስልክ በመምጣት ላይ · {{here, number}} ከ{{total, number}}",
+      "near": "የ{{name}} ስልክ በአቅራቢያ ነው ግን እነዚህ የሉትም",
+      "comingFrom": "ከ{{name}} ስልክ በመምጣት ላይ",
       "passageComing_one": "እዚህ ከ{{count, number}} ፋይል {{here, number}} · ከ{{name}} ስልክ በመምጣት ላይ",
       "passageNear_one": "እዚህ ከ{{count, number}} ፋይል {{here, number}} · የ{{name}} ስልክ በአቅራቢያ ነው ግን እነዚህ የሉትም",
       "passageNobody_one": "እዚህ ከ{{count, number}} ፋይል {{here, number}} · ያለውን የቡድን አጋር ወይም ግንኙነት በመጠበቅ ላይ",
@@ -581,7 +581,7 @@
       "getWhenPossibleHelp": "ይህን መጽሐፍ በዚህ ስልክ ላይ ይይዛል። ፋይሎቹ ካላቸው የቡድን አጋር ስልክ ወይም ሲገናኙ ይመጣሉ፣ ሲያልቅም ይነገርዎታል።"
     },
     "group": {
-      "statusNoTeammate": "ያለውን የቡድን አጋር ወይም ግንኙነት በመጠበቅ ላይ · {{here, number}} ከ{{total, number}}"
+      "statusNoTeammate": "ያለውን የቡድን አጋር ወይም ግንኙነት በመጠበቅ ላይ"
     }
   }
 }

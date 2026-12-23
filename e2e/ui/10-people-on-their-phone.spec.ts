@@ -100,7 +100,7 @@ test('PEOPLE-046 A removed member\'s next sync is refused, and they are told', a
   await syncNow(p);
   // Never silent (PLAN.md invariant 1).
   await tab(p, 'work').click();
-  // The header's sync icon says it in its name ("Not syncing, 2 to send").
+  // The header's sync icon says it in its name ("Not syncing, 1 passage waiting to upload").
   await expect(button(p, /^Not syncing/)).toBeVisible({ timeout: 60_000 });
   await tab(p, 'me').click();
   // Me's Sync and offline row says so (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).

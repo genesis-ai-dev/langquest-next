@@ -3536,11 +3536,6 @@
       "switchOrStart": "{{org}} · ou criar uma nova",
       "thisDevice": "Este aparelho",
       "syncRefused": "Esta conta não pode sincronizar esta organização",
-      "syncLive": "Ao vivo: as mudanças chegam na hora",
-      "syncOffline": "Sem internet: o trabalho fica guardado neste aparelho",
-      "syncUpToDate": "Atualizado",
-      "syncError": "Não foi possível verificar as mudanças. Ele tenta de novo sozinho.",
-      "syncSaved": "Tudo está salvo neste aparelho",
       "diagnostics": "Enviar diagnósticos",
       "diagnosticsSub": "Envia relatórios de velocidade e de erros, nunca gravações, o que você digita ou nomes.",
       "blocked": "Pessoas bloqueadas",
@@ -3631,8 +3626,8 @@
       "helpLine": "Para entrar de novo, você vai precisar de um código de {{name}} ou de um administrador.",
       "helpLineNoName": "Para entrar de novo, você vai precisar de um código da pessoa que convidou você ou de um administrador.",
       "handsOver": "Ainda falta enviar: {{things}}. Tudo isso ainda será enviado, em seu nome, quando este aparelho estiver com internet.",
-      "blocked": "Ainda falta enviar: {{things}}. Saia depois que tudo for sincronizado, para que nada fique preso aqui.",
-      "blockedOffline": "Ainda falta enviar: {{things}}. Este aparelho está sem internet. Saia depois que tudo for sincronizado, para que nada fique preso aqui.",
+      "blocked": "Ainda falta enviar: {{things}}. Saia depois que tudo for enviado, para que nada fique preso aqui.",
+      "blockedOffline": "Ainda falta enviar: {{things}}. Este aparelho está sem internet. Saia depois que tudo for enviado, para que nada fique preso aqui.",
       "refused": "Esta conta não pode sincronizar esta organização: o servidor recusou. Pode sair com segurança; o que está na fila continua neste aparelho.",
       "setPasswordFirst": "Para entrar de novo sem ajuda, primeiro adicione seu e-mail ou uma senha em Editar conta.",
       "forgets": "Você pode entrar de novo quando quiser. Este navegador esquece tudo o que guardou para você, então a próxima pessoa aqui não vê nada disso.",
@@ -3652,7 +3647,7 @@
       "button": "Excluir minha conta",
       "buttonHelp": "Pergunta mais uma vez e depois exclui esta conta para sempre.",
       "sendFirstTitle": "Envie o seu trabalho primeiro",
-      "sendFirstBody": "Ainda falta enviar: {{things}}. Exclua a sua conta depois que tudo for sincronizado, para que a sua organização receba.",
+      "sendFirstBody": "Ainda falta enviar: {{things}}. Exclua a sua conta depois que tudo for enviado, para que a sua organização receba.",
       "offlineTitle": "Você está sem internet",
       "offlineBody": "Conecte-se à internet para excluir a sua conta.",
       "question": "Excluir a sua conta?",
@@ -3668,7 +3663,7 @@
       "syncNow": "Sincronizar agora",
       "refused": "O servidor recusou esta conta para esta organização.",
       "tooOld": "Atualize o aplicativo para sincronizar.",
-      "tooOldSends": "Este app é antigo demais para receber as mudanças da sua equipe. O seu próprio trabalho continua sendo enviado.",
+      "tooOldSends": "Este app é antigo demais para baixar as mudanças da sua equipe. O seu próprio trabalho continua sendo enviado.",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
@@ -3679,23 +3674,25 @@
       },
       "standing": {
         "live": "Ao vivo",
-        "checking": "Conectado",
+        "checking": "Verificando…",
+        "connected": "Conectado",
         "offline": "Offline",
         "refused": "Sem sincronização",
-        "tooOld": "Atualize para receber",
+        "tooOld": "Atualize o aplicativo",
         "signIn": "Sign-in not renewed"
       },
       "help": {
-        "live": "As alterações da sua equipe chegam na hora, e as suas saem imediatamente.",
-        "checking": "Conectado, mas o canal ao vivo está fora, então este dispositivo procura alterações a cada poucos minutos. Sincronizar agora procura na hora.",
+        "live": "As alterações da sua equipe chegam na hora, e as suas são enviadas imediatamente.",
+        "checking": "Procurando conexão. Seu trabalho fica neste aparelho até ser enviado.",
+        "connected": "Conectado, mas o canal ao vivo está fora, então este dispositivo procura alterações a cada poucos minutos. Sincronizar agora procura na hora.",
         "offline": "Sem conexão. Tudo o que você faz fica guardado neste dispositivo e é enviado sozinho quando você voltar a ficar online.",
         "refused": "O servidor não está aceitando alterações deste dispositivo. Seu trabalho continua guardado aqui.",
-        "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
+        "signIn": "Ainda não foi possível renovar seu acesso. As alterações esperam neste dispositivo e são enviadas assim que funcionar."
       },
-      "syncNowHelp": "Envia o que está esperando e recebe o que é novo, na hora.",
+      "syncNowHelp": "Envia o que está esperando e baixa o que é novo, na hora.",
       "eventHelp": "Abre a passagem a que esta mudança se refere.",
       "title": "Sincronização e uso sem internet",
-      "rowHelp": "Abre o que este aparelho envia e recebe, e o que ele guarda para trabalhar sem internet.",
+      "rowHelp": "Abre o que este aparelho envia e baixa, e o que ele guarda para trabalhar sem internet.",
       "fold": {
         "join": "{{a}} · {{b}}",
         "refused": "Recusado pelo servidor",
@@ -3707,14 +3704,6 @@
         "uploads": "Envios",
         "uploadsHelp": "O que espera neste aparelho para enviar, por passagem, e o que já foi enviado.",
         "readyHelp": "Se este celular tem o que você precisa antes de ficar sem internet."
-      },
-      "down": {
-        "count_one": "{{count, number}} gravação a receber",
-        "count_many": "{{count, number}} de gravações a receber",
-        "count_other": "{{count, number}} gravações a receber",
-        "files_one": "1 arquivo a receber",
-        "files_many": "{{count, number}} arquivos a receber",
-        "files_other": "{{count, number}} arquivos a receber"
       }
     },
     "lock": {
@@ -4515,12 +4504,6 @@
       "help": "O que você pediu a outra pessoa e ainda não foi feito.",
       "rowHelp": "Abre a passagem, para ver em que pé ela está."
     },
-    "sync": {
-      "toSend_one": "{{count, number}} para enviar",
-      "toSend_many": "{{count, number}} para enviar",
-      "toSend_other": "{{count, number}} para enviar",
-      "receiving": "recebendo arquivos"
-    },
     "join": {
       "wantsToJoin": "{{name}} quer entrar",
       "asked": "Pediu {{when}}",
@@ -4825,10 +4808,11 @@
     },
     "sync": {
       "live": "Nuvem com um visto: conectado. Seu trabalho é enviado conforme você avança. Toque para ver o que foi enviado.",
+      "connected": "Nuvem simples: conectado. Este aparelho procura alterações a cada poucos minutos.",
       "checking": "Nuvem simples: procurando conexão. Seu trabalho fica neste aparelho até ser enviado.",
       "offline": "Nuvem riscada: sem conexão. Seu trabalho fica neste aparelho e é enviado quando você se conectar.",
       "refused": "Nuvem vermelha com um aviso: o servidor recusou algo. Toque para ver o quê e o que fazer.",
-      "tooOld": "Nuvem âmbar com uma seta para baixo: este app é antigo demais para receber as mudanças da sua equipe. Toque para atualizar.",
+      "tooOld": "Nuvem âmbar com uma seta para baixo: este app é antigo demais para baixar as mudanças da sua equipe. Toque para atualizar.",
       "withWaiting": "{{standing}} O número mostra quantas coisas esperam para enviar.",
       "withReceiving": "{{standing}} O anel gira enquanto arquivos são baixados para este aparelho. Nada aguarda envio."
     }
@@ -4836,7 +4820,6 @@
   "offline": {
     "onDevice": "Neste aparelho",
     "downloading": "Baixando para usar sem internet",
-    "audioNotKept": "Áudio não guardado neste aparelho",
     "connectToFinish": "Conecte-se para terminar antes de viajar.",
     "teammateToFinish": "O celular de um colega pode trazer o resto.",
     "stayConnected": "Fique conectado até isto terminar.",
@@ -4852,38 +4835,18 @@
       "waitingTeammate": "Esperando o celular de um colega",
       "teammateBringsRest_one": "{{here, number}} de {{count, number}} arquivo aqui · o celular de um colega pode trazer o resto",
       "teammateBringsRest_many": "{{here, number}} de {{count, number}} arquivos aqui · o celular de um colega pode trazer o resto",
-      "teammateBringsRest_other": "{{here, number}} de {{count, number}} arquivos aqui · o celular de um colega pode trazer o resto",
-      "downloadingCount": "Baixando para usar sem internet · {{here, number}} de {{total, number}}"
+      "teammateBringsRest_other": "{{here, number}} de {{count, number}} arquivos aqui · o celular de um colega pode trazer o resto"
     },
     "toast": {
       "notKept": "Não está mais guardada. O áudio dela pode ser removido para liberar espaço."
     },
     "summary": {
       "checking": "Verificando este aparelho…",
-      "noneKept": "Nenhuma passagem guardada ainda. Guarde uma na página dela.",
-      "allReady_one": "A sua passagem guardada está neste aparelho",
-      "allReady_many": "Todas as {{count, number}} de passagens guardadas estão neste aparelho",
-      "allReady_other": "Todas as {{count, number}} passagens guardadas estão neste aparelho",
-      "studyFiles_one": "{{count, number}} arquivo de estudo",
-      "studyFiles_many": "{{count, number}} de arquivos de estudo",
-      "studyFiles_other": "{{count, number}} arquivos de estudo",
-      "someReady_one": "{{ready, number}} de {{count, number}} passagem guardada pronta",
-      "someReady_many": "{{ready, number}} de {{count, number}} de passagens guardadas prontas",
-      "someReady_other": "{{ready, number}} de {{count, number}} passagens guardadas prontas",
-      "someReadyAudio_one": "{{ready, number}} de {{count, number}} passagem guardada pronta · {{size}} de áudio para baixar",
-      "someReadyAudio_many": "{{ready, number}} de {{count, number}} de passagens guardadas prontas · {{size}} de áudio para baixar",
-      "someReadyAudio_other": "{{ready, number}} de {{count, number}} passagens guardadas prontas · {{size}} de áudio para baixar",
-      "someReadyStudy_one": "{{ready, number}} de {{count, number}} passagem guardada pronta · {{studyFiles}} para baixar",
-      "someReadyStudy_many": "{{ready, number}} de {{count, number}} de passagens guardadas prontas · {{studyFiles}} para baixar",
-      "someReadyStudy_other": "{{ready, number}} de {{count, number}} passagens guardadas prontas · {{studyFiles}} para baixar",
-      "someReadyAudioStudy_one": "{{ready, number}} de {{count, number}} passagem guardada pronta · {{size}} de áudio e {{studyFiles}} para baixar",
-      "someReadyAudioStudy_many": "{{ready, number}} de {{count, number}} de passagens guardadas prontas · {{size}} de áudio e {{studyFiles}} para baixar",
-      "someReadyAudioStudy_other": "{{ready, number}} de {{count, number}} passagens guardadas prontas · {{size}} de áudio e {{studyFiles}} para baixar"
+      "sizeLeft": "{{size}} de áudio para baixar"
     },
     "card": {
       "thisLanguage": "este idioma",
       "readyTitle": "Pronto para usar sem internet",
-      "lineAsSentence": "{{line}}.",
       "alwaysTitle": "Sempre neste aparelho",
       "alwaysBody": "O texto, a situação e o histórico de cada passagem em {{language}}. O áudio das passagens em que pediram para você trabalhar, em que você trabalhou ou que você escolheu guardar.",
       "alwaysBodyStudy": "O texto, a situação e o histórico de cada passagem em {{language}}. O áudio, as imagens, os mapas e os áudios do estudo das passagens em que pediram para você trabalhar, em que você trabalhou ou que você escolheu guardar.",
@@ -4898,8 +4861,6 @@
       "notSent_one": "{{count, number}} gravação nas suas passagens guardadas ainda não foi enviada do aparelho que a fez, então nenhum aparelho consegue baixá-la.",
       "notSent_many": "{{count, number}} de gravações nas suas passagens guardadas ainda não foram enviadas do aparelho que as fez, então nenhum aparelho consegue baixá-las.",
       "notSent_other": "{{count, number}} gravações nas suas passagens guardadas ainda não foram enviadas do aparelho que as fez, então nenhum aparelho consegue baixá-las.",
-      "barHelp": "Quantas das suas passagens guardadas estão inteiras neste aparelho.",
-      "keptTitle": "Passagens guardadas",
       "worksOffline": "O que funciona sem internet",
       "worksOfflineHelp": "Mostra o que está sempre neste aparelho e o que precisa de conexão."
     },
@@ -4968,16 +4929,19 @@
       "progressFiles_one": "{{here, number}} de {{count, number}} arquivo",
       "progressFiles_many": "{{here, number}} de {{count, number}} de arquivos",
       "progressFiles_other": "{{here, number}} de {{count, number}} arquivos",
+      "progressPassages_one": "{{here, number}} de {{count, number}} passagem",
+      "progressPassages_many": "{{here, number}} de {{count, number}} de passagens",
+      "progressPassages_other": "{{here, number}} de {{count, number}} passagens",
       "progressHelp": "Quantos dos arquivos de que as passagens deste livro precisam estão neste aparelho: gravações, guias de estudo e áudio de referência.",
       "unsentShort": "algumas gravações ainda não foram enviadas",
       "referenceMissingShort": "parte do áudio de referência não pode ser baixada",
       "nothingYet": "O material de referência agora; as gravações, à medida que são feitas.",
       "statusNone": "Não está neste aparelho",
-      "statusWaiting": "Aguardando para baixar · {{here, number}} de {{total, number}}",
-      "statusWaitingOwn": "Aguardando para baixar suas passagens · {{here, number}} de {{total, number}}",
-      "downloadingOwn": "Baixando suas passagens · {{here, number}} de {{total, number}}",
-      "statusConnect": "Conecte-se para terminar de baixar · {{here, number}} de {{total, number}}",
-      "statusTeammate": "Esperando o celular de um colega · {{here, number}} de {{total, number}}",
+      "statusWaiting": "Aguardando para baixar",
+      "statusWaitingOwn": "Aguardando para baixar suas passagens",
+      "downloadingOwn": "Baixando suas passagens",
+      "statusConnect": "Conecte-se para terminar de baixar",
+      "statusTeammate": "Esperando o celular de um colega",
       "statusSome_many": "{{ready}} de {{count, number}} neste aparelho",
       "statusSome_one": "{{ready}} de {{count, number}} neste aparelho",
       "statusSome_other": "{{ready}} de {{count, number}} neste aparelho",
@@ -5678,12 +5642,6 @@
       "parts_many": "{{count, number}} de partes",
       "parts_other": "{{count, number}} partes",
       "forYou": "para você",
-      "keptAll": "todas as partes neste aparelho",
-      "kept": "guardado neste aparelho",
-      "keptSome_one": "{{kept}} de {{count, number}} parte neste aparelho",
-      "keptSome_many": "{{kept}} de {{count, number}} de partes neste aparelho",
-      "keptSome_other": "{{kept}} de {{count, number}} partes neste aparelho",
-      "downloading": "{{kept}} (baixando)",
       "outsideFilter": "fora do filtro",
       "changedSinceRecorded": "divisões mudaram desde a gravação",
       "openHelp": "Abre a passagem dele.",
@@ -5705,8 +5663,6 @@
       "forYouHelp": "O ponto quer dizer que algo nela está esperando por você."
     },
     "marks": {
-      "keptHelp": "A pequena marca de aparelho quer dizer que está guardada neste aparelho.",
-      "downloadingHelp": "A pequena marca de seta quer dizer que ainda está baixando para este aparelho.",
       "changedHelp": "A bandeira quer dizer que as seções mudaram depois da gravação.",
       "stepsHelp": "As pequenas marcas são as verificações: um visto é pronta, um relógio está esperando, um balão tem comentários."
     }

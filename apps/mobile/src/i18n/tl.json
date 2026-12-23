@@ -3071,7 +3071,7 @@
       "findHelp": "Hanapin ang iyong organisasyon sa isang listahan at humiling na sumali rito.",
       "startHelp": "Nagsisimula ng sarili mong organisasyon, ikaw ang admin nito.",
       "lookHelp": "Ipinapakita ang gawaing pagsasalin na hayagang ibinabahagi ng mga organisasyon, bago ka sumali sa isa.",
-      "signOutHelp": "Binubuksan ang pag-sign out. Sasabihin muna nito kung may ipapadala pa.",
+      "signOutHelp": "Binubuksan ang pag-sign out. Sasabihin muna nito kung may ia-upload pa.",
       "deleteAccountHelp": "Binubuksan ang pahina para burahin ang iyong account. Wala pang binubura."
     },
     "createOrg": {
@@ -3385,7 +3385,7 @@
       "tour": "Paano gumagana ang LangQuest",
       "tourSub": "Makinig sa isang maikling paglilibot",
       "signOut": "Mag-sign out",
-      "signOutHelp": "Iniiwan ang account na ito sa device na ito. Itinatago ang gawaing hindi pa naipapadala hanggang maipadala ito.",
+      "signOutHelp": "Iniiwan ang account na ito sa device na ito. Itinatago ang gawaing hindi pa naa-upload hanggang ma-upload ito.",
       "tourHelp": "Nagbubukas ng tatlong maiikling card tungkol sa layunin ng LangQuest.",
       "accountHelp": "Binubuksan ang I-edit ang Account, para palitan ang iyong pangalan, email o password, o burahin ang iyong account.",
       "local": {
@@ -3434,11 +3434,6 @@
       "switchOrStart": "{{org}} · o magsimula ng bago",
       "thisDevice": "Ang device na ito",
       "syncRefused": "Hindi ma-sync ng account na ito ang organisasyong ito",
-      "syncLive": "Live: dumarating ang mga pagbabago habang nangyayari ang mga ito",
-      "syncOffline": "Offline: itinatago ang gawain sa device na ito",
-      "syncUpToDate": "Napapanahon",
-      "syncError": "Hindi masuri kung may mga pagbabago. Kusa itong susubok muli.",
-      "syncSaved": "Naka-save ang lahat sa device na ito",
       "diagnostics": "Magpadala ng diagnostics",
       "diagnosticsSub": "Nagpapadala ng mga ulat ng bilis at error, hindi kailanman ng mga rekording, ng itinatype mo o ng mga pangalan.",
       "blocked": "Mga naka-block na tao",
@@ -3449,7 +3444,7 @@
       "removeMeSub": "Sa halip na mag-sign out: kakalimutan ka ng teleponong ito",
       "removeMeHelp": "Magtatanong muna. Pagkatapos ay kakalimutan ka ng teleponong ito at babalik sa Sign In.",
       "removeMeTitle": "Alisin si {{name}} sa teleponong ito?",
-      "removeMeUnsent": "Hindi pa naipapadala mula sa teleponong ito: {{things}}. Maliban kung nadala na ito ng telepono ng isang kasamahan, mawawala ito.",
+      "removeMeUnsent": "Hindi pa naa-upload mula sa teleponong ito: {{things}}. Maliban kung nadala na ito ng telepono ng isang kasamahan, mawawala ito.",
       "removeMeBody": "Kakalimutan ka ng teleponong ito at ang iyong susi, at babalik sa Sign In. Para makapagtrabaho ulit dito, kailangang may magpapasok ulit sa iyo, bilang bagong tao.",
       "removeMeButton": "Alisin ako",
       "removing": "Inaalis…",
@@ -3523,9 +3518,9 @@
     "signOut": {
       "helpLine": "Para makapag-sign in muli, kakailanganin mo ng code mula kay {{name}} o sa isang admin.",
       "helpLineNoName": "Para makapag-sign in muli, kakailanganin mo ng code mula sa taong nag-imbita sa iyo o sa isang admin.",
-      "handsOver": "Ipapadala pa: {{things}}. Maipapadala pa rin ang lahat ng ito, bilang ikaw, kapag online na ang device na ito.",
-      "blocked": "Ipapadala pa: {{things}}. Mag-sign out kapag naka-sync na ang mga ito para hindi maiwan dito.",
-      "blockedOffline": "Ipapadala pa: {{things}}. Offline ang device na ito. Mag-sign out kapag naka-sync na ang mga ito para hindi maiwan dito.",
+      "handsOver": "Ia-upload pa: {{things}}. Maa-upload pa rin ang lahat ng ito, bilang ikaw, kapag online na ang device na ito.",
+      "blocked": "Ia-upload pa: {{things}}. Mag-sign out kapag na-upload na ang mga ito para hindi maiwan dito.",
+      "blockedOffline": "Ia-upload pa: {{things}}. Offline ang device na ito. Mag-sign out kapag na-upload na ang mga ito para hindi maiwan dito.",
       "refused": "Hindi ma-sync ng account na ito ang organisasyong ito: tinanggihan ito ng server. Ligtas ang pag-sign out; mananatili sa device na ito ang anumang nakapila.",
       "setPasswordFirst": "Para makabalik nang walang tulong, idagdag muna ang iyong email o isang password sa I-edit ang Account.",
       "forgets": "Makapagsa-sign in ka muli anumang oras. Kakalimutan ng browser na ito ang lahat ng itinago nito para sa iyo, kaya walang makikita ang susunod na tao rito.",
@@ -3534,9 +3529,9 @@
       "signingOut": "Nagsa-sign out…",
       "button": "Mag-sign Out",
       "notYet": "Hindi pa",
-      "sending": "Ipinapadala…",
+      "sending": "Ina-upload…",
       "seeWaiting": "Tingnan ang naghihintay",
-      "seeWaitingHelp": "Binubuksan ang Pag-sync: ang naghihintay na maipadala, ayon sa sipi, at I-sync ngayon.",
+      "seeWaitingHelp": "Binubuksan ang Pag-sync: ang naghihintay na ma-upload, ayon sa sipi, at I-sync ngayon.",
       "question": "Mag-sign out?"
     },
     "delete": {
@@ -3544,8 +3539,8 @@
       "deleting": "Binubura…",
       "button": "Burahin ang Aking Account",
       "buttonHelp": "Magtatanong muli, saka buburahin nang tuluyan ang account na ito.",
-      "sendFirstTitle": "Ipadala muna ang iyong gawain",
-      "sendFirstBody": "Ipapadala pa: {{things}}. Burahin ang iyong account kapag naka-sync na ang mga ito, para makuha ito ng iyong organisasyon.",
+      "sendFirstTitle": "I-upload muna ang iyong gawain",
+      "sendFirstBody": "Ia-upload pa: {{things}}. Burahin ang iyong account kapag na-upload na ang mga ito, para makuha ito ng iyong organisasyon.",
       "offlineTitle": "Offline ka",
       "offlineBody": "Kumonekta sa internet para burahin ang iyong account.",
       "question": "Burahin ang iyong account?",
@@ -3561,7 +3556,7 @@
       "syncNow": "I-sync ngayon",
       "refused": "Tinanggihan ng server ang account na ito para sa organisasyong ito.",
       "tooOld": "I-update ang app para makapag-sync.",
-      "tooOldSends": "Masyadong luma ang app na ito para matanggap ang mga pagbabago ng iyong pangkat. Naipapadala pa rin ang sarili mong gawain.",
+      "tooOldSends": "Masyadong luma ang app na ito para i-download ang mga pagbabago ng iyong pangkat. Naa-upload pa rin ang sarili mong gawain.",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
@@ -3572,23 +3567,25 @@
       },
       "standing": {
         "live": "Live",
-        "checking": "Nakakonekta",
+        "checking": "Sinusuri…",
+        "connected": "Nakakonekta",
         "offline": "Offline",
         "refused": "Hindi nagsi-sync",
-        "tooOld": "I-update para makatanggap",
+        "tooOld": "I-update ang app",
         "signIn": "Sign-in not renewed"
       },
       "help": {
-        "live": "Dumarating ang mga pagbabago mula sa iyong pangkat habang nangyayari ang mga ito, at agad na naipapadala ang sa iyo.",
-        "checking": "Nakakonekta, pero hindi gumagana ang live na channel, kaya tumitingin ang device na ito ng mga pagbabago bawat ilang minuto. Agad na tumitingin ang I-sync ngayon.",
-        "offline": "Walang koneksiyon. Itinatago sa device na ito ang lahat ng ginagawa mo at kusang maipapadala kapag online ka na muli.",
+        "live": "Dumarating ang mga pagbabago mula sa iyong pangkat habang nangyayari ang mga ito, at agad na naa-upload ang sa iyo.",
+        "checking": "Naghahanap ng koneksiyon. Mananatili ang iyong gawa sa device na ito hanggang ma-upload ito.",
+        "connected": "Nakakonekta, pero hindi gumagana ang live na channel, kaya tumitingin ang device na ito ng mga pagbabago bawat ilang minuto. Agad na tumitingin ang I-sync ngayon.",
+        "offline": "Walang koneksiyon. Itinatago sa device na ito ang lahat ng ginagawa mo at kusang maa-upload kapag online ka na muli.",
         "refused": "Hindi tumatanggap ang server ng mga pagbabago mula sa device na ito. Itinatago pa rin dito ang iyong gawain.",
-        "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
+        "signIn": "Hindi pa na-renew ang iyong pag-sign in. Naghihintay ang mga pagbabago sa device na ito at maa-upload kapag gumana na ito."
       },
-      "syncNowHelp": "Ipinapadala ang naghihintay at kinukuha ang bago, ngayon din.",
+      "syncNowHelp": "Ina-upload ang naghihintay at dina-download ang bago, ngayon din.",
       "eventHelp": "Binubuksan ang siping tinutukoy ng pagbabagong ito.",
       "title": "Pag-sync at offline",
-      "rowHelp": "Binubuksan kung ano ang ipinapadala at tinatanggap ng device na ito, at kung ano ang itinatago nito para makapagtrabaho nang walang koneksiyon.",
+      "rowHelp": "Binubuksan kung ano ang ina-upload at dina-download ng device na ito, at kung ano ang itinatago nito para makapagtrabaho nang walang koneksiyon.",
       "fold": {
         "join": "{{a}} · {{b}}",
         "refused": "Tinanggihan ng server",
@@ -3599,12 +3596,6 @@
         "uploads": "Mga upload",
         "uploadsHelp": "Ang naghihintay na ma-upload sa device na ito, ayon sa sipi, at ang na-upload na.",
         "readyHelp": "Kung nasa teleponong ito na ang kailangan mo bago ka mag-offline."
-      },
-      "down": {
-        "count_one": "{{count, number}} rekording na tatanggapin",
-        "count_other": "{{count, number}} rekording na tatanggapin",
-        "files_one": "{{count, number}} file na tatanggapin",
-        "files_other": "{{count, number}} file na tatanggapin"
       }
     },
     "lock": {
@@ -3627,7 +3618,7 @@
       "checking": "Sinusuri…",
       "forgot": "Nakalimutan?",
       "forgotHelp": "Nakalimutan mo ang pattern mo? Mag-sign out, saka mag-sign in ulit gamit ang password mo, o code sa pag-sign in mula sa isang kasama mo sa pangkat. Mananatili sa phone na ito ang trabaho mo.",
-      "signOutHelp": "Magsa-sign out sa phone na ito. Mananatili rito ang trabaho mo at ipapadala kapag posible.",
+      "signOutHelp": "Magsa-sign out sa phone na ito. Mananatili rito ang trabaho mo at ia-upload kapag posible.",
       "backHelp": "Babalik sa mga tuldok.",
       "waitFor_one": "Masyadong maraming subok. Subukang muli pagkalipas ng {{count, number}} minuto.",
       "waitFor_other": "Masyadong maraming subok. Subukang muli pagkalipas ng {{count, number}} minuto."
@@ -4378,11 +4369,6 @@
       "help": "Ang hiniling mo sa iba na hindi pa tapos.",
       "rowHelp": "Binubuksan ang sipi, para makita kung nasaan na ito."
     },
-    "sync": {
-      "toSend_one": "{{count, number}} ipapadala",
-      "toSend_other": "{{count, number}} ipapadala",
-      "receiving": "tumatanggap ng mga file"
-    },
     "join": {
       "wantsToJoin": "Gustong sumali ni {{name}}",
       "asked": "Humiling {{when}}",
@@ -4678,19 +4664,19 @@
       "explorer": "Nagbubukas ng listahan ng mga wika sa mundo sa bagong tab: ang mga code ng bawat isa at kung saan ito sinasalita. Hindi ito ang mga wika ng iyong organisasyon."
     },
     "sync": {
-      "live": "Ulap na may tsek: nakakonekta. Ipinapadala ang iyong gawa habang gumagawa ka. I-tap para makita ang naipadala.",
-      "checking": "Simpleng ulap: naghahanap ng koneksiyon. Mananatili ang iyong gawa sa device na ito hanggang maipadala ito.",
-      "offline": "Ulap na may ekis: offline. Mananatili ang iyong gawa sa device na ito at ipapadala kapag nakakonekta ka na.",
+      "live": "Ulap na may tsek: nakakonekta. Ina-upload ang iyong gawa habang gumagawa ka. I-tap para makita ang na-upload.",
+      "connected": "Simpleng ulap: nakakonekta. Tumitingin ang device na ito ng mga pagbabago bawat ilang minuto.",
+      "checking": "Simpleng ulap: naghahanap ng koneksiyon. Mananatili ang iyong gawa sa device na ito hanggang ma-upload ito.",
+      "offline": "Ulap na may ekis: offline. Mananatili ang iyong gawa sa device na ito at ia-upload kapag nakakonekta ka na.",
       "refused": "Pulang ulap na may babala: may tinanggihan ang server. I-tap para makita kung ano, at kung ano ang gagawin.",
-      "tooOld": "Kulay-amber na ulap na may palasong pababa: masyadong luma ang app na ito para matanggap ang mga pagbabago ng iyong pangkat. I-tap para i-update ito.",
-      "withWaiting": "{{standing}} Ang numero ay kung ilang bagay ang naghihintay na maipadala.",
-      "withReceiving": "{{standing}} Umiikot ang singsing habang dina-download sa device na ito ang mga file. Walang naghihintay na maipadala."
+      "tooOld": "Kulay-amber na ulap na may palasong pababa: masyadong luma ang app na ito para i-download ang mga pagbabago ng iyong pangkat. I-tap para i-update ito.",
+      "withWaiting": "{{standing}} Ang numero ay kung ilang bagay ang naghihintay na ma-upload.",
+      "withReceiving": "{{standing}} Umiikot ang singsing habang dina-download sa device na ito ang mga file. Walang naghihintay na ma-upload."
     }
   },
   "offline": {
     "onDevice": "Nasa device na ito",
     "downloading": "Dina-download para sa offline",
-    "audioNotKept": "Hindi nakatago sa device na ito ang audio",
     "connectToFinish": "Kumonekta para matapos bago ka bumiyahe.",
     "teammateToFinish": "Maidadala ng telepono ng isang kasamahan ang iba pa.",
     "stayConnected": "Manatiling nakakonekta hanggang matapos ito.",
@@ -4704,32 +4690,18 @@
       "onlySomeHere_other": "{{here, number}} lang sa {{count, number}} file ang nasa device na ito",
       "waitingTeammate": "Hinihintay ang telepono ng isang kasamahan",
       "teammateBringsRest_one": "{{here, number}} sa {{count, number}} file ang narito · maidadala ng telepono ng isang kasamahan ang iba pa",
-      "teammateBringsRest_other": "{{here, number}} sa {{count, number}} file ang narito · maidadala ng telepono ng isang kasamahan ang iba pa",
-      "downloadingCount": "Dina-download para sa offline · {{here, number}} sa {{total, number}}"
+      "teammateBringsRest_other": "{{here, number}} sa {{count, number}} file ang narito · maidadala ng telepono ng isang kasamahan ang iba pa"
     },
     "toast": {
       "notKept": "Hindi na itinatago. Maaaring alisin ang audio nito para magkaroon ng puwang."
     },
     "summary": {
       "checking": "Sinusuri ang device na ito…",
-      "noneKept": "Wala pang itinatagong sipi. Magtago ng isa mula sa pahina nito.",
-      "allReady_one": "Nasa device na ito ang lahat ng {{count, number}} itinatagong sipi",
-      "allReady_other": "Nasa device na ito ang lahat ng {{count, number}} itinatagong sipi",
-      "studyFiles_one": "{{count, number}} file ng pag-aaral",
-      "studyFiles_other": "{{count, number}} file ng pag-aaral",
-      "someReady_one": "{{ready, number}} sa {{count, number}} itinatagong sipi ang handa",
-      "someReady_other": "{{ready, number}} sa {{count, number}} itinatagong sipi ang handa",
-      "someReadyAudio_one": "{{ready, number}} sa {{count, number}} itinatagong sipi ang handa · {{size}} na audio ang ida-download",
-      "someReadyAudio_other": "{{ready, number}} sa {{count, number}} itinatagong sipi ang handa · {{size}} na audio ang ida-download",
-      "someReadyStudy_one": "{{ready, number}} sa {{count, number}} itinatagong sipi ang handa · {{studyFiles}} ang ida-download",
-      "someReadyStudy_other": "{{ready, number}} sa {{count, number}} itinatagong sipi ang handa · {{studyFiles}} ang ida-download",
-      "someReadyAudioStudy_one": "{{ready, number}} sa {{count, number}} itinatagong sipi ang handa · {{size}} na audio at {{studyFiles}} ang ida-download",
-      "someReadyAudioStudy_other": "{{ready, number}} sa {{count, number}} itinatagong sipi ang handa · {{size}} na audio at {{studyFiles}} ang ida-download"
+      "sizeLeft": "{{size}} na audio ang ida-download"
     },
     "card": {
       "thisLanguage": "ang wikang ito",
       "readyTitle": "Handa para sa offline",
-      "lineAsSentence": "{{line}}.",
       "alwaysTitle": "Laging nasa device na ito",
       "alwaysBody": "Ang teksto, kalagayan at kasaysayan ng bawat sipi sa {{language}}. Ang audio ng mga siping hiniling sa iyong gawin, ginawa mo na, o pinili mong itago.",
       "alwaysBodyStudy": "Ang teksto, kalagayan at kasaysayan ng bawat sipi sa {{language}}. Ang audio, mga larawan sa pag-aaral, mapa at audio sa pag-aaral ng mga siping hiniling sa iyong gawin, ginawa mo na, o pinili mong itago.",
@@ -4741,10 +4713,8 @@
       "needsReports": "Mga ulat.",
       "needsOtherLanguages": "Iba pang wika. Buksan ang isa habang nakakonekta para ma-update ito.",
       "bullet": "• {{line}}",
-      "notSent_one": "{{count, number}} rekording sa iyong mga itinatagong sipi ang hindi pa naipapadala mula sa device na gumawa ng mga ito, kaya walang device na makapag-download ng mga ito.",
-      "notSent_other": "{{count, number}} rekording sa iyong mga itinatagong sipi ang hindi pa naipapadala mula sa device na gumawa ng mga ito, kaya walang device na makapag-download ng mga ito.",
-      "barHelp": "Ilan sa iyong mga itinatagong sipi ang buong nasa device na ito.",
-      "keptTitle": "Mga itinatagong sipi",
+      "notSent_one": "{{count, number}} rekording sa iyong mga itinatagong sipi ang hindi pa naa-upload mula sa device na gumawa ng mga ito, kaya walang device na makapag-download ng mga ito.",
+      "notSent_other": "{{count, number}} rekording sa iyong mga itinatagong sipi ang hindi pa naa-upload mula sa device na gumawa ng mga ito, kaya walang device na makapag-download ng mga ito.",
       "worksOffline": "Ang gumagana nang offline",
       "worksOfflineHelp": "Ipinapakita kung ano ang laging nasa device na ito, at kung ano ang kailangan ng koneksiyon."
     },
@@ -4767,8 +4737,8 @@
     "teammateCanBring": "Maidadala ito ng telepono ng isang kasamahan",
     "keepFromTeammateHelp": "Itinatago ang siping ito sa teleponong ito. Darating ang mga rekording nito mula sa telepono ng isang kasamahan kapag nagkita kayo, o mula sa internet kapag may koneksiyon ka.",
     "checkingHelp": "Binibilang ng device na ito kung ano ang mayroon ito sa siping ito.",
-    "notSent_one": "{{count, number}} rekording ang hindi pa naipapadala mula sa device na gumawa nito.",
-    "notSent_other": "{{count, number}} rekording ang hindi pa naipapadala mula sa device na gumawa ng mga ito.",
+    "notSent_one": "{{count, number}} rekording ang hindi pa naa-upload mula sa device na gumawa nito.",
+    "notSent_other": "{{count, number}} rekording ang hindi pa naa-upload mula sa device na gumawa ng mga ito.",
     "studyRefused_one": "Hindi ma-download ang {{count, number}} file ng pag-aaral: wala ito sa pinagmulan nito.",
     "studyRefused_other": "Hindi ma-download ang {{count, number}} file ng pag-aaral: wala ang mga ito sa pinagmulan nila.",
     "referenceFull": "Hindi kasya ang ilan sa audio ng sanggunian nito sa espasyong nakalaan dito sa device na ito.",
@@ -4790,7 +4760,7 @@
       "sizing": "Kinukuwenta ang laki…",
       "whatComes": "Mga rekording at sanggunian",
       "allHereSub": "Gumagana nang walang koneksiyon ang mga rekording at sanggunian nila.",
-      "unsent": "May ilang rekording na hindi pa naipapadala mula sa device na gumawa ng mga ito.",
+      "unsent": "May ilang rekording na hindi pa naa-upload mula sa device na gumawa ng mga ito.",
       "referenceMissing": "Hindi pa ma-download ngayon ang ilang audio ng sanggunian. Tumutugtog ito kapag may koneksiyon.",
       "stillToCome": "May ilang file pang darating.",
       "cardTitle": "Imbakan para sa offline",
@@ -4809,16 +4779,18 @@
       "keepCancelHelp": "Isinasara ito. Walang ida-download.",
       "progressFiles_one": "{{here, number}} sa {{count, number}} file",
       "progressFiles_other": "{{here, number}} sa {{count, number}} file",
+      "progressPassages_one": "{{here, number}} sa {{count, number}} sipi",
+      "progressPassages_other": "{{here, number}} sa {{count, number}} sipi",
       "progressHelp": "Ilan sa mga file na kailangan ng mga sipi ng aklat na ito ang nasa device na ito: mga rekording, gabay sa pag-aaral at audio ng sanggunian.",
-      "unsentShort": "may mga rekording na hindi pa naipapadala",
+      "unsentShort": "may mga rekording na hindi pa naa-upload",
       "referenceMissingShort": "may sangguniang audio na hindi ma-download",
       "nothingYet": "Ang sanggunian ngayon, ang mga rekording habang ginagawa.",
       "statusNone": "Wala sa device na ito",
-      "statusWaiting": "Naghihintay ma-download · {{here, number}} sa {{total, number}}",
-      "statusWaitingOwn": "Naghihintay ma-download ang mga sipi mo · {{here, number}} sa {{total, number}}",
-      "downloadingOwn": "Dina-download ang mga sipi mo · {{here, number}} sa {{total, number}}",
-      "statusConnect": "Kumonekta para matapos ang pag-download · {{here, number}} sa {{total, number}}",
-      "statusTeammate": "Hinihintay ang telepono ng isang kasamahan · {{here, number}} sa {{total, number}}",
+      "statusWaiting": "Naghihintay ma-download",
+      "statusWaitingOwn": "Naghihintay ma-download ang mga sipi mo",
+      "downloadingOwn": "Dina-download ang mga sipi mo",
+      "statusConnect": "Kumonekta para matapos ang pag-download",
+      "statusTeammate": "Hinihintay ang telepono ng isang kasamahan",
       "statusSome_one": "{{ready}} sa {{count, number}} ang nasa device na ito",
       "statusSome_other": "{{ready}} sa {{count, number}} ang nasa device na ito",
       "noRoom": "Kulang ang puwang sa device na ito",
@@ -5480,11 +5452,6 @@
       "parts_one": "{{count, number}} bahagi",
       "parts_other": "{{count, number}} bahagi",
       "forYou": "para sa iyo",
-      "keptAll": "nasa device na ito ang lahat ng bahagi",
-      "kept": "nakatago sa device na ito",
-      "keptSome_one": "{{kept}} sa {{count, number}} bahagi ang nasa device na ito",
-      "keptSome_other": "{{kept}} sa {{count, number}} bahagi ang nasa device na ito",
-      "downloading": "{{kept}} (dina-download)",
       "outsideFilter": "labas sa filter",
       "changedSinceRecorded": "nagbago ang mga hati mula nang ma-record",
       "openHelp": "Binubuksan ang sipi nito.",
@@ -5505,8 +5472,6 @@
       "forYouHelp": "Ibig sabihin ng tuldok ay may naghihintay sa iyo rito."
     },
     "marks": {
-      "keptHelp": "Ibig sabihin ng maliit na marka ng device ay nakatago ito sa device na ito.",
-      "downloadingHelp": "Ibig sabihin ng maliit na marka ng palaso ay dina-download pa ito sa device na ito.",
       "changedHelp": "Ibig sabihin ng bandila ay nagbago ang mga seksiyon nito pagkatapos itong ma-record.",
       "stepsHelp": "Ang maliliit na marka ay ang mga pagsusuri nito: tapos na ang may tsek, naghihintay ang may orasan, may puna ang may bula."
     }
@@ -7638,15 +7603,15 @@
     "title": "May nawawalang audio",
     "deleted_one": "Kusang binura ng device na ito ang {{count, number}} file.",
     "deleted_other": "Kusang binura ng device na ito ang {{count, number}} file.",
-    "unsent_one": "{{count, number}} rekording ang hindi naipadala. Wala na ang mga ito.",
-    "unsent_other": "{{count, number}} rekording ang hindi naipadala. Wala na ang mga ito.",
+    "unsent_one": "{{count, number}} rekording ang hindi na-upload. Wala na ang mga ito.",
+    "unsent_other": "{{count, number}} rekording ang hindi na-upload. Wala na ang mga ito.",
     "recordAgain": "I-record ulit:",
     "passage": "• {{passage}}",
     "morePassages_one": "at {{count, number}} pang sipi",
     "morePassages_other": "at {{count, number}} pang sipi",
     "safe_one": "Ligtas sa server ang {{count, number}} file.",
     "safe_other": "Ligtas sa server ang {{count, number}} file.",
-    "goOnline": "Madalas na kumonekta sa internet, para maipadala ang iyong gawa.",
+    "goOnline": "Madalas na kumonekta sa internet, para ma-upload ang iyong gawa.",
     "lessSpace": "Maaaring mas kaunti ang puwang ng device na ito kaysa sa sinasabi nito.",
     "understand": "Naiintindihan ko",
     "understandHelp": "Isinasara ito. Lalabas lang ulit ito kapag may iba pang file na nawala."

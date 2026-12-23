@@ -25,8 +25,6 @@ import { formatNumber, formatPercent } from '../i18n/format';
 import { DownloadKey, FillBanner, GroupDownloadButton, GroupOfflineBar, GroupStatusLine } from '../sync/offline';
 import { useBookOffline } from '../sync/useGroupOffline';
 
-import type { KeptOffline } from '../sync/offlineText';
-import { useKeptOffline } from '../sync/useKeptOffline';
 import { indexesFor } from '../sync/indexes';
 import { useOrgSummary } from '../reports/useOrgSummary';
 import { Card, Chip, ChipRow, EmptyState, Group, Header, HelpInfo, Ico, PrimaryBtn, Screen, SearchField, SectionLabel, Sheet, ShowMore } from '../ui/kit';
@@ -565,17 +563,16 @@ export function MapHome(ctx: Ctx) {
 /**
  * A chapter in three states (the simple Map, decision 71): done, started, not
  * started, marked as well as coloured. What the old seven tones said (feedback
- * waiting, in review with its steps, recording begun, for you, kept on this
- * device) stays in its spoken label and under Filter's key; a kept chapter
- * keeps its mark at the corner.
+ * waiting, in review with its steps, recording begun, for you) stays in its
+ * spoken label and under Filter's key; its download button says whether it is
+ * on this device.
  */
-function Tile(props: { ctx: Ctx; c: ChapterTile; languageId: string; what: string; testID?: string; onPress: () => void; current?: boolean; offline: Map<string, KeptOffline>; changed?: boolean }) {
+function Tile(props: { ctx: Ctx; c: ChapterTile; languageId: string; what: string; testID?: string; onPress: () => void; current?: boolean; changed?: boolean }) {
   const { c } = props;
   const parts = c.list.length;
-  // Its passage, kept or not (decisions.md 61): a chapter's tile is its one passage here (chaptersAreWhole).
-  const kept = c.list.map((e) => props.offline.get(e.unitId)).filter((u): u is KeptOffline => !!u);
-  const label = tileLabel(c, kept, !!props.changed);
-  const help = tileHelp(c, kept, !!props.changed);
+  const label = tileLabel(c, !!props.changed);
+  const help = tileHelp(c, !!props.changed);
+  // Its passage's download button says whether it is on this device (decisions.md 61): a chapter's tile is its one passage here (chaptersAreWhole).
   const only = c.list.length === 1 ? c.list[0]! : null;
   return (
     <ChapterTileView {...(props.testID ? { testID: props.testID } : {})} n={c.n} stage={chapterStage(c.tone)} dim={!c.matches} current={!!props.current} disabled={parts === 0} label={label} onPress={props.onPress}
@@ -588,7 +585,6 @@ function Tile(props: { ctx: Ctx; c: ChapterTile; languageId: string; what: strin
 export function BookMap(ctx: Ctx) {
   const languageId = ctx.params['languageId'] ?? ctx.languageId;
   const state = openState(ctx.language, languageId);
-  const offline = useKeptOffline(ctx);
   const bookId = ctx.params['bookId'] ?? '';
   const initial = ctx.params['filter'];
   const [filter, setFilter] = useState<MapFilter>(isMapFilter(initial) ? initial : 'all');
@@ -750,7 +746,7 @@ export function BookMap(ctx: Ctx) {
           <View key={r} style={{ flexDirection: 'row', gap: space.sm }}>
             {row.map((c) => (
               <HelpRow key={c.n} of="map.chapter">
-                <Tile ctx={ctx} testID={`row-${bookId}-${c.n}`} c={c} languageId={languageId} what={t('map.book.chapterTitle', { book: title, n: fmt(c.n) })} offline={offline} changed={c.list.some((e) => earlier.over.has(e.unitId))} current={beside?.screen === 'passage_record' && c.list.some((e) => e.unitId === beside.params['unitId'])} onPress={() => {
+                <Tile ctx={ctx} testID={`row-${bookId}-${c.n}`} c={c} languageId={languageId} what={t('map.book.chapterTitle', { book: title, n: fmt(c.n) })} changed={c.list.some((e) => earlier.over.has(e.unitId))} current={beside?.screen === 'passage_record' && c.list.some((e) => e.unitId === beside.params['unitId'])} onPress={() => {
                   // Outside the filter, a tap shows its passages first rather than opening one unasked (UI audit, finding 125).
                   if (c.list.length === 1 && c.matches) open(c.list[0]!);
                   else if (c.list.length > 0) setOpenChapter(c.n);

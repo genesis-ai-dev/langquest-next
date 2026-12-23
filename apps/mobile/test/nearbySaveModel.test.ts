@@ -1,5 +1,6 @@
 import { downloadPartsOf, partsTotal, type DownloadParts } from '../src/sync/bookDownloadModel';
 import type { KeptOffline } from '../src/sync/offlineText';
+import { materialSum } from './materialSum';
 import {
   askedLibraryOf, askedUnitsOf, bestStocked, bibleAudioLater, bookOfferOf, heardWithSession, holdersOf, inRangeNow, meetingWith, partsFromTeammate, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_TEXT_SETTLE_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
   SAVE_DOWNLOAD_WORDS, saveAskDue, saveShareDue, saveComplete, saveDownloadWords, saveNow, saveProgressOf, saveRest, saveTextAre, saveTextFrom, saveTextWaits, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer,
@@ -506,16 +507,17 @@ describe('a save counts what its teammate\'s phone can bring', () => {
   // GEN.1: held whole there; two guide files, a key word's recording and a library Bible's chapter still to come, of which
   // that phone named one guide file and the recording. GEN.2: not held there; a guide file to come it did not name.
   const counted = new Map([
-    ['GEN.1', unit({ audio: 4, here: 1, studyBy: { guides: { here: 1, total: 3 }, helps: { here: 0, total: 1 }, videos: NO }, refTotal: 1 })],
-    ['GEN.2', unit({ audio: 3, studyBy: { guides: { here: 2, total: 3 }, helps: NO, videos: NO } })]
+    ['GEN.1', unit({ audio: 4, here: 1, toFetch: 1, notSent: 2, studyBy: { guides: { here: 1, total: 3 }, helps: { here: 0, total: 1 }, videos: NO }, refTotal: 1 })],
+    ['GEN.2', unit({ audio: 3, toFetch: 3, studyBy: { guides: { here: 2, total: 3 }, helps: NO, videos: NO } })]
   ]);
   const lacking = new Map([['GEN.1', ['g1aaaa', 'g2bbbb', 'h1cccc', 'a1dddd']], ['GEN.2', ['g3eeee']]]);
   const parts = new Map([['GEN.1', ['guides', 'guides', 'helps', 'bible-audio'] as const], ['GEN.2', ['guides'] as const]]);
   const holds = { units: new Set(['GEN.1']), library: new Set(['g1', 'h1']), lacking, parts, prefix: (k: string) => k.slice(0, 2) };
-  const all = (c: ReadonlyMap<string, KeptOffline>) => downloadPartsOf(['GEN.1', 'GEN.2'], c) as DownloadParts;
+  const all = (c: ReadonlyMap<string, KeptOffline>) => downloadPartsOf(['GEN.1', 'GEN.2'], c, materialSum(c)) as DownloadParts;
 
   it('counts the files here, and of those to come only the ones that phone said it holds', () => {
-    expect(partsTotal(all(counted))).toEqual({ here: 4, total: 17 });
+    // The server cannot bring the two recordings nobody has uploaded; that phone, which holds the whole passage, can.
+    expect(partsTotal(all(counted))).toEqual({ here: 4, total: 15 });
     const p = partsFromTeammate(all(counted), ['GEN.1', 'GEN.2'], counted, holds);
     expect(p.recordings).toEqual({ here: 1, total: 4 });
     expect(p.types).toEqual({ guides: { here: 3, total: 4 }, helps: { here: 0, total: 1 }, 'bible-audio': NO, 'bible-text': NO, videos: NO });
@@ -525,7 +527,7 @@ describe('a save counts what its teammate\'s phone can bring', () => {
   });
 
   it('counts a file that phone did not name once it comes all the same, in its row and in the whole', () => {
-    const came = new Map(counted).set('GEN.2', unit({ audio: 3, studyBy: { guides: { here: 3, total: 3 }, helps: NO, videos: NO } }));
+    const came = new Map(counted).set('GEN.2', unit({ audio: 3, toFetch: 3, studyBy: { guides: { here: 3, total: 3 }, helps: NO, videos: NO } }));
     const p = partsFromTeammate(all(came), ['GEN.1', 'GEN.2'], came, { ...holds, lacking: new Map(lacking).set('GEN.2', []) });
     expect(p.types.guides).toEqual({ here: 4, total: 5 });
     expect(partsTotal(p)).toEqual({ here: 5, total: 10 });

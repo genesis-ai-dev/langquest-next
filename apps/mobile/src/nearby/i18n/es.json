@@ -204,7 +204,7 @@
       "cappedSub": "Sin cargar y con la batería por debajo de la mitad, cada vez que los teléfonos se encuentran pasan unos 100 MB. Intentar de nuevo, o enchufar el teléfono, trae el resto ahora.",
       "help": "Si los archivos de este libro están llegando ahora desde el teléfono de un compañero cercano y cuándo llegó el último, o por qué se detuvieron.",
       "retryHelp": "Pide ahora al teléfono de {{name}} el resto de este libro, sin límite, mientras los dos teléfonos sigan cerca.",
-      "coming": "Llegando del teléfono de un compañero · {{here, number}} de {{total, number}}"
+      "coming": "Llegando del teléfono de un compañero"
     },
     "carry": {
       "title": "Lo que tiene este teléfono",
@@ -535,8 +535,8 @@
       "wifiLine": "Este teléfono crea su propia red Wi-Fi. El teléfono nuevo escanea dos códigos con su cámara: uno para conectarse a la red y otro para descargar LangQuest."
     },
     "wait": {
-      "near": "El teléfono de {{name}} está cerca pero no los tiene · {{here, number}} de {{total, number}}",
-      "comingFrom": "Llegando del teléfono de {{name}} · {{here, number}} de {{total, number}}",
+      "near": "El teléfono de {{name}} está cerca pero no los tiene",
+      "comingFrom": "Llegando del teléfono de {{name}}",
       "passageComing_one": "{{here, number}} de {{count, number}} archivo aquí · llegando del teléfono de {{name}}",
       "passageNear_one": "{{here, number}} de {{count, number}} archivo aquí · el teléfono de {{name}} está cerca pero no los tiene",
       "passageNobody_one": "{{here, number}} de {{count, number}} archivo aquí · esperando a un compañero que lo tenga, o una conexión",
@@ -586,7 +586,7 @@
       "getWhenPossibleHelp": "Guarda este libro en este teléfono. Sus archivos llegan del teléfono de un compañero que los tenga, o cuando tengas conexión, y se te avisa cuando termine."
     },
     "group": {
-      "statusNoTeammate": "Esperando a un compañero que lo tenga, o una conexión · {{here, number}} de {{total, number}}"
+      "statusNoTeammate": "Esperando a un compañero que lo tenga, o una conexión"
     }
   }
 }

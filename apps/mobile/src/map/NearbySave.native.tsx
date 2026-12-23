@@ -11,6 +11,7 @@ import { useNearbyHolders, useNearbySaveStart, useNearbySaveView, useNearbyTrans
 import type { Ctx } from '../shell/ctx';
 import { downloadSheetOpen } from '../sync/bookDownload';
 import { downloadPartsOf, downloadStateOf, partsTotal } from '../sync/bookDownloadModel';
+import { materialOf } from '../sync/offlineText';
 import { DownloadSheet, type DownloadWords } from '../sync/DownloadSheet';
 import { DownloadButton } from '../sync/offline';
 import { useKeptOffline } from '../sync/useKeptOffline';
@@ -76,7 +77,7 @@ function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop:
   // Until the text it needs was asked for, the files its passages are known to need are not all of them: it is counting.
   const textWaits = saveTextWaits(save);
   const parts = useMemo(() => {
-    const all = textWaits ? 'checking' : downloadPartsOf(save.unitIds, counted);
+    const all = textWaits ? 'checking' : downloadPartsOf(save.unitIds, counted, materialOf);
     return all === 'checking' ? all : partsFromTeammate(all, save.unitIds, counted, holds);
   }, [textWaits, save.unitIds, counted, holds]);
   // The sheet of this book's save, a chapter's too: opened at the start of a book's, and again from the book's progress bar.

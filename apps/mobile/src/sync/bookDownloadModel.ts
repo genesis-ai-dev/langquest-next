@@ -1,5 +1,5 @@
-import { CONTENT_TYPES, type ContentTypeId } from '@langquest-next/core';
-import type { KeptOffline } from './offlineText';
+import { countTogether, type ContentTypeId } from '@langquest-next/core';
+import type { KeptOffline, Material } from './offlineText';
 
 /**
  * A book's download as one thing the person can watch and that ends with a result (docs/book-download-plan.md, Carl,
@@ -61,6 +61,11 @@ export interface DownloadParts {
    */
   cannot: number;
   /**
+   * Recordings the phone that made them has not uploaded, so no server can bring them (decision 61): left out of the
+   * totals too. The sheet counted them among those to come, so it stopped short of its total while the book's bar was full.
+   */
+  notUploaded: number;
+  /**
    * The passages ready, of all: each by its own count, which waits until its study guide, reference audio and Bible
    * text are worked out (decisions.md 166). Done is every passage ready, never only the files counted so far: a book
    * just kept counted 0 of 0 files, and was called done before its guides were looked up (the emulator, 2026-12-01).
@@ -69,27 +74,28 @@ export interface DownloadParts {
   count: number;
 }
 
-const none = (): PartCount => ({ here: 0, total: 0 });
-const add = (to: PartCount, here: number, total: number) => { to.here += Math.min(here, total); to.total += total; };
-
-/** The parts of these passages, from each one's own counts; 'checking' while a passage just kept is not counted yet. */
-export function downloadPartsOf(unitIds: readonly string[], counted: ReadonlyMap<string, KeptOffline>): DownloadParts | 'checking' {
-  const types = Object.fromEntries(CONTENT_TYPES.map((c) => [c.id, none()])) as Record<ContentTypeId, PartCount>;
-  const parts: DownloadParts = { recordings: none(), types, cannot: 0, ready: 0, count: unitIds.length };
+/**
+ * The parts of these passages, a file that several of them share counted once: their recordings from the language's own
+ * counts, their reference material as `materialOf` counts it (offlineText.ts). 'checking' while a passage just kept is
+ * not counted yet.
+ */
+export function downloadPartsOf(unitIds: readonly string[], counted: ReadonlyMap<string, KeptOffline>, materialOf: (unitIds: readonly string[]) => Material): DownloadParts | 'checking' {
+  const units: KeptOffline[] = [];
   for (const unitId of unitIds) {
     const u = counted.get(unitId);
     if (!u?.reason) return 'checking';
-    if (u.ready) parts.ready += 1;
-    add(parts.recordings, u.here, u.audio);
-    add(types['bible-text'], u.textHere, u.textTotal);
-    add(types['bible-audio'], u.refHere, u.refTotal);
-    for (const type of ['guides', 'helps', 'videos'] as const) add(types[type], u.studyBy[type].here, u.studyBy[type].total);
-    parts.cannot += (u.studyRefused ?? 0) + (u.refUnavailable ?? 0) + (u.refFull ?? 0) + (u.textUnavailable ?? 0);
+    units.push(u);
   }
-  return parts;
+  const audio = countTogether(units);
+  const { study, reference, text, cannot } = materialOf(unitIds);
+  return {
+    recordings: { here: audio.here, total: audio.here + audio.toFetch },
+    types: { 'bible-text': text, 'bible-audio': reference, guides: study.guides, helps: study.helps, videos: study.videos },
+    cannot, notUploaded: audio.notSent, ready: units.filter((u) => u.ready).length, count: unitIds.length
+  };
 }
 
-/** All of the parts together: the sheet's large count and its bar. */
+/** All of the parts together: the sheet's large count and bar, and the book's own bar (offlineModel.ts `groupProgress`). */
 export function partsTotal(p: DownloadParts): PartCount {
   const all = { ...p.recordings };
   for (const c of Object.values(p.types)) { all.here += c.here; all.total += c.total; }

@@ -1,7 +1,7 @@
 import {
   audioFormatsFor, changesByPassage, concerning, decodeHlc, filePlanOf, languageLines, updatesFor, uploadWorkOf,
   type AnyEvent, type BlobRef, type EventPayloads, type EventSpec, type EventType, type LanguageState,
-  type LostFilesView, type OfflineSummary, type PassageLine, type PassageLines, type UnitOffline, type Update
+  type LostFilesView, type OfflineSummary, type PassageLine, type PassageLines, type SharedFiles, type UnitOffline, type Update
 } from '@langquest-next/core';
 import type { HoldChoice } from '@langquest-next/core/nearby';
 import { RECORD_KINDS } from './keptLanguage';
@@ -877,7 +877,7 @@ export class LanguageSession {
     const offlineSummary = waiting ? { ...summary, ready: Math.max(0, summary.ready - waiting) } : summary;
     const now = this.current;
     this.set({
-      keptOffline: sameEntries(now.keptOffline, counted),
+      keptOffline: sameCounts(now.keptOffline, counted),
       offlineSummary: now.offlineSummary && sameFields(now.offlineSummary, offlineSummary) ? now.offlineSummary : offlineSummary,
       scope: sameMembers(now.scope, mine) ? now.scope : mine
     });
@@ -1081,14 +1081,24 @@ function sameMembers(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   return true;
 }
 
-/** `next`, with each entry that says what `before` said as `before` had it; `before` itself when every one does. */
-function sameEntries<T extends object>(before: ReadonlyMap<string, T> | null, next: Map<string, T>): ReadonlyMap<string, T> {
+/** `next`, with each passage's count that says what `before` said as `before` had it; `before` itself when every one does. */
+function sameCounts(before: ReadonlyMap<string, UnitOffline> | null, next: Map<string, UnitOffline>): ReadonlyMap<string, UnitOffline> {
   if (!before) return next;
+  // Most passages share one list of files, the whole language's: compared once, not once a passage.
+  let last: { was: SharedFiles; now: SharedFiles; same: boolean } | null = null;
+  const sameShared = (was: SharedFiles | undefined, now: SharedFiles | undefined): boolean => {
+    if (was === now) return true;
+    if (!was || !now) return false;
+    if (last?.was !== was || last.now !== now) last = { was, now, same: sameList(was.here, now.here) && sameList(was.toFetch, now.toFetch) && sameList(was.notSent, now.notSent) };
+    return last.same;
+  };
   let same = before.size === next.size;
-  for (const [key, value] of next) {
+  for (const [key, { shared, ...counts }] of next) {
     const was = before.get(key);
-    if (was && sameFields(was, value)) next.set(key, was);
+    if (was && sameShared(was.shared, shared) && sameFields({ ...was, shared: undefined }, { ...counts, shared: undefined })) next.set(key, was);
     else same = false;
   }
   return same ? before : next;
 }
+
+const sameList = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
