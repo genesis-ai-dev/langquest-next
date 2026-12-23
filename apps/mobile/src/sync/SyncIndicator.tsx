@@ -5,7 +5,7 @@
 // ways, and the counter what waits to send. Motion, and when it is drawn, is in
 // syncRing.ts. Tapping opens the Sync screen.
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import type { Ctx } from '../shell/ctx';
 import { HelpBadge } from '../helpMode/helpBadge';
@@ -13,6 +13,7 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { Ico } from '../ui/kit';
 import { IDLE, paceRing, ringOpacity, startPace, type RingPace, type RingState } from './syncRing';
 import { C, TINT, type as T } from '../ui/theme';
+import { useReduceMotion } from '../ui/useReduceMotion';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { Text } from '../ui/text';
@@ -119,8 +120,7 @@ function useRing(pending: number): RingState {
   const input = useRef({ pending, peak: peak.current });
   input.current = { pending, peak: peak.current };
   const pace = useRef<RingPace>(startPace(IDLE));
-  const [reduce, setReduce] = useState(false);
-  useEffect(() => { void AccessibilityInfo.isReduceMotionEnabled().then(setReduce).catch(() => {}); }, []);
+  const reduce = useReduceMotion();
   const active = !reduce && (pending > 0 || ring.phase !== 'idle' || ring.count > 0);
   useEffect(() => {
     if (!active) return;

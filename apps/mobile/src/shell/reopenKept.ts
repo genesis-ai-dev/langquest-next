@@ -13,6 +13,14 @@ export interface Kept {
   build?: string;
 }
 
+/**
+ * Params that open something once, as a page is arrived at: Done's "Ask
+ * someone" and "Do the check", a report's Open, Publish from the Versions
+ * page. A page kept with one opened it again after a restart, though the
+ * person had long finished with it, so a kept page leaves them out.
+ */
+const ONCE: readonly string[] = ['askSomeone', 'checkNow', 'reported', 'publish'];
+
 export function stringParams(p: object): Record<string, string> {
   return Object.fromEntries(Object.entries(p).filter((e): e is [string, string] => typeof e[1] === 'string'));
 }
@@ -29,6 +37,7 @@ export function keptValue(
     savedAt,
     routes: routes.map((r) => {
       const params = r.params ? stringParams(r.params) : {};
+      for (const once of ONCE) delete params[once];
       return Object.keys(params).length ? { screen: r.name, params } : { screen: r.name };
     })
   };

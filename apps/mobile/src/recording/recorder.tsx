@@ -33,7 +33,7 @@ import type { RecordTarget, SlotRow } from './workspaceModel';
 import { ChosenMic, EDGE, GapSlot, InsertMark, PartGrip } from './slots';
 import { SwipeRow, type SwipeSide } from './swipeRow';
 import { PartBars } from './partBars';
-import { useSwipeHint } from './useSwipeHint';
+import { useOnceHint } from './useOnceHint';
 import { useBars } from '../audio/useBars';
 import { PartNotesMark } from '../passage/PartNotes';
 import type { Kept } from './KeptMark';
@@ -185,7 +185,7 @@ function PlainParts(props: { ctx: Ctx; parts: Part[]; disabled: boolean; locked:
   }, props.show ? { key: `part:${props.show.hash}`, at: props.show.at } : null);
   // One row open on its bin at a time; recording or a drag closes it.
   const [open, setOpen] = useState<{ key: string; side: SwipeSide } | null>(null);
-  const hint = useSwipeHint(parts.length > 0 && !off);
+  const hint = useOnceHint('swipe', parts.length > 0 && !off);
   const firstPart = rows.findIndex((r) => r.kind === 'part');
   const binRow = helpBinRow(rows);
   return (
