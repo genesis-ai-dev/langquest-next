@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { anySheetOpen, openSheet, sheetId, sheetOnTop, shownToast, subscribeToasts, type Shown } from './toastLayer';
 
 /** The toast showing now, for a sheet to draw (toastLayer.ts). */
@@ -13,8 +13,7 @@ export function useSheetOpen(): boolean {
 
 /** Is this sheet, while visible, the one on top (the newest open)? */
 export function useSheetOnTop(visible: boolean): boolean {
-  const id = useRef(0);
-  if (!id.current) id.current = sheetId();
-  useEffect(() => (visible ? openSheet(id.current) : undefined), [visible]);
-  return useSyncExternalStore(subscribeToasts, () => visible && sheetOnTop(id.current), () => false);
+  const [id] = useState(sheetId);
+  useEffect(() => (visible ? openSheet(id) : undefined), [visible, id]);
+  return useSyncExternalStore(subscribeToasts, () => visible && sheetOnTop(id), () => false);
 }

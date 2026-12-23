@@ -10,7 +10,7 @@
 // without the ✓ (decision 137's gap). While a step is open the swipe is off,
 // so the screen's own ‹ or ✕ is the way back.
 import { NavigationContext } from '@react-navigation/native';
-import { useContext, useEffect, useRef } from 'react';
+import { useContext, useEffect, useInsertionEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { openBackStep } from './hardwareBack';
 
@@ -21,7 +21,7 @@ const swipeHolds = new WeakMap<object, number>();
 export function useHardwareBack(active: boolean, onBack: () => void): void {
   const nav = useContext(NavigationContext);
   const handler = useRef(onBack);
-  handler.current = onBack;
+  useInsertionEffect(() => { handler.current = onBack; });
   useEffect(() => {
     if (!active) return;
     return openBackStep({ showing: () => nav?.isFocused() ?? true, run: () => handler.current() });

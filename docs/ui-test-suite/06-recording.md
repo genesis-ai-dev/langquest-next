@@ -11,7 +11,7 @@ fixture and the role matrix apply to every test here.
 
 Code under test: `src/screens/translate.tsx` (Workspace),
 `src/simple/{recorder,publish,reference,verseParts,model,parts}.tsx`,
-`src/recording/*`, `src/useRecorder.ts`, `src/recordingJournal*.ts`, and the
+`src/recording/*`, and the
 passage record's published page (`src/screens/passage.tsx`).
 
 **Order and shared state.** Tests run in number order. REC-011 publishes
@@ -503,7 +503,7 @@ Expected:
 
 Phones: `apps/mobile/test/maestro/flows/REC-023.yaml`, on P-T (which no other phone flow touches; it starts empty, so the parts that ended are "Parts 1–2").
 
-Known issue (2026-10-12), still open 2026-10-13: the part being spoken when the app is killed (step 3) is lost. A part is written to the recording journal only once voice detection ends it (`useRecorder.ts` `deliver`), so audio still being captured has no journal entry to resume. The fix is native: the microphone module (`modules/microphone-energy`) keeps the open segment in memory; it would have to stream it to a staging file named in the journal when the segment starts, so a restart can ingest what was captured. The test passes if every part that ended before the kill is kept exactly once; it records the lost in-progress part as this known issue.
+Known issue (2026-10-12), still open 2026-10-13: the part being spoken when the app is killed (step 3) is lost. A part is written to the recording journal only once voice detection ends it (`useTakeDelivery.ts` `deliver`), so audio still being captured has no journal entry to resume. The fix is native: the microphone module (`modules/microphone-energy`) keeps the open segment in memory; it would have to stream it to a staging file named in the journal when the segment starts, so a restart can ingest what was captured. The test passes if every part that ended before the kill is kept exactly once; it records the lost in-progress part as this known issue.
 
 ### REC-024 A part killed while it was being saved is finished on the next launch
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android · Run: Device

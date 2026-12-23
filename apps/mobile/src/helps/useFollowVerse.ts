@@ -3,7 +3,7 @@
 // Scrolling by hand stops the following, so the text stays where the person
 // put it, until they bring the playing verse back into view or press play
 // again.
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useInsertionEffect, useRef, type RefObject } from 'react';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from 'react-native';
 import { followTo, heldAfterScroll, type Box } from './followVerseModel';
 
@@ -17,7 +17,7 @@ export function useFollowVerse(o: { playing: boolean; verse: string | undefined;
   const held = useRef(false);
   const oursUntil = useRef(0);
   const verse = useRef(o.verse);
-  verse.current = o.verse;
+  useInsertionEffect(() => { verse.current = o.verse; });
   const box = (key: string | undefined): Box | null => {
     const r = key ? rows.current[key] : undefined;
     return r ? { top: listY.current + r.y, bottom: listY.current + r.y + r.h } : null;

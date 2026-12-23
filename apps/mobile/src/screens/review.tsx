@@ -33,74 +33,39 @@
 // a draft only its maker sees (decision 127, reviewing/reviewDraft.ts), with
 // the saved mark in the header. Back and ✕ leave and keep it; opening the
 // same review again brings it back where it was left; sending it drops it.
-import {
-  newCommandId, helpNotesFor, languageName, questionsForKind, type Card as AudioCard, type EventSpec, type KindDef, type NoteAnchor,
-  type PassageNote
-} from '@langquest-next/core';
-import * as Crypto from 'expo-crypto';
-import { useMemo, useState, type ReactNode } from 'react';
+import { languageName, questionsForKind, type KindDef } from '@langquest-next/core';
+import { useMemo, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { AudioClip } from '../audio/audioClip';
-import { ClipPlayer } from '../audio/clipPlayer';
 import { ReportFlag } from '../moderation/reportSheet';
 import { recordTarget } from '../moderation/reportTargets';
-import { VersionParts } from '../passage/versionParts';
 import type { Ctx } from '../shell/ctx';
 import { screenTitle } from '../shell/flow';
 import { t } from '../i18n';
 import { HelpRow } from '../helpMode/helpBadge';
-import { indexesFor } from '../sync/indexes';
-import { Badge, Banner, Card, Chip, EmptyState, Field, GhostBtn, Group, Header, Ico, IconBtn, LinkBtn, PrimaryBtn, ReasonSheet, Row, Screen, Sheet, SectionLabel } from '../ui/kit';
+import { Badge, Banner, Card, EmptyState, Field, GhostBtn, Header, Ico, PrimaryBtn, Screen } from '../ui/kit';
 import { txt } from '../ui/textStyles';
-import { passageCrumbs, passageView as passageViewOf, versionTitle } from '../passage/passageView';
-import { failureMessage } from '../diagnostics/report';
-import {
-  canLeave, cantAnswerReasons, cleanAnswers, cleanSkips, clockMs, firstOpenAt, footHint, isGroupKind, kindInSentence, listenLine, nextLabel,
-  noteAnchorText, partAt, readiness, replyAnchor, requestFor, reviewCapture, reviewStages, stageAt, stageBack, summaryLine, verdictQuestion,
-  type AnchorLook, type Answers, type StageId
-} from '../reviewing/capture';
-import { NotesUnder, NotingSheet } from '../reviewing/notesOn';
-import { partVerseChoices, verseLabel, type PartChoices } from '../reviewing/noteOnModel';
-import { itemLabel, rowCounts } from '../reviewing/feedbackModel';
-import { ChangeCard, ChangeTop, EditNoteSheet, FeedbackSection, KeyWordRows, StudyRows, StudyTop, TermTop } from '../reviewing/lazyListen';
-import { HoldLine, HoldTip, NoteCount } from '../ui/hold';
-import { partLabel } from '../recording/model';
-import { spanName } from '../recording/verseModel';
-import type { StudyStepStatus } from '../study/progress';
-import { cardDurations } from '../recording/workspaceModel';
-import { reviewSentText, reviewSpecs } from '../reviewing/reviewSendModel';
-import {
-  AnswerInput, Block, CompareCard, PeopleCounter, RequestBanner
-} from '../reviewing/parts';
+import { passageCrumbs, passageView as passageViewOf } from '../passage/passageView';
+import type { Answers } from '../reviewing/capture';
+import { AnswerInput, Block } from '../reviewing/parts';
 import { contractsFor } from '../shell/screenContracts';
-import { useCapture } from '../reviewing/useCapture';
-import { AgainBtn, BigMic, DashedRow, PlayChip, SpeakBtn } from '../reviewing/reviewVoice';
+import { useCapture, type OpenCapture } from '../reviewing/useCapture';
+import { useReviewing } from '../reviewing/useReviewing';
+import { useReviewNotes } from '../reviewing/useReviewNotes';
+import { DecideStage, MakeStage } from '../reviewing/DecideStage';
+import { ListenStage } from '../reviewing/ListenStage';
+import { QuestionStage } from '../reviewing/QuestionStage';
+import { ReviewFooter } from '../reviewing/ReviewFooter';
+import { ReviewingSheets } from '../reviewing/ReviewingSheets';
+import { SaidSheets } from '../reviewing/SaidSheets';
+import { WhatShouldChange } from '../reviewing/WhatShouldChange';
 import { checkName } from '../flows/kindsModel';
-import type { HelpRow as CheckHelpRow } from '../checks/useCheckHelpRows';
-import { OtherLanguagesRow } from '../reference/OtherLanguagesRow';
-import { DictionaryPane } from '../helps/lazyDictionary';
-import { BackgroundSheet, BigChoices, Centre, DecideCard, MomentList, OutcomePill, QuestionCard, QuestionDots, SkipBtn, StepStrip } from '../reviewing/review';
-import { backgroundLine } from '../reviewing/reviewText';
-import { C, radius, space, TINT, type as T } from '../ui/theme';
-import { VoiceNote } from '../recording/voiceNote';
+import { StepStrip } from '../reviewing/review';
+import { C, space, TINT } from '../ui/theme';
 import { SavedMark } from '../ui/SavedMark';
-import { reviewDraftOf } from '../reviewing/reviewDraft';
 import { NoteStepContext } from '../checks/noteStep';
-import { ReviewKeyWordsSheet } from '../keyTerms/lazySheets';
 import { a11yState } from '../ui/a11yModel';
-
-/** Close a sheet, then leave: a screen opened under a closing sheet is hidden on some phones. */
-const SHEET_GAP_MS = 400;
-
-/**
- * A voice note as a card for a review's artifacts, with the length and
- * format the recorder reported. A card VoiceNote did not describe is m4a
- * (what it records) of unknown length.
- */
-function voiceCard(hash: string, card?: { durationMs: number; format: 'wav' | 'm4a' }): AudioCard {
-  return { hash, durationMs: card?.durationMs ?? 0, format: card?.format ?? 'm4a' };
-}
 
 // ---- Review it (review_capture) ----------------------------------------------------------
 
@@ -124,17 +89,8 @@ export function AddRecord(ctx: Ctx) {
 
 function Capture(props: { ctx: Ctx; logged: boolean }) {
   const { ctx, logged } = props;
-  const {
-    v, actorId, kindId, kind, makes, request, source, version, opened, unheard, partVerses, why, stageNow, wide,
-    draft, onScreen, questions, guide, shows, earlierFrom, anyShown, context, usage, guideItem,
-    hint, helps, helpsByKnown, otherHelps, setOtherHelps, dictionaries, wordsLine, openHelp, bible, setBible, wordsOf, setWordsOf,
-    setTakeId, answers, setAnswers, voice, setVoice, typing, setTyping, skipped, setSkipped, skipFor, setSkipFor,
-    comment, setComment, feedback, setFeedback, typeFeedback, setTypeFeedback, moments, setMoments,
-    people, setPeople, givenBy, setGivenBy, place, setPlace, evidence, setEvidence, whoSaid, setWhoSaid, made, setMade,
-    played, setPlayed, saidForChange, setSaidForChange, askChange, setAskChange, busy, setBusy,
-    setStageId, qi, setQi, setWhy, toBt, setToBt, sheet, setSheet, noting, setNoting,
-    notes, setNotes, feedbackOpen, setFeedbackOpen, editing, setEditing
-  } = useCapture(ctx, logged);
+  const c = useCapture(ctx, logged);
+  const { v, kind, kindId, version, wide } = c;
   if (!v || !kind) {
     return (
       <Screen header={<Header title={logged ? screenTitle('add_record') : screenTitle('review_capture')} onBack={ctx.back} close />}>
@@ -142,615 +98,64 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
       </Screen>
     );
   }
-  const crumbs = passageCrumbs(ctx, v, logged ? t('review.screen.alreadyHappened') : t('review.screen.reviewIt'));
   // One name for the check on every screen (decision 91).
   const check = checkName(kindId, v.kinds);
-  // Logged at a checkpoint: it goes on the record, but only a check done in the app opens the steps after it (decision 72).
-  const checkpoint = logged && !makes && v.p.steps.some((st) => st.step.checkpoint && st.step.kindIds.includes(kindId));
-  const sub = wide ? (logged ? t('review.screen.alreadyHappened') : v.language) : logged ? t('review.screen.kindAlreadyHappened', { kind: check }) : check;
-  const title = wide ? check : v.title;
+  const head = {
+    crumbs: passageCrumbs(ctx, v, logged ? t('review.screen.alreadyHappened') : t('review.screen.reviewIt')),
+    title: wide ? check : v.title,
+    sub: wide ? (logged ? t('review.screen.alreadyHappened') : v.language) : logged ? t('review.screen.kindAlreadyHappened', { kind: check }) : check
+  };
   if (!version) {
     return (
-      <Screen header={<Header title={title} sub={sub} crumbs={crumbs} onBack={ctx.back} close />}>
+      <Screen header={<Header {...head} onBack={ctx.back} close />}>
         <EmptyState icon="mic" title={t('review.screen.noRecording')} sub={t('review.screen.noRecordingSub')} />
       </Screen>
     );
   }
   if (!logged && kind.produces) {
     return (
-      <Screen header={<Header title={title} sub={sub} crumbs={crumbs} onBack={ctx.back} close />}>
+      <Screen header={<Header {...head} onBack={ctx.back} close />}>
         <EmptyState icon="swap" title={t('review.screen.makesRecording', { kind: check })} sub={t('review.screen.makesRecordingSub', { action: kind.produces.action })} />
       </Screen>
     );
   }
+  return <Review ctx={ctx} logged={logged} c={{ ...c, v, kind, version }} head={head} />;
+}
 
-  const captured = reviewCapture({ questions, answers, voice: makes ? {} : voice, moments: makes ? [] : moments, evidence: makes ? null : evidence,
-    place, whoSaid: makes ? null : whoSaid });
-  const r = readiness(questions, captured.answers, skipped, comment, feedback?.hash ?? null, notes.length + moments.length);
-  const group = isGroupKind(kind.id);
-  const asker = request?.by ? ctx.name(request.by) : undefined;
-  const stages = reviewStages({ questions: questions.length, logged, makes: !!makes });
-  const at = stageAt(stages, stageNow);
-  const stage = stages[at]!.id;
-  const next = stages[at + 1];
-  const mine = version.by === actorId;
-  // The translator's first name, for sentences about them; when it is you, the sentences say so themselves.
-  const translator = ctx.name(version.by).split(' ')[0] ?? ctx.name(version.by);
-  // Needs changes goes to the translator: a back translation is taken as faithful, so what it gets wrong is
-  // the translation's. The less obvious way sends it to whoever made the back translation this check hears,
-  // to fix that (docs/decisions/2026-12-04-back-translation-in-stages.md).
-  const btHeard = !makes && context?.compare?.outcome === 'recorded' && context.compare.takeId === version.takeId ? context.compare : undefined;
-  const fixing = toBt ? btHeard : undefined;
-  const toMine = fixing ? fixing.by === actorId : mine;
-  const toName = fixing ? ctx.name(fixing.by).split(' ')[0] ?? ctx.name(fixing.by) : translator;
-
-  // ---- notes on what this check shows (decisions.md 149; docs/decisions/2026-12-03-a-note-says-what-it-is-on.md) ----
-  const lengths = cardDurations(v.state, v.unitId);
-  const look: AnchorLook = {
-    term: (id) => v.state.keyTerms[id]?.term,
-    versionN: (id) => v.p.versions.find((x) => x.takeId === id)?.n,
-    partN: (id, hash) => { const at = v.p.versions.find((x) => x.takeId === id)?.cardHashes.indexOf(hash) ?? -1; return at >= 0 ? at + 1 : undefined; },
-    help: (key) => helps.find((h) => h.help === key)?.name,
-    author: (id) => { const n = v.p.notes.find((x) => x.id === id); return n ? ctx.name(n.by).split(' ')[0] : undefined; },
-    verse: (key) => verseLabel(partVerses.verses, key),
-    step: (guideId, stepId) => (guide?.id === guideId ? guide.steps.find((x) => x.id === stepId)?.title : undefined)
-  };
-  const noteLabel = (n: PassageNote) => noteAnchorText(n.anchor, look);
-  // The sheet says the note goes with the review, as the moment's sheet always has.
-  const withReview = mine ? t('review.screen.noteAtSubMine') : t('review.screen.noteAtSub', { name: translator });
-  // A hold on anything puts the first-time hint away for good.
-  const held = () => { if (hint.show) hint.done(); };
-  const noteOn = (anchor: NoteAnchor, title: string, where: string, top?: ReactNode) =>
-    setNoting({ anchor, title, where: summaryLine([v.title, where]), sub: withReview, ...(top ? { top } : {}) });
-  const replyOn = (n: PassageNote) => {
-    const name = ctx.name(n.by).split(' ')[0] ?? ctx.name(n.by);
-    noteOn(replyAnchor(n), t('review.notesOn.replyTitle', { name }), noteLabel(n));
-  };
-  /** Close the note's sheet, then go: a screen opened under a closing sheet is hidden on some phones. */
-  const fromSheet = (go: () => void) => { setNoting(null); setTimeout(go, SHEET_GAP_MS); };
-  /**
-   * A part's sheet: that part only, with a chip for each verse it holds. From the player's Note it is the part playing,
-   * kept with how far into it, so the fix records over that part; from a hold, the whole part.
-   */
-  const notePartAt = (index: number, at?: string) => {
-    const hash = version.cardHashes[index];
-    if (!hash) return;
-    held();
-    const l = partVerses.rows[index]?.label;
-    const part: PartChoices = { takeId: version.takeId, part: hash, ...(at ? { at } : {}), partN: index + 1, verses: partVerseChoices(partVerses.verses, l) };
-    setNoting({ anchor: { kind: 'version', takeId: version.takeId, part: hash, ...(at ? { at } : {}) },
-      title: summaryLine([partLabel(index), l && spanName(partVerses.verses, l.s, l.e)]), where: v.title, sub: withReview, part });
-  };
-  /** The player's Note, at a time in the whole version: the part it falls in, at that moment. */
-  const noteMoment = (ms: number) => {
-    const { index, atMs } = partAt(version.cardHashes.map((h) => lengths.get(h) ?? 0), ms);
-    notePartAt(index, clockMs(atMs));
-  };
-  const noteTerm = (termId: string) => {
-    const link = context?.links.find((l) => l.term.termId === termId);
-    if (!link) return;
-    held();
-    noteOn({ kind: 'term', termId }, t('review.capture.anchor.term', { term: link.term.term }), link.term.term,
-      <TermTop ctx={ctx} term={link.term} {...(link.note ? { note: link.note } : {})}
-        onOpen={() => fromSheet(() => ctx.go('key_term_detail', { termId, unitId: v.unitId, languageId: v.languageId }))} />);
-  };
-  const noteStep = (st: StudyStepStatus) => {
-    if (!guide) return;
-    held();
-    noteOn({ kind: 'study', guideId: guide.id, stepId: st.step.id }, t('review.capture.anchor.studyStep', { step: st.step.title }), st.step.title,
-      <StudyTop ctx={ctx} p={v.p} step={st} onOpen={() => fromSheet(() => openStep(st.step.id))} />);
-  };
-  const noteChange = () => {
-    held();
-    const what = t('reference.earlier.whatChanged', { version: versionTitle(version.n) });
-    noteOn({ kind: 'version', takeId: version.takeId, role: 'change' }, what, what,
-      <ChangeTop ctx={ctx} {...(version.changeNote ? { note: version.changeNote } : {})} {...(version.changeBlobHash ? { hash: version.changeBlobHash } : {})} />);
-  };
-  const noteHelp = (h: CheckHelpRow) => { held(); noteOn({ kind: 'passage', help: h.help }, t('review.notesOn.noteOn', { what: h.name }), h.name); };
-  const addNote = (anchor: NoteAnchor, c: { text: string; hash: string | null }) => {
-    setNotes((ns) => [...ns, { id: Crypto.randomUUID(), anchor, ...(c.text ? { text: c.text } : {}), ...(c.hash ? { hash: c.hash } : {}) }]);
-    ctx.toast(t('review.notesOn.added'));
-  };
-  // How many notes each row has, beside it.
-  const counts = rowCounts(notes, version.takeId);
-  const countOf = (key: string) => { const n = counts.get(key) ?? 0; return { count: n, label: t('review.feedback.countLabel', { count: n }) }; };
-  const helpRow = (h: CheckHelpRow, last: boolean) => {
-    const sent = helpNotesFor(v.p, h.help);
-    return (
-      <HelpRow key={h.key} of="review.checkHelp">
-        <Row icon={h.icon} label={h.name} {...(h.sub ? { sub: h.sub } : 'words' in h.open && wordsLine(h.open.words) ? { sub: wordsLine(h.open.words)! } : {})}
-          {...('words' in h.open ? { iconColor: TINT.amberText, iconBg: TINT.amber } : {})}
-          help={makes ? helpRowHelp(h) : t('review.hold.andHold', { help: helpRowHelp(h) })} onPress={() => openHelp(h)} last={last && !sent.length}
-          {...(makes ? {} : {
-            hold: { label: t('common.addNote'), onHold: () => noteHelp(h) },
-            right: <View style={styles.rowRight}><NoteCount {...countOf(`help:${h.help}`)} /><Ico name="right" size={22} color={C.muted} /></View>
-          })} />
-        {sent.length ? <View style={styles.helpNotes}><NotesUnder ctx={ctx} p={v.p} notes={sent} onReply={replyOn} /></View> : null}
-      </HelpRow>
-    );
-  };
-  const openStep = (stepId: string) => { if (guideItem) usage.open(guideItem); ctx.go('study_step', { unitId: v.unitId, languageId: v.languageId, stepId }); };
-  const openStudy = () => { if (guideItem) usage.open(guideItem); ctx.go('study_guide', { unitId: v.unitId, languageId: v.languageId }); };
-  // What goes with the verdict, said where it is sent.
-  const goesWith = notes.length + moments.length > 0 ? (
-    <View style={styles.goesWith}>
-      <Ico name="send" size={16} color={TINT.amberText} />
-      <Text style={[txt.sm, { fontWeight: '700', color: TINT.amberText, flexShrink: 1 }]}>{t('review.notesOn.goWith', { count: notes.length + moments.length })}</Text>
-    </View>
-  ) : null;
-  // Every note in the review, at the bottom of Listen and of Decide (Caleb, 2026-12-03).
-  const feedbackBox = makes ? null : (
-    <FeedbackSection ctx={ctx} notes={notes} look={look} check={check} open={feedbackOpen} onToggle={() => setFeedbackOpen((o) => !o)} onEdit={setEditing}
-      {...(moments.length ? { older: { count: moments.length, list: <MomentList ctx={ctx} moments={moments} onRemove={(h) => setMoments((m) => m.filter((x) => x.hash !== h))} /> } } : {})} />
-  );
-  const edited = editing ? notes.find((n) => n.id === editing) : undefined;
-  const stopEditing = () => {
-    // A note left with nothing said or typed goes.
-    setNotes((ns) => ns.filter((n) => n.id !== editing || !!n.text?.trim() || !!n.hash));
-    setEditing(null);
-  };
-  const q = questions[Math.min(qi, Math.max(0, questions.length - 1))];
-  const openAt = firstOpenAt(questions, captured.answers, skipped, makes ? {} : voice);
-  const afterSheet = (fn: () => void) => { setSheet(null); setTimeout(fn, SHEET_GAP_MS); };
-  const whoLine = summaryLine([
-    (group || !logged) && people > 0 && t('review.parts.people', { count: people }),
-    logged && !group && givenBy.trim(),
-    !logged && place.trim(),
-    !makes && whoSaid && t('review.screen.whoRecorded')
-  ]);
-  const whoTitle = logged && !group ? t('review.screen.whoReviewed') : logged ? t('review.parts.howManyListened') : t('review.screen.whoIsListening');
-
-  async function save(outcome: 'looks_good' | 'needs_changes' | 'recorded', opts: { withoutSaid?: boolean } = {}) {
-    const live = ctx.language.state;
-    if (!live || !v || !version || !kind || busy) return;
-    const state = live;
-    const commandId = newCommandId(ctx.session.actorId, Crypto.randomUUID());
-    const idx = indexesFor(state);
-    // What was said about what should change goes with Looks good only when the reviewer says so.
-    const text = opts.withoutSaid ? '' : comment.trim();
-    const commentHash = opts.withoutSaid ? null : feedback?.hash ?? null;
-    const cleanA = cleanAnswers(questions, captured.answers);
-    const cleanS = cleanSkips(questions, captured.answers, skipped);
-    let specs: EventSpec[];
-    try {
-      specs = reviewSpecs(state, idx, {
-        commandId, unitId: v.unitId, kindId: kind.id, takeId: version.takeId, logged, outcome, text, commentHash, answers: cleanA, skipped: cleanS,
-        artifacts: captured.artifacts, place: captured.place, people, givenBy, group,
-        // Already happened answers a request made of this person only.
-        request: logged ? requestFor(v.p, kind.id, actorId, { mineOnly: true }) : request,
-        fixing, makes: !!makes, made, source, notes, used: context ? usage.items() : []
-      });
-    } catch (e) {
-      ctx.toast(t('review.screen.notSaved', { reason: logged ? failureMessage('add record: save', e) : failureMessage('review: send', e) }), 'problem');
-      return;
-    }
-    // The toast names the person in full, as before: the back translator when the fix goes to them, else the translator.
-    const message = reviewSentText({
-      logged, outcome, mine, toMine, offline: ctx.language.online === false, name: ctx.name(fixing && outcome === 'needs_changes' ? fixing.by : version.by), checkpoint, check
-    });
-    setBusy(true);
-    try {
-      await ctx.act(specs, message);
-    } catch {
-      setBusy(false);
-      return;
-    }
-    // Sent: it is on the record now, so the draft goes.
-    void draft.clear();
-    ctx.go('passage_record', { unitId: v.unitId, languageId: v.languageId });
-  }
-
-  /** Next from Listen or a question: the next question, else the next stage. */
-  const goNext = () => {
-    if (stage === 'questions' && qi < questions.length - 1) { setQi(qi + 1); return; }
-    if (next) { setStageId(next.id); setQi(0); }
-  };
-  const goStage = (id: StageId) => {
-    setWhy(false);
-    setStageId(id);
-    // A required question still open, else the last one: the way back from Decide.
-    if (id === 'questions') setQi(openAt >= 0 ? openAt : Math.max(0, questions.length - 1));
-  };
-  /** The question before, on screen as well as on Android's Back. */
-  const previous = () => {
-    const back = stageBack(stages, stage, qi, questions.length);
-    if (back) { setStageId(back.stage); setQi(back.qi); }
-  };
-  /** Looks good, asking first when what was said is about what should change. */
-  const looksGood = () => {
-    if (saidForChange && (comment.trim() || feedback)) { setAskChange(true); return; }
-    void save('looks_good');
-  };
-  /** ✕ leaves the review as a draft on this phone: said once, so nobody takes it for sent. */
-  const leave = () => {
-    if (reviewDraftOf(onScreen, version.takeId, opened)) ctx.toast(t('review.screen.keptNotSent'));
-    ctx.back();
-  };
-
-  // ---- the footer, per stage ----
-  let footer: ReactNode = null;
-  if (why) {
-    // Why Send feedback is off, said above it.
-    const hint = !r.saysWhat || !r.ready ? footHint(r) : null;
-    footer = (
-      <>
-        {hint ? <Text style={[txt.smMuted, styles.center]}>{hint}</Text> : null}
-        <PrimaryBtn label={t('review.screen.sendFeedback')} icon="send" disabled={!r.saysWhat || !r.ready} busy={busy} onPress={() => void save('needs_changes')} />
-      </>
-    );
-  } else if (stage === 'listen') {
-    // Why Next is off, said above it: the device is offline, or the recording has not left the device it was made on.
-    footer = next ? (
-      <>
-        {unheard ? <Text style={[txt.smMuted, styles.center]}>{t(unheard === 'offline' ? 'review.screen.notOnPhoneYet' : 'review.screen.notUploadedYet')}</Text> : null}
-        <PrimaryBtn label={nextLabel(next)} icon="right" disabled={!!unheard} onPress={goNext} />
-      </>
-    ) : null;
-  } else if (stage === 'questions' && q) {
-    const last = qi >= questions.length - 1;
-    const answeredHere = !!captured.answers[q.q.id]?.trim() || skipped[q.q.id] !== undefined;
-    footer = (
-      <View style={styles.qFoot}>
-        {qi > 0 ? <IconBtn name="arrowL" label={t('review.screen.previousQuestion')} help={t('review.screen.previousQuestionHelp')} onPress={previous} /> : null}
-        <SkipBtn onPress={() => (q.required && !answeredHere ? setSkipFor(q.q.id) : goNext())} />
-        <View style={{ flex: 1 }}>
-          <PrimaryBtn label={last ? nextLabel(next ?? stages[at]!) : t('review.screen.nextQuestion')} icon="right"
-            disabled={!canLeave(q, captured.answers, skipped, makes ? {} : voice)} onPress={goNext} />
-        </View>
-      </View>
-    );
-  } else if (stage === 'decide' && makes) {
-    footer = (
-      <>
-        <PrimaryBtn label={t('common.done')} icon="check" help={t('review.screen.doneRecordedHelp', { what: makes.what })} disabled={!r.ready || made.length === 0} busy={busy} onPress={() => void save('recorded')} />
-      </>
-    );
-  }
-
-  // ---- Listen ----
-  const directions = request && (request.note || request.noteBlobHash);
-  const changed = version.n > 1 && (version.changeNote || version.changeBlobHash);
-  const whoRow = (
-    <DashedRow icon="people" label={whoTitle} help={!logged ? t('review.screen.whoHelp') : group ? t('review.screen.howManyHelp') : t('review.screen.whoReviewedHelp')}
-      {...(whoLine ? { sub: whoLine, done: true } : {})} right={whoLine ? t('review.shared.change') : t('review.shared.optional')} onPress={() => setSheet('who')} />
-  );
-  const listen = (
-    <>
-      {logged ? (
-        <Text style={[txt.smMuted, { paddingHorizontal: space.xs }]}>
-          {t('review.screen.loggedIntro', { kind: kindInSentence(check) })}
-          {checkpoint ? ` ${t('review.screen.loggedCheckpoint')}` : ''}
-        </Text>
-      ) : null}
-      {/* Logged afterwards: who gave it and which version was played come first, as they make the record (screen-path.md). */}
-      {logged ? whoRow : null}
-      {logged && v.p.versions.length > 1 ? (
-        <Block label={t('review.screen.whichVersion')}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-            {[...v.p.versions].reverse().map((x) => (
-              <HelpRow key={x.takeId} of="review.version">
-                <Chip label={versionTitle(x.n)} on={x.takeId === version.takeId} help={t('review.screen.whichVersionHelp')} onPress={() => setTakeId(x.takeId)} />
-              </HelpRow>
-            ))}
-          </View>
-        </Block>
-      ) : null}
-      {directions ? <RequestBanner ctx={ctx} request={request} /> : null}
-      <ClipPlayer language={ctx.language} hashes={version.cardHashes} big
-        title={mine ? t('review.screen.versionByYou', { n: version.n }) : t('review.screen.versionBy', { n: version.n, name: translator })} sub={listenLine(kind.id, logged)}
-        onPlay={() => setPlayed(true)}
-        {...(makes ? {} : { onNote: (s: number) => noteMoment(Math.round(s * 1000)) })} />
-      {/* A hold on anything here adds a note on it (Caleb, 2026-12-03): said once, small, where every review starts; the first
-          time, a line that points at the finger holding Part 1 instead, until the first hold or a tap on it. */}
-      {makes ? null : hint.show ? <HoldTip label={t('review.hold.tip')} help={t('review.hold.tipHelp')} onClose={hint.done} />
-        : <HoldLine label={t('review.hold.line')} help={t('review.hold.lineHelp')} />}
-      {/* Its parts with their verses, so a reviewer can say where (decisions.md 82); a hold on one notes it. */}
-      <VersionParts ctx={ctx} state={v.state} unitId={v.unitId} hashes={version.cardHashes}
-        {...(makes ? { onlyNumbered: true } : {
-          hold: {
-            label: t('common.addNote'), help: t('review.hold.andHold', { help: t('passage.versions.partHelp') }), onHold: (i: number) => notePartAt(i),
-            count: (hash: string) => counts.get(`part:${hash}`) ?? 0, countLabel: (n: number) => t('review.feedback.countLabel', { count: n }),
-            ...(hint.show ? { hint: true } : {})
-          }
-        })} />
-      {changed ? (
-        <ChangeCard ctx={ctx} title={t('review.screen.whatChangedIn', { n: version.n })} note={version.changeNote ?? t('review.screen.saidInVoiceNote')}
-          {...(version.changeBlobHash ? { hash: version.changeBlobHash } : {})} {...(makes ? {} : { onHold: noteChange, count: countOf('change') })} />
-      ) : null}
-      {context?.compare ? <CompareCard ctx={ctx} review={context.compare} kind={v.kind(context.compare.kindId)} version={version} {...(context.madeFrom ? { madeFrom: context.madeFrom } : {})} /> : null}
-      {/* The key words tied to this version and the study steps the team answered: a tap opens one, a hold notes it. */}
-      {context && shows?.terms ? (
-        <KeyWordRows links={context.links} count={countOf} onOpen={(termId) => ctx.go('key_term_detail', { termId, unitId: v.unitId, languageId: v.languageId })}
-          {...(makes ? {} : { onHold: noteTerm })} />
-      ) : null}
-      {context?.study && shows && (shows.guideAudio || shows.guideText) ? (
-        <StudyRows ctx={ctx} study={context.study} count={countOf} onOpen={openStep} onOpenStudy={openStudy} {...(makes ? {} : { onHold: noteStep })} />
-      ) : null}
-      {context && shows?.dictionary && dictionaries.length ? (
-        <>
-          <SectionLabel label={t('translate.chips.dictionary')} />
-          <Card><DictionaryPane ctx={ctx} unitId={v.unitId} /></Card>
-        </>
-      ) : null}
-      {helps.length ? (
-        <>
-          <SectionLabel label={t('checks.forCheck', { check })} />
-          <Group>
-            {/* The languages the reviewer knows first; the others wait under Other languages (2026-12-04-each-person-sees-their-languages-first). */}
-            {helpsByKnown.mine.map((h, i) => helpRow(h, i === helpsByKnown.mine.length - 1 && !helpsByKnown.other.length))}
-            {helpsByKnown.other.length ? (
-              <OtherLanguagesRow count={helpsByKnown.other.length} open={otherHelps} onPress={() => setOtherHelps((x) => !x)} last={!otherHelps} />
-            ) : null}
-            {otherHelps ? helpsByKnown.other.map((h, i) => helpRow(h, i === helpsByKnown.other.length - 1)) : null}
-          </Group>
-        </>
-      ) : null}
-      {context && anyShown ? (
-        <Group>
-          <Row leading={<Ico name="layers" size={28} color={C.primary} />} label={t('review.parts.background')} sub={backgroundLine(context, { id: version.by, name: translator, you: mine })}
-            help={t('review.screen.backgroundHelp')} onPress={() => setSheet('background')} last />
-        </Group>
-      ) : null}
-      {logged ? null : whoRow}
-      {logged ? (
-        <DashedRow icon="edit" label={t('review.screen.addDetails')}
-          sub={summaryLine([
-            place.trim() || t('review.screen.where'),
-            !makes && (evidence ? t('review.screen.retellingRecorded') : t('review.screen.retelling'))
-          ])} help={t('review.screen.addDetailsHelp')} onPress={() => setSheet('details')} />
-      ) : null}
-      {feedbackBox}
-    </>
-  );
-
-  // ---- one question ----
-  const question = q ? (
-    <>
-      <QuestionDots count={questions.length} at={qi} />
-      <QuestionCard question={q} {...(asker ? { asker } : {})} />
-      <View style={styles.answer}>
-        {skipped[q.q.id] !== undefined ? (
-          <View style={{ alignItems: 'center', gap: space.sm }}>
-            <Text style={[txt.body, styles.center]}><Text style={{ fontWeight: '700' }}>{t('review.parts.leftUnanswered')}</Text> {skipped[q.q.id]}</Text>
-            <LinkBtn label={t('review.screen.answerIt')} help={t('review.screen.answerItHelp')} onPress={() => setSkipped((s) => { const { [q.q.id]: _gone, ...rest } = s; return rest; })} />
-          </View>
-        ) : q.q.type !== 'text' ? (
-          <BigChoices type={q.q.type} value={answers[q.q.id]} onChange={(val) => setAnswers((a) => ({ ...a, [q.q.id]: val }))} />
-        ) : (
-          <>
-            {makes ? null : voice[q.q.id] ? (
-              <>
-                <PlayChip ctx={ctx} clip={voice[q.q.id]!} label={t('review.screen.theirAnswer')} />
-                <AgainBtn label={t('review.screen.recordAgain')} onPress={() => setVoice((x) => { const { [q.q.id]: _gone, ...rest } = x; return rest; })} />
-              </>
-            ) : (
-              <BigMic language={ctx.language} label={t('review.screen.tapRecordAnswer')} size={96} onClip={(clip) => setVoice((x) => ({ ...x, [q.q.id]: clip }))} />
-            )}
-            {makes || typing[q.q.id] || answers[q.q.id] ? (
-              <View style={{ alignSelf: 'stretch' }}>
-                <Field value={answers[q.q.id] ?? ''} onChangeText={(val) => setAnswers((a) => ({ ...a, [q.q.id]: val }))} placeholder={t('review.screen.typeAnswer')} multiline />
-              </View>
-            ) : (
-              <LinkBtn label={t('common.orTypeIt')} help={t('review.screen.orTypeHelp')} style={{ alignSelf: 'center' }} onPress={() => setTyping((x) => ({ ...x, [q.q.id]: true }))} />
-            )}
-          </>
-        )}
-      </View>
-    </>
-  ) : null;
-
-  // ---- Decide ----
-  const decide = makes ? (
-    <>
-      <View style={{ gap: space.xs }}>
-        <Text style={[styles.h1, styles.center]}>{t('review.screen.recordTheHeading', { what: makes.what })}</Text>
-        <Text style={[txt.smMuted, styles.center]}>{t('review.screen.recordTheWhy')}</Text>
-      </View>
-      <View style={styles.answer}>
-        <BigMic language={ctx.language} label={made.length ? t('review.screen.recordAnotherPart') : t('review.screen.tapAndSpeak')} onClip={(clip) => setMade((m) => (m.some((x) => x.hash === clip.hash) ? m : [...m, voiceCard(clip.hash, clip)]))} />
-      </View>
-      {made.map((c, i) => (
-        <HelpRow key={c.hash} of="review.madePart">
-          <View style={styles.partRow}>
-            <PlayChip ctx={ctx} clip={{ hash: c.hash, durationMs: c.durationMs, format: c.format ?? 'm4a' }} label={t('review.screen.part', { n: i + 1 })} tone="brand" />
-            <LinkBtn label={t('common.remove')} color={C.muted} help={t('review.screen.removePartHelp')} accessibilityLabel={t('review.screen.removePart', { n: i + 1 })} onPress={() => setMade((m) => m.filter((x) => x.hash !== c.hash))} />
-          </View>
-        </HelpRow>
-      ))}
-      <DashedRow icon="chatDots" label={t('review.screen.whatHappened')} sub={comment.trim() || (feedback ? t('review.screen.saidInVoiceNoteCap') : t('review.screen.whatWasHard'))}
-        right={comment.trim() || feedback ? t('review.shared.change') : t('review.shared.optional')} help={t('review.screen.whatHappenedHelp')}
-        done={!!comment.trim() || !!feedback} onPress={() => setSheet('say')} />
-    </>
-  ) : (
-    <Centre>
-      <View style={styles.verdictRow}>
-        <Text style={[styles.h1, { flexShrink: 1 }]} accessibilityRole="header">{verdictQuestion(kind.id)}</Text>
-        <SpeakBtn text={verdictQuestion(kind.id)} size={52} />
-      </View>
-      {openAt >= 0 ? (
-        <LinkBtn label={t('review.capture.requiredLeft', { count: r.open })} help={t('review.screen.requiredLeftHelp')} style={{ alignSelf: 'center' }} onPress={() => goStage('questions')} />
-      ) : null}
-      {!logged && !played ? <Text style={[txt.smMuted, styles.center]}>{t('review.screen.notPlayedYet')}</Text> : null}
-      <DecideCard tone="green" label={t('review.screen.looksGood')} icon="check" busy={busy} disabled={openAt >= 0} onPress={looksGood} />
-      <DecideCard tone="amber" label={t('review.screen.needsChanges')} icon="chat" disabled={openAt >= 0 || busy} onPress={() => setWhy(true)} />
-      <DashedRow icon="chatDots" label={logged ? t('review.screen.whatHappened') : t('review.screen.saySomething')}
-        sub={comment.trim() || (feedback ? t('review.screen.saidInVoiceNoteCap') : logged ? t('review.screen.whatPeopleUnderstood')
-          : mine ? t('review.screen.onRecordWithAnswer') : t('review.screen.nameHearsWithAnswer', { name: translator }))}
-        right={comment.trim() || feedback ? t('review.shared.change') : t('review.shared.optional')} done={!!comment.trim() || !!feedback}
-        help={logged ? t('review.screen.whatHappenedHelp') : t('review.screen.saySomethingHelp')} onPress={() => setSheet('say')} />
-      {feedbackBox}
-    </Centre>
-  );
-
-  // ---- What should change? ----
-  const whyBody = (
-    <>
-      <View style={{ gap: space.sm, paddingTop: space.md }}>
-        <OutcomePill label={t('review.screen.needsChanges')} />
-        <Text style={[styles.h1, styles.center]} accessibilityRole="header">{t('review.screen.whatShouldChange')}</Text>
-        <Text style={[styles.lead, styles.center]}>
-          {logged
-            ? (toMine ? t('review.screen.sayWhatTheySaidMine') : t('review.screen.sayWhatTheySaid', { name: toName }))
-            : (toMine ? t('review.screen.sayInYourWordsMine') : t('review.screen.sayInYourWords', { name: toName }))}
-        </Text>
-      </View>
-      <Centre>
-        {feedback ? (
-          <View style={{ gap: space.md }}>
-            <PlayChip ctx={ctx} clip={feedback} label={t('review.screen.yourFeedback')} tone="amber" />
-            <AgainBtn label={t('review.screen.recordAgain')} onPress={() => setFeedback(null)} />
-          </View>
-        ) : <BigMic language={ctx.language} label={t('review.screen.tapAndSpeak')} onClip={(clip) => { setSaidForChange(true); setFeedback(clip); }} />}
-        {typeFeedback || comment ? (
-          <Field value={comment} onChangeText={(text) => { setSaidForChange(true); setComment(text); }} placeholder={logged ? t('review.screen.typeWhatPeopleUnderstood') : t('review.screen.typeWhatWorked')} multiline testID="feedback-text" />
-        ) : <LinkBtn label={t('common.orTypeIt')} help={t('review.screen.orTypeHelp')} style={{ alignSelf: 'center' }} onPress={() => setTypeFeedback(true)} />}
-      </Centre>
-      {evidence ? (
-        <View style={styles.partRow}>
-          <PlayChip ctx={ctx} clip={evidence} label={t('review.screen.listenerRetelling')} />
-          <LinkBtn label={t('common.remove')} color={C.muted} help={t('review.screen.removeRetellingHelp')} accessibilityLabel={t('review.screen.removeRetelling')} onPress={() => setEvidence(null)} />
-        </View>
-      ) : (
-        <DashedRow tile icon="user" label={t('review.screen.recordListenerRetelling')} right={t('review.shared.optional')} help={t('review.screen.retellingHelp')} onPress={() => setSheet('retell')} />
-      )}
-      {goesWith}
-      {btHeard ? (
-        <LinkBtn label={t('review.screen.goesTo', { name: toName })} color={C.muted} style={{ alignSelf: 'center' }} help={t('review.screen.goesToHelp')}
-          onPress={() => setSheet('goesTo')} />
-      ) : null}
-    </>
-  );
-
+/** The review itself, once the passage, the check and the version are here: its stage, the footer for it, and its sheets. */
+function Review(props: { ctx: Ctx; logged: boolean; c: OpenCapture; head: Pick<ComponentProps<typeof Header>, 'title' | 'sub' | 'crumbs'> }) {
+  const { ctx, logged, c, head } = props;
+  const r = useReviewing(ctx, logged, c);
+  const n = useReviewNotes(ctx, r);
+  const { v, version, why, stage, makes, question } = r;
   // The version under review can be reported here as on its own page (decision 48); the flag hides on your own.
   const mark = (
     <View style={styles.headActions}>
       {/* A full 48 in the header: the web has no hitSlop to make up a smaller flag (A11Y-009). */}
       <ReportFlag ctx={ctx} target={recordTarget(ctx, 'version', version.takeId, version.by, v.unitId)} size={48} />
-      <SavedMark status={draft.status} help={t('saved.draftHelp')} />
+      <SavedMark status={r.draft.status} help={t('saved.draftHelp')} />
     </View>
   );
-  const header = why ? (
-    <Header title={title} sub={sub} crumbs={crumbs} onBack={() => setWhy(false)} action={mark} />
-  ) : (
+  const header = why ? <Header {...head} onBack={() => r.setWhy(false)} action={mark} /> : (
     <>
-      <Header title={title} sub={sub} crumbs={crumbs} onBack={leave} close action={mark} />
-      <StepStrip stages={stages} at={at} onGo={goStage} />
+      <Header {...head} onBack={r.leave} close action={mark} />
+      <StepStrip stages={r.stages} at={r.at} onGo={r.goStage} />
     </>
   );
+  // A verdict has its own buttons on the page.
+  const footer = why || stage !== 'decide' || makes ? <ReviewFooter r={r} /> : null;
 
   // Keyed by stage and question so each opens at its top.
   return (
-    <Screen key={`${stage}:${qi}:${why}`} footer={footer} header={header} bodyStyle={{ flexGrow: 1 }}>
-      {why ? whyBody : stage === 'listen' ? listen : stage === 'questions' ? question : decide}
-
-      {sheet === 'background' && context && shows ? (
-        <BackgroundSheet ctx={ctx} v={v} takeId={version.takeId} translator={translator} translatorIsYou={mine} data={{ ...context, anchor: noteLabel }} usage={usage} kind={v.kind} shows={shows}
-          {...(earlierFrom ? { earlierFrom } : {})}
-          {...(bible ? { bible } : {})}
-          onClose={() => { setSheet(null); setBible(null); }}
-          onMoreBibles={() => afterSheet(() => ctx.go('bible_explore', { unitId: v.unitId, languageId: v.languageId }))}
-          onReply={replyOn} onAddNote={addNote} />
-      ) : null}
-
-      {sheet === 'goesTo' && btHeard ? (
-        <Sheet visible title={t('review.screen.goesToTitle')} onClose={() => setSheet(null)}>
-          <Group>
-            {[false, true].map((bt) => {
-              const by = bt ? btHeard.by : version.by;
-              const on = toBt === bt;
-              return (
-                <HelpRow key={bt ? 'bt' : 'version'} of="review.goesTo">
-                  <Row icon={bt ? 'globe' : 'mic'}
-                    label={by === actorId ? t('checks.you') : ctx.name(by)} sub={bt ? checkName(btHeard.kindId, v.kinds) : versionTitle(version.n)}
-                    role="radio" selected={on} right={on ? <Ico name="check" size={20} color={C.primary} strokeWidth={3} /> : <View style={{ width: 20 }} />}
-                    help={bt ? t('review.screen.goesToBtHelp') : t('review.screen.goesToVersionHelp')} last={bt}
-                    onPress={() => { setToBt(bt); setSheet(null); }} />
-                </HelpRow>
-              );
-            })}
-          </Group>
-        </Sheet>
-      ) : null}
-
-      {sheet === 'who' ? (
-        <Sheet visible title={whoTitle}
-          sub={t('review.screen.whoSheetSub')} onClose={() => setSheet(null)}
-          footer={<PrimaryBtn label={t('common.done')} help={t('review.screen.sheetDoneHelp')} onPress={() => setSheet(null)} />}>
-          {logged && !group ? (
-            <Field value={givenBy} onChangeText={setGivenBy} autoCapitalize="words" placeholder={makes ? t('review.screen.whoMadeIt') : t('review.screen.whoReviewedIt')} />
-          ) : <PeopleCounter value={people} onChange={setPeople} />}
-          {/* Said aloud, it goes with the review as one of its recordings, and where names it (LAN-374). */}
-          {makes ? null : <VoiceNote ctx={ctx} label={!logged ? t('review.screen.sayWhoListens') : group ? t('review.screen.sayWhoListened') : t('review.screen.sayWhoReviewed')} hash={whoSaid?.hash ?? null}
-            onChange={(h, card) => setWhoSaid(h ? { hash: h, durationMs: card?.durationMs ?? 0, format: card?.format ?? 'm4a' } : null)} />}
-          {/* Already happened keeps where under Add details, with which version. */}
-          {logged ? null : <Field value={place} onChangeText={setPlace} placeholder={t('review.screen.wherePlaceholder')} help={t('review.screen.whereHelp')} />}
-        </Sheet>
-      ) : null}
-
-      {sheet === 'details' ? (
-        <Sheet visible title={t('review.screen.addDetails')} sub={t('review.screen.detailsSub')} onClose={() => setSheet(null)}
-          footer={<PrimaryBtn label={t('common.done')} help={t('review.screen.sheetDoneHelp')} onPress={() => setSheet(null)} />}>
-          <Field value={place} onChangeText={setPlace} placeholder={t('review.screen.wherePlaceholder')} help={t('review.screen.whereHelp')} />
-          {!makes ? (
-            <Block label={t('review.screen.evidence')} hint={t('review.screen.evidenceHint')}>
-              <VoiceNote ctx={ctx} label={t('review.screen.recordARetelling')} hash={evidence?.hash ?? null}
-                onChange={(h, card) => setEvidence(h ? { hash: h, durationMs: card?.durationMs ?? 0, format: card?.format ?? 'm4a' } : null)} />
-            </Block>
-          ) : null}
-        </Sheet>
-      ) : null}
-
-      {sheet === 'say' ? (
-        <Sheet visible title={logged ? t('review.screen.whatHappened') : t('review.screen.saySomething')}
-          sub={makes ? t('review.screen.saySubMakes') : logged ? t('review.screen.saySubLogged') : mine ? t('review.screen.saySubMine') : t('review.screen.saySub', { name: translator })}
-          onClose={() => setSheet(null)} footer={<PrimaryBtn label={t('common.done')} help={t('review.screen.sheetDoneHelp')} onPress={() => setSheet(null)} />}>
-          <VoiceNote ctx={ctx} label={logged ? t('review.screen.recordSummary') : t('common.sayIt')} hash={feedback?.hash ?? null}
-            onChange={(h, card) => { setSaidForChange(false); setFeedback(h ? { hash: h, durationMs: card?.durationMs ?? 0, format: card?.format ?? 'm4a' } : null); }} />
-          <Field value={comment} onChangeText={(text) => { setSaidForChange(false); setComment(text); }} placeholder={t('common.orTypeIt')} multiline />
-        </Sheet>
-      ) : null}
-
-      {askChange ? (
-        <Sheet visible title={t('review.screen.sendChangeTitle')} sub={t('review.screen.sendChangeSub')} onClose={() => setAskChange(false)}>
-          <PrimaryBtn label={t('review.screen.leaveItOut')} help={t('review.screen.leaveItOutHelp')} icon="check" busy={busy} onPress={() => { setAskChange(false); void save('looks_good', { withoutSaid: true }); }} />
-          <GhostBtn label={t('review.screen.sendItToo')} help={t('review.screen.sendItTooHelp')} icon="send" onPress={() => { setAskChange(false); void save('looks_good'); }} />
-        </Sheet>
-      ) : null}
-
-      {sheet === 'retell' ? (
-        <Sheet visible title={t('review.screen.recordListenerRetelling')} sub={t('review.screen.retellSub')} onClose={() => setSheet(null)}>
-          <View style={{ paddingVertical: space.lg }}>
-            <BigMic language={ctx.language} label={t('review.screen.tapRecordRetelling')} size={96} onClip={(clip) => { setEvidence(clip); setSheet(null); }} />
-          </View>
-        </Sheet>
-      ) : null}
-
-      <NotingSheet ctx={ctx} v={v} noting={noting} onClose={() => setNoting(null)} onAdd={addNote} />
-      {edited ? (
-        <EditNoteSheet ctx={ctx} note={edited} label={itemLabel(edited.anchor, look)} onClose={stopEditing}
-          onChange={(n) => setNotes((ns) => ns.map((x) => (x.id === n.id ? n : x)))}
-          onRemove={() => { setNotes((ns) => ns.filter((x) => x.id !== edited.id)); setEditing(null); }} />
-      ) : null}
-
-      <ReasonSheet visible={skipFor !== null} title={t('review.screen.skipTitle')}
-        sub={t('review.screen.skipSub')}
-        quickReasons={cantAnswerReasons()} confirmLabel={t('review.screen.skipConfirm')}
-        footnote={t('review.screen.skipFootnote')}
-        onClose={() => setSkipFor(null)}
-        onConfirm={({ reason }) => { if (skipFor) setSkipped((s) => ({ ...s, [skipFor]: reason })); setSkipFor(null); }} />
-      {wordsOf ? (
-        <ReviewKeyWordsSheet ctx={ctx} unitId={v.unitId} title={v.title} itemId={wordsOf} takeId={version.takeId} version={version.n} translator={translator}
-          onClose={() => setWordsOf(null)} />
-      ) : null}
+    <Screen key={`${stage}:${r.said.qi}:${why}`} footer={footer} header={header} bodyStyle={{ flexGrow: 1 }}>
+      {why ? <WhatShouldChange ctx={ctx} r={r} />
+        : stage === 'listen' ? <ListenStage ctx={ctx} r={r} n={n} />
+        : stage === 'questions' ? (question ? <QuestionStage ctx={ctx} r={r} q={question} /> : null)
+        : makes ? <MakeStage ctx={ctx} r={r} what={makes.what} /> : <DecideStage ctx={ctx} r={r} n={n} />}
+      <SaidSheets ctx={ctx} r={r} />
+      <ReviewingSheets ctx={ctx} r={r} n={n} />
     </Screen>
   );
-}
-
-/** What opening one of the check's helps does (decision 91), as help mode says it. */
-function helpRowHelp(h: CheckHelpRow): string {
-  if ('words' in h.open) return t('review.screen.helpWordsHelp');
-  if ('bible' in h.open) return t('review.screen.helpBibleHelp');
-  return h.open.screen === 'study_guide' ? t('review.screen.helpGuideHelp') : t('review.screen.helpNoteHelp');
 }
 
 // ---- Review by link (guest_review), as a preview ------------------------------------------------------
@@ -846,18 +251,8 @@ export function GuestReview(ctx: Ctx) {
 }
 
 const styles = StyleSheet.create({
-  goesWith: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: space.xs, paddingHorizontal: space.md, paddingVertical: space.sm,
-    borderRadius: radius.full, backgroundColor: TINT.amber },
   center: { textAlign: 'center' },
-  h1: { fontSize: T.xxl, fontWeight: '800', color: C.dark },
-  lead: { fontSize: T.base, color: C.muted, lineHeight: 23 },
-  verdictRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.md },
-  answer: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: space.lg, paddingVertical: space.xl },
-  qFoot: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   headActions: { flexDirection: 'row', alignItems: 'center' },
-  partRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: space.md },
-  rowRight: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  helpNotes: { paddingHorizontal: space.md, paddingBottom: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   brand: { width: 32, height: 32, borderRadius: 10, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
   voiceOff: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingHorizontal: space.md, paddingVertical: space.sm,
     borderRadius: 16, borderWidth: 1, borderColor: C.border, backgroundColor: TINT.gray, opacity: 0.7 },

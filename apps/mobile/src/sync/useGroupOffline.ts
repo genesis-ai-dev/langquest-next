@@ -3,7 +3,7 @@
  * passage's files are coming down: the hooks the download buttons share
  * (sync/offline.tsx), and the book screen's header and line (screens/map.tsx).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { noteExpected } from '../diagnostics/report';
 import { onStudyFiles, studyComing } from '../study/studyFiles';
@@ -52,7 +52,7 @@ function useGroupCost(ctx: Ctx, unitIds: readonly string[], shown: boolean): { a
   const { offlineCost, store } = ctx.language.blobs;
   const revision = useSlowly(ctx.language.revision, 5000);
   const current = useRef(key);
-  current.current = key;
+  useInsertionEffect(() => { current.current = key; });
   const ask = useCallback(async (): Promise<GroupCost> => {
     const c = key ? await offlineCost(key.split('\n')).catch((e: unknown) => { noteExpected('offline: group cost', e); return null; }) : null;
     const free = store?.roomBytes() ?? null;
