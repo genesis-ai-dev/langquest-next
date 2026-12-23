@@ -7,9 +7,18 @@
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
-import { button, divider, id, partRow, recordOffCamera, verseSpace } from './workspace';
+import { button, divider, id, recordOffCamera, verseSpace } from './workspace';
 
 const tile = (page: Page, verse: number) => page.getByRole('button', { name: new RegExp(`^Verse ${verse}$`) }).locator('visible=true').last();
+
+// The card of all the parts: the face drawn behind its header and rows, the first box of the innermost one that holds
+// both (GroupCard in apps/mobile/src/recording/recorder.tsx). Lit by itself, the light stops at the card's own edge,
+// where a part's row would take in the + marks that hang off it.
+const partsCard = (page: Page) => page.locator('div')
+  .filter({ has: button(page, /^Parts 1–5, 5 parts · /) })
+  .filter({ has: verseSpace(page, 5) })
+  .last()
+  .locator('xpath=./div[1]');
 
 export const giveEachPartItsVerse: Tutorial = {
   id: 'give-each-part-its-verse',
@@ -22,7 +31,7 @@ export const giveEachPartItsVerse: Tutorial = {
   steps: [
     {
       screen: 'workspace',
-      part: (page) => [button(page, /^Parts 1–5, 5 parts · /), ...partRow(page, 4)],
+      part: partsCard,
       say: "Here's how to give each part its verse.",
       stay: 0.3
     },
