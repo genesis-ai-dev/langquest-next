@@ -11,7 +11,8 @@ export const styles = StyleSheet.create({
     borderColor: C.border, paddingHorizontal: space.md, paddingVertical: space.md, ...shadow },
   playBtn: { width: 56, height: 56, borderRadius: 28, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
   backBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 1 },
-  scrubber: { height: target.min, justifyContent: 'center' },
+  // In by half the handle, which stays clear of the buttons at either end (as in audio/clipPlayer.tsx).
+  scrubber: { height: target.min, justifyContent: 'center', marginHorizontal: 9 },
   track: { height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden' },
   trackFill: { height: 6, borderRadius: 3, backgroundColor: C.primary },
   thumb: { position: 'absolute', top: (target.min - 18) / 2, width: 18, height: 18, borderRadius: 9, backgroundColor: C.primary, borderWidth: 2, borderColor: C.white },
