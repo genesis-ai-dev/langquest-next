@@ -2087,6 +2087,9 @@ Expected:
   Added for this language".
 - On "heaven {run}", the field's row says "Not set"; after "Noun", toast "Part of
   speech {run} is saved." and the row says "Noun". Everything is sent.
+- With the app in Bangla, the row "Key word fields" counts in Bangla digits
+  ("৯টির মধ্যে ৯টি দেখানো হচ্ছে"), on Reference material and on All
+  reference material.
 
 ### SETUP-082 Shared key words: add two, link them, link a word of Alpha's, note on the link
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto

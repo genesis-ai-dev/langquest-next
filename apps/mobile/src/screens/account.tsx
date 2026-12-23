@@ -794,7 +794,7 @@ export function SignOutConfirm(ctx: Ctx) {
   /** Drawn once, then again to be sure; the second time saves it and signs out. */
   async function drew(dots: number[]) {
     setPadKey((k) => k + 1);
-    if (!isPattern(dots)) { setError(t('account.lock.tooShort', { n: MIN_DOTS })); return; }
+    if (!isPattern(dots)) { setError(t('account.lock.tooShort', { n: formatNumber(MIN_DOTS) })); return; }
     if (first === null) { setFirst(dots); setError(''); return; }
     if (first.join() !== dots.join()) { setFirst(null); setError(t('account.lock.patternsDiffer')); return; }
     setBusy(true);

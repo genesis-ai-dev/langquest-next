@@ -25,6 +25,7 @@ import type { Ctx } from '../shell/ctx';
 import { screenTitle } from '../shell/flow';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { Header, Screen } from '../ui/kit';
 import { firstName } from '../ui/people';
 import { useLayout } from '../ui/useLayout';
@@ -81,7 +82,7 @@ export function BackTranslationBody({ ctx, v, kind, of, source: made }: {
 
   const partN = part ? part.index + 1 : null;
   const partVerse = part ? b.verseOf(part.index) : null;
-  const partLabel = partN ? [t('backTranslation.part', { n: partN }), partVerse].filter(Boolean).join(' · ') : '';
+  const partLabel = partN ? [t('backTranslation.part', { n: formatNumber(partN) }), partVerse].filter(Boolean).join(' · ') : '';
   const playerTitle = partN ? [t('backTranslation.barTitle', { language: heardLanguage, n: of.n, part: partN }), partVerse].filter(Boolean).join(' · ') : t('backTranslation.barTitleNoPart', { language: heardLanguage, n: of.n });
   const saved = <SavedMark status={savedStatus} help={t('saved.draftHelp')} />;
   return (
