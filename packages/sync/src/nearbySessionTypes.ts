@@ -189,7 +189,6 @@ export type NearbySessionEnd =
   /** The port failed, not the teammate: only the store can throw here. */
   | { how: 'failed'; error: string };
 
-/** Plain data for the screen. */
 /**
  * Where a session's time went and how much crossed the radio, for diagnostics (2026-12-23): a session said only how long it
  * took in all, so why one of 26 files took three minutes could not be told. Measures alone, never what moved or with whom.
@@ -213,6 +212,7 @@ export interface NearbySpent {
 
 export const emptySpent = (): NearbySpent => ({ linkUpMs: 0, docsMs: 0, filesMs: 0, ownMs: 0, filesIn: 0, filesOut: 0, textIn: 0, textOut: 0 });
 
+/** Plain data for the screen. */
 export interface NearbySessionReport {
   role: NearbyRole;
   ended: NearbySessionEnd;

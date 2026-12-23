@@ -165,8 +165,7 @@ export const NEARBY_DIAG_COPY_NO = ['versions', 'not-filled', 'not-allowed', 'no
  * `run`) says which card started it (`card`: `recordings`, `keep` or `all`) and whether it was for one teammate or everyone
  * here (`aim`); Connect starts none, and its taps are the room's `taps`. An iPhone's
  * room says how its Local Network question was answered (`localNet`).
- */
-/**
+ *
  * From 2026-12-23, where a session's time went and how much crossed the radio (`NearbySpent`), for one that took long to
  * say why: `linkUpMs` bringing up the link that moves files, `docsMs` on documents, `filesMs` on files, and `ownMs` this
  * phone's own work, such as reading its library, inside those and between them; `filesInKb` and `filesOutKb` the files
