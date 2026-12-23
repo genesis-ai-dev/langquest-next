@@ -1,5 +1,5 @@
 import '../src/backup/backupWords';
-import { apartLine, cardsIn, troubleHelp, type FolderTrouble, backupFileName, backupLine, backupNow, backupRecords, backupWorking, cardGoesLine, folderPlace, goesWithPhone, inBackupLine, keptTrouble, mayWorkAgain, setPasswordLine, holdsLine, missingLine, outcomeLine, restoredLines, type BackupOutcome, type BackupWaiting } from '../src/backup/backupModel';
+import { apartLine, BackupNoRoom, cardsIn, troubleHelp, type FolderTrouble, backupFileName, backupLine, backupNow, backupRecords, backupWorking, cardGoesLine, folderPlace, goesWithPhone, inBackupLine, keptTrouble, mayWorkAgain, setPasswordLine, holdsLine, missingLine, outcomeLine, restoredLines, roomGuard, type BackupOutcome, type BackupWaiting } from '../src/backup/backupModel';
 import { backupOrgs } from '../src/backup/backupOrgsModel';
 
 /** Backups' names and words (src/backup/backupModel.ts, docs/backups.md). */
@@ -289,5 +289,28 @@ describe('what the Set a password sheet says of the password set for a backup', 
     expect(setPasswordLine(true, null)).toBe('It becomes your password for signing in too, the next time this phone is online.');
     // The account has a password already: it is the one to type.
     expect(setPasswordLine(false, 'nyibol-deng-482')).toBe('Type the password you sign in with. You need it to open this backup later.');
+  });
+});
+
+describe('the room kept for recording', () => {
+  it('stops a write that would leave less than the room kept, counting what went since the room was last read', () => {
+    let free = 1_000;
+    let reads = 0;
+    const room = roomGuard(() => { reads += 1; return free; }, 500, 300);
+    room(200);
+    free -= 200;
+    room(100);
+    free -= 100;
+    // Read once for both: 1 000 less the 300 written leaves 700, and 250 more would leave 450.
+    expect(reads).toBe(1);
+    expect(() => room(250)).toThrow(BackupNoRoom);
+    expect(reads).toBe(2);
+    room(200);
+    expect(() => room(1)).toThrow(BackupNoRoom);
+  });
+
+  it('stops nothing when the phone does not say how much room is free', () => {
+    const room = roomGuard(() => null, 500);
+    expect(() => room(10_000_000)).not.toThrow();
   });
 });
