@@ -49,7 +49,15 @@
 # video, a change a person accepted goes to the agent team (user-issues.yml,
 # docs/agent-team.md), and once its pull request merged, `queue` films the
 # video again with tutorials.yml's workflow_dispatch.
+#
+# A run is one of two: the look, or the changes (`queue` and what follows it),
+# each in a line of its own, so a look of an hour holds up no change and a
+# change's run never takes the place of a look that waits. The schedule starts
+# both; an admin starts either on the ops dashboard with Run now
+# (docs/decisions/2026-12-23-run-now-on-each-stage-of-the-tutorial-videos.md).
 name: tutorial-review
+# The dashboard tells the two apart by this name (apps/admin/src/sources/videos.ts reviewRunsOf).
+run-name: ${{ (github.event.schedule == '20,50 * * * *' || inputs.changes) && 'Tutorial changes' || 'Tutorial look' }}
 
 on:
   schedule:
@@ -59,18 +67,23 @@ on:
     # The accepted changes: only the fix jobs run.
     - cron: '20,50 * * * *'
   workflow_dispatch:
+    inputs:
+      changes:
+        description: The accepted changes and the test films that are done, in place of the look
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   id-token: write
 
 concurrency:
-  group: tutorial-review
+  group: ${{ (github.event.schedule == '20,50 * * * *' || inputs.changes) && 'tutorial-review-changes' || 'tutorial-review-look' }}
   cancel-in-progress: false
 
 jobs:
   look:
-    if: github.event_name != 'schedule' || github.event.schedule == '0 10 * * *'
+    if: ${{ !(github.event.schedule == '20,50 * * * *' || inputs.changes) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -244,6 +257,7 @@ jobs:
   # (only with a Claude token; without one the look says so). Runs nothing of
   # what Claude wrote.
   queue:
+    if: ${{ github.event.schedule == '20,50 * * * *' || inputs.changes }}
     runs-on: ubuntu-latest
     # Room for Claude to read a few test films' findings, 5 minutes each at most (tutorial-review-test.mjs).
     timeout-minutes: 30

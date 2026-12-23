@@ -1,17 +1,18 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { page } from '../src/page';
 import { HELP } from '../src/pageHelp';
 import { VS_LOGIC } from '../src/pageVideoStages';
 import { STAGES, stageOf, videoStages, type StageRead, type VideoStages } from '../src/sources/videoStages';
-import type { FixedSuggestion, StatusFile, VideoRow } from '../src/sources/videos';
+import { reviewRuns, type FixedSuggestion, type StatusFile, type VideoRow } from '../src/sources/videos';
 
 // The queues of the tutorial videos (docs/decisions/2026-12-22-the-video-queues-as-a-map-and-a-calendar.md): which
 // stage each video waits for, what each stage did, and when it works next.
 
 interface Cards { pictures?: { picture: string; language?: string }[]; watch?: { label: string; links: { href: string }[] }[] }
 /** The page's own logic, as it runs there (pageVideoStages.ts VS_LOGIC). */
-const logic = new Function(`${VS_LOGIC}; return { STAGE, STAGE_KEYS, stFit, stSquares, stPerDay, stNext, stRuns, stTurns, stStep, cardPicture };`)() as {
+const logic = new Function(`${VS_LOGIC}; return { STAGE, STAGE_KEYS, stFit, stSquares, stPerDay, stNext, stRuns, stTurns, stStep, stRun, stTubeFull, cardPicture };`)() as {
   STAGE: Record<string, { name: string; how: string[] }>; STAGE_KEYS: string[];
   stFit: (n: number, w: number, h: number) => { s: number; cols: number };
   stSquares: (from: number, to: number, fit: { s: number; cols: number }, x: number, y: number) => string;
@@ -20,6 +21,8 @@ const logic = new Function(`${VS_LOGIC}; return { STAGE, STAGE_KEYS, stFit, stSq
   stRuns: (st: VideoStages, key: string, now: number, days: number) => { at: number; takes: number; left: number }[];
   stTurns: (st: VideoStages, key: string) => number | null;
   stStep: (key: string, value: number, way: number) => number | null;
+  stRun: (st: VideoStages, key: string, now: number, more: { plan: string; tubeFull: boolean; clock: (at: number) => string; cards: number; sent: number }) => { can: boolean; words: string; why: string } | null;
+  stTubeFull: (youtube: { days: { day: string; stop: string }[] } | undefined, now: number) => boolean;
   cardPicture: (a: Cards) => { picture?: { picture: string }; film?: string; label?: string } | null;
 };
 
@@ -30,7 +33,7 @@ const row = (keys: [string, ('bad' | 'warn' | 'info' | 'good')?][], over: Partia
 const suggestion = (over: Partial<FixedSuggestion>): FixedSuggestion => ({ id: 's', kind: 'script', tutorial: 'a', language: null, title: 't', detail: 'd', inputs: [], madeAt: AT, decision: null, decidedAt: null, reason: null,
   issue: null, issueUrl: null, clear: false, fix: null, ...over } as unknown as FixedSuggestion);
 const stages = (over: Partial<Parameters<typeof videoStages>[0]> = {}) => videoStages({ videos: [], films: [], suggestions: [], status: { en: { language: 'en', at: AT, videos: [] } as unknown as StatusFile },
-  read: null, lookRun: null, filming: null, found: {}, ...over }, NOW);
+  read: null, review: null, filming: null, found: {}, ...over }, NOW);
 
 describe('the stage a video waits for', () => {
   it('is where its problem is, the furthest one first, whatever YouTube or the filming still has to do', () => {
@@ -138,6 +141,49 @@ describe('the drawing\'s numbers', () => {
     expect(logic.cardPicture({ watch: [{ label: 'On YouTube now', links: [{ href: 'https://youtu.be/x' }] }, { label: 'The same film', links: [{ href: film + '#t=9' }] }] })).toEqual({ film: film + '#t=9', label: 'The same film' });
     expect(logic.cardPicture({ watch: [{ label: 'The newest film', links: [{ href: film }] }] })).toMatchObject({ film: film + '#t=3' });
     expect(logic.cardPicture({ watch: [{ label: 'On YouTube now', links: [{ href: 'https://youtu.be/x' }] }] })).toBeNull();
+  });
+});
+
+describe('Run now on each stage (docs/decisions/2026-12-23-run-now-on-each-stage-of-the-tutorial-videos.md)', () => {
+  const more = { plan: '', tubeFull: false, clock: (at: number) => new Date(at).toISOString().slice(11, 16), cards: 1, sent: 0 };
+  const busy = () => { const st = stages(); for (const k of STAGES) st.lines[k] = [[0, null]]; return st; };
+  const said = (st: VideoStages, over: Partial<typeof more> = {}) => STAGES.map((k) => logic.stRun(st, k, NOW, { ...more, ...over })!.words);
+  const run = (status: string, at = '2026-12-22T22:29:00Z') => ({ status, conclusion: null, at, url: 'https://github.com/r' });
+
+  it('starts each stage where something waits, and opens the cards where a person answers', () => {
+    expect(said(busy())).toEqual(['Run now', 'Run now', 'Answer now', 'Run now', 'Run now', 'Run now']);
+    expect(logic.stRun(busy(), 'up', NOW, more)).toBeNull();
+    // The filming tries every video, and the look reads comments and changes too, so both start with an empty line.
+    expect(said(stages(), { cards: 0 })).toEqual(['Run now', 'Run now', 'Nothing waits', 'Nothing waits', 'Nothing waits', 'Nothing waits']);
+  });
+
+  it('says that a stage runs or starts, and starts it only once', () => {
+    const st = busy();
+    st.lookRun = run('in_progress'); st.changeRun = run('pending'); st.filming.on = true;
+    expect(said(st)).toEqual(['Runs now', 'Runs now', 'Answer now', 'Starts soon', 'Starts soon', 'Run now']);
+    // Just pressed, and GitHub does not show the run yet; then it shows it, done.
+    const pressed = { sent: NOW - 10_000 };
+    expect(logic.stRun(busy(), 'change', NOW, { ...more, ...pressed })!.can).toBe(false);
+    const old = busy(); old.changeRun = run('completed', '2026-12-22T22:20:00Z');
+    expect(logic.stRun(old, 'change', NOW, { ...more, ...pressed })!.words).toBe('Starts soon');
+    old.changeRun = run('completed', '2026-12-22T22:29:52Z');
+    expect(logic.stRun(old, 'change', NOW, { ...more, ...pressed })!.can).toBe(true);
+    expect(logic.stRun(busy(), 'film', NOW, { ...more, sent: NOW - 121_000 })!.can).toBe(true);
+  });
+
+  it('does not offer what cannot start early: YouTube\'s day is full, or Claude\'s plan is', () => {
+    expect(said(busy(), { tubeFull: true, plan: 'Thu 5 PM' })).toEqual(['Run now', 'Claude\'s plan is full', 'Answer now', 'Claude\'s plan is full', 'Run now', 'Full until 08:00']);
+    expect(logic.stRun(busy(), 'look', NOW, { ...more, plan: 'Thu 5 PM' })!.why).toContain('It starts again Thu 5 PM.');
+    const day = (d: string, stop: string) => ({ days: [{ day: d, stop }] });
+    expect([day('2026-12-22', 'units'), day('2026-12-22', 'channel'), day('2026-12-21', 'units'), undefined].map((y) => logic.stTubeFull(y, NOW))).toEqual([true, false, false, false]);
+  });
+
+  it('tells a look from a run of the changes by the name the workflow gives each', () => {
+    const yml = readFileSync('.github/workflows/tutorial-review.yml', 'utf8');
+    expect(yml).toContain("&& 'Tutorial changes' || 'Tutorial look' }}");
+    const r = (display_title: string, n: number) => ({ display_title, status: 'completed', conclusion: 'success', created_at: AT, html_url: `https://github.com/r/${n}` });
+    expect(reviewRuns([r('Tutorial changes', 3), r('Tutorial changes', 2), r('Tutorial look', 1)])).toMatchObject({ look: { url: 'https://github.com/r/1' }, change: { url: 'https://github.com/r/3' } });
+    expect(reviewRuns([r('tutorial-review', 1)])).toEqual({ look: null, change: null });
   });
 });
 
