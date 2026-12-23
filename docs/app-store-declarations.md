@@ -121,6 +121,14 @@ Diagnostics → Performance Data as Play lists App info and performance →
 Diagnostics (collected, used for App Functionality and Analytics, not for
 tracking) before the first iPhone build with it goes to review.
 
+From 2026-12-23 the server also keeps, beside an iPhone's push token, the
+language the app shows there, so its alerts come in it, and deletes it with
+the token
+(docs/decisions/2026-12-23-an-alert-comes-in-the-language-the-app-shows.md).
+It is part of the **Identifiers → Device ID** entry the push token has
+(linked to the user, App Functionality, not for tracking): no App Privacy
+answer changes.
+
 From 2026-12-04 the account also keeps the languages a person says they know
 (Me → Languages I know), so their reviews show helps and Bibles in those
 languages first

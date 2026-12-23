@@ -18,9 +18,30 @@ describe("a script's English in another language", () => {
     // A numbering by the name before " · ", as its list shows it.
     expect(finds('Like most English Bibles', 'Como a maioria das Bíblias em inglês')).toBe(true);
     expect(finds(/^Like most English Bibles/, 'Como a maioria das Bíblias em inglês · 66 livros')).toBe(true);
-    // A name the app's own words have too, either way.
-    expect(finds('FIA passages', 'Passagens da FIA')).toBe(true);
     expect(finds('FIA passages', 'Passagens do FIA')).toBe(true);
+  });
+
+  // The app and the library say "FIA passages" alike today. The hosted library changes only when it is published, so a
+  // film takes either.
+  it('finds a name the app and the library word differently, either way', async () => {
+    vi.stubEnv('TUTORIAL_LANGUAGE', 'pt');
+    vi.resetModules();
+    vi.doMock('node:fs', async (original) => {
+      const fs = await original<typeof import('node:fs')>();
+      const readFileSync = (file: string, encoding: 'utf8') => {
+        const text = fs.readFileSync(file, encoding);
+        return file.endsWith('por.json') ? text.replaceAll('Passagens do FIA', 'Trechos da FIA') : text;
+      };
+      return { ...fs, readFileSync };
+    });
+    try {
+      const { inUi } = await import('./ui');
+      const r = inUi('FIA passages');
+      expect(r).toBeInstanceOf(RegExp);
+      expect(['Passagens do FIA', 'Trechos da FIA', 'Passagens'].map((shown) => (r as RegExp).test(shown))).toEqual([true, true, false]);
+    } finally {
+      vi.doUnmock('node:fs');
+    }
   });
 
   // The app writes a language's name small inside a sentence (apps/mobile/src/i18n/ownWords.ts): from

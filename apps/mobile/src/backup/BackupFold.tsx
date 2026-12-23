@@ -12,10 +12,10 @@ import { Disclosure, GhostBtn, PrimaryBtn, SwitchRow } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
-import { backupLine, backupNow, cardGoesLine, inBackupLine, outcomeLine, troubleHelp, type BackupRecords, type BackupWaiting } from './backupModel';
+import { backupLine, backupNow, cardGoesLine, folderPlace, inBackupLine, outcomeLine, troubleHelp, type BackupRecords, type BackupWaiting } from './backupModel';
 import { backupOrgs } from './backupOrgsModel';
 import { hasPasswordHere } from './backupPassword';
-import { backupOrgsHere, BACKUPS_BUILT, cardsHere, keptFolder, lookAtKept, onKeptUpdated, pickFolder, readRecords, stopFolder, stoppedSeen, unsentHere, updateFolder } from './backupPhone';
+import { backupOrgsHere, BACKUPS_BUILT, keptFolder, keptHere, lookAtKept, onKeptUpdated, pickFolder, readRecords, stickNow, stopFolder, stoppedSeen, unsentHere, updateFolder } from './backupPhone';
 import { RestoreSheet } from './RestoreSheet';
 import { CARD, SaveSheet, type SaveMode } from './SaveSheet';
 
@@ -44,6 +44,9 @@ export function BackupFold(props: {
   const [orgIds, setOrgIds] = useState<string[]>([]);
   const [records, setRecords] = useState<BackupRecords>({ saved: null, folder: null });
   const [folderOn, setFolderOn] = useState(false);
+  /** Whether the kept folder is on a stick, and whether Update was tapped with that stick out. */
+  const [onStick, setOnStick] = useState(false);
+  const [stickOut, setStickOut] = useState(false);
   /** The kept copy stopped by itself: said until this screen closes, and on Me until it is read here. */
   const [stopped, setStopped] = useState(false);
   const [waiting, setWaiting] = useState<BackupWaiting | null>(null);
@@ -58,6 +61,7 @@ export function BackupFold(props: {
     setRecords(await readRecords(actorId));
     const kept = await keptFolder(actorId);
     setFolderOn(!!kept?.on);
+    setOnStick(!!kept && folderPlace(kept.uri) === 'removable');
     if (kept?.lost) setStopped(true);
   }, [actorId]);
   const reread = useCallback(() => { void read().catch((e: unknown) => reportError('backup: read', e)); }, [read]);
@@ -95,16 +99,22 @@ export function BackupFold(props: {
     setBusy(key);
     void fn().catch((e: unknown) => reportError('backup', e)).finally(() => { going.current = false; setBusy(null); });
   };
-  const openSave = async (kind: 'save' | 'folder') => setSheet({ kind, passwordHere: await hasPasswordHere(actorId), cardIn: !!(await cardsHere())?.length });
+  const openSave = async (kind: 'save' | 'folder') => setSheet({ kind, passwordHere: await hasPasswordHere(actorId), cardIn: (await stickNow(actorId, kind === 'save' ? 'saved' : 'kept')).opens });
   const save = run('save', () => openSave('save'));
   const toggleFolder = run('folder', async () => {
     if (folderOn) { await stopFolder(actorId); setFolderOn(false); return; }
     await openSave('folder');
   });
-  /** The kept folder, picked before any sheet, since no password is asked: an iPhone's each time, Android's when it cannot be written. */
+  /** The kept folder, before any sheet, since no password is asked: an iPhone's reached with its stick in, or picked; Android's picked when it cannot be written. */
   const update = run('update', async () => {
-    const dir = await pickFolder(actorId, 'kept');
-    if (dir) setSheet({ kind: 'update', passwordHere: true, dir });
+    const here = CARD ? null : await keptHere(actorId);
+    setStickOut(here === 'out');
+    // Said once: on the next tap the person picks, in case the stick is in and the phone lists it where we do not look.
+    if (here === 'out' && !stickOut) return;
+    const dir = here && here !== 'out' ? here : await pickFolder(actorId, 'kept');
+    if (!dir) return;
+    setStickOut(false);
+    setSheet({ kind: 'update', passwordHere: true, dir });
   });
   const restore = () => setSheet({ kind: 'restore' });
   const close = () => { setSheet(null); reread(); };
@@ -158,6 +168,9 @@ export function BackupFold(props: {
           {!CARD ? (
             <View style={styles.under}>
               <GhostBtn label={t('backup.update')} icon="folder" help={t('backup.updateHelp')} busy={busy === 'update'} onPress={update} />
+              {/* No sheet comes before the picker, where one is needed, so what to tap there is said here. */}
+              {stickOut ? <Text style={txt.error} accessibilityLiveRegion="polite">{t('backup.stick.out')}</Text>
+                : onStick ? <Text style={txt.smMuted}>{t('backup.stick.update')}</Text> : null}
             </View>
           ) : again ? (
             // The card's folder was renamed or removed, or there is another card now: chosen here, it goes on with no password.

@@ -4,7 +4,7 @@
     "Bible book names (Arabic)": "Sunayen littattafan Littafi Mai Tsarki (Larabci)",
     "Bible book names (Bengali)": "Sunayen littattafan Littafi Mai Tsarki (Bangaranci)",
     "Bible book names (Burmese)": "Sunayen littattafan Littafi Mai Tsarki (Burmanci)",
-    "Bible book names (Chinese (Simplified))": "Sunayen littattafan Littafi Mai Tsarki (Sinanci (Mandarin))",
+    "Bible book names (Chinese (Simplified))": "Sunayen littattafan Littafi Mai Tsarki (Sauƙaƙaƙƙen Sinanci)",
     "Bible book names (English)": "Sunayen littattafan Littafi Mai Tsarki (Turanci)",
     "Bible book names (French)": "Sunayen littattafan Littafi Mai Tsarki (Faransanci)",
     "Bible book names (Hausa)": "Sunayen littattafan Littafi Mai Tsarki (Hausa)",
@@ -34,9 +34,9 @@
     "Like the Hebrew and Greek · 66 books": "Kamar Ibrananci da Hellenanci · littattafai 66",
     "Like the Latin Vulgate · 73 books (Catholic)": "Kamar Vulgate na Latin · littattafai 73 (Katolika)",
     "New Testament chapters (English)": "Babobin Sabon Alkawari (Turanci)",
-    "OpenBible: long sections": "OpenBible: dogayen sassa",
-    "OpenBible: short sections": "OpenBible: gajerun sassa",
-    "OpenBible: usual sections": "OpenBible: sassa na yau da kullum",
+    "OpenBible: long sections": "OpenBible: dogayen ɓangarori",
+    "OpenBible: short sections": "OpenBible: gajerun ɓangarori",
+    "OpenBible: usual sections": "OpenBible: ɓangarori na yau da kullum",
     "Oral Review Path": "Hanyar Bita ta Baka",
     "Original (Hebrew and Greek)": "Na asali (Ibrananci da Hellenanci)",
     "Quick Check": "Duba da Sauri",
@@ -48,14 +48,14 @@
     "Spoken Oral Method": "Hanyar Baka ta Magana",
     "Standard Bible Flow": "Daidaitaccen Tsarin Littafi Mai Tsarki",
     "Vulgate": "Vulgate",
-    "unfoldingWord chunks": "Gutsuttsuren unfoldingWord"
+    "unfoldingWord chunks": "Gutsuttsuran unfoldingWord"
   },
   "descriptions": {
     "Peer and back translation together, then the community, then a consultant before sign-off.": "Duban abokin aiki da fassarar baya tare, sa'an nan al'umma, sa'an nan mashawarci kafin amincewa ta ƙarshe.",
     "A peer listens, then the coordinator signs off.": "Abokin aiki yana saurara, sa'an nan mai gudanarwa ya ba da amincewa ta ƙarshe.",
-    "Community playback and retelling together, then sign-off.": "Kunna wa al'umma da sake ba da labari tare, sa'an nan amincewa ta ƙarshe.",
+    "Community playback and retelling together, then sign-off.": "Kunna wa al'umma da sake faɗa tare, sa'an nan amincewa ta ƙarshe.",
     "A consultant must check it before sign-off.": "Dole ne mashawarci ya duba shi kafin amincewa ta ƙarshe.",
-    "No reviews: a passage is done once it is recorded.": "Babu bita: nassi ya kammala da zarar an nadi shi.",
-    "Peer review of the first draft, community check of the second, back translation, consultant sessions until approved, then a local check of the polished recording.": "Duban abokin aiki na daftari na farko, duban al'umma na na biyu, fassarar baya, zama da mashawarci har sai an amince, sa'an nan duban gida na rikodin da aka gama."
+    "No reviews: a passage is done once it is recorded.": "Babu bita: nassi ya kammala da zarar an naɗa shi.",
+    "Peer review of the first draft, community check of the second, back translation, consultant sessions until approved, then a local check of the polished recording.": "Duban abokin aiki na daftari na farko, duban al'umma na daftari na biyu, fassarar baya, zama da mashawarci har sai an amince, sa'an nan duban 'yan gari na naɗin da aka gama."
   }
 }
