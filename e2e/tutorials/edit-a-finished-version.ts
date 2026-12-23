@@ -124,7 +124,20 @@ export const editAFinishedVersion: Tutorial = {
     {
       screen: 'passage_record',
       part: (page) => button(page, /^1\. Record\. Version 2 · /),
-      say: 'Version 2 is finished, and the team can hear it. The checks stay done.'
+      say: 'Version 2 is finished, and the team can hear it.'
+    },
+    {
+      screen: 'passage_record',
+      // The Record row and all the checks do not fit on the screen together: the list scrolls the checks up first.
+      first: async (page) => {
+        const checks = (await page.getByTestId('path-same-time').locator('visible=true').first().boundingBox())!;
+        await page.mouse.move(checks.x + checks.width / 2, checks.y);
+        await page.mouse.wheel(0, checks.y - 100);
+        await page.waitForTimeout(600);
+      },
+      // From the first checks' border to the last check, lit as one box.
+      part: (page) => [page.getByTestId('path-same-time').locator('visible=true').first(), id(page, 'team-row-final')],
+      say: 'The checks stay done.'
     },
     {
       screen: 'passage_record',
