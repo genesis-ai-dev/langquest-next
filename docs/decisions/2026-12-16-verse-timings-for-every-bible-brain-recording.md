@@ -56,3 +56,10 @@ dashboard's line `timings-jobs-failed`, and so the issue it files, comes only
 when 10 or more jobs fail in 24 hours: that is a fault of the run, as on
 2026-12-19 (606 in half an hour). Before, one failed job kept LAN-517 open for
 good. The Verse timings page still lists each one.
+
+Amended (2026-12-22, Caleb Koster): 8 aligners at once, not 16. On the evening
+of 2026-12-22 the reason above came true: with the tutorial films, the 16 held
+most of the about 60 machines GitHub lends, and a pull request took about 13
+minutes in the merge queue, up to 20, where it usually takes 7. The run ends
+about twice as late for what is left. A chapter already timed stays saved, and
+the next aligner goes on from there.
