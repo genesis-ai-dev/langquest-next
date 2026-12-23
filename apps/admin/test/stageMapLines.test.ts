@@ -249,6 +249,21 @@ describe('lines that join, when a person moves the part they share', () => {
   });
 });
 
+describe('today\'s map', () => {
+  it('goes from left to right: each line leaves at the right and goes in at the left, and the usual way is a row', () => {
+    const b = board();
+    for (const [key, r] of Object.entries(b.route())) expect([r.leave, r.enter], key).toEqual(['right', 'left']);
+    const at = (id: string) => b.stages.find((s) => s.id === id)!;
+    for (const row of [['film', 'right', 'tube', 'youtube'], ['look', 'change', 'testfilm', 'passed', 'vmerge'], ['who', 'fix', 'tests', 'may', 'merge', 'live', 'gone', 'closed']]) {
+      expect(new Set(row.map((id) => at(id).y)).size, row.join(' ')).toBe(1);
+      row.slice(1).forEach((id, i) => expect(at(id).x).toBeGreaterThan(at(row[i]!).x));
+    }
+    // Only a way back goes left: a retry, or work that a person sends back.
+    const back = b.edges().filter((e) => at(e.from).area === at(e.to!).area && at(e.to!).x <= at(e.from).x).map((e) => e.key);
+    expect(back.sort()).toEqual(['answer/ok', 'gone/no', 'passed/no', 'tests/no', 'vmerge/out', 'vperson/ok', 'yes/again', 'yes/ok']);
+  });
+});
+
 describe('arrange', () => {
   it('puts no stage on another, and each after the one that sends work to it', () => {
     const b = board();
