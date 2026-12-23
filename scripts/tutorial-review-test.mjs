@@ -143,7 +143,7 @@ export async function askClaude(prompt, { system, schema, task }) {
   const { CLAUDE_CODE } = await import('./claude-plan.mjs');
   const { annotation, messagesOf, recordOf } = await import('./claude-usage.mjs');
   const cwd = mkdtempSync(join(tmpdir(), 'test-film-'));
-  const args = ['-y', CLAUDE_CODE, '-p', '--model', 'sonnet', '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--setting-sources', '',
+  const args = ['-y', CLAUDE_CODE, '-p', '--model', 'sonnet', '--effort', 'high', '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--setting-sources', '',
     '--system-prompt', system, '--json-schema', JSON.stringify(schema)];
   // Only what npx and Claude Code need: this step holds GitHub's tokens too.
   const env = Object.fromEntries(['PATH', 'HOME', 'LANG', 'TMPDIR', 'CLAUDE_CODE_OAUTH_TOKEN'].flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])));
