@@ -248,7 +248,11 @@ describe('tutorial-review.mjs', () => {
     it('runs every 30 minutes, the look only at 10:00, at the Worker\'s door for fixes', () => {
       expect(yml).toContain("- cron: '0 10 * * *'");
       expect(yml).toContain("- cron: '20,50 * * * *'");
-      expect(jobs.look).toContain("if: github.event_name != 'schedule' || github.event.schedule == '0 10 * * *'");
+      // A run is the look or the changes, each in a line of its own; Run now on the dashboard starts either.
+      const changes = "github.event.schedule == '20,50 * * * *' || inputs.changes";
+      expect(jobs.look).toContain(`if: \${{ !(${changes}) }}`);
+      expect(jobs.queue).toContain(`if: \${{ ${changes} }}`);
+      expect(yml).toContain(`group: \${{ (${changes}) && 'tutorial-review-changes' || 'tutorial-review-look' }}`);
       expect(FIXES_PATH).toBe(`${REVIEW_PATH}/fixes`);
       expect([...FIXABLE_KINDS]).toEqual(['script', 'screen', 'voice', 'instruction']);
       expect(FIXABLE).toEqual([...FIXABLE_KINDS]);

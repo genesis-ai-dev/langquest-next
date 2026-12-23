@@ -19,8 +19,10 @@ export type StageKey = (typeof STAGES)[number];
 
 /** diag.ops_tutorial_stages(): the numbers an admin set, and Claude's looks of the last 14 days, newest first. */
 export interface StageRead { settings: (TutorialSettings & { setAt: string | null }) | null; looks: { at: string; runUrl: string; suggested: number }[] }
-/** A look an admin started from the dashboard, as GitHub has it: the newest one. */
-export interface LookRun { status: string; conclusion: string | null; at: string; url: string }
+/** A run of tutorial-review.yml, by the schedule or by Run now, as GitHub has it. */
+export interface ReviewRun { status: string; conclusion: string | null; at: string; url: string }
+/** The newest look, and the newest run that makes the changes and reads the test films; null: none of the last runs is one. */
+export interface ReviewRuns { look: ReviewRun | null; change: ReviewRun | null }
 
 export interface VideoStages {
   /** The videos that wait before each stage, by their place in Videos.videos, the longest wait first, and since when. */
@@ -35,11 +37,12 @@ export interface VideoStages {
   settings: TutorialSettings & { setAt: string | null };
   /** The looks, newest first; null before migration *_tutorial_stage_settings.sql. */
   looks: StageRead['looks'] | null;
-  lookRun: LookRun | null;
+  lookRun: ReviewRun | null;
+  changeRun: ReviewRun | null;
   /** Each video's place now as a few letters (placeCode), by its place in Videos.videos: the last frame of the map's slider. */
   codes: string[];
-  /** The filming: languages filmed now, those that wait for their turn, and runs that wait for this one to end. */
-  filming: { now: number; wait: number; queued: number; url: string | null };
+  /** The filming: whether a run works, the languages filmed now, those that wait for their turn, and runs that wait for this one to end. */
+  filming: { on: boolean; now: number; wait: number; queued: number; url: string | null };
 }
 
 const DAYS = 14;
@@ -89,7 +92,7 @@ export function videoStages(input: {
   suggestions: readonly FixedSuggestion[];
   status: Partial<Record<string, StatusFile>>;
   read: StageRead | null;
-  lookRun: LookRun | null;
+  review: ReviewRuns | null;
   filming: Filming | null;
   found: VideoStages['found'];
 }, now = Date.now()): VideoStages {
@@ -138,6 +141,6 @@ export function videoStages(input: {
   }
   const jobs = (input.filming?.jobs ?? []).filter((j) => j.language);
   const read = input.read?.settings;
-  return { lines, up, codes, found: input.found, days, done, settings: read ? { ...settingsOf(read), setAt: read.setAt ?? null } : { ...SETTING_DEFAULTS, setAt: null }, looks: input.read?.looks ?? null, lookRun: input.lookRun,
-    filming: { now: jobs.filter((j) => j.state === 'running').length, wait: jobs.filter((j) => j.state === 'waiting').length, queued: input.filming?.queued ?? 0, url: input.filming?.run?.url ?? null } };
+  return { lines, up, codes, found: input.found, days, done, settings: read ? { ...settingsOf(read), setAt: read.setAt ?? null } : { ...SETTING_DEFAULTS, setAt: null }, looks: input.read?.looks ?? null, lookRun: input.review?.look ?? null, changeRun: input.review?.change ?? null,
+    filming: { on: !!input.filming?.run && input.filming.run.status !== 'completed', now: jobs.filter((j) => j.state === 'running').length, wait: jobs.filter((j) => j.state === 'waiting').length, queued: input.filming?.queued ?? 0, url: input.filming?.run?.url ?? null } };
 }
