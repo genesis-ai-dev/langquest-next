@@ -20,11 +20,11 @@
       "goesNever": "Jika ponsel hilang atau diambil, salinan ini ikut hilang. Simpan juga cadangan, dan jauhkan dari ponsel.",
       "where": "Setelah ini, ponsel bertanya di mana menyimpannya. Ketuk tiga garis di bagian atas, pilih Kartu SD, lalu buat folder baru di sana.",
       "again": "Pilih lagi folder itu, atau folder lain di kartu memori. Tidak perlu kata sandi.",
-      "notCard": "Folder itu tidak ada di kartu memori. Ketuk tiga garis di bagian atas dan pilih Kartu SD. Jika tidak ada, gunakan Simpan cadangan."
+      "notCard": "Folder itu tidak ada di kartu memori. Ketuk tiga garis di bagian atas dan pilih “Kartu SD”. Jika tidak ada, gunakan “Simpan cadangan”."
     },
     "update": "Perbarui cadangan",
     "updateHelp": "Pilih folder cadangan di flashdisk. Hanya yang baru yang ditulis, dan kata sandi tidak diminta.",
-    "doneHelp": "Menutup ini dan kembali ke Sinkronisasi dan offline.",
+    "doneHelp": "Menutup ini dan kembali ke “Sinkronisasi dan offline”.",
     "cancelHelp": "Menghentikannya. Anda bisa memulai lagi nanti.",
     "line": {
       "never": "Belum ada cadangan yang disimpan",
@@ -89,7 +89,7 @@
       "done": "Tersimpan",
       "doneLine": "Isinya {{holds}}.",
       "parts_other": "Terdiri dari {{count, number}} file. Simpan semuanya bersama-sama.",
-      "eject": "Sebelum melepas kartu atau flashdisk, buka setelan penyimpanan ponsel dan ketuk Keluarkan. Lalu simpan jauh dari ponsel.",
+      "eject": "Sebelum melepas kartu atau flashdisk, buka pengaturan penyimpanan ponsel dan ketuk “Keluarkan”. Lalu simpan jauh dari ponsel.",
       "wait": "Tunggu beberapa detik, lalu cabut flashdisk dan simpan jauh dari ponsel.",
       "cloud": "Folder itu milik aplikasi lain. Cadangan aman setelah aplikasi itu mengunggahnya.",
       "unsure": "Pastikan folder ini bukan di ponsel itu sendiri. Cadangan di sana ikut hilang jika ponsel hilang.",
@@ -163,7 +163,7 @@
     },
     "upload": {
       "title": "Unggah cadangan",
-      "help": "Jika ponsel rekan tim hilang atau diambil, unggah cadangan yang ia simpan. Server menerima pekerjaan yang boleh Anda kirimkan, dan menyimpan file paling lama 7 hari.",
+      "help": "Jika ponsel rekan tim hilang atau diambil, unggah cadangan yang dia simpan. Server menerima pekerjaan yang boleh Anda kirimkan, dan menyimpan file paling lama 7 hari.",
       "pick": "Pilih file cadangan",
       "pickHelp": "Pilih semua file cadangan. Unggahan yang terhenti akan lanjut dari tempat berhentinya saat Anda memilih file yang sama lagi.",
       "pickFolder": "Pilih folder cadangan",

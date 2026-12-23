@@ -98,7 +98,7 @@ describe('blue check code email (decisions.md 173)', () => {
     expect(c.text).toContain(`bible-society.example.\n\n${meaning}\n\n`);
     expect(c.html).toContain(`<p>${meaning}</p>`);
     const fr = verificationCodeContent(parseCodeMessage({ ...code, locale: 'fr' }, now)!, now);
-    expect(fr.text).toContain('Une coche bleue signifie que l\'équipe LangQuest a vérifié cette organisation.');
+    expect(fr.text).toContain('Une coche bleue signifie que l’équipe LangQuest a vérifié cette organisation.');
   });
   it('is written in the admin\'s language, right to left where it reads that way', () => {
     const fr = verificationCodeContent(parseCodeMessage({ ...code, locale: 'fr' }, now)!, now);
