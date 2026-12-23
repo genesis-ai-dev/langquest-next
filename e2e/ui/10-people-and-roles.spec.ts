@@ -877,7 +877,7 @@ test('PEOPLE-026 The only one who can manage roles keeps that role', async ({ pa
   // ADMIN's own row is "You".
   await text(page, 'You').first().click();
   await expect(text(page, 'You are the only one who can manage roles')).toBeVisible();
-  await expect(text(page, 'Give someone else a role with Manage roles first. Then this role can change, or be removed.')).toBeVisible();
+  await expect(text(page, 'First give someone else a role with “Make and change roles”. Then this role can change, or be removed.')).toBeVisible();
   await expect(text(page, 'Remove from organization')).toHaveCount(0);
   // A role without Manage roles cannot be saved.
   await page.getByRole('radio', { name: 'Coordinator', exact: true }).locator('visible=true').first().click();

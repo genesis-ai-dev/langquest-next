@@ -462,7 +462,7 @@ test('AUTH-026 A new person joins by pasting a one-person invite @p0', async ({ 
   const coord = world().accounts.COORD.name;
   await openSignedOut(page);
   await openScan(page);
-  await expect(text(page, 'Tap Scan to use the camera')).toBeVisible();
+  await expect(text(page, 'Tap Scan QR code to use the camera')).toBeVisible();
   await expect(button(page, 'Scan QR code')).toBeVisible();
   await paste(page, PASTE, invite.link);
   await expect(text(page, 'Invite for Test Person')).toBeVisible();
@@ -794,7 +794,7 @@ test('AUTH-039 An expired invite', async ({ page }) => {
   await button(page, 'Clear this invite').click();
   await expect(text(page, "This invite can't be used")).toBeHidden();
   await expect(text(page, 'Invite for Test Person')).toBeHidden();
-  await expect(text(page, 'Tap Scan to use the camera')).toBeVisible();
+  await expect(text(page, 'Tap Scan QR code to use the camera')).toBeVisible();
 });
 
 test('AUTH-040 An invite already used by someone else', async ({ page }) => {
