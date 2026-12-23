@@ -66,6 +66,7 @@
       "waiting": "Enregistrements en attente",
       "retrying": "Les enregistrements ont besoin d’une connexion plus rapide. Vérifiez que le Wi-Fi est activé sur les deux téléphones. Nouvel essai automatique.",
       "shared": "Modifications et enregistrements partagés. Le reste se termine la prochaine fois.",
+      "busy": "Partage en cours avec quelqu’un d’autre. Nouvel essai automatique.",
       "missed": "Pas terminé. Nouvel essai automatique."
     },
     "connect": "Se connecter",
@@ -145,6 +146,7 @@
       "title": "Partage à pleine vitesse avec {{name}}",
       "titleAll": "Partage à pleine vitesse avec les coéquipiers présents",
       "line": "L’écran reste allumé. Il s’arrête tout seul quand vous êtes à jour, au plus tard à {{time}}.",
+      "joinLine": "Quand votre iPhone demande à rejoindre le Wi-Fi d’un coéquipier, acceptez. Il le demande chaque fois que les téléphones se connectent.",
       "stop": "Arrêter",
       "stopHelp": "Arrête le partage à pleine vitesse. Le Partage à proximité continue tout seul."
     },
@@ -188,6 +190,7 @@
       "changeSaved": "Sauvegardé. Ce que vous avez ajouté arrive quand un coéquipier qui l’a est à proximité, ou dès que vous êtes en ligne.",
       "keepClose": "Gardez les deux téléphones proches, avec LangQuest ouvert.",
       "tapThereSub": "Ces fichiers ont besoin d’une connexion plus rapide. Demandez à {{name}} de toucher Partager les enregistrements sur son téléphone, et gardez les deux téléphones proches.",
+      "busySub": "Le téléphone de {{name}} partage en ce moment avec quelqu’un d’autre. Ce téléchargement commence ensuite. Gardez les deux téléphones proches.",
       "partialSub": "{{here, number}} des {{total, number}} fichiers qu’il avait sont ici. Le reste viendra d’un autre coéquipier ou par internet.",
       "doneBibleLaterSub": "Sauvegardé depuis le téléphone de {{name}}. L’audio de la Bible viendra quand ce téléphone aura internet : il ne peut pas être partagé entre téléphones.",
       "partialBibleLaterSub": "{{here, number}} des {{total, number}} fichiers qu’il avait sont ici. Le reste viendra d’un autre coéquipier ou par internet. L’audio de la Bible vient seulement par internet : il ne peut pas être partagé entre téléphones.",

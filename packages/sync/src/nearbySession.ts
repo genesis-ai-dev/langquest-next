@@ -18,9 +18,9 @@ import { checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, op
 import { packable, packMessage } from './nearbyPack';
 import { NEARBY_HOST_FOR_RUN_MS, NEARBY_SESSION_DEFAULTS, type NearbySessionOptions, type NearbySessionTunables } from './nearbySessionOptions';
 import {
-  COPY_LABELS_ABILITY, COPY_LIBRARY_ABILITY, COPY_SHARED_ABILITY, DOC_SIZES_ABILITY, DOCS_AFTER_EVENTS_ABILITY, DOCS_AFTER_FILES_ABILITY, FILES_WHEN_WANTED_ABILITY, JOIN_DIRECT_ABILITY,
-  JOIN_EXCHANGE_ABILITY, JOIN_WORK_SET_ABILITY, LIB_HELD_SIZES_ABILITY, LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, NEARBY_NAMES_REPORTED, NEARBY_PASS_USED_UP, PACKED_ABILITY,
-  UNITS_HELD_ABILITY,
+  COPY_LABELS_ABILITY, COPY_LIBRARY_ABILITY, COPY_SHARED_ABILITY, DOC_SIZES_ABILITY, DOCS_AFTER_EVENTS_ABILITY, DOCS_AFTER_FILES_ABILITY, FILES_AFTER_DOCS_ABILITY, FILES_WHEN_WANTED_ABILITY,
+  JOIN_DIRECT_ABILITY, JOIN_EXCHANGE_ABILITY, JOIN_WORK_SET_ABILITY, LIB_HELD_SIZES_ABILITY, LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, NEARBY_NAMES_REPORTED, NEARBY_PASS_USED_UP,
+  ONE_ASK_ABILITY, PACKED_ABILITY, UNITS_HELD_ABILITY,
   type ByeReason, type HaveMessage, type HelloMessage, type HoldingsMessage, type NearbyAttempt, type NearbyRole, type NearbySessionEnd, type NearbySessionReport,
   type NearbyTapNeed, type Radios
 } from './nearbySessionTypes';
@@ -117,7 +117,7 @@ export class NearbySession {
       send: (m) => this.send(m), next: () => this.next(), took: () => { this.reading = null; }, take: () => this.take(), takeLink: () => this.takeLink(),
       expect: (t) => this.expect(t), stash: this.stash, local: (work) => this.local(work), moved: () => this.moved()
     };
-    this.copyStep = new NearbyCopyStep(wire, () => this.heldPlan !== null);
+    this.copyStep = new NearbyCopyStep(wire, () => this.heldPlan !== null || this.wantsAgain);
     this.filesStep = new NearbyFilesStep(wire, { holdings: () => this.holdings, linkUp: () => !this.over && !this.stopped && !this.stalled, tune: this.tune });
   }
 
@@ -179,10 +179,37 @@ export class NearbySession {
     // The rest of the language's documents last, over whatever link the files left (2026-12-07, LAN-388): guides and
     // Bible books for passages nobody here keeps never hold up the recordings.
     if (split) {
+      this.wantsAgain = moveFiles && this.filesStep.roundAfterDocs();
       if (asks) await this.copyStep.topUp('rest');
       await this.copyStep.docsAfterEvents();
+      if (this.wantsAgain) await this.filesAfterDocs();
     }
     await this.doneStep(moveFiles);
+  }
+
+  /** The other phone may say `wants` a second time while this one still asks for documents (`files-after-docs`). */
+  private wantsAgain = false;
+
+  /**
+   * After the rest of the documents (`files-after-docs`, 2026-12-23): the files the documents of this session name move on
+   * the same link, where they waited for the next session. Each phone says whether it wants any once it has asked for all
+   * the documents it will, so by both `wants` neither has more to ask; a phone no document came to wants none.
+   */
+  private async filesAfterDocs(): Promise<void> {
+    const came = (this.report.topUp?.kept ?? 0) > 0 || !!this.report.copy;
+    const count = came ? await this.filesStep.afterDocs() : 0;
+    const theirs = await this.sayWants(count > 0, count, true);
+    this.wantsAgain = false;
+    if (count > 0 || theirs.files) await this.filesStep.runAfterDocs();
+  }
+
+  /** Both say whether they want files; one still asking for documents is answered meanwhile, where `late`. */
+  private async sayWants(files: boolean, count: number, late: boolean): Promise<Extract<Message, { t: 'wants' }>> {
+    const [, theirs] = await Promise.all([
+      this.send({ t: 'wants', files, count }),
+      this.readUntil('wants', (m) => (late && m.t === 'copy-ask' ? this.copyStep.serveCopy(m) : Promise.reject(new SayBye('protocol', `${m.t} before wants`))))
+    ]);
+    return theirs;
   }
 
   /**
@@ -207,11 +234,7 @@ export class NearbySession {
     const plan = this.heldPlan!;
     this.heldPlan = null;
     const { want: mine, count } = await this.local(() => this.wantsFiles()).catch(() => ({ want: true, count: 0 }));
-    const late = this.copyStep.docsServedLate();
-    const [, theirs] = await Promise.all([
-      this.send({ t: 'wants', files: mine, count }),
-      this.readUntil('wants', (m) => (late && m.t === 'copy-ask' ? this.copyStep.serveCopy(m) : Promise.reject(new SayBye('protocol', `${m.t} before wants`))))
-    ]);
+    const theirs = await this.sayWants(mine, count, this.copyStep.docsServedLate());
     this.report.files.wanted = { mine, theirs: theirs.files };
     if (!mine && !theirs.files) return false;
     this.link = await this.bringUp(this.link, plan);
@@ -333,6 +356,9 @@ export class NearbySession {
     await link.close().catch(() => undefined);
   }
 
+  /** While an iPhone's person may be reading the question to join, nothing moves for as long as an attempt has: the stall clock waits that much longer. */
+  private askingMs = 0;
+
   private moved(): void {
     this.lastMoved = this.opt.time.now();
     this.opt.onProgress?.(this.report);
@@ -351,7 +377,7 @@ export class NearbySession {
         return;
       }
       if (this.localWork > 0) continue;
-      if (this.opt.time.now() - this.lastMoved >= (this.filesStep.moving > 0 || this.newcomerOpening ? this.tune.fileStallMs : this.tune.stallMs)) {
+      if (this.opt.time.now() - this.lastMoved >= (this.filesStep.moving > 0 || this.newcomerOpening ? this.tune.fileStallMs : this.tune.stallMs + this.askingMs)) {
         this.stalled = true;
         await this.closeQuietly(this.link);
         return;
@@ -567,7 +593,7 @@ export class NearbySession {
     const files = !join ? !!opt.files : newcomer ? exchange : !!opt.files;
     const libraryFiles = !join ? !!(opt.files?.reference && opt.library) : newcomer ? !!newcomer.exchange?.library : !!(opt.files?.reference && opt.library);
     return [
-      ...(files ? ['files'] : []), ...(join?.as === 'inviter' ? ['let-in'] : []), ...(opt.copy ? ['starting-copy'] : []), JOIN_DIRECT_ABILITY, PACKED_ABILITY,
+      ...(files ? ['files'] : []), ...(join?.as === 'inviter' ? ['let-in'] : []), ...(opt.copy ? ['starting-copy'] : []), JOIN_DIRECT_ABILITY, ONE_ASK_ABILITY, PACKED_ABILITY,
       ...(opt.copy || (opt.library && !join) ? [COPY_LIBRARY_ABILITY] : []),
       ...(opt.copy?.labels || (opt.library?.labels && !join) ? [COPY_LABELS_ABILITY] : []),
       ...(opt.copy?.shared || (opt.library?.shared && !join) ? [COPY_SHARED_ABILITY] : []),
@@ -575,6 +601,7 @@ export class NearbySession {
       ...(opt.library?.sizes && !join ? [DOC_SIZES_ABILITY] : []),
       ...(opt.files && opt.arrange && !join ? [FILES_WHEN_WANTED_ABILITY] : []),
       ...(libraryFiles ? [LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, LIB_HELD_SIZES_ABILITY] : []),
+      ...(libraryFiles && !join ? [FILES_AFTER_DOCS_ABILITY] : []),
       ...(opt.files?.unitsHeld && opt.keep.noteUnitsHeld && !join ? [UNITS_HELD_ABILITY] : []),
       ...(exchange ? [JOIN_EXCHANGE_ABILITY] : []),
       ...(exchange && libraryFiles ? [JOIN_WORK_SET_ABILITY] : [])
@@ -1027,9 +1054,10 @@ export class NearbySession {
     // Their `arrange` says they passed this phone's `hello`.
     const handed = opt.role === 'i' ? this.handOnNow() : null;
     if (handed) await this.send({ t: 'discovery-key', ...handed });
-    // This phone's Hello always lists it, so theirs decides.
+    // This phone's Hello always lists both, so theirs decides.
     const joinDirect = !!this.theirHello?.can.includes(JOIN_DIRECT_ABILITY);
-    const plan = opt.role === 'i' ? arrangePlan(mine, theirs.radios, opt.arrange?.order, { joinDirect }) : arrangePlan(theirs.radios, mine, opt.arrange?.order, { joinDirect });
+    const oneAsk = !!this.theirHello?.can.includes(ONE_ASK_ABILITY);
+    const plan = opt.role === 'i' ? arrangePlan(mine, theirs.radios, opt.arrange?.order, { joinDirect, oneAsk }) : arrangePlan(theirs.radios, mine, opt.arrange?.order, { joinDirect, oneAsk });
     this.radiosSaid = { mine, theirs: theirs.radios };
     // A hotspot this phone makes under the switch for a tapped partner, the only one it makes (2026-12-08): the session ends by `hostForRunMs`.
     this.hostsForRun = mine.hostsForRun === true && !mine.hotspot && plan.some((a) => a.kind === 'hotspot' && a.host === opt.role);
@@ -1063,11 +1091,12 @@ export class NearbySession {
   private async bringUp(pipe: NearbyLink, plan: readonly NearbyAttempt[]): Promise<NearbyLink> {
     // What is still being packed goes first: nothing but the arrangement may reach a teammate that is arranging.
     await this.packing;
+    this.askingMs = plan.some((a) => a.asks) ? this.tune.askMs : 0;
     const link = await bringUp({
-      role: this.opt.role, crypto: this.crypto, wifi: this.keys!.wifi, arrange: this.opt.arrange, time: this.opt.time, attemptMs: this.tune.attemptMs, report: this.report,
+      role: this.opt.role, crypto: this.crypto, wifi: this.keys!.wifi, arrange: this.opt.arrange, time: this.opt.time, attemptMs: this.tune.attemptMs, askMs: this.tune.askMs, report: this.report,
       readyWithin: (l) => this.readyWithin(l), readOne: (l) => this.readOne(l), closeQuietly: (l) => this.closeQuietly(l),
       next: () => this.next(), took: () => { this.reading = null; }, moved: () => this.moved(), noteUpFailed: (err) => this.noteUpFailed(err)
-    }, pipe, plan);
+    }, pipe, plan).finally(() => { this.askingMs = 0; });
     // A read still open on the pipe is the next step's while the pipe is the link, and nobody's once another link is.
     if (link !== pipe) this.reading = null;
     return link;

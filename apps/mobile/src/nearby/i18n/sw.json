@@ -66,6 +66,7 @@
       "waiting": "Rekodi zinasubiri",
       "retrying": "Rekodi zinahitaji muunganisho wa kasi zaidi. Hakikisha Wi-Fi imewashwa kwenye simu zote mbili. Itajaribu tena.",
       "shared": "Mabadiliko na rekodi zimeshirikiwa. Zilizobaki zitakamilika wakati ujao.",
+      "busy": "Inashiriki na mtu mwingine sasa. Itajaribu tena.",
       "missed": "Haikumaliza. Itajaribu tena."
     },
     "connect": "Unganisha",
@@ -145,6 +146,7 @@
       "title": "Inashiriki kwa kasi kamili na {{name}}",
       "titleAll": "Inashiriki kwa kasi kamili na wenzako walio hapa",
       "line": "Skrini hubaki ikiwaka. Husimama yenyewe mkishasasishwa, isizidi {{time}}.",
+      "joinLine": "iPhone yako ikiuliza kama ijiunge na Wi-Fi ya mwenzako wa timu, kubali. Inauliza kila mara simu zinapounganishwa.",
       "stop": "Simamisha",
       "stopHelp": "Husimamisha kushiriki kwa kasi kamili. “Shiriki na walio karibu” huendelea kushiriki yenyewe."
     },
@@ -188,6 +190,7 @@
       "changeSaved": "Imehifadhiwa. Ulichoongeza kitakuja mwenzako aliye nacho akiwa karibu, au ukiwa mtandaoni.",
       "keepClose": "Weka simu zote mbili karibu, LangQuest ikiwa wazi.",
       "tapThereSub": "Faili hizi zinahitaji muunganisho wa kasi zaidi. Mwombe {{name}} aguse Shiriki rekodi kwenye simu yake, na uweke simu zote mbili karibu.",
+      "busySub": "Simu ya {{name}} inashiriki na mtu mwingine sasa. Upakuaji huu utaanza baada ya hapo. Weka simu zote mbili karibu.",
       "partialSub": "Faili {{here, number}} kati ya {{total, number}} ilizokuwa nazo zipo hapa. Zilizobaki zitakuja kutoka kwa mwenzako mwingine au mtandaoni.",
       "doneBibleLaterSub": "Imehifadhiwa kutoka kwenye simu ya {{name}}. Sauti ya Biblia itakuja simu hii ikiwa mtandaoni: haiwezi kushirikiwa kati ya simu.",
       "partialBibleLaterSub": "Faili {{here, number}} kati ya {{total, number}} ilizokuwa nazo zipo hapa. Zilizobaki zitakuja kutoka kwa mwenzako mwingine au mtandaoni. Sauti ya Biblia inakuja mtandaoni tu: haiwezi kushirikiwa kati ya simu.",

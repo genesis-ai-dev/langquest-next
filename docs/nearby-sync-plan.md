@@ -192,7 +192,8 @@ phones in China; speeds are reports, not measurements.
 3. **Move.** One phone hosts a Wi-Fi Direct group, and the other joins by name and
    passphrase (`WifiP2pConfig.Builder`, Android 10 and later), then they use sockets.
    Android and the phone maker choose the band, so speed varies widely. A phone asks for 5
-   GHz only when both report it, and retries with any band if that fails.
+   GHz only when both report it, and retries with any band if that fails. Where an iPhone joins,
+   its person is asked each time, so there is no second group (`one-ask`, 15.31).
 4. **If Wi-Fi will not come up.** A local-only hotspot is tried next, with a system dialog
    on the joining phone, and failing that, events still move over Bluetooth while audio
    waits.
@@ -1562,7 +1563,12 @@ documents come before Have. `docs-after-files` (2026-12-07, LAN-388) says a phon
 (`docsThisLanguageSetsUp`), and for the rest of its list after the files, on any link; then each
 says `done` once it has asked all it will, answers asks until the other's, and only after both
 says its holding, ended by `holdings-end`. Both must say it (Documents a language uses, In the
-order of what matters, below). `files-when-wanted` (2026-11-24, review P3) says a phone over the
+order of what matters, below). `files-after-docs` (2026-12-23) says a phone says `wants` a second
+time once it has asked for the rest of the documents, and moves the files they name before `done`
+(In the order of what matters, below); both must say it, and a join never does. `one-ask`
+(2026-12-23) says a phone works out one Wi-Fi Direct attempt where an iPhone joins an Android, and
+gives each network the iPhone joins a minute (`askMs`), for the question iOS asks its person
+(15.31); both must say it. `files-when-wanted` (2026-11-24, review P3) says a phone over the
 Bluetooth pipe arranges the link that moves files before the events but brings it up only after
 them, if either phone's `wants` says files should move (it lacks a recording it needs or
 reviews, a backup the other holds, a library file its kept passages need or text the other can
@@ -2186,7 +2192,8 @@ What goes over Bluetooth is steps 1 to 3 of a session: the opening, `you-first` 
 never comes up, the pipe carries on with steps 4, 6 and 8, for events alone. The GATT server
 hosts, or the other phone if `radios` says the server cannot. For the hotspot, a phone says it
 cannot join with `joinHotspot: false`, so the other joins and it hosts, and if neither can join
-that kind is skipped. Both sides work this out from `arrange`, so they agree on who sends `host`.
+that kind is skipped. Both sides work this out from `arrange` and the abilities both Hellos list,
+so they agree on who sends `host`.
 The order tried is Wi-Fi Direct, the
 hotspot, then staying on the pipe. That order, retries and deadlines are arguments from
 JavaScript. For Wi-Fi Direct JavaScript chooses a name in Android's usual form,
@@ -2617,11 +2624,26 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   Hello, a starting copy if one is wanted, the events both ways, the documents the language is set
   up with, `wants` and the link that moves files, holdings, the recordings and library files in
   5.6's order (asked for, needed, open for review, a team's guide pictures and audio, backups,
-  Bible chapter audio), the rest of the documents, `done`, holdings, the passages held whole and
+  Bible chapter audio), the rest of the documents, a second `wants` and the files those documents
+  name (`files-after-docs`, below), `done`, holdings, the passages held whole and
   `final`. On 2026-12-07 a teammate's new takes came over the pipe again and again, and
   their recordings never did: FIA's guides and the Bibles' books went over the pipe before either
   phone said it wanted files, up to a minute a session, and each session was cut by then. Over
   Wi-Fi they had gone before the events, with no limit. An older teammate's sessions go as before.
+- **The files of documents that came** (2026-12-23, `files-after-docs`; the amendment to the same
+  decision). A guide that came with the rest of the documents had its pictures and audio wait for
+  the next session, which on an iPhone is another "wants to join Wi-Fi network". Between phones
+  that both say it, on a link that moves files, each says `wants` again once it has asked for every
+  document it will (`filesAfterDocs`), and answers the other's `copy-ask` until the other's. A phone
+  that no document came to wants none. One that some came to first waits until its app has worked
+  out what the kept passages need of them (`NearbyFileMoves.reference.settled`, the platform's
+  `needsSettled`): the app reads the new guides after they are saved, and finds a Bible's chapters
+  and the notes' pictures some seconds later. That is 10 seconds at least, 2 with nothing changed,
+  and 30 at most. It then names its library files again and takes from what the teammate's `lib-held`
+  said (`heardLibrary`), whose list it keeps again with the files it can now name. If either wants
+  some, both run the files step once more (`runAfterDocs`), for library files alone: never one listed
+  before in the session, and past `fileBytes` only what the person asked to save. A guide that
+  cannot be worked out in time leaves its files to the next session, as before.
 - **Again after the events** (2026-11-24, review item 15). Documents are asked for before Have,
   from the state as it was, so an event in the session can name a template, flow, book names or
   material no ask covered. Once the events are in, a phone works out what it lacks again
@@ -5697,6 +5719,7 @@ added:
   files they lack known, `useLibraryNeedsWatch`), or 30 seconds after the tap (`saveAskDue`,
   `NEARBY_SAVE_SETTLE_MS`, 2026-12-02). A session that began before the ask ends the save only
   when every file came or room ran out; otherwise the save waits and asks the room again.
+  A session also asks, before it ends, for the files of guides it brought (`files-after-docs`, 5.12).
 - **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of what the teammate's phone
   can bring, every recording counted, sent to the server or not, and still checking while a passage is
   not worked out; `partsFromTeammate`, 2026-12-16), then
@@ -6372,6 +6395,53 @@ asked by the room either. What changed:
   Wi-Fi; Keep sharing; and Connect.
 - **Tests.** `localNetModel.test.ts`, `nearbyAwdl.test.ts`, `shareNearbyModel.test.ts`. Not yet run on two
   iPhones: read `localNet`, `cardsRecordings` and each session's `link` after a fresh install on both.
+
+### 15.31 One connection for a book, and words that say who with (2026-12-23)
+
+The decisions are `docs/decisions/2026-12-23-an-iphone-is-asked-to-join-one-network-a-session.md` and the
+2026-12-23 amendments to `docs/decisions/2026-12-07-a-session-sends-the-work-first-and-the-library-last.md`
+and `docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md`. In Carl's test an Android that
+held Exodus, an Android it had let in offline and an iPhone that held Genesis shared both books with no
+internet. All three ended with what they needed, but the iPhone was asked to join an Android's Wi-Fi several
+times, a book that was coming offered to be downloaded, one that was not downloaded offered nothing, and the
+full-speed card named a teammate whose phone was busy with the other. What changed:
+
+- **A guide's files come with it** (sync, `files-after-docs`, 5.12, The files of documents that came).
+- **One Wi-Fi Direct question** (sync, `one-ask`, `arrangePlan`). Where an iPhone joins an Android's group,
+  the plan has one Wi-Fi Direct attempt, at 5 GHz where both have it. If the Android cannot make that group it
+  makes one on any band in the same attempt, before anyone is asked (`bringUp`). Then the hotspot, as before.
+  So a session asks twice at most, where it asked three times.
+- **A minute to answer.** An attempt that asks (`NearbyAttempt.asks`) has `askMs` (60 seconds) on both phones
+  in place of `attemptMs`, and the iPhone's join `askMs` less the 10 seconds the host may take
+  (`NearbyLinkRadio.join`'s `deadlineMs`). The session's stall clock waits `askMs` longer while a link is
+  arranged (`askingMs`), since nothing moves while a person reads. What it costs: where nobody answers, the
+  two phones go on over Bluetooth after two minutes, not a minute and a half. A Cancel still ends the
+  asking at once, for ten minutes (15.25).
+- **It says so first.** On an iPhone the full-speed card, the cards whose tap brings an Android's Wi-Fi and the
+  sheet of a save that waits for it say to tap Join, and that the phone asks each time (`nearby.share.joinLine`).
+- **Who with** (`sharingNow`). The full-speed card names the teammate of the session under way, whoever it was
+  tapped for. Tapped for one teammate with nothing across yet, it says it waits for their phone.
+- **Busy.** A teammate that answers `busy` has the row "Sharing with someone else now. It will try again."
+  (`TeammateState` `busy`), where it read "Did not finish". It is no session, so it leaves no line among them.
+  A save's sheet says the same of its teammate (`NearbySave.busy`, `nearby.save.busySub`) until a session with
+  them. A busy phone says so before Hello, so only its tag tells who it is.
+- **A book that is coming is not offered** (`comingAlready`). While a session brings files and every passage of
+  the book or chapter is kept, its progress shows, not "Download from Sam's phone": a session asks for all
+  that kept passages lack. With a passage not kept the offer stays, since a download adds it.
+- **A book not downloaded is offered** though its recordings are all here as backups (`useNearbyBringer`,
+  `bestTeammateVia`). Only kept passages count what they lack, so nothing had said that a teammate held its
+  guides' files. The Map now works out the book's list from up to three teammates in range, those who hold most
+  library files first, and offers the one whose phone brings most (`teammateBrings`: not key words' recordings,
+  which every book shares, nor text). Each reads the book's guides, so only a book's page does it: an outline's
+  sections do not.
+- **Both phones need the update** for the first three; with an older one a session goes as before. The rest is
+  each phone's own. All of it is JavaScript.
+- **Not done.** Giving the Android's group the same name each time might let an iPhone join again with no
+  question. Apple's documentation does not promise it and no phone has shown it, so it waits for a test.
+- **Tests.** `libraryFiles.test.ts` (the second round), `nearbySession.test.ts` (one network, time to answer),
+  `nearbyLink.test.ts`, `nearbySaveModel.test.ts`, `nearbySaveStore.test.ts`, `nearbyRunModel.test.ts`,
+  `shareNearbyModel.test.ts`, `teammateList.test.ts`. Not yet run on phones: read each session's `link`,
+  `libGot` and how many sessions a book took.
 
 ## 16. Sources
 
