@@ -10,7 +10,8 @@ export const styles = StyleSheet.create({
   chip: { minHeight: target.min, borderRadius: radius.full, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg },
   chipOn: { backgroundColor: C.primary, borderColor: C.primary },
   chipLabel: { fontSize: T.base, fontWeight: '700', color: C.dark },
-  round: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.border, backgroundColor: C.card },
+  // 48pt round. A word wider than the circle widens it (Amharic's Note), as the large player's Note does.
+  round: { minWidth: target.min, height: target.min, borderRadius: target.min / 2, paddingHorizontal: space.xs, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.border, backgroundColor: C.card },
   // The field rule's smallest text (13pt, PLAN.md section 12); a tight line keeps it under the icon in 48pt.
   roundWord: { fontSize: T.xs, lineHeight: 14, fontWeight: '800', marginTop: -1 },
   mini: { backgroundColor: C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: C.border, padding: space.sm + 2, gap: space.xs },
