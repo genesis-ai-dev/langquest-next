@@ -5508,7 +5508,9 @@
       "keptHelp": "The small device mark means it is kept on this device.",
       "downloadingHelp": "The small arrow mark means it is still downloading to this device.",
       "changedHelp": "The flag means its sections changed after it was recorded.",
-      "stepsHelp": "The small marks are its checks: a tick is done, a clock is waiting, a bubble has feedback."
+      "stepsHelp": "The small marks: a green microphone for the recording, then one for each step of its checks.",
+      "partlyHelp": "Half green: some of the checks in this step are done, not all.",
+      "mustPassHelp": "An outlined mark: this step must pass before the steps after it."
     }
   },
   "reports": {

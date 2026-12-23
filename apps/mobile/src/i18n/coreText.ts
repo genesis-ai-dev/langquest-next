@@ -63,7 +63,7 @@ export function kindOf(state: LanguageState, kindId: string): KindDef {
 }
 
 /** A flow step by its kinds: "Peer Review + Back Translation". */
-export function stepName(kinds: KindDef[], step: FlowStep): string {
+export function stepName(kinds: KindDef[], step: Pick<FlowStep, 'kindIds'>): string {
   return step.kindIds.map((id) => localKind(kinds.find((k) => k.id === id) ?? { id, name: id, description: '', usualReviewer: '' }).name).join(' + ');
 }
 
@@ -84,7 +84,7 @@ export function passageSummary(s: PassageGlance, kinds: KindDef[], actorId: stri
     case 'yourTurn': return t('core.summary.yourTurn', { kind: kind(sum.kindId) });
     case 'waitingOnTeam': return t('core.summary.waitingOnTeam', { team: sum.team ?? t('core.summary.theReviewTeam'), kind: kind(sum.kindId) });
     case 'waitingOnPerson': return t('core.summary.waitingOnPerson', { name: sum.who ? name(sum.who) : t('core.summary.aReviewer'), kind: kind(sum.kindId) });
-    case 'next': return t('core.summary.next', { step: stepName(kinds, sum.step) });
+    case 'next': return t('core.summary.next', { step: stepName(kinds, sum) });
     case 'version': return t('core.summary.version', { n: sum.n });
   }
 }

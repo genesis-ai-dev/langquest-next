@@ -5508,7 +5508,9 @@
       "keptHelp": "Ƙaramar alamar na'ura tana nufin an ajiye shi a wannan na'ura.",
       "downloadingHelp": "Ƙaramar alamar kibiya tana nufin har yanzu ana sauke shi zuwa wannan na'ura.",
       "changedHelp": "Alamar tuta tana nufin ɓangarorinsa sun canja bayan an naɗa shi.",
-      "stepsHelp": "Ƙananan alamomin dubawarsa ne: ✓ an gama, agogo yana jira, kumfa yana da sharhi."
+      "stepsHelp": "Ƙananan alamomin: makirufo kore na naɗin sautin, sa'an nan ɗaya ga kowane matakin dubawarsa.",
+      "partlyHelp": "Rabi kore: an gama wasu daga cikin dubawar wannan mataki, ba duka ba.",
+      "mustPassHelp": "Alamar da layi ya kewaye: dole a kammala wannan mataki kafin matakan da ke bayansa."
     }
   },
   "reports": {

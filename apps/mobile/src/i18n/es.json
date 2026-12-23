@@ -5708,7 +5708,9 @@
       "keptHelp": "La pequeña marca de dispositivo significa que está guardado en este dispositivo.",
       "downloadingHelp": "La pequeña marca de flecha significa que todavía se está descargando en este dispositivo.",
       "changedHelp": "La bandera significa que sus secciones cambiaron después de que se grabó.",
-      "stepsHelp": "Los símbolos pequeños son sus verificaciones: una marca significa lista; un reloj, en espera; un globo, con comentarios."
+      "stepsHelp": "Los símbolos pequeños: un micrófono verde para la grabación y luego uno por cada paso de sus verificaciones.",
+      "partlyHelp": "Mitad verde: algunas verificaciones de este paso están hechas, pero no todas.",
+      "mustPassHelp": "Un símbolo rodeado por una línea: este paso debe aprobarse antes de los pasos siguientes."
     }
   },
   "reports": {

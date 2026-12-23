@@ -4,6 +4,7 @@ import {
 } from '@langquest-next/core';
 import { badgeCounts, pathCount } from '../src/passage/pathCountModel';
 import { pathSteps, teamRuns, teamSteps, type PathInput } from '../src/passage/pathModel';
+import { hasStepMarks, stepMarks, stepMarksHelp } from '../src/passage/stepMarksModel';
 
 /**
  * The passage path (decision 71, demo ADR-033), read from a real event log:
@@ -230,5 +231,78 @@ describe("the Map's badge counts the path's steps", () => {
     const takeId = derivePassage(l.state(), 'luk15').latest!.takeId;
     l.run('ayen', (c) => c.recordReview({ commandId: 'r1', takeIds: [takeId], kindId: 'peer', outcome: 'needs_changes', via: 'app', comment: 'Verse 4.' }));
     expect(shows()).toBe(false);
+  });
+});
+
+describe("a passage row's small marks: one for each step after the recording's", () => {
+  const line = (l: ReturnType<typeof language>) => passageLine(derivePassage(l.state(), 'luk15'));
+  const marks = (l: ReturnType<typeof language>) => stepMarks(line(l)).map((m) => m.state).join(' ');
+  /** The marks that say their step is behind the passage are as many as the badge counts, after Record. */
+  const agrees = (l: ReturnType<typeof language>) =>
+    expect(stepMarks(line(l)).filter((m) => m.state === 'approved' || m.state === 'skipped').length + 1).toBe(pathCount(line(l), false).behind);
+  const recorded = () => {
+    const l = language();
+    l.record('akol', 'h1');
+    const takeId = derivePassage(l.state(), 'luk15').latest!.takeId;
+    const says = (id: string, kindId: string, outcome: 'looks_good' | 'needs_changes', via: 'app' | 'logged' = 'app') =>
+      l.run('ayen', (c) => c.recordReview({ commandId: id, takeIds: [takeId], kindId, outcome, via, ...(outcome === 'needs_changes' ? { comment: 'Verse 4.' } : {}) }));
+    return { l, says };
+  };
+
+  it('only once something is recorded', () => {
+    const l = language();
+    expect(hasStepMarks(line(l))).toBe(false);
+    l.record('akol', 'h1');
+    expect(hasStepMarks(line(l))).toBe(true);
+    expect(marks(l)).toBe('todo todo todo locked');
+    expect(stepMarks(line(l)).map((m) => m.checkpoint)).toEqual([false, false, true, false]);
+    agrees(l);
+  });
+
+  it('a step with one of its two checks done is partly done, and turns green with the count', () => {
+    // Why: a green tick stood beside "2/6" and the number did not move (Carl, 2026-12-23).
+    const { l, says } = recorded();
+    says('r1', 'peer', 'looks_good');
+    expect(marks(l)).toBe('partly todo todo locked');
+    agrees(l);
+    // Asked of someone, the other check does not hide what is done: the row's line names whom it waits on.
+    l.run('lead', (c) => c.ask({ commandId: 'a1', unitId: 'luk15', what: 'review', kindId: 'bt', profileId: 'ayen' }));
+    expect(marks(l)).toBe('partly todo todo locked');
+    says('r2', 'bt', 'looks_good');
+    expect(marks(l)).toBe('approved todo todo locked');
+    agrees(l);
+  });
+
+  it('feedback shows before what is done, and a step nobody has begun can be asked', () => {
+    const { l, says } = recorded();
+    l.run('lead', (c) => c.ask({ commandId: 'a1', unitId: 'luk15', what: 'review', kindId: 'community', profileId: 'ayen' }));
+    expect(marks(l)).toBe('todo asked todo locked');
+    l.run('lead', (c) => c.depart({ commandId: 'd1', unitId: 'luk15', type: 'skip', kindId: 'bt', reason: 'No bilingual speaker yet.' }));
+    says('r1', 'peer', 'needs_changes');
+    expect(marks(l)).toBe('suggestions asked todo locked');
+    agrees(l);
+  });
+
+  it('a checkpoint logged afterwards is still to do, and one moved past is grey, never green', () => {
+    const { l, says } = recorded();
+    says('r1', 'peer', 'looks_good');
+    l.run('ayen', (c) => c.depart({ commandId: 'd1', unitId: 'luk15', type: 'skip', kindId: 'bt', reason: 'No bilingual speaker yet.' }));
+    l.run('ayen', (c) => c.depart({ commandId: 'd2', unitId: 'luk15', type: 'skip', kindId: 'community', reason: 'The rains.' }));
+    says('r2', 'consultant', 'looks_good', 'logged');
+    expect(marks(l)).toBe('approved skipped todo locked');
+    agrees(l);
+    const checkpoint = derivePassage(l.state(), 'luk15').steps.find((s) => s.step.checkpoint)!;
+    l.run('lead', (c) => c.depart({ commandId: 'd3', unitId: 'luk15', type: 'override', stepId: checkpoint.step.id, reason: 'The consultant is away.' }));
+    expect(marks(l)).toBe('approved skipped skipped todo');
+    agrees(l);
+  });
+
+  it('help mode explains the marks this row shows, and no others', () => {
+    const { l, says } = recorded();
+    expect(stepMarksHelp(line(l))).toBe('The small marks: a green microphone for the recording, then one for each step of its checks. '
+      + 'An empty circle: not done yet. A lock: it waits until a must-pass check is done. An outlined mark: this step must pass before the steps after it.');
+    says('r1', 'peer', 'looks_good');
+    expect(stepMarksHelp(line(l))).toContain('Half green: some of the checks in this step are done, not all.');
+    expect(stepMarksHelp(line(l))).not.toContain('green tick');
   });
 });
