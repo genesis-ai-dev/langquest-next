@@ -9,7 +9,7 @@ import type { LanguageDraft } from '../checks/languageDraftModel';
 import { isBool, isRecord, isString, isStringList, isStringOrNull, listOf, recordOf } from '../drafts/draftModel';
 import type { LanguoidHit } from './languoidModel';
 import type { NewOne } from './newLanguage';
-import type { FlowPage, LanguagePage, MaterialPage } from './newLanguageModel';
+import type { FlowPage, LanguagePage } from './newLanguageModel';
 import type { LanguageScope } from './orgAdmin';
 
 export interface NewLanguageKept {
@@ -28,7 +28,6 @@ export interface NewLanguageKept {
   existing: string[];
   scope: LanguageScope;
   chosenBooks: string[];
-  materialPage: MaterialPage;
   ticked: Record<string, boolean>;
   flowPage: FlowPage;
   flowKey: string | null;
@@ -83,7 +82,7 @@ export function isNewLanguageKept(x: unknown): x is NewLanguageKept {
     && (x['picked'] === null || isHit(x['picked'])) && isStringOrNull(x['filled']) && isBool(x['many'])
     && isStringOrNull(x['joins']) && isString(x['newCluster']) && isString(x['clusterTitle'])
     && listOf(isNewOne)(x['batch']) && isStringList(x['existing']) && oneOf('nt', 'ot', 'all', 'custom')(x['scope'])
-    && isStringList(x['chosenBooks']) && oneOf('languages', 'material')(x['materialPage'])
+    && isStringList(x['chosenBooks'])
     && recordOf(isBool)(x['ticked'])
     && oneOf('pick', 'checks')(x['flowPage']) && isStringOrNull(x['flowKey']) && isBool(x['moreFlows'])
     && (x['readsPicked'] === null || isStringList(x['readsPicked'])) && isTranslate(x['translate'])

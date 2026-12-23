@@ -31,22 +31,20 @@ describe('new language wizard rules', () => {
       .toEqual(fresh.copyFlow({ commandId: 'c', name: 'Quick', kinds: DEFAULT_KINDS, steps }));
   });
   it('goes back one page of a step first, then a step', () => {
-    const at = { languagePage: 'team', materialPage: 'material', flowPage: 'pick' } as const;
+    const at = { languagePage: 'team', flowPage: 'pick' } as const;
     expect(backTarget(1, at)).toEqual({ languagePage: 'name' });
     expect(backTarget(2, at)).toEqual({ step: 1 });
-    expect(backTarget(3, { ...at, materialPage: 'languages' })).toEqual({ materialPage: 'material' });
     expect(backTarget(4, { ...at, flowPage: 'checks' })).toEqual({ flowPage: 'pick' });
     expect(backTarget(3, at)).toEqual({ step: 2 });
   });
   it('names every page apart, so each opens at its top', () => {
-    const at = { languagePage: 'name', materialPage: 'material', flowPage: 'pick' } as const;
+    const at = { languagePage: 'name', flowPage: 'pick' } as const;
     const pages = [
       pageOf(0, at, 'what', false),
       pageOf(1, at, 'what', false),
       pageOf(1, { ...at, languagePage: 'team' }, 'what', false),
       ...(['what', 'why', 'how', 'numbered', 'ways'] as const).map((q) => pageOf(2, at, q, false)),
       pageOf(3, at, 'ways', false),
-      pageOf(3, { ...at, materialPage: 'languages' }, 'ways', false),
       pageOf(4, at, 'ways', false),
       pageOf(4, { ...at, flowPage: 'checks' }, 'ways', false),
       pageOf(4, { ...at, flowPage: 'checks' }, 'ways', true)

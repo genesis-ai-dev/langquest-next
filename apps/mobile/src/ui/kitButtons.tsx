@@ -160,6 +160,18 @@ export function Chip(props: { label: string; on: boolean; onPress: () => void; i
   );
 }
 
+/** A pill of something chosen, with × to take it off; none when it must stay (`onRemove` left out). */
+export function RemovableChip(props: { label: string; removeLabel: string; removeHelp?: string; onRemove?: (() => void) | undefined; disabled?: boolean }) {
+  return (
+    <View style={[styles.chip, styles.removable, !props.onRemove && { paddingRight: space.lg }]}>
+      <Text style={[styles.chipLabel, { color: C.dark }]}>{props.label}</Text>
+      {props.onRemove ? (
+        <IconBtn name="close" label={props.removeLabel} {...(props.removeHelp ? { help: props.removeHelp } : {})} onPress={props.onRemove} disabled={!!props.disabled} bg="transparent" color={C.primary} size={target.min - 3} />
+      ) : null}
+    </View>
+  );
+}
+
 /** Pills in a row that scrolls sideways (filters, a long list of places); a few tabs within a screen wrap instead (ChipWrap). */
 export function ChipRow(props: { children: ReactNode }) {
   return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingVertical: 2 }}>{props.children}</ScrollView>;
@@ -257,6 +269,8 @@ const styles = StyleSheet.create({
   quiet: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: target.min, paddingHorizontal: space.sm, flexShrink: 1, maxWidth: '100%' },
   quietLabel: { color: C.muted, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
   chip: { minHeight: target.min, borderRadius: radius.full, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.lg, flexShrink: 1 },
+  // What is chosen is filled, with no edge of its own; the × is a full tap and ends the pill.
+  removable: { backgroundColor: C.light, borderColor: C.light, paddingRight: 0, gap: 0 },
   chipLabel: { fontSize: T.sm, fontWeight: '700', flexShrink: 1 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   mirroredSwitch: { ...alwaysLtr, transform: [{ scaleX: -1 }] }

@@ -9,6 +9,9 @@ import type { LibraryDoc } from '@langquest-next/core';
 import { setKindOf, type GuideSet, type SetMember } from './guideSets';
 import { docCodes, sameCodes, sameLanguage } from './languages';
 
+/** How many languages are listed before searching: those with the most to read. */
+export const TOP_LANGUAGES = 10;
+
 export interface LanguageChoice {
   /** ISO 639-3 (or a glottocode for a language searched for). */
   language: string;

@@ -35,7 +35,8 @@ import { useHelpItems, useReferenceLanguageSave } from './useHelpItems';
 import { GuideLanguageSheet } from './GuideLanguageSheet';
 import { patternOf, guideShortName } from './guideSets';
 import { docCodes, docInLanguages, docLanguage, languagesLine, readerLanguage, teamLanguages, languageLabel } from './languages';
-import { ReferenceLanguageChip, ReferenceLanguagePage } from './ReferenceLanguagePage';
+import { ReferenceLanguagePage } from './ReferenceLanguagePage';
+import { ResourceLanguages } from './ResourceLanguages';
 import { useReferenceLanguages } from './useReferenceLanguages';
 import { ContentTypesRow } from './ContentTypesRow';
 import { LicenceLink } from '../sources/LicenceSheet';
@@ -130,7 +131,7 @@ function useComesWith(ctx: Ctx) {
 /** What will help them: the language of their reference material on a page of its own, then what is offered in it (decision 84). */
 export function HelpsStep(props: StepProps) {
   const [page, setPage] = useState<'language' | 'helps'>('language');
-  // Opened from a ready language's Reference material (or its Languages) to change the language: back there once it is saved.
+  // Opened from a ready language's Languages (org/LanguoidLinks.tsx) to change the language: back there once it is saved.
   const languageOnly = props.only && props.ctx.params['page'] === 'language';
   // A phone's Back from what is offered goes back to the language, the page before (decision 137).
   useHardwareBack(page === 'helps', () => setPage('language'));
@@ -174,6 +175,17 @@ function ReferenceLanguageStep({ ctx, lang, header, back, onDone }: StepProps & 
       {!may ? <Banner icon="lock" title={t('common.viewOnly')} body={t('getReady.helps.viewOnly')} /> : null}
     </Screen>
   );
+}
+
+/** The team's resource languages as pills over its material, each change kept at once; a guide set the team has follows the main one. */
+function TeamLanguages({ ctx, helps, team }: { ctx: Ctx; helps: ReturnType<typeof useHelpItems>; team: string }) {
+  const saving = useReferenceLanguageSave(ctx);
+  const current = helps.languages;
+  const change = (values: string[]) => {
+    if (saving.busy) return;
+    void saving.save({ current, values, sets: helps.items.flatMap((x) => (x.set ? [x.set.set] : [])), team });
+  };
+  return <ResourceLanguages ctx={ctx} languages={current} busy={saving.busy || helps.busy} mainWaits={helps.loading} onChange={saving.may ? change : undefined} />;
 }
 
 /** A "Goes with" filter in the search bar: the family it shows, the row whose link put it there, and that row's name. */
@@ -304,7 +316,7 @@ function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLang
       <PrimaryBtn label={t('common.next')} icon="right" help={t('getReady.nextHelp')} onPress={next} />
       <StepBack onPress={onLanguage} />
     </>}>
-      <ReferenceLanguageChip languages={h.languages} onPress={onLanguage} />
+      <TeamLanguages ctx={ctx} helps={h} team={lang} />
       <Question>{questionLabel('helps')}</Question>
       {search.bar}
       <KindFold kind="source" title={t('getReady.helps.biblesTheyUnderstand')} rows={foldRows(s.bibles, reads)} languages={h.languages} searching={search.searching}
@@ -388,7 +400,7 @@ export function HelpsPage({ ctx }: { ctx: Ctx }) {
   return (
     <Screen header={<Header title={t('org.language.referenceMaterial')} sub={lang} onBack={ctx.back} />} bodyStyle={{ gap: space.sm }} sticky
       footer={h.may ? <PrimaryBtn label={t('getReady.page.addMore')} icon="plus" help={t('getReady.page.addMoreHelp')} onPress={() => setAdding(true)} /> : undefined}>
-      <ReferenceLanguageChip languages={h.languages} onPress={() => ctx.go('get_ready', { languageId, step: '2', only: '1', page: 'language' })} />
+      <TeamLanguages ctx={ctx} helps={h} team={lang} />
       {search.bar}
       <KindFold kind="source" rows={foldRows(s.bibles, reads)} languages={h.languages} searching={search.searching} none={t('getReady.page.noBibles')}
         row={(x, last) => bibleRow(x.item, last)} after={s.bibles.length || search.searching ? null : none(t('getReady.page.noBibles'))} />

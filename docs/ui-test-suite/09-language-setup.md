@@ -656,8 +656,8 @@ Expected:
   2026-12-09).
 - The search finds any language in the language list, each with what it
   has, or "Nothing in this language yet".
-- Step 4: "What will help Lima {run}'s team?" under the chip "Bibles and
-  guides in English · Change". The closed "Study guides" row says "FIA's
+- Step 4: "What will help Lima {run}'s team?" under "Resource
+  languages" with the pill "English" and +. The closed "Study guides" row says "FIA's
   study guides in English · 1 of {n}"; opened, that row is ticked (decision
   146).
 
@@ -2267,6 +2267,9 @@ Steps:
 5. Tap "Bibles" again.
 
 Expected:
+- Before step 2: "Resource languages" has the pills "English" and "French",
+  each with ×. × on "French" takes it off and leaves 18 Bibles; "English"
+  then has no ×. + and "French" bring it back.
 - Step 2: under "Find by name", "English · 0 of 18" and "French · 0 of 2",
   both closed.
 - Step 3: "French" hides while "English" is open. "Bibles" and, just under
@@ -2299,6 +2302,37 @@ Expected:
   one tap on it closes the list.
 - Step 3: nothing in French is found, since Alpha reads English; "English
   Bible 7" shows at once, with nothing to open.
+
+---
+
+### SETUP-093 Resource languages of a ready language: × takes one off and + adds one, on the same screen
+Roles: ADMIN · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+The languages of a team's Bibles and guides are pills above them, changed
+where they show (Caleb 2026-12-22, decision 84 amended 2026-12-22).
+
+Preconditions (in addition to the global ones):
+- Bible Brain answers 18 English Bibles and 2 French ones.
+- Resets: adds French to Alpha and takes it off.
+
+Steps:
+1. Alpha's page → "Reference material".
+2. Tap +. Tap "French".
+3. Tap + again, then close the sheet.
+4. Tap × on "French".
+
+Expected:
+- Step 1: "Resource languages" with one pill, "English", which has no ×,
+  and +.
+- Step 2: "Add a resource language" lists the languages with the most to
+  read, each saying what it has, with a search of every other. "French"
+  becomes a pill, both pills have ×, Bibles count 20, and a toast says
+  "Alpha's Bibles and guides are now in English and French".
+- Step 3: "English" and "French" are not listed again.
+- Step 4: "French" goes, Bibles count 18, and a toast says "Alpha's Bibles
+  and guides are now in English".
+- Someone who may not manage reference material sees the pills with no ×
+  and no +.
 
 ---
 

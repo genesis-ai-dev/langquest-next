@@ -27,9 +27,9 @@ describe("a script's English in another language", () => {
   // 2026-12-11 the French and Spanish films of Choose reference material and Back-translate a passage
   // did not find "en anglais" and "en inglés" (LAN-295).
   it.each([
-    ['fr', 'Bibles et guides en anglais', 'Partie 1, 0:14 en anglais'],
-    ['es', 'Biblias y guías en inglés', 'Parte 1, 0:14 en inglés']
-  ])('finds a language named in a sentence in %s', async (language, chip, part) => {
+    ['fr', 'Partie 1, 0:14 en anglais'],
+    ['es', 'Parte 1, 0:14 en inglés']
+  ])('finds a language named in a sentence in %s', async (language, part) => {
     vi.stubEnv('TUTORIAL_LANGUAGE', language);
     vi.resetModules();
     const { inUi } = await import('./ui');
@@ -37,10 +37,9 @@ describe("a script's English in another language", () => {
       const r = inUi(english);
       return typeof r === 'string' ? r === shown : r.test(shown);
     };
-    expect(finds(/^Bibles and guides in English/, chip)).toBe(true);
     expect(finds(/^Part 1, 0:\d\d in English/, part)).toBe(true);
     // A name a team gave keeps its capital, and is still found.
-    expect(finds(/^Bibles and guides in Kabwa/, chip.replace(/ \S+$/, ' Kabwa'))).toBe(true);
+    expect(finds(/^Part 1, 0:\d\d in Kabwa/, part.replace(/ \S+$/, ' Kabwa'))).toBe(true);
   });
 
   // The path numbers its rows (docs/decisions/2026-12-18-the-path-shows-its-order-by-number.md). From

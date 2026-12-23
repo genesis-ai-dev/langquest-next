@@ -53,7 +53,7 @@ export const chooseReferenceMaterial: Tutorial = {
     },
     {
       screen: 'reference_home',
-      part: (page) => button(page, /^Bibles and guides in English/),
+      part: (page) => id(page, 'resource-languages'),
       say: 'First, the languages they read. Lumari reads English.'
     },
     openKind('source', 'Berean Standard Bible, read by Frederick Surrey'),
