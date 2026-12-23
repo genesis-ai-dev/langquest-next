@@ -4,7 +4,7 @@
 // when the server refused something); the ring shows work in flight, both
 // ways, and the counter what waits to send. Motion, and when it is drawn, is in
 // syncRing.ts. Tapping opens the Sync screen.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useInsertionEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import type { Ctx } from '../shell/ctx';
@@ -115,10 +115,8 @@ function usePreview(): number | null {
  */
 function useRing(pending: number): RingState {
   const [ring, setRing] = useState<RingState>(IDLE);
-  const peak = useRef(0);
-  peak.current = pending === 0 ? 0 : Math.max(peak.current, pending);
-  const input = useRef({ pending, peak: peak.current });
-  input.current = { pending, peak: peak.current };
+  const input = useRef({ pending, peak: pending });
+  useInsertionEffect(() => { input.current = { pending, peak: pending === 0 ? 0 : Math.max(input.current.peak, pending) }; });
   const pace = useRef<RingPace>(startPace(IDLE));
   const reduce = useReduceMotion();
   const active = !reduce && (pending > 0 || ring.phase !== 'idle' || ring.count > 0);

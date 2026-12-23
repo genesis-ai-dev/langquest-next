@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useInsertionEffect, useRef } from 'react';
 import { leaveThisDevice } from '../account/accountAuth';
 import { useUnsent } from '../account/useUnsent';
 import { unsentAfterSaves } from '../account/unsentAfterSaves';
@@ -14,7 +14,7 @@ import { setSignOutForLock } from './appLock';
 export function useAppLockSignOut(ctx: Ctx): void {
   const waiting = useUnsent(ctx);
   const latest = useRef({ ctx, handsOver: false });
-  latest.current = { ctx, handsOver: HANDS_OVER && waiting.length > 0 };
+  useInsertionEffect(() => { latest.current = { ctx, handsOver: HANDS_OVER && waiting.length > 0 }; });
   useEffect(() => {
     setSignOutForLock(async () => {
       const { ctx: now, handsOver } = latest.current;

@@ -4,7 +4,7 @@
 // failures and waits for sound go on the language's `audio` tally
 // (audioTally.ts, playWait.ts), as the recordings' players' do.
 import { createAudioPlayer } from 'expo-audio';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useInsertionEffect, useRef, useState } from 'react';
 import { LISTEN_PLAYER } from '../audio/audioSession';
 import type { AudioLanguage } from '../audio/audioTally';
 import { PlayWait } from '../audio/playWait';
@@ -36,7 +36,7 @@ export function usePassagePlayer(c: {
   const [started, setStarted] = useState(false);
   const playerPart = useRef(-1);
   const live = useRef({ c, part: 0, ms: 0 });
-  live.current = { c, part, ms };
+  useInsertionEffect(() => { live.current = { c, part, ms }; });
   /** The current part reached its end; later status updates from its player are ignored. */
   const ended = useRef(false);
   const pb = usePlayback({ language: c.language, listen: c.listen, disabled: c.disabled, afterMic: true, onHalt: () => setLoading(false) });

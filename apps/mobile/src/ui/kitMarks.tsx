@@ -1,5 +1,5 @@
 // Marks: badges, bars, empty states, a kind's state, notes and banners. Part of the kit (kit.tsx).
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Text } from './text';
 import type { KindState } from '@langquest-next/core';
@@ -42,7 +42,7 @@ export function ProgressBar(props: { value: number; color?: string; height?: num
 export function MovingBar(props: { color?: string; height?: number }) {
   const h = props.height ?? 6;
   const [width, setWidth] = useState(0);
-  const x = useRef(new Animated.Value(0)).current;
+  const [x] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(x, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== 'web' }));
     loop.start();

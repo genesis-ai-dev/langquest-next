@@ -6,8 +6,8 @@
 // moves a step; a screen reader gets Move up and Move down instead, and a
 // tap on a card opens what else can be done with the step.
 import type { KindDef } from '@langquest-next/core';
-import { useRef, useState } from 'react';
-import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { useInsertionEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
@@ -16,6 +16,7 @@ import { Ico, DashedRow, LockToggle } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
 import { dropIndex, moveTo } from '../ui/reorderModel';
+import { usePanResponder } from '../ui/usePanResponder';
 import { stepTitle } from '../flows/kindsModel';
 
 /** The grip has nothing to tap: while help is on, a tap on it explains the drag instead. */
@@ -35,12 +36,12 @@ function StepCard(props: {
   const title = stepTitle(step.kindIds, props.kinds) || t('review.checkSteps.aStep');
   const [dy, setDy] = useState(0);
   const latest = useRef(props);
-  latest.current = props;
+  useInsertionEffect(() => { latest.current = props; });
   // The grip is dragged, so it is a part too; while help is on it explains itself and does not move.
   const grip = useHelpSpot(t('review.checkSteps.move', { title }), t('review.checkSteps.gripHelp'), props.readOnly ? undefined : DRAG);
   const helping = useRef(false);
-  helping.current = !!grip.id;
-  const pan = useRef(PanResponder.create({
+  useInsertionEffect(() => { helping.current = !!grip.id; });
+  const pan = usePanResponder(() => ({
     onStartShouldSetPanResponder: () => !latest.current.readOnly && !helping.current,
     onMoveShouldSetPanResponder: () => !latest.current.readOnly && !helping.current,
     onPanResponderMove: (_e, g) => setDy(g.dy),
@@ -51,7 +52,7 @@ function StepCard(props: {
       if (to !== p.i) p.onMove(to);
     },
     onPanResponderTerminate: () => setDy(0)
-  })).current;
+  }));
   const open = useHelpSpot(title, t('review.checkSteps.openHelp', { who: props.usually }), props.onOpen);
   return (
     <View onLayout={(e) => props.onLayout(e.nativeEvent.layout.height)}

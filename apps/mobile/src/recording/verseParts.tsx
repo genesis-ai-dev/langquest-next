@@ -11,8 +11,8 @@
 // length, and the grip at the right end. Parts are not
 // grouped by verse (Caleb, 2026-10-10): one list, as before. The numbering
 // is core's (verses.ts); this file only draws it and passes on what was tapped.
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
+import { useContext, useEffect, useInsertionEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import { Text } from '../ui/text';
 import {
   derivePartVerses, markForSpan, settlePartMarks, tapPart, withPartMark,
@@ -47,6 +47,7 @@ import { DragScrollContext, useDragRows } from '../ui/useDragRows';
 import { lift } from '../ui/shadow';
 import { a11yState } from '../ui/a11yModel';
 import { touches } from '../ui/touches';
+import { usePanResponder } from '../ui/usePanResponder';
 
 /** A range's size, so "49–50" or "100–105" sits whole inside the space beside its part. */
 const rangeFit = (text: string) => ({ fontSize: text.length <= 5 ? T.sm : T.xs, letterSpacing: -0.3 });
@@ -121,7 +122,7 @@ export function VerseParts(props: {
   const helpOn = useHelpOn();
   const pane = useContext(DragScrollContext);
   const latest = useRef({ marks, count, disabled, helpOn, pane, save: (_m: PartMark[], _t: string) => {} });
-  latest.current = { marks, count, disabled, helpOn, pane, save };
+  useInsertionEffect(() => { latest.current = { marks, count, disabled, helpOn, pane, save }; });
   useEffect(() => () => pane?.hold(false), [pane]);
   const measure = () => {
     box.current?.measureInWindow((x, _y, w) => { boxSpan.current = { left: x, width: w }; });
@@ -165,7 +166,7 @@ export function VerseParts(props: {
     const n = after.filter((l, j) => l && !before[j]).length;
     if (n > 0) latest.current.save(m, t('recording.verses.numbered', { count: n }));
   };
-  const responder = useMemo(() => PanResponder.create({
+  const responder = usePanResponder(() => ({
     // The touch's own place: the gesture's x0 and y0 are still 0 here.
     onStartShouldSetPanResponderCapture: (e) => {
       arm(e.nativeEvent.pageX, e.nativeEvent.pageY);
@@ -178,7 +179,7 @@ export function VerseParts(props: {
     onPanResponderMove: (_e, g) => hit(g.moveY),
     onPanResponderRelease: () => end(),
     onPanResponderTerminate: () => { slide.current = { ...slide.current, armed: false, marks: null }; setPainted(null); }
-  }), []); // eslint-disable-line react-hooks/exhaustive-deps -- arm, begin and hit read only refs (latest, slide), so the first draw's copies stay right
+  }));
   // The web: DOM listeners in the capture phase, so a Pressable cannot keep the press from them.
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -265,7 +266,7 @@ export function VerseParts(props: {
               flash={flash.has(part.hash)} shake={shake === i} editing={sheet?.i === i} disabled={props.disabled} locked={props.locked} fresh={props.fresh.has(part.hash)} lifted={lifted}
               grip={<PartGrip part={nameOf(i)} handlers={drag.grip(key)} disabled={disabled} canUp={i > 0} canDown={i < parts.length - 1} at={i + 1} of={parts.length} nudge={drag.tapped?.key === key ? drag.tapped.at : undefined}
                 onStep={(by) => props.onMove(i, i + by)} />}
-              gutterRef={(v) => { if (v) refs.current.set(i, v); else refs.current.delete(i); }}
+              onGutter={(v) => { if (v) refs.current.set(i, v); else refs.current.delete(i); }}
               holdHint={holdHint.at === i} onHoldHinted={holdHint.done}
               onTap={() => tap(i)} onHold={() => { if (!disabled) setSheet({ i, anchor: null }); }} />
           );
@@ -297,7 +298,7 @@ export function VerseParts(props: {
 function PartRow(props: {
   ctx: Ctx; part: Part; first: boolean; last: boolean; name: string; label: PartLabel | null; verses: string[];
   ghost: { text: string; join: boolean } | null; flash: boolean; shake: boolean; editing: boolean; disabled: boolean; locked: boolean;
-  gutterRef: (v: ViewInstance | null) => void; onTap: () => void; onHold: () => void; onDelete: () => void;
+  onGutter: (v: ViewInstance | null) => void; onTap: () => void; onHold: () => void; onDelete: () => void;
   /** Chosen: what is said next replaces this part (LAN-83). */
   chosen: boolean; onChoose: () => void;
   /** Just recorded: shaded until the next recording. Lifted: being dragged. */
@@ -310,7 +311,7 @@ function PartRow(props: {
   /** The first tap's follow-up: a fingertip holds its verse space (LAN-133). */
   holdHint: boolean; onHoldHinted: () => void;
 }) {
-  const name = props.name;
+  const { name, onGutter } = props;
   // Locked, it still plays; only what changes the part is off.
   const off = props.disabled || props.locked;
   const clip = useClip(props.ctx.language, [props.part.hash], { disabled: props.disabled });
@@ -322,7 +323,7 @@ function PartRow(props: {
   const l = props.label;
   const verses = l ? spanName(props.verses, l.s, l.e) : null;
   // Its line says what the tile shows (hollow: more of the verse above; the ring: chosen by hand), and the hold and the slide.
-  const held = useRef(new Animated.Value(0)).current;
+  const [held] = useState(() => new Animated.Value(0));
   const tap = useHelpSpot(l ? (l.kind === 'join' ? t('recording.verses.giveNext', { part: name }) : t('recording.verses.giveAbove', { part: name })) : t('recording.verses.giveVerse', { part: name }),
     t(!l ? 'recording.verses.spaceEmptyHelp' : l.kind === 'join' ? 'recording.verses.spaceSameHelp' : l.kind === 'set' ? 'recording.verses.spaceSetHelp' : 'recording.verses.spaceHelp'), props.onTap);
   return (
@@ -331,7 +332,7 @@ function PartRow(props: {
     <View style={[styles.row, !props.first && styles.rowBorder, props.fresh && styles.fresh, (props.flash || props.chosen) && { backgroundColor: C.light }, props.editing && styles.editing,
       props.lifted && styles.liftedRow]}>
       {heard.now ? <PlayingFill at={heard.now.at} length={heard.now.length} playing={heard.now.playing} /> : null}
-      <Pressable ref={props.gutterRef} onPress={tap.onPress} onLongPress={tap.id ? undefined : props.onHold} delayLongPress={HOLD_MS}
+      <Pressable ref={onGutter} onPress={tap.onPress} onLongPress={tap.id ? undefined : props.onHold} delayLongPress={HOLD_MS}
         // A press held fills a ring round the space, so holding shows that it does something (LAN-133).
         onPressIn={() => { if (!tap.id && !off) Animated.timing(held, { toValue: 1, duration: HOLD_MS, easing: Easing.linear, useNativeDriver: true }).start(); }}
         onPressOut={() => { held.stopAnimation(); held.setValue(0); }}
@@ -407,9 +408,9 @@ function HoldRing(props: { progress: Animated.Value }) {
  */
 function HoldHint(props: { onDone: () => void }) {
   const still = useReduceMotion();
-  const fill = useRef(new Animated.Value(0)).current;
+  const [fill] = useState(() => new Animated.Value(0));
   const done = useRef(props.onDone);
-  done.current = props.onDone;
+  useInsertionEffect(() => { done.current = props.onDone; });
   useEffect(() => {
     fill.setValue(still ? 1 : 0);
     const once = Animated.sequence([

@@ -4,7 +4,7 @@
 // wave that says something is moving; and a passage's recordings as boxes
 // that turn green as they go up. Motion is transforms and opacity on the
 // native driver, and stops under reduce motion.
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { Ico } from '../ui/kit';
 import { Text } from '../ui/text';
@@ -19,7 +19,7 @@ import { touches } from '../ui/touches';
 export function WaveArrow(props: { direction: 'up' | 'down'; color: string; size?: number }) {
   const size = props.size ?? 12;
   const reduce = useReduceMotion();
-  const t = useRef(new Animated.Value(0)).current;
+  const [t] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (reduce) return undefined;
     const loop = Animated.loop(Animated.timing(t, { toValue: 1, duration: 1000, easing: Easing.linear, useNativeDriver: true }));

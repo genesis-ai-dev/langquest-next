@@ -7,7 +7,7 @@
 // stopped. It draws behind what the row holds and takes no touches. On a
 // phone the band slides in on the native side, so it costs JavaScript nothing
 // while a part plays and keeps moving while JavaScript is busy.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { isRtl } from '../i18n';
 import { C, withAlpha } from '../ui/theme';
@@ -19,7 +19,7 @@ export function PlayingFill(props: {
   /** Where it may draw, when that is not the whole of what holds it: a card's round corners. */
   style?: StyleProp<ViewStyle>;
 }) {
-  const share = useRef(new Animated.Value(0)).current;
+  const [share] = useState(() => new Animated.Value(0));
   const [width, setWidth] = useState(0);
   const { at, length, playing } = props;
   useEffect(() => {

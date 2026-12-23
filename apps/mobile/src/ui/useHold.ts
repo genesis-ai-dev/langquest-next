@@ -2,7 +2,7 @@
 // opens or plays also takes a hold, which adds a note on it. While the finger is down the row fills from
 // the left, so the hold shows before it lands; letting go early empties it. A screen reader has no hold:
 // it gets the same thing as a named action ("Add a note") on the row.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, type AccessibilityActionEvent } from 'react-native';
 
 /** How long a finger stays down before a hold counts. */
@@ -13,7 +13,7 @@ export interface HoldSpec { label: string; onHold: () => void }
 
 /** The press handlers a Pressable takes for a hold, and how far the fill has gone (0 to 1). */
 export function useHold(spec: HoldSpec | undefined) {
-  const fill = useRef(new Animated.Value(0)).current;
+  const [fill] = useState(() => new Animated.Value(0));
   const run = useRef<Animated.CompositeAnimation | null>(null);
   const to = (value: number, ms: number) => {
     run.current?.stop();
@@ -39,7 +39,7 @@ export function useHold(spec: HoldSpec | undefined) {
  * motion it stays still, half way. `on` false leaves it at rest.
  */
 export function useHoldDemo(on: boolean, still: boolean): Animated.Value {
-  const at = useRef(new Animated.Value(0)).current;
+  const [at] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!on || still) { at.setValue(on ? 0.5 : 0); return; }
     at.setValue(0);

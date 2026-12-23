@@ -140,7 +140,7 @@ function WorkspaceBody({ ctx, v, onStartEmpty }: { ctx: Ctx; v: PassageView; onS
   const { state, unitId, languageId, p } = v;
   const me = ctx.session.actorId;
   const {
-    latest, nextN, isFirst, mine, draft, startFrom, startCards, name, rootRef,
+    latest, nextN, isFirst, mine, draft, startFrom, startCards, name, root,
     list, pending, locked, lockedYours, changed, recorderGroupTitle, split, setSplit, publishParam, setConfirming, doneOpen,
     rec, loop, session, recording, composeError, setComposeError, saving, blocked,
     remove, askingAll, setAskingAll, removeAll, move, cleaningUp, setCleaningUp, keepCleanUp, dragScroll, undoRedo,
@@ -220,7 +220,7 @@ function WorkspaceBody({ ctx, v, onStartEmpty }: { ctx: Ctx; v: PassageView; onS
       <PublishScreen ctx={ctx} v={v} n={nextN} first={isFirst} cards={list} totalMs={totalMs(parts.map((x) => x.durationMs))}
         bible={bible.option?.abbreviation} busy={publishing} answers={answers} tied={canTie ? tied.size : 0}
         {...(revising ? { revisingKind: checkName(revising.kindId, v.kinds) } : {})}
-        draftKey={draftKey('publish', me, languageId, unitId, rootRef.current ?? 'new')}
+        draftKey={draftKey('publish', me, languageId, unitId, root ?? 'new')}
         next={nextUp ? { kinds: nextUp.kinds, ...(nextUp.pick ? { pick: nextUp.pick } : {}), targets, selfCheck } : null}
         onClose={() => (publishParam ? ctx.back() : setConfirming(false))} onDone={publish} />
     );

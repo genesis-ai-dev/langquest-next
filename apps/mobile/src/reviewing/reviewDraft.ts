@@ -5,8 +5,8 @@
 // sending the review drops it. Voice clips are files already on the phone,
 // named by hash, so a draft keeps their hashes, lengths and formats only.
 //
-// Pure: the review screen's state (reviewing/useCapture.ts) builds a draft
-// with these and is restored from one.
+// Pure: the review screen's state (reviewing/useReviewState.ts) is kept with
+// these and comes back through them.
 import type { Card, NoteAnchor } from '@langquest-next/core';
 import { isBool, isRecord, isString, listOf, recordOf } from '../drafts/draftModel';
 import type { Answers, Skips, StageId, VoiceAnswer } from './capture';
@@ -53,6 +53,14 @@ export interface ReviewState {
 
 /** A review's draft: the screen's state, with the version it is about. Older drafts have no `notes`. */
 export type ReviewDraft = Omit<ReviewState, 'takeId' | 'notes'> & { takeId: string; notes?: ReviewNote[] };
+
+/** A review with nothing in it yet, on Listen; `opened` is the version the screen was opened on. */
+export function emptyReview(opened: string | undefined): ReviewState {
+  return {
+    takeId: opened, stage: 'listen', qi: 0, answers: {}, voice: {}, typing: {}, skipped: {}, comment: '', feedback: null, typeFeedback: false,
+    moments: [], notes: [], people: 0, givenBy: '', place: '', evidence: null, whoSaid: null, made: [], played: false, saidForChange: false
+  };
+}
 
 /** Anything said, answered, skipped, chosen or recorded. Where you are, or a field opened, is not something said. */
 export function saysSomething(s: Omit<ReviewState, 'takeId'>): boolean {

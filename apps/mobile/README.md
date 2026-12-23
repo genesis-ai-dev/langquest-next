@@ -26,9 +26,12 @@ Expo 58 app, run as a development build (the native recorder module does not loa
      create org, explore, request access, scan QR. `onboarding.tsx`: welcome.
    - `work.tsx`: My Work. `map.tsx`: all languages, passage map, book chapters.
    - `passage.tsx`: passage record, version, review, ask someone (the record's
-     other pages, sheets and grid, and one review's page, in `src/passage/`).
+     other pages, sheets and grid, what a finished recording does there, and one
+     review's page, in `src/passage/`).
    - `translate.tsx`: the recording workspace and back translation
-     (`src/recording/`). `review.tsx`: review it, already happened, review by link.
+     (`src/recording/`: `useWorkspace.ts` and `useBackTranslation.ts` hold what each
+     does, one hook for each job beside them). `review.tsx`: review it (its state,
+     steps and footer in `src/reviewing/`), already happened, review by link.
    - `study.tsx`: study guide and step (`src/study/`, `src/passage/scripture.ts`).
    - `org.tsx`: org and language homes; members; invites; teams (parts in
      `src/org/`, a cluster's page in `src/clusters/`, the invite form, Invite by
@@ -83,7 +86,9 @@ cannot run in Expo Go) and afterwards `npm start -- --dev-client`. Use the npm
 scripts, not `npx expo` directly: they load `.env.development` and turn off
 Expo's own `.env` loading. Your
 own dev login goes in `.env.development.local` (git ignores it).
-Recording lives in `src/recording/useRecorder.ts` (native VAD plus expo-audio),
+Recording lives in `src/recording/useRecorder.ts` (native VAD plus expo-audio; the
+held take, a session's parts, the microphone's upkeep and what saves a finished
+part are hooks beside it, such as `useTakeDelivery.ts`),
 `src/sync/blobs.ts` (content-addressed store), `src/server/blobTransport.ts` (through
 the app's Worker into Cloudflare R2, decisions.md 69), and `src/screens/translate.tsx` with `src/recording/`. `EXPO_PUBLIC_DEV_EMAIL`
 and `EXPO_PUBLIC_DEV_PASSWORD` prefill the auth screen in dev builds only.
