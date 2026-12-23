@@ -6,8 +6,8 @@
 // Pause until sound comes. It says which part plays and how far into it
 // (nowPlaying.ts), for the parts' rows under it. Every card's player keeps
 // the audio session active, as a listening player's must.
-import { useRef, type ReactNode } from 'react';
-import { PanResponder, Platform, Pressable, StyleSheet, View, type AccessibilityActionEvent, type KeyDownEvent, type LayoutChangeEvent } from 'react-native';
+import { useInsertionEffect, useRef, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View, type AccessibilityActionEvent, type KeyDownEvent, type LayoutChangeEvent } from 'react-native';
 import { Text } from '../ui/text';
 import type { ListenHooks } from '../recording/useListenLoop';
 import { useHelpSpot } from '../helpMode/useHelpMode';
@@ -19,6 +19,7 @@ import { txt } from '../ui/textStyles';
 import { C, radius, space, TINT, type as T } from '../ui/theme';
 import type { LanguageHandle } from '../sync/useLanguage';
 import { a11yState } from '../ui/a11yModel';
+import { usePanResponder } from '../ui/usePanResponder';
 import { clock, lengthClock, UNKNOWN_LENGTH } from './clipTime';
 import { useClip } from './useClip';
 
@@ -77,16 +78,16 @@ export function ClipPlayer(props: {
   // The timeline: tap anywhere, or drag the thumb.
   const width = useRef(1);
   const totalRef = useRef(total);
-  totalRef.current = total;
+  useInsertionEffect(() => { totalRef.current = total; });
   const seekRef = useRef(clip.seekTo);
-  seekRef.current = clip.seekTo;
-  const pan = useRef(PanResponder.create({
+  useInsertionEffect(() => { seekRef.current = clip.seekTo; });
+  const pan = usePanResponder(() => ({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: () => true,
     onPanResponderGrant: (e) => { seekRef.current((e.nativeEvent.locationX / width.current) * totalRef.current); },
     onPanResponderRelease: (e) => { seekRef.current((e.nativeEvent.locationX / width.current) * totalRef.current); },
     onPanResponderTerminationRequest: () => false
-  })).current;
+  }));
   // A screen reader's swipe up or down, or the arrow keys on the web, move by ten seconds; Home and End go to the ends.
   const stepBy = (seconds: number) => seekRef.current(Math.max(0, Math.min(totalRef.current, elapsed + seconds)));
   const onAction = (e: AccessibilityActionEvent) => stepBy(e.nativeEvent.actionName === 'increment' ? 10 : -10);

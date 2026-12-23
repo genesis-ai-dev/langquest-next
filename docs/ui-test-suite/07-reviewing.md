@@ -12,7 +12,7 @@ fixture and the role matrix apply to every test here. Decision 71's second
 amendment (8 October) is the specification for these screens.
 
 Code under test: `src/screens/review.tsx` (ReviewCapture),
-`src/simple/{review,reviewVoice,btWorkspace}.tsx`, `src/reviewing/*`,
+`src/reviewing/*`, `src/recording/btWorkspace.tsx` and `useBackTranslation*.ts`,
 `src/screens/passage.tsx` (ReviewDetail, KeepPage) and
 `src/screens/translate.tsx` (Workspace when answering feedback).
 

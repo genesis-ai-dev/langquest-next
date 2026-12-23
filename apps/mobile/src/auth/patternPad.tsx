@@ -1,5 +1,5 @@
-import { useContext, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useContext, useEffect, useInsertionEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpInfo, useHelpSpot } from '../helpMode/useHelpMode';
@@ -12,6 +12,7 @@ import { C, radius, space } from '../ui/theme';
 import { addDot, dotAt, dotsAtDrag, MIN_DOTS, PICTURES } from '../session/lockModel';
 import { a11yState } from '../ui/a11yModel';
 import { touches } from '../ui/touches';
+import { usePanResponder } from '../ui/usePanResponder';
 
 /**
  * Nine dots to draw a pattern on, as on the Android lock screen (decisions.md
@@ -28,15 +29,14 @@ export function PatternPad(props: { onDone: (dots: number[]) => void; disabled?:
   const [tapping, setTapping] = useState(false);
   const spot = useHelpInfo(t('shell.pattern.label', { n: MIN_DOTS }), t('shell.pattern.help', { n: MIN_DOTS }));
   const helping = !!spot.id;
+  // On iOS the screen's scroll view would take an up-and-down stroke for itself, so it waits while a finger is down.
+  const hold = useContext(ScrollHoldContext);
   const latest = useRef({ dots, size, tapping, moved: false, from: null as number | null, onDone: props.onDone, onStart: props.onStart, off: !!props.disabled || helping,
-    hold: null as ((on: boolean) => void) | null });
-  latest.current = { ...latest.current, dots, size, tapping, onDone: props.onDone, onStart: props.onStart, off: !!props.disabled || helping };
+    hold });
+  useInsertionEffect(() => { latest.current = { ...latest.current, dots, size, tapping, onDone: props.onDone, onStart: props.onStart, off: !!props.disabled || helping, hold }; });
   useEffect(() => { setDots([]); setTapping(false); }, [props.resetKey]);
   // iOS takes a sideways drag anywhere on the screen as "go back" (fullScreenGestureEnabled in App.tsx).
   useSwipeBackOff(true);
-  // On iOS the screen's scroll view would take an up-and-down stroke for itself, so it waits while a finger is down.
-  const hold = useContext(ScrollHoldContext);
-  latest.current.hold = hold;
   useEffect(() => () => hold?.(false), [hold]);
 
   const reach = (x: number, y: number) => {
@@ -48,7 +48,7 @@ export function PatternPad(props: { onDone: (dots: number[]) => void; disabled?:
       return next;
     });
   };
-  const pan = useRef(PanResponder.create({
+  const pan = usePanResponder(() => ({
     onStartShouldSetPanResponder: () => !latest.current.off,
     onStartShouldSetPanResponderCapture: () => !latest.current.off,
     onMoveShouldSetPanResponder: () => !latest.current.off,
@@ -90,7 +90,7 @@ export function PatternPad(props: { onDone: (dots: number[]) => void; disabled?:
       latest.current.hold?.(false);
       setFinger(null);
     }
-  })).current;
+  }));
 
   // A dot tapped one at a time: by finger (the pad), or by a screen reader. iOS
   // sends VoiceOver's double tap to onAccessibilityTap; Android sends TalkBack's

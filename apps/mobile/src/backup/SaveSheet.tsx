@@ -104,7 +104,7 @@ export function SaveSheet(props: {
   };
 
   /** The password, then the folder, then the work. */
-  const go = work.run('go', async () => {
+  const go = () => work.run('go', async () => {
     setProblem(null);
     if (!(await passwordGood())) return;
     // The sheet says it is saving before the picker covers it, so the password is not asked for again, as
@@ -127,7 +127,7 @@ export function SaveSheet(props: {
       ...(mode === 'save' ? [t('backup.saving.parts', { count: saved.parts })] : []),
       ...(mode === 'save' || !CARD ? [apartLine(place, !CARD)] : [])
     ]);
-  }, failed);
+  }, failed)();
 
   /** The kept folder: only what is new is written, with the key the phone kept. `dir` is the folder picked first; another try picks again. */
   const update = (dir?: Directory) => work.run('update', async () => {
@@ -141,9 +141,14 @@ export function SaveSheet(props: {
       saved.changes + saved.recordings > 0 ? t('backup.saving.doneLine', { holds: holdsLine(saved) }) : t('backup.outcome.nothing'),
       ...(CARD ? [] : [apartLine(folderPlace(folder.uri), true)])
     ]);
-  }, failed);
-  const first = useRef(mode === 'update' ? update(props.dir) : null);
-  useEffect(() => { first.current?.(); first.current = null; }, []);
+  }, failed)();
+  // An update starts as the sheet opens.
+  const begun = useRef(false);
+  useEffect(() => {
+    if (mode !== 'update' || begun.current) return;
+    begun.current = true;
+    update(props.dir);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, with the folder picked before it opened
 
   const tryAgain = step === 'done' && mayWorkAgain(outcome);
   const restoreFirst = step === 'done' && outcome === 'restore-first';
@@ -167,7 +172,7 @@ export function SaveSheet(props: {
         <CancelWork onCancel={work.cancel} cancelling={work.cancelling} />
       ) : (
         <>
-          {tryAgain ? <PrimaryBtn label={t('common.tryAgain')} busy={busy === 'update'} onPress={mode === 'update' ? update() : () => { setProblem(null); setStep('password'); }} />
+          {tryAgain ? <PrimaryBtn label={t('common.tryAgain')} busy={busy === 'update'} onPress={mode === 'update' ? () => update() : () => { setProblem(null); setStep('password'); }} />
             : restoreFirst ? <PrimaryBtn label={t('backup.restore')} help={t('backup.restoreHelp')} onPress={props.onRestore} /> : null}
           {tryAgain || restoreFirst ? <GhostBtn label={t('common.done')} help={t('backup.doneHelp')} onPress={props.onClose} />
             : <PrimaryBtn label={t('common.done')} help={t('backup.doneHelp')} onPress={props.onClose} />}

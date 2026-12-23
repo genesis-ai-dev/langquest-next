@@ -1,4 +1,4 @@
-import { type RefObject, useMemo, useRef, useState } from 'react';
+import { useMemo, useState, type RefObject } from 'react';
 import { Animated, Platform, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import type { StickyScroll } from './stickyScroll';
 
@@ -16,7 +16,7 @@ type ScrollProps = {
  */
 export function useStickyScroll<P extends ScrollProps>(on: boolean, scroller: RefObject<ScrollViewInstance | null>, scrollProps: P) {
   const native = on && Platform.OS !== 'web';
-  const y = useRef(new Animated.Value(0)).current;
+  const [y] = useState(() => new Animated.Value(0));
   const [contentHeight, setContentHeight] = useState(0);
   const { onScroll, onContentSizeChange } = scrollProps;
   const props = useMemo(() => (native ? {

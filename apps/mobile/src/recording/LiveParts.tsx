@@ -27,7 +27,7 @@
 //
 // This file draws; the fingers on the waveform and the player of a box are
 // useLiveParts.ts, and where each box, × and + sits is livePartsModel.ts.
-import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useInsertionEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, Easing, PixelRatio, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
@@ -93,7 +93,7 @@ export function LiveParts(props: {
   const end = editing ? Math.max(Math.min(s.count, frames), Math.min(s.count, looked ?? s.count)) : s.count;
   // Stopping shows the whole session, as far as the farthest zoom goes; recording again follows what is heard.
   const count = useRef(s.count);
-  count.current = s.count;
+  useInsertionEffect(() => { count.current = s.count; });
   useEffect(() => {
     setLooked(null);
     if (editing) setFrames((f) => Math.max(f, clampFrames(count.current)));
@@ -109,7 +109,7 @@ export function LiveParts(props: {
 
   // The gesture handler is made once; it reads what is drawn now from here.
   const now = useRef({ s, session, editing, frames, end, bw, size, boxes, adds, silenceXs, props, player, hint });
-  now.current = { s, session, editing, frames, end, bw, size, boxes, adds, silenceXs, props, player, hint };
+  useInsertionEffect(() => { now.current = { s, session, editing, frames, end, bw, size, boxes, adds, silenceXs, props, player, hint }; });
   const gestures = useLiveGestures(now, setFrames, setLooked);
 
   const playing = player.at;
@@ -250,9 +250,9 @@ function BoxForReader(props: { box: LiveBox; bw: number; s: LiveState; onPlay: (
  */
 function PinchHint(props: { color: string; onDone: () => void }) {
   const still = useReduceMotion();
-  const spread = useRef(new Animated.Value(0)).current;
+  const [spread] = useState(() => new Animated.Value(0));
   const done = useRef(props.onDone);
-  done.current = props.onDone;
+  useInsertionEffect(() => { done.current = props.onDone; });
   useEffect(() => {
     spread.setValue(still ? 1 : 0);
     const once = Animated.sequence([

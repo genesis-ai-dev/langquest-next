@@ -98,7 +98,7 @@ const fake = vi.hoisted(() => ({
   noted: [] as string[]
 }));
 
-vi.mock('react', () => ({ useState: react.useState, useRef: react.useRef, useEffect: react.useEffect, useMemo: react.useMemo, useCallback: react.useCallback }));
+vi.mock('react', () => ({ useState: react.useState, useRef: react.useRef, useEffect: react.useEffect, useInsertionEffect: react.useEffect, useMemo: react.useMemo, useCallback: react.useCallback }));
 vi.mock('react-native', () => ({ Platform: { OS: 'android' }, AppState: { addEventListener: () => ({ remove: () => {} }) } }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => randomUUID() }));
 vi.mock('expo-keep-awake', () => ({ activateKeepAwakeAsync: async () => {}, deactivateKeepAwake: async () => {} }));

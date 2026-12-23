@@ -27,7 +27,7 @@ import { HelpInfo, Ico, PlayGlyph } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { loopRecording, type LoopPhase } from './splitModel';
 import { C, radius, space, target as target_, TINT, type as T, withAlpha } from '../ui/theme';
-import { useEnergyHistory } from './useRecorder';
+import { useEnergyHistory } from './useEnergyHistory';
 import { mmss, partLabel, recorderLines, totalMs } from './model';
 import type { RecordTarget, SlotRow } from './workspaceModel';
 import { ChosenMic, EDGE, GapSlot, InsertMark, PartGrip } from './slots';

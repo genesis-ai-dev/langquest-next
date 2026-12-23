@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useState } from 'react';
 import type { Ctx } from './ctx';
 
 /**
@@ -10,13 +10,13 @@ import type { Ctx } from './ctx';
  * stays, even if a later passage pushes this one out of memory behind it.
  */
 export function usePassageReady(ctx: Ctx | null, params: Record<string, string> | undefined): 'ready' | 'waiting' | 'notHere' {
-  const shown = useRef(false);
-  if (shown.current || !ctx) return 'ready';
+  const [shown, setShown] = useState(false);
+  if (shown || !ctx) return 'ready';
   const unitId = params?.['unitId'];
   const languageId = params?.['languageId'] ?? ctx.language.languageId;
   const waiting = !!unitId && languageId === ctx.language.languageId && !!ctx.language.state?.units[unitId] && !ctx.language.isLoaded(unitId);
   if (!waiting) {
-    shown.current = true;
+    setShown(true);
     return 'ready';
   }
   // A passage whose rows are still on the server, with no connection to fetch them (decisions.md 147): say so rather than wait.

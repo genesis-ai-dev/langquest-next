@@ -19,7 +19,7 @@ import {
   mayRenameLanguage, membershipsOf, privilegesFor, SEED_ROLES, type EventSpec, type Scope, type ScopeLevel
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
 import { View } from 'react-native';
 import { Text } from '../ui/text';
@@ -958,7 +958,7 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
   useEffect(() => { if (pastOverview) libraryReady(); }, [pastOverview, libraryReady]);
   // Leaving the invite page, the last step, finishes it: nothing is left to come back to.
   const finished = useRef(false);
-  finished.current = !!created;
+  useInsertionEffect(() => { finished.current = !!created; });
   const { clear: clearKept } = kept;
   useEffect(() => () => { if (finished.current) clearKept(); }, [clearKept]);
   const [leaving, setLeaving] = useState(false);

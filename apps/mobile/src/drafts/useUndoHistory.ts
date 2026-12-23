@@ -6,7 +6,7 @@
 // which order with which verses, and every undo is written as new events
 // (a back translation's pieces stay on the phone until Done, decision 30).
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useRef, useState } from 'react';
 import { noteExpected } from '../diagnostics/report';
 import { emptyHistory, type History } from '../ui/undoModel';
 
@@ -20,7 +20,7 @@ export function useUndoHistory<S>(key: string | null, parse: (raw: string | null
   const [loaded, setLoaded] = useState(key === null);
   const current = useRef<History<S>>(emptyHistory);
   const parseRef = useRef(parse);
-  parseRef.current = parse;
+  useInsertionEffect(() => { parseRef.current = parse; });
   const keyRef = useRef(key);
   const readKey = useRef<string | null>(null);
 

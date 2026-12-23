@@ -3,7 +3,7 @@
 // content-addressed store and is named only by the note, review or reason
 // that uses it (docs/decisions.md 30); that event is what uploads it. A
 // voice note someone records and then abandons never reaches the log.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useInsertionEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { AudioClip } from '../audio/audioClip';
@@ -15,7 +15,8 @@ import { formatClock } from '../i18n/format';
 import { Ico, IconBtn } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, TINT } from '../ui/theme';
-import { useRecorder, type RecordedCard } from './useRecorder';
+import { useRecorder } from './useRecorder';
+import type { RecordedCard } from './useTakeDelivery';
 import { MicRefused } from './micRefused';
 
 export function VoiceNote(props: {
@@ -28,7 +29,7 @@ export function VoiceNote(props: {
   player?: ReactNode;
 }) {
   const latest = useRef(props);
-  latest.current = props;
+  useInsertionEffect(() => { latest.current = props; });
   // The recorder has already put the file in the blob store; the hash is
   // all the note needs. No journal target: nothing is appended until the
   // note itself is saved.

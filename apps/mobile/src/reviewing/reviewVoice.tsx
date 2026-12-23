@@ -6,7 +6,7 @@
 // useRecorder (the clip lands in the blob store and is named only by the
 // review that keeps it, decision 30); playback is useClip's (audio/useClip.ts),
 // so starting one stops every other player.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useInsertionEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { AudioLanguage } from '../audio/audioTally';
 import { Text } from '../ui/text';
@@ -22,7 +22,8 @@ import { txt } from '../ui/textStyles';
 import type { VoiceAnswer } from './capture';
 import { lift } from '../ui/shadow';
 import { C, onColor, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
-import { useRecorder, type RecordedCard } from '../recording/useRecorder';
+import { useRecorder } from '../recording/useRecorder';
+import type { RecordedCard } from '../recording/useTakeDelivery';
 import { MicRefused } from '../recording/micRefused';
 import { canSpeak, synth, Utterance } from './speech';
 
@@ -65,7 +66,7 @@ export function BigMic(props: {
   language?: AudioLanguage | null;
 }) {
   const latest = useRef(props);
-  latest.current = props;
+  useInsertionEffect(() => { latest.current = props; });
   const persist = (card: RecordedCard) => { latest.current.onClip({ hash: card.ref.hash, durationMs: card.durationMs, format: card.ref.format }); };
   const rec = useRecorder(persist, undefined, props.language);
   const [elapsed, setElapsed] = useState(0);

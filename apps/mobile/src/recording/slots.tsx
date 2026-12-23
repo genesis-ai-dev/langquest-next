@@ -8,7 +8,7 @@
 // half off the card: tapping it opens a place there, a pill with space all
 // around it, so it never looks like a part (Caleb, 2026-10-16). Each part
 // has a grip at its right end to drag it up or down the card.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, View, type PanResponderInstance } from 'react-native';
 import { Text } from '../ui/text';
 import { useHelpSpot } from '../helpMode/useHelpMode';
@@ -128,7 +128,7 @@ export function PartGrip(props: { part: string; handlers: PanResponderInstance['
  */
 function useNudge(at: number | undefined): { on: boolean; y: Animated.Value } {
   const still = useReduceMotion();
-  const y = useRef(new Animated.Value(0)).current;
+  const [y] = useState(() => new Animated.Value(0));
   const [on, setOn] = useState(false);
   useEffect(() => {
     if (!at) return;

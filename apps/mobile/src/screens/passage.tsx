@@ -18,7 +18,7 @@ import {
   newCommandId, canDeleteVersion, checkPeople, draftsBy, languageName, recordTimeline, type FlowStepStatus, type KindStatus,
   type PassageNote, type QuestionSpec
 } from '@langquest-next/core';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useHardwareBack } from '../ui/useHardwareBack';
 import { useLasting } from '../ui/useLasting';
@@ -27,8 +27,8 @@ import type { Ctx } from '../shell/ctx';
 import type { ScreenId } from '../shell/flow';
 import { t } from '../i18n';
 import {
-  Banner, Card, Chip, ChipWrap, Disclosure, Field, GhostBtn, Group, Header, Ico, IconBtn, KindIcon, NoteCard, PrimaryBtn, QuietLinks,
-  ReasonSheet, Row, Screen, SectionLabel, Sheet, ShowMore, SmallBtn, StateMark, type IconName
+  Banner, Card, Chip, ChipWrap, Disclosure, Field, Group, Header, Ico, IconBtn, KindIcon, NoteCard, PrimaryBtn, QuietLinks,
+  Row, Screen, SectionLabel, ShowMore, SmallBtn, StateMark, type IconName
 } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { shareText } from '../ui/share';
@@ -37,11 +37,10 @@ import {
   versionReviewsSummary, type RowAction
 } from '../passage/recordTextModel';
 import { PassagePath } from '../passage/path';
-import { parseReportLink } from '../passage/reportLinkModel';
 import { TheyAnswer } from '../passage/askParts';
 import { askInput, askDoneText, askModel, TEAM, type AskPicks } from '../passage/askModel';
 import { changeNoteText, notesSummary, termLabel, termsTiedSummary, versionDetailModel, versionFor } from '../passage/reviewModel';
-import { overrideInput, skipInput, undoneText } from '../passage/recordInputsModel';
+import { undoneText } from '../passage/recordInputsModel';
 import { AskVersionPage } from '../passage/askVersion';
 import { deleteVersion } from '../passage/deleteVersion';
 import { deletesAny } from '../passage/versionsModel';
@@ -78,11 +77,14 @@ import { usePerson } from '../ui/usePerson';
 import { ClipPlayer } from '../audio/clipPlayer';
 import { VoiceNote } from '../recording/voiceNote';
 import { newId, perform } from '../passage/passageCommands';
-import { mainHelp, overrideReasons, skipReasons, voiceFor } from '../passage/recordHelp';
-import { AddNoteSheet, FeedbackPill, KindActionRow, Label, Missing, NotePill, PlayRow, RecordAskLine } from '../passage/recordParts';
+import { mainHelp } from '../passage/recordHelp';
+import { FeedbackPill, Label, Missing, NotePill, PlayRow, RecordAskLine } from '../passage/recordParts';
 import { HISTORY_STEP, RecordVersionsPage } from '../passage/RecordVersionsPage';
 import { RecordElsePage } from '../passage/RecordElsePage';
 import { RecordAskPage } from '../passage/RecordAskPage';
+import { RecordSheets, type Skipping } from '../passage/RecordSheets';
+import { PathGuideLine } from '../passage/PathGuideLine';
+import { useRecordArrival } from '../passage/useRecordArrival';
 import { ReviewDetailPage } from '../passage/ReviewDetailPage';
 
 // ---- shared plumbing -----------------------------------------------------------------
@@ -112,7 +114,7 @@ const GUIDE_WAIT_SHOWN_MS = 800;
 export function PassageRecord(ctx: Ctx) {
   const v = usePassage(ctx);
   const [openStepId, setOpenStepId] = useState<string | null>(null);
-  const [skipping, setSkipping] = useState<{ kindId: string; stepId: string } | null>(null);
+  const [skipping, setSkipping] = useState<Skipping | null>(null);
   const [overriding, setOverriding] = useState<string | null>(null);
   const [noting, setNoting] = useState<null | 'note' | 'say'>(null);
   // The record's pages: the path, "Something else?", asking for the next check, and every version (decisions.md 83).
@@ -123,30 +125,7 @@ export function PassageRecord(ctx: Ctx) {
   // Asking someone comes back to the path, where the request shows, even when it started from "Something else?".
   const askedParam = ctx.params['asked'];
   useEffect(() => { if (askedParam) setPage('path'); }, [askedParam]);
-  // Done's "Someone else" (decision 127): the version is on the record; choosing who to ask opens from here.
-  const askSomeoneParam = ctx.params['askSomeone'];
-  const goRef = useRef(ctx.go);
-  goRef.current = ctx.go;
-  useEffect(() => {
-    if (askSomeoneParam && v) goRef.current('ask_someone', { unitId: v.unitId, languageId: v.languageId, what: 'review', kindId: askSomeoneParam });
-  }, [askSomeoneParam]); // eslint-disable-line react-hooks/exhaustive-deps -- once per arrival with the param; v is new on every draw
-  // Done's "Do the … check" when nobody else could do it (decisions.md 178): the version is on the record; its check opens from here.
-  const checkNowParam = ctx.params['checkNow'];
-  useEffect(() => {
-    if (checkNowParam && v) goRef.current(v.kind(checkNowParam).produces ? 'back_translation' : 'review_capture', { unitId: v.unitId, languageId: v.languageId, kindId: checkNowParam });
-  }, [checkNowParam]); // eslint-disable-line react-hooks/exhaustive-deps -- once per arrival with the param; v is new on every draw
-  // A report's Open (UI audit, finding 113): the reported version or review opens from here, so Back leads to its passage.
-  // The passage may still be loading when the param arrives: wait for it, then open once.
-  const reportedParam = ctx.params['reported'];
-  const reportedOpened = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (!reportedParam || !v || reportedOpened.current === reportedParam) return;
-    reportedOpened.current = reportedParam;
-    const link = parseReportLink(reportedParam);
-    const at = { unitId: v.unitId, languageId: v.languageId };
-    if (link?.kind === 'version') goRef.current('version_detail', { ...at, takeId: link.id });
-    else if (link?.kind === 'review') goRef.current('review_detail', { ...at, reviewId: link.id });
-  }, [reportedParam, !!v]); // eslint-disable-line react-hooks/exhaustive-deps -- once per arrival with the param; v is new on every draw
+  useRecordArrival(ctx, v);
   // The version Ask for review was tapped on (docs/decisions/2026-12-02-ask-for-review-on-any-version.md): the ask page is about it.
   const [askTakeId, setAskTakeId] = useState<string | null>(null);
   useHardwareBack(page !== 'path', () => { if (page === 'ask' && askTakeId) { setAskTakeId(null); setPage('versions'); } else setPage('path'); });
@@ -193,8 +172,6 @@ export function PassageRecord(ctx: Ctx) {
   if (!v) return <Missing ctx={ctx} id="passage_record" />;
 
   const { p, kinds, unitId, languageId } = v;
-  // A check's one name on every screen (decision 91): "Peer check", in a sentence "the peer check".
-  const nameOf = (kindId: string) => checkName(kindId, kinds);
   const s = ctx.session;
   const can = recordCan(s);
   const params = { unitId, languageId };
@@ -301,46 +278,9 @@ export function PassageRecord(ctx: Ctx) {
   };
   const gridIds = gridKindIds(p);
 
-  const openSheet = openStep ? sheetOf(openStep) : undefined;
   const sheets = (
-    <>
-      {openSheet && openStep ? (
-        <Sheet visible title={openSheet.title} sub={openSheet.sub || undefined} onClose={() => setOpenStepId(null)}>
-          <Group>{openSheet.rows.map((row, i) => (
-            <HelpRow key={row.status.kindId} of="passage.stepCheck">
-              <KindActionRow row={row} step={openStep} first={i === 0} compact={false}
-                onAction={onRowAction} onMore={() => setOpenStepId(openStep.step.id)} />
-            </HelpRow>
-          ))}</Group>
-          {openSheet.movePast ? (
-            <GhostBtn label={t('passage.page.movePastThis')} tone="red" help={t('passage.page.movePastHelp')} onPress={() => afterSheet(() => setOverriding(openStep.step.id))} />
-          ) : null}
-        </Sheet>
-      ) : null}
-      {skipping ? (
-        <ReasonSheet visible title={t('passage.page.skip.title', { kind: nameOf(skipping.kindId) })}
-          sub={t('passage.page.skip.sub')}
-          quickReasons={skipReasons()} confirmLabel={t('passage.page.skip.confirm')} voice={voiceFor(ctx)} onClose={() => setSkipping(null)}
-          onConfirm={(r) => {
-            const { kindId, stepId } = skipping;
-            setSkipping(null);
-            void perform(ctx, (c) => c.depart(skipInput({ commandId: newCommandId(ctx.session.actorId, newId()), unitId, kindId, stepId, reason: r })),
-              t('passage.page.skip.done', { kind: nameOf(kindId) }));
-          }} />
-      ) : null}
-      {overriding ? (
-        <ReasonSheet visible title={t('passage.page.override.title')} tone="red"
-          sub={t('passage.page.override.sub')}
-          quickReasons={overrideReasons()} confirmLabel={t('passage.page.override.confirm')} voice={voiceFor(ctx)} onClose={() => setOverriding(null)}
-          onConfirm={(r) => {
-            const stepId = overriding;
-            setOverriding(null);
-            void perform(ctx, (c) => c.depart(overrideInput({ commandId: newCommandId(ctx.session.actorId, newId()), unitId, stepId, reason: r })),
-              t('passage.page.override.done'));
-          }} />
-      ) : null}
-      {noting ? <AddNoteSheet ctx={ctx} v={v} say={noting === 'say'} onClose={() => setNoting(null)} /> : null}
-    </>
+    <RecordSheets ctx={ctx} v={v} openStep={openStep} sheetOf={sheetOf} setOpenStepId={setOpenStepId} onRowAction={onRowAction} afterSheet={afterSheet}
+      skipping={skipping} setSkipping={setSkipping} overriding={overriding} setOverriding={setOverriding} noting={noting} setNoting={setNoting} />
   );
 
   // ---- Something else? (demo a-else) ----
@@ -407,18 +347,7 @@ export function PassageRecord(ctx: Ctx) {
         </View>
       ) : null}
       <EarlierNote ctx={ctx} unitId={unitId} languageId={languageId} />
-      {/* A guide that has not come yet, where its steps will be: without this the passage looks as if it had none. */}
-      {saysGuideWait ? (
-        <View testID="path-guide-wait" style={styles.guideWait}>
-          <Ico name="star" size={18} color={C.muted} />
-          <Text style={[txt.smMuted, { flexShrink: 1 }]}>{guideWait === 'connection' ? t('passage.path.connectForGuides') : t('getReady.helps.lookingForGuides')}</Text>
-        </View>
-      ) : noStudy ? (
-        <View testID="path-no-study" style={styles.guideWait}>
-          <Ico name="star" size={18} color={C.muted} />
-          <Text style={[txt.smMuted, { flexShrink: 1 }]}>{noStudy}</Text>
-        </View>
-      ) : null}
+      <PathGuideLine wait={saysGuideWait ? guideWait : null} noStudy={noStudy} />
       <PassagePath ctx={ctx} steps={steps} team={team} peopleOf={(kindId) => checkPeople(v.state, kindId)} onStep={onStep} onTeamStep={onTeamStep} extraFor={extraFor} />
       <EarlierSections ctx={ctx} unitId={unitId} languageId={languageId} />
       {sheets}
@@ -698,7 +627,6 @@ export function AskSomeone(ctx: Ctx) {
 
 const styles = StyleSheet.create({
   versionFooter: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  guideWait: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   btnRow: { flexDirection: 'row', gap: space.sm },
   topBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   roundTile: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },

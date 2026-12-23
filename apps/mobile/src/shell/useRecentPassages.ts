@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useRef, useState } from 'react';
 import type { RecentPassage } from './ctx';
 import type { RecentPassages } from './stackContexts';
 
@@ -9,7 +9,7 @@ export function useRecentPassages(actorId: string, orgId: string): { recent: Rec
   const [recent, setRecent] = useState<RecentPassages>({ list: [] });
   useEffect(() => { AsyncStorage.getItem(recentKey).then((v) => setRecent({ list: v ? JSON.parse(v) as RecentPassage[] : [] })).catch(() => {}); }, [recentKey]);
   const now = useRef(recent);
-  now.current = recent;
+  useInsertionEffect(() => { now.current = recent; });
   const remember = useCallback((unitId: string, inLanguage: string) => {
     const list = [{ unitId, languageId: inLanguage, at: Date.now() }, ...now.current.list.filter((r) => r.unitId !== unitId || r.languageId !== inLanguage)].slice(0, 12);
     now.current.list = list;

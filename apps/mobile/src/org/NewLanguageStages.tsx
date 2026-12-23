@@ -2,7 +2,7 @@
 // before the first question, each stage revealed in turn down one path with
 // a small picture of what it sets, and the bar of stages every page after it
 // carries, its own stage lit. No sentences: help mode says what each is.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useInsertionEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
@@ -27,9 +27,9 @@ const NATIVE = Platform.OS !== 'web';
 /** The six stages down one path, each coming in after the one before; `onShown` once all six are in. */
 export function StagesPath(props: { onShown?: () => void }) {
   const still = useStill();
-  const shown = useRef(STAGES.map(() => new Animated.Value(0))).current;
+  const [shown] = useState(() => STAGES.map(() => new Animated.Value(0)));
   const onShown = useRef(props.onShown);
-  onShown.current = props.onShown;
+  useInsertionEffect(() => { onShown.current = props.onShown; });
   useEffect(() => {
     if (still === null) return;
     if (still) { shown.forEach((v) => v.setValue(1)); onShown.current?.(); return; }

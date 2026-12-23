@@ -9,8 +9,8 @@
 // on. A picture of their own (a photo, or a screenshot of something else) can
 // go too, on Android and the web: chosen from the phone's files and made
 // smaller (LAN-198, pictureFile.ts). Saved as an account change, it goes when the phone is online.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Linking, PanResponder, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
+import { useEffect, useInsertionEffect, useRef, useState } from 'react';
+import { Image, Linking, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
 import { Chip, ChipWrap, Field, GhostBtn, Group, HELP_FOOT_ROOM, Ico, IconBtn, PrimaryBtn, Row, Sheet } from '../ui/kit';
@@ -31,6 +31,7 @@ import {
 } from './feedbackModel';
 import { canChoosePicture, choosePicture, shrinkPicture, type ChosenPicture } from './pictureFile';
 import { touches } from '../ui/touches';
+import { usePanResponder } from '../ui/usePanResponder';
 import { useTutorialLinks } from './useTutorialLinks';
 
 /** Two frames: the dimming has gone from the screen before it is taken. */
@@ -63,14 +64,14 @@ export function FeedbackHost(props: { ctx: Ctx; screen: string; signedIn: boolea
   const bottom = pill ? Math.max(0, (HELP_FOOT_ROOM - pill.height) / 2) : space.sm;
   const place = area && pill ? pillPlace(area, pill, bottom, drag) : null;
   const latest = useRef({ place, area, pill, bottom });
-  latest.current = { place, area, pill, bottom };
+  useInsertionEffect(() => { latest.current = { place, area, pill, bottom }; });
   const from = useRef(kept);
   const moved = useRef(false);
   const [pressed, setPressed] = useState(false);
   const open_ = useRef<() => void>(() => {});
   // The button is its own responder, for a tap and a drag alike: a press that
   // moves past DRAG_SLOP moves it; one that does not opens feedback.
-  const responder = useMemo(() => PanResponder.create({
+  const responder = usePanResponder(() => ({
     onStartShouldSetPanResponder: () => true,
     onPanResponderGrant: () => { from.current = latest.current.place?.drag ?? kept; moved.current = false; setPressed(true); },
     onPanResponderMove: (_e, g) => {
@@ -88,7 +89,7 @@ export function FeedbackHost(props: { ctx: Ctx; screen: string; signedIn: boolea
     },
     onPanResponderTerminate: () => { setPressed(false); },
     onPanResponderTerminationRequest: () => false
-  }), []);
+  }));
 
   async function start() {
     if (!help) return;
@@ -99,7 +100,7 @@ export function FeedbackHost(props: { ctx: Ctx; screen: string; signedIn: boolea
     setTaking(false);
     setOpen({ shot });
   }
-  open_.current = () => void start();
+  useInsertionEffect(() => { open_.current = () => void start(); });
 
   return (
     <>
@@ -257,7 +258,7 @@ function PicturePreview(props: { picture: ChosenPicture; last: boolean; onShown:
   const size = width > 0 ? previewSize(props.picture, width, PREVIEW_HEIGHT) : null;
   const told = useRef(false);
   const onShown = useRef(props.onShown);
-  onShown.current = props.onShown;
+  useInsertionEffect(() => { onShown.current = props.onShown; });
   useEffect(() => {
     if (!loaded || !size || told.current) return;
     told.current = true;
