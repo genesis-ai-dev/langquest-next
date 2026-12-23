@@ -52,8 +52,6 @@ import { UL_CSS, UL_LOGIC, UL_SCRIPT } from './pageLineUploads';
 import { YT_CSS, YT_LOGIC, YT_SCRIPT } from './pageYouTubeUse';
 import { VR_CSS, VR_LOGIC, VR_SCRIPT } from './pageVideoReplay';
 import { VS_CSS, VS_LOGIC, VS_SCRIPT } from './pageVideoStages';
-import { SM_CSS, SM_LOGIC, SM_SCRIPT, STAGES_TITLE } from './pageStageMap';
-import { STAGE_MAP_VERSION } from './generated/stageMapPage';
 import { KINDS } from './alertKinds';
 import { GLANCE, METRICS } from './sources/history';
 
@@ -63,7 +61,7 @@ export const CSS_PARTS: readonly string[] = [
   SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS, IX_CSS,
   CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
   SEND_CSS, STEPS_CSS, LIVE_CSS, TRACK_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
-  LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, VS_CSS, VR_CSS, LIMIT_CSS, PLAN_CSS, SM_CSS
+  LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, VS_CSS, VR_CSS, LIMIT_CSS, PLAN_CSS
 ];
 
 /** A comment line in the script that says what the parts under it are. */
@@ -89,10 +87,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   constant('METRIC', METRICS, true), constant('GLANCE', GLANCE),
   START_LOGIC, START_SCRIPT,
   heading('the menu and the top line (pageShell.ts), and the Overview (pageOverview.ts)'),
-  constant('NAV', NAV), constant('SHAPES', ICONS, true), constant('STAGES_TITLE', STAGES_TITLE),
+  constant('NAV', NAV), constant('SHAPES', ICONS, true),
   SHELL_LOGIC, SHELL_SCRIPT, OVERVIEW_LOGIC, OVERVIEW_SCRIPT,
-  heading('the map of the videos and the issues, which a person can change (pageStageMap.ts, apps/admin/map)'),
-  constant('STAGE_MAP_VERSION', STAGE_MAP_VERSION), SM_LOGIC, SM_SCRIPT,
   heading('each line\'s Linear issue and fix, and the lines resolved (pageFixes.ts)'),
   constant('KINDS', KINDS, true),
   SYSMAP_LOGIC, SYSMAP_SCRIPT, FIX_LOGIC, FIX_SCRIPT,

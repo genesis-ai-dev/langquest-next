@@ -31,11 +31,7 @@ import { opsSections, orgDetail, userIssuesSection, type OpsSections, type UserR
 import { lineCount, reportOpen, RESOLVES_SQL } from './navCounts';
 import { OPS_IDS, SLOW_IDS, SLOW_MS } from './pageOps';
 import { releasesSection } from './sources/releases';
-import { mapDrafts, mapVersions, stageMapSection } from './sources/stageMap';
 import { timelineSection } from './sources/timeline';
-import Anthropic from '@anthropic-ai/sdk';
-import { CHAT_BYTES, answerTalk, talkOf } from './mapChat';
-import { STAGE_MAP_SCRIPT, STAGE_MAP_VERSION } from './generated/stageMapPage';
 import { issueLineSection } from './sources/issueLine';
 import { ISSUE, issueFlowSection } from './sources/issueFlow';
 import { claudePlanLineSection, planLineDays } from './sources/claudePlanLine';
@@ -215,13 +211,7 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
     });
   }
   const acting = url.pathname === `${API_BASE}actions` && request.method === 'POST';
-  // A message to Claude about the map of the videos and the issues (mapChat.ts): it changes nothing here.
-  const asking = url.pathname === `${API_BASE}mapchat` && request.method === 'POST';
-  if (request.method !== 'GET' && request.method !== 'HEAD' && !acting && !asking) return json({ error: 'Only GET' }, 405);
-  // The map's script holds no data. Its name has its version, so a browser keeps it until the map changes.
-  if (url.pathname === `${PAGE_PATH}/stage-map-${STAGE_MAP_VERSION}.js`) {
-    return new Response(STAGE_MAP_SCRIPT, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable', ...SECURITY_HEADERS } });
-  }
+  if (request.method !== 'GET' && request.method !== 'HEAD' && !acting) return json({ error: 'Only GET' }, 405);
   if (url.pathname === PAGE_PATH || url.pathname.startsWith(PAGE_PATH + '/')) {
     const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
     return page({ supabaseUrl: env.SUPABASE_URL, anonKey: env.SUPABASE_ANON_KEY }, nonce);
@@ -248,7 +238,6 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
     const done = await env.APP_ACTIONS.perform(bearer(request) ?? '', body);
     return done.ok ? json(done) : json({ error: done.error }, done.status);
   }
-  if (asking) return mapChat(request, env, who.profileId);
   const fresh = url.searchParams.get('fresh') === '1';
   const section = url.pathname.slice(API_BASE.length);
   // A part's numbers over a range of days, from the totals only (sources/history.ts, decisions.md 254).
@@ -403,20 +392,6 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
   if (section === 'timeline') return json(await memo('timeline', fresh, () => settle('timeline', () => timelineSection(env), 25_000), keep));
   // Every step of each user issue, for the User issues page's timeline (sources/issueLine.ts): read when the timeline opens.
   if (section === 'issueline') return json(await memo('issueline', fresh, () => settle('issueline', () => issueLineSection(env)), keep));
-  // The map of the videos and the issues (sources/stageMap.ts): where each one is, the last 72 hours, and the team's drafts.
-  if (section === 'stagemap') {
-    return json(await memo('stagemap', fresh, () => settle('stagemap', () => stageMapSection(env, fixes(env, fresh, keep),
-      memo('videos', fresh, () => settle('videos', () => PROVIDERS['videos']!(env, keep)), keep)), 40_000), keep));
-  }
-  const drafts = /^mapdrafts(?:\/([^/]+))?$/.exec(section);
-  if (drafts) {
-    if (drafts[1] && !UUID.test(drafts[1])) return json({ error: 'Not a draft id' }, 400);
-    try {
-      return json(drafts[1] ? await mapVersions(env, drafts[1], who.profileId) : await mapDrafts(env, who.profileId));
-    } catch (e) {
-      return json({ error: errorText(e) }, 502);
-    }
-  }
   // The Frontier Claude plan's readings over a time, for the top line's "Claude plan" window on every page (sources/claudePlanLine.ts).
   if (section === 'planline') {
     const days = planLineDays(url.searchParams.get('days'));
@@ -431,20 +406,6 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
   const provider = PROVIDERS[section];
   if (provider) return json(await memo(section, fresh, () => settle(section, () => provider(env, keep)), keep));
   return json({ error: 'Not found' }, 404);
-}
-
-/** One answer of Claude on the map of the videos and the issues. Without the key the page still works, and says that the chat is not connected. */
-async function mapChat(request: Request, env: Env, profileId: string): Promise<Response> {
-  if (!env.ADMIN_ANTHROPIC_KEY) return json({ error: 'Claude is not connected to this page yet. An admin must add the key ADMIN_ANTHROPIC_KEY. All other parts of the map work.', off: true }, 503);
-  if (env.CHAT_RATE_LIMIT && !(await env.CHAT_RATE_LIMIT.limit({ key: profileId })).success) return json({ error: 'You sent many messages. Wait one minute.' }, 429);
-  const text = await request.text();
-  if (text.length > CHAT_BYTES) return json({ error: 'This talk is too long. Start a new talk.' }, 413);
-  let body: unknown;
-  try { body = JSON.parse(text); } catch { return json({ error: 'Not JSON' }, 400); }
-  const turns = talkOf(body);
-  if (!turns) return json({ error: 'Not a talk' }, 400);
-  const answer = answerTalk(new Anthropic({ apiKey: env.ADMIN_ANTHROPIC_KEY, maxRetries: 1 }), turns, (line) => console.log(line));
-  return new Response(answer, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', ...SECURITY_HEADERS } });
 }
 
 export default {

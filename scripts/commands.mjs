@@ -115,7 +115,6 @@ export const GROUPS = [
       'build:edge': 'bundle what the Edge Functions take from server/ into supabase/functions',
       'build:jobs': "bundle the job runner's jobs into apps/web/jobs/dist",
       'build:explorer': 'bundle the languoid explorer globe into apps/mobile/public',
-      'build:map': "bundle the ops dashboard's videos and issues map into apps/admin/src/generated",
       'email:typecheck': 'the invite email Worker, with its generated types',
     },
   },

@@ -38,10 +38,6 @@ export interface Env {
   READ_AGENT?: Hyperdrive;
   /** SHA-256 of CLAUDE_READ_TOKEN, hex: the token itself is never on the Worker. */
   CLAUDE_READ_TOKEN_SHA256?: string;
-  /** Claude's API key for the chat on the map of the videos and the issues (mapChat.ts), and nothing else. */
-  ADMIN_ANTHROPIC_KEY?: string;
-  /** Messages a minute to that chat, per person. */
-  CHAT_RATE_LIMIT?: RateLimit;
   /** Statements a minute through the read gate, per login. */
   READ_RATE_LIMIT?: RateLimit;
 
