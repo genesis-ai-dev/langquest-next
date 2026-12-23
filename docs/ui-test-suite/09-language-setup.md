@@ -2450,6 +2450,9 @@ Steps:
 Expected:
 - The title is "Write a guide"; panel chips "Details", "Steps (n)", "Media
   (n)", "Glossary (n)".
+- In every app language, on a 360 pt wide phone too, "FIA's six steps" and
+  "One empty step", the languages and the six licences wrap onto more lines:
+  none runs past the screen's edge (decision 139, LAN-605).
 - Step 2: toast "{n} things to fix before publishing." and an amber
   "Before publishing" list ("Give the guide a title.", "Say where the guide
   applies: a verse range, or a part of a template.", "Add at least one
