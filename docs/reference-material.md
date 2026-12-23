@@ -639,7 +639,9 @@ How the Worker reads FCBH (`apps/web/worker/bible.ts`):
 - **Every call to FCBH has 20 seconds** (`DBP_LIMIT_MS`), its body
   included; a call that takes longer answers 502, like any other FCBH
   failure. The app's client holds each request to its own 2-minute limit
-  (`limitedFetch`).
+  (`limitedFetch`), and shows the last list or details it kept when the
+  answer is a failure, as it does offline (`fresh`,
+  `apps/mobile/src/sources/bibleBrain.ts`).
 - **Caching** uses the Workers Cache API under our own URLs, never the
   caller's token or the key: a day for languages, Bibles, text, timestamps,
   copyright and the offline probe that allowed (an hour when it refused);

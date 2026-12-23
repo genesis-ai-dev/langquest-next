@@ -737,6 +737,38 @@ test('STUDY-033 More Bibles without Bible Brain', async ({ page }) => {
   await expect(text(page, /^Recording Version \d+$/)).toBeVisible();
 });
 
+test('STUDY-039 More Bibles keeps its list when Bible Brain does not answer', async ({ page }) => {
+  // The local Worker has no Bible Brain key, so the test answers for it: one Bible, then the Worker's 502 (LAN-581).
+  let answers = true;
+  let refused = 0;
+  await page.route('**/api/bible/bibles?**', (route) => {
+    if (!answers) {
+      refused++;
+      return route.fulfill({ status: 502, json: { error: 'Bible Brain did not answer just now. Try again.' } });
+    }
+    return route.fulfill({ json: { bibles: [{
+      bibleId: 'ENGTST', name: 'Bible Brain Test Bible', abbreviation: 'TST', language: 'eng', languageName: 'English',
+      text: { OT: 'ENGTSTO_ET', NT: 'ENGTSTN_ET' }, audio: {}, timestamps: { OT: false, NT: false }
+    }] } });
+  });
+  await open(page, world(), 'TRANS');
+  await openRecord(page, world(), 'P-Q2');
+  await primary(page).click();
+  await expect(text(page, /^Recording Version \d+$/)).toBeVisible();
+  await tabChip(page, 'Bible').click();
+  await button(page, 'Other Bibles').click();
+  await expect(button(page, /^TST · Bible Brain Test Bible/)).toBeVisible();
+  await byId(page, 'header-back').click();
+  await expect(text(page, /^Recording Version \d+$/)).toBeVisible();
+  // Bible Brain stops answering, and the translator opens More Bibles again: the same list, and no error.
+  answers = false;
+  await tabChip(page, 'Bible').click();
+  await button(page, 'Other Bibles').click();
+  await expect.poll(() => refused).toBeGreaterThan(0);
+  await expect(button(page, /^TST · Bible Brain Test Bible/)).toBeVisible();
+  await expect(text(page, 'Bible Brain did not answer just now. Try again.')).toHaveCount(0);
+});
+
 test('STUDY-034 "Next chapter" stops at the last chapter', async ({ page }) => {
   await openOwnBible(page);
   // Luke has 24 chapters in this Bible's numbering; it opens at the passage's, 15.

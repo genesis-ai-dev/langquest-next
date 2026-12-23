@@ -735,6 +735,21 @@ Expected:
 - Step 1 and step 3 open the study once, on step 1. No message shows: never "That can't be opened from here." (LAN-378: an Android phone took the second tap on the passage that was still on the glass, and refused it as a move from the study to the study).
 - Step 2 leads back to P-SUBMITTED's record.
 
+### STUDY-039 More Bibles keeps its list when Bible Brain does not answer
+Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- Bible Brain answers with one English Bible, then stops answering (the automated test answers in its place, since the local Worker has no key).
+
+Steps:
+1. Open P-Q2's recording workspace, tap "Bible", then "Other Bibles".
+2. Tap Back. Bible Brain stops answering: the server says 502.
+3. Tap "Bible", then "Other Bibles".
+
+Expected:
+- Step 1 lists the Bible under English.
+- Step 3 lists the same Bible, never "Bible Brain did not answer just now. Try again.", which shows only for a language this device never listed (LAN-581).
+
 ### STUDY-090 An admin offers a guide set in two languages
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 

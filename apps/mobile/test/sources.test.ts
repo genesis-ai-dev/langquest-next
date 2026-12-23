@@ -276,6 +276,32 @@ describe('BibleBrainClient', () => {
     expect((await new BibleBrainClient(server(fakeWorker({}).f), cache, () => now).bible('ENGESV')).offline.audio).toBe(false);
   });
 
+  it('shows the lists it kept when Bible Brain does not answer (LAN-581)', async () => {
+    let now = 0;
+    const cache = memoryCache();
+    const day = 24 * 60 * 60 * 1000;
+    const spanish = [{ bibleId: 'SPAONE', name: 'Una Biblia' }];
+    const languages = [{ code: 'spa', name: 'Spanish', bibles: 1 }];
+    const seen = fakeWorker({ 'bibles?lang=spa': { status: 200, body: { bibles: spanish } }, 'languages/all': { status: 200, body: { languages } } });
+    const first = new BibleBrainClient(server(seen.f), cache, () => now);
+    await first.bibles('spa');
+    await first.allLanguages();
+    // Two days later the Worker says that Bible Brain did not answer in time.
+    now = 2 * day;
+    const noAnswer = { status: 502, body: { error: 'Bible Brain did not answer just now. Try again.' } };
+    const silent = fakeWorker({ 'bibles?lang=spa': noAnswer, 'languages/all': noAnswer, 'bibles?lang=por': noAnswer });
+    const later = new BibleBrainClient(server(silent.f), cache, () => now);
+    expect(await later.bibles('spa')).toEqual(spanish);
+    expect(await later.allLanguages()).toEqual(languages);
+    expect(silent.calls).toHaveLength(2);
+    // A list this phone never had still says why it is empty.
+    await expect(later.bibles('por')).rejects.toMatchObject({ kind: 'failed', status: 502 });
+    // The old list is not taken for a new one: the next look asks again, and shows what Bible Brain has now.
+    const newer = [...spanish, { bibleId: 'SPATWO', name: 'Otra Biblia' }];
+    const back = fakeWorker({ 'bibles?lang=spa': { status: 200, body: { bibles: newer } } });
+    expect(await new BibleBrainClient(server(back.f), cache, () => now).bibles('spa')).toEqual(newer);
+  });
+
   it('asks again a week after a chapter had no verse timings, since the batch run may have made some', async () => {
     let now = 0;
     const cache = memoryCache();
