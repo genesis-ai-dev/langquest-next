@@ -23,7 +23,7 @@
   "code": {
     "subject": "የLangQuest ኮድዎ፦ {{code}}",
     "heading": "የኢሜይል አድራሻዎን ያረጋግጡ",
-    "intro": "{{org}} ለ{{domain}} ድረ-ገጽ ከLangQuest ሰማያዊ የማረጋገጫ ምልክት ጠይቋል።",
+    "intro": "{{org}} ለ{{domain}} ድረ-ገጽ ከLangQuest ሰማያዊ ምልክት ጠይቋል።",
     "meaning": "ሰማያዊ ምልክት የLangQuest ቡድን ይህን ድርጅት እንዳረጋገጠ ያሳያል። ድርጅቱ የሚያሳትመውን ማጽደቅ ወይም መደገፍ አይደለም።",
     "enter": "ይህ አድራሻ የእርስዎ መሆኑን ለማረጋገጥ ይህን ኮድ በLangQuest ውስጥ ያስገቡ፦",
     "expires": "ኮዱ ለ{{minutes}} ደቂቃዎች ይሠራል።",

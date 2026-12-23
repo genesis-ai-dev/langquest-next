@@ -117,7 +117,7 @@
       "parts_other": "Son {{count, number}} archivos. Mantenlos juntos.",
       "eject": "Antes de sacar la tarjeta o la memoria USB, abre los ajustes de almacenamiento del teléfono y toca Expulsar. Después guárdala lejos del teléfono.",
       "wait": "Espera unos segundos, luego saca la memoria USB y guárdala lejos del teléfono.",
-      "cloud": "Esa carpeta es de otra aplicación. La copia de seguridad estará a salvo cuando esa aplicación la haya subido.",
+      "cloud": "Esa carpeta es de otra app. La copia de seguridad estará a salvo cuando esa app la haya subido.",
       "unsure": "Comprueba que esta carpeta no esté en el propio teléfono. Una copia de seguridad guardada ahí se pierde si pierdes el teléfono.",
       "onPhone": "Esta copia de seguridad está en el propio teléfono: si lo pierdes, también la pierdes. Guarda otra en una tarjeta de memoria o una memoria USB."
     },
@@ -152,7 +152,7 @@
     },
     "send": {
       "title": "Enviarla al servidor",
-      "what": "El servidor puede abrir esta copia de seguridad sin su contraseña y recibir el trabajo que puedes entregar. Hace falta internet. El servidor la borra en un plazo de 7 días.",
+      "what": "El servidor puede abrir esta copia de seguridad sin su contraseña y recibir el trabajo que puedes entregar. Hace falta internet. El servidor la elimina en un plazo de 7 días.",
       "go": "Enviar",
       "sending": "Enviando…",
       "opening": "Enviada. El servidor la está abriendo…",
