@@ -13,9 +13,10 @@ const lumari = (page: Page) => button(page, /^Lumari: /);
  * The card is the button itself; its parent holds every card and the summary, so lighting that lit the wrong part. */
 const lumariCard = (page: Page): Locator => lumari(page);
 const [find, open] = findOnMap('Luke 16:19–31', 'Luke 16:19');
-/** The passage's whole row, its download button too: the row's own button stops before it. */
-const wholeRow = (page: Page): Locator => page.getByText('Luke 16:19–31', { exact: true }).locator('visible=true').first()
-  .locator('xpath=ancestor::*[.//*[starts-with(@data-testid,"download-")]][1]');
+/** The download button in the passage's own row: the row's own button stops before it. Lit as its own part, not the
+ * row that holds both: the card's last row draws no edge or fill of its own, so lighting it lit all three passages. */
+const rowDownload = (page: Page): Locator => page.getByText('Luke 16:19–31', { exact: true }).locator('visible=true').first()
+  .locator('xpath=ancestor::*[.//*[starts-with(@data-testid,"download-")]][1]//*[starts-with(@data-testid,"download-")]');
 
 export const followProgressAsAViewer: Tutorial = {
   id: 'follow-progress-as-a-viewer',
@@ -48,7 +49,7 @@ export const followProgressAsAViewer: Tutorial = {
     },
     { ...find!, say: 'To find a passage, type where it is.' },
     // The row's name first, where the finger taps.
-    { ...open!, part: (page) => [open!.part!(page) as Locator, wholeRow(page)], say: 'Tap it.' },
+    { ...open!, part: (page) => [open!.part!(page) as Locator, rowDownload(page)], say: 'Tap it.' },
     {
       screen: 'passage_record',
       // The rows with their ticks: the buttons alone cut through the player's handle and left the ticks out.
