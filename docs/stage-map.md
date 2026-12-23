@@ -58,6 +58,10 @@ LabVIEW:
 - A new line finds its way round the stages, with few turns and crossings
   (`route.ts`, A* on the places where a line may turn). Lines to one stage
   join.
+- A line leaves a stage at its right side and goes in at the left side. All
+  lines to one stage go in at one place, as wires into a terminal do. When a
+  person drags the end of a line to another side, the other lines to that
+  stage follow (`enterAt`).
 - After that it keeps its shape. When a stage moves, only the parts beside
   it get longer or shorter (`stretched`). A line that cannot fit any more
   finds its way again.
@@ -71,7 +75,39 @@ LabVIEW:
   one line, and "Arrange" places a whole area.
 - A dot shows where lines join. There the corner is sharp, and other corners
   are round, so the dot is where the lines meet.
+- The exits of a stage move up and down with a drag of their row
+  (`placed`), and their lines come along. The first exit is the usual way,
+  which "Arrange" puts in a straight row.
 - An exit with no line is a stub with a red ×.
+
+### The rules, and where they come from
+
+NI publishes no single list of LabVIEW's rules for wires. These are from its
+help pages, and the map keeps them:
+
+| Rule | From | On the map |
+|---|---|---|
+| Work goes from left to right and from top to bottom; no wire from right to left | [Designing the block diagram][nd] | `arrange.ts`: a stage is in a column after the stage that sends work to it, and the usual way is a straight row. Only a way back, such as "try again", goes left |
+| A wire leaves a terminal at the right and goes in at the left | [Routing wires][nr] | `route.ts`, `sideOf` |
+| A wire goes round objects, with few bends | [Routing wires][nr] | `route.ts`, `COST` |
+| Nothing lies on a wire, and no wire is hidden | [Wiring techniques to avoid][na] | a line keeps `MARGIN` from each stage; `spread.ts` puts lines to different stages side by side |
+| A dot shows a junction; no dot means that wires only cross | [Block diagram options][no] | `junctions`, sharp corners at a dot |
+| The parts beside a moved part stretch | [Moving wires][nm] | `moveParts` |
+| One click takes a part, two a branch, three the whole wire | [Moving wires][nm] | the same, with a line for a branch |
+| `A` stops the automatic way, the space bar turns the corner | [Routing wires][nr] | `drawing.ts` |
+| "Clean up" for one wire or for the whole diagram | [Routing wires][nr] | "Clean up" and "Arrange" |
+| Ways that part stand under each other, and few lines cross | [Node-RED][nn] | `fewestCrossings` |
+
+One rule is the other way round. A LabVIEW wire has one source and many ends,
+because it carries a value. Here many stages can send work to one stage, so
+lines join on their way in.
+
+[nd]: https://rajsite.github.io/unofficial-lvdocs/lvconcepts/Designing_the_Block_Diagram.html
+[nr]: https://www.ni.com/docs/en-GB/bundle/labview/page/routing-wires.html
+[na]: https://www.ni.com/docs/en-US/bundle/labview/page/wiring-techniques-to-avoid.html
+[no]: https://rajsite.github.io/unofficial-lvdocs/lvdialog/Block_Diagram_Options.html
+[nm]: https://www.ni.com/docs/en-US/bundle/labview/page/moving-wires.html
+[nn]: https://nodered.org/docs/developing-flows/documenting-flows
 
 ## The numbers and the replay
 

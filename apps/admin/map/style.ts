@@ -74,7 +74,7 @@ svg.wires { position: absolute; left: 0; top: 0; width: 10px; height: 10px; over
 .n .wait { padding: 7px 13px 0; font-size: 13px; font-weight: 680; font-variant-numeric: tabular-nums; } .n .wait svg { display: block; margin-top: 4px; } .n .wait small { display: inline; float: inline-end; margin: 0; padding: 0; font-size: 11.5px; line-height: 19px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
 .nu { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-inline-end: 4px; background: var(--new); } .area .none { margin-inline-start: 16px; font-size: 17px; font-weight: 680; color: var(--ink); } .area .nu { width: 12px; height: 12px; }
 .n ul { list-style: none; margin: 9px 0 0; padding: 4px 0; border-top: 1px solid var(--line); }
-.n li { position: relative; padding: 4px 16px 4px 13px; font-size: 13px; line-height: 1.3; color: var(--ink2); text-align: end; }
+#map:not(.locked) .n li:not(:only-child) { cursor: ns-resize; } #map:not(.locked) .n li:not(:only-child):hover, .n li.held { background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--ink); } .n li { position: relative; padding: 4px 16px 4px 13px; font-size: 13px; line-height: 1.3; color: var(--ink2); text-align: end; }
 .n > div:first-child { padding-bottom: 13px; } .n.end { border-radius: 28px; }
 .then { position: absolute; right: 10px; top: -11px; display: flex; gap: 4px; }
 .then u { text-decoration: none; min-width: 24px; height: 24px; border-radius: 12px; padding: 0 8px; font-size: 13px; line-height: 24px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; color: var(--on); background: var(--blue); } .then u.issues { background: var(--orange); }

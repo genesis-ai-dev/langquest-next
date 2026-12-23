@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { builtInIdeas } from '../map/builtIn';
 import { findingsOf, NO_LIVE, type Live } from '../map/checks';
-import { copyOf, isMap, stageOf, type StageMap } from '../map/model';
+import { copyOf, isMap, placed, stageOf, type Exit, type StageMap } from '../map/model';
 import { movesPerHour, Places, wayBetween, type Past } from '../map/moves';
 import { applySteps, difference, mapForClaude, type Step } from '../map/steps';
 import { TODAY } from '../map/today';
@@ -63,6 +63,24 @@ describe('the steps that change a map', () => {
     const locked = TODAY.stages.find((s) => s.id === 'may')!.rules!.flatMap((g) => g.any.filter((r) => r.locked).map((r) => r.text));
     expect(locked.length).toBeGreaterThan(0);
     expect(stageOf(map, 'may')!.rules!.flatMap((g) => g.any.map((r) => r.text))).toEqual(expect.arrayContaining(locked));
+  });
+
+  it('put the exits of a stage in another order, with their lines', () => {
+    const exits = (map: StageMap) => stageOf(map, 'look')!.exits.map((e) => e.id);
+    expect(exits(TODAY)).toEqual(['video', 'ask', 'app']);
+    const map = change([{ op: 'order_exits', stage: 'look', exits: ['app'] }]);
+    expect(exits(map)).toEqual(['app', 'video', 'ask']);
+    for (const e of stageOf(TODAY, 'look')!.exits) expect(stageOf(map, 'look')!.exits.find((x) => x.id === e.id)!.to).toBe(e.to);
+    expect(difference(TODAY, map).changed).toEqual(new Set(['look']));
+    expect(difference(TODAY, map).text.join(' ')).toContain('the exits are now in this order');
+    expect(refused([{ op: 'order_exits', stage: 'look', exits: ['none'] }])).toBeTruthy();
+  });
+
+  it('put a held exit where the pointer is, also between exits of other heights', () => {
+    const [video, ask, app] = stageOf(TODAY, 'look')!.exits as [Exit, Exit, Exit];
+    const others = [{ exit: video, h: 20 }, { exit: ask, h: 40 }];
+    const at = (y: number) => placed(others, app, y).map((e) => e.id).join(' ');
+    expect([-50, 9, 11, 39, 41, 500].map(at)).toEqual(['app video ask', 'app video ask', 'video app ask', 'video app ask', 'video ask app', 'video ask app']);
   });
 
   it('add new kinds of stages, areas and limits', () => {

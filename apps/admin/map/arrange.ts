@@ -1,11 +1,15 @@
 /**
  * "Arrange" on the map: each stage goes in a column after the stage that sends work to it, in the order that gives
- * the fewest crossings, as near as possible to the height of the stages it is joined to.
+ * the fewest crossings. So work goes from left to right, and from top to bottom, as in LabVIEW and in most node editors.
+ * The usual way through the stages is a straight row, and the other ways are below or above it.
  */
 import type { Stage } from './model';
 import { COLUMN } from './steps';
 
-const GAP = 44;
+/** Between two stages in a column: lines go through here side by side. */
+const GAP = 60;
+/** The first way out of a stage is the usual one: the stage after it stands beside it, so that this way is a straight row. */
+const pullOf = (link: Link) => (link[2] === 0 ? 400 : 1);
 type Link = [from: string, to: string, exit: number];
 
 /** The places of the stages of one area, from its top left corner. */
@@ -88,17 +92,19 @@ function heightsNear(columns: string[][], links: readonly Link[], heights: Recor
   const room = (id: string) => (heights[id] ?? 150) + GAP;
   const y: Record<string, number> = {};
   for (const ids of columns) { let top = 0; for (const id of ids) { y[id] = top; top += room(id); } }
-  for (let round = 0; round < 24; round += 1) {
+  for (let round = 0; round < 60; round += 1) {
     for (const ids of round % 2 ? [...columns].reverse() : columns) {
-      const groups: { ids: string[]; wish: number; height: number }[] = [];
+      const groups: { ids: string[]; wish: number; height: number; pull: number }[] = [];
       for (const id of ids) {
-        const near = links.flatMap((l) => (l[1] === id ? [y[l[0]]!] : l[0] === id ? [y[l[1]]!] : []));
-        groups.push({ ids: [id], wish: near.length ? near.reduce((a, b) => a + b, 0) / near.length : y[id]!, height: room(id) });
+        const near = links.flatMap((l): [number, number][] => (l[1] === id ? [[y[l[0]]!, pullOf(l)]] : l[0] === id ? [[y[l[1]]!, pullOf(l)]] : []));
+        const pull = near.reduce((sum, [, p]) => sum + p, 0);
+        groups.push({ ids: [id], wish: pull ? near.reduce((sum, [at, p]) => sum + at * p, 0) / pull : y[id]!, height: room(id), pull: pull || 0.1 });
         // Two that want the same place share the way: they move together to the middle of what both want.
         while (groups.length > 1) {
           const [a, b] = [groups[groups.length - 2]!, groups[groups.length - 1]!];
           if (a.wish + a.height <= b.wish) break;
-          a.wish = (a.wish * a.ids.length + (b.wish - a.height) * b.ids.length) / (a.ids.length + b.ids.length);
+          a.wish = (a.wish * a.pull + (b.wish - a.height) * b.pull) / (a.pull + b.pull);
+          a.pull += b.pull;
           a.ids.push(...b.ids);
           a.height += b.height;
           groups.pop();
@@ -106,6 +112,12 @@ function heightsNear(columns: string[][], links: readonly Link[], heights: Recor
       }
       for (const g of groups) { let top = g.wish; for (const id of g.ids) { y[id] = top; top += room(id); } }
     }
+  }
+  // Almost on a row is on the row, if there is space.
+  for (const ids of columns) for (const id of ids) {
+    const before = links.find((l) => l[1] === id && l[2] === 0 && Math.abs(y[l[0]]! - y[id]!) < 15);
+    const to = before ? y[before[0]]! : y[id]!;
+    if (ids.every((o) => o === id || y[o]! + room(o) <= to + 4 || to + room(id) <= y[o]! + 4)) y[id] = to;
   }
   return y;
 }

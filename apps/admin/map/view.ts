@@ -64,6 +64,8 @@ export class View {
   private world: Rect = { x: 0, y: 0, w: 2000, h: 1600 };
   camera = { x: 0, y: 0, k: 0.5 };
   ghost: Ghost | null = null;
+  /** The exit that a person moves in its stage, as its line's key. */
+  heldRow: string | null = null;
   /** For each stage, the points where the lines to it join. */
   private joints = new Map<string, Point[]>();
   /** Lines that show where a dragged stage is level with another. */
@@ -160,7 +162,7 @@ export class View {
       : found.length ? `<i class="${found.some((f) => f.bad) ? 'bad' : ''}" title="${esc(found[0]!.text)}"></i>` : '';
     const waits = (n: number, words: string, round: boolean, notUp = 0) => (n ? `<div class="wait" data-of="${round ? 'issues' : 'videos'}"><span>${words}</span><small>${notUpHtml(notUp)}</small>${marksHtml(n, round, undefined, notUp)}</div>` : '');
     const videoWords = kind.like === 'end' ? `${videos} videos` : `${videos} ${videos === 1 ? 'video waits' : 'videos wait'}`;
-    const exits = stage.exits.map((e) => `<li data-e="${esc(e.id)}">${esc(e.label)}<span class="port${e.to ? '' : ' open'}"></span></li>`).join('');
+    const exits = stage.exits.map((e) => `<li data-e="${esc(e.id)}"${this.heldRow === `${stage.id}/${e.id}` ? ' class="held"' : ''}>${esc(e.label)}<span class="port${e.to ? '' : ' open'}"></span></li>`).join('');
     return `<div><div class="k">${icon(kind.like)}<span>${esc(kind.name)}${kind.like === 'check' && stage.settings.by === 'Claude' ? ' by Claude' : ''}</span>${sign}</div>`
       + `<b>${esc(stage.name)}</b>${stage.line ? `<small>${esc(stage.line)}</small>` : ''}`
       + waits(videos, videoWords, false, editor.live.notUp?.[stage.id]) + waits(issues, `${issues} ${issues === 1 ? 'issue waits' : 'issues wait'}`, true)

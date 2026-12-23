@@ -188,12 +188,29 @@ export function refusal(map: StageMap, stage: Stage, exit: Exit, to: Stage): str
   return '';
 }
 
-/** Back to a line that finds its own way. */
 /** Lines of these stages that nobody placed find their way again: the stages have other places now. */
 export function forgetWays(map: StageMap, ids: ReadonlySet<string>): void {
   for (const { stage, exit } of allExits(map)) if (exit.shape?.auto && (ids.has(stage.id) || (exit.to && ids.has(exit.to)))) delete exit.shape;
 }
 
+/** The exits of a stage with one of them at `y`, as far down as the middles of the others are above it. `h`: how high each is. */
+export function placed(others: readonly { exit: Exit; h: number }[], held: Exit, y: number): Exit[] {
+  let top = 0;
+  const above = others.filter(({ h }) => { top += h; return top - h / 2 < y; }).length;
+  const exits = others.map(({ exit }) => exit);
+  return [...exits.slice(0, above), held, ...exits.slice(above)];
+}
+
+/** All lines to a stage go in at one side: those that go in at another one find their way again. */
+export function enterAt(map: StageMap, id: string, side: Side): void {
+  for (const { exit } of allExits(map)) {
+    if (exit.to !== id) continue;
+    if (exit.shape && exit.shape.enter !== side) delete exit.shape;
+    if (exit.enter && exit.enter !== side) delete exit.enter;
+  }
+}
+
+/** Back to a line that finds its own way. */
 export function clearLine(exit: Exit): void {
   delete exit.shape;
   delete exit.enter;
