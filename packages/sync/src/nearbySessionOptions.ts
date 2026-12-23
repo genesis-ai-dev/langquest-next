@@ -24,6 +24,8 @@ export interface NearbySessionTunables {
   backupLimitMs: number;
   /** How long each kind of Wi-Fi gets. */
   attemptMs: number;
+  /** The same where an iPhone joins: its person has to read the question and tap Join first (`NearbyAttempt.asks`, 2026-12-23). */
+  askMs: number;
   /** How long a last `bye` may hold the link open. */
   byeMs: number;
   /** A hand-on's jump, at most. */
@@ -33,7 +35,7 @@ export interface NearbySessionTunables {
 }
 
 export const NEARBY_SESSION_DEFAULTS: NearbySessionTunables = {
-  openCloseMinMs: 2_000, openCloseMaxMs: 6_000, replyMs: 8_000, stallMs: 60_000, fileStallMs: 600_000, busyAfterDrops: 36, backupLimitMs: 120_000, attemptMs: 30_000, byeMs: 2_000, handOnMaxSteps: 1_000, joinTapMs: 180_000
+  openCloseMinMs: 2_000, openCloseMaxMs: 6_000, replyMs: 8_000, stallMs: 60_000, fileStallMs: 600_000, busyAfterDrops: 36, backupLimitMs: 120_000, attemptMs: 30_000, askMs: 60_000, byeMs: 2_000, handOnMaxSteps: 1_000, joinTapMs: 180_000
 };
 
 export interface NearbySessionOptions {

@@ -75,3 +75,37 @@ export async function teammateListParts(ask: Omit<ListAsk, 'get'>, o: { orgId: s
 export const teammateVia = (o: { orgId: string; languageId: string; key: string }): ListVia => ({
   key: `teammate:${o.key}`, parts: (ask, kept) => teammateListParts(ask, o, kept)
 });
+
+/**
+ * What a teammate's phone brings of a list that a phone takes only for passages it keeps: guides' files, videos and a
+ * library Bible's recordings, in bytes, and whether any at all, since a file may have no known size. Null for none. Not
+ * key words' recordings, which every phone takes in its spare room and which every book shares
+ * (docs/decisions/2026-12-09-guide-files-go-only-to-phones-that-keep-the-book.md), nor text, which comes by itself.
+ */
+function teammateBrings(parts: readonly ListPart[]): { bytes: number } | null {
+  const some = parts.filter((p) => !p.fixed && p.type !== 'helps' && p.type !== 'bible-text' && ((p.there ?? 0) > 0 || p.thereAtLeast));
+  return some.length === 0 ? null : { bytes: some.reduce((n, p) => n + (p.there ?? 0), 0) };
+}
+
+/** At most this many teammates' phones are looked at for a book: each reads the book's guides. */
+const PHONES_LOOKED_AT = 3;
+
+/**
+ * The list from the teammate, of these in order, whose phone brings most of what these passages lack (`teammateBrings`),
+ * each part naming them (`from`); empty where none brings any. For a book not downloaded here: its recordings may all be
+ * here as backups, and nothing else on this phone says what its guides' files are, so no teammate read as holding any of
+ * it and the book lost its "Download from Sam's phone" (Carl's test of three phones, 2026-12-23).
+ */
+export const bestTeammateVia = (o: { orgId: string; languageId: string; keys: readonly string[] }): ListVia => ({
+  key: 'teammates',
+  parts: async (ask, kept) => {
+    let best: { bytes: number; parts: ListPart[] } | null = null;
+    // One after another: each reads documents from the disk, and the first holds the most.
+    for (const key of o.keys.slice(0, PHONES_LOOKED_AT)) {
+      const parts = await teammateListParts(ask, { orgId: o.orgId, languageId: o.languageId, key }, kept);
+      const brings = teammateBrings(parts);
+      if (brings && (!best || brings.bytes > best.bytes)) best = { bytes: brings.bytes, parts: parts.map((p) => ({ ...p, from: key })) };
+    }
+    return best?.parts ?? [];
+  }
+});
