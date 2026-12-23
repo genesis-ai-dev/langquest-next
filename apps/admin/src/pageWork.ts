@@ -64,7 +64,7 @@ function waitSaid(passed, usual) {
   if (!usual) return { text: spanSaid(passed) + ' so far.', done: null, late: false };
   const late = passed > usual * 1.15;
   return { text: late ? spanSaid(passed) + ' so far. This is longer than usual (about ' + aboutSaid(usual) + '). Claude still works on it.'
-    : spanSaid(passed) + ' so far. An answer usually takes about ' + aboutSaid(usual) + '.', done: Math.min(96, Math.round(100 * passed / usual)), late };
+    : spanSaid(passed) + ' so far. Usually ready in about ' + aboutSaid(usual) + '.', done: Math.min(96, Math.round(100 * passed / usual)), late };
 }
 `;
 

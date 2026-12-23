@@ -111,7 +111,7 @@ describe('Ask Claude on every card (pageAsk.ts)', () => {
     expect(html).toContain('<div class="ilive" data-live="ask:page:jobs"');
     expect(html).toContain('Claude starts on it at about 10:05.');
     expect(html).toContain('A GitHub machine gets ready');
-    expect(html).toContain('An answer usually takes about 12 min.');
+    expect(html).toContain('Usually ready in about 12 min.');
     // Too old for a live read: the words, as before.
     draw.set({ 'page:jobs': [{ at: '2026-11-23T23:00:00Z', text: 'What runs now?', who: 'Caleb', state: 'waiting' }] });
     expect(draw.askTalk('page:jobs', 'jobs', 'Automatic jobs')).not.toContain('data-live');

@@ -2,7 +2,8 @@
 // text in apps/admin/src/generated/stageMapPage.ts: `npm run build:map`. The dashboard's Worker gives the script to
 // the page when a person opens the map. The version is a hash of the script, so a browser keeps a copy for as long as
 // it is the same. The same command bundles Claude's tools of the map (apps/admin/map/tools.ts) into mapTools.mjs, for
-// the GitHub machine that answers in the chat (scripts/map-chat.mjs). scripts/stageMapPage.test.ts holds the committed files to their source; the pre-commit hook builds them.
+// the GitHub machine that answers in the chat (scripts/map-chat.mjs). scripts/stageMapPage.test.ts holds the
+// committed files to their source; the pre-commit hook builds them.
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';

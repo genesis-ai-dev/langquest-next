@@ -36,7 +36,7 @@ export class MapTalks extends DurableObject<Env> {
   }
   override alarm() { return this.talk.alarm(); }
 
-  async usual(): Promise<number | null> { return usualOf((await this.ctx.storage.get<number[]>('times')) ?? []); }
+  async usual(): Promise<number> { return usualOf((await this.ctx.storage.get<number[]>('times')) ?? []); }
   async note(took: number): Promise<void> { await this.ctx.storage.put('times', [...((await this.ctx.storage.get<number[]>('times')) ?? []), took].slice(-20)); }
 }
 

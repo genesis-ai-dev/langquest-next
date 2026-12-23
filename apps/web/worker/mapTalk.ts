@@ -50,6 +50,8 @@ export const TALK = {
   /** How long a line with nothing keeps the page's connection open. */
   beatMs: 10_000,
   keepMs: 3_600_000,
+  /** Three questions on 2026-12-23 took 17, 18 and 40 s, the start of the machine included. */
+  trialMs: 18_000,
   /** One answer has far less. */
   mostLines: 5000,
   mostBytes: 600_000
@@ -194,9 +196,9 @@ export class MapTalk {
   }
 }
 
-/** The middle of the last answers' times, once there are enough of them to say "usually". */
-export function usualOf(times: number[]): number | null {
-  if (times.length < 3) return null;
+/** The middle of the last answers' times. Before there are three: the middle of the trial's, from GitHub's start of the machine to the end. */
+export function usualOf(times: number[]): number {
+  if (times.length < 3) return TALK.trialMs;
   const sorted = [...times].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)]!;
 }

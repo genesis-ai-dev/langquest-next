@@ -39,7 +39,7 @@ describe('how long an answer takes', () => {
 
   it('fills the bar to the usual time, and says when it takes longer', () => {
     expect(work.waitSaid(30_000, null)).toEqual({ text: '30 s so far.', done: null, late: false });
-    expect(work.waitSaid(30_000, MIN)).toEqual({ text: '30 s so far. An answer usually takes about 60 s.', done: 50, late: false });
+    expect(work.waitSaid(30_000, MIN)).toEqual({ text: '30 s so far. Usually ready in about 60 s.', done: 50, late: false });
     const late = work.waitSaid(5 * MIN, 3 * MIN);
     expect(late).toMatchObject({ done: 96, late: true });
     expect(late.text).toContain('This is longer than usual (about 3 min). Claude still works on it.');

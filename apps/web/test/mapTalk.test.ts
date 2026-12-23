@@ -109,8 +109,8 @@ describe('a question on the map', () => {
     expect(lineOf({ error: 'x'.repeat(900), until: 'then' }, 5)).toEqual({ error: 'x'.repeat(300), until: 'then', at: 5 });
   });
 
-  it('says a usual time only from three answers on', () => {
-    expect(usualOf([10, 20])).toBeNull();
+  it('says the usual time of the last answers, and of the trial before there are three', () => {
+    expect(usualOf([10, 20])).toBe(TALK.trialMs);
     expect(usualOf([50, 10, 20])).toBe(20);
   });
 });
