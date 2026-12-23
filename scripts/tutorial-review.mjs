@@ -246,7 +246,7 @@ export async function toAnswer(state, films) {
       return typeof s?.language === 'string' && typeof s.at === 'string' && Array.isArray(s.videos) ? [s] : [];
     } catch { return []; }
   }) : [];
-  const all = filmsToAnswer(files, state.suggestions ?? []);
+  const all = filmsToAnswer(files, state.suggestions ?? [], Array.isArray(state.notUp) ? state.notUp : []);
   return { films: all.slice(0, settingsOf(state.settings).lookFilms), waiting: all.length };
 }
 

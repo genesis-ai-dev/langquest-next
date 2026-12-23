@@ -40,6 +40,10 @@ describe('which failed or held films have an answer', () => {
     const v = (tutorial: string, tonight: string) => ({ tutorial, tonight });
     const files = [{ language: 'en', at: AT, videos: [v('a', 'held'), v('b', 'held'), v('c', 'same')] }, { language: 'fr', at: AT, videos: [v('a', 'filmed'), v('b', 'failed')] }];
     expect(filmsToAnswer(files, []).map((f) => `${f.tutorial} ${f.language} ${f.tonight}`)).toEqual(['b en held', 'b fr failed', 'a en held']);
+    // One that nobody can watch in its language comes before them all, and says so.
+    const first = filmsToAnswer(files, [], [{ tutorial: 'a', language: 'en' }, { tutorial: 'b', language: 'tl' }]);
+    expect(first.map((f) => `${f.tutorial} ${f.language}`)).toEqual(['a en', 'b en', 'b fr']);
+    expect(first.map((f) => f.notOnYouTube)).toEqual([true, undefined, undefined]);
   });
 });
 
@@ -53,6 +57,8 @@ describe('the look and its films', () => {
       const got = await toAnswer({ suggestions: [said({ tutorial: 'video-0' })], settings: { lookFilms: 5 } }, dir);
       expect(got.waiting).toBe(7);
       expect(got.films.map((f) => f.tutorial)).toEqual(['video-1', 'video-2', 'video-3', 'video-4', 'video-5']);
+      const notUp = await toAnswer({ suggestions: [], settings: { lookFilms: 5 }, notUp: [{ tutorial: 'video-7', language: 'fr' }] }, dir);
+      expect(notUp.films.map((f) => f.tutorial)).toEqual(['video-7', 'video-0', 'video-1', 'video-2', 'video-3']);
       const left = filmProblems({ suggestions: [{ tutorial: 'video-1', language: 'fr' }, { tutorial: 'video-2' }, { tutorial: 'video-3', language: 'es' }] }, got.films);
       expect(left).toHaveLength(3);
       expect(left[0]).toContain('The fr film of video-3 was held and no suggestion is about it');

@@ -150,13 +150,18 @@ export const PLAY_REQUEST: RequestInit = {
   redirect: 'follow'
 };
 
-/** Look at the stores and record what is live. A store that cannot be read records nothing, says why in the counts, and fails the check. */
-export async function checkStores(db: SupabaseClient, fetcher: typeof fetch = fetch): Promise<{ live: LiveVersion[]; counts: StoreCounts; problems: string[] }> {
+/**
+ * Look at the stores and record what is live. A store that cannot be read
+ * records nothing, says why in the counts, and fails the check. Apple's
+ * lookup is cached for a day at each address, so `t` makes each check's
+ * address a new one (decisions.md 155, amended 2026-12-22).
+ */
+export async function checkStores(db: SupabaseClient, fetcher: typeof fetch = fetch, now = Date.now()): Promise<{ live: LiveVersion[]; counts: StoreCounts; problems: string[] }> {
   const live: LiveVersion[] = [];
   const problems: string[] = [];
   const counts: StoreCounts = { appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0 };
 
-  const apple = await fetcher(`https://itunes.apple.com/lookup?id=${APP_STORE_ID}&country=${COUNTRY}`, APPLE_REQUEST).catch(() => null);
+  const apple = await fetcher(`https://itunes.apple.com/lookup?id=${APP_STORE_ID}&country=${COUNTRY}&t=${now}`, APPLE_REQUEST).catch(() => null);
   counts.appleStatus = apple?.status ?? 0;
   if (apple?.ok) {
     counts.appleSource = 1;

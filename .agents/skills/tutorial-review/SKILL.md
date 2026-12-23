@@ -100,8 +100,9 @@ night's run) and `videos`, each with `tutorial`, `tonight` (`filmed`,
 with their pull requests). A film is not an input either.
 
 `.tutorial-review/to-answer.json`: the failed and held films this look must
-answer (step 4), the videos with the most such films first: `tutorial`,
-`language`, `tonight`, `at` and `held`.
+answer (step 4): `tutorial`, `language`, `tonight`, `at`, `held`, and
+`notOnYouTube: true` when YouTube has no film of that video in that language
+yet. Those come first, then the videos with the most such films.
 
 `.tutorial-review/films/<language>/<video>/`, the pictures of that film run
 in each of those languages (none for a language whose run kept none):
@@ -147,7 +148,8 @@ English line.
    dashboard. **Every film in it gets an answer in this look**, and the
    `check` step lists each one you left out: a suggestion about its
    `tutorial`, with its `language` or with none (which covers every
-   language). Find the cause from `held`, `slots` (`git show` each), the
+   language). **Start with the films with `notOnYouTube`**: nobody can watch
+   those videos at all, so their answer matters most. Find the cause from `held`, `slots` (`git show` each), the
    film's pictures and the video's file. Suggest the change to the video
    (`screen` or `script`), with no inputs; the fix run gets the film's log,
    pictures and failure screens, so the detail says what you found and

@@ -705,6 +705,22 @@ can also be in the line for the filming and the line for YouTube. After the
 upload the map shows every video: up to date, an older film is up, or not on
 YouTube yet.
 
+**A video that is not on YouTube yet goes first**
+(docs/decisions/2026-12-22-videos-not-on-youtube-go-first.md). It is pink in
+each place on the page, stands first in its line, and its card comes first.
+The upload (`ops_tutorials_due`), Claude's look (`filmsToAnswer`), Claude's
+changes (`ops_tutorial_fixes`) and the languages of the filming
+(`ops_tutorial_filming_languages`) take it first too. Which videos they are:
+`ops.tutorial_not_up()`.
+
+Under the map a slider goes through the last 72 hours
+(`apps/admin/src/pageVideoReplay.ts`;
+docs/decisions/2026-12-22-drag-the-video-map-through-the-last-72-hours.md):
+drag it, or press Play, and each square flies to the stage it went to. The
+moves are `ops.tutorial_places`, a row each time a video's place changes. The
+app Worker's ten-minute tick writes them (`apps/web/worker/tutorialPlaces.ts`),
+and rows older than 30 days go, but each video's newest.
+
 A tap on a stage opens its panel: how it works, how much it does, its last 14
 days, its videos, each with the picture of its problem, and what an admin may
 change there. The numbers are `ops.tutorial_settings` (limits in
@@ -712,6 +728,11 @@ change there. The numbers are `ops.tutorial_settings` (limits in
 through the Worker, and uses the usual numbers when it gets no answer. Look
 now and Film now start `tutorial-review.yml` and `tutorials.yml` on main. A
 change of a number and each start is in the record of dashboard actions.
+
+A tap on a video, in a panel or a list of it, opens the video in a window:
+where it is and since when, its problem with the picture, what happened to it,
+and a box to tell Claude what to do with it in that language, on every video.
+The message is an instruction, as from a problem's card (below).
 
 A film that stops keeps the last screen it was on
 (`stopped` in `status-<language>.json`), which goes with the held films'

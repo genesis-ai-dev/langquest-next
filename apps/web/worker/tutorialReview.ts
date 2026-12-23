@@ -11,7 +11,7 @@ import { tutorialSettings } from './tutorialFilmedDeps';
  * The door Claude's nightly look at the tutorial videos' feedback uses
  * (.github/workflows/tutorial-review.yml, docs/tutorial-videos.md
  * "Feedback", decisions.md 186): `GET /api/tutorial-review` is what is open
- * (`ops_tutorial_review_state`, with `settings`: how many films it answers at a time), `POST` what the look made
+ * (`ops_tutorial_review_state`, with `settings`: how many films it answers at a time, and `notUp`: the videos not on YouTube), `POST` what the look made
  * (server/tutorialFeedback.ts `Review`, checked, then `ops_tutorial_reviewed`).
  * The same workflow's fix jobs (decisions.md 186, amended 2026-11-13) use
  * `GET /api/tutorial-review/fixes`, the accepted changes that wait for Claude
@@ -193,9 +193,11 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
   return {
     verify,
     state: async () => {
-      const [{ data, error }, settings] = await Promise.all([serviceClient(env).rpc('ops_tutorial_review_state'), tutorialSettings(env)]);
+      const [{ data, error }, settings, none] = await Promise.all([serviceClient(env).rpc('ops_tutorial_review_state'), tutorialSettings(env), serviceClient(env).rpc('ops_tutorials_not_up')]);
       if (error) throw new DbError('ops_tutorial_review_state', error.code, `ops_tutorial_review_state: ${error.message}`);
-      return { ...(data as object), settings };
+      // Without the list the look still runs, in its other order.
+      if (none.error) console.error(`ops_tutorials_not_up: ${none.error.message}`);
+      return { ...(data as object), settings, notUp: (none.data as unknown) ?? [] };
     },
     reviewed: async (review) => {
       const { data, error } = await serviceClient(env).rpc('ops_tutorial_reviewed', { p: review });

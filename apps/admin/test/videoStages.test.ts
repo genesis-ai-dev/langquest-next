@@ -50,6 +50,13 @@ describe('the stage a video waits for', () => {
     expect(st.lines).toMatchObject({ look: [[0, AT]], film: [[0, AT]], tube: [[0, '2026-12-20T00:00:00Z'], [1, '2026-12-20T00:00:00Z']], person: [], change: [], test: [] });
   });
 
+  it('has the videos with no film on YouTube first, however long the others wait', () => {
+    const film = (madeAt: string) => ({ madeAt, why: null, causes: [], up: false });
+    const st = stages({ videos: [row([['upload']], { film: film('2026-12-01T00:00:00Z') }), row([['upload']], { tutorial: 'b', youtube: null, film: film('2026-12-20T00:00:00Z') }), row([['upload']], { tutorial: 'c', youtube: null, film: film('2026-12-10T00:00:00Z') })] });
+    expect(st.lines.tube.map((x) => x[0])).toEqual([2, 1, 0]);
+    expect(st.codes).toEqual(['yo', 'yx', 'yx']);
+  });
+
   it('never loses a video that has a problem, and never counts it twice (any states)', () => {
     const keys = ['fails', 'held', 'approve', 'fixFailed', 'merge', 'fixing', 'toFix', 'filming', 'tonight', 'slotted', 'upload', 'new', 'current'];
     fc.assert(fc.property(fc.array(fc.subarray(keys, { minLength: 1 }), { maxLength: 20 }), (all) => {
