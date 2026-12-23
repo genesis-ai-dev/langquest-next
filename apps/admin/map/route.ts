@@ -79,7 +79,7 @@ class Grid {
   private readonly yAt: Map<number, number>;
   private readonly covered: { flat: Uint8Array; upright: Uint8Array };
   /** 0: no line. A net's number: only lines of that net. -1: lines of more than one. */
-  private used!: { flat: Int32Array; upright: Int32Array; flatAt: Int32Array; uprightAt: Int32Array };
+  private readonly used: { flat: Int32Array; upright: Int32Array; flatAt: Int32Array; uprightAt: Int32Array };
   private readonly size: number;
 
   constructor(boxes: readonly Box[], xs: number[], ys: number[]) {
@@ -94,8 +94,9 @@ class Grid {
     this.yAt = new Map(this.ys.map((v, i) => [v, i]));
     this.size = this.xs.length * this.ys.length;
     this.covered = { flat: new Uint8Array(this.size), upright: new Uint8Array(this.size) };
+    const none = () => new Int32Array(this.size);
+    this.used = { flat: none(), upright: none(), flatAt: none(), uprightAt: none() };
     for (const b of boxes) this.cover(b);
-    this.clear();
   }
 
   private cover(b: Box) {
@@ -112,8 +113,7 @@ class Grid {
   }
 
   clear() {
-    const none = () => new Int32Array(this.size);
-    this.used = { flat: none(), upright: none(), flatAt: none(), uprightAt: none() };
+    for (const list of Object.values(this.used)) list.fill(0);
   }
 
   /** Notes that a line of this net goes along these points. */
@@ -144,7 +144,14 @@ class Grid {
     const state = (s: Start) => (s.j * w + s.i) * 4 + s.dir;
     const goalCost = new Map(goals.map((g) => [state(g), g.cost]));
     // Never more than the real cost: along its own net a line pays 1 - SHARED for each point.
-    const atLeast = (i: number, j: number) => 0.6 * Math.min(...goals.map((g) => Math.abs(xs[i]! - xs[g.i]!) + Math.abs(ys[j]! - ys[g.j]!) + g.cost));
+    const atLeast = (i: number, j: number) => {
+      let least = Infinity;
+      for (const g of goals) {
+        const all = Math.abs(xs[i]! - xs[g.i]!) + Math.abs(ys[j]! - ys[g.j]!) + g.cost;
+        if (all < least) least = all;
+      }
+      return 0.6 * least;
+    };
     const queue = new Queue();
     for (const s of starts) if (s.cost < cost[state(s)]!) { cost[state(s)] = s.cost; queue.push(s.cost + atLeast(s.i, s.j), state(s)); }
     let best = -1;

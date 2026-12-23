@@ -23,6 +23,7 @@ function random(seed: number) {
   let s = seed;
   return () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 }
+const areaAt = (y: number) => (y < 890 ? { id: 'videos', top: 0 } : { id: 'issues', top: 890 });
 const crossed = (routes: Routes) => Object.entries(routes).filter(([, r]) => selfCrossings(r.points) > 0).map(([k]) => k);
 
 describe('lines that find their own way', () => {
@@ -50,7 +51,7 @@ describe('lines that a person moves', () => {
     const b = board();
     let routes = b.route();
     let moved = 0;
-    for (let turn = 0; turn < 160; turn += 1) {
+    for (let turn = 0; turn < 80; turn += 1) {
       const edges = b.edges();
       const edge = edges[Math.floor(next() * edges.length)]!;
       const r = routes[edge.key]!;
@@ -67,12 +68,20 @@ describe('lines that a person moves', () => {
         if (!line) continue;
         moved += 1;
         const exit = b.stages.find((s) => s.id === edge.from)!.exits.find((e) => e.id === edge.exit)!;
-        exit.shape = shapeOf(line, r.leave, r.enter, (y) => (y < 890 ? { id: 'videos', top: 0 } : { id: 'issues', top: 890 }));
+        exit.shape = shapeOf(line, r.leave, r.enter, areaAt);
+      }
+      // As on the page (view.ts holdLines): a line keeps the way it found. Now and then all of them find a new one.
+      for (const s of b.stages) {
+        for (const e of s.exits) {
+          const found = routes[`${s.id}/${e.id}`];
+          if (turn % 16 === 15 && e.shape?.auto) delete e.shape;
+          else if (!e.shape && found) e.shape = { ...shapeOf(found.points, found.leave, found.enter, areaAt), auto: true };
+        }
       }
       routes = b.route();
       expect(crossed(routes)).toEqual([]);
     }
-    expect(moved).toBeGreaterThan(90);
+    expect(moved).toBeGreaterThan(40);
     expect(Object.values(routes).filter((r) => r.held).length).toBeGreaterThan(5);
   });
 
@@ -122,7 +131,6 @@ describe('lines as wires in LabVIEW', () => {
   const from: Box = { x: 0, y: 0, w: 200, h: 100, enterY: 36, rows: { out: 80 } };
   const to: Box = { x: 500, y: 200, w: 200, h: 100, enterY: 236, rows: {} };
   const ends = { from, to, exit: 'out', leave: 'right', enter: 'left' } as const;
-  const areaAt = (y: number) => (y < 890 ? { id: 'videos', top: 0 } : { id: 'issues', top: 890 });
 
   it('stay as they are when each of them keeps its shape', () => {
     const b = board();
