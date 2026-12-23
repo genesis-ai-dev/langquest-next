@@ -8,13 +8,12 @@ import { githubApi, type GitHubEnv } from './githubApi';
  * told as the stages of the agent team's work on that one issue. A stage is a
  * job of the run: `watch` reads the instruction and hands it on; `fix (LAN-1)`
  * and the jobs after it are the issue's own. Each stage says whether it waits,
- * runs (with the step it is at), is done, was not needed, or failed. A question on a card or a page is told the same
- * way, from the steps of the one job of card-questions.yml that answers it.
+ * runs (with the step it is at), is done, was not needed, or failed.
  */
 
 /** One stage of the work on the issue, in the order the run does them. */
 interface RunStage {
-  key: StageKey | QuestionKey;
+  key: StageKey;
   state: 'waiting' | 'running' | 'done' | 'skipped' | 'failed';
   startedAt: string | null;
   endedAt: string | null;
@@ -126,55 +125,33 @@ export function pickRun(runs: GhRun[], since: number): GhRun | null {
 }
 
 const ISSUE = /^[A-Z]{1,10}-[0-9]{1,7}$/;
-/** The steps of card-questions.yml's job that a person waits for, by their names in the workflow; the first one ends when Claude can start. */
-export const QUESTION_STEPS = {
-  machine: /^The questions that wait$/,
-  answer: /^Claude answers from the code/,
-  web: /^Claude looks them up on the web$/,
-  words: /^Claude mends the answers' words$/,
-  send: /^Make the changes to issues/
-} as const;
-type QuestionKey = keyof typeof QUESTION_STEPS;
-
-/** The stages of a question's run, from the steps of its job; before GitHub gives the job a machine, all of them wait but the first. */
-export function questionStages(run: Pick<GhRun, 'created_at' | 'status'>, job: GhJob | undefined): RunStage[] {
-  return (Object.keys(QUESTION_STEPS) as QuestionKey[]).map((key) => {
-    const step = (job?.steps ?? []).find((s) => QUESTION_STEPS[key].test(s.name));
-    const state: RunStage['state'] = step?.status === 'completed' ? (step.conclusion === 'skipped' ? 'skipped' : step.conclusion === 'failure' ? 'failed' : 'done')
-      : key === 'machine' ? (run.status === 'completed' ? 'failed' : 'running') : step?.status === 'in_progress' ? 'running' : run.status === 'completed' ? 'skipped' : 'waiting';
-    return { key, state, startedAt: key === 'machine' ? run.created_at : step?.started_at ?? null, endedAt: step?.completed_at ?? null, now: null };
-  });
-}
-
-/** `issue` null: a question on a card or a page. */
-interface RunAsk { issue: string | null; since: number; run: number | null }
-/** What the page may ask: the issue (or a question on a card), when the instruction was sent, and the run that took it when the page knows it. */
-export function runAsk(params: URLSearchParams): RunAsk | { error: string } {
-  const issue = params.get('question') === '1' ? null : params.get('issue') ?? '';
+/** What the page may ask: the issue, when the instruction was sent, and the run that took it when the page knows it. */
+export function runAsk(params: URLSearchParams): { issue: string; since: number; run: number | null } | { error: string } {
+  const issue = params.get('issue') ?? '';
   const since = Date.parse(params.get('since') ?? '');
   const run = params.get('run');
-  if (issue !== null && !ISSUE.test(issue)) return { error: 'issue is an issue such as LAN-12' };
+  if (!ISSUE.test(issue)) return { error: 'issue is an issue such as LAN-12' };
   if (!Number.isFinite(since) || since < Date.now() - 6 * 3_600_000) return { error: 'since is a time in the last 6 hours' };
   if (run !== null && !/^[0-9]{1,15}$/.test(run)) return { error: 'run is the number of a run' };
   return { issue, since, run: run === null ? null : Number(run) };
 }
 
 /** Reads the run and its jobs on GitHub. */
-export async function claudeRun(env: GitHubEnv, ask: RunAsk, fetcher: typeof fetch = fetch): Promise<ClaudeRun> {
+export async function claudeRun(env: GitHubEnv, ask: { issue: string; since: number; run: number | null }, fetcher: typeof fetch = fetch): Promise<ClaudeRun> {
   const gh = githubApi(env, fetcher);
   const readAt = new Date().toISOString();
   let run: GhRun | null;
   if (ask.run) run = await gh<GhRun>(`/actions/runs/${ask.run}`, 'GitHub run');
   else {
     const from = new Date(ask.since - 60_000).toISOString().replace(/\.\d+Z$/, 'Z');
-    const list = await gh<{ workflow_runs: GhRun[] }>(`/actions/workflows/${ask.issue === null ? 'card-questions' : 'user-issues'}.yml/runs?per_page=10&created=${encodeURIComponent('>=' + from)}`, 'GitHub runs');
+    const list = await gh<{ workflow_runs: GhRun[] }>(`/actions/workflows/user-issues.yml/runs?per_page=10&created=${encodeURIComponent('>=' + from)}`, 'GitHub runs');
     run = pickRun(list.workflow_runs || [], ask.since);
   }
-  if (!run) return { run: null, stages: ask.issue === null ? [] : runStages([], ask.issue, false), readAt };
+  if (!run) return { run: null, stages: runStages([], ask.issue, false), readAt };
   const jobs = await gh<{ jobs: GhJob[] }>(`/actions/runs/${run.id}/jobs?per_page=100`, 'GitHub jobs');
   return {
     run: { id: run.id, url: run.html_url, status: run.status, conclusion: run.conclusion, createdAt: run.created_at },
-    stages: ask.issue === null ? questionStages(run, (jobs.jobs || [])[0]) : runStages(jobs.jobs || [], ask.issue, run.status === 'completed'),
+    stages: runStages(jobs.jobs || [], ask.issue, run.status === 'completed'),
     readAt
   };
 }

@@ -33,7 +33,7 @@ function actionSaid(action, body, page) {
     : k === 'verification' ? 'Blue check ' + body.result + '.'
     : k === 'language-request' ? (body.result === 'added' ? 'Confirmed. It is no longer pending.' : 'Declined. The apps unlink it.')
     : k === 'tutorials-publish' ? page.num(action.items.length) + ' chosen. ' + (PUBLISHED[body.result] || body.result)
-    : k === 'tutorial-note' ? (body.result === 'instructed' ? kept || (body.run === 'started' ? 'Sent. ' + page.startsSaid : 'Sent. Claude starts the change at its next fix run, ' + page.fixRunSaid() + '.') : 'Sent. Claude reads it at its next look (10:00 UTC).')
+    : k === 'tutorial-note' ? (body.result === 'instructed' ? kept || 'Sent. Claude starts the change at its next fix run, ' + page.fixRunSaid() + '.' : 'Sent. Claude reads it at its next look (10:00 UTC).')
     : k === 'user-issue-note' ? kept || (body.run === 'started' ? 'Sent. ' + page.startsSaid : 'Sent. Claude reads it at the next run of the watch, ' + page.watchSaid() + '.')
     : k === 'card-question' ? (kept || (body.run === 'started' ? 'Sent. ' + page.startsSaid : 'Sent. Claude starts on it at about ' + page.askNext() + '.')) + ' The answer shows under your question.'
     : k === 'line-resolve' ? (action.lines.length === 1 ? 'Resolved. It shows again when the problem comes back.' : page.num(action.lines.length) + ' resolved. Each shows again when its problem comes back.')
@@ -128,7 +128,7 @@ async function perform(action, button, opts) {
     const body = await post(action);
     const full = claudeLimit(results, Date.now());
     const said = actionSaid(action, body, { num, languageName, fixRunSaid, watchSaid, askNext, startsSaid: STARTS_SAID, keptUntil: full ? limitWhen(full) : '' });
-    if (talk) { if (body.run) markStart(talk.key, body.run); SENDS.set(talk.key, { ...SENDS.get(talk.key), state: 'sent' }); say(said, 'good'); if (action.kind === 'user-issue-note' || action.kind === 'card-question') liveSoon(); }
+    if (talk) { if (action.kind === 'user-issue-note' || action.kind === 'card-question') markStart(talk.key, body.run); SENDS.set(talk.key, { ...SENDS.get(talk.key), state: 'sent' }); say(said, 'good'); if (action.kind === 'user-issue-note') liveSoon(); }
     if (o.card) {
       const c = o.card;
       GONE.set(c.key, { key: c.key, tab: c.tab, index: c.index, title: c.a.title, tags: c.tags || '', said: c.said || said, where: c.where || null, text: talk ? talk.text : '', at: Date.now(), pill: c.pill || null });

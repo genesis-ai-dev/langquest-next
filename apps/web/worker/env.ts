@@ -1,7 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { OrgSnapshot } from './orgSnapshot';
 import type { JobRunner } from './jobs';
-import type { MapTalks } from './mapChat';
 import type { ForwardMailRpc } from './forwardReports';
 
 export interface Env {
@@ -9,8 +8,6 @@ export interface Env {
   ORG_SNAPSHOTS: DurableObjectNamespace<OrgSnapshot>;
   /** The job runner (jobs.ts, decisions.md 141): one object per server job, started by the cron. */
   JOBS: DurableObjectNamespace<JobRunner>;
-  /** The questions of the chat on the ops dashboard's map while they are answered (mapChat.ts): one object per question. */
-  MAP_TALKS: DurableObjectNamespace<MapTalks>;
   /**
    * The ops dashboard's Worker, langquest-next-admin (ops.ts, decisions.md 160).
    * Absent on a local Worker started without it.

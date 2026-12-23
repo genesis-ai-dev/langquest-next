@@ -29,7 +29,7 @@ describe('the tabs of the Tutorial videos page', () => {
       admin: [card('reply', 'you'), card('fixFailed', 'you'), card('held', 'claude'), card('paused', 'you')],
       worker: [{ when: 'now', kind: 'filming', title: 'Filming en now', detail: '' }, { when: 'next', kind: 'comments', title: 'Claude reads 2', detail: '' }],
       videos: [video([{ key: 'current', text: 'Up to date', level: 'good' }])],
-      changes: [{ asked: '2026-11-18T22:00:00Z', at: '2026-11-19T00:00:00Z', tutorial: 'a', language: 'en', video: 'A', change: 'x', by: 'claude', state: 'merged', pr: 1, link: null, note: null, pictures: [], after: [] }]
+      changes: [{ at: '2026-11-19T00:00:00Z', tutorial: 'a', language: 'en', video: 'A', change: 'x', by: 'claude', state: 'merged', pr: 1, link: null, note: null, pictures: [], after: [] }]
     });
     const t = logic.videoTabs(d, null);
     expect(t.count).toEqual({ you: 2, auto: 3, videos: 1, changes: 1, line: 0, yt: 0 });

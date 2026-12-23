@@ -264,8 +264,8 @@ interface WorkerItem {
 
 /** One change Claude made, or tried to make, to a video: the record (decisions.md 186, amended 2026-11-16). Newest first. */
 interface ChangeItem {
-  /** When a person or Claude asked for the change, and when the fix last moved: for a merged one, how long it took. */
-  asked: string; at: string;
+  /** When the fix last moved. */
+  at: string;
   tutorial: string; language: string;
   /** The video's title, and the change in a line. */
   video: string; change: string;
@@ -740,7 +740,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     }
     if (fix?.state === 'working') worker.push({ when: 'now', kind: 'fixing', title: `${on}Claude writes the change now`, detail: `${yes} When done, Claude films the change as a test. The pull request merges itself when that film and its checks pass.`, at: fix.at, ...(fix.run ? { link: fix.run } : {}) });
     if (s.decision === 'accepted' && !fix && s.tutorial && claudeMakes(s)) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude starts the change at its next fix run, within 30 minutes`, detail: `${yes} Claude makes it as a pull request, films it as a test, and the pull request merges itself when that film and its checks pass.`, at: s.decidedAt });
-    if (fix && s.tutorial) changes.push({ asked: (s.kind === 'instruction' ? null : s.decidedAt) ?? s.madeAt, at: fix.at, tutorial: s.tutorial, language: s.language ?? 'en', video: title(s.tutorial), change: s.kind === 'instruction' ? s.detail : s.title,
+    if (fix && s.tutorial) changes.push({ at: fix.at, tutorial: s.tutorial, language: s.language ?? 'en', video: title(s.tutorial), change: s.kind === 'instruction' ? s.detail : s.title,
       by: s.kind === 'instruction' ? 'instruction' : s.clear ? 'claude' : 'admin', state: fix.state, pr: fixedBy?.pr ?? fix.pr, link: fixedBy ? pr(fixedBy.pr) : fix.pr ? pr(fix.pr) : fix.run, note: fix.state === 'failed' ? stoppedSaid(stoppedOf(fix.note)) : fix.note,
       pictures: s.pictures ?? [], after: s.after ?? [], ...(fixedBy ? { fixedBy } : {}) });
   }

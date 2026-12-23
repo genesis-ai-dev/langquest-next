@@ -1,7 +1,7 @@
 import { readBeside } from '../../../scripts/testFiles';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {}, DurableObject: class {} }));
+vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {} }));
 const { ACTION_NAMES, act, instructIssue, parseAction, PUBLISH_MAX } = await import('../worker/opsActions');
 const { CHANNELS, signState } = await import('../../../server/youtube');
 type Deps = Parameters<typeof act>[0];
@@ -558,13 +558,12 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     }
   });
 
-  it('keeps an instruction as an accepted change by this person, starts the run that makes it, and records both', async () => {
+  it('keeps an instruction as an accepted change by this person, and records which', async () => {
     const d = deps();
     const sent = { kind: 'tutorial-note', tutorial: 'answer-feedback', text: 'Change the script.', instruct: true, problem: 'Answer feedback (en): the film fails', language: 'en', inputs: [REQUEST] };
-    expect(await act(d, 'aal2', sent)).toEqual({ ok: true, result: 'instructed', run: 'started' });
-    expect(d.runs).toEqual(['tutorial-review.yml {"changes":"true"}']);
+    expect(await act(d, 'aal2', sent)).toEqual({ ok: true, result: 'instructed' });
     expect(d.done).toEqual([`instruct ${JSON.stringify({ tutorial: 'answer-feedback', text: 'Change the script.', problem: 'Answer feedback (en): the film fails', language: 'en', inputs: [REQUEST] })} by ${VIEWER}`]);
-    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'tutorial_note', target: 'answer-feedback', result: 'ok', detail: `instruction:${SUGGESTION}:run:started` }]);
+    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'tutorial_note', target: 'answer-feedback', result: 'ok', detail: `instruction:${SUGGESTION}` }]);
     const aal1 = deps();
     expect(await act(aal1, 'aal1', sent)).toMatchObject({ ok: false, status: 403 });
     expect(aal1.done).toEqual([]);

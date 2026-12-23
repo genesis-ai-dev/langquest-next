@@ -1051,34 +1051,18 @@ const ADMIN_FROM = { approve: 'Claude\'s look at 10:00 UTC', appFix: 'You said F
 /** What the start of each kind of card did, in the card's record after its source (ADMIN_FROM). */
 const ADMIN_FOUND = { fixFailed: 'stopped before the change was made', held: 'held it back', fails: 'could not film the video', reply: 'came in', comment: 'came in', screen: 'changed a screen in the video' };
 const inputSaid = (i) => '<li><small>' + esc(i.kind === 'comment' ? 'Comment' : i.kind === 'code' ? 'Code change' : 'Note') + ' · ' + when(i.at) + '</small><br>' + esc(i.english || i.text) + '</li>';
-/**
- * Where Claude is with an instruction on a video, as every chat shows it (pageWork.ts). started: its run started at
- * once. The change goes through a test film before it merges, so it takes longer than an answer in words.
- */
-function videoWork(ins, started) {
-  const fix = ins.fix, open = !!fix && fix.state === 'open';
-  const pr = fix && fix.pr ? outLink(PR_URL + fix.pr, 'PR ' + esc(fix.pr)) : fix && safeLink(fix.run) ? outLink(fix.run, 'Watch the run on GitHub') : '';
-  const usual = usualMs(((VIDEOS && VIDEOS.changes) || []).filter((c) => c.state === 'merged').map((c) => ({ at: c.asked, answeredAt: c.at })));
-  return '<div class="ilive" role="status" aria-live="polite">' + workGot('Sent', ins.at) + (fix && fix.note ? '<p class="lkind">' + esc(fix.note) + '</p>' : '') +
-    '<p class="lnow">' + esc(fix ? FIX_STATE[fix.state] : started ? STARTS_SAID : 'Claude starts on it at its next fix run, ' + fixRunSaid() + '.') + '</p>' +
-    workSteps([
-      { words: 'Claude starts on it', state: fix ? 'done' : started ? 'running' : 'waiting' },
-      { words: 'Claude changes the video', state: open ? 'done' : fix ? 'running' : 'waiting', startedAt: fix && !open ? fix.at : null },
-      { words: 'The tests and a test film check the change, then it merges', state: open ? 'running' : 'waiting', startedAt: open ? fix.at : null }
-    ]) + workWait(ins.at, usual) + (pr ? '<p class="lfoot">' + pr + '</p>' : '') + '</div>';
-}
 /** The admin's words, then where Claude is with them: the state of its change, its note, and its pull request or run. */
-function talkHtml(ins, send, sendKey) {
+function talkHtml(ins, send) {
   // A message sent from this card that the server does not hold yet: sending, or refused with the reason.
   if (send && send.state === 'sending') return '<div class="talk"><p class="said you sending">' + esc(send.text) + '</p><small class="you sending">Sending…</small></div>';
   if (send && send.state === 'refused') return '<div class="talk"><p class="said you refused">' + esc(send.text) + '</p><small class="you">Not sent</small>' +
     '<div class="said claude refused" role="alert"><p>' + esc('Not sent: ' + send.error + ' Your words are back in the box. Send them again.') + '</p></div></div>';
   if (!ins) return '';
-  const fix = ins.fix, by = send ? 'You' : saidBy(VIDEOS && VIDEOS.records, 'tutorial_note', ins.text);
-  if (ins.looked && (!fix || fix.state === 'working' || fix.state === 'open')) return '<div class="talk"><p class="said you wait">' + esc(ins.text) + '</p><small class="you">' + esc(by) + ' · ' + when(ins.at) + '</small>' + videoWork(ins, startedFor(sendKey, ins)) + '</div>';
+  const fix = ins.fix;
   const answer = fix ? FIX_STATE[fix.state] || fix.state
-    : 'Claude reads it at its next run.';
+    : ins.looked ? (send ? 'Sent. ' : '') + 'Claude starts the change at its next fix run, ' + fixRunSaid() + ', as a pull request that merges itself when its checks pass.' : 'Claude reads it at its next run.';
   const where = fix && fix.pr ? ' · ' + outLink(PR_URL + fix.pr, 'PR ' + esc(fix.pr)) : fix && safeLink(fix.run) ? ' · ' + outLink(fix.run, 'The run') : '';
+  const by = send ? 'You' : saidBy(VIDEOS && VIDEOS.records, 'tutorial_note', ins.text);
   return '<div class="talk"><p class="said you">' + esc(ins.text) + '</p><small class="you">' + esc(by) + ' · ' + when(ins.at) + '</small>' +
     '<div class="said claude">' + saidHtml(answer + (fix && fix.note ? '\n\n' + fix.note : '')) + '</div><small>Claude' + (fix && fix.at ? ' · ' + when(fix.at) : '') + where + '</small></div>';
 }
@@ -1239,7 +1223,7 @@ function videoFace(a, stop, plain) {
 function tellBox(a, primary) {
   const id = esc(cardId(a)), busy = a.send && a.send.state === 'sending';
   return '<div class="tell"><textarea id="ins-' + id + '" maxlength="2000" rows="3" aria-label="What Claude must do"' + (busy ? ' readonly' : '') + ' placeholder="' + (a.instructed ? 'Send another instruction…' : 'Tell Claude what to do…') + '"></textarea>' +
-    '<small>' + (startsNow() ? 'Claude starts on it when you send it.' : 'Claude starts at its next fix run, ' + fixRunSaid() + '.') + '</small><button type="button"' + (primary ? ' class="primary"' : '') + ' data-instruct="' + id + '"' + (busy ? ' disabled aria-busy="true">Sending…' : '>Send to Claude') + '</button></div>';
+    '<small>Claude starts at its next fix run, ' + fixRunSaid() + '.</small><button type="button"' + (primary ? ' class="primary"' : '') + ' data-instruct="' + id + '"' + (busy ? ' disabled aria-busy="true">Sending…' : '>Send to Claude') + '</button></div>';
 }
 /** One thing for an admin: what it is and where it came from, who acts next, the talk so far, and where it applies, the box to tell Claude what to do. */
 function adminCard(a, opts) {
@@ -1266,7 +1250,7 @@ function adminCard(a, opts) {
       area: p ? (p.languages.includes('*') ? 'Every language' : p.languages.map(languageName).join(', ')) : a.tutorial && a.language ? languageName(a.language) : ADMIN_KIND[a.kind] || '' } : null,
     face: videoFace(a, stop, plain),
     // The talk so far goes under Details (pageFace.ts talkParts); the box stays with the buttons.
-    talk: a.reply ? '' : talkHtml(ins, a.send, 'video:' + cardId(a)),
+    talk: a.reply ? '' : talkHtml(ins, a.send),
     // Every card about a video shows a picture on its face: the problem's own, else a still of the film (pageVideoStages.ts).
     pics: cardPics(a),
     tags: (p ? problemIssueTag(p) : '') + (a.notUp ? vsNewTag(a.notUp, p ? 2 : 1) : '') + '<span class="tag ' + (ADMIN_LEVEL[a.kind] === 'bad' || ADMIN_LEVEL[a.kind] === 'good' ? ADMIN_LEVEL[a.kind] : '') + '">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' +

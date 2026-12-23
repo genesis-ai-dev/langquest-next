@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {}, DurableObject: class {} }));
+vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {} }));
 const { parseAction } = await import('../worker/opsActions');
 const { actOnReport, reportIssueOf, reportTitle } = await import('../worker/reportActions');
 type Deps = Parameters<typeof actOnReport>[0];

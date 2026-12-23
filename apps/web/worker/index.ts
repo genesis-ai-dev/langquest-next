@@ -32,7 +32,6 @@ import { nearbyDeps } from './nearby';
 import { joinDeps } from './nearbyJoin';
 import { relayDeps } from './relay';
 import { cardQuestionsDeps } from './cardQuestions';
-import { mapChatDeps } from './mapChat';
 import { issuesDeps } from './issuesDoor';
 import { mergeChecksDeps } from './mergeChecks';
 import { claudeSessionsDeps } from './claudeSessions';
@@ -45,7 +44,6 @@ import { userIssuesDeps } from './userIssues';
 
 export { OrgSnapshot } from './orgSnapshot';
 export { JobRunner } from './jobs';
-export { MapTalks } from './mapChat';
 export { JobStatus } from './jobStatus';
 export { OpsActions } from './opsActions';
 
@@ -393,8 +391,6 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // Questions from the ops dashboard's cards, every 5 minutes from GitHub Actions (cardQuestions.ts,
     // docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md).
     cardQuestions: cardQuestionsDeps(env, github),
-    // The GitHub machine that answers in the chat on the dashboard's map (mapChat.ts, docs/stage-map.md).
-    mapChat: mapChatDeps(env, github),
     // The after-merge check of the dashboard's open items, from GitHub Actions (mergeChecks.ts,
     // docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
     mergeChecks: mergeChecksDeps(env, github),
