@@ -21,6 +21,18 @@ describe("a script's English in another language", () => {
     expect(finds('FIA passages', 'Passagens do FIA')).toBe(true);
   });
 
+  it('finds a line that counts in each of the language\'s forms, with a number or without one', async () => {
+    vi.stubEnv('TUTORIAL_LANGUAGE', 'ar');
+    vi.resetModules();
+    const { uiCounted } = await import('./ui');
+    const waits = uiCounted('uploads.barPassages');
+    // Why: on 2026-12-23 a script that looked for a number stopped in Arabic, which says one passage in words.
+    expect(waits.test('غير متصل, مقطع واحد بانتظار الرفع')).toBe(true);
+    expect(waits.test('غير متصل')).toBe(false);
+    expect(uiCounted('backup.upload.delivered').test('1 ميغابايت، رُفعت: الآن سُلِّمت 7 تغييرات · حُفظت 3 تسجيلات')).toBe(true);
+    expect(() => uiCounted('backup.upload.noSuchLine')).toThrow(/No catalog line/);
+  });
+
   // The app and the library say "FIA passages" alike today. The hosted library changes only when it is published, so a
   // film takes either.
   it('finds a name the app and the library word differently, either way', async () => {
