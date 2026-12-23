@@ -106,6 +106,7 @@ describe('a question on the map', () => {
     expect(lineOf({ state: 'machine' }, 5)).toBeNull();
     expect(lineOf({ now: 'dances' }, 5)).toBeNull();
     expect(lineOf({ use: 'delete_all', input: {} }, 5)).toBeNull();
+    expect(lineOf({ use: 'ask_team', input: { title: 'x' } }, 5)).toEqual({ use: 'ask_team', input: { title: 'x' } });
     expect(lineOf({ error: 'x'.repeat(900), until: 'then' }, 5)).toEqual({ error: 'x'.repeat(300), until: 'then', at: 5 });
   });
 

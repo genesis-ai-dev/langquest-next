@@ -36,8 +36,9 @@ changes the real process
 | `panel.ts`, `stageForm.ts`, `menus.ts` | the side panel, its form for a stage, the tool bar and the menus |
 | `drafts.ts`, `ideas.ts`, `builtIn.ts` | drafts with their versions; suggestions a person accepts or rejects |
 | `replay.ts`, `moves.ts`, `walk.ts` | the last 72 hours as dots along the lines; one issue followed by hand |
-| `chat.ts`, `prompt.ts` | the talk with Claude in the page; what Claude knows and its two tools |
-| `tools.ts` | the two tools as they run on the GitHub machine, on a copy of the map. `npm run build:map` writes them to `src/generated/mapTools.mjs` |
+| `chat.ts`, `prompt.ts` | the talk with Claude in the page; what Claude knows and its tools |
+| `teamCard.ts` | the card "Send to the fix team" in the talk |
+| `tools.ts` | the tools as they run on the GitHub machine, on a copy of the map. `npm run build:map` writes them to `src/generated/mapTools.mjs` |
 | `host.ts` | all that the page around it gives: numbers, drafts, Claude. A test page can give others |
 
 The map lives in a shadow root, so its styles and the dashboard's never
@@ -106,7 +107,7 @@ with the team's Claude plan
 3. The machine (`scripts/map-chat.mjs`) takes the question at
    `/api/map-chat/<id>`, with the OIDC token that GitHub gives this workflow
    on `main`. Only the first run that comes gets it.
-4. Claude has the two tools `change_map` and `suggest_map`, and no shell, no
+4. Claude has the tools `change_map`, `suggest_map` and `ask_team` (below), and no shell, no
    files and no web. A tool tries the steps on the machine's copy of the map
    and tells Claude at once when one is refused.
 5. The machine sends Claude's words, and each change that worked, to the
@@ -130,6 +131,33 @@ with the team's Claude plan
 The status under a question is the one that every chat of the dashboard
 shows (`apps/admin/src/pageWork.ts`): each step with its clock, what Claude
 does now, and the usual time, from the last 20 answers.
+
+### Send to the fix team
+
+Claude in the chat cannot change the page itself. When a person asks for
+that, Claude writes a title and a text with `ask_team`, and the chat shows
+them with the button "Send to the fix team"
+(`docs/decisions/2026-12-23-the-map-chat-sends-changes-to-the-fix-team.md`).
+
+```mermaid
+flowchart LR
+  A[A person asks for a change<br/>of the page] --> B[Claude writes the request:<br/>a card in the chat]
+  B -->|the person presses the button| C[An issue and an instruction,<br/>in the person's name]
+  C --> D[The agent team makes<br/>a pull request]
+  D --> E[A person says yes<br/>on the issue's card]
+  E --> F[It merges and goes live]
+```
+
+- The tap is the action `team-ask` (`apps/web/worker/teamAsk.ts`): a new
+  issue, the same text as an instruction on it, the label "Found by Claude"
+  so that the issue has a card on User issues, and a run of
+  `user-issues.yml` at once.
+- The card in the chat (`apps/admin/map/teamCard.ts`) then shows the live
+  status of that run, and at the end Claude's answer, the pull request and a
+  link to the issue's card. After a reload of the page, the issue's card and
+  the bell have the same.
+- The change waits for a person, as each change that follows an instruction
+  does (`docs/agent-team.md`).
 
 ## Tests
 

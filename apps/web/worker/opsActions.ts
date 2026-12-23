@@ -14,6 +14,7 @@ import { CARD, PAGE, QUESTION_MAX } from '../../../server/cardQuestions';
 import { SETTING_LIMITS, type SettingKey } from '../../../server/tutorialStages';
 import { askMap, followMap, stopMap } from './mapChat';
 import { actOnMap, mapDeps, parseMapAction, type MapAction, type MapDeps } from './mapActions';
+import { parseTeamAsk, sendToTeam, type TeamAsk } from './teamAsk';
 import { parseRoadmapAction, type RoadmapAction } from './roadmapActions';
 import { actOnReport, parseReportAction, type ReportAction, type ReportForIssue, type ReportMark, type ReportSource } from './reportActions';
 
@@ -125,6 +126,8 @@ type Action =
   | RoadmapAction
   /** A version of a drawn map kept for the team, or a draft taken off the team's list (mapActions.ts, docs/stage-map.md). */
   | MapAction
+  /** A change of the map's page that a person asked for in its chat, for the agent team (teamAsk.ts). */
+  | TeamAsk
   /** A report or an email on the User reports page marked, or turned into a Linear issue (reportActions.ts). */
   | ReportAction;
 
@@ -170,6 +173,8 @@ interface ActionDeps extends MapDeps {
   instruct(row: { tutorial: string; text: string; problem: string | null; language: string | null; inputs: string[] }, by: string): Promise<string>;
   /** An admin's instruction on a user issue kept for the watch (`ops_user_issue_instruct`): its id, `not_found` or `full`. */
   instructIssue(issue: string, text: string, by: string): Promise<string>;
+  /** The same on an issue this Worker just filed, which the watch does not know yet. */
+  instructNamed(issue: string, text: string, by: string): Promise<string>;
   /** The workflow that takes a message to Claude, started on main now (startRun.ts): `started`, or why not. */
   startRun(workflow: RunWorkflow, inputs?: Record<string, string>): Promise<RunStart>;
   /** Lines resolved by this person (`ops_line_resolve`): how many. */
@@ -362,6 +367,7 @@ export function parseAction(input: unknown): Action | null {
     const c = input as { issue?: unknown; as?: unknown };
     return typeof c.issue === 'string' && ISSUE.test(c.issue) && (c.as === 'completed' || c.as === 'canceled') ? { kind: 'issue-close', issue: c.issue, as: c.as } : null;
   }
+  if (a.kind === 'team-ask') return parseTeamAsk(input);
   if (a.kind === 'issue-new') {
     const n = input as { title?: unknown; description?: unknown; priority?: unknown; labels?: unknown; assignee?: unknown };
     const title = typeof n.title === 'string' ? n.title.trim().replace(/\s+/g, ' ') : '';
@@ -476,6 +482,7 @@ function nameOf(action: Action): { name: ActionName; target: string } {
     case 'tutorial-setting': return { name: 'tutorial_setting', target: `${action.key}=${action.value}` };
     case 'tutorial-start': return { name: STARTS[action.what].name, target: STARTS[action.what].target };
     case 'map-save': return { name: 'map_save', target: action.draft };
+    case 'team-ask': return { name: 'issue_new', target: 'new issue' };
     case 'map-remove': return { name: 'map_remove', target: action.draft };
     case 'quiet-account': return { name: action.ok ? 'quiet_ok' : 'quiet_ok_undo', target: action.profile };
     // Not the address: Claude's read-only logins read ops.actions.
@@ -521,6 +528,7 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
     return { ok: false, status: 403, error: 'Only Global Viewers on a session verified with their authenticator may act here.' };
   }
   try {
+    if (action.kind === 'team-ask') return await sendToTeam(deps, who.profileId, action);
     if (action.kind === 'report-mark' || action.kind === 'report-issue') return await actOnReport(deps, who.profileId, action, name, target);
     if (action.kind === 'roadmap-item') {
       const id = await deps.saveRoadmapItem(action, who.profileId);
@@ -944,6 +952,11 @@ function actionDeps(env: Env): ActionDeps {
         p_tutorial: tutorial, p_language: language, p_problem: problem, p_text: text, p_inputs: inputs, p_by: by
       });
       if (error) throw new Error(`ops_tutorial_instruct: ${error.message}`);
+      return String(data);
+    },
+    instructNamed: async (issue, text, by) => {
+      const { data, error } = await db().rpc('ops_user_issue_instruct', { p_issue: issue, p_text: text, p_by: by, p_named: true });
+      if (error) throw new Error(`ops_user_issue_instruct: ${error.message}`);
       return String(data);
     },
     instructIssue: async (issue, text, by) => await instructIssue(issue, text, by, async (args) => {

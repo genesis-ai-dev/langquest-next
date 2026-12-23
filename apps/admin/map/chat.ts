@@ -6,10 +6,11 @@
 import type { Finding } from './checks';
 import { esc, icon } from './dom';
 import type { Editor } from './editor';
-import { ChatError, type Host, type Line, type Work } from './host';
+import { ChatError, type Host, type Line, type TeamAsk, type Work } from './host';
 import { copyOf, listOf } from './model';
 import type { Idea } from './builtIn';
-import { applySteps, difference, listGiven, mapForClaude, type Step } from './steps';
+import { teamCard } from './teamCard';
+import { applySteps, difference, listGiven, mapForClaude, teamAskGiven, type Step } from './steps';
 
 type Press = [words: string, does: () => void];
 /** How many of the last messages Claude reads again with a new question. */
@@ -176,6 +177,7 @@ export class Chat {
    */
   private use(name: string, input: unknown): string {
     const { editor } = this;
+    if (name === 'ask_team') return this.askTeam(teamAskGiven(input));
     try {
       editor.hand.cancel();
       editor.walk.stop();
@@ -219,6 +221,10 @@ export class Chat {
     box.append(list, undo);
     if (ids.length) box.append(this.button('Show', () => editor.view.show(ids.filter((id) => editor.stage(id)))));
     this.toEnd();
+  }
+  private askTeam(ask: TeamAsk): string {
+    this.log.append(teamCard(this.editor.host, ask, (issue) => { this.words.push(`(The person sent "${ask.title}" to the fix team. It is LAN-${issue}.)`); }, () => this.toEnd()));
+    return `Showed the button "Send to the fix team" for: ${ask.title}. ${ask.text}`;
   }
   private suggest(list: unknown[]): string {
     const { editor } = this;
@@ -268,4 +274,4 @@ class Status {
   last(): void { if (this.log.lastElementChild !== this.box) this.log.append(this.box); }
   end(): void { clearInterval(this.timer); this.box.remove(); }
 }
-const NOW = { thinks: 'Claude thinks', writes: 'Claude writes', changes: 'Claude prepares a change', suggests: 'Claude prepares suggestions', looks: 'Claude checks the result' };
+const NOW = { thinks: 'Claude thinks', writes: 'Claude writes', changes: 'Claude prepares a change', suggests: 'Claude prepares suggestions', asks: 'Claude writes the text for the fix team', looks: 'Claude checks the result' };

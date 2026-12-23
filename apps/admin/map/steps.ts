@@ -340,6 +340,14 @@ export function newLines(before: StageMap, map: StageMap): Set<string> {
   return new Set(allExits(map).filter(({ stage, exit }) => exit.to && stageOf(before, stage.id)?.exits.find((e) => e.id === exit.id)?.to !== exit.to).map(({ stage, exit }) => `${stage.id}/${exit.id}`));
 }
 
+/** The text for the fix team in a tool's input, checked as the app's Worker checks it (apps/web/worker/teamAsk.ts). */
+export function teamAskGiven(input: unknown): { title: string; text: string } {
+  const { title, text } = (input ?? {}) as { title?: unknown; text?: unknown };
+  if (typeof title !== 'string' || !title.trim() || title.trim().length > 120) throw new Error('title must be 1 to 120 characters.');
+  if (typeof text !== 'string' || !text.trim() || text.trim().length > 2000) throw new Error('text must be 1 to 2000 characters.');
+  return { title: title.trim(), text: text.trim() };
+}
+
 /** The list in a tool's input. Nothing checked it before: Claude can send it as text, or leave it out. */
 export function listGiven(input: unknown, key: string): unknown[] {
   let list = (input as Record<string, unknown> | null)?.[key];

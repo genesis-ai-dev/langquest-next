@@ -171,7 +171,7 @@ const livePage = (cards: Row[], runStatus: () => string) => new Function('cards'
   };
   const reread = async () => {};
   const els = cards.map((d) => ({ dataset: d, innerHTML: '' }));
-  const document = { visibilityState: 'visible', querySelectorAll: () => els, addEventListener() {} };
+  const document = { visibilityState: 'visible', getElementById: () => null, querySelectorAll: () => els, addEventListener() {} };
   ${LIVE_LOGIC}
   ${LIVE_SCRIPT}
   return { liveRead, calls };

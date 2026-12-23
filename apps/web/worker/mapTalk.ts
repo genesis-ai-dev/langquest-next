@@ -14,10 +14,10 @@ export type MapLine =
   /** Where the question is, and when that began. `usual`: how long an answer usually takes, in ms. */
   | { state: 'sent' | 'machine' | 'claude'; at: number; usual?: number | null }
   /** What Claude does now. */
-  | { now: 'thinks' | 'writes' | 'changes' | 'suggests' | 'looks' }
+  | { now: 'thinks' | 'writes' | 'changes' | 'suggests' | 'asks' | 'looks' }
   | { text: string }
-  /** A change or suggestions that work on the map the question came with. The page makes them. */
-  | { use: 'change_map' | 'suggest_map'; input: object }
+  /** A change or suggestions that work on the map the question came with, which the page makes, or a text for the fix team. */
+  | { use: 'change_map' | 'suggest_map' | 'ask_team'; input: object }
   | { done: true; at: number }
   /** Why there is no whole answer. `until`: when the Claude plan has room again. */
   | { error: string; until?: string | null; at: number };
@@ -57,7 +57,8 @@ export const TALK = {
   mostBytes: 600_000
 } as const;
 
-const NOW = new Set(['thinks', 'writes', 'changes', 'suggests', 'looks']);
+const NOW = new Set(['thinks', 'writes', 'changes', 'suggests', 'asks', 'looks']);
+const USES = new Set(['change_map', 'suggest_map', 'ask_team']);
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** A question as the page sent it, or null. Its words go to Claude as they are; the map is checked by the tools. */
@@ -72,7 +73,7 @@ export function lineOf(input: unknown, at: number): MapLine | null {
   if (!isObject(input)) return null;
   if (typeof input['text'] === 'string') return { text: input['text'] };
   if (typeof input['now'] === 'string' && NOW.has(input['now'])) return { now: input['now'] as 'thinks' };
-  if ((input['use'] === 'change_map' || input['use'] === 'suggest_map') && isObject(input['input'])) return { use: input['use'], input: input['input'] };
+  if (typeof input['use'] === 'string' && USES.has(input['use']) && isObject(input['input'])) return { use: input['use'] as 'change_map', input: input['input'] };
   if (input['state'] === 'claude') return { state: 'claude', at };
   if (input['done'] === true) return { done: true, at };
   if (typeof input['error'] === 'string') return { error: input['error'].slice(0, 300), ...(typeof input['until'] === 'string' ? { until: input['until'] } : {}), at };
