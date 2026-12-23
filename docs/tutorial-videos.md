@@ -623,7 +623,12 @@ patch goes back to `fix` 20 minutes later, with the failed test film's
 pictures, up to 3 tries within 3 days (`fix_tries`,
 `ops.tutorial_fix_retries`, migration
 `20261214190000_tutorial_film_agent_tries.sql`); after that it waits on an
-admin's card. A new try takes the place of the branch a closed one left. The merge
+admin's card. A change that stopped for another reason, or longer ago, is read
+again by the nightly look: it starts the change again with what the next try
+does another way (`accept` with `how`, `fix_again_at`, migration
+`20261223033000_tutorial_changes_again.sql`), says why a person must answer, or
+says that the fault is gone; the 3 tries count all of them
+(docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md). A new try takes the place of the branch a closed one left. The merge
 films the video again at once (`tutorials.yml` runs on a change to
 `e2e/tutorials`), and its film's cause names the pull request (above, "Why
 a video is filmed again"). Each suggestion keeps where its fix is
@@ -694,9 +699,9 @@ video in one language, and stands before the stage it waits for:
 | Stage | Waits there | At a time | Works |
 |---|---|---|---|
 | Filming | a change to film, a changed screen, no film yet | 5 languages, 1 to 8 (`filmLanguages`) | 20:10 UTC, and Film now |
-| Claude's look | a failed or held film with no answer | 30 films, 5 to 100 (`lookFilms`) | 10:00 UTC, and Look now |
-| A person answers | a suggestion, or a change Claude could not make | no limit | always |
-| Claude makes the change | an accepted change | 3 changes, 1 to 6 (`fixChanges`), one after the other | :20 and :50 |
+| Claude's look | a failed or held film with no answer, or with only questions older than the film | 30 films, 5 to 100 (`lookFilms`) | 10:00 UTC, and Look now |
+| A person answers | a suggestion, or a change Claude could not make; a question about a video in every language waits on its English square only | no limit | always |
+| Claude makes the change | an accepted change, and each stopped film that the same change mends | 3 changes, 1 to 6 (`fixChanges`), one after the other | :20 and :50 |
 | Test film | a change's open pull request | all together | always |
 | YouTube upload | a new film that is not up | Google's 100 uploads and 10,000 units a day | after midnight in California, and Upload now |
 

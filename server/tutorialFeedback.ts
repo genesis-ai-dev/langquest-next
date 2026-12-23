@@ -83,7 +83,7 @@ export interface Suggestion {
    * newer film or in a change merged since, and why. The problem ended, and its issue closes as done.
    */
   gone?: { at: string; why: string } | null;
-  /** Why it waits on a person, as the last nightly look says: what only a person can choose. Null once answered. */
+  /** Why it waits on a person, as the last nightly look says: what only a person can choose. Null once answered; also of a change that stopped. */
   waits?: { at: string; why: string } | null;
   /** Where the fix in the app is, once an admin said "Fix it" (`ops.tutorial_app_json`); null before. */
   app?: AppFix | null;
@@ -160,6 +160,9 @@ interface Fix {
   /** The Actions run that wrote it. */
   run: string | null;
   note: string | null;
+  /** How many times Claude started it, and when a nightly look started it again after it stopped (scripts/watch-model.mjs triesAgain). */
+  tries?: number;
+  again?: string | null;
 }
 /**
  * The changes Claude makes once a person accepts them, and an admin's instruction (accepted as written); a code
@@ -266,9 +269,10 @@ export interface Review {
    * database takes only one about one video that `clearKind` allows, that no admin edited, and that no comment asked
    * for (`ops_tutorial_reviewed`). `language`: for a `code` suggestion that names none, whose words it changes.
    * `app`: the cause is in the app, so the agent team changes the app and not the video
-   * (docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md).
+   * (docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md). Also a change that stopped before its
+   * third try, which starts again: `how` says what the next try does another way.
    */
-  accept: { suggestion: string; language: string | null; app: boolean }[];
+  accept: { suggestion: string; language: string | null; app: boolean; how: string | null }[];
   /**
    * Suggestions whose fault is no longer there, and how the look saw it: the newest film shows it right, or the
    * change `sha` merged into main since mended it. The workflow checks each (`goneRefusal` in
@@ -430,7 +434,9 @@ export function parseReview(input: unknown): Review {
     if (language !== null && (typeof language !== 'string' || !LANGUAGE.test(language))) throw new ReviewError(`${where}.language: an app language's code, or leave it out`);
     const app = a['app'] ?? false;
     if (typeof app !== 'boolean') throw new ReviewError(`${where}.app: true or false`);
-    return { suggestion: a['suggestion'], language: language as string | null, app };
+    // Of a change that stopped: what the next try does another way (docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md).
+    const how = a['how'] === undefined || a['how'] === null ? null : noDisguise(text(a, 'how', where, 300), `${where}.how`);
+    return { suggestion: a['suggestion'], language: language as string | null, app, how };
   });
   const answered = (field: 'gone' | 'waits', max: number) => list(input, field, REVIEW_MAX[field]).map((a, n) => {
     const where = `${field}[${n}]`;

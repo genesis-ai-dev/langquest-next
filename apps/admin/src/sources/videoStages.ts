@@ -51,12 +51,13 @@ const TO_FILM = ['filming', 'tonight', 'slotted', 'new'];
  * The stage a video waits for in the path a problem takes, or null when it waits for none of them. A video can wait
  * for the filming and the upload as well: those lines are apart (`film`, `tube`).
  */
-export function stageOf(v: Pick<VideoRow, 'states'>, answer: ReturnType<typeof filmAnswer>): Exclude<StageKey, 'film' | 'tube'> | null {
+export function stageOf(v: Pick<VideoRow, 'states'>, answer: 'live' | 'again' | 'rejected' | null): Exclude<StageKey, 'film' | 'tube'> | null {
   const has = (...keys: string[]) => v.states.some((s) => keys.includes(s.key));
   if (has('merge')) return 'test';
   if (has('fixing', 'toFix')) return 'change';
-  if (has('approve', 'fixFailed', 'publish') || v.states.some((s) => s.key === 'upload' && s.level === 'bad')) return 'person';
-  if (has('fails', 'held') && answer !== 'live') return answer === 'rejected' ? 'person' : 'look';
+  // No look read this film yet: an older question about the video may be about something else.
+  if (has('fails', 'held') && (answer === null || answer === 'again')) return 'look';
+  if (has('approve', 'fixFailed', 'publish') || v.states.some((s) => s.key === 'upload' && s.level === 'bad') || (has('fails', 'held') && answer === 'rejected')) return 'person';
   // An answer that is on its way in a manner no state names: the next filming shows it, else a person looks.
   return has('fails', 'held') && !has('tonight') ? 'person' : null;
 }
@@ -99,7 +100,7 @@ export function videoStages(input: {
     const at = status[v.language]?.at ?? null;
     const about = suggestions.filter((s) => s.tutorial === v.tutorial && (!s.language || s.language === v.language));
     const stopped = v.states.some((s) => s.key === 'fails' || s.key === 'held');
-    const stage = stageOf(v, stopped && at ? filmAnswer({ tutorial: v.tutorial, language: v.language, at }, about) : null);
+    const stage = stageOf(v, stopped && at ? filmAnswer({ tutorial: v.tutorial, language: v.language, at }, suggestions, now)?.how ?? null : null);
     const oldest = (xs: (string | null | undefined)[]) => xs.filter((x): x is string => !!x).sort()[0] ?? null;
     if (stage) {
       lines[stage].push([i, stage === 'test' ? oldest(about.filter((s) => s.fix?.state === 'open').map((s) => s.fix!.at)) ?? at
