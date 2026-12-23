@@ -11,6 +11,7 @@ import { alwaysLtr } from './alwaysLtr';
 import { lift } from './shadow';
 import { C, onColor, radius, space, target, TINT, type as T } from './theme';
 import { txt } from './textStyles';
+import { useClearOfArrow } from './useClearOfArrow';
 import { a11yState } from './a11yModel';
 import { Ico, type IconName } from './kitIcons';
 
@@ -148,8 +149,9 @@ export function Chip(props: { label: string; on: boolean; onPress: () => void; i
   /** What help mode says picking it does. */ help?: string }) {
   const spot = useHelpSpot(props.label, props.help, props.onPress);
   const onPress = spot.onPress;
+  const clear = useClearOfArrow();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" {...a11yState({ selected: props.on }, 'button')} accessibilityLabel={props.accessibilityLabel}
+    <Pressable {...clear} onPress={onPress} accessibilityRole="button" {...a11yState({ selected: props.on }, 'button')} accessibilityLabel={props.accessibilityLabel}
       // A chip is a toggle: on the web, a pressed button ("Mark, pressed"). react-native-web drops accessibilityState.selected.
       aria-pressed={props.on}
       style={({ pressed }) => [styles.chip, props.on ? { backgroundColor: C.primary, borderColor: C.primary } : null, pressed && styles.pressed]}>

@@ -2,7 +2,7 @@
 // SETUP-049 to SETUP-057, SETUP-081 for key word fields, and SETUP-082 for shared key words). The local library has FIA's study guides and
 // LangQuest's question sets, but no Bible (no source@1 is seeded), so the
 // Bible rows are checked as far as an empty list goes.
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { commands } from '@langquest-next/core';
 import {
@@ -21,6 +21,29 @@ async function alphaReference(page: Page, who: 'ADMIN' | 'COORD' = 'ADMIN'): Pro
   await languagePage(page, w, 'Alpha');
   await referenceLibrary(page);
   await expectOnScreen(page, 'Reference material', 'What translators are offered');
+}
+
+/** The names of the buttons and fields in sight that a control's touch area lies over (a list's rows end where the list does). */
+function coveredBy(control: Locator): Promise<string[]> {
+  return control.evaluate((el) => {
+    const a = el.getBoundingClientRect();
+    const names: string[] = [];
+    for (const other of document.querySelectorAll<HTMLElement>('[role="button"], button, input, textarea')) {
+      if (other === el || el.contains(other) || other.contains(el) || !other.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const b = other.getBoundingClientRect();
+      let { top, bottom } = b;
+      for (let up = other.parentElement; up; up = up.parentElement) {
+        if (getComputedStyle(up).overflowY === 'visible') continue;
+        const clip = up.getBoundingClientRect();
+        top = Math.max(top, clip.top);
+        bottom = Math.min(bottom, clip.bottom);
+      }
+      if (b.width > 0 && bottom - top > 0.5 && Math.min(bottom, a.bottom) - Math.max(top, a.top) > 0.5 && Math.min(b.right, a.right) - Math.max(b.left, a.left) > 0.5) {
+        names.push(other.getAttribute('aria-label') ?? other.textContent ?? other.tagName);
+      }
+    }
+    return names;
+  });
 }
 
 for (const who of ['ADMIN', 'COORD'] as const) {
@@ -168,6 +191,15 @@ test('SETUP-056 Write a guide and publish it', async ({ page }) => {
   await primary(page).click();
   await text(page, 'Write a guide').click();
   await expectOnScreen(page, 'Write a guide', 'Details', 'Steps', 'Media', 'Glossary');
+  // The page is longer than the screen: its round down arrow covers no choice, at any height of the window (LAN-479).
+  const arrow = byId(page, 'more-below');
+  const size = page.viewportSize()!;
+  for (const less of [0, 16, 32, 48, 64]) {
+    await page.setViewportSize({ width: size.width, height: size.height - less });
+    await expect(arrow).toBeVisible();
+    await expect.poll(() => coveredBy(arrow), `${less} shorter`).toEqual([]);
+  }
+  await page.setViewportSize(size);
   await button(page, 'Done').click();
   await expectToast(page, /things? to fix before publishing\./);
   await expectOnScreen(page, 'Before publishing', 'Give the guide a title.');

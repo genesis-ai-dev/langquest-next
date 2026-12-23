@@ -2450,6 +2450,8 @@ Steps:
 Expected:
 - The title is "Write a guide"; panel chips "Details", "Steps (n)", "Media
   (n)", "Glossary (n)".
+- The round down arrow at the foot of the page covers no choice, at any
+  height of the window: it sits to the side of "Another language" (LAN-479).
 - Step 2: toast "{n} things to fix before publishing." and an amber
   "Before publishing" list ("Give the guide a title.", "Say where the guide
   applies: a verse range, or a part of a template.", "Add at least one
