@@ -268,7 +268,7 @@
       "workTitle": "They will work on",
       "workNone": "Choose…",
       "workSub": "This phone sends them the book's recordings, and its guide pictures and audio.",
-      "workHelp": "Choose the book the new person will work on, or Nothing for now, as you choose the role. Its passages are kept on their phone, and this phone sends them its recordings and its guide pictures and audio when they join. Other books' guides do not go.",
+      "workHelp": "Choose the book the new person will work on, or Nothing for now. Its passages are kept on their phone, and this phone sends them its recordings and its guide pictures and audio when they join. Other books' guides do not go.",
       "workSheet": "What will they work on?",
       "workNothing": "Nothing for now",
       "workNothingSub": "No book's guide pictures and audio go with them. They come later, from a teammate's phone that keeps the book.",

@@ -4,7 +4,8 @@
  * a menu on the left and a top line with the page's title, Ask Claude, Look
  * up and Refresh. The menu has a line for each page of the product and of
  * care, one line Systems for the pages behind the scenes (its pages show
- * under it while one of them is open), and the Map. A line's number is how
+ * under it while one of them is open), and the Map. The map of the videos
+ * and the issues (pageStageMap.ts) has a line under Care. A line's number is how
  * many rows of its page wait on a person, the same number its page and the
  * Overview say; its dot is its most urgent level, so the state of every page
  * is on every page. Plain JavaScript run inside page.ts's script, like
@@ -48,6 +49,7 @@ export const ICONS: Readonly<Record<string, string>> = {
   access: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
   all: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   systems: '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>',
+  stages: '<rect x="3" y="4" width="7" height="5" rx="1.2"/><rect x="14" y="4" width="7" height="5" rx="1.2"/><rect x="14" y="15" width="7" height="5" rx="1.2"/><path d="M10 6.5h4M17.5 9v6M14 17.5H8.5a2 2 0 01-2-2V9"/>',
   map: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 6h10M6 7.7l5 8.6M18 7.7l-5 8.6"/>',
   ask: '<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M9.5 9a2.5 2.5 0 114 2c-.9.6-1.5 1-1.5 2M12 15v.01"/>',
   web: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
@@ -185,12 +187,15 @@ function drawNav() {
       // One line for the group; its pages show under it while one of them, or the group's page, is open.
       ? '<div class="group sep"></div>' + navLine('#' + grp.fold, grp.fold, grp.title, v.name === 'fold' && v.id === grp.fold, navFold(grp.ids, st, LEVELS)) +
         (inFold(grp) ? grp.ids.map((id) => page(id, true)).join('') : '')
-      : '<div class="group">' + esc(grp.title) + '</div>' + grp.ids.map((id) => page(id)).join('')).join('') +
+      : '<div class="group">' + esc(grp.title) + '</div>' + grp.ids.map((id) => page(id)).join('') +
+        // The map of how the videos and the issues go through their stages stands with their pages.
+        (grp.ids.includes('issues') ? navLine('#stages', 'stages', STAGES_TITLE, v.name === 'stages') : '')).join('') +
     navLine('#map', 'map', 'Map', v.name === 'map');
-  const title = v.name === 'start' ? 'Overview' : v.name === 'all' ? 'All sections' : v.name === 'map' ? 'Map' : v.name === 'fold' ? (NAV.find((n) => n.fold === v.id) || {}).title || v.id : titleOf(v.id);
+  const title = v.name === 'start' ? 'Overview' : v.name === 'all' ? 'All sections' : v.name === 'map' ? 'Map' : v.name === 'stages' ? STAGES_TITLE : v.name === 'fold' ? (NAV.find((n) => n.fold === v.id) || {}).title || v.id : titleOf(v.id);
   $('view-title').textContent = title;
   document.title = title + ' · LangQuest operations';
   document.body.classList.toggle('view-group', v.name === 'group');
+  document.body.classList.toggle('view-stages', v.name === 'stages');
   // Ask Claude about the page in view, from the top line (pageAsk.ts).
   drawAskTop();
 }

@@ -21,8 +21,10 @@ describe('a passage line in the language showing', () => {
     expect(passageSummary(asked({ team: { teamId: 't', name: '', memberIds: [] } }), kinds, 'me', name)).toBe('Waiting on the review team · Peer Check');
     expect(passageSummary(asked({}), kinds, 'me', name)).toBe('Waiting on a reviewer · Peer Check');
     expect(passageSummary(asked({ profileId: 'akol' }), [], 'me', name)).toBe('Waiting on Akol · a review');
-    expect(passageSummary(glance({ next: { step: { id: 's', kindIds: ['peer', 'bt'], checkpoint: false }, index: 0 } }), kinds, 'me', name))
-      .toBe('Next: Peer Check + Back Translation');
+    const step = { id: 's', kindIds: ['peer', 'bt'], checkpoint: false };
+    const next = (peer: string) => glance({ steps: [{ step, complete: false, kinds: [{ kindId: 'peer', state: peer }, { kindId: 'bt', state: 'todo' }] as never }], next: { step, index: 0 } });
+    expect(passageSummary(next('todo'), kinds, 'me', name)).toBe('Next: Peer Check + Back Translation');
+    expect(passageSummary(next('approved'), kinds, 'me', name)).toBe('Next: Back Translation');
     expect(passageSummary(glance({ latest: { takeId: 't', n: 3, by: 'me', hlc: '0' } }), kinds, 'me', name)).toBe('Version 3');
   });
 });

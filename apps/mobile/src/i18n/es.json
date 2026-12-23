@@ -921,7 +921,7 @@
       "outranked": "{{name}} tiene más permisos aquí que tú, así que solo alguien con los mismos permisos puede cambiar esto.",
       "onlyManager": "{{name}} es la única persona que puede gestionar roles",
       "onlyManagerYou": "Eres la única persona que puede gestionar roles",
-      "onlyManagerSub": "Primero da a otra persona un rol con Gestionar roles. Después se podrá cambiar o quitar este rol.",
+      "onlyManagerSub": "Primero da a otra persona un rol con “Crear y cambiar roles”. Después se podrá cambiar o quitar este rol.",
       "viewOnly": "Solo quienes pueden invitar miembros cambian los roles.",
       "removeFromOrg": "Quitar de la organización",
       "removeFromLanguage": "Quitar del idioma",
@@ -934,7 +934,7 @@
       "codeFor": "Código de inicio de sesión para {{name}}",
       "howTo": "En su dispositivo nuevo, {{name}} abre LangQuest, toca Escanear un código y apunta aquí. Funciona una vez, durante una hora.",
       "howToLost": "En su dispositivo nuevo, {{name}} abre LangQuest, toca Escanear un código y apunta aquí. Funciona una vez, durante una hora. Al usarlo, se cierra la sesión en su dispositivo anterior.",
-      "willSee": "{{name}} verá en Ajustes que le ayudaste a iniciar sesión.",
+      "willSee": "{{name}} verá en la pantalla “Yo” que le ayudaste a iniciar sesión.",
       "noEmail": "{{name}} no tiene correo. En un dispositivo nuevo, muéstrale un código de inicio de sesión.",
       "row": "Ayudar a {{name}} a entrar en un dispositivo nuevo",
       "name": "Nombre de usuario: {{name}}",
@@ -3017,7 +3017,7 @@
       "reporting": "Toca la bandera en una nota, grabación o revisión para reportarla, o para reportar o bloquear a la persona que la hizo. Bloquear oculta lo que esa persona agrega, solo para ti, y no se le avisa. Los administradores de tu organización y el equipo de LangQuest ven los reportes. Actuamos sobre ellos en un plazo de 24 horas.",
       "enforcement": "El contenido que no cumple estos términos se elimina. Las personas que no los cumplen pueden ser sacadas de su organización, y su cuenta puede ser suspendida o eliminada. Preguntas o reportes por correo: contact@langquest.org.",
       "privacyTitle": "Política de privacidad",
-      "privacy": "LangQuest guarda tu correo, tu nombre y el trabajo que haces, para que tu equipo pueda trabajar junto, incluso sin conexión. Los miembros de tu organización ven tu trabajo; el público solo ve lo que tu organización decide compartir. Sin anuncios y sin rastreo. Los informes de velocidad y de errores se pueden desactivar en Ajustes, y allí también puedes eliminar tu cuenta. Las grabaciones que hiciste se quedan con tu organización.",
+      "privacy": "LangQuest guarda tu correo, tu nombre y el trabajo que haces, para que tu equipo pueda trabajar junto, incluso sin conexión. Los miembros de tu organización ven tu trabajo; el público solo ve lo que tu organización decide compartir. Sin anuncios y sin rastreo. Los informes de velocidad y de errores se pueden desactivar en “Yo”, y allí también puedes eliminar tu cuenta. Las grabaciones que hiciste se quedan con tu organización.",
       "readFull": "Leer la política de privacidad completa",
       "readFullHelp": "Abre la política completa en la web, en tu navegador."
     },
@@ -3093,7 +3093,7 @@
       "joinWhenConnectedHelp": "Unirse necesita conexión. Se activa solo cuando la hay.",
       "hintPoint": "Apunta la cámara al código",
       "hintRead": "Código leído",
-      "hintTap": "Toca Escanear para usar la cámara",
+      "hintTap": "Toca Escanear código QR para usar la cámara",
       "from": "De {{name}}",
       "roleWhenConnected": "Tu rol aparecerá cuando tengas conexión.",
       "deadTitle": "Esta invitación no se puede usar",
@@ -5664,7 +5664,9 @@
     },
     "marks": {
       "changedHelp": "La bandera significa que sus secciones cambiaron después de que se grabó.",
-      "stepsHelp": "Los símbolos pequeños son sus verificaciones: una marca significa lista; un reloj, en espera; un globo, con comentarios."
+      "stepsHelp": "Los símbolos pequeños: un micrófono verde para la grabación y luego uno por cada paso de sus verificaciones.",
+      "partlyHelp": "Mitad verde: algunas verificaciones de este paso están hechas, pero no todas.",
+      "mustPassHelp": "Un símbolo rodeado por una línea: este paso debe aprobarse antes de los pasos siguientes."
     }
   },
   "reports": {

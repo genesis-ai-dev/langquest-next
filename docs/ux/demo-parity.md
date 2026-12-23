@@ -64,7 +64,7 @@ The per-domain briefs the port was done from are in git history
   `passageCrumbs`; task screens pass `close`), `Card`, `Group`, `Row`,
   `SectionLabel`, `Disclosure` (with `ctx.details(key)`), `PrimaryBtn` (one
   per screen), `GhostBtn`, `SmallBtn`, `Chip`, `Sheet`, `ReasonSheet` (with
-  `voiceFor(ctx, unitId, languageId)`), `StateMark`/`StepMarks`, `KindIcon`,
+  `voiceFor(ctx, unitId, languageId)`), `StateMark`, `KindIcon`,
   `NoteCard`, `Banner`, `Field`, `SearchField`, `ShowMore`, `Badge`,
   `ProgressBar`, `EmptyState`. Colours from `C` and `TINT`; status colours
   never carry meaning alone (an icon goes with them).

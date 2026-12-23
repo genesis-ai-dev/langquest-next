@@ -1,0 +1,561 @@
+/**
+ * The hand on the map (docs/stage-map.md): moving the map, stages, lines and their parts, with a mouse, a finger or
+ * the keyboard. A drag changes `editor.map` as it goes, and becomes one change when it ends (editor.ts commit).
+ *
+ * Lines answer as wires do in LabVIEW. One press selects a part of a line, two the line, three every line that joins
+ * it. A part moves across its own direction, with the mouse or the arrow keys. A line that a person draws finds its
+ * way; each press on the map sets a corner, and the space bar changes the way it turns (drawing.ts).
+ */
+import { isPhone } from './dom';
+import { lineKey, type Editor, type Line } from './editor';
+import { allExits, clearLine, copyOf, freshId, hasLocked, newStage, refusal, stageOf, takeOut, type Exit, type Stage, type StageMap } from './model';
+import { Drawing } from './drawing';
+import { isFlat, movePart, nearestPart, shapeOf, touches, type Point } from './shape';
+import { COLUMN } from './steps';
+import { STAGE_WIDTH, TOP } from './view';
+
+interface Base { startX: number; startY: number; moved?: boolean; /** The map before the drag, to go back to. */ before: string }
+interface Pan extends Base { kind: 'pan'; x: number; y: number }
+interface Pinch extends Base { kind: 'pinch' }
+interface MoveStage extends Base {
+  kind: 'stage';
+  stage: Stage;
+  /** Where in the stage the pointer holds it. */
+  dx: number;
+  dy: number;
+  /** A new stage, pulled from the bar. */
+  fresh?: boolean;
+  /** No line comes to it or leaves it, so it can go into one: `into` is that line. */
+  loose?: boolean;
+  into?: string | null;
+}
+interface NewStage extends Base { kind: 'new'; of: string }
+interface PullLine extends Base { kind: 'pull'; stage: Stage; exit: Exit; /** The person holds the end of a line that is there already. */ end: boolean }
+interface MoveStart extends Base { kind: 'start'; stage: Stage; exit: Exit }
+interface MovePart extends Base { kind: 'part'; key: string; stage: Stage; exit: Exit; part: number; at: Point; points: Point[] }
+type Drag = Pan | Pinch | MoveStage | NewStage | PullLine | MoveStart | MovePart;
+
+/** How far a pointer goes before a press is a drag. */
+const SLIP = 5;
+
+export class Hand {
+  private drag: Drag | null = null;
+  private readonly pointers = new Map<number, PointerEvent>();
+  private last: PointerEvent | null = null;
+  private frame = 0;
+  private hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The line that a person draws now: by a drag, or press by press. */
+  private drawing: Drawing | null = null;
+  /** The last press on a line, to know a second and a third one. */
+  private pressed = { key: '', at: 0, times: 0 };
+
+  constructor(private readonly editor: Editor) {
+    const page = editor.el('map');
+    const stage = editor.el('stage');
+    stage.addEventListener('pointerdown', (ev) => this.press(ev));
+    page.addEventListener('pointermove', (ev) => this.move(ev));
+    page.addEventListener('pointerup', (ev) => (ev.pointerType === 'touch' ? setTimeout(() => this.release(ev), 0) : this.release(ev)));
+    page.addEventListener('pointercancel', (ev) => this.release(ev));
+    page.addEventListener('keydown', (ev) => this.key(ev));
+    stage.addEventListener('contextmenu', (ev) => this.secondButton(ev));
+    stage.addEventListener('wheel', (ev) => this.wheel(ev), { passive: false });
+    editor.el('bar').addEventListener('pointerdown', (ev) => {
+      const of = (ev.target as Element).closest<HTMLElement>('[data-add]')?.dataset.add;
+      if (of && !ev.button) this.drag = { kind: 'new', of, startX: ev.clientX, startY: ev.clientY, before: '' };
+    });
+  }
+
+  get dragging(): boolean { return !!this.drag?.moved || !!this.drawing; }
+
+  // ---- press, move, release ----
+
+  private press(ev: PointerEvent): void {
+    const { editor } = this;
+    const at = ev.target as HTMLElement | SVGElement;
+    if (ev.button || at.closest('.bar, #ltool, #walk, #look, #toast, #replay')) return;
+    editor.menus.close();
+    if (this.drawing) { this.pressWhileDrawing(ev, this.drawing); return; }
+    editor.leaveField();
+    editor.view.stopFlight();
+    if (isPhone(editor.el('map').clientWidth)) editor.el('say').blur();
+    this.pointers.set(ev.pointerId, ev);
+    if (this.pointers.size === 2) {
+      this.cancel();
+      this.drag = { kind: 'pinch', startX: 0, startY: 0, before: '' };
+      return;
+    }
+    if (this.pointers.size > 2) return;
+    this.drag = this.dragFrom(ev, at);
+  }
+
+  /** What a press at this place moves. */
+  private dragFrom(ev: PointerEvent, at: HTMLElement | SVGElement): Drag {
+    const { editor } = this;
+    const base = { startX: ev.clientX, startY: ev.clientY, before: JSON.stringify(editor.map) };
+    const card = at.closest<HTMLElement>('.n');
+    if (editor.free) {
+      if (card && at.closest('.port')) {
+        const line = editor.lineOf(`${card.dataset.id}/${at.closest<HTMLElement>('li')!.dataset.e}`);
+        if (line) return { ...base, kind: 'pull', stage: line.stage, exit: line.exit, end: false };
+      }
+      const held = editor.lineOf(editor.line);
+      if (at.dataset.end && held) return at.dataset.end === 'end' ? { ...base, kind: 'pull', stage: held.stage, exit: held.exit, end: true } : { ...base, kind: 'start', stage: held.stage, exit: held.exit };
+      const key = at.closest<SVGElement>('.hit')?.dataset.k;
+      const line = editor.lineOf(key ?? null);
+      const route = key ? editor.view.routes[key] : undefined;
+      if (key && line && route) {
+        const point = editor.view.toMap(ev);
+        const { part } = nearestPart(route.points, point[0], point[1]);
+        return { ...base, kind: 'part', key, stage: line.stage, exit: line.exit, part, at: point, points: route.points.map(([x, y]): Point => [x, y]) };
+      }
+      const stage = stageOf(editor.map, card?.dataset.id);
+      // On a touch screen a stage moves only after it is selected, so that a finger can move the map from any place.
+      if (stage && (ev.pointerType !== 'touch' || editor.selected === stage.id)) return this.holdStage(base, stage, editor.view.toMap(ev));
+    }
+    return { ...base, kind: 'pan', x: editor.view.camera.x, y: editor.view.camera.y };
+  }
+  private holdStage(base: Base, stage: Stage, [x, y]: Point): MoveStage {
+    return { ...base, kind: 'stage', stage, dx: x - stage.x, dy: y - stage.y - this.editor.view.tops[stage.area]! };
+  }
+
+  private move(ev: PointerEvent): void {
+    const { editor, drag } = this;
+    const before = this.pointers.get(ev.pointerId);
+    if (this.drawing && !drag) { this.last = ev; this.nextFrame(); return; }
+    if (!before && drag?.kind !== 'new') { if (!this.pointers.size) this.hover(ev); return; }
+    if (!drag) return;
+    if (drag.kind === 'pinch') { if (before) this.pinch(ev, before); return; }
+    if (before) this.pointers.set(ev.pointerId, ev);
+    if (!drag.moved && Math.hypot(ev.clientX - drag.startX, ev.clientY - drag.startY) < SLIP) return;
+    if (!drag.moved) this.begin(drag, ev);
+    editor.el('ltool').hidden = true;
+    if (drag.kind === 'pan') {
+      editor.el('stage').classList.add('pan');
+      editor.view.moveTo(drag.x + ev.clientX - drag.startX, drag.y + ev.clientY - drag.startY);
+      return;
+    }
+    this.last = ev;
+    this.nextFrame();
+  }
+  private nextFrame(): void {
+    if (!this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; this.follow(); });
+  }
+  /** The press becomes a drag. Every line keeps its shape from here on. */
+  private begin(drag: Drag, ev: PointerEvent): void {
+    const { editor } = this;
+    editor.el('stage').setPointerCapture(ev.pointerId);
+    drag.moved = true;
+    if (drag.kind === 'pan' || drag.kind === 'pinch') return;
+    editor.view.holdLines();
+    drag.before = JSON.stringify(editor.map);
+    if (drag.kind === 'pull') this.drawing = new Drawing(editor, drag.stage, drag.exit, drag.end);
+  }
+  /** Moves what the person holds to where the pointer is. */
+  private follow(): void {
+    const { drag, last } = this;
+    if (last && this.drawing) { this.drawing.follow(this.editor.view.toMap(last)); return; }
+    if (!drag || !last) return;
+    if (drag.kind === 'new') this.pullNew(drag, last);
+    if (drag.kind === 'stage') this.moveStage(drag, last);
+    if (drag.kind === 'start') {
+      const [x] = this.editor.view.toMap(last);
+      const b = this.editor.view.boxes[drag.stage.id]!;
+      delete drag.exit.shape;
+      drag.exit.leave = x < b.x + b.w / 2 ? 'left' : 'right';
+      this.editor.view.route();
+    }
+    if (drag.kind === 'part') this.moveLinePart(drag, last);
+  }
+
+  private pinch(ev: PointerEvent, before: PointerEvent): void {
+    const apart = () => { const [a, b] = [...this.pointers.values()]; return Math.hypot(a!.clientX - b!.clientX, a!.clientY - b!.clientY); };
+    const was = apart();
+    this.pointers.set(ev.pointerId, ev);
+    const now = apart();
+    const { view } = this.editor;
+    view.moveBy((ev.clientX - before.clientX) / 2, (ev.clientY - before.clientY) / 2);
+    const [a, b] = [...this.pointers.values()];
+    const r = view.stageArea.getBoundingClientRect();
+    if (was) view.zoom(now / was, [(a!.clientX + b!.clientX) / 2 - r.left, (a!.clientY + b!.clientY) / 2 - r.top]);
+  }
+
+  private release(ev: PointerEvent): void {
+    const { editor, drag } = this;
+    if (!this.pointers.delete(ev.pointerId) && drag?.kind !== 'new') return;
+    if (drag?.kind === 'pinch') { if (!this.pointers.size) this.drag = null; return; }
+    editor.el('stage').classList.remove('pan');
+    if (!drag) return;
+    if (ev.type === 'pointercancel') { this.cancel(); return; }
+    if (this.frame) { cancelAnimationFrame(this.frame); this.frame = 0; this.last = ev; this.follow(); }
+    const held = this.drag ?? drag;
+    this.drag = null;
+    if (held.kind === 'stage') editor.view.cards.get(held.stage.id)?.classList.remove('lift');
+    if (held.moved) this.drop(held, ev); else this.tap(held, ev);
+  }
+  private secondButton(ev: MouseEvent): void {
+    const { editor } = this;
+    const at = ev.target as Element;
+    if (at.closest('.bar, #ltool, #walk, #look, #replay')) return;
+    ev.preventDefault();
+    if (this.drawing) { this.cancel(); return; }
+    if (!editor.free) return;
+    const key = at.closest<SVGElement>('.hit')?.dataset.k;
+    if (key) { editor.selectLine(key, editor.view.toMap(ev)); return; }
+    const port = at.closest('.port');
+    const line = port ? editor.lineOf(`${port.closest<HTMLElement>('.n')!.dataset.id}/${port.closest<HTMLElement>('li')!.dataset.e}`) : undefined;
+    if (line) editor.menus.fromExit(ev.clientX, ev.clientY, line.stage, line.exit);
+  }
+
+  /** A press that moved nothing selects. */
+  private tap(drag: Drag, ev: PointerEvent): void {
+    const { editor } = this;
+    if (drag.kind === 'new') editor.menus.addStage(drag.of);
+    else if (drag.kind === 'pull') this.tapExit(drag, ev);
+    else if (drag.kind === 'part') this.tapLine(drag, ev);
+    else if (drag.kind === 'stage') editor.select(drag.stage.id);
+    else if (drag.kind === 'pan') editor.select((ev.target as Element).closest?.<HTMLElement>('.n')?.dataset.id ?? null);
+  }
+  /** One press selects a part, two the line, three every line to the same stage. */
+  private tapLine(drag: MovePart, ev: PointerEvent): void {
+    const again = this.pressed.key === drag.key && ev.timeStamp - this.pressed.at < 450;
+    this.pressed = { key: drag.key, at: ev.timeStamp, times: again ? this.pressed.times + 1 : 1 };
+    const { times } = this.pressed;
+    this.editor.selectLine(drag.key, drag.at, times === 1 ? drag.part : null, times > 2);
+  }
+  /** A press on an exit starts a line that follows the mouse. A finger has no place between presses, so it gets a list. */
+  private tapExit(drag: PullLine, ev: PointerEvent): void {
+    const { editor } = this;
+    if (drag.end) return;
+    if (ev.pointerType === 'touch') { editor.menus.fromExit(ev.clientX, ev.clientY, drag.stage, drag.exit); return; }
+    editor.view.holdLines();
+    this.drawing = new Drawing(editor, drag.stage, drag.exit, false);
+    this.drawing.follow(editor.view.toMap(ev));
+    editor.el('ltool').hidden = true;
+    editor.say('Press a stage or a line to connect. Press the map to set a corner. Space: turn the other way. Esc: stop.');
+  }
+  private pressWhileDrawing(ev: PointerEvent, drawing: Drawing): void {
+    const at = this.editor.view.toMap(ev);
+    drawing.follow(at);
+    if (ev.shiftKey) { drawing.dropCorner(); drawing.follow(at); return; }
+    if (drawing.target) { this.drawing = null; drawing.finish(ev); return; }
+    // A second press on the same place ends the line there: a list says what comes at its end.
+    if (drawing.isAtCorner(at)) { this.drawing = null; drawing.finish(ev); return; }
+    drawing.setCorner(at);
+  }
+
+  private drop(drag: Drag, ev: PointerEvent): void {
+    if (drag.kind === 'stage') this.dropStage(drag);
+    if (drag.kind === 'pull') { const { drawing } = this; this.drawing = null; drawing?.follow(this.editor.view.toMap(ev)); drawing?.finish(ev); }
+    if (drag.kind === 'part') this.dropPart(drag);
+    if (drag.kind === 'start') {
+      this.editor.commit(`Moved the start of "${drag.exit.label}"`, null, { before: drag.before });
+      this.editor.selectLine(lineKey(drag.stage, drag.exit), null);
+    }
+  }
+  /** Ends a drag as if it never was. */
+  cancel(): void {
+    const { editor, drag } = this;
+    if (!drag && !this.drawing) return;
+    cancelAnimationFrame(this.frame);
+    this.drawing = null;
+    this.frame = 0;
+    this.drag = null;
+    editor.view.ghost = null;
+    editor.view.guides = [];
+    editor.el('stage').classList.remove('pan');
+    if (drag?.before && drag.moved) editor.map = JSON.parse(drag.before) as StageMap;
+    editor.view.draw();
+  }
+
+  // ---- a stage ----
+
+  /** Moves a stage. It lines up with stages near it, and the ends of its lines come along. */
+  private moveStage(drag: MoveStage, ev: PointerEvent): void {
+    const { view } = this.editor;
+    const { stage } = drag;
+    const [x, y] = view.toMap(ev);
+    view.cards.get(stage.id)!.classList.add('lift');
+    let left = x - drag.dx;
+    let top = y - drag.dy;
+    const near = 7 / view.camera.k;
+    const others = this.editor.map.stages.filter((s) => s !== stage).map((s) => view.boxes[s.id]!);
+    const level = <T>(list: T[], far: (b: T) => number) => list.sort((a, b) => far(a) - far(b))[0];
+    const above = level(others.filter((b) => Math.abs(b.x - left) < near), (b) => Math.abs(b.y - top));
+    const beside = level(others.filter((b) => Math.abs(b.y - top) < near), (b) => Math.abs(b.x - left));
+    view.guides = [];
+    if (above) {
+      left = above.x;
+      view.guides.push([left, Math.min(above.y, top) - 20, left, Math.max(above.y + above.h, top + view.heightOf(stage.id)) + 20]);
+    }
+    if (beside) {
+      top = beside.y;
+      view.guides.push([Math.min(beside.x, left) - 20, top, Math.max(beside.x, left) + STAGE_WIDTH + 20, top]);
+    }
+    stage.x = Math.round(left);
+    stage.y = Math.round(top - view.tops[stage.area]!);
+    view.placeCard(stage);
+    drag.loose ??= stage.exits.length > 0 && stage.exits.every((e) => !e.to) && !allExits(this.editor.map).some(({ exit }) => exit.to === stage.id);
+    if (!drag.loose) { view.route(stage.id); return; }
+    // While it has no line, the other lines stay still, so that it can meet one.
+    drag.into = this.lineUnder(stage);
+    view.paint();
+    if (drag.into) view.classLine(drag.into, 'new');
+  }
+  /** The line that a stage lies on and could go into. */
+  private lineUnder(stage: Stage): string | null {
+    const { view, map } = this.editor;
+    const b = view.boxes[stage.id]!;
+    const middle = { x: b.x + 40, y: b.y + 20, w: 136, h: b.h - 40 };
+    for (const [key, route] of Object.entries(view.routes)) {
+      if (!touches(route.points, middle, 0)) continue;
+      const line = this.editor.lineOf(key);
+      if (line && line.stage !== stage && !refusal(map, line.stage, line.exit, stage)) return key;
+    }
+    return null;
+  }
+  private dropStage(drag: MoveStage): void {
+    const { editor } = this;
+    const { view, map } = editor;
+    const { stage } = drag;
+    view.guides = [];
+    this.changeArea(stage, stageOf(JSON.parse(drag.before) as StageMap, stage.id));
+    let what = `${drag.fresh ? 'Added' : 'Moved'} "${stage.name}"`;
+    const line = editor.lineOf(drag.into ?? null);
+    if (line) {
+      const to = stageOf(map, line.exit.to);
+      const out = stage.exits.find((e) => !e.to);
+      line.exit.to = stage.id;
+      clearLine(line.exit);
+      if (to && out && !refusal(map, stage, out, to)) out.to = to.id;
+      what = `Put "${stage.name}" into a line`;
+    }
+    if (view.clashes(stage, stage.x, Math.max(TOP, stage.y))) view.freePlace(stage);
+    stage.y = Math.max(TOP, stage.y);
+    view.placeCard(stage);
+    view.settle(stage.id);
+    editor.commit(what, null, { before: drag.before, glide: true });
+    if (drag.fresh) editor.select(stage.id);
+  }
+  /** A stage dropped in another area belongs to it, when its lines may go from there. */
+  private changeArea(stage: Stage, was: Stage | undefined): void {
+    const { editor } = this;
+    const { view } = editor;
+    const b = view.boxes[stage.id]!;
+    const area = view.areaAt(b.y + Math.min(60, b.h / 2));
+    if (area.id === stage.area) return;
+    const from = { area: stage.area, x: stage.x, y: stage.y };
+    stage.y += view.tops[stage.area]! - area.top;
+    stage.area = area.id;
+    const why = this.refusedInArea(stage);
+    if (!why) return;
+    Object.assign(stage, from, was ? { x: was.x, y: was.y } : {});
+    editor.say(why);
+  }
+  private refusedInArea(stage: Stage): string {
+    const { map } = this.editor;
+    for (const { stage: from, exit } of allExits(map)) {
+      const to = stageOf(map, exit.to);
+      if (!to || (from !== stage && to !== stage) || from.area === to.area) continue;
+      exit.to = null;
+      const why = refusal(map, from, exit, to);
+      exit.to = to.id;
+      if (why) return why;
+    }
+    return '';
+  }
+  /** A new stage, pulled from the bar to its place. */
+  private pullNew(drag: NewStage, ev: PointerEvent): void {
+    const { editor } = this;
+    if (!editor.free) return;
+    const r = editor.el('stage').getBoundingClientRect();
+    if (ev.clientY > r.bottom - 76 || ev.clientX > r.right) return;
+    const before = JSON.stringify(editor.map);
+    const [x, y] = editor.view.toMap(ev);
+    const area = editor.view.areaAt(y);
+    const stage = newStage(editor.map, drag.of, area.id, x - STAGE_WIDTH / 2, y - 30 - area.top);
+    editor.map.stages.push(stage);
+    // Lines stay where they are, so that the new stage can go into one.
+    const routes = editor.view.routes;
+    editor.view.holdingAreas(() => editor.view.draw());
+    editor.view.routes = routes;
+    this.drag = { ...drag, kind: 'stage', moved: true, stage, dx: STAGE_WIDTH / 2, dy: 30, fresh: true, before };
+    this.moveStage(this.drag, ev);
+  }
+
+  // ---- a line ----
+
+  /** Moves one part of a line to where the pointer is, or as near to it as the stages allow. */
+  private moveLinePart(drag: MovePart, ev: PointerEvent): void {
+    const { editor } = this;
+    const { view } = editor;
+    const { points, part, exit } = drag;
+    const [a, b] = [points[part - 1]!, points[part]!];
+    const axis = isFlat(a, b) ? 1 : 0;
+    editor.selected = null;
+    editor.line = drag.key;
+    let place = view.toMap(ev)[axis] + a[axis] - drag.at[axis];
+    // Near the part before or after, the two become one straight part.
+    for (const p of [points[part - 2], points[part + 1]]) if (p && Math.abs(p[axis] - place) < 8 / view.camera.k + 2) place = p[axis];
+    const route = view.routes[drag.key]!;
+    const ends = { from: view.boxes[drag.stage.id]!, to: view.boxes[exit.to!]!, exit: exit.id, leave: route.leave, enter: route.enter };
+    const line = movePart(ends, points, part, place, Object.values(view.boxes));
+    if (!line) return;
+    exit.shape = shapeOf(line, route.leave, route.enter, (y) => view.areaAt(y));
+    editor.linePart = null;
+    view.route();
+  }
+  private dropPart(drag: MovePart): void {
+    const { editor } = this;
+    editor.commit(`Moved the line "${drag.exit.label}"`, null, { before: drag.before });
+    this.selectPartAt(drag.key, this.last ? editor.view.toMap(this.last) : drag.at);
+  }
+  private selectPartAt(key: string, at: Point): void {
+    const points = this.editor.view.routes[key]?.points;
+    this.editor.selectLine(key, at, points ? nearestPart(points, at[0], at[1]).part : null);
+  }
+  /** Moves the selected part of a line a little, with the arrow keys. */
+  private nudge(step: readonly number[], far: number): boolean {
+    const { editor } = this;
+    const { view } = editor;
+    const line = editor.lineOf(editor.line);
+    const route = line ? view.routes[line.key] : undefined;
+    const part = editor.linePart;
+    if (!line?.exit.to || !route || !part || !route.points[part]) return false;
+    const [a, b] = [route.points[part - 1]!, route.points[part]!];
+    const axis = isFlat(a, b) ? 1 : 0;
+    if (!step[axis]) return true;
+    const ends = { from: view.boxes[line.stage.id]!, to: view.boxes[line.exit.to]!, exit: line.exit.id, leave: route.leave, enter: route.enter };
+    const moved = movePart(ends, route.points, part, a[axis] + step[axis]! * far, Object.values(view.boxes));
+    if (!moved) return true;
+    const middle: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    middle[axis] += step[axis]! * far;
+    editor.commit(`Moved the line "${line.exit.label}"`, () => { line.exit.shape = shapeOf(moved, route.leave, route.enter, (y) => view.areaAt(y)); }, { panel: false });
+    this.selectPartAt(line.key, middle);
+    return true;
+  }
+  /** The lines that a change of the selected line is for: that line, or every line to the same stage. */
+  private chosen(key: string): Line[] {
+    const { editor } = this;
+    const line = editor.lineOf(key);
+    if (!line) return [];
+    return editor.wholeWire && key === editor.line ? editor.linesOfShown().filter(({ exit }) => exit.to === line.exit.to) : [line];
+  }
+  /** Finds the best way again for a line, and leaves all others as they are. */
+  cleanUp(key: string): void {
+    const { editor } = this;
+    const lines = this.chosen(key);
+    if (!lines.length) return;
+    const { wholeWire } = editor;
+    editor.commit(lines.length > 1 ? `Cleaned up ${lines.length} lines` : `Cleaned up the line "${lines[0]!.exit.label}"`, () => { for (const { exit } of lines) clearLine(exit); });
+    editor.selectLine(key, null, null, wholeWire);
+  }
+  cutLine(key: string): void {
+    const lines = this.chosen(key);
+    if (lines.length) this.editor.commit(lines.length > 1 ? `Removed ${lines.length} lines` : `Removed the line "${lines[0]!.exit.label}"`, () => { for (const { exit } of lines) { exit.to = null; clearLine(exit); } });
+  }
+
+  // ---- without a drag ----
+
+  /** Shows the lines of the stage or the line under the pointer. */
+  private hover(ev: PointerEvent): void {
+    if (ev.pointerType === 'touch') return;
+    const { view } = this.editor;
+    const at = (ev.target as Element).closest?.<HTMLElement | SVGElement>('.n, .hit, .grip') ?? null;
+    let hot = at ? view.hot : null;
+    if (at?.classList.contains('n')) hot = { stage: at.dataset.id! };
+    if (at?.classList.contains('hit')) {
+      const key = at.dataset.k!;
+      hot = { line: key };
+      const points = view.routes[key]?.points;
+      if (points) {
+        const [x, y] = view.toMap(ev);
+        const { part } = nearestPart(points, x, y);
+        at.style.cursor = isFlat(points[part - 1]!, points[part]!) ? 'ns-resize' : 'ew-resize';
+      }
+    }
+    if (hot?.stage === view.hot?.stage && hot?.line === view.hot?.line) return;
+    view.hot = hot;
+    clearTimeout(this.hoverTimer);
+    this.hoverTimer = setTimeout(() => { if (!this.drag) view.paintStrength(); }, hot ? 50 : 120);
+  }
+
+  private wheel(ev: WheelEvent): void {
+    if ((ev.target as Element).closest('#walk, #look, #replay')) return;
+    ev.preventDefault();
+    const { view } = this.editor;
+    view.stopFlight();
+    const r = view.stageArea.getBoundingClientRect();
+    if (ev.ctrlKey || ev.metaKey) view.zoom(Math.exp(-ev.deltaY * 0.009), [ev.clientX - r.left, ev.clientY - r.top]);
+    else view.moveBy(-ev.deltaX, -ev.deltaY);
+  }
+
+  private key(ev: KeyboardEvent): void {
+    const { editor } = this;
+    const at = ev.target as HTMLElement;
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName);
+    const done = () => { ev.preventDefault(); ev.stopPropagation(); };
+    if (ev.key === 'Escape') { done(); this.escape(typing ? at : null); return; }
+    if (typing) { ev.stopPropagation(); return; }
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { done(); if (ev.shiftKey) editor.redo(); else editor.undo(); return; }
+    if (ev.key === '/') { done(); editor.panel.open(); editor.el('say').focus(); return; }
+    if (this.drawing && (ev.key === ' ' || ev.key.toLowerCase() === 'a')) {
+      done();
+      if (ev.key === ' ') this.drawing.turn(); else this.drawing.findsWay = !this.drawing.findsWay;
+      this.nextFrame();
+      return;
+    }
+    if (ev.key === 'Enter' && at.classList.contains('n')) { done(); editor.select(at.dataset.id!); return; }
+    if ((ev.key === 'Delete' || ev.key === 'Backspace') && editor.free) {
+      if (editor.line) { done(); this.cutLine(editor.line); } else if (editor.selected) { done(); this.removeStage(editor.selected); }
+      return;
+    }
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
+    const stage = stageOf(editor.map, editor.selected);
+    if (!step || !editor.free || at.closest('#replay, #grip')) return;
+    const far = ev.shiftKey ? 30 : 6;
+    if (editor.line && this.nudge(step, far)) { done(); return; }
+    if (!stage) return;
+    done();
+    const x = stage.x + step[0]! * far;
+    const y = Math.max(TOP, stage.y + step[1]! * far);
+    if (!editor.view.clashes(stage, x, y)) editor.commit(`Moved "${stage.name}"`, () => { stage.x = x; stage.y = y; }, { panel: false });
+  }
+  /** Closes what is open, the last thing first. */
+  private escape(field: HTMLElement | null): void {
+    const { editor } = this;
+    if (editor.menus.isOpen) editor.menus.close();
+    else if (this.drag || this.drawing) this.cancel();
+    else if (field) field.blur();
+    else if (editor.look) editor.closeLook();
+    else if (editor.walk.on) editor.walk.stop();
+    else if (editor.replay.on) editor.replay.stop();
+    else { editor.line = null; editor.panelName = null; editor.select(null); }
+  }
+
+  removeStage(id: string): void {
+    const { editor } = this;
+    const stage = stageOf(editor.map, id);
+    if (!stage) return;
+    if (hasLocked(stage)) { editor.say('This check holds a locked rule. The rule protects the data of the teams, so the stage must stay.'); return; }
+    editor.leaveField();
+    editor.commit(`Removed "${stage.name}"`, (map) => takeOut(map, id), { glide: true });
+  }
+  copyStage(id: string): void {
+    const { editor } = this;
+    const stage = stageOf(editor.map, id);
+    if (!stage) return;
+    const copy = copyOf(stage);
+    copy.id = freshId(editor.map, 'n');
+    copy.name += ' (copy)';
+    copy.x += COLUMN / 2;
+    copy.unplaced = 'near';
+    delete copy.note;
+    delete copy.adminCanChange;
+    // The locked rule stays with the stage that is real.
+    for (const group of copy.rules ?? []) for (const rule of group.any) delete rule.locked;
+    for (const exit of copy.exits) { exit.to = null; clearLine(exit); }
+    editor.commit(`Copied "${stage.name}"`, (map) => { map.stages.push(copy); }, { glide: true });
+    editor.select(copy.id);
+    editor.view.show([copy.id]);
+  }
+}

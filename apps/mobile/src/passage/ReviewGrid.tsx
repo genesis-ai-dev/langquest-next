@@ -16,7 +16,7 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { kindInSentence, versionTitle, when, type PassageView } from './passageView';
 import { C, space } from '../ui/theme';
-import { markHelp } from './recordHelp';
+import { markHelp } from './stepMarksModel';
 
 const GRID_STEP = 10;
 /** A grid column is never narrower than its 48 pt mark plus a little air. */

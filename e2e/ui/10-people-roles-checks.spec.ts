@@ -226,14 +226,14 @@ test('PEOPLE-038 Roles at a language are view only', async ({ page }) => {
   await alphaPage(page, w, { lead: true });
   await text(page, 'Roles').click();
   await expect(text(page, 'Language')).toBeVisible();
-  await expect(text(page, /Roles belong to the whole organization, so here you can only look\. Change them from Organization Home\.$/)).toBeVisible();
+  await expect(text(page, /Roles belong to the whole organization, so here you can only look\. Change them from Org Home\.$/)).toBeVisible();
   const list = await between(page, 'Defined at Organization', null);
   for (const r of ['Organization Admin', 'Coordinator', 'Translator', 'Reviewer', 'Viewer', 'Language Lead', 'Translator-Reviewer']) {
-    expect(list).toContain(`${r} View only · change it from Organization Home View only`);
+    expect(list).toContain(`${r} View only · change it from Org Home View only`);
   }
   await text(page, 'Language Lead').click();
   await expect(text(page, 'View only')).toBeVisible();
-  await expect(text(page, 'Made for the whole organization. Change it from Organization Home.')).toBeVisible();
+  await expect(text(page, 'Made for the whole organization. Change it from Org Home.')).toBeVisible();
   await expect(text(page, 'Save')).toHaveCount(0);
 });
 

@@ -25,7 +25,8 @@ import { useDraft } from '../drafts/useDraft';
 import { draftKey, EMPTY_NOTE, isNoteDraft } from '../drafts/draftModel';
 import { SavedMark } from '../ui/SavedMark';
 import { newId, perform } from './passageCommands';
-import { actionHelp, markHelp, voiceFor } from './recordHelp';
+import { actionHelp, voiceFor } from './recordHelp';
+import { markHelp } from './stepMarksModel';
 
 export function Missing(props: { ctx: Ctx; id: ScreenId; crumbsOf?: PassageView; text?: string }) {
   const { ctx } = props;

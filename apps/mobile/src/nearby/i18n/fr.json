@@ -268,7 +268,7 @@
       "workTitle": "Elle travaillera sur",
       "workNone": "Choisir…",
       "workSub": "Ce téléphone lui envoie les enregistrements du livre, et les images et audios de ses guides.",
-      "workHelp": "Choisissez le livre sur lequel la nouvelle personne travaillera, ou Rien pour l’instant, comme vous choisissez le rôle. Ses passages sont gardés sur son téléphone, et ce téléphone lui envoie ses enregistrements et les images et audios de ses guides quand elle entre. Les guides des autres livres ne partent pas.",
+      "workHelp": "Choisissez le livre sur lequel la nouvelle personne travaillera, ou Rien pour l’instant. Ses passages sont gardés sur son téléphone, et ce téléphone lui envoie ses enregistrements et les images et audios de ses guides quand elle entre. Les guides des autres livres ne partent pas.",
       "workSheet": "Sur quoi travaillera-t-elle ?",
       "workNothing": "Rien pour l’instant",
       "workNothingSub": "Aucune image ni aucun audio de guide ne part avec elle. Ils arrivent plus tard, depuis le téléphone d’un coéquipier qui garde le livre.",

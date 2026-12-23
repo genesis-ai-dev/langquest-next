@@ -13,7 +13,7 @@ export { Screen, Header, HELP_FOOT_ROOM, HelpToggle, HelpTop, Card, Group, Secti
 export { PrimaryBtn, GhostBtn, SmallBtn, LinkBtn, QuietLinks, IconBtn, Chip, RemovableChip, ChipRow, ChipWrap, Toggle, HelpInfo } from './kitButtons';
 export { Field, SearchField, ShowMore } from './kitFields';
 export { FoldHeading } from './FoldHeading';
-export { Badge, ProgressBar, MovingBar, Segments, EmptyState, StateMark, StepMarks, KindIcon, NoteCard, Banner } from './kitMarks';
+export { Badge, ProgressBar, MovingBar, Segments, EmptyState, StateMark, KindIcon, NoteCard, Banner } from './kitMarks';
 export { Sheet, ReasonSheet } from './kitSheets';
 export { ToastView } from './kitToast';
 export {

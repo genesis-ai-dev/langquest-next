@@ -334,7 +334,8 @@ Expected:
   is five (P-CHECK drops off), and passages already on My Work are left out
   (P-SUBMITTED is under "Waiting on others": TRANS asked its Peer Review).
 - Each row's sub is the passage summary, for example "Not started" or
-  "Recorded · done", with step marks on the right for recorded passages.
+  "Recorded · done", with a green microphone and the step marks on the right
+  for recorded passages.
 - Tapping a row opens that passage.
 
 ### NAV-017 Nothing is waiting on you

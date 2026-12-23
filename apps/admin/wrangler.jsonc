@@ -82,6 +82,8 @@
   "ratelimits": [
     { "name": "ADMIN_RATE_LIMIT", "namespace_id": "7005", "simple": { "limit": 120, "period": 60 } },
     // The read gate (src/read.ts), per login: claude_reader, agent_reader.
-    { "name": "READ_RATE_LIMIT", "namespace_id": "7009", "simple": { "limit": 60, "period": 60 } }
+    { "name": "READ_RATE_LIMIT", "namespace_id": "7009", "simple": { "limit": 60, "period": 60 } },
+    // The chat on the map of the videos and the issues (src/mapChat.ts), per person: one message can take up to 9 calls.
+    { "name": "CHAT_RATE_LIMIT", "namespace_id": "7010", "simple": { "limit": 40, "period": 60 } }
   ]
 }

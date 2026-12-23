@@ -896,7 +896,7 @@
       "codeFor": "Kode masuk untuk {{name}}",
       "howTo": "Di perangkat barunya, {{name}} membuka LangQuest, mengetuk “Pindai kode”, lalu mengarahkannya ke sini. Kode ini berlaku sekali, selama satu jam.",
       "howToLost": "Di perangkat barunya, {{name}} membuka LangQuest, mengetuk “Pindai kode”, lalu mengarahkannya ke sini. Kode ini berlaku sekali, selama satu jam. Memakainya akan mengeluarkan perangkat lamanya.",
-      "willSee": "{{name}} akan melihat di “Pengaturan” bahwa Anda membantunya masuk.",
+      "willSee": "{{name}} akan melihat di halaman “Saya” bahwa Anda membantunya masuk.",
       "noEmail": "{{name}} tidak punya email. Di perangkat baru, tunjukkan kode masuk kepadanya.",
       "row": "Bantu {{name}} masuk di perangkat baru",
       "name": "Nama pengguna: {{name}}",
@@ -2819,7 +2819,7 @@
       "reporting": "Ketuk bendera pada catatan, rekaman, atau pemeriksaan untuk melaporkannya, atau untuk melaporkan atau memblokir orang yang membuatnya. Memblokir menyembunyikan apa yang dia tambahkan, hanya untuk Anda, dan dia tidak diberi tahu. Admin organisasi Anda dan tim LangQuest melihat laporan. Kami menindaklanjutinya dalam 24 jam.",
       "enforcement": "Konten yang melanggar ketentuan ini akan dihapus. Orang yang melanggarnya dapat dikeluarkan dari organisasinya, dan akunnya ditangguhkan atau dihapus. Pertanyaan atau laporan lewat email: contact@langquest.org.",
       "privacyTitle": "Kebijakan Privasi",
-      "privacy": "LangQuest menyimpan email, nama, dan pekerjaan Anda, agar tim Anda dapat bekerja bersama, bahkan saat offline. Anggota organisasi Anda melihat pekerjaan Anda; publik hanya melihat apa yang dipilih organisasi Anda untuk dibagikan. Tanpa iklan dan tanpa pelacakan. Laporan kecepatan dan kesalahan dapat dimatikan di “Pengaturan”, dan Anda dapat menghapus akun Anda di sana. Rekaman yang Anda buat tetap berada di organisasi Anda.",
+      "privacy": "LangQuest menyimpan email, nama, dan pekerjaan Anda, agar tim Anda dapat bekerja bersama, bahkan saat offline. Anggota organisasi Anda melihat pekerjaan Anda; publik hanya melihat apa yang dipilih organisasi Anda untuk dibagikan. Tanpa iklan dan tanpa pelacakan. Laporan kecepatan dan kesalahan dapat dimatikan di “Saya”, dan Anda dapat menghapus akun Anda di sana. Rekaman yang Anda buat tetap berada di organisasi Anda.",
       "readFull": "Baca kebijakan privasi lengkap",
       "readFullHelp": "Membuka kebijakan lengkap di web, di browser Anda."
     },
@@ -5282,7 +5282,9 @@
     },
     "marks": {
       "changedHelp": "Bendera berarti bagian-bagiannya berubah setelah direkam.",
-      "stepsHelp": "Tanda-tanda kecil adalah pemeriksaannya: centang berarti selesai, jam berarti menunggu, balon berarti ada masukan."
+      "stepsHelp": "Tanda-tanda kecil: mikrofon hijau untuk rekamannya, lalu satu tanda untuk setiap tahap pemeriksaannya.",
+      "partlyHelp": "Setengah hijau: sebagian pemeriksaan di tahap ini sudah selesai, belum semuanya.",
+      "mustPassHelp": "Tanda yang dikelilingi garis: tahap ini harus lulus sebelum tahap-tahap sesudahnya."
     }
   },
   "reports": {
