@@ -39,7 +39,9 @@ export const consultantCheck: Tutorial = {
     },
     {
       screen: 'review_capture',
-      part: (page) => page.getByText(/^Back translation to compare$/i).locator('visible=true').first(),
+      // The whole card, not only its heading: its foot is below the list's edge, so the film scrolls it up, and the
+      // app's down arrow, which floats over the foot of the list, fades once the list is scrolled.
+      part: (page) => page.getByText(/^Back translation to compare$/i).locator('visible=true').first().locator('xpath=../..'),
       say: 'The back translation is here too, to compare its meaning with the source.'
     },
     {
