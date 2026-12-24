@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
 import { HelpRow } from '../helpMode/helpBadge';
-import { Chip, ChipRow, SearchField } from '../ui/kit';
+import { Chip, ChipWrap, SearchField } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { LanguoidPicker } from '../org/languoidPicker';
 import { useLanguoidSearch } from '../org/useLanguoids';
@@ -27,14 +27,14 @@ export function LanguageField(props: { label: string; value: string | null; onCh
   return (
     <View style={{ gap: space.xs }}>
       <Text style={txt.xsStrong}>{props.label}</Text>
-      <ChipRow>
+      <ChipWrap>
         {chips.map((c) => (
           <HelpRow key={c} of="reference.language">
             <Chip label={found[c] ?? languageLabel(c)} on={sameLanguage(c, props.value)} help={t('reference.language.chipHelp')} onPress={() => choose(c)} />
           </HelpRow>
         ))}
         {props.disabled ? null : <Chip label={t('reference.language.another')} icon="search" on={searching} help={t('reference.language.anotherHelp')} onPress={() => setSearching(!searching)} />}
-      </ChipRow>
+      </ChipWrap>
       {searching ? (
         <>
           <SearchField value={q} onChangeText={setQ} placeholder={t('reference.language.searchPlaceholder')} />
