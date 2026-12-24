@@ -58,7 +58,7 @@ export const followProgressAsAViewer: Tutorial = {
     {
       screen: 'passage_record',
       part: (page) => [button(page, /^\d+\. Peer check(, |$)/), button(page, /^\d+\. Final approval(, |$)/)],
-      say: 'and each check, with who did it.'
+      say: 'and each check it has passed.'
     },
     {
       screen: 'passage_record',
