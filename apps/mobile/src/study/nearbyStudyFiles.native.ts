@@ -6,7 +6,7 @@ import { noteExpected } from '../diagnostics/report';
 import { timedTransfer } from '../diagnostics/diagnostics';
 import { wornNow } from '../shell/appCovered';
 import { RECORDING_RESERVE_BYTES } from '../sync/blobsModel';
-import { onStudyFiles, refusedBy, studyFolder, TEAMMATE_NEWS_MS } from './studyFiles';
+import { onStudyFiles, refusedBy, studyFolder } from './studyFiles';
 
 /**
  * Study files a teammate's phone hands over by address (docs/nearby-sync-plan.md 5.12, Library
@@ -40,6 +40,23 @@ const STUDY_LINK_MAX_BYTES = 8 * 1024 * 1024;
  * room is used, and are bounded all the same (2026-11-24).
  */
 const STUDY_LINK_NEEDED_BYTES = 512 * 1024 * 1024;
+
+/**
+ * A teammate's phone gives several files a second for minutes, and each telling has the book's screen work out its counts
+ * again, which on an Android was most of what a file cost (docs/nearby-stability-plan.md). So the first is told at once and
+ * the rest at most this often. Other news of the folder goes its own way and waits for none of this.
+ */
+export const TEAMMATE_NEWS_MS = 2_000;
+let toldAt = -Infinity;
+let telling = false;
+function teammateNews(): void {
+  if (telling) return;
+  const tell = () => { telling = false; toldAt = Date.now(); studyFolder.changed(); };
+  const wait = toldAt + TEAMMATE_NEWS_MS - Date.now();
+  if (wait <= 0) return tell();
+  telling = true;
+  setTimeout(tell, wait);
+}
 
 let newest: string[] = [];
 let given: Promise<Set<string>> | null = null;
@@ -287,7 +304,7 @@ export const nearbyStudyLinks: NearbyStudyLinks = {
       wordLeft -= size;
       spareLeft -= size;
     }
-    studyFolder.changed(TEAMMATE_NEWS_MS);
+    teammateNews();
   }
 };
 
