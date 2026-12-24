@@ -36,6 +36,7 @@ const DRAWINGS = {
   walk: '<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h6a3 3 0 0 0 3-3V9a3 3 0 0 1 1-2"/>',
   play: '<path d="M7 4l13 8-13 8z"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
+  left: '<path d="M15 6l-6 6 6 6"/>',
   hide: '<path d="M9 6l6 6-6 6"/>'
 } as const;
 export type Drawing = keyof typeof DRAWINGS;

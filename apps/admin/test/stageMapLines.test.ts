@@ -17,7 +17,7 @@ function board(stages: Stage[] = copyOf(TODAY.stages)) {
   const edges = (): Edge[] => stages.flatMap((s) => s.exits.filter((e) => e.to).map((e) => ({
     key: `${s.id}/${e.id}`, from: s.id, exit: e.id, to: e.to, ...(e.shape ? { shape: e.shape } : {}), ...(e.enter ? { enter: e.enter } : {}), ...(e.at === undefined ? {} : { at: e.at }), ...(e.leave ? { leave: e.leave } : {})
   })));
-  return { stages, tops, height, boxes, edges, route: (moving?: string) => routeLines(boxes(), edges(), tops, moving) };
+  return { stages, tops, height, boxes, edges, route: (moving?: string) => routeLines(boxes(), edges(), tops, moving ? new Set([moving]) : undefined) };
 }
 function random(seed: number) {
   let s = seed;

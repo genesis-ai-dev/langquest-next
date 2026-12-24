@@ -16,6 +16,8 @@ export const STAGE_WIDTH = 216;
 /** The least place of a stage in its area: the area's name is above it. */
 export const TOP = 92;
 const AREA_GAP = 58;
+/** The room under the lowest stage of an area. */
+const BELOW = 52;
 const SVG = 'http://www.w3.org/2000/svg';
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -91,15 +93,19 @@ export class View {
 
   get stageArea(): HTMLElement { return this.editor.el('stage'); }
 
-  /** Draws everything. `glide`: stages move softly to their places. */
-  draw({ glide = false }: { glide?: boolean } = {}): void {
+  /** Draws everything. `glide`: stages move softly to their places. `still`: a stage that keeps its place on the screen, when its area grows or shrinks at the top. */
+  draw({ glide = false, still }: { glide?: boolean; still?: string | undefined } = {}): void {
     const { editor } = this;
     editor.check();
     const world = editor.el('world');
-    world.classList.toggle('glide', glide);
+    const was = still && this.boxes[still]?.y;
     this.drawCards();
     this.placeNew();
     this.layOut();
+    const by = typeof was === 'number' ? (this.boxes[still!]?.y ?? was) - was : 0;
+    if (by) this.moveBy(0, -by * this.camera.k);
+    if (by) glide = false;
+    world.classList.toggle('glide', glide);
     this.route();
     if (glide) {
       clearTimeout(this.glideTimer);
@@ -187,21 +193,19 @@ export class View {
         for (const s of all) { s.x = places[s.id]!.x; s.y = places[s.id]!.y + TOP + 4; delete s.unplaced; }
       }
       for (const s of all) if (s.unplaced) { this.freePlace(s); delete s.unplaced; }
-      const highest = Math.min(...all.map((s) => s.y));
-      if (highest < TOP) for (const s of all) s.y += TOP - highest;
     }
   }
   private stagesIn(area: Area): Stage[] { return this.editor.shown.stages.filter((s) => s.area === area.id); }
 
-  /** Whether a stage at this place would lie on another. */
-  clashes(stage: Stage, x: number, y: number): boolean {
+  /** Whether a stage at this place would lie on another. `but`: stages that do not count. */
+  clashes(stage: Stage, x: number, y: number, but?: ReadonlySet<string>): boolean {
     const h = this.heightOf(stage.id);
-    return this.editor.shown.stages.some((o) => o !== stage && o.area === stage.area && !o.unplaced
+    return this.editor.shown.stages.some((o) => o !== stage && o.area === stage.area && !o.unplaced && !but?.has(o.id)
       && x < o.x + STAGE_WIDTH + 30 && x + STAGE_WIDTH + 30 > o.x && y < o.y + this.heightOf(o.id) + 26 && y + h + 26 > o.y);
   }
-  /** Moves a stage to the nearest place where it lies on no other. */
-  freePlace(stage: Stage): void {
-    stage.y = Math.max(TOP, stage.y);
+  /** Moves a stage to the nearest place where it lies on no other. `highest`: how far up it may go. */
+  freePlace(stage: Stage, highest = TOP): void {
+    stage.y = Math.max(highest, stage.y);
     if (!this.clashes(stage, stage.x, stage.y)) return;
     let best = { away: Infinity, x: stage.x, y: stage.y };
     for (let i = -3; i <= 3; i += 1) {
@@ -209,7 +213,7 @@ export class View {
         const x = stage.x + (i * COLUMN) / 2;
         const y = stage.y + dy;
         const away = Math.abs(i) * COLUMN * 0.62 + Math.abs(dy);
-        if (x < 0 || y < TOP || away >= best.away || this.clashes(stage, x, y)) continue;
+        if (x < 0 || y < highest || away >= best.away || this.clashes(stage, x, y)) continue;
         best = { away, x, y };
       }
     }
@@ -217,15 +221,20 @@ export class View {
     stage.y = Math.round(best.y);
   }
 
-  /** Puts the areas under each other, each as high as its stages need, and every stage in its area. */
+  /**
+   * Puts the areas under each other, each as high as its stages need, and every stage in its area. A stage above the
+   * usual top of its area makes the area higher there: `tops` goes down by that much, and no other stage moves in it.
+   */
   private layOut(): void {
     const { stages, areas } = this.editor.shown;
     let y = 0;
     this.tops = {};
     this.areas = {};
     for (const area of areas) {
-      const h = Math.max(230, ...this.stagesIn(area).map((s) => s.y + this.heightOf(s.id) + 52));
-      this.tops[area.id] = y;
+      const all = this.stagesIn(area);
+      const more = Math.max(0, ...all.map((s) => TOP - s.y));
+      const h = more + Math.max(230, ...all.map((s) => s.y + this.heightOf(s.id) + BELOW));
+      this.tops[area.id] = y + more;
       this.areas[area.id] = { y, h };
       y += h + AREA_GAP;
     }
@@ -268,6 +277,22 @@ export class View {
     this.areas = areas;
     for (const s of this.editor.shown.stages) this.placeCard(s);
   }
+  /** Whether a stage lies outside its area, with no part left in it. */
+  leaves(stage: Stage): boolean {
+    const [area, b] = [this.areas[stage.area]!, this.boxes[stage.id]!];
+    return b.y + b.h < area.y || b.y > area.y + area.h;
+  }
+  /** The areas of stages that a person drags grow with them, before they let go. One stage alone can leave its area. */
+  stretch(moving: readonly Stage[]): void {
+    this.editor.shown.areas.forEach((area, i) => {
+      const box = this.editor.el('areas').children[i] as HTMLElement;
+      const mine = moving.filter((s) => s.area === area.id && !(moving.length === 1 && this.leaves(s))).map((s) => this.boxes[s.id]!);
+      const { y, h } = this.areas[area.id]!;
+      const top = Math.min(y, ...mine.map((b) => b.y - TOP));
+      box.style.transform = `translate(${this.world.x}px,${top}px)`;
+      box.style.height = `${Math.max(y + h, ...mine.map((b) => b.y + b.h + BELOW)) - top}px`;
+    });
+  }
   /** The area at a height of the map, and where it starts. */
   areaAt(y: number): { id: string; top: number } {
     const { areas } = this.editor.shown;
@@ -290,12 +315,12 @@ export class View {
     }));
   }
   /**
-   * Finds the lines' ways. A line keeps its shape, as a wire in LabVIEW does. `moving`: a stage that a person drags
-   * now: its own lines follow it, and the others stay as they are.
+   * Finds the lines' ways. A line keeps its shape, as a wire in LabVIEW does. `moving`: the stages that a person
+   * drags now: their own lines follow them, and the others stay as they are.
    */
-  route(moving?: string): void {
+  route(moving?: ReadonlySet<string>): void {
     const edges = this.edges();
-    const from = JSON.stringify([edges, this.boxes, this.tops, moving]);
+    const from = JSON.stringify([edges, this.boxes, this.tops, [...moving ?? []]]);
     if (from !== this.routedFrom) this.routes = routeLines(this.boxes, edges, this.tops, moving);
     this.routedFrom = from;
     this.paint();
@@ -314,13 +339,13 @@ export class View {
    * After a stage has moved: a line that could not keep its shape gets a new way, and so does one that nobody placed
    * and that now lies on a line to another stage.
    */
-  settle(id: string): void {
+  settle(ids: ReadonlySet<string>): void {
     this.route();
     const lines = this.editor.linesOfShown();
     for (const { key, stage, exit } of lines) {
       const route = this.routes[key];
       if (!route || !exit.shape) continue;
-      const mine = stage.id === id || exit.to === id;
+      const mine = ids.has(stage.id) || ids.has(exit.to ?? '');
       const hidden = mine && exit.shape.auto && Object.values(this.routes).some((o) => o.net !== route.net && together(o.points, route.points) > 24);
       if (!route.held || hidden) delete exit.shape;
     }
@@ -351,11 +376,12 @@ export class View {
     this.joints = this.jointsOf(lines);
     let html = '';
     let tags = '';
+    const { marked } = editor;
     for (const { line, strength } of drawn) {
       const { points } = this.routes[line.key]!;
       const to = editor.stage(line.exit.to)!;
       const across = line.stage.area !== to.area;
-      const cls = `${across ? ' x' : ''}${strength}${editor.look?.lines.has(line.key) ? ' new' : ''} c-${this.colorOf(to)}`;
+      const cls = `${across ? ' x' : ''}${strength}${marked?.lines.has(line.key) ? ' new' : ''} c-${this.colorOf(to)}`;
       html += `<path class="w${cls}" d="${pathOf(points, 9, this.joints.get(this.routes[line.key]!.net))}"/><path class="head${cls}" d="${arrowHead(points)}"/><path class="hit" data-k="${esc(line.key)}" d="${pathOf(points)}"/>`;
       // The handles of the selected line need its place.
       if (across && strength !== ' off' && !(editor.line === line.key && editor.free)) tags += this.tagHtml(points, line.stage, to);
@@ -484,12 +510,13 @@ export class View {
   mark(): void {
     const { editor } = this;
     const bad = new Set(editor.findings.filter((f) => f.bad).map((f) => f.stage));
+    const { marked } = editor;
     editor.el('map').classList.toggle('locked', !editor.free);
     for (const [id, card] of this.cards) {
       const kind = kindOf(editor.shown, editor.stage(id)!.kind);
       const has = (cls: string, on: boolean | undefined) => (on ? ` ${cls}` : '');
-      card.className = `n ${kind.like}${has('sel', editor.selected === id || editor.walk.isAt(id))}${has('bad', !editor.look && bad.has(id))}${has('glow', editor.glowing.has(id))}`
-        + `${has('off', editor.walk.on && !editor.walk.visits(id))}${has('add', editor.look?.added.has(id))}${has('mod', editor.look?.changed.has(id))}`;
+      card.className = `n ${kind.like}${has('sel', editor.selected === id || editor.group.has(id) || editor.walk.isAt(id))}${has('bad', !editor.look && bad.has(id))}${has('glow', editor.glowing.has(id))}`
+        + `${has('off', editor.walk.on && !editor.walk.visits(id))}${has('add', marked?.added.has(id))}${has('mod', marked?.changed.has(id))}${has('gone', marked?.gone?.has(id))}`;
     }
   }
 

@@ -35,8 +35,11 @@ process", below;
 | `view.ts`, `hand.ts`, `drawing.ts` | what is drawn; the mouse, the finger and the keyboard; a line while a person draws it |
 | `editor.ts` | the state: the map, what is selected, undo. `commit` is the only way a person's change goes in |
 | `panel.ts`, `stageForm.ts`, `menus.ts` | the side panel, its form for a stage, the tool bar and the menus |
-| `drafts.ts`, `ideas.ts`, `builtIn.ts` | drafts with their versions; suggestions a person accepts or rejects |
-| `real.ts`, `request.ts` | "Make this the real process": the line over the map and its panel; the differences and the message to Claude |
+| `drafts.ts`, `ideas.ts`, `builtIn.ts` | drafts with their versions; suggestions, shown one at a time, that a person accepts or rejects |
+| `real.ts`, `request.ts` | what a draft changes from today's map, one by one, and "Apply"; the message to Claude |
+| `layout.ts` | what is layout and what is process; the team's layout of today's map |
+| `group.ts` | many stages selected with a box, and moved together |
+| `top.ts` | how many words of the buttons above the map fit |
 | `replay.ts`, `moves.ts`, `walk.ts`, `way.ts` | the last 72 hours as dots along the lines; the way of one issue |
 | `chat.ts`, `prompt.ts` | the talk with Claude in the page; what Claude knows and its tools |
 | `full.ts` | the map on the whole screen: the button at the top right, or the key `F` |
@@ -166,6 +169,35 @@ steps of the watch and the fix team (`diag.ops_issue_flow`), with the rules of
 between two records is the shortest way on the map that shows, and the page
 says so. An issue from before a stage was there is on today's map too.
 
+## Layout and process
+
+A change on the map is one of two kinds (`layout.ts`, `sameProcess`):
+
+- **Layout**: where stages and lines are, and the order of a stage's exits. It
+  is for the eyes only. On today's map it stays today's map: the new layout
+  is kept at once and the whole team sees it.
+- **Process**: everything else, such as a name, a rule, a setting, where an
+  exit goes, a stage more or less, or a stage in another area. On today's map
+  the first such change starts a draft.
+
+The team's layout is kept among the drafts, under an id of its own
+(`LAYOUT_ID`) that the menu does not show. `History` on today's map lists its
+versions. It keeps the places that `today.ts` had then, so when a pull request
+changes a place in `today.ts`, that place counts, and the team's layout stays
+for all else (`withLayout`). A draft with another layout and the same process
+needs no pull request: "Apply" gives its layout to today's map.
+
+An area grows with its stages. A stage that a person lifts above the top of
+its area moves the edge up; it stays where they put it, and so do the others
+(`layOut`, `stretch`). It goes to another area only when no part of it is left
+in its own.
+
+A drag on an empty place draws a box, and each stage that it touches is
+selected (`group.ts`). A drag of one of them, or an arrow key, moves all of
+them, with the lines between them; Delete removes them; Shift and a press adds
+one. The map itself moves with two fingers, the wheel, the space bar and a
+drag, or the middle button. On a touch screen, one finger moves the map.
+
 ## Drafts
 
 Every change is kept by itself, without a button. "Save" is there because
@@ -180,14 +212,16 @@ a name. Saving goes through the app Worker's `OpsActions`
 
 ## Make a draft the real process
 
-While a draft is open that is different from today's map, a line over the map
-says that it is a plan, with the button "Make this the real process". It
-lists every difference (`request.ts`) and opens Claude Code in the cloud in a
-new tab with a message ready: the draft, its version, and the differences.
-Only the person sends that message, from their own account. The version gets
-the name "Opened in Claude", so it is always kept. The fix team cannot do
-this work: it may not change its own scripts and workflows
-(`scripts/user-issues-fix.mjs`), and those are the process.
+While a draft is open that is different from today's map, two more buttons are
+above the map. **"7 differences"** lists what the draft changes in the process,
+and apart from that the layout. A press on one shows it on the map, and
+"Today's map" shows the same place as it is now. **"Apply"** first says what
+will happen, or which fault the draft has that today's map has not. Then it
+opens Claude Code in the cloud in a new tab with a message ready: the draft,
+its version, and the differences. Only the person sends that message, from
+their own account. The version gets the name "Applied", so it is always kept.
+The fix team cannot do this work: it may not change its own scripts and
+workflows (`scripts/user-issues-fix.mjs`), and those are the process.
 
 When you are the Claude that gets that message:
 
@@ -202,12 +236,11 @@ When you are the Claude that gets that message:
    decision or a rule of `docs/agent-team.md`. Ask where a difference can mean
    two things.
 3. In one pull request, change the process, its tests and docs,
-   `map/today.ts` to match the draft (its places and lines too), and
+   `map/today.ts` to match the draft (its layout too), and
    `stageNow` and `stageAfter` ("The numbers") when a stage is new or gone.
    Remove no check that stops a merge with no test.
 4. Show the person what will be different. Merge only after they say yes.
-   After that the draft has no difference from today's map, and the line over
-   the map is gone.
+   After that the draft has no difference from today's map, and "Apply" is gone.
 
 ## Claude in the chat
 
