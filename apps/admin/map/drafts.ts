@@ -7,6 +7,7 @@ import { capital, esc, icon } from './dom';
 import type { Author, Editor } from './editor';
 import type { Version } from './host';
 import { copyOf, isMap, type StageMap } from './model';
+import type { Sent } from './request';
 import { difference } from './steps';
 
 interface Draft {
@@ -87,6 +88,21 @@ export class Drafts {
     this.drafts.set(draft.id, draft);
     this.open = draft.id;
     return draft;
+  }
+  /** The open draft and its last version, as a message to Claude names them. */
+  get last(): Sent | null {
+    const { draft } = this;
+    return draft ? { name: draft.name, id: draft.id, version: draft.versions[draft.versions.length - 1]!.id } : null;
+  }
+  /** Gives the last version a name, if it has none, so that it is always kept, and sends it to the team's drafts now. */
+  keepAs(name: string): Sent | null {
+    const { draft, last } = this;
+    if (!draft) return null;
+    draft.versions[draft.versions.length - 1]!.name ??= name;
+    draft.unsent = true;
+    clearTimeout(this.saving);
+    void this.saveNow();
+    return last;
   }
   /** The first change to today's map starts a draft. */
   startFrom(before: StageMap): void {

@@ -68,6 +68,8 @@ export interface Host {
     /** Where the team's work on it is. `key` changes when the HTML must be drawn again. */
     status(issue: number, at: string): { key: string; html: string; ended: boolean };
   };
+  /** The address that opens Claude Code in the cloud on this repository, with a message that the person can send. */
+  threadLink(message: string): string;
   /** The address of an issue's page. */
   issueLink(issue: number): string;
 }

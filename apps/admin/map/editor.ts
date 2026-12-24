@@ -12,6 +12,7 @@ import type { Ideas } from './ideas';
 import type { Menus } from './menus';
 import { allExits, copyOf, stageOf, type Exit, type Stage, type StageMap } from './model';
 import type { Panel } from './panel';
+import type { Real } from './real';
 import type { Replay } from './replay';
 import type { Point } from './shape';
 import type { View } from './view';
@@ -30,7 +31,7 @@ export interface Look {
   /** The numbers of the suggestions that change a stage. */
   marks: Record<string, number[]>;
 }
-export type PanelName = 'stage' | 'checks' | 'history' | 'ideas' | 'follow';
+export type PanelName = 'stage' | 'checks' | 'history' | 'ideas' | 'follow' | 'real';
 export type Author = 'You' | 'Claude';
 export interface CommitOptions {
   by?: Author;
@@ -73,6 +74,7 @@ export class Editor {
   drafts!: Drafts;
   chat!: Chat;
   ideas!: Ideas;
+  real!: Real;
   walk!: Walk;
   replay!: Replay;
 

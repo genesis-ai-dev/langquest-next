@@ -147,6 +147,7 @@ const smHost = {
     },
     status: smTeamStatus
   },
+  threadLink: (message) => 'https://claude.ai/code?repositories=genesis-ai-dev/langquest-next&prompt=' + encodeURIComponent(message),
   issueLink: (n) => '#g/issues/LAN-' + n
 };
 function stagesRoute(v) {

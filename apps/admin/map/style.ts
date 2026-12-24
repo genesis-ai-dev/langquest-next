@@ -11,7 +11,7 @@ export const STYLE = `
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 .c-ink { --c: var(--ink); } .c-violet { --c: var(--violet); } .c-blue { --c: var(--blue); } .c-amber { --c: var(--amber); } .c-grey { --c: var(--grey); } .c-green { --c: var(--green); } .c-pink { --c: var(--pink); } .c-teal { --c: var(--teal); } .c-red { --c: var(--red); } .c-orange { --c: var(--orange); }
-#map { height: 100%; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.45; overflow: hidden; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) var(--side, 384px); outline: none; position: relative; }
+#map { height: 100%; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.45; overflow: hidden; display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) var(--side, 384px); outline: none; position: relative; }
 #map.shut { grid-template-columns: minmax(0, 1fr); }
 #map.sizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }
 button, select, input, textarea { font: inherit; color: inherit; }
@@ -22,7 +22,7 @@ svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-widt
 .pill { display: inline-flex; gap: 8px; align-items: center; padding: 0 14px; border: 1px solid var(--line); background: var(--card); font-weight: 600; white-space: nowrap; }
 .pill:hover:not(:disabled), .quiet:hover:not(:disabled) { background: var(--soft); }
 .pill[aria-pressed=true] { background: var(--soft); border-color: var(--ink2); }
-.pill.main { background: var(--violet); color: var(--on); border-color: var(--violet); }
+.pill.main { background: var(--violet); color: var(--on); border-color: var(--violet); } .pill.main:hover:not(:disabled) { background: color-mix(in srgb, var(--violet) 86%, var(--ink)); }
 .quiet { padding: 0 10px; font-weight: 600; color: var(--ink2); display: inline-flex; gap: 8px; align-items: center; }
 .red { color: var(--red); }
 .buttons { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -35,6 +35,10 @@ header { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; padd
 #checks b, #ideas b { min-width: 22px; height: 22px; border-radius: 11px; padding: 0 6px; font-size: 13px; display: grid; place-items: center; background: var(--soft); }
 #ideas b:empty { display: none; } #ideas b { background: var(--violet); color: var(--on); }
 #checks.bad b { background: var(--red); color: var(--on); }
+
+#plan { grid-area: 2 / 1 / 3 / -1; display: flex; gap: 6px 14px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 5px 14px; background: color-mix(in srgb, var(--violet) 9%, var(--card)); border-bottom: 1px solid var(--line); z-index: 6; }
+#stage, #dock { grid-row: 3; }
+#body a.pill { min-height: 44px; border-radius: 10px; text-decoration: none; } #body ol { margin: 6px 0; padding-inline-start: 24px; font-size: 14px; overflow-wrap: break-word; } #body ol li { margin: 5px 0; } #body .todo { font-size: 15px; }
 
 /* the map */
 #stage { position: relative; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
@@ -164,7 +168,7 @@ select { appearance: none; border: 1px solid transparent; border-radius: 9px; ba
 @media (max-width: 1250px) { header .lab { display: none; } header .pill { padding: 0 11px; } }
 /* A phone: the side is a sheet at the bottom. dom.ts isPhone has the same width. */
 @media (max-width: 820px) {
-  #map, #map.shut { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+  #map, #map.shut { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); } #dock { grid-row: 4; } #map:not(.shut) #plan { display: none; }
   header { padding: 6px 10px; gap: 6px; overflow-x: auto; scrollbar-width: none; } header .pill { flex: none; } #saved, #open-side { display: none; } #draft { max-width: 150px; }
   #dock, .shut #dock { display: flex; border-inline-start: 0; border-top: 1px solid var(--line); max-height: 62vh; border-radius: 18px 18px 0 0; }
   #grip, #chatbar { display: none; } #sheet { display: block; width: 100%; min-height: 26px; } #sheet::before { content: ''; display: block; width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto; }
