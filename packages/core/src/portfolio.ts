@@ -259,6 +259,7 @@ interface FieldReport {
   previousCards: number | null;
   languagesRecording: number;
   languages: number;
+  /** Countries of the languages that recorded; a language with none set adds none. */
   countries: number;
   ntRecorded: number;
   passagesDone: number;
@@ -306,7 +307,7 @@ export function fieldReport(rows: LanguageRow[], window: ReportWindow, now: numb
     previousCards: window === 'ytd' ? null : rows.reduce((n, row) => n + cardsBetween(row.report, prevFrom, prevTo), 0),
     languagesRecording: perLang.filter((x) => x.cards > 0).length,
     languages: rows.length,
-    countries: new Set(perLang.filter((x) => x.cards > 0).map((x) => x.row.report.country ?? '?')).size,
+    countries: countryCounts(perLang.filter((x) => x.cards > 0).map((x) => x.row)).filter((c) => c.country).length,
     ntRecorded: coverageAverage(rows, 'recorded').nt,
     passagesDone: rows.reduce((n, r) => n + r.report.progress.done, 0),
     advanced: rows.flatMap((row) => {
