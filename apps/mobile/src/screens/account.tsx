@@ -17,7 +17,7 @@ import { askResetLink } from '../auth/signInFlow';
 import { decodeHlc, languageName, membershipsOf, unitTitle, type Update } from '@langquest-next/core';
 import * as Updates from 'expo-updates';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { accountOutbox } from '../account/accountData';
 import { groupByRead, outboxErrorText, ownName, remoteTitle, updateText } from '../account/accountText';
@@ -502,7 +502,7 @@ function AccountCard(props: { ctx: Ctx; name: string }) {
     <Card testID="me-account" onPress={() => ctx.go('profile_edit')} accessibilityLabel={`${name}, ${email}, ${where}`} help={t('account.me.accountHelp')}>
       <View style={styles.profile}>
         <PersonAvatar look={personLook(s.actorId, name)} size={52} />
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={styles.names}>
           <Text style={txt.h3}>{name}</Text>
           <Text style={[txt.xs, noEmail && { color: TINT.amberText }]}>{email}</Text>
           <Text style={[txt.xs, { color: C.primary, fontWeight: '600' }]}>{where}</Text>
@@ -679,7 +679,7 @@ export function OrgSwitcher(ctx: Ctx) {
               onPress={() => openOrg(r.org_id)}>
               <View style={styles.profile}>
                 <View style={styles.tile}><Ico name="building" size={24} color={active ? C.primary : C.muted} /></View>
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={styles.names}>
                   <OrgName name={r.name} orgId={r.org_id} style={[txt.body, { fontWeight: '600' }]} />
                 </View>
                 {active ? <View style={styles.check}><Ico name="check" size={16} color={C.white} strokeWidth={3} /></View> : null}
@@ -950,6 +950,9 @@ const styles = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.primary },
   requestBody: { backgroundColor: C.light, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
   profile: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  // Each line as wide as its words, at the start: a browser aligns a line by its own first letter, so on an Arabic page
+  // a name in Latin letters sat at the far left, away from its picture (LAN-621). Phones align it by the app's direction.
+  names: { flex: 1, minWidth: 0, alignItems: Platform.OS === 'web' ? 'flex-start' : 'stretch' },
   tile: { width: tile.md, height: tile.md, borderRadius: 16, backgroundColor: C.light, alignItems: 'center', justifyContent: 'center' },
   check: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
   centered: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl, gap: space.lg },
