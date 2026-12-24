@@ -67,3 +67,13 @@ person searches or selects it in a list and watches the way that it went.
 Before, the person chose a source and each exit by hand, which showed only
 what could happen, and he found it confusing. The way comes from records the
 database already keeps, so there is no migration.
+
+Amended (2026-12-24, Caleb Koster): a button takes a draft to Claude. He did
+not understand how a draft becomes the real process: this decision says that a
+draft is the order for a pull request, but the page did not, and had no way to
+give that order. "Make this the real process" lists the differences and opens
+Claude Code in the cloud with the message ready; the person sends it, and says
+yes before the merge. A draft is still only a plan. Considered: the button
+"Send to the fix team", which may not change the scripts and workflows that
+are the process, so it could only make today's map untrue; and more power for
+that team, which would let it change the rules that hold it.

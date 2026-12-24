@@ -123,12 +123,13 @@ export class Panel {
     const bar = editor.el('topbar');
     const kind = stage && name === 'stage' ? kindOf(editor.shown, stage.kind) : null;
     bar.style.setProperty('--c', kind ? `var(--${kind.color})` : 'var(--ink)');
-    bar.querySelector('span')!.textContent = kind ? `${kind.name}: ${kind.about}` : capital(name === 'ideas' ? 'suggestions' : name === 'follow' ? 'follow one issue' : name);
+    bar.querySelector('span')!.textContent = kind ? `${kind.name}: ${kind.about}` : capital(name === 'ideas' ? 'suggestions' : name === 'follow' ? 'follow one issue' : name === 'real' ? 'make this the real process' : name);
     if (name === 'stage') body.innerHTML = stageHtml(editor, stage!);
     if (name === 'checks') body.innerHTML = this.checksHtml();
     if (name === 'history') body.innerHTML = editor.drafts.historyHtml();
     if (name === 'ideas') body.innerHTML = editor.ideas.html();
     if (name === 'follow') body.innerHTML = editor.walk.html();
+    if (name === 'real') body.innerHTML = editor.real.html();
     body.scrollTop = scrolled;
     body.querySelectorAll('textarea').forEach(grow);
   }
@@ -146,7 +147,7 @@ export class Panel {
   private press(ev: MouseEvent): void {
     const { editor } = this;
     const at = ev.target as Element;
-    const button = at.closest('button');
+    const button = at.closest<HTMLElement>('button, a[data-send-real]');
     if (!button) { const idea = at.closest<HTMLElement>('[data-idea]')?.dataset.idea; if (idea) editor.ideas.show(Number(idea)); return; }
     const d = button.dataset;
     const key = button.closest<HTMLElement>('.find')?.dataset.finding;
@@ -157,6 +158,7 @@ export class Panel {
     if (d.hide !== undefined && key) { editor.commit('Hid a check', (map) => { (map.hidden ??= []).push(key); }); return; }
     if (d.showHidden !== undefined) { editor.commit('Showed the hidden checks', (map) => { delete map.hidden; }); return; }
     if (d.deep !== undefined) { void editor.chat.ask(DEEP); return; }
+    if (editor.panelName === 'real') { editor.real.press(d); return; }
     if (editor.panelName === 'follow') { editor.walk.press(d); return; }
     if (editor.panelName === 'ideas') { editor.ideas.press(d); return; }
     if (editor.panelName === 'history') { editor.drafts.press(d, button); return; }
