@@ -114,8 +114,8 @@ export interface NearbyBringUp {
 }
 
 /**
- * The next attempt's host moves on when the one before has had its time: with no `ready`
- * by the deadline it sends `host` with the next kind. The plan ends with the pipe, which
+ * The next attempt's host moves on when the one before has had its time, or as soon as either phone's side of it is over
+ * with no link, which the other says in `no-link` (2026-12-23): with no `ready` by the deadline it sends `host` with the next kind. The plan ends with the pipe, which
  * the GATT server always announces, so the two can only ever agree or drop.
  */
 export async function bringUp(session: NearbyBringUp, pipe: NearbyLink, plan: readonly NearbyAttempt[]): Promise<NearbyLink> {
@@ -229,6 +229,16 @@ export async function bringUp(session: NearbyBringUp, pipe: NearbyLink, plan: re
     const ms = plan.slice(at, turn < 0 ? at : turn).reduce((sum, a) => sum + (a.asks ? session.askMs : session.attemptMs), 0);
     timer = turn < 0 ? null : session.time.sleep(ms).then((): Turn => ({ t: 'time', at: armedAt }));
   };
+  /**
+   * This phone's side of the attempt under way is over with no link: the next is begun at once, when it is this phone's to
+   * host, and otherwise the other is told, who hosts it. A phone from before 2026-12-23 ignores that, and its time runs out.
+   */
+  const over = async (attempt: number): Promise<NearbyLink | null> => {
+    if (plan[attempt + 1]?.host === me) return begin(attempt + 1);
+    // The pipe may have gone, as when the other has the link already: the loop hears of that itself.
+    if (!pipeGone) await pipe.send(encodeMessage({ t: 'no-link', attempt })).catch((err: unknown) => { if (!isDrop(err)) throw err; });
+    return null;
+  };
   /** Answers the link once the pipe is it. */
   const begin = async (attempt: number): Promise<NearbyLink | null> => {
     at = attempt;
@@ -253,10 +263,9 @@ export async function bringUp(session: NearbyBringUp, pipe: NearbyLink, plan: re
       hosted = kind === 'wifi-direct' ? await (asks && band5 ? direct(true).catch(() => direct(false)) : direct(band5))
         : await radio.host(kind, kind === 'awdl' ? awdlOptions(session.crypto) : { band5 });
     } catch (err) {
-      // Its radio would not host. When the next turn is its own it moves straight on, and otherwise the other's time runs out.
+      // Its radio would not host.
       session.noteUpFailed(err);
-      const turn = myNext(attempt);
-      return turn === attempt + 1 ? begin(turn) : null;
+      return over(attempt);
     }
     groups.set(attempt, hosted);
     await pipe.send(encodeMessage({ t: 'host', attempt, ...hostDetailsOf(hosted) }));
@@ -291,6 +300,11 @@ export async function bringUp(session: NearbyBringUp, pipe: NearbyLink, plan: re
           if (m.kind === 'bluetooth') return pipe;
           armTimer();
           up = seal(found, session.arrange ? session.arrange.radio.join(m.kind, hostDetailsOf(m), planned.asks ? session.askMs - HOSTING_MS : undefined) : Promise.reject(new OfflineError('no radio')));
+        } else if (m.t === 'no-link') {
+          // Of an attempt this phone moved on from already, it says nothing new. The one who hosts the next goes on.
+          if (m.attempt !== at || plan[at + 1]?.host !== me) continue;
+          const taken = await begin(at + 1);
+          if (taken) return taken;
         } else throw new SayBye('protocol', `${m.t} while arranging`);
       } else if (turn.t === 'pipe-failed') {
         pipeRead = null;
@@ -305,7 +319,10 @@ export async function bringUp(session: NearbyBringUp, pipe: NearbyLink, plan: re
         await session.closeQuietly(pipe);
         return turn.link;
       } else if (turn.t === 'no-link') {
-        if (turn.at === at) up = null;
+        if (turn.at !== at) continue;
+        up = null;
+        const taken = await over(at);
+        if (taken) return taken;
       } else if (turn.at === at) {
         const next = myNext(at);
         timer = null;

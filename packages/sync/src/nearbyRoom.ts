@@ -121,6 +121,14 @@ export class NearbyRoom {
   private connecting = false;
   private readonly strangers = new Set<NearbyRoomSession>();
   private readonly backoff = new Map<string, { fails: number; until: number }>();
+  /** Times in a row a teammate answered `busy` (`busyRetryMs`). */
+  private readonly busyTries = new Map<string, number>();
+  /** A phone was turned away `busy` since this phone's session began (2026-12-23): `final` says so. */
+  private turnedAway = false;
+  /** Teammates left alone until then, so a phone turned away meanwhile goes next (`yieldMs`). */
+  private readonly yielding = new Map<string, number>();
+  /** The last look found something to do only with a teammate left alone so: the room is not "Up to date". */
+  private yieldHeld = false;
   /** A refused pair, in memory only, under the advert's tag: Hello's chain never passed, so nothing goes in `nearbyPeers`. */
   private readonly refused = new Map<string, { mine: string; theirs: string }>();
   private readonly waitingOn = new Map<string, number>();
@@ -324,6 +332,8 @@ export class NearbyRoom {
     this.unsettled.clear();
     this.formSalts = [];
     this.backoff.clear();
+    this.busyTries.clear();
+    this.yielding.clear();
     this.everMet = false;
     await this.start(now);
   }
@@ -397,8 +407,9 @@ export class NearbyRoom {
       if (this.session || this.connecting) return;
       const choice = await this.choose();
       if (!this.running) return;
-      if (choice === null && this.filesWaitForTry()) {
-        // Recordings wait for the next try in a tapped share: not "Up to date", and it goes on looking (2026-12-21).
+      if (choice === null && (this.filesWaitForTry() || this.yieldHeld)) {
+        // Recordings wait for the next try in a tapped share: not "Up to date", and it goes on looking (2026-12-21). So it
+        // does while a teammate is left alone for a phone that waits (2026-12-23).
         this.level = false;
         if (this.paused) await this.resume();
         await this.scanInBursts();
@@ -676,9 +687,13 @@ export class NearbyRoom {
     const wantedOf = await this.wants();
     const filesNow = this.opt.facts.filesFingerprint?.() ?? null;
     const inRange: PartnerInRange[] = [];
+    /** Left alone for a moment, so a phone they or this one turned away goes next (`yieldMs`). */
+    const yielded: PartnerInRange[] = [];
     for (const h of this.heard.values()) {
       const { tag, scan, summary } = h.seen;
       if (this.passedOver.has(tag) && !h.echoed && !h.tapped) continue;
+      // A phone here only to finish its starting copy: an iPhone, known by how it advertises, gives none (2026-12-23).
+      if (this.opt.copyOnly && (h.alone || h.seen.viaName)) continue;
       const off = this.backoff.get(tag);
       // A teammate that still has documents for this phone is met again though its summary is one heard before that session,
       // and so is one the person asked to save from (2026-11-30).
@@ -733,7 +748,7 @@ export class NearbyRoom {
       // One a tapped share is for, not met in it yet, or whose recordings still wait and may be tried again: the
       // recordings that waited left the two finished (2026-12-21).
       const shareDue = key !== null && (!this.dueSpent.has(tag) || this.filesTries.has(tag)) && this.opt.callFor?.(key) === true;
-      inRange.push({
+      (!asked && (this.yielding.get(tag) ?? 0) > this.now ? yielded : inRange).push({
         tag, key, summary, position: position >= 0 ? position : null,
         finished: this.refused.get(tag) ?? (record ? { mine: record.mine, theirs: record.theirs } : null),
         ...this.opt.facts.swap(key), echoed, older: scan > 0, listed: this.opt.facts.listed(key), dueAnyway, ...(docsAgain ? { docsAgain } : {}), ...(filesChanged ? { filesChanged } : {}), ...(recent ? { recent } : {}),
@@ -747,6 +762,7 @@ export class NearbyRoom {
     const me = { tag: this.myTag, summary: this.summary };
     this.greetOnly = new Set(inRange.filter((p) => p.greet && !p.listed && !worthBesidesGreeting(me, p)).map((p) => p.tag));
     let choice = choosePartner(me, inRange);
+    this.yieldHeld = choice === null && yielded.length > 0 && choosePartner(me, yielded) !== null;
     if (choice && !choice.connect) {
       const partner = inRange.find((p) => p.tag === choice!.partner)!;
       if (!partner.echoed) {
@@ -818,6 +834,7 @@ export class NearbyRoom {
     const waiting = this.othersWaiting(tag);
     const mine = this.summary;
     this.connecting = true;
+    this.turnedAway = false;
     this.waitingOn.delete(tag);
     // A session notices nobody who arrives after it began: scanning stops, advertising carries on (5.12, Find).
     await this.holdScan(true);
@@ -839,7 +856,7 @@ export class NearbyRoom {
     }
     const session = this.opt.openSession({
       role: 'i', link, salt: base64urlDecode(seen.salt) ?? NONE, kSess: gen.kSess, kFind: gen.kFind, gen: gen.gen, older: seen.scan > 0, ...(h.alone ? {} : { heardTag: tag }),
-      radios: this.opt.radios(this.caps), otherWaiting: () => waiting
+      radios: this.opt.radios(this.caps), otherWaiting: () => waiting, turnedAway: () => this.turnedAway
     });
     this.session = session;
     this.sessionKey = this.keyOfTag.get(`${seen.scan}:${tag}`) ?? null;
@@ -881,11 +898,15 @@ export class NearbyRoom {
     };
     const session: NearbyRoomSession = this.opt.openSession({
       role: 'r', link: closingWith(pipe, release), salt: base64urlDecode(salt) ?? NONE, kSess: gen.kSess, kFind: gen.kFind, gen: gen.gen, older: false, seen, radios: this.opt.radios(this.caps),
-      otherWaiting: () => false,
+      otherWaiting: () => false, turnedAway: () => this.turnedAway,
       onOpened: () => {
         this.strangers.delete(session);
-        if (!this.running || this.session || this.connecting) return false;
+        if (!this.running || this.session || this.connecting) {
+          this.turnedAway = true;
+          return false;
+        }
         this.session = session;
+        this.turnedAway = false;
         holding = true;
         this.saltRelease = release;
         void this.opt.radio.holdSalt(true).catch(() => undefined);
@@ -959,7 +980,10 @@ export class NearbyRoom {
       this.waitMs = 0;
     }
     if (tag !== null) {
+      // Past Hello only: two phones that called each other at once turned each other away, and nobody waits.
+      if (report.someoneWaits || (this.turnedAway && report.peer)) this.yielding.set(tag, this.now + this.tune.yieldMs);
       if (ended.how === 'done') {
+        this.busyTries.delete(tag);
         this.backoff.delete(tag);
         this.lastExchange.set(tag, this.now);
         this.dueSpent.add(tag);
@@ -1129,7 +1153,9 @@ export class NearbyRoom {
     // A teammate already in a session answers `busy` at the opening, before Hello: backed off, and met once it is free,
     // as the plan always said (5.11), whatever its summary. It counts no try: it is there, and its link works.
     if (report.ended.how === 'heard' && report.ended.reason === 'busy') {
-      this.backOff(tag);
+      const tries = this.busyTries.get(tag) ?? 0;
+      this.busyTries.set(tag, tries + 1);
+      this.backoff.set(tag, { fails: this.backoff.get(tag)?.fails ?? 0, until: this.now + Math.min(this.tune.busyRetryMaxMs, this.tune.busyRetryMs * 2 ** tries) });
       if ((this.cutTries.get(tag) ?? 0) < this.tune.cutAgainMax) this.cutWanted.add(tag);
       return;
     }

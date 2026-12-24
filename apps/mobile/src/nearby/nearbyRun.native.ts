@@ -300,6 +300,8 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
     radios: (caps) => radiosFor(caps, worn, NEARBY_RADIO_TUNABLES, mode === 'open' ? { directWifi: a.directWifi === true } : null, mode === 'run'),
     // A tapped share calls those it is for: on an iPhone, an Android among them connects at once (2026-12-16).
     ...(a.tappedFor ? { callFor: a.tappedFor } : {}),
+    // Joining offline's look for a teammate: nothing here but a copy to finish, as the session works it out (`nothingForWifi`).
+    ...(a.takeCopy && !moves && !a.copy && !library ? { copyOnly: true } : {}),
     find: NEARBY_FIND,
     report: (e) => {
       // A link over Apple's direct Wi-Fi came up: iOS's Local Network question was answered yes.
@@ -321,7 +323,7 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
         signer: pieces.signer, rootKeys: ROOT_KEYS, gate: pieces.gate, port: client, keep,
         opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}) },
         generations, older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
-        ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting,
+        ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting, turnedAway: args.turnedAway,
         arrange: { radio, radios: args.radios }, time, onProgress: a.progress,
         ...(a.copy ? { copy: a.copy } : {}), ...(a.takeCopy ? { takeCopy: a.takeCopy } : {}), ...(library ? { library } : {}),
         ...(a.freshWithinMs !== undefined ? { freshWithinMs: a.freshWithinMs } : {}),

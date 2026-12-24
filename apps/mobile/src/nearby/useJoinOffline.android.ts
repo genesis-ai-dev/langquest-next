@@ -144,7 +144,7 @@ export function useJoinOffline(): JoinOfflineHandle {
       if (out.why === 'not-empty') { check(); return; }
       // The steps after a whole copy may have brought the guides' pictures and audio on this link (2026-11-24).
       if (out.ready) { dispatch({ t: 'copied', whole: true, guideFilesCame: joinGuideFilesCame(out.report) }); return; }
-      if (out.report?.join?.granted) { dispatch({ t: 'copied', whole: false }); return; }
+      if (out.report?.join?.granted) { dispatch(out.report.copyNotKept ? { t: 'not-kept' } : { t: 'copied', whole: false }); return; }
       dispatch({ t: 'ended', why: out.report ? joinEndOf(out.report) : out.why === 'stopped' ? 'dropped' : 'failed' });
     } catch (e) {
       noteExpected('join', e);
@@ -178,6 +178,8 @@ export function useJoinOffline(): JoinOfflineHandle {
           const guideFilesCame = joinGuideFilesCame(e.report);
           void finishUnfinished(person, true).then((ready) => { if (ready) dispatch({ t: 'copied', whole: true, guideFilesCame }); void stopRoom(); });
         }
+        // This phone could not keep it, as it could not keep any teammate's: nobody is looked for until the person tries again (2026-12-23).
+        if (e.t === 'ended' && e.report.copyNotKept) { dispatch({ t: 'not-kept' }); void stopRoom(); }
         if (e.t === 'stopped') { void stopRoom(); dispatch({ t: 'look-stopped' }); }
       };
       const r = nearbyRoomOf({

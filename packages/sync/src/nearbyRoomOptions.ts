@@ -76,6 +76,8 @@ export interface NearbyRoomSessionArgs {
   radios: Radios;
   onOpened?: () => boolean;
   otherWaiting: () => boolean;
+  /** Another phone was turned away `busy` since this session began (2026-12-23). */
+  turnedAway: () => boolean;
 }
 
 export interface NearbyRoomSession {
@@ -123,6 +125,18 @@ export interface NearbyRoomTunables {
   /** A failed connect backs off from this, doubling, so a replay cannot hold off "Up to date". */
   retryMs: number;
   retryMaxMs: number;
+  /**
+   * The same after a teammate answered `busy` (2026-12-23): it is there and its link works, so the wait stays short, however
+   * often it was busy. Before, it doubled as after a failure, and a new person's phone, turned away while two teammates
+   * shared, waited longer the longer they took. At most `busyRetryMaxMs`, which is under `yieldMs`.
+   */
+  busyRetryMs: number;
+  busyRetryMaxMs: number;
+  /**
+   * After a session in which another phone was turned away `busy`, by either of the two (`someoneWaits`), they leave each
+   * other alone for this long, so that phone goes next (2026-12-23). A teammate the person asked to save from is not held.
+   */
+  yieldMs: number;
   /** Two phones with nothing to swap connect anyway, once, after this long without an exchange. */
   dueAfterMs: number;
   /** A phone that cannot advertise has no salt to echo, so it connects as phones do today. False makes it a tap. */
@@ -159,7 +173,7 @@ export interface NearbyRoomTunables {
 }
 
 export const NEARBY_ROOM_DEFAULTS: NearbyRoomTunables = {
-  scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, seenAgainMs: 30_000, tapAfterMs: 60_000, tapAfterLapseMs: 300_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, waitForAndroidMs: 90_000, retryMs: 15_000, retryMaxMs: 300_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
+  scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, seenAgainMs: 30_000, tapAfterMs: 60_000, tapAfterLapseMs: 300_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, waitForAndroidMs: 90_000, retryMs: 15_000, retryMaxMs: 300_000, busyRetryMs: 8_000, busyRetryMaxMs: 16_000, yieldMs: 25_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
   partnerGapMs: 150_000, cutAgainMax: 3, waitingRetryMs: 10_000, waitingRetryMaxMs: 60_000, strangersMax: 8
 };
 
@@ -244,6 +258,11 @@ export interface NearbyRoomOptions {
    * them is called with the iPhone's name and connects at once, as one the room is asked to meet is (`NearbyRoom.ask`).
    */
   callFor?: (installKey: string) => boolean;
+  /**
+   * This phone is here only to finish its own starting copy (Joining offline, 2026-12-23): an iPhone, which gives none, is
+   * never picked, so the Android that can finish it is not kept waiting. One that connects by itself is still answered.
+   */
+  copyOnly?: boolean;
 }
 
 /**

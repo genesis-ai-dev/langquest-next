@@ -1217,6 +1217,49 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
         expect(joins).toEqual([{ kind: 'wifi-direct', deadlineMs: undefined }]);
       });
 
+      // The next test that day: the iPhone's joins failed within seconds, and each time both phones waited out the minute the
+      // question may take, about two minutes a session, since only the one that failed knew (Carl, 2026-12-23).
+      describe('a join that fails is said to the other phone at once', () => {
+        const failing = async (o: { deaf?: boolean; hostFails?: boolean } = {}) => {
+          const [a, b] = await two();
+          await record(a, shelf, 'ra');
+          const air = memoryNearbyAir({ time, files: shelf });
+          const [ar, br] = [air.radio('a'), air.radio('b')];
+          const joins: string[] = [];
+          ar.join = async (kind) => { joins.push(kind); await time.sleep(3_000); throw new OfflineError('JOIN_FAILED'); };
+          if (o.hostFails) br.host = async () => { throw new OfflineError('HOST_FAILED'); };
+          const pair = pairOf({ kind: 'bluetooth' });
+          // A phone from before it: the message is one it does not know, and does not send.
+          if (o.deaf) for (const side of [pair.a, pair.b]) {
+            const send = side.send.bind(side);
+            side.send = async (bytes) => { const p = parseMessage(bytes); if (p.kind === 'message' && p.message.t === 'no-link') return; await send(bytes); };
+          }
+          const [ra, rb] = await run(a, b, pair, { arrange: { radio: ar, radios: iphone } }, { arrange: { radio: br, radios: android } });
+          return { ra, rb, joins, b, pair };
+        };
+
+        it('both networks fail in seconds, and the work goes on over Bluetooth in seconds', async () => {
+          const { ra, rb, joins } = await failing();
+          expect([ra.ended, rb.ended, ra.linkKind]).toEqual([{ how: 'done' }, { how: 'done' }, 'bluetooth']);
+          expect(joins).toEqual(['wifi-direct', 'hotspot']);
+          expect(ra.spent.linkUpMs).toBeLessThan(10_000);
+          expect(rb.spent.linkUpMs).toBeLessThan(10_000);
+        });
+
+        it('a phone from before it is waited for as it was', async () => {
+          const { ra, rb, joins } = await failing({ deaf: true });
+          expect([ra.ended, rb.ended, ra.linkKind]).toEqual([{ how: 'done' }, { how: 'done' }, 'bluetooth']);
+          expect(joins).toEqual(['wifi-direct', 'hotspot']);
+          expect(ra.spent.linkUpMs).toBeGreaterThan(100_000);
+        });
+
+        it('a host whose radio makes no network moves on without asking the iPhone\'s person anything', async () => {
+          const { ra, rb, joins } = await failing({ hostFails: true });
+          expect([ra.ended, rb.ended, ra.linkKind, joins]).toEqual([{ how: 'done' }, { how: 'done' }, 'bluetooth', []]);
+          expect(ra.spent.linkUpMs).toBeLessThan(2_000);
+        });
+      });
+
       it('a host that cannot make its group at 5 GHz makes it on any band, with no question more', async () => {
         const [a, b] = await two();
         await record(a, shelf, 'ra');
@@ -1227,6 +1270,66 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
         br.host = async (kind, opts) => { bands.push(opts.band5); if (opts.band5) throw new OfflineError('HOST_FAILED'); return host(kind, opts); };
         const [ra] = await run(a, b, pairOf({ kind: 'bluetooth' }), { arrange: { radio: ar, radios: iphone } }, { arrange: { radio: br, radios: android } });
         expect([ra.linkKind, ra.fallbacks, bands]).toEqual(['wifi-direct', 0, [true, false]]);
+      });
+    });
+
+    // Two hosts in turn: the one whose turn is over is not always the one that hosts the next.
+    it('an attempt over on the phone that does not host the next is said to the one that does, and one told late is ignored', async () => {
+      const [a, b] = await two();
+      await record(a, shelf, 'ra');
+      const air = memoryNearbyAir({ time, files: shelf });
+      const [ar, br] = [air.radio('a'), air.radio('b')];
+      // a hosts a hotspot for b, who joins none that comes up; then the pipe, which b always announces.
+      ar.host = async () => { throw new OfflineError('HOST_FAILED'); };
+      const pair = pairOf({ kind: 'bluetooth' });
+      // The word comes twice: the second finds the session past its attempts, where it says nothing.
+      const send = pair.a.send.bind(pair.a);
+      let said = 0;
+      pair.a.send = async (bytes) => {
+        await send(bytes);
+        const p = parseMessage(bytes);
+        if (p.kind === 'message' && p.message.t === 'no-link') { said += 1; await send(bytes); }
+      };
+      const hosts = { directByName: false, band5: false, hotspot: true, joinHotspot: false };
+      const joiner = { directByName: false, band5: false, hotspot: false, joinHotspot: true };
+      const [ra, rb] = await run(a, b, pair, { arrange: { radio: ar, radios: hosts } }, { arrange: { radio: br, radios: joiner } });
+      expect(said).toBe(1);
+      expect([ra.ended, rb.ended, ra.linkKind]).toEqual([{ how: 'done' }, { how: 'done' }, 'bluetooth']);
+      expect(rb.spent.linkUpMs).toBeLessThan(2_000);
+    });
+
+    // Carl's test, 2026-12-23: a newcomer's phone, looking for a teammate to finish its copy, met an iPhone, which gives
+    // none, and the iPhone's person was asked to join a network for nothing.
+    describe('a phone here only to finish its starting copy', () => {
+      const android = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
+      const iphone = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
+      const looks = async (o: { gives: boolean; theirs?: typeof iphone; wanted?: boolean }) => {
+        const [a, b] = await two();
+        const air = memoryNearbyAir({ time, files: shelf });
+        const [ar, br] = [air.radio('a'), air.radio('b')];
+        const joins: string[] = [];
+        for (const r of [ar, br]) {
+          const join = r.join.bind(r);
+          r.join = async (kind, details, ms) => { joins.push(kind); return join(kind, details, ms); };
+        }
+        const takeCopy = {
+          languageId: LANG, org: null, names: async () => undefined, ...(o.wanted !== undefined ? { wanted: async () => o.wanted! } : {}),
+          language: { holdsCopy: async () => false, adoptStartingCopy: async () => 'kept' as const, state: () => a.client.getState() }
+        };
+        const [ra, rb] = await run(a, b, pairOf({ kind: 'bluetooth' }),
+          { files: undefined, takeCopy, arrange: { radio: ar, radios: android } },
+          { ...(o.gives ? { copy: { language: b.client, org: null, names: async () => ({}) } } : {}), arrange: { radio: br, radios: o.theirs ?? iphone } });
+        return { ra, rb, joins };
+      };
+
+      it('brings up no Wi-Fi with a teammate that gives no copy, and nobody is asked to join a network', async () => {
+        const { ra, rb, joins } = await looks({ gives: false });
+        expect([ra.ended, rb.ended, ra.linkKind, joins]).toEqual([{ how: 'done' }, { how: 'done' }, 'bluetooth', []]);
+      });
+
+      it('still brings it up with one that does', async () => {
+        const { ra, joins } = await looks({ gives: true, theirs: { ...android, awdl: false, joinDirect: false } as typeof iphone });
+        expect([ra.ended, ra.linkKind, joins]).toEqual([{ how: 'done' }, 'wifi-direct', ['wifi-direct']]);
       });
     });
 

@@ -6,11 +6,11 @@ import {
 import type { NearbyVector, RevocationList } from '@langquest-next/core/nearby';
 import type { NearbyPart, NearbyPort } from './nearbyClient';
 import type { NearbyBatchPage, NearbyClaimsPage, NearbyGate, NearbyIntake, NearbyPage, NearbyReceipt, NearbySigned, NearbySigner } from './nearbyIntake';
-import type { CopyNeed, CopyReadiness, LocalEvent, NearbyClaimableBound, SnapshotMeta, StartingCopy, SyncInspection, Transport, WriteBatch } from './types';
+import type { CopyHere, CopyNeed, CopyOver, CopyReadiness, LocalEvent, NearbyClaimableBound, SnapshotMeta, StartingCopy, SyncInspection, Transport, WriteBatch } from './types';
 import { nearbyKey } from './nearbyKey';
 import { inTurn } from './streamTurns';
 import { WriteQueue } from './writeQueue';
-import { ClientTooOldError, EventTooLargeError, MissingRpcError, NotAuthorizedError, OfflineError, UnrenewedError, NOT_LISTED_TEXT, rejectCodeOf, type RejectCode } from './types';
+import { ClientTooOldError, CopyNotKept, EventTooLargeError, MissingRpcError, NotAuthorizedError, OfflineError, UnrenewedError, NOT_LISTED_TEXT, rejectCodeOf, type RejectCode } from './types';
 import { downloadPieces, fetchSnapshot } from './snapshotFetch';
 import { CallClock, REQUEST_LIMIT_MS, withCallClock, withRequestLimit } from './requestLimit';
 import { FILE, holdsKept, KeptLanguage, LINE, PART_KINDS } from './keptLanguage';
@@ -1743,7 +1743,8 @@ export class SyncClient<S = LanguageState> {
   // ---- a starting copy (docs/nearby-sync-plan.md 14.1, 4 and 6) ------------------------
   // A newcomer with no server takes a teammate's checkpoint as its own, with the cursor at 0
   // and a marker, until the server's first download replaces it. Everyone else gets state only
-  // from the server: a phone with anything from it refuses one.
+  // from the server: a phone with anything from it refuses one, but for someone being let in on a
+  // phone that held this team's data before (`adoptAsNewcomer`).
 
   /** Does this stream hold a teammate's starting copy, not yet replaced by the server's? */
   holdsCopy(): Promise<boolean> {
@@ -1755,15 +1756,26 @@ export class SyncClient<S = LanguageState> {
    * 0, the marker, and `nearbyClaimed` at the copy's seq so claims resume above it. A language kept
    * on disk takes its lines and a fill of the passages whose rows follow (`fillFromCopy`). Throws
    * for a phone with anything from the server, and for a copy of the other kind.
+   *
+   * `over` is the join's alone (`adoptAsNewcomer`, nearbyCopy.ts): it says what of the server's data here stays, and the
+   * copy takes the place of the rest in the same commit. Unsent work is never touched.
    */
-  adoptStartingCopy(copy: StartingCopy): Promise<void> {
+  adoptStartingCopy(copy: StartingCopy, over?: (here: CopyHere) => CopyOver | 'kept'): Promise<'taken' | 'kept'> {
     return this.exclusive(async () => {
       const { orgId, streamId, store } = this.opts;
       if (typeof copy.state !== 'object' || copy.state === null || !Number.isSafeInteger(copy.serverSeq) || copy.serverSeq < 0 || !copy.kept !== !this.fill) {
-        throw new Error('not a starting copy this stream can take');
+        throw new CopyNotKept('not a starting copy this stream can take');
       }
-      if ((await store.cursor(orgId, streamId)) !== 0 || (!(await this.copyMark.holdsStartingCopy()) && (await this.checkpoints.checkpointSeq()) !== null)) {
-        throw new Error('only a phone with nothing from the server takes a starting copy');
+      const held = await this.copyMark.holdsStartingCopy();
+      const cursor = await store.cursor(orgId, streamId);
+      const checkpoint = await this.checkpoints.checkpointSeq();
+      let way: CopyOver | undefined;
+      if (over && !held) {
+        const said = over({ cursor, checkpoint: checkpoint ?? 0, whole: !this.fill?.active() && await this.copyMark.downloadedHere() });
+        if (said === 'kept') return said;
+        way = said;
+      } else if (!over && (cursor !== 0 || (!held && checkpoint !== null))) {
+        throw new CopyNotKept('only a phone with nothing from the server takes a starting copy');
       }
       const state = copy.state as LanguageState;
       state.appliedEventIds ??= {};
@@ -1771,9 +1783,11 @@ export class SyncClient<S = LanguageState> {
       const claimed = this.nearbyKey('nearbyClaimed');
       let meta: Record<string, string> = {
         ...this.checkpoints.snapshotMeta(snap).meta, [this.copyMark.copyKey()]: String(copy.serverSeq),
-        [claimed]: String(Math.max(Number((await store.meta(claimed)) ?? 0) || 0, copy.serverSeq)),
+        [claimed]: String(Math.max(way?.claimed === null ? 0 : Number((await store.meta(claimed)) ?? 0) || 0, way?.claimed ?? 0, copy.serverSeq)),
         // Not the server's: the first download that replaces it starts from 0 (review item 27). A copy lost is found again (item 26).
-        [this.copyMark.downloadedKey()]: '0', [this.copyMark.copyLostKey()]: ''
+        [this.copyMark.downloadedKey()]: '0', [this.copyMark.copyLostKey()]: '',
+        // A redaction waiting for a snapshot past it waits for one of the data that goes.
+        ...(way ? { [this.redactionKey()]: '' } : {})
       };
       let kept: WriteBatch['kept'];
       if (copy.kept && this.lines && this.fill) {
@@ -1782,9 +1796,12 @@ export class SyncClient<S = LanguageState> {
         kept = { ...this.stream(), clear: true, upsert: lines.map(lineRow) };
       }
       await this.pieces.dropChunks();
-      await this.commit({ meta, cursor: { orgId, streamId, seq: 0 }, ...(kept ? { kept } : {}) });
+      await this.commit({ meta, cursor: { orgId, streamId, seq: 0 }, ...(kept ? { kept } : {}), ...(way ? { prune: { ...this.stream(), uptoSeq: way.upto } } : {}) });
+      // A download of the server's cut that was under way here is not the copy's fill.
+      if (way) this.fill?.forget();
       this.copyMark.heldCopy(true);
       await this.refold('snapshot');
+      return 'taken';
     });
   }
 

@@ -324,6 +324,21 @@ describe('the progress screen', () => {
     expect(run({ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'other-version' })).toEqual({ t: 'name' });
   });
 
+  // 2026-12-23, on a real phone: the copy failed on the new phone whoever gave it, and the screen went on saying that any
+  // teammate could finish it.
+  it('stops looking when this phone could not keep the copy, and says so until the person tries again', () => {
+    const granted: JoinAction[] = [{ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'start' }, { t: 'granted' }];
+    const left: JoinAction[] = [{ t: 'checked', notEmpty: null, code: false, filling: true }, { t: 'look' }];
+    for (const from of [granted, left]) {
+      expect(run(...from, { t: 'not-kept' })).toEqual({ t: 'unfinished', notKept: true });
+      // The room's stop comes after.
+      expect(run(...from, { t: 'not-kept' }, { t: 'look-stopped' })).toEqual({ t: 'unfinished', notKept: true });
+      expect(run(...from, { t: 'not-kept' }, { t: 'look' })).toEqual({ t: 'looking' });
+      expect(run(...from, { t: 'not-kept' }, { t: 'online' })).toEqual({ t: 'whole' });
+    }
+    expect(run({ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'not-kept' })).toEqual({ t: 'name' });
+  });
+
   it('reads how a session ended for someone not let in', () => {
     const base = { versionsDiffer: false, clockOff: false, join: { granted: false, refused: null } };
     expect(joinEndOf({ ...base, ended: { how: 'heard', reason: 'stopped' } })).toBe('not-let-in');

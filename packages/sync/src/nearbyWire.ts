@@ -71,6 +71,12 @@ export type Message =
   | { t: 'wants'; files: boolean; count?: number }
   | ({ t: 'host'; attempt?: number /* the place in the arranged plan; the session refuses a host without it */ } & HostDetails)
   | { t: 'ready' }
+  /**
+   * From 2026-12-23: this phone's side of the attempt at a faster link is over with no link, so the two go on to the next
+   * at once. Before, only the one that failed knew, and the other waited out the attempt's time: a minute for each network
+   * an iPhone could not join. A phone from before ignores it, and waits as it did.
+   */
+  | { t: 'no-link'; attempt: number }
   /** `vector` and `holdings` (counters) are by install key. */
   | { t: 'have'; orgId: string; languageId: string; cursor: number; claimedSeq: number; revokedSeq: number; vector: NearbyVector; holdings: ReadonlyMap<string, number> }
   /** The Worker's list, sent only when the other's seq is lower. */
@@ -104,8 +110,10 @@ export type Message =
   | { t: 'file-no'; transferId: string; reason: 'not-here' | 'not-referenced' | 'redacted' }
   | { t: 'files-done' }
   | { t: 'done' }
-  | { t: 'final'; summary: string }
-  | { t: 'bye'; reason: 'done' | 'nothing' | 'busy' | 'protocol' | 'identity' | 'not-member' | 'stopped' }
+  /** `waiting`, from 2026-12-23: a phone was turned away `busy` here meanwhile, so the two leave each other a moment for it. */
+  | { t: 'final'; summary: string; waiting?: true }
+  /** `why`, from 2026-12-23, beside `stopped`: a newcomer's phone could not keep the starting copy, so its inviter's screen does not say another teammate can finish it. */
+  | { t: 'bye'; reason: 'done' | 'nothing' | 'busy' | 'protocol' | 'identity' | 'not-member' | 'stopped'; why?: 'not-kept' }
   // Phase 6, with the abilities let-in and starting-copy (section 14.1).
   /** The newcomer, first. */
   | { t: 'join-ask'; installKey: string; idSalt: string; profileId: string; deviceId: string; name: string; proof: string }
@@ -302,9 +310,13 @@ function read(t: string, o: Raw): Message | null | undefined {
       return isTransferId(transferId) && isOneOf(reason, ['not-here', 'not-referenced', 'redacted'] as const) ? { t, transferId, reason } : null;
     }
     case 'final':
-      return isSummary(o['summary']) ? { t, summary: o['summary'] } : null;
+      return isSummary(o['summary']) && optionalIs(o['waiting'], (v) => typeof v === 'boolean') ? { t, summary: o['summary'], ...(o['waiting'] === true ? { waiting: true as const } : {}) } : null;
     case 'bye':
-      return isOneOf(o['reason'], ['done', 'nothing', 'busy', 'protocol', 'identity', 'not-member', 'stopped'] as const) ? { t, reason: o['reason'] } : null;
+      // A reason why this build does not know is left out, so a later one may say more.
+      if (!optionalIs(o['why'], isText)) return null;
+      return isOneOf(o['reason'], ['done', 'nothing', 'busy', 'protocol', 'identity', 'not-member', 'stopped'] as const) ? { t, reason: o['reason'], ...(o['why'] === 'not-kept' ? { why: o['why'] } : {}) } : null;
+    case 'no-link':
+      return isCount(o['attempt']) && o['attempt'] < 64 ? { t, attempt: o['attempt'] } : null;
     case 'join-ask': {
       const { installKey, idSalt, profileId, deviceId, name, proof } = o;
       return isKey(installKey) && isBase64url(idSalt, 16) && isId(profileId) && isId(deviceId) && isText(name) && isSig(proof)
