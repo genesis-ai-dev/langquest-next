@@ -54,6 +54,10 @@ const EVERY: Message[] = [
   { t: 'files-done' },
   { t: 'done' },
   { t: 'final', summary: '00000000' },
+  // 2026-12-23: a phone was turned away meanwhile; an attempt over with no link; a copy the phone could not keep.
+  { t: 'final', summary: '00000000', waiting: true },
+  { t: 'no-link', attempt: 1 },
+  { t: 'bye', reason: 'stopped', why: 'not-kept' },
   { t: 'bye', reason: 'not-member' },
   { t: 'join-ask', installKey: KEY, idSalt: 'AAECAwQFBgcICQoLDA0ODw', profileId: 'p1', deviceId: 'd1', name: 'Sam', proof: SIG },
   { t: 'join-grant', chain: CHAIN, proof: SIG, discoveryKey: KEY, gen: 2, floor: 1 },
@@ -89,7 +93,7 @@ describe('nearby messages', () => {
   });
 
   it('holds a message of every type the plan names', () => {
-    expect(new Set(EVERY.map((m) => m.t)).size).toBe(27);
+    expect(new Set(EVERY.map((m) => m.t)).size).toBe(28);
   });
 
   it('a have travels with its maps as JSON objects', () => {
@@ -155,7 +159,7 @@ describe('nearby messages', () => {
       const wire = JSON.parse(Buffer.from(encodeMessage(m)).toString('utf8')) as Record<string, unknown>;
       for (const k of Object.keys(wire).filter((x) => x !== 't')) {
         const stayedOptional = (m.t === 'host' && k !== 'kind') || (m.t === 'holdings' && (k === 'sig' || k === 'chain')) || (m.t === 'copy-ask' && k !== 'part') || (m.t === 'copy-part' && (k === 'stream' || k === 'seq')) ||
-          (m.t === 'join-grant' && (k === 'features' || k === 'revoked' || k === 'kept')) || (m.t === 'arrange' && k === 'soon') || (m.t === 'wants' && k === 'count') || (m.t === 'lib-held' && (k === 'refused' || k === 'sizes'));
+          (m.t === 'join-grant' && (k === 'features' || k === 'revoked' || k === 'kept')) || (m.t === 'arrange' && k === 'soon') || (m.t === 'wants' && k === 'count') || (m.t === 'final' && k === 'waiting') || (m.t === 'bye' && k === 'why') || (m.t === 'lib-held' && (k === 'refused' || k === 'sizes'));
         // A discovery key's number is for `handedKeyHolds` to judge (below).
         for (const bad of [{ bad: 1 }, [{ bad: 1 }, 2], ...(m.t === 'discovery-key' ? [] : [-1])]) {
           const out = parse({ ...wire, [k]: bad });
@@ -340,6 +344,10 @@ describe('hostile input', () => {
     const out = parseJson('{"t":"bye","reason":"done","__extra":1}');
     expect(out).toEqual({ kind: 'message', message: { t: 'bye', reason: 'done' } });
     expect(parseJson('{"t":"bye","reason":"done","__proto__":{"polluted":1}}').kind).toBe('malformed');
+    // A later build may say another reason why: the bye still reads, without it.
+    expect(parseJson('{"t":"bye","reason":"stopped","why":"later"}')).toEqual({ kind: 'message', message: { t: 'bye', reason: 'stopped' } });
+    expect(parseJson('{"t":"final","summary":"00000000","waiting":false}')).toEqual({ kind: 'message', message: { t: 'final', summary: '00000000' } });
+    for (const attempt of ['-1', '64', '1.5', '"0"']) expect(parseJson(`{"t":"no-link","attempt":${attempt}}`).kind).toBe('malformed');
   });
 
   it('any bytes give an answer and no throw', () => {

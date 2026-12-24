@@ -1568,7 +1568,9 @@ time once it has asked for the rest of the documents, and moves the files they n
 (In the order of what matters, below); both must say it, and a join never does. `one-ask`
 (2026-12-23) says a phone works out one Wi-Fi Direct attempt where an iPhone joins an Android, and
 gives each network the iPhone joins a minute (`askMs`), for the question iOS asks its person
-(15.31); both must say it. `files-when-wanted` (2026-11-24, review P3) says a phone over the
+(15.31); both must say it. A phone whose side of an attempt is over with no link says `no-link` with
+the attempt's number (2026-12-23, 15.32), which needs no ability: a phone from before ignores a message it
+does not know. `files-when-wanted` (2026-11-24, review P3) says a phone over the
 Bluetooth pipe arranges the link that moves files before the events but brings it up only after
 them, if either phone's `wants` says files should move (it lacks a recording it needs or
 reviews, a backup the other holds, a library file its kept passages need or text the other can
@@ -2691,7 +2693,8 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   that answered `busy`. Now a session cut partway with a teammate whose Hello checked
   (`cutPartway`: `dropped`, `stalled`, `failed`, or `bye` `stopped` heard), and a `busy` answer,
   keep that teammate worth a session whatever the summaries say (`PartnerInRange.cutAgain`), after
-  the back-off. A cut session that moved anything (events committed, a file got or served) starts
+  the back-off (for `busy`, `busyRetryMs`, which stays short however often it comes: 15.32). A cut session
+  that moved anything (events committed, a file got or served) starts
   the back-off and the count again; after `cutAgainMax` (3) cut sessions in a row that moved
   nothing, the pair waits for its summaries as before. A `busy` answer counts no try. Both phones
   see a cut, so the tags say who connects. A session this phone's room cut for a recording
@@ -4251,7 +4254,8 @@ it does today (decision 54).
    `startingCopy:<org>/<stream>` (section 5.1), and `nearbyClaimed` set to the copy's
    `serverSeq`, so claims resume above what the copy already holds. The steps after the copy,
    and every ordinary exchange after them, then bring everything newer as `nearby`, and audio
-   follows section 5.6. Only a newcomer takes an
+   follows section 5.6. A new person's phone that held the team before keeps what is newer
+   than the copy, and takes the copy over what is older (2026-12-23, 15.32). Only a newcomer takes an
    organization state from a phone; everyone else still gets it only from the server. A
    link's row source throws `OfflineError` on a drop and never answers null, or `KeptFill`
    reads it as a gone cut and drops the language. A sender that gives no organization or
@@ -4317,7 +4321,8 @@ it does today (decision 54).
      target (`roomCopyTargetFor`) whenever the local person's organization or language needs
      one (`SyncClient.copyNeed`: `missing`, `filling`, or `lost`), and every session with a
      teammate on the same versions takes it, asking nobody once it is whole (`wanted`). A
-     stream with anything from the server counts as held, since it refuses a copy. Share
+     stream with anything from the server counts as held, since a member's phone refuses a copy
+     over it; only the join itself takes one so (`adoptAsNewcomer`, 15.32). Share
      nearby says the copy is short, or that an update removed it, and the quiet room serves
      copies on Android as Share nearby does, only to a phone that asks.
    - **Updates while a copy is held** (2026-11-24, review item 26). A build on another
@@ -6425,7 +6430,8 @@ full-speed card named a teammate whose phone was busy with the other. What chang
   in place of `attemptMs`, and the iPhone's join `askMs` less the 10 seconds the host may take
   (`NearbyLinkRadio.join`'s `deadlineMs`). The session's stall clock waits `askMs` longer while a link is
   arranged (`askingMs`), since nothing moves while a person reads. What it costs: where nobody answers, the
-  two phones go on over Bluetooth after two minutes, not a minute and a half. A Cancel still ends the
+  two phones go on over Bluetooth after two minutes, not a minute and a half; a join that fails is said at once
+  (`no-link`, 15.32). A Cancel still ends the
   asking at once, for ten minutes (15.25).
 - **It says so first.** On an iPhone the full-speed card, the cards whose tap brings an Android's Wi-Fi and the
   sheet of a save that waits for it say to tap Join, and that the phone asks each time (`nearby.share.joinLine`).
@@ -6452,6 +6458,48 @@ full-speed card named a teammate whose phone was busy with the other. What chang
   `nearbyLink.test.ts`, `nearbySaveModel.test.ts`, `nearbySaveStore.test.ts`, `nearbyRunModel.test.ts`,
   `shareNearbyModel.test.ts`, `teammateList.test.ts`. Not yet run on phones: read each session's `link`,
   `libGot` and how many sessions a book took.
+
+### 15.32 A new person gets in, and a phone that cannot help is left alone (2026-12-23)
+
+The decisions are `docs/decisions/2026-12-23-someone-new-can-join-on-a-phone-that-held-the-team-before.md` and
+the amendment of the same day to `docs/decisions/2026-12-23-an-iphone-is-asked-to-join-one-network-a-session.md`.
+In Carl's second test of the day a carrier let a new person in offline while an iPhone shared nearby, and the
+new person was never whole. Their phone had held the team for an account since deleted, so it refused the copy,
+from the inviter and from everyone it then met. It also asked the iPhone to join a network for a copy no iPhone
+gives, and was turned away `busy` while the two others shared again and again. What changed:
+
+- **A used phone joins** (sync, `adoptAsNewcomer` in `nearbyCopy.ts`, only from `newcomerClients`). Each stream is `kept`
+  when it was downloaded here to the server's newest and is at least as new as the copy, and otherwise `taken`:
+  the copy becomes the checkpoint with the cursor at 0, the confirmed log up to it is pruned, and all of the log
+  when this phone's own checkpoint was past the copy or nothing says where the log begins. `takeStartingCopy`
+  counts a kept stream as whole, and asks no passage rows for it. `adoptStartingCopy`, every other room's door,
+  refuses as before, with `CopyNotKept`.
+- **A failed join is said at once** (sync, `no-link`, `bringUp`). The phone whose side of an attempt is over
+  begins the next at once when it hosts it, and otherwise says `no-link` with the attempt's number, and the other
+  begins it. One about an attempt already left behind, or that crosses the move to Bluetooth, says nothing new.
+  Simulated, a join that fails in 3 seconds twice took two minutes to reach Bluetooth, and takes under ten seconds.
+- **Only phones that can help** (sync, `nothingForWifi`, `NearbyRoomOptions.copyOnly`). A session with nothing to
+  do but finish this phone's own copy says no radios in `arrange` when the other gives none (its Hello lacks
+  `starting-copy`, or the versions differ), so both work out Bluetooth alone, on any version. The room of Joining
+  offline does not pick an iPhone, which it knows by how it advertises. One that connects by itself is answered.
+  The screens of both people say that the teammate needs an Android phone.
+- **Whoever waits goes next** (sync, `NearbyRoom`). A phone that was turned away tries again after `busyRetryMs`
+  (8 seconds, then 16 at most), where the wait doubled from 15 seconds to five minutes. A phone that turned one
+  away says so in `final` (`waiting`), and the two then leave each other alone for `yieldMs` (25 seconds), unless
+  the person asked to save from that teammate. Meanwhile the room is not "Up to date" if they have more to share.
+  In simulation, a phone the other two do not hear missed 24 rounds of theirs and never got in; now it is next.
+  The waits are starting guesses.
+- **What went wrong** (`copyNotKept`). A phone that cannot keep the copy (a full disk, say) records at which step,
+  the error's class and its code, never its message: `copy:Error:sqlite13`. It ends `bye` `stopped` with `why`
+  `not-kept`. Its screen stops looking and says to free space or reach the internet, and the inviter's says the
+  same of that phone, where both had said that any teammate could finish it.
+- **Both phones need the update** for `no-link` and `waiting`, and the inviter for its new words. An older one
+  leaves out what it does not know. All of it is JavaScript, and nothing new is collected: `error` was a field.
+- **Not done.** iOS's own number for a hotspot join that failed is dropped in `WifiJoin.swift`; recording it needs a
+  store build.
+- **Tests.** `startingCopy.test.ts` and `nearbyJoin.test.ts` (a used phone; a copy that is not kept),
+  `nearbySession.test.ts` (`no-link`; no Wi-Fi for nothing), `nearbyRoom.test.ts` (who goes next; an iPhone passed
+  by), `nearbyWire.test.ts`, `joinOffline.test.ts`, `letIn.test.ts`. Not yet run on phones.
 
 ## 16. Sources
 

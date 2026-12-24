@@ -67,7 +67,8 @@ const JOIN_STOP_OF: Record<string, NearbyDiagRefusal> = { 'pass used up': 'used-
  * matched at once, `pipeFails` with the last `code`, `strangers` whose opening never checked,
  * `busy` turned away while in a session, `noAnswer`, `sessions` and `done`, and what the radio
  * can do: `adv`, `direct`, `hotspot`); `session` when one of this phone's sessions ends (`role`,
- * how it `end`ed with its `bye` reason or its native `code` or the class of a store `error`,
+ * how it `end`ed with its `bye` reason or its native `code`, or the step and class of an `error` of this phone's own,
+ * with its code (`copy:Error:sqlite13`, from 2026-12-23; the class alone before),
  * the `link` that moved the work after `fallbacks` attempts, events and files each way, refusals,
  * and flags as 0 or 1); `find` when Find fails natively (`code`); `blocked` when the screen
  * cannot run (`why`); `deliver` when a sync delivered teammates' work to the server (docs/nearby-sync-plan.md

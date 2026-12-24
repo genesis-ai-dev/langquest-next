@@ -183,10 +183,14 @@ export type NearbySessionEnd =
   /** The initiator's opening drew no reply by the deadline. */
   | { how: 'no-answer' }
   | { how: 'said'; reason: ByeReason; detail?: string }
-  | { how: 'heard'; reason: ByeReason }
+  /** `why`: the newcomer's phone could not keep the starting copy (2026-12-23). */
+  | { how: 'heard'; reason: ByeReason; why?: 'not-kept' }
   | { how: 'dropped' }
   | { how: 'stalled' }
-  /** The port failed, not the teammate: only the store can throw here. */
+  /**
+   * This phone failed, not the teammate: its store, or a copy it could not keep. `error` says at which step, with the error's
+   * class and any code, as `copy:CopyNotKept` or `events:Error:sqlite13` (2026-12-23), never its message: the class alone read `Error`.
+   */
   | { how: 'failed'; error: string };
 
 /**
@@ -294,6 +298,16 @@ export interface NearbySessionReport {
   /** What this phone took of a starting copy, and why a teammate gave no more. */
   copy: StartingCopyTaken | null;
   copyRefused: string | null;
+  /**
+   * This phone could not keep the copy a teammate was giving it (2026-12-23): no other teammate can finish it either, so the
+   * new person's screen stops looking and says what to do, and `bye` tells the inviter.
+   */
+  copyNotKept?: true;
+  /**
+   * A phone was turned away `busy`, by this phone or the other, while the two talked (`final`'s `waiting`, 2026-12-23): the
+   * room leaves this teammate alone for a moment, so that phone goes next.
+   */
+  someoneWaits?: true;
   /**
    * Parts of a starting copy this phone sent, asks it answered with `copy-no`, and why it gave no
    * organization or language, which leaves the copy short. `progress`, once the sender knows what a

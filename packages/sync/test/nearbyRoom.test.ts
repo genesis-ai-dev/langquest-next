@@ -252,6 +252,63 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       expect(hashes.every((h) => b!.phone.files.here.has(h))).toBe(true);
     });
 
+    // Carl's test, 2026-12-23: a new person's phone looked for a teammate to finish its copy while the two others shared a
+    // book. Each time it was turned away it waited twice as long, and each time the two finished they began again at once.
+    describe('a phone turned away while two others share', () => {
+      /**
+       * Three teammates, up to date; then two share, over and over, since more work comes to one of them each time they
+       * finish (`first` begins, `again` of the pair goes on). The third hears them and is not heard, as a phone out of
+       * their antennas' way is, so only its own tries bring it in.
+       */
+      const three = async (first: number, again: number) => {
+        const all = await rooms(3, [WIFI, WIFI, { ...WIFI, caps: { advertise: false } }]);
+        await unit(all[1]!.phone, 'b0');
+        for (let i = 0; i < 60; i++) await turn(air, time, all);
+        // From here a file takes 20 seconds, and each round is four: longer than anyone waits before trying the busy ones.
+        for (const r of all) {
+          const fetch = r.phone.files.fetchFile.bind(r.phone.files);
+          r.phone.files.fetchFile = async (file) => { await time.sleep(20_000); return fetch(file); };
+        }
+        const count = (r: TestRoom, t: 'session' | 'ended') => r.events.filter((e) => e.t === t).length;
+        const from = all.map((r) => [count(r, 'session'), count(r, 'ended')] as const);
+        let made = 0;
+        const more = async (r: TestRoom) => { for (let i = 0; i < 4; i++) await record(r.phone, shelf, `more${++made}`); };
+        await more(all[first]!);
+        const busyNow = () => all.filter((r, k) => count(r, 'session') > from[k]![0] && r.events.filter((e) => e.t === 'session' || e.t === 'ended').at(-1)!.t === 'session');
+        for (let i = 0; i < 60 && busyNow().length < 2; i++) await turn(air, time, all);
+        const pair = busyNow();
+        expect(pair.length).toBe(2);
+        const waits = all.find((r) => !pair.includes(r))!;
+        const ends = (r: TestRoom) => r.events.slice().flatMap((e) => (e.t === 'ended' ? [e.report.ended] : [])).slice(from[all.indexOf(r)]![1]);
+        const done = (r: TestRoom) => ends(r).filter((e) => e.how === 'done').length;
+        let rounds = 0;
+        for (let i = 0; i < 1_000 && done(waits) === 0; i++) {
+          if (done(pair[0]!) > rounds) { rounds = done(pair[0]!); await more(pair[again]!); }
+          await turn(air, time, all);
+        }
+        return { met: done(waits) > 0, rounds, busy: ends(waits).filter((e) => e.how === 'heard' && e.reason === 'busy').length };
+      };
+
+      it.each([[0, 0], [0, 1], [1, 0], [1, 1]])('goes next when the two finish, before another round of theirs (%i, %i)', async (first, again) => {
+        const got = await three(first, again);
+        expect(got.busy).toBeGreaterThan(0);
+        expect(got).toMatchObject({ met: true, rounds: 1 });
+      });
+    });
+
+    // The same test: the newcomer's phone met an iPhone, which never gives a copy, while the Android that could waited.
+    it('a phone here only to finish its copy passes an iPhone by, and meets the Android', async () => {
+      const [n, i] = await rooms(2, [{ room: { copyOnly: true } }, { caps: { scanResponse: false } }]);
+      await unit(i!.phone, 'i1');
+      // Short of the minute and a half after which the iPhone calls by itself, which is answered.
+      for (let k = 0; k < 30; k++) await turn(air, time, [n!, i!]);
+      expect(n!.events.some((e) => e.t === 'session')).toBe(false);
+      const a = roomFor(await testPhone(server, make(), people[2]!, shelf), air, time);
+      await a.room.start(time.now());
+      for (let k = 0; k < 12; k++) await turn(air, time, [n!, i!, a]);
+      expect(n!.events.flatMap((e) => (e.t === 'ended' ? [e.report.peer?.profileId] : []))).toEqual(['cy']);
+    });
+
     it('"Try again" on the Map meets the teammate at once, past the back-off of the cut it tries again', async () => {
       const { a, b, hashes } = await keptFromA();
       const stage = b.phone.files.fetchFile.bind(b.phone.files);
