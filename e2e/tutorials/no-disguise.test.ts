@@ -1,17 +1,17 @@
 import { readFileSync } from 'node:fs';
-import { SCRIPTS } from './all';
-import { appWords, type Catalog } from './words';
+import { GROUPS } from './all';
 import { DISGUISE } from '../../server/tutorialFeedback';
 
 // The phone's disguise (decisions.md 171): a calculator or notepad in front of the app that a code opens. No
 // tutorial video shows or explains it (Caleb, 2026-10-29): a public how-to teaches anyone to see through it.
 
-const en = appWords('en');
+type Catalog = { [key: string]: string | Catalog };
+const en = JSON.parse(readFileSync('apps/mobile/src/i18n/en.json', 'utf8')) as Catalog;
 const helpLine = (key: string) => key.split('.').reduce<string | Catalog | undefined>((at, k) => (typeof at === 'object' ? at[k] : undefined), en);
 
 describe('the phone\'s disguise', () => {
   it('is in no video: not its title, its words, the help it follows, nor what it lights, taps or waits for', () => {
-    for (const t of Object.values(SCRIPTS)) {
+    for (const t of GROUPS.flatMap((g) => g.videos)) {
       const said = [t.id, t.title, ...t.steps.flatMap((s) => [s.screen, s.say ?? '', s.help ?? '', s.help ? JSON.stringify(helpLine(s.help) ?? '') : ''])];
       // A step's locators are code: their source names the catalog keys and words they find.
       const done = t.steps.flatMap((s) => [s.part, s.press, s.until, s.first, s.offCamera].map((f) => (f ? String(f) : '')));

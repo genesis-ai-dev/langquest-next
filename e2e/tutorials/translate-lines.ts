@@ -17,7 +17,6 @@ import { TUTORIALS } from './all';
 import { geminiNeedsYou, needsYou } from './needs-you.mjs';
 import { RUTHS_WORDS } from './readings';
 import { videosNamed } from './tutorial';
-import { appWords, type Catalog } from './words';
 
 const MODEL = process.env['TUTORIAL_TRANSLATE_MODEL'] ?? 'gemini-pro-latest';
 const API = 'https://generativelanguage.googleapis.com/v1beta';
@@ -25,12 +24,14 @@ const headers: Record<string, string> = { 'content-type': 'application/json' };
 if (process.env['GEMINI_API_KEY']) headers['x-goog-api-key'] = process.env['GEMINI_API_KEY'];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+type Catalog = { [key: string]: string | Catalog };
+const catalog = (code: string) => JSON.parse(readFileSync(path.join('apps', 'mobile', 'src', 'i18n', `${code}.json`), 'utf8')) as Catalog;
 function flat(c: Catalog, prefix = '', into = new Map<string, string>()): Map<string, string> {
   for (const [k, v] of Object.entries(c)) typeof v === 'string' ? into.set(prefix + k, v) : flat(v, `${prefix}${k}.`, into);
   return into;
 }
 const linesFile = (code: string) => path.join('e2e', 'tutorials', 'lines', `${code}.json`);
-const english = flat(appWords('en'));
+const english = flat(catalog('en'));
 
 /** The "…" that ends a button which asks before it acts, and words that say the app is busy. */
 const ELLIPSIS = /\s*(…|\.\.\.)$/;
@@ -104,7 +105,7 @@ const files = new Map<string, Record<string, string>>();
 for (const language of languages) {
   const have: Record<string, string> = existsSync(linesFile(language.code)) ? JSON.parse(readFileSync(linesFile(language.code), 'utf8')) : {};
   files.set(language.code, have);
-  const target = flat(appWords(language.code));
+  const target = flat(catalog(language.code));
   // Each video's lines, and what Ruth says into the microphone in them.
   const videos = [
     ...Object.values(TUTORIALS).map((t) => ({ title: t.title, lines: [...new Set(t.steps.filter((s) => s.say).map((s) => s.say!))], titled: true, names: videosNamed(t).map((id) => TUTORIALS[id]!.title) })),

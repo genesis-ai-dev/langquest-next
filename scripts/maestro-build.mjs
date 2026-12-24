@@ -31,7 +31,6 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { localAppKeys } from './local-feature-keys.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const app = join(root, 'apps/mobile');
@@ -51,11 +50,10 @@ if (!device && !buildOnly) throw new Error('--device is required (a simulator ud
 // The repository's tools (dotenvx, expo) as `npm run` would find them.
 const PATH = [join(app, 'node_modules/.bin'), join(root, 'node_modules/.bin'), process.env.PATH].join(':');
 // A release build refuses a local server unless told it is a local test build (src/server/supabase.ts).
-// It trusts the local stack's own nearby and backup keys, so Share nearby and Backup can be tested (scripts/local-feature-keys.mjs).
 // Its own empty Metro cache, so that setting reaches every file (metro.config.js).
 const METRO_CACHE_DIR = join(app, '.expo/ui-test-build-metro-cache');
 rmSync(METRO_CACHE_DIR, { recursive: true, force: true });
-const BUILD_ENV = { ...process.env, PATH, CI: '1', LANG: 'en_US.UTF-8', EXPO_PUBLIC_LOCAL_RELEASE: '1', METRO_CACHE_DIR, ...localAppKeys() };
+const BUILD_ENV = { ...process.env, PATH, CI: '1', LANG: 'en_US.UTF-8', EXPO_PUBLIC_LOCAL_RELEASE: '1', METRO_CACHE_DIR };
 
 function run(cmd, cmdArgs, cwd = app) {
   const r = spawnSync(cmd, cmdArgs, { cwd, stdio: 'inherit', env: BUILD_ENV });

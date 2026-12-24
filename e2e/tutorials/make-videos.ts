@@ -18,15 +18,14 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import path from 'node:path';
 import { UI_LANGUAGES } from '@langquest-next/core';
 import { serviceClient } from '../ui/people-helpers';
-import { SCRIPTS, TUTORIALS } from './all';
+import { TUTORIALS } from './all';
 
 const args = process.argv.slice(2);
 const flag = (name: string) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
 const dry = args.includes('--dry') ? (args.splice(args.indexOf('--dry'), 1), true) : false;
 const languages = flag('--language')?.split(',') ?? UI_LANGUAGES.map((l) => l.code);
 const ids = args.length ? args : Object.keys(TUTORIALS);
-// One that waits for its feature (released.ts) is made only when it is named.
-for (const id of ids) if (!SCRIPTS[id]) throw new Error(`No tutorial called ${id}. Known: ${Object.keys(SCRIPTS).join(', ')}`);
+for (const id of ids) if (!TUTORIALS[id]) throw new Error(`No tutorial called ${id}. Known: ${Object.keys(TUTORIALS).join(', ')}`);
 const results = path.join('e2e', 'results', 'tutorials');
 
 /** Runs a command to its end, its output kept in log; true when it ends well. */
@@ -64,7 +63,7 @@ if (!(await run('npx', ['tsx', path.join('e2e', 'tutorials', 'make-readings.ts')
   throw new Error(`The readings could not be made: ${readingsLog}`);
 }
 
-const queue = languages.flatMap((language) => ids.filter((id) => !SCRIPTS[id]!.notIn?.includes(language)).map((id) => ({ language, id })));
+const queue = languages.flatMap((language) => ids.filter((id) => !TUTORIALS[id]!.notIn?.includes(language)).map((id) => ({ language, id })));
 let next = 0;
 let failed = 0;
 await Promise.all([...Array(Number(process.env['TUTORIAL_AT_ONCE'] ?? 3)).keys()].map(async (slot) => {

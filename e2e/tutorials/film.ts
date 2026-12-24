@@ -23,7 +23,7 @@ import path from 'node:path';
 import { asPhone } from '../asPhone';
 import { buildWorld, browserStateFor } from '../ui/fixture';
 import { giveAddresses } from './addresses';
-import { SCRIPTS } from './all';
+import { TUTORIALS } from './all';
 import { steadyWords } from './look';
 import { installTutorialMic } from './mic';
 import { installPlaybackTap } from './playback';
@@ -36,8 +36,8 @@ import type { Box, Step } from './tutorial';
 const LANGUAGE = process.env['TUTORIAL_LANGUAGE'] ?? 'en';
 
 const [name = 'record-a-passage', outArg] = process.argv.slice(2);
-const tutorial = SCRIPTS[name];
-if (!tutorial) throw new Error(`No tutorial called ${name}. Known: ${Object.keys(SCRIPTS).join(', ')}`);
+const tutorial = TUTORIALS[name];
+if (!tutorial) throw new Error(`No tutorial called ${name}. Known: ${Object.keys(TUTORIALS).join(', ')}`);
 const out = path.resolve(outArg ?? path.join('e2e', 'results', 'tutorials', name));
 // In another language the title and each line are said as e2e/tutorials/lines/<language>.json has them, by their English.
 const translated = LANGUAGE === 'en' ? {} : JSON.parse(readFileSync(path.join('e2e', 'tutorials', 'lines', `${LANGUAGE}.json`), 'utf8')) as Record<string, string>;
@@ -649,8 +649,7 @@ if (!DRY) await giveAddresses(world);
 await tutorial.prepare?.(world);
 writeFileSync(path.join(out, 'world.json'), JSON.stringify(world));
 const viewport = tutorial.viewport ?? { width: 430, height: 932 };
-// PW_CHROME=1 runs a dry run in the installed Google Chrome instead of Playwright's download, as the UI tests do (ui.config.ts).
-const browser = await chromium.launch({ ...(DRY && process.env['PW_CHROME'] ? { channel: 'chrome' } : {}), args: ['--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const context = await browser.newContext({ viewport, deviceScaleFactor: 2, permissions: ['microphone'], reducedMotion: 'no-preference' });
 const page = await context.newPage();
 // tsx keeps functions' names with a __name helper, which the page lacks.

@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { APP_LINK, firstSentence, NAMED_VIDEOS, OTHER_LANGUAGES, PLAYLISTS, watchLink, youtubeText } from './playlists';
 import { videosNamed } from './tutorial';
 import { TUNE, tuneChain } from './tune';
-import { SCRIPTS, TUTORIALS } from './all';
+import { TUTORIALS } from './all';
 import { UI_LANGUAGES } from '@langquest-next/core';
 import { CHANNELS, downloadLink, WORDS } from '../../server/youtube';
 
@@ -134,7 +134,7 @@ describe('a video on YouTube', () => {
     // Why: Caleb, 2026-11-18, on "The path of a passage" as first written: it gave "the impression that every single passage
     // that's submitted in LangQuest by every language and every organization goes through the exact same checks, and that's
     // the exact opposite of what we're trying to communicate".
-    const said = Object.values(SCRIPTS).flatMap((t) => t.steps.flatMap((s) => (s.say ? [s.say] : [])));
+    const said = Object.values(TUTORIALS).flatMap((t) => t.steps.flatMap((s) => (s.say ? [s.say] : [])));
     expect(said.filter((line) => /\bthe same (path|checks?|steps)\b/i.test(line))).toEqual([]);
     // A video that shows a passage's checks says whose they are.
     for (const id of ['how-langquest-works', 'the-path-of-a-passage']) {
@@ -157,9 +157,7 @@ describe('a video on YouTube', () => {
     // Why: Caleb, 2026-11-19: "Our videos need to say more than just look at how to do this in another video [...] the video
     // should say, "This video is linked in the description below," and then the video creation pipeline should actually put
     // a link to that video in the description for that video."
-    for (const tutorial of Object.values(SCRIPTS)) {
-      // A video that is out names only videos that are out. One that waits for a feature (released.ts) may name another that waits with it.
-      const out = TUTORIALS[tutorial.id] ? TUTORIALS : SCRIPTS;
+    for (const tutorial of Object.values(TUTORIALS)) {
       for (const step of tutorial.steps) {
         const where = `${tutorial.id}: "${step.say}"`;
         if (/\bvideos?\b/i.test(step.say ?? '')) {
@@ -170,9 +168,9 @@ describe('a video on YouTube', () => {
         if (!step.videos) continue;
         expect(step.say, where).toMatch(/linked in the description below\.$/);
         // One or two videos are named by their titles. More are counted, not listed: the description lists them.
-        if (step.videos.length <= 2) for (const id of step.videos) expect(step.say, where).toContain(`'${out[id]?.title}'`);
+        if (step.videos.length <= 2) for (const id of step.videos) expect(step.say, where).toContain(`'${TUTORIALS[id]?.title}'`);
         for (const id of step.videos) {
-          const named = out[id];
+          const named = TUTORIALS[id];
           // It is a video on YouTube, another one, made in every language this one is made in.
           expect(named, `${where} names ${id}`).toBeDefined();
           expect(id, where).not.toBe(tutorial.id);
@@ -186,9 +184,9 @@ describe('a video on YouTube', () => {
       const file = `e2e/tutorials/lines/${code}.json`;
       if (code === 'en' || !existsSync(file)) continue;
       const lines = JSON.parse(readFileSync(file, 'utf8')) as Record<string, string>;
-      for (const step of Object.values(SCRIPTS).flatMap((t) => t.steps)) {
+      for (const step of Object.values(TUTORIALS).flatMap((t) => t.steps)) {
         if (!step.videos || step.videos.length > 2 || !lines[step.say!]) continue;
-        for (const id of step.videos) if (lines[SCRIPTS[id]!.title]) expect(lines[step.say!], `${code}: "${step.say}"`).toContain(lines[SCRIPTS[id]!.title]);
+        for (const id of step.videos) if (lines[TUTORIALS[id]!.title]) expect(lines[step.say!], `${code}: "${step.say}"`).toContain(lines[TUTORIALS[id]!.title]);
       }
     }
     expect(videosNamed(TUTORIALS['the-path-of-a-passage']!)).toEqual(['record-a-passage', 'finish-and-ask-for-a-check', 'do-a-check', 'answer-feedback']);

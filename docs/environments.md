@@ -211,9 +211,8 @@ To rotate, `--rotate` makes a new key and appends its public half; the old
 `kid` stays listed, so phones built before the rotation keep trusting what
 the old key signed (batches are carried for months). A key that is
 already there is kept without `--rotate`. Locally, `npm run web:dev`
-gives the Worker the local stack's own pair (The local stack's keys, below),
-or `NEARBY_SIGNING_KEY` and `NEARBY_CERT_KEYS` from your shell when both are
-set (`scripts/web-dev-vars.ts`), never a hosted key.
+passes `NEARBY_SIGNING_KEY` and `NEARBY_CERT_KEYS` from your shell to the
+Worker when they are set (`scripts/web-dev-vars.ts`), never a hosted key.
 
 ## The backup key
 
@@ -244,26 +243,10 @@ without being printed or written in plain text; `--rotate` reads the old list
 through a pipe (`dotenvx get`) and appends. It then sets
 `EXPO_PUBLIC_BACKUP_KEYS` with `env:update`, which commits the app's file and
 offers to push it to EAS. `scripts/backupKeys.test.ts` holds the script to
-this. The local stack has a pair of its own (below). To use another, make it
-with `node scripts/backup-keys.mjs make` (the public entry lands in the file
-`BACKUP_PUBLIC_OUT` names) and set both in your shell, never a hosted key.
-
-## The local stack's keys
-
-`scripts/local-feature-keys.mjs` holds a nearby signing pair and a backup pair
-for the local stack only, so Share nearby and Backup can be tried and tested
-there with nothing to set up. They are made from words in that file, so they
-are the same on every machine and secret from nobody: anyone who reads the
-repository can work them out. `scripts/localFeatureKeys.test.ts` fails when a
-hosted environment's file names one, or when anything but these two uses them:
-
-- the local Worker and its job containers (`scripts/web-dev-vars.ts`);
-- the phone test build (`scripts/maestro-build.mjs`, `npm run test:ui:build`).
-
-A dev client on Metro has neither public half, so it offers neither feature
-until the shell that runs Metro has them: `npm run local-feature-keys` prints
-the lines. An organization still needs the feature turned on
-(`npm run org-feature -- grant <org> backup`).
+this. Development has no backup key, as it has no nearby key: to try backups
+locally, make a pair with `node scripts/backup-keys.mjs make` (the public entry
+lands in the file `BACKUP_PUBLIC_OUT` names) and set both in your shell, never
+a hosted key.
 
 ## The App Store key
 

@@ -106,58 +106,6 @@
         "audioRedownloads": 136,
         "audioInvalidated": 23
       }
-    },
-    "nearbyCarry": {
-      "invariants": {
-        "eventsMissingFromServer": 0,
-        "filesMissingFromServer": 0,
-        "nearbyRowsAfter": 0,
-        "agree": true,
-        "errors": 0,
-        "syncErrors": 0,
-        "eventsNotOnServer": 0,
-        "audioLost": 0
-      },
-      "costs": {
-        "eventsOnServer": 661,
-        "appendCalls": 7,
-        "pullCalls": 1888,
-        "snapshotPieces": 0,
-        "snapshotsTaken": 1,
-        "orgEvents": 13,
-        "orgSyncs": 1110,
-        "notMemberReads": 1,
-        "syncs": 2661,
-        "offlineSyncs": 992,
-        "refolds": 0,
-        "pulled": 4044,
-        "kbDown": 2420,
-        "pushedDuplicates": 259,
-        "maxPending": 93,
-        "workLists": 17415,
-        "offlineCounts": 546,
-        "opens": 0,
-        "propagationP95Minutes": 4815,
-        "pushDelayP95Minutes": 4798,
-        "snapshot: none": 6,
-        "audioUploads": 242,
-        "audioDownloads": 0,
-        "audioDownloadsNoRoom": 0,
-        "audioEvicted": 0,
-        "audioRedownloads": 0,
-        "audioInvalidated": 0,
-        "nearbyPairings": 65,
-        "nearbyEventsSent": 1408,
-        "nearbyEventsTaken": 1408,
-        "nearbyRefused": 0,
-        "nearbyOverBudget": 0,
-        "nearbyFilesGot": 968,
-        "nearbyKbBluetooth": 570,
-        "nearbyKbWifi": 120560,
-        "nearbyPropagationP95Minutes": 531,
-        "nearby ended: done": 92,
-        "nearby ended: heard:busy": 19
-      }
     }
   }
 }

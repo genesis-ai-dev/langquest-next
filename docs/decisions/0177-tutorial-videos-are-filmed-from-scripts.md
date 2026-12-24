@@ -35,15 +35,3 @@ current (`docs/tutorial-videos.md`).
 Reverse if: partners find the computer voice or the machine-translated lines
 hard to follow in a language (then those lines are recorded or checked by a
 speaker), or Gemini stops offering batch speech.
-
-Amended (2026-12-23, Carl Sauder): Backup and Share nearby have videos too,
-filmed on a web build made only for filming (Carl's choice, 2026-12-10). The
-web app has neither feature, as a browser has no memory card, file picker or
-radios. The filming build (`FILM_PHONE=1`, `apps/mobile/film/`) shows the
-phone's own screens and acts what is outside the app: the card, the folder
-picker, a teammate's phone. So these videos keep the spotlight, the voice, the
-fifteen languages and the nightly refilming, which a recording of two real
-phones would not have. What the phone itself asks is said and not drawn. Every
-video is filmed on this build, and people never open it. A script about a
-feature that people do not all have waits (`e2e/tutorials/released.ts`): it is
-checked and walked, and neither filmed at night nor published.

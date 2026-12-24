@@ -42,10 +42,8 @@ screens follow the simple redesign (decision 71 and its amendments) and
 | 15 | [15-web-and-wide.md](15-web-and-wide.md) | Wide layouts, panes, one tab at a time, browser history, forgetting the browser | `WEB` | 28 |
 | 16 | [16-role-journeys.md](16-role-journeys.md) | Whole jobs per role, and the passage lifecycle across every role | `JRN` | 14 |
 | 17 | [17-accessibility-and-field-use.md](17-accessibility-and-field-use.md) | Screen readers, target sizes, text size, colour, RTL, outdoor and low-end use | `A11Y` | 24 |
-| 18 | [18-backup.md](18-backup.md) | Saving a backup, the copy kept on a memory card, restoring, uploading one in the web app | `BKUP` | 13 |
-| 19 | [19-share-nearby.md](19-share-nearby.md) | Share nearby's switch and permission, phones sharing with no internet, a new person joining without internet | `NEAR` | 13 |
 
-**773 tests in all.**
+**747 tests in all.**
 
 ## How a test is written
 
@@ -206,7 +204,7 @@ Until that script exists, build the fixture by hand:
 | Key | Name | Licence | Notes |
 | --- | --- | --- | --- |
 | ORG | UI Test Org | All rights reserved | Listed publicly with one language (for Explore and Request Access) |
-| ORG2 | UI Second Org | CC BY 4.0 | For switching organization. ADMIN is a Translator here, and OWNER2 its Organization Admin. It has one language, LANG-C (Charlie), with the same passages as LANG-A, none started. On phones, Backup and Share nearby are turned on here and nowhere else (18 and 19). |
+| ORG2 | UI Second Org | CC BY 4.0 | For switching organization. ADMIN is a Translator here. |
 
 ### Languages in ORG
 
@@ -259,7 +257,6 @@ local persona accounts (`src/dev.ts`) may stand in where noted.
 | VIEW | Viewer | Viewer, organization scope (View status only) | viewer |
 | KEPT | Looked-after translator | Translator at LANG-A scope. Joined by a one-person invite labelled "Kept Person". No email and no password. | none |
 | NOORG | No organization | An account with no membership | noorg |
-| OWNER2 | Second owner | Organization Admin of ORG2, and no member of ORG | none |
 | GUEST | Signed out | none | none |
 | NEW | A new address for each run, `ui-<run>-<n>@example.org` | Made by the test that needs it | none |
 
@@ -409,10 +406,6 @@ npm run test:ui:phone -- --platform ios --voice --tags smoke
   is missing, and waits for iptables' lock (`-w`), which Android's netd holds
   as airplane mode comes on (LAN-349). It removes the rules when it exits;
   `adb shell iptables -L OUTPUT` should show none afterwards.
-- On an Android emulator, the runner puts a memory card in for the run
-  (`sm set-virtual-disk`) and takes it out afterwards: the emulator's own card
-  does not count as one that can be taken out, and the app keeps a backup's
-  copy only on such a card (BKUP-006).
 - On the iOS 26.5 simulator the keyboard's space key reads " ", and a tap on
   a title does not close the keyboard. `common/dismiss-keyboard.yaml` closes
   the Map's by putting the cursor in its search and pressing Search
