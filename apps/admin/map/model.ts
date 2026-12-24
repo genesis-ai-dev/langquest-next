@@ -32,8 +32,11 @@ export interface Shape { leave: 'left' | 'right'; enter: Side; bends: Bend[]; au
  * the side `enter` it goes in, from 0 to 1; without it, at the usual place.
  */
 export interface Exit { id: string; label: string; to: string | null; shape?: Shape; enter?: Side; at?: number; leave?: 'left' | 'right' }
-/** `locked`: a rule that protects the teams' data, which nobody can take off the map. */
-export interface Rule { text: string; locked?: boolean }
+/**
+ * `locked`: a rule that protects the teams' data, which nobody can take off the map. `is`: for a check that code decides,
+ * which of the code's rules the words name (scripts/flow-code.mjs RULES). People do not see it.
+ */
+export interface Rule { text: string; locked?: boolean; is?: string }
 /** A check's rules for one exit: one true rule is enough. */
 export interface RuleGroup { to: string; any: Rule[] }
 
@@ -114,7 +117,7 @@ export const BASE: Record<BaseKind, Kind> = {
     name: 'Machine', about: 'GitHub, YouTube or the stores', color: 'grey',
     fields: [
       field('system', 'Machine'), field('does', 'Does', 'long'), field('when', 'Works', 'pick', WHEN), field('max', 'At most, each time'),
-      field('limit', 'Time limit'), field('merges', 'Merges a change into the app', 'yesno'), field('perDay', 'Can do each day', 'number')
+      field('tries', 'Tries, then stops', 'number'), field('limit', 'Time limit'), field('merges', 'Merges a change into the app', 'yesno'), field('perDay', 'Can do each day', 'number')
     ]
   },
   end: { name: 'End', about: 'Work stops here', color: 'green', fields: [field('state', 'People see'), field('means', 'Means', 'long')] }

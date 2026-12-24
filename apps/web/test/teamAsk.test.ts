@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { agentIssuesToAdd } from '../../../scripts/user-issues-text.mjs';
 import { parseTeamAsk, sendToTeam, teamAskDescription, type TeamAskDeps } from '../worker/teamAsk';
+
+// The limits and the rules of a flow that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('../../../scripts/flow.mjs', () => import('../../../scripts/testFlow'));
 
 /** "Send to the fix team" in the chat of the map (worker/teamAsk.ts, docs/stage-map.md). */
 const BY = '0857d1bc-0000-4000-8000-000000000001';

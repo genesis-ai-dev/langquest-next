@@ -27,7 +27,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TEAM_KEY } from './linear-client.mjs';
 import { runUrl } from './tutorial-review.mjs';
-import { modeHere } from './agent-team.mjs';
+import { TEAM_WORKS } from './agent-team.mjs';
 import { call } from './user-issues-evidence.mjs';
 import { issuesDoor } from './issues-door.mjs';
 import { watchIssues } from './user-issues-linear.mjs';
@@ -120,8 +120,8 @@ async function facts(dir) {
   // Without its own Claude token (AGENT_TEAM_CLAUDE_TOKEN, docs/agent-team.md) the team does nothing, as when off.
   // While the team's Claude plan is full (the workflow's gate, scripts/claude-plan.mjs) no session could start: the
   // research runs again tomorrow.
-  if (modeHere() === 'off' || process.env.HAS_TEAM_TOKEN !== 'true' || process.env.CLAUDE_PLAN_FULL === 'true') {
-    console.log(modeHere() === 'off' ? 'the agent team is off: no research' : process.env.HAS_TEAM_TOKEN !== 'true' ? 'the agent team has no AGENT_TEAM_CLAUDE_TOKEN: no research' : 'the agent team\'s Claude plan is full: no research today');
+  if (!TEAM_WORKS || process.env.HAS_TEAM_TOKEN !== 'true' || process.env.CLAUDE_PLAN_FULL === 'true') {
+    console.log(!TEAM_WORKS ? 'the agent team is off: no research' : process.env.HAS_TEAM_TOKEN !== 'true' ? 'the agent team has no AGENT_TEAM_CLAUDE_TOKEN: no research' : 'the agent team\'s Claude plan is full: no research today');
     output({ work: 0, team: 0 });
     return;
   }

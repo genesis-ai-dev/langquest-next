@@ -816,6 +816,29 @@ do $$ begin
   assert public.ops_user_issue_plans_due(2) = '["LAN-901", "LAN-902"]'::jsonb, 'at the limit, still due';
 end $$;
 reset role;
+-- The limits of the approved flow (migration 20261224224500_flow_limits.sql): 3 until the Worker writes them, and only
+-- the service role writes them. Where an open issue came from.
+do $$ begin
+  assert ops._user_issue_plan_tries() = 3 and ops._merge_check_tries() = 3 and ops._note_tries(true) = 3 and ops._note_tries(false) = 2, 'the limits before the Worker wrote them';
+end $$;
+set local role service_role;
+do $$ begin
+  perform public.ops_flow_limits_set('{"tries": 4, "checks": 2}');
+  assert public.ops_user_issue_families() -> 'LAN-901' is not null, 'the families of an open issue: %', public.ops_user_issue_families();
+end $$;
+reset role;
+do $$ begin
+  assert ops._user_issue_plan_tries() = 4 and ops._merge_check_tries() = 2 and ops._note_tries(true) = 4 and ops._note_tries(false) = 2, 'the limits the Worker wrote';
+  begin
+    perform public.ops_flow_limits_set('{"tries": 300}');
+    raise exception 'a limit out of its range was kept';
+  exception when check_violation then null;
+  end;
+end $$;
+set local role service_role;
+do $$ begin perform public.ops_flow_limits_set('{"tries": 3, "checks": 3}'); end $$;
+reset role;
+
 -- The third try stops the timer (migration 20261217053000_plan_tries_stop.sql): only a new fact starts the next try. A try
 -- an admin's instruction started counts no try. The run's own plan keeps a stopped plan stopped.
 update ops.user_issue_plans set tries = 2 where issue = 'LAN-901';

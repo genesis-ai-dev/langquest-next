@@ -4,6 +4,8 @@
 import { execFileSync } from 'node:child_process';
 import { TEAM_KEY } from './linear-client.mjs';
 import { ADDRESSES, DIAGRAM, FOUND_LABEL, isClosedState, ISSUE_PREFIX, KEY } from './watch-model.mjs';
+import { FLOW } from './flow.mjs';
+import { decide } from './flow-code.mjs';
 import { planOf } from './agent-team.mjs';
 import { lastVerdict } from './nightly-report.mjs';
 
@@ -355,18 +357,34 @@ export function agentFamily(issue) {
 }
 
 /**
+ * Whether Claude takes an issue: what the approved flow's check "Who takes it?" decides (scripts/flow.json, `who`), from
+ * the rules that are true of it, by their `is` (scripts/flow-code.mjs RULES).
+ */
+export const claudeTakes = (facts, flow = FLOW) => decide(flow, 'who', facts).to === 'fix';
+
+/**
+ * The rules of that check that are true of a row of the order (`ops_user_issue_order`): the research's issue, one of
+ * another agent by its family, else one from a failure, a report or an email. The order has no issue a developer works on.
+ */
+export function whoFacts(row) {
+  if (row.from === 'research') return { research: true };
+  const families = Array.isArray(row.families) ? row.families : [];
+  return { nightly: families.includes('nightly'), found: families.includes('found'), watch: !families.length || families.some((f) => f !== 'nightly' && f !== 'found') };
+}
+
+/**
  * The issues other agents filed that the watch does not know yet (docs/agent-team.md "Issues other agents found"):
  * open issues of the team in Linear (`agentIssues()` of the Linear client) of a family of agentFamily, that no
  * developer works on, and that no kind of the watch names yet (`known`: watch.json `issues`). Each becomes a kind of
  * its own (`<family>:<issue>`), filed under its own issue, so the fix team takes it as it takes any other issue: once,
  * in the order. The oldest first, at most AGENT_ISSUES_MAX.
  */
-export function agentIssuesToAdd(linear, known, now = Date.now()) {
+export function agentIssuesToAdd(linear, known, now = Date.now(), flow = FLOW) {
   const named = new Set((Array.isArray(known) ? known : []).map((k) => k?.issue));
   return (Array.isArray(linear) ? linear : [])
     .filter((i) => i && ISSUE_ID.test(i.identifier ?? '') && agentFamily(i) && !named.has(i.identifier)
-      && !isClosedState(i.state) && !['completed', 'canceled'].includes(i.stateType) && !WORKED.includes(i.state)
-      && (agentFamily(i) !== 'nightly' || failedTwice(i, now)))
+      && !isClosedState(i.state) && !['completed', 'canceled'].includes(i.stateType)
+      && claudeTakes({ worked: WORKED.includes(i.state), found: agentFamily(i) === 'found', nightly: agentFamily(i) === 'nightly' && failedTwice(i, now) }, flow))
     .sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')) || a.identifier.localeCompare(b.identifier))
     .slice(0, AGENT_ISSUES_MAX);
 }

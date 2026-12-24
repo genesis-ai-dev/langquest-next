@@ -5,8 +5,9 @@
 import { createHash } from 'node:crypto';
 import { ask as askGate, LOGS_URL, parseArgs as readArgs, post as postGate } from './prod-read.mjs';
 import { EMAIL, ISSUE_PREFIX, LESSON_MAX, PLAN_TEXT } from './watch-model.mjs';
+import { FLOW, limit } from './flow.mjs';
 import { decisionLines, planNext, readsOf, REPAIR_MAX, TRIES, verdictOf } from './agent-team.mjs';
-import { cut, isObj, ISSUE_ID, LIMITS, lines, linesOf, redact, text, WATCH_SAW } from './user-issues-text.mjs';
+import { claudeTakes, cut, isObj, ISSUE_ID, LIMITS, lines, linesOf, redact, text, WATCH_SAW, whoFacts } from './user-issues-text.mjs';
 import { SYNC_STATUSES } from './user-issues-linear.mjs';
 
 /** The steps to the screen of a display fix, as the manager writes them beside fix.json (never part of the change). */
@@ -20,21 +21,21 @@ export const PICTURE_SPEC = 'picture.spec.ts';
 // nothing of the patch pushes it and opens the pull request. Its checks run when a person marks
 // it Ready for review, since what people wrote shaped the code.
 
-/** At most this many new issues get a draft fix in one run; the rest are only filed. */
-export const FIX_MAX = 3;
+/** At most this many issues get a fix in one run, the most at each start of the flow's stage `fix`; the rest wait. */
+export const FIX_MAX = limit('fix', 'max');
 /**
  * The watch's own scripts: every file the workflow copies before Claude runs (.github/workflows/user-issues.yml),
  * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
  * scripts/userIssues.test.ts holds every copied file to it.
  */
-export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|issues-door|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|card-reader|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report|film-still)\.(mjs|d\.mts)$/;
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|flow(-code)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|issues-door|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|card-reader|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report|film-still)\.(mjs|d\.mts)$/;
 /**
  * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
  * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
  */
 export const FIX_REFUSED = [
   /^\.github\//, /^\.githooks\//, /(^|\/)\.env/, /(^|\/)package(-lock)?\.json$/, /(^|\/)\.npmrc$/,
-  /^\.(agents|claude|hermes)\//, /^(AGENTS|CLAUDE)\.md$/, WATCH_SCRIPTS, /^\.user-issues\//,
+  /^\.(agents|claude|hermes)\//, /^(AGENTS|CLAUDE)\.md$/, WATCH_SCRIPTS, /^scripts\/flow\.json$/, /^\.user-issues\//,
   /(^|\/)\.git(\/|$)/,
   // No pictures or recordings: a screenshot or voice note a person sent must never reach this public repository.
   /\.(jpe?g|png|webp|gif|heic|m4a|wav|mp3|mp4|mov)$/i
@@ -596,11 +597,28 @@ export function orderToTake(order, fixes) {
 }
 
 /**
+ * The instructions and hand-overs that the flow's check "Who takes it?" gives to Claude: what an admin told Claude,
+ * and the faults of the app that Claude's look at the tutorial films found.
+ */
+export function notesForClaude(notes, flow = FLOW) {
+  return (Array.isArray(notes) ? notes : []).filter((n) => isObj(n) && claudeTakes(n.claude === true ? { film: true } : { told: true }, flow));
+}
+
+/**
+ * The rows of the order that the flow's check "Who takes it?" gives to Claude, by where each issue came from
+ * (`families`: the first part of the keys of its kinds). An issue whose plan's time came is Claude's already.
+ */
+export function orderForClaude(order, flow = FLOW) {
+  return (Array.isArray(order) ? order : []).filter((o) => isObj(o) && (o.from === 'plan' || claudeTakes(whoFacts(o), flow)));
+}
+
+/**
  * The fix team's pull requests that wait for a developer before new fixes start (Caleb Koster, 2026-12-21, yes to
  * "Stop new fix jobs while more than 10 fix pull requests wait"): from 18 to 20 December the team opened 25 draft
- * fixes while none of its fixes merged, and each new fix used the Claude plan for work no one could take yet.
+ * fixes while none of its fixes merged, and each new fix used the Claude plan for work no one could take yet. The
+ * number is in the flow's stage `fix`.
  */
-export const FIX_PULLS_MAX = 10;
+export const FIX_PULLS_MAX = limit('fix', 'pauseMax');
 const FIX_BRANCH = /^user-issue\/lan-[0-9]{1,7}$/i;
 
 /** How many open pull requests of the fix team wait (a branch user-issue/lan-N), from GitHub's list of open ones. */
@@ -620,12 +638,12 @@ export function orderWhilePullsWait(order, waiting) {
 
 /**
  * The instructions the fix jobs may take while `waiting` fix pull requests wait: a person's always; one that Claude's
- * look at the tutorial films wrote, above FIX_PULLS_MAX, only while such a fix may merge with no person (`films`
- * `on`, agent-team.mjs filmsModeOf), since it then adds nothing that waits for a developer.
+ * look at the tutorial films wrote, above FIX_PULLS_MAX, only while the flow lets such a fix merge with no person
+ * (`filmsAlone`, agent-team.mjs filmsMergeAlone), since it then adds nothing that waits for a developer.
  */
-export function notesWhilePullsWait(notes, waiting, films) {
+export function notesWhilePullsWait(notes, waiting, filmsAlone) {
   const rows = Array.isArray(notes) ? notes : [];
-  return Number(waiting) > FIX_PULLS_MAX && films !== 'on' ? rows.filter((n) => isObj(n) && n.claude !== true) : rows;
+  return Number(waiting) > FIX_PULLS_MAX && !filmsAlone ? rows.filter((n) => isObj(n) && n.claude !== true) : rows;
 }
 
 /** Why an issue has its place in the order, in a few words: "High · 12 people · 3 kinds · 40 times". */

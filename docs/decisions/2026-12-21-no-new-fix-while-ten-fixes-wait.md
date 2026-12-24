@@ -31,3 +31,7 @@ found goes on above the limit while `films` is `on` in
 `.github/agent-team.json`, since its fix then merges with no person. While
 `films` is not on, the limit holds it
 (`docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md`).
+
+Amended (2026-12-24, Caleb Koster): the number 10 is in the approved flow,
+`scripts/flow.json`, at the stage where Claude writes the fix
+(`docs/decisions/2026-12-24-the-approved-flow-runs-the-agents.md`).

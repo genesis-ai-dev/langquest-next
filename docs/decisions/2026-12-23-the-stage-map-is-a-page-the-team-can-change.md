@@ -1,6 +1,6 @@
 # The map of the videos and the issues is a page the team can change
 
-Date: 2026-12-23 · By: Caleb Koster · Status: accepted
+Date: 2026-12-23 · By: Caleb Koster · Status: partly superseded by 2026-12-24-the-approved-flow-runs-the-agents
 
 Reason: nobody could see how a problem goes from a film, a phone or a person
 to a fix, nor why 35 issues waited for a person. The rules that send an issue

@@ -21,6 +21,10 @@ import { USER_ISSUES_PATH, USER_ISSUES_RULE } from '../apps/web/worker/userIssue
 import * as model from '../server/userIssues';
 import * as plan from './user-issues-plan.mjs';
 
+// The limits and the rules of a flow that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('./flow.mjs', () => import('./testFlow'));
+vi.mock('./flow.json', () => import('./testFlow.json'));
+
 /** The script around Claude in the watch for user issues (decisions.md 202). */
 
 const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -151,7 +155,7 @@ describe('user-issues.mjs', () => {
     expect(jobs['watch']).toContain("HAS_TEAM_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN != '' }}");
     expect(jobs['research']).toContain("HAS_TEAM_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN != '' }}");
     // Nor while the team's Claude plan is full: nothing is handed to the fix jobs, so no instruction is taken.
-    expect(read('scripts/user-issues.mjs')).toContain("const off = modeHere() === 'off' || noToken || planFull;");
+    expect(read('scripts/user-issues.mjs')).toContain("const off = !TEAM_WORKS || noToken || planFull;");
     expect(read('scripts/agent-research.mjs')).toContain("process.env.HAS_TEAM_TOKEN !== 'true'");
     // The twins team: its own sessions, run and waited on by the script, as the agents' user, with no web.
     expect(lead).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
@@ -221,7 +225,10 @@ describe('user-issues.mjs', () => {
     expect(watchSteps.find((s) => s.includes('file .user-issues'))).toContain('GIT_DIR: ${{ runner.temp }}/base.git');
     expect(jobs['fix']).toContain('node "$RUNNER_TEMP/watch/user-issues.mjs" fix-patch .user-issues');
     // Each manager has a machine of its own and a coding thread's time, so the issues of a run go side by side.
-    expect(jobs['fix']).toContain('max-parallel: 3');
+    // How many and how long: from the approved flow, through the step `file`.
+    expect(jobs['fix']).toContain('max-parallel: ${{ fromJSON(needs.watch.outputs.parallel) }}');
+    expect(jobs['fix']).toContain('AGENT_MINUTES: ${{ needs.watch.outputs.minutes }}');
+    for (const out of ['parallel', 'minutes', 'jobMinutes', 'relayMinutes']) expect(jobs['watch']).toContain(`${out}: \${{ steps.file.outputs.${out} }}`);
     // The checks hold no secret and share no cache that the patch could write to; setup-node caches on
     // its own when package.json names a packageManager, so the job turns that off (decisions.md 247).
     // The paths are refused before anything of the patch runs.
@@ -848,9 +855,9 @@ describe("an admin's instructions from the ops dashboard", () => {
     expect(notesToTake([film('LAN-1', A), film('LAN-2', B), { issue: 'LAN-3', ids: [C] }], [])).toEqual({ fixes: ['LAN-3', 'LAN-1'], taken: [C, A] });
     // While more than 10 fixes wait, it starts only when its fix may merge alone; a person's instruction always does.
     const both = [film('LAN-1', A), { issue: 'LAN-3', ids: [C], claude: false }];
-    expect(notesWhilePullsWait(both, 11, 'ask')).toEqual([both[1]]);
-    expect(notesWhilePullsWait(both, 11, 'on')).toEqual(both);
-    expect(notesWhilePullsWait(both, 10, 'ask')).toEqual(both);
+    expect(notesWhilePullsWait(both, 11, false)).toEqual([both[1]]);
+    expect(notesWhilePullsWait(both, 11, true)).toEqual(both);
+    expect(notesWhilePullsWait(both, 10, false)).toEqual(both);
     expect(notesToTake([{ issue: 'x; rm', ids: [A] }, { issue: 'LAN-284', ids: ['x'] }, null, { issue: 'LAN-292' }], [])).toEqual({ fixes: [], taken: [] });
     expect(noteIdsOf({ ids: [A, A, 'LAN-9', 7, B] })).toEqual([A, B]);
     expect(noteIdsOf(null)).toEqual([]);
@@ -1012,7 +1019,7 @@ describe("an admin's instructions from the ops dashboard", () => {
     const held = team.indexOf("if (step.act === 'fix' && planFull) {");
     expect(held).toBeGreaterThan(0);
     expect(held).toBeLessThan(team.indexOf("if (step.act === 'fix' && repairs.length >= REPAIR_MAX) {"));
-    expect(team).toContain("const team = modeHere() !== 'off' && process.env.HAS_TEAM_TOKEN === 'true';");
+    expect(team).toContain("const team = TEAM_WORKS && process.env.HAS_TEAM_TOKEN === 'true';");
     expect(read('scripts/agent-research.mjs')).toContain("process.env.CLAUDE_PLAN_FULL === 'true'");
   });
 

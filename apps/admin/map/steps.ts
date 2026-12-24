@@ -270,6 +270,8 @@ export function applySteps(map: StageMap, steps: unknown): Applied {
 /** What changed from one map to another, in words, and the stages to mark. Places do not count. `of`: the stage that each sentence is about, or ''. The order of the exits is in it, though it is layout (layout.ts). */
 export interface Difference { text: string[]; of: string[]; added: Set<string>; changed: Set<string> }
 
+/** The rules as a person reads them. */
+const words = (rules: RuleGroup[]) => rules.map((g) => [g.to, g.any.map((r) => r.text)]);
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
 
 export function difference(from: StageMap, to: StageMap): Difference {
@@ -313,7 +315,7 @@ function stageDifference(from: StageMap, to: StageMap, was: Stage, s: Stage, nam
     };
     if (say(to, s) !== say(from, was)) out.push(`${name}: ${f.label}: ${say(to, s)}, not ${say(from, was)}.`);
   }
-  if (s.rules && !(same(s.rules, was.rules) && same(s.otherwise, was.otherwise))) {
+  if (s.rules && !(same(words(s.rules), words(was.rules ?? [])) && same(s.otherwise, was.otherwise))) {
     const label = (id?: string) => s.exits.find((e) => e.id === id)?.label ?? 'nowhere';
     out.push(`${name}: the rules are now: ${s.rules.map((g) => `"${label(g.to)}" when: ${g.any.map((r) => r.text).join('; ')}`).join('. ')}. If none is true: "${label(s.otherwise)}".`);
   }
