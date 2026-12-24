@@ -57,3 +57,8 @@ away).
 Reverse if: a fix that merged this way takes away something that was designed,
 or breaks something people use; or the team finds that most of what the look
 hands over is no fault.
+
+Amended (2026-12-24, Caleb Koster): `films` is the rule "A film check found
+the fault" of the check "May it merge with no person?" in the approved flow,
+`scripts/flow.json`. A person turns it off when they move that rule to the
+exit "a person looks" (`docs/decisions/2026-12-24-the-approved-flow-runs-the-agents.md`).

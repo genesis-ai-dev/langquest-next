@@ -4,6 +4,7 @@
  * the same records and rules as the replay (stageMap.ts); the order is the one the jobs themselves take
  * (diag.ops_user_issue_order, the lines of videoStages.ts). No text of an issue goes out.
  */
+import { FLOW_LIMITS } from '../../../../server/flow';
 import type { IssueWait, Waits } from '../../map/host';
 import type { Past } from '../../map/moves';
 import type { FixPr } from './fixes';
@@ -22,8 +23,6 @@ export interface WaitFacts {
   plans: Record<string, { nextAt: string }> | null;
 }
 
-/** The fix team's own limits (scripts/user-issues-fix.mjs FIX_MAX, FIX_PULLS_MAX): test/stageWaits.test.ts holds them together. */
-export const FIX_RUN = { each: 3, fixes: 10 };
 /** A try that began this long ago, with no end in the records, still runs. */
 const WORKS_S = 3 * 3600;
 /** The map's name of each line of the videos. */
@@ -39,7 +38,7 @@ const areaOf = (o: OrderRow) => (typeof o.area === 'string' ? o.area.toLowerCase
  */
 export function fixRuns(asked: readonly string[], order: readonly OrderRow[], fixesWait: number): Map<string, number | 'group' | 'fixes'> {
   const out = new Map<string, number | 'group' | 'fixes'>();
-  const full = fixesWait > FIX_RUN.fixes;
+  const full = fixesWait > FLOW_LIMITS.waiting;
   let rows: OrderRow[] = [...asked.map((issue) => order.find((o) => o.issue === issue) ?? { issue }), ...order.filter((o) => !asked.includes(o.issue))];
   const groups = new Set<number>();
   for (const o of rows) {
@@ -49,7 +48,7 @@ export function fixRuns(asked: readonly string[], order: readonly OrderRow[], fi
   rows = rows.filter((o) => !out.has(o.issue));
   for (let run = 1; rows.length; run += 1) {
     const areas = new Set<string>();
-    let room = FIX_RUN.each;
+    let room = FLOW_LIMITS.issues;
     for (const o of rows) {
       if (!room) break;
       const area = areaOf(o), group = o.group ?? null, wanted = asked.includes(o.issue);
@@ -111,7 +110,7 @@ export function waitsOf(issues: readonly IssueFacts[], at: ReadonlyMap<number, s
   const open = issues.filter(isOpen), inFix = open.filter((i) => at.get(i.n) === 'fix');
   const fixesWait = prs.filter((p) => p.state === 'open' && p.team).length;
   const runs = facts.order && fixRuns(inFix.filter((i) => i.asked).map((i) => `LAN-${i.n}`), facts.order, fixesWait);
-  const out: Waits = { issues: {}, videos: {}, ids: [], tries: {}, each: { fix: { n: FIX_RUN.each } }, fixes: { wait: fixesWait, most: FIX_RUN.fixes },
+  const out: Waits = { issues: {}, videos: {}, ids: [], tries: {}, each: { fix: { n: FLOW_LIMITS.issues } }, fixes: { wait: fixesWait, most: FLOW_LIMITS.waiting },
     flow: flowOf(past, facts.line), days: Math.max(1, (now - past.from) / 86_400) };
   for (const i of open) {
     const id = `LAN-${i.n}`, stage = at.get(i.n) ?? '', steps = facts.line?.[id] ?? [], wait = issueWait(i, stage, steps);

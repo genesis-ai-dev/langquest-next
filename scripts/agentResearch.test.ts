@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ACTIONS, checkReport, DECISIONS, itemDescription, LIMITS, TITLE_PREFIX } from './agent-research.mjs';
 import { TEAM_LIMITS } from './research-team.mjs';
 import { FIX_MAX, researchToTake, stepsOf, untriedToTake } from './user-issues.mjs';
 import { DIAGRAM } from './watch-model.mjs';
 import { DIAGRAM as SERVER_DIAGRAM, parseLooked, RESEARCH_ACTIONS, RESEARCH_DECISIONS, RESEARCH_TEXT } from '../server/userIssues';
+
+// The limits and the rules of a flow that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('./flow.mjs', () => import('./testFlow'));
+vi.mock('./flow.json', () => import('./testFlow.json'));
 
 /** The research team (docs/agent-team.md "The research team"): the lead's report is a claim the script checks. */
 const context = { issues: [{ issue: 'LAN-12' }], items: [{ tag: 'known-item', issue: 'LAN-40', decision: 'recommend' }] };

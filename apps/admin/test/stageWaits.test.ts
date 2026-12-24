@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { FIX_MAX, FIX_PULLS_MAX, fixPullsWaiting, orderToTake, orderWhilePullsWait } from '../../../scripts/user-issues-fix.mjs';
+import { FLOW_LIMITS } from '../../../server/flow';
 import type { Waits } from '../map/host';
 import { alarmsOf, bandOf, inOrder, rowsOf, runsOf, shareBand, trafficOf, type Row } from '../map/stuck';
 import { TODAY } from '../map/today';
 import { fixPrs } from '../src/sources/fixes';
 import type { LineStep } from '../src/sources/issueLine';
 import { stageMapData, type IssueFacts, type StageFacts } from '../src/sources/stageMap';
-import { FIX_RUN, fixRuns, flowOf, issueWait, type OrderRow } from '../src/sources/stageWaits';
+import { fixRuns, flowOf, issueWait, type OrderRow } from '../src/sources/stageWaits';
 import { usualDay } from '../src/sources/videoStages';
 import { VS_LOGIC } from '../src/pageVideoStages';
 import type { Videos } from '../src/sources/videos';
@@ -18,7 +19,7 @@ const row = (n: number, over: Partial<OrderRow> = {}): OrderRow => ({ issue: `LA
 
 describe('the runs of the fix team', () => {
   it('has the limits of the fix team itself', () => {
-    expect(FIX_RUN).toEqual({ each: FIX_MAX, fixes: FIX_PULLS_MAX });
+    expect([FLOW_LIMITS.issues, FLOW_LIMITS.waiting]).toEqual([FIX_MAX, FIX_PULLS_MAX]);
   });
 
   it('gives the next run the same issues as the fix team takes', () => {
