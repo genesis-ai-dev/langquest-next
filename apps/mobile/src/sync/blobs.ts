@@ -320,12 +320,14 @@ export class BlobStore {
   /**
    * Promote a verified staging file to its trusted name (an atomic rename on
    * the same volume) and index it. Callers verify first; this does not.
+   * `moveSync`, here and in `ingest`: `move` answers before the file is there,
+   * and a move that failed would be indexed as here and never told.
    */
   commitStaged(ref: StoredFile, size: number, nearby = false): void {
     const staged = this.stagingFor(ref, nearby);
     const dest = this.fileFor(ref);
     if (dest.exists) staged.delete();
-    else staged.move(dest);
+    else staged.moveSync(dest);
     this.markPresent(ref.hash, size, ref.format);
   }
 
@@ -639,7 +641,7 @@ export class BlobStore {
     const ref: RecordingFile = { hash, format };
     const dest = this.fileFor(ref);
     await beforeMove?.(ref, bytes.byteLength);
-    if (!dest.exists) src.move(dest);
+    if (!dest.exists) src.moveSync(dest);
     else src.delete();
     this.markPresent(hash, bytes.byteLength, format);
     return { ref, size: bytes.byteLength };

@@ -167,6 +167,15 @@ const boundCommandIds = [
   ].map((selector) => ({ selector, message: SPEC_ID_MESSAGE }))
 ];
 
+/**
+ * expo-file-system's plain names answer a promise: the file is moved, copied or written on another thread, later. Left
+ * unawaited, the code after says a file is here that is not, and a failure reaches nobody (2026-12-24).
+ */
+const filesMovedFirst = ['ExpressionStatement', "UnaryExpression[operator='void']"].map((parent) => ({
+  selector: `${parent} > CallExpression[callee.property.name=/^(move|copy|write|writeBytes)$/]`,
+  message: 'This answers before the file is there, and a failure would go unseen: use moveSync, copySync, writeSync or writeBytesSync, or await it.'
+}));
+
 const hookExportsOnly = [
   `ExportNamedDeclaration > FunctionDeclaration[id.name!=${HOOK_EXPORT}]`,
   `ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[id.name!=${HOOK_EXPORT}]`,
@@ -278,11 +287,11 @@ export default [
   { files: ['apps/mobile/src/**/*.tsx'], ignores: [HOOKS], rules: { 'react-refresh/only-export-components': ['error', { allowConstantExport: true }] } },
   { files: ['apps/mobile/src/screens/*.tsx'], rules: { 'react-refresh/only-export-components': ['error', { allowConstantExport: true, allowExportNames: ['contracts'] }] } },
   // no-restricted-syntax does not merge across blocks either, so each block has every list it needs.
-  { files: ['apps/mobile/src/**/*.tsx'], rules: { 'no-restricted-syntax': ['error', ...boundCommandIds, ...nearbyOnPhones] } },
-  { files: [HOOKS], rules: { 'no-restricted-syntax': ['error', ...hookExportsOnly, ...boundCommandIds, ...nearbyOnPhones] } },
-  { files: ['apps/mobile/src/**/*.ts'], ignores: [HOOKS], rules: { 'no-restricted-syntax': ['error', ...noHookExports, ...boundCommandIds, ...nearbyOnPhones] } },
+  { files: ['apps/mobile/src/**/*.tsx'], rules: { 'no-restricted-syntax': ['error', ...boundCommandIds, ...filesMovedFirst, ...nearbyOnPhones] } },
+  { files: [HOOKS], rules: { 'no-restricted-syntax': ['error', ...hookExportsOnly, ...boundCommandIds, ...filesMovedFirst, ...nearbyOnPhones] } },
+  { files: ['apps/mobile/src/**/*.ts'], ignores: [HOOKS], rules: { 'no-restricted-syntax': ['error', ...noHookExports, ...boundCommandIds, ...filesMovedFirst, ...nearbyOnPhones] } },
   // The same lists for a phone's files, which may import the nearby entries.
-  { files: [`apps/mobile/src/**/*.${PHONE}.tsx`], ignores: [PHONE_HOOKS], rules: { 'no-restricted-syntax': ['error', ...boundCommandIds] } },
-  { files: [PHONE_HOOKS], rules: { 'no-restricted-syntax': ['error', ...hookExportsOnly, ...boundCommandIds] } },
-  { files: [`apps/mobile/src/**/*.${PHONE}.ts`], ignores: [PHONE_HOOKS], rules: { 'no-restricted-syntax': ['error', ...noHookExports, ...boundCommandIds] } }
+  { files: [`apps/mobile/src/**/*.${PHONE}.tsx`], ignores: [PHONE_HOOKS], rules: { 'no-restricted-syntax': ['error', ...boundCommandIds, ...filesMovedFirst] } },
+  { files: [PHONE_HOOKS], rules: { 'no-restricted-syntax': ['error', ...hookExportsOnly, ...boundCommandIds, ...filesMovedFirst] } },
+  { files: [`apps/mobile/src/**/*.${PHONE}.ts`], ignores: [PHONE_HOOKS], rules: { 'no-restricted-syntax': ['error', ...noHookExports, ...boundCommandIds, ...filesMovedFirst] } }
 ];

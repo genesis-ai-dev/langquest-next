@@ -27,6 +27,8 @@ vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('../src/diagnostics/report', () => ({ noteExpected: (where: string, _e: unknown, code?: string) => { noted.push({ where, code }); } }));
 vi.mock('../src/diagnostics/diagnostics', () => ({ timedTransfer: async (_dir: string, _where: unknown, run: () => Promise<unknown>) => run() }));
 vi.mock('expo-file-system', () => {
+  // Kept before any test takes the clock over.
+  const later = setTimeout;
   class File {
     name: string;
     constructor(dir: { path: string } | string, name?: string) {
@@ -37,7 +39,9 @@ vi.mock('expo-file-system', () => {
     get size() { return sizes.get(this.name) ?? 1; }
     get modificationTime() { return times.get(this.name) ?? 0; }
     delete() { disk.delete(this.name); }
-    move(dest: File) { disk.set(dest.name, disk.get(this.name) ?? ''); disk.delete(this.name); times.set(dest.name, Date.now()); if (raw.has(this.name)) { raw.set(dest.name, raw.get(this.name)!); raw.delete(this.name); } }
+    /** As the library's: the file moves on another thread, some time after this answers. */
+    async move(dest: File) { await new Promise((done) => { later(done, 50); }); this.moveSync(dest); }
+    moveSync(dest: File) { disk.set(dest.name, disk.get(this.name) ?? ''); disk.delete(this.name); times.set(dest.name, Date.now()); if (raw.has(this.name)) { raw.set(dest.name, raw.get(this.name)!); raw.delete(this.name); } }
     async bytes() { return raw.get(this.name) ?? new TextEncoder().encode(disk.get(this.name) ?? ''); }
     static async downloadFileAsync(url: string, dest: File) {
       net.fetched.push(url);
@@ -116,6 +120,23 @@ describe('study files from a teammate\'s phone', () => {
     kvFails.set = true;
     await expect(give(links, 'https://fia.bible/a.mp3')).rejects.toThrow();
     expect(folder.hasStudyFile('https://fia.bible/a.mp3')).toBe(false);
+  });
+
+  it("a teammate's file is under its address's name by the time it is said to be here, and so is the one fetched in its place", async () => {
+    const { folder, links } = await load();
+    const url = 'https://fia.bible/a.mp3';
+    // Whether the disk had the file, each time the folder was told it is here.
+    const had: boolean[] = [];
+    const { present } = folder.studyFolder;
+    const set = present.set.bind(present);
+    present.set = (name, uri) => { had.push(disk.has(name)); return set(name, uri); };
+    folder.setStudyWanted(new Map([['luke1', [url]]]), false, null, ['luke1']);
+    links.lacking([url]);
+    await give(links, url);
+    expect(had).toEqual([true]);
+    folder.setStudyWanted(new Map([['luke1', [url]]]), true, null, ['luke1']);
+    await vi.waitFor(() => { expect(had.length).toBe(2); }, { timeout: folder.STUDY_NEWS_MS + 1000 });
+    expect(had).toEqual([true, true]);
   });
 
   it('a phone under a cover takes only what its own kept passages need (decision 171)', async () => {
