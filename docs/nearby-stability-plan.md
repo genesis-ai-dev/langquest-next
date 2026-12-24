@@ -68,13 +68,12 @@ Built. It replays the test above in 44 minutes (the middle of 12 rooms;
 **2. The scorecard** (`npm run diag -- room-test <org> <from> <to>`): the
 same measures, worked out from a real test's diagnostics. Built.
 
-**3. Several emulators with the app's real radio code.** Tried on
-2026-12-23: three Android emulators ran the module's own Kotlin against each
-other over Bluetooth, Wi-Fi Direct and a hotspot, and in 45 rounds 44 passed.
-They cannot be iPhones, and show nothing of range or real speed. Not in the
-repository yet: next would be `NearbyRoom` over it, with phones cut off
-midway. It found the stall in section 4 and one fault in the Android module
-that is still open (section 5).
+**3. Several emulators with the app's real radio code**
+(`npm run fleet:radios`, [fleet-simulation.md](./fleet-simulation.md), Real
+radios). The simulator's rooms, with the module's own Kotlin on three Android
+emulators in place of the modelled radios, over Bluetooth, Wi-Fi Direct and a
+hotspot, with phones cut off midway. They cannot be iPhones, and show nothing
+of range, other radios nearby or real speed. Built. What it found is section 5.
 
 **4. Real phones**, for what only they show: how fast each phone takes files,
 how often iOS's join fails, two pairs on the air at once.
@@ -94,7 +93,7 @@ a measure of section 2. How each works is in
 | A phone that only gives files stays between its team's turns, and does not stop as idle | 1 |
 | A phone that waits is told so, and not "Up to date" | 3 |
 | A phone asks again in the same session for what it has come to want | 2 |
-| A file that goes nowhere ends its session in about a minute, not ten | 2, 5 |
+| A file that goes nowhere ends its session in one to two and a half minutes, not ten | 2, 5 |
 | Each file costs an Android less (not measured on a phone yet) | the whole length |
 
 The middle room of 12 (8 for eight phones), before and after, in minutes.
@@ -120,7 +119,66 @@ minute in the middle room, and for up to three in the slowest in ten (3).
 five phones, 58% of the phones still waited longer than that once, against 82%
 before. One pair shares at a time, so no rule about turns gets there.
 
-## 5. What is still open
+## 5. What real Android radios showed
+
+Three emulators, 2026-12-24. Times come from the Mac they ran on: read them as
+order and proportion, not as what a phone takes.
+
+**Do turns work?** Yes. Two phones took a book of 60 files from a third, in
+turns of 20 seconds: everyone had everything after 2.0 minutes, and in 1.8 to
+2.3 in six simulated rooms of the same kind. The pair came back after stepping
+aside, the phone that waited got in each time, and none of 13 connections
+failed. With the fixes below: 1.9 minutes, none of 9. With the time a pair
+steps aside cut from 25 seconds to 8, one phone took three turns in a row, so
+the 25 stay.
+
+**A phone vanishes in the middle of a session.** How long the other was held,
+answering "busy" to the third:
+
+| | Held for |
+| --- | --- |
+| Wi-Fi Direct, between two files | 64 and 73 seconds |
+| Hotspot, in the middle of an 8 MB file, as it was | over 90 seconds when the run was ended; by the rule, 460 |
+| The same, with the limit changed | 144 seconds |
+| Bluetooth, in the middle of a document | 3 seconds; 1 when only LangQuest was closed |
+
+Android tells a phone that is sending nothing of the other's end, so a limit
+decides. It allowed for a file at 20 KB/s. It is 100 KB/s now, still 17 times
+slower than the slowest phone in section 1, so a file of 8 MB holds a phone
+for about two and a half minutes and one of 1.4 MB for about one and a half.
+LangQuest closed, not vanished, is noticed at once on every link tried. The phone
+that waited got in within about ten seconds each time.
+
+**A connection opened again right after its close.** A real fault. Android
+keeps a connection for about a second after a pipe closes, and a phone that
+connected again within it was let in while the other was never told: 31 of 32
+times when only the connecting phone had closed. It then waited 8 seconds for
+an answer. Fixed on both platforms: none of 60 on Android after. The iPhone's
+code had the same step; its fix is tested as a rule, not on a phone.
+
+**A second fault, found on the way: an Android that is connected to sent 20
+bytes at a time over Bluetooth**, whatever size the two had agreed, because
+the size was agreed before the pipe that should have kept it was there. It
+sent at 27 KB/s where the connecting phone sent at 46; fixed, 47. On real
+phones each packet waits for its turn on the air, so the difference may be far
+larger. Text and events go this way until Wi-Fi is up, and all of them do when
+it does not come up; files never do.
+
+Both faults are in the phones' own code, so **they need a store build**. The
+limit is not, and goes out with an app update.
+
+**Left as it is:** over Bluetooth the third phone, which waited, lost 45 seconds
+more. It called the phone that had just gone, and a call that nobody answers
+is tried three times, 15 seconds each. In 60 simulated rooms one try in place
+of three changed nothing that can be told from chance, and it could cost a
+phone at the edge of range its connection.
+
+The simulator was wrong in one thing: it let a short message through behind a
+stuck file, where the radios hold it back. Corrected. With that and the new
+limit the room where one walks off takes as long as in section 4, and the
+longest wait in the slowest room in ten is 4.5 minutes, not 4.8.
+
+## 6. What is still open
 
 - **One phone serving several at once.** The only thing that would make a
   whole book much quicker for five phones and more. Large.
@@ -129,8 +187,6 @@ before. One pair shares at a time, so no rule about turns gets there.
   says what section 4's change brought.
 - **An iPhone's owner is asked to join a network more often**: 9 times in
   the replay, against 4. iOS asks for each new network.
-- **A pipe the other phone is never told of** (`GattPipes.kt`,
-  `onDescriptorWriteRequest`), when a connection is opened again within about
-  a third of a second of its close. Seen on emulators only; whether the app
-  opens one so soon is not known. Fixing it needs a store build.
+- **A store build with section 5's two Bluetooth fixes.** Whether text goes
+  faster between real phones is then read from their diagnostics.
 - **A real test with this version**, scored and set beside the one above.

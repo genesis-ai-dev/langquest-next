@@ -103,6 +103,7 @@ export const GROUPS = [
     scripts: {
       fleet: 'a fleet of phones on simulated time (docs/fleet-simulation.md)',
       'fleet:room': 'rooms of phones that share nearby, on simulated time (docs/fleet-simulation.md, Rooms)',
+      'fleet:radios': 'one of those rooms on real Android radios, three emulators on a Mac (docs/fleet-simulation.md, Real radios)',
       'fleet:baselines': 'every fleet scenario, into docs/fleet-baselines.md',
       'fleet:guard': 'the nightly fleet runs, held to scripts/fleet/expected.json (--update to accept)',
       'bench:core': 'the fold, the views and snapshots in core',

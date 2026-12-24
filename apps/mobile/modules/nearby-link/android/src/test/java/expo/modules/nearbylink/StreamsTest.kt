@@ -100,6 +100,46 @@ class StreamsTest {
     assertNull(ends["BB"])
   }
 
+  /**
+   * Why: a phone that closed a pipe and opened another within about a second was let in, and nobody here was told: Android
+   * keeps the connection that long, so the old pipe was still at the address. The dialling phone then waited eight seconds
+   * for an answer (three emulators, 2026-12-24). The newer pipe takes the place, and the old one is handed back to be ended.
+   */
+  @Test fun aPipeOpenedAgainBeforeTheOldConnectionEndedTakesItsPlace() {
+    val ends = PipeEnds<Any>()
+    val old = Any()
+    val newer = Any()
+    assertNull(ends.put("AA", old))
+    assertSame(old, ends.put("AA", newer))
+    assertSame(newer, ends["AA"])
+    // The old one's own late close touches nothing of the newer.
+    assertFalse(ends.remove("AA", old))
+    assertSame(newer, ends["AA"])
+  }
+
+  /**
+   * Why: the two phones agree on a packet size before the pipe opens, and what was agreed went to the pipe, which was not
+   * there yet. So every Android that answered sent 20 bytes at a time for the whole session, where 512 fit (2026-12-24).
+   */
+  @Test fun theSizeAgreedBeforeThePipeOpensHoldsForItAndForTheNextOneOnThatConnection() {
+    val ends = PipeEnds<Any>()
+    val pipe = Any()
+    assertEquals(23, ends.mtu("AA"))
+    ends.agreed("AA", 517)
+    ends.put("AA", pipe)
+    assertEquals(517, ends.mtu("AA"))
+    assertEquals(512, GattChunks.sizeFor(ends.mtu("AA")))
+    assertEquals(23, ends.mtu("BB"))
+    // The pipe goes and the connection stays: it agrees on nothing again.
+    assertTrue(ends.remove("AA", pipe))
+    assertEquals(517, ends.mtu("AA"))
+    ends.put("AA", pipe)
+    // The connection goes, and with it what it agreed on.
+    assertSame(pipe, ends.disconnected("AA"))
+    assertNull(ends["AA"])
+    assertEquals(23, ends.mtu("AA"))
+  }
+
   @Test fun everyWriteAsksUnlessSomeAreSpared() {
     val all = AckPace(0)
     assertTrue((1..5).all { all.asks(1) })

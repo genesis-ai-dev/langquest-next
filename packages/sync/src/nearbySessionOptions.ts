@@ -18,7 +18,10 @@ export interface NearbySessionTunables {
   stallMs: number;
   /** The same while a file is moving, for which a link says nothing until it ends: the most, and what one of unknown size gets. */
   fileStallMs: number;
-  /** Bytes a second a file moves at the least: one whose size is known gets its time at this beside `stallMs` (`stallAfter`). */
+  /**
+   * Bytes a second a file moves at the least: one whose size is known gets its time at this beside `stallMs` (`stallAfter`).
+   * The slowest phone measured moves 17 times this, 1.4 MB in 0.83 seconds (docs/nearby-stability-plan.md, section 1).
+   */
   fileSlowest: number;
   /** Dropped pages in one session before `bye` with `busy`. */
   busyAfterDrops: number;
@@ -45,7 +48,7 @@ export interface NearbySessionTunables {
 }
 
 export const NEARBY_SESSION_DEFAULTS: NearbySessionTunables = {
-  openCloseMinMs: 2_000, openCloseMaxMs: 6_000, replyMs: 8_000, stallMs: 60_000, fileStallMs: 600_000, fileSlowest: 20_000, busyAfterDrops: 36, backupLimitMs: 120_000, turnMs: 180_000, lookAgainMs: 10_000, attemptMs: 30_000, askMs: 60_000, byeMs: 2_000, handOnMaxSteps: 1_000, joinTapMs: 180_000
+  openCloseMinMs: 2_000, openCloseMaxMs: 6_000, replyMs: 8_000, stallMs: 60_000, fileStallMs: 600_000, fileSlowest: 100_000, busyAfterDrops: 36, backupLimitMs: 120_000, turnMs: 180_000, lookAgainMs: 10_000, attemptMs: 30_000, askMs: 60_000, byeMs: 2_000, handOnMaxSteps: 1_000, joinTapMs: 180_000
 };
 
 export interface NearbySessionOptions {

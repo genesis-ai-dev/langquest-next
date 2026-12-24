@@ -5,5 +5,5 @@
     "exactOptionalPropertyTypes": false,
     "noUncheckedIndexedAccess": false
   },
-  "include": ["*.ts"]
+  "include": ["*.ts", "../radios/*.ts"]
 }

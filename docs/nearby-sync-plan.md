@@ -1475,6 +1475,15 @@ never wait for one. A phone says by its GATT characteristic that it takes such w
 one fails its frame's tag and so ends the link (`TAG_FAILED`); no two real phones have tried it
 yet, and 0 in an app update takes it back.
 
+What the answering phone keeps of a connection (`PipeEnds`, from the first store build after
+2026-12-24). Android holds a connection for about a second after a pipe closes, so a phone that
+dials again within it does so over the same one, and nothing says that the first pipe ended: the
+newer pipe takes the older one's place, and the older one is ended. The size of a packet is agreed
+once for each connection, before the pipe opens, so it is kept for the connection and not for the
+pipe. Before that build the answerer said nothing of a pipe reopened so soon, and the dialling
+phone waited `replyMs` for it; and an Android that answered sent 20 bytes at a time, whatever was
+agreed.
+
 The same call says two things of a Wi-Fi link (`NEARBY_LINKS`, from the first store build after
 2026-12-11; section 15.25). `deadAfterMs`, 30 seconds: a link whose other phone gives no sign of
 life for about that long counts as gone. Both phones set TCP keepalive's own times from it (a
@@ -6529,9 +6538,10 @@ time, and for as long as it has files. What changed, all of it JavaScript in syn
 - **Asking again** (`lookAgainMs`, 10 seconds; `askForMore`). A phone listed what it wanted once, as the files began, and
   again only if text came in that session. In the test one sat for 11 minutes with a teammate that held all 719 files it
   lacked, and took none. Now, while the other still takes files, it looks again for what it has come to want.
-- **A file that goes nowhere** (`stallAfter`, `fileSlowest`, 20 KB/s). An Android that is sending to a phone that went out
+- **A file that goes nowhere** (`stallAfter`, `fileSlowest`, 100 KB/s). An Android that is sending to a phone that went out
   of range hears nothing of it from the system, and any file had 10 minutes before the session counted as stalled, all of
   them `busy` to everyone else. Now a file has a minute and the time its size needs, at most the same 10 minutes.
+  It was 20 KB/s at first, which held a phone for nearly eight minutes over a file of 8 MB (emulators, 2026-12-24).
 - **Each file costs the receiving phone less** (app). A file took an Android 0.46 to 0.7 seconds beside its bytes, and an
   iPhone 0.05. The Map now hears of files coming every 2 seconds (`NEARBY_SAVE_PROGRESS_MS`), the study files' listeners
   are told of a teammate's files together (`TEAMMATE_NEWS_MS`), a file's kind is read from its first bytes, and each

@@ -14,9 +14,8 @@ import {
 } from '../../../apps/mobile/src/nearby/nearbyRunModel';
 import { movedAnything, runAfter, runOver, runStarted, runTakes, type ShareRun, type ShareRunHeard } from '../../../apps/mobile/src/nearby/shareRunModel';
 import { teammateRowsOf } from '../../../apps/mobile/src/nearby/shareNearbyModel';
-import type { RoomAir } from './air';
 import { between, type PersonModel, type PhoneModel } from './field';
-import { LANG, ORG, type World } from './world';
+import { LANG, ORG, type RadiosOfRoom, type World } from './world';
 
 /**
  * One phone in the room (docs/fleet-simulation.md, Rooms): the app's own language session, file moves, room and nearby
@@ -110,7 +109,7 @@ export class RoomPhone {
   private readonly changedFiles = new Set<() => void>();
   private diskVersion = 0;
 
-  constructor(readonly spec: PhoneSpec, private readonly world: World, private readonly air: RoomAir) {
+  constructor(readonly spec: PhoneSpec, private readonly world: World, private readonly air: RadiosOfRoom) {
     this.random = world.random.fork(`phone:${spec.id}`);
     this.crypto = fakeSigner(`room:${world.seed}:${spec.id}`);
   }

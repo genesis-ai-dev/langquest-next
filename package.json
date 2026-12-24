@@ -78,6 +78,7 @@
     "listening:demo": "tsx --tsconfig server/tsconfig.json server/listeningDemo.ts",
     "fleet": "node --max-old-space-size=16384 --import tsx scripts/fleet/run.ts",
     "fleet:room": "tsx scripts/fleet/room/run.ts",
+    "fleet:radios": "node --import tsx scripts/fleet/radios/run.ts",
     "fleet:baselines": "tsx scripts/fleet/baselines.ts",
     "fleet:guard": "node --max-old-space-size=16384 --import tsx scripts/fleet/guard.ts",
     "bench:core": "tsx scripts/bench/core.ts",
