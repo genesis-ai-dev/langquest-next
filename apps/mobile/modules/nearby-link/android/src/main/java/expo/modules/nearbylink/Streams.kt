@@ -66,19 +66,39 @@ interface Transport {
 }
 
 /**
- * A GATT server's pipes, by device address. Not locked: its owner holds its own lock. A pipe that
- * ends removes itself only (`remove(address, end)`), because the device may have reconnected
- * since and hold a newer pipe at the same address.
+ * A GATT server's pipes, by device address, and the packet size (MTU) each device's connection
+ * agreed on. Not locked: its owner holds its own lock. A pipe that ends removes itself only
+ * (`remove(address, end)`), because the device may have reconnected since and hold a newer pipe at
+ * the same address. The size is the connection's and not the pipe's: it is agreed on before the
+ * pipe opens, and one connection can carry one pipe after another.
  */
 class PipeEnds<E : Any> {
   private val byAddress = HashMap<String, E>()
+  private val mtus = HashMap<String, Int>()
 
   operator fun get(address: String): E? = byAddress[address]
   fun has(address: String): Boolean = byAddress.containsKey(address)
-  fun put(address: String, end: E) { byAddress[address] = end }
 
-  /** Whatever pipe the device holds now: for what the system says about the device itself. */
+  /**
+   * A device opened a pipe. Gives back the one it had, for the caller to end: a device that closed
+   * a pipe and dials again within about a second does so over the same connection, so the system
+   * never said that the first was over.
+   */
+  fun put(address: String, end: E): E? = byAddress.put(address, end)
+
+  /** Whatever pipe the device holds now: it turned its notifications off. */
   fun remove(address: String): E? = byAddress.remove(address)
+
+  fun agreed(address: String, mtu: Int) { mtus[address] = mtu }
+
+  /** Bluetooth's own smallest until the connection agrees on more. */
+  fun mtu(address: String): Int = mtus[address] ?: 23
+
+  /** The device's connection ended, and with it whatever pipe it holds and the size it agreed on. */
+  fun disconnected(address: String): E? {
+    mtus.remove(address)
+    return byAddress.remove(address)
+  }
 
   /** This pipe only, if it is still the one at its address. */
   fun remove(address: String, end: E): Boolean {
@@ -87,7 +107,10 @@ class PipeEnds<E : Any> {
     return true
   }
 
-  fun takeAll(): List<E> = byAddress.values.toList().also { byAddress.clear() }
+  fun takeAll(): List<E> = byAddress.values.toList().also {
+    byAddress.clear()
+    mtus.clear()
+  }
 }
 
 /**

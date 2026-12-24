@@ -109,6 +109,23 @@ final class StreamsTests: XCTestCase {
     XCTAssertNil(ends["BB"])
   }
 
+  /**
+   * Why: a phone that closed a pipe and opened another within about a second was let in, and nobody here was told, because
+   * the old pipe was still under its name (Androids, 2026-12-24). The newer pipe takes the place, and the old one is handed
+   * back to be ended.
+   */
+  func testAPipeOpenedAgainBeforeTheOldConnectionEndedTakesItsPlace() {
+    final class End {}
+    let ends = PipeEnds<End>()
+    let old = End()
+    let newer = End()
+    XCTAssertNil(ends.put("AA", old))
+    XCTAssertTrue(ends.put("AA", newer) === old)
+    XCTAssertTrue(ends["AA"] === newer)
+    XCTAssertFalse(ends.remove("AA", end: old))
+    XCTAssertTrue(ends["AA"] === newer)
+  }
+
   func testAPipeTransportReadsItsQueueAndWritesChunks() throws {
     let q = ByteQueue(1000)
     var sent: [[UInt8]] = []

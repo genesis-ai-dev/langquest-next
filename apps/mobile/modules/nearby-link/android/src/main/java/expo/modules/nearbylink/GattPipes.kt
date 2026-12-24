@@ -63,7 +63,6 @@ class GattServerPipes(
   private val opened: (Transport, ByteArray) -> Unit,
 ) {
   private class End(val device: BluetoothDevice, val queue: ByteQueue, val salt: ByteArray) {
-    @Volatile var mtu = 23
     @Volatile var gone = false
     /** A write held back until the reader made room. */
     var heldRequest: Int? = null
@@ -90,11 +89,11 @@ class GattServerPipes(
     }
 
     override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
-      if (newState == BluetoothProfile.STATE_DISCONNECTED) dropAt(device.address)
+      if (newState == BluetoothProfile.STATE_DISCONNECTED) lock.withLock { ends.disconnected(device.address) }?.let { finish(it) }
     }
 
     override fun onMtuChanged(device: BluetoothDevice, mtu: Int) {
-      lock.withLock { ends[device.address]?.mtu = mtu }
+      lock.withLock { ends.agreed(device.address, mtu) }
     }
 
     override fun onDescriptorWriteRequest(
@@ -106,13 +105,14 @@ class GattServerPipes(
       if (responseNeeded) server?.sendResponse(device, requestId, if (ours) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_FAILURE, 0, null)
       if (!ours) return
       if (!on) return dropAt(device.address)
+      var before: End? = null
       val end = lock.withLock {
         val current = salt ?: return
-        if (ends.has(device.address)) return
         val queue = ByteQueue(tune().pipeBytes) { drained(device.address) }
-        End(device, queue, current.copyOf()).also { ends.put(device.address, it) }
+        End(device, queue, current.copyOf()).also { before = ends.put(device.address, it) }
       }
-      opened(PipeTransport(end.queue, { end.mtu }, { notify(end, it) }, { disconnect(end) }), end.salt)
+      before?.let { finish(it) }
+      opened(PipeTransport(end.queue, { lock.withLock { ends.mtu(device.address) } }, { notify(end, it) }, { disconnect(end) }), end.salt)
     }
 
     override fun onCharacteristicWriteRequest(
@@ -223,7 +223,7 @@ class GattServerPipes(
     server?.sendResponse(held.first.device, held.second, BluetoothGatt.GATT_SUCCESS, 0, null)
   }
 
-  /** What the system says about a device: whatever pipe it holds now goes. */
+  /** A device turned its notifications off: whatever pipe it holds now goes. */
   private fun dropAt(address: String) {
     lock.withLock { ends.remove(address) }?.let { finish(it) }
   }
@@ -240,8 +240,14 @@ class GattServerPipes(
     notifyLock.withLock { sent.signalAll() }
   }
 
+  /** Ends the connection with the pipe, unless the device has opened a newer pipe over it. */
   private fun disconnect(end: End) {
-    drop(end)
+    val newer = lock.withLock {
+      ends.remove(end.device.address, end)
+      ends.has(end.device.address)
+    }
+    finish(end)
+    if (newer) return
     try { server?.cancelConnection(end.device) } catch (_: Exception) {}
   }
 
