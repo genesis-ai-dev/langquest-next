@@ -512,7 +512,7 @@ async function fetchOne(url: string): Promise<void> {
     ]);
     const dest = new File(DIR, name);
     if (dest.exists) dest.delete();
-    staged.move(dest);
+    staged.moveSync(dest);
     return { bytes: dest.size, uri: dest.uri };
   };
   const where = tallyAs;

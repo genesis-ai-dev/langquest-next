@@ -204,7 +204,7 @@ async function adoptKept(f: GuideFile, s: BlobStore): Promise<boolean> {
     else {
       const dest = s.fileFor(f);
       if (dest.exists) kept.delete();
-      else kept.move(dest);
+      else kept.moveSync(dest);
       s.markPresent(f.hash, bytes.byteLength, f.format);
     }
     studyFolder.present.delete(name);

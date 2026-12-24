@@ -296,7 +296,7 @@ export const nearbyStudyLinks: NearbyStudyLinks = {
     }
     const dest = new File(dir, name);
     if (dest.exists) dest.delete();
-    staged.move(dest);
+    staged.moveSync(dest);
     studyFolder.present.set(name, dest.uri);
     sizes.set(name, size);
     if (neededNow().has(url)) neededWordLeft -= size;
@@ -353,7 +353,7 @@ async function recheck(): Promise<void> {
         ]);
         const dest = new File(dir, name);
         if (dest.exists) dest.delete();
-        staged.move(dest);
+        staged.moveSync(dest);
         return { bytes: dest.size, uri: dest.uri };
       };
       try {
