@@ -124,7 +124,7 @@ export function issueMoves(issues: readonly IssueFacts[], steps: StageFacts['ste
 const LETTER: Record<string, string> = { f: 'film', l: 'look', p: 'vperson', c: 'change', t: 'testfilm', y: 'tube', n: 'youtube', o: 'youtube' };
 /** The stage a video most likely came from. */
 const BEFORE: Record<string, string[]> = {
-  film: ['vperson', 'change', 'look'], look: ['film'], vperson: ['look', 'change', 'testfilm'], change: ['vperson', 'look'], testfilm: ['change'],
+  film: ['vperson', 'change', 'look'], look: ['film', 'testfilm'], vperson: ['look', 'change', 'testfilm'], change: ['vperson', 'look'], testfilm: ['change'],
   tube: ['film', 'testfilm', 'look', 'vperson', 'change'], youtube: ['tube']
 };
 const stagesOf = (code: string) => [...new Set([...code].flatMap((c) => LETTER[c] ?? []))];

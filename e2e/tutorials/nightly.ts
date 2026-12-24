@@ -18,11 +18,16 @@
 // The channel's trailer (trailer/README.md) goes the same way: its screens
 // captured, and the film made again when its look changed.
 //
-//   npx tsx e2e/tutorials/nightly.ts --language fr --release <dir> --out <dir> [video ...]
+// A tutorial fix's test film (--test, on the fix's branch) is filmed the same way, and what the release would say of
+// it goes into <out>/made-<language>.json: once the fix is merged, take-test-films.ts puts that film in the release,
+// so the video is not filmed again. A test film the frame check held stays as it is too, while its video reads the
+// same (test-films.ts `staysHeld`).
+//
+//   npx tsx e2e/tutorials/nightly.ts --language fr --release <dir> --out <dir> [--test] [video ...]
 //
 // Videos named are filmed whatever their look ("trailer" for the trailer;
 // naming only others leaves it as it was). <dir> holds the release's
-// manifest-fr.json when there is one. Needs what make-videos.ts needs. Exits
+// manifest-fr.json and status-fr.json when there are. Needs what make-videos.ts needs. Exits
 // 1 when a video could not be tried, filmed or passed by the frame check; the
 // rest still go out, and a video that failed keeps its last film.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -38,16 +43,20 @@ import { lookOf, stepLooks, tryAgain } from './look';
 import { firstSentence, FRAME, PLAYLISTS, TRAILER_FRAME, youtubeText } from './playlists';
 import { TUNE } from './tune';
 import { importsOf, screenCode, stepScreens, type ScreenCode } from './screens';
+import { sayIn, scriptNow, scriptSource } from './said';
+import { madeName, staysHeld, type StatusEntry } from './test-films';
 import { TRAILER_DIR, trailerLook, trailerText } from './trailer/trailer';
-import { causeLine, readLog, scriptOf, slotsOf, whyFilm, type Cause, type Change, type Slot } from './why';
+import { causeLine, readLog, slotsOf, whyFilm, type Cause, type Change, type Slot } from './why';
 
 const args = process.argv.slice(2);
 const flag = (name: string) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
 const language = flag('--language') as ChannelLanguage | undefined;
 const releaseDir = flag('--release');
 const outDir = flag('--out');
+const testAt = args.indexOf('--test');
+const test = testAt >= 0 && args.splice(testAt, 1).length > 0;
 if (!language || !releaseDir || !outDir || !PLAYLISTS[language]) {
-  console.error('usage: npx tsx e2e/tutorials/nightly.ts --language <app language> --release <dir> --out <dir> [video ...]');
+  console.error('usage: npx tsx e2e/tutorials/nightly.ts --language <app language> --release <dir> --out <dir> [--test] [video ...]');
   process.exit(2);
 }
 // Videos named by hand are filmed whether or not they look changed: what the look cannot see (a sound, a colour).
@@ -58,9 +67,7 @@ const ids = (named ? args.filter((id) => id !== TRAILER) : Object.keys(TUTORIALS
 for (const id of ids) if (!TUTORIALS[id]) throw new Error(`No tutorial called ${id}`);
 const results = path.join('e2e', 'results', 'tutorials');
 mkdirSync(outDir, { recursive: true });
-const linesFile = path.join('e2e', 'tutorials', 'lines', `${language}.json`);
-const lines = language === 'en' || !existsSync(linesFile) ? {} : JSON.parse(readFileSync(linesFile, 'utf8')) as Record<string, string>;
-const say = (english: string) => (language === 'en' ? english : lines[english] ?? english);
+const say = sayIn(language);
 
 // What each video is filmed from tonight: the commit, its script, and the code that draws its screens (why.ts).
 const git = (...a: string[]) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -87,10 +94,6 @@ try {
 } catch (error) {
   console.log(`${language}: the screens' code could not be read (${String(error)}); nothing is slotted`);
 }
-const scriptFile = (id: string) => path.join('e2e', 'tutorials', `${id}.ts`);
-const scriptSource = (id: string) => (existsSync(scriptFile(id)) ? readFileSync(scriptFile(id), 'utf8') : '');
-/** A video's script tonight, in this language (why.ts `scriptOf`). */
-const scriptNow = (id: string) => scriptOf(scriptSource(id), TUTORIALS[id]!.steps.map((s) => (s.say ? say(s.say) : undefined)), TUTORIALS[id]!.speech ?? []);
 /** Its own files, and the helpers in this folder it imports: where a change to its script is found. */
 const scriptFiles = (id: string) => new Set([
   `e2e/tutorials/${id}.ts`, `e2e/tutorials/lines/${language}.json`,
@@ -103,6 +106,12 @@ const kept = new Map<string, Film>(
   (existsSync(manifestFile) ? readManifest(language, JSON.parse(readFileSync(manifestFile, 'utf8'))).films : [])
     .filter((f) => f.tutorial === TRAILER || (TUTORIALS[f.tutorial] && !TUTORIALS[f.tutorial]!.staff && !TUTORIALS[f.tutorial]!.notIn?.includes(language)))
     .map((f) => [f.tutorial, f])
+);
+
+// What the release's last status says of each video: a test film the frame check held is not filmed again as it is.
+const statusFile = path.join(releaseDir, `status-${language}.json`);
+const before = new Map<string, StatusEntry>(
+  (existsSync(statusFile) ? (JSON.parse(readFileSync(statusFile, 'utf8')) as { videos?: StatusEntry[] }).videos ?? [] : []).map((v) => [v.tutorial, v])
 );
 
 // The commit each video was last checked or filmed at: the changes merged since then slot it (why.ts).
@@ -136,7 +145,7 @@ if (untried.length) {
   for (const id of makeVideos(untried, true)) tried.add(id);
 }
 const looks = new Map([...tried].map((id) => [id, lookOf(stepsOf(id), language)]));
-const scripts = new Map(ids.map((id) => [id, scriptNow(id)]));
+const scripts = new Map(ids.map((id) => [id, scriptNow(id, say)]));
 // A film framed as films no longer are (FRAME) is made again whatever its look: no need to try it twice.
 const stale = (id: string) => kept.has(id) && kept.get(id)!.frame !== FRAME;
 // A video that looks changed is tried again, at most twice (look.ts tryAgain).
@@ -156,17 +165,25 @@ for (const [id, tries] of seen) looks.set(id, tries[tries.length - 1]!);
 const steps = new Map([...looks.keys()].map((id) => [id, stepLooks(stepsOf(id), language)]));
 // Why each video is filmed (why.ts): no film, named, framed as films no longer are, its script, its words on a screen.
 const why = new Map<string, Cause[]>();
+// The test films the frame check held whose video reads as it did in them: they wait for their next change.
+const stay = new Map<string, StatusEntry>();
 for (const id of ids) {
   if (!looks.has(id)) continue;
   const film = kept.get(id);
+  const last = before.get(id);
+  if (!named && last && staysHeld(last, { look: looks.get(id)!, script: scripts.get(id)!, frame: FRAME }, Date.now())) {
+    stay.set(id, last);
+    continue;
+  }
   const causes = whyFilm({
-    ...(film ? { film } : {}), named, frame: FRAME, tried: { look: looks.get(id)!, steps: steps.get(id)! }, script: scripts.get(id)!,
+    ...(film ? { film } : {}), named: named && !test, frame: FRAME, tried: { look: looks.get(id)!, steps: steps.get(id)! }, script: scripts.get(id)!,
     screens: stepScreens(TUTORIALS[id]!), scriptFiles: scriptFiles(id), changes: changesSince(film?.commit), code
   });
-  if (causes.length) why.set(id, causes);
+  if (causes.length || test) why.set(id, causes.length ? causes : [{ kind: 'asked' }]);
 }
 const changed = ids.filter((id) => why.has(id));
 console.log(`${language}: ${tried.size} of ${ids.length} tried (${triedAgain} tries again), ${changed.length} to film: ${changed.join(' ') || 'none'}`);
+if (stay.size) console.log(`${language}: ${stay.size} held test films read as they did, not filmed again: ${[...stay.keys()].join(' ')}`);
 for (const id of changed) console.log(`${language}: ${id}: ${why.get(id)!.map(causeLine).join('; ')}`);
 
 const filmed = changed.length ? makeVideos(changed, false) : new Set<string>();
@@ -231,25 +248,31 @@ const heldUp = new Set([...held.keys()].filter((id) => filmed.has(id) && !kept.h
 for (const id of heldUp) console.log(`${language}: ${id}: held, but put up all the same: the video has no film in ${language} yet`);
 const order = Object.keys(TUTORIALS);
 const now = new Date().toISOString();
-for (const id of filmed) {
-  if (held.has(id) && !heldUp.has(id)) continue;
+/** What the manifest says of a film made now. */
+function filmOf(id: string): Film {
   const tutorial = TUTORIALS[id]!;
-  const mp4 = path.join(results, language, `${id}.mp4`);
+  const mp4 = path.join(results, language!, `${id}.mp4`);
   const sha256 = createHash('sha256').update(readFileSync(mp4)).digest('hex');
   const seconds = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp4], { encoding: 'utf8' }));
   const who = GROUPS.find((g) => g.videos.includes(tutorial))!.who;
   const opening = tutorial.steps.find((s) => s.say)?.say;
   const text = youtubeText(
     say(tutorial.title), opening ? firstSentence(say(opening)) : '',
-    { language, tutorial: id, ...(tutorial.notIn ? { notIn: tutorial.notIn } : {}), names: videosNamed(tutorial).map((v) => ({ tutorial: v, title: say(TUTORIALS[v]!.title) })) },
+    { language: language!, tutorial: id, ...(tutorial.notIn ? { notIn: tutorial.notIn } : {}), names: videosNamed(tutorial).map((v) => ({ tutorial: v, title: say(TUTORIALS[v]!.title) })) },
     tutorial.tune ? TUNE.credit : undefined
   );
-  kept.set(id, {
+  return {
     tutorial: id, sha256, bytes: readFileSync(mp4).length, seconds: Math.max(1, Math.round(seconds)), ...text,
-    playlist: PLAYLISTS[language]![who], position: order.indexOf(id), look: looks.get(id)!, frame: FRAME,
+    playlist: PLAYLISTS[language!]![who], position: order.indexOf(id), look: looks.get(id)!, frame: FRAME,
     ...(head ? { commit: head } : {}), filmedAt: now, script: scripts.get(id)!, steps: steps.get(id)!, why: why.get(id)!
-  });
-  copyFileSync(mp4, path.join(outDir, filmName(language, id, sha256)));
+  };
+}
+const made = new Map([...filmed].map((id) => [id, filmOf(id)]));
+if (test) writeFileSync(path.join(outDir, madeName(language)), `${JSON.stringify({ language, commit: head ?? null, films: [...made.values()] }, null, 2)}\n`);
+for (const [id, film] of made) {
+  if (held.has(id) && !heldUp.has(id)) continue;
+  kept.set(id, film);
+  copyFileSync(path.join(results, language, `${id}.mp4`), path.join(outDir, filmName(language, id, film.sha256)));
 }
 // A film tried tonight that reads as it did is checked as of tonight: changes merged before now slot it no more.
 // One from before films kept their script, steps and commit takes tonight's as its own, once.
@@ -326,6 +349,8 @@ function stoppedAt(id: string): StoppedFilm | null {
 const slots = new Map<string, Slot[]>();
 const status = Object.keys(TUTORIALS).filter((id) => !TUTORIALS[id]!.staff && !TUTORIALS[id]!.notIn?.includes(language)).map((id) => {
   const film = kept.get(id);
+  const last = stay.get(id);
+  if (last) return last;
   // A video filmed tonight has answered what slotted it: its causes say which changes.
   const slot = tonight(id) === 'filmed' ? [] : slotsOf(stepScreens(TUTORIALS[id]!), changesSince(lastCheck.get(id)), code);
   if (slot.length) slots.set(id, slot);

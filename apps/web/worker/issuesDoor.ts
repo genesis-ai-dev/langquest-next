@@ -1,5 +1,6 @@
 import { REPOSITORY } from '../../../server/tutorialFeedback';
 import { serviceClient, type Env } from './env';
+import { claimedWorkflow } from './githubOidc';
 import type { GithubRun, OidcRule } from './githubOidc';
 
 /**
@@ -49,19 +50,6 @@ export interface IssuesDeps {
 }
 
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } });
-
-/** The workflow file a token says it is, before its signature is checked: which rule to check it against. */
-export function claimedWorkflow(token: string): string | null {
-  try {
-    const part = token.split('.')[1];
-    if (!part) return null;
-    const claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as { workflow_ref?: unknown };
-    const m = /\/\.github\/workflows\/([A-Za-z0-9._-]+\.yml)@/.exec(String(claims.workflow_ref ?? ''));
-    return m?.[1] ?? null;
-  } catch {
-    return null;
-  }
-}
 
 /** A refusal the doors make on purpose (SQLSTATE 22023), or data they cannot read: its words go back to the job. */
 export class IssuesRefused extends Error {}

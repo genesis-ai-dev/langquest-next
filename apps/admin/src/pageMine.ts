@@ -79,7 +79,7 @@ function replyPlain(text, max) {
 function replySaid(r) {
   if (r.kind === 'video') {
     if (r.result === 'open') return 'Opened pull request ' + r.pr + ' with the change to the video.';
-    if (r.result === 'merged') return 'Pull request ' + r.pr + ' merged. The video is filmed again.';
+    if (r.result === 'merged') return 'Pull request ' + r.pr + ' merged. Its test film is the new film.';
     if (r.result === 'closed') return 'Pull request ' + r.pr + ' was closed without a merge.';
     return 'Could not make the change.' + (r.answer ? ' ' + replyPlain(r.answer) : '');
   }

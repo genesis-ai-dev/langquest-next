@@ -4,7 +4,7 @@
  * videos wait before each one, which are up to date on YouTube, what each stage did in the last 14 days, and how much
  * each does at a time. Pure: built from the board's rows and what they were read from (sources/videos.ts).
  */
-import { SETTING_DEFAULTS, settingsOf, filmAnswer, type TutorialSettings } from '../../../../server/tutorialStages';
+import { SETTING_DEFAULTS, settingsOf, filmAnswer, filmAt, type TutorialSettings } from '../../../../server/tutorialStages';
 import type { Picture } from '../../../../server/tutorialFeedback';
 import type { Filming } from './filming';
 import type { FixedSuggestion, StatusFile, VideoRow } from './videos';
@@ -100,7 +100,8 @@ export function videoStages(input: {
   const lines = Object.fromEntries(STAGES.map((k) => [k, []])) as unknown as VideoStages['lines'];
   const up: VideoStages['up'] = { now: [], old: [], none: [] };
   videos.forEach((v, i) => {
-    const at = status[v.language]?.at ?? null;
+    const file = status[v.language];
+    const at = file ? filmAt(file, file.videos.find((x) => x.tutorial === v.tutorial)) : null;
     const about = suggestions.filter((s) => s.tutorial === v.tutorial && (!s.language || s.language === v.language));
     const stopped = v.states.some((s) => s.key === 'fails' || s.key === 'held');
     const stage = stageOf(v, stopped && at ? filmAnswer({ tutorial: v.tutorial, language: v.language, at }, suggestions, now)?.how ?? null : null);

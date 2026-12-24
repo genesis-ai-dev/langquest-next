@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { claimedWorkflow, handleIssues, ISSUE_WORKFLOWS, ISSUES_AUDIENCE, IssuesRefused, opCall, type IssuesDeps } from '../worker/issuesDoor';
+import { claimedWorkflow } from '../worker/githubOidc';
+import { handleIssues, ISSUE_WORKFLOWS, ISSUES_AUDIENCE, IssuesRefused, opCall, type IssuesDeps } from '../worker/issuesDoor';
 
 /**
  * The door to the team's issues for the jobs on GitHub Actions (docs/issues-plan.md): only the workflows that file

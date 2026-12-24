@@ -21,6 +21,11 @@ const FILM_AGE = 36 * 3600_000;
 /** So many lines of the app at most prove that it does something on purpose. */
 const LINES_MAX = 120;
 
+/** When a video's newest try in a language was filmed: a fix's test film before it came in (its entry's `testFilm`), any other in the file's own run. */
+const triedAt = (video, status) => Date.parse(video?.testFilm?.filmedAt ?? video?.at ?? status?.at ?? '');
+/** Whether a video's newest film came from the very change `sha` merged, so it has that change in it. */
+const filmedFrom = (video, sha) => !!sha && video?.testFilm?.merge === sha;
+
 /**
  * Why the rules alone say a fault is not proven gone, or null. `status` is its language's status file; `mergedAt(sha)`
  * when a commit on main was made, or null. A change to the app's words (kind `code`) shows on main itself; any other
@@ -32,13 +37,13 @@ export function goneRefusal(entry, s, status, mergedAt) {
   const video = (status?.videos ?? []).find((x) => x?.tutorial === s?.tutorial);
   const since = Date.parse(s?.madeAt ?? '');
   // When the newest film that got to its end was made: a held one is made in the run itself.
-  const filmed = video?.tonight === 'held' ? Date.parse(status.at) : ['filmed', 'same'].includes(video?.tonight) ? Date.parse(video.film?.filmedAt ?? '') : NaN;
+  const filmed = video?.tonight === 'held' ? triedAt(video, status) : ['filmed', 'same'].includes(video?.tonight) ? Date.parse(video.film?.filmedAt ?? '') : NaN;
   // No fault at all: the app does this on purpose, as lines of it show, which the second Claude reads.
   if (entry?.lines) return null;
   if (entry?.sha) {
     const at = Date.parse(mergedAt(entry.sha) ?? '');
     if (!(at > since - (s.kind === 'code' ? 0 : FILM_AGE))) return `${where}: ${shown(entry.sha)} is no commit on main made after the suggestion. ${NEXT}`;
-    if (s.kind === 'code' || (filmed > at && filmed > since)) return null;
+    if (s.kind === 'code' || filmedFrom(video, entry.sha) || (filmed > at && filmed > since)) return null;
     return `${where}: the video has no film in ${language} newer than ${entry.sha.slice(0, 8)}, so nobody saw the change work. Until the next film put it in mended, with the same "sha".`;
   }
   if (filmed > since) return null;
@@ -50,11 +55,11 @@ export function goneRefusal(entry, s, status, mergedAt) {
  * change was made on main (mergedAt), `since`: when the problem was seen, `filmedAt`: the newest try of the video.
  * Nothing closes on it, so no second Claude reads it: the next film proves it, or the next look says no.
  */
-export function mendedRefusal(where, sha, { at, since, filmedAt, films }) {
+export function mendedRefusal(where, sha, { at, since, filmedAt, films, inFilm = false }) {
   const made = Date.parse(at ?? '');
   if (!(made > since)) return `${where}: ${shown(sha)} is no commit on main made after the fault was filmed. Put it in accept or waits, or write a suggestion for the film.`;
   if (!films) return `${where}: ${shown(sha)} changes no video and nothing of the app, so it cannot mend a film.`;
-  if (filmedAt > made) return `${where}: the video was filmed again after ${String(sha).slice(0, 8)}. Look at that film: put the problem in gone, or in accept when the fault is still there.`;
+  if (inFilm || filmedAt > made) return `${where}: the video was filmed again after ${String(sha).slice(0, 8)}. Look at that film: put the problem in gone, or in accept when the fault is still there.`;
   return null;
 }
 
@@ -71,7 +76,9 @@ export function mendedNow(entries, suggestions, toAnswer, statusOf, { mergedAt, 
     if (m?.suggestion) {
       const s = byId.get(m.suggestion);
       if (!s || s.decision) return void out.problems.push(`mended[${n}].suggestion is ${shown(m.suggestion)}, which is no waiting suggestion's id in state.json.`);
-      const why = mendedRefusal(`mended[${n}]`, m.sha, { at, films, since: Date.parse(s.madeAt) - FILM_AGE, filmedAt: Date.parse(statusOf(s.language ?? 'en')?.at ?? '') });
+      const status = statusOf(s.language ?? 'en');
+      const video = status?.videos?.find((v) => v.tutorial === s.tutorial);
+      const why = mendedRefusal(`mended[${n}]`, m.sha, { at, films, since: Date.parse(s.madeAt) - FILM_AGE, filmedAt: triedAt(video, status), inFilm: filmedFrom(video, m.sha) });
       if (why) out.problems.push(why);
       else out.mended.push({ suggestion: s.id, sha: m.sha, at });
       return;
