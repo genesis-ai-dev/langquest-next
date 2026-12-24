@@ -16,8 +16,9 @@ import { backupLine, backupNow, cardGoesLine, inBackupLine, outcomeLine, trouble
 import { backupOrgs } from './backupOrgsModel';
 import { hasPasswordHere } from './backupPassword';
 import { backupOrgsHere, BACKUPS_BUILT, cardsHere, keptFolder, lookAtKept, onKeptUpdated, pickFolder, readRecords, stopFolder, stoppedSeen, unsentHere, updateFolder } from './backupPhone';
+import { CARD } from './phoneCard';
 import { RestoreSheet } from './RestoreSheet';
-import { CARD, SaveSheet, type SaveMode } from './SaveSheet';
+import { SaveSheet, type SaveMode } from './SaveSheet';
 
 type OpenSheet = { kind: 'restore' } | { kind: SaveMode; passwordHere: boolean; cardIn?: boolean; dir?: Directory };
 

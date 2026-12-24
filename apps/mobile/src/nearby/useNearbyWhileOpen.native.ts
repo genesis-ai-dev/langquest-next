@@ -222,7 +222,7 @@ function useHeld(): number {
  */
 function useWhileOpenOn(ctx: Ctx): boolean {
   const { actorId, readOnly } = ctx.session;
-  const { orgId } = ctx.language;
+  const { orgId, languageId } = ctx.language;
   const { worn } = useAppCovered();
   const offline = isOffline(ctx.language.online);
   const held = useHeld();
@@ -235,6 +235,10 @@ function useWhileOpenOn(ctx: Ctx): boolean {
       .catch((e: unknown) => noteExpected('nearby: open', e));
     return () => { live = false; };
   }, [actorId, readOnly, held, offline]);
+  // The switch off drops the radio timing here too: the room, unmounted by this answer before it read its own, kept it, so
+  // the switch turned on again began no meetup (2026-12-23).
+  const switchedOff = !!kept && kept.actorId === actorId && !kept.on;
+  useEffect(() => { if (switchedOff) timingKept.delete(restKey(orgId, languageId)); }, [switchedOff, orgId, languageId]);
   return !!kept && kept.actorId === actorId && !readOnly && kept.on && kept.orgs.has(orgId) && !worn;
 }
 

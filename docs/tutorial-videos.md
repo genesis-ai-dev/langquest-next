@@ -40,7 +40,7 @@ and the description lists them. A video names only videos that exist:
 ```sh
 npm run db:start
 npm run library:seed -- --sources --timings library/timings/bsb-fs
-bash e2e/ui-web.sh &                                   # the web export on :8787
+FILM_PHONE=1 bash e2e/ui-web.sh &                      # the filming build on :8787 (Videos that need a phone, below)
 npm run tutorials                                      # every video, every app language
 npm run tutorials -- --language es record-a-passage    # one video, in Spanish
 npm run tutorials -- --dry --language ar               # a picture of each step, no voice or film
@@ -69,6 +69,8 @@ GEMINI_API_KEY`); run with it as `npx dotenvx run -f .env.production -fk
 | `frame-check.ts` | a new film's stills, one while each line is said, looked at by Claude (Sonnet, through Claude Code) for what is drawn wrong |
 | `gemini-voice.mjs` | says lines with Gemini's text-to-speech, through the Batch API |
 | `tune.ts`, `tune/` | the tune under the voice of a general, introductory video (a script with `tune: true`), how quiet it is, and its credit |
+| `phone-stage.ts` | what a script has a filmed phone do: plug in a card or a stick, a teammate's phone come near, a new phone ask to join (`apps/mobile/film/`) |
+| `released.ts` | the features some videos wait for ([Videos that wait for a feature](#videos-that-wait-for-a-feature)) |
 | `translate-lines.ts` | translates each video's title and lines into `lines/<language>.json` |
 | `readings.ts`, `make-readings.ts` | what the people in the videos say, and saying it into WAV files |
 | `ui.ts` | finds what a script names in English on a screen in any app language |
@@ -154,6 +156,57 @@ A script is written once, in English. In another language:
   one the catalogs would otherwise translate.
 - `notIn` on a script skips a language it cannot be made in ("Choose the
   app's language" switches to Arabic, so it is not made in Arabic).
+
+## Videos that need a phone
+
+A browser has no memory card, file picker, Bluetooth or teammate's phone
+nearby, so the web app has neither Save a backup nor Share nearby, and no
+script could film them. The videos are therefore filmed on the **filming
+build**: the development web export made with `FILM_PHONE=1`, which shows those
+screens as an Android phone draws them and acts what is outside the app
+(`apps/mobile/film/README.md` says what is real and what is acted). It is never
+what people open. A script has the world act with `phone-stage.ts`.
+
+- What the phone's system asks (a permission, Quick Share, the install prompt)
+  is not drawn. The voice says that the phone asks, and what to choose.
+- The folder picker is drawn, since choosing the right place is the hard part
+  of a backup. Phones differ, so the voice says what to look for and not
+  only where to tap.
+- Every other video looks the same on this build as on the plain export, so
+  one build films them all, each night and in `film-steps.yml`.
+
+A dry run on a Mac without Playwright's own Chromium takes the installed
+Chrome with `PW_CHROME=1`.
+
+## Videos that wait for a feature
+
+Staff turn some features on for one organization at a time
+(`npm run org-feature -- grant <org> backup`). A video of a screen that its
+viewer cannot find teaches nothing, so its script waits until everyone has the
+feature. `released.ts` says which features people have, and `all.ts` which
+videos wait for each:
+
+| Feature | Videos that wait for it |
+| --- | --- |
+| `backup` | "Keep your work safe with a backup", "Get your work back from a backup", "Upload a teammate's backup" |
+| `nearby` | "Share work with teammates without internet" |
+| `nearby_join` | "Let someone in, and join, without internet" |
+
+A waiting script is checked like any other: the script tests read it, and a
+pull request that changes its screens walks it (`film-steps.yml`). It is not
+translated, filmed at night, put on YouTube or linked from the app's help, and
+no video that is out names it. To see it in English:
+
+```sh
+npm run tutorials -- --dry share-work-nearby    # a picture of each step
+npm run tutorials -- share-work-nearby          # the film
+```
+
+**When everyone has the feature**, turn it to `true` in `released.ts`, run
+`npx tsx e2e/tutorials/screen-videos.ts --write` (the app's help then links the
+video from its screens) and merge that. The next filming translates, films and
+publishes it. Once both `backup` and `nearby` are out, "Work without internet"
+also ends by naming those two videos.
 
 ## Each night
 

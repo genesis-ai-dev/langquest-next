@@ -558,6 +558,40 @@ describe('the copy following the work by itself', () => {
   });
 });
 
+describe('a new password for the account', () => {
+  it('opens the kept folder from its next update, and the old one no more, with no piece written again', async () => {
+    // Why: after Edit Profile or a reset link the person knows one password. A card still sealed for the old one is work they cannot get back.
+    const r = record(world.phone, ME);
+    await world.phone.store.put({ event: r.event, status: 'pending' });
+    const dir = folderAt(CARD);
+    await backup.keepFolder(askOf(), dir);
+    const piecesBefore = [...dir.files.keys()].filter((n) => /^[0-9a-f]{32}\.bin$/.test(n)).sort();
+    expect(await backup.rewrapFolder(ME, 'new stones 10')).toBe(true);
+    // The card may be out as the password changes: it opens as it did until an update reaches it.
+    expect(await opened({ folder: dir })).toMatchObject({ why: null });
+    expect(await backup.updateFolder(askOf({ password: '' }))).toMatchObject({ outcome: 'ok' });
+    expect(await opened({ folder: dir })).toMatchObject({ why: 'wrong-password' });
+    const got = await opened({ folder: dir }, 'new stones 10');
+    if (!('backups' in got) || got.why) throw new Error('did not open with the new password');
+    expect([...dir.files.keys()].filter((n) => /^[0-9a-f]{32}\.bin$/.test(n)).sort()).toEqual(expect.arrayContaining(piecesBefore));
+    world.phone = await newPhone(ME, { empty: true });
+    expect(await restore.restoreBackups(got.backups, { actorId: ME, refold: async () => undefined })).toMatchObject({ outcome: 'ok' });
+    expect([...world.phone.blobs.keys()]).toEqual([r.hash]);
+  });
+
+  it('changes nothing where no folder is kept, or it is turned off while its key is wrapped', async () => {
+    expect(await backup.rewrapFolder(ME, 'new stones 10')).toBe(false);
+    expect(world.phone.secure.size).toBe(0);
+    await backup.keepFolder(askOf(), folderAt(CARD));
+    expect(await backup.rewrapFolder(ME, '')).toBe(false);
+    const wrapping = backup.rewrapFolder(ME, 'new stones 10');
+    await backup.stopFolder(ME);
+    expect(await wrapping).toBe(false);
+    // Why: a key put back after a sign-out opens the backups of someone who left the phone.
+    expect(world.phone.secure.size).toBe(0);
+  });
+});
+
 describe('where the picker opens', () => {
   const at = (id: string) => `content://com.android.externalstorage.documents/document/${id}`;
   const opened = async (what: 'kept' | 'saved') => { world.pickedAt = []; await backup.pickFolder(ME, what); return world.pickedAt; };

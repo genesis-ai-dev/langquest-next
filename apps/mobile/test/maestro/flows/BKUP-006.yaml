@@ -1,0 +1,92 @@
+# BKUP-006 Keep a copy on the memory card (docs/ui-test-suite/18-backup.md).
+# OWNER2 works in ORG2, where backups are on, with a memory card in the phone
+# (the run puts one in the emulator, scripts/maestro-ui.mjs). A folder on the
+# phone itself is refused; one on the card is taken; then a note made offline
+# is on the card by itself, with no tap and no password.
+#
+# Android only: an iPhone has no memory card, and keeps a folder on a USB
+# stick that is updated by hand (BKUP-009, on a real phone).
+appId: com.frontierrnd.langquestnext
+name: "BKUP-006 Keep a copy on the memory card"
+tags:
+  - sync
+  - backup
+  - android-only
+---
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/open-second-language.yaml
+- setAirplaneMode: enabled
+- extendedWaitUntil:
+    visible: "Offline.*"
+    timeout: 120000
+- runFlow: ../common/open-sync.yaml
+- runFlow: ../common/open-backup.yaml
+# Nothing waits, so there is nothing to save by hand; the kept copy can still be turned on.
+- assertVisible: "The server has all your work\\. Nothing to back up\\."
+- assertNotVisible: "Save a backup"
+- tapOn: "Keep a copy on this phone's memory card"
+- runFlow:
+    file: ../common/backup-password.yaml
+    env:
+      PASSWORD: ${OWNER2_PASSWORD}
+# The phone's own storage, from the picker's menu: refused, since it is lost with the phone.
+- extendedWaitUntil:
+    visible: "Use this folder"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Show roots"
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "sdk_gphone.*"
+- runFlow:
+    file: ../common/pick-folder.yaml
+    env:
+      FOLDER: "Documents"
+- extendedWaitUntil:
+    visible: "That folder is not on a memory card\\. .*"
+    timeout: 30000
+# The password is still typed. The picker opens on the card.
+- tapOn: "Continue"
+- runFlow:
+    file: ../common/pick-folder.yaml
+    env:
+      FOLDER: "Music"
+- extendedWaitUntil:
+    visible: "Saved"
+    timeout: 120000
+- assertVisible: "Nothing to back up\\."
+- tapOn: "Done"
+- assertVisible: ".*It updates by itself each time you do new work, while the card is in the phone\\..*"
+# New work, still offline.
+- runFlow: ../common/back-to-tabs.yaml
+- tapOn:
+    id: "tab-map"
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow:
+    file: ../common/note-on-passage.yaml
+    env:
+      ROW: ${P_Q4}
+      LABEL: ${LANG_C}
+      WORDS: "Copied to the card"
+- runFlow: ../common/back-to-tabs.yaml
+- runFlow: ../common/open-sync.yaml
+- runFlow: ../common/open-backup.yaml
+- assertVisible: "Not on the server yet: 1 change\\."
+- extendedWaitUntil:
+    visible: ".*All of it is on the card\\..*"
+    timeout: 120000
+- assertVisible: "Backup.*On the memory card · updated .*"
+# It says what the copy cannot do, and that a backup saved by hand is still wanted.
+- assertVisible: ".*If the phone is lost or taken, this copy goes with it\\. Save a backup too, .*"
+- assertVisible: "Save a backup"
+# Off at once, with one tap; the button to turn it on is back.
+- tapOn: "Keep a copy on this phone's memory card.*"
+- extendedWaitUntil:
+    visible: ".*It helps if the phone breaks, but not if it is lost\\..*"
+    timeout: 20000
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    visible: "The server has all your work\\. Nothing to back up\\."
+    timeout: 120000

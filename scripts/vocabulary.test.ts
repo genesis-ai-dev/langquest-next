@@ -25,6 +25,7 @@ const ALLOWED: { path: string; words: RegExp; why: string }[] = [
   { path: 'apps/mobile/src/shell/flow.ts', words: /^projects?$/i, why: "the demo's own words: its dropped project screens, and comments ported with its edges" },
   { path: 'apps/mobile/src/study/chapterText.ts', words: /^lanes?$/i, why: 'Bible text ("the streets and lanes of the city")' },
   { path: 'scripts', words: /^projects?$/i, why: "Supabase and Cloudflare projects in deploy and environment scripts" },
+  { path: 'scripts/maestro-ui.mjs', words: /^partition$/, why: "Android's own command that formats a memory card (`sm partition`)" },
   { path: 'scripts/linear-sync', words: /^lanes?$/i, why: 'deploy lanes (iOS, Android), not languages' },
   { path: 'scripts/merge-issues', words: /^lanes?$/i, why: 'deploy lanes (iOS, Android), as linear-sync, not languages' },
   { path: 'scripts/mergeIssues', words: /^lanes?$/i, why: 'deploy lanes (iOS, Android), as linear-sync, not languages' },
