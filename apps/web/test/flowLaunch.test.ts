@@ -14,7 +14,7 @@ const QUESTION: FlowQuestion = {
 };
 const GREEN = { light: 'green', why: 'It works.', list: ['Claude tries 2 times.'], code: '', moves: [{ issue: 'LAN-1', does: 'again', tell: 'Try it again.', why: 'It waited.' }, { issue: 'LAN-3', does: 'closes', why: 'Nobody does it.' }] };
 
-let at: number, kept: Map<string, unknown>, alarm: number, running: string | undefined, pull: Awaited<ReturnType<FlowWorld['pull']>>, moved: [string, string][], started: number, run: FlowRun;
+let at: number, kept: Map<string, unknown>, alarm: number, running: string | undefined, pull: Awaited<ReturnType<FlowWorld['pull']>>, moved: [string, string][], numbers: string[], started: number, run: FlowRun;
 const make = () => new FlowRun({
   get: async <T>(key: string) => structuredClone(kept.get(key)) as T | undefined,
   put: async (entries) => { for (const [k, v] of Object.entries(entries)) kept.set(k, structuredClone(v)); },
@@ -23,9 +23,10 @@ const make = () => new FlowRun({
   get running() { return running; },
   pull: async () => pull,
   move: async (move: FlowMove, by) => { moved.push([move.issue, by]); return move.issue === 'LAN-3' ? { ok: false, said: 'No.' } : { ok: true, said: 'Claude has it' }; },
+  takeNumbers: async (by) => { numbers.push(by); },
   startAgents: async () => { started += 1; }
 }, () => at);
-beforeEach(() => { at = 1_000_000; kept = new Map(); alarm = 0; running = 'before'; pull = { merged: false, open: true, conflict: false, tests: 'run' }; moved = []; started = 0; run = make(); });
+beforeEach(() => { at = 1_000_000; kept = new Map(); alarm = 0; running = 'before'; pull = { merged: false, open: true, conflict: false, tests: 'run' }; moved = []; numbers = []; started = 0; run = make(); });
 const ready = async () => { await run.start(ID, 'me', QUESTION); await run.take(ID); await run.hear(ID, GREEN); await run.hear(ID, { pr: 7, sha: SHA }); };
 const good = async () => null;
 
@@ -54,6 +55,8 @@ describe('a draft that becomes the approved flow', () => {
     expect(run.launch).toMatchObject({ step: 'live', moved: [{ issue: 'LAN-1', ok: true, said: 'Claude has it' }, { issue: 'LAN-3', ok: false, said: 'No.' }] });
     await run.alarm();
     expect([moved.length, started]).toEqual([2, 1]);
+    // The numbers that an admin can set too are the new flow's, once.
+    expect(numbers).toEqual(['dev']);
   });
 
   it('goes on with the next issue when it stopped in the middle of the moves', async () => {

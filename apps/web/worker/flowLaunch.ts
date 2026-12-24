@@ -69,6 +69,8 @@ export interface FlowWorld {
   pull(pr: number, sha: string): Promise<{ merged: boolean; open: boolean; conflict: boolean; tests: 'run' | 'passed' | 'failed' } | null>;
   /** One move, in the name of the person who approved it. */
   move(move: FlowMove, by: string): Promise<{ ok: boolean; said: string }>;
+  /** The numbers that an admin can also set on the dashboard become the ones of the flow that is live now. */
+  takeNumbers(by: string): Promise<void>;
   /** The agents' runs start now, so nobody waits for the next schedule. */
   startAgents(): Promise<void>;
 }
@@ -233,6 +235,7 @@ export class FlowRun {
     if (this.launch?.step !== 'merges' || this.world.running !== this.launch.id || this.moving) return;
     this.moving = true;
     try {
+      await this.world.takeNumbers(this.launch.approvedBy!).catch(() => {});
       const acts = (this.launch.moves ?? []).filter((m) => m.does !== 'stays');
       for (const move of acts.slice(this.launch.moved?.length ?? 0)) {
         const said = await this.world.move(move, this.launch.approvedBy!).catch(() => ({ ok: false, said: 'It did not work.' }));

@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { page } from '../src/page';
 import { HELP } from '../src/pageHelp';
 import { VS_LOGIC } from '../src/pageVideoStages';
 import { STAGES, stageOf, videoStages, type StageRead, type VideoStages } from '../src/sources/videoStages';
 import { reviewRuns, type FixedSuggestion, type StatusFile, type VideoRow } from '../src/sources/videos';
+
+// The limits and the rules of a flow that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('../../../scripts/flow.json', () => import('../../../scripts/testFlow.json'));
 
 // The queues of the tutorial videos (docs/decisions/2026-12-22-the-video-queues-as-a-map-and-a-calendar.md): which
 // stage each video waits for, what each stage did, and when it works next.

@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { arrange } from '../map/arrange';
 import type { Exit, Stage } from '../map/model';
 import { copyOf, enterAt, stageOf } from '../map/model';
 import { lineScore, routeLines, type Edge, type Routes } from '../map/route';
 import { alongSide, endOf, firstPoints, fitting, joined, junctions, kept, lineThrough, movePart, moveParts, pathOf, pointAt, selfCrossings, shapeOf, splitPart, stretched, tidy, together, touches, trunkOf, withoutLoops, withoutStep, type Box, type Point } from '../map/shape';
 import { TODAY } from '../map/today';
+
+// A map that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('../../../scripts/flow.json', () => import('../../../scripts/testFlow.json'));
 
 /** The map as the page lays it out, without a browser: a stage is 216 wide, and each exit is one row of its box. */
 function board(stages: Stage[] = copyOf(TODAY.stages)) {

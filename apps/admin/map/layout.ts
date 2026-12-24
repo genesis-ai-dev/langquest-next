@@ -32,6 +32,16 @@ export function placesOf(map: StageMap): Record<string, string> {
   ]));
 }
 
+/** The approved flow with the numbers that an admin set on the Tutorial videos page (Live.set), which hold now. */
+export function withNumbers(flow: StageMap, set: Record<string, { max: number }> = {}): StageMap {
+  return { ...flow, stages: flow.stages.map((s) => {
+    const n = set[s.id]?.max;
+    if (n === undefined) return s;
+    const max = String(s.settings['max'] ?? '').replace(/\d[\d,]*( \w+)?/, (_, word: string = '') => `${n}${n === 1 ? word.replace(/s$/, '') : word}`);
+    return { ...s, settings: { ...s.settings, max } };
+  }) };
+}
+
 /**
  * Today's map with the layout that the team gave it. A pull request can change the places in today.ts later: what it
  * changed counts, and the team's layout stays for all else.

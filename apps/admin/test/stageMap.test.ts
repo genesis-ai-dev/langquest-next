@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { builtInIdeas } from '../map/builtIn';
 import { findingsOf, NO_LIVE, type Live } from '../map/checks';
 import { copyOf, isMap, placed, stageOf, type Exit, type StageMap } from '../map/model';
 import { movesPerHour, Places, wayBetween, type Past } from '../map/moves';
 import { applySteps, difference, mapForClaude, type Step } from '../map/steps';
 import { TODAY } from '../map/today';
+
+// A map that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('../../../scripts/flow.json', () => import('../../../scripts/testFlow.json'));
 
 const change = (steps: Step[], map: StageMap = TODAY) => {
   const applied = applySteps(map, steps);

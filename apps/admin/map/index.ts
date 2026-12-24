@@ -106,6 +106,7 @@ export function mount(el: HTMLElement, host: Host): Mounted {
       const { live, past } = await host.load(fresh);
       const first = editor.live.days === 0;
       editor.live = live;
+      editor.drafts.takeNumbers(TODAY, live.set);
       editor.replay.set(past);
       // Somebody who drags, reads a version or replays keeps what they see; the numbers show with the next drawing.
       if (editor.free && !editor.hand.dragging) { editor.view.draw(); if (first) editor.view.showAll(); if (editor.panelName !== 'stage') editor.panel.draw(); }

@@ -12,6 +12,7 @@ import type { Env } from '../env';
 import { failed, off, ok, type Section } from '../section';
 import type { FixPr } from './fixes';
 import type { Videos } from './videos';
+import { SETTING_DEFAULTS, SETTING_STAGE, type SettingKey, type TutorialSettings } from '../../../../server/tutorialStages';
 
 /** One issue as diag.ops_stage_map() gives it. */
 export interface IssueFacts {
@@ -214,6 +215,12 @@ function factsOf(f: StageFacts, waiting: number): Live['facts'] {
   return Object.fromEntries(Object.entries(out).filter(([, lines]) => lines.length));
 }
 
+/** The numbers that an admin set, where they are not the approved flow's: the map shows what runs. */
+function setOf(settings: TutorialSettings): Pick<Live, 'set'> {
+  const keys = (Object.keys(SETTING_STAGE) as SettingKey[]).filter((key) => settings[key] !== SETTING_DEFAULTS[key]);
+  return keys.length ? { set: Object.fromEntries(keys.map((key) => [SETTING_STAGE[key], { max: settings[key] }])) } : {};
+}
+
 export function stageMapData(f: StageFacts, prs: readonly FixPr[], videos: Videos | null, places: PlaceFacts | null, nowMs = Date.now()): MapData {
   const now = Math.floor(nowMs / 1000), from = Math.max(now - HOURS * 3600, places?.from ?? 0);
   const open = prs.filter((p) => p.state === 'open');
@@ -242,7 +249,8 @@ export function stageMapData(f: StageFacts, prs: readonly FixPr[], videos: Video
     youtube: up,
     cost, used: Math.round(used), days: 3,
     facts: factsOf(f, doneFixes.length),
-    ...(doneFixes.length ? { doneFixes } : {})
+    ...(doneFixes.length ? { doneFixes } : {}),
+    ...(s ? setOf(s.settings) : {})
   };
   return { live, past: pastOf(places, videos, issueMoves(f.issues, f.steps, at, from), from, now), at: nowMs };
 }

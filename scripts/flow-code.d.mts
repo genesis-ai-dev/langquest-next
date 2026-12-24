@@ -15,6 +15,7 @@ export declare function goesTo(flow: Flow, id: string, exit: string): string | n
 export declare function numberIn(value: unknown): number | null;
 export declare const LIMITS: Record<string, Record<string, [least: number, most: number]>>;
 export declare function limitOf(flow: Flow, id: string, key: string): number;
+export declare function videoTries(flow: Flow): number;
 export declare const RULES: Record<string, Record<string, string[]>>;
 export declare function decide(flow: Flow, id: string, facts: Record<string, boolean | undefined>): FlowStep;
 export declare function walk(flow: Flow, from: string, facts: Record<string, Record<string, boolean | undefined>>): FlowStep[];

@@ -2,6 +2,7 @@
 // queue, fix-patch, fix-paths, vet-out and fix-open run it). Plain Node with no packages, as every file the workflow copies
 // before Claude runs.
 import { CLAUDE_WHY } from './card-words.mjs';
+import { limit } from './flow.mjs';
 import { DISGUISE } from './watch-model.mjs';
 
 // ---- an accepted change, written by Claude as a pull request that merges itself ----------------------
@@ -15,11 +16,11 @@ import { DISGUISE } from './watch-model.mjs';
 // `open` runs nothing of the patch, pushes it, opens its pull request with LangQuest's GitHub App
 // (whose pull requests start the checks) and films the changed video from its branch, as a test that
 // puts nothing on YouTube. A later `queue` turns on auto-merge once that film shows the fault gone (or
-// closes it, and the fix is tried again, up to 3 times: decisions.md 186, amended 2026-12-14): no person
+// closes it, and the fix is tried again, as often as scripts/flow.json says: decisions.md 186, amended 2026-12-14): no person
 // reads it, and the merge queue merges it when guardrails pass. The test film is then the video's new film
 // (docs/decisions/2026-12-24-the-test-film-is-the-new-film.md). One change mends all the accepted problems of a
 // video that wait (tutorial-review-group.mjs). A
-// pull request whose checks fail, or that has not merged within a day, is closed by a later `queue`.
+// pull request whose checks fail, or that has not merged in the flow's hours, is closed by a later `queue`.
 
 /** The changes Claude makes; a code change becomes an issue and a new video is made by a person (server/tutorialFeedback.ts FIXABLE_KINDS). */
 export const FIXABLE = ['script', 'screen', 'voice', 'instruction'];
@@ -31,8 +32,8 @@ export const clearKind = (kind, language) => ['script', 'screen', 'voice'].inclu
 /** Whether the fix run makes this accepted suggestion: one of FIXABLE, or the app's words Claude found clear. */
 export const makes = (s) => FIXABLE.includes(s?.kind) || (s?.kind === 'code' && s.clear === true && clearKind(s.kind, s.language));
 export const FIX_LIMITS = { files: 20, bytes: 200_000, summary: 3000, noFix: 1000, already: 1000, why: 1000, plain: 300 };
-/** A fix's pull request that has not merged in this long is closed, and its fix failed. */
-export const OPEN_HOURS = 24;
+/** A fix's pull request that has not merged in this long is closed, and its fix failed: the approved flow's number. */
+export const OPEN_HOURS = limit('vmerge', 'limit');
 export const VIDEO = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const LANGUAGE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/;

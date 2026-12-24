@@ -83,8 +83,15 @@ For a check that code decides, code finds which rules are true (`gate`,
 sends the work: the groups from the top, the first with a true rule, else
 `otherwise`. A rule of a draft keeps its `is` while its words stay the same.
 
-The videos' stages are on the map and in the file, but their scripts do not
-read it yet: `codeNeeds` names each change to them.
+For the videos the code reads how many films a look answers, how many
+languages film together, how many videos Claude changes in one run, how many
+tries and minutes a change has, how long a change may wait for its merge, and
+where a change goes whose fault is still there (`videoTries`). Claude reads the
+stages `look` and `change` before it works. An admin can set the first three
+numbers on the Tutorial videos page too (`ops.tutorial_settings`): the map then
+shows that number (`live.set`, `withNumbers`), and the next flow that goes live
+sets them again (`takeNumbers`). The film machines and the upload do not read
+the file yet: `codeNeeds` names each change to them.
 
 To let the flow change something new, read it from the flow in the code that
 does the work, add it to the list above, and add a case to

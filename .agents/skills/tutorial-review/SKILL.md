@@ -621,7 +621,8 @@ test (nothing goes on YouTube), and only when the fault is gone in that film
 and your change made no new one does the pull request merge itself. Other
 faults the video had before do not stop it. A failed test film closes it, and
 you get the suggestion again with that film's pictures in `.tutorial-fix/`
-and why in `suggestion.json`'s `fix.note` (`why=filmHeld`): up to 3 tries,
+and why in `suggestion.json`'s `fix.note` (`why=filmHeld`): up to the tries of the
+stage `change` in `scripts/flow.json`,
 then an admin decides. A note that ends with "What the next try does another
 way" is from your nightly look, which started the change again: read why the
 last try stopped, and do it that way. The test film is the video's new film

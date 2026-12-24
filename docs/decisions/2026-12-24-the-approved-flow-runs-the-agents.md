@@ -28,6 +28,10 @@ Decided:
   to each open issue at the stages that change. The developer approves the
   change and that list together. After the merge the issues move, and the
   process that ran before is kept as a draft.
+- **The videos follow it too.** Their numbers and the words that Claude reads
+  come from the file. An admin can still set three of the numbers on the
+  Tutorial videos page: the map shows the number that holds, and the next flow
+  that goes live sets it again.
 - **Some rules do not depend on the file.** A change of data, sync, the server,
   sign-in, permissions, privacy, packages or the agents never merges alone,
   and each limit has a least and a most. The fix team may not change the file.

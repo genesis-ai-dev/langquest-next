@@ -5,10 +5,12 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import approved from '../../../scripts/flow.json';
+import { SETTING_DEFAULTS, type SettingKey } from '../../../server/tutorialStages';
 import type { Env } from './env';
 import type { FlowDoorDeps } from './flowDoor';
 import { FlowRun, flowQuestionOf, launchFor, type FlowMove, type FlowQuestion, type FlowWorld } from './flowLaunch';
 import { actionDeps, type ActionDeps } from './opsActions';
+import { tutorialSettings } from './tutorialFilmedDeps';
 import { RUN_REPO, startRun, type RunStart } from './startRun';
 
 export type FlowAnswer = { ok: true; launch: ReturnType<typeof launchFor> } | { ok: false; status: number; error: string };
@@ -54,6 +56,11 @@ export class FlowLaunches extends DurableObject<Env> {
       running: (approved as { launch?: string }).launch,
       pull: (pr, sha) => pullNow(env.OPS_RUN_GITHUB_TOKEN, pr, sha),
       move: (move, by) => moveIssue(actionDeps(env), move, by),
+      takeNumbers: async (by) => {
+        const now = await tutorialSettings(env);
+        const deps = actionDeps(env);
+        for (const key of Object.keys(SETTING_DEFAULTS) as SettingKey[]) if (now[key] !== SETTING_DEFAULTS[key]) await deps.setSetting(key, SETTING_DEFAULTS[key], by);
+      },
       startAgents: async () => { await Promise.all([start('user-issues.yml'), start('tutorial-review.yml', { changes: 'true' })]); }
     });
     void ctx.blockConcurrencyWhile(() => this.run.load());

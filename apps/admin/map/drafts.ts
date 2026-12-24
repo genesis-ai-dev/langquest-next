@@ -7,7 +7,7 @@
 import { capital, esc, icon } from './dom';
 import type { Author, Editor } from './editor';
 import type { Version } from './host';
-import { LAYOUT_ID, placesOf, sameProcess, withLayout } from './layout';
+import { LAYOUT_ID, placesOf, sameProcess, withLayout, withNumbers } from './layout';
 import { copyOf, isMap, type StageMap } from './model';
 import { processDifferences, type Sent } from './request';
 import { difference } from './steps';
@@ -68,6 +68,15 @@ export class Drafts {
     this.takeLayout();
     this.editor.map = copyOf(this.draft?.map ?? this.editor.today);
     await this.readShared();
+  }
+  /** Today's map gets the numbers that hold now. Not while the person can still undo a change of it: the next reading does it. */
+  takeNumbers(flow: StageMap, set: Record<string, { max: number }> | undefined): void {
+    const { editor } = this;
+    const written = withNumbers(flow, set), today = this.open === 'today';
+    if (JSON.stringify(written) === JSON.stringify(editor.written) || (today && (editor.canUndo || editor.canRedo || !editor.free))) return;
+    editor.written = written;
+    this.takeLayout();
+    if (today) editor.map = copyOf(editor.today);
   }
   private takeLayout(): void { this.editor.today = withLayout(this.editor.written, this.drafts.get(LAYOUT_ID)?.map); }
   private async readShared(): Promise<void> {
