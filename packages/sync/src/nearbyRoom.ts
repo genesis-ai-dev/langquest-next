@@ -37,6 +37,11 @@ export function cutPartway(report: Pick<NearbySessionReport, 'peer' | 'ended'>):
 const wantPrint = (units: readonly string[]): string => `${units.length}:${units[0] ?? ''}:${units.at(-1) ?? ''}`;
 const NO_WANTS = (): readonly string[] => [];
 
+/** The summaries alone bring the two together: the other's is not this phone's, nor what the two finished with. */
+function newTo(mine: string, p: { summary: string; finished: { mine: string; theirs: string } | null }): boolean {
+  return p.summary !== mine && !(p.finished && p.finished.mine === mine && p.finished.theirs === p.summary);
+}
+
 /** Whether a session moved anything either way: events committed, or a file got or served. */
 function movedAnything(report: NearbySessionReport): boolean {
   const lib = report.libraryFiles;
@@ -125,8 +130,8 @@ export class NearbyRoom {
   private readonly backoff = new Map<string, { fails: number; until: number }>();
   /** Times in a row a teammate answered `busy` (`busyRetryMs`). */
   private readonly busyTries = new Map<string, number>();
-  /** When each teammate first answered `busy`, until a session with it (`busyHeld`). */
-  private readonly busySince = new Map<string, number>();
+  /** When each teammate last answered `busy`, until a session with it (`busyHeld`). */
+  private readonly busyAt = new Map<string, number>();
   /** Teammates whose last session here ended for a phone that waits (`files.turn`). */
   private readonly turned = new Set<string>();
   /** Someone known from before a session has not been heard since it (`choose`): the room listens before it says "Up to date". */
@@ -535,6 +540,8 @@ export class NearbyRoom {
    */
   private calls(h: Heard): boolean {
     if (!this.advertAlone() || h.alone || h.seen.viaName) return false;
+    // One that was busy, or whose turn with this phone ended with files still to come (2026-12-23): it knows of neither.
+    if (this.busyAt.has(h.seen.tag) || this.turned.has(h.seen.tag)) return true;
     const key = this.keyOfTag.get(`${h.seen.scan}:${h.seen.tag}`);
     return key !== undefined && (key === this.askedKey || this.opt.callFor?.(key) === true);
   }
@@ -659,10 +666,10 @@ export class NearbyRoom {
   /**
    * Answers this phone: echoed now, tapped, or echoed within `tapAfterLapseMs` (2026-12-10), so a teammate whose echo lapsed as this
    * phone's salt turned still shows until it answers the new salt. So does one that was busy, which hears no new salt until
-   * its session ends and proved itself as it said so (`busySince`). Only `echoed` or a tap connects.
+   * its session ends and proved itself as it said so (`busyAt`). Only `echoed` or a tap connects.
    */
   private answers(h: Heard): boolean {
-    return h.echoed || h.tapped || this.busySince.has(h.seen.tag) || (h.echoedAt !== null && this.now - h.echoedAt < this.tune.tapAfterLapseMs);
+    return h.echoed || h.tapped || this.busyAt.has(h.seen.tag) || (h.echoedAt !== null && this.now - h.echoedAt < this.tune.tapAfterLapseMs);
   }
 
   private showTeammates(): void {
@@ -824,17 +831,37 @@ export class NearbyRoom {
   /**
    * How long this phone waits for a teammate that is to connect before it connects itself: an iPhone longer for an
    * Android that echoes it (`waitForAndroidMs`) than two phones that go by tag or by salt. An Android the person tapped
-   * for, which has not echoed this salt, has not heard it and will not come: the shorter wait, as before.
+   * for, which has not echoed this salt, has not heard it and will not come: the shorter wait, as before. One that was busy,
+   * or that this phone still wants files of after a turn, may not know it is waited for: `waitAgainMs`.
    */
   private waitFor(tag: string): number {
     const h = this.heard.get(tag);
     const android = h !== undefined && this.advertAlone() && !h.alone && !h.seen.viaName;
-    return android && h.echoed ? this.tune.waitForAndroidMs : this.tune.waitToConnectMs;
+    if (android && h.echoed) return this.tune.waitForAndroidMs;
+    return this.busyAt.has(tag) || this.turned.has(tag) ? this.tune.waitAgainMs : this.tune.waitToConnectMs;
   }
 
   /** A teammate that had something for this phone answered `busy`, and is still here: this phone waits for it (`busyWaitMs`). */
   private busyHeld(): boolean {
-    return [...this.busySince].some(([tag, since]) => this.heard.has(tag) && this.now - since < this.tune.busyWaitMs);
+    return [...this.busyAt].some(([tag, since]) => this.heard.has(tag) && this.now - since < this.tune.busyWaitMs);
+  }
+
+  /**
+   * Somebody waits while this phone is in a session: one it turned away, or another it hears that it would meet next, its
+   * summary being new here (2026-12-23). An iPhone leaves an Android to connect to it, so it is seldom turned away: in
+   * the test of 2026-12-24 one waited 40 minutes and was told `busy` by nobody, so nobody would have ended a turn for it.
+   * `partner`: the session's own teammate, null before Hello.
+   */
+  private someoneWaits(partner: string | null): boolean {
+    if (this.turnedAway) return true;
+    if (!partner || this.opt.copyOnly) return false;
+    return [...this.heard.values()].some((h) => {
+      const { tag, scan, summary } = h.seen;
+      if (tag === partner || h.alone || !this.answers(h) || h.stale.has(summary) || this.passedOver.has(tag) || this.refused.has(tag)) return false;
+      const gen = this.gens[scan]?.gen;
+      const finished = this.peers.find((p) => p.tag === tag && p.gen === gen) ?? null;
+      return !this.opt.facts.listed(this.keyOfTag.get(`${scan}:${tag}`) ?? null) && newTo(this.summary, { summary, finished });
+    });
   }
 
   /** In a session whose files go over Wi-Fi, this phone scans now and then (`NearbyRoomTunables.lookUp`). */
@@ -893,7 +920,7 @@ export class NearbyRoom {
     this.pipeOpen = true;
     const session = this.opt.openSession({
       role: 'i', link: closingWith(link, () => { this.pipeOpen = false; }), salt: base64urlDecode(seen.salt) ?? NONE, kSess: gen.kSess, kFind: gen.kFind, gen: gen.gen, older: seen.scan > 0, ...(h.alone ? {} : { heardTag: tag }),
-      radios: this.opt.radios(this.caps), otherWaiting: () => waiting, turnedAway: () => this.turnedAway
+      radios: this.opt.radios(this.caps), otherWaiting: () => waiting, someoneWaits: (partner) => this.someoneWaits(partner)
     });
     this.session = session;
     this.sessionKey = this.keyOfTag.get(`${seen.scan}:${tag}`) ?? null;
@@ -936,7 +963,7 @@ export class NearbyRoom {
     };
     const session: NearbyRoomSession = this.opt.openSession({
       role: 'r', link: closingWith(pipe, release), salt: base64urlDecode(salt) ?? NONE, kSess: gen.kSess, kFind: gen.kFind, gen: gen.gen, older: false, seen, radios: this.opt.radios(this.caps),
-      otherWaiting: () => false, turnedAway: () => this.turnedAway,
+      otherWaiting: () => false, someoneWaits: (partner) => this.someoneWaits(partner),
       onOpened: () => {
         this.strangers.delete(session);
         if (!this.running || this.session || this.connecting) {
@@ -1013,16 +1040,17 @@ export class NearbyRoom {
       if (report.upCode) this.tally.upCode = report.upCode;
     } else this.note(sessionDiagOf(report, ms, this.opt.mode));
     this.began.delete(session);
-    // Only a verified session that committed something restarts the clocks, never a connection.
-    if (report.changed) {
+    // Only a verified session that committed something, or gave files, restarts the clocks, never a connection. A phone that
+    // only gives sits idle between its team's turns, and stopped on them (2026-12-23).
+    if (movedAnything(report)) {
       this.idleMs = 0;
       this.waitMs = 0;
     }
     if (tag !== null) {
       // Past Hello only: two phones that called each other at once turned each other away, and nobody waits.
-      if (report.someoneWaits || (this.turnedAway && report.peer)) this.yielding.set(tag, this.now + this.tune.yieldMs);
+      if (report.someoneWaits || (report.peer && this.someoneWaits(tag))) this.yielding.set(tag, this.now + this.tune.yieldMs);
       // Any session with them past the door ends the wait for them.
-      if (report.peer) this.busySince.delete(tag);
+      if (report.peer) this.busyAt.delete(tag);
       if (report.files.turn) this.turned.add(tag);
       else this.turned.delete(tag);
       if (ended.how === 'done') {
@@ -1056,6 +1084,8 @@ export class NearbyRoom {
     }
     const heard = tag === null ? undefined : this.heard.get(tag);
     if (heard) heard.stale = new Set(heard.heardBefore);
+    // One this phone still wants something of has the call's mark among those: a new mark, or it does not come again.
+    if (tag !== null && [this.turned, this.docsWanted, this.cutWanted, this.filesTries].some((again) => again.has(tag))) this.callMark = null;
     // Heard until the session ended, though nothing scanned meanwhile, so hearing it again after a long one begins no meetup.
     if (tag !== null) this.timing.sessionEnded(tag, this.now);
     this.opt.report({ t: 'ended', tag, report });
@@ -1200,7 +1230,7 @@ export class NearbyRoom {
     if (report.ended.how === 'heard' && report.ended.reason === 'busy') {
       const tries = this.busyTries.get(tag) ?? 0;
       this.busyTries.set(tag, tries + 1);
-      if (!this.busySince.has(tag)) this.busySince.set(tag, this.now);
+      this.busyAt.set(tag, this.now);
       this.backoff.set(tag, { fails: this.backoff.get(tag)?.fails ?? 0, until: this.now + Math.min(this.tune.busyRetryMaxMs, this.tune.busyRetryMs * 2 ** tries) });
       if ((this.cutTries.get(tag) ?? 0) < this.tune.cutAgainMax) this.cutWanted.add(tag);
       return;

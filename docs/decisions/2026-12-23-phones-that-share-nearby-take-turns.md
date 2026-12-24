@@ -12,6 +12,8 @@ tried in it, with and without. Chosen:
 
 - **A turn is three minutes of files when somebody waits** (`turnMs`), counted from the first file. The pair ends its session done, the phone that
   waited goes next, and the pair meets again for the rest. A pair with nobody waiting is never cut, nor is a join.
+- **An iPhone that waits counts as waiting.** It leaves an Android to connect to it, so nobody turned it away: a phone in
+  a session counts one it hears that has something new for it, and an iPhone calls the Android back to it by name.
 - **A phone that waits is told so, for as long as it waits** (`busyWaitMs`), where the room said "Up to date" to a phone
   that lacked a whole book.
 - **A phone in a session listens now and then** (`lookUp`), once its files go over Wi-Fi, so one that comes later can
@@ -21,10 +23,10 @@ tried in it, with and without. Chosen:
   person who walks off does not hold the rest of the team.
 
 In 12 simulated rooms of each kind, the longest a phone waited fell from 18.6 to 4.4 minutes with three phones and a whole
-book, from 17.5 to 5.7 with five, and from 12.7 to 5.7 in the replay (the middle room). The whole takes as long as before
-with three to five phones. When a person walks off mid-file, the slowest rooms in ten finish in 14 minutes, not 22.
+book, from 17.5 to 6.1 with five, and from 12.7 to 6.0 in the replay (the middle room). The whole takes about as long as
+before. When a person walks off mid-file, the slowest rooms in ten finish in 13 minutes, not 22.
 
-The cost, taken knowingly: more, shorter sessions ask an iPhone's owner to join a network more often, 11 times against 4
+The cost, taken knowingly: more, shorter sessions ask an iPhone's owner to join a network more often, 9 times against 4
 in the replay, since iOS asks for each new network. Five-minute turns save one of those questions and leave many more
 phones waiting over five minutes, so three were kept.
 

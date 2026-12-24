@@ -4,10 +4,10 @@ import { channelKeysOf } from '../src/nearbyOpening';
 import type { NearbyCapabilities, SeenPhone } from '../src/nearbyLink';
 import { ALONE_TAG, NEARBY_ROOM_DEFAULTS, type NearbyCadence, type NearbyRoomFacts, type NearbyRoomTunables } from '../src/nearbyRoom';
 import { FakeServer } from '../src/testing/fakeServer';
-import { fakeSha256, fakeSigner, memoryNearbyAir, type MemoryFiles, type MemoryNearbyAir, type MemoryRadioKnobs } from '../src/testing/memoryNearbyLink';
+import { fakeSha256, fakeSigner, memoryNearbyAir, memoryNearbyPair, type MemoryFiles, type MemoryNearbyAir, type MemoryRadioKnobs } from '../src/testing/memoryNearbyLink';
 import type { EventStore } from '../src/types';
 import { LANG, ORG, STORES, teammate, type Teammate } from './nearbyFixtures';
-import { DISCOVERY, FIND, newTime, record, roomFacts, roomFor, testPhone, turn, unit, type TestRoom } from './nearbyKit';
+import { DISCOVERY, FIND, newTime, record, roomFacts, roomFor, sessionFor, settled, testPhone, turn, unit, type TestRoom } from './nearbyKit';
 
 /**
  * The room's loop (docs/nearby-sync-plan.md 5.8, 5.11, 5.12), on memory radios and simulated
@@ -342,11 +342,106 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
         expect((await book(0)).falseLevel).toBe(0);
       });
 
+      it('says so for as long as it is told busy again, not only for a while after the first time', async () => {
+        // A is in a session with someone else all the while: it answers busy, and calls nobody.
+        const pa = await testPhone(server, make(), people[0]!, shelf);
+        const a = roomFor(pa, air, time, { busy: () => true, room: { facts: { ...roomFacts(pa), listed: () => true } } });
+        const b = roomFor(await testPhone(server, make(), people[1]!, shelf), air, time, { room: { tunables: { busyWaitMs: 60_000 } } });
+        for (const r of [a, b]) await r.room.start(time.now());
+        await unit(a.phone, 'a1');
+        const busies = () => b.events.filter((e) => e.t === 'ended' && e.report.ended.how === 'heard' && e.report.ended.reason === 'busy').length;
+        for (let i = 0; i < 40 && busies() === 0; i++) await turn(air, time, [a, b]);
+        const from = b.events.length;
+        for (let i = 0; i < 90; i++) await turn(air, time, [a, b]);
+        expect(busies()).toBeGreaterThan(5);
+        expect(b.events.slice(from).some((e) => e.t === 'level')).toBe(false);
+      });
+
       it('that opened LangQuest after they began is noticed too, since a phone in a session looks up now and then', async () => {
         const got = await book(20);
         expect(got.whole).toEqual([BOOK, BOOK, BOOK]);
         // Within a look, a turn and a moment of the time it came; with no looking up it waits for the whole book.
         expect(got.firstOf[2]!).toBeLessThan(20 + 85);
+      });
+
+      /**
+       * A holds a book's guide files, which B and C lack and know from its list that it holds: no summary says so, as in the
+       * test, where one phone lacked 719 of them. A quarter of a minute each, three-minute turns. C comes after `late` turns.
+       */
+      const guides = async (o: { late?: number; iphones?: number[]; order?: number[]; idleLimitMs?: number; files?: number; turns?: number } = {}) => {
+        const { late = 8, iphones = [], files = 36, turns = 900 } = o;
+        const phones = [];
+        for (const k of o.order ?? [0, 1, 2]) phones.push(await testPhone(server, make(), people[k]!, shelf));
+        const [holder] = phones;
+        const hashes: string[] = [];
+        for (let i = 0; i < files; i++) hashes.push(await record(holder!, shelf, `g${i}`));
+        // Text first, so that no summary differs from the start.
+        for (const p of phones.slice(1)) {
+          const pair = memoryNearbyPair({ time, files: shelf, kind: 'bluetooth', canMoveFiles: false });
+          await settled(time, sessionFor(holder!, 'i', pair.a, time).run(), sessionFor(p, 'r', pair.b, time).run());
+        }
+        const all = phones.map((p, k) => {
+          const lacks = () => hashes.filter((h) => !p.files.here.has(h));
+          p.files.held = async () => [];
+          if (k > 0) p.files.wanted = async () => lacks().map((hash) => ({ hash, format: 'm4a', group: 'needed' as const }));
+          const serve = p.files.serveFile.bind(p.files);
+          p.files.serveFile = async (f) => { const got = await serve(f); if (!('no' in got)) await time.sleep(15_000); return got; };
+          const facts: NearbyRoomFacts = k === 0 ? roomFacts(p) : { ...roomFacts(p), unitsWanted: async () => (key: string) => (key === holder!.who.key ? lacks() : []) };
+          return roomFor(p, air, time, {
+            ...WIFI, session: { tunables: { turnMs: 180_000, stallMs: 1_000_000 } }, room: { ...WIFI.room, facts, idleLimitMs: o.idleLimitMs ?? 600_000 },
+            ...(iphones.includes(k) ? { caps: { scanResponse: false } } : {})
+          });
+        });
+        const [a, b, c] = all;
+        for (const r of [a!, b!]) await r.room.start(time.now());
+        const has = (r: TestRoom) => hashes.filter((h) => r.phone.files.here.has(h)).length;
+        // The longest each went with nothing arriving, in turns of two seconds.
+        const last = [0, 0, late];
+        const had = [0, 0, 0];
+        const gap = [0, 0, 0];
+        for (let n = 0; n < turns && all.some((r) => has(r) < files); n++) {
+          if (n === late) await c!.room.start(time.now());
+          await turn(air, time, n < late ? [a!, b!] : all);
+          all.forEach((r, k) => {
+            if (has(r) === had[k] && has(r) < files) gap[k] = Math.max(gap[k]!, n - last[k]!);
+            else [had[k], last[k]] = [has(r), n];
+          });
+        }
+        return { whole: all.map(has), gap, all };
+      };
+      /** A turn of three minutes, and forty seconds for its end and the next one's beginning. */
+      const A_TURN = (180 + 40) / 2;
+
+      // The iPhone of that test was told `busy` by nobody in the 40 minutes it waited, so nobody would have ended a turn for it.
+      it.each([56, 68])('an iPhone has its turn too, though it leaves an Android to connect to it and is turned away by nobody (it comes after %i)', async (late) => {
+        const got = await guides({ late, iphones: [2] });
+        expect(got.whole).toEqual([36, 36, 36]);
+        expect(Math.max(got.gap[1]!, got.gap[2]!)).toBeLessThan(A_TURN);
+      });
+
+      // An iPhone that connects to an Android 16 KB1004S is made to pair (2026-11-30), so the Android is to come back.
+      it('after a turn, an Android comes back to the iPhone it was giving to, which does not connect for its files', async () => {
+        const got = await guides({ iphones: [2], order: [1, 2, 0] });
+        expect(got.whole).toEqual([36, 36, 36]);
+        const roles = got.all[2]!.events.flatMap((e) => (e.t === 'session' ? [e.role] : []));
+        const files = got.all[2]!.events.flatMap((e) => (e.t === 'ended' ? [e.report.files.got] : []));
+        expect(files.length).toBe(roles.length);
+        expect(files.filter((n) => n > 0).length).toBeGreaterThan(1);
+        expect(files.flatMap((n, k) => (n > 0 ? [roles[k]] : []))).not.toContain('i');
+        expect(Math.max(...got.gap)).toBeLessThan(A_TURN);
+      });
+
+      // It waited 20 seconds again after each `busy` for the other to connect, and called every 36, while a pair steps aside for 25.
+      it('a phone told busy calls again before the pair that made room for it goes on', async () => {
+        const got = await guides({ order: [0, 2, 1] });
+        expect(got.whole).toEqual([36, 36, 36]);
+        expect(Math.max(...got.gap)).toBeLessThan(A_TURN + 5);
+      });
+
+      it('a phone that only gives stays for its team\'s next turn, though nothing ever comes to it', async () => {
+        const got = await guides({ idleLimitMs: 240_000 });
+        expect(got.whole).toEqual([36, 36, 36]);
+        expect(got.all[0]!.room.isRunning).toBe(true);
       });
     });
 

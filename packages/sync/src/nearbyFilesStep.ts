@@ -531,14 +531,14 @@ export class NearbyFilesStep {
     const opt = this.wire.opt();
     const { turnMs } = this.session.tune;
     if (turnMs <= 0 || opt.join || this.filesFrom === null || opt.time.now() - this.filesFrom < turnMs) return false;
-    if (!this.theyWait && !opt.turnedAway?.()) return false;
+    if (!this.theyWait && !opt.someoneWaits?.(this.wire.report.peer?.tag || null)) return false;
     if (more) this.wire.report.files.turn = true;
     return true;
   }
 
-  /** Once, that this phone turned someone away: the other may be the only one asking for files. */
+  /** Once, that somebody waits for this phone: the other may be the only one asking for files. */
   private async sayWaits(): Promise<void> {
-    if (this.saidWaits || !this.wire.opt().turnedAway?.()) return;
+    if (this.saidWaits || !this.wire.opt().someoneWaits?.(this.wire.report.peer?.tag || null)) return;
     this.saidWaits = true;
     await this.wire.send({ t: 'waits' });
   }

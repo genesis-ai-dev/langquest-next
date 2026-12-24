@@ -235,7 +235,7 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
         signer: pieces.signer, rootKeys: ROOT_KEYS, gate: pieces.gate, port: client, keep,
         opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}) },
         generations, older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
-        ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting, turnedAway: args.turnedAway,
+        ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting, someoneWaits: args.someoneWaits,
         arrange: { radio, radios: args.radios }, time, onProgress: a.progress,
         ...(a.copy ? { copy: a.copy } : {}), ...(a.takeCopy ? { takeCopy: a.takeCopy } : {}), ...(library ? { library } : {}),
         ...(a.freshWithinMs !== undefined ? { freshWithinMs: a.freshWithinMs } : {}),

@@ -63,7 +63,7 @@ matches real phones.
 every phone, on simulated time. Only three things are models, each set from
 field records where there are any: the radios, the phones and the people.
 Built. It replays the test above in 44 minutes (the middle of 12 rooms;
-44 to 55), where the real one took 49.
+44 to 55 as the app was), where the real one took 49.
 
 **2. The scorecard** (`npm run diag -- room-test <org> <from> <to>`): the
 same measures, worked out from a real test's diagnostics. Built.
@@ -89,6 +89,9 @@ a measure of section 2. How each works is in
 | --- | --- |
 | Turns: a pair stops after 3 minutes of files when a third phone waits | 2 |
 | A phone in a session listens now and then, so one that comes later can say it waits | 2 |
+| An iPhone that waits counts as waiting, though it leaves an Android to connect to it | 2 |
+| A phone told busy calls again within the time the pair steps aside | 2 |
+| A phone that only gives files stays between its team's turns, and does not stop as idle | 1 |
 | A phone that waits is told so, and not "Up to date" | 3 |
 | A phone asks again in the same session for what it has come to want | 2 |
 | A file that goes nowhere ends its session in about a minute, not ten | 2, 5 |
@@ -99,19 +102,21 @@ The slowest room in ten is in brackets:
 
 | Room | Longest wait, before | After | All whole, before | After |
 | --- | --- | --- | --- | --- |
-| The test of 2026-12-24 | 12.7 (22.7) | 5.7 (7.3) | 44 (53) | 44 (47) |
-| A whole book, 3 phones | 18.6 (22.9) | 4.4 (9.7) | 24 (25) | 26 (27) |
-| A whole book, 5 phones | 17.5 (28.9) | 5.7 (10.1) | 38 (38) | 37 (38) |
-| A whole book, 8 phones | 18.5 (34.5) | 7.6 (12.0) | 50 (56) | 42 (49) |
-| Half a book, 4 phones, one walks off | 3.1 (12.6) | 3.1 (5.3) | 12 (22) | 12 (14) |
+| The test of 2026-12-24 | 12.7 (22.7) | 6.0 (8.1) | 44 (53) | 44 (45) |
+| A whole book, 3 phones | 18.6 (22.9) | 4.4 (8.9) | 24 (25) | 25 (26) |
+| A whole book, 5 phones | 17.5 (28.9) | 6.1 (9.8) | 38 (38) | 35 (36) |
+| A whole book, 8 phones | 18.5 (34.5) | 6.7 (11.8) | 50 (56) | 43 (53) |
+| Half a book, 4 phones, one walks off | 3.1 (12.6) | 3.1 (4.8) | 12 (22) | 12 (13) |
 
-"Longest wait" is over every phone in those rooms. A day's work reaches five
-phones in 3.4 minutes (4.1) and eight in 6.1 (6.4), about as before.
+"Longest wait" is over every phone in those rooms: time with nothing arriving
+while someone in range had something for it, giving files to others included. A
+day's work reaches five phones in 3.7 minutes (4.3) and eight in 5.8 (6.1),
+about as before.
 
 Against section 2: every simulated room finished (1), a day is quick for five
 (4), and a waiting phone is told the truth but for a minute or so (3). **The
 5 minutes of (2) are held for a day's work and not for a whole book**: with
-five phones, 57% of the phones still waited longer than that once, against 82%
+five phones, 58% of the phones still waited longer than that once, against 82%
 before. One pair shares at a time, so no rule about turns gets there.
 
 ## 5. What is still open
@@ -119,9 +124,9 @@ before. One pair shares at a time, so no rule about turns gets there.
 - **One phone serving several at once.** The only thing that would make a
   whole book much quicker for five phones and more. Large.
 - **How long a file takes on an Android.** If it cost half of what it did, a
-  book would reach five phones in about 25 minutes, not 37. The next real test
+  book would reach five phones in about 24 minutes, not 35. The next real test
   says what section 4's change brought.
-- **An iPhone's owner is asked to join a network more often**: 11 times in
+- **An iPhone's owner is asked to join a network more often**: 9 times in
   the replay, against 4. iOS asks for each new network.
 - **A pipe the other phone is never told of** (`GattPipes.kt`,
   `onDescriptorWriteRequest`), when a connection is opened again within about

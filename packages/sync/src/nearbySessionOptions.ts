@@ -88,8 +88,11 @@ export interface NearbySessionOptions {
   maxRanges?: number;
   /** True when a teammate was seen waiting before this session began, so backups may be cut. */
   otherWaiting?: () => boolean;
-  /** True once this phone turned another away `busy` during this session (2026-12-23): said in `final`, so both leave room for it. */
-  turnedAway?: () => boolean;
+  /**
+   * True once another phone waits for this one during this session (2026-12-23): the files' turn ends for it (`turnMs`), and
+   * `final` says so, so both leave room for it. `partner`: the tag of the teammate this session is with, who does not count.
+   */
+  someoneWaits?: (partner: string | null) => boolean;
   /**
    * The most file bytes this session moves, both ways together (`NEARBY_OPEN_FILE_BYTES` while LangQuest is open,
    * 2026-11-25); none for Share nearby and a join. Past it this phone stops asking, and serves what it is asked.

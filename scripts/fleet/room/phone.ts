@@ -415,7 +415,7 @@ export class RoomPhone {
           gate: { people: () => world.people }, port: client, keep,
           opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}) },
           generations, older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
-          ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting, turnedAway: args.turnedAway,
+          ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting, someoneWaits: args.someoneWaits,
           arrange: { radio: this.radio, radios: args.radios }, time: world.time, onProgress: (r) => this.see({ t: 'progress', report: r }), library,
           freshWithinMs: NEARBY_OPEN_FRESH_MS, ...(notesMetForMs !== undefined ? { notesMetForMs } : {}), ...(tappedFor ? { tappedFor } : {}),
           ...(world.o.session ? { tunables: world.o.session } : {}),

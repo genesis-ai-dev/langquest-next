@@ -797,7 +797,7 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       const fetch = b.files.fetchFile.bind(b.files);
       b.files.fetchFile = async (file) => { await time.sleep(30_000); return fetch(file); };
       const tunables = { turnMs: 60_000, stallMs: 1_000_000 };
-      const [ra, rb] = await run(a, b, pairOf(), { tunables, ...(waits.a ? { turnedAway: waits.a } : {}) }, { tunables, ...(waits.b ? { turnedAway: waits.b } : {}) });
+      const [ra, rb] = await run(a, b, pairOf(), { tunables, ...(waits.a ? { someoneWaits: waits.a } : {}) }, { tunables, ...(waits.b ? { someoneWaits: waits.b } : {}) });
       return { a, b, ra, rb };
     };
 

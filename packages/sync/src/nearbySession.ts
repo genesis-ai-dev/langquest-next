@@ -1427,7 +1427,7 @@ export class NearbySession {
     await this.mergeHeard(heard);
     await this.filesStep.unitsHeldStep();
     const mine = await this.summaryNow();
-    const waiting = opt.turnedAway?.() === true;
+    const waiting = opt.someoneWaits?.(report.peer?.tag || null) === true;
     const [, final] = await Promise.all([this.send({ t: 'final', summary: mine, ...(waiting ? { waiting } : {}) }), this.expect('final')]);
     report.finals = { mine, theirs: final.summary };
     if (waiting || final.waiting) report.someoneWaits = true;

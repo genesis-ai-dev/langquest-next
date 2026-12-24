@@ -6515,9 +6515,17 @@ time, and for as long as it has files. What changed, all of it JavaScript in syn
 - **Looking up** (`lookUp`, 6 seconds of every 45). A phone dials a teammate only after hearing its own salt echoed
   (5.12), and a phone in a session scanned not at all, so one that arrived later was never echoed, could not be turned
   away, and so did not count as waiting. Now a phone whose session has moved to Wi-Fi scans now and then.
-- **Waiting is not "Up to date"** (`busySince`, `busyWaitMs`, 30 minutes). A teammate that answered `busy` stays on the
-  list while it is heard, though its echo lapses, and the room goes on looking. In the app a teammate whose session ended
-  for a turn reads as sharing with someone else, and the Map's card says that the rest comes by itself.
+- **Who waits** (`NearbyRoom.someoneWaits`). One turned away, or another this phone hears in its looks that it would meet
+  next, its summary being new. An iPhone leaves an Android to connect to it and is seldom turned away: in the test it was
+  told `busy` by nobody in the 40 minutes it waited. An iPhone told `busy`, or whose turn ended with files to come, calls
+  the Android with its name (15.26), with a new mark after each such session, or the Android does not come back.
+- **Calling again** (`waitAgainMs`, 4 seconds). A phone told `busy` waited 20 seconds again each time for the other to
+  connect, and so called every 36, while the pair steps aside for 25. Now it calls within that time.
+- **A phone that only gives** (`movedAnything`). The room's idle clock started again only when something came to a phone,
+  so one that gave all the files stopped as idle between its team's turns. Files given count too.
+- **Waiting is not "Up to date"** (`busyAt`, `busyWaitMs`, 10 minutes from the last `busy`). A teammate that answered
+  `busy` stays on the list while it is heard, though its echo lapses, and the room goes on looking. In the app a teammate
+  whose session ended for a turn reads as sharing with someone else, and the Map's card says that the rest comes by itself.
 - **Asking again** (`lookAgainMs`, 10 seconds; `askForMore`). A phone listed what it wanted once, as the files began, and
   again only if text came in that session. In the test one sat for 11 minutes with a teammate that held all 719 files it
   lacked, and took none. Now, while the other still takes files, it looks again for what it has come to want.
@@ -6531,7 +6539,7 @@ time, and for as long as it has files. What changed, all of it JavaScript in syn
 - **An older app** skips `waits`, so it goes on asking: the newer phone's own asks end, and the session ends when the
   older one's do.
 - **It asks an iPhone's owner more.** Each turn over Wi-Fi with an Android is a new network for an iPhone to join, and
-  iOS asks each time: 11 questions against 4 in the replay of the test. Longer turns hardly lower it.
+  iOS asks each time: 9 questions against 4 in the replay of the test. Longer turns hardly lower it.
 - **Tests.** `nearbySession.test.ts` (a turn, asking again, a file that goes nowhere), `nearbyRoom.test.ts` (a phone that
   waits while two others share a book), `nearbyWire.test.ts`, `nearbyRunModel.test.ts`, `nearbySaveModel.test.ts`, and
   `scripts/fleetRooms.test.ts`, which holds simulated rooms of 3 to 8 phones to limits. Not yet run on phones.

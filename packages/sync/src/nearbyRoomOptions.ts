@@ -76,8 +76,8 @@ export interface NearbyRoomSessionArgs {
   radios: Radios;
   onOpened?: () => boolean;
   otherWaiting: () => boolean;
-  /** Another phone was turned away `busy` since this session began (2026-12-23). */
-  turnedAway: () => boolean;
+  /** Another phone waits for this one, which was turned away `busy` or is heard (2026-12-23). `partner`: the session's own teammate's tag. */
+  someoneWaits: (partner: string | null) => boolean;
 }
 
 export interface NearbyRoomSession {
@@ -115,6 +115,12 @@ export interface NearbyRoomTunables {
   /** The higher tag waits this long for the lower to connect, then may connect itself. */
   waitToConnectMs: number;
   /**
+   * The same for a teammate that answered `busy`, or whose turn with this phone ended with files still to come (2026-12-23):
+   * it may not know that this phone waits for it, since files wanted here show in no summary. Short, so that with the
+   * back-off (`busyRetryMaxMs`) it comes within `yieldMs`, and not none, so that two that called each other at once do not again.
+   */
+  waitAgainMs: number;
+  /**
    * An iPhone waits this long for an Android to connect to it, then connects itself (2026-12-11). An Android connects
    * to an iPhone, since the other way round made some Androids pair and the link died; the iPhone connecting is for an
    * Android that could not read its name. An iPhone cannot tell that Android from one in a session with someone else,
@@ -138,7 +144,7 @@ export interface NearbyRoomTunables {
    */
   yieldMs: number;
   /**
-   * How long a teammate that answered `busy` is waited for while it is still heard: meanwhile the room is not "Up to date",
+   * How long after a teammate last answered `busy` it is waited for while it is still heard: meanwhile the room is not "Up to date",
    * which said a phone that lacked a whole book had everything, and it goes on looking. Its advert's echo of this phone goes
    * when this phone's salt turns, since a phone in a session hears nobody; once it is free it echoes again.
    */
@@ -184,8 +190,8 @@ export interface NearbyRoomTunables {
 }
 
 export const NEARBY_ROOM_DEFAULTS: NearbyRoomTunables = {
-  scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, seenAgainMs: 30_000, tapAfterMs: 60_000, tapAfterLapseMs: 300_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, waitForAndroidMs: 90_000, retryMs: 15_000, retryMaxMs: 300_000, busyRetryMs: 8_000, busyRetryMaxMs: 16_000, yieldMs: 25_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
-  partnerGapMs: 150_000, cutAgainMax: 3, waitingRetryMs: 10_000, waitingRetryMaxMs: 60_000, strangersMax: 8, busyWaitMs: 30 * 60_000, lookUp: { onMs: 6_000, everyMs: 45_000 }
+  scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, seenAgainMs: 30_000, tapAfterMs: 60_000, tapAfterLapseMs: 300_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, waitAgainMs: 4_000, waitForAndroidMs: 90_000, retryMs: 15_000, retryMaxMs: 300_000, busyRetryMs: 8_000, busyRetryMaxMs: 16_000, yieldMs: 25_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
+  partnerGapMs: 150_000, cutAgainMax: 3, waitingRetryMs: 10_000, waitingRetryMaxMs: 60_000, strangersMax: 8, busyWaitMs: 10 * 60_000, lookUp: { onMs: 6_000, everyMs: 45_000 }
 };
 
 /** `rest`: stopped by its caller to rest (the quiet mode, docs/nearby-sync-plan.md 15.8); `asked`, any other stop it was asked for. */
