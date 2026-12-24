@@ -4,7 +4,7 @@
  *
  *   npm run fleet:room -- --list
  *   npm run fleet:room -- fieldTest --timeline
- *   npm run fleet:room -- team --phones=5 --seeds=20
+ *   npm run fleet:room -- book --phones=5 --seeds=20
  */
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';

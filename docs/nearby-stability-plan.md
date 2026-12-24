@@ -1,7 +1,6 @@
 # Share nearby with three or more phones
 
-Kind: plan
-Status: in progress
+Kind: plan · Status: in progress
 
 Share nearby was built and tested pair by pair. A team is more than a pair.
 This plan says what "good enough to use" means for three phones and more,
@@ -13,23 +12,27 @@ fixed in which order. How Share nearby works is in
 
 Two Android phones and one iPhone, no internet, each lacking what the others
 held: 4.5 GB in 3,200 files to move in all. Read from the phones' own
-diagnostics.
+diagnostics (`npm run diag -- room-test`, section 3).
 
 | | |
 | --- | --- |
 | Everything arrived | yes, on all three |
-| From the first session to all level | 49 minutes |
-| Sessions that moved most of it | 5, one after another: 5, 7½, 11, 18 and 3 minutes |
-| Longest a person waited with nothing arriving | 18 minutes (the iPhone), 11 minutes (an Android) |
+| From the first session to the last thing that came | 49 minutes |
+| Longest a phone went with nothing arriving | 40 minutes (the iPhone, 11 of them giving files), 12 (an Android) |
 | Times a phone was told "busy" | 60 |
 | Times a person stopped and started sharing while waiting | 9 |
-| Files a second, an Android receiving | 1.2 to 1.7 (1.2 to 2.1 MB a second) |
-| Files a second, an iPhone receiving from the same Android | 5.6 (6.3 MB a second) |
+| Seconds a file, on the Androids | 0.59 and 0.83 |
+| Seconds a file, on the iPhone, from the same Android | 0.18 |
 
 Nothing was lost and nothing broke for good. It was slow, and two of the
 three people at any moment saw nothing happen and were not told why. That is
 what "not stable" looks like from the outside, and it gets worse with each
 phone added, because only one pair of any three can share at a time.
+
+The iPhone's 40 minutes had two parts. It gave files for 11 of them, and for
+another 11 it sat in a session with the phone that held all 719 files it
+lacked, and took none: a phone listed what it wanted once, as the files
+began, and most likely its owner asked for more after that.
 
 ## 2. What good enough means
 
@@ -54,44 +57,74 @@ Four instruments, from cheap and often to real and rare. Each number in one
 comes from the one below it, so the simulator is only trusted as far as it
 matches real phones.
 
-**1. The room simulator** (`npm run fleet -- room…`, on simulated time). The
-app's own `NearbyRoom`, `NearbySession`, file mover, cards and switch rules
-run on every phone. Only three things are models, and each is set from field
-records: the radios (how long finding, connecting and bringing Wi-Fi up take,
-how often each fails, how fast each moves bytes, air shared by pairs in one
-room), the phones (what one file and one message cost each kind of phone),
-and the people (how soon they tap a card or iOS's Join question, and how long
-they wait before they stop and start again). It must first **replay the test
-above** and land near its numbers; until it does it proves nothing. Then it
-runs rooms nobody has tested, many times over with different luck.
+**1. The room simulator** (`npm run fleet:room`,
+[fleet-simulation.md](./fleet-simulation.md), Rooms). The app's own
+`NearbyRoom`, `NearbySession`, room facts, cards and switch rules run on
+every phone, on simulated time. Only three things are models, each set from
+field records where there are any: the radios, the phones and the people.
+Built. It replays the test above in 44 minutes (the middle of 12 rooms;
+44 to 55), where the real one took 49.
 
-**2. The scorecard** (`npm run diag -- room-test <from> <to>`): the same
-measures as section 2, worked out from a real test's diagnostics. A real test
-and a simulated one then read the same way, and two real tests can be compared.
+**2. The scorecard** (`npm run diag -- room-test <org> <from> <to>`): the
+same measures, worked out from a real test's diagnostics. Built.
 
-**3. Several emulators with the app's real radio code**, where the emulator
-can carry it.
+**3. Several emulators with the app's real radio code.** Tried on
+2026-12-23: three Android emulators ran the module's own Kotlin against each
+other over Bluetooth, Wi-Fi Direct and a hotspot, and in 45 rounds 44 passed.
+They cannot be iPhones, and show nothing of range or real speed. Not in the
+repository yet: next would be `NearbyRoom` over it, with phones cut off
+midway. It found the stall in section 4 and one fault in the Android module
+that is still open (section 5).
 
 **4. Real phones**, for what only they show: how fast each phone takes files,
 how often iOS's join fails, two pairs on the air at once.
 
-## 4. Order of work
+## 4. What was fixed
 
-1. The simulator, and the replay that says whether to believe it.
-2. Runs for 3, 5, 8 and 12 phones as the app is now: the baseline.
-3. Each fix below tried in the simulator alone first, kept if it moves a
-   measure of section 2, and dropped if it does not.
-4. The fixes that earn it, each with a unit test, and the simulator's runs
-   held to counts so a later change cannot undo them unseen.
-5. The scorecard, for the next real test.
-
-## 5. Candidate fixes
+Each was tried in the simulator with and without, and kept because it moved
+a measure of section 2. How each works is in
+[nearby-sync-plan.md](./nearby-sync-plan.md), 15.33.
 
 | Fix | Aimed at |
 | --- | --- |
-| Take files faster on Android | The whole length: 33 of the 49 minutes were Androids receiving |
-| Turns: a pair that keeps a third phone waiting stops after a while and lets it go next | 2 |
-| Tell the waiting person who is sharing, and that their turn comes by itself | 3 |
-| Do not ask in every session for documents nobody in the room has | 4 |
-| Fewer tries that cannot work (an iPhone's Wi-Fi join that just failed) | 2 |
-| One phone serving several at once | The whole length with 5 phones or more; the largest change, so only if the rest is not enough |
+| Turns: a pair stops after 3 minutes of files when a third phone waits | 2 |
+| A phone in a session listens now and then, so one that comes later can say it waits | 2 |
+| A phone that waits is told so, and not "Up to date" | 3 |
+| A phone asks again in the same session for what it has come to want | 2 |
+| A file that goes nowhere ends its session in about a minute, not ten | 2, 5 |
+| Each file costs an Android less (not measured on a phone yet) | the whole length |
+
+The middle room of 12 (8 for eight phones), before and after, in minutes.
+The slowest room in ten is in brackets:
+
+| Room | Longest wait, before | After | All whole, before | After |
+| --- | --- | --- | --- | --- |
+| The test of 2026-12-24 | 12.7 (22.7) | 5.7 (7.3) | 44 (53) | 44 (47) |
+| A whole book, 3 phones | 18.6 (22.9) | 4.4 (9.7) | 24 (25) | 26 (27) |
+| A whole book, 5 phones | 17.5 (28.9) | 5.7 (10.1) | 38 (38) | 37 (38) |
+| A whole book, 8 phones | 18.5 (34.5) | 7.6 (12.0) | 50 (56) | 42 (49) |
+| Half a book, 4 phones, one walks off | 3.1 (12.6) | 3.1 (5.3) | 12 (22) | 12 (14) |
+
+"Longest wait" is over every phone in those rooms. A day's work reaches five
+phones in 3.4 minutes (4.1) and eight in 6.1 (6.4), about as before.
+
+Against section 2: every simulated room finished (1), a day is quick for five
+(4), and a waiting phone is told the truth but for a minute or so (3). **The
+5 minutes of (2) are held for a day's work and not for a whole book**: with
+five phones, 57% of the phones still waited longer than that once, against 82%
+before. One pair shares at a time, so no rule about turns gets there.
+
+## 5. What is still open
+
+- **One phone serving several at once.** The only thing that would make a
+  whole book much quicker for five phones and more. Large.
+- **How long a file takes on an Android.** If it cost half of what it did, a
+  book would reach five phones in about 25 minutes, not 37. The next real test
+  says what section 4's change brought.
+- **An iPhone's owner is asked to join a network more often**: 11 times in
+  the replay, against 4. iOS asks for each new network.
+- **A pipe the other phone is never told of** (`GattPipes.kt`,
+  `onDescriptorWriteRequest`), when a connection is opened again within about
+  a third of a second of its close. Seen on emulators only; whether the app
+  opens one so soon is not known. Fixing it needs a store build.
+- **A real test with this version**, scored and set beside the one above.

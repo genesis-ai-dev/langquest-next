@@ -79,6 +79,7 @@ LangQuest v2
 ## Plans
 
 - [nearby-sync-plan.md](./nearby-sync-plan.md) — Nearby sync: phones near each other swap events and audio with no internet, a new person joins offline, and sharing while the app is open
+- [nearby-stability-plan.md](./nearby-stability-plan.md) — Share nearby with three or more phones: what good enough means, how it is tested without a team meeting, and what was fixed
 - [ops-dashboard-plan.md](./ops-dashboard-plan.md) — The ops dashboard, phase by phase (how it works now: admin.md)
 - [streams-and-languages.md](./streams-and-languages.md) — Below an organization only languages, each its own stream (decision 63)
 - [book-download-plan.md](./book-download-plan.md) — Downloading a book says how it goes and how it ended, from the server or a teammate's phone

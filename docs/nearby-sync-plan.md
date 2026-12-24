@@ -3740,7 +3740,7 @@ measured. Section 15.7 adds four battery cases for sharing while the app is open
 | Pairs against one phone hosting several, with five phones, including how long Wi-Fi takes to come up | Time for a whole team to converge, now that every phone takes everything. Moving between pairs is only worthwhile if reconnecting is fast. |
 | Can members of a group reach each other, or only the host? | Decides whether a host has to pass everything on. |
 | Can two pairs run at once in one room, and how much do they slow each other? | Nothing found says. It decides how long a team of five takes. |
-| Can a phone keep scanning during a session, and does the scan limit bite? | A session stops scanning for now, so it cannot notice a teammate who arrives after it began. The burst lengths in section 5.11 are from reports. |
+| Can a phone keep scanning during a session, and does the scan limit bite? | A session stops scanning while it talks over Bluetooth. Once its files go over Wi-Fi it scans 6 seconds of every 45 (15.33), which no real phone has shown yet. The burst lengths in section 5.11 are from reports. |
 | How long should backups run while a teammate waits? | Two minutes is a guess. |
 | Bluetooth and Wi-Fi with recording, and with hotspot in use | What breaks in real use. |
 | What does the merged manifest of a real build hold? | The manifest merger's result cannot be read on this machine, so check it once, including that no other entry widens `ACCESS_FINE_LOCATION` past 32. |
@@ -6500,6 +6500,41 @@ gives, and was turned away `busy` while the two others shared again and again. W
 - **Tests.** `startingCopy.test.ts` and `nearbyJoin.test.ts` (a used phone; a copy that is not kept),
   `nearbySession.test.ts` (`no-link`; no Wi-Fi for nothing), `nearbyRoom.test.ts` (who goes next; an iPhone passed
   by), `nearbyWire.test.ts`, `joinOffline.test.ts`, `letIn.test.ts`. Not yet run on phones.
+
+### 15.33 Three phones and more take turns (2026-12-23)
+
+The decision is `docs/decisions/2026-12-23-phones-that-share-nearby-take-turns.md`, and the test, the measures and the
+results are in [nearby-stability-plan.md](./nearby-stability-plan.md). In Carl's third test (2026-12-24 UTC) three phones
+moved 4.5 GB, and all of it arrived, but two of the three people at any moment saw nothing happen: one pair shares at a
+time, and for as long as it has files. What changed, all of it JavaScript in sync unless it says otherwise:
+
+- **A turn** (`turnMs`, 3 minutes; `NearbyFilesStep.turnOver`). A phone that turned another away `busy` says `waits` to the
+  one it is in a session with, so both know. Once the session's files have had three minutes and somebody waits, each asks
+  for no more, the session ends `done` with `files.turn`, and 15.32's `yieldMs` lets the phone that waited go next. With nobody
+  waiting a session never ends for this. A join is never cut by a turn.
+- **Looking up** (`lookUp`, 6 seconds of every 45). A phone dials a teammate only after hearing its own salt echoed
+  (5.12), and a phone in a session scanned not at all, so one that arrived later was never echoed, could not be turned
+  away, and so did not count as waiting. Now a phone whose session has moved to Wi-Fi scans now and then.
+- **Waiting is not "Up to date"** (`busySince`, `busyWaitMs`, 30 minutes). A teammate that answered `busy` stays on the
+  list while it is heard, though its echo lapses, and the room goes on looking. In the app a teammate whose session ended
+  for a turn reads as sharing with someone else, and the Map's card says that the rest comes by itself.
+- **Asking again** (`lookAgainMs`, 10 seconds; `askForMore`). A phone listed what it wanted once, as the files began, and
+  again only if text came in that session. In the test one sat for 11 minutes with a teammate that held all 719 files it
+  lacked, and took none. Now, while the other still takes files, it looks again for what it has come to want.
+- **A file that goes nowhere** (`stallAfter`, `fileSlowest`, 20 KB/s). An Android that is sending to a phone that went out
+  of range hears nothing of it from the system, and any file had 10 minutes before the session counted as stalled, all of
+  them `busy` to everyone else. Now a file has a minute and the time its size needs, at most the same 10 minutes.
+- **Each file costs the receiving phone less** (app). A file took an Android 0.46 to 0.7 seconds beside its bytes, and an
+  iPhone 0.05. The Map now hears of files coming every 2 seconds (`NEARBY_SAVE_PROGRESS_MS`), the study files' listeners
+  are told of a teammate's files together (`TEAMMATE_NEWS_MS`), a file's kind is read from its first bytes, and each
+  file writes a short list, not the list of all (`study-files:nearby:newest`). What that saves on a phone is not measured.
+- **An older app** skips `waits`, so it goes on asking: the newer phone's own asks end, and the session ends when the
+  older one's do.
+- **It asks an iPhone's owner more.** Each turn over Wi-Fi with an Android is a new network for an iPhone to join, and
+  iOS asks each time: 11 questions against 4 in the replay of the test. Longer turns hardly lower it.
+- **Tests.** `nearbySession.test.ts` (a turn, asking again, a file that goes nowhere), `nearbyRoom.test.ts` (a phone that
+  waits while two others share a book), `nearbyWire.test.ts`, `nearbyRunModel.test.ts`, `nearbySaveModel.test.ts`, and
+  `scripts/fleetRooms.test.ts`, which holds simulated rooms of 3 to 8 phones to limits. Not yet run on phones.
 
 ## 16. Sources
 

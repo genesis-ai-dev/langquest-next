@@ -4,8 +4,8 @@ import { World, type RoomResult } from './fleet/room/world';
 /**
  * Rooms of three phones and more on simulated time (docs/fleet-simulation.md, Rooms): the app's own room, session, cards
  * and rows on every phone, with radios, phones and people set from field records. Why: Share nearby was built and tested
- * pair by pair, and Carl's test of three phones (2026-12-24, docs/nearby-stability-plan.md) had a phone wait 18 minutes
- * under "Up to date". A few seeds here, held loosely; `npm run fleet:room` runs many.
+ * pair by pair, and in Carl's test of three phones (2026-12-24, docs/nearby-stability-plan.md) one went 40 minutes with
+ * nothing arriving. A few seeds here, held loosely; `npm run fleet:room` runs many.
  */
 const MIN = 60_000;
 const run = (name: keyof typeof ROOMS, knobs: Record<string, number>, seed: number): Promise<RoomResult> => {
@@ -37,9 +37,18 @@ describe('a room of phones sharing nearby', { timeout: 60_000 }, () => {
 
   it('with none of the rules for a team, the same room keeps someone waiting past those limits', async () => {
     // 8.6 to 9.5 minutes, and 2 to 5 of a phone's wait under "Up to date": if this fails, the limits above no longer say anything.
-    const r = await run('book', { ...BOOK, turnS: 0, busyWaitMin: 0, lookUpS: 0 }, 1);
+    const r = await run('book', { ...BOOK, turnS: 0, busyWaitMin: 0, lookUpS: 0, lookAgainS: 0, fileSlowKb: 0 }, 1);
     expect(longest(r)).toBeGreaterThan(6.5 * MIN);
     expect(untrue(r)).toBeGreaterThan(MIN);
+  });
+
+  it('one who walks off in the middle of a file does not hold the others for ten minutes', async () => {
+    // Most who walk off are between two files, and the room is as quick either way; in this one the sender was mid-file.
+    const leaves = (fileSlowKb?: number) => run('book', { ...BOOK, leavesAtS: 170, ...(fileSlowKb === undefined ? {} : { fileSlowKb }) }, 14);
+    const [now, before] = [await leaves(), await leaves(0)];
+    expect(now.complete).toBe(true);
+    expect(now.ms).toBeLessThan(17 * MIN);
+    expect(before.ms).toBeGreaterThan(20 * MIN);
   });
 
   it('is the same for a seed, so a room that goes wrong can be run again', async () => {
