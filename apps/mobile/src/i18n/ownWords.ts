@@ -83,6 +83,14 @@ function ownWords(code: string, beforeLanguage: RegExp): OwnWords {
   return own;
 }
 
+/**
+ * French "vers" takes the article before a language: "vers le français", and "vers l’anglais" once `elide` has seen it.
+ * Only before one the app itself names, all masculine: a team's own name stays as typed ("vers Kabwa"). `elide` leaves
+ * every name in h alone, as its letters do not say; of the app's own, "hébreu" takes "l’" ("le haoussa", "le hindi").
+ */
+const articleAfterVers = (text: string, into: unknown, languages: readonly string[]) =>
+  typeof into === 'string' && languages.includes(into) ? text.replace(`vers ${into}`, `vers ${into.startsWith('Hé') ? 'l’' : 'le '}${into}`) : text;
+
 /** The i18next post-processor: what `t` returns fits the names the call gave. */
 export const fitNames = {
   type: 'postProcessor' as const,
@@ -91,7 +99,8 @@ export const fitNames = {
     const code = translator.language ?? '';
     const before = BEFORE_LANGUAGE[code];
     if (!before || typeof value !== 'string') return value;
-    const text = code === 'fr' ? elide(value, Object.values(options).filter((v): v is string => typeof v === 'string')) : value;
-    return lowerOwnWords(text, options, ownWords(code, before));
+    const own = ownWords(code, before);
+    const text = code === 'fr' ? elide(articleAfterVers(value, options.into, own.languages), Object.values(options).filter((v): v is string => typeof v === 'string')) : value;
+    return lowerOwnWords(text, options, own);
   }
 };
