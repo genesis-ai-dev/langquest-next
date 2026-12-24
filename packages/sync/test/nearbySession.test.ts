@@ -883,7 +883,9 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       expect([ra.ended.how, rb.ended.how]).toContain('stalled');
       return time.now() - began;
     };
-    expect(await lost(1_200_000)).toBeLessThan(150_000);
+    expect(await lost(1_200_000)).toBeLessThan(90_000);
+    // A chapter's audio held the phone for nearly eight minutes at 20 KB/s (emulators, 2026-12-24).
+    expect(await lost(8_000_000)).toBeLessThan(180_000);
     // A film has longer, and never more than any file had before.
     const film = await lost(400_000_000);
     expect(film).toBeGreaterThan(500_000);
