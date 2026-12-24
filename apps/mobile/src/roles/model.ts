@@ -27,6 +27,17 @@ export function roleDirty(isNew: boolean, existing: StoredRole | undefined, labe
     || privileges.length !== existing.privileges.value.length || privileges.some((p) => !existing.privileges.value.includes(p));
 }
 
+/**
+ * The role editor's header. A new role's second line says "A new role" under the name as it is typed. Before that the
+ * title says "New role", and in a language with no word for "a" the two are the same words: then the title stands alone.
+ */
+export function roleHeading(isNew: boolean, label: string, people: number): { title: string; sub?: string } {
+  if (!isNew) return { title: label || t('config.roleEditor.title'), sub: t('config.roleEditor.people', { count: people }) };
+  const title = label || t('config.roleEditor.newRole');
+  const sub = t('config.roleEditor.aNewRole');
+  return sub === title ? { title } : { title, sub };
+}
+
 /** What Save appends: the trimmed name and the privileges in the catalog's order. */
 export function roleDefinition(roleId: string, label: string, privileges: Privilege[]): RoleDefinition {
   return { roleId, name: label.trim(), privileges: PRIVILEGES.filter((p) => privileges.includes(p)) };
