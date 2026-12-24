@@ -28,6 +28,8 @@ export class Walk {
   /** The issue that a person chose, while its way is read. */
   private asked: number | null = null;
   private way: IssueWay | null = null;
+  /** The stage whose list the person came from: the way back goes there. */
+  private cameFrom: string | null = null;
   private legs: Leg[] = [];
   private lines = new Set<string>();
   /** Each stage on the way, with how many times the issue came to it. */
@@ -60,7 +62,7 @@ export class Walk {
 
   /** Ends it: the map is as before. */
   stop(): void {
-    this.asked = null;
+    this.asked = this.cameFrom = null;
     if (!this.way) return;
     const { editor } = this;
     this.playing = false;
@@ -80,7 +82,9 @@ export class Walk {
   /** Back from an issue to the list. Answers false when no issue is open. */
   back(): boolean {
     if (!this.way && this.asked === null) return false;
+    const from = this.cameFrom;
     this.stop();
+    if (from && this.editor.stage(from)) { this.editor.select(from); this.editor.view.showAll(); return true; }
     this.editor.panel.draw();
     this.toSearch();
     this.editor.view.showAll();
@@ -133,6 +137,15 @@ export class Walk {
 
   // ---- one issue ----
 
+  /** The way of an issue from the list of a stage (waits.ts). */
+  open(n: number, from: string | null): void {
+    this.words = '';
+    this.asked = n;
+    this.editor.openPanel('follow');
+    this.cameFrom = from;
+    void this.choose(n);
+  }
+
   private async choose(n: number): Promise<void> {
     const { editor } = this;
     this.asked = n;
@@ -140,8 +153,9 @@ export class Walk {
     let way: IssueWay;
     try { way = await editor.host.issueWay(n); } catch (e) {
       if (this.asked !== n) return;
-      this.asked = null;
       editor.say(`The way of LAN-${n} is not here: ${e instanceof Error ? e.message : 'no answer'}`);
+      if (this.cameFrom) { this.back(); return; }
+      this.asked = null;
       editor.panel.draw();
       return;
     }
@@ -209,7 +223,7 @@ export class Walk {
       const last = !next && way.closed ? '' : next ? ` ${stayed(long)} here.` : s.k === 'now' ? '' : ` Here since then: ${stayed(long)}.`;
       return `<button class="rev" data-follow="step ${i}"><time>${esc(dayOf(s.at))}<br>${esc(clockOf(s.at))}</time><span><b>${esc(this.nameOf(s.to))}</b><small>${esc(wordsOf(s))}${s.pr ? ` Pull request ${s.pr}.` : ''}${esc(last)}</small></span></button>`;
     }).join('');
-    return `<button class="quiet" data-follow="list">${icon('hide')}All issues</button><h3 class="way"><a href="${esc(editor.host.issueLink(way.n))}">LAN-${way.n}</a> ${esc(way.title)}</h3>`
+    return `<button class="quiet" data-follow="list">${icon('hide')}${this.cameFrom ? esc(this.nameOf(this.cameFrom)) : 'All issues'}</button><h3 class="way"><a href="${esc(editor.host.issueLink(way.n))}">LAN-${way.n}</a> ${esc(way.title)}</h3>`
       + `<p>${esc(summary(way, (id) => this.nameOf(id)))}</p>${rows}<p class="hint">The times are from the records of the issue. Between two records, the map shows the shortest way.</p>`;
   }
   private nameOf(stage: string): string { return this.editor.stage(stage)?.name ?? this.editor.today.stages.find((s) => s.id === stage)?.name ?? 'A stage that is not on this map'; }
@@ -218,7 +232,7 @@ export class Walk {
     const box = this.editor.el('walk');
     box.hidden = false;
     box.innerHTML = `<button class="play" data-follow="play"></button><p id="walk-at" role="status"></p><input type="range" min="0" max="${way.steps.length - 1}" step="1" aria-label="The steps of LAN-${way.n}">`
-      + `<div><button class="ic" data-follow="by -1" aria-label="The step before">${icon('hide')}</button><button class="ic" data-follow="by 1" aria-label="The next step">${icon('hide')}</button><button class="ic" data-follow="list" aria-label="Back to all issues">${icon('close')}</button></div>`;
+      + `<div><button class="ic" data-follow="by -1" aria-label="The step before">${icon('hide')}</button><button class="ic" data-follow="by 1" aria-label="The next step">${icon('hide')}</button><button class="ic" data-follow="list" aria-label="Back to the list">${icon('close')}</button></div>`;
     this.playButton();
   }
   private playButton(): void {

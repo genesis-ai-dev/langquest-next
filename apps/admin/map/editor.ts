@@ -16,6 +16,7 @@ import type { Real } from './real';
 import type { Replay } from './replay';
 import type { Point } from './shape';
 import type { View } from './view';
+import type { Waiting } from './waits';
 import type { Walk } from './walk';
 
 /** Another map shown in place of the person's own, which stays safe: an earlier version, or Claude's suggestions. */
@@ -75,6 +76,7 @@ export class Editor {
   chat!: Chat;
   ideas!: Ideas;
   real!: Real;
+  waiting!: Waiting;
   walk!: Walk;
   replay!: Replay;
 

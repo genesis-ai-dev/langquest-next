@@ -18,6 +18,7 @@ import { Replay } from './replay';
 import { STYLE } from './style';
 import { TODAY } from './today';
 import { View } from './view';
+import { Waiting } from './waits';
 import { Walk } from './walk';
 
 export type { Host } from './host';
@@ -77,6 +78,7 @@ export function mount(el: HTMLElement, host: Host): Mounted {
   const editor = new Editor(root, host, TODAY);
   editor.menus = new Menus(editor);
   editor.view = new View(editor);
+  editor.waiting = new Waiting(editor);
   editor.walk = new Walk(editor);
   editor.replay = new Replay(editor);
   editor.drafts = new Drafts(editor);
@@ -99,12 +101,13 @@ export function mount(el: HTMLElement, host: Host): Mounted {
   const read = async (fresh: boolean) => {
     readAt = Date.now();
     try {
-      const { live, past } = await host.load(fresh);
+      const { live, past, waits } = await host.load(fresh);
       const first = editor.live.days === 0;
       editor.live = live;
       editor.replay.set(past);
+      editor.waiting.set(waits ?? null, past);
       // Somebody who drags, reads a version or replays keeps what they see; the numbers show with the next drawing.
-      if (editor.free && !editor.hand.dragging) { editor.view.draw(); if (first) editor.view.showAll(); if (editor.panelName !== 'stage') editor.panel.draw(); }
+      if (editor.free && !editor.hand.dragging) { editor.view.draw(); if (first) editor.view.showAll(); if (editor.panelName !== 'stage') editor.panel.draw(); else editor.waiting.again(); }
       editor.ideas.drawButton();
     } catch (e) { editor.say(`The numbers are not here: ${e instanceof Error ? e.message : 'no answer'}`); }
   };

@@ -11,6 +11,7 @@ import { diagConnection, isMissing, withDiag } from '../db';
 import type { Env } from '../env';
 import { failed, off, ok, type Section } from '../section';
 import type { FixPr } from './fixes';
+import { waitsOf, type WaitFacts } from './stageWaits';
 import type { Videos } from './videos';
 
 /** One issue as diag.ops_stage_map() gives it. */
@@ -214,7 +215,7 @@ function factsOf(f: StageFacts, waiting: number): Live['facts'] {
   return Object.fromEntries(Object.entries(out).filter(([, lines]) => lines.length));
 }
 
-export function stageMapData(f: StageFacts, prs: readonly FixPr[], videos: Videos | null, places: PlaceFacts | null, nowMs = Date.now()): MapData {
+export function stageMapData(f: StageFacts, prs: readonly FixPr[], videos: Videos | null, places: PlaceFacts | null, nowMs = Date.now(), waits: WaitFacts | null = null): MapData {
   const now = Math.floor(nowMs / 1000), from = Math.max(now - HOURS * 3600, places?.from ?? 0);
   const open = prs.filter((p) => p.state === 'open');
   const issues: Live['issues'] = {};
@@ -244,7 +245,8 @@ export function stageMapData(f: StageFacts, prs: readonly FixPr[], videos: Video
     facts: factsOf(f, doneFixes.length),
     ...(doneFixes.length ? { doneFixes } : {})
   };
-  return { live, past: pastOf(places, videos, issueMoves(f.issues, f.steps, at, from), from, now), at: nowMs };
+  const past = pastOf(places, videos, issueMoves(f.issues, f.steps, at, from), from, now);
+  return { live, past, ...(waits ? { waits: waitsOf(f.issues, at, waits, prs, videos, past, now) } : {}), at: nowMs };
 }
 
 export const STAGE_MAP_MIGRATION = 'Needs migration 20261223180000_stage_map.sql on this database.';
@@ -254,10 +256,15 @@ export async function stageMapSection(env: Pick<Env, 'DIAG'>, fixes: Promise<Sec
   try {
     const read = withDiag(diagConnection(env), async (query) => ({
       facts: await query<StageFacts>('select diag.ops_stage_map() as v'),
-      places: await query<PlaceFacts | null>('select diag.ops_tutorial_places() as v')
+      places: await query<PlaceFacts | null>('select diag.ops_tutorial_places() as v'),
+      waits: {
+        line: await query<WaitFacts['line']>('select diag.ops_user_issue_line() as v'),
+        order: await query<WaitFacts['order']>('select diag.ops_user_issue_order() as v'),
+        plans: await query<WaitFacts['plans']>('select diag.ops_user_issue_plans() as v')
+      }
     }));
-    const [{ facts, places }, prs, films] = await Promise.all([read, fixes, videos]);
-    return ok(stageMapData(facts, (prs.data as { prs?: FixPr[] } | undefined)?.prs ?? [], films.state === 'ok' ? films.data as Videos : null, places), []);
+    const [{ facts, places, waits }, prs, films] = await Promise.all([read, fixes, videos]);
+    return ok(stageMapData(facts, (prs.data as { prs?: FixPr[] } | undefined)?.prs ?? [], films.state === 'ok' ? films.data as Videos : null, places, Date.now(), waits), []);
   } catch (e) {
     return isMissing(e) ? off(STAGE_MAP_MIGRATION) : failed(e instanceof Error ? e.message : String(e));
   }

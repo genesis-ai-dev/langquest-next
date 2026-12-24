@@ -4,7 +4,34 @@ import type { StageMap } from './model';
 import type { Past } from './moves';
 
 /** What the map shows of the real process now, and of the last 72 hours. */
-export interface MapData { live: Live; past: Past | null; /** When the numbers were read, in ms. */ at: number }
+export interface MapData { live: Live; past: Past | null; waits?: Waits; /** When the numbers were read, in ms. */ at: number }
+
+/** How one open issue waits at its stage. Times in seconds. */
+export interface IssueWait {
+  made: number;
+  /** When it came to its stage. `after`: later than this, at a time that no record has. */
+  since: number; after?: true;
+  /** How many times Claude took it. */
+  tries: number;
+  /** The run that takes it: 1 is the next one. `now`: Claude works on it. `next`: when Claude tries it again. */
+  run?: number; now?: true; next?: number;
+  /** Why no run takes it yet: too many fixes wait for a yes, or another issue of its group goes first. */
+  held?: 'fixes' | 'group';
+}
+/** What waits at each stage, for the list in the panel (src/sources/stageWaits.ts). */
+export interface Waits {
+  /** By the issue's number. */
+  issues: Record<number, IssueWait>;
+  /** The videos at each stage, in the order that the stage takes them: the place in Past.items, and since when. */
+  videos: Record<string, [item: number, since: number | null][]>;
+  /** Each video's id for the dashboard, and how many changes Claude tried, by its place in Past.items. */
+  ids: string[];
+  tries: Record<number, number>;
+  /** How many a stage takes in one run. `about`: what it did on a usual day of the last week. */
+  each: Record<string, { n: number; about?: true }>;
+  /** The fix team's pull requests that wait for a yes, and how many may wait before it stops new fixes. */
+  fixes: { wait: number; most: number };
+}
 
 export interface Version { id: string; at: number; by: string; what: string[]; map: StageMap; name?: string }
 export interface SharedDraft { id: string; name: string; at: number; by: string; map: StageMap; /** Its last version. */ version: string }
@@ -72,4 +99,8 @@ export interface Host {
   threadLink(message: string): string;
   /** The address of an issue's page. */
   issueLink(issue: number): string;
+  /** Opens a video's window over the page. Answers false when the page does not have the videos yet. */
+  openVideo(id: string): boolean;
+  /** When a stage of the videos works next, in ms; null when it has no clock. */
+  nextRun(stage: string, now: number): number | null;
 }

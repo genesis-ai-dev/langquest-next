@@ -112,7 +112,7 @@ export class Panel {
     if (editor.panelName === 'stage' && !stage) editor.panelName = null;
     const name = editor.panelName;
     editor.el('top').hidden = !name;
-    editor.el('map').classList.toggle('follows', name === 'follow');
+    editor.el('map').classList.toggle('follows', name === 'follow' || (name === 'stage' && editor.waiting.shows(stage)));
     for (const id of ['checks', 'history', 'ideas', 'follow']) editor.el(id).setAttribute('aria-pressed', String(name === id));
     editor.chat.drawAbout();
     if (!name) return;
@@ -153,6 +153,7 @@ export class Panel {
     const key = button.closest<HTMLElement>('.find')?.dataset.finding;
     const finding = editor.findings.find((f) => f.key === key);
     button.blur();
+    if (d.wait) { editor.waiting.press(d.wait); return; }
     if (d.see) { editor.select(d.see); editor.view.show([d.see]); return; }
     if (d.ask !== undefined && finding) { void editor.chat.ask(`${finding.text} ${finding.ask}`); return; }
     if (d.hide !== undefined && key) { editor.commit('Hid a check', (map) => { (map.hidden ??= []).push(key); }); return; }
