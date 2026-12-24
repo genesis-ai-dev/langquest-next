@@ -3710,8 +3710,10 @@ the first two, in the forms section 14 describes.
 ## 11. What the real-phone test must answer
 
 There is no spike now. Every question here stays open until the test at the end of the
-branch (section 7), and its answers and numbers get written in here. Section 15.7 adds four
-battery cases for sharing while the app is open.
+branch (section 7), and its answers and numbers get written in here. What a person can see on
+the phones' own screens is a test of the suite, in each release's run sheet
+(`docs/ui-test-suite/19-share-nearby.md`, NEAR-003 to NEAR-013); this table keeps what must be
+measured. Section 15.7 adds four battery cases for sharing while the app is open.
 
 | Question | Why it matters |
 | --- | --- |

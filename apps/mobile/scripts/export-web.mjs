@@ -42,6 +42,11 @@ if (!['development', 'production'].includes(env)) {
   console.error(`usage: npm run export:web -- <development|production>, got ${env}`);
   process.exit(2);
 }
+// The filming build shows a phone's screens with a scripted card and teammate (film/README.md): never what people open.
+if (process.env.FILM_PHONE === '1' && env === 'production') {
+  console.error('FILM_PHONE=1 is only for the development export, which the tutorial films are made from.');
+  process.exit(2);
+}
 const dist = path.join(app, 'dist');
 const maps = path.join(app, 'dist-sourcemaps');
 
@@ -175,7 +180,8 @@ const mb = (n) => (n / 1048576).toFixed(2);
 // NO_WEB_BUDGET=1 leaves the budget to another build: the guardrails ui-web shards build the development export
 // with it, since web-smoke's production export, the bigger one, holds the budget, so a bundle over it fails one job
 // and not five. Every other build, here and in CI, holds it.
-const budgeted = process.env.NO_WEB_BUDGET !== '1';
+// Nor does the filming build, which starts with all of a phone's words.
+const budgeted = process.env.NO_WEB_BUDGET !== '1' && process.env.FILM_PHONE !== '1';
 for (const [what, bytes, budget] of [['a first visit', entryBytes, FIRST_VISIT_BUDGET_BYTES], ['all chunks', scriptBytes, TOTAL_BUDGET_BYTES]]) {
   if (budgeted && bytes > budget) {
     console.error(`x the web app's JavaScript for ${what} is ${mb(bytes)} MB, over its ${mb(budget)} MB budget by ${((bytes - budget) / 1024).toFixed(0)} KB (apps/mobile/webBudget.json). Trim it, load the screen that grew when it is opened (src/shell/lazyScreens.tsx), or raise the budget there in the same change and say why in the commit message.`);

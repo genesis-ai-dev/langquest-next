@@ -4,12 +4,11 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
+import { appWords, type Catalog } from './words';
 
 export const FILM_LANGUAGE = process.env['TUTORIAL_LANGUAGE'] ?? 'en';
 
-type Catalog = { [key: string]: string | Catalog };
-const read = (code: string): Catalog => JSON.parse(readFileSync(path.join('apps', 'mobile', 'src', 'i18n', `${code}.json`), 'utf8')) as Catalog;
-const catalogs = { film: read(FILM_LANGUAGE), en: FILM_LANGUAGE === 'en' ? null : read('en') };
+const catalogs = { film: appWords(FILM_LANGUAGE), en: FILM_LANGUAGE === 'en' ? null : appWords('en') };
 
 function lookUp(catalog: Catalog, key: string): string | undefined {
   let at: string | Catalog | undefined = catalog;
@@ -38,6 +37,13 @@ export function uiPattern(key: string, values: Record<string, string> = {}): Reg
     return literal === undefined ? '.+?' : literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }).join('');
   return new RegExp(`^${source}$`);
+}
+
+/** A line that counts, in any of its language's forms (one has a number in English and none in Arabic), wherever it stands in what the screen says. */
+export function uiCounted(key: string): RegExp {
+  const forms = ['zero', 'one', 'two', 'few', 'many', 'other'].filter((f) => lookUp(catalogs.film, `${key}_${f}`) !== undefined);
+  if (!forms.length) throw new Error(`No catalog line ${key}_other`);
+  return asIs(new RegExp(forms.map((f) => uiPattern(`${key}_${f}`).source.slice(1, -1)).join('|')));
 }
 
 // ---- a script's English, found in the film's language --------------------------------
