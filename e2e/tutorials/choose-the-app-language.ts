@@ -47,7 +47,7 @@ export const chooseTheAppLanguage: Tutorial = {
       screen: 'settings_home',
       part: (page) => page.getByRole('radio').locator('visible=true').first(),
       // As many as the list has (Tagalog made it sixteen, LAN-223).
-      say: `There are ${UI_LANGUAGES.length} languages. The first one follows the language of your phone.`
+      say: `There are ${UI_LANGUAGES.length} languages. The first one follows the language of your phone, or of your browser on the web.`
     },
     {
       screen: 'settings_home',
