@@ -219,7 +219,9 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
   const acting = url.pathname === `${API_BASE}actions` && request.method === 'POST';
   // The chat with Claude on the map of the videos and the issues (mapChat below): it changes nothing here.
   const asking = url.pathname === `${API_BASE}mapchat` && ['GET', 'POST', 'DELETE'].includes(request.method);
-  if (request.method !== 'GET' && request.method !== 'HEAD' && !acting && !asking) return json({ error: 'Only GET' }, 405);
+  // "Apply" on that map (mapFlow below): the app's Worker holds it.
+  const applying = url.pathname === `${API_BASE}mapflow` && ['GET', 'POST'].includes(request.method);
+  if (request.method !== 'GET' && request.method !== 'HEAD' && !acting && !asking && !applying) return json({ error: 'Only GET' }, 405);
   // The map's script holds no data. Its name has its version, so a browser keeps it until the map changes.
   if (url.pathname === `${PAGE_PATH}/stage-map-${STAGE_MAP_VERSION}.js`) {
     return new Response(STAGE_MAP_SCRIPT, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable', ...SECURITY_HEADERS } });
@@ -251,6 +253,7 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
     return done.ok ? json(done) : json({ error: done.error }, done.status);
   }
   if (asking) return mapChat(request, url, env, who.profileId);
+  if (applying) return mapFlow(request, env);
   const fresh = url.searchParams.get('fresh') === '1';
   const section = url.pathname.slice(API_BASE.length);
   // A part's numbers over a range of days, from the totals only (sources/history.ts, decisions.md 254).
@@ -465,6 +468,22 @@ async function mapChat(request: Request, url: URL, env: Env, profileId: string):
   } else answer = await app.mapFollow(token, id, Number(url.searchParams.get('from') ?? 0));
   if (!answer.ok) return json({ error: answer.error }, answer.status);
   return new Response(answer.lines, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-question': answer.id, ...SECURITY_HEADERS } });
+}
+
+/**
+ * "Apply" on the map (docs/stage-map.md, "Make a draft the real process"; apps/web/worker/flowLaunches.ts). GET says
+ * where the draft is that becomes the approved flow; POST starts a check, approves the change, or stops it.
+ */
+async function mapFlow(request: Request, env: Env): Promise<Response> {
+  if (!env.APP_ACTIONS) return json({ error: 'Claude is not connected here (APP_ACTIONS).' }, 503);
+  let body: unknown = null;
+  if (request.method === 'POST') {
+    const text = await request.text();
+    if (text.length > CHAT_BYTES) return json({ error: 'This draft is too large.' }, 413);
+    try { body = JSON.parse(text) ?? {}; } catch { return json({ error: 'Not JSON' }, 400); }
+  }
+  const answer = await env.APP_ACTIONS.mapFlow(bearer(request) ?? '', body);
+  return answer.ok ? json({ launch: answer.launch }) : json({ error: answer.error }, answer.status);
 }
 
 export default {

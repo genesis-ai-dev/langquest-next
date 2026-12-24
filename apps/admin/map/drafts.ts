@@ -111,6 +111,15 @@ export class Drafts {
     void this.saveNow();
     return last;
   }
+  /** Keeps today's map as a draft, without opening it: the way back when another process goes live. */
+  keepToday(name: string): void {
+    const { open } = this;
+    const draft = this.add(this.editor.today, "today's map");
+    draft.name = name;
+    draft.versions[0]!.name = name;
+    this.open = open;
+    this.save();
+  }
   /** The first change to the process of today's map starts a draft. */
   startFrom(before: StageMap): void {
     const draft = this.add(before, "today's map");

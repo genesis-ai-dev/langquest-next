@@ -7,7 +7,7 @@ export interface FlowStage {
   id: string; kind: string; area: string; name: string; settings: Record<string, unknown>;
   exits: FlowExit[]; rules?: FlowGroup[]; otherwise?: string;
 }
-export interface Flow { stages: FlowStage[] }
+export interface Flow { stages: FlowStage[]; launch?: string }
 export interface FlowStep { stage: string; exit: string | undefined; rule: string | null; to: string | null }
 
 export declare function stageIn(flow: Flow, id: string): FlowStage | null;

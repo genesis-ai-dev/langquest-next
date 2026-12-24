@@ -23,6 +23,11 @@ Decided:
 - **A draft does nothing by itself.** A test and Claude look at it first, and a
   developer makes the final decision. Only the file on main counts, and only
   a pull request changes it.
+- **"Apply" does all of it.** Claude gives the draft a red or a green light on a
+  GitHub machine, writes the code that is necessary, and proposes what happens
+  to each open issue at the stages that change. The developer approves the
+  change and that list together. After the merge the issues move, and the
+  process that ran before is kept as a draft.
 - **Some rules do not depend on the file.** A change of data, sync, the server,
   sign-in, permissions, privacy, packages or the agents never merges alone,
   and each limit has a least and a most. The fix team may not change the file.

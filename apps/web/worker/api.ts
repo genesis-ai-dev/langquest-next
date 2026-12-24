@@ -11,6 +11,7 @@ import { handleBackups, isBackupPath, type BackupDeps } from './backups';
 import { handleDbl, type DblDoorDeps } from './dbl';
 import { FILMED_PATH, handleTutorialFilmed, type FilmedDeps } from './tutorialFilmed';
 import { handleUserIssues, USER_ISSUES_PATH, type UserIssuesDeps } from './userIssues';
+import { FLOW_PATH, handleFlow, type FlowDoorDeps } from './flowDoor';
 import { handleMapChat, MAP_CHAT_PATH, type MapChatDeps } from './mapChatDoor';
 import { CARD_QUESTIONS_PATH, handleCardQuestions, type CardQuestionsDeps } from './cardQuestions';
 import { handleIssues, ISSUES_PATH, type IssuesDeps } from './issuesDoor';
@@ -66,6 +67,8 @@ export interface ApiDeps {
   cardQuestions?: CardQuestionsDeps;
   /** The GitHub machine that answers in the chat on the dashboard's map (`/api/map-chat/<id>`, mapChatDoor.ts). */
   mapChat?: MapChatDeps;
+  /** The GitHub machine that checks a draft of that map and merges an approved one (`/api/flow/<id>`, flowDoor.ts). */
+  flow?: FlowDoorDeps;
   /** The after-merge check of the dashboard's open items (`/api/merge-checks`, mergeChecks.ts); without it that route answers 503. */
   mergeChecks?: MergeChecksDeps;
   /** The team's issues for the jobs on GitHub Actions (`/api/issues`, issuesDoor.ts); without it that route answers 503. */
@@ -161,6 +164,7 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   if (url.pathname === MERGE_CHECKS_PATH) return deps.mergeChecks ? handleMergeChecks(request, deps.mergeChecks) : json(503, { error: 'The after-merge check is not set up here.' });
   if (url.pathname === CARD_QUESTIONS_PATH) return deps.cardQuestions ? handleCardQuestions(request, deps.cardQuestions) : json(503, { error: 'Questions from the ops dashboard are not set up here.' });
   if (url.pathname.startsWith(MAP_CHAT_PATH)) return deps.mapChat ? handleMapChat(request, deps.mapChat) : json(503, { error: 'The chat on the map is not set up here.' });
+  if (url.pathname.startsWith(FLOW_PATH)) return deps.flow ? handleFlow(request, deps.flow) : json(503, { error: 'The approval of a draft is not set up here.' });
   if (url.pathname === FILMED_PATH) return deps.tutorialFilmed ? handleTutorialFilmed(request, deps.tutorialFilmed) : json(503, { error: 'The tutorial intake is not set up here.' });
   if (url.pathname === JOIN_PATH) return deps.join ? handleJoin(request, deps.join) : json(503, { error: 'Nearby sync is not set up here yet.' });
   if (isNearbyPath(url.pathname)) return deps.nearby ? handleNearby(request, deps.nearby) : json(503, { error: 'Nearby sync is not set up here yet.' });
