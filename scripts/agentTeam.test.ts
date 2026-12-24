@@ -1,10 +1,16 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import {
-  ACTS, APPROVED_MARK, causeProven, cut, changesOf, claimStops, decisionLines, DEFAULT_PLAN, EFFORTS, gate, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODE_FILE, MODELS, MODES, modeOf, filmsModeOf, nextStep, OPEN_HOURS,
-  ENDED, NEXT_HOURS, READS_LIMITS, READS_LOGS, runEnd, NEXT_LIMITS, nextOf, pathRefusal, PICTURES, PLAN_TRIES, planNext, planOf, PROBE_DIRS, REASONS, reviewNeeded, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, TRIES, triesOf, VERDICTS, verdictOf, waitingBody, withTry
+  ACTS, APPROVED_MARK, causeProven, cut, changesOf, claimStops, decisionLines, DEFAULT_PLAN, EFFORTS, gate as gateOf, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODELS, filmsMergeAlone, MERGE_TRIES, nextStep, OPEN_HOURS,
+  ENDED, NEXT_HOURS, READS_LIMITS, READS_LOGS, runEnd, NEXT_LIMITS, nextOf, pathRefusal, PICTURES, PLAN_TRIES, planNext, planOf, PROBE_DIRS, REASONS, reviewNeeded as reviewNeededOf, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, TEAM_WORKS, TRIES, triesOf, VERDICTS, verdictOf, waitingBody, withTry
 } from './agent-team.mjs';
+import { FLOW } from './flow.mjs';
+import type { Flow } from './flow-code.mjs';
 import * as model from '../server/userIssues';
+
+// The limits and the rules of a flow that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('./flow.mjs', () => import('./testFlow'));
+vi.mock('./flow.json', () => import('./testFlow.json'));
 
 /** The agent team's rule, in code (docs/agent-team.md, docs/decisions/2026-11-19-an-agent-team-fixes-user-issues.md). */
 
@@ -18,18 +24,47 @@ const PASSED = { typecheck: 'passed', tests: 'passed' };
 const AGREES = { ok: true, why: 'The change does what it says.' };
 const all = (over: Record<string, unknown> = {}) => ({ mode: 'on', verdict: verdict(), changes: CHANGES, checks: PASSED, vet: AGREES, ...over });
 
-describe('the mode', () => {
-  it('is ask on main until a person changes the file, and ask for anything odd', () => {
-    expect(MODES).toEqual(['on', 'ask', 'off']);
-    expect(modeOf(read(MODE_FILE))).toBe('ask');
-    expect(modeOf('{"mode":"on"}')).toBe('on');
-    expect(modeOf('{"mode":"off"}')).toBe('off');
-    for (const odd of ['', 'on', '{"mode":"ON"}', '{"mode":true}', '[]', 'null', '{']) expect(modeOf(odd), odd).toBe('ask');
-  });
+/** The approved flow with another end for a good fix: `mode` on, it merges alone when no rule sends it to a person; `films` off, a film fault too waits. */
+function flowWith({ mode = 'ask', films }: { mode?: unknown; films?: unknown }): Flow {
+  const flow = structuredClone(FLOW);
+  const may = flow.stages.find((s) => s.id === 'may')!;
+  if (mode === 'on') may.otherwise = 'alone';
+  if (films !== 'on') may.rules = may.rules!.map((g) => ({ ...g, any: g.any.filter((r) => r.is !== 'film') }));
+  return flow;
+}
+type Input = Record<string, unknown> & { mode?: unknown; films?: unknown };
+const gate = ({ mode, films, ...input }: Input) => gateOf(input, flowWith({ mode, films }));
+const reviewNeeded = ({ mode, films, ...input }: Input) => reviewNeededOf(input, flowWith({ mode, films }));
 
+describe('the flow', () => {
   it('is a file no draft fix may change, nor the rule itself', async () => {
     const { fixRefusal } = await import('./user-issues.mjs');
-    for (const p of [MODE_FILE, 'scripts/agent-team.mjs', '.github/workflows/user-issues.yml']) expect(fixRefusal([p], 10), p).toMatch(/which a draft fix may not$/);
+    for (const p of ['scripts/flow.json', 'scripts/flow.mjs', 'scripts/flow-code.mjs', 'scripts/flow-code.d.mts', 'scripts/agent-team.mjs', '.github/workflows/user-issues.yml']) expect(fixRefusal([p], 10), p).toMatch(/which a draft fix may not$/);
+  });
+
+  it('says where a change goes, and the limits', () => {
+    // As approved on main: a good fix waits for a person, a plain film fault merges alone.
+    expect(gateOf(all({ mode: undefined })).reason).toBe('mode');
+    expect(filmsMergeAlone()).toBe(true);
+    expect(filmsMergeAlone(flowWith({ films: 'off' }))).toBe(false);
+    expect([TEAM_WORKS, TRIES, PLAN_TRIES, MERGE_TRIES, OPEN_HOURS]).toEqual([true, 3, 3, 3, 24]);
+    const change = (to: (flow: Flow) => void) => { const flow = flowWith({ mode: 'on' }); to(flow); return flow; };
+    const stage = (flow: Flow, id: string) => flow.stages.find((s) => s.id === id)!;
+    // A rule that leaves the flow holds nothing any more.
+    const noClaim = change((f) => { stage(f, 'may').rules![0]!.any = stage(f, 'may').rules![0]!.any.filter((r) => r.is !== 'claimed'); });
+    expect(gateOf({ ...all(), claimed: true }, noClaim).merge).toBe(true);
+    // With no check "May it merge", each good fix goes to a person.
+    const noMay = change((f) => { stage(f, 'tests').exits.find((e) => e.id === 'yes')!.to = 'yes'; f.stages = f.stages.filter((s) => s.id !== 'may'); });
+    expect(gateOf(all(), noMay)).toMatchObject({ merge: false, reason: 'mode' });
+    // Whatever the flow says, a change to what keeps the teams' data safe does not merge alone.
+    const open = change((f) => { stage(f, 'may').rules = []; });
+    expect(gateOf({ ...all(), changes: [...CHANGES, { file: 'supabase/migrations/1_x.sql', lines: 3 }] }, open).reason).toBe('paths');
+    // A fix that did not pass goes where the line goes.
+    const toPerson = change((f) => { stage(f, 'tests').exits.find((e) => e.id === 'no')!.to = 'yes'; });
+    const refused = { decision: { merge: false, reason: 'reviewer', why: 'x' }, verdict: verdict() };
+    expect(retryOf(refused, toPerson)).toBeNull();
+    expect(retryOf(refused)).not.toBeNull();
+    expect(retryOf({ ...refused, tryNo: 3 }, change((f) => { stage(f, 'fix').settings['tries'] = '5'; }))).not.toBeNull();
   });
 });
 
@@ -256,11 +291,6 @@ describe('the gate', () => {
     expect(gate(all({ ...film, changes: [...CHANGES, { file: 'apps/mobile/src/sync/pull.ts', lines: 3 }] })).reason).toBe('paths');
     expect(gate(all({ ...film, vet: { ok: false, why: 'It moves the button to a new place.' } })).reason).toBe('reviewer');
     expect(gate(all({ ...film, claimed: true })).reason).toBe('claimed');
-  });
-
-  it('reads films as on only when the file says so', () => {
-    expect(filmsModeOf('{"mode":"ask","films":"on"}')).toBe('on');
-    for (const odd of ['', '{"mode":"on"}', '{"films":"ON"}', '{"films":true}', 'null', '{']) expect(filmsModeOf(odd), odd).toBe('ask');
   });
 
   it('reads "ask me first" in an admin\'s words', () => {

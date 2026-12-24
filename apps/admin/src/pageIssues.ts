@@ -10,6 +10,7 @@
  * script, like pageStart.ts; everything shown is escaped.
  */
 
+import { FLOW_LIMITS } from '../../../server/flow';
 import { FACE_CSS, FACE_LOGIC } from './pageFace';
 import { TRACK_LOGIC, TRACK_SCRIPT } from './pageTrack';
 
@@ -332,7 +333,7 @@ function fixProof(fix) {
     : not('Claude wrote no proof that the fix works. Read the change before you merge it.');
 }
 /** After this many tries to prove the cause the watch stops handing an issue back on a timer (scripts/agent-team.mjs PLAN_TRIES). */
-const PLAN_TRIES = 3;
+const PLAN_TRIES = ${FLOW_LIMITS.tries};
 /** The record has a plan to prove the cause, which the watch carries out (docs/agent-team.md "When the cause is not proven yet"). */
 function planGoing(fix) {
   return !!(fix && fix.plan && fix.plan.next) && !planStopped(fix);

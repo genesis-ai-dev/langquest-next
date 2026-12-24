@@ -70,7 +70,8 @@ day (`docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md`).
 A fix merges without a person only when **all** of these are true. The gate
 checks each one in code.
 
-1. The mode is `on` (`.github/agent-team.json`).
+1. The approved flow lets it: no rule of its check "May it merge with no
+   person?" sends it to a person ("The approved flow", below).
 2. The manager's verdict is `fix`: a real bug, its cause proven, no product
    choice.
 3. The manager named the cause and the test that proves it, and the change
@@ -150,7 +151,7 @@ of a change a person accepted is in the app
 (`docs/decisions/2026-11-21-fix-it-sends-a-video-suggestion-to-the-agent-team.md`).
 Its instructions are kept with `go`. The admin's word is the yes for that one
 fix: rules 1 and 7 do not hold it, and every other rule still does. So it
-merges with no person, also in mode `ask`, only when it changes app screens
+merges with no person only when it changes app screens
 or words, the dashboard, the core and tests, its cause is proven and it does
 only what was asked, a test or the two pictures prove it, and the checks and
 the reviewer pass. It waits for the admin when they ticked "Ask me before it
@@ -168,7 +169,7 @@ instruction on its issue is Claude's own (`ops.user_issue_notes.claude`).
 
 | What the film shows | What happens |
 | --- | --- |
-| A plain fault: a part covers another, words are cut off, a shape is wrong, the code joins words wrongly | The team fixes the app. The fix merges with no person on the same rule as after Fix it, while `films` is `on` ("The mode") |
+| A plain fault: a part covers another, words are cut off, a shape is wrong, the code joins words wrongly | The team fixes the app. The fix merges with no person on the same rule as after Fix it, while the approved flow says so ("The approved flow") |
 | A choice about appearance, user experience, navigation or meaning | The team writes the change it recommends. It waits on the card with a Merge button |
 | Something the rule never merges alone (sync, the server, the database, sign-in) | It waits for a developer |
 
@@ -211,24 +212,23 @@ draft fix back, `closeDraft` makes the job `open` close its pull request, if
 it is still a draft
 (docs/decisions/2026-12-14-claude-chooses-the-steps-for-each-message.md).
 
-## The mode
+## The approved flow
 
-`.github/agent-team.json` holds `{ "mode": "ask" }`:
+Which stage comes next, who takes an issue, what merges with no person, the
+tries and the time limits are in one file, `scripts/flow.json`. The map
+**Videos and issues map** on the ops dashboard draws that file, so the map
+shows what the team really does (`docs/stage-map.md`, "The flow runs the
+agents"; `docs/decisions/2026-12-24-the-approved-flow-runs-the-agents.md`).
 
-| Mode | What happens |
+| To get this | Change this in the flow |
 | --- | --- |
-| `ask` | Every fix waits for a developer, except one an admin asked for with Fix it on a tutorial video's card (above). The record says when a fix passed every other part of the rule. This is where it starts. |
-| `on` | A fix that passes the rule merges without a person. |
-| `off` | The team writes no fix. The watch still files issues. |
+| Each fix waits for a developer, as now | "May it merge with no person?" sends all other work to "a person looks" |
+| A fix that passes the rule merges with no person | The same check sends all other work to "it merges alone" |
+| The team writes no fix, and the watch still files issues | "Claude finds the cause and writes the fix": at most 0 issues at each start |
+| A fault that a film check found waits for a developer too | Move its rule in "May it merge with no person?" to "a person looks" |
+| More or fewer tries, minutes, fixes at a time, or fixes that may wait | The settings of that stage |
 
-`films` in the same file is for a fault of the app that a film check found
-(above), whatever `mode` says. `"films": "on"`: its fix merges without a
-person when it passes the rule. Missing, or anything else: it waits for a
-developer, with its Merge button, and while more than 10 fixes wait no new
-one starts.
-
-Only a pull request that a person merges changes the file: no fix may touch
-`.github/`. A file that is missing or odd means `ask`.
+Only a pull request changes the file, and no fix of the team may touch it.
 
 ## The record on the ops dashboard
 
@@ -429,7 +429,7 @@ flowchart TD
 - The manager reads the logs of the failed jobs. It never skips or weakens
   a test; when the failure is not the change's (it also fails on main, or
   the runner failed), it changes nothing and the pull request waits.
-- In mode `off`, or without `AGENT_TEAM_CLAUDE_TOKEN`, a pull request that
+- When the flow starts no fix, or without `AGENT_TEAM_CLAUDE_TOKEN`, a pull request that
   needs a change waits for a developer at once.
 - At most 2 pull requests a run go back to the manager; they do not take
   the room of new issues (`FIX_MAX`).
@@ -748,7 +748,7 @@ The ops dashboard shows them on the **Research** page (menu Care), with
 the items of the team that looks ahead: what was found, why it matters,
 where (each place a link to the file on main), its issue, and the
 record of its fix when the fix team wrote one. **User issues** links to it
-under its cards. In mode `off` there is no research.
+under its cards. When the flow starts no fix there is no research.
 
 The same job also runs the research team that looks ahead: known security
 holes, new versions and one more subject each weekday, with a report each

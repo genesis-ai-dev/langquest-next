@@ -13,6 +13,8 @@
  * own page and All hold every table.
  */
 
+import { FLOW_LIMITS } from '../../../server/flow';
+
 /** The start page's and the panel's look, inside page.ts's style element. */
 export const START_CSS = String.raw`
 form.look { display: flex; gap: 8px; margin: 0 0 16px; }
@@ -211,7 +213,7 @@ function claudeLine(userissues, work) {
     .map((o, n, all) => ({ ...(byIssue.get(o.issue) || { issue: o.issue }), from: o.from, place: n + 1, of: all.length, whyFirst: whyInOrder(o) }));
 }
 /** At most this many issues get a fix in one run (scripts/user-issues-fix.mjs FIX_MAX). */
-const FIX_ROOM = 3;
+const FIX_ROOM = ${FLOW_LIMITS.issues};
 /** When the watch's schedule next starts it: every 15 minutes (.github/workflows/user-issues.yml). GitHub often starts it some minutes late. */
 function nextRunAt(now) { return Math.floor(now / 900e3) * 900e3 + 900e3; }
 

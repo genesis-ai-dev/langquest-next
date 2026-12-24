@@ -8,8 +8,10 @@
 // the model and effort of the issue's manager; the manager owns one issue,
 // starts workers and gives a verdict with its change; a reviewer reads only
 // the change; then `gate` below decides, in code, whether the change merges
-// without a person or waits for a developer. No agent can change this file
-// (scripts/user-issues-fix.mjs FIX_REFUSED), and the mode is a file on main.
+// without a person or waits for a developer. Where a change goes next, and the
+// limits, are in the approved flow, scripts/flow.json, which the map on the ops
+// dashboard draws (docs/stage-map.md). No agent can change that file or this one
+// (scripts/user-issues-fix.mjs FIX_REFUSED).
 //
 //   node scripts/agent-team.mjs review-needed <dir>
 //                                        writes yes=true|false to GITHUB_OUTPUT: whether the reviewer must read
@@ -26,26 +28,22 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FLOW, limit } from './flow.mjs';
+import { decide, goesTo, limitOf, rulesTo, walk } from './flow-code.mjs';
 import { checkVet, runUrl } from './tutorial-review.mjs';
 import { PLAN_TEXT } from './watch-model.mjs';
 
 export { checkVet };
 
 export const REPO = 'genesis-ai-dev/langquest-next';
-/** The file on main that holds the mode. Only a pull request a person merges changes it. */
-export const MODE_FILE = '.github/agent-team.json';
-/**
- * `on`: a fix that passes the gate merges without a person. `ask`: every fix
- * waits for a developer (the gate still runs, and the card says what it would
- * do). `off`: the team writes no fix; the watch still files issues.
- */
-export const MODES = ['on', 'ask', 'off'];
 /** The models and efforts the coordinator may choose for an issue's manager. Workers use what the skill says. */
 export const MODELS = ['sonnet', 'opus'];
 export const EFFORTS = ['low', 'medium', 'high'];
 export const DEFAULT_PLAN = { model: 'opus', effort: 'high' };
-/** A pull request that merges without a person and has not merged in this long becomes a draft that waits. */
-export const OPEN_HOURS = 24;
+/** A pull request that merges without a person and has not merged in this long is in trouble: the time limit of the flow's stage `merge`. */
+export const OPEN_HOURS = limit('merge', 'limit');
+/** Whether the team writes fixes: with 0 issues at each start in the flow's stage `fix`, it writes none and still files issues. */
+export const TEAM_WORKS = limit('fix', 'max') > 0;
 export const LABELS = { merge: 'agent-merge', waits: 'agent-waits' };
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -60,29 +58,6 @@ export function cut(t, max) {
   const head = t.slice(0, max);
   const end = Math.max(...['. ', '! ', '? '].map((m) => head.lastIndexOf(m)));
   return end >= max / 3 ? head.slice(0, end + 1) : `${t.slice(0, max - 1)}…`;
-}
-
-/** The mode the file names; anything odd or missing is `ask`, so a broken file never merges. */
-export function modeOf(text) {
-  try {
-    const mode = JSON.parse(String(text))?.mode;
-    return MODES.includes(mode) ? mode : 'ask';
-  } catch {
-    return 'ask';
-  }
-}
-
-/**
- * Whether a fault of the app that Claude's own look at the tutorial films handed over may merge without a person
- * (`films` in the same file): only `on`; anything odd or missing is `ask`, so a broken file never merges
- * (docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md).
- */
-export function filmsModeOf(text) {
-  try {
-    return JSON.parse(String(text))?.films === 'on' ? 'on' : 'ask';
-  } catch {
-    return 'ask';
-  }
 }
 
 /** The manager's model and effort as the coordinator chose them; anything else is the default. */
@@ -134,10 +109,10 @@ export const NEXT_HOURS = { min: 0.25, max: 168 };
 /**
  * After this many tries to prove the cause (each a hand-back of the issue to the fix jobs; a try from an admin's
  * instruction does not count) the watch stops handing it back on a timer: a new fact starts the next try (the
- * failure comes back, a merge may change it, an instruction). server/userIssues.ts PLAN_TRIES;
+ * failure comes back, a merge may change it, an instruction). The tries of the flow's stage `fix`, as TRIES below;
  * docs/decisions/2026-12-17-prove-once-before-the-merge.md.
  */
-export const PLAN_TRIES = 3;
+export const PLAN_TRIES = limit('fix', 'tries');
 /** The file of the manager's own test, beside fix.json: the job `check` runs it on main, and the next try reads what it printed. */
 export const PROBE_TEST = 'probe.test.ts';
 /** Where the probe may run: a folder of tests the repository's vitest reads. */
@@ -267,11 +242,48 @@ export const saysAskFirst = (texts) => (Array.isArray(texts) ? texts : []).some(
 export const CLAIMED_WHY = 'A developer claimed this issue on the ops dashboard. Claude\'s change is a suggestion: the developer reads it and merges it.';
 
 /**
+ * What holds a change, in the order its card says it: each a rule of the flow (scripts/flow.json, by `is`), the reason
+ * (a fixed word, for the ops dashboard) and why (one line). `good` is the rule of the check `tests`, what Claude can
+ * correct; `app` is no rule, but a job that cannot merge; each other one is a rule of the check `may`.
+ */
+function holdsOf({ verdict, changes, checks, vet, instructed, go, byClaude, askFirst, claimed, app, pictures }) {
+  const out = [];
+  const hold = (rule, reason, why) => out.push({ rule, reason, why });
+  const failed = checks.typecheck === 'failed' || checks.tests === 'failed';
+  if (failed) hold('good', 'checks', `${checks.typecheck === 'failed' ? 'Typecheck' : 'A test'} fails with the change.`);
+  if (!app) hold('app', 'app', 'The job has no token of LangQuest\'s GitHub App, which opens a pull request that merges.');
+  // A developer works on it: Claude's change is a suggestion for them, never a merge of its own.
+  if (claimed) hold('claimed', 'claimed', CLAIMED_WHY);
+  if (go && (askFirst || verdict.askFirst === true)) {
+    if (byClaude) hold('ask-first', 'review', verdict.why || 'Claude asks a developer to read the change before it merges.');
+    else hold('ask-first', 'instruction', 'The admin asked on the tutorial video\'s card to see the change before it merges. Say "merge it" on the card to merge it.');
+  }
+  if (instructed && !go) hold('told', 'instruction', 'It follows an instruction from the ops dashboard. The developer who sent it reads the change.');
+  if (verdict.verdict === 'decision') hold('choice', 'decision', verdict.why || 'The fix needs a choice from a developer.');
+  else if (verdict.verdict !== 'fix') hold('review', 'review', verdict.why || 'The manager asks a developer to read the change.');
+  if (!causeProven(verdict)) hold('good', 'cause', 'The manager did not say the cause and the test that proves it.');
+  const refused = changes.map((c) => pathRefusal(c.file)).find(Boolean);
+  if (refused) hold('paths', 'paths', `${refused}.`);
+  if (verdict.display) {
+    // A display fix is proven by the two pictures, which the reviewer looks at. It needs no test, and none may fail.
+    if (!pictures.before || !pictures.after) hold('good', 'cause', 'There is no picture of the screen before the fix and after it.');
+    if (checks.typecheck !== 'passed' || !['passed', 'none'].includes(checks.tests)) hold('good', 'checks', 'Typecheck did not run and pass, or the tests near the change did not run.');
+  } else {
+    if (!changes.some((c) => isTest(c.file) && c.lines > 0)) hold('good', 'cause', 'The change has no test that proves the cause.');
+    if (checks.typecheck !== 'passed' || checks.tests !== 'passed') hold('good', 'checks', 'Typecheck and the tests near the change did not both run and pass.');
+  }
+  if (!vet) hold('good', 'reviewer', 'The reviewer did not run.');
+  else if (!vet.ok) hold('good', 'reviewer', `The reviewer asks a developer to look: ${vet.why}`);
+  return out;
+}
+
+/**
  * What happens to a change: it merges without a person, or it waits for a
  * developer, with the reason (a fixed word, for the ops dashboard) and why
- * (one line). Code decides, never an agent's word alone.
+ * (one line). Code finds which rules are true (holdsOf), and the approved flow
+ * says where the change then goes: from its check `tests` to its stage `merge`,
+ * or to any other. Never an agent's word alone.
  *
- *   mode         MODES
  *   verdict      verdictOf(fix.json)
  *   changes      changesOf(the patch), or [] when there is none
  *   checks       { typecheck, tests } as the job with no key said them (advisory: guardrails on the
@@ -279,11 +291,10 @@ export const CLAIMED_WHY = 'A developer claimed this issue on the ops dashboard.
  *   vet          checkVet(the reviewer's verdict), or null when the reviewer did not run
  *   instructed   an admin's instruction came with this run
  *   go           the issue's fix was asked for with Fix it on a tutorial video's card (ops.user_issue_notes
- *                `go`), in this run or before it (a repair): the admin's word is the yes, so neither the
- *                instruction nor mode `ask` holds the fix, and every other part of the rule still does
- *   byClaude     no person gave that `go`: Claude's look at the tutorial films found the fault and handed it over. The
- *                rule is the same, and it merges only while `films` is `on`
- *   films        filmsModeOf(MODE_FILE)
+ *                `go`), in this run or before it (a repair): the admin's word is the yes (the flow's rule
+ *                `fix-it`), and every other part of the rule still holds
+ *   byClaude     no person gave that `go`: Claude's look at the tutorial films found the fault and handed it over
+ *                (the flow's rule `film`)
  *   askFirst     the admin asked to see the change before it merges (Fix it's box, the instruction's words, or
  *                the manager's reading of them): the fix waits for the admin
  *   approved     that instruction says to merge the draft fix, the manager's verdict is `approved`, and the
@@ -293,7 +304,8 @@ export const CLAIMED_WHY = 'A developer claimed this issue on the ops dashboard.
  *   app          the job holds LangQuest's GitHub App's token (it opens the pull request so its checks start)
  *   pictures     { before, after }: the picture job made a picture of the screen without the change and with it
  */
-export function gate({ mode = 'ask', verdict, changes = [], checks = {}, vet = null, instructed = false, go = false, byClaude = false, films = 'ask', askFirst = false, approved = false, claimed = false, app = true, pictures = {} }) {
+export function gate(input, flow = FLOW) {
+  const { verdict, changes = [], checks = {}, vet = null, instructed = false, go = false, byClaude = false, askFirst = false, approved = false, claimed = false, app = true, pictures = {} } = input;
   const wait = (reason, why) => ({ merge: false, reason, why: cut(said(why), 600) });
   if (!verdict) return wait('unconfirmed', 'The manager gave no verdict.');
   if (!changes.length) {
@@ -301,48 +313,42 @@ export function gate({ mode = 'ask', verdict, changes = [], checks = {}, vet = n
     if (verdict.verdict === 'decision') return wait('decision', verdict.why || 'The fix needs a choice from a developer.');
     return wait('unconfirmed', verdict.why || 'The cause is not proven yet. Claude carries out its plan to prove it.');
   }
-  if (checks.typecheck === 'failed' || checks.tests === 'failed') return wait('checks', `${checks.typecheck === 'failed' ? 'Typecheck' : 'A test'} fails with the change.`);
-  if (!app) return wait('app', 'The job has no token of LangQuest\'s GitHub App, which opens a pull request that merges.');
-  // A developer's own word: the draft fix they read merges as it is. The paths a draft fix may never
-  // change were refused before this, and guardrails still hold the merge.
-  if (approved) return { merge: true, approved: true, reason: null, why: 'A developer said to merge it on the ops dashboard.' };
-  // A developer works on it: Claude's change is a suggestion for them, never a merge of its own.
-  if (claimed) return wait('claimed', CLAIMED_WHY);
-  const asked = askFirst || verdict.askFirst === true;
-  if (go && byClaude && asked) return wait('review', verdict.why || 'Claude asks a developer to read the change before it merges.');
-  if (go && asked) return wait('instruction', 'The admin asked on the tutorial video\'s card to see the change before it merges. Say "merge it" on the card to merge it.');
-  if (instructed && !go) return wait('instruction', 'It follows an instruction from the ops dashboard. The developer who sent it reads the change.');
-  if (verdict.verdict === 'decision') return wait('decision', verdict.why || 'The fix needs a choice from a developer.');
-  if (verdict.verdict !== 'fix') return wait('review', verdict.why || 'The manager asks a developer to read the change.');
-  if (!causeProven(verdict)) return wait('cause', 'The manager did not say the cause and the test that proves it.');
-  const refused = changes.map((c) => pathRefusal(c.file)).find(Boolean);
-  if (refused) return wait('paths', `${refused}.`);
-  if (verdict.display) {
-    // A display fix is proven by the two pictures, which the reviewer looks at. It needs no test, and none may fail.
-    if (!pictures.before || !pictures.after) return wait('cause', 'There is no picture of the screen before the fix and after it.');
-    if (checks.typecheck !== 'passed' || !['passed', 'none'].includes(checks.tests)) return wait('checks', 'Typecheck did not run and pass, or the tests near the change did not run.');
-  } else {
-    if (!changes.some((c) => isTest(c.file) && c.lines > 0)) return wait('cause', 'The change has no test that proves the cause.');
-    if (checks.typecheck !== 'passed' || checks.tests !== 'passed') return wait('checks', 'Typecheck and the tests near the change did not both run and pass.');
+  const holds = holdsOf({ verdict, changes, checks, vet, instructed, go, byClaude, askFirst, claimed, app, pictures });
+  // A developer's own word: the draft fix they read merges as it is, on the flow's line from a person's yes. The paths
+  // a draft fix may never change were refused before this, and guardrails still hold the merge.
+  if (approved && goesTo(flow, 'yes', 'ok') === 'merge') {
+    const stops = holds.find((h) => h.rule === 'app' || (h.reason === 'checks' && [checks.typecheck, checks.tests].includes('failed')));
+    return stops ? wait(stops.reason, stops.why) : { merge: true, approved: true, reason: null, why: 'A developer said to merge it on the ops dashboard.' };
   }
-  if (!vet) return wait('reviewer', 'The reviewer did not run.');
-  if (!vet.ok) return wait('reviewer', `The reviewer asks a developer to look: ${vet.why}`);
-  if (go && byClaude) {
-    if (films !== 'on') return wait('mode', 'Claude found this fault in a tutorial film. The fix passed every part of the rule, and the setting for such fixes says that a developer reads each one.');
-    return { merge: true, reason: null, why: `Claude found this fault in a tutorial film, and the fix keeps every part of the rule. ${vet.why}` };
+  const isTrue = (rule) => holds.some((h) => h.rule === rule);
+  const film = go && byClaude;
+  const way = walk(flow, 'tests', {
+    tests: { good: !isTrue('good') },
+    may: { paths: isTrue('paths'), claimed: isTrue('claimed'), 'ask-first': isTrue('ask-first'), told: isTrue('told'), choice: isTrue('choice'), review: isTrue('review'), film, 'fix-it': go && !byClaude }
+  });
+  // Whatever the flow says, two things never merge alone: a change to the paths that keep the teams' data safe, and one
+  // that a job without the App's token would open.
+  if (way.at(-1).to === 'merge' && !isTrue('paths') && !isTrue('app')) {
+    const said = { film: 'Claude found this fault in a tutorial film, and the fix keeps every part of the rule. ', 'fix-it': 'An admin said Fix it on a tutorial video\'s card, and the fix keeps every part of the rule. ' };
+    return { merge: true, reason: null, why: `${said[way.at(-1).rule] ?? ''}${vet.why}` };
   }
-  if (go) return { merge: true, reason: null, why: `An admin said Fix it on a tutorial video's card, and the fix keeps every part of the rule. ${vet.why}` };
-  if (mode !== 'on') return wait('mode', 'The agent team is in mode ask: every fix waits for a developer. This fix passed every other part of the rule.');
-  return { merge: true, reason: null, why: vet.why };
+  // Why: the first thing that holds it, of those that the flow sends to a person.
+  const holding = new Set(['good', 'app', 'paths', ...rulesTo(flow, 'may', 'yes')]);
+  const first = holds.find((h) => holding.has(h.rule));
+  if (first) return wait(first.reason, first.why);
+  return wait('mode', `${film ? 'Claude found this fault in a tutorial film. ' : ''}The approved flow says that a developer reads this fix before it merges. The fix passed every other part of the rule.`);
 }
 
 /** The reasons a fix waits, as the gate says them (server/userIssues.ts FIX_REASONS holds the same list). */
 export const REASONS = ['mode', 'review', 'decision', 'not_a_bug', 'unconfirmed', 'cause', 'paths', 'checks', 'reviewer', 'instruction', 'app', 'stalled', 'claimed'];
 
-/** Whether the reviewer must read the change: only when everything before it in the gate passes. */
-export function reviewNeeded(input) {
-  const before = gate({ ...input, mode: 'on', films: 'on', vet: { ok: true, why: '-' }, app: true });
-  return before.merge && !input.approved;
+/** Whether the flow lets a good fix of a fault that Claude's look at the tutorial films found merge with no person. */
+export const filmsMergeAlone = (flow = FLOW) => walk(flow, 'tests', { tests: { good: true }, may: { film: true } }).at(-1).to === 'merge';
+
+/** Whether the reviewer must read the change: only when nothing else holds it, but the flow itself (reason `mode`). */
+export function reviewNeeded(input, flow = FLOW) {
+  const before = gate({ ...input, vet: { ok: true, why: '-' }, app: true }, flow);
+  return (before.merge || before.reason === 'mode') && !input.approved;
 }
 
 // ---- pull requests ---------------------------------------------------------------------------------
@@ -376,8 +382,10 @@ export function claimStops(body, claimed) {
   return !(first === MERGE_MARK && second === APPROVED_MARK);
 }
 
-/** Claude tries this many times to get a pull request of the team into main; then it waits for a developer. */
-export const TRIES = 3;
+/** Claude writes a fix this many times at most: the tries of the flow's stage `fix`. */
+export const TRIES = limit('fix', 'tries');
+/** Claude tries this many times to get a pull request of the team into main; then it waits for a developer: the tries of the flow's stage `merge`. */
+export const MERGE_TRIES = limit('merge', 'tries');
 /**
  * The gate's reasons a new fix is written again for, before it waits for a developer: a test or typecheck
  * fails, the change has no test that proves the cause, or the reviewer refuses it. Claude writes it again with
@@ -394,16 +402,17 @@ export function fixTryOf(plan) {
 }
 
 /**
- * The next step of a new fix the gate refused for one of RETRY_REASONS, as a plan (nextOf's shape): the watch
- * hands the issue back at the next run, and the manager writes the fix again with `why`. Null when the fix
- * waits for a developer now: it merges, another reason holds it, a developer is in it (an instruction, a claim,
- * a fix that did not get into main), or this was the TRIES-th try. Only a fix the manager judged its own to
- * merge (`fix`) is written again for the reviewer or the proof; a failing check is fixed for any verdict.
+ * The next step of a new fix the gate refused, as a plan (nextOf's shape), when the flow's check `tests` sends it
+ * back to the stage `fix`: the watch hands the issue back at the next run, and the manager writes the fix again with
+ * `why`. Null when the fix waits for a developer now: it merges, or the flow sends it to a person. The flow's rule
+ * `tried`: this was the TRIES-th try. Its rule `person-first`: another reason than RETRY_REASONS holds it, or a
+ * developer is in it (an instruction, a claim, a fix that did not get into main). Only a fix the manager judged its
+ * own to merge (`fix`) is written again for the reviewer or the proof; a failing check is fixed for any verdict.
  */
-export function retryOf({ decision, verdict = null, instructed = false, claimed = false, repair = false, tryNo = 1 }) {
-  if (decision.merge || !RETRY_REASONS.includes(decision.reason) || instructed || claimed || repair) return null;
-  if (decision.reason !== 'checks' && verdict?.verdict !== 'fix') return null;
-  if (tryNo >= TRIES) return null;
+export function retryOf({ decision, verdict = null, instructed = false, claimed = false, repair = false, tryNo = 1 }, flow = FLOW) {
+  if (decision.merge || !RETRY_REASONS.includes(decision.reason)) return null;
+  const personFirst = instructed || claimed || repair || (decision.reason !== 'checks' && verdict?.verdict !== 'fix');
+  if (decide(flow, 'tests', { good: false, tried: tryNo >= limitOf(flow, 'fix', 'tries'), 'person-first': personFirst }).to !== 'fix') return null;
   const what = { checks: 'a check failed', cause: 'the change had no test that proves the cause', reviewer: 'the reviewer refused it' }[decision.reason];
   return {
     do: `Claude writes the fix again (try ${tryNo + 1} of ${TRIES}): the last try did not merge, because ${what}.`,
@@ -440,7 +449,7 @@ export function withTry(body, { count, last, at }) {
 /**
  * What to do with an open pull request that merges without a person (docs/agent-team.md "When a fix
  * does not get into main"): nothing yet (null), a try (`act` from ACTS, with `count`), or `waits`: it
- * becomes a draft that waits for a developer. Each act is one try; after TRIES it waits.
+ * becomes a draft that waits for a developer. Each act is one try; after MERGE_TRIES it waits.
  *
  *   runs        its `gate` check runs (the newest counts)
  *   mergeable   GitHub's mergeable_state: `dirty` is a conflict with main
@@ -449,7 +458,7 @@ export function withTry(body, { count, last, at }) {
  *   autoMerge   auto-merge is on (GitHub turns it off when the merge queue removes the pull request)
  *   tries       triesOf(its body)
  *   createdAt   when it was opened
- *   team        the fix team can write a change now (mode not off, and its Claude token is there)
+ *   team        the fix team can write a change now (TEAM_WORKS, and its Claude token is there)
  */
 export function nextStep({ runs = [], mergeable = null, behind = false, autoMerge = true, tries = { count: 0, last: null, at: null }, createdAt = null, team = true }, now = Date.now()) {
   const newest = [...(runs ?? [])].sort((a, b) => String(b.started_at ?? '').localeCompare(String(a.started_at ?? '')))[0];
@@ -470,8 +479,8 @@ export function nextStep({ runs = [], mergeable = null, behind = false, autoMerg
     if (Number.isFinite(since) && now - since > OPEN_HOURS * 3600_000) [trouble, act] = [`It did not merge within ${OPEN_HOURS} hours.`, 'update'];
   }
   if (!trouble) return null;
-  if (tries.count >= TRIES) return { act: 'waits', why: `Claude tried ${TRIES} times to get it into main. ${trouble}` };
-  if (act === 'fix' && !team) return { act: 'waits', why: `${trouble} The agent team cannot change the code now (mode off, or no AGENT_TEAM_CLAUDE_TOKEN).` };
+  if (tries.count >= MERGE_TRIES) return { act: 'waits', why: `Claude tried ${MERGE_TRIES} times to get it into main. ${trouble}` };
+  if (act === 'fix' && !team) return { act: 'waits', why: `${trouble} The agent team cannot change the code now (the flow starts no fix, or no AGENT_TEAM_CLAUDE_TOKEN).` };
   return { act, why: trouble, count: tries.count + 1 };
 }
 
@@ -518,12 +527,6 @@ export function pictureOf(path) {
     return null;
   }
 }
-
-const modeFile = (root) => (existsSync(join(root, MODE_FILE)) ? readFileSync(join(root, MODE_FILE), 'utf8') : '');
-/** The mode on this checkout of main. */
-export const modeHere = (root = '.') => modeOf(modeFile(root));
-/** Whether what Claude's look at the films hands over may merge without a person, on this checkout of main. */
-export const filmsModeHere = (root = '.') => filmsModeOf(modeFile(root));
 
 /**
  * What the gate reads about a change, from the artifacts in <dir>: fix.json and
@@ -668,14 +671,14 @@ async function behindMain(sha) {
  * get into main"). For each in trouble, Claude takes a try (nextStep): it runs the failed jobs again,
  * merges main into the branch and turns auto-merge on again (as LangQuest's GitHub App, PR_TOKEN, so
  * the checks start), or hands the pull request to the fix team with the failed jobs' logs (written to
- * REPAIR_DIR, their issues in the output `repairs`). After TRIES it becomes a draft that waits for a
+ * REPAIR_DIR, their issues in the output `repairs`). After MERGE_TRIES it becomes a draft that waits for a
  * developer, and the Worker is told why. Runs nothing of any change.
  */
 async function follow() {
   const { call, ISSUE_OF_BRANCH } = await import('./user-issues.mjs');
   const got = await github('GET', '/pulls?state=open&per_page=100');
   if (got.status !== 200) throw new Error(`GitHub answered ${got.status} to the list of open pull requests`);
-  const team = modeHere() !== 'off' && process.env.HAS_TEAM_TOKEN === 'true';
+  const team = TEAM_WORKS && process.env.HAS_TEAM_TOKEN === 'true';
   // While the team's Claude plan is full (the workflow's gate, scripts/claude-plan.mjs) no pull request goes back to
   // the fix team and none counts a try: it waits for the plan, and does not become a draft
   // (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md).
@@ -744,7 +747,7 @@ async function follow() {
       repairs.push(issue);
     }
     await github('PATCH', `/pulls/${p.number}`, { body: withTry(p.body, { count: step.count, last: step.act, at: new Date().toISOString() }) });
-    console.log(`PR ${p.number} (${issue}): try ${step.count} of ${TRIES}, ${step.act}: ${step.why}`);
+    console.log(`PR ${p.number} (${issue}): try ${step.count} of ${MERGE_TRIES}, ${step.act}: ${step.why}`);
   }
   output({ repairs: JSON.stringify(repairs) });
   if (fixes.length) await call('POST', { sha: git('rev-parse', 'HEAD').trim(), runUrl: runUrl(process.env), looked: [], grew: [], states: [], notes: [], fixes });

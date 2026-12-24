@@ -1,4 +1,5 @@
 import { DIAGRAM, EMAIL, FAMILIES, ISSUE_LABEL, ISSUE_PREFIX, KEY, LESSON_MAX, maskLogLine, PLAN_TEXT } from '../scripts/watch-model.mjs';
+import { FLOW_LIMITS } from './flow';
 import { REPOSITORY } from './tutorialFeedback';
 
 /**
@@ -248,6 +249,8 @@ export interface OrderedIssue {
   /** How many times its kinds happened. */
   times: number;
   firstAt: string | null;
+  /** Where its kinds came from (KEY's families), for the flow's check "Who takes it?". Absent before migration 20261224224500_flow_limits.sql. */
+  families?: string[];
   /**
    * The strategist's plan (migration 20261216020500_issue_strategy.sql): the place of its group in the order of
    * work (0 first), whether it is its group's lead, the part of the app its fix changes, and the group's other
@@ -412,7 +415,7 @@ export const PLAN_READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z_]{1,20}=[^\s;]{1
 /** A plan's hours (scripts/agent-team.mjs NEXT_HOURS); the longest of its words is PLAN_TEXT (agent-team.mjs NEXT_LIMITS). */
 export const PLAN_HOURS = { min: 0.25, max: 168 } as const;
 /** After this many tries to prove the cause (hand-backs, ops_user_issue_tried counts them) the watch stops handing an issue back on a timer; a new fact starts the next try (scripts/agent-team.mjs PLAN_TRIES). */
-export const PLAN_TRIES = 3;
+export const PLAN_TRIES = FLOW_LIMITS.tries;
 
 /** A JPEG in base64, of at most 150 000 bytes (scripts/agent-team.mjs PICTURES). */
 export const FIX_PICTURE = /^\/9j\/[A-Za-z0-9+/]{100,200000}={0,2}$/;

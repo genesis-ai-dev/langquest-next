@@ -27,6 +27,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPlan } from './claude-plan.mjs';
+import { limit } from './flow.mjs';
 import { issuesDoor } from './issues-door.mjs';
 import { TEAM_KEY } from './linear-client.mjs';
 import { dryApi, issuesApi, move } from './linear-sync.mjs';
@@ -37,8 +38,8 @@ import { FILES_MAX, mergesOf, openForCheck, otherItems, targetFor } from './merg
 export const FINDINGS = ['fixed', 'gone', 'still', 'wait', 'not'];
 /** How Claude proved it. Only records, a test or a reproduction prove a fix; code alone proves "still" for a request. */
 export const BY = ['records', 'test', 'repro', 'code'];
-/** As ops._merge_check_tries(): the wait after this many is unproven. */
-export const TRIES = 3;
+/** The wait after this many is unproven: the times of the flow's stage `gone`, which the database has too (ops._merge_check_tries). */
+export const TRIES = limit('gone', 'max');
 /** Checks one proof job takes: one Claude, with helpers side by side. */
 export const PER_JOB = 6;
 /** Proof jobs side by side at most. */

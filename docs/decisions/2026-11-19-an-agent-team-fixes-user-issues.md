@@ -108,3 +108,9 @@ the manager for a change. On 2026-12-23 a fix that kept every part of the rule
 (PR 1487) failed a check only because its main was older than a server call of
 the app; the manager found nothing to change, and the fix waited for a
 developer after 2 tries. Still at most 3 tries, and the same gate.
+
+Amended (2026-12-24, Caleb Koster): the mode is not a file of its own any
+more. What merges with no person is the check "May it merge with no person?"
+of the approved flow, `scripts/flow.json`, which the map on the ops dashboard
+draws (`docs/decisions/2026-12-24-the-approved-flow-runs-the-agents.md`). The
+rule is the same: each fix waits for a developer, but those of two kinds.

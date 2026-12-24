@@ -738,8 +738,7 @@ workflow.
 the team's coordinator; each issue has a manager that starts workers; the
 job `vet` is a reviewer that reads only the change; and `gate()` in
 `scripts/agent-team.mjs` decides whether the fix merges without a person or
-waits for a developer. The mode is `.github/agent-team.json` (`ask`, `on`,
-`off`). Each fix's record is on the issue's card on the ops dashboard.
+waits for a developer, as the approved flow says (`scripts/flow.json`). Each fix's record is on the issue's card on the ops dashboard.
 
 ## Not built yet
 

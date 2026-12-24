@@ -1,4 +1,5 @@
 import { evidenceAsked, groupOf, LookedError, parseLooked, parseNoteSteps, parseStrategy, type StrategySent, parseThreadNote, type ThreadNote, PLAN_TRIES, parseSavedLogs, type NoteSteps, type EvidenceAsk, type SavedLog, type SavedLogs, type IssueNotes, type Looked, type Media, type Phone, type ResearchContext, type Watch } from '../../../server/userIssues';
+import { FLOW_LIMITS } from '../../../server/flow';
 import { REPOSITORY } from '../../../server/tutorialFeedback';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { DbError } from '../../../server/dbError';
@@ -241,6 +242,10 @@ export function userIssuesDeps(env: Env, verify: UserIssuesDeps['verify']): User
         const kept = await serviceClient(env).rpc('ops_nav_counts_seen', { p: counts });
         if (kept.error) console.error(`ops_nav_counts_seen: ${kept.error.code ?? 'unknown'}`);
       }).catch((e: unknown) => console.error(`ops nav counts: ${e instanceof Error ? e.name : 'unknown'}`));
+      // The limits of the approved flow the database counts to (server/flow.ts). Before its migration is there, the
+      // database counts to its own.
+      const limits = await serviceClient(env).rpc('ops_flow_limits_set', { p: { tries: FLOW_LIMITS.tries, checks: FLOW_LIMITS.checks } });
+      if (limits.error) console.error(`ops_flow_limits_set: ${limits.error.code ?? 'unknown'}`);
       // The issues an admin left an instruction on. Before its migration is there, the watch goes on without them.
       const notes = await serviceClient(env).rpc('ops_user_issue_notes_waiting');
       if (notes.error) console.error(`ops_user_issue_notes_waiting: ${notes.error.code ?? 'unknown'}`);
@@ -256,6 +261,10 @@ export function userIssuesDeps(env: Env, verify: UserIssuesDeps['verify']): User
       // Every issue that waits for the fix team, the most important first (docs/agent-team.md "Which issue Claude takes first"). Before its migration is there, none: the watch uses the lists above.
       const order = await serviceClient(env).rpc('ops_user_issue_order', { p_tries: PLAN_TRIES });
       if (order.error) console.error(`ops_user_issue_order: ${order.error.code ?? 'unknown'}`);
+      // Where each open issue came from, for the flow's check "Who takes it?" (scripts/user-issues-text.mjs whoFacts).
+      const families = await serviceClient(env).rpc('ops_user_issue_families');
+      if (families.error) console.error(`ops_user_issue_families: ${families.error.code ?? 'unknown'}`);
+      const rows = Array.isArray(order.data) ? order.data.map((o: { issue: string }) => ({ ...o, ...(families.data?.[o.issue] ? { families: families.data[o.issue] } : {}) })) : order.data;
       // The open issues whose failure is there again now, for the watch to save their logs (docs/agent-team.md
       // "The logs of the moment"). Before its migration is there, none.
       const back = await serviceClient(env).rpc('ops_user_issue_back', { p_lines: lines });
@@ -263,7 +272,7 @@ export function userIssuesDeps(env: Env, verify: UserIssuesDeps['verify']): User
       // The strategist's newest plan, for the watch to know whether it needs a new one. Before its migration is there, none.
       const strategy = await serviceClient(env).rpc('ops_user_issue_strategy');
       if (strategy.error) console.error(`ops_user_issue_strategy: ${strategy.error.code ?? 'unknown'}`);
-      return { ...(strategy.error ? {} : { strategy: strategy.data ?? null }), ...data, notes: notes.error ? [] : notes.data, research: research.error ? [] : research.data, untried: untried.error ? [] : untried.data, due: due.error ? [] : due.data, ...(order.error ? {} : { order: order.data }), ...(back.error ? {} : { back: back.data ?? [] }) };
+      return { ...(strategy.error ? {} : { strategy: strategy.data ?? null }), ...data, notes: notes.error ? [] : notes.data, research: research.error ? [] : research.data, untried: untried.error ? [] : untried.data, due: due.error ? [] : due.data, ...(order.error ? {} : { order: rows }), ...(back.error ? {} : { back: back.data ?? [] }) };
     },
     logs: async (issue) => {
       const { data, error } = await serviceClient(env).rpc('ops_user_issue_logs_of', { p_issue: issue });
