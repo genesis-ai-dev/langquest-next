@@ -2,6 +2,8 @@
 // and every check of it is done. Grace opens Version 1, taps Edit, says
 // Part 2 again in the new draft, says what changed, and finishes Version 2.
 // Version 1 stays as it was, with its checks.
+// In lines/<language>.json, "Tap Finish Version 2." names the button with the app's own words
+// (recording.publish.finish): translate-lines.ts gives Gemini no name that has a blank in it.
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
