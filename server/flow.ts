@@ -10,6 +10,8 @@ export const FLOW_LIMITS = {
   tries: limitOf(flow, 'fix', 'tries'),
   /** How many issues Claude starts at a time. */
   issues: limitOf(flow, 'fix', 'max'),
+  /** How many fixes may wait for a person's yes before Claude starts only what a person sent. */
+  waiting: limitOf(flow, 'fix', 'pauseMax'),
   /** How often a merge is checked for one item. */
   checks: limitOf(flow, 'gone', 'max'),
   /** How often Claude tries one change of a video. */

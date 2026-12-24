@@ -7,7 +7,7 @@ import { isPhone } from './dom';
 import type { Editor } from './editor';
 
 /** The buttons that have a drawing beside their words, the first to lose the words first. */
-const GIVE_WAY = ['history', 'past', 'follow', 'open-side', 'ideas'];
+const GIVE_WAY = ['history', 'past', 'follow', 'throughput', 'open-side', 'ideas'];
 /** The space at the two ends of the line (style.ts). */
 const EDGE = 14;
 

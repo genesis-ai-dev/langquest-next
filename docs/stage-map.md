@@ -44,6 +44,9 @@ below). A draft changes nothing until a pull request puts it in that file
 | `group.ts` | many stages selected with a box, and moved together |
 | `top.ts` | how many words of the buttons above the map fit |
 | `replay.ts`, `moves.ts`, `walk.ts`, `way.ts` | the last 72 hours as dots along the lines; the way of one issue |
+| `waits.ts` | "What waits here": the list of a stage |
+| `signs.ts` | "Show throughput": the colors, the numbers and the legend |
+| `stuck.ts` | the rules of both: the order of a list, the next runs, which time or share has which color, and the stages to look at first. No drawing |
 | `chat.ts`, `prompt.ts` | the talk with Claude in the page; what Claude knows and its tools |
 | `full.ts` | the map on the whole screen: the button at the top right, or the key `F` |
 | `teamCard.ts` | the card "Send to the fix team" in the talk |
@@ -212,6 +215,42 @@ steps of the watch and the fix team (`diag.ops_issue_flow`), with the rules of
 `stageAfter`. A record says when an issue came to a stage; which lines it took
 between two records is the shortest way on the map that shows, and the page
 says so. An issue from before a stage was there is on today's map too.
+
+## What waits at a stage
+
+A press on a stage of today's map opens the panel with two tabs: **What waits
+here**, first when work waits, and **How it works**, the stage's settings. The
+list has each issue and video with how long it is there, how many times Claude
+took it, and when a run takes it. A press on an issue shows the way it went;
+back goes to the list. A press on a video opens its window over the page.
+
+`apps/admin/src/sources/stageWaits.ts` works the numbers out on the server,
+from records the page already read. The fix team's next runs come from the
+order the team keeps and the limits of the approved flow (`fixRuns`);
+`apps/admin/test/stageWaits.test.ts` holds it to `orderToTake` of
+`scripts/user-issues-fix.mjs`. An issue that no run takes says why: its group
+goes first, it has a set time, or too many fixes wait for a yes. "<" before a
+time means that no record says when the issue came to the stage, so it is that
+long at most.
+
+## Show throughput
+
+A button above today's map, off until a person turns it on; the browser
+remembers it. A draft has no such button, because no work goes through a plan.
+A replay and the way of one issue take the lines for themselves until they
+close. A row above the map says what each sign means:
+
+| Sign | Says | Green | Light red | Red | Darkest red |
+| --- | --- | --- | --- | --- | --- |
+| dot or square | time at this stage | under 2 days | 2 to 7 days | 1 to 4 weeks | more |
+| line color | share of the work that was at the next stage before | under 20% | 20 to 40% | 40 to 70% | more |
+| line thickness | how much work went along it in the last 72 hours | | | | |
+| number | at most 4 stages to look at first (`alarmsOf`) | | fourth, third | second | first |
+
+A darker color is always worse. The color of a kind of stage is then only in
+its small icon, so that no color has two meanings. A gray dot has no record of
+its time. The signs never change the size of a stage: the reason for a number
+is in the panel, with the issues that Claude tried most and the oldest ones.
 
 ## Layout and process
 
@@ -386,6 +425,7 @@ flowchart LR
 `apps/admin/test/stageMap.test.ts` (rules, checks, steps),
 `stageMapLines.test.ts` (no line crosses a stage or itself, whatever a
 person moves), `stageMapSource.test.ts` (stages and moves from facts),
+`stageWaits.test.ts` (what waits, the next runs, the signs),
 `scripts/flow.test.ts` (the approved flow, and what the code can do with it),
 `stageMapPage.test.ts` (the page, its policy, the lines of an answer),
 `work.test.ts` (the status), `apps/web/test/mapTalk.test.ts` (the object and

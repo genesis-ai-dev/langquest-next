@@ -113,7 +113,7 @@ export class Panel {
     if (editor.panelName === 'stage' && !stage) editor.panelName = null;
     const name = editor.panelName;
     editor.el('top').hidden = !name;
-    editor.el('map').classList.toggle('follows', name === 'follow');
+    editor.el('map').classList.toggle('follows', name === 'follow' || name === 'throughput' || (name === 'stage' && editor.waiting.shows(stage)));
     for (const id of ['differences', 'checks', 'history', 'ideas', 'follow']) editor.el(id).setAttribute('aria-pressed', String(name === id));
     editor.chat.drawAbout();
     if (!name) return;
@@ -124,8 +124,9 @@ export class Panel {
     const bar = editor.el('topbar');
     const kind = stage && name === 'stage' ? kindOf(editor.shown, stage.kind) : null;
     bar.style.setProperty('--c', kind ? `var(--${kind.color})` : 'var(--ink)');
-    bar.querySelector('span')!.textContent = kind ? `${kind.name}: ${kind.about}` : capital(name === 'ideas' ? 'suggestions' : name === 'follow' ? 'follow one issue' : name === 'differences' ? "differences from today's map" : name);
+    bar.querySelector('span')!.textContent = kind ? `${kind.name}: ${kind.about}` : capital(name === 'ideas' ? 'suggestions' : name === 'follow' ? 'follow one issue' : name === 'throughput' ? 'throughput' : name === 'differences' ? "differences from today's map" : name);
     if (name === 'stage') body.innerHTML = stageHtml(editor, stage!);
+    if (name === 'throughput') body.innerHTML = editor.signs.html();
     if (name === 'checks') body.innerHTML = this.checksHtml();
     if (name === 'history') body.innerHTML = editor.drafts.historyHtml();
     if (name === 'ideas') body.innerHTML = editor.ideas.html();
@@ -154,6 +155,8 @@ export class Panel {
     const key = button.closest<HTMLElement>('.find')?.dataset.finding;
     const finding = editor.findings.find((f) => f.key === key);
     button.blur();
+    if (d.sign) { editor.signs.press(d.sign); return; }
+    if (d.wait) { editor.waiting.press(d.wait); return; }
     if (d.see) { editor.select(d.see); editor.view.show([d.see]); return; }
     if (d.ask !== undefined && finding) { void editor.chat.ask(`${finding.text} ${finding.ask}`); return; }
     if (d.hide !== undefined && key) { editor.commit('Hid a check', (map) => { (map.hidden ??= []).push(key); }); return; }

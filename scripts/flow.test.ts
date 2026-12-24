@@ -45,7 +45,7 @@ describe('the flow on main', () => {
     for (const [id, exits] of Object.entries(LINES)) for (const [exit, to] of Object.entries(exits)) if (has(id)) expect(to, `${id}/${exit}`).toContain(goesTo(map, id, exit));
     for (const [id, keys] of Object.entries(LIMITS)) for (const key of Object.keys(keys)) expect(limitOf(map, id, key)).toBeGreaterThanOrEqual(0);
     expect(TOLD.every(has)).toBe(true);
-    expect(FLOW_LIMITS).toEqual({ tries: limitOf(map, 'fix', 'tries'), issues: limitOf(map, 'fix', 'max'), checks: limitOf(map, 'gone', 'max'), changes: videoTries(map) });
+    expect(FLOW_LIMITS).toEqual({ tries: limitOf(map, 'fix', 'tries'), issues: limitOf(map, 'fix', 'max'), waiting: limitOf(map, 'fix', 'pauseMax'), checks: limitOf(map, 'gone', 'max'), changes: videoTries(map) });
     expect(SETTING_DEFAULTS).toEqual({ lookFilms: limitOf(map, 'look', 'max'), filmLanguages: limitOf(map, 'film', 'max'), fixChanges: limitOf(map, 'change', 'max') });
     // The table of what an admin set takes no number out of these (migration *_tutorial_stage_settings.sql).
     for (const [key, id] of Object.entries(SETTING_STAGE)) expect(LIMITS[id]!['max']).toEqual(SETTING_LIMITS[key as SettingKey]);
