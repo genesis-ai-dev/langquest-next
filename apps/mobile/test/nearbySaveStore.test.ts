@@ -52,6 +52,22 @@ describe('what the quiet room is doing for this phone\'s files, as the Map reads
     expect(store.nearbyTransferFor('o1', 'L2')).toBeNull();
   });
 
+  // Each telling redraws the book's map: on an Android that took longer than the file (docs/nearby-stability-plan.md).
+  it('files that come several a second are told every two seconds, and the end says them all', async () => {
+    await heard({ t: 'session', tag: 't-sam', role: 'i' });
+    let told = 0;
+    const off = store.onNearbySave(() => { told += 1; });
+    for (let i = 1; i <= 100; i++) {
+      vi.setSystemTime(NOW + i * 100);
+      store.nearbySaveProgress(report({ lib: i }));
+    }
+    off();
+    expect(told).toBe(5);
+    expect(store.nearbyTransferFor('o1', 'L1')).toMatchObject({ got: 81 });
+    await heard({ t: 'ended', tag: 't-sam', report: report({ ended: { how: 'dropped' }, lib: 100 }) });
+    expect(store.nearbyTransferFor('o1', 'L1')).toMatchObject({ phase: 'cut', got: 100 });
+  });
+
   it('a session cut partway says so, and so it stays a while after the room stops, then goes', async () => {
     await heard({ t: 'session', tag: 't-sam', role: 'i' });
     store.nearbySaveProgress(report({ got: 1 }));

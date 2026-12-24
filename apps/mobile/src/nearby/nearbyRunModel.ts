@@ -412,7 +412,7 @@ export interface SessionReportLike {
    * `waiting`: recordings no Wi-Fi link could carry, and whose tap would bring one up (2026-12-08); `wifi`, no tap alone
    * would, and an iPhone among the two may have its Wi-Fi off (2026-12-21).
    */
-  files: { got: number; served: number; failed: number; noRoom: boolean; cutBackups: boolean; waiting?: { mine: number; theirs: number; tap: 'here' | 'there' | 'either' | null; wifi?: true } };
+  files: { got: number; served: number; failed: number; noRoom: boolean; cutBackups: boolean; turn?: true; waiting?: { mine: number; theirs: number; tap: 'here' | 'there' | 'either' | null; wifi?: true } };
   /**
    * Guide pictures and audio, and a library Bible's chapter audio, counted apart from recordings (5.12, Library files); null
    * when the two phones did not swap them.
@@ -677,7 +677,8 @@ function roomReported(s: NearbyRunState, e: RoomReport, worn: boolean, names: Re
       const r = e.report;
       const line = sessionLineOf(e.tag, r);
       const busy = answeredBusy(r);
-      const state: TeammateState = r.ended.how === 'done' ? (leftWaiting(r) ? 'waiting' : 'done') : r.workDone ? 'shared' : busy ? 'busy' : 'missed';
+      // A session that ended so another phone could go next (`files.turn`) is not done: they share with someone else, then again here.
+      const state: TeammateState = r.files.turn ? 'busy' : r.ended.how === 'done' ? (leftWaiting(r) ? 'waiting' : 'done') : r.workDone ? 'shared' : busy ? 'busy' : 'missed';
       // A responder learns who it was only from the report; the session it showed had no tag.
       const teammates = line.tag === null
         ? s.teammates

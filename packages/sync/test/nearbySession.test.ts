@@ -6,7 +6,7 @@ import {
 import * as v from '../../core/test/nearbyVectors';
 import { nearbyDayOf } from '../src/nearbyKeep';
 import { arrangePlan, mayHandOn } from '../src/nearbyArrange';
-import type { NearbySessionOptions } from '../src/nearbySessionOptions';
+import type { NearbySessionOptions, NearbySessionTunables } from '../src/nearbySessionOptions';
 import { NEARBY_OPEN_FILE_BYTES, PACKED_ABILITY, type NearbySessionReport } from '../src/nearbySessionTypes';
 import { NEARBY_UNITS_HELD_MESSAGE } from '../src/nearbyWire';
 import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, sessionKeysOfI, sessionKeysOfR } from '../src/nearbyOpening';
@@ -784,6 +784,110 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       expect(rb.files.got).toBeLessThan(3);
       expect(await b.keep.peers()).toEqual([]);
     });
+  });
+
+  // The test of 2026-12-24: two phones shared a book for 18 minutes while a third, turned away, waited (docs/nearby-stability-plan.md).
+  describe('a turn, while another phone waits', () => {
+    /** B lacks six recordings of A's, half a minute each, and a turn is a minute. `waits` says who has turned someone away. */
+    const sharing = async (waits: { a?: () => boolean; b?: () => boolean }, asked = false) => {
+      const [a, b] = await two();
+      const hashes: string[] = [];
+      for (let i = 0; i < 6; i++) hashes.push(await record(a, shelf, `r${i}`));
+      if (asked) b.files.asked = async () => new Set(hashes);
+      const fetch = b.files.fetchFile.bind(b.files);
+      b.files.fetchFile = async (file) => { await time.sleep(30_000); return fetch(file); };
+      const tunables = { turnMs: 60_000, stallMs: 1_000_000 };
+      const [ra, rb] = await run(a, b, pairOf(), { tunables, ...(waits.a ? { someoneWaits: waits.a } : {}) }, { tunables, ...(waits.b ? { someoneWaits: waits.b } : {}) });
+      return { a, b, ra, rb };
+    };
+
+    it.each([['the phone that asks', { b: () => true }], ['the phone that only gives', { a: () => true }]])('ends for a phone %s turned away, and the pair is not done with each other', async (_who, waits) => {
+      const { b, ra, rb } = await sharing(waits);
+      expect(rb.ended.how).toBe('done');
+      expect(rb.files.turn).toBe(true);
+      expect(rb.files.got).toBeGreaterThan(0);
+      expect(rb.files.got).toBeLessThan(6);
+      expect(rb.workDone).toBeUndefined();
+      expect([ra.someoneWaits, rb.someoneWaits]).toEqual([true, true]);
+      expect(await b.keep.peers()).toEqual([]);
+    });
+
+    it('goes on to the end with nobody waiting, however long it takes', async () => {
+      const { rb } = await sharing({});
+      expect(rb.files.got).toBe(6);
+      expect(rb.files.turn).toBeUndefined();
+    });
+
+    it('has its time though someone waited before it began, and ends for what the person asked to save too', async () => {
+      const { rb } = await sharing({ b: () => true }, true);
+      expect(rb.files.got).toBeGreaterThanOrEqual(2);
+      expect(rb.files.turn).toBe(true);
+    });
+  });
+
+  // The same test: a phone sat eleven minutes in a session with one that held all 719 files it wanted, having listed none
+  // as the files began, and got them half an hour later.
+  describe('what a phone comes to want while the other takes files from it', () => {
+    /** A takes six recordings of B's, half a minute each; B wants A's two only once `wants` says so. */
+    const giving = async (wants: (since: number) => boolean, tunables: Partial<NearbySessionTunables> = {}) => {
+      const [a, b] = await two();
+      for (let i = 0; i < 2; i++) await record(a, shelf, `a${i}`);
+      for (let i = 0; i < 6; i++) await record(b, shelf, `b${i}`);
+      const began = time.now();
+      const pair = pairOf();
+      const send = pair.b.sendFile.bind(pair.b);
+      pair.b.sendFile = async (file) => { await time.sleep(30_000); return send(file); };
+      const wanted = b.files.wanted.bind(b.files);
+      let looked = 0;
+      b.files.wanted = async (holdings) => { looked += 1; return wants(time.now() - began) ? wanted(holdings) : []; };
+      const o = { tunables: { stallMs: 1_000_000, ...tunables } };
+      const [ra, rb] = await run(a, b, pair, o, o);
+      return { ra, rb, looked, ms: time.now() - began };
+    };
+
+    it('is asked for in the same session', async () => {
+      const { ra, rb } = await giving((since) => since > 60_000);
+      expect([ra.ended, rb.ended]).toEqual([{ how: 'done' }, { how: 'done' }]);
+      expect([ra.files.got, rb.files.got]).toEqual([6, 2]);
+    });
+
+    it('waits for the next session where it does not look again, as before', async () => {
+      expect((await giving((since) => since > 60_000, { lookAgainMs: 0 })).rb.files.got).toBe(0);
+    });
+
+    it('is looked for only while the other takes files: with neither wanting any more, both end at once', async () => {
+      const { rb, looked, ms } = await giving(() => false);
+      expect(rb.files.got).toBe(0);
+      expect(looked).toBeGreaterThan(5);
+      // Six files of half a minute, one after another, and no more than moments beside.
+      expect(ms).toBeLessThan(6 * 30_000 + 10_000);
+    });
+  });
+
+  // On emulators, 2026-12-23: a phone in the middle of sending to one that went out of range hears nothing of it, and
+  // stayed in that session for the ten minutes any file gets, answering "busy" to everyone else.
+  it('a file that goes nowhere ends the session in about the time its size needs', async () => {
+    const lost = async (size: number) => {
+      const [a, b] = await two();
+      await record(a, shelf, 'ra');
+      const pair = pairOf();
+      const serve = a.files.serveFile.bind(a.files);
+      a.files.serveFile = async (f) => { const got = await serve(f); return 'no' in got ? got : { ...got, size }; };
+      let closed: () => void = () => undefined;
+      const close = pair.a.close.bind(pair.a);
+      pair.a.close = async () => { closed(); await close(); };
+      pair.a.sendFile = () => new Promise((_, no) => { closed = () => no(new OfflineError('closed')); });
+      const began = time.now();
+      const [ra, rb] = await run(a, b, pair);
+      // Either may be the first to notice.
+      expect([ra.ended.how, rb.ended.how]).toContain('stalled');
+      return time.now() - began;
+    };
+    expect(await lost(1_200_000)).toBeLessThan(150_000);
+    // A film has longer, and never more than any file had before.
+    const film = await lost(400_000_000);
+    expect(film).toBeGreaterThan(500_000);
+    expect(film).toBeLessThan(700_000);
   });
 
   // docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md: while LangQuest is open a session moves about 100 MB of

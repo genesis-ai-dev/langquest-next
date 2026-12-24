@@ -1,9 +1,9 @@
 import type { OrgState } from '@langquest-next/core';
-import { summaryOf, summaryText, type ChainLink, type DiscoveryKey, type Holdings, type RevocationList } from '@langquest-next/core/nearby';
+import type { ChainLink, DiscoveryKey, RevocationList } from '@langquest-next/core/nearby';
 import { ensureDeviceId, type SyncInspection } from '@langquest-next/sync';
 import {
-  libraryLinkKey, nearbyFirstDayWithin, nearbyGreetDue, nearbyKeepOf, nearbyLibraryKeyOf, NEARBY_DIAG_SCHEMA, NEARBY_OPEN_FILE_BYTES, NearbyRoom, NearbySession, type FindTunables, type NearbyDiagInput, type NearbyCrypto, type NearbyGate, type NearbyGenerations, type NearbyRoomEvent,
-  type NearbyLibraryHeld, type NearbyRoomFacts, type NearbySessionReport, type NearbySigner, type NearbyCopySource, type NearbyLibrary, type StartingCopyTarget
+  nearbyKeepOf, NEARBY_DIAG_SCHEMA, NEARBY_OPEN_FILE_BYTES, NearbyRoom, NearbySession, type FindTunables, type NearbyDiagInput, type NearbyCrypto, type NearbyGate, type NearbyGenerations, type NearbyRoomEvent,
+  type NearbySessionReport, type NearbySigner, type NearbyCopySource, type NearbyLibrary, type StartingCopyTarget
 } from '@langquest-next/sync/nearby';
 import * as Crypto from 'expo-crypto';
 import { diagnostics } from '../diagnostics/diagnostics';
@@ -14,7 +14,8 @@ import type { NearbyLanguage } from '../sync/useLanguage';
 import type { PhoneRadio } from './nearbyLink.native';
 import { parseFindKeys, type FindKey } from './nearbyModel';
 import { holdsCertificate, nearbyGateFor, phoneCrypto, phoneSignerFor, readChains, readRevoked, ROOT_KEYS } from './nearbyPhone.native';
-import { certOrgSeqOf, listedKey, namesOf, NEARBY_RADIO_TUNABLES, nearbyOffered, openFilesOf, orgSeqHereOf, libraryWantedOf, radiosFor, recordUnless, roomLimitsFor, swapOf, unitsWantedOf, type RoomMode } from './nearbyRunModel';
+import { certOrgSeqOf, namesOf, NEARBY_RADIO_TUNABLES, nearbyOffered, openFilesOf, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, type RoomMode } from './nearbyRunModel';
+import { roomFactsOf } from './nearbyRoomFacts.native';
 import { nearbyBatteryLastHeard, nearbyBatteryNow } from './nearbyBattery.native';
 import { docsWantedBy } from './nearbyText.native';
 import { noteAwdlLink } from './nearbyAwdl.native';
@@ -177,100 +178,6 @@ export function nearbyDiagFor(orgId: string, languageId: string): (input: Nearby
 
 const time = { now: () => Date.now(), sleep: (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); }) };
 
-/** How long the teammates whose passages held whole this phone keeps are read once for, by the room's turns. */
-const UNITS_KNOWN_FRESH_MS = 30_000;
-
-/** How long a summary worked out with no write since stands, at most: a write some path makes without the client's knowing is caught by then. */
-const SUMMARY_FRESH_MS = 60_000;
-
-/** The room's facts from the language's store, as a session works them out: the summary after signing, and holdings for what each side lacks. */
-function factsOf(
-  a: NearbyRoomArgs, keep: ReturnType<typeof nearbyKeepOf>, names: () => Promise<ReadonlyMap<string, string>>, notesMetForMs: number | undefined,
-  docsWanted: NonNullable<NearbyRoomFacts['docsWanted']> | null
-): NearbyRoomFacts {
-  const { client } = a.language;
-  const { crypto, signer, revoked } = a.pieces;
-  let holdings: Holdings = new Map();
-  // The summary as last worked out, and the writes it was worked out after (2026-11-24 review, P1): every 2-second tick
-  // signed under the language's lock and read every holdings entry, though nothing had changed between ticks.
-  let last: { stamp: string; at: number; summary: string } | null = null;
-  let lists: { at: number; held: readonly { key: string; units: readonly string[] }[]; keys: ReadonlySet<string> } | null = null;
-  // The passages kept here and not held whole, worked out again once the files here change, or a half minute on (2026-11-30).
-  let lacking: { at: number; files: string | null; units: readonly string[] } | null = null;
-  // The library files each teammate said its phone holds (`nearbyLibHeld`, 2026-12-01), read at most every half minute.
-  let libraryLists: { at: number; held: readonly NearbyLibraryHeld[] } | null = null;
-  const listsNow = async () => {
-    const now = Date.now();
-    if (!lists || now - lists.at >= UNITS_KNOWN_FRESH_MS) {
-      const held = await keep.unitsHeld!();
-      lists = { at: now, held, keys: new Set(held.map((u) => u.key)) };
-    }
-    return lists;
-  };
-  return {
-    ...(notesMetForMs !== undefined ? {
-      async greetDue() {
-        const now = client.nearbyHelloNow;
-        const due = nearbyGreetDue(await keep.met(nearbyFirstDayWithin(now, notesMetForMs)), now, notesMetForMs);
-        // Only those a tapped share was for: no other's day is noted, so greeting them would move nothing (2026-12-08).
-        const tapped = a.tappedFor;
-        return tapped ? (key: string | null) => key !== null && tapped(key) && due(key) : due;
-      }
-    } : {}),
-    async summary() {
-      const now = Date.now();
-      if (last && last.stamp === client.writeStamp && now - last.at < SUMMARY_FRESH_MS) return last.summary;
-      await client.signUnsigned(signer);
-      holdings = await keep.holdings();
-      const { cursor, claimedSeq, vector } = await client.nearbyHave();
-      const summary = await summaryOf(summaryText(Math.max(cursor, claimedSeq), vector, holdings, (await keep.revoked())?.list.seq ?? 0), crypto.sha256);
-      // After the signing, which writes: the stamp the next tick finds when nothing more was written.
-      last = { stamp: client.writeStamp, at: now, summary };
-      return summary;
-    },
-    peers: () => keep.peers(),
-    async knownKeys() {
-      const { vector } = await client.nearbyHave();
-      return [...new Set([...vector.keys(), ...holdings.keys(), ...(await names()).keys()])];
-    },
-    swap: (key) => swapOf(holdings, crypto.publicKey, key),
-    listed: (key) => listedKey(revoked, key),
-    // Teammates whose passages held whole this phone keeps (`units-held`): one with none is met once a run to learn them (2026-11-30).
-    // Read at most every half minute, not every tick: a pair that just finished is spent for the run already.
-    ...(a.language.moves?.unitsHeld && keep.unitsHeld ? {
-      async unitsKnown() {
-        const { keys } = await listsNow();
-        return (key: string) => keys.has(key);
-      }
-    } : {}),
-    // Passages kept here that a teammate said its phone holds whole: worth a session with it, as no summary says (2026-11-30).
-    ...(a.language.moves?.unitsHeld && a.language.moves.keptLacking && keep.unitsHeld ? {
-      async unitsWanted() {
-        const moves = a.language.moves!;
-        const now = Date.now();
-        const files = moves.fingerprint?.() ?? null;
-        if (!lacking || lacking.files !== files || now - lacking.at >= UNITS_KNOWN_FRESH_MS) lacking = { at: now, files, units: await moves.keptLacking!() };
-        return unitsWantedOf((await listsNow()).held, lacking.units);
-      }
-    } : {}),
-    // Library files kept passages here need that a teammate said its phone holds: worth a session with it, as no summary
-    // says (2026-12-01). What is lacking is worked out each turn, so a file just come does not draw another session.
-    ...(a.language.moves?.libraryLacking && keep.libraryHeld ? {
-      async libraryWanted() {
-        const now = Date.now();
-        if (!libraryLists || now - libraryLists.at >= UNITS_KNOWN_FRESH_MS) libraryLists = { at: now, held: await keep.libraryHeld!() };
-        const { held } = libraryLists;
-        if (held.length === 0) return () => [];
-        const { files, links } = await a.language.moves!.libraryLacking!();
-        const keys = [...files, ...await Promise.all(links.map((url) => libraryLinkKey(crypto.sha256, url)))];
-        return libraryWantedOf(held, keys, nearbyLibraryKeyOf);
-      }
-    } : {}),
-    // Text this phone lacks that a teammate said its phone holds: worth a session with it, as no summary says (2026-12-22).
-    ...(docsWanted ? { docsWanted } : {})
-  };
-}
-
 /** `nearbyNames:<orgId>`: install key to person, filled from every checked chain. */
 export async function nearbyNamesOf(language: NearbyLanguage, orgId: string): Promise<ReadonlyMap<string, string>> {
   return namesOf(await language.client.nearbyMeta(`nearbyNames:${orgId}`));
@@ -291,7 +198,12 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
   return new NearbyRoom({
     radio, crypto: pieces.crypto, keys: () => ({ gen: key.gen, key: key.key, floor: key.floor }),
     // A file gained since two teammates finished makes them meet again, as no summary says it (2026-11-25).
-    facts: { ...factsOf(a, keep, () => nearbyNamesOf(language, orgId), notesMetForMs, docsWanted), filesFingerprint: () => moves?.fingerprint?.() ?? null },
+    facts: {
+      ...roomFactsOf({
+        client, moves, keep, crypto: pieces.crypto, signer: pieces.signer, revoked: pieces.revoked, names: () => nearbyNamesOf(language, orgId), notesMetForMs, tappedFor: a.tappedFor, docsWanted
+      }),
+      filesFingerprint: () => moves?.fingerprint?.() ?? null
+    },
     ...roomLimitsFor(worn, mode),
     mode,
     // An iPhone's awdl and joinDirect go through as its module says them, joinDirect while the tunable allows it. Under the
@@ -323,7 +235,7 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
         signer: pieces.signer, rootKeys: ROOT_KEYS, gate: pieces.gate, port: client, keep,
         opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}) },
         generations, older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
-        ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting, turnedAway: args.turnedAway,
+        ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting, someoneWaits: args.someoneWaits,
         arrange: { radio, radios: args.radios }, time, onProgress: a.progress,
         ...(a.copy ? { copy: a.copy } : {}), ...(a.takeCopy ? { takeCopy: a.takeCopy } : {}), ...(library ? { library } : {}),
         ...(a.freshWithinMs !== undefined ? { freshWithinMs: a.freshWithinMs } : {}),

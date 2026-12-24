@@ -58,7 +58,7 @@ export const NEARBY_PIPE = { pipeLowLatency: true, pipeAckBytes: 16 * 1024 };
  * and two for Wi-Fi. `deadAfterMs`: a teammate who walked away or whose phone went off ends the link within about half
  * a minute, where the system's own times left a file waiting out `fileStallMs`, ten minutes. An Android that is sending
  * to a phone that went still waits on the system (a link sending is not asked whether the other is alive), and for it
- * the stall clock is the limit as before. `freeCheckBytes`: a file being received asks the disk what it has free once
+ * the stall clock is the limit: about a minute and the file's own time (`stallAfter`, 2026-12-23). `freeCheckBytes`: a file being received asks the disk what it has free once
  * each 4 MB, since on an iPhone the question costs more than the write (`PartWriter.swift`).
  */
 export const NEARBY_LINKS = { ...NEARBY_PIPE, deadAfterMs: 30_000, freeCheckBytes: 4 * 1024 * 1024 };

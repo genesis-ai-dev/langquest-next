@@ -113,11 +113,12 @@ export interface NearbySave {
 /**
  * What the room says, as far as a save reads it. `sinceAsk`: the session that ended began after the save asked the room,
  * so it asked the teammate for everything the save's passages need. `tap`: whose tap would bring a faster link up for the
- * files the session left waiting (sync's `NearbyTapNeed`), null where none waited. `text`: the documents it brought.
+ * files the session left waiting (sync's `NearbyTapNeed`), null where none waited. `text`: the documents it brought. `turn`:
+ * it ended with files still to come, so that a phone that waits could go next (sync's `turnMs`).
  */
 type NearbySaveRoomEvent =
   | { t: 'session'; tag: string | null }
-  | { t: 'ended'; key: string | null; how: string; noRoom: boolean; sinceAsk: boolean; tap: 'here' | 'there' | 'either' | null; text: number }
+  | { t: 'ended'; key: string | null; how: string; noRoom: boolean; sinceAsk: boolean; tap: 'here' | 'there' | 'either' | null; text: number; turn?: boolean }
   /** Turned away `busy` by the phone heard as `key`. */
   | { t: 'busy'; key: string | null }
   | { t: 'stopped' };
@@ -372,6 +373,8 @@ export function saveAfter(held: NearbySave, e: NearbySaveRoomEvent, now: number,
       // Its files waited for a faster link: never asked of that phone, so it waits for the tap that brings one, and is not
       // partial (2026-12-16).
       if (e.tap !== null) return withTap(to('waiting'), e.tap === 'there' ? 'there' : 'here');
+      // Its turn was over: the rest comes from the same phone, once it has shared with the one that waited.
+      if (e.turn) return withTap({ ...to('waiting'), busy: true }, undefined);
       const whole = e.sinceAsk && e.how === 'done';
       if (whole && save.text && save.text !== 'working' && (!save.text.asked || e.text > 0)) {
         return withTap({ ...save, phase: 'waiting', at: now, since: now, asked: null, text: { ...save.text, asked: true } }, undefined);
@@ -429,9 +432,9 @@ const NONE: ReadonlySet<string> = new Set();
  * with how many files it brought and when the last came, so a link gone quiet shows as a last file minutes ago. One
  * that ended short of done says how, for a while: `cut` (the link went, or the teammate stopped; the room tries again
  * by itself), `capped` (the session's share while LangQuest is open was used, and the rest waits for the next
- * meeting), `noRoom`. A session that ended done says nothing here: the book's own counts say what came.
+ * meeting), `turn` (another phone waited, so it goes next and the rest comes after), `noRoom`. A session that ended done says nothing here: the book's own counts say what came.
  */
-type TransferPhase = 'meeting' | 'cut' | 'capped' | 'noRoom';
+type TransferPhase = 'meeting' | 'cut' | 'capped' | 'turn' | 'noRoom';
 
 export interface TeammateTransfer {
   phase: TransferPhase;
@@ -451,7 +454,7 @@ export interface TeammateTransfer {
 export type TransferRoomEvent =
   | { t: 'session'; tag: string | null; key: string | null; profileId: string | null }
   | { t: 'progress'; got: number }
-  | { t: 'ended'; tag: string | null; key: string | null; profileId: string | null; got: number; cut: boolean; capped: boolean; noRoom: boolean }
+  | { t: 'ended'; tag: string | null; key: string | null; profileId: string | null; got: number; cut: boolean; capped: boolean; turn?: boolean; noRoom: boolean }
   | { t: 'stopped' };
 
 /** A room's event, for what its sessions are doing for this phone's files. */
@@ -463,7 +466,7 @@ export function transferAfter(t: TeammateTransfer | null, e: TransferRoomEvent, 
       return t?.phase === 'meeting' && e.got > t.got ? { ...t, got: e.got, lastFileAt: now } : t;
     case 'ended': {
       const meeting = t?.phase === 'meeting' ? t : null;
-      const phase: TransferPhase | null = e.noRoom ? 'noRoom' : e.cut ? 'cut' : e.capped ? 'capped' : null;
+      const phase: TransferPhase | null = e.noRoom ? 'noRoom' : e.cut ? 'cut' : e.turn ? 'turn' : e.capped ? 'capped' : null;
       if (!phase) return null;
       const got = Math.max(e.got, meeting?.got ?? 0);
       return {
@@ -476,6 +479,9 @@ export function transferAfter(t: TeammateTransfer | null, e: TransferRoomEvent, 
       return t?.phase === 'meeting' ? null : t;
   }
 }
+
+/** While files come, the Map hears of them this often (`nearbySaveProgress`). */
+export const NEARBY_SAVE_PROGRESS_MS = 2_000;
 
 /** As time passes: how a session ended is said for `NEARBY_SAVE_SHOWN_MS`, then goes. A session under way stays. */
 export function transferNow(t: TeammateTransfer | null, now: number): TeammateTransfer | null {
@@ -544,13 +550,15 @@ const TRANSFER_WORDS = {
   getting: { title: 'nearby.transfer.gettingTitle', sub: 'nearby.transfer.lastFile' },
   cut: { title: 'nearby.transfer.cutTitle', sub: 'nearby.transfer.cutSub' },
   capped: { title: 'nearby.transfer.cappedTitle', sub: 'nearby.transfer.cappedSub' },
+  turn: { title: 'nearby.transfer.cappedTitle', sub: 'nearby.save.busySub' },
   noRoom: { title: 'nearby.save.noRoomTitle', sub: 'nearby.save.noRoomSub' }
 } as const;
 
 /**
  * What the transfer's line says (`TRANSFER_WORDS`), and whether it offers "Try again": a save from that teammate's phone
  * (`useNearbySaveStart`), which the room meets at once, past its back-off, and whose files have no limit. Not with no
- * room, which a try would not change, nor while a session is under way, nor for a teammate not known.
+ * room, which a try would not change, nor while a session is under way, nor for a teammate not known, nor after a turn:
+ * a try would take the place of the phone that waited.
  */
 export function transferWords(t: TeammateTransfer): (typeof TRANSFER_WORDS)[keyof typeof TRANSFER_WORDS] & { retry: boolean } {
   const retry = t.key !== null;
@@ -561,6 +569,8 @@ export function transferWords(t: TeammateTransfer): (typeof TRANSFER_WORDS)[keyo
       return { ...TRANSFER_WORDS.cut, retry };
     case 'capped':
       return { ...TRANSFER_WORDS.capped, retry };
+    case 'turn':
+      return { ...TRANSFER_WORDS.turn, retry: false };
     case 'noRoom':
       return { ...TRANSFER_WORDS.noRoom, retry: false };
   }

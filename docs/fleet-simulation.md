@@ -361,6 +361,30 @@ The first runs with the app's sessions on every phone:
   41,907 to 25,931; in `membership` refused work still reached the server
   within a minute of its person being put back.
 
+## Rooms
+
+`npm run fleet:room` runs rooms of phones that share nearby with no internet, on the same simulated time. The app's own
+`NearbyRoom`, `NearbySession`, room facts, cards and switch rules run on every phone. Three things are models: the radios,
+what a file or a document costs each kind of phone, and how people tap. `room/field.ts` says of each number whether it
+comes from field records or is a guess.
+
+```sh
+npm run fleet:room -- --list
+npm run fleet:room -- fieldTest --timeline            # the test of 2026-12-24, session by session
+npm run fleet:room -- book --phones=5 --seeds=12      # a whole book to a team
+npm run fleet:room -- day --phones=8 --seeds=12       # a day's work
+npm run fleet:room -- book --phones=4 --files=500 --leavesAtS=170 --seeds=24   # someone walks off mid-file
+```
+
+Each rule has a knob that turns it off (`--turnS=0 --busyWaitMin=0 --lookUpS=0 --lookAgainS=0 --fileSlowKb=0`), so a
+change is judged against the same rooms without it. The report gives the measures of
+[nearby-stability-plan.md](./nearby-stability-plan.md), section 2, and `npm run diag -- room-test` gives the same for a
+real test. `scripts/fleetRooms.test.ts` holds small rooms to limits on every pull request.
+
+What a room cannot show: real range and interference, how the phones' Bluetooth and Wi-Fi drivers fail, and how fast a
+model of phone nobody has tested takes files. The replay of the one real test came within 5 minutes of its 49; it is one
+test, so another may move the numbers.
+
 ## Where the code is
 
 - `packages/sync/src/testing/`: the engine, Node only; the app never
@@ -382,6 +406,9 @@ The first runs with the app's sessions on every phone:
   wait on; the platform's in the app.
 - `scripts/fleet/`: the command (`run.ts`), the scenarios, the baselines
   (`baselines.ts`) and the nightly guard (`guard.ts`, `expected.json`).
+- `scripts/fleet/room/`: rooms that share nearby: the radios (`air.ts`), a
+  phone and its person (`phone.ts`), the room (`world.ts`), the numbers from
+  the field (`field.ts`), the scenarios and the command.
 
 ## Limits
 
