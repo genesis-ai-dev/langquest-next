@@ -113,9 +113,10 @@ while someone in range had something for it, giving files to others included. A
 day's work reaches five phones in 3.7 minutes (4.3) and eight in 5.8 (6.1),
 about as before.
 
-Against section 2: every simulated room finished (1), a day is quick for five
-(4), and a waiting phone is told the truth but for a minute or so (3). **The
-5 minutes of (2) are held for a day's work and not for a whole book**: with
+Against section 2: every simulated room finished (1), and a day is quick for
+five (4). A phone that still lacked something read "Up to date" for under a
+minute in the middle room, and for up to three in the slowest in ten (3).
+**The 5 minutes of (2) are held for a day's work and not for a whole book**: with
 five phones, 58% of the phones still waited longer than that once, against 82%
 before. One pair shares at a time, so no rule about turns gets there.
 

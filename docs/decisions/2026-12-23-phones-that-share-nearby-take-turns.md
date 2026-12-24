@@ -10,8 +10,9 @@ enough with more than two devices, and for tests that say how it will behave. A 
 app's own code (docs/fleet-simulation.md, Rooms) replayed the test within 5 minutes of its length, and each rule below was
 tried in it, with and without. Chosen:
 
-- **A turn is three minutes of files when somebody waits** (`turnMs`), counted from the first file. The pair ends its session done, the phone that
-  waited goes next, and the pair meets again for the rest. A pair with nobody waiting is never cut, nor is a join.
+- **A turn is three minutes of files when somebody waits** (`turnMs`), counted from the first file. The pair ends its
+  session done, the phone that waited goes next, and the pair meets again for the rest. A pair with nobody waiting is
+  never cut, nor is a join.
 - **An iPhone that waits counts as waiting.** It leaves an Android to connect to it, so nobody turned it away: a phone in
   a session counts one it hears that has something new for it, and an iPhone calls the Android back to it by name.
 - **A phone that waits is told so, for as long as it waits** (`busyWaitMs`), where the room said "Up to date" to a phone
@@ -27,8 +28,8 @@ book, from 17.5 to 6.1 with five, and from 12.7 to 6.0 in the replay (the middle
 before. When a person walks off mid-file, the slowest rooms in ten finish in 13 minutes, not 22.
 
 The cost, taken knowingly: more, shorter sessions ask an iPhone's owner to join a network more often, 9 times against 4
-in the replay, since iOS asks for each new network. Five-minute turns save one of those questions and leave many more
-phones waiting over five minutes, so three were kept.
+in the replay, since iOS asks for each new network. Five-minute turns save one to three of those questions, and every
+phone in the replay then waits over five minutes at least once, against 64%, so three were kept.
 
 Not chosen: one phone that serves several at once, which is the only thing that would make the whole much shorter with
 five phones or more, and is a far larger change to the sessions and the radios; and dialing a teammate that has not echoed

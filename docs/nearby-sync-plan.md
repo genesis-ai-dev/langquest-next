@@ -6539,7 +6539,8 @@ time, and for as long as it has files. What changed, all of it JavaScript in syn
 - **An older app** skips `waits`, so it goes on asking: the newer phone's own asks end, and the session ends when the
   older one's do.
 - **It asks an iPhone's owner more.** Each turn over Wi-Fi with an Android is a new network for an iPhone to join, and
-  iOS asks each time: 9 questions against 4 in the replay of the test. Longer turns hardly lower it.
+  iOS asks each time: 9 questions against 4 in the replay of the test. Turns of five minutes make it 6, and every phone
+  there then waits over five minutes at least once.
 - **Tests.** `nearbySession.test.ts` (a turn, asking again, a file that goes nowhere), `nearbyRoom.test.ts` (a phone that
   waits while two others share a book), `nearbyWire.test.ts`, `nearbyRunModel.test.ts`, `nearbySaveModel.test.ts`, and
   `scripts/fleetRooms.test.ts`, which holds simulated rooms of 3 to 8 phones to limits. Not yet run on phones.
