@@ -6,11 +6,12 @@ import type { Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { commands } from '@langquest-next/core';
 import {
-  back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectToast, field, openAs, primary, screenText, syncNow, test, text,
+  back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectToast, field, openAs, pathTo, primary, screenText, syncNow, test, text,
   useWorld
 } from './support';
 import { closeSheet, expectNotOnScreen, expectOnScreen, expectOrgSent, goBack, languagePage, openKind, orgHome, orgRefused, referenceLibrary, referenceMaterial, setup } from './setup-helpers';
 import { act, langAs } from './reviewing-helpers';
+import { catalog, say } from './account-helpers';
 
 const world = useWorld();
 
@@ -193,6 +194,40 @@ test('SETUP-056 Write a guide and publish it', async ({ page }) => {
   await expectOrgSent(page, w);
   expect(await orgRefused(page, w)).toEqual([]);
 });
+
+/** Choices whose pill runs past a side of the window, by name; each must be on the screen at all. */
+async function pastTheEdge(page: Page, names: string[]): Promise<string[]> {
+  const past: string[] = [];
+  for (const name of names) {
+    const chip = button(page, name);
+    await expect(chip, name).toBeVisible();
+    const box = (await chip.boundingBox())!;
+    if (box.x < 0 || box.x + box.width > page.viewportSize()!.width) past.push(name);
+  }
+  return past;
+}
+
+// The step choices stood in a row that scrolls sideways: in Tagalog the second one was cut at the screen's edge (LAN-605).
+for (const code of ['tl', 'pt']) {
+  test(`SETUP-056 ${code} every step, language and licence choice of a new guide is in sight`, async ({ page }) => {
+    const words = catalog(code);
+    await page.addInitScript((c) => localStorage.setItem('ui-language:v1', c), code);
+    await openAs(page, world(), 'COORD', { path: pathTo('org-language') });
+    await text(page, say(words, 'org.language.referenceMaterial')).click();
+    await text(page, say(words, 'getReady.helps.all')).click();
+    await expect(text(page, say(words, 'config.reference.addMaterial'))).toBeVisible();
+    await primary(page).click();
+    await text(page, say(words, 'config.reference.writeGuide')).click();
+    const steps = [say(words, 'guides.methods.fia'), say(words, 'guides.methods.blank')];
+    const licences = ['allRightsReserved', 'ccByNcNd', 'ccByNcSa', 'ccBySa', 'ccBy', 'cc0'].map((l) => say(words, `core.licenses.${l}.name`));
+    for (const width of [430, 360]) {
+      await page.setViewportSize({ width, height: 932 });
+      await expect.poll(() => pastTheEdge(page, steps), `step choices at ${width}`).toEqual([]);
+      await expect.poll(() => pastTheEdge(page, [say(words, 'reference.language.another')]), `language choices at ${width}`).toEqual([]);
+      await expect.poll(() => pastTheEdge(page, licences), `licence choices at ${width}`).toEqual([]);
+    }
+  });
+}
 
 test('SETUP-057 Edit a guide; a draft is kept', async ({ page }) => {
   await alphaReference(page);

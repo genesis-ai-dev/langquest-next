@@ -9,7 +9,7 @@ import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { HelpRow } from '../helpMode/helpBadge';
-import { Banner, Card, Chip, ChipRow, Field, Group, Ico, IconBtn, Row, SearchField, SectionLabel, Sheet, SmallBtn } from '../ui/kit';
+import { Banner, Card, Chip, ChipRow, ChipWrap, Field, Group, Ico, IconBtn, Row, SearchField, SectionLabel, Sheet, SmallBtn } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { useLibrary, useLibraryDocs, useSharedItems } from '../library/useLibrary';
 import { LanguageField } from '../reference/LanguageField';
@@ -30,11 +30,13 @@ function replacedWith(m: Method): string {
 export function DetailsPanel(props: { ctx: Ctx; draft: GuideDraft; dispatch: Dispatch; isNew: boolean; own: Method[] }) {
   const { ctx, draft, dispatch } = props;
   const set = (patch: Extract<DraftAction, { type: 'set' }>['patch']) => dispatch({ type: 'set', patch });
-  const methods = [FIA_METHOD, BLANK_METHOD, ...props.own];
   const written = draft.steps.some((st) => st.text.trim() || st.audio);
   const shareAlike = draft.basis?.shareAlike;
   // Steps already written are replaced, and Undo brings them back.
   const pickMethod = (m: Method) => dispatch({ type: 'useMethod', method: m }, written ? replacedWith(m) : undefined);
+  const methodChip = (m: Method) => (
+    <HelpRow key={m.id} of="guide.startWith"><Chip label={m.label} on={false} help={t('guides.details.startWithHelp')} onPress={() => pickMethod(m)} /></HelpRow>
+  );
   return (
     <View style={{ gap: space.md }}>
       {draft.basis?.adapted ? (
@@ -56,11 +58,9 @@ export function DetailsPanel(props: { ctx: Ctx; draft: GuideDraft; dispatch: Dis
       {props.isNew ? (
         <>
           <Text style={txt.xsStrong}>{t('guides.details.startWith')}</Text>
-          <ChipRow>
-            {methods.map((m) => (
-              <HelpRow key={m.id} of="guide.startWith"><Chip label={m.label} on={false} help={t('guides.details.startWithHelp')} onPress={() => pickMethod(m)} /></HelpRow>
-            ))}
-          </ChipRow>
+          {/* The two every organization has wrap (decision 139); its own guides can be many, so they scroll in a row of their own. */}
+          <ChipWrap>{[FIA_METHOD, BLANK_METHOD].map(methodChip)}</ChipWrap>
+          {props.own.length ? <ChipRow>{props.own.map(methodChip)}</ChipRow> : null}
           <Text style={txt.xs}>{written ? t('guides.details.choosingReplaces') : t('guides.details.nowSteps', { count: draft.steps.length })}</Text>
         </>
       ) : null}
@@ -82,10 +82,10 @@ export function DetailsPanel(props: { ctx: Ctx; draft: GuideDraft; dispatch: Dis
         </Card>
       ) : (
         <>
-          <ChipRow>
+          <ChipWrap>
             {/* help-each: each license means something different */}
             {LICENSES.map((l) => <Chip key={l} label={licenseText(l).name} on={draft.license === l} help={licenseText(l).means} onPress={() => set({ license: l })} />)}
-          </ChipRow>
+          </ChipWrap>
           {isLicense(draft.license) ? <Text style={txt.xs}>{licenseText(draft.license).means}</Text> : null}
         </>
       )}
