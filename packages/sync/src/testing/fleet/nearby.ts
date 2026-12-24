@@ -361,7 +361,7 @@ export class FleetNearby {
           gate: { people: () => this.people }, port: this.port(phone.device), keep: phone.keep, files: phone.files,
           opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}) },
           generations, older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
-          ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting, turnedAway: args.turnedAway,
+          ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting, someoneWaits: args.someoneWaits,
           arrange: { radio, radios: args.radios }, time, budget: this.o.budget
         });
       }

@@ -382,6 +382,7 @@ npm run diag -- report "LangQuest Sample" Dinka    # the report, signals first
 npm run diag -- report <org> <lang> --days 30 --install <id> --json
 npm run diag -- org "LangQuest Sample"            # every member's phones, whatever they opened
 npm run diag -- nearby "LangQuest Sample"         # each language's team on nearby sync together: quiet and Share nearby apart
+npm run diag -- room-test <org> 2026-12-24T02:10 2026-12-24T03:15  # a test of Share nearby with several phones, scored between two moments (UTC)
 npm run diag -- person <profileId>                 # one account: no organization yet, a join request waiting, v2 work on its way
 npm run diag -- jobs                               # the server's own jobs; --job <name> for its runs
 npm run diag -- inbox "LangQuest Sample"          # push delivery for an organization

@@ -111,6 +111,11 @@ export type Message =
   | { t: 'files-done' }
   | { t: 'done' }
   /** `waiting`, from 2026-12-23: a phone was turned away `busy` here meanwhile, so the two leave each other a moment for it. */
+  /**
+   * Someone else waits for the phone that says it: it turned them away `busy` in this session. In step 7, once, so both phones
+   * stop asking for files when their turn is over (`turnMs`), whichever of them asks. An older phone skips it.
+   */
+  | { t: 'waits' }
   | { t: 'final'; summary: string; waiting?: true }
   /** `why`, from 2026-12-23, beside `stopped`: a newcomer's phone could not keep the starting copy, so its inviter's screen does not say another teammate can finish it. */
   | { t: 'bye'; reason: 'done' | 'nothing' | 'busy' | 'protocol' | 'identity' | 'not-member' | 'stopped'; why?: 'not-kept' }
@@ -217,7 +222,7 @@ function read(t: string, o: Raw): Message | null | undefined {
       if (!isCount(reducerVersion) || !isCount(linesVersion) || !isText(deviceId) || !isCount(wallMs) || !isChain(chain) || !(proof === '' || isSig(proof))) return null;
       return { t, protocol: { min: p['min'], max: p['max'] }, can: can as string[], reducerVersion, linesVersion, deviceId, wallMs, chain, proof };
     }
-    case 'you-first': case 'ready': case 'holdings-end': case 'files-done': case 'done':
+    case 'you-first': case 'ready': case 'holdings-end': case 'files-done': case 'waits': case 'done':
       return { t };
     case 'wants': {
       const count = o['count'];

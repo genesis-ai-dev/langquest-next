@@ -16,12 +16,22 @@ export interface NearbySessionTunables {
   replyMs: number;
   /** No message moved either way for this long ends the session. */
   stallMs: number;
-  /** The same while a file is moving, for which a link says nothing until it ends. */
+  /** The same while a file is moving, for which a link says nothing until it ends: the most, and what one of unknown size gets. */
   fileStallMs: number;
+  /** Bytes a second a file moves at the least: one whose size is known gets its time at this beside `stallMs` (`stallAfter`). */
+  fileSlowest: number;
   /** Dropped pages in one session before `bye` with `busy`. */
   busyAfterDrops: number;
   /** Backups stop after this when another teammate was waiting. */
   backupLimitMs: number;
+  /**
+   * How long files may go on once another phone waits for either of the two: then each asks for no more, the session ends
+   * done, and the phone that waits goes next (`NearbyRoomTunables.yieldMs`). The pair meets again for the rest. With nobody
+   * waiting it never ends for this. 0, never.
+   */
+  turnMs: number;
+  /** With all it wanted asked for, how often a phone looks for more to ask while the other still takes files from it. 0, never. */
+  lookAgainMs: number;
   /** How long each kind of Wi-Fi gets. */
   attemptMs: number;
   /** The same where an iPhone joins: its person has to read the question and tap Join first (`NearbyAttempt.asks`, 2026-12-23). */
@@ -35,7 +45,7 @@ export interface NearbySessionTunables {
 }
 
 export const NEARBY_SESSION_DEFAULTS: NearbySessionTunables = {
-  openCloseMinMs: 2_000, openCloseMaxMs: 6_000, replyMs: 8_000, stallMs: 60_000, fileStallMs: 600_000, busyAfterDrops: 36, backupLimitMs: 120_000, attemptMs: 30_000, askMs: 60_000, byeMs: 2_000, handOnMaxSteps: 1_000, joinTapMs: 180_000
+  openCloseMinMs: 2_000, openCloseMaxMs: 6_000, replyMs: 8_000, stallMs: 60_000, fileStallMs: 600_000, fileSlowest: 20_000, busyAfterDrops: 36, backupLimitMs: 120_000, turnMs: 180_000, lookAgainMs: 10_000, attemptMs: 30_000, askMs: 60_000, byeMs: 2_000, handOnMaxSteps: 1_000, joinTapMs: 180_000
 };
 
 export interface NearbySessionOptions {
@@ -78,8 +88,11 @@ export interface NearbySessionOptions {
   maxRanges?: number;
   /** True when a teammate was seen waiting before this session began, so backups may be cut. */
   otherWaiting?: () => boolean;
-  /** True once this phone turned another away `busy` during this session (2026-12-23): said in `final`, so both leave room for it. */
-  turnedAway?: () => boolean;
+  /**
+   * True once another phone waits for this one during this session (2026-12-23): the files' turn ends for it (`turnMs`), and
+   * `final` says so, so both leave room for it. `partner`: the tag of the teammate this session is with, who does not count.
+   */
+  someoneWaits?: (partner: string | null) => boolean;
   /**
    * The most file bytes this session moves, both ways together (`NEARBY_OPEN_FILE_BYTES` while LangQuest is open,
    * 2026-11-25); none for Share nearby and a join. Past it this phone stops asking, and serves what it is asked.

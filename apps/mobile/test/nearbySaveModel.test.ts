@@ -211,6 +211,15 @@ describe('a save, as the room\'s sessions go', () => {
     expect(saveDownloadWords('moving', false, undefined, true).sub).toBe('nearby.save.keepClose');
   });
 
+  // The test of 2026-12-24 (docs/nearby-stability-plan.md): sessions give way to a phone that waits.
+  it('its turn over, it waits for the same phone, which now shares with another, and is not partial', () => {
+    const over = saveAfter(save({ phase: 'moving' }), { ...ended({ how: 'done' }), turn: true } as Parameters<typeof saveAfter>[1], NOW + 5, false);
+    expect(over).toMatchObject({ phase: 'waiting', at: NOW + 5, busy: true });
+    expect(saveAfter(over, { t: 'session', tag: 't-sam' }, NOW + 9, false)).toMatchObject({ phase: 'moving' });
+    // Everything came all the same: done.
+    expect(saveAfter(save({ phase: 'moving' }), { ...ended({ how: 'done' }), turn: true } as Parameters<typeof saveAfter>[1], NOW, true).phase).toBe('done');
+  });
+
   it('an ended save hears nothing more', () => {
     const done = save({ phase: 'done' });
     expect(saveAfter(done, { t: 'session', tag: 't-sam' }, NOW, false)).toBe(done);
@@ -487,6 +496,12 @@ describe('what the quiet room is doing for this phone\'s files', () => {
     const capped = run([session, ended({ got: 40, capped: true })]);
     expect(capped).toMatchObject({ phase: 'capped', got: 40, lastFileAt: NOW + 1000 });
     expect(transferWords(capped!)).toEqual({ title: 'nearby.transfer.cappedTitle', sub: 'nearby.transfer.cappedSub', retry: true });
+  });
+
+  it('a session that ended for a phone that waits says the rest comes after, and offers no try, which would take its place', () => {
+    const turn = run([session, ended({ got: 40, turn: true })]);
+    expect(turn).toMatchObject({ phase: 'turn', got: 40 });
+    expect(transferWords(turn!)).toEqual({ title: 'nearby.transfer.cappedTitle', sub: 'nearby.save.busySub', retry: false });
   });
 
   it('no room says so before anything else, and offers no try, which would not change it', () => {

@@ -459,7 +459,11 @@ const sameKey = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.eve
  * Nothing moves until the test says so (`scan`, `rotate`), so a test needs no clock to
  * see who heard whom.
  */
-export function memoryNearbyAir(o: { time: MemoryLinkClock; files?: MemoryFiles; capacity?: number; alterFile?: (bytes: Uint8Array) => Uint8Array }): MemoryNearbyAir {
+export function memoryNearbyAir(o: {
+  time: MemoryLinkClock; files?: MemoryFiles; capacity?: number; alterFile?: (bytes: Uint8Array) => Uint8Array;
+  /** Whether this listener hears this advertiser in one scan burst; left out, it always does. */
+  hears?: (listener: string, advertiser: string) => boolean;
+}): MemoryNearbyAir {
   const radios = new Map<string, MemoryRadioState>();
   const adverts: MemoryAdvert[] = [];
   const maskRepeats: string[] = [];
@@ -652,7 +656,7 @@ export function memoryNearbyAir(o: { time: MemoryLinkClock; files?: MemoryFiles;
     },
     scan() {
       const now = [...radios.values()].map(advertOf).filter((a): a is MemoryAdvert => a !== null);
-      for (const listener of radios.values()) for (const advert of now) hear(listener, advert);
+      for (const listener of radios.values()) for (const advert of now) if (o.hears?.(listener.radio.name, advert.peer) ?? true) hear(listener, advert);
     },
     rotate(name) {
       const state = radios.get(name);

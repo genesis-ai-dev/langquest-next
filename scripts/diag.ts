@@ -4,6 +4,7 @@
 //   npm run diag -- report <org> <language> [--days 14] [--install <id>] [--json]
 //   npm run diag -- org <org> [--days 14] [--json]       every member's phones, for people who never open a language
 //   npm run diag -- person <profileId> [--days 14]      one account's phones, in no organization or waiting to join
+//   npm run diag -- room-test <org> <from> <to>         a test of Share nearby with several phones, scored (UTC, 2026-12-24T02:10)
 //   npm run diag -- jobs [--days 2] [--job <name>]      the server's own jobs: push delivery, projections, import, webhooks
 //   npm run diag -- inbox <org>                          push delivery for one organization (counts and ages)
 //   npm run diag -- v2                                   the v2 import, per project
@@ -24,6 +25,7 @@ import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { LINES_VERSION, REDUCER_VERSION } from '../packages/core/src/index';
 import { batteryWords, buildLabel, jobSignals, notAPerson, OPEN_WAIT_HELD, OPEN_WAIT_RESTS, signals, spentWords, throughput, type InstallSummary, type JobStat, type Member, type LanguageHealth, type NearbyBatteryField, type NearbyCopyField, type NearbyLibraryField, type RpcStat } from '../server/diagSignals';
+import { roomScore, roomScoreLines, type RoomPhoneRecords } from '../server/roomTest';
 
 if (process.argv.includes('--hosted')) {
   const rest = process.argv.slice(1).filter((a) => a !== '--hosted');
@@ -342,6 +344,27 @@ interface NearbyTeam {
   lastAt?: string;
 }
 
+/** A test of Share nearby with several phones, between two moments (docs/nearby-stability-plan.md, section 3). */
+function roomTestReport(orgText: string, fromText: string, toText: string): void {
+  const [from, to] = [fromText, toText].map((x) => Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(x) ? x : `${x}Z`)) as [number, number];
+  if (!(from < to)) throw new Error('room-test needs two moments, the first earlier: 2026-12-24T02:10 2026-12-24T03:10 (UTC)');
+  const orgs = find(orgText).filter((f) => f.kind === 'org');
+  const org = orgs.find((f) => f.org_id === orgText) ?? (orgs.length === 1 ? orgs[0] : undefined);
+  if (!org) throw new Error(orgs.length ? `"${orgText}" matches several orgs:\n${orgs.map((o) => `  ${o.org_id}  ${o.name}`).join('\n')}` : `No org matches "${orgText}".`);
+  // `diag.timeline` gives a phone's newest records of any kind: only as far back as the test, so a page holds it.
+  const since = `${Math.ceil((Date.now() - from) / 60_000)} minutes`;
+  const installs = Object.keys(query<OrgSummary>(`select diag.org_summary(:'org', :'since'::interval)`, { org: org.org_id, since }).installs ?? {});
+  const phones = installs.map((install): RoomPhoneRecords => {
+    const context = query<Record<string, string> | null>(`select i.context from diag.installs i where i.install_id = :'install'`, { install });
+    const rows = query<{ at: string; kind: string; n: Record<string, number> | null; t: Record<string, string> | null }[]>(
+      `select coalesce(jsonb_agg(x), '[]') from diag.timeline(:'install', :'since'::interval, 2000) x`, { install, since });
+    if (rows.length >= 2000 && Date.parse(rows.at(-1)!.at) > from) console.error(`(${install}: only its newest 2000 records, back to ${rows.at(-1)!.at})`);
+    return { install, label: `${install.slice(0, 6)} ${phoneLine(context ?? {})}`, records: rows.filter((r) => r.kind === 'nearby') };
+  });
+  const score = roomScore(phones, from, to);
+  console.log(asJson ? JSON.stringify(score, null, 2) : [`# ${org.name}: ${fromText} to ${toText}`, '', ...roomScoreLines(score)].join('\n'));
+}
+
 /** One account's phones, whatever organization: someone in none yet, or waiting on a join request. */
 function personReport(profileId: string): void {
   const days = flag('days', '14')!;
@@ -455,6 +478,10 @@ function main(): void {
       if (rest.length < 1) throw new Error('usage: npm run diag -- nearby <org> [--days 14] [--json]');
       nearbyReport(rest.join(' '));
       return;
+    case 'room-test':
+      if (rest.length < 3) throw new Error('usage: npm run diag -- room-test <org> <from> <to> [--json]');
+      roomTestReport(rest[0]!, rest[1]!, rest[2]!);
+      return;
     case 'person':
       if (rest.length < 1) throw new Error('usage: npm run diag -- person <profileId> [--days 14] [--json]');
       personReport(rest[0]!);
@@ -494,7 +521,7 @@ function main(): void {
       feedbackReport();
       return;
     default:
-      console.log('usage: npm run diag -- find <text> | report <org> <language> | org <org> | nearby <org> | person <profileId> | jobs | inbox <org> | v2 | error <id> | timeline <installId> | feedback');
+      console.log('usage: npm run diag -- find <text> | report <org> <language> | org <org> | nearby <org> | room-test <org> <from> <to> | person <profileId> | jobs | inbox <org> | v2 | error <id> | timeline <installId> | feedback');
   }
 }
 

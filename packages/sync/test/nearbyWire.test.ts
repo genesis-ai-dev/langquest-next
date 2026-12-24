@@ -52,6 +52,7 @@ const EVERY: Message[] = [
   { t: 'file-ask', transferId: 'tr_1-a', hash: HASH, format: 'm4a' },
   { t: 'file-no', transferId: 'tr_1-a', reason: 'not-here' },
   { t: 'files-done' },
+  { t: 'waits' },
   { t: 'done' },
   { t: 'final', summary: '00000000' },
   // 2026-12-23: a phone was turned away meanwhile; an attempt over with no link; a copy the phone could not keep.
@@ -93,7 +94,7 @@ describe('nearby messages', () => {
   });
 
   it('holds a message of every type the plan names', () => {
-    expect(new Set(EVERY.map((m) => m.t)).size).toBe(28);
+    expect(new Set(EVERY.map((m) => m.t)).size).toBe(29);
   });
 
   it('a have travels with its maps as JSON objects', () => {
