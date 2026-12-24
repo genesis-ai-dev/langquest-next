@@ -31,6 +31,8 @@ export class ChatError extends Error {}
 export interface Work {
   sentAt: number;
   usual: number | null;
+  /** The first line, in place of "Sent". */
+  got?: string;
   steps: { words: string; state: 'waiting' | 'running' | 'done' | 'failed'; from?: number; to?: number; now?: string }[];
 }
 
@@ -51,6 +53,22 @@ export interface WayStep {
 }
 export interface IssueWay { n: number; title: string; state: string; closed: boolean; /** In seconds. */ made: number; /** The source it came from. */ from: string; steps: WayStep[] }
 
+/**
+ * A draft on its way to be the approved flow, as the app's Worker holds it (apps/web/worker/flowLaunch.ts). Times in ms.
+ * `checks`: Claude checks it. `no`: a red light. `ready`: a green light, it waits for a person. `merges`: approved.
+ */
+export interface Launch {
+  id: string; draft: string; version: string; name: string; what: string[]; at: number; since: number; mine: boolean;
+  step: 'checks' | 'no' | 'ready' | 'merges' | 'live' | 'failed' | 'stopped';
+  parts: { now: 'machine' | 'tests' | 'claude' | 'code' | 'opens'; at: number }[];
+  why?: string; list?: string[]; code?: string; error?: string;
+  moves?: { issue: string; stage: string; does: 'stays' | 'again' | 'closes'; tell?: string; why: string; title?: string }[];
+  moved?: { issue: string; ok: boolean; said: string }[];
+  pr?: number; sha?: string; tests?: 'run' | 'passed' | 'failed';
+}
+/** A draft that a person wants to apply: its differences in words, and the open issues at the stages that it changes. */
+export interface FlowQuestion { draft: string; version: string; name: string; map: StageMap; what: string[]; issues: { issue: string; stage: string; from: string }[] }
+
 export interface Host {
   load(fresh: boolean): Promise<MapData>;
   /** Every issue of the team, and the way of one. */
@@ -68,6 +86,16 @@ export interface Host {
     /** Where the team's work on it is. `key` changes when the HTML must be drawn again. */
     status(issue: number, at: string): { key: string; html: string; ended: boolean };
   };
+  /** "Apply": where the launch is, and what a person does with it. Each throws the reason in words. */
+  flow: {
+    read(): Promise<Launch | null>;
+    check(question: FlowQuestion): Promise<Launch | null>;
+    /** The final decision, on exactly the change that the person saw. */
+    approve(id: string, sha: string): Promise<Launch | null>;
+    stop(id: string): Promise<Launch | null>;
+  } | null;
+  /** The address of a pull request. */
+  pullLink(pr: number): string;
   /** The address that opens Claude Code in the cloud on this repository, with a message that the person can send. */
   threadLink(message: string): string;
   /** The address of an issue's page. */

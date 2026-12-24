@@ -48,12 +48,17 @@ import { fileURLToPath } from 'node:url';
 // The workflow copies this file next to the script (docs/card-words.md): why Claude stopped, kept in the fix's note.
 import { cardWordProblems, fixNote, peopleProblems } from './card-words.mjs';
 // The phone's disguise (decisions.md 171), as server/tutorialFeedback.ts refuses it: no video shows or explains it.
-import { DISGUISE, FIX_TRIES, triesAgain } from './watch-model.mjs';
+import { DISGUISE, triesAgain } from './watch-model.mjs';
+import { videoTries } from './flow-code.mjs';
+import { FLOW, limit } from './flow.mjs';
 import { oidcToken } from './gh.mjs';
 import { checkFix, checkResults, checkVet, codeRefusal, cut, dispatchTestFilm, FIX_BOT, clearKind, fixBranch, fixedElsewhere, fixPull, fixRefusal, fixScope, github, ID, isObj, makes, oldPathsOf, OPEN_HOURS, openPull, openPullOf, openVerdict, pathsOf, prStateOf, refilm, REPO, TEST_WAIT_MINUTES, testVerdict, VIDEO, wordsRefusal, WORDS_FILE } from './tutorial-review-fix.mjs';
 
 // What the tests and the watch import from here about an accepted change lives in tutorial-review-fix.mjs.
 export { addedLines, clearKind, checkFix, checkResults, checkVet, CODE_REFUSED, codeRefusal, FILM_PIPELINE, FIX_LIMITS, FIXABLE, fixBranch, fixedElsewhereOf, fixPull, fixRefusal, fixScope, github, makes, namedFiles, oldPathsOf, OPEN_HOURS, openPull, openPullOf, openVerdict, pathsOf, pictureLabel, picturesMarkdown, prStateOf, refilmInputs, TEST_WAIT_MINUTES, testLanguages, testVerdict, wordsRefusal } from './tutorial-review-fix.mjs';
+
+/** How often Claude tries one change, as the approved flow has it. */
+const FIX_TRIES = videoTries(FLOW);
 
 export const API = process.env.TUTORIAL_REVIEW_API ?? 'https://next.langquest.org/api/tutorial-review';
 /** What the Worker expects the token to be for (apps/web/worker/tutorialReview.ts REVIEW_RULE). */
@@ -172,11 +177,11 @@ const APP_KINDS = ['script', 'screen', 'voice', 'code'];
 /** A change Claude accepted itself whose fix failed: its cause may be in the app, and no person has it. */
 const failedAlone = (s) => s.decision === 'accepted' && s.clear === true && s.fix?.state === 'failed' && !s.app && !s.fixedBy;
 /**
- * An accepted change that stopped and that Claude does not take again by itself: until its third try the look reads it
+ * An accepted change that stopped and that Claude does not take again by itself: until its last try the look reads it
  * again too (docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md); then a developer has it.
  */
 const stoppedChange = (s) => s.decision === 'accepted' && s.kind !== 'instruction' && !!s.tutorial && makes(s) && s.fix?.state === 'failed' && !s.app && !s.fixedBy
-  && !fromComment(s) && !triesAgain(s.fix, Date.now());
+  && !fromComment(s) && !triesAgain(s.fix, Date.now(), FIX_TRIES);
 const startsAgain = (s) => stoppedChange(s) && (s.fix.tries ?? FIX_TRIES) < FIX_TRIES;
 /** Whether a comment on YouTube asked for a suggestion: a person answers it, never Claude. */
 const fromComment = (s) => (s?.inputs ?? []).some((i) => i?.kind === 'comment');
@@ -185,7 +190,7 @@ const problemOf = (s) => `${s.problem ?? s.id}${s.kind === 'code' ? ` ${s.langua
 /** A fix in the app is on its way (an admin's Fix it, or Claude's hand-over): it mends every language's film. */
 const inAppNow = (s) => !!s.app && !s.app.refilmAt;
 /** A change to a problem that Claude makes, or takes next: its repeats wait for it. */
-const onItsWay = (s) => s.decision === 'accepted' && makes(s) && !s.app && (!s.fix || ['working', 'open'].includes(s.fix.state) || (!s.fixedBy && triesAgain(s.fix, Date.now())));
+const onItsWay = (s) => s.decision === 'accepted' && makes(s) && !s.app && (!s.fix || ['working', 'open'].includes(s.fix.state) || (!s.fixedBy && triesAgain(s.fix, Date.now(), FIX_TRIES)));
 
 /**
  * Every waiting problem the look left with no answer, and every answer that does not fit, each as a line Claude can
@@ -687,7 +692,7 @@ async function queue(dir) {
   const started = take.map((g) => g.filter((s) => ok.has(s.id))).filter((g) => g.length).map(([first, ...also]) => ({ ...first, scope: fixScope(first), ...(also.length ? { also } : {}) }));
   for (const s of started) writeFileSync(join(dir, `${s.id}.json`), JSON.stringify(s, null, 2));
   console.log(started.length ? `started: ${started.map((s) => `${s.id.slice(0, 8)} (${s.tutorial}${s.also ? `, ${s.also.length + 1} problems` : ''})`).join(', ')}` : full ? 'the Claude plan is full: no change started' : claude ? 'no accepted change waits' : 'no Claude token: no change started');
-  output({ fixes: JSON.stringify(started.map((s) => s.id)) });
+  output({ fixes: JSON.stringify(started.map((s) => s.id)), minutes: limit('change', 'limit') });
 }
 
 /** Every suggestion the Worker knows, or none when it did not answer: a change then has only the problems that /fixes named. */

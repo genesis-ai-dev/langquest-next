@@ -12,6 +12,7 @@ import { fileSuggestion } from './fileSuggestion';
 import { startRun, type RunStart, type RunWorkflow } from './startRun';
 import { CARD, PAGE, QUESTION_MAX } from '../../../server/cardQuestions';
 import { SETTING_LIMITS, type SettingKey } from '../../../server/tutorialStages';
+import { askFlow, type FlowAnswer } from './flowLaunches';
 import { askMap, followMap, stopMap } from './mapChat';
 import { actOnMap, mapDeps, parseMapAction, type MapAction, type MapDeps } from './mapActions';
 import { parseTeamAsk, sendToTeam, type TeamAsk } from './teamAsk';
@@ -149,7 +150,7 @@ type ActionResult =
   | { ok: true; result: string; run?: RunStart; issues?: IssueInfo[] }
   | { ok: false; status: 400 | 401 | 403 | 404 | 502 | 503; error: string };
 
-interface ActionDeps extends MapDeps {
+export interface ActionDeps extends MapDeps {
   /** Who the token is, from its verified claims and a live session; null when it is not good. */
   whoIs(token: string): Promise<{ profileId: string; aal: string | undefined } | null>;
   /** An active Global Viewer grant at this session's level (`_gv_on` refuses anything below aal2). */
@@ -831,7 +832,7 @@ export async function instructIssue(issue: string, text: string, by: string,
 }
 
 /** The service-role wiring of `act`, for the entrypoint. */
-function actionDeps(env: Env): ActionDeps {
+export function actionDeps(env: Env): ActionDeps {
   const db = () => serviceClient(env);
   return {
     whoIs: async (token) => {
@@ -1039,6 +1040,22 @@ export class OpsActions extends WorkerEntrypoint<Env> {
     if (!who.ok) return who;
     const lines = await followMap(this.env, who.profileId, id, from);
     return lines ? { ok: true, id, lines } : { ok: false, status: 404, error: 'This question is not here any more. Send it again.' };
+  }
+
+  /**
+   * "Apply" on that map (flowLaunches.ts): where the draft is that becomes the approved flow (`input` null), or a check
+   * started, the change approved, or all of it stopped. The last three are in the log of actions, as `map_save` of the flow.
+   */
+  async mapFlow(token: string, input: unknown): Promise<FlowAnswer> {
+    const deps = actionDeps(this.env);
+    const who = await viewerOf(deps, token);
+    if (!who.ok) return who;
+    const answer = await askFlow(this.env, who.profileId, input);
+    const does = (input as { do?: unknown } | null)?.do;
+    if (input !== null && (does === 'check' || does === 'approve' || does === 'stop')) {
+      await deps.record({ profileId: who.profileId, action: 'map_save', target: 'the approved flow', result: answer.ok ? 'ok' : 'refused', detail: `flow_${does}${answer.ok && answer.launch ? `:${answer.launch.id}` : ''}` });
+    }
+    return answer;
   }
 
   async mapStop(token: string, id: string): Promise<void> {

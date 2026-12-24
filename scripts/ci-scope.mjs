@@ -112,8 +112,9 @@ export const RULES = [
   // the actions it uses (.github/actions) and every script keep the shared
   // rule below.
   { pattern: /^\.github\/workflows\/(?!guardrails\.yml$)[^/]+\.ya?ml$/, jobs: [] },
-  // The chat on the ops dashboard's map: only map-chat.yml runs this script, never a shared or browser job.
-  { pattern: /^scripts\/map-chat\.(mjs|test\.ts)$/, jobs: [] },
+  // The chat on the ops dashboard's map, and the check of its drafts: only map-chat.yml and flow.yml run these scripts,
+  // never a shared or browser job.
+  { pattern: /^scripts\/(map-chat|flow-launch)\.(mjs|test\.ts)$/, jobs: [] },
   // What every shared job runs on: the shared packages, the database, the
   // dependencies, the CI and its scripts, the library that jobs seed.
   { pattern: /^(packages\/(core|sync)|supabase|library|scripts|\.github|\.githooks)\//, jobs: SHARED },

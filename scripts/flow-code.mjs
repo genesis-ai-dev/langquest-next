@@ -26,7 +26,11 @@ export function numberIn(value) {
 export const LIMITS = {
   fix: { max: [0, 10], tries: [1, 10], limit: [20, 300], pauseMax: [0, 1000] },
   merge: { tries: [1, 10], limit: [1, 168] },
-  gone: { max: [1, 10] }
+  gone: { max: [1, 10] },
+  film: { max: [1, 8] },
+  look: { max: [5, 100] },
+  change: { max: [1, 6], tries: [1, 10], limit: [20, 120] },
+  vmerge: { limit: [1, 168] }
 };
 export function limitOf(flow, id, key) {
   const n = numberIn(stageIn(flow, id)?.settings[key]);
@@ -34,6 +38,12 @@ export function limitOf(flow, id, key) {
   if (n === null || n < least || n > most) throw new Error(`The flow has no limit ${key} from ${least} to ${most} at the stage ${id}.`);
   return n;
 }
+
+/**
+ * How often Claude tries one change of a video before a person answers: the tries of the stage `change`, or one when
+ * the check "Is the fault gone?" sends no failed change back to it. ops.tutorial_fix_retries counts to the same number.
+ */
+export const videoTries = (flow) => (goesTo(flow, 'passed', 'no') === 'change' ? limitOf(flow, 'change', 'tries') : 1);
 
 // ---- the checks that code decides ------------------------------------------------------------------
 
@@ -93,12 +103,13 @@ export function rulesTo(flow, id, to) {
 export const LINES = {
   who: { claude: ['fix', 'start'] },
   tests: { yes: ['may', 'yes'], no: ['fix', 'yes'] },
-  may: { alone: ['merge', 'yes'] }
+  may: { alone: ['merge', 'yes'] },
+  passed: { no: ['change', 'vperson'] }
 };
 /** Stages the code goes on without: the lines around them then go to a stage that LINES names. */
 const MAY_GO = ['may'];
 /** Stages whose job, question and rules Claude reads in the flow itself before it works: new words there need no code. */
-export const TOLD = ['real', 'fix', 'gone'];
+export const TOLD = ['real', 'fix', 'gone', 'look', 'change'];
 const TOLD_KEYS = ['job', 'question'];
 /** Settings that only say something to a person who looks at the map. */
 const SAID_KEYS = ['perDay', 'means'];

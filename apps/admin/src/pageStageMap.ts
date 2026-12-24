@@ -98,6 +98,17 @@ async function smRead(path) {
   if (s.state !== 'ok') throw new Error(s.error || s.setup || 'no answer');
   return s.data;
 }
+/** Where the draft is that becomes the approved flow (apps/web/worker/flowLaunches.ts), after what the person did. */
+async function smFlow(does) {
+  if (!does) return (await api('/ops/api/mapflow')).launch;
+  const t = await token();
+  if (!t) { showSignIn(); throw new Error('Your sign-in ended. Sign in again.'); }
+  const res = await fetch('/ops/api/mapflow', { method: 'POST', headers: { authorization: 'Bearer ' + t, 'content-type': 'application/json' }, body: JSON.stringify(does) })
+    .catch(() => { throw new Error('This did not reach the dashboard. Look at your connection, then try it again.'); });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || 'It did not work (' + res.status + ').');
+  return body.launch;
+}
 const smHost = {
   load: (fresh) => smRead('stagemap' + (fresh ? '?fresh=1' : '')),
   issues: async () => (await smRead('issues')).issues.map((i) => ({ n: i.number, title: i.title, state: i.state, changed: Date.parse(i.updatedAt) / 1000 })),
@@ -131,7 +142,7 @@ const smHost = {
   },
   work: {
     css: WORK_CSS,
-    html: (w) => '<div class="ilive" role="status">' + workGot('Sent', new Date(w.sentAt).toISOString()) +
+    html: (w) => '<div class="ilive" role="status">' + workGot(w.got || 'Sent', new Date(w.sentAt).toISOString()) +
       workSteps(w.steps.map((s) => ({ words: s.words, state: s.state, now: s.now, startedAt: s.from && new Date(s.from).toISOString(), endedAt: s.to && new Date(s.to).toISOString() }))) +
       workWait(new Date(w.sentAt).toISOString(), w.usual) + '</div>',
     tick: workClock
@@ -147,6 +158,13 @@ const smHost = {
     },
     status: smTeamStatus
   },
+  flow: {
+    read: () => smFlow(null),
+    check: (question) => smFlow({ do: 'check', question: question }),
+    approve: (id, sha) => smFlow({ do: 'approve', id: id, sha: sha }),
+    stop: (id) => smFlow({ do: 'stop', id: id })
+  },
+  pullLink: (pr) => PR_URL + pr,
   threadLink: (message) => 'https://claude.ai/code?repositories=genesis-ai-dev/langquest-next&prompt=' + encodeURIComponent(message),
   issueLink: (n) => '#g/issues/LAN-' + n
 };

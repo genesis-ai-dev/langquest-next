@@ -620,7 +620,8 @@ watch for user issues does (`user-issues.yml`):
 
 1. `queue` asks the Worker (`/api/tutorial-review/fixes`) what waits, asks
    GitHub whether each pull request so far was merged or closed, closes one
-   whose `gate` check failed or that has not merged within 24 hours (its fix
+   whose `gate` check failed or that has not merged within the approved flow's hours (`scripts/flow.json`, its stage
+   `vmerge`; its fix
    is then `failed`, which asks a developer on the dashboard), and starts
    the changes of at most as many videos, oldest first, as the ops dashboard
    sets (three unless changed; "The queues"). One change mends every accepted
@@ -686,14 +687,15 @@ closes the pull request (`why=filmHeld`); when Claude gave no answer, the
 next `queue` asks again; with no test film after 30 minutes, it starts the test
 again. A fix that failed for its film, its checks, slowness or a broken
 patch goes back to `fix` 20 minutes later, with the failed test film's
-pictures, up to 3 tries within 3 days (`fix_tries`,
+pictures, within 3 days and up to the approved flow's tries (its stage
+`change`; `scripts/flow.json`, `videoTries`, `fix_tries`,
 `ops.tutorial_fix_retries`, migration
-`20261214190000_tutorial_film_agent_tries.sql`); after that it waits on an
+`20261224233000_flow_limits_videos.sql`); after that it waits on an
 admin's card. A change that stopped for another reason, or longer ago, is read
 again by the nightly look: it starts the change again with what the next try
 does another way (`accept` with `how`, `fix_again_at`, migration
 `20261223033000_tutorial_changes_again.sql`), says why a person must answer, or
-says that the fault is gone; the 3 tries count all of them
+says that the fault is gone; the tries count all of them
 (docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md). A
 problem that another change on main already mended asks nobody: the look names
 that change (`mended`), and the next film shows it. A new try takes the place of the branch a closed one left.

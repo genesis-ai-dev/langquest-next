@@ -88,16 +88,15 @@ export const isClosedState = (state) => state?.type === 'completed' || ((state?.
  */
 export const DISGUISE = /\b(disguis\w*|calculators?|notepads?)\b/i;
 
-/** How many times Claude starts one change to a video on its own; then a developer looks (ops.tutorial_fix_retries). */
-export const FIX_TRIES = 3;
 const TRIED_AGAIN = /^why=(filmHeld|checksFailed|tooSlow|broke)\b/;
 /**
- * Whether Claude takes a video change that failed again by itself, as ops.tutorial_fix_retries says: fewer than 3
- * tries, in the last 3 days, and its film, checks, merge or job stopped it, or a nightly look started it again
- * (`again`, docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md).
+ * Whether Claude takes a video change that failed again by itself, as ops.tutorial_fix_retries says: fewer than `most`
+ * tries (the approved flow's number: flow-code.mjs videoTries), in the last 3 days, and its film, checks, merge or job
+ * stopped it, or a nightly look started it again (`again`,
+ * docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md).
  */
-export function triesAgain(fix, now) {
-  if (fix?.state !== 'failed' || !((fix.tries ?? FIX_TRIES) < FIX_TRIES)) return false;
+export function triesAgain(fix, now, most) {
+  if (fix?.state !== 'failed' || !((fix.tries ?? most) < most)) return false;
   const fresh = (at) => now - Date.parse(at) < 3 * 24 * 3600_000;
   return (!!fix.again && Date.parse(fix.again) >= Date.parse(fix.at) && fresh(fix.again)) || (TRIED_AGAIN.test(fix.note ?? '') && fresh(fix.at));
 }

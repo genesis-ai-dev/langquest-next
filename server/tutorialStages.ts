@@ -1,9 +1,12 @@
 /**
  * The stages a tutorial video goes through, as the workflows, the app's Worker and the ops dashboard share them
  * (docs/tutorial-videos.md "The queues", docs/decisions/2026-12-22-the-video-queues-as-a-map-and-a-calendar.md):
- * how much each stage does at a time, which an admin changes on the dashboard (ops.tutorial_settings), and which
+ * how much each stage does at a time, which the approved flow says (scripts/flow.json, docs/stage-map.md) and an admin
+ * can change on the dashboard (ops.tutorial_settings), and which
  * failed or held films Claude's look has not answered. Pure: no database, no network.
  */
+import { limitOf, videoTries } from '../scripts/flow-code.mjs';
+import flow from '../scripts/flow.json' with { type: 'json' };
 import { triesAgain } from '../scripts/watch-model.mjs';
 
 /** How much each stage does at a time. */
@@ -18,11 +21,20 @@ export interface TutorialSettings {
 export type SettingKey = keyof TutorialSettings;
 /** Each setting's least and most, as the table's checks (migration *_tutorial_stage_settings.sql). */
 export const SETTING_LIMITS: Record<SettingKey, readonly [number, number]> = { lookFilms: [5, 100], filmLanguages: [1, 8], fixChanges: [1, 6] };
-export const SETTING_DEFAULTS: TutorialSettings = { lookFilms: 30, filmLanguages: 5, fixChanges: 3 };
+/** The stage of the approved flow that has each setting, as its `max`. */
+export const SETTING_STAGE: Record<SettingKey, string> = { lookFilms: 'look', filmLanguages: 'film', fixChanges: 'change' };
+/** The approved flow's numbers: they hold until an admin sets another one, and again when another flow goes live. */
+export const SETTING_DEFAULTS: TutorialSettings = {
+  lookFilms: limitOf(flow, SETTING_STAGE.lookFilms, 'max'), filmLanguages: limitOf(flow, SETTING_STAGE.filmLanguages, 'max'), fixChanges: limitOf(flow, SETTING_STAGE.fixChanges, 'max')
+};
+/** How often Claude tries one change of a video. */
+export const VIDEO_TRIES = videoTries(flow);
 
-/** The settings a caller sent or the database gave; a number that is missing or out of its limits is the default. */
+/**
+ * The settings a caller sent or the database gave; a number that is missing or out of its limits is the flow's, and so is each one that no admin set (`setAt` is null).
+ */
 export function settingsOf(json: unknown): TutorialSettings {
-  const o = (typeof json === 'object' && json !== null ? json : {}) as Partial<Record<SettingKey, unknown>>;
+  const o = (typeof json === 'object' && json !== null && (json as { setAt?: unknown }).setAt !== null ? json : {}) as Partial<Record<SettingKey, unknown>>;
   const one = (key: SettingKey) => {
     const v = o[key];
     return typeof v === 'number' && Number.isInteger(v) && v >= SETTING_LIMITS[key][0] && v <= SETTING_LIMITS[key][1] ? v : SETTING_DEFAULTS[key];
@@ -54,7 +66,7 @@ function onItsWay(s: Answer, film: Film, now: number): boolean {
   if (s.app) return s.app.filmedAt ? after(s.app.filmedAt, film) : !s.app.askedAt || now - Date.parse(s.app.askedAt) < APP_DAYS * 24 * 3600_000;
   if (!s.fix) return s.kind === undefined || MADE_BY_CLAUDE.includes(s.kind) || !!s.clear;
   if (s.fix.state === 'working' || s.fix.state === 'open') return true;
-  return s.fix.state === 'failed' ? !s.fixedBy && triesAgain(s.fix, now) : s.fix.state !== 'unneeded' && after(s.fix.at, film);
+  return s.fix.state === 'failed' ? !s.fixedBy && triesAgain(s.fix, now, VIDEO_TRIES) : s.fix.state !== 'unneeded' && after(s.fix.at, film);
 }
 /** Whether it asks something of a person: no answer yet, a change that stopped for good, or one in the app that nobody made. */
 const waitsOnAPerson = (s: Answer) => !s.decision || (s.decision === 'accepted' && !s.fixedBy && (s.fix ? s.fix.state === 'failed' : !s.app?.filmedAt));

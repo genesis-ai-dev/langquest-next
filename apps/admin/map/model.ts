@@ -79,6 +79,8 @@ export interface StageMap {
   hidden?: string[];
   /** Only in the team's layout of today's map: the layout that today.ts had when the team changed it (layout.ts). */
   placedFrom?: Record<string, string>;
+  /** Only in the approved flow: the approval that put it there (apps/web/worker/flowLaunch.ts). */
+  launch?: string;
 }
 
 export const WHEN = ['At once', 'Every 15 minutes', 'Every hour', 'Every night at 3 AM', 'Every day at 9 AM', 'Every Monday at 9 AM'];

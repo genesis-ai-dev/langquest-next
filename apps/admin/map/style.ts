@@ -42,7 +42,10 @@ header.two { flex-wrap: wrap; row-gap: 0; } header > * { flex: none; } header .s
 .dif i { flex: none; width: 11px; height: 11px; border-radius: 4px; margin-top: 5px; background: var(--amber); } .dif i.add { background: var(--green); padding: 0; } .dif i.gone { background: var(--red); } .dif i.place { background: var(--grey); }
 #sure { width: min(460px, calc(100vw - 32px)); border: 0; border-radius: 20px; padding: 22px 24px 18px; background: var(--card); color: var(--ink); box-shadow: var(--lift); font-size: 15px; } #sure::backdrop { background: rgb(15 15 30 / .38); }
 #sure h2 { margin: 0 0 8px; font-size: 20px; letter-spacing: -.01em; overflow-wrap: anywhere; } #sure p { margin: 8px 0; } #sure ol { margin: 8px 0 12px; padding-inline-start: 22px; } #sure li { margin: 6px 0; }
-#sure .buttons { justify-content: flex-end; margin-top: 18px; } #sure .buttons .quiet { margin-inline-end: auto; padding: 0; } #sure a.pill { min-height: 40px; border-radius: 10px; text-decoration: none; }
+#sure .buttons { justify-content: flex-end; margin-top: 18px; } #sure .buttons .quiet { margin-inline-end: auto; padding: 0; } #sure[open] { max-height: min(780px, calc(100dvh - 32px)); overflow: auto; }
+#sure h3 { margin: 16px 0 4px; font-size: 15px; } #sure ul { margin: 6px 0; padding-inline-start: 20px; } #sure .ilive { margin: 12px 0; max-width: none; } #sure .ilive ol { padding: 0; margin: 0; } #sure .ilive li { margin: 0; }
+#sure .moves { list-style: none; padding: 0; } #sure .moves small { display: block; color: var(--ink2); font-size: 13px; } #sure .moves q { display: block; margin-top: 2px; font-style: italic; } #sure summary { cursor: pointer; min-height: 32px; } #sure .fault { color: var(--red); }
+#sure .light { display: inline-block; width: 16px; height: 16px; border-radius: 50%; margin-inline-end: 10px; } #sure .light.red { background: var(--red); } #sure .light.green { background: var(--green); }
 
 /* the map */
 #stage { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }

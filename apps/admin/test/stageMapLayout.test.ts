@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { layoutDifference, placesOf, sameProcess, withLayout } from '../map/layout';
+import { describe, expect, it, vi } from 'vitest';
+import { layoutDifference, placesOf, sameProcess, withLayout, withNumbers } from '../map/layout';
 import { copyOf, stageOf, type StageMap } from '../map/model';
 import { processDifferences } from '../map/request';
 import { TODAY } from '../map/today';
+
+// A map that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('../../../scripts/flow.json', () => import('../../../scripts/testFlow.json'));
 
 const change = (map: StageMap, by: (map: StageMap) => void) => { const next = copyOf(map); by(next); return next; };
 const moved = change(TODAY, (map) => {
@@ -38,6 +41,14 @@ describe('the team\'s layout of today\'s map', () => {
     expect(sameProcess(TODAY, map)).toBe(true);
     expect(placesOf(map)).toEqual(placesOf(moved));
     expect(withLayout(TODAY, undefined)).toEqual(TODAY);
+  });
+
+  it('shows the number that an admin set in place of the flow\'s, and changes nothing else', () => {
+    expect(withNumbers(TODAY)).toEqual(TODAY);
+    const now = withNumbers(TODAY, { look: { max: 100 }, change: { max: 1 } });
+    expect([stageOf(now, 'look')!.settings.max, stageOf(now, 'change')!.settings.max]).toEqual(['100 films', '1 video']);
+    expect(stageOf(now, 'film')).toEqual(stageOf(TODAY, 'film'));
+    expect(processDifferences(TODAY, now).flatMap((d) => d.stages)).toEqual(['look', 'change']);
   });
 
   it('stays when a pull request changes the process, and gives way where the pull request changed the places', () => {

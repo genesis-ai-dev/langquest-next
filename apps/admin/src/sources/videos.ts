@@ -13,7 +13,9 @@ import { fixesSection, type FixPr } from './fixes';
 import { githubApi, type GitHubEnv } from './githubApi';
 import { tutorialsOf, type CardRecord, type Feedback, type Tutorials } from './ops';
 import { fixNoteParts, plainEnough, sentencesOf, WHY_STOPPED, type WhyStopped } from '../../../../scripts/card-words.mjs';
-import { FIX_TRIES, triesAgain } from '../../../../scripts/watch-model.mjs';
+import { FLOW_LIMITS } from '../../../../server/flow';
+import { VIDEO_TRIES } from '../../../../server/tutorialStages';
+import { triesAgain } from '../../../../scripts/watch-model.mjs';
 
 /**
  * The tutorial videos as three lists (docs/tutorial-videos.md "On the ops
@@ -363,8 +365,8 @@ const claudeMakes = (s: FixedSuggestion) => FIXABLE.has(s.kind) || (s.kind === '
 /**
  * Where a fix in the app is (Fix it), from its instructions, the agent team's record, the pull requests on GitHub and
  * the film: `filing` (to Linear first), `queued` and `writing` (the agent team), `checks` (it merges by itself when its
- * checks pass), `yours` (it waits on the admin: they asked to see it first, or the rule needs a developer, or 3 tries
- * failed), `none` (the team made no change), `merged`, `filming` (sent to be filmed again) and `filmed`.
+ * checks pass), `yours` (it waits on the admin: they asked to see it first, or the rule needs a developer, or the
+ * flow's last try failed), `none` (the team made no change), `merged`, `filming` (sent to be filmed again) and `filmed`.
  */
 type AppStage = 'filing' | 'queued' | 'writing' | 'checks' | 'yours' | 'none' | 'merged' | 'filming' | 'filmed';
 function appStage(s: { issue: string | null; app?: AppFix | null }, prs: FixPr[] | null | undefined): { stage: AppStage; pr: number | null; at: string | null } | null {
@@ -395,7 +397,7 @@ export const APP_NEXT: Record<AppStage, string> = {
   filing: 'Claude files it as an issue, then its agent team changes the app. When that fails, the comments job files it at midnight Pacific. Nothing waits on you.',
   queued: 'Claude\'s agent team starts within 15 minutes (the team runs every 15 minutes). The team changes the app, not the video. Nothing waits on you.',
   writing: 'Claude\'s agent team writes the fix now. Then a second Claude reads the change and the checks run. Nothing waits on you.',
-  checks: 'The fix merges by itself when its checks pass. If a check fails, Claude tries again, up to 3 times. Then Claude asks you here. Nothing waits on you.',
+  checks: `The fix merges by itself when its checks pass. If a check fails, Claude tries again, up to ${FLOW_LIMITS.tries} times. Then Claude asks you here. Nothing waits on you.`,
   yours: 'Merge it, or tell Claude what to change. Nothing happens until you answer.',
   none: 'Read Claude\'s answer. Tell Claude what to do instead, or leave the issue for a person. Nothing happens until you answer.',
   merged: 'The fix is in main. Claude\'s next fix run, within 30 minutes, films the video again. Nothing waits on you.',
@@ -408,7 +410,7 @@ function appWhy(app: AppFix, stage: AppStage): string | null {
   if (stage !== 'yours') return null;
   const f = app.fix;
   if (f?.reason === 'instruction' || (app.askFirst && f?.decision === 'waits')) return 'You asked to see the change before it merges.';
-  if (f?.reason === 'stalled') return f.why ?? 'Claude tried 3 times to get it into main.';
+  if (f?.reason === 'stalled') return f.why ?? `Claude tried ${FLOW_LIMITS.tries} times to get it into main.`;
   return f?.why ? `It needs a developer: ${f.why}` : 'It needs a developer.';
 }
 
@@ -692,7 +694,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
   /** Whether another change on main mended a waiting problem, as Claude's look said, and no film of that language is newer. */
   const mendedNow = (s: FixedSuggestion, language: string) => !s.decision && !!s.mended && !(Date.parse(stateAt(language, s.tutorial) ?? '') > Date.parse(s.mended.at));
   /** A change that failed, which Claude tries again by itself. */
-  const triedAgain = (s: FixedSuggestion) => !s.app && !s.fixedBy && triesAgain(s.fix, now);
+  const triedAgain = (s: FixedSuggestion) => !s.app && !s.fixedBy && triesAgain(s.fix, now, VIDEO_TRIES);
   // A change that Claude makes now stands before one that merged, for the same problem.
   const onItsWay = new Map((feedback?.suggestions ?? []).filter((s) => s.decision === 'accepted' && claudeMakes(s) && !s.app
     && (!s.fix || triedAgain(s) || s.fix.state === 'working' || s.fix.state === 'open' || (s.fix.state === 'merged' && now - Date.parse(s.fix.at) < 3 * 24 * 3600_000)))
@@ -731,9 +733,9 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
       detail: `${s.kind === 'instruction' ? s.detail : s.title}\nFor the fix: pull request ${fixedBy.pr} ${fixedBy.file ? `changed ${fixedBy.file}, the file Claude named as the cause` : 'names this change'}.`, at: fixedBy.at, who: 'done', ...where, ...pictures, link: pr(fixedBy.pr),
       next: `Pull request ${fixedBy.pr} fixed the problem in the app. The filming made the video again, and the check found no problem. Nothing waits on you. This card goes away after a day.` });
     const yes = s.kind === 'instruction' ? `Your instruction: ${s.detail}` : s.clear ? `${s.title}. Claude found it clear and accepted it itself.` : `${s.title}. You accepted it.`;
-    if (fix?.state === 'open' && fix.pr) worker.push({ when: 'now', kind: 'merging', title: `${on}Claude films its change as a test, then the change merges itself (PR ${fix.pr})`, detail: `${yes} The test film must show that the problem is gone, and the checks must pass. After the merge, that film is the new film of the video. If one fails, Claude closes the change and tries again, up to 3 times. Then Claude asks you under Waits on you.`, at: fix.at, link: pr(fix.pr) });
+    if (fix?.state === 'open' && fix.pr) worker.push({ when: 'now', kind: 'merging', title: `${on}Claude films its change as a test, then the change merges itself (PR ${fix.pr})`, detail: `${yes} The test film must show that the problem is gone, and the checks must pass. After the merge, that film is the new film of the video. If one fails, Claude closes the change and tries again, up to ${VIDEO_TRIES} times. Then Claude asks you under Waits on you.`, at: fix.at, link: pr(fix.pr) });
     const retrying = triedAgain(s);
-    if (retrying) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude tries the change again (try ${(fix!.tries ?? 0) + 1} of ${FIX_TRIES})`, detail: `${yes} The last try stopped: ${stoppedOf(fix!.note).label.toLowerCase()}. Claude writes the change again with what the last try found.`, at: fix!.at, ...(fix!.pr ? { link: pr(fix!.pr) } : fix!.run ? { link: fix!.run } : {}) });
+    if (retrying) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude tries the change again (try ${(fix!.tries ?? 0) + 1} of ${VIDEO_TRIES})`, detail: `${yes} The last try stopped: ${stoppedOf(fix!.note).label.toLowerCase()}. Claude writes the change again with what the last try found.`, at: fix!.at, ...(fix!.pr ? { link: pr(fix!.pr) } : fix!.run ? { link: fix!.run } : {}) });
     if (fix?.state === 'failed' && !s.app && !fixedBy && !retrying) {
       const stopped = stoppedOf(fix.note);
       const video = s.tutorial ? `the "${title(s.tutorial)}" video` : 'a video';

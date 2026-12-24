@@ -244,7 +244,7 @@ export function userIssuesDeps(env: Env, verify: UserIssuesDeps['verify']): User
       }).catch((e: unknown) => console.error(`ops nav counts: ${e instanceof Error ? e.name : 'unknown'}`));
       // The limits of the approved flow the database counts to (server/flow.ts). Before its migration is there, the
       // database counts to its own.
-      const limits = await serviceClient(env).rpc('ops_flow_limits_set', { p: { tries: FLOW_LIMITS.tries, checks: FLOW_LIMITS.checks } });
+      const limits = await serviceClient(env).rpc('ops_flow_limits_set', { p: { tries: FLOW_LIMITS.tries, checks: FLOW_LIMITS.checks, changes: FLOW_LIMITS.changes } });
       if (limits.error) console.error(`ops_flow_limits_set: ${limits.error.code ?? 'unknown'}`);
       // The issues an admin left an instruction on. Before its migration is there, the watch goes on without them.
       const notes = await serviceClient(env).rpc('ops_user_issue_notes_waiting');

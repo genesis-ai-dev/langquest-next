@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { OrgSnapshot } from './orgSnapshot';
 import type { JobRunner } from './jobs';
 import type { MapTalks } from './mapChat';
+import type { FlowLaunches } from './flowLaunches';
 import type { ForwardMailRpc } from './forwardReports';
 
 export interface Env {
@@ -11,6 +12,8 @@ export interface Env {
   JOBS: DurableObjectNamespace<JobRunner>;
   /** The questions of the chat on the ops dashboard's map while they are answered (mapChat.ts): one object per question. */
   MAP_TALKS: DurableObjectNamespace<MapTalks>;
+  /** The draft of that map that is on its way to be the approved flow (flowLaunches.ts): one object for all. */
+  FLOW_LAUNCHES: DurableObjectNamespace<FlowLaunches>;
   /**
    * The ops dashboard's Worker, langquest-next-admin (ops.ts, decisions.md 160).
    * Absent on a local Worker started without it.
