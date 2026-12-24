@@ -953,7 +953,7 @@ jobs:
   # failed jobs run again, main is merged in and auto-merge turned on again by
   # LangQuest's GitHub App (so the checks start), or the issue goes back to the
   # fix team with the failed jobs' logs (output `repairs`, artifact
-  # user-issue-repairs). After 3 tries it becomes a draft that waits for a
+  # user-issue-repairs). After the last try it becomes a draft that waits for a
   # developer, and the Worker is told why. Runs nothing of any change.
   follow:
     # After `plan`, also when it failed: without its answer the plan counts as having room.

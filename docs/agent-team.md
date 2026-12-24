@@ -175,7 +175,7 @@ instruction on its issue is Claude's own (`ops.user_issue_notes.claude`).
 
 It differs from an admin's instruction in three ways. The team takes at most
 one in a run, after what people sent (`FILM_FAULTS_MAX`). The team tries it
-up to 3 times by itself (`ops._note_tries`). And its words change nothing in
+up to the flow's tries by itself (`ops._note_tries`). And its words change nothing in
 the issue, close no draft and teach the team no rule.
 
 A developer can also merge a draft fix from the ops dashboard: write "merge
@@ -357,7 +357,7 @@ never "started a try":
   the try. The record has reason `app`, the card and the instruction's
   answer say in a person's words that the system lost Claude's work and
   that Claude did nothing wrong (`lostSaid`), and the plan hands the fix
-  back to Claude at the next run, up to 3 tries (`lostAgainOf`). Before
+  back to Claude at the next run, up to the flow's tries (`lostAgainOf`). Before
   2026-12-15 such a try showed an older try's verdict ("a person must
   decide"), a plan to "prove the cause", and "Claude wrote no answer".
 - A run that a person or GitHub cancelled writes nothing. After 4 hours, the
@@ -366,7 +366,7 @@ never "started a try":
 ## When a new fix does not pass
 
 Caleb Koster, 2026-12-11: a team that finds an issue keeps going until it is
-fixed, or it tried 3 times; only then does it need a developer
+fixed, or it used all its tries (the stage `fix` of `scripts/flow.json`); only then does it need a developer
 (`docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md`).
 
 A new fix that a check (typecheck or the tests near the change), its proof
@@ -375,8 +375,8 @@ writes a record with no change and a plan: "Claude writes the fix again
 (try 2 of 3)", with the gate's or the reviewer's words and the last lines of
 what failed (`checks.txt` from the job `check`). The watch hands the issue
 back at the next run (at least 2 hours after the last try), and the manager
-writes the whole fix again from main. After the third try the fix waits for
-a developer as a draft, and its reason says that Claude wrote it 3 times.
+writes the whole fix again from main. After the last try the fix waits for
+a developer as a draft, and its reason says how often Claude wrote it.
 `retryOf()` and `fixTryOf()` in `scripts/agent-team.mjs` decide it, in code.
 A fix with an instruction or a claim waits for its developer at once. Each
 try is a step on the issue's card.
@@ -385,7 +385,7 @@ try is a step on the issue's card.
 
 Trivial fixes often fail on the way into main: a flaky test, a removal
 from the merge queue, a conflict with a newer main. A developer does not
-hear about these. Claude tries to get the fix into main, up to 3 times;
+hear about these. Claude tries to get the fix into main, up to the tries of the stage `merge`;
 only then does the pull request wait for a developer (Caleb Koster,
 2026-11-20). This applies only to a pull request that merges without a
 person, which the gate let through.
@@ -410,7 +410,7 @@ flowchart TD
   FX --> G{"The same gate"}
   G -->|merges| P["The App pushes the change:<br/>checks and the merge queue again"]
   G -->|waits| D
-  RR & UP & P --> T{"3 tries used?"}
+  RR & UP & P --> T{"All tries used?"}
   T -->|no| F
   T -->|yes, and still not in main| D["Draft that waits for a developer<br/>label agent-waits, record on the ops dashboard"]
 ```
@@ -481,14 +481,14 @@ flowchart LR
    proven". A comment on the issue says the same.
 7. Each hand-back counts one try, and the issue waits at least 2 hours
    before the next, also when the run's job failed and wrote no plan. A try
-   an admin's instruction started does not count. After `PLAN_TRIES` (3)
+   an admin's instruction started does not count. After `PLAN_TRIES`
    tries the timer stops (`next_at` is `infinity`): only a new fact starts
    the next try, one at a time: a merge check finds that a merge did not
    fix it ("still" or "not"), or an admin sends an instruction. A failure
-   that comes back is no new fact: it counts as one of the 3 tries
+   that comes back is no new fact: it counts as one of the tries
    (`ops.user_issue_tries.backs`), and it hands over no issue whose plan
    stopped (2026-12-21: LAN-517's job failed every 12 hours and went to the
-   fix team 9 times). The card says "Claude stopped after 3 tries",
+   fix team 9 times). The card says "Claude stopped after" and the number of tries,
    what Claude found and what it needs (docs/decisions/2026-12-17-prove-once-before-the-merge.md).
    A record with a fix, a decision or no plan removes the plan.
 8. A manager whose run ended before it wrote `fix.json` gave no verdict.
@@ -694,7 +694,7 @@ flowchart LR
   filed under that issue (the step `file`), as prayer-robin's one issue list
   takes every source as a signal of one issue. It is then an issue Claude
   never tried, and the fix team takes it in the order, as any other, with the
-  same rules: prove the cause, 3 tries, the gate.
+  same rules: prove the cause, the flow's tries, the gate.
 - **A flow with no result stays out**: when the phone's test driver
   stopped (`driverNote`), the failure says nothing about the app.
 - **The issue manager runs a nightly flow again** with the phone tests or

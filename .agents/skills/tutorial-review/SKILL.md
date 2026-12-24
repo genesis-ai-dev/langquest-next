@@ -441,7 +441,8 @@ own words. Put each in one of four lists
   next try does another way ("Change only the French word, not the sentence
   round it."). A second check that said no to one part of a change, or a
   choice that main made since, is a good reason to try again. Never start the
-  same try again. After its third try it is a developer's: leave it out.
+  same try again. After its last try (the stage
+  `change` of `scripts/flow.json` says how many) it is a developer's: leave it out.
 - `waits`: the fault is there and only a person can choose. `{ "suggestion":
   "<id>", "why": "..." }`: in one plain sentence of 25 words or fewer, what
   the person must choose. The card shows it. "Not sure" is no reason: look

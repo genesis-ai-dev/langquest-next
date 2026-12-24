@@ -95,7 +95,7 @@ export function cleanWords(v, max) {
  * words a finding needs: fixed, gone and still carry the proof (what Claude ran or read and what it showed);
  * wait carries what is missing and when Claude looks again. A fix proven by reading the code alone is not a
  * proof: it waits. A fix with no pull request (a recheck) needs the pull request Claude found on main, else it
- * is "gone". A check Claude left out waits, so the rule of three tries counts it.
+ * is "gone". A check Claude left out waits, so the rule of the tries counts it.
  * `merged(pr)` says whether a pull request merged into main.
  */
 export function cleanProofs(raw, checks, merged = () => true, now = Date.now()) {

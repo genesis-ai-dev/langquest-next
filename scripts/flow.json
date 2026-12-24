@@ -312,7 +312,7 @@
         },
         {
           "id": "stop",
-          "label": "no, after 3 tries",
+          "label": "no, after the last try",
           "to": "vperson"
         }
       ],
@@ -684,7 +684,7 @@
         },
         {
           "id": "stop",
-          "label": "no proof after 3 tries",
+          "label": "no proof after the last try",
           "to": "answer"
         }
       ],
@@ -871,7 +871,7 @@
       "x": 1836,
       "y": 504,
       "name": "Checks run, then it merges",
-      "line": "3 tries, then a person looks",
+      "line": "after the last try a person looks",
       "settings": {
         "system": "GitHub",
         "does": "Runs all the checks again, then merges the fix into main.",
@@ -889,7 +889,7 @@
         },
         {
           "id": "stop",
-          "label": "failed 3 times",
+          "label": "failed on the last try",
           "to": "yes"
         }
       ],
