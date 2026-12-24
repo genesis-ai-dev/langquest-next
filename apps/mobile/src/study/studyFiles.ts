@@ -90,25 +90,14 @@ let revision = 0;
  * told at once, the rest at most this often.
  */
 export const STUDY_NEWS_MS = 500;
-/**
- * The same while a teammate's phone gives files, which come several a second for minutes: each telling has the book's screen
- * work out its counts again, and on an Android that was most of what a file cost (docs/nearby-stability-plan.md).
- */
-export const TEAMMATE_NEWS_MS = 2_000;
 let lastNews = -STUDY_NEWS_MS;
 let newsTimer: ReturnType<typeof setTimeout> | null = null;
-let newsDue = 0;
 const tell = () => { lastNews = Date.now(); revision++; for (const l of listeners) l(); };
-const changed = (atMostEvery = STUDY_NEWS_MS) => {
-  const due = lastNews + atMostEvery;
-  // News that may wait never holds back news that may not.
-  if (newsTimer && newsDue <= due) return;
-  if (newsTimer) clearTimeout(newsTimer);
-  newsTimer = null;
-  const wait = due - Date.now();
-  if (wait <= 0) return tell();
-  newsDue = due;
-  newsTimer = setTimeout(() => { newsTimer = null; tell(); }, wait);
+const changed = () => {
+  if (newsTimer) return;
+  const wait = STUDY_NEWS_MS - (Date.now() - lastNews);
+  if (wait <= 0) tell();
+  else newsTimer = setTimeout(() => { newsTimer = null; tell(); }, wait);
 };
 let loaded = false;
 let running = false;

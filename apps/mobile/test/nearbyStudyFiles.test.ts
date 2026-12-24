@@ -304,6 +304,32 @@ describe('study files from a teammate\'s phone', () => {
     expect(givenKept()).toEqual(urls);
   });
 
+  // Why: each telling has the book's screen work out its counts again, and a teammate's phone gives several files a second.
+  it('tells of a teammate\'s files at once and then every two seconds, and holds back no other news of the folder', async () => {
+    const { folder, links } = await load();
+    const { TEAMMATE_NEWS_MS } = await import('../src/study/nearbyStudyFiles.native');
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const urls = Array.from({ length: 6 }, (_, i) => `https://fia.bible/quick${i}.mp3`);
+    links.lacking(urls);
+    let told = 0;
+    const off = folder.onStudyFiles(() => { told += 1; });
+    for (const url of urls) {
+      expect(await give(links, url)).toBe(true);
+      await vi.advanceTimersByTimeAsync(TEAMMATE_NEWS_MS / 10);
+    }
+    expect(told).toBe(1);
+    folder.studyFolder.changed();
+    expect(told).toBe(2);
+    await vi.advanceTimersByTimeAsync(TEAMMATE_NEWS_MS);
+    // The rest of the teammate's, together.
+    expect(told).toBe(3);
+    await vi.advanceTimersByTimeAsync(3 * TEAMMATE_NEWS_MS);
+    expect(told).toBe(3);
+    off();
+    vi.useRealTimers();
+  });
+
   it('a file whose address cannot be written down is not kept', async () => {
     const { links } = await load();
     links.lacking(['https://fia.bible/a.mp3']);
