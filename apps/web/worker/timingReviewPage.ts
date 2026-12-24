@@ -6,11 +6,13 @@
  * (`/api/bible/audio`; nothing of FCBH's is kept), its verses light up at our
  * timings, and the person says good, close or off (`/api/timing-review`).
  *
- * It signs in with the ops dashboard's sign-in in the same tab (that tab's
- * session, renewed with its refresh token) or the web app's, as the dashboard
- * borrows it (apps/admin/src/page.ts); it has no sign-in of its own. Plain
+ * It signs in with the ops dashboard's sign-in, from this tab or another one
+ * that is open, or with the web app's, both as the dashboard does
+ * (apps/admin/src/pageSession.ts); it has no sign-in of its own. Plain
  * JavaScript; everything shown is escaped.
  */
+import { SESSION_LOGIC } from '../../admin/src/pageSession';
+
 export interface ReviewPageConfig {
   supabaseUrl: string;
   anonKey: string;
@@ -106,39 +108,19 @@ const clock = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Mat
 
 function say(text, red) { $('out').innerHTML = text ? '<p class="notice' + (red ? ' red' : '') + '" style="margin:8px 24px">' + text + '</p>' : ''; }
 
-// ---- the sign-in: the ops dashboard's in this tab, else the web app's ----
-function claims(t) { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return {}; } }
-let renewing = null;
-async function token() {
-  let s = null;
-  try { s = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch {}
-  if (s && s.access_token) {
-    if ((s.expires_at || 0) * 1000 > Date.now() + 60000) return s.access_token;
-    if (s.refresh_token) {
-      renewing = renewing || fetch(CFG.supabaseUrl + '/auth/v1/token?grant_type=refresh_token', {
-        method: 'POST', headers: { apikey: CFG.anonKey, 'content-type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token })
-      }).then((r) => r.json()).then((b) => {
-        if (!b.access_token) return null;
-        sessionStorage.setItem(KEY, JSON.stringify({ access_token: b.access_token, refresh_token: b.refresh_token, expires_at: b.expires_at }));
-        return b.access_token;
-      }).catch(() => null).finally(() => { renewing = null; });
-      const t = await renewing;
-      if (t) return t;
-    }
-  }
-  try {
-    const a = JSON.parse(localStorage.getItem(APP_KEY) || 'null');
-    if (a && a.access_token && (a.expires_at || 0) * 1000 > Date.now() + 60000 && claims(a.access_token).aal === 'aal2') return a.access_token;
-  } catch {}
-  return null;
-}
-const SIGN_IN = 'Sign in on the <a href="/ops-dashboard">ops dashboard</a> first. Then open this page again in the same tab.';
+// ---- the sign-in: the ops dashboard's, from this tab or another open one, else the web app's ----
+${SESSION_LOGIC}
+const { tab, token, borrowed } = pageSession({
+  supabaseUrl: CFG.supabaseUrl, anonKey: CFG.anonKey, key: KEY, appKey: APP_KEY,
+  opened() {}, ended() { say(SIGN_IN, true); }
+});
+const SIGN_IN = 'Sign in on the <a href="/ops-dashboard">ops dashboard</a> first. Then load this page again.';
 async function api(path, init) {
   const t = await token();
   if (!t) { say(SIGN_IN, true); throw new Error('signed out'); }
   const res = await fetch(path, { ...(init || {}), headers: { ...((init && init.headers) || {}), authorization: 'Bearer ' + t } });
   const body = await res.json().catch(() => ({}));
-  if (res.status === 401) { say(SIGN_IN, true); throw new Error('signed out'); }
+  if (res.status === 401) { tab.refuse(t); say(SIGN_IN, true); throw new Error('signed out'); }
   if (!res.ok) throw new Error(body.error || ('Error ' + res.status));
   return body;
 }
@@ -259,6 +241,7 @@ document.addEventListener('keydown', (e) => {
 (async () => {
   say('Loading the samples…');
   try {
+    if (!tab.read() && !borrowed()) await tab.ask();
     samples = (await api('/api/timing-review')).samples || [];
   } catch (e) { if (e.message !== 'signed out') say('The samples did not load: ' + esc(e.message), true); return; }
   say(samples.length ? '' : 'No samples yet. The first chapters appear here when the batch run has timed them.');
