@@ -11,6 +11,9 @@
 //
 // - Interpolate, never concatenate: `t('passage.byWhom', { name })` with
 //   "Recorded by {{name}}", so each language can put the name where it goes.
+// - An Arabic line that starts with a name starts with the mark \u200f: a
+//   browser runs a line in the direction of its first letter, and the name
+//   may be in Latin letters (LAN-621).
 // - Counts: `t('map.passages', { count })` picks `passages_one`,
 //   `passages_other` (Arabic has six forms, Chinese one) and formats the
 //   number for the language with `{{count, number}}`.

@@ -841,7 +841,10 @@ Expected:
 - Step 1: the first row is "Same as this browser".
 - Step 2: "Changing the language…", then the page reloads once, in Arabic,
   right to left.
-- Step 3: `lang="ar"` and `dir="rtl"`.
+- Step 3: `lang="ar"` and `dir="rtl"`. On Me and on Switch Organization,
+  names and emails in Latin letters start at the right, beside their
+  picture. The line under "Switch Organization" reads from the right: the
+  organization's name, then the rest.
 - Step 4: after the reload the app is in English (the catalog could not be
   fetched), with no crash and no raw keys.
 - Step 5: English, `dir="ltr"`.

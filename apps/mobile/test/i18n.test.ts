@@ -481,3 +481,15 @@ describe('the app\'s own words in small letters inside a sentence', () => {
     expect(inLanguage('sw', lines).records).toContain('kwa Kiingereza');
   });
 });
+
+describe('an Arabic line that starts with a name', () => {
+  // Why: a browser runs a line in the direction of its first letter, so "UI Team (الحالية)" ran from the left (LAN-621).
+  it("runs from the right under Switch Organization, whatever letters the organization's name has", () => {
+    const firstStrong = (line: string) => /[\u200f\p{L}]/u.exec(line)?.[0] ?? '';
+    const ar = leaves(catalog('ar'));
+    for (const key of ['account.more.switchActive', 'account.more.switchOrStart']) {
+      const line = ar.get(key)!.replace('{{org}}', 'Kabwa Team');
+      expect(firstStrong(line), key).toMatch(/[\u0590-\u08ff\u200f]/);
+    }
+  });
+});
