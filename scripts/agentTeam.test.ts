@@ -377,6 +377,17 @@ describe('a pull request of the team', () => {
     // Checks failed: first a rerun (a flaky test); failed again after a rerun: the manager changes the code.
     expect(pr({ runs: [run('failure')] })).toEqual({ act: 'rerun', why: 'Its checks failed (gate: failure).', count: 1 });
     expect(pr({ runs: [run('failure')], tries: { count: 1, last: 'rerun', at: '2026-11-20T11:00:00Z' } })).toEqual({ act: 'fix', why: 'Its checks failed (gate: failure).', count: 2 });
+    // The branch is behind main: main is merged in first, since a rerun tests the same old main again (PR 1487,
+    // 2026-12-23). Failed again with main in it, the manager changes the code, also when main moved on since.
+    const last = (act: string, count: number) => ({ count, last: act, at: '2026-11-20T11:00:00Z' });
+    expect(pr({ runs: [run('failure')], behind: true })).toEqual({ act: 'update', why: 'Its checks failed (gate: failure).', count: 1 });
+    expect(pr({ runs: [run('failure')], behind: true, tries: last('rerun', 1) })).toMatchObject({ act: 'update', count: 2 });
+    for (const behind of [true, false]) expect(pr({ runs: [run('failure')], behind, tries: last('update', 1) })).toMatchObject({ act: 'fix', count: 2 });
+    expect(pr({ runs: [run('failure')], behind: true, tries: last('update', 3) })).toMatchObject({ act: 'waits' });
+    // Behind main and no trouble: nothing. A conflict is the manager's, since main does not merge in.
+    expect(pr({ behind: true })).toBeNull();
+    expect(pr({ behind: true, runs: [run(null)] })).toBeNull();
+    expect(pr({ behind: true, mergeable: 'dirty' })).toMatchObject({ act: 'fix' });
     // The newest run counts: a failed first run, then a green one.
     expect(pr({ runs: [run('failure', '2026-11-20T09:00:00Z'), run('success')] })).toBeNull();
     // A conflict with main: the manager writes the fix again on main.
