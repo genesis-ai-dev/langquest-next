@@ -100,3 +100,11 @@ the local stack, the web search, a list of sites and a web researcher, as its
 own Linux user behind a firewall, and 150 minutes; it still holds no key but
 Claude's, and the jobs `check`, `vet` and `open` and the gate are unchanged
 (`docs/decisions/2026-12-14-the-fix-team-works-like-a-coding-thread.md`).
+
+Amended (2026-12-24, Caleb Koster): when the checks of such a fix fail and its
+branch is behind main, Claude merges main in before anything else. Until now
+it ran the failed jobs again, which tests the same old main, and then asked
+the manager for a change. On 2026-12-23 a fix that kept every part of the rule
+(PR 1487) failed a check only because its main was older than a server call of
+the app; the manager found nothing to change, and the fix waited for a
+developer after 2 tries. Still at most 3 tries, and the same gate.
