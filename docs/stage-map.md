@@ -74,6 +74,12 @@ does in draw.io: **what the person places stays there**.
   ends of other lines pull it a little; the Alt key turns that off, and turns
   off the pull to a straight line too. The start goes to the other side of
   its stage, or to another exit: two exits with lines change them.
+- Two parts that a person brings level become one (`kept`, `withoutStep`), so
+  a line that goes across, down and across gets straight. The start stays at
+  its exit, so the end moves along the side of the other stage. When that
+  stage is not beside the exit, one step stays and the map says why. A stage
+  that a person moves stops at the height where a line of it is straight
+  (`levelLine`).
 - The selected line has handles of one size at every zoom (`handlesHtml`): its
   ends, the middle of each part, each corner, and on a long part two that
   break it in two (`splitPart`). A press takes the nearest line, the selected
