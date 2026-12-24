@@ -11,7 +11,7 @@ import { RoomPhone, type PhoneCounts, type PhoneSpec } from './phone';
 
 export const ORG = 'org1';
 export const LANG = 'luke';
-const START = Date.UTC(2026, 11, 24, 2, 17);
+export const START = Date.UTC(2026, 11, 24, 2, 17);
 const LOOK_MS = 5_000;
 
 export interface WorldOptions {
@@ -32,11 +32,20 @@ export interface WorldOptions {
   session?: Partial<NearbySessionTunables>;
   /** From then on, the first phone seen taking files (never the room's first) goes out of range with nothing said. */
   oneLeavesAtMs?: number;
+  /** It may be in any session then, not only one that brings it files: over Bluetooth none does. */
+  leavesInAnySession?: boolean;
   /** Give up after this long. */
   limitMs: number;
+  /** Real radios and the clock on the wall in place of the models (docs/fleet-simulation.md, Real radios). */
+  real?: { time: RoomClock; air: RadiosOfRoom };
   /** Told of each session that ended past Hello, for a replay's timeline. */
   onSession?: (line: SessionSeen) => void;
 }
+
+/** What a room needs of its time: `VirtualTime`, or the clock on the wall. */
+export type RoomClock = Pick<VirtualTime, 'now' | 'setTimeout' | 'clearTimeout' | 'sleep' | 'runFor' | 'errors'>;
+/** What a room needs of its air: the model, or real phones' radios. */
+export type RadiosOfRoom = Pick<RoomAir, 'radio' | 'leave' | 'shelved' | 'counts'> & { shelf: Pick<RoomAir['shelf'], 'delete'> };
 
 export interface SessionSeen {
   atMs: number;
@@ -75,7 +84,7 @@ const reg = <V>(value: V) => ({ value, hlc: '001800000000000:000000:dA', eventId
 
 export class World {
   readonly startedAt = START;
-  readonly time = new VirtualTime(START);
+  readonly time: RoomClock;
   readonly random: Random;
   readonly seed: number;
   readonly server = new FakeServer();
@@ -90,7 +99,7 @@ export class World {
   readonly recordingBytes: number;
   readonly org: Pick<OrgState, 'library' | 'recommendations'>;
   readonly passageLinks: LanguageState['passageLinks'];
-  private readonly air: RoomAir;
+  private readonly air: RadiosOfRoom;
   private readonly byUrl = new Map<string, { size: number; key: string }>();
   private readonly byHash = new Map<string, GuideDoc>();
   private readonly phones: RoomPhone[];
@@ -99,6 +108,8 @@ export class World {
 
   constructor(readonly o: WorldOptions) {
     this.seed = o.seed;
+    const time = new VirtualTime(START);
+    this.time = o.real?.time ?? time;
     this.random = seededRandom(o.seed);
     this.recordingBytes = o.recordingBytes;
     this.files = o.files.map((size, i) => ({ url: `https://guides.example/exodus/${i}.mp3`, size }));
@@ -127,7 +138,7 @@ export class World {
     for (let i = 0; i < o.docsNobodyHas; i++) items[`other${i}`] = item(this.random.hash());
     this.org = { library: items, recommendations: {} } as unknown as World['org'];
     this.passageLinks = links as unknown as LanguageState['passageLinks'];
-    this.air = new RoomAir(this.time, this.random, { ...FIELD, ...o.field });
+    this.air = o.real?.air ?? new RoomAir(time, this.random, { ...FIELD, ...o.field });
     this.phones = o.phones.map((p) => new RoomPhone(p, this, this.air));
   }
 
@@ -193,7 +204,7 @@ export class World {
     const lastComes = Math.max(...this.phones.map((p) => p.spec.comesAtMs ?? 0));
     // The one then taking files from another walks off, nothing said.
     const walksOff = () => {
-      const p = this.here.find((x) => x !== this.phones[0] && x.taking);
+      const p = this.here.find((x) => x !== this.phones[0] && (x.taking || (this.o.leavesInAnySession && x.inSession)));
       if (!p) { time.setTimeout(walksOff, 1_000); return; }
       this.here = this.here.filter((x) => x !== p);
       p.leave();

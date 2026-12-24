@@ -385,6 +385,35 @@ What a room cannot show: real range and interference, how the phones' Bluetooth 
 model of phone nobody has tested takes files. The replay of the one real test came within 5 minutes of its 49; it is one
 test, so another may move the numbers.
 
+## Real radios
+
+`npm run fleet:radios` runs one of those rooms on Android emulators, in real time. The room, the sessions and the app's
+radio adapter run on the Mac, as they are; the module's own Kotlin (`apps/mobile/modules/nearby-link/android`) runs on
+the emulators behind a small test app, and Bluetooth, Wi-Fi Direct and the hotspot are the emulators' own, which reach
+each other. It needs a Mac with Android Studio and three virtual devices (tried with Android 15 and 16). It is not run in CI.
+
+```sh
+cd scripts/fleet/radios
+./emulators.sh build                                        # the test app, from the module's Kotlin as it is now
+./emulators.sh up <avd>:5580 <avd>:5582 <avd>:5584          # read-only copies: nothing in the avd changes
+./emulators.sh put 5580 5582 5584
+npm run fleet:radios -- 5580 5582 5584 --files=60 --turnS=20          # two phones take a book from a third
+npm run fleet:radios -- 5580 5582 5584 --links=1 --fileKb=8000 --goneAtS=18   # a hotspot, and a phone vanishes mid-file
+npm run fleet:radios -- 5580 5582 5584 --links=0 --fileKb=1 --docKb=900        # Bluetooth alone: documents, no files
+npm run fleet:radios -- 5580 5582 5584 --files=60 --turnS=20 --modelled=1     # the same room in the simulator
+./emulators.sh down
+```
+
+`--goneAtS` turns an emulator off in the middle of a session, which its partner hears nothing of (`--stopped=1` closes
+LangQuest instead); start it again with `up` and `put` before the next run. `RADIOS_KOTLIN` builds the test app from
+another copy of the Kotlin. A run ends with exit code 2 when a phone's test app ended by itself: it then says nothing of
+the radios.
+
+It shows how the radios' own code behaves with three phones: who can connect while two share, what a phone hears when
+another vanishes, what a reopened connection does. It shows **nothing** about iPhones, range, other radios nearby, a
+phone's own Bluetooth and Wi-Fi drivers, or real speed: a file here takes as long as the Mac needs. What it found is in
+[nearby-stability-plan.md](./nearby-stability-plan.md), section 5.
+
 ## Where the code is
 
 - `packages/sync/src/testing/`: the engine, Node only; the app never
@@ -409,6 +438,9 @@ test, so another may move the numbers.
 - `scripts/fleet/room/`: rooms that share nearby: the radios (`air.ts`), a
   phone and its person (`phone.ts`), the room (`world.ts`), the numbers from
   the field (`field.ts`), the scenarios and the command.
+- `scripts/fleet/radios/`: the same rooms on emulators: the test app
+  (`app/Main.kt`), one emulator (`emulator.ts`), the radios and the clock the
+  room is given (`radios.ts`), building and starting (`emulators.sh`).
 
 ## Limits
 

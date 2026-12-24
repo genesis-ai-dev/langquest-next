@@ -75,7 +75,7 @@ export class RoomAir {
 
   /**
    * A phone goes out of range, or off, with nothing said. The emulators' own radios showed what the other sees
-   * (2026-12-23, `silent.log` of the rig): one that receives hears of it within half a minute, and one in the middle of
+   * (2026-12-23 and 24, docs/nearby-stability-plan.md, section 5): one that receives hears of it within half a minute, and one in the middle of
    * sending a file never does.
    */
   leave(id: string): void {
@@ -258,7 +258,8 @@ export class RoomAir {
       canMoveFiles: inner.canMoveFiles,
       async send(message) {
         await carry(message.length + FRAME_OVERHEAD);
-        // Into the system's buffer, and nobody reads it.
+        // Behind a file that goes nowhere it waits as the file does (emulators, 2026-12-24); else into the system's buffer, and nobody reads it.
+        if (silent() && holders.get(id)! > 0) await hangs();
         if (silent()) return;
         return inner.send(message);
       },
