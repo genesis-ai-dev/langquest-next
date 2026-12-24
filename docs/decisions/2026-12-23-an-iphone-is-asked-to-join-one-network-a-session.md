@@ -43,3 +43,15 @@ used to work (then the one group is on any band, or the second comes back);
 sessions with iPhones often end or are walked away from in the two minutes
 nobody answers (then a shorter `askMs`); or people still do not know what to do
 when the question comes.
+
+Amended (2026-12-23, Carl Sauder): the two minutes are now only for a question
+nobody answers. In the next test that day the iPhone's joins failed within
+seconds, and both phones still waited out the minute of each, because only the
+one that failed knew. A phone whose side of an attempt is over now says so
+(`no-link`), and whichever of the two makes the next network, or stays on
+Bluetooth, goes on at once. A phone from before ignores the message, and the
+two wait as they did. And no network is made for nothing: a new person's phone
+that only looks for someone to finish its starting copy stays on Bluetooth with
+a phone that gives none, which every iPhone is
+(docs/decisions/0256-iphones-share-nearby-the-advert-goes.md), so its person is
+not asked.

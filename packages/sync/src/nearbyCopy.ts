@@ -473,12 +473,19 @@ export function rowsOverLink(asker: CopyAsker, streamId: string, sameSender = fa
   };
 }
 
+/** What became of a copy given to a stream; nothing said is `taken`. */
+export type CopyAdopted = 'taken' | 'kept' | void;
+
 /** What a newcomer's phone takes a copy into. */
 export interface StartingCopyTarget {
   languageId: string;
   language: {
     holdsCopy(): Promise<boolean>;
-    adoptStartingCopy(copy: StartingCopy): Promise<void>;
+    /**
+     * `kept` (2026-12-23, `SyncClient.adoptAsNewcomer`): this phone already holds the stream from the server, whole and at
+     * least as new as the copy, so nothing was taken and the stream is as good as copied.
+     */
+    adoptStartingCopy(copy: StartingCopy): Promise<CopyAdopted>;
     fillFromCopy?(rows: FillRows): Promise<{ filled: number; filling: boolean }>;
     /**
      * Drop the copy held, so this teammate's whole copy takes its place: its checkpoint is not the
@@ -497,7 +504,7 @@ export interface StartingCopyTarget {
    * be missing, short or lost, and asks nobody once it is whole. Left out, always.
    */
   wanted?(): Promise<boolean>;
-  org: { holdsCopy(): Promise<boolean>; adoptStartingCopy(copy: StartingCopy): Promise<void>; state(): OrgState } | null;
+  org: { holdsCopy(): Promise<boolean>; adoptStartingCopy(copy: StartingCopy): Promise<CopyAdopted>; state(): OrgState } | null;
   /** Seeds `profile-directory` with the names the copy's members go by. */
   names?(names: Record<string, string>): Promise<void>;
   docs?: NearbyDocs;
@@ -531,7 +538,7 @@ export interface StartingCopyTaken {
 async function fillAgain(stopped: OtherCheckpoint, how: {
   ask(): Promise<StartingCopy>;
   drop(): Promise<void>;
-  adopt(copy: StartingCopy): Promise<void>;
+  adopt(copy: StartingCopy): Promise<CopyAdopted>;
   /** The fill over the link, taking rows that say no seq when `unsaid`. */
   fill(unsaid: boolean): Promise<{ filled: number; filling: boolean }>;
 }): Promise<{ filled: number; filling: boolean }> {
@@ -569,10 +576,13 @@ export async function takeStartingCopy(
   asker: CopyAsker, target: StartingCopyTarget, how: LibraryDocsAsk = { held: false }, onWhole?: (taken: StartingCopyTaken) => Promise<void>
 ): Promise<StartingCopyTaken> {
   const { language, org, languageId } = target;
+  // Held from the server already, at least as new as this teammate's (2026-12-23): as good as copied.
+  let orgKept = false;
+  let languageKept = false;
   if (org && !(await org.holdsCopy())) {
     const copy = parseStartingCopy(await askText(asker, { part: 'state', stream: ORG_STREAM }), false);
     if (!copy) throw new CopyRefused('malformed');
-    await org.adoptStartingCopy(copy);
+    orgKept = (await org.adoptStartingCopy(copy)) === 'kept';
   }
   const askLanguage = async (): Promise<StartingCopy> => {
     const copy = parseStartingCopy(await askText(asker, { part: 'state', stream: languageId }), language.keptOnDisk);
@@ -582,12 +592,12 @@ export async function takeStartingCopy(
   // Taken from this teammate in this session: its rows belong to the same copy even when it does not say so.
   let sameSender = false;
   if (!(await language.holdsCopy())) {
-    await language.adoptStartingCopy(await askLanguage());
+    languageKept = (await language.adoptStartingCopy(await askLanguage())) === 'kept';
     sameSender = true;
   }
   let filling = false;
   let filled = 0;
-  if (language.fillFromCopy) {
+  if (language.fillFromCopy && !languageKept) {
     const fill = language.fillFromCopy.bind(language);
     let f: { filled: number; filling: boolean };
     try {
@@ -603,7 +613,7 @@ export async function takeStartingCopy(
     filled = f.filled;
     filling = f.filling;
   }
-  const whole = (!org || await org.holdsCopy()) && await language.holdsCopy() && !filling;
+  const whole = (!org || orgKept || await org.holdsCopy()) && (languageKept || await language.holdsCopy()) && !filling;
   const none: LibraryDocsTaken = { kept: 0, refused: 0, missing: 0, capped: false };
   if (whole) await onWhole?.({ whole, filled, docs: none });
   let cut = false;

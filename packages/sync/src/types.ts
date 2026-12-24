@@ -457,6 +457,15 @@ export class OfflineError extends Error {
 }
 
 /**
+ * This phone could not take a teammate's starting copy as it stands (docs/nearby-sync-plan.md 14.1): the stream holds the
+ * server's own data, or the copy is of the other kind. Every teammate's copy would fail the same way, so the name goes in
+ * the session's record: a plain `Error` hid it on 2026-12-23.
+ */
+export class CopyNotKept extends Error {
+  override name = 'CopyNotKept';
+}
+
+/**
  * A file the device has no room for was not fetched. On a phone its bytes
  * come before the write fails, so a full phone fetched each such file again at
  * every retry (docs/fleet-simulation.md, What it found, 2026-12-15).

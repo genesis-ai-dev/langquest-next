@@ -26,6 +26,7 @@ import {
 } from './nearbySessionTypes';
 import { HeardBye, isDrop, SayBye, type NearbyStepWire } from './nearbyStep';
 import { encodeMessage, NEARBY_GRANT_KEPT_MAX, NEARBY_HOLDINGS_MESSAGE_FILES, parseMessage, type Message } from './nearbyWire';
+import { diagCodeOf, errorName } from './syncRecords';
 import { OfflineError, passIdOfChain } from './types';
 
 /**
@@ -67,7 +68,12 @@ function grantPassOf(chain: readonly ChainLink[]): { orgId: string; languageId: 
   const pass = body?.kind === 'invite@1' ? body.body?.pass?.body : undefined;
   return pass && typeof pass.orgId === 'string' && typeof pass.languageId === 'string' ? { orgId: pass.orgId, languageId: pass.languageId } : null;
 }
-const nameOf = (err: unknown) => (err instanceof Error ? err.name : 'non-error');
+
+/** The class of an error of this phone's own, with its code when it carries one, never its message: `Error:sqlite13`. */
+const failureOf = (err: unknown): string => {
+  const code = diagCodeOf(err);
+  return `${errorName(err)}${code !== undefined ? `:${code}` : ''}`;
+};
 
 export class NearbySession {
   /** Replaced once, on a newcomer, by its own pieces after the grant and after a whole copy (`takeOwn`): never on any other phone. */
@@ -155,23 +161,31 @@ export class NearbySession {
 
   private async steps(): Promise<void> {
     if (this.opt.join) return this.joinSteps(this.opt.join);
+    this.step = 'hello';
     await this.hello();
+    this.step = 'prepare';
     await this.prepare();
+    this.step = 'link';
     await this.arrange();
+    this.step = 'copy';
     // Phase 6: a copy asked of a teammate after an ordinary Hello comes between steps 2 and 4, and so do documents any member lacks.
     this.report.linkKind = this.link.kind;
     await this.timed('docsMs', () => this.copyStep.askCopy());
     // Both say `docs-after-files` (2026-12-07): where every document went, only the few the language is set up with.
     const split = this.copyStep.docsAfterFiles();
     const asks = !this.report.copy;
+    this.step = 'docs';
     if (asks && !this.copyStep.docsLater()) await this.timed('docsMs', () => this.copyStep.topUp(split ? 'setup' : 'whole'));
     let moveFiles = this.movesFiles();
+    this.step = 'events';
     const them = await this.have();
     if (moveFiles) await this.holdingsStep(them);
     await this.eventsStep(them);
+    this.step = 'docs';
     // On the Bluetooth pipe, documents after the events, within their share (review P4).
     if (asks && this.copyStep.docsLater()) await this.timed('docsMs', () => this.copyStep.topUp(split ? 'setup' : 'whole'));
     if (!split) await this.timed('docsMs', () => this.copyStep.docsAfterEvents());
+    this.step = 'files';
     // The link that moves files, held back until now: up only if either phone wants files (review P3).
     if (this.heldPlan) {
       moveFiles = await this.linkIfWanted();
@@ -182,6 +196,7 @@ export class NearbySession {
     // The rest of the language's documents last, over whatever link the files left (2026-12-07, LAN-388): guides and
     // Bible books for passages nobody here keeps never hold up the recordings.
     if (split) {
+      this.step = 'docs';
       this.wantsAgain = moveFiles && this.filesStep.roundAfterDocs();
       await this.timed('docsMs', async () => {
         if (asks) await this.copyStep.topUp('rest');
@@ -189,8 +204,12 @@ export class NearbySession {
       });
       if (this.wantsAgain) await this.filesAfterDocs();
     }
+    this.step = 'end';
     await this.doneStep(moveFiles);
   }
+
+  /** Where the session stands, for the record of a failure of this phone's own (`ended.error`). */
+  private step: 'open' | 'hello' | 'prepare' | 'link' | 'join' | 'copy' | 'docs' | 'events' | 'files' | 'end' = 'open';
 
   /** The other phone may say `wants` a second time while this one still asks for documents (`files-after-docs`). */
   private wantsAgain = false;
@@ -327,7 +346,7 @@ export class NearbySession {
     if (err instanceof HeardBye) {
       // On a QR link the newcomer ends the copy with `bye` `done`: the inviter's side is done too.
       const joinDone = err.reason === 'done' && !!this.report.join?.granted;
-      this.report.ended = joinDone ? { how: 'done' } : { how: 'heard', reason: err.reason };
+      this.report.ended = joinDone ? { how: 'done' } : { how: 'heard', reason: err.reason, ...(err.why ? { why: err.why } : {}) };
       // An older newcomer ended a copy this phone gave whole, and nothing followed it because its app is older (2026-11-24,
       // review item 14). Not before: a copy that dropped, or one this phone gave short, says nothing of the steps after it.
       if (joinDone && this.opt.join?.as === 'inviter' && !this.joinExchange() && !this.report.copyServed.stateRefused) this.report.join!.exchangeSkip = 'older';
@@ -341,8 +360,8 @@ export class NearbySession {
     } else if (isDrop(err)) {
       this.report.ended = (await this.lateBye()) ?? { how: 'dropped' };
     } else {
-      this.report.ended = { how: 'failed', error: nameOf(err) };
-      await this.lastWords('stopped');
+      this.report.ended = { how: 'failed', error: `${this.step}:${failureOf(err)}` };
+      await this.lastWords('stopped', this.report.copyNotKept ? 'not-kept' : undefined);
     }
   }
 
@@ -353,16 +372,16 @@ export class NearbySession {
       try {
         for (;;) await this.take();
       } catch (err) {
-        return err instanceof HeardBye ? { how: 'heard', reason: err.reason } : null;
+        return err instanceof HeardBye ? { how: 'heard', reason: err.reason, ...(err.why ? { why: err.why } : {}) } : null;
       }
     })();
     return Promise.race([heard, this.opt.time.sleep(this.tune.byeMs).then(() => null)]);
   }
 
-  private async lastWords(reason: ByeReason): Promise<void> {
+  private async lastWords(reason: ByeReason, why?: 'not-kept'): Promise<void> {
     if (this.secured) {
       // A full queue must not hold the link open: the teammate's own stall deadline covers one who stops reading.
-      await Promise.race([this.link.send(encodeMessage({ t: 'bye', reason })).catch(() => undefined), this.opt.time.sleep(this.tune.byeMs)]);
+      await Promise.race([this.link.send(encodeMessage({ t: 'bye', reason, ...(why ? { why } : {}) })).catch(() => undefined), this.opt.time.sleep(this.tune.byeMs)]);
     }
     await this.closeQuietly(this.link);
   }
@@ -538,7 +557,9 @@ export class NearbySession {
       if (parsed.kind === 'unknown') continue;
       if (parsed.kind === 'malformed') throw new SayBye('protocol', parsed.reason);
       const m = parsed.message;
-      if (m.t === 'bye') throw new HeardBye(m.reason);
+      if (m.t === 'bye') throw new HeardBye(m.reason, m.why);
+      // The teammate's word that its side of an attempt was over, which crossed this phone's own move on to the pipe.
+      if (m.t === 'no-link' && !this.bringingUp) continue;
       // The teammate's no to an ask this phone already gave up on says nothing new, whichever step this side is on: once
       // in step 8 it ended a session that had brought every file it could (2026-12-02, Carl's offline save of Matthew).
       if (m.t === 'file-no' && this.filesStep.gaveUp.delete(m.transferId)) continue;
@@ -732,6 +753,7 @@ export class NearbySession {
 
   private async joinSteps(join: NearbyJoinInviter | NearbyJoinNewcomer): Promise<void> {
     this.report.linkKind = this.link.kind;
+    this.step = 'join';
     await this.hello();
     if (join.as === 'inviter') await this.letIn(join);
     else await this.askToJoin(join);
@@ -874,13 +896,16 @@ export class NearbySession {
    */
   private async exchange(): Promise<void> {
     this.report.join!.exchange = true;
+    this.step = 'events';
     await this.prepare();
     const moveFiles = this.movesFiles();
     const them = await this.have();
     if (moveFiles) await this.holdingsStep(them);
     await this.eventsStep(them);
+    this.step = 'files';
     await this.timed('docsMs', () => this.copyStep.docsAfterEvents());
     if (moveFiles) await this.timed('filesMs', () => this.filesStep.run());
+    this.step = 'end';
     await this.doneStep(moveFiles);
   }
 
@@ -934,7 +959,11 @@ export class NearbySession {
     const target = answered.target ?? join.target;
     // Said once the passages are filled, before names, documents and the steps after the copy, which setting the person
     // waits on none of (2026-11-24, review items 2 and 3).
-    if (target) await this.timed('docsMs', () => this.copyStep.takeCopyFrom(target, join.whole ? () => join.whole!() : undefined));
+    if (target) {
+      this.step = 'copy';
+      await this.timed('docsMs', () => this.copyStep.takeCopyFrom(target, join.whole ? () => join.whole!() : undefined));
+      this.step = 'join';
+    }
     if (this.report.copy?.whole && join.exchange && await this.ownSteps(join.exchange)) return this.exchange();
     await this.send({ t: 'bye', reason: 'done' }).catch((err: unknown) => { if (!isDrop(err)) throw err; });
   }
@@ -1067,7 +1096,8 @@ export class NearbySession {
     if (this.link.kind !== 'bluetooth') return;
     const { opt } = this;
     const none: Radios = { directByName: false, band5: false, hotspot: false, joinHotspot: false };
-    const mine = opt.arrange?.radios ?? none;
+    // Said as no radio of its own, which both phones, on any version, work out as staying on the pipe.
+    const mine = await this.copyStep.nothingForWifi() ? none : opt.arrange?.radios ?? none;
     const summary = await this.summaryNow();
     // Both say `files-when-wanted`: the link waits for the events unless a starting copy is to come now (review P3).
     const later = this.myCan.includes(FILES_WHEN_WANTED_ABILITY) && !!this.theirHello?.can.includes(FILES_WHEN_WANTED_ABILITY);
@@ -1110,16 +1140,20 @@ export class NearbySession {
     this.report.handedKey = handed;
   }
 
+  /** The attempts at a faster link are under way: only then does a `no-link` say anything. */
+  private bringingUp = false;
+
   /** Brings up the plan's faster link over the pipe, or keeps the pipe (`bringUp` in nearbyArrange.ts). */
   private async bringUp(pipe: NearbyLink, plan: readonly NearbyAttempt[]): Promise<NearbyLink> {
     // What is still being packed goes first: nothing but the arrangement may reach a teammate that is arranging.
     await this.packing;
     this.askingMs = plan.some((a) => a.asks) ? this.tune.askMs : 0;
+    this.bringingUp = true;
     const link = await this.timed('linkUpMs', () => bringUp({
       role: this.opt.role, crypto: this.crypto, wifi: this.keys!.wifi, arrange: this.opt.arrange, time: this.opt.time, attemptMs: this.tune.attemptMs, askMs: this.tune.askMs, report: this.report,
       readyWithin: (l) => this.readyWithin(l), readOne: (l) => this.readOne(l), closeQuietly: (l) => this.closeQuietly(l),
       next: () => this.next(), took: () => { this.reading = null; }, moved: () => this.moved(), noteUpFailed: (err) => this.noteUpFailed(err)
-    }, pipe, plan)).finally(() => { this.askingMs = 0; });
+    }, pipe, plan)).finally(() => { this.askingMs = 0; this.bringingUp = false; });
     // A read still open on the pipe is the next step's while the pipe is the link, and nobody's once another link is.
     if (link !== pipe) this.reading = null;
     return link;
@@ -1388,8 +1422,10 @@ export class NearbySession {
     await this.mergeHeard(heard);
     await this.filesStep.unitsHeldStep();
     const mine = await this.summaryNow();
-    const [, final] = await Promise.all([this.send({ t: 'final', summary: mine }), this.expect('final')]);
+    const waiting = opt.turnedAway?.() === true;
+    const [, final] = await Promise.all([this.send({ t: 'final', summary: mine, ...(waiting ? { waiting } : {}) }), this.expect('final')]);
     report.finals = { mine, theirs: final.summary };
+    if (waiting || final.waiting) report.someoneWaits = true;
     // A session that cut backups records none, so the pair can go on later; nor does a QR link's, which knows no find tag;
     // nor one whose events named documents no ask covered, or whose documents stopped at a bound (review item 15).
     if (!report.files.cutBackups && !report.files.capped && !report.docsAgain && report.peer!.tag !== '') {

@@ -122,12 +122,14 @@ async function newcomerClients(person: LocalPerson, orgId: string, languageId: s
     target: {
       languageId,
       language: {
-        holdsCopy: () => client.holdsCopy(), adoptStartingCopy: (c) => client.adoptStartingCopy(c), fillFromCopy: (rows) => client.fillFromCopy(rows),
+        // A phone that held this team's data before, as after an account was deleted here, joins too (2026-12-23): what it
+        // has stays when it is the newest, and gives way to the copy when it is not.
+        holdsCopy: () => client.holdsCopy(), adoptStartingCopy: (c) => client.adoptAsNewcomer(c), fillFromCopy: (rows) => client.fillFromCopy(rows),
         // A teammate at another checkpoint finishes no passage: its whole copy takes this one's place (2026-11-24, review item 4).
         dropCopy: () => client.dropStartingCopy(),
         keptOnDisk: true, state: () => client.getState(), keptPassageLinks: () => client.keptPassageLinks()
       },
-      org: { holdsCopy: () => org.holdsCopy(), adoptStartingCopy: (c) => org.adoptStartingCopy(c), state: () => org.getState() },
+      org: { holdsCopy: () => org.holdsCopy(), adoptStartingCopy: (c) => org.adoptAsNewcomer(c), state: () => org.getState() },
       names,
       docs: phoneDocs,
       // The names the team's library items go by in this phone's language, as the inviter's phone shows them (review item 13).

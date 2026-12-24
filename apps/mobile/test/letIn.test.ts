@@ -321,6 +321,9 @@ describe('the screen', () => {
     expect(letInEndOf({ ...base, join: { granted: true, refused: null, exchange: false, copyWhole: true }, ended: { how: 'dropped' } })).toBe('dropped-docs');
     expect(letInEndOf({ ...base, join: { granted: true, refused: null, exchange: true, copyWhole: true }, ended: { how: 'dropped' } })).toBe('done');
     expect(letInGuideFilesLine({ t: 'ended', why: 'dropped-docs', name: 'Nyibol' })).toBe(true);
+    // 2026-12-23: the new phone said it could not keep the copy, so no teammate can finish it; one that only stopped, any can.
+    expect(letInEndOf({ ...base, join: { granted: true, refused: null }, ended: { how: 'heard', reason: 'stopped', why: 'not-kept' } })).toBe('not-kept');
+    expect(letInEndOf({ ...base, join: { granted: true, refused: null }, ended: { how: 'heard', reason: 'stopped' } })).toBe('dropped-after');
     // Let in, but this phone had no copy of the language or organization to give: a teammate finishes it.
     expect(letInEndOf({ ...base, join: { granted: true, refused: null }, ended: { how: 'done' }, copyServed: { stateRefused: 'not-filled' } })).toBe('copy-short');
     expect(letInEndOf({ ...base, join: { granted: true, refused: null }, ended: { how: 'done' }, copyServed: { stateRefused: null } })).toBe('done');

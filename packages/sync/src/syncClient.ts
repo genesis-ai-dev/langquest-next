@@ -10,7 +10,7 @@ import type { CopyNeed, CopyReadiness, LocalEvent, NearbyClaimableBound, Snapsho
 import { nearbyKey } from './nearbyKey';
 import { inTurn } from './streamTurns';
 import { WriteQueue } from './writeQueue';
-import { ClientTooOldError, EventTooLargeError, MissingRpcError, NotAuthorizedError, OfflineError, UnrenewedError, NOT_LISTED_TEXT, rejectCodeOf, type RejectCode } from './types';
+import { ClientTooOldError, CopyNotKept, EventTooLargeError, MissingRpcError, NotAuthorizedError, OfflineError, UnrenewedError, NOT_LISTED_TEXT, rejectCodeOf, type RejectCode } from './types';
 import { downloadPieces, fetchSnapshot } from './snapshotFetch';
 import { CallClock, REQUEST_LIMIT_MS, withCallClock, withRequestLimit } from './requestLimit';
 import { FILE, holdsKept, KeptLanguage, LINE, PART_KINDS } from './keptLanguage';
@@ -1743,7 +1743,8 @@ export class SyncClient<S = LanguageState> {
   // ---- a starting copy (docs/nearby-sync-plan.md 14.1, 4 and 6) ------------------------
   // A newcomer with no server takes a teammate's checkpoint as its own, with the cursor at 0
   // and a marker, until the server's first download replaces it. Everyone else gets state only
-  // from the server: a phone with anything from it refuses one.
+  // from the server: a phone with anything from it refuses one, but for someone being let in on a
+  // phone that held this team's data before (`adoptAsNewcomer`).
 
   /** Does this stream hold a teammate's starting copy, not yet replaced by the server's? */
   holdsCopy(): Promise<boolean> {
@@ -1759,33 +1760,78 @@ export class SyncClient<S = LanguageState> {
   adoptStartingCopy(copy: StartingCopy): Promise<void> {
     return this.exclusive(async () => {
       const { orgId, streamId, store } = this.opts;
-      if (typeof copy.state !== 'object' || copy.state === null || !Number.isSafeInteger(copy.serverSeq) || copy.serverSeq < 0 || !copy.kept !== !this.fill) {
-        throw new Error('not a starting copy this stream can take');
-      }
+      this.checkCopyKind(copy);
       if ((await store.cursor(orgId, streamId)) !== 0 || (!(await this.copyMark.holdsStartingCopy()) && (await this.checkpoints.checkpointSeq()) !== null)) {
-        throw new Error('only a phone with nothing from the server takes a starting copy');
+        throw new CopyNotKept('only a phone with nothing from the server takes a starting copy');
       }
-      const state = copy.state as LanguageState;
-      state.appliedEventIds ??= {};
-      const snap: Snapshot = { orgId, streamId, reducerVersion: this.m.version, serverSeq: copy.serverSeq, state };
-      const claimed = this.nearbyKey('nearbyClaimed');
-      let meta: Record<string, string> = {
-        ...this.checkpoints.snapshotMeta(snap).meta, [this.copyMark.copyKey()]: String(copy.serverSeq),
-        [claimed]: String(Math.max(Number((await store.meta(claimed)) ?? 0) || 0, copy.serverSeq)),
-        // Not the server's: the first download that replaces it starts from 0 (review item 27). A copy lost is found again (item 26).
-        [this.copyMark.downloadedKey()]: '0', [this.copyMark.copyLostKey()]: ''
-      };
-      let kept: WriteBatch['kept'];
-      if (copy.kept && this.lines && this.fill) {
-        const lines = copy.kept.lines as unknown as PassageLine[];
-        meta = { ...meta, ...this.lines.adopt(state), ...this.fill.begin({ serverSeq: copy.serverSeq, units: copy.kept.units, lines: { seq: copy.serverSeq, lines } }, this.elapsed()) };
-        kept = { ...this.stream(), clear: true, upsert: lines.map(lineRow) };
-      }
-      await this.pieces.dropChunks();
-      await this.commit({ meta, cursor: { orgId, streamId, seq: 0 }, ...(kept ? { kept } : {}) });
-      this.copyMark.heldCopy(true);
-      await this.refold('snapshot');
+      await this.writeCopy(copy);
     });
+  }
+
+  /**
+   * As `adoptStartingCopy`, for someone being let in offline on a phone that held this team's data before (2026-12-23): an
+   * account deleted or signed out leaves the team's streams on the phone. A stream downloaded here to the server's newest,
+   * and at least as new as the copy, is `kept` as it is: it is the server's own word. An older one, or one whose download
+   * was cut short, gives way to the copy in one commit, as the server's snapshot would take its place: the confirmed log
+   * inside the copy goes, and all of it when a gap would follow the copy. Unsent work stays, and none of it is a
+   * teammate's to replace: a join refuses a phone that holds any. Only the join calls this. A member's phone keeps to
+   * `adoptStartingCopy`, so nothing a teammate sends ever takes the place of what the server gave a member.
+   */
+  adoptAsNewcomer(copy: StartingCopy): Promise<'taken' | 'kept'> {
+    return this.exclusive(async () => {
+      const { orgId, streamId, store } = this.opts;
+      this.checkCopyKind(copy);
+      if (await this.copyMark.holdsStartingCopy()) {
+        await this.writeCopy(copy);
+        return 'taken';
+      }
+      const cursor = await store.cursor(orgId, streamId);
+      if (cursor > 0 && cursor >= copy.serverSeq && !this.fill?.active() && await this.copyMark.downloadedHere()) return 'kept';
+      // What the log holds past the copy goes on from it only when this phone's own checkpoint, below which it holds no
+      // events, is not past the copy. With the cursor at 0 nothing says where the log begins.
+      const goesOn = cursor > 0 && ((await this.checkpoints.checkpointSeq()) ?? 0) <= copy.serverSeq;
+      await this.writeCopy(copy, { upto: goesOn ? copy.serverSeq : Number.MAX_SAFE_INTEGER, claimedFrom: goesOn ? cursor : null });
+      return 'taken';
+    });
+  }
+
+  private checkCopyKind(copy: StartingCopy): void {
+    if (typeof copy.state !== 'object' || copy.state === null || !Number.isSafeInteger(copy.serverSeq) || copy.serverSeq < 0 || !copy.kept !== !this.fill) {
+      throw new CopyNotKept('not a starting copy this stream can take');
+    }
+  }
+
+  /**
+   * The copy as this stream's checkpoint, in one commit. `over`, where it takes the place of the server's data (`adoptAsNewcomer`):
+   * the confirmed log up to `upto` goes, and claims resume above the copy, or above `claimedFrom` where the log goes on from it.
+   */
+  private async writeCopy(copy: StartingCopy, over?: { upto: number; claimedFrom: number | null }): Promise<void> {
+    const { orgId, streamId, store } = this.opts;
+    const state = copy.state as LanguageState;
+    state.appliedEventIds ??= {};
+    const snap: Snapshot = { orgId, streamId, reducerVersion: this.m.version, serverSeq: copy.serverSeq, state };
+    const claimed = this.nearbyKey('nearbyClaimed');
+    const claimedHere = over?.claimedFrom === null ? 0 : Math.max(Number((await store.meta(claimed)) ?? 0) || 0, over?.claimedFrom ?? 0);
+    let meta: Record<string, string> = {
+      ...this.checkpoints.snapshotMeta(snap).meta, [this.copyMark.copyKey()]: String(copy.serverSeq),
+      [claimed]: String(Math.max(claimedHere, copy.serverSeq)),
+      // Not the server's: the first download that replaces it starts from 0 (review item 27). A copy lost is found again (item 26).
+      [this.copyMark.downloadedKey()]: '0', [this.copyMark.copyLostKey()]: '',
+      // A redaction waiting for a snapshot past it waits for one of the data that goes.
+      ...(over ? { [this.redactionKey()]: '' } : {})
+    };
+    let kept: WriteBatch['kept'];
+    if (copy.kept && this.lines && this.fill) {
+      const lines = copy.kept.lines as unknown as PassageLine[];
+      meta = { ...meta, ...this.lines.adopt(state), ...this.fill.begin({ serverSeq: copy.serverSeq, units: copy.kept.units, lines: { seq: copy.serverSeq, lines } }, this.elapsed()) };
+      kept = { ...this.stream(), clear: true, upsert: lines.map(lineRow) };
+    }
+    await this.pieces.dropChunks();
+    await this.commit({ meta, cursor: { orgId, streamId, seq: 0 }, ...(kept ? { kept } : {}), ...(over ? { prune: { ...this.stream(), uptoSeq: over.upto } } : {}) });
+    // A download of the server's cut that was under way here is not the copy's fill.
+    if (over) this.fill?.forget();
+    this.copyMark.heldCopy(true);
+    await this.refold('snapshot');
   }
 
   /**

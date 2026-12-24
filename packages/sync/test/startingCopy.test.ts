@@ -189,6 +189,143 @@ describe.each([['memory', () => new MemoryStore() as EventStore], ['SQLite', sql
       await expect(memory.client.adoptStartingCopy({ serverSeq: -1, state: {} })).rejects.toThrow();
     });
 
+    // 2026-12-23, on a real phone: its person's account was deleted, which leaves the team's streams on it, and the next
+    // person let in on it could never be given the copy: every teammate's failed the same way, with only "Error" recorded.
+    describe('adoptAsNewcomer, on a phone that held this team before', () => {
+      /** A phone that downloaded the language, then lost its person, and one who holds the newest of it. */
+      async function used(o: { filled?: boolean } = {}) {
+        const server = new FakeServer();
+        server.serverCut = true;
+        const lead = await language(server, 8);
+        server.makeSnapshot('org1', 'p1');
+        const online = { on: true };
+        const old = phone(server, 'dN', 'left', { online: () => online.on });
+        await old.client.load();
+        if (o.filled === false) await old.client.sync(); else await settle(old.client);
+        online.on = false;
+        /** The next person's own client on the same phone, before any server. */
+        const next = async () => {
+          const n = phone(server, 'dN', 'new-1', { store: old.store, online: () => online.on });
+          await n.client.load();
+          return n;
+        };
+        return { server, lead, online, next, old };
+      }
+      const later = async (lead: Awaited<ReturnType<typeof language>>) => {
+        await lead.client.append('v1.UnitAdded', { unitId: 'u99', parentUnitId: null, kind: 'passage', label: 'P99', order: 'a999' });
+        await lead.client.append('v1.RecordingAdded', { recordingId: 'r-99', unitId: 'u99', kind: 'target', cards: [{ hash: 'h-0', durationMs: 1000 }] });
+        await lead.client.sync();
+      };
+
+      it('keeps what the server gave it when that is at least as new as the copy', async () => {
+        const { server, next } = await used();
+        const t = await teammate(server);
+        const n = await next();
+        const before = { cursor: await n.store.cursor('org1', 'p1'), whole: comparable(await whole(n.client, n.store)) };
+        expect(before.cursor).toBe(server.head('org1', 'p1'));
+        expect(await n.client.adoptAsNewcomer((await t.client.startingCopy())!)).toBe('kept');
+        expect(await n.store.cursor('org1', 'p1')).toBe(before.cursor);
+        expect(await n.client.holdsCopy()).toBe(false);
+        expect(await n.client.copyNeed()).toBeNull();
+        expect(comparable(await whole(n.client, n.store))).toEqual(before.whole);
+      });
+
+      it.each([['older than the copy', true], ['cut short before its passages came', false]] as const)('takes the copy over a download %s, and the server replaces it at first contact', async (_what, filled) => {
+        const { server, lead, online, next } = await used({ filled });
+        if (filled) await later(lead);
+        server.makeSnapshot('org1', 'p1');
+        const t = await teammate(server);
+        const n = await next();
+        const sender = new StartingCopySender({ language: t.client }, 'p1');
+        // A forged one, so whatever outlives first contact shows.
+        expect(await n.client.adoptAsNewcomer(forged(structuredClone((await t.client.startingCopy())!)))).toBe('taken');
+        expect(await n.client.copyNeed()).toBe('filling');
+        await n.client.fillFromCopy(rowsOverLink(unsaid(asker(sender)), 'p1', true));
+        expect(await n.client.holdsCopy()).toBe(true);
+        expect(await n.client.copyNeed()).toBeNull();
+        expect(await n.store.cursor('org1', 'p1')).toBe(0);
+        const held = await whole(n.client, n.store);
+        expect(Object.keys(held.recordings).sort()).toEqual(Object.keys((await whole(t.client, t.store)).recordings).sort());
+        if (filled) expect(held.units['u99']?.label).toBe('P99');
+        // A restart reads it back.
+        const again = phone(server, 'dN', 'new-1', { store: n.store, online: () => online.on });
+        await again.client.load();
+        expect(await again.client.holdsCopy()).toBe(true);
+        expect(Object.keys((await whole(again.client, n.store)).recordings).sort()).toEqual(Object.keys(held.recordings).sort());
+        online.on = true;
+        await settle(again.client);
+        expect(await again.client.holdsCopy()).toBe(false);
+        const after = await whole(again.client, n.store);
+        expect(after.units['forged']).toBeUndefined();
+        expect(comparable(after)).toEqual(comparable(await whole(t.client, t.store)));
+      });
+
+      it('takes a copy older than a download that was cut short past it, with no gap between the copy and the log', async () => {
+        const server = new FakeServer();
+        server.serverCut = true;
+        const lead = await language(server, 8);
+        server.makeSnapshot('org1', 'p1');
+        const t = await teammate(server);
+        const copy = (await t.client.startingCopy())!;
+        await later(lead);
+        server.makeSnapshot('org1', 'p1');
+        const online = { on: true };
+        const old = phone(server, 'dN', 'left', { online: () => online.on });
+        await old.client.load();
+        // The server's newer cut came, and none of its passages.
+        await old.client.sync();
+        expect(await old.store.cursor('org1', 'p1')).toBeGreaterThan(copy.serverSeq);
+        online.on = false;
+        const n = phone(server, 'dN', 'new-1', { store: old.store, online: () => online.on });
+        await n.client.load();
+        expect(await n.client.adoptAsNewcomer(copy)).toBe('taken');
+        await n.client.fillFromCopy(rowsOverLink(asker(new StartingCopySender({ language: t.client }, 'p1')), 'p1'));
+        expect(comparable(await whole(n.client, n.store))).toEqual(comparable(await whole(t.client, t.store)));
+        expect(await n.store.meta('nearbyClaimed:org1/p1')).toBe(String(copy.serverSeq));
+        online.on = true;
+        await settle(n.client);
+        await settle(t.client);
+        expect(comparable(await whole(n.client, n.store))).toEqual(comparable(await whole(t.client, t.store)));
+      });
+
+      it('goes on from the copy with what the log holds past it, and leaves unsent work where it was', async () => {
+        const server = new FakeServer();
+        const lead = await language(server, 8);
+        const t = await teammate(server);
+        const copy = (await t.client.startingCopy())!;
+        await later(lead);
+        const online = { on: true };
+        // One page past the copy, then nothing: events and no checkpoint.
+        const old = phone(server, 'dN', 'left', { online: () => online.on, pullPageSize: copy.serverSeq + 1 });
+        await old.client.load();
+        await old.client.pullSlice(0);
+        expect(await old.store.cursor('org1', 'p1')).toBe(copy.serverSeq + 1);
+        online.on = false;
+        const n = phone(server, 'dN', 'new-1', { store: old.store, online: () => online.on });
+        await n.client.load();
+        await n.client.append('v1.UnitAdded', { unitId: 'mine', parentUnitId: null, kind: 'passage', label: 'Mine', order: 'b' });
+        expect(await n.client.adoptAsNewcomer(copy)).toBe('taken');
+        await n.client.fillFromCopy(rowsOverLink(asker(new StartingCopySender({ language: t.client }, 'p1')), 'p1'));
+        const held = await whole(n.client, n.store);
+        expect([held.units['u00']?.label, held.units['u99']?.label, held.units['mine']?.label]).toEqual(['P0', 'P99', 'Mine']);
+        expect(await n.store.meta('nearbyClaimed:org1/p1')).toBe(String(copy.serverSeq + 1));
+        online.on = true;
+        await settle(n.client);
+        await settle(t.client);
+        await settle(n.client);
+        const after = await whole(n.client, n.store);
+        expect(after.units['mine']?.label).toBe('Mine');
+        expect(comparable(after)).toEqual(comparable(await whole(t.client, t.store)));
+      });
+
+      it('is not a way in for a member\'s phone: the plain door still refuses, and says which', async () => {
+        const { server, next } = await used();
+        const t = await teammate(server);
+        const n = await next();
+        await expect(n.client.adoptStartingCopy((await t.client.startingCopy())!)).rejects.toMatchObject({ name: 'CopyNotKept' });
+      });
+    });
+
     // Found on two emulators: a language under `checkpointEvery` events, with no server snapshot, had no checkpoint, so every copy stopped after the organization.
     it('a sender whose language is too young for a checkpoint takes one to give, holding only confirmed work', async () => {
       const server = new FakeServer();

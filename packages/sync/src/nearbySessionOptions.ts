@@ -78,6 +78,8 @@ export interface NearbySessionOptions {
   maxRanges?: number;
   /** True when a teammate was seen waiting before this session began, so backups may be cut. */
   otherWaiting?: () => boolean;
+  /** True once this phone turned another away `busy` during this session (2026-12-23): said in `final`, so both leave room for it. */
+  turnedAway?: () => boolean;
   /**
    * The most file bytes this session moves, both ways together (`NEARBY_OPEN_FILE_BYTES` while LangQuest is open,
    * 2026-11-25); none for Share nearby and a join. Past it this phone stops asking, and serves what it is asked.
