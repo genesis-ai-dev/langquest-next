@@ -112,7 +112,7 @@ export class Signs {
     button.hidden = !this.waits || this.editor.drafts.open !== 'today';
     button.setAttribute('aria-pressed', String(this.wanted));
     const legend = this.editor.el('legend');
-    legend.hidden = !this.onStages;
+    legend.hidden = !this.on;
     if (!legend.hidden && !legend.firstChild) legend.innerHTML = this.legendHtml();
   }
   private want(on: boolean): void {

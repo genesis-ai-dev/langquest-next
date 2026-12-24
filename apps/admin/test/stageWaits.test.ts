@@ -118,9 +118,9 @@ describe('"Show throughput"', () => {
   const past = (moves: [number, number, string | null, string | null][], start: [number, string][] = []) =>
     ({ from: S - 3 * DAY, now: S, videos: 1, items: ['A video (en)', 'LAN-1', 'LAN-2'], start, moves }) as unknown as Parameters<typeof flowOf>[0];
 
-  it('counts the work on each way, and what comes to a stage for a second time', () => {
-    const flow = flowOf(past([[S - 9, 1, 'fix', 'good'], [S - 8, 1, 'good', 'fix'], [S - 7, 1, 'fix', 'good'], [S - 6, 2, 'who', 'fix']], [[1, 'fix'], [2, 'who']]), undefined);
-    expect(flow).toEqual([['fix', 'good', 2, 1], ['good', 'fix', 1, 1], ['who', 'fix', 1, 0]]);
+  it('counts the work on each way, and what comes to a stage of work for a second time', () => {
+    const flow = flowOf(past([[S - 9, 1, 'fix', 'good'], [S - 8, 1, 'good', 'fix'], [S - 7, 1, 'fix', 'good'], [S - 6, 2, 'who', 'fix']], [[1, 'fix'], [2, 'who']]), null);
+    expect(flow).toEqual([['fix', 'good', 2, 0], ['good', 'fix', 1, 1], ['who', 'fix', 1, 0]]);
   });
 
   it('puts the work on the lines of the map, and leaves out a line with almost none', () => {
