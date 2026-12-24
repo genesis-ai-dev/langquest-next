@@ -2,7 +2,7 @@ import { ORG_STREAM, type LanguageState, type OrgState } from '@langquest-next/c
 import { base64urlDecode, base64urlEncode, joinPassStop, newcomerProfileId, type ChainLink, type JoinPass } from '@langquest-next/core/nearby';
 import { ensureDeviceId, keepOfflineUnopened, LanguageSession, OfflineError, ORG_MATERIALIZER, SyncClient, type Transport } from '@langquest-next/sync';
 import {
-  drawOpening, joinOnlyKeep, joinOnlyPort, nearbyKeepOf, NearbySession, openingPinOf, QR_SALT, qrSessionKeyOf, sessionDiagOf, wifiDirectOptions,
+  adoptAsNewcomer, drawOpening, joinOnlyKeep, joinOnlyPort, nearbyKeepOf, NearbySession, openingPinOf, QR_SALT, qrSessionKeyOf, sessionDiagOf, wifiDirectOptions,
   type NearbyCopySource, type NearbyFileMoves, type NearbyJoinOwn, type NearbySessionReport, type StartingCopyTarget
 } from '@langquest-next/sync/nearby';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -124,12 +124,12 @@ async function newcomerClients(person: LocalPerson, orgId: string, languageId: s
       language: {
         // A phone that held this team's data before, as after an account was deleted here, joins too (2026-12-23): what it
         // has stays when it is the newest, and gives way to the copy when it is not.
-        holdsCopy: () => client.holdsCopy(), adoptStartingCopy: (c) => client.adoptAsNewcomer(c), fillFromCopy: (rows) => client.fillFromCopy(rows),
+        holdsCopy: () => client.holdsCopy(), adoptStartingCopy: (c) => adoptAsNewcomer(client, c), fillFromCopy: (rows) => client.fillFromCopy(rows),
         // A teammate at another checkpoint finishes no passage: its whole copy takes this one's place (2026-11-24, review item 4).
         dropCopy: () => client.dropStartingCopy(),
         keptOnDisk: true, state: () => client.getState(), keptPassageLinks: () => client.keptPassageLinks()
       },
-      org: { holdsCopy: () => org.holdsCopy(), adoptStartingCopy: (c) => org.adoptAsNewcomer(c), state: () => org.getState() },
+      org: { holdsCopy: () => org.holdsCopy(), adoptStartingCopy: (c) => adoptAsNewcomer(org, c), state: () => org.getState() },
       names,
       docs: phoneDocs,
       // The names the team's library items go by in this phone's language, as the inviter's phone shows them (review item 13).

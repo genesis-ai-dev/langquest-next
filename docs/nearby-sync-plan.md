@@ -6466,7 +6466,7 @@ new person was never whole. Their phone had held the team for an account since d
 from the inviter and from everyone it then met. It also asked the iPhone to join a network for a copy no iPhone
 gives, and was turned away `busy` while the two others shared again and again. What changed:
 
-- **A used phone joins** (sync, `SyncClient.adoptAsNewcomer`, only from `newcomerClients`). Each stream is `kept`
+- **A used phone joins** (sync, `adoptAsNewcomer` in `nearbyCopy.ts`, only from `newcomerClients`). Each stream is `kept`
   when it was downloaded here to the server's newest and is at least as new as the copy, and otherwise `taken`:
   the copy becomes the checkpoint with the cursor at 0, the confirmed log up to it is pruned, and all of the log
   when this phone's own checkpoint was past the copy or nothing says where the log begins. `takeStartingCopy`

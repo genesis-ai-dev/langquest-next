@@ -5,7 +5,7 @@ import {
 import { bytesToHex, newcomerOrgState, utf8Encode } from '@langquest-next/core/nearby';
 import { PART_KINDS } from '../src/keptLanguage';
 import { MemoryStore } from '../src/memoryStore';
-import { CopyRefused, OtherCheckpoint, rowsOverLink, StartingCopySender, takeStartingCopy, type CopyAsker, type NearbyDocs, type StartingCopyTarget } from '../src/nearbyCopy';
+import { adoptAsNewcomer, CopyRefused, OtherCheckpoint, rowsOverLink, StartingCopySender, takeStartingCopy, type CopyAsker, type NearbyDocs, type StartingCopyTarget } from '../src/nearbyCopy';
 import { ORG_MATERIALIZER } from '../src/orgSession';
 import { SqliteStore, type SqlDriver } from '../src/sqliteStore';
 import { LANGUAGE_MATERIALIZER, SyncClient, type Materializer } from '../src/syncClient';
@@ -223,7 +223,7 @@ describe.each([['memory', () => new MemoryStore() as EventStore], ['SQLite', sql
         const n = await next();
         const before = { cursor: await n.store.cursor('org1', 'p1'), whole: comparable(await whole(n.client, n.store)) };
         expect(before.cursor).toBe(server.head('org1', 'p1'));
-        expect(await n.client.adoptAsNewcomer((await t.client.startingCopy())!)).toBe('kept');
+        expect(await adoptAsNewcomer(n.client, (await t.client.startingCopy())!)).toBe('kept');
         expect(await n.store.cursor('org1', 'p1')).toBe(before.cursor);
         expect(await n.client.holdsCopy()).toBe(false);
         expect(await n.client.copyNeed()).toBeNull();
@@ -238,7 +238,7 @@ describe.each([['memory', () => new MemoryStore() as EventStore], ['SQLite', sql
         const n = await next();
         const sender = new StartingCopySender({ language: t.client }, 'p1');
         // A forged one, so whatever outlives first contact shows.
-        expect(await n.client.adoptAsNewcomer(forged(structuredClone((await t.client.startingCopy())!)))).toBe('taken');
+        expect(await adoptAsNewcomer(n.client, forged(structuredClone((await t.client.startingCopy())!)))).toBe('taken');
         expect(await n.client.copyNeed()).toBe('filling');
         await n.client.fillFromCopy(rowsOverLink(unsaid(asker(sender)), 'p1', true));
         expect(await n.client.holdsCopy()).toBe(true);
@@ -282,7 +282,7 @@ describe.each([['memory', () => new MemoryStore() as EventStore], ['SQLite', sql
         online.on = false;
         const n = phone(server, 'dN', 'new-1', { store: old.store, online: () => online.on });
         await n.client.load();
-        expect(await n.client.adoptAsNewcomer(copy)).toBe('taken');
+        expect(await adoptAsNewcomer(n.client, copy)).toBe('taken');
         await n.client.fillFromCopy(rowsOverLink(asker(new StartingCopySender({ language: t.client }, 'p1')), 'p1'));
         expect(await n.store.count('org1', 'p1')).toBe(0);
         expect(comparable(await whole(n.client, n.store))).toEqual(comparable(await whole(t.client, t.store)));
@@ -309,7 +309,7 @@ describe.each([['memory', () => new MemoryStore() as EventStore], ['SQLite', sql
         const n = phone(server, 'dN', 'new-1', { store: old.store, online: () => online.on });
         await n.client.load();
         await n.client.append('v1.UnitAdded', { unitId: 'mine', parentUnitId: null, kind: 'passage', label: 'Mine', order: 'b' });
-        expect(await n.client.adoptAsNewcomer(copy)).toBe('taken');
+        expect(await adoptAsNewcomer(n.client, copy)).toBe('taken');
         await n.client.fillFromCopy(rowsOverLink(asker(new StartingCopySender({ language: t.client }, 'p1')), 'p1'));
         const held = await whole(n.client, n.store);
         expect([held.units['u00']?.label, held.units['u99']?.label, held.units['mine']?.label]).toEqual(['P0', 'P99', 'Mine']);

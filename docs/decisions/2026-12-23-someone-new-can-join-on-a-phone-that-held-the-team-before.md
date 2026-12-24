@@ -15,8 +15,8 @@ in. The record said only `Error`.
 The rule exists so that nothing a teammate sends takes the place of what the
 server gave a member. That still holds: `adoptStartingCopy` refuses as before,
 and it is the door of every room a member's phone runs. Only the join, which
-runs with nobody on the phone, uses `SyncClient.adoptAsNewcomer`. For each of
-the two streams, the organization and the language:
+runs with nobody on the phone, uses `adoptAsNewcomer`. For each of the two
+streams, the organization and the language:
 
 - downloaded here to the server's newest, and at least as new as the copy: it
   is kept, and counts as copied;

@@ -5,7 +5,7 @@ import {
   type ChainLink, type InviteLink, type JoinPass, type RevocationList, type WorkerLink
 } from '@langquest-next/core/nearby';
 import { FILE, PART_KINDS } from '../src/keptLanguage';
-import { admitDoc, StartingCopySender, type NearbyCopySource, type NearbyDocs, type NearbyLabel, type NearbyLabels, type StartingCopyTarget } from '../src/nearbyCopy';
+import { admitDoc, adoptAsNewcomer, StartingCopySender, type NearbyCopySource, type NearbyDocs, type NearbyLabel, type NearbyLabels, type StartingCopyTarget } from '../src/nearbyCopy';
 import { refusalOf, sessionDiagOf } from '../src/nearbyDiag';
 import { joinOnlyKeep, joinOnlyPort, type NearbyJoinInviter, type NearbyJoinNewcomer } from '../src/nearbyJoinPorts';
 import { JOIN_EXCHANGE_ABILITY, NEARBY_PASS_USED_UP, type NearbyFileMoves, type NearbySessionReport } from '../src/nearbySessionTypes';
@@ -98,10 +98,10 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     const target: Omit<StartingCopyTarget, 'sha256'> = {
       languageId: LANG,
       language: {
-        holdsCopy: () => p.client.holdsCopy(), adoptStartingCopy: (c) => p.client.adoptAsNewcomer(c), keptOnDisk: !!o.kept, state: () => p.client.getState(),
+        holdsCopy: () => p.client.holdsCopy(), adoptStartingCopy: (c) => adoptAsNewcomer(p.client, c), keptOnDisk: !!o.kept, state: () => p.client.getState(),
         ...(o.kept ? { fillFromCopy: (rows: Parameters<SyncClient['fillFromCopy']>[0]) => p.client.fillFromCopy(rows), keptPassageLinks: () => p.client.keptPassageLinks() } : {})
       },
-      org: { holdsCopy: () => org.holdsCopy(), adoptStartingCopy: (c) => org.adoptAsNewcomer(c), state: () => org.getState() },
+      org: { holdsCopy: () => org.holdsCopy(), adoptStartingCopy: (c) => adoptAsNewcomer(org, c), state: () => org.getState() },
       names: async (n) => { names.push(n); }
     };
     return { p, org, who, profileId, target, names };

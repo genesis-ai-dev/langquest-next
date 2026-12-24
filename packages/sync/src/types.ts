@@ -391,6 +391,22 @@ export type CopyReadiness = { ok: true } | { ok: false; why: 'filling' | 'downlo
 /** What a person let in offline still needs of a starting copy for one stream (`SyncClient.copyNeed`), or null. */
 export type CopyNeed = 'filling' | 'lost' | 'missing' | null;
 
+/** What a stream here holds of the server's as a starting copy comes: its cursor, its own checkpoint (0 for none), and whether it was downloaded whole, to the server's newest. */
+export interface CopyHere {
+  cursor: number;
+  checkpoint: number;
+  whole: boolean;
+}
+
+/**
+ * How a starting copy takes the place of the server's data here (`adoptAsNewcomer`): the confirmed log up to `upto` goes, and
+ * claims resume above `claimed`, or above the copy alone (null) where nothing here goes on from it.
+ */
+export interface CopyOver {
+  upto: number;
+  claimed: number | null;
+}
+
 export interface SnapshotRowsPage {
   /** The snapshot these rows are from. */
   serverSeq: number;

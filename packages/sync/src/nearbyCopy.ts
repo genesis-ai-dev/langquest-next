@@ -1,7 +1,7 @@
 import { ORG_STREAM, type LanguageState, type OrgState } from '@langquest-next/core';
 import { labelKeysOf, newcomerOrgState, type Sha256 } from '@langquest-next/core/nearby';
 import type { FillRows } from './keptFill';
-import { OfflineError, type KeptRecord, type StartingCopy } from './types';
+import { OfflineError, type CopyHere, type CopyOver, type KeptRecord, type StartingCopy } from './types';
 import { askText, CopyRefused, isNo, isObject, offsetOf, partOf, rowsKey, COPY_TEXT_MAX_CHARS, type CopyAsk, type CopyAsker, type CopyNoReason, type CopyPart, type WireRow } from './nearbyCopyPaging';
 import { takeLabels, type NearbyLabels } from './nearbyCopyLabels';
 import { takeShared, type NearbyShared } from './nearbyCopyShared';
@@ -476,13 +476,37 @@ export function rowsOverLink(asker: CopyAsker, streamId: string, sameSender = fa
 /** What became of a copy given to a stream; nothing said is `taken`. */
 export type CopyAdopted = 'taken' | 'kept' | void;
 
+/** What `SyncClient` gives a newcomer's phone to take a copy with. */
+export interface CopyKeeper {
+  adoptStartingCopy(copy: StartingCopy, over?: (here: CopyHere) => CopyOver | 'kept'): Promise<'taken' | 'kept'>;
+}
+
+/**
+ * Take a starting copy for someone being let in offline on a phone that held this team's data before (2026-12-23): an
+ * account deleted or signed out leaves the team's streams on the phone. A stream downloaded here to the server's newest,
+ * and at least as new as the copy, is `kept` as it is: it is the server's own word. An older one, or one whose download
+ * was cut short, gives way to the copy in one commit, as the server's snapshot would take its place: the confirmed log
+ * inside the copy goes, and all of it when a gap would follow the copy. Unsent work stays, and none of it is a
+ * teammate's to replace: a join refuses a phone that holds any. Only the join calls this. A member's phone gives
+ * `SyncClient.adoptStartingCopy` no rule, so nothing a teammate sends ever takes the place of what the server gave a member.
+ */
+export function adoptAsNewcomer(client: CopyKeeper, copy: StartingCopy): Promise<'taken' | 'kept'> {
+  return client.adoptStartingCopy(copy, ({ cursor, checkpoint, whole }) => {
+    if (cursor > 0 && cursor >= copy.serverSeq && whole) return 'kept';
+    // What the log holds past the copy goes on from it only when this phone's own checkpoint, below which it holds no
+    // events, is not past the copy. With the cursor at 0 nothing says where the log begins.
+    const goesOn = cursor > 0 && checkpoint <= copy.serverSeq;
+    return { upto: goesOn ? copy.serverSeq : Number.MAX_SAFE_INTEGER, claimed: goesOn ? cursor : null };
+  });
+}
+
 /** What a newcomer's phone takes a copy into. */
 export interface StartingCopyTarget {
   languageId: string;
   language: {
     holdsCopy(): Promise<boolean>;
     /**
-     * `kept` (2026-12-23, `SyncClient.adoptAsNewcomer`): this phone already holds the stream from the server, whole and at
+     * `kept` (2026-12-23, `adoptAsNewcomer`): this phone already holds the stream from the server, whole and at
      * least as new as the copy, so nothing was taken and the stream is as good as copied.
      */
     adoptStartingCopy(copy: StartingCopy): Promise<CopyAdopted>;
