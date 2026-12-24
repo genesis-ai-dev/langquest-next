@@ -718,8 +718,8 @@ docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md):
   sample chapter for each language (`timing_samples`: Mark 1, John 3, Luke 2
   or Genesis 1 when timed, else the first chapter timed). A Global Viewer
   plays it, sees each verse light up at its timing, and says good, close or
-  off (`/api/timing-review`, `timing_reviews`). Open it from a tab signed in
-  to the ops dashboard.
+  off (`/api/timing-review`, `timing_reviews`). Open it while a tab is
+  signed in to the ops dashboard.
 
 ## Guide editor
 

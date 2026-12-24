@@ -49,12 +49,16 @@ Someone signed in to the web app on this host as a Global Viewer who has
 entered their code is let in at once: the page reads the app's session
 (read only; renewing it here would spend the app's refresh token). Anyone
 else signs in on the page with email and password, then enters the 6-digit
-code from their authenticator. That session is kept in the browser tab only
-(`sessionStorage`); closing the tab signs out. The page renews it once,
-however many of its reads ask at the same time, and only Supabase Auth's
+code from their authenticator. That session is kept in the open
+tabs only (`sessionStorage`); closing the last one signs out. A tab opened
+beside a signed-in one asks it for the session over a `BroadcastChannel` and
+opens at once, and Sign out in one signs out each
+([the decision](./decisions/2026-12-24-open-dashboard-tabs-share-one-sign-in.md)).
+A tab the browser has put to sleep to save memory cannot answer. The page
+renews the session once, however many of its reads and tabs ask at the same time, and only Supabase Auth's
 refusal of the refresh token ends it: a renewal that gets no answer or a
 server error keeps the sign-in, and the next load tries again
-(`pageSession.ts`). A Global Viewer with no
+(`server/dashboardSession.ts`). A Global Viewer with no
 authenticator yet is told to set one up in the app (Me, then Global Viewer);
 anyone else is told only that the page is for Global Viewers.
 
