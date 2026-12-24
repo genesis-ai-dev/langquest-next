@@ -5,63 +5,14 @@
  */
 import { capital, counted, esc } from './dom';
 import type { Editor } from './editor';
-import type { IssueWait, Waits } from './host';
+import type { Waits } from './host';
 import { likeOf, type Stage } from './model';
 import type { Past } from './moves';
+import { DAY, inOrder, rowsOf, runsOf, short, type Order, type Row } from './stuck';
 import { stayed } from './way';
 
 /** So many rows at first, and with each "Show more". */
 const SOME = 60;
-const DAY = 86_400;
-
-export type Order = 'old' | 'tries' | 'next';
-/** One row of the list. `run`: the run that takes it, 1 is the next one; a video's is worked out from its place in the line. */
-export interface Row {
-  key: string;
-  /** An issue's number, or a video's place in Past.items. */
-  issue?: number; video?: number;
-  /** Since when it is here, in seconds; null: no record says. */
-  since: number | null;
-  tries: number; run: number | null;
-  wait?: IssueWait;
-}
-
-/** What waits at a stage, in the order that the stage takes it. */
-export function rowsOf(stage: string, issues: readonly number[], waits: Waits | null): Row[] {
-  const each = waits?.each[stage]?.n;
-  return [
-    ...issues.map((n): Row => { const wait = waits?.issues[n]; return { key: `issue ${n}`, issue: n, since: wait?.since ?? null, tries: wait?.tries ?? 0, run: wait?.now ? 0 : wait?.run ?? null, ...(wait ? { wait } : {}) }; }),
-    ...(waits?.videos[stage] ?? []).map(([item, since], i): Row => ({ key: `video ${item}`, video: item, since, tries: waits!.tries[item] ?? 0, run: each ? Math.floor(i / each) + 1 : null }))
-  ];
-}
-/** The rows as a person wants them. Rows that are equal keep the order of the stage. */
-export function inOrder(rows: readonly Row[], order: Order): Row[] {
-  const age = (r: Row) => r.since ?? Infinity;
-  const at = (r: Row) => r.run ?? r.wait?.next ?? (r.wait?.held === 'group' ? 1e11 : r.wait?.held ? 1e12 : Infinity);
-  const by = (a: number, b: number) => (a === b ? 0 : a - b);
-  return [...rows].sort((a, b) => (order === 'old' ? by(age(a), age(b)) : order === 'tries' ? b.tries - a.tries || by(age(a), age(b)) : by(at(a), at(b))));
-}
-
-/** The next runs in numbers, and a sentence when something stops them. A stage where no run comes has none. */
-export function runsOf(stage: string, rows: readonly Row[], waits: Waits, clock: string): { counts: [n: number, words: string][]; stopped: string } {
-  const each = waits.each[stage];
-  const count = (test: (r: Row) => boolean) => rows.filter(test).length;
-  const some = (counts: [number, string][]) => counts.filter(([n]) => n);
-  if (stage !== 'fix') {
-    const videos = count((r) => r.video !== undefined);
-    if (!videos || !each) return { counts: [], stopped: '' };
-    const runs = Math.ceil(videos / each.n), about = each.about ? 'about ' : '';
-    return { counts: some([[Math.min(each.n, videos), `${about}in the next run${clock ? `, ${clock}` : ''}`], [runs > 1 ? runs : 0, `runs for all, ${each.about || !clock ? 'about ' : ''}one a day`]]), stopped: '' };
-  }
-  const full = count((r) => r.wait?.held === 'fixes');
-  return {
-    counts: some([
-      [count((r) => r.run === 0), 'Claude works on now'], [count((r) => r.run === 1), 'in the next run'], [count((r) => (r.run ?? 0) > 1), 'in later runs'],
-      [count((r) => !!r.wait?.next), 'at a set time'], [count((r) => r.wait?.held === 'group'), 'after their group'], [full, 'stopped']
-    ]),
-    stopped: full ? `${waits.fixes.wait} fixes wait for a yes, and the limit is ${waits.fixes.most}. Until then, Claude starts only what a person sent or asked.` : ''
-  };
-}
 
 export class Waiting {
   private waits: Waits | null = null;
@@ -96,7 +47,6 @@ export class Waiting {
   }
   listHtml(stage: Stage): string {
     if (this.shownFor !== stage.id) { this.shownFor = stage.id; this.most = SOME; }
-    if (!this.titles) void this.load();
     const rows = this.rows(stage), { waits } = this;
     const name = `<h2 class="name">${esc(stage.name)}</h2>`;
     if (!rows.length) return `${name}<p class="hint">Nothing waits here now.</p>`;
@@ -117,6 +67,12 @@ export class Waiting {
       + `<div class="chips orders" role="group" aria-label="The order of the list">${order('old', 'Oldest')}${order('tries', 'Most tries')}${canRun ? order('next', 'Next run') : ''}</div>${list}`
       + (sorted.length > this.most ? `<button class="add" data-wait="more">Show more (${sorted.length - this.most})</button>` : '');
   }
+  /** A row's title. The titles of the issues come a moment after the numbers. */
+  nameOf(r: Row): string {
+    if (r.issue === undefined) return this.past?.items[r.video!] ?? '';
+    if (!this.titles) void this.load();
+    return this.titles?.get(r.issue) ?? `LAN-${r.issue}`;
+  }
   private rowHtml(r: Row): string {
     const now = Date.now() / 1000, w = r.wait;
     const said = [
@@ -125,9 +81,8 @@ export class Waiting {
       ...(w && r.since !== null && r.since - w.made > DAY ? [`${stayed(now - w.made)} old`] : []),
       ...(r.run === 0 ? ['Claude works on it now'] : r.run === 1 ? ['next run'] : r.run ? [`run ${r.run}`] : w?.next ? [`next try ${clockOf(w.next * 1000)}`] : w?.held === 'fixes' ? ['stopped'] : w?.held ? ['after its group'] : [])
     ];
-    const name = r.issue !== undefined ? this.titles?.get(r.issue) ?? `LAN-${r.issue}` : this.past?.items[r.video!] ?? '';
     const age = r.since === null ? '' : `${w?.after ? '< ' : ''}${short(now - r.since)}`;
-    return `<button class="rev" data-wait="${r.key}"><time>${esc(age)}</time><span>${esc(name)}<small>${esc(said.join(' · '))}</small></span></button>`;
+    return `<button class="rev" data-wait="${r.key}"><time>${esc(age)}</time><span>${esc(this.nameOf(r))}<small>${esc(said.join(' · '))}</small></span></button>`;
   }
   /** The heading over the rows of one run. */
   private runName(stage: string, r: Row): string {
@@ -150,7 +105,7 @@ export class Waiting {
   /** Draws the list again when it shows. A person who types in the process keeps their place. */
   again(): void {
     const { editor } = this;
-    if (editor.panelName === 'stage' && this.shows(editor.stage(editor.selected))) editor.panel.draw();
+    if (editor.panelName === 'throughput' || (editor.panelName === 'stage' && this.shows(editor.stage(editor.selected)))) editor.panel.draw();
   }
 
   press(does: string): void {
@@ -170,8 +125,6 @@ export class Waiting {
   }
 }
 
-/** A time that is long or short at a glance: "5 h", "83 days". */
-const short = (seconds: number) => (seconds < 2 * DAY ? `${Math.max(1, Math.round(seconds / 3600))} h` : `${Math.round(seconds / DAY)} days`);
 const clockOf = (ms: number) => {
   const d = new Date(ms), clock = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const days = Math.round((new Date(ms).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);

@@ -65,6 +65,35 @@ export function fixRuns(asked: readonly string[], order: readonly OrderRow[], fi
   return out;
 }
 
+/** The stages where work that comes a second time is work that was not good enough the first time. */
+const ROUND = new Set(['fix', 'tests', 'may', 'yes', 'answer', 'merge', 'look', 'change', 'testfilm', 'vperson']);
+/** The moves of the last days from stage to stage, and how many of them brought work back to a stage. */
+export function flowOf(past: Past, line: WaitFacts['line']): Waits['flow'] {
+  const been = new Map<number, Set<string>>();
+  const at = (item: number) => {
+    let set = been.get(item);
+    if (!set) {
+      been.set(item, set = new Set());
+      // An issue's records go back further than the moves.
+      if (item >= past.videos) for (const s of line?.[past.items[item]!] ?? []) { const to = seconds(s.at) < past.from ? stageAfter({ ...s, at: 0 }, false) : null; if (to) set.add(to); }
+    }
+    return set;
+  };
+  for (const [item, stage] of past.start) at(item).add(stage);
+  const out = new Map<string, [from: string, to: string, all: number, again: number]>();
+  for (const [, item, from, to] of past.moves) {
+    const set = at(item);
+    if (from && to) {
+      const row = out.get(`${from}/${to}`) ?? [from, to, 0, 0];
+      row[2] += 1;
+      if (ROUND.has(to) && set.has(to)) row[3] += 1;
+      out.set(`${from}/${to}`, row);
+    }
+    set.add(to);
+  }
+  return [...out.values()];
+}
+
 /** Since when an issue is at its stage, and how many times Claude took it. */
 export function issueWait(i: IssueFacts, stage: string, steps: readonly LineStep[]): IssueWait {
   const film = sourceOf(i) === 'film';
@@ -82,7 +111,8 @@ export function waitsOf(issues: readonly IssueFacts[], at: ReadonlyMap<number, s
   const open = issues.filter(isOpen), inFix = open.filter((i) => at.get(i.n) === 'fix');
   const fixesWait = prs.filter((p) => p.state === 'open' && p.team).length;
   const runs = facts.order && fixRuns(inFix.filter((i) => i.asked).map((i) => `LAN-${i.n}`), facts.order, fixesWait);
-  const out: Waits = { issues: {}, videos: {}, ids: [], tries: {}, each: { fix: { n: FIX_RUN.each } }, fixes: { wait: fixesWait, most: FIX_RUN.fixes } };
+  const out: Waits = { issues: {}, videos: {}, ids: [], tries: {}, each: { fix: { n: FIX_RUN.each } }, fixes: { wait: fixesWait, most: FIX_RUN.fixes },
+    flow: flowOf(past, facts.line), days: Math.max(1, (now - past.from) / 86_400) };
   for (const i of open) {
     const id = `LAN-${i.n}`, stage = at.get(i.n) ?? '', steps = facts.line?.[id] ?? [], wait = issueWait(i, stage, steps);
     if (stage === 'fix') {

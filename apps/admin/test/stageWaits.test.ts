@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { FIX_MAX, FIX_PULLS_MAX, fixPullsWaiting, orderToTake, orderWhilePullsWait } from '../../../scripts/user-issues-fix.mjs';
 import type { Waits } from '../map/host';
-import { inOrder, rowsOf, runsOf } from '../map/waits';
+import { alarmsOf, bandOf, inOrder, rowsOf, runsOf, shareBand, trafficOf, type Row } from '../map/stuck';
+import { TODAY } from '../map/today';
 import { fixPrs } from '../src/sources/fixes';
 import type { LineStep } from '../src/sources/issueLine';
 import { stageMapData, type IssueFacts, type StageFacts } from '../src/sources/stageMap';
-import { FIX_RUN, fixRuns, issueWait, type OrderRow } from '../src/sources/stageWaits';
+import { FIX_RUN, fixRuns, flowOf, issueWait, type OrderRow } from '../src/sources/stageWaits';
 import { usualDay } from '../src/sources/videoStages';
 import { VS_LOGIC } from '../src/pageVideoStages';
 import type { Videos } from '../src/sources/videos';
@@ -110,5 +111,36 @@ describe('what waits at each stage', () => {
     expect(said('yes', [1]).counts).toEqual([]);
     const full: Waits = { ...waits!, issues: { 1: { made: 0, since: 0, tries: 0, held: 'fixes' } }, fixes: { wait: 14, most: 10 } };
     expect(said('fix', [1], full)).toEqual({ counts: [[1, 'stopped']], stopped: '14 fixes wait for a yes, and the limit is 10. Until then, Claude starts only what a person sent or asked.' });
+  });
+});
+
+describe('"Show throughput"', () => {
+  const past = (moves: [number, number, string | null, string | null][], start: [number, string][] = []) =>
+    ({ from: S - 3 * DAY, now: S, videos: 1, items: ['A video (en)', 'LAN-1', 'LAN-2'], start, moves }) as unknown as Parameters<typeof flowOf>[0];
+
+  it('counts the work on each way, and what comes to a stage for a second time', () => {
+    const flow = flowOf(past([[S - 9, 1, 'fix', 'good'], [S - 8, 1, 'good', 'fix'], [S - 7, 1, 'fix', 'good'], [S - 6, 2, 'who', 'fix']], [[1, 'fix'], [2, 'who']]), undefined);
+    expect(flow).toEqual([['fix', 'good', 2, 1], ['good', 'fix', 1, 1], ['who', 'fix', 1, 0]]);
+  });
+
+  it('puts the work on the lines of the map, and leaves out a line with almost none', () => {
+    const traffic = trafficOf(TODAY, [['who', 'fix', 10, 4], ['fix', 'good', 2, 0]]);
+    expect([...traffic.values()]).toEqual([{ all: 10, again: 4 }]);
+    expect([...traffic.keys()][0]).toMatch(/^who\//);
+  });
+
+  it('gives a darker color to a longer time and to more work that came back', () => {
+    expect([1, 2, 6.9, 7, 27, 28].map((days) => bandOf(days * DAY))).toEqual([0, 1, 1, 2, 2, 3]);
+    expect([0, 0.19, 0.2, 0.4, 0.7, 1].map(shareBand)).toEqual([0, 0, 1, 2, 3, 3]);
+  });
+
+  it('names each stage to look at once, the worst first, and says why', () => {
+    const rows = (n: number, days: number, tries = 0): Row[] => Array.from({ length: n }, (_, i) => ({ key: `issue ${i + 1}`, issue: i + 1, since: S - days * DAY, tries, run: null }));
+    const waits = { issues: {}, videos: {}, ids: {}, tries: {}, each: {}, fixes: { wait: 0, most: 10 }, flow: [['good', 'fix', 20, 12]], days: 3 } as unknown as Waits;
+    const alarms = alarmsOf(new Map([['fix', rows(9, 1, 6)], ['start', rows(30, 20)], ['live', rows(4, 40)]]), waits, S);
+    expect(alarms).toEqual([
+      { stage: 'start', words: '30 of 30 wait more than 7 days', band: 3 },
+      { stage: 'fix', words: '6 of 10 came back. LAN-1: 6 tries', band: 2 }
+    ]);
   });
 });

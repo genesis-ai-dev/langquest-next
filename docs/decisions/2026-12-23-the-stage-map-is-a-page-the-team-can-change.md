@@ -77,3 +77,23 @@ yes before the merge. A draft is still only a plan. Considered: the button
 "Send to the fix team", which may not change the scripts and workflows that
 are the process, so it could only make today's map untrue; and more power for
 that team, which would let it change the rules that hold it.
+
+Amended (2026-12-24, Caleb Koster): the map knows layout from process. Before,
+every change on today's map started a draft, also when a person only moved a
+stage to read the map better. Now a change of the layout stays on today's map
+and the whole team sees it; "as soon as the process changes, it becomes a
+draft". The layout is kept as one more draft that the menu does not show, so
+there is no migration. The cost: two people who move things at the same moment
+do not merge; the second one sees the layout of the first.
+
+Amended (2026-12-24, Caleb Koster): the line over the map with "Make this the
+real process" is gone: he found it noisy. A draft has "Save" and "Apply", as in
+other programs, and the warning comes when a person presses "Apply". The
+steps after that did not change: Claude, a pull request, and a person's yes.
+
+Amended (2026-12-24, Caleb Koster): suggestions show one at a time, each as if
+only that one was accepted; "See all together" is still there. Together, nobody
+could see which change came from which suggestion. A drag on an empty place
+selects stages with a box, as in draw.io, and no longer moves the map: a
+trackpad does that with two fingers. An area grows upward when a person lifts a
+stage above its edge; before, the stage went down again.

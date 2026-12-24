@@ -1,38 +1,44 @@
 /**
- * The state of the page and the one way in for each change (docs/stage-map.md): a change starts a draft when today's
- * map is open, can be undone, becomes a version, and is drawn. The parts of the page know each other through here.
+ * The state of the page and the one way in for each change (docs/stage-map.md): a change of the process starts a draft
+ * when today's map is open, and a change of the layout does not. Each can be undone, becomes a version, and is drawn. The parts of the page know each other through here.
  */
 import { findingsOf, NO_LIVE, type Finding, type Live } from './checks';
 import type { Chat } from './chat';
 import type { Drafts } from './drafts';
 import type { Full } from './full';
+import type { Group } from './group';
 import type { Hand } from './hand';
 import type { Host } from './host';
 import type { Ideas } from './ideas';
+import { sameProcess } from './layout';
 import type { Menus } from './menus';
 import { allExits, copyOf, stageOf, type Exit, type Stage, type StageMap } from './model';
 import type { Panel } from './panel';
 import type { Real } from './real';
 import type { Replay } from './replay';
 import type { Point } from './shape';
+import type { Signs } from './signs';
+import type { Top } from './top';
 import type { View } from './view';
 import type { Waiting } from './waits';
 import type { Walk } from './walk';
 
-/** Another map shown in place of the person's own, which stays safe: an earlier version, or Claude's suggestions. */
+/** Another map shown in place of the person's own, which stays safe: an earlier version, today's map beside a draft, or suggestions. */
 export interface Look {
-  of: 'version' | 'ideas';
+  of: 'version' | 'ideas' | 'today';
   map: StageMap;
   /** The version that is open. */
   version?: string;
   added: Set<string>;
   changed: Set<string>;
+  /** Stages that the draft does not have. */
+  gone?: Set<string>;
   /** Lines that are new, by key. */
   lines: Set<string>;
   /** The numbers of the suggestions that change a stage. */
   marks: Record<string, number[]>;
 }
-export type PanelName = 'stage' | 'checks' | 'history' | 'ideas' | 'follow' | 'real';
+export type PanelName = 'throughput' | 'stage' | 'checks' | 'history' | 'ideas' | 'follow' | 'differences';
 export type Author = 'You' | 'Claude';
 export interface CommitOptions {
   by?: Author;
@@ -41,6 +47,8 @@ export interface CommitOptions {
   panel?: boolean;
   /** The map before, when it was already changed while a person dragged. */
   before?: string;
+  /** A stage that keeps its place on the screen. */
+  still?: string;
 }
 export interface Line { key: string; stage: Stage; exit: Exit }
 
@@ -76,12 +84,19 @@ export class Editor {
   chat!: Chat;
   ideas!: Ideas;
   real!: Real;
+  group!: Group;
+  top!: Top;
   waiting!: Waiting;
+  signs!: Signs;
   walk!: Walk;
   replay!: Replay;
 
-  constructor(readonly root: ShadowRoot, readonly host: Host, readonly today: StageMap) {
-    this.map = copyOf(today);
+  /** Today's map, with the layout that the team gave it (layout.ts). */
+  today: StageMap;
+
+  constructor(readonly root: ShadowRoot, readonly host: Host, /** today.ts */ readonly written: StageMap) {
+    this.today = copyOf(written);
+    this.map = copyOf(written);
   }
 
   /** An element of the page, which is there from the start. */
@@ -90,6 +105,8 @@ export class Editor {
   }
   /** The map on the screen: the person's own, or the one they look at. */
   get shown(): StageMap { return this.look?.map ?? this.map; }
+  /** What the map marks as new or changed: in the map they look at, or in the draft while its differences are listed. */
+  get marked(): Pick<Look, 'added' | 'changed' | 'gone' | 'lines'> | null { return this.look ?? (this.panelName === 'differences' ? this.real.marks : null); }
   /** Whether a person can change the map now. */
   get free(): boolean { return !this.look && !this.walk.on && !this.replay.on; }
   get canUndo() { return this.done.length > 0; }
@@ -109,12 +126,12 @@ export class Editor {
   /** Makes one change. Answers whether anything is different. */
   commit(what: string | string[], change: ((map: StageMap) => void) | null, options: CommitOptions = {}): boolean {
     if (!this.free) return false;
-    const { by = 'You', glide = false, panel = true } = options;
+    const { by = 'You', glide = false, panel = true, still } = options;
     if (!options.before) this.view.holdLines();
     const before = options.before ?? JSON.stringify(this.map);
     change?.(this.map);
     if (JSON.stringify(this.map) === before) { this.view.draw(); return false; }
-    if (this.drafts.open === 'today') this.drafts.startFrom(JSON.parse(before) as StageMap);
+    if (this.drafts.open === 'today' && !sameProcess(this.today, this.map)) this.drafts.startFrom(JSON.parse(before) as StageMap);
     const words = Array.isArray(what) ? what : [what];
     this.done.push([before, words[words.length - 1] ?? '']);
     if (this.done.length > 120) this.done.shift();
@@ -122,7 +139,7 @@ export class Editor {
     const wasBad = new Set(this.findings.filter((f) => f.bad).map((f) => f.key));
     if (!stageOf(this.map, this.selected)) this.selected = null;
     if (!this.lineOf(this.line)?.exit.to) this.line = null;
-    this.view.draw({ glide });
+    this.view.draw({ glide, still });
     this.view.holdLines();
     this.drafts.keep(by, words);
     if (panel) this.panel.draw();
@@ -153,6 +170,7 @@ export class Editor {
     this.done = [];
     this.undone = [];
     this.selected = this.line = null;
+    this.group.clear();
     if (this.panelName === 'stage') this.panelName = null;
     this.view.draw();
     this.panel.draw();
@@ -162,12 +180,14 @@ export class Editor {
   /** Shows another map in place of the person's own, or their own again. */
   setLook(look: Look | null): void {
     this.selected = this.line = null;
+    this.group.clear();
     this.look = look;
     this.view.draw({ glide: true });
     this.panel.draw();
   }
   closeLook(): void {
     if (this.look?.of === 'ideas') this.ideas.close();
+    else if (this.look?.of === 'today') this.real.showToday(false);
     else if (this.look) { this.el('look').hidden = true; this.setLook(null); }
   }
 
@@ -176,6 +196,7 @@ export class Editor {
     if (this.walk.on) { this.walk.lead(id); return; }
     this.leaveField();
     this.line = null;
+    this.group.clear();
     this.selected = id;
     // While a person looks at suggestions, a stage leads to its suggestion.
     if (this.look?.of === 'ideas') this.ideas.lead(id);
@@ -188,6 +209,7 @@ export class Editor {
   selectLine(key: string, at: Point | null, part: number | null = null, wholeWire = false): void {
     this.leaveField();
     this.selected = null;
+    this.group.clear();
     if (key !== this.line || wholeWire) this.alone = false;
     this.line = key;
     this.lineAt = at;

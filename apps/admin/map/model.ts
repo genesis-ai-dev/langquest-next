@@ -74,6 +74,8 @@ export interface StageMap {
   stages: Stage[];
   /** Checks a person hid (checks.ts Finding.key). */
   hidden?: string[];
+  /** Only in the team's layout of today's map: the layout that today.ts had when the team changed it (layout.ts). */
+  placedFrom?: Record<string, string>;
 }
 
 export const WHEN = ['At once', 'Every 15 minutes', 'Every hour', 'Every night at 3 AM', 'Every day at 9 AM', 'Every Monday at 9 AM'];

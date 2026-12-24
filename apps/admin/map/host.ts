@@ -31,6 +31,9 @@ export interface Waits {
   each: Record<string, { n: number; about?: true }>;
   /** The fix team's pull requests that wait for a yes, and how many may wait before it stops new fixes. */
   fixes: { wait: number; most: number };
+  /** The moves from stage to stage in the last `days` days: how many, and how many came to a stage that the issue or the video had been at before. */
+  flow: [from: string, to: string, all: number, again: number][];
+  days: number;
 }
 
 export interface Version { id: string; at: number; by: string; what: string[]; map: StageMap; name?: string }

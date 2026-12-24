@@ -1,13 +1,15 @@
 /**
- * Drafts and versions (docs/stage-map.md). Today's map never changes on the page: the first change starts a draft,
- * and every change makes a version of it. A draft is kept in the browser at once, and a moment later with the team's
+ * Drafts and versions (docs/stage-map.md). The process on today's map never changes on the page: the first change of it
+ * starts a draft, and every change makes a version of it. The layout of today's map is kept as a draft is, under an id
+ * of its own (layout.ts). A draft is kept in the browser at once, and a moment later with the team's
  * drafts (ops.map_drafts), where every admin finds it.
  */
 import { capital, esc, icon } from './dom';
 import type { Author, Editor } from './editor';
 import type { Version } from './host';
+import { LAYOUT_ID, placesOf, sameProcess, withLayout } from './layout';
 import { copyOf, isMap, type StageMap } from './model';
-import type { Sent } from './request';
+import { processDifferences, type Sent } from './request';
 import { difference } from './steps';
 
 interface Draft {
@@ -52,6 +54,8 @@ export class Drafts {
   }
 
   private get draft(): Draft | undefined { return this.drafts.get(this.open); }
+  /** What the history shows: the open draft, or the layout of today's map. */
+  private get kept(): Draft | undefined { return this.draft ?? this.drafts.get(LAYOUT_ID); }
   get name(): string { return this.draft?.name ?? "Today's map"; }
 
   /** Takes the drafts of this browser, then those of the team. */
@@ -61,9 +65,11 @@ export class Drafts {
       for (const d of kept?.drafts ?? []) if (d?.id && isMap(d.map) && Array.isArray(d.versions)) this.drafts.set(d.id, d);
       if (kept?.open && this.drafts.has(kept.open)) this.open = kept.open;
     } catch { /* A store that cannot be read is an empty one. */ }
-    if (this.draft) this.editor.map = copyOf(this.draft.map);
+    this.takeLayout();
+    this.editor.map = copyOf(this.draft?.map ?? this.editor.today);
     await this.readShared();
   }
+  private takeLayout(): void { this.editor.today = withLayout(this.editor.written, this.drafts.get(LAYOUT_ID)?.map); }
   private async readShared(): Promise<void> {
     if (!this.editor.host.shared) return;
     try {
@@ -73,6 +79,7 @@ export class Drafts {
         if (!isMap(s.map) || mine?.unsent || (mine && mine.sent === s.version)) continue;
         this.drafts.set(s.id, { id: s.id, name: s.name, at: s.at, map: s.map, versions: [{ id: s.version, at: s.at, by: s.by, what: ['The last version'], map: s.map }], sent: s.version });
         if (this.open === s.id) this.editor.openMap(s.map);
+        if (s.id === LAYOUT_ID) { this.takeLayout(); if (this.open === 'today') this.editor.openMap(this.editor.today); }
       }
       // A draft somebody removed goes here too, unless it holds something nobody else has.
       for (const [id, d] of this.drafts) if (d.sent && !d.unsent && !list.some((s) => s.id === id)) { this.drafts.delete(id); if (this.open === id) this.show('today'); }
@@ -104,17 +111,18 @@ export class Drafts {
     void this.saveNow();
     return last;
   }
-  /** The first change to today's map starts a draft. */
+  /** The first change to the process of today's map starts a draft. */
   startFrom(before: StageMap): void {
     const draft = this.add(before, "today's map");
-    this.editor.say(`This is now ${draft.name}. Today's map stays as it is.`);
+    this.editor.say(`This changes the process, so it is now ${draft.name}. Today's map stays as it is.`);
   }
   /** Keeps the map as it is now as a version. A change by Claude is always a version of its own. */
   keep(by: Author, what: string[]): void {
-    const { draft } = this;
+    if (this.open === 'today') this.keepLayout();
+    const draft = this.kept;
     if (!draft) return;
     const now = Date.now();
-    draft.map = copyOf(this.editor.map);
+    draft.map = this.draft ? copyOf(this.editor.map) : { ...copyOf(this.editor.today), placedFrom: placesOf(this.editor.written) };
     draft.at = now;
     draft.unsent = true;
     const last = draft.versions[draft.versions.length - 1];
@@ -126,11 +134,32 @@ export class Drafts {
     this.save();
   }
 
+  /** Today's map has the layout that the person sees now, for the whole team. */
+  private keepLayout(): void {
+    const first = !this.drafts.has(LAYOUT_ID);
+    this.editor.today = copyOf(this.editor.map);
+    if (first) this.drafts.set(LAYOUT_ID, { id: LAYOUT_ID, name: "Layout of today's map", at: Date.now(), map: this.editor.today, sent: null, versions: [{ id: freshId(), at: Date.now(), by: 'You', what: ['The layout before'], map: copyOf(this.editor.written) }] });
+    if (!this.told) this.editor.say('Only the layout is different, so this is still today\'s map. The team sees it too.');
+    this.told = true;
+  }
+  private told = false;
+  /** Gives today's map the layout of the open draft, whose process is the same, and opens it. */
+  useLayout(): void {
+    const { draft, editor } = this;
+    if (!draft || !sameProcess(editor.today, draft.map)) return;
+    const map = copyOf(draft.map);
+    const { name } = draft;
+    this.show('today');
+    this.told = true;
+    editor.commit(`Took the layout of "${name}"`, () => { editor.map = map; }, { glide: true });
+    editor.say("Today's map has this layout now, for the whole team.");
+  }
+
   // ---- keeping ----
 
   private say(text: string): void { this.editor.el('saved').textContent = text; }
   private save(): void {
-    if (this.open !== 'today') this.say('Saving…');
+    if (this.open !== 'today' || this.drafts.get(LAYOUT_ID)?.unsent) this.say('Saving…');
     clearTimeout(this.saving);
     this.saving = setTimeout(() => { void this.saveNow(); }, SAVE_MS);
   }
@@ -138,7 +167,7 @@ export class Drafts {
   private async saveNow(): Promise<boolean> {
     const here = this.keepHere();
     const there = await this.send();
-    if (this.open === 'today') this.say('');
+    if (this.open === 'today' && !this.drafts.has(LAYOUT_ID)) this.say('');
     else this.say(there ? 'Saved' : here ? 'Saved in this browser' : 'Not saved. Keep this page open.');
     return there || here;
   }
@@ -173,6 +202,11 @@ export class Drafts {
   /** Somebody else changed the draft at the same time: this person's work goes on as a draft of its own. */
   private split(draft: Draft): void {
     this.drafts.delete(draft.id);
+    if (draft.id === LAYOUT_ID) {
+      this.editor.say('Somebody else changed the layout at the same time. You see theirs now.');
+      void this.readShared();
+      return;
+    }
     const open = this.open === draft.id;
     const mine: Draft = { ...draft, id: freshId(), name: `${draft.name}, mine`.slice(0, 60), sent: null, unsent: true };
     this.drafts.set(mine.id, mine);
@@ -183,7 +217,7 @@ export class Drafts {
     void this.readShared();
   }
   private async readVersions(): Promise<void> {
-    const { draft } = this;
+    const draft = this.kept;
     const { shared } = this.editor.host;
     if (!shared || !draft?.sent || draft.full) return;
     try {
@@ -230,8 +264,8 @@ export class Drafts {
     const { draft } = this;
     const when = (at: number) => new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     const row = (d: Draft) => `<button data-open="${esc(d.id)}">${icon('arrange')}<span>${esc(d.name)}${d === draft ? ' (open)' : ''}<small>${esc(when(d.at))}</small></span></button>`;
-    const html = `<button data-open="today">${icon('lock')}<span>Today's map<small>How it works now. It does not change.</small></span></button>`
-      + [...this.drafts.values()].sort((a, b) => b.at - a.at).map(row).join('')
+    const html = `<button data-open="today">${icon('lock')}<span>Today's map<small>How it works now. You can change its layout.</small></span></button>`
+      + [...this.drafts.values()].filter((d) => d.id !== LAYOUT_ID).sort((a, b) => b.at - a.at).map(row).join('')
       + `<p>${draft ? `"${esc(draft.name)}". ` : ''}Each change is saved by itself.</p><button data-new="1">${icon('plus')}<span>${draft ? 'New draft from this one' : 'New draft'}</span></button>`
       + (draft ? `<button data-rename="1">${icon('check')}<span>Rename</span></button><button data-delete="1" class="c-red">${icon('close')}<span>Delete this draft</span></button>` : '');
     editor.menus.openUnder(button, html, (d) => {
@@ -257,9 +291,12 @@ export class Drafts {
   // ---- the history ----
 
   historyHtml(): string {
-    const { draft, editor } = this;
-    if (!draft) return "<p>Today's map does not change. When you change something, a draft starts, and its versions show here.</p>";
-    const { text } = difference(editor.today, editor.map);
+    const { editor } = this;
+    const draft = this.kept;
+    const today = this.open === 'today';
+    const about = "<p>This is how the work goes now. When you move a stage or a line, today's map keeps the new layout. When you change the process, a draft starts.</p>";
+    if (!draft) return about;
+    const n = today ? 0 : processDifferences(editor.today, editor.map).length;
     let lastDay = '';
     const rows = [...draft.versions].reverse().map((v) => {
       const heading = day(v.at) === lastDay ? '' : `<h3>${esc(day(v.at))}</h3>`;
@@ -267,11 +304,13 @@ export class Drafts {
       return `${heading}<button class="rev" data-version="${esc(v.id)}"${editor.look?.version === v.id ? ' aria-current="true"' : ''}><time>${esc(clock(v.at))}</time><span>${v.name ? `<b>${esc(v.name)}</b><br>` : ''}${esc(v.what[v.what.length - 1])}`
         + `<small>${esc(v.by)}${v.what.length > 1 ? `, and ${v.what.length - 1} more` : ''}</small></span></button>`;
     }).join('');
+    if (today) return `${about}${rows}`;
     return '<p class="buttons"><button class="pill" data-name-version>Name this version</button><button class="pill" data-copy-changes>Copy my changes</button></p>'
-      + `<p class="hint">${text.length ? `${text.length} ${text.length === 1 ? 'difference' : 'differences'} from today's map.` : "No difference from today's map, except the places."}</p>${rows}`;
+      + `<p class="hint">${n ? `${n} ${n === 1 ? 'difference' : 'differences'} from today's map.` : "The process is the same as on today's map."}</p>${rows}`;
   }
   press(d: DOMStringMap, button: HTMLElement): void {
-    const { draft, editor } = this;
+    const { editor } = this;
+    const draft = this.kept;
     if (!draft) return;
     if (d.version) {
       const version = draft.versions.find((v) => v.id === d.version);
