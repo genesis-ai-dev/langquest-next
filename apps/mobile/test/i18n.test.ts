@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { addCatalog, currentLanguage, showLanguage, t } from '../src/i18n';
 import { elide } from '../src/i18n/elision';
-import { formatClock, formatDay, formatNumber, joinAnd } from '../src/i18n/format';
+import { formatClock, formatDay, formatNumber, joinAnd, nameInSentence } from '../src/i18n/format';
 import { lowerOwnWords } from '../src/i18n/ownWords';
 import { catalogFor, pickLanguage, UI_LANGUAGES } from '../src/i18n/languages';
 import { fallbackRule } from '../src/i18n/plurals';
@@ -458,12 +458,28 @@ describe('the app\'s own words in small letters inside a sentence', () => {
   it('is done in French, on what t() returns', () => {
     expect(inLanguage('fr', lines)).toMatchObject({
       records: expect.stringMatching(/^Ruth l’enregistre en anglais —/) as string,
-      make: 'Enregistrer x de Kabwa vers anglais',
+      make: 'Enregistrer x de Kabwa vers l’anglais',
       guide: 'Pas de guide en français pour ce passage. Il montre l’anglais.',
       bibles: 'Bibles en anglais, Kabwa et français', team: 'Bibles en Kabwa', asked: 'demandé à quelqu’un',
       alone: expect.stringMatching(/^Vous \/ Anglais \/ Langue\s: Anglais\. /) as string
     });
     expect(inLanguage('fr', () => t('passage.path.status.askedWho', { who: t('common.you') }))).toBe('demandé à vous');
+  });
+
+  it('puts the French article after "vers", before a language the app names', () => {
+    const into = (name: () => string) => inLanguage('fr', () => t('passage.path.madeName', { what: 'x', from: 'Kabwa', into: name() }));
+    expect(into(english)).toBe('x de Kabwa vers l’anglais');
+    expect(into(() => t('uiLanguage.names.fr'))).toBe('x de Kabwa vers le français');
+    expect(into(() => t('uiLanguage.names.zhHans'))).toBe('x de Kabwa vers le chinois (simplifié)');
+    // The app knows its own names in h: two keep "le", one takes "l’".
+    expect(into(() => t('uiLanguage.names.ha'))).toBe('x de Kabwa vers le haoussa');
+    expect(into(() => t('uiLanguage.names.hi'))).toBe('x de Kabwa vers le hindi');
+    expect(into(() => t('admin.languageNames.heb'))).toBe('x de Kabwa vers l’hébreu');
+    // A team's own name, as typed.
+    expect(into(() => 'Adele')).toBe('x de Kabwa vers Adele');
+    // A check's saved name, read back inside a sentence (format.ts), keeps the article it has.
+    expect(inLanguage('fr', () => nameInSentence('Vérifier x de Kabwa vers l’anglais'))).toBe('vérification de x de Kabwa vers l’anglais');
+    expect(inLanguage('fr', () => nameInSentence('Vérifier x de Kabwa vers le français'))).toBe('vérification de x de Kabwa vers le français');
   });
 
   it('is done in Spanish', () => {
