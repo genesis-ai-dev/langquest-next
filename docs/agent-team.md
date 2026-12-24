@@ -402,8 +402,9 @@ now, nothing is pushed, and the try ends as one that failed.
 flowchart TD
   F["Job follow, each 15 minutes, first in the run<br/>open pull requests with agent-merge"] --> Q{What is wrong?}
   Q -->|nothing, or checks still run| N[Nothing]
-  Q -->|checks failed, first time| RR["Run the failed jobs again<br/>(a flaky test)"]
-  Q -->|checks failed again after that| FX
+  Q -->|"checks failed, and the branch<br/>is behind main"| UP
+  Q -->|"checks failed, first time,<br/>with main as it is now"| RR["Run the failed jobs again<br/>(a flaky test)"]
+  Q -->|checks failed again after either| FX
   Q -->|conflict with main| FX["Back to the issue's manager<br/>with the failed jobs' logs:<br/>it changes the code"]
   Q -->|out of the merge queue,<br/>or no merge in 24 hours| UP["Merge main into the branch<br/>and turn auto-merge on again"]
   FX --> G{"The same gate"}
@@ -418,6 +419,10 @@ flowchart TD
   hidden line (`<!-- agent-team: try 2 rerun ... -->`), which
   `triesOf()` in `scripts/agent-team.mjs` reads; `nextStep()` decides the
   action, in code.
+- A check can fail for a reason that is in the older main it ran with, not in
+  the fix, and a rerun uses that same main. So failed checks on a branch that
+  is behind main get main merged in first (`behindMain()`); only when they
+  fail again does the manager change the code.
 - A change by the manager goes through check, pictures, reviewer and gate
   as a new fix does. The gate reads the whole fix against main, so the
   rule is the same. LangQuest's GitHub App pushes it, so its checks start.
