@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { IssueWay } from '../map/host';
 import { TODAY } from '../map/today';
 import { findIssues, stayed, summary, withNow, wordsOf } from '../map/way';
 import { wayOf, type WayFlow, type WayIssue } from '../src/sources/issueWay';
+
+// A map that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('../../../scripts/flow.json', () => import('../../../scripts/testFlow.json'));
 
 const M = 60, H = 3600, MADE = Date.UTC(2026, 11, 20, 12) / 1000;
 const iso = (after: number) => new Date((MADE + after) * 1000).toISOString();

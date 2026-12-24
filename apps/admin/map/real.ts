@@ -1,14 +1,15 @@
 /**
  * From a draft to the real process (docs/stage-map.md): the list of what a draft changes from today's map, and
- * "Apply". Nothing is said until the person presses Apply; then a question says what will happen, and Claude opens in
- * a new tab with the message ready. Only the person sends it there.
+ * "Apply". Nothing is said until the person presses Apply; then a question says what will happen, and Claude checks the
+ * draft (launch.ts). Where Claude's check cannot do it, Claude Code opens in a new tab with a message ready.
  */
 import { findingsOf } from './checks';
 import { counted, esc, icon } from './dom';
 import type { Editor, Look } from './editor';
 import { layoutDifference } from './layout';
+import { Launches } from './launch';
 import { copyOf, stageOf } from './model';
-import { processDifferences, realDifferences, requestText, shortRequest, type One } from './request';
+import { processDifferences, realDifferences, shortRequest, type One } from './request';
 import { newLines } from './steps';
 
 export class Real {
@@ -20,6 +21,8 @@ export class Real {
   /** What the draft adds and changes, for the marks on the map. */
   marks: Pick<Look, 'added' | 'changed' | 'lines'> = { added: new Set(), changed: new Set(), lines: new Set() };
 
+  private readonly launches: Launches;
+
   constructor(private readonly editor: Editor) {
     editor.el('differences').addEventListener('click', () => { this.at = -1; editor.openPanel(editor.panelName === 'differences' ? null : 'differences'); });
     editor.el('apply').addEventListener('click', () => this.ask());
@@ -29,6 +32,7 @@ export class Real {
       if (does) this.answer(does);
       else if (ev.target === sure) sure.close();
     });
+    this.launches = new Launches(editor, sure);
     // The map's own keys stay out of the question.
     sure.addEventListener('keydown', (ev) => ev.stopPropagation());
   }
@@ -45,7 +49,10 @@ export class Real {
     const isNew = (id: string) => !stageOf(editor.today, id);
     this.marks = { added: new Set([...about].filter(isNew)), changed: new Set([...about].filter((id) => !isNew(id))), lines: n ? newLines(editor.today, editor.map) : new Set() };
     const button = editor.el('differences');
-    button.hidden = editor.el('apply').hidden = !any;
+    button.hidden = !any;
+    const apply = editor.el('apply');
+    apply.hidden = !any && !this.launches.works;
+    apply.textContent = this.launches.label;
     button.textContent = n ? counted(n, 'difference', 'differences') : 'Layout only';
     if (!any && editor.panelName === 'differences') editor.panelName = null;
   }
@@ -96,13 +103,14 @@ export class Real {
     const old = new Set(findingsOf(editor.today, editor.live).filter((f) => f.bad).map((f) => f.key));
     return findingsOf(editor.map, editor.live).filter((f) => f.bad && !old.has(f.key)).map((f) => f.text);
   }
-  private ask(): void {
-    const { editor, faults } = this;
+  private ask(again = false): void {
+    const { editor, launches } = this;
     editor.leaveField();
     editor.closeLook();
+    if (launches.works || (launches.speaks && !again)) { launches.show(); return; }
+    const { faults } = this;
     const sent = editor.drafts.last;
     if (!sent) return;
-    const words = realDifferences(editor.today, editor.map);
     const cancel = '<button class="pill" data-sure="no">Cancel</button>';
     const sure = editor.el<HTMLDialogElement>('sure');
     const apply = (inside: string) => `<div class="buttons">${inside}</div>`;
@@ -114,18 +122,25 @@ export class Real {
     sure.innerHTML = faults.length
       ? `<h2 id="sure-name">"${esc(sent.name)}" cannot work yet</h2><p>Correct this first:</p><ol>${faults.map((f) => `<li>${esc(f)}</li>`).join('')}</ol>${apply(`${cancel}<button class="pill main" data-sure="checks">Show me where</button>`)}`
       : `<h2 id="sure-name">Apply "${esc(sent.name)}"?</h2><p>This changes how the agents work: ${counted(this.differences.length, 'difference', 'differences')} from today's map.</p>`
-        + '<ol><li>Claude Code opens in a new tab with a message. Send it.</li><li>Claude checks the draft and writes the change.</li><li>You say yes, and it goes live.</li></ol><p>Nothing changes before you say yes.</p>'
-        + apply(`<button class="quiet" data-sure="copy">Copy the message</button>${cancel}<a class="pill main" data-sure="yes" target="_blank" rel="noopener" href="${esc(editor.host.threadLink(shortRequest(sent, words)))}">${icon('claude')}Apply</a>`);
+        + '<ol><li>Claude checks the draft, and writes code if it is necessary.</li><li>You see what will be different, and what happens to the open issues.</li><li>You say yes or no.</li></ol><p>Nothing changes before you say yes.</p>'
+        + apply(editor.host.flow ? `${cancel}<button class="pill main" data-sure="check">${icon('claude')}Check it</button>` : `${cancel}<button class="pill main" data-sure="code">${icon('claude')}Use Claude Code</button>`);
     sure.showModal();
   }
   private answer(does: string): void {
-    const { editor } = this;
+    const { editor, launches } = this;
+    if (does === 'stop' || does === 'live') { launches.answer(does); return; }
+    if (does === 'check') { void launches.check(realDifferences(editor.today, editor.map), this.differences.flatMap((d) => d.stages)); return; }
     editor.el<HTMLDialogElement>('sure').close();
+    if (does === 'again') this.ask(true);
     if (does === 'checks') editor.openPanel('checks');
     if (does === 'layout') editor.drafts.useLayout();
+    if (does === 'code') this.useCode();
+  }
+  /** Opens Claude Code in the cloud with the whole request ready. Only the person sends it. */
+  private useCode(): void {
+    const { editor } = this;
     // The version that the message names is kept, under a name that the history shows.
-    const sent = does === 'yes' || does === 'copy' ? editor.drafts.keepAs('Applied') : null;
-    if (does !== 'copy' || !sent) return;
-    navigator.clipboard.writeText(requestText(sent, realDifferences(editor.today, editor.map))).then(() => editor.say('Copied. Paste it to Claude Code.'), () => editor.say('The browser did not allow the copy.'));
+    const sent = editor.drafts.keepAs('Applied');
+    if (sent) window.open(editor.host.threadLink(shortRequest(sent, realDifferences(editor.today, editor.map))), '_blank', 'noopener');
   }
 }

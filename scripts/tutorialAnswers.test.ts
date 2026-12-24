@@ -8,6 +8,10 @@ import { afterMerge, groupsOf, leftOut, PROBLEMS_MAX, takeOf, withoutFixes } fro
 import { codeLines, gonePrompt, goneRefusal, mendedNow, provenGone } from './tutorial-review-gone.mjs';
 import { clearKind as serverClearKind, parseReview } from '../server/tutorialFeedback';
 
+// The limits and the rules of a flow that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('./flow.mjs', () => import('./testFlow'));
+vi.mock('./flow.json', () => import('./testFlow.json'));
+
 /**
  * Claude answers each waiting video problem, a fix passes when its own fault is gone, and a gone problem ends
  * (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md).

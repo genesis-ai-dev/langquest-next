@@ -1,9 +1,13 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { filmAnswer, filmAt, filmsToAnswer, mergesBeforeFilms, SETTING_DEFAULTS, settingsOf } from '../server/tutorialStages';
 import { filmProblems, toAnswer } from './tutorial-review.mjs';
+
+// The limits and the rules of a flow that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('./flow.mjs', () => import('./testFlow'));
+vi.mock('./flow.json', () => import('./testFlow.json'));
 
 /**
  * Claude's look answers every failed or held film, as many at a time as the ops dashboard sets
@@ -128,5 +132,8 @@ describe('the settings', () => {
   it('are the defaults for anything missing or out of its limits', () => {
     expect(settingsOf(null)).toEqual(SETTING_DEFAULTS);
     expect(settingsOf({ lookFilms: 60, filmLanguages: 40, fixChanges: '2' })).toEqual({ ...SETTING_DEFAULTS, lookFilms: 60 });
+    // What the database has before an admin sets a number: the approved flow's number holds.
+    expect(settingsOf({ lookFilms: 60, setAt: null })).toEqual(SETTING_DEFAULTS);
+    expect(settingsOf({ lookFilms: 60, setAt: '2026-12-24T20:00:00Z' }).lookFilms).toBe(60);
   });
 });

@@ -1,5 +1,6 @@
 import type { AppFix, Suggestion } from '../../../../server/tutorialFeedback';
 import type { FixPr } from './fixes';
+import { VIDEO_TRIES } from '../../../../server/tutorialStages';
 import { triesAgain } from '../../../../scripts/watch-model.mjs';
 
 /**
@@ -79,7 +80,7 @@ export function changeMoments(s: LineSuggestion, films: LineFilm[], prs: FixPr[]
   if (fix.state === 'failed') {
     if (s.fixedBy) m.push({ at: fix.at, st: 'you' }, { at: s.fixedBy.mergedAt, st: 'film' }, { at: s.fixedBy.filmedAt, st: 'filmed' });
     // Claude tries again by itself (sources/videos.ts retrying): it stays Claude's.
-    else m.push({ at: fix.at, st: triesAgain(fix, now) ? 'claude' : 'you' });
+    else m.push({ at: fix.at, st: triesAgain(fix, now, VIDEO_TRIES) ? 'claude' : 'you' });
   }
   return m;
 }

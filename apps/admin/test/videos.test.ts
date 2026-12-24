@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { causeOf, filmCauses, LANGUAGE_NAMES, nightlyLanguages, refilmSaid, screenName, teachesOf, videoBoard, videosSection, whyText, type FilmRow, type StatusFile, type VideosInput } from '../src/sources/videos';
+
+// The limits and the rules of a flow that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('../../../scripts/flow.json', () => import('../../../scripts/testFlow.json'));
 
 const NOW = Date.parse('2026-11-14T12:00:00Z');
 const at = (hoursAgo: number) => new Date(NOW - hoursAgo * 3_600_000).toISOString();

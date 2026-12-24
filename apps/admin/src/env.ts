@@ -80,6 +80,8 @@ export interface Env {
     mapAsk(token: string, question: unknown): Promise<MapAnswer>;
     mapFollow(token: string, id: string, from: number): Promise<MapAnswer>;
     mapStop(token: string, id: string): Promise<void>;
+    /** "Apply" on that map: where the draft is that becomes the approved flow, or a check, an approval, a stop. */
+    mapFlow(token: string, input: unknown): Promise<{ ok: true; launch: unknown } | { ok: false; status: number; error: string }>;
   };
 }
 

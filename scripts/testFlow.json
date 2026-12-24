@@ -329,7 +329,7 @@
           "to": "stop",
           "any": [
             {
-              "text": "Claude tried 3 times"
+              "text": "Claude tried as many times as the change stage allows"
             }
           ]
         }

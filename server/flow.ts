@@ -1,4 +1,4 @@
-import { limitOf } from '../scripts/flow-code.mjs';
+import { limitOf, videoTries } from '../scripts/flow-code.mjs';
 import flow from '../scripts/flow.json';
 
 /**
@@ -13,5 +13,7 @@ export const FLOW_LIMITS = {
   /** How many fixes may wait for a person's yes before Claude starts only what a person sent. */
   waiting: limitOf(flow, 'fix', 'pauseMax'),
   /** How often a merge is checked for one item. */
-  checks: limitOf(flow, 'gone', 'max')
+  checks: limitOf(flow, 'gone', 'max'),
+  /** How often Claude tries one change of a video. */
+  changes: videoTries(flow)
 };

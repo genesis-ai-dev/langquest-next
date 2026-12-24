@@ -32,6 +32,7 @@ import { nearbyDeps } from './nearby';
 import { joinDeps } from './nearbyJoin';
 import { relayDeps } from './relay';
 import { cardQuestionsDeps } from './cardQuestions';
+import { flowDoorDeps } from './flowLaunches';
 import { mapChatDeps } from './mapChat';
 import { issuesDeps } from './issuesDoor';
 import { mergeChecksDeps } from './mergeChecks';
@@ -45,6 +46,7 @@ import { userIssuesDeps } from './userIssues';
 
 export { OrgSnapshot } from './orgSnapshot';
 export { JobRunner } from './jobs';
+export { FlowLaunches } from './flowLaunches';
 export { MapTalks } from './mapChat';
 export { JobStatus } from './jobStatus';
 export { OpsActions } from './opsActions';
@@ -395,6 +397,8 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     cardQuestions: cardQuestionsDeps(env, github),
     // The GitHub machine that answers in the chat on the dashboard's map (mapChat.ts, docs/stage-map.md).
     mapChat: mapChatDeps(env, github),
+    // The GitHub machine that checks a draft of that map and merges an approved one (flowLaunches.ts, docs/stage-map.md).
+    flow: flowDoorDeps(env, github),
     // The after-merge check of the dashboard's open items, from GitHub Actions (mergeChecks.ts,
     // docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
     mergeChecks: mergeChecksDeps(env, github),

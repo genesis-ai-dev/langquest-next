@@ -1,0 +1,187 @@
+# "Apply" on the ops dashboard's "Videos and issues map" (docs/stage-map.md,
+# "Make a draft the real process";
+# docs/decisions/2026-12-24-the-approved-flow-runs-the-agents.md). The app's
+# Worker starts it (apps/web/worker/flowLaunches.ts), and holds where the
+# draft is; the person sees it on the map.
+#
+#   step check    the draft becomes scripts/flow.json in a checkout, and is
+#                 tested. Claude reads it: a red light goes back to the
+#                 person. With a green light Claude writes the code that is
+#                 necessary, and says what happens to each open issue that the
+#                 draft touches. A second job opens the pull request, which
+#                 waits.
+#   step approve  a developer said yes on the map: that pull request, and only
+#                 with the change they saw, merges when its tests pass
+#   step close    a developer stopped it
+#
+# After a change of this file or its script, start step check by hand with the
+# id 00000000-0000-4000-8000-000000000000: a trial with a small draft, which
+# opens no pull request.
+#
+# Claude signs in with the agent team's token (AGENT_TEAM_CLAUDE_TOKEN), as the
+# map's chat does, and gets no other key. This workflow holds no production
+# key: it reaches the draft only through the app's Worker, which lets in this
+# workflow on main by the OIDC token GitHub gives the job. Only the jobs that
+# run nothing of the change get the token of LangQuest's GitHub App. The issues
+# stay between the Worker, the page and the machine: the log, the saved patch
+# and the pull request are public, and name none.
+name: flow
+
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: The launch's id, from the app's Worker (or the trial's)
+        required: true
+        type: string
+      step:
+        description: check, approve or close
+        required: true
+        type: choice
+        options: [check, approve, close]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: ${{ inputs.step == 'check' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      contents: read
+      id-token: write
+      # The logs of the last try, when its tests failed.
+      actions: read
+      checks: read
+      pull-requests: read
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    env:
+      ID: ${{ inputs.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version, package-manager-cache: false }
+      - name: The draft, and the automatic test
+        id: take
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/flow-launch.mjs take "$ID"
+      # The note of Claude's tokens is read by a copy made before Claude ran (scripts/claude-usage.mjs).
+      - name: The script that notes Claude's tokens
+        if: steps.take.outputs.go == 'true'
+        run: mkdir -p "$RUNNER_TEMP/usage" && cp scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/usage/"
+      # The version every agent runs (scripts/claudeVersion.test.ts), while the packages install.
+      - name: Claude Code and the packages
+        if: steps.take.outputs.go == 'true'
+        run: |
+          set -o pipefail
+          curl -fsSL https://claude.ai/install.sh | bash -s -- 2.1.354 &
+          claude=$!
+          npm ci --no-audit --no-fund
+          wait "$claude"
+      - name: Claude reads the draft, and writes the code that is necessary
+        if: steps.take.outputs.go == 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+          EXECUTION: ${{ runner.temp }}/execution.json
+        run: CLAUDE_CODE_PATH="$HOME/.local/bin/claude" node scripts/flow-launch.mjs claude "$ID"
+      # Its tokens, as an annotation "Claude usage" on the job: numbers only (scripts/claude-usage.mjs).
+      - name: Claude's tokens, noted
+        if: ${{ always() && steps.take.outputs.go == 'true' }}
+        continue-on-error: true
+        env:
+          EXECUTION: ${{ runner.temp }}/execution.json
+        run: if [ -s "$EXECUTION" ]; then node "$RUNNER_TEMP/usage/claude-usage.mjs" note --agent "flow check" --task "A draft of the process" "$EXECUTION"; fi
+      - name: The change, tested and saved
+        id: check
+        if: steps.take.outputs.go == 'true'
+        env:
+          OUT: ${{ runner.temp }}/out
+        run: node scripts/flow-launch.mjs check "$ID"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.check.outputs.go == 'true'
+        with:
+          name: flow
+          path: ${{ runner.temp }}/out/
+          retention-days: 7
+      - name: The person hears that it stopped
+        if: ${{ failure() }}
+        run: node scripts/flow-launch.mjs failed "$ID"
+
+  # Pushes the patch to flow/<id> and opens its pull request. Runs nothing of the patch: no npm, and the scripts it uses
+  # are loaded before the patch is applied. The push is the job's own token's, which cannot change a workflow.
+  open:
+    needs: check
+    if: ${{ needs.check.outputs.go == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    env:
+      ID: ${{ inputs.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version, package-manager-cache: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flow
+          path: ${{ runner.temp }}/in
+      # Its pull requests start the checks.
+      - name: LangQuest's GitHub App
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: The pull request, which waits for a yes on the map
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_TOKEN: ${{ steps.app.outputs.token }}
+          IN: ${{ runner.temp }}/in
+        run: node scripts/flow-launch.mjs open "$ID"
+      - name: The person hears that it stopped
+        if: ${{ failure() }}
+        run: node scripts/flow-launch.mjs failed "$ID"
+
+  # A developer said yes, or stopped it, on the map. Runs nothing of the change.
+  decide:
+    if: ${{ inputs.step == 'approve' || inputs.step == 'close' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ID: ${{ inputs.id }}
+      STEP: ${{ inputs.step }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version, package-manager-cache: false }
+      # It turns on auto-merge, or closes the pull request.
+      - name: LangQuest's GitHub App
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: The decision
+        env:
+          PR_TOKEN: ${{ steps.app.outputs.token }}
+        run: node scripts/flow-launch.mjs "$STEP" "$ID"
+      - name: The person hears that it stopped
+        if: ${{ failure() && inputs.step == 'approve' }}
+        run: node scripts/flow-launch.mjs failed "$ID"

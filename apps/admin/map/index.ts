@@ -112,6 +112,7 @@ export function mount(el: HTMLElement, host: Host): Mounted {
       const { live, past, waits } = await host.load(fresh);
       const first = editor.live.days === 0;
       editor.live = live;
+      editor.drafts.takeNumbers(TODAY, live.set);
       editor.replay.set(past);
       editor.waiting.set(waits ?? null, past);
       editor.signs.set(waits ?? null);

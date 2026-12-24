@@ -79,13 +79,16 @@
       { "name": "ORG_SNAPSHOTS", "class_name": "OrgSnapshot" },
       { "name": "JOBS", "class_name": "JobRunner" },
       // The chat on the ops dashboard's map (worker/mapChat.ts, docs/stage-map.md): each question while it is answered.
-      { "name": "MAP_TALKS", "class_name": "MapTalks" }
+      { "name": "MAP_TALKS", "class_name": "MapTalks" },
+      // The draft of that map that is on its way to be the approved flow (worker/flowLaunches.ts): one object for all.
+      { "name": "FLOW_LAUNCHES", "class_name": "FlowLaunches" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["OrgSnapshot"] },
     { "tag": "v2", "new_sqlite_classes": ["JobRunner"] },
-    { "tag": "v3", "new_sqlite_classes": ["MapTalks"] }
+    { "tag": "v3", "new_sqlite_classes": ["MapTalks"] },
+    { "tag": "v4", "new_sqlite_classes": ["FlowLaunches"] }
   ],
   // The job runner's container (docs/server-jobs.md): the image is built
   // from jobs/Dockerfile at deploy, on Workers Builds as on a laptop, around

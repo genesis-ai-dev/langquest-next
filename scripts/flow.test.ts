@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { findingsOf } from '../apps/admin/map/checks';
 import { copyOf, isMap, type Stage, type StageMap } from '../apps/admin/map/model';
 import { FLOW_LIMITS } from '../server/flow';
+import { SETTING_DEFAULTS, SETTING_LIMITS, SETTING_STAGE, type SettingKey } from '../server/tutorialStages';
 import { FLOW as SAMPLE } from './testFlow';
-import { codeNeeds, decide, flowFaults, goesTo, LIMITS, limitOf, LINES, numberIn, RULES, TOLD, walk, withRules } from './flow-code.mjs';
+import { codeNeeds, decide, flowFaults, goesTo, LIMITS, limitOf, LINES, numberIn, RULES, TOLD, videoTries, walk, withRules } from './flow-code.mjs';
 import { agentIssuesToAdd, claudeTakes, whoFacts } from './user-issues-text.mjs';
 import { notesForClaude, orderForClaude } from './user-issues-fix.mjs';
 
@@ -44,18 +45,25 @@ describe('the flow on main', () => {
     for (const [id, exits] of Object.entries(LINES)) for (const [exit, to] of Object.entries(exits)) if (has(id)) expect(to, `${id}/${exit}`).toContain(goesTo(map, id, exit));
     for (const [id, keys] of Object.entries(LIMITS)) for (const key of Object.keys(keys)) expect(limitOf(map, id, key)).toBeGreaterThanOrEqual(0);
     expect(TOLD.every(has)).toBe(true);
-    expect(FLOW_LIMITS).toEqual({ tries: limitOf(map, 'fix', 'tries'), issues: limitOf(map, 'fix', 'max'), waiting: limitOf(map, 'fix', 'pauseMax'), checks: limitOf(map, 'gone', 'max') });
+    expect(FLOW_LIMITS).toEqual({ tries: limitOf(map, 'fix', 'tries'), issues: limitOf(map, 'fix', 'max'), waiting: limitOf(map, 'fix', 'pauseMax'), checks: limitOf(map, 'gone', 'max'), changes: videoTries(map) });
+    expect(SETTING_DEFAULTS).toEqual({ lookFilms: limitOf(map, 'look', 'max'), filmLanguages: limitOf(map, 'film', 'max'), fixChanges: limitOf(map, 'change', 'max') });
+    // The table of what an admin set takes no number out of these (migration *_tutorial_stage_settings.sql).
+    for (const [key, id] of Object.entries(SETTING_STAGE)) expect(LIMITS[id]!['max']).toEqual(SETTING_LIMITS[key as SettingKey]);
   });
 
   it('keeps each number of the process in one place: no script or page writes it again', () => {
-    for (const f of ['scripts/agent-team.mjs', 'scripts/user-issues-fix.mjs', 'scripts/merge-checks.mjs', 'server/userIssues.ts', 'apps/admin/src/pageIssues.ts', 'apps/admin/src/pageStart.ts']) {
-      expect(read(f), f).not.toMatch(/const (TRIES|PLAN_TRIES|MERGE_TRIES|OPEN_HOURS|FIX_MAX|FIX_PULLS_MAX|FIX_ROOM) = \d/);
+    for (const f of ['scripts/agent-team.mjs', 'scripts/user-issues-fix.mjs', 'scripts/merge-checks.mjs', 'scripts/tutorial-review.mjs', 'scripts/tutorial-review-fix.mjs', 'scripts/watch-model.mjs', 'server/tutorialStages.ts', 'server/userIssues.ts', 'apps/admin/src/pageIssues.ts', 'apps/admin/src/pageStart.ts']) {
+      expect(read(f), f).not.toMatch(/const (TRIES|PLAN_TRIES|MERGE_TRIES|OPEN_HOURS|FIX_MAX|FIX_PULLS_MAX|FIX_ROOM|FIX_TRIES) = \d/);
     }
   });
 
   it('is copied with the script that reads it, before Claude runs', () => {
     for (const wf of readdirSync(new URL('../.github/workflows/', import.meta.url))) {
-      for (const line of read(`.github/workflows/${wf}`).split('\n')) if (/cp .*scripts\/(flow|\*)\.mjs/.test(line)) expect(line, wf).toContain('scripts/flow.json');
+      for (const line of read(`.github/workflows/${wf}`).split('\n').filter((l) => /cp .*scripts\/[\w-]+\.mjs .*RUNNER_TEMP/.test(l))) {
+        if (/scripts\/flow\.mjs/.test(line)) expect(line, wf).toContain('scripts/flow.json');
+        // A script that is copied without one that reads the flow would stop at its import.
+        for (const [, file] of line.matchAll(/scripts\/([\w-]+\.mjs)/g)) if (/^import .*from '\.\/flow\.mjs'/m.test(read(`scripts/${file}`))) expect(line, `${wf}: ${file}`).toContain('scripts/flow.mjs');
+      }
     }
   });
 });
@@ -104,6 +112,23 @@ describe('what a change of the flow needs', () => {
     expect(needs((stage, m) => { stage('tests').exits.find((e) => e.id === 'yes')!.to = 'yes'; m.stages = m.stages.filter((s) => s.id !== 'may'); })).toEqual([]);
   });
 
+  it('needs none for the videos either: how many, how often, how long, what Claude reads, and who has a change that failed', () => {
+    const next = change((stage) => {
+      stage('look').settings.max = '60 films';
+      stage('look').settings.question = 'Which part made the film stop?';
+      stage('look').rules![1]!.any.push({ text: 'A picture is too dark' });
+      stage('film').settings.max = '8 languages together';
+      Object.assign(stage('change').settings, { max: '6 videos', tries: '5', limit: '60 minutes', job: 'Correct one problem.' });
+      stage('vmerge').settings.limit = '48 hours';
+    });
+    expect(codeNeeds(map, withRules(map, next))).toEqual([]);
+    expect(flowFaults(next)).toEqual([]);
+    expect(videoTries(next)).toBe(5);
+    const toPerson = change((stage) => { stage('passed').exits.find((e) => e.id === 'no')!.to = 'vperson'; });
+    expect(codeNeeds(map, withRules(map, toPerson))).toEqual([]);
+    expect(videoTries(toPerson)).toBe(1);
+  });
+
   it('says what no code does yet', () => {
     expect(codeNeeds(map, map)).toEqual([]);
     const one = (to: Parameters<typeof needs>[0], words: string) => expect(needs(to).join('\n')).toContain(words);
@@ -111,7 +136,7 @@ describe('what a change of the flow needs', () => {
     one((_, m) => { m.stages = m.stages.filter((s) => s.id !== 's-night'); }, '"Nightly tests" is not in the draft. Code must stop its work.');
     one((stage) => { stage('merge').exits.find((e) => e.id === 'stop')!.to = 'fix'; }, 'no code takes work from "failed 3 times"');
     one((stage) => { stage('may').rules![1]!.any.push({ text: 'It is a small change' }); }, 'no code knows if this rule is true: "It is a small change"');
-    one((stage) => { stage('film').settings.max = '8 languages together'; }, 'does not read the setting "max"');
+    one((stage) => { stage('film').settings.when = 'Every hour'; }, 'does not read the setting "when"');
     one((stage) => { stage('passed').rules!.pop(); }, 'does not read these rules');
     one((stage) => { stage('who').otherwise = 'claude'; }, 'no code sends all other work to "Claude takes it"');
     // A rule with other words is another rule until Claude read it.

@@ -635,8 +635,16 @@ async function failuresOf(run) {
   return out;
 }
 
+/** The same for the last tests of a pull request. */
+export async function failuresOfPull(pr) {
+  const pull = await github('GET', `/pulls/${pr}`);
+  const runs = pull.status === 200 ? await github('GET', `/commits/${pull.json.head.sha}/check-runs?check_name=gate&per_page=20`) : null;
+  const newest = [...(runs?.status === 200 ? runs.json.check_runs : [])].sort((x, y) => String(y.started_at ?? '').localeCompare(String(x.started_at ?? '')))[0];
+  return newest?.conclusion === 'failure' ? await failuresOf(await runOf(newest)) : [];
+}
+
 /** Auto-merge through the merge queue, as LangQuest's GitHub App. False when GitHub refused. */
-function autoMergeAs(pr, token) {
+export function autoMergeAs(pr, token) {
   if (!token) return false;
   try {
     execFileSync('gh', ['pr', 'merge', String(pr), '--auto', '-R', REPO], { env: { ...process.env, GH_TOKEN: token }, stdio: 'inherit' });

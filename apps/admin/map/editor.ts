@@ -94,7 +94,7 @@ export class Editor {
   /** Today's map, with the layout that the team gave it (layout.ts). */
   today: StageMap;
 
-  constructor(readonly root: ShadowRoot, readonly host: Host, /** today.ts */ readonly written: StageMap) {
+  constructor(readonly root: ShadowRoot, readonly host: Host, /** today.ts, with the numbers that hold now (layout.ts withNumbers) */ public written: StageMap) {
     this.today = copyOf(written);
     this.map = copyOf(written);
   }

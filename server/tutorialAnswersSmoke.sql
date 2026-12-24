@@ -107,6 +107,13 @@ begin
   -- It stops again: it waits for the next look.
   update ops.tutorial_suggestions set fix_state = 'failed', fix_tries = 2, fix_at = now() + interval '1 second', fix_note = 'why=safety' where id = stopped returning * into s;
   assert not ops.tutorial_fix_retries(s), 'one start, one try';
+  -- The approved flow's number of tries (migration *_flow_limits_videos.sql).
+  update ops.tutorial_suggestions set fix_tries = 3, fix_note = 'why=checksFailed' where id = stopped returning * into s;
+  assert not ops.tutorial_fix_retries(s), 'three tries are all';
+  perform public.ops_flow_limits_set('{"changes": 4}');
+  assert ops.tutorial_fix_retries(s), 'a flow with four tries gives it one more';
+  perform public.ops_flow_limits_set('{"changes": 3}');
+  update ops.tutorial_suggestions set fix_tries = 2, fix_note = 'why=safety' where id = stopped;
 end $$;
 
 -- What asks nothing of a person (migration *_tutorial_mended_and_seen.sql): another change mended it, and the next film
