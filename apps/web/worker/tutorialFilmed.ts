@@ -1,5 +1,5 @@
 import { REPOSITORY } from '../../../server/tutorialFeedback';
-import type { GithubRun, OidcRule } from './githubOidc';
+import { claimedWorkflow, type GithubRun, type OidcRule } from './githubOidc';
 
 /**
  * The door the filming knocks on when its films are in the release
@@ -16,13 +16,17 @@ import type { GithubRun, OidcRule } from './githubOidc';
  *
  * Only that workflow, run from main, gets in, with the OpenID Connect token
  * GitHub gives the job (githubOidc.ts), as for the nightly look
- * (tutorialReview.ts): GitHub holds no key to production.
+ * (tutorialReview.ts): GitHub holds no key to production. The look's workflow
+ * may knock too (POST only): it puts the test film of a merged fix in the
+ * release (docs/decisions/2026-12-24-the-test-film-is-the-new-film.md).
  */
 export const FILMED_PATH = '/api/tutorial-filmed';
 export const FILMED_RULE: OidcRule = {
   audience: 'https://next.langquest.org/api/tutorial-filmed',
   workflowRef: `${REPOSITORY}/.github/workflows/tutorials.yml@refs/heads/main`
 };
+/** The fix run, after it took test films in (e2e/tutorials/take-test-films.ts). */
+export const TAKEN_RULE: OidcRule = { ...FILMED_RULE, workflowRef: `${REPOSITORY}/.github/workflows/tutorial-review.yml@refs/heads/main` };
 
 export interface FilmedDeps {
   verify(token: string, rule: OidcRule): Promise<GithubRun | null>;
@@ -39,7 +43,8 @@ const json = (status: number, body: unknown) => Response.json(body, { status, he
 export async function handleTutorialFilmed(request: Request, deps: FilmedDeps): Promise<Response> {
   if (request.method !== 'POST' && request.method !== 'GET') return json(405, { error: 'Only GET and POST are supported.' });
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
-  const run = token ? await deps.verify(token, FILMED_RULE).catch(() => null) : null;
+  const rule = request.method === 'POST' && token && claimedWorkflow(token) === 'tutorial-review.yml' ? TAKEN_RULE : FILMED_RULE;
+  const run = token ? await deps.verify(token, rule).catch(() => null) : null;
   if (!run) return json(401, { error: `Only ${FILMED_RULE.workflowRef} gets in, with its GitHub OIDC token.` });
   if (request.method === 'GET') {
     const [languages, atOnce] = await Promise.all([deps.languages(), deps.atOnce()]);

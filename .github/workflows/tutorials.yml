@@ -43,17 +43,20 @@ on:
         default: ''
       # A tutorial fix's test film (tutorial-review.yml, decisions.md 186 amended 2026-12-14): the videos are
       # filmed and checked from the fix's branch, and nothing goes into the release, to LangQuest or to the issues.
-      # The run passes only when every video named was filmed and passed the frame check.
+      # The run keeps each new film: once the fix is merged, take-test-films.ts puts it in the release, and the
+      # video is not filmed again (docs/decisions/2026-12-24-the-test-film-is-the-new-film.md). The run passes only when every video named was filmed and passed the frame check.
       test:
         description: A test film of a fix's branch (nothing goes up)
         type: boolean
         default: false
 
 # The release's files, and the OIDC token that says to the app's Worker this
-# is the filming; nothing else.
+# is the filming; and the test films' runs, read only.
 permissions:
   contents: write
   id-token: write
+  # A merged fix's test film, kept with the run that made it (take-test-films.ts).
+  actions: read
 
 # One night at a time: two runs would both put a language's films in the release. A fix's test film puts
 # nothing there, so it runs beside the night, one at a time for each branch.
@@ -217,6 +220,12 @@ jobs:
           for _ in $(seq 150); do curl -sf "http://localhost:$UI_PORT" > /dev/null && break; sleep 2; done
           curl -sf "http://localhost:$UI_PORT" > /dev/null || { tail -50 "$RUNNER_TEMP/web.log"; exit 1; }
           npm run library:seed -- --sources --timings library/timings/bsb-fs
+      # First the test films of merged fixes that no run took in yet: their videos are then not filmed again.
+      - name: The test films of merged fixes
+        id: taken
+        if: ${{ !inputs.test && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        run: npx tsx e2e/tutorials/take-test-films.ts --language "$LANGUAGE"
       - name: What the release keeps for this language
         run: |
           mkdir -p "$RUNNER_TEMP/release" e2e/results/tutorials
@@ -224,6 +233,7 @@ jobs:
           # shared one, which kept every language's files before 2026-12-18.
           own() { gh release download "tutorials-$1" -D "$2" -p "$3" --clobber 2>/dev/null || gh release download tutorials -D "$2" -p "$3" --clobber; }
           own "$LANGUAGE" "$RUNNER_TEMP/release" "manifest-$LANGUAGE.json" || true
+          own "$LANGUAGE" "$RUNNER_TEMP/release" "status-$LANGUAGE.json" || true
           own "$LANGUAGE" "$RUNNER_TEMP/release" "voice-$LANGUAGE.tgz" || true
           if [ -f "$RUNNER_TEMP/release/voice-$LANGUAGE.tgz" ]; then tar xzf "$RUNNER_TEMP/release/voice-$LANGUAGE.tgz" -C e2e/results/tutorials; fi
           if gh release download tutorials -D "$RUNNER_TEMP" -p pieces-grace.tgz; then tar xzf "$RUNNER_TEMP/pieces-grace.tgz" -C e2e/results/tutorials; fi
@@ -268,14 +278,14 @@ jobs:
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
           VIDEOS: ${{ inputs.videos }}
         # VIDEOS is split into ids on purpose.
-        run: npx tsx e2e/tutorials/nightly.ts --language "$LANGUAGE" --release "$RUNNER_TEMP/release" --out "$RUNNER_TEMP/out" $VIDEOS
+        run: npx tsx e2e/tutorials/nightly.ts --language "$LANGUAGE" --release "$RUNNER_TEMP/release" --out "$RUNNER_TEMP/out" ${{ inputs.test && '--test' || '' }} $VIDEOS
       - name: Put the new films in the release
         id: release
         if: ${{ !cancelled() && !inputs.test }}
         run: npx tsx e2e/tutorials/put-in-release.ts "$LANGUAGE" "$RUNNER_TEMP/out"
       # The intake takes them in and the publish puts them up on YouTube now (decision 192).
       - name: Tell LangQuest the new films are in
-        if: ${{ !cancelled() && !inputs.test && github.ref == 'refs/heads/main' && ((steps.release.outputs.films != '' && steps.release.outputs.films != '0') || (steps.release.outputs.held != '' && steps.release.outputs.held != '0')) }}
+        if: ${{ !cancelled() && !inputs.test && github.ref == 'refs/heads/main' && ((steps.taken.outputs.films != '' && steps.taken.outputs.films != '0') || (steps.release.outputs.films != '' && steps.release.outputs.films != '0') || (steps.release.outputs.held != '' && steps.release.outputs.held != '0')) }}
         run: node e2e/tutorials/films-in.mjs
       # A refusal only a person can fix, for the ops dashboard's Needs attention (needs-you.mjs).
       - name: What needs a person
@@ -309,6 +319,17 @@ jobs:
           path: ${{ runner.temp }}/out/status-${{ matrix.language }}.json
           if-no-files-found: ignore
           retention-days: 7
+      # The test film itself, with what the release will say of it, for when the fix is merged (take-test-films.ts).
+      - name: Keep the test film
+        if: ${{ always() && inputs.test }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: new-film-${{ matrix.language }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: ignore
+          retention-days: 7
+          # Films are packed already.
+          compression-level: 0
       # A video that failed or was held turns this job red, and has a problem of its own on the dashboard; the job's
       # own issue is for a night that did not get to the end, and closes when one does (nightly-report.mjs filmsStatus).
       - name: Tell the issues

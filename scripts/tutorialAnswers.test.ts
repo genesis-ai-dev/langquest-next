@@ -2,8 +2,9 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { answerProblems, clearKind, fixRefusal, fixScope, makes, openPull, openPullOf, problemsOf, testVerdict } from './tutorial-review.mjs';
+import { answerProblems, checkFix, clearKind, fixRefusal, fixScope, makes, openPull, openPullOf, problemsOf, testVerdict } from './tutorial-review.mjs';
 import { alreadyPassed, filmState, judged, passedNote, testFindings, testPrompt } from './tutorial-review-test.mjs';
+import { afterMerge, groupsOf, leftOut, PROBLEMS_MAX, takeOf, withoutFixes } from './tutorial-review-group.mjs';
 import { codeLines, gonePrompt, goneRefusal, mendedNow, provenGone } from './tutorial-review-gone.mjs';
 import { clearKind as serverClearKind, parseReview } from '../server/tutorialFeedback';
 
@@ -156,6 +157,13 @@ describe('a problem that is gone', () => {
     for (const s of [status('same'), status('failed', '2026-12-22T20:30:00Z'), null]) expect(goneRefusal(entry, suggestion(1), s, merged)).toContain('no "sha" names the change');
   });
 
+  it('is shown gone by the test film of the very change that is named, though that film is older than the merge', () => {
+    // The film was made before the merge and came in after it (docs/decisions/2026-12-24-the-test-film-is-the-new-film.md).
+    const file = (merge: string) => ({ at: '2026-12-20T00:00:00Z', videos: [{ tutorial: 'record-a-passage', tonight: 'filmed', at: '2026-12-21T09:20:00Z', film: { filmedAt: '2026-12-21T07:00:00Z' }, testFilm: { pr: 7, merge, filmedAt: '2026-12-21T07:00:00Z' } }] });
+    expect(goneRefusal({ ...entry, sha }, suggestion(1), file(sha), merged)).toBeNull();
+    expect(goneRefusal({ ...entry, sha }, suggestion(1), file('b'.repeat(40)), merged)).toContain('nobody saw the change work');
+  });
+
   it('needs a change on main after the problem, and a film made after that change; the app\'s words need no film', () => {
     const named = { ...entry, sha };
     const after = status('same', '2026-12-21T10:00:00Z');
@@ -279,32 +287,47 @@ describe('the app\'s words of one language', () => {
 
 describe('a test film that did not end green', () => {
   const film = (tonight: string, held?: string[]) => ({ videos: [{ tutorial: 'record-a-passage', tonight, ...(held ? { held } : {}) }] });
-  const fault = { title: 'Light only the Record card', detail: 'x', tutorial: 'record-a-passage', language: null };
+  const fault = { id: id(1), title: 'Light only the Record card', detail: 'x', tutorial: 'record-a-passage', language: null };
 
   it('passes with no question when only the other languages\' jobs broke, and never without the fault\'s own language', () => {
-    expect(testFindings(fault, { en: film('filmed') }, {})).toMatchObject({ passed: true });
-    expect(testFindings(fault, { fr: film('filmed') }, {})).toMatchObject({ passed: false, broke: true });
-    expect(testFindings(fault, { en: film('failed') }, { en: film('failed') })).toMatchObject({ passed: false });
-    expect(testFindings(fault, { en: film('held', ['The stills could not be looked at: busy']) }, {})).toMatchObject({ passed: false, broke: true });
+    expect(testFindings([fault], { en: film('filmed') }, {})).toMatchObject({ passed: true });
+    expect(testFindings([fault], { fr: film('filmed') }, {})).toMatchObject({ passed: false, broke: true });
+    expect(testFindings([fault], { en: film('failed') }, { en: film('failed') })).toMatchObject({ passed: false });
+    expect(testFindings([fault], { en: film('held', ['The stills could not be looked at: busy']) }, {})).toMatchObject({ passed: false, broke: true });
   });
 
   it('fails when a film stops where it did not before, and asks about one that did', () => {
     const tested = { en: film('filmed'), sw: film('failed') };
-    expect(testFindings(fault, tested, { sw: film('filmed') })).toMatchObject({ passed: false, why: expect.stringContaining('in sw') });
-    expect(testFindings(fault, tested, { sw: film('failed') }).ask).toMatchObject([{ n: 1, language: 'sw' }]);
+    expect(testFindings([fault], tested, { sw: film('filmed') })).toMatchObject({ passed: false, why: expect.stringContaining('in sw') });
+    expect(testFindings([fault], tested, { sw: film('failed') }).ask).toMatchObject([{ n: 1, language: 'sw' }]);
   });
 
   it('asks Claude which fault each finding is, and passes when none is the fault or made by the change', () => {
-    const { ask } = testFindings(fault, { en: film('held', ['0:40: An arrow covers a card.']), fr: film('held', ['0:41: A doubled word.']) }, {});
+    const { ask } = testFindings([fault], { en: film('held', ['0:40: An arrow covers a card.']), fr: film('held', ['0:41: A doubled word.']) }, {});
     expect(ask).toHaveLength(2);
-    const prompt = testPrompt(fault, ask!, { en: film('held', ['0:39: The arrow is on the card.']) }, '--- e2e/tutorials/record-a-passage.ts\n+ x');
+    const prompt = testPrompt([fault], ask!, { en: film('held', ['0:39: The arrow is on the card.']) }, '--- e2e/tutorials/record-a-passage.ts\n+ x');
     for (const part of ['An arrow covers a card', 'A doubled word', 'The arrow is on the card', 'Light only the Record card', '+ x']) expect(prompt).toContain(part);
     const answer = (...is: string[]) => ({ findings: is.map((x, i) => ({ n: i + 1, is: x, why: 'because' })) });
-    expect(judged(ask!, answer('other', 'other'))).toMatchObject({ passed: true, others: ['en: 0:40: An arrow covers a card.', 'fr: 0:41: A doubled word.'] });
-    expect(judged(ask!, answer('other', 'fault'))).toMatchObject({ passed: false, why: expect.stringContaining('A doubled word') });
-    expect(judged(ask!, answer('change', 'other'))).toMatchObject({ passed: false, why: expect.stringContaining('new fault') });
+    expect(judged([fault], ask!, answer('other', 'other'))).toMatchObject({ passed: true, others: ['en: 0:40: An arrow covers a card.', 'fr: 0:41: A doubled word.'] });
+    expect(judged([fault], ask!, answer('other', 'fault'))).toMatchObject({ passed: false, why: expect.stringContaining('A doubled word') });
+    expect(judged([fault], ask!, answer('change', 'other'))).toMatchObject({ passed: false, why: expect.stringContaining('new fault') });
     // An answer that leaves one out is no verdict: the next fix run asks again.
-    for (const none of [answer('other'), answer('other', 'maybe'), null]) expect(judged(ask!, none)).toBeNull();
+    for (const none of [answer('other'), answer('other', 'maybe'), null]) expect(judged([fault], ask!, none)).toBeNull();
+  });
+
+  it('passes a change for several faults when one is gone and none is new, and keeps the others for the next try', () => {
+    const second = { ...fault, id: id(2), title: 'Say the French word', language: 'fr' };
+    const both = [fault, second];
+    const { ask } = testFindings(both, { en: film('held', ['0:40: An arrow covers a card.']), fr: film('held', ['0:41: A doubled word.']) }, {});
+    const answer = (...is: [string, number?][]) => ({ findings: is.map(([x, f], i) => ({ n: i + 1, is: x, ...(f ? { fault: f } : {}), why: 'because' })) });
+    expect(judged(both, ask!, answer(['other'], ['fault', 2]))).toMatchObject({ passed: true, left: [{ id: id(2), why: expect.stringContaining('A doubled word') }] });
+    expect(judged(both, ask!, answer(['fault', 1], ['fault', 2]))).toMatchObject({ passed: false });
+    expect(judged(both, ask!, answer(['fault', 1], ['change']))).toMatchObject({ passed: false, why: expect.stringContaining('new fault') });
+    // It must say which of them is still there.
+    expect(judged(both, ask!, answer(['other'], ['fault']))).toBeNull();
+    // No film in the second one's language: that one is tried again, and the first one goes on.
+    expect(testFindings(both, { en: film('filmed') }, {})).toMatchObject({ passed: true, left: [{ id: id(2), broke: true }] });
+    expect(testFindings(both, { sw: film('filmed') }, {})).toMatchObject({ passed: false, broke: true });
   });
 
   it('is asked about once: the pull request keeps the verdict of that run', () => {
@@ -319,6 +342,60 @@ describe('a test film that did not end green', () => {
   it('reads a video\'s state in a language', () => {
     expect(['filmed', 'same', 'failed', 'not tried'].map((t) => filmState(film(t), 'record-a-passage')?.state ?? null)).toEqual(['right', 'right', 'stopped', null]);
     expect(filmState(film('filmed'), 'another')).toBeNull();
+  });
+});
+
+describe('one change for all the known problems of a video', () => {
+  const waits = (n: number, o: object = {}) => suggestion(n, { decision: 'accepted', clear: true, ...o });
+  const ids = (groups: { id: string }[][]) => groups.map((g) => g.map((s) => Number(s.id.slice(-2))));
+
+  it('groups what waits by video, also what is past the number the Worker names', () => {
+    const list = [waits(1), waits(2, { tutorial: 'another' }), waits(3), waits(4, { kind: 'code' }), waits(5, { decision: null }), waits(6, { fix: { state: 'merged' } }), waits(7, { app: { askedAt: 'x' } })];
+    expect(ids(groupsOf(list.slice(0, 2), list, []))).toEqual([[1, 3, 4], [2]]);
+    expect(ids(groupsOf(list.slice(0, 2), [], []))).toEqual([[1], [2]]);
+  });
+
+  it('waits for a change to the video that is open or being made', () => {
+    const now = Date.parse('2026-12-24T12:00:00Z');
+    const working = (at: string) => waits(2, { fix: { state: 'working', at } });
+    expect(groupsOf([waits(1)], [waits(1)], [{ tutorial: 'record-a-passage' }], now)).toEqual([]);
+    expect(groupsOf([waits(1)], [waits(1), working('2026-12-24T11:00:00Z')], [], now)).toEqual([]);
+    expect(ids(groupsOf([waits(1)], [waits(1), working('2026-12-24T08:00:00Z')], [], now))).toEqual([[1]]);
+  });
+
+  it('takes the app\'s words of one language with it, and never what only a stranger\'s comment asked for', () => {
+    const comment = { inputs: [{ kind: 'comment' }] };
+    const words = [waits(1, { kind: 'code' }), waits(2, { kind: 'code', language: 'es' }), waits(3, { kind: 'code' })];
+    expect(ids(groupsOf([words[0]!], words, []))).toEqual([[1, 3]]);
+    // The change to the video leads: it may change the most.
+    expect(ids(groupsOf([words[1]!], [...words, waits(4)], []))).toEqual([[4, 2]]);
+    expect(ids(groupsOf([waits(5)], [waits(6, comment), waits(7, { kind: 'code', ...comment })], []))).toEqual([[5]]);
+    expect(ids(groupsOf([waits(6, comment)], [waits(5)], []))).toEqual([[6]]);
+  });
+
+  it('takes a few videos, and no more problems than one call can say', () => {
+    const many = Array.from({ length: 9 }, (_, n) => waits(n + 10));
+    const [group] = groupsOf(many, many, []);
+    expect(group).toHaveLength(PROBLEMS_MAX);
+    expect(takeOf([group!, group!, group!], 2, 0)).toHaveLength(2);
+    expect(takeOf([group!, group!], 2, 50 - PROBLEMS_MAX)).toHaveLength(1);
+  });
+
+  it('says of each problem why the change does not mend it', () => {
+    const fix = checkFix({ summary: 'Step 2.', problems: [{ suggestion: id(2), noFix: 'The app cuts the word.', app: true }, { suggestion: id(3), already: 'Since #5.' }, { suggestion: 'x', noFix: 'y' }, { suggestion: id(1) }] });
+    expect(leftOut([id(1), id(2), id(3)], fix)).toEqual([{ id: id(2), state: 'failed', note: 'The app cuts the word.', app: true }, { id: id(3), state: 'unneeded', note: 'Since #5.' }]);
+    const none = checkFix({ noFix: 'It needs new data.', why: 'needsSetup', plain: 'It needs a new test team.', problems: [{ suggestion: id(3), already: 'Since #5.' }] });
+    expect(leftOut([id(1), id(3)], none)).toMatchObject([{ id: id(1), state: 'failed', note: expect.stringContaining('why=needsSetup') }, { state: 'unneeded' }]);
+  });
+
+  it('merges with a fault that is still there: its issue stays open, and it is tried again with the test film\'s pictures', () => {
+    const url = 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/7';
+    const body = `${withoutFixes('Text.\n\nFixes LAN-1\n\nFixes LAN-12', ['LAN-1', null])}\n\n${passedNote({ why: '1 of 2 faults are gone.', others: [], left: [{ id: id(2), title: 'T', why: 'fr: x' }] }, url)}`;
+    expect(body).not.toMatch(/Fixes LAN-1$/m);
+    expect(body).toContain('Fixes LAN-12');
+    expect(alreadyPassed(body, url)).toBe(true);
+    expect(afterMerge([id(1), id(2)], body)).toEqual([{ id: id(1), state: 'merged', note: null }, { id: id(2), state: 'failed', note: expect.stringMatching(/^why=filmHeld\n[^]*actions\/runs\/7/) }]);
+    expect(afterMerge([id(1)], 'No test film note.')).toEqual([{ id: id(1), state: 'merged', note: null }]);
   });
 });
 

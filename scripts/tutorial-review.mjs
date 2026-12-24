@@ -7,6 +7,8 @@
 //   node scripts/tutorial-review.mjs fetch <dir>   what is open (state.json) and what main changed since the last look (changes.json)
 //   node scripts/tutorial-review.mjs to-answer <dir>   the failed and held films this look must answer (to-answer.json),
 //                                                  from <dir>/films and state.json, as many as the ops dashboard sets
+//   node scripts/tutorial-review.mjs test-runs <dir>   the films in <dir>/films that came from a fix's test, a line each:
+//                                                  the test's run, the language, the video (their pictures are in that run)
 //   node scripts/tutorial-review.mjs check <dir>   review.json against what the Worker takes and what state.json holds:
 //                                                  each problem a line in <dir>/problems.txt, for Claude to mend once
 //   node scripts/tutorial-review.mjs send <dir>    review.json, as Claude wrote it, to the app's Worker, after the
@@ -20,8 +22,9 @@
 //   node scripts/tutorial-review.mjs queue <dir>                 says which pull requests were merged, closed or failed (closing
 //                                                                one whose checks failed or that waited a day), which changes
 //                                                                that failed a pull request of their own fixed, and starts at
-//                                                                most as many accepted changes as the ops dashboard sets
-//                                                                (ops.tutorial_settings): <dir>/<id>.json each
+//                                                                most as many videos' changes as the ops dashboard sets
+//                                                                (ops.tutorial_settings): <dir>/<id>.json each, with every
+//                                                                accepted problem of the video (tutorial-review-group.mjs)
 //   node scripts/tutorial-review.mjs fix-patch <dir>             after Claude: its change as a patch, and its fix.json, checked
 //   node scripts/tutorial-review.mjs fix-paths <patch> <input>   refuses a patch that changes more than its fix may (fixScope:
 //                                                                the video, or also the shared film code and one language's
@@ -269,6 +272,17 @@ export async function toAnswer(state, films) {
   }) : [];
   const all = filmsToAnswer(files, state.suggestions ?? [], Array.isArray(state.notUp) ? state.notUp : []);
   return { films: all.slice(0, settingsOf(state.settings).lookFilms), waiting: all.length };
+}
+
+/** The films that came in from a fix's test (e2e/tutorials/take-test-films.ts), whose pictures are in that test's run. */
+function testRuns(dir) {
+  const films = join(dir, 'films');
+  for (const f of existsSync(films) ? readdirSync(films).filter((x) => /^status-[A-Za-z-]{2,12}\.json$/.test(x)) : []) {
+    let status;
+    try { status = readJson(join(films, f)); } catch { continue; }
+    if (f !== `status-${status?.language}.json`) continue;
+    for (const v of Array.isArray(status.videos) ? status.videos : []) if (Number.isInteger(v?.testFilm?.run) && VIDEO.test(v.tutorial ?? '')) console.log(`${v.testFilm.run} ${status.language} ${v.tutorial}`);
+  }
 }
 
 /**
@@ -565,9 +579,10 @@ const output = (values) => {
 
 /**
  * Which pull requests were merged or closed since, which are closed now because their checks failed or
- * they waited a day (their fix failed), and at most three accepted changes started (only with a Claude
- * token: without one the look says so): each <dir>/<id>.json, and their ids as the step's `fixes`
- * output. Prints ids and videos only: the logs are public.
+ * they waited a day (their fix failed), and the accepted changes of a few videos started (only with a Claude
+ * token: without one the look says so): each video's as <dir>/<id>.json, and their ids as the step's `fixes`
+ * output. `merged` is yes when one merged since: its test film is then the video's new film (the job `films`).
+ * Prints ids and videos only: the logs are public.
  */
 async function queue(dir) {
   mkdirSync(dir, { recursive: true });
@@ -576,7 +591,13 @@ async function queue(dir) {
   // Fixes whose test film passed: auto-merge is turned on below, with LangQuest's GitHub App.
   const ready = [];
   const { alreadyPassed, passedNote, readTestFilm } = await import('./tutorial-review-test.mjs');
-  for (const { id, pr, at, tutorial, ...about } of waiting.open ?? []) {
+  const { afterMerge, groupsOf, takeOf, withoutFixes } = await import('./tutorial-review-group.mjs');
+  // One pull request can be for several problems of its video.
+  const byPr = new Map();
+  for (const o of waiting.open ?? []) byPr.set(o.pr, [...(byPr.get(o.pr) ?? []), o]);
+  for (const [pr, problems] of byPr) {
+    const { at, tutorial } = problems[0];
+    const ids = problems.map((p) => p.id);
     const got = await github('GET', `/pulls/${pr}`);
     if (got.status !== 200) {
       console.log(`::warning::PR ${pr}: GitHub answered ${got.status}`);
@@ -584,29 +605,37 @@ async function queue(dir) {
     }
     const state = prStateOf(got.json);
     if (state) {
-      updates.push({ id, state, pr });
+      updates.push(...(state === 'merged' ? afterMerge(ids, got.json.body) : ids.map((id) => ({ id, state, note: null }))).map((u) => ({ ...u, pr })));
+      if (state === 'merged') output({ merged: 'yes' });
       continue;
     }
     const runs = await github('GET', `/commits/${got.json.head?.sha}/check-runs?check_name=gate&per_page=20`);
     let why = openVerdict(runs.status === 200 ? runs.json.check_runs : [], at);
     let note = why ? fixNote(/did not merge/.test(why) ? 'tooSlow' : 'checksFailed', '', why) : null;
     // A fix opened since 2026-12-14 waits for its test film before auto-merge (decisions.md 186, amended then).
-    if (!why && !got.json.auto_merge && got.json.head?.ref === fixBranch(id)) {
-      const branch = fixBranch(id);
+    const branch = ids.map(fixBranch).find((b) => b === got.json.head?.ref);
+    if (!why && !got.json.auto_merge && branch) {
       const films = await github('GET', `/actions/workflows/tutorials.yml/runs?branch=${encodeURIComponent(branch)}&event=workflow_dispatch&per_page=10`);
       // Only this pull request's own test: a closed try used the same branch.
       const list = films.status === 200 ? (films.json.workflow_runs ?? []).filter((r) => r.head_sha === got.json.head.sha) : [];
       const verdict = testVerdict(list);
-      if (verdict?.passed || (verdict && alreadyPassed(got.json.body, verdict.url))) ready.push({ id, pr });
+      if (verdict?.passed || (verdict && alreadyPassed(got.json.body, verdict.url))) ready.push({ pr });
       else if (verdict) {
-        // Not green: another fault in the video, or in another language, can be the reason. The fix passes when its
-        // own fault is gone and it made no new one (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md).
-        const film = await readTestFilm({ ...about, tutorial }, pr, verdict.run);
+        // Not green: another fault in the video, or in another language, can be the reason. The change passes when a
+        // fault it is for is gone and it made no new one (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md).
+        const film = await readTestFilm(problems, pr, verdict.run);
         if (!film) console.log(`::warning::PR ${pr}: nobody could say yet whether its fault is gone in the test film; the next fix run asks again`);
         else if (film.passed) {
           const others = (film.others ?? []).filter((o) => !DISGUISE.test(o));
-          await github('PATCH', `/pulls/${pr}`, { body: `${got.json.body ?? ''}\n\n${passedNote({ ...film, others }, verdict.url)}` });
-          ready.push({ id, pr });
+          const left = (film.left ?? []).map((l) => {
+            const title = problems.find((p) => p.id === l.id)?.title ?? '';
+            return DISGUISE.test(`${title} ${l.why}`) ? { id: l.id, why: 'Not said here: read it on the ops dashboard.' } : { ...l, title };
+          });
+          // The merge closes the issues that the body says it fixes: not those of the faults still there.
+          const issues = left.length ? await issuesOf(left.map((l) => l.id)) : [];
+          const patched = await github('PATCH', `/pulls/${pr}`, { body: `${withoutFixes(got.json.body, issues)}\n\n${passedNote({ ...film, others, left }, verdict.url)}` });
+          if (patched.status === 200 || !left.length) ready.push({ pr });
+          else console.log(`::warning::PR ${pr}: GitHub answered ${patched.status} to noting its test film; the next fix run asks again`);
         } else {
           why = `${cut(film.why, 700)}${verdict.url ? ` (${verdict.url})` : ''} The pull request is closed.`;
           note = fixNote(film.broke ? 'broke' : 'filmHeld', '', why);
@@ -622,7 +651,7 @@ async function queue(dir) {
       console.log(`::warning::PR ${pr}: GitHub answered ${closed.status} to closing it`);
       continue;
     }
-    updates.push({ id, state: 'failed', pr, note });
+    updates.push(...ids.map((id) => ({ id, state: 'failed', pr, note })));
   }
   for (const { pr } of ready) {
     if (!process.env.PR_TOKEN) {
@@ -639,24 +668,34 @@ async function queue(dir) {
   const refilmed = await refilm(waiting.refilm ?? []);
   const elsewhere = await fixedElsewhere(waiting.failed ?? []);
   const claude = process.env.HAS_CLAUDE_TOKEN === 'true';
-  const fixable = claude ? (waiting.toFix ?? []).filter((s) => ID.test(s.id) && makes(s) && VIDEO.test(s.tutorial ?? '')) : [];
+  // One change for each video, with every accepted problem of it that waits, so that one new film shows them all mended.
+  const fixable = claude && waiting.toFix?.length ? groupsOf(waiting.toFix, await suggestionsNow(), waiting.open ?? []) : [];
   // While the Claude plan is full no change is started, so none fails on a Claude that cannot start: each waits
   // for the plan (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md). Asked only when one waits.
   const full = fixable.length ? await planFull() : null;
-  if (full) console.log(`::notice title=Claude plan full::The Claude plan is used up${full.until ? ` until ${full.until}` : ''}: ${fixable.length} accepted change${fixable.length === 1 ? ' waits' : 's wait'} for it.`);
-  const take = full ? [] : fixable;
+  if (full) console.log(`::notice title=Claude plan full::The Claude plan is used up${full.until ? ` until ${full.until}` : ''}: the accepted changes of ${fixable.length} video${fixable.length === 1 ? ' wait' : 's wait'} for it.`);
+  // The Worker's own number of videos at a time (ops.tutorial_settings); an older Worker gives only as many changes.
+  const take = full ? [] : takeOf(fixable, waiting.fixChanges ?? 3, updates.length);
   const moved = updates.length;
-  updates.push(...take.map((s) => ({ id: s.id, state: 'working', pr: null })));
+  updates.push(...take.flat().map((s) => ({ id: s.id, state: 'working', pr: null })));
   const sending = updates.length || refilmed.length || elsewhere.length;
   const { results = [], refilmed: filmed = [], fixedElsewhere: known = [] } = sending ? await call('POST', { runUrl: runUrl(process.env), updates, refilmed, fixedElsewhere: elsewhere }, '/fixes') : {};
   refilmed.forEach((r, n) => console.log(`${r.id.slice(0, 8)}: PR ${r.pr} merged, the video is filmed again${filmed[n] === 'ok' ? '' : ` (${filmed[n]})`}`));
   elsewhere.forEach((r, n) => console.log(`${r.id.slice(0, 8)}: its change failed; PR ${r.pr} fixed it${r.file ? ` (${r.file})` : ''} and the video was filmed again${known[n] === 'ok' ? '' : ` (${known[n] ?? 'not sent'})`}`));
   updates.slice(0, moved).forEach((u, n) => console.log(`PR ${u.pr}: ${u.state}${u.note ? `: ${u.note}` : ''}${results[n] === 'ok' ? '' : ` (${results[n]})`}`));
-  const started = take.filter((_, n) => results[moved + n] === 'ok');
-  for (const s of started) writeFileSync(join(dir, `${s.id}.json`), JSON.stringify({ ...s, scope: fixScope(s) }, null, 2));
-  console.log(started.length ? `started: ${started.map((s) => `${s.id.slice(0, 8)} (${s.tutorial})`).join(', ')}` : full ? 'the Claude plan is full: no change started' : claude ? 'no accepted change waits' : 'no Claude token: no change started');
+  const ok = new Set(take.flat().filter((_, n) => results[moved + n] === 'ok').map((s) => s.id));
+  const started = take.map((g) => g.filter((s) => ok.has(s.id))).filter((g) => g.length).map(([first, ...also]) => ({ ...first, scope: fixScope(first), ...(also.length ? { also } : {}) }));
+  for (const s of started) writeFileSync(join(dir, `${s.id}.json`), JSON.stringify(s, null, 2));
+  console.log(started.length ? `started: ${started.map((s) => `${s.id.slice(0, 8)} (${s.tutorial}${s.also ? `, ${s.also.length + 1} problems` : ''})`).join(', ')}` : full ? 'the Claude plan is full: no change started' : claude ? 'no accepted change waits' : 'no Claude token: no change started');
   output({ fixes: JSON.stringify(started.map((s) => s.id)) });
 }
+
+/** Every suggestion the Worker knows, or none when it did not answer: a change then has only the problems that /fixes named. */
+async function suggestionsNow() {
+  const state = await call('GET').catch((e) => console.log(`::warning::the video's other problems: ${e instanceof Error ? e.message : e}`));
+  return Array.isArray(state?.suggestions) ? state.suggestions : [];
+}
+const issuesOf = async (ids) => (await suggestionsNow()).filter((s) => ids.includes(s.id)).map((s) => s.issue);
 
 /** The file a fix job leaves when the Claude plan refused its session before it did any work. */
 const NO_START = 'no-start.json';
@@ -780,10 +819,11 @@ function vetOut(dir) {
  */
 async function fixOpen(dir, id) {
   if (!ID.test(id ?? '')) throw new Error(`not a suggestion: ${id}`);
+  const { leftOut, problemsIn } = await import('./tutorial-review-group.mjs');
   const run = runUrl(process.env);
-  const tell = async (state, pr, note, app = false) => {
-    const { results } = await call('POST', { runUrl: run, updates: [{ id, state, pr, note, ...(app ? { app: true } : {}) }] }, '/fixes');
-    console.log(`${id.slice(0, 8)}: ${state}${pr ? ` (PR ${pr})` : ''}${app ? ', the cause is in the app' : ''}${results?.[0] === 'ok' ? '' : `, which the Worker answered ${results?.[0]}`}`);
+  const tellAll = async (updates) => {
+    const { results } = await call('POST', { runUrl: run, updates: updates.map((u) => ({ pr: null, ...u })) }, '/fixes');
+    updates.forEach((u, n) => console.log(`${u.id.slice(0, 8)}: ${u.state}${u.pr ? ` (PR ${u.pr})` : ''}${u.app ? ', the cause is in the app' : ''}${results?.[n] === 'ok' ? '' : `, which the Worker answered ${results?.[n]}`}`));
   };
   // The Claude plan refused the session before it did any work (fixPatch): nothing is told, so the change stays
   // "working" and a fix run takes it again after 3 hours, when the plan may have room.
@@ -791,17 +831,21 @@ async function fixOpen(dir, id) {
   const suggestion = readJson(join(dir, 'input', `${id}.json`));
   const fixPath = join(dir, 'fix', 'fix.json');
   const fix = existsSync(fixPath) ? checkFix(readJson(fixPath)) : { summary: '', noFix: 'The job that writes it failed.', already: '', why: 'broke', plain: '' };
-  if (fix.already) return tell('unneeded', null, fix.already);
-  // The cause is in the app: the agent team fixes it, and the video is filmed again after its merge.
-  if (fix.app) return tell('failed', null, fix.noFix, true);
+  // Each problem of the video this change has no part in, with its own reason; the others go on together.
+  const problems = problemsIn(suggestion);
+  const out = leftOut(problems.map((p) => p.id), fix);
+  if (out.length) await tellAll(out);
+  const inIt = problems.filter((p) => !out.some((o) => o.id === p.id));
+  if (!inIt.length) return;
+  const tell = (state, pr, note) => tellAll(inIt.map((p) => ({ id: p.id, state, pr, note })));
   const patchPath = join(dir, 'fix', 'fix.patch');
   const checkPath = join(dir, 'check', 'check.json');
   const checks = checkResults(existsSync(checkPath) ? readJson(checkPath) : {});
   const vetPath = join(dir, 'vet', 'verdict.json');
   const vet = checkVet(existsSync(vetPath) ? readJson(vetPath) : {});
-  // Why there is no fix: Claude's reason and plain words when Claude wrote none, else the workflow's reason (docs/card-words.md).
-  let why = fix.noFix ? fix.why ?? 'unknown' : 'broke';
-  let reason = fix.noFix || (existsSync(patchPath) ? null : 'Its patch is missing.');
+  // Why there is no fix, when it is the workflow that stopped it (docs/card-words.md).
+  let why = 'broke';
+  let reason = existsSync(patchPath) ? null : 'Its patch is missing.';
   if (!reason) {
     try {
       await fixPaths(patchPath, join(dir, 'input', `${id}.json`));
@@ -812,9 +856,9 @@ async function fixOpen(dir, id) {
   }
   if (!reason && !vet.ok) [reason, why] = [`The second check stopped it: ${vet.why}`, 'safety'];
   if (!reason && !process.env.PR_TOKEN) [reason, why] = ['No token from LangQuest\'s GitHub App (secrets RELEASE_APP_ID and RELEASE_APP_PRIVATE_KEY), which opens the pull request.', 'noAccess'];
-  const pull = reason ? null : fixPull(suggestion, fix, checks, run, vet);
+  const pull = reason ? null : fixPull({ ...inIt[0], ...(inIt.length > 1 ? { also: inIt.slice(1) } : {}) }, fix, checks, run, vet);
   if (pull && DISGUISE.test(`${pull.title}\n${pull.body}`)) [reason, why] = ['The pull request would name the phone\'s disguise (decisions.md 171); a person makes this change.', 'safety'];
-  if (reason) return tell('failed', null, fixNote(why, fix.noFix ? fix.plain : '', cut(reason, 900)));
+  if (reason) return tell('failed', null, fixNote(why, '', cut(reason, 900)));
   const branch = fixBranch(id);
   if (git('ls-remote', '--heads', 'origin', branch).trim()) {
     // An earlier try left its branch. Its pull request is open: that one goes on. It is closed, or was never opened
@@ -828,7 +872,7 @@ async function fixOpen(dir, id) {
   git('checkout', '-q', '-b', branch);
   git('apply', '--index', patchPath);
   execFileSync('git', ['-c', `user.name=${FIX_BOT.name}`, '-c', `user.email=${FIX_BOT.email}`, 'commit', '--no-verify', '-q', '-F', '-'], {
-    input: `${pull.title}\n\n${fix.summary}\n\nClaude's change for an accepted suggestion: ${run}\n`
+    input: `${pull.title}\n\n${fix.summary}\n\nClaude's change for ${inIt.length > 1 ? `${inIt.length} accepted suggestions` : 'an accepted suggestion'}: ${run}\n`
   });
   git('push', '-q', 'origin', `HEAD:refs/heads/${branch}`);
   // LangQuest's GitHub App opens it, so its checks start (a pull request the built-in token opens starts none).
@@ -840,7 +884,7 @@ async function fixOpen(dir, id) {
     return tell('failed', null, fixNote('noAccess', '', `GitHub did not let the App open the pull request (${made.status}); the branch ${branch} is pushed.`));
   }
   // The video is filmed from the branch as a test that puts nothing on YouTube; a later queue turns on auto-merge
-  // once that film passed, or closes it (decisions.md 186, amended 2026-12-14).
+  // once that film passed, or closes it (decisions.md 186, amended 2026-12-14). Merged, it is the video's new film.
   const paths = pathsOf(git('apply', '--numstat', '-z', patchPath));
   if (!(await dispatchTestFilm(branch, suggestion.tutorial, paths))) console.log(`::warning::PR ${made.json.number}: the test film did not start; a fix run asks for it again in ${TEST_WAIT_MINUTES} minutes.`);
   return tell('open', made.json.number, null);
@@ -848,7 +892,7 @@ async function fixOpen(dir, id) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, dir, arg] = process.argv.slice(2);
-  const commands = { fetch: fetchState, 'to-answer': writeToAnswer, check, send, queue, 'fix-patch': fixPatch, 'fix-paths': fixPaths, 'vet-out': vetOut, 'fix-open': fixOpen };
+  const commands = { fetch: fetchState, 'to-answer': writeToAnswer, 'test-runs': testRuns, check, send, queue, 'fix-patch': fixPatch, 'fix-paths': fixPaths, 'vet-out': vetOut, 'fix-open': fixOpen };
   if (!dir || !Object.hasOwn(commands, command)) {
     console.error(`usage: node scripts/tutorial-review.mjs <${Object.keys(commands).join('|')}> <dir or patch> [suggestion or video]`);
     process.exit(2);

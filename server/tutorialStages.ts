@@ -12,7 +12,7 @@ export interface TutorialSettings {
   lookFilms: number;
   /** App languages filmed at the same time. */
   filmLanguages: number;
-  /** Accepted changes Claude starts in one fix run. */
+  /** Videos Claude starts a change to in one fix run, each with all its accepted problems. */
   fixChanges: number;
 }
 export type SettingKey = keyof TutorialSettings;
@@ -33,7 +33,7 @@ export function settingsOf(json: unknown): TutorialSettings {
 /** What a suggestion must say here (server/tutorialFeedback.ts Suggestion). */
 interface Answer {
   id?: string; kind?: string; tutorial: string | null; language?: string | null; madeAt: string; decision: 'accepted' | 'rejected' | null; clear?: boolean; problem?: string | null;
-  fix?: { state: string; at: string; note?: string | null; tries?: number; again?: string | null } | null;
+  fix?: { state: string; pr?: number | null; at: string; note?: string | null; tries?: number; again?: string | null } | null;
   app?: { askedAt?: string; filmedAt?: string | null } | null;
   fixedBy?: object | null;
   waits?: { at: string } | null;
@@ -64,6 +64,29 @@ const waitsOnAPerson = (s: Answer) => !s.decision || (s.decision === 'accepted' 
  * look judged a question about the video in every language says nothing of this film.
  */
 const saidAt = (s: Answer, film: Film) => [s.madeAt, s.fix?.at, s.seenIn?.[film.language], s.language ? s.waits?.at : null].filter((x): x is string => !!x).map((x) => Date.parse(x)).reduce((a, b) => Math.max(a, b));
+
+/** What a status file says of one video (e2e/tutorials/test-films.ts StatusEntry), as far as the stages need it. */
+interface FilmState { tutorial: string; at?: string | undefined; testFilm?: { pr: number } | undefined }
+/** When a video's state in a language is from: its file's run, or later, when a fix's test film came in since. */
+export const filmAt = (file: { at: string }, video: { at?: string | undefined } | null | undefined): string => video?.at ?? file.at;
+/**
+ * The suggestions, with no merge later than the film that came from it. A merge is noted every 30 minutes, and its
+ * test film can come in before that (e2e/tutorials/take-test-films.ts): that film has the change in it.
+ */
+export function mergesBeforeFilms<S extends { fix?: { state: string; pr?: number | null; at: string } | null }>(suggestions: readonly S[], files: readonly { at: string; videos: readonly FilmState[] }[]): S[] {
+  const cameIn = new Map<number, string>();
+  for (const f of files) {
+    for (const v of f.videos) {
+      if (!v.testFilm) continue;
+      const at = filmAt(f, v), first = cameIn.get(v.testFilm.pr);
+      if (!first || at < first) cameIn.set(v.testFilm.pr, at);
+    }
+  }
+  return suggestions.map((s) => {
+    const at = s.fix?.state === 'merged' && s.fix.pr ? cameIn.get(s.fix.pr) : undefined;
+    return at && Date.parse(at) < Date.parse(s.fix!.at) ? { ...s, fix: { ...s.fix, at } } : s;
+  });
+}
 
 /**
  * What the suggestions say of a film that failed or was held at `at`:
@@ -100,14 +123,15 @@ export interface FilmToAnswer { tutorial: string; language: string; tonight: 'fa
  * (docs/decisions/2026-12-22-videos-not-on-youtube-go-first.md); then those no suggestion is about; then the videos with
  * the most such films, since one change often mends them all, each video's films together.
  */
-export function filmsToAnswer(files: readonly { language: string; at: string; videos: readonly { tutorial: string; tonight: string; held?: string[] | undefined }[] }[], suggestions: readonly Answer[],
+export function filmsToAnswer(files: readonly { language: string; at: string; videos: readonly (FilmState & { tonight: string; held?: string[] | undefined })[] }[], suggestions: readonly Answer[],
   notUp: readonly { tutorial: string; language: string }[] = [], now = Date.now()): FilmToAnswer[] {
   const none = new Set(notUp.map((v) => `${v.tutorial}/${v.language}`));
+  const said = mergesBeforeFilms(suggestions, files);
   const films = files.flatMap((f) => f.videos.flatMap((v): FilmToAnswer[] => {
     if (v.tonight !== 'failed' && v.tonight !== 'held') return [];
-    const answer = filmAnswer({ tutorial: v.tutorial, language: f.language, at: f.at }, suggestions, now);
+    const answer = filmAnswer({ tutorial: v.tutorial, language: f.language, at: filmAt(f, v) }, said, now);
     if (answer && answer.how !== 'again') return [];
-    return [{ tutorial: v.tutorial, language: f.language, tonight: v.tonight, at: f.at, held: v.held ?? [], ...(none.has(`${v.tutorial}/${f.language}`) ? { notOnYouTube: true as const } : {}), ...(answer ? { waiting: answer.ids } : {}) }];
+    return [{ tutorial: v.tutorial, language: f.language, tonight: v.tonight, at: filmAt(f, v), held: v.held ?? [], ...(none.has(`${v.tutorial}/${f.language}`) ? { notOnYouTube: true as const } : {}), ...(answer ? { waiting: answer.ids } : {}) }];
   }));
   const count = new Map<string, number>();
   for (const f of films) count.set(f.tutorial, (count.get(f.tutorial) ?? 0) + 1);

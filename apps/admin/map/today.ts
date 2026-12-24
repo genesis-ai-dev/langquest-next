@@ -124,13 +124,13 @@ export const TODAY: StageMap = {
     },
     {
       id: 'change', kind: 'claude', area: 'videos', x: 1224, y: 378,
-      name: 'Claude changes the video', line: 'every 30 minutes, 3 at a time',
+      name: 'Claude changes the video', line: 'all known problems of a video at once',
       settings: {
-        job: "Change the script, the screens or the voice of the video, or the app's words in one language. Change nothing else.",
+        job: "Correct all known problems of the video in one change: its script, its screens or its voice, or the app's words in one language. Change nothing else.",
         model: 'Sonnet',
         effort: 'High',
         when: 'Every 30 minutes',
-        max: '3 changes',
+        max: '3 videos',
         tries: '3',
         limit: '40 minutes',
         may: ['Read the code', 'Change files'],
@@ -138,14 +138,14 @@ export const TODAY: StageMap = {
       },
       exits: [{ id: 'out', label: 'a change', to: 'testfilm' }],
       where: '.github/workflows/tutorial-review.yml',
-      adminCanChange: ['Changes at each start (1 to 6)']
+      adminCanChange: ['Videos at each start (1 to 6)']
     },
     {
       id: 'testfilm', kind: 'auto', area: 'videos', x: 1530, y: 378,
       name: 'Test film', line: 'films the changed video one time',
       settings: {
         system: 'The film machines on GitHub',
-        does: 'Films the changed video as a test. The test film does not go on YouTube.',
+        does: 'Films the changed video as a test. The film goes on YouTube only after the change merges.',
         when: 'At once',
         max: 'All together',
         limit: '5 hours',
@@ -159,14 +159,14 @@ export const TODAY: StageMap = {
       name: 'Is the fault gone?', line: 'the test film, and a second Claude',
       settings: {
         by: 'Code',
-        question: 'Is the fault gone from the test film, with no new fault? Does a second Claude agree with the change?',
+        question: 'Is a fault gone from the test film, with no new fault? Does a second Claude agree with the change? Claude tries again to correct a fault that is still there.',
         guard: 'both'
       },
       exits: [{ id: 'yes', label: 'yes', to: 'vmerge' }, { id: 'no', label: 'no: try again', to: 'change' }, { id: 'stop', label: 'no, after 3 tries', to: 'vperson' }],
       rules: [
         {
           to: 'yes', any: [
-            { text: 'The fault is gone, there is no new fault, and the second Claude agrees' }
+            { text: 'At least one fault is gone, there is no new fault, and the second Claude agrees' }
           ]
         },
         {
@@ -183,13 +183,13 @@ export const TODAY: StageMap = {
       name: 'The video change merges', line: 'when the checks on GitHub pass',
       settings: {
         system: 'GitHub',
-        does: 'Runs the checks, then merges the change into main.',
+        does: 'Runs the checks, then merges the change into main. The test film becomes the new film of the video. The video is filmed again only when a different change touched the same screens.',
         when: 'At once',
         max: 'One at a time',
         limit: '24 hours',
         merges: true
       },
-      exits: [{ id: 'out', label: 'film it again', to: 'film' }],
+      exits: [{ id: 'out', label: 'the test film is the new film', to: 'right' }],
       where: '.github/rulesets/main.json'
     },
     {

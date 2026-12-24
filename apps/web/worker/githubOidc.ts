@@ -51,6 +51,19 @@ const jsonOf = (s: string): Record<string, unknown> | null => {
   }
 };
 
+/** The workflow file a token says it is, before its signature is checked: which rule to check it against. */
+export function claimedWorkflow(token: string): string | null {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as { workflow_ref?: unknown };
+    const m = /\/\.github\/workflows\/([A-Za-z0-9._-]+\.yml)@/.exec(String(claims.workflow_ref ?? ''));
+    return m?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** A checker that keeps GitHub's keys between requests (one per isolate). */
 export function githubOidc(fetcher: Fetch, now: () => number = Date.now) {
   let keys = new Map<string, CryptoKey>();

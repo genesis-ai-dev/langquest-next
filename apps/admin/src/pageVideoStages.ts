@@ -118,8 +118,8 @@ const STAGE = {
   film: { name: 'Filming', done: 'new films', how: ['Each night the filming tries every video in every language that is on.', 'It makes a new film when the words or the screens of the video changed.', 'Then the frame check looks at pictures of the new film.', 'A film that passes waits for YouTube. A film that stops, or that has a wrong picture, waits for Claude\'s look.', 'The languages with videos that are not on YouTube yet go first.'] },
   look: { name: 'Claude\'s look', done: 'changes suggested', how: ['Claude looks at each failed or held film and finds the cause.', 'When Claude is sure, Claude makes the change next.', 'When Claude is not sure, Claude asks a person.', 'The videos that are not on YouTube yet go first.'] },
   person: { name: 'A person answers', done: 'answers', how: ['A person accepts the change, rejects it, or tells Claude what to do.', 'One answer can be for the same video in many languages.', 'The answer goes to Claude, which makes the change.'] },
-  change: { name: 'Claude makes the change', done: 'changes written', bad: 'not made', how: ['Claude changes the script of the video, or the words of the app in one language.', 'Then the change waits for its test film.', 'The videos that are not on YouTube yet go first. Then the change that waits longest.'] },
-  test: { name: 'Test film', done: 'passed', bad: 'failed', how: ['The changed video is filmed as a test, and the frame check looks at it.', 'When it passes, the change goes live. The next filming makes the new film.', 'When it fails, Claude tries again, 3 times at most. Then a person answers.'] },
+  change: { name: 'Claude makes the change', done: 'changes written', bad: 'not made', how: ['Claude corrects all the known problems of a video in one change.', 'The change is to the script of the video, or to the words of the app in one language.', 'Then the change waits for its test film.', 'The videos that are not on YouTube yet go first. Then the change that waits longest.'] },
+  test: { name: 'Test film', done: 'passed', bad: 'failed', how: ['The changed video is filmed as a test, and the frame check looks at it.', 'When the fault is gone, the change goes live, and the test film is the new film.', 'A new film with a wrong picture waits for Claude\'s look. The others wait for YouTube.', 'The video is filmed again only when a different change touched the same screens.', 'When it fails, Claude tries again, 3 times at most. Then a person answers.'] },
   tube: { name: 'YouTube upload', done: 'videos put up', how: ['The newest film of each video goes on its language\'s channel.', 'A video that is not on YouTube yet goes first. Then the video that waits longest.', 'The new film takes the place of the older film.'] },
   up: { name: 'On YouTube', done: 'videos put up', how: ['These are all the videos, as people see them now.', 'Up to date: the newest film is on YouTube.', 'Older film: people can watch the video, but a newer film waits, or the new film failed.'] }
 };
@@ -279,10 +279,10 @@ function vsMap(d) {
   // A film that failed or was held: Claude's look, then a person when Claude is not sure.
   s += arr('M271 164V204') + t(281, 189, 'failed or held', 'm') + pile('look') + arr('M370 264H398') + box('look');
   s += arr('M616 264H688') + t(652, 254, 'not sure', 'm', 'middle') + pile('person') + arr('M822 264H848') + box('person');
-  // The change, its test film, and back to the filming.
+  // The change, and its test film, which is the new film when the change is live.
   s += arr('M440 336V372') + t(450, 358, 'sure', 'm') + arr('M951 336V346H520V372') + t(951, 366, 'the answer', 'm', 'middle') + pile('change') + arr('M538 434H562') + box('change');
   s += arr('M788 434H812') + pile('test') + arr('M926 434H942') + box('test');
-  s += arr('M1015 506V528H74V168') + t(84, 520, 'the change is live: filmed again', 'm');
+  s += arr('M1015 506V528H377V96') + t(550, 520, 'the change is live: the test film is the new film', 'm');
   // Every video, as it is on YouTube.
   s += arr('M1100 92V560') + '<path class="arr" d="M1046 92H1100"/>';
   const n = [st.up.now.length, st.up.old.length, st.up.none.length], u = VS_PILE.up, fit = stFit(n[0] + n[1] + n[2], u[2], u[3]);
@@ -374,7 +374,7 @@ function vsCapacity(d, key) {
     go(link(run, vsLooks(st) ? 'Watch it work' : 'The last look')); }
   const changes = st.changeRun ? link(st.changeRun.url, st.changeRun.status === 'completed' ? 'The last run' : 'Watch it work') : '';
   if (key === 'person') return p('It has no limit and no end time. A video waits here until a person answers.') + go();
-  if (key === 'change') return p('Next: ' + vsClock(stNext('change', now)) + ', then each 30 minutes. Claude writes one change after the other.' + (turns ? ' At this speed the line ends after ' + num(turns) + (turns === 1 ? ' start.' : ' starts.') : '')) + vsSetting(st, 'fixChanges', 'changes at each start') + go(changes);
+  if (key === 'change') return p('Next: ' + vsClock(stNext('change', now)) + ', then each 30 minutes. Claude writes one change after the other.' + (turns ? ' At this speed the line ends after ' + num(turns) + (turns === 1 ? ' start.' : ' starts.') : '')) + vsSetting(st, 'fixChanges', 'videos at each start') + go(changes);
   if (key === 'test') return p('All the test films are made at the same time, as soon as the change is written. Claude reads the ones that are ready at ' + vsClock(stNext('change', now)) + ', then each 30 minutes. A test film can fail 3 times. Then a person answers.') + go(changes);
   if (key === 'tube') return p('About ' + num(stPerDay(st, 'tube')) + ' videos go up each day.' + (turns ? ' At this speed the line ends in ' + num(turns) + (turns === 1 ? ' day.' : ' days.') : '') + ' Next: ' + vsClock(stNext('tube', now)) + ', when YouTube starts a new day.') +
     p('Google sets the limit: 100 uploads and 10,000 units each day, and a lower limit for each new channel. It cannot change here.') + go('<button type="button" data-tabgo="vtab:yt">See the use of each day</button>');

@@ -77,6 +77,8 @@ GEMINI_API_KEY`); run with it as `npx dotenvx run -f .env.production -fk
 | `make-videos.ts` | `npm run tutorials`: all of the above, three films at a time |
 | `look.ts` | a video's look: each step's screen as text, with what changes from run to run taken out, hashed |
 | `nightly.ts`, `put-in-release.ts` | the nightly filming of one language, and putting what it made in the `tutorials-<language>` release |
+| `test-films.ts`, `take-test-films.ts` | when the test film of a merged fix is a video's new film, and putting it in the release |
+| `said.ts` | the script and the lines a language's films say now |
 | `banners.ts` | each channel's banner, drawn by the browser into the web app's `public/youtube` |
 | `playlists.ts` | what YouTube shows: the title, a description of one line and its links, and the playlist of who it is for |
 
@@ -314,6 +316,9 @@ was filmed from, its script, each step's look and why it was made
   as are the app's packages, and is named only when no screen's own code
   changed.
 - No film yet, a film framed as films no longer are, or a person named it.
+
+A video that a tutorial fix changed is not filmed again: the fix's test film
+is its new film ("A test film becomes the video's film", below).
 
 A change merged into main that touched a screen's own code **slots** every
 video that shows that screen. The night tries it: its words changed, and it
@@ -616,9 +621,13 @@ watch for user issues does (`user-issues.yml`):
 1. `queue` asks the Worker (`/api/tutorial-review/fixes`) what waits, asks
    GitHub whether each pull request so far was merged or closed, closes one
    whose `gate` check failed or that has not merged within 24 hours (its fix
-   is then `failed`, which asks a developer on the dashboard), and starts at
-   most as many accepted changes, oldest first, as the ops dashboard sets
-   (three unless changed; "The queues").
+   is then `failed`, which asks a developer on the dashboard), and starts
+   the changes of at most as many videos, oldest first, as the ops dashboard
+   sets (three unless changed; "The queues"). One change mends every accepted
+   problem of its video that waits, at most 6 (`groupsOf` in
+   `scripts/tutorial-review-group.mjs`): one language's app words go with it,
+   and what only a comment asked for goes alone. A video whose change is being
+   made or is open waits for that change.
 2. `fix` has Claude change the video, following the skill's part "Making an
    accepted change", in a checkout with no key and no shell. Claude reads
    the suggestion as accepted (with the person's edits) and, from the last
@@ -635,7 +644,8 @@ watch for user issues does (`user-issues.yml`):
    `code` change, wrong words of the app in one language, changes only that
    language's words and its lines (scope `words`). When the change
    needs the app itself, another video or a person's choice, Claude writes
-   none and says why.
+   none and says why; of several problems, for each one it leaves out
+   (`problems` in `fix.json`), and the change goes on with the others.
 3. `check` refuses a patch that changes any other file (`fixRefusal`;
    never the filming itself, `FILM_PIPELINE`), changes a key, a `{{name}}`
    or a tag of the app's words or more than 20 of its texts
@@ -666,7 +676,10 @@ for is gone and the change made no new one
 the film in the fault's own language gets to its end, no other language's
 film stops where the last one on main did not, and Claude, with no tools,
 says that each thing the frame check found (artifact
-`test-film-<language>`) is another fault; the pull request lists those. Then
+`test-film-<language>`) is another fault; the pull request lists those. A
+change for several problems passes when at least one is gone and none is new;
+the ones still there keep their issues open and are tried again after the
+merge. Then
 `queue` turns on auto-merge with the App's token, and the merge queue merges
 it when `gate` passes; no person reads it. When it did not pass, `queue`
 closes the pull request (`why=filmHeld`); when Claude gave no answer, the
@@ -683,10 +696,27 @@ does another way (`accept` with `how`, `fix_again_at`, migration
 says that the fault is gone; the 3 tries count all of them
 (docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md). A
 problem that another change on main already mended asks nobody: the look names
-that change (`mended`), and the next film shows it. A new try takes the place of the branch a closed one left. The merge
-films the video again at once (`tutorials.yml` runs on a change to
-`e2e/tutorials`), and its film's cause names the pull request (above, "Why
-a video is filmed again"). Each suggestion keeps where its fix is
+that change (`mended`), and the next film shows it. A new try takes the place of the branch a closed one left.
+
+**A test film becomes the video's film**
+(docs/decisions/2026-12-24-the-test-film-is-the-new-film.md). The test's run
+keeps the films for 7 days (artifact `new-film-<language>`). Once the pull
+request merged, `e2e/tutorials/take-test-films.ts` puts them in each
+language's release: the job `films` runs it when `queue` sees the merge, and
+`tutorials.yml` runs it before it films a language. A film the frame check
+passed is the video's film and goes to YouTube. One it held goes to Claude's
+look with its pictures, and the video keeps its older film; with no older
+film, it goes up all the same. The film's cause names the pull request. The
+test film is left out, and the video filmed again, when its script on main is
+another one, or when another change merged since touched the own code of a
+screen it shows (`unusable` in `e2e/tutorials/test-films.ts`). A filming that
+began before the merge leaves the test film in place (`keepTaken`). A held
+test film is filmed again when the video reads differently, or after 3 days,
+since the frame check can hold a film for no good reason (`staysHeld`). In
+`status-<language>.json` such a video has an `at` of its own, when its film
+came in, and `testFilm`, the pull request and the run it came from.
+
+Each suggestion keeps where its fix is
 (migrations `20261114010000_tutorial_fixes.sql` and
 `20261116210000_tutorial_clear_fixes.sql`): waiting for Claude, working,
 open (its checks run), merged, closed, failed with why, or unneeded (the
@@ -756,7 +786,7 @@ video in one language, and stands before the stage it waits for:
 | Filming | a change to film, a changed screen, no film yet | 5 languages, 1 to 8 (`filmLanguages`) | 20:10 UTC, and Run now |
 | Claude's look | a failed or held film with no answer, or with only questions older than the film | 30 films, 5 to 100 (`lookFilms`) | 10:00 UTC, and Run now |
 | A person answers | a suggestion, or a change Claude could not make; a question about a video in every language waits on its English square only | no limit | always |
-| Claude makes the change | an accepted change, and each stopped film that the same change mends | 3 changes, 1 to 6 (`fixChanges`), one after the other | :20 and :50, and Run now |
+| Claude makes the change | an accepted change, and each stopped film that the same change mends | 3 videos, 1 to 6 (`fixChanges`), one after the other, each with all its accepted problems | :20 and :50, and Run now |
 | Test film | a change's open pull request | all together | always; Claude reads the ones that are ready at :20 and :50, and Run now |
 | YouTube upload | a new film that is not up | Google's 100 uploads and 10,000 units a day | after midnight in California, and Run now |
 

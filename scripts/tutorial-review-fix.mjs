@@ -9,14 +9,16 @@ import { DISGUISE } from './watch-model.mjs';
 // The nightly look found a clear fix to a video and accepted it itself, a person accepted a suggestion
 // to change a video's script, screens or voice on the ops dashboard, or an admin wrote there what
 // Claude must do with a video (an instruction, accepted as written). Every 30 minutes `queue` asks
-// the Worker for those that wait and starts at most three; `fix` has Claude change the video in a
+// the Worker for those that wait and starts a few; `fix` has Claude change the video in a
 // checkout with no key and no shell; `check` applies the patch and runs typecheck and the videos'
 // tests with no key at all; `vet` has a second Claude read only the patch, never what was asked;
 // `open` runs nothing of the patch, pushes it, opens its pull request with LangQuest's GitHub App
 // (whose pull requests start the checks) and films the changed video from its branch, as a test that
-// puts nothing on YouTube. A later `queue` turns on auto-merge once that film passed the frame check (or
+// puts nothing on YouTube. A later `queue` turns on auto-merge once that film shows the fault gone (or
 // closes it, and the fix is tried again, up to 3 times: decisions.md 186, amended 2026-12-14): no person
-// reads it, and the merge queue merges it when guardrails pass. The merge films the video again (183). A
+// reads it, and the merge queue merges it when guardrails pass. The test film is then the video's new film
+// (docs/decisions/2026-12-24-the-test-film-is-the-new-film.md). One change mends all the accepted problems of a
+// video that wait (tutorial-review-group.mjs). A
 // pull request whose checks fail, or that has not merged within a day, is closed by a later `queue`.
 
 /** The changes Claude makes; a code change becomes an issue and a new video is made by a person (server/tutorialFeedback.ts FIXABLE_KINDS). */
@@ -113,7 +115,7 @@ export function fixScope(suggestion) {
  * words). A fix that needs one of these needs a person.
  */
 export const FILM_PIPELINE = ['affected', 'all', 'compose', 'frame-check', 'look', 'make-readings', 'make-videos', 'nightly', 'playlists', 'put-in-release',
-  'readings', 'screen-videos', 'screens', 'translate-lines', 'tune', 'tutorial', 'voices', 'why'];
+  'readings', 'said', 'screen-videos', 'screens', 'take-test-films', 'test-films', 'translate-lines', 'tune', 'tutorial', 'voices', 'why'];
 const FILM_FILE = /^e2e\/tutorials\/([a-z0-9]+(?:-[a-z0-9]+)*)(\.test)?\.ts$/;
 /** An app language's words, other than English (the app's own words are written in English first). */
 export const WORDS_FILE = /^apps\/mobile\/src\/i18n\/([a-z]{2,3}(?:-[A-Z][a-z]{3})?)\.json$/;
@@ -287,6 +289,12 @@ export function codeRefusal(patch, video) {
  */
 export function checkFix(raw) {
   const o = isObj(raw) ? raw : {};
+  // The problems of the video that this change does not mend, each with its own `noFix` or `already`.
+  const problems = (Array.isArray(o.problems) ? o.problems : []).filter((p) => isObj(p) && ID.test(p.suggestion ?? '') && (said(p.noFix) || said(p.already)))
+    .slice(0, 20).map((p) => ({ suggestion: p.suggestion, ...oneFix(p) }));
+  return { ...oneFix(o), ...(problems.length ? { problems } : {}) };
+}
+function oneFix(o) {
   const already = cut(said(o.already), FIX_LIMITS.already);
   if (already) return { summary: '', noFix: '', already };
   const summary = cut(said(o.summary), FIX_LIMITS.summary);
@@ -343,40 +351,52 @@ export function picturesMarkdown(pictures) {
 /** Where the pictures are served, as the PR body links them. */
 const PICTURE_ORIGIN = 'https://next.langquest.org';
 
-/**
- * The pull request's title and body: the suggestion as accepted (by Claude as a clear fix, by a person, or an
- * admin's instruction), what it answers, Claude's change, its checks and the second check's verdict.
- */
-export function fixPull(suggestion, fix, checks, run, vet) {
-  const title = `Tutorial video ${suggestion.tutorial}: ${suggestion.title}`.slice(0, 200);
-  const inputs = Array.isArray(suggestion.inputs) ? suggestion.inputs : [];
-  const instruction = suggestion.kind === 'instruction';
-  const detail = String(suggestion.detail ?? '');
-  const from = instruction ? 'from an instruction an admin wrote on the ops dashboard'
-    : suggestion.clear ? "from a clear fix Claude found in its nightly look and accepted itself, with no person's yes"
-    : 'from a suggestion a person accepted on the ops dashboard';
-  const body = [
-    `Claude's change to the tutorial video \`${suggestion.tutorial}\`, ${from} (docs/tutorial-videos.md "Feedback", decisions.md 186).`,
-    '',
-    instruction ? `**The problem**${suggestion.language ? ` (${suggestion.language})` : ''}: ${suggestion.title}` : `**The suggestion** (${suggestion.kind}): ${suggestion.title}`,
+/** One problem as its pull request says it: what was asked, what it answers, and its pictures. */
+function askedLines(s) {
+  const inputs = Array.isArray(s.inputs) ? s.inputs : [];
+  const instruction = s.kind === 'instruction';
+  const detail = String(s.detail ?? '');
+  return [
+    instruction ? `**The problem**${s.language ? ` (${s.language})` : ''}: ${s.title}` : `**The suggestion** (${s.kind}): ${s.title}`,
     '',
     ...(instruction ? ['**The instruction:**', ''] : []),
     // The phone's disguise is never written where the public reads (decisions.md 171).
     ...(DISGUISE.test(detail) ? ['> (Not quoted here: read it on the ops dashboard.)'] : detail.split('\n').map((l) => `> ${l}`)),
     ...(inputs.length ? ['', '**What it answers:**', '', ...inputs.map((i) => `- ${inputLine(i)}`)] : []),
-    ...picturesMarkdown(suggestion.pictures),
+    ...picturesMarkdown(s.pictures)
+  ];
+}
+
+/**
+ * The pull request's title and body: the suggestion as accepted (by Claude as a clear fix, by a person, or an
+ * admin's instruction), what it answers, Claude's change, its checks and the second check's verdict.
+ */
+export function fixPull(suggestion, fix, checks, run, vet) {
+  // The video's other problems that this change mends too (tutorial-review-group.mjs).
+  const others = Array.isArray(suggestion.also) ? suggestion.also : [];
+  const all = [suggestion, ...others];
+  const more = others.length ? ` (and ${others.length} more)` : '';
+  const title = `${`Tutorial video ${suggestion.tutorial}: ${suggestion.title}`.slice(0, 200 - more.length)}${more}`;
+  const instruction = suggestion.kind === 'instruction';
+  const from = others.length ? `for ${all.length} known problems of the video, which Claude's nightly look or a person accepted`
+    : instruction ? 'from an instruction an admin wrote on the ops dashboard'
+    : suggestion.clear ? "from a clear fix Claude found in its nightly look and accepted itself, with no person's yes"
+    : 'from a suggestion a person accepted on the ops dashboard';
+  const body = [
+    `Claude's change to the tutorial video \`${suggestion.tutorial}\`, ${from} (docs/tutorial-videos.md "Feedback", decisions.md 186).`,
     '',
+    ...all.flatMap((s) => [...askedLines(s), '']),
     `**The change:** ${fix.summary}`,
     '',
     `**In the workflow:** ${result(checks.typecheck, 'typecheck')}; ${result(checks.tests, "the videos' tests")} ([run](${run})).`,
     '',
     `**The second check** (a Claude that read only this change, never what was asked): ${vet?.why ?? 'not run'}`,
     '',
-    'First the video is filmed from this branch, as a test that puts nothing on YouTube. When the fault is gone in that film and the change made no new one, this pull request merges itself once its checks pass: no person needs to read or merge it (decisions.md 186, amended 2026-11-16, 2026-12-14 and 2026-12-22). When the test film does not pass, the pull request is closed and Claude tries again, up to 3 times. When it is merged into main, the video is filmed again at once, and its film names this pull request as the cause. To stop it, close it.',
+    'First the video is filmed from this branch, as a test that puts nothing on YouTube. When the fault is gone in that film and the change made no new one, this pull request merges itself once its checks pass: no person needs to read or merge it (decisions.md 186, amended 2026-11-16, 2026-12-14 and 2026-12-22). When the test film does not pass, the pull request is closed and Claude tries again, up to 3 times. When it is merged into main, the test film becomes the video\'s new film (docs/decisions/2026-12-24-the-test-film-is-the-new-film.md). To stop it, close it.',
     '',
-    // The problem's own Linear issue (migration 20261216011500_tutorial_problems.sql): the pipeline moves it when this merges.
-    ...(typeof suggestion.issue === 'string' && /^LAN-\d{1,6}$/.test(suggestion.issue) ? [`Fixes ${suggestion.issue}`, ''] : []),
-    `Suggestion ${suggestion.id}`
+    // Each problem's own issue (migration 20261216011500_tutorial_problems.sql): the pipeline moves it when this merges.
+    ...[...new Set(all.map((s) => s.issue))].filter((i) => typeof i === 'string' && /^LAN-\d{1,6}$/.test(i)).flatMap((i) => [`Fixes ${i}`, '']),
+    ...all.map((s) => `Suggestion ${s.id}`)
   ].join('\n');
   return { title, body };
 }

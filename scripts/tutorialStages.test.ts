@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { filmAnswer, filmsToAnswer, SETTING_DEFAULTS, settingsOf } from '../server/tutorialStages';
+import { filmAnswer, filmAt, filmsToAnswer, mergesBeforeFilms, SETTING_DEFAULTS, settingsOf } from '../server/tutorialStages';
 import { filmProblems, toAnswer } from './tutorial-review.mjs';
 
 /**
@@ -78,6 +78,19 @@ describe('which failed or held films have an answer', () => {
     const first = filmsToAnswer(files, [], [{ tutorial: 'a', language: 'en' }, { tutorial: 'b', language: 'tl' }]);
     expect(first.map((f) => `${f.tutorial} ${f.language}`)).toEqual(['a en', 'b en', 'b fr']);
     expect(first.map((f) => f.notOnYouTube)).toEqual([true, undefined, undefined]);
+  });
+
+  it('asks about a fix\'s test film that was held once it came in, though its merge was noted later', () => {
+    // docs/decisions/2026-12-24-the-test-film-is-the-new-film.md: the film came in with the merge, after the run.
+    const video = { tutorial: 'record-a-passage', tonight: 'held', at: AFTER, testFilm: { pr: 7 } };
+    const files = [{ language: 'fr', at: AT, videos: [video, { tutorial: 'b', tonight: 'held' }] }];
+    const noted = '2026-12-22T21:20:00Z';
+    const list = [said({ decision: 'accepted', fix: { state: 'merged', pr: 7, at: noted } }), said({ decision: 'accepted', fix: { state: 'merged', pr: 8, at: noted } })];
+    expect(files[0]!.videos.map((v) => filmAt(files[0]!, v))).toEqual([AFTER, AT]);
+    expect(mergesBeforeFilms(list, files).map((s) => s.fix?.at)).toEqual([AFTER, noted]);
+    expect(filmsToAnswer(files, [list[0]!], [], NOW).map((f) => `${f.tutorial} ${f.at}`)).toContain(`record-a-passage ${AFTER}`);
+    // Another change to that video, merged and not in the film, still answers it: the next film shows it.
+    expect(filmsToAnswer(files, list, [], NOW).map((f) => f.tutorial)).toEqual(['b']);
   });
 });
 

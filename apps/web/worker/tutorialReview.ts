@@ -51,7 +51,7 @@ export interface ReviewDeps {
   state(): Promise<unknown>;
   reviewed(review: Review): Promise<{ review: number; code: number; looked: number; suggested: number; skipped: number }>;
   record(run: JobRun): Promise<void>;
-  /** `ops_tutorial_fixes`: the accepted changes that wait for Claude, as many as one fix run takes (ops.tutorial_settings), and the draft pull requests that wait for a person. */
+  /** `ops_tutorial_fixes`: the accepted changes that wait for Claude, how many videos one fix run takes (`fixChanges`, ops.tutorial_settings), and the draft pull requests that wait for a person. */
   fixes(): Promise<unknown>;
   /**
    * `ops_tutorial_fixed`: 'ok', 'not_found' or 'refused'. With `app` (the cause is in the app), and 'ok', the
@@ -209,9 +209,11 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
     },
     fixes: async () => {
       const { fixChanges } = await tutorialSettings(env);
-      const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixes', { p_limit: fixChanges });
+      // One change mends all of a video's problems, so the fix run groups them and takes that many videos
+      // (scripts/tutorial-review-group.mjs); the function gives 10 changes at most.
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixes', { p_limit: 10 });
       if (error) throw new Error(`ops_tutorial_fixes: ${error.message}`);
-      return data;
+      return { ...(data as object), fixChanges };
     },
     fixed: async (u, runUrl) => {
       const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixed', { p_id: u.id, p_state: u.state, p_pr: u.pr, p_run: runUrl, p_note: u.note });
