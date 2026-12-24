@@ -16,10 +16,12 @@ import { Menus } from './menus';
 import { Panel } from './panel';
 import { Real } from './real';
 import { Replay } from './replay';
+import { Signs } from './signs';
 import { STYLE } from './style';
 import { TODAY } from './today';
 import { Top } from './top';
 import { View } from './view';
+import { Waiting } from './waits';
 import { Walk } from './walk';
 
 export type { Host } from './host';
@@ -28,6 +30,7 @@ export { ChatError } from './host';
 const PAGE = `<div id="map" tabindex="-1">
 <header>
   <button id="draft" class="pill" aria-haspopup="menu" title="Today's map and the drafts"><span></span>${icon('down')}</button><button id="save" class="pill" title="Give this draft a name, and keep it for the team">Save</button><button id="apply" class="pill main" hidden title="Make the agents work as this draft says">Apply</button><button id="differences" class="pill" hidden aria-pressed="false" title="What this draft changes from today's map"></button><span id="saved" role="status"></span><span class="space"></span>
+  <button id="throughput" class="pill" hidden aria-pressed="false" title="Show throughput">${icon('flow')}<span class="lab">Show throughput</span></button>
   <button id="past" class="pill" hidden aria-pressed="false" title="Replay 3 days">${icon('play')}<span class="lab">Replay 3 days</span></button>
   <button id="follow" class="pill" title="Follow one issue">${icon('walk')}<span class="lab">Follow one issue</span></button>
   <button id="ideas" class="pill" title="Suggestions">${icon('idea')}<span class="lab">Suggestions</span><b></b></button>
@@ -36,6 +39,7 @@ const PAGE = `<div id="map" tabindex="-1">
   <button id="open-side" class="pill" hidden title="Ask Claude">${icon('chat')}<span class="lab">Ask Claude</span></button>
   <button id="full" class="pill"></button>
 </header>
+<div id="legend" role="note" aria-label="What the signs say" hidden></div>
 <main id="stage" aria-label="Map">
   <div id="world"><div id="areas"></div><svg id="wires" class="wires" aria-hidden="true"></svg><div id="nodes"></div><svg id="over" class="wires" aria-hidden="true"></svg><div id="rider" aria-hidden="true" hidden></div></div>
   <canvas id="dots" aria-hidden="true"></canvas>
@@ -80,6 +84,8 @@ export function mount(el: HTMLElement, host: Host): Mounted {
   editor.top = new Top(editor);
   editor.menus = new Menus(editor);
   editor.view = new View(editor);
+  editor.waiting = new Waiting(editor);
+  editor.signs = new Signs(editor);
   editor.walk = new Walk(editor);
   editor.replay = new Replay(editor);
   editor.drafts = new Drafts(editor);
@@ -103,13 +109,15 @@ export function mount(el: HTMLElement, host: Host): Mounted {
   const read = async (fresh: boolean) => {
     readAt = Date.now();
     try {
-      const { live, past } = await host.load(fresh);
+      const { live, past, waits } = await host.load(fresh);
       const first = editor.live.days === 0;
       editor.live = live;
       editor.drafts.takeNumbers(TODAY, live.set);
       editor.replay.set(past);
+      editor.waiting.set(waits ?? null, past);
+      editor.signs.set(waits ?? null);
       // Somebody who drags, reads a version or replays keeps what they see; the numbers show with the next drawing.
-      if (editor.free && !editor.hand.dragging) { editor.view.draw(); if (first) editor.view.showAll(); if (editor.panelName !== 'stage') editor.panel.draw(); }
+      if (editor.free && !editor.hand.dragging) { editor.view.draw(); if (first) editor.view.showAll(); if (editor.panelName !== 'stage') editor.panel.draw(); else editor.waiting.again(); }
       editor.ideas.drawButton();
     } catch (e) { editor.say(`The numbers are not here: ${e instanceof Error ? e.message : 'no answer'}`); }
   };

@@ -17,8 +17,10 @@ import type { Panel } from './panel';
 import type { Real } from './real';
 import type { Replay } from './replay';
 import type { Point } from './shape';
+import type { Signs } from './signs';
 import type { Top } from './top';
 import type { View } from './view';
+import type { Waiting } from './waits';
 import type { Walk } from './walk';
 
 /** Another map shown in place of the person's own, which stays safe: an earlier version, today's map beside a draft, or suggestions. */
@@ -36,7 +38,7 @@ export interface Look {
   /** The numbers of the suggestions that change a stage. */
   marks: Record<string, number[]>;
 }
-export type PanelName = 'stage' | 'checks' | 'history' | 'ideas' | 'follow' | 'differences';
+export type PanelName = 'throughput' | 'stage' | 'checks' | 'history' | 'ideas' | 'follow' | 'differences';
 export type Author = 'You' | 'Claude';
 export interface CommitOptions {
   by?: Author;
@@ -84,6 +86,8 @@ export class Editor {
   real!: Real;
   group!: Group;
   top!: Top;
+  waiting!: Waiting;
+  signs!: Signs;
   walk!: Walk;
   replay!: Replay;
 

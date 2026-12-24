@@ -1,13 +1,8 @@
-/** The panel of one stage (docs/stage-map.md): its name, rules, exits and settings, how it does, and what waits there. */
-import { type IssueSource } from './checks';
+/** The panel of one stage (docs/stage-map.md): its name, rules, exits and settings, and how it does. What waits there is in waits.ts. */
 import { capital, esc, icon, optionsHtml } from './dom';
 import type { Editor } from './editor';
 import { CLAUDE_MAY, clearLine, freshId, kindOf, likeOf, listOf, MAIN_FIELD, refusal, stageOf, WHEN, type Field, type Stage } from './model';
 import { applySteps } from './steps';
-
-const FROM: Record<IssueSource, string> = {
-  failure: 'App and server failures', sent: 'Reports and emails', film: 'Checks of the films', night: 'Nightly tests', research: "Claude's research", person: 'A person wrote it'
-};
 
 const field = (id: string, data: string, value: unknown, label: string, off: string, placeholder = '') =>
   `<textarea id="${id}" ${data} rows="1" aria-label="${esc(label)}" placeholder="${esc(placeholder)}"${off}>${esc(value)}</textarea>`;
@@ -17,13 +12,14 @@ export function stageHtml(editor: Editor, stage: Stage): string {
   const map = editor.shown;
   const kind = kindOf(map, stage.kind);
   const off = editor.free ? '' : ' disabled';
+  if (editor.waiting.shows(stage)) return editor.waiting.tabsHtml(stage) + editor.waiting.listHtml(stage);
   const main = kind.fields.find((f) => f.key === MAIN_FIELD[kind.like])!;
-  return field('f_name', 'data-top="name"', stage.name, 'Name', off)
+  return editor.waiting.tabsHtml(stage) + field('f_name', 'data-top="name"', stage.name, 'Name', off)
     + field('f_line', 'data-top="line"', stage.line, 'Line under the name', off, 'One short line')
     + `<div id="found">${foundHtml(editor, stage)}</div>`
     + `<h3>${esc(main.label)}</h3>${field(`f_${main.key}`, `data-setting="${main.key}"`, stage.settings[main.key], main.label, off, 'Write here')}`
     + (kind.like === 'check' ? rulesHtml(stage, off) : '')
-    + howItDoes(editor, stage) + waitsHtml(editor, stage)
+    + howItDoes(editor, stage)
     + (kind.like === 'end' ? '' : exitsHtml(editor, stage, off))
     + `<h3>Settings</h3>${kind.fields.filter((f) => f !== main).map((f) => settingHtml(editor, stage, f, off)).join('')}<datalist id="whens">${WHEN.map((w) => `<option>${esc(w)}</option>`).join('')}</datalist>`
     + (stage.adminCanChange ? `<p class="hint">An admin can change this on the dashboard today: ${esc(stage.adminCanChange.join(', ').toLowerCase())}.</p>` : '')
@@ -57,11 +53,6 @@ function howItDoes(editor: Editor, stage: Stage): string {
   if (stage.id === 'youtube' && now + old + none) facts.push(`${now} videos have the newest film. ${old} have an older film. ${none} are not on YouTube yet.`);
   return (facts.length ? `<h3>How it does</h3>${facts.map((f) => `<p>${esc(f)}</p>`).join('')}` : '')
     + (stage.note ? `<h3>${esc(stage.note[0])}</h3><p>${esc(stage.note[1])}</p>` : '');
-}
-function waitsHtml(editor: Editor, stage: Stage): string {
-  const issues = Object.entries(editor.live.issues[stage.id] ?? {}) as [IssueSource, number[]][];
-  if (!issues.length) return '';
-  return '<h3>What waits here</h3>' + issues.map(([from, list]) => `<p class="hint">${FROM[from]}: ${list.length}</p><div class="ids">${list.map((n) => `<a href="${esc(editor.host.issueLink(n))}">LAN-${n}</a>`).join('')}</div>`).join('');
 }
 
 function exitsHtml(editor: Editor, stage: Stage, off: string): string {

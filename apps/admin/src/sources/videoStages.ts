@@ -41,11 +41,15 @@ export interface VideoStages {
   changeRun: ReviewRun | null;
   /** Each video's place now as a few letters (placeCode), by its place in Videos.videos: the last frame of the map's slider. */
   codes: string[];
+  /** How many changes Claude tried on each video, by its place in Videos.videos; a video with none is not here. */
+  tries: Record<number, number>;
   /** The filming: whether a run works, the languages filmed now, those that wait for their turn, and runs that wait for this one to end. */
   filming: { on: boolean; now: number; wait: number; queued: number; url: string | null };
 }
 
 const DAYS = 14;
+/** What a stage does on a day it works: the middle of its last 7 days, as stPerDay of the page (pageVideoStages.ts). */
+export const usualDay = (ok: readonly number[]): number => ok.slice(-7).sort((a, b) => a - b)[Math.floor(Math.min(ok.length, 7) / 2)] ?? 0;
 
 /** What the next filming tries for certain: a change to film, a changed screen to check, no film yet, or tried now. */
 const TO_FILM = ['filming', 'tonight', 'slotted', 'new'];
@@ -99,10 +103,13 @@ export function videoStages(input: {
   const { videos, films, suggestions, status } = input;
   const lines = Object.fromEntries(STAGES.map((k) => [k, []])) as unknown as VideoStages['lines'];
   const up: VideoStages['up'] = { now: [], old: [], none: [] };
+  const tries: VideoStages['tries'] = {};
   videos.forEach((v, i) => {
     const file = status[v.language];
     const at = file ? filmAt(file, file.videos.find((x) => x.tutorial === v.tutorial)) : null;
     const about = suggestions.filter((s) => s.tutorial === v.tutorial && (!s.language || s.language === v.language));
+    const tried = about.reduce((n, s) => n + (s.fix && s.fix.state !== 'unneeded' ? s.fix.tries ?? 1 : 0), 0);
+    if (tried) tries[i] = tried;
     const stopped = v.states.some((s) => s.key === 'fails' || s.key === 'held');
     const stage = stageOf(v, stopped && at ? filmAnswer({ tutorial: v.tutorial, language: v.language, at }, suggestions, now)?.how ?? null : null);
     const oldest = (xs: (string | null | undefined)[]) => xs.filter((x): x is string => !!x).sort()[0] ?? null;
@@ -142,6 +149,6 @@ export function videoStages(input: {
   }
   const jobs = (input.filming?.jobs ?? []).filter((j) => j.language);
   const read = input.read?.settings;
-  return { lines, up, codes, found: input.found, days, done, settings: read ? { ...settingsOf(read), setAt: read.setAt ?? null } : { ...SETTING_DEFAULTS, setAt: null }, looks: input.read?.looks ?? null, lookRun: input.review?.look ?? null, changeRun: input.review?.change ?? null,
+  return { lines, up, codes, tries, found: input.found, days, done, settings: read ? { ...settingsOf(read), setAt: read.setAt ?? null } : { ...SETTING_DEFAULTS, setAt: null }, looks: input.read?.looks ?? null, lookRun: input.review?.look ?? null, changeRun: input.review?.change ?? null,
     filming: { on: !!input.filming?.run && input.filming.run.status !== 'completed', now: jobs.filter((j) => j.state === 'running').length, wait: jobs.filter((j) => j.state === 'waiting').length, queued: input.filming?.queued ?? 0, url: input.filming?.run?.url ?? null } };
 }

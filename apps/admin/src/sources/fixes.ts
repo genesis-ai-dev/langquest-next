@@ -21,6 +21,8 @@ export interface FixPr {
   issues: string[];
   /** An open pull request that is a draft. */
   draft?: boolean;
+  /** An open pull request that the fix team made (TEAM_BRANCH). */
+  team?: boolean;
   /**
    * An open pull request that cannot merge because it conflicts with main (GitHub's mergeable_state "dirty"). A card
    * then says so, never that it merges when its checks pass (LAN-295's card, 2026-12-16).
@@ -41,13 +43,15 @@ export interface FixPr {
 
 interface Fixes { repo: string; since: string; prs: FixPr[] }
 
-interface Pull { number: number; title: string; html_url: string; state: string; merged_at: string | null; updated_at: string; body: string | null; base?: { ref: string }; draft?: boolean; auto_merge?: unknown; head?: { sha?: string } }
+interface Pull { number: number; title: string; html_url: string; state: string; merged_at: string | null; updated_at: string; body: string | null; base?: { ref: string }; draft?: boolean; auto_merge?: unknown; head?: { sha?: string; ref?: string } }
 
 /** How far back a merged fix counts: a line fixed longer ago that still shows is a new problem. */
 export const FIX_DAYS = 14;
 /** Pages of 100 pull requests, newest updated first: three hold about 14 days at this repository's pace. */
 const PAGES = 3;
 const MAX_ISSUES = 20;
+/** The branch of a fix that the fix team wrote (scripts/user-issues-fix.mjs FIX_BRANCH). */
+const TEAM_BRANCH = /^user-issue\/lan-[0-9]{1,7}$/i;
 /** A Linear issue id; the team's key is LAN (scripts/linear-sync.mjs TEAM_KEY). */
 const ISSUE = /\bLAN-\d{1,7}\b/g;
 
@@ -66,7 +70,7 @@ export function fixPrs(pulls: Pull[], now = Date.now()): FixPr[] {
     if (merged && Date.parse(p.merged_at!) < since) return [];
     const issues = namedIssues(p.title, p.body);
     if (!issues.length) return [];
-    return [{ number: p.number, title: p.title.slice(0, 200), url: p.html_url, state: merged ? 'merged' : 'open', mergedAt: p.merged_at, issues, ...(!merged && p.draft ? { draft: true } : {}),
+    return [{ number: p.number, title: p.title.slice(0, 200), url: p.html_url, state: merged ? 'merged' : 'open', mergedAt: p.merged_at, issues, ...(!merged && p.draft ? { draft: true } : {}), ...(!merged && TEAM_BRANCH.test(p.head?.ref ?? '') ? { team: true } : {}),
       ...(!merged && p.auto_merge ? { autoMerge: true } : {}) }];
   });
 }

@@ -11,6 +11,7 @@ import { routeLines, type Edge, type Routes } from './route';
 import { wayBetween } from './moves';
 import { isFlat, junctions, pathOf, shapeOf, tidy, together, trunkOf, type Box, type Point, type Trunk } from './shape';
 import { COLUMN } from './steps';
+import type { Band } from './stuck';
 
 export const STAGE_WIDTH = 216;
 /** The least place of a stage in its area: the area's name is above it. */
@@ -38,8 +39,9 @@ export const notUpHtml = (n: number, words = 'not up') => (n ? `<i class="nu"></
 /**
  * One small mark for each item, so that a queue looks as long as it is: squares for videos, dots for issues. The first
  * `notUp` have the color of a video that is not on YouTube yet: they are first in each line (server/tutorialStages.ts).
+ * `bands` gives each mark the color of its time at the stage instead (signs.ts); the marks keep their size and places.
  */
-export function marksHtml(count: number, round: boolean, height?: number, notUp = 0): string {
+export function marksHtml(count: number, round: boolean, height?: number, notUp = 0, bands?: readonly (Band | null)[]): string {
   const width = 190;
   let size = count > 220 ? 3 : count > 60 ? 5 : 8;
   const gapOf = (s: number) => (s > 3 ? 2 : 1.5);
@@ -49,13 +51,15 @@ export function marksHtml(count: number, round: boolean, height?: number, notUp 
   const across = Math.floor((width + gapOf(size)) / step);
   const r = size / 2;
   let d = '', first = '';
+  const timed = ['', '', '', ''];
   for (let i = 0; i < count; i += 1) {
     const x = (i % across) * step;
     const y = Math.floor(i / across) * step;
     const mark = round ? `M${x} ${y + r}a${r} ${r} 0 1 0 ${size} 0a${r} ${r} 0 1 0 -${size} 0` : `M${x} ${y}h${size}v${size}h-${size}z`;
-    if (i < notUp) first += mark; else d += mark;
+    const band = bands?.[i];
+    if (typeof band === 'number') timed[band] += mark; else if (!bands && i < notUp) first += mark; else d += mark;
   }
-  return `<svg width="${width}" height="${height ?? rowsOf(size) * step}" aria-hidden="true">${first ? `<path fill="var(--new)" d="${first}"/>` : ''}<path fill="var(--c)" d="${d}"/></svg>`;
+  return `<svg width="${width}" height="${height ?? rowsOf(size) * step}" aria-hidden="true">${first ? `<path fill="var(--new)" d="${first}"/>` : ''}<path fill="var(--${bands ? 'grey' : 'c'})" d="${d}"/>${timed.map((t, band) => (t ? `<path class="b${band}" d="${t}"/>` : '')).join('')}</svg>`;
 }
 
 export class View {
@@ -171,13 +175,13 @@ export class View {
     const marks = editor.look?.marks[stage.id];
     const sign = marks ? `<em>${marks.join(' ')}</em>`
       : found.length ? `<i class="${found.some((f) => f.bad) ? 'bad' : ''}" title="${esc(found[0]!.text)}"></i>` : '';
-    const waits = (n: number, words: string, round: boolean, notUp = 0) => (n ? `<div class="wait" data-of="${round ? 'issues' : 'videos'}"><span>${words}</span><small>${notUpHtml(notUp)}</small>${marksHtml(n, round, undefined, notUp)}</div>` : '');
+    const waits = (n: number, words: string, round: boolean, notUp = 0) => (n ? `<div class="wait" data-of="${round ? 'issues' : 'videos'}"><span>${words}</span><small>${notUpHtml(notUp)}</small>${marksHtml(n, round, undefined, notUp, editor.signs.bands(stage.id, round))}</div>` : '');
     const videoWords = kind.like === 'end' ? `${videos} videos` : `${videos} ${videos === 1 ? 'video waits' : 'videos wait'}`;
     const exits = stage.exits.map((e) => `<li data-e="${esc(e.id)}"${this.heldRow === `${stage.id}/${e.id}` ? ' class="held"' : ''}>${esc(e.label)}<span class="port${e.to ? '' : ' open'}"></span></li>`).join('');
     return `<div><div class="k">${icon(kind.like)}<span>${esc(kind.name)}${kind.like === 'check' && stage.settings.by === 'Claude' ? ' by Claude' : ''}</span>${sign}</div>`
       + `<b>${esc(stage.name)}</b>${stage.line ? `<small>${esc(stage.line)}</small>` : ''}`
       + waits(videos, videoWords, false, editor.live.notUp?.[stage.id]) + waits(issues, `${issues} ${issues === 1 ? 'issue waits' : 'issues wait'}`, true)
-      + `${exits ? `<ul>${exits}</ul>` : ''}</div>`;
+      + `${exits ? `<ul>${exits}</ul>` : ''}</div>${editor.signs.flag(stage.id)}`;
   }
 
   // ---- places ----
@@ -386,7 +390,8 @@ export class View {
       // The handles of the selected line need its place.
       if (across && strength !== ' off' && !(editor.line === line.key && editor.free)) tags += this.tagHtml(points, line.stage, to);
     }
-    editor.el('wires').innerHTML = html + this.jointsHtml(drawn) + this.brokenHtml() + tags;
+    editor.el('wires').innerHTML = html + this.jointsHtml(drawn) + this.brokenHtml()
+      + editor.signs.linesHtml((key) => { const line = this.routes[key] && editor.lineOf(key); return line ? { d: pathOf(this.routes[key]!.points, 9), off: this.strength(line) === ' off' } : null; }) + tags;
     for (const { key, stage, exit } of lines) {
       this.cards.get(stage.id)?.querySelector(`li[data-e="${CSS.escape(exit.id)}"] .port`)?.classList.toggle('left', this.routes[key]!.leave === 'left');
     }
@@ -512,10 +517,11 @@ export class View {
     const bad = new Set(editor.findings.filter((f) => f.bad).map((f) => f.stage));
     const { marked } = editor;
     editor.el('map').classList.toggle('locked', !editor.free);
+    editor.el('map').classList.toggle('signs', editor.signs.on);
     for (const [id, card] of this.cards) {
       const kind = kindOf(editor.shown, editor.stage(id)!.kind);
       const has = (cls: string, on: boolean | undefined) => (on ? ` ${cls}` : '');
-      card.className = `n ${kind.like}${has('sel', editor.selected === id || editor.group.has(id) || editor.walk.isAt(id))}${has('bad', !editor.look && bad.has(id))}${has('glow', editor.glowing.has(id))}`
+      card.className = `n ${kind.like}${has('sel', editor.selected === id || editor.group.has(id) || editor.walk.isAt(id))}${has('bad', !editor.look && bad.has(id))}${has('glow', editor.glowing.has(id))}${editor.signs.ring(id)}`
         + `${has('off', editor.walk.on && !editor.walk.visits(id))}${has('add', marked?.added.has(id))}${has('mod', marked?.changed.has(id))}${has('gone', marked?.gone?.has(id))}`;
     }
   }
