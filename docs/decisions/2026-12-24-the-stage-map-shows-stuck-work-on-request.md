@@ -24,3 +24,6 @@ Decided:
 Rejected: a heat map of the whole screen and a queue that fills its box. Both
 were shown on real data; the first hides which stage is which, and the second
 needs a limit for each stage, which most stages do not have.
+
+Reverse if: the team leaves "Show throughput" on all the time (then it is the
+normal look of the map), or nobody opens the list of a stage.
