@@ -2,7 +2,7 @@ import { base64urlEncode, concatBytes, utf8Encode } from '@langquest-next/core/n
 import { nearbyDayOf } from '../src/nearbyKeep';
 import { channelKeysOf } from '../src/nearbyOpening';
 import type { NearbyCapabilities, SeenPhone } from '../src/nearbyLink';
-import { ALONE_TAG, NEARBY_ROOM_DEFAULTS, type NearbyCadence, type NearbyRoomFacts } from '../src/nearbyRoom';
+import { ALONE_TAG, NEARBY_ROOM_DEFAULTS, type NearbyCadence, type NearbyRoomFacts, type NearbyRoomTunables } from '../src/nearbyRoom';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, fakeSigner, memoryNearbyAir, type MemoryFiles, type MemoryNearbyAir, type MemoryRadioKnobs } from '../src/testing/memoryNearbyLink';
 import type { EventStore } from '../src/types';
@@ -293,6 +293,60 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
         const got = await three(first, again);
         expect(got.busy).toBeGreaterThan(0);
         expect(got).toMatchObject({ met: true, rounds: 1 });
+      });
+    });
+
+    // The test of 2026-12-24 (docs/nearby-stability-plan.md): two phones shared a book for 18 minutes. The third was turned
+    // away, said "Up to date" with a whole book missing, and was forgotten.
+    describe('a phone that waits while two others share a book', () => {
+      const TURN = { turnMs: 60_000, stallMs: 1_000_000 };
+      const BOOK = 24;
+      /** A holds a book that B and C lack, half a minute a file: twelve minutes for each. C opens LangQuest after `late` turns. */
+      const book = async (late: number, o: Partial<NearbyRoomTunables> = {}) => {
+        const each = { ...WIFI, session: { tunables: TURN }, room: { ...WIFI.room, tunables: o } };
+        const [a, b] = await rooms(2, [each, each]);
+        // Its radios start only as it comes, so nobody heard it before.
+        const c = roomFor(await testPhone(server, make(), people[2]!, shelf), air, time, each);
+        const all = [a!, b!, c];
+        const hashes: string[] = [];
+        for (let i = 0; i < BOOK; i++) hashes.push(await record(a!.phone, shelf, `r${i}`));
+        for (const r of all) {
+          const fetch = r.phone.files.fetchFile.bind(r.phone.files);
+          r.phone.files.fetchFile = async (file) => { await time.sleep(30_000); return fetch(file); };
+        }
+        const has = (r: TestRoom) => hashes.filter((h) => r.phone.files.here.has(h)).length;
+        const seen = { turns: 0, firstOf: [null, null, null] as (number | null)[], falseLevel: 0 };
+        for (; seen.turns < 900 && all.some((r) => has(r) < BOOK); seen.turns++) {
+          if (seen.turns === late) await c.room.start(time.now());
+          await turn(air, time, seen.turns < late ? [a!, b!] : all);
+          all.forEach((r, k) => { if (r !== a && has(r) > 0) seen.firstOf[k] ??= seen.turns; });
+        }
+        const lacking = (r: TestRoom) => r.events.findIndex((e) => e.t === 'ended' && e.report.files.got > 0);
+        for (const r of [b!, c]) {
+          const before = r.events.slice(0, lacking(r));
+          const heardBusy = before.findIndex((e) => e.t === 'ended' && e.report.ended.how === 'heard' && e.report.ended.reason === 'busy');
+          if (heardBusy >= 0) seen.falseLevel += before.slice(heardBusy).filter((e) => e.t === 'level').length;
+        }
+        return { ...seen, whole: all.map(has), ended: all.flatMap((r) => r.events.flatMap((e) => (e.t === 'ended' ? [e.report] : []))) };
+      };
+
+      it('has its first files after one turn, not after the whole book, and both end with all of it', async () => {
+        const got = await book(0);
+        expect(got.whole).toEqual([BOOK, BOOK, BOOK]);
+        expect(got.ended.some((r) => r.files.turn)).toBe(true);
+        // Two-second turns: a minute's files, the pair's end, and the moment they leave each other alone.
+        expect(Math.max(...got.firstOf.map((n) => n ?? 0))).toBeLessThan(75);
+      });
+
+      it('never says "Up to date" from when it was told busy until its files come', async () => {
+        expect((await book(0)).falseLevel).toBe(0);
+      });
+
+      it('that opened LangQuest after they began is noticed too, since a phone in a session looks up now and then', async () => {
+        const got = await book(20);
+        expect(got.whole).toEqual([BOOK, BOOK, BOOK]);
+        // Within a look, a turn and a moment of the time it came; with no looking up it waits for the whole book.
+        expect(got.firstOf[2]!).toBeLessThan(20 + 85);
       });
     });
 

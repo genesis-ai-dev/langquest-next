@@ -249,7 +249,10 @@ export interface NearbySessionReport {
   got: { pages: number; events: number; refused: number; droppedPages: number; overBudget: number; counted: number };
   sent: { batches: number; claims: number; events: number; skipped: number };
   /** `wanted`: over a pipe with `files-when-wanted`, what each phone said it wanted (review P3); absent otherwise. */
-  /** `capped`: this phone stopped asking at its limit of file bytes for the session (`fileBytes`, 2026-11-25). */
+  /**
+   * `capped`: this phone stopped asking at its limit of file bytes for the session (`fileBytes`, 2026-11-25). `turn`: it stopped
+   * with files still to ask for, so that a phone that waits could go next (`turnMs`).
+   */
   /**
    * `waiting`, from 2026-12-08: files were wanted and no Wi-Fi link could carry them. About how many this phone would have
    * taken and given (`mine`) and the other (`theirs`), as each said in `wants`, and whose tap would bring a link up
@@ -257,7 +260,7 @@ export interface NearbySessionReport {
    * Wi-Fi is off. `limit`: the tier of `fileBytes` this session ran under, for diagnostics.
    */
   files: {
-    got: number; served: number; answeredNo: number; toldNo: number; failed: number; noRoom: boolean; cutBackups: boolean; capped: boolean; wanted?: { mine: boolean; theirs: boolean };
+    got: number; served: number; answeredNo: number; toldNo: number; failed: number; noRoom: boolean; cutBackups: boolean; capped: boolean; turn?: true; wanted?: { mine: boolean; theirs: boolean };
     waiting?: { mine: number; theirs: number; tap: NearbyTapNeed; wifi?: true }; limit?: NearbyFileLimit;
     /** On a newcomer's join, the first backup is next: the files of the work it was given are in (2026-12-09). */
     backupsBegan?: true;

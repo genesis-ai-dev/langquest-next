@@ -14,10 +14,15 @@ const kv = new Map<string, string>();
 /** Each file's leading bytes, where a test sets them. */
 const raw = new Map<string, Uint8Array>();
 const kvFails = { set: false };
+/** Every write to what the phone keeps, and every read of a file's bytes: how many, and -1 as the file is closed. */
+const writes: { key: string; chars: number }[] = [];
+const reads: number[] = [];
+/** The addresses kept as a teammate's: the long list and the last few beside it. */
+const givenKept = () => ['study-files:nearby', 'study-files:nearby:newest'].flatMap((k) => JSON.parse(kv.get(k) ?? '[]') as string[]).sort();
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
     getItem: async (k: string) => kv.get(k) ?? null,
-    setItem: async (k: string, v: string) => { if (kvFails.set) throw new Error('storage full'); kv.set(k, v); },
+    setItem: async (k: string, v: string) => { if (kvFails.set) throw new Error('storage full'); writes.push({ key: k, chars: v.length }); kv.set(k, v); },
     getAllKeys: async () => [...kv.keys()],
     multiGet: async (keys: string[]) => keys.map((k) => [k, kv.get(k) ?? null])
   }
@@ -38,6 +43,10 @@ vi.mock('expo-file-system', () => {
     get modificationTime() { return times.get(this.name) ?? 0; }
     delete() { disk.delete(this.name); }
     move(dest: File) { disk.set(dest.name, disk.get(this.name) ?? ''); disk.delete(this.name); times.set(dest.name, Date.now()); if (raw.has(this.name)) { raw.set(dest.name, raw.get(this.name)!); raw.delete(this.name); } }
+    open() {
+      const all = raw.get(this.name) ?? new TextEncoder().encode(disk.get(this.name) ?? '');
+      return { readBytesSync: (n: number) => { reads.push(n); return all.subarray(0, n); }, close: () => { reads.push(-1); } };
+    }
     async bytes() { return raw.get(this.name) ?? new TextEncoder().encode(disk.get(this.name) ?? ''); }
     static async downloadFileAsync(url: string, dest: File) {
       net.fetched.push(url);
@@ -91,7 +100,7 @@ async function give(links: Awaited<ReturnType<typeof load>>['links'], url: strin
 
 describe('study files from a teammate\'s phone', () => {
   beforeEach(() => {
-    disk.clear(); sizes.clear(); times.clear(); kv.clear(); raw.clear(); room.free = 10 * 1024 * 1024 * 1024; kvFails.set = false;
+    disk.clear(); sizes.clear(); times.clear(); kv.clear(); raw.clear(); writes.length = 0; reads.length = 0; room.free = 10 * 1024 * 1024 * 1024; kvFails.set = false;
     net.down.clear(); net.refused.clear(); net.failWith.clear(); noted.length = 0; net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
     cover.worn = false;
   });
@@ -105,7 +114,7 @@ describe('study files from a teammate\'s phone', () => {
     await expect(give(links, 'https://fia.bible/b.jpg', 9 * MB)).rejects.toThrow();
     expect(folder.hasStudyFile('https://fia.bible/a.mp3')).toBe(false);
     expect(folder.hasStudyFile('https://fia.bible/b.jpg')).toBe(false);
-    expect(kv.get('study-files:nearby') ?? '[]').toBe('[]');
+    expect(givenKept()).toEqual([]);
     expect(links.stage('https://fia.bible/a.mp3')!.maxBytes).toBeLessThanOrEqual(8 * MB);
   });
 
@@ -138,7 +147,7 @@ describe('study files from a teammate\'s phone', () => {
     expect(links.held(['https://fia.bible/a.mp3', 'https://fia.bible/z.jpg'])).toEqual(['https://fia.bible/a.mp3']);
     expect(links.serve('https://fia.bible/a.mp3')).toMatchObject({ uri: folder.studyUri('https://fia.bible/a.mp3') });
     expect(links.serve('https://fia.bible/z.jpg')).toBeNull();
-    expect(JSON.parse(kv.get('study-files:nearby')!)).toEqual(['https://fia.bible/a.mp3']);
+    expect(givenKept()).toEqual(['https://fia.bible/a.mp3']);
   });
 
   // On a newcomer's join the app has not yet worked out what its passages need: what the inviter offered is its work.
@@ -283,6 +292,29 @@ describe('study files from a teammate\'s phone', () => {
     expect(links.stage('https://fia.bible/y.jpg')).not.toBeNull();
   });
 
+  // A book's guides name over a thousand files, and on an Android each cost half a second (docs/nearby-stability-plan.md).
+  it('each file reads only its first bytes and writes only the last few addresses, and a new run knows them all', async () => {
+    const { links } = await load();
+    const urls = Array.from({ length: 100 }, (_, i) => `https://fia.bible/n${String(i).padStart(3, '0')}.mp3`);
+    links.lacking(urls);
+    for (const url of urls) expect(await give(links, url, 1000)).toBe(true);
+    expect(new Set(reads)).toEqual(new Set([12, -1]));
+    expect(reads.filter((n) => n === -1)).toHaveLength(100);
+    expect(writes.filter((w) => w.key === 'study-files:nearby').length).toBeLessThanOrEqual(3);
+    expect(givenKept()).toEqual(urls);
+  });
+
+  it('a file whose address cannot be written down is not kept', async () => {
+    const { links } = await load();
+    links.lacking(['https://fia.bible/a.mp3']);
+    kvFails.set = true;
+    await expect(give(links, 'https://fia.bible/a.mp3')).rejects.toThrow('storage full');
+    expect(links.held(['https://fia.bible/a.mp3'])).toEqual([]);
+    kvFails.set = false;
+    expect(await give(links, 'https://fia.bible/a.mp3')).toBe(true);
+    expect(givenKept()).toEqual(['https://fia.bible/a.mp3']);
+  });
+
   it('a file staged for one address never becomes another\'s', async () => {
     const { links } = await load();
     links.lacking([]);
@@ -305,7 +337,7 @@ describe('study files from a teammate\'s phone', () => {
     await new Promise((r) => setTimeout(r, folder.STUDY_NEWS_MS + 50));
     for (let i = 0; i < 20 && kv.get('study-files:nearby') !== '[]'; i++) await settle();
     expect(net.fetched).toEqual(expect.arrayContaining(urls));
-    expect(JSON.parse(kv.get('study-files:nearby')!)).toEqual([]);
+    expect(givenKept()).toEqual([]);
     // The source's copy replaced the teammate's, and the refused one is gone.
     expect([...disk.values()]).toContain('https://fia.bible/a.mp3');
     expect(folder.hasStudyFile('https://fia.bible/gone.jpg')).toBe(false);
@@ -345,6 +377,6 @@ describe('study files from a teammate\'s phone', () => {
     expect(net.fetched).toContain(need);
     expect(net.fetched).not.toContain(spare);
     expect(folder.hasStudyFile(spare)).toBe(false);
-    expect(JSON.parse(kv.get('study-files:nearby')!)).toEqual([]);
+    expect(givenKept()).toEqual([]);
   });
 });

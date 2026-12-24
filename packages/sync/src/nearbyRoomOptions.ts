@@ -137,6 +137,17 @@ export interface NearbyRoomTunables {
    * other alone for this long, so that phone goes next (2026-12-23). A teammate the person asked to save from is not held.
    */
   yieldMs: number;
+  /**
+   * How long a teammate that answered `busy` is waited for while it is still heard: meanwhile the room is not "Up to date",
+   * which said a phone that lacked a whole book had everything, and it goes on looking. Its advert's echo of this phone goes
+   * when this phone's salt turns, since a phone in a session hears nobody; once it is free it echoes again.
+   */
+  busyWaitMs: number;
+  /**
+   * A phone in a session looks up: once the pair is on Wi-Fi and Bluetooth is free, it scans for `onMs` of every `everyMs`,
+   * so its advert echoes who came since, and they can say that they wait (`busy`, then `turnMs`). `everyMs` 0, never.
+   */
+  lookUp: { onMs: number; everyMs: number };
   /** Two phones with nothing to swap connect anyway, once, after this long without an exchange. */
   dueAfterMs: number;
   /** A phone that cannot advertise has no salt to echo, so it connects as phones do today. False makes it a tap. */
@@ -174,7 +185,7 @@ export interface NearbyRoomTunables {
 
 export const NEARBY_ROOM_DEFAULTS: NearbyRoomTunables = {
   scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, seenAgainMs: 30_000, tapAfterMs: 60_000, tapAfterLapseMs: 300_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, waitForAndroidMs: 90_000, retryMs: 15_000, retryMaxMs: 300_000, busyRetryMs: 8_000, busyRetryMaxMs: 16_000, yieldMs: 25_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
-  partnerGapMs: 150_000, cutAgainMax: 3, waitingRetryMs: 10_000, waitingRetryMaxMs: 60_000, strangersMax: 8
+  partnerGapMs: 150_000, cutAgainMax: 3, waitingRetryMs: 10_000, waitingRetryMaxMs: 60_000, strangersMax: 8, busyWaitMs: 30 * 60_000, lookUp: { onMs: 6_000, everyMs: 45_000 }
 };
 
 /** `rest`: stopped by its caller to rest (the quiet mode, docs/nearby-sync-plan.md 15.8); `asked`, any other stop it was asked for. */

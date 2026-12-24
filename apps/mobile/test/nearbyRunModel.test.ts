@@ -268,6 +268,13 @@ describe('teammates and what came across', () => {
     expect(nearbyRunReducer(s, { ...busy, report: { ...busy.report, report: report() } }).teammates[0]!.state).toBe('done');
   });
 
+  it('a teammate whose session ended for a phone that waits is busy, not done, and what came keeps its line', () => {
+    const over = { t: 'ended' as const, tag: 't1', report: report({ files: { got: 40, served: 0, failed: 0, noRoom: false, cutBackups: false, turn: true } }) };
+    const s = run({ t: 'started' }, seen(['t1']), { t: 'room', report: { t: 'session', tag: 't1', role: 'i' }, worn }, { t: 'room', report: over, worn });
+    expect(s.teammates[0]).toMatchObject({ tag: 't1', state: 'busy' });
+    expect(s.sessions).toHaveLength(1);
+  });
+
   it('a stop clears who is here, keeps what came across, and progress with no session changes nothing', () => {
     let s = run({ t: 'started' }, seen(['t1']), { t: 'room', report: { t: 'ended', tag: 't1', report: report() }, worn });
     expect(nearbyRunReducer(s, { t: 'progress', report: report() })).toBe(s);

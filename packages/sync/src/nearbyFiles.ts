@@ -9,6 +9,7 @@ import type { LanguageSessionOptions } from './languageSession';
 import { nearbyKeepOf } from './nearbyKeep';
 import type { NearbyMarks } from './nearbyMarks';
 import { filesFingerprint } from './nearbyPartners';
+import { PLATFORM_TIMERS, workerTimers, type SessionTimers } from './sessionTimers';
 import type { NearbyFileMoves, NearbyFetchJob } from './nearbySessionTypes';
 import type { SyncClient } from './syncClient';
 import { TransferWorker } from './transferWorker';
@@ -165,7 +166,7 @@ export const LIBRARY_SPARE_BYTES = 256 * 1024 * 1024;
 /** Exactly what the nearby files reach of their `LanguageSession`. */
 export interface NearbyFilesPort {
   /** The session's options: its language and person, files, `fetchFile`, limits, `holdChoice`, `mayUpload`, `isDeferred`. */
-  readonly o: Pick<LanguageSessionOptions, 'orgId' | 'languageId' | 'actorId' | 'files' | 'fetchFile' | 'limits' | 'holdChoice' | 'mayUpload' | 'isDeferred' | 'store'>;
+  readonly o: Pick<LanguageSessionOptions, 'orgId' | 'languageId' | 'actorId' | 'files' | 'fetchFile' | 'limits' | 'holdChoice' | 'mayUpload' | 'isDeferred' | 'store' | 'timers'>;
   readonly client: Pick<SyncClient, 'getState' | 'passageLines' | 'nearbyMeta' | 'writeNearbyMeta'>;
   readonly plan: Pick<LanguageFiles, 'plan' | 'sizeOf'>;
   /** The passages kept offline: asked of this person, worked in, or chosen. */
@@ -254,15 +255,19 @@ class LanguageNearbyFiles implements NearbyFilesPart {
   private readonly named = new Map<string, string>();
   private namedSeq = 0;
   /** The recount `changed` asked for, while one waits or runs. */
-  private recounting: ReturnType<typeof setTimeout> | true | null = null;
+  private recounting: { timer: unknown } | true | null = null;
+  /** The clock and timers the session waits on: simulated ones in the fleet. */
+  private readonly t: SessionTimers;
   private changedSince = false;
   /** The last file of those taken one at a time (`oneAtATime`). */
   private lastAlone: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly platform: NearbyFilesPlatform, private readonly port: NearbyFilesPort, private readonly fetchFile: NearbyFetchFile) {
     const { isDeferred } = port.o;
+    this.t = port.o.timers ?? PLATFORM_TIMERS;
     this.worker = new TransferWorker({
       ...NEARBY_WORKER,
+      ...workerTimers(this.t),
       // Link up, not the server: a nearby file moves with no internet at all (5.4's trap table).
       isOnline: () => this.job?.linkUp() ?? false,
       // Its own: the session's flips true on every offline sync attempt.
@@ -284,7 +289,7 @@ class LanguageNearbyFiles implements NearbyFilesPart {
 
   stop(): void {
     this.worker.stop();
-    if (this.recounting !== null && this.recounting !== true) clearTimeout(this.recounting);
+    if (this.recounting !== null && this.recounting !== true) this.t.clearTimeout(this.recounting.timer);
     this.recounting = null;
     this.job?.finish(new OfflineError('the language closed'));
   }
@@ -324,7 +329,7 @@ class LanguageNearbyFiles implements NearbyFilesPart {
   private changed(): void {
     if (this.port.closed()) return;
     this.changedSince = true;
-    if (this.recounting === null) this.recounting = setTimeout(() => void this.recount(), RECOUNT_MS);
+    if (this.recounting === null) this.recounting = { timer: this.t.setTimeout(() => void this.recount(), RECOUNT_MS) };
   }
 
   private async recount(): Promise<void> {

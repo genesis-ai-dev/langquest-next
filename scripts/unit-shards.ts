@@ -16,6 +16,8 @@ export const SLOW_SECONDS: Record<string, number> = {
   // 2026-12-16: every phone runs the app's sessions; their idle file work cut (48 s on 2026-12-15).
   'packages/sync/test/fleet.test.ts': 37,
   'packages/sync/test/memory/keptMemory.test.ts': 10,
+  // 2026-12-24: whole rooms of phones on simulated time.
+  'scripts/fleetRooms.test.ts': 8,
   'apps/mobile/test/i18n.test.ts': 6.7,
   'scripts/library-seed.test.ts': 5.1,
   'packages/sync/test/languageSessionFiles.test.ts': 2.7,

@@ -6,7 +6,7 @@ import { noteExpected } from '../diagnostics/report';
 import { timedTransfer } from '../diagnostics/diagnostics';
 import { wornNow } from '../shell/appCovered';
 import { RECORDING_RESERVE_BYTES } from '../sync/blobsModel';
-import { onStudyFiles, refusedBy, studyFolder } from './studyFiles';
+import { onStudyFiles, refusedBy, studyFolder, TEAMMATE_NEWS_MS } from './studyFiles';
 
 /**
  * Study files a teammate's phone hands over by address (docs/nearby-sync-plan.md 5.12, Library
@@ -20,6 +20,9 @@ import { onStudyFiles, refusedBy, studyFolder } from './studyFiles';
  */
 
 const GIVEN_KEY = 'study-files:nearby';
+/** The last few given, not yet in the long list: each file writes only these, not a list of a book's thousand addresses. */
+const NEWEST_KEY = 'study-files:nearby:newest';
+const NEWEST_MAX = 40;
 /** Ends in `.part`, so the folder's start-up clears one a crash left. */
 const STAGING = '.nearby.part';
 const CHECKING = '.check.part';
@@ -38,14 +41,17 @@ const STUDY_LINK_MAX_BYTES = 8 * 1024 * 1024;
  */
 const STUDY_LINK_NEEDED_BYTES = 512 * 1024 * 1024;
 
+let newest: string[] = [];
 let given: Promise<Set<string>> | null = null;
 /** The list once read, for the counts a session works out at once; null until then. */
 let givenNow: Set<string> | null = null;
 /** The addresses whose file a teammate gave and this phone has not fetched again. A list that cannot be read is not taken as empty. */
 function teammates(): Promise<Set<string>> {
-  given ??= AsyncStorage.getItem(GIVEN_KEY)
-    .then((raw) => {
-      givenNow = new Set((JSON.parse(raw ?? '[]') as unknown[]).filter((u): u is string => typeof u === 'string'));
+  given ??= Promise.all([AsyncStorage.getItem(GIVEN_KEY), AsyncStorage.getItem(NEWEST_KEY)])
+    .then(([all, last]) => {
+      const read = (raw: string | null) => (JSON.parse(raw ?? '[]') as unknown[]).filter((u): u is string => typeof u === 'string');
+      newest = read(last);
+      givenNow = new Set([...read(all), ...newest]);
       return givenNow;
     })
     .catch((e: unknown) => { given = null; throw e; });
@@ -68,8 +74,39 @@ function sizeOf(name: string): number {
   return n ?? 0;
 }
 
-async function save(urls: Set<string>): Promise<void> {
+/** One write at a time, each of what stands when its turn comes, so neither list loses what the other took. */
+let writing: Promise<unknown> = Promise.resolve();
+function inTurn(write: () => Promise<void>): Promise<void> {
+  const turn = writing.then(write);
+  writing = turn.catch(() => undefined);
+  return turn;
+}
+
+async function writeAll(urls: ReadonlySet<string>): Promise<void> {
   await AsyncStorage.setItem(GIVEN_KEY, JSON.stringify([...urls]));
+  // The long list has them all now. A crash before this leaves an address in both, which reads as one.
+  if (newest.length > 0) await AsyncStorage.setItem(NEWEST_KEY, '[]');
+  newest = [];
+}
+
+const save = (urls: ReadonlySet<string>): Promise<void> => inTurn(() => writeAll(urls));
+
+/** One more address given, already in `urls`. */
+const saveOne = (url: string, urls: ReadonlySet<string>): Promise<void> => inTurn(async () => {
+  if (newest.length >= NEWEST_MAX) return writeAll(urls);
+  const next = [...newest, url];
+  await AsyncStorage.setItem(NEWEST_KEY, JSON.stringify(next));
+  newest = next;
+});
+
+/** A file's first bytes, and no more of it: enough to see its kind (`looksLike`). */
+function leadOf(file: File): Uint8Array {
+  const handle = file.open();
+  try {
+    return handle.readBytesSync(12);
+  } finally {
+    handle.close();
+  }
 }
 
 const ascii = (b: Uint8Array, at: number, text: string) => [...text].every((c, i) => b[at + i] === c.charCodeAt(0));
@@ -226,7 +263,7 @@ export const nearbyStudyLinks: NearbyStudyLinks = {
     if (studyFolder.present.has(name)) { staged.delete(); return; }
     // Bytes no hash holds to anything: only a picture or audio of the address's kind, and no larger than a teammate's file may be.
     const ext = name.slice(name.lastIndexOf('.') + 1);
-    if (size > STUDY_LINK_MAX_BYTES || !looksLike(ext, (await staged.bytes()).subarray(0, 12))) {
+    if (size > STUDY_LINK_MAX_BYTES || !looksLike(ext, leadOf(staged))) {
       staged.delete();
       throw new Error('not a file of the address\'s kind');
     }
@@ -234,7 +271,7 @@ export const nearbyStudyLinks: NearbyStudyLinks = {
     const urls = await teammates();
     urls.add(url);
     try {
-      await save(urls);
+      await saveOne(url, urls);
     } catch (e) {
       urls.delete(url);
       staged.delete();
@@ -250,7 +287,7 @@ export const nearbyStudyLinks: NearbyStudyLinks = {
       wordLeft -= size;
       spareLeft -= size;
     }
-    studyFolder.changed();
+    studyFolder.changed(TEAMMATE_NEWS_MS);
   }
 };
 

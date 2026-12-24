@@ -254,7 +254,7 @@ export class NearbySession {
   private workAcross(movedFiles: boolean): boolean {
     const { files } = this.report;
     if (!movedFiles) return files.wanted?.mine === false && files.wanted.theirs === false;
-    return files.failed === 0 && !files.capped && !files.cutBackups && !files.noRoom;
+    return files.failed === 0 && !files.turn && !files.capped && !files.cutBackups && !files.noRoom;
   }
 
   /** Arranged and not yet brought up (review P3): the plan the two phones agreed on in `arrange`. */
@@ -411,7 +411,7 @@ export class NearbySession {
         return;
       }
       if (this.localWork > 0) continue;
-      if (this.opt.time.now() - this.lastMoved >= (this.filesStep.moving > 0 || this.newcomerOpening ? this.tune.fileStallMs : this.tune.stallMs + this.askingMs)) {
+      if (this.opt.time.now() - this.lastMoved >= (this.newcomerOpening ? this.tune.fileStallMs : this.filesStep.stallAfter() ?? this.tune.stallMs + this.askingMs)) {
         this.stalled = true;
         await this.closeQuietly(this.link);
         return;
@@ -563,6 +563,11 @@ export class NearbySession {
       // The teammate's no to an ask this phone already gave up on says nothing new, whichever step this side is on: once
       // in step 8 it ended a session that had brought every file it could (2026-12-02, Carl's offline save of Matthew).
       if (m.t === 'file-no' && this.filesStep.gaveUp.delete(m.transferId)) continue;
+      // Said beside the files, whatever step this side is on by the time it is read.
+      if (m.t === 'waits') {
+        this.filesStep.theyWait = true;
+        continue;
+      }
       if (JOIN_MESSAGES.has(m.t) && !this.opt.join) continue;
       if (m.t === 'copy-ask' && !this.opt.copy && !this.opt.library && !this.opt.join) continue;
       if (COPY_ANSWERS.has(m.t) && !this.opt.takeCopy && !this.opt.library && this.opt.join?.as !== 'newcomer') continue;
@@ -1428,7 +1433,7 @@ export class NearbySession {
     if (waiting || final.waiting) report.someoneWaits = true;
     // A session that cut backups records none, so the pair can go on later; nor does a QR link's, which knows no find tag;
     // nor one whose events named documents no ask covered, or whose documents stopped at a bound (review item 15).
-    if (!report.files.cutBackups && !report.files.capped && !report.docsAgain && report.peer!.tag !== '') {
+    if (!report.files.cutBackups && !report.files.capped && !report.files.turn && !report.docsAgain && report.peer!.tag !== '') {
       // With the files this phone holds as the two finish: one gained since makes them meet again (2026-11-25).
       const files = opt.files?.fingerprint?.();
       await opt.keep.recordPeer({ tag: report.peer!.tag, gen: opt.generations?.sessionGen ?? 0, mine, theirs: final.summary, ...(files !== undefined ? { files } : {}) });

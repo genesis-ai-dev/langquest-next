@@ -197,7 +197,7 @@ export function roomFor(
         opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}) },
         older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
         ...(args.onOpened ? { onOpened: o.busy ? () => !o.busy!() && args.onOpened!() : args.onOpened } : {}),
-        otherWaiting: args.otherWaiting, generations, ...(within !== undefined ? { notesMetForMs: within } : {}),
+        otherWaiting: args.otherWaiting, turnedAway: args.turnedAway, generations, ...(within !== undefined ? { notesMetForMs: within } : {}),
         ...(o.arrange ? { arrange: { radio, radios: args.radios } } : {}), ...o.session
       });
     },
