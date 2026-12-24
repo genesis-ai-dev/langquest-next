@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Browser, BrowserContext, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { axeSerious, cutOff, focused, noHotReload, pressables, smallText, type AxeFinding, type SmallText, type Target } from './17-a11y-helpers';
 import { button, byId, expect, expectNothingRefused, expectSent, openAs, openPassage, openSignedOut, primary, tab, test, text, useWorld, waitForApp, type AccountKey, type UiWorld } from './support';
 
@@ -239,6 +239,73 @@ test('A11Y-010 text never falls below 13 pt', async ({ browser }) => {
   const screens = await keyScreens(browser);
   const small = screens.flatMap((s) => s.small.map((x) => `${s.screen} (${s.who}): "${x.text}" at ${x.size}px`));
   expect(small, 'text under 13 px (screen, text, size)').toEqual([]);
+});
+
+// ---- right to left ----------------------------------------------------------------------
+
+/** A timeline's handle (its last drawn part), where the bar starts, and the two times beside it: their middles, left to right. */
+async function timeline(bar: Locator, from: Locator, to: Locator) {
+  const middle = async (l: Locator) => { const b = (await l.boundingBox())!; return b.x + b.width / 2; };
+  const box = (await bar.boundingBox())!;
+  return { left: box.x, width: box.width, handle: await middle(bar.locator('> *').last()), from: await middle(from), to: await middle(to) };
+}
+
+// Before A11Y-015, which finishes the check it opens. It sends nothing.
+test('A11Y-026 in Arabic a recording plays from left to right on every player, its handle beside its time', async ({ browser }) => {
+  const ar = catalog('ar');
+  const w = world();
+  const { context, page } = await device(browser, null);
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'ar'));
+  await openAs(page, w, 'REV');
+  await openPassage(page, w, 'P-SUBMITTED');
+  // The passage's own player: at the start the handle is at the end that says 0:00 (LAN-624).
+  const bar = page.getByRole('slider', { name: ar['recording.player.whereYouAre']!.split('{{')[0]! }).locator('visible=true').first();
+  await expect(bar).toHaveAttribute('aria-valuemax', '9');
+  const start = await timeline(bar, text(page, '0:00'), text(page, '0:09'));
+  expect.soft(Math.abs(start.handle - start.from), 'the handle starts beside 0:00').toBeLessThan(start.width / 4);
+  expect.soft(start.from, '0:00 is at the left, the length at the right').toBeLessThan(start.to);
+  // A tap moves the recording to where it was, and the handle under the finger.
+  await bar.click({ position: { x: start.width * 0.8, y: 24 } });
+  await expect(bar).toHaveAttribute('aria-valuenow', '7');
+  const tapped = await timeline(bar, text(page, '0:07'), text(page, '0:09'));
+  expect.soft(Math.abs(tapped.handle - (tapped.left + tapped.width * 0.8)), 'the handle is where the tap was').toBeLessThan(3);
+
+  // In the check, the part that plays fills its row from the same side.
+  await primary(page).click();
+  await expect(button(page, ar['common.backTenSeconds']!)).toBeVisible();
+  await button(page, new RegExp(`^${esc(ar['recording.player.playTitle']!.split('{{')[0]!)}.*Tom`)).click();
+  await button(page, ar['common.pause']!).click();
+  const filled = await page.evaluate(() => {
+    const band = [...document.querySelectorAll('div')].find((x) => getComputedStyle(x).borderBottomWidth === '3px' && x.offsetParent !== null);
+    const [b, r] = [band?.getBoundingClientRect(), band?.parentElement!.getBoundingClientRect()];
+    return b && r ? { left: b.left - r.left, right: r.right - b.right } : null;
+  });
+  expect(filled, 'the part played shows on its row').not.toBeNull();
+  expect.soft(filled!.left, 'the row fills from its left').toBeLessThanOrEqual(1);
+  expect.soft(filled!.right, 'and is not full yet').toBeGreaterThan(0);
+
+  // The Bible beside the check.
+  await text(page, ar['review.parts.background']!).click();
+  const bible = page.getByRole('progressbar').locator('visible=true').first();
+  await expect(bible).toBeVisible();
+  const times = page.getByText(/^\d+:\d\d$/).locator('visible=true');
+  const read = await timeline(bible, times.first(), button(page, ar['review.simple.noteOnPlaying']!));
+  expect.soft(Math.abs(read.handle - read.from), "the Bible's handle starts beside 0:00").toBeLessThan(read.width / 4);
+  expect.soft(read.from, 'the times run left to right').toBeLessThan(read.to);
+  await context.close();
+
+  // A draft's parts: each part's bars are its sound from left to right, as the recording timeline draws it.
+  const trans = await device(browser, null);
+  await trans.page.addInitScript(() => localStorage.setItem('ui-language:v1', 'ar'));
+  await openAs(trans.page, w, 'TRANS');
+  await openPassage(trans.page, w, 'P-DRAFT');
+  await primary(trans.page).click();
+  await expect(byId(trans.page, 'record-button')).toBeVisible();
+  await expect.poll(() => trans.page.evaluate(() => {
+    const rows = [...document.querySelectorAll('div')].filter((el) => el.children.length > 12 && [...el.children].every((c) => (c as HTMLElement).offsetWidth === 3 && !c.children.length));
+    return rows.map((el) => (el.firstElementChild!.getBoundingClientRect().left < el.lastElementChild!.getBoundingClientRect().left ? 'left to right' : 'right to left'));
+  }), { message: "the bars of the draft's two parts" }).toEqual(['left to right', 'left to right']);
+  await trans.context.close();
 });
 
 // ---- keyboard ----------------------------------------------------------------------------
