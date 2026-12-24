@@ -4076,8 +4076,8 @@
         "askedName": "{{by}} se lo pidió a {{name}}",
         "askedSomeone": "{{by}} se lo pidió a alguien"
       },
-      "publishedWhen": "Publicado {{when}}",
-      "publishedJustNow": "Publicado hace un momento",
+      "publishedWhen": "Publicada {{when}}",
+      "publishedJustNow": "Publicada hace un momento",
       "someoneInSentence": "alguien",
       "hearFeedback": "Escuchar los comentarios",
       "feedbackSub": "{{kind}} · necesita cambios",

@@ -14,7 +14,7 @@ import { isPhone } from './dom';
 import { lineKey, type Editor, type Line } from './editor';
 import { allExits, clearLine, copyOf, forgetWays, freshId, hasLocked, newStage, placed, refusal, stageOf, takeOut, type Exit, type Stage, type StageMap } from './model';
 import { Drawing } from './drawing';
-import { alongSide, endOf, hasPart, isFlat, moveParts, nearestPart, shapeOf, splitPart, touches, type Ends, type Point } from './shape';
+import { alongSide, endOf, hasPart, isFlat, moveParts, nearestPart, shapeOf, splitPart, touches, withoutStep, type Ends, type Point } from './shape';
 import { COLUMN } from './steps';
 import { STAGE_WIDTH, TOP } from './view';
 
@@ -41,7 +41,7 @@ interface HeldLine { exit: Exit; points: Point[]; ends: Ends }
 /** A part that a person moves: its place, and the parts of the lines that join it. They stay together. */
 interface HeldPart { flat: boolean; at: number; on: { key: string; parts: number[] }[] }
 /** One part, the two parts at a corner, or half of a part, that a person moves. */
-interface MovePart extends Base { kind: 'part'; key: string; exit: Exit; part: number; at: Point; held: HeldPart[]; lines: Map<string, HeldLine>; /** Only this half of the part. */ half?: 'first' | 'second' }
+interface MovePart extends Base { kind: 'part'; key: string; exit: Exit; part: number; at: Point; held: HeldPart[]; lines: Map<string, HeldLine>; /** Only this half of the part. */ half?: 'first' | 'second'; /** It is level with the part at the other stage now. */ level?: boolean }
 /** An exit that a person moves up or down in its stage. `others`: the other exits, from the top, and their heights. */
 interface MoveRow extends Base { kind: 'row'; stage: Stage; exit: Exit; top: number; others: { exit: Exit; h: number }[] }
 type Drag = MoveRow | Pan | Pinch | MoveStage | NewStage | PullLine | MoveStart | MovePart;
@@ -295,9 +295,9 @@ export class Hand {
     let top = y - drag.dy;
     const near = 7 / view.camera.k;
     const others = this.editor.map.stages.filter((s) => s !== stage).map((s) => view.boxes[s.id]!);
-    const level = <T>(list: T[], far: (b: T) => number) => list.sort((a, b) => far(a) - far(b))[0];
-    const above = level(others.filter((b) => Math.abs(b.x - left) < near), (b) => Math.abs(b.y - top));
-    const beside = level(others.filter((b) => Math.abs(b.y - top) < near), (b) => Math.abs(b.x - left));
+    const nearest = <T>(list: T[], far: (b: T) => number) => list.sort((a, b) => far(a) - far(b))[0];
+    const above = nearest(others.filter((b) => Math.abs(b.x - left) < near), (b) => Math.abs(b.y - top));
+    const beside = nearest(others.filter((b) => Math.abs(b.y - top) < near), (b) => Math.abs(b.x - left));
     view.guides = [];
     if (above) {
       left = above.x;
@@ -307,6 +307,8 @@ export class Hand {
       top = beside.y;
       view.guides.push([Math.min(beside.x, left) - 20, top, Math.max(beside.x, left) + STAGE_WIDTH + 20, top]);
     }
+    const level = beside ? null : this.levelLine(stage, top, near);
+    if (level !== null) top = level;
     stage.x = Math.round(left);
     stage.y = Math.round(top - view.tops[stage.area]!);
     view.placeCard(stage);
@@ -316,6 +318,20 @@ export class Hand {
     drag.into = this.lineUnder(stage);
     view.paint();
     if (drag.into) view.classLine(drag.into, 'new');
+  }
+  /** The height near this one at which a line of the stage is straight, or null. */
+  private levelLine(stage: Stage, top: number, near: number): number | null {
+    const { view, map } = this.editor;
+    const now = view.boxes[stage.id]!.y;
+    const heights = allExits(map).flatMap(({ stage: from, exit }) => {
+      const to = stageOf(map, exit.to);
+      const enter = exit.enter ?? 'left';
+      if (!to || from === to || (from !== stage && to !== stage) || (enter !== 'left' && enter !== 'right')) return [];
+      const step = view.boxes[from.id]!.rows[exit.id]! - endOf(view.boxes[to.id]!, enter, exit.at)[1];
+      return [now + (to === stage ? step : -step)];
+    });
+    const best = heights.sort((a, b) => Math.abs(a - top) - Math.abs(b - top))[0];
+    return best !== undefined && Math.abs(best - top) < near ? best : null;
   }
   /** The line that a stage lies on and could go into. */
   private lineUnder(stage: Stage): string | null {
@@ -461,6 +477,9 @@ export class Hand {
       // The last part takes the end of the line along the side of the stage. Past the side, the line makes a step.
       const last = points.length - 1;
       const along = !half && moves.has(last) ? alongSide(ends.to, ends.enter, moves.get(last)!) : null;
+      const [only] = !half && moves.size === 1 && along === null ? moves : [];
+      const level = only ? withoutStep(ends, points, ...only) : null;
+      if (level) { this.shape(exit, level.ends, level.points); continue; }
       const { at: _, ...usual } = ends;
       const now: Ends = along === null ? ends : this.isUsual(ends, moves.get(last)!) ? usual : { ...usual, at: along };
       if (along !== null) moves.delete(last);
@@ -491,6 +510,8 @@ export class Hand {
     // On its own first or last part a line would go back over itself: then a place just beside it.
     const beside = [14, -14].flatMap((d) => drag.held.map((_, i) => exact.map((v, j) => (i === j ? v + d : v))));
     if (![straight, exact, ...beside].some((places) => this.place(drag, places))) this.place(drag, exact);
+    const { points } = drag.lines.get(drag.key)!;
+    drag.level = !drag.half && points.length === 4 && straight.length === 1 && drag.part !== 2 && straight[0] === points[4 - drag.part]![1];
     view.route();
     editor.lineAt = at;
     editor.linePart = drag.held.length > 1 ? null : this.partAt(drag.key, drag.held[0]!.flat, at);
@@ -517,6 +538,8 @@ export class Hand {
   private dropPart(drag: MovePart): void {
     const { editor } = this;
     editor.commit(this.movedWords(drag.lines, drag.exit), null, { before: drag.before });
+    const to = editor.stage(editor.lineOf(drag.key)?.exit.to ?? null);
+    if (drag.level && to && editor.view.routes[drag.key]!.points.length > 2) editor.say(`The exit is not beside "${to.name}", so the line keeps a step. Move the stage up or down to make the line straight.`);
     const at = this.last ? editor.view.toMap(this.last) : drag.at;
     editor.selectLine(drag.key, at, drag.held.length > 1 ? null : this.partAt(drag.key, drag.held[0]!.flat, at));
   }

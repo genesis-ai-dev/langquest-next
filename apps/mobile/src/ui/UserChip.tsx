@@ -3,7 +3,8 @@
 import { useRef, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { Text } from './text';
-import Svg, { Circle, Polygon, Rect, Text as SvgText } from 'react-native-svg';
+import { SvgText } from './SvgText';
+import Svg, { Circle, Polygon, Rect } from 'react-native-svg';
 import { t } from '../i18n';
 import type { PersonLook } from './people';
 import { HelpBadge } from '../helpMode/helpBadge';
