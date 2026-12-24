@@ -9,7 +9,6 @@
 // while a part plays and keeps moving while JavaScript is busy.
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { isRtl } from '../i18n';
 import { C, withAlpha } from '../ui/theme';
 import { touches } from '../ui/touches';
 
@@ -29,8 +28,9 @@ export function PlayingFill(props: {
     run.start();
     return () => run.stop();
   }, [at, length, playing, share]);
-  // The whole band, off the side it starts from until it has played: a slide runs on the native side, and a width cannot.
-  const slide = share.interpolate({ inputRange: [0, 1], outputRange: [isRtl() ? width : -width, 0] });
+  // The whole band, off the left until it has played: a slide runs on the native side, and a width cannot. From the left
+  // in every language, as the player's bar runs (audio/clipPlayer.tsx).
+  const slide = share.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] });
   return (
     <View style={[touches.none, StyleSheet.absoluteFill, { overflow: 'hidden' }, props.style]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
