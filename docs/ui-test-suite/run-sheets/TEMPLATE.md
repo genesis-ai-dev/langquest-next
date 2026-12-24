@@ -190,3 +190,31 @@ Result: pass, fail or n.a. Put the reason for any fail or n.a. in Notes.
 | A11Y-022 | One-handed use on a large phone | iOS, Android | | |
 | A11Y-023 | Spoken help works offline | iOS, Android | | |
 | A11Y-024 | Interruptions while recording keep what was said | iOS, Android | | |
+
+## 18. Backup and restore (BKUP)
+
+| ID | Title | Platforms | Result | Notes |
+| --- | --- | --- | --- | --- |
+| BKUP-007 | A real memory card, left in the phone | Android | | |
+| BKUP-008 | A USB stick on an Android phone, taken away | Android | | |
+| BKUP-009 | A USB stick on an iPhone, kept up to date | iOS | | |
+| BKUP-010 | A backup over 4 GB on a FAT32 card | iOS, Android | | |
+| BKUP-011 | Restore before the language is on the phone | iOS, Android | | |
+| BKUP-012 | A backup from a phone that was revoked | Web | | |
+| BKUP-013 | The time the password takes on the cheapest phone | Android | | |
+
+## 19. Share nearby and joining without internet (NEAR)
+
+| ID | Title | Platforms | Result | Notes |
+| --- | --- | --- | --- | --- |
+| NEAR-003 | Two Android phones share by themselves | Android | | |
+| NEAR-004 | Recordings that wait for Wi-Fi | iOS | | |
+| NEAR-005 | A team of five in one room | iOS, Android | | |
+| NEAR-006 | An iPhone and an Android phone | iOS, Android | | |
+| NEAR-007 | Two iPhones | iOS | | |
+| NEAR-008 | One phone walks away in the middle | iOS, Android | | |
+| NEAR-009 | A phone whose date is wrong, and one with an old app | iOS, Android | | |
+| NEAR-010 | A phone made for China | Android | | |
+| NEAR-011 | An hour with Share nearby on | iOS, Android | | |
+| NEAR-012 | Give the app, and let someone in | Android | | |
+| NEAR-013 | A new person's phone with mobile data on | Android | | |

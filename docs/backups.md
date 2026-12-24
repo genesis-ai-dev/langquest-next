@@ -44,8 +44,9 @@ npm run org-feature -- grant <org> backup
 
 The phone learns of it from `get_user_state`'s `orgFeatures` (`apps/mobile/src/nearby/nearbyFlag.ts`)
 and keeps the answer (`backupOrgs:<profileId>` in the log's meta), so Backup works offline. A
-build saves a backup only when it carries the server's public key (`EXPO_PUBLIC_BACKUP_KEYS`);
-development has none, as it has no nearby key (`docs/environments.md`, The backup key).
+build saves a backup only when it carries the server's public key (`EXPO_PUBLIC_BACKUP_KEYS`):
+`docs/environments.md`, The backup key. The local stack and the phone test build have a pair of
+their own (The local stack's keys, there).
 
 ## What a backup holds
 
@@ -383,10 +384,14 @@ took, sizes and counts. No name, password, key or content.
 - `apps/web/test/backups.test.ts` and `backupOpen.test.ts`: the routes and the job.
 - `server/backupSmoke.sql`: the feature, the uploads table and its parts, `backup_append_events`,
   `backup_file_events`.
+- `apps/mobile/test/backupSend.test.ts`: uploading parts, going on where it stopped, and each answer
+  of the server; `backupUpkeep.test.ts`: when the kept copy is written, and what a sign-out or a new
+  password does to it.
+- `docs/ui-test-suite/18-backup.md`: in the web app, a backup written by a phone without a screen
+  (`e2e/ui/offline-phone.ts`) is uploaded and opened by the real Worker and job
+  (`e2e/ui/18-backup-upload.spec.ts`); on the Android emulator, save, wipe and restore, and the copy
+  on a memory card (`BKUP-005`, `BKUP-006`).
 
-**Before release, on real phones:** an SD card and a USB-C stick on Android, and a stick on an
-iPhone, kept as a folder and updated after the stick was out and back (seen to work on an iPhone with
-iOS 27 and an APFS stick; the name of a FAT32 or exFAT one is still to be seen); a backup of over 4 GB onto a FAT32 stick; a card pulled out while a backup is written; a
-restore before the language has downloaded; a restore with no internet on a new phone signed in
-once in town; one backup restored twice; a backup uploaded through the web app by a teammate
-after the old phone's key was revoked; and how long scrypt takes on the cheapest field phone.
+**Before release, on real phones:** BKUP-007 to BKUP-013 in the same file, which are in each release's
+run sheet (`docs/ui-test-suite/run-sheets/`). Seen so far: a stick on an iPhone with iOS 27, formatted
+APFS, kept as a folder and updated after it was out and back.

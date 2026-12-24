@@ -20,7 +20,15 @@ import type { FleetReport } from '@langquest-next/sync/src/testing';
 import { SCENARIOS } from './scenarios';
 
 /** The runs held, each a scenario at its defaults. */
-const GUARDED = ['normalDay', 'membership', 'orgWeek'] as const;
+const GUARDED = ['normalDay', 'membership', 'orgWeek', 'nearbyCarry'] as const;
+
+/**
+ * What a run's own findings must count as none. `nearbyCarry`: one phone takes the team's work to town, so nothing
+ * the team made may be missing from the server after it, nor stay nearby once everyone has synced (PLAN.md invariant 1).
+ */
+const NONE_OF: Partial<Record<(typeof GUARDED)[number], readonly string[]>> = {
+  nearbyCarry: ['eventsMissingFromServer', 'filesMissingFromServer', 'nearbyRowsAfter']
+};
 
 /** How far a cost may move from what is expected: this share of it, or at least `floor`. */
 const BAND = { share: 0.1, floor: 3 };
@@ -30,8 +38,10 @@ const EXPECTED = fileURLToPath(new URL('./expected.json', import.meta.url));
 type Counts = Record<string, number | string | boolean>;
 
 /** What must hold exactly. */
-function invariants(r: FleetReport): Counts {
+function invariants(name: (typeof GUARDED)[number], r: FleetReport, findings: Record<string, unknown>): Counts {
   return {
+    // A finding that is gone or renamed is no number: it fails as missing, never passes as none.
+    ...Object.fromEntries((NONE_OF[name] ?? []).map((k) => [k, typeof findings[k] === 'number' ? findings[k] : 'missing'])),
     agree: r.agreement?.agree ?? false,
     errors: r.errors.length,
     syncErrors: r.phones.syncErrors,
@@ -74,6 +84,15 @@ function costs(r: FleetReport): Record<string, number> {
       audioEvicted: a.evicted, audioRedownloads: a.redownloads, audioInvalidated: a.invalidated
     });
   }
+  if (r.nearby) {
+    const n = r.nearby;
+    Object.assign(out, {
+      nearbyPairings: n.pairings, nearbyEventsSent: n.eventsSent, nearbyEventsTaken: n.eventsTaken, nearbyRefused: n.refused, nearbyOverBudget: n.overBudget,
+      nearbyFilesGot: n.filesGot, nearbyKbBluetooth: Math.round(n.mbBluetooth * 1000), nearbyKbWifi: Math.round(n.mbWifi * 1000),
+      nearbyPropagationP95Minutes: Math.round(n.propagationMinutes.p95)
+    });
+    for (const [how, times] of Object.entries(n.ended)) out[`nearby ended: ${how}`] = times;
+  }
   return out;
 }
 
@@ -94,7 +113,7 @@ for (const name of GUARDED) {
   const started = performance.now();
   const { report, findings } = await scenario.run({ ...scenario.defaults });
   console.log(`${name}: ${Math.round((performance.now() - started) / 1000)} s`);
-  runs[name] = { invariants: invariants(report), costs: costs(report) };
+  runs[name] = { invariants: invariants(name, report, findings), costs: costs(report) };
   reports[name] = { knobs: scenario.defaults, findings, report };
 }
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(reports, null, 2));

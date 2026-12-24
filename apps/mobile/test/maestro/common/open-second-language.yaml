@@ -1,0 +1,25 @@
+# Sign in as OWNER2 on a fresh start, and open Charlie's map: ORG2, the one
+# organization of the run's world with Backup and Share nearby turned on
+# (scripts/ui-fixture.ts --second-org-features).
+appId: com.frontierrnd.langquestnext
+---
+- runFlow:
+    file: sign-in.yaml
+    env:
+      EMAIL: ${OWNER2_EMAIL}
+      PASSWORD: ${OWNER2_PASSWORD}
+- runFlow: welcome-skip.yaml
+- extendedWaitUntil:
+    visible:
+      id: "tab-map"
+    timeout: 60000
+- tapOn:
+    id: "tab-map"
+# ORG2 has one language, so the Map tab is its map, once it is on the phone.
+- extendedWaitUntil:
+    visible:
+      id: "map-search"
+    timeout: 120000
+- extendedWaitUntil:
+    visible: "Luke.*"
+    timeout: 120000

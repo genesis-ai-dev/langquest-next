@@ -9,12 +9,12 @@ import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
 import { BackupWorking, CancelWork } from './BackupWorking';
-import { CARD } from './SaveSheet';
 import { StickSteps } from './StickSteps';
 import { backupWorking, BackupStopped, holdsLine, leftOutLine, mayWorkAgain, missingLine, outcomeLine, restoredLines, type BackupOutcome } from './backupModel';
 import { pickBackupFiles, pickFolder } from './backupPhone';
 import { lookAtPicked, openPicked, restoreBackups, type LeftOut, type OpenedParts, type PickedBackup } from './backupRestorePhone.native';
 import { sendBackups } from './backupSend';
+import { CARD } from './phoneCard';
 import { useBackupWork } from './useBackupWork';
 
 type Step = 'pick' | 'password' | 'opening' | 'look' | 'restoring' | 'send' | 'sending' | 'done';

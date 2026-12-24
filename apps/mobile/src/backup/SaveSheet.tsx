@@ -1,7 +1,7 @@
 // Ports no demo screen: backups came after the partner demo (docs/backups.md, docs/backup-files-plan.md section 5).
 import type { Directory } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { formatClock } from '../i18n/format';
 import { useHasPassword } from '../account/useHasPassword';
@@ -15,11 +15,9 @@ import { StickIn, StickSteps } from './StickSteps';
 import { apartLine, backupWorking, BackupStopped, folderPlace, holdsLine, mayWorkAgain, outcomeLine, setPasswordLine, type BackupOutcome, type PreparedSeal, type SaveAsk } from './backupModel';
 import { checkBackupPassword, setBackupPassword } from './backupPassword';
 import { keepFolder, pickFolder, saveBackup, startSeal, updateFolder } from './backupPhone';
+import { CARD } from './phoneCard';
 import { useBackupWork } from './useBackupWork';
 import { useStick } from './useStick';
-
-/** Android's kept folder is on the card inside the phone and updates by itself; an iPhone's is on a stick, updated by hand. */
-export const CARD = Platform.OS === 'android';
 
 /** The shortest password a backup takes when someone sets one here. */
 const MIN_PASSWORD = 8;

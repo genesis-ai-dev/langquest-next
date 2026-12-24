@@ -1,7 +1,7 @@
 // Every tutorial video, by id, in the order the plan lists them by who
 // watches (the plan: "Tutorial videos: what to make and how to keep them current").
 import type { Who } from './playlists';
-import type { Tutorial } from './tutorial';
+import type { Step, Tutorial } from './tutorial';
 import { addALanguage } from './add-a-language';
 import { backTranslateAPassage } from './back-translate-a-passage';
 import { chooseTheAppLanguage } from './choose-the-app-language';
@@ -53,14 +53,42 @@ import { followProgressAsAViewer } from './follow-progress-as-a-viewer';
 import { reportsOnTheWeb } from './reports-on-the-web';
 import { bringInYourOwnMaterial } from './bring-in-your-own-material';
 import { readAnyOrganization } from './read-any-organization';
+import { uploadATeammatesBackup } from './upload-a-teammates-backup';
+import { keepYourWorkSafe } from './keep-your-work-safe';
+import { getYourWorkBack } from './get-your-work-back';
+import { shareWorkNearby } from './share-work-nearby';
+import { letSomeoneInWithoutInternet } from './let-someone-in-without-internet';
+import { RELEASED, type WaitedFor } from './released';
+
+/** The scripts whose features people do not all have yet (released.ts): made only by hand, never each night or on YouTube. */
+export const WAITING: Tutorial[] = [];
+function when(feature: WaitedFor, ...videos: Tutorial[]): Tutorial[] {
+  if (RELEASED[feature]) return videos;
+  WAITING.push(...videos);
+  return [];
+}
+
+/** For days with no internet, two videos show what more a person can do: named once people have both features. */
+const FOR_LONGER: Step = {
+  screen: 'workspace',
+  say: "Without internet for many days? The videos 'Share work with teammates without internet' and 'Keep your work safe with a backup' show what else you can do. They are linked in the description below.",
+  videos: ['share-work-nearby', 'keep-your-work-safe'],
+  stay: 1.5
+};
+// Added here and not in its script: a change to a script's file films the video again in every language (nightly.ts).
+const withoutInternet: Tutorial = RELEASED.nearby && RELEASED.backup ? { ...workWithoutInternet, steps: [...workWithoutInternet.steps, FOR_LONGER] } : workWithoutInternet;
 
 /** Who each video is for, which is its playlist on YouTube (playlists.ts), each in the plan's order. */
 export const GROUPS: { who: Who; videos: Tutorial[] }[] = [
-  { who: 'everyone', videos: [howLangQuestWorks, thePathOfAPassage, createYourAccountAndLookAround, joinYourTeam, createAnAccount, findYourWayAround, useTheHelp, workWithoutInternet, chooseTheAppLanguage, yourAccount, reportOrBlockSomeone] },
+  {
+    who: 'everyone',
+    videos: [howLangQuestWorks, thePathOfAPassage, createYourAccountAndLookAround, joinYourTeam, createAnAccount, findYourWayAround, useTheHelp, withoutInternet,
+      ...when('nearby', shareWorkNearby), ...when('backup', keepYourWorkSafe, getYourWorkBack), chooseTheAppLanguage, yourAccount, reportOrBlockSomeone]
+  },
   {
     who: 'admins',
     videos: [startAnOrganization, addALanguage, getALanguageReady, inviteYourTeam, letPeopleIn, changeARole, makeARole, showALanguageToThePublic, groupLanguagesIntoACluster,
-      getTheBlueCheck, shareTemplatesAndFlows, removeFromTheRecord]
+      getTheBlueCheck, shareTemplatesAndFlows, removeFromTheRecord, ...when('nearby_join', letSomeoneInWithoutInternet), ...when('backup', uploadATeammatesBackup)]
   },
   { who: 'leads', videos: [setUpTheReviewChecks, askSomeone, moveAPassageAlong, chooseReferenceMaterial, chooseAContentTemplate, divideBooksIntoPassages, followALanguage, writeAStudyGuide] },
   {
@@ -73,3 +101,6 @@ export const GROUPS: { who: Who; videos: Tutorial[] }[] = [
 ];
 
 export const TUTORIALS: Record<string, Tutorial> = Object.fromEntries(GROUPS.flatMap((g) => g.videos).map((t) => [t.id, t]));
+
+/** Every script, the waiting ones among them: what is walked, checked, or filmed by its name. */
+export const SCRIPTS: Record<string, Tutorial> = { ...TUTORIALS, ...Object.fromEntries(WAITING.map((t) => [t.id, t])) };

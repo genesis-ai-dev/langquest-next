@@ -148,7 +148,9 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     nearbyOfferedFor(actorId, orgId, languageId).then(setOffered).catch((e: unknown) => { noteExpected('nearby: offered', e); setOffered(false); });
     nearbyOpenSwitch().then(setSwitchShown).catch((e: unknown) => noteExpected('nearby: switch', e));
   }, [radio, actorId, orgId, languageId, readCarry]);
-  useEffect(refresh, [refresh]);
+  // Again as the phone goes offline or online: airplane mode turned on over the page takes Wi-Fi and Bluetooth with it and
+  // leaves LangQuest in front, and the page went on saying "Starting…" while the header's button knew (2026-12-23).
+  useEffect(refresh, [refresh, offline]);
   // A certificate or this language's key that arrives while the page is open shows at once, as on Sync's row: the page
   // told someone to connect, and went on saying so after they had (Carl, 2026-12-21).
   useEffect(() => {

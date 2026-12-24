@@ -267,8 +267,8 @@ export async function setOffline(context: BrowserContext, off: boolean): Promise
   await context.setOffline(off);
 }
 
-/** A WAV of `seconds` (a voiced tone), uploaded where the app keeps LANG-A's files, as `who`. */
-export async function uploadWav(world: UiWorld, who: AccountKey, seconds: number): Promise<{ hash: string; durationMs: number; format: 'wav' }> {
+/** A WAV of `seconds` (a voiced tone), a different one each time. */
+export function wavOf(seconds: number): { bytes: Uint8Array; hash: string; durationMs: number; format: 'wav' } {
   const rate = 16000;
   const total = Math.round(seconds * rate);
   const bytes = new Uint8Array(44 + total * 2);
@@ -283,11 +283,16 @@ export async function uploadWav(world: UiWorld, who: AccountKey, seconds: number
     const t = k / rate;
     view.setInt16(44 + k * 2, Math.round((0.4 + 0.15 * Math.sin(2 * Math.PI * 3 * t)) * Math.sin(2 * Math.PI * carrier * t) * 32767), true);
   }
-  const hash = createHash('sha256').update(bytes).digest('hex');
+  return { bytes, hash: createHash('sha256').update(bytes).digest('hex'), durationMs: Math.round(seconds * 1000), format: 'wav' };
+}
+
+/** `wavOf(seconds)`, uploaded where the app keeps LANG-A's files, as `who`. */
+export async function uploadWav(world: UiWorld, who: AccountKey, seconds: number): Promise<{ hash: string; durationMs: number; format: 'wav' }> {
+  const { bytes, ...card } = wavOf(seconds);
   const { session } = await signIn(world, who);
   const A = world.languages.A;
-  await setupBlobs(world.apiUrl, session.access_token).put(blobKey(A.orgId, A.languageId, hash, 'wav'), bytes);
-  return { hash, durationMs: Math.round(seconds * 1000), format: 'wav' };
+  await setupBlobs(world.apiUrl, session.access_token).put(blobKey(A.orgId, A.languageId, card.hash, 'wav'), bytes);
+  return card;
 }
 
 /**

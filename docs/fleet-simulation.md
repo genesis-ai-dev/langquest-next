@@ -45,7 +45,7 @@ lost files and full phones, and the nearby cases.
 
 Baseline numbers for every scenario at several sizes are in
 `fleet-baselines.md`; `npm run fleet:baselines` reruns them. The nightly
-holds three runs to counts (see The nightly guard).
+holds four runs to counts (see The nightly guard).
 
 ## Scenarios
 
@@ -267,10 +267,13 @@ has; it is not asked to hold every file its person wants.
 
 ## The nightly guard
 
-`npm run fleet:guard` runs `normalDay`, `membership` and `orgWeek` at their
-defaults and holds them to `scripts/fleet/expected.json`. What must always
+`npm run fleet:guard` runs `normalDay`, `membership`, `orgWeek` and
+`nearbyCarry` at their defaults and holds them to `scripts/fleet/expected.json`. What must always
 hold is held exactly: every phone agrees with the server, no errors, nothing
-lost, every event on the server. What a run costs (syncs, pulls, refolds,
+lost, every event on the server. `nearbyCarry` adds its own (`NONE_OF` in
+`guard.ts`): no change and no recording the team made with no internet is
+missing from the server after one phone's trip to town, and nothing stays
+marked nearby once everyone has synced. What a run costs (syncs, pulls, refolds,
 kilobytes down, work lists, offline counts, snapshot outcomes, refusals, app opens,
 propagation p95 and the rest) fails when it moves more than 10%, or 3 for a
 small count, either way. The counts are simulated, not CPU or real time, so
