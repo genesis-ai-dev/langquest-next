@@ -267,13 +267,15 @@ export function applySteps(map: StageMap, steps: unknown): Applied {
   return { map: next, done };
 }
 
-/** What changed from one map to another, in words, and the stages to mark. Places do not count. */
-export interface Difference { text: string[]; added: Set<string>; changed: Set<string> }
+/** What changed from one map to another, in words, and the stages to mark. Places do not count. `of`: the stage that each sentence is about, or ''. The order of the exits is in it, though it is layout (layout.ts). */
+export interface Difference { text: string[]; of: string[]; added: Set<string>; changed: Set<string> }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
 
 export function difference(from: StageMap, to: StageMap): Difference {
   const words: string[] = [];
+  const of: string[] = [];
+  const say = (stage: string, ...sentences: string[]) => { for (const s of sentences) { words.push(s); of.push(stage); } };
   const added = new Set<string>();
   const changed = new Set<string>();
   const nameIn = (map: StageMap, id: string | null) => { const name = stageOf(map, id)?.name; return name ? `"${name}"` : 'nowhere'; };
@@ -281,18 +283,18 @@ export function difference(from: StageMap, to: StageMap): Difference {
     const was = stageOf(from, s.id);
     if (!was) {
       added.add(s.id);
-      words.push(`Add "${s.name}" (${kindOf(to, s.kind).name}).${s.exits.map((e) => ` "${e.label}" goes to ${nameIn(to, e.to)}.`).join('')}`);
+      say(s.id, `Add "${s.name}" (${kindOf(to, s.kind).name}).${s.exits.map((e) => ` "${e.label}" goes to ${nameIn(to, e.to)}.`).join('')}`);
       continue;
     }
     const mine = stageDifference(from, to, was, s, nameIn);
     if (mine.length) changed.add(s.id);
-    words.push(...mine);
+    say(s.id, ...mine);
   }
-  for (const s of from.stages) if (!stageOf(to, s.id)) words.push(`Remove "${s.name}".`);
-  for (const a of to.areas) if (!from.areas.some((b) => b.id === a.id)) words.push(`Add the area "${a.name}".`);
-  for (const k of to.kinds) if (!from.kinds.some((b) => b.id === k.id)) words.push(`Add the kind of stage "${k.name}".`);
-  for (const l of to.limits) if (!from.limits.some((b) => b.id === l.id)) words.push(`Add a rule for lines: ${l.why}`);
-  return { text: words, added, changed };
+  for (const s of from.stages) if (!stageOf(to, s.id)) say(s.id, `Remove "${s.name}".`);
+  for (const a of to.areas) if (!from.areas.some((b) => b.id === a.id)) say('', `Add the area "${a.name}".`);
+  for (const k of to.kinds) if (!from.kinds.some((b) => b.id === k.id)) say('', `Add the kind of stage "${k.name}".`);
+  for (const l of to.limits) if (!from.limits.some((b) => b.id === l.id)) say('', `Add a rule for lines: ${l.why}`);
+  return { text: words, of, added, changed };
 }
 
 function stageDifference(from: StageMap, to: StageMap, was: Stage, s: Stage, nameIn: (map: StageMap, id: string | null) => string): string[] {

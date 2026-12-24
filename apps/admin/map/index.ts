@@ -8,6 +8,7 @@ import { icon } from './dom';
 import { Drafts } from './drafts';
 import { Editor } from './editor';
 import { Full } from './full';
+import { Group } from './group';
 import { Hand } from './hand';
 import type { Host } from './host';
 import { Ideas } from './ideas';
@@ -17,6 +18,7 @@ import { Real } from './real';
 import { Replay } from './replay';
 import { STYLE } from './style';
 import { TODAY } from './today';
+import { Top } from './top';
 import { View } from './view';
 import { Walk } from './walk';
 
@@ -25,20 +27,19 @@ export { ChatError } from './host';
 
 const PAGE = `<div id="map" tabindex="-1">
 <header>
-  <button id="draft" class="pill" aria-haspopup="menu" title="Today's map and the drafts"><span></span>${icon('down')}</button><button id="save" class="pill" title="Give this draft a name, and keep it for the team">Save</button><span id="saved" role="status"></span><span class="space"></span>
-  <button id="past" class="pill" hidden aria-pressed="false">${icon('play')}<span class="lab">Replay 3 days</span></button>
-  <button id="follow" class="pill">${icon('walk')}<span class="lab">Follow one issue</span></button>
-  <button id="ideas" class="pill">${icon('idea')}<span class="lab">Suggestions</span><b></b></button>
+  <button id="draft" class="pill" aria-haspopup="menu" title="Today's map and the drafts"><span></span>${icon('down')}</button><button id="save" class="pill" title="Give this draft a name, and keep it for the team">Save</button><button id="apply" class="pill main" hidden title="Make the agents work as this draft says">Apply</button><button id="differences" class="pill" hidden aria-pressed="false" title="What this draft changes from today's map"></button><span id="saved" role="status"></span><span class="space"></span>
+  <button id="past" class="pill" hidden aria-pressed="false" title="Replay 3 days">${icon('play')}<span class="lab">Replay 3 days</span></button>
+  <button id="follow" class="pill" title="Follow one issue">${icon('walk')}<span class="lab">Follow one issue</span></button>
+  <button id="ideas" class="pill" title="Suggestions">${icon('idea')}<span class="lab">Suggestions</span><b></b></button>
   <button id="checks" class="pill"><span>Checks</span><b></b></button>
-  <button id="history" class="pill">${icon('history')}<span class="lab">History</span></button>
-  <button id="open-side" class="pill" hidden>${icon('chat')}<span class="lab">Ask Claude</span></button>
+  <button id="history" class="pill" title="History">${icon('history')}<span class="lab">History</span></button>
+  <button id="open-side" class="pill" hidden title="Ask Claude">${icon('chat')}<span class="lab">Ask Claude</span></button>
   <button id="full" class="pill"></button>
 </header>
-<div id="plan" hidden><span id="plan-words"></span><button id="make-real" class="pill main">Make this the real process</button></div>
 <main id="stage" aria-label="Map">
   <div id="world"><div id="areas"></div><svg id="wires" class="wires" aria-hidden="true"></svg><div id="nodes"></div><svg id="over" class="wires" aria-hidden="true"></svg><div id="rider" aria-hidden="true" hidden></div></div>
   <canvas id="dots" aria-hidden="true"></canvas>
-  <div id="ltool" hidden></div><div class="bar" id="bar" role="toolbar" aria-label="Tools"></div><div id="replay" hidden></div>
+  <div id="box" aria-hidden="true" hidden></div><div id="ltool" hidden></div><div class="bar" id="bar" role="toolbar" aria-label="Tools"></div><div id="replay" hidden></div>
   <div id="toast" role="status" hidden></div><div id="look" hidden></div><div id="walk" hidden></div>
 </main>
 <aside id="dock" aria-label="Details and chat">
@@ -52,6 +53,7 @@ const PAGE = `<div id="map" tabindex="-1">
   </section>
 </aside>
 <div id="menu" role="menu" hidden></div>
+<dialog id="sure" aria-labelledby="sure-name"></dialog>
 </div>`;
 
 /** How often the numbers are read again while the page is open. */
@@ -75,6 +77,7 @@ export function mount(el: HTMLElement, host: Host): Mounted {
   root.innerHTML = PAGE;
 
   const editor = new Editor(root, host, TODAY);
+  editor.top = new Top(editor);
   editor.menus = new Menus(editor);
   editor.view = new View(editor);
   editor.walk = new Walk(editor);
@@ -82,6 +85,7 @@ export function mount(el: HTMLElement, host: Host): Mounted {
   editor.drafts = new Drafts(editor);
   editor.ideas = new Ideas(editor);
   editor.real = new Real(editor);
+  editor.group = new Group(editor);
   editor.chat = new Chat(editor);
   editor.panel = new Panel(editor);
   editor.hand = new Hand(editor);

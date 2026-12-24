@@ -282,10 +282,10 @@ const keeps = (e: Edge, side: Side) => !!e.shape && (!e.shape.auto || (e.shape.e
  * Every line's way. Lines to one stage that nobody placed go in at one place, as wires into a terminal do: lines that
  * join and then part again into the same stage say nothing. `tops`: where each area starts, for the lines that have a
  * shape. A line that found its own way and does not fit now finds another, and is not `held`; one that a person placed
- * always keeps its parts. `moving`: a stage on its way to another place. Lines that do not join it stay
- * as they are, also under it.
+ * always keeps its parts. `moving`: stages on their way to another place. Lines that do not join them
+ * stay as they are, also under them.
  */
-export function routeLines(boxes: Record<string, Box>, edges: readonly Edge[], tops: Record<string, number>, moving?: string): Routes {
+export function routeLines(boxes: Record<string, Box>, edges: readonly Edge[], tops: Record<string, number>, moving?: ReadonlySet<string>): Routes {
   const all = Object.values(boxes);
   const nets = new Map<string, number>();
   const place = (e: Edge) => (e.to ? `${sideOf(e)} ${e.at ?? ''} ${e.to}` : '?');
@@ -293,9 +293,10 @@ export function routeLines(boxes: Record<string, Box>, edges: readonly Edge[], t
   const netOf = (e: Edge) => nets.get(place(e))!;
 
   const out: Routes = {};
+  const still = moving ? Object.entries(boxes).flatMap(([id, b]) => (moving.has(id) ? [] : [b])) : all;
   for (const e of edges) {
     if (!e.to || !keeps(e, sideOf(e))) continue;
-    const passes = moving && e.from !== moving && e.to !== moving ? all.filter((b) => b !== boxes[moving]) : all;
+    const passes = moving && !moving.has(e.from) && !moving.has(e.to) ? still : all;
     const held = heldRoute(e, boxes, passes, tops, netOf(e));
     if (held) out[e.key] = held;
   }

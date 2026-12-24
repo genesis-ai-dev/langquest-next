@@ -6,21 +6,28 @@
  * it. A part moves across its own direction, with the mouse or the arrow keys. A line that a person draws finds its
  * way; each press on the map sets a corner, and the space bar changes the way it turns (drawing.ts).
  *
+ * A drag on an empty place draws a box that selects stages (group.ts). Two fingers, the wheel, the space bar with a drag,
+ * or the middle button of the mouse move the map; on a touch screen one finger does.
+ *
  * What a person places stays there, as in draw.io: a part, a corner or half of a part goes where they drag it, also
  * under a stage, and an end goes in at any point on the outline of a stage. Near a straight way it goes straight; with
  * the Alt key it goes exactly to the pointer.
  */
 import { isPhone } from './dom';
 import { lineKey, type Editor, type Line } from './editor';
+import type { HeldGroup } from './group';
 import { allExits, clearLine, copyOf, forgetWays, freshId, hasLocked, newStage, placed, refusal, stageOf, takeOut, type Exit, type Stage, type StageMap } from './model';
 import { Drawing } from './drawing';
 import { alongSide, endOf, hasPart, isFlat, moveParts, nearestPart, shapeOf, splitPart, touches, withoutStep, type Ends, type Point } from './shape';
 import { COLUMN } from './steps';
-import { STAGE_WIDTH, TOP } from './view';
+import { STAGE_WIDTH } from './view';
 
 interface Base { startX: number; startY: number; moved?: boolean; /** The map before the drag, to go back to. */ before: string }
 interface Pan extends Base { kind: 'pan'; x: number; y: number }
 interface Pinch extends Base { kind: 'pinch' }
+/** A box that selects stages. `and`: those that were selected before, with the Shift key. */
+interface DrawBox extends Base { kind: 'box'; from: Point; and: ReadonlySet<string> }
+interface MoveGroup extends Base { kind: 'group'; stage: Stage; from: Point; by: Point; held?: HeldGroup }
 interface MoveStage extends Base {
   kind: 'stage';
   stage: Stage;
@@ -44,7 +51,7 @@ interface HeldPart { flat: boolean; at: number; on: { key: string; parts: number
 interface MovePart extends Base { kind: 'part'; key: string; exit: Exit; part: number; at: Point; held: HeldPart[]; lines: Map<string, HeldLine>; /** Only this half of the part. */ half?: 'first' | 'second'; /** It is level with the part at the other stage now. */ level?: boolean }
 /** An exit that a person moves up or down in its stage. `others`: the other exits, from the top, and their heights. */
 interface MoveRow extends Base { kind: 'row'; stage: Stage; exit: Exit; top: number; others: { exit: Exit; h: number }[] }
-type Drag = MoveRow | Pan | Pinch | MoveStage | NewStage | PullLine | MoveStart | MovePart;
+type Drag = MoveRow | Pan | DrawBox | MoveGroup | Pinch | MoveStage | NewStage | PullLine | MoveStart | MovePart;
 
 /** How far a mouse or a finger goes before a press is a drag. */
 const SLIP = { mouse: 3, touch: 7 };
@@ -59,6 +66,8 @@ export class Hand {
   private drawing: Drawing | null = null;
   /** The last press on a line, to know a second and a third one. */
   private pressed = { key: '', at: 0, times: 0 };
+  /** The space bar is down: a drag moves the map. */
+  private space = false;
 
   constructor(private readonly editor: Editor) {
     const page = editor.el('map');
@@ -68,6 +77,8 @@ export class Hand {
     page.addEventListener('pointerup', (ev) => (ev.pointerType === 'touch' ? setTimeout(() => this.release(ev), 0) : this.release(ev)));
     page.addEventListener('pointercancel', (ev) => this.release(ev));
     page.addEventListener('keydown', (ev) => this.key(ev));
+    page.addEventListener('keyup', (ev) => { if (ev.key === ' ') this.holdSpace(false); });
+    addEventListener('blur', () => this.holdSpace(false));
     stage.addEventListener('contextmenu', (ev) => this.secondButton(ev));
     stage.addEventListener('wheel', (ev) => this.wheel(ev), { passive: false });
     editor.el('bar').addEventListener('pointerdown', (ev) => {
@@ -76,6 +87,10 @@ export class Hand {
     });
   }
 
+  private holdSpace(down: boolean): void {
+    this.space = down;
+    this.editor.el('stage').classList.toggle('grab', down);
+  }
   get dragging(): boolean { return !!this.drag?.moved || !!this.drawing; }
 
   // ---- press, move, release ----
@@ -83,9 +98,10 @@ export class Hand {
   private press(ev: PointerEvent): void {
     const { editor } = this;
     const at = ev.target as HTMLElement | SVGElement;
-    if (ev.button || at.closest('.bar, #ltool, #walk, #look, #toast, #replay')) return;
+    if (ev.button > 1 || at.closest('.bar, #ltool, #walk, #look, #toast, #replay')) return;
     editor.menus.close();
-    if (this.drawing) { this.pressWhileDrawing(ev, this.drawing); return; }
+    if (ev.button === 1) ev.preventDefault();
+    else if (this.drawing) { this.pressWhileDrawing(ev, this.drawing); return; }
     editor.leaveField();
     editor.view.stopFlight();
     if (isPhone(editor.el('map').clientWidth)) editor.el('say').blur();
@@ -104,6 +120,8 @@ export class Hand {
     const { editor } = this;
     const base = { startX: ev.clientX, startY: ev.clientY, before: JSON.stringify(editor.map) };
     const card = at.closest<HTMLElement>('.n');
+    const pan: Pan = { ...base, kind: 'pan', x: editor.view.camera.x, y: editor.view.camera.y };
+    if (ev.button === 1 || this.space) return pan;
     if (editor.free) {
       const port = card && at.closest('.port');
       const beside = port ? this.lineBeside(port, ev) : null;
@@ -124,12 +142,14 @@ export class Hand {
         return { ...base, kind: 'part', key, exit: line.exit, part, at: point, ...this.hold(key, turn ? [part, part + 1] : [part], point), ...(half ? { half: half === '1' ? 'first' : 'second' } : {}) };
       }
       const stage = stageOf(editor.map, card?.dataset.id);
+      if (stage && editor.group.has(stage.id)) return { ...base, kind: 'group', stage, from: point, by: [0, 0] };
       const row = at.closest<HTMLElement>('.n li');
       if (stage && row && stage.exits.length > 1 && (ev.pointerType !== 'touch' || editor.selected === stage.id)) return { ...base, ...this.heldRow(stage, card!, row) };
       // On a touch screen a stage moves only after it is selected, so that a finger can move the map from any place.
       if (stage && (ev.pointerType !== 'touch' || editor.selected === stage.id)) return this.holdStage(base, stage, editor.view.toMap(ev));
+      if (!stage && ev.pointerType !== 'touch') return { ...base, kind: 'box', from: point, and: new Set(ev.shiftKey ? [...editor.group.ids, ...(editor.selected ? [editor.selected] : [])] : []) };
     }
-    return { ...base, kind: 'pan', x: editor.view.camera.x, y: editor.view.camera.y };
+    return pan;
   }
   private holdStage(base: Base, stage: Stage, [x, y]: Point): MoveStage {
     return { ...base, kind: 'stage', stage, dx: x - stage.x, dy: y - stage.y - this.editor.view.tops[stage.area]! };
@@ -163,8 +183,10 @@ export class Hand {
     editor.el('stage').setPointerCapture(ev.pointerId);
     drag.moved = true;
     if (drag.kind === 'pan' || drag.kind === 'pinch') return;
+    if (drag.kind === 'box') { editor.view.hot = null; editor.select(null); return; }
     editor.view.holdLines();
     drag.before = JSON.stringify(editor.map);
+    if (drag.kind === 'group') drag.held = editor.group.hold();
     if (drag.kind === 'pull') this.drawing = new Drawing(editor, drag.stage, drag.exit, drag.end);
     if (drag.kind === 'row') { editor.view.heldRow = lineKey(drag.stage, drag.exit); editor.view.draw(); }
   }
@@ -174,6 +196,8 @@ export class Hand {
     if (last && this.drawing) { this.drawing.follow(this.editor.view.toMap(last), last.altKey); return; }
     if (!drag || !last) return;
     if (drag.kind === 'new') this.pullNew(drag, last);
+    if (drag.kind === 'box') this.editor.group.box(drag.from, this.editor.view.toMap(last), drag.and);
+    if (drag.kind === 'group') this.moveGroup(drag, last);
     if (drag.kind === 'stage') this.moveStage(drag, last);
     if (drag.kind === 'start') this.moveStart(drag, last);
     if (drag.kind === 'part') this.moveLinePart(drag, last);
@@ -225,7 +249,8 @@ export class Hand {
     if (drag.kind === 'new') editor.menus.addStage(drag.of);
     else if (drag.kind === 'pull') this.tapExit(drag, ev);
     else if (drag.kind === 'part') this.tapLine(drag, ev);
-    else if (drag.kind === 'stage' || drag.kind === 'row') editor.select(drag.stage.id);
+    else if (drag.kind === 'stage' || drag.kind === 'row' || drag.kind === 'group') { if (ev.shiftKey) editor.group.toggle(drag.stage.id); else editor.select(drag.stage.id); }
+    else if (drag.kind === 'box') { if (!ev.shiftKey) editor.select(null); }
     else if (drag.kind === 'pan') editor.select((ev.target as Element).closest?.<HTMLElement>('.n')?.dataset.id ?? null);
   }
   /** One press selects a part, two the line, three every line that joins it. */
@@ -258,6 +283,8 @@ export class Hand {
 
   private drop(drag: Drag, ev: PointerEvent): void {
     if (drag.kind === 'stage') this.dropStage(drag);
+    if (drag.kind === 'box') { this.editor.group.endBox(); this.editor.group.select(this.editor.group.ids); }
+    if (drag.kind === 'group' && drag.held) this.editor.group.drop(drag.held, drag.by, drag.before);
     if (drag.kind === 'pull') { const { drawing } = this; this.drawing = null; drawing?.follow(this.editor.view.toMap(ev), ev.altKey); drawing?.finish(ev); }
     if (drag.kind === 'part') this.dropPart(drag);
     if (drag.kind === 'row') this.dropRow(drag);
@@ -278,12 +305,24 @@ export class Hand {
     editor.view.ghost = null;
     editor.view.heldRow = null;
     editor.view.guides = [];
+    editor.group.endBox();
     editor.el('stage').classList.remove('pan');
+    if (drag?.kind === 'box') { editor.group.select(drag.and); return; }
     if (drag?.before && drag.moved) editor.map = JSON.parse(drag.before) as StageMap;
     editor.view.draw();
   }
 
   // ---- a stage ----
+
+  private moveGroup(drag: MoveGroup, ev: PointerEvent): void {
+    const { group, view } = this.editor;
+    const [x, y] = view.toMap(ev);
+    drag.by = [x - drag.from[0], y - drag.from[1]];
+    group.put(drag.held!, ...drag.by);
+    for (const s of group.stages) view.placeCard(s);
+    view.stretch(group.stages);
+    view.route(group.ids);
+  }
 
   /** Moves a stage. It lines up with stages near it, and the ends of its lines come along. */
   private moveStage(drag: MoveStage, ev: PointerEvent): void {
@@ -312,8 +351,9 @@ export class Hand {
     stage.x = Math.round(left);
     stage.y = Math.round(top - view.tops[stage.area]!);
     view.placeCard(stage);
+    view.stretch([stage]);
     drag.loose ??= stage.exits.length > 0 && stage.exits.every((e) => !e.to) && !allExits(this.editor.map).some(({ exit }) => exit.to === stage.id);
-    if (!drag.loose) { view.route(stage.id); return; }
+    if (!drag.loose) { view.route(new Set([stage.id])); return; }
     // While it has no line, the other lines stay still, so that it can meet one.
     drag.into = this.lineUnder(stage);
     view.paint();
@@ -361,17 +401,17 @@ export class Hand {
       if (to && out && !refusal(map, stage, out, to)) out.to = to.id;
       what = `Put "${stage.name}" into a line`;
     }
-    if (view.clashes(stage, stage.x, Math.max(TOP, stage.y))) view.freePlace(stage);
-    stage.y = Math.max(TOP, stage.y);
+    if (view.clashes(stage, stage.x, stage.y)) view.freePlace(stage, -Infinity);
     view.placeCard(stage);
-    view.settle(stage.id);
-    editor.commit(what, null, { before: drag.before, glide: true });
+    view.settle(new Set([stage.id]));
+    editor.commit(what, null, { before: drag.before, glide: true, still: stage.id });
     if (drag.fresh) editor.select(stage.id);
   }
-  /** A stage dropped in another area belongs to it, when its lines may go from there. */
+  /** A stage dropped in another area belongs to it, when its lines may go from there. Its own area grows as long as a part of the stage is in it. */
   private changeArea(stage: Stage, was: Stage | undefined): void {
     const { editor } = this;
     const { view } = editor;
+    if (was && !view.leaves(stage)) return;
     const b = view.boxes[stage.id]!;
     const area = view.areaAt(b.y + Math.min(60, b.h / 2));
     if (area.id === stage.area) return;
@@ -380,7 +420,7 @@ export class Hand {
     stage.area = area.id;
     const why = this.refusedInArea(stage);
     if (!why) return;
-    Object.assign(stage, from, was ? { x: was.x, y: was.y } : {});
+    Object.assign(stage, from);
     editor.say(why);
   }
   private refusedInArea(stage: Stage): string {
@@ -684,8 +724,9 @@ export class Hand {
       return;
     }
     if (ev.key === 'Enter' && at.classList.contains('n')) { done(); editor.select(at.dataset.id!); return; }
+    if (ev.key === ' ' && !at.closest('button, a')) { done(); this.holdSpace(true); return; }
     if ((ev.key === 'Delete' || ev.key === 'Backspace') && editor.free) {
-      if (editor.line) { done(); this.cutLine(editor.line); } else if (editor.selected) { done(); this.removeStage(editor.selected); }
+      if (editor.group.ids.size) { done(); editor.group.remove(); } else if (editor.line) { done(); this.cutLine(editor.line); } else if (editor.selected) { done(); this.removeStage(editor.selected); }
       return;
     }
     const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
@@ -693,11 +734,12 @@ export class Hand {
     if (!step || !editor.free || at.closest('#replay, #grip')) return;
     const far = ev.shiftKey ? 30 : 6;
     if (editor.line && this.nudge(step, far)) { done(); return; }
+    if (editor.group.ids.size) { done(); editor.group.nudge(step[0]! * far, step[1]! * far); return; }
     if (!stage) return;
     done();
     const x = stage.x + step[0]! * far;
-    const y = Math.max(TOP, stage.y + step[1]! * far);
-    if (!editor.view.clashes(stage, x, y)) editor.commit(`Moved "${stage.name}"`, () => { stage.x = x; stage.y = y; }, { panel: false });
+    const y = stage.y + step[1]! * far;
+    if (!editor.view.clashes(stage, x, y)) editor.commit(`Moved "${stage.name}"`, () => { stage.x = x; stage.y = y; }, { panel: false, still: stage.id });
   }
   /** Closes what is open, the last thing first. */
   private escape(field: HTMLElement | null): void {
@@ -708,6 +750,7 @@ export class Hand {
     else if (editor.look) editor.closeLook();
     else if (editor.walk.on) editor.walk.back();
     else if (editor.replay.on) editor.replay.stop();
+    else if (editor.group.ids.size) editor.select(null);
     else if (editor.selected || editor.line || editor.panelName) { editor.line = null; editor.panelName = null; editor.select(null); }
     else editor.full.leave();
   }

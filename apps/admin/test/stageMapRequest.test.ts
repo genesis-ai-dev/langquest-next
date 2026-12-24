@@ -26,10 +26,10 @@ describe('a draft that goes to Claude', () => {
     expect(words).toContain('"yes" when: It is one text');
   });
 
-  it('says that only a place changed', () => {
+  it('says that only the layout changed', () => {
     const map = copyOf(TODAY);
     stageOf(map, 'film')!.x += 40;
-    expect(realDifferences(TODAY, map)).toEqual(['On the map, put 1 stage where the draft has them.']);
+    expect(realDifferences(TODAY, map)).toEqual(['Layout only: put 1 stage where the draft has them.']);
   });
 
   it('names the draft, its version and each difference, and asks for a yes before the merge', () => {

@@ -1,5 +1,5 @@
 /**
- * The side of the page (docs/stage-map.md): one stage, the checks, the history or the suggestions above, and the chat
+ * The side of the page (docs/stage-map.md): one stage, the checks, the differences, the history or the suggestions above, and the chat
  * with Claude below. A person closes it, or pulls its edge to make it wider; the browser remembers both. On a phone
  * it is a sheet at the bottom.
  */
@@ -40,6 +40,7 @@ export class Panel {
     const { editor } = this;
     editor.el('map').classList.toggle('shut', !open);
     editor.el('open-side').hidden = open;
+    editor.top.fit();
     // What is closed cannot take the focus. A phone keeps the field for Claude in view.
     editor.el('dock').inert = !open && !this.phone;
     this.remember();
@@ -113,7 +114,7 @@ export class Panel {
     const name = editor.panelName;
     editor.el('top').hidden = !name;
     editor.el('map').classList.toggle('follows', name === 'follow');
-    for (const id of ['checks', 'history', 'ideas', 'follow']) editor.el(id).setAttribute('aria-pressed', String(name === id));
+    for (const id of ['differences', 'checks', 'history', 'ideas', 'follow']) editor.el(id).setAttribute('aria-pressed', String(name === id));
     editor.chat.drawAbout();
     if (!name) return;
     const body = editor.el('body');
@@ -123,13 +124,13 @@ export class Panel {
     const bar = editor.el('topbar');
     const kind = stage && name === 'stage' ? kindOf(editor.shown, stage.kind) : null;
     bar.style.setProperty('--c', kind ? `var(--${kind.color})` : 'var(--ink)');
-    bar.querySelector('span')!.textContent = kind ? `${kind.name}: ${kind.about}` : capital(name === 'ideas' ? 'suggestions' : name === 'follow' ? 'follow one issue' : name === 'real' ? 'make this the real process' : name);
+    bar.querySelector('span')!.textContent = kind ? `${kind.name}: ${kind.about}` : capital(name === 'ideas' ? 'suggestions' : name === 'follow' ? 'follow one issue' : name === 'differences' ? "differences from today's map" : name);
     if (name === 'stage') body.innerHTML = stageHtml(editor, stage!);
     if (name === 'checks') body.innerHTML = this.checksHtml();
     if (name === 'history') body.innerHTML = editor.drafts.historyHtml();
     if (name === 'ideas') body.innerHTML = editor.ideas.html();
     if (name === 'follow') body.innerHTML = editor.walk.html();
-    if (name === 'real') body.innerHTML = editor.real.html();
+    if (name === 'differences') body.innerHTML = editor.real.html();
     body.scrollTop = scrolled;
     body.querySelectorAll('textarea').forEach(grow);
   }
@@ -147,8 +148,8 @@ export class Panel {
   private press(ev: MouseEvent): void {
     const { editor } = this;
     const at = ev.target as Element;
-    const button = at.closest<HTMLElement>('button, a[data-send-real]');
-    if (!button) { const idea = at.closest<HTMLElement>('[data-idea]')?.dataset.idea; if (idea) editor.ideas.show(Number(idea)); return; }
+    const button = at.closest<HTMLElement>('button');
+    if (!button) return;
     const d = button.dataset;
     const key = button.closest<HTMLElement>('.find')?.dataset.finding;
     const finding = editor.findings.find((f) => f.key === key);
@@ -158,7 +159,7 @@ export class Panel {
     if (d.hide !== undefined && key) { editor.commit('Hid a check', (map) => { (map.hidden ??= []).push(key); }); return; }
     if (d.showHidden !== undefined) { editor.commit('Showed the hidden checks', (map) => { delete map.hidden; }); return; }
     if (d.deep !== undefined) { void editor.chat.ask(DEEP); return; }
-    if (editor.panelName === 'real') { editor.real.press(d); return; }
+    if (editor.panelName === 'differences') { editor.real.press(d); return; }
     if (editor.panelName === 'follow') { editor.walk.press(d); return; }
     if (editor.panelName === 'ideas') { editor.ideas.press(d); return; }
     if (editor.panelName === 'history') { editor.drafts.press(d, button); return; }

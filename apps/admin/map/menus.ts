@@ -124,6 +124,7 @@ export class Menus {
     checks.title = bad ? `${bad} must change first` : 'Things to look at';
     editor.el('draft').querySelector('span')!.textContent = editor.drafts.name;
     editor.real.draw();
+    editor.top.fit();
   }
   /** How much of the map's lower edge the bar or another box covers. */
   barHeight(): number {
