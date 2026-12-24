@@ -193,7 +193,10 @@ export function kept(ends: Ends, places: readonly number[], held: readonly PartA
   // The plain ways, for a line with no part that fits.
   if (flatEnd) ways.push([], [Math.round((start[0] + end[0]) / 2)], [first], [last], ...[above, below, Math.round((start[1] + end[1]) / 2), ...gapBetween(from, to)].map((y) => [first, y, last]));
   else ways.push([], [first, last], ...[to.x - MARGIN, to.x + to.w + MARGIN].flatMap((x) => [above, below].map((y) => [first, y, x, last])));
-  const wanted = places.map((at, i): PartAt => ({ flat: i % 2 === 1, at }));
+  // Two parts that a person brings level are one part, and the short part between them is gone. The line owes no way to it.
+  const asPlaced = lineThrough(ends, places);
+  const inOne = asPlaced && tidy(asPlaced);
+  const wanted = places.map((at, i): PartAt => ({ flat: i % 2 === 1, at })).filter((p) => !inOne || hasPart(inOne, p));
   const lose = held.length ? 400 : 40;
   let best: { points: Point[]; cost: number } | null = null;
   for (const way of ways) {
@@ -358,6 +361,34 @@ export function moveParts({ ends, points, moves }: Moving): Point[] {
 }
 /** Moves one part of one line. */
 export const movePart = (ends: Ends, points: readonly Point[], part: number, place: number): Point[] => moveParts({ ends, points, moves: new Map([[part, place]]) });
+
+/** The highest step between two parts that become one when a person brings the part beside a stage level with the next one. */
+const STEP = 160;
+/**
+ * The line without its step, when a person brings the part beside a stage to the place of the next part in the same
+ * direction. The end of that part stays at the stage, so the rest of the line comes to it: a line of three parts goes
+ * straight, and its end moves along the side of the other stage. Null when that leaves the step.
+ */
+export function withoutStep(ends: Ends, points: readonly Point[], part: number, place: number): { ends: Ends; points: Point[] } | null {
+  const last = points.length - 1;
+  const next = part === 1 ? 3 : last - 2;
+  if (last < 3 || (part !== 1 && part !== last) || next < 1 || next > last) return null;
+  const axis = isFlat(points[part - 1]!, points[part]!) ? 1 : 0;
+  const own = points[part]![axis];
+  if (!near(place, points[next]![axis])) return null;
+  if (last > 3) {
+    if (Math.abs(place - own) > STEP) return null;
+    const line = moveParts({ ends, points, moves: new Map([[next, own]]) });
+    return line.length < points.length ? { ends, points: line } : null;
+  }
+  const [start, end] = [points[0]!, points[last]!];
+  const ahead = ends.leave === 'right' ? end[0] - start[0] : start[0] - end[0];
+  const at = ends.enter === ends.leave || ahead < TURN ? null : alongSide(ends.to, ends.enter, start[1]);
+  if (at === null) return null;
+  const { at: _, ...usual } = ends;
+  const level = near(endOf(ends.to, ends.enter)[1], start[1]) ? usual : { ...usual, at };
+  return { ends: level, points: [start, [end[0], start[1]]] };
+}
 
 /** The line with one half of a part at another place: the part breaks in its middle. `first`: the half nearer to the start moves. */
 export function splitPart(ends: Ends, points: readonly Point[], part: number, first: boolean, place: number): Point[] {

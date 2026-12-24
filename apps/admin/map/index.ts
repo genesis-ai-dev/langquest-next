@@ -13,6 +13,7 @@ import type { Host } from './host';
 import { Ideas } from './ideas';
 import { Menus } from './menus';
 import { Panel } from './panel';
+import { Real } from './real';
 import { Replay } from './replay';
 import { STYLE } from './style';
 import { TODAY } from './today';
@@ -33,6 +34,7 @@ const PAGE = `<div id="map" tabindex="-1">
   <button id="open-side" class="pill" hidden>${icon('chat')}<span class="lab">Ask Claude</span></button>
   <button id="full" class="pill"></button>
 </header>
+<div id="plan" hidden><span id="plan-words"></span><button id="make-real" class="pill main">Make this the real process</button></div>
 <main id="stage" aria-label="Map">
   <div id="world"><div id="areas"></div><svg id="wires" class="wires" aria-hidden="true"></svg><div id="nodes"></div><svg id="over" class="wires" aria-hidden="true"></svg><div id="rider" aria-hidden="true" hidden></div></div>
   <canvas id="dots" aria-hidden="true"></canvas>
@@ -79,6 +81,7 @@ export function mount(el: HTMLElement, host: Host): Mounted {
   editor.replay = new Replay(editor);
   editor.drafts = new Drafts(editor);
   editor.ideas = new Ideas(editor);
+  editor.real = new Real(editor);
   editor.chat = new Chat(editor);
   editor.panel = new Panel(editor);
   editor.hand = new Hand(editor);

@@ -3,7 +3,7 @@ import { arrange } from '../map/arrange';
 import type { Exit, Stage } from '../map/model';
 import { copyOf, enterAt, stageOf } from '../map/model';
 import { lineScore, routeLines, type Edge, type Routes } from '../map/route';
-import { alongSide, endOf, firstPoints, fitting, joined, junctions, kept, lineThrough, movePart, moveParts, pathOf, pointAt, selfCrossings, shapeOf, splitPart, stretched, tidy, together, touches, trunkOf, withoutLoops, type Box, type Point } from '../map/shape';
+import { alongSide, endOf, firstPoints, fitting, joined, junctions, kept, lineThrough, movePart, moveParts, pathOf, pointAt, selfCrossings, shapeOf, splitPart, stretched, tidy, together, touches, trunkOf, withoutLoops, withoutStep, type Box, type Point } from '../map/shape';
 import { TODAY } from '../map/today';
 
 /** The map as the page lays it out, without a browser: a stage is 216 wide, and each exit is one row of its box. */
@@ -159,6 +159,29 @@ describe('lines that a person moves', () => {
     expect(splitPart(ends, line, 1, false, 40)).toEqual([[200, 80], [250, 80], [250, 40], [300, 40], [300, 160], [420, 160], [420, 236], [500, 236]]);
     const level = { ...ends, to: { ...to, y: 44, enterY: 80 } };
     expect(splitPart(level, [[200, 80], [500, 80]], 1, true, 20)).toEqual([[200, 80], [216, 80], [216, 20], [350, 20], [350, 80], [500, 80]]);
+  });
+
+  // Why: Caleb Koster could not drag one part of a line "across down across" onto the other (2026-12-24): it got four more corners.
+  it('lose their step when a person brings two parts level, and get no other', () => {
+    const line: Point[] = [[200, 80], [350, 80], [350, 236], [500, 236]];
+    // The exit is higher than the other stage, so one step must stay: beside the stage of the part that moved.
+    expect(movePart(ends, line, 1, 236)).toEqual([[200, 80], [216, 80], [216, 236], [500, 236]]);
+    expect(movePart(ends, line, 3, 80)).toEqual([[200, 80], [484, 80], [484, 236], [500, 236]]);
+    expect(withoutStep(ends, line, 1, 236)).toBeNull();
+    // A stage beside the exit: the line goes straight, and its end moves along the side.
+    const beside = { ...ends, to: { ...to, y: 0, enterY: 36 } };
+    const low: Point[] = [[200, 80], [350, 80], [350, 36], [500, 36]];
+    expect(withoutStep(beside, low, 1, 36)).toEqual({ ends: { ...beside, at: 0.8 }, points: [[200, 80], [500, 80]] });
+    expect(withoutStep(beside, low, 1, 50)).toBeNull();
+    expect(withoutStep({ ...beside, to: { ...to, y: 44, enterY: 80 }, at: 0.8 }, [[200, 80], [350, 80], [350, 124], [500, 124]], 1, 124)!.ends.at).toBeUndefined();
+    // In a longer line, two parts become one.
+    const long: Point[] = [[200, 80], [300, 80], [300, 160], [420, 160], [420, 236], [500, 236]];
+    expect(withoutStep(ends, long, 1, 160)!.points).toEqual([[200, 80], [420, 80], [420, 236], [500, 236]]);
+    expect(withoutStep(ends, long, 5, 160)!.points).toEqual([[200, 80], [300, 80], [300, 236], [500, 236]]);
+    expect(movePart(ends, long, 3, 80)).toEqual([[200, 80], [420, 80], [420, 236], [500, 236]]);
+    expect(movePart(ends, long, 3, 236)).toEqual([[200, 80], [300, 80], [300, 236], [500, 236]]);
+    expect(movePart(ends, long, 2, 420)).toEqual([[200, 80], [420, 80], [420, 236], [500, 236]]);
+    expect(movePart(ends, long, 4, 300)).toEqual([[200, 80], [300, 80], [300, 236], [500, 236]]);
   });
 
   it('go in at any point on the outline of a stage, and stay there when the stage moves', () => {

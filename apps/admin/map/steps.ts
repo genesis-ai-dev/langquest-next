@@ -276,7 +276,7 @@ export function difference(from: StageMap, to: StageMap): Difference {
   const words: string[] = [];
   const added = new Set<string>();
   const changed = new Set<string>();
-  const nameIn = (map: StageMap, id: string | null) => stageOf(map, id)?.name ?? 'nowhere';
+  const nameIn = (map: StageMap, id: string | null) => { const name = stageOf(map, id)?.name; return name ? `"${name}"` : 'nowhere'; };
   for (const s of to.stages) {
     const was = stageOf(from, s.id);
     if (!was) {
@@ -306,9 +306,10 @@ function stageDifference(from: StageMap, to: StageMap, was: Stage, s: Stage, nam
     const say = (map: StageMap, stage: Stage) => {
       const v = stage.settings[f.key];
       if (f.type === 'stage') return nameIn(map, String(v ?? ''));
-      return Array.isArray(v) ? v.join('; ') || 'nothing' : v === true ? 'yes' : v || 'nothing';
+      const words = Array.isArray(v) ? v.join('; ') : v === true ? 'yes' : v;
+      return words ? `"${words}"` : 'nothing';
     };
-    out.push(`${name}: ${f.label}: "${say(to, s)}", not "${say(from, was)}".`);
+    if (say(to, s) !== say(from, was)) out.push(`${name}: ${f.label}: ${say(to, s)}, not ${say(from, was)}.`);
   }
   if (s.rules && !(same(s.rules, was.rules) && same(s.otherwise, was.otherwise))) {
     const label = (id?: string) => s.exits.find((e) => e.id === id)?.label ?? 'nowhere';
