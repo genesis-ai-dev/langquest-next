@@ -268,18 +268,23 @@ describe.each([['memory', () => new MemoryStore() as EventStore], ['SQLite', sql
         const t = await teammate(server);
         const copy = (await t.client.startingCopy())!;
         await later(lead);
+        const cut = server.head('org1', 'p1');
         server.makeSnapshot('org1', 'p1');
+        await lead.client.append('v1.UnitAdded', { unitId: 'u98', parentUnitId: null, kind: 'passage', label: 'P98', order: 'a998' });
+        await lead.client.sync();
         const online = { on: true };
         const old = phone(server, 'dN', 'left', { online: () => online.on });
         await old.client.load();
-        // The server's newer cut came, and none of its passages.
+        // The server's newer cut came, and none of its passages, and an event after the cut: the log begins past what the copy lacks.
         await old.client.sync();
-        expect(await old.store.cursor('org1', 'p1')).toBeGreaterThan(copy.serverSeq);
+        expect(await old.store.cursor('org1', 'p1')).toBeGreaterThan(cut);
+        expect((await old.store.count('org1', 'p1'))).toBeGreaterThan(0);
         online.on = false;
         const n = phone(server, 'dN', 'new-1', { store: old.store, online: () => online.on });
         await n.client.load();
         expect(await n.client.adoptAsNewcomer(copy)).toBe('taken');
         await n.client.fillFromCopy(rowsOverLink(asker(new StartingCopySender({ language: t.client }, 'p1')), 'p1'));
+        expect(await n.store.count('org1', 'p1')).toBe(0);
         expect(comparable(await whole(n.client, n.store))).toEqual(comparable(await whole(t.client, t.store)));
         expect(await n.store.meta('nearbyClaimed:org1/p1')).toBe(String(copy.serverSeq));
         online.on = true;
