@@ -10,7 +10,7 @@ sign-in stays behind on a computer other people use.
 
 Decided:
 - **A new tab asks the open ones** over a `BroadcastChannel`
-  (`apps/admin/src/pageSession.ts`). Only a session with a code entered is
+  (`server/dashboardSession.ts`). Only a session with a code entered is
   handed on, and never over another account's.
 - **The session stays in the open tabs only.** Closing the last one signs
   out, as before. Sign out in one tab signs out each.

@@ -20,7 +20,8 @@
  * at a time (a Web Lock), since a refresh token is good once. Nothing is kept
  * outside the tabs: closing the last one still signs out.
  *
- * Plain JavaScript run inside the script of page.ts and of the timing samples
+ * Plain JavaScript run inside the scripts of two Workers' pages, so it is here and not in
+ * either: the dashboard (apps/admin/src/page.ts) and the timing samples
  * page (apps/web/worker/timingReviewPage.ts); apps/admin/test/session.test.ts
  * runs it with new Function.
  */

@@ -8,10 +8,10 @@
  *
  * It signs in with the ops dashboard's sign-in, from this tab or another one
  * that is open, or with the web app's, both as the dashboard does
- * (apps/admin/src/pageSession.ts); it has no sign-in of its own. Plain
+ * (server/dashboardSession.ts); it has no sign-in of its own. Plain
  * JavaScript; everything shown is escaped.
  */
-import { SESSION_LOGIC } from '../../admin/src/pageSession';
+import { SESSION_LOGIC } from '../../../server/dashboardSession';
 
 export interface ReviewPageConfig {
   supabaseUrl: string;

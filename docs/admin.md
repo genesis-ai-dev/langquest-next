@@ -58,7 +58,7 @@ A tab the browser has put to sleep to save memory cannot answer. The page
 renews the session once, however many of its reads and tabs ask at the same time, and only Supabase Auth's
 refusal of the refresh token ends it: a renewal that gets no answer or a
 server error keeps the sign-in, and the next load tries again
-(`pageSession.ts`). A Global Viewer with no
+(`server/dashboardSession.ts`). A Global Viewer with no
 authenticator yet is told to set one up in the app (Me, then Global Viewer);
 anyone else is told only that the page is for Global Viewers.
 

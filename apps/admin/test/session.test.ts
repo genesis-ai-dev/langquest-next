@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
-import { SESSION_LOGIC } from '../src/pageSession';
+import { SESSION_LOGIC } from '../../../server/dashboardSession';
 
 interface Session { access_token: string; refresh_token: string; expires_at: number }
 interface Answer { status: number; body: unknown }

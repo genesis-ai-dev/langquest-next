@@ -2,7 +2,7 @@
  * The page: one HTML document, no build step, like the app Worker's
  * /connect (apps/web/worker/agent/connectPage.ts). It signs in with
  * Supabase from the browser, keeps the session in its open tabs only
- * (pageSession.ts), and loads each section from /ops/api/* on its own, so a slow
+ * (server/dashboardSession.ts), and loads each section from /ops/api/* on its own, so a slow
  * or unconfigured source never holds up the rest. Everything it shows comes
  * from the API as data and is escaped before it reaches the page.
  */
@@ -17,7 +17,7 @@ import { MINE_HTML } from './pageMine';
 import { ASK_HTML } from './pageAsk';
 import { SYSMAP_HTML } from './pageSysMap';
 import { PLAN_HTML } from './pagePlanLine';
-import { SESSION_LOGIC } from './pageSession';
+import { SESSION_LOGIC } from '../../../server/dashboardSession';
 import { RLINE_HTML } from './pageReleaseLine';
 import { CSS_PARTS, SCRIPT_PARTS } from './pageParts';
 import { RENDER_SCRIPT } from './pageRender';
@@ -159,7 +159,7 @@ async function auth(grant, body) {
   return s;
 }
 
-// ---- one sign-in for the open tabs, renewed once at a time (pageSession.ts) ----
+// ---- one sign-in for the open tabs, renewed once at a time (server/dashboardSession.ts) ----
 ${SESSION_LOGIC}
 /** Another tab's sign-in arrived while this one asked for it. */
 function signedInElsewhere() { if (!$('signin').hidden || !$('mfa').hidden) { $('password').value = ''; start(); } }
