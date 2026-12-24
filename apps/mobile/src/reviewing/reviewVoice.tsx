@@ -142,6 +142,9 @@ export function AgainBtn(props: { label: string; icon?: IconName; onPress: () =>
  * reads as a choice, not a step. With `tile` the icon sits in a round tile
  * and the label is dark (Ryder's "Record a listener retelling"). `right` is
  * the word at its end, usually "optional" (review.shared.optional) or "Change".
+ * The label is the app's own words and takes the lines it needs: at two,
+ * Tagalog lost the last word of the retelling's (LAN-601). `sub` can be what
+ * the reviewer typed, so it stays at two.
  */
 export function DashedRow(props: { icon: IconName; label: string; sub?: string; right?: string; onPress: () => void; tile?: boolean; done?: boolean; trailing?: ReactNode;
   /** What help mode says tapping it does, where `sub` (its line otherwise) is what was given rather than that. */ help?: string }) {
@@ -153,7 +156,7 @@ export function DashedRow(props: { icon: IconName; label: string; sub?: string; 
         <View style={[styles.tile, props.done && { backgroundColor: TINT.green }]}><Ico name={props.icon} size={22} color={props.done ? TINT.greenText : C.primary} /></View>
       ) : <Ico name={props.icon} size={24} color={props.done ? TINT.greenText : C.muted} />}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[styles.dashedLabel, props.tile || props.done ? { color: C.dark } : null]} numberOfLines={2}>{props.label}</Text>
+        <Text style={[styles.dashedLabel, props.tile || props.done ? { color: C.dark } : null]}>{props.label}</Text>
         {props.sub ? <Text style={txt.xs} numberOfLines={2}>{props.sub}</Text> : null}
       </View>
       {props.trailing}
