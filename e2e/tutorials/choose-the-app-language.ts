@@ -55,7 +55,11 @@ export const chooseTheAppLanguage: Tutorial = {
       say: 'Tap one. Here, Arabic. LangQuest starts again in it, and your work waits safely while it does.',
       tap: true,
       // Back on Me, in Arabic: the tab bar shows while the app still loads, its Language row only once it is on Me.
-      until: (page) => button(page, /^اللغة/).waitFor({ timeout: 120_000 }),
+      // The sync row counts the passages after that ("0 of 12" for a moment), so also wait for the full count.
+      until: async (page) => {
+        await button(page, /^اللغة/).waitFor({ timeout: 120_000 });
+        await button(page, asIs(/12 مقطعًا على هذا الجهاز$/)).waitFor({ timeout: 30_000 });
+      },
       stay: 1.5
     },
     {
