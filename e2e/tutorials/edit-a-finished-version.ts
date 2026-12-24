@@ -103,7 +103,9 @@ export const editAFinishedVersion: Tutorial = {
     },
     {
       screen: 'workspace',
-      part: (page) => page.getByPlaceholder('Or type it').locator('visible=true').first(),
+      // Both ways are lit; the finger types into the first part named. The button's words are matched whole,
+      // so the row behind the sheet ("Say what changed. Needed …") is left dark.
+      part: (page) => [page.getByPlaceholder('Or type it').locator('visible=true').first(), button(page, 'Say what changed')],
       say: 'Say it, or type it.',
       type: 'Part 2: fixed a wrong word.',
       stay: 0.6
