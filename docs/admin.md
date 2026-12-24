@@ -776,6 +776,13 @@ of its rows wait on a person. The menu shows those pages' own lines under
 Systems only while one of them, or Systems, is open. `#all` still shows every
 section on one page; no menu line leads there.
 
+The button beside "LangQuest Next" makes the menu a narrow strip of its
+drawings, so the page has more room, and makes it whole again (`MENU_SCRIPT`).
+Each drawing keeps its number or its dot at its corner, and a pointer or the
+keyboard shows the page's name beside it. The browser remembers the choice
+(`lq-ops-menu` in its local storage). A screen of 900 px or less has the menu
+as a row at the top, so it has no such button.
+
 A menu line's number is the rows of its page that wait on a person, and its
 dot is the page's most urgent level (`navNow`, `navState`). One rule gives the
 number everywhere (`pageActs` in `pageSummary.ts`): a line is one row,

@@ -8,8 +8,10 @@
  * and the issues (pageStageMap.ts) has a line under Care. A line's number is how
  * many rows of its page wait on a person, the same number its page and the
  * Overview say; its dot is its most urgent level, so the state of every page
- * is on every page. Plain JavaScript run inside page.ts's script, like
- * pageStart.ts; everything shown is escaped.
+ * is on every page. A button beside the name makes the menu a narrow strip of
+ * drawings, for more room, and back; the browser remembers it. Plain
+ * JavaScript run inside page.ts's script, like pageStart.ts; everything shown
+ * is escaped.
  */
 import { GROUPS } from './pageOps';
 
@@ -60,6 +62,7 @@ export const ICONS: Readonly<Record<string, string>> = {
   gauge: '<path d="M4 17a8 8 0 1116 0"/><path d="M12 17l4-5"/><path d="M4 20h16"/>',
   bell: '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 004 0"/>',
   person: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/>',
+  menu: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16M16.5 9.5L14 12l2.5 2.5"/>',
   merge: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 3-6 2-9 4.5"/>'
 };
 
@@ -69,6 +72,9 @@ export const SHELL_CSS = String.raw`
 .shell:has(#board[hidden]) { grid-template-columns: minmax(0, 1fr); }
 .shell:has(#board[hidden]) .menu, .shell:has(#board[hidden]) #start-look { display: none; }
 .menu { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 18px 12px 14px; background: var(--card); border-inline-end: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.menutop { display: flex; align-items: center; gap: 4px; } .menutop .brand { flex: 1; min-width: 0; }
+#menu-size { flex: none; width: 40px; padding: 0; border-color: transparent; background: none; color: var(--muted); display: grid; place-items: center; }
+#menu-size:hover, #menu-size:focus-visible { background: var(--soft); color: var(--ink); } #menu-size svg.i { width: 18px; height: 18px; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; text-decoration: none; color: var(--ink); }
 .brand .mark { width: 30px; height: 30px; border-radius: 8px; flex: none; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
 .brand b { font-size: 16px; display: block; line-height: 1.15; } .brand small { display: block; font-size: 12px; }
@@ -94,7 +100,24 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 main { padding: 20px clamp(16px, 3vw, 40px) 72px; }
 /* A section's own page: the top line has its title, so the card keeps only its source line and its state. */
 .view-group .card > .head h2 { display: none; } .view-group .card > .head { cursor: default; }
+/* The menu made small: a strip of drawings, each with its number or dot at its corner. A phone's menu is a row at the top, so it has no small form. */
+@media (min-width: 901px) {
+  .menu-small .shell { grid-template-columns: 64px minmax(0, 1fr); }
+  .menu-small .menu { padding-inline: 10px; }
+  .menu-small .menutop { flex-direction: column; gap: 8px; } .menu-small .menutop .brand { flex: none; padding: 0; }
+  .menu-small .brand > span:not(.mark) { display: none; }
+  .menu-small #menu-size svg.i { transform: scaleX(-1); }
+  .menu-small .nav .group { height: 0; padding: 0; margin: 6px 8px; overflow: hidden; border-top: 1px solid var(--line); }
+  .menu-small .nav a { position: relative; justify-content: center; padding: 5px 0; } .menu-small .nav a svg.i { width: 18px; height: 18px; }
+  .menu-small .nav a.sub svg.i { width: 15px; height: 15px; }
+  /* The page's name stays for a screen reader; a pointer or the keyboard shows it beside the drawing (menuName). */
+  .menu-small .nav a > span:first-of-type { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .menu-small .nav a .count { position: absolute; top: 1px; inset-inline-end: 0; padding: 0 4px; font-size: 10px; line-height: 15px; box-shadow: 0 0 0 2px var(--card); }
+  .menu-small .nav a[aria-current="page"] .count { background: var(--card); color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .menu-small .nav a .dot { position: absolute; top: 5px; inset-inline-end: 7px; } .menu-small .nav a .count + .dot { display: none; }
+}
 @media (max-width: 900px) {
+  #menu-size { display: none; }
   .shell { grid-template-columns: minmax(0, 1fr); }
   .menu { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px 6px; border-inline-end: 0; border-bottom: 1px solid var(--line); }
   .brand small { display: none; }
@@ -110,7 +133,8 @@ main { padding: 20px clamp(16px, 3vw, 40px) 72px; }
 /** The menu, inside page.ts's .shell before the main column. */
 export const SHELL_HTML = String.raw`
 <aside class="menu" id="menu">
-  <a class="brand" href="#" aria-label="LangQuest Next operations, overview"><span class="mark" aria-hidden="true">LQ</span><span><b>LangQuest Next</b><small>Operations</small></span></a>
+  <div class="menutop"><a class="brand" href="#" aria-label="LangQuest Next operations, overview"><span class="mark" aria-hidden="true">LQ</span><span><b>LangQuest Next</b><small>Operations</small></span></a>
+  <button id="menu-size" type="button" aria-controls="nav" aria-expanded="true" aria-label="Collapse the menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS.menu}</svg></button></div>
   <nav class="nav" id="nav" aria-label="Pages"></nav>
 </aside>`;
 
@@ -199,4 +223,39 @@ function drawNav() {
   // Ask Claude about the page in view, from the top line (pageAsk.ts).
   drawAskTop();
 }
+`;
+
+/** The button that makes the menu a strip of drawings and back. It runs after pageHover.ts, whose box says each drawing's name. */
+export const MENU_SCRIPT = String.raw`
+/** The menu whole or as a strip of drawings. The browser keeps the choice for the next visit. */
+const MENU_KEY = 'lq-ops-menu';
+const menuSmall = () => document.body.classList.contains('menu-small');
+function menuSize(small) {
+  document.body.classList.toggle('menu-small', small);
+  const b = $('menu-size');
+  b.setAttribute('aria-expanded', String(!small));
+  b.setAttribute('aria-label', small ? 'Expand the menu' : 'Collapse the menu');
+}
+try { menuSize(localStorage.getItem(MENU_KEY) === 'small'); } catch { /* the menu opens whole */ }
+$('menu-size').addEventListener('click', () => {
+  menuSize(!menuSmall());
+  hvHide();
+  try { localStorage.setItem(MENU_KEY, menuSmall() ? 'small' : 'whole'); } catch { /* only this visit */ }
+  // The timelines measure their room when the window changes size, and their room just changed.
+  window.dispatchEvent(new Event('resize'));
+});
+/** What a drawing of the small menu, or the button, is: its words beside it, in the box charts use (pageHover.ts). */
+function menuName(el) {
+  const button = el.id === 'menu-size';
+  if (hvNow && hvNow.node === el) return;
+  if ((!button && !menuSmall()) || !matchMedia('(min-width: 901px)').matches) { hvHide(); return; }
+  hvClear();
+  const r = el.getBoundingClientRect(), said = button ? el.getAttribute('aria-label') : el.querySelector('span').textContent;
+  hvKeep({ node: el, i: -1 });
+  hvPut('<div class="r"><span>' + esc(said) + '</span></div>', r.right, r.top, r.bottom);
+  const box = hvBox();
+  box.style.left = (r.right + 8) + 'px'; box.style.top = (r.top + (r.height - box.offsetHeight) / 2) + 'px';
+}
+hvOn('#menu-size, #nav a', menuName);
+$('menu').addEventListener('focusin', (e) => { const el = e.target.closest('.nav a, #menu-size'); if (el && el.matches(':focus-visible')) menuName(el); });
 `;
