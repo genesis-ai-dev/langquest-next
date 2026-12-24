@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
 import { GROUPS } from '../src/pageOps';
-import { ICONS, NAV, SHELL_LOGIC } from '../src/pageShell';
+import { ICONS, MENU_SCRIPT, NAV, SHELL_LOGIC } from '../src/pageShell';
 
 type NavState = Record<string, { count: number; dot: string }>;
 const logic = new Function(`${SHELL_LOGIC}; return { navState, navFold };`)() as {
@@ -44,6 +44,31 @@ describe('the menu', () => {
     // The page's policy allows no style attribute and no outside font or picture.
     expect(html).not.toMatch(/<[a-z][^>]*\sstyle=/);
     expect(html).not.toMatch(/https:\/\/fonts\./);
+  });
+
+  it('has a button that makes it a strip of drawings, which the browser remembers, and each drawing keeps its page’s name', async () => {
+    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
+    expect(html).toMatch(/<button id="menu-size" type="button" aria-controls="nav" aria-expanded="true" aria-label="Collapse the menu">/);
+    // Its names use the chart box (pageHover.ts), so it runs after that part.
+    expect(html.indexOf("hvOn('#menu-size, #nav a', menuName)")).toBeGreaterThan(html.indexOf('const hvOwn = []'));
+    const run = (stored: string | null) => {
+      const classes = new Set<string>(), attrs: Record<string, string> = {}, store: Record<string, string> = stored ? { 'lq-ops-menu': stored } : {};
+      let click = () => {}, resized = 0;
+      const el = { setAttribute: (k: string, v: string) => { attrs[k] = v; }, addEventListener: (t: string, f: () => void) => { if (t === 'click') click = f; } };
+      const classList = { contains: (c: string) => classes.has(c), toggle: (c: string, on: boolean) => { if (on) classes.add(c); else classes.delete(c); } };
+      new Function('document', 'localStorage', 'window', '$', 'hvHide', 'hvOn', MENU_SCRIPT)(
+        { body: { classList } }, { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } },
+        { dispatchEvent: () => { resized++; } }, () => el, () => {}, () => {});
+      return { small: () => classes.has('menu-small'), attrs, store, click: () => click(), resized: () => resized };
+    };
+    const first = run(null);
+    expect([first.small(), first.attrs['aria-expanded']]).toEqual([false, 'true']);
+    first.click();
+    expect([first.small(), first.attrs['aria-expanded'], first.attrs['aria-label'], first.resized()]).toEqual([true, 'false', 'Expand the menu', 1]);
+    const next = run(first.store['lq-ops-menu']!);
+    expect(next.small()).toBe(true);
+    next.click();
+    expect([next.small(), next.attrs['aria-label'], run(next.store['lq-ops-menu']!).small()]).toEqual([false, 'Collapse the menu', false]);
   });
 
   it('counts the rows that wait on a person, each line as one row, and shows the most urgent level', () => {

@@ -14,7 +14,7 @@ import { METERS_CSS, METERS_LOGIC, METERS_SCRIPT } from './pageMeters';
 import { HOVER_CSS, HOVER_LOGIC, HOVER_SCRIPT } from './pageHover';
 import { REF_CSS, REF_LOGIC, REF_SCRIPT } from './pageRefs';
 import { START_CSS, START_LOGIC, START_SCRIPT } from './pageStart';
-import { ICONS, NAV, SHELL_CSS, SHELL_LOGIC, SHELL_SCRIPT } from './pageShell';
+import { ICONS, MENU_SCRIPT, NAV, SHELL_CSS, SHELL_LOGIC, SHELL_SCRIPT } from './pageShell';
 import { OVERVIEW_CSS, OVERVIEW_LOGIC, OVERVIEW_SCRIPT } from './pageOverview';
 import { SYSMAP_CSS, SYSMAP_LOGIC, SYSMAP_SCRIPT } from './pageSysMap';
 import { FIX_CSS, FIX_LOGIC, FIX_SCRIPT } from './pageFixes';
@@ -139,6 +139,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   UPLOADS_LOGIC, UPLOADS_SCRIPT,
   heading('what a chart says under the pointer: a line and its values (pageHover.ts)'),
   HOVER_LOGIC, HOVER_SCRIPT,
+  heading('the button that makes the menu small and whole again (pageShell.ts)'),
+  MENU_SCRIPT,
   heading('what a box shows while it loads, and when its answer fails (pageLoading.ts)'),
   LOADING_SCRIPT,
   heading('the line of merges at the top of the Releases page (pageReleaseLine.ts, pageReleaseLineDraw.ts)'),
