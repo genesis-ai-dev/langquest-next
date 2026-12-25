@@ -396,6 +396,7 @@ Expected:
 - No screen shows English mixed in, except names and Bible text.
 - Labels on buttons and tabs are not cut off mid-word.
 - Scripts render with the right font: Ethiopic, Devanagari, Bengali, Thai and Myanmar, with no tofu (□).
+- Arabic, Hindi, Nepali and Bengali words keep their letters joined, small headings too.
 
 Web: the test picks each language from Me → Language and reads My Work, the
 passage record (with Something else?), the workspace, a check's choices on
@@ -406,8 +407,9 @@ and REV's back translation
 whole text that is an English catalog word the language translates, and on
 words cut off (decision 139): any text running past its box or the screen's
 side, and any of the app's own words shortened with "…" or a clamp (people's
-names and notes may be shortened in a list). Fonts stay a person's check on
-the screenshots.
+names and notes may be shortened in a list). It also fails on space between
+the joined letters of an Arabic, Hindi, Nepali or Bengali word (LAN-638).
+Fonts stay a person's check on the screenshots.
 
 ### A11Y-020 Choosing the phone's language picks the app's
 Roles: GUEST · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto

@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
-import { axeSerious, cutOff, focused, noHotReload, pressables, smallText, type AxeFinding, type SmallText, type Target } from './17-a11y-helpers';
+import { axeSerious, cutOff, focused, noHotReload, pressables, pulledApart, smallText, type AxeFinding, type SmallText, type Target } from './17-a11y-helpers';
 import { button, byId, expect, expectNothingRefused, expectSent, openAs, openPassage, openSignedOut, primary, tab, test, text, useWorld, waitForApp, type AccountKey, type UiWorld } from './support';
 
 const world = useWorld();
@@ -456,12 +456,18 @@ async function cut(page: Page, code: Code, screen: string): Promise<string[]> {
     .map((c) => `${code} ${screen}: "${c.text}" ${c.how}${c.by ? ` by ${c.by} px` : ''}`);
 }
 
+/** Words on the screen showing whose joined letters are pulled apart (LAN-638). */
+async function apart(page: Page, code: Code, screen: string): Promise<string[]> {
+  return (await pulledApart(page)).map((words) => `${code} ${screen}: ${words}`);
+}
+
 test('A11Y-019 every interface language fills the key screens without gaps', async ({ page, browser }) => {
   test.setTimeout(1_200_000); // ceiling: loads every interface language in one test
   const w = world();
   await page.setViewportSize(SMALL);
   const problems: string[] = [];
   const cutWords: string[] = [];
+  const apartWords: string[] = [];
   const consoleGaps: string[] = [];
   let showing: Code = 'en';
   page.on('console', (m) => {
@@ -499,27 +505,32 @@ test('A11Y-019 every interface language fills the key screens without gaps', asy
     await expect(text(page, words['work.lead.nextForYou']!, false), `${code}: My Work`).toBeVisible();
     problems.push(...await gaps(page, code, 'My Work'));
     cutWords.push(...await cut(page, code, 'My Work'));
+    apartWords.push(...await apart(page, code, 'My Work'));
     await primary(page).click();
     await expect(byId(page, 'header-back')).toBeVisible();
     await expect(primary(page)).toBeVisible();
     problems.push(...await gaps(page, code, 'the passage record'));
     cutWords.push(...await cut(page, code, 'the passage record'));
+    apartWords.push(...await apart(page, code, 'the passage record'));
     // Something else?, and below a check's choices: the screens where long words met side-by-side buttons.
     await button(page, words['passage.else.title']!).click();
     await expect(byId(page, 'header-close')).toBeVisible();
     cutWords.push(...await cut(page, code, 'Something else?'));
+    apartWords.push(...await apart(page, code, 'Something else?'));
     await byId(page, 'header-close').click();
     await expect(primary(page)).toBeVisible();
     await primary(page).click();
     await expect(byId(page, 'record-button')).toBeVisible();
     problems.push(...await gaps(page, code, 'the recording workspace'));
     cutWords.push(...await cut(page, code, 'the recording workspace'));
+    apartWords.push(...await apart(page, code, 'the recording workspace'));
     // A check's choices open on a passage with a version to check (LAN-127): P-SUBMITTED's peer check.
     await home(page);
     await openPassage(page, w, 'P-SUBMITTED');
     await text(page, words['admin.kinds.peer.step']!).click();
     await expect(byId(page, 'sheet-close')).toBeVisible();
     cutWords.push(...await cut(page, code, "a check's choices"));
+    apartWords.push(...await apart(page, code, "a check's choices"));
     await byId(page, 'sheet-close').click();
     await expect(byId(page, 'sheet-close')).toBeHidden();
     await home(page);
@@ -527,6 +538,7 @@ test('A11Y-019 every interface language fills the key screens without gaps', asy
     await expect(button(page, new RegExp(`^${esc(words['uiLanguage.row']!)}`))).toBeVisible();
     problems.push(...await gaps(page, code, 'Me'));
     cutWords.push(...await cut(page, code, 'Me'));
+    apartWords.push(...await apart(page, code, 'Me'));
 
     await rev.page.evaluate((c) => localStorage.setItem('ui-language:v1', c), code);
     await home(rev.page);
@@ -536,11 +548,13 @@ test('A11Y-019 every interface language fills the key screens without gaps', asy
     await expect(rev.page.getByRole('slider').locator('visible=true').first()).toBeVisible();
     problems.push(...await gaps(rev.page, code, 'back translation (REV)'));
     cutWords.push(...await cut(rev.page, code, 'back translation (REV)'));
+    apartWords.push(...await apart(rev.page, code, 'back translation (REV)'));
   }
   await rev.context.close();
   expect.soft(consoleGaps, 'missing keys reported by i18next').toEqual([]);
   expect(problems, 'raw keys or English left on screen (language, screen, text)').toEqual([]);
   expect(cutWords, 'words cut off at 360 pt (language, screen, text, how)').toEqual([]);
+  expect(apartWords, 'joined letters pulled apart (language, screen, text, space)').toEqual([]);
 });
 
 test('A11Y-020 the browser language picks the app language', async ({ browser }) => {
