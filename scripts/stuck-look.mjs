@@ -59,7 +59,8 @@ from ranked r where (r.by_tries <= 14 and r.tries > 2) or (r.by_usd <= 8 and r.u
 /** The videos that came to the same place again and again in 14 days, and the changes that Claude tried more than once. */
 export const VIDEOS_SQL = `
 with moves as (
-  select p.tutorial, p.language, p.at, p.places, coalesce(lag(p.places) over (partition by p.tutorial, p.language order by p.at), '') as was
+  select p.tutorial, p.language, p.at, p.places, coalesce((select b.places from ops.tutorial_places b
+    where b.tutorial = p.tutorial and b.language = p.language and b.at < p.at order by b.at desc limit 1), '') as was
   from ops.tutorial_places p where p.seen and p.at > now() - interval '14 days'
 ), came as (
   select m.tutorial, m.language, l.place, count(*) as times from moves m
