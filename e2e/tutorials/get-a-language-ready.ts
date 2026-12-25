@@ -115,7 +115,13 @@ export const getALanguageReady: Tutorial = {
       screen: 'get_ready',
       // The code's whole card, its title too, as in Invite your team.
       part: (page) => words(page, 'Ask them to scan this').locator('../..'),
-      say: 'Last, invite the translators. They scan this code, or you share a link.'
+      say: 'Last, invite the translators. They scan this code.'
+    },
+    {
+      screen: 'get_ready',
+      // Under Done, outside the code's card: lit by itself as it is named.
+      part: (page) => words(page, 'Share as a link'),
+      say: 'Or you share a link.'
     },
     {
       screen: 'get_ready',
