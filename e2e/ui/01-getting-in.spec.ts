@@ -7,9 +7,10 @@
 // them (auth-helpers.ts). Where a test would change a fixture account for the
 // tests after it, it uses another account of the same kind, or a fresh
 // account with no organization, and says so.
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 import type { EventSpec } from '@langquest-next/core';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import {
   anon, expireInvite, expireResetCode, projectListing, unprojectListing, expireSignInCode, issueInvite, issueResetCode, issueSignInCode, memberOf, newAccount,
   newAddress, openFresh, openNew, paste, quiet, randomHex, redeemAs, settled, signInLink, signInWithForm
@@ -1122,6 +1123,56 @@ test('AUTH-055 Cancel on a sign-in code', async ({ page }) => {
   await page.goto(`/signin#code=${code}`);
   await button(page, 'Sign in').click({ timeout: 120_000 });
   await signedInAsKept(page);
+});
+
+/** The catalog's words for the scan screen's way in and its hint, by app language. */
+function scanWords(code: string): { open: string; hint: string } {
+  const c = JSON.parse(readFileSync(new URL(`../../apps/mobile/src/i18n/${code}.json`, import.meta.url), 'utf8')) as
+    { entry: { signIn: { scanCode: string }; scan: { hintTap: string } } };
+  return { open: c.entry.signIn.scanCode, hint: c.entry.scan.hintTap };
+}
+
+/** How far the hint's letters run into the camera frame's corner marks, in px, for each mark they touch. */
+async function hintOverCorners(hint: Locator): Promise<{ corners: number; touched: number[]; outside: boolean }> {
+  return hint.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const letters = [...range.getClientRects()];
+    const frame = el.parentElement!.getBoundingClientRect();
+    // The corner marks are the frame's small square boxes with a line on two sides.
+    const marks = [...el.parentElement!.children].filter((c) => {
+      const s = getComputedStyle(c);
+      return c !== el && s.position === 'absolute' && [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth].filter((w) => parseFloat(w) > 0).length === 2;
+    }).map((c) => c.getBoundingClientRect());
+    const touched = marks.flatMap((m) => letters
+      .filter((l) => l.top < m.bottom && l.bottom > m.top)
+      .map((l) => Math.round(Math.min(l.right, m.right) - Math.max(l.left, m.left)))
+      .filter((px) => px > 0));
+    return { corners: marks.length, touched, outside: letters.some((l) => l.top < frame.top || l.bottom > frame.bottom || l.left < frame.left || l.right > frame.right) };
+  });
+}
+
+test('AUTH-068 The camera hint keeps clear of the frame\'s corners in every app language', async ({ browser }) => {
+  const problems: string[] = [];
+  for (const code of ['en', 'es', 'pt', 'fr', 'ar', 'sw', 'ha', 'am', 'hi', 'bn', 'ne', 'id', 'zh-Hans', 'th', 'my', 'tl']) {
+    const words = scanWords(code);
+    // A new browser in that language: the app opens in it (ACCT-031 taps the language instead).
+    const context = await browser.newContext({ locale: code });
+    const page = await context.newPage();
+    await page.goto('/');
+    await button(page, words.open).click({ timeout: 120_000 });
+    const hint = text(page, words.hint);
+    for (const width of [320, 360, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(hint).toBeVisible();
+      const seen = await hintOverCorners(hint);
+      expect(seen.corners, `${code}: the frame's corner marks`).toBe(4);
+      if (seen.touched.length) problems.push(`${code} at ${width}: the hint runs ${seen.touched.join(' and ')} px into the corner marks`);
+      if (seen.outside) problems.push(`${code} at ${width}: the hint runs out of the frame`);
+    }
+    await context.close();
+  }
+  expect(problems).toEqual([]);
 });
 
 // ---- How LangQuest works ---------------------------------------------------------------
