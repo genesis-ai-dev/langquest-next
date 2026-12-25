@@ -3123,7 +3123,7 @@
       },
       "member": "miyembro",
       "yourOrganization": "ang iyong organisasyon",
-      "languageTeam": "ang pangkat ng {{language}} sa {{org}}",
+      "languageTeam": "pangkat ng {{language}} sa {{org}}",
       "getStarted": "Magsimula",
       "invitedYou": "Inimbitahan ka ni {{name}}",
       "greeting": "Maligayang pagdating, {{name}}",
