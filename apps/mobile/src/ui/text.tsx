@@ -6,14 +6,21 @@
 import { Platform, StyleSheet, Text as NativeText, type TextInstance, type TextProps, type TextStyle } from 'react-native';
 import { factParts, isRtl, type FactPart } from '../i18n';
 
+/**
+ * Arabic, Hindi, Nepali and Bengali join the letters of a word by a line, and
+ * space between the letters (a small heading's `letterSpacing`) breaks that
+ * line (LAN-638). So a text with a letter of the scripts from Arabic to
+ * Gurmukhi (U+0600 to U+0A7F) is drawn without that space, whatever language
+ * the app shows: a name can be in any script.
+ */
 export function Text(props: TextProps & { ref?: React.Ref<TextInstance> }) {
-  if (Platform.OS === 'android') return <NativeText {...props} style={androidWeight(props.style)} />;
+  const joined = /[\u0600-\u0a7f]/.test(String(props.children)) && { letterSpacing: 0 };
+  if (Platform.OS === 'android') return <NativeText {...props} style={[androidWeight(props.style), joined]} />;
   if (Platform.OS === 'web') {
     const parts = isRtl() && factParts(props.children);
-    return <NativeText {...props} {...(parts && { dir: 'rtl', children: parts.map(webPart) })} />;
+    return <NativeText {...props} style={[props.style, joined]} {...(parts && { dir: 'rtl', children: parts.map(webPart) })} />;
   }
-  if (!isRtl()) return <NativeText {...props} />;
-  return <NativeText {...props} style={[{ writingDirection: 'rtl' }, props.style]} />;
+  return <NativeText {...props} style={[isRtl() && { writingDirection: 'rtl' }, props.style, joined]} />;
 }
 
 /**
