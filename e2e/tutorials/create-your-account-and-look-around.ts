@@ -193,7 +193,8 @@ export const createYourAccountAndLookAround: Tutorial = {
     },
     {
       screen: 'settings_home',
-      part: (page) => [id(page, 'me-account'), button(page, /^Sync and offline/)],
+      // The name card down to the last row of settings, Languages I know, lit as one box.
+      part: (page) => [id(page, 'me-account'), button(page, /^Languages I know/)],
       say: 'Me has your name, what this phone keeps for when there is no internet, and your settings.'
     },
     {
