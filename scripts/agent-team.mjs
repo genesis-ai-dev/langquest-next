@@ -390,7 +390,7 @@ export const MERGE_TRIES = limit('merge', 'tries');
  * The gate's reasons a new fix is written again for, before it waits for a developer: a test or typecheck
  * fails, the change has no test that proves the cause, or the reviewer refuses it. Claude writes it again with
  * the reasons, up to TRIES tries in all (Caleb Koster, 2026-12-11: a team that finds an issue keeps going until
- * it is fixed, or it tried 3 times; docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md).
+ * it is fixed, or it used all its tries; docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md).
  */
 export const RETRY_REASONS = ['checks', 'cause', 'reviewer'];
 const RETRY_MARK = /^Claude writes the fix again \(try (\d+) of \d+\)/;

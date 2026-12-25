@@ -84,7 +84,7 @@ function issueNext(o) {
     return last ? said('Claude did not answer your message. Tap Send it again.', { label: 'Send it again', text: String(last.text) })
       : said('Claude did not answer your message. Send it again, in the box below.');
   }
-  // Claude repairs its own fix that merges alone (scripts/agent-team.mjs nextStep), and hands it to a person after 3 tries.
+  // Claude repairs its own fix that merges alone (scripts/agent-team.mjs nextStep), and hands it to a person after its last try.
   if (failed && failed.again && n) return said('Nothing. ' + (failed.key === 'checks' ? 'The checks of pull request ' + n + ' failed.' : 'Pull request ' + n + ' no longer fits the newest code.') + ' Claude repairs it at the next run of the watch.');
   const fixChecks = (k) => ({ label: 'Fix the checks', text: 'Fix the failed ' + k + ' of pull request ' + n + '.' });
   if (failed && failed.key === 'checks' && n) return said('The checks of pull request ' + n + ' failed. Tap Fix the checks.', fixChecks('checks'));
@@ -164,7 +164,7 @@ function issueSoFar(o) {
   const fixes = since.filter((s) => s.kind === 'fix' && s.pr && (!merged || String(s.pr) !== String(merged.pr)));
   const last = fixes[fixes.length - 1];
   if (merged) out.push([t(merged.at), 'Pull request ' + merged.pr + ' merged on ' + dayOf(merged.at) + (again ? ', and ' + issue + ' opened again on ' + dayOf(again.at) : '') + '.']);
-  if (last && last.detail && last.detail.reason === 'stalled') out.push([t(last.at), 'Claude wrote pull request ' + last.pr + ', then tried 3 times to merge it.']);
+  if (last && last.detail && last.detail.reason === 'stalled') out.push([t(last.at), 'Claude wrote pull request ' + last.pr + ', then used all its tries to merge it.']);
   else if (last) out.push([t(last.at), 'Claude wrote pull request ' + last.pr + ' on ' + dayOf(last.at) + (tries > 1 && !merged ? ', after ' + tries + ' tries' : '') + '.']);
   else if (tries && (!merged || again)) out.push([t(steps[steps.length - 1].at), 'Claude made ' + tries + (tries === 1 ? ' try' : ' tries') + ' and has no fix yet.']);
   const notes = (o.notes || []).filter((n) => !n.local);
