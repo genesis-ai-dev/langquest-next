@@ -4,7 +4,7 @@ import type { StageMap } from './model';
 import type { Past } from './moves';
 
 /** What the map shows of the real process now, and of the last 72 hours. */
-export interface MapData { live: Live; past: Past | null; waits?: Waits; /** When the numbers were read, in ms. */ at: number }
+export interface MapData { live: Live; past: Past | null; waits?: Waits; /** Claude's last look; null: there is none yet, undefined: this database keeps none. */ look?: Look | null; /** When the numbers were read, in ms. */ at: number }
 
 /** How one open issue waits at its stage. Times in seconds. */
 export interface IssueWait {
@@ -35,6 +35,9 @@ export interface Waits {
   flow: [from: string, to: string, all: number, again: number][];
   days: number;
 }
+
+/** Claude's last look for stuck work (scripts/stuck-look.mjs). `at` in seconds; `on` is `stage:yes`, `issue:LAN-1` or `video:<tutorial>/<language>`. */
+export interface Look { at: number; warnings: { on: string; see: string; do: string; now: boolean }[] }
 
 export interface Version { id: string; at: number; by: string; what: string[]; map: StageMap; name?: string }
 export interface SharedDraft { id: string; name: string; at: number; by: string; map: StageMap; /** Its last version. */ version: string }
@@ -132,6 +135,8 @@ export interface Host {
   issueLink(issue: number): string;
   /** Opens a video's window over the page. Answers false when the page does not have the videos yet. */
   openVideo(id: string): boolean;
+  /** Starts Claude's look for stuck work now. Throws the reason in words. */
+  lookNow(): Promise<void>;
   /** When a stage of the videos works next, in ms; null when it has no clock. */
   nextRun(stage: string, now: number): number | null;
 }

@@ -3,7 +3,8 @@
  * it went over the map, from its source to where it is now. The side panel has the list, and then each stage with its
  * time; the box under the map plays the way and goes one step at a time.
  */
-import { counted, esc, icon, isPhone, stillness } from './dom';
+import { counted, esc, icon, isPhone } from './dom';
+import { stillness } from './motion';
 import type { Editor } from './editor';
 import type { IssueLine, IssueWay } from './host';
 import { lineLength, pointAt, type Point } from './shape';
@@ -224,7 +225,7 @@ export class Walk {
       return `<button class="rev" data-follow="step ${i}"><time>${esc(dayOf(s.at))}<br>${esc(clockOf(s.at))}</time><span><b>${esc(this.nameOf(s.to))}</b><small>${esc(wordsOf(s))}${s.pr ? ` Pull request ${s.pr}.` : ''}${esc(last)}</small></span></button>`;
     }).join('');
     return `<button class="quiet" data-follow="list">${icon('hide')}${this.cameFrom ? esc(this.nameOf(this.cameFrom)) : 'All issues'}</button><h3 class="way"><a href="${esc(editor.host.issueLink(way.n))}">LAN-${way.n}</a> ${esc(way.title)}</h3>`
-      + `<p>${esc(summary(way, (id) => this.nameOf(id)))}</p>${rows}<p class="hint">The times are from the records of the issue. Between two records, the map shows the shortest way.</p>`;
+      + `${editor.looks.aboutHtml(way.n)}<p>${esc(summary(way, (id) => this.nameOf(id)))}</p>${rows}<p class="hint">The times are from the records of the issue. Between two records, the map shows the shortest way.</p>`;
   }
   private nameOf(stage: string): string { return this.editor.stage(stage)?.name ?? this.editor.today.stages.find((s) => s.id === stage)?.name ?? 'A stage that is not on this map'; }
 

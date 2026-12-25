@@ -5,7 +5,6 @@ export const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => `&
 export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** "1 issue waits", "3 issues wait". */
 export const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-export const stillness = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const isPhone = (width: number) => width <= 820;
 
 /** Line drawings, 24 by 24: one for each kind of stage, then the buttons. */

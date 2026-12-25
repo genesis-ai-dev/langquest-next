@@ -3,9 +3,10 @@
  * that moved goes as a dot along the lines, from the stage it left to the stage it came to. The numbers on the stages
  * are those of the time shown. The last frame is the map as it is now.
  */
-import { counted, esc, icon, stillness } from './dom';
+import { counted, esc, icon } from './dom';
 import type { Editor } from './editor';
 import { movesPerHour, Places, type Counts, type Move, type Past } from './moves';
+import { stillness } from './motion';
 import { lineLength, pointAt, type Point } from './shape';
 import { marksHtml, notUpHtml } from './view';
 

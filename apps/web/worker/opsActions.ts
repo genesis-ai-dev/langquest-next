@@ -95,7 +95,7 @@ type Action =
   | { kind: 'tutorial-filming'; language: string; on: boolean }
   /** How much a stage of the tutorial videos does at a time (ops.tutorial_settings), within SETTING_LIMITS. */
   | { kind: 'tutorial-setting'; key: SettingKey; value: number }
-  /** Claude's look at the tutorial videos, or the filming, started now and not at its next time. */
+  /** Claude's look at the tutorial videos, the filming, or Claude's look for stuck work, started now and not at its next time. */
   | { kind: 'tutorial-start'; what: keyof typeof STARTS }
   /**
    * A developer claims a Linear issue so that no other developer works on it, or releases it
@@ -234,12 +234,14 @@ export interface ActionDeps extends MapDeps {
 
 /** The languages that can be filmed: the app's languages, each with a YouTube channel. */
 const FILMED = new Set<string>(UI_LANGUAGES.map((l) => l.code));
-/** The workflow each start button of the Tutorial videos page runs. */
+/** The workflow each start button of the Tutorial videos page and of the map runs. */
 const STARTS = {
   look: { workflow: 'tutorial-review.yml', inputs: undefined, name: 'tutorial_look', target: 'tutorial-review.yml' },
   film: { workflow: 'tutorials.yml', inputs: undefined, name: 'tutorial_film', target: 'tutorials.yml' },
   // The changes that wait for Claude, and the test films that are done: the :20 and :50 run of the same workflow.
-  change: { workflow: 'tutorial-review.yml', inputs: { changes: 'true' }, name: 'run_job', target: 'tutorial-changes' }
+  change: { workflow: 'tutorial-review.yml', inputs: { changes: 'true' }, name: 'run_job', target: 'tutorial-changes' },
+  // Claude's look for stuck work on the map of the videos and the issues (stuckLook.ts).
+  stuck: { workflow: 'stuck-look.yml', inputs: undefined, name: 'run_job', target: 'stuck-look' }
 } as const satisfies Record<string, { workflow: RunWorkflow; inputs: Record<string, string> | undefined; name: string; target: string }>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TUTORIAL = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -328,7 +330,7 @@ export function parseAction(input: unknown): Action | null {
     const key = st.key as SettingKey, value = st.value as number;
     return value >= SETTING_LIMITS[key][0] && value <= SETTING_LIMITS[key][1] ? { kind: 'tutorial-setting', key, value } : null;
   }
-  if (a.kind === 'tutorial-start' && (st.what === 'look' || st.what === 'film' || st.what === 'change')) return { kind: 'tutorial-start', what: st.what };
+  if (a.kind === 'tutorial-start' && (st.what === 'look' || st.what === 'film' || st.what === 'change' || st.what === 'stuck')) return { kind: 'tutorial-start', what: st.what };
   const y = input as { code?: unknown; state?: unknown; items?: unknown };
   if (a.kind === 'youtube-connect' && typeof y.code === 'string' && /^[\x21-\x7e]{10,512}$/.test(y.code) && typeof y.state === 'string' && y.state.length <= 200) {
     return { kind: 'youtube-connect', code: y.code, state: y.state };

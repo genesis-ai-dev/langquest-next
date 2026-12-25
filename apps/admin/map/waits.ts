@@ -73,6 +73,8 @@ export class Waiting {
     if (!this.titles) void this.load();
     return this.titles?.get(r.issue) ?? `LAN-${r.issue}`;
   }
+  /** A video by its id for the dashboard, `<tutorial>/<language>`. */
+  videoName(id: string): string { return this.past?.items[this.waits?.ids.indexOf(id) ?? -1] ?? id; }
   private rowHtml(r: Row): string {
     const now = Date.now() / 1000, w = r.wait;
     const said = [

@@ -32,6 +32,7 @@ import { nearbyDeps } from './nearby';
 import { joinDeps } from './nearbyJoin';
 import { relayDeps } from './relay';
 import { cardQuestionsDeps } from './cardQuestions';
+import { stuckLookDeps } from './stuckLook';
 import { flowDoorDeps } from './flowLaunches';
 import { mapChatDeps } from './mapChat';
 import { issuesDeps } from './issuesDoor';
@@ -395,6 +396,8 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // Questions from the ops dashboard's cards, every 5 minutes from GitHub Actions (cardQuestions.ts,
     // docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md).
     cardQuestions: cardQuestionsDeps(env, github),
+    // The warnings of Claude's look for stuck work, from GitHub Actions (stuckLook.ts, docs/stage-map.md).
+    stuckLook: stuckLookDeps(env, github),
     // The GitHub machine that answers in the chat on the dashboard's map (mapChat.ts, docs/stage-map.md).
     mapChat: mapChatDeps(env, github),
     // The GitHub machine that checks a draft of that map and merges an approved one (flowLaunches.ts, docs/stage-map.md).

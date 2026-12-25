@@ -21,7 +21,7 @@ Migration `20261121194800_claude_readers.sql` makes them;
 
 | | claude_reader | agent_reader |
 |---|---|---|
-| Who | cloud threads, a laptop | the agent teams (`user-issues.yml` and `card-questions.yml` on main) |
+| Who | cloud threads, a laptop | the agent teams (`user-issues.yml`, `card-questions.yml` and `stuck-look.yml` on main) |
 | Reads | `public`, `diag`, `ops`, `v2_import`, the report functions | the same tables; feedback and roadmap notes through the views of `masked` |
 | Never | sign-in codes, password resets, push tokens, webhook secrets, API and invite token hashes, discovery keys, emails; `auth`, `storage`, `vault`; people's work (below) | the above, and personal data: `profiles.display_name` and `avatar_blob`, `diag.feedback`'s name, screenshot, voice and picture; the report functions |
 | Typed text | feedback and roadmap notes, whole; emails to contact@langquest.org only through `masked.contact_emails`, as the privacy policy says (never an email's sender, recipients, subject, text or files' names in `ops.contact_emails`) | `masked.feedback`, `masked.roadmap_notes`, `masked.contact_emails`: emails, phone numbers and IP addresses taken out (`masked.personal`) |

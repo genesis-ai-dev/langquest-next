@@ -17,6 +17,7 @@ import type { Panel } from './panel';
 import type { Real } from './real';
 import type { Replay } from './replay';
 import type { Point } from './shape';
+import type { Looks } from './looks';
 import type { Signs } from './signs';
 import type { Top } from './top';
 import type { View } from './view';
@@ -88,6 +89,7 @@ export class Editor {
   top!: Top;
   waiting!: Waiting;
   signs!: Signs;
+  looks!: Looks;
   walk!: Walk;
   replay!: Replay;
 

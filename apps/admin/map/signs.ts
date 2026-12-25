@@ -28,6 +28,7 @@ export class Signs {
     editor.el('throughput').addEventListener('click', () => this.want(!this.wanted));
   }
 
+  get isWanted(): boolean { return this.wanted; }
   /** Whether the stages of today's map have them. */
   private get onStages(): boolean { const { editor } = this; return this.wanted && !!this.waits && editor.drafts.open === 'today' && !editor.look; }
   /** Whether the whole map shows them. A replay and the way of one issue need the lines for themselves. */
@@ -97,7 +98,7 @@ export class Signs {
       `<button class="rev" data-sign="issue ${r.issue} ${stage}"><i class="dot b${bandOf(age)}"></i><span>${esc(editor.waiting.nameOf(r))}<small>${esc(`LAN-${r.issue} · ${more} · ${name(stage)}`)}</small></span></button>`;
     const old = [...issues].sort((a, b) => a.r.wait!.made - b.r.wait!.made).slice(0, 5).map((x) => row(x, now - x.r.wait!.made, `${short(now - x.r.wait!.made)} old`)).join('');
     const often = issues.filter(({ r }) => r.tries > 3).sort((a, b) => b.r.tries - a.r.tries).slice(0, 5).map((x) => row(x, x.r.tries > 10 ? 40 * DAY : 10 * DAY, counted(x.r.tries, 'try', 'tries'))).join('');
-    return (this.alarms.length ? `<h3>Look at these stages first</h3>${this.alarms.map((a, i) => `<button class="rev" data-sign="stage ${a.stage}"><i class="num s${a.band}">${i + 1}</i><span><b>${esc(name(a.stage))}</b><small>${esc(a.words)}</small></span></button>`).join('')}` : '<p>No stage has much old work now.</p>')
+    return editor.looks.html() + (this.alarms.length ? `<h3>Look at these stages first</h3>${this.alarms.map((a, i) => `<button class="rev" data-sign="stage ${a.stage}"><i class="num s${a.band}">${i + 1}</i><span><b>${esc(name(a.stage))}</b><small>${esc(a.words)}</small></span></button>`).join('')}` : '<p>No stage has much old work now.</p>')
       + (often ? `<h3>Claude tried these most</h3>${often}` : '') + (old ? `<h3>The oldest issues</h3>${old}` : '');
   }
   press(does: string): void {

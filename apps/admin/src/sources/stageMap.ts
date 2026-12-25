@@ -5,7 +5,7 @@
  * for the past. The stages' ids are the map's own (map/today.ts), and test/stageMapSource.test.ts holds them together.
  */
 import type { IssueSource, Live } from '../../map/checks';
-import type { MapData, SharedDraft, Version } from '../../map/host';
+import type { Look, MapData, SharedDraft, Version } from '../../map/host';
 import type { Move, Past } from '../../map/moves';
 import { diagConnection, isMissing, withDiag } from '../db';
 import type { Env } from '../env';
@@ -271,8 +271,10 @@ export async function stageMapSection(env: Pick<Env, 'DIAG'>, fixes: Promise<Sec
         plans: await query<WaitFacts['plans']>('select diag.ops_user_issue_plans() as v')
       }
     }));
-    const [{ facts, places, waits }, prs, films] = await Promise.all([read, fixes, videos]);
-    return ok(stageMapData(facts, (prs.data as { prs?: FixPr[] } | undefined)?.prs ?? [], films.state === 'ok' ? films.data as Videos : null, places, Date.now(), waits), []);
+    // Claude's last look for stuck work. The map works on a database that does not keep it yet.
+    const look = withDiag(diagConnection(env), (query) => query<Look | null>('select diag.ops_stuck_look() as v')).catch((e: unknown) => { if (isMissing(e)) return undefined; throw e; });
+    const [{ facts, places, waits }, prs, films, seen] = await Promise.all([read, fixes, videos, look]);
+    return ok({ ...stageMapData(facts, (prs.data as { prs?: FixPr[] } | undefined)?.prs ?? [], films.state === 'ok' ? films.data as Videos : null, places, Date.now(), waits), look: seen }, []);
   } catch (e) {
     return isMissing(e) ? off(STAGE_MAP_MIGRATION) : failed(e instanceof Error ? e.message : String(e));
   }
