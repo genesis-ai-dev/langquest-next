@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Film } from '../../server/tutorialIntakeModel';
+import { linesAdded, sayIn, withKept } from './said';
 import { keepTaken, staysHeld, unusable, withTestFilm, type Release, type StatusEntry } from './test-films';
 
 /** A fix's test film becomes the video's new film once the fix is merged (docs/decisions/2026-12-24-the-test-film-is-the-new-film.md). */
@@ -74,5 +75,17 @@ describe('the next filming', () => {
     expect(keepTaken(mine, there, () => true)).toEqual(mine);
     const unfilmed = release([film({ sha256: 'old' })], entry({ tonight: 'failed' }), other);
     expect(keepTaken(unfilmed, there, () => true)).toMatchObject({ films: [{ sha256: 'new' }], status: { videos: [{ tonight: 'failed', film: { sha256: 'new' } }, other] } });
+  });
+});
+
+describe('lines translated on a runner', () => {
+  it('are said the same way from then on, until the repository has the line', () => {
+    const kept = { 'Tap Join.': 'I-tap ang Sumali.', Hello: 'Kumusta.' };
+    expect(withKept({ Hello: 'Uy.' }, kept)).toEqual({ Hello: 'Uy.', 'Tap Join.': 'I-tap ang Sumali.' });
+    expect(linesAdded(withKept({ Hello: 'Uy.' }, kept), { Hello: 'Uy.' })).toEqual({ 'Tap Join.': 'I-tap ang Sumali.' });
+    const line = 'A line that no file of the repository has.';
+    expect(sayIn('fr', { [line]: 'Une ligne.' })(line)).toBe('Une ligne.');
+    expect(sayIn('fr')(line)).toBe(line);
+    expect(sayIn('en', { [line]: 'x' })(line)).toBe(line);
   });
 });

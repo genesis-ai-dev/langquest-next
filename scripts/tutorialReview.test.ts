@@ -467,6 +467,8 @@ describe('tutorial-review.mjs', () => {
       expect(yml).toContain('if [ "$TEST" != true ] && [ -f e2e/results/tutorials/gemini-usage.jsonl ]');
       // Its run keeps the film, and a filming takes those of merged fixes in before it reads the release.
       expect(yml.slice(yml.indexOf('name: Keep the test film'))).toMatch(/^name: Keep the test film\n\s+if: \$\{\{ always\(\) && inputs\.test \}\}\n.*\n\s+with:\n\s+name: new-film-\$\{\{ matrix\.language \}\}/);
+      // Lines translated on earlier runners are there before Gemini is asked (said.ts).
+      expect(yml.indexOf('-p "lines-$LANGUAGE.json"')).toBeLessThan(yml.indexOf('translate-lines.ts "$LANGUAGE" --kept "$RUNNER_TEMP/release"'));
       expect(yml.indexOf('take-test-films.ts --language')).toBeLessThan(yml.indexOf('name: What the release keeps for this language'));
     });
 

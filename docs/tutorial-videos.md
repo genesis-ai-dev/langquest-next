@@ -220,8 +220,12 @@ while Caleb looked at the spotlight films; English, French and Spanish from
 2026-11-16, the others after them), (from 2026-11-21 the languages switched on in the ops dashboard, read from
 the Worker; `NIGHTLY_LANGUAGES` only when that answer does not come),
 a runner starts the local stack and the web export as the UI tests
-do, has Gemini translate any line the language lacks (`translate-lines.ts`;
-the job keeps the file as `lines-<language>`, to commit), and `nightly.ts`:
+do, has Gemini translate any line the language lacks (`translate-lines.ts`),
+and runs `nightly.ts`. A line is translated one time: the language's release
+keeps those that `e2e/tutorials/lines/` lacks (`lines-<language>.json`, `said.ts`),
+because Gemini words a line another way each time, and a video that reads
+differently is filmed again. A line in the repository wins, so a wrong one is
+corrected there. `nightly.ts`:
 
 1. tries every video for the public without voice or film, one at a time
    (a video whose try fails is tried once more),
@@ -702,7 +706,8 @@ that change (`mended`), and the next film shows it. A new try takes the place of
 
 **A test film becomes the video's film**
 (docs/decisions/2026-12-24-the-test-film-is-the-new-film.md). The test's run
-keeps the films for 7 days (artifact `new-film-<language>`). Once the pull
+keeps the films, and the lines translated for them, for 7 days (artifact
+`new-film-<language>`). Once the pull
 request merged, `e2e/tutorials/take-test-films.ts` puts them in each
 language's release: the job `films` runs it when `queue` sees the merge, and
 `tutorials.yml` runs it before it films a language. A film the frame check

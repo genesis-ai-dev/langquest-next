@@ -43,3 +43,11 @@ more if the video is filmed again, since a test keeps no voice.
 Reverse if: test films taken in are often wrong in a way a film from main is
 not, or changes for several problems fail their test more often than single
 ones did.
+
+Amended (2026-12-25, Caleb Koster): a line translated on a runner is kept in
+the language's release and said the same way from then on. The first night
+showed why: 14 of 16 test films of one fix were left out, because main had no
+translation of two older lines, each run had Gemini translate them again, and
+the words differed. For the same reason every filming made all 50 Tagalog
+videos again. A later fix's test film is also never replaced by an earlier
+one's.

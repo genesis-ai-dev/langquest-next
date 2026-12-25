@@ -43,7 +43,7 @@ import { lookOf, stepLooks, tryAgain } from './look';
 import { firstSentence, FRAME, PLAYLISTS, TRAILER_FRAME, youtubeText } from './playlists';
 import { TUNE } from './tune';
 import { importsOf, screenCode, stepScreens, type ScreenCode } from './screens';
-import { sayIn, scriptNow, scriptSource } from './said';
+import { linesMadeHere, linesName, sayIn, scriptNow, scriptSource } from './said';
 import { madeName, staysHeld, type StatusEntry } from './test-films';
 import { TRAILER_DIR, trailerLook, trailerText } from './trailer/trailer';
 import { causeLine, readLog, slotsOf, whyFilm, type Cause, type Change, type Slot } from './why';
@@ -317,6 +317,9 @@ const trailerMade = !named || trailerNamed ? trailer() : true;
 
 const films = [...kept.values()].sort((a, b) => a.position - b.position);
 writeFileSync(path.join(outDir, manifestName(language)), `${JSON.stringify({ language, films }, null, 2)}\n`);
+// What the films say that the repository has no words for: the next filming says it the same way (said.ts).
+const madeHere = language === 'en' ? {} : linesMadeHere(language);
+if (Object.keys(madeHere).length) writeFileSync(path.join(outDir, linesName(language)), `${JSON.stringify(madeHere, null, 1)}\n`);
 const failed = [...ids.filter((id) => !tried.has(id) || (changed.includes(id) && !filmed.has(id))), ...(trailerMade ? [] : [TRAILER])];
 
 // Every public video's state in this language, for the release and the chart: its film and why it was made,
