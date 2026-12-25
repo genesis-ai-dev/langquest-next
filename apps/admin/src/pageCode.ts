@@ -25,6 +25,7 @@ const JOB_SAID = {
   'contact-emails.yml': ['Emails to the contact address', 'Copies each new email sent to contact@langquest.org to the User reports page, every 10 minutes, without changing the mailbox'],
   'claude-sessions.yml': ['Claude tokens per session', 'Keeps the tokens of each agent\'s Claude session, every hour, for the lanes on each issue card'],
   'map-chat.yml': ['Questions on the map', 'Answers a question in the chat of the videos and issues map, at once'],
+  'stuck-look.yml': ['Claude\'s look for stuck work', 'Reads why issues and videos wait or go round, and writes the warnings on the map, every night'],
   'flow.yml': ['Checks of the map\'s drafts', 'Checks a draft of the process, and puts an approved one live, at once'],
   'card-questions.yml': ['Questions to Claude', 'Answers the questions asked from the dashboard\'s cards, every 5 minutes'],
   'phone-tests.yml': ['Nightly phone tests', 'Tests the app on an Android and an iPhone each night'],

@@ -169,6 +169,7 @@ const smHost = {
   issueLink: (n) => '#g/issues/LAN-' + n,
   // The video's own window of the Tutorial videos page (pageVideoStages.ts vsWindow), over the map.
   openVideo: (id) => { if (!VIDEOS || !VIDEOS.stages) return false; lnOpen('vsvideo', id); return true; },
+  lookNow: async () => { await post({ kind: 'tutorial-start', what: 'stuck' }); },
   nextRun: (stage, now) => stNext(stage, now)
 };
 function stagesRoute(v) {

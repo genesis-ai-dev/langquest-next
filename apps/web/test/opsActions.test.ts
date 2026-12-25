@@ -139,11 +139,13 @@ describe('the ops dashboard\'s actions', () => {
     expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'look' })).toEqual({ ok: true, result: 'started' });
     expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'film' })).toEqual({ ok: true, result: 'started' });
     expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'change' })).toEqual({ ok: true, result: 'started' });
-    expect(d.runs).toEqual(['tutorial-review.yml', 'tutorials.yml', 'tutorial-review.yml {"changes":"true"}']);
+    expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'stuck' })).toEqual({ ok: true, result: 'started' });
+    expect(d.runs).toEqual(['tutorial-review.yml', 'tutorials.yml', 'tutorial-review.yml {"changes":"true"}', 'stuck-look.yml']);
     expect(d.rows).toEqual([
       { profileId: VIEWER, action: 'tutorial_look', target: 'tutorial-review.yml', result: 'ok', detail: 'started' },
       { profileId: VIEWER, action: 'tutorial_film', target: 'tutorials.yml', result: 'ok', detail: 'started' },
-      { profileId: VIEWER, action: 'run_job', target: 'tutorial-changes', result: 'ok', detail: 'started' }
+      { profileId: VIEWER, action: 'run_job', target: 'tutorial-changes', result: 'ok', detail: 'started' },
+      { profileId: VIEWER, action: 'run_job', target: 'stuck-look', result: 'ok', detail: 'started' }
     ]);
     expect((await act(deps(), 'aal1', { kind: 'tutorial-start', what: 'look' })).ok).toBe(false);
     expect(await act(deps({ startRun: async () => 'refused_403' }), 'aal2', { kind: 'tutorial-start', what: 'look' })).toMatchObject({ ok: false, status: 502 });

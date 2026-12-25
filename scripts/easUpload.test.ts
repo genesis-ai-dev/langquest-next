@@ -60,6 +60,7 @@ const SAMPLES: Record<string, string> = {
   '.gitignore|/.old-sync/': '.old-sync/a.ts',
   '.gitignore|eval/key-terms/*/': 'eval/key-terms/run-1/out.json',
   '.gitignore|.cc-writes/': '.cc-writes/a.txt',
+  '.gitignore|/.stuck/': '.stuck/facts.json',
   'apps/mobile/.gitignore|node_modules/': 'apps/mobile/node_modules/x/index.js',
   'apps/mobile/.gitignore|.expo/': 'apps/mobile/.expo/settings.json',
   'apps/mobile/.gitignore|dist/': 'apps/mobile/dist/index.html',

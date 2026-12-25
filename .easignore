@@ -38,6 +38,7 @@ stryker.log
 /.old-sync/
 eval/key-terms/*/
 .cc-writes/
+/.stuck/
 .DS_Store
 apps/invite-email/worker-configuration.d.ts
 apps/web/.wrangler.dev.jsonc

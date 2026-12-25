@@ -12,6 +12,7 @@ import { Group } from './group';
 import { Hand } from './hand';
 import type { Host } from './host';
 import { Ideas } from './ideas';
+import { Looks } from './looks';
 import { Menus } from './menus';
 import { Panel } from './panel';
 import { Real } from './real';
@@ -86,6 +87,7 @@ export function mount(el: HTMLElement, host: Host): Mounted {
   editor.view = new View(editor);
   editor.waiting = new Waiting(editor);
   editor.signs = new Signs(editor);
+  editor.looks = new Looks(editor);
   editor.walk = new Walk(editor);
   editor.replay = new Replay(editor);
   editor.drafts = new Drafts(editor);
@@ -109,12 +111,13 @@ export function mount(el: HTMLElement, host: Host): Mounted {
   const read = async (fresh: boolean) => {
     readAt = Date.now();
     try {
-      const { live, past, waits } = await host.load(fresh);
+      const { live, past, waits, look } = await host.load(fresh);
       const first = editor.live.days === 0;
       editor.live = live;
       editor.drafts.takeNumbers(TODAY, live.set);
       editor.replay.set(past);
       editor.waiting.set(waits ?? null, past);
+      editor.looks.set(look);
       editor.signs.set(waits ?? null);
       // Somebody who drags, reads a version or replays keeps what they see; the numbers show with the next drawing.
       if (editor.free && !editor.hand.dragging) { editor.view.draw(); if (first) editor.view.showAll(); if (editor.panelName !== 'stage') editor.panel.draw(); else editor.waiting.again(); }

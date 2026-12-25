@@ -46,6 +46,7 @@ below). A draft changes nothing until a pull request puts it in that file
 | `replay.ts`, `moves.ts`, `walk.ts`, `way.ts` | the last 72 hours as dots along the lines; the way of one issue |
 | `waits.ts` | "What waits here": the list of a stage |
 | `signs.ts` | "Show throughput": the colors, the numbers and the legend |
+| `looks.ts` | Claude's warnings in that panel, and the button "Look now" |
 | `stuck.ts` | the rules of both: the order of a list, the next runs, which time or share has which color, and the stages to look at first. No drawing |
 | `chat.ts`, `prompt.ts` | the talk with Claude in the page; what Claude knows and its tools |
 | `full.ts` | the map on the whole screen: the button at the top right, or the key `F` |
@@ -251,6 +252,31 @@ A darker color is always worse. The color of a kind of stage is then only in
 its small icon, so that no color has two meanings. A gray dot has no record of
 its time. The signs never change the size of a stage: the reason for a number
 is in the panel, with the issues that Claude tried most and the oldest ones.
+
+## Claude's warnings
+
+```
+ each night, or "Look now"
+   └─► stuck-look.yml ─► stuck-look.mjs facts ─► the read gate: what waits long or goes round
+                       ─► Claude (no web, no key) reads the facts and scripts/flow.json
+                       ─► stuck-look.mjs send ─► /api/stuck-look ─► ops.stuck_looks ─► the panel
+```
+
+First in the panel of "Show throughput", and over the way of an issue while
+the signs show. A warning is about one stage, issue or video: what goes wrong,
+with its numbers, and one thing to do. A dark edge says that it must not wait.
+A press opens what it is about.
+
+- **The facts** (`scripts/stuck-look.mjs`): the open issues that Claude tried
+  most, that cost most and that are oldest, each with its last 14 steps; the
+  videos that came to one stage more than two times in 14 days; and what the
+  whole process did in 7 days. Never the text that a person wrote.
+- **What Claude may say** is in the prompt in `stuck-look.yml`. The script
+  leaves out a warning about anything that is not in the facts or the flow.
+- **A warning changes nothing.** It starts no work and stops none.
+- A warning about an issue goes away when the issue closes
+  (`diag.ops_stuck_look`). The database keeps the last 60 looks.
+- While the team's Claude plan is full, there is no look that night.
 
 ## Layout and process
 

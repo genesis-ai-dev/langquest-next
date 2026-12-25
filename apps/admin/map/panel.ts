@@ -155,6 +155,7 @@ export class Panel {
     const key = button.closest<HTMLElement>('.find')?.dataset.finding;
     const finding = editor.findings.find((f) => f.key === key);
     button.blur();
+    if (d.look) { editor.looks.press(d.look); return; }
     if (d.sign) { editor.signs.press(d.sign); return; }
     if (d.wait) { editor.waiting.press(d.wait); return; }
     if (d.see) { editor.select(d.see); editor.view.show([d.see]); return; }

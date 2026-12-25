@@ -12,7 +12,8 @@
  * A question in the chat on the map of the videos and the issues starts
  * map-chat.yml with the question's id (mapChat.ts).
  * "Apply" on that map starts flow.yml, which checks a draft and merges it when
- * a person approved it (flowLaunches.ts).
+ * a person approved it (flowLaunches.ts), and "Look now" there starts
+ * stuck-look.yml (stuckLook.ts).
  *
  * The token is OPS_RUN_GITHUB_TOKEN, a fine-grained token for this repository
  * alone with only Actions: Read and write (docs/admin.md). It can start, stop
@@ -22,7 +23,7 @@
  */
 export const RUN_REPO = 'genesis-ai-dev/langquest-next';
 /** The only workflows the Worker starts. */
-const RUN_WORKFLOWS = ['user-issues.yml', 'card-questions.yml', 'tutorial-review.yml', 'tutorials.yml', 'map-chat.yml', 'flow.yml'] as const;
+const RUN_WORKFLOWS = ['user-issues.yml', 'card-questions.yml', 'tutorial-review.yml', 'tutorials.yml', 'map-chat.yml', 'flow.yml', 'stuck-look.yml'] as const;
 export type RunWorkflow = (typeof RUN_WORKFLOWS)[number];
 /** What happened: started, no token here, GitHub's HTTP status when it refused, or no answer. */
 export type RunStart = 'started' | 'no_token' | `refused_${number}` | 'error';

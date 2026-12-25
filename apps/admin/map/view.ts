@@ -4,11 +4,12 @@
  */
 import { arrange } from './arrange';
 import { issueCount } from './checks';
-import { esc, icon, stillness } from './dom';
+import { esc, icon } from './dom';
 import type { Editor, Line } from './editor';
 import { AREA_COLORS, kindOf, type Area, type Stage } from './model';
 import { routeLines, type Edge, type Routes } from './route';
 import { wayBetween } from './moves';
+import { stillness } from './motion';
 import { isFlat, junctions, pathOf, shapeOf, tidy, together, trunkOf, type Box, type Point, type Trunk } from './shape';
 import { COLUMN } from './steps';
 import type { Band } from './stuck';
