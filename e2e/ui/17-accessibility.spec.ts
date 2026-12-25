@@ -555,6 +555,26 @@ test('A11Y-020 the browser language picks the app language', async ({ browser })
     await context.close();
   }
   {
+    // Arabic runs from the right: the password box and the search box keep their wide side there, not at the left (LAN-639).
+    const ar = catalog('ar');
+    const wideSide = (input: ReturnType<typeof byId>, what: string) => expect.poll(() => input.evaluate((el) => {
+      let box = el;
+      while (getComputedStyle(box).borderRightWidth === '0px') box = box.parentElement as typeof el;
+      const { paddingLeft, paddingRight } = getComputedStyle(box);
+      return parseFloat(paddingRight) - parseFloat(paddingLeft);
+    }), `${what}: the room at the right, where Arabic starts, less the room at the left`).toBeGreaterThan(0);
+    const { context, page } = await device(browser, null, { locale: 'ar' });
+    await page.goto('/');
+    await expect(primary(page)).toHaveText(ar['entry.signIn.button']!, { timeout: 120_000 });
+    await button(page, ar['screens.create_account']!).click();
+    await wideSide(page.getByPlaceholder(ar['entry.createAccount.passwordPlaceholder']!).locator('visible=true').first(), 'Password');
+    await context.close();
+    const trans = await device(browser, 'TRANS', { locale: 'ar' });
+    await tab(trans.page, 'map').click();
+    await wideSide(byId(trans.page, 'map-search'), "the Map's search box");
+    await trans.context.close();
+  }
+  {
     // zh-Hant has no catalog: English, and the sheet offers following the browser.
     const { context, page } = await device(browser, null, { locale: 'zh-TW' });
     await page.goto('/');

@@ -48,7 +48,7 @@ export function Field(props: {
   return (
     <View style={{ gap: space.xs }}>
       {props.label ? <Text style={txt.xsStrong}>{props.label}</Text> : null}
-      <View style={props.secure ? styles.secureField : undefined}>
+      <View style={props.secure ? [styles.secureField, mirrored() && styles.boxMirrored] : undefined}>
         <View style={props.secure ? { flex: 1 } : undefined}>
           <TextInput value={props.value} onChangeText={props.onChangeText} placeholder={props.placeholder} placeholderTextColor={C.faint} editable={!spot.id}
             accessibilityLabel={props.label ?? props.accessibilityLabel ?? props.placeholder}
@@ -74,6 +74,9 @@ export function Field(props: {
 /** A field's press while help is on: it explains itself; typing waits until help is off. */
 const TYPE_HERE = () => undefined;
 
+/** On a right-to-left page of the web, whose boxes keep `paddingLeft` at the left: a phone swaps the two sides itself. */
+const mirrored = () => Platform.OS === 'web' && isRtl();
+
 export function SearchField(props: { value: string; onChangeText: (v: string) => void; placeholder: string; testID?: string;
   /** What help mode says it finds, where the placeholder does not say it. */ help?: string;
   /**
@@ -83,10 +86,10 @@ export function SearchField(props: { value: string; onChangeText: (v: string) =>
   filter?: { label: string; clearLabel: string; clearHelp: string; onClear: () => void } }) {
   const spot = useHelpSpot(props.placeholder, props.help ?? t('help.details.search'), TYPE_HERE);
   return (
-    <View style={[styles.search, props.filter && styles.searchFiltered, (!!props.value || !!props.filter) && { borderColor: C.primary }]}>
+    <View style={[styles.search, mirrored() && styles.boxMirrored, props.filter && styles.searchFiltered, (!!props.value || !!props.filter) && { borderColor: C.primary }]}>
       <Ico name="search" size={24} color={C.muted} />
       {props.filter ? (
-        <View style={styles.searchChip}>
+        <View style={[styles.searchChip, mirrored() && styles.chipMirrored]}>
           {/* The chip's words show in full, wrapping before they are cut off (decisions.md 139). */}
           <Text style={styles.searchChipLabel}>{props.filter.label}</Text>
           <IconBtn name="close" size={28} bg={C.card} color={C.primary} label={props.filter.clearLabel} help={props.filter.clearHelp} onPress={props.filter.onClear} />
@@ -120,6 +123,9 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: target.primary, borderRadius: radius.lg, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, paddingLeft: space.lg, paddingRight: space.xs },
   // A password field: the box is the row, so the eye sits inside it, after the text.
   secureField: { flexDirection: 'row', alignItems: 'center', minHeight: target.primary, borderRadius: radius.lg, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, paddingLeft: space.lg, paddingRight: space.xs },
+  // The search and the password box, and the chip, from the right: in Arabic the magnifier and the password touched the box's edge (LAN-639).
+  boxMirrored: { paddingLeft: space.xs, paddingRight: space.lg },
+  chipMirrored: { paddingLeft: space.xs, paddingRight: space.md },
   secureInput: { minHeight: target.primary - 3, fontSize: T.base, color: C.dark },
   searchInput: { flex: 1, fontSize: T.base, color: C.dark, paddingVertical: space.md },
   searchFiltered: { paddingVertical: space.xs },

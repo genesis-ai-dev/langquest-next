@@ -417,10 +417,13 @@ Steps:
    web, open it in a browser whose language is `sw`.
 2. Set the device language to Chinese (Traditional) and fresh-install the
    app. On the web, a browser whose language is `zh-TW`.
+3. On the web, open it in a browser whose language is `ar`. Open Create
+   Account, then sign in as TRANS and open the Map.
 
 Expected:
 - Step 1: Sign In is in Kiswahili ("Ingia"). Its language chip names it.
 - Step 2: the app is in English, because zh-Hant has no catalog. The Language sheet offers "Same as this phone" ("Same as this browser" on the web), with "Now English".
+- Step 3: the password boxes and the Map's search box keep the same room at the right edge as English has at the left.
 
 Web is automated. Changing a simulator's language needs a device restart,
 so on phones this runs by hand.
