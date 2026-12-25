@@ -1128,7 +1128,8 @@ Their answers are in `.user-issues/reads.json`: for each statement,
 
 A fix that a check, its proof or the reviewer stopped does not wait for a
 developer at once. The watch hands the issue back to you at the next run,
-up to 3 tries in all (`retryOf` in `scripts/agent-team.mjs`; Caleb Koster,
+up to the tries of the stage `fix` in `scripts/flow.json` (`retryOf` in
+`scripts/agent-team.mjs`; Caleb Koster,
 2026-12-11). Then `plan.next` in `issue.json` starts with "Claude writes the
 fix again (try 2 of 3)", `plan.steps` says why the last fix did not pass
 (the gate's or the reviewer's words), and `plan.probe` holds the last lines
@@ -1137,7 +1138,7 @@ of the typecheck or the tests that failed.
 Write the whole fix again from main, so it passes: repair what failed, add
 the test that proves the cause when it was missing, and answer each point
 of the reviewer in the change, never only in words. Never skip or weaken a
-test. After the third try, the fix waits for a developer as a draft.
+test. After the last try, the fix waits for a developer as a draft.
 
 ### When the cause is not proven yet
 
@@ -1186,7 +1187,7 @@ of what a person sent.
   (part "Reading production").
 - Each try does something new. When nothing is left that the team can do
   alone, say `decision` and what the developer must choose.
-- After 3 tries (hand-backs; a try from an admin's instruction does not
+- After the last try that the stage `fix` allows (hand-backs count; a try from an admin's instruction does not
   count) the watch stops handing the issue back on a timer. Only a new fact
   starts the next try: a merge may change it, or an admin sends an
   instruction. A failure that comes back counts as a try, and never starts
@@ -1510,7 +1511,7 @@ No person read it. So:
 - It has no person to answer: leave out `lesson`, `linear` and
   `closeDraft`, which the workflow does not take from it. When the cause is
   not proven, write your plan (`next`); the issue comes back to you, up to
-  3 tries.
+  the tries of the stage `fix`.
 
 ### When a fix did not get into main
 
@@ -1537,8 +1538,8 @@ in `answer`: a developer then looks at it.
 
 Write `fix.json` as for a new fix: `summary`, `tests`, the verdict and its
 `cause` and `proof` describe the whole fix as it is now. The same gate then
-decides again whether it merges without a person. Claude has 3 tries to
-get a fix into main; after that it waits for a developer.
+decides again whether it merges without a person. Claude has the tries of the
+stage `merge` in `scripts/flow.json` to get a fix into main; after that it waits for a developer.
 
 ## Reading a change before it merges
 

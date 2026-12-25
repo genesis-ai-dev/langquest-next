@@ -124,7 +124,7 @@ export function refusalSaid(reason, again = false) {
  * "a person must decide" and "Claude wrote no answer"). It was not Claude's mistake, and nobody must act.
  */
 export function lostSaid(again) {
-  return `Claude worked on the fix, but the system lost Claude's work. No pull request was made. Claude did nothing wrong. ${again ? 'Claude now writes the fix again by itself, in the next 15 minutes.' : 'Claude tried 3 times. Send a new message on this card to make Claude try again.'}`;
+  return `Claude worked on the fix, but the system lost Claude's work. No pull request was made. Claude did nothing wrong. ${again ? 'Claude now writes the fix again by itself, in the next 15 minutes.' : `Claude tried ${TRIES} times. Send a new message on this card to make Claude try again.`}`;
 }
 
 /** The next step of a try whose work the workflow lost (lostSaid): Claude writes the fix again, up to TRIES tries. */
