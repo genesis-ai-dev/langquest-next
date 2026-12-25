@@ -6,16 +6,19 @@
 // its screens show. The app's catalogs are machine translations approved as
 // they are (decisions.md 81); these lines are made the same way.
 //
-//   npx tsx e2e/tutorials/translate-lines.ts [language ...]
+//   npx tsx e2e/tutorials/translate-lines.ts [language ...] [--kept <dir>]
 //   TUTORIAL_TRANSLATE_SHOW=1 npx tsx e2e/tutorials/translate-lines.ts es   (what Gemini is asked)
 //
+// `--kept`: a folder with lines-<language>.json (said.ts `linesName`), the lines earlier runs translated. They go into
+// lines/<language>.json first, so that a line is translated one time.
 // GEMINI_API_KEY is sent when it is set; what Gemini counted is kept, and a refusal only a person can fix is said on the ops dashboard, as in gemini-voice.mjs.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { UI_LANGUAGES } from '@langquest-next/core';
 import { TUTORIALS } from './all';
 import { geminiNeedsYou, needsYou } from './needs-you.mjs';
 import { RUTHS_WORDS } from './readings';
+import { linesName, readLines, withKept, type Lines } from './said';
 import { videosNamed } from './tutorial';
 import { appWords, type Catalog } from './words';
 
@@ -98,11 +101,15 @@ async function call(url: string, init?: RequestInit): Promise<any> {
 }
 
 const wanted = process.argv.slice(2);
+const keptAt = wanted.indexOf('--kept');
+const keptDir = keptAt < 0 ? undefined : wanted.splice(keptAt, 2)[1];
 const languages = UI_LANGUAGES.filter((l) => l.code !== 'en' && (!wanted.length || wanted.includes(l.code)));
 const jobs: { code: string; missing: string[]; text: string }[] = [];
-const files = new Map<string, Record<string, string>>();
+const files = new Map<string, Lines>();
 for (const language of languages) {
-  const have: Record<string, string> = existsSync(linesFile(language.code)) ? JSON.parse(readFileSync(linesFile(language.code), 'utf8')) : {};
+  const committed = readLines(linesFile(language.code));
+  const have = keptDir ? withKept(committed, readLines(path.join(keptDir, linesName(language.code)))) : committed;
+  if (Object.keys(have).length > Object.keys(committed).length) writeFileSync(linesFile(language.code), JSON.stringify(have, null, 1) + '\n');
   files.set(language.code, have);
   const target = flat(appWords(language.code));
   // Each video's lines, and what Ruth says into the microphone in them.

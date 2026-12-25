@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { filmName, heldFilmName, heldFilmsOf, heldPrefix, heldStillName, languageOfAsset, manifestName, readManifest, stoppedPicturesOf, TUTORIALS_TAG, tutorialsTag } from '../../server/tutorialIntakeModel';
 import type { ChannelLanguage } from '../../server/youtube';
+import { linesName, readLines, withKept } from './said';
 import { keepTaken, type Status } from './test-films';
 
 const [language, out] = process.argv.slice(2) as [ChannelLanguage | undefined, string | undefined];
@@ -46,8 +47,9 @@ if (!existsSync(manifest)) {
 const status = path.join(out, `status-${language}.json`);
 // The release as it is now, which may hold test films that came in since the filming read it (take-test-films.ts).
 const there = mkdtempSync(path.join(tmpdir(), 'release-'));
+const fetchNow = (name: string) => spawnSync('gh', ['release', 'download', TAG, '-p', name, '-D', there, '--clobber'], { stdio: 'ignore' });
 const thereNow = [manifestName(language), `status-${language}.json`].map((name) => {
-  spawnSync('gh', ['release', 'download', TAG, '-p', name, '-D', there, '--clobber'], { stdio: 'ignore' });
+  fetchNow(name);
   return existsSync(path.join(there, name)) ? JSON.parse(readFileSync(path.join(there, name), 'utf8')) as unknown : null;
 });
 if (existsSync(status) && thereNow.every((x) => x !== null)) {
@@ -61,6 +63,13 @@ const named = new Set(readManifest(language, JSON.parse(readFileSync(manifest, '
 const films = readdirSync(out).filter((f) => named.has(f));
 if (films.length) gh('release', 'upload', TAG, ...films.map((f) => path.join(out, f)), '--clobber');
 gh('release', 'upload', TAG, manifest, '--clobber');
+// The lines translated for these films and not in the repository, with those of test films that came in since (said.ts).
+const lines = path.join(out, linesName(language));
+if (existsSync(lines)) {
+  fetchNow(linesName(language));
+  writeFileSync(lines, `${JSON.stringify(withKept(readLines(lines), readLines(path.join(there, linesName(language)))), null, 1)}\n`);
+  gh('release', 'upload', TAG, lines, '--clobber');
+}
 // The held films and stills tonight's status names, and the screens where films stopped, before the status that names them.
 const statusNow: unknown = existsSync(status) ? JSON.parse(readFileSync(status, 'utf8')) : null;
 const stillName = (s: { picture: string }) => heldStillName(language, s.picture.slice(0, 64));

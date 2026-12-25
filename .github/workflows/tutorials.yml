@@ -235,6 +235,13 @@ jobs:
           own "$LANGUAGE" "$RUNNER_TEMP/release" "manifest-$LANGUAGE.json" || true
           own "$LANGUAGE" "$RUNNER_TEMP/release" "status-$LANGUAGE.json" || true
           own "$LANGUAGE" "$RUNNER_TEMP/release" "voice-$LANGUAGE.tgz" || true
+          # The lines translated on earlier runners and not in the repository (said.ts), else those the last run kept.
+          if [ "$LANGUAGE" != en ] && ! gh release download "tutorials-$LANGUAGE" -D "$RUNNER_TEMP/release" -p "lines-$LANGUAGE.json" --clobber 2>/dev/null; then
+            last=$(gh run list -R "$GITHUB_REPOSITORY" -w tutorials.yml -b main -L 30 --json databaseId,conclusion --jq '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].databaseId // empty' || true)
+            if [ -n "$last" ] && gh run download "$last" -R "$GITHUB_REPOSITORY" -n "lines-$LANGUAGE" -D "$RUNNER_TEMP/last-lines"; then
+              cp "$RUNNER_TEMP/last-lines/$LANGUAGE.json" "$RUNNER_TEMP/release/lines-$LANGUAGE.json"
+            fi
+          fi
           if [ -f "$RUNNER_TEMP/release/voice-$LANGUAGE.tgz" ]; then tar xzf "$RUNNER_TEMP/release/voice-$LANGUAGE.tgz" -C e2e/results/tutorials; fi
           if gh release download tutorials -D "$RUNNER_TEMP" -p pieces-grace.tgz; then tar xzf "$RUNNER_TEMP/pieces-grace.tgz" -C e2e/results/tutorials; fi
           # The trailer records Grace's reading from the English night in every language (trailer/capture.ts).
@@ -245,7 +252,8 @@ jobs:
       # A line no one has translated yet (a script's new line, what Ruth says in
       # the readings) is translated here by Gemini, so the language is still
       # filmed; translate-lines.ts does nothing when every line is translated.
-      # The translated file is kept with the job, to commit. A line that could
+      # The release keeps the line (put-in-release.ts), so that the next filming
+      # says it the same way and films nothing again for it. A line that could
       # not be translated stops only the videos that say it.
       - name: Translate the lines this language lacks
         if: ${{ matrix.language != 'en' }}
@@ -254,10 +262,11 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           status=0
-          npx tsx e2e/tutorials/translate-lines.ts "$LANGUAGE" || status=$?
-          if ! git diff --quiet -- e2e/tutorials/lines; then
+          npx tsx e2e/tutorials/translate-lines.ts "$LANGUAGE" --kept "$RUNNER_TEMP/release" || status=$?
+          # A language's first file is untracked, which git diff does not see.
+          if [ -n "$(git status --porcelain -- e2e/tutorials/lines)" ]; then
             mkdir -p "$RUNNER_TEMP/lines" && cp "e2e/tutorials/lines/$LANGUAGE.json" "$RUNNER_TEMP/lines/"
-            echo "::notice::Lines translated on the runner: commit e2e/tutorials/lines/$LANGUAGE.json from the job's lines-$LANGUAGE artifact"
+            echo "::notice::Some lines of $LANGUAGE are not in e2e/tutorials/lines/$LANGUAGE.json; its release keeps them (lines-$LANGUAGE.json)"
           fi
           exit "$status"
       - name: Keep the lines translated here

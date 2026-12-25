@@ -20,7 +20,7 @@ import { filmName, heldFilmName, heldStillName, manifestName, readManifest, tuto
 import { CHANNELS, type ChannelLanguage } from '../../server/youtube';
 import { TUTORIALS } from './all';
 import { FRAME } from './playlists';
-import { sayIn, scriptNow } from './said';
+import { linesName, readLines, sayIn, scriptNow, withKept } from './said';
 import { screenCode, stepScreens } from './screens';
 import { madeName, unusable, withTestFilm, type Made, type Release, type Status } from './test-films';
 import { prOf, readLog, slotsOf } from './why';
@@ -68,13 +68,13 @@ let broken = 0;
 function takeIn(language: ChannelLanguage) {
   const tag = tutorialsTag(language);
   const from = temp('release');
-  for (const name of [manifestName(language), `status-${language}.json`]) spawnSync('gh', ['release', 'download', tag, '-R', REPO, '-p', name, '-D', from], { stdio: 'ignore' });
+  for (const name of [manifestName(language), `status-${language}.json`, linesName(language)]) spawnSync('gh', ['release', 'download', tag, '-R', REPO, '-p', name, '-D', from], { stdio: 'ignore' });
   const manifest = json<unknown>(path.join(from, manifestName(language)));
   const status = json<Status>(path.join(from, `status-${language}.json`));
   if (!manifest || !status) return console.log(`${language}: its release has no films yet; the filming makes them`);
   let release: Release = { films: readManifest(language, manifest).films, status };
   const out = temp('out');
-  const say = sayIn(language);
+  let lines = readLines(path.join(from, linesName(language)));
   let taken = 0;
   for (const fix of fixes) {
     // A filming with the fix in it ended: its films are newer than the test's.
@@ -84,12 +84,16 @@ function takeIn(language: ChannelLanguage) {
     if (spawnSync('gh', ['run', 'download', String(fix.run), '-R', REPO, '-n', `new-film-${language}`, '-D', dir], { stdio: 'ignore' }).status !== 0) continue;
     const made = json<Made>(path.join(dir, madeName(language)));
     const tested = json<Status>(path.join(dir, `status-${language}.json`));
+    // A new line of the fix, as its test film says it: from now on the video says it that way.
+    const said = withKept(lines, readLines(path.join(dir, linesName(language))));
     for (const entry of tested?.videos.filter((v) => v.tonight !== 'not tried') ?? []) {
       const id = entry.tutorial;
       if (!TUTORIALS[id] || TUTORIALS[id]!.staff || TUTORIALS[id]!.notIn?.includes(language)) continue;
+      // A later fix's test film of this video is in: this one's is older.
+      if (release.status.videos.some((v) => v.tutorial === id && v.testFilm && has(fix.sha, v.testFilm.merge))) continue;
       const film = readManifest(language, { language, films: made?.films ?? [] }).films.find((f) => f.tutorial === id);
       const since = readLog(git('log', '--first-parent', '--diff-merges=first-parent', '--name-only', '--format=%x00%H%x09%s', `${fix.head}..HEAD`)).filter((c) => c.sha !== fix.sha);
-      const why = unusable(entry, film, { script: scriptNow(id, say), frame: FRAME, touched: slotsOf(stepScreens(TUTORIALS[id]!), since, code!) });
+      const why = unusable(entry, film, { script: scriptNow(id, sayIn(language, said)), frame: FRAME, touched: slotsOf(stepScreens(TUTORIALS[id]!), since, code!) });
       if (why) {
         console.log(`${language}: ${id}: the test film of PR ${fix.pr} is not used: ${why}`);
         continue;
@@ -108,6 +112,7 @@ function takeIn(language: ChannelLanguage) {
       mkdirSync(out, { recursive: true });
       files.forEach((f, i) => copyFileSync(bytes[i]!, path.join(out, f)));
       release = next;
+      lines = said;
       taken += 1;
       console.log(`${language}: ${id}: the test film of PR ${fix.pr} is the video's film now${entry.tonight === 'held' ? `, held by the frame check${next.up ? ', and put up all the same: the video has no other' : ''}` : ''}`);
     }
@@ -115,6 +120,7 @@ function takeIn(language: ChannelLanguage) {
   if (!taken) return;
   writeFileSync(path.join(out, manifestName(language)), `${JSON.stringify({ language, films: release.films }, null, 2)}\n`);
   writeFileSync(path.join(out, `status-${language}.json`), `${JSON.stringify(release.status, null, 2)}\n`);
+  if (Object.keys(lines).length) writeFileSync(path.join(out, linesName(language)), `${JSON.stringify(lines, null, 1)}\n`);
   // Its own `films` output would stand for this step's.
   const { GITHUB_OUTPUT: _, ...env } = process.env;
   execFileSync('npx', ['tsx', path.join('e2e', 'tutorials', 'put-in-release.ts'), language, out], { stdio: 'inherit', env });
