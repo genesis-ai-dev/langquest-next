@@ -71,7 +71,7 @@
       "line": "every day at 1:10 PM, 5 languages together",
       "settings": {
         "system": "The film machines on GitHub",
-        "does": "Films the video in each language.",
+        "does": "Films the video in each language. A video that Claude changes now waits: the test film of that change is its new film.",
         "when": "Every day at 1:10 PM, and Film now",
         "max": "5 languages together",
         "limit": "5 hours",
@@ -99,7 +99,7 @@
       "line": "Claude looks at pictures of the film",
       "settings": {
         "by": "Claude",
-        "question": "Does each picture show what the words say?",
+        "question": "Does each picture show what the words say? Does the new film still show the problems of this video that wait for an answer?",
         "max": "Each film one time"
       },
       "exits": [
@@ -179,7 +179,7 @@
       "line": "Claude looks at 3 AM, 30 films at most",
       "settings": {
         "by": "Claude",
-        "question": "What made the film stop, or made the picture wrong?",
+        "question": "What made the film stop, or made the picture wrong? What is the answer to each problem that waits, now that its video was filmed again?",
         "perDay": "30",
         "max": "30 films"
       },
@@ -193,6 +193,11 @@
           "id": "ask",
           "label": "only a person can choose",
           "to": "vperson"
+        },
+        {
+          "id": "keep",
+          "label": "the video is good as it is",
+          "to": "nochange"
         },
         {
           "id": "app",
@@ -217,6 +222,20 @@
             },
             {
               "text": "The app's words are wrong in one language, and Claude is sure"
+            },
+            {
+              "text": "The video was filmed again, and only a choice in its script or on its screens is left: Claude makes the change it recommends"
+            }
+          ]
+        },
+        {
+          "to": "keep",
+          "any": [
+            {
+              "text": "The new film no longer shows the problem, and a second Claude agrees"
+            },
+            {
+              "text": "The video was filmed again, both ways to show it are good, and a second Claude agrees"
             }
           ]
         }
@@ -389,7 +408,8 @@
       ],
       "note": [
         "What waits here",
-        "One question can be about a video in many languages."
+        "One question can be about a video in many languages.",
+        "A question about the script or the screens waits only until the video is filmed again. Then Claude answers it."
       ],
       "where": "apps/admin/src/pageVideos.ts"
     },
@@ -402,8 +422,8 @@
       "name": "No change",
       "line": "the video stays as it is",
       "settings": {
-        "state": "Rejected",
-        "means": "The team wants no change."
+        "state": "Rejected, or answered by Claude",
+        "means": "The video needs no change."
       },
       "exits": []
     },
