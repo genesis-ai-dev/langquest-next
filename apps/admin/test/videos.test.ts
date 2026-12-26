@@ -593,6 +593,38 @@ describe('one card for each problem of a video (docs/decisions/2026-12-16-one-ca
     expect(b.admin[0]!.problem!.also).toMatchObject([{ kind: 'held', language: 'fr' }]);
   });
 
+  it('keeps a held film apart from an older question about the video in every language, until a look sees that fault in it', () => {
+    const pauses = suggestion({ id: 's1', kind: 'voice', language: null, title: 'Shorten the long pauses', madeAt: at(300), decision: 'accepted', decidedAt: at(290), fix: { state: 'failed', pr: null, at: at(280), run: null, note: 'x' } });
+    const cards = (sg: NonNullable<VideosInput['feedback']>['suggestions'][number]) => videoBoard(two({ status: { en: status([{}]), fr: fr([{ tonight: 'held', held: ['0:15: the voice says Me, the tab says Moi'] }]) }, feedback: feedback({ suggestions: [sg] }) }), NOW).admin.filter((a) => a.tutorial);
+    const apart = cards(pauses);
+    expect(apart.map((a) => [a.kind, a.who])).toEqual([['fixFailed', 'you'], ['held', 'claude']]);
+    expect(apart[0]!.problem).toMatchObject({ languages: ['*'], also: [] });
+    // The look saw the pauses in the French film too: one problem, one card.
+    const one = cards({ ...pauses, seenIn: { fr: at(0) } });
+    expect(one.map((a) => a.kind)).toEqual(['fixFailed']);
+    expect(one[0]!.problem!.also).toMatchObject([{ kind: 'held', language: 'fr' }]);
+  });
+
+  it('gives a stopped change the two answers a person has: keep the video, or tell Claude', () => {
+    const failed = suggestion({ id: 's1', kind: 'voice', language: null, decision: 'accepted', decidedAt: at(30), fix: { state: 'failed', pr: null, at: at(29), run: null, note: 'Nobody could hear the film.' } });
+    const board = (...list: NonNullable<VideosInput['feedback']>['suggestions']) => videoBoard(input({ feedback: feedback({ suggestions: list }) }), NOW);
+    const card = (b: ReturnType<typeof videoBoard>) => b.admin.find((a) => a.kind === 'fixFailed');
+    expect(card(board(failed))).toMatchObject({ keep: 's1', fixApp: 's1', retry: expect.any(String), stopped: { why: 'unknown' } });
+    // A look since then named the choice: that is why it waits, and the same try again answers nothing.
+    const asked = card(board({ ...failed, waits: { at: at(1), why: 'You must choose if the voice stays.' } }))!;
+    expect(asked).toMatchObject({ keep: 's1', next: 'You must choose if the voice stays.', stopped: { why: 'needsChoice', label: 'A person must choose' } });
+    expect(asked.retry).toBeUndefined();
+    expect(asked.fixApp).toBeUndefined();
+    // Told: the video no longer waits on a person. A pull request closed with no merge answers nothing.
+    const told = suggestion({ id: 's2', kind: 'instruction', language: 'en', madeAt: at(2), decision: 'accepted', decidedAt: at(2) });
+    const keys = (b: ReturnType<typeof videoBoard>) => b.videos.find((v) => v.language === 'en' && v.tutorial === failed.tutorial)!.states.map((s) => s.key);
+    expect(keys(board(failed))).toContain('fixFailed');
+    expect(keys(board(failed, told))).not.toContain('fixFailed');
+    const closed = board(failed, { ...told, fix: { state: 'closed', pr: 5, at: at(1), run: null, note: null } });
+    expect(keys(closed)).toContain('fixFailed');
+    expect(card(closed)).toMatchObject({ who: 'you' });
+  });
+
   it('ends the problem when the admin said to keep the video as it is: no card waits', () => {
     const failed = suggestion({ id: 's1', kind: 'screen', decision: 'accepted', decidedAt: at(30), fix: { state: 'failed', pr: null, at: at(29), run: null, note: 'A person must look at the frames.' } });
     const kept = suggestion({ id: 's2', kind: 'instruction', language: 'en', title: 'Claude could not make the change', detail: 'Keep as is.', madeAt: at(2), decision: 'accepted', decidedAt: at(2), problem: 's1',
