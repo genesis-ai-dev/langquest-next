@@ -59,23 +59,23 @@ import { fileURLToPath } from 'node:url';
 import { limit } from './flow.mjs';
 import { oldPathsOf, pathsOf, runUrl } from './tutorial-review.mjs';
 import { isClosedState, ISSUE_PREFIX, KEY } from './watch-model.mjs';
-import { ENDED, gate, gateInput, github as githubAs, graphql, LABELS, MERGE_MARK, filmsMergeAlone, MERGE_TRIES, TEAM_WORKS, pictureOf, PICTURES, planNext, planOf, PROBE_TEST, readsOf, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, toDraft, toWaiting, TRIES, triesOf, withTry } from './agent-team.mjs';
+import { ENDED, gate, gateInput, github as githubAs, graphql, LABELS, MERGE_MARK, MERGE_TRIES, TEAM_WORKS, pictureOf, PICTURES, planNext, planOf, PROBE_TEST, readsOf, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, toDraft, toWaiting, TRIES, triesOf, withTry } from './agent-team.mjs';
 import { backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComment, isObj, ISSUE_ID, issueDescription, knownComment, lookedOf, agentIssueLooked, agentIssuesToAdd, claudeTakes, nightlyNoResult, noteReopenComment, openState, plural, prioritiesToSend, redact, statesToSend, text } from './user-issues-text.mjs';
 import { issuesDoor } from './issues-door.mjs';
 import { LINEAR_DAYS, watchIssues } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
 import { keptLogs, saveLogs } from './user-issues-logs.mjs';
 import { FILM_STILL, filmStillOf } from './film-still.mjs';
-import { askStrategist, needsPlan, planSummary } from './user-issues-plan.mjs';
+import { askStrategist, needsPlan, planSummary, RAISED_MARK, raisedComment, toRaise } from './user-issues-plan.mjs';
 import { messagesOf, refusedOf } from './claude-usage.mjs';
-import { branchComment, cardInLinear, closedSaid, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, fixPullsWaiting, FIX_PULLS_MAX, notesForClaude, notesWhilePullsWait, orderForClaude, orderWhilePullsWait, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
+import { branchComment, cardInLinear, closedSaid, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, againComment, filmsToTake, goesFirst, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, fixPullsWaiting, FIX_PULLS_MAX, notesForClaude, orderForClaude, orderWhilePullsWait, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
 export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, openState, prioritiesToSend, redact, statesToSend, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
 export { LINEAR_DAYS, statusFor, watchIssues } from './user-issues-linear.mjs';
 export { API, AUDIENCE, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, phoneFacts, PHONES_PER_KIND, privateOf, quotedBySomeone, withEvidence } from './user-issues-evidence.mjs';
 export { askOf, BUILD_LINE, buildReads, kindLogs, LOGS_BATCH, LOGS_DAY, LOGS_KINDS, LOGS_MINUTES, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs } from './user-issues-logs.mjs';
-export { branchComment, cardInLinear, cardOf, cardText, checkFix, checkResults, CHOICES, choicesOf, dropMergeClaims, dueToTake, FIX_LIMITS, FIX_MAX, FIX_REFUSED, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, ISSUE_OF_BRANCH, lessonOf, LINEAR_CHANGES, linearChanges, noFixComment, noteAnswer, noteIdsOf, FILM_FAULTS_MAX, notesToTake, notesForClaude, notesWhilePullsWait, notMerging, OPEN_AGAIN, orderToTake, orderForClaude, orderWhilePullsWait, fixPullsWaiting, FIX_PULLS_MAX, PICTURE_SPEC, planReads, planRecord, PRIORITY_NAMES, READ_CELL, READ_ROWS, refusedWhy, repairOf, repairsOf, retryComment, researchToTake, untriedToTake, updateComment, WATCH_SCRIPTS, whyInOrder } from './user-issues-fix.mjs';
+export { branchComment, cardInLinear, cardOf, cardText, checkFix, checkResults, CHOICES, choicesOf, dropMergeClaims, dueToTake, FIX_LIMITS, FIX_MAX, FIX_REFUSED, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, ISSUE_OF_BRANCH, lessonOf, LINEAR_CHANGES, linearChanges, noFixComment, noteAnswer, noteIdsOf, FILM_FAULTS_MAX, filmsToTake, goesFirst, hurtsTeams, notesToTake, notesForClaude, notMerging, OPEN_AGAIN, orderToTake, orderForClaude, orderWhilePullsWait, fixPullsWaiting, FIX_PULLS_MAX, PICTURE_SPEC, planReads, planRecord, PRIORITY_NAMES, READ_CELL, READ_ROWS, refusedWhy, repairOf, repairsOf, retryComment, researchToTake, untriedToTake, updateComment, WATCH_SCRIPTS, whyInOrder } from './user-issues-fix.mjs';
 
 export { oldPathsOf, pathsOf };
 
@@ -90,10 +90,11 @@ async function captureLogs(dir) {
 }
 
 /**
- * How many of the fix team's pull requests are open (fixPullsWaiting), read with the job's own read-only token.
+ * How many of the fix team's pull requests wait (fixPullsWaiting), read with the job's own read-only token: those
+ * whose issue is still open. When the issues cannot be read, each open pull request counts.
  * 0 when GitHub cannot say: a failed read never stops the fix team.
  */
-async function fixPullsOpen() {
+async function fixPullsOpen(api) {
   try {
     let pulls = [];
     for (let page = 1; page <= 5; page += 1) {
@@ -102,7 +103,9 @@ async function fixPullsOpen() {
       pulls = pulls.concat(got.json);
       if (got.json.length < 100) break;
     }
-    return fixPullsWaiting(pulls);
+    const closed = await api.states(fixPullsWaiting(pulls)).then((read) => read.filter((i) => isClosedState(i.state)).map((i) => i.identifier)).catch(() => []);
+    if (closed.length) console.log(`${closed.join(', ')}: closed, so the open pull request of its fix does not count as one that waits`);
+    return fixPullsWaiting(pulls, closed).length;
   } catch (e) {
     console.log(`::warning::could not count the fix pull requests that wait (${e instanceof Error ? e.message : e}); new fixes start as before`);
     return 0;
@@ -129,10 +132,12 @@ async function fetchWatch(dir) {
   // Issues closed are closed for the watch before anything is looked at, so a fixed
   // problem is neither commented on as grown nor handed to Claude.
   if (watch.issues?.length) {
-    const read = await linearClient().states(watch.issues.map((i) => i.issue));
+    // The issues in the order too: the research's have no kind of the watch's, and their priority says which go first.
+    const waits = (Array.isArray(watch.order) ? watch.order : []).filter((o) => !watch.issues.some((i) => i.issue === o.issue));
+    const read = [...(await linearClient().states(watch.issues.map((i) => i.issue))), ...(waits.length ? await linearClient().states(waits.map((o) => o.issue)) : [])];
     const states = statesToSend(watch.issues, read, gitMerges());
     // Each open issue's priority, for the order the fix team takes them (docs/agent-team.md "Which issue Claude takes first").
-    const priorities = prioritiesToSend(watch.issues, read);
+    const priorities = prioritiesToSend([...watch.issues, ...waits], read);
     if (states.length || priorities.length) {
       const done = await call('POST', { sha: headSha(), runUrl: runUrl(process.env), looked: [], grew: [], states, priorities });
       for (const s of states) console.log(`${s.issue} is ${s.state}: ${s.closed ? `closed for the watch${s.fixedBy ? `, fixed by PR ${s.fixedBy}` : ''}` : 'open'}`);
@@ -332,11 +337,9 @@ async function file(dir) {
     }
   }
   // An admin's instruction goes first (docs/agent-team.md "Which issue Claude takes first").
-  // While more than FIX_PULLS_MAX of the team's fixes wait for a developer, a fault that Claude's look at the films
-  // handed over starts only when its fix may merge alone (filmsMergeAlone): otherwise it would wait too.
-  const waitingPulls = off ? 0 : await fixPullsOpen();
+  const waitingPulls = off ? 0 : await fixPullsOpen(api);
   const pullsFull = waitingPulls > FIX_PULLS_MAX;
-  const notes = notesWhilePullsWait(notesForClaude(watch.notes), waitingPulls, filmsMergeAlone());
+  const notes = notesForClaude(watch.notes);
   const noted = off ? { fixes: [], taken: [] } : notesToTake(notes, []);
   // The issues other agents filed that the watch does not know yet: each a kind of its own, filed under its issue, so
   // the fix team takes it in the order, as any other issue (docs/agent-team.md "Issues other agents found"). A nightly
@@ -371,17 +374,25 @@ async function file(dir) {
       return null;
     });
   }
-  // While more than FIX_PULLS_MAX of the team's fixes wait for a developer, no new fix starts but what a person sent:
-  // the instructions above and the pull requests `follow` hands back go on (Caleb Koster, 2026-12-21).
-  if (pullsFull) console.log(`${waitingPulls} fix pull requests wait for a developer (more than ${FIX_PULLS_MAX}): no new fix starts but what a person sent`);
+  // While more than FIX_PULLS_MAX of the team's fixes wait for a developer, no new fix starts but what a person sent and
+  // what can hurt the teams: the instructions above and the pull requests `follow` hands back go on (Caleb Koster, 2026-12-21, 2026-12-26).
+  if (pullsFull) console.log(`${waitingPulls} fix pull requests wait for a developer (more than ${FIX_PULLS_MAX}): no new fix starts but what a person sent and what can hurt the teams`);
   // Who takes it, Claude or a person: the approved flow's check `who`.
   if (order) order = orderWhilePullsWait(orderForClaude(order), waitingPulls);
   let handed = [];
   if (order) {
-    const got = orderToTake(order, noted.fixes);
-    noted.fixes.push(...got.take);
-    handed = got.handed;
-    for (const id of got.take) {
+    // What a person sent and what can hurt the teams, then one fault that a film check found, then the rest of the order.
+    const first = orderToTake(order.filter(goesFirst), noted.fixes);
+    noted.fixes.push(...first.take);
+    const films = filmsToTake(notes, noted.fixes, waitingPulls);
+    if (films.taken.length) {
+      await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], states: [], notes: films.taken.map((n) => ({ id: n, taken: true })) });
+      noted.fixes.splice(0, noted.fixes.length, ...films.fixes);
+    }
+    const rest = orderToTake(order, noted.fixes);
+    noted.fixes.push(...rest.take);
+    handed = [...first.handed, ...rest.handed];
+    for (const id of [...first.take, ...rest.take]) {
       const o = order.find((x) => x.issue === id);
       console.log(`${id}: number ${order.indexOf(o) + 1} of ${order.length} in the order (${o.from}): ${whyInOrder(o)}`);
     }
@@ -1308,11 +1319,33 @@ async function strategy(dir) {
   const linearPath = join(dir, 'linear.json');
   const linear = existsSync(linearPath) ? (readJson(linearPath).issues ?? []) : [];
   const made = await askStrategist({ order: watch.order, linear, token });
+  await raiseForTeams(linearClient(), toRaise(made.teams, linear), runUrl(process.env));
   const done = await call('POST', { runUrl: runUrl(process.env), plan: made }, '?strategy=1');
   if (done?.kept !== true) throw new Error('the Worker did not keep the plan');
   // Only ids, areas and counts in this public log: the plan's lines are on the ops dashboard.
   console.log(`the strategist made a new plan (${need.why}).`);
   console.log(planSummary(made));
+}
+
+/**
+ * Sets the priority of the issues that can hurt the teams to High, so the order takes them first (goesFirst), and says
+ * why on each. One time for an issue (RAISED_MARK): a person who sets it lower again has the last word.
+ */
+export async function raiseForTeams(api, ids, run) {
+  const raised = [];
+  for (const id of ids) {
+    try {
+      const said = await api.comments(id);
+      if (said.some((c) => c.includes(RAISED_MARK))) continue;
+      await api.comment(id, raisedComment(run));
+      await api.update(id, { priority: 2 });
+      raised.push(id);
+    } catch (e) {
+      console.log(`::warning::could not raise the priority of ${id} (${e instanceof Error ? e.message : e})`);
+    }
+  }
+  if (raised.length) console.log(`${raised.join(', ')}: priority High, since it can hurt the teams`);
+  return raised;
 }
 
 async function threadNote() {

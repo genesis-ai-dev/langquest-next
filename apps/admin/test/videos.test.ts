@@ -227,6 +227,12 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
     expect(en(b).marks.find((m) => m.kind === 'fix')).toMatchObject({ text: 'Fix no change needed', detail: { lines: ['Say "Language" in full', 'Why: Step 3 already says Language.'] } });
   });
 
+  it('says until when the changes to a video collect, and never that it is up to date', () => {
+    const b = videoBoard(input({ status: { en: status([{ tonight: 'waits', until: '2027-01-05T20:00:00Z' }]) } }), NOW);
+    expect(en(b).states).toEqual([{ key: 'collects', text: 'Changes collect, filmed from Jan 5', level: 'info' }]);
+    expect(b.admin.filter((a) => a.kind !== 'paused')).toEqual([]);
+  });
+
   it('says a screen change slots a video for tonight\'s check', () => {
     const slot = { sha: 'd'.repeat(40), pr: 455, subject: 'Merge pull request #455', screens: ['Language'] };
     const b = videoBoard(input({ status: { en: status([{ slots: [slot] }]) } }), NOW);

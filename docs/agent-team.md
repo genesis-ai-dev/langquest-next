@@ -53,7 +53,7 @@ flowchart TD
 | Pictures | job `picture` | none: Playwright in the UI suite's local stack | run the manager's steps to a screen on main, then on main with the patch, and keep one picture each time | hold a secret, write a cache, show a person's work (the world is the suite's fixture world) |
 | Reviewer | job `vet` | `opus` | read the change and the checkout, look at the two pictures, write `verdict.json` | see the issue or what a person wrote, change the patch |
 | Gate | job `open` | none: `gate()` in `scripts/agent-team.mjs` | open the pull request, turn on its merge | be changed by a fix (`FIX_REFUSED`) |
-| Twins lead | job `research`, one time each day, its own session (`scripts/research-run.mjs twins`) | `opus` | read the team's own words, each fix's change and the code, plan the scouts, check their places, write `report.json` | change code, see what a person wrote, run a shell, reach the network |
+| Twins lead | job `research`, one time each week, its own session (`scripts/research-run.mjs twins`) | `opus` | read the team's own words, each fix's change and the code, plan the scouts, check their places, write `report.json` | change code, see what a person wrote, run a shell, reach the network |
 | Twins scouts | their own sessions, side by side, after the lead's plan | `haiku` or `sonnet`, as the lead chooses for each search | read the code, write their notes | what the lead cannot |
 
 The skill `.agents/skills/user-issues/SKILL.md` holds each agent's
@@ -63,7 +63,7 @@ a change before it merges", "The research team").
 The manager fixes each place its twin finder found with the same mistake in
 the same change, when it confirmed the place and the repair is the same. It
 lists only the other places in `twins`, which the research reads the next
-day (`docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md`).
+Sunday (`docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md`).
 
 ## The rule
 
@@ -78,7 +78,12 @@ checks each one in code.
    holds a test. For a display fix the proof is two pictures in place of
    the test (below).
 4. The change stays in `apps/mobile/src`, `apps/admin/src`,
-   `packages/core/src`, and tests in `apps/*/test` and `packages/*/test`.
+   `packages/core/src`, tests in `apps/*/test` and `packages/*/test`, and what
+   a fix of a screen must change with it: the web app's UI tests in
+   `e2e/ui` (a numbered test or its helpers, never the files that every UI
+   test runs on, nor the sign-in and account helpers), their list in
+   `docs/ui-test-suite`, and a raise of at most 1,000 bytes of the web app's
+   size limit (`pathRefusal()`; `docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).
 5. Typecheck and the tests nearest the change ran and passed (for a display
    fix: typecheck passed and no test failed).
 6. The reviewer agrees.
@@ -532,11 +537,14 @@ merge that did not fix it starts it again
 
 While more than `FIX_PULLS_MAX` (10) of the team's pull requests
 (`user-issue/lan-N`) are open, no new fix starts from the order but what a
-person sent (`sent`); the admins' instructions and the pull requests handed
+person sent (`sent`) and what can hurt the teams (priority Urgent or High,
+`goesFirst()`); a pull request whose issue is closed waits for no one and
+does not count. The admins' instructions and the pull requests handed
 back to get into main go on (`orderWhilePullsWait()`,
 `docs/decisions/2026-12-21-no-new-fix-while-ten-fixes-wait.md`). A fault that
-a film check found goes on too, but only while `films` is `on`
-(`notesWhilePullsWait()`): its fix then merges alone and adds none that waits.
+a film check found starts only while 10 or fewer wait, at most one in a run,
+after what people sent and what can hurt the teams (`filmsToTake()`,
+`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).
 Inside each part the order is the issue's priority (Urgent, High, Medium or none, Low), then
 the most people of one of its kinds in 7 days, then how many kinds point to
 it, then how many places the research found with the same mistake, then
@@ -566,7 +574,12 @@ copied from the strategist of the prayer-robin app).
    only each issue's title, the first lines of its card and the order's
    facts. It writes groups: the issues that look like one cause, the lead
    to fix first, a short area ("uploads"), and its guess of the cause.
-   Every issue is in one group; an issue alone is a group of one.
+   Every issue is in one group; an issue alone is a group of one. It also
+   names at most 5 issues that can hurt the teams (`teams`): work can be
+   lost, a person cannot do the work, or the app says that work is safe when
+   it is not. The watch sets their priority to High once, with a comment on
+   the issue (`raiseForTeams()`). A priority that a person sets after that
+   stays.
 3. The Worker keeps the plan in `ops.user_issue_strategies` (30 days). The
    order reads the newest plan younger than 36 hours. Inside each part of
    the order, the plan's groups go in the plan's order, the lead first.
@@ -580,8 +593,8 @@ copied from the strategist of the prayer-robin app).
    proved (skill user-issues, "When the issue is in a group of the
    strategist's plan").
 
-The plan is a guess from titles. It changes only the order and what goes
-together in one run. The issues get no parent issue from it: a parent issue
+The plan is a guess from titles. It changes only the order, what goes
+together in one run, and that one raise of a priority. The issues get no parent issue from it: a parent issue
 comes only after the fix team proves a shared cause. A failed call, or a
 plan the Worker refuses, leaves the order as it was. The job log shows
 only ids and counts; the plan's words are in the database
@@ -704,7 +717,7 @@ flowchart LR
 
 ## The research team
 
-The fix team repairs one issue in one place. One time each day (13:23 UTC,
+The fix team repairs one issue in one place. One time each week (Sunday 13:23 UTC,
 or a manual run of `user-issues.yml` with `research` on) the job `research`
 looks for the same mistake in the other places, before a person hits it,
 and presents what it finds on the ops dashboard.

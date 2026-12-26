@@ -900,9 +900,9 @@ export function researchAlerts(r: Research): Alert[] {
   const waiting = researchWaiting(r).length;
   if (waiting) out.push({ level: 'watch', key: 'research-waits', ...many(waiting), text: `${plural(waiting, 'research item')} ${waiting === 1 ? 'waits' : 'wait'} for a developer (Research).` });
   const newest = r.reports?.[0];
-  // The run is each day at 13:23 UTC: two days with no new report means it stopped. Before its first report there
+  // The run is each Sunday at 13:23 UTC: 8 days with no new report means it stopped. Before its first report there
   // is nothing to say (a failed run is the workflow's own line).
-  if (newest && Date.now() - Date.parse(newest.at) > 50 * 3_600_000) out.push({ level: 'watch', key: 'research-stopped', text: 'The research team wrote no report in 2 days (Research).' });
+  if (newest && Date.now() - Date.parse(newest.at) > 8 * 86_400_000) out.push({ level: 'watch', key: 'research-stopped', text: 'The research team wrote no report in 8 days (Research).' });
   return out;
 }
 

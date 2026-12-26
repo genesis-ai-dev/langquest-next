@@ -15,6 +15,7 @@ import { HOVER_CSS, HOVER_LOGIC, HOVER_SCRIPT } from './pageHover';
 import { REF_CSS, REF_LOGIC, REF_SCRIPT } from './pageRefs';
 import { START_CSS, START_LOGIC, START_SCRIPT } from './pageStart';
 import { ICONS, MENU_SCRIPT, NAV, SHELL_CSS, SHELL_LOGIC, SHELL_SCRIPT } from './pageShell';
+import { DAY_CSS, DAY_LOGIC, DAY_SCRIPT } from './pageDay';
 import { OVERVIEW_CSS, OVERVIEW_LOGIC, OVERVIEW_SCRIPT } from './pageOverview';
 import { SYSMAP_CSS, SYSMAP_LOGIC, SYSMAP_SCRIPT } from './pageSysMap';
 import { FIX_CSS, FIX_LOGIC, FIX_SCRIPT } from './pageFixes';
@@ -62,7 +63,7 @@ import { GLANCE, METRICS } from './sources/history';
 /** The style element's parts, in order: the page's own first, then each part's. */
 export const CSS_PARTS: readonly string[] = [
   BASE_CSS,
-  SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS, IX_CSS,
+  SHELL_CSS, START_CSS, OVERVIEW_CSS, DAY_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS, IX_CSS,
   CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, GROWTH_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
   SEND_CSS, STEPS_CSS, WORK_CSS, LIVE_CSS, TRACK_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
   LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, VS_CSS, VR_CSS, LIMIT_CSS, PLAN_CSS, SM_CSS
@@ -93,6 +94,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   heading('the menu and the top line (pageShell.ts), and the Overview (pageOverview.ts)'),
   constant('NAV', NAV), constant('SHAPES', ICONS, true), constant('STAGES_TITLE', STAGES_TITLE),
   SHELL_LOGIC, SHELL_SCRIPT, OVERVIEW_LOGIC, OVERVIEW_SCRIPT,
+  heading('your list for today, at the top of the Overview (pageDay.ts)'),
+  DAY_LOGIC, DAY_SCRIPT,
   heading('the map of the videos and the issues, which a person can change (pageStageMap.ts, apps/admin/map)'),
   constant('STAGE_MAP_VERSION', STAGE_MAP_VERSION), constant('WORK_CSS', WORK_CSS), SM_LOGIC, SM_SCRIPT,
   heading('each line\'s Linear issue and fix, and the lines resolved (pageFixes.ts)'),

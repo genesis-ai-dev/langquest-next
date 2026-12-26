@@ -74,6 +74,7 @@
         "does": "Films the video in each language.",
         "when": "Every day at 1:10 PM, and Film now",
         "max": "5 languages together",
+        "days": "14 days",
         "limit": "5 hours",
         "merges": false
       },

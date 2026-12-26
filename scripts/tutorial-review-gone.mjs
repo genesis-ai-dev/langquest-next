@@ -51,7 +51,7 @@ export function goneRefusal(entry, s, status, mergedAt) {
   const video = (status?.videos ?? []).find((x) => x?.tutorial === s?.tutorial);
   const since = Date.parse(s?.madeAt ?? '');
   // When the newest film that got to its end was made: a held one is made in the run itself.
-  const filmed = video?.tonight === 'held' ? triedAt(video, status) : ['filmed', 'same'].includes(video?.tonight) ? Date.parse(video.film?.filmedAt ?? '') : NaN;
+  const filmed = video?.tonight === 'held' ? triedAt(video, status) : ['filmed', 'same', 'waits'].includes(video?.tonight) ? Date.parse(video.film?.filmedAt ?? '') : NaN;
   // No fault at all: the app does this on purpose, as lines of it show, which the second Claude reads.
   if (entry?.lines) return null;
   if (entry?.sha) {
