@@ -702,6 +702,9 @@
       "referenceHelp": "打开提供给译者的圣经、学习指南、问题和关键词。",
       "flowsHelp": "打开检查录音的各种方式，以及每种语言用的是哪一种。",
       "rolesHelp": "打开各个角色，以及每个角色允许做什么。",
+      "connect": "连接应用",
+      "connectSub": "生成访问令牌",
+      "connectHelp": "打开一个页面，在那里为其他应用生成访问令牌，并查看地址和示例。",
       "counts": {
         "study_other": "{{count, number}} 份学习指南",
         "questions_other": "{{count, number}} 组问题",
@@ -4348,6 +4351,8 @@
       "backAgainToLeave": "再按一次返回即可退出 LangQuest",
       "languageExplorer": "世界语言及其代码",
       "languageExplorerNewTab": "世界语言及其代码，在新标签页中打开",
+      "connect": "连接",
+      "connectNewTab": "连接应用：生成访问令牌，在新标签页中打开",
       "tabBadge": "{{tab}}，{{badge, number}}",
       "badgeMax": "{{max, number}}+"
     },
@@ -4692,7 +4697,6 @@
     "referenceUnavailable": "它的部分参考音频现在无法下载，联网后可以播放。",
     "key": {
       "title": "下载按钮的含义",
-      "help": "显示经段下载按钮上每个标记的含义。",
       "noneSub": "未保存。点按它，把这个经段的录音和参考资料保存在本设备上。",
       "downloadingSub": "它的文件正在下载。请保持联网，直到按钮变绿。",
       "partial": "这里只有部分文件",

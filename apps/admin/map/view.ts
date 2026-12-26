@@ -179,7 +179,9 @@ export class View {
     const waits = (n: number, words: string, round: boolean, notUp = 0) => (n ? `<div class="wait" data-of="${round ? 'issues' : 'videos'}"><span>${words}</span><small>${notUpHtml(notUp)}</small>${marksHtml(n, round, undefined, notUp, editor.signs.bands(stage.id, round))}</div>` : '');
     const videoWords = kind.like === 'end' ? `${videos} videos` : `${videos} ${videos === 1 ? 'video waits' : 'videos wait'}`;
     const exits = stage.exits.map((e) => `<li data-e="${esc(e.id)}"${this.heldRow === `${stage.id}/${e.id}` ? ' class="held"' : ''}>${esc(e.label)}<span class="port${e.to ? '' : ' open'}"></span></li>`).join('');
-    return `<div><div class="k">${icon(kind.like)}<span>${esc(kind.name)}${kind.like === 'check' && stage.settings.by === 'Claude' ? ' by Claude' : ''}</span>${sign}</div>`
+    // With Run now beside it, the kind of the stage has no room for who does it; the line under the name says it.
+    const run = editor.videos?.run(stage.id) ?? '';
+    return `<div><div class="k">${icon(kind.like)}<span>${esc(kind.name)}${kind.like === 'check' && stage.settings.by === 'Claude' && !run ? ' by Claude' : ''}</span>${run}${sign}</div>`
       + `<b>${esc(stage.name)}</b>${stage.line ? `<small>${esc(stage.line)}</small>` : ''}`
       + waits(videos, videoWords, false, editor.live.notUp?.[stage.id]) + waits(issues, `${issues} ${issues === 1 ? 'issue waits' : 'issues wait'}`, true)
       + `${exits ? `<ul>${exits}</ul>` : ''}</div>${editor.signs.flag(stage.id)}`;

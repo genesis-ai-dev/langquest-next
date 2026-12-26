@@ -487,7 +487,7 @@ PAGE_BLOCKS.tutorials = () => {
     '<span class="lchip' + (l.issues ? ' warn' : !l.nightly ? ' off' : ' ok') + '" data-help="' + esc((!l.nightly ? 'Filming is paused.' + (l.issues ? ' ' : '') : '') + (l.issues ? countOf(l.issues, 'thing waits', 'things wait') + ' on you.' : l.nightly ? 'Every video is in order.' : '')) + '">' +
     esc(l.language) + (l.issues ? ' · ' + num(l.issues) : '') + '</span>').join('') + '</div>') : '';
   const stages = videoStagesHtml(d);
-  return (stages ? block('Where every video is', 0, '', stages) : '') + tabStrip('Where the work is', 'vtab', VIDEO_TABS, t.count, 'you') + langs;
+  return (stages ? block('When each stage works next', 0, '', stages) : '') + tabStrip('Where the work is', 'vtab', VIDEO_TABS, t.count, 'you') + langs;
 };
 PAGE_YOU.tutorials = () => { const d = okData(results, 'videos'); return d ? videoTabs(d, null).count.you || 0 : null; };
 PAGE_SAY.tutorials = () => {

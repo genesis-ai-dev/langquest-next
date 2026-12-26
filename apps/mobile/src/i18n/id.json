@@ -702,6 +702,9 @@
       "referenceHelp": "Membuka Alkitab, panduan studi, pertanyaan, dan kata kunci yang disediakan bagi penerjemah.",
       "flowsHelp": "Membuka cara-cara rekaman diperiksa, dan cara yang dipakai setiap bahasa.",
       "rolesHelp": "Membuka peran-peran, dan apa yang boleh dilakukan seseorang dengan masing-masing peran.",
+      "connect": "Hubungkan aplikasi",
+      "connectSub": "Buat token akses",
+      "connectHelp": "Membuka halaman untuk membuat token akses bagi aplikasi lain, beserta alamat dan contohnya.",
       "counts": {
         "study_other": "{{count, number}} panduan studi",
         "questions_other": "{{count, number}} kumpulan pertanyaan",
@@ -4348,6 +4351,8 @@
       "backAgainToLeave": "Tekan “Kembali” sekali lagi untuk keluar dari LangQuest",
       "languageExplorer": "Bahasa-bahasa dunia dan kodenya",
       "languageExplorerNewTab": "Bahasa-bahasa dunia dan kodenya, terbuka di tab baru",
+      "connect": "Hubungkan",
+      "connectNewTab": "Hubungkan aplikasi: buat token akses, terbuka di tab baru",
       "tabBadge": "{{tab}}, {{badge, number}}",
       "badgeMax": "{{max, number}}+"
     },
@@ -4692,7 +4697,6 @@
     "referenceUnavailable": "Sebagian audio referensinya tidak bisa diunduh sekarang. Bisa diputar dengan koneksi.",
     "key": {
       "title": "Arti tombol unduh",
-      "help": "Menampilkan arti setiap tanda pada tombol unduh perikop.",
       "noneSub": "Tidak disimpan. Ketuk untuk menyimpan rekaman dan bahan referensi perikop ini di perangkat ini.",
       "downloadingSub": "File perikop ini sedang diunduh. Tetap terhubung sampai tombolnya menjadi hijau.",
       "partial": "Hanya sebagian file di sini",

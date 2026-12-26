@@ -275,24 +275,6 @@ function BookRow(props: { b: BookSummary; filter: MapFilter; last: boolean; onPr
   );
 }
 
-/**
- * A quiet link that opens what each download button's mark means (`DownloadKey`), over an outline's sections: an
- * outline has no Filter, where a book's key is. The marks were defined nowhere a person looked (Carl, 2026-11-20).
- */
-function DownloadKeyLink() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <View style={styles.quietRow}>
-        <QuietIconLink icon="info" label={t('offline.key.title')} onPress={() => setOpen(true)} detail={t('offline.key.help')} />
-      </View>
-      <Sheet visible={open} title={t('offline.key.title')} onClose={() => setOpen(false)}>
-        <DownloadKey />
-      </Sheet>
-    </>
-  );
-}
-
 /** An outline language (lessons, stories): its folders and their items instead of books and chapters (MAP-6). */
 function OutlineMap(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; languageId: string; entries: Entry[]; forYou: Set<string> }) {
   const [limits, setLimits] = useState<Record<string, number>>({});
@@ -301,7 +283,6 @@ function OutlineMap(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; l
   const all = useMemo(() => props.entries.map((e) => e.unitId), [props.entries]);
   return (
     <>
-      {OFFERS_OFFLINE ? <DownloadKeyLink /> : null}
       {/* A save from a teammate's phone, a section's or a passage's: its sheet, or how the quiet room's sessions are doing,
           once over all the sections, as over a book's chapters (Carl, 2026-12-09). */}
       <NearbySaveBar ctx={props.ctx} languageId={props.languageId} unitIds={all} what={languageName(props.ctx.org.state, props.languageId)} />

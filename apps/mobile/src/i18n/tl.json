@@ -709,6 +709,9 @@
       "referenceHelp": "Binubuksan ang mga Bibliya, gabay sa pag-aaral, tanong at mga susing salita na iniaalok sa mga tagasalin.",
       "flowsHelp": "Binubuksan ang mga paraan ng pagsusuri sa mga rekording, at kung alin ang ginagamit ng bawat wika.",
       "rolesHelp": "Binubuksan ang mga tungkulin, at kung ano ang ipinapahintulot ng bawat isa.",
+      "connect": "Ikonekta ang isang app",
+      "connectSub": "Gumawa ng access token",
+      "connectHelp": "Nagbubukas ng pahina kung saan gagawa ka ng access token para sa ibang app, kasama ang address at isang halimbawa.",
       "counts": {
         "study_one": "{{count, number}} gabay sa pag-aaral",
         "study_other": "{{count, number}} gabay sa pag-aaral",
@@ -4490,6 +4493,8 @@
       "backAgainToLeave": "Pindutin ulit ang Back para umalis sa LangQuest",
       "languageExplorer": "Mga wika at code sa mundo",
       "languageExplorerNewTab": "Mga wika at code sa mundo, nagbubukas sa bagong tab",
+      "connect": "Ikonekta",
+      "connectNewTab": "Ikonekta ang isang app: gumawa ng access token, nagbubukas sa bagong tab",
       "tabBadge": "{{tab}}, {{badge, number}}",
       "badgeMax": "{{max, number}}+"
     },
@@ -4841,7 +4846,6 @@
     "referenceUnavailable": "Hindi pa ma-download ngayon ang ilan sa audio ng sanggunian nito. Nagpe-play ito kapag may koneksiyon.",
     "key": {
       "title": "Ang ibig sabihin ng mga button ng pag-download",
-      "help": "Ipinapakita ang ibig sabihin ng bawat marka sa button ng pag-download ng isang sipi.",
       "noneSub": "Hindi naka-save. I-tap ito para i-save sa device na ito ang mga rekording at sanggunian ng sipi.",
       "downloadingSub": "Dina-download na ngayon ang mga file nito. Manatiling nakakonekta hanggang maging berde ito.",
       "partial": "Ilang file lang ang narito",

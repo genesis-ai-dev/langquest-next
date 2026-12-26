@@ -20,7 +20,7 @@ export interface Live {
   cost: Record<string, number>;
   used: number;
   days: number;
-  /** Numbers of the flow that an admin set on the Tutorial videos page: they hold now, in place of the flow's. By stage. */
+  /** Numbers of the flow that an admin set at the stage: they hold now, in place of the flow's. By stage. */
   set?: Record<string, { max: number }>;
   /** How a stage did, in short sentences. */
   facts: Record<string, string[]>;

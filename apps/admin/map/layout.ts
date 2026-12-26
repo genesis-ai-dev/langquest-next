@@ -32,7 +32,7 @@ export function placesOf(map: StageMap): Record<string, string> {
   ]));
 }
 
-/** The approved flow with the numbers that an admin set on the Tutorial videos page (Live.set), which hold now. */
+/** The approved flow with the numbers that an admin set at a stage (Live.set), which hold now. */
 export function withNumbers(flow: StageMap, set: Record<string, { max: number }> = {}): StageMap {
   return { ...flow, stages: flow.stages.map((s) => {
     const n = set[s.id]?.max;

@@ -616,7 +616,7 @@ export function GroupDownloadButton(props: {
 /**
  * Every mark a download button can show, drawn as the buttons draw it, with
  * what it means: the map's key for them (Carl, 2026-11-20: the marks were
- * defined nowhere). Opened from a book's screen and from Filter.
+ * defined nowhere). A Bible book's Filter shows it.
  */
 export function DownloadKey() {
   const marks: { look: OfflineLook; sub: string }[] = [
