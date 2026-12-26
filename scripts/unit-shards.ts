@@ -19,6 +19,8 @@ export const SLOW_SECONDS: Record<string, number> = {
   // 2026-12-24: whole rooms of phones on simulated time.
   'scripts/fleetRooms.test.ts': 8,
   'apps/mobile/test/i18n.test.ts': 6.7,
+  // 2026-12-26: 80 turns that each find the way of every line of the stage map.
+  'apps/admin/test/stageMapLines.test.ts': 6,
   'scripts/library-seed.test.ts': 5.1,
   'packages/sync/test/languageSessionFiles.test.ts': 2.7,
   'packages/core/test/incrementalViews.test.ts': 2,

@@ -402,16 +402,35 @@ accepted change that stopped the same way (`fix.state` `failed`), whoever
 accepted it, while `fix.tries` is less than 3 and Claude does not try it
 again by itself: the `check` step names each. Look at the
 newest film's state and pictures, and at main, not only at the suggestion's
-own words. Put each in one of four lists
-(docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md):
+own words. Put each in one of five lists
+(docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md).
+
+**A new film ends the wait for a person**
+(docs/decisions/2026-12-26-each-filming-answers-the-open-problems.md). Each
+filming looks for the open problems in the new film. Its answers are the
+video's `open.answers` in `films/status-<language>.json`: the suggestion's
+`id`, `state` (`there`, `gone`, or `unseen` when no still shows it) and `why`,
+which names the still. Read them first. When a video was filmed again after a
+`script` or `screen` suggestion was found, no person answers it any more. You
+do, in this look: make the change you recommend (`accept`), say with proof
+that it is over (`gone`, `mended`), or leave the video as it is (`keep`). When
+two ways are both good and the video already shows one, `keep` it. When a
+viewer needs what is left out, or the screen and the words do not agree,
+`accept` it. The `check` step lists each `waits` that is yours to answer. It
+does not list what still waits for a person: a choice about the app (`code`),
+how a voice sounds, what an admin edited, what a comment asked for, and what
+was found before 27 December 2026.
+
+The lists:
 
 - `gone`: the fault is no longer there, and you can prove it.
   `{ "suggestion": "<id>", "sha": "...", "why": "..." }`. `sha` is the
   change on main, made after the suggestion, that mended this very fault:
   find it with `git log` on the video's script, the app's part or the
   words, and read its lines. The video must have a film newer than that
-  change (the app's words need none). Leave `sha` out for one kind of fault
-  only: the video stopped, and its newest film now gets to its end. That a
+  change (the app's words need none). Leave `sha` out in two cases only: the
+  filming looked for this very problem and its `open` answer is `gone`; or
+  the video stopped, and its newest film now gets to its end. That a
   newer film was not held is NO proof: the frame check does not see the same
   faults each time. On 22 December 2026, 8 of 22 issues closed for that
   reason alone while the fault was still in the film. When the script's step
@@ -431,7 +450,13 @@ own words. Put each in one of four lists
   `accept` when the fault is still there. "The fix is made, wait for a new
   film" and "you can reject this card" are never a `waits`: a person has
   nothing to choose there.
-- `accept`: the fault is there and it is clear by the rule above.
+- `keep`: the video was filmed again since, and it is good as it is.
+  `{ "suggestion": "<id>", "why": "..." }`, at most 300 characters, says for
+  people why ("Both ways show the player. The whole card is easier to see.").
+  Only for a choice between two good ways, never for a fault. A second Claude
+  must agree. The problem then ends, and `why` closes its issue.
+- `accept`: the fault is there and it is clear by the rule above, or the
+  video was filmed again and this is the change you recommend.
   `{ "suggestion": "<id>" }`; for a `code` suggestion about one language's
   words that names no `language`, add `"language": "fr"`. You make the
   change. With `"app": true` it is a fault of the app ("A fault of the
@@ -443,7 +468,8 @@ own words. Put each in one of four lists
   choice that main made since, is a good reason to try again. Never start the
   same try again. After its last try (the stage
   `change` of `scripts/flow.json` says how many) it is a developer's: leave it out.
-- `waits`: the fault is there and only a person can choose. `{ "suggestion":
+- `waits`: the fault is there, only a person can choose, and no newer film
+  made it yours. `{ "suggestion":
   "<id>", "why": "..." }`: in one plain sentence of 25 words or fewer, what
   the person must choose. The card shows it. "Not sure" is no reason: look
   again. To find out why a video's step does what it does is your work, never
@@ -456,7 +482,7 @@ problem. Accept one of them, the one whose fix mends them all, or give one
 `waits`: that answers for the others. The app's words are the exception: each
 language is its own fix, so accept one for each language. An `accept` with
 `"app": true` answers for the problem in every language. `gone` answers
-only for the suggestion it names. When a change to the problem is already on
+only for the suggestion it names, and so does `keep`. When a change to the problem is already on
 its way (accepted, and its `fix` is null, `working` or `open`), give the
 repeats no answer unless they are gone. The `check` step lists each problem
 you left out.
@@ -537,6 +563,9 @@ never a commit, a pull request's number or a video's id.
   "mended": [
     { "suggestion": "<waiting suggestion id>", "sha": "<40-hex commit on main>" },
     { "tutorial": "how-langquest-works", "sha": "<40-hex commit on main>" }
+  ],
+  "keep": [
+    { "suggestion": "<waiting suggestion id>", "why": "Both ways show the player. The whole card is easier to see." }
   ],
   "waits": [
     { "suggestion": "<waiting suggestion id>", "why": "You must choose if the video also shows a reviewer how to come back to the map." }
