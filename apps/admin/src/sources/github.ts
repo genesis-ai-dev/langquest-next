@@ -1,7 +1,7 @@
 import { WORKFLOW_RECHECK } from '../alertKinds';
 import { hoursAgo, ok, type Alert, type Section } from '../section';
 import { githubApi, type GitHubEnv } from './githubApi';
-import { NIGHTLIES } from './nightly';
+import { NIGHTLIES, parseLine } from './nightly';
 
 export { githubApi, type GitHubEnv };
 
@@ -28,6 +28,8 @@ interface Run {
   id: number; workflow: string; path?: string | undefined; status: string; conclusion: string | null; sha: string; at: string; url: string; event: string; number: number;
   /** A failed scheduled run of a nightly test workflow whose failed jobs the Nightly tests part says (sources/nightly.ts): no alert here. */
   nightly?: boolean;
+  /** A failed filming of the tutorial videos that got to its end in every language (saidByFilms): Tutorial videos says each video that failed or was held, no alert here. */
+  films?: boolean;
 }
 
 /**
@@ -106,6 +108,22 @@ export function saidByNightly(run: Pick<Run, 'event' | 'path'>, failedJobs: read
   return run.event === 'schedule' && n !== undefined && failedJobs.length > 0 && failedJobs.every((j) => n.covers.test(j));
 }
 
+/** The filming of the tutorial videos (docs/tutorial-videos.md). */
+const FILMING = '.github/workflows/tutorials.yml';
+
+/**
+ * Whether the Tutorial videos page already says why this filming failed. A video that failed or was held turns its
+ * language's job red and has a card of its own there, and the job then leaves the line "Passed" (nightly-report.mjs
+ * filmsStatus): the night got to its end and kept its films. Every failed job must have left that line. `lines` has
+ * the annotations of each failed job; one that broke, or stopped before it left a line, is still said here.
+ */
+export function saidByFilms(run: Pick<Run, 'path'>, lines: readonly (readonly Pick<Annotation, 'title' | 'message'>[])[]): boolean {
+  return run.path === FILMING && lines.length > 0 && lines.every((job) => {
+    const said = job.map((a) => parseLine(a.title, a.message)).filter((l) => l !== null);
+    return said.length > 0 && said.every((l) => !l.failed);
+  });
+}
+
 /** How long a merge may take to reach the web app before it counts as stuck: the export alone takes a few minutes. */
 export const DEPLOY_GRACE_H = 0.75;
 
@@ -125,7 +143,7 @@ export function codeAlerts(code: Code, now = Date.now()): Alert[] {
     out.push({ level: 'problem', key: 'needs-you', subject: n.what, text: `${n.what}: ${n.text} (GitHub workflow "${n.workflow}")`, link: n.link });
   }
   for (const r of code.runs) {
-    if (failedRun(r) && !r.nightly && !code.needsYou.some((n) => n.workflow === r.workflow)) {
+    if (failedRun(r) && !r.nightly && !r.films && !code.needsYou.some((n) => n.workflow === r.workflow)) {
       const recheck = WORKFLOW_RECHECK[(r.path ?? '').replace('.github/workflows/', '')];
       out.push({ level: 'watch', key: 'workflow-failed', subject: r.workflow, text: `GitHub workflow "${r.workflow}" failed on main (run ${r.number}, ${r.event}).`, link: r.url, ...(recheck ? { recheck } : {}) });
     }
@@ -148,7 +166,7 @@ export function needsYouOf(run: Run, annotations: readonly Annotation[]): NeedsY
   return [...out.values()];
 }
 
-/** How many of a run's failed jobs are read for annotations: each tutorials job says the same account's problem. */
+/** How many of a run's failed jobs are read for what needs a person: each tutorials job says the same account's problem. The filming's are all read, for saidByFilms. */
 const JOBS_READ = 3;
 
 /**
@@ -198,14 +216,16 @@ export async function codeSection(env: GitHubEnv & { APP_URL: string }, fetcher:
     if (commit) served = { ...commitTitle(commit.commit.message), at: commit.commit.committer?.date ?? null };
   }
   const latest = latestPerWorkflow([...runs].sort((a, b) => b.created_at.localeCompare(a.created_at)));
-  // A failed run's failed jobs: whether Nightly tests says them, and the first few read for what only a person can fix.
+  // A failed run's failed jobs: whether Nightly tests or Tutorial videos says them, and the first few read for what only a person can fix.
   // A source that cannot read them keeps the plain failure.
   const needsYou = (await Promise.all(latest.filter((r) => failedRun(r) && OWN_EVENTS.has(r.event)).map(async (run) => {
     const jobs = await gh<Jobs>(`/actions/runs/${run.id}/jobs?filter=latest&per_page=100`, 'GitHub jobs').catch(() => ({ jobs: [] }));
-    run.nightly = saidByNightly(run, jobs.jobs.filter((j) => j.conclusion !== null && FAILED_JOB.has(j.conclusion)).map((j) => j.name));
-    const read = jobs.jobs.filter((j) => j.conclusion === 'failure').slice(0, JOBS_READ);
-    const annotations = (await Promise.all(read.map((j) => gh<Annotation[]>(`/check-runs/${j.id}/annotations`, 'GitHub annotations').catch(() => [])))).flat();
-    return needsYouOf(run, annotations);
+    const failed = jobs.jobs.filter((j) => j.conclusion !== null && FAILED_JOB.has(j.conclusion));
+    run.nightly = saidByNightly(run, failed.map((j) => j.name));
+    const read = run.path === FILMING ? failed : failed.filter((j) => j.conclusion === 'failure').slice(0, JOBS_READ);
+    const annotations = await Promise.all(read.map((j) => gh<Annotation[]>(`/check-runs/${j.id}/annotations`, 'GitHub annotations').catch(() => [])));
+    run.films = saidByFilms(run, annotations);
+    return needsYouOf(run, annotations.flat());
   }))).flat();
   const code: Code = {
     repo: env.GITHUB_REPO,

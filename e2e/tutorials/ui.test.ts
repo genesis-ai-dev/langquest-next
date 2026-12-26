@@ -1,3 +1,5 @@
+import { UI_LANGUAGES } from '@langquest-next/core';
+
 /** A script's English, found on the screen in the film's language (ui.ts). */
 
 describe("a script's English in another language", () => {
@@ -41,6 +43,30 @@ describe("a script's English in another language", () => {
     expect(waits.test('غير متصل')).toBe(false);
     expect(uiCounted('backup.upload.delivered').test('1 ميغابايت، رُفعت: الآن سُلِّمت 7 تغييرات · حُفظت 3 تسجيلات')).toBe(true);
     expect(() => uiCounted('backup.upload.noSuchLine')).toThrow(/No catalog line/);
+  });
+
+  // Until 2026-12-26 the script looked for "Offline, 1 passage waiting to upload" with its number first, so its film
+  // stopped in the four languages that put the passage before the number or write none (LAN-295).
+  it.each(UI_LANGUAGES.map((l) => l.code))('Work without internet finds the cloud that says what waits, in %s', async (language) => {
+    vi.stubEnv('TUTORIAL_LANGUAGE', language);
+    vi.resetModules();
+    const { workWithoutInternet } = await import('./work-without-internet');
+    const { inUi } = await import('./ui');
+    const { appWords } = await import('./words');
+    const step = workWithoutInternet.steps.find((s) => s.say?.startsWith('The number on the cloud'))!;
+    // The name the script asks the page for, looked up as the film does (ui.ts findInFilmLanguage).
+    let asked: string | RegExp | undefined;
+    const locator = { locator: () => locator, first: () => locator };
+    const page = { getByRole: (_: string, o: { name: string | RegExp }) => { asked = inUi(o.name); return locator; } };
+    (step.part as (p: unknown) => unknown)(page);
+    // The cloud's label, as SyncIndicator.tsx writes it.
+    const words = appWords(language) as unknown as { uploads: Record<string, string>; account: { sync: { standing: { offline: string } } } };
+    const { offline } = words.account.sync.standing;
+    const shown = (count: number) => {
+      const line = words.uploads[`barPassages_${new Intl.PluralRules(language).select(count)}`] ?? words.uploads['barPassages_other']!;
+      return `${offline}, ${line.replace(/\{\{count[^}]*\}\}/, new Intl.NumberFormat(language).format(count))}`;
+    };
+    expect([shown(1), shown(3), offline].map((label) => (asked as RegExp).test(label))).toEqual([true, true, false]);
   });
 
   // The app and the library say "FIA passages" alike today. The hosted library changes only when it is published, so a

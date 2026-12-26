@@ -4,7 +4,7 @@ import { byWorker, cloudflareAlerts, cloudflareSection } from '../src/sources/cl
 import { clientAlerts, databaseAlerts, diagSections, errorText, jobsSection, mediaType, v2Section, type Clients, type JobRow, type V2Project } from '../src/sources/diag';
 import { expoAlerts, expoFrom } from '../src/sources/expo';
 import { filmingRun, filmingSection, filmJobs, type Filming } from '../src/sources/filming';
-import { APP_BUILD_PATHS, changesApp, codeAlerts, codeSection, latestPerWorkflow, needsYouOf, ownWorkflows, saidByNightly, type Code } from '../src/sources/github';
+import { APP_BUILD_PATHS, changesApp, codeAlerts, codeSection, latestPerWorkflow, needsYouOf, ownWorkflows, saidByFilms, saidByNightly, type Code } from '../src/sources/github';
 import { SQLSTATE, errorGroups, httpErrorsSql, pathShape, pgErrorsSql, projectsOf, supabaseAlerts, supabaseSection } from '../src/sources/supabase';
 
 const NOW = Date.parse('2026-10-19T22:00:00Z');
@@ -288,6 +288,48 @@ describe('code and deploys', () => {
     const s = await codeSection({ GITHUB_REPO: 'o/r', APP_URL: 'https://next.langquest.org' }, fetcher);
     expect((s.data as Code).runs[0]).toMatchObject({ workflow: 'guardrails', nightly: true });
     expect(s.alerts).toEqual([]);
+  });
+
+  // From 2026-12-22 a held film has a card of its own and the job says "Passed", and the dashboard still said each
+  // morning that "tutorials" failed on main, so its issue opened again each time (LAN-295).
+  describe('a filming of the tutorial videos that ends red', () => {
+    const film = { path: '.github/workflows/tutorials.yml' };
+    const ended = (language: string, message = 'Passed') => [{ title: '', message: 'Process completed with exit code 1.' }, { title: `Nightly: tutorials-${language}`, message }];
+
+    it('is left to Tutorial videos only when every failed job got to its end', () => {
+      expect(saidByFilms(film, [ended('fr'), ended('ar')])).toBe(true);
+      expect(saidByFilms(film, [ended('fr'), ended('ar', 'Failed\nLAN-12')])).toBe(false);
+      expect(saidByFilms(film, [ended('fr'), ended('ar', 'Broke: The job was cancelled.')])).toBe(false);
+      // A job that stopped before it left its line, or whose line could not be read.
+      expect(saidByFilms(film, [ended('fr'), []])).toBe(false);
+      expect(saidByFilms(film, [])).toBe(false);
+      expect(saidByFilms({ path: '.github/workflows/guardrails.yml' }, [ended('fr')])).toBe(false);
+    });
+
+    const night = (last: unknown[]) => {
+      const run = { id: 7, name: 'tutorials', path: film.path, status: 'completed', conclusion: 'failure', head_sha: 'cccccccccc', created_at: hAgo(1), html_url: tutorials.url, event: 'schedule', run_number: 6 };
+      return codeSection({ GITHUB_REPO: 'o/r', APP_URL: 'https://next.langquest.org' }, routes([
+        ['/version.json', { build: 'fedcba987654' }],
+        ['/commits/main', { sha: 'fedcba9876543210', commit: { message: 'x', committer: { date: hAgo(3) } } }],
+        ['/actions/runs/7/jobs', { jobs: [{ id: 70, name: 'grace', conclusion: 'success' }, ...['fr', 'ar', 'my', 'sw'].map((l, i) => ({ id: 71 + i, name: `film (${l})`, conclusion: 'failure' }))] }],
+        ['/check-runs/71/annotations', ended('fr')], ['/check-runs/72/annotations', ended('ar')], ['/check-runs/73/annotations', ended('my')],
+        ['/check-runs/74/annotations', last],
+        ['/actions/workflows/1/runs', { workflow_runs: [run] }],
+        ['/actions/workflows?', { workflows: [workflow(1, 'tutorials')] }]
+      ]));
+    };
+
+    it('raises no line when only videos failed or were held, and one when a language did not get to its end', async () => {
+      const held = await night(ended('sw'));
+      expect((held.data as Code).runs[0]).toMatchObject({ workflow: 'tutorials', films: true });
+      expect(held.alerts).toEqual([]);
+      // The fourth failed job, past the first few that are read for what needs a person.
+      expect((await night(ended('sw', 'Failed'))).alerts).toMatchObject([{ key: 'workflow-failed', subject: 'tutorials' }]);
+    });
+
+    it('still says what needs a person', async () => {
+      expect((await night([...ended('sw'), credit])).alerts).toMatchObject([{ key: 'needs-you', subject: 'Gemini credit' }]);
+    });
   });
 
   it('compares the served commit with main through GitHub', async () => {
