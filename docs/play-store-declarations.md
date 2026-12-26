@@ -174,7 +174,7 @@ declared. It changes no answer.
 | Personal info | Email address (an account's; and the work address at its website that an organization's admin types to ask for a blue check, decisions.md 173) | Yes | No | Optional (someone joining by invite may have none) | App functionality, Account management |
 | Personal info | User IDs (the sign-in name of an account made by invite) | Yes | No | Optional | App functionality, Account management |
 | Personal info | Name | Yes | No | Required | App functionality, Account management |
-| Personal info | Phone number (a guest reviewer's contact, typed in by a user) | Yes | No | Optional | App functionality |
+| Personal info | Phone number (a guest reviewer's contact, typed in by a user; since 2026-12-26 the app makes a review link instead and asks for no number, and this row goes once no supported build still asks: docs/decisions/2026-12-26-someone-without-the-app-gets-a-review-link.md) | Yes | No | Optional | App functionality |
 | Messages | Other in-app messages (review comments, join request messages, feedback sent from help mode) | Yes | No | Optional | App functionality |
 | Audio | Voice or sound recordings | Yes | No | Required | App functionality |
 | App activity | Other user-generated content (reviews, notes, answers, reports of content or people, blocked people, which Bibles and guides were used for a version or review, the languages a person says they know, from 2026-12-04; a request to add a language the language list lacks, with its name, other names and where people speak it, from 2026-12-08, which the public language list shows at once without who asked, so it is not sharing in Play's terms) | Yes | No | Required | App functionality |

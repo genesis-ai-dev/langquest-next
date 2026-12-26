@@ -47,3 +47,7 @@ approved flow: a change would then work with no pull request, no tests and no
 history in git, and a job with a key would follow words that nobody reviewed.
 Reverse if: most changes of the flow need new code, so that the file adds work
 and does not save it.
+
+Amended (2026-12-26, Caleb Koster): an admin sets the three numbers of the
+videos in the panel of the stage on the map, not on the Tutorial videos page
+(`docs/decisions/2026-12-26-one-map-for-the-videos-and-the-issues.md`).

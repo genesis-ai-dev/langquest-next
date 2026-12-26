@@ -237,7 +237,7 @@ export interface ActionDeps extends MapDeps {
 
 /** The languages that can be filmed: the app's languages, each with a YouTube channel. */
 const FILMED = new Set<string>(UI_LANGUAGES.map((l) => l.code));
-/** The workflow each start button of the Tutorial videos page and of the map runs. */
+/** The workflow each start button of the Videos and issues map runs. */
 const STARTS = {
   look: { workflow: 'tutorial-review.yml', inputs: undefined, name: 'tutorial_look', target: 'tutorial-review.yml' },
   film: { workflow: 'tutorials.yml', inputs: undefined, name: 'tutorial_film', target: 'tutorials.yml' },

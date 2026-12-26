@@ -82,6 +82,7 @@ describe('each Overview line opens its card', () => {
   it('opens the Map and the Systems page by their own addresses', () => {
     expect(logic.viewOf('#map', SECTIONS)).toEqual({ name: 'map' });
     expect(logic.viewOf('#stages', SECTIONS)).toEqual({ name: 'stages' });
+    expect(logic.viewOf('#stages/film', SECTIONS)).toEqual({ name: 'stages', at: 'film' });
     expect(logic.viewOf('#systems', SECTIONS)).toEqual({ name: 'fold', id: 'systems' });
   });
 

@@ -167,19 +167,25 @@ const smHost = {
   pullLink: (pr) => PR_URL + pr,
   threadLink: (message) => 'https://claude.ai/code?repositories=genesis-ai-dev/langquest-next&prompt=' + encodeURIComponent(message),
   issueLink: (n) => '#g/issues/LAN-' + n,
-  // The video's own window of the Tutorial videos page (pageVideoStages.ts vsWindow), over the map.
+  // Run now, the last 14 days and the pictures of the videos' problems (pageStageVideos.ts).
+  videos: svHost,
+  // The video's own window (pageVideoStages.ts vsWindow), over the map.
   openVideo: (id) => { if (!VIDEOS || !VIDEOS.stages) return false; lnOpen('vsvideo', id); return true; },
   lookNow: async () => { await post({ kind: 'tutorial-start', what: 'stuck' }); },
   nextRun: (stage, now) => stNext(stage, now)
 };
+/** The videos were read again: the map has their buttons and pictures. */
+function stagesVideos() { if (smOn && !$('stagesv').hidden) smOn.videos(); }
+/** The map, and with #stages/<id> one stage or area of it. */
 function stagesRoute(v) {
   const box = $('stagesv');
   box.hidden = v.name !== 'stages';
   if (box.hidden) return;
-  if (smOn) { requestAnimationFrame(() => smOn.shown()); return; }
+  const go = () => { smOn.shown(); smOn.videos(); if (v.at) smOn.goTo(v.at); };
+  if (smOn) { requestAnimationFrame(go); return; }
   if (smAsked) return;
   box.innerHTML = skel('lines');
-  smScript().then(() => { box.innerHTML = ''; const el = document.createElement('div'); el.id = 'stages-map'; box.append(el); smOn = StageMap.mount(el, smHost); })
+  smScript().then(() => { box.innerHTML = ''; const el = document.createElement('div'); el.id = 'stages-map'; box.append(el); smOn = StageMap.mount(el, smHost); if (view().at) smOn.goTo(view().at); })
     .catch((err) => { box.innerHTML = '<p class="notice red">The map did not load (' + esc(err.message) + '). Load the page again.</p>'; });
 }
 /** Refresh reads the numbers again while the map shows; on its own the map reads them every five minutes. */

@@ -305,28 +305,77 @@ test('PASS-041 Your own questions', async ({ browser }) => {
   expect(all).toContain('Second question?');
 });
 
+/** On the ask page: Someone without the app, Make a link, and the link the message then holds. */
+async function makeLink(page: Page): Promise<string> {
+  await expect(byId(page, 'primary-action')).toHaveText('Make a link');
+  await byId(page, 'primary-action').click();
+  await expect(byId(page, 'ask-link')).toBeVisible();
+  await expect(byId(page, 'primary-action')).toHaveText('Share the link');
+  return /https?:\/\/\S+\/r\/[A-Za-z0-9_-]{22}/.exec(await byId(page, 'ask-link').innerText())![0];
+}
+
 test('PASS-042 Ask someone without the app', async ({ browser }) => {
-  const L = label('P-DRAFT');
+  // Why: someone who will never install the app can still listen and answer (docs/decisions/2026-12-26-someone-without-the-app-gets-a-review-link.md).
+  const [p] = await sparePassages(world(), 1, 62);
+  await recordOn(world(), 'TRANS', p!, { parts: 2, publish: true });
+  const page = await recordAs(browser, world(), 'TRANS', p!);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openTeamRow(page, 'Peer check');
+  await sheet(page).getByRole('button', { name: 'Send to someone else', exact: true }).first().click();
+  await button(page, 'Someone without the app').click();
+  // Nothing to fill in first: no name, no phone number.
+  const all = await screenText(page);
+  expect(all).toContain('Anyone with the link can listen and answer.');
+  expect(all).toContain('Counts toward the step · 14 days');
+  expect(all).not.toContain('Phone number');
+  await field(page, 'Add your own words').fill('Thank you for helping us');
+  const url = await makeLink(page);
+  await byId(page, 'primary-action').click();
+  await toast(page, 'Copied.');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toBe(`Hi there — could you listen to ${p!.label} in Alpha and tell us what you understood?\n\nThank you for helping us\n\n${url}`);
+
+  // Someone with no account opens it in a browser of their own, listens, and answers under the name they type.
+  const theirs = await browser.newContext();
+  const guest = await theirs.newPage();
+  await guest.goto(url);
+  await expect(guest.getByRole('heading', { name: p!.label })).toBeVisible();
+  await guest.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(guest.locator('#time')).toHaveText(/^0:0[1-9]/);
+  await guest.getByRole('button', { name: /Good$/ }).click();
+  await guest.getByLabel('Your name').fill('Pastor Garang');
+  await guest.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(guest.locator('#done')).toBeVisible();
+  await theirs.close();
+
+  // The answer finishes the Peer check, under that name.
+  await refreshRecord(page, world(), p!);
+  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', '2. Peer check, looks good');
+  const peer = (await passageAs(world(), 'TRANS', p!)).steps.flatMap((s) => s.kinds).find((k) => k.kindId === 'peer')!;
+  expect(peer.state).toBe('approved');
+  expect(peer.review).toMatchObject({ via: 'link', givenBy: 'Pastor Garang' });
+});
+
+test('PASS-074 A link for a back translation is feedback only', async ({ browser }) => {
+  // Why: "Good" on a link makes no back translation, so it may not finish that step.
   await draftPublished();
   const page = await recordAs(browser, world(), 'TRANS', 'P-DRAFT');
   await askForBt(page);
   await button(page, 'Someone without the app').click();
-  await field(page, 'Their name — e.g. Pastor Garang').fill('Pastor Garang');
-  await button(page, 'SMS').click();
-  await field(page, 'Phone number').fill('123');
-  // The app sends nothing to someone without it yet: the message is theirs to send, and every word says so (UI audit, finding 87).
-  const all = await screenText(page);
-  expect(all).toContain(`SEND THEM THIS YOURSELF, BY SMS Hi Pastor Garang — could you listen to ${L} in Alpha and tell us what you understood?`);
-  expect(all).not.toContain('No account needed');
-  await expect(button(page, 'Share the message')).toBeVisible();
-  await expect(byId(page, 'primary-action')).toBeDisabled();
-  await field(page, 'Phone number').fill('+211 555 0100');
-  await expect(byId(page, 'primary-action')).toHaveText('Save the request');
-  await byId(page, 'primary-action').click();
-  await toast(page, 'Saved on the record, not sent. Send it to Pastor Garang yourself.');
-  await openTeamRow(page, 'Back translation');
-  expect(await screenText(page)).toContain('Waiting on Pastor Garang · not sent by the app · SMS');
-  await closeSheet(page);
+  let all = await screenText(page);
+  expect(all).toContain('Answers from this link are feedback. They do not finish this step.');
+  expect(all).toContain('Feedback only · 14 days');
+  await page.getByTestId('ask-link-options').locator('visible=true').click();
+  await expect(button(page, 'Counts toward the step')).toHaveCount(0);
+  await field(page, 'Who it is for · optional').fill('Pastor Garang');
+  await button(page, '30 days').click();
+  const first = await makeLink(page);
+  // Another choice makes another link.
+  await button(page, '7 days').click();
+  await expect(byId(page, 'ask-link')).toBeHidden();
+  expect(await makeLink(page)).not.toBe(first);
+  all = await screenText(page);
+  expect(all).toContain('Feedback only · 7 days');
 });
 
 /** COORD's request to record P-Q4 (the fixture's): the roles that may withdraw it, and those that may not. */
@@ -342,8 +391,7 @@ async function withdrawRequestOnQ4(browser: Browser, who: AccountKey, mayWithdra
 }
 
 test('PASS-044 TRANS Withdraw a request from History', async ({ browser }) => {
-  // TRANS withdraws its own request (PASS-042's, to Pastor Garang).
-  // PASS-042's request, made again through the server when this runs on a fresh world.
+  // TRANS withdraws its own request, to Pastor Garang: one an older build made, by name and number, before review links.
   await draftPublished();
   const open = (await passageAs(world(), 'TRANS', 'P-DRAFT')).openRequests.filter((r) => r.guest);
   if (!open.length) {
@@ -436,7 +484,7 @@ test('PASS-071 TRANS A new version can go to a check that an earlier version pas
 });
 
 test('PASS-072 COORD Ask someone to record from the Record step', async ({ browser }) => {
-  const [p] = await sparePassages(world(), 1, 80);
+  const [p] = await sparePassages(world(), 1, 50);
   const kept = nameOf('KEPT');
   const page = await recordAs(browser, world(), 'COORD', p!);
   const line = byId(page, 'record-ask-line').locator('visible=true').first();

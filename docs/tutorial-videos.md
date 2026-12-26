@@ -814,18 +814,19 @@ on the dashboard.
 
 ### The queues
 
-Tutorial videos opens on **Where every video is**
-(`apps/admin/src/sources/videoStages.ts`, drawn by
-`apps/admin/src/pageVideoStages.ts`;
-docs/decisions/2026-12-22-the-video-queues-as-a-map-and-a-calendar.md): a map
-of the path, or a calendar of the same lines, with one switch. A square is one
-video in one language, and stands before the stage it waits for:
+Each stage of the videos is on the **Videos and issues map** (`#stages`,
+`docs/stage-map.md`;
+docs/decisions/2026-12-26-one-map-for-the-videos-and-the-issues.md). Tutorial
+videos opens on **When each stage works next**: a calendar of the same lines
+(`apps/admin/src/pageVideoStages.ts`), with a link to the map. Which line a
+video is in: `apps/admin/src/sources/videoStages.ts`. A square is one video in
+one language, and stands at the stage it waits for:
 
 | Stage | Waits there | At a time | Works |
 |---|---|---|---|
 | Filming | a change to film, a changed screen, no film yet | 5 languages, 1 to 8 (`filmLanguages`) | 20:10 UTC, and Run now |
 | Claude's look | a failed or held film with no answer, or with only questions older than the film | 30 films, 5 to 100 (`lookFilms`) | 10:00 UTC, and Run now |
-| A person answers | a suggestion, or a change Claude could not make; a question about a video in every language waits on its English square only | no limit | always |
+| A person answers | a suggestion, or a change Claude could not make, that has a card on "Waits on you"; a question about a video in every language waits on its English square only | no limit | always |
 | Claude makes the change | an accepted change, and each stopped film that the same change mends | 3 videos, 1 to 6 (`fixChanges`), one after the other, each with all its accepted problems | :20 and :50, and Run now |
 | Test film | a change's open pull request | all together | always; Claude reads the ones that are ready at :20 and :50, and Run now |
 | YouTube upload | a new film that is not up | Google's 100 uploads and 10,000 units a day | after midnight in California, and Run now |
@@ -843,23 +844,22 @@ changes (`ops_tutorial_fixes`) and the languages of the filming
 (`ops_tutorial_filming_languages`) take it first too. Which videos they are:
 `ops.tutorial_not_up()`.
 
-Under the map a slider goes through the last 72 hours
-(`apps/admin/src/pageVideoReplay.ts`;
-docs/decisions/2026-12-22-drag-the-video-map-through-the-last-72-hours.md):
-drag it, or press Play, and each square flies to the stage it went to. The
-moves are `ops.tutorial_places`, a row each time a video's place changes. The
-app Worker's ten-minute tick writes them (`apps/web/worker/tutorialPlaces.ts`),
+A held or stopped film whose fault is fixed in the app waits for the next
+filming, not for a person.
+
+The map's replay moves each square through the last 72 hours. The moves are
+`ops.tutorial_places`, a row each time a video's place changes. The app
+Worker's ten-minute tick writes them (`apps/web/worker/tutorialPlaces.ts`),
 and rows older than 30 days go, but each video's newest.
 
-A tap on a stage opens its panel: how it works, how much it does, its last 14
-days, its videos, each with the picture of its problem, and what an admin may
-change there. The numbers are `ops.tutorial_settings` (limits in
-`server/tutorialStages.ts` and in the table); the next run reads them
-through the Worker, and uses the usual numbers when it gets no answer. A
+A tap on a stage of the map opens its panel: its last 14 days, its videos, each
+with the picture of its problem, and what an admin may change there
+(`apps/admin/src/pageStageVideos.ts`). The numbers are `ops.tutorial_settings`
+(limits in `server/tutorialStages.ts` and in the table); the next run reads
+them through the Worker, and uses the usual numbers when it gets no answer. A
 change of a number is in the record of dashboard actions.
 
-**Run now** is in the box of each stage, on the map, the calendar and the
-phone's list, and in its panel
+**Run now** is on the card of each stage on the map, and in its panel
 (docs/decisions/2026-12-23-run-now-on-each-stage-of-the-tutorial-videos.md).
 It starts the stage's own run early: `tutorials.yml` for the filming,
 `tutorial-review.yml` for the look, the same workflow with `changes: true`

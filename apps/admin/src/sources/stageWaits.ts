@@ -10,7 +10,7 @@ import type { Past } from '../../map/moves';
 import type { FixPr } from './fixes';
 import type { LineStep } from './issueLine';
 import { isOpen, sourceOf, stageAfter, type IssueFacts } from './stageMap';
-import { usualDay } from './videoStages';
+import { MAP_STAGE, STAGES, usualDay } from './videoStages';
 import type { Videos } from './videos';
 
 /** One issue in the order that the fix team takes them (diag.ops_user_issue_order). */
@@ -25,8 +25,6 @@ export interface WaitFacts {
 
 /** A try that began this long ago, with no end in the records, still runs. */
 const WORKS_S = 3 * 3600;
-/** The map's name of each line of the videos. */
-const LINES = { film: 'film', look: 'look', person: 'vperson', change: 'change', test: 'testfilm', tube: 'tube' } as const;
 
 const seconds = (at: string) => Math.floor(Date.parse(at) / 1000);
 /** What goes first, as goesFirst (scripts/user-issues-fix.mjs) says it: what a person sent, and what can hurt the teams (Urgent or High). */
@@ -135,7 +133,8 @@ export function waitsOf(issues: readonly IssueFacts[], at: ReadonlyMap<number, s
   const itemOf = rows.map((v) => items.get(`${v.title} (${v.language})`));
   // The page's own words for a video's wait begin at its film. A record of the last 72 hours knows when it came here.
   const came = new Map(past.moves.map(([when, item, , to]) => [`${item}/${to}`, when]));
-  for (const [line, stage] of Object.entries(LINES) as [keyof typeof LINES, string][]) {
+  for (const line of STAGES) {
+    const stage = MAP_STAGE[line];
     out.videos[stage] = s.lines[line].flatMap(([i, since]): [number, number | null][] => {
       const item = itemOf[i];
       if (item === undefined) return [];

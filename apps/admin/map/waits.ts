@@ -49,7 +49,8 @@ export class Waiting {
     if (this.shownFor !== stage.id) { this.shownFor = stage.id; this.most = SOME; }
     const rows = this.rows(stage), { waits } = this;
     const name = `<h2 class="name">${esc(stage.name)}</h2>`;
-    if (!rows.length) return `${name}<p class="hint">Nothing waits here now.</p>`;
+    const now = `<div id="v-now">${this.editor.videos?.now(stage.id) ?? ''}</div>`;
+    if (!rows.length) return `${name}${now}<p class="hint">Nothing waits here now.</p>`;
     const runs = waits ? runsOf(stage.id, rows, waits, this.clock(stage.id)) : { counts: [], stopped: '' };
     const order = (of: Order, words: string) => `<button data-wait="order ${of}" aria-pressed="${this.order === of}">${words}</button>`;
     const canRun = rows.some((r) => r.run !== null || r.wait?.next);
@@ -60,9 +61,9 @@ export class Waiting {
       const now = this.order === 'next' ? this.runName(stage.id, r) : '';
       const title = now && now !== head ? `<h3>${esc(now)}</h3>` : '';
       head = now;
-      return title + this.rowHtml(r);
+      return title + this.rowHtml(stage, r);
     }).join('');
-    return name + (runs.counts.length ? `<ul class="runs">${runs.counts.map(([n, words]) => `<li><b>${n}</b>${esc(words)}</li>`).join('')}</ul>` : '')
+    return name + now + (runs.counts.length ? `<ul class="runs">${runs.counts.map(([n, words]) => `<li><b>${n}</b>${esc(words)}</li>`).join('')}</ul>` : '')
       + (runs.stopped ? `<p class="hint">${esc(runs.stopped)}</p>` : '')
       + `<div class="chips orders" role="group" aria-label="The order of the list">${order('old', 'Oldest')}${order('tries', 'Most tries')}${canRun ? order('next', 'Next run') : ''}</div>${list}`
       + (sorted.length > this.most ? `<button class="add" data-wait="more">Show more (${sorted.length - this.most})</button>` : '');
@@ -75,8 +76,9 @@ export class Waiting {
   }
   /** A video by its id for the dashboard, `<tutorial>/<language>`. */
   videoName(id: string): string { return this.past?.items[this.waits?.ids.indexOf(id) ?? -1] ?? id; }
-  private rowHtml(r: Row): string {
+  private rowHtml(stage: Stage, r: Row): string {
     const now = Date.now() / 1000, w = r.wait;
+    const problem = r.video === undefined ? null : this.editor.host.videos.problem(stage.id, this.waits?.ids[r.video] ?? '');
     const said = [
       ...(r.issue !== undefined ? [`LAN-${r.issue}`] : []),
       ...(r.tries ? [counted(r.tries, r.issue !== undefined ? 'try' : 'change tried', r.issue !== undefined ? 'tries' : 'changes tried')] : []),
@@ -84,7 +86,7 @@ export class Waiting {
       ...(r.run === 0 ? ['Claude works on it now'] : r.run === 1 ? ['next run'] : r.run ? [`run ${r.run}`] : w?.next ? [`next try ${clockOf(w.next * 1000)}`] : w?.held === 'fixes' ? ['stopped'] : w?.held ? ['after its group'] : [])
     ];
     const age = r.since === null ? '' : `${w?.after ? '< ' : ''}${short(now - r.since)}`;
-    return `<button class="rev" data-wait="${r.key}"><time>${esc(age)}</time><span>${esc(this.nameOf(r))}<small>${esc(said.join(' · '))}</small></span></button>`;
+    return `<button class="rev" data-wait="${r.key}"><time>${esc(age)}</time><span>${esc(this.nameOf(r))}<small>${esc(said.join(' · '))}</small>${problem?.words ? `<small class="v-says">${esc(problem.words)}</small>` : ''}</span>${problem?.picture ?? ''}</button>`;
   }
   /** The heading over the rows of one run. */
   private runName(stage: string, r: Row): string {

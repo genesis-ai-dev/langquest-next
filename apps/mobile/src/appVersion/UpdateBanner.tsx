@@ -7,6 +7,7 @@ import { noteExpected } from '../diagnostics/report';
 import { C, radius, space, type as T } from '../ui/theme';
 import { updateFailureNote, updateStatus } from './updateStatus';
 import { lookForUpdate } from './updatesHeld';
+import { useUpdateDownload } from './useUpdateDownload';
 import { isRecording } from '../recording/recorderState';
 import { useIsRecording } from '../recording/useIsRecording';
 import { flushDrafts } from '../drafts/flushDrafts';
@@ -44,7 +45,8 @@ import { waitForSaves } from '../storage/savesBeforeRestart';
  */
 export function UpdateBanner(props: { hidden?: boolean }) {
   const u = Updates.useUpdates();
-  const status = updateStatus(u);
+  const share = useUpdateDownload(u.isDownloading && !props.hidden, u.availableUpdate?.manifest);
+  const status = updateStatus({ ...u, downloadShare: share });
   const pending = u.isUpdatePending;
   // Each failure counted once: expo-updates hands the same error over again, a new object, on every
   // change of its state (a download's progress, the next check starting).

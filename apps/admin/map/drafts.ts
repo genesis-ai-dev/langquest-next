@@ -268,6 +268,7 @@ export class Drafts {
 
   // ---- the menu of drafts ----
 
+  showToday(): void { if (this.open !== 'today') this.show('today'); }
   private show(id: string): void {
     this.open = this.drafts.has(id) ? id : 'today';
     this.say('');
