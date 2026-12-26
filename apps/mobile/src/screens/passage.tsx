@@ -1,8 +1,8 @@
 // The passage record and what hangs off it. Ports the UX demo's
 // `screens/passage.tsx`: PassageRecordScreen (passage_record),
-// VersionDetailScreen (version_detail), ReviewDetailScreen (review_detail)
-// and AskSomeoneScreen (ask_someone).
-// Requirements CORE-1..11, REC-1..10, ASK-1..5; ADR-005, 007, 012, 013, 014,
+// VersionDetailScreen (version_detail) and ReviewDetailScreen (review_detail).
+// AskSomeoneScreen (ask_someone) is screens/askSomeone.tsx.
+// Requirements CORE-1..11, REC-1..10; ADR-005, 007, 012, 013, 014,
 // 015, 016, 020, 021, 029, 030 (the path top to bottom: passage/path.tsx).
 // Everything shown is derived from the event log
 // (core derivePassage and friends); every change is a core command through
@@ -12,7 +12,6 @@
 // docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md).
 import { EarlierNote, EarlierSections } from '../breakup/earlier';
 import { isEarlierSection } from '../breakup/earlierSections';
-import { Faces } from '../checks/parts';
 import { checkName, stepTitle } from '../flows/kindsModel';
 import {
   newCommandId, canDeleteVersion, checkPeople, draftsBy, languageName, recordTimeline, type FlowStepStatus, type KindStatus,
@@ -27,18 +26,15 @@ import type { Ctx } from '../shell/ctx';
 import type { ScreenId } from '../shell/flow';
 import { t } from '../i18n';
 import {
-  Banner, Card, Chip, ChipWrap, Disclosure, Field, Group, Header, Ico, IconBtn, KindIcon, NoteCard, PrimaryBtn, QuietLinks,
-  Row, Screen, SectionLabel, ShowMore, SmallBtn, StateMark, type IconName
+  Banner, Card, Disclosure, Header, Ico, IconBtn, KindIcon, NoteCard, PrimaryBtn, QuietLinks,
+  Row, Screen, SectionLabel, SmallBtn, StateMark, type IconName
 } from '../ui/kit';
 import { txt } from '../ui/textStyles';
-import { shareText } from '../ui/share';
 import {
-  anchorLabel, askCandidates, channelLabel, describeEntry, gridKindIds, guestMessage, nobodyElseReviews, reviewMark, sendTargetLabel,
+  anchorLabel, describeEntry, gridKindIds, nobodyElseReviews, reviewMark, sendTargetLabel,
   versionReviewsSummary, type RowAction
 } from '../passage/recordTextModel';
 import { PassagePath } from '../passage/path';
-import { TheyAnswer } from '../passage/askParts';
-import { askInput, askDoneText, askModel, TEAM, type AskPicks } from '../passage/askModel';
 import { changeNoteText, notesSummary, termLabel, termsTiedSummary, versionDetailModel, versionFor } from '../passage/reviewModel';
 import { undoneText } from '../passage/recordInputsModel';
 import { AskVersionPage } from '../passage/askVersion';
@@ -72,11 +68,8 @@ import { originWords } from '../nearby/nearbyHistoryModel';
 import { useNearbyHistory } from '../nearby/useNearbyHistory';
 import { usePassageGuide, useStudyGuide } from '../study/useStudyGuides';
 import { studyProgress } from '../study/progress';
-import { C, radius, space, TINT, withAlpha } from '../ui/theme';
-import { PersonAvatar } from '../ui/UserChip';
-import { usePerson } from '../ui/usePerson';
+import { C, space, TINT } from '../ui/theme';
 import { ClipPlayer } from '../audio/clipPlayer';
-import { VoiceNote } from '../recording/voiceNote';
 import { newId, perform } from '../passage/passageCommands';
 import { mainHelp } from '../passage/recordHelp';
 import { FeedbackPill, Label, Missing, NotePill, PlayRow, RecordAskLine } from '../passage/recordParts';
@@ -93,7 +86,6 @@ import { ReviewDetailPage } from '../passage/ReviewDetailPage';
 // The record's commands, help lines and small parts are in passage/ (passageCommands.ts, recordHelp.tsx,
 // recordParts.tsx); its pages other than the path are passage/Record*Page.tsx, its grid passage/ReviewGrid.tsx.
 
-const PEOPLE_STEP = 25;
 /** iOS will not present a sheet while another is still sliding away. */
 const SHEET_GAP_MS = 400;
 /** How long a passage's guide is waited for before the path says so: one on this device comes sooner. */
@@ -493,149 +485,10 @@ export function ReviewDetail(ctx: Ctx) {
   return <ReviewDetailPage ctx={ctx} />;
 }
 
-// ---- ask_someone (ASK-1..5) --------------------------------------------------------------
-
-/**
- * A request is a record of asking (ADR-007, ADR-020): who, for what, by
- * when. It asks for exactly what its button belonged to (params `what` and
- * `kindId`); another kind is asked for from its own step.
- */
-export function AskSomeone(ctx: Ctx) {
-  const v = usePassage(ctx);
-  const what: 'record' | 'review' = ctx.params['what'] === 'record' ? 'record' : 'review';
-  const kindId = what === 'review' ? ctx.params['kindId'] : undefined;
-  const me = ctx.session.actorId;
-  const look = usePerson();
-  const [mode, setMode] = useState<'team' | 'outside'>('team');
-  const [who, setWho] = useState<string | null>(null);
-  const [guestName, setGuestName] = useState('');
-  const [contact, setContact] = useState('');
-  const [channel, setChannel] = useState<'whatsapp' | 'sms'>('whatsapp');
-  const [note, setNote] = useState('');
-  const [noteHash, setNoteHash] = useState<string | null>(null);
-  const [questions, setQuestions] = useState<QuestionSpec[]>([]);
-  const [othersShown, setOthersShown] = useState(PEOPLE_STEP);
-  const [busy, setBusy] = useState(false);
-  const vState = v?.state;
-  const vLanguageId = v?.languageId;
-  const orgState = ctx.org.state;
-  const lines = ctx.language.lines;
-  const candidates = useMemo(() => (vState && vLanguageId !== undefined ? askCandidates(vState, orgState, { languageId: vLanguageId, what, ...(kindId ? { kindId } : {}), me, lines }) : []),
-    [vState, vLanguageId, orgState, what, kindId, me, lines]);
-  if (!v) return <Missing ctx={ctx} id="ask_someone" />;
-  if (what === 'review' && !kindId) {
-    return <Missing ctx={ctx} id="ask_someone" crumbsOf={v} text={t('passage.ask.fromItsStep')} />;
-  }
-
-  const kind = kindId ? v.kind(kindId) : undefined;
-  const picks: AskPicks = { mode, who, guestName, contact };
-  const guestText = guestMessage({ name: guestName, passage: v.title, language: v.language });
-  const model = askModel({ v, org: ctx.org.state, me, name: ctx.name, what, kindId, candidates, picks, lines });
-  // The check's team (decision 91): everyone on it gets the request, and it is the first choice.
-  const { isRecord, check, title, usual, others, team, teamPeople, chosen, asked, outside, ready } = model;
-
-  const send = async () => {
-    if (!ready) return;
-    setBusy(true);
-    // From a version's Ask for review: the check hears that version (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
-    const takeId = what === 'review' ? ctx.params['takeId'] : undefined;
-    const ok = await perform(ctx, (c) => c.ask({ ...askInput({ commandId: newCommandId(ctx.session.actorId, newId()), unitId: v.unitId, what, model, picks, channel, note, noteHash, questions }), ...(takeId ? { takeId } : {}) }),
-    askDoneText(model, ctx.language.online === false));
-    setBusy(false);
-    if (ok) ctx.go('passage_record', { unitId: v.unitId, languageId: v.languageId, asked: String(Date.now()) });
-  };
-  const personRow = (c: { profileId: string; sub: string }, last: boolean) => {
-    const on = who === c.profileId;
-    return (
-      <HelpRow key={c.profileId} of="ask.person">
-        <Row testID={`ask-person-${c.profileId}`} leading={<PersonAvatar look={look(c.profileId)} size={36} />} label={ctx.name(c.profileId)} sub={c.sub}
-          help={t('passage.ask.personHelp')} onPress={() => setWho(c.profileId)} last={last} role="radio" selected={on}
-          right={<View style={[styles.radio, on && { backgroundColor: C.primary, borderColor: C.primary }]}>{on ? <Ico name="check" size={14} color={C.white} strokeWidth={3} /> : null}</View>} />
-      </HelpRow>
-    );
-  };
-
-  return (
-    <Screen header={<Header title={title} sub={`${v.title} · ${v.language}`} onBack={ctx.back} close />}
-      footer={<PrimaryBtn label={model.buttonLabel}
-        help={outside ? t('passage.ask.sendOutsideHelp') : t('passage.ask.sendHelp')} disabled={!ready} busy={busy} onPress={() => void send()} />}>
-      <Card style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-        {kindId ? <KindIcon kindId={kindId} size={44} /> : <View style={[styles.roundTile, { width: 44, height: 44, borderRadius: 14, backgroundColor: C.light }]}><Ico name="mic" size={22} color={C.primary} /></View>}
-        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          <Text style={txt.h3}>{isRecord ? (v.p.recorded ? t('passage.else.newVersion') : t('passage.ask.recordIt')) : check}</Text>
-          <Text style={txt.xs}>{isRecord ? t('passage.ask.recordSub') : kind?.description}</Text>
-        </View>
-      </Card>
-
-      <SectionLabel label={t('passage.ask.who')} />
-      {!isRecord ? (
-        <ChipWrap>
-          <Chip label={t('passage.ask.onTeam')} on={mode === 'team'} help={t('passage.ask.onTeamHelp')} onPress={() => setMode('team')} />
-          <Chip label={t('passage.ask.withoutApp')} on={mode === 'outside'} help={t('passage.ask.withoutAppHelp')} onPress={() => setMode('outside')} />
-        </ChipWrap>
-      ) : null}
-      {!outside ? (
-        <Group>
-          {team ? (
-            <Row testID="ask-team" leading={<Faces people={teamPeople} size={30} />} sub={teamPeople.map((id) => ctx.name(id)).join(t('admin.list.separator'))}
-              label={t('checks.theTeam', { check })} help={t('passage.ask.teamHelp')} onPress={() => setWho(TEAM)} role="radio" selected={chosen === TEAM}
-              right={<View style={[styles.radio, chosen === TEAM && { backgroundColor: C.primary, borderColor: C.primary }]}>{chosen === TEAM ? <Ico name="check" size={14} color={C.white} strokeWidth={3} /> : null}</View>} />
-          ) : null}
-          {usual.length > 0 && !team ? <View style={styles.groupHead}><Label text={check || t('passage.ask.usuallyDoesThis')} color={C.primary} /></View> : null}
-          {usual.map((c, i) => personRow(c, i === usual.length - 1 && others.length === 0))}
-          {others.length > 0 && (usual.length > 0 || team) ? <View style={[styles.groupHead, styles.topBorder]}><Label text={t('checks.everyoneElse')} /></View> : null}
-          {others.slice(0, othersShown).map((c, i) => personRow(c, i === Math.min(others.length, othersShown) - 1))}
-          {others.length > othersShown ? (
-            <View style={{ padding: space.md }}>
-              <ShowMore remaining={others.length - othersShown} step={PEOPLE_STEP} onMore={() => setOthersShown((n) => n + PEOPLE_STEP)} />
-            </View>
-          ) : null}
-          {candidates.length === 0 ? (
-            <Text style={[txt.smMuted, { padding: space.lg }]}>{t('passage.ask.nobody')}</Text>
-          ) : null}
-        </Group>
-      ) : (
-        <View style={{ gap: space.sm }}>
-          <Field value={guestName} onChangeText={setGuestName} placeholder={t('passage.ask.guestName')} autoCapitalize="words" />
-          <View style={styles.btnRow}>
-            <Chip label={channelLabel('whatsapp')} on={channel === 'whatsapp'} help={t('passage.ask.whatsappHelp')} onPress={() => setChannel('whatsapp')} />
-            <Chip label={channelLabel('sms')} on={channel === 'sms'} help={t('passage.ask.smsHelp')} onPress={() => setChannel('sms')} />
-          </View>
-          <Field label={t('passage.ask.phoneNeeded')} value={contact} onChangeText={setContact} placeholder={t('passage.ask.phone')} keyboardType="phone-pad" help={t('passage.ask.phoneHelp')} />
-          {/* The app sends nothing to someone without it yet: the request is saved on the record, and the message is theirs to send (UI audit, finding 87). */}
-          <View style={styles.preview}>
-            <Label text={t('passage.ask.sendYourself', { channel: channelLabel(channel) })} color={TINT.greenText} />
-            <Text style={txt.sm}>{guestText}</Text>
-            <View style={{ alignSelf: 'flex-start' }}>
-              <SmallBtn label={t('passage.ask.shareMessage')} icon="share" help={t('passage.ask.shareMessageHelp')} onPress={() => void shareText(guestText).then((r) => {
-                if (r === 'copied') ctx.toast(t('reports.field.copied'));
-                else if (r === 'failed') ctx.toast(t('org.qr.couldNotShare'), 'problem');
-              })} />
-            </View>
-          </View>
-        </View>
-      )}
-
-      <SectionLabel label={t('passage.ask.directions')} />
-      <VoiceNote ctx={ctx} label={isRecord ? t('passage.ask.sayKeepInMind') : t('passage.ask.sayListenFor')} hash={noteHash} onChange={setNoteHash} />
-      <Field value={note} onChangeText={setNote} placeholder={t('passage.ask.orTypeThem')} multiline />
-
-      {!isRecord ? <TheyAnswer asked={asked} questions={questions} setQuestions={setQuestions}
-        {...(kindId && ctx.session.can('manage_flows') ? { check: { name: model.check, open: () => ctx.go('check_editor', { languageId: v.languageId, kindId, part: 'questions' }) } } : {})} /> : null}
-    </Screen>
-  );
-}
-
 const styles = StyleSheet.create({
   versionFooter: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  btnRow: { flexDirection: 'row', gap: space.sm },
-  topBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border },
-  roundTile: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  inlineLink: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48 },
-  groupHead: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs },
-  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
-  preview: { backgroundColor: TINT.green, borderRadius: radius.lg, padding: space.md, gap: 6, borderWidth: 1, borderColor: withAlpha(C.green, 0.2) }
+  inlineLink: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48 }
 });
 
-export const contracts = contractsFor('passage_record', 'version_detail', 'review_detail', 'ask_someone');
+export const contracts = contractsFor('passage_record', 'version_detail', 'review_detail');
 
