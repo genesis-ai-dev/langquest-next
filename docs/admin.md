@@ -145,6 +145,7 @@ the page loads to exactly one section.
 | User issues | `diag.ops_user_issues`: each Linear issue the watch for user issues filed or commented on and each kind it found already fixed, the last 90 days, open ones first, with its state in Linear, the pull request that fixed it and when, and the last look; each issue's lines in words (`context`, `problem`, `solution`, migration `20261118070000_user_issue_words.sql`; `known`, migration `20261121231500_user_issue_known.sql`); each issue's instructions from an admin with Claude's answers (`diag.ops_user_issue_notes`, migration `20261118073000_user_issue_notes.sql`; before it, the cards have no box); and each dashboard line's decision (`lines`, migration `20261117213500_ops_lines_linear.sql`) (`docs/diagnostics.md`, migration `20261103204500_user_issues_fixed.sql`). Issues open in Linear are a watch; a look that failed is a problem | `DIAG_DATABASE_URL`, the migration |
 | Tutorial videos | `diag.ops_tutorials`: each app language's YouTube channel and when it was connected, each video's newest version not on YouTube (ready, or chosen and waiting, with the last failure's code), and the count up in each language; never a token (migration `20261028090000_tutorial_videos.sql`). `diag.ops_tutorial_feedback`: Claude's suggestions with what each answers, what came in that it has not looked at or suggested nothing for, and its last look (migration `20261029120000_tutorial_feedback.sql`) | `DIAG_DATABASE_URL`, the migrations; Connect and Publish need `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET` on the app's Worker; filing an accepted code change in Linear at once needs `LINEAR_API_KEY` there |
 | Videos and issues map (its own page, `#stages`) | every stage a tutorial video or an issue goes through, with what waits there now, the last 72 hours as dots along the lines, and the way that one issue went; for the videos also Run now, how much a stage does, and its last 14 days; an admin changes it as a draft, by hand or with Claude (`docs/stage-map.md`). No lines | `DIAG_DATABASE_URL`, migration `20261223180000_stage_map.sql`; `ADMIN_GITHUB_TOKEN` for the pull requests; `OPS_RUN_GITHUB_TOKEN` for Claude in its chat |
+| New people and who stays (part of People and organizations) | people by the week they started, apart for those from old LangQuest (v2), who uses the app each week and who still does weeks later, counted every hour into small tables (`diag.ops_growth`, job `ops_growth`); see New people and who stays below | `DIAG_DATABASE_URL`, the migration |
 | People and organizations | `diag.ops_people` and `ops_orgs`, counted, never named; an organization opens its own page at `/ops-dashboard/org/<id>` (`diag.ops_org` and its installs' sync errors) | `DIAG_DATABASE_URL`, the migration |
 | Storage and backups | Supabase's backups and point-in-time recovery, R2's size (`r2StorageAdaptiveGroups`), files lost on phones, the nightly R2 check | `DIAG_DATABASE_URL`; `ADMIN_SUPABASE_TOKEN` with read access to database backups; `ADMIN_CLOUDFLARE_TOKEN` |
 | Expiry dates | each provider token's end date where its provider reports one (Cloudflare, GitHub), Apple's certificates and provisioning profiles, and the dates in `apps/admin/expiry.json` | the tokens; the file needs nothing |
@@ -869,7 +870,9 @@ against the newest merge (`codeView`); who has the newest update, a meter for
 each store build on the production channel; and what the stores say
 (`storeBlocks`): Android crashes and freezes as meters against Google's line
 (`CRASH_LINE`, `ANR_LINE`), TestFlight's crashes and the reviews. The line of
-every merge sits under this summary. People and organizations: the totals and who waits to join. Phones
+every merge sits under this summary. People and organizations: new people
+each week, who still uses the app after they start, who uses it each week and how
+far new people get (New people and who stays below), then the totals and who waits to join. Phones
 and browsers: what people used in the last 7 days, by platform. Work safety:
 nearby sync over the last 7 days in plain facts (`nearbyView`), only where an
 organization has it on or a phone used it.
@@ -1260,6 +1263,51 @@ page says "Still counting older uploads".
   docs/decisions/2026-12-15-timelines-on-research-videos-and-uploads.md).
 - `server/opsUploadsSmoke.sql` checks the counts, that a second run counts
   nothing twice, and what diag_reader may read.
+
+## New people and who stays
+
+The first four blocks of People and organizations (The product) answer how many
+people start with LangQuest Next, how many of them come from old LangQuest (v2),
+and how many keep using it (`apps/admin/src/pageGrowth.ts`,
+docs/decisions/2026-12-26-new-people-and-retention-by-week.md). They read
+`diag.ops_growth()`, which reads two small tables of counts with no id,
+`diag.growth_starts` and `diag.growth_weeks`. The database counts them every
+hour (`diag.growth_fill`, pg_cron `langquest-ops-growth`, job `ops_growth` in
+Server jobs, migration `20261226213700_ops_growth.sql`).
+
+- **New people each week**: the week an account was made, new to LangQuest
+  (orange) apart from old LangQuest (blue), and the share of the people whose
+  old LangQuest work is here that have signed in.
+- **Who still uses the app after they start**: a line for each group, and a
+  table with a row for each week people started and a column for each week after.
+  The week that is not over has a dashed box and is in no line or total. A line
+  stops where fewer than 10 people tell it (`GROWTH_FEW`).
+- **Who uses the app each week**: used it the week before too, started this
+  week, came back; and under the line, who used it the week before and not this
+  one.
+- **How far new people get**: account, organization, language opened, first
+  recording or change, used again in a later week. Only people with a whole week
+  after the one they started in.
+
+What the words mean:
+
+- *Someone* is an account, and accounts with the same name made within 7 days
+  are one person (`diag.growth_accounts`): people make a second account when a
+  sign-in goes wrong.
+- *From old LangQuest* is a person whose v2 profile is linked to the account.
+- *Used the app* in a week is a record of them opening the app or a language,
+  listening, recording or sending work. An install that turned diagnostics off
+  counts only by the work it sends.
+- LangQuest's own accounts are left out (`diag.growth_ours`): Global Viewers,
+  our email domain, `ops.watch_ignored`, the accounts in `ops.team_accounts`,
+  and those whose every organization one of these started. To leave out another
+  account, add a row to `ops.team_accounts` in a migration.
+- Weeks start on Monday, UTC. Records leave after 90 days, so a week is counted
+  again every hour for 11 weeks and then stays as it is.
+- `server/opsGrowthSmoke.sql` checks the counts, who is left out, the week that
+  stays, and what diag_reader may read.
+
+Store downloads are not here: nothing the dashboard reads has them.
 
 ## Not built yet
 

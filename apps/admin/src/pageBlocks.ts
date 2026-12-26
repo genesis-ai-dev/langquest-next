@@ -235,7 +235,7 @@ function nearbyView(d) {
 /** Each server job in plain words; its code name stays in its help and in All the details. */
 const JOB_WORDS = {
   account_delete: 'Delete accounts people asked to delete', blob_reconcile: 'Nightly check of recordings against the log', daily_totals: 'Daily totals for the charts',
-  fold_canary: 'Nightly check that saved copies are right', issues_copy: 'Copy the Linear issues into the database (ended on 2026-12-22)', job_starts: 'Start the jobs on time', ops_counts: 'Count the numbers for this dashboard',
+  fold_canary: 'Nightly check that saved copies are right', issues_copy: 'Copy the Linear issues into the database (ended on 2026-12-22)', job_starts: 'Start the jobs on time', ops_counts: 'Count the numbers for this dashboard', ops_growth: 'Count new people and who stays',
   projection: 'Bring each language up to date', projection_large: 'Bring the large languages up to date', push_delivery: 'Send phone notifications',
   snapshot: 'Make the downloads for each language', snapshot_purge: 'Remove old downloads', tutorial_comments: 'Read comments on the tutorial videos',
   tutorial_intake: 'Take in new tutorial films', tutorial_publish: 'Put tutorial videos on YouTube', tutorial_review: 'Claude’s look at the tutorial videos',
@@ -357,10 +357,11 @@ function storeBlocks() {
 
 // ---- People and organizations --------------------------------------------------------------
 PAGE_BLOCKS.people = () => {
-  const d = okData(results, 'people');
-  if (!d) return '';
+  // New people and who stays come first (pageGrowth.ts).
+  const d = okData(results, 'people'), grown = growthBlocks();
+  if (!d) return grown;
   const fact = (n, label, warn) => '<div class="fact' + (warn ? ' warn' : '') + '"><b>' + esc(num(n)) + '</b><span>' + esc(label) + '</span></div>';
-  return block('All together', 0, '', '<div class="facts">' +
+  return grown + block('All together', 0, '', '<div class="facts">' +
     fact(d.accounts.total, 'accounts') + fact(d.orgs.total, 'organizations') + fact(d.languages.total, 'languages') +
     fact(d.activeProfiles.week, 'active this week') + fact(d.joining.pendingRequests, d.joining.oldestRequestAt ? 'wait to join, oldest ' + ago(d.joining.oldestRequestAt) : 'wait to join', d.joining.pendingRequests > 0) +
     fact(d.globalViewers.active, 'Global Viewers') + (d.accounts.suspended ? fact(d.accounts.suspended, 'suspended accounts') : '') + '</div>');
@@ -583,6 +584,6 @@ PAGE_BLOCKS.access = () => {
 `;
 
 /** The widths a meter takes, a class for each step of 2% (the page's policy allows no style attribute). */
-export const WIDTH_CSS = Array.from({ length: 51 }, (_, i) => `.meter > i.w${i * 2}, .stack > i.w${i * 2} { width: ${i * 2}%; }`).join('\n') +
+export const WIDTH_CSS = Array.from({ length: 51 }, (_, i) => `.meter > i.w${i * 2}, .stack > i.w${i * 2}, .grbar > i.w${i * 2} { width: ${i * 2}%; }`).join('\n') +
   '\n.stack > i { flex: none; }\n.meter > u.at50 { left: 50%; }\n' +
   Array.from({ length: 12 }, (_, i) => `.track.cols${i + 1} { grid-template-columns: repeat(${i + 1}, minmax(0, 1fr)); }`).join('\n');
