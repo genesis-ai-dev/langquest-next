@@ -189,7 +189,7 @@ export function LibraryMaterialEditor({ ctx }: { ctx: Ctx }) {
                 </HelpRow>
               ))}
             </ChipRow>
-            <Field label={t('config.material.titleLabel')} value={titleText} onChangeText={setTitle} placeholder={t('config.libraryMaterial.titlePlaceholder')} autoCapitalize="sentences" />
+            <Field help={t('help.stock.materialTitle')} label={t('config.material.titleLabel')} value={titleText} onChangeText={setTitle} placeholder={t('config.libraryMaterial.titlePlaceholder')} autoCapitalize="sentences" />
             <LanguageField label={t('reference.language.writtenIn')} value={lang} onChange={setLanguage} />
             <Field label={t('config.libraryMaterial.textLabel')} value={b} onChangeText={setBody} placeholder={t('config.libraryMaterial.textPlaceholder')} autoCapitalize="sentences" multiline
               help={t('config.libraryMaterial.textHelp')} />

@@ -289,7 +289,7 @@ function AddCheckSheet(props: { visible: boolean; kinds: KindDef[]; taken: strin
           <RadioRow icon="mic" label={t('checks.step.makes')} on={makes} help={t('checks.step.makesHelp')} onPress={() => setMakes(true)} />
         </HelpRow>
       </View>
-      <PrimaryBtn label={typed ? t('checks.addThis', { name: typed }) : t('config.flowEditor.addThisCheck')} icon="plus" disabled={!typed} onPress={() => {
+      <PrimaryBtn label={typed ? t('checks.addThis', { name: typed }) : t('config.flowEditor.addThisCheck')} icon="plus" help={t('checks.addThisHelp')} disabled={!typed} onPress={() => {
         setName('');
         setMakes(false);
         if (makes) {

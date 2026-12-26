@@ -244,7 +244,7 @@ export function GuestReview(ctx: Ctx) {
           <View style={styles.micDot}><Ico name="mic" size={18} color={C.white} /></View>
           <Text style={[txt.sm, { flex: 1, fontWeight: '600', color: C.muted }]}>{t('review.guest.replyByVoice')}</Text>
         </View>
-        <Field value={comment} onChangeText={setComment} placeholder={t('common.orTypeIt')} multiline />
+        <Field help={t('help.stock.typeNote')} value={comment} onChangeText={setComment} placeholder={t('common.orTypeIt')} multiline />
       </Block>
     </Screen>
   );

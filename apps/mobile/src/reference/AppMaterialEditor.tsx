@@ -198,7 +198,7 @@ export function AppMaterialEditor({ ctx }: { ctx: Ctx }) {
               </HelpRow>
             ))}
           </Group>
-          <Field label={t('config.material.titleLabel')} value={title} onChangeText={(v) => edit({ title: v })} placeholder={isQuestions ? t('config.material.questionsTitlePlaceholder') : t('config.material.titlePlaceholder')} autoCapitalize="sentences" />
+          <Field help={t('help.stock.materialTitle')} label={t('config.material.titleLabel')} value={title} onChangeText={(v) => edit({ title: v })} placeholder={isQuestions ? t('config.material.questionsTitlePlaceholder') : t('config.material.titlePlaceholder')} autoCapitalize="sentences" />
           {language && mayRecommend && !isQuestions ? (
             <>
               <SectionLabel label={t('config.material.whereItApplies')} />

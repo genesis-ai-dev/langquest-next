@@ -139,7 +139,7 @@ export function AskSomeone(ctx: Ctx) {
         <>
           <SectionLabel label={t('passage.ask.directions')} />
           <VoiceNote ctx={ctx} label={isRecord ? t('passage.ask.sayKeepInMind') : t('passage.ask.sayListenFor')} hash={noteHash} onChange={setNoteHash} />
-          <Field value={note} onChangeText={setNote} placeholder={t('passage.ask.orTypeThem')} multiline />
+          <Field help={t('help.stock.typeNote')} value={note} onChangeText={setNote} placeholder={t('passage.ask.orTypeThem')} multiline />
           {!isRecord ? <TheyAnswer asked={asked} questions={questions} setQuestions={setQuestions}
             {...(kindId && ctx.session.can('manage_flows') ? { check: { name: model.check, open: () => ctx.go('check_editor', { languageId: v.languageId, kindId, part: 'questions' }) } } : {})} /> : null}
         </>
