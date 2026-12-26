@@ -123,6 +123,8 @@ const STAGE = {
   tube: { name: 'YouTube upload', done: 'videos put up', how: ['The newest film of each video goes on its language\'s channel.', 'A video that is not on YouTube yet goes first. Then the video that waits longest.', 'The new film takes the place of the older film.'] },
   up: { name: 'On YouTube', done: 'videos put up', how: ['These are all the videos, as people see them now.', 'Up to date: the newest film is on YouTube.', 'Older film: people can watch the video, but a newer film waits, or the new film failed.'] }
 };
+/** Whether a card asks a person about this very film; a question about every language asks on its English square. */
+const vsAsks = (a, v) => a.who === 'you' && (a.language === v.language || !!(a.problem && a.problem.languages.includes(v.language)));
 const STAGE_KEYS = ['film', 'look', 'person', 'change', 'test', 'tube', 'up'];
 /** The largest squares, 8 at most, that fit n of them in w by h. */
 function stFit(n, w, h) {
@@ -390,7 +392,7 @@ function cardPics(a) {
   const own = pictureStrip((a.pictures || []).slice(0, a.problem ? FACE_PICS : undefined));
   if (own) return own;
   const p = cardPicture(a);
-  return p && p.film ? '<figure class="vstill"><a href="' + esc(p.film) + '" target="_blank" rel="noopener noreferrer" aria-label="Open the film">' + filmStill(p.film) + '</a><figcaption>' + esc(p.label) + '</figcaption></figure>' : '';
+  return p && p.film ? '<figure class="vstill"><a href="' + esc(p.film) + '" target="_blank" rel="noopener noreferrer" aria-label="Open the film">' + filmStill(p.film) + '</a><figcaption>' + esc(p.label === 'The same film, on LangQuest' ? 'The newest film' : p.label) + '</figcaption></figure>' : '';
 }
 /**
  * What a gallery shows of the videos that wait, each once: Claude's look has a film for each, with what stopped it; the
@@ -405,7 +407,7 @@ function vsItems(d, key) {
   const by = new Map();
   for (const [i, at] of st.lines[key]) {
     const v = d.videos[i];
-    const card = key === 'person' ? d.admin.find((a) => a.who === 'you' && onSquare(a, v)) : null;
+    const card = key === 'person' ? d.admin.find((a) => vsAsks(a, v)) || d.admin.find((a) => a.who === 'you' && onSquare(a, v)) : null;
     const change = card ? null : (d.changes || []).find((c) => c.tutorial === v.tutorial && (c.state === 'open' || c.state === 'working'));
     const about = card || change, k = card ? cardId(card) : v.tutorial, had = by.get(k);
     if (had) { had.langs.push(v.language); if (!v.youtube) had.none = [...(had.none || []), v.language]; continue; }
@@ -475,15 +477,18 @@ function vsWindow(id) {
   if (!VIDEOS || !VIDEOS.stages) return null;
   const d = withSends(VIDEOS), i = d.videos.findIndex((v) => v.tutorial + '/' + v.language === id), v = d.videos[i];
   if (!v) return null;
-  const cards = d.admin.filter((a) => onSquare(a, v)).sort((a, b) => Number(b.who === 'you') - Number(a.who === 'you'));
+  const cards = d.admin.filter((a) => onSquare(a, v)).sort((a, b) => Number(vsAsks(b, v)) - Number(vsAsks(a, v)) || Number(b.who === 'you') - Number(a.who === 'you'));
+  // What a person must answer comes first, each with its own buttons and box; then the box for anything else.
+  const asks = cards.some((a) => vsAsks(a, v));
   const f = d.stages.found[i], mine = cardWithSend(vsOwn(v), SENDS.get('video:' + cardId(vsOwn(v))));
   const pic = f && f.picture ? pictureStrip([f.picture]) : vsNewest(d, v);
+  const box = '<h4>Tell Claude what to do with this video in ' + esc(languageName(v.language)) + '</h4>' + talkHtml(mine.instructed, mine.send, 'video:' + cardId(mine)) + tellBox(mine, true);
+  // Each problem's card keeps its answers; its own box only where it speaks of more than this video's film, or asks a person.
+  const problems = cards.length ? '<div class="icards">' + cards.map((a) => adminCard(a, { tell: vsAsks(a, v) || (a.language !== v.language && a.kind !== 'held' && a.kind !== 'fails') })).join('') + '</div>' : '';
   return '<article class="icard vs-video" data-card="' + esc('vsv:' + id) + '"><header class="ihead"><div class="ihl"><p class="itags"><span class="tag">' + esc(languageName(v.language)) + '</span>' + (v.youtube ? '' : vsNewTag([v.language], 1)) + v.states.map((s) => '<span class="tag ' + esc(s.level) + '">' + esc(s.text) + '</span>').join('') + '</p><h4>' + esc(v.title) + '</h4></div></header>' +
     '<div class="vs-do">' + watchOnYouTube(v.tutorial, v.language) + '</div>' + vsSteps(d.stages, i) +
-    pic + (f && f.said && !(f.picture && f.picture.caption) ? '<p class="setup">' + esc(f.said) + '</p>' : '') +
-    '<h4>Tell Claude what to do with this video in ' + esc(languageName(v.language)) + '</h4>' + talkHtml(mine.instructed, mine.send, 'video:' + cardId(mine)) + tellBox(mine, true) + '</article>' +
-    // Each problem's card keeps its answers; its own box only where it speaks of more than this video's film.
-    (cards.length ? '<div class="icards">' + cards.map((a) => adminCard(a, { tell: a.language !== v.language && a.kind !== 'held' && a.kind !== 'fails' })).join('') + '</div>' : '') +
+    (asks ? '</article>' + problems + '<article class="icard vs-video"><details' + (mine.instructed || mine.send ? ' open' : '') + '><summary>Something else about this video</summary>' + box + '</details></article>'
+      : pic + (f && f.said && !(f.picture && f.picture.caption) ? '<p class="setup">' + esc(f.said) + '</p>' : '') + box + '</article>' + problems) +
     (v.marks && v.marks.length ? '<article class="icard vs-video">' + vsPast(v) + '</article>' : '');
 }
 /** A still of a video's newest film, which opens the film. */

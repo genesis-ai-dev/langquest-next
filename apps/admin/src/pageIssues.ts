@@ -129,6 +129,7 @@ ol.steps li.now::after { background: var(--primary); border-color: var(--primary
 .ioffer { justify-self: start; max-width: min(560px, 88%); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; margin: 2px 0 4px; padding: 10px 12px 10px 14px; border: 1px dashed var(--primary); border-radius: 12px; font-size: 13.5px; line-height: 1.4; }
 .ioffer p { margin: 0; color: var(--ink); } .ioffer button { min-height: 48px; padding: 0 16px; border-radius: 10px; }
 .tell { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t b" "s s"; gap: 6px 10px; align-items: end; }
+.vproblem .ibar > .tell { flex-basis: 100%; }
 .tell textarea { grid-area: t; min-height: 52px; background: var(--card); font-size: 14px; border-radius: 12px; resize: vertical; }
 .tell small { grid-area: s; font-size: 12px; color: var(--muted); } .tell button { grid-area: b; min-height: 52px; padding: 0 18px; border-radius: 12px; }
 .iside .tell, .iside details .tell { grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "s" "b"; } .iside .tell button { justify-self: start; min-height: 44px; }
@@ -1143,6 +1144,10 @@ function appSide(a) {
 function fixAppButton(a, primary) {
   return a.kind === 'fixFailed' && a.fixApp ? fixItButton(a.fixApp, 'Fix it in the app', !!primary) : '';
 }
+/** "Keep the video as it is", for a change Claude could not make: the problem ends with no change, and its card and issue go. */
+function keepButton(a) {
+  return a.keep && !a.instructed ? '<button type="button" data-keep="' + esc(a.keep) + '">Keep the video as it is</button>' : '';
+}
 /**
  * Why Claude stopped (sources/videos.ts stopped): the reason in bold, what happened, Claude's own plain words, and
  * the technical note folded under Details. Never only "Claude could not make the change" (docs/card-words.md).
@@ -1187,6 +1192,8 @@ function problemIssueTag(p) {
   const url = safeLink(p.issueUrl) ? p.issueUrl : '#g/issues/' + encodeURIComponent(p.issue);
   return outLink(url, esc(p.issue), 'tag lan');
 }
+/** Films of a video that no look read yet, on one card: each may have a fault of its own. */
+const otherFilms = (p) => String(p.key).startsWith('film:');
 /**
  * A video problem's card, in the order a person reads it (sources/videos.ts ProblemFacts,
  * docs/decisions/2026-12-16-one-card-and-one-issue-for-each-video-problem.md): what the video teaches, why it was
@@ -1197,7 +1204,7 @@ function problemLines(a, stop) {
   const p = a.problem;
   const [said, technical] = detailParts(p.said);
   // The folded cards in a line each: what it was, in which language, and when; its own words when it is put over it.
-  const also = p.also.length ? '<p class="vsame">The same problem, also seen:</p><ul class="vsame">' + p.also.map((x) =>
+  const also = p.also.length ? '<p class="vsame">' + (otherFilms(p) ? 'Other films of this video that stopped or were held:' : 'The same problem, also seen:') + '</p><ul class="vsame">' + p.also.map((x) =>
     '<li title="' + esc(x.title) + '">' + esc((ADMIN_KIND[x.kind] || x.kind) + (x.language ? ' in ' + languageName(x.language) : '')) + (x.at ? ', ' + when(x.at) : '') + '</li>').join('') + '</ul>' : '';
   const asked = p.asked ? '<p class="setup"><b>You told Claude:</b> ' + esc(p.asked) + '</p>' : '';
   const gone = p.filmedAfter ? '<p class="setup vgone"><b>It may be gone.</b> The ' + esc(languageName(p.filmedAfter.language)) + ' film was made again ' + when(p.filmedAfter.at) +
@@ -1225,7 +1232,7 @@ const cardPill = (a) => a.who === 'you' ? ['Waits on you', 'you'] : a.who === 'd
 function videoFace(a, stop, plain) {
   const p = a.problem, ins = a.instructed;
   const told = ins ? dayOf(ins.at) + ', an admin wrote "' + quoteOf(ins.text, 8) + '".' + (ins.fix ? ' Claude: ' + (FIX_STATE[ins.fix.state] || ins.fix.state) : ' No answer yet.') : '';
-  const seen = p && p.also && p.also.length ? ' Seen ' + (p.also.length + 1) + ' times.' : '';
+  const seen = p && p.also && p.also.length && !otherFilms(p) ? ' Seen ' + (p.also.length + 1) + ' times.' : '';
   const soFar = ((a.at ? 'Found ' + dayOf(a.at) + '.' : '') + seen + (told ? ' ' + told : '')).trim();
   const todo = esc(ins && !(ins.fix && ins.fix.state === 'failed') ? 'Nothing. Claude works on your message.' : firstSaid(a.next) || '');
   if (a.reply) return { labels: { see: 'What they wrote' }, see: quoteOf(a.reply.english || a.reply.comment, 25), soFar, todo: esc('Copy the reply, post it on YouTube, then tap Done.') };
@@ -1258,9 +1265,9 @@ function adminCard(a, opts) {
   // The action the reason recommends is the main button: Try again, Fix it in the app, or the box to tell Claude.
   const act = stop ? stop.act : 'retry';
   const buttons = !stop ? retry + fixAppButton(a) + (retry && tell ? '<details><summary>Tell Claude what to do instead</summary>' + tell + '</details>' : tell)
-    : act === 'tell' ? tell.replace('<button type="button" data-instruct', '<button type="button" class="primary" data-instruct') + retryButton(a, false) + fixAppButton(a)
-    : act === 'app' ? fixAppButton(a, true) + retryButton(a, false) + (tell ? '<details><summary>Tell Claude what to do instead</summary>' + tell + '</details>' : '')
-    : retry + fixAppButton(a) + (retry && tell ? '<details><summary>Tell Claude what to do instead</summary>' + tell + '</details>' : tell);
+    : act === 'tell' ? tell.replace('<button type="button" data-instruct', '<button type="button" class="primary" data-instruct') + keepButton(a) + retryButton(a, false) + fixAppButton(a)
+    : act === 'app' ? fixAppButton(a, true) + retryButton(a, false) + keepButton(a) + (tell ? '<details><summary>Tell Claude what to do instead</summary>' + tell + '</details>' : '')
+    : retry + fixAppButton(a) + keepButton(a) + (retry && tell ? '<details><summary>Tell Claude what to do instead</summary>' + tell + '</details>' : tell);
   const p = a.problem;
   return issueCard({
     fold: folds ? { key: 'video:' + cardId(a), open: issueOpen.has('video:' + cardId(a)), num: null,

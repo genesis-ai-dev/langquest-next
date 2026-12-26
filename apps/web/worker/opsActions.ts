@@ -60,8 +60,11 @@ type Action =
    * What an admin told Claude to do with a video, from a card on the dashboard (a comment, a screen change,
    * a film that failed or was held): a `tutorial-note` with `instruct: true`. Accepted at once (186).
    */
-  | { kind: 'tutorial-instruction'; tutorial: string; text: string; problem: string | null; language: string | null; inputs: string[] }
-  /** A person's answer to Claude's suggestion: accept or reject it (as edited), or only edit its detail. */
+  | { kind: 'tutorial-instruction'; tutorial: string; text: string; problem: string | null; language: string | null; inputs: string[]; answers?: string }
+  /**
+   * A person's answer to Claude's suggestion: accept or reject it (as edited), or only edit its detail. A reject of an
+   * accepted change that Claude could not make ends it ("Keep the video as it is").
+   */
   | { kind: 'tutorial-suggestion'; id: string; decision: 'accept' | 'reject' | 'edit'; detail: string | null; reason: string | null }
   /**
    * "Fix it": the agent team changes the app for this suggestion, as a draft pull request that merges after an admin's
@@ -171,7 +174,7 @@ export interface ActionDeps extends MapDeps {
   /** A note kept for Claude's look (`ops_tutorial_note`). */
   addNote(tutorial: string | null, text: string, by: string): Promise<void>;
   /** An admin's instruction kept as an accepted suggestion (`ops_tutorial_instruct`): its id. */
-  instruct(row: { tutorial: string; text: string; problem: string | null; language: string | null; inputs: string[] }, by: string): Promise<string>;
+  instruct(row: { tutorial: string; text: string; problem: string | null; language: string | null; inputs: string[]; answers?: string }, by: string): Promise<string>;
   /** An admin's instruction on a user issue kept for the watch (`ops_user_issue_instruct`): its id, `not_found` or `full`. */
   instructIssue(issue: string, text: string, by: string): Promise<string>;
   /** The same on an issue this Worker just filed, which the watch does not know yet. */
@@ -344,14 +347,16 @@ export function parseAction(input: unknown): Action | null {
     const tutorial = t.tutorial === null || t.tutorial === undefined ? null : typeof t.tutorial === 'string' && t.tutorial.length <= 80 && TUTORIAL.test(t.tutorial) ? t.tutorial : undefined;
     const text = optional(t.text, NOTE_MAX);
     if (tutorial === undefined || !text) return null;
-    const i = input as { instruct?: unknown; problem?: unknown; language?: unknown; inputs?: unknown };
+    const i = input as { instruct?: unknown; problem?: unknown; language?: unknown; inputs?: unknown; answers?: unknown };
     if (i.instruct === undefined || i.instruct === false) return { kind: 'tutorial-note', tutorial, text };
     const problem = optional(i.problem, PROBLEM_MAX);
     const language = i.language === undefined || i.language === null ? null : typeof i.language === 'string' && LANGUAGE.test(i.language) ? i.language : undefined;
     const inputs = i.inputs === undefined || i.inputs === null ? [] : Array.isArray(i.inputs) && i.inputs.length <= INSTRUCTION_INPUTS_MAX
       && i.inputs.every((x) => typeof x === 'string' && UUID.test(x)) ? [...new Set((i.inputs as string[]).map((x) => x.toLowerCase()))] : undefined;
-    if (i.instruct !== true || !tutorial || problem === undefined || language === undefined || !inputs) return null;
-    return { kind: 'tutorial-instruction', tutorial, text, problem, language, inputs };
+    // The stopped change it answers, which ends when the instruction's change merges (`ops_tutorial_instruct_answers`).
+    const answers = i.answers === undefined || i.answers === null ? null : typeof i.answers === 'string' && UUID.test(i.answers) ? i.answers.toLowerCase() : undefined;
+    if (i.instruct !== true || !tutorial || problem === undefined || language === undefined || !inputs || answers === undefined) return null;
+    return { kind: 'tutorial-instruction', tutorial, text, problem, language, inputs, ...(answers ? { answers } : {}) };
   }
   const done = (input as { done?: unknown }).done;
   if (a.kind === 'tutorial-reply' && typeof a.id === 'string' && UUID.test(a.id) && (done === 'posted' || done === 'none' || done === 'open')) {
@@ -950,11 +955,16 @@ export function actionDeps(env: Env): ActionDeps {
       if (error) throw new Error(`ops_quiet_account_mark: ${error.message}`);
       return String(data);
     },
-    instruct: async ({ tutorial, text, problem, language, inputs }, by) => {
+    instruct: async ({ tutorial, text, problem, language, inputs, answers }, by) => {
       const { data, error } = await db().rpc('ops_tutorial_instruct', {
         p_tutorial: tutorial, p_language: language, p_problem: problem, p_text: text, p_inputs: inputs, p_by: by
       });
       if (error) throw new Error(`ops_tutorial_instruct: ${error.message}`);
+      // The instruction is kept already: without the link its change is made all the same, so a failure is only logged.
+      if (answers) {
+        const linked = await db().rpc('ops_tutorial_instruct_answers', { p_id: String(data), p_answers: answers });
+        if (linked.error) console.error(`ops_tutorial_instruct_answers: ${linked.error.message}`);
+      }
       return String(data);
     },
     instructNamed: async (issue, text, by) => {
