@@ -489,6 +489,38 @@ Expected:
 - Step 4: the same words.
 - Step 5: "Bible text" in the sheet's list starts off.
 
+### SYNC-038 Which passages this device keeps, with their sizes
+Roles: VIEW · Priority: P1 · Platforms: iOS, Android · Run: Auto
+
+Under Ready for offline, the passages of the open language that this device
+keeps, in the language's order, with the size of each. The sizes count
+recordings, reference audio and study files; Bible text is not counted. The
+web test is in `e2e/ui/12-offline-content.spec.ts`.
+
+Preconditions:
+- VIEW keeps no passage on this device.
+
+Steps:
+1. VIEW: Me → Sync and offline. Open "Ready for offline".
+2. Open P-SUBMITTED and tap "Download for offline". Wait for "On this
+   device".
+3. Open "Ready for offline" again.
+4. Tap the download button on P-SUBMITTED's row, then tap it again.
+5. Tap the row.
+
+Expected:
+- Step 1: no list of kept passages.
+- Step 3: "Passages kept on this device · {size}", and P-SUBMITTED's name
+  with "{size} on this device". A passage with audio still to come adds
+  "{size} of audio to download"; one with no files says "No files yet".
+- Step 4: the row says "No longer kept. Its audio may be removed to make
+  room." and stays in its place; the second tap keeps the passage again. A
+  passage that is the person's own work stays kept, and its button says why.
+- Step 5: P-SUBMITTED opens.
+- More than 5 kept passages: the first 5 show, with "Show … more" under
+  them. Where passages share a file: "A file that several passages use
+  counts in the size of each, and once in the total."
+
 ---
 
 ### SYNC-018 Work refused after removal is kept and shown

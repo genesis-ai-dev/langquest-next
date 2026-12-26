@@ -4865,6 +4865,12 @@
       "worksOffline": "Lo que funciona sin conexión",
       "worksOfflineHelp": "Muestra lo que está siempre en este dispositivo y lo que necesita conexión."
     },
+    "kept": {
+      "title": "Pasajes guardados en este dispositivo",
+      "size": "{{size}} en este dispositivo",
+      "noFiles": "Todavía no hay archivos",
+      "shared": "Un archivo que usan varios pasajes cuenta en el tamaño de cada uno, y una sola vez en el total."
+    },
     "web": {
       "title": "Si se corta la conexión",
       "body": "Deja esta página abierta y sigue trabajando. No vuelvas a cargarla: LangQuest no puede abrirse en un navegador sin conexión. Para trabajar sin conexión, usa LangQuest en un teléfono."
