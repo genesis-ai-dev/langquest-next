@@ -4584,6 +4584,12 @@
       "worksOffline": "Yang bisa dipakai tanpa koneksi",
       "worksOfflineHelp": "Menampilkan apa yang selalu ada di perangkat ini, dan apa yang memerlukan koneksi."
     },
+    "kept": {
+      "title": "Perikop yang disimpan di perangkat ini",
+      "size": "{{size}} di perangkat ini",
+      "noFiles": "Belum ada file",
+      "shared": "File yang dipakai beberapa perikop dihitung dalam ukuran setiap perikop, dan sekali saja dalam jumlah total."
+    },
     "web": {
       "title": "Jika koneksi terputus",
       "body": "Biarkan halaman ini terbuka dan lanjutkan bekerja. Jangan muat ulang: LangQuest tidak bisa dibuka di browser tanpa koneksi. Untuk bekerja offline, gunakan LangQuest di ponsel."

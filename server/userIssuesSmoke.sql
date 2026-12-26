@@ -533,6 +533,14 @@ begin
   -- An item whose repair needs a choice goes to the fix team too: it fixes it or asks a developer.
   perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item || jsonb_build_object('tag', 'needs-a-choice', 'action', 'ask', 'issue', 'LAN-311', 'issueUrl', 'https://linear.app/frontierrandd/issue/LAN-311/x'))));
   assert public.ops_research_waiting() = '["LAN-311"]'::jsonb, 'the recommended ask waits for the fix team';
+  -- The most serious first, then the oldest: a new one of high severity does not wait behind older, smaller ones.
+  perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(
+    item || jsonb_build_object('tag', 'order-low', 'issue', 'LAN-312', 'issueUrl', 'https://linear.app/frontierrandd/issue/LAN-312/x', 'severity', 'low'),
+    item || jsonb_build_object('tag', 'order-medium', 'issue', 'LAN-313', 'issueUrl', 'https://linear.app/frontierrandd/issue/LAN-313/x', 'severity', 'medium'),
+    item || jsonb_build_object('tag', 'order-high', 'issue', 'LAN-314', 'issueUrl', 'https://linear.app/frontierrandd/issue/LAN-314/x', 'severity', 'high'))));
+  update ops.research_items set first_at = now() - interval '9 days' where tag = 'order-low';
+  assert public.ops_research_waiting() = '["LAN-314", "LAN-313", "LAN-311", "LAN-312"]'::jsonb, 'the most serious first, one with no severity before a low one';
+  delete from ops.research_items where tag in ('order-low', 'order-medium', 'order-high');
   perform public.ops_research_done(jsonb_build_object('runUrl', run, 'handed', jsonb_build_array('LAN-311')));
   delete from ops.research_items where tag = 'needs-a-choice';
   perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item - 'issue' - 'issueUrl' || jsonb_build_object('title', 'Words are cut off'))));
