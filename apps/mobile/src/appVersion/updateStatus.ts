@@ -23,7 +23,8 @@ export type UpdateSignals = {
   isDownloading: boolean;
   isUpdatePending: boolean;
   isRestarting: boolean;
-  downloadProgress?: number;
+  /** The share of the update that has come, 0 to 1 (useUpdateDownload.ts), when the phone knows it. Never expo-updates' `downloadProgress`, which counts files. */
+  downloadShare?: number | null;
   checkError?: Error;
   downloadError?: Error;
   /** When the last check ended, failed or not: a new failed check is a new failure, even in the same words. */
@@ -37,8 +38,9 @@ export function updateStatus(u: UpdateSignals): UpdateStatus | null {
   if (u.isDownloading) {
     return {
       kind: 'busy',
-      text: typeof u.downloadProgress === 'number'
-        ? t('account.update.downloadingPercent', { percent: formatPercent(Math.round(u.downloadProgress * 100)) })
+      text: typeof u.downloadShare === 'number'
+        // Never 100% while it still downloads: the phone checks the file before it is ready.
+        ? t('account.update.downloadingPercent', { percent: formatPercent(Math.min(99, Math.floor(u.downloadShare * 100))) })
         : t('account.update.downloading')
     };
   }

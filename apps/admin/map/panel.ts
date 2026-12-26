@@ -5,7 +5,7 @@
  */
 import { capital, icon, isPhone } from './dom';
 import type { Editor } from './editor';
-import { kindOf, listOf } from './model';
+import { kindOf, listOf, type Stage } from './model';
 import { changeField, findingHtml, moveRule, pressButton, stageHtml } from './stageForm';
 
 const KEPT = 'lq-map-side';
@@ -134,7 +134,32 @@ export class Panel {
     if (name === 'differences') body.innerHTML = editor.real.html();
     body.scrollTop = scrolled;
     body.querySelectorAll('textarea').forEach(grow);
+    if (name !== 'stage') return;
+    editor.host.videos.drawn(body);
+    this.videoHtml = this.videoParts(stage!);
   }
+  /** Writes again only what the dashboard says of a stage of the videos, when it is different. */
+  drawVideos(): void {
+    const { editor } = this, stage = editor.panelName === 'stage' ? editor.stage(editor.selected) : undefined;
+    if (!stage || !editor.videos) return;
+    // The list of a stage has pictures from the videos too, and no field that a person types in.
+    if (editor.waiting.shows(stage)) { this.draw(); return; }
+    const before = this.videoHtml, parts = this.videoHtml = this.videoParts(stage);
+    for (const id of ['v-now', 'v-past'] as const) {
+      const box = editor.el(id);
+      if (!box) { if (parts[id]) this.draw(); return; }
+      if (before[id] === parts[id]) continue;
+      // A list of videos that a person opened stays open.
+      const open = [...box.querySelectorAll('details')].map((d) => d.open);
+      box.innerHTML = parts[id];
+      box.querySelectorAll('details').forEach((d, i) => { d.open = open[i] ?? false; });
+    }
+  }
+  private videoParts(stage: Stage): Record<'v-now' | 'v-past', string> {
+    const { videos } = this.editor;
+    return { 'v-now': videos?.now(stage.id) ?? '', 'v-past': videos?.past(stage.id) ?? '' };
+  }
+  private videoHtml: Record<'v-now' | 'v-past', string> = { 'v-now': '', 'v-past': '' };
   private checksHtml(): string {
     const { findings, shown } = this.editor;
     const bad = findings.filter((f) => f.bad);
@@ -154,6 +179,7 @@ export class Panel {
     const d = button.dataset;
     const key = button.closest<HTMLElement>('.find')?.dataset.finding;
     const finding = editor.findings.find((f) => f.key === key);
+    if (d.video) { void editor.pressVideo(button); return; }
     button.blur();
     if (d.look) { editor.looks.press(d.look); return; }
     if (d.sign) { editor.signs.press(d.sign); return; }

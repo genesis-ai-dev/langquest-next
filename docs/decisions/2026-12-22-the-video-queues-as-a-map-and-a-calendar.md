@@ -44,3 +44,8 @@ admin cannot change those on the dashboard, and nothing records who did).
 
 Reverse if: admins use only one of the two views for a month, or a look with
 more films gives worse answers than one with fewer.
+
+Amended (2026-12-26, Caleb Koster): the map and the panel of a stage are on the
+Videos and issues map only, and the numbers are set there. The Tutorial videos
+page keeps the calendar and has a link to the map
+(`docs/decisions/2026-12-26-one-map-for-the-videos-and-the-issues.md`).

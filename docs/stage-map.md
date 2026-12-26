@@ -44,7 +44,7 @@ below). A draft changes nothing until a pull request puts it in that file
 | `group.ts` | many stages selected with a box, and moved together |
 | `top.ts` | how many words of the buttons above the map fit |
 | `replay.ts`, `moves.ts`, `walk.ts`, `way.ts` | the last 72 hours as dots along the lines; the way of one issue |
-| `waits.ts` | "What waits here": the list of a stage |
+| `waits.ts` | "What waits here": the list of a stage, with the picture of a video's problem |
 | `signs.ts` | "Show throughput": the colors, the numbers and the legend |
 | `looks.ts` | Claude's warnings in that panel, and the button "Look now" |
 | `stuck.ts` | the rules of both: the order of a list, the next runs, which time or share has which color, and the stages to look at first. No drawing |
@@ -53,7 +53,7 @@ below). A draft changes nothing until a pull request puts it in that file
 | `full.ts` | the map on the whole screen: the button at the top right, or the key `F` |
 | `teamCard.ts` | the card "Send to the fix team" in the talk |
 | `tools.ts` | the tools as they run on the GitHub machine, on a copy of the map. `npm run build:map` writes them to `src/generated/mapTools.mjs` |
-| `host.ts` | all that the page around it gives: numbers, drafts, Claude. A test page can give others |
+| `host.ts` | all that the page around it gives: numbers, drafts, Claude, the buttons of the video stages. A test page can give others |
 
 The map lives in a shadow root, so its styles and the dashboard's never
 meet. The dashboard's page refuses `style=` in HTML (its content security
@@ -93,7 +93,7 @@ languages film together, how many videos Claude changes in one run, how many
 tries and minutes a change has, how long a change may wait for its merge, and
 where a change goes whose fault is still there (`videoTries`). Claude reads the
 stages `look` and `change` before it works. An admin can set the first three
-numbers on the Tutorial videos page too (`ops.tutorial_settings`): the map then
+numbers in the panel of the stage (`ops.tutorial_settings`): the map then
 shows that number (`live.set`, `withNumbers`), and the next flow that goes live
 sets them again (`takeNumbers`). The film machines and the upload do not read
 the file yet: `codeNeeds` names each change to them.
@@ -234,6 +234,26 @@ order the team keeps and the limits of the approved flow (`fixRuns`);
 goes first, it has a set time, or too many fixes wait for a yes. "<" before a
 time means that no record says when the issue came to the stage, so it is that
 long at most.
+
+## The buttons of the video stages
+
+The map is the only place with the stages of the videos
+(`docs/decisions/2026-12-26-one-map-for-the-videos-and-the-issues.md`). On
+today's map a stage that a run works through has **Run now** on its card and
+in its panel, or the reason that it cannot start now. The panel also has the
+number that an admin can set, the runs, and the last 14 days; a video in the
+list shows the picture and the words of its problem. A draft and the replay
+have none of this. What each button does is in `docs/tutorial-videos.md`
+("The queues").
+
+These parts are the dashboard's, `apps/admin/src/pageStageVideos.ts`, and come
+in through `host.ts` (`VideoHost`) with their look, because a shadow root keeps
+the page's styles and taps out. A tap answers in the map, since the map covers
+the notice at the top of the page.
+
+`#stages/<id>` opens the map at one stage, or at an area (`#stages/videos`,
+`#stages/film`). The ids are those of `scripts/flow.json`. The calendar of
+Tutorial videos links to them.
 
 ## Show throughput
 
@@ -492,6 +512,7 @@ flowchart LR
 `stageMapLines.test.ts` (no line crosses a stage or itself, whatever a
 person moves), `stageMapSource.test.ts` (stages and moves from facts),
 `stageWaits.test.ts` (what waits, the next runs, the signs),
+`stageVideos.test.ts` (the buttons of the video stages),
 `scripts/flow.test.ts` (the approved flow, and what the code can do with it),
 `stageMapPage.test.ts` (the page, its policy, the lines of an answer),
 `work.test.ts` (the status), `apps/web/test/mapTalk.test.ts` (the object and

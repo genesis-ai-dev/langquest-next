@@ -25,7 +25,8 @@ Expo 58 app, run as a development build (the native recorder module does not loa
    - `entry.tsx`: sign in, create account, terms, vision, intent chooser,
      create org, explore, request access, scan QR. `onboarding.tsx`: welcome.
    - `work.tsx`: My Work. `map.tsx`: all languages, passage map, book chapters.
-   - `passage.tsx`: passage record, version, review, ask someone (the record's
+   - `askSomeone.tsx`: someone else for a step, or a review link for someone without the app.
+   - `passage.tsx`: passage record, version, review (the record's
      other pages, sheets and grid, what a finished recording does there, and one
      review's page, in `src/passage/`).
    - `translate.tsx`: the recording workspace and back translation

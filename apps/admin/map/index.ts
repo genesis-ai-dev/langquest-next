@@ -70,6 +70,10 @@ export interface Mounted {
   refresh(fresh: boolean): Promise<void>;
   /** The page is on the screen again: its size can be different. */
   shown(): void;
+  /** The dashboard has read the videos again. */
+  videos(): void;
+  /** Goes to a stage or an area of today's map, by its id. */
+  goTo(id: string): void;
 }
 
 export function mount(el: HTMLElement, host: Host): Mounted {
@@ -77,7 +81,7 @@ export function mount(el: HTMLElement, host: Host): Mounted {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(STYLE);
   const work = new CSSStyleSheet();
-  work.replaceSync(host.work.css);
+  work.replaceSync(host.work.css + host.videos.css);
   root.adoptedStyleSheets = [sheet, work];
   root.innerHTML = PAGE;
 
@@ -98,14 +102,17 @@ export function mount(el: HTMLElement, host: Host): Mounted {
   editor.panel = new Panel(editor);
   editor.hand = new Hand(editor);
 
-  const all = () => { editor.view.draw(); editor.view.showAll(); };
+  // Where a link of the dashboard leads, until the first numbers are here: each drawing before them shows that place.
+  let place: string | null = null;
+  const show = () => { if (place) editor.goTo(place); else editor.view.showAll(); };
+  const all = () => { editor.view.draw(); show(); };
   editor.panel.start();
   void editor.drafts.start().then(all);
   all();
   editor.panel.draw();
   editor.chat.startNew();
   editor.view.letFly();
-  void document.fonts.ready.then(() => { if (editor.free) { editor.view.measureAgain(); editor.view.showAll(); } });
+  void document.fonts.ready.then(() => { if (editor.free) { editor.view.measureAgain(); show(); } });
 
   let readAt = 0;
   const read = async (fresh: boolean) => {
@@ -120,11 +127,14 @@ export function mount(el: HTMLElement, host: Host): Mounted {
       editor.looks.set(look);
       editor.signs.set(waits ?? null);
       // Somebody who drags, reads a version or replays keeps what they see; the numbers show with the next drawing.
-      if (editor.free && !editor.hand.dragging) { editor.view.draw(); if (first) editor.view.showAll(); if (editor.panelName !== 'stage') editor.panel.draw(); else editor.waiting.again(); }
+      if (editor.free && !editor.hand.dragging) { editor.view.draw(); if (first) { show(); place = null; } if (editor.panelName !== 'stage') editor.panel.draw(); else editor.waiting.again(); }
       editor.ideas.drawButton();
     } catch (e) { editor.say(`The numbers are not here: ${e instanceof Error ? e.message : 'no answer'}`); }
   };
   const again = () => { if (el.clientWidth && !document.hidden && Date.now() - readAt > AGAIN_MS) void read(false); };
+  editor.readAgain = read;
+  // The buttons of the videos on the cards: the hand leaves them alone.
+  editor.el('nodes').addEventListener('click', (ev) => { const button = (ev.target as Element).closest<HTMLElement>('button[data-video]'); if (button) void editor.pressVideo(button); });
   void read(false);
   setInterval(again, 60_000);
 
@@ -142,5 +152,5 @@ export function mount(el: HTMLElement, host: Host): Mounted {
     }, 120);
   }).observe(editor.el('stage'));
 
-  return { editor, refresh: (fresh) => read(fresh), shown: () => { again(); if (el.clientWidth && Math.abs(el.clientWidth - width) >= 40) { width = el.clientWidth; all(); } } };
+  return { editor, refresh: (fresh) => read(fresh), videos: () => editor.videosChanged(), goTo: (id) => { width = el.clientWidth; if (editor.live.days === 0) place = id; editor.goTo(id); }, shown: () => { again(); if (el.clientWidth && Math.abs(el.clientWidth - width) >= 40) { width = el.clientWidth; all(); } } };
 }
