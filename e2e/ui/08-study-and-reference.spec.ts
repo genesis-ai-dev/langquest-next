@@ -13,7 +13,7 @@
 // (the test voice) and a glossary word in its second, and a small Bible of
 // its own. Bible Brain is not set up locally: the two tests that need a real
 // Bible Brain key (STUDY-030, STUDY-031's Bible Brain half) say so and skip.
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { commands, derivePassage } from '@langquest-next/core';
 import { button, byId, deviceEvents, expect, expectSent, expectStill, expectSyncIdle, field, languageOnDevice, primary, screenText, test, text } from './support';
@@ -823,4 +823,44 @@ test('STUDY-038 Two taps on Study open the study once, with no message', async (
   await tapTwice(primary(page));
   await expect(button(page, /^Step 1 of \d+: /)).toBeVisible();
   expect(await toasts()).not.toContain(CANNOT_OPEN);
+});
+
+/**
+ * Scrolls the pane that holds `row` until only the row's first lines show at its foot (above the divider's touch area), then taps the first where it is:
+ * Playwright's own click would first scroll the whole row into view, which a finger does not do.
+ */
+async function tapAtTheFoot(page: Page, row: Locator): Promise<void> {
+  await expect(row).toBeVisible();
+  await expectStill(row);
+  await row.evaluate((el) => {
+    let pane = el.parentElement!;
+    while (!/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement!;
+    pane.scrollTop += el.getBoundingClientRect().top - (pane.getBoundingClientRect().bottom - 48);
+  });
+  await expectStill(row);
+  const box = (await row.boundingBox())!;
+  await page.mouse.click(box.x + 60, box.y + 12);
+}
+
+test('STUDY-039 The note button under a part tapped at the foot of the pane shows whole', async ({ page }) => {
+  await open(page, world(), 'TRANS');
+  const whole = (part: Locator) => expect.soft(part).toBeInViewport({ ratio: 1 });
+  // The recorder's half-height pane: a verse, then a part of the guide.
+  await openRecord(page, world(), 'P-SUBMITTED');
+  await button(page, 'Versions and history').click();
+  await button(page, 'Edit').click();
+  await expect(recordButton(page)).toBeVisible();
+  await tabChip(page, 'Bible').click();
+  await tapAtTheFoot(page, button(page, /^Verse 15:14\. /));
+  await whole(button(page, 'Add a note on 15:14'));
+  await tabChip(page, 'Guide').click();
+  await button(page, /^Step \d of 6: .*\. All steps$/).click();
+  await button(page, /^Step 2: Setting the Stage/).click();
+  await tapAtTheFoot(page, button(page, /^In that culture, a father divided his property/));
+  await whole(button(page, 'Add a note'));
+  // The study's page: its Bible.
+  await button(page, 'Open the study').click();
+  await tabChip(page, 'Bible').click();
+  await tapAtTheFoot(page, button(page, /^Verse 15:25\. /));
+  await whole(button(page, 'Add a note on 15:25'));
 });

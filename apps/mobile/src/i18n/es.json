@@ -1457,9 +1457,9 @@
       "passagesCovered_many": "{{count, number}} pasajes cubiertos",
       "passagesCovered_other": "{{count, number}} pasajes cubiertos",
       "keyWords": "Palabras clave",
-      "keyTermsSub_one": "{{count, number}} palabra · {{rendered}} con una palabra en {{language}}",
-      "keyTermsSub_many": "{{count, number}} palabras · {{rendered}} con una palabra en {{language}}",
-      "keyTermsSub_other": "{{count, number}} palabras · {{rendered}} con una palabra en {{language}}",
+      "keyTermsSub_one": "{{count, number}} palabra propia · {{rendered}} con una palabra en {{language}}",
+      "keyTermsSub_many": "{{count, number}} palabras propias · {{rendered}} con una palabra en {{language}}",
+      "keyTermsSub_other": "{{count, number}} palabras propias · {{rendered}} con una palabra en {{language}}",
       "writtenHere": "Escrito aquí, para este idioma",
       "addMoreHelp": "Busca una Biblia, una guía de estudio, una nota o palabras clave para ofrecerles.",
       "keyTermsHelp": "Abre las palabras clave y cómo dice cada una este idioma.",
@@ -4865,6 +4865,12 @@
       "worksOffline": "Lo que funciona sin conexión",
       "worksOfflineHelp": "Muestra lo que está siempre en este dispositivo y lo que necesita conexión."
     },
+    "kept": {
+      "title": "Pasajes guardados en este dispositivo",
+      "size": "{{size}} en este dispositivo",
+      "noFiles": "Todavía no hay archivos",
+      "shared": "Un archivo que usan varios pasajes cuenta en el tamaño de cada uno, y una sola vez en el total."
+    },
     "web": {
       "title": "Si se corta la conexión",
       "body": "Deja esta página abierta y sigue trabajando. No vuelvas a cargarla: LangQuest no puede abrirse en un navegador sin conexión. Para trabajar sin conexión, usa LangQuest en un teléfono."
@@ -5579,7 +5585,9 @@
     },
     "book": {
       "recorded": "{{recorded}} de {{total}} grabados",
-      "recordedDone": "{{recorded}} de {{total}} grabados, {{done}} listos",
+      "recordedDone_one": "{{recorded}} de {{total}} grabados, {{done}} listo",
+      "recordedDone_many": "{{recorded}} de {{total}} grabados, {{done}} listos",
+      "recordedDone_other": "{{recorded}} de {{total}} grabados, {{done}} listos",
       "notStarted": "Sin empezar",
       "forYou_one": "{{count, number}} para ti",
       "forYou_many": "{{count, number}} para ti",
@@ -5618,7 +5626,9 @@
       "noPassagesSub": "Cuando {{language}} tenga pasajes para grabar, aparecerán aquí por libro y capítulo.",
       "needsConnection": "{{language}} todavía no está en este dispositivo",
       "needsConnectionSub": "Conéctate a internet para traerlo aquí. Se abrirá solo cuando tengas conexión.",
-      "summary": "{{recorded}} de {{total}} grabados · {{done}} listos · {{waiting}} con revisores",
+      "summary_one": "{{recorded}} de {{total}} grabados · {{done}} listo · {{waiting}} con revisores",
+      "summary_many": "{{recorded}} de {{total}} grabados · {{done}} listos · {{waiting}} con revisores",
+      "summary_other": "{{recorded}} de {{total}} grabados · {{done}} listos · {{waiting}} con revisores",
       "find": "Buscar “Juan 3”",
       "bookHits_one": "{{count, number}} libro · agrega un número de capítulo para ir directo a él",
       "bookHits_many": "{{count, number}} libros · agrega un número de capítulo para ir directo a él",

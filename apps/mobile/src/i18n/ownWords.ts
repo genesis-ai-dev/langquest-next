@@ -1,7 +1,9 @@
 // The app's own words that it writes with a capital to stand alone, "You"
 // and a language's name, inside a sentence in the languages that write them
 // small there: French "demandé à vous" and "en anglais", Spanish "en
-// inglés" and "a ti", Portuguese "em inglês". A catalog cannot know which name its
+// inglés" and "a ti", Portuguese "em inglês". And Portuguese joins "a" to the
+// article of the app's own "a equipe {{team}}": "Pedir à equipe Peer check",
+// where a person has "Pedir a Ruth". A catalog cannot know which name its
 // sentence will be given, so this does it after i18next has put the name in
 // (docs/decisions/2026-11-18-french-elides-before-a-name.md), with French's
 // "l’" (elision.ts). The catalog's own words, and a name a team gave, stay
@@ -24,6 +26,10 @@ const BEFORE_LANGUAGE: Partial<Record<string, RegExp>> = {
 const BEFORE_OBJECT_YOU: Partial<Record<string, RegExp>> = {
   es: /(^|[\s(«“])(a|de|por|para|sin|sobre|ante|hacia|desde|hasta|tras|contra) $/i
 };
+/** Each language's own phrases that start with the article "a", which "a" before them joins: Portuguese "a" and "a equipe" are "à equipe". */
+const JOINED_KEYS: Partial<Record<string, readonly string[]>> = { pt: ['passage.record.theTeam', 'org.newLanguage.theOrganization'] };
+/** Where the "a" before such a phrase may start: a word of its own. */
+const BEFORE_WORD = /(^|[\s(«“])$/;
 /** A word in small letters, so the sentence has begun. */
 const BEFORE_PERSON = /\p{Ll} $/u;
 /** Between the names in a list (`joinAnd`): "Anglais, Kabwa et Français". */
@@ -37,6 +43,8 @@ interface OwnWords {
   beforeLanguage: RegExp;
   /** "You" (`word`) after these words is `form`: Spanish "Tú" is "ti". */
   youAfter?: { word: string; form: string; before: RegExp };
+  /** How the phrases start that "a" before them joins ("a equipe "). */
+  joined?: readonly string[];
 }
 
 /**
@@ -54,6 +62,7 @@ export function lowerOwnWords(text: string, given: Readonly<Record<string, unkno
   for (const [key, value] of Object.entries(given)) {
     if (typeof value !== 'string') continue;
     if (own.youAfter && value === own.youAfter.word) lower(value, own.youAfter.form, own.youAfter.before);
+    if (own.joined?.some((start) => value.startsWith(start))) lower(`a ${value}`, `à ${value.slice(2)}`, BEFORE_WORD);
     if (own.people.includes(value)) lower(value, lowerFirst(value), BEFORE_PERSON);
     if (LANGUAGE_KEYS.includes(key)) lower(value, value.split(LIST).map((x) => (own.languages.includes(x) ? lowerFirst(x) : x)).join(''), own.beforeLanguage);
   }
@@ -75,13 +84,23 @@ function ownWords(code: string, beforeLanguage: RegExp): OwnWords {
   const at = (...keys: string[]) => keys.flatMap((key) => wordsAt(code, key));
   const objectYou = BEFORE_OBJECT_YOU[code];
   const [word = '', form = ''] = at('common.you', 'shell.youInSentence');
+  const joined = JOINED_KEYS[code];
   const own = {
     people: at('common.you', 'common.someone'), languages: at('uiLanguage.names', 'admin.languageNames', 'imports.languages'), beforeLanguage,
-    ...(objectYou && word && form ? { youAfter: { word, form, before: objectYou } } : {})
+    ...(objectYou && word && form ? { youAfter: { word, form, before: objectYou } } : {}),
+    ...(joined ? { joined: at(...joined).map((words) => words.split('{{')[0]!) } : {})
   };
   kept.set(code, own);
   return own;
 }
+
+/**
+ * French "vers" takes the article before a language: "vers le français", and "vers l’anglais" once `elide` has seen it.
+ * Only before one the app itself names, all masculine: a team's own name stays as typed ("vers Kabwa"). `elide` leaves
+ * every name in h alone, as its letters do not say; of the app's own, "hébreu" takes "l’" ("le haoussa", "le hindi").
+ */
+const articleAfterVers = (text: string, into: unknown, languages: readonly string[]) =>
+  typeof into === 'string' && languages.includes(into) ? text.replace(`vers ${into}`, `vers ${into.startsWith('Hé') ? 'l’' : 'le '}${into}`) : text;
 
 /** The i18next post-processor: what `t` returns fits the names the call gave. */
 export const fitNames = {
@@ -91,7 +110,8 @@ export const fitNames = {
     const code = translator.language ?? '';
     const before = BEFORE_LANGUAGE[code];
     if (!before || typeof value !== 'string') return value;
-    const text = code === 'fr' ? elide(value, Object.values(options).filter((v): v is string => typeof v === 'string')) : value;
-    return lowerOwnWords(text, options, ownWords(code, before));
+    const own = ownWords(code, before);
+    const text = code === 'fr' ? elide(articleAfterVers(value, options.into, own.languages), Object.values(options).filter((v): v is string => typeof v === 'string')) : value;
+    return lowerOwnWords(text, options, own);
   }
 };

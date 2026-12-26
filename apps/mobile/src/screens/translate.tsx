@@ -65,6 +65,7 @@ import { HelpBadge, HelpClip, HelpQuiet } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { Banner, EmptyState, Header, Ico, LinkBtn, Screen, SmallBtn } from '../ui/kit';
+import { RevealScroll } from '../ui/RevealScroll';
 import { txt } from '../ui/textStyles';
 import { ReferenceRecordings } from '../passage/passageSourceAudio';
 import { passageCrumbs, versionTitle, type PassageView } from '../passage/passageView';
@@ -264,7 +265,7 @@ function WorkspaceBody({ ctx, v, onStartEmpty }: { ctx: Ctx; v: PassageView; onS
                   })} />
                 </HelpQuiet>
               ) : (
-              <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.paneBody} keyboardShouldPersistTaps="handled">
+              <RevealScroll style={{ flex: 1 }} contentContainerStyle={styles.paneBody} keyboardShouldPersistTaps="handled">
                 {chip === 'guide' && study && guide ? (
                   <>
                     <GuideStep key={study.steps[step]!.step.id} ctx={ctx} v={v} guide={guide} status={study.steps[step]!} spoken={!shows.guideText && shows.guideAudio} read={shows.guideText}
@@ -286,7 +287,7 @@ function WorkspaceBody({ ctx, v, onStartEmpty }: { ctx: Ctx; v: PassageView; onS
                 ) : chip === 'earlier' ? (
                   <EarlierPane ctx={ctx} v={v} from={revising ? (s) => s === revising.kindId || earlierFrom(s) : earlierFrom} {...(revising ? { focusReviewId: revising.id } : {})} />
                 ) : null}
-              </ScrollView>
+              </RevealScroll>
               )}
             </HelpClip>
           </View>

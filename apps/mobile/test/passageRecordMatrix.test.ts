@@ -32,7 +32,7 @@ function record(who: WorldRole, k: WorldPassage, reviewDrafts?: ReadonlySet<stri
   const nameFn = w.nameFor(who);
   const can = recordCan(s);
   const mine = requestIsMine(w.state, me);
-  const teamName = teamNameIn(w.state);
+  const teamName = teamNameIn(w.state, kinds);
   const isAuthor = !!p.latest && p.latest.by === me;
   const targets = usualTargets(w.state, w.org, { p, languageId: w.languageId, me, asker: isAuthor, lines: languageLines(w.state) });
   const alone = nobodyElseReviews(w.state, w.org, { languageId: w.languageId, me, lines: languageLines(w.state) });

@@ -6,6 +6,7 @@
 // (apps/mobile/test/maestro/flows/MAP-*.yaml).
 import type { Browser, Page } from '@playwright/test';
 import { asPhone } from '../asPhone';
+import { catalog, say } from './account-helpers';
 import {
   addLanguages, chapterUnits, createEmptyOrg, finishPassages, headerTitle, headings, invite, labels, leaveBookWaiting, settled
 } from './nav-helpers';
@@ -120,6 +121,27 @@ for (const who of ['ADMIN'] as const) {
       await expect.poll(() => headings(page)).toEqual(expect.arrayContaining(['Progress', 'Alpha']));
     }
     await context.close();
+  });
+}
+
+for (const [code, end] of [['en', 'left'], ['ar', 'right']] as const) {
+  test(`MAP-001 COORD A language's bar fills from the ${end} (${code})`, async ({ page }) => {
+    await page.addInitScript((c) => localStorage.setItem('ui-language:v1', c), code);
+    await openAs(page, W(), 'COORD');
+    await tab(page, 'map').click();
+    const bar = button(page, /^Alpha: /).getByRole('progressbar');
+    await expect(bar).toHaveAttribute('aria-label', new RegExp(say(catalog(code), 'map.funnel.recorded')), { timeout: 60_000 });
+    // The card shows no figures until this device holds the language.
+    await expect.poll(() => bar.locator('> *').count(), { timeout: 60_000 }).toBeGreaterThan(1);
+    // How far each band's two ends are from the bar's: 0 at the end the bar fills from, and room left at the other.
+    const bands = await bar.evaluate((el) => {
+      const track = el.getBoundingClientRect();
+      return [...el.children].map((k) => { const b = k.getBoundingClientRect(); return { left: b.left - track.left, right: track.right - b.right }; });
+    });
+    for (const b of bands) {
+      expect(Math.abs(b[end]), `${code}: ${JSON.stringify(b)}`).toBeLessThan(1);
+      expect(b[end === 'left' ? 'right' : 'left'], `${code}: ${JSON.stringify(b)}`).toBeGreaterThan(10);
+    }
   });
 }
 
@@ -302,6 +324,20 @@ for (const who of ['TRANS', 'COORD'] as const) {
     await button(page, 'Clear filter').click();
     await expect(button(page, /^Matthew\./)).toBeVisible();
     await context.close();
+  });
+}
+
+for (const [code, one] of [['es', '1 listo'], ['pt', '1 pronta']] as const) {
+  test(`MAP-015 COORD The filter says one done passage in the singular (${code})`, async ({ page }) => {
+    const words = catalog(code);
+    await page.addInitScript((c) => localStorage.setItem('ui-language:v1', c), code);
+    await openAs(page, W(), 'COORD');
+    await tab(page, 'map').click();
+    await button(page, /^Alpha: /).click();
+    await button(page, say(words, 'map.filter.title')).click();
+    await expect(text(page, say(words, 'map.filter.sub'))).toBeVisible();
+    // The fixture has one done passage: "1 listo", never "1 listos".
+    await expect(text(page, new RegExp(` · ${one} · 2 `))).toBeVisible();
   });
 }
 

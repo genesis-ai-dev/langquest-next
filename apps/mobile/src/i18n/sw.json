@@ -1421,8 +1421,8 @@
       "passagesCovered_one": "Inahusu kifungu {{count, number}}",
       "passagesCovered_other": "Inahusu vifungu {{count, number}}",
       "keyWords": "Maneno muhimu",
-      "keyTermsSub_one": "Neno {{count, number}} · {{rendered}} lina neno la {{language}}",
-      "keyTermsSub_other": "Maneno {{count, number}} · {{rendered}} yana neno la {{language}}",
+      "keyTermsSub_one": "Neno lako mwenyewe {{count, number}} · {{rendered}} lina neno la {{language}}",
+      "keyTermsSub_other": "Maneno yako mwenyewe {{count, number}} · {{rendered}} yana neno la {{language}}",
       "writtenHere": "Imeandikwa hapa, kwa ajili ya lugha hii",
       "addMoreHelp": "Tafuta Biblia, mwongozo wa kujifunza, dokezo au maneno muhimu ya kuwapa.",
       "keyTermsHelp": "Hufungua maneno muhimu, na jinsi lugha hii inavyosema kila moja.",
@@ -4719,6 +4719,12 @@
       "worksOffline": "Kinachofanya kazi nje ya mtandao",
       "worksOfflineHelp": "Huonyesha kilicho kwenye kifaa hiki kila mara, na kinachohitaji mtandao."
     },
+    "kept": {
+      "title": "Vifungu vilivyohifadhiwa kwenye kifaa hiki",
+      "size": "{{size}} kwenye kifaa hiki",
+      "noFiles": "Bado hakuna faili",
+      "shared": "Faili inayotumiwa na vifungu kadhaa huhesabiwa katika ukubwa wa kila kimoja, na mara moja tu katika jumla."
+    },
     "web": {
       "title": "Mtandao ukikatika",
       "body": "Acha ukurasa huu wazi na uendelee kufanya kazi. Usiupakie upya: LangQuest haiwezi kufunguka kwenye kivinjari bila mtandao. Ili kufanya kazi nje ya mtandao, tumia LangQuest kwenye simu."
@@ -5396,7 +5402,8 @@
     },
     "book": {
       "recorded": "{{recorded}} kati ya {{total}} vimerekodiwa",
-      "recordedDone": "{{recorded}} kati ya {{total}} vimerekodiwa, {{done}} vimekamilika",
+      "recordedDone_one": "{{recorded}} kati ya {{total}} vimerekodiwa, {{done}} kimekamilika",
+      "recordedDone_other": "{{recorded}} kati ya {{total}} vimerekodiwa, {{done}} vimekamilika",
       "notStarted": "Bado haijaanza",
       "forYou_one": "{{count, number}} kwa ajili yako",
       "forYou_other": "{{count, number}} kwa ajili yako",
@@ -5430,7 +5437,8 @@
       "noPassagesSub": "{{language}} ikishakuwa na vifungu vya kurekodi, vitaonekana hapa kwa kitabu na sura.",
       "needsConnection": "{{language}} bado haipo kwenye kifaa hiki",
       "needsConnectionSub": "Unganisha intaneti ili kuileta hapa. Itafunguka yenyewe ukishaunganishwa.",
-      "summary": "{{recorded}} kati ya {{total}} vimerekodiwa · {{done}} vimekamilika · {{waiting}} kwa wakaguzi",
+      "summary_one": "{{recorded}} kati ya {{total}} vimerekodiwa · {{done}} kimekamilika · {{waiting}} kwa wakaguzi",
+      "summary_other": "{{recorded}} kati ya {{total}} vimerekodiwa · {{done}} vimekamilika · {{waiting}} kwa wakaguzi",
       "find": "Tafuta “Yohana 3”",
       "bookHits_one": "Kitabu {{count, number}} · ongeza namba ya sura ili kwenda moja kwa moja",
       "bookHits_other": "Vitabu {{count, number}} · ongeza namba ya sura ili kwenda moja kwa moja",

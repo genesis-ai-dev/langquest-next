@@ -7,7 +7,7 @@
 //
 // Tests that change a name or sign out use their own session or put the
 // name back, so the tests after them see the fixture as it was built.
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 import { asPhone } from '../asPhone';
 import { UI_LANGUAGES } from '@langquest-next/core';
 import {
@@ -626,6 +626,21 @@ test('ACCT-031 The language chip on Sign In', async ({ page }) => {
   await expect(row(page, say(fr, 'uiLanguage.row'))).toContainText('Français');
 });
 
+/** Where `words` are drawn inside `within`: their left and right edges, and how far they end from the right of their column. */
+const drawnAt = (within: Locator, words: string): Promise<{ left: number; right: number; fromRight: number }> => within.evaluate((el, find) => {
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    const at = node.textContent!.indexOf(find);
+    if (at < 0) continue;
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + find.length);
+    const { left, right } = range.getBoundingClientRect();
+    return { left, right, fromRight: node.parentElement!.parentElement!.getBoundingClientRect().right - right };
+  }
+  throw new Error(`${find} is not drawn here`);
+}, words);
+
 test('ACCT-032 On the web, the page reloads in the language and sets its direction', async ({ page }) => {
   const ar = catalog('ar');
   await openAs(page, world(), 'TRANS');
@@ -653,6 +668,21 @@ test('ACCT-032 On the web, the page reloads in the language and sets its directi
     expect(knob![0]).toBeGreaterThanOrEqual(track![0]! - 1);
     expect(knob![1]).toBeLessThanOrEqual(track![1]! + 1);
   }
+  // Words in Latin letters start where the Arabic ones do, at the right (LAN-621): a browser starts each line on the side
+  // of its own first letter, so the name and the email sat at the far left of the card, away from the picture.
+  const card = byId(page, 'me-account');
+  for (const line of [world().accounts.TRANS.name, world().accounts.TRANS.email, world().orgName]) {
+    expect.soft((await drawnAt(card, line)).fromRight, `${line} starts at the right of the card`).toBeLessThanOrEqual(2);
+  }
+  // "Org · or start a new one" reads from the right: the organization's name, then the rest to its left.
+  const switchOrg = row(page, say(ar, 'account.more.switchOrg'));
+  const [org, rest] = [await drawnAt(switchOrg, world().orgName), await drawnAt(switchOrg, 'أو')];
+  expect.soft(org.fromRight, 'the organization starts at the right of the row').toBeLessThanOrEqual(2);
+  expect.soft(rest.right, 'the rest comes after the organization').toBeLessThanOrEqual(org.left + 1);
+  await switchOrg.click();
+  const listed = button(page, say(ar, 'account.orgs.activeLabel', { name: world().orgName }));
+  expect.soft((await drawnAt(listed, world().orgName)).fromRight, 'the organization starts at the right of its card').toBeLessThanOrEqual(2);
+  await back(page).click();
   // The French catalog cannot be fetched: the app opens in English, with no raw keys.
   // The export asks for /i18n/fr.json?v=<build> (catalogs.web.ts), so the query is matched too.
   const french = /\/i18n\/fr\.json(\?|$)/;

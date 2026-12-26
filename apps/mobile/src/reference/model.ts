@@ -7,11 +7,12 @@
 // Native, so it is tested (test/configModel.test.ts for the material).
 import {
   CommandError, commands, formatQuestionField, formatRef, helpsSize, materialView, parseQuestionField, parseRef, privilegesFor,
-  recommendedFor, testamentOf, type EventSpec, type KindDef, type LanguageRecommendation, type LanguageState, type LibraryDoc,
+  recommendedFor, testamentOf, type EventSpec, type KeyTermField, type KindDef, type LanguageRecommendation, type LanguageState, type LibraryDoc,
   type MaterialDoc, type MaterialView, type OrgState, type Privilege, type QuestionSpec, type RecommendationSource, type Register,
   type SourceBookDoc, type SourceDoc, type TimingDoc
 } from '@langquest-next/core';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import type { BibleDetail } from '../sources/bibleBrain';
 import { docLanguage, languagesLine } from './languages';
 
@@ -109,6 +110,10 @@ export function recMessage(name: string, action: RecAction, level: Level, before
 /** "16,923 notes", "15,882 questions" or "1,054 pictures": how much a set of notes, questions or pictures on verses holds. */
 export const helpsCount = (kind: 'notes' | 'questions' | 'pictures', count: number): string =>
   (kind === 'questions' ? t('config.questions.count', { count }) : kind === 'pictures' ? t('reference.picturesCount', { count }) : t('reference.notesCount', { count }));
+
+/** "8 of 9 shown": the Key word fields row's second line. */
+export const fieldsShownLine = (fields: readonly KeyTermField[]): string =>
+  t('keyWordFields.row.sub', { shown: formatNumber(fields.filter((f) => f.shown).length), all: formatNumber(fields.length) });
 
 export type RefKind = 'source' | 'guide' | 'note' | 'questions' | 'pictures' | 'dictionary' | 'words' | 'other';
 
