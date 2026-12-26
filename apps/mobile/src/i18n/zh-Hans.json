@@ -1385,7 +1385,7 @@
       "noNotes": "还没有注释",
       "passagesCovered_other": "涵盖 {{count, number}} 个经段",
       "keyWords": "关键词",
-      "keyTermsSub_other": "{{count, number}} 个词 · {{rendered}} 个已有{{language}}说法",
+      "keyTermsSub_other": "你自己的 {{count, number}} 个词 · {{rendered}} 个已有{{language}}说法",
       "writtenHere": "在这里为这种语言撰写",
       "addMoreHelp": "查找圣经、学习指南、注释或关键词，提供给他们。",
       "keyTermsHelp": "打开关键词，以及这种语言怎么说每一个词。",

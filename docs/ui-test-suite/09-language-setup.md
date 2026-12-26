@@ -1018,7 +1018,7 @@ Expected:
 - Each kind is one row that starts closed and says how many of its rows are
   on, with the names when one or two are (decision 146, amended 2026-12-22).
 - The kinds: Bibles, Study guides ("{n} passages covered"), Key words (row
-  "Key terms", "{n} words · {n} with a Alpha word"), Notes for translators.
+  "Key terms", "{n} words of your own · {n} with a Alpha word"), Notes for translators.
 - Empty kinds say, closed and open, "No Bibles yet", "No study guides yet" or "No notes
   yet", and, open, "Add more to offer some".
 - The page ends with "All reference material", the organization's whole

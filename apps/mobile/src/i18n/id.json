@@ -1385,7 +1385,7 @@
       "noNotes": "Belum ada catatan",
       "passagesCovered_other": "{{count, number}} perikop tercakup",
       "keyWords": "Kata kunci",
-      "keyTermsSub_other": "{{count, number}} kata · {{rendered}} dengan kata dalam {{language}}",
+      "keyTermsSub_other": "{{count, number}} kata Anda sendiri · {{rendered}} dengan kata dalam {{language}}",
       "writtenHere": "Ditulis di sini, untuk bahasa ini",
       "addMoreHelp": "Cari Alkitab, panduan studi, catatan, atau kata kunci untuk disediakan bagi mereka.",
       "keyTermsHelp": "Membuka kata kunci, dan kata yang dipakai bahasa ini untuk masing-masing.",

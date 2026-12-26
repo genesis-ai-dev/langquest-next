@@ -1385,7 +1385,7 @@
       "noNotes": "ยังไม่มีหมายเหตุ",
       "passagesCovered_other": "ครอบคลุม {{count, number}} ตอน",
       "keyWords": "คำสำคัญ",
-      "keyTermsSub_other": "{{count, number}} คำ · {{rendered}} คำมีคำแปลในภาษา {{language}}",
+      "keyTermsSub_other": "คำของคุณเอง {{count, number}} คำ · {{rendered}} คำมีคำแปลในภาษา {{language}}",
       "writtenHere": "เขียนที่นี่ สำหรับภาษานี้",
       "addMoreHelp": "หาพระคัมภีร์ คู่มือศึกษา หมายเหตุ หรือคำสำคัญเพื่อให้พวกเขาใช้",
       "keyTermsHelp": "เปิดคำสำคัญ และดูว่าภาษานี้พูดแต่ละคำอย่างไร",
