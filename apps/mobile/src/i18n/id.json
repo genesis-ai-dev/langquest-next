@@ -4619,7 +4619,6 @@
     "referenceUnavailable": "Sebagian audio referensinya tidak bisa diunduh sekarang. Bisa diputar dengan koneksi.",
     "key": {
       "title": "Arti tombol unduh",
-      "help": "Menampilkan arti setiap tanda pada tombol unduh perikop.",
       "noneSub": "Tidak disimpan. Ketuk untuk menyimpan rekaman dan bahan referensi perikop ini di perangkat ini.",
       "downloadingSub": "File perikop ini sedang diunduh. Tetap terhubung sampai tombolnya menjadi hijau.",
       "partial": "Hanya sebagian file di sini",
