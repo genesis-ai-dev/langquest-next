@@ -806,13 +806,27 @@ The page opens on the Overview (`apps/admin/src/pageOverview.ts`
 `overviewPlan`, `drawStart`), which says only what to act on, top to bottom:
 the sentence; four numbers of today; one grey row for the parts the
 dashboard itself could not read, each reason said once, with Read again
-(`unreadSaid`); Needs you; You decide beside On its way; Watching as chips;
+(`unreadSaid`); Your list for today; Needs you; You decide beside On its way; Watching as chips;
 and Resolved. A page whose work is a list is one row of You decide ("User
 issues: 12 wait on you", with what waits in a few words: `issuesYou`,
 `issuesYouSaid`), not a row for each item. An issue whose run ended before it
 wrote a verdict is not a choice: the row counts those apart and has one
 button that sends each back to Claude (`user-issue-note`). Each list shows
-its first 4 rows and a Show all button. The map of every part where a problem
+its first 4 rows and a Show all button.
+
+**Your list for today** (`apps/admin/src/pageDay.ts`,
+`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`) holds
+at most 10 things that wait for a developer and have one recommended answer:
+a proven fix ("Merge pull request N"), the words of an issue card's What to do
+button, or the research team's first choice. A serious research item comes
+first, then the fixes that are ready, the longest wait first; a low item stays
+on the Research page. Each has a tick, and one button sends every answer with
+a tick, after it says how many fixes go live. An answer is the same message
+that the card sends (`user-issue-note`). The list is then done until the next
+day in that browser; a button shows the next ones. Tutorial videos have their
+own page and are not in the list.
+
+The map of every part where a problem
 can happen (`apps/admin/src/pageSysMap.ts`,
 `docs/decisions/2026-11-24-overview-map-of-where-problems-happen.md`) is its
 own page, Map (`#map`). The errors over 14 days are on Phones and browsers,
