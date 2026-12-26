@@ -13,6 +13,7 @@ import { failed, off, ok, type Section } from '../section';
 import type { FixPr } from './fixes';
 import { waitsOf, type WaitFacts } from './stageWaits';
 import type { Videos } from './videos';
+import { partsOf, type StuckResult, type StuckWarning } from '../../../../server/stuckLook';
 import { SETTING_DEFAULTS, SETTING_STAGE, type SettingKey, type TutorialSettings } from '../../../../server/tutorialStages';
 
 /** One issue as diag.ops_stage_map() gives it. */
@@ -272,7 +273,8 @@ export async function stageMapSection(env: Pick<Env, 'DIAG'>, fixes: Promise<Sec
       }
     }));
     // Claude's last look for stuck work. The map works on a database that does not keep it yet.
-    const look = withDiag(diagConnection(env), (query) => query<Look | null>('select diag.ops_stuck_look() as v')).catch((e: unknown) => { if (isMissing(e)) return undefined; throw e; });
+    const look = withDiag(diagConnection(env), (query) => query<{ at: number; warnings: (StuckWarning | StuckResult)[] } | null>('select diag.ops_stuck_look() as v'))
+      .then((kept): Look | null => kept && { at: kept.at, ...partsOf(kept.warnings) }).catch((e: unknown) => { if (isMissing(e)) return undefined; throw e; });
     const [{ facts, places, waits }, prs, films, seen] = await Promise.all([read, fixes, videos, look]);
     return ok({ ...stageMapData(facts, (prs.data as { prs?: FixPr[] } | undefined)?.prs ?? [], films.state === 'ok' ? films.data as Videos : null, places, Date.now(), waits), look: seen }, []);
   } catch (e) {

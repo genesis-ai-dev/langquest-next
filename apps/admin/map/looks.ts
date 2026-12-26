@@ -9,6 +9,8 @@ import type { StageMap } from './model';
 import { stayed } from './way';
 
 const FIRST = 3;
+/** How much time of people a piece of advice needs in 30 days. */
+const timeOf = (minutes: number) => (minutes ? `about ${minutes < 120 ? `${minutes} min` : `${Math.round(minutes / 60)} hours`} in the next 30 days` : 'none');
 type Warning = Look['warnings'][number];
 
 /** What the warnings need of the editor, so that a test can give it. */
@@ -46,7 +48,16 @@ export class Looks {
     if (kind === 'stage') return this.editor.today.stages.find((s) => s.id === id)?.name ?? null;
     return kind === 'issue' ? id : this.editor.waiting.videoName(id);
   }
-  private words(w: Warning): string { return `<span>${esc(w.see)}<em><b>What to do:</b> ${esc(w.do)}</em></span>`; }
+  private words(w: Warning): string {
+    return `<span>${esc(w.see)}<em><b>What to do:</b> ${esc(w.do)}</em>${w.minutes === undefined ? '' : `<em><b>Time of a person:</b> ${timeOf(w.minutes)}</em>`}</span>`;
+  }
+  /** What became of the warnings of the look before, in one line. */
+  private earlierHtml(): string {
+    const n = (result: string) => this.look?.earlier?.filter((e) => e.result === result).length ?? 0;
+    const parts = [[n('helped'), 'helped'], [n('no help'), 'did not help, so Claude dropped that advice'], [n('not done'), 'not done yet'], [n('too early'), 'too early to say']] as const;
+    const said = parts.filter(([count]) => count).map(([count, words]) => `${count} ${words}`);
+    return said.length ? `<p class="hint">Claude's advice before: ${said.join('; ')}.</p>` : '';
+  }
 
   html(): string {
     const { look } = this;
@@ -59,6 +70,7 @@ export class Looks {
     const when = look ? `Claude looked ${esc(stayed(Date.now() / 1000 - look.at))} ago.` : 'Claude did not look yet.';
     return `<h3>Claude's warnings</h3><div class="looked"><p class="hint" role="status">${this.asked ? 'Claude looks now. The new warnings come here when the look ends.' : `${when} Claude looks each night.`}</p>`
       + `${this.asked ? '' : `<button class="pill" data-look="now">${icon('chat')}Look now</button>`}</div>${shown.join('') || (look ? '<p>Claude found no stuck work.</p>' : '')}`
+      + this.earlierHtml()
       + (shown.length < rows.length ? `<button class="add" data-look="all">Show all ${rows.length} warnings</button>` : '');
   }
   /** The warning about one issue, for the panel of its way, while the signs show. */

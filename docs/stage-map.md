@@ -279,25 +279,50 @@ is in the panel, with the issues that Claude tried most and the oldest ones.
 ```
  each night, or "Look now"
    └─► stuck-look.yml ─► stuck-look.mjs facts ─► the read gate: what waits long or goes round
-                       ─► Claude (no web, no key) reads the facts and scripts/flow.json
+                                              ─► GitHub: is each pull request open, merged or closed?
+                                              ─► ops.stuck_looks: the advice of the looks before
+                       ─► Claude (no web, no key) reads the facts and scripts/flow.json,
+                          judges its earlier advice, then writes the warnings
+                       ─► stuck-look.mjs check: Claude mends what is not allowed
                        ─► stuck-look.mjs send ─► /api/stuck-look ─► ops.stuck_looks ─► the panel
 ```
 
 First in the panel of "Show throughput", and over the way of an issue while
 the signs show. A warning is about one stage, issue or video: what goes wrong,
-with its numbers, and one thing to do. A dark edge says that it must not wait.
+with its numbers, one thing to do, and how much time of people that needs in
+30 days. A dark edge says that it must not wait.
 A press opens what it is about.
 
-- **The facts** (`scripts/stuck-look.mjs`): the open issues that Claude tried
+- **The facts** (`scripts/stuck-look.mjs`): the open issues with priority
+  Urgent or High, and those that Claude tried
   most, that cost most and that are oldest, each with its last 14 steps; the
   videos that came to one stage more than two times in 14 days; and what the
   whole process did in 7 days. Never the text that a person wrote.
 - **What Claude may say** is in the prompt in `stuck-look.yml`. The script
   leaves out a warning about anything that is not in the facts or the flow.
+- **Pull requests**: our own steps record a merge only when the issue closes
+  after it, so the script asks GitHub for each pull request in the facts. A
+  warning that asks for work on one that is merged or closed is left out, and
+  a fix counts as waiting only while its pull request is open.
+- **Earlier advice**: each night Claude first says of each warning of the look
+  before that it `helped`, was `no help`, is `not done` or that it is
+  `too early` to say, with the fact that shows it. Advice that was no help
+  does not come again for 30 days: the script leaves out a warning about the
+  same thing with mostly the same words. The panel says how many helped. The
+  list in `ops.stuck_looks` holds the warnings (`on`), then these (`about`).
 - **A warning changes nothing.** It starts no work and stops none.
 - A warning about an issue goes away when the issue closes
   (`diag.ops_stuck_look`). The database keeps the last 60 looks.
 - While the team's Claude plan is full, there is no look that night.
+
+## What Claude's advice is for
+
+`scripts/advice.mjs` holds one text for the look of each night and for the
+chat on the map: the objective (a team loses no work and can always go on,
+with as little of a developer's time as possible), first a way that needs no
+person, and what is not good advice. Change it there, then run
+`npm run build:map`
+(`docs/decisions/2026-12-26-claudes-advice-puts-teams-first-and-is-checked.md`).
 
 ## Layout and process
 
