@@ -6,8 +6,9 @@ export const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   off: { opacity: 0.4 },
   chipScroll: { flexGrow: 0, flexShrink: 0 },
-  chips: { gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.sm + 2 },
-  chip: { minHeight: target.min, borderRadius: radius.full, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg },
+  // A chip row's spacing across is chipRowModel.ts's.
+  chips: { paddingTop: space.xs, paddingBottom: space.sm + 2 },
+  chip: { minHeight: target.min, borderRadius: radius.full, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, flexDirection: 'row', alignItems: 'center' },
   chipOn: { backgroundColor: C.primary, borderColor: C.primary },
   chipLabel: { fontSize: T.base, fontWeight: '700', color: C.dark },
   // 48pt round. A word wider than the circle widens it (Amharic's Note), as the large player's Note does.

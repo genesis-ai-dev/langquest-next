@@ -2,7 +2,7 @@
 // demo simple/translator.tsx Chips, StepBar, MiniAudio, Callout, Dock,
 // SegCard, RecordButton). Every pressable goes through the kit or
 // `useHelpSpot` (with its HelpBadge), so help mode explains it instead of pressing it.
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, type ScrollViewInstance, View } from 'react-native';
 import { Text } from '../ui/text';
 import { useHelpSpot } from '../helpMode/useHelpMode';
@@ -14,6 +14,7 @@ import { txt } from '../ui/textStyles';
 import { lift } from '../ui/shadow';
 import { C, space, target, TINT, withAlpha } from '../ui/theme';
 import { styles } from './blockStyles';
+import { CHIP_ENDS, CHIP_GAP, CHIP_ICON, chipScale } from './chipRowModel';
 import { a11yState } from '../ui/a11yModel';
 
 // ---- the chips of what is attached ---------------------------------------------------
@@ -26,41 +27,52 @@ export interface ChipItem<T extends string> {
   hint?: string;
 }
 
-/** One row of chips, scrolling sideways, the open one filled; it keeps the open one in view. */
+/**
+ * One row of chips, the open one filled. Chips a little too wide for the screen sit closer so all show
+ * (chipRowModel.ts); more than that scroll sideways, and the row keeps the open one in view.
+ */
 export function RefChips<T extends string>(props: { items: ChipItem<T>[]; value: T; onChange: (id: T) => void }) {
   const scroll = useRef<ScrollViewInstance>(null);
   const xs = useRef<Partial<Record<T, number>>>({});
+  const [row, setRow] = useState(0);
+  const [words, setWords] = useState<Partial<Record<T, number>>>({});
+  const room = chipScale(row, props.items.map((it) => words[it.id]));
+  const fits = room > 0;
+  const scale = room || 1;
   useEffect(() => {
-    const x = xs.current[props.value];
-    if (x !== undefined) scroll.current?.scrollTo({ x: Math.max(0, x - space.lg), animated: true });
-  }, [props.value]);
+    const x = fits ? 0 : xs.current[props.value];
+    if (x !== undefined) scroll.current?.scrollTo({ x: Math.max(0, x - space.lg), animated: !fits });
+  }, [props.value, fits]);
   if (props.items.length < 2) return null;
+  const chip = (it: ChipItem<T>, on: boolean) => (
+    <RefChip item={it} on={on} scale={scale} onPress={() => props.onChange(it.id)} onWords={(w) => setWords((was) => (was[it.id] === w ? was : { ...was, [it.id]: w }))} />
+  );
   return (
-    <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chips} accessibilityRole="tablist">
+    <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} accessibilityRole="tablist"
+      contentContainerStyle={[styles.chips, { gap: CHIP_GAP * scale, paddingHorizontal: CHIP_ENDS * scale }]} onLayout={(e) => setRow(e.nativeEvent.layout.width)}>
       {/* help-each: each tab shows something different. The open one takes a number; the others stay dim and explain when tapped (LAN-135). */}
       {props.items.map((it) => (
         <View key={it.id} onLayout={(e) => {
           const x = e.nativeEvent.layout.x;
           xs.current[it.id] = x;
-          if (it.id === props.value && x > space.lg) scroll.current?.scrollTo({ x: x - space.lg, animated: false });
+          if (!fits && it.id === props.value && x > space.lg) scroll.current?.scrollTo({ x: x - space.lg, animated: false });
         }}>
-          {it.id === props.value ? <RefChip item={it} on onPress={() => props.onChange(it.id)} />
-            : <HelpQuiet><RefChip item={it} on={false} onPress={() => props.onChange(it.id)} /></HelpQuiet>}
+          {it.id === props.value ? chip(it, true) : <HelpQuiet>{chip(it, false)}</HelpQuiet>}
         </View>
       ))}
     </ScrollView>
   );
 }
 
-function RefChip<T extends string>(props: { item: ChipItem<T>; on: boolean; onPress: () => void }) {
+function RefChip<T extends string>(props: { item: ChipItem<T>; on: boolean; scale: number; onPress: () => void; /** How wide its words are. */ onWords: (width: number) => void }) {
   const it = props.item;
   const label = it.count ? t('recording.parts.chipCount', { label: it.label, n: formatNumber(it.count) }) : it.label;
   const spot = useHelpSpot(label, it.hint, props.onPress);
   return (
     <Pressable onPress={spot.onPress} accessibilityRole="tab" {...a11yState({ selected: props.on }, 'tab')} aria-selected={props.on} accessibilityLabel={label}
-      style={({ pressed }) => [styles.chip, props.on && styles.chipOn, pressed && styles.pressed]}>
-      <Ico name={it.icon} size={18} color={props.on ? C.white : C.dark} />
-      <Text style={[styles.chipLabel, props.on && { color: C.white }]}>{label}</Text>
+      style={({ pressed }) => [styles.chip, { gap: CHIP_GAP * props.scale, paddingHorizontal: CHIP_ENDS * props.scale }, props.on && styles.chipOn, pressed && styles.pressed]}>
+      <Ico name={it.icon} size={CHIP_ICON} color={props.on ? C.white : C.dark} />
+      <Text style={[styles.chipLabel, props.on && { color: C.white }]} onLayout={(e) => props.onWords(e.nativeEvent.layout.width)}>{label}</Text>
       <HelpBadge spot={spot} />
     </Pressable>
   );

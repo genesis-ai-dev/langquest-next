@@ -1019,6 +1019,19 @@ test('REC-039 Notes from the workspace', async ({ page }) => {
   await expectUploaded(page, w);
   const notes = (await onServer(w, 'P-Q3')).p.notes.map((x) => x.text);
   expect(notes).toContain('The fig tree means Israel here');
+  // With the count on Notes, the row is wider than the phone in these languages at its usual spacing (LAN-647).
+  for (const code of ['id', 'pt']) {
+    await page.evaluate((c) => localStorage.setItem('ui-language:v1', c), code);
+    await page.goto('/');
+    await waitForApp(page);
+    await openPassage(page, w, 'P-Q3');
+    await primary(page).click();
+    await expect(recordButton(page)).toBeVisible();
+    await expect(chip(page, / · \d+$/)).toBeVisible();
+    const sides = () => page.getByRole('tab').locator('visible=true').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ left: r.left, right: innerWidth - r.right })));
+    expect(await sides(), `${code}: Bible, Key words and Notes`).toHaveLength(3);
+    await expect.poll(async () => Math.min(...(await sides()).flatMap((s) => [s.left, s.right])), { message: `${code}: every chip is whole inside the screen's sides` }).toBeGreaterThanOrEqual(7);
+  }
 });
 
 test('REC-040 The divider, its five stops and its one-line ends', async ({ page }) => {

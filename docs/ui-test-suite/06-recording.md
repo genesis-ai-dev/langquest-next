@@ -893,6 +893,7 @@ Steps:
 Expected:
 - Step 2 shows the toast "Note added." and the note is first in the list, as yours.
 - The chip reads "Notes · {N+1}".
+- In Bahasa Indonesia and Português (Brasil), "Bible", "Key words" and "Notes · {N+1}" all show whole, with nothing past the screen's sides (LAN-647).
 - During step 3 "Add a note" is disabled.
 - REV sees the note in Background → Notes when reviewing P-Q3 (after it is published).
 
