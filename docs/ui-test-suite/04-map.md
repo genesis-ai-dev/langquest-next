@@ -222,6 +222,8 @@ Expected:
   match".
 - Its lines are "{recorded} of {total} recorded · {done} done · {waiting}
   with reviewers" and "FIA passages (English) · Standard Bible Flow".
+  In Spanish and Portuguese the word for done is singular for one passage
+  ("1 listo", "1 pronta") (LAN-648).
 - The chips, with the fixture's counts: "All", "Feedback waiting · 1" (with
   a chat icon), "With reviewers · 2", "In review · 5", "Done · 1", "Not
   recorded · {n}". A chip with a count of 0 is not shown.

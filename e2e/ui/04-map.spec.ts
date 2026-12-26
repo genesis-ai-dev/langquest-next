@@ -6,6 +6,7 @@
 // (apps/mobile/test/maestro/flows/MAP-*.yaml).
 import type { Browser, Page } from '@playwright/test';
 import { asPhone } from '../asPhone';
+import { catalog, say } from './account-helpers';
 import {
   addLanguages, chapterUnits, createEmptyOrg, finishPassages, headerTitle, headings, invite, labels, leaveBookWaiting, settled
 } from './nav-helpers';
@@ -302,6 +303,20 @@ for (const who of ['TRANS', 'COORD'] as const) {
     await button(page, 'Clear filter').click();
     await expect(button(page, /^Matthew\./)).toBeVisible();
     await context.close();
+  });
+}
+
+for (const [code, one] of [['es', '1 listo'], ['pt', '1 pronta']] as const) {
+  test(`MAP-015 COORD The filter says one done passage in the singular (${code})`, async ({ page }) => {
+    const words = catalog(code);
+    await page.addInitScript((c) => localStorage.setItem('ui-language:v1', c), code);
+    await openAs(page, W(), 'COORD');
+    await tab(page, 'map').click();
+    await button(page, /^Alpha: /).click();
+    await button(page, say(words, 'map.filter.title')).click();
+    await expect(text(page, say(words, 'map.filter.sub'))).toBeVisible();
+    // The fixture has one done passage: "1 listo", never "1 listos".
+    await expect(text(page, new RegExp(` · ${one} · 2 `))).toBeVisible();
   });
 }
 

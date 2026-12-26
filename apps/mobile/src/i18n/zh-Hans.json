@@ -5213,7 +5213,7 @@
     },
     "book": {
       "recorded": "已录音 {{recorded}}/{{total}}",
-      "recordedDone": "已录音 {{recorded}}/{{total}}，已完成 {{done}}",
+      "recordedDone_other": "已录音 {{recorded}}/{{total}}，已完成 {{done}}",
       "notStarted": "未开始",
       "forYou_other": "{{count, number}} 个给你的",
       "sub_other": "已录制 {{recorded}}/{{count, number}}",
@@ -5242,7 +5242,7 @@
       "noPassagesSub": "{{language}}有要录的经段后，会按书卷和章显示在这里。",
       "needsConnection": "{{language}} 尚未在此设备上",
       "needsConnectionSub": "连接互联网即可将其下载到这里。连接后会自动打开。",
-      "summary": "已录音 {{recorded}}/{{total}} · 已完成 {{done}} · 在审核人那里 {{waiting}}",
+      "summary_other": "已录音 {{recorded}}/{{total}} · 已完成 {{done}} · 在审核人那里 {{waiting}}",
       "find": "查找“约翰福音 3”",
       "bookHits_other": "{{count, number}} 卷书 · 加上章号可以直接跳过去",
       "noBook": "这种语言中没有这个名称的书卷",
