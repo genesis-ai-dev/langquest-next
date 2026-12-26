@@ -528,8 +528,8 @@ export function InviteMember(ctx: Ctx) {
       <Sheet visible={!!email} title={t('org.invite.emailTitle')} sub={email ? `${roleName(ctx, email.roleId)} · ${email.scope.level === 'org' ? v.orgName : v.label(email.scope.languageId)}` : undefined}
         onClose={() => setEmail(null)}
           problem={error ? <Banner icon="flag" tone="amber" title={t('org.invite.notSent')} body={error} /> : undefined}
-        footer={<PrimaryBtn label={t('org.invite.send')} icon="send" busy={busy} disabled={!looksLikeEmail(address)} onPress={() => void send()} />}>
-        <Field label={t('org.invite.emailLabel')} value={address} onChangeText={setAddress} placeholder={t('org.invite.emailPlaceholder')} keyboardType="email-address" autoCapitalize="none" />
+        footer={<PrimaryBtn help={t('help.stock.sendInvite')} label={t('org.invite.send')} icon="send" busy={busy} disabled={!looksLikeEmail(address)} onPress={() => void send()} />}>
+        <Field help={t('help.stock.inviteEmail')} label={t('org.invite.emailLabel')} value={address} onChangeText={setAddress} placeholder={t('org.invite.emailPlaceholder')} keyboardType="email-address" autoCapitalize="none" />
       </Sheet>
     </>
   );
@@ -596,7 +596,7 @@ function JoinRequest(ctx: Ctx) {
       bodyStyle={{ paddingHorizontal: 20, gap: space.md }}
       footer={allowed ? (
         <>
-          <PrimaryBtn label={t('org.join.letIn', { name: first })} icon="check" busy={busy} disabled={!roleId || !scope} onPress={() => void decide(true)} />
+          <PrimaryBtn help={t('help.stock.letIn')} label={t('org.join.letIn', { name: first })} icon="check" busy={busy} disabled={!roleId || !scope} onPress={() => void decide(true)} />
           <QuietLinks items={[{ label: t('org.join.sayNo'), icon: 'close', help: t('org.join.sayNoHelp'), onPress: () => void decide(false) }]} />
         </>
       ) : undefined}>
@@ -719,7 +719,7 @@ function MemberEditor(ctx: Ctx) {
     <Screen header={<Header title={pending ? t('org.member.assignRole') : who} sub={sub} onBack={ctx.back} />}
       footer={allowed ? (
         <>
-          <PrimaryBtn label={pending ? t('org.member.assignRole') : t('org.member.saveAssignment')} disabled={!ready} busy={busy} onPress={() => void save()} />
+          <PrimaryBtn help={t('help.stock.saveRole')} label={pending ? t('org.member.assignRole') : t('org.member.saveAssignment')} disabled={!ready} busy={busy} onPress={() => void save()} />
           {pending ? <GhostBtn label={t('org.member.decline')} tone="red" help={t('org.member.declineHelp')} onPress={() => void decline()} disabled={busy} /> : null}
         </>
       ) : undefined}>
