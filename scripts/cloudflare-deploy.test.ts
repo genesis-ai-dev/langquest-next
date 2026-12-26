@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import { JOBS } from '../apps/web/worker/jobsModel';
-import { deployArgs } from './cloudflare-deploy.mjs';
+import { deployArgs, deployWithTries, TRIES, WAIT_MS } from './cloudflare-deploy.mjs';
 import { parseJsonc, projectRef } from './env-files.mjs';
 
 const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -15,6 +15,23 @@ describe('cloudflare deploy', () => {
 
   it('uses the local profile off Workers Builds', () => {
     expect(deployArgs({ config: 'c', workersCi: false })).toContain('--profile');
+  });
+
+  it('deploys again when the registry did not take the job image, and for no other failure', async () => {
+    // Why: on 2026-12-26 three builds in a row ended here, with the Worker live and the jobs on the old image.
+    const timedOut = 'failed commit on ref "layer-sha256:b4d5": failed to do request: Put "https://registry.cloudflare.com/v2/a/langquest-next-jobrunner/blobs/uploads/79e6?digest=sha256%3Ab4d5": net/http: timeout awaiting response headers\n✘ [ERROR] Docker command exited with code: 1';
+    const run = async (outputs: (string | null)[]) => {
+      const waits: number[] = [];
+      let n = 0;
+      const status = await deployWithTries(async () => { const output = outputs[n++]; return output === null ? { status: 0, output: '' } : { status: 1, output: output! }; }, async (ms: number) => { waits.push(ms); });
+      return { status, n, waits };
+    };
+    expect(await run([null])).toEqual({ status: 0, n: 1, waits: [] });
+    expect(await run([timedOut, null])).toEqual({ status: 0, n: 2, waits: [WAIT_MS[0]] });
+    expect(await run([timedOut, timedOut, timedOut, null])).toEqual({ status: 1, n: TRIES, waits: WAIT_MS });
+    for (const other of ['✘ [ERROR] The following required secrets have not been set: API_KEY', 'denied: requested access to registry.cloudflare.com/a is denied', '✘ [ERROR] Build failed: timeout is not defined']) {
+      expect(await run([other, null]), other).toEqual({ status: 1, n: 1, waits: [] });
+    }
   });
 
   it('has one hosted environment, so no Worker has settings for another (docs/decisions/2026-12-22-no-preview-environment.md)', () => {
