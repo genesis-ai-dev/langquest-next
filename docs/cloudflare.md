@@ -84,7 +84,10 @@ npm package is installed, so the dependency tree is never beside the
 service key. `wrangler deploy` builds the image with Docker and pushes it
 to Cloudflare's registry, on Workers Builds as on a laptop. The Worker goes
 live before the image rolls out, so a tick in between may find the old
-image; the next tick finds the new one.
+image; the next tick finds the new one. When the registry times out,
+Workers Builds runs the deploy again, three times in all
+(`scripts/cloudflare-deploy.mjs`); after the third the build is red, the
+Worker is new and the jobs keep the old image until the next merge.
 
 The job tick, the Worker's `*/5 * * * *` cron, starts the pass every time
 and the import every 15 minutes, with its whole read at 03:15 UTC
