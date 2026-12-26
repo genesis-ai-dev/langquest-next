@@ -44,7 +44,7 @@ import { firstSentence, FRAME, PLAYLISTS, TRAILER_FRAME, youtubeText } from './p
 import { TUNE } from './tune';
 import { importsOf, screenCode, stepScreens, type ScreenCode } from './screens';
 import { linesMadeHere, linesName, sayIn, scriptNow, scriptSource } from './said';
-import { madeName, staysHeld, type StatusEntry } from './test-films';
+import { asBefore, madeName, staysHeld, type Status, type StatusEntry } from './test-films';
 import { TRAILER_DIR, trailerLook, trailerText } from './trailer/trailer';
 import { causeLine, readLog, slotsOf, whyFilm, type Cause, type Change, type Slot } from './why';
 
@@ -110,9 +110,8 @@ const kept = new Map<string, Film>(
 
 // What the release's last status says of each video: a test film the frame check held is not filmed again as it is.
 const statusFile = path.join(releaseDir, `status-${language}.json`);
-const before = new Map<string, StatusEntry>(
-  (existsSync(statusFile) ? (JSON.parse(readFileSync(statusFile, 'utf8')) as { videos?: StatusEntry[] }).videos ?? [] : []).map((v) => [v.tutorial, v])
-);
+const statusBefore = existsSync(statusFile) ? JSON.parse(readFileSync(statusFile, 'utf8')) as Status : null;
+const before = new Map<string, StatusEntry>((statusBefore?.videos ?? []).map((v) => [v.tutorial, v]));
 
 // The commit each video was last checked or filmed at: the changes merged since then slot it (why.ts).
 const lastCheck = new Map([...kept].map(([id, f]) => [id, f.checked?.commit ?? f.commit]));
@@ -352,7 +351,7 @@ function stoppedAt(id: string): StoppedFilm | null {
 const slots = new Map<string, Slot[]>();
 const status = Object.keys(TUTORIALS).filter((id) => !TUTORIALS[id]!.staff && !TUTORIALS[id]!.notIn?.includes(language)).map((id) => {
   const film = kept.get(id);
-  const last = stay.get(id);
+  const last = stay.get(id) ?? (ids.includes(id) || test ? undefined : asBefore(statusBefore, id));
   if (last) return last;
   // A video filmed tonight has answered what slotted it: its causes say which changes.
   const slot = tonight(id) === 'filmed' ? [] : slotsOf(stepScreens(TUTORIALS[id]!), changesSince(lastCheck.get(id)), code);
@@ -367,7 +366,9 @@ const status = Object.keys(TUTORIALS).filter((id) => !TUTORIALS[id]!.staff && !T
     ...(stopped ? { stopped } : {})
   };
 });
-writeFileSync(path.join(outDir, `status-${language}.json`), `${JSON.stringify({ language, commit: head ?? null, at: now, videos: status }, null, 2)}\n`);
+// `commit`: what every video was tried from, so a filming of a few named ones leaves it (take-test-films.ts asks it).
+const allFrom = named && !test && statusBefore ? statusBefore.commit : head ?? null;
+writeFileSync(path.join(outDir, `status-${language}.json`), `${JSON.stringify({ language, commit: allFrom, at: now, videos: status }, null, 2)}\n`);
 const summary = [
   ...(changed.length ? [`### Why each video was filmed (${language})`, '', ...changed.map((id) => `- **${id}** (${tonight(id)}): ${why.get(id)!.map(causeLine).join('; ')}`), ''] : []),
   ...(slots.size ? [`### Slotted by code changes to their screens (${language})`, '',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Film } from '../../server/tutorialIntakeModel';
 import { linesAdded, sayIn, withKept } from './said';
-import { keepTaken, staysHeld, unusable, withTestFilm, type Release, type StatusEntry } from './test-films';
+import { asBefore, keepTaken, staysHeld, unusable, withTestFilm, type Release, type StatusEntry } from './test-films';
 
 /** A fix's test film becomes the video's new film once the fix is merged (docs/decisions/2026-12-24-the-test-film-is-the-new-film.md). */
 
@@ -75,6 +75,16 @@ describe('the next filming', () => {
     expect(keepTaken(mine, there, () => true)).toEqual(mine);
     const unfilmed = release([film({ sha256: 'old' })], entry({ tonight: 'failed' }), other);
     expect(keepTaken(unfilmed, there, () => true)).toMatchObject({ films: [{ sha256: 'new' }], status: { videos: [{ tonight: 'failed', film: { sha256: 'new' } }, other] } });
+  });
+});
+
+describe('a filming of a few named videos', () => {
+  it('leaves what the last filming said of the others, as of then', () => {
+    const last = release([], { ...held, testFilm: { pr: 7 } as never, at }, other).status;
+    expect(asBefore(last, 'a')).toMatchObject({ tonight: 'held', testFilm: { pr: 7 }, at });
+    expect(asBefore(last, 'b')).toMatchObject({ tonight: 'same', at: '2026-12-23T20:00:00Z' });
+    expect(asBefore(last, 'c')).toBeUndefined();
+    expect(asBefore(null, 'a')).toBeUndefined();
   });
 });
 

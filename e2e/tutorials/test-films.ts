@@ -46,6 +46,15 @@ export function staysHeld(last: StatusEntry, now: { look: string; script: string
 }
 
 /**
+ * What a filming of a few named videos says of one it did not try: what the last filming said, as of then. Else every
+ * stopped or held film of the language would leave Claude's look, and a held test film would be filmed again.
+ */
+export function asBefore(before: Status | null, tutorial: string): StatusEntry | undefined {
+  const last = before?.videos.find((v) => v.tutorial === tutorial);
+  return last && { ...last, at: last.at ?? before!.at };
+}
+
+/**
  * Why a test film cannot stand for the video's film on main, or null when it can. `main` is the video as main has it
  * now: its script, how films are framed, and the other changes merged since the test's code that touched the own code
  * of a screen it shows. The filming then makes the film, as it does for any change.
