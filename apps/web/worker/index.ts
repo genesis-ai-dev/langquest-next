@@ -5,7 +5,7 @@ import { handlePoke } from './poke';
 import { ORG_STREAM } from '@langquest-next/core';
 import { blobDeps, blobRecorder, r2Bucket } from './r2';
 import { exportDeps } from './orgExports';
-import { backupDeps, expireBackups, r2BackupBucket, supabaseBackupStore } from './backups';
+import { backupDeps, backupJobStart, backupTick, r2BackupBucket, supabaseBackupStore } from './backups';
 import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
@@ -161,8 +161,8 @@ export default {
   // import tick, every minute, builds organizations' imports (importTurn). The
   // other, every ten, publishes verse timings asked for LangQuest's own
   // sources (worker/timings.ts), looks at published imports' sources for what
-  // is new, deletes expired device grants and backup uploads past their week
-  // (worker/backups.ts), catches up
+  // is new, deletes expired device grants and backup uploads past their week,
+  // starts the backup job for an upload left waiting (worker/backups.ts), catches up
   // webhooks, and once an hour records the app version live in the stores
   // (worker/storeReleases.ts). Each part's failure is caught on its own, so one does not stop
   // the others, and each tick leaves a job run (diag.jobs `job_starts`,
@@ -181,7 +181,7 @@ export default {
       return;
     }
     const startedAt = Date.now();
-    const n = { documentsSized: 0, sizeLookups: 0, sizeFound: 0, documentsLeft: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, backupsExpired: 0, backupExpiryFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0, forwarded: 0, forwardMissed: 0, forwardFailed: 0, videosMoved: 0, videoPlacesFailed: 0 };
+    const n = { documentsSized: 0, sizeLookups: 0, sizeFound: 0, documentsLeft: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, backupsExpired: 0, backupJobStarts: 0, backupExpiryFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0, forwarded: 0, forwardMissed: 0, forwardFailed: 0, videosMoved: 0, videoPlacesFailed: 0 };
     // Each part's failure in a slot of its own, in the order below, so the run's error class is the first part's, not the first to finish.
     const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'backupExpiryFailed', 'webhookCatchupFailed', 'storeCheckFailed', 'sizesFailed', 'forwardFailed', 'videoPlacesFailed'] as const;
     const failures = new Map<number, unknown>();
@@ -204,10 +204,14 @@ export default {
     // App requests for a token, a day after they lapsed: anyone may make one, so they must not pile up.
     const cleanup = supabaseAgentStore(serviceClient(env)).deleteGrantsExpiredBefore(new Date(Date.now() - 86_400_000).toISOString())
       .catch(failed('grantCleanupFailed', 'device grant cleanup'));
-    // Backup uploads past their week, with their files and then their rows, and those of a deleted account: on a
-    // timer, since the backup job runs only when someone uploads, and its uploader may never look again.
-    const backups = expireBackups({ store: supabaseBackupStore(serviceClient(env)), bucket: r2BackupBucket(env.BLOBS), now: () => Date.now() })
-      .then((r) => { n.backupsExpired = r.expired; })
+    // Backup uploads past their week, with their files and then their rows, and those of a deleted account; and the
+    // backup job started for an upload in its week that waits, or that a run left opening when it died: on a timer,
+    // since the backup job runs only when someone uploads, and its uploader may never look again.
+    const backups = backupTick({ store: supabaseBackupStore(serviceClient(env)), bucket: r2BackupBucket(env.BLOBS), start: backupJobStart(env), now: () => Date.now() })
+      .then((r) => {
+        n.backupsExpired = r.expired;
+        n.backupJobStarts = r.job === 'started' ? 1 : 0;
+      })
       .catch(failed('backupExpiryFailed', 'backup expiry'));
     // A poke the database lost, or never sent (no secret yet), waits at most this long (decisions.md 101).
     const catchUp = supabaseAgentStore(serviceClient(env)).webhookOrgs()

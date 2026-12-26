@@ -356,8 +356,12 @@ file is deleted once opened. Past its 7 days an upload expires: its file goes (a
 aborted), then its row, so no record of who uploaded what, or whose work it held, stays. The
 Worker's ten-minute tick runs this for everyone (`expireBackups`), as the job does when it starts
 and the list does for its uploader; a row whose file did not go stays expired until the next pass.
-Deleting an account dates the uploads it made now (`_delete_account`), so the next tick removes
-them; one being opened goes once the job settles it. R2's default rule also drops a multipart
+The job starts when an upload completes, and the same tick also starts it for an upload in its
+week that waits: one queued, or one a run left opening when it died, past the job's 2-hour limit
+(`backupTick`). The job takes that one again and delivers it late, so no one has to look at the
+upload again. One still opening by a dead run when its week ends expires, with its file; one a run
+may still be opening is left to the job. Deleting an account dates the uploads it made now
+(`_delete_account`), so the next tick removes them; one being opened goes once the job settles it. R2's default rule also drops a multipart
 upload left unfinished for 7 days.
 
 ## Diagnostics
