@@ -827,6 +827,9 @@ Expected:
   belongs: the sync icon, with its number when anything waits.
 - Step 2: the app checks again; a download shows "Downloading update…",
   then "Update ready — tap to restart".
+- On Android the line adds a percentage that follows the bytes that came
+  ("Downloading update… 42%"), never more than 99%. An iPhone shows no
+  number: it cannot know it (`updateDownloadModel.ts`).
 
 ### SYNC-031 A failed update says nothing on screen
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android · Run: Manual
