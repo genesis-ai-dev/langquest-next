@@ -4,7 +4,7 @@ import { byWorker, cloudflareAlerts, cloudflareSection } from '../src/sources/cl
 import { clientAlerts, databaseAlerts, diagSections, errorText, jobsSection, mediaType, v2Section, type Clients, type JobRow, type V2Project } from '../src/sources/diag';
 import { expoAlerts, expoFrom } from '../src/sources/expo';
 import { filmingRun, filmingSection, filmJobs, type Filming } from '../src/sources/filming';
-import { APP_BUILD_PATHS, changesApp, codeAlerts, codeSection, latestPerWorkflow, needsYouOf, ownWorkflows, saidByNightly, type Code } from '../src/sources/github';
+import { APP_BUILD_PATHS, changesApp, codeAlerts, codeSection, latestPerWorkflow, needsYouOf, ownWorkflows, PHONE_CHECK, saidByNightly, type Code } from '../src/sources/github';
 import { SQLSTATE, errorGroups, httpErrorsSql, pathShape, pgErrorsSql, projectsOf, supabaseAlerts, supabaseSection } from '../src/sources/supabase';
 
 const NOW = Date.parse('2026-10-19T22:00:00Z');
@@ -288,6 +288,51 @@ describe('code and deploys', () => {
     const s = await codeSection({ GITHUB_REPO: 'o/r', APP_URL: 'https://next.langquest.org' }, fetcher);
     expect((s.data as Code).runs[0]).toMatchObject({ workflow: 'guardrails', nightly: true });
     expect(s.alerts).toEqual([]);
+  });
+
+  // 2026-12-24: the fix team tried an unmerged change on phones, the try failed, and the dashboard said phone-tests failed on main.
+  describe('the fix team\'s phone checks', () => {
+    const PHONES = '.github/workflows/phone-tests.yml';
+    const run = (n: number, title: string, event: string, conclusion: string | null) => ({
+      id: n, name: title, display_title: title, path: PHONES, status: conclusion ? 'completed' : 'in_progress', conclusion, head_sha: 'aaaaaaaaaa',
+      created_at: hAgo(100 - n), html_url: `u${n}`, event, run_number: n
+    });
+    const check = (n: number, conclusion: string | null) => run(n, `Phone check LAN-1-${n}-1`, 'workflow_dispatch', conclusion);
+    /** The section with these runs of phone-tests on main, newest first, as many as the page asks GitHub for. */
+    const section = (runs: ReturnType<typeof run>[]) => {
+      const rest = routes([
+        ['/version.json', { build: 'fedcba987654' }],
+        ['/commits/main', { sha: 'fedcba9876543210', commit: { message: 'x', committer: { date: hAgo(3) } } }],
+        ['/jobs', { jobs: [{ id: 60, name: 'Android emulator', conclusion: 'failure' }] }],
+        ['/annotations', []],
+        ['/actions/workflows?', { workflows: [{ ...workflow(1, 'phone-tests'), path: PHONES }] }]
+      ]);
+      const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input));
+        if (!url.pathname.endsWith('/actions/workflows/1/runs')) return rest(input, init);
+        return Response.json({ workflow_runs: runs.slice(0, Number(url.searchParams.get('per_page'))) });
+      }) as typeof fetch;
+      return codeSection({ GITHUB_REPO: 'o/r', APP_URL: 'https://next.langquest.org' }, fetcher);
+    };
+
+    it('says nothing of main when one fails, and shows the newest run of main\'s own code', async () => {
+      // Seven in a row is the most main had between two runs of its own (2026-12-20).
+      const s = await section([...[19, 18, 17, 16, 15, 14, 13].map((n) => check(n, 'failure')), run(12, 'phone-tests', 'schedule', 'failure')]);
+      expect(s.alerts).toEqual([]);
+      expect((s.data as Code).runs.map((r) => [r.workflow, r.number, r.nightly])).toEqual([['phone-tests', 12, true]]);
+    });
+
+    it('still says a failed run of main\'s own code, whatever a check after it did', async () => {
+      for (const after of [[], [check(13, 'success')], [check(13, 'failure')], [check(13, null)]]) {
+        const s = await section([...after, run(12, 'phone-tests', 'workflow_dispatch', 'failure')]);
+        expect(s.alerts.map((a) => a.text)).toEqual(['GitHub workflow "phone-tests" failed on main (run 12, workflow_dispatch).']);
+      }
+    });
+
+    it('knows a check by the name the workflow gives it', () => {
+      const name = /^run-name: .*format\('([^']*)\{0\}', inputs\.label\)/m.exec(readFileSync(PHONES, 'utf8'))?.[1];
+      expect(name).toBe(PHONE_CHECK);
+    });
   });
 
   it('compares the served commit with main through GitHub', async () => {
