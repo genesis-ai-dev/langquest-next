@@ -109,6 +109,7 @@ export const GROUPS = [
       'bench:core': 'the fold, the views and snapshots in core',
       'bench:kept': 'passage lines of a language kept on disk',
       'bench:server': "the server's SQL against the local database",
+      'bench:uploads': 'a phone with thousands of recordings that wait to upload',
     },
   },
   {
