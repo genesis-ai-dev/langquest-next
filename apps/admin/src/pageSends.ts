@@ -196,6 +196,11 @@ function issueWaits() {
   const ud = userIssuesData(), notes = notesWithSends(ud ? ud.notes : null, SENDS) || {};
   return Object.values(notes).some((l) => (l || []).some((n) => (n.state === 'waiting' || n.state === 'working') && Date.now() - Date.parse(n.at) < 2 * 3600000));
 }
+/** The same for an instruction on a tutorial video: Claude reads it, or does its steps, and it was sent in the last 2 hours. */
+function videoWaits() {
+  const waits = (ins) => !!ins && (!ins.fix || ins.fix.state === 'working' || ins.fix.state === 'open') && Date.now() - Date.parse(ins.at) < 2 * 3600000;
+  return !!VIDEOS && ((VIDEOS.admin || []).some((a) => waits(a.instructed)) || (VIDEOS.videos || []).some((v) => waits(v.told)));
+}
 ` + STEPS_LOGIC + LIVE_LOGIC;
 
 /** The page's state of sends and answered cards, and their drawing; uses the page's helpers (esc, when, say, $). */

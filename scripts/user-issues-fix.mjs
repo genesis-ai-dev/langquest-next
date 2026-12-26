@@ -28,7 +28,7 @@ export const FIX_MAX = limit('fix', 'max');
  * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
  * scripts/userIssues.test.ts holds every copied file to it.
  */
-export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|flow(-code)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|issues-door|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|card-reader|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report|film-still)\.(mjs|d\.mts)$/;
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|flow(-code)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|issues-door|gh|tutorial-review(-[a-z]+)?|watch-model|chosen-steps|card-words|card-reader|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report|film-still)\.(mjs|d\.mts)$/;
 /**
  * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
  * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
@@ -525,19 +525,30 @@ export const FILM_FAULTS_MAX = 1;
 
 /**
  * Which issues with an admin's instruction get a run of the fix jobs: after the new issues, the
- * oldest instruction first, while FIX_MAX has room; then Claude's own hand-overs (`claude`), at most
- * FILM_FAULTS_MAX. Returns the issues to run and the ids of the instructions those runs take; the rest
- * wait for the next run.
+ * oldest instruction first, while FIX_MAX has room. Returns the issues to run and the ids of the
+ * instructions those runs take; the rest wait for the next run. The faults that Claude's look at the
+ * films handed over (`claude`) come later: filmsToTake.
  */
 export function notesToTake(notes, fixes) {
+  return takeNotes((Array.isArray(notes) ? notes : []).filter((n) => isObj(n) && n.claude !== true), fixes, FIX_MAX);
+}
+
+/**
+ * Which faults of the app that Claude's look at the tutorial films handed over get a run, after what people asked and
+ * what can hurt the teams (hurtsTeams): the oldest first, at most FILM_FAULTS_MAX, while FIX_MAX has room, and none
+ * while more than FIX_PULLS_MAX fixes wait (docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md).
+ */
+export function filmsToTake(notes, fixes, waiting) {
+  if (Number(waiting) > FIX_PULLS_MAX) return { fixes: [...fixes], taken: [] };
+  return takeNotes((Array.isArray(notes) ? notes : []).filter((n) => isObj(n) && n.claude === true), fixes, FILM_FAULTS_MAX);
+}
+
+function takeNotes(rows, fixes, most) {
   const out = { fixes: [...fixes], taken: [] };
-  const rows = (Array.isArray(notes) ? notes : []).filter(isObj);
-  let films = 0;
-  for (const n of [...rows.filter((r) => r.claude !== true), ...rows.filter((r) => r.claude === true)]) {
+  for (const n of rows) {
     if (!ISSUE_ID.test(text(n.issue)) || out.fixes.includes(n.issue)) continue;
     const ids = noteIdsOf(n);
-    if (!ids.length || out.fixes.length >= FIX_MAX || (n.claude === true && films >= FILM_FAULTS_MAX)) continue;
-    if (n.claude === true) films += 1;
+    if (!ids.length || out.fixes.length >= FIX_MAX || out.fixes.length - fixes.length >= most) continue;
     out.fixes.push(n.issue);
     out.taken.push(...ids);
   }
@@ -621,29 +632,33 @@ export function orderForClaude(order, flow = FLOW) {
 export const FIX_PULLS_MAX = limit('fix', 'pauseMax');
 const FIX_BRANCH = /^user-issue\/lan-[0-9]{1,7}$/i;
 
-/** How many open pull requests of the fix team wait (a branch user-issue/lan-N), from GitHub's list of open ones. */
-export function fixPullsWaiting(pulls) {
-  return (Array.isArray(pulls) ? pulls : []).filter((p) => isObj(p) && p.state === 'open' && FIX_BRANCH.test(text(p.head?.ref))).length;
+/**
+ * The issues of the fix team's open pull requests (a branch user-issue/lan-N), from GitHub's list of open ones: one
+ * for each that waits. A pull request whose issue is in `closed` waits for no one, so it does not count.
+ */
+export function fixPullsWaiting(pulls, closed = []) {
+  return (Array.isArray(pulls) ? pulls : []).filter((p) => isObj(p) && p.state === 'open' && FIX_BRANCH.test(text(p.head?.ref)))
+    .map((p) => ISSUE_OF_BRANCH(p.head.ref.toLowerCase())).filter((id) => !closed.includes(id));
 }
+
+/**
+ * Whether an issue can hurt the teams: people can lose work, cannot work, or a stranger can see or change their data.
+ * Its priority says so, Urgent or High: the watch and the research set it when they file the issue, the strategist
+ * raises the ones they set too low (user-issues-plan.mjs), and a person can change it on the Issues page.
+ */
+export const hurtsTeams = (o) => o?.priority === 1 || o?.priority === 2;
+
+/** The rows of the order that go before a film's fault: what a person sent, and what can hurt the teams. */
+export const goesFirst = (o) => isObj(o) && (o.sent === true || hurtsTeams(o));
 
 /**
  * The order the fix jobs may take from while `waiting` fix pull requests wait: all of it at FIX_PULLS_MAX or fewer;
- * above it only what a person sent (a report or an email turned into an issue). An admin's instruction and a pull
- * request handed back to get into main are not in the order: they go on.
+ * above it only what goes first (goesFirst). An admin's instruction and a pull request handed back to get into main
+ * are not in the order: they go on.
  */
 export function orderWhilePullsWait(order, waiting) {
   const rows = Array.isArray(order) ? order : [];
-  return Number(waiting) > FIX_PULLS_MAX ? rows.filter((o) => isObj(o) && o.sent === true) : rows;
-}
-
-/**
- * The instructions the fix jobs may take while `waiting` fix pull requests wait: a person's always; one that Claude's
- * look at the tutorial films wrote, above FIX_PULLS_MAX, only while the flow lets such a fix merge with no person
- * (`filmsAlone`, agent-team.mjs filmsMergeAlone), since it then adds nothing that waits for a developer.
- */
-export function notesWhilePullsWait(notes, waiting, filmsAlone) {
-  const rows = Array.isArray(notes) ? notes : [];
-  return Number(waiting) > FIX_PULLS_MAX && !filmsAlone ? rows.filter((n) => isObj(n) && n.claude !== true) : rows;
+  return Number(waiting) > FIX_PULLS_MAX ? rows.filter(goesFirst) : rows;
 }
 
 /** Why an issue has its place in the order, in a few words: "High · 12 people · 3 kinds · 40 times". */

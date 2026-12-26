@@ -806,13 +806,27 @@ The page opens on the Overview (`apps/admin/src/pageOverview.ts`
 `overviewPlan`, `drawStart`), which says only what to act on, top to bottom:
 the sentence; four numbers of today; one grey row for the parts the
 dashboard itself could not read, each reason said once, with Read again
-(`unreadSaid`); Needs you; You decide beside On its way; Watching as chips;
+(`unreadSaid`); Your list for today; Needs you; You decide beside On its way; Watching as chips;
 and Resolved. A page whose work is a list is one row of You decide ("User
 issues: 12 wait on you", with what waits in a few words: `issuesYou`,
 `issuesYouSaid`), not a row for each item. An issue whose run ended before it
 wrote a verdict is not a choice: the row counts those apart and has one
 button that sends each back to Claude (`user-issue-note`). Each list shows
-its first 4 rows and a Show all button. The map of every part where a problem
+its first 4 rows and a Show all button.
+
+**Your list for today** (`apps/admin/src/pageDay.ts`,
+`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`) holds
+at most 10 things that wait for a developer and have one recommended answer:
+a proven fix ("Merge pull request N"), the words of an issue card's What to do
+button, or the research team's first choice. A serious research item comes
+first, then the fixes that are ready, the longest wait first; a low item stays
+on the Research page. Each has a tick, and one button sends every answer with
+a tick, after it says how many fixes go live. An answer is the same message
+that the card sends (`user-issue-note`). The list is then done until the next
+day in that browser; a button shows the next ones. Tutorial videos have their
+own page and are not in the list.
+
+The map of every part where a problem
 can happen (`apps/admin/src/pageSysMap.ts`,
 `docs/decisions/2026-11-24-overview-map-of-where-problems-happen.md`) is its
 own page, Map (`#map`). The errors over 14 days are on Phones and browsers,
@@ -1142,9 +1156,16 @@ said, then where Claude is with it) and the box to tell Claude what to do.
 - **Tutorial videos**: each thing for an admin (`adminCard`, from
   `sources/videos.ts` `AdminItem`) is such a card: a suggestion with Accept,
   Reject and Edit, a held or failing film, a comment, a changed screen. Its
-  steps are Found, Claude looks, You answer, Claude changes the video, Merged
+  steps are Found, Claude looks, You answer, Claude does what you say, Merged
   (`videoWay`). An instruction sent from the box shows as the admin's words,
-  and under it the state of Claude's change, its note and its pull request.
+  and under it what Claude reads it as, the steps Claude chose for it, its
+  note and its pull request (`videoSteps`).
+
+A list of next steps holds only what is decided
+(`docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md`).
+Until Claude chose its steps for a message, the list says that Claude reads
+the words. The row of steps on a card (`stepsHtml`) and the dots end at the
+step they wait at until a pull request exists.
 
 Every chat with Claude shows one status while a message waits
 (`pageWork.ts`, `docs/decisions/2026-12-23-the-map-chat-uses-the-claude-plan.md`):
@@ -1152,8 +1173,10 @@ that it is sent, each step with its clock, what Claude does now, and the
 usual time for an answer, the middle of the last 10 that people asked for
 (what Claude's nightly look sent does not count). For a question on a card
 or a page the steps come from the job of `card-questions.yml`
-(`GET /ops/api/run?question=1&since=`, `questionStages`); for an instruction
-on a video, from the record of its change.
+(`GET /ops/api/run?question=1&card=&since=`, `questionStages`), with Claude's
+own steps in the place of the one that answers
+(`scripts/card-questions-steps.mjs`); for an instruction on a video, from the
+record of its change, which the page reads again each minute while one waits.
 
 `apps/admin/test/issues.test.ts` holds both.
 

@@ -133,7 +133,7 @@ describe('the cards while a message goes', () => {
     expect(html).toMatch(/<span>Sent · [^<]+<\/span>/);
     expect(html).toMatch(/Claude starts on it at its next fix run, at about \d{1,2}:[0-5]\d/);
     expect(html).toContain('<span class="ipill claude">Claude acts next</span>');
-    expect(html).toContain('aria-label="Step 4 of 5');
+    expect(html).toContain('aria-label="Step 4: Claude works on your message"');
   });
 });
 

@@ -328,6 +328,19 @@ was filmed from, its script, each step's look and why it was made
   changed.
 - No film yet, a film framed as films no longer are, or a person named it.
 
+**The changes to a video's screens collect** (`e2e/tutorials/collect.ts`,
+`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`). A
+video whose film is younger than 14 days is not filmed again only because the
+words on its screens changed, or because films are framed another way: it
+waits until that day (`waits` in the status, with `until`), and one film then
+shows all the changes. These are filmed at once: a video with no film yet, a
+change to its script (it can be a correction), a video with a problem that
+waits for an answer from its next film, and a video that a person named. A
+film that the frame check held is not made again while the video reads the
+same (`read` in the status); it is as soon as the video reads another way. The
+number of days is the setting "Changes collect for" of the stage Filming on
+the map of the videos and the issues (`days` in `scripts/flow.json`).
+
 A video that a tutorial fix changed is not filmed again: the fix's test film
 is its new film ("A test film becomes the video's film", below).
 
@@ -344,7 +357,7 @@ pictures decide nothing.
 
 Each language's job puts `status-<language>.json` in the release beside
 its manifest: every public video's film (when, from which commit, why),
-tonight's try (`filmed`, `held`, `failed`, `same`, `not tried`), the causes,
+tonight's try (`filmed`, `held`, `failed`, `same`, `waits`, `not tried`), the causes,
 and the changes that slot it or that tonight cleared. The run's summary
 lists the same. A film from before keeps no commit, script or step looks:
 the first night it reads the same, it takes that night's as its own.
@@ -734,7 +747,7 @@ test film is left out, and the video filmed again, when its script on main is
 another one, or when another change merged since touched the own code of a
 screen it shows (`unusable` in `e2e/tutorials/test-films.ts`). A filming that
 began before the merge leaves the test film in place (`keepTaken`). A held
-test film is filmed again when the video reads differently, or after 3 days,
+test film is filmed again when the video reads differently, or after 14 days,
 since the frame check can hold a film for no good reason (`staysHeld`). In
 `status-<language>.json` such a video has an `at` of its own, when its film
 came in, and `testFilm`, the pull request and the run it came from.
@@ -786,7 +799,9 @@ accepted suggestion of the kind `instruction` at once
 (`ops_tutorial_instruct`): no second Accept. The inputs it names count as
 looked at, so the look does not suggest them again. The next fix run makes
 it like any accepted change, and its pull request quotes the problem and
-the instruction. A Worker older than this keeps it as a plain note, which
+the instruction. Before that run changes anything, Claude reads each
+instruction, names what it asks for and chooses its steps
+(`scripts/chosen-steps.mjs`); the card shows those steps and no others. A Worker older than this keeps it as a plain note, which
 the next look reads.
 
 The looks' runs are in the dashboard's Server jobs as `tutorial_review`

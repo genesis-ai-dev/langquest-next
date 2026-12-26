@@ -6,6 +6,7 @@ import { filmAnswer, filmAt, mergesBeforeFilms, settingsOf } from '../../../../s
 import { claudeNext, newFilmOf, type FilmAnswer, type FilmFile } from '../../../../server/tutorialRefilm';
 import { diagConnection, withDiag, type Query } from '../db';
 import { failed, ok, type Section } from '../section';
+import type { NotePlan } from './claudeRun';
 import { filmingSection, type Filming } from './filming';
 import { changeLine, type LineChange } from './videoLine';
 import { youtubeUse, type YouTubeRun, type YouTubeUse } from './youtubeUse';
@@ -59,7 +60,9 @@ export interface StatusFile {
   language: string; commit: string | null; at: string;
   videos: {
     tutorial: string; title: string;
-    tonight: 'filmed' | 'held' | 'failed' | 'same' | 'not tried';
+    tonight: 'filmed' | 'held' | 'failed' | 'same' | 'waits' | 'not tried';
+    /** `waits`: the changes to its screens collect until this day, and one film then has them all (e2e/tutorials/collect.ts). */
+    until?: string;
     film: { sha256: string; filmedAt: string | null; commit: string | null; why: Cause[] | null } | null;
     why: Cause[]; slots: (Ref & { screens: string[] })[]; checked: (Ref & { screens: string[] })[];
     held?: string[];
@@ -79,7 +82,11 @@ export interface StatusFile {
  * its checks pass (`open` until then), or finds the video already does it (`unneeded`).
  */
 /** `tries`: how many times Claude started the change (decisions.md 186, amended 2026-12-14: up to 3 on its own). `again`: when a nightly look started it again after it stopped. */
-export interface Fix { state: 'working' | 'open' | 'merged' | 'closed' | 'failed' | 'unneeded'; pr: number | null; at: string; run: string | null; note: string | null; tries?: number; again?: string | null }
+export interface Fix {
+  state: 'working' | 'open' | 'merged' | 'closed' | 'failed' | 'unneeded'; pr: number | null; at: string; run: string | null; note: string | null; tries?: number; again?: string | null;
+  /** What Claude reads an admin's instruction as, and the steps it chose for it, from the run that has it now. */
+  kind?: string | null; steps?: NotePlan['steps'] | null;
+}
 /** A suggestion with its fix; an admin's instruction is a suggestion of kind 'instruction', with the language of the film it is about. */
 /**
  * A pull request of its own fixed a change whose fix failed, and a film of the video came in after its merge
@@ -112,7 +119,7 @@ export interface VideosInput {
  * A video's state, most urgent first. Several can be true at once; the first is its state, the rest show beside it.
  * `level`: bad, an admin must act; warn, it waits on someone; info, a worker has it; good, nothing to do.
  */
-type StateKey = 'fails' | 'held' | 'fixFailed' | 'approve' | 'look' | 'merge' | 'fixing' | 'toFix' | 'filming' | 'tonight' | 'slotted'
+type StateKey = 'fails' | 'held' | 'fixFailed' | 'approve' | 'look' | 'merge' | 'fixing' | 'toFix' | 'filming' | 'tonight' | 'slotted' | 'collects'
   | 'comment' | 'reply' | 'publish' | 'upload' | 'new' | 'paused' | 'current';
 interface VideoState { key: StateKey; text: string; level: 'bad' | 'warn' | 'info' | 'good'; link?: string }
 
@@ -468,7 +475,7 @@ export function nightlyLanguages(workflow: string): string[] | null {
   return m ? m[1]!.split(',').map((l) => l.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean) : null;
 }
 
-const LEVEL_ORDER: StateKey[] = ['fails', 'held', 'fixFailed', 'approve', 'look', 'fixing', 'merge', 'toFix', 'filming', 'tonight', 'slotted', 'comment', 'reply', 'publish', 'upload', 'new', 'paused', 'current'];
+const LEVEL_ORDER: StateKey[] = ['fails', 'held', 'fixFailed', 'approve', 'look', 'fixing', 'merge', 'toFix', 'filming', 'tonight', 'slotted', 'collects', 'comment', 'reply', 'publish', 'upload', 'new', 'paused', 'current'];
 
 /** The three lists, from what was read. Pure. */
 /** Why a film was made, as one plain sentence for a problem's card. */
@@ -809,6 +816,8 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         else add({ key: 'slotted', text: `Screen changed, checked ${isNightly(language) ? 'tonight' : 'when the language is on'}`, level: 'info',
           link: slots[0]!.pr ? pr(slots[0]!.pr) : `${REPO}/commit/${slots[0]!.sha}` });
       }
+      // The changes to its screens collect, and one film shows them all (e2e/tutorials/collect.ts).
+      if (sv?.tonight === 'waits' && sv.until) add({ key: 'collects', text: `Changes collect, filmed from ${new Date(sv.until).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`, level: 'info' });
       const mine = comments.filter((i) => i.tutorial === tutorial && (i.language ?? 'en') === language);
       if (mine.some((i) => !i.lookedAt)) add({ key: 'comment', text: 'New comment', level: 'info', link: commentLink(mine.find((i) => !i.lookedAt)!) });
       if (mine.some(replyDue)) add({ key: 'reply', text: 'Reply to post', level: 'warn', link: commentLink(mine.find(replyDue)!) });

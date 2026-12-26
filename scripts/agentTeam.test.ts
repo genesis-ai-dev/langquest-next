@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import {
   ACTS, APPROVED_MARK, causeProven, cut, changesOf, claimStops, decisionLines, DEFAULT_PLAN, EFFORTS, gate as gateOf, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODELS, filmsMergeAlone, MERGE_TRIES, nextStep, OPEN_HOURS,
-  ENDED, NEXT_HOURS, READS_LIMITS, READS_LOGS, runEnd, NEXT_LIMITS, nextOf, pathRefusal, PICTURES, PLAN_TRIES, planNext, planOf, PROBE_DIRS, REASONS, reviewNeeded as reviewNeededOf, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, TEAM_WORKS, TRIES, triesOf, VERDICTS, verdictOf, waitingBody, withTry
+  ENDED, NEXT_HOURS, READS_LIMITS, READS_LOGS, runEnd, NEXT_LIMITS, nextOf, pathRefusal, smallBudgetRaise, PICTURES, PLAN_TRIES, planNext, planOf, PROBE_DIRS, REASONS, reviewNeeded as reviewNeededOf, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, TEAM_WORKS, TRIES, triesOf, VERDICTS, verdictOf, waitingBody, withTry
 } from './agent-team.mjs';
 import { FLOW } from './flow.mjs';
 import type { Flow } from './flow-code.mjs';
@@ -345,6 +345,9 @@ describe('the gate', () => {
       'apps/mobile/src/disguise/model.ts', 'packages/core/src/nearbySigning.ts', 'packages/core/src/snapshot.ts', 'apps/admin/src/db.ts']) {
       expect(pathRefusal(p), p).not.toBeNull();
     }
+    // The web app's UI tests and the list that names them: a fix of a screen must change both. Never what every UI test runs on.
+    for (const p of ['e2e/ui/06-recording.spec.ts', 'e2e/ui/06-recording-helpers.ts', 'e2e/ui/17-a11y-helpers.ts', 'docs/ui-test-suite/README.md', 'docs/ui-test-suite/17-accessibility-and-field-use.md']) expect(pathRefusal(p), p).toBeNull();
+    for (const p of ['e2e/ui/support.ts', 'e2e/ui/fixture.ts', 'e2e/ui/auth-helpers.ts', 'e2e/ui/account-helpers.ts', 'e2e/ui.config.ts', 'e2e/web.sh', 'docs/agent-team.md', 'docs/ui-test-suite/run-sheets/x.md']) expect(pathRefusal(p), p).not.toBeNull();
     expect(isTest('apps/mobile/test/a.test.ts')).toBe(true);
     expect(isTest('apps/mobile/src/a.ts')).toBe(false);
   });
@@ -353,6 +356,24 @@ describe('the gate', () => {
     expect(changesOf('3\t2\tapps/mobile/src/a.ts\0-\t-\tapps/mobile/src/b.png\0')).toEqual([{ file: 'apps/mobile/src/a.ts', lines: 5 }, { file: 'apps/mobile/src/b.png', lines: 999 }]);
     expect(changesOf('1\t1\t\0apps/mobile/src/server/a.ts\0apps/mobile/src/a.ts\0')).toEqual([{ file: 'apps/mobile/src/server/a.ts', lines: 2 }, { file: 'apps/mobile/src/a.ts', lines: 0 }]);
     expect(changesOf('')).toEqual([]);
+  });
+
+  it('lets a fix raise the web app\'s size limit by a little, and nothing else in that file', () => {
+    const patch = (was: string, now: string) => `diff --git a/apps/mobile/src/a.ts b/apps/mobile/src/a.ts\n@@ -1 +1 @@\n-a\n+b\ndiff --git a/apps/mobile/webBudget.json b/apps/mobile/webBudget.json\nindex 1..2 100644\n--- a/apps/mobile/webBudget.json\n+++ b/apps/mobile/webBudget.json\n@@ -1,4 +1,4 @@\n {\n${was}${now} }\n`;
+    const was = '-  "firstVisitBytes": 4601600,\n-  "allChunksBytes": 5985000\n';
+    const now = (first: number, all: number) => `+  "firstVisitBytes": ${first},\n+  "allChunksBytes": ${all}\n`;
+    expect(smallBudgetRaise(patch(was, now(4602400, 5985500)))).toBe(true);
+    expect(smallBudgetRaise(patch(was, now(4602601, 5985500)))).toBe(false);
+    expect(smallBudgetRaise(patch(was, now(4602400, 5985500) + '+  "note": 1\n'))).toBe(false);
+    expect(smallBudgetRaise(patch(was, ''))).toBe(false);
+    expect(smallBudgetRaise('')).toBe(false);
+    const changed = (text: string) => changesOf('2\t2\tapps/mobile/webBudget.json\0', text)[0]!;
+    expect(pathRefusal('apps/mobile/webBudget.json', changed(patch(was, now(4602400, 5985500))))).toBeNull();
+    expect(pathRefusal('apps/mobile/webBudget.json', changed(patch(was, now(9602400, 5985500))))).toContain('more than 1000 bytes');
+    // A plain film fault with its UI test, its line in the list and a small raise merges once the reviewer agrees.
+    const film = { verdict: verdict(), checks: PASSED, go: true, byClaude: true, changes: [...CHANGES, { file: 'e2e/ui/06-recording.spec.ts', lines: 9 }, { file: 'docs/ui-test-suite/06-recording.md', lines: 1 }, { file: 'apps/mobile/webBudget.json', lines: 4, smallRaise: true }] };
+    expect(reviewNeeded(film)).toBe(true);
+    expect(gate(all(film)).merge).toBe(true);
   });
 
   it('asks the reviewer only for a change that would merge with its word', () => {

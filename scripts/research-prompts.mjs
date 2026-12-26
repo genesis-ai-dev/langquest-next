@@ -11,7 +11,7 @@
 // The rules every session keeps (the item's fields, the decisions, the words, the safety) are in one place:
 // .agents/skills/research-team/SKILL.md. The prompts name each session's own files and steps.
 
-import { BEATS } from './research-topics.mjs';
+import { BEATS, MAY_FILE } from './research-topics.mjs';
 
 const APP = 'LangQuest is an offline-first app for Bible translation teams: an Expo (React Native) app for Android, iPhone and the web, an event-sourced sync (packages/core, packages/sync), a Cloudflare Worker (apps/web/worker), a Supabase database (supabase/migrations) and an ops dashboard for the team (apps/admin). Every merge to main goes live at once.';
 
@@ -98,7 +98,7 @@ Read ${out}/facts.md, ${out}/context.md, ${topicDir(out, beat)}/plan.json and ea
 1. A scout's item is a claim. Open each place it names and read the code yourself; open each link and check that the page says what the item claims; check packages and versions against facts.md. Keep what you can show. Make an item "watch" when you cannot show it. Remove an item when it is wrong.
 2. Join the items that are one thing: one tag, the better words. Keep the tag of an item in context.md when it is the same thing.
 3. Keep "fix" only when you are sure it meets the skill's rule for the fix team. When you are not sure, make it "ask" or "watch".
-4. Do not recommend again an item that was rejected, unless something new happened; then say what in "found".
+4. Do not recommend again an item that was rejected, unless something new happened; then say what in "found".${b.every === 'asked' ? '' : `\n5. ${MAY_FILE}`}
 
 ${SAFETY}
 

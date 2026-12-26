@@ -63,7 +63,7 @@ export const ANSWER_MAX = 8000;
 export const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-async function call(method, body, query = '') {
+export async function call(method, body, query = '') {
   const res = await fetch(API + query, {
     method,
     headers: { authorization: `Bearer ${await oidcToken(AUDIENCE, { workflow: 'card-questions.yml' })}`, ...(body ? { 'content-type': 'application/json' } : {}) },
@@ -80,7 +80,7 @@ function output(values) {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${lines}\n`);
 }
 
-const runUrl = () => `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
+export const runUrl = () => `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
 
 const readJson = (path, fallback) => {
   if (!existsSync(path)) return fallback;

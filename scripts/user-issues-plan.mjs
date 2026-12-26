@@ -108,10 +108,11 @@ Make the plan.
 2. Lead. In each group, the lead is the issue that shows the cause best: the fix team works on it, and proves whether its fix also takes away the others.
 3. Order. Put first what helps real people most: a problem a person sent, a failure that stops translators or reviewers from their work or loses their recordings, then how many people and how often. Then put higher a group that closes more issues with one fix. When two groups are equal, put first the smaller and surer fix.
 4. Area. For each group, name the part of LangQuest that its fix would change, in 1 to 3 plain words (for example "recording", "sync", "sign-in", "review", "server jobs", "ops dashboard", "tutorial videos", "packages"). Use the same words for the same part. The fix team never works on two groups of one area at the same time, so that two fixes do not change the same files.
-5. Words. Caleb reads the plan. Write "cause", "why" and "headline" in ASD-STE100 Simplified Technical English: short sentences, at most 25 words each, active voice, no names from the code (no file, function or table names, no underscores, no code marks), no made-up labels. Do not start with "It" or "This". "cause": what one change would fix, in one sentence. "why": why this group is at this place in the order, in one sentence, from the people ("Translators lose recordings, and one fix closes 3 issues."). "headline": the plan in one sentence.
+5. Teams. In "teams", list each issue that can hurt the translation teams: a translator, reviewer or coordinator can lose work or recordings, or thinks that work is safe when it is not; or cannot record, review, sign in or join; or a stranger can see or change what a team made or who its people are. Only when the title or the card says so. Leave out a slow or untidy screen, wrong words, the ops dashboard, tests, tutorial videos and developers' own work. Most plans have few such issues, and an empty list is fine.
+6. Words. Caleb reads the plan. Write "cause", "why" and "headline" in ASD-STE100 Simplified Technical English: short sentences, at most 25 words each, active voice, no names from the code (no file, function or table names, no underscores, no code marks), no made-up labels. Do not start with "It" or "This". "cause": what one change would fix, in one sentence. "why": why this group is at this place in the order, in one sentence, from the people ("Translators lose recordings, and one fix closes 3 issues."). "headline": the plan in one sentence.
 
 End your answer with one JSON object and nothing after it:
-{"headline": "…", "groups": [{"issues": ["LAN-12", "LAN-15"], "lead": "LAN-12", "area": "sync", "cause": "…", "why": "…"}]}
+{"headline": "…", "teams": ["LAN-12"], "groups": [{"issues": ["LAN-12", "LAN-15"], "lead": "LAN-12", "area": "sync", "cause": "…", "why": "…"}]}
 List the groups in the order of work, the first group first.`;
 }
 
@@ -177,7 +178,20 @@ export function readPlan(text, order) {
   }
   if (!groups.length) return null;
   for (const o of list) if (!seen.has(o.issue)) groups.push({ issues: [o.issue], lead: o.issue, area: null, cause: null, why: null });
-  return { headline: plainOr(v.headline), groups, count: list.length };
+  const teams = [...new Set((Array.isArray(v.teams) ? v.teams : []).map((x) => String(x ?? '').trim().toUpperCase()))].filter((id) => open.has(id));
+  return { headline: plainOr(v.headline), groups, count: list.length, teams };
+}
+
+/** At most this many issues get priority High from one plan: a plan that names more read the rule too widely. */
+export const RAISE_MAX = 5;
+/** The hidden line on an issue whose priority the strategist raised, so it happens one time (raiseForTeams). */
+export const RAISED_MARK = '<!-- strategist: can hurt the teams -->';
+export const raisedComment = (run) => `${RAISED_MARK}\nClaude set the priority of this issue to High, because the problem can hurt the translation teams. The fix team takes such issues first. If that is wrong, set the priority lower: Claude does not raise it again.\n\nThe watch for user issues: ${run}`;
+
+/** Of the issues that can hurt the teams (`teams` of a plan), those whose priority is lower than High now. */
+export function toRaise(teams, linear) {
+  const byId = new Map((Array.isArray(linear) ? linear : []).filter(isObj).map((i) => [i.identifier, i]));
+  return (Array.isArray(teams) ? teams : []).filter((id) => byId.has(id) && ![1, 2].includes(byId.get(id).priority)).slice(0, RAISE_MAX);
 }
 
 /** The Claude Code command line for one strategist call: no tools, no settings, no MCP servers; the prompt comes on stdin. */

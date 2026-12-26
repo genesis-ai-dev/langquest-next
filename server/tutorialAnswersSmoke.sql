@@ -135,6 +135,34 @@ begin
   assert v->>'mended' is null and v->'waits'->>'why' = 'One or two?', format('another answer takes it back: %s', v);
 end $$;
 
+-- What Claude reads an instruction as and the steps it chose (migration *_claudes_own_steps.sql): only from the run that
+-- has it, and on the card only while that run is the last one.
+do $$
+declare
+  v jsonb; one uuid;
+  run constant text := 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/914';
+  steps constant jsonb := '[{"words": "Leave the video as it is", "state": "waiting"}, {"words": "Close the problem", "state": "waiting"}]';
+begin
+  insert into ops.tutorial_suggestions (kind, tutorial, language, title, detail, decision, decided_by, decided_at, fix_state, fix_at, fix_run, fix_tries)
+    values ('instruction', 'answer-feedback', 'en', 'The film was held', 'Keep it as is.', 'accepted', '0d000000-0000-0000-0000-0000000000aa', now(), 'working', now(), run || '/attempts/1', 1) returning id into one;
+  v := ops.tutorial_suggestion_json((select x from ops.tutorial_suggestions x where x.id = one));
+  assert not v->'fix' ? 'steps', 'none before Claude chose them';
+  assert public.ops_tutorial_fix_steps(one, run, 'a request to keep the video as it is', steps) = 'ok', 'the run that has it sends them';
+  assert public.ops_tutorial_fix_steps(one, run || '5', 'x', steps) = 'refused', 'another run does not';
+  v := ops.tutorial_suggestion_json((select x from ops.tutorial_suggestions x where x.id = one));
+  assert v->'fix'->>'kind' = 'a request to keep the video as it is' and v->'fix'->'steps' = steps and v->'fix'->>'state' = 'working', format('the card shows them: %s', v->'fix');
+  begin
+    perform public.ops_tutorial_fix_steps(one, run, null, '[]');
+    raise exception 'an empty list was kept';
+  exception when sqlstate '22023' then null;
+  end;
+  -- The next try chooses its own.
+  perform public.ops_tutorial_fixed(one, 'failed', null, run, 'why=noAnswer');
+  update ops.tutorial_suggestions set fix_state = 'working', fix_run = run || '6' where id = one;
+  v := ops.tutorial_suggestion_json((select x from ops.tutorial_suggestions x where x.id = one));
+  assert not v->'fix' ? 'steps', 'the last try''s steps are not this one''s';
+end $$;
+
 -- How much each stage does at a time (migration *_tutorial_stage_settings.sql): today's numbers until a person
 -- changes one, never outside its limits; the dashboard reads them, and the looks, and never who changed them.
 do $$

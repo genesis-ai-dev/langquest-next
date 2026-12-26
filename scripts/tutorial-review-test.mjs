@@ -159,18 +159,18 @@ async function statusOnMain(language) {
 }
 
 /** One question to Claude Code with no tools, in an empty folder; its answer in the shape of `schema`, or null. */
-export async function askClaude(prompt, { system, schema, task }) {
+export async function askClaude(prompt, { system, schema, task, effort = 'high', minutes = 5 }) {
   const { CLAUDE_CODE } = await import('./claude-plan.mjs');
   const { annotation, messagesOf, recordOf } = await import('./claude-usage.mjs');
   const cwd = mkdtempSync(join(tmpdir(), 'test-film-'));
-  const args = ['-y', CLAUDE_CODE, '-p', '--model', 'sonnet', '--effort', 'high', '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--setting-sources', '',
+  const args = ['-y', CLAUDE_CODE, '-p', '--model', 'sonnet', '--effort', effort, '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--setting-sources', '',
     '--system-prompt', system, '--json-schema', JSON.stringify(schema)];
   // Only what npx and Claude Code need: this step holds GitHub's tokens too.
   const env = Object.fromEntries(['PATH', 'HOME', 'LANG', 'TMPDIR', 'CLAUDE_CODE_OAUTH_TOKEN'].flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])));
   const out = await new Promise((done) => {
     const child = spawn('npx', args, { cwd, env: { ...env, CI: '1', DISABLE_AUTOUPDATER: '1' }, stdio: ['pipe', 'pipe', 'ignore'] });
     let text = '';
-    const timer = setTimeout(() => child.kill('SIGKILL'), 5 * 60_000);
+    const timer = setTimeout(() => child.kill('SIGKILL'), minutes * 60_000);
     child.stdout.on('data', (d) => { text += d; });
     child.on('error', () => { clearTimeout(timer); done(''); });
     child.on('close', () => { clearTimeout(timer); done(text); });

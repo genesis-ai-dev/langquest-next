@@ -46,3 +46,8 @@ touches people. The job stops both reads before the topic teams start: they
 read the open web, and no session with the open web reads production
 (`docs/production-reads.md`, "Reads while Claude runs"). The topic teams keep
 the facts the job reads for them before they start.
+
+Amended (2026-12-26, Caleb Koster): at most five
+topics run, each Sunday. Ten topics, such as performance, test coverage and
+dead code, run only when a person starts them
+(`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).

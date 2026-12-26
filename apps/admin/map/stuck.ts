@@ -56,7 +56,7 @@ export function runsOf(stage: string, rows: readonly Row[], waits: Waits, clock:
       [count((r) => r.run === 0), 'Claude works on now'], [count((r) => r.run === 1), 'in the next run'], [count((r) => (r.run ?? 0) > 1), 'in later runs'],
       [count((r) => !!r.wait?.next), 'at a set time'], [count((r) => r.wait?.held === 'group'), 'after their group'], [full, 'stopped']
     ]),
-    stopped: full ? `${waits.fixes.wait} fixes wait for a yes, and the limit is ${waits.fixes.most}. Until then, Claude starts only what a person sent or asked.` : ''
+    stopped: full ? `${waits.fixes.wait} fixes wait for a yes, and the limit is ${waits.fixes.most}. Until then, Claude starts only what a person sent or asked, and issues with priority Urgent or High.` : ''
   };
 }
 
