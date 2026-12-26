@@ -25,7 +25,7 @@ function record(who: WorldRole, k: WorldPassage, state: LanguageState = w.state,
   const me = s.actorId;
   const can = recordCan(s);
   const isAuthor = !!p.latest && p.latest.by === me;
-  const steps = pathSteps(recordPathInput({ p, kinds, me, name: w.nameFor(who), teamName: teamNameIn(w.state) }));
+  const steps = pathSteps(recordPathInput({ p, kinds, me, name: w.nameFor(who), teamName: teamNameIn(w.state, kinds) }));
   const model = recordModel({ p, kinds, kind: v.kind, me, can, steps, mine: requestIsMine(state, me), asker: isAuthor, isAuthor, ...(askKindId ? { askKindId } : {}) });
   const targets = usualTargets(state, w.org, { p, languageId: w.languageId, me, asker: isAuthor, lines: languageLines(w.state) });
   return { v, p, kinds, can, me, steps, model, isAuthor, targets, s };
@@ -210,14 +210,14 @@ describe('the history', () => {
     const r = record('REV', 'P-DONE');
     const step = r.p.steps.find((st) => st.kinds.some((k) => k.kindId === 'peer'))!;
     const sheet = stepSheet({ p: r.p, kinds: r.kinds, kind: r.v.kind, step, can: r.can, isAuthor: r.isAuthor, me: r.me, mine: requestIsMine(w.state, r.me),
-      name: w.nameFor('REV'), teamName: teamNameIn(w.state), targets: r.targets });
+      name: w.nameFor('REV'), teamName: teamNameIn(w.state, r.kinds), targets: r.targets });
     const peer = sheet.rows.find((row) => row.status.kindId === 'peer')!;
     expect(peer.status.state).toBe('approved');
     expect(peer.acts.undo).toMatchObject({ id: 'undo' });
     expect(rowMove(peer.acts.undo!, peer.status, { produces: false, stepId: step.step.id, askedMe: false })).toEqual({ id: 'undoReview', reviewId: peer.status.review!.id });
     const other = record('COORD', 'P-DONE');
     const theirs = stepSheet({ p: other.p, kinds: other.kinds, kind: other.v.kind, step, can: other.can, isAuthor: other.isAuthor, me: other.me,
-      mine: requestIsMine(w.state, other.me), name: w.nameFor('COORD'), teamName: teamNameIn(w.state), targets: other.targets });
+      mine: requestIsMine(w.state, other.me), name: w.nameFor('COORD'), teamName: teamNameIn(w.state, other.kinds), targets: other.targets });
     expect(theirs.rows.find((row) => row.status.kindId === 'peer')!.acts.undo).toBeUndefined();
   });
 
@@ -311,7 +311,7 @@ describe('the ask page and its words', () => {
   it('builds step sheets whose rows feed rowBar (sanity with the matrix fixtures)', () => {
     const r = record('TRANS', 'P-SUBMITTED');
     const step = r.p.steps.find((st) => st.kinds.some((k) => k.kindId === 'peer'))!;
-    const sh = stepSheet({ p: r.p, kinds: r.kinds, kind: r.v.kind, step, can: r.can, isAuthor: r.isAuthor, me: r.me, mine: requestIsMine(w.state, r.me), name: w.nameFor('TRANS'), teamName: teamNameIn(w.state), targets: r.targets });
+    const sh = stepSheet({ p: r.p, kinds: r.kinds, kind: r.v.kind, step, can: r.can, isAuthor: r.isAuthor, me: r.me, mine: requestIsMine(w.state, r.me), name: w.nameFor('TRANS'), teamName: teamNameIn(w.state, r.kinds), targets: r.targets });
     for (const row of sh.rows) expect(rowBar(row.acts, true).others).toBe((row.acts.second ? 1 : 0) + row.acts.rest.length);
   });
 });

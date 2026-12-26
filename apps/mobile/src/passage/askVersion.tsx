@@ -14,7 +14,7 @@ import { t } from '../i18n';
 import { Header, PrimaryBtn, QuietLinks, Screen, SectionLabel } from '../ui/kit';
 import { HelpRow } from '../helpMode/helpBadge';
 import { space } from '../ui/theme';
-import { checkName } from '../flows/kindsModel';
+import { checkName, reviewTeamName } from '../flows/kindsModel';
 import { AskCheckCard, TheyAnswer } from './askParts';
 import { ItemCard } from './versions';
 import { askButtonLabel, lastCheckLine } from './recordModel';
@@ -66,7 +66,8 @@ export function AskVersionPage(props: {
         </HelpRow>
         <SectionLabel label={t('passage.published.nextAsk')} />
         {checks.map((c) => {
-          const who = c.request ? (c.request.profileId ? ctx.name(c.request.profileId, true) : c.request.team?.name ?? c.request.guest?.name) : undefined;
+          const team = c.request?.teamId ? reviewTeamName(c.request.teamId, c.request.team?.name ?? '', kinds) : undefined;
+          const who = c.request ? (c.request.profileId ? ctx.name(c.request.profileId, true) : team ?? c.request.guest?.name) : undefined;
           const note = c.state === 'locked' ? t('core.states.locked')
             : c.state === 'asked' ? (who ? t('passage.path.status.askedWho', { who }) : t('passage.path.status.asked')) : null;
           return (
