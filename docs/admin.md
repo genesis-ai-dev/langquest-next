@@ -1273,7 +1273,7 @@ docs/decisions/2026-12-26-new-people-and-retention-by-week.md). They read
 `diag.ops_growth()`, which reads two small tables of counts with no id,
 `diag.growth_starts` and `diag.growth_weeks`. The database counts them every
 hour (`diag.growth_fill`, pg_cron `langquest-ops-growth`, job `ops_growth` in
-Server jobs, migration `20261226213700_ops_growth.sql`).
+Server jobs, migration `20261226234500_ops_growth.sql`).
 
 - **New people each week**: the week an account was made, new to LangQuest
   (orange) apart from old LangQuest (blue), and the share of the people whose

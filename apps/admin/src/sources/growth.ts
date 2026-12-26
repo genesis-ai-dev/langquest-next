@@ -1,5 +1,5 @@
 /**
- * diag.ops_growth() (20261226213700_ops_growth.sql): the people who start with
+ * diag.ops_growth() (20261226234500_ops_growth.sql): the people who start with
  * LangQuest Next each week and the ones who stay, counted every hour and never
  * named (docs/decisions/2026-12-26-new-people-and-retention-by-week.md). Weeks
  * start on Monday (UTC), as YYYY-MM-DD.
