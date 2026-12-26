@@ -622,6 +622,11 @@ export class LanguageSession {
     return { ...cost, freeable };
   }
 
+  /** Each of these passages' audio files on this device, by hash: what the Sync screen's list of kept passages adds the sizes of. */
+  filesHere(unitIds: readonly string[]): Promise<Map<string, string[]>> {
+    return this.plan.filesHere(unitIds, this.here());
+  }
+
   /**
    * Hold these passages' recordings in memory: the one a screen shows and
    * those next to it (decisions.md 143). Others stay on the phone's disk.

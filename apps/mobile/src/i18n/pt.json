@@ -4940,6 +4940,12 @@
       "worksOffline": "O que funciona sem internet",
       "worksOfflineHelp": "Mostra o que está sempre neste aparelho e o que precisa de conexão."
     },
+    "kept": {
+      "title": "Passagens guardadas neste aparelho",
+      "size": "{{size}} neste aparelho",
+      "noFiles": "Ainda não há arquivos",
+      "shared": "Um arquivo que várias passagens usam conta no tamanho de cada uma, e uma só vez no total."
+    },
     "web": {
       "title": "Se a conexão cair",
       "body": "Deixe esta página aberta e continue trabalhando. Não recarregue: o LangQuest não abre em um navegador sem conexão. Para trabalhar sem internet, use o LangQuest em um celular."

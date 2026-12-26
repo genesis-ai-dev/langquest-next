@@ -80,3 +80,18 @@ Reverse if: people offline with work waiting think it is lost now that the
 ring is still (then the number takes a colour of its own); people miss Me's
 badge, since the line is small (then the badge comes back and the line goes);
 or people look for a number in the packages scene.
+
+Amended (2026-12-26, Caleb Koster): Ready for offline lists the kept passages
+again, now by name with the size of each and of all together (`KeptList`,
+apps/mobile/src/sync/KeptList.tsx). The card this decision removed repeated
+the fold's count; the list says what the count cannot: which passages these
+are, and which take the room. Caleb asked for it because the screen said only
+how many passages are kept (2026-12-02), and people who work without a
+connection need to see and manage what their phone holds. Each row opens its
+passage and carries the passage's own download button, which still says
+whether all of it is here, so that is not said a second time in the row. A
+passage let go in the list keeps its place until the fold closes, so no row
+moves under a thumb and a mistaken tap is taken back with the same button. A
+file that several passages use counts in the size of each and once in the
+total; Bible text is not counted, since it is kept in the phone's database and
+not as files. The list is of the open language, as the fold's count is.

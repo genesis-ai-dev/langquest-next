@@ -4940,6 +4940,12 @@
       "worksOffline": "Ce qui fonctionne sans connexion",
       "worksOfflineHelp": "Affiche ce qui est toujours sur cet appareil, et ce qui a besoin d’une connexion."
     },
+    "kept": {
+      "title": "Passages gardés sur cet appareil",
+      "size": "{{size}} sur cet appareil",
+      "noFiles": "Pas encore de fichiers",
+      "shared": "Un fichier utilisé par plusieurs passages compte dans la taille de chacun, et une seule fois dans le total."
+    },
     "web": {
       "title": "Si la connexion est coupée",
       "body": "Gardez cette page ouverte et continuez à travailler. Ne la rechargez pas : LangQuest ne peut pas s’ouvrir dans un navigateur sans connexion. Pour travailler hors ligne, utilisez LangQuest sur un téléphone."
