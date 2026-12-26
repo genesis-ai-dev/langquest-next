@@ -4719,6 +4719,12 @@
       "worksOffline": "What works offline",
       "worksOfflineHelp": "Shows what is always on this device, and what needs a connection."
     },
+    "kept": {
+      "title": "Passages kept on this device",
+      "size": "{{size}} on this device",
+      "noFiles": "No files yet",
+      "shared": "A file that several passages use counts in the size of each, and once in the total."
+    },
     "web": {
       "title": "If the connection drops",
       "body": "Keep this page open and go on working. Don't reload it: LangQuest can't open in a browser without a connection. To work offline, use LangQuest on a phone."

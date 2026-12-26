@@ -49,3 +49,9 @@ Considered: stop the research completely. Rejected: it found the "All
 uploaded" fault and several security holes. Considered: let any fix with a
 green check merge. Rejected: sync, data and sign-in faults can lose work that
 no one can record again.
+
+Amended (2026-12-26, Caleb Koster): the fix team also gets the research's
+issues with the most serious first. `ops_research_waiting()` named the 10
+oldest, so a new issue of high severity (LAN-611) waited behind 10 older ones
+of low and medium severity, whatever its priority. Now it names 30, by
+severity and then by age.
