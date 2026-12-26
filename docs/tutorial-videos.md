@@ -299,7 +299,9 @@ starts: it reads each language's manifest, puts each film R2 lacks there
 through the Worker, checking its hash, and lists it on the ops dashboard,
 chosen for YouTube when it is wide (a tall film left from before waits for
 a person's Publish). The publish job starts as the intake ends. An intake
-already running takes the films in once more when it ends. The first job of
+already running takes the films in once more when it ends. A connection lost
+in the middle of a film is asked once more in the same run (LAN-544); the job
+run counts it as `lost` and names its step. The first job of
 each run tells the Worker too, for films an earlier run put in without
 saying, and the intake also runs at five past midnight in California, as
 YouTube's day of uploads begins, with the publish after it. A run by hand:

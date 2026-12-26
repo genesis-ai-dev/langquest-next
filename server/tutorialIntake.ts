@@ -10,7 +10,8 @@
  * `tutorial_intake` job run: `languages`, `films`, `brought`, `listed` and
  * `failed`, `partial` when any failed. A film the frame check held and its wrong stills
  * (status-<language>.json `heldFilm`) are brought too, for the ops dashboard's card, and never listed, so
- * never put on YouTube; `held` counts them. The log prints counts, never titles.
+ * never put on YouTube; `held` counts them. `lost` counts connections lost and asked once more; the run's code
+ * names the first one's step also when the second try worked. The log prints counts, never titles.
  *   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... API_URL=... npx tsx server/tutorialIntake.ts
  * Run by hand it leaves no job run.
  */
@@ -118,14 +119,14 @@ try {
 } catch (e) {
   error = e;
 }
-const errorClass = error !== undefined ? errorClassOf(error) : report.firstError ?? (stopping ? 'sigterm' : null);
+const errorClass = error !== undefined ? errorClassOf(error) : report.firstError ?? (stopping ? 'sigterm' : report.firstLost ?? null);
 await record({
   job: 'tutorial_intake', startedAt: started, ms: Date.now() - started,
   outcome: error !== undefined && report.films === 0 ? 'error' : error !== undefined || stopping || report.failed > 0 ? 'partial' : 'ok',
-  n: { languages: report.languages, films: report.films, brought: report.brought, listed: report.listed, failed: report.failed, held: report.held ?? 0 },
+  n: { languages: report.languages, films: report.films, brought: report.brought, listed: report.listed, failed: report.failed, held: report.held ?? 0, lost: report.lost ?? 0 },
   ...(errorClass ? { errorClass } : {})
 });
-console.log(`intake: ${report.films} films in ${report.languages} languages, ${report.brought} brought, ${report.listed} newly listed, ${report.failed} failed, ${report.held ?? 0} held files brought${report.stopped ? ' (stopped: the server failed twice in a row; the next run brings the rest)' : ''}, ${Math.round((Date.now() - started) / 1000)} s`);
+console.log(`intake: ${report.films} films in ${report.languages} languages, ${report.brought} brought, ${report.listed} newly listed, ${report.failed} failed, ${report.held ?? 0} held files brought, ${report.lost ?? 0} lost connections asked again${report.stopped ? ' (stopped: the server failed twice in a row; the next run brings the rest)' : ''}, ${Math.round((Date.now() - started) / 1000)} s`);
 if (error !== undefined) {
   console.error(`failed: ${intakeCode(error)}`);
   process.exit(1);
