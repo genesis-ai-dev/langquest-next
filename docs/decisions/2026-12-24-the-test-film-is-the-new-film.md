@@ -51,3 +51,9 @@ translation of two older lines, each run had Gemini translate them again, and
 the words differed. For the same reason every filming made all 50 Tagalog
 videos again. A later fix's test film is also never replaced by an earlier
 one's.
+
+Amended (2026-12-26, Caleb Koster): a filming of a few named videos (after a
+fix in the app) leaves what the last filming said of the others. It wrote "not
+tried" for them on 2026-12-26, so four held test films in French and Bengali
+were filmed again with no change, and 46 Tagalog videos had no state until
+their next filming.

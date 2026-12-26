@@ -344,7 +344,9 @@ the first night it reads the same, it takes that night's as its own.
 
 A change the look does not see (a new sound, a colour) is filmed by running
 the workflow by hand with that video named, which films it whatever its
-look. A video for LangQuest staff (`staff: true`, "Read any
+look. The status keeps what the last filming said of the videos not named,
+with its time in their `at` (`asBefore` in `e2e/tutorials/test-films.ts`).
+A video for LangQuest staff (`staff: true`, "Read any
 organization as a Global Viewer") is never filmed here or put on YouTube:
 `npm run tutorials` films it by hand.
 
