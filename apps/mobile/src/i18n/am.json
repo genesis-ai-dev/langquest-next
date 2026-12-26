@@ -4207,7 +4207,7 @@
       "theirAnswers": "ለጥያቄዎቹ የሰጡት መልስ",
       "answers_one": "{{count, number}} መልስ",
       "answers_other": "{{count, number}} መልሶች",
-      "hearVersion": "የሰሙትን ስሪት {{version}}ን ይስሙ",
+      "hearVersion": "የሰሙትን {{version}}ን ይስሙ",
       "newContent": "ከስሪቱ የተሠራ አዲስ ይዘት እንጂ በእሱ ላይ የተሰጠ ፍርድ አይደለም።",
       "comparedBy": "{{kind}} ከምንጩ ጋር ያነጻጽረዋል።",
       "people_one": "{{count, number}} ሰው",
