@@ -7,11 +7,9 @@
 // four seconds of quiet.
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
+import { cloud, tab, waiting } from './phone-stage';
 import { recordAPassage } from './record-a-passage';
 import { button, id, shows } from './workspace';
-
-const tab = (page: Page, name: string) => page.getByRole('tab', { name }).locator('visible=true').first();
-const cloud = (page: Page, name: RegExp) => page.getByRole('button', { name }).locator('visible=true').first();
 
 export const workWithoutInternet: Tutorial = {
   id: 'work-without-internet',
@@ -107,7 +105,7 @@ export const workWithoutInternet: Tutorial = {
     },
     {
       screen: 'workspace',
-      part: (page) => cloud(page, /^Offline, [\d,]+ passages? waiting to upload$/),
+      part: waiting,
       say: 'The number on the cloud says how much waits to upload.',
       stay: 0
     },

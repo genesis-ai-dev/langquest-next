@@ -41,11 +41,11 @@ const JOB_ORDER = ['fail', 'part', 'run', 'ok', 'off'];
 const JOB_RESULT = { fail: 'Failed', part: 'Failed', run: 'Running', ok: 'Passed', off: 'Cancelled or skipped' };
 const DEPLOY_GRACE_MS = ${DEPLOY_GRACE_H} * 3600000;
 
-/** A run's state: failed, failed where Nightly tests says why (part), running, passed, or cancelled or skipped. */
+/** A run's state: failed, failed where Nightly tests or Tutorial videos says why (part), running, passed, or cancelled or skipped. */
 function jobState(r) {
   if (r.status !== 'completed') return 'run';
   if (r.conclusion === 'success') return 'ok';
-  if (r.conclusion === 'failure' || r.conclusion === 'timed_out') return r.nightly ? 'part' : 'fail';
+  if (r.conclusion === 'failure' || r.conclusion === 'timed_out') return r.nightly || r.films ? 'part' : 'fail';
   return 'off';
 }
 
@@ -78,7 +78,7 @@ function codeView(d, now) {
     const st = jobState(r);
     const need = needs.find((n) => n.workflow === r.workflow);
     return { s: st, name: said ? said[0] : r.workflow, does: said ? said[1] : '', result: JOB_RESULT[st], at: r.at || null, link: r.url || null,
-      note: need ? 'Needs you: ' + need.what + '.' : st === 'part' ? 'Nightly tests says which tests failed, and why.' : '' };
+      note: need ? 'Needs you: ' + need.what + '.' : st !== 'part' ? '' : r.films ? 'Tutorial videos says which videos failed or were held, and why.' : 'Nightly tests says which tests failed, and why.' };
   }).sort((a, b) => JOB_ORDER.indexOf(a.s) - JOB_ORDER.indexOf(b.s));
   const counts = Object.fromEntries(JOB_ORDER.map((k) => [k, jobs.filter((j) => j.s === k).length]));
   return { host, web: { s, text, newest, runs, same: runs === newest }, jobs, counts };
@@ -88,7 +88,7 @@ function codeView(d, now) {
 /** Drawing the part: the web app's two boxes and its sentence, then the list of jobs; on a card, the sentence and the jobs that need a look. */
 export const CODE_SCRIPT = String.raw`
 const CODE_MARK = { fail: '✕', part: '●', run: '◌', ok: '✓', off: '–' };
-const CODE_PILL = { fail: 'failed', part: 'see Nightly tests', run: 'running', ok: 'passed', off: 'cancelled or skipped' };
+const CODE_PILL = { fail: 'failed', part: 'said in another part', run: 'running', ok: 'passed', off: 'cancelled or skipped' };
 function codeCommit(label, c) {
   const title = c.link && c.link.startsWith('https://') ? '<a href="' + esc(c.link) + '" target="_blank" rel="noopener">' + esc(c.title) + '</a>' : esc(c.title);
   return '<div class="cdc"><small>' + esc(label) + '</small><b>' + title + '</b><small>' + (c.pr ? 'PR ' + esc(c.pr) + ' · ' : '') + (c.at ? when(c.at) : '') + '</small></div>';
