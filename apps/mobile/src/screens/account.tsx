@@ -29,7 +29,7 @@ import { Bell } from '../work/home';
 import { meSyncLine } from '../account/meModel';
 import { updateTarget } from '../work/homeModel';
 import { t } from '../i18n';
-import { formatAgo, formatDayTime, formatShortDate } from '../i18n/format';
+import { formatAgo, formatDayTime, formatNumber, formatShortDate } from '../i18n/format';
 import { useOnlyHereNote } from '../nearby/useOnlyHereNote';
 import { useBackupTrouble } from '../backup/useBackupTrouble';
 import { OFFERS_OFFLINE, syncTitle } from '../sync/offersOffline';
