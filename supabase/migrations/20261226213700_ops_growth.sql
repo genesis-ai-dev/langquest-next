@@ -23,7 +23,7 @@ revoke all on ops.team_accounts from public, anon, authenticated, service_role;
 
 -- The developers' accounts, by the names they commit to this repository with, and test accounts.
 insert into ops.team_accounts (profile_id, note)
-select p.id, 'A LangQuest developer or a test account, by its name (20261226211500_ops_growth.sql)'
+select p.id, 'A LangQuest developer or a test account, by its name (20261226213700_ops_growth.sql)'
 from public.profiles p
 where regexp_replace(lower(p.display_name), '[^a-z]', '', 'g') ~ '^(calebkoster|carlsauder|ryder$|ryderwishart|testryder|keean|testuser)'
 on conflict (profile_id) do nothing;

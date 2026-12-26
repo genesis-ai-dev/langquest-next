@@ -1,4 +1,4 @@
--- The ops dashboard's new people and retention (migration 20261226211500_ops_growth.sql): who counts as
+-- The ops dashboard's new people and retention (migration 20261226213700_ops_growth.sql): who counts as
 -- one person, whose accounts are left out, each week's people and the ones who stay, and that the page's
 -- read names nobody. Run by `npm run db:test`. Repeatable; every write rolls back. Assertions are about
 -- what this script adds, on weeks long before any other row's, so they hold on a database with data.

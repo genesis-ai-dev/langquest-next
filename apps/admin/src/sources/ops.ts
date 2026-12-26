@@ -1071,7 +1071,7 @@ const USER_ISSUES_MIGRATION = 'Needs migration 20261103204500_user_issues_fixed.
 const USER_REPORTS_MIGRATION = 'Needs migration 20261124061500_user_reports.sql on this database.';
 const RESEARCH_MIGRATION = 'Needs migration 20261119234319_agent_research.sql on this database.';
 const NEARBY_MIGRATION = 'Needs migration 20261124110000_ops_nearby.sql on this database.';
-const GROWTH_MIGRATION = 'Needs migration 20261226211500_ops_growth.sql on this database.';
+const GROWTH_MIGRATION = 'Needs migration 20261226213700_ops_growth.sql on this database.';
 const UPLOADS_MIGRATION = 'Needs migration 20261211194500_ops_uploads.sql on this database.';
 
 // ---- one load ---------------------------------------------------------------------------------
