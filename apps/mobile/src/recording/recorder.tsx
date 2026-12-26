@@ -389,7 +389,9 @@ const styles = StyleSheet.create({
   cardFace: { position: 'absolute', top: 0, left: 0, bottom: 0, right: EDGE, backgroundColor: C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: C.border },
   // What sits under the card lines up with its right edge.
   underCard: { marginRight: EDGE - space.lg },
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 56, paddingLeft: space.md, paddingRight: space.xs, marginRight: EDGE },
+  // Room above and below the two lines: a Burmese line is almost twice as tall as a Latin one, and filled the card to its border (LAN-653).
+  // One Latin line over the other still fits the 56.
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 56, paddingVertical: space.xs, paddingLeft: space.md, paddingRight: space.xs, marginRight: EDGE },
   // Open, a band under its buttons keeps the first + mark's target clear of them.
   // Inside the card face's round corners: all four while the parts are hidden, the top two over them.
   headFill: { borderRadius: radius.lg },
@@ -408,7 +410,8 @@ const styles = StyleSheet.create({
   iconTap: { width: target_.min, height: target_.min, alignItems: 'center', justifyContent: 'center' },
   partRow: { flexDirection: 'row', alignItems: 'stretch', minHeight: target_.row },
   partPlay: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.xs, minHeight: target_.row },
-  next: { flexDirection: 'row', alignItems: 'center', gap: space.sm + 2, minHeight: 56, paddingHorizontal: space.md, borderRadius: radius.lg, borderWidth: 2, borderColor: C.primary, backgroundColor: C.card },
+  // The same room as the head's.
+  next: { flexDirection: 'row', alignItems: 'center', gap: space.sm + 2, minHeight: 56, paddingVertical: space.xs, paddingHorizontal: space.md, borderRadius: radius.lg, borderWidth: 2, borderColor: C.primary, backgroundColor: C.card },
   // The end, when the next part goes somewhere else: quiet and dashed, a tap away.
   nextQuiet: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.border, backgroundColor: 'transparent' },
   quietMic: { width: 36, height: 36, borderRadius: radius.full, borderWidth: 2, borderStyle: 'dashed', borderColor: C.faint, alignItems: 'center', justifyContent: 'center' },
