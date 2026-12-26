@@ -181,8 +181,8 @@ export const isTest = (file) => /(^|\/)(test|tests|__tests__)\//.test(file) || /
 
 /**
  * Where a fix that merges without a person may change code: the app's screens
- * and logic, the ops dashboard, and the pure core. Everything else waits for a
- * developer: migrations and anything that changes data, sync, the servers and
+ * and logic, the ops dashboard, and the pure core, with their tests
+ * (MERGE_UI_TESTS, WEB_BUDGET). Everything else waits for a developer: migrations and anything that changes data, sync, the servers and
  * Workers, packages, native code, build and store settings, workflows,
  * scripts, docs and decisions.
  */
@@ -201,16 +201,48 @@ export const MERGE_REFUSED = [
   /^apps\/admin\/src\/(auth|jwt|env|worker|db)\.ts$/
 ];
 
-/** Why a file may not change in a fix that merges without a person, or null. */
-export function pathRefusal(file) {
+/**
+ * What a fix of a screen must change beside its code, so it may (docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md):
+ * the web app's UI tests, and the list that names each of them (scripts/uiSuite.test.ts holds the two together).
+ * Never the parts that every UI test runs on: how a test starts, signs in and gives an answer.
+ */
+export const MERGE_UI_TESTS = [/^e2e\/ui\/[0-9][a-z0-9-]*\.spec\.ts$/, /^e2e\/ui\/(?!auth-|account-)[a-z0-9-]+-helpers\.ts$/, /^docs\/ui-test-suite\/[a-zA-Z0-9-]+\.md$/];
+/** The web app's size limit: a fix that adds a few lines may raise each number of it by this many bytes. */
+export const WEB_BUDGET = 'apps/mobile/webBudget.json';
+export const WEB_BUDGET_RAISE = 1000;
+
+/** Whether a patch's change to the web app's size limit is only a raise of its numbers, each by WEB_BUDGET_RAISE at most. */
+export function smallBudgetRaise(patch) {
+  const part = String(patch).split(/^diff --git /m).find((p) => p.startsWith(`a/${WEB_BUDGET} b/${WEB_BUDGET}\n`));
+  const lines = part?.split('\n') ?? [];
+  const from = lines.findIndex((l) => l.startsWith('@@'));
+  if (from < 0) return false;
+  const numbers = (sign) => {
+    const out = new Map();
+    for (const line of lines.slice(from)) {
+      if (!line.startsWith(sign)) continue;
+      const m = /^\s*"(firstVisitBytes|allChunksBytes)": (\d{1,9}),?$/.exec(line.slice(1));
+      if (!m || out.has(m[1])) return null;
+      out.set(m[1], Number(m[2]));
+    }
+    return out;
+  };
+  const was = numbers('-'), now = numbers('+');
+  return Boolean(was && now && now.size && was.size === now.size && [...now].every(([k, n]) => was.has(k) && n - was.get(k) <= WEB_BUDGET_RAISE));
+}
+
+/** Why a file may not change in a fix that merges without a person, or null. `change`: its entry of changesOf, for the web app's size limit. */
+export function pathRefusal(file, change = {}) {
+  if (MERGE_UI_TESTS.some((r) => r.test(file))) return null;
+  if (file === WEB_BUDGET) return change.smallRaise === true ? null : `${file} raises the web app's size limit by more than ${WEB_BUDGET_RAISE} bytes`;
   if (isTest(file)) return /^(apps|packages)\/[a-z0-9-]+\/test\//.test(file) ? null : `${file} is a test outside apps/*/test and packages/*/test`;
   if (!MERGE_PATHS.some((r) => r.test(file))) return `${file} is outside the app's screens and logic, the ops dashboard and the core`;
   if (MERGE_REFUSED.some((r) => r.test(file))) return `${file} holds server calls, sync, sign-in, permissions, event shapes, privacy or diagnostics`;
   return null;
 }
 
-/** `git apply --numstat -z` output as changes: a binary file counts 999 lines. */
-export function changesOf(numstatZ) {
+/** `git apply --numstat -z` output as changes: a binary file counts 999 lines. `patch` itself says how far it raises the web app's size limit. */
+export function changesOf(numstatZ, patch = '') {
   const out = [];
   const parts = String(numstatZ).split('\0');
   for (let i = 0; i < parts.length; i += 1) {
@@ -224,7 +256,7 @@ export function changesOf(numstatZ) {
       i += 2;
     }
   }
-  return out.filter((c) => c.file);
+  return out.filter((c) => c.file).map((c) => (c.file === WEB_BUDGET && smallBudgetRaise(patch) ? { ...c, smallRaise: true } : c));
 }
 
 /** Words in an instruction that can mean "merge it as it is". The manager decides; this only stops a guess. */
@@ -262,7 +294,7 @@ function holdsOf({ verdict, changes, checks, vet, instructed, go, byClaude, askF
   if (verdict.verdict === 'decision') hold('choice', 'decision', verdict.why || 'The fix needs a choice from a developer.');
   else if (verdict.verdict !== 'fix') hold('review', 'review', verdict.why || 'The manager asks a developer to read the change.');
   if (!causeProven(verdict)) hold('good', 'cause', 'The manager did not say the cause and the test that proves it.');
-  const refused = changes.map((c) => pathRefusal(c.file)).find(Boolean);
+  const refused = changes.map((c) => pathRefusal(c.file, c)).find(Boolean);
   if (refused) hold('paths', 'paths', `${refused}.`);
   if (verdict.display) {
     // A display fix is proven by the two pictures, which the reviewer looks at. It needs no test, and none may fail.
@@ -537,7 +569,7 @@ export function pictureOf(path) {
 export function gateInput(dir) {
   const fix = readJson(join(dir, 'fix', 'fix.json'));
   const patchPath = join(dir, 'fix', 'fix.patch');
-  const changes = fix && !fix.noFix && existsSync(patchPath) ? changesOf(git('apply', '--numstat', '-z', patchPath)) : [];
+  const changes = fix && !fix.noFix && existsSync(patchPath) ? changesOf(git('apply', '--numstat', '-z', patchPath), readFileSync(patchPath, 'utf8')) : [];
   const check = readJson(join(dir, 'check', 'check.json')) ?? {};
   const one = (v) => (['passed', 'failed', 'none'].includes(v) ? v : 'not run');
   const notes = readJson(join(dir, 'fix', 'notes.json'));

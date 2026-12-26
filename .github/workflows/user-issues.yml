@@ -56,12 +56,12 @@
 #          tries by Claude (run the failed jobs again, merge main, or the
 #          issue's manager changes the code); then it waits for a developer
 #
-# One time each day the job `research` runs in place of those: the research team
+# One time each week (Sunday) the job `research` runs in place of those: the research team
 # (docs/research-team.md). First the twins team (a lead and its scouts) reads what the
 # team fixed, in the team's own words, and each fix's change, and looks in the code for the
 # same mistake in other places (docs/agent-team.md "The research team"). Then a team for each topic of
-# the day (a lead and its scouts) looks ahead: known security holes in the packages, new
-# versions, and two more topics each day, from facts that code collects first; they read
+# the week (a lead and its scouts) looks ahead for lost work, privacy and security, from
+# facts that code collects first; they read
 # the code and public web pages, as their own user, with no shell and no key but Claude's,
 # and an editor joins their reports. The script checks both
 # reports, files an issue for each thing they recommend, and tells the Worker,
@@ -94,8 +94,8 @@ name: user-issues
 on:
   schedule:
     - cron: '*/15 * * * *'
-    # The research team, each day at 13:23 UTC (the `research` job reads this same time).
-    - cron: '23 13 * * *'
+    # The research team, each Sunday at 13:23 UTC (the `research` job reads this same time).
+    - cron: '23 13 * * 0'
   workflow_dispatch:
     inputs:
       research:
@@ -103,7 +103,7 @@ on:
         type: boolean
         default: false
       beats:
-        description: 'The research team''s topics (empty: today''s), e.g. security,tests,cleanup; 4 at most'
+        description: 'The research team''s topics (empty: this week''s), e.g. security,tests,cleanup; 5 at most'
         type: string
         default: ''
       card_again:
@@ -116,7 +116,7 @@ permissions:
 
 concurrency:
   # The research has a group of its own: a watch that waits must not take its place in the line.
-  group: user-issues${{ (github.event.schedule == '23 13 * * *' || inputs.research) && '-research' || '' }}
+  group: user-issues${{ (github.event.schedule == '23 13 * * 0' || inputs.research) && '-research' || '' }}
   cancel-in-progress: false
 
 env:
@@ -132,7 +132,7 @@ jobs:
   # Claude Code one tiny question with no tools, as claude-plan.yml does every hour, and holds only that token: the
   # job `follow`, which writes to pull requests, runs no Claude. No reading is not a full plan.
   plan:
-    if: ${{ github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}
+    if: ${{ github.event.schedule != '23 13 * * 0' && !inputs.research && !inputs.card_again }}
     runs-on: ubuntu-latest
     timeout-minutes: 6
     permissions:
@@ -159,7 +159,7 @@ jobs:
     # After `follow`, which hands back the pull requests that need a change; also when it failed. After `plan`,
     # which says whether the agent team's Claude plan is full.
     needs: [plan, follow]
-    if: ${{ !cancelled() && github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}
+    if: ${{ !cancelled() && github.event.schedule != '23 13 * * 0' && !inputs.research && !inputs.card_again }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -958,7 +958,7 @@ jobs:
   follow:
     # After `plan`, also when it failed: without its answer the plan counts as having room.
     needs: plan
-    if: ${{ !cancelled() && github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}
+    if: ${{ !cancelled() && github.event.schedule != '23 13 * * 0' && !inputs.research && !inputs.card_again }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # actions: write runs failed jobs again and reads their logs.
@@ -1006,7 +1006,7 @@ jobs:
           path: ${{ runner.temp }}/repairs/
           retention-days: 7
 
-  # The research team (docs/research-team.md), one time each day. The twins team
+  # The research team (docs/research-team.md), one time each week. The twins team
   # reads only the team's own words (the Worker hands no word of a person to this
   # job), each fix's change, the code, production as agent_reader and the issues, with no web. The topic teams that look
   # ahead read the facts, the code and public web pages. Both work as their own
@@ -1016,7 +1016,7 @@ jobs:
   # with the copies made before Claude, files the issues and tells the Worker. Only
   # counts reach this public log.
   research:
-    if: ${{ github.event.schedule == '23 13 * * *' || inputs.research }}
+    if: ${{ github.event.schedule == '23 13 * * 0' || inputs.research }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
@@ -1037,7 +1037,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/nightly-report.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/film-still.mjs scripts/user-issues-fix.mjs scripts/user-issues-plan.mjs scripts/user-issues-steps.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/issues-door.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/flow.mjs scripts/flow-code.mjs scripts/flow.json scripts/agent-research.mjs scripts/research-team.mjs scripts/research-topics.mjs scripts/research-codemap.mjs scripts/research-prompts.mjs scripts/research-run.mjs scripts/research-twins.mjs scripts/repo-rules.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-linear.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/watch/"
           cp -a .git "$RUNNER_TEMP/base.git"
       # While the agent team's Claude plan is full no research session could start: the facts step then says there
-      # is no work, and the research runs again tomorrow (scripts/claude-plan.mjs gate,
+      # is no work, and the research runs again the next week, or when a person starts it (scripts/claude-plan.mjs gate,
       # docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md). No reading is not a full plan.
       - name: Is the agent team's Claude plan full
         id: plan

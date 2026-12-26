@@ -5,6 +5,9 @@ import {
   actionsIn, askOf, BEAT_IDS, BEATS, beatsFor, beatsMarkdown, checkTeamReport, contextMarkdown, counts, EDITOR, factsMarkdown, gatherFacts, isoWeek, LEAD,
   MAX_PARTS, MAX_SCOUTS, MAX_TEAMS, ODD_LICENSE, PRIORITY, reportFromScouts, sessionOf, TEAM, TEAM_LIMITS, TEAM_MINUTES, teamItem, teamItemDescription
 } from './research-team.mjs';
+import { checkSystem } from './research-prompts.mjs';
+import { MAY_FILE } from './research-topics.mjs';
+import { twinsCheckSystem } from './research-twins.mjs';
 import { parseLooked, RESEARCH_BEATS, RESEARCH_KINDS, RESEARCH_SEVERITIES } from '../server/userIssues';
 import { RESEARCH_TEAM } from '../apps/admin/src/researchTeam';
 
@@ -24,34 +27,32 @@ const report = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('when each topic team runs', () => {
-  it('runs the daily ones every day, two more on each day, and the every-two-weeks ones on even or odd weeks', () => {
-    // 2026-11-26 is a Thursday, 2026-11-22 a Sunday.
-    expect(beatsFor(new Date('2026-11-26T13:23:00Z'))).toEqual(['security', 'versions', 'speed', 'cleanup']);
-    expect(beatsFor(new Date('2026-11-24T13:23:00Z'))).toEqual(['security', 'versions', 'offline', 'pen-server']);
-    expect(beatsFor(new Date('2026-11-25T13:23:00Z'))).toEqual(['security', 'versions', 'code-security', 'tests']);
-    expect(beatsFor(new Date('2026-11-27T13:23:00Z'))).toEqual(['security', 'versions', 'platform', 'pen-web']);
-    expect(beatsFor(new Date('2026-11-22T13:23:00Z'))).toEqual(['security', 'versions', 'pen-auth', 'data-safety']);
-    const sat = new Date('2026-11-21T13:23:00Z');
-    const even = isoWeek(sat) % 2 === 0;
-    expect(beatsFor(sat)).toEqual(['security', 'versions', ...(even ? ['alternatives', 'privacy'] : ['privacy', 'plain-words'])]);
-    const nextSat = new Date('2026-11-28T13:23:00Z');
-    expect(beatsFor(nextSat)).not.toEqual(beatsFor(sat));
-    const mon = new Date('2026-11-23T13:23:00Z');
-    expect(beatsFor(mon)).toEqual(['security', 'versions', ...(isoWeek(mon) % 2 === 0 ? ['packages'] : ['supply-chain']), 'react']);
+  it('runs each Sunday only, for lost work and security each week, and the others every two weeks', () => {
+    // 2026-12-27 is the Sunday of the even week 52, 2026-12-20 of the odd week 51.
+    expect(beatsFor(new Date('2026-12-27T13:23:00Z'))).toEqual(['security', 'offline', 'code-security', 'pen-auth', 'data-safety']);
+    expect(beatsFor(new Date('2026-12-20T13:23:00Z'))).toEqual(['security', 'offline', 'pen-server', 'pen-web', 'privacy']);
+    for (let d = 21; d < 27; d += 1) expect(beatsFor(new Date(Date.UTC(2026, 11, d, 13, 23)))).toEqual([]);
   });
 
-  it('runs at most 4 teams on any day of two weeks, and each topic at least once', () => {
+  it('runs every topic but the ones a person starts in two weeks, at most 5 in a run', () => {
     const seen = new Set<string>();
     for (let d = 0; d < 14; d += 1) {
       const day = beatsFor(new Date(Date.UTC(2026, 10, 23 + d, 13, 23)));
       expect(day.length).toBeLessThanOrEqual(MAX_TEAMS);
       day.forEach((b) => seen.add(b));
     }
-    expect([...seen].sort()).toEqual([...BEAT_IDS].sort());
+    expect([...seen].sort()).toEqual(BEAT_IDS.filter((b) => BEATS[b].every !== 'asked').sort());
   });
 
-  it('runs what a person asked for, the daily ones first, unknown names out, at most 4', () => {
-    expect(beatsFor(new Date('2026-11-23T00:00:00Z'), 'platform, security')).toEqual(['security', 'platform']);
+  it('files an issue only for lost work, private data and security holes, but in a topic that a person starts', () => {
+    const files = (beat: string) => checkSystem({ out: '/o', beat, minutes: 12 }).includes(MAY_FILE);
+    expect(files('offline')).toBe(true);
+    expect(files('speed')).toBe(false);
+    expect(twinsCheckSystem({ out: '/o', minutes: 15 })).toContain(MAY_FILE);
+  });
+
+  it('runs what a person asked for, the weekly ones first, unknown names out, at most 5', () => {
+    expect(beatsFor(new Date('2026-11-23T00:00:00Z'), 'platform, privacy, security')).toEqual(['security', 'platform', 'privacy']);
     expect(beatsFor(new Date('2026-11-23T00:00:00Z'), 'nope;rm -rf')).toEqual([]);
     expect(beatsFor(new Date(), BEAT_IDS.join(','))).toHaveLength(MAX_TEAMS);
     expect(MAX_SCOUTS).toBe(MAX_TEAMS);

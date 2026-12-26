@@ -62,3 +62,10 @@ Amended (2026-12-24, Caleb Koster): `films` is the rule "A film check found
 the fault" of the check "May it merge with no person?" in the approved flow,
 `scripts/flow.json`. A person turns it off when they move that rule to the
 exit "a person looks" (`docs/decisions/2026-12-24-the-approved-flow-runs-the-agents.md`).
+
+Amended (2026-12-26, Caleb Koster): a film fault
+no longer passes the limit of 10 waiting fixes. Most of those fixes did not
+merge alone, so they filled the queue and stopped what can hurt a team. It
+starts after what a person sent and what has priority Urgent or High, one in a
+run, while 10 or fewer wait
+(`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).

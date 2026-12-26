@@ -482,11 +482,11 @@
       "x": 306,
       "y": 618,
       "name": "Claude's research",
-      "line": "every day at 6:23 AM",
+      "line": "every Sunday at 6:23 AM",
       "settings": {
-        "watches": "The code, security news, new versions, and mistakes like those that we fixed.",
-        "when": "Every day at 6:23 AM",
-        "counts": "Claude can show the place in the code, and recommends a fix."
+        "watches": "Where a team can lose work, privacy, security, and mistakes like those that we fixed.",
+        "when": "Every Sunday at 6:23 AM",
+        "counts": "Claude can show the place in the code, and the problem can lose work, show private data or let a stranger in."
       },
       "exits": [
         {
@@ -690,7 +690,7 @@
       ],
       "note": [
         "What waits here",
-        "While too many fixes wait for a yes, Claude starts only three things: what a person reported, what an admin asked, and faults that a film check found. At most 0 issues at each start means that Claude writes no fix."
+        "While too many fixes wait for a yes, Claude starts only three things: what a person reported, what an admin asked, and issues with priority Urgent or High. Those can hurt the teams, so they also go before the faults that a film check found. At most 0 issues at each start means that Claude writes no fix."
       ],
       "where": ".agents/skills/user-issues/SKILL.md"
     },
