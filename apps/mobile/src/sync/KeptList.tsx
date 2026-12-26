@@ -5,15 +5,16 @@ import { unitTitle } from '@langquest-next/core';
 import { useState } from 'react';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
+import { HelpRow } from '../helpMode/helpBadge';
 import { Group, Row, SectionLabel, ShowMore } from '../ui/kit';
 import { txt } from '../ui/textStyles';
+import { useKeptSizes } from '../study/useKeptSizes';
 import { t } from '../i18n';
 import { formatBytes } from '../i18n/format';
 import { keptRows, keptRowWords } from './keptListModel';
 import { DownloadButton } from './offline';
 import { joined } from './syncScreenModel';
 import { useKeptOffline } from './useKeptOffline';
-import { useKeptSizes } from './useKeptSizes';
 import { useReferenceRevision } from './useOfflineSummary';
 
 /** Passages listed at first, so what is under the list stays near; then this many more a tap. */
@@ -45,9 +46,11 @@ export function KeptList(props: { ctx: Ctx }) {
       <SectionLabel label={joined(t('offline.kept.title'), sizes && sizes.total > 0 ? formatBytes(sizes.total) : null)} />
       <Group>
         {shown.map((unitId, i) => (
-          <Row key={unitId} testID={`kept-${unitId}`} label={unitTitle(state, unitId)} sub={keptRowWords(kept.get(unitId) ?? null, sizes?.byUnit.get(unitId))}
-            help={t('map.row.openHelp')} last={i === shown.length - 1} onPress={() => ctx.openPassage(unitId, languageId)}
-            action={<DownloadButton ctx={ctx} unitId={unitId} testID={`kept-button-${unitId}`} />} />
+          <HelpRow key={unitId} of="sync.kept">
+            <Row testID={`kept-${unitId}`} label={unitTitle(state, unitId)} sub={keptRowWords(kept.get(unitId) ?? null, sizes?.byUnit.get(unitId))}
+              help={t('map.row.openHelp')} last={i === shown.length - 1} onPress={() => ctx.openPassage(unitId, languageId)}
+              action={<DownloadButton ctx={ctx} unitId={unitId} testID={`kept-button-${unitId}`} />} />
+          </HelpRow>
         ))}
       </Group>
       <ShowMore remaining={rows.length - limit} step={STEP} onMore={() => setLimit((n) => n + STEP)} />

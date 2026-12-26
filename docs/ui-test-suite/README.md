@@ -45,7 +45,7 @@ screens follow the simple redesign (decision 71 and its amendments) and
 | 18 | [18-backup.md](18-backup.md) | Saving a backup, the copy kept on a memory card, restoring, uploading one in the web app | `BKUP` | 13 |
 | 19 | [19-share-nearby.md](19-share-nearby.md) | Share nearby's switch and permission, phones sharing with no internet, a new person joining without internet | `NEAR` | 13 |
 
-**780 tests in all.**
+**781 tests in all.**
 
 ## How a test is written
 

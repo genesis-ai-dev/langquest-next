@@ -1,4 +1,4 @@
-// How much room each kept passage takes on this device, for Sync and offline's list of them (KeptList.tsx): its
+// How much room each kept passage takes on this device, for Sync and offline's list of them (sync/KeptList.tsx): its
 // recordings, its reference audio and its study files. Bible text is not counted: it is kept in the phone's database
 // with the library's other documents, not as a file of its own. Worked out only while the list shows.
 import { useEffect, useMemo, useState } from 'react';
@@ -6,13 +6,13 @@ import { File } from 'expo-file-system';
 import type { Ctx } from '../shell/ctx';
 import { noteExpected } from '../diagnostics/report';
 import { audioHash, ensureIndex } from '../sources/offline';
-import { guideFilesOfUnit } from '../study/guideFilesAhead';
-import { studyFolder } from '../study/studyFiles';
+import { guideFilesOfUnit } from './guideFilesAhead';
+import { studyFolder } from './studyFiles';
 import { useSlowly } from '../ui/useSlowly';
-import { keptSizes, type KeptSizes } from './keptListModel';
-import { referenceState } from './referenceCounts';
-import { useKeptCount } from './useKeptOffline';
-import { useReferenceRevision } from './useOfflineSummary';
+import { keptSizes, type KeptSizes } from '../sync/keptListModel';
+import { referenceState } from '../sync/referenceCounts';
+import { useKeptCount } from '../sync/useKeptOffline';
+import { useReferenceRevision } from '../sync/useOfflineSummary';
 
 /** How far behind files that arrive the sizes may run: adding them up reads every kept passage's files. */
 const FOLLOW_MS = 3000;
