@@ -4756,7 +4756,6 @@
     "referenceUnavailable": "Some of its reference audio can't be downloaded now. It plays with a connection.",
     "key": {
       "title": "What the download buttons mean",
-      "help": "Shows what each mark on a passage's download button means.",
       "noneSub": "Not kept. Tap it to keep the passage's recordings and reference material on this device.",
       "downloadingSub": "Its files are coming down now. Stay connected until it turns green.",
       "partial": "Only some files here",

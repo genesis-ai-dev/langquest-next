@@ -4756,7 +4756,6 @@
     "referenceUnavailable": "Hindi pa ma-download ngayon ang ilan sa audio ng sanggunian nito. Nagpe-play ito kapag may koneksiyon.",
     "key": {
       "title": "Ang ibig sabihin ng mga button ng pag-download",
-      "help": "Ipinapakita ang ibig sabihin ng bawat marka sa button ng pag-download ng isang sipi.",
       "noneSub": "Hindi naka-save. I-tap ito para i-save sa device na ito ang mga rekording at sanggunian ng sipi.",
       "downloadingSub": "Dina-download na ngayon ang mga file nito. Manatiling nakakonekta hanggang maging berde ito.",
       "partial": "Ilang file lang ang narito",
