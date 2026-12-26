@@ -8,7 +8,7 @@
 -- (decision 122), the purge of cron's own run history, of comments copied
 -- from YouTube over 30 days old (186, amended) and of snapshots (204), and
 -- the ops dashboard's daily totals (254), its phone counts (257) and its
--- upload counts (2026-12-11), and the
+-- upload counts (2026-12-11) and its counts of new people (2026-12-26), and the
 -- purge of what people sent on the public roadmap and of the copies of emails to
 -- contact@langquest.org after a year, and of the v2
 -- import's log after 60 days, need no secret:
@@ -27,6 +27,7 @@ do $$ declare j record; begin
     ('langquest-daily-totals', '4-59/10 * * * *', 'diag.daily_fill()'),
     ('langquest-ops-counts', '2-59/10 * * * *', 'diag.ops_cache_fill()'),
     ('langquest-ops-uploads', '6-59/10 * * * *', 'diag.ops_uploads_fill()'),
+    ('langquest-ops-growth', '21 * * * *', 'diag.growth_fill()'),
     ('langquest-purge-roadmap', '53 3 * * *', 'ops.roadmap_expire()'),
     ('langquest-purge-contact-emails', '57 3 * * *', 'ops.contact_emails_expire()'),
     ('langquest-purge-v2-import', '5 4 * * *', 'delete from v2_import.passes')
@@ -38,7 +39,7 @@ do $$ declare j record; begin
     if not (select active from cron.job where jobname = j.name) then raise exception 'cron job % is inactive', j.name; end if;
   end loop;
   if exists (select 1 from cron.job where jobname = 'langquest-stream-projections') then raise exception 'the projection pass is scheduled on pg_cron; it runs in the job container'; end if;
-  if (select count(*) from cron.job where jobname like 'langquest-%') <> 11 then raise exception 'unexpected langquest cron jobs: %', (select string_agg(jobname, ', ') from cron.job where jobname like 'langquest-%'); end if;
+  if (select count(*) from cron.job where jobname like 'langquest-%') <> 12 then raise exception 'unexpected langquest cron jobs: %', (select string_agg(jobname, ', ') from cron.job where jobname like 'langquest-%'); end if;
 end $$;
 
 -- Leave the database as a reset does.

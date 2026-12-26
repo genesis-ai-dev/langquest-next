@@ -13,7 +13,17 @@
 # reach a container that holds the database key. Dependabot (docker, weekly)
 # moves the tag and the digest together.
 FROM node:24.24.0-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
-RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client ffmpeg && rm -rf /var/lib/apt/lists/*
+# In five steps, though one would install the same: each step is a layer that
+# goes to Cloudflare's registry by itself. As one layer of 189 MB it met
+# Docker's 30 s limit on the registry's answer, and four builds in a row
+# failed (2026-12-26). The large libraries that ffmpeg needs go first, so no
+# layer is over about 60 MB. The package lists stay in the build's cache, not
+# in the image.
+RUN --mount=type=cache,target=/var/lib/apt/lists apt-get update && apt-get install -y --no-install-recommends postgresql-client
+RUN --mount=type=cache,target=/var/lib/apt/lists apt-get update && apt-get install -y --no-install-recommends libflite1 libicu72 libcodec2-1.0 libmfx1 libz3-4
+RUN --mount=type=cache,target=/var/lib/apt/lists apt-get update && apt-get install -y --no-install-recommends libllvm15
+RUN --mount=type=cache,target=/var/lib/apt/lists apt-get update && apt-get install -y --no-install-recommends libavcodec59
+RUN --mount=type=cache,target=/var/lib/apt/lists apt-get update && apt-get install -y --no-install-recommends ffmpeg
 WORKDIR /app
 COPY dist/ ./
 # Node's heap on a standard-1 instance (4 GiB): room for Santhali's fold
