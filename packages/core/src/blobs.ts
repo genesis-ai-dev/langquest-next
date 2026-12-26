@@ -963,6 +963,22 @@ export function countTogether(units: Iterable<Pick<UnitOffline, 'here' | 'toFetc
   return { here: own.here + shared.here.size, toFetch: own.toFetch + shared.toFetch.size, notSent: own.notSent + shared.notSent.size };
 }
 
+/**
+ * The audio files on this phone that each passage plays, by hash: its recordings and what it inherits, as its counts
+ * have them (`UnitOffline.here`). A file several passages play is named by each, so a caller adding sizes up counts
+ * it once.
+ */
+export function filesHereOf(plan: FilePlan, unitIds: Iterable<string>, present: ReadonlySet<string>): Map<string, string[]> {
+  const everywhere = plan.idx.everywhere.filter((hash) => present.has(hash));
+  const out = new Map<string, string[]>();
+  for (const unitId of unitIds) {
+    const files = new Set(everywhere);
+    for (const hash of unitHashes(plan, unitId)) if (present.has(hash)) files.add(hash);
+    out.set(unitId, [...files]);
+  }
+  return out;
+}
+
 /** The whole offline scope at a glance: how many kept passages are ready, and what is left to fetch. */
 export interface OfflineSummary {
   kept: number;

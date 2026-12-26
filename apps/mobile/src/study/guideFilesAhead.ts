@@ -14,6 +14,10 @@ export function guideStoredFiles(_guide: StudyGuide): GuideFile[] {
 
 export function setGuideFilesWanted(_next: Map<string, GuideFile[]>, _isOnline: boolean, _org: string | null, _language?: { orgId: string; languageId: string } | null, _complete = false): void {}
 
+export function guideFilesOfUnit(_unitId: string): string[] {
+  return [];
+}
+
 export function guideFilesWanted(): ReadonlySet<string> {
   return new Set();
 }
