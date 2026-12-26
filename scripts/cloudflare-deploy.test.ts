@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import { JOBS } from '../apps/web/worker/jobsModel';
-import { deployArgs } from './cloudflare-deploy.mjs';
+import { deployArgs, deployWithTries, TRIES, WAIT_MS } from './cloudflare-deploy.mjs';
 import { parseJsonc, projectRef } from './env-files.mjs';
 
 const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -15,6 +15,23 @@ describe('cloudflare deploy', () => {
 
   it('uses the local profile off Workers Builds', () => {
     expect(deployArgs({ config: 'c', workersCi: false })).toContain('--profile');
+  });
+
+  it('deploys again when the registry did not take the job image, and for no other failure', async () => {
+    // Why: on 2026-12-26 four builds in a row ended here, with the Worker live and the jobs on the old image.
+    const timedOut = 'failed commit on ref "layer-sha256:b4d5": failed to do request: Put "https://registry.cloudflare.com/v2/a/langquest-next-jobrunner/blobs/uploads/79e6?digest=sha256%3Ab4d5": net/http: timeout awaiting response headers\n✘ [ERROR] Docker command exited with code: 1';
+    const run = async (outputs: (string | null)[]) => {
+      const waits: number[] = [];
+      let n = 0;
+      const status = await deployWithTries(async () => { const output = outputs[n++]; return output === null ? { status: 0, output: '' } : { status: 1, output: output! }; }, async (ms: number) => { waits.push(ms); });
+      return { status, n, waits };
+    };
+    expect(await run([null])).toEqual({ status: 0, n: 1, waits: [] });
+    expect(await run([timedOut, null])).toEqual({ status: 0, n: 2, waits: [WAIT_MS[0]] });
+    expect(await run([timedOut, timedOut, timedOut, null])).toEqual({ status: 1, n: TRIES, waits: WAIT_MS });
+    for (const other of ['✘ [ERROR] The following required secrets have not been set: API_KEY', 'denied: requested access to registry.cloudflare.com/a is denied', '✘ [ERROR] Build failed: timeout is not defined']) {
+      expect(await run([other, null]), other).toEqual({ status: 1, n: 1, waits: [] });
+    }
   });
 
   it('has one hosted environment, so no Worker has settings for another (docs/decisions/2026-12-22-no-preview-environment.md)', () => {
@@ -124,7 +141,9 @@ describe('cloudflare deploy', () => {
     const dockerfile = read('apps/web/jobs/Dockerfile').split('\n').filter((l) => !l.startsWith('#')).join('\n');
     expect(dockerfile).not.toMatch(/\b(npm|npx|yarn|pnpm|corepack)\b/);
     // The system packages: psql, for the v2 import's people (server/v2.ts), and ffmpeg, for its MP3 and WebM (server/audioConvert.ts).
-    expect(dockerfile.match(/^RUN .*/gm)).toEqual([expect.stringMatching(/^RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client ffmpeg && /)]);
+    // Why in steps: one layer of 189 MB met Docker's 30 s limit at Cloudflare's registry, four builds in a row (2026-12-26).
+    const runs = dockerfile.match(/^RUN .*/gm)!.map((l) => l.replace(/^RUN --mount=type=cache,target=\/var\/lib\/apt\/lists apt-get update && apt-get install -y --no-install-recommends /, ''));
+    expect(runs).toEqual(['postgresql-client', expect.stringMatching(/^lib/), 'libllvm15', 'libavcodec59', 'ffmpeg']);
     expect(dockerfile).toMatch(/^COPY dist\/ /m);
     // The bundles are built before every deploy and dev run, not committed.
     const scripts = (JSON.parse(read('apps/web/package.json')) as { scripts: Record<string, string> }).scripts;
