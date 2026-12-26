@@ -595,15 +595,31 @@ describe('one card for each problem of a video (docs/decisions/2026-12-16-one-ca
     expect(cards[0]!.problem).toMatchObject({ key: 's1', said: 'The G in Language is cut off.', asked: 'Make the frame taller.' });
   });
 
-  it('says a problem from a held film may be gone when a newer film passed, and not while a language is still held', () => {
-    const sg = (language: string, id: string) => suggestion({ id, kind: 'screen', language, title: `The ${language} film was held at step 9`, madeAt: at(30), problem: id === 's1' ? null : 's1' });
-    const passed = fr([{ tonight: 'same', film: { sha256: sha('b'), filmedAt: at(5), commit: null, why: [] } }]);
-    const one = videoBoard(two({ status: { en: status([{}]), fr: passed }, feedback: feedback({ suggestions: [sg('fr', 's1')] }) }), NOW).admin[0]!;
-    expect(one.problem!.filmedAfter).toEqual({ language: 'fr', at: at(5) });
-    const es = status([{ tonight: 'held' }], { language: 'es' });
-    const both = videoBoard(two({ nightly: ['en', 'fr', 'es'], status: { en: status([{}]), fr: passed, es }, feedback: feedback({ suggestions: [sg('fr', 's1'), sg('es', 's2')] }) }), NOW)
-      .admin.find((a) => a.sid === 's1')!;
-    expect(both.problem!.filmedAfter).toBeNull();
+  it('waits on Claude, not on a person, once the video was filmed again after the problem was found', () => {
+    const now = Date.parse('2027-01-05T12:00:00Z');
+    const ago = (h: number) => new Date(now - h * 3_600_000).toISOString();
+    const sg = (o: object = {}) => suggestion({ id: 's1', kind: 'screen', language: 'fr', title: 'Light the whole card', madeAt: ago(30), ...o });
+    const board = (list: ReturnType<typeof sg>[], open?: object, filmedAt = ago(5)) => videoBoard(two({
+      status: { en: status([{}], { at: ago(5) }), fr: status([{ tonight: 'same', film: { sha256: sha('b'), filmedAt, commit: null, why: [] }, ...open }], { language: 'fr', at: ago(5) }) }, feedback: feedback({ suggestions: list })
+    }), now);
+    const seen = (state: string) => ({ open: { at: ago(5), answers: [{ id: 's1', state, why: 'Still 9 shows it.' }] } });
+    const card = (b: ReturnType<typeof board>) => b.admin.find((a) => a.sid === 's1')!;
+    const french = (b: ReturnType<typeof board>) => b.videos.find((v) => v.language === 'fr')!.states.map((s) => s.key);
+    // No new film: a person answers.
+    expect(card(board([sg()], {}, ago(40)))).toMatchObject({ who: 'you', problem: { newFilm: null } });
+    const again = board([sg()], seen('there'));
+    expect(card(again)).toMatchObject({ who: 'claude', next: expect.stringContaining('Claude answers this at its next look'), problem: { newFilm: { language: 'fr', at: ago(5), state: 'there', why: 'Still 9 shows it.' } } });
+    expect(french(again)).toContain('look');
+    expect(french(again)).not.toContain('approve');
+    expect(again.stages!.lines.look).toHaveLength(1);
+    expect(again.stages!.lines.person).toEqual([]);
+    // A choice about the app, what an admin wrote again and what waited before the rule stay a person's; a film that no longer shows it is Claude's to end.
+    for (const o of [{ kind: 'code' }, { editedAt: ago(20) }, { madeAt: '2026-12-20T10:00:00Z' }]) {
+      expect(card(board([sg(o)], seen('there')))).toMatchObject({ who: 'you', problem: { newFilm: { state: 'there' } } });
+      expect(card(board([sg(o)], seen('unseen')))).toMatchObject({ who: 'you', problem: { newFilm: null } });
+      expect(card(board([sg(o)], seen('gone')))).toMatchObject({ who: 'claude' });
+    }
+    expect(card(board([sg({ kind: 'code', waits: { at: ago(1), why: 'Choose the word.' } })], seen('gone')))).toMatchObject({ who: 'you' });
   });
 
   it('says the fix, proven only when its test film passed before the merge', () => {
