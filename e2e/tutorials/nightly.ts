@@ -15,6 +15,7 @@
 // from (why.ts); the changes merged since then that touched a screen it shows
 // slot it, and the night says whether its words changed. Every video's state
 // goes into <out>/status-<language>.json, for the release and the chart.
+// The changes to a video's screens collect, and it is filmed one time for all of them (collect.ts).
 // The channel's trailer (trailer/README.md) goes the same way: its screens
 // captured, and the film made again when its look changed.
 //
@@ -44,6 +45,7 @@ import { isAbout, readOpenItems, type FilmAnswer } from '../../server/tutorialRe
 import { TRAILER, type ChannelLanguage } from '../../server/youtube';
 import { GROUPS, TUTORIALS } from './all';
 import { videosNamed } from './tutorial';
+import { collect, COLLECT_DAYS } from './collect';
 import { checkFilm, problemLines, type Checked } from './frame-check';
 import { lookOf, stepLooks, tryAgain } from './look';
 import { firstSentence, FRAME, PLAYLISTS, TRAILER_FRAME, youtubeText } from './playlists';
@@ -178,11 +180,13 @@ const why = new Map<string, Cause[]>();
 const stay = new Map<string, StatusEntry>();
 // The videos Claude changes now, which would be filmed tonight: the test film of that change is their new film.
 const coming: string[] = [];
+// The videos whose changes collect: when each is filmed for all of them, and what changed until now (collect.ts).
+const waits = new Map<string, { until: string; why: Cause[] }>();
 for (const id of ids) {
   if (!looks.has(id)) continue;
   const film = kept.get(id);
   const last = before.get(id);
-  if (!named && last && staysHeld(last, { look: looks.get(id)!, script: scripts.get(id)!, frame: FRAME }, Date.now())) {
+  if (!named && last && staysHeld(last, { look: looks.get(id)!, script: scripts.get(id)!, frame: FRAME }, Date.now(), COLLECT_DAYS)) {
     stay.set(id, last);
     continue;
   }
@@ -196,12 +200,18 @@ for (const id of ids) {
     coming.push(id);
     continue;
   }
+  if (!named && !test) {
+    const next = collect({ causes, filmedAt: film?.filmedAt, last: said, now: { look: looks.get(id)!, script: scripts.get(id)!, frame: FRAME }, open: open.items.some((o) => isAbout(o, id, language)), at: Date.now() });
+    if (next.act === 'held') { stay.set(id, said!); continue; }
+    if (next.act === 'waits') { waits.set(id, { until: next.until, why: causes }); continue; }
+  }
   if (causes.length || test) why.set(id, causes.length ? causes : [{ kind: 'asked' }]);
 }
 const changed = ids.filter((id) => why.has(id));
 console.log(`${language}: ${tried.size} of ${ids.length} tried (${triedAgain} tries again), ${changed.length} to film: ${changed.join(' ') || 'none'}`);
 const asHeld = [...stay.keys()].filter((id) => !coming.includes(id));
-if (asHeld.length) console.log(`${language}: ${asHeld.length} held test films read as they did, not filmed again: ${asHeld.join(' ')}`);
+if (asHeld.length) console.log(`${language}: ${asHeld.length} held films read as they did, not filmed again: ${asHeld.join(' ')}`);
+if (waits.size) console.log(`${language}: ${waits.size} let their changes collect: ${[...waits].map(([id, w]) => `${id} (until ${w.until.slice(0, 10)})`).join(' ')}`);
 if (coming.length) console.log(`${language}: ${coming.length} wait for the test film of a change that Claude makes now: ${coming.join(' ')}`);
 for (const id of changed) console.log(`${language}: ${id}: ${why.get(id)!.map(causeLine).join('; ')}`);
 
@@ -346,9 +356,11 @@ const failed = [...ids.filter((id) => !tried.has(id) || (changed.includes(id) &&
 
 // Every public video's state in this language, for the release and the chart: its film and why it was made,
 // tonight's try, and the changes that slot it (merged since its last check, touching a screen it shows).
-type Tonight = 'filmed' | 'held' | 'failed' | 'same' | 'not tried';
+type Tonight = 'filmed' | 'held' | 'failed' | 'same' | 'waits' | 'not tried';
 const tonight = (id: string): Tonight =>
-  !ids.includes(id) ? 'not tried' : held.has(id) ? 'held' : filmed.has(id) ? 'filmed' : changed.includes(id) || !tried.has(id) ? 'failed' : 'same';
+  !ids.includes(id) ? 'not tried' : held.has(id) ? 'held' : filmed.has(id) ? 'filmed' : changed.includes(id) || !tried.has(id) ? 'failed' : waits.has(id) ? 'waits' : 'same';
+/** Tonight's try was enough: the video reads as its film does, or its changes collect. */
+const checkedNow = (id: string) => tonight(id) === 'same' || tonight(id) === 'waits';
 /**
  * The screen where a film stopped (film.ts keepFailure), for the dashboard's card: kept in the release as a held
  * film's stills are. Null when the film left no picture.
@@ -382,12 +394,13 @@ const status = Object.keys(TUTORIALS).filter((id) => !TUTORIALS[id]!.staff && !T
   const stopped = tonight(id) === 'failed' ? stoppedAt(id) : null;
   // A video whose film is the one it had keeps what that film shows.
   const was = before.get(id);
-  const shown = answers.has(id) ? { at: now, answers: answers.get(id)! } : tonight(id) === 'same' && was?.film?.sha256 === film?.sha256 ? was?.open : undefined;
+  const shown = answers.has(id) ? { at: now, answers: answers.get(id)! } : checkedNow(id) && was?.film?.sha256 === film?.sha256 ? was?.open : undefined;
   return {
     tutorial: id, title: TUTORIALS[id]!.title, tonight: tonight(id),
     film: film ? { sha256: film.sha256, filmedAt: film.filmedAt ?? null, commit: film.commit ?? null, why: film.why ?? null } : null,
-    why: why.get(id) ?? [], slots: tonight(id) === 'same' ? [] : slot, checked: tonight(id) === 'same' ? slot : [],
-    ...(held.has(id) ? { held: held.get(id)! } : {}),
+    why: why.get(id) ?? waits.get(id)?.why ?? [], slots: checkedNow(id) ? [] : slot, checked: checkedNow(id) ? slot : [],
+    ...(waits.has(id) ? { until: waits.get(id)!.until } : {}),
+    ...(held.has(id) ? { held: held.get(id)!, read: { look: looks.get(id)!, script: scripts.get(id)!, frame: FRAME } } : {}),
     ...(heldFilms.has(id) ? { heldFilm: heldFilms.get(id)! } : {}),
     ...(stopped ? { stopped } : {}),
     ...(shown ? { open: shown } : {})
@@ -399,7 +412,7 @@ writeFileSync(path.join(outDir, `status-${language}.json`), `${JSON.stringify({ 
 const summary = [
   ...(changed.length ? [`### Why each video was filmed (${language})`, '', ...changed.map((id) => `- **${id}** (${tonight(id)}): ${why.get(id)!.map(causeLine).join('; ')}`), ''] : []),
   ...(slots.size ? [`### Slotted by code changes to their screens (${language})`, '',
-    ...[...slots].map(([id, s]) => `- **${id}** (${tonight(id) === 'same' ? 'words the same, slot cleared' : tonight(id)}): ${s.map((c) => `${c.pr ? `#${c.pr}` : c.sha.slice(0, 7)} (${c.screens.join(', ')})`).join(', ')}`), ''] : [])
+    ...[...slots].map(([id, s]) => `- **${id}** (${tonight(id) === 'same' ? 'words the same, slot cleared' : tonight(id) === 'waits' ? `collects until ${waits.get(id)!.until.slice(0, 10)}` : tonight(id)}): ${s.map((c) => `${c.pr ? `#${c.pr}` : c.sha.slice(0, 7)} (${c.screens.join(', ')})`).join(', ')}`), ''] : [])
 ];
 if (summary.length && process.env['GITHUB_STEP_SUMMARY']) appendFileSync(process.env['GITHUB_STEP_SUMMARY'], `${summary.join('\n')}\n`);
 console.log(`${language}: ${filmed.size - held.size} filmed, ${films.length} in the manifest${failed.length ? `, failed: ${failed.join(' ')}` : ''}` +

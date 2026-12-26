@@ -24,6 +24,10 @@ export interface StatusEntry {
   film: { sha256: string; filmedAt: string | null; commit: string | null; why: unknown } | null;
   why: unknown[]; slots: unknown[]; checked: unknown[];
   held?: string[]; heldFilm?: HeldFilm;
+  /** How the video read in the film that was held (collect.ts). */
+  read?: { look: string; script: string; frame: string };
+  /** When a video whose changes collect (`waits`) is filmed for all of them. */
+  until?: string;
   /** What the newest film shows of the video's problems that waited for an answer (server/tutorialRefilm.ts), and when it was made. */
   open?: { at: string; answers: FilmAnswer[] };
   /** When this film came in, for one that is not of the file's own run (`at`): a test film. */
@@ -33,19 +37,18 @@ export interface StatusEntry {
 export interface Status { language: string; commit: string | null; at: string; videos: StatusEntry[] }
 export interface Release { films: Film[]; status: Status }
 
-/**
- * A held test film is filmed again after this long though nothing changed: the frame check does not see the same
- * things each time, so a film it held for no good reason gets another look.
- */
-export const HELD_DAYS = 3;
 /** What nightly.ts writes in place of a finding when Claude could not look at a film. */
 const NOT_LOOKED_AT = /^The stills could not be looked at/;
 
-/** Whether a video's last film is a test film the frame check held, and the video still reads as it did in it: it waits for its next change, not for a new film. */
-export function staysHeld(last: StatusEntry, now: { look: string; script: string; frame: string }, at: number): boolean {
+/**
+ * Whether a video's last film is a test film the frame check held, and the video still reads as it did in it: it waits
+ * for its next change, not for a new film. After `days` (collect.ts COLLECT_DAYS) it is filmed again all the same: the
+ * frame check does not see the same things each time, so a film it held for no good reason gets another look.
+ */
+export function staysHeld(last: StatusEntry, now: { look: string; script: string; frame: string }, at: number, days: number): boolean {
   const t = last.testFilm;
   return last.tonight === 'held' && !!t && t.look === now.look && t.script === now.script && t.frame === now.frame
-    && at - Date.parse(last.at ?? '') < HELD_DAYS * 24 * 3600_000;
+    && at - Date.parse(last.at ?? '') < days * 24 * 3600_000;
 }
 
 /**

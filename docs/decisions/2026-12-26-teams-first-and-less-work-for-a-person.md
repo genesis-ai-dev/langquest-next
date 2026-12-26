@@ -35,8 +35,13 @@ topic would have found.
 4. **One short list each day.** The dashboard's Overview shows the few things
    that wait on a developer, each with one recommended answer, and one button
    that accepts them.
-5. **Film less.** The changes to a video collect, and it is filmed one time.
-   About 427 films were made each day, and about 66 could be uploaded.
+5. **Film less.** The changes to a video's screens collect for 14 days after
+   its film, and it is then filmed one time. A video with no film, a change to
+   its script, a problem that waits for its next film and a video that a person
+   names are filmed at once. A held film is not made again while the video
+   reads the same. About 427 films were made each day and about 66 could be
+   uploaded; in the newest filming of 8 languages, 103 of 121 films were held. About
+   750 videos (50 in 15 languages) in 14 days are about 54 films a day.
 
 Considered: raise the limit of 10 waiting fixes. Rejected: a longer queue does
 not make a developer read faster, and two old fixes of one file then conflict.
