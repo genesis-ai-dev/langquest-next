@@ -735,6 +735,21 @@ Expected:
 - Step 1 and step 3 open the study once, on step 1. No message shows: never "That can't be opened from here." (LAN-378: an Android phone took the second tap on the passage that was still on the glass, and refused it as a move from the study to the study).
 - Step 2 leads back to P-SUBMITTED's record.
 
+### STUDY-039 The note button under a part tapped at the foot of the pane shows whole
+Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- P-SUBMITTED's workspace is open (from Versions and history, "Edit"), recorder idle.
+
+Steps:
+1. On the "Bible" chip, scroll until only the first lines of verse 14 show at the foot of the pane, and tap them.
+2. On the "Guide" chip, open step 2, scroll the same way to "In that culture, a father divided…", and tap it.
+3. Tap "Open the study", then the "Bible" chip, and do step 1 with verse 25.
+
+Expected:
+- Each time the part is chosen, and the words scroll up just enough to show the whole button under it: "Add a note on 15:14", "Add a note", "Add a note on 15:25" (LAN-646: the divider cut the button off, or hid it).
+- A part whose button already fits does not move. A second tap on the part takes the button away and moves nothing.
+
 ### STUDY-090 An admin offers a guide set in two languages
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
