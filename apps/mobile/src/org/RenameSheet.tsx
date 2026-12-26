@@ -43,8 +43,8 @@ export function RenameSheet(props: {
         {warning ? <Banner icon="flag" tone="amber" title={t('org.rename.taken')} body={warning} /> : null}
         {error ? <Banner icon="flag" tone="amber" title={t('org.rename.failed')} body={error} /> : null}
       </> : undefined}
-      footer={<PrimaryBtn label={t('org.rename.save')} icon="check" busy={busy} disabled={!next || next === current} onPress={() => void save()} />}>
-      <Field label={t('org.itsName')} value={name} onChangeText={setName} placeholder={current} autoCapitalize="words" />
+      footer={<PrimaryBtn help={t('help.stock.saveName')} label={t('org.rename.save')} icon="check" busy={busy} disabled={!next || next === current} onPress={() => void save()} />}>
+      <Field help={t('help.stock.newName')} label={t('org.itsName')} value={name} onChangeText={setName} placeholder={current} autoCapitalize="words" />
     </Sheet>
   );
 }

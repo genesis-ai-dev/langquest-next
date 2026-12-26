@@ -60,7 +60,7 @@ export function AnswerInput(props: { type: SourcedQuestion['q']['type']; value?:
       </View>
     );
   }
-  return <Field value={props.value ?? ''} onChangeText={props.onChange} placeholder={t('review.parts.yourAnswer')} multiline />;
+  return <Field help={t('help.stock.typeAnswer')} value={props.value ?? ''} onChangeText={props.onChange} placeholder={t('review.parts.yourAnswer')} multiline />;
 }
 
 /** Who asked, by when, and their note. */

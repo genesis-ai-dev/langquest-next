@@ -66,7 +66,7 @@ export function ClusterHomePage({ ctx }: { ctx: Ctx }) {
     <Screen header={<Header title={c.name} sub={t('clusters.home.sub', { count: ids.length })} onBack={ctx.back} />}
       footer={may ? (
         <>
-          <PrimaryBtn label={t('clusters.home.add')} icon="plus" onPress={() => { setAdding(new Set()); setSheet('add'); }} />
+          <PrimaryBtn help={t('help.stock.addToCluster')} label={t('clusters.home.add')} icon="plus" onPress={() => { setAdding(new Set()); setSheet('add'); }} />
           <QuietLinks items={[
             { label: t('clusters.home.rename'), icon: 'edit', help: t('clusters.home.renameHelp'), onPress: () => { setRename(c.name); setSheet('rename'); } },
             { label: t('clusters.home.ungroup'), icon: 'layers', help: t('clusters.home.ungroupHelp'), onPress: () => setSheet('ungroup') }
@@ -115,7 +115,7 @@ export function ClusterHomePage({ ctx }: { ctx: Ctx }) {
         footer={<PrimaryBtn label={t('clusters.rename.save')} icon="check" busy={busy} disabled={!rename.trim() || rename.trim() === c.name} help={t('help.details.save')}
           // i18n-ignore: the first argument is a log label
           onPress={() => void run('rename cluster', clusterEvents(v.org, { clusterId, name: rename }), t('clusters.rename.done', { name: rename.trim() }))} />}>
-        <Field label={t('clusters.rename.label')} value={rename} onChangeText={setRename} autoCapitalize="words" />
+        <Field help={t('help.stock.clusterRename')} label={t('clusters.rename.label')} value={rename} onChangeText={setRename} autoCapitalize="words" />
       </Sheet>
       <Sheet visible={sheet === 'ungroup'} title={t('clusters.ungroup.title', { cluster: c.name })} onClose={close}
         problem={error ? <Banner icon="flag" tone="amber" title={t('clusters.home.notSaved')} body={error} /> : undefined}

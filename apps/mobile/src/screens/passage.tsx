@@ -596,7 +596,7 @@ export function AskSomeone(ctx: Ctx) {
         </Group>
       ) : (
         <View style={{ gap: space.sm }}>
-          <Field value={guestName} onChangeText={setGuestName} placeholder={t('passage.ask.guestName')} autoCapitalize="words" />
+          <Field help={t('help.stock.guestName')} value={guestName} onChangeText={setGuestName} placeholder={t('passage.ask.guestName')} autoCapitalize="words" />
           <View style={styles.btnRow}>
             <Chip label={channelLabel('whatsapp')} on={channel === 'whatsapp'} help={t('passage.ask.whatsappHelp')} onPress={() => setChannel('whatsapp')} />
             <Chip label={channelLabel('sms')} on={channel === 'sms'} help={t('passage.ask.smsHelp')} onPress={() => setChannel('sms')} />
@@ -618,7 +618,7 @@ export function AskSomeone(ctx: Ctx) {
 
       <SectionLabel label={t('passage.ask.directions')} />
       <VoiceNote ctx={ctx} label={isRecord ? t('passage.ask.sayKeepInMind') : t('passage.ask.sayListenFor')} hash={noteHash} onChange={setNoteHash} />
-      <Field value={note} onChangeText={setNote} placeholder={t('passage.ask.orTypeThem')} multiline />
+      <Field help={t('help.stock.typeQuestions')} value={note} onChangeText={setNote} placeholder={t('passage.ask.orTypeThem')} multiline />
 
       {!isRecord ? <TheyAnswer asked={asked} questions={questions} setQuestions={setQuestions}
         {...(kindId && ctx.session.can('manage_flows') ? { check: { name: model.check, open: () => ctx.go('check_editor', { languageId: v.languageId, kindId, part: 'questions' }) } } : {})} /> : null}

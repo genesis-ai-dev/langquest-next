@@ -80,7 +80,7 @@ function WhoSheet(props: Props) {
       sub={t('review.screen.whoSheetSub')} onClose={() => setSheet(null)}
       footer={<PrimaryBtn label={t('common.done')} help={t('review.screen.sheetDoneHelp')} onPress={() => setSheet(null)} />}>
       {logged && !group ? (
-        <Field value={givenBy} onChangeText={(givenBy) => change({ givenBy })} autoCapitalize="words" placeholder={makes ? t('review.screen.whoMadeIt') : t('review.screen.whoReviewedIt')} />
+        <Field help={t('help.stock.typePerson')} value={givenBy} onChangeText={(givenBy) => change({ givenBy })} autoCapitalize="words" placeholder={makes ? t('review.screen.whoMadeIt') : t('review.screen.whoReviewedIt')} />
       ) : <PeopleCounter value={people} onChange={(people) => change({ people })} />}
       {/* Said aloud, it goes with the review as one of its recordings, and where names it (LAN-374). */}
       {makes ? null : <VoiceNote ctx={ctx} label={!logged ? t('review.screen.sayWhoListens') : group ? t('review.screen.sayWhoListened') : t('review.screen.sayWhoReviewed')} hash={whoSaid?.hash ?? null}
@@ -121,7 +121,7 @@ function SaySheet(props: Props) {
       onClose={() => setSheet(null)} footer={<PrimaryBtn label={t('common.done')} help={t('review.screen.sheetDoneHelp')} onPress={() => setSheet(null)} />}>
       <VoiceNote ctx={ctx} label={logged ? t('review.screen.recordSummary') : t('common.sayIt')} hash={feedback?.hash ?? null}
         onChange={(h, card) => change({ saidForChange: false, feedback: clipOf(h, card) })} />
-      <Field value={comment} onChangeText={(text) => change({ saidForChange: false, comment: text })} placeholder={t('common.orTypeIt')} multiline />
+      <Field help={t('help.stock.typeNote')} value={comment} onChangeText={(text) => change({ saidForChange: false, comment: text })} placeholder={t('common.orTypeIt')} multiline />
     </Sheet>
   );
 }
