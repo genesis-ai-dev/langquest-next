@@ -1,5 +1,5 @@
 import {
-  askedOfLines, defaultOfflineScope, downloadWorkOf, evictableOf, filePlan, filePlanOf, keptTake, keptVerdict, lostFilesOf, offlineCountsOf,
+  askedOfLines, defaultOfflineScope, downloadWorkOf, evictableOf, filePlan, filesHereOf, filePlanOf, keptTake, keptVerdict, lostFilesOf, offlineCountsOf,
   offlineSummaryOf, referencedBlobs, replacedParts, unboundId, unitsAskedOf, uploadWorkOf, playedParts, voiceFormat, workedBy,
   type BlobRef, type FilePlan, type LanguageState, type LostFilesView, type OfflineReasons, type OfflineSummary, type UnitOffline
 } from '@langquest-next/core';
@@ -99,6 +99,11 @@ export class LanguageFiles {
     const none: ReadonlySet<string> = new Set();
     const s = offlineSummaryOf(await this.plan({ units }), present, units, { mine: none, asked: none });
     return { files: s.filesToFetch, bytes: s.bytesToFetch, here: s.filesHere };
+  }
+
+  /** Each of these passages' audio files on this phone, by hash (core `filesHereOf`). */
+  async filesHere(unitIds: readonly string[], present: ReadonlySet<string>): Promise<Map<string, string[]>> {
+    return filesHereOf(await this.plan({ units: unitIds }), unitIds, present);
   }
 
   /** What the files a phone lost behind the app's back were (decisions.md 92). `nearby`: teammates' files, which count in neither total. */

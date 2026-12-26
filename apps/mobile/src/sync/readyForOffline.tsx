@@ -9,6 +9,7 @@ import { Card, LinkBtn } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { t } from '../i18n';
 import { C, onColor, space, TINT } from '../ui/theme';
+import { KeptList } from './KeptList';
 import { Block } from './offline';
 import { installBlock } from './syncScreenModel';
 import { isOffline } from './uploadsModel';
@@ -16,8 +17,8 @@ import { isOffline } from './uploadsModel';
 /**
  * Inside Sync's Ready for offline fold (decisions.md 61, docs/decisions/2026-11-18-sync-and-offline-one-screen.md):
  * what the fold's own line cannot say (syncScreenModel.ts `readyLine` says how many kept passages are here, how much is
- * still to download and what to do about it). The recordings no device can download yet (`notSent`). What the
- * person's own passages take along. The install file, for someone who can let a new person in (`installFileItem`):
+ * still to download and what to do about it). The recordings no device can download yet (`notSent`). Which passages
+ * are kept, with the size of each (KeptList.tsx). What the person's own passages take along. The install file, for someone who can let a new person in (`installFileItem`):
  * never got, too old, downloaded but not chosen, or ready, with the next step (`installBlock`),
  * and, while online, a line when the kept copy is behind this phone's app.
  * Then what always works offline and what needs a connection, folded, since it never changes.
@@ -30,6 +31,7 @@ export function ReadyForOffline(props: { ctx: Ctx; notSent: number; install: Ins
   return (
     <View style={styles.list}>
       {notSent > 0 ? <Text style={txt.xs}>{t('offline.card.notSent', { count: notSent })}</Text> : null}
+      <KeptList ctx={ctx} />
       {/* What a person's own passages take along, and the next download's list starts from (docs/offline-content-plan.md section 2). */}
       <ContentMineRow ctx={ctx} />
       {install ? (

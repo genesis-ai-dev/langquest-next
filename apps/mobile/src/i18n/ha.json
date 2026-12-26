@@ -4724,6 +4724,12 @@
       "worksOffline": "Abin da ke aiki ko babu intanet",
       "worksOfflineHelp": "Yana nuna abin da ke kullum a wannan na'ura, da abin da ke buƙatar intanet."
     },
+    "kept": {
+      "title": "Nassosin da aka ajiye a wannan na'ura",
+      "size": "{{size}} a wannan na'ura",
+      "noFiles": "Babu fayiloli tukuna",
+      "shared": "Fayil da nassosi da yawa suke amfani da shi ana ƙirga shi a girman kowannensu, kuma sau ɗaya a jimilla."
+    },
     "web": {
       "title": "Idan intanet ya katse",
       "body": "Ku bar wannan shafi a buɗe ku ci gaba da aiki. Kada ku sake loda shi: LangQuest ba ta iya buɗewa a burauza ba tare da intanet ba. Don yin aiki ba tare da intanet ba, ku yi amfani da LangQuest a waya."
