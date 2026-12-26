@@ -4710,6 +4710,7 @@
       "alwaysBodyStudy": "Every passage's text, status and history in {{language}}. Audio, study pictures, maps and study audio of passages you were asked to work on, have worked on, or chose to keep.",
       "needsTitle": "Needs a connection",
       "needsNotDownloadedStudy": "Audio and study material of passages not downloaded.",
+      "needsFinished": "Audio of finished passages that this device removed to make room.",
       "needsFilms": "Study films.",
       "needsReports": "Reports.",
       "needsOtherLanguages": "Other languages. Open one while connected to bring it up to date.",

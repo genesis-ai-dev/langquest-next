@@ -4565,6 +4565,7 @@
       "alwaysBodyStudy": "Teks, status, dan riwayat setiap perikop dalam {{language}}. Audio, gambar studi, peta, dan audio studi perikop yang Anda diminta kerjakan, sudah Anda kerjakan, atau Anda pilih untuk disimpan.",
       "needsTitle": "Memerlukan koneksi",
       "needsNotDownloadedStudy": "Audio dan bahan studi perikop yang belum diunduh.",
+      "needsFinished": "Audio perikop yang sudah selesai yang dihapus perangkat ini untuk memberi ruang.",
       "needsFilms": "Film studi.",
       "needsReports": "Laporan.",
       "needsOtherLanguages": "Bahasa lain. Buka salah satunya saat terhubung agar diperbarui.",

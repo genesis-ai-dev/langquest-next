@@ -91,7 +91,8 @@ below was earned in production there.
     (`docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md`).
     A book's download button keeps each of its passages, in one write
     (`docs/decisions/2026-11-20-a-book-has-its-own-download-button.md`), as
-    a passage's own button keeps one: with the reference material its choice
+    a passage's own button keeps one (the person's own passages of the book
+    too, so none is cleared for room): with the reference material its choice
     includes (`docs/reference-material.md`, What a download includes),
     which follows every kept passage (`referenceUnits`). A passage is "on this device" only once its
     recordings, study guide files and reference audio are here; reference
@@ -121,8 +122,18 @@ below was earned in production there.
 Cache eviction (closing a v2 gap): the device keeps 500 MB free for
 recording and caps the blob cache at 2 GB. Only files core `evictableOf`
 names may go: referenced by this language, confirmed intact on the server,
-outside the offline scope, and not upload work. Unsynced recordings, kept
-units, and other languages' files are never touched. Downloads land in a
+outside the offline scope, and not upload work. When those cannot free the
+500 MB, the files of the person's own finished passages go next
+(`finishedEvictableOf`, `packages/core/src/finishedAudio.ts`;
+`docs/decisions/2026-12-26-a-phone-short-of-room-clears-finished-passages.md`):
+a passage with every step done and nothing open on it, that the person did
+not choose to keep, whose files here the server has all confirmed at the size
+they have here. The oldest passage goes first, no more go than the space
+asks for, and the 2 GB cap alone never takes one. Such a passage then reads
+as not kept, and comes back by itself only once what is missing fits in what
+is free above 1 GB (twice the 500 MB), so it is not fetched to be cleared
+again. Unsynced recordings, other kept units, and other languages' files are
+never touched. Downloads land in a
 `.part` staging name and are renamed only after their hash matches;
 startup deletes leftover staging files.
 
@@ -154,8 +165,8 @@ organization has none), and Share nearby keeps and passes them as files a kept p
 Files from a teammate's phone (since 2026-11-07): files that came from a
 teammate's phone over a nearby link (`docs/nearby-sync-plan.md` 5.6) are
 marked in the file ledger, and when space runs short they go in three
-levels: first the files `evictableOf` names, as above; then, only once
-those cannot free enough, marked files outside the offline scope (a marked
+levels: first the files `evictableOf` names, then the person's own finished
+passages, as above; then, only once those cannot free enough, marked files outside the offline scope (a marked
 file no reference names first, then backups, then files open for review,
 the most known copies first); never this person's own unsynced recordings,
 another person's on a shared phone, kept units, or a needed nearby file. So

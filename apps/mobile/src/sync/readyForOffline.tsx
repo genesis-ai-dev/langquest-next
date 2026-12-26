@@ -54,6 +54,7 @@ export function ReadyForOffline(props: { ctx: Ctx; notSent: number; install: Ins
           <Block icon="cloud" tint={TINT.amberText} bg={TINT.amber} title={t('offline.card.needsTitle')}
             body={[
               t('offline.card.needsNotDownloadedStudy'),
+              t('offline.card.needsFinished'),
               t('offline.card.needsFilms'),
               t('offline.card.needsReports'),
               t('offline.card.needsOtherLanguages')

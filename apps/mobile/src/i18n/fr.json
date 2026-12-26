@@ -4855,6 +4855,7 @@
       "alwaysBodyStudy": "Le texte, l’état et l’historique de chaque passage en {{language}}. L’audio, les images d’étude, les cartes et l’audio d’étude des passages sur lesquels on vous a demandé de travailler, sur lesquels vous avez travaillé, ou que vous avez choisi de garder.",
       "needsTitle": "A besoin d’une connexion",
       "needsNotDownloadedStudy": "L’audio et le matériel d’étude des passages non téléchargés.",
+      "needsFinished": "L’audio des passages terminés que cet appareil a retiré pour faire de la place.",
       "needsFilms": "Les films d’étude.",
       "needsReports": "Les rapports.",
       "needsOtherLanguages": "Les autres langues. Ouvrez-en une quand vous êtes connecté pour la mettre à jour.",

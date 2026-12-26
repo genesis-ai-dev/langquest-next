@@ -4565,6 +4565,7 @@
       "alwaysBodyStudy": "{{language}}中每个经段的文字、状态和历史记录。有人请你做的、你做过的或你选择保存的经段的音频、学习图片、地图和学习音频。",
       "needsTitle": "需要联网",
       "needsNotDownloadedStudy": "未下载经段的音频和学习资料。",
+      "needsFinished": "本设备为腾出空间而删除的已完成经段的音频。",
       "needsFilms": "学习影片。",
       "needsReports": "报告。",
       "needsOtherLanguages": "其他语言。联网时打开一种语言，就能把它更新到最新。",
