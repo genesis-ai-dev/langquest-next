@@ -306,12 +306,13 @@ class LanguageNearbyFiles implements NearbyFilesPart {
   }
 
   mine(list: BlobRef[]): BlobRef[] {
-    return list.filter((r) => !this.all.has(r.hash));
+    // Most phones hold no teammate's file, and this is asked after every file that goes up.
+    return this.all.size === 0 ? list : list.filter((r) => !this.all.has(r.hash));
   }
 
   /** The worker counts down as files go, in any order, so the smaller of the two is never below what of this person's is left. */
   own(n: number, list: readonly BlobRef[]): number {
-    return Math.min(n, list.filter((r) => !this.all.has(r.hash)).length);
+    return this.all.size === 0 ? Math.min(n, list.length) : Math.min(n, list.filter((r) => !this.all.has(r.hash)).length);
   }
 
   private get files() { return this.port.o.files; }

@@ -118,6 +118,17 @@ below was earned in production there.
 12. **Measure from server truth.** Load tests count confirmed blobs on the
     server and files on disk, never client counters, so the same harness
     works across rewrites.
+13. **A big pile costs no more for each file.** Nothing that reads every file
+    here may run after each file: with thousands waiting that is work by the
+    square, as in the old app. The work lists, the counts by passage and the
+    offline counts are at least `listPace` apart (`transferWorker.ts`): none
+    for fewer than 500 files, 10 s for 50,000. A pass that a pull stopped goes
+    on with its list. `trigger()` (a part just recorded, back online, Sync now)
+    and `relist()` (a passage just kept) list at once. The list of what waits that a
+    backup reads is kept in parts, and one file writes one part
+    (`unsentFiles.ts`). `packages/sync/test/uploadPile.test.ts` holds it, and
+    `npm run bench:uploads` measures it
+    (`docs/decisions/2026-12-26-a-pile-of-uploads-costs-the-same-for-each-file.md`).
 
 Cache eviction (closing a v2 gap): the device keeps 500 MB free for
 recording and caps the blob cache at 2 GB. Only files core `evictableOf`

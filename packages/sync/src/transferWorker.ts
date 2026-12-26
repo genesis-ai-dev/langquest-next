@@ -17,6 +17,10 @@ import type { BlobRef } from '@langquest-next/core';
  * exactly like a pull does, and an optional shared `TransferBudget` bounds
  * the bytes every worker holds in memory at once, so several large files
  * finishing together cannot spike a weak phone.
+ *
+ * A pile of thousands (docs/blobs.md rule 13): a pass a pull stopped goes on
+ * where it was, rather than working out the whole list again for each file,
+ * and `relistMs` spaces out the lists that nudges ask for.
  */
 interface TransferWorkerOptions {
   /** The work list; a language that keeps recordings on disk works it out from there (decisions.md 143). */
@@ -24,6 +28,12 @@ interface TransferWorkerOptions {
   transfer: (ref: BlobRef) => Promise<void>;
   isOnline: () => boolean;
   isPulling: () => boolean;
+  /**
+   * The least time between two lists that nudges ask for (`listPace`); a nudge
+   * sooner goes on with the last list, and a new one follows when the time is
+   * up. `trigger()` and `relist()` while online always list. Left out: every pass lists.
+   */
+  relistMs?: () => number;
   /** Something more important is running (recording); attempt nothing, report honestly. */
   isDeferred?: () => boolean;
   /** Shared across workers; `sizeOf` must be given with it. Unknown sizes count as one byte. */
@@ -61,6 +71,17 @@ export class TransferWorker {
   private tickId: unknown;
   private stopped = false;
   private lastPending = -1;
+  /** The last list worked out, how many of it went since, and when it was made. */
+  private listed = 0;
+  private done = 0;
+  private listedAt = -Infinity;
+  /** What of it this pass, or the one a pull stopped, has still to try, from `next` on. */
+  private queue: BlobRef[] = [];
+  private next = 0;
+  /** When `hasUntried` last found none. */
+  private allTriedAt = -Infinity;
+  /** `trigger()` asked for a list, however recent the last one is. */
+  private listNow = false;
   private readonly now: () => number;
   private readonly setTimer: (fn: () => void, ms: number) => unknown;
   private readonly clearTimer: (id: unknown) => void;
@@ -89,6 +110,7 @@ export class TransferWorker {
   /** Retry everything now: clears waits, keeps failure counts. */
   trigger(): void {
     for (const a of this.attempts.values()) a.nextAttemptAt = 0;
+    this.listNow = true;
     this.requestPass(0);
   }
 
@@ -97,18 +119,31 @@ export class TransferWorker {
     this.requestPass(delay);
   }
 
+  /** A nudge for what a person asked for: it lists, however recent the last list is. */
+  relist(): void {
+    this.listNow = true;
+    this.nudge();
+  }
+
   /** Work outstanding right now, regardless of backoff. Honest even offline. */
   async pending(): Promise<number> {
     return (await this.o.work()).length;
   }
 
   /**
-   * Work this worker has not tried yet: not sent, and not failed. A file
-   * that failed, or went and awaits the server's confirmation, has had its
-   * turn; diagnostics wait only for files that have not (languageSession.ts).
+   * Is there work this worker has not tried yet: not sent, and not failed? A
+   * file that failed, or went and awaits the server's confirmation, has had
+   * its turn; diagnostics wait only for files that have not
+   * (languageSession.ts). Asked after every sync, so a pass with files still
+   * to try answers without a new list.
    */
-  async untried(): Promise<number> {
-    return (await this.o.work()).filter((r) => !this.attempts.has(r.hash)).length;
+  async hasUntried(): Promise<boolean> {
+    const now = this.now();
+    if (now < this.allTriedAt + (this.o.relistMs?.() ?? 0)) return false;
+    for (let i = this.next; i < this.queue.length; i += 1) if (!this.attempts.has(this.queue[i]!.hash)) return true;
+    const left = (await this.o.work()).some((r) => !this.attempts.has(r.hash));
+    this.allTriedAt = left ? -Infinity : now;
+    return left;
   }
 
   /** When a file still waiting was first seen waiting by a pass; undefined when it is not waiting. */
@@ -169,35 +204,41 @@ export class TransferWorker {
     }
   }
 
-  private async pass(): Promise<void> {
+  /** Work out the list, forget what left it, and queue what may be tried now. */
+  private async list(): Promise<void> {
+    this.listNow = false;
     const list = await this.o.work();
     // Drop attempt records for hashes that got confirmed or disappeared.
     const live = new Set(list.map((r) => r.hash));
     for (const h of [...this.attempts.keys()]) if (!live.has(h)) this.attempts.delete(h);
     for (const h of [...this.waiting.keys()]) if (!live.has(h)) this.waiting.delete(h);
-    const seen = this.now();
-    for (const h of live) if (!this.waiting.has(h)) this.waiting.set(h, seen);
+    const now = this.now();
+    for (const h of live) if (!this.waiting.has(h)) this.waiting.set(h, now);
+    this.queue = list.filter((r) => (this.attempts.get(r.hash)?.nextAttemptAt ?? 0) <= now);
+    this.next = 0;
+    this.listed = list.length;
+    this.done = 0;
+    this.listedAt = now;
     this.publish(list.length);
+  }
+
+  private async pass(): Promise<void> {
+    // Offline a pass only counts, so even a trigger waits for its turn.
+    const wait = this.listNow && this.o.isOnline() ? 0 : this.listedAt + (this.o.relistMs?.() ?? 0) - this.now();
+    if (wait > 0) this.requestPass(wait);
+    else await this.list();
 
     if (!this.o.isOnline()) return;
-    // Held back by a pull or a recording: look again once it may be over, not at
-    // the next tick a minute later (a part recorded just now went up only then).
-    if (this.o.isPulling() || this.o.isDeferred?.()) {
-      if (list.length > 0) this.requestPass(Math.max(this.o.debounceMs, HELD_RETRY_MS));
-      return;
-    }
+    if (this.held()) return;
 
-    const now = this.now();
-    const queue = list.filter((r) => (this.attempts.get(r.hash)?.nextAttemptAt ?? 0) <= now);
-    let done = 0;
     let tried = 0;
-
     const worker = async () => {
       for (;;) {
         // Re-check before pulling each file: a pull may have started mid-batch.
         if (this.stopped || !this.o.isOnline() || this.o.isPulling() || this.o.isDeferred?.()) return;
-        const ref = queue.shift();
+        const ref = this.queue[this.next];
         if (!ref) return;
+        this.next += 1;
         tried += 1;
         const bytes = Math.max(1, this.o.sizeOf?.(ref) ?? 1);
         try {
@@ -210,8 +251,8 @@ export class TransferWorker {
           // Success is not completion: only the server's confirmation removes
           // it from work(). Grace prevents hammering while that round-trips.
           this.attempts.set(ref.hash, { failures: 0, nextAttemptAt: this.now() + this.o.graceMs });
-          done += 1;
-          this.publish(Math.max(0, list.length - done));
+          this.done += 1;
+          this.publish(Math.max(0, this.listed - this.done));
         } catch (err) {
           const prev = this.attempts.get(ref.hash) ?? { failures: 0, nextAttemptAt: 0 };
           const failures = prev.failures + 1;
@@ -225,11 +266,21 @@ export class TransferWorker {
       }
     };
     await Promise.all(Array.from({ length: Math.max(1, this.o.concurrency) }, worker));
-    // A pull or a recording that began mid-batch left files waiting: the same.
-    if (queue.length > 0 && !this.stopped && (this.o.isPulling() || this.o.isDeferred?.())) this.requestPass(Math.max(this.o.debounceMs, HELD_RETRY_MS));
+    // A pull or a recording that began mid-batch left files waiting: the next pass goes on with them.
+    if (!this.stopped && this.held()) return;
     // Re-derive at pass end so the published count is exact. A pass that tried no file left the list
     // as it found it: a change meanwhile asked for a pass of its own (`dirty`).
     if (tried > 0) this.publish((await this.o.work()).length);
+  }
+
+  /**
+   * Held back by a pull or a recording: look again once it may be over, not at
+   * the next tick a minute later (a part recorded just now went up only then).
+   */
+  private held(): boolean {
+    if (!this.o.isPulling() && !this.o.isDeferred?.()) return false;
+    if (this.next < this.queue.length) this.requestPass(Math.max(this.o.debounceMs, HELD_RETRY_MS));
+    return true;
   }
 
   private publish(pending: number): void {
@@ -267,6 +318,14 @@ export class TransferBudget {
     for (const w of woken) w();
   }
 }
+
+/**
+ * The least time between two works of a kind that each read every one of `n` files or events: none
+ * for a small pile, 10 s for 50,000. Such a work after each file made a pile cost the square of its
+ * size, as the old app's did; spaced so, it takes the same small share of the phone's time however
+ * many wait (docs/blobs.md rule 13).
+ */
+export const listPace = (n: number): number => (n < 500 ? 0 : Math.floor(n / 5));
 
 /** Start conservative (one upload, two downloads); tune on representative devices. */
 export const UPLOAD_DEFAULTS = {
