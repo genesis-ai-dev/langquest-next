@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
 import { closeGone } from '../worker/fileSuggestion';
+import { KEPT } from '../../../server/tutorialRefilm';
 
 /** The issue of a video problem that is gone closes as done (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md). */
 
@@ -29,6 +30,9 @@ describe('closeGone', () => {
     expect(await closeGone(db([{ issue: 'LAN-1', why: ['The film shows it.', 'In Spanish too.'] }, { issue: 'LAN-2', why: ['x'] }]))).toBe(1);
     expect(did).toEqual(['comment LAN-1: Claude looked again and the fault is gone.\n\n- The film shows it.\n- In Spanish too.',
       'close LAN-1 completed', 'kept LAN-1', 'kept LAN-2']);
+    did.length = 0;
+    await closeGone(db([{ issue: 'LAN-3', why: [`${KEPT}Both ways are good.`] }]));
+    expect(did[0]).toBe('comment LAN-3: The video was filmed again, and Claude answered this question.\n\n- The video stays as it is: Both ways are good.');
     expect(await closeGone(db([]))).toBe(0);
   });
 

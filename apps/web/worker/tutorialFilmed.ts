@@ -1,4 +1,5 @@
 import { REPOSITORY } from '../../../server/tutorialFeedback';
+import type { OpenItems } from '../../../server/tutorialRefilm';
 import { claimedWorkflow, type GithubRun, type OidcRule } from './githubOidc';
 
 /**
@@ -12,7 +13,10 @@ import { claimedWorkflow, type GithubRun, type OidcRule } from './githubOidc';
  * `GET /api/tutorial-filmed` answers the languages filmed each night, as the
  * ops dashboard's switches set them (ops.tutorial_filming, decision
  * 2026-11-21 filming languages switch), and how many film at the same time
- * (ops.tutorial_settings): `{ languages: ['en', ...], atOnce: 5 }`.
+ * (ops.tutorial_settings): `{ languages: ['en', ...], atOnce: 5 }`. With them, `open`: the problems of the videos that
+ * wait for an answer, which each new film is checked for, and the videos that Claude changes now
+ * (server/tutorialRefilm.ts, docs/decisions/2026-12-26-each-filming-answers-the-open-problems.md); null when the
+ * database did not say, which stops no filming.
  *
  * Only that workflow, run from main, gets in, with the OpenID Connect token
  * GitHub gives the job (githubOidc.ts), as for the nightly look
@@ -36,6 +40,8 @@ export interface FilmedDeps {
   languages(): Promise<string[]>;
   /** How many languages film at the same time (`ops_tutorial_settings`). */
   atOnce(): Promise<number>;
+  /** The problems that wait for an answer, and the videos Claude changes now (`ops_tutorial_review_state`); null when unread. */
+  open(): Promise<OpenItems | null>;
 }
 
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } });
@@ -47,8 +53,8 @@ export async function handleTutorialFilmed(request: Request, deps: FilmedDeps): 
   const run = token ? await deps.verify(token, rule).catch(() => null) : null;
   if (!run) return json(401, { error: `Only ${FILMED_RULE.workflowRef} gets in, with its GitHub OIDC token.` });
   if (request.method === 'GET') {
-    const [languages, atOnce] = await Promise.all([deps.languages(), deps.atOnce()]);
-    return json(200, { languages, atOnce });
+    const [languages, atOnce, open] = await Promise.all([deps.languages(), deps.atOnce(), deps.open()]);
+    return json(200, { languages, atOnce, open });
   }
   return json(200, { intake: await deps.intake() });
 }

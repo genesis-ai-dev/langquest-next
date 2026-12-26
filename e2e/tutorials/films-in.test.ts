@@ -1,5 +1,5 @@
 import { FILMED_RULE } from '../../apps/web/worker/tutorialFilmed';
-import { askLanguages, FILMED_API, sayFilmsIn } from './films-in.mjs';
+import { askLanguages, askOpen, FILMED_API, sayFilmsIn } from './films-in.mjs';
 
 /** The filming telling the app's Worker its films are in (decisions.md 192). */
 
@@ -23,6 +23,14 @@ describe('the films are in', () => {
     const answer = (body: unknown) => askLanguages(env, async (input) => (input === FILMED_API ? Response.json(body) : Response.json({ value: 'oidc' })));
     expect(await answer({ languages: ['en', 'zh-Hans'], atOnce: 7 })).toEqual({ languages: ['en', 'zh-Hans'], atOnce: 7, said: 'ok' });
     for (const atOnce of [undefined, 0, 9, '5']) expect((await answer({ languages: ['en'], atOnce })).atOnce).toBeNull();
+  });
+
+  it('reads the open problems of the videos, and says why when there are none to read', async () => {
+    const answer = (body: unknown) => askOpen(env, async (input) => (input === FILMED_API ? Response.json(body) : Response.json({ value: 'oidc' })));
+    const open = { items: [{ id: 'a' }], coming: [] };
+    expect(await answer({ languages: ['en'], open })).toEqual({ open, said: 'ok' });
+    for (const body of [{ languages: ['en'] }, { open: null }, { open: { items: 'x', coming: [] } }]) expect((await answer(body)).open).toBeNull();
+    expect(await askOpen({})).toMatchObject({ open: null });
   });
 
   it('says why when it could not, and never throws: the intake at midnight takes the films in', async () => {

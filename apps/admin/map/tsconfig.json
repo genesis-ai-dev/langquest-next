@@ -1,5 +1,6 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": { "lib": ["ES2022", "DOM", "DOM.Iterable"], "types": [] },
-  "include": ["."]
+  // The test of the chat reads its page code, so it needs the page's types too.
+  "include": [".", "../test/stageMapTalks.test.ts"]
 }
