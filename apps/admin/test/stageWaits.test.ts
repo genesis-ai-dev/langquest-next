@@ -26,7 +26,7 @@ describe('the runs of the fix team', () => {
     const orders: OrderRow[][] = [
       [1, 2, 3, 4, 5].map((n) => row(n)),
       [row(1, { group: 0 }), row(2, { group: 0 }), row(3, { area: 'Sync' }), row(4, { area: 'sync ' }), row(5), row(6)],
-      [row(1, { held: true }), row(2, { sent: true }), row(3), row(4, { sent: true })]
+      [row(1, { held: true }), row(2, { sent: true }), row(3), row(4, { sent: true }), row(5, { priority: 2 }), row(6, { priority: 3 })]
     ];
     for (const order of orders) {
       for (const wait of [0, FIX_PULLS_MAX, FIX_PULLS_MAX + 1]) {
@@ -46,7 +46,7 @@ describe('the runs of the fix team', () => {
     const pull = (number: number, ref: string, merged = false) => ({ number, title: `Fix LAN-${number}`, html_url: '', state: merged ? 'closed' : 'open', merged_at: merged ? new Date(NOW).toISOString() : null, updated_at: '', body: '', head: { ref } });
     const pulls = [pull(1, 'user-issue/lan-1'), pull(2, 'claude/other'), pull(3, 'user-issue/lan-3', true)];
     expect(fixPrs(pulls, NOW).filter((p) => p.team).map((p) => p.number)).toEqual([1]);
-    expect(fixPullsWaiting(pulls)).toBe(1);
+    expect(fixPullsWaiting(pulls)).toEqual(['LAN-1']);
   });
 });
 
@@ -111,7 +111,7 @@ describe('what waits at each stage', () => {
     expect(said('tube', []).counts).toEqual([[1, 'about in the next run']]);
     expect(said('yes', [1]).counts).toEqual([]);
     const full: Waits = { ...waits!, issues: { 1: { made: 0, since: 0, tries: 0, held: 'fixes' } }, fixes: { wait: 14, most: 10 } };
-    expect(said('fix', [1], full)).toEqual({ counts: [[1, 'stopped']], stopped: '14 fixes wait for a yes, and the limit is 10. Until then, Claude starts only what a person sent or asked.' });
+    expect(said('fix', [1], full)).toEqual({ counts: [[1, 'stopped']], stopped: '14 fixes wait for a yes, and the limit is 10. Until then, Claude starts only what a person sent or asked, and issues with priority Urgent or High.' });
   });
 });
 

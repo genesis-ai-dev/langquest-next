@@ -2,12 +2,11 @@
 // The research team, around Claude (.github/workflows/user-issues.yml job
 // `research`, docs/research-team.md). Plain Node, no packages.
 //
-// One time each day two kinds of team (Claude) work, one after the other (scripts/research-run.mjs runs both):
+// One time each week two kinds of team (Claude) work, one after the other (scripts/research-run.mjs runs both):
 // - the search for the same mistake in other places (docs/agent-team.md "The research team"): a lead reads
 //   what the team fixed and each fix's change, and its scouts look in the code for the same mistake;
 // - the team that looks ahead (scripts/research-team.mjs, scripts/research-run.mjs): a team for each topic of the
-//   day (a lead and its scouts) looks at known security holes, new versions and two more topics each day, and an
-//   editor writes the day's report.
+//   week (a lead and its scouts) looks for lost work, privacy and security, and an editor writes the report.
 // The script presents what both found to the developers on the ops dashboard's Research page.
 //
 //   node scripts/agent-research.mjs facts <dir>    what each lead reads, from the app's Worker (the watch's issues

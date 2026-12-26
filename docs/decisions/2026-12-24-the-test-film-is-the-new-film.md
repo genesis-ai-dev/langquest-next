@@ -62,3 +62,7 @@ Amended (2026-12-26, Caleb Koster): while Claude makes a change to a video,
 the nightly filming does not film that video for another reason, for a day at
 most. The test film is then the one new film, with the correction in it
 (`docs/decisions/2026-12-26-each-filming-answers-the-open-problems.md`).
+
+Amended (2026-12-26, Caleb Koster): a held test film
+that reads the same waits 14 days for another look, not 3, as every held film
+does (`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).

@@ -26,7 +26,7 @@ export const RESEARCH_CSS = String.raw`
 .rnode b { font-weight: 600; } .rnode small { color: var(--muted); font-size: 12px; }
 .rnode.you { border-color: var(--amber); background: var(--amberbg); } .rnode.found { border-color: var(--primary); }
 .rnode.failed { border-color: var(--red); background: var(--redbg); }
-.rweek { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; list-style: none; margin: 0 0 6px; padding: 0; }
+.rweek { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 6px; list-style: none; margin: 0 0 6px; padding: 0; }
 .rweek li { display: grid; gap: 4px; align-content: start; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 12.5px; line-height: 1.3; min-height: 64px; }
 .rweek li b { font-size: 12px; } .rweek li.today { outline: 2px solid var(--primary); outline-offset: 1px; }
 .rdaily { margin: 0 0 14px; font-size: 13px; color: var(--ink2); }
@@ -104,7 +104,7 @@ function researchSays(item) {
 }
 /** The instruction a choice button sends to Claude. */
 const choiceText = (c) => 'I choose: ' + c.label + '.' + (c.then ? ' ' + c.then : '');
-/** The beats of the week, for each day (daily ones are on every day, so the page lists them once, above). */
+/** The beats of the week, for each day. The ones that run only when a person starts them are on no day. */
 function weekOf(team) {
   return WEEK_DAYS.map(([d, name]) => ({ day: d, name, beats: (team || []).filter((b) => b.every === d || String(b.every).startsWith(d + '-')) }));
 }
@@ -121,7 +121,7 @@ const linkOut = (u) => { let host = u; try { host = new URL(u).host.replace(/^ww
 /** The day's headline and summary, with the day picker. */
 function researchHead(reports, rep) {
   const days = researchDays(reports);
-  if (!rep) return '<div class="rhead"><h3>No report yet.</h3><small>The research team writes one each day at 13:23 UTC.</small></div>';
+  if (!rep) return '<div class="rhead"><h3>No report yet.</h3><small>The research team writes one each Sunday at 13:23 UTC.</small></div>';
   return '<div class="rhead">' + (days.length > 1 ? '<p class="rdays" role="group" aria-label="The report of a day">' + days.map((d) =>
       '<button type="button" data-rday="' + esc(d) + '" aria-pressed="' + (d === rep.day) + '">' + esc(new Date(d + 'T12:00:00Z').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })) + '</button>').join('') + '</p>' : '') +
     '<h3>' + esc(rep.headline) + '</h3>' + ((rep.summary || []).length ? '<ul>' + rep.summary.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ul>' : '') +
@@ -129,7 +129,7 @@ function researchHead(reports, rep) {
 }
 /** The team as a map: facts, each topic's lead plans, the topic teams side by side, the leads check, the editor, then the report, the fix team and you. */
 function researchMap(rep, team, waiting) {
-  const beats = rep ? (rep.beats || []) : (team || []).filter((b) => b.every === 'day');
+  const beats = rep ? (rep.beats || []) : (team || []).filter((b) => WEEK_DAYS.some(([d]) => b.every === d));
   const node = (label, sub, cls) => '<div class="rnode ' + (cls || '') + '"><b>' + esc(label) + '</b><small>' + sub + '</small></div>';
   const c = rep && rep.counts;
   const f = rep && rep.facts;
@@ -139,19 +139,20 @@ function researchMap(rep, team, waiting) {
     ['3 · Topic teams, side by side', beats.map((b) => node(b.title || b.id, modelWord(b.model) + (b.result ? ' · ' + esc(b.result === 'found' ? 'found something' : b.result === 'clear' ? 'nothing found' : b.result) : ''), b.result === 'failed' ? 'failed' : b.result === 'found' ? 'found' : ''))],
     ['4 · Check', [node('Topic leads · Opus', 'open each claim, keep only what they can show'), node('Editor · Opus', 'joins the topics into this report')]],
     ['5 · Then', [
-      node('This report', c ? num(c.found) + ' found today' : 'each day'),
+      node('This report', c ? num(c.found) + ' found' : 'each week'),
       node('Fix team', c ? num(c.toFix) + ' to fix and test' : 'fixes and tests'),
       node('Your choice', num(waiting) + ' wait now', waiting ? 'you' : '')
     ]]
   ];
   return '<div class="rmap" role="img" aria-label="How the research team works, from the facts to this report">' + cols.map(([t, nodes]) => '<div class="col"><span>' + esc(t) + '</span>' + nodes.join('') + '</div>').join('') + '</div>';
 }
-/** The week: the daily subjects once, then each day's own subject. Today has a ring. */
+/** The days of the week with a run and their subjects, then the subjects that a person starts. Today has a ring. */
 function researchWeek(team) {
   const today = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getUTCDay()];
-  const daily = (team || []).filter((b) => b.every === 'day');
-  return '<p class="rdaily"><b>Each day:</b> ' + esc(daily.map((b) => b.title).join(', ')) + '</p><ol class="rweek">' + weekOf(team).map((d) =>
-    '<li class="' + (d.day === today ? 'today' : '') + '"><b>' + esc(d.name) + '</b>' + (d.beats.length ? d.beats.map((b) => '<span>' + esc(b.title) + (/-(even|odd)$/.test(String(b.every)) ? ' <small class="muted">' + (String(b.every).endsWith('-even') ? 'even weeks' : 'odd weeks') + '</small>' : '') + '</span>').join('') : '<span class="muted">Only the daily ones</span>') + '</li>').join('') + '</ol>';
+  const asked = (team || []).filter((b) => b.every === 'asked');
+  return '<ol class="rweek">' + weekOf(team).filter((d) => d.beats.length).map((d) =>
+    '<li class="' + (d.day === today ? 'today' : '') + '"><b>' + esc(d.name) + '</b>' + d.beats.map((b) => '<span>' + esc(b.title) + (/-(even|odd)$/.test(String(b.every)) ? ' <small class="muted">' + (String(b.every).endsWith('-even') ? 'even weeks' : 'odd weeks') + '</small>' : '') + '</span>').join('') + '</li>').join('') + '</ol>' +
+    (asked.length ? '<p class="rdaily"><b>Only when a person starts them:</b> ' + esc(asked.map((b) => b.title).join(', ')) + '</p>' : '');
 }
 /** What each topic team of the day looked at, with its result. */
 function researchBeats(rep) {

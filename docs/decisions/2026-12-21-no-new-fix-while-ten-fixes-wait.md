@@ -35,3 +35,8 @@ found goes on above the limit while `films` is `on` in
 Amended (2026-12-24, Caleb Koster): the number 10 is in the approved flow,
 `scripts/flow.json`, at the stage where Claude writes the fix
 (`docs/decisions/2026-12-24-the-approved-flow-runs-the-agents.md`).
+
+Amended (2026-12-26, Caleb Koster): above the limit
+an issue with priority Urgent or High starts too, a film fault does not, and a
+fix whose issue is closed does not count
+(`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).

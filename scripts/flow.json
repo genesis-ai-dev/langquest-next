@@ -71,9 +71,10 @@
       "line": "every day at 1:10 PM, 5 languages together",
       "settings": {
         "system": "The film machines on GitHub",
-        "does": "Films the video in each language. A video that Claude changes now waits: the test film of that change is its new film.",
+        "does": "Films the video in each language. A video that Claude changes now waits: the test film of that change is its new film. The changes to a video's screens collect: a video whose film is younger than the days below is filmed later, one time for all of them. A correction, and a video with no film, are filmed at once. A film that was held is not made again while the video stays the same.",
         "when": "Every day at 1:10 PM, and Film now",
         "max": "5 languages together",
+        "days": "14 days",
         "limit": "5 hours",
         "merges": false
       },
@@ -502,11 +503,11 @@
       "x": 306,
       "y": 618,
       "name": "Claude's research",
-      "line": "every day at 6:23 AM",
+      "line": "every Sunday at 6:23 AM",
       "settings": {
-        "watches": "The code, security news, new versions, and mistakes like those that we fixed.",
-        "when": "Every day at 6:23 AM",
-        "counts": "Claude can show the place in the code, and recommends a fix."
+        "watches": "Where a team can lose work, privacy, security, and mistakes like those that we fixed.",
+        "when": "Every Sunday at 6:23 AM",
+        "counts": "Claude can show the place in the code, and the problem can lose work, show private data or let a stranger in."
       },
       "exits": [
         {
@@ -710,7 +711,7 @@
       ],
       "note": [
         "What waits here",
-        "While too many fixes wait for a yes, Claude starts only three things: what a person reported, what an admin asked, and faults that a film check found. At most 0 issues at each start means that Claude writes no fix."
+        "While too many fixes wait for a yes, Claude starts only three things: what a person reported, what an admin asked, and issues with priority Urgent or High. Those can hurt the teams, so they also go before the faults that a film check found. At most 0 issues at each start means that Claude writes no fix."
       ],
       "where": ".agents/skills/user-issues/SKILL.md"
     },

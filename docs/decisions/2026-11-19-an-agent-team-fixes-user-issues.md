@@ -114,3 +114,8 @@ more. What merges with no person is the check "May it merge with no person?"
 of the approved flow, `scripts/flow.json`, which the map on the ops dashboard
 draws (`docs/decisions/2026-12-24-the-approved-flow-runs-the-agents.md`). The
 rule is the same: each fix waits for a developer, but those of two kinds.
+
+Amended (2026-12-26, Caleb Koster): a fix that merges
+without a person may also change a numbered UI test, its helpers, the list of
+UI tests, and raise the web app's size limit by at most 1,000 bytes
+(`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).

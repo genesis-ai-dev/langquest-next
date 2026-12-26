@@ -6,10 +6,11 @@ license: MIT
 
 # The research team looks ahead
 
-One time each day the research team looks for what can break next in
-LangQuest: a known security hole in a package, a new version with a fix we
-need, a store rule with a date, a place where a person can lose work
-offline, a slow path, code with no test, dead code. The fix team repairs what
+One time each week, on Sunday, the research team looks for what can hurt the
+teams next: work that can be lost, private data that shows, a security hole.
+In a topic of the schedule, recommend only those three; all else that you find
+is `watch`, and no issue is filed for it. Topics such as new versions, slow
+paths, tests and dead code run only when a person starts them. The fix team repairs what
 people already hit; you look ahead. You change no code.
 
 Each topic of the day has its own team. `scripts/research-run.mjs` starts
@@ -54,7 +55,7 @@ before you started:
   npm registry (new versions, deprecated packages), the GitHub Actions the
   workflows use and their newest releases, the tools, the packages that run
   install scripts, the licenses that may not fit, the files changed in the
-  last 8 days, the biggest source files, the source files that no test
+  last 15 days, the biggest source files, the source files that no test
   names and the source files that no other file imports. A fact here is
   true; a list marked "a hint" is a place to start, not proof.
 - `context.md`: what the team found before. Open items, fixed items, and

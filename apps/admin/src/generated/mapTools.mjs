@@ -56,6 +56,7 @@ var BASE = {
       field("does", "Does", "long"),
       field("when", "Works", "pick", WHEN),
       field("max", "At most, each time"),
+      field("days", "Changes collect for"),
       field("tries", "Tries, then stops", "number"),
       field("limit", "Time limit"),
       field("merges", "Merges a change into the app", "yesno"),
