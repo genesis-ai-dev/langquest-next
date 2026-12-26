@@ -57,3 +57,8 @@ fix in the app) leaves what the last filming said of the others. It wrote "not
 tried" for them on 2026-12-26, so four held test films in French and Bengali
 were filmed again with no change, and 46 Tagalog videos had no state until
 their next filming.
+
+Amended (2026-12-26, Caleb Koster): while Claude makes a change to a video,
+the nightly filming does not film that video for another reason, for a day at
+most. The test film is then the one new film, with the correction in it
+(`docs/decisions/2026-12-26-each-filming-answers-the-open-problems.md`).

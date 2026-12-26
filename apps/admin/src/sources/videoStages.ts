@@ -65,6 +65,8 @@ export function stageOf(v: Pick<VideoRow, 'states'>, answer: 'live' | 'again' | 
   // No look read this film yet: an older question about the video may be about something else.
   if (has('fails', 'held') && (answer === null || answer === 'again')) return 'look';
   if (has('approve', 'fixFailed', 'publish') || v.states.some((s) => s.key === 'upload' && s.level === 'bad') || (has('fails', 'held') && answer === 'rejected')) return 'person';
+  // Filmed again since a question was asked: Claude answers it at its next look (server/tutorialRefilm.ts).
+  if (has('look')) return 'look';
   // An answer that is on its way in a manner no state names: the next filming shows it, else a person looks.
   return has('fails', 'held') && !has('tonight') ? 'person' : null;
 }

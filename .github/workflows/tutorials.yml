@@ -279,6 +279,12 @@ jobs:
       # The frame check is Claude Code, as Sonnet, signed in with the Claude plan's token (frame-check.ts).
       - name: Claude Code, for the frame check
         run: npm install -g @anthropic-ai/claude-code@2.1.354
+      # The problems of the videos that wait for an answer: each new film is looked at for those of its video, and a
+      # video that Claude changes now waits for that change (docs/decisions/2026-12-26-each-filming-answers-the-open-problems.md).
+      - name: The open problems of the videos
+        if: ${{ !inputs.test && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        run: node e2e/tutorials/films-in.mjs --open "$RUNNER_TEMP/open.json"
       - name: Try every video, and film the ones that changed
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -287,7 +293,7 @@ jobs:
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
           VIDEOS: ${{ inputs.videos }}
         # VIDEOS is split into ids on purpose.
-        run: npx tsx e2e/tutorials/nightly.ts --language "$LANGUAGE" --release "$RUNNER_TEMP/release" --out "$RUNNER_TEMP/out" ${{ inputs.test && '--test' || '' }} $VIDEOS
+        run: npx tsx e2e/tutorials/nightly.ts --language "$LANGUAGE" --release "$RUNNER_TEMP/release" --out "$RUNNER_TEMP/out" --open "$RUNNER_TEMP/open.json" ${{ inputs.test && '--test' || '' }} $VIDEOS
       - name: Put the new films in the release
         id: release
         if: ${{ !cancelled() && !inputs.test }}
