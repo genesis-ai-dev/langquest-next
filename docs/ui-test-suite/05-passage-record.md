@@ -1052,7 +1052,7 @@ Expected:
 Changed (2026-12-26, LAN-112): the page asked for a name and a phone number
 and only saved a request; now it makes a review link.
 
-### PASS-073 A link for a back translation is feedback only
+### PASS-074 A link for a back translation is feedback only
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
 
 Steps:
@@ -1663,5 +1663,22 @@ Expected:
 - VIEW, who may not ask, does not see the line (unit test).
 
 Added (2026-12-16): docs/decisions/2026-12-16-the-record-step-shows-who-records-it.md.
+
+Resets: none (a spare passage).
+
+### PASS-073 A check's team is named in the app's language
+Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Steps:
+1. With the app in French, open a spare passage whose Version 1 is
+   published. COORD put the Peer check's people there in English.
+2. Tap the main button, then the main button of the page it opens.
+
+Expected:
+- Step 2: the button, the message after it and the Peer check's row on the
+  path name the team "Vérification par un pair", as the row's title does,
+  never "Peer check".
+- A check the organization made, and an older team, keep the name someone
+  typed (unit test).
 
 Resets: none (a spare passage).

@@ -10,6 +10,7 @@ import { shadow } from './shadow';
 import { markedParts } from './textMatch';
 import { C, measure, radius, space, target, TINT, type as T } from './theme';
 import { useLayout, useOpenDetail, FooterHeightContext } from './useLayout';
+import { ArrowClearContext } from './arrowClear';
 import { MoreBelow } from './MoreBelow';
 import { useMoreBelow } from './useMoreBelow';
 import { useKeyboardCover } from './useKeyboardCover';
@@ -86,11 +87,13 @@ export function Screen(props: {
           <Scroller ref={body} style={{ flex: 1 }} contentContainerStyle={[styles.body, column, props.bodyStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={!!props.scrollBar}
             persistentScrollbar={!!props.scrollBar} scrollEnabled={!held} {...sticky.scrollProps}>
             <ScrollHoldContext.Provider value={setHeld}>
-              <StickyScrollContext.Provider value={sticky.value}>{props.children}</StickyScrollContext.Provider>
+              <StickyScrollContext.Provider value={sticky.value}>
+                <ArrowClearContext.Provider value={more.clear}>{props.children}</ArrowClearContext.Provider>
+              </StickyScrollContext.Provider>
             </ScrollHoldContext.Provider>
           </Scroller>
         )}
-        {props.fixed ? null : <MoreBelow show={more.show} onPress={more.scrollDown} />}
+        {props.fixed ? null : <MoreBelow show={more.show} onPress={more.scrollDown} clear={more.clear} />}
       </HelpClip>
       {props.footer ? (
         <View style={[styles.footer, { paddingBottom: space.md }]}

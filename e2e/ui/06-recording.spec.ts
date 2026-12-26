@@ -15,17 +15,17 @@
 // 06-recording-long.spec.ts (REC-030, ten minutes of recording).
 import { randomUUID } from 'node:crypto';
 import { commands, derivePassage, draftsBy, type LanguageState } from '@langquest-next/core';
-import type { Browser, BrowserContext, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { asPhone } from '../asPhone';
 import {
-  chip, deletePart, swipePart, deviceLog, expectIdle, expectUploaded, expectParts, holdPart, installMicControl, lastComposed, leaveSession, mic, openWorkspace, draftParts, partCount, partsTitle,
+  chip, coveredCorners, deletePart, swipePart, deviceLog, expectIdle, expectUploaded, expectParts, holdPart, installMicControl, lastComposed, leaveSession, mic, openWorkspace, draftParts, partCount, partsTitle,
   publishButton, recordButton, recordSaid, recordStep, redoButton, savedMark, say, secondDevice, startFromRecord, stopRecording, undoButton, verseSpace, workspaceSub,
   useFileWorld
 } from './06-recording-helpers';
 import { clientAs, send } from './fixture';
 import { act, langAs, openLabel, recordNotUploaded, untouchedPassage } from './reviewing-helpers';
 import { caughtUp, keepOnDevice } from './sync-helpers';
-import { en, say as words } from './account-helpers';
+import { catalog, en, say as words } from './account-helpers';
 import {
   back, button, byId, expect, expectNothingRefused, expectSyncIdle, expectToast, openAs, openPassage, primary, screenText, syncNow, tab, test, text, waitForApp,
   type UiWorld
@@ -122,6 +122,34 @@ test('REC-003 Continue recording opens the draft already on the device', async (
   await expect(page.getByLabel('Part 3. Recording next')).toBeVisible();
   await expect(publishButton(page)).not.toHaveAttribute('aria-disabled', 'true');
   await expect(text(page, 'Tap the red button and speak. Pause between parts: each part is kept by itself.')).toHaveCount(0);
+});
+
+test('REC-066 In Burmese, the parts cards keep room round their two lines', async ({ page }) => {
+  const w = world();
+  const my = catalog('my');
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'my'));
+  await openAs(page, w, 'TRANS');
+  await openPassage(page, w, 'P-DRAFT');
+  await primary(page).click();
+  const part3 = words(my, 'recording.parts.part', { n: 3 });
+  const status = words(my, 'recording.recorder.recordingNext');
+  const next = page.getByLabel(words(my, 'recording.recorder.nextLabel', { part: part3, status })).locator('visible=true').first();
+  await expect(next).toBeVisible();
+  // Closed, the card of the parts is its head alone: a title and the count under it.
+  await button(page, words(my, 'recording.recorder.hideParts')).click();
+  const parts = button(page, words(my, 'recording.recorder.showParts')).locator('xpath=..');
+  await expect(parts).toBeVisible();
+  /** The least room between the card's box, inside its border, and a title over a second line. */
+  const room = (card: Locator, title: string) => card.evaluate((el, words) => {
+    const over = [...el.querySelectorAll<HTMLElement>('*')].find((e) => !e.children.length && e.textContent === words)!;
+    // The line Noto Sans Myanmar draws at 17 pt; the machine that runs this may not have the font.
+    over.style.lineHeight = '38px';
+    const box = el.getBoundingClientRect();
+    const border = parseFloat(getComputedStyle(el).borderTopWidth);
+    return Math.min(over.getBoundingClientRect().top - box.top, box.bottom - over.nextElementSibling!.getBoundingClientRect().bottom) - border;
+  }, title);
+  expect(await room(next, part3), 'the next part\'s card').toBeGreaterThanOrEqual(4);
+  expect(await room(parts, words(my, 'recording.parts.range', { first: 1, last: 2 })), 'the card of the parts').toBeGreaterThanOrEqual(4);
 });
 
 // ---- Recording parts ----------------------------------------------------------------
@@ -236,6 +264,8 @@ test('REC-007 Delete a part, then Undo and Redo @p0', async ({ page }) => {
   await expect(bin).toHaveCount(0);
   await swipePart(page, 2, -110);
   await expect(bin).toHaveCount(1);
+  // The whole bin shows and takes the tap: no + of the lines beside the open row lies on its corners (LAN-645).
+  await expect.poll(() => coveredCorners(bin)).toEqual([]);
   const row = (await page.getByRole('button', { name: 'Record Part 2 again', exact: true }).locator('visible=true').first().boundingBox())!;
   await page.mouse.click(row.x + row.width / 2, row.y + row.height / 2);
   await expect(bin).toHaveCount(0);
@@ -1019,6 +1049,19 @@ test('REC-039 Notes from the workspace', async ({ page }) => {
   await expectUploaded(page, w);
   const notes = (await onServer(w, 'P-Q3')).p.notes.map((x) => x.text);
   expect(notes).toContain('The fig tree means Israel here');
+  // With the count on Notes, the row is wider than the phone in these languages at its usual spacing (LAN-647).
+  for (const code of ['id', 'pt']) {
+    await page.evaluate((c) => localStorage.setItem('ui-language:v1', c), code);
+    await page.goto('/');
+    await waitForApp(page);
+    await openPassage(page, w, 'P-Q3');
+    await primary(page).click();
+    await expect(recordButton(page)).toBeVisible();
+    await expect(chip(page, / · \d+$/)).toBeVisible();
+    const sides = () => page.getByRole('tab').locator('visible=true').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ left: r.left, right: innerWidth - r.right })));
+    expect(await sides(), `${code}: Bible, Key words and Notes`).toHaveLength(3);
+    await expect.poll(async () => Math.min(...(await sides()).flatMap((s) => [s.left, s.right])), { message: `${code}: every chip is whole inside the screen's sides` }).toBeGreaterThanOrEqual(7);
+  }
 });
 
 test('REC-040 The divider, its five stops and its one-line ends', async ({ page }) => {

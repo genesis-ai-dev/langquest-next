@@ -1018,7 +1018,7 @@ Expected:
 - Each kind is one row that starts closed and says how many of its rows are
   on, with the names when one or two are (decision 146, amended 2026-12-22).
 - The kinds: Bibles, Study guides ("{n} passages covered"), Key words (row
-  "Key terms", "{n} words · {n} with a Alpha word"), Notes for translators.
+  "Key terms", "{n} words of your own · {n} with a Alpha word"), Notes for translators.
 - Empty kinds say, closed and open, "No Bibles yet", "No study guides yet" or "No notes
   yet", and, open, "Add more to offer some".
 - The page ends with "All reference material", the organization's whole
@@ -2087,6 +2087,9 @@ Expected:
   Added for this language".
 - On "heaven {run}", the field's row says "Not set"; after "Noun", toast "Part of
   speech {run} is saved." and the row says "Noun". Everything is sent.
+- With the app in Bangla, the row "Key word fields" counts in Bangla digits
+  ("৯টির মধ্যে ৯টি দেখানো হচ্ছে"), on Reference material and on All
+  reference material.
 
 ### SETUP-082 Shared key words: add two, link them, link a word of Alpha's, note on the link
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -2453,6 +2456,8 @@ Expected:
 - In every app language, on a 360 pt wide phone too, "FIA's six steps" and
   "One empty step", the languages and the six licences wrap onto more lines:
   none runs past the screen's edge (decision 139, LAN-605).
+- The round down arrow at the foot of the page covers no choice, at any
+  height of the window: it sits to the side of "Another language" (LAN-479).
 - Step 2: toast "{n} things to fix before publishing." and an amber
   "Before publishing" list ("Give the guide a title.", "Say where the guide
   applies: a verse range, or a part of a template.", "Add at least one

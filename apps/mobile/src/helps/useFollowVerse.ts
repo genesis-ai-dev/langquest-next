@@ -2,7 +2,8 @@
 // being read is scrolled into view when it reaches the edge of what shows.
 // Scrolling by hand stops the following, so the text stays where the person
 // put it, until they bring the playing verse back into view or press play
-// again.
+// again. A verse they tap stays where they tapped it, with its note button in
+// view (ui/RevealScroll.tsx); the following goes on from the next one.
 import { useEffect, useInsertionEffect, useRef, type RefObject } from 'react';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from 'react-native';
 import { followTo, heldAfterScroll, type Box } from './followVerseModel';
@@ -16,6 +17,7 @@ export function useFollowVerse(o: { playing: boolean; verse: string | undefined;
   const view = useRef({ y: 0, h: 0 });
   const held = useRef(false);
   const oursUntil = useRef(0);
+  const tapped = useRef<string | null>(null);
   const verse = useRef(o.verse);
   useInsertionEffect(() => { verse.current = o.verse; });
   const box = (key: string | undefined): Box | null => {
@@ -25,6 +27,8 @@ export function useFollowVerse(o: { playing: boolean; verse: string | undefined;
   // Pressing play again follows again.
   useEffect(() => { if (o.playing) held.current = false; }, [o.playing]);
   useEffect(() => {
+    if (o.verse && o.verse === tapped.current) return;
+    tapped.current = null;
     if (!o.playing || !o.verse || held.current || !o.scroll.current) return;
     const y = followTo(box(o.verse), view.current);
     if (y === null) return;
@@ -40,9 +44,14 @@ export function useFollowVerse(o: { playing: boolean; verse: string | undefined;
     onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       view.current = { y: e.nativeEvent.contentOffset.y, h: e.nativeEvent.layoutMeasurement.height };
       if (Date.now() < oursUntil.current) return;
+      tapped.current = null;
       // The person's own scroll: hold where they put it, unless the verse playing is in view again.
       held.current = heldAfterScroll(box(verse.current), view.current);
     },
-    onScrollBeginDrag: () => { held.current = true; oursUntil.current = 0; }
+    onScrollBeginDrag: () => { held.current = true; tapped.current = null; oursUntil.current = 0; },
+    /** A tap chose this verse and opens its note button; null when it opens none. */
+    onTap: (key: string | null) => { tapped.current = key; },
+    /** The pane scrolls to show that button: not the person's scroll. */
+    onReveal: () => { oursUntil.current = Date.now() + OURS_MS; }
   };
 }

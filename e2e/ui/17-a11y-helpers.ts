@@ -236,3 +236,23 @@ export async function focused(page: Page): Promise<{ name: string; role: string;
 export async function noHotReload(context: BrowserContext): Promise<void> {
   await context.routeWebSocket(/\/hot(\?|$)/, () => { /* no updates */ });
 }
+
+/**
+ * Words whose joined letters are pulled apart (LAN-638): Arabic, Hindi,
+ * Nepali and Bengali join the letters of a word by a line, which space
+ * between the letters breaks.
+ */
+export async function pulledApart(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out = new Set<string>();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const text = (n.textContent ?? '').trim();
+      const el = n.parentElement;
+      if (!el || el.closest('script,style') || !/[\u0600-\u0a7f]/.test(text)) continue;
+      const gap = parseFloat(getComputedStyle(el).letterSpacing);
+      if (gap > 0) out.add(`"${text.slice(0, 80)}" by ${gap} px`);
+    }
+    return [...out];
+  });
+}

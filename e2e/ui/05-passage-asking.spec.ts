@@ -5,7 +5,8 @@
 // Chrome's fake microphone (06-recording-helpers) only to reach the page
 // publishing opens.
 import type { Browser, Page } from '@playwright/test';
-import { button, byId, expect, field, screenText, tab, test, text, type AccountKey } from './support';
+import { button, byId, enterPassage, expect, field, openAs, screenText, tab, test, text, type AccountKey } from './support';
+import { catalog, say } from './account-helpers';
 import { useRunWorld } from './reviewing-helpers';
 
 import {
@@ -355,7 +356,7 @@ test('PASS-042 Ask someone without the app', async ({ browser }) => {
   expect(peer.review).toMatchObject({ via: 'link', givenBy: 'Pastor Garang' });
 });
 
-test('PASS-073 A link for a back translation is feedback only', async ({ browser }) => {
+test('PASS-074 A link for a back translation is feedback only', async ({ browser }) => {
   // Why: "Good" on a link makes no back translation, so it may not finish that step.
   await draftPublished();
   const page = await recordAs(browser, world(), 'TRANS', 'P-DRAFT');
@@ -497,4 +498,25 @@ test('PASS-072 COORD Ask someone to record from the Record step', async ({ brows
   await expect(line).toHaveAttribute('aria-label', `${kept}. Ask someone`);
   await line.click();
   await expect(header(page)).toHaveText('Ask someone to record');
+});
+
+test('PASS-073 TRANS A check\'s team is named in the app\'s language', async ({ page }) => {
+  // Why: the coordinator put the Peer check's people there with the app in English, and the French app
+  // said "Demander à l'équipe Peer check" (LAN-654).
+  const fr = catalog('fr');
+  const [p] = await sparePassages(world(), 1, 50);
+  await recordOn(world(), 'TRANS', p!, { parts: 1, publish: true });
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'fr'));
+  await openAs(page, world(), 'TRANS');
+  await expect(tab(page, 'map')).toBeVisible({ timeout: 60_000 });
+  await enterPassage(page, world(), p!.unitId);
+  const peer = byId(page, 'team-row-peer');
+  await expect(peer).toBeVisible({ timeout: 60_000 });
+  await byId(page, 'primary-action').click();
+  const check = say(fr, 'admin.kinds.peer.step');
+  const team = say(fr, 'passage.record.theTeam', { team: check });
+  await expect(byId(page, 'primary-action')).toHaveText(say(fr, 'passage.published.askTarget', { target: team }));
+  await byId(page, 'primary-action').click();
+  await toast(page, say(fr, 'passage.page.sentToTeam', { target: team }));
+  await expect(peer).toContainText(say(fr, 'passage.path.status.askedWho', { who: team }));
 });

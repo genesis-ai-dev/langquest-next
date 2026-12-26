@@ -1,10 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { encodeHlc, foldOrg, type AnyEvent, type LanguageProgress, type PassageState } from '@langquest-next/core';
 import {
   joinListBook,
-  agoWords, bookEntries, bookRowWords, chapterRows, chapterTiles, chaptersAreWhole, clusterView, filterEntries, funnelLayers, funnelRows, inFilter, isOutline,
+  agoWords, bookEntries, bookRowWords, chapterRows, chapterTiles, chaptersAreWhole, clusterView, filterEntries, funnelLayers, funnelRows, homeSummary, inFilter, isOutline,
   mapSearch, mapShelf, openState, OTHER, outlineSections, searchLanguages, stageRamp, statusTotals, summarizeBooks, tileLabel,
   type BookSummary, type Entry, type StatusLanguage
 } from '../src/map/mapModel';
+import { addCatalog, showLanguage } from '../src/i18n';
 import { canonBook } from '../src/reference/canon';
 
 // The Map's rules (decision 71, 105; screens/map.tsx): what it groups, counts,
@@ -163,6 +166,27 @@ describe('a language\'s books', () => {
     const none: BookSummary = { ...base, recorded: 0, done: 0, feedback: 0, mine: 0 };
     expect(bookRowWords(none, 'all').sub).toBe('Not started');
     expect(bookRowWords({ ...none, waiting: true }, 'all').sub).toBe('Waiting to be divided');
+  });
+
+  it('says one done passage in the singular, in the Filter sheet and on a book row (LAN-648)', () => {
+    // Why: Spanish said "1 listos" and Portuguese "1 prontas"; the done count chooses the word.
+    const luke = summarizeBooks(entries, 'all', new Set()).find((b) => b.key === 'luk')!;
+    const said = (done: number) => [homeSummary(prog({ total: 97, recorded: 6, done, waiting: 2 })), bookRowWords({ ...luke, total: 97, recorded: 6, done }, 'all').sub];
+    const forms: Record<string, [one: string, two: string]> = {
+      es: ['1 listo', '2 listos'], pt: ['1 pronta', '2 prontas'], fr: ['1 terminé', '2 terminés'], hi: ['1 पूरा', '2 पूरे'],
+      ne: ['१ सकियो', '२ सकिए'], sw: ['1 kimekamilika', '2 vimekamilika'], am: ['1 ተከናውኗል', '2 ተከናውነዋል']
+    };
+    try {
+      for (const [code, [one, two]] of Object.entries(forms)) {
+        addCatalog(code as 'es', JSON.parse(readFileSync(join(__dirname, `../src/i18n/${code}.json`), 'utf8')) as object);
+        showLanguage(code as 'es');
+        for (const words of said(1)) expect(words.split(/ · |, |፣ /), code).toContain(one);
+        for (const words of said(2)) expect(words.split(/ · |, |፣ /), code).toContain(two);
+      }
+    } finally {
+      showLanguage('en');
+    }
+    expect(said(1)).toEqual(['6 of 97 recorded · 1 done · 2 with reviewers', '6 of 97 recorded, 1 done']);
   });
 
   it('knows an outline language: passages in no book and none waiting', () => {

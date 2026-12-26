@@ -21,6 +21,16 @@ describe("a script's English in another language", () => {
     expect(finds('FIA passages', 'Passagens do FIA')).toBe(true);
   });
 
+  // Without this the Portuguese trailer stops where it asks the Peer check team (LAN-532).
+  it('finds a Portuguese button that joins "a" with the article of the name after it', async () => {
+    vi.stubEnv('TUTORIAL_LANGUAGE', 'pt');
+    vi.resetModules();
+    const { uiPattern } = await import('./ui');
+    const ask = uiPattern('passage.published.askTarget');
+    expect(['Pedir à equipe Peer check', 'Pedir a Ruth', 'Pedir ajuda'].map((shown) => ask.test(shown))).toEqual([true, true, false]);
+    expect(uiPattern('passage.published.askTarget', { target: 'Ruth' }).source).toBe('^Pedir a Ruth$');
+  });
+
   it('finds a line that counts in each of the language\'s forms, with a number or without one', async () => {
     vi.stubEnv('TUTORIAL_LANGUAGE', 'ar');
     vi.resetModules();

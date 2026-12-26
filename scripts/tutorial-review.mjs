@@ -55,7 +55,7 @@ import { oidcToken } from './gh.mjs';
 import { checkFix, checkResults, checkVet, codeRefusal, cut, dispatchTestFilm, FIX_BOT, clearKind, fixBranch, fixedElsewhere, fixPull, fixRefusal, fixScope, github, ID, isObj, makes, oldPathsOf, OPEN_HOURS, openPull, openPullOf, openVerdict, pathsOf, prStateOf, refilm, REPO, TEST_WAIT_MINUTES, testVerdict, VIDEO, wordsRefusal, WORDS_FILE } from './tutorial-review-fix.mjs';
 
 // What the tests and the watch import from here about an accepted change lives in tutorial-review-fix.mjs.
-export { addedLines, clearKind, checkFix, checkResults, checkVet, CODE_REFUSED, codeRefusal, FILM_PIPELINE, FIX_LIMITS, FIXABLE, fixBranch, fixedElsewhereOf, fixPull, fixRefusal, fixScope, github, makes, namedFiles, oldPathsOf, OPEN_HOURS, openPull, openPullOf, openVerdict, pathsOf, pictureLabel, picturesMarkdown, prStateOf, refilmInputs, TEST_WAIT_MINUTES, testLanguages, testVerdict, wordsRefusal } from './tutorial-review-fix.mjs';
+export { addedLines, clearKind, checkFix, checkResults, checkVet, CODE_REFUSED, codeRefusal, FILM_PIPELINE, FIX_LIMITS, FIXABLE, fixBranch, fixedElsewhereOf, fixPull, fixRefusal, fixScope, github, landedInstead, makes, namedFiles, oldPathsOf, OPEN_HOURS, openPull, openPullOf, openVerdict, pathsOf, pictureLabel, picturesMarkdown, prStateOf, refilmInputs, TEST_WAIT_MINUTES, testLanguages, testVerdict, wordsRefusal } from './tutorial-review-fix.mjs';
 
 /** How often Claude tries one change, as the approved flow has it. */
 const FIX_TRIES = videoTries(FLOW);

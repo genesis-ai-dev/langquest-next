@@ -23,6 +23,7 @@ import { View } from 'react-native';
 import type { Ctx } from '../shell/ctx';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { Disclosure, Field, Group, Header, IconBtn, Ico, PrimaryBtn, Row, Screen, SearchField, SectionLabel, Sheet, SmallBtn, Toggle } from '../ui/kit';
 import { C, space } from '../ui/theme';
 import { Text } from '../ui/text';
@@ -307,18 +308,21 @@ function FieldSheet(props: { ctx: Ctx; languageView: boolean; field: KeyTermFiel
       {hasChoices ? (
         <>
           <SectionLabel label={t('keyWordFields.add.choices')} />
-          {choices.map((c, i) => (
+          {choices.map((c, i) => {
+            const nth = t('keyWordFields.add.choicePlaceholder', { n: formatNumber(i + 1) });
+            return (
             <HelpRow key={c.optionId} of="keyWordFields.choiceDraft">
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
                 <View style={{ flex: 1 }}>
-                  <Field testID={`kwf-choice-${i}`} value={c.label} onChangeText={(v) => setChoice(c.optionId, v)} placeholder={t('keyWordFields.add.choicePlaceholder', { n: i + 1 })}
-                    accessibilityLabel={t('keyWordFields.add.choicePlaceholder', { n: i + 1 })} autoCapitalize="sentences" help={t('keyWordFields.add.choiceHelp')} />
+                  <Field testID={`kwf-choice-${i}`} value={c.label} onChangeText={(v) => setChoice(c.optionId, v)} placeholder={nth}
+                    accessibilityLabel={nth} autoCapitalize="sentences" help={t('keyWordFields.add.choiceHelp')} />
                 </View>
-                <IconBtn name="trash" label={t('keyWordFields.add.removeChoice', { choice: c.label.trim() || t('keyWordFields.add.choicePlaceholder', { n: i + 1 }) })} help={t('keyWordFields.add.removeChoiceHelp')}
+                <IconBtn name="trash" label={t('keyWordFields.add.removeChoice', { choice: c.label.trim() || nth })} help={t('keyWordFields.add.removeChoiceHelp')}
                   bg="transparent" color={C.muted} disabled={choices.length <= 1} onPress={() => setChoices((cs) => cs.filter((x) => x.optionId !== c.optionId))} />
               </View>
             </HelpRow>
-          ))}
+            );
+          })}
           <SmallBtn label={t('keyWordFields.add.addChoice')} icon="plus" help={t('keyWordFields.add.addChoiceHelp')}
             onPress={() => setChoices((cs) => [...cs, { optionId: newChoiceId(), label: '' }])} />
         </>
