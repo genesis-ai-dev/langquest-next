@@ -20,7 +20,7 @@ export function ReviewFooter(props: { r: Reviewing }) {
     return (
       <>
         {hint ? <Text style={[txt.smMuted, styles.center]}>{hint}</Text> : null}
-        <PrimaryBtn label={t('review.screen.sendFeedback')} icon="send" disabled={off} busy={busy} onPress={() => void save('needs_changes')} />
+        <PrimaryBtn help={t('help.stock.sendReview')} label={t('review.screen.sendFeedback')} icon="send" disabled={off} busy={busy} onPress={() => void save('needs_changes')} />
       </>
     );
   }
@@ -29,7 +29,7 @@ export function ReviewFooter(props: { r: Reviewing }) {
     return (
       <>
         {unheard ? <Text style={[txt.smMuted, styles.center]}>{t(unheard === 'offline' ? 'review.screen.notOnPhoneYet' : 'review.screen.notUploadedYet')}</Text> : null}
-        <PrimaryBtn label={nextLabel(next)} icon="right" disabled={!!unheard} onPress={goNext} />
+        <PrimaryBtn help={t('help.stock.nextStep')} label={nextLabel(next)} icon="right" disabled={!!unheard} onPress={goNext} />
       </>
     );
   }
@@ -42,7 +42,7 @@ export function ReviewFooter(props: { r: Reviewing }) {
         {qi > 0 ? <IconBtn name="arrowL" label={t('review.screen.previousQuestion')} help={t('review.screen.previousQuestionHelp')} onPress={r.previous} /> : null}
         <SkipBtn onPress={() => (q.required && !answeredHere ? r.setSkipFor(q.q.id) : goNext())} />
         <View style={{ flex: 1 }}>
-          <PrimaryBtn label={last ? nextLabel(next ?? r.stages[r.at]!) : t('review.screen.nextQuestion')} icon="right"
+          <PrimaryBtn label={last ? nextLabel(next ?? r.stages[r.at]!) : t('review.screen.nextQuestion')} icon="right" help={last ? t('help.stock.nextStep') : t('help.stock.nextQuestion')}
             disabled={!canLeave(q, r.captured.answers, skipped, r.voice)} onPress={goNext} />
         </View>
       </View>

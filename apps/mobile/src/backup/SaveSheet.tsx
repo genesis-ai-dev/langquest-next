@@ -184,7 +184,7 @@ export function SaveSheet(props: {
         <CancelWork onCancel={work.cancel} cancelling={work.cancelling} />
       ) : (
         <>
-          {tryAgain ? <PrimaryBtn label={t('common.tryAgain')} busy={busy === 'update'} onPress={mode === 'update' ? () => update() : () => { setProblem(null); setStep('password'); }} />
+          {tryAgain ? <PrimaryBtn label={t('common.tryAgain')} help={t('help.details.tryAgain')} busy={busy === 'update'} onPress={mode === 'update' ? () => update() : () => { setProblem(null); setStep('password'); }} />
             : restoreFirst ? <PrimaryBtn label={t('backup.restore')} help={t('backup.restoreHelp')} onPress={props.onRestore} /> : null}
           {tryAgain || restoreFirst ? <GhostBtn label={t('common.done')} help={t('backup.doneHelp')} onPress={props.onClose} />
             : <PrimaryBtn label={t('common.done')} help={t('backup.doneHelp')} onPress={props.onClose} />}

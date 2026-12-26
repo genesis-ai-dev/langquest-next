@@ -20,11 +20,11 @@ export function MomentSheet(props: {
   return (
     <Sheet visible title={t('backTranslation.noteAtPart', { time: formatClock(props.atMs), part: formatNumber(props.part + 1) })}
       sub={props.checkedBy ? t('backTranslation.noteSub', { check: props.checkedBy }) : t('backTranslation.noteSubNext')} onClose={props.onClose}
-      footer={<PrimaryBtn label={t('backTranslation.addNote')} disabled={!text.trim() && !spoken} onPress={() => props.onSave(text.trim(), spoken)} />}>
+      footer={<PrimaryBtn help={t('help.stock.addNote')} label={t('backTranslation.addNote')} disabled={!text.trim() && !spoken} onPress={() => props.onSave(text.trim(), spoken)} />}>
       {props.spokenTaken
         ? <Text style={txt.smMuted}>{t('backTranslation.oneSpokenNote')}</Text>
         : <VoiceNote ctx={props.ctx} label={t('common.sayIt')} hash={props.hash} onChange={(h) => props.onHash(h)} />}
-      <Field value={text} onChangeText={setText} placeholder={t('backTranslation.typeNoMatch')} multiline />
+      <Field help={t('help.stock.typeOwnWords')} value={text} onChangeText={setText} placeholder={t('backTranslation.typeNoMatch')} multiline />
     </Sheet>
   );
 }

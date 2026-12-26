@@ -135,7 +135,7 @@ export function RestoreSheet(props: { actorId: string; language: LanguageHandle;
         <CancelWork onCancel={work.cancel} cancelling={work.cancelling} />
       ) : step === 'done' ? (
         <>
-          {again ? <PrimaryBtn label={t('common.tryAgain')} onPress={() => setStep(from)} />
+          {again ? <PrimaryBtn label={t('common.tryAgain')} help={t('help.details.tryAgain')} onPress={() => setStep(from)} />
             : canSend && outcome !== 'ok' ? <PrimaryBtn label={t('backup.send.title')} icon="upload" help={t('backup.send.what')} onPress={() => setStep('send')} /> : null}
           {canSend && outcome === 'ok' ? <GhostBtn label={t('backup.send.title')} icon="upload" help={t('backup.send.what')} onPress={() => setStep('send')} /> : null}
           {again || (canSend && outcome !== 'ok') ? <GhostBtn label={t('common.done')} help={t('backup.doneHelp')} onPress={props.onClose} />

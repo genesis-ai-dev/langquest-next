@@ -56,7 +56,7 @@ function KeepPage(props: { ctx: Ctx; v: PassageView; review: ReviewView; source:
       <View style={{ paddingVertical: space.xxl }}>
         <BigVoice ctx={ctx} label={t('passage.keep.tapAndSay')} hash={hash} onChange={(h) => setHash(h)} />
       </View>
-      <Field value={text} onChangeText={setText} placeholder={t('common.orTypeIt')} multiline />
+      <Field help={t('help.stock.typeNote')} value={text} onChangeText={setText} placeholder={t('common.orTypeIt')} multiline />
     </Screen>
   );
 }

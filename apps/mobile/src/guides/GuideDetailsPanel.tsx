@@ -92,7 +92,7 @@ export function DetailsPanel(props: { ctx: Ctx; draft: GuideDraft; dispatch: Dis
       <Field label={t('guides.details.credit')} value={draft.credit} onChangeText={(v) => set({ credit: v })}
         placeholder={t('guides.details.creditPlaceholder', { year: formatNumber(new Date().getFullYear(), { useGrouping: false }) })} autoCapitalize="sentences"
         help={t('guides.details.creditHelp')} />
-      <Field label={t('guides.details.source')} value={draft.source} onChangeText={(v) => set({ source: v })} placeholder={t('guides.details.sourcePlaceholder')} autoCapitalize="sentences" />
+      <Field help={t('help.stock.guideSource')} label={t('guides.details.source')} value={draft.source} onChangeText={(v) => set({ source: v })} placeholder={t('guides.details.sourcePlaceholder')} autoCapitalize="sentences" />
     </View>
   );
 }

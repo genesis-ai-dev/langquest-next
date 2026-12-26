@@ -36,7 +36,7 @@ export function WhatShouldChange(props: { ctx: Ctx; r: Reviewing }) {
           </View>
         ) : <BigMic language={ctx.language} label={t('review.screen.tapAndSpeak')} onClip={(clip) => change({ saidForChange: true, feedback: clip })} />}
         {typeFeedback || comment ? (
-          <Field value={comment} onChangeText={(text) => change({ saidForChange: true, comment: text })} placeholder={logged ? t('review.screen.typeWhatPeopleUnderstood') : t('review.screen.typeWhatWorked')} multiline testID="feedback-text" />
+          <Field help={t('help.stock.typeFeedback')} value={comment} onChangeText={(text) => change({ saidForChange: true, comment: text })} placeholder={logged ? t('review.screen.typeWhatPeopleUnderstood') : t('review.screen.typeWhatWorked')} multiline testID="feedback-text" />
         ) : <LinkBtn label={t('common.orTypeIt')} help={t('review.screen.orTypeHelp')} style={{ alignSelf: 'center' }} onPress={() => change({ typeFeedback: true })} />}
       </Centre>
       {evidence ? (
