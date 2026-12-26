@@ -1,5 +1,5 @@
 import {
-  askedOfLines, defaultOfflineScope, downloadWorkOf, evictableOf, filePlan, filesHereOf, filePlanOf, keptTake, keptVerdict, lostFilesOf, offlineCountsOf,
+  askedOfLines, defaultOfflineScope, downloadWorkOf, evictableOf, filePlan, filesHereOf, filePlanOf, finishedEvictableOf, finishedOf, keptTake, neededBeside, keptVerdict, lostFilesOf, offlineCountsOf,
   offlineSummaryOf, referencedBlobs, replacedParts, unboundId, unitsAskedOf, uploadWorkOf, playedParts, voiceFormat, workedBy,
   type BlobRef, type FilePlan, type LanguageState, type LostFilesView, type OfflineReasons, type OfflineSummary, type UnitOffline
 } from '@langquest-next/core';
@@ -61,12 +61,27 @@ export class LanguageFiles {
     return new Set(hashes.filter((h) => !plan.refs.has(h) && !plan.verdict(h)?.stored));
   }
 
-  /** Files the server has that these passages need and this phone does not. */
-  async download(present: ReadonlySet<string>, scope: ReadonlySet<string>): Promise<BlobRef[]> {
+  /**
+   * Files the server has that these passages need and this phone does not. When they come to more than `room`,
+   * the person's finished passages wait (`finished`): the phone cleared their files to make room, or would next.
+   */
+  async download(present: ReadonlySet<string>, scope: ReadonlySet<string>, chosen: ReadonlySet<string> = new Set(), room = Infinity): Promise<BlobRef[]> {
     const plan = await this.plan({ units: scope });
     const list = downloadWorkOf(plan, present, scope);
     this.sizes = new Map(list.map((r) => [r.hash, plan.verdict(r.hash)?.size ?? 0]));
-    return list;
+    let bytes = 0;
+    for (const size of this.sizes.values()) bytes += size;
+    if (bytes <= room) return list;
+    const finished = this.finished(scope, chosen);
+    if (finished.length === 0) return list;
+    const waits = new Set(finished);
+    const needed = neededBeside(plan, scope, finished);
+    return list.filter((ref) => !waits.has(ref.unitId) || needed.has(ref.hash));
+  }
+
+  /** The passages of `scope` that are finished and that the person did not choose to keep, oldest first (core `finishedOf`). */
+  private finished(scope: ReadonlySet<string>, chosen: ReadonlySet<string>): string[] {
+    return finishedOf(this.client.passageLines(), [...scope].filter((u) => !chosen.has(u)));
   }
 
   /** Files this phone may delete to make room: the server has them and no kept passage needs them. */
@@ -74,18 +89,39 @@ export class LanguageFiles {
     return evictableOf(await this.plan({ units: scope, hashes: present }), present, scope, localSizes);
   }
 
+  /** After those, and only for want of free space: the files of the person's own finished passages, confirmed at the size they have here (core `finishedEvictableOf`). */
+  async clearable(present: ReadonlySet<string>, scope: ReadonlySet<string>, chosen: ReadonlySet<string>, localSizes: ReadonlyMap<string, number>): Promise<BlobRef[]> {
+    const finished = this.finished(scope, chosen);
+    if (finished.length === 0) return [];
+    return finishedEvictableOf(await this.plan({ units: scope, hashes: present }), present, scope, finished, localSizes);
+  }
+
   /** How much of each of these passages' audio is on this phone. */
   async byUnit(unitIds: readonly string[], present: ReadonlySet<string>, actorId: string, chosen: ReadonlySet<string>): Promise<Map<string, UnitOffline>> {
     return offlineCountsOf(await this.plan({ units: unitIds }), unitIds, present, chosen, await this.reasons(actorId));
   }
 
-  /** What a person keeps, counted from one plan: why, each kept passage's audio, and the whole at a glance. */
-  async offline(present: ReadonlySet<string>, actorId: string, chosen: ReadonlySet<string>): Promise<{ mine: ReadonlySet<string>; counted: Map<string, UnitOffline>; summary: OfflineSummary }> {
-    const why = await this.reasons(actorId);
-    const units = new Set(why.mine);
+  /**
+   * What a person keeps, counted from one plan: why, each kept passage's audio, and the whole at a glance. A finished
+   * passage they chose is kept by that choice, so they can take it back. One they only worked on, with recordings
+   * missing that wait for room (`download`), is not kept: nothing brings them, so its button offers the download.
+   */
+  async offline(present: ReadonlySet<string>, actorId: string, chosen: ReadonlySet<string>, room = Infinity): Promise<{ mine: ReadonlySet<string>; counted: Map<string, UnitOffline>; summary: OfflineSummary }> {
+    const { mine: own, asked } = await this.reasons(actorId);
+    const units = new Set(own);
     for (const u of chosen) units.add(u);
     const plan = await this.plan({ units });
-    return { mine: why.mine, counted: offlineCountsOf(plan, units, present, chosen, why), summary: offlineSummaryOf(plan, present, chosen, why) };
+    const count = (mine: ReadonlySet<string>) => ({
+      mine, counted: offlineCountsOf(plan, new Set([...mine, ...chosen]), present, chosen, { mine, asked }), summary: offlineSummaryOf(plan, present, chosen, { mine, asked })
+    });
+    const byChoice = finishedOf(this.client.passageLines(), [...chosen].filter((u) => own.has(u)));
+    const all = count(without(own, byChoice));
+    if (all.summary.bytesToFetch <= room) return all;
+    const away = this.finished(own, chosen).filter((u) => {
+      const c = all.counted.get(u);
+      return !!c && c.toFetch > (c.shared?.toFetch.length ?? 0);
+    });
+    return away.length ? count(without(all.mine, away)) : all;
   }
 
   /**
@@ -212,4 +248,12 @@ export class LanguageFiles {
       return here && keptCopy ? keptVerdict(keptCopy, here) : here ?? keptCopy ?? undefined;
     }, played);
   }
+}
+
+/** A set less some of its members: the same set when there are none to take away. */
+function without(set: ReadonlySet<string>, gone: readonly string[]): ReadonlySet<string> {
+  if (gone.length === 0) return set;
+  const out = new Set(set);
+  for (const x of gone) out.delete(x);
+  return out;
 }

@@ -376,7 +376,7 @@ export class LanguageSession {
       ...common,
       // Rule 10: by scope, never the whole language. Scope is the actor's
       // own units plus what they explicitly chose to keep offline.
-      work: () => around('download', async () => plan.download(this.here(), await this.scope())),
+      work: () => around('download', async () => plan.download(this.here(), await this.scope(), this.current.keptUnits, this.roomForFinished())),
       transfer: (ref) => {
         // A file that cannot fit is not fetched: on a phone its bytes came before the write failed, at every
         // retry. It waits on the backoff ladder like any failure, and is counted for field diagnostics.
@@ -608,7 +608,8 @@ export class LanguageSession {
    * the passages play it. Said before a whole book is kept, so the size is
    * known before the tap. `freeable`: the bytes this device would free for
    * them by itself when space ran short (level 1: files here that the server
-   * has and no kept passage would need, these passages kept too), so a book
+   * has and no kept passage would need, these passages kept too, and the
+   * person's own finished passages), so a book
    * is not refused for want of room the device would make. Nothing is kept
    * by asking.
    */
@@ -618,8 +619,9 @@ export class LanguageSession {
     const scope = new Set(await this.scope());
     for (const unitId of unitIds) scope.add(unitId);
     const sizes = this.o.files.sizes();
-    const freeable = (await this.plan.evictable(present, scope, sizes)).reduce((bytes, ref) => bytes + (sizes.get(ref.hash) ?? 0), 0);
-    return { ...cost, freeable };
+    const chosen = new Set([...this.current.keptUnits, ...unitIds]);
+    const free = [...await this.plan.evictable(present, scope, sizes), ...await this.plan.clearable(present, scope, chosen, sizes)];
+    return { ...cost, freeable: free.reduce((bytes, ref) => bytes + (sizes.get(ref.hash) ?? 0), 0) };
   }
 
   /** Each of these passages' audio files on this device, by hash: what the Sync screen's list of kept passages adds the sizes of. */
@@ -815,11 +817,36 @@ export class LanguageSession {
     }
   }
 
-  /** Level 1: files the server still has that no kept passage needs, largest first, so the fewest go. */
+  /**
+   * Level 1: files the server still has that no kept passage needs, largest first, so the fewest go. Where all of them
+   * would leave too little free space, then the person's own finished passages, and no more of those than the space
+   * asks for: the cap on the store frees from this list too, and never takes them on its own
+   * (docs/decisions/2026-12-26-a-phone-short-of-room-clears-finished-passages.md).
+   */
   private async level1(scope: ReadonlySet<string>): Promise<BlobRef[]> {
     const sizes = this.o.files.sizes();
-    const list = await this.plan.evictable(this.here(), scope, sizes);
-    return [...list].sort((a, b) => (sizes.get(b.hash) ?? 0) - (sizes.get(a.hash) ?? 0));
+    const list = [...await this.plan.evictable(this.here(), scope, sizes)].sort((a, b) => (sizes.get(b.hash) ?? 0) - (sizes.get(a.hash) ?? 0));
+    const free = this.o.files.freeBytes?.() ?? null;
+    if (free === null) return list;
+    let short = this.o.limits.minFreeBytes - free;
+    for (const ref of list) short -= sizes.get(ref.hash) ?? 0;
+    if (short <= 0) return list;
+    for (const ref of await this.plan.clearable(this.here(), scope, this.current.keptUnits, sizes)) {
+      if (short <= 0) break;
+      list.push(ref);
+      short -= sizes.get(ref.hash) ?? 0;
+    }
+    return list;
+  }
+
+  /**
+   * Bytes that finished passages' missing recordings may come to and still be fetched: what is free above twice what
+   * recording keeps, so one cleared to make room does not come back only to be cleared again. No limit where the device
+   * cannot say (a browser).
+   */
+  private roomForFinished(): number {
+    const free = this.o.files.freeBytes?.() ?? null;
+    return free === null ? Infinity : free - 2 * this.o.limits.minFreeBytes;
   }
 
   /**
@@ -871,7 +898,7 @@ export class LanguageSession {
   /** What did not change stays the same object, so only what shows a passage whose count moved is drawn again. */
   private async countOffline(): Promise<void> {
     // The window's published copy of the files here (`presentSoon`), not another copy per recount.
-    const { mine, counted, summary } = await this.plan.offline(this.current.present, this.o.actorId, this.current.keptUnits);
+    const { mine, counted, summary } = await this.plan.offline(this.current.present, this.o.actorId, this.current.keptUnits, this.roomForFinished());
     // "On this device" is a passage's rows as well as its audio (decisions.md 147): one a first download has not reached is not ready.
     let waiting = 0;
     for (const [u, x] of counted) {
