@@ -48,7 +48,8 @@ below). A draft changes nothing until a pull request puts it in that file
 | `signs.ts` | "Show throughput": the colors, the numbers and the legend |
 | `looks.ts` | Claude's warnings in that panel, and the button "Look now" |
 | `stuck.ts` | the rules of both: the order of a list, the next runs, which time or share has which color, and the stages to look at first. No drawing |
-| `chat.ts`, `prompt.ts` | the talk with Claude in the page; what Claude knows and its tools |
+| `chat.ts`, `prompt.ts` | the conversations with Claude in the page; what Claude knows and its tools |
+| `talk.ts` | one conversation: its messages, its words and its question |
 | `full.ts` | the map on the whole screen: the button at the top right, or the key `F` |
 | `teamCard.ts` | the card "Send to the fix team" in the talk |
 | `tools.ts` | the tools as they run on the GitHub machine, on a copy of the map. `npm run build:map` writes them to `src/generated/mapTools.mjs` |
@@ -418,6 +419,20 @@ with the team's Claude plan
 The status under a question is the one that every chat of the dashboard
 shows (`apps/admin/src/pageWork.ts`): each step with its clock, what Claude
 does now, and the usual time, from the last 20 answers.
+
+### More than one conversation
+
+"New conversation" above the chat starts an empty one. Claude then reads no
+message of the others, only the map as it is now. The map, its drafts and the
+words in the field stay. The clock beside the button lists the earlier
+conversations, by their first message, and a press goes back to one.
+
+- An answer goes on while a person is in another conversation, and a short
+  message says when it ends. Each question has its own machine, so two
+  conversations can have an answer at the same time. Their changes go on the
+  same map; a change that does not fit any more says so.
+- The conversations are in the page only (`talk.ts`), as the chat always was:
+  they are gone after a reload.
 
 ### Send to the fix team
 
