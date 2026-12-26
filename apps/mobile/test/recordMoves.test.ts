@@ -378,7 +378,7 @@ describe('asking a check\'s team or a person in Portuguese (i18n/ownWords.ts, LA
       return {
         button: button(), again: button(record('TRANS', 'P-NEEDS').p),
         offline: sentText(target, sendTargetLabel(target, name), true), sent: sentText(target, sendTargetLabel(target, name)),
-        row: teamSteps(recordPathInput({ p: after.p, kinds: after.kinds, me: after.me, name, teamName: teamNameIn(after.v.state) })).find((s) => s.kindId === 'peer')!.status,
+        row: teamSteps(recordPathInput({ p: after.p, kinds: after.kinds, me: after.me, name, teamName: teamNameIn(after.v.state, after.kinds) })).find((s) => s.kindId === 'peer')!.status,
         history: describeEntry(entry, { p: after.p, kinds: after.kinds, name, anchor: () => '' }).title,
         toRecord: t('passage.record.entry.askedToRecord', { who: sendTargetLabel(target, name) }),
         waiting: waitingWho({ what: 'review', ...input }, { name, checkName: () => 'Peer check' })
@@ -392,7 +392,7 @@ describe('asking a check\'s team or a person in Portuguese (i18n/ownWords.ts, LA
       button: 'Pedir à equipe Peer check', again: 'Pedir à equipe Peer check de novo',
       offline: 'Pedido à equipe Peer check. Chega quando este aparelho estiver conectado.',
       sent: 'Enviado para a equipe Peer check: qualquer pessoa da equipe vai ver em Meu trabalho',
-      row: 'pedida à equipe Peer check', toRecord: 'Pediu à equipe Peer check para gravar', waiting: 'a equipe Peer check'
+      row: 'pedida à equipe Verificação por colega', toRecord: 'Pediu à equipe Peer check para gravar', waiting: 'a equipe Peer check'
     });
     expect(said.history).toMatch(/^Pediu à equipe Peer check: /);
   });
