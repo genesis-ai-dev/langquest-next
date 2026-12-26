@@ -729,10 +729,14 @@ if (tutorial.before) {
   if (first) await handlesOf(first).catch(async (error: unknown) => { await keepFailure('failed-start'); throw error; });
   await sleep(4000); // the first pull settles the bell and the lists
 }
-// A row's download button is pale grey until the app has worked out what this device keeps, and green from then on: no
-// video opens on the grey ones (LAN-536).
-await page.getByRole('button', { name: asIs(new RegExp(`^(?:${['offline.summary.checking', 'offline.needsConnection'].map((key) => escape(uiText(key))).join('|')})$`)) }).locator('visible=true').first()
-  .waitFor({ state: 'hidden', timeout: 30_000 }).catch(() => undefined);
+// A row's download button is pale until its files are on this device, and green from then on: no video opens on the pale
+// ones (LAN-536). One look is not enough, as a button goes from checking to downloading by way of a moment between.
+const paleButton = page.getByRole('button', { name: asIs(new RegExp(`^(?:(?:${['offline.summary.checking', 'offline.needsConnection'].map((key) => escape(uiText(key))).join('|')})$|${escape(uiText('offline.downloading'))})`)) }).locator('visible=true').first();
+const greenBy = Date.now() + 30_000;
+for (let still = 0; still < 4 && Date.now() < greenBy; still++) {
+  if (await paleButton.isVisible().catch(() => false)) still = -1;
+  await sleep(400);
+}
 
 const frames: { file: string; t: number }[] = [];
 let t0 = 0;
