@@ -449,6 +449,17 @@ describe('Fix it: the agent team fixes the app for a suggestion (docs/decisions/
     expect(card(board(code({ app: asked({ fix: record({ decision: 'merge', reason: null }), refilmAt: at(30), refilmPr: 640, filmedAt: at(25) }) })))).toBeUndefined();
   });
 
+  it('sees a fix that another pull request landed in the place of the team\'s own', () => {
+    const pull = (number: number, mergedAt: string | null, issues = ['LAN-400']) => ({ number, title: 'x', url: 'u', state: mergedAt ? 'merged' as const : 'open' as const, mergedAt, issues });
+    const waits = code({ app: asked({ notes: [note({ answeredAt: at(3), result: 'changed' })], fix: record({ reason: 'decision', why: 'Two places fit the button.' }) }) });
+    expect(card(board(waits, [pull(700, at(1))]))).toMatchObject({ who: 'claude', app: { stage: 'merged', pr: 700 } });
+    // One that merged before the fix was written, or names another issue, is not it.
+    expect(card(board(waits, [pull(700, at(4))]))).toMatchObject({ who: 'you', app: { stage: 'yours', pr: 640 } });
+    expect(card(board(waits, [pull(700, at(1), ['LAN-401'])]))).toMatchObject({ who: 'you', app: { stage: 'yours', pr: 640 } });
+    // The team made no change, and a person changed it another way.
+    expect(card(board(code({ app: asked({ notes: [note({ answeredAt: at(3), result: 'answered', answer: 'The app is right.' })] }) }), [pull(700, at(1))]))).toMatchObject({ who: 'claude', app: { stage: 'merged', pr: 700 } });
+  });
+
   it('follows a fault that Claude\'s look handed over: nobody is asked, in any language, until a choice is left', () => {
     const film = code({ language: null, app: asked({ byClaude: true, handed: true, notes: [note({ claude: true, takenAt: at(4), tries: 1 })], fix: record({ decision: 'none', reason: 'checks', pr: null }) }) });
     const repeat = suggestion({ id: 's2', kind: 'screen', language: 'es', problem: 's1' });

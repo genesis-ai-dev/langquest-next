@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { addedLines, AUDIENCE, API, changesOf, CHANGES_MAX, checkFix, checkResults, checkVet, codeRefusal, FILM_PIPELINE, FIX_LIMITS, FIXABLE, fixBranch, fixPull, fixRefusal, fixScope, fixedElsewhereOf, TEST_WAIT_MINUTES, testLanguages, testVerdict, wordsRefusal, knownPictures, namedFiles, OPEN_HOURS, openVerdict, pictureLabel, refilmInputs, pictureOf, picturePlaces, PICTURE_LIMITS, picturesMarkdown, prOf, prStateOf, problemsOf, runUrl, withPictures, withRun } from './tutorial-review.mjs';
+import { addedLines, AUDIENCE, API, changesOf, CHANGES_MAX, checkFix, checkResults, checkVet, codeRefusal, FILM_PIPELINE, FIX_LIMITS, FIXABLE, fixBranch, fixPull, fixRefusal, fixScope, fixedElsewhereOf, TEST_WAIT_MINUTES, testLanguages, testVerdict, wordsRefusal, knownPictures, namedFiles, OPEN_HOURS, openVerdict, pictureLabel, landedInstead, refilmInputs, pictureOf, picturePlaces, PICTURE_LIMITS, picturesMarkdown, prOf, prStateOf, problemsOf, runUrl, withPictures, withRun } from './tutorial-review.mjs';
 import { FIXES_PATH, PICTURES_PATH, REVIEW_PATH, REVIEW_RULE } from '../apps/web/worker/tutorialReview';
 import { FIXABLE_KINDS, parseReview, PICTURE_MAX } from '../server/tutorialFeedback';
 
@@ -498,6 +498,16 @@ describe('tutorial-review.mjs', () => {
       // A suggestion for every language films the nightly list.
       expect(refilmInputs([{ tutorial: 'consultant-check', language: 'fr' }, { tutorial: 'record-a-passage', language: null }])).toEqual({ languages: '', videos: 'consultant-check record-a-passage' });
       expect(refilmInputs([{ tutorial: '../x; rm', language: 'fr; rm' }, { tutorial: 'a', language: 'fr' }])).toEqual({ languages: 'fr', videos: 'a' });
+    });
+
+    it('finds the pull request that landed a fix in the place of the agent team\'s closed one', () => {
+      const closed = { number: 640, created_at: '2026-12-20T10:00:00Z', head: { ref: 'user-issue/lan-40' } };
+      const pull = (number: number, title: string, merged_at: string | null, body = '') => ({ number, title, body, merged_at });
+      const day = (n: number) => `2026-12-${n}T10:00:00Z`;
+      expect(landedInstead(closed, [pull(700, 'Two faults of the films', day(22), 'Fixes LAN-40'), pull(701, 'LAN-40: again', day(23))])).toBe(700);
+      // Not merged, merged before the fix was written, another issue, or the closed one itself.
+      expect(landedInstead(closed, [pull(700, 'LAN-40', null), pull(699, 'LAN-40', day(19)), pull(701, 'LAN-400', day(22)), pull(640, 'LAN-40', day(22))])).toBeNull();
+      expect(landedInstead({ ...closed, head: { ref: 'claude/x' } }, [pull(700, 'LAN-40', day(22))])).toBeNull();
     });
 
     it('reads the files Claude named in why a change failed', () => {
