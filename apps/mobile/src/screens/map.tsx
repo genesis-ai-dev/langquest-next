@@ -29,6 +29,7 @@ import { useBookOffline } from '../sync/useGroupOffline';
 import { indexesFor } from '../sync/indexes';
 import { useOrgSummary } from '../reports/useOrgSummary';
 import { Card, Chip, ChipRow, EmptyState, Group, Header, HelpInfo, Ico, PrimaryBtn, Screen, SearchField, SectionLabel, Sheet, ShowMore } from '../ui/kit';
+import { mirroredOnWeb } from '../ui/alwaysLtr';
 import { txt } from '../ui/textStyles';
 import { useLayout, useOpenDetail, useOrgInChrome } from '../ui/useLayout';
 import { mayWriteLibrary } from '../library/model';
@@ -96,7 +97,7 @@ function FunnelRows(props: { progress: LanguageProgress; stepNames?: string[] })
     <View style={{ gap: space.sm }}>
       <View accessible accessibilityRole="progressbar"
         accessibilityLabel={clauses(rows.map((r) => t('map.funnel.item', { label: r.label, n: fmt(r.n), total: fmt(p.total) })))}
-        style={{ height: h, borderRadius: h, backgroundColor: C.bg, overflow: 'hidden' }}>
+        style={[{ height: h, borderRadius: h, backgroundColor: C.bg, overflow: 'hidden' }, mirroredOnWeb()]}>
         {layers.map((r) => (
           <View key={`${r.label}-${r.i}`} style={{
             position: 'absolute', left: 0, top: 0, bottom: 0, minWidth: h, borderRadius: h,
