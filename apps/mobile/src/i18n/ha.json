@@ -709,6 +709,9 @@
       "referenceHelp": "Yana buɗe Littattafai Masu Tsarki, jagororin nazari, tambayoyi da muhimman kalmomin da ake ba masu fassara.",
       "flowsHelp": "Yana buɗe hanyoyin da ake duba naɗe-naɗe, da wacce kowane harshe yake amfani da ita.",
       "rolesHelp": "Yana buɗe matsayai, da abin da kowanne yake bari mutum ya yi.",
+      "connect": "Haɗa manhaja",
+      "connectSub": "Yi mabuɗin shiga",
+      "connectHelp": "Yana buɗe shafi inda za ku yi mabuɗin shiga na wata manhaja, da adireshi da misali.",
       "counts": {
         "study_one": "Jagorar nazari {{count, number}}",
         "study_other": "Jagororin nazari {{count, number}}",
@@ -4490,6 +4493,8 @@
       "backAgainToLeave": "Danna Koma sake don fita daga LangQuest",
       "languageExplorer": "Harsunan duniya da lambobinsu",
       "languageExplorerNewTab": "Harsunan duniya da lambobinsu, yana buɗewa a sabon shafi",
+      "connect": "Haɗa",
+      "connectNewTab": "Haɗa manhaja: yi mabuɗin shiga, yana buɗewa a sabon shafi",
       "tabBadge": "{{tab}}, {{badge, number}}",
       "badgeMax": "{{max, number}}+"
     },

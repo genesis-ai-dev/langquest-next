@@ -716,6 +716,9 @@
       "referenceHelp": "Ouvre les Bibles, guides d’étude, questions et mots clés proposés aux traducteurs.",
       "flowsHelp": "Ouvre les façons de vérifier les enregistrements, et celle que chaque langue utilise.",
       "rolesHelp": "Ouvre les rôles, et ce que chacun permet de faire.",
+      "connect": "Connecter une application",
+      "connectSub": "Créer un jeton d’accès",
+      "connectHelp": "Ouvre une page où vous créez un jeton d’accès pour une autre application, avec l’adresse et un exemple.",
       "counts": {
         "study_one": "{{count, number}} guide d’étude",
         "study_many": "{{count, number}} guides d’étude",
@@ -4632,6 +4635,8 @@
       "backAgainToLeave": "Appuyez encore sur Retour pour quitter LangQuest",
       "languageExplorer": "Langues du monde et leurs codes",
       "languageExplorerNewTab": "Langues du monde et leurs codes, s’ouvre dans un nouvel onglet",
+      "connect": "Connecter",
+      "connectNewTab": "Connecter une application : créer un jeton d’accès, s’ouvre dans un nouvel onglet",
       "tabBadge": "{{tab}}, {{badge, number}}",
       "badgeMax": "{{max, number}}+"
     },
