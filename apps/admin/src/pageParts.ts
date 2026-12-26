@@ -38,6 +38,7 @@ import { MINE_CSS, MINE_LOGIC, MINE_SCRIPT } from './pageMine';
 import { SUMMARY_CSS, SUMMARY_LOGIC, SUMMARY_SCRIPT } from './pageSummary';
 import { BLOCKS_CSS, BLOCKS_LOGIC, BLOCKS_SCRIPT, WIDTH_CSS } from './pageBlocks';
 import { LOADING_CSS, LOADING_SCRIPT } from './pageLoading';
+import { GROWTH_CSS, GROWTH_LOGIC, GROWTH_SCRIPT } from './pageGrowth';
 import { UPLOADS_CSS, UPLOADS_LOGIC, UPLOADS_SCRIPT } from './pageUploads';
 import { RLINE_CSS, RLINE_LOGIC } from './pageReleaseLine';
 import { RLINE_SCRIPT } from './pageReleaseLineDraw';
@@ -62,7 +63,7 @@ import { GLANCE, METRICS } from './sources/history';
 export const CSS_PARTS: readonly string[] = [
   BASE_CSS,
   SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS, IX_CSS,
-  CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
+  CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, GROWTH_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
   SEND_CSS, STEPS_CSS, WORK_CSS, LIVE_CSS, TRACK_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
   LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, VS_CSS, VR_CSS, LIMIT_CSS, PLAN_CSS, SM_CSS
 ];
@@ -137,6 +138,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   LISTS_SCRIPT, CODE_SCRIPT, EXPO_SCRIPT, METERS_SCRIPT,
   heading('the Uploads page: recordings and files from every organization and language (pageUploads.ts)'),
   UPLOADS_LOGIC, UPLOADS_SCRIPT,
+  heading('new people and who stays, on the People and organizations page (pageGrowth.ts)'),
+  GROWTH_LOGIC, GROWTH_SCRIPT,
   heading('what a chart says under the pointer: a line and its values (pageHover.ts)'),
   HOVER_LOGIC, HOVER_SCRIPT,
   heading('the button that makes the menu small and whole again (pageShell.ts)'),
