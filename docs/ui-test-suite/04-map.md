@@ -53,6 +53,8 @@ Expected:
   with a clock count of 2 (P-SUBMITTED and P-BT are with reviewers), a bar,
   and a legend: "Recorded", the four step names (a lock on "Consultant
   Check") and "Done".
+- The bar fills from the left in English and from the right in Arabic, as
+  the book bars on a language's map do (LAN-649).
 - Bravo's card has a download icon and "Open it to bring it onto this
   device" (or "{n} passages · as of {ago}" when the server has figures).
 - Tapping Alpha opens its map with a Back arrow to "Progress".
