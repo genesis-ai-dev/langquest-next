@@ -17,7 +17,7 @@ stuck.
 | `agent-executor.md` | on demand, one Todo issue per run | code, through a pull request the merge queue lands once its checks pass (outside guarded paths), issue status up to Verifying |
 | `post-deploy-smoke.md` | every 15 minutes | issue comments, Outage, a revert through a pull request the merge queue lands |
 | `deploy-watchdog.md` | hourly | issue comments, and an issue for a hosted database behind main or a server job in trouble |
-| `do-memory-canary.md` (proposed, not running) | after each production Worker deploy | comments on LAN-33, and an issue when a large organization's Durable Object fails or is reset for memory |
+| `do-memory-canary.md` (proposed, not running) | after each production Worker deploy | comments on an issue of its own, and an issue when a large organization's Durable Object fails or is reset for memory |
 
 The watch for user issues is not a routine here: it runs in GitHub Actions
 every 15 minutes (`.github/workflows/user-issues.yml`, decisions.md 202) and

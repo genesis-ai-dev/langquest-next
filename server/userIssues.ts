@@ -1,4 +1,4 @@
-import { DIAGRAM, EMAIL, FAMILIES, ISSUE_LABEL, ISSUE_PREFIX, KEY, LESSON_MAX, maskLogLine, PLAN_TEXT } from '../scripts/watch-model.mjs';
+import { DIAGRAM, EMAIL, FAMILIES, ISSUE_LABEL, ISSUE_PREFIX, KEY, LESSON_MAX, maskLogLine, parseChosenSteps, PLAN_TEXT, type ChosenSteps } from '../scripts/watch-model.mjs';
 import { FLOW_LIMITS } from './flow';
 import { REPOSITORY } from './tutorialFeedback';
 
@@ -1069,13 +1069,9 @@ export function parseSavedLogs(input: unknown): SavedLogs {
  * 20261214180000_user_issue_note_steps.sql): what Claude read the message as (`kind`, its own words) and
  * each step with its state. scripts/user-issues-steps.mjs sends them each time Claude changes them.
  */
-export const STEP_STATES = ['waiting', 'running', 'done', 'skipped'] as const;
-export const NOTE_STEPS_MAX = { steps: 12, words: 120, kind: 80 } as const;
-export interface NoteSteps {
+export interface NoteSteps extends ChosenSteps {
   runUrl: string;
   issue: string;
-  kind: string | null;
-  steps: { words: string; state: (typeof STEP_STATES)[number] }[];
 }
 
 /** Claude's steps for an issue's notes, checked. Throws a LookedError for what is wrong. */
@@ -1085,17 +1081,5 @@ export function parseNoteSteps(input: unknown): NoteSteps {
   if (typeof runUrl !== 'string' || !RUN.test(runUrl)) throw new LookedError('runUrl: a run of this repository\'s workflow');
   const issue = input['issue'];
   if (typeof issue !== 'string' || !ISSUE.test(issue)) throw new LookedError('issue: a Linear issue (LAN-12)');
-  const kind = absent(input['kind']) || input['kind'] === '' ? null : input['kind'];
-  if (kind !== null && (typeof kind !== 'string' || kind.length > NOTE_STEPS_MAX.kind || EMAIL.test(kind))) throw new LookedError(`kind: at most ${NOTE_STEPS_MAX.kind} characters, no address`);
-  const raw = input['steps'];
-  if (!Array.isArray(raw) || raw.length < 1 || raw.length > NOTE_STEPS_MAX.steps) throw new LookedError(`steps: a list of 1 to ${NOTE_STEPS_MAX.steps}`);
-  const steps = raw.map((x, n) => {
-    if (!isObj(x)) throw new LookedError(`steps[${n}]: an object`);
-    const words = x['words'];
-    if (typeof words !== 'string' || !words.trim() || words.length > NOTE_STEPS_MAX.words || EMAIL.test(words)) throw new LookedError(`steps[${n}].words: 1 to ${NOTE_STEPS_MAX.words} characters, no address`);
-    const state = x['state'];
-    if (!(STEP_STATES as readonly unknown[]).includes(state)) throw new LookedError(`steps[${n}].state: one of ${STEP_STATES.join(', ')}`);
-    return { words: words.trim(), state: state as NoteSteps['steps'][number]['state'] };
-  });
-  return { runUrl, issue, kind: kind as string | null, steps };
+  return { runUrl, issue, ...parseChosenSteps(input, (m) => new LookedError(m)) };
 }

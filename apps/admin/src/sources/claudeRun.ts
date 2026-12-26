@@ -37,7 +37,7 @@ interface ClaudeRun {
   /** The run, or null when none started yet for the instruction. */
   run: { id: number; url: string; status: string; conclusion: string | null; createdAt: string } | null;
   stages: RunStage[];
-  /** Claude's own steps for the message, when it wrote them (index.ts adds them from the database). */
+  /** Claude's own steps for the message or the question, when it wrote them (index.ts adds them from the database). */
   plan?: NotePlan | null;
   /** When GitHub was read. */
   readAt: string;
@@ -45,6 +45,9 @@ interface ClaudeRun {
 
 /** The note's steps, from the database (migration 20261214180000_user_issue_note_steps.sql). */
 export const NOTE_STEPS_SQL = `select diag.ops_user_issue_note_steps($1::text, $2::timestamptz) as v`;
+
+/** The same for a question on a card or a page (migration 20261226211500_claudes_own_steps.sql). */
+export const QUESTION_STEPS_SQL = `select diag.ops_card_question_steps($1::text, $2::timestamptz) as v`;
 
 /** The steps as the page may show them: only what has the shape the Worker kept; null for anything else. */
 export function planOf(raw: unknown): NotePlan | null {
@@ -146,8 +149,9 @@ export function questionStages(run: Pick<GhRun, 'created_at' | 'status'>, job: G
   });
 }
 
-/** `issue` null: a question on a card or a page. */
-interface RunAsk { issue: string | null; since: number; run: number | null }
+/** `issue` null: a question on a card or a page, `card`. */
+interface RunAsk { issue: string | null; card: string | null; since: number; run: number | null }
+const CARD = /^(line|page):[^\u0000-\u001f\u007f]{1,200}$/;
 /** What the page may ask: the issue (or a question on a card), when the instruction was sent, and the run that took it when the page knows it. */
 export function runAsk(params: URLSearchParams): RunAsk | { error: string } {
   const issue = params.get('question') === '1' ? null : params.get('issue') ?? '';
@@ -156,7 +160,10 @@ export function runAsk(params: URLSearchParams): RunAsk | { error: string } {
   if (issue !== null && !ISSUE.test(issue)) return { error: 'issue is an issue such as LAN-12' };
   if (!Number.isFinite(since) || since < Date.now() - 6 * 3_600_000) return { error: 'since is a time in the last 6 hours' };
   if (run !== null && !/^[0-9]{1,15}$/.test(run)) return { error: 'run is the number of a run' };
-  return { issue, since, run: run === null ? null : Number(run) };
+  // A page loaded before the questions had steps names no card: its question shows none.
+  const card = issue === null ? params.get('card') : null;
+  if (card !== null && !CARD.test(card)) return { error: 'card is a card or a page of the dashboard' };
+  return { issue, card, since, run: run === null ? null : Number(run) };
 }
 
 /** Reads the run and its jobs on GitHub. */

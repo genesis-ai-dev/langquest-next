@@ -78,10 +78,18 @@ describe('the workflow', () => {
   });
 
   it('copies its scripts before Claude, and runs them from the copy after', () => {
-    const copy = yml.indexOf('cp scripts/card-questions.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/issues-door.mjs scripts/claude-plan.mjs scripts/claude-usage.mjs "$RUNNER_TEMP/ask/"');
+    const copy = yml.indexOf('cp scripts/card-questions.mjs scripts/card-questions-steps.mjs scripts/chosen-steps.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/issues-door.mjs scripts/claude-plan.mjs scripts/claude-usage.mjs "$RUNNER_TEMP/ask/"');
     expect(copy).toBeGreaterThan(0);
     expect(copy).toBeLessThan(yml.indexOf('anthropics/claude-code-action'));
     expect(yml).not.toMatch(/run: node scripts\//);
+  });
+
+  it('starts what sends Claude\'s steps to the page before Claude, and stops it after', () => {
+    const at = (words: string) => yml.indexOf(words);
+    expect(at('card-questions-steps.mjs" start .questions')).toBeGreaterThan(at('card-questions.mjs" fetch .questions'));
+    expect(at('card-questions-steps.mjs" start .questions')).toBeLessThan(at('name: Claude answers'));
+    expect(at('card-questions-steps.mjs" stop')).toBeGreaterThan(at('name: Claude answers'));
+    expect(at('card-questions-steps.mjs" stop')).toBeLessThan(at('name: Claude looks them up'));
   });
 
   it('gives the first Claude a shell for git, the read gate and the word check only, and the second the web and no shell', () => {

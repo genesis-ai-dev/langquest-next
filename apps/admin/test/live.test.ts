@@ -93,7 +93,7 @@ describe('the run of an instruction, read from GitHub (sources/claudeRun.ts)', (
   it('takes only an issue, a time in the last 6 hours, and a run number', () => {
     const q = (s: string) => runAsk(new URLSearchParams(s));
     const now = new Date().toISOString();
-    expect(q('issue=LAN-12&since=' + now)).toEqual({ issue: 'LAN-12', since: Date.parse(now), run: null });
+    expect(q('issue=LAN-12&since=' + now)).toEqual({ issue: 'LAN-12', card: null, since: Date.parse(now), run: null });
     expect(q('issue=LAN-12&since=' + now + '&run=47976516050')).toMatchObject({ run: 47976516050 });
     expect(q('issue=lan-12&since=' + now)).toHaveProperty('error');
     expect(q('issue=LAN-12&since=2020-01-01T00:00:00Z')).toHaveProperty('error');
