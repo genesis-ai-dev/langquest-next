@@ -394,7 +394,7 @@ describe('asking a check\'s team or a person in Portuguese (i18n/ownWords.ts, LA
       sent: 'Enviado para a equipe Peer check: qualquer pessoa da equipe vai ver em Meu trabalho',
       row: 'pedida à equipe Verificação por colega', toRecord: 'Pediu à equipe Peer check para gravar', waiting: 'a equipe Peer check'
     });
-    expect(said.history).toMatch(/^Pediu à equipe Peer check: /);
+    expect(said.history).toMatch(/^Pediu à equipe Verificação por colega: /);
   });
 
   it('keeps "a" before a person\'s name', () => {
