@@ -15,7 +15,7 @@
 // 06-recording-long.spec.ts (REC-030, ten minutes of recording).
 import { randomUUID } from 'node:crypto';
 import { commands, derivePassage, draftsBy, type LanguageState } from '@langquest-next/core';
-import type { Browser, BrowserContext, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { asPhone } from '../asPhone';
 import {
   chip, coveredCorners, deletePart, swipePart, deviceLog, expectIdle, expectUploaded, expectParts, holdPart, installMicControl, lastComposed, leaveSession, mic, openWorkspace, draftParts, partCount, partsTitle,
@@ -25,7 +25,7 @@ import {
 import { clientAs, send } from './fixture';
 import { act, langAs, openLabel, recordNotUploaded, untouchedPassage } from './reviewing-helpers';
 import { caughtUp, keepOnDevice } from './sync-helpers';
-import { en, say as words } from './account-helpers';
+import { catalog, en, say as words } from './account-helpers';
 import {
   back, button, byId, expect, expectNothingRefused, expectSyncIdle, expectToast, openAs, openPassage, primary, screenText, syncNow, tab, test, text, waitForApp,
   type UiWorld
@@ -122,6 +122,34 @@ test('REC-003 Continue recording opens the draft already on the device', async (
   await expect(page.getByLabel('Part 3. Recording next')).toBeVisible();
   await expect(publishButton(page)).not.toHaveAttribute('aria-disabled', 'true');
   await expect(text(page, 'Tap the red button and speak. Pause between parts: each part is kept by itself.')).toHaveCount(0);
+});
+
+test('REC-066 In Burmese, the parts cards keep room round their two lines', async ({ page }) => {
+  const w = world();
+  const my = catalog('my');
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'my'));
+  await openAs(page, w, 'TRANS');
+  await openPassage(page, w, 'P-DRAFT');
+  await primary(page).click();
+  const part3 = words(my, 'recording.parts.part', { n: 3 });
+  const status = words(my, 'recording.recorder.recordingNext');
+  const next = page.getByLabel(words(my, 'recording.recorder.nextLabel', { part: part3, status })).locator('visible=true').first();
+  await expect(next).toBeVisible();
+  // Closed, the card of the parts is its head alone: a title and the count under it.
+  await button(page, words(my, 'recording.recorder.hideParts')).click();
+  const parts = button(page, words(my, 'recording.recorder.showParts')).locator('xpath=..');
+  await expect(parts).toBeVisible();
+  /** The least room between the card's box, inside its border, and a title over a second line. */
+  const room = (card: Locator, title: string) => card.evaluate((el, words) => {
+    const over = [...el.querySelectorAll<HTMLElement>('*')].find((e) => !e.children.length && e.textContent === words)!;
+    // The line Noto Sans Myanmar draws at 17 pt; the machine that runs this may not have the font.
+    over.style.lineHeight = '38px';
+    const box = el.getBoundingClientRect();
+    const border = parseFloat(getComputedStyle(el).borderTopWidth);
+    return Math.min(over.getBoundingClientRect().top - box.top, box.bottom - over.nextElementSibling!.getBoundingClientRect().bottom) - border;
+  }, title);
+  expect(await room(next, part3), 'the next part\'s card').toBeGreaterThanOrEqual(4);
+  expect(await room(parts, words(my, 'recording.parts.range', { first: 1, last: 2 })), 'the card of the parts').toBeGreaterThanOrEqual(4);
 });
 
 // ---- Recording parts ----------------------------------------------------------------

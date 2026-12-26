@@ -90,6 +90,21 @@ Expected:
 - The footer reads "Part 3", and "Done" is enabled.
 - The "Tap the red button and speak…" hint is not shown.
 
+### REC-066 In Burmese, the parts cards keep room round their two lines
+Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+LAN-653: a Burmese line is almost twice as tall as a Latin one, and the second line of the next part's card ran into the card's border.
+
+Preconditions:
+- As REC-003, with the app in Burmese.
+
+Steps:
+1. Open P-DRAFT and tap its main button ("Continue recording").
+2. Tap the arrow on the parts' card, "Hide the parts".
+
+Expected:
+- The next part's card (Part 3, "Recording next") and the closed card of the parts show both their lines whole, with room between the words and the border above and below. The web test gives the titles the height a Burmese font draws, since the machine may have none.
+
 ---
 
 ## Recording parts
