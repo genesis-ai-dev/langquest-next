@@ -9,7 +9,7 @@ const files = (n: number, from = 0): UnsentFile[] => Array.from({ length: n }, (
   const i = from + k;
   return { hash: (i % 256).toString(16).padStart(2, '0') + i.toString(16).padStart(62, '0'), format: 'm4a' };
 });
-const sorted = (list: readonly UnsentFile[] | null) => (list ?? []).map((f) => f.hash).sort();
+const sorted = (list: readonly { hash: string }[] | null) => (list ?? []).map((f) => f.hash).sort();
 
 /** A store that keeps what each write held. */
 function store() {
