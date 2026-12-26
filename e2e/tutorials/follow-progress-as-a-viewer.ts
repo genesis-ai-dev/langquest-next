@@ -30,6 +30,11 @@ export const followProgressAsAViewer: Tutorial = {
     },
     {
       screen: 'status_home',
+      part: (page) => page.getByRole('tab', { name: 'Map' }).locator('visible=true').first(),
+      say: 'To come back here, tap Map at the bottom.'
+    },
+    {
+      screen: 'status_home',
       part: lumariCard,
       say: 'Each language has a bar. The further a passage has come through its checks, the darker its part of the bar.'
     },

@@ -27,7 +27,7 @@ import { SCRIPTS } from './all';
 import { steadyWords } from './look';
 import { installTutorialMic } from './mic';
 import { installPlaybackTap } from './playback';
-import { findInFilmLanguage } from './ui';
+import { asIs, escape, findInFilmLanguage, uiText } from './ui';
 import { WORLD_VOICES } from './voices';
 import type { Focus } from './camera';
 import type { Box, Step } from './tutorial';
@@ -729,6 +729,10 @@ if (tutorial.before) {
   if (first) await handlesOf(first).catch(async (error: unknown) => { await keepFailure('failed-start'); throw error; });
   await sleep(4000); // the first pull settles the bell and the lists
 }
+// A row's download button is pale grey until the app has worked out what this device keeps, and green from then on: no
+// video opens on the grey ones (LAN-536).
+await page.getByRole('button', { name: asIs(new RegExp(`^(?:${['offline.summary.checking', 'offline.needsConnection'].map((key) => escape(uiText(key))).join('|')})$`)) }).locator('visible=true').first()
+  .waitFor({ state: 'hidden', timeout: 30_000 }).catch(() => undefined);
 
 const frames: { file: string; t: number }[] = [];
 let t0 = 0;

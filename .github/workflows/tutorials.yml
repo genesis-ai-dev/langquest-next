@@ -200,11 +200,13 @@ jobs:
         run: bash scripts/ci-background.sh start export env FILM_PHONE=1 NO_SPEECH_MODEL=1 npm run export:web -w mobile -- development
       - uses: ./.github/actions/playwright
         with: { browsers: chromium }
-      # compose.ts puts a film together with ffmpeg; Noto has the letters of every app language.
+      # compose.ts puts a film together with ffmpeg; Noto has the letters of every app language. Playwright's packages
+      # bring GNU Unifont, a font of dots that Chromium takes for Arabic on a page in Burmese: the Arabic letters of the
+      # Burmese films were uneven (LAN-622), so it goes.
       - name: ffmpeg and the fonts
         run: |
           for try in 1 2 3; do
-            timeout 300 bash -c 'sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg fonts-noto-core' && exit 0
+            timeout 300 bash -c 'sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg fonts-noto-core && sudo apt-get remove -y -q fonts-unifont && fc-cache -f' && exit 0
             echo "::warning::Installing ffmpeg and the fonts did not finish within 5 minutes (try $try of 3); trying again."
             sudo pkill -f apt-get || true
             sudo dpkg --configure -a || true
