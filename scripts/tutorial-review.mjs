@@ -194,8 +194,8 @@ const onItsWay = (s) => s.decision === 'accepted' && makes(s) && !s.app && (!s.f
 
 /**
  * Every waiting problem the look left with no answer, and every answer that does not fit, each as a line Claude can
- * act on (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md). An answer is `accept`, `gone` or
- * `waits`. One `accept` or `waits` answers for the problem's repeats too, and so does a change on its way; `gone`
+ * act on (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md). An answer is `accept`, `gone`,
+ * `mended`, `keep` or `waits`; what each needs once the video was filmed again, tutorial-review-keep.mjs says. One `accept` or `waits` answers for the problem's repeats too, and so does a change on its way; `gone`
  * answers only for the suggestion it names, since the fault can be gone in one language and not in another. A fix in
  * the app, on its way or asked for here (`accept` with `app`), answers for the problem in every language. A
  * suggestion that an admin edited, or that a comment asked for, needs no answer: a person has it.
@@ -250,8 +250,8 @@ export function answerProblems(review, state) {
   entries(review, 'suggestions').forEach((s, n) => {
     if (NOTHING_LEFT.test(`${s?.title ?? ''}\n${String(s?.detail ?? '').split(/^For the fix:/m)[0]}`)) problems.push(`suggestions[${n}] asks for no change: ${shown(s.title)}. Leave it out. Put its films in mended, { "tutorial": ${JSON.stringify(s.tutorial ?? null)}, "sha": "<the change on main that mended it>" }.`);
   });
-  const places = [...named('accept'), ...named('gone'), ...named('waits'), ...named('mended').filter(Boolean)];
-  for (const id of new Set(places.filter((x, i) => x && places.indexOf(x) !== i))) problems.push(`${id} has more than one answer: name it once, in accept, gone, mended or waits.`);
+  const places = [...named('accept'), ...named('gone'), ...named('waits'), ...named('keep'), ...named('mended').filter(Boolean)];
+  for (const id of new Set(places.filter((x, i) => x && places.indexOf(x) !== i))) problems.push(`${id} has more than one answer: name it once, in accept, gone, mended, keep or waits.`);
   const waits = new Set([...named('waits'), ...named('mended')].map((id) => byId.get(id)).filter(Boolean).map(problemOf));
   const answered = new Set(places);
   for (const s of all) {
@@ -269,13 +269,8 @@ export function answerProblems(review, state) {
  */
 export async function toAnswer(state, films) {
   const { filmsToAnswer, settingsOf } = await import('../server/tutorialStages.ts');
-  const files = existsSync(films) ? readdirSync(films).filter((f) => /^status-[A-Za-z-]{2,12}\.json$/.test(f)).sort().flatMap((f) => {
-    try {
-      const s = JSON.parse(readFileSync(join(films, f), 'utf8'));
-      return typeof s?.language === 'string' && typeof s.at === 'string' && Array.isArray(s.videos) ? [s] : [];
-    } catch { return []; }
-  }) : [];
-  const all = filmsToAnswer(files, state.suggestions ?? [], Array.isArray(state.notUp) ? state.notUp : []);
+  const { statusFiles } = await import('./tutorial-review-gone.mjs');
+  const all = filmsToAnswer(statusFiles(films), state.suggestions ?? [], Array.isArray(state.notUp) ? state.notUp : []);
   return { films: all.slice(0, settingsOf(state.settings).lookFilms), waiting: all.length };
 }
 
@@ -315,6 +310,13 @@ async function goneChecked(review, state, films) {
   if (!entries(review, 'gone').length) return { gone: [], problems: [], unsaid: [] };
   const { provenGone } = await import('./tutorial-review-gone.mjs');
   return provenGone(entries(review, 'gone'), state.suggestions ?? [], films, { git, isAncestor });
+}
+
+/** The `keep` entries that hold, as `gone` ones, and a line for each answer a new film changes (tutorial-review-keep.mjs). */
+async function keepChecked(review, state, films) {
+  const { keptNow } = await import('./tutorial-review-keep.mjs');
+  const { statusFiles } = await import('./tutorial-review-gone.mjs');
+  return keptNow({ keep: entries(review, 'keep'), waits: entries(review, 'waits') }, state.suggestions ?? [], statusFiles(films));
 }
 
 /** The `mended` entries that hold, and a line for each that does not (tutorial-review-gone.mjs). */
@@ -479,7 +481,7 @@ async function check(dir) {
     const changes = JSON.parse(readFileSync(join(dir, 'changes.json'), 'utf8'));
     const { review, problems: pictureProblems } = withPictures(written, join(dir, 'films'), knownPictures(process.env.PICTURES_KNOWN));
     const mended = await mendedChecked(review, state, join(dir, 'films'));
-    problems = [...await problemsOf(review, state, changes, git('rev-parse', 'HEAD').trim(), process.env), ...pictureProblems, ...picturePlaces(review, state), ...mended.problems, ...filmProblems(review, (await toAnswer(state, join(dir, 'films'))).films, mended.films), ...(await goneChecked(review, state, join(dir, 'films'))).problems];
+    problems = [...await problemsOf(review, state, changes, git('rev-parse', 'HEAD').trim(), process.env), ...pictureProblems, ...picturePlaces(review, state), ...mended.problems, ...filmProblems(review, (await toAnswer(state, join(dir, 'films'))).films, mended.films), ...(await goneChecked(review, state, join(dir, 'films'))).problems, ...(await keepChecked(review, state, join(dir, 'films'))).problems];
   } catch (e) {
     problems = [`review.json could not be read: ${e instanceof Error ? e.message.slice(0, 200) : e}. Write it as one JSON object, as the skill says.`];
   }
@@ -563,6 +565,12 @@ async function send(dir) {
   if (named.gone !== undefined) {
     const { gone, problems: refused, unsaid } = await goneChecked(named, readJson(join(dir, 'state.json')), join(dir, 'films'));
     review.gone = gone;
+    for (const p of [...refused, ...unsaid]) console.log(`::warning title=Tutorial review::${p.replace(/[\r\n%]/g, ' ')}`);
+  }
+  if (named.keep !== undefined) {
+    const { kept, problems: refused, unsaid } = await keepChecked(named, readJson(join(dir, 'state.json')), join(dir, 'films'));
+    review.gone = [...(review.gone ?? []), ...kept];
+    delete review.keep;
     for (const p of [...refused, ...unsaid]) console.log(`::warning title=Tutorial review::${p.replace(/[\r\n%]/g, ' ')}`);
   }
   if (named.mended !== undefined) {

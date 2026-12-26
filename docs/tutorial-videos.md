@@ -259,7 +259,14 @@ corrected there. `nightly.ts`:
    (never in the manifest, so never to YouTube), and `status-<language>.json`
    names them under the video's `heldFilm`; the intake brings them into R2,
    so the dashboard's Film held card shows each still ringed and plays the
-   held film at its time
+   held film at its time. In the same look Claude also says of each problem of
+   that video that waits for an answer whether the new film still shows it
+   (`openPrompt`). The app's Worker gives the filming those problems
+   (`films-in.mjs --open`, `openItems` in `server/tutorialRefilm.ts`), and
+   `status-<language>.json` keeps the answers under the video's `open`: `there`,
+   `gone` or `unseen`, and why. An answer holds no film. A video that Claude
+   changes now is not filmed for another reason meanwhile, for a day at most:
+   the test film of that change is its new film
    (`docs/decisions/2026-11-24-a-held-film-shows-its-wrong-stills-and-plays-at-their-time.md`);
 4. writes the language's manifest, the films that did not change and the
    new ones that passed, each with what YouTube shows (`playlists.ts`) and
@@ -538,14 +545,21 @@ and Claude makes it with no person asked (decision 186, amended
 other than English (kind `code`). A fault of the app itself that a film
 shows goes to the agent team ("A fix in the app", below). Each look also answers every waiting
 suggestion about a video: `accept` when it is clear now, `gone` when its
-fault is no longer there, `waits` with what a person must choose, which its
-card shows. `check` lists each one left out
+fault is no longer there, `keep` when the video was filmed again and is good
+as it is, `waits` with what a person must choose, which its card shows. A
+question about a video's script or screens waits for a person only until that
+video is filmed again; then the look must answer it itself
+(`scripts/tutorial-review-keep.mjs`, `claudeDecides` in
+`server/tutorialRefilm.ts`,
+`docs/decisions/2026-12-26-each-filming-answers-the-open-problems.md`). `check`
+lists each one left out
 (`docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md`).
 A problem that is gone ends, and the Worker closes its issue with a comment
 that says why (`closeGone` in `apps/web/worker/fileSuggestion.ts`); it
 ends only when it is proven (`scripts/tutorial-review-gone.mjs`): a named
-change on main after the problem with a film newer than that change, or a
-film that stopped and now gets to its end; and a second Claude, with no
+change on main after the problem with a film newer than that change, a new
+film that the filming looked at for this very problem and that shows it right,
+or a film that stopped and now gets to its end; and a second Claude, with no
 tools, reads the fault beside that change and agrees. That a newer film
 passed the frame check is no proof. `check` holds the look against what the
 Worker takes and what is open; when the Worker would refuse it, or lose part

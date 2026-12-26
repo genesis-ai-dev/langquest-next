@@ -3,6 +3,7 @@
 // puts it there; nightly.ts films the video again only when it reads differently; put-in-release.ts keeps it when a
 // filming that began before the merge ends after it. Pure: no files, no git, no network.
 import type { Film, HeldFilm } from '../../server/tutorialIntakeModel';
+import type { FilmAnswer } from '../../server/tutorialRefilm';
 import type { Cause, Ref } from './why';
 
 /** What a test film's run says of each film it made, the held ones too: <out>/made-<language>.json. */
@@ -23,6 +24,8 @@ export interface StatusEntry {
   film: { sha256: string; filmedAt: string | null; commit: string | null; why: unknown } | null;
   why: unknown[]; slots: unknown[]; checked: unknown[];
   held?: string[]; heldFilm?: HeldFilm;
+  /** What the newest film shows of the video's problems that waited for an answer (server/tutorialRefilm.ts), and when it was made. */
+  open?: { at: string; answers: FilmAnswer[] };
   /** When this film came in, for one that is not of the file's own run (`at`): a test film. */
   at?: string;
   testFilm?: TestFilm;

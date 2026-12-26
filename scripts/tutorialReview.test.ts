@@ -25,7 +25,7 @@ describe('tutorial-review.mjs', () => {
     expect(yml).toContain('claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}');
     expect(yml).toContain('node scripts/tutorial-review.mjs fetch .tutorial-review');
     // After Claude, the script as checked out, from a copy made before Claude: Claude can write in the checkout.
-    const copy = yml.indexOf('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/tutorial-review-gone.mjs scripts/tutorial-review-test.mjs scripts/tutorial-review-group.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/flow.mjs scripts/flow-code.mjs scripts/flow.json scripts/gh.mjs scripts/claude-plan.mjs scripts/claude-usage.mjs "$RUNNER_TEMP/look/scripts/"');
+    const copy = yml.indexOf('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/tutorial-review-gone.mjs scripts/tutorial-review-keep.mjs scripts/tutorial-review-test.mjs scripts/tutorial-review-group.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/flow.mjs scripts/flow-code.mjs scripts/flow.json scripts/gh.mjs scripts/claude-plan.mjs scripts/claude-usage.mjs "$RUNNER_TEMP/look/scripts/"');
     expect(copy).toBeGreaterThan(0);
     // The copies hold every script they load, or the steps after Claude stop at an import.
     for (const [first, folder] of [['tutorial-review-gone', 'look/scripts'], ['tutorial-review-fix', 'fix'], ['tutorial-review-fix', 'vet']] as const) {
@@ -33,7 +33,7 @@ describe('tutorial-review.mjs', () => {
       const loads = (file: string): string[] => [...read(`scripts/${file}`).matchAll(/^import .*from '\.\/([\w-]+\.mjs)'/gm)].map((m) => m[1]!);
       for (const file of [`${first}.mjs`, 'tutorial-review.mjs', ...copied]) for (const needs of loads(file)) expect([...copied], `${file} in ${folder}`).toContain(needs);
     }
-    expect(yml).toContain('cp server/tutorialFeedback.ts server/tutorialStages.ts "$RUNNER_TEMP/look/server/"');
+    expect(yml).toContain('cp server/tutorialFeedback.ts server/tutorialStages.ts server/tutorialRefilm.ts "$RUNNER_TEMP/look/server/"');
     expect(copy).toBeLessThan(yml.indexOf('anthropics/claude-code-action'));
     expect(yml).toContain('node "$RUNNER_TEMP/look/scripts/tutorial-review.mjs" check .tutorial-review');
     expect(yml).toContain('node "$RUNNER_TEMP/look/scripts/tutorial-review.mjs" send .tutorial-review');

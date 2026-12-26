@@ -95,3 +95,8 @@ Amended (2026-12-24, Caleb Koster): a change for several faults of a
 video passes when at least one is gone and none is new, and its test film is
 the video's new film
 (`docs/decisions/2026-12-24-the-test-film-is-the-new-film.md`).
+
+Amended (2026-12-26, Caleb Koster): each filming looks for the open problems
+in the new film. Its answer that one is gone is proof when a second Claude
+agrees, and `keep` is a new answer
+(`docs/decisions/2026-12-26-each-filming-answers-the-open-problems.md`).
