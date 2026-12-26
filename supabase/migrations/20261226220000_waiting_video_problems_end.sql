@@ -41,6 +41,6 @@ with landed (issue, pr, at) as (values
 update ops.tutorial_suggestions s set app_refilm_at = l.at, app_refilm_pr = l.pr
 from landed l where s.issue = l.issue and s.app_asked_at is not null and s.app_refilm_at is null;
 
--- Two that the agent team made no pull request for: this change mends them, and the next films show it.
-update ops.tutorial_suggestions set app_refilm_at = now()
+-- Two that the agent team made no pull request for: this change (pull request 1581) mends them, and the next films show it.
+update ops.tutorial_suggestions set app_refilm_at = now(), app_refilm_pr = 1581
 where issue in ('LAN-622', 'LAN-637') and app_asked_at is not null and app_refilm_at is null;
