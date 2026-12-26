@@ -38,7 +38,7 @@ export const GROUPS = [
   { id: 'database', title: 'Database', src: 'Connections, cache, slow calls, largest tables, long transactions, and the Supabase project', parts: ['database', 'dbdetail', 'supabase'] },
   { id: 'traffic', title: 'Web traffic', src: 'Each Cloudflare Worker\'s requests, errors and latest build, and the app Worker\'s routes', parts: ['cloudflare', 'worker'] },
   { id: 'storage', title: 'Storage and cost', src: 'Backups, R2, files lost on phones, the nightly R2 check, growth against the plan and this month\'s usage', parts: ['storage', 'capacity'] },
-  { id: 'people', title: 'People and organizations', src: 'Counted, never named: accounts, activity, organizations, joining', wide: true, parts: ['people'] },
+  { id: 'people', title: 'People and organizations', src: 'Counted, never named: new people and who stays, accounts, activity, organizations, joining', wide: true, parts: ['people', 'growth'] },
   { id: 'uploads', title: 'Uploads', src: 'Recordings and files from every organization and language: the LangQuest Next app and LangQuest v2 through the v2 import. People are counted, never named', wide: true, parts: ['uploads'] },
   { id: 'timings', title: 'Verse timings', src: 'The batch run that times the verses of every Bible Brain recording FCBH has no timings for: how far it is, about when it ends, jobs that failed, and the samples people checked by ear', wide: true, parts: ['timings'] },
   { id: 'support', title: 'Support', src: 'Content reports, suspensions, deletions, blue checks, and what was done from this page', wide: true, parts: ['support'] },
@@ -60,7 +60,7 @@ export const PART_TITLES: Record<string, string> = {
 };
 
 /** Read as diag_reader in one call (/ops/api/ops). */
-export const OPS_IDS = ['fleet', 'safety', 'people', 'cron', 'dbdetail', 'push', 'worker', 'integrations', 'support', 'security', 'tutorials', 'videofeedback', 'userissues', 'userreports', 'contactemails', 'forwarding', 'research', 'nearby', 'uploads'] as const;
+export const OPS_IDS = ['fleet', 'safety', 'people', 'cron', 'dbdetail', 'push', 'worker', 'integrations', 'support', 'security', 'tutorials', 'videofeedback', 'userissues', 'userreports', 'contactemails', 'forwarding', 'research', 'nearby', 'uploads', 'growth'] as const;
 
 /** Each from its own call (/ops/api/<id>), like the providers. */
 export const OWN_CALL_IDS = ['expiry', 'storage', 'capacity', 'releases', 'container', 'adoption', 'videos', 'pipeline', 'nightly', 'claudeplan', 'roadmap', 'timings', 'issues'] as const;
@@ -87,6 +87,7 @@ export const OPS_SECTIONS = [
   { id: 'integrations', title: 'Integrations', src: 'Access tokens, device grants, webhooks, review links, the agent API' },
   { id: 'storage', title: 'Storage and backups', src: 'Supabase backups, R2, files lost on phones, the nightly R2 check' },
   { id: 'people', title: 'People and organizations', src: 'Counted, never named: accounts, activity, organizations, joining', wide: true },
+  { id: 'growth', title: 'New people and who stays', src: 'diag.ops_growth: people by the week they started, from LangQuest v2 or new, and the weeks they used the app, counted every hour (pg_cron langquest-ops-growth)', wide: true },
   { id: 'uploads', title: 'Uploads', src: 'diag.ops_uploads: recordings and files by the day they arrived and the day they were made, each language against its usual week, counted every 10 minutes (pg_cron langquest-ops-uploads)', wide: true },
   { id: 'support', title: 'Support queue', src: 'Content reports, suspensions, account deletions, blue checks' },
   { id: 'security', title: 'Security and limits', src: 'Global Viewers, limits hit, new credentials' },
