@@ -13,16 +13,18 @@ export function stageHtml(editor: Editor, stage: Stage): string {
   const kind = kindOf(map, stage.kind);
   const off = editor.free ? '' : ' disabled';
   if (editor.waiting.shows(stage)) return editor.waiting.tabsHtml(stage) + editor.waiting.listHtml(stage);
+  const videos = editor.videos, now = videos?.now(stage.id), past = videos?.past(stage.id);
   const main = kind.fields.find((f) => f.key === MAIN_FIELD[kind.like])!;
   return editor.waiting.tabsHtml(stage) + field('f_name', 'data-top="name"', stage.name, 'Name', off)
     + field('f_line', 'data-top="line"', stage.line, 'Line under the name', off, 'One short line')
+    + (past ? `<div id="v-now">${now}</div><div id="v-past">${past}</div>` : '')
     + `<div id="found">${foundHtml(editor, stage)}</div>`
     + `<h3>${esc(main.label)}</h3>${field(`f_${main.key}`, `data-setting="${main.key}"`, stage.settings[main.key], main.label, off, 'Write here')}`
     + (kind.like === 'check' ? rulesHtml(stage, off) : '')
     + howItDoes(editor, stage)
     + (kind.like === 'end' ? '' : exitsHtml(editor, stage, off))
     + `<h3>Settings</h3>${kind.fields.filter((f) => f !== main).map((f) => settingHtml(editor, stage, f, off)).join('')}<datalist id="whens">${WHEN.map((w) => `<option>${esc(w)}</option>`).join('')}</datalist>`
-    + (stage.adminCanChange ? `<p class="hint">An admin can change this on the dashboard today: ${esc(stage.adminCanChange.join(', ').toLowerCase())}.</p>` : '')
+    + (stage.adminCanChange && !now ? `<p class="hint">An admin can change this on the dashboard today: ${esc(stage.adminCanChange.join(', ').toLowerCase())}.</p>` : '')
     + (stage.where ? `<p class="hint">For a developer, this is now in: ${esc(stage.where)}</p>` : '')
     + `<p class="last"><button class="quiet" data-copy${off}>Copy</button><button class="quiet red" data-remove${off}>Remove</button></p>`;
 }

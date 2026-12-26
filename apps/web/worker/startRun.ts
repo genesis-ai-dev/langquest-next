@@ -5,7 +5,7 @@
  * an instruction on a user issue starts the watch (user-issues.yml), and a
  * question on a card starts card-questions.yml. Without this the message
  * waited for the next scheduled run, which GitHub starts 5 to 25 minutes late.
- * Run now on the Tutorial videos page start tutorial-review.yml
+ * Run now on the stages of the Videos and issues map start tutorial-review.yml
  * and tutorials.yml the same way: what each does on its schedule. The changes
  * of tutorial-review.yml are the one start with an input (`changes`)
  * (docs/decisions/2026-12-23-run-now-on-each-stage-of-the-tutorial-videos.md).

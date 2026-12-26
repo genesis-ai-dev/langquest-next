@@ -4,7 +4,7 @@ import fc from 'fast-check';
 import { page } from '../src/page';
 import { HELP } from '../src/pageHelp';
 import { VS_LOGIC } from '../src/pageVideoStages';
-import { STAGES, stageOf, videoStages, type StageRead, type VideoStages } from '../src/sources/videoStages';
+import { MAP_STAGE, placeCode, STAGES, stageOf, videoPlaces, videoStages, type StageRead, type VideoStages } from '../src/sources/videoStages';
 import { reviewRuns, type FixedSuggestion, type StatusFile, type VideoRow } from '../src/sources/videos';
 
 // The limits and the rules of a flow that stays as it is: the approved one changes with no code (testFlow.ts).
@@ -15,10 +15,8 @@ vi.mock('../../../scripts/flow.json', () => import('../../../scripts/testFlow.js
 
 interface Cards { pictures?: { picture: string; language?: string }[]; watch?: { label: string; links: { href: string }[] }[] }
 /** The page's own logic, as it runs there (pageVideoStages.ts VS_LOGIC). */
-const logic = new Function(`${VS_LOGIC}; return { STAGE, STAGE_KEYS, stFit, stSquares, stPerDay, stNext, stRuns, stTurns, stStep, stRun, stTubeFull, cardPicture };`)() as {
-  STAGE: Record<string, { name: string; how: string[] }>; STAGE_KEYS: string[];
-  stFit: (n: number, w: number, h: number) => { s: number; cols: number };
-  stSquares: (from: number, to: number, fit: { s: number; cols: number }, x: number, y: number) => string;
+const logic = new Function(`${VS_LOGIC}; return { STAGE, STAGE_KEYS, stageKey, stPerDay, stNext, stRuns, stTurns, stStep, stRun, stTubeFull, cardPicture };`)() as {
+  STAGE: Record<string, { id: string; name: string }>; STAGE_KEYS: string[]; stageKey: (id: string) => string | undefined;
   stPerDay: (st: VideoStages, key: string) => number;
   stNext: (key: string, now: number) => number | null;
   stRuns: (st: VideoStages, key: string, now: number, days: number) => { at: number; takes: number; left: number }[];
@@ -49,8 +47,18 @@ describe('the stage a video waits for', () => {
     expect(stageOf(row([['fails']]), 'rejected')).toBe('person');
     // Its change merged: the next filming shows whether it is gone.
     expect(stageOf(row([['held'], ['tonight']]), 'live')).toBeNull();
+    expect(stageOf(row([['held'], ['filming']]), 'live')).toBeNull();
     expect(stageOf(row([['upload']]), null)).toBeNull();
     expect(stageOf(row([['upload', 'bad']]), null)).toBe('person');
+  });
+
+  it('is a person only where a card waits for an answer, and else the filming (51 videos waited with no card on 2026-12-26)', () => {
+    for (const k of ['approve', 'fixFailed']) expect([stageOf(row([[k]]), null, true), stageOf(row([[k]]), null, false)]).toEqual(['person', null]);
+    const answered = suggestion({ decision: 'accepted', clear: true, madeAt: '2026-12-22T09:00:00Z', decidedAt: '2026-12-22T09:00:00Z', fix: { state: 'merged', pr: 1, at: '2026-12-22T10:00:00Z', run: null, note: null } });
+    const videos = [row([['held'], ['filming']]), row([['held'], ['upload']]), row([['fixFailed']])];
+    const st = stages({ videos, suggestions: [answered], asks: () => false });
+    expect(st.lines.person).toEqual([]);
+    expect(st.lines.film.map((x) => x[0])).toEqual([0, 1]);
   });
 
   it('puts a video in one line of the repair path at most, and in the lines of the filming and YouTube too', () => {
@@ -71,7 +79,7 @@ describe('the stage a video waits for', () => {
       const st = stages({ videos: all.map((ks, i) => row(ks.map((k) => [k]), { tutorial: 'v' + i })) });
       const path = (['look', 'person', 'change', 'test'] as const).flatMap((k) => st.lines[k].map((x) => x[0]));
       expect(new Set(path).size).toBe(path.length);
-      all.forEach((ks, i) => { if (ks.some((k) => ['fails', 'held', 'approve', 'fixFailed', 'merge', 'fixing', 'toFix'].includes(k)) && !ks.includes('tonight')) expect(path).toContain(i); });
+      all.forEach((ks, i) => { if (ks.some((k) => ['fails', 'held', 'approve', 'fixFailed', 'merge', 'fixing', 'toFix'].includes(k)) && !ks.includes('tonight')) expect([...path, ...st.lines.film.map((x) => x[0])]).toContain(i); });
       expect(st.up.now.length + st.up.old.length + st.up.none.length).toBe(all.length);
     }));
   });
@@ -80,6 +88,21 @@ describe('the stage a video waits for', () => {
     const st = stages({ videos: [row([['current', 'good']]), row([['held']]), row([['upload']], { film: { madeAt: AT, why: null, causes: [], up: false } }), row([['new']], { youtube: null, film: null })] });
     // A held film means the app changed: YouTube shows the film before it.
     expect(st.up).toEqual({ now: [0], old: [1, 2], none: [3] });
+  });
+});
+
+describe('a video\'s place', () => {
+  it('is a letter for each line it waits in, then what YouTube has', () => {
+    expect(placeCode(['tube', 'film', 'look'], 'old')).toBe('flyo');
+    expect(placeCode([], 'now')).toBe('n');
+    expect(placeCode(['person'], 'none')).toBe('px');
+  });
+
+  it('is not kept for a language whose nightly state could not be read, so a failed read is no move', () => {
+    const videos = [{ tutorial: 'a', language: 'en' }, { tutorial: 'a', language: 'es' }];
+    const board = { videos, languages: [{ language: 'en', statusAt: '2026-12-22T08:00:00Z' }, { language: 'es', statusAt: null }], stages: { codes: ['lo', 'n'] } };
+    expect(videoPlaces(board)).toEqual([['a', 'en', 'lo']]);
+    expect(videoPlaces({ videos, languages: board.languages })).toEqual([]);
   });
 });
 
@@ -128,14 +151,6 @@ describe('the drawing\'s numbers', () => {
   it('steps a setting inside its limits', () => {
     expect([logic.stStep('lookFilms', 30, 1), logic.stStep('lookFilms', 30, -1), logic.stStep('lookFilms', 10, -1), logic.stStep('lookFilms', 5, -1), logic.stStep('lookFilms', 5, 1), logic.stStep('lookFilms', 100, 1)]).toEqual([40, 20, 5, null, 10, null]);
     expect([logic.stStep('filmLanguages', 8, 1), logic.stStep('fixChanges', 1, -1), logic.stStep('fixChanges', 3, 1)]).toEqual([null, null, 4]);
-  });
-
-  it('draws a square for each video, inside the room it has', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 900 }), (n) => {
-      const fit = logic.stFit(n, 338, 138);
-      expect(Math.ceil(n / fit.cols) * (fit.s + 2) - 2).toBeLessThanOrEqual(138);
-      expect(logic.stSquares(0, n, fit, 0, 0).split('z').length - 1).toBe(n);
-    }));
   });
 
   it('gives a card its own picture, else a still of our own film, and never a picture from another site', () => {
@@ -192,8 +207,17 @@ describe('Run now on each stage (docs/decisions/2026-12-23-run-now-on-each-stage
 
 it('is on the page, with help, and no inline style', async () => {
   const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
-  for (const f of ['function videoStagesHtml(', 'function vsMap(', 'function vsCalendar(', 'function vsPanel(', "block('Where every video is'"]) expect(html).toContain(f);
+  for (const f of ['function videoStagesHtml(', 'function vsCalendar(', 'function svRun(', 'function svNow(', "block('When each stage works next'", 'href="#stages/videos"']) expect(html).toContain(f);
   expect(html).not.toMatch(/ style="/);
-  expect(HELP['Where every video is']).toBeTruthy();
+  expect(HELP['When each stage works next']).toBeTruthy();
   expect(logic.STAGE_KEYS).toEqual([...STAGES, 'up']);
+});
+
+it('names a stage of the real flow for each line of the videos, so that its link and its buttons find it', () => {
+  const flow = JSON.parse(readFileSync('scripts/flow.json', 'utf8')) as { stages: { id: string; area: string }[] };
+  const ids = flow.stages.filter((s) => s.area === 'videos').map((s) => s.id);
+  for (const [line, id] of Object.entries(MAP_STAGE)) {
+    expect(ids).toContain(id);
+    expect(logic.stageKey(id)).toBe(line);
+  }
 });

@@ -36,6 +36,27 @@ export interface Waits {
   days: number;
 }
 
+/**
+ * What only the dashboard knows of the stages of the videos, for today's map (src/pageStageVideos.ts): HTML in the
+ * dashboard's words, whose buttons have `data-video`. Each answers '' or null for a stage that is not one of them, and
+ * before the page has the videos.
+ */
+export interface VideoHost {
+  css: string;
+  /** On a stage's card: its button Run now, or why it cannot start now. */
+  run(stage: string): string;
+  /** In a stage's panel: Run now, and the number that an admin can set at once. */
+  now(stage: string): string;
+  /** In a stage's panel: its last 14 days, and on YouTube the videos by language. */
+  past(stage: string): string;
+  /** The picture and the words of what is wrong with a video that waits. */
+  problem(stage: string, id: string): { picture: string; words: string } | null;
+  /** What a button does. Answers whether a number of the flow is different now. */
+  press(button: Element): Promise<boolean>;
+  /** Loads the pictures in a part that was just drawn. */
+  drawn(root: Element): void;
+}
+
 /** Claude's last look for stuck work (scripts/stuck-look.mjs). `at` in seconds; `on` is `stage:yes`, `issue:LAN-1` or `video:<tutorial>/<language>`. */
 export interface Look { at: number; warnings: { on: string; see: string; do: string; now: boolean }[] }
 
@@ -133,6 +154,8 @@ export interface Host {
   threadLink(message: string): string;
   /** The address of an issue's page. */
   issueLink(issue: number): string;
+  /** Run now, the last days and the pictures of the stages of the videos. */
+  videos: VideoHost;
   /** Opens a video's window over the page. Answers false when the page does not have the videos yet. */
   openVideo(id: string): boolean;
   /** Starts Claude's look for stuck work now. Throws the reason in words. */

@@ -98,7 +98,7 @@ export class Hand {
   private press(ev: PointerEvent): void {
     const { editor } = this;
     const at = ev.target as HTMLElement | SVGElement;
-    if (ev.button > 1 || at.closest('.bar, #ltool, #walk, #look, #toast, #replay')) return;
+    if (ev.button > 1 || at.closest('.bar, #ltool, #walk, #look, #toast, #replay, .run')) return;
     editor.menus.close();
     if (ev.button === 1) ev.preventDefault();
     else if (this.drawing) { this.pressWhileDrawing(ev, this.drawing); return; }
