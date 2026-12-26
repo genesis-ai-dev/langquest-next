@@ -224,6 +224,8 @@ export interface AdminItem {
   reply?: { id: string; comment: string; original: string | null; text: string; english: string | null; link: string };
   /** For `fixFailed`: the instruction "Try again" sends, which names the change in full. */
   retry?: string;
+  /** For `fixFailed`: the suggestion "Keep the video as it is" ends, with no change. */
+  keep?: string;
   /** "Fix it" on this suggestion: the agent team changes the app (on a code suggestion, or a change to the video that failed). */
   fixApp?: string;
   /**
@@ -518,11 +520,13 @@ const TEST_FILM_SINCE = '2026-12-14T19:20:00Z';
 /**
  * The cards about one problem of a video, as one card (docs/decisions/2026-12-16-one-card-and-one-issue-for-each-video-problem.md):
  * a suggestion and those that repeat it (`problem`), an admin's instruction with the card it was sent from, and a
- * film held or failing in a language a suggestion of that video covers. The card that holds the answer leads, and
+ * film held or failing in a language a suggestion of that video covers. A suggestion about the video in every language
+ * covers a film only when it says something of that film (filmAnswer): made or seen in it since, or its change on the
+ * way. An older one may be about another fault. The card that holds the answer leads, and
  * says the facts of the whole problem; the others leave the list and are named in its `also`.
  */
 function groupProblems(admin: AdminItem[], suggestions: FixedSuggestion[], instructionFrom: Map<string, string>, status: Partial<Record<string, StatusFile>>,
-  videos: { tutorial: string; title: string; about?: string | null }[]): void {
+  videos: { tutorial: string; title: string; about?: string | null }[], now: number): void {
   const byId = new Map(suggestions.map((x) => [x.id, x]));
   const leadOf = (id: string): string => {
     const from = instructionFrom.get(id);
@@ -539,7 +543,8 @@ function groupProblems(admin: AdminItem[], suggestions: FixedSuggestion[], instr
     if (!a.tutorial || a.sid || !PROBLEM_KINDS.has(a.kind)) continue;
     const covering = [...keyOf.entries()].filter(([b]) => {
       const lang = b.sid ? byId.get(b.sid)?.language ?? null : null;
-      return b.tutorial === a.tutorial && (lang === null || lang === a.language);
+      return b.tutorial === a.tutorial && (lang === a.language || (lang === null && !!a.at && !!a.language
+        && filmAnswer({ tutorial: a.tutorial!, language: a.language, at: a.at }, suggestions.filter((x) => leadOf(x.id) === leadOf(b.sid!)), now)?.how === 'live'));
     }).sort(([x], [y]) => Number((x.sid ? byId.get(x.sid)?.language : null) !== a.language) - Number((y.sid ? byId.get(y.sid)?.language : null) !== a.language)
       || (y.at ?? '').localeCompare(x.at ?? ''))[0];
     keyOf.set(a, covering ? covering[1] : `film:${a.tutorial}`);
@@ -709,6 +714,9 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     .sort((a, b) => Number(b.fix?.state === 'merged') - Number(a.fix?.state === 'merged')).map((s) => [problemOf(s), s]));
   // A fix in the app mends the problem in every language: its repeats ask nobody until the next films show it.
   const inApp = new Map((feedback?.suggestions ?? []).filter((s) => s.app && (!s.app.filmedAt || now - Date.parse(s.app.filmedAt) < 3 * 24 * 3600_000)).map((s) => [s.problem ?? s.id, s]));
+  // A stopped change an admin told Claude about since: the instruction says how it goes (one that failed has its own card).
+  const answered = (s: FixedSuggestion) => (feedback?.suggestions ?? []).some((x) => x.kind === 'instruction' && x.id !== s.id && x.tutorial === s.tutorial
+    && (x.language ?? 'en') === (s.language ?? 'en') && x.madeAt >= s.fix!.at && x.fix?.state !== 'closed');
   const wayOf = (s: FixedSuggestion) => onItsWay.get(problemOf(s)) ?? inApp.get(s.problem ?? s.id);
   for (const s of feedback?.suggestions ?? []) {
     if (s.tutorial) suggestionsOf.set(s.tutorial, [...(suggestionsOf.get(s.tutorial) ?? []), s]);
@@ -745,13 +753,15 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     const retrying = triedAgain(s);
     if (retrying) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude tries the change again (try ${(fix!.tries ?? 0) + 1} of ${VIDEO_TRIES})`, detail: `${yes} The last try stopped: ${stoppedOf(fix!.note).label.toLowerCase()}. Claude writes the change again with what the last try found.`, at: fix!.at, ...(fix!.pr ? { link: pr(fix!.pr) } : fix!.run ? { link: fix!.run } : {}) });
     if (fix?.state === 'failed' && !s.app && !fixedBy && !retrying) {
-      const stopped = stoppedOf(fix.note);
+      // Claude's look read the stopped change since, and named what a person must choose: that is the reason, and the same
+      // try again or a fix in the app does not answer it.
+      const stopped = { ...stoppedOf(fix.note), ...(s.waits ? { why: 'needsChoice' as const, ...WHY_STOPPED.needsChoice } : {}) };
       const video = s.tutorial ? `the "${title(s.tutorial)}" video` : 'a video';
       admin.push({ kind: 'fixFailed', sid: s.id, title: `Claude did not change ${video}: ${stopped.label.toLowerCase()}`, detail: s.kind === 'instruction' ? s.detail : s.title, at: fix.at, who: 'you', ...pictures,
         ...(fix.pr ? { link: pr(fix.pr) } : fix.run ? { link: fix.run } : {}), stopped,
-        ...(s.tutorial ? { fixApp: s.id } : {}),
+        ...(s.tutorial ? { keep: s.id, ...(s.waits ? {} : { fixApp: s.id }) } : {}),
         about: `${s.kind === 'instruction' ? 'You told Claude to change' : s.clear ? 'Claude found a mistake in' : 'You accepted a change to'} ${video}${s.tutorial ? `, in ${langName(s.language ?? 'en')}` : ''}. Claude tried to make the change and stopped before the end.`,
-        next: s.waits?.why ?? stopped.youCan, ...where, ...(s.tutorial ? { instruct: `Claude could not make the change "${s.title}" (${stopped.label}: ${fix.note ?? 'no reason given'}).`.slice(0, 2000), retry: `Try this change again: ${s.title}. ${s.detail}`.slice(0, 2000) } : {}) });
+        next: s.waits?.why ?? stopped.youCan, ...where, ...(s.tutorial ? { instruct: `Claude could not make the change "${s.title}" (${stopped.label}: ${fix.note ?? 'no reason given'}).`.slice(0, 2000), ...(s.waits ? {} : { retry: `Try this change again: ${s.title}. ${s.detail}`.slice(0, 2000) }) } : {}) });
     }
     if (fix?.state === 'working') worker.push({ when: 'now', kind: 'fixing', title: `${on}Claude writes the change now`, detail: `${yes} When done, Claude films the change as a test. The pull request merges itself when that film and its checks pass.`, at: fix.at, ...(fix.run ? { link: fix.run } : {}) });
     if (s.decision === 'accepted' && !fix && s.tutorial && claudeMakes(s)) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude starts the change at its next fix run, within 30 minutes`, detail: `${yes} Claude makes it as a pull request, films it as a test, and the pull request merges itself when that film and its checks pass.`, at: s.decidedAt });
@@ -804,7 +814,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         if (ap?.stage === 'checks') add({ key: 'merge', text: 'App fix waits on its checks', level: 'info', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
         if (ap?.stage === 'merged' || ap?.stage === 'filming') add({ key: 'filming', text: 'App fix merged, filmed again now', level: 'info', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
         if (triedAgain(sg)) add({ key: 'toFix', text: 'Claude tries the change again', level: 'info' });
-        else if (sg.fix?.state === 'failed' && !sg.app && !sg.fixedBy && here) add({ key: 'fixFailed', text: 'Change not made', level: 'bad', ...(sg.fix.pr ? { link: pr(sg.fix.pr) } : sg.fix.run ? { link: sg.fix.run } : {}) });
+        else if (sg.fix?.state === 'failed' && !sg.app && !sg.fixedBy && here && !answered(sg)) add({ key: 'fixFailed', text: 'Change not made', level: 'bad', ...(sg.fix.pr ? { link: pr(sg.fix.pr) } : sg.fix.run ? { link: sg.fix.run } : {}) });
         if (sg.fix?.state === 'open') add({ key: 'merge', text: 'Change waits on its test film and checks', level: 'info', ...(sg.fix.pr ? { link: pr(sg.fix.pr) } : {}) });
         if (sg.fix?.state === 'working') add({ key: 'fixing', text: 'Claude writes the change', level: 'info' });
         if (sg.decision === 'accepted' && !sg.fix && claudeMakes(sg)) add({ key: 'toFix', text: sg.kind === 'instruction' ? 'Claude has your instruction' : sg.clear ? 'Clear fix, Claude starts it next' : 'Accepted, Claude starts the change next', level: 'info' });
@@ -976,7 +986,8 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
   const instructionFrom = new Map<string, string>();
   for (const a of admin) {
     if (!a.instruct || !a.tutorial) continue;
-    const ins = instructions.filter((x) => x.tutorial === a.tutorial && (x.language ?? 'en') === (a.language ?? 'en') && after(a, x.madeAt)).sort((x, y) => y.madeAt.localeCompare(x.madeAt))[0];
+    // One whose pull request was closed with no merge answers nothing any more: the card asks again.
+    const ins = instructions.filter((x) => x.fix?.state !== 'closed' && x.tutorial === a.tutorial && (x.language ?? 'en') === (a.language ?? 'en') && after(a, x.madeAt)).sort((x, y) => y.madeAt.localeCompare(x.madeAt))[0];
     if (ins && a.sid && ins.id !== a.sid) instructionFrom.set(ins.id, a.sid);
     const n = ins ? null : notes.filter((i) => i.tutorial === a.tutorial && after(a, i.at)).sort((x, y) => y.at.localeCompare(x.at))[0];
     // A fix that stopped says why in plain words in the talk; its technical note stays in the change's record.
@@ -1001,7 +1012,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     const ins = instructions.filter((x) => x.tutorial === v.tutorial && (x.language ?? 'en') === v.language && now - Date.parse(x.madeAt) < 30 * 24 * 3600_000).sort((x, y) => y.madeAt.localeCompare(x.madeAt))[0];
     if (ins) v.told = { at: ins.madeAt, text: ins.detail, looked: true, fix: ins.fix ? { ...ins.fix, note: ins.fix.state === 'failed' ? stoppedSaid(stoppedOf(ins.fix.note)) : ins.fix.note } : null };
   }
-  groupProblems(admin, feedback?.suggestions ?? [], instructionFrom, status, feedback?.videos ?? []);
+  groupProblems(admin, feedback?.suggestions ?? [], instructionFrom, status, feedback?.videos ?? [], now);
   markNotUp();
   const ADMIN_ORDER: AdminItem['kind'][] = ['fails', 'held', 'fixFailed', 'approve', 'fixed', 'reply', 'comment', 'screen', 'connect', 'empty', 'publish', 'paused'];
   admin.sort((a, b) => Number(a.who !== 'you') - Number(b.who !== 'you') || Number(!a.notUp) - Number(!b.notUp) || ADMIN_ORDER.indexOf(a.kind) - ADMIN_ORDER.indexOf(b.kind) || (b.at ?? '').localeCompare(a.at ?? ''));

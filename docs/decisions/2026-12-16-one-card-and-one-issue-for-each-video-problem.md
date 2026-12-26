@@ -60,3 +60,7 @@ video cards clear and short", 01:14 UTC). Migration
 and files every problem that waits on a person while the dashboard lists it
 (90 days). The jobs file them in Linear over the next day: 20 a day from the
 comments job and 10 after each nightly look.
+
+Amended (2026-12-26, Caleb Koster): a question about a video in every language
+takes in a stopped film only when it is about that film
+(`docs/decisions/2026-12-26-a-video-card-asks-its-question-first.md`).

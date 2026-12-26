@@ -58,7 +58,13 @@ export interface VideoHost {
 }
 
 /** Claude's last look for stuck work (scripts/stuck-look.mjs). `at` in seconds; `on` is `stage:yes`, `issue:LAN-1` or `video:<tutorial>/<language>`. */
-export interface Look { at: number; warnings: { on: string; see: string; do: string; now: boolean }[] }
+export interface Look {
+  at: number;
+  /** `minutes`: the time of people that the advice needs in 30 days. */
+  warnings: { on: string; see: string; do: string; minutes?: number; now: boolean }[];
+  /** What became of the warnings of the look before. */
+  earlier?: { about: string; result: string; shows: string }[];
+}
 
 export interface Version { id: string; at: number; by: string; what: string[]; map: StageMap; name?: string }
 export interface SharedDraft { id: string; name: string; at: number; by: string; map: StageMap; /** Its last version. */ version: string }

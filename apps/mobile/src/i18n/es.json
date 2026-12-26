@@ -4873,6 +4873,7 @@
       "alwaysBodyStudy": "El texto, el estado y el historial de cada pasaje en {{language}}. El audio, las imágenes, los mapas y el audio del estudio de los pasajes en los que te pidieron trabajar, en los que trabajaste o que elegiste guardar.",
       "needsTitle": "Necesita conexión",
       "needsNotDownloadedStudy": "El audio y el material de estudio de los pasajes no descargados.",
+      "needsFinished": "El audio de los pasajes terminados que este dispositivo borró para hacer espacio.",
       "needsFilms": "Las películas del estudio.",
       "needsReports": "Los informes.",
       "needsOtherLanguages": "Otros idiomas. Abre uno mientras tengas conexión para ponerlo al día.",
