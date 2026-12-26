@@ -7,8 +7,9 @@ old app's work grew with the square of the pile. Nobody had. `scripts/bench/uplo
 (the app's own language session on SQLite and simulated time), and the same fault was here: after
 each uploaded file the phone wrote the whole list of files still waiting, counted them all again,
 and, on a slow link, worked the whole list out again. With 50,000 waiting that was 3.7 MB written and
-380 ms of processor time for each file (Node on a cloud machine); it is now 32 KB and 45 ms, and it
-hardly grows from 5,000 to 50,000.
+380 ms of processor time for each file (Node on a cloud machine); it is now 32 KB and 48 ms, and
+16 ms with 5,000 waiting. One more part recorded with no signal still costs more the more wait
+(1.0 s with 50,000, 1.8 s before; 26 ms with 1,000): it lists and counts once.
 
 Two choices make it so. Work that reads every file here is spaced by `listPace` (transferWorker.ts):
 none for fewer than 500 files, 10 s for 50,000, so a small pile, which is every pile in the
