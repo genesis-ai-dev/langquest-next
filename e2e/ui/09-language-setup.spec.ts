@@ -21,7 +21,7 @@ test('SETUP-001 Org home shows the organization, its languages and its setup', a
   await expectOnScreen(page, '2 languages · 8 members', 'Invite people', 'Alpha', 'Bravo', 'New language', 'Members', '3 in every language · 8 in all');
   await expectOnScreen(page, /Alpha Standard Bible Flow · \d+ of \d+ recorded · \d+ done/);
   await setup(page);
-  await expectOnScreen(page, 'Content templates', 'Reference material', 'Review flows', 'Roles', '7 roles', 'All rights reserved');
+  await expectOnScreen(page, 'Content templates', 'Reference material', 'Review flows', 'Roles', '7 roles', 'Connect an app', 'All rights reserved');
   // The name and licence are changed beside the name, not in Setup (decision 138).
   await expect(byId(page, 'org-rename')).toBeVisible();
   await expect(text(page, w.orgName).first()).toBeVisible();

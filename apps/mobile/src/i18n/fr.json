@@ -716,6 +716,9 @@
       "referenceHelp": "Ouvre les Bibles, guides d’étude, questions et mots clés proposés aux traducteurs.",
       "flowsHelp": "Ouvre les façons de vérifier les enregistrements, et celle que chaque langue utilise.",
       "rolesHelp": "Ouvre les rôles, et ce que chacun permet de faire.",
+      "connect": "Connecter une application",
+      "connectSub": "Créer un jeton d’accès",
+      "connectHelp": "Ouvre une page où vous créez un jeton d’accès pour une autre application, avec l’adresse et un exemple.",
       "counts": {
         "study_one": "{{count, number}} guide d’étude",
         "study_many": "{{count, number}} guides d’étude",
@@ -4632,6 +4635,8 @@
       "backAgainToLeave": "Appuyez encore sur Retour pour quitter LangQuest",
       "languageExplorer": "Langues du monde et leurs codes",
       "languageExplorerNewTab": "Langues du monde et leurs codes, s’ouvre dans un nouvel onglet",
+      "connect": "Connecter",
+      "connectNewTab": "Connecter une application : créer un jeton d’accès, s’ouvre dans un nouvel onglet",
       "tabBadge": "{{tab}}, {{badge, number}}",
       "badgeMax": "{{max, number}}+"
     },
@@ -4917,7 +4922,6 @@
     "referenceUnavailable": "Une partie de son audio de référence ne peut pas être téléchargée pour l’instant. Elle s’écoute avec une connexion.",
     "key": {
       "title": "Ce que veulent dire les boutons de téléchargement",
-      "help": "Affiche ce que veut dire chaque symbole sur le bouton de téléchargement d’un passage.",
       "noneSub": "Pas gardé. Touchez-le pour garder sur cet appareil les enregistrements et les documents de référence du passage.",
       "downloadingSub": "Ses fichiers sont en cours de téléchargement. Restez connecté jusqu’à ce qu’il devienne vert.",
       "partial": "Seulement une partie des fichiers ici",

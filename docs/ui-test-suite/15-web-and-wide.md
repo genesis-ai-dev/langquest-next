@@ -68,7 +68,8 @@ Expected:
   "Reports", "Manage", "Me"; VIEW "Map", "Reports", "Inbox", "Me".
 - VIEW's "Inbox" has a red count badge; a screen reader reads "Inbox, {n}".
   A count over 99 shows "99+".
-- Below the tabs, "World languages and codes" (WEB-005).
+- Below the tabs, "World languages and codes" (WEB-005) and a purple
+  "Connect" button (WEB-030).
 
 ### WEB-004 Resizing keeps your place
 Roles: TRANS · Priority: P2 · Platforms: Web · Run: Auto
@@ -595,3 +596,19 @@ Expected:
 - Step 4: Version 1 plays and "Next: decide" is enabled: a browser keeps the
   recordings of a person's own passages by itself, for a tab left open.
 - Where backups are on, "Upload a backup" is still on the screen.
+
+### WEB-030 Connect opens the page that makes an access token
+Roles: ADMIN · Priority: P2 · Platforms: Web (1280 px), iOS, Android · Run: Auto (web), by hand (phones)
+
+Preconditions: None.
+
+Steps:
+1. In the sidebar, click "Connect" (screen reader: "Connect an app: make an
+   access token, opens in a new tab").
+2. Close that tab. On Org home open "Setup" and click "Connect an app".
+3. On a phone, do step 2.
+
+Expected:
+- Steps 1 and 2: `/connect` opens in a new browser tab, in the app's language
+  and already signed in: "Make a token" shows. The app's tab is unchanged.
+- Step 3: the browser opens `/connect`, which asks for email and password.

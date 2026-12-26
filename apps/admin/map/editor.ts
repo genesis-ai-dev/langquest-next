@@ -8,7 +8,7 @@ import type { Drafts } from './drafts';
 import type { Full } from './full';
 import type { Group } from './group';
 import type { Hand } from './hand';
-import type { Host } from './host';
+import type { Host, VideoHost } from './host';
 import type { Ideas } from './ideas';
 import { sameProcess } from './layout';
 import type { Menus } from './menus';
@@ -92,6 +92,8 @@ export class Editor {
   looks!: Looks;
   walk!: Walk;
   replay!: Replay;
+  /** Reads the numbers again. */
+  readAgain: (fresh: boolean) => Promise<void> = async () => {};
 
   /** Today's map, with the layout that the team gave it (layout.ts). */
   today: StageMap;
@@ -109,6 +111,8 @@ export class Editor {
   get shown(): StageMap { return this.look?.map ?? this.map; }
   /** What the map marks as new or changed: in the map they look at, or in the draft while its differences are listed. */
   get marked(): Pick<Look, 'added' | 'changed' | 'gone' | 'lines'> | null { return this.look ?? (this.panelName === 'differences' ? this.real.marks : null); }
+  /** What the dashboard knows of the stages of the videos, while today's map shows: a draft, a version and the past start nothing. */
+  get videos(): VideoHost | null { return this.look || this.replay.on || this.drafts.open !== 'today' ? null : this.host.videos; }
   /** Whether a person can change the map now. */
   get free(): boolean { return !this.look && !this.walk.on && !this.replay.on; }
   get canUndo() { return this.done.length > 0; }
@@ -232,6 +236,31 @@ export class Editor {
     this.view.mark();
     this.view.paint();
     this.panel.draw();
+  }
+
+  /** What the dashboard knows of the videos is new: their buttons, and what the open panel says of them. The rest of the panel stays, with what a person types in it. */
+  videosChanged(): void {
+    if (this.free && !this.hand.dragging) this.view.draw();
+    this.panel.drawVideos();
+  }
+  /** A press on one of the dashboard's buttons for the videos (host.ts VideoHost). */
+  async pressVideo(button: HTMLElement): Promise<void> {
+    const does = button.dataset.video!;
+    const pressed = this.host.videos.press(button);
+    const changed = await pressed;
+    this.videosChanged();
+    this.el('body').querySelector<HTMLElement>(`[data-video="${CSS.escape(does)}"]`)?.focus({ preventScroll: true });
+    if (changed) await this.readAgain(true);
+  }
+  /** Goes to a stage or an area of today's map: a link of the dashboard led here. */
+  goTo(id: string): void {
+    this.closeLook();
+    this.replay.stop();
+    this.walk.stop();
+    this.drafts.showToday();
+    if (this.stage(id)) { this.select(id); this.view.show([id]); return; }
+    this.openPanel(null);
+    this.view.show(this.shown.stages.filter((s) => s.area === id).map((s) => s.id));
   }
 
   /** Marks stages for a moment, so that the eye finds them. */

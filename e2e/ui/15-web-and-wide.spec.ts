@@ -13,6 +13,7 @@ import {
 } from './support';
 import { browserStateFor, signIn } from './fixture';
 import { inviteRole } from './people-helpers';
+import { orgHome, setup } from './setup-helpers';
 import { expectParts } from './06-recording-helpers';
 import { addNote, caughtUp, deviceAs, openRecord, openSync, passageAs, quietReloads, setOffline, SYNC_CLEAR, syncChip, toTab } from './sync-helpers';
 
@@ -835,4 +836,26 @@ test('WEB-029 REV A browser keeps the recordings of a person\'s own passages, un
   await expect(button(page, /^Play Version 1 · recorded by /)).toBeEnabled({ timeout: 30_000 });
   await expect(button(page, 'Next: decide')).toBeEnabled();
   await setOffline(context, false);
+});
+
+test('WEB-030 Connect opens the page that makes an access token @wide', async ({ page, context }) => {
+  const w = world();
+  await openAs(page, w, 'ADMIN');
+  const connect = page.getByRole('link', { name: 'Connect an app: make an access token, opens in a new tab' }).locator('visible=true').first();
+  await expect(connect).toBeVisible({ timeout: 60_000 });
+  const before = page.url();
+  /** What `click` opens is /connect in the app's language, signed in by the app's own session, and the app's tab stays. */
+  const opens = async (click: () => Promise<void>) => {
+    const opened = context.waitForEvent('page');
+    await click();
+    const made = await opened;
+    await expect(made.getByRole('heading', { name: 'Make a token' })).toBeVisible({ timeout: 30_000 });
+    expect(new URL(made.url()).pathname + new URL(made.url()).search).toBe('/connect?lang=en');
+    await made.close();
+  };
+  await opens(() => connect.click());
+  expect(page.url()).toBe(before);
+  await orgHome(page, w);
+  await setup(page);
+  await opens(() => text(page, 'Connect an app').click());
 });

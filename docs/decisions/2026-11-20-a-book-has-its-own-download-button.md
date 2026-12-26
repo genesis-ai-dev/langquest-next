@@ -118,3 +118,9 @@ Amended (2026-12-23, Carl Sauder): while the bar under a book's header counts it
 Amended (2026-12-23, Carl Sauder): a book and a section have these buttons
 on a phone only
 (docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md).
+
+Amended (2026-12-26, Caleb Koster): the link "What the download buttons mean"
+over an outline's sections is gone. A person who needs to know taps the
+question mark, then the download button: help mode already says what that
+button does. The link took a row over the sections on every visit. A Bible
+book's Filter still lists the marks.

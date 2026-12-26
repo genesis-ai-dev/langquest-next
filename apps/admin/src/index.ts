@@ -158,9 +158,6 @@ export async function videoPlacesNow(env: Env, keep?: Keep): Promise<[string, st
   return places.length ? places : null;
 }
 
-/** Where each tutorial video was in the last 72 hours, for the slider on their map (pageVideoReplay.ts): read when the map opens. */
-const VIDEO_PLACES_SQL = 'select diag.ops_tutorial_places() as v';
-
 /** Each card's questions to Claude, and its answers (docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md; migration 20261123233000_ops_card_questions.sql); before it, the page shows the boxes with no talk. */
 const QUESTIONS_SQL = 'select diag.ops_card_questions() as v';
 /** Each claimed issue with who claimed it, and Claude's replies to this admin (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md). */
@@ -297,13 +294,6 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
       return json(await withDiag(diagConnection(env), userIssuesSection));
     } catch (e) {
       return json(unreachable(e));
-    }
-  }
-  if (section === 'videoplaces') {
-    try {
-      return json(await withDiag(diagConnection(env), (query) => query(VIDEO_PLACES_SQL)));
-    } catch (e) {
-      return json({ error: errorText(e) }, 502);
     }
   }
   if (section === 'attention') return json(await attention(env, fresh, keep));
