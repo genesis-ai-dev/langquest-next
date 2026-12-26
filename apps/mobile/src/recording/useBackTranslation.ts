@@ -10,6 +10,7 @@ import { useClipsReach } from '../audio/useClipsReach';
 import { usePartVerses } from '../passage/useVerses';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import type { PassageView } from '../passage/passageView';
 import { useBackTranslationDraft } from './useBackTranslationDraft';
 import { backParts, nextPart, partAfter, pieceFor, sourceParts, type BackPart } from './backTranslationParts';
@@ -118,7 +119,7 @@ export function useBackTranslation(ctx: Ctx, v: PassageView, kind: KindDef, of: 
     try {
       for (const c of target.cards) await drafts.remove(c.hash);
       setPicked(target.index);
-      const what = t('backTranslation.partDeleted', { n: target.index + 1 });
+      const what = t('backTranslation.partDeleted', { n: formatNumber(target.index + 1) });
       setHistory((h) => didStep(h, { before, after: before.filter((c) => !gone.has(c.hash)), what }));
       AccessibilityInfo.announceForAccessibility(what);
     } catch (e) {

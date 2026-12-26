@@ -12,6 +12,7 @@ import { Text } from '../ui/text';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { Ico, DashedRow, LockToggle } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
@@ -70,7 +71,7 @@ function StepCard(props: {
           </Pressable>
         ) : null}
       </View>
-      <Pressable onPress={open.onPress} disabled={props.readOnly && !props.onOpen} accessibilityRole="button" accessibilityLabel={t('review.checkSteps.cardA11y', { n: i + 1, title, who: props.usually })}
+      <Pressable onPress={open.onPress} disabled={props.readOnly && !props.onOpen} accessibilityRole="button" accessibilityLabel={t('review.checkSteps.cardA11y', { n: formatNumber(i + 1), title, who: props.usually })}
         style={({ pressed }) => [styles.body, pressed && { opacity: 0.7 }]}>
         <View style={styles.num}><Text style={styles.numText}>{i + 1}</Text></View>
         <View style={{ flex: 1, minWidth: 0 }}>

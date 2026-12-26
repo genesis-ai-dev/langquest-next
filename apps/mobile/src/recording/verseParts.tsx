@@ -41,7 +41,7 @@ import { useClip } from '../audio/useClip';
 import { usePlayingPart } from '../audio/usePlayingPart';
 import { PlayingFill } from './playingFill';
 import { inVerseGutter, partIs, spanName, spanShort, VERSE_GUTTER } from './verseModel';
-import { helpBinRow, opensAbove, rowKeys, type RecordTarget, type SlotRow } from './workspaceModel';
+import { binUnderMarks, helpBinRow, opensAbove, rowKeys, type RecordTarget, type SlotRow } from './workspaceModel';
 import { partIndexAfter } from '../ui/dragModel';
 import { DragScrollContext, useDragRows } from '../ui/useDragRows';
 import { lift } from '../ui/shadow';
@@ -240,6 +240,7 @@ export function VerseParts(props: {
   const hint = useOnceHint('swipe', parts.length > 0 && !disabled);
   const firstPart = rows.findIndex((r) => r.kind === 'part');
   const binRow = helpBinRow(rows);
+  const noMarks = (k: number) => k >= 0 && binUnderMarks(openSide(keys[k]!), helpOn && k === binRow, isRtl());
 
   return (
     <View ref={box} style={styles.list} onLayout={() => box.current?.measureInWindow((x, _y, w) => { boxSpan.current = { left: x, width: w }; })} {...(Platform.OS === 'web' ? {} : responder.panHandlers)}
@@ -248,7 +249,7 @@ export function VerseParts(props: {
         const key = keys[k]!;
         const moved = drag.offset(key);
         const lifted = drag.dragging === key;
-        const mark = !disabled && !drag.dragging && opensAbove(rows, k) && r.kind === 'part'
+        const mark = !disabled && !drag.dragging && opensAbove(rows, k) && !noMarks(k) && !noMarks(k - 1) && r.kind === 'part'
           ? <HelpRow key={`mark-${key}`} of="recording.insert"><InsertMark n={r.n} before={nameOf(r.index)} onPress={() => props.onChoose({ kind: 'gap', before: r.index })} /></HelpRow> : null;
         const row = r.kind === 'gap' ? (
           <GapSlot n={r.n} first={k === 0} disabled={disabled}

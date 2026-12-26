@@ -1017,6 +1017,19 @@ Expected:
 - The scanner shows, with the subtitle "No email or password needed".
 - Nobody is signed in. The code still works afterwards.
 
+### AUTH-068 The camera hint keeps clear of the frame's corners in every app language
+Roles: GUEST · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions (in addition to the global ones):
+- Signed out, in each app language, on a screen 320, 360 and 430 wide.
+
+Steps:
+1. Tap "Scan a code".
+
+Expected:
+- The hint under the camera picture shows whole, on more lines when it is long.
+- No letter of the hint touches a corner mark of the frame.
+
 ## Forgot password
 
 Forgot password (decisions.md 200, [invites-and-accounts.md](../invites-and-accounts.md)

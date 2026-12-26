@@ -8,7 +8,7 @@
 import { clockMs, newCommandId, commands, keyTermsFor, keyTermsForUnit, notePart, noteHelp, RECORD_STEP, replyOf, type KeyTermView, type KeyWordDoc, type NoteAnchor, type PassageNote, type PassageState } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, type ScrollViewInstance, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Pressable, type ScrollViewInstance, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
 import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
@@ -16,6 +16,7 @@ import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { formatNumber, joinAnd } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
+import { Opened, RevealScroll } from '../ui/RevealScroll';
 import { Field, Group, Ico, LinkBtn, PrimaryBtn, Row, SectionLabel, Sheet, ShowMore } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { versionTitle, when, type PassageView } from '../passage/passageView';
@@ -102,8 +103,13 @@ export function BiblePane(props: {
     const at = player.started && player.current && verse === player.current.key ? clockMs(player.ms) : undefined;
     setNoting({ ...(verse ? { verse } : {}), ...(at ? { at } : {}) });
   };
+  // The verse just tapped: the note button it opens is brought into view (LAN-646).
+  const tapped = useRef<string | null>(null);
   const tap = (row: VerseRow) => {
-    props.onSelect(props.selected === row.key ? null : row.key);
+    const chosen = props.selected !== row.key;
+    tapped.current = chosen && props.canNote ? row.key : null;
+    follow.onTap(tapped.current);
+    props.onSelect(chosen ? row.key : null);
     if (bible.hasAudio && bible.timed) player.playFrom(row);
   };
   const terms = props.terms ?? [];
@@ -165,7 +171,7 @@ export function BiblePane(props: {
               <View key={row.key} onLayout={follow.onRow(row.key)}>
               <HelpRow of="reference.verse">
                 <Verse row={row} here={here} selected={sel} notes={n} onPress={() => tap(row)} timed={bible.hasAudio && bible.timed}
-                  {...(sel && props.canNote ? { below: <AddNoteHere label={noteHereLabel(row.key)} onPress={note} /> } : {})}
+                  {...(sel && props.canNote ? { below: <Opened id={row.key} tapped={tapped}><AddNoteHere label={noteHereLabel(row.key)} onPress={note} /></Opened> } : {})}
                   terms={termIds.length === 0 ? null : props.onTerm ? 'open' : 'marked'} tied={termIds.some((id) => props.tied?.has(id))}
                   ours={termIds.some((id) => props.ours?.has(id))}>
                   {parts.map((part, i) => {
@@ -218,10 +224,10 @@ export function BiblePane(props: {
     return (
       <View style={{ flex: 1 }}>
         {props.header || hear || many ? <View style={[props.scroll, { flexGrow: 0, paddingBottom: space.sm }]}>{top}</View> : null}
-        <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={[props.scroll, { paddingTop: 0 }]} keyboardShouldPersistTaps="handled"
+        <RevealScroll scroller={scrollRef} onReveal={follow.onReveal} style={{ flex: 1 }} contentContainerStyle={[props.scroll, { paddingTop: 0 }]} keyboardShouldPersistTaps="handled"
           onLayout={follow.onLayout} onScroll={follow.onScroll} onScrollBeginDrag={follow.onScrollBeginDrag} scrollEventThrottle={64}>
           {words}
-        </ScrollView>
+        </RevealScroll>
         {sheets}
       </View>
     );

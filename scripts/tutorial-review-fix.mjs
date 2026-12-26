@@ -462,15 +462,35 @@ export function refilmInputs(list) {
   return { languages, videos: videos.join(' ') };
 }
 
+/**
+ * The pull request that landed a fix in the place of `closed`, the agent team's own: merged into main after it was
+ * opened, and naming its issue. A thread that repairs a fix lands it so, since the team's branch is not its own.
+ */
+export function landedInstead(closed, pulls) {
+  const issue = /^user-issue\/(lan-\d{1,6})$/.exec(closed?.head?.ref ?? '')?.[1];
+  if (!issue) return null;
+  const named = new RegExp(`\\b${issue}\\b`, 'i');
+  return pulls.filter((p) => p.merged_at && p.number !== closed.number && Date.parse(p.merged_at) > Date.parse(closed.created_at) && named.test(`${p.title} ${p.body ?? ''}`))
+    .sort((a, b) => Date.parse(a.merged_at) - Date.parse(b.merged_at))[0]?.number ?? null;
+}
+
 export async function refilm(list) {
   const merged = [];
+  let closed;
   for (const r of list.filter((x) => isObj(x) && ID.test(x.id ?? '') && Number.isInteger(x.pr) && VIDEO.test(x.tutorial ?? ''))) {
     const got = await github('GET', `/pulls/${r.pr}`);
     if (got.status !== 200) {
       console.log(`::warning::PR ${r.pr}: GitHub answered ${got.status}`);
       continue;
     }
-    if (got.json.merged_at) merged.push(r);
+    if (got.json.merged_at) {
+      merged.push(r);
+      continue;
+    }
+    if (got.json.state !== 'closed') continue;
+    closed ??= await github('GET', '/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100');
+    const pr = closed.status === 200 && Array.isArray(closed.json) ? landedInstead(got.json, closed.json) : null;
+    if (pr) merged.push({ ...r, pr });
   }
   if (!merged.length) return [];
   for (const status of ['in_progress', 'queued', 'waiting', 'pending']) {
