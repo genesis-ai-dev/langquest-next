@@ -124,7 +124,7 @@ path.b0 { fill: var(--b0); } path.b1 { fill: var(--b1); } path.b2 { fill: var(--
 #menu { position: fixed; z-index: 20; width: 280px; max-height: min(430px, 70vh); overflow: auto; background: var(--card); border-radius: 16px; padding: 8px; box-shadow: var(--lift), 0 0 0 1px var(--line); }
 #menu p { margin: 8px 10px 2px; font-size: 13px; color: var(--muted); font-weight: 600; } #menu p:empty { display: none; }
 #menu button { width: 100%; text-align: start; padding: 6px 10px; display: flex; gap: 10px; align-items: center; font-size: 14.5px; min-height: 44px; } #menu button:hover { background: var(--soft); }
-#menu button svg { color: var(--c, var(--muted)); } #menu button span { flex: 1; } #menu button small { color: var(--muted); display: block; }
+#menu button svg { color: var(--c, var(--muted)); } #menu button span { flex: 1; } #menu button small { color: var(--muted); display: block; } #menu [data-talk] b { font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 #menu input { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; font-size: 16px; background: var(--bg); margin: 4px 0; }
 #toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); width: max-content; max-width: min(480px, calc(100% - 24px)); background: var(--ink); color: var(--bg); padding: 11px 16px; border-radius: 12px; font-weight: 600; z-index: 9; pointer-events: none; }
 #look { position: absolute; left: 50%; bottom: 14px; width: max-content; transform: translateX(-50%); z-index: 8; background: var(--card); border-radius: 16px; box-shadow: var(--lift); padding: 8px 8px 8px 16px; display: flex; gap: 8px; align-items: center; max-width: calc(100% - 24px); flex-wrap: wrap; } #look span { flex: 1 1 200px; } #look .turn { display: flex; align-items: center; } #look .turn b { min-width: 58px; text-align: center; font-variant-numeric: tabular-nums; }
@@ -137,7 +137,7 @@ path.b0 { fill: var(--b0); } path.b1 { fill: var(--b1); } path.b2 { fill: var(--
 #rider { position: absolute; transform: translate(-50%, -50%) scale(var(--z, 1)); background: var(--violet); color: var(--on); font-weight: 700; font-size: 13.5px; line-height: 1; padding: 7px 11px; border-radius: 15px; box-shadow: 0 0 0 2.5px var(--card), var(--lift); white-space: nowrap; pointer-events: none; z-index: 6; font-variant-numeric: tabular-nums; }
 #rider.rests { transform: translate(-50%, calc(-50% - 19px * var(--z, 1))) scale(var(--z, 1)); }
 /* What waits at a stage, and the way of an issue, are long: only the field for Claude stays under them. */
-.follows #chat { flex: none; min-height: 0; } .follows #log { display: none; }
+.follows #chat { flex: none; min-height: 0; } .follows #log, .follows #talks, .follows #new-talk { display: none; }
 .times { position: absolute; left: 12px; bottom: -11px; height: 24px; border-radius: 12px; padding: 0 9px; font-size: 13px; line-height: 24px; font-weight: 700; color: var(--on); background: var(--violet); }
 #body #find-issue { margin: 4px 0 6px; width: 100%; border-color: var(--line); background: var(--bg); min-height: 44px; font-size: 16px; padding: 8px 12px; } #body h3.way { font-size: 16.5px; line-height: 1.35; margin: 4px 0 6px; } .way a { color: var(--violet); } #body .quiet { margin-inline-start: -10px; } #body .quiet svg { transform: scaleX(-1); }
 
@@ -183,7 +183,7 @@ select { appearance: none; border: 1px solid transparent; border-radius: 9px; ba
 .sug.open:not(.on) { padding: 0; } .sug.open:not(.on) h4 { margin: 0; padding: 12px 14px; border-radius: 16px; } .sug.open:not(.on) h4:hover { background: var(--soft); } .sug.on { border-color: var(--violet); }
 .sug h4 button { min-height: 0; text-align: start; font-weight: inherit; }
 .sug .b { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; } .sug.accepted, .sug.rejected { opacity: .62; } .sug.accepted em { background: var(--green); } .sug.rejected em { background: var(--grey); }
-#chat { flex: 1 1 0; min-height: 230px; display: flex; flex-direction: column; } #chatbar { display: flex; align-items: center; padding: 6px 8px 0 18px; font-weight: 650; color: var(--muted); font-size: 13.5px; } #chatbar span { flex: 1; }
+#chat { flex: 1 1 0; min-height: 230px; display: flex; flex-direction: column; } #chatbar { display: flex; align-items: center; padding: 6px 8px 0 18px; font-weight: 650; color: var(--muted); font-size: 13.5px; } #chatbar span { flex: 1; } #chatbar .quiet { font-size: 13.5px; gap: 6px; min-height: 34px; } #chatbar { container-type: inline-size; flex: none; } @container (max-width: 310px) { #chatbar span:has(+ #talks:not([hidden])) { visibility: hidden; } } #chatbar .quiet svg { width: 16px; height: 16px; }
 #log { flex: 1; overflow: auto; padding: 8px 18px; overflow-wrap: break-word; }
 .msg { margin: 0 0 12px; white-space: pre-wrap; } .msg.me { background: var(--soft); border-radius: 14px; padding: 8px 12px; margin-inline-start: 36px; } .msg.t { color: var(--muted); }
 .did { border: 1px solid var(--line); border-radius: 14px; padding: 9px 13px; margin: 0 0 12px; font-size: 14px; } .did ul { margin: 0; padding-inline-start: 18px; } .did button { color: var(--violet); font-weight: 650; min-height: 36px; margin-inline-end: 14px; }
@@ -202,9 +202,9 @@ select { appearance: none; border: 1px solid transparent; border-radius: 9px; ba
   #legend { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #legend section { flex: none; }
   header { padding: 6px 10px; gap: 6px; overflow-x: auto; scrollbar-width: none; } header .lab { display: none; } header .pill { padding: 0 11px; } #saved, #open-side { display: none; } #draft { max-width: 150px; }
   #dock, .shut #dock { display: flex; border-inline-start: 0; border-top: 1px solid var(--line); max-height: 62vh; border-radius: 18px 18px 0 0; }
-  #grip, #chatbar { display: none; } #sheet { display: block; width: 100%; min-height: 26px; } #sheet::before { content: ''; display: block; width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto; }
-  .shut #top, .shut #log { display: none; } #map:not(.shut) #dock { height: 62vh; } #chat { min-height: 0; } .shut #chat { flex: none; } #ask { margin-top: 4px; }
-  #map:not(.shut) #top:not([hidden]) { flex: 3 1 0; } #map:not(.shut) #top:not([hidden]) + #chat { flex: none; } #map:not(.shut) #top:not([hidden]) + #chat #log { display: none; }
+  #grip, #close-side { display: none; } #chatbar { padding-top: 0; } #chatbar .quiet, #chatbar .ic { min-height: 44px; min-width: 44px; } #sheet { display: block; width: 100%; min-height: 26px; } #sheet::before { content: ''; display: block; width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto; }
+  .shut #top, .shut #log, .shut #chatbar, .follows #chatbar { display: none; } #map:not(.shut) #dock { height: 62vh; } #chat { min-height: 0; } .shut #chat { flex: none; } #ask { margin-top: 4px; }
+  #map:not(.shut) #top:not([hidden]) { flex: 3 1 0; } #map:not(.shut) #top:not([hidden]) + #chat { flex: none; } #map:not(.shut) #top:not([hidden]) + #chat :is(#log, #chatbar) { display: none; }
   .bar { bottom: 8px; justify-content: flex-start; } .bar span { display: none; } #look, #replay, #walk { bottom: 8px; }
   #walk { padding: 10px; } #walk p { grid-column: 1 / -1; grid-row: 1; min-height: 60px; padding: 0 4px; } #walk .play { grid-row: 2; width: 44px; height: 44px; } #walk input { grid-row: 2; } #walk div { grid-row: 2; }
   #replay { grid-template-columns: auto minmax(0, 1fr) auto; } #replay [data-replay=now] { grid-row: 1; grid-column: 3; } #replay [data-replay=close] { grid-row: 2; grid-column: 3; } #replay .hint { display: none; } #replay-at b { font-size: 14.5px; } .days span:nth-child(even) { display: none; }

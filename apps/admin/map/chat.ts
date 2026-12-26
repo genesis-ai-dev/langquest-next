@@ -2,13 +2,15 @@
  * The chat with Claude beside the map (docs/stage-map.md). Each question goes with the map as it is then and the last
  * words of the talk to a GitHub machine, where Claude knows what prompt.ts says and tries its changes with tools.ts.
  * Its words and its changes come back while it works; the page makes the changes, so a person can undo each one.
+ * A person can start a new conversation, and go back to an earlier one (talk.ts).
  */
 import type { Finding } from './checks';
-import { esc, icon } from './dom';
+import { esc, icon, isPhone } from './dom';
 import type { Editor } from './editor';
 import { ChatError, type Host, type Line, type TeamAsk, type Work } from './host';
 import { copyOf, listOf } from './model';
 import type { Idea } from './builtIn';
+import { others, Talk } from './talk';
 import { teamCard } from './teamCard';
 import { applySteps, difference, listGiven, mapForClaude, teamAskGiven, type Step } from './steps';
 
@@ -17,16 +19,16 @@ type Press = [words: string, does: () => void];
 const EARLIER = 12;
 
 export class Chat {
-  /** The talk: what the person said, and what Claude said and did. */
-  private readonly words: string[] = [];
-  private stopper: AbortController | null = null;
+  private readonly talks: Talk[] = [];
+  /** The conversation that shows. */
+  private talk!: Talk;
 
   constructor(private readonly editor: Editor) {
     const say = editor.el<HTMLTextAreaElement>('say');
     const form = editor.el<HTMLFormElement>('ask');
     form.addEventListener('submit', (ev) => {
       ev.preventDefault();
-      if (this.stopper) { this.stopper.abort(); return; }
+      if (this.talk.stopper) { this.talk.stopper.abort(); return; }
       const text = say.value;
       if (!text.trim()) return;
       say.value = '';
@@ -36,35 +38,60 @@ export class Chat {
     say.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Enter' || ev.shiftKey || ev.isComposing) return;
       ev.preventDefault();
-      if (!this.stopper) form.requestSubmit();
+      if (!this.talk.stopper) form.requestSubmit();
     });
     say.addEventListener('input', () => {
       if (CSS.supports('field-sizing', 'content')) return;
       say.style.height = 'auto';
       say.style.height = `${Math.min(150, say.scrollHeight)}px`;
     });
+    editor.el('new-talk').addEventListener('click', () => {
+      this.startNew();
+      // On a phone the keyboard would cover the questions to start with.
+      if (!isPhone(editor.el('map').clientWidth)) say.focus();
+    });
+    editor.el('talks').addEventListener('click', (ev) => this.openList(ev.currentTarget as Element));
   }
 
-  /** The first words of the chat, and questions to start with. */
-  welcome(): void {
+  // ---- the conversations ----
+
+  /** An empty conversation: Claude reads nothing of the others. The map, and what the person typed, stay. */
+  startNew(): void {
+    // One that nobody used yet is new already.
+    if (this.talks.length && !this.talk.name) return;
+    const talk = new Talk(this.log);
+    this.talks.push(talk);
+    this.show(talk);
+    this.welcome();
+    this.log.scrollTop = 0;
+  }
+  private show(talk: Talk): void {
+    this.talk = talk;
+    for (const t of this.talks) t.box.hidden = t !== talk;
     this.drawButton();
-    this.add('msg', 'Tell me what to change, or ask me about a stage. I can add, change, connect and remove stages, and I can add new kinds of stages and areas. You can undo each change.');
-    const tips = this.add('chips');
+    this.drawList();
+    talk.toEnd();
+  }
+  private drawList(): void { this.editor.el('talks').hidden = !others(this.talks, this.talk).length; }
+  private openList(button: Element): void {
+    const { editor } = this;
+    const list = others(this.talks, this.talk);
+    editor.menus.openUnder(button, `<p>Earlier conversations</p>${list.map((t, i) => `<button data-talk="${i}">${icon('chat')}<span><b>${esc(t.name)}</b><small>${t.stopper ? 'Claude answers now' : esc(time(t.at))}</small></span></button>`).join('')}`, (d) => {
+      const talk = list[Number(d.talk)];
+      if (talk) this.show(talk);
+    });
+  }
+
+  /** The first words of a conversation, and questions to start with. */
+  private welcome(): void {
+    this.talk.add('msg', 'Tell me what to change, or ask me about a stage. I can add, change, connect and remove stages, and I can add new kinds of stages and areas. You can undo each change.');
+    const tips = this.talk.add('chips');
     for (const tip of ['Suggest a better map', 'Why does so much work wait for a person?', 'Where do we waste tokens?', 'Make an endless circle, so that I see the warning']) tips.append(this.button(tip, () => { void this.ask(tip); }));
   }
 
   // ---- what the chat shows ----
 
   private get log(): HTMLElement { return this.editor.el('log'); }
-  private toEnd(): void { this.log.scrollTop = this.log.scrollHeight; }
-  private add(cls: string, text = ''): HTMLElement {
-    const box = document.createElement('div');
-    box.className = cls;
-    box.textContent = text;
-    this.log.append(box);
-    this.toEnd();
-    return box;
-  }
   private button(words: string, does: () => void): HTMLButtonElement {
     const button = document.createElement('button');
     button.type = 'button';
@@ -73,12 +100,12 @@ export class Chat {
     return button;
   }
   /** A short message from the page itself, with buttons. */
-  note(text: string, presses: Press[] = [], cls = 'did'): void {
-    const box = this.add(cls);
+  note(text: string, presses: Press[] = [], cls = 'did', talk = this.talk): void {
+    const box = talk.add(cls);
     const words = document.createElement('div');
     words.textContent = text;
     box.append(words, ...presses.map(([w, does]) => this.button(w, does)));
-    this.toEnd();
+    talk.toEnd();
   }
   /** Tells a person at once when their change makes the map unsafe or endless. */
   warn(findings: Finding[]): void {
@@ -90,8 +117,9 @@ export class Chat {
   }
   private drawButton(): void {
     const send = this.editor.el('send');
-    send.innerHTML = icon(this.stopper ? 'stop' : 'up');
-    send.setAttribute('aria-label', this.stopper ? 'Stop' : 'Send');
+    const { stopper } = this.talk;
+    send.innerHTML = icon(stopper ? 'stop' : 'up');
+    send.setAttribute('aria-label', stopper ? 'Stop' : 'Send');
   }
   /** What the next question is about: the selected stage or line. */
   drawAbout(): void {
@@ -114,44 +142,48 @@ export class Chat {
 
   async ask(question: string): Promise<void> {
     const text = question.trim();
-    if (!text || this.stopper) return;
-    const { editor } = this;
+    // The answer stays in this conversation, also when the person goes to another one.
+    const { editor, talk } = this;
+    if (!text || talk.stopper) return;
     editor.panel.open();
-    this.log.querySelector('.chips')?.remove();
-    this.add('msg me', text);
-    const stopper = this.stopper = new AbortController();
+    talk.box.querySelector('.chips')?.remove();
+    talk.name ||= text;
+    talk.at = Date.now();
+    talk.add('msg me', text);
+    const stopper = talk.stopper = new AbortController();
     this.drawButton();
-    const status = new Status(editor.host, this.log);
+    const status = new Status(editor.host, talk.box);
     let said = '';
     let shown: HTMLElement | null = null;
     let fresh = '';
     try {
-      const earlier = this.words.slice(-EARLIER).join('\n');
+      const earlier = talk.words.slice(-EARLIER).join('\n');
       const ask = `${earlier ? `EARLIER IN THIS TALK:\n${earlier}\n\n` : ''}${this.context()}\n\nTHE PERSON SAYS:\n${text}`;
       await editor.host.chat({ ask, map: editor.map, live: editor.live }, (line) => {
         if ('text' in line) {
           fresh += line.text;
           said += line.text;
-          if (fresh.trim()) { shown ??= this.add('msg'); shown.textContent = fresh.trim(); }
+          if (fresh.trim()) { shown ??= talk.add('msg'); shown.textContent = fresh.trim(); }
         } else if ('use' in line) {
           // What Claude says next is about the change, so it comes under it.
-          said += `\n(${this.use(line.use, line.input)})\n`;
+          said += `\n(${this.use(talk, line.use, line.input)})\n`;
           shown = null;
           fresh = '';
         } else status.take(line);
         status.last();
-        this.toEnd();
+        talk.toEnd();
       }, stopper.signal);
       status.end();
-      this.words.push(`Person: ${text}`, `Claude: ${said.trim()}`);
+      talk.words.push(`Person: ${text}`, `Claude: ${said.trim()}`);
     } catch (e) {
       status.end();
-      if (stopper.signal.aborted) this.words.push(`Person: ${text}`, `Claude: ${said.trim()} (The person stopped the answer.)`);
-      else this.add('msg t', e instanceof ChatError ? e.message : 'The answer stopped because of a connection fault. Send it again.');
+      if (stopper.signal.aborted) talk.words.push(`Person: ${text}`, `Claude: ${said.trim()} (The person stopped the answer.)`);
+      else talk.add('msg t', e instanceof ChatError ? e.message : 'The answer stopped because of a connection fault. Send it again.');
     } finally {
-      this.stopper = null;
+      talk.stopper = null;
       this.drawButton();
-      this.toEnd();
+      talk.toEnd();
+      if (!talk.shows) editor.say(`Claude ended its answer in "${short(talk.name)}".`);
     }
   }
 
@@ -173,24 +205,24 @@ export class Chat {
 
   /**
    * Makes Claude's change on the map on the screen, and answers what it was, for the talk. It worked on the map that
-   * went with the question; when the person changed the map since then and it does not fit any more, the chat says so.
+   * went with the question; when the map changed since then and it does not fit any more, the chat says so.
    */
-  private use(name: string, input: unknown): string {
+  private use(talk: Talk, name: string, input: unknown): string {
     const { editor } = this;
-    if (name === 'ask_team') return this.askTeam(teamAskGiven(input));
+    if (name === 'ask_team') return this.askTeam(talk, teamAskGiven(input));
     try {
       editor.hand.cancel();
       editor.walk.stop();
       editor.replay.stop();
-      if (name === 'change_map') return this.changeMap(listGiven(input, 'steps') as Step[]);
+      if (name === 'change_map') return this.changeMap(talk, listGiven(input, 'steps') as Step[]);
       return this.suggest(listGiven(input, 'suggestions'));
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e);
-      this.note(`You changed the map after you asked, and Claude's change does not fit it now. ${why}`, [['Ask Claude again', () => this.start('Look at the map as it is now, and make your change again.')]], 'did bad');
+      this.note(`The map changed after you asked, and Claude's change does not fit it now. ${why}`, [['Ask Claude again', () => this.start('Look at the map as it is now, and make your change again.')]], 'did bad', talk);
       return `The change did not fit the map: ${why}`;
     }
   }
-  private changeMap(steps: Step[]): string {
+  private changeMap(talk: Talk, steps: Step[]): string {
     const { editor } = this;
     editor.closeLook();
     editor.view.holdLines();
@@ -203,14 +235,14 @@ export class Chat {
     const ids = [...added, ...changed].filter((id) => editor.stage(id));
     editor.glow(ids);
     if (whole) editor.view.showAll(); else editor.view.show(ids);
-    this.showChange(applied.done, ids);
+    this.showChange(talk, applied.done, ids);
     return `Changed the map: ${applied.done.join(' ')}`;
   }
   /** What Claude changed, with a button to undo it. */
-  private showChange(done: string[], ids: string[]): void {
+  private showChange(talk: Talk, done: string[], ids: string[]): void {
     const { editor } = this;
     const after = JSON.stringify(editor.map);
-    const box = this.add('did');
+    const box = talk.add('did');
     const list = document.createElement('ul');
     for (const words of done) list.append(Object.assign(document.createElement('li'), { textContent: words }));
     const undo = this.button('Undo', () => {
@@ -220,10 +252,10 @@ export class Chat {
     });
     box.append(list, undo);
     if (ids.length) box.append(this.button('Show', () => editor.view.show(ids.filter((id) => editor.stage(id)))));
-    this.toEnd();
+    talk.toEnd();
   }
-  private askTeam(ask: TeamAsk): string {
-    this.log.append(teamCard(this.editor.host, ask, (issue) => { this.words.push(`(The person sent "${ask.title}" to the fix team. It is LAN-${issue}.)`); }, () => this.toEnd()));
+  private askTeam(talk: Talk, ask: TeamAsk): string {
+    talk.put(teamCard(this.editor.host, ask, (issue) => { talk.words.push(`(The person sent "${ask.title}" to the fix team. It is LAN-${issue}.)`); }, () => talk.toEnd()));
     return `Showed the button "Send to the fix team" for: ${ask.title}. ${ask.text}`;
   }
   private suggest(list: unknown[]): string {
@@ -236,6 +268,10 @@ export class Chat {
     return `Showed the suggestions: ${ideas.map((i) => i.title).join('; ')}`;
   }
 }
+
+const short = (name: string) => (name.length > 48 ? `${name.slice(0, 47).trimEnd()}…` : name);
+/** "Sat, 9:41 AM": when a conversation was used. */
+const time = (at: number) => new Date(at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
 /** Where the question is now, under the person's words, until the answer is there: the same status as in every chat of the dashboard. */
 class Status {

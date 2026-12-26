@@ -52,7 +52,7 @@ const PAGE = `<div id="map" tabindex="-1">
   <button id="sheet" aria-label="Open or close the panel"></button>
   <section id="top" hidden><div id="topbar"><span></span><button id="close-top" class="ic" aria-label="Close the details">${icon('close')}</button></div><div id="body"></div></section>
   <section id="chat" aria-label="Chat with Claude">
-    <div id="chatbar"><span>Claude</span><button id="close-side" class="ic" aria-label="Close the side panel" title="Close the side panel">${icon('hide')}</button></div>
+    <div id="chatbar"><span>Claude</span><button id="talks" class="ic" aria-haspopup="menu" aria-label="Earlier conversations" title="Earlier conversations" hidden>${icon('history')}</button><button id="new-talk" class="quiet" title="Start a new conversation with Claude">${icon('plus')}New conversation</button><button id="close-side" class="ic" aria-label="Close the side panel" title="Close the side panel">${icon('hide')}</button></div>
     <div id="log" aria-live="polite"></div>
     <form id="ask"><div id="about" hidden></div><div><textarea id="say" rows="1" placeholder="Ask Claude, or tell Claude what to change" aria-label="Message to Claude"></textarea><button id="send" aria-label="Send"></button></div></form>
   </section>
@@ -103,7 +103,7 @@ export function mount(el: HTMLElement, host: Host): Mounted {
   void editor.drafts.start().then(all);
   all();
   editor.panel.draw();
-  editor.chat.welcome();
+  editor.chat.startNew();
   editor.view.letFly();
   void document.fonts.ready.then(() => { if (editor.free) { editor.view.measureAgain(); editor.view.showAll(); } });
 
