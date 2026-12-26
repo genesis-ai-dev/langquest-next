@@ -18,7 +18,7 @@ import { commands, derivePassage, draftsBy, type LanguageState } from '@langques
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { asPhone } from '../asPhone';
 import {
-  chip, deletePart, swipePart, deviceLog, expectIdle, expectUploaded, expectParts, holdPart, installMicControl, lastComposed, leaveSession, mic, openWorkspace, draftParts, partCount, partsTitle,
+  chip, coveredCorners, deletePart, swipePart, deviceLog, expectIdle, expectUploaded, expectParts, holdPart, installMicControl, lastComposed, leaveSession, mic, openWorkspace, draftParts, partCount, partsTitle,
   publishButton, recordButton, recordSaid, recordStep, redoButton, savedMark, say, secondDevice, startFromRecord, stopRecording, undoButton, verseSpace, workspaceSub,
   useFileWorld
 } from './06-recording-helpers';
@@ -236,6 +236,8 @@ test('REC-007 Delete a part, then Undo and Redo @p0', async ({ page }) => {
   await expect(bin).toHaveCount(0);
   await swipePart(page, 2, -110);
   await expect(bin).toHaveCount(1);
+  // The whole bin shows and takes the tap: no + of the lines beside the open row lies on its corners (LAN-645).
+  await expect.poll(() => coveredCorners(bin)).toEqual([]);
   const row = (await page.getByRole('button', { name: 'Record Part 2 again', exact: true }).locator('visible=true').first().boundingBox())!;
   await page.mouse.click(row.x + row.width / 2, row.y + row.height / 2);
   await expect(bin).toHaveCount(0);
