@@ -118,7 +118,7 @@ export const BASE: Record<BaseKind, Kind> = {
   auto: {
     name: 'Machine', about: 'GitHub, YouTube or the stores', color: 'grey',
     fields: [
-      field('system', 'Machine'), field('does', 'Does', 'long'), field('when', 'Works', 'pick', WHEN), field('max', 'At most, each time'),
+      field('system', 'Machine'), field('does', 'Does', 'long'), field('when', 'Works', 'pick', WHEN), field('max', 'At most, each time'), field('days', 'Changes collect for'),
       field('tries', 'Tries, then stops', 'number'), field('limit', 'Time limit'), field('merges', 'Merges a change into the app', 'yesno'), field('perDay', 'Can do each day', 'number')
     ]
   },

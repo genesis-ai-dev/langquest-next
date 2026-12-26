@@ -30,7 +30,7 @@ export function watchIssues(door) {
     async issues(since) {
       return (await door.list({ openOrSince: since, full: true, limit: LINEAR_MAX })).map((i) => ({
         identifier: i.issue, title: i.title, url: issueUrl(i.issue), createdAt: i.createdAt, state: i.state, stateType: i.stateType,
-        labels: i.labels ?? [], keys: keysIn(i.description), description: String(i.description ?? '').slice(0, DESCRIPTION_MAX)
+        priority: i.priority, labels: i.labels ?? [], keys: keysIn(i.description), description: String(i.description ?? '').slice(0, DESCRIPTION_MAX)
       }));
     },
     /**
@@ -103,6 +103,11 @@ export function watchIssues(door) {
     async create(input) {
       const made = await door.create(fieldsOf(input));
       return { id: made.issue, identifier: made.issue, url: issueUrl(made.issue) };
+    },
+    /** The words of an issue's comments. */
+    async comments(identifier) {
+      const [i] = await door.list({ issues: [identifier], comments: true, limit: 1 });
+      return (i?.comments ?? []).map((c) => String(c.body ?? ''));
     },
     async comment(issueId, body) {
       if (!(await door.comment(issueId, body))) throw missing(issueId);

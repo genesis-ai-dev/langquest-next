@@ -59,10 +59,10 @@ describe('the next filming', () => {
   const hours = (n: number) => Date.parse(at) + n * 3600_000;
 
   it('does not film a held test film again until the video reads differently, or three days passed', () => {
-    expect(staysHeld(taken, now, hours(20))).toBe(true);
-    expect(staysHeld(taken, { ...now, look: 'another' }, hours(20))).toBe(false);
-    expect(staysHeld(taken, now, hours(73))).toBe(false);
-    expect(staysHeld({ ...held, at }, now, hours(1))).toBe(false);
+    expect(staysHeld(taken, now, hours(20), 14)).toBe(true);
+    expect(staysHeld(taken, { ...now, look: 'another' }, hours(20), 14)).toBe(false);
+    expect(staysHeld(taken, now, hours(14 * 24 + 1), 14)).toBe(false);
+    expect(staysHeld({ ...held, at }, now, hours(1), 14)).toBe(false);
   });
 
   it('that began before the merge leaves the test film where it is', () => {

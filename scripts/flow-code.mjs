@@ -27,7 +27,7 @@ export const LIMITS = {
   fix: { max: [0, 10], tries: [1, 10], limit: [20, 300], pauseMax: [0, 1000] },
   merge: { tries: [1, 10], limit: [1, 168] },
   gone: { max: [1, 10] },
-  film: { max: [1, 8] },
+  film: { max: [1, 8], days: [1, 60] },
   look: { max: [5, 100] },
   change: { max: [1, 6], tries: [1, 10], limit: [20, 120] },
   vmerge: { limit: [1, 168] }

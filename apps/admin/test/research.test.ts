@@ -109,10 +109,8 @@ describe('the report of a day and the week', () => {
   it('puts each weekly topic on its day, and the every-two-weeks ones on theirs', () => {
     const week = logic.weekOf(RESEARCH_TEAM);
     expect(week.map((d) => d.day)).toEqual(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
-    expect(week.find((d) => d.day === 'mon')?.beats.map((b) => b.id)).toEqual(['packages', 'supply-chain', 'react']);
-    expect(week.find((d) => d.day === 'thu')?.beats.map((b) => b.id)).toEqual(['speed', 'cleanup']);
-    expect(week.find((d) => d.day === 'sat')?.beats.map((b) => b.id)).toEqual(['alternatives', 'privacy', 'plain-words']);
-    expect(week.find((d) => d.day === 'sun')?.beats.map((b) => b.id)).toEqual(['pen-auth', 'data-safety']);
+    expect(week.filter((d) => d.beats.length).map((d) => d.day)).toEqual(['sun']);
+    expect(week.at(-1)?.beats.map((b) => b.id)).toEqual(['security', 'offline', 'twins', 'code-security', 'pen-auth', 'pen-server', 'pen-web', 'data-safety', 'privacy']);
   });
 });
 
@@ -121,7 +119,7 @@ describe('the Research page', () => {
     const html = draw.researchHtml({ items: [item()], reports: [report()], notes: {}, fixes: {} });
     expect(html).toContain('<h3>One hole needs an upgrade.</h3>');
     expect(html).toContain('1200 packages · 3 known holes · 22 with a new version');
-    expect(html).toContain('<b>Each day:</b> Security holes, New versions, Same mistake in other places');
+    expect(html).toContain('<b>Only when a person starts them:</b> New versions, Package health');
     expect(html).toContain('What each topic team looked at');
     expect(html).toContain('3 · Topic teams, side by side');
     expect(html).toContain('even weeks');
@@ -167,8 +165,8 @@ describe('the lines the research team adds', () => {
     expect(researchWaiting(r({ items: [it0], notes: { 'LAN-80': [{ state: 'waiting' } as never] } }))).toEqual([]);
   });
 
-  it('says the team stopped when its newest report is older than 2 days, and nothing before its first', () => {
-    const old = { ...fresh, at: new Date(Date.now() - 51 * 3_600_000).toISOString() };
+  it('says the team stopped when its newest report is older than 8 days, and nothing before its first', () => {
+    const old = { ...fresh, at: new Date(Date.now() - 8.1 * 86_400_000).toISOString() };
     expect(researchAlerts(r({ reports: [old] })).map((a) => a.key)).toEqual(['research-stopped']);
     expect(researchAlerts(r({ reports: [] }))).toEqual([]);
     expect(researchAlerts(r({ reports: [fresh] }))).toEqual([]);

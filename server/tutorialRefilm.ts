@@ -79,7 +79,7 @@ export const isAbout = (o: { tutorial: string; language: string | null }, tutori
 /** The newest film of a video that got to its end, held or not: when it was made. */
 function madeAt(video: FilmFile['videos'][number], file: FilmFile): number {
   if (video.tonight === 'held') return Date.parse(video.testFilm?.filmedAt ?? video.at ?? file.at);
-  return ['filmed', 'same'].includes(video.tonight) ? Date.parse(video.film?.filmedAt ?? '') : NaN;
+  return ['filmed', 'same', 'waits'].includes(video.tonight) ? Date.parse(video.film?.filmedAt ?? '') : NaN;
 }
 
 /** A film made after a problem was found, and what the filming says it shows of the problem; null: nobody asked it. */
