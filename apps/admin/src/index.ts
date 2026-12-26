@@ -17,7 +17,7 @@ import { codeSection } from './sources/github';
 import { videosSection, type Videos } from './sources/videos';
 import { videoPlaces } from './sources/videoStages';
 import { fixesSection } from './sources/fixes';
-import { claudeRun, NOTE_STEPS_SQL, planOf, runAsk } from './sources/claudeRun';
+import { claudeRun, NOTE_STEPS_SQL, planOf, QUESTION_STEPS_SQL, runAsk } from './sources/claudeRun';
 import { askedNumbers, PRS_MAX, prInfos } from './sources/prs';
 import { nightlySection } from './sources/nightly';
 import { roadmapSection } from './sources/roadmap';
@@ -386,11 +386,12 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
     const ask = runAsk(url.searchParams);
     if ('error' in ask) return json(ask, 400);
     const { issue, since } = ask;
+    const of = issue ?? ask.card, sent = new Date(since).toISOString();
     try {
       // Claude's own steps for the message, from the database: the run's stages show without them when the read fails.
       const [run, plan] = await Promise.all([
         claudeRun(env, ask),
-        issue === null ? null : withDiag(diagConnection(env), (query) => query<unknown>(NOTE_STEPS_SQL, [issue, new Date(since).toISOString()])).then(planOf).catch(() => null)
+        of === null ? null : withDiag(diagConnection(env), (query) => query<unknown>(issue === null ? QUESTION_STEPS_SQL : NOTE_STEPS_SQL, [of, sent])).then(planOf).catch(() => null)
       ]);
       return json({ ...run, plan });
     } catch (e) {

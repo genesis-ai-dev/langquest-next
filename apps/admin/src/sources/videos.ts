@@ -5,6 +5,7 @@ import type { HeldFilm, StoppedFilm } from '../../../../server/tutorialIntakeMod
 import { filmAnswer, filmAt, mergesBeforeFilms, settingsOf } from '../../../../server/tutorialStages';
 import { diagConnection, withDiag, type Query } from '../db';
 import { failed, ok, type Section } from '../section';
+import type { NotePlan } from './claudeRun';
 import { filmingSection, type Filming } from './filming';
 import { changeLine, type LineChange } from './videoLine';
 import { youtubeUse, type YouTubeRun, type YouTubeUse } from './youtubeUse';
@@ -76,7 +77,11 @@ export interface StatusFile {
  * its checks pass (`open` until then), or finds the video already does it (`unneeded`).
  */
 /** `tries`: how many times Claude started the change (decisions.md 186, amended 2026-12-14: up to 3 on its own). `again`: when a nightly look started it again after it stopped. */
-export interface Fix { state: 'working' | 'open' | 'merged' | 'closed' | 'failed' | 'unneeded'; pr: number | null; at: string; run: string | null; note: string | null; tries?: number; again?: string | null }
+export interface Fix {
+  state: 'working' | 'open' | 'merged' | 'closed' | 'failed' | 'unneeded'; pr: number | null; at: string; run: string | null; note: string | null; tries?: number; again?: string | null;
+  /** What Claude reads an admin's instruction as, and the steps it chose for it, from the run that has it now. */
+  kind?: string | null; steps?: NotePlan['steps'] | null;
+}
 /** A suggestion with its fix; an admin's instruction is a suggestion of kind 'instruction', with the language of the film it is about. */
 /**
  * A pull request of its own fixed a change whose fix failed, and a film of the video came in after its merge

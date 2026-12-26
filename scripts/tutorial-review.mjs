@@ -595,7 +595,7 @@ async function queue(dir) {
   const updates = [];
   // Fixes whose test film passed: auto-merge is turned on below, with LangQuest's GitHub App.
   const ready = [];
-  const { alreadyPassed, passedNote, readTestFilm } = await import('./tutorial-review-test.mjs');
+  const { alreadyPassed, askClaude, passedNote, readTestFilm } = await import('./tutorial-review-test.mjs');
   const { afterMerge, groupsOf, takeOf, withoutFixes } = await import('./tutorial-review-group.mjs');
   // One pull request can be for several problems of its video.
   const byPr = new Map();
@@ -690,9 +690,29 @@ async function queue(dir) {
   updates.slice(0, moved).forEach((u, n) => console.log(`PR ${u.pr}: ${u.state}${u.note ? `: ${u.note}` : ''}${results[n] === 'ok' ? '' : ` (${results[n]})`}`));
   const ok = new Set(take.flat().filter((_, n) => results[moved + n] === 'ok').map((s) => s.id));
   const started = take.map((g) => g.filter((s) => ok.has(s.id))).filter((g) => g.length).map(([first, ...also]) => ({ ...first, scope: fixScope(first), ...(also.length ? { also } : {}) }));
+  const plans = await sendPlans(started.flatMap((s) => [s, ...(s.also ?? [])]), askClaude);
+  for (const s of started) for (const one of [s, ...(s.also ?? [])]) if (plans.has(one.id)) one.plan = plans.get(one.id);
   for (const s of started) writeFileSync(join(dir, `${s.id}.json`), JSON.stringify(s, null, 2));
   console.log(started.length ? `started: ${started.map((s) => `${s.id.slice(0, 8)} (${s.tutorial}${s.also ? `, ${s.also.length + 1} problems` : ''})`).join(', ')}` : full ? 'the Claude plan is full: no change started' : claude ? 'no accepted change waits' : 'no Claude token: no change started');
   output({ fixes: JSON.stringify(started.map((s) => s.id)), minutes: limit('change', 'limit') });
+}
+
+/**
+ * What Claude reads each admin's instruction as, and the steps it chose for it, by id: sent to the instruction's card
+ * before the change begins, and kept for the Claude that makes it (docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md).
+ * It is asked here because the job that makes the change holds no key to send them with. No failure here stops a change.
+ */
+async function sendPlans(suggestions, ask) {
+  const { planChanges } = await import('./chosen-steps.mjs');
+  const plans = await planChanges(suggestions, ask);
+  if (!plans.length) return new Map();
+  try {
+    const { plans: kept = [] } = await call('POST', { runUrl: runUrl(process.env), updates: [], plans }, '/fixes');
+    console.log(`Claude chose the steps for ${plans.length} instruction${plans.length === 1 ? '' : 's'}: ${kept.join(', ')}`);
+  } catch (e) {
+    console.log(`::warning::the steps did not go to the cards: ${e instanceof Error ? e.message : e}`);
+  }
+  return new Map(plans.map(({ id, kind, steps }) => [id, { kind, steps: steps.map((s) => s.words) }]));
 }
 
 /** Every suggestion the Worker knows, or none when it did not answer: a change then has only the problems that /fixes named. */

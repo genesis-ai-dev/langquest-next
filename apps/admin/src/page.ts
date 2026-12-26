@@ -707,10 +707,11 @@ async function start() {
 // Every five minutes while the tab is in front.
 setInterval(() => { if (document.visibilityState === 'visible' && !$('board').hidden) load(false); }, 300000);
 // While Claude owes an answer to an instruction on a user issue, the issues are read again each minute,
-// so its state (works on it now, answered) shows without a reload.
+// so its state (works on it now, answered) shows without a reload. The videos too, for the steps Claude chose there.
 setInterval(() => {
-  if (document.visibilityState !== 'visible' || $('board').hidden || loading || !issueWaits()) return;
-  api('/ops/api/userissues').then((d) => show('userissues', d)).catch(() => {});
+  if (document.visibilityState !== 'visible' || $('board').hidden || loading) return;
+  if (issueWaits()) api('/ops/api/userissues').then((d) => show('userissues', d)).catch(() => {});
+  if (videoWaits()) api('/ops/api/videos').then((d) => show('videos', d)).catch(() => {});
 }, 60000);
 if (session() || borrowed()) start(); else tab.ask().then((found) => { if (found) start(); else showSignIn(); });
 </script>
