@@ -55,6 +55,30 @@ export const LESSON_MAX = 300;
  */
 export const PLAN_TEXT = { next: 300, steps: 600, probe: 6000 };
 
+// ---- the steps Claude chose for an admin's message ------------------------------------------------
+
+/**
+ * What a list of Claude's steps may hold, for a user issue, a question on a card and an instruction on a tutorial video
+ * (docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md). `kind` is what Claude read the message as.
+ */
+export const STEPS_MAX = { steps: 12, words: 120, kind: 80 };
+export const STEP_STATES = ['waiting', 'running', 'done', 'skipped'];
+
+/** The kind and the steps in what a workflow sent, checked; `wrong` makes the error that its door knows. */
+export function parseChosenSteps(input, wrong) {
+  const kind = input.kind === undefined || input.kind === '' ? null : input.kind;
+  if (kind !== null && (typeof kind !== 'string' || kind.length > STEPS_MAX.kind || EMAIL.test(kind))) throw wrong(`kind: at most ${STEPS_MAX.kind} characters, no address`);
+  const raw = input.steps;
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > STEPS_MAX.steps) throw wrong(`steps: a list of 1 to ${STEPS_MAX.steps}`);
+  const steps = raw.map((x, n) => {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) throw wrong(`steps[${n}]: an object`);
+    if (typeof x.words !== 'string' || !x.words.trim() || x.words.length > STEPS_MAX.words || EMAIL.test(x.words)) throw wrong(`steps[${n}].words: 1 to ${STEPS_MAX.words} characters, no address`);
+    if (!STEP_STATES.includes(x.state)) throw wrong(`steps[${n}].state: one of ${STEP_STATES.join(', ')}`);
+    return { words: x.words.trim(), state: x.state };
+  });
+  return { kind, steps };
+}
+
 const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 const IPV6 = /\b(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}\b/gi;
 const PHONE_NUMBER = /\+\d[\d ().-]{6,}\d/g;

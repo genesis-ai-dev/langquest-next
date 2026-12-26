@@ -55,6 +55,42 @@ day ...". Files and lines come last.
 - `text`: the question.
 - `before`: earlier questions on the same card and your answers to them.
 
+## First: your steps
+
+Before any other work, read what each question is, and write
+`.questions/steps.json`: a list with one entry for each question.
+
+```json
+[
+  {
+    "id": "0e000000-0000-4000-8000-000000000001",
+    "kind": "a question about the cost of uploads",
+    "steps": [
+      { "words": "Read how an upload counts its operations", "state": "running" },
+      { "words": "Count the uploads of this month", "state": "waiting" },
+      { "words": "Write the answer", "state": "waiting" }
+    ]
+  }
+]
+```
+
+The admin sees this list under the question while you work, and nothing else
+of your work
+(docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md).
+So it holds only what you will do for this question.
+
+- `kind`: what the question is, in your own words, to stand after "Claude
+  reads this as". At most 80 characters. There is no list of kinds: a
+  question, a request to change an issue, a fact for the team, or anything
+  else.
+- `steps`: 1 to 12, each a short sentence that starts with a verb, at most
+  120 characters, in words the admin knows: no file, id or code word.
+  `state` is `waiting`, `running`, `done` or `skipped`.
+- Write the whole file again when a step starts and when it ends. Add a step
+  when you learn that you need it, and mark one `skipped` when you do not.
+- Do not list the web lookup or the mending of the words: the page shows
+  them when they run.
+
 ## How to find the answer
 
 1. Read the card's source: the part in `apps/admin/src/sources/` that makes
@@ -89,7 +125,7 @@ day ...". Files and lines come last.
 
 ## What you write
 
-Write `.questions/answers.json` and nothing else:
+Write `.questions/answers.json`, and beside it only `steps.json`:
 
 ```json
 [

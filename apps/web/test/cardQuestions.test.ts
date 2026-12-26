@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARD_QUESTIONS_RULE, handleCardQuestions, type CardQuestionsDeps } from '../worker/cardQuestions';
-import { AnsweredError, CARD, parseAnswered, QUESTION_MAX, type Answered, type CardQuestion } from '../../../server/cardQuestions';
+import { AnsweredError, CARD, parseAnswered, QUESTION_MAX, type Answered, type CardQuestion, type QuestionSteps } from '../../../server/cardQuestions';
 import { CheckedError, dueWithNow, parseChecked, WHY_MAX, type Checked, type DueResolve } from '../../../server/lineResolves';
 
 /** Questions from the ops dashboard's cards (docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md): who gets in, and what it may send back. */
@@ -14,12 +14,14 @@ const waiting: CardQuestion[] = [{
 
 function deps() {
   const done: Answered[] = [];
+  const steps: QuestionSteps[] = [];
   const d: CardQuestionsDeps = {
     verify: async (token, rule) => (token === 'good' && rule === CARD_QUESTIONS_RULE ? { runId: '123456', workflowRef: rule.workflowRef } as never : null),
     waiting: async () => waiting,
-    done: async (a) => { done.push(a); return { taken: a.questions.filter((q) => q.taken).length, answered: a.questions.filter((q) => !q.taken).length }; }
+    done: async (a) => { done.push(a); return { taken: a.questions.filter((q) => q.taken).length, answered: a.questions.filter((q) => !q.taken).length }; },
+    steps: async (s) => { steps.push(s); return s.steps.length; }
   };
-  return { d, done };
+  return { d, done, steps };
 }
 const req = (method: string, auth: string | null, body?: unknown) =>
   new Request('https://next.langquest.org/api/card-questions', { method, headers: auth ? { authorization: `Bearer ${auth}` } : {}, ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }) });
@@ -48,6 +50,27 @@ describe('what the workflow sends back', () => {
     expect(bad({ id: 'not-an-id', taken: true })).toThrow(AnsweredError);
     expect(bad({ id: ID, taken: true }, 'https://github.com/someone/else/actions/runs/1')).toThrow(AnsweredError);
     expect(() => parseAnswered({ runUrl: RUN, questions: [{ id: ID, taken: true }, { id: ID, taken: true }] })).toThrow(AnsweredError);
+  });
+});
+
+describe('the steps Claude chose for a question', () => {
+  // docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md
+  const sent = { runUrl: RUN, steps: [{ id: ID, kind: 'a question about cost', steps: [{ words: 'Count the uploads', state: 'running' }, { words: 'Write the answer', state: 'waiting' }] }] };
+  it('go to the page from the run that has it', async () => {
+    const { d, steps, done } = deps();
+    const res = await handleCardQuestions(req('POST', 'good', sent), d);
+    expect([res.status, await res.json()]).toEqual([200, { kept: 1 }]);
+    expect(steps).toEqual([sent]);
+    expect(done).toEqual([]);
+    expect((await handleCardQuestions(req('POST', 'good', { ...sent, runUrl: RUN.replace('123456', '9') }), d)).status).toBe(400);
+    expect((await handleCardQuestions(req('POST', 'stolen', sent), d)).status).toBe(401);
+  });
+  it('are refused with an address, an unknown state, or no steps', async () => {
+    const { d, steps } = deps();
+    const one = (over: object) => handleCardQuestions(req('POST', 'good', { runUrl: RUN, steps: [{ ...sent.steps[0], ...over }] }), d);
+    expect(await (await one({ steps: [{ words: 'Read', state: 'maybe' }] })).json()).toEqual({ error: 'steps[0].steps[0].state: one of waiting, running, done, skipped' });
+    for (const bad of [{ steps: [] }, { kind: 'ask someone@example.com' }, { id: 'x' }]) expect((await one(bad)).status, JSON.stringify(bad)).toBe(400);
+    expect(steps).toEqual([]);
   });
 });
 

@@ -9,6 +9,10 @@ export declare const ADDRESSES: RegExp;
 export declare const DIAGRAM: { readonly min: number; readonly max: number; readonly text: number; readonly where: number };
 export declare const LESSON_MAX: number;
 export declare const PLAN_TEXT: { readonly next: number; readonly steps: number; readonly probe: number };
+export declare const STEPS_MAX: { readonly steps: number; readonly words: number; readonly kind: number };
+export declare const STEP_STATES: readonly ['waiting', 'running', 'done', 'skipped'];
+export interface ChosenSteps { kind: string | null; steps: { words: string; state: (typeof STEP_STATES)[number] }[] }
+export declare function parseChosenSteps(input: Record<string, unknown>, wrong: (message: string) => Error): ChosenSteps;
 export declare function maskLogLine(line: string | null | undefined): string;
 export declare function isClosedState(state: { name?: string; type?: string } | null | undefined): boolean;
 export declare const DISGUISE: RegExp;

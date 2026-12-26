@@ -1,4 +1,4 @@
-import { AnsweredError, parseAnswered, type Answered, type CardQuestion } from '../../../server/cardQuestions';
+import { AnsweredError, parseAnswered, parseQuestionSteps, type Answered, type CardQuestion, type QuestionSteps } from '../../../server/cardQuestions';
 import { CheckedError, dueWithNow, parseChecked, type Checked, type DueResolve } from '../../../server/lineResolves';
 import { REPOSITORY } from '../../../server/tutorialFeedback';
 import { serviceClient, type Env } from './env';
@@ -11,6 +11,9 @@ import type { GithubRun, OidcRule } from './githubOidc';
  * `GET /api/card-questions` is the questions that wait
  * (`ops_card_questions_waiting`), `POST` what the run did with them
  * (server/cardQuestions.ts `Answered`, checked, then `ops_card_questions_done`).
+ * A `POST` with `steps` is what Claude reads each question as and the steps it
+ * chose, while it works (`QuestionSteps`, then `ops_card_question_steps`;
+ * docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md).
  * The same workflow has Claude check the resolved lines of the dashboard
  * (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md):
  * `GET ?resolves=1` is the resolves to check, each with its line's words now
@@ -33,6 +36,8 @@ export interface CardQuestionsDeps {
   verify(token: string, rule: OidcRule): Promise<GithubRun | null>;
   waiting(): Promise<CardQuestion[]>;
   done(answered: Answered): Promise<{ taken: number; answered: number }>;
+  /** Claude's steps for the run's questions: how many of them took theirs. */
+  steps(steps: QuestionSteps): Promise<number>;
   /** Before the migration or the admin Worker's lines are there, the door says 503 and the workflow goes on. */
   dueResolves?(): Promise<DueResolve[]>;
   checked?(checked: Checked): Promise<{ checked: number }>;
@@ -73,6 +78,16 @@ export async function handleCardQuestions(request: Request, deps: CardQuestionsD
     if (!checked.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
     return json(200, await deps.checked(checked));
   }
+  if (typeof body === 'object' && body !== null && 'steps' in body) {
+    let sent: QuestionSteps;
+    try {
+      sent = parseQuestionSteps(body);
+    } catch (e) {
+      return json(400, { error: e instanceof AnsweredError ? e.message : 'not steps' });
+    }
+    if (!sent.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
+    return json(200, { kept: await deps.steps(sent) });
+  }
   let answered: Answered;
   try {
     answered = parseAnswered(body);
@@ -100,6 +115,11 @@ export function cardQuestionsDeps(env: Env, verify: CardQuestionsDeps['verify'])
       const { data, error } = await serviceClient(env).rpc('ops_card_questions_done', { p: answered });
       if (error) throw new Error(`ops_card_questions_done: ${error.message}`);
       return data as { taken: number; answered: number };
+    },
+    steps: async (sent) => {
+      const { data, error } = await serviceClient(env).rpc('ops_card_question_steps', { p: sent });
+      if (error) throw new Error(`ops_card_question_steps: ${error.message}`);
+      return Number(data) || 0;
     },
     // Resolved lines for Claude to check, each with its line's words now
     // (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md).

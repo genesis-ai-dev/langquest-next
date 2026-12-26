@@ -62,17 +62,12 @@ function liveDue(got) {
  */
 function liveSaid(n, started, run, nextWatch) {
   const all = run && run.run ? run.stages : [];
-  const plan = run && run.run && run.plan && Array.isArray(run.plan.steps) && run.plan.steps.length ? run.plan : null;
+  const plan = planIn(run);
   const fix = all.find((s) => s.key === 'fix');
-  const fixEnded = !!fix && (fix.state === 'done' || fix.state === 'failed' || fix.state === 'skipped');
   const stages = [];
   for (const s of all) {
     if (s.key === 'fix' && plan) {
-      // Claude's own steps. When its job ended, a step it left open did not run on: it shows so, never as done.
-      for (const p of plan.steps) {
-        const open = p.state === 'running' || p.state === 'waiting';
-        stages.push({ key: 'claude', words: p.words, state: fixEnded && open ? (fix.state === 'failed' && p.state === 'running' ? 'failed' : 'left') : p.state, startedAt: null, endedAt: null, now: null });
-      }
+      stages.push(...planStages(plan, fix));
       continue;
     }
     if (LIVE_AFTER.includes(s.key) && s.state !== 'running' && s.state !== 'done' && s.state !== 'failed') continue;
@@ -87,21 +82,30 @@ function liveSaid(n, started, run, nextWatch) {
   else if (ended) now = 'The run ended. Claude\'s answer shows here in a moment.';
   else if (!ran.length) now = 'Claude\'s run waits for a free machine on GitHub.';
   else now = 'Claude works on it now.';
-  const kind = plan && plan.kind ? 'Claude reads this as ' + plan.kind.replace(/[.!?]+$/, '') + '.' : '';
-  return { head: 'Claude got your words', kind, now, stages, ended, failed: !!failed };
+  return { head: 'Claude got your words', kind: kindSaid(plan), now, stages, ended, failed: !!failed };
 }
-/** The steps of the run that answers a question, in words (sources/claudeRun.ts QUESTION_STEPS). */
-const ASK_STAGES = { machine: 'A GitHub machine gets ready', answer: 'Claude reads the code, production and the logs, and answers', web: 'Claude looks on the web',
+/** Claude's own steps, for the list of a run. When its job ended, a step it left open did not run on: it shows so, never as done. */
+function planStages(plan, job) {
+  const over = !!job && (job.state === 'done' || job.state === 'failed' || job.state === 'skipped');
+  return plan.steps.map((p) => ({ key: 'claude', words: p.words, startedAt: null, endedAt: null, now: null,
+    state: over && (p.state === 'running' || p.state === 'waiting') ? (job.state === 'failed' && p.state === 'running' ? 'failed' : 'left') : p.state }));
+}
+const planIn = (run) => (run && run.run && run.plan && Array.isArray(run.plan.steps) && run.plan.steps.length ? run.plan : null);
+const kindSaid = (plan) => (plan && plan.kind ? 'Claude reads this as ' + plan.kind.replace(/[.!?]+$/, '') + '.' : '');
+/** The steps of the run that answers a question, in words (sources/claudeRun.ts QUESTION_STEPS). The step that answers gives way to the steps Claude chose for the question. */
+const ASK_STAGES = { machine: 'A GitHub machine gets ready', answer: 'Claude reads your question and chooses the steps', web: 'Claude looks on the web',
   words: 'Claude makes the words clear', send: 'The answer comes to this page' };
 /** What the status of a question says (askLiveHtml). started: its run started at once; next: the clock time of the next run. */
 function askLiveSaid(started, run, next) {
   const known = run && run.run;
-  const steps = known ? run.stages : [{ key: 'machine', state: started ? 'running' : 'waiting' }, { key: 'answer', state: 'waiting' }, { key: 'send', state: 'waiting' }];
-  const stages = steps.filter((s) => !((s.key === 'web' || s.key === 'words') && (s.state === 'waiting' || s.state === 'skipped'))).map((s) => ({ ...s, now: null, words: ASK_STAGES[s.key] || s.key }));
+  const steps = known ? run.stages : [{ key: 'machine', state: started ? 'running' : 'waiting' }, { key: 'answer', state: 'waiting' }];
+  const plan = planIn(run);
+  const stages = steps.filter((s) => s.key === 'machine' || s.key === 'answer' || s.state === 'running' || s.state === 'done' || s.state === 'failed')
+    .flatMap((s) => (s.key === 'answer' && plan ? planStages(plan, s) : [{ ...s, now: null, words: ASK_STAGES[s.key] || s.key }]));
   const now = known && run.run.status === 'completed' ? 'The run ended. The answer shows here in a moment.'
     : known && ['queued', 'pending', 'waiting'].includes(run.run.status) ? 'Claude answers another question first, or GitHub looks for a free machine.'
     : !known && !started ? 'Claude starts on it at about ' + next + '.' : '';
-  return { now, stages };
+  return { kind: kindSaid(plan), now, stages };
 }
 `;
 
@@ -145,7 +149,7 @@ function askLiveHtml(card, q, started) {
 function askLiveInner(q, s, got) {
   const run = got && got.run && got.run.run;
   const plan = livePlan(run), now = plan || s.now;
-  return workGot('Sent', q.at) + (now ? '<p class="lnow">' + esc(now) + '</p>' : '') + workSteps(s.stages) + (plan ? '' : workWait(q.at, usualMs(Object.values(QUESTIONS || {}).flat()))) + liveFoot(run, got);
+  return workGot('Sent', q.at) + (s.kind ? '<p class="lkind">' + esc(s.kind) + '</p>' : '') + (now ? '<p class="lnow">' + esc(now) + '</p>' : '') + workSteps(s.stages) + (plan ? '' : workWait(q.at, usualMs(Object.values(QUESTIONS || {}).flat()))) + liveFoot(run, got);
 }
 const liveFoot = (run, got) => '<p class="lfoot">' + (run ? outLink(run.url, 'Watch the run on GitHub') : '') +
   (got && got.error ? '<span class="bad">Could not read the run: ' + esc(got.error) + '</span>' : got && got.readAt ? '<span>Checked <span data-ago="' + esc(got.readAt) + '">just now</span></span>' : '') + '</p>';
@@ -170,7 +174,7 @@ async function liveRead() {
     await Promise.all([...want].map(async ([key, el]) => {
       const was = RUNS.get(key);
       try {
-        const run = await api('/ops/api/run?' + (el.dataset.live.startsWith('ask:') ? 'question=1' : 'issue=' + encodeURIComponent(el.dataset.live)) + '&since=' + encodeURIComponent(el.dataset.since) + (el.dataset.run ? '&run=' + el.dataset.run : ''));
+        const run = await api('/ops/api/run?' + (el.dataset.live.startsWith('ask:') ? 'question=1&card=' + encodeURIComponent(el.dataset.live.slice(4)) : 'issue=' + encodeURIComponent(el.dataset.live)) + '&since=' + encodeURIComponent(el.dataset.since) + (el.dataset.run ? '&run=' + el.dataset.run : ''));
         RUNS.set(key, { run, readAt: new Date().toISOString(), error: '' });
         if (run.run && run.run.status === 'completed' && !(was && was.run && was.run.run && was.run.run.status === 'completed')) ended = true;
       } catch (err) { RUNS.set(key, { ...(was || {}), error: err.message }); }

@@ -7,7 +7,7 @@
  * the checks on what that look sends back. Pure: no database, no network.
  */
 
-import { DISGUISE } from '../scripts/watch-model.mjs';
+import { DISGUISE, parseChosenSteps, type ChosenSteps } from '../scripts/watch-model.mjs';
 
 const INPUT_KINDS = ['comment', 'code', 'note'] as const;
 type InputKind = (typeof INPUT_KINDS)[number];
@@ -497,8 +497,14 @@ const FILE = /^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+){0,15}$/;
 /** More than a run could send; a list past it is refused whole. */
 export const FIX_UPDATES_MAX = 50;
 
+/**
+ * What Claude reads an admin's instruction as and the steps it chose, before the change begins
+ * (docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md).
+ */
+export type FixPlan = { id: string } & ChosenSteps;
+
 /** What a fix run sent: the run it is, and each suggestion's move. A ReviewError says the first thing wrong. */
-export function parseFixUpdates(input: unknown): { runUrl: string; updates: FixUpdate[]; refilmed: Refilmed[]; fixedElsewhere: FixedElsewhere[] } {
+export function parseFixUpdates(input: unknown): { runUrl: string; updates: FixUpdate[]; refilmed: Refilmed[]; fixedElsewhere: FixedElsewhere[]; plans: FixPlan[] } {
   if (!isObj(input)) throw new ReviewError('not an object');
   if (typeof input['runUrl'] !== 'string' || !RUN.test(input['runUrl'])) throw new ReviewError(`runUrl: a run of ${REPOSITORY}`);
   const updates = list(input, 'updates', FIX_UPDATES_MAX).map((u, n) => {
@@ -533,5 +539,10 @@ export function parseFixUpdates(input: unknown): { runUrl: string; updates: FixU
     if (file !== null && (typeof file !== 'string' || !FILE.test(file) || file.split('/').some((x) => x === '.' || x === '..'))) throw new ReviewError(`${where}.file: a path in the repository, or null`);
     return { id: r['id'], pr: pr as number, mergedAt, file: file as string | null };
   });
-  return { runUrl: input['runUrl'], updates, refilmed, fixedElsewhere };
+  const plans = (input['plans'] === undefined ? [] : list(input, 'plans', FIX_UPDATES_MAX)).map((p, n) => {
+    const where = `plans[${n}]`;
+    if (!isObj(p) || typeof p['id'] !== 'string' || !UUID.test(p['id'])) throw new ReviewError(`${where}.id: a suggestion's id`);
+    return { id: p['id'], ...parseChosenSteps(p, (m) => new ReviewError(`${where}.${m}`)) };
+  });
+  return { runUrl: input['runUrl'], updates, refilmed, fixedElsewhere, plans };
 }
