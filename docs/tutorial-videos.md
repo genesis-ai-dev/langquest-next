@@ -784,6 +784,8 @@ French app, a screen that is wrong) is fixed by the agent team
 4. Once its pull request merged, the next fix run films the video again in
    its language (`tutorials.yml`'s workflow_dispatch, `refilm` in `queue`),
    unless a film run goes; then the run after it does.
+   When a person's thread lands the fix from another branch, that pull request
+   counts too: it names the issue and merged after the fix was written.
 
 The video's card shows the chain as steps (You asked, or Claude found it; Claude fixes the app,
 Checks, Merged, Filmed again) and as its record, until a day after the new

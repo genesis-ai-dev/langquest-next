@@ -12,7 +12,7 @@ import {
 } from '@langquest-next/core';
 import { stateLabel } from '../i18n/coreText';
 import { t } from '../i18n';
-import { checkName } from '../flows/kindsModel';
+import { checkName, reviewTeamName } from '../flows/kindsModel';
 import type { IconName } from '../ui/kit';
 import { hiddenText } from '../moderation/model';
 import { storedAnswerText } from '../reviewing/capture';
@@ -318,7 +318,7 @@ export function describeEntry(e: RecordEntry, o: {
       return { icon: 'edit', color: C.primary, title: t('passage.record.entry.revisedAfter', { kind: kindName(kinds, e.review.kindId) }), sub: said(e.response.note ?? ''), who };
     case 'request': {
       const r = e.request;
-      const teamOf = () => r.team?.name || undefined;
+      const teamOf = (teamId: string) => reviewTeamName(teamId, r.team?.name ?? '', kinds) || undefined;
       const status = r.status === 'open' ? t('passage.record.entry.status.open')
         : r.status === 'done' ? t('passage.record.entry.status.done') : t('passage.record.entry.status.withdrawn');
       return {

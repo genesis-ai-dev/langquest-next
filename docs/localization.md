@@ -126,7 +126,10 @@ key for its code, or a general message.
 Arabic lays the app out right to left. On a phone the app restarts once to
 change direction (`src/i18n/start.ts`); React Native mirrors rows and swaps
 left and right. Icons that point along the line (chevrons, arrows, send,
-undo) mirror in `Ico`; media controls do not. New styles use `start`/`end`
+undo) mirror in `Ico`; media controls do not. A recording's time runs left
+to right in every language: a player's bar, its times and buttons, and a
+part's bars take `alwaysLtr` (`src/ui/alwaysLtr.ts`), so the touch on the bar
+agrees with what is drawn. New styles use `start`/`end`
 (`marginStart`, `paddingEnd`) rather than `left`/`right`, so the web mirrors
 too.
 

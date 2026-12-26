@@ -53,6 +53,8 @@ Expected:
   with a clock count of 2 (P-SUBMITTED and P-BT are with reviewers), a bar,
   and a legend: "Recorded", the four step names (a lock on "Consultant
   Check") and "Done".
+- The bar fills from the left in English and from the right in Arabic, as
+  the book bars on a language's map do (LAN-649).
 - Bravo's card has a download icon and "Open it to bring it onto this
   device" (or "{n} passages · as of {ago}" when the server has figures).
 - Tapping Alpha opens its map with a Back arrow to "Progress".
@@ -222,6 +224,8 @@ Expected:
   match".
 - Its lines are "{recorded} of {total} recorded · {done} done · {waiting}
   with reviewers" and "FIA passages (English) · Standard Bible Flow".
+  In Spanish and Portuguese the word for done is singular for one passage
+  ("1 listo", "1 pronta") (LAN-648).
 - The chips, with the fixture's counts: "All", "Feedback waiting · 1" (with
   a chat icon), "With reviewers · 2", "In review · 5", "Done · 1", "Not
   recorded · {n}". A chip with a count of 0 is not shown.

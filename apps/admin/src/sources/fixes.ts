@@ -49,7 +49,7 @@ interface Pull { number: number; title: string; html_url: string; state: string;
 export const FIX_DAYS = 14;
 /** Pages of 100 pull requests, newest updated first: three hold about 14 days at this repository's pace. */
 const PAGES = 3;
-const MAX_ISSUES = 20;
+const MAX_ISSUES = 40;
 /** The branch of a fix that the fix team wrote (scripts/user-issues-fix.mjs FIX_BRANCH). */
 const TEAM_BRANCH = /^user-issue\/lan-[0-9]{1,7}$/i;
 /** A Linear issue id; the team's key is LAN (scripts/linear-sync.mjs TEAM_KEY). */

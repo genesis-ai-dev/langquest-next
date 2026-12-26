@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
-  commands, deriveKinds, derivePassage, emptyLanguageState, passageLine, flowTemplate, foldLanguage, HlcClock, instantiateFlow,
+  commands, deriveKinds, derivePassage, emptyLanguageState, passageLine, flowStepId, flowTemplate, foldLanguage, HlcClock, instantiateFlow,
   type AnyEvent, type EventPayloads, type EventType
 } from '@langquest-next/core';
 import { badgeCounts, pathCount } from '../src/passage/pathCountModel';
 import { pathSteps, teamRuns, teamSteps, type PathInput } from '../src/passage/pathModel';
+import { addCatalog, showLanguage } from '../src/i18n';
+import { deriveKinds as localKinds } from '../src/i18n/coreText';
 import { hasStepMarks, stepMarks, stepMarksHelp } from '../src/passage/stepMarksModel';
 
 /**
@@ -40,6 +44,13 @@ function language() {
     when: () => 'Tuesday', language: 'Dinka', ...extra
   });
   return { emit, run, state, record, input };
+}
+
+/** What `read` gives with the app in French. */
+function inFrench<T>(read: () => T): T {
+  addCatalog('fr', JSON.parse(readFileSync(join(import.meta.dirname, '../src/i18n/fr.json'), 'utf8')) as object);
+  showLanguage('fr');
+  try { return read(); } finally { showLanguage('en'); }
 }
 
 const shape = (steps: ReturnType<typeof pathSteps>) => steps.map((s) => `${s.kind}:${s.state}`);
@@ -304,5 +315,30 @@ describe("a passage row's small marks: one for each step after the recording's",
     says('r1', 'peer', 'looks_good');
     expect(stepMarksHelp(line(l))).toContain('Half green: some of the checks in this step are done, not all.');
     expect(stepMarksHelp(line(l))).not.toContain('green tick');
+  });
+});
+
+describe('the back translation\'s rows in French (LAN-623)', () => {
+  /** The passage page's rows for the back translation and its check; `checkName` is the name of a check of its own, as saved. */
+  const rows = (checkName?: string) => {
+    const l = language();
+    if (checkName) {
+      l.emit('lead', 'v1.ReviewKindDefined', { kindId: 'own', name: checkName, description: '', usualReviewer: '' });
+      l.emit('lead', 'v1.FlowStepSet', { stepId: flowStepId('standard_bible', 'own'), order: 'zz', kindIds: ['own'], checkpoint: false });
+    }
+    return inFrench(() => {
+      const kinds = localKinds(l.state()).map((k) => (checkName && k.id === 'bt' ? { ...k, produces: { ...k.produces!, checkedBy: 'own' } } : k));
+      return teamSteps(l.input('akol', { kinds })).map((r) => r.name).filter((n) => n.includes('Dinka'));
+    });
+  };
+
+  it('writes the article before the language', () => {
+    expect(rows()).toEqual(['Enregistrer rétrotraduction de Dinka vers l’anglais', 'Vérifier rétrotraduction de Dinka vers l’anglais']);
+  });
+
+  it('shows a check of its own once, also when its name was saved before the article', () => {
+    for (const saved of ['Vérifier rétrotraduction de Dinka vers Anglais', 'Vérifier rétrotraduction de Dinka vers anglais', 'Vérifier rétrotraduction de Dinka vers l’anglais']) {
+      expect(rows(saved)).toEqual(['Enregistrer rétrotraduction de Dinka vers l’anglais', saved]);
+    }
   });
 });

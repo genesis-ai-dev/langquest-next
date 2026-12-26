@@ -21,7 +21,7 @@
 import { newCommandId, checkShows, commands, keyTermsForUnit, RECORD_STEP, type EventSpec, type PassageNote } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useMemo, useRef, useState } from 'react';
-import { ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
+import { type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { guideCredit } from '../sources/licence';
 import type { Ctx } from '../shell/ctx';
@@ -52,6 +52,7 @@ import { stepLine } from '../study/studyText';
 import { space, TINT } from '../ui/theme';
 import { NoteStepContext } from '../checks/noteStep';
 import { MoreBelow } from '../ui/MoreBelow';
+import { RevealScroll } from '../ui/RevealScroll';
 import { useMoreBelow } from '../ui/useMoreBelow';
 
 /**
@@ -226,7 +227,7 @@ function StudyReader(props: { ctx: Ctx; title: string; stepId?: string }) {
       <RefChips items={chips} value={chip} onChange={pickChip} />
       {chip === 'guide' ? <GuideNav ctx={ctx} sp={sp} index={index} onIndex={setIndex} sheetFooter={sheetFooter} /> : null}
       <HelpClip style={{ flex: 1 }}>
-        <ScrollView ref={page} {...more.scrollProps} style={{ flex: 1 }} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+        <RevealScroll scroller={page} {...more.scrollProps} style={{ flex: 1 }} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
           {chip === 'guide' ? (
             <GuideStep key={status.step.id} ctx={ctx} v={v} guide={guide} status={status} spoken={shows?.guideAudio !== false} read={shows?.guideText !== false} canContribute={canContribute} onTerm={openTerm} />
           ) : chip === 'bible' ? (
@@ -244,7 +245,7 @@ function StudyReader(props: { ctx: Ctx; title: string; stepId?: string }) {
           ) : (
             <NotesPane ctx={ctx} v={v} notes={notes} canAdd={canContribute} />
           )}
-        </ScrollView>
+        </RevealScroll>
         <MoreBelow show={more.show} onPress={more.scrollDown} />
       </HelpClip>
       {dock ? (

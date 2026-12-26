@@ -87,6 +87,8 @@ const page = `<!doctype html><html><head><meta charset="utf-8"><style>
   .top h1 { position: absolute; left: 48px; right: 48px; top: 30px; text-align: center; font-size: 50px; line-height: 1.2; white-space: nowrap; }
   .side { position: absolute; left: 150px; width: 860px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 40px; }
   .side h1 { font-size: 88px; line-height: 1.12; font-weight: 700; overflow-wrap: break-word; }
+  /* Burmese stacks letters and marks above and under the line: at 1.12 two lines of a title ran into each other (LAN-625). */
+  .side h1.tall { line-height: 1.75; }
   .app { display: flex; align-items: center; gap: 22px; color: rgb(94 86 140); font-size: 44px; font-weight: 700; }
   .app img { width: 76px; height: 76px; border-radius: 18px; }
   .phone { position: absolute; left: ${PX}px; top: ${PY}px; width: ${SW + 2 * BEZEL}px; height: ${SH + 2 * BEZEL}px;
@@ -114,6 +116,7 @@ const tab = await browser.newPage({ viewport: { width: W, height: H }, deviceSca
 await tab.setContent(page);
 await tab.locator('#title').evaluate((el, title) => {
   el.textContent = title;
+  if (/[\u1000-\u109f]/.test(title)) el.classList.add('tall');
   // A long title gets smaller, to fit the page: on one line over a window, on three at most beside a phone.
   // (No function is named in here: what tsx adds to name one is not in the page.)
   let size = parseFloat(getComputedStyle(el).fontSize);
