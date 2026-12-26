@@ -37,10 +37,12 @@ const ALLOWED: { path: string; words: RegExp; why: string }[] = [
   { path: 'supabase/migrations/20261119192147_sign_in_trouble.sql', words: /^partition$/i, why: 'SQL window clauses (partition by), in diag.daily_compute restated' },
   { path: 'supabase/migrations/20261216230000_timings_batch.sql', words: /^partition$/i, why: 'SQL window clauses (partition by), one sample per language' },
   { path: 'supabase/migrations/20261223000500_tutorial_places.sql', words: /^partition$/i, why: 'SQL window clauses (partition by), the moves of each video' },
+  { path: 'supabase/migrations/20261226213700_ops_growth.sql', words: /^partition$/i, why: 'SQL window clauses (partition by), the accounts of one name' },
   { path: 'supabase/migrations/20261204110000_job_runs_tell_more.sql', words: /^partition$/i, why: 'SQL window clauses (partition by), in ops.purge_snapshots restated' },
   { path: 'supabase/migrations/20261009000000_languoids.sql', words: /^(partition|projects)$/i, why: 'SQL window clauses (partition by), and the v2 projects whose languages it keeps' },
   { path: 'packages/sync/src/sqliteStore.ts', words: /^lane$/i, why: 'dropping a table older apps made' },
   { path: 'server/delete-account-smoke.sql', words: /^projects$/, why: "v2_import.arrivals' column of v2 projects" },
+  { path: 'server/opsGrowthSmoke.sql', words: /^projects$/, why: "v2_import.arrivals' column of v2 projects" },
   { path: 'supabase/migrations/20261117230000_diag_v2_person.sql', words: /^projects?$/i, why: "one account's v2 projects, for support (LAN-250)" },
   { path: 'server/diag-smoke.sql', words: /^projects$/, why: "v2_import.arrivals' column of v2 projects" }
 ];
