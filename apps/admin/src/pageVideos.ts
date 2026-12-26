@@ -389,7 +389,7 @@ document.addEventListener('click', (e) => {
   const retry = t.closest('[data-retry]');
   if (retry && VIDEOS) {
     const a = VIDEOS.admin.find((x) => cardId(x) === retry.dataset.retry);
-    if (a && a.retry) perform({ kind: 'tutorial-note', tutorial: a.tutorial, text: a.retry.slice(0, 2000), instruct: true, problem: a.instruct.slice(0, 200), language: a.language || 'en', inputs: (a.inputIds || []).slice(0, 20) }, retry,
+    if (a && a.retry) perform({ kind: 'tutorial-note', tutorial: a.tutorial, text: a.retry.slice(0, 2000), instruct: true, problem: a.instruct.slice(0, 200), language: a.language || 'en', inputs: (a.inputIds || []).slice(0, 20), ...(a.keep ? { answers: a.keep } : {}) }, retry,
       instructOpts(retry, a, a.retry.slice(0, 2000), null));
   }
 });

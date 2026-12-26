@@ -934,7 +934,10 @@ Four tabs with counts; the page opens on the first when something waits:
 **One card for each problem** (docs/decisions/2026-12-16-one-card-and-one-issue-for-each-video-problem.md):
 the same problem in other languages' films, or seen again on later nights,
 an admin's instruction and the change it asked for, and a held film with the
-suggestion about it are one card. The card says what the video teaches, why
+suggestion about it are one card. A question about a video in every language
+takes a held film in only when it is about that film: made or seen in it since,
+or its change is on the way. An older one leaves the film its own card, which
+waits for Claude's look. The card says what the video teaches, why
 it was filmed again, what went wrong (with its pictures and where else it
 was seen), what to do, and the fix with Proven or Not proven. Each problem
 that waits on an admin has its own Linear issue, shown on the card; the
@@ -950,6 +953,17 @@ cause, and a film of the video newer than that merge (migration
 `20261121233000_tutorial_fixed_elsewhere.sql`). Then the card says "Fixed by
 PR N, filmed again" for a day and waits on nobody, and Changes made says "Fixed, filmed again",
 with a link to that pull request (docs/decisions/2026-11-21-a-failed-video-change-learns-the-pull-request-that-fixed-it.md).
+
+**The window of a video asks its question first**
+(docs/decisions/2026-12-26-a-video-card-asks-its-question-first.md): when a card
+waits on a person, it stands under the video's stages with its own answers, and
+the box for anything else about the video is folded under it. A change that
+failed has **Keep the video as it is**, which ends the problem and closes its
+issue, and the box to tell Claude what to change. When that change merges, the
+problem ends too (`answers`, migration `20261226234500_tutorial_stopped_ends.sql`).
+When Claude's look named what a person must choose, the card says so and has
+only those two answers.
+
 To link a pull request to a change that failed, write "Fixes video
 suggestion" and the suggestion's first 8 characters in its text.
 

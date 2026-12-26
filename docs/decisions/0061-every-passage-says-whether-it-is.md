@@ -69,3 +69,5 @@ Amended (2026-12-23, Carl Sauder): a phone says this; a browser does not. The we
 app has no line on a passage, no mark and no Ready for offline, because it
 cannot open without a connection
 (docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md).
+
+Amended (2026-12-26, Caleb Koster): work on a passage no longer keeps its audio for good. A phone short of the room recording needs may clear a finished passage the person did not choose, once the server has confirmed every file of it; it then reads as not kept (docs/decisions/2026-12-26-a-phone-short-of-room-clears-finished-passages.md).

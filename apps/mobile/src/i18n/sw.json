@@ -4800,6 +4800,7 @@
       "alwaysBodyStudy": "Maandishi, hali na historia ya kila kifungu katika {{language}}. Sauti, picha za kujifunza, ramani na sauti za kujifunza za vifungu ulivyoombwa kufanyia kazi, ulivyofanyia kazi, au ulivyochagua kuhifadhi.",
       "needsTitle": "Inahitaji mtandao",
       "needsNotDownloadedStudy": "Sauti na vifaa vya kujifunzia vya vifungu visivyopakuliwa.",
+      "needsFinished": "Sauti ya vifungu vilivyokamilika ambayo kifaa hiki kiliiondoa ili kupata nafasi.",
       "needsFilms": "Filamu za kujifunza.",
       "needsReports": "Ripoti.",
       "needsOtherLanguages": "Lugha nyingine. Fungua moja ukiwa umeunganishwa ili kuisasisha.",

@@ -689,7 +689,7 @@ Expected:
 - If the part cannot be written, the recorder shows "A part did not save." with "Retry saving". The red button and "Done" are disabled while a part is unsaved.
 - If the part was saved but the draft could not be written, the recorder shows "Your takes are saved on this device but not yet in your draft. {reason}" with "Try again".
 - After step 3 the part is saved, the message goes away, and the part plays.
-- No earlier part was removed to make room (recordings are never evicted).
+- No earlier part was removed to make room (a recording goes only once its passage is finished and the server has confirmed it).
 - If storage cannot be opened at all, the app shows "LangQuest could not open its storage" instead of a crash.
 
 ### REC-033 Record and publish in airplane mode

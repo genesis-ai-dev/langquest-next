@@ -88,6 +88,13 @@ document.addEventListener('click', (e) => {
       else say('Write what to change before saving.', 'red');
     }
   }
+  // Keep the video as it is, on a change Claude could not make: the problem ends, and its issue closes.
+  const kp = e.target.closest && e.target.closest('[data-keep]');
+  if (kp && confirm('Keep the video as it is? Claude changes nothing, and this problem closes.')) {
+    const a = VIDEOS && VIDEOS.admin.find((x) => x.keep === kp.dataset.keep);
+    perform({ kind: 'tutorial-suggestion', id: kp.dataset.keep, decision: 'reject', detail: null, reason: 'Keep the video as it is.' }, kp,
+      { card: a && tabCard(kp, a, { pill: ['Kept as it is', 'done'], where: ['The card left this list. Claude changes nothing.'] }) });
+  }
   // Fix it: the agent team changes the app for this suggestion; the fix merges on the agent team's rule, then the video is filmed again.
   const fx = e.target.closest && e.target.closest('[data-fixapp]');
   if (fx) {
@@ -211,7 +218,7 @@ document.addEventListener('click', (e) => {
   if (!a) return;
   if (!text) { say('Write what Claude must do first.', 'red'); sayAt(b, 'Write what Claude must do first.', 'red'); return; }
   perform({ kind: 'tutorial-note', tutorial: a.tutorial, text: text.slice(0, 2000), instruct: true, problem: a.instruct.slice(0, 200),
-    language: a.language || 'en', inputs: (a.inputIds || []).slice(0, 20) }, b, instructOpts(b, a, text.slice(0, 2000), 'ins-' + b.dataset.instruct));
+    language: a.language || 'en', inputs: (a.inputIds || []).slice(0, 20), ...(a.keep ? { answers: a.keep } : {}) }, b, instructOpts(b, a, text.slice(0, 2000), 'ins-' + b.dataset.instruct));
 });
 const WORKER_LINKS = { filming: 'Open the filming run', fixing: 'Open the run', merging: 'Open the PR' };
 const ADMIN_LINKS = { fails: 'Open the filming log', held: 'Open the filming log', fixFailed: 'See what happened', reply: 'Reply on YouTube', comment: 'Open the comment', screen: 'See what changed', publish: 'Go to Publish', connect: 'Go to the channels', empty: 'Open tutorials.yml', paused: 'Open tutorials.yml' };

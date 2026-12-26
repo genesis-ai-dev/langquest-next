@@ -125,7 +125,7 @@ function svProblem(stage, id) {
     const f = d.stages.found[i] || { picture: null, said: '', film: null };
     from = f.picture ? { picture: f.picture } : f.film ? { film: f.film + '#t=3' } : null; words = f.picture ? f.picture.caption : f.said;
   } else {
-    const card = key === 'person' ? d.admin.find((a) => a.who === 'you' && onSquare(a, v)) : null;
+    const card = key === 'person' ? d.admin.find((a) => vsAsks(a, v)) || d.admin.find((a) => a.who === 'you' && onSquare(a, v)) : null;
     const change = card ? null : (d.changes || []).find((c) => c.tutorial === v.tutorial && (c.state === 'open' || c.state === 'working'));
     from = card || change ? cardPicture(card || change) : null;
     words = card ? firstSaid(detailParts(card.problem ? card.problem.said : card.detail)[0]) || card.title : change ? detailParts(change.change)[0] : (v.states[0] || {}).text || '';

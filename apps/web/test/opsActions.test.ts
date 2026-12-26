@@ -575,6 +575,9 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     });
     expect(parseAction({ ...instruct, problem: 'Answer feedback (en): the film fails', language: 'en', inputs: [REQUEST.toUpperCase(), REQUEST] }))
       .toMatchObject({ problem: 'Answer feedback (en): the film fails', language: 'en', inputs: [REQUEST] });
+    // The stopped change it answers.
+    expect(parseAction({ ...instruct, answers: SUGGESTION.toUpperCase() })).toMatchObject({ kind: 'tutorial-instruction', answers: SUGGESTION });
+    expect(parseAction({ ...instruct, answers: 'x' })).toBeNull();
     // A note without instruct stays a note: an older dashboard's, or the free note.
     expect(parseAction({ ...instruct, instruct: false })).toMatchObject({ kind: 'tutorial-note' });
     for (const bad of [

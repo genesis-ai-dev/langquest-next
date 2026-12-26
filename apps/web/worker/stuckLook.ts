@@ -1,11 +1,11 @@
-import { parseStuckLook, StuckLookError, type StuckLook } from '../../../server/stuckLook';
+import { keptOf, parseStuckLook, StuckLookError, type StuckLook } from '../../../server/stuckLook';
 import { REPOSITORY } from '../../../server/tutorialFeedback';
 import { serviceClient, type Env } from './env';
 import type { GithubRun, OidcRule } from './githubOidc';
 
 /**
  * The door of Claude's look for stuck work (.github/workflows/stuck-look.yml, docs/stage-map.md "Claude's warnings"):
- * `POST /api/stuck-look` keeps the warnings of one look. Only that workflow, run from main, gets in, with the OpenID
+ * `POST /api/stuck-look` keeps the warnings of one look, and what it says of the look before. Only that workflow, run from main, gets in, with the OpenID
  * Connect token GitHub gives the job (githubOidc.ts). It reads nothing here: its facts come through the read gate.
  */
 export const STUCK_LOOK_PATH = '/api/stuck-look';
@@ -44,7 +44,7 @@ export function stuckLookDeps(env: Env, verify: StuckLookDeps['verify']): StuckL
   return {
     verify,
     keep: async (look) => {
-      const { data, error } = await serviceClient(env).rpc('ops_stuck_look_put', { p: look });
+      const { data, error } = await serviceClient(env).rpc('ops_stuck_look_put', { p: { runUrl: look.runUrl, warnings: keptOf(look) } });
       if (error) throw new Error(`ops_stuck_look_put: ${error.message}`);
       return Number(data) || 0;
     }

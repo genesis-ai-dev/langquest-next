@@ -4800,6 +4800,7 @@
       "alwaysBodyStudy": "Ang teksto, kalagayan at kasaysayan ng bawat sipi sa {{language}}. Ang audio, mga larawan sa pag-aaral, mapa at audio sa pag-aaral ng mga siping hiniling sa iyong gawin, ginawa mo na, o pinili mong i-save.",
       "needsTitle": "Kailangan ng koneksiyon",
       "needsNotDownloadedStudy": "Audio at materyales sa pag-aaral ng mga siping hindi na-download.",
+      "needsFinished": "Audio ng mga tapos nang sipi na inalis ng device na ito para magkaroon ng espasyo.",
       "needsFilms": "Mga pelikula sa pag-aaral.",
       "needsReports": "Mga ulat.",
       "needsOtherLanguages": "Iba pang wika. Buksan ang isa habang nakakonekta para ma-update ito.",

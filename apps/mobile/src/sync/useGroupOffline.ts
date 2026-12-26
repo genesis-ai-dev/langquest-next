@@ -165,13 +165,15 @@ export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boo
   // ahead reads it.
   const keepNow = (choice?: ContentChoice) => {
     if (languageId) keepChoiceFor(orgId, languageId, g.toKeep, choice ?? contentChoices(orgId, languageId)?.choice ?? NO_CHOICE);
-    return keepOffline(g.toKeep, true);
+    // Every passage, the person's own too: one of theirs that is finished may be cleared for room unless they chose it
+    // (docs/decisions/2026-12-26-a-phone-short-of-room-clears-finished-passages.md).
+    return keepOffline(unitIds, true);
   };
   // Let go, their choice goes with them, and nothing is freed at the tap: their files, Bible recordings too, go when
   // the device needs room, as the sheet says (docs/decisions/2026-11-20-a-book-has-its-own-download-button.md, amended
   // 2026-11-23). Freeing the recordings here made a book downloaded again fetch them again (Carl, 2026-12-16).
-  const letGo = (unitIds: readonly string[]) => {
-    if (languageId) forgetChoiceFor(orgId, languageId, unitIds);
+  const letGo = () => {
+    if (languageId) forgetChoiceFor(orgId, languageId, g.chosen);
     void keepOffline(unitIds, false);
   };
   const keep = async () => { if (await check()) await keepNow(); };
@@ -181,7 +183,7 @@ export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boo
     : look.tap === 'why' ? () => ctx.toast(look.help)
     : blocked ? () => ctx.toast(blocked)
     : undefined;
-  const remove = g.chosen.length ? { run: () => { letGo(g.chosen); ctx.toast(letGoWords(g)); }, stay: workKept(g) } : null;
+  const remove = g.chosen.length ? { run: () => { letGo(); ctx.toast(letGoWords(g)); }, stay: workKept(g) } : null;
   const fromTeammate = offline && nearby;
   const toKeep = g.toKeep;
   return {
@@ -199,7 +201,7 @@ export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boo
     startDownload: (name, choice) => {
       if (!mayStartDownload(ctx, name)) return;
       // Only a phone follows a download in its sheet; on the web this does nothing (bookDownload.native.ts).
-      serverDownloadStart({ orgId, languageId, what: name, unitIds: [...unitIds], added: [...toKeep] }, Date.now());
+      serverDownloadStart({ orgId, languageId, what: name, unitIds: [...unitIds], added: unitIds.filter((u) => !keptUnits.has(u)) }, Date.now());
       void keepNow(choice).catch((e: unknown) => noteExpected('book download: keep', e));
     },
     getWhenPossible: (name) => {
