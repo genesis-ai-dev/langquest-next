@@ -118,3 +118,24 @@ export async function planChanges(suggestions, ask) {
   }));
   return plans.filter(Boolean);
 }
+
+/**
+ * Gives each instruction among the changes (and the problems a change is `also` for) its `plan`, for the Claude that
+ * makes the change, and sends the plans to the cards with the Worker's `call`. It is asked before the change, because the job that
+ * makes the change holds no key to send them with. No failure here stops a change.
+ */
+export async function givePlans(changes, ask, call, runUrl) {
+  const all = changes.flatMap((s) => [s, ...(s.also ?? [])]);
+  const plans = await planChanges(all, ask);
+  if (!plans.length) return;
+  for (const one of all) {
+    const plan = plans.find((p) => p.id === one.id);
+    if (plan) one.plan = { kind: plan.kind, steps: plan.steps.map((s) => s.words) };
+  }
+  try {
+    const { plans: kept = [] } = await call('POST', { runUrl, updates: [], plans }, '/fixes');
+    console.log(`Claude chose the steps for ${plans.length} instruction${plans.length === 1 ? '' : 's'}: ${kept.join(', ')}`);
+  } catch (e) {
+    console.log(`::warning::the steps did not go to the cards: ${e instanceof Error ? e.message : e}`);
+  }
+}

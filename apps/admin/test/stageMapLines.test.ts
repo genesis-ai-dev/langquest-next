@@ -120,7 +120,7 @@ describe('lines that a person moves', () => {
     }
     expect(moved).toBeGreaterThan(40);
     expect(Object.values(routes).filter((r) => r.held).length).toBeGreaterThan(5);
-  // 7 s alone. With coverage on, 34 to 51 s on GitHub's machines, and 81 s on a slow one (2026-12-26).
+  // 6 s alone. On a GitHub machine, beside all other tests with coverage on: 33 to 50 s, and 82 s on a slow one (2026-12-26).
   }, 180_000);
 
   const from: Box = { x: 0, y: 0, w: 200, h: 100, enterY: 36, rows: { out: 80 } };

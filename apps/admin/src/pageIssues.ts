@@ -1206,6 +1206,8 @@ function problemIssueTag(p) {
   const url = safeLink(p.issueUrl) ? p.issueUrl : '#g/issues/' + encodeURIComponent(p.issue);
   return outLink(url, esc(p.issue), 'tag lan');
 }
+/** What the film made after a problem was found shows of it (sources/videos.ts ProblemFacts.newFilm). */
+const newFilmSaid = (f) => f.state === 'there' ? 'The new film still shows it.' : f.state === 'gone' ? 'The new film no longer shows it.' : 'Filmed again.';
 /**
  * A video problem's card, in the order a person reads it (sources/videos.ts ProblemFacts,
  * docs/decisions/2026-12-16-one-card-and-one-issue-for-each-video-problem.md): what the video teaches, why it was
@@ -1219,8 +1221,8 @@ function problemLines(a, stop) {
   const also = p.also.length ? '<p class="vsame">The same problem, also seen:</p><ul class="vsame">' + p.also.map((x) =>
     '<li title="' + esc(x.title) + '">' + esc((ADMIN_KIND[x.kind] || x.kind) + (x.language ? ' in ' + languageName(x.language) : '')) + (x.at ? ', ' + when(x.at) : '') + '</li>').join('') + '</ul>' : '';
   const asked = p.asked ? '<p class="setup"><b>You told Claude:</b> ' + esc(p.asked) + '</p>' : '';
-  const gone = p.filmedAfter ? '<p class="setup vgone"><b>It may be gone.</b> The ' + esc(languageName(p.filmedAfter.language)) + ' film was made again ' + when(p.filmedAfter.at) +
-    ', after this problem was found, and the frame check passed it. Watch it, then reject this card if the problem is gone.</p>' : '';
+  const f = p.newFilm;
+  const gone = f ? '<p class="setup vgone"><b>' + esc(newFilmSaid(f)) + '</b> The ' + esc(languageName(f.language)) + ' film was made again ' + when(f.at) + '. ' + esc(f.why) + '</p>' : '';
   const tech = technical ? '<details class="vtech"><summary>Technical details for the fix</summary><p class="setup">' + esc(technical) + '</p></details>' : '';
   // The card's face shows the first pictures; all of them are here when there are more.
   const pics = (a.pictures || []).length > FACE_PICS ? pictureStrip(a.pictures) : '';
@@ -1250,7 +1252,7 @@ function videoFace(a, stop, plain) {
   if (a.reply) return { labels: { see: 'What they wrote' }, see: quoteOf(a.reply.english || a.reply.comment, 25), soFar, todo: esc('Copy the reply, post it on YouTube, then tap Done.') };
   if (p) {
     const fix = p.fix ? [p.fix.proven ? 'Proven. ' : 'Not proven. ', outLink(PR_URL + p.fix.pr, 'Pull request ' + esc(p.fix.pr)) + '. ' + esc(firstSaid(p.fix.how)), p.fix.proven ? 'good' : ''] : 'No fix yet.';
-    return { see: firstSaid(detailParts(p.said)[0]), why: stop ? [stop.label + '. ', firstSaid(stop.says), 'bad'] : p.filmedAfter ? ['Maybe gone. ', 'The film was made again after this problem was found, and the frame check passed it.', 'good'] : '', fix, soFar, todo };
+    return { see: firstSaid(detailParts(p.said)[0]), why: stop ? [stop.label + '. ', firstSaid(stop.says), 'bad'] : p.newFilm ? [newFilmSaid(p.newFilm) + ' ', firstSaid(p.newFilm.why) || 'The video was filmed again after this problem was found.', p.newFilm.state === 'gone' ? 'good' : ''] : '', fix, soFar, todo };
   }
   if (stop) return { see: firstSaid(plain) || a.title, why: [stop.label + '. ', firstSaid(stop.says), 'bad'], soFar, todo };
   return { see: firstSaid(plain) || firstSaid(a.about), why: a.suggestion ? 'Claude suggests this change.' : '', soFar, todo };

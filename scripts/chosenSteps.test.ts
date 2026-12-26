@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { planChanges, planPrompt } from './chosen-steps.mjs';
+import { givePlans, planChanges, planPrompt } from './chosen-steps.mjs';
 import { questionSteps, sendIfChanged } from './card-questions-steps.mjs';
 import { parseChosenSteps } from './watch-model.mjs';
 
@@ -28,6 +28,18 @@ describe('the steps for an instruction on a video (planChanges)', () => {
     const answers = [null, { kind: 'x', steps: [] }, { steps: 'no' }];
     for (const a of answers) expect(await planChanges([keep], async () => a)).toEqual([]);
     expect(await planChanges([keep], async () => { throw new Error('the plan is full'); })).toEqual([]);
+  });
+
+  it('go to the card, and into the change for the run that makes it, also when the card did not get them', async () => {
+    const ask = async () => ({ kind: 'a request', steps: ['Leave the video as it is'] });
+    for (const answer of [async () => ({ plans: ['ok'] }), async () => { throw new Error('HTTP 502'); }]) {
+      const sent: unknown[] = [];
+      const change: { also: object[]; plan?: unknown } & typeof keep = { ...keep, kind: 'screen', also: [{ ...keep, id: OTHER }] };
+      await givePlans([change], ask, async (...args: unknown[]) => { sent.push(args); return answer(); }, 'https://run');
+      expect(sent).toEqual([['POST', { runUrl: 'https://run', updates: [], plans: [{ id: OTHER, kind: 'a request', steps: [{ words: 'Leave the video as it is', state: 'waiting' }] }] }, '/fixes']]);
+      expect(change.plan).toBeUndefined();
+      expect(change.also[0]).toMatchObject({ plan: { kind: 'a request', steps: ['Leave the video as it is'] } });
+    }
   });
 });
 
