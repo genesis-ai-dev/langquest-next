@@ -184,7 +184,7 @@ Steps:
 5. Tap the Redo arrow beside it, then Undo again.
 
 Expected:
-- In step 2, sliding either way shows a red bin behind the row and stops there; a tap on the row closes it and nothing is deleted. Only a tap on the bin deletes.
+- In step 2, sliding either way shows a red bin behind the row and stops there; a tap on the row closes it and nothing is deleted. Only a tap on the bin deletes. No + mark lies on the bin: slid left, the row has none on the lines above and below it until it closes (in Arabic, slid right).
 - After step 2 no toast shows. Part 2's place stays, numbered ("Record Part 2 here"), as a pill with space around it, and the card reads "Parts 1–3, 2 parts". The Undo arrow is dark (its label "Undo: Part 2 deleted."), Redo is grey.
 - After step 3 Undo is still dark: the history is kept with the draft on this phone, through leaving the screen and the app being closed, until the draft is published or deleted.
 - After step 4 the card reads three parts again, in the original order, and Part 2 is shaded faintly red. Redo is dark. Playing Part 2 plays the second sentence again.

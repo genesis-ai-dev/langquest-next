@@ -20,9 +20,9 @@ import type { PartMark as VerseMark } from '@langquest-next/core';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
-import { useHelpSpot } from '../helpMode/useHelpMode';
+import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpQuiet, HelpRow } from '../helpMode/helpBadge';
-import { t } from '../i18n';
+import { isRtl, t } from '../i18n';
 import { HelpInfo, Ico, PlayGlyph } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { loopRecording, type LoopPhase } from './splitModel';
@@ -40,7 +40,7 @@ import type { Kept } from './KeptMark';
 import { CleanUpMark } from './NoiseMark';
 import { PartsMenu } from './partsMenu';
 import { UndoRedo, type UndoRedoProps } from '../ui/undoRedo';
-import { helpBinRow, opensAbove, rowKeys } from './workspaceModel';
+import { binUnderMarks, helpBinRow, opensAbove, rowKeys } from './workspaceModel';
 import { partIndexAfter } from '../ui/dragModel';
 import { useDragRows } from '../ui/useDragRows';
 import { lift } from '../ui/shadow';
@@ -185,9 +185,12 @@ function PlainParts(props: { ctx: Ctx; parts: Part[]; disabled: boolean; locked:
   }, props.show ? { key: `part:${props.show.hash}`, at: props.show.at } : null);
   // One row open on its bin at a time; recording or a drag closes it.
   const [open, setOpen] = useState<{ key: string; side: SwipeSide } | null>(null);
+  const openSide = (key: string): SwipeSide => (!off && !drag.dragging && open?.key === key ? open.side : 0);
   const hint = useOnceHint('swipe', parts.length > 0 && !off);
   const firstPart = rows.findIndex((r) => r.kind === 'part');
   const binRow = helpBinRow(rows);
+  const helpOn = useHelpOn();
+  const noMarks = (k: number) => k >= 0 && binUnderMarks(openSide(keys[k]!), helpOn && k === binRow, isRtl());
   return (
     <View style={styles.list}>
       {rows.map((r, k) => {
@@ -195,7 +198,7 @@ function PlainParts(props: { ctx: Ctx; parts: Part[]; disabled: boolean; locked:
         const moved = drag.offset(key);
         const lifted = drag.dragging === key;
         const name = partLabel(r.n - 1);
-        const mark = !off && !drag.dragging && opensAbove(rows, k)
+        const mark = !off && !drag.dragging && opensAbove(rows, k) && !noMarks(k) && !noMarks(k - 1)
           ? <HelpRow key={`mark-${key}`} of="recording.insert"><InsertMark n={r.n} before={name} onPress={() => props.onChoose({ kind: 'gap', before: r.kind === 'part' ? r.index : r.before })} /></HelpRow> : null;
         const row = r.kind === 'gap' ? (
           <GapSlot n={r.n} first={k === 0} disabled={off}
@@ -203,7 +206,7 @@ function PlainParts(props: { ctx: Ctx; parts: Part[]; disabled: boolean; locked:
         ) : (
           <PartRow ctx={props.ctx} part={parts[r.index]!} n={r.n} disabled={props.disabled} locked={props.locked} first={k === 0} last={k === rows.length - 1}
             onDelete={(hash, label) => { setOpen(null); props.onDelete(hash, label); }}
-            open={!off && !drag.dragging && open?.key === key ? open.side : 0} onOpen={(side) => setOpen(side ? { key, side } : null)}
+            open={openSide(key)} onOpen={(side) => setOpen(side ? { key, side } : null)}
             hint={hint.show && k === firstPart} onHinted={hint.done} helpBin={k === binRow}
             fresh={props.fresh.has(parts[r.index]!.hash)} lifted={lifted}
             grip={<PartGrip part={name} handlers={drag.grip(key)} disabled={off} canUp={r.index > 0} canDown={r.index < parts.length - 1} at={r.index + 1} of={parts.length} nudge={drag.tapped?.key === key ? drag.tapped.at : undefined}
