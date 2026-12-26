@@ -14,7 +14,7 @@ import { checkName } from '../flows/kindsModel';
 import { newKindId } from '../reference/model';
 import { checkedBy, groupOf, nextChecker, type CheckRow } from './model';
 import { saveRows } from './checkActions';
-import { made, reviewLabel } from './stepNames';
+import { isReviewLabel, made, reviewLabel } from './stepNames';
 import { sameAsSaved, stepLanguageOf, withStepLanguage, type StepLanguage } from './stepLanguageModel';
 
 /** The check a page is about: its id and definition, every kind, the list's rows and its place there, its name and the language's. */
@@ -88,8 +88,7 @@ export function oneCheckActions(ctx: Ctx, one: OneCheck) {
     const by = kindOf(s, kind.produces!.checkedBy);
     const was = reviewLabel(made(known, kindId, language));
     const now = reviewLabel(made(known.map((k) => (k.id === kindId ? { ...k, produces } : k)), kindId, language));
-    // Capitals aside: names kept before languages lost theirs in a sentence ("… vers Anglais") are still the app's.
-    if (by.name.toLowerCase() !== was.toLowerCase() || now === was) return [];
+    if (!isReviewLabel(by.name, was) || now === was) return [];
     return commands(s, indexesFor(s)).defineKind({
       commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), kindId: by.id, name: now, description: by.description, usualReviewer: by.usualReviewer,
       ...(by.withholdsContext ? { withholdsContext: true } : {}), ...(by.produces ? { produces: by.produces } : {})

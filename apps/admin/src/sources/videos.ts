@@ -388,7 +388,9 @@ function appStage(s: { issue: string | null; app?: AppFix | null }, prs: FixPr[]
   const pr = app.refilmPr ?? fix?.pr ?? named.find((p) => p.state === 'open')?.number ?? named[0]?.number ?? null;
   if (app.filmedAt) return { stage: 'filmed', pr, at: app.filmedAt };
   if (app.refilmAt) return { stage: 'filming', pr, at: app.refilmAt };
-  const merged = named.find((p) => p.state === 'merged' && (pr === null || p.number === pr));
+  // The team's own pull request, or another that landed the fix in its place (a thread that repaired it): that one names the issue too.
+  const merged = named.find((p) => p.state === 'merged' && (pr === null || p.number === pr))
+    ?? named.find((p) => p.state === 'merged' && !!p.mergedAt && p.mergedAt > (fix?.at ?? app.askedAt));
   if (merged) return { stage: 'merged', pr: merged.number, at: merged.mergedAt };
   if (!s.issue) return { stage: 'filing', pr: null, at: app.askedAt };
   const newest = app.notes[0];

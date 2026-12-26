@@ -10,6 +10,7 @@ import type { Ctx } from '../shell/ctx';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { Card, Group, Ico, Row, SearchField, SectionLabel } from '../ui/kit';
 import { HoldFill, NoteCount } from '../ui/hold';
 import { useHold } from '../ui/useHold';
@@ -81,7 +82,7 @@ export function KeyWordRows(props: { links: readonly { term: KeyTermView }[]; co
   if (total === 0) return null;
   return (
     <>
-      <SectionLabel label={t('shell.kit.chipCount', { label: t('review.simple.chips.terms'), number: String(total) })} />
+      <SectionLabel label={t('shell.kit.chipCount', { label: t('review.simple.chips.terms'), number: formatNumber(total) })} />
       <Group>
         {many ? <View style={styles.search}><SearchField value={q} onChangeText={setQ} placeholder={t('review.hold.findWord')} /></View> : null}
         {shown.map(({ term }) => {

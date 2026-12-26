@@ -15,6 +15,7 @@ import { HelpBadge } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { Ico, PlayGlyph } from '../ui/kit';
+import { alwaysLtr } from '../ui/alwaysLtr';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, TINT, type as T } from '../ui/theme';
 import type { LanguageHandle } from '../sync/useLanguage';
@@ -171,12 +172,14 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   // 48 high to touch (the field's minimum target); the rail drawn within stays thin. In by half the handle, so at
   // either end it stays within the player: it hung out, 1 pt from the passage path's tick (Carl Sauder, 2026-12-23).
-  track: { height: 48, justifyContent: 'center', marginHorizontal: THUMB / 2 },
+  // A recording's time runs left to right in every language, as platform players draw it: the bar, the touch on it, the
+  // times under its ends and Back 10. In Arabic the times changed ends and the handle did not (LAN-624).
+  track: { height: 48, justifyContent: 'center', marginHorizontal: THUMB / 2, ...alwaysLtr },
   rail: { position: 'absolute', left: 0, right: 0, height: 6, borderRadius: 3, backgroundColor: C.light },
   fill: { position: 'absolute', left: 0, height: 6, borderRadius: 3 },
   thumb: { position: 'absolute', width: THUMB, height: THUMB, marginLeft: -THUMB / 2, borderRadius: THUMB / 2, backgroundColor: C.white, borderWidth: 3 },
-  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.lg },
-  times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -space.xs },
+  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.lg, ...alwaysLtr },
+  times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -space.xs, ...alwaysLtr },
   side: { minWidth: 52, height: 52, paddingHorizontal: 6, borderRadius: 26, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   sideLabel: { fontSize: T.xs, fontWeight: '800', color: C.dark },
   pressed: { opacity: 0.7 },
