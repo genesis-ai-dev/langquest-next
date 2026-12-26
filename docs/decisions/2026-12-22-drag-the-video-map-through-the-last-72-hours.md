@@ -46,3 +46,8 @@ already speaks to one language).
 
 Reverse if: nobody opens the slider for a month, or the table grows past
 100,000 rows.
+
+Amended (2026-12-26, Caleb Koster): the slider of the Tutorial videos page is
+gone with its map. The replay of the Videos and issues map shows the same moves
+of the videos, together with the issues. The window of a video stays as it is
+(`docs/decisions/2026-12-26-one-map-for-the-videos-and-the-issues.md`).

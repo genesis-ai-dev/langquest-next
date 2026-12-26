@@ -6,10 +6,10 @@
 // one collapsed "Setup" card, never nested deeper than that.
 import { deriveFlow, keyTermsFor, libraryItems, libraryItemView, materialsFor, type LibraryKind, type ScopeLevel } from '@langquest-next/core';
 import { useMemo, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
-import { t } from '../i18n';
+import { currentLanguage, t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { Disclosure, EmptyState, Group, HelpInfo, Header, PrimaryBtn, ProgressBar, Row, Screen, SectionLabel, ShowMore, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
@@ -23,6 +23,8 @@ import { HelpRow } from '../helpMode/helpBadge';
 import type { LanguageGroup } from '../clusters/model';
 import { LanguageGroupCard } from '../clusters/parts';
 import type { useOrgView } from './useOrgView';
+import { APP_URL } from '../web/appUrl';
+import { noteExpected } from '../diagnostics/report';
 
 /** A home section: label, a card of rows, and an add row. Always open (ADR-029). */
 export type AddRow = { label: string; onPress: () => void; help?: string; icon?: IconName };
@@ -68,7 +70,8 @@ type HomeId = 'org_home' | 'language_home';
 
 /**
  * Setup (ORG-1, ADR-029): content templates, reference material, review
- * flows and roles, together behind one tap.
+ * flows and roles, together behind one tap, and at the organization the page
+ * that connects another app.
  * Only the rows this person may open, each saying what the languages under
  * this home use. Open state is kept across Back.
  */
@@ -106,6 +109,9 @@ export function HomeSetup(props: { ctx: Ctx; from: HomeId; level: ScopeLevel; la
   const reference = can('manage_reference');
   const flows = can('manage_flows');
   const open = ctx.details(`home:${props.from}:setup`);
+  // The page that makes an access token for another app (docs/agent-api.md): on the web the address this app is on, on a phone the app's own.
+  const appAt = Platform.OS === 'web' ? '' : APP_URL;
+  const connectUrl = props.level === 'org' && appAt !== null ? `${appAt}/connect?lang=${currentLanguage()}` : null;
   // What is behind the tap, the first one said as a list starts ("Content templates, reference, …").
   const parts: [string, string][] = [
     ...(templates ? [[t('org.setup.summary.templates'), t('org.setup.summary.templates')] as [string, string]] : []),
@@ -124,7 +130,9 @@ export function HomeSetup(props: { ctx: Ctx; from: HomeId; level: ScopeLevel; la
           sub={referenceSub} /> : null}
         {flows ? <Row icon="flow" label={t('org.setup.flows')} sub={applied(counts.flow, 'flow')} help={t('org.setup.flowsHelp')} onPress={() => ctx.go('flows_home', params)} /> : null}
         <Row icon="star" label={t('org.setup.roles')} sub={t('org.setup.rolesSub', { count: liveRoles(ctx.org.state?.roles).length })} help={t('org.setup.rolesHelp')} onPress={() => ctx.go('roles_home', params)}
-          last />
+          last={!connectUrl} />
+        {connectUrl ? <Row icon="link" label={t('org.setup.connect')} sub={t('org.setup.connectSub')} help={t('org.setup.connectHelp')} last
+          onPress={() => { Linking.openURL(connectUrl).catch((e: unknown) => noteExpected('connect page', e)); }} /> : null}
       </Disclosure>
     </View>
   );

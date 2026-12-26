@@ -37,3 +37,8 @@ its window).
 
 Reverse if: people start stages early so often that Claude's plan is used up
 before the week ends.
+
+Amended (2026-12-26, Caleb Koster): Run now is on the Videos and issues map, on
+the card of the stage and in its panel. The calendar of the Tutorial videos page
+opens the stage there
+(`docs/decisions/2026-12-26-one-map-for-the-videos-and-the-issues.md`).

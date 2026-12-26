@@ -116,14 +116,15 @@ function redrawSends() { for (const id of ['videos', 'userissues', 'userreports'
  * sending, then sent with when Claude reads it, or not sent with the reason and the words back in the box.
  * card: a tutorial video card the answer takes off the list ({ key, a, said, where }), which leaves a short
  * card in its place that says what happened and where the card is now. What the tap answers, and what a
- * refused tap says and gives back, are OPS_ACTIONS_LOGIC's actionSaid and refusalOf.
+ * refused tap says and gives back, are OPS_ACTIONS_LOGIC's actionSaid and refusalOf. tell: shows the answer in
+ * place of both, for a button on a part that covers the top of the page (the Videos and issues map).
  */
 async function perform(action, button, opts) {
   const o = opts || {}, talk = o.talk || null;
   const label = button ? button.innerHTML : '';
   if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.textContent = BUSY[action.kind] || 'Working…'; }
   if (talk) { SENDS.set(talk.key, { key: talk.key, text: talk.text, at: Date.now(), state: 'sending' }); const box = talk.box && $(talk.box); if (box) box.value = ''; redrawSends(); liveShow(talk.box); }
-  const answer = (text, tone) => { say(text, tone); sayAt(button, text, tone); };
+  const answer = o.tell || ((text, tone) => { say(text, tone); sayAt(button, text, tone); });
   try {
     const body = await post(action);
     const full = claudeLimit(results, Date.now());

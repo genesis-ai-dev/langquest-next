@@ -1007,6 +1007,11 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
   admin.sort((a, b) => Number(a.who !== 'you') - Number(b.who !== 'you') || Number(!a.notUp) - Number(!b.notUp) || ADMIN_ORDER.indexOf(a.kind) - ADMIN_ORDER.indexOf(b.kind) || (b.at ?? '').localeCompare(a.at ?? ''));
   worker.sort((a, b) => Number(a.when !== 'now') - Number(b.when !== 'now'));
 
+  // The cards a person must answer. One about the video in every language is about each of its stopped films too.
+  const every = new Set((feedback?.suggestions ?? []).filter((s) => !s.language).map((s) => s.id));
+  const yours = admin.filter((a) => a.who === 'you' && (a.kind === 'approve' || a.kind === 'appFix' || a.kind === 'fixFailed'));
+  const asks = (v: VideoRow) => yours.some((a) => a.tutorial === v.tutorial && (a.language === v.language || every.has(a.sid ?? '') || !!a.problem?.languages.some((l) => l === '*' || l === v.language)));
+
   const missing = [
     ...(films ? [] : ['films (migration 20261113234000_tutorial_films.sql)']),
     ...(feedback ? [] : ['suggestions and comments']),
@@ -1021,7 +1026,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         + admin.filter((a) => a.language === l && !a.tutorial && a.who === 'you').length })),
     videos, admin, worker, changes, missing, line: changeLine(feedback?.suggestions ?? [], films, input.prs, title, now),
     youtube: youtubeUse(films, input.runs ?? null, title, now),
-    stages: videoStages({ videos, films: films ?? [], suggestions: feedback?.suggestions ?? [], status, read: input.stages ?? null, review: input.review ?? null, filming: input.filming, found }, now)
+    stages: videoStages({ videos, films: films ?? [], suggestions: feedback?.suggestions ?? [], status, read: input.stages ?? null, review: input.review ?? null, filming: input.filming, found, asks }, now)
   };
 }
 

@@ -419,7 +419,7 @@ function show(id, s) {
   if (s !== results[id] || !(id in RAW)) RAW[id] = s;
   results[id] = withoutResolved(RAW[id]);
   s = results[id];
-  if (id === 'videos' && s && s.state === 'ok') VIDEOS = s.data;
+  if (id === 'videos' && s && s.state === 'ok') { VIDEOS = s.data; stagesVideos(); }
   // The top line's Claude plan button says how much of the week is used (pagePlanLine.ts).
   if (id === 'claudeplan') planNow(s);
   if (SENDS.size) pruneSends();

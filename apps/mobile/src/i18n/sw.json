@@ -709,6 +709,9 @@
       "referenceHelp": "Hufungua Biblia, miongozo ya kujifunza, maswali na maneno muhimu wanayopewa watafsiri.",
       "flowsHelp": "Hufungua njia za kukagua rekodi, na ipi kila lugha inatumia.",
       "rolesHelp": "Hufungua majukumu, na kile kila moja linamruhusu mtu kufanya.",
+      "connect": "Unganisha programu",
+      "connectSub": "Tengeneza tokeni ya ufikiaji",
+      "connectHelp": "Hufungua ukurasa ambapo unatengeneza tokeni ya ufikiaji kwa programu nyingine, pamoja na anwani na mfano.",
       "counts": {
         "study_one": "Mwongozo {{count, number}} wa kujifunza",
         "study_other": "Miongozo {{count, number}} ya kujifunza",
@@ -4490,6 +4493,8 @@
       "backAgainToLeave": "Bonyeza Rudi tena ili kutoka LangQuest",
       "languageExplorer": "Lugha za dunia na misimbo yake",
       "languageExplorerNewTab": "Lugha za dunia na misimbo yake, inafunguka kwenye kichupo kipya",
+      "connect": "Unganisha",
+      "connectNewTab": "Unganisha programu: tengeneza tokeni ya ufikiaji, inafunguka kwenye kichupo kipya",
       "tabBadge": "{{tab}}, {{badge, number}}",
       "badgeMax": "{{max, number}}+"
     },
@@ -4769,7 +4774,6 @@
     "referenceUnavailable": "Baadhi ya sauti zake za marejeo haziwezi kupakuliwa sasa. Zinacheza ukiwa na mtandao.",
     "key": {
       "title": "Maana ya vitufe vya kupakua",
-      "help": "Huonyesha maana ya kila alama kwenye kitufe cha kupakua cha kifungu.",
       "noneSub": "Hakijahifadhiwa. Kiguse ili kuhifadhi rekodi na nyenzo za marejeo za kifungu kwenye kifaa hiki.",
       "downloadingSub": "Faili zake zinapakuliwa sasa. Baki umeunganishwa hadi kiwe cha kijani.",
       "partial": "Baadhi tu ya faili ziko hapa",
