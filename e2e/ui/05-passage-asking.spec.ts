@@ -349,10 +349,10 @@ test('PASS-042 Ask someone without the app', async ({ browser }) => {
 
   // The answer finishes the Peer check, under that name.
   await refreshRecord(page, world(), p!);
-  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', /Pastor Garang/);
+  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', '2. Peer check, looks good');
   const peer = (await passageAs(world(), 'TRANS', p!)).steps.flatMap((s) => s.kinds).find((k) => k.kindId === 'peer')!;
   expect(peer.state).toBe('approved');
-  expect(peer.review?.via).toBe('link');
+  expect(peer.review).toMatchObject({ via: 'link', givenBy: 'Pastor Garang' });
 });
 
 test('PASS-073 A link for a back translation is feedback only', async ({ browser }) => {
@@ -483,7 +483,7 @@ test('PASS-071 TRANS A new version can go to a check that an earlier version pas
 });
 
 test('PASS-072 COORD Ask someone to record from the Record step', async ({ browser }) => {
-  const [p] = await sparePassages(world(), 1, 80);
+  const [p] = await sparePassages(world(), 1, 50);
   const kept = nameOf('KEPT');
   const page = await recordAs(browser, world(), 'COORD', p!);
   const line = byId(page, 'record-ask-line').locator('visible=true').first();
