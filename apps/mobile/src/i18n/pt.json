@@ -716,6 +716,9 @@
       "referenceHelp": "Abre as Bíblias, os guias de estudo, as perguntas e as palavras-chave oferecidas aos tradutores.",
       "flowsHelp": "Abre as formas de verificar as gravações, e qual delas cada idioma usa.",
       "rolesHelp": "Abre as funções, e o que cada uma deixa uma pessoa fazer.",
+      "connect": "Conectar um aplicativo",
+      "connectSub": "Criar um token de acesso",
+      "connectHelp": "Abre uma página onde você cria um token de acesso para outro aplicativo, com o endereço e um exemplo.",
       "counts": {
         "study_one": "{{count, number}} guia de estudo",
         "study_many": "{{count, number}} guias de estudo",
@@ -4619,6 +4622,8 @@
       "backAgainToLeave": "Toque em Voltar de novo para sair do LangQuest",
       "languageExplorer": "Idiomas do mundo e seus códigos",
       "languageExplorerNewTab": "Idiomas do mundo e seus códigos, abre em uma nova aba",
+      "connect": "Conectar",
+      "connectNewTab": "Conectar um aplicativo: criar um token de acesso, abre em uma nova aba",
       "tabBadge": "{{tab}}, {{badge, number}}",
       "badgeMax": "{{max, number}}+"
     },

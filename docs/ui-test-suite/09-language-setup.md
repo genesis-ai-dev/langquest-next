@@ -78,7 +78,8 @@ Expected:
 - The add row "New language" shows.
 - People shows "Members" with the sub "3 in every language · {total} in all".
 - "Setup" lists "Content templates", "Reference material", "Review flows",
-  "Roles" (sub "{n} roles"). On Org home the first
+  "Roles" (sub "{n} roles") and, on Org home, "Connect an app" (sub "Make an
+  access token"; WEB-030 opens it). On Org home the first
   three say what the organization's library holds ("{n} in the library"),
   never one language's choice (UI audit, finding 51); on a language's page
   they say what it uses ("FIA passages applied", "1 study guide · 2

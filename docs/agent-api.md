@@ -55,7 +55,7 @@ A token inside a phone app or a web page can be read by anyone who wants it. The
 
 ### Making one
 
-- **Yourself:** open `https://app.langquest.org/connect`. It uses the web app's session if this browser has one; otherwise sign in. Choose scopes and languages, and copy the token, which is shown once.
+- **Yourself:** open `https://app.langquest.org/connect`: "Connect" in the web app's side menu, or "Connect an app" under Setup on the organization's page, on a phone too. It uses the web app's session if this browser has one; otherwise sign in. Choose scopes and languages, and copy the token, which is shown once.
 - **An app asks** (OAuth device flow, RFC 8628):
   1. `POST /api/v1/device/code` with `{"clientName": "…", "scopes": [...]}`. You get back `device_code` (secret), `user_code`, `verification_uri_complete`, `interval` (5 s) and `expires_in` (10 min).
   2. Show the person the link and code. On `/connect` they see the app's name, marked unverified, and what it asks for. Scopes that write or change settings start unticked. They choose languages and expiry, then approve or deny. They can narrow the request, never widen it.
