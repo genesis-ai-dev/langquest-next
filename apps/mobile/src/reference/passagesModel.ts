@@ -6,7 +6,7 @@
 // shows or hides one. Pure: no React, so it is tested.
 import {
   helpBooksFor, libraryUnitRange, linkedTo, languagePassages, passageLink, recommendedFor, rowsOnPassage, unitTitle, versesInChapter,
-  type HelpsDoc, type Indexes, type KeyTermView, type LanguageState, type LibraryDoc, type MaterialView, type OrgState, type PassageNote,
+  unitParent, type HelpsDoc, type Indexes, type KeyTermView, type LanguageState, type LibraryDoc, type MaterialView, type OrgState, type PassageNote,
   type DictionaryWord, type PlacedRow, type RecommendationSource, type TemplateDoc, type VerseRange, type VersificationDoc
 } from '@langquest-next/core';
 import { t } from '../i18n';
@@ -52,8 +52,8 @@ export function offeredAmong(orgRecs: Parameters<typeof recommendedFor>[0], stat
 export function coverageFor(state: LanguageState, passages: LanguagePassages, offered: Map<string, RecommendationSource>, rows: RefItem[], get: Get, honourHides = true) {
   const parents = (unitId: string) => {
     const out: string[] = [];
-    let at = state.units[unitId]?.parentUnitId ?? null;
-    while (at && out.length < 20) { out.push(at); at = state.units[at]?.parentUnitId ?? null; }
+    let at = unitParent(state, unitId);
+    while (at && out.length < 20) { out.push(at); at = unitParent(state, at); }
     return out;
   };
   return coverage({

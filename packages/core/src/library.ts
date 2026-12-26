@@ -53,6 +53,9 @@ export interface LibraryEvents {
 }
 
 /** Language-stream events that tie a language to library versions. */
+/** The longest a title said aloud may be (`v1.UnitTitleRecordingSet`), as a key word's recording. */
+export const MAX_TITLE_RECORDING_MS = 30_000;
+
 export interface LibraryWorkEvents {
   /**
    * A language uses a version of a library template. `unitPrefix` is what
@@ -71,6 +74,32 @@ export interface LibraryWorkEvents {
    * Register per book.
    */
   'v1.BookNameSet': { book: string; name: string };
+  /**
+   * A new name for a folder or story of an outline template, for the
+   * language using it. A unit's label comes from the first `v1.UnitAdded`,
+   * which a later version of the template cannot change; the selector
+   * appends this when a version names a part another way. Register per unit.
+   */
+  'v1.UnitRenamed': { unitId: string; label: string };
+  /**
+   * Where a folder or story of an outline template sits now: what it is in
+   * and its place there. `v1.UnitAdded` says both once; the selector appends
+   * this when a version moves a part. Register per unit.
+   */
+  'v1.UnitPlaced': { unitId: string; parentUnitId: string | null; order: string };
+  /**
+   * What the team calls a folder or story in its own language, over its
+   * template's name for it, whatever later versions call it. Empty takes it
+   * off. Register per unit
+   * (docs/decisions/2026-12-26-a-team-titles-its-lessons-by-text-or-by-voice.md).
+   */
+  'v1.UnitTitleSet': { unitId: string; title: string };
+  /**
+   * That title said aloud, for a language with no writing or a person who
+   * does not write it: a voice note (its format from `v1.AudioFormatSet`).
+   * An empty `blobHash` with `durationMs` 0 takes it off. Register per unit.
+   */
+  'v1.UnitTitleRecordingSet': { unitId: string; blobHash: string; durationMs: number };
   /**
    * The book names a language uses: a version of a library `names` item
    * (decision 193), with every name it holds (USFM code -> name) copied in,

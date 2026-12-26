@@ -336,17 +336,6 @@ export function isOutline(entries: readonly Entry[], waiting: readonly string[])
   return entries.length > 0 && waiting.length === 0 && entries.every((e) => !e.place.bookId);
 }
 
-/** An outline language's folders, each with its items, in the order they first appear. */
-export function outlineSections(entries: readonly Entry[]): [string, Entry[]][] {
-  const by = new Map<string, Entry[]>();
-  for (const e of entries) {
-    const list = by.get(e.place.bookLabel);
-    if (list) list.push(e);
-    else by.set(e.place.bookLabel, [e]);
-  }
-  return [...by.entries()];
-}
-
 /** What the map's search finds: books by name, or, once a chapter is typed, the passages there. */
 export function mapSearch(query: string, books: readonly BookSummary[], entries: readonly Entry[]) {
   const search = parseQuery(query);

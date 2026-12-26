@@ -11,7 +11,7 @@
 // list: the map is books (grouped, with progress), then a chapter grid per
 // book, plus search and filters that narrow to counts first (ADR-009).
 // Progress is several counts, never one number (ADR-004).
-import { bookNameOf, languageName, languageRemoval, libraryItemView, percent, progressOf, unitTitle, usfmOf, type KindDef, type LanguageProgress, type LanguageState } from '@langquest-next/core';
+import { bookNameOf, languageName, languageRemoval, libraryItemView, percent, progressOf, unitTitle, usfmOf, type LanguageProgress } from '@langquest-next/core';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
@@ -33,7 +33,7 @@ import { mirroredOnWeb } from '../ui/alwaysLtr';
 import { txt } from '../ui/textStyles';
 import { useLayout, useOpenDetail, useOrgInChrome } from '../ui/useLayout';
 import { mayWriteLibrary } from '../library/model';
-import { agoWords, bookEntries, joinListBook, chaptersAreWhole, bookRowWords, chapterRows, chapterTiles, clauses, clusterView, filterEntries, flowLabel, funnelLayers, funnelRows, homeSummary, isOutline, languageEntries, mapSearch, mapShelf, needsConnection, openableLanguages as openableIn, openState, OTHER, outlineSections, PAGE, searchLanguages, statusLanguages, statusTotals, summarizeBooks, tileLabel, tileHelp, waitingBooks, type BookSummary, type ChapterTile, type Entry } from '../map/mapModel';
+import { agoWords, bookEntries, joinListBook, chaptersAreWhole, bookRowWords, chapterRows, chapterTiles, clauses, clusterView, filterEntries, flowLabel, funnelLayers, funnelRows, homeSummary, isOutline, languageEntries, mapSearch, mapShelf, needsConnection, openableLanguages as openableIn, openState, OTHER, PAGE, searchLanguages, statusLanguages, statusTotals, summarizeBooks, tileLabel, tileHelp, waitingBooks, type BookSummary, type ChapterTile, type Entry } from '../map/mapModel';
 import { useForYou, useNextPassage } from '../map/useMapLanguage';
 import { NumberingNote } from '../breakup/parts';
 import { useVerseNumbering } from '../breakup/useBreakup';
@@ -46,6 +46,9 @@ import { JoinList } from '../map/JoinList';
 import { TeammateListSheet } from '../map/TeammateListSheet';
 import { useBookTeammate } from '../map/useBookTeammate';
 import { HelpRow } from '../helpMode/helpBadge';
+import { AddBook, ArrangeOutline, EditableOutline, TranslateTitles } from '../map/lazyMapEdit';
+import { OutlineFolders, type FolderParts } from '../map/OutlineMap';
+
 import { chapterColumns } from '../ui/layout';
 import type { ClusterFilter } from '../clusters/model';
 import { contractsFor } from '../shell/screenContracts';
@@ -275,36 +278,6 @@ function BookRow(props: { b: BookSummary; filter: MapFilter; last: boolean; onPr
   );
 }
 
-/** An outline language (lessons, stories): its folders and their items instead of books and chapters (MAP-6). */
-function OutlineMap(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; languageId: string; entries: Entry[]; forYou: Set<string> }) {
-  const [limits, setLimits] = useState<Record<string, number>>({});
-  // Each section with its passages' ids, for the button that downloads them all (LAN-316).
-  const sections = useMemo(() => outlineSections(props.entries).map(([name, list]) => ({ name, list, unitIds: list.map((e) => e.unitId) })), [props.entries]);
-  const all = useMemo(() => props.entries.map((e) => e.unitId), [props.entries]);
-  return (
-    <>
-      {/* A save from a teammate's phone, a section's or a passage's: its sheet, or how the quiet room's sessions are doing,
-          once over all the sections, as over a book's chapters (Carl, 2026-12-09). */}
-      <NearbySaveBar ctx={props.ctx} languageId={props.languageId} unitIds={all} what={languageName(props.ctx.org.state, props.languageId)} />
-      {sections.map(({ name, list, unitIds }, s) => {
-        const limit = limits[name] ?? PAGE;
-        const shown = list.slice(0, limit);
-        return (
-          <HelpRow key={name} of="map.section">
-            <View style={{ gap: space.sm }}>
-              <SectionLabel label={name}
-                {...(OFFERS_OFFLINE ? { action: <SectionDownload ctx={props.ctx} languageId={props.languageId} unitIds={unitIds} name={name} testID={`download-section-${s}`} /> } : {})} />
-              <PassageRows ctx={props.ctx} state={props.state} kinds={props.kinds} entries={shown} mine={props.forYou}
-                onOpen={(e) => props.ctx.openPassage(e.unitId, props.languageId)} />
-              <ShowMore remaining={list.length - limit} step={PAGE} onMore={() => setLimits((l) => ({ ...l, [name]: limit + PAGE }))} />
-            </View>
-          </HelpRow>
-        );
-      })}
-    </>
-  );
-}
-
 /**
  * An outline section's download, the round mark beside its name, in a book's flow (Carl, 2026-12-09): offline, a
  * teammate in range whose phone holds what the section lacks brings it, as a book's card offers (docs/book-download-plan.md).
@@ -337,6 +310,8 @@ export function MapHome(ctx: Ctx) {
   // The map is of the open language: a `languageId` param has opened it.
   const languageId = ctx.params['languageId'] ?? ctx.languageId;
   const state = openState(ctx.language, languageId);
+  // A page of the open language's map in its place: its titles in the team's language, or its folders put in order.
+  const [page, setPage] = useState<{ of: string; show: 'titles' | 'arrange' } | null>(null);
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(PAGE);
   // A filter can come with the way here ("Feedback to answer" on a report opens the map showing those).
@@ -414,11 +389,29 @@ export function MapHome(ctx: Ctx) {
     </ChipRow>
   ) : null;
 
+  // Adding a folder, a lesson or a book changes the language's template, for it alone (LAN-239): whoever may edit templates.
+  const here = ctx.language.languageId === languageId;
+  const canEdit = here && !ctx.session.readOnly && mayWriteLibrary(ctx.org.state, ctx.session.actorId, 'template');
+  const pageShown = page?.of === languageId ? page.show : null;
+  const closePage = () => setPage(null);
+  if (pageShown === 'titles') return <TranslateTitles ctx={ctx} state={state} entries={entries} language={language} onBack={closePage} />;
+  if (pageShown === 'arrange' && canEdit) return <ArrangeOutline ctx={ctx} state={state} language={language} onClose={closePage} />;
+  const folderParts: FolderParts = {
+    rows: (list) => <PassageRows ctx={ctx} state={state} kinds={kinds} entries={list} mine={forYou} onOpen={(e) => ctx.openPassage(e.unitId, languageId)} />,
+    // A folder's download, the round mark beside its name (LAN-316).
+    download: OFFERS_OFFLINE ? (f, n) => <SectionDownload ctx={ctx} languageId={languageId} unitIds={f.entries.map((e) => e.unitId)} name={f.name} testID={`download-section-${n}`} /> : undefined,
+    onTitles: here && entries.length > 0 && ctx.session.canChange('fill_reference') ? () => setPage({ of: languageId, show: 'titles' }) : undefined
+  };
+  const folders = canEdit ? <EditableOutline ctx={ctx} state={state} entries={entries} parts={folderParts} onArrange={() => setPage({ of: languageId, show: 'arrange' })} />
+    : <OutlineFolders ctx={ctx} state={state} entries={entries} parts={folderParts} />;
+
   if (entries.length === 0 && waiting.length === 0) {
     return (
       <Screen header={header}>
         {languageChips}
         {notHere ?? <EmptyState icon="book" title={t('map.home.noPassages')} sub={t('map.home.noPassagesSub', { language })} />}
+        {/* Folders with nothing in them yet, to be filled here. */}
+        {notHere ? null : folders}
       </Screen>
     );
   }
@@ -431,7 +424,10 @@ export function MapHome(ctx: Ctx) {
         {languageChips}
         <FillBanner ctx={ctx} />
         {nextLink}
-        <OutlineMap ctx={ctx} state={state} kinds={kinds} languageId={languageId} entries={entries} forYou={forYou} />
+        {/* A save from a teammate's phone, a folder's or a lesson's: its sheet, or how the quiet room's sessions are doing,
+            once over all the folders, as over a book's chapters (Carl, 2026-12-09). */}
+        <NearbySaveBar ctx={ctx} languageId={languageId} unitIds={entries.map((e) => e.unitId)} what={language} />
+        {folders}
       </Screen>
     );
   }
@@ -520,6 +516,7 @@ export function MapHome(ctx: Ctx) {
                 <Group><BookRow b={other} filter={filter} last onPress={() => openBook(OTHER)} /></Group>
               </View>
             ) : null}
+            {canEdit && filter === 'all' ? <AddBook ctx={ctx} state={state} /> : null}
           </BookColumn>
         </>
       )}

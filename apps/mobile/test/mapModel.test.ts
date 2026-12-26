@@ -4,7 +4,7 @@ import { encodeHlc, foldOrg, type AnyEvent, type LanguageProgress, type PassageS
 import {
   joinListBook,
   agoWords, bookEntries, bookRowWords, chapterRows, chapterTiles, chaptersAreWhole, clusterView, filterEntries, funnelLayers, funnelRows, homeSummary, inFilter, isOutline,
-  mapSearch, mapShelf, openState, OTHER, outlineSections, searchLanguages, stageRamp, statusTotals, summarizeBooks, tileLabel,
+  mapSearch, mapShelf, openState, OTHER, searchLanguages, stageRamp, statusTotals, summarizeBooks, tileLabel,
   type BookSummary, type Entry, type StatusLanguage
 } from '../src/map/mapModel';
 import { addCatalog, showLanguage } from '../src/i18n';
@@ -194,13 +194,6 @@ describe('a language\'s books', () => {
     expect(isOutline(entries, [])).toBe(false);
     expect(isOutline([entry('a', null, [])], ['rut'])).toBe(false);
     expect(isOutline([], [])).toBe(false);
-  });
-
-  it('groups an outline by folder in the order they first appear', () => {
-    const a = entry('a', null, []);
-    const b = { ...entry('b', null, []), place: { ...entry('b', null, []).place, bookLabel: 'Stories' } };
-    const c = entry('c', null, []);
-    expect(outlineSections([a, b, c]).map(([name, list]) => [name, list.map((e) => e.unitId)])).toEqual([['Lesson folder', ['a', 'c']], ['Stories', ['b']]]);
   });
 
   it('splits the shelf by testament, Old first as in the Bible, and honours a pick only if the language has it', () => {

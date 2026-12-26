@@ -2,7 +2,7 @@ import type { EventPayloads } from './events';
 import type { EventSpec } from './commands';
 import { unitPrefixOf } from './indexes';
 import { templateBooks, type CollectionDoc, type FlowDoc, type LibraryDoc, type MaterialDoc, type NamesDoc, type TemplateDoc } from './libraryDocs';
-import { unitLabelVerses } from './unitPlace';
+import { templateLabel, unitLabelVerses, unitOrder, unitParent } from './unitPlace';
 import { flowStepPrefix } from './record';
 import type { LanguageState } from './state';
 import {
@@ -45,7 +45,8 @@ export function templateUnits(doc: TemplateDoc, unitPrefix: string, versificatio
       (nodes ?? []).forEach((n, i) => {
         const o = `${order}o${pad(i, 4)}`;
         const kids = n.children ?? [];
-        out.push({ unitId: id(n.id), parentUnitId: parent, kind: kids.length ? 'folder' : 'item', label: n.title, order: o });
+        // A node with children is a folder even while empty, as the template editor has it: a folder just made on the map.
+        out.push({ unitId: id(n.id), parentUnitId: parent, kind: n.children ? 'folder' : 'item', label: n.title, order: o });
         walk(kids, id(n.id), o);
       });
     };
@@ -134,6 +135,23 @@ function bookByBookUnits(doc: TemplateDoc, id: (node: string) => string, versifi
 }
 
 /**
+ * Whether an outline's parts already show as the version has them: each in
+ * its folder and in order, with the new ones among them. A part taken out
+ * leaves a gap that moves nothing, so most changes place no part again.
+ */
+function sitsRight(state: LanguageState, units: readonly EventPayloads['v1.UnitAdded'][]): boolean {
+  let last = '';
+  for (const u of units) {
+    const here = !!state.units[u.unitId];
+    if (here && unitParent(state, u.unitId) !== u.parentUnitId) return false;
+    const order = here ? unitOrder(state, u.unitId)! : u.order;
+    if (order <= last) return false;
+    last = order;
+  }
+  return true;
+}
+
+/**
  * Use a template version for a language: the selection, the units it adds,
  * and the parts it no longer has hidden (never deleted, TPL-7). Parts it has
  * again come back. Units already in the log are not repeated.
@@ -158,7 +176,18 @@ export function selectTemplateSpecs(
       payload: { itemId: c.itemId, docHash: c.docHash, unitPrefix: prefix, ...(c.books ? { books: [...c.books].sort() } : {}) }
     } as EventSpec
   ];
-  for (const u of units) if (!state.units[u.unitId]) specs.push({ id: next(), type: 'v1.UnitAdded', payload: u } as EventSpec);
+  const move = c.doc.structure === 'outline' && !sitsRight(state, units);
+  for (const u of units) {
+    if (!state.units[u.unitId]) specs.push({ id: next(), type: 'v1.UnitAdded', payload: u } as EventSpec);
+    // A folder or story the version names another way: the first UnitAdded keeps its label, so the new name is a register of its own.
+    else if (c.doc.structure === 'outline' && templateLabel(state, u.unitId) !== u.label) {
+      specs.push({ id: next(), type: 'v1.UnitRenamed', payload: { unitId: u.unitId, label: u.label } } as EventSpec);
+    }
+    // One the version puts elsewhere: where it was added stands in its UnitAdded too.
+    if (move && state.units[u.unitId] && (unitParent(state, u.unitId) !== u.parentUnitId || unitOrder(state, u.unitId) !== u.order)) {
+      specs.push({ id: next(), type: 'v1.UnitPlaced', payload: { unitId: u.unitId, parentUnitId: u.parentUnitId, order: u.order } } as EventSpec);
+    }
+  }
   const hidden = state.hiddenUnits;
   for (const unitId of Object.keys(state.units).sort()) {
     if (unitPrefixOf(unitId) !== prefix) continue;

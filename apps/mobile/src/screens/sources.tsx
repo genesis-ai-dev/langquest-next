@@ -9,7 +9,7 @@
 // Sources in the organization's library that nobody recommended can be
 // added the same way. Every Bible says whether it has audio and whether it
 // can be kept offline.
-import { chaptersInBook, libraryItems, testamentOf, type SourceDoc, type VersificationDoc, type VerseRange } from '@langquest-next/core';
+import { chaptersInBook, libraryItems, testamentOf, unitLabel, type SourceDoc, type VersificationDoc, type VerseRange } from '@langquest-next/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
@@ -103,7 +103,7 @@ export function BibleExplore(ctx: Ctx) {
     return doc && doc.format === 'source@1' ? [{ itemId: i.itemId, doc, hash: i.current! }] : [];
   });
 
-  const passageLabel = unitId && state?.units[unitId] ? state.units[unitId]!.label : undefined;
+  const passageLabel = unitId && state?.units[unitId] ? unitLabel(state, unitId) : undefined;
   const back = () => (picked && !opened ? setPicked(null) : ctx.back());
   // A phone's Back from one Bible goes back to the list, as the header's arrow does (decision 137).
   useHardwareBack(!!picked && !opened, () => setPicked(null));

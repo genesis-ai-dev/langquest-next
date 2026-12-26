@@ -6,7 +6,7 @@ import {
   selectBookNamesSpec, selectTemplateSpecs, setLanguageCode, setLanguageCountry, setLanguageRemoved, setLanguageTarget, setLibrarySharing,
   setOrgKeyTermFieldOption, sharedKeyTerm, sharedLinksOf, showOrgKeyTermField, stepAllowsLinks, templateBooks, templateUnits, unitPrefixOf, validateDoc,
   withDeps, YES_NO,
-  type EventSpec, type FlowDoc, type KeyTermFieldKind, type KeyTermFieldLanguageSay, type LanguageState, type LanguageTarget, type LibraryDoc,
+  unitParent, type EventSpec, type FlowDoc, type KeyTermFieldKind, type KeyTermFieldLanguageSay, type LanguageState, type LanguageTarget, type LibraryDoc,
   type LibraryItemView, type NamesDoc, type OrgEventSpec, type OrgState, type VersificationDoc
 } from '@langquest-next/core';
 import { LIBRARY_KIND_SCOPE, type ApiLibraryKind } from './adminScopes';
@@ -355,7 +355,7 @@ async function updateLanguageTemplate(c: Ctx): Promise<Outcome> {
   // hides each unit, and a hidden book with shown passages is a state it never makes.
   const children = new Map<string, string[]>();
   for (const id of Object.keys(state.units).sort()) {
-    const parent = state.units[id]!.parentUnitId;
+    const parent = unitParent(state, id);
     if (parent) children.set(parent, [...(children.get(parent) ?? []), id]);
   }
   const within = (unitId: string): string[] => [unitId, ...(children.get(unitId) ?? []).flatMap(within)];
