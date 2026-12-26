@@ -9,7 +9,7 @@
 // Templates, flows and reference material are library documents (decision
 // 36): their names and words are the organization's, shown as written.
 import {
-  type CommandError, DEFAULT_KINDS, deriveKinds as coreKinds, kindOf as coreKindOf, passageSummary as coreSummary,
+  checkTeamId, type CommandError, DEFAULT_KINDS, deriveKinds as coreKinds, kindOf as coreKindOf, passageSummary as coreSummary,
   type FlowStep, type KindDef, type KindState, type LanguageState, type License, type PassageGlance
 } from '@langquest-next/core';
 import type { Catalog } from './';
@@ -82,7 +82,11 @@ export function passageSummary(s: PassageGlance, kinds: KindDef[], actorId: stri
     case 'feedbackForYou': return t('core.summary.feedbackForYou');
     case 'waitingOnFeedback': return t('core.summary.waitingOnFeedback', { name: name(sum.profileId) });
     case 'yourTurn': return t('core.summary.yourTurn', { kind: kind(sum.kindId) });
-    case 'waitingOnTeam': return t('core.summary.waitingOnTeam', { team: sum.team ?? t('core.summary.theReviewTeam'), kind: kind(sum.kindId) });
+    case 'waitingOnTeam': {
+      // A check's own team is called by its check: its saved name is in the language of whoever put its people there.
+      const own = s.steps.some((st) => st.kinds.some((k) => k.kindId === sum.kindId && k.request?.teamId === checkTeamId(k.kindId)));
+      return t('core.summary.waitingOnTeam', { team: own ? kind(sum.kindId) : sum.team ?? t('core.summary.theReviewTeam'), kind: kind(sum.kindId) });
+    }
     case 'waitingOnPerson': return t('core.summary.waitingOnPerson', { name: sum.who ? name(sum.who) : t('core.summary.aReviewer'), kind: kind(sum.kindId) });
     case 'next': return t('core.summary.next', { step: stepName(kinds, sum) });
     case 'version': return t('core.summary.version', { n: sum.n });
