@@ -491,10 +491,8 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   'data-upmode', 'data-upsize', 'data-uplang',
   // The Issues page (pageIssueList.ts): find, the state and label lists, Show all, and the open issue's Close.
   'data-ixq', 'data-ixstate', 'data-ixlabel', 'data-ixall', 'data-ixclose',
-  // Where every tutorial video is (pageVideoStages.ts), in the page's summary: the view, a stage and its panel, a video, a number, and a start.
-  'data-vsview', 'data-stage', 'data-vsclose', 'data-vsall', 'data-vsv', 'data-vsset', 'data-v', 'data-vsstart', 'data-vsrun',
-  // The slider of the videos' last 72 hours (pageVideoReplay.ts).
-  'data-vrplay', 'data-vrnow'];
+  // The videos' stages on the Videos and issues map (pageStageVideos.ts).
+  'data-video'];
 /** Whether a part's body holds a queue control (above). */
 export const QUEUE_SOURCE = String.raw`\s(?:` + QUEUE_CONTROLS.join('|') + String.raw`)(?=[\s=>])`;
 

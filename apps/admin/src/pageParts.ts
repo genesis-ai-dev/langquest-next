@@ -51,7 +51,7 @@ import { RSL_CSS, RSL_LOGIC, RSL_SCRIPT } from './pageLineResearch';
 import { VL_CSS, VL_LOGIC, VL_SCRIPT } from './pageLineVideos';
 import { UL_CSS, UL_LOGIC, UL_SCRIPT } from './pageLineUploads';
 import { YT_CSS, YT_LOGIC, YT_SCRIPT } from './pageYouTubeUse';
-import { VR_CSS, VR_LOGIC, VR_SCRIPT } from './pageVideoReplay';
+import { SV_CSS, SV_SCRIPT } from './pageStageVideos';
 import { VS_CSS, VS_LOGIC, VS_SCRIPT } from './pageVideoStages';
 import { WORK_CSS } from './pageWork';
 import { SM_CSS, SM_LOGIC, SM_SCRIPT, STAGES_TITLE } from './pageStageMap';
@@ -65,7 +65,7 @@ export const CSS_PARTS: readonly string[] = [
   SHELL_CSS, START_CSS, OVERVIEW_CSS, DAY_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS, IX_CSS,
   CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
   SEND_CSS, STEPS_CSS, WORK_CSS, LIVE_CSS, TRACK_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
-  LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, VS_CSS, VR_CSS, LIMIT_CSS, PLAN_CSS, SM_CSS
+  LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, VS_CSS, LIMIT_CSS, PLAN_CSS, SM_CSS
 ];
 
 /** A comment line in the script that says what the parts under it are. */
@@ -96,7 +96,7 @@ export const SCRIPT_PARTS: readonly string[] = [
   heading('your list for today, at the top of the Overview (pageDay.ts)'),
   DAY_LOGIC, DAY_SCRIPT,
   heading('the map of the videos and the issues, which a person can change (pageStageMap.ts, apps/admin/map)'),
-  constant('STAGE_MAP_VERSION', STAGE_MAP_VERSION), constant('WORK_CSS', WORK_CSS), SM_LOGIC, SM_SCRIPT,
+  constant('STAGE_MAP_VERSION', STAGE_MAP_VERSION), constant('WORK_CSS', WORK_CSS), constant('SV_CSS', SV_CSS), SV_SCRIPT, SM_LOGIC, SM_SCRIPT,
   heading('each line\'s Linear issue and fix, and the lines resolved (pageFixes.ts)'),
   constant('KINDS', KINDS, true),
   SYSMAP_LOGIC, SYSMAP_SCRIPT, FIX_LOGIC, FIX_SCRIPT,
@@ -116,8 +116,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   LN_LOGIC, LN_SCRIPT, RSL_LOGIC, RSL_SCRIPT, VL_LOGIC, VL_SCRIPT, UL_LOGIC, UL_SCRIPT,
   heading('the Tutorial videos page\'s tab YouTube use: what Google allows each day and what went up (pageYouTubeUse.ts)'),
   YT_LOGIC, YT_SCRIPT,
-  heading('where every tutorial video is: the map, the calendar and a panel for each stage (pageVideoStages.ts)'),
-  VS_LOGIC, VS_SCRIPT, VR_LOGIC, VR_SCRIPT,
+  heading('when each stage of the videos works next, and a video in a window (pageVideoStages.ts)'),
+  VS_LOGIC, VS_SCRIPT,
   heading('the Research page (pageResearch.ts): the team\'s report, its map and week, and what it found'),
   constant('RESEARCH_TEAM', RESEARCH_TEAM),
   RESEARCH_LOGIC, RESEARCH_SCRIPT, ROADMAP_LOGIC, ROADMAP_SCRIPT,

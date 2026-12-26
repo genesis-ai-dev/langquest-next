@@ -28,7 +28,7 @@ export const GROUP_HELP: Record<string, string> = {
   nightly: 'How last night\'s test suites went on main: for each suite, how many tests ran and passed, why a suite broke as a whole, and the issue of each failed test with its fix.',
   timings: 'The batch run on GitHub that makes verse timings for every Bible Brain recording that FCBH has no timings for: how many Bibles and chapters are done, how fast it goes, about when it ends, jobs that failed, and how the samples sounded to the people who checked them.',
   roadmap: 'The public roadmap at next.langquest.org/roadmap: each item, its state (In progress, Planned, Under consideration, Done or Hidden), how important people said it is and what they wrote, and the suggestions no admin answered yet. Emails that people left show only here.',
-  tutorials: 'The how-to videos on YouTube, one channel for each app language. First where every video is, as a map or a calendar of the stages it goes through. Then what waits on an admin, each thing with its buttons; behind the other tabs, what goes on by itself, every video in a language with its state and a timeline of its films, uploads, comments and changes, and the changes Claude made; then each channel, the films not on YouTube yet with Publish, and what came in about the videos.',
+  tutorials: 'The how-to videos on YouTube, one channel for each app language. First when each stage of the videos works next, with a link to their map on the Videos and issues map. Then what waits on an admin, each thing with its buttons; behind the other tabs, what goes on by itself, every video in a language with its state and a timeline of its films, uploads, comments and changes, and the changes Claude made; then each channel, the films not on YouTube yet with Publish, and what came in about the videos.',
 };
 
 /** Each part of a section (one source's answer), on its sub-heading. */
@@ -268,7 +268,7 @@ export const HELP: Record<string, string> = {
   'New this week': 'Credentials made this week.',
 
   // ---- tutorial videos
-  'Where every video is': 'Each square is one video in one language, in front of the stage that it waits for. Tap a stage to see how it works, how much it does, its last 14 days and its videos, and to change what can change there. Calendar shows when each stage works next, and when its line ends.',
+  'When each stage works next': 'The stages that each video goes through: how many videos wait at each, when it works next, and when its line ends. Tap a stage to open it on the Videos and issues map. There you see the videos that wait, start the stage now, and change how much it does.',
   'Waits on you': 'Each thing an admin must answer, most urgent first, in every app language. A card leaves when it is answered.',
   Automatic: 'What goes on with no answer from anyone: what Claude looks at next, and the workers\' jobs now and tonight. An admin may still tell Claude what to do on a card here.',
   'All videos': 'Every video in one app language: its state, its newest film and why it was made, and a timeline of what happened to it.',
