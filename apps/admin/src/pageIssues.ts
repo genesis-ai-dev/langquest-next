@@ -108,6 +108,7 @@ ol.steps li::after { content: ''; position: absolute; top: 0; left: 50%; transfo
 ol.steps li.done { color: var(--ink2); } ol.steps li.done::before { background: var(--green); } ol.steps li.done::after { background: var(--green); border-color: var(--green); }
 ol.steps li.now { color: var(--ink); font-weight: 600; } ol.steps li.now::before { background: linear-gradient(to right, var(--green) 50%, var(--line) 50%); }
 ol.steps li.now:first-child::before { background: var(--line); }
+ol.steps li.now:last-child::before { background: var(--green); }
 ol.steps li.now::after { background: var(--primary); border-color: var(--primary); box-shadow: 0 0 0 4px var(--soft); }
 .istep { margin: 8px 0 0; font-size: 13px; color: var(--ink2); text-align: center; }
 .iside a.button { display: flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; font-size: 14px; min-height: 44px; }
@@ -192,10 +193,12 @@ function issueSource(keys) {
 }
 
 /**
- * A user issue's steps, each with the words for an issue that waits at it.
+ * A user issue's steps, each with the words for an issue that waits at it. A third entry 'sure' marks the step from
+ * which the rest is decided: before a fix exists nobody knows that something will merge, so stepsHtml shows no step
+ * after the one it waits at (docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md).
  * Linear's state Live is what the pipeline sets after the deploy (scripts/linear-sync.mjs).
  */
-const ISSUE_STEPS = [['Found', ''], ['Issue', 'not an issue yet'], ['Fix written', 'no fix yet'], ['Merged', 'the fix waits on its merge'], ['Live', 'the fix is not live yet']];
+const ISSUE_STEPS = [['Found', ''], ['Issue', 'not an issue yet'], ['Fix written', 'no fix yet'], ['Merged', 'the fix waits on its merge', 'sure'], ['Live', 'the fix is not live yet']];
 /**
  * Where one user issue is: its tab, the words for who acts next, its step
  * ('at' is the step it waits at, counted from 1; one more than the last step
@@ -503,7 +506,7 @@ function issueTabs(ways, chosen) {
 
 /** The steps of a question about a tutorial video (sources/videos.ts AdminItem), as ISSUE_STEPS. */
 /** A fix in the app, from Fix it to the new film (docs/decisions/2026-11-21-fix-it-sends-a-video-suggestion-to-the-agent-team.md). */
-const APP_STEPS = [['You asked', ''], ['Claude fixes the app', 'Claude\'s agent team changes the app'], ['Checks', 'the checks and a second Claude read the fix'],
+const APP_STEPS = [['You asked', ''], ['Claude fixes the app', 'Claude\'s agent team changes the app'], ['Checks', 'the checks and a second Claude read the fix', 'sure'],
   ['Merged', 'the fix waits on its merge'], ['Filmed again', 'the video is filmed again']];
 /** The step each stage of a fix in the app waits at (sources/videos.ts AppStage), and its words when they are not the step's own. */
 const APP_AT = { filing: [2, 'the fix becomes an issue, then goes to Claude\'s agent team'], queued: [2, 'Claude\'s agent team starts within 15 minutes'], writing: [2, ''],
@@ -514,18 +517,20 @@ function appSteps(a) {
   const steps = a.app.byClaude ? [['Claude found it', ''], ...APP_STEPS.slice(1)] : APP_STEPS;
   return [steps.map((x, i) => (i === w[0] - 1 && w[1] ? [x[0], w[1]] : x)), w[0]];
 }
-const VIDEO_STEPS = [['Found', ''], ['Claude looks', 'waits on Claude\'s look'], ['You answer', 'waits on your answer'], ['Claude changes the video', 'Claude makes the change'], ['Merged', 'the change waits on its merge']];
+const VIDEO_STEPS = [['Found', ''], ['Claude looks', 'waits on Claude\'s look'], ['You answer', 'waits on your answer'], ['Claude does what you say', 'Claude works on your message'], ['Merged', 'the change waits on its merge', 'sure']];
 /**
  * The step a video's card waits at ('at', as issueWay): Claude's look before
- * a person is asked, the person's answer, then the change Claude makes from
- * that answer and its merge. 0 for a card with nothing to tell Claude (Publish,
+ * a person is asked, the person's answer, then what Claude does with that
+ * answer, and the merge when that is a change. 0 for a card with nothing to tell Claude (Publish,
  * a channel to connect, a reply to post).
+ * steps: the card's steps, when it ended with no change to merge.
  */
 function videoWay(a) {
   if (a.kind === 'fixed') return { at: VIDEO_STEPS.length + 1 };
   if (!a.instruct && !a.suggestion) return { at: 0 };
   const ins = a.instructed, fix = ins && ins.fix;
-  if (fix) return { at: fix.state === 'merged' || fix.state === 'unneeded' ? VIDEO_STEPS.length + 1 : fix.state === 'open' ? 5 : fix.state === 'working' ? 4 : 3 };
+  if (fix && fix.state === 'unneeded') return { at: 5, steps: VIDEO_STEPS.slice(0, 4) };
+  if (fix) return { at: fix.state === 'merged' ? VIDEO_STEPS.length + 1 : fix.state === 'open' ? 5 : fix.state === 'working' ? 4 : 3 };
   if (ins) return { at: 4 };
   return { at: a.who === 'you' ? 3 : 2 };
 }
@@ -534,11 +539,16 @@ function videoWay(a) {
 /** Drawing the cards; uses the page's helpers (esc, when, num, safeLink, prLink, pictureStrip, detailParts) and its state (fixData, VIDEOS). */
 export const ISSUE_SCRIPT = String.raw`
 ${TRACK_SCRIPT}
-/** The steps as dots: done, the one it waits at, and those to come; then that in words. Each step is [name, the words while it waits there]. */
-function stepsHtml(steps, at) {
+/**
+ * The steps as dots: done, the one it waits at, and those to come; then that in words. Each step is [name, the words
+ * while it waits there, 'sure' on the first step from which all the rest is decided]. Before that step the card shows
+ * no step to come, and no number of steps.
+ */
+function stepsHtml(all, at) {
   if (!at) return '';
-  const n = steps.length;
-  const says = at > n ? 'All ' + n + ' steps done' : 'Step ' + at + ' of ' + n + ': ' + steps[at - 1][1];
+  const sure = all.findIndex((s) => s[2]) + 1, open = sure > 0 && at < sure;
+  const steps = open ? all.slice(0, at) : all, n = steps.length;
+  const says = at > n ? 'All ' + n + ' steps done' : 'Step ' + at + (open ? '' : ' of ' + n) + ': ' + steps[at - 1][1];
   return '<ol class="steps" role="img" aria-label="' + esc(says) + '">' +
     steps.map((step, i) => '<li' + (i + 1 < at ? ' class="done"' : i + 1 === at ? ' class="now"' : '') + ' title="' + esc(step[0]) + '">' + esc(step[0]) + '</li>').join('') + '</ol>' +
     '<p class="istep">' + esc(says) + '</p>';
@@ -1054,20 +1064,29 @@ const ADMIN_FROM = { approve: 'Claude\'s look at 10:00 UTC', appFix: 'You said F
 const ADMIN_FOUND = { fixFailed: 'stopped before the change was made', held: 'held it back', fails: 'could not film the video', reply: 'came in', comment: 'came in', screen: 'changed a screen in the video' };
 const inputSaid = (i) => '<li><small>' + esc(i.kind === 'comment' ? 'Comment' : i.kind === 'code' ? 'Code change' : 'Note') + ' · ' + when(i.at) + '</small><br>' + esc(i.english || i.text) + '</li>';
 /**
- * Where Claude is with an instruction on a video, as every chat shows it (pageWork.ts). started: its run started at
- * once. The change goes through a test film before it merges, so it takes longer than an answer in words.
+ * The steps of an instruction on a video: those Claude chose for it (fix.steps, scripts/chosen-steps.mjs planChanges),
+ * and nothing before it chose them (docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md). The
+ * tests and the test film show only when a change waits on them.
  */
-function videoWork(ins, started) {
+function videoSteps(ins, started, now) {
   const fix = ins.fix, open = !!fix && fix.state === 'open';
+  const plan = fix && Array.isArray(fix.steps) ? fix.steps : [];
+  // Claude chooses the steps in the first minutes of its run. With none after that, the page knows only that it works.
+  const chooses = !fix || (now || Date.now()) - Date.parse(fix.at) < 180000;
+  const own = plan.length ? plan.map((p) => ({ words: p.words, state: open ? 'done' : p.state }))
+    : open ? [] : [{ words: chooses ? 'Claude reads your words and chooses the steps' : 'Claude works on your message', state: fix || started ? 'running' : 'waiting', startedAt: fix ? fix.at : null }];
+  return open ? own.concat([{ words: 'The tests and a test film check the change, then it merges', state: 'running', startedAt: fix.at }]) : own;
+}
+/** Where Claude is with an instruction on a video, as every chat shows it (pageWork.ts). started: its run started at once. */
+function videoWork(ins, started) {
+  const fix = ins.fix, plan = fix && Array.isArray(fix.steps) && fix.steps.length > 0;
   const pr = fix && fix.pr ? outLink(PR_URL + fix.pr, 'PR ' + esc(fix.pr)) : fix && safeLink(fix.run) ? outLink(fix.run, 'Watch the run on GitHub') : '';
   const usual = usualMs(((VIDEOS && VIDEOS.changes) || []).filter((c) => c.state === 'merged').map((c) => ({ at: c.asked, answeredAt: c.at, claude: c.by === 'claude' })));
-  return '<div class="ilive" role="status" aria-live="polite">' + workGot('Sent', ins.at) + (fix && fix.note ? '<p class="lkind">' + esc(fix.note) + '</p>' : '') +
-    '<p class="lnow">' + esc(fix ? FIX_STATE[fix.state] : started ? STARTS_SAID : 'Claude starts on it at its next fix run, ' + fixRunSaid() + '.') + '</p>' +
-    workSteps([
-      { words: 'Claude starts on it', state: fix ? 'done' : started ? 'running' : 'waiting' },
-      { words: 'Claude changes the video', state: open ? 'done' : fix ? 'running' : 'waiting', startedAt: fix && !open ? fix.at : null },
-      { words: 'The tests and a test film check the change, then it merges', state: open ? 'running' : 'waiting', startedAt: open ? fix.at : null }
-    ]) + workWait(ins.at, usual) + (pr ? '<p class="lfoot">' + pr + '</p>' : '') + '</div>';
+  return '<div class="ilive" role="status" aria-live="polite">' + workGot('Sent', ins.at) + (plan && fix.kind ? '<p class="lkind">' + esc('Claude reads this as ' + fix.kind.replace(/[.!?]+$/, '') + '.') + '</p>' : '') +
+    (fix && fix.note ? '<p class="lkind">' + esc(fix.note) + '</p>' : '') +
+    '<p class="lnow">' + esc(!fix ? (started ? STARTS_SAID : 'Claude starts on it at its next fix run, ' + fixRunSaid() + '.') : fix.state === 'open' ? FIX_STATE.open : plan ? 'Claude does these steps now.' : 'Claude works on it now.') + '</p>' +
+    // The usual time is that of a change to the video, so it shows only once there is one.
+    workSteps(videoSteps(ins, started)) + workWait(ins.at, fix && fix.state === 'open' ? usual : null) + (pr ? '<p class="lfoot">' + pr + '</p>' : '') + '</div>';
 }
 /** The admin's words, then where Claude is with them: the state of its change, its note, and its pull request or run. */
 function talkHtml(ins, send, sendKey) {
@@ -1303,7 +1322,7 @@ function adminCard(a, opts) {
       ...(a.suggestion ? [mergeCheckLine(a.suggestion.issue) || mergeCheckLine('tutorial:' + a.suggestion.id)].filter(Boolean) : [])
     ],
     pill: cardPill(a),
-    steps: a.app ? appSteps(a) : [VIDEO_STEPS, videoWay(a).at],
+    steps: a.app ? appSteps(a) : [videoWay(a).steps || VIDEO_STEPS, videoWay(a).at],
     record: a.tutorial && a.language ? recordHtml(cardRecord(VIDEOS && VIDEOS.records, a.tutorial + '/' + a.language, SENDS, 'video:' + cardId(a),
       a.at && ADMIN_FOUND[a.kind] ? { at: a.at, who: ADMIN_FROM[a.kind], said: ADMIN_FOUND[a.kind] } : null), cardPill(a)) : '',
     side: a.reply ? replyBox(a) : a.app ? appSide(a) : (a.suggestion ? suggestionSide(a.suggestion, a.fixApp) : '') + (a.filming ? filmingSwitch(a.filming.language, a.filming.on, a.filming.videos) : '') + (a.link && !stop ? cardLink(a).replace('<a ', '<a class="button" ') : '') +

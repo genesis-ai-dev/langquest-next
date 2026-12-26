@@ -786,7 +786,9 @@ accepted suggestion of the kind `instruction` at once
 (`ops_tutorial_instruct`): no second Accept. The inputs it names count as
 looked at, so the look does not suggest them again. The next fix run makes
 it like any accepted change, and its pull request quotes the problem and
-the instruction. A Worker older than this keeps it as a plain note, which
+the instruction. Before that run changes anything, Claude reads each
+instruction, names what it asks for and chooses its steps
+(`scripts/chosen-steps.mjs`); the card shows those steps and no others. A Worker older than this keeps it as a plain note, which
 the next look reads.
 
 The looks' runs are in the dashboard's Server jobs as `tutorial_review`
@@ -943,7 +945,7 @@ waits on a person, it stands under the video's stages with its own answers, and
 the box for anything else about the video is folded under it. A change that
 failed has **Keep the video as it is**, which ends the problem and closes its
 issue, and the box to tell Claude what to change. When that change merges, the
-problem ends too (`answers`, migration `20261226200000_tutorial_stopped_ends.sql`).
+problem ends too (`answers`, migration `20261226220000_tutorial_stopped_ends.sql`).
 When Claude's look named what a person must choose, the card says so and has
 only those two answers.
 

@@ -22,8 +22,9 @@ which he can fix the video's issue himself. Decided:
   the card, since neither answers it.
 - **An instruction ends the change it answers** when its own change merges or
   needs none (`answers`, a trigger in
-  `20261226200000_tutorial_stopped_ends.sql`). Before, the stopped change stood
-  in the line for good, and its card came back after 30 days.
+  `20261226220000_tutorial_stopped_ends.sql`). Before, the stopped change stood
+  in the line for good, and its card came back after 30 days. An answer an admin gave before
+  this change counts too: the migration ends the stopped change it was about.
 
 Considered: ending the stopped change as soon as an instruction is sent (an
 instruction that fails would then lose the problem).

@@ -603,7 +603,7 @@ async function queue(dir) {
   const updates = [];
   // Fixes whose test film passed: auto-merge is turned on below, with LangQuest's GitHub App.
   const ready = [];
-  const { alreadyPassed, passedNote, readTestFilm } = await import('./tutorial-review-test.mjs');
+  const { alreadyPassed, askClaude, passedNote, readTestFilm } = await import('./tutorial-review-test.mjs');
   const { afterMerge, groupsOf, takeOf, withoutFixes } = await import('./tutorial-review-group.mjs');
   // One pull request can be for several problems of its video.
   const byPr = new Map();
@@ -698,6 +698,7 @@ async function queue(dir) {
   updates.slice(0, moved).forEach((u, n) => console.log(`PR ${u.pr}: ${u.state}${u.note ? `: ${u.note}` : ''}${results[n] === 'ok' ? '' : ` (${results[n]})`}`));
   const ok = new Set(take.flat().filter((_, n) => results[moved + n] === 'ok').map((s) => s.id));
   const started = take.map((g) => g.filter((s) => ok.has(s.id))).filter((g) => g.length).map(([first, ...also]) => ({ ...first, scope: fixScope(first), ...(also.length ? { also } : {}) }));
+  await (await import('./chosen-steps.mjs')).givePlans(started, askClaude, call, runUrl(process.env));
   for (const s of started) writeFileSync(join(dir, `${s.id}.json`), JSON.stringify(s, null, 2));
   console.log(started.length ? `started: ${started.map((s) => `${s.id.slice(0, 8)} (${s.tutorial}${s.also ? `, ${s.also.length + 1} problems` : ''})`).join(', ')}` : full ? 'the Claude plan is full: no change started' : claude ? 'no accepted change waits' : 'no Claude token: no change started');
   output({ fixes: JSON.stringify(started.map((s) => s.id)), minutes: limit('change', 'limit') });

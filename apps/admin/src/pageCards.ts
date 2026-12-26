@@ -66,7 +66,7 @@ function viewOf(hash, sections) {
 }
 
 /** A line's steps, as ISSUE_STEPS: the last is the line going from the page when its check runs after the merge. */
-const LINE_STEPS = [['Found', ''], ['Filed', 'the watch files it as an issue (each 15 minutes)'], ['Fix written', 'no fix yet'], ['Merged', 'the fix waits on its merge'], ['Gone', 'the line goes when its check runs']];
+const LINE_STEPS = [['Found', ''], ['Filed', 'the watch files it as an issue (each 15 minutes)'], ['Fix written', 'no fix yet'], ['Merged', 'the fix waits on its merge', 'sure'], ['Gone', 'the line goes when its check runs']];
 /**
  * Where a line is (f from pageFixes.ts lineFix): the pill [words, level], the
  * step it waits at (0 when the steps do not apply) and the steps' words.

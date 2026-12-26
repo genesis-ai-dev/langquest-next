@@ -4,7 +4,8 @@
 --   ends as `unneeded`. Before, only a suggestion with no answer yet could be rejected, so the card stayed.
 -- - An instruction sent from the card names the change it answers (`answers`). When the instruction's change merges,
 --   or needs none, the stopped change ends too. Before, it came back once the instruction was 30 days old.
--- Adds one column, one trigger and one function; no row changes when it is applied.
+-- Adds one column, one trigger and one function. An admin's answer from before this migration counts too: a stopped
+-- change ends when an instruction sent after it ended with nothing to change (one row in production on 2026-12-26).
 
 alter table ops.tutorial_suggestions add column if not exists answers uuid references ops.tutorial_suggestions (id) on delete set null;
 create index if not exists tutorial_suggestions_answers on ops.tutorial_suggestions (answers) where answers is not null;
@@ -79,3 +80,15 @@ begin
 end $$;
 revoke all on function public.ops_suggestion_decide from public, anon, authenticated;
 grant execute on function public.ops_suggestion_decide to service_role;
+
+-- The answers given before there was an `answers`: the admin said to keep the video, and Claude noted it.
+with told as (
+  update ops.tutorial_suggestions i set answers = o.id
+  from ops.tutorial_suggestions o
+  where i.kind = 'instruction' and i.fix_state = 'unneeded' and i.answers is null
+    and o.id <> i.id and o.tutorial = i.tutorial and coalesce(o.language, 'en') = coalesce(i.language, 'en') and i.made_at > o.fix_at
+    and o.decision = 'accepted' and o.fix_state = 'failed' and o.fixed_at is null and o.app_asked_at is null
+  returning o.id, i.fix_note
+)
+update ops.tutorial_suggestions o set fix_state = 'unneeded', fix_at = now(), waits_at = null, waits_why = null, fix_note = told.fix_note
+from told where o.id = told.id;

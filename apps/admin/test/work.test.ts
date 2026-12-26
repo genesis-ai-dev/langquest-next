@@ -20,7 +20,7 @@ const work = new Function(`
   workWait: (at: string, usual: number | null) => string;
 };
 const { askLiveSaid } = new Function(`${LIVE_LOGIC}; return { askLiveSaid };`)() as {
-  askLiveSaid: (started: boolean, run: object | null, next: string) => { now: string; stages: { words: string; state: string }[] };
+  askLiveSaid: (started: boolean, run: object | null, next: string) => { kind: string; now: string; stages: { words: string; state: string }[] };
 };
 const MIN = 60_000;
 
@@ -87,14 +87,27 @@ describe('a question on a card or a page, while Claude answers', () => {
 
   it('shows the web and the words only when Claude does them, and says when nothing started yet', () => {
     const asked = askLiveSaid(true, { run: run('in_progress'), stages: questionStages(run('in_progress'), job([step('The questions that wait', 'completed', 'success')])) }, '');
-    expect(asked.stages.map((s) => s.words)).toEqual(['A GitHub machine gets ready', 'Claude reads the code, production and the logs, and answers', 'The answer comes to this page']);
-    expect(askLiveSaid(false, null, '10:10 AM')).toMatchObject({ now: 'Claude starts on it at about 10:10 AM.', stages: [{ state: 'waiting' }, { state: 'waiting' }, { state: 'waiting' }] });
+    expect(asked.stages.map((s) => s.words)).toEqual(['A GitHub machine gets ready', 'Claude reads your question and chooses the steps']);
+    expect(askLiveSaid(false, null, '10:10 AM')).toMatchObject({ now: 'Claude starts on it at about 10:10 AM.', stages: [{ state: 'waiting' }, { state: 'waiting' }] });
     expect(askLiveSaid(true, null, '').now).toBe('');
     expect(askLiveSaid(true, { run: run('queued'), stages: [] }, '').now).toContain('another question first');
   });
 
+  it('shows the steps Claude chose for the question, in place of the one that answers', () => {
+    const answers = (state: string, conclusion: string | null = null) => job([step('The questions that wait', 'completed', 'success'), step('Claude answers from the code, production and the logs', state, conclusion)]);
+    const plan = { kind: 'a question about cost.', steps: [{ words: 'Count the uploads', state: 'done' }, { words: 'Write the answer', state: 'running' }], at: null };
+    const said = askLiveSaid(true, { run: run('in_progress'), stages: questionStages(run('in_progress'), answers('in_progress')), plan }, '');
+    expect(said.kind).toBe('Claude reads this as a question about cost.');
+    expect(said.stages.map((s) => s.words + ':' + s.state)).toEqual(['A GitHub machine gets ready:done', 'Count the uploads:done', 'Write the answer:running']);
+    // Claude stopped with a step open: never shown as done.
+    const failed = askLiveSaid(true, { run: run('completed'), stages: questionStages(run('completed'), answers('completed', 'failure')), plan }, '');
+    expect(failed.stages.map((s) => s.state)).toEqual(['done', 'done', 'failed']);
+  });
+
   it('is asked for by its time, with no issue', () => {
     const now = new Date().toISOString();
-    expect(runAsk(new URLSearchParams({ question: '1', since: now }))).toEqual({ issue: null, since: Date.parse(now), run: null });
+    expect(runAsk(new URLSearchParams({ question: '1', since: now }))).toEqual({ issue: null, card: null, since: Date.parse(now), run: null });
+    expect(runAsk(new URLSearchParams({ question: '1', since: now, card: 'page:storage' }))).toMatchObject({ issue: null, card: 'page:storage' });
+    expect(runAsk(new URLSearchParams({ question: '1', since: now, card: 'x' }))).toHaveProperty('error');
   });
 });

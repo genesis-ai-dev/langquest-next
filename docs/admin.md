@@ -1142,9 +1142,16 @@ said, then where Claude is with it) and the box to tell Claude what to do.
 - **Tutorial videos**: each thing for an admin (`adminCard`, from
   `sources/videos.ts` `AdminItem`) is such a card: a suggestion with Accept,
   Reject and Edit, a held or failing film, a comment, a changed screen. Its
-  steps are Found, Claude looks, You answer, Claude changes the video, Merged
+  steps are Found, Claude looks, You answer, Claude does what you say, Merged
   (`videoWay`). An instruction sent from the box shows as the admin's words,
-  and under it the state of Claude's change, its note and its pull request.
+  and under it what Claude reads it as, the steps Claude chose for it, its
+  note and its pull request (`videoSteps`).
+
+A list of next steps holds only what is decided
+(`docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md`).
+Until Claude chose its steps for a message, the list says that Claude reads
+the words. The row of steps on a card (`stepsHtml`) and the dots end at the
+step they wait at until a pull request exists.
 
 Every chat with Claude shows one status while a message waits
 (`pageWork.ts`, `docs/decisions/2026-12-23-the-map-chat-uses-the-claude-plan.md`):
@@ -1152,8 +1159,10 @@ that it is sent, each step with its clock, what Claude does now, and the
 usual time for an answer, the middle of the last 10 that people asked for
 (what Claude's nightly look sent does not count). For a question on a card
 or a page the steps come from the job of `card-questions.yml`
-(`GET /ops/api/run?question=1&since=`, `questionStages`); for an instruction
-on a video, from the record of its change.
+(`GET /ops/api/run?question=1&card=&since=`, `questionStages`), with Claude's
+own steps in the place of the one that answers
+(`scripts/card-questions-steps.mjs`); for an instruction on a video, from the
+record of its change, which the page reads again each minute while one waits.
 
 `apps/admin/test/issues.test.ts` holds both.
 
