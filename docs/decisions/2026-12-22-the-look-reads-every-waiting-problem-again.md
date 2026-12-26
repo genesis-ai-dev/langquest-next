@@ -72,3 +72,8 @@ as the answer to all stopped films of its video. So:
   suggestion that asks for no change.
 - That a look judged a question about a video in every language no longer
   answers its films. Only a film a look saw that fault in counts (`seen_in`).
+
+Amended (2026-12-26, Caleb Koster): a question about a video's script or
+screens waits for a person only until the video is filmed again; then the look
+answers it
+(`docs/decisions/2026-12-26-each-filming-answers-the-open-problems.md`).

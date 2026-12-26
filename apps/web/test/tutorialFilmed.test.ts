@@ -25,6 +25,7 @@ async function token(claims: Record<string, unknown> = {}) {
   return `${head}.${body}.${b64(sig)}`;
 }
 
+const OPEN = { items: [{ id: 's1', tutorial: 'record-a-passage', language: 'fr', title: 'Light the card', detail: 'x' }], coming: [] };
 function door(answer: 'started' | 'running' | 'disabled' = 'started') {
   let intakes = 0;
   const deps = {
@@ -34,7 +35,8 @@ function door(answer: 'started' | 'running' | 'disabled' = 'started') {
       return answer;
     },
     languages: async () => ['en', 'es', 'fr', 'tl'],
-    atOnce: async () => 6
+    atOnce: async () => 6,
+    open: async () => OPEN
   };
   const knock = (headers: Record<string, string> = {}, method = 'POST') =>
     handleTutorialFilmed(new Request('https://next.langquest.org/api/tutorial-filmed', { method, headers }), deps);
@@ -80,11 +82,11 @@ describe('the filming saying its films are in', () => {
     expect(d.intakes()).toBe(0);
   });
 
-  it('answers the filming the languages the dashboard turned on, and starts nothing', async () => {
+  it('answers the filming the languages the dashboard turned on and the open problems, and starts nothing', async () => {
     const d = door();
     const response = await d.knock({ authorization: `Bearer ${await token()}` }, 'GET');
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ languages: ['en', 'es', 'fr', 'tl'], atOnce: 6 });
+    expect(await response.json()).toEqual({ languages: ['en', 'es', 'fr', 'tl'], atOnce: 6, open: OPEN });
     expect(d.intakes()).toBe(0);
   });
 });

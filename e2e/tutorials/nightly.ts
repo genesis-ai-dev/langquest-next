@@ -23,7 +23,12 @@
 // so the video is not filmed again. A test film the frame check held stays as it is too, while its video reads the
 // same (test-films.ts `staysHeld`).
 //
-//   npx tsx e2e/tutorials/nightly.ts --language fr --release <dir> --out <dir> [--test] [video ...]
+// --open <file> holds the problems of the videos that wait for an answer, and the videos Claude changes now
+// (films-in.mjs --open, server/tutorialRefilm.ts). Each new film is looked at for the problems of its video, and the
+// status file keeps what it shows of each. A video that Claude changes now keeps the film it has: the test film of
+// that change is its new film, with the correction in it.
+//
+//   npx tsx e2e/tutorials/nightly.ts --language fr --release <dir> --out <dir> [--open <file>] [--test] [video ...]
 //
 // Videos named are filmed whatever their look ("trailer" for the trailer;
 // naming only others leaves it as it was). <dir> holds the release's
@@ -35,6 +40,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { filmName, heldFilmName, heldStillName, manifestName, readManifest, type Film, type HeldFilm, type StoppedFilm } from '../../server/tutorialIntakeModel';
+import { isAbout, readOpenItems, type FilmAnswer } from '../../server/tutorialRefilm';
 import { TRAILER, type ChannelLanguage } from '../../server/youtube';
 import { GROUPS, TUTORIALS } from './all';
 import { videosNamed } from './tutorial';
@@ -53,10 +59,11 @@ const flag = (name: string) => { const i = args.indexOf(name); return i < 0 ? un
 const language = flag('--language') as ChannelLanguage | undefined;
 const releaseDir = flag('--release');
 const outDir = flag('--out');
+const openFile = flag('--open');
 const testAt = args.indexOf('--test');
 const test = testAt >= 0 && args.splice(testAt, 1).length > 0;
 if (!language || !releaseDir || !outDir || !PLAYLISTS[language]) {
-  console.error('usage: npx tsx e2e/tutorials/nightly.ts --language <app language> --release <dir> --out <dir> [--test] [video ...]');
+  console.error('usage: npx tsx e2e/tutorials/nightly.ts --language <app language> --release <dir> --out <dir> [--open <file>] [--test] [video ...]');
   process.exit(2);
 }
 // Videos named by hand are filmed whether or not they look changed: what the look cannot see (a sound, a colour).
@@ -113,6 +120,9 @@ const statusFile = path.join(releaseDir, `status-${language}.json`);
 const statusBefore = existsSync(statusFile) ? JSON.parse(readFileSync(statusFile, 'utf8')) as Status : null;
 const before = new Map<string, StatusEntry>((statusBefore?.videos ?? []).map((v) => [v.tutorial, v]));
 
+// The problems of each video that wait for an answer, and the videos Claude changes now; none when nobody said.
+const open = readOpenItems(openFile && existsSync(openFile) ? JSON.parse(readFileSync(openFile, 'utf8')) : null);
+
 // The commit each video was last checked or filmed at: the changes merged since then slot it (why.ts).
 const lastCheck = new Map([...kept].map(([id, f]) => [id, f.checked?.commit ?? f.commit]));
 
@@ -166,6 +176,8 @@ const steps = new Map([...looks.keys()].map((id) => [id, stepLooks(stepsOf(id), 
 const why = new Map<string, Cause[]>();
 // The test films the frame check held whose video reads as it did in them: they wait for their next change.
 const stay = new Map<string, StatusEntry>();
+// The videos Claude changes now, which would be filmed tonight: the test film of that change is their new film.
+const coming: string[] = [];
 for (const id of ids) {
   if (!looks.has(id)) continue;
   const film = kept.get(id);
@@ -178,11 +190,19 @@ for (const id of ids) {
     ...(film ? { film } : {}), named: named && !test, frame: FRAME, tried: { look: looks.get(id)!, steps: steps.get(id)! }, script: scripts.get(id)!,
     screens: stepScreens(TUTORIALS[id]!), scriptFiles: scriptFiles(id), changes: changesSince(film?.commit), code
   });
+  const said = asBefore(statusBefore, id);
+  if (causes.length && !named && !test && film && said && open.coming.some((c) => isAbout(c, id, language))) {
+    stay.set(id, said);
+    coming.push(id);
+    continue;
+  }
   if (causes.length || test) why.set(id, causes.length ? causes : [{ kind: 'asked' }]);
 }
 const changed = ids.filter((id) => why.has(id));
 console.log(`${language}: ${tried.size} of ${ids.length} tried (${triedAgain} tries again), ${changed.length} to film: ${changed.join(' ') || 'none'}`);
-if (stay.size) console.log(`${language}: ${stay.size} held test films read as they did, not filmed again: ${[...stay.keys()].join(' ')}`);
+const asHeld = [...stay.keys()].filter((id) => !coming.includes(id));
+if (asHeld.length) console.log(`${language}: ${asHeld.length} held test films read as they did, not filmed again: ${asHeld.join(' ')}`);
+if (coming.length) console.log(`${language}: ${coming.length} wait for the test film of a change that Claude makes now: ${coming.join(' ')}`);
 for (const id of changed) console.log(`${language}: ${id}: ${why.get(id)!.map(causeLine).join('; ')}`);
 
 const filmed = changed.length ? makeVideos(changed, false) : new Set<string>();
@@ -212,11 +232,14 @@ const keepHeld = (id: string, checked: Checked[]) => {
   });
   heldFilms.set(id, { sha256, bytes: readFileSync(mp4).length, stills });
 };
+// What each new film shows of the problems of its video that wait for an answer.
+const answers = new Map<string, FilmAnswer[]>();
 const toCheck = [...filmed];
 await Promise.all([0, 1].map(async () => {
   for (let id = toCheck.shift(); id; id = toCheck.shift()) {
     try {
-      const checked = await checkFilm(path.join(results, 'films', language!, id), path.join(results, language!, `${id}.mp4`), language!);
+      const { stills: checked, open: shown } = await checkFilm(path.join(results, 'films', language!, id), path.join(results, language!, `${id}.mp4`), language!, { open: open.items.filter((o) => isAbout(o, id, language!)) });
+      if (shown.length) answers.set(id, shown);
       const found = problemLines(checked);
       if (found.length) {
         held.set(id, found);
@@ -357,13 +380,17 @@ const status = Object.keys(TUTORIALS).filter((id) => !TUTORIALS[id]!.staff && !T
   const slot = tonight(id) === 'filmed' ? [] : slotsOf(stepScreens(TUTORIALS[id]!), changesSince(lastCheck.get(id)), code);
   if (slot.length) slots.set(id, slot);
   const stopped = tonight(id) === 'failed' ? stoppedAt(id) : null;
+  // A video whose film is the one it had keeps what that film shows.
+  const was = before.get(id);
+  const shown = answers.has(id) ? { at: now, answers: answers.get(id)! } : tonight(id) === 'same' && was?.film?.sha256 === film?.sha256 ? was?.open : undefined;
   return {
     tutorial: id, title: TUTORIALS[id]!.title, tonight: tonight(id),
     film: film ? { sha256: film.sha256, filmedAt: film.filmedAt ?? null, commit: film.commit ?? null, why: film.why ?? null } : null,
     why: why.get(id) ?? [], slots: tonight(id) === 'same' ? [] : slot, checked: tonight(id) === 'same' ? slot : [],
     ...(held.has(id) ? { held: held.get(id)! } : {}),
     ...(heldFilms.has(id) ? { heldFilm: heldFilms.get(id)! } : {}),
-    ...(stopped ? { stopped } : {})
+    ...(stopped ? { stopped } : {}),
+    ...(shown ? { open: shown } : {})
   };
 });
 // `commit`: what every video was tried from, so a filming of a few named ones leaves it (take-test-films.ts asks it).
