@@ -43,12 +43,12 @@ describe('a look', () => {
     for (const on of ['stage:s-night', 'issue:LAN-300', 'video:record-a-passage/zh-Hans', 'video:record-a-passage/es']) expect(parseStuckLook({ runUrl: RUN, warnings: [{ ...warning, on }] }).warnings[0]!.on).toBe(on);
   });
   it('says what became of the look before, in one list that the page takes apart again', () => {
-    const earlier = [{ about: 'issue:LAN-12', result: 'no help', why: 'The issue opened again.' }];
+    const earlier = [{ about: 'issue:LAN-12', result: 'no help', shows: 'The issue opened again.' }];
     const look = parseStuckLook({ runUrl: RUN, warnings: [{ ...warning, minutes: 10 }], earlier });
     expect(look).toEqual({ runUrl: RUN, warnings: [{ ...warning, minutes: 10 }], earlier });
     expect(keptOf(look)).toHaveLength(2);
     expect(partsOf(keptOf(look))).toEqual({ warnings: look.warnings, earlier: look.earlier });
-    for (const bad of [[{ ...earlier[0], result: 'better' }], [{ ...earlier[0], why: '' }], [earlier[0], earlier[0]], 'no']) expect(() => parseStuckLook({ runUrl: RUN, warnings: [], earlier: bad })).toThrow(StuckLookError);
+    for (const bad of [[{ ...earlier[0], result: 'better' }], [{ ...earlier[0], shows: '' }], [earlier[0], earlier[0]], 'no']) expect(() => parseStuckLook({ runUrl: RUN, warnings: [], earlier: bad })).toThrow(StuckLookError);
     for (const minutes of [-1, 1.5, '10', 99_999]) expect(() => parseStuckLook({ runUrl: RUN, warnings: [{ ...warning, minutes }] })).toThrow(StuckLookError);
   });
   it('refuses a warning about something else, the same thing twice, no words, too many words and an address', () => {

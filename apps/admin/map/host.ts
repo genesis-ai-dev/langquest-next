@@ -42,7 +42,7 @@ export interface Look {
   /** `minutes`: the time of people that the advice needs in 30 days. */
   warnings: { on: string; see: string; do: string; minutes?: number; now: boolean }[];
   /** What became of the warnings of the look before. */
-  earlier?: { about: string; result: string; why: string }[];
+  earlier?: { about: string; result: string; shows: string }[];
 }
 
 export interface Version { id: string; at: number; by: string; what: string[]; map: StageMap; name?: string }

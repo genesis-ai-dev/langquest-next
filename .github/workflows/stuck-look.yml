@@ -90,12 +90,12 @@ jobs:
 
             `pullRequests` is the truth about a pull request. The steps are not: they often do not record a merge. A fix that is merged does not wait for a merge, so its issue waits for something else. In `do`, name only a pull request that is open.
 
-            First judge your earlier advice. For each entry of `earlier.now`, compare what you saw on the first day (`sawFirst`) with today's facts, and with `since`, what happened to that issue after your first warning. Write .stuck/earlier.json, a list with one { "on": the same "on", "result": "...", "why": "..." } for each entry (an empty list when there is none):
+            First judge your earlier advice. For each entry of `earlier.now`, compare what you saw on the first day (`sawFirst`) with today's facts, and with `since`, what happened to that issue after your first warning. Write .stuck/earlier.json, a list with one { "on": the same "on", "result": "...", "shows": "..." } for each entry (an empty list when there is none):
             - "helped": what you advised was done, and the number or the issue got better.
             - "no help": it was done and nothing got better, or the facts show that it was the wrong advice, such as a merge of what was already merged, or work that does not serve the objective.
             - "not done": nothing shows that a person or a stage did it. After 3 days or more, nobody will probably do it as it is: look for a way with less work or with no person. Repeat it unchanged only when it can hurt a team or has a last date.
             - "too early": it was done, or first said, less than 2 days ago.
-            `why` says in one short sentence which fact shows it. Advice with "no help" does not come again: not tonight, and not the advice in `earlier.dropped`. Find another way, or leave it out.
+            `shows` says in one short sentence which fact shows it. Advice with "no help" does not come again: not tonight, and not the advice in `earlier.dropped`. Find another way, or leave it out.
 
             Then write .stuck/warnings.json, a list of at most 12, the most important for the objective first, and nothing else. Fewer is better: each one takes a person's time to read. Each is
             { "on": "issue:LAN-123" | "video:<tutorial>/<language>" | "stage:<id of a stage in flow.json>", "see": "...", "do": "...", "minutes": 10, "now": true or false }
@@ -108,7 +108,7 @@ jobs:
 
             Write for a developer who reads the map for the first time (docs/card-words.md): plain words, sentences of 20 words or fewer, the stages by their `name`, no field names or codes from the facts, at most 280 characters in each text. Then run these three, one at a time, mend each line that they list, and run them again until each has nothing to mend:
             `node /home/runner/work/_temp/stuck/card-words.mjs .stuck/warnings.json see do`
-            `node /home/runner/work/_temp/stuck/card-words.mjs .stuck/earlier.json why`
+            `node /home/runner/work/_temp/stuck/card-words.mjs .stuck/earlier.json shows`
             `node /home/runner/work/_temp/stuck/stuck-look.mjs check .stuck`
           claude_args: --model opus --allowedTools "Read,Glob,Grep,Write,Bash(node /home/runner/work/_temp/stuck/card-words.mjs:*),Bash(node /home/runner/work/_temp/stuck/stuck-look.mjs check:*)"
       # Its tokens, as an annotation "Claude usage" on the job: numbers only (scripts/claude-usage.mjs).

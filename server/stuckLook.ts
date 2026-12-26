@@ -8,7 +8,7 @@ import { REPOSITORY } from './tutorialFeedback';
  */
 export interface StuckWarning { on: string; see: string; do: string; minutes?: number; now: boolean }
 export const RESULTS = ['helped', 'no help', 'not done', 'too early'] as const;
-export interface StuckResult { about: string; result: (typeof RESULTS)[number]; why: string }
+export interface StuckResult { about: string; result: (typeof RESULTS)[number]; shows: string }
 export interface StuckLook { runUrl: string; warnings: StuckWarning[]; earlier: StuckResult[] }
 
 export const WARNINGS_MAX = 12;
@@ -41,7 +41,7 @@ export function parseStuckLook(input: unknown): StuckLook {
     earlier: listOf('earlier', earlier, 'about').map(({ where, about, w }) => {
       const result = RESULTS.find((r) => r === w['result']);
       if (!result) throw new StuckLookError(`${where}.result: one of ${RESULTS.join(', ')}`);
-      return { about, result, why: textOf(where, w, 'why') };
+      return { about, result, shows: textOf(where, w, 'shows') };
     })
   };
 }

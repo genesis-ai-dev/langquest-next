@@ -39,7 +39,7 @@ describe("Claude's warnings", () => {
     looks.set({ at: now(), warnings: [warning('issue:LAN-1')] });
     expect(looks.html()).not.toContain('Time of a person');
     expect(looks.html()).not.toContain('advice before');
-    const was = (result: string, n: number) => ({ about: `issue:LAN-${n}`, result, why: 'So.' });
+    const was = (result: string, n: number) => ({ about: `issue:LAN-${n}`, result, shows: 'So.' });
     looks.set({ at: now(), warnings: [warning('issue:LAN-1', { minutes: 0 }), warning('issue:LAN-2', { minutes: 10 }), warning('issue:LAN-3', { minutes: 210 })], earlier: [was('helped', 4), was('no help', 5), was('not done', 6), was('not done', 7)] });
     for (const words of ['none', 'about 10 min in the next 30 days', 'about 4 hours in the next 30 days']) expect(looks.html()).toContain(`<b>Time of a person:</b> ${words}`);
     expect(looks.html()).toContain('advice before: 1 helped; 1 did not help, so Claude dropped that advice; 2 not done yet.');

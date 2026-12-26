@@ -60,17 +60,17 @@ describe('the advice of the looks before', () => {
   const again = first.replace('18', '21');
   const looks = [
     { at: '2026-12-24T12:00:00Z', warnings: [w('issue:LAN-1'), w('stage:yes', { see: '18 wait.', do: first })] },
-    { at: '2026-12-25T12:00:00Z', warnings: [w('stage:yes', { see: '20 wait.', do: first }), { about: 'issue:LAN-1', result: 'no help', why: 'It opened again.' }, { about: 'stage:yes', result: 'not done', why: 'All still wait.' }] },
+    { at: '2026-12-25T12:00:00Z', warnings: [w('stage:yes', { see: '20 wait.', do: first }), { about: 'issue:LAN-1', result: 'no help', shows: 'It opened again.' }, { about: 'stage:yes', result: 'not done', shows: 'All still wait.' }] },
     { at: '2026-12-25T20:00:00Z', warnings: [w('stage:yes', { see: '21 wait.', do: again })] }
   ];
   it('is what the last look said, since the first day, and what did not help is kept apart', () => {
     const { now, dropped } = earlierAdvice(looks);
     expect(now).toEqual([expect.objectContaining({ on: 'stage:yes', firstDay: '2026-12-24', days: 2, sawFirst: '18 wait.', sawLast: '21 wait.', advice: again })]);
-    expect(dropped).toEqual([{ on: 'issue:LAN-1', advice: 'A developer reads it.', day: '2026-12-25', why: 'It opened again.' }]);
+    expect(dropped).toEqual([{ on: 'issue:LAN-1', advice: 'A developer reads it.', day: '2026-12-25', shows: 'It opened again.' }]);
     expect(earlierAdvice([])).toEqual({ now: [], dropped: [] });
   });
   it('starts anew when other advice comes after advice that did not help', () => {
-    const { now } = earlierAdvice([...looks, { at: '2026-12-26T12:00:00Z', warnings: [w('stage:yes', { do: 'Another way.' }), { about: 'stage:yes', result: 'no help', why: 'The line grew.' }] }]);
+    const { now } = earlierAdvice([...looks, { at: '2026-12-26T12:00:00Z', warnings: [w('stage:yes', { do: 'Another way.' }), { about: 'stage:yes', result: 'no help', shows: 'The line grew.' }] }]);
     expect(now).toEqual([expect.objectContaining({ firstDay: '2026-12-26', days: 1, adviceFirst: 'Another way.' })]);
   });
   it('does not come again when it did not help, with other numbers either', () => {
@@ -78,16 +78,16 @@ describe('the advice of the looks before', () => {
     expect(sameAdvice(first, 'A developer changes the stage: a small fix of a screen merges with no person.')).toBe(false);
     const known = { ...facts, earlier: earlierAdvice(looks) };
     expect(cleanWarnings([w('issue:LAN-1'), w('stage:yes', { do: again })], known).warnings.map((x: { on: string }) => x.on)).toEqual(['stage:yes']);
-    const judged = cleanEarlier([{ on: 'stage:yes', result: 'no help', why: 'The line grew from 18 to 21.' }], known);
-    expect(judged).toEqual([{ about: 'stage:yes', result: 'no help', why: 'The line grew from 18 to 21.' }]);
+    const judged = cleanEarlier([{ on: 'stage:yes', result: 'no help', shows: 'The line grew from 18 to 21.' }], known);
+    expect(judged).toEqual([{ about: 'stage:yes', result: 'no help', shows: 'The line grew from 18 to 21.' }]);
     expect(cleanWarnings([w('stage:yes', { do: again })], known, judged).warnings).toEqual([]);
     expect(cleanWarnings([w('stage:yes', { do: 'A small fix of a screen merges with no person.' })], known, judged).warnings).toHaveLength(1);
   });
   it('gets a judgment each time', () => {
     const known = { ...facts, earlier: earlierAdvice(looks) };
     expect(faultsOf([], [], known)).toEqual([expect.stringContaining('does not say what became of stage:yes')]);
-    expect(faultsOf([], [{ on: 'stage:yes', result: 'better', why: 'x' }], known)).toHaveLength(1);
-    expect(faultsOf([], [{ on: 'stage:yes', result: 'not done', why: 'All 21 still wait.' }], known)).toEqual([]);
+    expect(faultsOf([], [{ on: 'stage:yes', result: 'better', shows: 'x' }], known)).toHaveLength(1);
+    expect(faultsOf([], [{ on: 'stage:yes', result: 'not done', shows: 'All 21 still wait.' }], known)).toEqual([]);
   });
 });
 

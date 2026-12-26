@@ -136,8 +136,8 @@ export function earlierAdvice(looks) {
   for (const look of looks) {
     const day = dayOf(look.at), next = new Map();
     // What a look says of the earlier advice is about the look before it.
-    for (const { about, result, why } of look.warnings) {
-      if (about && result === 'no help' && given.has(about)) dropped.push({ on: about, advice: given.get(about).advice, day, why });
+    for (const { about, result, shows } of look.warnings) {
+      if (about && result === 'no help' && given.has(about)) dropped.push({ on: about, advice: given.get(about).advice, day, shows });
       if (about && given.has(about)) given.get(about).lastResult = result;
     }
     for (const w of look.warnings) {
@@ -220,8 +220,8 @@ export function cleanEarlier(raw, facts) {
   if (!Array.isArray(raw)) throw new Error('earlier.json is not a list');
   return facts.earlier.now.flatMap(({ on }) => {
     const e = raw.find((x) => x?.on === on);
-    const why = textOf(e?.why);
-    return why && RESULTS.includes(e.result) ? [{ about: on, result: e.result, why }] : [];
+    const shows = textOf(e?.shows);
+    return shows && RESULTS.includes(e.result) ? [{ about: on, result: e.result, shows }] : [];
   });
 }
 
@@ -255,7 +255,7 @@ export function faultsOf(raw, rawEarlier, facts, flow = FLOW) {
       return fault ? [`warning ${n + 1} (${w?.on}): ${fault}`] : [];
     }),
     ...(raw.length > WARNINGS_MAX ? [`${raw.length} warnings: at most ${WARNINGS_MAX}`] : []),
-    ...facts.earlier.now.filter((e) => !earlier.some((x) => x.about === e.on)).map((e) => `earlier.json does not say what became of ${e.on}: one of "${RESULTS.join('", "')}", with "why" of at most ${TEXT_MAX} characters`)
+    ...facts.earlier.now.filter((e) => !earlier.some((x) => x.about === e.on)).map((e) => `earlier.json does not say what became of ${e.on}: one of "${RESULTS.join('", "')}", with "shows" of at most ${TEXT_MAX} characters`)
   ];
 }
 
