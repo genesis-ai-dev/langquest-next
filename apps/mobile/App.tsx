@@ -64,6 +64,7 @@ import { stackHosts } from './src/shell/stackHosts';
 wireBase();
 
 // Screens that load the first time they are opened (src/shell/lazyScreens.tsx): one loader per module.
+const loadAskSomeone = () => import('./src/screens/askSomeone');
 const loadChecks = () => import('./src/screens/checks');
 const loadConfig = () => import('./src/screens/config');
 const loadContent = () => import('./src/screens/content');
@@ -85,7 +86,7 @@ const SCREENS: Record<ScreenId, (ctx: Ctx) => React.JSX.Element | null> = {
   my_work: Work.MyWork,
   status_home: MapScreens.StatusHome, map_home: MapScreens.MapHome, book_map: MapScreens.BookMap,
   passage_record: Passage.PassageRecord, version_detail: Passage.VersionDetail, review_detail: Passage.ReviewDetail,
-  ask_someone: Passage.AskSomeone,
+  ask_someone: lazyScreen(loadAskSomeone, 'AskSomeone'),
   guest_review: Review.GuestReview, add_record: Review.AddRecord, review_capture: Review.ReviewCapture,
   study_guide: Study.StudyGuide, study_step: Study.StudyStep, guide_editor: lazyScreen(loadGuideEditor, 'GuideEditor'),
   workspace: Translate.Workspace, back_translation: Translate.BackTranslation,
