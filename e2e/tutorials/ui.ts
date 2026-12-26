@@ -28,13 +28,21 @@ export function uiText(key: string, values: Record<string, string> = {}): string
   return template(key).replace(/\{\{\s*(\w+)[^}]*\}\}/g, (_, name: string) => values[name] ?? '');
 }
 
-/** The whole line, with these values put in and anything in the other places. */
+/**
+ * The whole line, with these values put in and anything in the other places. Portuguese joins "a" with the article of
+ * the app's own words after it ("Pedir à equipe Peer check", apps/mobile/src/i18n/ownWords.ts), so "a" before a place
+ * that takes anything is also "à".
+ */
 export function uiPattern(key: string, values: Record<string, string> = {}): RegExp {
   const parts = template(key).split(/(\{\{\s*\w+[^}]*\}\})/);
-  const source = parts.map((p) => {
-    const name = /^\{\{\s*(\w+)/.exec(p)?.[1];
+  const nameOf = (p: string | undefined) => /^\{\{\s*(\w+)/.exec(p ?? '')?.[1];
+  const source = parts.map((p, i) => {
+    const name = nameOf(p);
     const literal = name === undefined ? p : values[name];
-    return literal === undefined ? '.+?' : literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (literal === undefined) return '.+?';
+    const words = literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const next = nameOf(parts[i + 1]);
+    return FILM_LANGUAGE === 'pt' && next !== undefined && values[next] === undefined ? words.replace(/(^|\s)a $/, '$1[aà] ') : words;
   }).join('');
   return new RegExp(`^${source}$`);
 }
