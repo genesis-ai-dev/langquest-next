@@ -44,6 +44,7 @@ import {
 import { bookName } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
 import { Banner, Card, Chip, ChipRow, EmptyState, Group, Header, Ico, PrimaryBtn, Row, Screen, SearchField, Sheet, ShowMore } from '../ui/kit';
 import { useHardwareBack } from '../ui/useHardwareBack';
@@ -430,7 +431,7 @@ function BlockView(props: { block: Block; c: number; part: string; recorded: Set
   if (b.kind === 'card') {
     const recorded = props.recorded.has(b.seg.unitId);
     return (
-      <View style={styles.passageCard} accessibilityLabel={t(recorded ? 'content.block.cardLabelRecorded' : 'content.block.cardLabel', { part: props.part, n: b.n, verses: versesText(b.seg) })}>
+      <View style={styles.passageCard} accessibilityLabel={t(recorded ? 'content.block.cardLabelRecorded' : 'content.block.cardLabel', { part: props.part, n: formatNumber(b.n), verses: versesText(b.seg) })}>
         <View style={styles.tile}><Ico name="media" size={22} color={C.primary} /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[txt.body, { fontWeight: '700' }]}>{props.part} {versesText(b.seg)}</Text>

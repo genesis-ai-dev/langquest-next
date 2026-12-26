@@ -4,6 +4,7 @@
 import { StyleSheet, View } from 'react-native';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import type { Ctx } from '../shell/ctx';
 import { LinkBtn } from '../ui/kit';
 import { Text } from '../ui/text';
@@ -60,8 +61,8 @@ export function MakeStage(props: { ctx: Ctx; r: Reviewing; what: string }) {
       {made.map((c, i) => (
         <HelpRow key={c.hash} of="review.madePart">
           <View style={styles.partRow}>
-            <PlayChip ctx={ctx} clip={{ hash: c.hash, durationMs: c.durationMs, format: c.format ?? 'm4a' }} label={t('review.screen.part', { n: i + 1 })} tone="brand" />
-            <LinkBtn label={t('common.remove')} color={C.muted} help={t('review.screen.removePartHelp')} accessibilityLabel={t('review.screen.removePart', { n: i + 1 })} onPress={() => change((s) => ({ made: s.made.filter((x) => x.hash !== c.hash) }))} />
+            <PlayChip ctx={ctx} clip={{ hash: c.hash, durationMs: c.durationMs, format: c.format ?? 'm4a' }} label={t('review.screen.part', { n: formatNumber(i + 1) })} tone="brand" />
+            <LinkBtn label={t('common.remove')} color={C.muted} help={t('review.screen.removePartHelp')} accessibilityLabel={t('review.screen.removePart', { n: formatNumber(i + 1) })} onPress={() => change((s) => ({ made: s.made.filter((x) => x.hash !== c.hash) }))} />
           </View>
         </HelpRow>
       ))}

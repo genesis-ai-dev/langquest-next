@@ -6,8 +6,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Browser, BrowserContext, Page } from '@playwright/test';
-import { axeSerious, cutOff, focused, noHotReload, pressables, smallText, type AxeFinding, type SmallText, type Target } from './17-a11y-helpers';
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
+import { axeSerious, cutOff, focused, noHotReload, pressables, pulledApart, smallText, type AxeFinding, type SmallText, type Target } from './17-a11y-helpers';
 import { button, byId, expect, expectNothingRefused, expectSent, openAs, openPassage, openSignedOut, primary, tab, test, text, useWorld, waitForApp, type AccountKey, type UiWorld } from './support';
 
 const world = useWorld();
@@ -241,6 +241,73 @@ test('A11Y-010 text never falls below 13 pt', async ({ browser }) => {
   expect(small, 'text under 13 px (screen, text, size)').toEqual([]);
 });
 
+// ---- right to left ----------------------------------------------------------------------
+
+/** A timeline's handle (its last drawn part), where the bar starts, and the two times beside it: their middles, left to right. */
+async function timeline(bar: Locator, from: Locator, to: Locator) {
+  const middle = async (l: Locator) => { const b = (await l.boundingBox())!; return b.x + b.width / 2; };
+  const box = (await bar.boundingBox())!;
+  return { left: box.x, width: box.width, handle: await middle(bar.locator('> *').last()), from: await middle(from), to: await middle(to) };
+}
+
+// Before A11Y-015, which finishes the check it opens. It sends nothing.
+test('A11Y-026 in Arabic a recording plays from left to right on every player, its handle beside its time', async ({ browser }) => {
+  const ar = catalog('ar');
+  const w = world();
+  const { context, page } = await device(browser, null);
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'ar'));
+  await openAs(page, w, 'REV');
+  await openPassage(page, w, 'P-SUBMITTED');
+  // The passage's own player: at the start the handle is at the end that says 0:00 (LAN-624).
+  const bar = page.getByRole('slider', { name: ar['recording.player.whereYouAre']!.split('{{')[0]! }).locator('visible=true').first();
+  await expect(bar).toHaveAttribute('aria-valuemax', '9');
+  const start = await timeline(bar, text(page, '0:00'), text(page, '0:09'));
+  expect.soft(Math.abs(start.handle - start.from), 'the handle starts beside 0:00').toBeLessThan(start.width / 4);
+  expect.soft(start.from, '0:00 is at the left, the length at the right').toBeLessThan(start.to);
+  // A tap moves the recording to where it was, and the handle under the finger.
+  await bar.click({ position: { x: start.width * 0.8, y: 24 } });
+  await expect(bar).toHaveAttribute('aria-valuenow', '7');
+  const tapped = await timeline(bar, text(page, '0:07'), text(page, '0:09'));
+  expect.soft(Math.abs(tapped.handle - (tapped.left + tapped.width * 0.8)), 'the handle is where the tap was').toBeLessThan(3);
+
+  // In the check, the part that plays fills its row from the same side.
+  await primary(page).click();
+  await expect(button(page, ar['common.backTenSeconds']!)).toBeVisible();
+  await button(page, new RegExp(`^${esc(ar['recording.player.playTitle']!.split('{{')[0]!)}.*Tom`)).click();
+  await button(page, ar['common.pause']!).click();
+  const filled = await page.evaluate(() => {
+    const band = [...document.querySelectorAll('div')].find((x) => getComputedStyle(x).borderBottomWidth === '3px' && x.offsetParent !== null);
+    const [b, r] = [band?.getBoundingClientRect(), band?.parentElement!.getBoundingClientRect()];
+    return b && r ? { left: b.left - r.left, right: r.right - b.right } : null;
+  });
+  expect(filled, 'the part played shows on its row').not.toBeNull();
+  expect.soft(filled!.left, 'the row fills from its left').toBeLessThanOrEqual(1);
+  expect.soft(filled!.right, 'and is not full yet').toBeGreaterThan(0);
+
+  // The Bible beside the check.
+  await text(page, ar['review.parts.background']!).click();
+  const bible = page.getByRole('progressbar').locator('visible=true').first();
+  await expect(bible).toBeVisible();
+  const times = page.getByText(/^\d+:\d\d$/).locator('visible=true');
+  const read = await timeline(bible, times.first(), button(page, ar['review.simple.noteOnPlaying']!));
+  expect.soft(Math.abs(read.handle - read.from), "the Bible's handle starts beside 0:00").toBeLessThan(read.width / 4);
+  expect.soft(read.from, 'the times run left to right').toBeLessThan(read.to);
+  await context.close();
+
+  // A draft's parts: each part's bars are its sound from left to right, as the recording timeline draws it.
+  const trans = await device(browser, null);
+  await trans.page.addInitScript(() => localStorage.setItem('ui-language:v1', 'ar'));
+  await openAs(trans.page, w, 'TRANS');
+  await openPassage(trans.page, w, 'P-DRAFT');
+  await primary(trans.page).click();
+  await expect(byId(trans.page, 'record-button')).toBeVisible();
+  await expect.poll(() => trans.page.evaluate(() => {
+    const rows = [...document.querySelectorAll('div')].filter((el) => el.children.length > 12 && [...el.children].every((c) => (c as HTMLElement).offsetWidth === 3 && !c.children.length));
+    return rows.map((el) => (el.firstElementChild!.getBoundingClientRect().left < el.lastElementChild!.getBoundingClientRect().left ? 'left to right' : 'right to left'));
+  }), { message: "the bars of the draft's two parts" }).toEqual(['left to right', 'left to right']);
+  await trans.context.close();
+});
+
 // ---- keyboard ----------------------------------------------------------------------------
 
 interface Trail { steps: string[]; noRing: string[] }
@@ -456,12 +523,18 @@ async function cut(page: Page, code: Code, screen: string): Promise<string[]> {
     .map((c) => `${code} ${screen}: "${c.text}" ${c.how}${c.by ? ` by ${c.by} px` : ''}`);
 }
 
+/** Words on the screen showing whose joined letters are pulled apart (LAN-638). */
+async function apart(page: Page, code: Code, screen: string): Promise<string[]> {
+  return (await pulledApart(page)).map((words) => `${code} ${screen}: ${words}`);
+}
+
 test('A11Y-019 every interface language fills the key screens without gaps', async ({ page, browser }) => {
   test.setTimeout(1_200_000); // ceiling: loads every interface language in one test
   const w = world();
   await page.setViewportSize(SMALL);
   const problems: string[] = [];
   const cutWords: string[] = [];
+  const apartWords: string[] = [];
   const consoleGaps: string[] = [];
   let showing: Code = 'en';
   page.on('console', (m) => {
@@ -499,27 +572,32 @@ test('A11Y-019 every interface language fills the key screens without gaps', asy
     await expect(text(page, words['work.lead.nextForYou']!, false), `${code}: My Work`).toBeVisible();
     problems.push(...await gaps(page, code, 'My Work'));
     cutWords.push(...await cut(page, code, 'My Work'));
+    apartWords.push(...await apart(page, code, 'My Work'));
     await primary(page).click();
     await expect(byId(page, 'header-back')).toBeVisible();
     await expect(primary(page)).toBeVisible();
     problems.push(...await gaps(page, code, 'the passage record'));
     cutWords.push(...await cut(page, code, 'the passage record'));
+    apartWords.push(...await apart(page, code, 'the passage record'));
     // Something else?, and below a check's choices: the screens where long words met side-by-side buttons.
     await button(page, words['passage.else.title']!).click();
     await expect(byId(page, 'header-close')).toBeVisible();
     cutWords.push(...await cut(page, code, 'Something else?'));
+    apartWords.push(...await apart(page, code, 'Something else?'));
     await byId(page, 'header-close').click();
     await expect(primary(page)).toBeVisible();
     await primary(page).click();
     await expect(byId(page, 'record-button')).toBeVisible();
     problems.push(...await gaps(page, code, 'the recording workspace'));
     cutWords.push(...await cut(page, code, 'the recording workspace'));
+    apartWords.push(...await apart(page, code, 'the recording workspace'));
     // A check's choices open on a passage with a version to check (LAN-127): P-SUBMITTED's peer check.
     await home(page);
     await openPassage(page, w, 'P-SUBMITTED');
     await text(page, words['admin.kinds.peer.step']!).click();
     await expect(byId(page, 'sheet-close')).toBeVisible();
     cutWords.push(...await cut(page, code, "a check's choices"));
+    apartWords.push(...await apart(page, code, "a check's choices"));
     await byId(page, 'sheet-close').click();
     await expect(byId(page, 'sheet-close')).toBeHidden();
     await home(page);
@@ -527,6 +605,7 @@ test('A11Y-019 every interface language fills the key screens without gaps', asy
     await expect(button(page, new RegExp(`^${esc(words['uiLanguage.row']!)}`))).toBeVisible();
     problems.push(...await gaps(page, code, 'Me'));
     cutWords.push(...await cut(page, code, 'Me'));
+    apartWords.push(...await apart(page, code, 'Me'));
 
     await rev.page.evaluate((c) => localStorage.setItem('ui-language:v1', c), code);
     await home(rev.page);
@@ -536,11 +615,13 @@ test('A11Y-019 every interface language fills the key screens without gaps', asy
     await expect(rev.page.getByRole('slider').locator('visible=true').first()).toBeVisible();
     problems.push(...await gaps(rev.page, code, 'back translation (REV)'));
     cutWords.push(...await cut(rev.page, code, 'back translation (REV)'));
+    apartWords.push(...await apart(rev.page, code, 'back translation (REV)'));
   }
   await rev.context.close();
   expect.soft(consoleGaps, 'missing keys reported by i18next').toEqual([]);
   expect(problems, 'raw keys or English left on screen (language, screen, text)').toEqual([]);
   expect(cutWords, 'words cut off at 360 pt (language, screen, text, how)').toEqual([]);
+  expect(apartWords, 'joined letters pulled apart (language, screen, text, space)').toEqual([]);
 });
 
 test('A11Y-020 the browser language picks the app language', async ({ browser }) => {
@@ -555,6 +636,26 @@ test('A11Y-020 the browser language picks the app language', async ({ browser })
     await context.close();
   }
   {
+    // Arabic runs from the right: the password box and the search box keep their wide side there, not at the left (LAN-639).
+    const ar = catalog('ar');
+    const wideSide = (input: ReturnType<typeof byId>, what: string) => expect.poll(() => input.evaluate((el) => {
+      let box = el;
+      while (getComputedStyle(box).borderRightWidth === '0px') box = box.parentElement as typeof el;
+      const { paddingLeft, paddingRight } = getComputedStyle(box);
+      return parseFloat(paddingRight) - parseFloat(paddingLeft);
+    }), `${what}: the room at the right, where Arabic starts, less the room at the left`).toBeGreaterThan(0);
+    const { context, page } = await device(browser, null, { locale: 'ar' });
+    await page.goto('/');
+    await expect(primary(page)).toHaveText(ar['entry.signIn.button']!, { timeout: 120_000 });
+    await button(page, ar['screens.create_account']!).click();
+    await wideSide(page.getByPlaceholder(ar['entry.createAccount.passwordPlaceholder']!).locator('visible=true').first(), 'Password');
+    await context.close();
+    const trans = await device(browser, 'TRANS', { locale: 'ar' });
+    await tab(trans.page, 'map').click();
+    await wideSide(byId(trans.page, 'map-search'), "the Map's search box");
+    await trans.context.close();
+  }
+  {
     // zh-Hant has no catalog: English, and the sheet offers following the browser.
     const { context, page } = await device(browser, null, { locale: 'zh-TW' });
     await page.goto('/');
@@ -567,6 +668,50 @@ test('A11Y-020 the browser language picks the app language', async ({ browser })
     // aria-checked is missing on the web (reported with A11Y-axe), and it is not asserted here.
     await context.close();
   }
+});
+
+/** Where the first `words` inside `within` are drawn. */
+const drawnAt = (within: Locator, words: string): Promise<{ left: number; right: number }> => within.evaluate((el, find) => {
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    const at = node.textContent!.indexOf(find);
+    if (at < 0) continue;
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + find.length);
+    const { left, right } = range.getBoundingClientRect();
+    return { left, right };
+  }
+  throw new Error(`${find} is not drawn here`);
+}, words);
+
+test('A11Y-025 an Arabic line keeps its count whole beside a Latin name, and a search hint starts at the right', async ({ page }) => {
+  const w = world();
+  const ar = catalog('ar');
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'ar'));
+  await openAs(page, w, 'COORD');
+  // As the coordinator goes there: Manage, the language, Reference material.
+  await tab(page, 'manage').click();
+  const alpha = button(page, /^Alpha/);
+  await expect(alpha).toContainText('Standard Bible Flow · ');
+  // "Standard Bible Flow · 6 of 613 recorded": read from the right, the name comes first, then the count.
+  const [flow, of613] = [await drawnAt(alpha, 'Standard Bible Flow'), await drawnAt(alpha, '613')];
+  expect(of613.right, 'the count is after the name, from the right').toBeLessThanOrEqual(flow.left + 1);
+  await alpha.click();
+  await text(page, ar['org.language.referenceMaterial']!).click();
+  const guides = byId(page, 'material-guide');
+  await expect(guides).toContainText('FIA · 1 من 2', { timeout: 60_000 });
+  // "FIA study guides · 1 of 2": FIA, then 1, then "of", then 2, each to the left of the one before.
+  const [fia, one, of, two] = [await drawnAt(guides, 'FIA'), await drawnAt(guides, '1'), await drawnAt(guides, 'من'), await drawnAt(guides, '2')];
+  expect(one.right, '1 comes after FIA').toBeLessThanOrEqual(fia.left + 1);
+  expect(of.right, '"of" comes after 1').toBeLessThanOrEqual(one.left + 1);
+  expect(two.right, '2 comes after "of"').toBeLessThanOrEqual(of.left + 1);
+  // The empty search box starts its hint at the right, so a long one loses its end and not its first words.
+  const search = page.getByPlaceholder(ar['getReady.helps.search']!).locator('visible=true').first();
+  await expect(search).toHaveCSS('direction', 'rtl');
+  // A name typed in Latin letters still runs from the left.
+  await search.fill('FIA');
+  await expect(search).toHaveCSS('direction', 'ltr');
 });
 
 test('A11Y-axe the key screens have no serious or critical axe violations', async ({ browser }) => {

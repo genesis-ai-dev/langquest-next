@@ -10,6 +10,7 @@ import type { Browser, Page, Route } from '@playwright/test';
 import { button, expect, openAs, screenText, tab, tabsShown, test, testState, text, useWorld, type AccountKey, type UiWorld } from './support';
 import { browserStateFor } from './fixture';
 import { projectionPass } from './pass-helpers';
+import { catalog, say } from './account-helpers';
 import {
   atA, createEmptyOrgFor, orgWrite, publishAs, quietReloads, setMembership, setOffline
 } from './sync-helpers';
@@ -344,6 +345,27 @@ test('RPT-013 Alpha\'s page @wide', async ({ page }) => {
   await expect(title(page)).toHaveText('Alpha');
   await button(page, 'Back').click();
   await expect(title(page)).toHaveText('Languages');
+});
+
+test('RPT-013 In Arabic the done mark on a coverage bar counts from the right, as the bar fills @wide', async ({ page }) => {
+  const ar = catalog('ar');
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'ar'));
+  await openAs(page, world(), 'COORD');
+  await tab(page, 'reports').click();
+  await chip(page, say(ar, 'reports.sections.languages')).click();
+  await page.getByText('Alpha', { exact: true }).locator('visible=true').first().click();
+  await expect(text(page, say(ar, 'reports.coverage.title'))).toBeVisible({ timeout: 60_000 });
+  // The bars with a mark hold two parts, the fill and the mark. Little of Alpha is done, so each mark is near the end the bar fills from.
+  const bars = await page.getByRole('progressbar').locator('visible=true').evaluateAll((all) => all.filter((el) => el.children.length === 2).map((el) => {
+    const track = el.getBoundingClientRect();
+    const [fill, mark] = [...el.children].map((k) => k.getBoundingClientRect());
+    return { width: track.width, fill: track.right - fill!.right, mark: track.right - mark!.right };
+  }));
+  expect(bars.length).toBeGreaterThan(0);
+  for (const b of bars) {
+    expect(Math.abs(b.fill), JSON.stringify(b)).toBeLessThan(1);
+    expect(b.mark, JSON.stringify(b)).toBeLessThan(b.width / 4);
+  }
 });
 
 test('RPT-016 A language whose report you cannot see @wide', async ({ page }) => {

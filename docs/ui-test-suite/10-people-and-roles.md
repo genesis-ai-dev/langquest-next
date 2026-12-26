@@ -892,7 +892,8 @@ Steps:
 
 Expected:
 - The new role reads "New role" / "A new role", with the placeholder "e.g.
-  Back-translator".
+  Back-translator". In a language where the two are the same words (Swahili),
+  the header says them once until a name is typed.
 - Save is disabled until a name is typed.
 - Toast "Elder {run} created." with no Undo.
 - It is listed with a star and "0 members · 3 permissions" (Choose who

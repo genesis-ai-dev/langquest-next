@@ -1,7 +1,8 @@
 // What reference material downloads for offline, and who chooses it
 // (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md,
 // docs/offline-content-plan.md): a book's download list (MAP-037), the
-// person's own choice on Sync and offline (SYNC-036), and the admins'
+// person's own choice on Sync and offline (SYNC-036), the passages kept and
+// their sizes there (SYNC-038), and the admins'
 // switches for each type (SETUP-089). Their specs are in 04-map.md,
 // 12-sync-and-offline.md and 09-language-setup.md.
 //
@@ -15,7 +16,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import type { AccountKey } from './fixture';
-import { back, button, byId, expect, expectToast, tab, test, text } from './support';
+import { back, button, byId, expect, expectToast, openPassage, tab, test, text } from './support';
 import { headerTitle } from './nav-helpers';
 import { act, device, langAs, useRunWorld } from './reviewing-helpers';
 import { languagePage, referenceLibrary, setup } from './setup-helpers';
@@ -165,6 +166,36 @@ test('SYNC-036 What your passages take along: the person\'s choice, for offline,
   await expect(byId(page, 'keep-list-bible-text')).toBeVisible();
   await expect(listSwitch(page, 'keep-list-bible-text-switch')).not.toBeChecked();
   await button(page, 'Cancel').click();
+  await context.close();
+});
+
+test('SYNC-038 Which passages this device keeps, with their sizes: open one, stop keeping it, keep it again', async ({ browser }) => {
+  // VIEW keeps nothing by default, so the list is what this test keeps.
+  const { context, page } = await on(browser, 'VIEW');
+  const { label, unitId } = world().passages['P-SUBMITTED'];
+  const row = byId(page, `kept-${unitId}`);
+  const disc = byId(page, `kept-button-${unitId}`);
+  await readyForOffline(page);
+  await expect(text(page, /^Passages kept on this device/)).toHaveCount(0);
+  await toTab(page, 'map');
+  await openPassage(page, world(), 'P-SUBMITTED');
+  await byId(page, 'passage-offline').click();
+  await expect(byId(page, 'passage-offline')).toHaveAttribute('aria-label', 'On this device', { timeout: 90_000 });
+  await readyForOffline(page);
+  // The passage by name, with the size of what is here, and the size of the whole list over it.
+  await expect(row).toContainText(label);
+  await expect(row).toContainText(/\d (KB|MB) on this device$/, { timeout: 30_000 });
+  await expect(text(page, /^Passages kept on this device · [\d.,]+ (KB|MB)$/)).toBeVisible();
+  await expect(disc).toHaveAttribute('aria-label', 'On this device');
+  // Let go, it stays where it was, so a tap made by mistake is taken back with the same button.
+  await disc.click();
+  await expect(row).toContainText('No longer kept. Its audio may be removed to make room.');
+  await expect(disc).toHaveAttribute('aria-label', 'Download for offline');
+  await disc.click();
+  await expect(row).toContainText(/ on this device$/, { timeout: 30_000 });
+  // The row opens its passage.
+  await row.click();
+  await expect(page.getByRole('heading', { name: label }).locator('visible=true').first()).toBeVisible();
   await context.close();
 });
 

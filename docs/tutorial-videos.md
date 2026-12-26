@@ -784,6 +784,8 @@ French app, a screen that is wrong) is fixed by the agent team
 4. Once its pull request merged, the next fix run films the video again in
    its language (`tutorials.yml`'s workflow_dispatch, `refilm` in `queue`),
    unless a film run goes; then the run after it does.
+   When a person's thread lands the fix from another branch, that pull request
+   counts too: it names the issue and merged after the fix was written.
 
 The video's card shows the chain as steps (You asked, or Claude found it; Claude fixes the app,
 Checks, Merged, Filmed again) and as its record, until a day after the new
@@ -958,7 +960,7 @@ waits on a person, it stands under the video's stages with its own answers, and
 the box for anything else about the video is folded under it. A change that
 failed has **Keep the video as it is**, which ends the problem and closes its
 issue, and the box to tell Claude what to change. When that change merges, the
-problem ends too (`answers`, migration `20261226220000_tutorial_stopped_ends.sql`).
+problem ends too (`answers`, migration `20261226234500_tutorial_stopped_ends.sql`).
 When Claude's look named what a person must choose, the card says so and has
 only those two answers.
 

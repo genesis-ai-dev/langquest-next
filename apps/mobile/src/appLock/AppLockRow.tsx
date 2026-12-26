@@ -9,6 +9,7 @@ import { ChosenPicture, PatternPad, PictureGrid } from '../auth/patternPad';
 import { useLockWays } from '../auth/useLockWays';
 import { failureMessage } from '../diagnostics/report';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { isPattern, MIN_DOTS, PICTURES } from '../session/lockModel';
 import { GhostBtn, PrimaryBtn, Row, Sheet } from '../ui/kit';
 import { checkOwnPattern, choosePattern, setOn } from './appLock';
@@ -68,7 +69,7 @@ function AppLockSheet(props: { ctx: Ctx; step: Step; setStep: (s: Step | null) =
   /** A new pattern: drawn once, then again to be sure; the second time keeps it and turns the lock on. */
   async function drew(dots: number[]) {
     setPadKey((k) => k + 1);
-    if (!isPattern(dots)) { setError(t('account.lock.tooShort', { n: MIN_DOTS })); return; }
+    if (!isPattern(dots)) { setError(t('account.lock.tooShort', { n: formatNumber(MIN_DOTS) })); return; }
     if (first === null) { setFirst(dots); setError(''); return; }
     if (first.join() !== dots.join()) { setFirst(null); setError(t('account.lock.patternsDiffer')); return; }
     setBusy(true);

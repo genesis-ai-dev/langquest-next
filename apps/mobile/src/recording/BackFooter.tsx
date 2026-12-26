@@ -4,6 +4,7 @@ import { Text } from '../ui/text';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { Ico } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { RecordButton } from './parts';
@@ -33,7 +34,7 @@ export function BackFooter(props: { b: BackTranslating; partLabel: string; piece
   return (
     <>
       {partUnheard && partN ? (
-        <Text style={[txt.smMuted, { textAlign: 'center' }]}>{t(partUnheard === 'offline' ? 'backTranslation.partNotHere' : 'backTranslation.partNotUploaded', { n: partN })}</Text>
+        <Text style={[txt.smMuted, { textAlign: 'center' }]}>{t(partUnheard === 'offline' ? 'backTranslation.partNotHere' : 'backTranslation.partNotUploaded', { n: formatNumber(partN) })}</Text>
       ) : null}
       <View style={styles.footer}>
         <View style={[styles.footSide, { alignItems: 'flex-end' }]}>
@@ -55,10 +56,10 @@ export function BackFooter(props: { b: BackTranslating; partLabel: string; piece
 /** The big red record button with its halo, sized for the footer; `part` is the part's number (from 1), or null when there is no part to say. */
 function BigRecord(props: { disabled: boolean; part: number | null; onPress: () => void }) {
   const n = props.part;
-  const spot = useHelpSpot(t('common.record'), n ? t('backTranslation.recordHelp', { n }) : undefined, props.onPress);
+  const spot = useHelpSpot(t('common.record'), n ? t('backTranslation.recordHelp', { n: formatNumber(n) }) : undefined, props.onPress);
   return (
     <View style={[styles.halo, props.disabled && { opacity: 0.45 }]}>
-      <Pressable onPress={spot.onPress} disabled={props.disabled} accessibilityRole="button" accessibilityLabel={n ? t('backTranslation.recordPart', { n }) : t('common.record')}
+      <Pressable onPress={spot.onPress} disabled={props.disabled} accessibilityRole="button" accessibilityLabel={n ? t('backTranslation.recordPart', { n: formatNumber(n) }) : t('common.record')}
         accessibilityHint={t('backTranslation.recordHint')} {...a11yState({ disabled: props.disabled }, 'button')}
         style={({ pressed }) => [styles.record, pressed && { transform: [{ scale: 0.95 }] }]}>
         <Ico name="mic" size={34} color={C.white} />

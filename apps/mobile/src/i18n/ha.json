@@ -1421,8 +1421,8 @@
       "passagesCovered_one": "Nassi {{count, number}} da ke da taimako",
       "passagesCovered_other": "Nassosi {{count, number}} da ke da taimako",
       "keyWords": "Muhimman kalmomi",
-      "keyTermsSub_one": "Kalma {{count, number}} · {{rendered}} da kalmar {{language}}",
-      "keyTermsSub_other": "Kalmomi {{count, number}} · {{rendered}} da kalmar {{language}}",
+      "keyTermsSub_one": "Kalma {{count, number}} taku · {{rendered}} da kalmar {{language}}",
+      "keyTermsSub_other": "Kalmomi {{count, number}} naku · {{rendered}} da kalmar {{language}}",
       "writtenHere": "An rubuta a nan, don wannan harshe",
       "addMoreHelp": "Ku nemo Littafi Mai Tsarki, jagorar nazari, bayani ko muhimman kalmomi don ba su.",
       "keyTermsHelp": "Yana buɗe muhimman kalmomi, da yadda wannan harshe yake faɗin kowacce.",
@@ -4719,6 +4719,12 @@
       "worksOffline": "Abin da ke aiki ko babu intanet",
       "worksOfflineHelp": "Yana nuna abin da ke kullum a wannan na'ura, da abin da ke buƙatar intanet."
     },
+    "kept": {
+      "title": "Nassosin da aka ajiye a wannan na'ura",
+      "size": "{{size}} a wannan na'ura",
+      "noFiles": "Babu fayiloli tukuna",
+      "shared": "Fayil da nassosi da yawa suke amfani da shi ana ƙirga shi a girman kowannensu, kuma sau ɗaya a jimilla."
+    },
     "web": {
       "title": "Idan intanet ya katse",
       "body": "Ku bar wannan shafi a buɗe ku ci gaba da aiki. Kada ku sake loda shi: LangQuest ba ta iya buɗewa a burauza ba tare da intanet ba. Don yin aiki ba tare da intanet ba, ku yi amfani da LangQuest a waya."
@@ -5396,7 +5402,8 @@
     },
     "book": {
       "recorded": "An naɗa {{recorded}} cikin {{total}}",
-      "recordedDone": "An naɗa {{recorded}} cikin {{total}}, an gama {{done}}",
+      "recordedDone_one": "An naɗa {{recorded}} cikin {{total}}, an gama {{done}}",
+      "recordedDone_other": "An naɗa {{recorded}} cikin {{total}}, an gama {{done}}",
       "notStarted": "Ba a fara ba",
       "forYou_one": "{{count, number}} don ku",
       "forYou_other": "{{count, number}} don ku",
@@ -5430,7 +5437,8 @@
       "noPassagesSub": "Da zarar {{language}} yana da nassosin da za a naɗa, za su bayyana a nan bisa littafi da babi.",
       "needsConnection": "{{language}} bai shigo wannan na'urar ba tukuna",
       "needsConnectionSub": "Haɗa da intanet don kawo shi nan. Zai buɗe da kansa da zarar kun haɗa.",
-      "summary": "An naɗa {{recorded}} cikin {{total}} · an gama {{done}} · {{waiting}} a wurin masu bita",
+      "summary_one": "An naɗa {{recorded}} cikin {{total}} · an gama {{done}} · {{waiting}} a wurin masu bita",
+      "summary_other": "An naɗa {{recorded}} cikin {{total}} · an gama {{done}} · {{waiting}} a wurin masu bita",
       "find": "Nemo “Yahaya 3”",
       "bookHits_one": "Littafi {{count, number}} · ƙara lambar babi don tsallakawa kai tsaye zuwa gare shi",
       "bookHits_other": "Littattafai {{count, number}} · ƙara lambar babi don tsallakawa kai tsaye zuwa gare shi",

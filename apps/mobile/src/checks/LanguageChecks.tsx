@@ -11,6 +11,7 @@ import type { Ctx } from '../shell/ctx';
 import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { choiceName } from '../templates/contentTemplatesModel';
 import { indexesFor } from '../sync/indexes';
 import { Badge, Banner, EmptyState, Field, Group, Header, Ico, KindIcon, PrimaryBtn, Row, Screen, Sheet, ChoiceCard, DashedRow, LockToggle, RadioRow } from '../ui/kit';
@@ -71,7 +72,7 @@ function CheckCard(props: {
         ) : null}
       </View>
       <Pressable onPress={open.onPress} disabled={!props.onOpen} accessibilityRole="button"
-        accessibilityLabel={props.into ? t('checks.cardIntoA11y', { n: props.n, title, language: props.into }) : t('checks.cardA11y', { n: props.n, title })}
+        accessibilityLabel={props.into ? t('checks.cardIntoA11y', { n: formatNumber(props.n), title, language: props.into }) : t('checks.cardA11y', { n: formatNumber(props.n), title })}
         style={({ pressed }) => [styles.body, pressed && { opacity: 0.7 }]}>
         {/* What people do at the step, in place of a number (Caleb Koster, 2026-12-07): make something (a microphone), or
             check something (a magnifying glass, not a tick, which reads as done: Caleb Koster, 2026-12-08). */}

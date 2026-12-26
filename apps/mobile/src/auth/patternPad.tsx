@@ -4,6 +4,7 @@ import Svg, { Circle, Line } from 'react-native-svg';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpInfo, useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { LinkBtn, SmallBtn } from '../ui/kit';
 import { ScrollHoldContext } from '../ui/scrollHoldContext';
 import { useSwipeBackOff } from '../ui/useHardwareBack';
@@ -28,7 +29,8 @@ export function PatternPad(props: { onDone: (dots: number[]) => void; disabled?:
   const [dots, setDots] = useState<number[]>([]);
   const [finger, setFinger] = useState<{ x: number; y: number } | null>(null);
   const [tapping, setTapping] = useState(false);
-  const spot = useHelpInfo(t('shell.pattern.label', { n: MIN_DOTS }), t('shell.pattern.help', { n: MIN_DOTS }));
+  const label = t('shell.pattern.label', { n: formatNumber(MIN_DOTS) });
+  const spot = useHelpInfo(label, t('shell.pattern.help', { n: formatNumber(MIN_DOTS) }));
   const helping = !!spot.id;
   // On iOS the screen's scroll view would take an up-and-down stroke for itself, so it waits while a finger is down.
   const hold = useContext(ScrollHoldContext);
@@ -113,7 +115,7 @@ export function PatternPad(props: { onDone: (dots: number[]) => void; disabled?:
   return (
     <View style={styles.wrap}>
       <View style={styles.pad} onLayout={(e: LayoutChangeEvent) => setSize(e.nativeEvent.layout.width)} {...pan.panHandlers}
-        accessibilityLabel={t('shell.pattern.label', { n: MIN_DOTS })} testID="pattern-pad">
+        accessibilityLabel={label} testID="pattern-pad">
         {size > 0 ? (
           <View style={touches.none}>
             <Svg width={size} height={size}>
@@ -137,14 +139,14 @@ export function PatternPad(props: { onDone: (dots: number[]) => void; disabled?:
           const p = at(d);
           return (
             // help-ignore: reached by a screen reader only (no finger gets past pointerEvents); help mode explains the pad as a whole
-            <Pressable key={`a${d}`} accessible accessibilityRole="button" accessibilityLabel={t('shell.pattern.dot', { n: d + 1 })}
+            <Pressable key={`a${d}`} accessible accessibilityRole="button" accessibilityLabel={t('shell.pattern.dot', { n: formatNumber(d + 1) })}
               {...a11yState({ selected: dots.includes(d) }, 'button')}
               onAccessibilityTap={() => tapDot(d)} onPress={() => tapDot(d)}
               style={[touches.none, styles.hit, { left: p.x - cell / 2, top: p.y - cell / 2, width: cell, height: cell }]} />
           );
         }) : null}
         {helping ? (
-          <Pressable onPress={spot.onPress} style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={t('shell.pattern.label', { n: MIN_DOTS })}>
+          <Pressable onPress={spot.onPress} style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={label}>
             <HelpBadge spot={spot} />
           </Pressable>
         ) : null}
@@ -179,7 +181,7 @@ export function PictureGrid(props: { pictures: readonly number[]; selected?: num
 }
 
 function PictureTile(props: { picture: number; on: boolean; onPick: (picture: number) => void; disabled?: boolean; help: string }) {
-  const label = t('shell.pattern.picture', { n: props.picture + 1 });
+  const label = t('shell.pattern.picture', { n: formatNumber(props.picture + 1) });
   const spot = useHelpSpot(label, props.help, () => props.onPick(props.picture));
   return (
     <Pressable onPress={spot.onPress} disabled={props.disabled && !spot.id} testID={`lock-picture-${props.picture}`}

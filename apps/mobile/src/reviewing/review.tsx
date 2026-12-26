@@ -27,6 +27,7 @@ import { t } from '../i18n';
 import { formatClock, formatNumber } from '../i18n/format';
 import { Badge, Chip, ChipRow, Field, GhostBtn, Group, HelpInfo, HelpToggle, Ico, IconBtn, LinkBtn, PrimaryBtn, Row, type IconName } from '../ui/kit';
 import { firstName } from '../ui/people';
+import { alwaysLtr } from '../ui/alwaysLtr';
 import { txt } from '../ui/textStyles';
 import { useLayout } from '../ui/useLayout';
 import type { PassageView } from '../passage/passageView';
@@ -633,12 +634,13 @@ const styles = StyleSheet.create({
   picker: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: target.min, paddingHorizontal: space.md, borderRadius: radius.full,
     borderWidth: 1.5, borderColor: TINT.noteBorder, backgroundColor: TINT.note, maxWidth: 160 },
   pickList: { borderRadius: radius.lg, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
-  // In by half the handle, which stays within the card at either end (as in audio/clipPlayer.tsx).
-  track: { height: 32, justifyContent: 'center', marginHorizontal: 11 },
+  // In by half the handle, which stays within the card at either end, and left to right in every language (as in
+  // audio/clipPlayer.tsx).
+  track: { height: 32, justifyContent: 'center', marginHorizontal: 11, ...alwaysLtr },
   rail: { position: 'absolute', left: 0, right: 0, height: 6, borderRadius: 3, backgroundColor: C.light },
   fill: { position: 'absolute', left: 0, height: 6, borderRadius: 3, backgroundColor: C.primary },
   thumb: { position: 'absolute', width: 22, height: 22, marginLeft: -11, borderRadius: 11, backgroundColor: C.white, borderWidth: 3, borderColor: C.primary },
-  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.lg },
+  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.lg, ...alwaysLtr },
   time: { width: 40 },
   side: { minWidth: 52, height: 52, paddingHorizontal: 6, borderRadius: 26, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   sideLabel: { fontSize: T.xs, fontWeight: '800', color: C.dark },

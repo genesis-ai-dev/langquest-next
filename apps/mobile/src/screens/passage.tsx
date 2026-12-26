@@ -177,7 +177,7 @@ export function PassageRecord(ctx: Ctx) {
   const can = recordCan(s);
   const params = { unitId, languageId };
   const mine = requestIsMine(v.state, me);
-  const teamName = teamNameIn(v.state);
+  const teamName = teamNameIn(v.state, kinds);
   // A person may keep several drafts (decisions.md 83): with more than one, Record opens Versions to pick.
   const myDrafts = draftsBy(p, me);
   const recordOrPick = () => { if (myDrafts.length > 1) { setPicking(true); setPage('versions'); } else go('workspace'); };

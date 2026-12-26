@@ -1,7 +1,7 @@
 // The top half of the back translation workspace (btWorkspace.tsx).
 import type { ReviewView, Version } from '@langquest-next/core';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { AudioClip } from '../audio/audioClip';
 import { ClipPlayer } from '../audio/clipPlayer';
@@ -9,6 +9,7 @@ import type { Ctx } from '../shell/ctx';
 import { HelpClip } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { Banner } from '../ui/kit';
+import { RevealScroll } from '../ui/RevealScroll';
 import { txt } from '../ui/textStyles';
 import type { PassageView } from '../passage/passageView';
 import { checkName } from '../flows/kindsModel';
@@ -39,7 +40,7 @@ export function BackTranslationTop(props: {
           <BiblePane ctx={ctx} v={v} bible={bible} terms={x.unitTerms} canNote={!recording} selected={x.verse} onSelect={x.setVerse} hear={shows.bibleAudio} read={shows.bibleText}
             scroll={styles.paneBody} />
         ) : (
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.paneBody}
+          <RevealScroll style={{ flex: 1 }} contentContainerStyle={styles.paneBody}
             accessibilityLabel={partN ? t('backTranslation.listenToPart', { n: of.n, part: partN }) : t('backTranslation.listenTo', { n: of.n })}>
             {top === 'guide' && guide && step ? (
               <GuideStep key={step.step.id} ctx={ctx} v={v} guide={guide} status={step} spoken={shows.guideAudio} read={shows.guideText} canContribute={!recording} />
@@ -63,7 +64,7 @@ export function BackTranslationTop(props: {
                 ) : part ? <Text style={[txt.smMuted, { textAlign: 'center' }]}>{t('backTranslation.nothingForPart', { language: props.language })}</Text> : null}
               </>
             )}
-          </ScrollView>
+          </RevealScroll>
         )}
       </HelpClip>
     </View>

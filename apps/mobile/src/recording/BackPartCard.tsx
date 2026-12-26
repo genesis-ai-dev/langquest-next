@@ -6,7 +6,7 @@ import type { Ctx } from '../shell/ctx';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { formatClock } from '../i18n/format';
+import { formatClock, formatNumber } from '../i18n/format';
 import { Ico, IconBtn } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import type { BackPart } from './backTranslationParts';
@@ -20,7 +20,7 @@ export function PartCard(props: { ctx: Ctx; part: BackPart; verse: string | null
   const { part, focused } = props;
   const said = part.cards.length > 0;
   const n = part.index + 1;
-  const label = t('backTranslation.part', { n });
+  const label = t('backTranslation.part', { n: formatNumber(n) });
   const length = formatClock(part.saidMs);
   const sub = focused ? (said ? t('backTranslation.saidInMore', { length, into: props.into }) : t('backTranslation.sayingNext'))
     : said ? t('backTranslation.saidIn', { length, into: props.into }) : '';
@@ -45,9 +45,9 @@ export function PartCard(props: { ctx: Ctx; part: BackPart; verse: string | null
       </Pressable>
       {focused && said ? (
         <View style={styles.partActions}>
-          <AudioClip language={props.ctx.language} hashes={part.cards.map((c) => c.hash)} label={t('backTranslation.playYourPart', { n })} disabled={props.disabled} />
+          <AudioClip language={props.ctx.language} hashes={part.cards.map((c) => c.hash)} label={t('backTranslation.playYourPart', { n: formatNumber(n) })} disabled={props.disabled} />
           <Text style={[txt.sm, { flex: 1 }]}>{t('backTranslation.hearWhatYouSaid')}</Text>
-          <IconBtn name="trash" label={t('backTranslation.deletePart', { n })} help={t('backTranslation.deletePartHelp')} bg="transparent" color={C.muted} disabled={props.disabled || props.kept} onPress={props.onDelete} />
+          <IconBtn name="trash" label={t('backTranslation.deletePart', { n: formatNumber(n) })} help={t('backTranslation.deletePartHelp')} bg="transparent" color={C.muted} disabled={props.disabled || props.kept} onPress={props.onDelete} />
         </View>
       ) : null}
     </View>

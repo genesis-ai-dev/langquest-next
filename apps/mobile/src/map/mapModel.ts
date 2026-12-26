@@ -315,10 +315,15 @@ export function summarizeBooks(entries: Entry[], filter: MapFilter, forYou: Set<
   return [...canonBooks().flatMap((b) => by.get(b.id) ?? []), ...(by.get(OTHER) ? [by.get(OTHER)!] : [])];
 }
 
+/** The counts of a language's map, as its Filter sheet says them: "6 of 97 recorded · 1 done · 2 with reviewers". The done count chooses the plural form ("1 listo", "2 listos"). */
+export function homeSummary(p: Pick<LanguageProgress, 'total' | 'recorded' | 'done' | 'waiting'>): string {
+  return t('map.home.summary', { count: p.done, recorded: fmt(p.recorded), total: fmt(p.total), done: fmt(p.done), waiting: fmt(p.waiting) });
+}
+
 /** What a book row says under its name, and how it reads aloud: "25/97", with a filter set how many match. */
 export function bookRowWords(b: BookSummary, filter: MapFilter): { sub: string; label: string } {
   const sub = b.waiting ? t('map.waiting') : b.recorded > 0
-    ? b.done ? t('map.book.recordedDone', { recorded: fmt(b.recorded), total: fmt(b.total), done: fmt(b.done) }) : t('map.book.recorded', { recorded: fmt(b.recorded), total: fmt(b.total) })
+    ? b.done ? t('map.book.recordedDone', { count: b.done, recorded: fmt(b.recorded), total: fmt(b.total), done: fmt(b.done) }) : t('map.book.recorded', { recorded: fmt(b.recorded), total: fmt(b.total) })
     : t('map.book.notStarted');
   const label = sentences([b.name, sub, ...(filter !== 'all' ? [matchingWords(filter, b.matching)] : []),
     // With the feedback filter set, "N with feedback" is said once, as the match count.

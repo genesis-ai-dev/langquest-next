@@ -1421,8 +1421,8 @@
       "passagesCovered_one": "{{count, number}} sipi ang saklaw",
       "passagesCovered_other": "{{count, number}} sipi ang saklaw",
       "keyWords": "Mga susing salita",
-      "keyTermsSub_one": "{{count, number}} salita · {{rendered}} may salita sa {{language}}",
-      "keyTermsSub_other": "{{count, number}} salita · {{rendered}} may salita sa {{language}}",
+      "keyTermsSub_one": "{{count, number}} sarili mong salita · {{rendered}} may salita sa {{language}}",
+      "keyTermsSub_other": "{{count, number}} sarili mong salita · {{rendered}} may salita sa {{language}}",
       "writtenHere": "Isinulat dito, para sa wikang ito",
       "addMoreHelp": "Maghanap ng Bibliya, gabay sa pag-aaral, tala o mga susing salita na iaalok sa kanila.",
       "keyTermsHelp": "Binubuksan ang mga susing salita, at kung paano sinasabi ng wikang ito ang bawat isa.",
@@ -4719,6 +4719,12 @@
       "worksOffline": "Ang gumagana nang offline",
       "worksOfflineHelp": "Ipinapakita kung ano ang laging nasa device na ito, at kung ano ang kailangan ng koneksiyon."
     },
+    "kept": {
+      "title": "Mga siping naka-save sa device na ito",
+      "size": "{{size}} sa device na ito",
+      "noFiles": "Wala pang file",
+      "shared": "Ang file na ginagamit ng ilang sipi ay binibilang sa laki ng bawat isa, at isang beses lang sa kabuuan."
+    },
     "web": {
       "title": "Kung maputol ang koneksiyon",
       "body": "Panatilihing bukas ang page na ito at magpatuloy sa trabaho. Huwag itong i-reload: hindi mabubuksan ang LangQuest sa browser nang walang koneksiyon. Para magtrabaho nang offline, gamitin ang LangQuest sa telepono."
@@ -5396,7 +5402,8 @@
     },
     "book": {
       "recorded": "{{recorded}} sa {{total}} ang na-record",
-      "recordedDone": "{{recorded}} sa {{total}} ang na-record, {{done}} ang tapos na",
+      "recordedDone_one": "{{recorded}} sa {{total}} ang na-record, {{done}} ang tapos na",
+      "recordedDone_other": "{{recorded}} sa {{total}} ang na-record, {{done}} ang tapos na",
       "notStarted": "Hindi pa nasisimulan",
       "forYou_one": "{{count, number}} para sa iyo",
       "forYou_other": "{{count, number}} para sa iyo",
@@ -5430,7 +5437,8 @@
       "noPassagesSub": "Kapag may mga sipi nang ire-record ang {{language}}, lalabas dito ang mga ito ayon sa aklat at kabanata.",
       "needsConnection": "Wala pa sa device na ito ang {{language}}",
       "needsConnectionSub": "Kumonekta sa internet para dalhin ito rito. Kusa itong magbubukas kapag nakakonekta ka na.",
-      "summary": "{{recorded}} sa {{total}} ang na-record · {{done}} ang tapos na · {{waiting}} ang nasa mga tagarepaso",
+      "summary_one": "{{recorded}} sa {{total}} ang na-record · {{done}} ang tapos na · {{waiting}} ang nasa mga tagarepaso",
+      "summary_other": "{{recorded}} sa {{total}} ang na-record · {{done}} ang tapos na · {{waiting}} ang nasa mga tagarepaso",
       "find": "Hanapin ang “Juan 3”",
       "bookHits_one": "{{count, number}} aklat · magdagdag ng numero ng kabanata para tumalon dito agad",
       "bookHits_other": "{{count, number}} aklat · magdagdag ng numero ng kabanata para tumalon dito agad",
