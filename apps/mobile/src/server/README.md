@@ -14,7 +14,7 @@ builds only), `reference`, `diagnostics`, `globalViewer` (decisions.md
 158), `v2`, `personas` (dev builds),
 `handOver` (sessions kept for a shared phone), `sync` (the transport the
 streams use), `reachability` (whether the server answers, decision 166),
-`blobTransport`, `reviewLinks` (a link someone without the app reviews by),
+`blobTransport`, `reviewLinks` (the links someone without the app reviews by: make, list, close),
 and for nearby sync (decisions.md 217 to 223) `nearby` (the
 Worker's certificate and attestation routes), `nearbyKey` (the install key,
 a phone's only behind `nearbyKey.native.ts`), `nearbySecrets` (the
