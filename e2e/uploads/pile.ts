@@ -8,13 +8,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AnyEvent, LanguageState } from '@langquest-next/core';
 import { stateAs } from '../ui/05-passage-helpers';
-import type { UiWorld } from '../ui/fixture';
+import { localServer, type UiWorld } from '../ui/fixture';
 
 /** Parts to a passage: one for each verse, and some recorded again. */
 export const PARTS = 30;
 /** 168 KB for a part, the mean of a team's recordings (diag.records, 2026-12). */
 const SECONDS = 14;
 const BIT_RATE = 96_000;
+/** A long day of work, one part a minute. */
+export const PARTS_A_DAY = 500;
+const [MINUTE, DAY] = [60_000, 86_400_000];
 
 export interface Part { hash: string; bytes: Buffer }
 
@@ -37,11 +40,18 @@ export function partMaker(): (i: number) => Part {
   };
 }
 
-export interface Pile { events: AnyEvent[]; hashes: string[]; passages: number }
+export interface Pile { events: AnyEvent[]; hashes: string[]; passages: number; days: number }
+
+/** The account as old as its work: the server counts what an account writes by the day, never before the day it was made (decision 169). */
+function madeBefore(profileId: string, day: Date): void {
+  localServer(); // Refuses a server that is not on this machine.
+  execFileSync('docker', ['exec', '-i', 'supabase_db_langquest-next', 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-v', `id=${profileId}`, '-v', `day=${day.toISOString()}`],
+    { input: "update auth.users set created_at = :'day'::timestamptz where id = :'id'::uuid;\n", stdio: ['pipe', 'ignore', 'inherit'] });
+}
 
 /**
  * TRANS's events for `count` parts, over the language's passages that nobody has started, and one
- * draft for each passage. `put` keeps each file.
+ * draft for each passage, made day after day until yesterday. `put` keeps each file.
  */
 export async function makePile(world: UiWorld, count: number, deviceId: string, put: (part: Part) => void | Promise<void>): Promise<Pile> {
   const state: LanguageState = await stateAs(world, 'TRANS');
@@ -50,15 +60,19 @@ export async function makePile(world: UiWorld, count: number, deviceId: string, 
   const passages = Math.min(units.length, Math.ceil(count / PARTS));
   const each = Math.ceil(count / passages);
   const make = partMaker();
-  const at = Date.now() - 1000 * 60 * 60;
+  const days = Math.ceil(count / PARTS_A_DAY);
+  const first = (Math.floor(Date.now() / DAY) - days) * DAY + 6 * 60 * MINUTE;
+  madeBefore(world.accounts.TRANS.id, new Date(first - DAY));
+  /** When part `i` was recorded. */
+  const recorded = (i: number) => first + Math.floor(i / PARTS_A_DAY) * DAY + (i % PARTS_A_DAY) * MINUTE;
   const events: AnyEvent[] = [];
   const hashes: string[] = [];
   const run = world.run;
-  const add = (type: AnyEvent['type'], payload: unknown) => {
+  const add = (at: number, type: AnyEvent['type'], payload: unknown) => {
     const n = events.length;
     events.push({
       id: `pile:${run}:${n}`, type, payload, orgId: world.orgId, streamId: world.languages.A.languageId,
-      actorId: world.accounts.TRANS.id, deviceId, hlc: `${String(at + n).padStart(15, '0')}:000000:${deviceId}`
+      actorId: world.accounts.TRANS.id, deviceId, hlc: `${String(at).padStart(15, '0')}:000000:${deviceId}`
     } as AnyEvent);
   };
   for (let p = 0; p < passages; p += 1) {
@@ -68,10 +82,10 @@ export async function makePile(world: UiWorld, count: number, deviceId: string, 
       const part = make(i);
       await put(part);
       cards.push(part.hash);
-      add('v1.RecordingAdded', { recordingId: `pile:${run}:r${i}`, unitId, kind: 'target', cards: [{ hash: part.hash, durationMs: SECONDS * 1000, format: 'm4a' }] });
+      add(recorded(i), 'v1.RecordingAdded', { recordingId: `pile:${run}:r${i}`, unitId, kind: 'target', cards: [{ hash: part.hash, durationMs: SECONDS * 1000, format: 'm4a' }] });
     }
-    if (cards.length) add('v1.TakeComposed', { takeId: `take:pile:${run}:${p}`, unitId, cardHashes: cards, parentTakeId: null });
+    if (cards.length) add(recorded(p * each + cards.length - 1) + MINUTE / 2, 'v1.TakeComposed', { takeId: `take:pile:${run}:${p}`, unitId, cardHashes: cards, parentTakeId: null });
     hashes.push(...cards);
   }
-  return { events, hashes, passages };
+  return { events, hashes, passages: Math.ceil(count / each), days };
 }

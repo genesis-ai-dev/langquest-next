@@ -384,12 +384,17 @@ to life and slower than the one before:
 | `npm run bench:uploads:server -- 500` | also the server, the Worker, the files, the time | the phone; the connection is made slow (`e2e/uploads/slowLink.ts`) |
 | `npm run test:uploads:phone -- 20000` | also the app as built, on an Android emulator | the phone's hardware; the connection, as above |
 
+The recordings are dated 500 a day, day after day until yesterday, as weeks of
+work are: the server takes at most 20,000 events an account dates any one day
+(decision 169), and refuses the rest.
+
 The last one signs the app in, puts the recordings where the app keeps them,
 and lets the signal come back. The connection goes away every 5 minutes for
 30 seconds, in the middle of files, and the app is closed and opened every 15.
 It passes when the server's own log has every recording once and the app never
 stopped by itself, and keeps a timeline of the files, the app's memory and its
-processor time. It runs on GitHub: the workflow `phone-uploads`, by hand, with
+processor time. Its report says which events the phone still holds back, and
+the server's reason. It ends when nothing arrives for 15 minutes. It runs on GitHub: the workflow `phone-uploads`, by hand, with
 the number of recordings.
 
 ## Adding a test

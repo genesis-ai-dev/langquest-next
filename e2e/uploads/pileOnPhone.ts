@@ -66,7 +66,8 @@ await wait(3000);
 const dir = mkdtempSync(join(tmpdir(), 'pile-'));
 const owner = shell(`stat -c %U:%G ${HOME}`);
 const context = shell(`ls -Zd ${HOME}`).split(/\s+/)[0]!;
-for (const end of ['', '-wal']) spawnSync('adb', ['-s', device, 'pull', `${DB}${end}`, join(dir, `phone.db${end}`)], { stdio: 'ignore' });
+const pullDb = (name: string) => { for (const end of ['', '-wal']) spawnSync('adb', ['-s', device, 'pull', `${DB}${end}`, join(dir, `${name}${end}`)], { stdio: 'ignore' }); };
+pullDb('phone.db');
 const db = new DatabaseSync(join(dir, 'phone.db'));
 const driver: SqlDriver = {
   run: async (sql, params = []) => { db.prepare(sql).run(...(params as never[])); },
@@ -92,7 +93,7 @@ const send = () => {
   rmSync(tar);
   batch = [];
 };
-const { events, hashes, passages } = await makePile(world, count, deviceId, (part) => { batch.push(part); if (batch.length === BATCH) send(); });
+const { events, hashes, passages, days } = await makePile(world, count, deviceId, (part) => { batch.push(part); if (batch.length === BATCH) send(); });
 send();
 await store.commit({ events: events.map((event) => ({ event, status: 'pending' as const })) });
 db.exec('pragma wal_checkpoint(truncate)');
@@ -100,7 +101,7 @@ db.close();
 adb('push', join(dir, 'phone.db'), DB);
 shell(`rm -f ${DB}-wal ${DB}-shm; chown -R ${owner} ${HOME}/SQLite ${BLOBS}; chcon -R ${context} ${HOME}/SQLite ${BLOBS}`);
 const onPhone = Number(shell(`ls ${BLOBS} | wc -l`));
-say(`${count} recordings of ${passages} passages, ${events.length} events, are on the phone (${onPhone} files) after ${Math.round((Date.now() - started) / 1000)} s; ${shell('df -h /data | tail -1')}`);
+say(`${count} recordings of ${passages} passages and ${days} days, ${events.length} events, are on the phone (${onPhone} files) after ${Math.round((Date.now() - started) / 1000)} s; ${shell('df -h /data | tail -1')}`);
 
 // The signal comes back: the phone's two addresses now go through the slow connection.
 const connection = await slowLink(link, { [SLOW.supabase]: { port: 54421 }, [SLOW.worker]: { port: 8787, answerMs: ANSWER_MS } });
@@ -118,12 +119,13 @@ const memoryMb = () => Math.round(Number(/TOTAL PSS:\s+(\d+)/.exec(shell(`dumpsy
 const cpuS = (of: string) => { const f = shell(`cat /proc/${of}/stat`).split(') ')[1]?.split(' ') ?? []; return (Number(f[11]) + Number(f[12])) / 100; };
 
 let running = '';
-let [cuts, restarts, stops, eventsS, mostMb, busy] = [0, 0, 0, 0, 0, 0];
+let [cuts, restarts, stops, eventsS, filesS, mostMb, busy] = [0, 0, 0, 0, 0, 0, 0];
 let [cutAt, backAt, restartAt] = [cutEvery || Infinity, Infinity, restartEvery || Infinity];
 let [lastFiles, lastS, lastCpu, quietSince] = [0, 0, 0, 0];
 const timeline = join(results, 'timeline.csv');
 writeFileSync(timeline, 'seconds,recordings,files,files_a_second,memory_mb,processor_percent,cuts,restarts\n');
 let has = { recordings: 0, files: 0 };
+let lastRecordings = 0;
 while (has.files < count) {
   await wait(5000);
   const s = seconds();
@@ -150,18 +152,25 @@ while (has.files < count) {
   const rate = (has.files - lastFiles) / (s - lastS);
   appendFileSync(timeline, `${s},${has.recordings},${has.files},${rate.toFixed(2)},${memory},${percent},${cuts},${restarts}\n`);
   say(`${s} s: the server has ${has.recordings} recordings and ${has.files} files (${rate.toFixed(1)} a second); the app uses ${memory} MB and ${percent}% of one processor`);
-  if (has.files !== lastFiles || has.recordings < count) quietSince = s;
+  if (has.files !== lastFiles) filesS = s;
+  if (has.files !== lastFiles || has.recordings !== lastRecordings) quietSince = s;
   if (Math.floor(s / 600) !== Math.floor(lastS / 600) || lastS === 0) picture(`at-${s}-s`);
-  [lastFiles, lastS, lastCpu] = [has.files, s, cpu];
-  if (s - quietSince > 900) { say('No file arrived for 15 minutes.'); break; }
+  [lastFiles, lastRecordings, lastS, lastCpu] = [has.files, has.recordings, s, cpu];
+  if (s - quietSince > 900) { say('Nothing arrived for 15 minutes.'); break; }
   if (s > minutes * 60) { say(`${minutes} minutes are over.`); break; }
 }
 picture('end');
-const total = seconds();
 const { missing, twice } = await server.check(hashes);
+// What the phone still holds back, and why: the server's refusals are only there.
+closeApp();
+await wait(3000);
+pullDb('end.db');
+const kept = new DatabaseSync(join(dir, 'end.db'));
+const heldBack = kept.prepare(`select status, reject_reason as reason, count(*) as events from events where status in ('pending', 'rejected') group by 1, 2 order by 3 desc limit 20`).all();
+kept.close();
 const report = {
-  link: link.name, count, passages, secondsForEvents: eventsS, secondsForFiles: total - eventsS, secondsAFile: Number(((total - eventsS) / Math.max(1, has.files)).toFixed(3)),
-  arrived: has.files, missing, confirmedTwice: twice, cuts, restarts, appStoppedByItself: stops, mostMemoryMb: mostMb, mostProcessorPercent: busy,
+  link: link.name, count, passages, days, secondsForEvents: eventsS, secondsToLastFile: filesS, secondsAFile: Number((filesS / Math.max(1, has.files)).toFixed(3)),
+  arrived: has.files, missing, confirmedTwice: twice, heldBack, cuts, restarts, appStoppedByItself: stops, mostMemoryMb: mostMb, mostProcessorPercent: busy,
   sentMb: Math.round(connection.bytes.up / 1e6), pileMb: Math.round((hashes.length * 168) / 1000)
 };
 writeFileSync(join(results, 'report.json'), JSON.stringify(report, null, 2));
