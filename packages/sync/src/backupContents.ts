@@ -47,7 +47,7 @@ export async function unsentFilesHere(store: EventStore, orgIds: ReadonlySet<str
   const listed = new Set<string>();
   for (const [tail, text] of await store.metaUnder(UNSENT_FILES)) {
     const at = streamOf(tail);
-    const files = readUnsentFiles(text);
+    const files = await readUnsentFiles(store, UNSENT_FILES + tail, text);
     if (files) listed.add(tail);
     if (!at || !files || !orgIds.has(at.orgId)) continue;
     for (const f of files) if (have.has(f.hash)) out.push({ ...f, ...at });
@@ -105,7 +105,7 @@ export async function storedFilesOf(store: EventStore, at: Stream, hashes: Itera
 /** Organizations with work this phone has and the server lacks, wherever backups are on: some may be in none. */
 export async function unsentOrgsHere(store: EventStore): Promise<Set<string>> {
   const out = new Set((await store.unsentStreams()).map((s) => s.orgId));
-  for (const [tail, text] of await store.metaUnder(UNSENT_FILES)) if (readUnsentFiles(text)?.length !== 0) out.add(streamOf(tail)?.orgId ?? '');
+  for (const [tail, text] of await store.metaUnder(UNSENT_FILES)) if ((await readUnsentFiles(store, UNSENT_FILES + tail, text))?.length !== 0) out.add(streamOf(tail)?.orgId ?? '');
   for (const [tail, count] of await store.metaUnder(FILES_WAITING)) if (Number(count) > 0) out.add(streamOf(tail)?.orgId ?? '');
   out.delete('');
   return out;
@@ -130,13 +130,13 @@ export async function listRestoredFiles(store: EventStore, files: readonly (Unse
   }
   for (const { at, files: restored } of byStream.values()) {
     const stored = await storedFilesOf(store, at, restored.map((f) => f.hash));
-    const text = await store.meta(unsentFilesKey(at.orgId, at.streamId));
-    const listed = readUnsentFiles(text ?? '');
+    const key = unsentFilesKey(at.orgId, at.streamId);
+    const listed = await readUnsentFiles(store, key, (await store.meta(key)) ?? '');
     const waiting = Number(await store.meta(filesWaitingKey(at.orgId, at.streamId))) || 0;
     const there = new Set(listed?.map((f) => f.hash));
     const fresh = restored.filter((f) => !wholeThere(stored.get(f.hash), f.size) && !there.has(f.hash));
     if (fresh.length === 0) continue;
-    if (listed || waiting === 0) await store.setMeta(unsentFilesKey(at.orgId, at.streamId), unsentFilesText([...(listed ?? []), ...fresh]));
+    if (listed || waiting === 0) await store.setMeta(key, unsentFilesText([...(listed ?? []), ...fresh]));
     await store.setMeta(filesWaitingKey(at.orgId, at.streamId), String(Math.max(waiting, listed?.length ?? 0) + fresh.length));
   }
 }

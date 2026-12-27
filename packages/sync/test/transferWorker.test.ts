@@ -1,5 +1,5 @@
 import type { BlobRef } from '@langquest-next/core';
-import { DOWNLOAD_DEFAULTS, TransferBudget, TransferWorker, UPLOAD_DEFAULTS } from '../src/transferWorker';
+import { DOWNLOAD_DEFAULTS, listPace, TransferBudget, TransferWorker, UPLOAD_DEFAULTS } from '../src/transferWorker';
 
 /** Deterministic timers and clock so backoff and grace are testable. */
 function harness() {
@@ -411,11 +411,11 @@ describe('TransferWorker: what diagnostics may wait for', () => {
       isPulling: () => false,
       ...h
     });
-    expect(await w.untried()).toBe(2);
+    expect(await w.hasUntried()).toBe(true);
     expect(w.oldestWaitingMs()).toBeNull();
     w.start();
     await h.advance(UPLOAD_DEFAULTS.debounceMs);
-    expect(await w.untried()).toBe(0);
+    expect(await w.hasUntried()).toBe(false);
     // First seen by the first pass, after the debounce.
     expect(w.waitingSince('bad')).toBe(UPLOAD_DEFAULTS.debounceMs);
     await h.advance(10 * 60_000);
@@ -423,11 +423,91 @@ describe('TransferWorker: what diagnostics may wait for', () => {
 
     // A new file has not had its turn; once 'good' is confirmed it no longer waits.
     work = ['bad', 'new'];
-    expect(await w.untried()).toBe(1);
+    expect(await w.hasUntried()).toBe(true);
     w.nudge();
     await h.advance(UPLOAD_DEFAULTS.debounceMs);
-    expect(await w.untried()).toBe(0);
+    expect(await w.hasUntried()).toBe(false);
     expect(w.waitingSince('good')).toBeUndefined();
     w.stop();
+  });
+});
+
+describe('TransferWorker: a pile of thousands (docs/blobs.md rule 13)', () => {
+  /** A worker whose uploads take a second, with a pull that starts after each of them. */
+  function pile(n: number, relistMs: number) {
+    const h = harness();
+    const s = { waiting: Array.from({ length: n }, (_, i) => `f${i}`), lists: 0, sent: [] as string[], pulling: false, online: true, published: [] as number[] };
+    const w = new TransferWorker({
+      ...UPLOAD_DEFAULTS,
+      work: () => { s.lists += 1; return s.waiting.map(ref); },
+      transfer: async (r) => { s.sent.push(r.hash); s.pulling = true; },
+      isOnline: () => s.online,
+      isPulling: () => s.pulling,
+      relistMs: () => relistMs,
+      onChange: (left) => { s.published.push(left); },
+      ...h
+    });
+    /** The pull ends, and the file it confirmed leaves the list. */
+    const pulled = async () => {
+      s.pulling = false;
+      s.waiting = s.waiting.filter((x) => !s.sent.includes(x));
+      await h.advance(2_000);
+    };
+    return { h, s, w, pulled };
+  }
+
+  it('goes on with its list after a pull stopped it, and lists again when the time is up', async () => {
+    // Why: each file that went up brought a pull, and each pull had every file still waiting listed again.
+    const { h, s, w, pulled } = pile(20, 10_000);
+    w.start();
+    await h.advance(UPLOAD_DEFAULTS.debounceMs);
+    expect(s.lists).toBe(1);
+    for (let i = 0; i < 3; i += 1) await pulled();
+    expect(s.sent).toEqual(['f0', 'f1', 'f2', 'f3']);
+    expect(s.lists).toBe(1);
+    expect(s.published.at(-1), 'the count goes down without a new list').toBe(16);
+    for (let i = 0; i < 16; i += 1) await pulled();
+    expect(new Set(s.sent).size).toBe(20);
+    expect(s.sent).toHaveLength(20);
+    expect(s.lists).toBeLessThan(8);
+    w.stop();
+  });
+
+  it('lists at once for trigger() and relist(), and a nudge too soon is not lost', async () => {
+    // Why: a passage a person just kept, or a part just recorded, must not wait for the time to be up.
+    const { h, s, w } = pile(0, 60_000);
+    w.start();
+    await h.advance(UPLOAD_DEFAULTS.debounceMs);
+    s.waiting = ['kept'];
+    w.relist();
+    await h.advance(UPLOAD_DEFAULTS.debounceMs);
+    expect(s.sent).toEqual(['kept']);
+    s.pulling = false;
+    s.waiting = ['recorded'];
+    w.trigger();
+    await h.advance(0);
+    expect(s.sent).toEqual(['kept', 'recorded']);
+    s.pulling = false;
+    s.waiting = ['later'];
+    w.nudge();
+    await h.advance(UPLOAD_DEFAULTS.debounceMs);
+    expect(s.sent).toHaveLength(2);
+    await h.advance(60_000);
+    expect(s.sent).toEqual(['kept', 'recorded', 'later']);
+    w.stop();
+  });
+
+  it('answers whether a file has not had its turn without a new list each time', async () => {
+    const { h, s, w } = pile(3, 10_000);
+    w.start();
+    await h.advance(UPLOAD_DEFAULTS.debounceMs);
+    expect(await w.hasUntried()).toBe(true);
+    expect(s.lists).toBe(1);
+    w.stop();
+  });
+
+  it('leaves a small pile as it was: every pass lists', () => {
+    expect(listPace(499)).toBe(0);
+    expect(listPace(50_000)).toBe(10_000);
   });
 });

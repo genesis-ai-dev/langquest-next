@@ -84,6 +84,7 @@
     "bench:core": "tsx scripts/bench/core.ts",
     "bench:kept": "tsx scripts/bench/kept.ts",
     "bench:server": "tsx scripts/bench/server.ts",
+    "bench:uploads": "tsx scripts/bench/uploads.ts",
     "prepare": "git config core.hooksPath .githooks || true",
     "build:edge": "node scripts/build-edge.mjs",
     "build:jobs": "node scripts/build-jobs.mjs",
