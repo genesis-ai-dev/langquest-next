@@ -12,7 +12,7 @@
     }
   ],
   "assets": {
-    "directory": "./public",
+    "directory": "./generated/public",
     "html_handling": "none",
     "not_found_handling": "none"
   }

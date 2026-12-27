@@ -14,7 +14,7 @@ export const encode = obj => Buffer.from(JSON.stringify(obj, (_, v) =>
   v && typeof v === 'object' && !Array.isArray(v)
     ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v));
 export const read = path => JSON.parse(readFileSync(path));
-export const directory = fileURLToPath(new URL('./public/', import.meta.url));
+export const directory = fileURLToPath(new URL('./generated/public/', import.meta.url));
 const objectName = /^[0-9a-f]{64}\.(json|webp|zip)$/;
 export const credit = {
   original: 'Open Bible Media Library · Frontier R&D · CC0 audio and illustrations · AI-assisted drafts',

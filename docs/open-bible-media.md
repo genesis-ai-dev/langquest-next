@@ -69,7 +69,7 @@ node check.mjs --upgrade
 digest. Compare coverage and credits, then update the approved digest
 and counts in the same change. The check validates the objects and
 rejects extra files. Only a first publication uses `node check.mjs`
-without `--upgrade`. Preserve the generated `public/objects` directory.
+without `--upgrade`. Preserve the generated `generated/public/objects` directory.
 On a new machine recover earlier objects from `/v1/inventory.json` and
 verify their names before deploying. A release replaces the entire static
 site. The upgrade check refuses to omit any preceding object.
