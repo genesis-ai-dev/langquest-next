@@ -24,6 +24,6 @@ describe('a row\'s copy of its audio', () => {
       rows: [{ id: 'a', ref: '2:17', text: 'Ruth gleans in the field.', audio: { hash: H('a'), bytes: 125, format: 'm4a', seconds: 12 } }]
     };
     expect(helpDocError(book)).toBeNull();
-    expect(helpDocError({ ...book, rows: [{ ...book.rows[0], audio: { ...book.rows[0].audio, hash: 'lamp' } }] })).not.toBeNull();
+    expect(helpDocError({ ...book, rows: [{ ...book.rows[0], audio: { ...book.rows[0]!.audio, hash: 'lamp' } }] })).not.toBeNull();
   });
 });
