@@ -62,5 +62,5 @@ async function prepare(catalog, details, dir) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await prepare(...process.argv.slice(2));
+  prepare(...process.argv.slice(2)).catch(error => { console.error(error); process.exitCode = 1; });
 }

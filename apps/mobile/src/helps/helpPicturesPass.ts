@@ -14,7 +14,7 @@ import { referenceUnits } from '../sync/offlineModel';
 import type { LanguageHandle } from '../sync/useLanguage';
 import type { OrgHandle } from '../sync/useOrg';
 import { helpPicturesKnown, setHelpPictures } from './helpPictures';
-import { picturesByChapter, picturesFor, type PictureFile } from './helpPicturesModel';
+import { articlesByChapter, picturesByChapter, picturesFor, type PictureFile } from './helpPicturesModel';
 
 /**
  * One pass: reads only what this phone holds, so it runs offline too. Never throws: a pass that fails is noted and
@@ -51,13 +51,15 @@ async function picturesOfKept(language: LanguageHandle, org: OrgHandle): Promise
         for (const d of item.docs) {
           const doc = await heldDoc(d.hash).catch(() => null);
           if (doc?.format === 'helpBook@1') picturesByChapter(doc, index);
+          if (doc?.format === 'dictionaryPart@1') articlesByChapter(doc, index);
         }
       }
       if (index.size === 0) continue;
       for (const unitId of g.unitIds) {
         const range = unitCoordinates(unitId);
         if (!range) continue;
-        const files = picturesFor(index, range.book, chaptersOf(range)).flatMap((f): GuideFile[] => (isStoredFormat(f.format) ? [{ hash: f.hash, format: f.format, url: f.url }] : []));
+        const files = picturesFor(index, range.book, chaptersOf(range)).flatMap((f): GuideFile[] =>
+          isStoredFormat(f.format) ? [{ hash: f.hash, format: f.format, ...(f.url ? { url: f.url } : {}) }] : []);
         if (files.length) byUnit.set(unitId, files);
       }
     }

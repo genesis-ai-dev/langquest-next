@@ -305,13 +305,32 @@ export function helpCards(c: {
   onLink: (itemId: string, linked: boolean, message: string) => void;
 }): HelpRow[] {
   const studyFor = (itemId: string) => c.studies.get(c.guideFor.get(itemId));
+  // A choice placed by hand always stands on its own. Fill gaps only
+  // from a set the team already follows and has chosen for this language.
+  const fallback = new Set(c.helps.here.flatMap(r => {
+    const sub = c.byId.get(r.itemId)?.it.subscription;
+    return r.why !== 'linked' && sub?.active && sub.sourceOrgId === 'langquest'
+      && ['open-media.pictures.eng', 'open-media.read.eng'].includes(sub.sourceItemId)
+      ? [r.itemId] : [];
+  }));
+  const seen = new Set<string>();
+  const empty = new Set<string>();
+  const pictureKey = (p: PlacedRow) => p.row.pictureFile?.hash ?? p.row.picture;
   const libraryRow = (r: Pick<Reach, 'itemId' | 'kind'>, why: string, shown: boolean): HelpRow => {
     const item = c.byId.get(r.itemId);
     const name = item?.it.name ?? r.itemId;
     const steps = r.kind === 'guide' ? studySteps(studyFor(r.itemId)) : null;
-    const notes = item?.doc?.format === 'helps@1' ? c.notesOf?.(r.itemId) ?? null : undefined;
+    let notes = item?.doc?.format === 'helps@1' ? c.notesOf?.(r.itemId) ?? null : undefined;
     const questions = item?.doc?.format === 'helps@1' && item.doc.kind === 'questions';
     const pictures = item?.doc?.format === 'helps@1' && item.doc.kind === 'pictures';
+    if (shown && notes && fallback.size) {
+      if (pictures && fallback.has(r.itemId)) notes = notes.filter(p => !seen.has(pictureKey(p) ?? ''));
+      if (pictures) for (const p of notes) {
+        const key = pictureKey(p);
+        if (key) seen.add(key);
+      }
+      if (!notes.length && fallback.has(r.itemId)) empty.add(r.itemId);
+    }
     const dictionary = item?.doc?.format === 'dictionary@1';
     const articles = dictionary ? c.articlesOf?.(r.itemId) ?? null : undefined;
     return {
@@ -340,7 +359,9 @@ export function helpCards(c: {
 
   const ownShown = !!c.ownGuide && passageLink(c.state, c.unitId, c.ownGuide) !== false;
   const cards: HelpRow[] = [
-    ...c.helps.here.map((r) => libraryRow(r, whyLabel(r.why), true)),
+    ...[...c.helps.here].sort((a, b) => Number(fallback.has(a.itemId)) - Number(fallback.has(b.itemId)))
+      .map((r) => libraryRow(r, whyLabel(r.why), true))
+      .filter(card => c.canManage || !empty.has(card.key)),
     ...(c.canManage ? c.helps.hidden.map((r) => libraryRow(r, whyLabel(r.why), false)) : []),
     ...(c.ownGuide && (ownShown || c.canManage) ? [libraryRow({ itemId: c.ownGuide, kind: 'guide' }, t('reference.passageText.fromOwn'), ownShown)] : [])
   ];

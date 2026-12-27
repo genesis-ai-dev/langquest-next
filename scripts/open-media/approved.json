@@ -2,5 +2,14 @@
   "root": "b38bd555cd4418c249479eee11be48f94cc04312319a704149ac58f1190ea8cc",
   "subjects": 1238,
   "views": 2297,
-  "episodes": 3125
+  "episodes": 3125,
+  "speech": "ec4eb6426b8907260e83c4f7d31f578dfba422d690f28212e5ed5af9e12e3d25",
+  "previous": {},
+  "hosted": {
+    "open-media.words.eng": "930e5f037433750a871e3b4c5ed5177fe383e613a53c841c4073c2d429850332",
+    "open-media.pictures.eng": "cfb51a3ea58e87cac17a3cfdbf9e0f2c9fd984db66d467461a0e019cd72d174d",
+    "open-media.read.eng": "81f61fb2e0f791883990899ec05652ba855fa408a157e92b6088806f121a8a25",
+    "open-media.speech.eng": "6c5faae288efda5c4b76d67a93ac455534f847f4778b3393351e80f9c57b3b88",
+    "open-media.topics.eng": "012a19fc76abe909549a08a12235d69e21254e668efcff097cf4dd6484e528d9"
+  }
 }

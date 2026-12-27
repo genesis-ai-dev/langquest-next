@@ -68,5 +68,5 @@ async function main(catalog, dir) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await main(process.argv[2], process.argv[3]);
+  main(process.argv[2], process.argv[3]).catch(error => { console.error(error); process.exitCode = 1; });
 }
