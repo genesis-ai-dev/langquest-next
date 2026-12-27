@@ -1150,7 +1150,10 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   happens now pulses, one that waits on a person is amber, one that failed is
   red, and a word at the end says who acts (Nothing for you to do now, Your
   turn, Failed). Under the dot of what happens now stands how long it has
-  run. What to do, the card's pill and the timeline say the same. The dots come from the pull
+  run. What to do, the card's pill and the timeline say the same: an issue that
+  waits on the admin names the action beside its bar ("Waits on you: choose a
+  way", `issueNext`'s `short`), and the note under the pointer holds the whole
+  What to do. The dots come from the pull
   request as GitHub says it (`sources/fixes.ts`: auto-merge, and the checks
   of a pull request whose merge started) and from Claude's run as the page
   reads it; the page draws them again each 2 seconds, and reads the pull

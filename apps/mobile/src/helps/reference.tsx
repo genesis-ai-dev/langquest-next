@@ -5,7 +5,7 @@
 // lit, a note on a verse or a moment, the team's words after the key words
 // when switched on), key words (a tile for each with the team's word, its
 // sheet, add a word), notes, and everything recorded so far.
-import { clockMs, newCommandId, commands, keyTermsFor, keyTermsForUnit, notePart, noteHelp, RECORD_STEP, replyOf, type KeyTermView, type KeyWordDoc, type NoteAnchor, type PassageNote, type PassageState } from '@langquest-next/core';
+import { clockMs, newCommandId, commands, keyTermsFor, keyTermsForUnit, notePart, noteHelp, RECORD_STEP, replyOf, unitParent, type KeyTermView, type KeyWordDoc, type NoteAnchor, type PassageNote, type PassageState } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, type ScrollViewInstance, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -661,7 +661,7 @@ export function AddWordSheet(props: {
   async function save() {
     const state = ctx.language.state;
     if (!state || busy || !ready) return;
-    const book = v.unitId ? state.units[v.unitId]?.parentUnitId ?? v.unitId : null;
+    const book = v.unitId ? unitParent(state, v.unitId) ?? v.unitId : null;
     const duringTakeId = props.draftTakeId ?? v.p?.latest?.takeId;
     setBusy(true);
     try {

@@ -1,6 +1,6 @@
 import {
   buildIndexes, derivePassage, kindOf, languageInfo, LISTENER_KIND, outsideReview, privilegesFor, recordedCard, stepAllowsLinks,
-  type AnyEvent, type LanguageState, type OrgState, type PassageState
+  unitLabel, type AnyEvent, type LanguageState, type OrgState, type PassageState
 } from '@langquest-next/core';
 import { sha256Hex } from './tokens';
 import type { VoiceNote } from './voice';
@@ -137,7 +137,7 @@ export async function linkView(link: ReviewLink, org: OrgState, state: LanguageS
   }
   const kind = kindOf(state, link.kindId);
   return {
-    label: link.label, passage: { label: state.units[link.unitId]?.label ?? link.unitId, path: pathOf(state, link.unitId) },
+    label: link.label, passage: { label: unitLabel(state, link.unitId) ?? link.unitId, path: pathOf(state, link.unitId) },
     language: languageInfo(org, link.languageId)?.name ?? link.languageId,
     kind: { id: kind.id, name: kind.name, description: kind.description }, counts: link.counts, version: v.n, audio,
     expiresAt: link.expiresAt, open

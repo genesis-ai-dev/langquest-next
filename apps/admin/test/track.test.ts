@@ -60,7 +60,7 @@ describe('the dots of an issue', () => {
     expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR_1312, notes: [], track: stopped })).toBe('Claude did not answer your message. Send it again, in the box below.');
     // With the message on the page, one tap sends the same words again.
     expect(logic.issueNext({ way: { tab: 'you' }, pr: PR_1312, notes: [{ ...MERGE_IT, state: 'stopped' }], track: stopped }))
-      .toEqual({ todo: 'Claude did not answer your message. Tap Send it again.', ask: { label: 'Send it again', text: MERGE_IT.text } });
+      .toEqual({ todo: 'Claude did not answer your message. Tap Send it again.', ask: { label: 'Send it again', text: MERGE_IT.text }, short: 'tap Send it again' });
   });
 
   it('says Claude tries again when the run that took a message ended long ago with no answer', () => {
@@ -78,7 +78,7 @@ describe('the dots of an issue', () => {
     const failed = logic.issueTrack({ ...LAN_300, way: { tab: 'claude', pr: { ...pr, checks: 'failed' } }, notes: [] });
     expect(said(failed)[3]).toBe('Checks failed:failed');
     expect(logic.issueNext({ way: { tab: 'claude' }, pr, notes: [], track: failed }))
-      .toEqual({ todo: 'The checks of pull request 1312 failed. Tap Fix the checks.', ask: { label: 'Fix the checks', text: 'Fix the failed checks of pull request 1312.' } });
+      .toEqual({ todo: 'The checks of pull request 1312 failed. Tap Fix the checks.', ask: { label: 'Fix the checks', text: 'Fix the failed checks of pull request 1312.' }, short: 'tap Fix the checks' });
     const merged = logic.issueTrack({ ...LAN_300, way: { tab: 'merged', pr: { number: 1312, state: 'merged', mergedAt: '2026-12-22T01:00:00Z' } }, notes: [] });
     expect(said(merged)).toEqual(['Found:done', 'Fix written:done', 'Merge started:done', 'Checks passed:done', 'Merged:done', 'Live:now']);
     expect(merged.dots[5]!.sub).toBe('goes live by itself');

@@ -1,7 +1,7 @@
 import {
   approvedVersion, buildIndexes, changedKeyTerms, decodeHlc, derivePassage, indexesOf, keyTermView, keyWordFlagOf, kindOf, languageInfo, libraryUnitRange,
   LISTENER_KIND, mayViewLanguage, orgLanguages, passageWork, privilegesFor, recordedCard, releasesOf, stepAllowsLinks,
-  type Card, type KindState, type LanguageState, type OrgState, type PassageState, type Version
+  unitLabel, unitOrder, unitParent, type Card, type KindState, type LanguageState, type OrgState, type PassageState, type Version
 } from '@langquest-next/core';
 import { canRead, canReadValues, coversLanguage, type Grant } from './tokens';
 import { canManage } from './adminView';
@@ -429,13 +429,13 @@ export function languageAccess(grant: Grant, org: OrgState, languageId: string):
 export function pathOf(state: LanguageState, unitId: string): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
-  let parent = state.units[unitId]?.parentUnitId ?? null;
+  let parent = unitParent(state, unitId);
   while (parent && !seen.has(parent)) {
     seen.add(parent);
-    const u = state.units[parent];
-    if (!u) break;
-    out.unshift(u.label);
-    parent = u.parentUnitId;
+    const label = unitLabel(state, parent);
+    if (label === undefined) break;
+    out.unshift(label);
+    parent = unitParent(state, parent);
   }
   return out;
 }
@@ -461,10 +461,10 @@ function summarize(grant: Grant, state: LanguageState, s: PassageState): Passage
   for (const v of s.versions) for (const reg of Object.values(state.releases?.[v.takeId] ?? {})) if (!newest || reg.hlc > newest) newest = reg.hlc;
   return {
     unitId: s.unitId,
-    label: state.units[s.unitId]?.label ?? s.unitId,
+    label: unitLabel(state, s.unitId) ?? s.unitId,
     path: pathOf(state, s.unitId),
     kind: state.units[s.unitId]?.kind ?? 'passage',
-    order: state.units[s.unitId]?.order ?? '',
+    order: unitOrder(state, s.unitId) ?? '',
     reference: referenceOf(s.unitId),
     status: statusOf(s),
     version: v

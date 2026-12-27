@@ -17,7 +17,7 @@ import { formatNumber } from '../i18n/format';
 import { Ico, type IconName } from '../ui/kit';
 import { C, onColor, pressedShade, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
 import { a11yState } from '../ui/a11yModel';
-import { unitTitle, type KindDef, type LanguageState, type PassageGlance } from '@langquest-next/core';
+import { unitTitle, unitTitleRecording, type KindDef, type LanguageState, type PassageGlance } from '@langquest-next/core';
 import type { Ctx } from '../shell/ctx';
 import { passageSummary } from '../i18n/coreText';
 import { MAP_FILTERS, type MapFilter } from '../reference/canon';
@@ -33,6 +33,7 @@ import { useHasStudy } from '../study/useHasStudy';
 import { filterLabel, sentences, type Entry } from './mapModel';
 import { PassageSaveButton } from './NearbySave';
 import { OFFERS_OFFLINE } from '../sync/offersOffline';
+import { TitlePlay } from './TitlePlay';
 
 /** What the "Next" disc's icon says is to be done there, for help mode (rule 3). */
 function nextIconLine(icon: IconName): string | null {
@@ -350,6 +351,8 @@ function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; e
   const marks = hasStepMarks(e.s);
   // With the step marks at the end too, "for you" goes under the title so the title keeps its room.
   const badgeBelow = !!props.mine && marks;
+  // Its title as the team said it (LAN-48), before its download button.
+  const play = unitTitleRecording(props.state, e.unitId) ? <TitlePlay ctx={ctx} state={props.state} unitId={e.unitId} /> : null;
   return (
     <Row testID={`row-${e.unitId}`} label={title} sub={summary} last={props.last} onPress={props.onPress}
       help={rowHelp(e.s, { study: props.study, mine: props.mine, changed: !!props.changed, keyMark: !!props.keyMark })}
@@ -369,8 +372,13 @@ function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; e
         // Its download button at the end, beside the step marks (decisions.md 166).
         right: marks && <PassageMarks s={e.s} />,
         // Or, offline with a teammate in range who holds it, the button that saves it from their phone (2026-11-30).
-        action: <PassageSaveButton ctx={ctx} languageId={ctx.params['languageId'] ?? ctx.languageId} unitId={e.unitId} what={title} testID={`download-${e.unitId}`} />
-      } : marks ? { right: <PassageMarks s={e.s} /> } : {})} />
+        action: (
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            {play}
+            <PassageSaveButton ctx={ctx} languageId={ctx.params['languageId'] ?? ctx.languageId} unitId={e.unitId} what={title} testID={`download-${e.unitId}`} />
+          </View>
+        )
+      } : { ...(marks ? { right: <PassageMarks s={e.s} /> } : {}), ...(play ? { action: play } : {}) })} />
   );
 }
 

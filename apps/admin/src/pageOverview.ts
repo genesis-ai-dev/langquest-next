@@ -118,21 +118,20 @@ function unreadSaid(parts) {
 const RUN_ENDED = /ended before it wrote its verdict/;
 /**
  * The user issues that wait on a person, by what waits (each list is the issues' rows): a fix to read, an
- * issue where Claude stopped, one whose problem is gone from the page, and those where Claude's run ended
- * with no verdict. ways: each issue with its way (pageIssues.ts issueWay) and the agent team's record.
+ * issue where Claude stopped or asks a question, and those where Claude's run ended with no verdict. ways: each issue with its way (pageIssues.ts issueWay) and the agent team's record.
  */
 function issuesYou(ways) {
-  const out = { read: [], stopped: [], gone: [], ended: [] };
+  const out = { read: [], stopped: [], ended: [] };
   for (const w of ways) {
     if (w.way.tab !== 'you') continue;
-    (w.way.gone ? out.gone : w.way.pr ? out.read : w.fix && RUN_ENDED.test(w.fix.why || '') ? out.ended : out.stopped).push(w.row);
+    (w.way.pr ? out.read : w.fix && RUN_ENDED.test(w.fix.why || '') ? out.ended : out.stopped).push(w.row);
   }
   return out;
 }
 /** issuesYou in a few words: "5 fixes to read · 4 where Claude stopped". */
 function issuesYouSaid(y) {
   const n = (list, one, many) => list.length ? list.length + ' ' + (list.length === 1 ? one : many) : '';
-  return [n(y.read, 'fix to read', 'fixes to read'), n(y.stopped, 'where Claude stopped', 'where Claude stopped'), n(y.gone, 'whose problem is gone from the page', 'whose problem is gone from the page'),
+  return [n(y.read, 'fix to read', 'fixes to read'), n(y.stopped, 'where Claude stopped', 'where Claude stopped'),
     n(y.ended, 'where Claude\'s run ended with no answer', 'where Claude\'s run ended with no answer')].filter(Boolean).join(' · ');
 }
 

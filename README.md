@@ -60,6 +60,7 @@ library/             what the LangQuest organization publishes (library/README.m
 e2e/                 browser tests and the tutorial videos (e2e/README.md)
 eval/                evaluations, such as key terms
 scripts/             what the npm scripts run (`npm run help`)
+patches/             our changes to packages' native code, applied by npm ci (docs/decisions/2026-12-26-we-patch-expo-updates-on-iphone.md)
 tools/fia-align/     the Python aligner that makes verse timings for Bible audio (tools/fia-align/README.md)
 docs/                how each part works, plans, reports, decisions (docs/README.md)
 ```

@@ -15,7 +15,7 @@ import { countEvent } from './changes';
  * events. Snapshots are tagged with this; a client only loads snapshots at
  * its own version.
  */
-export const REDUCER_VERSION = 28;
+export const REDUCER_VERSION = 29;
 
 // The revision and the change log live in changes.ts; re-exported for the callers that read them here.
 export { markChanged, stateRevision } from './changes';
@@ -67,6 +67,22 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
 
     case 'v1.BookNameSet':
       lww(state.bookNames ??= {}, event.payload.book, event, event.payload.name);
+      break;
+
+    case 'v1.UnitRenamed':
+      lww(state.unitLabels ??= {}, event.payload.unitId, event, event.payload.label);
+      break;
+
+    case 'v1.UnitPlaced':
+      lww(state.unitPlaces ??= {}, event.payload.unitId, event, { parentUnitId: event.payload.parentUnitId, order: event.payload.order });
+      break;
+
+    case 'v1.UnitTitleSet':
+      lww(state.unitTitles ??= {}, event.payload.unitId, event, event.payload.title);
+      break;
+
+    case 'v1.UnitTitleRecordingSet':
+      lww(state.unitTitleRecordings ??= {}, event.payload.unitId, event, { blobHash: event.payload.blobHash, durationMs: event.payload.durationMs });
       break;
 
     case 'v1.BookNamesSelected': {

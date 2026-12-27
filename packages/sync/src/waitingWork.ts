@@ -47,7 +47,7 @@ function commandsIn(events: readonly AnyEvent[]): Map<string, string> {
 }
 
 /** Events that lay out the passages rather than work in one: dividing a book is one thing done, not a passage each. */
-const LAYOUT = new Set<string>(['v1.UnitAdded', 'v1.UnitHidden']);
+const LAYOUT = new Set<string>(['v1.UnitAdded', 'v1.UnitHidden', 'v1.UnitRenamed', 'v1.UnitPlaced']);
 
 /**
  * This language's waiting work. `events` are this person's own not yet accepted; `files` the

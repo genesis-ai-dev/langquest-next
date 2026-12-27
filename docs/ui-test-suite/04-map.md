@@ -691,3 +691,44 @@ Expected:
   text" with its switch off, then "Save" and "Cancel".
 - Step 4: toast "Saved. This device is updating what it keeps."; the sheet
   shows "Bible text" on, and "On this device" once it is here.
+
+### MAP-038 Folders and lessons are added, moved and removed on the map
+Roles: ADMIN, COORD, TRANS, VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions (in addition to the global ones):
+- "Tessa", a language whose template is an outline with its own words:
+  sections "Clean water" and "Healthy children", each with two lessons.
+
+Steps:
+1. Open Tessa's map. Tap "Add lesson" under "Clean water", type "Store the
+   water" and tap "Add".
+2. Tap "Move or remove". Tap "Good food", then "Move to another place", then
+   "Clean water", then "Done".
+3. Tap "Rest and sleep", then "Remove this item". Tap "Save", then "Remove".
+
+Expected:
+- The buttons say the template's own words ("Add lesson", "Add section"),
+  never "story". Each folder's name has "Rename" beside it.
+- Save names what goes before it is saved. Back with changes not saved asks
+  "Leave without saving?".
+- The map shows the new lesson, the moved one in its new folder, and the
+  removed one no more. Other languages that use the template do not change.
+- TRANS and VIEW see none of these buttons.
+
+### MAP-039 A title in the team's language, typed or said
+Roles: TRANS, COORD, ADMIN, VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions: as MAP-038, for a language where TRANS translates.
+
+Steps:
+1. On the map, tap "Translate titles", then "Boil the water". Type a title
+   and tap "Save and go to the next".
+2. For the next title tap "Record the title", say it, stop, and save.
+3. Go back to the map. Tap ▶ beside the second lesson.
+
+Expected:
+- The list says how many titles are translated, and each row shows the
+  template's title under the team's.
+- The map shows the typed title in place of the template's. The one only said
+  keeps the template's words, and ▶ plays the recording.
+- VIEW does not see "Translate titles".

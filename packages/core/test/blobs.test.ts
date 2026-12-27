@@ -207,6 +207,19 @@ describe('a voice note recorded in a browser keeps its format (decisions.md 58, 
     expect(referencedBlobs(state).get('vn-phone')?.format).toBe('m4a');
   });
 
+  it('sends a title that was said, and brings it to a phone that keeps another passage (LAN-48)', () => {
+    // Why: a title is how someone finds their work, so its recording comes with any passage a phone keeps.
+    const file = 'a'.repeat(64);
+    const said = (hash: string, id: string, n: number): AnyEvent => ({ ...formatSet('x', 'm4a'), id, hlc: `001700000${n}000000:000000:web`, type: 'v1.UnitTitleRecordingSet',
+      payload: { unitId: 'luke2', blobHash: hash, durationMs: hash ? 1500 : 0 } }) as AnyEvent;
+    const stored = { ...formatSet('x', 'm4a'), id: 'st', type: 'v1.BlobStored', actorId: 'service', payload: { hash: file, size: 10 } } as AnyEvent;
+    expect(deriveUploadWork(fold([...buildFixture(), said(file, 't1', 2)]), new Set([file])).some((r) => r.hash === file)).toBe(true);
+    const here = fold([...buildFixture(), said(file, 't1', 2), stored]);
+    expect(deriveDownloadWork(here, new Set(), new Set(['luke1'])).some((r) => r.hash === file)).toBe(true);
+    // Taken off, nothing fetches it.
+    expect(deriveDownloadWork(fold([...buildFixture(), said(file, 't1', 2), stored, said('', 't2', 3)]), new Set(), new Set(['luke1'])).some((r) => r.hash === file)).toBe(false);
+  });
+
   it('uploads and downloads a WAV voice note under its real name', () => {
     const state = fold([...buildFixture(), formatSet('vn-web', 'wav'), comment('vn-web')]);
     expect(deriveUploadWork(state, new Set(['vn-web'])).find((r) => r.hash === 'vn-web')?.format).toBe('wav');
@@ -244,7 +257,7 @@ describe('a voice note recorded in a browser keeps its format (decisions.md 58, 
     expect(named('v1.ReviewRecorded', { commentBlobHash: 'a' })).toEqual(['a']);
     expect(named('v1.RequestMade', { noteBlobHash: 'b' })).toEqual(['b']);
     expect(named('v1.DepartureRecorded', { reasonBlobHash: 'c' })).toEqual(['c']);
-    for (const type of ['v1.NoteAdded', 'v1.ResponseRecorded', 'v1.KeyTermAdjusted', 'v1.MaterialFieldSet'] as const) {
+    for (const type of ['v1.NoteAdded', 'v1.ResponseRecorded', 'v1.KeyTermAdjusted', 'v1.MaterialFieldSet', 'v1.UnitTitleRecordingSet'] as const) {
       expect(named(type, { blobHash: 'd' })).toEqual(['d']);
     }
   });
