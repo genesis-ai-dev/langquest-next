@@ -609,7 +609,7 @@ organization), JSON. `503 {"error"}` when the Worker has no
 | `/api/bible/bibles?lang=fra` | `{ bibles: [BibleSummary] }` |
 | `/api/bible/bibles/:bibleId` | `{ bible: BibleDetail }` |
 | `/api/bible/text/:filesetId/:book/:chapter` | `{ verses: [[verseStart, verseEnd, text], …] }` |
-| `/api/bible/audio/:filesetId/:book/:chapter` | `{ url, durationMs?, bytes?, expiresAt, offline }` (a signed MP3 link without the key; through `/download` when `offline`) |
+| `/api/bible/audio/:filesetId/:book/:chapter` | `{ url, durationMs?, bytes?, expiresAt, offline }` (a signed MP3 link without the key; through `/download` when `offline`). With `?offline=1`, as a phone asks to keep a chapter, `offline: false` means Bible Brain refused: a `/download` that fails is 502, and one with nothing of the chapter 404 |
 | `/api/bible/timestamps/:filesetId/:book/:chapter` | `{ rows: [{ verse, seconds }] }`: FCBH's, or when FCBH has none, the passing chapter LangQuest's batch run made ("Timing jobs", below); 404 when neither has one |
 | `/api/bible/file/:filesetId/:book/:chapter` | the MP3 itself, for a browser to keep (decisions.md 201): only when `/download` allows the fileset (403 otherwise), streamed through and never cached |
 | `/api/bible/sizes/audio/:filesetId/:book` | `{ chapters: [{ chapter, bytes }] }`: each chapter's recording size, the first file FCBH's `/download/{fileset}/{book}` lists for it (one call, kept a week); a file with no size is left out. 403 when `/download` refuses the fileset, 404 when it has nothing of the book |
@@ -635,7 +635,11 @@ How the Worker reads FCBH (`apps/web/worker/bible.ts`):
   are a Bible's details that say a medium may not be kept and a streaming
   link: Bible Brain has refused one machine every Bible for half an hour
   (LAN-517), and a phone told `offline: false` deletes what it kept of the
-  fileset (LAN-558).
+  fileset (LAN-558). For the same reason only a refusal answers `offline:
+  false` to a phone that asks to keep a chapter (`?offline=1`) or to the
+  `file` route: any other failure of `/download` is an error, after which
+  the phone keeps what it has and asks again (LAN-607). A person who only
+  listens then gets the streaming link, which is not cached.
 - **Every call to FCBH has 20 seconds** (`DBP_LIMIT_MS`), its body
   included; a call that takes longer answers 502, like any other FCBH
   failure. The app's client holds each request to its own 2-minute limit
