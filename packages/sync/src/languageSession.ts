@@ -352,6 +352,7 @@ export class LanguageSession {
     this.up = new TransferWorker({
       ...UPLOAD_DEFAULTS,
       ...common,
+      refused: (error) => (error as { refused?: unknown } | null)?.refused === true,
       // Size from the confirmation versus the file here: a mismatch reopens the upload.
       work: () => around('upload', async () => {
         const { whole } = this;

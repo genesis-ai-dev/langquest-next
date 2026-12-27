@@ -39,6 +39,7 @@ export const GROUPS = [
       'test:ui:web': 'the UI test suite on the web export (Playwright)',
       'test:ui:phone': 'the UI test suite on a simulator or emulator (Maestro)',
       'test:ui:build': 'the release app build the phone flows run on',
+      'test:uploads:phone': 'tens of thousands of waiting recordings on an Android emulator, over a slow connection',
       'test:mutation': 'mutation testing over packages/core (Stryker, slow)',
       'test:mutation:sync': 'mutation testing over packages/sync (Stryker, slower: hours)',
       'server-calls': 'every server call that a supported store build makes is still on the server',
@@ -110,6 +111,7 @@ export const GROUPS = [
       'bench:kept': 'passage lines of a language kept on disk',
       'bench:server': "the server's SQL against the local database",
       'bench:uploads': 'a phone with thousands of recordings that wait to upload',
+      'bench:uploads:server': 'waiting recordings sent to the local server for real, over a slow connection',
     },
   },
   {
