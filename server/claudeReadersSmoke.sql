@@ -125,7 +125,7 @@ begin
 end $$;
 
 -- Emails to contact@langquest.org: the privacy policy ("Emails to us") says Claude reads
--- their subject and text only with email addresses and phone numbers taken out. So
+-- their subject and text only with the sender's name, email addresses and phone numbers taken out. So
 -- neither login reads a column of ops.contact_emails that holds what the sender typed or
 -- attached, only masked.contact_emails (LAN-559). A column added to the table later is
 -- held to the same: only the listed columns, which hold no words of the sender, are readable.

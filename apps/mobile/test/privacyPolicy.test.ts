@@ -227,7 +227,7 @@ describe('the privacy policy and emails to the contact address', () => {
 
   it('says in the providers list that Claude may read emails to us, as Emails to us says', () => {
     expect(emailsToUs).toMatch(/Claude, an AI service from Anthropic, reads the subject and text/);
-    expect(providers).toMatch(/Anthropic \([^]*?and the emails to us, without your name or email/);
+    expect(providers).toMatch(/Anthropic \([^]*?and the emails to us, without the name or email address you send them with/);
   });
 
   it('tells a person who asks by email to delete an account that the email itself is kept', () => {
@@ -238,5 +238,36 @@ describe('the privacy policy and emails to the contact address', () => {
 
   it('says how long the mailbox and the copy keep an email', () => {
     expect(keeping).toMatch(/Emails to contact@langquest\.org: in our mailbox at MXroute until LangQuest staff delete them; the copy on the staff page, one year after it arrived\./);
+  });
+});
+
+/**
+ * The privacy policy and what Claude reads of an email to us (LAN-659). The policy promised that a
+ * person's name and phone numbers come out first, while the filter took out no name and few local
+ * numbers. What the filter does is held by server/reportMarksSmoke.sql; here, that every door that
+ * hands an email's words to Claude uses it, and that the policy says what it cannot find.
+ */
+describe('the privacy policy and the emails Claude reads', () => {
+  const sql = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort().map((f) => readFileSync(join(MIGRATIONS, f), 'utf8')).join('\n');
+  /** The newest definition of a function or view, to its end. */
+  const newest = (start: string, end: string) => sql.slice(sql.lastIndexOf(start)).split(end)[0]!;
+
+  it.each([
+    ['the read-only logins', 'create or replace view masked.contact_emails as', ';'],
+    ['the watch', 'create or replace function public.ops_user_issue_watch(', '\n$$;'],
+    ['Turn into an issue', 'create or replace function public.ops_report_for_issue(', '\nend $$;'],
+  ])('takes the sender\'s name out for %s', (_, start, end) => {
+    const door = newest(start, end);
+    expect(door).toContain('ops.contact_emails');
+    expect(door).toMatch(/masked\.email_words\((e\.)?subject, (e\.)?sender_name\)/);
+    expect(door).toMatch(/masked\.email_words\((e\.)?body, (e\.)?sender_name\)/);
+    expect(door).not.toMatch(/masked\.personal\((e\.)?(subject|body)\)/);
+  });
+
+  it('says what is taken out, and that a name or number can stay', () => {
+    const words = policy.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
+    const part = words.split('the email goes to our mailbox at MXroute')[1]?.split('We delete the copy on the staff page')[0] ?? '';
+    expect(part).toContain('takes out the name your email was sent with, email addresses, and numbers that look like phone numbers');
+    expect(part).toContain('It cannot find every name or number');
   });
 });

@@ -16,7 +16,7 @@ begin
   insert into diag.feedback (id, profile_id, kind, body, install_id) values (fb, 'marks-smoke-person', 'idea', 'Add a dark mode', 'inst-marks-1');
   insert into ops.contact_emails (mailbox, uid_validity, uid, received_at, sender_name, sender_email, subject, body)
     values ('contact@langquest.org', 1, 9101, now() - interval '1 hour', 'Ana Sender', 'ana@example.org', 'The app crashes',
-            'Every time I tap Record it closes. Call me on +1 555 123 4567 or write to ana@example.org.')
+            E'Every time I tap Record it closes. Call me on +1 555 123 4567 or write to ana@example.org.\nThanks, ana\nAna Sender, 0712 345 678')
     returning id into mail;
   insert into ops.contact_emails (mailbox, uid_validity, uid, received_at, sender_email, subject, body)
     values ('contact@langquest.org', 1, 9102, now() - interval '2 hours', 'noreply-dmarc@google.com', 'Report domain: langquest.org', 'A report')
@@ -30,6 +30,11 @@ begin
   assert item->'email'->>'subject' = 'The app crashes', 'with its subject';
   assert item::text not like '%ana@example.org%' and item::text not like '%Ana Sender%' and item::text not like '%555 123%', 'never who sent it, addresses and numbers out';
   assert item->'email'->>'body' like '%[email]%' and item->'email'->>'body' like '%[number]%', 'the text says where they were';
+
+  -- The signature under the text too: the sender's name in any case, and a number in a local style (LAN-659).
+  assert item::text !~* '\mana\M' and item::text not like '%Sender%' and item::text not like '%345 678%', 'no signature of who sent it';
+  assert item->'email'->>'body' like E'Every time I tap Record it closes.%Thanks, [name]\n[name], [number]', 'the rest of the text stays';
+  assert (select m.body = item->'email'->>'body' from masked.contact_emails m where m.id = mail), 'a read-only login reads the same words';
 
   -- A mark: the newest row wins, a report's Seen and Done follow it, and Open undoes Done.
   assert public.ops_report_mark('report', fb::text, 'in_progress', 'staff-1') = 'marked', 'marks a report';
@@ -55,6 +60,7 @@ begin
   -- Turn into an issue: what the issue may say (masked, no sender), then the issue kept as the watch keeps one.
   v := public.ops_report_for_issue('email', mail::text);
   assert v->>'subject' = 'The app crashes' and v->>'text' like '%[email]%' and v::text not like '%ana@example.org%', 'the issue gets the text masked';
+  assert v::text !~* '\mana\M' and v::text not like '%Sender%' and v::text not like '%345 678%', 'the issue holds no signature';
   assert v->>'issue' is null, 'in no issue yet';
   assert public.ops_report_for_issue('report', '0f000000-0000-4000-8000-0000000000ff') is null, 'nothing for no report';
   assert public.ops_report_filed('email', mail::text, 'LAN-9101', 'https://linear.app/frontierrandd/issue/LAN-9101', 'The app crashes') = 'filed', 'keeps the issue';
@@ -81,6 +87,27 @@ begin
   update ops.contact_emails set received_at = now() - interval '2 years' where id = other;
   perform ops.contact_emails_expire();
   assert not exists (select 1 from ops.report_marks m where m.source = 'email' and m.item = other::text), 'the marks go with the email';
+end $$;
+
+-- What masked.email_words takes out of an email, and what stays so the problem can still be read (LAN-659).
+do $$ declare c record; got text; begin
+  for c in select * from (values
+    ('0712345678', null, '[number]'), ('Tel:0712 345 678.', null, 'Tel:[number].'), ('(071) 234-5678', null, '[number]'),
+    ('mobile-0712345678', null, 'mobile-[number]'), ('255712345678', null, '[number]'), ('00255 712 345 678', null, '[number]'),
+    ('06 12 34 56 78', null, '[number]'), ('12-34-56-78-90', null, '[number]'), ('8 (912) 345-67-89', null, '[number]'),
+    ('555-1234 or 7123 4567', null, '[number] or [number]'), ('+255 712 345 678', null, '[number]'),
+    ('on 2026-12-21 16:12:41, 21.12.2026, 12/21/2026', null, 'on 2026-12-21 16:12:41, 21.12.2026, 12/21/2026'),
+    ('2025-2026, version 1.24.3, Exodus 12:16-18, 40 verses', null, '2025-2026, version 1.24.3, Exodus 12:16-18, 40 verses'),
+    ('id 12345678-1234-4000-8000-000000000001', null, 'id 12345678-1234-4000-8000-000000000001'),
+    ('I am ANA SENDER.', 'Ana Sender', 'I am [name].'), ('Anagram, banana', 'Ana Sender', 'Anagram, banana'),
+    ('Sender, Ana', '"Sender, Ana"', '[name]'), ('Li says li', 'Li Wei', '[name] says li'), ('O''Brien (x', 'O''Brien (x', '[name] (x'),
+    ('我是张伟明。', '张伟明', '我是[name]。'), ('मैं सीता हूँ', 'सीता', 'मैं [name] हूँ'), ('José wrote', 'José', '[name] wrote'),
+    ('The LangQuest app stops', 'The LangQuest Team', 'The LangQuest app stops'), ('a.b*c', '.*', 'a.b*c'),
+    ('no name given', null, 'no name given'), ('', 'Ana', ''), (null, 'Ana', null)
+  ) as x(t, sender, want) loop
+    got := masked.email_words(c.t, c.sender);
+    if got is distinct from c.want then raise exception 'masked.email_words(%, %) is %, not %', c.t, c.sender, got, c.want; end if;
+  end loop;
 end $$;
 
 -- Nobody signed in reads the marks or marks anything.

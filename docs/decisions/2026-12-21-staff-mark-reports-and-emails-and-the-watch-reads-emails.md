@@ -36,3 +36,10 @@ So:
 
 Reverse if: staff want to answer an email from the dashboard (then a reply needs the mailbox's password in the
 Worker), or the watch's 20 kinds a run fill with emails (then emails get their own limit).
+
+Amended (2026-12-27, issue LAN-659, found by the research team): an email's words reach Claude through
+`masked.email_words`, not `masked.personal` alone. It also takes out the name the email was sent with and phone
+numbers in local styles, which a signature under the text showed until now. The watch, Turn into an issue and
+`masked.contact_emails` all use it (migration `20261227065500_email_names_out.sql`; `server/reportMarksSmoke.sql`
+holds it). No filter finds every name, so the privacy policy now says that other names, and numbers written in an
+unusual way, can stay.
