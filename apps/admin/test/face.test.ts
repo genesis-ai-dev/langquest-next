@@ -14,7 +14,7 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.
 const logic = new Function('esc', `${ISSUE_LOGIC}; return { FACE_LIMITS, sentencesOf, firstSaid, quoteOf, issueTodo, issueNext, todoHtml, issueSoFar, faceHtml, faceWordCount, talkParts };`)(esc) as {
   FACE_LIMITS: { line: number; soFar: number; face: number; title: number };
   sentencesOf: (t: string) => string[]; firstSaid: (t: string) => string; quoteOf: (t: string, n: number) => string;
-  issueTodo: (o: Row) => string; issueNext: (o: Row) => { todo: string; ask: { label: string; text: string } | null };
+  issueTodo: (o: Row) => string; issueNext: (o: Row) => { todo: string; ask: { label: string; text: string } | null; short?: string; ways?: { label: string; text: string }[] };
   todoHtml: (issue: string, next: { todo: string; ask: unknown }) => string; issueSoFar: (o: Row) => string; faceHtml: (f: Face) => string; faceWordCount: (f: Face) => number;
   talkParts: (h: string) => { log: string; box: string; live: string };
 };
@@ -118,9 +118,39 @@ describe('the face of a card', () => {
     expect(logic.todoHtml('LAN-1', { todo: 'Nothing.', ask: null })).toBe('<span class="tsaid">Nothing.</span>');
   });
 
+  // LAN-330, 2026-12-27: Claude's question had three ways, and the page showed only "Gone from the page".
+  it('gives a button for each way of a question Claude asks, also after its last try', () => {
+    const fix = { reason: 'decision', why: 'The repair changes the merge check. 1. Recommended: wait 5.5 hours, then check. 2. Skip until Monday. 3. No change.', plan: { next: 'Read.', tries: 4 } };
+    const next = logic.issueNext({ way: { tab: 'you', gone: true }, fix, notes: [], issue: 'LAN-330' });
+    expect(next.todo).toBe('Choose a way, or write your own answer in the box below.\n1. Recommended: wait 5.5 hours, then check.\n2. Skip until Monday.\n3. No change.');
+    expect(next.short).toBe('choose a way');
+    expect(next.ways!.map((w) => w.label)).toEqual(['Way 1', 'Way 2', 'Way 3']);
+    expect(logic.todoHtml('LAN-330', next)).toContain('data-text="Do way 2: Skip until Monday.">Way 2</button>');
+    // A question with no numbered ways asks for the admin's own words.
+    const open = logic.issueNext({ way: { tab: 'you' }, fix: { reason: 'decision', why: 'Which name do you want?' }, notes: [] });
+    expect([open.todo, open.ways, open.short]).toEqual(['Choose a way, in the box below: Which name do you want?', undefined, 'choose a way']);
+  });
+
+  // LAN-551, 2026-12-27: Claude had offered to close the draft fix as not needed, and the card asked to write it again.
+  it('asks for a yes to the change Claude offered, unless a proven fix is ready to merge', () => {
+    const offer = 'Close the draft fix, pull request 1152. The repair is already live.';
+    const next = logic.issueNext({ way: { tab: 'you' }, pr: PR({ conflict: true }), fix: FIX, notes: [], offer });
+    expect(next.todo).toBe('Claude offers this: Close the draft fix, pull request 1152. Tap Make this change.');
+    expect(next.ask).toEqual({ label: 'Make this change', text: 'Make this change: ' + offer });
+    expect(next.short).toBe('tap Make this change');
+    expect(logic.issueNext({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], offer, canMerge: true, proven: true }).short).toBe('merge pull request 1152');
+  });
+
+  it('has a short action for the timeline only when a person acts', () => {
+    expect(logic.issueNext({ way: { tab: 'nofix' }, notes: [] }).short).toBeUndefined();
+    expect(logic.issueNext({ way: { tab: 'you' }, notes: [] }).short).toBe('tell Claude what to do');
+    expect(logic.issueNext({ way: { tab: 'you', gone: true }, notes: [] }).short).toBe('close it or tell Claude');
+  });
+
   it('writes every What to do in card words, one short line', () => {
     const cases: Row[] = [
-      { way: { tab: 'closed' }, issue: 'LAN-1' }, { way: { tab: 'you', back: true } }, { way: { tab: 'you', gone: true }, issue: 'LAN-1' },
+      { way: { tab: 'closed' }, issue: 'LAN-1' }, { way: { tab: 'you', back: true } }, { way: { tab: 'you', gone: true }, issue: 'LAN-1' }, { way: { tab: 'nofix', gone: true }, issue: 'LAN-1' },
+      { way: { tab: 'you', gone: true }, issue: 'LAN-1', fix: { plan: { next: 'Read.', tries: 3 } } }, { way: { tab: 'you' }, offer: 'Close the draft fix. Nothing changes for translators.' },
       { way: { tab: 'you' }, pr: PR({ conflict: true }) }, { way: { tab: 'claude' }, pr: PR() }, { way: { tab: 'merged' } },
       { way: { tab: 'you' }, pr: PR(), fix: { reason: 'checks' } }, { way: { tab: 'you' }, pr: PR(), canMerge: true }, { way: { tab: 'you' }, pr: PR() },
       { way: { tab: 'you' }, pr: PR(), proven: false }, { way: { tab: 'you' }, pr: PR(), proven: false, fix: { plan: { next: 'Read.' } } },

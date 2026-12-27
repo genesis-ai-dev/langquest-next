@@ -174,6 +174,11 @@ until a person taps Details:
   a button under the line sends them, and the line names the button: "Tap
   Write the fix again." Only a line that needs the person's own words points
   to the box (`docs/decisions/2026-12-22-what-to-do-has-a-button-for-known-words.md`).
+  A question with numbered ways ("1. Wait. 2. Skip.") has a button for each
+  way, and a change Claude offered in its last answer has "Make this change".
+- What you see starts with "Does not show now." when the dashboard does not
+  show the problem at this moment. The pill never says that: it says who acts
+  next.
 - Details is closed at first. It holds the long lines, the steps, the talk
   with Claude, the code detail and the records. The box to tell Claude what
   to do stays in view under Details.

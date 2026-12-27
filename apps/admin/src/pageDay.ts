@@ -43,7 +43,7 @@ const DAY_RANK = { critical: 0, high: 1, ready: 2, ask: 3, medium: 4 };
  */
 function dayIssue(o) {
   const n = o.way.pr && o.way.pr.number, ask = o.next && o.next.ask;
-  if (o.way.tab !== 'you' || !o.issue || o.way.gone) return null;
+  if (o.way.tab !== 'you' || !o.issue) return null;
   const row = { issue: o.issue, title: o.title, group: 'userissues', card: o.issue, pr: n || null, at: o.at || '' };
   // Why, from the card's own line without its last sentence ("Tap Fix the checks.").
   if (n && ask) return { ...row, rank: 'ask', label: ask.label, text: ask.text, why: String(o.next.todo || '').replace(/(^| )Tap [^.]*\.$/, '').trim() || 'Nothing shows yet that the fix works.' };
@@ -94,7 +94,7 @@ function dayRows() {
     if (notes.some((n) => n.state === 'waiting' || n.state === 'working' || n.local)) continue;
     const merge = w.way.tab === 'you' && !(pr && pr.conflict) && !!mergeButton(r.issue, shown, notes);
     const proof = pr ? fixProof(shown) : null;
-    const next = issueNext({ way: w.way, pr, fix: w.fix, notes, issue: r.issue, canMerge: merge, proven: pr ? !!(proof && proof.state === 'proven') : undefined });
+    const next = issueNext({ way: w.way, pr, fix: w.fix, notes, issue: r.issue, canMerge: merge, offer: offerOf(r.issue, notes), proven: pr ? !!(proof && proof.state === 'proven') : undefined });
     rows.push(dayIssue({ way: w.way, issue: r.issue, title: r.title || firstSaid(r.problem), at: r.firstAt, next, merge: merge && !!proof && proof.state === 'proven', change: firstSaid(shown && shown.card && shown.card.solution) }));
   }
   const rd = okData(results, 'research');

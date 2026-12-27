@@ -121,8 +121,8 @@ function issueTrack(o) {
   }
   // The fix.
   if (pr) dots.push({ key: 'fix', words: 'Fix written', sub: 'PR ' + pr.number, state: 'done' });
-  else if (way.gone) dots.push({ key: 'fix', words: 'Problem gone?', sub: 'close it, or tell Claude', state: 'you' });
   else if (way.back) dots.push({ key: 'fix', words: 'Claude looks again', sub: 'next run of the watch', state: 'wait' });
+  else if (writesAgain(fix)) dots.push({ key: 'fix', words: 'Fix', sub: 'Claude writes it again when its turn comes', state: 'wait' });
   else if (planGoing(fix)) dots.push({ key: 'fix', words: 'Claude proves the cause', sub: fix.plan && fix.plan.nextAt ? 'next try ' + trackClock(fix.plan.nextAt, now) : '', state: 'now',
     // Between two tries nothing runs: when the last one ended, not how long one runs.
     ran: fix.plan && howLong(fix.plan.at, now) ? 'last try ' + howLong(fix.plan.at, now) + ' ago' : '' });
@@ -243,7 +243,7 @@ function trackRedraw() {
     if (!card) continue;
     // What to do and its button (pageFace.ts todoHtml), when the card still shows what the page wrote there.
     const dd = card.querySelector('dl.face dd.todo'), was = dd && dd.querySelector('.tsaid');
-    if (was && o.todo && was.textContent === o.todoSaid) { const next = issueNext({ ...o.todo, track: t }); dd.innerHTML = todoHtml(id, next); o.todoSaid = next.todo; }
+    if (was && o.todo && was.textContent === o.todoSaid) { const next = issueNext({ ...o.todo, track: t }); dd.innerHTML = todoHtml(id, next); o.todoSaid = next.todo; o.next = next; }
     const pill = card.querySelector('.ipill');
     if (pill) { const old = pill.querySelector('.tdot'); if (old) old.remove(); pill.insertAdjacentHTML('afterbegin', trackDot(t)); }
   }
