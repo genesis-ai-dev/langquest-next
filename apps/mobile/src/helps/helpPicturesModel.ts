@@ -1,4 +1,4 @@
-import { helpPlace, type HelpBookDoc } from '@langquest-next/core';
+import { helpPlace, type DictionaryPartDoc, type HelpBookDoc } from '@langquest-next/core';
 
 /**
  * The pictures on verses a kept passage takes along (docs/offline-content-plan.md section 8): of each set of pictures
@@ -8,19 +8,32 @@ import { helpPlace, type HelpBookDoc } from '@langquest-next/core';
  * (test/helpPicturesModel.test.ts).
  */
 
-/** A picture's copy as the file store names it, with its address beside it. */
-export interface PictureFile { hash: string; format: string; url: string }
+/** Files on verse helps. Only pictures have a public fallback address. */
+export interface PictureFile { hash: string; format: string; url?: string }
+
+/** A recorded article can sit in several books. Keep its file only where its references meet a kept chapter. */
+export function articlesByChapter(part: DictionaryPartDoc, into: Map<string, PictureFile[]>): void {
+  for (const e of part.entries) {
+    if (!e.audio) continue;
+    for (const ref of e.refs ?? []) {
+      const [book, place] = ref.split(' ');
+      if (book && place) picturesByChapter({ book, rows: [{ id: e.id, ref: place, text: '', audio: e.audio }] }, into);
+    }
+  }
+}
 
 /** The copies a book of rows names, by the chapters its rows are on: "JHN 3". A row with no copy is left out. */
 export function picturesByChapter(book: Pick<HelpBookDoc, 'book' | 'rows'>, into: Map<string, PictureFile[]> = new Map()): Map<string, PictureFile[]> {
   for (const r of book.rows) {
-    if (!r.picture || !r.pictureFile) continue;
+    const source = r.audio ?? (r.picture && r.pictureFile ? r.pictureFile : null);
+    if (!source) continue;
     const p = helpPlace(r.ref);
-    if (!p || p.chapter === 'front') continue;
-    const format = r.pictureFile.format === 'jpeg' ? 'jpg' : r.pictureFile.format;
-    const file: PictureFile = { hash: r.pictureFile.hash, format, url: r.picture };
-    const last = p.kind === 'verses' ? Math.min(p.endChapter, p.chapter + 150) : p.chapter;
-    for (let c = p.chapter; c <= last; c++) {
+    if (!p || (p.chapter === 'front' && !r.audio)) continue;
+    const format = source.format === 'jpeg' ? 'jpg' : source.format;
+    const file: PictureFile = { hash: source.hash, format, ...(r.picture ? { url: r.picture } : {}) };
+    const first = p.chapter === 'front' ? 1 : p.chapter;
+    const last = p.kind === 'verses' ? Math.min(p.endChapter, first + 150) : first;
+    for (let c = first; c <= last; c++) {
       const key = `${book.book} ${c}`;
       const at = into.get(key);
       if (!at) into.set(key, [file]);

@@ -78,6 +78,34 @@ const doc = (format: string, name: string, language: string, extra: object = {})
 const shared = (item_id: string, name: string, org_name: string) => ({ org_id: 'langquest', item_id, name, org_name, latest_hash: `s-${item_id}` }) as unknown as SharedItem;
 
 describe('newLanguageOffers', () => {
+  it('suggests only the official pictures, words and reading, leaving speech optional', () => {
+    const pictures = 'open-media.pictures.eng';
+    const words = 'open-media.words.eng';
+    const read = 'open-media.read.eng';
+    const speech = 'open-media.speech.eng';
+    const topics = 'open-media.topics.eng';
+    const docs: Record<string, LibraryDoc> = {
+      ['s-' + pictures]: doc('helps@1', 'Images', 'eng', { kind: 'pictures' }),
+      ['s-' + words]: doc('material@1', 'Words', 'eng', { kind: 'key_terms' }),
+      ['s-' + read]: doc('helps@1', 'Read', 'eng', { kind: 'notes' }),
+      ['s-' + speech]: doc('helps@1', 'Listen', 'eng', { kind: 'notes' }),
+      ['s-' + topics]: doc('dictionary@1', 'Topics', 'eng', { kind: 'articles' })
+    };
+    const material = {
+      own: [], sets: [], doc: (h: string) => docs[h] ?? null, readsAll: ['fra', 'eng'],
+      others: [pictures, words, read, speech, topics].map(id => shared(id, id, 'LangQuest'))
+    };
+    const offers = newLanguageOffers(material);
+    expect(offers.items).toHaveLength(5);
+    expect(offers.suggested).toEqual(new Set([pictures, words, read].map(id => 'langquest/' + id)));
+    expect(newLanguageOffers({ ...material, readsAll: ['fra'] }).items).toEqual([]);
+    expect(newLanguageOffers({ ...material, others: material.others.map(s => ({ ...s, org_id: 'copy' })) }).suggested.size).toBe(0);
+    const own = [true, false].map(active => ({
+      name: pictures, itemId: String(active), current: 's-' + pictures,
+      subscription: { sourceOrgId: 'langquest', sourceItemId: pictures, active }
+    }));
+    expect(newLanguageOffers({ ...material, others: [], own }).suggested).toEqual(new Set(['true']));
+  });
   const docs: Record<string, LibraryDoc> = {
     h1: doc('source@1', 'Berean', 'eng'), h2: doc('source@1', 'World English Bible', 'eng'), h3: doc('material@1', 'Notes', 'eng', { kind: 'note' }),
     h4: doc('study@1', 'FIA study guides (English)', 'eng'),

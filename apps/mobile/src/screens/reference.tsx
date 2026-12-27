@@ -55,6 +55,7 @@ import { teamLanguage, teamLanguages, languageLabel } from '../reference/languag
 import { termsInText } from '../recording/workspaceModel';
 import { HelpCard, PassageTextBar, WordChip } from '../helps/helps';
 import { NotesSheet } from '../helps/NotesSheet';
+import { KeptPictures } from '../helps/KeptPictures';
 import { DictionarySheet } from '../helps/lazyDictionary';
 import type { ArticleAt } from '../helps/DictionarySheet';
 import { articleTermId, articlesHere, dictionariesOf, dictionaryBooks, firstSentence, wordLabel } from '../reference/dictionaryModel';
@@ -835,6 +836,7 @@ export function PassageReference(ctx: Ctx) {
                 </View>
               </View>
             ) : null}
+            {c.shown && c.pictures && c.notes ? <KeptPictures notes={c.notes} /> : null}
             {c.notes ? (
               <View style={{ flexDirection: 'row' }}>
                 {c.questions
