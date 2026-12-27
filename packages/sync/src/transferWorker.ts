@@ -43,7 +43,7 @@ interface TransferWorkerOptions {
   concurrency: number;
   /**
    * Go from one file at a time up to `concurrency` only while the connection
-   * keeps up (`Lanes`). Left out: always as many as `concurrency` allows.
+   * keeps up (`AtOnce`). Left out: always as many as `concurrency` allows.
    */
   widening?: boolean;
   /**
@@ -96,13 +96,13 @@ export class TransferWorker {
   private listNow = false;
   /** Files on their way now, and how many may be. */
   private readonly moving = new Set<string>();
-  private readonly lanes: Lanes;
+  private readonly atOnce: AtOnce;
   private readonly now: () => number;
   private readonly setTimer: (fn: () => void, ms: number) => unknown;
   private readonly clearTimer: (id: unknown) => void;
 
   constructor(private readonly o: TransferWorkerOptions) {
-    this.lanes = new Lanes(Math.max(1, o.concurrency), o.widening ?? false);
+    this.atOnce = new AtOnce(Math.max(1, o.concurrency), o.widening ?? false);
     this.now = o.now ?? (() => Date.now());
     this.setTimer = o.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
     this.clearTimer = o.clearTimer ?? ((id) => clearTimeout(id as ReturnType<typeof setTimeout>));
@@ -126,7 +126,7 @@ export class TransferWorker {
   /** Retry everything now: clears waits, keeps failure counts. */
   trigger(): void {
     for (const a of this.attempts.values()) a.nextAttemptAt = 0;
-    this.lanes.goOn();
+    this.atOnce.goOn();
     this.listNow = true;
     this.requestPass(0);
   }
@@ -250,8 +250,8 @@ export class TransferWorker {
 
   /** Send files until as many are on their way as may be. Asked before each file: a pull may have started since the last. */
   private sendMore(): void {
-    while (!this.stopped && this.next < this.queue.length && this.moving.size < this.lanes.width && this.o.isOnline() && !this.held()) {
-      const pause = this.lanes.pausedUntil - this.now();
+    while (!this.stopped && this.next < this.queue.length && this.moving.size < this.atOnce.width && this.o.isOnline() && !this.held()) {
+      const pause = this.atOnce.pausedUntil - this.now();
       if (pause > 0) { this.requestPass(pause); return; }
       void this.send(this.queue[this.next++]!);
     }
@@ -268,7 +268,7 @@ export class TransferWorker {
       } finally {
         this.o.budget?.release(bytes);
       }
-      this.lanes.went(this.now() - started);
+      this.atOnce.went(this.now() - started);
       // Success is not completion: only the server's confirmation removes
       // it from work(). Grace prevents hammering while that round-trips.
       this.attempts.set(ref.hash, { failures: 0, nextAttemptAt: this.now() + this.o.graceMs });
@@ -276,7 +276,7 @@ export class TransferWorker {
       if (this.waiting.has(ref.hash)) this.done += 1;
       this.publish(Math.max(0, this.listed - this.done));
     } catch (err) {
-      if (!this.o.refused?.(err)) this.lanes.failed(this.now());
+      if (!this.o.refused?.(err)) this.atOnce.failed(this.now());
       const prev = this.attempts.get(ref.hash) ?? { failures: 0, nextAttemptAt: 0 };
       const failures = prev.failures + 1;
       const wait = this.o.backoffMs[Math.min(failures, this.o.backoffMs.length) - 1] ?? 0;
@@ -328,7 +328,7 @@ const PAUSES_MS = [5_000, 10_000, 20_000, 40_000, 60_000] as const;
  * failed in seconds, and every file of it then waited out its own backoff with the connection long
  * back (LAN-58). So failures in a row pause the files not yet tried.
  */
-class Lanes {
+class AtOnce {
   private now: number;
   private inARow = 0;
   private pauses = 0;

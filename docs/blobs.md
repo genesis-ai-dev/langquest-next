@@ -61,7 +61,7 @@ below was earned in production there.
    weak phone (a phone's upload here is read from disk by the system). Uploads
    start with one, take one more after each file that went in under 4 s, one
    fewer after one that took over 10 s, and half after a failure, so a poor
-   connection carries one at a time (`Lanes`,
+   connection carries one at a time (`AtOnce`,
    `docs/decisions/2026-12-27-a-phone-sends-up-to-five-recordings-at-once.md`).
    Tune upward only from measurements on a representative
    device. Debounce 2 s up, 0.5 s down. A 60 s periodic tick as the
