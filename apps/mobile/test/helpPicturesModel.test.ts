@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { picturesByChapter, picturesFor } from '../src/helps/helpPicturesModel';
+import { articlesByChapter, picturesByChapter, picturesFor } from '../src/helps/helpPicturesModel';
 
 // The pictures on verses a kept passage takes along (docs/offline-content-plan.md section 8).
 
@@ -12,6 +12,22 @@ describe('pictures by chapter', () => {
     row('boat@6:16-7:1', '6:16-7:1', H('c')), row('plain@2:1', '2:1'), { id: 'note', ref: '3:16', text: 'A note' }, row('odd', 'nowhere', H('d'))
   ] };
   const index = picturesByChapter(book);
+
+  it('takes only the chosen chapters’ discussions, once per hash', () => {
+    const audio = { hash: H('d'), format: 'm4a' as const, bytes: 300, seconds: 2 };
+    const files = picturesByChapter({ book: 'JHN', rows: [
+      { id: 'intro', ref: 'front:intro', text: 'Introduction', audio },
+      { id: 'part', ref: '2:21-3:4', text: 'Listen', audio: { ...audio, hash: H('e') } }
+    ] });
+    articlesByChapter({ format: 'dictionaryPart@1', deps: [], entries: [
+      { id: 'a', headword: 'Temple', body: 'Read', refs: ['JHN 3:3', 'MRK 2:7'], audio },
+      { id: 'b', headword: 'Unplaced', body: 'Search', audio: { ...audio, hash: H('f') } }
+    ] }, files);
+    expect(picturesFor(files, 'JHN', [1])).toEqual([{ hash: H('d'), format: 'm4a' }]);
+    expect(picturesFor(files, 'JHN', [2, 3]).map(f => f.hash)).toEqual([H('e'), H('d')]);
+    expect(picturesFor(files, 'MRK', [2]).map(f => f.hash)).toEqual([H('d')]);
+    expect(picturesFor(files, 'MRK', [1])).toEqual([]);
+  });
 
   it('gives a passage LangQuest\'s copies of the pictures on its chapters, each once, with the address beside', () => {
     expect(picturesFor(index, 'JHN', [1])).toEqual([{ hash: H('a'), format: 'jpg', url: 'https://ubs.test/lamp@1:4.jpg' }]);

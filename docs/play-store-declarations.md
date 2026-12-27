@@ -116,10 +116,19 @@ nobody signed in, tap Scan a code on Sign In and scan it."
 | Users interact or exchange content | Yes (recordings, reviews and comments within an organization; on Android, Share nearby also passes them between the phones of members of the same organization, who could already see them, which changes no answer) |
 | Reporting and blocking | In the app: anyone can report a version, review, note, join request or person, and block a person; moderators and LangQuest staff act on reports, and the Terms of Use forbid objectionable content (decisions.md 48) |
 | Interactions limited to invited people | Yes: only members an organization's admin invited or approved. Anyone with an account can send an organization a join request with a short message, seen only by its admins |
-| Online content not in the download | Yes: source Bible audio, library templates, flows and reference material, and each team's synced work. No AI-generated content, news, film, music or shopping |
+| Online content not in the download | Yes. Source Bible audio, library templates, flows, reference material and each team's synced work. Open Bible Media includes previously published AI-assisted illustrations, transcripts and recorded discussions. |
 | Everything else (drugs, gambling, crude language, purchases, location sharing) | No |
 
 Expected rating: about Teen / 12+ with "Users Interact".
+
+Before release, review **App content → Content ratings** against the
+illustrations, including any weapons or depictions of violence. The earlier
+answers above describe text and audio. Check any question about AI content
+against the published collection. People cannot generate content with this
+feature. See [Google's guidance on existing AI content](https://support.google.com/googleplay/android-developer/answer/14094294).
+The reader uses existing storage, playback and sharing. A missing picture
+can load from the public media host by file hash. This adds no permission,
+account field, playback history or advertising identifier.
 
 ## Data safety
 
@@ -280,8 +289,7 @@ Clean up (decisions.md 179) takes background noise out of a part on the
 phone, when the person asks for it: DeepFilterNet 3, an 8.6 MB file in the
 app beside the speech model, run by the same ONNX Runtime (1.22.0, so the
 telemetry above stays out). It removes noise from the person's own
-recording; it makes no new content, so "No AI-generated content" above
-still holds. The cleaned part is uploaded like any other part, as the same
+recording. It makes no new content. The cleaned part is uploaded like any other part, as the same
 kind of voice recording, so the "Voice or sound recordings" answer is
 unchanged. It needs no permission and sends nothing of its own, so no Play
 Console answer changes.
