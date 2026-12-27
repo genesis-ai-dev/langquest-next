@@ -38,6 +38,14 @@ export function commandsOf(eventIds: readonly string[]): Map<string, string> {
   return new Map([...keys].map(([id, key]) => [id, rootOf(key)]));
 }
 
+/** The commands of one reading of the waiting events, worked out once: the same reading is counted again each time the files change. */
+const commandsRead = new WeakMap<readonly AnyEvent[], Map<string, string>>();
+function commandsIn(events: readonly AnyEvent[]): Map<string, string> {
+  let known = commandsRead.get(events);
+  if (!known) commandsRead.set(events, known = commandsOf(events.map((e) => e.id)));
+  return known;
+}
+
 /** Events that lay out the passages rather than work in one: dividing a book is one thing done, not a passage each. */
 const LAYOUT = new Set<string>(['v1.UnitAdded', 'v1.UnitHidden']);
 
@@ -69,7 +77,7 @@ function placed(state: LanguageState | null, events: readonly AnyEvent[]):
     if ('take' in of && takes.has(of.take)) return takes.get(of.take)!;
     return state ? passageInMemory(state, of) : 'unitId' in of ? of.unitId || null : null;
   };
-  const commandOf = commandsOf(events.map((e) => e.id));
+  const commandOf = commandsIn(events);
   const commands = new Map<string, Set<string>>();
   for (const e of events) {
     const command = commandOf.get(e.id)!;
