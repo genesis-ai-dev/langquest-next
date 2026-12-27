@@ -30,6 +30,10 @@ LangQuest publishes no question sets: a team writes its own on each check
 
 ## What it publishes
 
+The [Open Bible Media import](../docs/open-bible-media.md) publishes five
+separate resources under `open-media.*.eng`. It shares the seed's publisher,
+version events and file store. The regular seed needs no media cache.
+
 Item ids are `langquest.<kind>.<slug>`:
 
 - `langquest.versification.<code>`: each versification.

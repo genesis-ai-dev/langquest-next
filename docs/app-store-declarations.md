@@ -19,6 +19,18 @@ in App Store Connect before that change merges.
 
 First filled in: 2026-11-16, Carl Sauder, with Claude.
 
+## Open Bible Media
+
+Before release, review **App Information → Age Ratings** for weapons,
+violence and mature themes in the illustrations and discussions. Check
+**Content Rights** for the published illustrations and adapted links.
+Check [regional requirements for religious and AI content](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information)
+if distributing in China mainland. The library offers fixed AI-assisted
+media. It adds no generator, advertising or account fields. Downloads use
+existing storage and playback. A public picture fallback requests a file
+by hash. The app sends no credentials or work to the public catalog.
+No new permission or App Privacy data type is expected.
+
 ## Permissions the app asks for
 
 The words iOS shows in each prompt are `ios.infoPlist` in `apps/mobile/app.json`.

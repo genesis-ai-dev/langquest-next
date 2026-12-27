@@ -2,6 +2,12 @@
 
 Kind: reference
 
+When your team reads English, **New language** suggests Open Bible Media
+pictures, illustrated words and transcripts when the library offers them.
+You can clear each choice. You can add recordings and topics separately.
+Existing languages keep their choices. See [Open Bible Media](./open-bible-media.md)
+for the files a phone keeps, the sources and how to publish a version.
+
 Everything a translator consults beside the recorder: Bible text and audio
 to read and hear, study guides (FIA and guides an organization writes), and
 notes for translators. Decision 62 in `docs/decisions.md` says why it is

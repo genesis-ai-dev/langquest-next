@@ -387,8 +387,18 @@ select pg_temp.body('K', format('{"deps":[],"format":"material@1","kind":"key_te
 select set_config('request.jwt.claim.sub', 'alice', false);
 select pg_temp.put('libA', 'G');
 select pg_temp.put('libA', 'K');
+select pg_temp.body('verse-media', format('{"book":"RUT","deps":[],"format":"helpBook@1","rows":[{"id":"barley","picture":"https://example.org/barley.webp","pictureFile":{"format":"webp","hash":"%s"},"ref":"2:17","text":"Barley"},{"audio":{"bytes":100,"format":"m4a","hash":"%s","seconds":5},"id":"discussion","ref":"2:1-23","text":"Discussion"}]}',
+  repeat('6', 64), repeat('7', 64)));
+select pg_temp.put('libA', 'verse-media');
 select set_config('request.jwt.claim.sub', '', false);
 do $$ declare f text := 'libA/_org/'; begin
+  if public._library_media_readable(f || repeat('6', 64) || '.webp', 'carol') then raise exception 'a picture before adoption'; end if;
+  perform public._library_grant('libC', pg_temp.h('verse-media'));
+  if not public._library_media_readable(f || repeat('6', 64) || '.webp', 'carol')
+     or not public._library_media_readable(f || repeat('7', 64) || '.m4a', 'carol')
+     or public._library_media_readable(f || repeat('7', 64) || '.m4a', 'bob')
+     or has_function_privilege('authenticated', 'public._help_files_named(text)', 'execute')
+     then raise exception 'only a reader of the book gets its files'; end if;
   if public._library_media_readable(f || repeat('3', 64) || '.mp3', 'carol') then raise exception 'a guide file before the guide was given'; end if;
   perform public._library_grant('libC', pg_temp.h('G'));
   perform public._library_grant('libC', pg_temp.h('K'));

@@ -87,6 +87,10 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
 // A web export numbers its modules by their paths, so a file of it changes
 // only when what is in it does (scripts/lastingModules.cjs).
 if (process.env.WEB_EXPORT === '1') {
+  // The web page loads scripts as UTF-8. Keep multilingual text in that
+  // encoding instead of spending six bytes per escaped character. Let the
+  // minifier write both the code and its matching source map.
+  config.transformer.minifierConfig.output.ascii_only = false;
   const { moduleIds } = require('./scripts/lastingModules.cjs');
   config.serializer.createModuleIdFactory = () => moduleIds(path.resolve(__dirname, '../..'));
 }
