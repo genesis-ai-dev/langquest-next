@@ -87,10 +87,17 @@ describe('where a user issue is', () => {
     expect(logic.issueWay(issue(), [pr(7, 'open', ['LAN-9'])])).toMatchObject({ tab: 'you', pill: 'Waits on you', level: 'you', at: 4, pr: { number: 7 } });
   });
 
-  it('waits on a person to close it when the page does not show its problem now and no fix waits', () => {
+  // Caleb Koster, 2026-12-27: five issues had the pill "Gone from the page" on Waits on you. Two waited on his answer,
+  // three on Claude, and nothing said which.
+  it('says who acts next when the page does not show its problem now, and keeps that as a fact beside it', () => {
     // docs/decisions/2026-12-14-an-issue-card-says-when-its-problem-is-gone.md
     const gone = issue({ keys: ['ops:worker-build-failed:langquest-next'], gone: true });
-    expect(logic.issueWay(gone, [])).toMatchObject({ tab: 'you', pill: 'Gone from the page', level: 'you', at: 3, pr: null, gone: true });
+    expect(logic.issueWay(gone, [])).toMatchObject({ tab: 'nofix', pill: 'No fix yet', at: 3, pr: null, gone: true });
+    expect(logic.issueWay(gone, [], [], { decision: 'none', reason: 'decision', why: 'Choose.' })).toMatchObject({ tab: 'you', pill: 'Waits on you', gone: true });
+    const plan = { next: 'Claude writes the fix again.', tries: 1 };
+    expect(logic.issueWay(gone, [], [], { decision: 'none', reason: 'unconfirmed', plan })).toMatchObject({ tab: 'nofix', pill: 'Claude proves the cause', gone: true });
+    // The reviewer refused the fix: Claude writes it again, and no longer proves the cause (LAN-300).
+    expect(logic.issueWay(gone, [], [], { decision: 'none', reason: 'reviewer', plan })).toMatchObject({ tab: 'nofix', pill: 'Claude acts next', level: 'claude' });
     // A fix that waits keeps its way: the card says the problem is gone above it.
     expect(logic.issueWay(gone, [pr(7, 'open', ['LAN-9'])])).toMatchObject({ tab: 'you', pill: 'Waits on you', pr: { number: 7 } });
     expect(logic.issueWay({ ...gone, state: 'Deploying' }, [])).toMatchObject({ tab: 'merged' });
@@ -106,6 +113,14 @@ describe('where a user issue is', () => {
     const merged = [pr(5, 'merged', ['LAN-9'], '2026-11-12T00:00:00Z'), pr(6, 'merged', ['LAN-9'], '2026-11-14T00:00:00Z')];
     expect(logic.issueWay(issue({ state: 'Deploying' }), merged)).toMatchObject({ tab: 'merged', pill: 'Merged', at: 5, pr: { number: 6 } });
     expect(logic.issueWay(issue({ state: 'Deploying' }), [...merged, pr(7, 'open', ['LAN-9'])])).toMatchObject({ tab: 'you', pr: { number: 7 } });
+  });
+
+  // LAN-552, 2026-12-27: its fix 1362 merged, and the page said "Waits on you" for 1360, the draft fix of LAN-551.
+  it('is merged when its own fix merged, also while another issue\'s open pull request names it', () => {
+    const prs = [pr(5, 'merged', ['LAN-9'], '2026-11-12T00:00:00Z'), pr(7, 'open', ['LAN-8', 'LAN-9'])];
+    expect(logic.issueWay(issue({ state: 'Deploying' }), prs, [], { decision: 'merge', pr: 5 })).toMatchObject({ tab: 'merged', pr: { number: 5 } });
+    expect(logic.issueWay(issue({ state: 'Deploying' }), prs, [], { decision: 'waits', pr: 7 })).toMatchObject({ tab: 'you', pr: { number: 7 } });
+    expect(logic.issueWay(issue({ state: 'Todo' }), prs, [], { decision: 'merge', pr: 5 })).toMatchObject({ tab: 'you', pr: { number: 7 } });
   });
 
   it('follows Linear: a merged pull request that names an issue Linear still has open was a part of the work', () => {
@@ -258,8 +273,9 @@ describe('the cards', () => {
     const words = { problem: 'The build failed.', solution: 'Run the build again.', keys: ['ops:worker-build-failed:langquest-next'], gone: true };
     draw.fixes({ state: 'ok', data: { prs: [] } });
     const html = draw.userIssuesHtml({ issues: [issue(words)], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
-    expect(html).toContain('<h5 class=\"imh\">Next</h5><p class="inext"><b>The problem is not on this page now, and no pull request fixed it. Close LAN-9 if it is done, or tell Claude what to do.</b></p></div>');
-    expect(html).not.toContain('Run the build again.</div>');
+    expect(html).toContain('<h5 class=\"imh\">Next</h5><p class="inext"><b>The problem is not on this page now, and no pull request fixed it, so it can come back.</b></p>Run the build again.</div>');
+    expect(html).toContain('<dt>What you see</dt><dd><b class="fst">Does not show now.</b>The build failed.</dd>');
+    expect(html).toContain('Nothing. The problem does not show now. Claude looks for its cause when its turn comes.');
     draw.fixes({ state: 'ok', data: { prs: [pr(7, 'open', ['LAN-9'])] } });
     expect(draw.userIssuesHtml({ issues: [issue(words)], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null }))
       .toContain('<h5 class=\"imh\">Next</h5><p class="inext"><b>The problem is not on this page now. Pull request 7 still waits, to stop it coming back.</b></p>PR 7 waits on a developer\'s merge.');

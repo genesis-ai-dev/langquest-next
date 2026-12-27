@@ -44,3 +44,15 @@ Caleb knows; Waits on you is where a person acts).
 Reverse if: gone cards pile up on Waits on you and nobody closes them in a
 week. Then the watch closes an issue whose lines stayed gone past two of
 their checks, with no pull request open, and says so on the card.
+
+Amended (2026-12-27, Caleb Koster): "Gone from the page" is no longer a pill,
+and such an issue no longer waits on a person for that reason alone. Caleb saw
+five issues with it on the timeline and could not tell what it meant or what
+he had to do. Two of them hid a question that Claude had asked him (LAN-312,
+LAN-330), and three waited on Claude (LAN-300, LAN-596, LAN-644): the fix team
+takes an issue in its order whether or not its line shows. Now the pill says
+who acts next, as for every other issue. That the problem does not show stays
+on the card as a fact: "Does not show now." starts What you see, and Next says
+that no pull request fixed it, so it can come back. When Claude stopped, What
+to do still offers to close the issue. Still nothing closes an issue only
+because its line went away.
