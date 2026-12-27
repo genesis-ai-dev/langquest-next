@@ -44,6 +44,7 @@ const SAMPLES: Record<string, string> = {
   '.gitignore|.dev.vars.*': 'apps/web/.dev.vars.production',
   '.gitignore|apps/invite-email/worker-configuration.d.ts': 'apps/invite-email/worker-configuration.d.ts',
   '.gitignore|apps/web/dist/': 'apps/web/dist/index.html',
+  '.gitignore|scripts/open-media/public/': 'scripts/open-media/public/v1/latest.json',
   '.gitignore|.glance/': '.glance/state.json',
   '.gitignore|apps/mobile/credentials.json': 'apps/mobile/credentials.json',
   '.gitignore|*.p12': 'apps/mobile/dist.p12',
