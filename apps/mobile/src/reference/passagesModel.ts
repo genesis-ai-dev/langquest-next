@@ -17,6 +17,7 @@ import { bestGuide } from '../study/guideMatch';
 import type { IconName } from '../ui/kit';
 import { coverage, type Reach, type ReachWhy } from './coverage';
 import { chosenGuideLanguage, chosenOnly, noGuideInLine } from './guideSets';
+import { followedMedia, mediaRank } from './openMediaModel';
 import { docLanguage, languagesLine } from './languages';
 import { refKindLabel, sourceFacts, sourceSummary, type RefKind } from './model';
 import { offeredGuideSources } from './offered';
@@ -48,20 +49,30 @@ export function offeredAmong(orgRecs: Parameters<typeof recommendedFor>[0], stat
   return new Map([...recommendedFor(orgRecs, state)].filter(([id]) => have.has(id)));
 }
 
+function parentsOf(state: LanguageState, unitId: string) {
+  const out: string[] = [];
+  let at = unitParent(state, unitId);
+  while (at && out.length < 20) { out.push(at); at = unitParent(state, at); }
+  return out;
+}
+
+/** The team's choices plus placements by hand here or on a parent. */
+export function passageChoices(org: OrgState | null, state: LanguageState | null, unitId: string) {
+  const chosen = new Set(recommendedFor(org?.recommendations, state).keys());
+  if (state) for (const id of [unitId, ...parentsOf(state, unitId)]) {
+    for (const item of linkedTo(state, id)) chosen.add(item);
+  }
+  return chosen;
+}
+
 /** Coverage of a language's passages by these items, with the language's links and hides. */
 export function coverageFor(state: LanguageState, passages: LanguagePassages, offered: Map<string, RecommendationSource>, rows: RefItem[], get: Get, honourHides = true) {
-  const parents = (unitId: string) => {
-    const out: string[] = [];
-    let at = unitParent(state, unitId);
-    while (at && out.length < 20) { out.push(at); at = unitParent(state, at); }
-    return out;
-  };
   return coverage({
     passages: passages.passages, versification: passages.versification, offered,
     docs: new Map(rows.map((r) => [r.it.itemId, r.doc])), get,
     link: (u, i) => (honourHides ? passageLink(state, u, i) : passageLink(state, u, i) === true ? true : undefined),
     linkedHere: (u) => linkedTo(state, u),
-    ancestors: parents
+    ancestors: id => parentsOf(state, id)
   });
 }
 
@@ -296,6 +307,9 @@ export function helpCards(c: {
   byId: Map<string, RefItem>; studies: { get(hash: string | null | undefined): LibraryDoc | null | undefined };
   guideFor: Map<string, string>; verseText: string; get: Get; detail: (bibleId: string) => Parameters<typeof sourceFacts>[2];
   notes: PassageNote[]; inApp: MaterialView[]; termsHere: Pick<KeyTermView, 'termId' | 'term'>[];
+  languages?: readonly string[];
+  /** Present only when a held recording should win over a network request. */
+  heldAudio?: (hash: string) => boolean;
   /** Each set of notes' notes on this passage, by item id (`notesHere`); null while they load. */
   notesOf?: (itemId: string) => readonly PlacedRow[] | null | undefined;
   /** Each dictionary's articles on this passage, by item id (reference/dictionaryModel.ts `articlesHere`); null while they load. */
@@ -307,12 +321,29 @@ export function helpCards(c: {
   const studyFor = (itemId: string) => c.studies.get(c.guideFor.get(itemId));
   // A choice placed by hand always stands on its own. Fill gaps only
   // from a set the team already follows and has chosen for this language.
-  const fallback = new Set(c.helps.here.flatMap(r => {
-    const sub = c.byId.get(r.itemId)?.it.subscription;
-    return r.why !== 'linked' && sub?.active && sub.sourceOrgId === 'langquest'
-      && ['open-media.pictures.eng', 'open-media.read.eng'].includes(sub.sourceItemId)
-      ? [r.itemId] : [];
+  const media = new Map(c.helps.here.map(r => {
+    const item = c.byId.get(r.itemId);
+    return [r.itemId, followedMedia(item?.it.subscription, item?.doc)] as const;
   }));
+  const rank = (r: Reach) => {
+    const m = media.get(r.itemId);
+    return !m || r.why === 'linked' ? -1 : mediaRank(m.language, c.languages ?? []);
+  };
+  const ordered = [...c.helps.here].sort((a, b) => rank(a) - rank(b));
+  const fallback = new Set(ordered.filter(r => rank(r) >= 0).map(r => r.itemId));
+  const local = new Set<string>();
+  if (c.heldAudio) for (const r of ordered) {
+    if (media.get(r.itemId)?.kind !== 'speech') continue;
+    for (const { row } of c.notesOf?.(r.itemId) ?? []) {
+      if (row.audio && c.heldAudio(row.audio.hash)) local.add(row.id);
+    }
+  }
+  const available = new Set<string>();
+  for (const r of ordered) {
+    const source = media.get(r.itemId);
+    if (source && c.notesOf?.(r.itemId)?.length) available.add(source.kind);
+  }
+  const used = new Set<string>();
   const seen = new Set<string>();
   const empty = new Set<string>();
   const pictureKey = (p: PlacedRow) => p.row.pictureFile?.hash ?? p.row.picture;
@@ -323,7 +354,23 @@ export function helpCards(c: {
     let notes = item?.doc?.format === 'helps@1' ? c.notesOf?.(r.itemId) ?? null : undefined;
     const questions = item?.doc?.format === 'helps@1' && item.doc.kind === 'questions';
     const pictures = item?.doc?.format === 'helps@1' && item.doc.kind === 'pictures';
+    const source = media.get(r.itemId);
+    const fill = shown && fallback.has(r.itemId);
+    // A missing book can stay missing for weeks offline. Leave its
+    // controls with the admin and show the reader the usable alternative.
+    if (fill && source && notes === null && available.has(source.kind)) empty.add(r.itemId);
     if (shown && notes && fallback.size) {
+      // A translation shares its episode id. The audio and the text
+      // can each have a different best available language.
+      if (source && !pictures) {
+        notes = notes.filter(({ row }) => {
+          const id = source.kind + '/' + row.id;
+          if (fill && (used.has(id) || (source.kind === 'speech' && local.has(row.id)
+            && (!row.audio || !c.heldAudio?.(row.audio.hash))))) return false;
+          used.add(id);
+          return true;
+        });
+      }
       if (pictures && fallback.has(r.itemId)) notes = notes.filter(p => !seen.has(pictureKey(p) ?? ''));
       if (pictures) for (const p of notes) {
         const key = pictureKey(p);
@@ -332,7 +379,15 @@ export function helpCards(c: {
       if (!notes.length && fallback.has(r.itemId)) empty.add(r.itemId);
     }
     const dictionary = item?.doc?.format === 'dictionary@1';
-    const articles = dictionary ? c.articlesOf?.(r.itemId) ?? null : undefined;
+    let articles = dictionary ? c.articlesOf?.(r.itemId) ?? null : undefined;
+    if (shown && source?.kind === 'topics' && articles) {
+      articles = articles.filter(a => {
+        const id = 'topics/' + a.id;
+        if (fill && used.has(id)) return false;
+        used.add(id);
+        return true;
+      });
+    }
     return {
       key: r.itemId, order: ORDER[r.kind], icon: refIcon(r.kind), name, shown,
       sub: [
@@ -359,7 +414,7 @@ export function helpCards(c: {
 
   const ownShown = !!c.ownGuide && passageLink(c.state, c.unitId, c.ownGuide) !== false;
   const cards: HelpRow[] = [
-    ...[...c.helps.here].sort((a, b) => Number(fallback.has(a.itemId)) - Number(fallback.has(b.itemId)))
+    ...ordered
       .map((r) => libraryRow(r, whyLabel(r.why), true))
       .filter(card => c.canManage || !empty.has(card.key)),
     ...(c.canManage ? c.helps.hidden.map((r) => libraryRow(r, whyLabel(r.why), false)) : []),

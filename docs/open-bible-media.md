@@ -8,7 +8,7 @@ organization names, language work or device identifiers.
 
 ## What a reader relies on
 
-- The only moving entry point a reader needs is `GET /v1/latest.json`.
+- English readers continue to use `GET /v1/latest.json`.
   It returns `{version: 1, root}`. Keep its ETag for `If-None-Match`.
   After a 304 or the same root hash, a reader with a complete copy stops.
 - Every local object reference has `path`, `sha256` and `bytes`. Fetch
@@ -54,6 +54,50 @@ mirror. LangQuest pins a separately reviewed root in
 verifiable public release pointer remains future work. A phone uses its
 organization's authorized library and the normal verified nearby transfer.
 
+## Read one or more languages
+
+`GET /v1/languages.json` uses the same version, root and ETag rules.
+The root indexes `languages` by edition code. Each entry has a display
+`name`, a BCP 47 `tag`, counts of `labels`, `transcripts` and `recordings`,
+and a `manifest` reference. English points to the unchanged v1 root.
+A reader that already knows a code can revalidate just
+`/v1/languages/<code>.json`. Its `root` is that manifest. Its `base` is the
+English root containing the shared images.
+
+Each additional manifest names its language, tag, name, credit, version,
+`groups`, `labels` and `packs.pocket`. A missing group, label, transcript
+or recording means the edition lacks it. Each label group has `language`
+and `labels` keyed by subject. Each label has a title and may include a
+description and captions keyed by view number. Keep the picture and its
+hash even when nobody has supplied a title. The catalog's `art` ZIP holds
+the shared covers and subject index. The additional ZIPs contain text
+and metadata. Each uses the same verified, resumable pieces as English.
+
+```js
+import { reader } from './scripts/open-media/client.mjs';
+
+const client = reader('./cache');
+const release = await client.languages();
+const order = ['fr-CA', 'sw', 'en'];
+const text = await client.editions(release, order, 'RUT');
+const audio = await client.editions(release, order, 'RUT', 'audio');
+const flora = await client.editions(release, order, 'flora', 'pictures');
+```
+
+The reader matches codes or tags and tries the parent of a regional tag.
+It never guesses another script. It resolves each episode by id and each
+picture by subject. Text and audio can use different languages. An audio
+result identifies a publisher variant. It does not download the recording.
+The text reader verifies the selected transcripts. Read one with
+`client.json(item.transcript)`. Unknown kinds and variants remain optional.
+An incompatible root requires a new version and path.
+
+For disconnected use, open `reader('./cache', fetch, { offline: true })`.
+Calling `languages()` and repeating the same selection uses its last
+verified release, even after an interrupted update. A caller that passes
+an explicit pointer always reads that release. A missing cached translation
+can fall back to another cached language. No offline call uses the network.
+
 ## Build and publish
 
 Use a fresh private cache for each source snapshot. Save the live
@@ -67,14 +111,45 @@ the source revision and review flags before approving a new digest.
 cd scripts/open-media
 node pictures.mjs "$CACHE/catalog.json" "$SITE/details.json" "$CACHE/pictures"
 node release.mjs "$CACHE" "$SITE"
+node acai.mjs "$ENTITIES/acai" "$CACHE/editions"
+node editions.mjs "$CACHE/editions"
 node check.mjs --upgrade
 ../../node_modules/.bin/wrangler deploy -c wrangler.jsonc --dry-run
 ../../node_modules/.bin/wrangler deploy -c wrangler.jsonc
 ```
 
-`CACHE` and `SITE` are absolute paths. The release command prints the
-digest. Compare coverage and credits, then update the approved digest
-and counts in the same change. The check validates the objects and
+`CACHE`, `SITE` and `ENTITIES` are absolute paths. The ACAI exporter
+checks the source revision, matches subject identifiers and writes one
+private JSON file per edition. Run it after approving the English root.
+Review the second root and pin it as `languages` in `approved.json`.
+Keep all published editions and tags when rebuilding this index.
+
+Additional profiles use this shape. This example is a test fixture.
+
+```json
+{
+  "language": "fra",
+  "tag": "fr",
+  "name": "Français",
+  "credit": "Test",
+  "labels": { "flora:Barley": { "title": "Orge" } },
+  "episodes": [
+    { "id": "f-rut-1-1", "title": "Premier", "lines": [["A", "Bonjour"]] }
+  ]
+}
+```
+
+Use the actual subject and episode ids from the source release. An
+existing episode inherits its placement. A new one needs its kind and
+either a book and reference or a topic subject. A recording can omit
+`lines`. Give it positive integer `seconds` and an HTTPS variant with
+role `original` and type `audio/mp4`. Add other encodings as variants.
+Each edition code starts with three lowercase letters and may include
+lowercase script or region subtags. Reserve `eng` and `zxx` for the base
+and caption-free pictures.
+
+The release command prints the digest. Compare coverage and credits,
+then update the approved digest and counts in the same change. The check validates the objects and
 rejects extra files. Only a first publication uses `node check.mjs`
 without `--upgrade`. Preserve the generated `generated/public/objects` directory.
 On a new machine recover earlier objects from `/v1/inventory.json` and
@@ -90,6 +165,13 @@ verified root while keeping the complete inventory.
 
 ## What a team sees in LangQuest
 
+The first multilingual release adds 19 editions of picture labels and
+illustrated words, including separate Simplified and Traditional Chinese.
+The ACAI source supplies 23,522 names and 23,370 descriptions. Each
+edition covers 1,238 subjects. A name stands in for a missing caption.
+The ZIPs range from 47,906 to 64,162 bytes per edition. All reuse the
+same 6,336,479-byte cover ZIP. Discussions remain in English.
+
 The official publisher offers five independent choices for English readers.
 **New language** suggests the first three. An admin can change each choice
 and add any of them to an existing language.
@@ -101,6 +183,18 @@ and add any of them to an existing language.
 | Transcripts | 66 book introductions and 2,609 passage discussions | A phone can read the chosen parts without the recordings. |
 | Recordings | Those introductions and discussions as mono AAC | An optional download takes the chosen chapters. Play can request a missing recording. |
 | Topics | 450 searchable discussions with transcripts and recordings | One article per part. Only an explicit reference places one on a passage. |
+
+**New language** suggests each available picture set, illustrated word
+list and transcript in the team's reference languages. Where several
+scripts share a language, it suggests one and offers the others. It
+suggests caption-free pictures (`zxx`) if no selected edition covers all
+subjects. An existing team can change these choices in **Reference material**.
+
+Among active official subscriptions chosen for the team, a reader's
+**Languages I know** come first, followed by the team's main and additional
+reference languages. Each picture, word, discussion and article can fall
+back separately. Offline, an available recording takes priority. The
+app never adds an unchosen English subscription to fill a gap.
 
 A recorded discussion never replaces Scripture audio. **What helps here**
 keeps the team's other sources first within each kind. It skips duplicate
@@ -132,6 +226,21 @@ npx tsx scripts/open-media/publish.ts \
   --entities "$ENTITIES" --speech "$CACHE/speech"
 ```
 
+For one additional edition, use `--language fra` with the same entities.
+For all additional editions and caption-free pictures use the following.
+
+```sh
+npx tsx scripts/open-media/publish.ts \
+  --entities "$ENTITIES" --language localized
+```
+
+When adding translated recordings, supply each reviewed
+`<id>.source.m4a` in a new directory for that edition. Run
+`node scripts/open-media/speech.mjs <profile.json> <directory>`.
+Pin its approved index under `audio[code]`. Pass the directory as
+`--speech` for one edition, or its parent for a batch with one folder
+per code. A publisher never fetches a URL from a translation profile.
+
 This reads the local stack and checks every file and document. Run the
 local Worker and add `--publish` for a rehearsal. Repeat the command and
 check for zero uploads and zero new events. For the hosted comparison,
@@ -149,6 +258,6 @@ After the migration and reader ship, publish with the owner's approval
 from a clean checkout at current main. Use both `--hosted` and `--publish`.
 The importer checks the pins and uploads missing files first. It stores
 dependencies before their parents and publishes the versions together.
-It then reads all five versions back. After interruption repeat the same
+It then reads every selected version back. After interruption repeat the same
 command. Existing versions remain readable. A correction gets a new
 version. Never remove an object while a supported client can name it.
