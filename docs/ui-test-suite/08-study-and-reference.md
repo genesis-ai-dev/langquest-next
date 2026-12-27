@@ -750,6 +750,22 @@ Expected:
 - Each time the part is chosen, and the words scroll up just enough to show the whole button under it: "Add a note on 15:14", "Add a note", "Add a note on 15:25" (LAN-646: the divider cut the button off, or hid it).
 - A part whose button already fits does not move. A second tap on the part takes the button away and moves nothing.
 
+### STUDY-040 The play button of a key word is a button of its own in every list
+Roles: REV, TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- A key-word list of the organization's own with the word "robe" is in use and linked to the Peer check. LANG-A has a said word for it, "kanzu", tied to P-SUBMITTED's Version 1, and TRANS left a spoken note on it.
+
+Steps:
+1. REV: do the Peer check of P-SUBMITTED, open the list under "For Peer check", and tap "Play your word for robe".
+2. TRANS: on "All key words", search "robe" and play it the same way.
+3. TRANS: open "robe", and tap "Play the note".
+4. TRANS: tap "Change or add a word", type a new word, and tap "Play the word" under "Instead of".
+
+Expected:
+- Each play button is under its row's words, and a screen reader (VoiceOver, TalkBack, or a browser's) stops at it as a button of its own, after the row (LAN-629: it was inside the row's button, so a screen reader passed over it).
+- Each tap plays the recording and opens or picks nothing: the row does that.
+
 ### STUDY-090 An admin offers a guide set in two languages
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 

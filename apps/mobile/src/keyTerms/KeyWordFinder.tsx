@@ -153,10 +153,10 @@ function KeyWordResultRow(props: { ctx: Ctx; result: KeyWordResult<KeyTermView>;
           <View style={styles.marks}>
             {r.own ? <Badge label={t('keyTerms.search.ours')} tone="green" /> : null}
             {r.from ? <Badge label={shortName(r.from.list)} tone="brand" /> : null}
-            {r.own && voice ? <OurWord ctx={props.ctx} hash={voice} term={r.own.term} language={props.language} /> : null}
           </View>
         </View>
-      )} />
+      )}
+      {...(r.own && voice ? { belowAction: <OurWord ctx={props.ctx} hash={voice} term={r.own.term} language={props.language} /> } : {})} />
   );
 }
 

@@ -11,7 +11,7 @@ import { t } from '../i18n';
 import { Banner, GhostBtn, Ico, LinkBtn, PrimaryBtn, Row, Sheet } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { useFreshStart } from '../ui/useFreshStart';
-import { C, space } from '../ui/theme';
+import { C } from '../ui/theme';
 
 type LicenseSheetMode = 'choose' | 'open' | 'view';
 
@@ -84,7 +84,8 @@ export function LicenseSheet(props: {
                 onPress={pickable ? () => setPicked(option.license) : undefined}
                 right={locked ? <Ico name="lock" size={18} color={C.faint} />
                   : selected ? <Ico name="check" size={22} color={C.primary} /> : <View style={{ width: 22 }} />}
-                below={selected ? <LicenseMeans license={option.license} /> : undefined} />
+                below={selected ? <Text style={txt.sm}>{choice.means}</Text> : undefined}
+                {...(selected && option.url ? { belowAction: <ReadLicense url={option.url} /> } : {})} />
             );
           })}
         </View>
@@ -98,15 +99,9 @@ export function LicenseSheet(props: {
   );
 }
 
-/** What a license allows, in a sentence, with its full text a tap away. */
-function LicenseMeans(props: { license: License }) {
-  const info = LICENSE_INFO[props.license];
-  return (
-    <View style={{ gap: space.xs, alignItems: 'flex-start' }}>
-      <Text style={txt.sm}>{licenseText(props.license).means}</Text>
-      {info.url ? <LinkBtn label={t('shell.license.read')} help={t('shell.license.readHelp')} onPress={() => void Linking.openURL(info.url!)} /> : null}
-    </View>
-  );
+/** A license's full text, a tap away. */
+function ReadLicense(props: { url: string }) {
+  return <LinkBtn label={t('shell.license.read')} help={t('shell.license.readHelp')} onPress={() => void Linking.openURL(props.url)} />;
 }
 
 /** The row that shows the license and opens the sheet. */

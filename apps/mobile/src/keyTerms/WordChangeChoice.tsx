@@ -27,7 +27,7 @@ export function WordChangeChoice(props: { ctx: Ctx; words: readonly TermWord[]; 
           help={t('keyTerms.marks.insteadHelp')} onPress={() => props.onChange(w.id)}
           leading={<Lead icon="swap" />}
           right={<Radio on={props.value === w.id} />}
-          {...(w.voice ? { below: <AudioClip language={props.ctx.language} hashes={[w.voice]} label={t('keyTerms.marks.playWord')} /> } : {})} />
+          {...(w.voice ? { belowAction: <AudioClip language={props.ctx.language} hashes={[w.voice]} label={t('keyTerms.marks.playWord')} /> } : {})} />
       ))}
       <Row testID="as-well-as" role="radio" selected={props.value === AS_WELL} label={t('keyTerms.marks.asWell')} sub={words.map(wordName).join(', ')}
         help={t('keyTerms.marks.asWellHelp')} onPress={() => props.onChange(AS_WELL)} last

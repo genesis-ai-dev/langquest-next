@@ -180,7 +180,7 @@ Expected:
   - "CC BY 4.0" is ticked and shows "Anyone may use, adapt and sell your work for any purpose, as long as they credit you." with "Read the license".
   - The amber banner "People outside can hear your team" / "Anyone will be able to listen to your recordings. If a voice could put someone at risk, keep your work closed." shows.
   - Every licence except "All rights reserved" shows this banner.
-- Step 3 opens the licence's page in the browser.
+- Step 3 opens the licence's page in the browser. "Read the license" is a button of its own under the ticked licence, not inside its radio, so a screen reader reaches it (LAN-629).
 - Step 4: the sheet closes. The row reads "Any use, with credit" / "CC BY 4.0", with a globe icon. Its accessibility label is still "License: CC BY 4.0. Any use, with credit".
 - Step 5: the row reads "All rights reserved" again. Before the organization exists, the choice can be closed again.
 

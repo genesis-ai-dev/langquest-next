@@ -12,6 +12,7 @@ import {
   issueInvite, newAccount, openFresh, openNew, paste, projectListing, quiet, settled, signInWithForm, type Fresh
 } from './auth-helpers';
 import { signIn } from './fixture';
+import { nestedControls } from './17-a11y-helpers';
 import { back, button, byId, expect, expectSyncIdle, expectToast, field, languageArrived, primary, screenText, tab, tabsShown, test, text, useWorld } from './support';
 
 const world = useWorld();
@@ -264,6 +265,8 @@ test('NOORG-008 Choosing who may use the work', async ({ page, context }) => {
     await expect(text(page, 'People outside can hear your team')).toBeVisible();
   }
   await radios.nth(4).click();
+  // The link is a button of its own under the picked license, not inside its radio, where a screen reader never reaches it.
+  expect.soft(await nestedControls(page)).toEqual([]);
   const [licence] = await Promise.all([context.waitForEvent('page'), button(page, 'Read the license').click()]);
   expect(licence.url()).toMatch(/creativecommons\.org\/licenses\/by\/4\.0/);
   await licence.close();

@@ -15,12 +15,13 @@
 // Bible Brain key (STUDY-030, STUDY-031's Bible Brain half) say so and skip.
 import type { Locator, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { commands, derivePassage } from '@langquest-next/core';
+import { checkHelpSpecs, commands, derivePassage } from '@langquest-next/core';
 import { button, byId, deviceEvents, expect, expectSent, expectStill, expectSyncIdle, field, languageOnDevice, primary, screenText, test, text } from './support';
 import { projectionPass } from './pass-helpers';
 import { recordButton, publishButton, recordParts } from './06-recording-helpers';
-import { GLOSSARY_WORD, offerStudyWorld, OWN_BIBLE } from './study-helpers';
-import { act, device, langAs, open, openLabel, openRecord, recordedFor, sawToast, uploadVoice, useRunWorld, visible } from './reviewing-helpers';
+import { nestedControls } from './17-a11y-helpers';
+import { GLOSSARY_WORD, KEY_WORD_LIST, offerKeyWordList, offerStudyWorld, OWN_BIBLE } from './study-helpers';
+import { act, device, doCheck, langAs, open, openLabel, openRecord, recordedFor, sawToast, uploadVoice, useRunWorld, visible } from './reviewing-helpers';
 
 // One world for the run, kept when a failed test restarts the worker (reviewing-helpers.ts useRunWorld).
 const world = useRunWorld('08-study', offerStudyWorld);
@@ -863,4 +864,62 @@ test('STUDY-039 The note button under a part tapped at the foot of the pane show
   await tabChip(page, 'Bible').click();
   await tapAtTheFoot(page, button(page, /^Verse 15:25\. /));
   await whole(button(page, 'Add a note on 15:25'));
+});
+
+test('STUDY-040 The play button of a key word is a button of its own in every list, beside the row that opens the word', async ({ page, browser }) => {
+  const w = world();
+  // The organization's list is on the Peer check; the team has a said word for its one word, and a spoken note on it.
+  await offerKeyWordList(w);
+  const { itemId, name, word } = KEY_WORD_LIST;
+  const [said, note] = [await uploadVoice(w, 'TRANS'), await uploadVoice(w, 'TRANS')];
+  const trans = await langAs(w, 'TRANS');
+  const wordTerm = `${itemId}:${word.id}`;
+  const { unitId } = w.passages['P-SUBMITTED'];
+  await act(trans, (s) => commands(s).defineKeyTerm({ commandId: randomUUID(), termId: wordTerm, term: word.term, gloss: word.gloss, unitScope: [s.units[unitId]!.parentUnitId!], rendering: 'kanzu', note: '', blobHash: said.hash }), 'TRANS says "robe"');
+  await act(trans, (s) => commands(s).linkKeyTerms({ commandId: randomUUID(), takeId: derivePassage(s, unitId).latest!.takeId, termIds: [wordTerm] }), 'TRANS ties "robe" to the version');
+  await act(trans, (s) => commands(s).addNote({ commandId: randomUUID(), unitId, anchor: { kind: 'term', termId: wordTerm }, blobHash: note.hash }), 'TRANS says a note on "robe"');
+  await act(await langAs(w, 'COORD'), (s) => checkHelpSpecs(s, { commandId: randomUUID(), kindId: 'peer', help: { itemId }, linked: true }), 'COORD links the list to the Peer check');
+  // A screen reader stops at the outer of two buttons, so no other may hold a play button (a switch row's drawn switch is not one).
+  const alone = async (on: Page, where: string) => expect.soft((await nestedControls(on)).filter((x) => x.startsWith('Play ')), where).toEqual([]);
+  // The play button plays, and does not open its row.
+  const plays = async (on: Page, play: string, pause: string) => {
+    await button(on, play).click();
+    await expect(button(on, pause)).toBeVisible();
+    await button(on, pause).click();
+  };
+
+  // The reviewer's sheet of the list, from the check.
+  const rev = await device(browser, w, 'REV');
+  await openRecord(rev.page, w, 'P-SUBMITTED');
+  await doCheck(rev.page, 'peer').click();
+  await button(rev.page, new RegExp(`^${name}`)).click();
+  await expect(button(rev.page, 'Play your word for robe')).toBeVisible();
+  await alone(rev.page, 'the check\'s key words');
+  await plays(rev.page, 'Play your word for robe', 'Pause your word for robe');
+  await rev.context.close();
+
+  // What a search on the Key Words screen finds.
+  await open(page, w, 'TRANS');
+  await openRecord(page, w, 'P-SUBMITTED');
+  await button(page, 'Versions and history').click();
+  await button(page, 'Edit').click();
+  await expect(recordButton(page)).toBeVisible();
+  await tabChip(page, 'Key words').click();
+  await button(page, 'All key words').click();
+  await field(page, 'Search terms').fill('robe');
+  await expect(text(page, 'Ours')).toBeVisible();
+  await alone(page, 'a search on Key Words');
+  await plays(page, 'Play your word for robe', 'Pause your word for robe');
+
+  // The word's page: a spoken note, then "Instead of" its word when another is added.
+  await button(page, /^robe/).first().click();
+  await expect(button(page, 'Play the note')).toBeVisible();
+  await alone(page, 'the word\'s notes');
+  await plays(page, 'Play the note', 'Pause');
+  await button(page, 'Change or add a word').click();
+  await field(page, 'New word (optional)').fill('joho');
+  await expect(button(page, 'Play the word')).toBeVisible();
+  await alone(page, 'the choice of Instead of');
+  await plays(page, 'Play the word', 'Pause');
+  await expect(visible(page.getByRole('radio', { name: /^Instead of/ })).first(), 'playing the word picks nothing').toHaveAttribute('aria-checked', 'false');
 });

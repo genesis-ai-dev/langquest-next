@@ -44,7 +44,7 @@ describe('a download button sits beside its row, never inside it (LAN-158, LAN-4
   });
 });
 
-describe('a control sits beside a row that is tapped, never inside it (LAN-158, LAN-423, LAN-495, LAN-496)', () => {
+describe('a control sits beside a row that is tapped, never inside it (LAN-158, LAN-423, LAN-495, LAN-496, LAN-629)', () => {
   // A Row with onPress draws its `right` and `below` inside its own button, and an ItemCard that opens draws its
   // `trailing` inside its open button: a control there is read by a screen reader as part of the row, and the person
   // never reaches it alone (axe: nested-interactive). Row's `action` and `belowAction`, and ItemCard's `action`, put it beside.
@@ -81,8 +81,42 @@ describe('a control sits beside a row that is tapped, never inside it (LAN-158, 
     walk(src);
     return out;
   }
+  /** Pressable only while help mode is on, and then the row it is in is explained, not opened. */
+  const HELP_ONLY = new Set(['HelpInfo']);
+  const sources = files(SRC).filter((f) => f.endsWith('.tsx')).map((f) => ts.createSourceFile(f, readFileSync(f, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+  /** Every component by name, with its file: a slot often draws one that holds the button (`AudioClip`, `OurWord`). */
+  const components = new Map<string, ts.FunctionDeclaration[]>();
+  for (const src of sources) {
+    for (const st of src.statements) if (ts.isFunctionDeclaration(st) && st.name && /^[A-Z]/.test(st.name.text)) components.set(st.name.text, [...(components.get(st.name.text) ?? []), st]);
+  }
+  const holds = new Map<ts.FunctionDeclaration, boolean>();
+  /** Whether a component draws a control of its own, itself or in a component it draws. The one in the same file wins over another file's of that name. */
+  function holdsControl(tag: string, from: ts.SourceFile): boolean {
+    if (HELP_ONLY.has(tag)) return false;
+    const named = components.get(tag) ?? [];
+    const own = named.filter((c) => c.getSourceFile() === from);
+    return (own.length ? own : named).some((c) => {
+      const known = holds.get(c);
+      if (known !== undefined) return known;
+      holds.set(c, false); // One that draws itself.
+      const walk = (n: ts.Node): boolean => {
+        if (ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) {
+          const inner = n.tagName.getText();
+          const p = props(n);
+          if (inner === 'Pressable' || (BUTTONS.has(inner) && !drawnOnly(n))) return true;
+          // A Row or ItemCard is a control only with its tap.
+          if (TAPPED[inner] ? p.has(TAPPED[inner].tap) : !BUTTONS.has(inner) && holdsControl(inner, c.getSourceFile())) return true;
+        }
+        return ts.forEachChild(n, (x) => walk(x) || undefined) ?? false;
+      };
+      const found = !!c.body && walk(c.body);
+      holds.set(c, found);
+      return found;
+    });
+  }
+  const drawnOnly = (n: ts.JsxOpeningLikeElement) => n.attributes.properties.some((a) => ts.isJsxAttribute(a) && a.name.getText() === 'drawnOnly');
   /**
-   * The control a slot draws, if any: a kit button (a Toggle only drawn, as a switch row has, is not one), one kept in
+   * The control a slot draws, if any: a kit button (a Toggle only drawn, as a switch row has, is not one), a component that holds one, one kept in
    * a name, or what the caller hands in (`props.x`) and the slot draws as it is, which may be one.
    */
   function control(n: ts.Node, values: Map<string, ts.Node[]>, drawn: boolean, seen = new Set<string>()): string | null {
@@ -90,9 +124,8 @@ describe('a control sits beside a row that is tapped, never inside it (LAN-158, 
     const first = (ns: readonly ts.Node[], d: boolean) => ns.reduce<string | null>((hit, c) => hit ?? go(c, d), null);
     if (ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) {
       const tag = n.tagName.getText();
-      const onlyDrawn = n.attributes.properties.some((a) => ts.isJsxAttribute(a) && a.name.getText() === 'drawnOnly');
       // An attribute is not drawn as it is (`ctx={props.ctx}`), but a button given in one is still found.
-      return BUTTONS.has(tag) && !onlyDrawn ? tag : first(n.attributes.properties, false);
+      return (BUTTONS.has(tag) || holdsControl(tag, n.getSourceFile())) && !drawnOnly(n) ? tag : first(n.attributes.properties, false);
     }
     if (ts.isJsxElement(n)) return go(n.openingElement, false) ?? first(n.children, true);
     if (ts.isJsxFragment(n)) return first(n.children, true);
@@ -106,11 +139,13 @@ describe('a control sits beside a row that is tapped, never inside it (LAN-158, 
     if (ts.isConditionalExpression(n)) return go(n.condition, false) ?? go(n.whenTrue, drawn) ?? go(n.whenFalse, drawn);
     if (ts.isBinaryExpression(n)) return go(n.left, drawn && n.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken) ?? go(n.right, drawn);
     if (ts.isArrayLiteralExpression(n)) return first(n.elements, drawn);
+    // The name of a property or an attribute is not a name of the file (`joins.rows` is not `const rows`).
+    if (ts.isPropertyAccessExpression(n)) return go(n.expression, false);
+    if (ts.isPropertyAssignment(n) || ts.isJsxAttribute(n)) return go(n.initializer, false);
     return ts.forEachChild(n, (c) => go(c, false) ?? undefined) ?? null;
   }
   it('no Row with onPress, nor ItemCard that opens, draws a control inside its own button', () => {
-    const inside = files(SRC).filter((f) => f.endsWith('.tsx')).flatMap((f) => {
-      const src = ts.createSourceFile(f, readFileSync(f, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const inside = sources.flatMap((src) => {
       const values = valuesOf(src);
       const found: string[] = [];
       const visit = (n: ts.Node): void => {
@@ -119,7 +154,7 @@ describe('a control sits beside a row that is tapped, never inside it (LAN-158, 
           const p = props(n);
           for (const slot of p.has(part.tap) ? part.inside : []) {
             const what = p.has(slot) ? control(p.get(slot)!, values, true) : null;
-            if (what) found.push(`${relative(SRC, f)}:${src.getLineAndCharacterOfPosition(n.getStart()).line + 1} ${slot}: ${what}`);
+            if (what) found.push(`${relative(SRC, src.fileName)}:${src.getLineAndCharacterOfPosition(n.getStart()).line + 1} ${slot}: ${what}`);
           }
         }
         ts.forEachChild(n, visit);

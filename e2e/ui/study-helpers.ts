@@ -3,7 +3,7 @@
 // a Bible of the organization's own. They are the organization's own library
 // items (an admin's, as the guide editor and the library screens make them),
 // built per world, so the shared library seed stays what production seeds.
-import { canonicalJson, ORG_STREAM, validateDoc, withDeps, type LibraryDoc, type OrgState, type SourceBookDoc, type SourceDoc, type StudyDoc, type StudyDoc2 } from '@langquest-next/core';
+import { canonicalJson, type MaterialDoc, ORG_STREAM, validateDoc, withDeps, type LibraryDoc, type OrgState, type SourceBookDoc, type SourceDoc, type StudyDoc, type StudyDoc2 } from '@langquest-next/core';
 import { type SyncClient } from '@langquest-next/sync';
 import { blobKey } from '@langquest-next/sync/server';
 import { setupBlobs } from './blob-upload';
@@ -18,6 +18,8 @@ export const OWN_BIBLE = 'TLB';
 
 const ITEM_GUIDES = 'ui-test.study-guides';
 const ITEM_BIBLE = 'ui-test.bible';
+/** A key-word list of one word, "robe", which Luke 15:11-32 says (STUDY-040). */
+export const KEY_WORD_LIST = { itemId: 'ui-test.key-words', name: 'Key words for the UI tests', word: { id: 'robe', term: 'robe', gloss: 'a long coat' } };
 
 type Shared = { org_id: string; item_id: string; latest_hash: string };
 type Row = { hash: string; body: string };
@@ -116,4 +118,22 @@ export async function offerStudyWorld(world: UiWorld): Promise<void> {
     ...item(ITEM_BIBLE, 'Test Library Bible', 'Luke 15, for the Bible tests.', bible)
   ] as never);
   await send(org as SyncClient<unknown>, 'ADMIN offers the study tests\' guides and Bible');
+}
+
+/** Give the organization a key-word list of its own, in use in every language, as its admin does from Reference material. */
+export async function offerKeyWordList(world: UiWorld): Promise<void> {
+  const { sb } = await signIn(world, 'ADMIN');
+  const { itemId, name, word } = KEY_WORD_LIST;
+  const doc: MaterialDoc = { format: 'material@1', kind: 'key_terms', title: name, language: 'eng', terms: [{ ...word, match: ['robes'] }], deps: [] };
+  const invalid = validateDoc(doc);
+  if (invalid) throw new Error(`${doc.format}: ${invalid}`);
+  const { data: docHash, error } = await sb.rpc('library_put_document', { p_org: world.orgId, p_body: canonicalJson(doc) });
+  if (error) throw new Error(`library_put_document: ${error.message}`);
+  const org = await clientAs(world, 'ADMIN', 'org') as SyncClient<OrgState>;
+  await org.appendMany([
+    { id: randomUUID(), type: 'v1.LibraryItemDefined', payload: { itemId, kind: 'material', name, description: 'One word, for the UI tests.' } },
+    { id: randomUUID(), type: 'v1.LibraryVersionPublished', payload: { itemId, kind: 'material', docHash: docHash as string } },
+    { id: randomUUID(), type: 'v1.ReferenceRecommended', payload: { itemId, recommended: true } }
+  ] as never);
+  await send(org as SyncClient<unknown>, 'ADMIN offers a key-word list');
 }

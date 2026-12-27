@@ -61,12 +61,12 @@ export function ReviewKeyWordsSheet(props: {
                 help={t('keyTerms.review.openHelp', { name })} onPress={() => setOpen({ list: r.here.list, word: r.here.word })} last={i === rows.length - 1}
                 below={(
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
-                    {r.own && r.voice ? <OurWord ctx={ctx} hash={r.voice} term={r.own.term} language={language} /> : null}
                     {r.status === 'used' ? <Badge label={t('keyTerms.review.used', { name: props.translator })} tone="green" />
                       : r.status === 'notMarked' ? <Badge label={t('keyTerms.review.notMarked', { n: props.version })} tone="amber" />
                       : <Badge label={t('keyTerms.review.noWord', { language })} />}
                   </View>
-                )} />
+                )}
+                {...(r.own && r.voice ? { belowAction: <OurWord ctx={ctx} hash={r.voice} term={r.own.term} language={language} /> } : {})} />
             </HelpRow>
           ))}
         </Group>

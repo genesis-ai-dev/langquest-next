@@ -149,7 +149,8 @@ export function WordNotesSection(props: { ctx: Ctx; notes: readonly WordNote[]; 
         {props.notes.slice(0, n).map((w, i, a) => (
           <HelpRow key={w.note.id} of="keyTerms.wordNote">
             <Row label={noteLine(props.ctx, w, kinds)} onPress={() => props.onOpen(w)} last={i === a.length - 1} help={t('keyTerms.page.openNoteHelp')}
-              below={<NoteBody ctx={props.ctx} w={w} />} />
+              below={<NoteBody w={w} />}
+              {...(w.note.blobHash ? { belowAction: <AudioClip language={props.ctx.language} hashes={[w.note.blobHash]} label={t('keyTerms.page.playNote')} /> } : {})} />
           </HelpRow>
         ))}
       </Group>
@@ -165,13 +166,12 @@ function noteLine(ctx: Ctx, w: WordNote, kinds: Parameters<typeof checkName>[1])
   return [who, at, w.label, w.version !== null ? t('keyTerms.page.version', { n: w.version }) : null].filter(Boolean).join(' · ');
 }
 
-function NoteBody(props: { ctx: Ctx; w: WordNote }): ReactNode {
+function NoteBody(props: { w: WordNote }): ReactNode {
   const { note } = props.w;
   const foot = [props.w.review ? t('keyTerms.page.withReview') : when(note.hlc), props.w.replies ? t('keyTerms.page.replies', { count: props.w.replies }) : null].filter(Boolean).join(' · ');
   return (
     <View style={{ gap: space.xs }}>
       {note.text ? <Text style={txt.body}>{note.text}</Text> : null}
-      {note.blobHash ? <AudioClip language={props.ctx.language} hashes={[note.blobHash]} label={t('keyTerms.page.playNote')} /> : null}
       <Text style={txt.xs}>{foot}</Text>
     </View>
   );
