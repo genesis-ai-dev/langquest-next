@@ -41,7 +41,7 @@ export function QuestionStage(props: { ctx: Ctx; r: Reviewing; q: SourcedQuestio
             )}
             {makes || typing[q.q.id] || answers[q.q.id] ? (
               <View style={{ alignSelf: 'stretch' }}>
-                <Field value={answers[q.q.id] ?? ''} onChangeText={answer} placeholder={t('review.screen.typeAnswer')} multiline />
+                <Field help={t('help.stock.typeAnswer')} value={answers[q.q.id] ?? ''} onChangeText={answer} placeholder={t('review.screen.typeAnswer')} multiline />
               </View>
             ) : (
               <LinkBtn label={t('common.orTypeIt')} help={t('review.screen.orTypeHelp')} style={{ alignSelf: 'center' }} onPress={() => change((s) => ({ typing: { ...s.typing, [q.q.id]: true } }))} />

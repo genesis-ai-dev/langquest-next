@@ -102,7 +102,7 @@ export function ProfileEdit(ctx: Ctx) {
   return (
     <Screen
       header={<Header title={t('account.profile.title')} onBack={ctx.back} />}
-      footer={<PrimaryBtn label={t('common.save')} onPress={() => void save()} disabled={!value.trim() && !problem} busy={busy} />}
+      footer={<PrimaryBtn label={t('common.save')} help={t('help.details.save')} onPress={() => void save()} disabled={!value.trim() && !problem} busy={busy} />}
     >
       <View style={styles.avatarBlock}>
         <PersonAvatar look={personLook(ctx.session.actorId, value)} size={72} />
