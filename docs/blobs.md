@@ -50,10 +50,20 @@ below was earned in production there.
 5. **Backoff ladder, never terminal.** Upload 30 s, 1 m, 5 m, 30 m cap;
    download 30 s, 2 m, 10 m cap. Failure counts survive a trigger; only the
    wait is cleared.
-6. **Pacing.** Upload concurrency 1, download 2, plus a shared bytes-in-flight
+   With no connection an upload fails in milliseconds, so three failures in a
+   row, with no file sent between them, pause the files not yet tried: 5 s, then
+   10, 20, 40 and 60 s, one file tried after each. Without the pause the whole
+   pile fails within seconds and waits out its ladder with the connection long
+   back. A trigger ends the pause, and a file the server refuses does not count.
+6. **Pacing.** Uploads go up to 5 at once, downloads 2, plus a shared bytes-in-flight
    budget (`TransferBudget`, 24 MB) across every worker on the device; v2 ran
    4 and 25 with whole files in memory, which is the peak-memory risk on a
-   weak phone. Tune upward only from measurements on a representative
+   weak phone (a phone's upload here is read from disk by the system). Uploads
+   start with one, take one more after each file that went in under 4 s, one
+   fewer after one that took over 10 s, and half after a failure, so a poor
+   connection carries one at a time (`Lanes`,
+   `docs/decisions/2026-12-27-a-phone-sends-up-to-five-recordings-at-once.md`).
+   Tune upward only from measurements on a representative
    device. Debounce 2 s up, 0.5 s down. A 60 s periodic tick as the
    catch-all, while online (rule 8). Re-entrancy via a draining/dirty flag so a signal mid-pass
    schedules exactly one more pass; a pass that tried no file works its list
