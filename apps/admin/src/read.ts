@@ -11,7 +11,7 @@ import { plainConnection } from './db';
  * Who gets in, and as which login:
  * - Claude's cloud threads and a developer's laptop, with CLAUDE_READ_TOKEN
  *   as a bearer token (the Worker keeps only its SHA-256), read as
- *   claude_reader: everything but secrets, emails and people's work.
+ *   claude_reader: everything but secrets, emails, people's names and work.
  * - The agent teams' workflows on main, with the GitHub OIDC token their job
  *   gets (githubOidc.ts, decision 186), read as agent_reader: everything
  *   claude_reader reads but personal data, and feedback through the views

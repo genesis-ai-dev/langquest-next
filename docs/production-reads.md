@@ -23,7 +23,7 @@ Migration `20261121194800_claude_readers.sql` makes them;
 |---|---|---|
 | Who | cloud threads, a laptop | the agent teams (`user-issues.yml`, `card-questions.yml` and `stuck-look.yml` on main) |
 | Reads | `public`, `diag`, `ops`, `v2_import`, the report functions | the same tables; feedback and roadmap notes through the views of `masked` |
-| Never | sign-in codes, password resets, push tokens, webhook secrets, API and invite token hashes, discovery keys, emails; `auth`, `storage`, `vault`; people's work (below) | the above, and personal data: `profiles.display_name` and `avatar_blob`, `diag.feedback`'s name, screenshot, voice and picture; the report functions |
+| Never | sign-in codes, password resets, push tokens, webhook secrets, API and invite token hashes, discovery keys, emails, people's names (`profiles.display_name`, `diag.feedback.shared_name`, and the function `diag.feedback()`, which answers the name and the email); `auth`, `storage`, `vault`; people's work (below) | the above, and personal data: `profiles.avatar_blob`, `diag.feedback`'s screenshot, voice and picture; the report functions |
 | Typed text | feedback and roadmap notes, whole; emails to contact@langquest.org only through `masked.contact_emails`, as the privacy policy says (never an email's sender, recipients, subject, text or files' names in `ops.contact_emails`) | `masked.feedback`, `masked.roadmap_notes`, `masked.contact_emails`: emails, phone numbers and IP addresses taken out (`masked.personal`) |
 | Statistics | `masked.slow_statements` (every login's statements, from `pg_stat_statements`) and `masked.connections` (what each connection runs and waits on, and which it is blocked by): no IP address, emails and numbers masked in the text | the same |
 | Writes | nothing: no grant to insert, update, delete or truncate anywhere | nothing |
@@ -41,6 +41,14 @@ Caleb chose the first on 2026-11-24, though their logs are public (the
 repository is) and they read what strangers write
 (`docs/decisions/2026-11-24-agents-read-everything-but-personal-data.md`).
 Migration `20261124223000_agent_reader_all_but_personal.sql` makes it so.
+
+Neither login reads who sent feedback, nor a member's name: the privacy
+policy says Claude reads a problem without the sender's name or email
+(migration `20261227064500_claude_reads_no_names.sql`, LAN-663). A
+screenshot, a voice note and a person's own words can still hold a name, and
+the policy says so. The team sees a sender's name on the ops dashboard's User
+reports page. `npm run diag -- feedback` reads as `diag_reader`, not as one of
+these logins, and still prints the name and email.
 
 Neither login reads people's work: what a translator, reviewer or admin
 typed or made in an organization, only feedback and diagnostics, as the
@@ -315,8 +323,8 @@ Any one of these stops it:
 ## What is left
 
 - A key that leaks lets its holder read what its login reads until it is
-  rotated or stopped: for `CLAUDE_READ_TOKEN`, names and feedback, not
-  people's work.
+  rotated or stopped: for `CLAUDE_READ_TOKEN`, feedback with its
+  screenshots, not names or people's work.
 - An agent team's output is public. It reads feedback (what people sent,
   with emails and numbers taken out); a stranger's text could lead it to
   repeat that in a public place. A name typed into feedback is not taken

@@ -63,6 +63,29 @@ begin
   if bad is not null then raise exception 'claude_reader reads a secret or an email: %', bad; end if;
 end $$;
 
+-- Nor a person's name: the privacy policy says Claude reads feedback without the
+-- sender's name or email (LAN-663). A report function runs as its owner, past the
+-- closed columns, so none that claude_reader may run answers a name or an email either.
+do $$
+declare
+  bad text;
+begin
+  select string_agg(format('%I.%I.%I', c.table_schema, c.table_name, c.column_name), ', ') into bad
+    from information_schema.columns c
+   where c.table_schema not in ('pg_catalog', 'information_schema', 'net')
+     and has_schema_privilege('claude_reader', c.table_schema, 'usage')
+     and has_column_privilege('claude_reader', format('%I.%I', c.table_schema, c.table_name), c.column_name, 'select')
+     and c.column_name ~* '(display_name|shared_name|sender_name)';
+  if bad is not null then raise exception 'claude_reader reads a person''s name: %', bad; end if;
+  select string_agg(p.oid::regprocedure::text, ', ') into bad
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    cross join (values ('claude_reader'), ('agent_reader')) r(rolname)
+   where n.nspname in ('public', 'diag', 'ops', 'v2_import', 'masked')
+     and has_schema_privilege(r.rolname, n.oid, 'usage') and has_function_privilege(r.rolname, p.oid, 'execute')
+     and pg_get_function_result(p.oid) ~* '(display_name|shared_name|sender_name|email)';
+  if bad is not null then raise exception 'a read-only login may run a function that answers a name or an email: %', bad; end if;
+end $$;
+
 -- agent_reader reads every table claude_reader does, but no personal column
 -- (names, pictures, voice, what a person typed): those it reads through the
 -- views in `masked`, with emails, phone numbers and IP addresses taken out
@@ -167,6 +190,9 @@ begin
   perform count(*) from public.profiles;
   perform count(*) from diag.records;
   perform count(*) from ops.user_issues;
+  perform id, updated_at from public.profiles limit 1;
+  -- feedback stays readable: its words and its screenshot, not who sent it
+  perform id, profile_id, install_id, body, screenshot from diag.feedback limit 1;
   perform id, name, created_at from public.api_tokens limit 1;
   perform id, type, actor_id, received_at from public.events limit 1;
   perform org_id, stream_id, kind, id, unit_id from public.snapshot_units limit 1;
@@ -199,7 +225,9 @@ begin
   foreach t in array array[
     'select token_hash from public.api_tokens', 'select email from public.invites', 'select * from public.sign_in_codes',
     'select * from public.password_resets', 'select * from public.push_tokens', 'select secret from public.api_webhooks',
-    'select shared_email from diag.feedback', 'select email from v2_import.people_links', 'select * from auth.users',
+    'select shared_email from diag.feedback', 'select shared_name from diag.feedback', 'select * from diag.feedback()',
+    'select display_name from public.profiles', 'select * from public.profiles',
+    'select email from v2_import.people_links', 'select * from auth.users',
     'select email from ops.roadmap_notes',
     'select sender_email from ops.contact_emails', 'select recipients from ops.contact_emails', 'select email from ops.forward_addresses',
     -- an email's words only through masked.contact_emails, as the privacy policy says (LAN-559)

@@ -240,3 +240,28 @@ describe('the privacy policy and emails to the contact address', () => {
     expect(keeping).toMatch(/Emails to contact@langquest\.org: in our mailbox at MXroute until LangQuest staff delete them; the copy on the staff page, one year after it arrived\./);
   });
 });
+
+/**
+ * Feedback and Claude (LAN-663). The policy says Claude reads a problem without the sender's name or
+ * email, while claude_reader, a developer's Claude session, could read both; and it did not say that a
+ * picture or the person's own words can still show a name. server/claudeReadersSmoke.sql holds the
+ * login itself to this, on the database.
+ */
+describe('the privacy policy and who sent feedback', () => {
+  const text = policy.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
+  const feedback = text.split('Feedback you send')[1]?.split('Sharing nearby')[0] ?? '';
+  const providers = text.split('Our service providers,')[1]?.split('The LangQuest team,')[0] ?? '';
+
+  it('says Claude reads it without the shared name and email, which the migration closes', () => {
+    expect(feedback).toContain('without the name and email you shared');
+    const sql = readFileSync(join(MIGRATIONS, '20261227064500_claude_reads_no_names.sql'), 'utf8');
+    expect(sql).toContain('revoke select (shared_name) on diag.feedback from claude_reader;');
+    expect(sql).toContain('revoke execute on function diag.feedback(interval, text) from claude_reader;');
+    expect(sql).toContain("column_name <> 'display_name'");
+  });
+
+  it('says a picture or the person\'s own words can still show a name', () => {
+    expect(feedback).toMatch(/The picture, and what you wrote or said, can still show a name/);
+    expect(providers).toMatch(/a picture of the screen, or your own words, can still show a name/);
+  });
+});

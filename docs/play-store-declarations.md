@@ -133,7 +133,8 @@ Expected rating: about Teen / 12+ with "Users Interact".
 
 Data types. **Shared: No for every type.** Our processors (Supabase,
 Expo, Cloudflare, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic for the watch for user issues,
-which reads diagnostics and feedback, with its screenshots and pictures, to
+which reads diagnostics and feedback, with its screenshots and pictures but
+without the name and email shared with it, to
 find and suggest fixes for problems for us, which the team tracks in its own database (docs/issues-plan.md); decisions.md 202) are service providers, not sharing in Play's terms.
 Work an organization chooses to list publicly or release under an open
 license is the organization's own action. So is connecting another app or an
