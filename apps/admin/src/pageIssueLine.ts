@@ -63,7 +63,8 @@ export const IL_CSS = String.raw`
 .il-bar:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
 .il-lab { position: absolute; left: 0; top: 4px; font-size: 12px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink2); pointer-events: none; }
 .il-lab b { font-weight: 600; color: var(--ink); margin-right: 5px; }
-.il-now { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 7px; font-size: 11px; line-height: 15px; font-weight: 700; vertical-align: top; color: #fff; }
+/* Inline, so a long state is cut with … where the name has little room, and never left out whole. */
+.il-now { margin-right: 6px; padding: 1px 6px; border-radius: 7px; font-size: 11px; line-height: 15px; font-weight: 700; color: #fff; }
 .il-now.il-n-nofix { background: var(--il-nofix); color: #1d1f24; } .il-now.il-n-claude { background: var(--il-claude); } .il-now.il-n-proves { background: var(--il-proves); color: #1d1f24; }
 .il-now.il-n-you { background: var(--il-you); color: #1d1f24; } .il-now.il-n-merging { background: var(--il-merging); color: #1d1f24; } .il-now.il-n-merged { background: var(--il-merged); }
 .il-now.il-n-closed { background: var(--green); } .il-now.il-n-canceled { background: var(--grey); }
