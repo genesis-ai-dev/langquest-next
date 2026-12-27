@@ -115,6 +115,7 @@ export const GROUPS = [
   {
     title: 'Build steps (other scripts and the git hooks run these)',
     scripts: {
+      postinstall: 'put our changes in patches/ into the packages (npm install runs it)',
       prepare: 'turn on the git hooks in .githooks (npm install runs it)',
       'build:edge': 'bundle what the Edge Functions take from server/ into supabase/functions',
       'build:jobs': "bundle the job runner's jobs into apps/web/jobs/dist",
