@@ -686,7 +686,8 @@ Steps:
 
 Expected:
 - The app does not warn before recording; there is no low-storage check today.
-- If the part cannot be written, the recorder shows "A part did not save." with "Retry saving". The red button and "Done" are disabled while a part is unsaved.
+- If the phone fills while the part is said, recording stops at once and the recorder shows "Not enough room on this device". The parts said before that stay boxed, and the part being said ends where the phone filled. Leaving the session saves them; with still no room for that, they are saved the next time the language opens with room.
+- If a part cannot be saved after recording stopped, the recorder shows "Not enough room on this device" with "Retry saving". The red button and "Done" are disabled while a part is unsaved.
 - If the part was saved but the draft could not be written, the recorder shows "Your takes are saved on this device but not yet in your draft. {reason}" with "Try again".
 - After step 3 the part is saved, the message goes away, and the part plays.
 - No earlier part was removed to make room (a recording goes only once its passage is finished and the server has confirmed it).

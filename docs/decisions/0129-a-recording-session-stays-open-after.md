@@ -70,3 +70,13 @@ after it), and filling a dropped part's free place there. The first time a
 phone stops a session, two fingertips spread over the waveform to show the
 pinch (`usePinchHint.ts`). A store build from before 194 ignores
 `keepRoom`, so its boxes still reach only the 2 s of room.
+
+Amended (2026-12-27, LAN-686 fix by the agent team): a phone that fills
+while a session is recorded stops the recording at once and says "Not enough
+room on this device". The module says a failed write when it happens
+(`SegmentWriter`), not when the chunk ends, and keeps the chunk as far as it
+was written, where it used to delete it with every part in it. The part
+being said ends where the file does, and a part said after that is dropped,
+its place free (`liveChunkDone`). Going on listening and saying so at the
+end was the other choice: people would speak into a phone that keeps
+nothing.

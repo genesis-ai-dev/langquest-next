@@ -95,6 +95,8 @@ const fake = vi.hoisted(() => ({
   counts: new Map<string, number>(),
   listeners: new Map<string, (e: never) => void>(),
   takeUri: '',
+  /** What the module does as the detector stops: it marks the part being said and finishes the chunk. */
+  onStop: null as (() => void) | null,
   noted: [] as string[]
 }));
 
@@ -120,7 +122,7 @@ vi.mock('../modules/microphone-energy', () => {
   const ok = async () => {};
   return {
     default: {
-      prepareSpeech: ok, configureVAD: ok, enableVAD: ok, disableVAD: ok, startEnergyDetection: ok, stopEnergyDetection: ok,
+      prepareSpeech: ok, configureVAD: ok, enableVAD: ok, disableVAD: async () => { const stop = fake.onStop; fake.onStop = null; stop?.(); }, startEnergyDetection: ok, stopEnergyDetection: ok,
       startSegment: ok,
       stopSegment: async () => fake.takeUri,
       // The phone's AAC copy: a new file beside the WAV.
@@ -271,6 +273,7 @@ beforeEach(() => {
   fake.counts.clear();
   fake.listeners.clear();
   fake.noted.length = 0;
+  fake.onStop = null;
 });
 
 afterEach(() => { vi.useRealTimers(); });
@@ -393,5 +396,86 @@ describe('leaving a session with a part that cannot be cut', () => {
     expect(now().error).toBe('');
     expect(fake.chunksDeleted).toEqual(['file:///rec/chunk-1.wav']);
     expect(await journalNow()).toEqual([]);
+  });
+});
+
+describe('a phone that fills while a session is recorded', () => {
+  const chunk = 'file:///rec/chunk-1.wav';
+  const full = { message: 'Could not save recording (chunk-1.wav): write failed: ENOSPC (No space left on device)' };
+
+  /** One part said, a second begun, and the phone full: the chunk's file holds `ms`, however much was heard after. */
+  async function fillsWhileSpeaking(now: () => Recorder, ms: number) {
+    await now().toggleVad();
+    let at = 0;
+    const frames = (n: number, energy: number) => { for (let i = 0; i < n; i++) emit('onEnergyResult', { energy, quiet: 0.01, timestamp: at += 50 }); };
+    frames(5, 0.01);
+    emit('onSegmentStart', { headMs: 0 });
+    frames(20, 0.5);
+    emit('onSegmentComplete', { chunk, fromMs: 250, toMs: 1250 });
+    frames(5, 0.01);
+    emit('onSegmentStart', { headMs: 0 });
+    frames(20, 0.5);
+    await settled();
+    fake.files.add(chunk);
+    fake.onStop = () => {
+      emit('onSegmentComplete', { chunk, fromMs: 1500, toMs: 2500 });
+      emit('onChunkComplete', { chunk, uri: chunk, duration: ms });
+    };
+    emit('onError', full);
+    await vi.waitFor(() => { expect(now().vadOn).toBe(false); });
+    await settled();
+  }
+
+  it('stops at once, says so, and keeps the part before and the start of the part being said', async () => {
+    const { now, cards } = await screen();
+    await fillsWhileSpeaking(now, 2000);
+    expect(now().error).toBe('offline.group.noRoom');
+    expect(fake.counts.get('saveFail')).toBe(1);
+    expect(now().sessionOpen).toBe(true);
+    expect(now().sessionKept).toBe(2);
+    // The app closed here finds both in the chunk, the second only as far as the file goes.
+    expect(await journalNow()).toMatchObject([{ uri: chunk, range: { fromMs: 250, toMs: 1250 } }, { uri: chunk, range: { fromMs: 1500, toMs: 2000 }, durationMs: 500 }]);
+
+    await now().endSession();
+    expect(cards).toMatchObject([{ durationMs: 1000 }, { durationMs: 500 }]);
+    expect(await journalNow()).toEqual([]);
+    expect(fake.chunksDeleted).toEqual([chunk]);
+  });
+
+  it('keeps no empty part for what was said after the file ended', async () => {
+    const { now, cards } = await screen();
+    await fillsWhileSpeaking(now, 1400);
+    expect(now().sessionKept).toBe(1);
+    expect(await journalNow()).toMatchObject([{ range: { fromMs: 250, toMs: 1250 } }]);
+    await now().endSession();
+    expect(cards).toMatchObject([{ durationMs: 1000 }]);
+    expect(await journalNow()).toEqual([]);
+  });
+
+  it('stops a take held down too, and keeps what it holds', async () => {
+    const { now, cards } = await screen();
+    fake.takeUri = 'file:///rec/take.wav';
+    fake.files.add(fake.takeUri);
+    await now().manualDown();
+    vi.setSystemTime(Date.now() + 1000);
+    emit('onError', full);
+    await vi.waitFor(() => { expect(cards).toHaveLength(1); });
+    expect(now().manualOn).toBe(false);
+    expect(now().error).toBe('offline.group.noRoom');
+  });
+
+  it('still full when the session is left, saves the parts at the next launch', async () => {
+    const { now, cards } = await screen();
+    await fillsWhileSpeaking(now, 2000);
+    fake.cutFails.add(250).add(1500);
+    await now().endSession();
+    expect(cards).toEqual([]);
+    expect(fake.files.has(chunk)).toBe(true);
+
+    fake.cutFails.clear();
+    const after = await restart();
+    expect(after.appended.flatMap((a) => a.cards)).toMatchObject([{ durationMs: 1000 }, { durationMs: 500 }]);
+    expect(after.waiting).toEqual([]);
+    expect(fake.chunksDeleted).toEqual([chunk]);
   });
 });

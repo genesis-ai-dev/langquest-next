@@ -44,13 +44,30 @@ export function useSessionParts(r: {
     if (s.snapshot().parts.length > before) notePart(before);
   }, [notePart, session]);
 
+  /** A part no longer kept leaves the journal. */
+  const forget = useCallback((id: string | undefined) => {
+    if (id) { liveParts.delete(id); getRecordingJournal().remove(id).catch((e: unknown) => noteExpected('recorder: journal drop', e)); }
+  }, []);
+
   /** The × on a part's box: it goes, its place and number stay for what is said next. */
   const dropPart = useCallback((index: number) => {
     const s = session.current;
     const id = s?.snapshot().parts[index]?.id;
     s?.drop(index);
-    if (id) { liveParts.delete(id); getRecordingJournal().remove(id).catch((e: unknown) => noteExpected('recorder: journal drop', e)); }
-  }, [session]);
+    forget(id);
+  }, [forget, session]);
+
+  /** A chunk's file is written. Where the phone filled before its end, the journal follows the parts it cut short or lost (liveChunkDone). */
+  const chunkDone = useCallback((chunk: string, uri: string, ms: number) => {
+    const s = session.current;
+    if (!s) return;
+    const before = s.snapshot().parts;
+    s.chunkDone(chunk, uri, ms);
+    s.snapshot().parts.forEach((p, index) => {
+      if (p === before[index]) return;
+      if (p.dropped) forget(p.id); else notePart(index);
+    });
+  }, [forget, notePart, session]);
 
   /**
    * Leave the session: recording stops, and each part not dropped is cut
@@ -128,5 +145,5 @@ export function useSessionParts(r: {
     }
   }, [closed, session, stopVad]);
 
-  return { notePart, dropSilence, addPart, dropPart, endSession, discardSession };
+  return { notePart, chunkDone, dropSilence, addPart, dropPart, endSession, discardSession };
 }
