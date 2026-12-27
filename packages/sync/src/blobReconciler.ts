@@ -20,6 +20,11 @@ export interface ReconcilerDeps {
   transport: Transport;
   listObjects(orgId: string, streamId: string): Promise<BlobObject[]>;
   /**
+   * What the bucket holds of one file now, under any format: asked before the log is told that the
+   * file is gone. Absent: missing files are counted, and phones are not told.
+   */
+  find?(orgId: string, streamId: string, hash: string): Promise<BlobObject[]>;
+  /**
    * Does the stream's log hold any BlobStored? When it does not, no object
    * can already be confirmed and the stream need not be folded to find out
    * (an organization's or a person's stream, a language nobody has uploaded
@@ -43,8 +48,10 @@ export interface ReconcilerDeps {
 export interface ReconcileReport {
   streams: number;
   objects: number;
-  /** Files the log holds as stored (its latest verdict) that the bucket does not list once this pass has repaired what it can: work that may be lost. Counted only with `countMissing`. */
+  /** Files the server once confirmed that the bucket does not hold once this pass has repaired what it can: work that may be lost, counted each pass until the file is back. Counted only with `countMissing`. */
   missing: number;
+  /** Of `missing`, the files this pass told phones are gone (`v1.BlobInvalidated`). */
+  marked?: number;
   confirmed: number;
   verified: number;
   invalidated: number;
@@ -55,10 +62,11 @@ export interface ReconcileReport {
 }
 
 /**
- * The hashes the log holds as stored that none of the listed objects has under the name the log
+ * The hashes the server once confirmed that none of the listed objects has under the name the log
  * gives it (`<hash>.<format>`, from `referencedBlobs`), or under any name when the log names no
  * format for it. A recording whose bytes sit only under another extension counts as missing,
- * since phones ask for the name and would find nothing, until the reconciler repairs it.
+ * since phones ask for the name and would find nothing, until the reconciler repairs it. One
+ * the log already says is gone still counts: it is lost until a phone has sent it again.
  */
 export function missingHashes(state: LanguageState, listed: Iterable<{ hash: string; format: string }>): string[] {
   const names = new Set<string>();
@@ -69,7 +77,6 @@ export function missingHashes(state: LanguageState, listed: Iterable<{ hash: str
   }
   const refs = referencedBlobs(state);
   return Object.keys(state.blobs).filter((hash) => {
-    if (!isStored(state, hash)) return false;
     const ref = refs.get(hash);
     return ref ? !names.has(`${hash}.${ref.format}`) : !hashes.has(hash);
   });
@@ -84,11 +91,16 @@ export function missingHashes(state: LanguageState, listed: Iterable<{ hash: str
  * - With `verify`, each object's bytes are hashed; a mismatch with its name
  *   removes the object and appends BlobInvalidated, so devices holding the
  *   real file upload it again and nobody downloads garbage.
+ * - With `countMissing`, a file the log holds as stored that the bucket has
+ *   under no name, looked for once more, gets a BlobInvalidated too: a phone
+ *   that holds it keeps it and sends it again, and does not clear the last
+ *   copy to make room (`finishedEvictableOf`).
  *
  * Idempotent: a second pass over an unchanged bucket does nothing.
  */
-export async function reconcileBlobs(deps: ReconcilerDeps, opts: { verify: boolean; pageSize?: number; countMissing?: boolean; shouldStop?: () => boolean; report?: ReconcileReport; copyRetryMs?: readonly number[] }): Promise<ReconcileReport> {
+export async function reconcileBlobs(deps: ReconcilerDeps, opts: { verify: boolean; pageSize?: number; countMissing?: boolean; markAtMost?: number; shouldStop?: () => boolean; report?: ReconcileReport; copyRetryMs?: readonly number[] }): Promise<ReconcileReport> {
   const report: ReconcileReport = opts.report ?? { streams: 0, objects: 0, missing: 0, confirmed: 0, verified: 0, invalidated: 0, unreadable: [] };
+  let mayMark = opts.markAtMost ?? MARK_AT_MOST;
   for (const { orgId, streamId } of await deps.streams()) {
     if (opts.shouldStop?.()) break;
     report.streams += 1;
@@ -103,7 +115,11 @@ export async function reconcileBlobs(deps: ReconcilerDeps, opts: { verify: boole
     const state = stored || (objects.length > 0 && deps.copy) ? await foldStream(deps.transport, orgId, streamId, opts.pageSize ?? 1000) : emptyLanguageState();
     // Repair before counting: a file this pass copies to the name the log gives it is not missing.
     if (deps.copy) objects.push(...await repairFormats(deps.copy, state, objects, report, opts.copyRetryMs ?? COPY_RETRY_MS));
-    if (opts.countMissing) report.missing += missingHashes(state, objects).length;
+    if (opts.countMissing) {
+      const missing = missingHashes(state, objects);
+      report.missing += missing.length;
+      if (deps.find) mayMark -= await markMissing(deps, deps.find, { orgId, streamId }, state, missing, objects, report, mayMark);
+    }
     const unconfirmed: BlobObject[] = [];
     for (const o of objects) {
       report.objects += 1;
@@ -136,6 +152,38 @@ export async function reconcileBlobs(deps: ReconcilerDeps, opts: { verify: boole
   }
   return report;
 }
+
+/**
+ * Tell the log which of `missing` are gone, so phones that hold one send it again. The listing is
+ * older than the fold, so each file is looked for once more: one that arrived in between is not
+ * missing. One whose bytes sit under another format is not gone, only waiting for its repair.
+ * Answers how many files it looked for, at most `atMost`; the rest wait for the next pass.
+ */
+async function markMissing(
+  deps: ReconcilerDeps, find: NonNullable<ReconcilerDeps['find']>, at: { orgId: string; streamId: string },
+  state: LanguageState, missing: readonly string[], objects: readonly BlobObject[], report: ReconcileReport, atMost: number
+): Promise<number> {
+  const listed = new Set(objects.map((o) => o.hash));
+  const gone = missing.filter((hash) => isStored(state, hash) && !listed.has(hash)).slice(0, atMost);
+  report.marked ??= 0;
+  await inParallel(gone, RECORD_AT_ONCE, async (hash) => {
+    if ((await find(at.orgId, at.streamId, hash)).length > 0) {
+      report.missing -= 1;
+      return;
+    }
+    await deps.invalidateBlob(at.orgId, at.streamId, hash, 'not in the bucket');
+    report.marked = (report.marked ?? 0) + 1;
+  });
+  return gone.length;
+}
+
+/**
+ * The most missing files one pass looks for again and tells phones about. Each one told makes
+ * every phone that holds the file send it, on its person's data, so a pass that finds very many
+ * (a wrong bucket, a listing that came back empty) leaves the rest to the developer whom the ops
+ * dashboard's urgent line calls, and to the next night.
+ */
+const MARK_AT_MOST = 1000;
 
 /**
  * A file whose bytes sit under another format than the log's `referencedBlobs` names, with
@@ -209,19 +257,21 @@ async function inParallel<T>(items: T[], limit: number, work: (item: T) => Promi
 /** Wire the reconciler to a service-role Supabase client and the files it checks. */
 export function reconcilerDeps(service: SupabaseClient, files: BlobFiles): ReconcilerDeps {
   const key = (o: BlobObject) => blobKey(o.orgId, o.streamId, o.hash, o.format);
+  const under = async (orgId: string, streamId: string, name: string) => {
+    const out: BlobObject[] = [];
+    for (const f of await files.list(`${orgId}/${streamId}/${name}`)) {
+      const [hash, format] = (f.key.split('/')[2] ?? '').split('.');
+      if (hash && format) out.push({ orgId, streamId, hash, format, size: f.size });
+    }
+    return out;
+  };
   return {
     streams: async () => {
       return (await listStreams(service)).map((r) => ({ orgId: r.org_id, streamId: r.stream_id }));
     },
     transport: new SupabaseTransport(service),
-    listObjects: async (orgId, streamId) => {
-      const out: BlobObject[] = [];
-      for (const f of await files.list(`${orgId}/${streamId}/`)) {
-        const [hash, format] = (f.key.split('/')[2] ?? '').split('.');
-        if (hash && format) out.push({ orgId, streamId, hash, format, size: f.size });
-      }
-      return out;
-    },
+    listObjects: (orgId, streamId) => under(orgId, streamId, ''),
+    find: (orgId, streamId, hash) => under(orgId, streamId, `${hash}.`),
     hasStoredBlobs: async (orgId, streamId) => {
       const { data, error } = await service.from('events').select('id')
         .eq('org_id', orgId).eq('stream_id', streamId).eq('type', 'v1.BlobStored').limit(1);

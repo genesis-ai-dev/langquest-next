@@ -224,6 +224,66 @@ describe('blob reconciler repair (docs/nearby-sync-plan.md section 6)', () => {
   });
 });
 
+describe('blob reconciler, files the bucket lost (LAN-683)', () => {
+  /** What the bucket holds now, by a look at one file's names; `listed` is what the pass's listing said before it. */
+  function lost(server: FakeServer, listed: BlobObject[], now: BlobObject[] = listed) {
+    const asked: string[] = [];
+    const d = deps(server, listed) as ReconcilerDeps & { verdicts: string[] };
+    d.find = async (_o, _s, hash) => { asked.push(hash); return now.filter((o) => o.hash === hash); };
+    return { d, asked };
+  }
+  const file = (hash: string, format = 'wav'): BlobObject => ({ orgId: 'org1', streamId: 'p1', hash, format, size: 4 });
+
+  it('tells phones once that a file is gone, and counts it missing each night until it is back', async () => {
+    const server = new FakeServer();
+    const client = await language(server);
+    server.serviceEvent('v1.BlobStored', { hash: sha('good'), size: 4 });
+    server.serviceEvent('v1.BlobStored', { hash: sha('other'), size: 4 });
+    const { d } = lost(server, [file(sha('good'))]);
+    expect(await reconcileBlobs(d, { verify: false, countMissing: true })).toMatchObject({ missing: 1, marked: 1 });
+    await client.sync();
+    expect(isStored(client.getState(), sha('other'))).toBe(false);
+    expect(isStored(client.getState(), sha('good'))).toBe(true);
+    // Why: the ops dashboard's urgent line reads the last night's count; a file still lost must not clear it.
+    expect(await reconcileBlobs(d, { verify: false, countMissing: true })).toMatchObject({ missing: 1, marked: 0 });
+    expect(d.verdicts).toHaveLength(1);
+    const back = lost(server, [file(sha('good')), file(sha('other'))]).d;
+    expect(await reconcileBlobs(back, { verify: false, countMissing: true })).toMatchObject({ missing: 0, confirmed: 1 });
+    await client.sync();
+    expect(isStored(client.getState(), sha('other'))).toBe(true);
+  });
+
+  it('looks again before it says a file is gone: one that arrived since the listing is not missing', async () => {
+    const server = new FakeServer();
+    await language(server);
+    server.serviceEvent('v1.BlobStored', { hash: sha('good'), size: 4 });
+    const { d, asked } = lost(server, [], [file(sha('good'))]);
+    expect(await reconcileBlobs(d, { verify: false, countMissing: true })).toMatchObject({ missing: 0, marked: 0 });
+    expect(asked).toEqual([sha('good')]);
+    expect(d.verdicts).toEqual([]);
+  });
+
+  it('does not say a file is gone while its bytes sit under another format', async () => {
+    const server = new FakeServer();
+    await language(server);
+    server.serviceEvent('v1.BlobStored', { hash: sha('good'), size: 4 });
+    const { d } = lost(server, [file(sha('good'), 'm4a')]);
+    d.copy = async () => { throw new Error('Internal Server Error'); };
+    expect(await reconcileBlobs(d, { verify: false, countMissing: true, copyRetryMs: [] })).toMatchObject({ missing: 1, marked: 0 });
+    expect(d.verdicts).toEqual([]);
+  });
+
+  it('marks no more files in one pass than its limit, and counts them all', async () => {
+    // Why: a verdict makes every phone that holds the file send it, on its person's data. A wrong bucket would name them all.
+    const server = new FakeServer();
+    await language(server);
+    for (let i = 0; i < 10; i += 1) server.serviceEvent('v1.BlobStored', { hash: sha(`f${i}`), size: 4 });
+    const { d } = lost(server, []);
+    expect(await reconcileBlobs(d, { verify: false, countMissing: true, markAtMost: 6 })).toMatchObject({ missing: 10, marked: 6 });
+    expect(await reconcileBlobs(d, { verify: false, countMissing: true, markAtMost: 6 })).toMatchObject({ missing: 10, marked: 4 });
+  });
+});
+
 describe('blob reconciler caution', () => {
   it('an object it cannot download is reported, not invalidated', async () => {
     // Why: a transient storage error must never make the server disown

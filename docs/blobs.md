@@ -32,6 +32,12 @@ below was earned in production there.
    hash every object) lists R2 through the Worker independently of the
    confirmation each upload gets, confirms anything unconfirmed, and appends
    `v1.BlobInvalidated` for objects whose bytes hash wrong, removing them.
+   The nightly run (`server/reconcileJob.ts`) hashes nothing, and appends it
+   for a confirmed file R2 no longer has, looked for twice, at most 1,000 a
+   night: a phone that holds the file then keeps it and sends it again, and
+   the new upload is confirmed again (`record_blob` counts the
+   invalidations in its event's id). The file counts as missing on the ops
+   dashboard until it is back.
    `PUT /api/blobs/<org>/<stream>/<hash>.<ext>` on the app's Worker is
    idempotent (content-addressed, so a re-upload is a byte-identical
    overwrite), and R2 refuses bytes that do not hash to their name

@@ -257,8 +257,9 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   `ops_sizes()`, `dbBytes`, `eventsBytes`, `eventsRows`, `snapshotsBytes`;
   `mismatch` names the first language that differs, `server/foldCanary.ts`),
   the nightly R2 check (`blob_reconcile`: `streams`, `objects`, `missing`,
-  recordings the log holds and R2 lacks once the run has repaired what it
-  can, `orphaned`, files R2 had that the log did not, `repaired`, files the
+  recordings the server once confirmed and R2 lacks once the run has repaired
+  what it can, `marked`, those of them the run told phones are gone,
+  `orphaned`, files R2 had that the log did not, `repaired`, files the
   run copied to the file type the log names, `unreadable`, copies that still
   failed after two more tries, `server/reconcileJob.ts`), the
   snapshot purge (`snapshot_purge`: `snapshots`, `rows` and `staged`

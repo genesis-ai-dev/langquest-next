@@ -111,6 +111,7 @@ export function fakeSupabase(server: FakeServer, opts: { snapshotCreatedAt?: str
         server.storeBlob(String(a['p_org']), String(a['p_stream']), String(a['p_hash']), Number(a['p_size']));
         return null;
       case 'invalidate_blob':
+        server.invalidateBlob(String(a['p_org']), String(a['p_stream']), String(a['p_hash']), String(a['p_reason']));
         return null;
       default:
         throw new Error(`unexpected rpc ${fn}`);

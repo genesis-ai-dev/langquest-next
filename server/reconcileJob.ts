@@ -2,9 +2,11 @@
  * The nightly R2 reconciliation (ops dashboard plan 5.6): the reconciler of
  * `server/blobReconciler.ts` without `--verify` (no hashing of every
  * object), run by the job container, which records a `blob_reconcile` job
- * run: `objects` (files in R2), `missing` (files a language's log holds as
- * stored that R2 does not have, after the run's repairs: work that may be
- * lost), `orphaned` (files in R2 the log did not hold as stored; each is
+ * run: `objects` (files in R2), `missing` (files the server once confirmed
+ * that R2 does not have, after the run's repairs: work that may be lost,
+ * counted each night until the file is back), `marked` (those of them this
+ * run told phones are gone, so a phone that has one keeps it and sends it
+ * again), `orphaned` (files in R2 the log did not hold as stored; each is
  * confirmed, as the reconciler always does) and `repaired` (files copied to
  * the file type the log names, from one under another type) and
  * `unreadable` (copies that failed after their retries; the next run tries
@@ -48,15 +50,15 @@ try {
 } catch (e) {
   error = e;
 }
-const counts = { streams: report.streams, objects: report.objects, missing: report.missing, orphaned: report.confirmed, repaired: report.repaired ?? 0, unreadable: report.unreadable.length };
+const counts = { streams: report.streams, objects: report.objects, missing: report.missing, marked: report.marked ?? 0, orphaned: report.confirmed, repaired: report.repaired ?? 0, unreadable: report.unreadable.length };
 const incomplete = stopping || error !== undefined;
 await record({
   job: 'blob_reconcile', startedAt: started, ms: Date.now() - started,
   outcome: error !== undefined && counts.streams <= 1 ? 'error' : incomplete || counts.missing > 0 ? 'partial' : 'ok',
-  n: { streams: counts.streams, objects: counts.objects, missing: counts.missing, orphaned: counts.orphaned, repaired: counts.repaired, unreadable: counts.unreadable },
+  n: { streams: counts.streams, objects: counts.objects, missing: counts.missing, marked: counts.marked, orphaned: counts.orphaned, repaired: counts.repaired, unreadable: counts.unreadable },
   ...(error !== undefined ? { errorClass: errorClassOf(error) } : stopping ? { errorClass: 'sigterm' } : {})
 });
-console.log(`reconcile: ${counts.streams} streams, ${counts.objects} objects, ${counts.missing} missing, ${counts.orphaned} orphaned, ${counts.repaired} repaired, ${counts.unreadable} unreadable, ${Math.round((Date.now() - started) / 1000)} s`);
+console.log(`reconcile: ${counts.streams} streams, ${counts.objects} objects, ${counts.missing} missing (${counts.marked} told to phones), ${counts.orphaned} orphaned, ${counts.repaired} repaired, ${counts.unreadable} unreadable, ${Math.round((Date.now() - started) / 1000)} s`);
 if (error !== undefined) {
   console.error(`failed: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);

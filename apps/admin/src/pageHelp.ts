@@ -238,7 +238,7 @@ export const HELP: Record<string, string> = {
   'latest backup': 'When the latest completed database backup was taken.',
   'in R2': 'Space the recordings bucket uses.',
   'R2 objects': 'Files in the recordings bucket.',
-  'Nightly R2 check': 'Each night the log of stored files is compared with what the bucket holds. Missing: the log says stored, the bucket lacks it.',
+  'Nightly R2 check': 'Each night the log of stored files is compared with what the bucket holds. Missing: the server confirmed the file, the bucket lacks it. Marked: the missing files that the check told phones about that night, so a phone that has one keeps it and sends it again.',
   'Files lost on phones (decision 92)': 'Files that vanished from phones without the app removing them, by day.',
   'database growth a week': 'How much the database grew in a week, from the nightly size readings.',
   'weeks left at that rate': 'Weeks until the database fills its disk, the size Supabase says (SUPABASE_DB_LIMIT_GB in apps/admin/wrangler.jsonc when it does not), if it keeps growing as it has.',

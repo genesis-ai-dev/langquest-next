@@ -1,8 +1,11 @@
 import { HlcClock, type BlobRef } from '@langquest-next/core';
+import { reconcileBlobs, reconcilerDeps } from '../src/blobReconciler';
 import { LanguageSession } from '../src/languageSession';
 import { MemoryStore } from '../src/memoryStore';
 import { FakeServer } from '../src/testing/fakeServer';
 import { SimFiles } from '../src/testing/fleet/device';
+import type { BlobFiles } from '../src/workerBlobs';
+import { fakeSupabase } from './fakeSupabase';
 
 /**
  * Why: people who record many passages filled their phones with audio the server had held for months, and then could not
@@ -64,6 +67,17 @@ function phone(o: { keepOnDisk: boolean; cap?: number }) {
   return { server, files, freed, fetched, refuse, open, record, sent, leaveFree };
 }
 
+/** The server's nightly check, as server/reconcileJob.ts runs it, over the files the server holds now. */
+function nightlyCheck(server: FakeServer) {
+  const files: BlobFiles = {
+    list: async (prefix) => [...server.blobs].map(([hash, size]) => ({ key: `org1/luke/${hash}.wav`, size })).filter((f) => f.key.startsWith(prefix)),
+    get: async () => { throw new Error('the nightly check reads no file'); },
+    put: async () => {},
+    remove: async () => { throw new Error('the nightly check removes no file'); }
+  };
+  return reconcileBlobs(reconcilerDeps(fakeSupabase(server).client, files), { verify: false, countMissing: true });
+}
+
 describe.each([['held in memory', false], ['kept on disk', true]] as const)('a phone short of room, its language %s', (_how, keepOnDisk) => {
   it('clears its person\'s finished passages, the oldest first and no more than it needs, and never one not confirmed or not finished', async () => {
     const p = phone({ keepOnDisk });
@@ -94,6 +108,31 @@ describe.each([['held in memory', false], ['kept on disk', true]] as const)('a p
     await until(() => p.freed.includes('h-a5'));
     await settle();
     expect([...p.files.present].sort()).toEqual(['h-a1', 'h-a2']);
+    session.close();
+  });
+
+  it('keeps a finished recording the server has lost, and sends it again after the nightly check', async () => {
+    // Why (LAN-683): the check only counted a lost file, so the phone still read that the server had it, and a full
+    // phone deleted the last copy.
+    const p = phone({ keepOnDisk });
+    const session = await p.open();
+    session.start();
+    for (const u of ['a1', 'a2']) await p.record(session, u);
+    await p.sent(session);
+
+    p.server.blobs.delete('h-a1');
+    p.refuse.add('h-a1'); // The phone has no good connection for the upload yet.
+    expect((await nightlyCheck(p.server)).missing).toBe(1);
+    await session.sync();
+    p.leaveFree(0);
+    await until(() => p.freed.includes('h-a2'));
+    await settle();
+    expect([...p.files.present]).toEqual(['h-a1']);
+
+    p.refuse.clear();
+    session.triggerUpload();
+    await until(() => p.server.blobs.has('h-a1'));
+    expect((await nightlyCheck(p.server)).missing).toBe(0);
     session.close();
   });
 
