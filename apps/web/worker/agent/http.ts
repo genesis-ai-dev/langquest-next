@@ -180,7 +180,9 @@ export async function handleAgentApi(request: Request, deps: AgentDeps): Promise
     if (parts[0] === 'mcp' && parts.length === 1) return await handleMcp(request, auth.grant, deps.org(auth.grant.orgId), url, (data) => withAppNames(auth.grant.orgId, data, deps));
     return await tokenRoute(request, parts, url, auth, deps);
   } catch (e) {
-    console.error(`agent api ${request.method} ${url.pathname}:`, e);
+    // A review link's code opens a recording to whoever holds it (links.ts), so the log never gets it.
+    const path = parts[0] === 'links' ? ['/api/v1/links', '[code]', ...parts.slice(2)].join('/') : url.pathname;
+    console.error(`agent api ${request.method} ${path}:`, e);
     return fail(502, 'unavailable', 'The server could not answer just now. Try again.', !session);
   }
 }
