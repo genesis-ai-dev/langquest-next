@@ -1,0 +1,116 @@
+# Tens of thousands of waiting recordings on a phone (LAN-58, docs/testing.md):
+# the app as built, on an Android emulator, with a pile of real audio files that
+# wait to upload, the app's Worker and a local Supabase, and a slow connection
+# that goes away again and again (e2e/uploads/pileOnPhone.ts).
+#
+# By hand, with the size of the pile; and small, on a pull request that changes
+# the test itself. The machine and its steps are phone-tests.yml's (decision
+# 208), which says why each is so. Every account and recording is made up, on a
+# server that lives only for the run, and the workflow holds no key.
+name: phone-uploads
+
+on:
+  workflow_dispatch:
+    inputs:
+      recordings:
+        description: How many recordings wait (20,000 take about 2 hours and 3.5 GB of the phone's 6 GB)
+        default: '20000'
+      link:
+        description: The connection
+        type: choice
+        options: [good, usual, slow, poor]
+        default: good
+  pull_request:
+    branches-ignore: ['release/**']
+    paths:
+      - .github/workflows/phone-uploads.yml
+      - e2e/uploads/pileOnPhone.ts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-uploads-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  SUPABASE_EXCLUDE: studio,imgproxy,vector,logflare,supavisor
+  MAESTRO_VERSION: '2.12.1'
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: '600000'
+
+jobs:
+  android:
+    name: Uploads on an Android emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      CI: 'true'
+      RESULTS: e2e/results/uploads
+      RECORDINGS: ${{ inputs.recordings || '20000' }}
+      LINK: ${{ inputs.link || 'good' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Give the runner KVM (the emulator needs it)
+        run: bash scripts/ci-android-emulator.sh --kvm
+      - name: Make room on the disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/share/swift /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: phone-tests-gradle-${{ hashFiles('package-lock.json', 'apps/mobile/app.json') }}
+          restore-keys: phone-tests-gradle-
+      - name: Build the Android test app
+        id: build
+        timeout-minutes: 45
+        run: |
+          mkdir -p ~/.gradle
+          printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g\nkotlin.daemon.jvmargs=-Xmx3g\n' >> ~/.gradle/gradle.properties
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          node scripts/maestro-build.mjs --platform android --build-only --abi x86_64
+      - name: Keep the stack's ports out of the outbound port range
+        run: bash scripts/ci-reserve-ports.sh
+      - uses: ./.github/actions/docker-images
+        with:
+          phase: restore
+          job-images: 'true'
+      - name: Start the test server (local Supabase, the library)
+        run: bash scripts/ci-retry-pull.sh npm run db:start
+      - name: Start the app's Worker on :8787 in the background
+        run: (setsid nohup bash e2e/ui-web.sh 8787 > "$RUNNER_TEMP/worker.log" 2>&1 &)
+      - name: Start the Android emulator
+        run: mkdir -p "$RESULTS" && bash scripts/ci-android-emulator.sh "$RUNNER_TEMP/emulator.log" "$RESULTS/why.txt"
+      - name: Install Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Wait for the Worker
+        run: bash scripts/phone-tests-wait.sh worker "$RUNNER_TEMP/worker.log"
+      - name: Install the app
+        run: adb install -r "${{ steps.build.outputs.app }}"
+      - name: Send the recordings
+        run: |
+          sudo apt-get install -y -q ffmpeg > /dev/null
+          df -h /
+          npm run test:uploads:phone -- "$RECORDINGS" "--link=$LINK" "--results=$RESULTS"
+      - name: Keep the logs
+        if: always()
+        run: |
+          mkdir -p "$RESULTS/logs"
+          df -h /
+          adb logcat -d > "$RESULTS/logs/logcat.txt" 2>/dev/null || true
+          tail -c 5000000 "$RUNNER_TEMP/worker.log" > "$RESULTS/logs/worker.log" 2>/dev/null || true
+          cp "$RUNNER_TEMP"/emulator*.log "$RESULTS/logs/" 2>/dev/null || true
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phone-uploads
+          path: ${{ env.RESULTS }}
+          if-no-files-found: ignore
