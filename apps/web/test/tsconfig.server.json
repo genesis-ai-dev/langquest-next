@@ -13,6 +13,7 @@
     "aquiferUbs.test.ts",
     "aquiferUw.test.ts",
     "arrivals.test.ts",
+    "audioConvert.test.ts",
     "ebible.test.ts",
     "fakeLanguoids.ts",
     "fiaAquifer.test.ts",

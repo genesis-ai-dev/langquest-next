@@ -10,6 +10,10 @@
  * The same bytes in give the same bytes out with the same ffmpeg (bit-exact,
  * no metadata), which the import relies on when it stores a converted file
  * for a second language.
+ *
+ * Anyone in a v2 team can upload the file, and a hole in one of ffmpeg's many
+ * video decoders would run beside the job's keys (LAN-630). So both programs
+ * open only the kinds of sound below, and neither gets the job's environment.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -29,9 +33,24 @@ const AT_ONCE = 2;
 /** A chapter takes seconds; one taking this long is stuck. */
 const TIMEOUT_MS = 10 * 60_000;
 
+/**
+ * The containers a sound file comes in, by ffmpeg's names. WAV and M4A are never converted; v2 has only ever
+ * held MP3 and WebM beside them (2026-12-27), and the rest are what other recorders write.
+ */
+const CONTAINERS = 'aac,amr,flac,matroska,mp3,ogg,webm';
+/** The decoders of the sound in them. ffmpeg has two for some: its own and a library's, or a float and a fixed one. */
+const SOUND = 'aac,amrnb,amrwb,flac,libopus,libvorbis,mp3,mp3float,opus,vorbis';
+/** Before the input, or the file is read without them: -vn alone still lets a video decoder run while ffmpeg looks at the file. */
+const ONLY_SOUND = ['-format_whitelist', CONTAINERS, '-codec_whitelist', SOUND];
+/**
+ * ffprobe stops at a stream whose decoder it may not open, and an MP3's cover picture is such a stream. So it may
+ * open the two picture decoders for a video stream, but the list above still holds while it reads: no picture is decoded.
+ */
+const PROBE_ONLY_SOUND = [...ONLY_SOUND, '-codec_whitelist:v', `${SOUND},mjpeg,png`];
+
 function ffmpegArgs(input: string, output: string, bitrate: number): string[] {
   return [
-    '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', input,
+    '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', ...ONLY_SOUND, '-i', input,
     // Sound only: an MP3's cover picture would otherwise become a video track.
     '-vn', '-sn', '-dn', '-map_metadata', '-1',
     '-ac', '1', '-c:a', 'aac', '-b:a', String(bitrate),
@@ -86,7 +105,7 @@ export function ffmpegConverter(bin = 'ffmpeg', probeBin = 'ffprobe'): ((bytes: 
       await writeFile(input, bytes);
       const out = await turn(async () => {
         // How long and at what rate, from the file itself: something that is not audio has neither.
-        const probe = await run(probeBin, ['-v', 'error', '-show_entries', 'format=duration,bit_rate', '-of', 'json', input]);
+        const probe = await run(probeBin, ['-v', 'error', ...PROBE_ONLY_SOUND, '-show_entries', 'format=duration,bit_rate', '-of', 'json', input]);
         const format = probe.ok ? (JSON.parse(probe.stdout || '{}') as { format?: { duration?: string; bit_rate?: string } }).format : undefined;
         const ms = Number(format?.duration) * 1000;
         const rate = Number.isFinite(ms) ? bitrateFor(Number(format?.bit_rate) || null, ms) : null;
@@ -102,7 +121,8 @@ export function ffmpegConverter(bin = 'ffmpeg', probeBin = 'ffprobe'): ((bytes: 
 /** Whether a tool finished cleanly, and what it printed; what it says on failure goes nowhere, since a file that is not audio is expected. */
 function run(bin: string, args: string[]): Promise<{ ok: boolean; stdout: string }> {
   return new Promise((done) => {
-    const child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'ignore'] });
+    // PATH finds the program; the job's environment holds the service key, which it has no use for.
+    const child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: process.env['PATH'] } });
     let stdout = '';
     child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8'); });
     const timer = setTimeout(() => child.kill('SIGKILL'), TIMEOUT_MS);
