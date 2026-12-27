@@ -23,6 +23,12 @@ An item is one of six kinds:
 | `names` | `names@1` (a language's names for the Bible's books, decision 193) | Manage Content Templates |
 | `labels` | `labels@1` (what an organization's items are called in one language, decision 195) | Manage Org Structure |
 
+An item keeps the kind of its first event. Every library event names the
+item's kind, which decides the privilege it needs, so `append_events` refuses
+one that names another kind than the item's (`invalid payload: <item> is a
+<kind>, not a <kind>`): whoever manages one kind cannot change, archive or
+share an item of another by calling it theirs.
+
 A version is an immutable JSON **document** named by the SHA-256 of its
 canonical text (`canonicalJson` in `packages/core/src/libraryDocs.ts`: keys
 sorted, no whitespace). The log never carries a document, only its hash.

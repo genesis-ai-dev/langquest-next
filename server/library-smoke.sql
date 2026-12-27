@@ -142,7 +142,9 @@ do $$ declare r record; begin
 end $$;
 
 -- The fold is order-independent: an older definition arriving late keeps the
--- newer name, and a later copy of the same version keeps the earliest.
+-- newer name, and a later copy of the same version keeps the earliest. (As the
+-- server: from a person, another kind for an item is refused, 3b.)
+select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.push(jsonb_build_array(
   pg_temp.ev('a-tpl-0', 'libA', 'alice', 'v1.LibraryItemDefined', '{"itemId":"tpl","kind":"flow","name":"Old name","description":""}', '000000000000001:000000:d-alice'),
   pg_temp.ev('a-tpl-dup', 'libA', 'alice', 'v1.LibraryVersionPublished', jsonb_build_object('itemId', 'tpl', 'kind', 'template', 'docHash', pg_temp.h('T1')))));
@@ -154,6 +156,49 @@ do $$ declare r record; begin
 end $$;
 -- Back to a template (the earliest event decides kind), for what follows.
 select pg_temp.push1(pg_temp.ev('a-tpl-00', 'libA', 'alice', 'v1.LibraryItemDefined', '{"itemId":"tpl","kind":"template","name":"Old name","description":""}', '000000000000000:000000:d-alice'));
+
+-- 3b. A helper changes only the kinds of item their role manages: an event
+--     that names another kind than the item's is refused, whatever its clock.
+select pg_temp.push(jsonb_build_array(
+  pg_temp.ev('a-help-1', 'libA', 'alice', 'v1.RoleDefined', '{"roleId":"bibles","name":"Chooses Bibles","privileges":["manage_reference","view_status"]}'),
+  pg_temp.ev('a-help-2', 'libA', 'alice', 'v1.MemberAdded', '{"profileId":"hana","roleId":"bibles","scope":{"level":"org"}}'),
+  pg_temp.ev('a-help-3', 'libA', 'alice', 'v1.LibraryItemDefined', '{"itemId":"steps","kind":"flow","name":"Elders first","description":""}')));
+select set_config('request.jwt.claim.sub', 'hana', false);
+do $$
+declare v_before jsonb; v_item text; v_kind text; r record; n int := 0;
+begin
+  select jsonb_agg(to_jsonb(i) order by i.item_id) into v_before from public.library_items i where i.org_id = 'libA';
+  foreach v_item in array array['tpl', 'steps'] loop
+    for r in select * from public.append_events(jsonb_build_array(
+      pg_temp.ev('h-1-' || v_item, 'libA', 'hana', 'v1.LibraryItemDefined', jsonb_build_object('itemId', v_item, 'kind', 'material', 'name', 'Mine', 'description', '')),
+      pg_temp.ev('h-2-' || v_item, 'libA', 'hana', 'v1.LibraryItemDefined', jsonb_build_object('itemId', v_item, 'kind', 'material', 'name', 'Mine', 'description', ''), '000000000000000:000000:a'),
+      pg_temp.ev('h-3-' || v_item, 'libA', 'hana', 'v1.LibraryVersionPublished', jsonb_build_object('itemId', v_item, 'kind', 'material', 'docHash', pg_temp.h('T2'))),
+      pg_temp.ev('h-4-' || v_item, 'libA', 'hana', 'v1.LibrarySharingSet', jsonb_build_object('itemId', v_item, 'kind', 'material', 'shared', true, 'subscribable', true)),
+      pg_temp.ev('h-5-' || v_item, 'libA', 'hana', 'v1.LibraryItemArchived', jsonb_build_object('itemId', v_item, 'kind', 'material', 'archived', true)),
+      pg_temp.ev('h-6-' || v_item, 'libA', 'hana', 'v1.LibrarySubscribed', jsonb_build_object('itemId', v_item, 'kind', 'material', 'sourceOrgId', 'libB',
+        'sourceOrgName', 'Beta Mission', 'sourceItemId', 'x', 'name', 'Mine', 'autoUpdate', true, 'active', true)),
+      pg_temp.ev('h-7-' || v_item, 'libA', 'hana', 'v1.LibraryPinned', jsonb_build_object('itemId', v_item, 'kind', 'material', 'docHash', pg_temp.h('T2'))))) loop
+      n := n + 1;
+      if r.accepted then raise exception 'a helper who chooses Bibles changed the % by calling it a material (%)', v_item, r.id; end if;
+      if r.reason not like 'invalid payload: % is a %, not a material' then raise exception 'refused for another reason: %', r.reason; end if;
+    end loop;
+    -- By its own kind, the role is what refuses.
+    v_kind := case v_item when 'tpl' then 'template' else 'flow' end;
+    select * into r from public.append_events(jsonb_build_array(
+      pg_temp.ev('h-8-' || v_item, 'libA', 'hana', 'v1.LibraryItemArchived', jsonb_build_object('itemId', v_item, 'kind', v_kind, 'archived', true))));
+    if r.accepted or r.reason <> 'may not emit v1.LibraryItemArchived' then raise exception 'a helper who chooses Bibles archived a %: %', v_kind, r; end if;
+  end loop;
+  if n <> 14 then raise exception 'expected 14 answers, got %', n; end if;
+  if v_before is distinct from (select jsonb_agg(to_jsonb(i) order by i.item_id) from public.library_items i where i.org_id = 'libA')
+     or exists (select 1 from public.library_versions v where v.org_id = 'libA' and v.actor_id = 'hana')
+     or exists (select 1 from public.library_subscriptions s where s.org_id = 'libA') then
+    raise exception 'a refused library event changed an item';
+  end if;
+  -- Their own kind is theirs, a new item's second event in the same push too.
+  perform pg_temp.push(jsonb_build_array(
+    pg_temp.ev('h-own-1', 'libA', 'hana', 'v1.LibraryItemDefined', '{"itemId":"hana-notes","kind":"material","name":"Notes","description":""}'),
+    pg_temp.ev('h-own-2', 'libA', 'hana', 'v1.LibraryItemArchived', '{"itemId":"hana-notes","kind":"material","archived":true}')));
+end $$;
 
 select set_config('request.jwt.claim.sub', 'bob', false);
 do $$ begin
