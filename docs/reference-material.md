@@ -588,6 +588,11 @@ last modified 4/15/21). What we hold to:
 - Offline: only filesets `/download` returns for our key, kept inside the
   app's cache, never exportable, and purged if FCBH revokes it (the Worker
   reports `offline: false` from then on and the app drops the files).
+- A phone keeps the answers (a chapter's text, a Bible's books, the verse
+  starts) in a table of the file ledger's database
+  (`apps/mobile/src/sources/answersKept.native.ts`), not among the saved
+  keys: those hold 6 MB on Android, and the drafts are in them. A browser
+  keeps them among its saved keys.
 - Nothing of theirs is kept on our servers. The timing job fetches audio
   through `/download` (filesets that do not allow it are refused), deletes
   it when the job ends, and keeps only the timings, which are our numbers.

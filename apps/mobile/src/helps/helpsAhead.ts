@@ -107,7 +107,13 @@ async function onePass(language: LanguageHandle, org: OrgHandle, session: Sessio
   for (const [key, { fileset, book, chapter }] of toRead) {
     if (read >= CHAPTERS_PER_PASS) return true;
     if (isRecording()) return false;
-    try { await bibleBrain.text(fileset, book, chapter); read++; bibleTextArrived([key]); }
+    try {
+      await bibleBrain.text(fileset, book, chapter);
+      // Read, but this device could not keep it (it is full): the next would fare the same, and be fetched for nothing.
+      if (!textKept(fileset, book, chapter)) return false;
+      read++;
+      bibleTextArrived([key]);
+    }
     catch (e) {
       // A chapter Bible Brain says it has not, or will not send now: its passages name it rather than wait for it
       // (sync/bibleTextCounts.ts), as for its audio. A dropped connection is tried again.
