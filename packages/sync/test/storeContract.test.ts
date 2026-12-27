@@ -899,6 +899,27 @@ describe('SqliteStore hidden kept rows', () => {
     expect(await again.sweepKept(500)).toBe(1);
     expect(db.prepare('select count(*) as n from kept_rows').get()).toEqual({ n: 0 });
   });
+
+  it('a sweep step reads only hidden rows, never every kept row to find them (LAN-399)', async () => {
+    const db = new DatabaseSync(':memory:');
+    const plans: string[] = [];
+    const driver: SqlDriver = {
+      run: async (sql, params = []) => { db.prepare(sql).run(...(params as never[])); },
+      all: async <T,>(sql: string, params: unknown[] = []) => {
+        if (/\bkept_rows\b/.test(sql)) plans.push(...db.prepare(`explain query plan ${sql}`).all(...(params as never[])).map((r) => String(r['detail'])));
+        return db.prepare(sql).all(...(params as never[])) as T[];
+      }
+    };
+    const store = await SqliteStore.open(driver);
+    const row = (id: string) => ({ kind: 'recording', id, unitId: 'u', ref: '', json: '{}' });
+    await store.commit({ kept: { orgId: 'o', streamId: 'p', upsert: [row('a'), row('b')] } });
+    await store.commit({ kept: { orgId: 'o', streamId: 'q', upsert: [row('c')] } });
+    await store.commit({ kept: { orgId: 'o', streamId: 'p', clear: true } });
+    plans.length = 0;
+    expect(await store.sweepKept(500)).toBe(2);
+    expect(plans.some((p) => /^SEARCH k /.test(p)), plans.join('; ')).toBe(true);
+    expect(plans.filter((p) => /^SCAN k /.test(p))).toEqual([]);
+  });
 });
 
 describe('SqliteStore transactions', () => {
