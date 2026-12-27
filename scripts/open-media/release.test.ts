@@ -10,8 +10,39 @@ describe('deterministic serialization', () => {
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { buildGroups, store } from './release.mjs';
+import { buildGroups, buildPocket, store } from './release.mjs';
 import { bounded, reader, safeName } from './client.mjs';
+
+it('resumes an interrupted ZIP from the first unverified piece and still supports old indexes', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'obml-pack-'));
+  try {
+    const raw = Buffer.alloc(524300, 5);
+    raw[0] = 1;
+    const pack = buildPocket(raw, store(dir));
+    const paths: string[] = [];
+    const at = join(dir, 'device');
+    const client = reader(at, async (url: string) => {
+      const path = new URL(url).pathname;
+      paths.push(path);
+      if (paths.length === 3) return new Response('cut short');
+      return new Response(readFileSync(join(dir, path)));
+    });
+    await expect(client.savePocket(pack)).rejects.toThrow();
+    expect(paths).toHaveLength(3);
+    const path = await reader(at, async (url: string) => {
+      paths.push(new URL(url).pathname);
+      return new Response(readFileSync(join(dir, new URL(url).pathname)));
+    }).savePocket(pack);
+    expect(paths).toHaveLength(5);
+    expect(paths[2]).toBe(paths[3]);
+    expect(paths).not.toContain(pack.path);
+    expect(readFileSync(path).equals(raw)).toBe(true);
+    expect(await client.savePocket({ path: pack.path, sha256: pack.sha256, bytes: pack.bytes })).toBe(path);
+    expect(paths).toHaveLength(5);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 it('changes just one branch, handles an ETag, verifies each file and keeps the last working copy', async () => {
   const root = mkdtempSync(join(tmpdir(), 'obml-'));

@@ -37,6 +37,13 @@ organization names, language work or device identifiers.
   and topic group, credits, an index of subjects and book names. It
   excludes audio. Use this for bulk transfers. A reader can also take
   just one group and compare leaf hashes on later visits.
+- On unreliable connections, pass that ZIP reference to `savePocket`.
+  Its optional `parts` reference names a JSON index with ordered `chunks`.
+  Each chunk is a verified binary object of 256 KiB except the last,
+  which can be shorter. The reader rechecks saved pieces on restart,
+  fetches only missing or damaged pieces and verifies the whole ZIP
+  before renaming it. Use one writer per directory. Older releases
+  without the index still support the single request.
 
 [The reference reader](../scripts/open-media/client.mjs) limits response
 sizes, rejects redirects, verifies each object and switches a group only

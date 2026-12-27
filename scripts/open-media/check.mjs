@@ -34,7 +34,9 @@ assert.equal(new Set(subjects.map(i => i.subject)).size, approved.subjects);
 assert.equal(subjects.flatMap(i => i.views).length, approved.views);
 for (const e of episodes) assert(json(e.transcript).lines.length > 0);
 for (const s of subjects) for (const v of s.views) object(v.preview);
-object(root.packs.pocket);
+const zip = object(root.packs.pocket);
+const { chunks } = json(root.packs.pocket.parts);
+assert(Buffer.concat(chunks.map(object)).equals(zip));
 if (process.argv.includes('--upgrade')) {
   const res = await fetch(origin + '/v1/inventory.json', { redirect: 'error' });
   const old = JSON.parse(await bounded(res, 5000000));

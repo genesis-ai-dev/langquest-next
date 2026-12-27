@@ -15,7 +15,7 @@ export const encode = obj => Buffer.from(JSON.stringify(obj, (_, v) =>
     ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v));
 export const read = path => JSON.parse(readFileSync(path));
 export const directory = fileURLToPath(new URL('./generated/public/', import.meta.url));
-const objectName = /^[0-9a-f]{64}\.(json|webp|zip)$/;
+const objectName = /^[0-9a-f]{64}\.(json|webp|zip|bin)$/;
 export const credit = {
   original: 'Open Bible Media Library · Frontier R&D · CC0 audio and illustrations · AI-assisted drafts',
   links: 'Adapted entity links · ACAI Biblical Entity Data © 2024 BiblioNexus · CC BY-SA 4.0',
@@ -123,6 +123,17 @@ export function inventory(dir) {
   return names;
 }
 
+// Static assets can return 200 for a Range request. Keep the ordinary
+// single-fetch ZIP, with an optional index for interrupted transfers.
+export const pieceSize = 256 * 1024;
+export function buildPocket(zip, save) {
+  const chunks = [];
+  for (let i = 0; i < zip.length; i += pieceSize) {
+    chunks.push(save.put(zip.subarray(i, i + pieceSize), 'bin'));
+  }
+  return { ...save.put(zip, 'zip'), parts: save.json({ chunks }) };
+}
+
 export function release(cache, site, dir = directory) {
   const catalog = read(join(cache, 'catalog.json'));
   const details = read(join(site, 'details.json'));
@@ -135,7 +146,7 @@ export function release(cache, site, dir = directory) {
   const index = { version: 1, credit, books: catalog.audio.books, groups, images };
   const zip = execFileSync('python3', [fileURLToPath(new URL('./pocket.py', import.meta.url)), dir],
     { input: encode(index), maxBuffer: 25 * 1024 * 1024 });
-  const root = save.json({ ...index, packs: { pocket: save.put(zip, 'zip') } });
+  const root = save.json({ ...index, packs: { pocket: buildPocket(zip, save) } });
   const v1 = join(dir, 'v1');
   mkdirSync(v1, { recursive: true });
   writeFileSync(join(dir, '_headers'), headers);
