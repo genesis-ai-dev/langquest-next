@@ -284,9 +284,14 @@ jobs:
       # The problems of the videos that wait for an answer: each new film is looked at for those of its video, and a
       # video that Claude changes now waits for that change (docs/decisions/2026-12-26-each-filming-answers-the-open-problems.md).
       - name: The open problems of the videos
-        if: ${{ !inputs.test && github.ref == 'refs/heads/main' }}
-        continue-on-error: true
-        run: node e2e/tutorials/films-in.mjs --open "$RUNNER_TEMP/open.json"
+        # NEVER MERGE: a trial of this branch, with two problems written here and nothing asked of the Worker.
+        run: |
+          cat > "$RUNNER_TEMP/open.json" <<'JSON'
+          {"items":[
+           {"id":"trial-real","tutorial":"choose-reference-material","language":"en","title":"Close the Bibles list before the last step","detail":"A coordinator who watches this video may see an open Bibles list with nothing under its name. The card says \"Hide\", but shows no Bible."},
+           {"id":"trial-false","tutorial":"choose-reference-material","language":"en","title":"The first picture is in Spanish","detail":"The title card at the start of the English video shows its title in Spanish."}],
+           "coming":[]}
+          JSON
       - name: Try every video, and film the ones that changed
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
