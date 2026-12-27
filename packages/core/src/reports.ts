@@ -2,7 +2,7 @@ import { bookId, bookLabel, bookOfChapter, bookOfVerse, inScope, SCOPE_VERSES, u
 import { buildIndexes, type Indexes } from './indexes';
 import { derivePassage, type LanguageProgress, type PassageState } from './passage';
 import { deriveFlow, deriveKinds, stepName } from './passageFlow';
-import { unitPlace } from './unitPlace';
+import { unitLabel, unitPlace } from './unitPlace';
 import { languageProgress } from './passageLines';
 import { privilegesFor, TARGET_SCOPES, type LanguageInfo, type LanguageTarget, type OrgState, type TargetScope } from './org';
 import type { LanguageState } from './state';
@@ -411,7 +411,7 @@ export function reportInputs(state: LanguageState, asOf: number, idx: Indexes = 
       if (at >= logFrom) {
         const key = `${day}\u0000${rec.unitId}`;
         const entry = log.get(key) ?? {
-          day, at: new Date(at).toISOString(), unitId: rec.unitId, label: state.units[rec.unitId]?.label ?? rec.unitId,
+          day, at: new Date(at).toISOString(), unitId: rec.unitId, label: unitLabel(state, rec.unitId) ?? rec.unitId,
           book: unitPlace(state, rec.unitId).bookLabel, cards: 0, verses: unitVerses(state, rec.unitId).length
         };
         entry.cards += 1;

@@ -201,6 +201,10 @@ export function eventPassage(e: AnyEvent): PassageOf | 'settings' | null {
     case 'v1.ReferencesUsed':
     case 'v1.UnitAdded':
     case 'v1.UnitHidden':
+    case 'v1.UnitRenamed':
+    case 'v1.UnitPlaced':
+    case 'v1.UnitTitleSet':
+    case 'v1.UnitTitleRecordingSet':
       return { unitId: e.payload.unitId };
     case 'v1.TakeArchived':
     case 'v1.TakeSubmitted':

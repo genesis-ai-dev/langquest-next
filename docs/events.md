@@ -55,6 +55,10 @@ when the databases were reset (decision 63); nothing older survives.
 | `v1.TemplateSelected` | itemId, docHash, unitPrefix, books? | register; the selector emits `UnitAdded` (`<itemId>/GEN.1.1-2.3`) and `UnitHidden` |
 | `v1.UnitAdded` | unitId, parentUnitId, kind, label, order | grow-only set |
 | `v1.UnitHidden` | unitId, hidden | register per unit; a part the template's version no longer has |
+| `v1.UnitRenamed` | unitId, label | register per unit; an outline part the template's version names another way (the first `UnitAdded` keeps its own label) |
+| `v1.UnitPlaced` | unitId, parentUnitId, order | register per unit; an outline part the template's version has in another folder or place; null is the top |
+| `v1.UnitTitleSet` | unitId, title | register per unit; the title in the team's language, over the template's; empty takes it off (LAN-48) |
+| `v1.UnitTitleRecordingSet` | unitId, blobHash, durationMs | register per unit; the title said, up to 30 s, m4a unless `v1.AudioFormatSet` says otherwise; an empty blobHash and 0 take it off (LAN-48) |
 | `v1.BookNameSet` | book, name | register per book (USFM); what this language calls a Bible book, whatever its template calls it (decision 74) |
 | `v1.BookNamesSelected` | itemId, docHash, language, names | register; the library book names (one set per language) this language uses, every name carried in; a book's own `BookNameSet` stays on top (decision 193) |
 | `v1.FlowSelected` | flowId, itemId, docHash, name | register; the selector emits kinds and `FlowStepSet` under `<flowId>/` |

@@ -1,4 +1,5 @@
 import type { LanguageState } from './state';
+import { unitParent, type UnitTree } from './unitPlace';
 import { keyTermFieldValues, type KeyTermFieldValues } from './keyTermFields';
 
 /**
@@ -176,12 +177,12 @@ export function takesLinkingTerm(state: LanguageState, termId: string): { takeId
 }
 
 /** The unit and every ancestor up to the root. */
-export function unitAncestry(state: Pick<LanguageState, 'units'>, unitId: string): Set<string> {
+export function unitAncestry(state: UnitTree, unitId: string): Set<string> {
   const out = new Set<string>();
   let cur: string | null = unitId;
   while (cur && !out.has(cur)) {
     out.add(cur);
-    cur = state.units[cur]?.parentUnitId ?? null;
+    cur = unitParent(state, cur);
   }
   return out;
 }

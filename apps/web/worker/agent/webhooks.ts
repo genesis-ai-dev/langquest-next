@@ -1,4 +1,4 @@
-import { approvedVersion, derivePassage, indexesOf, passageWork, type Indexes, type LanguageState } from '@langquest-next/core';
+import { approvedVersion, derivePassage, indexesOf, passageWork, unitLabel, unitOrder, unitParent, type Indexes, type LanguageState } from '@langquest-next/core';
 import type { ApiStatus } from './view';
 import { inSlices, type LanguageRecords } from '../languageRecords';
 
@@ -122,13 +122,13 @@ export type Digest = Record<string, PassageMark>;
 function pathKey(state: LanguageState, unitId: string): string {
   const out: string[] = [];
   const seen = new Set<string>();
-  let parent = state.units[unitId]?.parentUnitId ?? null;
+  let parent = unitParent(state, unitId);
   while (parent && !seen.has(parent)) {
     seen.add(parent);
-    const u = state.units[parent];
-    if (!u) break;
-    out.unshift(u.label);
-    parent = u.parentUnitId;
+    const label = unitLabel(state, parent);
+    if (label === undefined) break;
+    out.unshift(label);
+    parent = unitParent(state, parent);
   }
   return out.join('\u001f');
 }
@@ -165,7 +165,7 @@ function digestOfPassages(state: LanguageState, unitIds: readonly string[], idx:
     let release: string | null = null;
     for (const v of s.versions) for (const reg of Object.values(state.releases?.[v.takeId] ?? {})) if (!release || reg.hlc > release) release = reg.hlc;
     out[unitId] = {
-      unit: [u.label, u.order, u.parentUnitId, u.kind, pathKey(state, unitId)],
+      unit: [unitLabel(state, unitId) ?? u.label, unitOrder(state, unitId) ?? u.order, unitParent(state, unitId), u.kind, pathKey(state, unitId)],
       take: s.latest?.takeId ?? null,
       status: work === 'done' ? 'approved' : work,
       approved: approvedVersion(s)?.takeId ?? null,
