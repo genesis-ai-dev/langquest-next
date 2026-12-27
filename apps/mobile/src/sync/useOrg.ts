@@ -3,7 +3,7 @@ import { emptyOrgState, type EventPayloads, type OrgEventType, type OrgState } f
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getStore } from '../storage/store';
-import { keepSaves } from '../storage/savesBeforeRestart';
+import { countTap, keepSaves } from '../storage/savesBeforeRestart';
 import { trackSync } from './syncActivity';
 import { onGateOpen } from './firstContactGate';
 import { onWake } from './wake';
@@ -120,7 +120,7 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
 
   const sync = useCallback(async () => { await sessionRef.current?.sync(); }, []);
   const append = useCallback(async <T extends OrgEventType>(type: T, payload: EventPayloads[T]) => {
-    await sessionRef.current?.append(type, payload);
+    await countTap(sessionRef.current?.append(type, payload));
   }, []);
   const inspect = useCallback(() => sessionRef.current?.inspect() ?? Promise.resolve(null), []);
   const client = useCallback(() => sessionRef.current?.client ?? null, []);

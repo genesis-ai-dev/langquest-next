@@ -1,4 +1,4 @@
-import { keepSaves, waitForSaves } from '../src/storage/savesBeforeRestart';
+import { countTap, keepSaves, tapsAreSaving, waitForSaves } from '../src/storage/savesBeforeRestart';
 
 /**
  * The app's own restarts wait for the writes of taps the screens already show (LAN-458). Why these tests: the wait
@@ -27,5 +27,23 @@ describe('waitForSaves: a restart waits for the writes queued before it', () => 
     stop();
     await new Promise((r) => setTimeout(r, 0));
     expect(await waitForSaves(0)).toBe('saved');
+  });
+});
+
+/** Closing a browser tab asks first while a tap is not on disk yet (LAN-681): it is counted until its write ends either way. */
+describe('tapsAreSaving: closing the page now would lose a tap', () => {
+  it('says so until every tap has landed or failed', async () => {
+    expect(tapsAreSaving()).toBe(false);
+    let land!: () => void;
+    let fail!: (e: Error) => void;
+    const first = countTap(new Promise<void>((r) => { land = r; }));
+    const second = countTap(new Promise<void>((_, r) => { fail = r; }));
+    expect(tapsAreSaving()).toBe(true);
+    land();
+    await first;
+    expect(tapsAreSaving()).toBe(true);
+    fail(new Error('disk full'));
+    await expect(second).rejects.toThrow('disk full');
+    expect(tapsAreSaving()).toBe(false);
   });
 });
