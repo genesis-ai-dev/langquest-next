@@ -54,7 +54,8 @@ const update = {
 };
 const code = files.get(`/files/${launchAsset.key}`);
 const packed = {
-  br: brotliCompressSync(code.bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }),
+  // EAS's window, 256 KB. Android unpacks a window at a time, so Node's own of 4 MB made the number climb 19 at a time.
+  br: brotliCompressSync(code.bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 5, [constants.BROTLI_PARAM_LGWIN]: 18 } }),
   gzip: gzipSync(code.bytes)
 };
 
