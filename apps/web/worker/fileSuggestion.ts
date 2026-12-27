@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { UI_LANGUAGES } from '@langquest-next/core';
 import { dbIssues, issueRpc } from '../../../server/issues';
 import { issueOf, type Suggestion } from '../../../server/tutorialFeedback';
+import { KEPT } from '../../../server/tutorialRefilm';
 
 /**
  * A tutorial video's suggestion filed as an issue now (docs/issues-plan.md): an accepted code change, or one an
@@ -34,7 +35,8 @@ export async function closeGone(db: SupabaseClient): Promise<number> {
   let done = 0;
   for (const { issue, why } of gone) {
     if (!closed.has(issue)) {
-      await issues.comment(issue, `Claude looked again and the fault is gone.\n\n${why.map((w) => `- ${w}`).join('\n')}`);
+      const said = why.every((w) => w.startsWith(KEPT)) ? 'The video was filmed again, and Claude answered this question.' : 'Claude looked again and the fault is gone.';
+      await issues.comment(issue, `${said}\n\n${why.map((w) => `- ${w}`).join('\n')}`);
       await issues.close(issue, 'completed');
       done += 1;
     }

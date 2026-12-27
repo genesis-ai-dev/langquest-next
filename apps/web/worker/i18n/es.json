@@ -43,15 +43,15 @@
     "clipDidNotSend": "Una grabación de voz no se envió.",
     "sending": "Enviando…",
     "answerDidNotSend": "Tu respuesta no se envió.",
-    "stillHere": "{{reason}} Tu respuesta sigue aquí; toca Enviar otra vez.",
+    "stillHere": "{{reason}} Tu respuesta sigue aquí; toca Enviar de nuevo.",
     "noConnectionShort": "Sin conexión.",
     "kinds": {
-      "peer": "Revisión entre compañeros",
+      "peer": "Verificación entre compañeros",
       "bt": "Retrotraducción",
       "community": "Verificación comunitaria",
       "consultant": "Verificación del consultor",
       "final": "Aprobación final",
-      "retell": "Verificación por recuento",
+      "retell": "Verificación por relato",
       "local": "Verificación local"
     }
   },
@@ -134,11 +134,11 @@
       "review": "Registrar revisiones en tu nombre: comentarios de oyentes, o un paso de revisión del flujo, con un comentario o una nota de voz",
       "release": "Indicar dónde se publica una versión (en vivo en una app o en un sitio), o cuándo se retira",
       "externalValues": "Guardar los valores propios de la app con tus idiomas, en tu nombre. LangQuest los guarda y nunca actúa sobre ellos",
-      "manageLanguages": "Añadir idiomas, cambiar el nombre, el código, el país y la meta de un idioma, y poner idiomas en grupos, en tu nombre",
+      "manageLanguages": "Agregar idiomas, cambiar el nombre, el código, el país y la meta de un idioma, y poner idiomas en grupos, en tu nombre",
       "manageTemplates": "Crear y cambiar plantillas de contenido, y elegir la plantilla de contenido de un idioma, en tu nombre",
       "manageFlows": "Crear y cambiar flujos de revisión, y cambiar las verificaciones de un idioma, en tu nombre",
-      "manageReference": "Añadir y cambiar material de referencia, y elegir lo que se ofrece al equipo de cada idioma, en tu nombre",
-      "manageKeyWords": "Añadir y cambiar palabras clave, sus campos, las palabras clave compartidas de la organización y los enlaces entre palabras, en tu nombre"
+      "manageReference": "Agregar y cambiar material de referencia, y elegir lo que se ofrece al equipo de cada idioma, en tu nombre",
+      "manageKeyWords": "Agregar y cambiar palabras clave, sus campos, las palabras clave compartidas de la organización y los vínculos entre palabras, en tu nombre"
     }
   },
   "videos": {

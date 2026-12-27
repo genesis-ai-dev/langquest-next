@@ -14,7 +14,7 @@ import type { NearbyActions, NearbySessionLine, NearbyView, TeammateState } from
 import type { NearbyCard } from './nearbyCardsModel';
 import type { ReadyToCarry } from './readyToCarryModel';
 import {
-  CAME_WORDS, connectHelp, endedWords, permissionWordsOf, phoneWords, RADIO_WORDS, STOP_WORDS, teammateRowsOf, TEAMMATE_WORDS, WHY_NOT_WORDS,
+  CAME_WORDS, connectHelp, endedWords, permissionWordsOf, phoneWords, RADIO_WORDS, sharingNow, STOP_WORDS, teammateRowsOf, TEAMMATE_WORDS, WHY_NOT_WORDS,
   type NearbyStage, type SetUpNeed
 } from './shareNearbyModel';
 import type { Ctx } from '../shell/ctx';
@@ -92,21 +92,22 @@ export function JoinRows(props: { ctx: Ctx; needed: string | null; apkOld: boole
 }
 
 /**
- * A share the person tapped for, under way (shareRun.ts): with whom, that the screen stays on, and the time it ends by
- * at the latest; Stop ends it, and the switch goes back to sharing as it does by itself
+ * A share the person tapped for, under way (shareRun.ts): with whom now (`sharingNow`), on an iPhone to tap Join when it
+ * asks, that the screen stays on, and the time it ends by at the latest; Stop ends it, and the switch goes back to sharing as it does by itself
  * (docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
  */
 export function ShareUnderWay(props: { view: NearbyView; actions: NearbyActions; who: (p: string | null) => string }) {
-  const { sharing, teammates } = props.view;
+  const { sharing, iphone } = props.view;
   if (!sharing) return null;
-  const named = sharing.keys.length === 1 ? teammates.find((m) => m.key === sharing.keys[0])?.profileId ?? null : null;
-  const title = sharing.keys.length === 1 ? t('nearby.share.title', { name: props.who(named) }) : t('nearby.share.titleAll');
+  const now = sharingNow(props.view);
   return (
     <Card>
       <View style={styles.line}>
         <ActivityIndicator color={C.primary} />
-        <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{title}</Text>
+        <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{t(now.title, { name: props.who(now.profileId) })}</Text>
       </View>
+      {now.busy ? <Text style={txt.smMuted}>{t('nearby.state.busy')}</Text> : null}
+      {iphone ? <Text style={txt.smMuted}>{t('nearby.share.joinLine')}</Text> : null}
       <Text style={txt.smMuted}>{t('nearby.share.line', { time: formatTime(sharing.until) })}</Text>
       <View style={styles.cardButtons}>
         <SmallBtn label={t('nearby.share.stop')} help={t('nearby.share.stopHelp')} onPress={props.actions.stopShare} testID="nearby-share-stop" />
@@ -121,7 +122,7 @@ export function ShareUnderWay(props: { view: NearbyView; actions: NearbyActions;
  * teammates here whom the switch stops taking, one card for everyone. A single teammate's Keep sharing is on their row
  * under Teammates, beside the line saying when it stops; Connect is on "A teammate may be nearby".
  */
-export function Cards(props: { cards: readonly NearbyCard[]; actions: NearbyActions; who: (p: string | null) => string }) {
+export function Cards(props: { cards: readonly NearbyCard[]; iphone: boolean; actions: NearbyActions; who: (p: string | null) => string }) {
   const shown = props.cards.filter((c) => c.t === 'recordings' || c.t === 'all');
   if (shown.length === 0) return null;
   return (
@@ -155,6 +156,8 @@ export function Cards(props: { cards: readonly NearbyCard[]; actions: NearbyActi
                 <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{t('nearby.cards.recordings', { name, n: c.count })}</Text>
               </View>
               <Text style={txt.smMuted}>{line}</Text>
+              {/* Only an Android's Wi-Fi is joined with a question, and only this iPhone's tap brings it (2026-12-23). */}
+              {c.who === 'here' && props.iphone ? <Text style={txt.smMuted}>{t('nearby.share.joinLine')}</Text> : null}
               {c.who === 'there' ? null : (
                 <View style={styles.cardButtons}>
                   {c.who === 'settings'
@@ -355,9 +358,9 @@ export function Teammates(props: {
           const last = r.profileId && !view.worn ? { okAt: kept?.okAt ?? null, failedAt: kept?.failedAt ?? null } : null;
           // "Did not finish. It will try again." is too long for a badge: it is a line under the row instead, and so is a
           // session cut once the work had gone across, in grey, since nothing is in doubt (2026-12-08).
-          const badge = r.state && r.state !== 'missed' && r.state !== 'shared' && r.state !== 'waiting' ? STATE_BADGE[r.state] : null;
+          const badge = r.state && r.state !== 'missed' && r.state !== 'shared' && r.state !== 'waiting' && r.state !== 'busy' ? STATE_BADGE[r.state] : null;
           const failed = r.state === 'missed' ? t(TEAMMATE_WORDS.missed) : last?.failedAt != null ? lastFailedWords(last.failedAt, today) : null;
-          const shared = r.state === 'shared' ? t(TEAMMATE_WORDS.shared) : null;
+          const shared = r.state === 'shared' || r.state === 'busy' ? t(TEAMMATE_WORDS[r.state]) : null;
           const quietLine = quiet && r.profileId ? quiet.get(r.profileId) : undefined;
           const counts = r.came ? CAME_WORDS.flatMap(([k, words]) => (r.came![k] > 0 ? [t(words, { n: r.came![k] })] : [])) : [];
           // Too long for a badge, as "Did not finish" is. In a tapped share the recordings are tried again by themselves;
@@ -420,7 +423,7 @@ const STATE_BADGE = {
   here: { state: 'here', tone: 'default' },
   exchanging: { state: 'exchanging', tone: 'brand' },
   done: { state: 'done', tone: 'green' }
-} as const satisfies Record<Exclude<TeammateState, 'maybe' | 'missed' | 'shared' | 'waiting'>, { state: TeammateState; tone: 'default' | 'brand' | 'green' }>;
+} as const satisfies Record<Exclude<TeammateState, 'maybe' | 'missed' | 'shared' | 'waiting' | 'busy'>, { state: TeammateState; tone: 'default' | 'brand' | 'green' }>;
 
 /** Ready to carry (5.8): whether this phone holds all the team's work it knows of, and what is missing and why. Each teammate is in Teammates above. */
 export function CarryCard(props: { carry: ReadyToCarry; holding: number; who: (p: string | null) => string }) {

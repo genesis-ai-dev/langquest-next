@@ -33,7 +33,7 @@ function actionSaid(action, body, page) {
     : k === 'verification' ? 'Blue check ' + body.result + '.'
     : k === 'language-request' ? (body.result === 'added' ? 'Confirmed. It is no longer pending.' : 'Declined. The apps unlink it.')
     : k === 'tutorials-publish' ? page.num(action.items.length) + ' chosen. ' + (PUBLISHED[body.result] || body.result)
-    : k === 'tutorial-note' ? (body.result === 'instructed' ? kept || 'Sent. Claude starts the change at its next fix run, ' + page.fixRunSaid() + '.' : 'Sent. Claude reads it at its next look (10:00 UTC).')
+    : k === 'tutorial-note' ? (body.result === 'instructed' ? kept || (body.run === 'started' ? 'Sent. ' + page.startsSaid : 'Sent. Claude starts the change at its next fix run, ' + page.fixRunSaid() + '.') : 'Sent. Claude reads it at its next look (10:00 UTC).')
     : k === 'user-issue-note' ? kept || (body.run === 'started' ? 'Sent. ' + page.startsSaid : 'Sent. Claude reads it at the next run of the watch, ' + page.watchSaid() + '.')
     : k === 'card-question' ? (kept || (body.run === 'started' ? 'Sent. ' + page.startsSaid : 'Sent. Claude starts on it at about ' + page.askNext() + '.')) + ' The answer shows under your question.'
     : k === 'line-resolve' ? (action.lines.length === 1 ? 'Resolved. It shows again when the problem comes back.' : page.num(action.lines.length) + ' resolved. Each shows again when its problem comes back.')
@@ -51,7 +51,7 @@ function actionSaid(action, body, page) {
     : k === 'quiet-account' ? (action.ok ? 'Marked not an issue. Its quiet installs no longer count in the warning.' : 'Its quiet installs count in the warning again.')
     : k === 'tutorial-filming' ? page.languageName(action.language) + (body.result === 'on' ? ' is filmed from the next filming at 20:10 UTC.' : ' is paused. Its videos on YouTube stay as they are.')
     : k === 'tutorial-setting' ? 'Saved: ' + page.num(action.value) + '. The next run uses it.'
-    : k === 'tutorial-start' ? (action.what === 'look' ? 'Started. Claude looks at the videos now.' : 'Started. The filming begins, or it begins when the run that films now ends.')
+    : k === 'tutorial-start' ? (action.what === 'look' ? 'Started. Claude looks at the videos now.' : action.what === 'change' ? 'Started. Claude reads the test films that are ready, then makes the changes that wait.' : 'Started. The filming begins, or it begins when the run that films now ends.')
     : k === 'tutorial-reply' ? (body.result === 'posted' ? 'Marked as posted.' : body.result === 'none' ? 'Marked: no reply needed.' : 'The reply waits again.')
     : k === 'tutorial-fix' ? (body.result === 'fixing:waiting' ? 'Sent. It becomes an issue tonight, then Claude\'s agent team fixes the app.' : 'Sent as ' + body.result.slice(7) + '. ' + (page.keptUntil ? 'Claude\'s plan is used up: its agent team starts the app fix after the plan starts again, ' + page.keptUntil + '.' : 'Claude\'s agent team starts the app fix within 15 minutes.'))
       + (action.askFirst ? ' The fix waits for your yes before it merges.' : ' The fix merges by itself when it keeps the rules, and then the video is filmed again.')
@@ -116,19 +116,20 @@ function redrawSends() { for (const id of ['videos', 'userissues', 'userreports'
  * sending, then sent with when Claude reads it, or not sent with the reason and the words back in the box.
  * card: a tutorial video card the answer takes off the list ({ key, a, said, where }), which leaves a short
  * card in its place that says what happened and where the card is now. What the tap answers, and what a
- * refused tap says and gives back, are OPS_ACTIONS_LOGIC's actionSaid and refusalOf.
+ * refused tap says and gives back, are OPS_ACTIONS_LOGIC's actionSaid and refusalOf. tell: shows the answer in
+ * place of both, for a button on a part that covers the top of the page (the Videos and issues map).
  */
 async function perform(action, button, opts) {
   const o = opts || {}, talk = o.talk || null;
   const label = button ? button.innerHTML : '';
   if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.textContent = BUSY[action.kind] || 'Working…'; }
   if (talk) { SENDS.set(talk.key, { key: talk.key, text: talk.text, at: Date.now(), state: 'sending' }); const box = talk.box && $(talk.box); if (box) box.value = ''; redrawSends(); liveShow(talk.box); }
-  const answer = (text, tone) => { say(text, tone); sayAt(button, text, tone); };
+  const answer = o.tell || ((text, tone) => { say(text, tone); sayAt(button, text, tone); });
   try {
     const body = await post(action);
     const full = claudeLimit(results, Date.now());
     const said = actionSaid(action, body, { num, languageName, fixRunSaid, watchSaid, askNext, startsSaid: STARTS_SAID, keptUntil: full ? limitWhen(full) : '' });
-    if (talk) { if (action.kind === 'user-issue-note' || action.kind === 'card-question') markStart(talk.key, body.run); SENDS.set(talk.key, { ...SENDS.get(talk.key), state: 'sent' }); say(said, 'good'); if (action.kind === 'user-issue-note') liveSoon(); }
+    if (talk) { if (body.run) markStart(talk.key, body.run); SENDS.set(talk.key, { ...SENDS.get(talk.key), state: 'sent' }); say(said, 'good'); if (action.kind === 'user-issue-note' || action.kind === 'card-question') liveSoon(); }
     if (o.card) {
       const c = o.card;
       GONE.set(c.key, { key: c.key, tab: c.tab, index: c.index, title: c.a.title, tags: c.tags || '', said: c.said || said, where: c.where || null, text: talk ? talk.text : '', at: Date.now(), pill: c.pill || null });

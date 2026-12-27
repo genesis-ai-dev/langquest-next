@@ -4,6 +4,7 @@
 // be on (a key word, a study step, what changed, a help) has its own row and its own sheet. Pure.
 import { notePart, type NoteAnchor, type PartLabel } from '@langquest-next/core';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { verseName } from '../recording/verseModel';
 import { summaryLine } from './capture';
 
@@ -27,7 +28,7 @@ export function pickedAnchor(c: PartChoices, verse: string | null): NoteAnchor {
 /** The words that say where the note goes: "Part 3", "Part 3 · 0:13 · Verse 20". */
 export function pickedLabel(c: PartChoices, verse: string | null): string {
   const v = c.verses.find((x) => x.key === verse);
-  return summaryLine([t('recording.parts.part', { n: String(c.partN) }), c.at, v && t('review.capture.anchor.verse', { verse: v.label })]);
+  return summaryLine([t('recording.parts.part', { n: formatNumber(c.partN) }), c.at, v && t('review.capture.anchor.verse', { verse: v.label })]);
 }
 
 /** The pick a part's sheet opens on: the whole part, or its verse when it holds only one. */

@@ -53,7 +53,7 @@ flowchart TD
 | Pictures | job `picture` | none: Playwright in the UI suite's local stack | run the manager's steps to a screen on main, then on main with the patch, and keep one picture each time | hold a secret, write a cache, show a person's work (the world is the suite's fixture world) |
 | Reviewer | job `vet` | `opus` | read the change and the checkout, look at the two pictures, write `verdict.json` | see the issue or what a person wrote, change the patch |
 | Gate | job `open` | none: `gate()` in `scripts/agent-team.mjs` | open the pull request, turn on its merge | be changed by a fix (`FIX_REFUSED`) |
-| Twins lead | job `research`, one time each day, its own session (`scripts/research-run.mjs twins`) | `opus` | read the team's own words, each fix's change and the code, plan the scouts, check their places, write `report.json` | change code, see what a person wrote, run a shell, reach the network |
+| Twins lead | job `research`, one time each week, its own session (`scripts/research-run.mjs twins`) | `opus` | read the team's own words, each fix's change and the code, plan the scouts, check their places, write `report.json` | change code, see what a person wrote, run a shell, reach the network |
 | Twins scouts | their own sessions, side by side, after the lead's plan | `haiku` or `sonnet`, as the lead chooses for each search | read the code, write their notes | what the lead cannot |
 
 The skill `.agents/skills/user-issues/SKILL.md` holds each agent's
@@ -63,21 +63,27 @@ a change before it merges", "The research team").
 The manager fixes each place its twin finder found with the same mistake in
 the same change, when it confirmed the place and the repair is the same. It
 lists only the other places in `twins`, which the research reads the next
-day (`docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md`).
+Sunday (`docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md`).
 
 ## The rule
 
 A fix merges without a person only when **all** of these are true. The gate
 checks each one in code.
 
-1. The mode is `on` (`.github/agent-team.json`).
+1. The approved flow lets it: no rule of its check "May it merge with no
+   person?" sends it to a person ("The approved flow", below).
 2. The manager's verdict is `fix`: a real bug, its cause proven, no product
    choice.
 3. The manager named the cause and the test that proves it, and the change
    holds a test. For a display fix the proof is two pictures in place of
    the test (below).
 4. The change stays in `apps/mobile/src`, `apps/admin/src`,
-   `packages/core/src`, and tests in `apps/*/test` and `packages/*/test`.
+   `packages/core/src`, tests in `apps/*/test` and `packages/*/test`, and what
+   a fix of a screen must change with it: the web app's UI tests in
+   `e2e/ui` (a numbered test or its helpers, never the files that every UI
+   test runs on, nor the sign-in and account helpers), their list in
+   `docs/ui-test-suite`, and a raise of at most 1,000 bytes of the web app's
+   size limit (`pathRefusal()`; `docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).
 5. Typecheck and the tests nearest the change ran and passed (for a display
    fix: typecheck passed and no test failed).
 6. The reviewer agrees.
@@ -150,13 +156,32 @@ of a change a person accepted is in the app
 (`docs/decisions/2026-11-21-fix-it-sends-a-video-suggestion-to-the-agent-team.md`).
 Its instructions are kept with `go`. The admin's word is the yes for that one
 fix: rules 1 and 7 do not hold it, and every other rule still does. So it
-merges with no person, also in mode `ask`, only when it changes app screens
+merges with no person only when it changes app screens
 or words, the dashboard, the core and tests, its cause is proven and it does
 only what was asked, a test or the two pictures prove it, and the checks and
 the reviewer pass. It waits for the admin when they ticked "Ask me before it
 merges", when an instruction on the card asks that in words (`saysAskFirst`),
 or when the manager says `askFirst` in `fix.json`. A repair of such a fix
 (below) keeps `go`. After the merge, the video fix run films the video again.
+
+### A fault of the app that a film check finds
+
+Claude's nightly look at the tutorial films hands a fault of the app to the
+team with no person
+(`docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md`),
+and so does the video fix run for a change Claude accepted itself. The
+instruction on its issue is Claude's own (`ops.user_issue_notes.claude`).
+
+| What the film shows | What happens |
+| --- | --- |
+| A plain fault: a part covers another, words are cut off, a shape is wrong, the code joins words wrongly | The team fixes the app. The fix merges with no person on the same rule as after Fix it, while the approved flow says so ("The approved flow") |
+| A choice about appearance, user experience, navigation or meaning | The team writes the change it recommends. It waits on the card with a Merge button |
+| Something the rule never merges alone (sync, the server, the database, sign-in) | It waits for a developer |
+
+It differs from an admin's instruction in three ways. The team takes at most
+one in a run, after what people sent (`FILM_FAULTS_MAX`). The team tries it
+up to the flow's tries by itself (`ops._note_tries`). And its words change nothing in
+the issue, close no draft and teach the team no rule.
 
 A developer can also merge a draft fix from the ops dashboard: write "merge
 it" in the box on the issue's card. The manager then says `approved` and
@@ -192,18 +217,23 @@ draft fix back, `closeDraft` makes the job `open` close its pull request, if
 it is still a draft
 (docs/decisions/2026-12-14-claude-chooses-the-steps-for-each-message.md).
 
-## The mode
+## The approved flow
 
-`.github/agent-team.json` holds `{ "mode": "ask" }`:
+Which stage comes next, who takes an issue, what merges with no person, the
+tries and the time limits are in one file, `scripts/flow.json`. The map
+**Videos and issues map** on the ops dashboard draws that file, so the map
+shows what the team really does (`docs/stage-map.md`, "The flow runs the
+agents"; `docs/decisions/2026-12-24-the-approved-flow-runs-the-agents.md`).
 
-| Mode | What happens |
+| To get this | Change this in the flow |
 | --- | --- |
-| `ask` | Every fix waits for a developer, except one an admin asked for with Fix it on a tutorial video's card (above). The record says when a fix passed every other part of the rule. This is where it starts. |
-| `on` | A fix that passes the rule merges without a person. |
-| `off` | The team writes no fix. The watch still files issues. |
+| Each fix waits for a developer, as now | "May it merge with no person?" sends all other work to "a person looks" |
+| A fix that passes the rule merges with no person | The same check sends all other work to "it merges alone" |
+| The team writes no fix, and the watch still files issues | "Claude finds the cause and writes the fix": at most 0 issues at each start |
+| A fault that a film check found waits for a developer too | Move its rule in "May it merge with no person?" to "a person looks" |
+| More or fewer tries, minutes, fixes at a time, or fixes that may wait | The settings of that stage |
 
-Only a pull request that a person merges changes the file: no fix may touch
-`.github/`. A file that is missing or odd means `ask`.
+Only a pull request changes the file, and no fix of the team may touch it.
 
 ## The record on the ops dashboard
 
@@ -332,7 +362,7 @@ never "started a try":
   the try. The record has reason `app`, the card and the instruction's
   answer say in a person's words that the system lost Claude's work and
   that Claude did nothing wrong (`lostSaid`), and the plan hands the fix
-  back to Claude at the next run, up to 3 tries (`lostAgainOf`). Before
+  back to Claude at the next run, up to the flow's tries (`lostAgainOf`). Before
   2026-12-15 such a try showed an older try's verdict ("a person must
   decide"), a plan to "prove the cause", and "Claude wrote no answer".
 - A run that a person or GitHub cancelled writes nothing. After 4 hours, the
@@ -341,7 +371,7 @@ never "started a try":
 ## When a new fix does not pass
 
 Caleb Koster, 2026-12-11: a team that finds an issue keeps going until it is
-fixed, or it tried 3 times; only then does it need a developer
+fixed, or it used all its tries (the stage `fix` of `scripts/flow.json`); only then does it need a developer
 (`docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md`).
 
 A new fix that a check (typecheck or the tests near the change), its proof
@@ -350,8 +380,8 @@ writes a record with no change and a plan: "Claude writes the fix again
 (try 2 of 3)", with the gate's or the reviewer's words and the last lines of
 what failed (`checks.txt` from the job `check`). The watch hands the issue
 back at the next run (at least 2 hours after the last try), and the manager
-writes the whole fix again from main. After the third try the fix waits for
-a developer as a draft, and its reason says that Claude wrote it 3 times.
+writes the whole fix again from main. After the last try the fix waits for
+a developer as a draft, and its reason says how often Claude wrote it.
 `retryOf()` and `fixTryOf()` in `scripts/agent-team.mjs` decide it, in code.
 A fix with an instruction or a claim waits for its developer at once. Each
 try is a step on the issue's card.
@@ -360,7 +390,7 @@ try is a step on the issue's card.
 
 Trivial fixes often fail on the way into main: a flaky test, a removal
 from the merge queue, a conflict with a newer main. A developer does not
-hear about these. Claude tries to get the fix into main, up to 3 times;
+hear about these. Claude tries to get the fix into main, up to the tries of the stage `merge`;
 only then does the pull request wait for a developer (Caleb Koster,
 2026-11-20). This applies only to a pull request that merges without a
 person, which the gate let through.
@@ -377,14 +407,15 @@ now, nothing is pushed, and the try ends as one that failed.
 flowchart TD
   F["Job follow, each 15 minutes, first in the run<br/>open pull requests with agent-merge"] --> Q{What is wrong?}
   Q -->|nothing, or checks still run| N[Nothing]
-  Q -->|checks failed, first time| RR["Run the failed jobs again<br/>(a flaky test)"]
-  Q -->|checks failed again after that| FX
+  Q -->|"checks failed, and the branch<br/>is behind main"| UP
+  Q -->|"checks failed, first time,<br/>with main as it is now"| RR["Run the failed jobs again<br/>(a flaky test)"]
+  Q -->|checks failed again after either| FX
   Q -->|conflict with main| FX["Back to the issue's manager<br/>with the failed jobs' logs:<br/>it changes the code"]
   Q -->|out of the merge queue,<br/>or no merge in 24 hours| UP["Merge main into the branch<br/>and turn auto-merge on again"]
   FX --> G{"The same gate"}
   G -->|merges| P["The App pushes the change:<br/>checks and the merge queue again"]
   G -->|waits| D
-  RR & UP & P --> T{"3 tries used?"}
+  RR & UP & P --> T{"All tries used?"}
   T -->|no| F
   T -->|yes, and still not in main| D["Draft that waits for a developer<br/>label agent-waits, record on the ops dashboard"]
 ```
@@ -393,13 +424,17 @@ flowchart TD
   hidden line (`<!-- agent-team: try 2 rerun ... -->`), which
   `triesOf()` in `scripts/agent-team.mjs` reads; `nextStep()` decides the
   action, in code.
+- A check can fail for a reason that is in the older main it ran with, not in
+  the fix, and a rerun uses that same main. So failed checks on a branch that
+  is behind main get main merged in first (`behindMain()`); only when they
+  fail again does the manager change the code.
 - A change by the manager goes through check, pictures, reviewer and gate
   as a new fix does. The gate reads the whole fix against main, so the
   rule is the same. LangQuest's GitHub App pushes it, so its checks start.
 - The manager reads the logs of the failed jobs. It never skips or weakens
   a test; when the failure is not the change's (it also fails on main, or
   the runner failed), it changes nothing and the pull request waits.
-- In mode `off`, or without `AGENT_TEAM_CLAUDE_TOKEN`, a pull request that
+- When the flow starts no fix, or without `AGENT_TEAM_CLAUDE_TOKEN`, a pull request that
   needs a change waits for a developer at once.
 - At most 2 pull requests a run go back to the manager; they do not take
   the room of new issues (`FIX_MAX`).
@@ -451,14 +486,14 @@ flowchart LR
    proven". A comment on the issue says the same.
 7. Each hand-back counts one try, and the issue waits at least 2 hours
    before the next, also when the run's job failed and wrote no plan. A try
-   an admin's instruction started does not count. After `PLAN_TRIES` (3)
+   an admin's instruction started does not count. After `PLAN_TRIES`
    tries the timer stops (`next_at` is `infinity`): only a new fact starts
    the next try, one at a time: a merge check finds that a merge did not
    fix it ("still" or "not"), or an admin sends an instruction. A failure
-   that comes back is no new fact: it counts as one of the 3 tries
+   that comes back is no new fact: it counts as one of the tries
    (`ops.user_issue_tries.backs`), and it hands over no issue whose plan
    stopped (2026-12-21: LAN-517's job failed every 12 hours and went to the
-   fix team 9 times). The card says "Claude stopped after 3 tries",
+   fix team 9 times). The card says "Claude stopped after" and the number of tries,
    what Claude found and what it needs (docs/decisions/2026-12-17-prove-once-before-the-merge.md).
    A record with a fix, a decision or no plan removes the plan.
 8. A manager whose run ended before it wrote `fix.json` gave no verdict.
@@ -502,9 +537,14 @@ merge that did not fix it starts it again
 
 While more than `FIX_PULLS_MAX` (10) of the team's pull requests
 (`user-issue/lan-N`) are open, no new fix starts from the order but what a
-person sent (`sent`); the admins' instructions and the pull requests handed
+person sent (`sent`) and what can hurt the teams (priority Urgent or High,
+`goesFirst()`); a pull request whose issue is closed waits for no one and
+does not count. The admins' instructions and the pull requests handed
 back to get into main go on (`orderWhilePullsWait()`,
-`docs/decisions/2026-12-21-no-new-fix-while-ten-fixes-wait.md`).
+`docs/decisions/2026-12-21-no-new-fix-while-ten-fixes-wait.md`). A fault that
+a film check found starts only while 10 or fewer wait, at most one in a run,
+after what people sent and what can hurt the teams (`filmsToTake()`,
+`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).
 Inside each part the order is the issue's priority (Urgent, High, Medium or none, Low), then
 the most people of one of its kinds in 7 days, then how many kinds point to
 it, then how many places the research found with the same mistake, then
@@ -534,7 +574,12 @@ copied from the strategist of the prayer-robin app).
    only each issue's title, the first lines of its card and the order's
    facts. It writes groups: the issues that look like one cause, the lead
    to fix first, a short area ("uploads"), and its guess of the cause.
-   Every issue is in one group; an issue alone is a group of one.
+   Every issue is in one group; an issue alone is a group of one. It also
+   names at most 5 issues that can hurt the teams (`teams`): work can be
+   lost, a person cannot do the work, or the app says that work is safe when
+   it is not. The watch sets their priority to High once, with a comment on
+   the issue (`raiseForTeams()`). A priority that a person sets after that
+   stays.
 3. The Worker keeps the plan in `ops.user_issue_strategies` (30 days). The
    order reads the newest plan younger than 36 hours. Inside each part of
    the order, the plan's groups go in the plan's order, the lead first.
@@ -548,8 +593,8 @@ copied from the strategist of the prayer-robin app).
    proved (skill user-issues, "When the issue is in a group of the
    strategist's plan").
 
-The plan is a guess from titles. It changes only the order and what goes
-together in one run. The issues get no parent issue from it: a parent issue
+The plan is a guess from titles. It changes only the order, what goes
+together in one run, and that one raise of a priority. The issues get no parent issue from it: a parent issue
 comes only after the fix team proves a shared cause. A failed call, or a
 plan the Worker refuses, leaves the order as it was. The job log shows
 only ids and counts; the plan's words are in the database
@@ -633,7 +678,9 @@ nightly phone tests (`scripts/phone-tests.mjs`) and the nightly web tests
 `Nightly: <flow or test> [<phone or browser>]`, and Claude files what it
 finds while it does other work with the label "Found by Claude"
 (`FOUND_LABEL` in `scripts/watch-model.mjs`; Ask Claude's answers file them,
-`docs/decisions/2026-12-15-ask-claude-sends-what-it-finds-to-the-fix-team.md`).
+`docs/decisions/2026-12-15-ask-claude-sends-what-it-finds-to-the-fix-team.md`;
+the map's chat files what a person sends from it, with an instruction,
+`docs/stage-map.md` "Send to the fix team").
 Before 2026-12-15 nothing more
 happened: the fix team takes only the issues the watch knows, so they waited
 for a developer
@@ -660,7 +707,7 @@ flowchart LR
   filed under that issue (the step `file`), as prayer-robin's one issue list
   takes every source as a signal of one issue. It is then an issue Claude
   never tried, and the fix team takes it in the order, as any other, with the
-  same rules: prove the cause, 3 tries, the gate.
+  same rules: prove the cause, the flow's tries, the gate.
 - **A flow with no result stays out**: when the phone's test driver
   stopped (`driverNote`), the failure says nothing about the app.
 - **The issue manager runs a nightly flow again** with the phone tests or
@@ -670,7 +717,7 @@ flowchart LR
 
 ## The research team
 
-The fix team repairs one issue in one place. One time each day (13:23 UTC,
+The fix team repairs one issue in one place. One time each week (Sunday 13:23 UTC,
 or a manual run of `user-issues.yml` with `research` on) the job `research`
 looks for the same mistake in the other places, before a person hits it,
 and presents what it finds on the ops dashboard.
@@ -714,7 +761,7 @@ The ops dashboard shows them on the **Research** page (menu Care), with
 the items of the team that looks ahead: what was found, why it matters,
 where (each place a link to the file on main), its issue, and the
 record of its fix when the fix team wrote one. **User issues** links to it
-under its cards. In mode `off` there is no research.
+under its cards. When the flow starts no fix there is no research.
 
 The same job also runs the research team that looks ahead: known security
 holes, new versions and one more subject each weekday, with a report each

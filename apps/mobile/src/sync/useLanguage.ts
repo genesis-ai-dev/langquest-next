@@ -91,6 +91,8 @@ export interface LanguageHandle {
     keepOffline: (unitIds: string | readonly string[], keep: boolean) => Promise<void>;
     /** What keeping these passages would bring down (the session's `offlineCost`); null before a session is open. */
     offlineCost: (unitIds: readonly string[]) => Promise<{ files: number; bytes: number; freeable: number; here: number } | null>;
+    /** Each passage's audio files on this device, by hash (the session's `filesHere`); null before a session is open. */
+    filesHere: (unitIds: readonly string[]) => Promise<ReadonlyMap<string, readonly string[]> | null>;
     /** Recordings here the server has not confirmed: what a hand-over must still send (handOver.ts). */
     unsent: () => Promise<BlobRef[]>;
     /** The passages this person keeps offline by default (asked of them or worked in). */
@@ -307,6 +309,7 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
     await sessionRef.current?.keepOffline(unitIds, keep);
   }, []);
   const offlineCost = useCallback(async (unitIds: readonly string[]) => (await sessionRef.current?.offlineCost(unitIds)) ?? null, []);
+  const filesHere = useCallback(async (unitIds: readonly string[]) => (await sessionRef.current?.filesHere(unitIds)) ?? null, []);
 
   // Stable, so the lost-files alert asks again only when what was lost changes.
   const lost = useCallback(async (hashes: readonly string[]): Promise<LostFilesView> =>
@@ -330,8 +333,8 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   const { keptUnits, scope } = status;
   // One object until something it shows changes.
   const blobs = useMemo(
-    () => ({ uriFor, streamUri, wholeUri, store: files, keptUnits, keepOffline, offlineCost, rates, unsent, scope, lost }),
-    [uriFor, streamUri, wholeUri, files, keptUnits, keepOffline, offlineCost, rates, unsent, scope, lost]
+    () => ({ uriFor, streamUri, wholeUri, store: files, keptUnits, keepOffline, offlineCost, filesHere, rates, unsent, scope, lost }),
+    [uriFor, streamUri, wholeUri, files, keptUnits, keepOffline, offlineCost, filesHere, rates, unsent, scope, lost]
   );
   const triggerUpload = useCallback(() => sessionRef.current?.triggerUpload(), []);
   const restored = useCallback(async () => { await sessionRef.current?.restored(); }, []);

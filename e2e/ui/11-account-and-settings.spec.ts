@@ -7,7 +7,8 @@
 //
 // Tests that change a name or sign out use their own session or put the
 // name back, so the tests after them see the fixture as it was built.
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
+import { asPhone } from '../asPhone';
 import { UI_LANGUAGES } from '@langquest-next/core';
 import {
   addNoteUI, catalog, deleteNew, languageLoaded, openHistory, openPassageByBook, quietDevice, quietDevServer, toTabs, expectAccountSent, freshSession, newAccount, noteAs, openOnce, saveName, say, stateFor, type NewAccount
@@ -33,7 +34,7 @@ const LANGUAGE_ROW = /^Language(?!s)/;
 const closeSheet = (page: Page) => button(page, 'Close');
 
 /** Me, top to bottom, on the web (no notifications) for an account with its own email (decision 71, amended 2026-12-01). */
-const ME_ROWS = ['How LangQuest works', 'Listen to a short tour', 'Sync and offline', 'Language', 'English', 'Languages I know', 'English',
+const ME_ROWS = ['How LangQuest works', 'Listen to a short tour', 'Sync', 'Language', 'English', 'Languages I know', 'English',
   'Switch Organization', 'Send diagnostics', 'A phone of mine was lost or taken', 'Sign out'];
 /** The running build, last on Me: a browser has the update line alone. */
 const BUILD = /^(update [0-9a-f]{7}|update unknown|no update)/;
@@ -104,11 +105,12 @@ for (const who of ['TRANS', 'VIEW', 'ADMIN'] as const) {
     await expect(byId(page, 'header-back')).toHaveCount(0);
     const all = await screenText(page);
     expectInOrder(all, [world().accounts[who].name, ...ME_ROWS]);
-    expect(all).toMatch(/Sync and offline (Checking this device…|No passages kept on this device yet|\d+ passages? on this device|\d+ of \d+ passages? ready on this device)/);
+    // A browser offers nothing to keep, so its Sync row says that all is uploaded, not how ready it is for offline (ACCT-011).
+    expect(all).toMatch(/Sync (Checking this device…|All uploaded)/);
     // Deleting the account is on Edit Account, not on Me.
     expect(all).not.toContain('Delete account');
     await expect(button(page, 'Sign out')).toBeVisible();
-    // The running build is last, under Sign out (moved from Sync and offline's details).
+    // The running build is last, under Sign out (moved from the Sync screen's details).
     await expect(byId(page, 'running-build')).toHaveText(BUILD);
     expect(all.slice(all.lastIndexOf('Sign out'))).toMatch(/^Sign out (update [0-9a-f]{7}|update unknown|no update)/);
     // "Me" is lit: its label is the brand colour, the other tabs' are not.
@@ -135,7 +137,7 @@ test('ACCT-003 Each row on Me opens its screen, and Back returns', async ({ page
   };
   await opens(world().accounts.TRANS.name, 'Edit Account');
   // Titled by the row that opened it (UI audit, finding 120).
-  await opens('Sync and offline', 'Sync and offline');
+  await opens('Sync', 'Sync');
   await row(page, 'How LangQuest works').click();
   await expect(heading(page, 'What is LangQuest?')).toBeVisible();
   await expect(text(page, /^1 of \d+$/)).toBeVisible();
@@ -159,9 +161,9 @@ test('ACCT-004 Waiting work shows on Me\'s "Sync and offline" row', async ({ pag
   await offline(page, true);
   await addNoteUI(page, world(), 'P-SUBMITTED', 'ACCT-004 waiting note', { offline: true });
   await openMe(page);
-  const sync = row(page, 'Sync and offline');
-  await expect(sync).toContainText('1 passage waiting to upload');
-  await expect(sync).toContainText(/upload1$/);
+  const sync = row(page, 'Sync');
+  // The line says it, and no badge beside it says it again.
+  await expect(sync).toContainText(/1 passage waiting to upload$/);
   await offline(page, false);
   await expect(sync).not.toContainText('waiting to upload', { timeout: 45_000 });
   await expectSent(page, world());
@@ -214,7 +216,7 @@ test('ACCT-010 Switch Organization is on Me for everyone, and says which organiz
   await openMe(a.page);
   await expect(row(a.page, 'Switch Organization')).toContainText(`${world().orgName} (active)`);
   await expect(row(a.page, 'Switch Organization')).toHaveCount(1);
-  expectInOrder(await screenText(a.page), [world().accounts.ADMIN.name, 'Sync and offline', 'Language', 'Switch Organization', 'Send diagnostics']);
+  expectInOrder(await screenText(a.page), [world().accounts.ADMIN.name, 'Sync', 'Language', 'Switch Organization', 'Send diagnostics']);
   await a.context.close();
   // TRANS is in one: it offers to start a new one.
   const t = await quietDevice(browser, world(), 'TRANS');
@@ -224,6 +226,8 @@ test('ACCT-010 Switch Organization is on Me for everyone, and says which organiz
 });
 
 test('ACCT-011 The Sync and offline row on Me says what needs noticing, else how ready the device is', async ({ page }) => {
+  // How ready it is for offline is a phone's to say.
+  await asPhone(page);
   await openAs(page, world(), 'TRANS');
   // The language must be on the device before it goes offline: the Map offers nothing to open without it.
   await languageLoaded(page);
@@ -242,11 +246,10 @@ test('ACCT-011 The Sync and offline row on Me says what needs noticing, else how
   await expect(sync).toContainText(ready);
   await addNoteUI(page, world(), 'P-SUBMITTED', 'ACCT-011 waiting note', { offline: true });
   await openMe(page);
-  await expect(sync).toContainText('1 passage waiting to upload');
-  await expect(sync).toContainText(/upload1$/);
+  // The line says it, and no badge beside it says it again.
+  await expect(sync).toContainText(/1 passage waiting to upload$/);
   await offline(page, false);
   await expect(sync).toContainText(ready, { timeout: 45_000 });
-  await expect(sync).not.toContainText(/upload\d$/);
   await sync.click();
   await expect(heading(page, 'Sync and offline')).toBeVisible();
 });
@@ -355,7 +358,7 @@ test('ACCT-017 A name changed offline is saved and sent later', async ({ page })
     // On the web, sign-out waits for it (ACCT-040).
     await button(page, 'Sign out').click();
     await expect(text(page, 'Not yet')).toBeVisible();
-    await expect(text(page, 'Still to send: 1 account change.', false)).toBeVisible();
+    await expect(text(page, 'Waiting to upload: 1 account change.', false)).toBeVisible();
     await button(page, 'Cancel').click();
     await openBell(page);
     const saved = await screenText(page);
@@ -623,6 +626,21 @@ test('ACCT-031 The language chip on Sign In', async ({ page }) => {
   await expect(row(page, say(fr, 'uiLanguage.row'))).toContainText('Français');
 });
 
+/** Where `words` are drawn inside `within`: their left and right edges, and how far they end from the right of their column. */
+const drawnAt = (within: Locator, words: string): Promise<{ left: number; right: number; fromRight: number }> => within.evaluate((el, find) => {
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    const at = node.textContent!.indexOf(find);
+    if (at < 0) continue;
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + find.length);
+    const { left, right } = range.getBoundingClientRect();
+    return { left, right, fromRight: node.parentElement!.parentElement!.getBoundingClientRect().right - right };
+  }
+  throw new Error(`${find} is not drawn here`);
+}, words);
+
 test('ACCT-032 On the web, the page reloads in the language and sets its direction', async ({ page }) => {
   const ar = catalog('ar');
   await openAs(page, world(), 'TRANS');
@@ -650,6 +668,21 @@ test('ACCT-032 On the web, the page reloads in the language and sets its directi
     expect(knob![0]).toBeGreaterThanOrEqual(track![0]! - 1);
     expect(knob![1]).toBeLessThanOrEqual(track![1]! + 1);
   }
+  // Words in Latin letters start where the Arabic ones do, at the right (LAN-621): a browser starts each line on the side
+  // of its own first letter, so the name and the email sat at the far left of the card, away from the picture.
+  const card = byId(page, 'me-account');
+  for (const line of [world().accounts.TRANS.name, world().accounts.TRANS.email, world().orgName]) {
+    expect.soft((await drawnAt(card, line)).fromRight, `${line} starts at the right of the card`).toBeLessThanOrEqual(2);
+  }
+  // "Org · or start a new one" reads from the right: the organization's name, then the rest to its left.
+  const switchOrg = row(page, say(ar, 'account.more.switchOrg'));
+  const [org, rest] = [await drawnAt(switchOrg, world().orgName), await drawnAt(switchOrg, 'أو')];
+  expect.soft(org.fromRight, 'the organization starts at the right of the row').toBeLessThanOrEqual(2);
+  expect.soft(rest.right, 'the rest comes after the organization').toBeLessThanOrEqual(org.left + 1);
+  await switchOrg.click();
+  const listed = button(page, say(ar, 'account.orgs.activeLabel', { name: world().orgName }));
+  expect.soft((await drawnAt(listed, world().orgName)).fromRight, 'the organization starts at the right of its card').toBeLessThanOrEqual(2);
+  await back(page).click();
   // The French catalog cannot be fetched: the app opens in English, with no raw keys.
   // The export asks for /i18n/fr.json?v=<build> (catalogs.web.ts), so the query is matched too.
   const french = /\/i18n\/fr\.json(\?|$)/;
@@ -699,7 +732,7 @@ test('ACCT-034 The ? explains each part of the screen', async ({ page }) => {
   await expect(tip).toBeHidden();
   await expect(byId(page, 'header-help')).toHaveAccessibleName('Turn help off');
   await button(page, 'Sign out').click();
-  await expect(button(page, /^Sign out\. Leaves this account on this device\. Work not yet sent is kept until it is\./)).toBeVisible();
+  await expect(button(page, /^Sign out\. Leaves this account on this device\. Work not uploaded yet is kept until it is\./)).toBeVisible();
   await expect(heading(page, 'Me')).toBeVisible();
   await byId(page, 'header-help').click();
   await expect(byId(page, 'header-help')).toHaveAccessibleName('Help: explain this screen');
@@ -727,8 +760,8 @@ test('ACCT-051 In a list, one row takes the help numbers', async ({ page }) => {
   // The first row holds a number, the rest stay dim.
   const numbered = async () => {
     const marks = await page.getByTestId('help-number').locator('visible=true').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 })));
-    // Rows clear of the tab bar: a long list runs on under it, where the tabs' own numbers are.
-    const boxes = await chapters.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.bottom < window.innerHeight - 150).map((r) => ({ x: r.x, y: r.y, r: r.right, b: r.bottom })));
+    // Rows clear of the tab bar and the scroll-down button over it: a long list runs on under both, where their own numbers are.
+    const boxes = await chapters.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.bottom < window.innerHeight - 200).map((r) => ({ x: r.x, y: r.y, r: r.right, b: r.bottom })));
     return boxes.filter((c) => marks.some((m) => m.x >= c.x - 14 && m.x <= c.r && m.y >= c.y - 14 && m.y <= c.b)).length;
   };
   await expect.poll(numbered).toBe(1);
@@ -839,12 +872,12 @@ test('ACCT-040 On the web, sign-out waits for work to send @p0', async ({ browse
   await openMe(page);
   await button(page, 'Sign out').click();
   await expect(text(page, 'Not yet')).toBeVisible();
-  await expect(text(page, 'Still to send: 1 change. This device is offline. Sign out once they have synced so they are not stranded here.')).toBeVisible();
+  await expect(text(page, 'Waiting to upload: 1 passage. This device is offline. Sign out once they are uploaded, so they are not stranded here.')).toBeVisible();
   await expect(primary(page)).toBeDisabled();
-  // A way forward: what is waiting, with Sync now (UI audit, finding 115). Offline, nothing says it is sending.
-  await expect(text(page, 'Sending…')).toHaveCount(0);
+  // A way forward: what is waiting, with Sync now (UI audit, finding 115). Offline, nothing says it is uploading.
+  await expect(text(page, 'Uploading…')).toHaveCount(0);
   await button(page, 'See what is waiting').click();
-  await expect(heading(page, 'Sync and offline')).toBeVisible();
+  await expect(heading(page, 'Sync')).toBeVisible();
   // It opens with what waits to upload showing: the Uploads fold is open (the web export does not expose its expanded state).
   await expect(text(page, 'Waiting to upload')).toBeVisible();
   await back(page).click();
@@ -904,9 +937,9 @@ test('ACCT-063 On the web, sign-out waits for a change the browser is still savi
   await expect(text(page, 'Not yet').or(text(page, 'Sign out?'))).toBeVisible();
   // The person taps Sign Out at once, before the browser has saved the note.
   if (await primary(page).isEnabled()) await primary(page).click();
-  // The browser keeps the note, and says it still has to send it.
+  // The browser keeps the note, and says it still has to upload it.
   await expect(text(page, 'Not yet')).toBeVisible({ timeout: 45_000 });
-  await expect(text(page, 'Still to send: 1 change. This device is offline. Sign out once they have synced so they are not stranded here.')).toBeVisible();
+  await expect(text(page, 'Waiting to upload: 1 passage. This device is offline. Sign out once they are uploaded, so they are not stranded here.')).toBeVisible();
   await expect(primary(page)).toBeDisabled();
   expect((await deviceEvents(page, w.languages.A.orgId, w.languages.A.languageId)).filter((r) => r.status === 'pending')).toHaveLength(1);
   await context.close();
@@ -961,7 +994,7 @@ test('ACCT-044 The Delete Account screen says what goes and what stays @p0', asy
   await expect(primary(page)).toHaveAccessibleName('Cancel');
   await expect(deleteButton(page)).toBeEnabled({ timeout: 30_000 });
   const all = await screenText(page);
-  expect(all).not.toMatch(/You're offline|Send your work first/);
+  expect(all).not.toMatch(/You're offline|Upload your work first/);
   await expect(tab(page, 'me')).toBeHidden();
   // Deleting asks once more, by name; Cancel there keeps the account.
   await deleteButton(page).click();
@@ -993,8 +1026,8 @@ test('ACCT-046 Deleting waits for work to send @p0', async ({ page }) => {
   await offline(page, true);
   await addNoteUI(page, w, 'P-SUBMITTED', 'ACCT-046 waiting note', { offline: true });
   await openDelete(page);
-  await expect(text(page, 'Send your work first')).toBeVisible();
-  await expect(text(page, 'Still to send: 1 change. Delete your account once they have synced, so your organization gets them.')).toBeVisible();
+  await expect(text(page, 'Upload your work first')).toBeVisible();
+  await expect(text(page, 'Waiting to upload: 1 passage. Delete your account once they are uploaded, so your organization gets them.')).toBeVisible();
   await expect(text(page, "You're offline")).toHaveCount(0);
   await expect(deleteButton(page)).toBeDisabled();
   await offline(page, false);
@@ -1002,7 +1035,7 @@ test('ACCT-046 Deleting waits for work to send @p0', async ({ page }) => {
   await back(page).click();
   await expect(heading(page, 'Edit Account')).toBeVisible();
   await button(page, 'Delete account').click();
-  await expect(text(page, 'Send your work first')).toBeHidden();
+  await expect(text(page, 'Upload your work first')).toBeHidden();
   await expect(deleteButton(page)).toBeEnabled();
 });
 
@@ -1020,7 +1053,7 @@ test('ACCT-064 Deleting waits for a change the browser is still saving (LAN-540)
     await deleteButton(page).click();
     await expect(text(page, /^Delete .+’s account\?$/)).toBeVisible();
     await deleteButton(page).click();
-    // The account stays, and the note goes to the team (online, the "Send your work first" banner may show only a moment).
+    // The account stays, and the note goes to the team (online, the "Upload your work first" banner may show only a moment).
     await expect(text(page, /^Delete .+’s account\?$/)).toBeHidden({ timeout: 45_000 });
     await expectSent(page, w, 'A', 45_000);
     await expect(heading(page, 'Delete Account')).toBeVisible();

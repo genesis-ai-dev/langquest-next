@@ -48,6 +48,11 @@ describe('any restart reopens the page that was open, a store update too (decisi
     expect(keptValue([], 5, {})).toBeNull();
   });
 
+  it('leaves out what a page was opened to do once, so a restart does not do it again', () => {
+    const raw = keptValue([{ name: 'org_home', params: { unitId: 'U-1', askSomeone: 'peer', checkNow: 'peer', reported: 'R-1', publish: '1' } }], 0, here);
+    expect(pageToReopen(raw, 1, KNOWN, [...NEVER], here)).toEqual([{ screen: 'org_home', params: { unitId: 'U-1' } }]);
+  });
+
   it('reopens the page after a crash or the phone turned off, within an hour of the last use', () => {
     const raw = kept(0, here);
     expect(pageToReopen(raw, HOUR - 1, KNOWN, [...NEVER], here)).toEqual([{ screen: 'org_home' }, { screen: 'new_language', params: { clusterId: 'C-1' } }]);

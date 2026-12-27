@@ -48,3 +48,6 @@ eval/key-terms/*/
 
 # Claude Code's command sandbox keeps its own records here while the fix team works (scripts/agent-sandbox.mjs).
 .cc-writes/
+
+# Claude's look for stuck work: its facts and warnings name issues (scripts/stuck-look.mjs).
+/.stuck/

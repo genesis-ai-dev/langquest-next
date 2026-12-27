@@ -155,7 +155,8 @@ export interface NearbyRadio {
    * already gave keeps running.
    */
   host(kind: 'wifi-direct' | 'hotspot' | 'awdl', opts: HostOptions): Promise<HostDetails & HostedGroup>;
-  join(kind: 'wifi-direct' | 'hotspot' | 'awdl', details: HostDetails): Promise<NearbyLink>;
+  /** `deadlineMs`: how long it may take, the person's answer to a question among it; left out, the radio's own time. */
+  join(kind: 'wifi-direct' | 'hotspot' | 'awdl', details: HostDetails, deadlineMs?: number): Promise<NearbyLink>;
   stopAll(): Promise<void>;
 }
 

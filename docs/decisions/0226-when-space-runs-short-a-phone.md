@@ -34,3 +34,5 @@ to sit behind the nearby entries (`nearbyMarks.ts`, `nearbyFiles.ts`), not in
 section 14 and 60 are amended with it.
 Reverse if: field phones lose last copies of teammates' work to level 2
 before anyone reaches the server (then the order or the 500 MB line moves).
+
+Amended (2026-12-26, Caleb Koster): between level 1 and level 2 go the files of the person's own finished passages, all confirmed by the server, and only for want of free space, never for the cap (docs/decisions/2026-12-26-a-phone-short-of-room-clears-finished-passages.md). Level 2 does not change.

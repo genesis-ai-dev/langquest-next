@@ -4,6 +4,7 @@
 //   npm run diag -- report <org> <language> [--days 14] [--install <id>] [--json]
 //   npm run diag -- org <org> [--days 14] [--json]       every member's phones, for people who never open a language
 //   npm run diag -- person <profileId> [--days 14]      one account's phones, in no organization or waiting to join
+//   npm run diag -- room-test <org> <from> <to>         a test of Share nearby with several phones, scored (UTC, 2026-12-24T02:10)
 //   npm run diag -- jobs [--days 2] [--job <name>]      the server's own jobs: push delivery, projections, import, webhooks
 //   npm run diag -- inbox <org>                          push delivery for one organization (counts and ages)
 //   npm run diag -- v2                                   the v2 import, per project
@@ -23,7 +24,8 @@
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { LINES_VERSION, REDUCER_VERSION } from '../packages/core/src/index';
-import { batteryWords, buildLabel, jobSignals, notAPerson, OPEN_WAIT_HELD, OPEN_WAIT_RESTS, signals, throughput, type InstallSummary, type JobStat, type Member, type LanguageHealth, type NearbyBatteryField, type NearbyCopyField, type NearbyLibraryField, type RpcStat } from '../server/diagSignals';
+import { batteryWords, buildLabel, jobSignals, notAPerson, OPEN_WAIT_HELD, OPEN_WAIT_RESTS, signals, spentWords, throughput, type InstallSummary, type JobStat, type Member, type LanguageHealth, type NearbyBatteryField, type NearbyCopyField, type NearbyLibraryField, type RpcStat } from '../server/diagSignals';
+import { roomScore, roomScoreLines, type RoomPhoneRecords } from '../server/roomTest';
 
 if (process.argv.includes('--hosted')) {
   const rest = process.argv.slice(1).filter((a) => a !== '--hosted');
@@ -85,6 +87,12 @@ const s = (ms?: number | null) => (ms ? `${(ms / 1000).toFixed(1)} s` : '-');
 function battery(x: Partial<Record<NearbyBatteryField, number>>): string {
   const words = batteryWords(x);
   return words ? `; used ${words}` : '';
+}
+
+/** Where the sessions' time went and how much moved (2026-12-23), when their app said; '' when it did not. */
+function spent(x: Parameters<typeof spentWords>[0]): string {
+  const words = spentWords(x);
+  return words ? `; ${words}` : '';
 }
 
 /** Library documents taken from teammates and library files moved nearby (2026-11-24), when there were any; '' when none. */
@@ -239,7 +247,7 @@ function installLines(install: string, x: InstallSummary & { roles?: string; lan
     const rt = n.roomTotals ?? {};
     out.push(`- share nearby: ${n.rooms?.length ?? 0} rooms (last ${n.lastAt ?? '?'}), stopped ${(n.rooms ?? []).map((r) => (r.mode === 'open' ? `${r.stop} (open)` : r.stop)).join(', ') || '-'}; heard ${rt.heard ?? 0}, echoed ${rt.echoed ?? 0}, bare adverts ${rt.alone ?? 0}, taps ${rt.taps ?? 0}/${rt.maybe ?? 0}, pipes failed ${rt.pipeFails ?? 0}, strangers ${rt.strangers ?? 0}`);
     const o = n.openTotals;
-    if (o?.count) out.push(`- while open: ${o.count} runs, ${o.openMin ?? 0} min (off ${o.pauseMin ?? 0}, scanning ${o.scanMin ?? 0}, syncing ${o.syncMin ?? 0}); met anyone in ${o.met ?? 0}; ${o.done ?? 0} sessions finished, ${o.viaDirect ?? 0} over Wi-Fi Direct; events ${o.events ?? 0} in, ${o.sent ?? 0} out; files ${o.files ?? 0} in, ${o.served ?? 0} out${library(o)}; longest wait to meet ${s(o.maxMeetMs)}${battery(o)}`);
+    if (o?.count) out.push(`- while open: ${o.count} runs, ${o.openMin ?? 0} min (off ${o.pauseMin ?? 0}, scanning ${o.scanMin ?? 0}, syncing ${o.syncMin ?? 0}); met anyone in ${o.met ?? 0}; ${o.done ?? 0} sessions finished, ${o.viaDirect ?? 0} over Wi-Fi Direct; events ${o.events ?? 0} in, ${o.sent ?? 0} out; files ${o.files ?? 0} in, ${o.served ?? 0} out${library(o)}; longest wait to meet ${s(o.maxMeetMs)}${spent(o)}${battery(o)}`);
     const w = n.openWaits;
     if (w?.count) {
       const held = (Object.keys(OPEN_WAIT_HELD) as (keyof typeof OPEN_WAIT_HELD)[]).filter((k) => w[k]).map((k) => `${k} ${s(w[k])}`);
@@ -248,7 +256,7 @@ function installLines(install: string, x: InstallSummary & { roles?: string; lan
     }
     if (n.refusals) out.push(`- turned away: ${Object.entries(n.refusals).map(([k, c]) => `${k} ×${c}`).join(', ')}`);
     if (n.deliver?.count) out.push(`- delivered teammates' work: ${n.deliver.count} times, ${n.deliver.events ?? 0} of ${n.deliver.sent ?? 0} events new, ${n.deliver.refused ?? 0} refused${n.deliver.stopped ? `, stopped early ${JSON.stringify(n.deliver.stopped)}` : ''}`);
-    if (n.sessionTotals) out.push(`- nearby sessions: ${n.sessionTotals.count ?? 0}, ended ${JSON.stringify(n.ends ?? {})}, links ${JSON.stringify(n.links ?? {})}, fallbacks ${n.sessionTotals.fallbacks ?? 0}; events ${n.sessionTotals.events ?? 0} in, ${n.sessionTotals.sent ?? 0} out; files ${n.sessionTotals.files ?? 0} in, ${n.sessionTotals.served ?? 0} out, ${n.sessionTotals.fileFails ?? 0} failed${library(n.sessionTotals)}${copies(n.sessionTotals)}`);
+    if (n.sessionTotals) out.push(`- nearby sessions: ${n.sessionTotals.count ?? 0}, ended ${JSON.stringify(n.ends ?? {})}, links ${JSON.stringify(n.links ?? {})}, fallbacks ${n.sessionTotals.fallbacks ?? 0}; events ${n.sessionTotals.events ?? 0} in, ${n.sessionTotals.sent ?? 0} out; files ${n.sessionTotals.files ?? 0} in, ${n.sessionTotals.served ?? 0} out, ${n.sessionTotals.fileFails ?? 0} failed${library(n.sessionTotals)}${copies(n.sessionTotals)}${spent(n.sessionTotals)}`);
     if (n.codes || n.blocked) out.push(`- nearby codes ${JSON.stringify(n.codes ?? {})}${n.blocked ? `, could not run ${JSON.stringify(n.blocked)}` : ''}`);
   }
   for (const e of x.expected ?? []) out.push(`- expected: ${e.count}× "${e.where}" ${e.name}${e.code ? ` (${e.code})` : ''}, last ${e.lastAt}`);
@@ -310,7 +318,7 @@ function nearbyReport(orgText: string): void {
     const quiet = x.rooms?.open;
     if (quiet) {
       out.push(`- while open: ${quiet.count} runs on ${quiet.installs} installs, ${quiet.openMin ?? 0} min (off ${quiet.pauseMin ?? 0}, scanning ${quiet.scanMin ?? 0}, syncing ${quiet.syncMin ?? 0}); heard anyone in ${quiet.heardAny}, met anyone in ${quiet.met}; median longest wait to meet ${s(quiet.p50MeetMs)}, longest ${s(quiet.maxMeetMs)}`,
-        `  ${quiet.done ?? 0} sessions finished (${quiet.viaDirect ?? 0} over Wi-Fi Direct): events ${quiet.events ?? 0} in, ${quiet.sent ?? 0} out; files ${quiet.files ?? 0} in, ${quiet.served ?? 0} out, ${quiet.fileFails ?? 0} failed${library(quiet)}${battery(quiet)}; stopped ${JSON.stringify(quiet.stops ?? {})}`);
+        `  ${quiet.done ?? 0} sessions finished (${quiet.viaDirect ?? 0} over Wi-Fi Direct): events ${quiet.events ?? 0} in, ${quiet.sent ?? 0} out; files ${quiet.files ?? 0} in, ${quiet.served ?? 0} out, ${quiet.fileFails ?? 0} failed${library(quiet)}${spent(quiet)}${battery(quiet)}; stopped ${JSON.stringify(quiet.stops ?? {})}`);
     }
     const screen = x.rooms?.screen;
     if (screen) out.push(`- Share nearby: ${screen.count} rooms on ${screen.installs} installs; heard anyone in ${screen.heardAny}, met anyone in ${screen.met}; ${screen.greets ?? 0} greetings to note a teammate's day; median longest wait to meet ${s(screen.p50MeetMs)}${battery(screen)}; stopped ${JSON.stringify(screen.stops ?? {})}`);
@@ -334,6 +342,27 @@ interface NearbyTeam {
   blocked?: Record<string, number> | null;
   deliver?: (Record<string, number | undefined> & { count: number; installs: number }) | null;
   lastAt?: string;
+}
+
+/** A test of Share nearby with several phones, between two moments (docs/nearby-stability-plan.md, section 3). */
+function roomTestReport(orgText: string, fromText: string, toText: string): void {
+  const [from, to] = [fromText, toText].map((x) => Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(x) ? x : `${x}Z`)) as [number, number];
+  if (!(from < to)) throw new Error('room-test needs two moments, the first earlier: 2026-12-24T02:10 2026-12-24T03:10 (UTC)');
+  const orgs = find(orgText).filter((f) => f.kind === 'org');
+  const org = orgs.find((f) => f.org_id === orgText) ?? (orgs.length === 1 ? orgs[0] : undefined);
+  if (!org) throw new Error(orgs.length ? `"${orgText}" matches several orgs:\n${orgs.map((o) => `  ${o.org_id}  ${o.name}`).join('\n')}` : `No org matches "${orgText}".`);
+  // `diag.timeline` gives a phone's newest records of any kind: only as far back as the test, so a page holds it.
+  const since = `${Math.ceil((Date.now() - from) / 60_000)} minutes`;
+  const installs = Object.keys(query<OrgSummary>(`select diag.org_summary(:'org', :'since'::interval)`, { org: org.org_id, since }).installs ?? {});
+  const phones = installs.map((install): RoomPhoneRecords => {
+    const context = query<Record<string, string> | null>(`select i.context from diag.installs i where i.install_id = :'install'`, { install });
+    const rows = query<{ at: string; kind: string; n: Record<string, number> | null; t: Record<string, string> | null }[]>(
+      `select coalesce(jsonb_agg(x), '[]') from diag.timeline(:'install', :'since'::interval, 2000) x`, { install, since });
+    if (rows.length >= 2000 && Date.parse(rows.at(-1)!.at) > from) console.error(`(${install}: only its newest 2000 records, back to ${rows.at(-1)!.at})`);
+    return { install, label: `${install.slice(0, 6)} ${phoneLine(context ?? {})}`, records: rows.filter((r) => r.kind === 'nearby') };
+  });
+  const score = roomScore(phones, from, to);
+  console.log(asJson ? JSON.stringify(score, null, 2) : [`# ${org.name}: ${fromText} to ${toText}`, '', ...roomScoreLines(score)].join('\n'));
 }
 
 /** One account's phones, whatever organization: someone in none yet, or waiting on a join request. */
@@ -449,6 +478,10 @@ function main(): void {
       if (rest.length < 1) throw new Error('usage: npm run diag -- nearby <org> [--days 14] [--json]');
       nearbyReport(rest.join(' '));
       return;
+    case 'room-test':
+      if (rest.length < 3) throw new Error('usage: npm run diag -- room-test <org> <from> <to> [--json]');
+      roomTestReport(rest[0]!, rest[1]!, rest[2]!);
+      return;
     case 'person':
       if (rest.length < 1) throw new Error('usage: npm run diag -- person <profileId> [--days 14] [--json]');
       personReport(rest[0]!);
@@ -488,7 +521,7 @@ function main(): void {
       feedbackReport();
       return;
     default:
-      console.log('usage: npm run diag -- find <text> | report <org> <language> | org <org> | nearby <org> | person <profileId> | jobs | inbox <org> | v2 | error <id> | timeline <installId> | feedback');
+      console.log('usage: npm run diag -- find <text> | report <org> <language> | org <org> | nearby <org> | room-test <org> <from> <to> | person <profileId> | jobs | inbox <org> | v2 | error <id> | timeline <installId> | feedback');
   }
 }
 

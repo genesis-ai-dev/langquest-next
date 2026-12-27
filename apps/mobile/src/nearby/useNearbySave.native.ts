@@ -7,12 +7,14 @@ import { downloadSheetOpen, mayStartDownload } from '../sync/bookDownload';
 import { contentChoices, keepChoiceFor } from '../sync/contentChoice';
 import { fits, noRoomWords } from '../sync/offlineModel';
 import { useKeptOffline } from '../sync/useKeptOffline';
+import { useContentList } from '../study/useContentList';
 import { nearbyLibraryOf, phoneIncludes } from './nearbyLibrary.native';
 import { nearbyRadio } from './nearbyLink.native';
 import { nearbyHolders, nearbySaveDismiss, nearbySaveStart, nearbySaveState, nearbySaveStop, nearbySaveTick, nearbyTransferFor, onNearbySave, type NearbySaveState } from './nearbySave.native';
 import { saveTextOf } from './nearbyText.native';
+import { bestTeammateVia } from './teammateList.native';
 import {
-  bestStocked, inRangeNow, saveComplete, saveProgressOf, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateHolds, type TeammateTransfer
+  bestStocked, byStock, comingAlready, inRangeNow, saveComplete, saveProgressOf, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateHolds, type TeammateTransfer
 } from './nearbySaveModel';
 
 /**
@@ -162,4 +164,30 @@ export function useNearbyBestStocked(ctx: Ctx, languageId: string): NearbyHolder
   const filling = !!ctx.language.fill && ctx.language.fill.total > 0;
   if (s.where !== `${ctx.language.orgId}/${languageId}` || languageId !== ctx.language.languageId || filling) return null;
   return bestStocked(inRangeNow(s.heard, Date.now()), s.libLists);
+}
+
+/**
+ * The teammate in range whose phone brings most of a book this phone has not downloaded (`bestTeammateVia`), worked out
+ * while `look`, and again as teammates come into range or say what they hold. Null until it is known, with none, and
+ * while the language fills in.
+ */
+export function useNearbyBringer(ctx: Ctx, languageId: string, unitIds: readonly string[], look: boolean): NearbyHolder | null {
+  const s = useSaveState();
+  const { orgId } = ctx.language;
+  const filling = !!ctx.language.fill && ctx.language.fill.total > 0;
+  const here = s.where === `${orgId}/${languageId}` && languageId === ctx.language.languageId && !filling;
+  const near = here && look ? byStock(inRangeNow(s.heard, Date.now()), s.libLists).filter((h) => s.libLists.has(h.key)) : [];
+  // In the same order whoever was heard last, so a teammate heard again does not read every guide again.
+  const keys = near.map((h) => h.key).sort((a, b) => (s.libLists.get(b)?.size ?? 0) - (s.libLists.get(a)?.size ?? 0) || a.localeCompare(b)).join('\n');
+  const { libLists } = s;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `libLists`: what they hold is read inside, and is worked out again when they say it again
+  const via = useMemo(() => bestTeammateVia({ orgId, languageId, keys: keys ? keys.split('\n') : [] }), [orgId, languageId, keys, libLists]);
+  const parts = useContentList(ctx, unitIds, keys !== '', via);
+  const from = parts?.find((p) => p.from !== undefined)?.from;
+  return near.find((h) => h.key === from) ?? null;
+}
+
+/** Whether these passages are coming already from a teammate's phone, so no download of them is offered (`comingAlready`). */
+export function useComingAlready(ctx: Ctx, languageId: string, unitIds: readonly string[]): boolean {
+  return comingAlready(unitIds, ctx.language.blobs.keptUnits, useNearbyTransfer(ctx, languageId));
 }

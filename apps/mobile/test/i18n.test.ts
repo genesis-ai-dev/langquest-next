@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { addCatalog, currentLanguage, showLanguage, t } from '../src/i18n';
 import { elide } from '../src/i18n/elision';
-import { formatClock, formatDay, formatNumber, joinAnd } from '../src/i18n/format';
+import { formatClock, formatDay, formatNumber, joinAnd, nameInSentence } from '../src/i18n/format';
 import { lowerOwnWords } from '../src/i18n/ownWords';
 import { catalogFor, pickLanguage, UI_LANGUAGES } from '../src/i18n/languages';
 import { fallbackRule } from '../src/i18n/plurals';
@@ -63,6 +63,11 @@ describe('the app writes no words into its code (LAN-42)', { timeout: 30_000 }, 
 
   it('draws text through src/ui/text.tsx, so iOS lays it out in the reading direction', () => {
     const direct = files.filter((path) => !path.endsWith('src/ui/text.tsx') && /import\s*\{[^}]*(?<![\w.])Text(?![\w])[^}]*\}\s*from\s*'react-native'/.test(readFileSync(path, 'utf8')));
+    expect(direct.map((p) => p.slice(ROOT.length + 1))).toEqual([]);
+  });
+
+  it('draws letters in a drawing through src/ui/SvgText.tsx, so the web shows them in the app font', () => {
+    const direct = files.filter((path) => !path.endsWith('src/ui/SvgText.tsx') && /import[^;]*\{[^}]*(?<![\w.])Text(?![\w])[^}]*\}\s*from\s*'react-native-svg'/.test(readFileSync(path, 'utf8')));
     expect(direct.map((p) => p.slice(ROOT.length + 1))).toEqual([]);
   });
 
@@ -185,7 +190,7 @@ describe('the catalogs', () => {
 
   it("names the review's Feedback card with the word its Inbox filter uses, in every language", () => {
     // French had "Retours" on the card and "Avis" in the Inbox, and the frame check held the film of do-a-check
-    // (2026-12-09); Hausa, Hindi, Burmese and Thai had the same. Arabic's card adds the article: الملاحظات, ملاحظات.
+    // (2026-12-09); Hausa, Hindi, Burmese and Thai had the same. Arabic's card adds the article: التعليقات, تعليقات.
     const word = (s = '') => s.toLowerCase().replace(/^ال/, '').replace(/’/g, "'");
     const apart = UI_LANGUAGES.map(({ code }) => [code, leaves(catalog(code))] as const)
       .filter(([, w]) => word(w.get('review.feedback.title')) !== word(w.get('account.inbox.actions.feedback')))
@@ -284,6 +289,27 @@ describe('plurals, dates and numbers', () => {
       expect(rule.resolvedOptions().pluralCategories.sort(), lang.code).toEqual([...intl.resolvedOptions().pluralCategories].sort());
       for (const n of samples) expect(`${lang.code} ${n} ${rule.select(n)}`).toBe(`${lang.code} ${n} ${intl.select(n)}`);
     }
+  });
+
+  it("says one passage of a language's review flow in the singular (LAN-474)", () => {
+    // French said "1 passés" for a step one passage had passed, and the frame check held the film of
+    // reports-on-the-web (2026-11-16); seven more languages had a plural verb there too.
+    const lines = (code: string, count: number) => {
+      addCatalog(code, catalog(code));
+      showLanguage(code);
+      try {
+        return [t('reports.flow.cleared', { count }), t('reports.flow.waiting', { count }), t('reports.flow.bar', { count, name: 'X', share: `${count}%` })];
+      } finally {
+        showLanguage('en');
+      }
+    };
+    expect(lines('fr', 1)).toEqual(['1 passé', '1 en attente', 'X\u00a0: 1% passé']);
+    expect(lines('fr', 0)).toEqual(['0 passé', '0 en attente', 'X\u00a0: 0% passé']);
+    expect(lines('fr', 2)).toEqual(['2 passés', '2 en attente', 'X\u00a0: 2% passés']);
+    expect(lines('es', 1)).toEqual(['1 pasó', '1 espera', 'X: 1% pasó']);
+    expect(lines('es', 2)).toEqual(['2 pasaron', '2 esperan', 'X: 2% pasaron']);
+    expect(lines('pt', 1)).toEqual(['1 passou', '1 esperando', 'X: 1% passou']);
+    for (const code of ['am', 'ha', 'hi', 'ne', 'sw']) expect(lines(code, 1)[0]!.replace('1', '2'), code).not.toBe(lines(code, 2)[0]);
   });
 
   it('formats in the language showing, and comes back to English', () => {
@@ -389,6 +415,18 @@ describe('the app\'s own words in small letters inside a sentence', () => {
     expect(lowerOwnWords('se pidió a Alguien', { who: 'Alguien' }, es)).toBe('se pidió a alguien');
   });
 
+  it('joins Portuguese "a" to the article of the app\'s own phrase', () => {
+    const pt = { people: [], languages: [], beforeLanguage: /^$/, joined: ['a equipe ', 'a organização'] };
+    expect(lowerOwnWords('Pedir a a equipe Peer check de novo', { target: 'a equipe Peer check' }, pt)).toBe('Pedir à equipe Peer check de novo');
+    expect(lowerOwnWords('Kabwa adicionado a a organização.', { org: 'a organização' }, pt)).toBe('Kabwa adicionado à organização.');
+    // After another word, alone, or after a word that only ends in "a".
+    expect(lowerOwnWords('Enviar para a equipe Peer check', { target: 'a equipe Peer check' }, pt)).toBe('Enviar para a equipe Peer check');
+    expect(lowerOwnWords('a equipe Peer check', { target: 'a equipe Peer check' }, pt)).toBe('a equipe Peer check');
+    // A person's name, and a word a team gave.
+    expect(lowerOwnWords('Pedir a Ana', { target: 'Ana' }, pt)).toBe('Pedir a Ana');
+    expect(lowerOwnWords('Vincula a a mutu.', { word: 'a mutu' }, pt)).toBe('Vincula a a mutu.');
+  });
+
   it('leaves a name standing alone, and one a team gave', () => {
     expect(lower('Langue : Anglais. La changer', { language: 'Anglais' })).toBe('Langue : Anglais. La changer');
     expect(lower('Mots en Kabwa', { language: 'Kabwa' })).toBe('Mots en Kabwa');
@@ -420,12 +458,28 @@ describe('the app\'s own words in small letters inside a sentence', () => {
   it('is done in French, on what t() returns', () => {
     expect(inLanguage('fr', lines)).toMatchObject({
       records: expect.stringMatching(/^Ruth l’enregistre en anglais —/) as string,
-      make: 'Enregistrer x de Kabwa vers anglais',
+      make: 'Enregistrer x de Kabwa vers l’anglais',
       guide: 'Pas de guide en français pour ce passage. Il montre l’anglais.',
       bibles: 'Bibles en anglais, Kabwa et français', team: 'Bibles en Kabwa', asked: 'demandé à quelqu’un',
       alone: expect.stringMatching(/^Vous \/ Anglais \/ Langue\s: Anglais\. /) as string
     });
     expect(inLanguage('fr', () => t('passage.path.status.askedWho', { who: t('common.you') }))).toBe('demandé à vous');
+  });
+
+  it('puts the French article after "vers", before a language the app names', () => {
+    const into = (name: () => string) => inLanguage('fr', () => t('passage.path.madeName', { what: 'x', from: 'Kabwa', into: name() }));
+    expect(into(english)).toBe('x de Kabwa vers l’anglais');
+    expect(into(() => t('uiLanguage.names.fr'))).toBe('x de Kabwa vers le français');
+    expect(into(() => t('uiLanguage.names.zhHans'))).toBe('x de Kabwa vers le chinois (simplifié)');
+    // The app knows its own names in h: two keep "le", one takes "l’".
+    expect(into(() => t('uiLanguage.names.ha'))).toBe('x de Kabwa vers le haoussa');
+    expect(into(() => t('uiLanguage.names.hi'))).toBe('x de Kabwa vers le hindi');
+    expect(into(() => t('admin.languageNames.heb'))).toBe('x de Kabwa vers l’hébreu');
+    // A team's own name, as typed.
+    expect(into(() => 'Adele')).toBe('x de Kabwa vers Adele');
+    // A check's saved name, read back inside a sentence (format.ts), keeps the article it has.
+    expect(inLanguage('fr', () => nameInSentence('Vérifier x de Kabwa vers l’anglais'))).toBe('vérification de x de Kabwa vers l’anglais');
+    expect(inLanguage('fr', () => nameInSentence('Vérifier x de Kabwa vers le français'))).toBe('vérification de x de Kabwa vers le français');
   });
 
   it('is done in Spanish', () => {
@@ -453,5 +507,17 @@ describe('the app\'s own words in small letters inside a sentence', () => {
   it('is not done in a language that writes them with a capital', () => {
     expect(t('passage.record.sub.recordsItIn', { who: 'Ruth', language: english() })).toMatch(/^Ruth records it in English/);
     expect(inLanguage('sw', lines).records).toContain('kwa Kiingereza');
+  });
+});
+
+describe('an Arabic line that starts with a name', () => {
+  // Why: a browser runs a line in the direction of its first letter, so "UI Team (الحالية)" ran from the left (LAN-621).
+  it("runs from the right under Switch Organization, whatever letters the organization's name has", () => {
+    const firstStrong = (line: string) => /[\u200f\p{L}]/u.exec(line)?.[0] ?? '';
+    const ar = leaves(catalog('ar'));
+    for (const key of ['account.more.switchActive', 'account.more.switchOrStart']) {
+      const line = ar.get(key)!.replace('{{org}}', 'Kabwa Team');
+      expect(firstStrong(line), key).toMatch(/[\u0590-\u08ff\u200f]/);
+    }
   });
 });

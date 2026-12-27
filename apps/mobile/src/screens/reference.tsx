@@ -68,6 +68,7 @@ import { contractsFor } from '../shell/screenContracts';
 import { bibleErrorText } from '../sources/bibleBrain';
 import { useBibleBrainBibles } from '../sources/useBibleBrainBibles';
 import { useBibleBrainLanguages } from '../sources/useBibleBrainLanguages';
+import { FIND_FROM } from '../reference/kindFoldModel';
 import { useOfferedLanguageSearch } from '../reference/useOfferedLanguageSearch';
 import { LanguoidPicker } from '../org/languoidPicker';
 import type { LanguoidHit } from '../org/languoidModel';
@@ -167,7 +168,7 @@ export function ReferenceBibles(ctx: Ctx) {
   return (
     <Screen header={<Header title={t('reference.bibles.title')} sub={levelName(ctx, level)} onBack={ctx.back} />}
       // Adding a Bible follows LangQuest's or publishes Bible Brain's in the organization's library (`mayWriteLibrary`).
-      footer={canAdd ? <PrimaryBtn label={t('reference.bibles.add')} icon="plus" onPress={() => setAdding(true)} /> : undefined}>
+      footer={canAdd ? <PrimaryBtn help={t('help.stock.addBible')} label={t('reference.bibles.add')} icon="plus" onPress={() => setAdding(true)} /> : undefined}>
       <Intro>{level.kind === 'org' ? t('reference.bibles.introOrg') : t('reference.bibles.introLanguage')}</Intro>
       <SectionLabel label={t('reference.bibles.recommended', { n: on.length })} />
       {on.length ? on.slice(0, n).map(card) : (
@@ -190,9 +191,6 @@ export function ReferenceBibles(ctx: Ctx) {
     </Screen>
   );
 }
-
-/** More of LangQuest's ready Bibles than this, and a field finds one by its name or language. */
-const READY_SEARCH_FROM = 8;
 
 /** Add a Bible: one of LangQuest's ready sources (followed, updating itself), or one from Bible Brain (published here). Either is then recommended at this level. */
 function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeof useSharedItems>; rec: ReturnType<typeof useRecommend>; onClose: () => void }) {
@@ -280,7 +278,7 @@ function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeo
       sub={shown ? shown.sub : t('reference.addBible.sub')}
       footer={shown ? (
         <>
-          <PrimaryBtn label={t('reference.addBible.addAndRecommend')} onPress={shown.add} busy={busy} />
+          <PrimaryBtn help={t('help.stock.addRecommend')} label={t('reference.addBible.addAndRecommend')} onPress={shown.add} busy={busy} />
           <GhostBtn label={t('reference.addBible.backToList')} help={t('reference.addBible.backToListHelp')} onPress={unpick} />
         </>
       ) : undefined}>
@@ -303,7 +301,7 @@ function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeo
               : ready.length === 0 ? <Text style={txt.smMuted}>{shared.error ? t('reference.addBible.listNotLoaded') : t('reference.addBible.nothingMore')}</Text>
               : (
                 <>
-                  {ready.length > READY_SEARCH_FROM ? <SearchField value={readyQ} onChangeText={setReadyQ} placeholder={t('reference.addBible.readySearchPlaceholder')} help={t('reference.addBible.readySearchHelp')} /> : null}
+                  {ready.length >= FIND_FROM ? <SearchField value={readyQ} onChangeText={setReadyQ} placeholder={t('reference.addBible.readySearchPlaceholder')} help={t('reference.addBible.readySearchHelp')} /> : null}
                   {readyShown.length === 0 ? <Text style={txt.smMuted}>{t('common.nothingMatches', { query: readyQ.trim() })}</Text> : (
                     <Group>
                       {readyShown.map((s, i) => {
@@ -542,7 +540,7 @@ export function ReferenceGuides(ctx: Ctx) {
 
   return (
     <Screen header={<Header title={t('reference.guides.title')} sub={levelName(ctx, level)} onBack={ctx.back} />}
-      footer={noteTo ? <PrimaryBtn label={t('reference.guides.newNote')} icon="plus" onPress={() => ctx.go('material_editor', noteTo)} /> : undefined}>
+      footer={noteTo ? <PrimaryBtn help={t('help.stock.newGuideNote')} label={t('reference.guides.newNote')} icon="plus" onPress={() => ctx.go('material_editor', noteTo)} /> : undefined}>
       <Intro>{t('reference.guides.intro')}</Intro>
       {/* Write your own, beside following others' (design principle 12; Get ready promises it). */}
       {mayWrite ? (
@@ -588,7 +586,7 @@ export function ReferenceGuides(ctx: Ctx) {
         </>
       ) : null}
 
-      <Sheet visible={filtering} title={t('common.filter')} onClose={() => setFiltering(false)} footer={<PrimaryBtn label={t('reference.guides.showItems', { count: shown.length })} onPress={() => setFiltering(false)} />}>
+      <Sheet visible={filtering} title={t('common.filter')} onClose={() => setFiltering(false)} footer={<PrimaryBtn help={t('help.stock.closeFilter')} label={t('reference.guides.showItems', { count: shown.length })} onPress={() => setFiltering(false)} />}>
         <Text style={txt.xsStrong}>{t('reference.guides.whatKind')}</Text>
         {/* help-each: each kind shows different material */}
         <ChipRow>{KIND_FILTERS.map((k) => <Chip key={k} label={kindFilterLabel(k)} on={kind === k} help={k === 'all' ? t('reference.guides.kindAllHelp') : t('reference.guides.kindHelp')} onPress={() => setKind(k)} />)}</ChipRow>

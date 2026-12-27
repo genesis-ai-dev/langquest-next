@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { t } from '../i18n';
 import { noteExpected } from '../diagnostics/report';
-import { formatBytes, formatDay } from '../i18n/format';
+import { formatBytes, formatDay, formatNumber } from '../i18n/format';
 import { Banner, Ico, PrimaryBtn, ProgressBar, Row, Sheet, SmallBtn } from '../ui/kit';
 import { C, space } from '../ui/theme';
 import { fraction, isOpen, lineOf, type ExportItem } from './exportModel';
@@ -19,7 +19,7 @@ const tick = (on: boolean) => (on ? <Ico name="check" size={22} color={C.primary
 function say(e: ExportItem): string {
   const line = lineOf(e);
   switch (line.key) {
-    case 'orgExport.audio': return t('orgExport.audio', { done: line.done, total: line.total });
+    case 'orgExport.audio': return t('orgExport.audio', { done: formatNumber(line.done), total: formatNumber(line.total) });
     case 'orgExport.waiting': return t('orgExport.waiting');
     case 'orgExport.reading': return t('orgExport.reading');
     case 'orgExport.log': return t('orgExport.log');
@@ -74,7 +74,7 @@ export function ExportSheet(props: {
       props.toast(t('orgExport.problem'), 'problem');
     }
   }
-  const footer = <PrimaryBtn label={t('orgExport.start')} disabled={busy || open || (ids !== null && ids.length === 0)} onPress={() => void start()} />;
+  const footer = <PrimaryBtn help={t('help.stock.startExport')} label={t('orgExport.start')} disabled={busy || open || (ids !== null && ids.length === 0)} onPress={() => void start()} />;
   return (
     <Sheet visible={visible} title={t('orgExport.title')} sub={t('orgExport.sub')} onClose={props.onClose} footer={footer}>
       <View style={{ gap: space.sm }}>

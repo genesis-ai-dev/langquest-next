@@ -76,7 +76,7 @@ export function ShareNearby(ctx: Ctx) {
       {view.switchOn ? <ShareUnderWay view={view} actions={actions} who={who} /> : null}
       {/* What recordings need of this iPhone, as the switch is turned on and not once they wait (2026-12-22). */}
       <SetUp need={setUpNeedOf(view)} actions={actions} />
-      {view.switchOn ? <Cards cards={view.cards} actions={actions} who={who} /> : null}
+      {view.switchOn ? <Cards cards={view.cards} iphone={view.iphone} actions={actions} who={who} /> : null}
       <StageCard stage={stage} view={view} actions={actions} who={who} />
       <Warnings ctx={ctx} view={view} />
       <Teammates view={view} actions={actions} who={who} look={look} quiet={quiet} keeps={view.switchOn ? view.cards : []} />
@@ -138,6 +138,7 @@ const LET_IN_END = {
   'dropped': 'nearby.letIn.end.dropped',
   'dropped-after': 'nearby.letIn.end.droppedAfter',
   'copy-short': 'nearby.letIn.end.copyShort',
+  'not-kept': 'nearby.letIn.end.notKept',
   'dropped-docs': 'nearby.letIn.end.droppedDocs',
   'used-up': 'nearby.letIn.why.usedUp',
   'stopped': 'nearby.letIn.end.stopped',
@@ -392,7 +393,9 @@ export function JoinOffline(ctx: Ctx) {
       {stage.t === 'copying' ? (
         <Waiting text={stage.ready ? t('nearby.join.copyReady', { n: stage.files }) : stage.rest ? t('nearby.join.copyRest', { n: stage.files }) : t('nearby.join.copying', { n: stage.parts })} />
       ) : null}
-      {stage.t === 'unfinished' ? <Banner icon="info" tone="amber" title={t('nearby.join.unfinished')} body={t('nearby.join.unfinishedLine')} /> : null}
+      {/* The fault is on this phone: no teammate can finish the copy until it is put right, so nobody is waited for (2026-12-23). */}
+      {stage.t === 'unfinished' && stage.notKept ? <Banner icon="warning" tone="amber" title={t('nearby.join.notKept')} body={t('nearby.join.notKeptLine')} /> : null}
+      {stage.t === 'unfinished' && !stage.notKept ? <Banner icon="info" tone="amber" title={t('nearby.join.unfinished')} body={t('nearby.join.unfinishedLine')} /> : null}
       {stage.t === 'looking' ? <Waiting text={t('nearby.join.looking')} /> : null}
       {(stage.t === 'unfinished' || stage.t === 'looking') && stage.otherVersion
         ? <Banner icon="info" tone="amber" title={t('nearby.join.otherVersion')} body={t('nearby.join.otherVersionLine')} /> : null}

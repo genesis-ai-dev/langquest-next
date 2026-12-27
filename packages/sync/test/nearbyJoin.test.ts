@@ -5,7 +5,7 @@ import {
   type ChainLink, type InviteLink, type JoinPass, type RevocationList, type WorkerLink
 } from '@langquest-next/core/nearby';
 import { FILE, PART_KINDS } from '../src/keptLanguage';
-import { admitDoc, StartingCopySender, type NearbyCopySource, type NearbyDocs, type NearbyLabel, type NearbyLabels, type StartingCopyTarget } from '../src/nearbyCopy';
+import { admitDoc, adoptAsNewcomer, StartingCopySender, type NearbyCopySource, type NearbyDocs, type NearbyLabel, type NearbyLabels, type StartingCopyTarget } from '../src/nearbyCopy';
 import { refusalOf, sessionDiagOf } from '../src/nearbyDiag';
 import { joinOnlyKeep, joinOnlyPort, type NearbyJoinInviter, type NearbyJoinNewcomer } from '../src/nearbyJoinPorts';
 import { JOIN_EXCHANGE_ABILITY, NEARBY_PASS_USED_UP, type NearbyFileMoves, type NearbySessionReport } from '../src/nearbySessionTypes';
@@ -72,13 +72,25 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
   }
 
   /** A phone with nobody on it: a new install key, an id from it, and no server. */
-  async function newcomerPhone(o: { kept?: boolean; now?: () => number; shelf?: MemoryFiles } = {}) {
+  /** `used`: the phone held this team before, for someone gone from it: `newest`, or `older` than what the inviter holds. */
+  async function newcomerPhone(o: { kept?: boolean; now?: () => number; shelf?: MemoryFiles; used?: 'newest' | 'older' } = {}) {
     const crypto = fakeSigner('d-new');
     const profileId = (await newcomerProfileId(crypto.publicKey, SALT, fakeSha256))!;
     const who: Teammate = { profileId, deviceId: 'd-new', crypto, key: crypto.publicKey, chain: [] };
-    const p = await testPhone(server, make(), who, o.shelf ?? new Map(), { transport: offline(server.transportFor()), ...(o.kept ? { keepOnDisk: true } : {}), ...(o.now ? { now: o.now } : {}) });
+    const stores = { language: make(), org: make() };
+    if (o.used) {
+      const past = { deviceId: 'd-new', actorId: 'left', transport: server.transportFor(), clock: new HlcClock('d-new-old', () => NOW + ++ids), newId: () => `old-${++ids}`, ...(o.used === 'older' ? { pullPageSize: 1 } : {}) };
+      const language = new SyncClient({ ...past, orgId: ORG, streamId: LANG, store: stores.language, ...(o.kept ? { keepOnDisk: true } : {}) });
+      const team = new SyncClient<OrgState>({ ...past, materializer: ORG_MATERIALIZER, orgId: ORG, streamId: ORG_STREAM, store: stores.org });
+      for (const c of [language, team]) {
+        await c.load();
+        // One page of one event, and the rest never came.
+        if (o.used === 'older') await c.pullSlice(0); else await c.sync();
+      }
+    }
+    const p = await testPhone(server, stores.language, who, o.shelf ?? new Map(), { transport: offline(server.transportFor()), ...(o.kept ? { keepOnDisk: true } : {}), ...(o.now ? { now: o.now } : {}) });
     const org = new SyncClient<OrgState>({
-      materializer: ORG_MATERIALIZER, orgId: ORG, streamId: ORG_STREAM, actorId: profileId, deviceId: 'd-new', store: make(), transport: offline(server.transportFor()),
+      materializer: ORG_MATERIALIZER, orgId: ORG, streamId: ORG_STREAM, actorId: profileId, deviceId: 'd-new', store: stores.org, transport: offline(server.transportFor()),
       clock: new HlcClock('d-new-org', () => NOW + ++ids), newId: () => `n-${++ids}`
     });
     await org.load();
@@ -86,10 +98,10 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     const target: Omit<StartingCopyTarget, 'sha256'> = {
       languageId: LANG,
       language: {
-        holdsCopy: () => p.client.holdsCopy(), adoptStartingCopy: (c) => p.client.adoptStartingCopy(c), keptOnDisk: !!o.kept, state: () => p.client.getState(),
+        holdsCopy: () => p.client.holdsCopy(), adoptStartingCopy: (c) => adoptAsNewcomer(p.client, c), keptOnDisk: !!o.kept, state: () => p.client.getState(),
         ...(o.kept ? { fillFromCopy: (rows: Parameters<SyncClient['fillFromCopy']>[0]) => p.client.fillFromCopy(rows), keptPassageLinks: () => p.client.keptPassageLinks() } : {})
       },
-      org: { holdsCopy: () => org.holdsCopy(), adoptStartingCopy: (c) => org.adoptStartingCopy(c), state: () => org.getState() },
+      org: { holdsCopy: () => org.holdsCopy(), adoptStartingCopy: (c) => adoptAsNewcomer(org, c), state: () => org.getState() },
       names: async (n) => { names.push(n); }
     };
     return { p, org, who, profileId, target, names };
@@ -394,6 +406,51 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
         expect(typesOf(s.pair.sent.a.frames)).not.toContain('join-ask');
       }
     }
+  });
+
+  // 2026-12-23, three real phones: the newcomer's had held the team for an account since deleted. The join was granted,
+  // the phone refused the copy, every teammate it then met could only fail the same way, and it was never let in.
+  it.each([['newest', false], ['newest', true], ['older', false], ['older', true]] as const)('a phone that held this team before joins, its data the %s (kept on disk: %s)', async (used, kept) => {
+    const s = await setUp({ inviter: { kept }, newcomer: { used, kept }, exchange: true });
+    const [rn, ri] = await run(s.a.p, s.n.p, s.pair, s.join, s.copy);
+    expect(rn.ended).toEqual({ how: 'done' });
+    expect(ri.ended).toEqual({ how: 'done' });
+    expect(rn.copy).toMatchObject({ whole: true });
+    expect(rn.join?.exchange).toBe(true);
+    expect(rn.copyNotKept).toBeUndefined();
+    expect(await s.n.p.client.copyNeed()).toBeNull();
+    expect(await s.n.org.copyNeed()).toBeNull();
+    expect([await s.n.org.holdsCopy(), await s.n.p.client.holdsCopy()]).toEqual(used === 'newest' ? [false, false] : [true, true]);
+    expect(s.n.org.getState().members?.['ana']).toBeDefined();
+    const lines = kept ? (await s.n.p.store.keptAll(ORG, LANG, 'recording')).map((r) => r.id) : [];
+    expect([...Object.keys((s.n.p.client.getState() as LanguageState).recordings), ...lines]).toContain('by:ana:r1');
+  });
+
+  // Change 5 of the same test: the record said only `Error`, and the inviter's screen said any teammate could finish it.
+  it('a phone that cannot keep the copy records at which step and why, stops being anyone\'s to finish, and tells the inviter', async () => {
+    const s = await setUp();
+    const full = Object.assign(new Error('Error code 13: database or disk is full (/data/secret)'), { code: 'ERR_INTERNAL_SQLITE_ERROR' });
+    s.join.n.target.org!.adoptStartingCopy = () => Promise.reject(full);
+    const [rn, ri] = await run(s.a.p, s.n.p, s.pair, s.join, s.copy);
+    expect(rn.join?.granted).toBe(true);
+    expect(rn.ended).toMatchObject({ how: 'failed', error: 'copy:Error:sqlite13' });
+    expect(JSON.stringify(rn.ended)).not.toContain('secret');
+    expect(rn.copyNotKept).toBe(true);
+    expect(ri.ended).toEqual({ how: 'heard', reason: 'stopped', why: 'not-kept' });
+    expect(sessionDiagOf(rn, 1, 'join').t).toMatchObject({ end: 'failed', error: (rn.ended as { error: string }).error });
+  });
+
+  it('a link that drops during the copy is no fault of the phone\'s', async () => {
+    const s = await setUp();
+    let parts = 0;
+    const realSend = s.pair.b.send.bind(s.pair.b);
+    s.pair.b.send = async (bytes) => {
+      const p = parseMessage(bytes);
+      if (p.kind === 'message' && p.message.t === 'copy-part' && ++parts === 2) s.pair.drop();
+      return realSend(bytes);
+    };
+    const [rn] = await run(s.a.p, s.n.p, s.pair, s.join, s.copy);
+    expect(rn.copyNotKept).toBeUndefined();
   });
 
   it('a dropped link after the grant resumes the copy from a teammate after an ordinary Hello', async () => {

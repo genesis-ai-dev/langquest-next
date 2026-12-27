@@ -115,6 +115,13 @@ These keep the suite fast enough to run and stable enough to trust.
 - **The export, not Metro.** The web suite runs against `npm run export:web`
   served by the Worker (`e2e/ui-web.sh`), the build people get.
   `UI_TARGET=dev` runs it on Metro for working on a test against live code.
+- **A browser, unless the test says a phone.** The web app offers nothing to
+  keep for offline
+  (`docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md`),
+  so a web test of downloads, "On this device" or Ready for offline calls
+  `asPhone` (`e2e/asPhone.ts`) before the page loads, and a film for phones
+  does too. Only a test build answers it. A test of what people get on the web
+  never does.
 - **Signals, not sleeps.** A test waits on something it can observe: a
   locator, the device log, or the test-state probe the app exposes in test
   builds (`__langquestTestState`: sync idle, pending count, writes the
@@ -209,7 +216,8 @@ These keep the suite fast enough to run and stable enough to trust.
   test server, and its Linear issue says so when it then fails.
 - **A phone flow taps what is in the middle of the screen, once it is
   still.** While a page longer than the screen is at its top, the down arrow
-  (`MoreBelow.tsx`) sits over the foot of it, and a tap on the middle of a
+  (`MoreBelow.tsx`) sits over the foot of it (off the choices, which are
+  `Chip`s, but over rows and wide buttons), and a tap on the middle of a
   row there lands on the arrow, which scrolls the page instead. Maestro taps
   an element's middle, so a flow brings up a row before tapping it
   (`scrollUntilVisible` with `centerElement: true`). A page's last row can

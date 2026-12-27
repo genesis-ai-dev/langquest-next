@@ -29,6 +29,7 @@
 // language with a video to walk, and a table of why to stderr (the summary).
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { importsOf, screenCode, stepScreens, type Files } from './screens';
 
 /** What a check needs of a video. */
@@ -37,7 +38,7 @@ export interface Video { id: string; steps: { screen: string }[]; notIn?: string
 /** A video to walk, in these languages, and why. */
 export interface Walk { languages: Set<string>; why: string[] }
 
-const CATALOG = /^apps\/mobile\/src\/i18n\/([a-z]{2,3}(?:-[A-Z][a-z]{3})?)\.json$/;
+const CATALOG = /^apps\/mobile\/src\/(?:(?:backup|nearby)\/)?i18n\/([a-z]{2,3}(?:-[A-Z][a-z]{3})?)\.json$/;
 const FILM = /^\.\/([\w-]+)$/;
 /** The code that writes the app's words: shared by every screen, and what the films in other languages depend on most. */
 const WORDS_CODE = /^apps\/mobile\/src\/i18n\/[^/]+\.ts$/;
@@ -121,12 +122,13 @@ export function affected(videos: readonly Video[], changed: readonly string[], b
   const changes = new Set(changed);
   const words = changed.find((f) => WORDS_CODE.test(f));
   const code = changed.some((f) => f.startsWith('apps/mobile/')) ? screenCode(after) : null;
-  // The catalogs' changed lines, with what names them in a script.
-  const english = { before: lines(before.read('apps/mobile/src/i18n/en.json')), after: lines(after.read('apps/mobile/src/i18n/en.json')) };
+  // The catalogs' changed lines, with what names them in a script: the app's own, and backups' and Share nearby's (words.ts).
   const catalogs = changed.flatMap((f) => {
     const m = CATALOG.exec(f);
     if (!m) return [];
     const language = m[1]!;
+    const englishFile = path.posix.join(path.posix.dirname(f), 'en.json');
+    const english = { before: lines(before.read(englishFile)), after: lines(after.read(englishFile)) };
     const keys = changedKeys(lines(before.read(f)), lines(after.read(f)));
     return keys.length ? [{ file: f, language, keys: keys.map((k) => ({ key: k, names: namesOf(k, [english.before.get(k), english.after.get(k)]) })) }] : [];
   });
@@ -179,8 +181,9 @@ if (process.argv[1]?.endsWith('affected.ts')) {
     }
   });
   const changed = git('diff', '--name-only', base, 'HEAD').split('\n').filter(Boolean);
-  const { TUTORIALS } = await import('./all');
-  const found = affected(Object.values(TUTORIALS), changed, at(base), at('HEAD'), languages);
+  // A script that waits for its feature (released.ts) is walked too, so it still works on the day people get it.
+  const { SCRIPTS } = await import('./all');
+  const found = affected(Object.values(SCRIPTS), changed, at(base), at('HEAD'), languages);
   console.error(found.size ? `| Video | Languages | Why |\n| --- | --- | --- |\n${[...found].map(([id, w]) => `| ${id} | ${[...w.languages].join(', ')} | ${w.why.slice(0, 3).join('; ')} |`).join('\n')}`
     : `No video names what this change changed (${changed.length} files).`);
   console.log(`walks=${JSON.stringify(walksOf(found, languages))}`);

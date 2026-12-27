@@ -12,6 +12,9 @@ import { localServer } from '../ui/fixture';
 
 const words = (page: Page, s: string | RegExp) => page.getByText(s, { exact: true }).locator('visible=true').first();
 const publish = (page: Page) => button(page, /^Publish \d+ items?$/);
+// The import sheet's own status: the importer's row, behind the sheet, says the same words.
+const building = (page: Page) =>
+  page.getByRole('dialog').locator('visible=true').last().getByText(/^(Waiting to start|Importing)$/).locator('visible=true').first();
 
 /** Build the import that is waiting to its end, as the app Worker's schedules do a minute at a time (`publisher-import step`). */
 async function buildImports(): Promise<void> {
@@ -73,12 +76,12 @@ export const bringInYourOwnMaterial: Tutorial = {
       part: (page) => button(page, /^Import \d+ language/),
       say: 'Tap Import.',
       tap: true,
-      until: (page) => words(page, /^(Waiting to start|Importing)$/).waitFor({ timeout: 30_000 }),
+      until: (page) => building(page).waitFor({ timeout: 30_000 }),
       stay: 0.6
     },
     {
       screen: 'reference_home',
-      part: (page) => words(page, /^(Waiting to start|Importing)$/),
+      part: building,
       say: 'LangQuest builds the guides on its server. It takes a few minutes. You can close this and come back.',
       stay: 0.6,
       // The sheet asks again every 15 seconds.

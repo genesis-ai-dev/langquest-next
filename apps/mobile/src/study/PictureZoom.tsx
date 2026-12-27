@@ -1,10 +1,10 @@
 // A study picture on the whole screen (Caleb, 2026-12-16): tap a picture in a
 // study guide or a verse note and it opens here. Two fingers pinch it nearer or
 // farther, one finger drags it once it is bigger than the screen, and two taps
-// zoom in on that spot or back out. Built on PanResponder, as the recording's
+// zoom in on that spot or back out. Built on as the recording's
 // pinch is (useLiveParts.ts), so it needs no new native module.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Image, Modal, PanResponder, Platform, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { useCallback, useEffect, useInsertionEffect, useRef, useState } from 'react';
+import { Animated, Image, Modal, Platform, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
@@ -15,6 +15,7 @@ import { ModalCover } from '../ui/ModalCover';
 import { touches } from '../ui/touches';
 import { sheetBack } from '../ui/keyboardBack';
 import { C, space } from '../ui/theme';
+import { usePanResponder } from '../ui/usePanResponder';
 import {
   DOUBLE_TAP_MS, DOUBLE_TAP_SLOP, ZOOM_NONE, doubleTapped, dragged, fitted, pinched,
   type Point, type Size, type Zoom
@@ -38,15 +39,15 @@ export function PictureZoom(props: { uri: string; title: string; onClose: () => 
     return () => { on = false; };
   }, [props.uri]);
   const now = useRef({ frame, fit: frame });
-  now.current = { frame, fit: fitted(frame, picture) };
+  useInsertionEffect(() => { now.current = { frame, fit: fitted(frame, picture) }; });
 
-  const scale = useRef(new Animated.Value(1)).current;
-  const x = useRef(new Animated.Value(0)).current;
-  const y = useRef(new Animated.Value(0)).current;
+  const [scale] = useState(() => new Animated.Value(1));
+  const [x] = useState(() => new Animated.Value(0));
+  const [y] = useState(() => new Animated.Value(0));
   const zoom = useRef<Zoom>(ZOOM_NONE);
-  const show = useRef((z: Zoom) => { zoom.current = z; scale.setValue(z.scale); x.setValue(z.x); y.setValue(z.y); }).current;
+  const show = useCallback((z: Zoom) => { zoom.current = z; scale.setValue(z.scale); x.setValue(z.x); y.setValue(z.y); }, [scale, x, y]);
 
-  const gestures = useMemo(() => {
+  const gestures = usePanResponder(() => {
     const pinch = { at: null as null | { zoom: Zoom; mid: Point; spread: number } };
     const drag = { at: null as null | { zoom: Zoom; x0: number; y0: number; moved: number; fingers: number } };
     const lastTap = { ms: 0, x: 0, y: 0 };
@@ -60,7 +61,7 @@ export function PictureZoom(props: { uri: string; title: string; onClose: () => 
     const startDrag = (e: GestureResponderEvent, fingers: number) => {
       drag.at = { zoom: zoom.current, x0: e.nativeEvent.pageX, y0: e.nativeEvent.pageY, moved: 0, fingers };
     };
-    return PanResponder.create({
+    return {
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderGrant: (e) => {
@@ -109,8 +110,8 @@ export function PictureZoom(props: { uri: string; title: string; onClose: () => 
       },
       onPanResponderTerminate: () => { pinch.at = null; drag.at = null; },
       onPanResponderTerminationRequest: () => false
-    });
-  }, [scale, x, y, show]);
+    };
+  });
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width: w, height: h } = e.nativeEvent.layout;

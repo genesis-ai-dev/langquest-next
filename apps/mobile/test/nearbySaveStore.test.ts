@@ -1,6 +1,6 @@
 import type { NearbyRoomEvent, NearbySessionReport } from '@langquest-next/sync/nearby';
 import type { NearbyLanguage } from '../src/sync/useLanguage';
-import { NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS } from '../src/nearby/nearbySaveModel';
+import { NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_TEXT_SETTLE_MS, NEARBY_SAVE_WAIT_MS } from '../src/nearby/nearbySaveModel';
 
 /**
  * The store the Map reads for a book still waiting for its files (2026-11-30, Carl's offline test
@@ -50,6 +50,22 @@ describe('what the quiet room is doing for this phone\'s files, as the Map reads
     expect(store.nearbyTransferFor('o1', 'L1')).toMatchObject({ phase: 'meeting', got: 3, lastFileAt: NOW + 5_000 });
     // Another language's Map hears nothing of it.
     expect(store.nearbyTransferFor('o1', 'L2')).toBeNull();
+  });
+
+  // Each telling redraws the book's map: on an Android that took longer than the file (docs/nearby-stability-plan.md).
+  it('files that come several a second are told every two seconds, and the end says them all', async () => {
+    await heard({ t: 'session', tag: 't-sam', role: 'i' });
+    let told = 0;
+    const off = store.onNearbySave(() => { told += 1; });
+    for (let i = 1; i <= 100; i++) {
+      vi.setSystemTime(NOW + i * 100);
+      store.nearbySaveProgress(report({ lib: i }));
+    }
+    off();
+    expect(told).toBe(5);
+    expect(store.nearbyTransferFor('o1', 'L1')).toMatchObject({ got: 81 });
+    await heard({ t: 'ended', tag: 't-sam', report: report({ ended: { how: 'dropped' }, lib: 100 }) });
+    expect(store.nearbyTransferFor('o1', 'L1')).toMatchObject({ phase: 'cut', got: 100 });
   });
 
   it('a session cut partway says so, and so it stays a while after the room stops, then goes', async () => {
@@ -109,6 +125,25 @@ describe('what the quiet room is doing for this phone\'s files, as the Map reads
     await heard({ t: 'ended', tag: 't-sam', report: report({ ended: { how: 'heard', reason: 'busy' }, got: 0 }) });
     expect(store.nearbySaveState().save?.phase).toBe('waiting');
     expect(asked).toEqual([]);
+  });
+
+  // A session asks for a new guide's files only once the app said which they are (sync's `settled`, 2026-12-23).
+  it('says when the files new text names are worked out: each passage looked up, and the last change a moment ago', () => {
+    store.nearbyLibraryNeedsAre(new Map(), new Set(['MAT.1']), new Map(), 2);
+    expect(store.libraryNeedsSettled(NEARBY_SAVE_TEXT_SETTLE_MS)).toBe(false);
+    vi.setSystemTime(NOW + 9_000);
+    store.nearbyLibraryNeedsAre(new Map([['MAT.2', ['k2']]]), new Set(['MAT.1', 'MAT.2']), new Map(), 2);
+    expect(store.libraryNeedsSettled(NEARBY_SAVE_TEXT_SETTLE_MS)).toBe(false);
+    vi.setSystemTime(NOW + 12_000);
+    expect(store.libraryNeedsSettled(NEARBY_SAVE_TEXT_SETTLE_MS)).toBe(true);
+  });
+
+  // Turned away before Hello, the report names nobody: the tag this phone connected to says who it was.
+  it('a save whose teammate answers busy waits, and says that phone is busy', async () => {
+    store.nearbySaveStart({ orgId: 'o1', languageId: 'L1', holder: { key: 'sam', tag: 't-sam', profileId: 'p-sam' }, what: 'Matthew', unitIds: ['MAT.1'], added: ['MAT.1'] });
+    await heard({ t: 'session', tag: 't-sam', role: 'i' });
+    await heard({ t: 'ended', tag: 't-sam', report: report({ peer: null, ended: { how: 'heard', reason: 'busy' } }) });
+    expect(store.nearbySaveState().save).toMatchObject({ phase: 'waiting', busy: true });
   });
 
   it('a session that used its share while LangQuest is open says the rest waits', async () => {

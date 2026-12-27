@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
@@ -7,10 +7,11 @@ import { formatAgo } from '../i18n/format';
 import {
   bibleAudioLater, partsFromTeammate, saveDownloadWords, saveRest, saveTextWaits, stillComing, transferShown, transferWords, type NearbyHolder, type NearbySave, type TeammateTransfer
 } from '../nearby/nearbySaveModel';
-import { useNearbyHolders, useNearbySaveStart, useNearbySaveView, useNearbyTransfer, useTeammateHolds } from '../nearby/useNearbySave.native';
+import { useComingAlready, useNearbyHolders, useNearbySaveStart, useNearbySaveView, useNearbyTransfer, useTeammateHolds } from '../nearby/useNearbySave.native';
 import type { Ctx } from '../shell/ctx';
 import { downloadSheetOpen } from '../sync/bookDownload';
 import { downloadPartsOf, downloadStateOf, partsTotal } from '../sync/bookDownloadModel';
+import { materialOf, sentences } from '../sync/offlineText';
 import { DownloadSheet, type DownloadWords } from '../sync/DownloadSheet';
 import { DownloadButton } from '../sync/offline';
 import { useKeptOffline } from '../sync/useKeptOffline';
@@ -76,7 +77,7 @@ function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop:
   // Until the text it needs was asked for, the files its passages are known to need are not all of them: it is counting.
   const textWaits = saveTextWaits(save);
   const parts = useMemo(() => {
-    const all = textWaits ? 'checking' : downloadPartsOf(save.unitIds, counted);
+    const all = textWaits ? 'checking' : downloadPartsOf(save.unitIds, counted, materialOf);
     return all === 'checking' ? all : partsFromTeammate(all, save.unitIds, counted, holds);
   }, [textWaits, save.unitIds, counted, holds]);
   // The sheet of this book's save, a chapter's too: opened at the start of a book's, and again from the book's progress bar.
@@ -88,8 +89,11 @@ function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop:
   const name = holderName(ctx, save);
   const counts = parts === 'checking' ? { here: 0, total: 0 } : partsTotal(parts);
   // Its Bible audio never comes from a phone: said once the save ends, so the downloads that follow online are expected.
-  const w = saveDownloadWords(save.phase, bibleAudioLater(save.unitIds, counted, isOffline(ctx.language.online)), save.tap);
-  const words: DownloadWords = { title: t(w.title, { name, what: save.what }), sub: t(w.sub, { name, what: save.what, here: counts.here, total: counts.total }) };
+  const w = saveDownloadWords(save.phase, bibleAudioLater(save.unitIds, counted, isOffline(ctx.language.online)), save.tap, save.busy);
+  // An iPhone that joins their phone's Wi-Fi asks each time, over this sheet (2026-12-23).
+  const asks = Platform.OS === 'ios' && save.tap === 'here' && (save.phase === 'waiting' || save.phase === 'moving');
+  const sub = t(w.sub, { name, what: save.what, here: counts.here, total: counts.total });
+  const words: DownloadWords = { title: t(w.title, { name, what: save.what }), sub: asks ? sentences(sub, t('nearby.share.joinLine')) : sub };
   const done = () => { downloadSheetOpen(false); props.onDismiss(); };
   const again = () => {
     const rest = saveRest(save, counted);
@@ -142,11 +146,13 @@ function TransferStatus(props: { ctx: Ctx; transfer: TeammateTransfer; onRetry: 
 
 /**
  * A chapter's or a passage's button: where a teammate in range holds its recordings and this phone does not, it saves
- * them from that phone; otherwise the Map's own download button.
+ * them from that phone; otherwise the Map's own download button, as while a session is bringing it already.
  */
 export function PassageSaveButton(props: { ctx: Ctx; languageId: string; unitId: string; what: string; testID?: string; size?: number; fill?: boolean }) {
   const holder = useNearbyHolders(props.ctx, props.languageId).get(props.unitId);
-  if (!holder) return <DownloadButton ctx={props.ctx} unitId={props.unitId} {...(props.testID ? { testID: props.testID } : {})} {...(props.size ? { size: props.size } : {})} {...(props.fill ? { fill: true } : {})} />;
+  const unitIds = useMemo(() => [props.unitId], [props.unitId]);
+  const coming = useComingAlready(props.ctx, props.languageId, unitIds);
+  if (!holder || coming) return <DownloadButton ctx={props.ctx} unitId={props.unitId} {...(props.testID ? { testID: props.testID } : {})} {...(props.size ? { size: props.size } : {})} {...(props.fill ? { fill: true } : {})} />;
   return <SaveDisc {...props} holder={holder} />;
 }
 

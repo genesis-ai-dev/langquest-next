@@ -5,7 +5,7 @@ import {
 import {
   backTranslationDraftKey, canPublish, cardDurations, clearListSpecs, doneShows, draftToOpen, emptyDraftParams, markTerms, mmss, parseBackTranslationDraft, partMaker, removeCardSpecs,
   termsInText, tiedTermIds, tieTermsSpecs, unsavedParts, withoutPart, withPart, workingCards, slotRows, targetNumber,
-  changedParts, cleanUpNoteOf, helpBinRow, historyFits, marksForSaid, marksKeepingLabels, marksOf, movedList, opensAbove, parsePartsHistory, publishSpecs, restoreSpecs,
+  binUnderMarks, changedParts, cleanUpNoteOf, helpBinRow, historyFits, marksForSaid, marksKeepingLabels, marksOf, movedList, opensAbove, parsePartsHistory, publishSpecs, restoreSpecs,
   type PartsSnap
 } from '../src/recording/workspaceModel';
 import { didStep, emptyHistory, redoStep, undoStep } from '../src/ui/undoModel';
@@ -409,6 +409,13 @@ describe('the bin help shows (Caleb, 2026-10-20)', () => {
   it('opens the only part when there is one, and none with no parts', () => {
     expect(helpBinRow(slotRows(1, [], null))).toBe(0);
     expect(helpBinRow(slotRows(0, [], null))).toBe(-1);
+  });
+
+  it('hides the + marks beside a bin only where the two would meet (LAN-645)', () => {
+    // Why: the marks sit at the right edge, in Arabic at the left, while each bin keeps its side.
+    const cases = [[-1, false], [1, false], [0, true], [0, false]] as const;
+    expect(cases.map(([open, help]) => binUnderMarks(open, help, false))).toEqual([true, false, false, false]);
+    expect(cases.map(([open, help]) => binUnderMarks(open, help, true))).toEqual([false, true, true, false]);
   });
 });
 

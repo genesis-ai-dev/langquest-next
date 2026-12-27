@@ -2,12 +2,11 @@
 // The research team, around Claude (.github/workflows/user-issues.yml job
 // `research`, docs/research-team.md). Plain Node, no packages.
 //
-// One time each day two kinds of team (Claude) work, one after the other (scripts/research-run.mjs runs both):
+// One time each week two kinds of team (Claude) work, one after the other (scripts/research-run.mjs runs both):
 // - the search for the same mistake in other places (docs/agent-team.md "The research team"): a lead reads
 //   what the team fixed and each fix's change, and its scouts look in the code for the same mistake;
 // - the team that looks ahead (scripts/research-team.mjs, scripts/research-run.mjs): a team for each topic of the
-//   day (a lead and its scouts) looks at known security holes, new versions and two more topics each day, and an
-//   editor writes the day's report.
+//   week (a lead and its scouts) looks for lost work, privacy and security, and an editor writes the report.
 // The script presents what both found to the developers on the ops dashboard's Research page.
 //
 //   node scripts/agent-research.mjs facts <dir>    what each lead reads, from the app's Worker (the watch's issues
@@ -27,7 +26,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TEAM_KEY } from './linear-client.mjs';
 import { runUrl } from './tutorial-review.mjs';
-import { modeHere } from './agent-team.mjs';
+import { TEAM_WORKS } from './agent-team.mjs';
 import { call } from './user-issues-evidence.mjs';
 import { issuesDoor } from './issues-door.mjs';
 import { watchIssues } from './user-issues-linear.mjs';
@@ -120,8 +119,8 @@ async function facts(dir) {
   // Without its own Claude token (AGENT_TEAM_CLAUDE_TOKEN, docs/agent-team.md) the team does nothing, as when off.
   // While the team's Claude plan is full (the workflow's gate, scripts/claude-plan.mjs) no session could start: the
   // research runs again tomorrow.
-  if (modeHere() === 'off' || process.env.HAS_TEAM_TOKEN !== 'true' || process.env.CLAUDE_PLAN_FULL === 'true') {
-    console.log(modeHere() === 'off' ? 'the agent team is off: no research' : process.env.HAS_TEAM_TOKEN !== 'true' ? 'the agent team has no AGENT_TEAM_CLAUDE_TOKEN: no research' : 'the agent team\'s Claude plan is full: no research today');
+  if (!TEAM_WORKS || process.env.HAS_TEAM_TOKEN !== 'true' || process.env.CLAUDE_PLAN_FULL === 'true') {
+    console.log(!TEAM_WORKS ? 'the agent team is off: no research' : process.env.HAS_TEAM_TOKEN !== 'true' ? 'the agent team has no AGENT_TEAM_CLAUDE_TOKEN: no research' : 'the agent team\'s Claude plan is full: no research today');
     output({ work: 0, team: 0 });
     return;
   }

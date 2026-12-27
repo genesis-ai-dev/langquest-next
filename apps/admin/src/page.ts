@@ -1,8 +1,8 @@
 /**
  * The page: one HTML document, no build step, like the app Worker's
  * /connect (apps/web/worker/agent/connectPage.ts). It signs in with
- * Supabase from the browser, keeps the session in this tab only
- * (sessionStorage), and loads each section from /ops/api/* on its own, so a slow
+ * Supabase from the browser, keeps the session in its open tabs only
+ * (server/dashboardSession.ts), and loads each section from /ops/api/* on its own, so a slow
  * or unconfigured source never holds up the rest. Everything it shows comes
  * from the API as data and is escaped before it reaches the page.
  */
@@ -17,7 +17,7 @@ import { MINE_HTML } from './pageMine';
 import { ASK_HTML } from './pageAsk';
 import { SYSMAP_HTML } from './pageSysMap';
 import { PLAN_HTML } from './pagePlanLine';
-import { SESSION_LOGIC } from './pageSession';
+import { SESSION_LOGIC } from '../../../server/dashboardSession';
 import { RLINE_HTML } from './pageReleaseLine';
 import { CSS_PARTS, SCRIPT_PARTS } from './pageParts';
 import { RENDER_SCRIPT } from './pageRender';
@@ -77,6 +77,7 @@ ${START_HTML}
     </section>
     <section class="card wide" id="org" hidden></section>
     <div id="fold" hidden></div>
+    <div id="stagesv" hidden></div>
     <div id="mapv" hidden>
       ${SYSMAP_HTML}
     </div>
@@ -144,8 +145,6 @@ function table(cols, rows) {
 const short = (id) => id ? '<code title="' + esc(id) + '">' + esc(String(id).slice(0, 8)) + '</code>' : '–';
 
 // ---- the session ----------------------------------------------------------------
-function session() { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch { return null; } }
-function keep(s) { sessionStorage.setItem(KEY, JSON.stringify({ access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at })); }
 /** The page's answer at the top: it stays in view while the page scrolls, until the next answer or its Close. */
 function say(text, tone) { $('out').innerHTML = text ? '<p class="notice ' + (tone || '') + '"' + (tone === 'red' ? ' role="alert"' : '') + '><span>' + esc(text) + '</span><button type="button" data-close-out aria-label="Close">×</button></p>' : ''; }
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-close-out]')) say(''); });
@@ -160,31 +159,16 @@ async function auth(grant, body) {
   return s;
 }
 
-function claims(t) { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return {}; } }
-function borrowed() {
-  try {
-    const s = JSON.parse(localStorage.getItem(APP_KEY) || 'null');
-    if (!s || !s.access_token || (s.expires_at || 0) * 1000 <= Date.now() + 60000) return null;
-    return claims(s.access_token).aal === 'aal2' ? s.access_token : null;
-  } catch { return null; }
-}
-
-// ---- one renewal of the sign-in at a time (pageSession.ts) ----
+// ---- one sign-in for the open tabs, renewed once at a time (server/dashboardSession.ts) ----
 ${SESSION_LOGIC}
-/**
- * A live access token: this tab's own, renewed with its refresh token when it is about to run out
- * (once, however many reads ask at the same time), else the app's while it lasts.
- */
-const token = sessionTokens({
-  read: session, borrowed, keep, now: () => Date.now(),
-  drop: () => sessionStorage.removeItem(KEY),
-  post: async (refreshToken) => {
-    const res = await fetch(CFG.supabaseUrl + '/auth/v1/token?grant_type=refresh_token', {
-      method: 'POST', headers: { apikey: CFG.anonKey, 'content-type': 'application/json' }, body: JSON.stringify({ refresh_token: refreshToken })
-    });
-    return { status: res.status, body: await res.json().catch(() => ({})) };
-  }
+/** Another tab's sign-in arrived while this one asked for it. */
+function signedInElsewhere() { if (!$('signin').hidden || !$('mfa').hidden) { $('password').value = ''; start(); } }
+const { tab, token, borrowed } = pageSession({
+  supabaseUrl: CFG.supabaseUrl, anonKey: CFG.anonKey, key: KEY, appKey: APP_KEY,
+  opened: signedInElsewhere,
+  ended: () => { showSignIn(); say('You signed out in another tab.'); }
 });
+const session = tab.read, keep = tab.keep;
 
 async function api(path) {
   const t = await token();
@@ -193,7 +177,7 @@ async function api(path) {
   let res;
   try { res = await fetch(path, { headers: { authorization: 'Bearer ' + t }, signal: AbortSignal.timeout(60000) }); }
   catch (err) { throw new Error(err && err.name === 'TimeoutError' ? 'No answer within 60 s.' : 'Could not reach the dashboard API: ' + (err && err.message)); }
-  if (res.status === 401) { sessionStorage.removeItem(KEY); showSignIn('Your sign-in ended. Sign in again.'); throw new Error('Signed out'); }
+  if (res.status === 401) { tab.refuse(t); showSignIn('Your sign-in ended. Sign in again.'); throw new Error('Signed out'); }
   const body = await res.json().catch(() => ({}));
   if (res.status === 403 && body.need === 'code' && session()) { askCode(); throw new Error('Not an admin'); }
   if (res.status === 403) { denied(body); throw new Error('Not an admin'); }
@@ -250,8 +234,7 @@ $('mfa').addEventListener('submit', async (e) => {
   catch (err) { askCode(err.message); }
 });
 $('signout').addEventListener('click', async () => {
-  const t = (session() || {}).access_token;
-  sessionStorage.removeItem(KEY);
+  const t = (tab.end() || {}).access_token;
   if (t) fetch(CFG.supabaseUrl + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: CFG.anonKey, authorization: 'Bearer ' + t } }).catch(() => {});
   showSignIn();
 });
@@ -436,7 +419,7 @@ function show(id, s) {
   if (s !== results[id] || !(id in RAW)) RAW[id] = s;
   results[id] = withoutResolved(RAW[id]);
   s = results[id];
-  if (id === 'videos' && s && s.state === 'ok') VIDEOS = s.data;
+  if (id === 'videos' && s && s.state === 'ok') { VIDEOS = s.data; stagesVideos(); }
   // The top line's Claude plan button says how much of the week is used (pagePlanLine.ts).
   if (id === 'claudeplan') planNow(s);
   if (SENDS.size) pruneSends();
@@ -691,6 +674,8 @@ async function load(fresh) {
     rlineLoad(fresh),
     // Every step of each user issue, only while the User issues page shows its timeline (pageIssueLine.ts).
     ilLoad(fresh),
+    // The map of the videos and the issues reads its own numbers; Refresh asks for new ones (pageStageMap.ts).
+    stagesLoad(fresh),
     // The pull requests that name a line's Linear issue: without them each line still shows its issue.
     // The User issues page says each issue's pull request, so it is drawn again with them.
     api('/ops/api/fixes' + q).then((d) => { fixData = d; if (results.userissues) show('userissues', results.userissues); else { renderStart(); attention(); } })
@@ -722,12 +707,13 @@ async function start() {
 // Every five minutes while the tab is in front.
 setInterval(() => { if (document.visibilityState === 'visible' && !$('board').hidden) load(false); }, 300000);
 // While Claude owes an answer to an instruction on a user issue, the issues are read again each minute,
-// so its state (works on it now, answered) shows without a reload.
+// so its state (works on it now, answered) shows without a reload. The videos too, for the steps Claude chose there.
 setInterval(() => {
-  if (document.visibilityState !== 'visible' || $('board').hidden || loading || !issueWaits()) return;
-  api('/ops/api/userissues').then((d) => show('userissues', d)).catch(() => {});
+  if (document.visibilityState !== 'visible' || $('board').hidden || loading) return;
+  if (issueWaits()) api('/ops/api/userissues').then((d) => show('userissues', d)).catch(() => {});
+  if (videoWaits()) api('/ops/api/videos').then((d) => show('videos', d)).catch(() => {});
 }, 60000);
-if (session() || borrowed()) start(); else showSignIn();
+if (session() || borrowed()) start(); else tab.ask().then((found) => { if (found) start(); else showSignIn(); });
 </script>
 </body>
 </html>`;

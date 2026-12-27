@@ -1,3 +1,4 @@
+import { parseChosenSteps, type ChosenSteps } from '../scripts/watch-model.mjs';
 import { REPOSITORY } from './tutorialFeedback';
 import { EMAIL } from './userIssues';
 
@@ -42,6 +43,12 @@ export interface Answered {
   questions: ({ id: string; taken: true } | { id: string; taken: false; result: 'answered' | 'none'; answer: string | null })[];
 }
 
+/** What Claude reads each question as and the steps it chose, while it works (scripts/card-questions-steps.mjs). */
+export interface QuestionSteps {
+  runUrl: string;
+  steps: ({ id: string } & ChosenSteps)[];
+}
+
 export class AnsweredError extends Error {
   constructor(message: string) {
     super(message);
@@ -77,4 +84,17 @@ export function parseAnswered(input: unknown): Answered {
     return { id, taken: false, result, answer: answer as string | null };
   });
   return { runUrl, questions };
+}
+
+/** The steps the workflow sent for its questions, checked; an AnsweredError says what is wrong. */
+export function parseQuestionSteps(input: unknown): QuestionSteps {
+  if (!isObj(input)) throw new AnsweredError('an object');
+  const runUrl = input['runUrl'];
+  if (typeof runUrl !== 'string' || !RUN.test(runUrl)) throw new AnsweredError(`runUrl: a run of ${REPOSITORY}`);
+  const list = input['steps'];
+  if (!Array.isArray(list) || !list.length || list.length > ANSWERED_MAX) throw new AnsweredError(`steps: a list of 1 to ${ANSWERED_MAX}`);
+  return { runUrl, steps: list.map((q, n) => {
+    if (!isObj(q) || typeof q['id'] !== 'string' || !UUID.test(q['id'])) throw new AnsweredError(`steps[${n}].id: a question's id`);
+    return { id: q['id'], ...parseChosenSteps(q, (m) => new AnsweredError(`steps[${n}].${m}`)) };
+  }) };
 }

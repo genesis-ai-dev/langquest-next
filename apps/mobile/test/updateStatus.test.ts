@@ -23,9 +23,21 @@ describe('update banner wording', () => {
   });
 
   it('reports download progress so a slow link looks like progress, not a hang', () => {
-    expect(updateStatus({ ...idle, isDownloading: true, downloadProgress: 0.423 })?.text)
+    expect(updateStatus({ ...idle, isDownloading: true, downloadShare: 0.423 })?.text)
       .toBe('Downloading update… 42%');
     expect(updateStatus({ ...idle, isDownloading: true })?.text).toBe('Downloading update…');
+    expect(updateStatus({ ...idle, isDownloading: true, downloadShare: null })?.text).toBe('Downloading update…');
+  });
+
+  it('never says 100% while the update is not ready', () => {
+    expect(updateStatus({ ...idle, isDownloading: true, downloadShare: 1 })?.text).toBe('Downloading update… 99%');
+  });
+
+  // Why: expo-updates' number counts files. 28 of an update's 29 were on the phone already, so the
+  // line said 97% at once and stayed there while the whole 7 MB came.
+  it("does not show expo-updates' own number, which counts files the phone already has", () => {
+    const u = { ...idle, isDownloading: true, downloadProgress: 28 / 29 };
+    expect(updateStatus(u)?.text).toBe('Downloading update…');
   });
 
   it('keeps the restart offer when a later check errors: the bundle is already here', () => {

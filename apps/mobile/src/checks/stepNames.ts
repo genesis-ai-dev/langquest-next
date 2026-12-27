@@ -35,6 +35,15 @@ export function reviewLabel(m: Made): string {
   return t('passage.path.checkIt', { what: nameInSentence(m.name), from: m.from, into: m.into });
 }
 
+/**
+ * Whether a check's saved name is the one the app gives it (`label`, a `reviewLabel`). A name is saved in the words of
+ * its day: French once wrote "… vers Anglais", then "… vers anglais", and now "… vers l’anglais".
+ */
+export function isReviewLabel(name: string, label: string): boolean {
+  const plain = (s: string) => s.toLowerCase().replace(/ vers (le |l’)/, ' vers ');
+  return plain(name) === plain(label);
+}
+
 /** "Swahili to English back translation", inside a sentence ("after the Swahili to English back translation"). */
 export function madeInSentence(m: Made): string {
   return t('passage.path.madeName', { what: nameInSentence(m.name), from: m.from, into: m.into });

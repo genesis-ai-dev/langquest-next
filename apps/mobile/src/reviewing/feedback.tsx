@@ -9,6 +9,7 @@ import type { Ctx } from '../shell/ctx';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { Field, GhostBtn, Ico, IconBtn, PrimaryBtn, Sheet, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { a11yState } from '../ui/a11yModel';
@@ -44,7 +45,7 @@ export function FeedbackSection(props: {
 }) {
   const groups = feedbackGroups(props.notes);
   const count = props.notes.length + (props.older?.count ?? 0);
-  const title = t('shell.kit.chipCount', { label: t('review.feedback.title'), number: String(count) });
+  const title = t('shell.kit.chipCount', { label: t('review.feedback.title'), number: formatNumber(count) });
   const toggle = useHelpSpot(title, t('review.feedback.toggleHelp'), count > 0 ? props.onToggle : undefined);
   const open = props.open && count > 0;
   const summary = summaryLine(groups.map((g) => t('review.feedback.groupCount', { group: groupName(g.group, props.check), count: g.notes.length })));
@@ -69,7 +70,7 @@ export function FeedbackSection(props: {
       ) : <View style={styles.fbHead}>{head}</View>}
       {open ? groups.map((g) => (
         <Fragment key={g.group}>
-          <Text style={[txt.xsStrong, styles.fbGroup]}>{t('shell.kit.chipCount', { label: groupName(g.group, props.check), number: String(g.notes.length) })}</Text>
+          <Text style={[txt.xsStrong, styles.fbGroup]}>{t('shell.kit.chipCount', { label: groupName(g.group, props.check), number: formatNumber(g.notes.length) })}</Text>
           {g.notes.map((n) => {
             const label = itemLabel(n.anchor, props.look);
             return (

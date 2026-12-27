@@ -45,6 +45,8 @@ vi.mock('expo-crypto', () => {
   return { randomUUID: () => `id${++n}` };
 });
 vi.mock('expo-file-system', () => {
+  // Kept before any test takes the clock over.
+  const later = setTimeout;
   class File {
     readonly name: string;
     constructor(_dir: unknown, name: string) { this.name = name; }
@@ -58,7 +60,9 @@ vi.mock('expo-file-system', () => {
     }
     async bytes() { return new TextEncoder().encode(fake.staged.get(this.name)!.content); }
     delete() { fake.staged.get(this.name)!.deleted = true; }
-    move(dest: { name: string }) { fake.staged.get(this.name)!.movedTo = dest.name; }
+    /** As the library's: the file moves on another thread, some time after this answers. */
+    async move(dest: { name: string }) { await new Promise((done) => { later(done, 50); }); this.moveSync(dest); }
+    moveSync(dest: { name: string }) { fake.staged.get(this.name)!.movedTo = dest.name; }
   }
   return { File, Paths: { cache: 'cache' } };
 });

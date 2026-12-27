@@ -73,6 +73,8 @@ vi.mock('expo-file-system', async () => {
   const path = await import('node:path');
   const pathOf = (parts: readonly (string | { uri: string })[]) =>
     path.join(...parts.map((p) => (typeof p === 'string' ? p : p.uri).replace(/^file:\/\//, '')));
+  // Kept before any test takes the clock over.
+  const later = setTimeout;
   class File {
     uri: string;
     constructor(...parts: (string | { uri: string })[]) { this.uri = `file://${pathOf(parts)}`; }
@@ -85,7 +87,9 @@ vi.mock('expo-file-system', async () => {
     writeSync(bytes: Uint8Array): void { fs.writeFileSync(this.at, bytes); }
     async bytes(): Promise<Uint8Array> { return new Uint8Array(fs.readFileSync(this.at)); }
     delete(): void { fs.rmSync(this.at); }
-    move(to: { uri: string }): void { fs.renameSync(this.at, to.uri.slice('file://'.length)); this.uri = to.uri; }
+    /** As the library's: the file moves on another thread, some time after this answers. */
+    async move(dest: { uri: string }): Promise<void> { await new Promise((done) => { later(done, 50); }); this.moveSync(dest); }
+    moveSync(to: { uri: string }): void { fs.renameSync(this.at, to.uri.slice('file://'.length)); this.uri = to.uri; }
   }
   class Directory {
     readonly uri: string;

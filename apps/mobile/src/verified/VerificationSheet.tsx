@@ -11,6 +11,7 @@ import { Banner, Field, LinkBtn, PrimaryBtn, Sheet } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
+import { useFreshStart } from '../ui/useFreshStart';
 import { codeOf, domainProblem, emailProblem, maskedEmail, normalizeDomain, normalizeEmail, problemText, stageOf, suggestedEmail } from './model';
 import type { OrgBadge } from './useOrgBadges';
 import { useVerificationRequest } from './useVerificationRequest';
@@ -53,10 +54,7 @@ export function VerificationSheet(props: { visible: boolean; onClose: () => void
   const [now, setNow] = useState(Date.now());
 
   // Each time it opens: the request's own website and address, else empty for the admin to fill.
-  useEffect(() => {
-    if (!props.visible) return;
-    setProblem(null); setCode(''); setChanging(false);
-  }, [props.visible]);
+  useFreshStart(props.visible, () => { setProblem(null); setCode(''); setChanging(false); });
   useEffect(() => {
     if (state?.request && !domain) { setDomain(state.request.domain); setEmail(state.request.email); }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only to fill an empty form from the request

@@ -8,7 +8,7 @@
 // useDraft.ts holds the value itself; this hook is for a screen whose state
 // already lives in many hooks (New language's six steps).
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useRef, useState } from 'react';
 import { reportError } from '../diagnostics/report';
 import { draftWriteFailed } from './draftFailure';
 import { parseDraft, serializeDraft } from './draftModel';
@@ -35,9 +35,9 @@ export function useKeptForm<T>(key: string | null, value: T | null, valid: (x: u
   const stopped = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const validRef = useRef(valid);
-  validRef.current = valid;
+  useInsertionEffect(() => { validRef.current = valid; });
   const restoreRef = useRef(restore);
-  restoreRef.current = restore;
+  useInsertionEffect(() => { restoreRef.current = restore; });
 
   // Writes and the removal on `clear` go one after another, so a removal never lands before a write.
   const chain = useRef<Promise<void>>(Promise.resolve());

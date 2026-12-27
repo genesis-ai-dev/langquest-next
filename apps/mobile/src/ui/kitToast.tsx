@@ -1,5 +1,5 @@
 // The toast: what changed, and nothing to do about it. Part of the kit (kit.tsx).
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './text';
 import { t } from '../i18n';
@@ -28,7 +28,7 @@ let announcedToast = 0;
 export function ToastView(props: { toast: ToastSpec | null; onDismiss: () => void } & ({ bottom: number } | { top: number })) {
   const toast = props.toast;
   const wide = useLayout().kind !== 'phone';
-  const left = useRef(new Animated.Value(1)).current;
+  const [left] = useState(() => new Animated.Value(1));
   // With reduce motion on, no bar runs down (A11Y-8): the toast still goes by itself, and the screen stays still.
   const still = useReduceMotion();
   // A problem stays until closed, with no bar, and never wears the check (toastModel.ts).

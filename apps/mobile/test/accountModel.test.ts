@@ -1,31 +1,9 @@
 import type { LocalEvent } from '@langquest-next/sync';
-import { lastSyncText, refusedHere, remoteRowView, speed, syncSummary, unsentWork } from '../src/account/model';
+import { refusedHere, remoteRowView, speed, unsentWork } from '../src/account/model';
 import { t } from '../src/i18n';
 import { formatNumber } from '../src/i18n/format';
-import { waitingWords } from '../src/sync/uploadsModel';
 
 describe('the account screens\' words for sync', () => {
-  const quiet = { refused: null, work: { passages: 0, teammates: 0, other: 0 }, live: false, online: true, lastSync: 'up to date' };
-  it('says the most pressing thing first: refused, waiting, offline, live, then the last sync', () => {
-    expect(syncSummary({ ...quiet, refused: 'NOT_MEMBER', work: { passages: 0, teammates: 0, other: 3 }, live: true })).toBe(t('account.more.syncRefused'));
-    expect(syncSummary({ ...quiet, work: { passages: 0, teammates: 0, other: 3 }, live: true })).toBe('3 changes waiting to upload');
-    // Work waiting is never hidden behind "Live" or "Up to date" (decisions.md 166).
-    expect(syncSummary({ ...quiet, work: { passages: 2, teammates: 0, other: 0 }, live: true })).toBe('2 passages waiting to upload');
-    // The same total as the sync icon and the badges, in the upload bar's words (UI audit, finding 118).
-    expect(syncSummary({ ...quiet, work: { passages: 2, teammates: 0, other: 5 }, live: true })).toBe(waitingWords({ passages: 2, teammates: 0, other: 5 }));
-    // The live channel can lag the network: offline is said first.
-    expect(syncSummary({ ...quiet, live: true, online: false })).toBe(t('account.more.syncOffline'));
-    expect(syncSummary({ ...quiet, live: true })).toBe(t('account.more.syncLive'));
-    expect(syncSummary({ ...quiet, online: false })).toBe(t('account.more.syncOffline'));
-    expect(syncSummary(quiet)).toBe(t('account.more.syncUpToDate'));
-  });
-
-  it('reads the last sync token, never shows it', () => {
-    expect(lastSyncText('pushed 1, pulled 2, rejected 0')).toBe(t('account.more.syncUpToDate'));
-    expect(lastSyncText('error: boom')).toBe(t('account.more.syncError'));
-    expect(lastSyncText('never')).toBe(t('account.more.syncSaved'));
-  });
-
   it('speeds in the unit that reads best', () => {
     expect(speed(500)).toBe(t('account.sync.speedB', { value: '500' }));
     expect(speed(2048)).toBe(t('account.sync.speedKB', { value: formatNumber(2, { maximumFractionDigits: 0 }) }));
@@ -34,13 +12,23 @@ describe('the account screens\' words for sync', () => {
 });
 
 describe('what waits before sign-out (unsentWork)', () => {
-  const none = { refused: null, pending: 0, orgPending: 0, uploads: 0, accountQueued: 0 };
-  it('names each kind of work still to send', () => {
+  const none = { refused: null, pending: 0, uploads: 0, work: { passages: 0, teammates: 0, other: 0 }, orgPending: 0, orgWork: 0, accountQueued: 0 };
+  // One recording read "6 changes, 1 recording" here and "1 passage waiting to upload" on every other screen.
+  it('names each kind of work still to upload, by passage as the sync icon counts it', () => {
     expect(unsentWork(none)).toEqual([]);
-    expect(unsentWork({ ...none, pending: 2, uploads: 1, accountQueued: 1 })).toHaveLength(3);
+    expect(unsentWork({ ...none, pending: 6, uploads: 1, work: { ...none.work, passages: 1 } })).toEqual(['1 passage']);
+    expect(unsentWork({ ...none, pending: 9, uploads: 1, work: { ...none.work, passages: 2, other: 1 }, orgPending: 4, orgWork: 1, accountQueued: 1 })).toEqual([
+      '2 passages', t('account.unsent.changes', { count: 1 }), t('account.unsent.orgChanges', { count: 1 }), t('account.unsent.accountChanges', { count: 1 })
+    ]);
+  });
+  it('never lets the person go while an event or a file of theirs waits, whatever the count by passage says', () => {
+    expect(unsentWork({ ...none, pending: 2, uploads: 1 })).toEqual([t('account.unsent.changes', { count: 2 }), t('account.unsent.recordings', { count: 1 })]);
+    expect(unsentWork({ ...none, orgPending: 2 })).toEqual([t('account.unsent.orgChanges', { count: 2 })]);
+    // A teammate's work held here is theirs to have uploaded, and keeps nobody signed in.
+    expect(unsentWork({ ...none, work: { ...none.work, teammates: 3 } })).toEqual([]);
   });
   it('work the server refused this person is not waiting: it will never go', () => {
-    expect(unsentWork({ ...none, refused: 'NOT_MEMBER', pending: 2, uploads: 1, orgPending: 1 })).toEqual([t('account.unsent.orgChanges', { count: 1 })]);
+    expect(unsentWork({ ...none, refused: 'NOT_MEMBER', pending: 2, uploads: 1, work: { ...none.work, passages: 1 }, orgPending: 1, orgWork: 1 })).toEqual([t('account.unsent.orgChanges', { count: 1 })]);
   });
 });
 

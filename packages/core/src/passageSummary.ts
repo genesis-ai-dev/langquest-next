@@ -1,5 +1,4 @@
-import { feedbackIsMine, type FlowStepStatus, type KindStatus, type PassageState, type Version } from './passage';
-import type { FlowStep } from './passageFlow';
+import { feedbackIsMine, isCompleteState, type FlowStepStatus, type KindStatus, type PassageState, type Version } from './passage';
 
 /**
  * The one-line state of a passage, for the person looking, as a key and
@@ -15,7 +14,8 @@ import type { FlowStep } from './passageFlow';
  *   team was asked for, `team` null when it has no name; `waitingOnPerson`:
  *   one a person was asked for, `who` a profile id or a guest's name, null
  *   when nobody was named.
- * - `next`: the next step's kinds; `version`: none of these, by its number.
+ * - `next`: the next step's kinds still to do; `version`: none of these, by
+ *   its number.
  */
 export type PassageSummary =
   | { key: 'recordedDone' | 'done' | 'recording' | 'notStarted' | 'feedbackForYou' }
@@ -23,14 +23,14 @@ export type PassageSummary =
   | { key: 'yourTurn'; kindId: string }
   | { key: 'waitingOnTeam'; kindId: string; team: string | null }
   | { key: 'waitingOnPerson'; kindId: string; who: string | null }
-  | { key: 'next'; step: FlowStep }
+  | { key: 'next'; kindIds: string[] }
   | { key: 'version'; n: number };
 
 /** What the summary reads: a derived passage, or its line in a list (passageLines.ts `PassageGlance`). */
 export type SummaryOf = Pick<PassageState, 'done' | 'recorded' | 'drafting' | 'awaitingResponse'> & {
   latest?: Pick<Version, 'n' | 'by'>;
   steps: { kinds: Pick<KindStatus, 'kindId' | 'state' | 'request'>[] }[];
-  next?: Pick<FlowStepStatus, 'step'>;
+  next?: Pick<FlowStepStatus, 'step' | 'index'>;
 };
 
 export function passageSummary(s: SummaryOf, actorId: string): PassageSummary {
@@ -46,6 +46,10 @@ export function passageSummary(s: SummaryOf, actorId: string): PassageSummary {
     if (r?.team) return { key: 'waitingOnTeam', kindId: asked.kindId, team: r.team.name || null };
     return { key: 'waitingOnPerson', kindId: asked.kindId, who: r?.profileId ?? r?.guest?.name ?? null };
   }
-  if (s.next) return { key: 'next', step: s.next.step };
+  if (s.next) {
+    const open = (s.steps[s.next.index]?.kinds ?? []).filter((k) => !isCompleteState(k.state)).map((k) => k.kindId);
+    // None open in a step that is not complete: a checkpoint cleared only by approval given in the app, so all of it is still to do.
+    return { key: 'next', kindIds: open.length ? open : s.next.step.kindIds };
+  }
   return { key: 'version', n: s.latest?.n ?? 1 };
 }

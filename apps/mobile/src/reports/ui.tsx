@@ -7,6 +7,7 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t, Trans } from '../i18n';
 import { formatPercent } from '../i18n/format';
 import { Badge, Card, Ico, type IconName } from '../ui/kit';
+import { mirroredOnWeb } from '../ui/alwaysLtr';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, TINT } from '../ui/theme';
 import { RECENCY_TONE, recencyLabel, scopeLabel, scopeShort } from './labels';
@@ -87,7 +88,7 @@ export function Bar(props: { value: number; tone?: Tone; label: string; tick?: n
   const h = props.height ?? 8;
   return (
     <View accessible accessibilityRole="progressbar" accessibilityLabel={props.label} accessibilityValue={{ min: 0, max: 100, now: Math.round(v) }}
-      style={{ height: h, borderRadius: h, backgroundColor: C.border }}>
+      style={[{ height: h, borderRadius: h, backgroundColor: C.border }, mirroredOnWeb()]}>
       <View style={{ height: h, borderRadius: h, width: `${v}%`, backgroundColor: TONE_FILL[props.tone ?? 'brand'] }} />
       {props.tick !== undefined ? (
         <View style={{ position: 'absolute', top: -3, bottom: -3, width: 2, backgroundColor: C.dark, left: `${Math.max(0, Math.min(100, props.tick))}%` }} />

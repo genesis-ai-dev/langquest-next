@@ -78,7 +78,8 @@ Expected:
 - The add row "New language" shows.
 - People shows "Members" with the sub "3 in every language · {total} in all".
 - "Setup" lists "Content templates", "Reference material", "Review flows",
-  "Roles" (sub "{n} roles"). On Org home the first
+  "Roles" (sub "{n} roles") and, on Org home, "Connect an app" (sub "Make an
+  access token"; WEB-030 opens it). On Org home the first
   three say what the organization's library holds ("{n} in the library"),
   never one language's choice (UI audit, finding 51); on a language's page
   they say what it uses ("FIA passages applied", "1 study guide · 2
@@ -656,8 +657,8 @@ Expected:
   2026-12-09).
 - The search finds any language in the language list, each with what it
   has, or "Nothing in this language yet".
-- Step 4: "What will help Lima {run}'s team?" under the chip "Bibles and
-  guides in English · Change". The closed "Study guides" row says "FIA's
+- Step 4: "What will help Lima {run}'s team?" under "Resource
+  languages" with the pill "English" and +. The closed "Study guides" row says "FIA's
   study guides in English · 1 of {n}"; opened, that row is ticked (decision
   146).
 
@@ -945,7 +946,8 @@ Preconditions (in addition to the global ones):
 - Resets: changes FIA's language for Alpha and back.
 
 Steps:
-1. Alpha's page → "Reference material". Tap the row "FIA study guides".
+1. Alpha's page → "Reference material". Open "Study guides". Tap the row
+   "FIA study guides".
 2. In the sheet, tick "French", then tap "Use English and French".
 3. Open the row again; untick "French", tap "Use English".
 
@@ -986,7 +988,9 @@ Steps:
 4. Tap "Add more" → "A Bible".
 
 Expected:
-- Each Bible, guide and note offered has a switch.
+- Each kind (Bibles, Study guides, Key words, Notes for translators) is one
+  row that starts closed; opened, each Bible, guide and note offered has a
+  switch.
 - Turning the Bible off says it is no longer offered (a toast with no
   Undo, as in SETUP-050); turning it on offers it again.
 - The local library has no Bible: the section says "No Bibles yet", and
@@ -1006,16 +1010,18 @@ Preconditions (in addition to the global ones):
 
 Steps:
 1. Alpha's page → "Reference material".
-2. Read the sections, and the last row.
+2. Read the four kinds, closed, then open each, and read the last row.
 3. Tap "Add more". Read the sheet. Tap "Key words".
 
 Expected:
 - The header is "Reference material" (decision 138; it was "What helps
   them").
-- Sections: Bibles, Study guides ("{n} passages covered"), Key words (row
-  "Key terms", "{n} words · {n} with a Alpha word"), Notes for translators.
-- Empty sections say "No Bibles yet", "No study guides yet" or "No notes
-  yet" with "Add more to offer some".
+- Each kind is one row that starts closed and says how many of its rows are
+  on, with the names when one or two are (decision 146, amended 2026-12-22).
+- The kinds: Bibles, Study guides ("{n} passages covered"), Key words (row
+  "Key terms", "{n} words of your own · {n} with a Alpha word"), Notes for translators.
+- Empty kinds say, closed and open, "No Bibles yet", "No study guides yet" or "No notes
+  yet", and, open, "Add more to offer some".
 - The page ends with "All reference material", the organization's whole
   shelf (SETUP-049).
 - The "Add more" sheet offers "A Bible", "A study guide", "A note for
@@ -2082,6 +2088,9 @@ Expected:
   Added for this language".
 - On "heaven {run}", the field's row says "Not set"; after "Noun", toast "Part of
   speech {run} is saved." and the row says "Noun". Everything is sent.
+- With the app in Bangla, the row "Key word fields" counts in Bangla digits
+  ("৯টির মধ্যে ৯টি দেখানো হচ্ছে"), on Reference material and on All
+  reference material.
 
 ### SETUP-082 Shared key words: add two, link them, link a word of Alpha's, note on the link
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -2262,6 +2271,9 @@ Steps:
 5. Tap "Bibles" again.
 
 Expected:
+- Before step 2: "Resource languages" has the pills "English" and "French",
+  each with ×. × on "French" takes it off and leaves 18 Bibles; "English"
+  then has no ×. + and "French" bring it back.
 - Step 2: under "Find by name", "English · 0 of 18" and "French · 0 of 2",
   both closed.
 - Step 3: "French" hides while "English" is open. "Bibles" and, just under
@@ -2269,6 +2281,62 @@ Expected:
   them.
 - Step 4: "English" closes and "French" shows again.
 - Step 5: "Bibles" closes.
+
+---
+
+### SETUP-090 Reference material of a ready language: a long list of Bibles stays closed, so every kind is in sight
+Roles: ADMIN · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+A ready language's Reference material shows its lists as New language's
+step 4 does, with the same component (Caleb 2026-12-22, decision 146 amended
+2026-12-22): a long list of Bibles does not hide the study guides under it.
+
+Preconditions (in addition to the global ones):
+- Bible Brain answers 18 English Bibles and 2 French ones.
+
+Steps:
+1. Alpha's page → "Reference material".
+2. Open "Bibles". Scroll down the page. Tap "Bibles" again.
+3. Search "Segond", then "English Bible 7".
+
+Expected:
+- Step 1: "Bibles · 0 of 18", closed. Study guides, Key words and Notes for
+  translators are on the same screen.
+- Step 2: the list opens; "Bibles" stays at the top while it scrolls, and
+  one tap on it closes the list.
+- Step 3: nothing in French is found, since Alpha reads English; "English
+  Bible 7" shows at once, with nothing to open.
+
+---
+
+### SETUP-093 Resource languages of a ready language: × takes one off and + adds one, on the same screen
+Roles: ADMIN · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+The languages of a team's Bibles and guides are pills above them, changed
+where they show (Caleb 2026-12-22, decision 84 amended 2026-12-22).
+
+Preconditions (in addition to the global ones):
+- Bible Brain answers 18 English Bibles and 2 French ones.
+- Resets: adds French to Alpha and takes it off.
+
+Steps:
+1. Alpha's page → "Reference material".
+2. Tap +. Tap "French".
+3. Tap + again, then close the sheet.
+4. Tap × on "French".
+
+Expected:
+- Step 1: "Resource languages" with one pill, "English", which has no ×,
+  and +.
+- Step 2: "Add a resource language" lists the languages with the most to
+  read, each saying what it has, with a search of every other. "French"
+  becomes a pill, both pills have ×, Bibles count 20, and a toast says
+  "Alpha's Bibles and guides are now in English and French".
+- Step 3: "English" and "French" are not listed again.
+- Step 4: "French" goes, Bibles count 18, and a toast says "Alpha's Bibles
+  and guides are now in English".
+- Someone who may not manage reference material sees the pills with no ×
+  and no +.
 
 ---
 
@@ -2323,6 +2391,44 @@ Expected:
 
 ---
 
+### SETUP-091 A teammate renames while the rename sheet is open
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+What a person types in a sheet stays until they save or close it. Before
+2026-12-22 the teammate's name replaced it. The web test is in
+`e2e/ui/09-language-setup-teammate.spec.ts`.
+
+Preconditions (in addition to the global ones):
+- Resets: the organization's name.
+
+Steps:
+1. Device 1: Org home → the pencil beside the name. Type "My own name for
+   us". Do not save.
+2. Device 2 (another admin): rename the organization.
+3. Device 1: wait until the new name arrives. Read the field.
+4. Close the sheet, and open it again.
+5. Do steps 1 to 3 with a language's name.
+
+Expected:
+- Step 3: the field still reads "My own name for us".
+- Step 4: the field reads the name that the organization has now.
+- Step 5: the field still reads what was typed.
+
+### SETUP-092 Get ready: a role that a teammate makes is not picked for you
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+The web test is in `e2e/ui/09-language-setup-teammate.spec.ts`.
+
+Steps:
+1. Open Get ready at question 4 for a language that is not ready yet. Tap
+   "Check".
+2. Tap "Something else: make a new role". Make nothing.
+3. Device 2: a teammate makes a role.
+4. Device 1: go back.
+
+Expected:
+- "Check" is still picked, and the code is for it.
+
 ## The guide editor
 
 ### SETUP-056 Write a guide and publish it
@@ -2348,6 +2454,11 @@ Steps:
 Expected:
 - The title is "Write a guide"; panel chips "Details", "Steps (n)", "Media
   (n)", "Glossary (n)".
+- In every app language, on a 360 pt wide phone too, "FIA's six steps" and
+  "One empty step", the languages and the six licences wrap onto more lines:
+  none runs past the screen's edge (decision 139, LAN-605).
+- The round down arrow at the foot of the page covers no choice, at any
+  height of the window: it sits to the side of "Another language" (LAN-479).
 - Step 2: toast "{n} things to fix before publishing." and an amber
   "Before publishing" list ("Give the guide a title.", "Say where the guide
   applies: a verse range, or a part of a template.", "Add at least one

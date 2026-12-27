@@ -4,20 +4,6 @@ import type { LocalEvent } from '@langquest-next/sync';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import type { WaitingWork } from '@langquest-next/sync';
-import { waitingWords, workCount } from '../sync/uploadsModel';
-
-/**
- * The last sync, from useLanguage's `lastSync` (a diagnostic token, not
- * words: 'never', 'offline', 'up to date', 'pushed N, pulled N, rejected N',
- * 'refused: …', 'error: …').
- */
-export function lastSyncText(lastSync: string): string {
-  if (lastSync === 'up to date' || lastSync.startsWith('pushed ')) return t('account.more.syncUpToDate');
-  if (lastSync === 'offline') return t('account.more.syncOffline');
-  if (lastSync.startsWith('refused')) return t('account.more.syncRefused');
-  if (lastSync.startsWith('error')) return t('account.more.syncError');
-  return t('account.more.syncSaved');
-}
 
 /** Every refused event, once: the clients' own view and the log's, which also covers a language whose client is not open. */
 export function refusedHere(...sources: ({ rejected: LocalEvent[] } | null)[]): LocalEvent[] {
@@ -34,27 +20,27 @@ export function speed(bytesPerSecond: number): string {
 }
 
 /**
- * The sync line under Settings: refused, work waiting to send, offline,
- * live, or how the last sync went. Offline outranks live: the live channel
- * can take a minute to notice the network went (decisions.md 166), and
- * nothing waiting may be hidden behind "Live".
+ * What this session could still upload from this phone, in words; sign-out and deletion wait for it. Whether it waits
+ * goes by every event and file of theirs (`pending`, `uploads`, `orgPending`), so that none is ever lost. How much it
+ * says is by passage, as the sync icon and the Uploads fold count the same work (`work`, `orgWork`): one recording read
+ * "6 changes and 1 recording" here and "1 passage" there. Where that count has not caught up, the events and files say it.
  */
-export function syncSummary(p: { refused: string | null; work: WaitingWork; live: boolean; online: boolean | null; lastSync: string }): string {
-  // The same total the sync icon and the badges show (iconCounts), in the Uploads fold's words: passages and things done
-  // (UI audit, finding 118; docs/decisions/2026-12-01-sync-counts-work-by-passage.md).
-  return p.refused ? t('account.more.syncRefused')
-    : workCount(p.work) > 0 ? waitingWords(p.work)
-    : p.online === false ? t('account.more.syncOffline')
-    : p.live ? t('account.more.syncLive')
-    : lastSyncText(p.lastSync);
-}
-
-/** What this session could still deliver from this phone, in words; sign-out and deletion wait for it. */
-export function unsentWork(w: { refused: string | null; pending: number; orgPending: number; uploads: number; accountQueued: number }): string[] {
+export function unsentWork(w: {
+  refused: string | null; pending: number; uploads: number; work: WaitingWork; orgPending: number; orgWork: number; accountQueued: number;
+}): string[] {
+  const inLanguage = !w.refused && (w.pending > 0 || w.uploads > 0);
+  const { passages, other } = w.work;
+  const counted = passages + other > 0;
+  const language = !inLanguage ? [] : counted ? [
+    passages > 0 ? t('reports.counts.passages', { count: passages }) : null,
+    other > 0 ? t('account.unsent.changes', { count: other }) : null
+  ] : [
+    w.pending > 0 ? t('account.unsent.changes', { count: w.pending }) : null,
+    w.uploads > 0 ? t('account.unsent.recordings', { count: w.uploads }) : null
+  ];
   return [
-    !w.refused && w.pending > 0 ? t('account.unsent.changes', { count: w.pending }) : null,
-    w.orgPending > 0 ? t('account.unsent.orgChanges', { count: w.orgPending }) : null,
-    !w.refused && w.uploads > 0 ? t('account.unsent.recordings', { count: w.uploads }) : null,
+    ...language,
+    w.orgPending > 0 ? t('account.unsent.orgChanges', { count: w.orgWork || w.orgPending }) : null,
     w.accountQueued > 0 ? t('account.unsent.accountChanges', { count: w.accountQueued }) : null
   ].filter((s): s is string => s !== null);
 }

@@ -12,6 +12,9 @@ import { join } from 'node:path';
  * - Android's quick settings turn Wi-Fi on over the app, which stays in front. A hook that keeps the radios to say
  *   one is off reads them again while one is (`useRadiosRecheck`, 2026-12-01): the header and the room did, but
  *   Share nearby's page and Let someone in kept saying Wi-Fi was off.
+ * - Airplane mode takes Wi-Fi and Bluetooth with the internet, over the app. The recheck above runs only once a radio is
+ *   known to be off, so a hook that says one is off also reads as the phone goes offline: Share nearby's page did not,
+ *   and went on saying "Starting…" (2026-12-23, found by NEAR-001).
  * A read made when the person presses (Join offline, Give the app) is fresh each time and keeps nothing.
  */
 
@@ -60,5 +63,11 @@ describe('a nearby hook that keeps the radios', () => {
 
   it.each(kept.map((h) => [h.file, h.src]))('%s reads them again while one is off and it is in front', (_file, src) => {
     expect(src).toContain('useRadiosRecheck(');
+  });
+
+  it.each(['useNearby.native.ts', 'useNearbySwitch.native.ts'])('%s, which says one is off, reads them as the phone goes offline', (file) => {
+    const { src } = kept.find((h) => h.file === file)!;
+    // The effect that runs its read, keyed on `offline`.
+    expect(src).toMatch(/useEffect\((refresh|read), \[[^\]]*\boffline\b[^\]]*\]\)/);
   });
 });

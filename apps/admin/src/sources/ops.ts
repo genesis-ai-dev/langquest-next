@@ -3,6 +3,7 @@ import { SNAPSHOT_SCHEDULE } from '@langquest-next/sync/server';
 import { isMissing, type Query } from '../db';
 import { failed, many, ok, off, type Alert, type Section } from '../section';
 import { CHANNELS, type ChannelLanguage } from '../../../../server/youtube';
+import type { Growth } from './growth';
 import type { FeedbackInput, Suggestion } from '../../../../server/tutorialFeedback';
 
 /**
@@ -767,6 +768,8 @@ interface UserIssueNote {
   answeredAt: string | null; result: 'changed' | 'answered' | 'none' | null; answer: string | null; pr: number | null; runUrl: string | null;
   /** A developer's Claude thread wrote it: the GitHub login that sent it (migration 20261214223000_thread_notes.sql). */
   thread?: string | null;
+  /** Claude's look at the tutorial films wrote it: a fault of the app that a film shows (migration 20261223010000_film_faults_to_the_app_team.sql). */
+  claude?: boolean;
 }
 
 /**
@@ -897,9 +900,9 @@ export function researchAlerts(r: Research): Alert[] {
   const waiting = researchWaiting(r).length;
   if (waiting) out.push({ level: 'watch', key: 'research-waits', ...many(waiting), text: `${plural(waiting, 'research item')} ${waiting === 1 ? 'waits' : 'wait'} for a developer (Research).` });
   const newest = r.reports?.[0];
-  // The run is each day at 13:23 UTC: two days with no new report means it stopped. Before its first report there
+  // The run is each Sunday at 13:23 UTC: 8 days with no new report means it stopped. Before its first report there
   // is nothing to say (a failed run is the workflow's own line).
-  if (newest && Date.now() - Date.parse(newest.at) > 50 * 3_600_000) out.push({ level: 'watch', key: 'research-stopped', text: 'The research team wrote no report in 2 days (Research).' });
+  if (newest && Date.now() - Date.parse(newest.at) > 8 * 86_400_000) out.push({ level: 'watch', key: 'research-stopped', text: 'The research team wrote no report in 8 days (Research).' });
   return out;
 }
 
@@ -1068,6 +1071,7 @@ const USER_ISSUES_MIGRATION = 'Needs migration 20261103204500_user_issues_fixed.
 const USER_REPORTS_MIGRATION = 'Needs migration 20261124061500_user_reports.sql on this database.';
 const RESEARCH_MIGRATION = 'Needs migration 20261119234319_agent_research.sql on this database.';
 const NEARBY_MIGRATION = 'Needs migration 20261124110000_ops_nearby.sql on this database.';
+const GROWTH_MIGRATION = 'Needs migration 20261226213700_ops_growth.sql on this database.';
 const UPLOADS_MIGRATION = 'Needs migration 20261211194500_ops_uploads.sql on this database.';
 
 // ---- one load ---------------------------------------------------------------------------------
@@ -1075,7 +1079,7 @@ const UPLOADS_MIGRATION = 'Needs migration 20261211194500_ops_uploads.sql on thi
 export interface OpsSections {
   fleet: Section; safety: Section; people: Section; cron: Section; dbdetail: Section;
   push: Section; worker: Section; integrations: Section; support: Section; security: Section; tutorials: Section; videofeedback: Section;
-  userissues: Section; userreports: Section; contactemails: Section; forwarding: Section; research: Section; nearby: Section; uploads: Section;
+  userissues: Section; userreports: Section; contactemails: Section; forwarding: Section; research: Section; nearby: Section; uploads: Section; growth: Section;
 }
 
 /** What the User issues part is made of, each read on its own. */
@@ -1113,7 +1117,7 @@ export const userIssuesSection = async (query: Query): Promise<Section> => userI
 export async function opsSections(query: Query): Promise<OpsSections> {
   const issueReads = userIssueReads(query);
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, forwarding, nearby, languageRequests, floors, uploads] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, forwarding, nearby, languageRequests, floors, uploads, growth] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -1146,7 +1150,8 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<Nearby>(query, `select diag.ops_nearby() as v`),
     part<LanguageRequestRow[]>(query, `select diag.languoid_requests() as v`),
     part<VersionFloor[]>(query, `select diag.ops_version_floor() as v`),
-    part<Uploads>(query, `select diag.ops_uploads() as v`)
+    part<Uploads>(query, `select diag.ops_uploads() as v`),
+    part<Growth>(query, `select diag.ops_growth() as v`)
   ]);
 
   const issues = await issueReads;
@@ -1175,6 +1180,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     cron: build([cron], MIGRATION, () => ok(val(cron), cronAlerts(val(cron)))),
     nearby: build([nearby], NEARBY_MIGRATION, () => ok(val(nearby), nearbyAlerts(val(nearby)))),
     // No lines: each language's trend is on the page (docs/decisions/2026-12-16-uploads-by-source-and-language-trends.md).
+    growth: build([growth], GROWTH_MIGRATION, () => ok(val(growth), [])),
     uploads: build([uploads], UPLOADS_MIGRATION, () => ok(val(uploads), [])),
     dbdetail: build([dbdetail], MIGRATION, () => ok(val(dbdetail), dbDetailAlerts(val(dbdetail)))),
     push: build([push], MIGRATION, () => {

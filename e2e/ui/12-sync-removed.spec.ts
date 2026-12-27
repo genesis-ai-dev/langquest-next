@@ -58,7 +58,7 @@ test('SYNC-018 Work refused after removal is kept and shown @p0', async ({ page,
   expect(waiting).toBe(0);
   expect(all).toBeGreaterThanOrEqual(before);
   await expect(text(page, 'The server refused this account for this organization.')).toBeVisible();
-  // Me's Sync and offline row says so.
+  // Me's Sync row says so.
   await toTab(page, 'me');
   await expect(text(page, 'This account cannot sync this organization')).toBeVisible();
   // Refused work leaves the passage, but stays listed under Refused.

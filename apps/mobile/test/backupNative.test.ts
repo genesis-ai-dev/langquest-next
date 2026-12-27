@@ -24,18 +24,20 @@ describe('backup-native', () => {
     expect(existsSync(`${MODULE}/${config.ios.podspecPath}`)).toBe(true);
   });
 
-  it('has the same two functions in Kotlin, Swift and JavaScript, and JavaScript goes on without it', () => {
+  it('has the same functions in Kotlin, Swift and JavaScript, the stick\'s only on an iPhone, and JavaScript goes on without it', () => {
     const js = read('src/BackupNativeModule.ts');
     for (const code of [kotlin, swift]) {
       expect(code).toContain('Name("BackupNative")');
-      expect([...code.matchAll(/AsyncFunction\("(\w+)"\)/g)].map((m) => m[1])).toEqual(['mix', 'force']);
+      expect([...code.matchAll(/Function\("(\w+)"\)/g)].map((m) => m[1])).toEqual(code === swift ? ['mix', 'force', 'sticks', 'keepWay', 'takeWay'] : ['mix', 'force']);
     }
+    for (const only of ['sticks', 'keepWay', 'takeWay']) expect(js).toContain(`  ${only}?(`);
     expect(js).toContain("requireOptionalNativeModule<BackupNative>('BackupNative')");
     // Every use of it in the app allows for its absence.
     const users = readdirSync('apps/mobile/src/backup').filter((f) => /\.tsx?$/.test(f) && readFileSync(`apps/mobile/src/backup/${f}`, 'utf8').includes("from '../../modules/backup-native'"));
     expect(users).toEqual(['backupPhone.native.ts']);
     const phone = readFileSync('apps/mobile/src/backup/backupPhone.native.ts', 'utf8');
     expect(phone).toContain('await backupNative?.force(file.uri)');
+    for (const only of ['sticks', 'keepWay', 'takeWay']) expect(phone).toContain(`backupNative?.${only}?.(`);
     expect(phone).toMatch(/backupNative \? \{ mix: [^\n]+ cost: BACKUP_SCRYPT_NATIVE \} : null/);
   });
 

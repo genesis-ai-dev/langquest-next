@@ -45,7 +45,7 @@ lost files and full phones, and the nearby cases.
 
 Baseline numbers for every scenario at several sizes are in
 `fleet-baselines.md`; `npm run fleet:baselines` reruns them. The nightly
-holds three runs to counts (see The nightly guard).
+holds four runs to counts (see The nightly guard).
 
 ## Scenarios
 
@@ -267,10 +267,13 @@ has; it is not asked to hold every file its person wants.
 
 ## The nightly guard
 
-`npm run fleet:guard` runs `normalDay`, `membership` and `orgWeek` at their
-defaults and holds them to `scripts/fleet/expected.json`. What must always
+`npm run fleet:guard` runs `normalDay`, `membership`, `orgWeek` and
+`nearbyCarry` at their defaults and holds them to `scripts/fleet/expected.json`. What must always
 hold is held exactly: every phone agrees with the server, no errors, nothing
-lost, every event on the server. What a run costs (syncs, pulls, refolds,
+lost, every event on the server. `nearbyCarry` adds its own (`NONE_OF` in
+`guard.ts`): no change and no recording the team made with no internet is
+missing from the server after one phone's trip to town, and nothing stays
+marked nearby once everyone has synced. What a run costs (syncs, pulls, refolds,
 kilobytes down, work lists, offline counts, snapshot outcomes, refusals, app opens,
 propagation p95 and the rest) fails when it moves more than 10%, or 3 for a
 small count, either way. The counts are simulated, not CPU or real time, so
@@ -358,6 +361,59 @@ The first runs with the app's sessions on every phone:
   41,907 to 25,931; in `membership` refused work still reached the server
   within a minute of its person being put back.
 
+## Rooms
+
+`npm run fleet:room` runs rooms of phones that share nearby with no internet, on the same simulated time. The app's own
+`NearbyRoom`, `NearbySession`, room facts, cards and switch rules run on every phone. Three things are models: the radios,
+what a file or a document costs each kind of phone, and how people tap. `room/field.ts` says of each number whether it
+comes from field records or is a guess.
+
+```sh
+npm run fleet:room -- --list
+npm run fleet:room -- fieldTest --timeline            # the test of 2026-12-24, session by session
+npm run fleet:room -- book --phones=5 --seeds=12      # a whole book to a team
+npm run fleet:room -- day --phones=8 --seeds=12       # a day's work
+npm run fleet:room -- book --phones=4 --files=500 --leavesAtS=170 --seeds=24   # someone walks off mid-file
+```
+
+Each rule has a knob that turns it off (`--turnS=0 --busyWaitMin=0 --lookUpS=0 --lookAgainS=0 --fileSlowKb=0`), so a
+change is judged against the same rooms without it. The report gives the measures of
+[nearby-stability-plan.md](./nearby-stability-plan.md), section 2, and `npm run diag -- room-test` gives the same for a
+real test. `scripts/fleetRooms.test.ts` holds small rooms to limits on every pull request.
+
+What a room cannot show: real range and interference, how the phones' Bluetooth and Wi-Fi drivers fail, and how fast a
+model of phone nobody has tested takes files. The replay of the one real test came within 5 minutes of its 49; it is one
+test, so another may move the numbers.
+
+## Real radios
+
+`npm run fleet:radios` runs one of those rooms on Android emulators, in real time. The room, the sessions and the app's
+radio adapter run on the Mac, as they are; the module's own Kotlin (`apps/mobile/modules/nearby-link/android`) runs on
+the emulators behind a small test app, and Bluetooth, Wi-Fi Direct and the hotspot are the emulators' own, which reach
+each other. It needs a Mac with Android Studio and three virtual devices (tried with Android 15 and 16). It is not run in CI.
+
+```sh
+cd scripts/fleet/radios
+./emulators.sh build                                        # the test app, from the module's Kotlin as it is now
+./emulators.sh up <avd>:5580 <avd>:5582 <avd>:5584          # read-only copies: nothing in the avd changes
+./emulators.sh put 5580 5582 5584
+npm run fleet:radios -- 5580 5582 5584 --files=60 --turnS=20          # two phones take a book from a third
+npm run fleet:radios -- 5580 5582 5584 --links=1 --fileKb=8000 --goneAtS=18   # a hotspot, and a phone vanishes mid-file
+npm run fleet:radios -- 5580 5582 5584 --links=0 --fileKb=1 --docKb=900        # Bluetooth alone: documents, no files
+npm run fleet:radios -- 5580 5582 5584 --files=60 --turnS=20 --modelled=1     # the same room in the simulator
+./emulators.sh down
+```
+
+`--goneAtS` turns an emulator off in the middle of a session, which its partner hears nothing of (`--stopped=1` closes
+LangQuest instead); start it again with `up` and `put` before the next run. `RADIOS_KOTLIN` builds the test app from
+another copy of the Kotlin. A run ends with exit code 2 when a phone's test app ended by itself: it then says nothing of
+the radios.
+
+It shows how the radios' own code behaves with three phones: who can connect while two share, what a phone hears when
+another vanishes, what a reopened connection does. It shows **nothing** about iPhones, range, other radios nearby, a
+phone's own Bluetooth and Wi-Fi drivers, or real speed: a file here takes as long as the Mac needs. What it found is in
+[nearby-stability-plan.md](./nearby-stability-plan.md), section 5.
+
 ## Where the code is
 
 - `packages/sync/src/testing/`: the engine, Node only; the app never
@@ -379,6 +435,12 @@ The first runs with the app's sessions on every phone:
   wait on; the platform's in the app.
 - `scripts/fleet/`: the command (`run.ts`), the scenarios, the baselines
   (`baselines.ts`) and the nightly guard (`guard.ts`, `expected.json`).
+- `scripts/fleet/room/`: rooms that share nearby: the radios (`air.ts`), a
+  phone and its person (`phone.ts`), the room (`world.ts`), the numbers from
+  the field (`field.ts`), the scenarios and the command.
+- `scripts/fleet/radios/`: the same rooms on emulators: the test app
+  (`app/Main.kt`), one emulator (`emulator.ts`), the radios and the clock the
+  room is given (`radios.ts`), building and starting (`emulators.sh`).
 
 ## Limits
 

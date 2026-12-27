@@ -14,7 +14,8 @@ import { METERS_CSS, METERS_LOGIC, METERS_SCRIPT } from './pageMeters';
 import { HOVER_CSS, HOVER_LOGIC, HOVER_SCRIPT } from './pageHover';
 import { REF_CSS, REF_LOGIC, REF_SCRIPT } from './pageRefs';
 import { START_CSS, START_LOGIC, START_SCRIPT } from './pageStart';
-import { ICONS, NAV, SHELL_CSS, SHELL_LOGIC, SHELL_SCRIPT } from './pageShell';
+import { ICONS, MENU_SCRIPT, NAV, SHELL_CSS, SHELL_LOGIC, SHELL_SCRIPT } from './pageShell';
+import { DAY_CSS, DAY_LOGIC, DAY_SCRIPT } from './pageDay';
 import { OVERVIEW_CSS, OVERVIEW_LOGIC, OVERVIEW_SCRIPT } from './pageOverview';
 import { SYSMAP_CSS, SYSMAP_LOGIC, SYSMAP_SCRIPT } from './pageSysMap';
 import { FIX_CSS, FIX_LOGIC, FIX_SCRIPT } from './pageFixes';
@@ -38,6 +39,7 @@ import { MINE_CSS, MINE_LOGIC, MINE_SCRIPT } from './pageMine';
 import { SUMMARY_CSS, SUMMARY_LOGIC, SUMMARY_SCRIPT } from './pageSummary';
 import { BLOCKS_CSS, BLOCKS_LOGIC, BLOCKS_SCRIPT, WIDTH_CSS } from './pageBlocks';
 import { LOADING_CSS, LOADING_SCRIPT } from './pageLoading';
+import { GROWTH_CSS, GROWTH_LOGIC, GROWTH_SCRIPT } from './pageGrowth';
 import { UPLOADS_CSS, UPLOADS_LOGIC, UPLOADS_SCRIPT } from './pageUploads';
 import { RLINE_CSS, RLINE_LOGIC } from './pageReleaseLine';
 import { RLINE_SCRIPT } from './pageReleaseLineDraw';
@@ -50,17 +52,21 @@ import { RSL_CSS, RSL_LOGIC, RSL_SCRIPT } from './pageLineResearch';
 import { VL_CSS, VL_LOGIC, VL_SCRIPT } from './pageLineVideos';
 import { UL_CSS, UL_LOGIC, UL_SCRIPT } from './pageLineUploads';
 import { YT_CSS, YT_LOGIC, YT_SCRIPT } from './pageYouTubeUse';
+import { SV_CSS, SV_SCRIPT } from './pageStageVideos';
 import { VS_CSS, VS_LOGIC, VS_SCRIPT } from './pageVideoStages';
+import { WORK_CSS } from './pageWork';
+import { SM_CSS, SM_LOGIC, SM_SCRIPT, STAGES_TITLE } from './pageStageMap';
+import { STAGE_MAP_VERSION } from './generated/stageMapPage';
 import { KINDS } from './alertKinds';
 import { GLANCE, METRICS } from './sources/history';
 
 /** The style element's parts, in order: the page's own first, then each part's. */
 export const CSS_PARTS: readonly string[] = [
   BASE_CSS,
-  SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS, IX_CSS,
-  CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
-  SEND_CSS, STEPS_CSS, LIVE_CSS, TRACK_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
-  LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, VS_CSS, LIMIT_CSS, PLAN_CSS
+  SHELL_CSS, START_CSS, OVERVIEW_CSS, DAY_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS, IX_CSS,
+  CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, GROWTH_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
+  SEND_CSS, STEPS_CSS, WORK_CSS, LIVE_CSS, TRACK_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
+  LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, VS_CSS, LIMIT_CSS, PLAN_CSS, SM_CSS
 ];
 
 /** A comment line in the script that says what the parts under it are. */
@@ -86,8 +92,12 @@ export const SCRIPT_PARTS: readonly string[] = [
   constant('METRIC', METRICS, true), constant('GLANCE', GLANCE),
   START_LOGIC, START_SCRIPT,
   heading('the menu and the top line (pageShell.ts), and the Overview (pageOverview.ts)'),
-  constant('NAV', NAV), constant('SHAPES', ICONS, true),
+  constant('NAV', NAV), constant('SHAPES', ICONS, true), constant('STAGES_TITLE', STAGES_TITLE),
   SHELL_LOGIC, SHELL_SCRIPT, OVERVIEW_LOGIC, OVERVIEW_SCRIPT,
+  heading('your list for today, at the top of the Overview (pageDay.ts)'),
+  DAY_LOGIC, DAY_SCRIPT,
+  heading('the map of the videos and the issues, which a person can change (pageStageMap.ts, apps/admin/map)'),
+  constant('STAGE_MAP_VERSION', STAGE_MAP_VERSION), constant('WORK_CSS', WORK_CSS), constant('SV_CSS', SV_CSS), SV_SCRIPT, SM_LOGIC, SM_SCRIPT,
   heading('each line\'s Linear issue and fix, and the lines resolved (pageFixes.ts)'),
   constant('KINDS', KINDS, true),
   SYSMAP_LOGIC, SYSMAP_SCRIPT, FIX_LOGIC, FIX_SCRIPT,
@@ -107,7 +117,7 @@ export const SCRIPT_PARTS: readonly string[] = [
   LN_LOGIC, LN_SCRIPT, RSL_LOGIC, RSL_SCRIPT, VL_LOGIC, VL_SCRIPT, UL_LOGIC, UL_SCRIPT,
   heading('the Tutorial videos page\'s tab YouTube use: what Google allows each day and what went up (pageYouTubeUse.ts)'),
   YT_LOGIC, YT_SCRIPT,
-  heading('where every tutorial video is: the map, the calendar and a panel for each stage (pageVideoStages.ts)'),
+  heading('when each stage of the videos works next, and a video in a window (pageVideoStages.ts)'),
   VS_LOGIC, VS_SCRIPT,
   heading('the Research page (pageResearch.ts): the team\'s report, its map and week, and what it found'),
   constant('RESEARCH_TEAM', RESEARCH_TEAM),
@@ -131,8 +141,12 @@ export const SCRIPT_PARTS: readonly string[] = [
   LISTS_SCRIPT, CODE_SCRIPT, EXPO_SCRIPT, METERS_SCRIPT,
   heading('the Uploads page: recordings and files from every organization and language (pageUploads.ts)'),
   UPLOADS_LOGIC, UPLOADS_SCRIPT,
+  heading('new people and who stays, on the People and organizations page (pageGrowth.ts)'),
+  GROWTH_LOGIC, GROWTH_SCRIPT,
   heading('what a chart says under the pointer: a line and its values (pageHover.ts)'),
   HOVER_LOGIC, HOVER_SCRIPT,
+  heading('the button that makes the menu small and whole again (pageShell.ts)'),
+  MENU_SCRIPT,
   heading('what a box shows while it loads, and when its answer fails (pageLoading.ts)'),
   LOADING_SCRIPT,
   heading('the line of merges at the top of the Releases page (pageReleaseLine.ts, pageReleaseLineDraw.ts)'),

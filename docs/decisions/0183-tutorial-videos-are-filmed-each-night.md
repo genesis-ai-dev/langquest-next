@@ -135,3 +135,8 @@ and more Gemini voice and Claude plan use for the frame check; two show a
 fault in the translated films before it repeats in fifteen. The rest come
 back after them. Reverse if: French or Spanish films fail or are held where
 English passes (then they pause again until the cause is fixed).
+
+Amended (2026-12-26, Caleb Koster): a change to a
+screen no longer films the video the same night. The changes collect for 14
+days after its film, and one film shows them all
+(`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).

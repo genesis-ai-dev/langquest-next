@@ -206,6 +206,12 @@ reference material review and design" (2026-10-05).
   will help them), kept as `sourceCode` and then `v1.ReferenceLanguageSet`,
   and drives what is offered. A guide set published in several languages
   (FIA) is one row that follows it (`apps/mobile/src/reference/guideSets.ts`).
+- **A list of material is one row for each kind** (decision 146): Bibles,
+  study guides, key words and notes each start closed, say what is on, and
+  open in place. New language's step 4, a ready language's Reference material
+  and Get ready's question 2 draw it with one component,
+  `apps/mobile/src/reference/KindFold.tsx`; a new page that lists material by
+  kind uses it too.
 - **The record keeps what was used.** Publishing a version and recording a
   review add `v1.ReferencesUsed`: what was offered, and which items were
   opened or played. It is the record, not the work, so it never leaves the
@@ -377,8 +383,8 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
 - **Sync and offline** shows the remembered choice and changes it
   (`apps/mobile/src/sync/ContentMineRow.tsx`). A book already downloaded
   keeps its own list.
-- **A browser** keeps no guide files and plays no kept videos, so its list
-  has neither row.
+- **A browser** has no Download button, so no list
+  (`docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md`).
 
 ### From a teammate's phone
 
@@ -688,7 +694,7 @@ docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md):
   editions (`langquest.source.*`) also publishes into that item, as above.
   The queue never takes the same recording and books twice
   (`timing_jobs_add_batch`).
-- **Align** (each hour while jobs wait): up to 16 runners (`TIMINGS_RUNNERS`)
+- **Align** (each hour while jobs wait): up to 8 runners (`TIMINGS_RUNNERS`)
   run `scripts/timings/runner.py` with fia-align (`tools/fia-align`, moved
   here from genesis-ai-dev/fia). Each claims a job (a
   person's request first), saves each chapter's `timing@1` as it is made
@@ -712,8 +718,8 @@ docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md):
   sample chapter for each language (`timing_samples`: Mark 1, John 3, Luke 2
   or Genesis 1 when timed, else the first chapter timed). A Global Viewer
   plays it, sees each verse light up at its timing, and says good, close or
-  off (`/api/timing-review`, `timing_reviews`). Open it from a tab signed in
-  to the ops dashboard.
+  off (`/api/timing-review`, `timing_reviews`). Open it while a tab is
+  signed in to the ops dashboard.
 
 ## Guide editor
 

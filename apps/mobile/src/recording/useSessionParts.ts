@@ -1,0 +1,132 @@
+// The parts of an open recording session (LAN-82, useRecorder.ts): boxes on
+// the waveform to add, drop or keep, journaled as they are said, then cut from
+// their chunks and saved when the session is left, or thrown away with it.
+import * as Crypto from 'expo-crypto';
+import { useCallback, useRef, type RefObject } from 'react';
+import { Platform } from 'react-native';
+import { getRecordingJournal, liveParts } from './recordingJournal';
+import type { RecordingSession } from './recordingSession';
+import { liveKept, type LiveGap } from './livePartsModel';
+import { cutWav, deleteRecorderFile } from '../audio/wavCut';
+import { barsFromLevels } from '../audio/barsModel';
+import { noteExpected } from '../diagnostics/report';
+import { recorderFaultCode } from '../diagnostics/recorderFaultModel';
+import type { useTakeDelivery, PendingFile } from './useTakeDelivery';
+
+const WEB = Platform.OS === 'web';
+
+/** `closed` says the session is over; `stopVad` ends the listening first. */
+export function useSessionParts(r: {
+  session: RefObject<RecordingSession | null>; closed: () => void; stopVad: () => Promise<void>; delivery: ReturnType<typeof useTakeDelivery>;
+}) {
+  const { session, closed, stopVad, delivery: { queue, targetRef, fail, work, deliver } } = r;
+  const ending = useRef<Promise<void> | null>(null);
+
+  /** A part's box as it stands, written down so a crash before the session is left loses nothing said (phones, a passage's parts). */
+  const notePart = useCallback((index: number) => {
+    const p = session.current?.snapshot().parts[index];
+    const target = targetRef.current;
+    if (WEB || !target || !p?.id || !p.chunk || p.fromMs === undefined || p.toMs === undefined) return;
+    liveParts.add(p.id);
+    getRecordingJournal().put({ id: p.id, uri: p.chunk, format: 'wav', durationMs: Math.round(p.toMs - p.fromMs), stage: 'recorded', target, range: { fromMs: p.fromMs, toMs: p.toMs } })
+      .catch((e: unknown) => noteExpected('recorder: journal part', e, recorderFaultCode(e)));
+  }, [session, targetRef]);
+
+  /** The × on a silence's box (LAN-199): it goes alone. A silence has no journal entry. */
+  const dropSilence = useCallback((after: number) => { session.current?.dropSilence(after); }, [session]);
+
+  /** A + in room no box covers (LAN-199): a box over it, journalled like a part said. */
+  const addPart = useCallback((gap: LiveGap) => {
+    const s = session.current;
+    if (!s) return;
+    const before = s.snapshot().parts.length;
+    s.add(gap, Crypto.randomUUID());
+    if (s.snapshot().parts.length > before) notePart(before);
+  }, [notePart, session]);
+
+  /** The × on a part's box: it goes, its place and number stay for what is said next. */
+  const dropPart = useCallback((index: number) => {
+    const s = session.current;
+    const id = s?.snapshot().parts[index]?.id;
+    s?.drop(index);
+    if (id) { liveParts.delete(id); getRecordingJournal().remove(id).catch((e: unknown) => noteExpected('recorder: journal drop', e)); }
+  }, [session]);
+
+  /**
+   * Leave the session: recording stops, and each part not dropped is cut
+   * from its chunk where its box is and saved, in order (Caleb, 2026-10-16:
+   * the boxes as they stand when the session is left are the parts). The
+   * chunks go once every part is cut; a part that cannot be cut stays in the
+   * journal with its chunk, for the next launch.
+   */
+  const endSession = useCallback((): Promise<void> => {
+    if (ending.current) return ending.current;
+    const run = (async () => {
+      await stopVad();
+      const s = session.current;
+      if (!s) return;
+      closed();
+      work(1);
+      try {
+        const state = s.snapshot();
+        const journal = getRecordingJournal();
+        const cut: PendingFile[] = [];
+        let failed = false;
+        for (const k of liveKept(state)) {
+          const id = k.id ?? Crypto.randomUUID();
+          // A phone's chunk is its file; the web's is a blob once written.
+          const from = k.uri ?? (WEB ? null : k.chunk);
+          try {
+            if (!from) throw new Error('the part\'s chunk was never written');
+            const uri = await cutWav(from, k.fromMs, k.toMs);
+            const durationMs = k.toMs - k.fromMs;
+            const target = targetRef.current;
+            if (!WEB && target) await journal.put({ id, uri, format: 'wav', durationMs: Math.round(durationMs), stage: 'recorded', target });
+            liveParts.delete(id);
+            // A silence's bars are read from its file (deliver), as its room's own level: the meter's loudest samples would stand it a fifth of the way up.
+            cut.push({ id, uri, format: 'wav', durationMs, bars: k.silence ? null : barsFromLevels(k.levels) });
+          } catch (e) {
+            failed = true;
+            liveParts.delete(id);
+            fail('save', e, 'saveFail');
+          }
+        }
+        if (!failed) {
+          for (const [chunk, c] of Object.entries(state.chunks)) {
+            const uri = c.uri ?? (WEB ? null : chunk);
+            if (uri) { try { deleteRecorderFile(uri); } catch (e) { noteExpected('recorder: delete chunk', e, recorderFaultCode(e)); } }
+          }
+        }
+        for (const file of cut) void deliver(file);
+        await queue.current;
+      } finally { work(-1); }
+    })();
+    ending.current = run;
+    void run.finally(() => { ending.current = null; });
+    return run;
+  }, [closed, deliver, fail, queue, session, stopVad, targetRef, work]);
+
+  /**
+   * Throw the session away (the red view's ✕, after asking): recording
+   * stops, and nothing said in it is saved. Its chunks and journal entries go.
+   */
+  const discardSession = useCallback(async (): Promise<void> => {
+    await stopVad();
+    const s = session.current;
+    if (!s) return;
+    closed();
+    const state = s.snapshot();
+    const journal = getRecordingJournal();
+    for (const p of state.parts) {
+      if (!p.id) continue;
+      liveParts.delete(p.id);
+      await journal.remove(p.id).catch((e: unknown) => noteExpected('recorder: journal discard', e));
+    }
+    for (const [chunk, c] of Object.entries(state.chunks)) {
+      const uri = c.uri ?? (WEB ? null : chunk);
+      if (uri) { try { deleteRecorderFile(uri); } catch (e) { noteExpected('recorder: delete chunk', e, recorderFaultCode(e)); } }
+    }
+  }, [closed, session, stopVad]);
+
+  return { notePart, dropSilence, addPart, dropPart, endSession, discardSession };
+}

@@ -1,0 +1,192 @@
+# Share nearby with three or more phones
+
+Kind: plan · Status: in progress
+
+Share nearby was built and tested pair by pair. A team is more than a pair.
+This plan says what "good enough to use" means for three phones and more,
+how each claim is tested without waiting for a team to meet, and what gets
+fixed in which order. How Share nearby works is in
+[nearby-sync-plan.md](./nearby-sync-plan.md) (5.11 for teams).
+
+## 1. What the test of 2026-12-24 showed
+
+Two Android phones and one iPhone, no internet, each lacking what the others
+held: 4.5 GB in 3,200 files to move in all. Read from the phones' own
+diagnostics (`npm run diag -- room-test`, section 3).
+
+| | |
+| --- | --- |
+| Everything arrived | yes, on all three |
+| From the first session to the last thing that came | 49 minutes |
+| Longest a phone went with nothing arriving | 40 minutes (the iPhone, 11 of them giving files), 12 (an Android) |
+| Times a phone was told "busy" | 60 |
+| Times a person stopped and started sharing while waiting | 9 |
+| Seconds a file, on the Androids | 0.59 and 0.83 |
+| Seconds a file, on the iPhone, from the same Android | 0.18 |
+
+Nothing was lost and nothing broke for good. It was slow, and two of the
+three people at any moment saw nothing happen and were not told why. That is
+what "not stable" looks like from the outside, and it gets worse with each
+phone added, because only one pair of any three can share at a time.
+
+The iPhone's 40 minutes had two parts. It gave files for 11 of them, and for
+another 11 it sat in a session with the phone that held all 719 files it
+lacked, and took none: a phone listed what it wanted once, as the files
+began, and most likely its owner asked for more after that.
+
+## 2. What good enough means
+
+Held for 3, 5 and 8 phones, Android and iPhone mixed, over many simulated
+runs (section 3), and read off every real test (section 3, the scorecard):
+
+1. **It finishes.** Every phone ends with everything it wants, with no one
+   doing more than opening LangQuest and tapping what a card asks. In every run.
+2. **Nobody waits long in the dark.** No phone that still lacks something
+   goes more than 5 minutes with nothing arriving while someone in range
+   could give it something.
+3. **It says what is happening.** A phone that waits says who is sharing and
+   that its turn comes by itself.
+4. **A person's day is quick.** A day's recordings and text reach a team of
+   five within 5 minutes.
+5. **A cut costs little.** A link that drops, or a person who leaves and comes
+   back, loses at most the file under way.
+
+## 3. How it is tested
+
+Four instruments, from cheap and often to real and rare. Each number in one
+comes from the one below it, so the simulator is only trusted as far as it
+matches real phones.
+
+**1. The room simulator** (`npm run fleet:room`,
+[fleet-simulation.md](./fleet-simulation.md), Rooms). The app's own
+`NearbyRoom`, `NearbySession`, room facts, cards and switch rules run on
+every phone, on simulated time. Only three things are models, each set from
+field records where there are any: the radios, the phones and the people.
+Built. It replays the test above in 44 minutes (the middle of 12 rooms;
+44 to 55 as the app was), where the real one took 49.
+
+**2. The scorecard** (`npm run diag -- room-test <org> <from> <to>`): the
+same measures, worked out from a real test's diagnostics. Built.
+
+**3. Several emulators with the app's real radio code**
+(`npm run fleet:radios`, [fleet-simulation.md](./fleet-simulation.md), Real
+radios). The simulator's rooms, with the module's own Kotlin on three Android
+emulators in place of the modelled radios, over Bluetooth, Wi-Fi Direct and a
+hotspot, with phones cut off midway. They cannot be iPhones, and show nothing
+of range, other radios nearby or real speed. Built. What it found is section 5.
+
+**4. Real phones**, for what only they show: how fast each phone takes files,
+how often iOS's join fails, two pairs on the air at once.
+
+## 4. What was fixed
+
+Each was tried in the simulator with and without, and kept because it moved
+a measure of section 2. How each works is in
+[nearby-sync-plan.md](./nearby-sync-plan.md), 15.33.
+
+| Fix | Aimed at |
+| --- | --- |
+| Turns: a pair stops after 3 minutes of files when a third phone waits | 2 |
+| A phone in a session listens now and then, so one that comes later can say it waits | 2 |
+| An iPhone that waits counts as waiting, though it leaves an Android to connect to it | 2 |
+| A phone told busy calls again within the time the pair steps aside | 2 |
+| A phone that only gives files stays between its team's turns, and does not stop as idle | 1 |
+| A phone that waits is told so, and not "Up to date" | 3 |
+| A phone asks again in the same session for what it has come to want | 2 |
+| A file that goes nowhere ends its session in one to two and a half minutes, not ten | 2, 5 |
+| Each file costs an Android less (not measured on a phone yet) | the whole length |
+
+The middle room of 12 (8 for eight phones), before and after, in minutes.
+The slowest room in ten is in brackets:
+
+| Room | Longest wait, before | After | All whole, before | After |
+| --- | --- | --- | --- | --- |
+| The test of 2026-12-24 | 12.7 (22.7) | 6.0 (8.1) | 44 (53) | 44 (45) |
+| A whole book, 3 phones | 18.6 (22.9) | 4.4 (8.9) | 24 (25) | 25 (26) |
+| A whole book, 5 phones | 17.5 (28.9) | 6.1 (9.8) | 38 (38) | 35 (36) |
+| A whole book, 8 phones | 18.5 (34.5) | 6.7 (11.8) | 50 (56) | 43 (53) |
+| Half a book, 4 phones, one walks off | 3.1 (12.6) | 3.1 (4.8) | 12 (22) | 12 (13) |
+
+"Longest wait" is over every phone in those rooms: time with nothing arriving
+while someone in range had something for it, giving files to others included. A
+day's work reaches five phones in 3.7 minutes (4.3) and eight in 5.8 (6.1),
+about as before.
+
+Against section 2: every simulated room finished (1), and a day is quick for
+five (4). A phone that still lacked something read "Up to date" for under a
+minute in the middle room, and for up to three in the slowest in ten (3).
+**The 5 minutes of (2) are held for a day's work and not for a whole book**: with
+five phones, 58% of the phones still waited longer than that once, against 82%
+before. One pair shares at a time, so no rule about turns gets there.
+
+## 5. What real Android radios showed
+
+Three emulators, 2026-12-24. Times come from the Mac they ran on: read them as
+order and proportion, not as what a phone takes.
+
+**Do turns work?** Yes. Two phones took a book of 60 files from a third, in
+turns of 20 seconds: everyone had everything after 2.0 minutes, and in 1.8 to
+2.3 in six simulated rooms of the same kind. The pair came back after stepping
+aside, the phone that waited got in each time, and none of 13 connections
+failed. With the fixes below: 1.9 minutes, none of 9. With the time a pair
+steps aside cut from 25 seconds to 8, one phone took three turns in a row, so
+the 25 stay.
+
+**A phone vanishes in the middle of a session.** How long the other was held,
+answering "busy" to the third:
+
+| | Held for |
+| --- | --- |
+| Wi-Fi Direct, between two files | 64 and 73 seconds |
+| Hotspot, in the middle of an 8 MB file, as it was | over 90 seconds when the run was ended; by the rule, 460 |
+| The same, with the limit changed | 144 seconds |
+| Bluetooth, in the middle of a document | 3 seconds; 1 when only LangQuest was closed |
+
+Android tells a phone that is sending nothing of the other's end, so a limit
+decides. It allowed for a file at 20 KB/s. It is 100 KB/s now, still 17 times
+slower than the slowest phone in section 1, so a file of 8 MB holds a phone
+for about two and a half minutes and one of 1.4 MB for about one and a half.
+LangQuest closed, not vanished, is noticed at once on every link tried. The phone
+that waited got in within about ten seconds each time.
+
+**A connection opened again right after its close.** A real fault. Android
+keeps a connection for about a second after a pipe closes, and a phone that
+connected again within it was let in while the other was never told: 31 of 32
+times when only the connecting phone had closed. It then waited 8 seconds for
+an answer. Fixed on both platforms: none of 60 on Android after. The iPhone's
+code had the same step; its fix is tested as a rule, not on a phone.
+
+**A second fault, found on the way: an Android that is connected to sent 20
+bytes at a time over Bluetooth**, whatever size the two had agreed, because
+the size was agreed before the pipe that should have kept it was there. It
+sent at 27 KB/s where the connecting phone sent at 46; fixed, 47. On real
+phones each packet waits for its turn on the air, so the difference may be far
+larger. Text and events go this way until Wi-Fi is up, and all of them do when
+it does not come up; files never do.
+
+Both faults are in the phones' own code, so **they need a store build**. The
+limit is not, and goes out with an app update.
+
+**Left as it is:** over Bluetooth the third phone, which waited, lost 45 seconds
+more. It called the phone that had just gone, and a call that nobody answers
+is tried three times, 15 seconds each. In 60 simulated rooms one try in place
+of three changed nothing that can be told from chance, and it could cost a
+phone at the edge of range its connection.
+
+The simulator was wrong in one thing: it let a short message through behind a
+stuck file, where the radios hold it back. Corrected. With that and the new
+limit the room where one walks off takes as long as in section 4, and the
+longest wait in the slowest room in ten is 4.5 minutes, not 4.8.
+
+## 6. What is still open
+
+- **One phone serving several at once.** The only thing that would make a
+  whole book much quicker for five phones and more. Large.
+- **How long a file takes on an Android.** If it cost half of what it did, a
+  book would reach five phones in about 24 minutes, not 35. The next real test
+  says what section 4's change brought.
+- **An iPhone's owner is asked to join a network more often**: 9 times in
+  the replay, against 4. iOS asks for each new network.
+- **A store build with section 5's two Bluetooth fixes.** Whether text goes
+  faster between real phones is then read from their diagnostics.
+- **A real test with this version**, scored and set beside the one above.

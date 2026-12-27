@@ -9,11 +9,13 @@ Each function is a thin, named call: the RPC or table, its parameters, and
 supabase-js's own `{ data, error }` answer, so a caller decides what a
 refusal or a lost connection means for the person using it. One file per
 area: `auth`, `account`, `invites`, `library`, `languages`, `moderation`,
-`notifications`, `reference`, `diagnostics`, `globalViewer` (decisions.md
+`notifications`, `pushLanguage` (the language of a phone's alerts, in phone
+builds only), `reference`, `diagnostics`, `globalViewer` (decisions.md
 158), `v2`, `personas` (dev builds),
 `handOver` (sessions kept for a shared phone), `sync` (the transport the
 streams use), `reachability` (whether the server answers, decision 166),
-`blobTransport`, and for nearby sync (decisions.md 217 to 223) `nearby` (the
+`blobTransport`, `reviewLinks` (a link someone without the app reviews by),
+and for nearby sync (decisions.md 217 to 223) `nearby` (the
 Worker's certificate and attestation routes), `nearbyKey` (the install key,
 a phone's only behind `nearbyKey.native.ts`), `nearbySecrets` (the
 Keystore and Keychain names, and each person's discovery keys, which `lock` seals),

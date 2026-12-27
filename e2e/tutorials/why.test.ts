@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { TUTORIALS } from './all';
+import { SCRIPTS } from './all';
 import { importsOf, screenCode, screenModules, stepScreens, type Files, type ScreenCode } from './screens';
 import { causeLine, changedSteps, prOf, readLog, scriptOf, slotsOf, touching, whyFilm, type Change, type Tonight } from './why';
 
@@ -101,7 +101,7 @@ describe('a video\'s script', () => {
   });
 
   it('is in a file named by each video\'s id', () => {
-    for (const id of Object.keys(TUTORIALS)) expect(readFileSync(`e2e/tutorials/${id}.ts`, 'utf8')).toContain(`id: '${id}'`);
+    for (const id of Object.keys(SCRIPTS)) expect(readFileSync(`e2e/tutorials/${id}.ts`, 'utf8')).toContain(`id: '${id}'`);
   });
 });
 
@@ -138,7 +138,7 @@ describe('the code that draws each screen', () => {
     expect(app.shared).toContain('apps/mobile/src/ui/kit.tsx');
     expect(app.shared).toContain('package-lock.json');
     expect(app.own.get('my_work')).not.toContain('apps/mobile/src/ui/kit.tsx');
-    // Every screen a video shows has code of its own.
-    for (const t of Object.values(TUTORIALS)) for (const screen of stepScreens(t)) expect(app.own.get(screen)?.size, `${t.id}: ${screen}`).toBeGreaterThan(0);
+    // Every screen a video shows has code of its own, a video that waits for a feature (released.ts) among them: a change to that code walks it.
+    for (const t of Object.values(SCRIPTS)) for (const screen of stepScreens(t)) expect(app.own.get(screen)?.size, `${t.id}: ${screen}`).toBeGreaterThan(0);
   });
 });

@@ -526,5 +526,10 @@ export function screenTitle(id: ScreenId): string {
 
 /** A screen's name as the web app's tab shows it (web/webPaths.ts names its address). */
 export function titleFor(screen: ScreenId): string {
-  return `${screenTitle(screen)} · LangQuest`;
+  return titleOf(screenTitle(screen));
+}
+
+/** The browser tab's title for a screen of this name. */
+export function titleOf(name: string): string {
+  return `${name} · LangQuest`;
 }

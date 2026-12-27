@@ -3,7 +3,7 @@
 // their waits for sound go on the `audio` tally (audioTally.ts,
 // playWait.ts); the stand-in clock is not a play.
 import { createAudioPlayer } from 'expo-audio';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useInsertionEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { stopAudioPlayback } from '../audio/audioSession';
 import type { AudioLanguage } from '../audio/audioTally';
 import { PlaybackError, playerErrorCode } from '../audio/playerErrorModel';
@@ -49,7 +49,7 @@ export function useStudyAudio(address: string | undefined, estimate: number, lan
   const [failed, setFailed] = useState(false);
   const simulated = !url;
   const now = useRef({ time: 0, duration: estimate });
-  now.current = { time, duration };
+  useInsertionEffect(() => { now.current = { time, duration }; });
   // Where the simulated clock started from, so a seek while playing moves it.
   const base = useRef({ at: 0, from: 0 });
 

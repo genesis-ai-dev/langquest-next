@@ -1,5 +1,5 @@
 import { CommonActions } from '@react-navigation/native';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useRef } from 'react';
 import { Linking } from 'react-native';
 import { forgetKeyInAddress } from '../web/appUrl';
 import type { Ctx } from './ctx';
@@ -35,7 +35,7 @@ export function useIncoming(o: {
   const resetNav = nav.reset;
   const scanInvite = invite.scan;
   const guest = useRef(o.guest);
-  guest.current = o.guest;
+  useInsertionEffect(() => { guest.current = o.guest; });
   const receive = useCallback((url: string, held?: { freshMs: number }) => {
     // The install file the browser downloaded for the app: held for Download the install file.
     if (receiveHandedFile(url)) return;

@@ -27,7 +27,7 @@
 //
 // This file draws; the fingers on the waveform and the player of a box are
 // useLiveParts.ts, and where each box, × and + sits is livePartsModel.ts.
-import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useInsertionEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, Easing, PixelRatio, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
@@ -40,7 +40,7 @@ import {
 } from './livePartsModel';
 import { useBoxPlayer, useLiveGestures } from './useLiveParts';
 import type { RecordingSession } from './recordingSession';
-import { usePinchHint } from './usePinchHint';
+import { useOnceHint } from './useOnceHint';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import { mmss, partLabel } from './model';
 import { alwaysLtr } from '../ui/alwaysLtr';
@@ -93,7 +93,7 @@ export function LiveParts(props: {
   const end = editing ? Math.max(Math.min(s.count, frames), Math.min(s.count, looked ?? s.count)) : s.count;
   // Stopping shows the whole session, as far as the farthest zoom goes; recording again follows what is heard.
   const count = useRef(s.count);
-  count.current = s.count;
+  useInsertionEffect(() => { count.current = s.count; });
   useEffect(() => {
     setLooked(null);
     if (editing) setFrames((f) => Math.max(f, clampFrames(count.current)));
@@ -105,11 +105,11 @@ export function LiveParts(props: {
   const bw = size.w / frames;
   const adds = editing && !s.silence && size.w ? addSpots(liveGaps(s), end - frames, bw, size) : [];
   const silenceXs = editing ? boxes.filter((b) => b.silence && !b.open && visibleWidth(b, bw, size) >= SILENCE_X_ROOM) : [];
-  const hint = usePinchHint(editing && boxes.length > 0);
+  const hint = useOnceHint('pinch', editing && boxes.length > 0);
 
   // The gesture handler is made once; it reads what is drawn now from here.
   const now = useRef({ s, session, editing, frames, end, bw, size, boxes, adds, silenceXs, props, player, hint });
-  now.current = { s, session, editing, frames, end, bw, size, boxes, adds, silenceXs, props, player, hint };
+  useInsertionEffect(() => { now.current = { s, session, editing, frames, end, bw, size, boxes, adds, silenceXs, props, player, hint }; });
   const gestures = useLiveGestures(now, setFrames, setLooked);
 
   const playing = player.at;
@@ -198,7 +198,7 @@ function BoxTools(props: { box: LiveBox; bw: number; size: { w: number; h: numbe
   const x = dropSpot(x0, x1, size);
   return (
     <>
-      {box.silence ? null : [x0, x1].map((ex, i) => ex >= 0 && ex <= size.w ? <View key={i} style={[touches.none, styles.handle, { left: ex - 3.5, top: size.h / 2 - 16, backgroundColor: ink.mark }]} /> : null)}
+      {box.silence ? null : [x0, x1].map((ex, i) => ex >= 0 && ex <= size.w ? <View key={i} testID={`live-edge-${box.n}-${i ? 'to' : 'from'}`} style={[touches.none, styles.handle, { left: ex - 3.5, top: size.h / 2 - 16, backgroundColor: ink.mark }]} /> : null)}
       <View style={[touches.none, styles.drop, { left: x.cx - MARK_SIZE / 2, top: x.cy - MARK_SIZE / 2, backgroundColor: ink.mark }]}>
         <Ico name="close" size={14} color={ink.markText} strokeWidth={3} />
       </View>
@@ -250,9 +250,9 @@ function BoxForReader(props: { box: LiveBox; bw: number; s: LiveState; onPlay: (
  */
 function PinchHint(props: { color: string; onDone: () => void }) {
   const still = useReduceMotion();
-  const spread = useRef(new Animated.Value(0)).current;
+  const [spread] = useState(() => new Animated.Value(0));
   const done = useRef(props.onDone);
-  done.current = props.onDone;
+  useInsertionEffect(() => { done.current = props.onDone; });
   useEffect(() => {
     spread.setValue(still ? 1 : 0);
     const once = Animated.sequence([

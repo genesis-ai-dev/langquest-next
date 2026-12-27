@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { OrgSnapshot } from './orgSnapshot';
 import type { JobRunner } from './jobs';
+import type { MapTalks } from './mapChat';
+import type { FlowLaunches } from './flowLaunches';
 import type { ForwardMailRpc } from './forwardReports';
 
 export interface Env {
@@ -8,6 +10,10 @@ export interface Env {
   ORG_SNAPSHOTS: DurableObjectNamespace<OrgSnapshot>;
   /** The job runner (jobs.ts, decisions.md 141): one object per server job, started by the cron. */
   JOBS: DurableObjectNamespace<JobRunner>;
+  /** The questions of the chat on the ops dashboard's map while they are answered (mapChat.ts): one object per question. */
+  MAP_TALKS: DurableObjectNamespace<MapTalks>;
+  /** The draft of that map that is on its way to be the approved flow (flowLaunches.ts): one object for all. */
+  FLOW_LAUNCHES: DurableObjectNamespace<FlowLaunches>;
   /**
    * The ops dashboard's Worker, langquest-next-admin (ops.ts, decisions.md 160).
    * Absent on a local Worker started without it.
@@ -18,7 +24,7 @@ export interface Env {
    * dashboard's lines that need a Linear issue, which the watch for user
    * issues hands to Claude (userIssues.ts). Absent where OPS is.
    */
-  OPS_LINES?: { lines(): Promise<{ key: string; level: string; text: string; title: string; part: string; link?: string }[]>; named?(): Promise<string[]>; present?(): Promise<{ lines: string[]; parts: string[] }>; shown?(): Promise<{ id: string; level: string; text: string }[]>; counts?(): Promise<Record<string, number> | null> };
+  OPS_LINES?: { lines(): Promise<{ key: string; level: string; text: string; title: string; part: string; link?: string }[]>; named?(): Promise<string[]>; present?(): Promise<{ lines: string[]; parts: string[] }>; shown?(): Promise<{ id: string; level: string; text: string }[]>; counts?(): Promise<Record<string, number> | null>; places?(): Promise<[tutorial: string, language: string, places: string][] | null> };
   /**
    * The invite email Worker's ForwardMail entrypoint (apps/invite-email/src/forward.ts): it sends the copies of
    * reports and contact emails to the dashboard's list (forwardReports.ts). Absent on a local Worker: without it nothing

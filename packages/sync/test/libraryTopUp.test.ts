@@ -881,6 +881,43 @@ describe.each(STORES)('two members top each other up in a session, on the %s sto
     expect([ra.topUp?.capped, rb.topUp?.capped]).toEqual([true, true]);
     expect(ra.files.waiting).toMatchObject({ mine: 1, theirs: 0 });
     expect(ended - began).toBeLessThan(35_000);
+    // The attempt's time is the link's (2026-12-23), and what crossed is said as text: no file did.
+    for (const { spent } of [ra, rb]) {
+      expect(spent.linkUpMs).toBeGreaterThanOrEqual(30_000);
+      expect(spent.linkUpMs).toBeLessThan(35_000);
+      expect(spent).toMatchObject({ filesMs: 0, filesIn: 0, filesOut: 0 });
+    }
+    // But for the few bytes that arrange a link, which only their reader counts.
+    expect(Math.abs(ra.spent.textIn - rb.spent.textOut)).toBeLessThan(512);
+    expect(rb.spent.textOut).toBeGreaterThan(0);
+  });
+
+  // The three-phone test of 2026-12-23: 178 seconds for 26 files and 78 texts, and nothing said what took them.
+  it('a session says how long its documents, its files and this phone\'s own work took, and the bytes that came and went', async () => {
+    const a = await testPhone(server, make(), ana, shelf);
+    const b = await testPhone(server, make(), sam, shelf);
+    await record(a, shelf, 'ra');
+    const mine = shelfOf([]).library;
+    // A slow phone: five seconds to work out what it lacks, once, and seven to keep the file.
+    let slow = true;
+    const library = { ...mine, docs: { ...mine.docs, head: async (hash: string) => {
+      if (slow) { slow = false; await time.sleep(5_000); }
+      return mine.docs.head(hash);
+    } } };
+    const files = { ...b.files!, landed: async (...x: Parameters<NonNullable<typeof b.files>['landed']>) => { await time.sleep(7_000); return b.files!.landed(...x); } };
+    const pair = memoryNearbyPair({ time, files: shelf, kind: 'wifi-direct' });
+    const [ra, rb] = await settled<[NearbySessionReport, NearbySessionReport]>(time,
+      sessionFor(a, 'i', pair.a, time, { library: shelfOf(ALL).library }).run(),
+      sessionFor(b, 'r', pair.b, time, { library, files }).run());
+    expect([ra.ended, rb.ended]).toEqual([{ how: 'done' }, { how: 'done' }]);
+    expect(rb.topUp?.kept).toBe(3);
+    expect(rb.spent).toMatchObject({ linkUpMs: 0, docsMs: 5_000, filesMs: 7_000, ownMs: 5_000, filesOut: 0 });
+    // The other phone only waited: none of it was its own work.
+    expect(ra.spent).toMatchObject({ filesMs: 7_000, ownMs: 0, filesIn: 0 });
+    expect(rb.spent.filesIn).toBeGreaterThan(0);
+    expect(ra.spent.filesOut).toBe(rb.spent.filesIn);
+    expect([ra.spent.textIn, ra.spent.textOut]).toEqual([rb.spent.textOut, rb.spent.textIn]);
+    expect(rb.spent.textIn).toBeGreaterThan(rb.spent.textOut);
   });
 
   it('a phone in another language takes the names its team\'s items go by there, of a phone that keeps them (review item 13)', async () => {

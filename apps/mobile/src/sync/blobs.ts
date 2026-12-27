@@ -322,10 +322,17 @@ export class BlobStore {
    * the same volume) and index it. Callers verify first; this does not.
    */
   commitStaged(ref: StoredFile, size: number, nearby = false): void {
-    const staged = this.stagingFor(ref, nearby);
+    this.place(this.stagingFor(ref, nearby), ref, size);
+  }
+
+  /**
+   * A whole file to its own name, and indexed. `moveSync`: `move` answers before the file is there, and a move that
+   * failed would be indexed as here and never told.
+   */
+  private place(from: File, ref: StoredFile, size: number): void {
     const dest = this.fileFor(ref);
-    if (dest.exists) staged.delete();
-    else staged.move(dest);
+    if (dest.exists) from.delete();
+    else from.moveSync(dest);
     this.markPresent(ref.hash, size, ref.format);
   }
 
@@ -637,11 +644,8 @@ export class BlobStore {
     const bytes = await src.bytes();
     const hash = await BlobStore.hashOf(bytes);
     const ref: RecordingFile = { hash, format };
-    const dest = this.fileFor(ref);
     await beforeMove?.(ref, bytes.byteLength);
-    if (!dest.exists) src.move(dest);
-    else src.delete();
-    this.markPresent(hash, bytes.byteLength, format);
+    this.place(src, ref, bytes.byteLength);
     return { ref, size: bytes.byteLength };
   }
 

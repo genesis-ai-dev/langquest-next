@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import { t } from '../i18n';
 import { bookOfferOf, transferMoving } from '../nearby/nearbySaveModel';
 import { teammateVia } from '../nearby/teammateList.native';
-import { useNearbyBestStocked, useNearbyHasText, useNearbyHolders, useNearbyInRange, useNearbySaveStart, useNearbySaveView, useNearbyTransfer } from '../nearby/useNearbySave.native';
+import {
+  useComingAlready, useNearbyBestStocked, useNearbyBringer, useNearbyHasText, useNearbyHolders, useNearbyInRange, useNearbySaveStart, useNearbySaveView, useNearbyTransfer
+} from '../nearby/useNearbySave.native';
 import type { Ctx } from '../shell/ctx';
 import type { TeammateChange } from '../sync/offline';
 import type { WaitReason } from '../sync/bookDownloadModel';
@@ -20,8 +22,12 @@ const holderName = (ctx: Ctx, h: { profileId: string | null }) => (h.profileId ?
  * now, a teammate in range whose phone has none of them, or nobody in range. `change`: a kept book's "What it includes",
  * worked out from the teammate in range whose phone has the most, and what is added in it downloaded from that phone
  * (Carl, 2026-12-22: offline its Save only noted the choice, and nothing came).
+ *
+ * Nothing is offered while a session is bringing the book already (`comingAlready`). `unkept`: a book with passages not
+ * kept is offered too where a teammate's phone holds its guides' files, though its recordings are all here
+ * (`useNearbyBringer`). An outline's sections leave it out: they all show at once, and each would read its own guides.
  */
-export function useBookTeammate(ctx: Ctx, languageId: string, unitIds: readonly string[], what: string): {
+export function useBookTeammate(ctx: Ctx, languageId: string, unitIds: readonly string[], what: string, unkept = false): {
   offer: { label: string; help: string; onPress: () => void } | null; wait: WaitReason | null | undefined; openDownload: (() => void) | null;
   list: TeammateList | null; change: TeammateChange | null;
 } {
@@ -34,8 +40,14 @@ export function useBookTeammate(ctx: Ctx, languageId: string, unitIds: readonly 
   const start = useNearbySaveStart(ctx);
   const saving = useNearbySaveView(ctx, languageId, unitIds).save;
   const offline = isOffline(ctx.language.online);
-  const offerOf = bookOfferOf(unitIds, holders);
-  const offer = offline && offerOf && !saving ? offerOf : null;
+  const coming = useComingAlready(ctx, languageId, unitIds);
+  const { keptUnits } = ctx.language.blobs;
+  const held = bookOfferOf(unitIds, holders);
+  const look = unkept && offline && !saving && !held && unitIds.some((u) => !keptUnits.has(u));
+  const bringer = useNearbyBringer(ctx, languageId, unitIds, look);
+  const offerOf = held ?? (bringer ? { holder: bringer, unitIds: [...unitIds] } : null);
+  // The list a tap opened stays while its person chooses in it, though files begin to come meanwhile.
+  const offer = offline && offerOf && !saving && (!coming || listing) ? offerOf : null;
   const name = offer ? holderName(ctx, offer.holder) : '';
   const wait: WaitReason | null = !offline ? null
     : transfer && transferMoving(transfer) ? { t: 'coming', name: holderName(ctx, transfer) }

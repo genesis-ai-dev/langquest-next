@@ -491,6 +491,11 @@ export function Geography(p: SectionProps) {
 /** The field report's view, for Print. */
 const PRINT_FIELD = 'print-field';
 
+/** A part's title in the field report. */
+function FieldHeading(props: { children: string }) {
+  return <Text style={[txt.h3, { marginTop: space.md }]} accessibilityRole="header">{props.children}</Text>;
+}
+
 export function FieldReport(p: SectionProps) {
   const { rows, now } = p;
   const [period, setPeriod] = useState<ReportWindow>('week');
@@ -508,7 +513,6 @@ export function FieldReport(p: SectionProps) {
       void Share.share({ message: text }).catch(() => undefined);
     }
   };
-  const H = (props: { children: string }) => <Text style={[txt.h3, { marginTop: space.md }]} accessibilityRole="header">{props.children}</Text>;
   const periods: [ReportWindow, string][] = [['week', t('reports.field.weekly')], ['month', t('reports.field.monthly')], ['ytd', t('reports.field.yearToDate')]];
   const summary = {
     recordings: t('reports.counts.recordings', { count: fr.cards }),
@@ -538,7 +542,7 @@ export function FieldReport(p: SectionProps) {
           {fr.milestones.length ? <> <Trans i18nKey="reports.field.milestonesCrossed" values={{ milestones: t('reports.counts.milestones', { count: fr.milestones.length }) }} components={{ b: bold }} /></> : null}
         </Text>
 
-        <H>{t('reports.field.byTheNumbers')}</H>
+        <FieldHeading>{t('reports.field.byTheNumbers')}</FieldHeading>
         <Stats>
           <Stat label={t('reports.field.recordings')} value={num(fr.cards)} tone="brand" sub={fr.previousCards !== null ? undefined : t('reports.field.since', { date: shortDate(fr.from) })} />
           <Stat label={t('reports.field.languagesRecorded')} value={num(fr.languagesRecording)} sub={t('reports.ofTotal', { total: num(fr.languages) })} />
@@ -549,12 +553,12 @@ export function FieldReport(p: SectionProps) {
 
         {countryCards.size ? (
           <>
-            <H>{t('reports.whereWorkHappened')}</H>
+            <FieldHeading>{t('reports.whereWorkHappened')}</FieldHeading>
             <WorldMap values={[...countryCards].map(([country, value]) => ({ country, value }))} unit="recordings" compact />
           </>
         ) : null}
 
-        <H>{t('reports.field.coverageAdvanced')}</H>
+        <FieldHeading>{t('reports.field.coverageAdvanced')}</FieldHeading>
         {fr.advanced.length === 0 ? <Text style={txt.smMuted}>{t('reports.field.noCoverageMoved')}</Text> : fr.advanced.map((a) => (
           <HelpRow key={a.row.languageId} of="reports.advanced">
             <View style={{ gap: 4, paddingVertical: space.xs }}>
@@ -576,7 +580,7 @@ export function FieldReport(p: SectionProps) {
           </HelpRow>
         ))}
 
-        <H>{t('reports.field.dayByDay')}</H>
+        <FieldHeading>{t('reports.field.dayByDay')}</FieldHeading>
         {period === 'ytd' ? (
           <GroupedBars labels={combinedActivity(rows).map((w) => w.weekStart)} format={shortDate} title={(d) => t('reports.charts.weekOf', { date: shortDate(d) })}
             empty={t('reports.field.noRecordingsThisYear')}
@@ -586,7 +590,7 @@ export function FieldReport(p: SectionProps) {
             label={period === 'week' ? t('reports.last7Days') : t('reports.field.last30Days')} unit="recordings" />
         )}
 
-        <H>{t('reports.field.recordedMost')}</H>
+        <FieldHeading>{t('reports.field.recordedMost')}</FieldHeading>
         {fr.mostRecorded.length === 0 ? <Text style={txt.smMuted}>{t('reports.charts.noRecordingsInPeriod')}</Text> : fr.mostRecorded.slice(0, 10).map((x, i) => (
           <ListLine key={x.row.languageId} right={<><ToneBadge tone="green" label={t('reports.field.ntShare', { share: pctText(x.row.report.coverage.recorded.nt) })} /><Text style={[txt.sm, { fontWeight: '700' }]}>+{num(x.cards)}</Text></>}>
             <Text style={txt.sm}><Text style={{ fontWeight: '700' }}>{num(i + 1)}. {x.row.report.name}</Text><Text style={{ color: C.muted }}> {x.row.report.country ? countryName(x.row.report.country) : ''}</Text></Text>
@@ -595,7 +599,7 @@ export function FieldReport(p: SectionProps) {
         ))}
         {fr.mostRecorded.length > 10 ? <Text style={txt.smMuted}>{t('reports.field.moreLanguages', { count: fr.mostRecorded.length - 10 })}</Text> : null}
 
-        <H>{t('reports.field.whereAllStand', { count: fr.languages })}</H>
+        <FieldHeading>{t('reports.field.whereAllStand', { count: fr.languages })}</FieldHeading>
         <Text style={[txt.sm, { fontWeight: '600' }]}>{t('reports.field.howRecently')}</Text>
         <StackBar parts={[
           { key: 'active', label: recencyLabel('active'), value: fr.portfolio.active, tone: 'green' },
@@ -612,14 +616,14 @@ export function FieldReport(p: SectionProps) {
           { key: 'none', label: t('reports.field.notYetRecording'), value: fr.workingOn.none, tone: 'gray' }
         ]} />
 
-        <H>{t('reports.milestones')}</H>
+        <FieldHeading>{t('reports.milestones')}</FieldHeading>
         {fr.milestones.length === 0 ? <Text style={txt.smMuted}>{t('reports.field.noMilestones')}</Text> : fr.milestones.map((m) => (
           <ListLine key={`${m.row.languageId}-${m.scope}-${m.threshold}`} right={<Text style={txt.xs}>{shortDate(m.at)}</Text>}>
             <Text style={txt.sm}>{milestoneText(m)}</Text>
           </ListLine>
         ))}
 
-        <H>{t('reports.field.pausedOrResumed')}</H>
+        <FieldHeading>{t('reports.field.pausedOrResumed')}</FieldHeading>
         {fr.wentQuiet.length === 0 && fr.resumed.length === 0 ? <Text style={txt.smMuted}>{t('reports.field.noneQuietOrBack')}</Text> : (
           <>
             {fr.wentQuiet.map((r) => (

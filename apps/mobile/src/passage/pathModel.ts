@@ -13,7 +13,7 @@ import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { versionTitle } from './passageView';
 import { kindCleared } from './recordTextModel';
-import { made, makeLabel, reviewLabel } from '../checks/stepNames';
+import { isReviewLabel, made, makeLabel, reviewLabel } from '../checks/stepNames';
 
 export type PathStepKind = 'study' | 'record' | 'feedback' | 'fix';
 /** done: finished; current: the lit step; todo: still to come; passed: left behind (a study nobody finished before recording). */
@@ -231,7 +231,7 @@ function teamRows(input: PathInput): TeamStep[] {
       const checkName = kindName(kinds, checker.c.kindId);
       const label = reviewLabel(madeOf(row.kindId));
       // A check made for this step alone already says so by its own row ("Review Swahili to English back translation").
-      if (checkName.toLocaleLowerCase() === label.toLocaleLowerCase()) return [row];
+      if (isReviewLabel(checkName, label)) return [row];
       const made = row.state === 'done';
       // The checking kind (the consultant check) is a check of the version on its own too, so its approval checks
       // the back translation only when it came after the back translation was made (LAN-352): a check given before

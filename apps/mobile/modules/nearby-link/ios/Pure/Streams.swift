@@ -77,8 +77,14 @@ final class PipeEnds<E: AnyObject> {
   private var byAddress: [String: E] = [:]
 
   subscript(address: String) -> E? { byAddress[address] }
-  func has(_ address: String) -> Bool { byAddress[address] != nil }
-  func put(_ address: String, _ end: E) { byAddress[address] = end }
+
+  /**
+   * A device opened a pipe. Gives back the one it had, for the caller to end: a device that closed
+   * a pipe and dials again within about a second does so over the same connection, so the system
+   * never said that the first was over.
+   */
+  @discardableResult
+  func put(_ address: String, _ end: E) -> E? { byAddress.updateValue(end, forKey: address) }
 
   /** Whatever pipe the device holds now: for what the system says about the device itself. */
   @discardableResult

@@ -25,3 +25,18 @@ at the pace of 18 to 20 December.
 
 Reverse if: the fixes that wait are reviewed within a day, or a person's
 issue waits for room more than once a week.
+
+Amended (2026-12-22, Caleb Koster): a fault of the app that a film check
+found goes on above the limit while `films` is `on` in
+`.github/agent-team.json`, since its fix then merges with no person. While
+`films` is not on, the limit holds it
+(`docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md`).
+
+Amended (2026-12-24, Caleb Koster): the number 10 is in the approved flow,
+`scripts/flow.json`, at the stage where Claude writes the fix
+(`docs/decisions/2026-12-24-the-approved-flow-runs-the-agents.md`).
+
+Amended (2026-12-26, Caleb Koster): above the limit
+an issue with priority Urgent or High starts too, a film fault does not, and a
+fix whose issue is closed does not count
+(`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).

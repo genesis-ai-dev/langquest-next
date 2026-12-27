@@ -31,7 +31,7 @@
     "tapPlayAgain": "I-tap ulit ang play para makinig.",
     "tooManyClips": "Iyan na ang pinakamaraming clip na kaya ng isang sagot. Mag-alis ng isa para magdagdag ng iba.",
     "micBlocked": "Hindi pinayagan ang mikropono. Maaari ka pa ring sumulat ng komento.",
-    "clipNotKept": "Hindi maitago ang clip na iyon. Subukan ulit, o sumulat ng komento.",
+    "clipNotKept": "Hindi ma-save ang clip na iyon. Subukan ulit, o sumulat ng komento.",
     "stopAt": "■ Ihinto · sa {{at}} · {{length}}",
     "clipAt": "🎙 Sa {{at}} · {{seconds}} s",
     "removeClip": "Alisin ang clip sa {{at}}",
@@ -129,16 +129,16 @@
     "noOrganization": "Wala ka pa sa organisasyong may mga wika, kaya walang maikokonekta.",
     "notConfigured": "Walang configuration sa pag-sign in ang server na ito (SUPABASE_ANON_KEY).",
     "scopes": {
-      "readPublished": "Basahin ang naaprubahang bersiyon ng bawat sipi at patugtugin ang audio nito",
+      "readPublished": "Basahin ang naaprubahang bersiyon ng bawat sipi at i-play ang audio nito",
       "read": "Basahin ang bawat siping ibinahagi para sa pagrepaso, kasama ang mga bersiyon at pagrepaso nito",
       "review": "Magtala ng mga pagrepaso bilang ikaw: puna ng tagapakinig, o isang hakbang ng pagrepaso sa daloy, na may komento o voice note",
       "release": "Sabihin kung saan na-publish ang isang bersiyon (live sa isang app o site), o kung ibinaba ito",
-      "externalValues": "Itago ang sariling mga value ng app kasama ng iyong mga wika, bilang ikaw. Pinapanatili ito ng LangQuest at hindi kailanman ginagamit",
+      "externalValues": "I-save ang sariling mga value ng app kasama ng iyong mga wika, sa pangalan mo. Iniingatan lang ito ng LangQuest at hindi kailanman ginagamit",
       "manageLanguages": "Magdagdag ng mga wika, baguhin ang pangalan, code, bansa at target ng isang wika, at ilagay ang mga wika sa mga kumpol, bilang ikaw",
-      "manageTemplates": "Gumawa at magbago ng mga template ng nilalaman, at piliin ang template ng nilalaman ng isang wika, bilang ikaw",
-      "manageFlows": "Gumawa at magbago ng mga daloy ng pagrepaso, at baguhin ang mga pagsusuri ng isang wika, bilang ikaw",
-      "manageReference": "Magdagdag at magbago ng sanggunian, at piliin ang iniaalok sa team ng bawat wika, bilang ikaw",
-      "manageKeyWords": "Magdagdag at magbago ng mahahalagang salita, ng mga field nito, ng mga pinagsasaluhang susing salita ng organisasyon at ng mga ugnay sa pagitan ng mga salita, bilang ikaw"
+      "manageTemplates": "Gumawa at mag-edit ng mga template ng nilalaman, at piliin ang template ng nilalaman ng isang wika, sa pangalan mo",
+      "manageFlows": "Gumawa at mag-edit ng mga daloy ng pagrepaso, at baguhin ang mga pagsusuri ng isang wika, sa pangalan mo",
+      "manageReference": "Magdagdag at mag-edit ng sanggunian, at piliin ang iniaalok sa pangkat ng bawat wika, sa pangalan mo",
+      "manageKeyWords": "Magdagdag at mag-edit ng mga susing salita, ng mga field nito, ng mga pinagsasaluhang susing salita ng organisasyon at ng mga link sa pagitan ng mga salita, sa pangalan mo"
     }
   },
   "videos": {
@@ -171,7 +171,7 @@
     "imp3": "Napakahalaga",
     "needs": "Ano ang kailangan mo? Paano ka nito matutulungan?",
     "idea": "Ano ang gusto mong gawin? Paano ka nito matutulungan?",
-    "email": "Email (hindi kailangan)",
+    "email": "Email (opsiyonal)",
     "send": "Ipadala",
     "sent": "Naipadala",
     "sendFailed": "Hindi naipadala. Subukan ulit.",

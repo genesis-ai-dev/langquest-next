@@ -25,7 +25,8 @@ import { useDraft } from '../drafts/useDraft';
 import { draftKey, EMPTY_NOTE, isNoteDraft } from '../drafts/draftModel';
 import { SavedMark } from '../ui/SavedMark';
 import { newId, perform } from './passageCommands';
-import { actionHelp, markHelp, voiceFor } from './recordHelp';
+import { actionHelp, voiceFor } from './recordHelp';
+import { markHelp } from './stepMarksModel';
 
 export function Missing(props: { ctx: Ctx; id: ScreenId; crumbsOf?: PassageView; text?: string }) {
   const { ctx } = props;
@@ -119,9 +120,9 @@ export function AddNoteSheet(props: { ctx: Ctx; v: PassageView; onClose: () => v
     <Sheet visible title={props.say ? t('passage.else.sayInstead') : t('common.addNote')}
       sub={props.say ? t('passage.addNote.saySub') : t('passage.addNote.sub')} onClose={props.onClose}
       action={<SavedMark status={draft.status} help={t('saved.draftHelp')} />}
-      footer={<PrimaryBtn label={t('passage.addNote.save')} disabled={!hasWords(text, hash)} busy={busy} onPress={() => void save()} />}>
+      footer={<PrimaryBtn help={t('help.stock.addNote')} label={t('passage.addNote.save')} disabled={!hasWords(text, hash)} busy={busy} onPress={() => void save()} />}>
       <VoiceNote ctx={ctx} label={t('common.sayIt')} hash={hash} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
-      <Field value={text} onChangeText={(x) => draft.set((d) => ({ ...d, text: x }))} placeholder={t('common.orTypeIt')} multiline />
+      <Field help={t('help.stock.typeNote')} value={text} onChangeText={(x) => draft.set((d) => ({ ...d, text: x }))} placeholder={t('common.orTypeIt')} multiline />
     </Sheet>
   );
 }

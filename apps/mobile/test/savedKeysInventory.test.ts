@@ -34,6 +34,7 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'source-audio:index': 'nearby',
   'source-audio:wants:': 'own',
   'study-files:nearby': 'own',
+  'study-files:nearby:newest': 'own',
   // The study addresses a source refused: a teammate's phone says them in step 7 (`links-refused`, 2026-12-01).
   'study-files:refused': 'nearby',
   'study-files:since': 'own',
@@ -69,7 +70,7 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'backupLast:': 'own', 'backupFolderLast:': 'own', 'backupFolder:': 'own', 'backupFoldersKnown:': 'own', 'backupHeld:': 'own', 'backup-folder-seal:': 'own',
   'backupOrgs:': { server: 'which organizations have backups on comes from get_user_state; a newcomer let in offline saves none before first contact, and has nothing unsent of the team\'s beyond what its inviter holds' },
   // Ids and parts of keys the search finds, not saved keys.
-  'bb:': 'no-key', 'lib:': 'no-key'
+  'bb:': 'no-key', 'lib:': 'no-key', 'ours:': 'no-key'
 };
 
 const SRC = join(__dirname, '..', 'src');

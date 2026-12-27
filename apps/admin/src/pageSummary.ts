@@ -409,14 +409,17 @@ let sumQueued = false;
 function drawSummary() {
   if (sumQueued) return;
   sumQueued = true;
-  requestAnimationFrame(() => { sumQueued = false; drawSummaryNow(); });
+  requestAnimationFrame(() => {
+    sumQueued = false;
+    drawSummaryNow();
+  });
 }
 function drawSummaryNow() {
   const v = view();
   const el = $('sum');
   if (!el) return;
   drawFold();
-  if (v.name !== 'group') { if (v.name === 'all' || v.name === 'map') sayVerdict(null); redraw(el, ''); return; }
+  if (v.name !== 'group') { if (v.name === 'all' || v.name === 'map' || v.name === 'stages') sayVerdict(null); redraw(el, ''); return; }
   const g = SECTIONS.find((s) => s.id === v.id);
   if (!g || !g.parts.length) { sayVerdict(null); redraw(el, ''); return; }
   const c = pageActs(g);

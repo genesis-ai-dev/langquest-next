@@ -111,6 +111,28 @@ public settings are plain (`docs/environments.md`). Change either with
 secrets with `npm run secrets -- <env>`. Hosted settings live in repo files,
 not dashboards (the `infrastructure-as-code` skill).
 
+## Database changes
+
+A merge to `main` applies each new migration to the hosted database at once
+(decisions.md 42), and `npm run db:test` starts from an empty database, so a
+migration that deletes or cuts data passes every test and still takes rows
+from live data. `scripts/migrations.test.ts` (in `unit`) refuses a new
+migration that, when it is applied, deletes rows, empties a table, drops a
+table, a schema or a column, changes a column's type, or drops with
+`cascade` (`scripts/migration-risk.ts` reads the top level and DO blocks; a
+function's body and a scheduled job's command run later and are read as
+code). It passes once a developer has read the migration and written in it:
+
+```sql
+-- Signed for data loss by Full Name on YYYY-MM-DD: why the loss is meant.
+```
+
+The name is a developer's who makes decisions in `docs/decisions/` (their
+`By`). An agent never writes this line, not even for the developer who
+drives its session: it says which statements the test names and asks the
+developer, who reads the migration and writes the line. Migrations up to
+`20261222020000` were applied before the rule and are not read.
+
 ## Store declarations
 
 `docs/play-store-declarations.md` records every answer given to Google Play

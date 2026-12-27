@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { backupHeadBytes, newBackupId, newDataKey, wrapForPassword, wrapForServer, type BackupHeader } from '@langquest-next/core/backup';
 import { handleApi } from '../worker/api';
 import {
-  backupKey, backupKeyIds, expireBackups, handleBackups, HEAD_BYTES, OLD_PART_BYTES, PART_BYTES, type BackupBucket, type BackupDeps, type BackupStore, type BackupUploadView,
+  backupKey, backupKeyIds, expireBackups, handleBackups, HEAD_BYTES, MAX_HELD_BYTES, MAX_HELD_UPLOADS, MAX_SIZE, OLD_PART_BYTES, PART_BYTES, type BackupBucket, type BackupDeps, type BackupStore, type BackupUploadView,
   type UploadPart, type UploadRow, type UploadStatus
 } from '../worker/backups';
 import type { RpcAnswer } from '../worker/nearby';
@@ -70,6 +70,10 @@ function memoryStore(now: () => number): BackupStore & { rows: Map<string, Uploa
     },
     async move(id, from, to, error) { return set(id, from, { status: to, ...(error !== undefined ? { error } : {}) }); },
     async list(by) { return [...rows.values()].filter((r) => r.uploadedBy === by).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20).map((r) => copy(r)!); },
+    async held(by, at) {
+      return [...rows.values()].filter((r) => r.uploadedBy === by && ['uploading', 'queued', 'opening'].includes(r.status) && Date.parse(r.expiresAt) > at)
+        .map((r) => ({ id: r.id, sizeBytes: r.sizeBytes }));
+    },
     async expire(by, at) {
       // As the table's: already expired ones come again, so a file that did not go is tried again.
       const due = [...rows.values()].filter((r) => (by === null || r.uploadedBy === by) && r.status !== 'opening' && Date.parse(r.expiresAt) < at);
@@ -220,6 +224,29 @@ describe('beginning a backup upload', () => {
     expect(backupKeyIds(undefined)).toEqual([]);
   });
 
+  it('stops reading a head sent with no Content-Length at 64 KB, so one member cannot fill the Worker\'s memory (LAN-588)', async () => {
+    const s = setup();
+    const piece = 64 * 1024;
+    let taken = 0;
+    let left = 640; // 40 MB, chunked: no Content-Length for the first check to read
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (left-- === 0) return controller.close();
+        taken += piece;
+        controller.enqueue(new Uint8Array(piece));
+      }
+    }, { highWaterMark: 0 });
+    const r = new Request(at('/api/backups'), {
+      method: 'POST', body: stream, duplex: 'half', headers: { 'x-backup-size': String(SIZE), authorization: 'Bearer token-ana' }
+    } as RequestInit);
+    expect(r.headers.get('content-length')).toBeNull();
+    const res = await handleBackups(r, s.deps);
+    expect(res.status).toBe(413);
+    expect(await res.json()).toMatchObject({ code: 'too-long' });
+    expect(taken).toBeLessThanOrEqual(HEAD_BYTES + piece);
+    expect(s.store.rows.size).toBe(0);
+  });
+
   it('resumes an upload where it stopped, and begins again for another file of the same id or one that failed', async () => {
     const s = setup();
     const head = backupHeadBytes(await headerOf());
@@ -306,6 +333,72 @@ describe('beginning a backup upload', () => {
       expect(await got.json()).toMatchObject({ code: 'busy' });
       expect(s.store.rows.get(upload.id)).toMatchObject({ status, sizeBytes: SIZE + 5_000 });
     }
+  });
+});
+
+describe('how much one person may hold at once', () => {
+  // Why (LAN-585): each upload holds its file for a week and the job opens the oldest first for
+  // everyone, so one member could fill the bill and make a teammate's real backup wait behind filler.
+  const beginOne = async (s: ReturnType<typeof setup>, size: number) => handleBackups(begin(backupHeadBytes(await headerOf()), size), s.deps);
+
+  it('refuses a new upload past the open uploads one person may hold, before R2 makes it, and takes one again when one ends', async () => {
+    const s = setup();
+    const ids: string[] = [];
+    for (let i = 0; i < MAX_HELD_UPLOADS; i += 1) {
+      const res = await beginOne(s, SIZE);
+      expect(res.status).toBe(200);
+      ids.push((await res.json() as Began).upload.id);
+    }
+    const created = s.uploads.size;
+    const refused = await beginOne(s, SIZE);
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toMatchObject({ code: 'too-many' });
+    expect(s.uploads.size).toBe(created);
+    expect(s.store.rows.size).toBe(MAX_HELD_UPLOADS);
+
+    // Queued and being opened still hold their files; done, failed and expired ones do not.
+    s.store.rows.get(ids[0]!)!.status = 'queued';
+    s.store.rows.get(ids[1]!)!.status = 'opening';
+    expect((await beginOne(s, SIZE)).status).toBe(429);
+    s.store.rows.get(ids[2]!)!.status = 'done';
+    expect((await beginOne(s, SIZE)).status).toBe(200);
+  });
+
+  it('refuses a new upload that would take one person past the bytes they may hold, but not a teammate', async () => {
+    const s = setup({ mayUpload: async (_p, orgIds) => orgIds.includes(ORG) });
+    const big = 3 * 1024 ** 3;
+    for (let i = 0; i < 5; i += 1) expect((await beginOne(s, big)).status).toBe(200);
+    const left = MAX_HELD_BYTES - 5 * big;
+    const over = await beginOne(s, left + 1);
+    expect(over.status).toBe(429);
+    expect(await over.json()).toMatchObject({ code: 'too-many' });
+    expect((await beginOne(s, left)).status).toBe(200);
+    expect((await handleBackups(begin(backupHeadBytes(await headerOf()), MAX_SIZE, 'token-ben'), s.deps)).status).toBe(200);
+  });
+
+  it('still resumes an upload under way, and begins the same file again in its place, at the limit', async () => {
+    const s = setup();
+    const head = backupHeadBytes(await headerOf());
+    const { upload } = await (await handleBackups(begin(head, SIZE), s.deps)).json() as Began;
+    for (let i = 1; i < MAX_HELD_UPLOADS; i += 1) expect((await beginOne(s, SIZE)).status).toBe(200);
+    const again = await handleBackups(begin(head, SIZE), s.deps);
+    expect(again.status).toBe(200);
+    expect((await again.json() as Began).upload.id).toBe(upload.id);
+    // Another size under the same id replaces its own row, so it holds no more than before.
+    const replaced = await handleBackups(begin(head, SIZE + 1000), s.deps);
+    expect(replaced.status).toBe(200);
+    expect((await replaced.json() as Began).upload).toMatchObject({ id: upload.id, sizeBytes: SIZE + 1000 });
+    // A failed one begun again is a new hold, and the limit counts it.
+    s.store.rows.get(upload.id)!.status = 'failed';
+    expect((await beginOne(s, SIZE)).status).toBe(200);
+    expect((await handleBackups(begin(head, SIZE + 1000), s.deps)).status).toBe(429);
+  });
+
+  it('counts an upload past its week as gone', async () => {
+    const s = setup();
+    for (let i = 0; i < MAX_HELD_UPLOADS; i += 1) expect((await beginOne(s, SIZE)).status).toBe(200);
+    s.later(7 * 86_400_000 + 1);
+    expect((await beginOne(s, SIZE)).status).toBe(200);
   });
 });
 

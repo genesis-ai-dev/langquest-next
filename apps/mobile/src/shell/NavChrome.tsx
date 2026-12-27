@@ -7,7 +7,7 @@
 import { Book } from '../ui/icons';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
-import { t } from '../i18n';
+import { currentLanguage, t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
@@ -71,6 +71,8 @@ export function NavChrome(props: {
         </View>
         {/* The web app only: the language explorer, a page of its own (docs/languoids.md). */}
         {Platform.OS === 'web' ? <ExplorerLink /> : null}
+        {/* The web app only: where a person makes an access token for another app (docs/agent-api.md). */}
+        {Platform.OS === 'web' ? <ConnectButton /> : null}
       </View>
     );
   }
@@ -145,6 +147,20 @@ function ExplorerLink() {
   );
 }
 
+/** The web app's Connect button: the page that makes an access token, in a new tab and in the app's language. */
+function ConnectButton() {
+  const spot = useHelpSpot(t('shell.nav.connect'), t('org.setup.connectHelp'), () => { window.open(`/connect?lang=${currentLanguage()}`, '_blank', 'noopener'); });
+  return (
+    <Pressable testID="nav-connect" onPress={spot.onPress} accessibilityRole="link"
+      accessibilityLabel={t('shell.nav.connectNewTab')}
+      style={({ pressed }) => [styles.sideItem, styles.connect, pressed && { opacity: 0.8 }]}>
+      <Ico name="link" size={22} color={C.white} />
+      <Text style={[txt.body, { flex: 1, fontWeight: '700', color: C.white }]} numberOfLines={1}>{t('shell.nav.connect')}</Text>
+      <HelpBadge spot={spot} inset />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border, backgroundColor: C.card, paddingHorizontal: space.sm, paddingBottom: space.xs },
   tab: { flex: 1, minHeight: 64, alignItems: 'center', justifyContent: 'center', gap: 4, paddingTop: space.sm },
@@ -159,5 +175,6 @@ const styles = StyleSheet.create({
   railItem: { minHeight: target.row, alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: space.xs },
   sidebar: { width: measure.sidebar, backgroundColor: C.card, borderRightWidth: StyleSheet.hairlineWidth, borderColor: C.border, paddingHorizontal: space.md, paddingTop: space.lg, gap: space.xs },
   sidebarHead: { gap: space.sm, paddingHorizontal: space.sm, paddingBottom: space.lg, marginBottom: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.border },
-  sideItem: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: target.min, paddingHorizontal: space.md, borderRadius: radius.md }
+  sideItem: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: target.min, paddingHorizontal: space.md, borderRadius: radius.md },
+  connect: { minHeight: target.primary, marginTop: space.md, backgroundColor: C.primary }
 });

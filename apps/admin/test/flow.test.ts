@@ -43,6 +43,11 @@ const FLOW = {
 };
 
 describe('the lanes of an issue', () => {
+  it('puts a fault that a tutorial film shows in Claude\'s lane, not a person\'s', () => {
+    const m = logic.flowModel({ issue: 'LAN-1', steps: [], notes: [{ at: '2026-12-16T22:26:00Z', claude: true, thread: false }] }, 'LAN-1');
+    expect(m.boxes).toMatchObject([{ lane: 'other', titles: ['Claude\'s look at the tutorial films finds a fault of the app'] }]);
+  });
+
   it('put each agent in its own lane, by the name its note gives', () => {
     expect(['watch', 'strategist', 'research team', 'fix team', 'fix team: web researcher', 'fix reviewer', 'merge first look', 'merge proofs', 'card answers'].map(logic.flLaneOf))
       .toEqual(['watch', 'strategist', 'research', 'fix', 'web', 'reviewer', 'firstlook', 'proofs', 'other']);

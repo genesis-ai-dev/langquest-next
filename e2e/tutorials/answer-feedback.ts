@@ -24,7 +24,9 @@ export const answerFeedback: Tutorial = {
     {
       screen: 'my_work',
       // The row's name goes on past its step: "Luke 14:15–24 Feedback to hear On this device" (LAN-19, PR 389).
-      part: (page) => button(page, /Feedback to hear/),
+      // The whole row is lit, its download button too: the row's button stops short of it, and it is the next thing
+      // in the box round both. The finger taps the row's button (the first part named).
+      part: (page) => [button(page, /Feedback to hear/), button(page, /Feedback to hear/).locator('xpath=..')],
       say: 'Feedback to hear means a check came back with changes to make. Tap it.',
       tap: true,
       until: (page) => id(page, 'primary-action').waitFor({ timeout: 30_000 }),
@@ -112,7 +114,8 @@ export const answerFeedback: Tutorial = {
     },
     {
       screen: 'workspace',
-      part: (page) => page.getByText(/^Answers the Peer check feedback from/).locator('visible=true').first(),
+      // The words' row, with its green tick: the words alone left the tick in the dark.
+      part: (page) => page.getByText(/^Answers the Peer check feedback from/).locator('visible=true').first().locator('xpath=../..'),
       say: 'Version 2 answers Ruth\'s feedback.'
     },
     {

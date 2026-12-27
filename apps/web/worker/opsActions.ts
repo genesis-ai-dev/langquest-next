@@ -12,6 +12,10 @@ import { fileSuggestion } from './fileSuggestion';
 import { startRun, type RunStart, type RunWorkflow } from './startRun';
 import { CARD, PAGE, QUESTION_MAX } from '../../../server/cardQuestions';
 import { SETTING_LIMITS, type SettingKey } from '../../../server/tutorialStages';
+import { askFlow, type FlowAnswer } from './flowLaunches';
+import { askMap, followMap, stopMap } from './mapChat';
+import { actOnMap, mapDeps, parseMapAction, type MapAction, type MapDeps } from './mapActions';
+import { parseTeamAsk, sendToTeam, type TeamAsk } from './teamAsk';
 import { parseRoadmapAction, type RoadmapAction } from './roadmapActions';
 import { actOnReport, parseReportAction, type ReportAction, type ReportForIssue, type ReportMark, type ReportSource } from './reportActions';
 
@@ -56,8 +60,11 @@ type Action =
    * What an admin told Claude to do with a video, from a card on the dashboard (a comment, a screen change,
    * a film that failed or was held): a `tutorial-note` with `instruct: true`. Accepted at once (186).
    */
-  | { kind: 'tutorial-instruction'; tutorial: string; text: string; problem: string | null; language: string | null; inputs: string[] }
-  /** A person's answer to Claude's suggestion: accept or reject it (as edited), or only edit its detail. */
+  | { kind: 'tutorial-instruction'; tutorial: string; text: string; problem: string | null; language: string | null; inputs: string[]; answers?: string }
+  /**
+   * A person's answer to Claude's suggestion: accept or reject it (as edited), or only edit its detail. A reject of an
+   * accepted change that Claude could not make ends it ("Keep the video as it is").
+   */
   | { kind: 'tutorial-suggestion'; id: string; decision: 'accept' | 'reject' | 'edit'; detail: string | null; reason: string | null }
   /**
    * "Fix it": the agent team changes the app for this suggestion, as a draft pull request that merges after an admin's
@@ -91,8 +98,8 @@ type Action =
   | { kind: 'tutorial-filming'; language: string; on: boolean }
   /** How much a stage of the tutorial videos does at a time (ops.tutorial_settings), within SETTING_LIMITS. */
   | { kind: 'tutorial-setting'; key: SettingKey; value: number }
-  /** Claude's look at the tutorial videos, or the filming, started now and not at its next time. */
-  | { kind: 'tutorial-start'; what: 'look' | 'film' }
+  /** Claude's look at the tutorial videos, the filming, or Claude's look for stuck work, started now and not at its next time. */
+  | { kind: 'tutorial-start'; what: keyof typeof STARTS }
   /**
    * A developer claims a Linear issue so that no other developer works on it, or releases it
    * (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md).
@@ -121,6 +128,10 @@ type Action =
   | { kind: 'issue-info'; issues: string[] }
   /** The public roadmap: an item made or changed, or a suggestion answered (roadmapActions.ts, docs/roadmap.md). */
   | RoadmapAction
+  /** A version of a drawn map kept for the team, or a draft taken off the team's list (mapActions.ts, docs/stage-map.md). */
+  | MapAction
+  /** A change of the map's page that a person asked for in its chat, for the agent team (teamAsk.ts). */
+  | TeamAsk
   /** A report or an email on the User reports page marked, or turned into a Linear issue (reportActions.ts). */
   | ReportAction;
 
@@ -142,7 +153,7 @@ type ActionResult =
   | { ok: true; result: string; run?: RunStart; issues?: IssueInfo[] }
   | { ok: false; status: 400 | 401 | 403 | 404 | 502 | 503; error: string };
 
-interface ActionDeps {
+export interface ActionDeps extends MapDeps {
   /** Who the token is, from its verified claims and a live session; null when it is not good. */
   whoIs(token: string): Promise<{ profileId: string; aal: string | undefined } | null>;
   /** An active Global Viewer grant at this session's level (`_gv_on` refuses anything below aal2). */
@@ -163,11 +174,13 @@ interface ActionDeps {
   /** A note kept for Claude's look (`ops_tutorial_note`). */
   addNote(tutorial: string | null, text: string, by: string): Promise<void>;
   /** An admin's instruction kept as an accepted suggestion (`ops_tutorial_instruct`): its id. */
-  instruct(row: { tutorial: string; text: string; problem: string | null; language: string | null; inputs: string[] }, by: string): Promise<string>;
+  instruct(row: { tutorial: string; text: string; problem: string | null; language: string | null; inputs: string[]; answers?: string }, by: string): Promise<string>;
   /** An admin's instruction on a user issue kept for the watch (`ops_user_issue_instruct`): its id, `not_found` or `full`. */
   instructIssue(issue: string, text: string, by: string): Promise<string>;
+  /** The same on an issue this Worker just filed, which the watch does not know yet. */
+  instructNamed(issue: string, text: string, by: string): Promise<string>;
   /** The workflow that takes a message to Claude, started on main now (startRun.ts): `started`, or why not. */
-  startRun(workflow: RunWorkflow): Promise<RunStart>;
+  startRun(workflow: RunWorkflow, inputs?: Record<string, string>): Promise<RunStart>;
   /** Lines resolved by this person (`ops_line_resolve`): how many. */
   resolveLines(lines: ResolvedLine[], by: string): Promise<number>;
   /** Lines shown again by this person (`ops_line_show`): how many were resolved. */
@@ -224,8 +237,15 @@ interface ActionDeps {
 
 /** The languages that can be filmed: the app's languages, each with a YouTube channel. */
 const FILMED = new Set<string>(UI_LANGUAGES.map((l) => l.code));
-/** The workflow each start button of the Tutorial videos page runs. */
-const START_WORKFLOW = { look: 'tutorial-review.yml', film: 'tutorials.yml' } as const satisfies Record<string, RunWorkflow>;
+/** The workflow each start button of the Videos and issues map runs. */
+const STARTS = {
+  look: { workflow: 'tutorial-review.yml', inputs: undefined, name: 'tutorial_look', target: 'tutorial-review.yml' },
+  film: { workflow: 'tutorials.yml', inputs: undefined, name: 'tutorial_film', target: 'tutorials.yml' },
+  // The changes that wait for Claude, and the test films that are done: the :20 and :50 run of the same workflow.
+  change: { workflow: 'tutorial-review.yml', inputs: { changes: 'true' }, name: 'run_job', target: 'tutorial-changes' },
+  // Claude's look for stuck work on the map of the videos and the issues (stuckLook.ts).
+  stuck: { workflow: 'stuck-look.yml', inputs: undefined, name: 'run_job', target: 'stuck-look' }
+} as const satisfies Record<string, { workflow: RunWorkflow; inputs: Record<string, string> | undefined; name: string; target: string }>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TUTORIAL = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const LANGUAGE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/;
@@ -285,6 +305,7 @@ export function parseAction(input: unknown): Action | null {
   if (typeof input !== 'object' || input === null) return null;
   const kind = (input as { kind?: unknown }).kind;
   if (kind === 'roadmap-item' || kind === 'roadmap-suggestion') return parseRoadmapAction(input);
+  if (kind === 'map-save' || kind === 'map-remove') return parseMapAction(input);
   if (kind === 'report-mark' || kind === 'report-issue') return parseReportAction(input);
   const a = input as { kind?: unknown; id?: unknown; status?: unknown; key?: unknown; profile?: unknown; ok?: unknown; askFirst?: unknown };
   if (a.kind === 'feedback' && typeof a.id === 'string' && UUID.test(a.id) && (a.status === 'new' || a.status === 'seen' || a.status === 'done')) {
@@ -312,7 +333,7 @@ export function parseAction(input: unknown): Action | null {
     const key = st.key as SettingKey, value = st.value as number;
     return value >= SETTING_LIMITS[key][0] && value <= SETTING_LIMITS[key][1] ? { kind: 'tutorial-setting', key, value } : null;
   }
-  if (a.kind === 'tutorial-start' && (st.what === 'look' || st.what === 'film')) return { kind: 'tutorial-start', what: st.what };
+  if (a.kind === 'tutorial-start' && (st.what === 'look' || st.what === 'film' || st.what === 'change' || st.what === 'stuck')) return { kind: 'tutorial-start', what: st.what };
   const y = input as { code?: unknown; state?: unknown; items?: unknown };
   if (a.kind === 'youtube-connect' && typeof y.code === 'string' && /^[\x21-\x7e]{10,512}$/.test(y.code) && typeof y.state === 'string' && y.state.length <= 200) {
     return { kind: 'youtube-connect', code: y.code, state: y.state };
@@ -326,14 +347,16 @@ export function parseAction(input: unknown): Action | null {
     const tutorial = t.tutorial === null || t.tutorial === undefined ? null : typeof t.tutorial === 'string' && t.tutorial.length <= 80 && TUTORIAL.test(t.tutorial) ? t.tutorial : undefined;
     const text = optional(t.text, NOTE_MAX);
     if (tutorial === undefined || !text) return null;
-    const i = input as { instruct?: unknown; problem?: unknown; language?: unknown; inputs?: unknown };
+    const i = input as { instruct?: unknown; problem?: unknown; language?: unknown; inputs?: unknown; answers?: unknown };
     if (i.instruct === undefined || i.instruct === false) return { kind: 'tutorial-note', tutorial, text };
     const problem = optional(i.problem, PROBLEM_MAX);
     const language = i.language === undefined || i.language === null ? null : typeof i.language === 'string' && LANGUAGE.test(i.language) ? i.language : undefined;
     const inputs = i.inputs === undefined || i.inputs === null ? [] : Array.isArray(i.inputs) && i.inputs.length <= INSTRUCTION_INPUTS_MAX
       && i.inputs.every((x) => typeof x === 'string' && UUID.test(x)) ? [...new Set((i.inputs as string[]).map((x) => x.toLowerCase()))] : undefined;
-    if (i.instruct !== true || !tutorial || problem === undefined || language === undefined || !inputs) return null;
-    return { kind: 'tutorial-instruction', tutorial, text, problem, language, inputs };
+    // The stopped change it answers, which ends when the instruction's change merges (`ops_tutorial_instruct_answers`).
+    const answers = i.answers === undefined || i.answers === null ? null : typeof i.answers === 'string' && UUID.test(i.answers) ? i.answers.toLowerCase() : undefined;
+    if (i.instruct !== true || !tutorial || problem === undefined || language === undefined || !inputs || answers === undefined) return null;
+    return { kind: 'tutorial-instruction', tutorial, text, problem, language, inputs, ...(answers ? { answers } : {}) };
   }
   const done = (input as { done?: unknown }).done;
   if (a.kind === 'tutorial-reply' && typeof a.id === 'string' && UUID.test(a.id) && (done === 'posted' || done === 'none' || done === 'open')) {
@@ -352,6 +375,7 @@ export function parseAction(input: unknown): Action | null {
     const c = input as { issue?: unknown; as?: unknown };
     return typeof c.issue === 'string' && ISSUE.test(c.issue) && (c.as === 'completed' || c.as === 'canceled') ? { kind: 'issue-close', issue: c.issue, as: c.as } : null;
   }
+  if (a.kind === 'team-ask') return parseTeamAsk(input);
   if (a.kind === 'issue-new') {
     const n = input as { title?: unknown; description?: unknown; priority?: unknown; labels?: unknown; assignee?: unknown };
     const title = typeof n.title === 'string' ? n.title.trim().replace(/\s+/g, ' ') : '';
@@ -433,7 +457,7 @@ export function parseAction(input: unknown): Action | null {
  */
 export const ACTION_NAMES = [
   'agent_lesson_remove', 'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'forward_add', 'forward_remove', 'issue_change', 'issue_claim', 'issue_close', 'issue_comment',
-  'issue_info', 'issue_new', 'issue_release', 'issue_states', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
+  'issue_info', 'issue_new', 'issue_release', 'issue_states', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'map_remove', 'map_save', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
   'reply_none', 'reply_open', 'reply_posted', 'report_archived', 'report_in_progress', 'report_issue', 'report_open', 'report_resolved', 'roadmap_item', 'roadmap_suggestion', 'run_job', 'suggestion_accepted',
   'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_film', 'tutorial_look', 'tutorial_note', 'tutorial_setting', 'tutorials_publish', 'user_issue_note',
   'verification_decline', 'verification_grant', 'youtube_connect', 'youtube_start'
@@ -464,7 +488,10 @@ function nameOf(action: Action): { name: ActionName; target: string } {
     case 'line-show': return { name: 'line_shown', target: action.lines[0]!.slice(0, 100) };
     case 'tutorial-filming': return { name: action.on ? 'filming_on' : 'filming_off', target: action.language };
     case 'tutorial-setting': return { name: 'tutorial_setting', target: `${action.key}=${action.value}` };
-    case 'tutorial-start': return { name: action.what === 'look' ? 'tutorial_look' : 'tutorial_film', target: START_WORKFLOW[action.what] };
+    case 'tutorial-start': return { name: STARTS[action.what].name, target: STARTS[action.what].target };
+    case 'map-save': return { name: 'map_save', target: action.draft };
+    case 'team-ask': return { name: 'issue_new', target: 'new issue' };
+    case 'map-remove': return { name: 'map_remove', target: action.draft };
     case 'quiet-account': return { name: action.ok ? 'quiet_ok' : 'quiet_ok_undo', target: action.profile };
     // Not the address: Claude's read-only logins read ops.actions.
     case 'forward-address': return { name: action.add ? 'forward_add' : 'forward_remove', target: 'forward list' };
@@ -488,6 +515,16 @@ function nameOf(action: Action): { name: ActionName; target: string } {
 /** A code for the log from what went wrong: YouTube's reason, the issues' doors' (server/issues.ts), or the error's class. */
 const codeOf = (e: unknown) => (e instanceof YouTubeError ? e.code : e instanceof IssueError ? `issues_${e.code}`.slice(0, 80) : e instanceof Error ? e.constructor.name : 'unknown');
 
+/** Who asks, when they may: a Global Viewer on a session verified with their authenticator. */
+async function viewerOf(deps: Pick<ActionDeps, 'whoIs' | 'globalViewerOn'>, token: string): Promise<{ ok: true; profileId: string } | { ok: false; status: number; error: string }> {
+  const who = token ? await deps.whoIs(token) : null;
+  if (!who) return { ok: false, status: 401, error: 'Your sign-in ended. Sign in again.' };
+  return await deps.globalViewerOn(who.profileId, who.aal) ? { ok: true, profileId: who.profileId }
+    : { ok: false, status: 403, error: 'Only Global Viewers on a session verified with their authenticator may act here.' };
+}
+
+type MapAnswer = { ok: true; id: string; lines: ReadableStream<Uint8Array> } | { ok: false; status: number; error: string };
+
 export async function act(deps: ActionDeps, token: string, input: unknown): Promise<ActionResult> {
   const action = parseAction(input);
   if (!action) return { ok: false, status: 400, error: 'Not an action the ops dashboard may take.' };
@@ -499,6 +536,7 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
     return { ok: false, status: 403, error: 'Only Global Viewers on a session verified with their authenticator may act here.' };
   }
   try {
+    if (action.kind === 'team-ask') return await sendToTeam(deps, who.profileId, action);
     if (action.kind === 'report-mark' || action.kind === 'report-issue') return await actOnReport(deps, who.profileId, action, name, target);
     if (action.kind === 'roadmap-item') {
       const id = await deps.saveRoadmapItem(action, who.profileId);
@@ -567,8 +605,10 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
     if (action.kind === 'tutorial-instruction') {
       const { kind: _kind, ...row } = action;
       const id = await deps.instruct(row, who.profileId);
-      await deps.record({ profileId: who.profileId, action: name, target, result: 'ok', detail: `instruction:${id}` });
-      return { ok: true, result: 'instructed' };
+      // The run that makes the changes starts at once, as Run now does, so the person does not wait for :20 or :50.
+      const run = await deps.startRun(STARTS.change.workflow, STARTS.change.inputs).catch((): RunStart => 'error');
+      await deps.record({ profileId: who.profileId, action: name, target, result: 'ok', detail: `instruction:${id}:run:${run}` });
+      return { ok: true, result: 'instructed', run };
     }
     if (action.kind === 'user-issue-note') {
       const answer = await deps.instructIssue(action.issue, action.text, who.profileId);
@@ -654,13 +694,14 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
       await deps.record({ profileId: who.profileId, action: name, target, result: 'ok' });
       return { ok: true, result: answer };
     }
+    if (action.kind === 'map-save' || action.kind === 'map-remove') return await actOnMap(deps, who.profileId, action, name, target);
     if (action.kind === 'tutorial-setting') {
       await deps.setSetting(action.key, action.value, who.profileId);
       await deps.record({ profileId: who.profileId, action: name, target, result: 'ok' });
       return { ok: true, result: 'set' };
     }
     if (action.kind === 'tutorial-start') {
-      const run = await deps.startRun(START_WORKFLOW[action.what]).catch((): RunStart => 'error');
+      const run = await deps.startRun(STARTS[action.what].workflow, STARTS[action.what].inputs).catch((): RunStart => 'error');
       await deps.record({ profileId: who.profileId, action: name, target, result: run === 'started' ? 'ok' : 'refused', detail: run });
       return run === 'started' ? { ok: true, result: 'started' } : { ok: false, status: 502, error: `GitHub did not start it (${run}). It starts at its next time.` };
     }
@@ -798,7 +839,7 @@ export async function instructIssue(issue: string, text: string, by: string,
 }
 
 /** The service-role wiring of `act`, for the entrypoint. */
-function actionDeps(env: Env): ActionDeps {
+export function actionDeps(env: Env): ActionDeps {
   const db = () => serviceClient(env);
   return {
     whoIs: async (token) => {
@@ -823,7 +864,7 @@ function actionDeps(env: Env): ActionDeps {
       return data === true;
     },
     runJob: (key) => env.JOBS.get(env.JOBS.idFromName(key)).run({}),
-    startRun: (workflow) => startRun(env.OPS_RUN_GITHUB_TOKEN, workflow),
+    startRun: (workflow, inputs) => startRun(env.OPS_RUN_GITHUB_TOKEN, workflow, fetch, inputs),
     decideVerification: async (id, grant, profileId) => {
       const { data, error } = await db().rpc('org_verification_decide', { p_request: id, p_grant: grant, p_by: profileId });
       if (error) throw new Error(`org_verification_decide: ${error.message}`);
@@ -887,6 +928,7 @@ function actionDeps(env: Env): ActionDeps {
       const { error } = await db().rpc('ops_tutorial_setting_set', { p_key: key, p_value: value, p_by: by });
       if (error) throw new Error(`ops_tutorial_setting_set: ${error.message}`);
     },
+    ...mapDeps((fn, args) => db().rpc(fn, args)),
     markReport: async (source, id, mark, by) => {
       const { data, error } = await db().rpc('ops_report_mark', { p_source: source, p_item: id, p_mark: mark, p_by: by });
       if (error) throw new Error(`ops_report_mark: ${error.message}`);
@@ -913,11 +955,21 @@ function actionDeps(env: Env): ActionDeps {
       if (error) throw new Error(`ops_quiet_account_mark: ${error.message}`);
       return String(data);
     },
-    instruct: async ({ tutorial, text, problem, language, inputs }, by) => {
+    instruct: async ({ tutorial, text, problem, language, inputs, answers }, by) => {
       const { data, error } = await db().rpc('ops_tutorial_instruct', {
         p_tutorial: tutorial, p_language: language, p_problem: problem, p_text: text, p_inputs: inputs, p_by: by
       });
       if (error) throw new Error(`ops_tutorial_instruct: ${error.message}`);
+      // The instruction is kept already: without the link its change is made all the same, so a failure is only logged.
+      if (answers) {
+        const linked = await db().rpc('ops_tutorial_instruct_answers', { p_id: String(data), p_answers: answers });
+        if (linked.error) console.error(`ops_tutorial_instruct_answers: ${linked.error.message}`);
+      }
+      return String(data);
+    },
+    instructNamed: async (issue, text, by) => {
+      const { data, error } = await db().rpc('ops_user_issue_instruct', { p_issue: issue, p_text: text, p_by: by, p_named: true });
+      if (error) throw new Error(`ops_user_issue_instruct: ${error.message}`);
       return String(data);
     },
     instructIssue: async (issue, text, by) => await instructIssue(issue, text, by, async (args) => {
@@ -982,5 +1034,44 @@ function actionDeps(env: Env): ActionDeps {
 export class OpsActions extends WorkerEntrypoint<Env> {
   async perform(token: string, action: unknown): Promise<ActionResult> {
     return act(actionDeps(this.env), token, action);
+  }
+
+  /**
+   * The chat on the map of the videos and the issues (mapChat.ts): a question kept and its GitHub machine started; then
+   * the answer's lines as they come, from line `from` on; and the person's Stop. It changes nothing in the database.
+   */
+  async mapAsk(token: string, question: unknown): Promise<MapAnswer> {
+    const who = await viewerOf(actionDeps(this.env), token);
+    if (!who.ok) return who;
+    const id = await askMap(this.env, who.profileId, question);
+    return id ? await this.mapFollow(token, id, 0) : { ok: false, status: 400, error: 'Not a question.' };
+  }
+
+  async mapFollow(token: string, id: string, from: number): Promise<MapAnswer> {
+    const who = await viewerOf(actionDeps(this.env), token);
+    if (!who.ok) return who;
+    const lines = await followMap(this.env, who.profileId, id, from);
+    return lines ? { ok: true, id, lines } : { ok: false, status: 404, error: 'This question is not here any more. Send it again.' };
+  }
+
+  /**
+   * "Apply" on that map (flowLaunches.ts): where the draft is that becomes the approved flow (`input` null), or a check
+   * started, the change approved, or all of it stopped. The last three are in the log of actions, as `map_save` of the flow.
+   */
+  async mapFlow(token: string, input: unknown): Promise<FlowAnswer> {
+    const deps = actionDeps(this.env);
+    const who = await viewerOf(deps, token);
+    if (!who.ok) return who;
+    const answer = await askFlow(this.env, who.profileId, input);
+    const does = (input as { do?: unknown } | null)?.do;
+    if (input !== null && (does === 'check' || does === 'approve' || does === 'stop')) {
+      await deps.record({ profileId: who.profileId, action: 'map_save', target: 'the approved flow', result: answer.ok ? 'ok' : 'refused', detail: `flow_${does}${answer.ok && answer.launch ? `:${answer.launch.id}` : ''}` });
+    }
+    return answer;
+  }
+
+  async mapStop(token: string, id: string): Promise<void> {
+    const who = await viewerOf(actionDeps(this.env), token);
+    if (who.ok) await stopMap(this.env, who.profileId, id);
   }
 }

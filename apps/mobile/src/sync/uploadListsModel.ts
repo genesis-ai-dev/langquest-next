@@ -58,11 +58,11 @@ export function dayKind(start: number, now: number): 'today' | 'yesterday' | 'da
   return start === startOfDay(today - 1) ? 'yesterday' : 'date';
 }
 
-/** A row's line in "Waiting to upload": "0 of 1 recording uploaded", saved on this device, or the things done about no passage. */
-export function waitingRowWords(r: WaitingRow): string {
+/** A row's line in "Waiting to upload": "0 of 1 recording uploaded", or how many things done about no passage; none for a passage that only waits, which the fold's own line says is saved here. */
+export function waitingRowWords(r: WaitingRow): string | null {
   if (r.unitId === null) return t('uploads.changesWaiting', { count: r.changes });
   if (r.recordings) return t('uploads.recordingsUploaded', { uploaded: r.recordings.of - r.recordings.waiting, count: r.recordings.of });
-  return t('uploads.savedHere');
+  return null;
 }
 
 /** One line of "Uploaded": the time, and the recordings that went; the row already names the passage. */

@@ -1,7 +1,8 @@
 import { downloadPartsOf, partsTotal, type DownloadParts } from '../src/sync/bookDownloadModel';
 import type { KeptOffline } from '../src/sync/offlineText';
+import { materialSum } from './materialSum';
 import {
-  askedLibraryOf, askedUnitsOf, bestStocked, bibleAudioLater, bookOfferOf, heardWithSession, holdersOf, inRangeNow, meetingWith, partsFromTeammate, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_TEXT_SETTLE_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
+  needsSettled, askedLibraryOf, askedUnitsOf, bestStocked, bibleAudioLater, bookOfferOf, byStock, comingAlready, heardWithSession, holdersOf, inRangeNow, meetingWith, partsFromTeammate, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_TEXT_SETTLE_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
   SAVE_DOWNLOAD_WORDS, saveAskDue, saveShareDue, saveComplete, saveDownloadWords, saveNow, saveProgressOf, saveRest, saveTextAre, saveTextFrom, saveTextWaits, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer,
   type TransferRoomEvent
 } from '../src/nearby/nearbySaveModel';
@@ -197,6 +198,28 @@ describe('a save, as the room\'s sessions go', () => {
     expect(saveNow(cut, NOW + 60_000 + NEARBY_SAVE_WAIT_MS, false, NOW + 60_000)?.phase).toBe('gone');
   });
 
+  // Carl's test of three phones, 2026-12-23: a phone waited three minutes while the other two shared, and nothing said why.
+  it('its teammate busy with another phone, it waits and says so, until a session with that teammate', () => {
+    const busy = saveAfter(save({ phase: 'moving' }), { t: 'busy', key: 'sam' }, NOW + 5, false);
+    expect(busy).toMatchObject({ phase: 'waiting', at: NOW + 5, busy: true });
+    expect(saveAfter(save(), { t: 'busy', key: 'ana' }, NOW, false)).not.toHaveProperty('busy');
+    expect(saveDownloadWords('waiting', false, undefined, busy.busy)).toEqual({ title: 'nearby.save.waitingTitle', sub: 'nearby.save.busySub' });
+    // Another teammate's session, or the room stopping, is no word on this one.
+    expect(saveAfter(busy, { t: 'session', tag: 't-ana' }, NOW, false).busy).toBe(true);
+    expect(saveAfter(busy, { t: 'session', tag: 't-sam' }, NOW, false)).not.toHaveProperty('busy');
+    expect(saveAfter(busy, ended({ how: 'dropped' }), NOW, false)).not.toHaveProperty('busy');
+    expect(saveDownloadWords('moving', false, undefined, true).sub).toBe('nearby.save.keepClose');
+  });
+
+  // The test of 2026-12-24 (docs/nearby-stability-plan.md): sessions give way to a phone that waits.
+  it('its turn over, it waits for the same phone, which now shares with another, and is not partial', () => {
+    const over = saveAfter(save({ phase: 'moving' }), { ...ended({ how: 'done' }), turn: true } as Parameters<typeof saveAfter>[1], NOW + 5, false);
+    expect(over).toMatchObject({ phase: 'waiting', at: NOW + 5, busy: true });
+    expect(saveAfter(over, { t: 'session', tag: 't-sam' }, NOW + 9, false)).toMatchObject({ phase: 'moving' });
+    // Everything came all the same: done.
+    expect(saveAfter(save({ phase: 'moving' }), { ...ended({ how: 'done' }), turn: true } as Parameters<typeof saveAfter>[1], NOW, true).phase).toBe('done');
+  });
+
   it('an ended save hears nothing more', () => {
     const done = save({ phase: 'done' });
     expect(saveAfter(done, { t: 'session', tag: 't-sam' }, NOW, false)).toBe(done);
@@ -311,6 +334,27 @@ describe('whose phone a kept book is added to from', () => {
     expect(bestStocked(near, lists)?.key).toBe('sam');
     expect(bestStocked(near, new Map())).toEqual({ key: 'ana', tag: 't-ana', profileId: 'p-ana' });
     expect(bestStocked(new Map(), lists)).toBeNull();
+    expect(byStock(near, lists).map((h) => h.key)).toEqual(['sam', 'ana', 'cy']);
+  });
+});
+
+// Carl's test of three phones, 2026-12-23: a book kept on the carrier's phone was filling from the iPhone, and its card
+// offered "Download from …'s phone" in place of its progress. Why: a tap there asks for what is coming already.
+describe('a book whose files are coming already is offered no download', () => {
+  const meeting = (got: number): TeammateTransfer => ({ phase: 'meeting', key: 'sam', tag: 't-sam', profileId: 'p-sam', got, lastFileAt: got > 0 ? NOW : null, at: NOW });
+  const book = ['GEN.1', 'GEN.2'];
+
+  it('only once a file has come, with every passage kept, and while the session goes on', () => {
+    expect(comingAlready(book, new Set(book), meeting(1))).toBe(true);
+    expect(comingAlready(book, new Set(book), meeting(0))).toBe(false);
+    expect(comingAlready(book, new Set(book), { ...meeting(9), phase: 'cut' })).toBe(false);
+    expect(comingAlready(book, new Set(book), null)).toBe(false);
+  });
+
+  it('a book not kept, or kept in part, is still offered: a download adds the passages a session does not ask for', () => {
+    expect(comingAlready(book, new Set(), meeting(9))).toBe(false);
+    expect(comingAlready(book, new Set(['GEN.1']), meeting(9))).toBe(false);
+    expect(comingAlready([], new Set(book), meeting(9))).toBe(false);
   });
 });
 
@@ -454,6 +498,12 @@ describe('what the quiet room is doing for this phone\'s files', () => {
     expect(transferWords(capped!)).toEqual({ title: 'nearby.transfer.cappedTitle', sub: 'nearby.transfer.cappedSub', retry: true });
   });
 
+  it('a session that ended for a phone that waits says the rest comes after, and offers no try, which would take its place', () => {
+    const turn = run([session, ended({ got: 40, turn: true })]);
+    expect(turn).toMatchObject({ phase: 'turn', got: 40 });
+    expect(transferWords(turn!)).toEqual({ title: 'nearby.transfer.cappedTitle', sub: 'nearby.save.busySub', retry: false });
+  });
+
   it('no room says so before anything else, and offers no try, which would not change it', () => {
     const full = run([session, ended({ noRoom: true, cut: true, capped: true })]);
     expect(full?.phase).toBe('noRoom');
@@ -506,16 +556,17 @@ describe('a save counts what its teammate\'s phone can bring', () => {
   // GEN.1: held whole there; two guide files, a key word's recording and a library Bible's chapter still to come, of which
   // that phone named one guide file and the recording. GEN.2: not held there; a guide file to come it did not name.
   const counted = new Map([
-    ['GEN.1', unit({ audio: 4, here: 1, studyBy: { guides: { here: 1, total: 3 }, helps: { here: 0, total: 1 }, videos: NO }, refTotal: 1 })],
-    ['GEN.2', unit({ audio: 3, studyBy: { guides: { here: 2, total: 3 }, helps: NO, videos: NO } })]
+    ['GEN.1', unit({ audio: 4, here: 1, toFetch: 1, notSent: 2, studyBy: { guides: { here: 1, total: 3 }, helps: { here: 0, total: 1 }, videos: NO }, refTotal: 1 })],
+    ['GEN.2', unit({ audio: 3, toFetch: 3, studyBy: { guides: { here: 2, total: 3 }, helps: NO, videos: NO } })]
   ]);
   const lacking = new Map([['GEN.1', ['g1aaaa', 'g2bbbb', 'h1cccc', 'a1dddd']], ['GEN.2', ['g3eeee']]]);
   const parts = new Map([['GEN.1', ['guides', 'guides', 'helps', 'bible-audio'] as const], ['GEN.2', ['guides'] as const]]);
   const holds = { units: new Set(['GEN.1']), library: new Set(['g1', 'h1']), lacking, parts, prefix: (k: string) => k.slice(0, 2) };
-  const all = (c: ReadonlyMap<string, KeptOffline>) => downloadPartsOf(['GEN.1', 'GEN.2'], c) as DownloadParts;
+  const all = (c: ReadonlyMap<string, KeptOffline>) => downloadPartsOf(['GEN.1', 'GEN.2'], c, materialSum(c)) as DownloadParts;
 
   it('counts the files here, and of those to come only the ones that phone said it holds', () => {
-    expect(partsTotal(all(counted))).toEqual({ here: 4, total: 17 });
+    // The server cannot bring the two recordings nobody has uploaded; that phone, which holds the whole passage, can.
+    expect(partsTotal(all(counted))).toEqual({ here: 4, total: 15 });
     const p = partsFromTeammate(all(counted), ['GEN.1', 'GEN.2'], counted, holds);
     expect(p.recordings).toEqual({ here: 1, total: 4 });
     expect(p.types).toEqual({ guides: { here: 3, total: 4 }, helps: { here: 0, total: 1 }, 'bible-audio': NO, 'bible-text': NO, videos: NO });
@@ -525,7 +576,7 @@ describe('a save counts what its teammate\'s phone can bring', () => {
   });
 
   it('counts a file that phone did not name once it comes all the same, in its row and in the whole', () => {
-    const came = new Map(counted).set('GEN.2', unit({ audio: 3, studyBy: { guides: { here: 3, total: 3 }, helps: NO, videos: NO } }));
+    const came = new Map(counted).set('GEN.2', unit({ audio: 3, toFetch: 3, studyBy: { guides: { here: 3, total: 3 }, helps: NO, videos: NO } }));
     const p = partsFromTeammate(all(came), ['GEN.1', 'GEN.2'], came, { ...holds, lacking: new Map(lacking).set('GEN.2', []) });
     expect(p.types.guides).toEqual({ here: 4, total: 5 });
     expect(partsTotal(p)).toEqual({ here: 5, total: 10 });
@@ -534,5 +585,23 @@ describe('a save counts what its teammate\'s phone can bring', () => {
   it('of a phone that never said what it holds, counts what came', () => {
     const p = partsFromTeammate(all(counted), ['GEN.1', 'GEN.2'], counted, { ...holds, units: undefined, library: undefined });
     expect(partsTotal(p)).toEqual({ here: 4, total: 4 });
+  });
+});
+
+// Carl's test of three phones, 2026-12-23: a session brings a book's guide texts, and their pictures and audio are to come in
+// it too. Why: which files the kept passages need is worked out a while after the text, so asked at once a session finds none.
+describe('what the kept passages need of the text a session just brought', () => {
+  const at = (over: Partial<Parameters<typeof needsSettled>[0]> = {}) => needsSettled({ waitedMs: NEARBY_SAVE_TEXT_SETTLE_MS, kept: 40, workedOut: 40, quietMs: 5_000, ...over });
+
+  it('is worked out once every passage is, nothing changed for a moment, and the passes that begin late have begun', () => {
+    expect(at()).toBe(true);
+    expect(at({ waitedMs: NEARBY_SAVE_TEXT_SETTLE_MS - 1 })).toBe(false);
+    expect(at({ workedOut: 39 })).toBe(false);
+    expect(at({ quietMs: 500 })).toBe(false);
+  });
+
+  it('is not waited for past half a minute, for a guide nobody here holds, nor by a phone that keeps no passage', () => {
+    expect(at({ workedOut: 3, waitedMs: NEARBY_SAVE_SETTLE_MS })).toBe(true);
+    expect(at({ kept: 0, workedOut: 0, waitedMs: 0 })).toBe(true);
   });
 });

@@ -198,6 +198,9 @@ export type LibraryChoice =
   | { key: string; source: 'ours'; item: LibraryItemView; name: string; hash: string; label?: Label }
   | { key: string; source: 'shared'; shared: SharedItem; name: string; hash: string; label?: Label };
 
+/** The key of one of this organization's own items among the choices. */
+export const oursKey = (itemId: string) => `ours:${itemId}`;
+
 /** What a choice is called in the language showing. */
 export const choiceName = (c: LibraryChoice) => c.label?.name ?? c.name;
 
@@ -213,7 +216,7 @@ export function libraryChoices(
   const labelled = (label: Label | null) => (label ? { label } : {});
   const own: LibraryChoice[] = ours
     .filter((it) => !it.archived && it.current)
-    .map((item) => ({ key: `ours:${item.itemId}`, source: 'ours', item, name: item.name, hash: item.current!, ...labelled(itemLabel(labels, item)) }));
+    .map((item) => ({ key: oursKey(item.itemId), source: 'ours', item, name: item.name, hash: item.current!, ...labelled(itemLabel(labels, item)) }));
   const rank = (s: SharedItem) => (s.org_id === STARTER_TEMPLATE.orgId ? (s.name === preferred ? 0 : 1) : 2);
   const others: LibraryChoice[] = shared
     .filter((s) => !library[followerItemId(library, s.org_id, s.item_id)] && s.latest_hash)

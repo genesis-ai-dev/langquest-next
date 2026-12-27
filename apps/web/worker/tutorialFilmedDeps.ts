@@ -1,6 +1,7 @@
 import { serviceClient, type Env } from './env';
 import type { FilmedDeps } from './tutorialFilmed';
-import { settingsOf, type TutorialSettings } from '../../../server/tutorialStages';
+import { openItems } from '../../../server/tutorialRefilm';
+import { settingsOf, VIDEO_TRIES, type TutorialSettings } from '../../../server/tutorialStages';
 
 /** How much each stage does at a time, as the dashboard set it; the defaults when the database does not answer, so no run stops for it. */
 export async function tutorialSettings(env: Env): Promise<TutorialSettings> {
@@ -23,6 +24,12 @@ export function filmedDeps(env: Env, verify: FilmedDeps['verify']): FilmedDeps {
       if (error) throw new Error(`ops_tutorial_filming_languages: ${error.message}`);
       return (data as string[]) ?? [];
     },
-    atOnce: async () => (await tutorialSettings(env)).filmLanguages
+    atOnce: async () => (await tutorialSettings(env)).filmLanguages,
+    open: async () => {
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_review_state');
+      if (error) console.error(`ops_tutorial_review_state: ${error.message}`);
+      const suggestions = (data as { suggestions?: Parameters<typeof openItems>[0] } | null)?.suggestions;
+      return error || !suggestions ? null : openItems(suggestions, VIDEO_TRIES);
+    }
   };
 }

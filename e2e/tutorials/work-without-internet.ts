@@ -107,7 +107,7 @@ export const workWithoutInternet: Tutorial = {
     },
     {
       screen: 'workspace',
-      part: (page) => cloud(page, /^Offline, [\d,]+ to send$/),
+      part: (page) => cloud(page, /^Offline, [\d,]+ passages? waiting to upload$/),
       say: 'The number on the cloud says how much waits to upload.',
       stay: 0
     },

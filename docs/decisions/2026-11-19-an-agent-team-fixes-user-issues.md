@@ -100,3 +100,22 @@ the local stack, the web search, a list of sites and a web researcher, as its
 own Linux user behind a firewall, and 150 minutes; it still holds no key but
 Claude's, and the jobs `check`, `vet` and `open` and the gate are unchanged
 (`docs/decisions/2026-12-14-the-fix-team-works-like-a-coding-thread.md`).
+
+Amended (2026-12-24, Caleb Koster): when the checks of such a fix fail and its
+branch is behind main, Claude merges main in before anything else. Until now
+it ran the failed jobs again, which tests the same old main, and then asked
+the manager for a change. On 2026-12-23 a fix that kept every part of the rule
+(PR 1487) failed a check only because its main was older than a server call of
+the app; the manager found nothing to change, and the fix waited for a
+developer after 2 tries. Still at most 3 tries, and the same gate.
+
+Amended (2026-12-24, Caleb Koster): the mode is not a file of its own any
+more. What merges with no person is the check "May it merge with no person?"
+of the approved flow, `scripts/flow.json`, which the map on the ops dashboard
+draws (`docs/decisions/2026-12-24-the-approved-flow-runs-the-agents.md`). The
+rule is the same: each fix waits for a developer, but those of two kinds.
+
+Amended (2026-12-26, Caleb Koster): a fix that merges
+without a person may also change a numbered UI test, its helpers, the list of
+UI tests, and raise the web app's size limit by at most 1,000 bytes
+(`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).

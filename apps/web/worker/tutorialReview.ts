@@ -1,4 +1,4 @@
-import { parseFixUpdates, parseReview, PICTURE_FILE, PICTURE_MAX, REPOSITORY, ReviewError, type FixedElsewhere, type FixUpdate, type Refilmed, type Review } from '../../../server/tutorialFeedback';
+import { parseFixUpdates, parseReview, PICTURE_FILE, PICTURE_MAX, REPOSITORY, ReviewError, type FixedElsewhere, type FixPlan, type FixUpdate, type Refilmed, type Review } from '../../../server/tutorialFeedback';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { DbError } from '../../../server/dbError';
 import { BadDigest, fromService, type BlobBucket } from './blobs';
@@ -11,14 +11,15 @@ import { tutorialSettings } from './tutorialFilmedDeps';
  * The door Claude's nightly look at the tutorial videos' feedback uses
  * (.github/workflows/tutorial-review.yml, docs/tutorial-videos.md
  * "Feedback", decisions.md 186): `GET /api/tutorial-review` is what is open
- * (`ops_tutorial_review_state`, with `settings`: how many films it answers at a time), `POST` what the look made
+ * (`ops_tutorial_review_state`, with `settings`: how many films it answers at a time, and `notUp`: the videos not on YouTube), `POST` what the look made
  * (server/tutorialFeedback.ts `Review`, checked, then `ops_tutorial_reviewed`).
  * The same workflow's fix jobs (decisions.md 186, amended 2026-11-13) use
  * `GET /api/tutorial-review/fixes`, the accepted changes that wait for Claude
  * and the draft pull requests that wait for a person (`ops_tutorial_fixes`),
  * and `POST` there, where each fix is now (`FixUpdate`, `ops_tutorial_fixed`), and which fixes in the app
  * merged and had their video sent to be filmed again (`Refilmed`, `ops_tutorial_app_refilmed`), and which
- * changes that failed a pull request of their own fixed (`FixedElsewhere`, `ops_tutorial_fixed_elsewhere`).
+ * changes that failed a pull request of their own fixed (`FixedElsewhere`, `ops_tutorial_fixed_elsewhere`), and the
+ * steps Claude chose for each instruction it starts (`FixPlan`, `ops_tutorial_fix_steps`).
  * Before its look, the workflow sends each picture the look names (decisions.md
  * 186, amended 2026-11-17): `PUT /api/tutorial-review/pictures/<sha256>.<png|jpg>`,
  * kept in the blobs bucket by its bytes' hash and served to anyone at
@@ -51,7 +52,7 @@ export interface ReviewDeps {
   state(): Promise<unknown>;
   reviewed(review: Review): Promise<{ review: number; code: number; looked: number; suggested: number; skipped: number }>;
   record(run: JobRun): Promise<void>;
-  /** `ops_tutorial_fixes`: the accepted changes that wait for Claude, as many as one fix run takes (ops.tutorial_settings), and the draft pull requests that wait for a person. */
+  /** `ops_tutorial_fixes`: the accepted changes that wait for Claude, how many videos one fix run takes (`fixChanges`, ops.tutorial_settings), and the draft pull requests that wait for a person. */
   fixes(): Promise<unknown>;
   /**
    * `ops_tutorial_fixed`: 'ok', 'not_found' or 'refused'. With `app` (the cause is in the app), and 'ok', the
@@ -62,6 +63,8 @@ export interface ReviewDeps {
   refilmed(r: Refilmed): Promise<string>;
   /** `ops_tutorial_fixed_elsewhere`: a pull request of its own fixed a change that failed. 'ok', 'not_found' or 'refused'. */
   fixedElsewhere(r: FixedElsewhere): Promise<string>;
+  /** `ops_tutorial_fix_steps`: what Claude reads an instruction as, and its steps. 'ok', or 'refused' when this run does not have it. */
+  plan(p: FixPlan, runUrl: string): Promise<string>;
   /** The blobs bucket, where the look's pictures are kept; without it a picture is refused (503). */
   pictures?: BlobBucket | undefined;
   now(): number;
@@ -129,7 +132,9 @@ async function fixes(request: Request, deps: ReviewDeps, run: GithubRun): Promis
   for (const r of sent.refilmed) refilmed.push(await deps.refilmed(r));
   const fixedElsewhere: string[] = [];
   for (const r of sent.fixedElsewhere) fixedElsewhere.push(await deps.fixedElsewhere(r));
-  return json(200, { results, refilmed, fixedElsewhere });
+  const plans: string[] = [];
+  for (const p of sent.plans) plans.push(await deps.plan(p, sent.runUrl));
+  return json(200, { results, refilmed, fixedElsewhere, plans });
 }
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -193,9 +198,11 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
   return {
     verify,
     state: async () => {
-      const [{ data, error }, settings] = await Promise.all([serviceClient(env).rpc('ops_tutorial_review_state'), tutorialSettings(env)]);
+      const [{ data, error }, settings, none] = await Promise.all([serviceClient(env).rpc('ops_tutorial_review_state'), tutorialSettings(env), serviceClient(env).rpc('ops_tutorials_not_up')]);
       if (error) throw new DbError('ops_tutorial_review_state', error.code, `ops_tutorial_review_state: ${error.message}`);
-      return { ...(data as object), settings };
+      // Without the list the look still runs, in its other order.
+      if (none.error) console.error(`ops_tutorials_not_up: ${none.error.message}`);
+      return { ...(data as object), settings, notUp: (none.data as unknown) ?? [] };
     },
     reviewed: async (review) => {
       const { data, error } = await serviceClient(env).rpc('ops_tutorial_reviewed', { p: review });
@@ -207,9 +214,11 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
     },
     fixes: async () => {
       const { fixChanges } = await tutorialSettings(env);
-      const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixes', { p_limit: fixChanges });
+      // One change mends all of a video's problems, so the fix run groups them and takes that many videos
+      // (scripts/tutorial-review-group.mjs); the function gives 10 changes at most.
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixes', { p_limit: 10 });
       if (error) throw new Error(`ops_tutorial_fixes: ${error.message}`);
-      return data;
+      return { ...(data as object), fixChanges };
     },
     fixed: async (u, runUrl) => {
       const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixed', { p_id: u.id, p_state: u.state, p_pr: u.pr, p_run: runUrl, p_note: u.note });
@@ -217,7 +226,7 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
       // A change Claude could not make waits on a person: its problem gets its issue now, as a new one does.
       if (data === 'ok' && u.state === 'failed' && !u.app) await fileProblems(serviceClient(env), 3).catch((e: unknown) => console.error(`tutorial problems to issues: ${e instanceof Error ? e.name : 'unknown'}`));
       if (data !== 'ok' || !u.app) return data as string;
-      // The cause is in the app: the agent team fixes it, as if the admin who said yes had tapped Fix it.
+      // The cause is in the app: the agent team fixes it, as if the admin who said yes had tapped Fix it, or on Claude's own finding.
       const handed = await serviceClient(env).rpc('ops_tutorial_fix_to_app', { p_id: u.id });
       if (handed.error) throw new Error(`ops_tutorial_fix_to_app: ${handed.error.message}`);
       if (handed.data !== 'handed') return `ok:${String(handed.data)}`;
@@ -233,6 +242,11 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
     fixedElsewhere: async (r) => {
       const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixed_elsewhere', { p_id: r.id, p_pr: r.pr, p_merged_at: r.mergedAt, p_file: r.file });
       if (error) throw new Error(`ops_tutorial_fixed_elsewhere: ${error.message}`);
+      return data as string;
+    },
+    plan: async (p, runUrl) => {
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_fix_steps', { p_id: p.id, p_run: runUrl, p_kind: p.kind ?? '', p_steps: p.steps });
+      if (error) throw new Error(`ops_tutorial_fix_steps: ${error.message}`);
       return data as string;
     },
     record: jobRunSink(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY),

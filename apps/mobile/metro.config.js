@@ -71,9 +71,17 @@ config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
 // publishes the fix (test/freezeShim.test.ts says when).
 const FREEZE = path.join(__dirname, 'src/shell/freeze.tsx');
 const resolveBefore = config.resolver.resolveRequest;
+// The web build that films the tutorials (FILM_PHONE=1, film/README.md) takes a phone's own screens, and stand-ins for
+// what a browser has none of, where film/swaps.cjs says so. What people open is never built so (scripts/export-web.mjs).
+const FILM = path.join(__dirname, 'film');
+const swaps = process.env.FILM_PHONE === '1' ? require('./film/swaps.cjs') : {};
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === 'react-freeze') return { type: 'sourceFile', filePath: FREEZE };
-  return (resolveBefore ?? context.resolveRequest)(context, moduleName, platform);
+  const found = (resolveBefore ?? context.resolveRequest)(context, moduleName, platform);
+  if (platform !== 'web' || found.type !== 'sourceFile') return found;
+  const swap = swaps[path.relative(__dirname, found.filePath)];
+  // A film module names the module it stands in for to build on it, so what it asks for is what it gets.
+  return swap && !context.originModulePath.startsWith(FILM + path.sep) ? { type: 'sourceFile', filePath: path.join(__dirname, swap) } : found;
 };
 
 // A web export numbers its modules by their paths, so a file of it changes

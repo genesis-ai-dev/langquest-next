@@ -3,6 +3,7 @@ import { page } from '../src/page';
 import { ASK_LOGIC, ASK_SCRIPT } from '../src/pageAsk';
 import { OVERVIEW_SCRIPT } from '../src/pageOverview';
 import { SUMMARY_SCRIPT } from '../src/pageSummary';
+import { LIVE_SCRIPT } from '../src/pageLive';
 import { SEND_LOGIC } from '../src/pageSends';
 import { ISSUE_LOGIC } from '../src/pageIssues';
 
@@ -32,6 +33,7 @@ const draw = new Function(`
   const setInterval = () => 0;
   ${SEND_LOGIC}
   ${ISSUE_LOGIC}
+  ${LIVE_SCRIPT}
   ${ASK_LOGIC}
   ${ASK_SCRIPT}
   return { askTalk, drawAskTop, SENDS, set: (q) => { QUESTIONS = q; }, tellSendOf };
@@ -99,6 +101,20 @@ describe('Ask Claude on every card (pageAsk.ts)', () => {
     expect(html).toContain('data-ask-title="R2 class A &#34;operations&#34;"');
     expect(html).toContain('>Ask Claude</button>');
     expect(html).toContain('Ask another question');
+  });
+
+  it('shows where Claude is with a question that waits: each step, a clock, and the usual time', () => {
+    const at = new Date(Date.now() - 60_000).toISOString();
+    const answered = (min: number) => ({ at: '2026-11-23T23:00:00Z', text: 'x', state: 'answered', answeredAt: `2026-11-23T23:${min}:00Z`, answer: 'y' });
+    draw.set({ 'page:jobs': [{ at, text: 'What runs now?', who: 'Caleb', state: 'waiting' }], 'line:a': [answered(10), answered(12), answered(20)] });
+    const html = draw.askTalk('page:jobs', 'jobs', 'Automatic jobs');
+    expect(html).toContain('<div class="ilive" data-live="ask:page:jobs"');
+    expect(html).toContain('Claude starts on it at about 10:05.');
+    expect(html).toContain('A GitHub machine gets ready');
+    expect(html).toContain('Usually ready in about 12 min.');
+    // Too old for a live read: the words, as before.
+    draw.set({ 'page:jobs': [{ at: '2026-11-23T23:00:00Z', text: 'What runs now?', who: 'Caleb', state: 'waiting' }] });
+    expect(draw.askTalk('page:jobs', 'jobs', 'Automatic jobs')).not.toContain('data-live');
   });
 
   it('keeps the box shut while a question goes, and gives the reason when it was not sent', () => {

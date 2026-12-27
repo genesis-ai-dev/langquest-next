@@ -28,6 +28,7 @@ const FILE_OUTCOMES = new Set<string>(['not-a-backup', 'newer', 'unfinished', 'd
 export function uploadErrorLine(code: string | undefined): string {
   if (code === 'not-allowed') return t('backup.upload.notAllowed');
   if (code === 'busy') return t('backup.upload.busy');
+  if (code === 'too-many') return t('backup.upload.tooMany');
   if (code === 'size' || code === 'too-long') return t('backup.outcome.not-a-backup');
   if (code && FILE_OUTCOMES.has(code)) return t(`backup.outcome.${code as Exclude<BackupOutcome, 'ok'>}`);
   return t('backup.upload.again');

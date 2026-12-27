@@ -12,7 +12,7 @@ fixture and the role matrix apply to every test here. Decision 71's second
 amendment (8 October) is the specification for these screens.
 
 Code under test: `src/screens/review.tsx` (ReviewCapture),
-`src/simple/{review,reviewVoice,btWorkspace}.tsx`, `src/reviewing/*`,
+`src/reviewing/*`, `src/recording/btWorkspace.tsx` and `useBackTranslation*.ts`,
 `src/screens/passage.tsx` (ReviewDetail, KeepPage) and
 `src/screens/translate.tsx` (Workspace when answering feedback).
 
@@ -225,6 +225,19 @@ Expected:
 - Steps 1 to 4 run in Playwright; step 5 is the Maestro flow `flows/REV-008.yaml` (on iOS it uses the header's arrow).
 
 Fixed (2026-10-12): `review.tsx` now handles the phone's Back on "What should change?" (back to Decide). Since decision 127 a Back or ✕ that leaves keeps the review as a draft instead of asking first (REV-024); the Maestro flow ends by leaving and opening it again.
+
+### REV-075 The retelling row shows its whole title in Tagalog
+Roles: REV · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- The app's language is Tagalog. REV was asked for P-SUBMITTED's Peer check.
+
+Steps:
+1. Open the check from My Work, tap "Next: decide", then "Needs changes" (in Tagalog).
+2. Look at the dashed row for a listener retelling, at 430 pt and at 360 pt wide.
+
+Expected:
+- The row's title shows whole, on as many lines as it needs, with "optional" beside it. No words on the screen end in "…" (LAN-601).
 
 ### REV-009 Who is listening
 Roles: REV · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto

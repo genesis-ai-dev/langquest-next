@@ -10,7 +10,7 @@
 // to invite people".
 import { newCommandId, checkTeamSpecs, deriveFlow, type Privilege, type Scope } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
@@ -30,6 +30,8 @@ import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { rowsOf } from '../checks/model';
 import { a11yState } from '../ui/a11yModel';
+import { useMadeHere } from '../ui/useMadeHere';
+import { newRoleId } from '../config/configCommands';
 
 interface InviteScope {
   key: string;
@@ -43,6 +45,10 @@ interface RoleOffer { key: string; roleId: string; title: string; sub?: string; 
 /** Ticking checks one after another makes one code, not one for each tick. */
 const CHECKS_SETTLE_MS = 700;
 const NO_CHECKS: readonly string[] = [];
+/** The checks ticked, and the role they were ticked for. */
+interface Ticks { of: string | null; checks: readonly string[] }
+const NO_TICKS: Ticks = { of: null, checks: NO_CHECKS };
+const ticksOf = (ticks: Ticks, role: RoleOffer | null): readonly string[] => (role && ticks.of === role.key ? ticks.checks : NO_CHECKS);
 
 export function InviteSomeone(props: {
   ctx: Ctx;
@@ -52,7 +58,8 @@ export function InviteSomeone(props: {
   /** What the group code is called for those who scan it ("Hadiyya team"). */
   label: (scope: InviteScope) => string;
   onDone: () => void;
-  onNewRole?: () => void;
+  /** Opens the role editor on a new role with this id. */
+  onNewRole?: (makeId: string) => void;
   /** Quieter ways to invite, for the role picked (by email, one person by name). */
   links?: (roleId: string, scope: InviteScope) => { label: string; icon: IconName; onPress: () => void; help?: string }[];
   disabled?: string;
@@ -64,18 +71,25 @@ export function InviteSomeone(props: {
   top?: ReactNode;
 }) {
   const { ctx } = props;
-  const [pickedKey, setPickedKey] = useState<string | null>(null);
   const [others, setOthers] = useState(false);
-  const [mayOpen, setMayOpen] = useState(false);
-  const [checks, setChecks] = useState<readonly string[]>(NO_CHECKS);
-  const [settled, setSettled] = useState<readonly string[]>(NO_CHECKS);
+  // What the person last chose about "What may they do": open or shut, for the role it was chosen on.
+  const [mayOpen, setMayOpen] = useState<{ of: string; open: boolean } | null>(null);
+  // The checks ticked, and the ones a code is made for, are of one role: another role starts with none.
+  const [ticked, setTicked] = useState<Ticks>(NO_TICKS);
+  const [settledTicks, setSettledTicks] = useState<Ticks>(NO_TICKS);
   const [scopeKey, setScopeKey] = useState(props.initialScope);
   const scope = props.scopes.find((s) => s.key === scopeKey) ?? props.scopes[0] ?? null;
   const roles = usePlainRoles(ctx, scope?.scope ?? null);
   const offers: RoleOffer[] = roles.choices.map((c) => ({ key: c.id, roleId: c.roleId, title: peopleWord(c.id), sub: plainRoleHelp(c.id), icon: c.icon as IconName }));
   const more: RoleOffer[] = roles.others.map((r) => ({ key: r.id, roleId: r.id, title: r.name, icon: 'star' }));
+  // A role made from here ("Something else: make a new role") comes back picked, with what it lets them do.
+  const role = useMadeHere(more.map((o) => o.key), null);
   // The first role is picked until another is: its code shows as the page opens.
-  const chosen = [...offers, ...more].find((o) => o.key === pickedKey) ?? offers[0] ?? more[0] ?? null;
+  const chosen = [...offers, ...more].find((o) => o.key === role.picked) ?? offers[0] ?? more[0] ?? null;
+  const checks = ticksOf(ticked, chosen);
+  const settled = ticksOf(settledTicks, chosen);
+  const mayShown = chosen && mayOpen?.of === chosen.key ? mayOpen.open : role.made;
+  const othersShown = others || more.some((o) => o.key === role.picked);
 
   // The checks a code can put people on: the open language's, when the code is for it, for a role that does checks,
   // by someone who may choose who does them (decision 146).
@@ -93,7 +107,7 @@ export function InviteSomeone(props: {
 
   useEffect(() => {
     if (sameChecks(checks, settled)) return;
-    const timer = setTimeout(() => setSettled(checks), CHECKS_SETTLE_MS);
+    const timer = setTimeout(() => setSettledTicks(ticked), CHECKS_SETTLE_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new tick starts the wait
   }, [checks]);
@@ -121,21 +135,13 @@ export function InviteSomeone(props: {
   const invite = sameChecks(checks, settled) ? made : null;
   const uri = invite && 'uri' in invite ? invite.uri : null;
 
-  // A role made from here ("Something else: make a new role") comes back picked, with what it lets them do (design principle 12).
-  const rolesBefore = useRef<Set<string> | null>(null);
-  const otherIds = roles.others.map((r) => r.id).join('|');
-  useEffect(() => {
-    const before = rolesBefore.current;
-    const added = before ? roles.others.find((r) => !before.has(r.id)) : undefined;
-    if (added) { rolesBefore.current = null; setOthers(true); pick(added.id); setMayOpen(true); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `otherIds` names what changes in `roles.others`
-  }, [otherIds]);
-  const newRole = props.onNewRole ? () => { rolesBefore.current = new Set(roles.others.map((r) => r.id)); props.onNewRole!(); } : undefined;
+  const newRole = props.onNewRole ? () => { const id = newRoleId(); role.making(id); props.onNewRole!(id); } : undefined;
 
   function pick(key: string) {
-    setPickedKey(key);
-    setChecks(NO_CHECKS);
-    setSettled(NO_CHECKS);
+    if (othersShown) setOthers(true);
+    role.pick(key);
+    setTicked(NO_TICKS);
+    setSettledTicks(NO_TICKS);
   }
 
   const off = !!props.disabled || !scope;
@@ -172,14 +178,14 @@ export function InviteSomeone(props: {
       {newRole ? <DashedRow icon="plus" label={t('admin.invite.newRole')} detail={t('admin.invite.newRoleHelp')} onPress={newRole} /> : null}
       <View style={styles.tiles} accessibilityRole="radiogroup">
         {tiles(offers)}
-        {others ? tiles(more) : null}
+        {othersShown ? tiles(more) : null}
       </View>
-      {more.length && !others ? (
+      {more.length && !othersShown ? (
         <QuietLink icon="down" label={t('admin.invite.otherRoles', { total: formatNumber(more.length) })} detail={t('admin.invite.otherRolesHelp')}
           onPress={() => setOthers(true)} />
       ) : null}
       {chosen ? (
-        <MayDo offer={chosen} scope={scope} open={mayOpen} onToggle={() => setMayOpen((v) => !v)}
+        <MayDo offer={chosen} scope={scope} open={mayShown} onToggle={() => setMayOpen({ of: chosen.key, open: !mayShown })}
           privileges={ctx.org.state?.roles[chosen.roleId]?.privileges.value ?? []} />
       ) : null}
       {withChecks && !off ? (
@@ -192,7 +198,10 @@ export function InviteSomeone(props: {
               return (
                 <Chip key={r.kindId} label={checkName(r.kindId, kinds)} icon={on ? 'check' : undefined} on={on}
                   help={on ? t('admin.invite.checkOnHelp') : t('admin.invite.checkOffHelp')}
-                  onPress={() => setChecks((cur) => (cur.includes(r.kindId) ? cur.filter((k) => k !== r.kindId) : [...cur, r.kindId]))} />
+                  onPress={() => setTicked((cur) => {
+                    const mine = ticksOf(cur, chosen);
+                    return { of: chosen!.key, checks: mine.includes(r.kindId) ? mine.filter((k) => k !== r.kindId) : [...mine, r.kindId] };
+                  })} />
               );
             })}
           </ChipWrap>

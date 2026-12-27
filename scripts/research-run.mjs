@@ -37,7 +37,7 @@ export const TOOLS = ['Read', 'Glob', 'Grep', 'Write', 'WebFetch', 'WebSearch'];
 /** The model a session falls back to when its own is busy. */
 export const FALLBACK = { opus: 'sonnet', sonnet: 'opus', haiku: 'sonnet' };
 /** At most this many sessions at the same time (4 topics with 3 scouts are 12). */
-export const MAX_SESSIONS = 10;
+export const MAX_SESSIONS = 12;
 
 // ------------------------------------------------------------------------------------------ pure parts
 

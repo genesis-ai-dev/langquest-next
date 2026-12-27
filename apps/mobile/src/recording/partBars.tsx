@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { fitBars } from '../audio/barsModel';
+import { alwaysLtr } from '../ui/alwaysLtr';
 import { C, withAlpha } from '../ui/theme';
 
 const WIDE = 3;
@@ -32,7 +33,7 @@ export function PartBars(props: { bars: number[] | null; progress: number | null
 }
 
 const styles = StyleSheet.create({
-  bars: { flex: 1, minWidth: 0, height: TALL, flexDirection: 'row', alignItems: 'center', gap: GAP, overflow: 'hidden' },
+  bars: { flex: 1, minWidth: 0, height: TALL, flexDirection: 'row', alignItems: 'center', gap: GAP, overflow: 'hidden', ...alwaysLtr },
   bar: { width: WIDE, borderRadius: 2, backgroundColor: withAlpha(C.primary, 0.32) },
   on: { backgroundColor: C.primary },
   noise: { width: WIDE, borderRadius: 2, backgroundColor: C.amber, justifyContent: 'center' },

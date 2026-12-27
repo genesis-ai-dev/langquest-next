@@ -198,7 +198,7 @@ export async function download(store: BlobStore, key: string, url: string, opts:
   else {
     const dest = store.fileFor(ref);
     if (dest.exists) staged!.delete();
-    else staged!.move(dest);
+    else staged!.moveSync(dest);
     store.markPresent(hash, bytes.byteLength);
   }
   const idx = await loadIndex();

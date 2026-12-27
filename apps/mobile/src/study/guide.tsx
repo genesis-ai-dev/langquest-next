@@ -7,7 +7,7 @@
 // callouts ("Stop here." on amber). Any part takes a note or an answer
 // (STUDY-7). Nothing here depends on which method wrote the guide.
 import { keyTermsFor, type CalloutKind, type KeyWordDoc, type PassageNote } from '@langquest-next/core';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
@@ -15,6 +15,7 @@ import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { Ico, SmallBtn, type IconName } from '../ui/kit';
+import { Opened } from '../ui/RevealScroll';
 import { txt } from '../ui/textStyles';
 import type { PassageView } from '../passage/passageView';
 import type { StudyGuide, StudyResource } from './guides';
@@ -86,6 +87,8 @@ export function GuideStep(props: {
   const { uri: audioUri, failed: notHere } = useStudyFileUri(ctx.language.orgId, step.audio.file, step.audio.url);
   const audio = useStudyAudio(audioUri, step.audio.seconds, ctx.language);
   const [selected, setSelected] = useState<string | null>(null);
+  // The part just tapped: the note button it opens is brought into view (LAN-646).
+  const tapped = useRef<string | null>(null);
   // A note or answer being added. Its draft is kept per part of the step, and one for the step's moments (whichever moment it is noted at).
   const [adding, setAdding] = useState<{ sectionId?: string; at?: string; quote: string; answer: boolean } | null>(null);
   const [resource, setResource] = useState<StudyResource | null>(null);
@@ -133,7 +136,7 @@ export function GuideStep(props: {
         <HelpRow key={sec.id} of="study.section">
           <SectionView ctx={ctx} section={sec} resolve={pictures.resolve} media={placed.bySection[sec.id] ?? []} notes={onSection(sec.id)} orgId={ctx.language.orgId}
             selected={selected === sec.id} canContribute={props.canContribute}
-            onSelect={() => setSelected((cur) => (cur === sec.id ? null : sec.id))}
+            tapped={tapped} onSelect={() => { tapped.current = selected === sec.id ? null : sec.id; setSelected(tapped.current); }}
             onAdd={() => setAdding({ sectionId: sec.id, quote: sectionLabel(sec, 120), answer: isQuestion(sec) })}
             onOpen={open} />
         </HelpRow>
@@ -247,7 +250,7 @@ const NOTHING = () => undefined;
  */
 function SectionView(props: {
   ctx: Ctx; section: StudySection; resolve: Resolve; media: StudyResource[]; notes: StudyStepStatus['notes']; orgId: string | null;
-  selected: boolean; canContribute: boolean; onSelect: () => void; onAdd: () => void; onOpen: (r: StudyResource) => void;
+  selected: boolean; canContribute: boolean; tapped: RefObject<string | null>; onSelect: () => void; onAdd: () => void; onOpen: (r: StudyResource) => void;
 }) {
   const sec = props.section;
   const question = isQuestion(sec);
@@ -280,10 +283,12 @@ function SectionView(props: {
         <HelpBadge spot={select} />
       </Pressable>
       {(on || question) && props.canContribute ? (
-        <View style={{ flexDirection: 'row' }}>
-          <SmallBtn label={question ? t('study.guide.answer') : t('common.addNote')} icon={question ? 'mic' : 'note'} tone="primary" onPress={props.onAdd}
-            help={question ? t('study.guide.answerHelp') : t('study.guide.addNoteHelp')} />
-        </View>
+        <Opened id={sec.id} tapped={props.tapped}>
+          <View style={{ flexDirection: 'row' }}>
+            <SmallBtn label={question ? t('study.guide.answer') : t('common.addNote')} icon={question ? 'mic' : 'note'} tone="primary" onPress={props.onAdd}
+              help={question ? t('study.guide.answerHelp') : t('study.guide.addNoteHelp')} />
+          </View>
+        </Opened>
       ) : null}
       {props.media.map((r) => <HelpRow key={r.ref} of="study.picture"><MediaCard resource={r} orgId={props.orgId} onPress={() => props.onOpen(r)} /></HelpRow>)}
       {props.notes.map((n) => <HelpRow key={n.id} of="study.note"><StudyNote ctx={props.ctx} note={n} label={question ? t('study.guide.answerNote') : undefined} /></HelpRow>)}

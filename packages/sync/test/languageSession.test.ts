@@ -645,7 +645,7 @@ describe('LanguageSession: commands, waking and what settles', () => {
   });
 
   it('counts a file every passage plays once, not once for each passage', async () => {
-    const { server, open } = phone();
+    const { server, files, open } = phone();
     await from(server, 'bol', 'v1.RecordingAdded', { recordingId: 'r1', unitId: 'Luke 1', kind: 'target', cards: [{ hash: 'h1', durationMs: 1000, format: 'm4a' }] });
     await from(server, 'bol', 'v1.RecordingAdded', { recordingId: 'r2', unitId: 'Luke 2', kind: 'target', cards: [{ hash: 'h2', durationMs: 1000, format: 'm4a' }] });
     // Reference audio for the whole language: each passage plays it, and it comes down once.
@@ -658,6 +658,13 @@ describe('LanguageSession: commands, waking and what settles', () => {
     await session.sync();
     expect(await session.offlineCost(['Luke 1', 'Luke 2'])).toMatchObject({ files: 3, bytes: 4200 });
     expect(await session.offlineCost(['Luke 1'])).toMatchObject({ files: 2, bytes: 1700 });
+    // Which of them are here, for the size of each kept passage: the shared one is named by both.
+    expect([...await session.filesHere(['Luke 1'])]).toEqual([['Luke 1', []]]);
+    files.put('h1', 1000);
+    files.put('g1', 700);
+    const here = await session.filesHere(['Luke 1', 'Luke 2']);
+    expect([...here.get('Luke 1')!].sort()).toEqual(['g1', 'h1']);
+    expect(here.get('Luke 2')).toEqual(['g1']);
     session.close();
   });
 

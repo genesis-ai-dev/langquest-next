@@ -22,6 +22,8 @@ vi.mock('../src/server/supabase', () => ({
   hasSavedSignIn: async () => env.saved
 }));
 vi.mock('expo-file-system', () => {
+  // Kept before any test takes the clock over.
+  const later = setTimeout;
   class Directory {
     readonly uri: string;
     constructor(parent: { uri: string } | string, name: string) { this.uri = `${typeof parent === 'string' ? parent : parent.uri}/${name}`; }
@@ -37,7 +39,9 @@ vi.mock('expo-file-system', () => {
     get size() { return env.disk.get(this.uri)?.byteLength ?? 0; }
     get lastModified() { return 0; }
     delete() { env.disk.delete(this.uri); }
-    move(to: File) { env.disk.set(to.uri, env.disk.get(this.uri)!); env.disk.delete(this.uri); }
+    /** As the library's: the file moves on another thread, some time after this answers. */
+    async move(dest: File) { await new Promise((done) => { later(done, 50); }); this.moveSync(dest); }
+    moveSync(to: File) { env.disk.set(to.uri, env.disk.get(this.uri)!); env.disk.delete(this.uri); }
     async bytes() { return env.disk.get(this.uri)!; }
     static async downloadFileAsync(url: string, to: File | undefined, options?: Record<string, unknown>) {
       env.downloads.push({ url, options });

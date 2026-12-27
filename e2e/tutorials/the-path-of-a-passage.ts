@@ -11,7 +11,7 @@
 import type { Page } from 'playwright';
 import type { Step, Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
-import { button, id, reviewOfMade } from './workspace';
+import { button, id } from './workspace';
 
 const tab = (page: Page, name: string | RegExp) => page.getByRole('tab', { name }).locator('visible=true').first();
 /**
@@ -200,8 +200,9 @@ export const thePathOfAPassage: Tutorial = {
     },
     {
       screen: 'passage_record',
-      // The back translation's rows by their ids (the words differ in order by language, workspace.ts).
-      part: (page) => [id(page, 'team-row-bt'), reviewOfMade(page)],
+      // The row that makes the back translation, by its id (its words differ in order by language, workspace.ts). Not the
+      // row that checks it too: the community check and the consultant check stand between them, and were lit with them.
+      part: (page) => id(page, 'team-row-bt'),
       say: 'In Lumari, the back translation is next. A teammate says the passage back in a language the consultant knows. That shows what the recording means.'
     },
     {

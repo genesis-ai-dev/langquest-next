@@ -30,6 +30,8 @@ export const world = {
   /** The cards and sticks in the phone, by Android's names; and the address each picker was opened at. */
   cards: ['6BFE-131A', '1A2B-3C4D'] as string[] | null,
   pickedAt: [] as (string | undefined)[],
+  /** The sticks in an iPhone, by name; null in a build that cannot say, nor reach a folder again without the picker. */
+  sticks: null as string[] | null,
   /** The phone's own free room, in bytes; null when the system does not say. A file on the phone takes from it, and gives it back when deleted. */
   free: null as number | null
 };
@@ -51,6 +53,14 @@ export const backupNative = {
     if (world.forceFails) throw new Error(world.forceFails);
     world.forced.push(uri.split('/').pop()!);
     return true;
+  },
+  get sticks() { return world.sticks ? () => world.sticks! : undefined; },
+  get keepWay() { return world.sticks ? async (uri: string) => `way to ${uri}` : undefined; },
+  get takeWay() {
+    return world.sticks ? async (way: string) => {
+      const uri = way.replace('way to ', '');
+      return (world.sticks!.length > 0 || !uri.includes('/LiveFiles/')) && new FakeDirectory(uri).exists ? uri : null;
+    } : undefined;
   }
 };
 

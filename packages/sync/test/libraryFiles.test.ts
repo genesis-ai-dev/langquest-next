@@ -2,10 +2,10 @@ import { canonicalJson, type LanguageState, type LibraryDoc, type OrgState } fro
 import { bytesToHex, nearbyDocHeadOf, utf8Encode, type WantedFile } from '@langquest-next/core/nearby';
 import type { NearbyDocs, NearbyLibrary } from '../src/nearbyCopy';
 import { nearbyLibraryKeyOf } from '../src/nearbyKeep';
-import { LIB_HELD_SIZES_ABILITY, LIBRARY_FILES_ABILITY, type NearbySessionReport } from '../src/nearbySessionTypes';
+import { FILES_AFTER_DOCS_ABILITY, LIB_HELD_SIZES_ABILITY, LIBRARY_FILES_ABILITY, type NearbySessionReport } from '../src/nearbySessionTypes';
 import { encodeMessage, parseMessage } from '../src/nearbyWire';
 import { FakeServer } from '../src/testing/fakeServer';
-import { fakeSha256, memoryNearbyPair, type MemoryFiles } from '../src/testing/memoryNearbyLink';
+import { fakeSha256, memoryNearbyAir, memoryNearbyPair, type MemoryFiles } from '../src/testing/memoryNearbyLink';
 import { STORES, teammate, type Teammate } from './nearbyFixtures';
 import { newTime, record, sessionFor, settled, testPhone, type TestPhone } from './nearbyKit';
 
@@ -48,6 +48,24 @@ function libraryOf(...linked: unknown[]): NearbyLibrary {
     keep: async () => true
   };
   return { org: () => org, language: () => language, docs };
+}
+
+/**
+ * The organization's library of these guides, linked to no passage, so they come after the files as a book's guides do,
+ * on a phone that holds only some of them and keeps what a teammate gives.
+ */
+function libraryHolding(held: readonly unknown[], ...offered: unknown[]): NearbyLibrary {
+  const linked = libraryOf(...offered);
+  const whole: NearbyLibrary = { ...linked, language: () => ({ ...linked.language(), passageLinks: {} }) as unknown as LanguageState };
+  const here = new Set(held.map(h));
+  return {
+    ...whole,
+    docs: {
+      head: async (x) => (here.has(x) ? whole.docs.head(x) : null),
+      text: async (x) => (here.has(x) ? whole.docs.text(x) : null),
+      keep: async (x) => { here.add(x); return true; }
+    }
+  };
 }
 
 /** FIA's guide: its step audio and picture named only by address. */
@@ -409,5 +427,140 @@ describe.each(STORES)('FIA\'s files named by address, on the %s store', (_name, 
     expect(rb.ended).toEqual({ how: 'done' });
     expect(ra.libraryFiles).toMatchObject({ held: 1, served: 0 });
     expect(rb.libraryFiles).toMatchObject({ held: 0, theirs: 0, got: 0 });
+  });
+});
+
+// Carl's test of three phones, 2026-12-23: guides came last in a session, so their pictures and audio waited for the next
+// one, and on an iPhone each session is another "wants to join Wi-Fi network". Why: one connection should finish a book.
+describe.each(STORES)('the files of guides that came in the session (`files-after-docs`), on the %s store', (_name, make) => {
+  let server: FakeServer;
+  let shelf: MemoryFiles;
+  let time: ReturnType<typeof newTime>;
+  let a: TestPhone;
+  let b: TestPhone;
+
+  beforeEach(async () => {
+    server = new FakeServer();
+    shelf = new Map();
+    time = newTime();
+    [a, b] = await Promise.all([teammate('ana').then((t) => testPhone(server, make(), t, shelf)), teammate('sam').then((t) => testPhone(server, make(), t, shelf))]);
+    withLibraryFiles(a, shelf, new Set());
+    withLibraryFiles(b, shelf, new Set());
+  });
+
+  const holds = (p: TestPhone, ...names: string[]) => names.map((n) => { const x = fileHash(n); shelf.set(`${p.who.deviceId}/${x}`, bytesOf(n)); p.files.here.add(x); return x; });
+  const has = (p: TestPhone, x: string) => shelf.has(`${p.who.deviceId}/${x}`);
+  const said = (frames: readonly Uint8Array[]) => frames.map((f) => parseMessage(f)).flatMap((p) => (p.kind === 'message' ? [p.message] : []));
+  const of = (frames: readonly Uint8Array[], t: string) => said(frames).filter((m) => m.t === t);
+  const asked = (frames: readonly Uint8Array[]) => said(frames).flatMap((m) => (m.t === 'file-ask' ? [m.hash] : []));
+  const older = (link: { send(bytes: Uint8Array): Promise<void> }) => {
+    const send = link.send.bind(link);
+    link.send = async (bytes) => {
+      const p = parseMessage(bytes);
+      return send(p.kind === 'message' && p.message.t === 'hello' ? encodeMessage({ ...p.message, can: p.message.can.filter((c) => c !== FILES_AFTER_DOCS_ABILITY) }) : bytes);
+    };
+  };
+  const meet = async (la: NearbyLibrary, lb: NearbyLibrary, o: { older?: boolean; b?: Parameters<typeof sessionFor>[4] } = {}) => {
+    const pair = memoryNearbyPair({ time, files: shelf, kind: 'wifi-direct' });
+    if (o.older) { older(pair.a); older(pair.b); }
+    const [ra, rb] = await settled<[NearbySessionReport, NearbySessionReport]>(time,
+      sessionFor(a, 'i', pair.a, time, { library: la }).run(), sessionFor(b, 'r', pair.b, time, { library: lb, ...o.b }).run());
+    return { ra, rb, pair };
+  };
+
+  it('come in that session, on its link, and the teammate\'s list kept names them', async () => {
+    const guide = guideNaming(...holds(a, 'one', 'two'));
+    const noted: string[][] = [];
+    b.keep.noteLibraryHeld = async (l) => { noted.push([...l.files].sort()); };
+    const { ra, rb, pair } = await meet(libraryHolding([guide], guide), libraryHolding([], guide));
+    expect([ra.ended, rb.ended]).toEqual([{ how: 'done' }, { how: 'done' }]);
+    const pictures = [fileHash('one'), fileHash('two')].sort();
+    expect(pictures.every((x) => has(b, x))).toBe(true);
+    expect(rb.libraryFiles).toMatchObject({ theirs: 2, got: 2, short: 0 });
+    expect(ra.libraryFiles).toMatchObject({ served: 2 });
+    expect(noted).toEqual([[], pictures]);
+    // The phone no document came to wants none, and serves.
+    expect(of(pair.sent.a.frames, 'wants')).toEqual([{ t: 'wants', files: false, count: 0 }]);
+    expect(of(pair.sent.b.frames, 'wants')).toEqual([{ t: 'wants', files: true, count: 2 }]);
+  });
+
+  it('come both ways where each brought the other a guide', async () => {
+    const mine = guideNaming(...holds(a, 'one'));
+    const yours = guideNaming(...holds(b, 'two'));
+    const { ra, rb } = await meet(libraryHolding([mine], mine, yours), libraryHolding([yours], mine, yours));
+    expect([ra.ended, rb.ended]).toEqual([{ how: 'done' }, { how: 'done' }]);
+    expect([has(a, fileHash('two')), has(b, fileHash('one'))]).toEqual([true, true]);
+  });
+
+  it('wait until the app has worked out what its kept passages need of the guide', async () => {
+    const guide = guideNaming(...holds(a, 'one'));
+    const waits: number[] = [];
+    b.files.reference!.settled = (waitedMs) => { waits.push(waitedMs); return waitedMs >= 12_000; };
+    b.files.reference!.lacking = (files) => (waits.at(-1)! >= 12_000 ? files.filter((f) => !b.files.here.has(f.hash)) : []);
+    const { rb } = await meet(libraryHolding([guide], guide), libraryHolding([], guide));
+    expect(rb.ended).toEqual({ how: 'done' });
+    expect([has(b, fileHash('one')), waits[0]]).toEqual([true, 0]);
+  });
+
+  it('with no guide to bring, nothing waits and no file is asked for again', async () => {
+    const guide = guideNaming(...holds(a, 'one', 'two'));
+    let asks = 0;
+    b.files.reference!.settled = () => { asks += 1; return true; };
+    // One finds no room: it waits for another day, not for the second round.
+    const fetchFile = b.files.fetchFile.bind(b.files);
+    b.files.fetchFile = async (f) => (f.hash === fileHash('two') ? null : fetchFile(f));
+    const { rb, pair } = await meet(libraryHolding([guide], guide), libraryHolding([guide], guide));
+    expect(rb.ended).toEqual({ how: 'done' });
+    expect([asks, asked(pair.sent.b.frames), rb.libraryFiles!.short]).toEqual([0, [fileHash('one')], 1]);
+    expect(of(pair.sent.b.frames, 'files-done')).toHaveLength(1);
+  });
+
+  it('a file that failed before the guides is not asked for a second time after them', async () => {
+    const first = guideNaming(...holds(a, 'one'));
+    const second = guideNaming(...holds(a, 'two'));
+    const fetchFile = b.files.fetchFile.bind(b.files);
+    b.files.fetchFile = async (f) => (f.hash === fileHash('one') ? null : fetchFile(f));
+    const { rb, pair } = await meet(libraryHolding([first, second], first, second), libraryHolding([first], first, second));
+    expect(rb.libraryFiles).toMatchObject({ got: 1, short: 1 });
+    expect(asked(pair.sent.b.frames)).toEqual([fileHash('two')]);
+  });
+
+  it('past the session\'s limit of file bytes they wait, but not what the person asked to save', async () => {
+    const guides = [guideNaming(...holds(a, 'one')), guideNaming(...holds(a, 'two'))];
+    const [first, second] = guides;
+    const { ra, rb } = await meet(libraryHolding([first, second], first, second), libraryHolding([first], first, second), { b: { fileBytes: 1 } });
+    expect([ra.ended, rb.ended, rb.files.capped]).toEqual([{ how: 'done' }, { how: 'done' }, true]);
+    expect([has(b, fileHash('one')), has(b, fileHash('two'))]).toEqual([true, false]);
+    b.files.asked = async () => new Set([fileHash('two')]);
+    const again = await meet(libraryHolding([first, second], first, second), libraryHolding([first], first, second), { b: { fileBytes: 1 } });
+    expect([again.rb.ended, has(b, fileHash('two'))]).toEqual([{ how: 'done' }, true]);
+  });
+
+  it('with a teammate from before it they wait for the next session, as before', async () => {
+    const guide = guideNaming(...holds(a, 'one'));
+    const lb = libraryHolding([], guide);
+    const { ra, rb, pair } = await meet(libraryHolding([guide], guide), lb, { older: true });
+    expect([ra.ended, rb.ended, has(b, fileHash('one'))]).toEqual([{ how: 'done' }, { how: 'done' }, false]);
+    expect(of(pair.sent.a.frames, 'wants')).toEqual([]);
+    await meet(libraryHolding([guide], guide), lb, { older: true });
+    expect(has(b, fileHash('one'))).toBe(true);
+  });
+
+  it('an iPhone that lacks a guide is asked to join one network for the recordings, the guide and its pictures', async () => {
+    const guide = guideNaming(...holds(a, 'one', 'two'));
+    await record(a, shelf, 'r1');
+    const air = memoryNearbyAir({ time, files: shelf });
+    const [ar, br] = [air.radio('a'), air.radio('b')];
+    let joins = 0;
+    const join = br.join.bind(br);
+    br.join = async (...args) => { joins += 1; return join(...args); };
+    const android = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
+    const iphone = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
+    const pair = memoryNearbyPair({ time, files: shelf, kind: 'bluetooth' });
+    const [ra, rb] = await settled<[NearbySessionReport, NearbySessionReport]>(time,
+      sessionFor(a, 'i', pair.a, time, { library: libraryHolding([guide], guide), arrange: { radio: ar, radios: android } }).run(),
+      sessionFor(b, 'r', pair.b, time, { library: libraryHolding([], guide), arrange: { radio: br, radios: iphone } }).run());
+    expect([ra.ended, rb.ended, joins, rb.linkKind]).toEqual([{ how: 'done' }, { how: 'done' }, 1, 'wifi-direct']);
+    expect([rb.files.got, rb.libraryFiles!.got]).toEqual([1, 2]);
   });
 });

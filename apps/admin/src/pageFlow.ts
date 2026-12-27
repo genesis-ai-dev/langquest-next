@@ -112,7 +112,7 @@ function flFixSaid(d) {
 }
 /** What an after-merge check found, short. */
 const FL_FOUND = { fixed: ['Proves it fixed', 'proven fixed'], gone: ['Proves the problem is gone', 'gone'], still: ['Finds it still a problem', 'still there'],
-  wait: ['Cannot prove it yet. Looks again later', 'not proven'], not: ['Finds that this merge does not fix it', 'not fixed'], unproven: ['Could not prove it after 3 tries', 'not proven'],
+  wait: ['Cannot prove it yet. Looks again later', 'not proven'], not: ['Finds that this merge does not fix it', 'not fixed'], unproven: ['Could not prove it in its last try', 'not proven'],
   closed: ['Finds the issue closed', 'closed'] };
 const FL_TAKEN = 'Starts on the instruction';
 /** One step (ops.user_issue_steps) as a box's lane, title and what passes on; null for a step with no box. */
@@ -149,6 +149,7 @@ function flowModel(flow, issue) {
   const add = (b) => { const x = { at: 0, end: null, titles: [], out: '', look: '', run: '', runId: null, pr: null, sessions: [], thread: false, ...b }; boxes.push(x); return x; };
   if (f.found && f.found.at) add({ lane: 'research', at: Date.parse(f.found.at), titles: ['Finds the problem and files ' + issue], out: issue, run: f.found.run || '', runId: flRunId(f.found.run) });
   for (const n of f.notes || []) {
+    if (n.claude) { add({ lane: 'other', at: Date.parse(n.at), titles: ['Claude\'s look at the tutorial films finds a fault of the app'], out: 'instruction' }); continue; }
     add({ lane: 'you', at: Date.parse(n.at), titles: [(n.thread ? 'A Claude thread sends ' : 'An admin sends ') + (n.kind ? String(n.kind).slice(0, 80) : 'an instruction')], out: 'instruction', thread: Boolean(n.thread) });
   }
   // Steps at the same time in the order they happen: a merge, then Linear's state, then its close.

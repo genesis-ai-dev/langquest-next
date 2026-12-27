@@ -32,12 +32,16 @@ describe('the dots of an issue', () => {
 
   it('puts the message and Claude\'s work after the last done dot, the moment it is sent', () => {
     const sending = logic.issueTrack({ ...LAN_300, way: { tab: 'you', pr: PR_1312 }, notes: [{ ...MERGE_IT, state: 'sending', local: true }] });
-    expect(said(sending)).toEqual(['Found:done', 'Fix written:done', 'Sending your message:now', 'Merge:next', 'Checks:next', 'Merged:next', 'Live:next']);
+    expect(said(sending)).toEqual(['Found:done', 'Fix written:done', 'Sending your message:now']);
     expect(sending.chip).toBe('Nothing for you to do now');
     const waiting = logic.issueTrack({ ...LAN_300, way: { tab: 'you', pr: PR_1312 }, notes: [{ ...MERGE_IT, state: 'waiting' }] });
     expect(said(waiting).slice(2, 4)).toEqual(['You wrote "merge it":done', 'Waits for Claude:wait']);
     expect(waiting.dots[3]!.sub).toBe('at about 5:45 PM');
     expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR_1312, notes: [{ ...MERGE_IT, state: 'waiting' }], track: waiting })).toBe('Nothing. Claude reads your message at about 5:45 PM.');
+    // Claude decides from the message what comes next, so no dot after its work says that something merges.
+    expect(said(waiting)).toHaveLength(4);
+    // A merge that has started goes on by itself, whatever the message says.
+    expect(said(logic.issueTrack({ ...LAN_300, way: { tab: 'claude', pr: { ...PR_1312, draft: false, autoMerge: true, checks: 'running' } }, notes: [MERGE_IT] })).slice(-3)).toEqual(['Checks run:next', 'Merged:next', 'Live:next']);
     const working = logic.issueTrack({ ...LAN_300, way: { tab: 'you', pr: PR_1312 }, notes: [MERGE_IT] });
     expect(said(working).slice(2, 4)).toEqual(['You wrote "merge it":done', 'Claude works on it:now']);
   });
@@ -88,7 +92,8 @@ describe('the dots of an issue', () => {
     expect(said(conflict)[2]).toBe('Merge:failed');
     expect(conflict.chip).toBe('Failed · tell Claude');
     const proving = logic.issueTrack({ ...LAN_300, way: { tab: 'nofix', pr: null }, fix: { plan: { next: 'Read the runs', tries: 1, nextAt: '2026-12-22T03:00:00Z' } }, notes: [] });
-    expect(said(proving)[1]).toBe('Claude proves the cause:now');
+    // No fix is written, so the row ends here (docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md).
+    expect(said(proving)).toEqual(['Found:done', 'Claude proves the cause:now']);
     expect(logic.trackDot(proving)).toBe('<i class="tdot" aria-hidden="true"></i>');
     const closed = logic.issueTrack({ ...LAN_300, closedAt: '2026-12-20T00:00:00Z', state: 'Canceled', way: { tab: 'closed', pr: null }, notes: [] });
     expect(said(closed)).toEqual(['Found:done', 'Canceled:done']);

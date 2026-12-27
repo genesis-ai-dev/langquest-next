@@ -64,7 +64,7 @@ The per-domain briefs the port was done from are in git history
   `passageCrumbs`; task screens pass `close`), `Card`, `Group`, `Row`,
   `SectionLabel`, `Disclosure` (with `ctx.details(key)`), `PrimaryBtn` (one
   per screen), `GhostBtn`, `SmallBtn`, `Chip`, `Sheet`, `ReasonSheet` (with
-  `voiceFor(ctx, unitId, languageId)`), `StateMark`/`StepMarks`, `KindIcon`,
+  `voiceFor(ctx, unitId, languageId)`), `StateMark`, `KindIcon`,
   `NoteCard`, `Banner`, `Field`, `SearchField`, `ShowMore`, `Badge`,
   `ProgressBar`, `EmptyState`. Colours from `C` and `TINT`; status colours
   never carry meaning alone (an icon goes with them).
@@ -118,8 +118,10 @@ Demo-only tools are out of scope (see above). Beyond those:
   passages, FIA's breaks applied, drafts, Review & publish, published
   versions, moving recordings to a changed part. `book_structure` is read-only.
 - Template tasks (TPL-8), custom library templates and outline editing (TPL-9).
-- Review by link (REV-7): the link is never sent and a guest cannot submit;
-  `guest_review` is a preview.
+- Review by link (REV-7): `guest_review` is a preview. Asking someone without
+  the app makes a real review link, answered on the Worker's page, and asks for
+  no name or phone number, unlike the demo's ASK-3
+  (`docs/decisions/2026-12-26-someone-without-the-app-gets-a-review-link.md`).
 - Undo for a review, a note, a new language, a sent invite, a new
   role or material (these events are grow-only or have no inverse yet).
 - A spoken reason for a skipped question (`ReviewRecorded.skipped` is text).

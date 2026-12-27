@@ -6,6 +6,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { check } from './dbError';
+import { pushWords } from './pushWords';
 
 /** Why a push did not go out (`notifications.push_last_error`, 20261016010000_diag_jobs.sql). */
 type PushError = 'no_token' | 'http_4xx' | 'http_5xx' | 'timeout' | 'unreachable' | 'ticket_error' | 'receipt_error';
@@ -153,14 +154,16 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
   try {
     // Every claimed person's phones in one query, not one per row.
     const rows: { id: string; profile_id: string; push_attempts?: number }[] = claimed.data ?? [];
-    const tokensOf = new Map<string, { token: string }[]>();
+    type Phone = { token: string; ui_language?: string | null };
+    const tokensOf = new Map<string, Phone[]>();
     if (rows.length) {
-      const found = await service.from('push_tokens').select('token,profile_id')
+      // Every column, not `ui_language` by name: before its migration is applied, naming it would fail every push.
+      const found = await service.from('push_tokens').select('*')
         .in('profile_id', [...new Set(rows.map((r) => r.profile_id))]);
       check(found, 'push_tokens');
-      for (const t of (found.data ?? []) as { token: string; profile_id: string }[]) {
+      for (const t of (found.data ?? []) as (Phone & { profile_id: string })[]) {
         const list = tokensOf.get(t.profile_id);
-        if (list) list.push({ token: t.token }); else tokensOf.set(t.profile_id, [{ token: t.token }]);
+        if (list) list.push(t); else tokensOf.set(t.profile_id, [t]);
       }
     }
     for (const row of rows) {
@@ -174,7 +177,7 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
       }
       let error: keyof typeof FAIL_COUNT | null = null;
       const had = row.push_attempts ? await phonesThatHave(service, row.id) : null;
-      for (const { token } of tokens.data) {
+      for (const { token, ui_language } of tokens.data) {
         if (had?.has(token)) continue;
         // One phone that does not answer is that row's failure, not the pass's.
         let response: Response;
@@ -184,7 +187,7 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
             signal: AbortSignal.timeout(15_000),
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ to: token, title: 'LangQuest',
-              body: 'You have an update in your inbox.',
+              body: pushWords(ui_language),
               data: { notificationId: row.id }, channelId: 'alerts', ...(badge === undefined ? {} : { badge }) })
           });
         } catch (e) {

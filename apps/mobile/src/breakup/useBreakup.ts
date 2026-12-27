@@ -5,10 +5,11 @@
 // chosen, and the names to offer when a language names a book (demo
 // ADR-042). Pure parts are in model.ts.
 import { followerItemId, isTemplateDoc, languageName, libraryItemView, orgLanguages, recommendedFor, verseNumbering, type SourceDoc, type TemplateDoc, type VersificationDoc } from '@langquest-next/core';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { libraryChoices, STARTER_TEMPLATE, type LibraryChoice } from '../templates/contentTemplatesModel';
 import type { Ctx } from '../shell/ctx';
+import { TEXT } from '../storage/savedValue';
+import { useSaved } from '../storage/useSaved';
 import { LibraryWaitContext } from '../library/libraryWaitContext';
 import { useLibrary, useLibraryDocs, useSharedItems } from '../library/useLibrary';
 import { useLabels } from '../library/useLabels';
@@ -151,15 +152,8 @@ export function useVerseNumbering(ctx: Ctx) {
     return { ...n, key: bibles.map((b) => b.versification.code).sort().join(',') };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- docs.get changes when documents arrive
   }, [hashes, docs.get, state]);
-  const store = `numbering-ignored:${languageId}`;
-  const [ignored, setIgnored] = useState<string | null>(null);
-  useEffect(() => {
-    void AsyncStorage.getItem(store).then(setIgnored).catch(() => undefined);
-  }, [store]);
-  const ignore = useCallback(() => {
-    setIgnored(result.key);
-    void AsyncStorage.setItem(store, result.key).catch(() => undefined);
-  }, [store, result.key]);
+  const { value: ignored, change } = useSaved(`numbering-ignored:${languageId}`, TEXT);
+  const ignore = useCallback(() => change(() => result.key), [change, result.key]);
   return { code: result.code, clash: clashShown(result.clash, result.key, ignored), ignore };
 }
 

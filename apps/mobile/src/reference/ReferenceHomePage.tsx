@@ -17,7 +17,7 @@ import { useLibrary, useLibraryDocs, useLibraryUpdates, useSharedItems } from '.
 import { materialScopeName, sortQuestionSets } from './materialModel';
 import { joinAnd } from '../i18n/format';
 import { languageLabel } from './languages';
-import { libraryMaterialLine, questionCount, questionCountLabel, referenceKindName, referenceView, setKindName } from './model';
+import { fieldsShownLine, libraryMaterialLine, questionCount, questionCountLabel, referenceKindName, referenceView, setKindName } from './model';
 import { openLanguageName, orgName, versificationNameOf, withCount } from '../config/screenHelpers';
 import { Capped, Intro } from '../config/configParts';
 import { SharedItems } from '../library/SharedItems';
@@ -108,7 +108,7 @@ export function ReferenceHomePage({ ctx }: { ctx: Ctx }) {
           onPress={languageId ? () => ctx.go('key_terms', { languageId }) : undefined} />
         {canManage ? (
           <Row testID="key-word-fields" icon="sliders" label={t('screens.key_word_fields')}
-            sub={t('keyWordFields.row.sub', { shown: wordFields.filter((f) => f.shown).length, all: wordFields.length })}
+            sub={fieldsShownLine(wordFields)}
             help={own ? t('keyWordFields.row.helpLanguage', { language: own }) : t('keyWordFields.row.helpOrg')}
             current={beside?.screen === 'key_word_fields'} onPress={() => ctx.go('key_word_fields', params)} />
         ) : null}

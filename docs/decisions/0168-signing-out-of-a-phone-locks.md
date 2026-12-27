@@ -137,3 +137,8 @@ signed-out phone holds nothing that opens a backup
 (`apps/mobile/src/backup/backupSignOut.ts`). A backup's own seal does not use this wrap's PBKDF2, which
 is too weak for a file that leaves the phone
 (`docs/decisions/2026-12-18-backups-are-sealed-for-the-server-and-the-password.md`).
+
+Amended (2026-12-26, Caleb Koster): the picture and the pattern stay required
+for a person without a password; neither step gets a skip. Carl Sauder's UI
+review asked this (LAN-139, decision 199). They are how that person signs in
+again on a shared phone.

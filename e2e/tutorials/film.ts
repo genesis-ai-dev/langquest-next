@@ -20,13 +20,14 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { asPhone } from '../asPhone';
 import { buildWorld, browserStateFor } from '../ui/fixture';
 import { giveAddresses } from './addresses';
-import { TUTORIALS } from './all';
+import { SCRIPTS } from './all';
 import { steadyWords } from './look';
 import { installTutorialMic } from './mic';
 import { installPlaybackTap } from './playback';
-import { findInFilmLanguage } from './ui';
+import { asIs, escape, findInFilmLanguage, uiText } from './ui';
 import { WORLD_VOICES } from './voices';
 import type { Focus } from './camera';
 import type { Box, Step } from './tutorial';
@@ -35,8 +36,8 @@ import type { Box, Step } from './tutorial';
 const LANGUAGE = process.env['TUTORIAL_LANGUAGE'] ?? 'en';
 
 const [name = 'record-a-passage', outArg] = process.argv.slice(2);
-const tutorial = TUTORIALS[name];
-if (!tutorial) throw new Error(`No tutorial called ${name}. Known: ${Object.keys(TUTORIALS).join(', ')}`);
+const tutorial = SCRIPTS[name];
+if (!tutorial) throw new Error(`No tutorial called ${name}. Known: ${Object.keys(SCRIPTS).join(', ')}`);
 const out = path.resolve(outArg ?? path.join('e2e', 'results', 'tutorials', name));
 // In another language the title and each line are said as e2e/tutorials/lines/<language>.json has them, by their English.
 const translated = LANGUAGE === 'en' ? {} : JSON.parse(readFileSync(path.join('e2e', 'tutorials', 'lines', `${LANGUAGE}.json`), 'utf8')) as Record<string, string>;
@@ -180,6 +181,19 @@ function light(els: Node[] | null): void {
     return best ?? e;
   };
   /**
+   * A card's row with a tap and a button of its own, named whole by the video: it runs from side to side of the card,
+   * and the card holds other rows' buttons too. It is lit itself where it has no edge to stop at (the last row, which
+   * has no line under it), never the whole card of rows.
+   */
+  const cardRow = (e: Element): boolean => {
+    const card = e.parentElement;
+    if (!card || !drawn(card, getComputedStyle(card))) return false;
+    const [r, c] = [of(e.getBoundingClientRect()), of(card.getBoundingClientRect())];
+    const buttons = (a: Element) => [...a.querySelectorAll('*')].filter(control);
+    return r.l - c.l <= 3 && c.r - r.r <= 3 && buttons(e).length >= 2 &&
+      buttons(card).some((b) => !e.contains(b) && !!(b.textContent ?? '').trim());
+  };
+  /**
    * What is lit: the button or card each lit part is in, together; how round its corners are (the one box's, the least
    * round of several); and whether each has a box a viewer sees.
    */
@@ -201,7 +215,7 @@ function light(els: Node[] | null): void {
           const inside = found;
           if ([...a.querySelectorAll('*')].some((x) => control(x) && !inside.contains(x) && !x.contains(inside) && !!(x.textContent ?? '').trim() && x.getBoundingClientRect().width > 0)) break;
           if (drawn(a, getComputedStyle(a))) found = a;
-        } else if (control(a) || drawn(a, getComputedStyle(a))) found = a;
+        } else if (control(a) || drawn(a, getComputedStyle(a)) || (a === e && cardRow(a))) found = a;
       }
       return face(found ?? e);
     });
@@ -635,11 +649,14 @@ if (!DRY) await giveAddresses(world);
 await tutorial.prepare?.(world);
 writeFileSync(path.join(out, 'world.json'), JSON.stringify(world));
 const viewport = tutorial.viewport ?? { width: 430, height: 932 };
-const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+// PW_CHROME=1 runs a dry run in the installed Google Chrome instead of Playwright's download, as the UI tests do (ui.config.ts).
+const browser = await chromium.launch({ ...(DRY && process.env['PW_CHROME'] ? { channel: 'chrome' } : {}), args: ['--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const context = await browser.newContext({ viewport, deviceScaleFactor: 2, permissions: ['microphone'], reducedMotion: 'no-preference' });
 const page = await context.newPage();
 // tsx keeps functions' names with a __name helper, which the page lacks.
 await page.addInitScript({ content: 'globalThis.__name ??= (f) => f;' });
+// A film for the phone shows what a phone offers, the download buttons among it; one for the web, in a window of its own size, what a browser does.
+if (!tutorial.viewport) await asPhone(page);
 for (const [n, s] of speech.entries()) {
   const body = readFileSync(s.file);
   await page.route(`**/__tutorial/speech-${n}.wav`, (r) => r.fulfill({ body, contentType: 'audio/wav' }));
@@ -711,6 +728,14 @@ if (tutorial.before) {
   const first = tutorial.steps.find((s) => s.part)?.part?.(page);
   if (first) await handlesOf(first).catch(async (error: unknown) => { await keepFailure('failed-start'); throw error; });
   await sleep(4000); // the first pull settles the bell and the lists
+}
+// A row's download button is pale until its files are on this device, and green from then on: no video opens on the pale
+// ones (LAN-536). One look is not enough, as a button goes from checking to downloading by way of a moment between.
+const paleButton = page.getByRole('button', { name: asIs(new RegExp(`^(?:(?:${['offline.summary.checking', 'offline.needsConnection'].map((key) => escape(uiText(key))).join('|')})$|${escape(uiText('offline.downloading'))})`)) }).locator('visible=true').first();
+const greenBy = Date.now() + 30_000;
+for (let still = 0; still < 4 && Date.now() < greenBy; still++) {
+  if (await paleButton.isVisible().catch(() => false)) still = -1;
+  await sleep(400);
 }
 
 const frames: { file: string; t: number }[] = [];

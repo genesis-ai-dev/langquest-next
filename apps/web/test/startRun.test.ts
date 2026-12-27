@@ -14,6 +14,9 @@ describe('a message to Claude starts its workflow at once (docs/decisions/2026-1
     expect(calls[0]!.init.method).toBe('POST');
     expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ ref: 'main' });
     expect((calls[0]!.init.headers as Record<string, string>)['authorization']).toBe('Bearer tok');
+    // The changes of the tutorial videos are the one start with an input.
+    await startRun('tok', 'tutorial-review.yml', fetcher, { changes: 'true' });
+    expect(JSON.parse(String(calls[2]!.init.body))).toEqual({ ref: 'main', inputs: { changes: 'true' } });
   });
 
   it('starts nothing without a token, and no other workflow', async () => {

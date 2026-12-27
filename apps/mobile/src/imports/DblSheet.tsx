@@ -15,11 +15,13 @@ import { Banner, EmptyState, Field, Group, LinkBtn, PrimaryBtn, SearchField, Sec
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
+import { useFreshStart } from '../ui/useFreshStart';
 import { bibleLine, DBL_MAX, DBL_PAGE, dblEntries, findBibles, picksOf, recordingsFor, sheetBibles, type DblBible } from './dblModel';
 import { dblBibles, saveDblKey, type BiblesAnswer, type KeyAnswer } from './dblServer';
 import { isOpen, type Importer, type ImportRun } from './model';
 import { RunBuilding, RunReady } from './RunParts';
 import type { PublishAnswer, StartAnswer } from './useImports';
+import { useSheetWork } from './useSheetWork';
 
 interface DblActions {
   start: (entries: string[]) => Promise<StartAnswer>;
@@ -59,14 +61,13 @@ export function DblSheet(props: { visible: boolean; onClose: () => void; orgId: 
   const [picked, setPicked] = useState<Set<string>>(() => picksOf(newer).picked);
   // The recording joined to a ticked text Bible, by the text's id.
   const [joined, setJoined] = useState<Map<string, string>>(() => picksOf(newer).joined);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { busy, problem, setProblem, work } = useSheetWork();
   const [saved, setSaved] = useState<string | null>(null);
   const [published, setPublished] = useState<number | null>(null);
 
   const stage = !importer || changing ? 'key' : run?.state === 'ready' ? 'ready' : isOpen(run) ? 'building' : 'choose';
 
-  useEffect(() => { if (props.visible) { setProblem(null); setPublished(null); setSaved(null); } }, [props.visible]);
+  useFreshStart(props.visible, () => { setProblem(null); setPublished(null); setSaved(null); });
 
   // The list is asked for when the sheet shows it, and again after a new key.
   useEffect(() => {
@@ -82,49 +83,34 @@ export function DblSheet(props: { visible: boolean; onClose: () => void; orgId: 
   const found = useMemo(() => findBibles(bibles ?? [], query), [bibles, query]);
   const nameOf = (part: string) => bibles?.find((b) => b.uid === part.split('-')[0])?.name ?? null;
 
-  async function saveKey() {
-    setBusy(true); setProblem(null);
-    try {
-      const answer = await saveDblKey(props.orgId, token.trim(), secret.trim());
-      if (!answer.ok) { setProblem(problemText(answer)); return; }
-      setToken(''); setSecret(''); setChanging(false); setBibles(null); setListProblem(null);
-      setSaved(answer.keyEnd);
-      await actions.refresh();
-    } finally { setBusy(false); }
-  }
+  const saveKey = () => work(async () => {
+    const answer = await saveDblKey(props.orgId, token.trim(), secret.trim());
+    if (!answer.ok) { setProblem(problemText(answer)); return; }
+    setToken(''); setSecret(''); setChanging(false); setBibles(null); setListProblem(null);
+    setSaved(answer.keyEnd);
+    await actions.refresh();
+  });
 
-  async function removeKey() {
-    setBusy(true); setProblem(null);
-    try {
-      if (!await actions.removeKey()) setProblem(problemText('remove'));
-      else { setBibles(null); setPicked(new Set()); setJoined(new Map()); setSaved(null); }
-    } finally { setBusy(false); }
-  }
+  const removeKey = () => work(async () => {
+    if (!await actions.removeKey()) setProblem(problemText('remove'));
+    else { setBibles(null); setPicked(new Set()); setJoined(new Map()); setSaved(null); }
+  });
 
-  async function start() {
-    setBusy(true); setProblem(null); setPublished(null);
-    try {
-      const answer = await actions.start(dblEntries(picked, joined));
-      if (answer !== 'started') setProblem(problemText(answer)); else { setPicked(new Set()); setJoined(new Map()); }
-    } finally { setBusy(false); }
-  }
+  const start = () => work(async () => {
+    setPublished(null);
+    const answer = await actions.start(dblEntries(picked, joined));
+    if (answer !== 'started') setProblem(problemText(answer)); else { setPicked(new Set()); setJoined(new Map()); }
+  });
 
-  async function stop() {
+  const stop = () => work(async () => { if (run && !await actions.stop(run.id)) setProblem(problemText('stop')); });
+
+  const publish = () => work(async () => {
     if (!run) return;
-    setBusy(true); setProblem(null);
-    try { if (!await actions.stop(run.id)) setProblem(problemText('stop')); } finally { setBusy(false); }
-  }
-
-  async function publish() {
-    if (!run) return;
-    setBusy(true); setProblem(null);
-    try {
-      const count = run.manifest.length;
-      // Never shared: the licence is the organization's own.
-      const answer = await actions.publish(run, false);
-      if (answer === 'published') setPublished(count); else setProblem(problemText(answer));
-    } finally { setBusy(false); }
-  }
+    const count = run.manifest.length;
+    // Never shared: the licence is the organization's own.
+    const answer = await actions.publish(run, false);
+    if (answer === 'published') setPublished(count); else setProblem(problemText(answer));
+  });
 
   const toggle = (uid: string) => setPicked((p) => {
     const next = new Set(p);

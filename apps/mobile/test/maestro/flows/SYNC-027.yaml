@@ -1,7 +1,7 @@
 # SYNC-027 The app opens offline where it was (docs/ui-test-suite/12-sync-and-offline.md,
 # decision 87). TRANS reaches My Work online, leaves a note waiting offline,
 # the app is killed and opened again offline: it opens on My Work, not on a
-# spinner or Sign In, with "1 to send"; online again, the note goes.
+# spinner or Sign In, with "1 passage waiting to upload"; online again, the note goes.
 #
 # Wrapping (offline means the app cannot reach the local Supabase :54421 and
 # Worker :8787, while Metro :8095 still serves the bundle). Run it in three
@@ -93,7 +93,7 @@ tags:
       - extendedWaitUntil:
           visible:
             id: "sync-indicator"
-            text: ".*, 1 to send"
+            text: ".*, 1 passage waiting to upload"
           timeout: 30000
       - stopApp
       - launchApp:
@@ -132,7 +132,7 @@ tags:
       - assertVisible: "My Work"
       - assertVisible:
           id: "sync-indicator"
-          text: ".*, 1 to send"
+          text: ".*, 1 passage waiting to upload"
       # The Map and Me work from what is on the phone.
       - tapOn:
           id: "tab-map"

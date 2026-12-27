@@ -12,11 +12,11 @@ export const CtxContext = createContext<Ctx | null>(null);
 
 /**
  * Passages this person opened lately, newest first (WORK-2). Opening one
- * changes `list` and redraws nothing: a screen that lists them is the one
+ * changes what `list` gives and redraws nothing: a screen that lists them is the one
  * being left, and is drawn again when it is come back to (stackHosts.tsx).
  */
-export interface RecentPassages { list: readonly RecentPassage[] }
-export const RecentPassagesContext = createContext<RecentPassages>({ list: [] });
+export interface RecentPassages { loaded: boolean; list: () => readonly RecentPassage[] }
+export const RecentPassagesContext = createContext<RecentPassages>({ loaded: false, list: () => [] });
 
 /**
  * The stack entry whose screen is drawn in the list pane of a split

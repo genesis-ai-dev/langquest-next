@@ -50,8 +50,8 @@ fixture world and the role matrix hold for every test here.
   command (`e2e/ui/05-passage-helpers.ts` `actAs`).
 - Out of scope: `guest_review` (the "Review by Link" preview). Nothing in the
   app navigates to it (`flow.ts` declares `ask_someone → guest_review` but no
-  screen calls it), and replies by link need a server endpoint that is not
-  built. Add tests when Ask someone links to it.
+  screen calls it). Someone without the app answers on the Worker's page
+  (PASS-042).
 
 Automated in `e2e/ui/05-passage-record.spec.ts` (reading the fixture
 as one role per test), `05-passage-asking.spec.ts` and `05-passage-checks.spec.ts`
@@ -155,6 +155,8 @@ Expected:
 - The team's checks: "Peer check" reads "asked {REV}"; "Back translation"
   sits in its border and reads nothing; "Community check" and "Consultant
   check" (a lock) read nothing, each one number more.
+- On the Map the passage's disc counts these same numbers: "2/6" with the
+  guide (Study and Record are behind it), "1/5" without one.
 - The main button:
 
   | Role | Main button | Opens |
@@ -883,7 +885,7 @@ Expected:
   button (decision 166). "Something else?" has no offline card.
 - Tapping shows "Kept on this device. It downloads while you are
   connected." There is no Undo. The line shows "Downloading for offline ·
-  {here} of {total}" with an arrow wave, then a green "On this device".
+  {here} of {total} files" with an arrow wave, then a green "On this device".
 - Tapping the green line (kept by choice) shows "No longer kept. Its audio
   may be removed to make room." and the line goes back to "Download for
   offline".
@@ -892,8 +894,7 @@ Expected:
   stopped).
 - P-DONE is not a "not kept" passage for TRANS: TRANS recorded it, so
   tapping its line says "Kept because you've worked on it.".
-- Web: record what the line says. The web app keeps no audio offline
-  (decision 58).
+- Web: there is no line (WEB-029).
 
 ### PASS-036 Offline indicators on the record
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android · Run: Auto
@@ -910,7 +911,7 @@ Expected:
   this device" (decision 166).
 - The record opens and its text, status and history show while offline.
 - Just under the header, the record says "On this device" /
-  "Downloading for offline · {here} of {total}" / "Download for offline"
+  "Downloading for offline · {here} of {total} files" / "Download for offline"
   (decision 166: the line is the passage's download button).
 - Fixed (2026-10-12): the one-line indicator (`PassageOfflineLine` in
   `offline.tsx`) was imported by `passage.tsx` but never drawn; it now shows
@@ -1021,43 +1022,53 @@ Expected:
 - ✕ removes only that question.
 
 ### PASS-042 Ask someone without the app
-Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+Roles: TRANS, and someone with no account · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Preconditions (in addition to the global ones):
-- On P-DRAFT, open the "Back translation" card and tap "Send to someone else"
-  (or "Ask someone" when nobody is on the check). The page is titled "Ask for
-  Back translation".
+- A Luke passage whose Version 1 TRANS published and the server has.
 
 Steps:
-1. Tap "Someone without the app".
-2. Type "Pastor Garang" in "Their name — e.g. Pastor Garang". Tap "SMS".
-   Type "123" in "Phone number".
-3. Type "+211 555 0100".
-4. Tap "Save the request".
+1. Open the "Peer check" card and tap "Send to someone else". Tap "Someone
+   without the app".
+2. Under "Message · optional", type "Thank you for helping us".
+3. Tap "Make a link", then "Share the link".
+4. In another browser, with no account, open the link. Tap play, then
+   "Good", type "Pastor Garang" and tap "Send".
+5. TRANS: open the passage again.
 
 Expected:
-- A card "Send them this yourself, by SMS" reads "Hi Pastor Garang — could
-  you listen to Luke 14:1-14 in Alpha and tell us what you understood?",
-  with "Share the message" (the share sheet; a browser copies it).
-- "Phone number · needed" labels the phone field. With "123" the footer
-  stays disabled (more than 3 characters are needed).
-- After saving, the toast reads "Saved on the record, not sent. Send it to
-  Pastor Garang yourself.", with no Undo. History's "Withdraw" takes it
-  back (PASS-044).
-- The Back translation's sub reads "Waiting on Pastor Garang · not sent by
-  the app · SMS".
-- Changed (UI audit, finding 87): the page showed an "SMS preview", the
-  button said "Ask Pastor" and the toast "Asked Pastor Garang", though the
-  app sends nothing; every word now says the person sends it.
-- Known issue (2026-10-12): nothing is sent to the phone, and the link page
-  (`guest_review`) is not reachable. In passage summaries (map rows,
-  "Opened lately") the guest's name becomes an anonymous colour-and-shape
-  name (`coreText.ts` passes it to `ctx.name`). Expected: "Waiting on Pastor
-  Garang · Back Translation".
+- Nothing has to be filled in first, and nothing asks for a phone number.
+  "More options" reads "Counts toward the step · 14 days".
+- After "Make a link", a card "Link ready" shows the whole message: "Hi there
+  — could you listen to {passage} in Alpha and tell us what you
+  understood?", the typed words, and the link. The footer reads "Share the
+  link" (the share sheet; a browser copies the message).
+- The link's page plays the version and thanks the person after "Send".
+- The Peer check is done, under the name "Pastor Garang".
+- Offline, "Make a link" says "You're offline. Connect to the internet to
+  make a link." While the version's sound is not on the server yet, it says
+  "This recording has not reached the server yet. …".
 
-Resets: withdraw the request (PASS-044).
+Changed (2026-12-26, LAN-112): the page asked for a name and a phone number
+and only saved a request; now it makes a review link.
 
-Changed (2026-10-16, decision 134): no toast offers Undo; History's Withdraw takes the request back.
+### PASS-074 A link for a back translation is feedback only
+Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Steps:
+1. On P-DRAFT, open the "Back translation" card and tap "Send to someone
+   else" (or "Ask someone"). Tap "Someone without the app".
+2. Open "More options". Type "Pastor Garang" in "Who it is for · optional"
+   and tap "30 days". Tap "Make a link".
+3. Tap "7 days".
+
+Expected:
+- The page reads "Answers from this link are feedback. They do not finish
+  this step.", and "More options" has no "Counts toward the step". The same
+  holds at the check that hears the back translation, at a check that must
+  pass, and at a step closed to links.
+- After "7 days" the link is gone and "Make a link" is back: a link keeps
+  the choices it was made with.
 
 ### PASS-043 Who may ask
 Roles: TRANS, REV, TREV, COORD, LADMIN, KEPT, VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto (model)
@@ -1075,7 +1086,8 @@ Expected:
 Roles: TRANS, TREV, COORD, LADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Preconditions (in addition to the global ones):
-- An open request made by TRANS (PASS-042's, to Pastor Garang), and COORD's
+- An open request made by TRANS to Pastor Garang, by name and number (older
+  builds made these; the test makes one through the server), and COORD's
   open request to record P-Q4.
 
 Steps:
@@ -1558,7 +1570,7 @@ Expected:
 - Each act shows its usual toast at once, with no Undo. None of them waits
   for the network.
 - The record shows each change straight away.
-- My Work's chip reads "{n} to send" while offline.
+- My Work's sync icon reads "Offline, {n} passages waiting to upload".
 - Online, the chip goes away. A second device sees every change (G10.3,
   G10.4).
 - Sync and offline shows no "Refused by the server" (G10.2).
@@ -1651,5 +1663,22 @@ Expected:
 - VIEW, who may not ask, does not see the line (unit test).
 
 Added (2026-12-16): docs/decisions/2026-12-16-the-record-step-shows-who-records-it.md.
+
+Resets: none (a spare passage).
+
+### PASS-073 A check's team is named in the app's language
+Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Steps:
+1. With the app in French, open a spare passage whose Version 1 is
+   published. COORD put the Peer check's people there in English.
+2. Tap the main button, then the main button of the page it opens.
+
+Expected:
+- Step 2: the button, the message after it and the Peer check's row on the
+  path name the team "Vérification par un pair", as the row's title does,
+  never "Peer check".
+- A check the organization made, and an older team, keep the name someone
+  typed (unit test).
 
 Resets: none (a spare passage).

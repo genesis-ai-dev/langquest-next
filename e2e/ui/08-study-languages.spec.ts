@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { button, expect, expectSent, tab, test, text } from './support';
 import { open, openRecord, toTabs, useRunWorld, visible } from './reviewing-helpers';
 import { clientAs, send, signIn, type UiWorld } from './fixture';
-import { guideSetRow, languagePage, referenceMaterial } from './setup-helpers';
+import { guideSetRow, languagePage, openKind, referenceMaterial } from './setup-helpers';
 import { sheet } from './05-passage-helpers';
 
 test.use({ deviceScaleFactor: process.env['SHOTS'] ? 2 : 1 });
@@ -111,6 +111,7 @@ test('STUDY-090 An admin offers a guide set in two languages', async ({ page }) 
   await open(page, w, 'ADMIN');
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
+  await openKind(page, 'guide');
   const row = guideSetRow(page, SET);
   await row.scrollIntoViewIfNeeded();
   await shot(page, 'admin-1-reference', row);
@@ -200,6 +201,7 @@ test('STUDY-093 The guides the organization has show in Reference material befor
   await open(page, w, 'ADMIN');
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
+  await openKind(page, 'guide');
   const row = visible(page.getByRole('switch', { name: new RegExp(`^${SET}`) })).first();
   const looking = text(page, 'Looking for study guides…');
   await expect(row).toBeChecked();

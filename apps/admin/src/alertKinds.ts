@@ -210,7 +210,7 @@ export const KINDS = {
   // Each research item has its Linear issue already (scripts/agent-research.mjs files it): a person acts on these two.
   'research-security-hole': { part: 'research', title: 'A serious security hole waits for a fix', recheck: LIVE, person: true },
   'research-waits': { part: 'research', title: 'Research items wait for a developer', recheck: LIVE, person: true },
-  'research-stopped': { part: 'research', title: 'The research team stopped writing reports', recheck: { daily: ['13:23'], takesMin: 60 } },
+  'research-stopped': { part: 'research', title: 'The research team stopped writing reports', recheck: { everyMin: 7 * 1440, takesMin: 60 } },
   // The job that copies the emails of contact@langquest.org (contact-emails.yml): a developer sets its password. The
   // line's own words (sources/ops.ts contactFailureSaid) say what a developer does; the staff answer from the mailbox.
   'contact-mailbox-failed': { part: 'contactemails', title: 'Emails to the contact address do not reach the dashboard', recheck: { everyMin: 10 }, person: true,

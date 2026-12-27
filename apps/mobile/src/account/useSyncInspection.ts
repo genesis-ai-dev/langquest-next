@@ -1,6 +1,6 @@
 import { ORG_STREAM, orgLanguages } from '@langquest-next/core';
 import type { LocalEvent, SyncInspection } from '@langquest-next/sync';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useInsertionEffect, useRef, useState } from 'react';
 import { getStore } from '../storage/store';
 import type { LanguageHandle } from '../sync/useLanguage';
 import type { OrgHandle } from '../sync/useOrg';
@@ -28,10 +28,10 @@ export function useSyncInspection(language: LanguageHandle, org: OrgHandle, onFa
   const [rates, setRates] = useState({ up: 0, down: 0 });
   const reported = useRef(false);
   const fail = useRef(onFail);
-  fail.current = onFail;
+  useInsertionEffect(() => { fail.current = onFail; });
   // The poll reads the handles as they are now, and restarts only when it must look somewhere else.
   const latest = useRef({ language, org });
-  latest.current = { language, org };
+  useInsertionEffect(() => { latest.current = { language, org }; });
   const { inspect: inspectLanguage, orgId, languageId } = language;
   const inspectOrg = org.inspect;
   useEffect(() => {

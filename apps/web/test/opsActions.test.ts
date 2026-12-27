@@ -1,7 +1,7 @@
 import { readBeside } from '../../../scripts/testFiles';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {} }));
+vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {}, DurableObject: class {} }));
 const { ACTION_NAMES, act, instructIssue, parseAction, PUBLISH_MAX } = await import('../worker/opsActions');
 const { CHANNELS, signState } = await import('../../../server/youtube');
 type Deps = Parameters<typeof act>[0];
@@ -28,7 +28,7 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
   const runs: string[] = [];
   return {
     rows, done, runs,
-    startRun: async (workflow) => { runs.push(workflow); return 'started'; },
+    startRun: async (workflow, inputs) => { runs.push(inputs ? `${workflow} ${JSON.stringify(inputs)}` : workflow); return 'started'; },
     whoIs: async (token) => (token === 'aal2' ? { profileId: VIEWER, aal: 'aal2' } : token === 'aal1' ? { profileId: VIEWER, aal: 'aal1' } : null),
     globalViewerOn: async (_profile, aal) => aal === 'aal2',
     setFeedbackStatus: async (id, status) => { done.push(`feedback ${id} ${status}`); return id === FEEDBACK; },
@@ -64,6 +64,7 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
     },
     instruct: async (row, by) => { done.push(`instruct ${JSON.stringify(row)} by ${by}`); return SUGGESTION; },
     instructIssue: async (issue, text, by) => { done.push(`issue ${issue} ${text} by ${by}`); return issue === 'LAN-284' ? SUGGESTION : issue === 'LAN-285' ? 'full' : 'not_found'; },
+    instructNamed: async (issue, text, by) => { done.push(`named ${issue} ${text} by ${by}`); return SUGGESTION; },
     resolveLines: async (lines, by) => { done.push(`resolve ${JSON.stringify(lines)} by ${by}`); return lines.length; },
     showLines: async (lines, by) => { done.push(`show ${lines.join(',')} by ${by}`); return lines.length; },
     askCard: async (row, by) => { done.push(`ask ${row.card} ${row.page} ${row.title} [${row.context}] ${row.text} by ${by}`); return row.card === 'page:full' ? 'full' : row.card === 'page:many' ? 'many' : SUGGESTION; },
@@ -82,6 +83,8 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
       done.push(`suggestion ${id} ${decision} ${item ?? '-'} by ${by}`);
       return id === ANSWERED ? 'not_found' : decision === 'hide' ? 'hidden' : item ?? ITEM;
     },
+    saveMap: async (a, by) => { done.push(`map ${a.draft} ${a.name} ${a.version.id} after ${a.after} by ${by}`); return a.after === ANSWERED ? 'changed' : 'saved'; },
+    removeMap: async (id, by) => { done.push(`map off ${id} by ${by}`); return id === ITEM; },
     // Marks and Turn into an issue: reportActions.test.ts tests them.
     markReport: async () => 'marked', reportForIssue: async () => null, createIssue: async () => null, reportFiled: async () => 'filed',
     now: () => NOW,
@@ -116,15 +119,33 @@ describe('the ops dashboard\'s actions', () => {
     expect(d.rows).toEqual([{ profileId: VIEWER, action: 'tutorial_setting', target: 'lookFilms=60', result: 'ok' }]);
   });
 
-  it('starts Claude\'s look or the filming now, and says when GitHub did not', async () => {
+  it('keeps a version of a drawn map for the team, says when somebody else saved first, and takes a draft off the list', async () => {
+    const save = { kind: 'map-save', draft: ITEM, name: ' Draft 1 ', version: { id: SUGGESTION, claude: false, name: null, what: ['Moved "Film"'] }, after: null, map: { v: 3, stages: [], areas: [] } };
+    for (const bad of [{ draft: 'x' }, { name: '' }, { name: 'x'.repeat(61) }, { version: { ...save.version, id: '1' } }, { version: { ...save.version, what: 'x' } }, { after: 'x' }, { map: [] }, { map: { stages: [], areas: [], x: 'y'.repeat(240_000) } }]) {
+      expect(parseAction({ ...save, ...bad })).toBeNull();
+    }
+    const d = deps();
+    expect(await act(d, 'aal2', save)).toEqual({ ok: true, result: 'saved' });
+    expect(await act(d, 'aal2', { ...save, after: ANSWERED })).toEqual({ ok: true, result: 'changed' });
+    expect(await act(d, 'aal2', { kind: 'map-remove', draft: ITEM })).toEqual({ ok: true, result: 'removed' });
+    expect(await act(d, 'aal2', { kind: 'map-remove', draft: ANSWERED })).toMatchObject({ ok: false, status: 404 });
+    expect(d.done[0]).toBe(`map ${ITEM} Draft 1 ${SUGGESTION} after null by ${VIEWER}`);
+    expect((d.rows as { action: string; result: string; detail?: string }[]).map((r) => [r.action, r.result, r.detail])).toEqual([['map_save', 'ok', undefined], ['map_save', 'refused', 'changed'], ['map_remove', 'ok', undefined], ['map_remove', 'refused', 'not_found']]);
+  });
+
+  it('starts Claude\'s look, the filming or the changes that wait now, and says when GitHub did not', async () => {
     expect(parseAction({ kind: 'tutorial-start', what: 'guardrails' })).toBeNull();
     const d = deps();
     expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'look' })).toEqual({ ok: true, result: 'started' });
     expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'film' })).toEqual({ ok: true, result: 'started' });
-    expect(d.runs).toEqual(['tutorial-review.yml', 'tutorials.yml']);
+    expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'change' })).toEqual({ ok: true, result: 'started' });
+    expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'stuck' })).toEqual({ ok: true, result: 'started' });
+    expect(d.runs).toEqual(['tutorial-review.yml', 'tutorials.yml', 'tutorial-review.yml {"changes":"true"}', 'stuck-look.yml']);
     expect(d.rows).toEqual([
       { profileId: VIEWER, action: 'tutorial_look', target: 'tutorial-review.yml', result: 'ok', detail: 'started' },
-      { profileId: VIEWER, action: 'tutorial_film', target: 'tutorials.yml', result: 'ok', detail: 'started' }
+      { profileId: VIEWER, action: 'tutorial_film', target: 'tutorials.yml', result: 'ok', detail: 'started' },
+      { profileId: VIEWER, action: 'run_job', target: 'tutorial-changes', result: 'ok', detail: 'started' },
+      { profileId: VIEWER, action: 'run_job', target: 'stuck-look', result: 'ok', detail: 'started' }
     ]);
     expect((await act(deps(), 'aal1', { kind: 'tutorial-start', what: 'look' })).ok).toBe(false);
     expect(await act(deps({ startRun: async () => 'refused_403' }), 'aal2', { kind: 'tutorial-start', what: 'look' })).toMatchObject({ ok: false, status: 502 });
@@ -381,6 +402,14 @@ describe('an instruction on a user issue (docs/decisions/2026-11-18-an-admin-tel
     expect(aal1.runs).toEqual([]);
   });
 
+  it('sends a request of the map\'s chat to the agent team as a new issue with an instruction, by this person', async () => {
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'team-ask', title: 'Show the age', text: 'On each stage.' })).toEqual({ ok: true, result: 'LAN-580', run: 'started' });
+    expect(d.done).toContain(`named LAN-580 On each stage. by ${VIEWER}`);
+    expect(d.runs).toEqual(['user-issues.yml']);
+    expect(await act(deps(), 'aal1', { kind: 'team-ask', title: 'Show the age', text: 'On each stage.' })).toMatchObject({ ok: false, status: 403 });
+  });
+
   it('keeps the instruction when the watch cannot start now, and says why in the log', async () => {
     for (const [run, said] of [['no_token', 'no_token'], ['refused_403', 'refused_403'], [null, 'error']] as const) {
       const d = deps({ startRun: async () => { if (!run) throw new Error('down'); return run; } });
@@ -546,6 +575,9 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     });
     expect(parseAction({ ...instruct, problem: 'Answer feedback (en): the film fails', language: 'en', inputs: [REQUEST.toUpperCase(), REQUEST] }))
       .toMatchObject({ problem: 'Answer feedback (en): the film fails', language: 'en', inputs: [REQUEST] });
+    // The stopped change it answers.
+    expect(parseAction({ ...instruct, answers: SUGGESTION.toUpperCase() })).toMatchObject({ kind: 'tutorial-instruction', answers: SUGGESTION });
+    expect(parseAction({ ...instruct, answers: 'x' })).toBeNull();
     // A note without instruct stays a note: an older dashboard's, or the free note.
     expect(parseAction({ ...instruct, instruct: false })).toMatchObject({ kind: 'tutorial-note' });
     for (const bad of [
@@ -556,12 +588,13 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     }
   });
 
-  it('keeps an instruction as an accepted change by this person, and records which', async () => {
+  it('keeps an instruction as an accepted change by this person, starts the run that makes it, and records both', async () => {
     const d = deps();
     const sent = { kind: 'tutorial-note', tutorial: 'answer-feedback', text: 'Change the script.', instruct: true, problem: 'Answer feedback (en): the film fails', language: 'en', inputs: [REQUEST] };
-    expect(await act(d, 'aal2', sent)).toEqual({ ok: true, result: 'instructed' });
+    expect(await act(d, 'aal2', sent)).toEqual({ ok: true, result: 'instructed', run: 'started' });
+    expect(d.runs).toEqual(['tutorial-review.yml {"changes":"true"}']);
     expect(d.done).toEqual([`instruct ${JSON.stringify({ tutorial: 'answer-feedback', text: 'Change the script.', problem: 'Answer feedback (en): the film fails', language: 'en', inputs: [REQUEST] })} by ${VIEWER}`]);
-    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'tutorial_note', target: 'answer-feedback', result: 'ok', detail: `instruction:${SUGGESTION}` }]);
+    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'tutorial_note', target: 'answer-feedback', result: 'ok', detail: `instruction:${SUGGESTION}:run:started` }]);
     const aal1 = deps();
     expect(await act(aal1, 'aal1', sent)).toMatchObject({ ok: false, status: 403 });
     expect(aal1.done).toEqual([]);

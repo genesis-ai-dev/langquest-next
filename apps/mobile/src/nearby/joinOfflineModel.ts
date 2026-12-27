@@ -162,8 +162,10 @@ export type JoinStage =
   /**
    * Let in, the copy not whole: any teammate on the same versions can finish it, or the server once it answers.
    * `otherVersion`: a teammate met while looking runs another version of the app, which can never finish it.
+   * `notKept`: this phone could not keep the copy it was given (`copyNotKept`, 2026-12-23), which every teammate's would
+   * end as, so it looks no further until the person tries again.
    */
-  | { t: 'unfinished'; otherVersion?: true }
+  | { t: 'unfinished'; otherVersion?: true; notKept?: true }
   /** Looking for a teammate to finish the copy. */
   | { t: 'looking'; otherVersion?: true }
   /**
@@ -189,6 +191,8 @@ export type JoinAction =
    * `ready`, backups began (`files.backupsBegan`).
    */
   | { t: 'part'; parts: number; rest: boolean; files: number; ready?: boolean }
+  /** This phone could not keep the copy a teammate was giving it: the look ends (`notKept`). */
+  | { t: 'not-kept' }
   /** `guideFilesCame`: the session that ended said guide pictures and audio came (`joinGuideFilesCame`). */
   | { t: 'copied'; whole: boolean; guideFilesCame?: boolean }
   /** The server answered while the copy is left to finish: the person is set, and the server fills in the rest. */
@@ -218,6 +222,8 @@ export function joinReducer(s: JoinStage, a: JoinAction): JoinStage {
       return s.t === 'looking' ? { t: 'unfinished', ...(s.otherVersion ? { otherVersion: true as const } : {}) } : s;
     case 'other-version':
       return s.t === 'looking' || s.t === 'unfinished' ? { ...s, otherVersion: true } : s;
+    case 'not-kept':
+      return s.t === 'copying' || s.t === 'looking' || s.t === 'unfinished' ? { t: 'unfinished', notKept: true } : s;
     case 'asked':
       return s.t === 'connecting' || s.t === 'asked' ? { t: 'asked', pictures: a.pictures } : s;
     case 'granted':

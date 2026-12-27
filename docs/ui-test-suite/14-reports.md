@@ -298,6 +298,8 @@ Expected:
   "Review flow" and "Where passages stand"; "Activity" ("By week.") and
   "Progress over time"; "Books", listing Luke with its counts.
 - "Language settings" at the end for COORD (RPT-018).
+- In Arabic the coverage bars fill from the right, and the mark of what is
+  done counts from the right too (LAN-649).
 - Step 2: the crumb and Back both return to Reports, on the section it was
   on.
 

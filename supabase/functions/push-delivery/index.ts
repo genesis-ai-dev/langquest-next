@@ -18,6 +18,29 @@ function check(result, op) {
   if (result.error) throw new DbError(op, result.error.code, result.error.message);
 }
 
+// server/pushWords.ts
+var PUSH_WORDS = {
+  en: "You have an update in your inbox.",
+  es: "Tienes una novedad en tu bandeja de entrada.",
+  pt: "Voc\xEA tem uma novidade na sua caixa de entrada.",
+  fr: "Vous avez du nouveau dans votre bo\xEEte de r\xE9ception.",
+  ar: "\u0644\u062F\u064A\u0643 \u062A\u062D\u062F\u064A\u062B \u0641\u064A \u0635\u0646\u062F\u0648\u0642 \u0627\u0644\u0648\u0627\u0631\u062F.",
+  sw: "Una taarifa mpya kwenye kikasha chako.",
+  ha: "Kuna da sabon labari a cikin Sa\u0199onninku.",
+  am: "\u1260\u1308\u1262 \u1233\u1325\u1295\u12CE \u12CD\u1235\u1325 \u12A0\u12F2\u1235 \u12DD\u121B\u1294 \u12A0\u1208\u1362",
+  hi: "\u0906\u092A\u0915\u0947 \u0907\u0928\u092C\u0949\u0915\u094D\u0938 \u092E\u0947\u0902 \u090F\u0915 \u0928\u092F\u093E \u0905\u092A\u0921\u0947\u091F \u0939\u0948\u0964",
+  bn: "\u0986\u09AA\u09A8\u09BE\u09B0 \u0987\u09A8\u09AC\u0995\u09CD\u09B8\u09C7 \u098F\u0995\u099F\u09BF \u09A8\u09A4\u09C1\u09A8 \u0986\u09AA\u09A1\u09C7\u099F \u0986\u099B\u09C7\u0964",
+  ne: "\u0924\u092A\u093E\u0908\u0902\u0915\u094B \u0907\u0928\u092C\u0915\u094D\u0938\u092E\u093E \u0928\u092F\u093E\u0901 \u0938\u0942\u091A\u0928\u093E \u091B\u0964",
+  id: "Ada kabar baru di kotak masuk Anda.",
+  "zh-Hans": "\u6536\u4EF6\u7BB1\u91CC\u6709\u65B0\u52A8\u6001\u3002",
+  th: "\u0E04\u0E38\u0E13\u0E21\u0E35\u0E2D\u0E31\u0E1B\u0E40\u0E14\u0E15\u0E43\u0E2B\u0E21\u0E48\u0E43\u0E19\u0E01\u0E25\u0E48\u0E2D\u0E07\u0E02\u0E49\u0E2D\u0E04\u0E27\u0E32\u0E21",
+  my: "\u101E\u1004\u1037\u103A\u101D\u1004\u103A\u1005\u102C\u1010\u103D\u1004\u103A \u1021\u1015\u103A\u1012\u102D\u1010\u103A\u1021\u101E\u1005\u103A \u101B\u103E\u102D\u101E\u100A\u103A\u104B",
+  tl: "May bagong update sa iyong inbox."
+};
+function pushWords(language) {
+  return language && Object.hasOwn(PUSH_WORDS, language) ? PUSH_WORDS[language] : PUSH_WORDS.en;
+}
+
 // server/pushDelivery.ts
 function pushRunCounts(p) {
   const { errors, ...counts } = p;
@@ -105,12 +128,12 @@ async function deliverPushes(service, fetcher = fetch) {
     const rows = claimed.data ?? [];
     const tokensOf = /* @__PURE__ */ new Map();
     if (rows.length) {
-      const found = await service.from("push_tokens").select("token,profile_id").in("profile_id", [...new Set(rows.map((r) => r.profile_id))]);
+      const found = await service.from("push_tokens").select("*").in("profile_id", [...new Set(rows.map((r) => r.profile_id))]);
       check(found, "push_tokens");
       for (const t of found.data ?? []) {
         const list = tokensOf.get(t.profile_id);
-        if (list) list.push({ token: t.token });
-        else tokensOf.set(t.profile_id, [{ token: t.token }]);
+        if (list) list.push(t);
+        else tokensOf.set(t.profile_id, [t]);
       }
     }
     for (const row of rows) {
@@ -123,7 +146,7 @@ async function deliverPushes(service, fetcher = fetch) {
       }
       let error = null;
       const had = row.push_attempts ? await phonesThatHave(service, row.id) : null;
-      for (const { token } of tokens.data) {
+      for (const { token, ui_language } of tokens.data) {
         if (had?.has(token)) continue;
         let response2;
         const badge = await nextBadge(service, token);
@@ -135,7 +158,7 @@ async function deliverPushes(service, fetcher = fetch) {
             body: JSON.stringify({
               to: token,
               title: "LangQuest",
-              body: "You have an update in your inbox.",
+              body: pushWords(ui_language),
               data: { notificationId: row.id },
               channelId: "alerts",
               ...badge === void 0 ? {} : { badge }

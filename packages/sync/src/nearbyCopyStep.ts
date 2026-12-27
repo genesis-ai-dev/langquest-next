@@ -5,7 +5,7 @@ import {
   type CopyAsker, type LibraryDocsAsk, type LibraryDocsTaken, type NearbyListedDocs, type StartingCopyTarget
 } from './nearbyCopy';
 import { COPY_LABELS_ABILITY, COPY_LIBRARY_ABILITY, COPY_SHARED_ABILITY, DOC_SIZES_ABILITY, DOCS_AFTER_EVENTS_ABILITY, DOCS_AFTER_FILES_ABILITY, NEARBY_TOP_UP_PIPE_CHARS } from './nearbySessionTypes';
-import { SayBye, type NearbyStepWire } from './nearbyStep';
+import { HeardBye, isDrop, SayBye, type NearbyStepWire } from './nearbyStep';
 import type { Message } from './nearbyWire';
 import { OfflineError } from './types';
 
@@ -166,8 +166,13 @@ export class NearbyCopyStep {
       if (taken.filled > 0) this.wire.report.changed = true;
       if (taken.docs.cut) throw new OfflineError('the link went after the copy was whole');
     } catch (err) {
-      if (!(err instanceof CopyRefused)) throw err;
-      this.wire.report.copyRefused = err.reason;
+      if (err instanceof CopyRefused) {
+        this.wire.report.copyRefused = err.reason;
+        return;
+      }
+      // This phone could not keep it, whoever gives it (2026-12-23): the screens say so in place of "any teammate can finish it".
+      if (!isDrop(err) && !(err instanceof SayBye) && !(err instanceof HeardBye) && !this.wire.report.copy?.whole) this.wire.report.copyNotKept = true;
+      throw err;
     }
   }
 
@@ -252,6 +257,15 @@ export class NearbyCopyStep {
     }
     const lacking = await this.wire.local(() => docsLackingOf(opt.library!));
     if (lacking.some((h) => !seen.has(h))) report.docsAgain = true;
+  }
+
+  /**
+   * A phone here only to finish its own starting copy, and this teammate gives none, or none is wanted (2026-12-23): nothing
+   * between the two needs Wi-Fi, which an iPhone, that never gives a copy, would ask its person to join.
+   */
+  async nothingForWifi(): Promise<boolean> {
+    const { takeCopy, files, copy, library } = this.wire.opt();
+    return !!takeCopy && !files && !copy && !library && !(await this.copySoon());
   }
 
   /** This phone will ask the other for a starting copy in this session (`askCopy`), which wants the link that moves files at once. */
