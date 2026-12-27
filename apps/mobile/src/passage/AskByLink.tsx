@@ -33,7 +33,7 @@ export function AskByLink(props: {
       ) : null}
       <Disclosure testID="ask-link-options" icon="settings" title={t('passage.ask.linkOptions')} summary={linkSummary(model, picks)}
         open={open} onToggle={() => setOpen((o) => !o)}>
-        <View style={{ gap: space.md }}>
+        <View style={{ padding: space.md, gap: space.md }}>
           <Field label={t('passage.ask.forWhom')} value={picks.forWhom} onChangeText={(forWhom) => onPick({ forWhom })} help={t('passage.ask.forWhomHelp')} autoCapitalize="words" />
           {model.linkMayCount ? (
             <ChipWrap>
