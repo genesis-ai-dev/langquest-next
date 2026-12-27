@@ -134,3 +134,25 @@ returns text language sql immutable parallel safe set search_path = '' as $$
 $$;
 
 revoke all on function public._event_files_passages(text, jsonb) from public, anon, authenticated;
+
+-- A backup that is opened gives back a title's recording as it does any other (20261221200000).
+create or replace function public.backup_file_events(p_org text, p_stream text, p_hashes text[])
+returns table (hash text, event_id text) language sql stable security definer set search_path = '' as $$
+  select n.hash, i.id
+  from (
+    select f.hash, (array_agg(e.id order by e.server_seq))[1:5] as ids
+    from public.events e
+    cross join lateral public._event_files(e.type, e.payload) f
+    where e.org_id = p_org and e.stream_id = p_stream
+      and e.type in ('v1.RecordingAdded', 'v1.CardCleanUpSet', 'v1.ResponseRecorded', 'v1.ReviewRecorded', 'v1.RequestMade', 'v2.RequestMade',
+                     'v1.DepartureRecorded', 'v1.NoteAdded', 'v1.KeyTermAdjusted', 'v1.KeyTermAudioRenderingAdded', 'v1.KeyTermLinkNoted',
+                     'v1.KeyTermRowNoted', 'v1.MaterialFieldSet', 'v1.UnitTitleRecordingSet')
+      and f.hash = any (p_hashes)
+    group by f.hash
+  ) n
+  cross join lateral unnest(n.ids) with ordinality i(id, nth)
+  order by n.hash, i.nth;
+$$;
+
+revoke all on function public.backup_file_events(text, text, text[]) from public, anon, authenticated;
+grant execute on function public.backup_file_events(text, text, text[]) to service_role;
