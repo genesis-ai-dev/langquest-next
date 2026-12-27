@@ -37,6 +37,13 @@ const react = vi.hoisted(() => {
         this.drawing = false;
       }
     }
+    /** The screen goes: every effect is cleaned up. */
+    close(): void {
+      for (const s of this.slots) {
+        const cleanup = (s as Effect | null | undefined)?.cleanup;
+        if (typeof cleanup === 'function') (cleanup as () => void)();
+      }
+    }
   }
   let current: Root | null = null;
   const slot = (): [Root, number] => { const r = current!; return [r, r.at++]; };
@@ -185,23 +192,25 @@ vi.mock('../src/web/webAudio', () => ({ storableRecording: async () => { throw n
 vi.mock('../src/web/tabBusy', () => ({ holdTab: () => () => {} }));
 
 const target = { orgId: 'org', languageId: 'lang', unitId: 'passage' };
+/** Part 3 of a back translation: its audio is no passage's take, and waits in a draft on this phone (decision 30). */
+const place = { key: 'bt-draft:v1:lang:me:passage:bt', takeId: 'version-1', atMs: 8000 };
 const ME = '11111111-1111-4111-8111-111111111111';
 const FULL = () => new Error('ENOSPC: no space left on device');
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 type Recorder = ReturnType<typeof import('../src/recording/useRecorder').useRecorder>;
 
-/** A recording screen with the recorder for one passage; `cards` are what its handler was given. */
-async function screen(handler?: (card: { id: string }) => Promise<void>) {
+/** A recording screen with the recorder for one passage, or for a draft (`at`); `cards` are what its handler was given. */
+async function screen(handler?: (card: { id: string }) => Promise<void>, at?: typeof place) {
   const { useRecorder } = await import('../src/recording/useRecorder');
-  const cards: { id: string; ref: { hash: string; format: string } }[] = [];
+  const cards: { id: string; ref: { hash: string; format: string }; place?: typeof place }[] = [];
   const onCard = async (card: (typeof cards)[number]) => { await handler?.(card); cards.push(card); };
   let shown: Recorder | null = null;
-  const root = new react.Root(() => { shown = useRecorder(onCard, target); });
+  const root = new react.Root(() => { shown = at ? useRecorder(onCard, undefined, target, at) : useRecorder(onCard, target); });
   root.draw();
   await settled();
   const now = () => shown!;
-  return { now, cards };
+  return { now, cards, close: () => root.close() };
 }
 
 /** Hold record, say something for a second, let go: the module's take is a WAV on disk. */
@@ -393,5 +402,88 @@ describe('leaving a session with a part that cannot be cut', () => {
     expect(now().error).toBe('');
     expect(fake.chunksDeleted).toEqual(['file:///rec/chunk-1.wav']);
     expect(await journalNow()).toEqual([]);
+  });
+});
+
+describe('a back translation part whose save fails on a full phone', () => {
+  /** The draft's screen opened again, as useBackTranslation does once its draft is read. */
+  async function openAgain(at = place) {
+    const s = await screen(undefined, at);
+    await s.now().takeWaiting(at.key);
+    await vi.waitFor(() => { expect(s.now().busy).toBe(false); });
+    return s;
+  }
+
+  it('is back in its part when the draft opens after the app closed, and nowhere else', async () => {
+    const { now, cards } = await screen(undefined, place);
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(now, 'file:///rec/take.wav');
+    expect(now().failureCount).toBe(1);
+    expect(cards).toEqual([]);
+
+    // The next launch puts nothing on the record for it: it is the draft's.
+    const after = await restart();
+    expect(after.appended).toEqual([]);
+    expect(after.waiting).toMatchObject([{ uri: 'file:///rec/take.m4a', place }]);
+    expect((await openAgain({ ...place, key: 'bt-draft:v1:lang:someone-else:passage:bt' })).cards).toEqual([]);
+
+    const back = await openAgain();
+    expect(back.cards).toMatchObject([{ ref: { hash: 'h-take.m4a', format: 'm4a' }, durationMs: 1000, place }]);
+    expect(await journalNow()).toEqual([]);
+    expect((await openAgain()).cards).toEqual([]);
+  });
+
+  it('still full, is said and kept for Retry, and goes to the part it was said for', async () => {
+    const first = await screen(undefined, place);
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(first.now, 'file:///rec/take.wav');
+    await restart();
+
+    fake.ingestErrors.push(FULL());
+    // The screen is on part 1 now.
+    const back = await openAgain({ ...place, atMs: 0 });
+    expect(back.now().failureCount).toBe(1);
+    expect(back.now().error).not.toBe('');
+    await back.now().retryFailed();
+    expect(back.cards).toMatchObject([{ place }]);
+    expect(await journalNow()).toEqual([]);
+  });
+
+  it('is taken back when the screen was only left, but not while a screen still offers Retry', async () => {
+    const first = await screen(undefined, place);
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(first.now, 'file:///rec/take.wav');
+    expect((await openAgain()).cards).toEqual([]);
+    first.close();
+    expect((await openAgain()).cards).toHaveLength(1);
+  });
+
+  it('that could not be cut from its session is cut and back at the next launch, and the chunk goes', async () => {
+    const { now, cards } = await screen(undefined, place);
+    await sayTwoParts(now, 'file:///rec/chunk-1.wav');
+    fake.cutFails.add(1500);
+    await now().endSession();
+    expect(cards).toHaveLength(1);
+    expect(fake.chunksDeleted).toEqual([]);
+
+    fake.cutFails.clear();
+    await restart();
+    const back = await openAgain();
+    expect(back.cards).toMatchObject([{ durationMs: 1000, place }]);
+    expect(await journalNow()).toEqual([]);
+    expect(fake.chunksDeleted).toEqual(['file:///rec/chunk-1.wav']);
+  });
+
+  it('whose sound is gone stays in the journal and says nothing', async () => {
+    const { now } = await screen(undefined, place);
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(now, 'file:///rec/take.wav');
+    await restart();
+    fake.files.clear();
+    const back = await openAgain();
+    expect(back.cards).toEqual([]);
+    expect(back.now().error).toBe('');
+    expect(fake.noted).toContain('recording recovery entry');
+    expect(await journalNow()).toHaveLength(1);
   });
 });

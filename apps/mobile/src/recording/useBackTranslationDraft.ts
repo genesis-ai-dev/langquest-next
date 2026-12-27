@@ -67,8 +67,8 @@ export function useBackTranslationDraft(key: string, fromTakeId: string) {
     loaded,
     /** Set when the stored draft could not be read. */
     problem,
-    /** A recorded part; resolves once it is on disk, so the recorder keeps the file until then. */
-    add: useCallback((card: Card, at?: number) => write((d) => withPart(d, fromTakeId, card, at)), [write, fromTakeId]),
+    /** A recorded part, made from this version unless it says another; resolves once it is on disk, so the recorder keeps the file until then. */
+    add: useCallback((card: Card, madeFrom = fromTakeId) => write((d) => withPart(d, madeFrom, card)), [write, fromTakeId]),
     remove: useCallback((hash: string) => write((d) => withoutPart(d, hash)), [write]),
     /** Every piece at once, as Undo or Redo puts them. */
     replace: useCallback((cards: Card[]) => write((d) => ({ fromTakeId: d?.fromTakeId ?? fromTakeId, cards })), [write, fromTakeId]),

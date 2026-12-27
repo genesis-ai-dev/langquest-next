@@ -15,6 +15,16 @@ import {
  */
 const FILE_NAME = 'recording-journal.json';
 
+/**
+ * Is a recorder's file still on disk? On the web a recording's blob: URL does
+ * not outlive the page. Once ingested its bytes are in the browser's files
+ * (blobs.ts) and it resumes by hash; before that, a reload loses it.
+ */
+export function recorderFileExists(uri: string): boolean {
+  if (Platform.OS === 'web') return false;
+  try { return new File(uri).exists; } catch { return false; }
+}
+
 export class RecordingJournal {
   // The legacy file to import; the web never had one.
   private readonly file = Platform.OS === 'web' ? null : new File(Paths.document, FILE_NAME);
@@ -86,23 +96,27 @@ export class RecordingJournal {
     const { deleteChunk, ...rest } = deps;
     const result = await resumeEntries([...entries], language, {
       ...rest,
-      // On the web a recording's blob: URL does not outlive the page. Once
-      // ingested its bytes are in the browser's files (blobs.ts) and it
-      // resumes by hash above this check; before that, a reload loses it.
-      fileExists: (uri) => { if (Platform.OS === 'web') return false; try { return new File(uri).exists; } catch { return false; } },
+      fileExists: recorderFileExists,
       save: (entry) => this.put(entry)
     });
     for (const { id } of result.failed) this.failedIds.add(id);
     for (const id of [...result.resumed, ...result.dropped]) await this.remove(id);
-    // A session chunk whose parts are all cut is no longer needed.
-    const still = new Set((await this.all()).flatMap((e) => (e.range ? [e.uri] : [])));
-    for (const uri of chunks) if (!still.has(uri)) deleteChunk?.(uri);
+    for (const uri of await this.finishedChunks(chunks)) deleteChunk?.(uri);
     return result;
+  }
+
+  /** Of these session chunks, those whose parts are all cut: they are no longer needed. */
+  async finishedChunks(chunks: ReadonlySet<string>): Promise<string[]> {
+    const still = new Set((await this.all()).flatMap((e) => (e.range ? [e.uri] : [])));
+    return [...chunks].filter((uri) => !still.has(uri));
   }
 }
 
 /** Parts of a recording session open right now: theirs is not an interrupted save, so recovery leaves them. */
 export const liveParts = new Set<string>();
+
+/** Recordings of a place (JournalPlace) that a recorder on screen is saving or offers to retry: no other takes them back. */
+export const heldTakes = new Set<string>();
 
 let journal: RecordingJournal | undefined;
 export function getRecordingJournal(): RecordingJournal {

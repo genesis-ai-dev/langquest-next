@@ -14,7 +14,7 @@ import { keepRoomNow, liveKeptCount, liveNext } from './livePartsModel';
 import { keepSilenceParts, loadSilenceParts, silencePartsOn } from './silenceSetting';
 import { noteExpected } from '../diagnostics/report';
 import { cachedHeardLevels, keepHeardLevels, loadHeardLevels } from '../mic/heardLevels';
-import type { JournalTarget } from './recordingJournalModel';
+import type { JournalPlace, JournalTarget } from './recordingJournalModel';
 import { claimVad, MicrophoneRefused, vadOwner } from './recorderState';
 import type { RecorderStage } from '../diagnostics/recorderFaultModel';
 import type { AudioLanguage } from '../audio/audioTally';
@@ -23,6 +23,7 @@ import { useTakeDelivery, type RecorderCardHandler } from './useTakeDelivery';
 import { useMicrophoneUpkeep } from './useMicrophoneUpkeep';
 import { useSessionParts } from './useSessionParts';
 import { useHeldTake } from './useHeldTake';
+import { useWaitingTakes } from './useWaitingTakes';
 
 const WEB = Platform.OS === 'web';
 
@@ -31,13 +32,15 @@ const WEB = Platform.OS === 'web';
  * `target` names the passage a delivered card belongs to; with it, a save
  * interrupted at any stage is journaled and finished on the next launch
  * (see recordingJournalModel.ts). Without it the journal still protects the
- * file until the handler returns. Takes and failures are counted for field
+ * file until the handler returns, and with `place`, the draft it belongs to,
+ * the screen of that draft takes it back when it opens (`takeWaiting`). Takes and failures are counted for field
  * diagnostics under the target's language, else under `language` when the
  * screen has one open.
  */
-export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget, language?: AudioLanguage | null) {
+export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget, language?: AudioLanguage | null, place?: JournalPlace) {
   const readOnly = useReadOnly();
-  const delivery = useTakeDelivery(onCard, target, language);
+  const delivery = useTakeDelivery(onCard, target, language, place);
+  const takeWaiting = useWaitingTakes(delivery);
   const { mounted, queue, fail, count, work, deliver, said, clearProblem, busy, error, micRefused, failureCount, retryFailed } = delivery;
   const [vadOn, setVadOn] = useState(false);
   const [vadPaused, setVadPaused] = useState(false);
@@ -282,7 +285,7 @@ export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget,
   const snap = shownSession?.snapshot();
   return {
     vadOn, vadPaused, vadCapturing, manualOn, error, micRefused,
-    busy, failureCount, retryFailed,
+    busy, failureCount, retryFailed, takeWaiting,
     toggleVad, stopVad, pauseVad, resumeVad, manualDown, manualUp,
     /** A session is open: recording, or stopped with its parts still boxes to hear, move or drop. */
     sessionOpen,

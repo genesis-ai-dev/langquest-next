@@ -30,7 +30,8 @@ export type BackTranslating = ReturnType<typeof useBackTranslation>;
 export function useBackTranslation(ctx: Ctx, v: PassageView, kind: KindDef, of: Version, made: ReviewView | undefined) {
   const { state, unitId, languageId, p } = v;
   const me = ctx.session.actorId;
-  const drafts = useBackTranslationDraft(backTranslationDraftKey({ languageId, actorId: me, unitId, kindId: kind.id }), of.takeId);
+  const draftKey = backTranslationDraftKey({ languageId, actorId: me, unitId, kindId: kind.id });
+  const drafts = useBackTranslationDraft(draftKey, of.takeId);
   const unsaved = useMemo(() => unsavedParts(state, drafts.draft), [state, drafts.draft]);
   const durations = useMemo(() => cardDurations(state, unitId), [state, unitId]);
   const source = useMemo(() => sourceParts(of.cardHashes, (h) => durations.get(h)), [of.cardHashes, durations]);
@@ -54,17 +55,16 @@ export function useBackTranslation(ctx: Ctx, v: PassageView, kind: KindDef, of: 
   const partUnheard = unheardOf(useClipsReach(ctx.language, heardHashes));
   const focusRef = useRef(focus);
   useInsertionEffect(() => { focusRef.current = focus; });
-  const sourceRef = useRef(source);
-  useInsertionEffect(() => { sourceRef.current = source; });
 
-  // Each piece lands in the draft already saying which part it is about.
+  // Each piece lands in the draft already saying which part it is about: the one it was said for, also after a
+  // Retry or a restart (LAN-611).
   const add = drafts.add;
   const persist = useCallback(async (card: RecordedCard) => {
-    const at = sourceRef.current[focusRef.current];
+    const at = card.place;
     const piece = { hash: card.ref.hash, durationMs: card.durationMs, format: card.ref.format };
-    await add(at ? pieceFor(at, piece) : piece);
+    await add(at ? pieceFor({ startMs: at.atMs }, piece) : piece, at?.takeId);
   }, [add]);
-  const rec = useRecorder(persist, undefined, ctx.language);
+  const rec = useRecorder(persist, undefined, ctx.language, part ? { key: draftKey, takeId: of.takeId, atMs: part.startMs } : undefined);
   // A piece too short to keep is said (decisions.md 106).
   const loop = useListenLoop(rec);
   const session = loop.phase !== 'off';
@@ -88,15 +88,19 @@ export function useBackTranslation(ctx: Ctx, v: PassageView, kind: KindDef, of: 
   const historyKey = piecesHistoryKey({ languageId, actorId: me, unitId, kindId: kind.id });
   const { history, loaded: historyLoaded, set: setHistory } = useUndoHistory(historyKey, parsePiecesHistory);
   const piecesNow = (): PiecesSnap => [...(drafts.draft?.cards ?? [])];
+  // What was said here and never saved comes back once the draft and its history are read (LAN-611).
+  const ready = drafts.loaded && !drafts.problem && historyLoaded;
+  const { takeWaiting } = rec;
+  useEffect(() => { if (ready) void takeWaiting(draftKey); }, [ready, takeWaiting, draftKey]);
   // The parts a recording or an undo changed are shaded until the next recording.
   const [justSaid, setJustSaid] = useState<ReadonlySet<number>>(() => new Set());
   const partsOf = (cards: readonly { hash: string }[]) => {
     const hashes = new Set(cards.map((c) => c.hash));
     return new Set(parts.filter((x) => x.cards.some((c) => hashes.has(c.hash))).map((x) => x.index));
   };
-  // The pieces as a recording session found them, until what it added is one change to undo.
+  // The pieces as a recording session, a Retry or parts that come back found them, until what it added is one change to undo.
   const [session0, setSession0] = useState<PiecesSnap | null>(null);
-  if (recording && !session0) setSession0(piecesNow());
+  if (ready && (recording || rec.busy) && !session0) setSession0(piecesNow());
   const settled = !recording && !rec.busy;
   const nowCards = drafts.draft?.cards;
   useEffect(() => {
