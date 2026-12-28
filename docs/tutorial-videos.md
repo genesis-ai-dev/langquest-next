@@ -64,6 +64,7 @@ GEMINI_API_KEY`); run with it as `npx dotenvx run -f .env.production -fk
 | --- | --- |
 | `all.ts`, `<id>.ts` | the scripts: who is signed in, the world they start from, each step (what is lit, what is said, what is tapped) |
 | `film.ts` | plays one script against the web export, which shows what a phone offers (its download buttons: `e2e/asPhone.ts`) unless the video is one for the web, and keeps every frame with its time, when each line is said, what the speaker says into the microphone and what the app plays aloud; it lights each step's part with a spotlight: the rest of the screen dims, and the part's whole button, row or card stays bright, exactly to its own edge and corners, so no line is drawn; a part with no box of its own (words, an icon) is lit 6 points round, nearer where that would take in other words or an edge; several parts lit as one box take in whole any button, line of words or icon its edge would cut (a button by what shows of it, its box or face, not its tap area; a box the edge only grazes, by under a quarter, is not cut); a button with no box of its own is lit as the round face or card it shows (a part's play button) |
+| `light-times.ts` | how long the light takes to move, and when the voice names the first part ([The light](#the-light)) |
 | `compose.ts` | puts a film together as a wide (16:9) MP4: the frames in a phone beside the app's mark and the title (or in a browser window under the title, for web videos), the camera moving in on what each step lights (then 2560x1440, so YouTube makes its sharper versions, and the title fades while the camera is in and comes back whenever it is out on the whole page), and the sound evened to -16 LUFS |
 | `camera.ts` | where the camera looks: in on each lit part (its words about twice their size), further out where a close shot would be mostly empty screen, back out to the whole page where a step lights nothing or something most of the screen's height, at the start and at the end |
 | `frame-check.ts` | a new film's stills, one while each line is said, looked at by Claude (Sonnet, through Claude Code) for what is drawn wrong |
@@ -81,6 +82,37 @@ GEMINI_API_KEY`); run with it as `npx dotenvx run -f .env.production -fk
 | `said.ts` | the script and the lines a language's films say now |
 | `banners.ts` | each channel's banner, drawn by the browser into the web app's `public/youtube` |
 | `playlists.ts` | what YouTube shows: the title, a description of one line and its links, and the playlist of who it is for |
+
+## The light
+
+One light moves over the screen in a video (`light` in `film.ts`, times in
+`light-times.ts`). It never blinks off and on:
+
+1. A list scrolls the next part into view first, with the light open.
+2. The light closes in from the whole screen onto the part (0.45 s), as the
+   camera arrives, and the voice starts.
+3. When the next step is on the same screen and this one changes nothing, the
+   light glides from part to part. The rest of the screen stays dim.
+4. When the finger taps, its ring shows on the lit part. Then the light opens
+   out to the whole screen (0.3 s). Then the screen changes. So neither the ring
+   nor the light is left on the next screen.
+5. A tap with nothing said, on the way to what the voice names, has no light:
+   the finger's ring shows it.
+6. A video's first line says what the video shows, then names the first part.
+   The light goes on as the voice comes to its second sentence (the pause in
+   the recording, `namedAt`).
+
+The film also checks its own light (`litFault`). When a lit part is off the
+screen, or wholly behind something (a row behind an open sheet that says the
+same words), from a line's start to its end:
+
+- a pull request's walk stops there (`TUTORIAL_STRICT=1` in `film-steps.yml`);
+- at night the frame check holds the film for it, whatever Claude saw in the
+  stills.
+
+How a step says what to light is in `docs/tutorial-teaching.md`, "Where the
+light goes". Why the light moves this way:
+`docs/decisions/2026-12-28-one-light-that-moves.md`.
 
 ## Voice
 
@@ -386,7 +418,8 @@ A pull request that changes the app or the films runs `film-steps.yml`.
 - a video whose script names an app line that changed, by its key or its
   English words: in that line's language, or in every language for English;
 - every video, when the code that writes the app's words
-  (`apps/mobile/src/i18n/*.ts`) changed.
+  (`apps/mobile/src/i18n/*.ts`) or the code that plays the videos (`film.ts`,
+  `light-times.ts`) changed.
 
 Each language filmed each night (`FILM_LANGUAGES`) then walks those videos
 without voice or film (`make-videos.ts --dry`), on the local stack and the

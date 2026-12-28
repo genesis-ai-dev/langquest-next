@@ -112,7 +112,8 @@ jobs:
         run: |
           report="$RUNNER_TEMP/walk.jsonl"
           status=0
-          TUTORIAL_REPORT="$report" TUTORIAL_AT_ONCE=1 npx tsx e2e/tutorials/make-videos.ts --dry --language "$LANGUAGE" $VIDEOS || status=$?
+          # TUTORIAL_STRICT: a step also stops when what it lights is off the screen or behind something (film.ts, litFault).
+          TUTORIAL_STRICT=1 TUTORIAL_REPORT="$report" TUTORIAL_AT_ONCE=1 npx tsx e2e/tutorials/make-videos.ts --dry --language "$LANGUAGE" $VIDEOS || status=$?
           node -e '
             const fs = require("fs");
             const rows = fs.existsSync(process.argv[1]) ? fs.readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
