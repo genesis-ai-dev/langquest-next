@@ -1398,7 +1398,7 @@
       "patternOnHelp": "Iniaalok sa pangkat, sa wikang pinili para dito.",
       "all": "Lahat ng sanggunian",
       "allHelp": "Binubuksan ang lahat ng nasa aklatan ng organisasyon, at kung ano ang iniaalok sa bawat wika.",
-      "search": "Maghanap ng mga Bibliya, gabay, mga susing salita…",
+      "search": "Maghanap ng sanggunian…",
       "searchHelp": "Hinahanap ang mga Bibliya, gabay, mga susing salita at tala ayon sa pangalan, paglalarawan, kung kanino ito galing o wika.",
       "searchHint": "Mga pangalan, paglalarawan, kung kanino ito galing at ang wika nito, sa bawat organisasyong nagbabahagi sa iyo.",
       "goesWithFilter": "Kasama ng {{name}}",
