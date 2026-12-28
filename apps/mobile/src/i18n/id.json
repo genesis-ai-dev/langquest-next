@@ -3645,6 +3645,7 @@
       "opensPicture": "Membuka gambar",
       "answer": "Jawab",
       "answerNote": "Jawaban",
+      "noLongerHere": "Tidak ada lagi di panduan: “{{words}}”",
       "picture": "Gambar: {{title}}",
       "help": {
         "question": "Sebuah pertanyaan",

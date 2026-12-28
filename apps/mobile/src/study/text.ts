@@ -3,8 +3,9 @@
 // document per step (FIA's API sends `textAsMarkdown`). It is broken up at
 // its line breaks, so any paragraph, list item or callout box can take a
 // note, and each keeps its inline links to pictures, maps and glossary terms.
-// Section ids come from the order of the sections, so they are stable for as
-// long as the text is. Pure: no I/O.
+// Section ids come from the order of the sections, so they hold only within
+// one version of the text; what a note is on is found by the section's words
+// (sectionNotesModel.ts). Pure: no I/O.
 //
 // Callouts are blockquotes that start with a kind: `> [!note] text`. The
 // kinds are core's CALLOUT_KINDS; FIA writes `[!action]` ("Stop here"), and
@@ -105,7 +106,8 @@ export function inlineParts(text: string): InlinePart[] {
   return parts;
 }
 
-function plainText(text: string): string {
+/** Inline markdown as the words it reads as. */
+export function plainText(text: string): string {
   return inlineParts(text).map((p) => p.text).join('');
 }
 

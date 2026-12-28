@@ -3,7 +3,7 @@
 // a Bible of the organization's own. They are the organization's own library
 // items (an admin's, as the guide editor and the library screens make them),
 // built per world, so the shared library seed stays what production seeds.
-import { canonicalJson, ORG_STREAM, validateDoc, withDeps, type LibraryDoc, type OrgState, type SourceBookDoc, type SourceDoc, type StudyDoc, type StudyDoc2 } from '@langquest-next/core';
+import { canonicalJson, libraryItems, ORG_STREAM, validateDoc, withDeps, type CollectionDoc, type LibraryDoc, type OrgState, type SourceBookDoc, type SourceDoc, type StudyDoc, type StudyDoc2 } from '@langquest-next/core';
 import { type SyncClient } from '@langquest-next/sync';
 import { blobKey } from '@langquest-next/sync/server';
 import { setupBlobs } from './blob-upload';
@@ -116,4 +116,29 @@ export async function offerStudyWorld(world: UiWorld): Promise<void> {
     ...item(ITEM_BIBLE, 'Test Library Bible', 'Luke 15, for the Bible tests.', bible)
   ] as never);
   await send(org as SyncClient<unknown>, 'ADMIN offers the study tests\' guides and Bible');
+}
+
+/** ADMIN publishes the study tests' guides again, with the words of Luke's first step changed, as the guide editor does. */
+export async function republishStudy(world: UiWorld, change: (text: string) => string): Promise<void> {
+  const { sb } = await signIn(world, 'ADMIN');
+  const org = await clientAs(world, 'ADMIN', 'org') as SyncClient<OrgState>;
+  const current = libraryItems(org.getState().library).find((i) => i.itemId === ITEM_GUIDES)?.current;
+  if (!current) throw new Error('the organization has no study guides (offerStudyWorld)');
+  const read = async <T extends LibraryDoc>(hash: string): Promise<T> => {
+    const { data, error } = await sb.rpc('library_get_documents', { p_org: world.orgId, p_hashes: [hash] });
+    if (error || !(data as Row[])[0]) throw new Error(`library_get_documents: ${error?.message ?? 'nothing'}`);
+    return JSON.parse((data as Row[])[0]!.body) as T;
+  };
+  const put = async (doc: LibraryDoc): Promise<string> => {
+    const { data, error } = await sb.rpc('library_put_document', { p_org: world.orgId, p_body: canonicalJson(withDeps(doc)) });
+    if (error) throw new Error(`library_put_document: ${error.message}`);
+    return data as string;
+  };
+  const guides = await read<CollectionDoc>(current);
+  const luke = guides.entries.find((e) => /^LUK 15:11/.test(e.ref))!;
+  const study = await read<StudyDoc2>(luke.doc);
+  const doc = await put({ ...study, steps: study.steps.map((s, i) => (i === 0 ? { ...s, text: change(s.text) } : s)) });
+  const docHash = await put({ ...guides, entries: guides.entries.map((e) => (e === luke ? { ...e, doc } : e)) });
+  await org.appendMany([{ id: randomUUID(), type: 'v1.LibraryVersionPublished', payload: { itemId: ITEM_GUIDES, kind: 'material', docHash } }] as never);
+  await send(org as SyncClient<unknown>, 'ADMIN publishes the study guides again');
 }

@@ -3760,6 +3760,7 @@
       "opensPicture": "ছবিটি খোলে",
       "answer": "উত্তর",
       "answerNote": "উত্তর",
+      "noLongerHere": "নির্দেশিকায় আর নেই: “{{words}}”",
       "picture": "ছবি: {{title}}",
       "help": {
         "question": "একটি প্রশ্ন",

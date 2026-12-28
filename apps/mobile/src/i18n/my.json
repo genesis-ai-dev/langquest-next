@@ -3645,6 +3645,7 @@
       "opensPicture": "ပုံကို ဖွင့်သည်",
       "answer": "ဖြေရန်",
       "answerNote": "အဖြေ",
+      "noLongerHere": "လမ်းညွှန်တွင် မရှိတော့ပါ- “{{words}}”",
       "picture": "ပုံ: {{title}}",
       "help": {
         "question": "မေးခွန်းတစ်ခု",

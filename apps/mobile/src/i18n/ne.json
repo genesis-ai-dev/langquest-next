@@ -3760,6 +3760,7 @@
       "opensPicture": "चित्र खोल्छ",
       "answer": "जवाफ दिनुहोस्",
       "answerNote": "जवाफ",
+      "noLongerHere": "अब निर्देशिकामा छैन: “{{words}}”",
       "picture": "चित्र: {{title}}",
       "help": {
         "question": "एउटा प्रश्न",

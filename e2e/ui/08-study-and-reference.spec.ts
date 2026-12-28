@@ -19,7 +19,7 @@ import { commands, derivePassage } from '@langquest-next/core';
 import { button, byId, deviceEvents, expect, expectSent, expectStill, expectSyncIdle, field, languageOnDevice, primary, screenText, test, text } from './support';
 import { projectionPass } from './pass-helpers';
 import { recordButton, publishButton, recordParts } from './06-recording-helpers';
-import { GLOSSARY_WORD, offerStudyWorld, OWN_BIBLE } from './study-helpers';
+import { GLOSSARY_WORD, offerStudyWorld, OWN_BIBLE, republishStudy } from './study-helpers';
 import { act, device, langAs, open, openLabel, openRecord, recordedFor, sawToast, uploadVoice, useRunWorld, visible } from './reviewing-helpers';
 
 // One world for the run, kept when a failed test restarts the worker (reviewing-helpers.ts useRunWorld).
@@ -863,4 +863,44 @@ test('STUDY-039 The note button under a part tapped at the foot of the pane show
   await tabChip(page, 'Bible').click();
   await tapAtTheFoot(page, button(page, /^Verse 15:25\. /));
   await whole(button(page, 'Add a note on 15:25'));
+});
+
+// Last in the file: it changes the guide the others read.
+test('STUDY-040 An answer stays with its question when the guide is published again', async ({ page }) => {
+  await open(page, world(), 'TRANS');
+  const firstStep = async () => {
+    await openStudy(page);
+    await visible(page.getByRole('button', { name: /^Step \d of 6: .* All steps$/ })).first().click();
+    await button(page, /^Step 1: Hear and Heart/).click();
+  };
+  const answer = async (question: RegExp, words: string) => {
+    await button(page, question).click();
+    await field(page, 'Or type it').fill(words);
+    await button(page, 'Add your answer').click();
+    await expect(text(page, words)).toBeVisible();
+  };
+  const top = async (l: Locator) => (await l.boundingBox())!.y;
+  const underJesus = async () => {
+    const at = await top(text(page, 'He looks for lost people'));
+    expect(at).toBeGreaterThan(await top(button(page, /What does this story tell us about Jesus\?/)));
+    expect(at).toBeLessThan(await top(button(page, /What does this story tell us about people\?/)));
+  };
+  await firstStep();
+  await answer(/^3\.\s*What does this story tell us about Jesus\?$/, 'He looks for lost people');
+  await answer(/^6\.\s*Who do you know who needs to hear this story\?$/, 'My older brother');
+  await underJesus();
+  await expectSent(page, world());
+
+  // Two paragraphs come first, and the last question is another one.
+  await republishStudy(world(), (t) => `Pray together first.\n\nSit in a circle.\n\n${t.replace('Who do you know who needs to hear this story?', 'What will you tell your family?')}`);
+  await page.reload();
+  await firstStep();
+  await expect(text(page, 'Sit in a circle.')).toBeVisible();
+  await underJesus();
+  // Its question is gone: the answer says which one it was, and stands under no other.
+  const gone = text(page, 'No longer in the guide: “Who do you know who needs to hear this story?”');
+  await expect(gone).toBeVisible();
+  expect(await top(gone)).toBeGreaterThan(await top(button(page, /What will you tell your family\?$/)));
+  await expect(text(page, 'My older brother')).toBeVisible();
+  if (process.env['SHOT']) await page.screenshot({ path: process.env['SHOT'], fullPage: true });
 });

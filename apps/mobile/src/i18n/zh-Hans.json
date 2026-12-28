@@ -3645,6 +3645,7 @@
       "opensPicture": "打开图片",
       "answer": "回答",
       "answerNote": "回答",
+      "noLongerHere": "指南中已不再有：“{{words}}”",
       "picture": "图片：{{title}}",
       "help": {
         "question": "一个问题",

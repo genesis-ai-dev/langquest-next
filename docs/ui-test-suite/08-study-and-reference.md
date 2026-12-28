@@ -750,6 +750,23 @@ Expected:
 - Each time the part is chosen, and the words scroll up just enough to show the whole button under it: "Add a note on 15:14", "Add a note", "Add a note on 15:25" (LAN-646: the divider cut the button off, or hid it).
 - A part whose button already fits does not move. A second tap on the part takes the button away and moves nothing.
 
+### STUDY-040 An answer stays with its question when the guide is published again
+Roles: TRANS, ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Decided 2026-12-28 (`docs/decisions/2026-12-28-an-answer-stays-with-its-question.md`): an answer was kept by its question's place, so a paragraph added to the guide put it under another question.
+
+Preconditions:
+- P-SUBMITTED's study is open on step 1.
+
+Steps:
+1. TRANS: answer "What does this story tell us about Jesus?" with "He looks for lost people", and "Who do you know who needs to hear this story?" with "My older brother".
+2. ADMIN: publish the guide again, with two paragraphs added at the top of step 1, and its last question replaced by "What will you tell your family?".
+3. TRANS: open the study again, step 1.
+
+Expected:
+- "He looks for lost people" is still under "What does this story tell us about Jesus?".
+- "My older brother" is at the end of the step, labelled "No longer in the guide: “Who do you know who needs to hear this story?”". "What will you tell your family?" has no answer.
+
 ### STUDY-090 An admin offers a guide set in two languages
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
