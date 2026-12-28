@@ -42,8 +42,8 @@ const USAGE = process.env['TUTORIAL_GEMINI_USAGE'] ?? path.join('e2e', 'results'
 export interface Still { t: number; says: string; lit?: string }
 /** Where a problem is in its still: [left, top, width, height] as parts of the still's width and height (0 to 1). */
 export type Box = [number, number, number, number];
-/** A line of a film (film.ts's film.json): when it starts, how long it is, its words, and what was lit while it was said. */
-interface Said { t: number; seconds: number; words?: string; lit?: string }
+/** A line of a film (film.ts's film.json): when it starts, how long it is, its words, what was lit while it was said, and when it was lit, if after the start. */
+interface Said { t: number; seconds: number; words?: string; lit?: string; litFrom?: number }
 /** A still with what is wrong in it, and for each problem the box round it (null when Claude gave none). */
 export interface Checked extends Still { file: string; problems: string[]; boxes?: (Box | null)[] }
 /** One look: Claude Code given the message (a line of stream-json), and what it printed (stream-json lines). */
@@ -52,11 +52,11 @@ export type Look = (message: string) => Promise<string>;
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 /**
- * Where to pause a film (film.ts's film.json): the title at the start, the middle of each line (the part lit,
- * the camera arrived), and the end, which compose.ts makes a second longer than the film.
+ * Where to pause a film (film.ts's film.json): the title at the start, the middle of each line, from when its part is
+ * lit (the camera arrived), and the end, which compose.ts makes a second longer than the film.
  */
 export function stillsOf(film: { end: number; said: Said[] }): Still[] {
-  const all: Still[] = [{ t: 0.5, says: '' }, ...film.said.map((s) => ({ t: s.t + s.seconds / 2, says: s.words ?? '', lit: s.lit })), { t: film.end + 0.8, says: '' }];
+  const all: Still[] = [{ t: 0.5, says: '' }, ...film.said.map((s) => ({ t: ((s.litFrom ?? s.t) + s.t + s.seconds) / 2, says: s.words ?? '', lit: s.lit })), { t: film.end + 0.8, says: '' }];
   return all.filter((s, i) => i === 0 || s.t - all[i - 1]!.t >= 0.3).map((s) => ({ t: Math.round(s.t * 100) / 100, says: s.says, ...(s.lit === undefined ? {} : { lit: s.lit }) }));
 }
 
@@ -288,7 +288,7 @@ export async function checkFilm(
   { open = [], look = claudeLooks as Look, grab = grabStill, usage = USAGE, wait = 7_500 }: { open?: readonly OpenItem[]; look?: Look; grab?: (mp4: string, t: number, file: string) => void; usage?: string; wait?: number } = {}
 ): Promise<{ stills: Checked[]; open: FilmAnswer[] }> {
   const items = open.slice(0, OPEN_MAX);
-  const film = JSON.parse(readFileSync(path.join(folder, 'film.json'), 'utf8')) as { title: string; end: number; said: Said[] };
+  const film = JSON.parse(readFileSync(path.join(folder, 'film.json'), 'utf8')) as { title: string; end: number; said: Said[]; faults?: { t: number; problem: string }[] };
   const dir = path.join(folder, 'check');
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -311,6 +311,12 @@ export async function checkFilm(
   })}\n`);
   const found = foundOf(result.structured_output ?? result.result ?? '', stills.length);
   const checked: Checked[] = stills.map((s, i) => ({ ...s, problems: found.get(i + 1)?.problems ?? [], ...(found.has(i + 1) ? { boxes: found.get(i + 1)!.boxes } : {}) }));
+  // What the film knew was wrong with its light (film.ts, litFault) goes with the still of that moment: Claude need not see it.
+  for (const f of film.faults ?? []) {
+    const s = checked.reduce((a, b) => (Math.abs(b.t - f.t) < Math.abs(a.t - f.t) ? b : a));
+    s.problems = [...s.problems, f.problem];
+    s.boxes = [...(s.boxes ?? s.problems.slice(1).map(() => null)), null];
+  }
   for (const s of checked) if (!s.problems.length) rmSync(s.file, { force: true });
   const answers = openOf(result.structured_output ?? result.result ?? '', items);
   writeFileSync(path.join(folder, 'check.json'), JSON.stringify({ model, stills: checked, ...(answers.length ? { open: answers } : {}) }, null, 1));
