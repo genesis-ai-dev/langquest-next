@@ -3314,6 +3314,7 @@
     "remote": {
       "joinRequest": "May taong humiling ng access",
       "contentReport": "May iniulat",
+      "contentRequest": "Sumagot ang LangQuest tungkol sa nilalaman mo",
       "request": "Hiningan ka ng tulong",
       "requestOn": "Hiningan ka ng tulong: {{passage}}",
       "review": "Narepaso ang iyong rekording",

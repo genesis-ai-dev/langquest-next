@@ -3314,6 +3314,7 @@
     "remote": {
       "joinRequest": "አንድ ሰው የመግቢያ ፈቃድ ጠይቋል",
       "contentReport": "አንድ ነገር ሪፖርት ተደርጓል",
+      "contentRequest": "LangQuest ስለ ይዘትዎ መልስ ሰጥቷል",
       "request": "እንዲያግዙ ተጠይቀዋል",
       "requestOn": "እንዲያግዙ ተጠይቀዋል፦ {{passage}}",
       "review": "ቀረጻዎ ተገምግሟል",

@@ -77,7 +77,9 @@
       "stepsHelp": "在所有这类文件中，遇到这些内容就开始指南的一个新步骤。",
       "oneHelp": "把整个文件放在一个步骤里。",
       "looks": "段落的种类",
-      "lookHelp": "选择所有这类段落在应用中的显示方式。"
+      "lookHelp": "选择所有这类段落在应用中的显示方式。",
+      "save": "将规则保存为文件",
+      "saveHelp": "把你的文件如何变成内容的规则保存在电脑上的一个文件里。下次把它和同样的文件一起给我们，就会得到同样的内容。"
     },
     "looks": {
       "shows": "显示为",
@@ -229,6 +231,56 @@
     "done": {
       "title": "你的内容已在应用中",
       "body": "我们保存了你的规则，所以新文件几乎不需要再做什么。"
+    },
+    "ask": {
+      "row": "请 LangQuest 团队来做",
+      "rowSub": "把你的文件发给我们。我们会告诉你日期，并让你看到每一步。",
+      "title": "请 LangQuest 团队来做",
+      "answer": "我们在 2 个工作日内答复",
+      "answerSub": "然后我们会告诉你哪一天可以检查你的内容。",
+      "what": "你想让我们做什么？",
+      "whatExample": "路加福音的学习指南，图片放在正确的步骤里",
+      "whatHelp": "告诉我们你的文件里有什么，以及你希望它们在应用中是什么样子。",
+      "email": "也把最新情况发到你的邮箱",
+      "emailSub": "你随时可以在应用的铃铛里看到",
+      "emailHelp": "打开后：我们每次答复时也会给你发邮件。",
+      "send": "发送给 LangQuest",
+      "sendHelp": "把你的文件和你写的话发送给 LangQuest 团队。只有该团队和你组织的管理员能看到。",
+      "sending": "正在发送你的文件",
+      "failed": "我们没能发送你的全部文件。请再次发送：已收到的文件不会重复发送。",
+      "tooMuch": "一次请求放不下这么多。每次最多发送 {{files, number}} 个文件和 {{size}}。",
+      "tooBig": "这些文件超过 50 MB，我们无法发送：{{names}}"
+    },
+    "request": {
+      "list": "你向 LangQuest 提出的请求",
+      "title": "你的请求",
+      "openHelp": "显示你的请求进行到哪一步，以及消息。",
+      "answerBy": "我们在{{day}}之前答复",
+      "readyOn": "你的内容将在{{day}}可以检查",
+      "ready": "你的内容可以检查了",
+      "done": "你已发布这些内容",
+      "closed": "此请求已关闭",
+      "changes": "如果这个日期有变，我们会告诉你。",
+      "readySub": "看看它在应用中的样子。你仍然可以修改。发布之前，你的团队什么也看不到。",
+      "sent": "你发送了请求",
+      "looked": "LangQuest 看了你的文件",
+      "making": "LangQuest 制作你的内容",
+      "check": "你检查内容",
+      "publish": "你发布内容",
+      "messages": "消息",
+      "team": "LangQuest 团队",
+      "yours": "你的组织",
+      "write": "写消息",
+      "writeHelp": "LangQuest 团队会阅读并在这里答复。",
+      "send": "发送",
+      "sendHelp": "把你的消息发送给 LangQuest 团队。",
+      "answerHelp": "把这个作为你的回答发送。",
+      "takeBack": "撤回请求",
+      "takeBackHelp": "结束请求。LangQuest 团队会停止工作，我们会在 30 天后删除你的文件。",
+      "preview": "查看预览",
+      "previewHelp": "显示 LangQuest 团队用你的文件做出了什么。不会发布任何内容。",
+      "getting": "正在获取你的文件",
+      "offline": "我们没能获取你的请求。请检查网络连接。"
     }
   }
 }

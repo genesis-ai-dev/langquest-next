@@ -1,3 +1,5 @@
+import { actOnContent, parseContentAction, type ContentAction, type ContentActionDeps } from './contentActions';
+import { contentDeps, zipLinks } from './contentRequests';
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { UI_LANGUAGES } from '@langquest-next/core';
 import { serviceClient, type Env } from './env';
@@ -132,6 +134,8 @@ type Action =
   | MapAction
   /** A change of the map's page that a person asked for in its chat, for the agent team (teamAsk.ts). */
   | TeamAsk
+  /** An organization's request to bring its content in: answered, or its files asked for (contentActions.ts). */
+  | ContentAction
   /** A report or an email on the User reports page marked, or turned into a Linear issue (reportActions.ts). */
   | ReportAction;
 
@@ -150,10 +154,10 @@ interface ResolvedLine {
 }
 
 type ActionResult =
-  | { ok: true; result: string; run?: RunStart; issues?: IssueInfo[] }
+  | { ok: true; result: string; run?: RunStart; issues?: IssueInfo[]; links?: string[] }
   | { ok: false; status: 400 | 401 | 403 | 404 | 502 | 503; error: string };
 
-export interface ActionDeps extends MapDeps {
+export interface ActionDeps extends MapDeps, Omit<ContentActionDeps, 'record'> {
   /** Who the token is, from its verified claims and a live session; null when it is not good. */
   whoIs(token: string): Promise<{ profileId: string; aal: string | undefined } | null>;
   /** An active Global Viewer grant at this session's level (`_gv_on` refuses anything below aal2). */
@@ -307,6 +311,7 @@ export function parseAction(input: unknown): Action | null {
   if (kind === 'roadmap-item' || kind === 'roadmap-suggestion') return parseRoadmapAction(input);
   if (kind === 'map-save' || kind === 'map-remove') return parseMapAction(input);
   if (kind === 'report-mark' || kind === 'report-issue') return parseReportAction(input);
+  if (kind === 'content-request' || kind === 'content-files') return parseContentAction(input);
   const a = input as { kind?: unknown; id?: unknown; status?: unknown; key?: unknown; profile?: unknown; ok?: unknown; askFirst?: unknown };
   if (a.kind === 'feedback' && typeof a.id === 'string' && UUID.test(a.id) && (a.status === 'new' || a.status === 'seen' || a.status === 'done')) {
     return { kind: 'feedback', id: a.id, status: a.status };
@@ -456,7 +461,7 @@ export function parseAction(input: unknown): Action | null {
  * list to this one.
  */
 export const ACTION_NAMES = [
-  'agent_lesson_remove', 'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'forward_add', 'forward_remove', 'issue_change', 'issue_claim', 'issue_close', 'issue_comment',
+  'agent_lesson_remove', 'card_question', 'content_close', 'content_files', 'content_making', 'content_ready', 'content_say', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'forward_add', 'forward_remove', 'issue_change', 'issue_claim', 'issue_close', 'issue_comment',
   'issue_info', 'issue_new', 'issue_release', 'issue_states', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'map_remove', 'map_save', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
   'reply_none', 'reply_open', 'reply_posted', 'report_archived', 'report_in_progress', 'report_issue', 'report_open', 'report_resolved', 'roadmap_item', 'roadmap_suggestion', 'run_job', 'suggestion_accepted',
   'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_film', 'tutorial_look', 'tutorial_note', 'tutorial_setting', 'tutorials_publish', 'user_issue_note',
@@ -506,6 +511,8 @@ function nameOf(action: Action): { name: ActionName; target: string } {
     case 'issue-info': return { name: 'issue_info', target: `${action.issues.length} issues` };
     case 'roadmap-item': return { name: 'roadmap_item', target: action.id ?? 'new item' };
     case 'roadmap-suggestion': return { name: 'roadmap_suggestion', target: action.id };
+    case 'content-request': return { name: `content_${action.do}`, target: action.id };
+    case 'content-files': return { name: 'content_files', target: action.id };
     case 'report-mark': return { name: `report_${action.mark}`, target: `${action.source}:${action.id}` };
     case 'report-issue': return { name: 'report_issue', target: `${action.source}:${action.id}` };
     default: return { name: NAMES[action.kind], target: 'youtube' };
@@ -538,6 +545,7 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
   try {
     if (action.kind === 'team-ask') return await sendToTeam(deps, who.profileId, action);
     if (action.kind === 'report-mark' || action.kind === 'report-issue') return await actOnReport(deps, who.profileId, action, name, target);
+    if (action.kind === 'content-request' || action.kind === 'content-files') return await actOnContent(deps, who.profileId, action, name);
     if (action.kind === 'roadmap-item') {
       const id = await deps.saveRoadmapItem(action, who.profileId);
       await deps.record({ profileId: who.profileId, action: name, target, result: id ? 'ok' : 'refused', detail: id ? `${action.id ? 'saved' : 'made'}:${action.state}` : 'not_found' });
@@ -1017,6 +1025,12 @@ export function actionDeps(env: Env): ActionDeps {
       if (error) throw new Error(`ops_roadmap_suggestion_decide: ${error.message}`);
       return String(data);
     },
+    contentRequest: async (a, by) => {
+      const { data, error } = await db().rpc('content_request_staff', { p_id: a.id, p_do: a.do, p_body: a.text, p_due: a.due, p_answers: a.answers, p_rules: a.rules, p_by: by });
+      if (error) throw new Error(`content_request_staff: ${error.message}`);
+      return String(data);
+    },
+    contentFiles: (id) => zipLinks(id, contentDeps(env, async () => null)),
     now: () => Date.now(),
     record: async (row) => {
       const { error } = await db().rpc('ops_record_action', {

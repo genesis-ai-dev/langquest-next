@@ -85,7 +85,9 @@
       "stepsHelp": "Yana fara sabon matakin jagora a kowane ɗaya daga cikin waɗannan, a kowane fayil irin wannan.",
       "oneHelp": "Yana ajiye fayil ɗin gaba ɗaya a mataki ɗaya.",
       "looks": "Nau’o’in sakin layi",
-      "lookHelp": "Yana zaɓar yadda kowane sakin layi irin wannan zai bayyana a manhajar."
+      "lookHelp": "Yana zaɓar yadda kowane sakin layi irin wannan zai bayyana a manhajar.",
+      "save": "Ajiye ƙa'idodi a matsayin fayil",
+      "saveHelp": "Yana ajiye yadda fayilolinku suke zama abun ciki a cikin fayil a kwamfutarku. Bayar da shi wani lokaci tare da fayilolin nan, za su zama abun ciki iri ɗaya."
     },
     "looks": {
       "shows": "Yana bayyana a matsayin",
@@ -244,6 +246,56 @@
     "done": {
       "title": "Abubuwanku suna cikin manhajar",
       "body": "Mun ajiye dokokinku, don haka sababbin fayiloli suna buƙatar aiki kaɗan ko babu."
+    },
+    "ask": {
+      "row": "Roƙi ƙungiyar LangQuest ta yi",
+      "rowSub": "Aiko mana da fayilolinku. Za mu gaya muku kwanan wata mu nuna muku kowane mataki.",
+      "title": "Roƙi ƙungiyar LangQuest",
+      "answer": "Muna amsawa cikin kwanakin aiki 2",
+      "answerSub": "Sannan mu ba ku kwanan watan da za ku iya duba abun cikinku.",
+      "what": "Me kuke so mu yi?",
+      "whatExample": "Jagororin nazari na Luka, da hotuna a matakan da suka dace",
+      "whatHelp": "Gaya mana abin da ke cikin fayilolinku da yadda kuke so ya bayyana a manhaja.",
+      "email": "Aika labarai zuwa imel ɗinku ma",
+      "emailSub": "Koyaushe kuna ganinsu a manhaja, a ƙarƙashin ƙararrawa",
+      "emailHelp": "A kunne: muna kuma aika muku imel duk lokacin da muka amsa.",
+      "send": "Aika zuwa LangQuest",
+      "sendHelp": "Yana aika fayilolinku da kalmominku zuwa ƙungiyar LangQuest. Ƙungiyar da masu gudanarwar ƙungiyarku ne kaɗai za su iya ganinsu.",
+      "sending": "Ana aika fayilolinku",
+      "failed": "Ba mu iya aika duk fayilolinku ba. Sake aikawa: ba a aika fayilolin da suka isa sau biyu.",
+      "tooMuch": "Wannan ya yi yawa ga buƙata ɗaya. Aika fayiloli {{files, number}} da {{size}} a mafi yawa a lokaci ɗaya.",
+      "tooBig": "Waɗannan fayilolin sun fi MB 50 girma, saboda haka ba za mu iya aika su ba: {{names}}"
+    },
+    "request": {
+      "list": "Buƙatunku zuwa LangQuest",
+      "title": "Buƙatarku",
+      "openHelp": "Yana nuna inda buƙatarku take, da saƙonnin.",
+      "answerBy": "Za mu amsa kafin ƙarshen {{day}}",
+      "readyOn": "abun cikinku zai kasance a shirye don dubawa a {{day}}",
+      "ready": "abun cikinku yana shirye don dubawa",
+      "done": "Kun wallafa wannan abun ciki",
+      "closed": "An rufe wannan buƙata",
+      "changes": "Za mu gaya muku idan wannan kwanan wata ya canja.",
+      "readySub": "Duba yadda yake bayyana a manhaja. Har yanzu za ku iya canja shi. Babu abin da zai je wa ƙungiyoyinku sai kun wallafa shi.",
+      "sent": "Kun aika buƙatar",
+      "looked": "LangQuest ta duba fayilolinku",
+      "making": "LangQuest tana yin abun cikinku",
+      "check": "Kuna duba abun cikin",
+      "publish": "Kuna wallafa shi",
+      "messages": "Saƙonni",
+      "team": "Ƙungiyar LangQuest",
+      "yours": "Ƙungiyarku",
+      "write": "Rubuta saƙo",
+      "writeHelp": "Ƙungiyar LangQuest tana karanta shi tana amsawa a nan.",
+      "send": "Aika",
+      "sendHelp": "Yana aika saƙonku zuwa ƙungiyar LangQuest.",
+      "answerHelp": "Yana aika wannan a matsayin amsarku.",
+      "takeBack": "Janye buƙatar",
+      "takeBackHelp": "Yana ƙare buƙatar. Ƙungiyar LangQuest za ta daina aikin, kuma za mu goge fayilolinku bayan kwana 30.",
+      "preview": "Duba samfoti",
+      "previewHelp": "Yana nuna abin da ƙungiyar LangQuest ta yi da fayilolinku. Ba a wallafa komai ba.",
+      "getting": "Ana kawo fayilolinku",
+      "offline": "Ba mu iya samun buƙatunku ba. Duba haɗinku."
     }
   }
 }

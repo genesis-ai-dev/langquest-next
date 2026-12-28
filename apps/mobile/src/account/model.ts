@@ -55,8 +55,9 @@ export function unsentWork(w: {
 export function remoteRowView(
   row: { org_id: string; kind: string; language_id: string | null },
   here: { orgId: string; languageId: string; requestsListed: boolean; reportsListed: boolean; mayAdmitAndAssign: boolean; mayModerate: boolean }
-): 'otherOrg' | 'otherLanguage' | 'connectToSee' | 'openMembers' | null {
+): 'otherOrg' | 'otherLanguage' | 'connectToSee' | 'openMembers' | 'openOwnContent' | null {
   const inThisOrg = row.org_id === here.orgId;
+  if (inThisOrg && row.kind === 'content_request') return 'openOwnContent';
   if (inThisOrg && row.kind === 'join_request' && (here.requestsListed || !here.mayAdmitAndAssign)) return null;
   if (inThisOrg && row.kind === 'content_report' && (here.reportsListed || !here.mayModerate)) return null;
   const otherLanguage = inThisOrg && !!row.language_id && row.language_id !== here.languageId;

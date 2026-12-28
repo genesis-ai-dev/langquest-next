@@ -4,7 +4,6 @@
     "notPublished": "Non publié",
     "leaveOut": "Laisser de côté",
     "files_one": "{{count, number}} fichier",
-    "files_many": "{{count, number}} de fichiers",
     "files_other": "{{count, number}} fichiers",
     "choose": {
       "ask": "Comment voulez-vous nous donner votre contenu ?",
@@ -93,7 +92,9 @@
       "stepsHelp": "Commence une nouvelle étape du guide à chacun de ces endroits, dans tous les fichiers comme celui-ci.",
       "oneHelp": "Garde tout le fichier dans une seule étape.",
       "looks": "Sortes de paragraphe",
-      "lookHelp": "Choisit l’affichage dans l’application de chaque paragraphe comme celui-ci."
+      "lookHelp": "Choisit l’affichage dans l’application de chaque paragraphe comme celui-ci.",
+      "save": "Enregistrer les règles dans un fichier",
+      "saveHelp": "Garde dans un fichier sur votre ordinateur la façon dont vos fichiers deviennent du contenu. Donnez-le une autre fois avec les mêmes fichiers, et ils deviennent le même contenu."
     },
     "looks": {
       "shows": "S’affiche comme",
@@ -259,6 +260,57 @@
     "done": {
       "title": "Votre contenu est dans l’application",
       "body": "Nous avons gardé vos règles : les nouveaux fichiers demandent peu ou pas de travail."
-    }
+    },
+    "ask": {
+      "row": "Demander à l'équipe LangQuest de le faire",
+      "rowSub": "Envoyez-nous vos fichiers. Nous vous donnons la date et vous montrons chaque étape.",
+      "title": "Demander à l'équipe LangQuest",
+      "answer": "Nous répondons en 2 jours ouvrables",
+      "answerSub": "Ensuite, nous vous donnons la date où vous pourrez vérifier votre contenu.",
+      "what": "Que voulez-vous que nous fassions ?",
+      "whatExample": "Des guides d'étude pour Luc, avec les images aux bonnes étapes",
+      "whatHelp": "Dites-nous ce que contiennent vos fichiers et comment vous voulez les voir dans l'application.",
+      "email": "Envoyer aussi les nouvelles à votre adresse e-mail",
+      "emailSub": "Vous les voyez toujours dans l'application, sous la cloche",
+      "emailHelp": "Activé : nous vous envoyons aussi un e-mail à chaque réponse.",
+      "send": "Envoyer à LangQuest",
+      "sendHelp": "Envoie vos fichiers et vos mots à l'équipe LangQuest. Seuls l'équipe et les administrateurs de votre organisation peuvent les voir.",
+      "sending": "Envoi de vos fichiers",
+      "failed": "Nous n'avons pas pu envoyer tous vos fichiers. Envoyez encore : les fichiers arrivés ne sont pas envoyés deux fois.",
+      "tooMuch": "C'est trop pour une seule demande. Envoyez au plus {{files, number}} fichiers et {{size}} à la fois.",
+      "tooBig": "Ces fichiers dépassent 50 Mo, nous ne pouvons donc pas les envoyer : {{names}}"
+    },
+    "request": {
+      "list": "Vos demandes à LangQuest",
+      "title": "Votre demande",
+      "openHelp": "Montre où en est votre demande, et les messages.",
+      "answerBy": "Nous répondons au plus tard le {{day}}",
+      "readyOn": "Votre contenu sera prêt à vérifier le {{day}}",
+      "ready": "Votre contenu est prêt à vérifier",
+      "done": "Vous avez publié ce contenu",
+      "closed": "Cette demande est fermée",
+      "changes": "Nous vous prévenons si cette date change.",
+      "readySub": "Voyez à quoi il ressemble dans l'application. Vous pouvez encore le modifier. Rien n'arrive à vos équipes avant que vous le publiez.",
+      "sent": "Vous avez envoyé la demande",
+      "looked": "LangQuest a regardé vos fichiers",
+      "making": "LangQuest fait votre contenu",
+      "check": "Vous vérifiez le contenu",
+      "publish": "Vous le publiez",
+      "messages": "Messages",
+      "team": "Équipe LangQuest",
+      "yours": "Votre organisation",
+      "write": "Écrire un message",
+      "writeHelp": "L'équipe LangQuest le lit et répond ici.",
+      "send": "Envoyer",
+      "sendHelp": "Envoie votre message à l'équipe LangQuest.",
+      "answerHelp": "Envoie ceci comme réponse.",
+      "takeBack": "Retirer la demande",
+      "takeBackHelp": "Termine la demande. L'équipe LangQuest arrête le travail, et nous supprimons vos fichiers après 30 jours.",
+      "preview": "Voir l'aperçu",
+      "previewHelp": "Montre ce que l'équipe LangQuest a fait de vos fichiers. Rien n'est publié.",
+      "getting": "Récupération de vos fichiers",
+      "offline": "Nous n'avons pas pu récupérer vos demandes. Vérifiez votre connexion."
+    },
+    "files_many": "{{count, number}} de fichiers"
   }
 }

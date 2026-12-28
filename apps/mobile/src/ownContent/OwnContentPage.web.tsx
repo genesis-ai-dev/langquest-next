@@ -4,18 +4,23 @@
 // files: the phone app has only OwnContentPage.tsx, which says so, as a
 // window as narrow as a phone does here.
 import './ownContentWords';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
+import { failureMessage, noteExpected } from '../diagnostics/report';
 import { t } from '../i18n';
 import type { Ctx } from '../shell/ctx';
 import { EmptyState, GhostBtn, Header, PrimaryBtn, Screen } from '../ui/kit';
 import { measure, space } from '../ui/theme';
 import { useLayout } from '../ui/useLayout';
+import { AskFooter, AskStep } from './AskStep';
 import { CoverStep } from './CoverStep';
 import { PREVIEW_START } from './ownContentModel';
 import { PreviewStep, TryStep } from './PreviewStep';
 import { PublishFooter, PublishStep } from './PublishStep';
+import { RequestFooter, RequestStep } from './RequestStep';
 import { ChooseStep, FilesFooter, FilesStep, ReadingStep } from './StartSteps';
+import { useAsk } from './useAsk';
+import { useContentRequests } from './useContentRequests';
 import { useOwnContent, type Stage } from './useOwnContent';
 import { usePublishChoices } from './usePublishChoices';
 import { UseAComputer } from './UseAComputer';
@@ -24,20 +29,31 @@ export function OwnContentPage(props: { ctx: Ctx; orgName: string }) {
   return useLayout().kind === 'phone' ? <UseAComputer ctx={props.ctx} /> : <OnComputer {...props} />;
 }
 
-const BACK: Partial<Record<Stage, Stage>> = { files: 'choose', reading: 'files', preview: 'files', cover: 'preview', publish: 'cover' };
+const BACK: Partial<Record<Stage, Stage>> = { ask: 'choose', request: 'choose', files: 'choose', reading: 'files', preview: 'files', cover: 'preview', publish: 'cover' };
 
 function OnComputer(props: { ctx: Ctx; orgName: string }) {
   const { ctx, orgName } = props;
-  const own = useOwnContent(ctx, orgName);
-  const choices = usePublishChoices(own, orgName, ctx.toast);
+  const own = useOwnContent(ctx, orgName, ctx.params['requestId'] ? 'request' : 'choose');
+  // The Inbox opens the request it tells about.
+  const [requestId, setRequestId] = useState<string | null>(ctx.params['requestId'] ?? null);
+  const requests = useContentRequests(own.orgId, own.stage === 'request');
+  const { setStage } = own;
+  const openRequest = useCallback((id: string) => { setRequestId(id); setStage('request'); }, [setStage]);
+  const ask = useAsk(own, requests, openRequest);
+  const request = requests.requests.find((r) => r.id === requestId);
+  const choices = usePublishChoices(own, orgName, ctx.toast, () => { if (own.request) requests.end(own.request, true).catch((e: unknown) => noteExpected('content request end', e)); });
   const [at, setAt] = useState(PREVIEW_START);
   const [trying, setTrying] = useState(false);
   const { stage } = own;
+  const preview = () => { if (request) requests.work(request.id).then((w) => own.open(request.id, w), (e: unknown) => ctx.toast(failureMessage('content request files', e), 'problem')); };
   const back = () => {
     const to = BACK[stage];
-    if (choices.sending) return;
+    if (choices.sending || requests.sending || requests.getting) return;
     if (stage === 'reading') own.stop();
     else if (trying) setTrying(false);
+    // A request's preview goes back to the request: its files are LangQuest's copy, not ones to add to.
+    else if (own.request && stage === 'preview') own.setStage('request');
+    else if (stage === 'ask' && own.made) own.setStage('cover');
     else if (to) own.setStage(to);
     else ctx.back();
   };
@@ -72,9 +88,17 @@ function OnComputer(props: { ctx: Ctx; orgName: string }) {
       </Screen>
     );
   }
+  if (stage === 'ask') return <Screen page="ask" header={header(t('ownContent.ask.title'))} footer={<AskFooter ask={ask} requests={requests} />}><AskStep own={own} requests={requests} ask={ask} toast={ctx.toast} /></Screen>;
+  if (stage === 'request' && request) {
+    return (
+      <Screen page="request" header={header(t('ownContent.request.title'))} footer={request.status === 'ready' ? <RequestFooter busy={!!requests.getting} onPreview={preview} /> : undefined}>
+        <RequestStep request={request} requests={requests} toast={ctx.toast} />
+      </Screen>
+    );
+  }
   return (
     <Screen page={stage} header={header(orgName)} footer={stage === 'files' ? <FilesFooter own={own} /> : undefined}>
-      {stage === 'files' ? <FilesStep own={own} toast={ctx.toast} /> : stage === 'reading' ? <ReadingStep own={own} /> : <ChooseStep own={own} toast={ctx.toast} />}
+      {stage === 'files' ? <FilesStep own={own} toast={ctx.toast} /> : stage === 'reading' ? <ReadingStep own={own} /> : <ChooseStep own={own} requests={requests} onRequest={openRequest} toast={ctx.toast} />}
     </Screen>
   );
 }

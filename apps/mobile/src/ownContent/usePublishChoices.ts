@@ -7,7 +7,7 @@ import type { OwnContent } from './useOwnContent';
 import { holdsName } from './words';
 
 /** The page's choices, kept by the page so its footer can publish them. */
-export function usePublishChoices(own: OwnContent, orgName: string, toast: (message: string, tone?: 'problem') => void) {
+export function usePublishChoices(own: OwnContent, orgName: string, toast: (message: string, tone?: 'problem') => void, onPublished: () => void) {
   const [names, setNames] = useState<Partial<Record<Holds, string>>>({});
   const [skip, setSkip] = useState<readonly Holds[]>([]);
   const [keep, setKeep] = useState(true);
@@ -22,7 +22,7 @@ export function usePublishChoices(own: OwnContent, orgName: string, toast: (mess
   const publish = () => {
     setSending({ done: 0, total: 0 });
     own.publish({ titles: Object.fromEntries(chosen.map((h) => [h, nameOf(h).trim() || holdsName(h)])), keep, share, offer, onProgress: (done, total) => setSending({ done, total }) })
-      .catch((e: unknown) => toast(failureMessage('own content publish', e), 'problem'))
+      .then(onPublished, (e: unknown) => toast(failureMessage('own content publish', e), 'problem'))
       .finally(() => setSending(null));
   };
   return { counts, has, nameOf, chosen, skip, setSkip, setNames, keep, setKeep, offer, setOffer, share, setShare, sending, publish };

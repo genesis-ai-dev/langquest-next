@@ -14,7 +14,7 @@ the app's Worker hands it those paths through its `OPS` service binding
 app's page from ever answering them. On a local Worker started without it,
 `/ops-dashboard` says it is not set up.
 
-It reads, with nine exceptions (decisions.md 162): marking feedback seen,
+It reads, with ten exceptions (decisions.md 162): marking feedback seen,
 done or open again, running a server job now, granting or declining an
 organization's blue check request (decisions.md 173, docs/verified-organizations.md),
 connecting a tutorial channel on YouTube and choosing the videos to put
@@ -22,7 +22,8 @@ up there (decisions.md 180, below), leaving a note about a tutorial
 video or accepting, editing or rejecting a change Claude suggests for one
 (decisions.md 186), saying what became of a reply Claude suggested for a
 comment (posted by a person, or none needed), telling Claude what to do with a user issue
-(`docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md`), marking an account's quiet installs not an issue, and saving or deleting a
+(`docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md`), marking an account's quiet installs not an issue, answering an organization that
+asked LangQuest to bring in its content (docs/own-content.md), and saving or deleting a
 draft of the Videos and issues map (docs/stage-map.md). For those the page posts
 to `/ops/api/actions`; this Worker, which holds no writer's key, passes the
 action and the person's own token to the app Worker's `OpsActions`
@@ -883,7 +884,9 @@ box for each tab of the list with its count (`tabStrip`); a tap opens the
 list at that tab. Tutorial videos also shows each app language as a chip
 (paused, in order, or how many videos need a person). Support: what waits on
 staff (`supportWaits`: open content reports and whether the oldest is past
-the 24-hour promise, blue checks to decide; what people sent is on User
+the 24-hour promise, blue checks to decide, organizations' content requests to
+answer, whose card has the files as a ZIP, the day to give, messages with answers
+to tap, and the rules file that makes a request ready to check; what people sent is on User
 reports, where done messages fold to one line). Nightly tests: each
 nightly as a meter of the suites that passed, and a nightly that did not run
 in 36 hours (`nightlyView`, `STALE_H`). Their sentence says only what the

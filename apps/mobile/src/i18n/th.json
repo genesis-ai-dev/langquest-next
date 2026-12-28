@@ -3212,6 +3212,7 @@
     "remote": {
       "joinRequest": "มีคนขอเข้าร่วม",
       "contentReport": "มีการรายงานบางอย่าง",
+      "contentRequest": "LangQuest ตอบเรื่องเนื้อหาของคุณแล้ว",
       "request": "มีคนขอให้คุณช่วย",
       "requestOn": "มีคนขอให้คุณช่วย: {{passage}}",
       "review": "เสียงที่คุณอัดได้รับการตรวจแล้ว",

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { notificationTarget, openAfterSwitch } from '../src/notifications/notificationTarget';
 
-const row = { id: '', org_id: 'org-a', language_id: null as string | null, kind: 'request', unit_id: null as string | null };
+const row = { id: '', org_id: 'org-a', language_id: null as string | null, kind: 'request', unit_id: null as string | null, task_id: null as string | null };
 
 describe('notificationTarget', () => {
   it('opens the passage an update is about, in its language', () => {
@@ -21,6 +21,10 @@ describe('notificationTarget', () => {
 
   it('keeps reports with the organization', () => {
     expect(notificationTarget({ ...row, kind: 'content_report' })).toEqual({ kind: 'report', orgId: 'org-a' });
+  });
+
+  it('opens the content request that LangQuest answered', () => {
+    expect(notificationTarget({ ...row, kind: 'content_request', task_id: 'r-1' })).toEqual({ kind: 'own_content', orgId: 'org-a', requestId: 'r-1' });
   });
 
   it('opens at least the language when a row has no passage', () => {

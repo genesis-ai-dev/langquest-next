@@ -4,7 +4,6 @@
     "notPublished": "Não publicado",
     "leaveOut": "Deixar de fora",
     "files_one": "{{count, number}} arquivo",
-    "files_many": "{{count, number}} de arquivos",
     "files_other": "{{count, number}} arquivos",
     "choose": {
       "ask": "Como você quer nos dar o seu conteúdo?",
@@ -93,7 +92,9 @@
       "stepsHelp": "Começa uma nova etapa do guia em cada um destes, em todos os arquivos como este.",
       "oneHelp": "Mantém o arquivo inteiro em uma etapa.",
       "looks": "Tipos de parágrafo",
-      "lookHelp": "Escolhe como cada parágrafo como este aparece no app."
+      "lookHelp": "Escolhe como cada parágrafo como este aparece no app.",
+      "save": "Salvar as regras em um arquivo",
+      "saveHelp": "Guarda em um arquivo no seu computador como os seus arquivos viram conteúdo. Dê esse arquivo outra vez com os mesmos arquivos, e eles viram o mesmo conteúdo."
     },
     "looks": {
       "shows": "Aparece como",
@@ -259,6 +260,57 @@
     "done": {
       "title": "Seu conteúdo está no app",
       "body": "Guardamos suas regras, então arquivos novos precisam de pouco ou nenhum trabalho."
-    }
+    },
+    "ask": {
+      "row": "Pedir à equipe do LangQuest que faça",
+      "rowSub": "Envie seus arquivos. Dizemos a data e mostramos cada etapa.",
+      "title": "Pedir à equipe do LangQuest",
+      "answer": "Respondemos em 2 dias úteis",
+      "answerSub": "Depois damos a data em que você pode conferir o seu conteúdo.",
+      "what": "O que você quer que a gente faça?",
+      "whatExample": "Guias de estudo de Lucas, com as imagens nas etapas certas",
+      "whatHelp": "Diga o que há nos seus arquivos e como você quer que apareça no app.",
+      "email": "Enviar as novidades também para o seu e-mail",
+      "emailSub": "Você sempre as vê no app, no sino",
+      "emailHelp": "Ligado: também enviamos um e-mail cada vez que respondemos.",
+      "send": "Enviar ao LangQuest",
+      "sendHelp": "Envia os seus arquivos e as suas palavras à equipe do LangQuest. Só a equipe e os administradores da sua organização podem vê-los.",
+      "sending": "Enviando seus arquivos",
+      "failed": "Não conseguimos enviar todos os seus arquivos. Envie de novo: os arquivos que chegaram não são enviados duas vezes.",
+      "tooMuch": "É demais para um só pedido. Envie no máximo {{files, number}} arquivos e {{size}} por vez.",
+      "tooBig": "Estes arquivos têm mais de 50 MB, por isso não podemos enviá-los: {{names}}"
+    },
+    "request": {
+      "list": "Seus pedidos ao LangQuest",
+      "title": "Seu pedido",
+      "openHelp": "Mostra em que etapa está o seu pedido, e as mensagens.",
+      "answerBy": "Respondemos até {{day}}",
+      "readyOn": "O seu conteúdo estará pronto para conferir em {{day}}",
+      "ready": "O seu conteúdo está pronto para conferir",
+      "done": "Você publicou este conteúdo",
+      "closed": "Este pedido está encerrado",
+      "changes": "Avisamos se esta data mudar.",
+      "readySub": "Veja como fica no app. Você ainda pode mudar. Nada chega às suas equipes até você publicar.",
+      "sent": "Você enviou o pedido",
+      "looked": "O LangQuest olhou os seus arquivos",
+      "making": "O LangQuest faz o seu conteúdo",
+      "check": "Você confere o conteúdo",
+      "publish": "Você publica",
+      "messages": "Mensagens",
+      "team": "Equipe do LangQuest",
+      "yours": "Sua organização",
+      "write": "Escrever uma mensagem",
+      "writeHelp": "A equipe do LangQuest lê e responde aqui.",
+      "send": "Enviar",
+      "sendHelp": "Envia a sua mensagem à equipe do LangQuest.",
+      "answerHelp": "Envia isto como sua resposta.",
+      "takeBack": "Retirar o pedido",
+      "takeBackHelp": "Encerra o pedido. A equipe do LangQuest para o trabalho, e apagamos os seus arquivos depois de 30 dias.",
+      "preview": "Ver a prévia",
+      "previewHelp": "Mostra o que a equipe do LangQuest fez com os seus arquivos. Nada é publicado.",
+      "getting": "Buscando seus arquivos",
+      "offline": "Não conseguimos buscar os seus pedidos. Verifique sua conexão."
+    },
+    "files_many": "{{count, number}} de arquivos"
   }
 }

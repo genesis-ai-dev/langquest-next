@@ -15,10 +15,12 @@ import { txt } from '../ui/textStyles';
 import { C, radius, space, target } from '../ui/theme';
 import { useLayout } from '../ui/useLayout';
 import { barShares, bringBack, COUNTED, fixFor, leaveOut, setPlace, toPlace } from './ownContentModel';
+import { saveAsFile } from './pickFiles';
 import { PassageField, TableRules } from './RulesPanel';
 import type { OwnContent } from './useOwnContent';
 import { reasonText } from './words';
 
+const RULES_FILE = 'langquest-rules.json';
 const COLOR: Record<CountStatus, string> = { in: C.green, changed: C.amber, out: C.red, left_out: C.muted };
 
 function statusName(s: CountStatus): string {
@@ -111,6 +113,10 @@ export function CoverStep(props: { own: OwnContent }) {
             ))}
           </View>
         </Card>
+        <Group>
+          {own.request ? null : <Row icon="chat" label={t('ownContent.ask.row')} sub={t('ownContent.ask.rowSub')} onPress={() => own.setStage('ask')} />}
+          <Row icon="download" label={t('ownContent.panel.save')} last help={t('ownContent.panel.saveHelp')} onPress={() => saveAsFile(RULES_FILE, JSON.stringify({ ...own.rules, language: own.language }))} />
+        </Group>
         <Text style={txt.smMuted}>{t('ownContent.cover.again')}</Text>
       </View>
       <View style={{ flex: wide ? 2 : undefined, gap: space.md }}>

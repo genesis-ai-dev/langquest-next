@@ -3,13 +3,14 @@
  * section 5) and their script, kept apart from page.ts so that file stays
  * readable. The script is plain JavaScript run inside page.ts's script,
  * after its helpers (esc, num, ms, bytes, when, table, short, stat, api) and
- * its RENDER table, which it extends; its four files are joined in
+ * its RENDER table, which it extends; its five files are joined in
  * OPS_SCRIPT below. Everything shown is escaped.
  */
 
 import { OPS_RENDER_SCRIPT } from './pageOpsRender';
 import { OPS_ACTIONS_SCRIPT } from './pageOpsActions';
 import { OPS_VIDEOS_SCRIPT } from './pageOpsVideos';
+import { CONTENT_REQUESTS_SCRIPT } from './pageContentRequests';
 import { OPS_LOOKUP_SCRIPT } from './pageOpsLookup';
 
 /**
@@ -41,7 +42,7 @@ export const GROUPS = [
   { id: 'people', title: 'People and organizations', src: 'Counted, never named: new people and who stays, accounts, activity, organizations, joining', wide: true, parts: ['people', 'growth'] },
   { id: 'uploads', title: 'Uploads', src: 'Recordings and files from every organization and language: the LangQuest Next app and LangQuest v2 through the v2 import. People are counted, never named', wide: true, parts: ['uploads'] },
   { id: 'timings', title: 'Verse timings', src: 'The batch run that times the verses of every Bible Brain recording FCBH has no timings for: how far it is, about when it ends, jobs that failed, and the samples people checked by ear', wide: true, parts: ['timings'] },
-  { id: 'support', title: 'Support', src: 'Content reports, suspensions, deletions, blue checks, and what was done from this page', wide: true, parts: ['support'] },
+  { id: 'support', title: 'Support', src: 'Content organizations ask us to bring in, content reports, suspensions, deletions, blue checks, and what was done from this page', wide: true, parts: ['support'] },
   { id: 'access', title: 'Keys and access', src: 'Global Viewers, limits hit, tokens, device grants, webhooks, review links, and what expires', parts: ['security', 'integrations', 'expiry', 'claudeplan'] },
   { id: 'nightly', title: 'Nightly tests', src: 'The line each nightly suite left on its latest scheduled run on main: what ran, what passed, and the issue of each test that failed', wide: true, parts: ['nightly'] },
   { id: 'roadmap', title: 'Roadmap', src: 'The public roadmap at /roadmap: each item and its part, how important people said it is and what they wrote, and the suggestions that wait for an answer', wide: true, parts: ['roadmap'] },
@@ -89,7 +90,7 @@ export const OPS_SECTIONS = [
   { id: 'people', title: 'People and organizations', src: 'Counted, never named: accounts, activity, organizations, joining', wide: true },
   { id: 'growth', title: 'New people and who stays', src: 'diag.ops_growth: people by the week they started, from LangQuest v2 or new, and the weeks they used the app, counted every hour (pg_cron langquest-ops-growth)', wide: true },
   { id: 'uploads', title: 'Uploads', src: 'diag.ops_uploads: recordings and files by the day they arrived and the day they were made, each language against its usual week, counted every 10 minutes (pg_cron langquest-ops-uploads)', wide: true },
-  { id: 'support', title: 'Support queue', src: 'Content reports, suspensions, account deletions, blue checks' },
+  { id: 'support', title: 'Support queue', src: 'Content requests, content reports, suspensions, account deletions, blue checks' },
   { id: 'security', title: 'Security and limits', src: 'Global Viewers, limits hit, new credentials' },
   { id: 'expiry', title: 'Expiry dates', src: 'Tokens, Apple certificates and profiles, and dates kept in apps/admin/expiry.json' },
   { id: 'capacity', title: 'Capacity and cost', src: 'Database and R2 growth against the plan, Cloudflare usage this month' },
@@ -113,4 +114,4 @@ export const OPS_SECTIONS = [
  * The operations parts' browser code, in its order: each part uses what the ones before it declare. Each starts and
  * ends with a line break, so the parts join with a blank line between them.
  */
-export const OPS_SCRIPT = [OPS_RENDER_SCRIPT, OPS_ACTIONS_SCRIPT, OPS_VIDEOS_SCRIPT, OPS_LOOKUP_SCRIPT].join('');
+export const OPS_SCRIPT = [OPS_RENDER_SCRIPT, OPS_ACTIONS_SCRIPT, OPS_VIDEOS_SCRIPT, OPS_LOOKUP_SCRIPT, CONTENT_REQUESTS_SCRIPT].join('');

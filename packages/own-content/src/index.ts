@@ -1,5 +1,5 @@
 export * from './source';
-export { readGiven, unpack, MAX_GIVEN_BYTES, type GivenFile, type ReadResult } from './read';
+export { readGiven, rulesFrom, unpack, MAX_GIVEN_BYTES, type GivenFile, type ReadResult } from './read';
 export { readJson } from './readTable';
 export { bookNames, overlaps, type BookNames } from './passages';
 export * from './rules';
@@ -7,4 +7,5 @@ export { guessRules, guessTable } from './guess';
 export { buildContent, slug, type Built, type BuiltGuide, type BuiltNote, type BuiltWord, type ChangeReason, type OutReason, type Trace } from './build';
 export { collectionDoc, contentDocs, helpsDoc, joinedBook, wordsDoc, type ContentDocs, type DocOptions } from './docs';
 export { countContent, countGroups, COUNT_KINDS, type Count, type CountedPart, type CountGroup, type CountKind, type CountStatus } from './count';
+export { crc32 } from './crc32';
 export { plainWords, sameWords } from './inline';

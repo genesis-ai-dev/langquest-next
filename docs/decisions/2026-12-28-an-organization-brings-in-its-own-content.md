@@ -39,5 +39,8 @@ with a daily limit for each organization).
 Rejected: PDF files, whose text has no order that a program can trust; tables
 inside a guide, which the reader cannot show (they become lists).
 
+Amended (2026-12-28, Caleb Koster): asking the LangQuest team is built
+(`2026-12-28-an-organization-asks-langquest-to-bring-its-content-in.md`).
+
 Reverse if: organizations' files are so different that few get a useful first
 preview without help.

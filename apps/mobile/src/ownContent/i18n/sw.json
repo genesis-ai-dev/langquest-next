@@ -85,7 +85,9 @@
       "stepsHelp": "Huanza hatua mpya ya mwongozo kwenye kila moja ya hizi, katika kila faili kama hii.",
       "oneHelp": "Huweka faili nzima katika hatua moja.",
       "looks": "Aina za aya",
-      "lookHelp": "Huchagua jinsi kila aya kama hii inavyoonekana kwenye programu."
+      "lookHelp": "Huchagua jinsi kila aya kama hii inavyoonekana kwenye programu.",
+      "save": "Hifadhi kanuni kama faili",
+      "saveHelp": "Huhifadhi kwenye faili katika kompyuta yako jinsi faili zako zinavyokuwa maudhui. Itoe wakati mwingine pamoja na faili zilezile, nazo zinakuwa maudhui yaleyale."
     },
     "looks": {
       "shows": "Huonekana kama",
@@ -244,6 +246,56 @@
     "done": {
       "title": "Maudhui yako yako kwenye programu",
       "body": "Tumehifadhi kanuni zako, hivyo faili mpya zinahitaji kazi kidogo au hakuna kazi."
+    },
+    "ask": {
+      "row": "Omba timu ya LangQuest ifanye",
+      "rowSub": "Tutumie faili zako. Tunakuambia tarehe na kukuonyesha kila hatua.",
+      "title": "Omba timu ya LangQuest",
+      "answer": "Tunajibu ndani ya siku 2 za kazi",
+      "answerSub": "Kisha tunakupa tarehe ambayo unaweza kukagua maudhui yako.",
+      "what": "Unataka tutengeneze nini?",
+      "whatExample": "Miongozo ya kujifunza ya Luka, picha zikiwa katika hatua sahihi",
+      "whatHelp": "Tuambie kilichomo katika faili zako na jinsi unavyotaka zionekane kwenye programu.",
+      "email": "Tuma taarifa kwa barua pepe yako pia",
+      "emailSub": "Unaziona daima kwenye programu, kwenye kengele",
+      "emailHelp": "Ikiwashwa: tunakutumia pia barua pepe kila tunapojibu.",
+      "send": "Tuma kwa LangQuest",
+      "sendHelp": "Hutuma faili zako na maneno yako kwa timu ya LangQuest. Ni timu hiyo na wasimamizi wa shirika lako pekee wanaoweza kuziona.",
+      "sending": "Inatuma faili zako",
+      "failed": "Hatukuweza kutuma faili zako zote. Tuma tena: faili zilizofika hazitumwi mara mbili.",
+      "tooMuch": "Hii ni nyingi mno kwa ombi moja. Tuma faili zisizozidi {{files, number}} na {{size}} kwa wakati mmoja.",
+      "tooBig": "Faili hizi ni kubwa kuliko MB 50, hivyo hatuwezi kuzituma: {{names}}"
+    },
+    "request": {
+      "list": "Maombi yako kwa LangQuest",
+      "title": "Ombi lako",
+      "openHelp": "Huonyesha ombi lako liko wapi, na ujumbe.",
+      "answerBy": "Tunajibu kabla ya mwisho wa {{day}}",
+      "readyOn": "Maudhui yako yatakuwa tayari kukaguliwa {{day}}",
+      "ready": "Maudhui yako yako tayari kukaguliwa",
+      "done": "Ulichapisha maudhui haya",
+      "closed": "Ombi hili limefungwa",
+      "changes": "Tunakuambia tarehe hii ikibadilika.",
+      "readySub": "Ona jinsi yanavyoonekana kwenye programu. Bado unaweza kuyabadilisha. Hakuna kinachofika kwa timu zako hadi uyachapishe.",
+      "sent": "Ulituma ombi",
+      "looked": "LangQuest iliangalia faili zako",
+      "making": "LangQuest inatengeneza maudhui yako",
+      "check": "Unakagua maudhui",
+      "publish": "Unayachapisha",
+      "messages": "Ujumbe",
+      "team": "Timu ya LangQuest",
+      "yours": "Shirika lako",
+      "write": "Andika ujumbe",
+      "writeHelp": "Timu ya LangQuest huusoma na kujibu hapa.",
+      "send": "Tuma",
+      "sendHelp": "Hutuma ujumbe wako kwa timu ya LangQuest.",
+      "answerHelp": "Hutuma hili kama jibu lako.",
+      "takeBack": "Ondoa ombi",
+      "takeBackHelp": "Humaliza ombi. Timu ya LangQuest inaacha kazi, na tunafuta faili zako baada ya siku 30.",
+      "preview": "Ona hakikisho",
+      "previewHelp": "Huonyesha timu ya LangQuest ilichotengeneza kutoka kwa faili zako. Hakuna kinachochapishwa.",
+      "getting": "Inaleta faili zako",
+      "offline": "Hatukuweza kupata maombi yako. Angalia muunganisho wako."
     }
   }
 }

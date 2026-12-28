@@ -486,6 +486,8 @@ export const EDGES: Edge[] = [
   // App only: Bring in our own content, from the organization's Reference material (docs/own-content.md)
   e('reference_home', 'own_content', undefined, 'manageReference'), // tap Bring in our own content
   e('own_content', 'reference_home', 'back'), // tap Back, or Done
+  e('inbox_home', 'own_content', undefined, 'manageReference'), // tap LangQuest's answer about the organization's content
+  e('own_content', 'inbox_home', 'back'), // tap Back
   // App only: Shared key words, from Reference material and a language's key words, and a word's links (docs/decisions/2026-11-30-shared-key-words.md)
   e('reference_home', 'shared_key_words'), // tap Shared key words
   e('shared_key_words', 'reference_home', 'back'), // tap Back
