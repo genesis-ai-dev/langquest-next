@@ -2966,7 +2966,7 @@
       "createdSub": "Buksan ang link na ipinadala namin sa {{email}}, saka mag-sign in. Maaari kang gumawa ng organisasyon, humiling na sumali sa isa, o mag-scan ng imbitasyon kapag handa ka na.",
       "createdSubJoining": "Buksan ang link na ipinadala namin sa {{email}}, saka mag-sign in sa device na ito. Naka-save ang iyong imbitasyon: sasali ka sa pangkat sa sandaling gawin mo ito.",
       "emailPlaceholder": "ikaw@example.com",
-      "passwordPlaceholder": "Pumili ng password (6 o higit pang character)",
+      "passwordPlaceholder": "6 o higit pang character",
       "confirmLabel": "Kumpirmahin ang password",
       "confirmPlaceholder": "Ilagay muli ang password",
       "mismatch": "Hindi magkatugma ang mga password.",
