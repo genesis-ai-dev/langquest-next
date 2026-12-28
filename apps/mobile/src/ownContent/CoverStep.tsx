@@ -5,8 +5,10 @@
 import { countGroups, tableRuleFor, type Count, type CountGroup, type CountKind, type CountStatus } from '@langquest-next/own-content';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { HelpRow } from '../helpMode/helpBadge';
+import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
+import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
+import { a11yState } from '../ui/a11yModel';
 import { Card, Chip, ChipWrap, EmptyState, Group, Ico, Row, SectionLabel, Sheet, ShowMore, SmallBtn } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
@@ -50,16 +52,26 @@ function kindName(k: CountKind): string {
 /** Beside a kind's bar: how much is missing, else what the admin left out, else that all of it is there. */
 const kindNote = (by: Count['by']): string => (by.out ? t('ownContent.cover.missing', { count: by.out }) : by.left_out ? `${t('ownContent.cover.leftOut')} · ${by.left_out}` : t('ownContent.cover.allIn'));
 
-/** The bar itself: each color a button, wide enough to click however few parts it has. */
-function Bar(props: { by: Count['by']; height: number; on?: CountStatus | null; name: string; onPick: (s: CountStatus) => void }) {
+/** One color of a bar: a button that lists its parts. */
+function BarColor(props: { status: CountStatus; count: number; share: number; name: string; height: number; on: boolean; onPress: () => void }) {
+  const label = `${props.name}: ${statusTitle(props.status, props.count)}`;
+  const spot = useHelpSpot(label, t('ownContent.cover.colorHelp'), props.onPress);
+  return (
+    <Pressable testID={`own-content-${props.name}-${props.status}`} onPress={spot.onPress} accessibilityRole="button" {...a11yState({ selected: props.on }, 'button')}
+      accessibilityLabel={label} style={{ flex: props.share, justifyContent: 'center' }}>
+      <View style={{ height: props.height, backgroundColor: COLOR[props.status], borderWidth: props.on ? 3 : 0, borderColor: C.dark }} />
+      <HelpBadge spot={spot} />
+    </Pressable>
+  );
+}
+
+/** The bar itself: each color wide enough to click however few parts it has. */
+function CountBar(props: { by: Count['by']; height: number; on?: CountStatus | null; name: string; onPick: (s: CountStatus) => void }) {
   return (
     <View style={[styles.bar, { height: Math.max(props.height, target.min) }]}>
       {barShares(props.by).map((s) => (
         <HelpRow key={s.status} of="ownContent.color">
-          <Pressable testID={`own-content-${props.name}-${s.status}`} onPress={() => props.onPick(s.status)} accessibilityRole="button" accessibilityState={{ selected: props.on === s.status }}
-            accessibilityLabel={`${props.name}: ${statusTitle(s.status, s.count)}`} style={{ flex: s.share, justifyContent: 'center' }}>
-            <View style={{ height: props.height, backgroundColor: COLOR[s.status], borderWidth: props.on === s.status ? 3 : 0, borderColor: C.dark }} />
-          </Pressable>
+          <BarColor {...s} name={props.name} height={props.height} on={props.on === s.status} onPress={() => props.onPick(s.status)} />
         </HelpRow>
       ))}
     </View>
@@ -77,7 +89,7 @@ export function CoverStep(props: { own: OwnContent }) {
       <View style={{ flex: wide ? 3 : undefined, gap: space.lg }}>
         <Text style={txt.h2}>{t('ownContent.cover.title')}</Text>
         <Text style={txt.body}>{t('ownContent.cover.found', { parts: t('ownContent.cover.parts', { count: count.total }), files: t('ownContent.files', { count: count.files }) })}</Text>
-        <Bar by={count.by} height={40} name={t('ownContent.cover.all')} on={pick.kind ? null : pick.status} onPick={(status) => setPick({ status })} />
+        <CountBar by={count.by} height={40} name={t('ownContent.cover.all')} on={pick.kind ? null : pick.status} onPick={(status) => setPick({ status })} />
         <ChipWrap>
           {barShares(count.by).map((s) => (
             <HelpRow key={s.status} of="ownContent.color">
@@ -91,11 +103,11 @@ export function CoverStep(props: { own: OwnContent }) {
         <Card>
           <View style={{ gap: space.md }}>
             {kinds.map((k) => (
-              <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+              <HelpRow key={k} of="ownContent.kind"><View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
                 <Text style={[txt.sm, { width: 130 }]}>{kindName(k)}</Text>
-                <View style={{ flex: 1 }}><Bar by={count.kinds[k]} height={16} name={kindName(k)} on={pick.kind === k ? pick.status : null} onPick={(status) => setPick({ status, kind: k })} /></View>
+                <View style={{ flex: 1 }}><CountBar by={count.kinds[k]} height={16} name={kindName(k)} on={pick.kind === k ? pick.status : null} onPick={(status) => setPick({ status, kind: k })} /></View>
                 <Text style={[txt.sm, { width: 130, color: count.kinds[k].out ? C.red : C.muted }]}>{kindNote(count.kinds[k])}</Text>
-              </View>
+              </View></HelpRow>
             ))}
           </View>
         </Card>
@@ -125,7 +137,7 @@ function PartsList(props: { own: OwnContent; count: Count; status: CountStatus; 
         </Group>
       ) : null}
       {plain.length ? <ShowMore remaining={plain.length - more} step={SHOWN * 3} onMore={() => setMore(more + SHOWN * 3)} /> : null}
-      {groups.map((g) => <GroupCard key={g.key} own={own} group={g} status={status} />)}
+      {groups.map((g) => <HelpRow key={g.key} of="ownContent.group"><GroupCard own={own} group={g} status={status} /></HelpRow>)}
     </>
   );
 }
@@ -165,7 +177,7 @@ function GroupCard(props: { own: OwnContent; group: CountGroup; status: CountSta
       {fixing && fix === 'passage' ? (
         <Sheet visible title={t('ownContent.fix.passage')} onClose={() => setFixing(false)}>
           <View style={{ gap: space.lg }}>
-            {toPlace(g).slice(0, more).map((x) => <PassageField key={x.id} own={own} id={x.id} label={x.label} />)}
+            {toPlace(g).slice(0, more).map((x) => <HelpRow key={x.id} of="ownContent.passage"><PassageField own={own} id={x.id} label={x.label} /></HelpRow>)}
             <ShowMore remaining={toPlace(g).length - more} step={SHOWN} onMore={() => setMore(more + SHOWN)} />
           </View>
         </Sheet>
@@ -202,7 +214,7 @@ function PlaceSheet(props: { own: OwnContent; group: CountGroup; onClose: () => 
           <HelpRow key={g.key} of="ownContent.placeGuide"><Row label={g.title} sub={`${own.names.name(g.ref.slice(0, 3))} ${g.ref.slice(4)}`} last={i === all.length - 1} help={t('ownContent.fix.placeHelp')} onPress={() => setRef(g.ref)} /></HelpRow>
         ))}
       </Group>
-      {guide ? <SmallBtn icon="left" label={t('common.back')} onPress={() => setRef(null)} /> : <ShowMore remaining={guides.length - more} step={SHOWN * 3} onMore={() => setMore(more + SHOWN * 3)} />}
+      {guide ? <SmallBtn icon="left" label={t('common.back')} help={t('help.stock.goBack')} onPress={() => setRef(null)} /> : <ShowMore remaining={guides.length - more} step={SHOWN * 3} onMore={() => setMore(more + SHOWN * 3)} />}
       {!guide && words.length && group.kind !== 'recording' ? (
         <>
           <SectionLabel label={t('ownContent.fix.orWord')} />

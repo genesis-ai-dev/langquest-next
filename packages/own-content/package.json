@@ -8,7 +8,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./zip": "./src/zip.ts",
-    "./rules": "./src/rules.ts",
     "./package.json": "./package.json"
   },
   "dependencies": {

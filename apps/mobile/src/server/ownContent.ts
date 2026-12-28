@@ -1,6 +1,6 @@
 // An organization's saved rules for its own content (docs/own-content.md):
 // how its files become guides, notes and key words, kept for its next files.
-import type { ContentRules } from '@langquest-next/own-content/rules';
+import type { ContentRules } from '@langquest-next/own-content';
 import { supabase } from './supabase';
 
 export interface SavedRules {

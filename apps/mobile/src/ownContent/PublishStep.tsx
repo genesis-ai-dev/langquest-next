@@ -39,7 +39,7 @@ export function PublishStep(props: { own: OwnContent; choices: PublishChoices })
                 <Text style={[txt.h3, { flex: 1 }]}>{`${holdsName(h)} · ${c.counts[h]}`}</Text>
                 <Badge label={own.from?.items[h] ? t('ownContent.publish.newVersion') : t('ownContent.publish.new')} tone="green" />
               </View>
-              {on ? <Field label={t('ownContent.publish.name')} value={c.nameOf(h)} onChangeText={(v) => c.setNames((was) => ({ ...was, [h]: v }))} /> : null}
+              {on ? <Field label={t('ownContent.publish.name')} help={t('help.stock.itsName')} value={c.nameOf(h)} onChangeText={(v) => c.setNames((was) => ({ ...was, [h]: v }))} /> : null}
               <HelpRow of="ownContent.publishItem">
                 <SwitchRow label={t('ownContent.publish.include')} on={on} last help={t('ownContent.publish.includeHelp')} onToggle={() => c.setSkip(on ? [...c.skip, h] : c.skip.filter((x) => x !== h))} />
               </HelpRow>

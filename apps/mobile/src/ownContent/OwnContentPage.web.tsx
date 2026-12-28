@@ -63,7 +63,7 @@ function OnComputer(props: { ctx: Ctx; orgName: string }) {
   if (stage === 'publish') return <Screen page="publish" header={header(t('ownContent.notPublished'))} footer={<PublishFooter own={own} choices={choices} />}><PublishStep own={own} choices={choices} /></Screen>;
   if (stage === 'done') {
     return (
-      <Screen page="done" header={header(orgName)} footer={<PrimaryBtn label={t('common.done')} onPress={ctx.back} />}>
+      <Screen page="done" header={header(orgName)} footer={<PrimaryBtn label={t('common.done')} help={t('help.details.done')} onPress={ctx.back} />}>
         <EmptyState icon="check" title={t('ownContent.done.title')} sub={t('ownContent.done.body')}>
           <View style={{ alignItems: 'center', marginTop: space.md }}>
             <GhostBtn full={false} icon="upload" label={t('ownContent.choose.again')} help={t('ownContent.choose.againHelp')} onPress={() => own.setStage('choose')} />

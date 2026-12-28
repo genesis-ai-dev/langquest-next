@@ -4,11 +4,13 @@
 import { fileName, tableRuleFor, type BuiltGuide, type SourceFile, type TextPart } from '@langquest-next/own-content';
 import { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { HelpRow } from '../helpMode/helpBadge';
+import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
+import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import type { Ctx } from '../shell/ctx';
 import { guideFromDoc } from '../study/guideMatch';
 import { StepPreview } from '../study/ui';
+import { a11yState } from '../ui/a11yModel';
 import { Card, Chip, ChipWrap, EmptyState, Ico, SectionLabel, ShowMore, SmallBtn } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
@@ -100,7 +102,7 @@ function GuideCompare(props: { ctx: Ctx; own: OwnContent; index: number; step: n
               <Text style={[txt.sm, { flex: 1 }]} numberOfLines={1}>{fileName(p)}</Text>
             </View>
           ))}
-          {listed.map((p) => <FilePartView key={p.part.id} at={at} file={p} on={p.part.id === chosen} onPress={() => setChosen(p.part.id === chosen ? null : p.part.id)} />)}
+          {listed.map((p) => <HelpRow key={p.part.id} of="ownContent.part"><FilePartView at={at} file={p} on={p.part.id === chosen} onPress={() => setChosen(p.part.id === chosen ? null : p.part.id)} /></HelpRow>)}
         </ScrollView>
       </View>
       <View style={styles.column}>
@@ -117,6 +119,8 @@ function GuideCompare(props: { ctx: Ctx; own: OwnContent; index: number; step: n
 /** A part as the file has it: its heading, its list mark, its picture; a red edge when the app does not show it. */
 function FilePartView(props: { file: FilePart; at: (path: string | undefined) => string | undefined; on: boolean; onPress: () => void }) {
   const { part, status, block } = props.file;
+  const label = part.kind === 'text' ? part.text.slice(0, 120) : part.kind === 'media' ? fileName(part.file) : '';
+  const spot = useHelpSpot(label, t('ownContent.panel.lookHelp'), part.kind === 'text' ? props.onPress : undefined);
   if (part.kind === 'row') return null;
   const body = part.kind === 'media'
     ? <MediaThumb uri={props.at(part.file)} name={part.label || fileName(part.file)} />
@@ -126,13 +130,12 @@ function FilePartView(props: { file: FilePart; at: (path: string | undefined) =>
       </Text>
     );
   return (
-    <HelpRow of="ownContent.part">
-      <Pressable onPress={props.onPress} disabled={part.kind !== 'text'} accessibilityRole="button" accessibilityLabel={part.kind === 'text' ? part.text.slice(0, 120) : fileName(part.file)}
-        style={[styles.part, status === 'out' && styles.out, status === 'other_step' && { opacity: 0.45 }, props.on && styles.on]}>
-        <View style={{ flex: 1 }}>{body}</View>
-        {block !== undefined ? <PartNumber n={block + 1} on={props.on} /> : null}
-      </Pressable>
-    </HelpRow>
+    <Pressable onPress={spot.onPress} disabled={part.kind !== 'text'} accessibilityRole="button" {...a11yState({ selected: props.on }, 'button')} accessibilityLabel={label}
+      style={[styles.part, status === 'out' && styles.out, status === 'other_step' && { opacity: 0.45 }, props.on && styles.on]}>
+      <View style={{ flex: 1 }}>{body}</View>
+      {block !== undefined ? <PartNumber n={block + 1} on={props.on} /> : null}
+      <HelpBadge spot={spot} />
+    </Pressable>
   );
 }
 
@@ -173,7 +176,7 @@ function RowsCompare(props: { own: OwnContent; tab: Exclude<Tab, 'guides'> }) {
           <Text style={[txt.xsStrong, { flex: 1 }]}>{t('ownContent.preview.app')}</Text>
         </View>
         {page.map((r) => (
-          <View key={r.part} style={styles.pair}>
+          <HelpRow key={r.part} of="ownContent.row"><View style={styles.pair}>
             <View style={[styles.paper, { flex: 1, padding: space.md, gap: space.xs }]}>
               {(cells.get(r.part) ?? []).map((c, i) => (c.trim() ? (
                 <Text key={file.columns![i]} style={txt.sm}><Text style={{ fontWeight: '700', color: C.muted }}>{file.columns![i]}: </Text>{c.replace(/<[^>]+>/g, ' ').slice(0, 600)}</Text>
@@ -201,7 +204,7 @@ function RowsCompare(props: { own: OwnContent; tab: Exclude<Tab, 'guides'> }) {
                 </View>
               </Card>
             </View>
-          </View>
+          </View></HelpRow>
         ))}
         <ShowMore remaining={mine.length - n} step={PAGE} onMore={() => setN(n + PAGE)} />
       </ScrollView>

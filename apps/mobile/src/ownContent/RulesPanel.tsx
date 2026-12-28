@@ -48,7 +48,7 @@ function PartRules(props: { own: OwnContent; file: SourceFile; part: TextPart; o
         <Text style={txt.smMuted} numberOfLines={3}>{part.text.replace(/\*\*/g, '')}</Text>
         <ShownChips value={now} onPick={pick} />
         {look ? <SwitchRow label={t('ownContent.looks.all')} sub={look.starts ?? look.style ?? ''} on={all} last onToggle={() => setAll(!all)} help={t('ownContent.looks.allHelp')} /> : null}
-        <SmallBtn label={t('common.done')} onPress={props.onDone} />
+        <SmallBtn label={t('common.done')} help={t('help.details.done')} onPress={props.onDone} />
       </View>
     </Card>
   );
@@ -109,7 +109,7 @@ export function PassageField(props: { own: OwnContent; id: string; value?: strin
   const save = () => { if (hit) own.setRules(setPlace(own.rules, props.id, { ...own.rules.places[props.id], ref: hit.ref })); };
   return (
     <View style={{ gap: space.sm }}>
-      <Field label={props.label ?? t('ownContent.passage.label')} value={text} onChangeText={setText} placeholder={t('ownContent.passage.example')} onSubmit={save} />
+      <Field label={props.label ?? t('ownContent.passage.label')} value={text} onChangeText={setText} placeholder={t('ownContent.passage.example')} help={t('ownContent.fix.passageHelp')} onSubmit={save} />
       {text.trim() && !hit ? <Text style={txt.smMuted}>{t('ownContent.passage.unknown')}</Text> : null}
       {changed ? <SmallBtn tone="primary" label={t('ownContent.passage.use', { passage: say(hit.ref) })} help={t('ownContent.passage.useHelp')} onPress={save} /> : null}
     </View>

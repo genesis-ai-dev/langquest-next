@@ -3,7 +3,8 @@
 // number each part has in the organization's file beside it.
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { HelpRow } from '../helpMode/helpBadge';
+import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
+import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { MiniPlayer } from '../recording/blocks';
 import type { Ctx } from '../shell/ctx';
@@ -16,6 +17,7 @@ import { shownClock } from '../study/studyText';
 import { studySections } from '../study/text';
 import { GlossarySheet, MediaSheet } from '../study/ui';
 import { useStudyAudio } from '../study/useStudyAudio';
+import { a11yState } from '../ui/a11yModel';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, onColor, space, TINT, type as T } from '../ui/theme';
@@ -26,6 +28,18 @@ const NOTHING = () => undefined;
 /** The small number that marks the same part in the file and in the app. */
 export function PartNumber(props: { n: number; on: boolean }) {
   return <View style={[styles.number, props.on && styles.numberOn]}><Text style={styles.numberText}>{props.n}</Text></View>;
+}
+
+/** The number as a button: it opens how this part shows. */
+function PartButton(props: { n: number; on: boolean; onPress: () => void }) {
+  const label = t('ownContent.preview.part', { n: props.n });
+  const spot = useHelpSpot(label, t('ownContent.panel.lookHelp'), props.onPress);
+  return (
+    <Pressable onPress={spot.onPress} hitSlop={12} accessibilityRole="button" {...a11yState({ selected: props.on }, 'button')} accessibilityLabel={label}>
+      <PartNumber n={props.n} on={props.on} />
+      <HelpBadge spot={spot} />
+    </Pressable>
+  );
 }
 
 export function GuideShown(props: {
@@ -75,9 +89,7 @@ function StepBody(props: Parameters<typeof GuideShown>[0]) {
             {block === undefined || !props.onChoose ? body : (
               <View style={[styles.part, props.chosen === block && styles.partOn]}>
                 <View style={{ flex: 1 }}>{body}</View>
-                <Pressable onPress={() => props.onChoose!(block)} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('ownContent.preview.part', { n: block + 1 })}>
-                  <PartNumber n={block + 1} on={props.chosen === block} />
-                </Pressable>
+                <PartButton n={block + 1} on={props.chosen === block} onPress={() => props.onChoose!(block)} />
               </View>
             )}
           </HelpRow>

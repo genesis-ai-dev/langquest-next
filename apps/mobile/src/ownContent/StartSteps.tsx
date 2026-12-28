@@ -44,8 +44,8 @@ export function ChooseStep(props: { own: OwnContent; toast: (message: string, to
       {asking ? (
         <Banner icon="trash" tone="amber" title={t('ownContent.choose.forget', { name: asking.name })} body={t('ownContent.choose.forgetHelp')} action={(
           <View style={{ flexDirection: 'row', gap: space.sm }}>
-            <SmallBtn tone="primary" label={t('common.remove')} onPress={() => { const s = asking; setAsking(null); own.forget(s).catch((e: unknown) => props.toast(failureMessage('own content rules', e), 'problem')); }} />
-            <SmallBtn label={t('common.cancel')} onPress={() => setAsking(null)} />
+            <SmallBtn tone="primary" label={t('common.remove')} help={t('ownContent.choose.forgetHelp')} onPress={() => { const s = asking; setAsking(null); own.forget(s).catch((e: unknown) => props.toast(failureMessage('own content rules', e), 'problem')); }} />
+            <SmallBtn label={t('common.cancel')} help={t('help.details.cancel')} onPress={() => setAsking(null)} />
           </View>
         )} />
       ) : null}
