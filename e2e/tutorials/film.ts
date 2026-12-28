@@ -695,7 +695,7 @@ function litWords(): string | null {
  */
 function litFault(): string | null {
   const parts = ((window as unknown as { __lit?: Node[] }).__lit ?? []).filter((e): e is Element => e.isConnected && e instanceof Element);
-  for (const e of parts) {
+  const faults = parts.map((e) => {
     const r = e.getBoundingClientRect();
     const [l, t, right, b] = [Math.max(r.left, 0), Math.max(r.top, 0), Math.min(r.right, innerWidth), Math.min(r.bottom, innerHeight)];
     const name = (e.getAttribute('aria-label') || (e as HTMLElement).innerText || e.tagName).replace(/\s+/g, ' ').trim().slice(0, 60);
@@ -704,9 +704,10 @@ function litFault(): string | null {
       const hit = document.elementFromPoint(l + (right - l) * x!, t + (b - t) * y!);
       return !!hit && (e.contains(hit) || hit.contains(e));
     });
-    if (!seen) return `The lit part "${name}" is behind something else on the screen, such as an open sheet.`;
-  }
-  return null;
+    return seen ? null : `The lit part "${name}" is behind something else on the screen, such as an open sheet.`;
+  });
+  // One light on several parts, such as a list from its header to its last row, is right while any of them shows.
+  return faults.every(Boolean) ? faults[0] ?? null : null;
 }
 
 /** The part of an element that shows: its box cut by the screen and by each box around it that hides what overflows. */
