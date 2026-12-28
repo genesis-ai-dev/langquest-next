@@ -1,6 +1,6 @@
 // "Remove something from the record", for admins: Ruth reported a note on
-// Luke 13:1-9 that sells phones. Samuel opens the report from Updates and
-// removes the note for everyone.
+// Luke 13:1-9 that sells phones. Samuel taps the bell, opens the report in
+// the Inbox and removes the note for everyone.
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
@@ -22,7 +22,7 @@ export const removeFromTheRecord: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => button(page, /^Updates/),
-      say: "Here's what to do when someone reports something that doesn't belong. Reports come to Updates.",
+      say: "Here's what to do when someone reports something that doesn't belong. Reports come to your Inbox. Tap the bell.",
       tap: true,
       until: (page) => report(page).waitFor({ timeout: 30_000 }),
       stay: 0.8
@@ -37,7 +37,7 @@ export const removeFromTheRecord: Tutorial = {
     },
     {
       screen: 'inbox_home',
-      part: (page) => [button(page, 'Remove from the record'), button(page, 'Keep it')],
+      part: (page) => [button(page, 'Open the passage'), button(page, 'Remove from the record'), button(page, 'Keep it')],
       say: 'Open the passage to look at it. If it is fine, keep it. If it breaks the terms of use, remove it from the record.'
     },
     {
