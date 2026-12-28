@@ -9,3 +9,4 @@ export { collectionDoc, contentDocs, helpsDoc, joinedBook, wordsDoc, type Conten
 export { countContent, countGroups, COUNT_KINDS, type Count, type CountedPart, type CountGroup, type CountKind, type CountStatus } from './count';
 export { crc32 } from './crc32';
 export { plainWords, sameWords } from './inline';
+export { addressOf, eachInOrder, fingerprint, gather, hostOf, look, SourceError, type Fetched, type Get, type Looked, type SourceList } from './online';

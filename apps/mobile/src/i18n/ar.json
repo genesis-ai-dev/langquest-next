@@ -3723,6 +3723,8 @@
       "joinRequest": "طلب شخص الوصول",
       "contentReport": "تم الإبلاغ عن شيء",
       "contentRequest": "أجاب LangQuest بشأن محتواك",
+      "contentKey": "وصل مفتاح {{site}}",
+      "contentNew": "يوجد محتوى جديد في {{site}}",
       "request": "طُلبت منك المساعدة",
       "requestOn": "طُلبت منك المساعدة: {{passage}}",
       "review": "تمت مراجعة تسجيلك",

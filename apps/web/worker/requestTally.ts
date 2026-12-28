@@ -90,7 +90,7 @@ export function routeClass(method: string, path: string): RouteClass | null {
   // person keeping a book's audio offline or looking through Bibles made people's pages look slow (LAN-328).
   // A request that does call Bible Brain becomes `bible_brain` once it has (waitedOnBibleBrain, LAN-382).
   if (path.startsWith('/api/bible/')) return 'bible';
-  if (path.startsWith('/api/') || path === '/connect' || path.startsWith('/r/') || path.startsWith('/v/') || path.startsWith('/apk/') || path === '/videos' || path === '/roadmap' || path.startsWith('/roadmap/')) return 'other';
+  if (path.startsWith('/api/') || path === '/connect' || path.startsWith('/content-key/') || path.startsWith('/r/') || path.startsWith('/v/') || path.startsWith('/apk/') || path === '/videos' || path === '/roadmap' || path.startsWith('/roadmap/')) return 'other';
   return null;
 }
 

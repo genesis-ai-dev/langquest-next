@@ -48,6 +48,7 @@ const SMOKES = [
   'server/publisherImportSmoke.sql',
   'server/contentRulesSmoke.sql',
   'server/contentRequestsSmoke.sql',
+  'server/contentSourcesSmoke.sql',
   'server/libraryMoveSmoke.sql',
   'server/externalValuesSmoke.sql',
   'server/apiAdminSmoke.sql',

@@ -3213,6 +3213,8 @@
       "joinRequest": "有人申请加入",
       "contentReport": "有内容被举报了",
       "contentRequest": "LangQuest 就你的内容作了答复",
+      "contentKey": "{{site}} 的密钥已到",
+      "contentNew": "{{site}} 有新内容",
       "request": "有人请你帮忙",
       "requestOn": "有人请你帮忙：{{passage}}",
       "review": "你的录音已被审核",

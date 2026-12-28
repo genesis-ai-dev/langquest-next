@@ -3213,6 +3213,8 @@
       "joinRequest": "Seseorang meminta akses",
       "contentReport": "Ada yang dilaporkan",
       "contentRequest": "LangQuest menjawab tentang konten Anda",
+      "contentKey": "Kunci untuk {{site}} sudah ada",
+      "contentNew": "{{site}} punya konten baru",
       "request": "Anda diminta membantu",
       "requestOn": "Anda diminta membantu: {{passage}}",
       "review": "Rekaman Anda sudah diperiksa",

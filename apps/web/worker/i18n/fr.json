@@ -177,5 +177,22 @@
     "sendFailed": "Non envoyé. Réessayez.",
     "close": "Fermer",
     "privacy": "Confidentialité"
+  },
+  "contentKey": {
+    "pageTitle": "Saisissez la clé",
+    "language": "Langue",
+    "lead": "{{org}} veut montrer son contenu dans LangQuest, une application pour les équipes qui traduisent la Bible. LangQuest a besoin d’une clé pour lire le contenu.",
+    "address": "Adresse du site web ou de l’API",
+    "key": "Clé",
+    "keyHint": "Une clé, ou un nom et un mot de passe : nom:motdepasse",
+    "save": "Enregistrer la clé",
+    "private": "Personne ne peut lire la clé après son enregistrement. LangQuest l’utilise seulement pour lire ce contenu.",
+    "saved": "La clé est enregistrée",
+    "savedMore": "Nous avons prévenu {{org}}. Vous pouvez fermer cette page.",
+    "refused": "Cette adresse n’a pas accepté la clé. Vérifiez la clé et l’adresse.",
+    "unreachable": "Cette adresse n’a pas répondu. Vérifiez l’adresse.",
+    "gone": "Ce lien ne fonctionne plus",
+    "goneMore": "Un lien fonctionne une fois, pendant 7 jours. Demandez un nouveau lien à la personne qui l’a envoyé.",
+    "busy": "Trop d’essais. Attendez une minute."
   }
 }

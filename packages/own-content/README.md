@@ -19,6 +19,10 @@ sees what is in the app and what is not (`docs/own-content.md`).
 - Rules saved as a file and given among the files (`rulesFrom`) are rules, not
   content. The ZIP of a request to LangQuest (`unpack`, `content-<id>.zip`)
   gives the organization's own paths, so rules made from it fit its files.
+- `online.ts` reads a website, app or API: `look` finds its lists, `gather` reads
+  the chosen ones as files, `fingerprint` tells whether they changed. The caller
+  gives the way to get an address (`Get`), so this package still has no network.
+  The path of each file stays the same on each read, because rules name paths.
 - `countContent` looks for the words in the documents that were made, not in
   what the build says it did: a fault in the build shows as red. Do not make it
   trust the trace.

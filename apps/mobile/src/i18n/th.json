@@ -3213,6 +3213,8 @@
       "joinRequest": "มีคนขอเข้าร่วม",
       "contentReport": "มีการรายงานบางอย่าง",
       "contentRequest": "LangQuest ตอบเรื่องเนื้อหาของคุณแล้ว",
+      "contentKey": "คีย์ของ {{site}} มาถึงแล้ว",
+      "contentNew": "{{site}} มีเนื้อหาใหม่",
       "request": "มีคนขอให้คุณช่วย",
       "requestOn": "มีคนขอให้คุณช่วย: {{passage}}",
       "review": "เสียงที่คุณอัดได้รับการตรวจแล้ว",

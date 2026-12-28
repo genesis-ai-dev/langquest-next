@@ -177,5 +177,22 @@
     "sendFailed": "Tidak terkirim. Coba lagi.",
     "close": "Tutup",
     "privacy": "Privasi"
+  },
+  "contentKey": {
+    "pageTitle": "Masukkan kunci",
+    "language": "Bahasa",
+    "lead": "{{org}} ingin menampilkan kontennya di LangQuest, aplikasi untuk tim yang menerjemahkan Alkitab. LangQuest memerlukan kunci untuk membaca konten itu.",
+    "address": "Alamat situs web atau API",
+    "key": "Kunci",
+    "keyHint": "Kunci, atau nama dan kata sandi: nama:katasandi",
+    "save": "Simpan kunci",
+    "private": "Tidak ada yang dapat membaca kunci setelah Anda menyimpannya. LangQuest memakainya hanya untuk membaca konten ini.",
+    "saved": "Kunci sudah disimpan",
+    "savedMore": "Kami sudah memberi tahu {{org}}. Anda dapat menutup halaman ini.",
+    "refused": "Alamat ini tidak menerima kunci. Periksa kunci dan alamatnya.",
+    "unreachable": "Alamat ini tidak menjawab. Periksa alamatnya.",
+    "gone": "Tautan ini tidak berfungsi lagi",
+    "goneMore": "Tautan berfungsi satu kali, selama 7 hari. Minta tautan baru kepada pengirimnya.",
+    "busy": "Terlalu banyak percobaan. Tunggu satu menit."
   }
 }

@@ -3315,6 +3315,8 @@
       "joinRequest": "አንድ ሰው የመግቢያ ፈቃድ ጠይቋል",
       "contentReport": "አንድ ነገር ሪፖርት ተደርጓል",
       "contentRequest": "LangQuest ስለ ይዘትዎ መልስ ሰጥቷል",
+      "contentKey": "የ{{site}} ቁልፍ ደርሷል",
+      "contentNew": "{{site}} አዲስ ይዘት አለው",
       "request": "እንዲያግዙ ተጠይቀዋል",
       "requestOn": "እንዲያግዙ ተጠይቀዋል፦ {{passage}}",
       "review": "ቀረጻዎ ተገምግሟል",

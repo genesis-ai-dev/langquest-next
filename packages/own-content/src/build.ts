@@ -197,7 +197,7 @@ class Builder {
   /** A picture or video where the document has it: a line of its own that opens it. A recording is the step read aloud. */
   private inPlace(g: BuiltGuide, here: () => BuiltStep, p: MediaPart): void {
     const { trace } = this.out;
-    const path = this.byPath.has(p.file) || isWeb(p.file) ? p.file : this.byName.get(fileName(p.file).toLowerCase());
+    const path = this.byPath.has(p.file) || isWeb(p.file) ? p.file : this.mediaAt(p.file);
     if (!path) { trace.set(p.id, { out: 'missing_file' }); return; }
     if (this.isLeft(path)) { trace.set(path, { out: 'left_out' }); return; }
     const kind = this.byPath.get(path)?.kind ?? kindOfFile(path.replace(/[?#].*$/, ''));
@@ -237,7 +237,7 @@ class Builder {
     };
     let md = text.replace(/\[([^\]]+)\]\(([^)]*)\)/g, (_all, label: string, href: string) => {
       let name = href; try { name = decodeURIComponent(href); } catch { /* as written */ }
-      const path = this.byName.get(fileName(name).toLowerCase());
+      const path = this.mediaAt(name);
       if (path) return use(path, label);
       lostLink = true;
       return label;
@@ -319,12 +319,19 @@ class Builder {
     }
   }
 
+  /** A picture, recording or video given here: the one at this path, else the one with this name. */
+  private mediaAt(name: string): string | undefined {
+    const path = name.replace(/^\//, '');
+    const kind = this.byPath.get(path)?.kind;
+    return kind && ['picture', 'recording', 'video'].includes(kind) ? path : this.byName.get(fileName(name).toLowerCase());
+  }
+
   /** The file a cell names: one given here, or an `https://` address. */
   private mediaCell(cell: string): string | undefined {
     const v = cell.trim();
     if (!v) return undefined;
     const src = looksLikeHtml(v) ? /\bsrc="([^"]+)"/.exec(v)?.[1] ?? '' : v;
-    return this.byName.get(fileName(src).toLowerCase()) ?? [...this.byName].find(([n]) => n.replace(/\.[a-z0-9]+$/, '') === src.toLowerCase())?.[1] ?? (isWeb(src) ? src : undefined);
+    return this.mediaAt(src) ?? [...this.byName].find(([n]) => n.replace(/\.[a-z0-9]+$/, '') === src.toLowerCase())?.[1] ?? (isWeb(src) ? src : undefined);
   }
 
   private notes(f: SourceFile, rule: TableRule): void {
