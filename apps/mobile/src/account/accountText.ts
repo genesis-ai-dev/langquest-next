@@ -96,6 +96,8 @@ export function remoteTitle(row: { kind: string; title: string }): string {
     case 'join_request': return t('account.remote.joinRequest');
     case 'content_report': return t('account.remote.contentReport');
     case 'content_request': return t('account.remote.contentRequest');
+    case 'content_key': return t('account.remote.contentKey', { site: passage });
+    case 'content_new': return t('account.remote.contentNew', { site: passage });
     case 'request': return passage ? t('account.remote.requestOn', { passage }) : t('account.remote.request');
     case 'review': return passage ? t('account.remote.reviewOn', { passage }) : t('account.remote.review');
     case 'revision': return passage ? t('account.remote.revisionOn', { passage }) : t('account.remote.revision');

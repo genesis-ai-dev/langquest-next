@@ -3,6 +3,7 @@
 // files are made here (packages/own-content/test/files.ts), so the test says
 // what is in them. The tests share a world: the second uses the rules that
 // the first one saved.
+import { startFakeSite } from '../fixtures/fakeSite';
 import { localServer } from './fixture';
 import { expect, openAs, primary, test, text, useWorld } from './support';
 import { createClient } from '@supabase/supabase-js';
@@ -149,4 +150,63 @@ test('SETUP-097 Ask the LangQuest team: the files go, the day and the messages s
   await expect(text(page, 'Your content is in the app')).toBeVisible({ timeout: 60_000 });
   await text(page, 'Upload files with the same rules').click();
   await expect(text(page, /You published this content/)).toBeVisible();
+});
+
+test('SETUP-098 Content from our API: another person enters the key on a safe page, and what is chosen there becomes content @wide', async ({ page, context }) => {
+  const site = await startFakeSite(PNG);
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openPage(page);
+    await text(page, 'Get it from our website, app or API').click();
+    await page.getByTestId('own-content-address').fill('hope');
+    await primary(page).click();
+    await expectOnScreen(page, 'This is not an address. Write it like hopebible.org/studies.');
+    await page.getByTestId('own-content-address').fill(`${site.url}/api`);
+    await primary(page).click();
+    await expectOnScreen(page, 'Who has the key?');
+
+    await text(page, 'Another person has it').click();
+    const message = await page.getByTestId('own-content-key-message').innerText();
+    expect(message).toContain(`${site.url}/api`);
+    // The programmer's own browser, with no account.
+    const programmer = await context.browser()!.newPage();
+    await programmer.goto(/https?:\S+\/content-key\/\w+/.exec(message)![0]);
+    await programmer.getByLabel('Key', { exact: true }).fill('wrong');
+    await programmer.getByRole('button', { name: 'Save the key' }).click();
+    await expect(programmer.getByRole('alert')).toHaveText('This address did not accept the key. Check the key and the address.');
+    await programmer.getByLabel('Key', { exact: true }).fill('hope-key');
+    await programmer.getByRole('button', { name: 'Save the key' }).click();
+    await expect(programmer.getByRole('heading')).toHaveText('The key is saved');
+    await programmer.close();
+
+    // The Inbox says so, and opens the address, now with its key.
+    await openAs(page, world(), 'ADMIN');
+    await openBell(page);
+    await text(page, /^The key for localhost:\d+ is here$/).click();
+    await expectOnScreen(page, 'Choose the content', 'Guides', 'Words');
+    await text(page, 'Guides').click();
+    await text(page, 'Words').click();
+    await text(page, 'Look for new content each day').click();
+    await primary(page).click();
+    await expectOnScreen(page, 'Not published', 'Study guides · 2', 'Key words · 1', 'A lawyer asked Jesus a hard question.');
+    await text(page, 'Is all our content in the app?').click();
+    await primary(page).click();
+    await text(page, 'Publish 2 items').click();
+    await expect(text(page, 'Your content is in the app')).toBeVisible({ timeout: 60_000 });
+
+    // Next time the address is a row, and what was chosen is ticked.
+    await text(page, 'Upload files with the same rules').click();
+    await text(page, /^localhost:\d+$/).click();
+    await expectOnScreen(page, 'Choose the content');
+    await expect(page.getByRole('checkbox', { name: 'Guides' })).toBeChecked();
+
+    // A website needs no key: its pages are the choice.
+    await openPage(page);
+    await text(page, 'Get it from our website, app or API').click();
+    await page.getByTestId('own-content-address').fill(`${site.url}/studies/`);
+    await primary(page).click();
+    await expectOnScreen(page, 'Studies', '2 pages');
+    await primary(page).click();
+    await expectOnScreen(page, 'Study guides · 2', 'The story of Luke 8.');
+  } finally { await site.stop(); }
 });

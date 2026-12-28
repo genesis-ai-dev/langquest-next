@@ -1,6 +1,6 @@
 // An organization's saved rules for its own content (docs/own-content.md):
 // how its files become guides, notes and key words, kept for its next files.
-import type { ContentRules } from '@langquest-next/own-content';
+import type { ContentRules, SourceList } from '@langquest-next/own-content';
 import { supabase } from './supabase';
 
 export interface SavedRules {
@@ -53,4 +53,23 @@ export function sayInRequest(orgId: string, id: string, body: string) {
 /** End a request: `done` when what was made is published, else the admin takes it back. */
 export function endRequest(orgId: string, id: string, done: boolean) {
   return supabase.rpc('content_request_end', { p_org: orgId, p_id: id, p_done: done });
+}
+
+/** The organization's own websites and APIs that it brings content from, the newest first. */
+export function contentSources(orgId: string) {
+  return supabase.rpc('content_sources_for', { p_org: orgId });
+}
+
+export function saveSource(orgId: string, s: { id: string; address: string; lists: SourceList[]; daily: boolean }) {
+  return supabase.rpc('content_source_save', { p_org: orgId, p_id: s.id, p_address: s.address, p_lists: s.lists, p_daily: s.daily });
+}
+
+/** What it holds is published, by these saved rules: the bell stops saying that there is something new. */
+export function sourcePublished(orgId: string, id: string, rulesId: string) {
+  return supabase.rpc('content_source_published', { p_org: orgId, p_id: id, p_rules: rulesId });
+}
+
+/** Remove an address and its key; what it published stays in the library. */
+export function removeSource(orgId: string, id: string) {
+  return supabase.rpc('content_source_remove', { p_org: orgId, p_id: id });
 }

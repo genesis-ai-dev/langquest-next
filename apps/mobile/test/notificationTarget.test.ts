@@ -24,7 +24,9 @@ describe('notificationTarget', () => {
   });
 
   it('opens the content request that LangQuest answered', () => {
-    expect(notificationTarget({ ...row, kind: 'content_request', task_id: 'r-1' })).toEqual({ kind: 'own_content', orgId: 'org-a', requestId: 'r-1' });
+    expect(notificationTarget({ ...row, kind: 'content_request', task_id: 'r-1' })).toEqual({ kind: 'own_content', orgId: 'org-a', params: { requestId: 'r-1' } });
+    expect(notificationTarget({ ...row, kind: 'content_key', task_id: 's-1' })).toEqual({ kind: 'own_content', orgId: 'org-a', params: { sourceId: 's-1' } });
+    expect(notificationTarget({ ...row, kind: 'content_new', task_id: 's-1' })).toEqual({ kind: 'own_content', orgId: 'org-a', params: { sourceId: 's-1' } });
   });
 
   it('opens at least the language when a row has no passage', () => {

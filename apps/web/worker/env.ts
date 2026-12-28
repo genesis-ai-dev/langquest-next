@@ -48,6 +48,10 @@ export interface Env {
   JOIN_RATE_LIMIT?: RateLimit;
   /** Per-address limit on what readers send from the public roadmap (roadmap.ts), signed out. */
   ROADMAP_RATE_LIMIT?: RateLimit;
+  /** Per-organization limit on the pages and files read from its own website or API (contentSources.ts). */
+  SOURCE_RATE_LIMIT?: RateLimit;
+  /** "true" lets the local stack read a site on this machine (scripts/web-dev-vars.ts); never set where the Worker is hosted. */
+  CONTENT_SOURCES_LOCAL?: string;
   SUPABASE_URL: string;
   /**
    * Where the job container reaches the database when that differs from the

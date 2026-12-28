@@ -3315,6 +3315,8 @@
       "joinRequest": "Mtu ameomba ruhusa ya kuingia",
       "contentReport": "Kitu kimeripotiwa",
       "contentRequest": "LangQuest ilijibu kuhusu maudhui yako",
+      "contentKey": "Ufunguo wa {{site}} umefika",
+      "contentNew": "{{site}} ina maudhui mapya",
       "request": "Umeombwa kusaidia",
       "requestOn": "Umeombwa kusaidia: {{passage}}",
       "review": "Rekodi yako imekaguliwa",

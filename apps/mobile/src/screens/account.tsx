@@ -163,7 +163,7 @@ export function InboxHome(ctx: Ctx) {
         .catch((e: unknown) => ctx.toast(failure('inbox open organization', e), 'problem'));
     } else if (to.kind === 'passage') ctx.openPassage(to.unitId, to.languageId);
     else if (to.kind === 'join') ctx.go('members_list');
-    else if (to.kind === 'own_content') ctx.go('own_content', { requestId: to.requestId });
+    else if (to.kind === 'own_content') ctx.go('own_content', to.params);
     else if (to.kind === 'report') ctx.toast(t('account.inbox.reportsNeedConnection'));
   }
 
@@ -231,7 +231,7 @@ export function InboxHome(ctx: Ctx) {
     });
     if (!view) continue;
     items.push({
-      id: `remote:${row.id}`, icon: row.kind === 'join_request' ? 'people' : row.kind === 'content_report' ? 'flag' : row.kind === 'content_request' ? 'chat' : 'notif', title: remoteTitle(row),
+      id: `remote:${row.id}`, icon: row.kind === 'join_request' ? 'people' : row.kind === 'content_report' ? 'flag' : row.kind === 'content_request' ? 'chat' : row.kind === 'content_key' || row.kind === 'content_new' ? 'globe' : 'notif', title: remoteTitle(row),
       body: view === 'otherOrg' ? t('account.inbox.otherOrg')
         : view === 'otherLanguage' ? t('account.inbox.inLanguage', { language: languageName(ctx.org.state, row.language_id!) })
         : view === 'connectToSee' ? t('account.inbox.connectToSee') : view === 'openOwnContent' ? t('screens.own_content') : t('account.inbox.openMembers'),

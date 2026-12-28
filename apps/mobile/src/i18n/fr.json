@@ -3417,6 +3417,8 @@
       "joinRequest": "Une personne a demandé l’accès",
       "contentReport": "Quelque chose a été signalé",
       "contentRequest": "LangQuest a répondu au sujet de votre contenu",
+      "contentKey": "La clé de {{site}} est arrivée",
+      "contentNew": "{{site}} a du nouveau contenu",
       "request": "On vous demande de l’aide",
       "requestOn": "On vous demande de l’aide : {{passage}}",
       "review": "Votre enregistrement a été vérifié",

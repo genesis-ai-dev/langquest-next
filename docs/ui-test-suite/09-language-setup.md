@@ -2831,3 +2831,33 @@ Expected:
 - Step 3: the request opens, ready to check.
 - Step 4: every part of the file is in the app, and after publishing the request
   says "You published this content".
+
+---
+
+### SETUP-098 Content from our API: another person enters the key on a safe page, and what is chosen there becomes content
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, From a website, app or API).
+
+Preconditions (in addition to the global ones):
+- A website with an API that needs a key: two guides and one key word; and a
+  page that links to two studies, with no key.
+
+Steps:
+1. "Bring in our own content" → "Get it from our website, app or API". Enter
+   "hope", then the API's address.
+2. "Another person has it". Open the message's link in another browser. Enter a
+   wrong key, then the right one.
+3. Open the bell, and tap "The key for … is here".
+4. Tick Guides and Words, turn on "Look for new content each day", see the
+   preview, "Is all our content in the app?", then publish.
+5. "Upload files with the same rules", then the address.
+6. Enter the address of the website's page of studies.
+
+Expected:
+- Step 1: "hope" is not an address; the API needs a key, and the page asks who
+  has it.
+- Step 2: the wrong key is refused; the right one is saved.
+- Step 4: two study guides and one key word, and all of it is in the app.
+- Step 5: Guides and Words are ticked.
+- Step 6: "Studies · 2 pages", with no key, and the preview has two guides.

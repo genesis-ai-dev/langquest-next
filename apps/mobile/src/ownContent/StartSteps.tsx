@@ -2,7 +2,7 @@
 // to give it, the files, and the page's wait while they are read.
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { fileName, type FileKind, type GivenFile } from '@langquest-next/own-content';
+import { fileName, hostOf, type FileKind, type GivenFile } from '@langquest-next/own-content';
 import { failureMessage } from '../diagnostics/report';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
@@ -16,18 +16,21 @@ import { C, radius, space, withAlpha } from '../ui/theme';
 import { givenBytes, givenGroups } from './ownContentModel';
 import { droppedFiles, pickFiles } from './pickFiles';
 import { requestLine } from './requestWords';
+import { shownSources, stateOf, type ContentSource } from './sourceModel';
 import type { ContentRequests } from './useContentRequests';
 import type { OwnContent } from './useOwnContent';
+import type { Sources } from './useSources';
 import { FILE_ICON } from './words';
 
-export function ChooseStep(props: { own: OwnContent; requests: ContentRequests; onRequest: (id: string) => void; toast: (message: string, tone?: 'problem') => void }) {
-  const { own, requests } = props;
+export function ChooseStep(props: { own: OwnContent; online: Sources; requests: ContentRequests; onRequest: (id: string) => void; toast: (message: string, tone?: 'problem') => void }) {
+  const { own, online, requests } = props;
   const [asking, setAsking] = useState<SavedRules | null>(null);
   return (
     <>
       <Text style={txt.body}>{t('ownContent.choose.ask')}</Text>
       <Group>
         <Row testID="own-content-files" icon="upload" label={t('ownContent.choose.files')} sub={t('ownContent.choose.filesSub')} onPress={() => own.start(null)} />
+        <Row testID="own-content-online" icon="globe" label={t('ownContent.online.row')} sub={t('ownContent.online.rowSub')} onPress={() => { online.start(null); own.setStage('online'); }} />
         <Row testID="own-content-ask" icon="chat" label={t('ownContent.ask.row')} sub={t('ownContent.ask.rowSub')} last onPress={() => { own.start(null); own.setStage('ask'); }} />
       </Group>
       {requests.requests.length ? (
@@ -43,6 +46,7 @@ export function ChooseStep(props: { own: OwnContent; requests: ContentRequests; 
           </Group>
         </>
       ) : requests.state === 'offline' ? <Text style={txt.smMuted}>{t('ownContent.request.offline')}</Text> : null}
+      <SourceList own={own} online={online} toast={props.toast} />
       {own.saved.length ? (
         <>
           <SectionLabel label={t('ownContent.choose.again')} />
@@ -66,6 +70,44 @@ export function ChooseStep(props: { own: OwnContent; requests: ContentRequests; 
         )} />
       ) : null}
       <Text style={txt.smMuted}>{t('ownContent.nothingYet')}</Text>
+    </>
+  );
+}
+
+const sourceLine = (s: ContentSource): string => {
+  switch (stateOf(s, Date.now())) {
+    case 'key': return t('ownContent.online.keyHere');
+    case 'waiting': return t('ownContent.online.waiting');
+    case 'new': case 'plain': return s.lists.map((l) => l.name).join(', ');
+  }
+};
+
+/** The websites and APIs content came from before, each to look at again. */
+function SourceList(props: { own: OwnContent; online: Sources; toast: (message: string, tone?: 'problem') => void }) {
+  const { own, online } = props;
+  const [asking, setAsking] = useState<ContentSource | null>(null);
+  const all = shownSources(online.sources, Date.now());
+  if (!all.length) return null;
+  return (
+    <>
+      <SectionLabel label={t('ownContent.online.list')} />
+      <Group>
+        {all.map((s, i) => (
+          <HelpRow key={s.id} of="ownContent.source">
+            <Row icon="globe" label={hostOf(s.address)} sub={sourceLine(s)} last={i === all.length - 1} help={t('ownContent.online.openHelp')} onPress={() => { online.start(s); own.setStage('online'); }}
+              {...(s.newAt ? { badge: t('ownContent.online.new'), badgeTone: 'green' as const } : {})}
+              action={<IconBtn name="close" label={t('ownContent.online.forget', { site: hostOf(s.address) })} help={t('ownContent.online.forgetHelp')} onPress={() => setAsking(s)} />} />
+          </HelpRow>
+        ))}
+      </Group>
+      {asking ? (
+        <Banner icon="trash" tone="amber" title={t('ownContent.online.forget', { site: hostOf(asking.address) })} body={t('ownContent.online.forgetHelp')} action={(
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <SmallBtn tone="primary" label={t('common.remove')} help={t('ownContent.online.forgetHelp')} onPress={() => { const s = asking; setAsking(null); online.forget(s.id).catch((e: unknown) => props.toast(failureMessage('content source', e), 'problem')); }} />
+            <SmallBtn label={t('common.cancel')} help={t('help.details.cancel')} onPress={() => setAsking(null)} />
+          </View>
+        )} />
+      ) : null}
     </>
   );
 }
@@ -148,7 +190,7 @@ export function ReadingStep(props: { own: OwnContent }) {
   return (
     <Card>
       <View style={{ gap: space.md }}>
-        <Text style={txt.h3}>{t('ownContent.reading.title')}</Text>
+        <Text style={txt.h3}>{props.own.getting ? t('ownContent.online.getting') : t('ownContent.reading.title')}</Text>
         <ProgressBar value={total ? (done / total) * 100 : 0} label={t('ownContent.reading.progress', { done, total })} />
         <Text style={txt.smMuted}>{t('ownContent.reading.progress', { done, total })}</Text>
         <GhostBtn full={false} label={t('ownContent.reading.stop')} help={t('ownContent.reading.stopHelp')} onPress={props.own.stop} />

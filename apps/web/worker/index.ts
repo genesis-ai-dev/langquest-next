@@ -27,6 +27,7 @@ import { githubOidc } from './githubOidc';
 import { languoidDeps } from './languoids';
 import { contentEmailDeps, sendContentEmails } from './contentEmails';
 import { contentDeps, expireContentDeps, expireContentFiles } from './contentRequests';
+import { lookAtSources, lookDeps, sourceDeps } from './contentSources';
 import { dblDeps } from './dbl';
 import { filmedDeps } from './tutorialFilmedDeps';
 import { reviewDeps } from './tutorialReview';
@@ -183,9 +184,9 @@ export default {
       return;
     }
     const startedAt = Date.now();
-    const n = { documentsSized: 0, sizeLookups: 0, sizeFound: 0, documentsLeft: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, backupsExpired: 0, backupExpiryFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0, forwarded: 0, forwardMissed: 0, forwardFailed: 0, videosMoved: 0, videoPlacesFailed: 0, contentEmails: 0, contentEmailsMissed: 0, contentFilesExpired: 0, contentFailed: 0 };
+    const n = { documentsSized: 0, sizeLookups: 0, sizeFound: 0, documentsLeft: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, backupsExpired: 0, backupExpiryFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0, forwarded: 0, forwardMissed: 0, forwardFailed: 0, videosMoved: 0, videoPlacesFailed: 0, contentEmails: 0, contentEmailsMissed: 0, contentFilesExpired: 0, contentFailed: 0, contentSourcesLooked: 0, contentSourcesChanged: 0, contentSourcesMissed: 0, contentLookFailed: 0 };
     // Each part's failure in a slot of its own, in the order below, so the run's error class is the first part's, not the first to finish.
-    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'backupExpiryFailed', 'webhookCatchupFailed', 'storeCheckFailed', 'sizesFailed', 'forwardFailed', 'videoPlacesFailed', 'contentFailed'] as const;
+    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'backupExpiryFailed', 'webhookCatchupFailed', 'storeCheckFailed', 'sizesFailed', 'forwardFailed', 'videoPlacesFailed', 'contentFailed', 'contentLookFailed'] as const;
     const failures = new Map<number, unknown>();
     const failed = (key: typeof PARTS[number], what: string) => (e: unknown) => {
       n[key] = 1;
@@ -254,7 +255,10 @@ export default {
       mail ? sendContentEmails(mail).then((r) => { n.contentEmails = r.sent; n.contentEmailsMissed = r.failed; }) : undefined,
       expireContentFiles(expireContentDeps(env)).then((gone) => { n.contentFilesExpired = gone; })
     ]).catch(failed('contentFailed', 'content requests'));
-    const run = Promise.all([timings, checks, cleanup, backups, catchUp, stores, sizes, forwards, places, content]).then((): JobRun => {
+    // Organizations' own websites and APIs, once a day each, where their admin asked for it: is there new content?
+    const looks = lookAtSources(lookDeps(env)).then((r) => { n.contentSourcesLooked = r.looked; n.contentSourcesChanged = r.changed; n.contentSourcesMissed = r.missed; })
+      .catch(failed('contentLookFailed', 'content sources'));
+    const run = Promise.all([timings, checks, cleanup, backups, catchUp, stores, sizes, forwards, places, content, looks]).then((): JobRun => {
       const errors = [...failures].sort(([a], [b]) => a - b).map(([, e]) => e);
       return {
         job: 'worker_cron', startedAt, ms: Date.now() - startedAt, n,
@@ -280,6 +284,11 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // The pages' words (about 195 KB of JSON) are read only when a page is asked for, not on every cold start.
     const [{ connectPage }, { pageLanguage }] = await Promise.all([import('./agent/connectPage'), import('./i18n/pages')]);
     return connectPage({ supabaseUrl: env.SUPABASE_URL, anonKey: env.SUPABASE_ANON_KEY ?? '' }, pageLanguage(request));
+  }
+  // Where the person who has the key of an organization's website or API enters it (contentKeyPage.ts).
+  if (url.pathname.startsWith('/content-key/')) {
+    const { handleKeyPage } = await import('./contentKeyPage');
+    return handleKeyPage(request, sourceDeps(env, async () => null));
   }
   // A shared review link (agent/links.ts); the page checks the code with the API.
   const review = /^\/r\/([A-Za-z0-9_-]{22})\/?$/.exec(url.pathname);
@@ -389,6 +398,8 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     dbl: dblDeps(env, profileOf),
     // The files an organization sends to the LangQuest team with its request (contentRequests.ts, docs/own-content.md).
     contentRequests: contentDeps(env, profileOf),
+    // Its own website, app or API, read for its admin (contentSources.ts).
+    contentSources: sourceDeps(env, profileOf),
     // The organization export (orgExports.ts, decisions.md 206): an admin asks, the job container builds one zip in R2.
     orgExports: exportDeps(env, profileOf),
     // The filming saying its films are in: the intake starts, and the publish after it (tutorialFilmed.ts, decisions.md 192).

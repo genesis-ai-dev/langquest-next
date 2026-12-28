@@ -64,6 +64,6 @@ jobsUrl.hostname = 'host.docker.internal';
 // The video dictionary's small copies (scripts/video-copies.ts) come from
 // VIDEO_COPIES_URL when set; without it the import keeps only the links.
 const dblApi = process.env['DBL_API_URL']?.trim() || 'http://127.0.0.1:8799/v1';
-config.vars = { ...config.vars, JOBS_SUPABASE_URL: jobsUrl.origin, JOBS_API_URL: `http://host.docker.internal:${process.env['WEB_PORT']?.trim() || '8787'}`, V2_IMPORT_ENABLED: 'false', NEARBY_CERT_KEYS: nearbyCertKeys ?? '', DBL_API_URL: dblApi, ...(process.env['VIDEO_COPIES_URL']?.trim() ? { VIDEO_COPIES_URL: process.env['VIDEO_COPIES_URL'].trim() } : {}) };
+config.vars = { ...config.vars, JOBS_SUPABASE_URL: jobsUrl.origin, JOBS_API_URL: `http://host.docker.internal:${process.env['WEB_PORT']?.trim() || '8787'}`, V2_IMPORT_ENABLED: 'false', NEARBY_CERT_KEYS: nearbyCertKeys ?? '', DBL_API_URL: dblApi, CONTENT_SOURCES_LOCAL: 'true', ...(process.env['VIDEO_COPIES_URL']?.trim() ? { VIDEO_COPIES_URL: process.env['VIDEO_COPIES_URL'].trim() } : {}) };
 writeFileSync(new URL('../apps/web/.wrangler.dev.jsonc', import.meta.url), JSON.stringify(config, null, 1));
 mkdirSync(new URL('../apps/mobile/dist', import.meta.url), { recursive: true });

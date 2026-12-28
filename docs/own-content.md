@@ -43,6 +43,37 @@ default keeps what this upload does not have.
 "Save the rules as a file" keeps the rules on the computer; given with the
 files another time, that file is used in place of rules read off them.
 
+## From a website, app or API
+
+An admin whose content is not in files gives its address
+(`docs/decisions/2026-12-28-an-organization-gives-the-address-of-its-content.md`).
+
+1. **Look.** `look` (`packages/own-content/src/online.ts`) finds what is there: a
+   JSON list, an answer that names its lists, an OpenAPI description, WordPress,
+   a website's sitemap or links, or files. When it finds nothing, the admin can
+   ask the LangQuest team, and the address goes with the request.
+2. **Key.** When the site asks for one, the admin enters it, or sends the message
+   that the app writes. Its link (`/content-key/…`,
+   `apps/web/worker/contentKeyPage.ts`) works once, for 7 days, and needs no
+   account. The Worker tries the common ways to send a key and keeps the one that
+   works. "The key for … is here" then shows under the bell (`content_key`).
+3. **Choose.** Each list with its count. `gather` reads the chosen ones whole, as
+   files with paths that stay the same, so the saved rules fit the next time.
+   From here it is the same as for files.
+4. **Look each day**, when the admin turns that on. A cron part of the Worker
+   (`lookAtSources`) compares a fingerprint of the lists; new content puts a row
+   under the bell (`content_new`). Nothing is published by itself.
+
+A browser may not read another site, so the app asks its Worker for one address
+at a time (`/api/orgs/:org/content-sources/:id/get`,
+`apps/web/worker/contentSources.ts`). The Worker reads public websites only, 50 MB
+and 30 seconds an answer, and looks at each redirect again. The key is in Vault
+(`content_sources`, migration `20261229030000`). It goes to the origin of the
+address that it was given for, and nothing gives it back.
+
+At most 20,000 records and 3,000 web pages are read from one list. A page's menus and
+footers are left out.
+
 ## Ask the LangQuest team
 
 An admin can send the files to LangQuest in place of doing it, at the start or
@@ -91,4 +122,5 @@ the blue check.
 What the rules say is the organization's work, so the read-only logins that
 Claude and the dashboard use cannot read their names, contents or items; they
 read how many there are and the last count. The same holds for a request's words,
-messages, file names and rules, which only staff see, on the dashboard.
+messages, file names and rules, which only staff see, on the dashboard. A
+source's address and lists cannot be read there either.
