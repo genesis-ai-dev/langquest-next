@@ -356,6 +356,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
   // GitHub's signing keys, kept in the isolate (githubOidc.ts): the doors GitHub Actions knock on.
   const github = githubOidcCached ??= githubOidc((input, init) => fetch(input, init));
   const relay = relayDeps(env, profileOf);
+  const blobs = blobDeps(env, { identityOf, tally: (step, status) => tally.add(step, status) });
   return handleApi(request, {
     profileOf,
     orgsOf: (orgsOfCached ??= cachedOrgsOf((profileId) => agentStore.orgsOf(profileId))),
@@ -374,8 +375,8 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     edge,
     bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, ...edge, upstream: bibleBrainCalled, ownTimings: ownTimingsOf(env) },
     languoids: languoidDeps(env, ctx),
-    blobs: blobDeps(env, { identityOf, tally: (step, status) => tally.add(step, status) }),
-    agent: agentDeps(env, ctx, { store: agentStore, tokenCache, profileOf, origin: url.origin }),
+    blobs,
+    agent: agentDeps(env, ctx, { store: agentStore, tokenCache, profileOf, origin: url.origin, files: blobs }),
     // The Digital Bible Library (dbl.ts): an organization's own key, kept in Vault, and the Bibles it opens.
     dbl: dblDeps(env, profileOf),
     // The organization export (orgExports.ts, decisions.md 206): an admin asks, the job container builds one zip in R2.
