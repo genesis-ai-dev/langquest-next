@@ -902,5 +902,4 @@ test('STUDY-040 An answer stays with its question when the guide is published ag
   await expect(gone).toBeVisible();
   expect(await top(gone)).toBeGreaterThan(await top(button(page, /What will you tell your family\?$/)));
   await expect(text(page, 'My older brother')).toBeVisible();
-  if (process.env['SHOT']) await page.screenshot({ path: process.env['SHOT'], fullPage: true });
 });
