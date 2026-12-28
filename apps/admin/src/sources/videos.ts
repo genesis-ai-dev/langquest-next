@@ -159,6 +159,8 @@ export interface VideoRow {
   film: { madeAt: string; why: string | null; causes: FilmCause[]; up: boolean } | null;
   /** The video on YouTube now in this language (https://youtu.be/…), or null when no film of it went up. Every place the page names the video links to it. */
   youtube: string | null;
+  /** When YouTube has an older film than the newest one: when that older film was made, and the newest film on LangQuest. Each link to YouTube says so. */
+  older?: { madeAt: string; newest: string; newestAt: string };
   marks: Mark[];
   /** The newest instruction to Claude on this video in this language, and how it goes: the talk in the video's own window. */
   told?: { at: string; text: string; looked: boolean; fix: Fix | null };
@@ -342,6 +344,8 @@ function stoppedOf(note: string | null | undefined, app = false): NonNullable<Ad
 }
 /** A stopped fix in one plain paragraph: where a card's talk or the record says what Claude did. */
 const stoppedSaid = (x: NonNullable<AdminItem['stopped']>) => `Claude stopped: ${x.label.toLowerCase()}. ${x.says}${x.plain ? ` ${x.plain}` : ''} ${x.youCan}`;
+/** The day a film was made, as the page writes a day: "Oct 30". */
+const dayMade = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 /** A language's English name, as the dashboard says it in a sentence. */
 const langName = (l: string) => LANGUAGE_NAMES[l] ?? l;
 /**
@@ -647,6 +651,10 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
   /** The film of a video that is on YouTube now: the newest that went up (an older version is unlisted when a new one goes up). */
   const upNow = (own: FilmRow[]) => [...own].reverse().find((f) => f.youtubeId);
   const youtubeNow = (own: FilmRow[]) => { const up = upNow(own); return up ? `https://youtu.be/${up.youtubeId}` : null; };
+  const olderUp = (tutorial: string, language: string, own: FilmRow[]): Pick<VideoRow, 'older'> => {
+    const up = upNow(own), newest = own[own.length - 1];
+    return up && newest && newest !== up ? { older: { madeAt: up.madeAt, newest: `/api/tutorials/${language}/${tutorial}/${newest.sha256}.mp4`, newestAt: newest.madeAt } } : {};
+  };
   const watchOf = (tutorial: string, language: string, times: number[], held: HeldFilm | null): Watch[] => {
     const own = filmsOf.get(`${language}\u0000${tutorial}`) ?? [];
     const newest = own[own.length - 1];
@@ -656,8 +664,8 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     const before = held ? ', the film before it' : '';
     return [
       ...(held ? [{ film: 'held' as const, label: 'The held film, not on YouTube', links: links(`/api/tutorials/${language}/${tutorial}/${held.sha256}.mp4`, '#t=') }] : []),
-      ...(newest && newest.sha256 !== held?.sha256 && newest.sha256 !== up?.sha256 ? [{ film: 'langquest' as const, label: `The newest film, on LangQuest${before}`, links: links(`/api/tutorials/${language}/${tutorial}/${newest.sha256}.mp4`, '#t=') }] : []),
-      ...(up ? [{ film: 'youtube' as const, label: `On YouTube now${before}`, links: links(`https://youtu.be/${up.youtubeId}`, '?t=') },
+      ...(newest && newest.sha256 !== held?.sha256 && newest.sha256 !== up?.sha256 ? [{ film: 'langquest' as const, label: `The newest film, made ${dayMade(newest.madeAt)}, on LangQuest${before}`, links: links(`/api/tutorials/${language}/${tutorial}/${newest.sha256}.mp4`, '#t=') }] : []),
+      ...(up ? [{ film: 'youtube' as const, label: `On YouTube now, made ${dayMade(up.madeAt)}${before}`, links: links(`https://youtu.be/${up.youtubeId}`, '?t=') },
         { film: 'langquest' as const, label: `The same film, on LangQuest${before}`, links: links(`/api/tutorials/${language}/${tutorial}/${up.sha256}.mp4`, '#t=') }] : [])
     ];
   };
@@ -903,7 +911,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         tutorial, language, title: title(tutorial), states, marks,
         film: newest ? { madeAt: newest.madeAt, why: filmWhy, causes: sv?.film && sv.film.sha256 === newest.sha256 ? filmCauses(sv.film.why) : [], up: !!newest.youtubeId }
           : sv?.film?.filmedAt ? { madeAt: sv.film.filmedAt, why: whyText(sv.film.why), causes: filmCauses(sv.film.why), up: false } : null,
-        youtube: youtubeNow(own)
+        youtube: youtubeNow(own), ...olderUp(tutorial, language, own)
       });
       if (sv?.tonight === 'held' || sv?.tonight === 'failed') found[videos.length - 1] = {
         picture: (sv.tonight === 'held' ? sv.heldFilm && heldPictures(tutorial, language, sv.heldFilm)[0] : sv.stopped && stoppedPictures(tutorial, language, sv.stopped)[0]) || null,

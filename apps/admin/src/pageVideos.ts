@@ -102,7 +102,8 @@ a.vyt { color: inherit; text-decoration: none; display: inline-flex; gap: 6px; a
 a.vyt:hover, a.vyt:focus-visible { text-decoration: underline; }
 a.vyt svg { width: 18px; height: 13px; flex: none; }
 a.button.vyt { min-height: 48px; padding: 0 14px; font-weight: 600; }
-a.tag.vyt { text-decoration: none; font-weight: 600; }
+a.tag.vyt, a.tag.vnew { text-decoration: none; font-weight: 600; } a.tag.vnew { color: var(--ink); }
+.vold { display: block; margin: 6px 0 0; font-size: 14px; color: var(--muted); }
 @media (max-width: 760px) { .vrow { grid-template-columns: minmax(0, 1fr); } .vrow.head > span:first-child { display: none; } }
 `;
 
@@ -150,6 +151,11 @@ function youtubeOf(d, tutorial, language) {
   const v = d && (d.videos || []).find((x) => x.tutorial === tutorial && x.language === language);
   return v && YT_LINK.test(String(v.youtube || '')) ? v.youtube : null;
 }
+/** The older film YouTube has of a video in a language, with the newest one on LangQuest (VideoRow.older), or null when YouTube has the newest. */
+function olderOf(d, tutorial, language) {
+  const v = d && (d.videos || []).find((x) => x.tutorial === tutorial && x.language === language), o = v && v.older;
+  return o && /^\/api\/tutorials\/[\w./-]+$/.test(String(o.newest)) ? o : null;
+}
 /** A video's mark at the left of its row: something waits on the admin, a film is held or fails, a worker has it, it is paused, or nothing to do. */
 function rowMark(v, cards) {
   if (cards.some((a) => a.who === 'you')) return 'you';
@@ -188,10 +194,23 @@ function ytLink(href, html, cls) {
 }
 /** A video's name, wherever the page says it: a link to the video on YouTube now, when a film of it went up. */
 function videoName(name, tutorial, language) { return ytLink(youtubeOf(VIDEOS, tutorial, language), esc(name)); }
+/** When YouTube has an older film than the newest one (VideoRow.older): when it was made, and a link to the newest film on LangQuest; else nothing. */
+function olderFilm(tutorial, language) {
+  const o = olderOf(VIDEOS, tutorial, language);
+  return o ? '<span class="vold">YouTube has an older film, made ' + esc(dayOf(o.madeAt)) + '. <a href="' + esc(o.newest) + '" target="_blank" rel="noopener noreferrer">Watch the newest film</a>, made ' + esc(dayOf(o.newestAt)) + '. It waits for its upload.</span>' : '';
+}
+/** A card's tags for its video: the film on YouTube now, and, when that one is older than the newest, its day and the newest film. */
+function filmTags(tutorial, language) {
+  const href = youtubeOf(VIDEOS, tutorial, language), o = olderOf(VIDEOS, tutorial, language);
+  if (!href) return '';
+  return !o ? ytLink(href, 'Watch on YouTube', 'tag')
+    : '<a class="tag vnew" href="' + esc(o.newest) + '" target="_blank" rel="noopener noreferrer" data-help="Open the newest film, which LangQuest keeps. It waits for its upload to YouTube">Newest film, made ' + esc(dayOf(o.newestAt)) + '</a>' +
+      ytLink(href, 'On YouTube: older film, made ' + esc(dayOf(o.madeAt)), 'tag');
+}
 /** The Watch on YouTube button of a video in a language, or a line that says it is not on YouTube yet. */
 function watchOnYouTube(tutorial, language) {
   const href = youtubeOf(VIDEOS, tutorial, language);
-  return href ? ytLink(href, 'Watch on YouTube', 'button') : '<span class="muted">Not on YouTube yet in ' + esc(languageName(language)) + '.</span>';
+  return href ? ytLink(href, 'Watch on YouTube', 'button') + olderFilm(tutorial, language) : '<span class="muted">Not on YouTube yet in ' + esc(languageName(language)) + '.</span>';
 }
 const ROW_MARKS = { you: 'Something waits on you', bad: 'A film is held or fails', info: 'Claude or a worker acts next', paused: 'This language is paused', good: 'Up to date' };
 

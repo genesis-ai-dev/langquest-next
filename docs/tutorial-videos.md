@@ -741,8 +741,10 @@ for is gone and the change made no new one
 (`scripts/tutorial-review-test.mjs`,
 `docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md`):
 the film in the fault's own language gets to its end, no other language's
-film stops where the last one on main did not, and Claude, with no tools,
-says that each thing the frame check found (artifact
+film stops where the last one on main did not (unless its error, `stopped.error`
+in the status file, shows a cause outside the change, such as a server that
+answered 503: `docs/decisions/2026-12-28-one-late-answer-stops-nothing.md`),
+and Claude, with no tools, says that each thing the frame check found (artifact
 `test-film-<language>`) is another fault; the pull request lists those. A
 change for several problems passes when at least one is gone and none is new;
 the ones still there keep their issues open and are tried again after the

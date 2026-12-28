@@ -7,7 +7,7 @@
  * other aquifer*Import.ts files, `checkImports` in server/publisherImport.ts).
  */
 import { contentFiles, type AquiferArticle, type AquiferMetadata } from './fiaAquifer';
-import { ImportProblem, SourceBusy } from './importDocs';
+import { ImportProblem, SourceBusy, sourceFetch } from './importDocs';
 import { AOSN_REPOS, bookFile } from './aquiferNotes';
 import { biblesIn, type BibleEdition } from './aquiferBibles';
 import { DICT_REPOS } from './aquiferDict';
@@ -22,7 +22,7 @@ export const BOOKS_PER_STEP = 12;
 
 /** JSON at `url`, counted in the schedule's meter; null on 404. A 429 waits (`SourceBusy`). */
 export async function getJson<T>(deps: ImportDeps, url: string): Promise<T | null> {
-  const res = await deps.fetch(url, { headers: { accept: 'application/json' } });
+  const res = await sourceFetch(deps, url, { headers: { accept: 'application/json' } });
   if (res.status === 404) return null;
   if (res.status === 429) throw new SourceBusy(`${url}: HTTP 429`);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
@@ -41,7 +41,7 @@ export async function getJson<T>(deps: ImportDeps, url: string): Promise<T | nul
  * out (depth 1); each is parsed alone. Null on 404.
  */
 export async function* jsonArrayItems<T>(deps: ImportDeps, url: string): AsyncGenerator<T> {
-  const res = await deps.fetch(url, { headers: { accept: 'application/json' } });
+  const res = await sourceFetch(deps, url, { headers: { accept: 'application/json' } });
   if (res.status === 404) return;
   if (res.status === 429) throw new SourceBusy(`${url}: HTTP 429`);
   if (!res.ok || !res.body) throw new Error(`${url}: HTTP ${res.status}`);

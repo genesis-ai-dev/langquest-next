@@ -82,7 +82,7 @@ export function heldFilmsOf(json: unknown): { tutorial: string; held: HeldFilm }
  * Where a film stopped, in status-<language>.json: the step (from 1; null before the first), the screen it was on, and
  * the picture of that screen, kept as a held film's stills are, for the dashboard's card.
  */
-export interface StoppedFilm { step: number | null; screen: string | null; picture: string; bytes: number }
+export interface StoppedFilm { step: number | null; screen: string | null; picture: string; bytes: number; error?: string }
 /** The pictures of the screens where films stopped that a status-<language>.json names, those that read right. */
 export function stoppedPicturesOf(json: unknown): StoppedFilm[] {
   const videos = (json as { videos?: unknown } | null)?.videos;
