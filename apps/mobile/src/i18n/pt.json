@@ -3416,6 +3416,7 @@
     "remote": {
       "joinRequest": "Uma pessoa pediu acesso",
       "contentReport": "Algo foi denunciado",
+      "contentRequest": "O LangQuest respondeu sobre o seu conteúdo",
       "request": "Pediram a sua ajuda",
       "requestOn": "Pediram a sua ajuda: {{passage}}",
       "review": "A sua gravação foi revisada",

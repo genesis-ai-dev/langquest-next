@@ -77,7 +77,9 @@
       "stepsHelp": "Memulai langkah baru panduan pada setiap bagian ini, di semua file seperti ini.",
       "oneHelp": "Menyimpan seluruh file dalam satu langkah.",
       "looks": "Jenis paragraf",
-      "lookHelp": "Memilih tampilan setiap paragraf seperti ini di aplikasi."
+      "lookHelp": "Memilih tampilan setiap paragraf seperti ini di aplikasi.",
+      "save": "Simpan aturan sebagai file",
+      "saveHelp": "Menyimpan cara file Anda menjadi konten dalam sebuah file di komputer Anda. Berikan lagi bersama file yang sama, dan semuanya menjadi konten yang sama."
     },
     "looks": {
       "shows": "Tampil sebagai",
@@ -229,6 +231,56 @@
     "done": {
       "title": "Konten Anda ada di aplikasi",
       "body": "Kami menyimpan aturan Anda, sehingga file baru hampir tidak perlu dikerjakan lagi."
+    },
+    "ask": {
+      "row": "Minta tim LangQuest mengerjakannya",
+      "rowSub": "Kirim file Anda kepada kami. Kami memberi tahu tanggalnya dan menunjukkan setiap langkah.",
+      "title": "Minta tim LangQuest",
+      "answer": "Kami menjawab dalam 2 hari kerja",
+      "answerSub": "Lalu kami memberi tahu tanggal saat Anda bisa memeriksa konten Anda.",
+      "what": "Apa yang Anda ingin kami buat?",
+      "whatExample": "Panduan belajar untuk Lukas, dengan gambar di langkah yang tepat",
+      "whatHelp": "Beri tahu kami isi file Anda dan bagaimana Anda ingin tampilannya di aplikasi.",
+      "email": "Kirim kabar ke email Anda juga",
+      "emailSub": "Anda selalu melihatnya di aplikasi, di lonceng",
+      "emailHelp": "Aktif: kami juga mengirim email setiap kali kami menjawab.",
+      "send": "Kirim ke LangQuest",
+      "sendHelp": "Mengirim file dan kata-kata Anda ke tim LangQuest. Hanya tim itu dan admin organisasi Anda yang bisa melihatnya.",
+      "sending": "Mengirim file Anda",
+      "failed": "Kami tidak bisa mengirim semua file Anda. Kirim lagi: file yang sudah sampai tidak dikirim dua kali.",
+      "tooMuch": "Ini terlalu banyak untuk satu permintaan. Kirim paling banyak {{files, number}} file dan {{size}} sekaligus.",
+      "tooBig": "File ini lebih besar dari 50 MB, jadi kami tidak bisa mengirimnya: {{names}}"
+    },
+    "request": {
+      "list": "Permintaan Anda ke LangQuest",
+      "title": "Permintaan Anda",
+      "openHelp": "Menunjukkan sampai di mana permintaan Anda, dan pesan-pesannya.",
+      "answerBy": "Kami menjawab paling lambat {{day}}",
+      "readyOn": "Konten Anda siap diperiksa pada {{day}}",
+      "ready": "Konten Anda siap diperiksa",
+      "done": "Anda menerbitkan konten ini",
+      "closed": "Permintaan ini ditutup",
+      "changes": "Kami memberi tahu Anda jika tanggal ini berubah.",
+      "readySub": "Lihat tampilannya di aplikasi. Anda masih bisa mengubahnya. Tidak ada yang sampai ke tim Anda sebelum Anda menerbitkannya.",
+      "sent": "Anda mengirim permintaan",
+      "looked": "LangQuest melihat file Anda",
+      "making": "LangQuest membuat konten Anda",
+      "check": "Anda memeriksa konten",
+      "publish": "Anda menerbitkannya",
+      "messages": "Pesan",
+      "team": "Tim LangQuest",
+      "yours": "Organisasi Anda",
+      "write": "Tulis pesan",
+      "writeHelp": "Tim LangQuest membacanya dan menjawab di sini.",
+      "send": "Kirim",
+      "sendHelp": "Mengirim pesan Anda ke tim LangQuest.",
+      "answerHelp": "Mengirim ini sebagai jawaban Anda.",
+      "takeBack": "Tarik kembali permintaan",
+      "takeBackHelp": "Mengakhiri permintaan. Tim LangQuest menghentikan pekerjaan, dan kami menghapus file Anda setelah 30 hari.",
+      "preview": "Lihat pratinjau",
+      "previewHelp": "Menunjukkan apa yang dibuat tim LangQuest dari file Anda. Tidak ada yang diterbitkan.",
+      "getting": "Mengambil file Anda",
+      "offline": "Kami tidak bisa mengambil permintaan Anda. Periksa koneksi Anda."
     }
   }
 }

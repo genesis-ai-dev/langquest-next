@@ -3722,6 +3722,7 @@
     "remote": {
       "joinRequest": "طلب شخص الوصول",
       "contentReport": "تم الإبلاغ عن شيء",
+      "contentRequest": "أجاب LangQuest بشأن محتواك",
       "request": "طُلبت منك المساعدة",
       "requestOn": "طُلبت منك المساعدة: {{passage}}",
       "review": "تمت مراجعة تسجيلك",

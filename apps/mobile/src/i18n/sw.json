@@ -3314,6 +3314,7 @@
     "remote": {
       "joinRequest": "Mtu ameomba ruhusa ya kuingia",
       "contentReport": "Kitu kimeripotiwa",
+      "contentRequest": "LangQuest ilijibu kuhusu maudhui yako",
       "request": "Umeombwa kusaidia",
       "requestOn": "Umeombwa kusaidia: {{passage}}",
       "review": "Rekodi yako imekaguliwa",

@@ -3,10 +3,13 @@
 // files are made here (packages/own-content/test/files.ts), so the test says
 // what is in them. The tests share a world: the second uses the rules that
 // the first one saved.
+import { localServer } from './fixture';
 import { expect, openAs, primary, test, text, useWorld } from './support';
+import { createClient } from '@supabase/supabase-js';
 import type { Page } from '@playwright/test';
-import type { GivenFile } from '../../packages/own-content/src/index';
+import { emptyRules, type GivenFile } from '../../packages/own-content/src/index';
 import { excel, given, p, picture, table, word } from '../../packages/own-content/test/files';
+import { openBell } from './16-helpers';
 import { expectOnScreen, orgHome, setup } from './setup-helpers';
 
 const world = useWorld();
@@ -97,4 +100,53 @@ test('SETUP-096 On a phone, Bring in our own content says to use a computer', as
   await openPage(page);
   await expectOnScreen(page, 'Use a computer for this', 'Open LangQuest in a browser on a computer. Then open Reference material and choose Bring in our own content.');
   await expect(text(page, 'Upload files')).toHaveCount(0);
+});
+
+/** What LangQuest staff do on the ops dashboard, as the service role. */
+async function staff(requestId: string, args: { p_do: string; p_body?: string; p_due?: string; p_answers?: string[]; p_rules?: unknown }): Promise<void> {
+  const s = localServer();
+  const service = createClient(s.url, s.service, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data, error } = await service.rpc('content_request_staff', { p_id: requestId, p_body: '', p_due: null, p_answers: null, p_rules: null, p_by: 'ui test', ...args });
+  expect(error).toBeNull();
+  expect(data).toBe('ok');
+}
+
+test('SETUP-097 Ask the LangQuest team: the files go, the day and the messages show, and what LangQuest made is published @wide', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openPage(page);
+  await text(page, 'Ask the LangQuest team to do it').click();
+  await expectOnScreen(page, 'We answer in 2 working days');
+  // Its first line of every step starts with "Task", which only rules made for these files know.
+  const files = [word('Luke 8b.docx', [p('The farmer (Luke 8:4-15)', 'Title'), p('Task: Listen'), p('A farmer went out to sow.'), p('Task: Act'), p('Show what the seed did.')])];
+  await choose(page, files);
+  await expectOnScreen(page, '1 document');
+  await page.getByTestId('own-content-what').fill('Study guides for Luke 8');
+  const sent = page.waitForResponse((r) => r.url().includes('/rpc/content_request_send'));
+  await primary(page).click();
+  const { id } = (await (await sent).json()) as { id: string };
+  await expectOnScreen(page, 'Your request', 'You sent the request', 'LangQuest makes your content');
+  await expect(text(page, /We answer by /)).toBeVisible();
+
+  const due = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+  await staff(id, { p_do: 'making', p_due: due, p_body: 'Is each task a step?', p_answers: ['Yes', 'No'] });
+  await openPage(page);
+  await text(page, 'Study guides for Luke 8').click();
+  await expect(text(page, /Your content is ready to check on /).first()).toBeVisible();
+  await text(page, 'Yes').click();
+  await expect(page.getByRole('button', { name: 'No', exact: true })).toHaveCount(0);
+
+  await staff(id, { p_do: 'ready', p_rules: { ...emptyRules('eng'), documents: [{ files: '*', makes: 'guides', steps: { at: 'starts', words: 'Task:' }, paragraphs: [] }] } });
+  // The Inbox says so, and opens the request.
+  await openAs(page, world(), 'ADMIN');
+  await openBell(page);
+  await text(page, 'LangQuest answered about your content').click();
+  await text(page, 'See the preview').click();
+  await expectOnScreen(page, 'Not published', 'Your file · Luke 8b.docx', 'Study guides · 1');
+  await text(page, 'Is all our content in the app?').click();
+  await expect(text(page, '5 parts are in the app')).toBeVisible();
+  await primary(page).click();
+  await text(page, 'Publish 1 item').click();
+  await expect(text(page, 'Your content is in the app')).toBeVisible({ timeout: 60_000 });
+  await text(page, 'Upload files with the same rules').click();
+  await expect(text(page, /You published this content/)).toBeVisible();
 });

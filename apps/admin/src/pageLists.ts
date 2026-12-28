@@ -451,7 +451,7 @@ document.addEventListener('keydown', (e) => {
  * tab or a choice the research team asks. A part that
  * shows one keeps its body open under its picture, so an answer never waits behind "Show the numbers".
  */
-export const QUEUE_CONTROLS = ['data-decision', 'data-sg', 'data-keep', 'data-instruct', 'data-cards', 'data-note', 'data-yt-connect', 'data-yt-publish', 'data-yt-item', 'data-yt-all', 'data-fb', 'data-itab', 'data-uinote', 'data-uioffer', 'data-faceask',
+export const QUEUE_CONTROLS = ['data-decision', 'data-cr-do', 'data-cr-files', 'data-sg', 'data-keep', 'data-instruct', 'data-cards', 'data-note', 'data-yt-connect', 'data-yt-publish', 'data-yt-item', 'data-yt-all', 'data-fb', 'data-itab', 'data-uinote', 'data-uioffer', 'data-faceask',
   'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry', 'data-rtab', 'data-rchoice', 'data-filming', 'data-filming-ask', 'data-fixapp', 'data-askfirst', 'data-appmerge', 'data-issuemerge', 'data-day-accept', 'data-day-tick', 'data-day-more', 'data-lessonoff', 'data-ask', 'data-claim', 'data-rptab', 'data-close',
   // A report's or an email's mark, Turn into an issue, and the emails' tabs (pageReports.ts reportMarks, contactEmailsHtml).
   'data-rpmark', 'data-rpissue', 'data-cmtab'];
@@ -460,7 +460,7 @@ export const QUEUE_CONTROLS = ['data-decision', 'data-sg', 'data-keep', 'data-in
  * warning or start a job early (Not an issue, Run now). A new control goes in one list or the other
  * (`test/meters.test.ts`).
  */
-export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 'data-ok', 'data-run', 'data-org', 'data-q', 'data-install', 'data-fb-id', 'data-shot', 'data-what', 'data-status',
+export const FOLDED_CONTROLS = ['data-cr-id', 'data-shots', 'data-close-shots', 'data-quiet', 'data-ok', 'data-run', 'data-org', 'data-q', 'data-install', 'data-fb-id', 'data-shot', 'data-what', 'data-status',
   'data-mark', 'data-vzoom', 'data-vfit', 'data-vclose', 'data-voice', 'data-goto', 'data-range', 'data-key', 'data-lookup', 'data-h', 'data-s', 'data-t', 'data-l',
   'data-kind', 'data-ver', 'data-langreq', 'data-done', 'data-href', 'data-help', 'data-help-key', 'data-rday', 'data-text', 'data-copy-code', 'data-chart', 'data-tabgo', 'data-close-out', 'data-filming-cancel', 'data-on', 'data-ask-page', 'data-ask-title',
   'data-resolve', 'data-unresolve', 'data-square', 'data-sqi', 'data-claim-on', 'data-close-as', 'data-sm', 'data-sm-go',

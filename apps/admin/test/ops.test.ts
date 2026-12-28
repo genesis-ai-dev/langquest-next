@@ -185,6 +185,11 @@ describe('the app Worker and support', () => {
     const s = { reports: { open: 0, oldestAt: null, staffOnly: 0, resolvedWeek: 0 }, suspended: { total: 0, week: 0 }, deletions: [], feedbackOpen: { open: 0, oldestAt: null }, actions: [] };
     const row = (status: 'waiting' | 'granted' | 'declined') => ({ id: 'r', orgId: 'o', orgName: 'Org', domain: 'org.example', emailDomain: 'org.example', status, createdAt: hoursAgo(3), confirmedAt: hoursAgo(3), decidedAt: null, verified: false });
     expect(supportAlerts({ ...s, verifications: [row('waiting'), row('waiting'), row('granted')] }, NOW)).toEqual([{ level: 'watch', key: 'blue-check-waiting', count: 2, text: '2 organizations waiting for a blue check (Support, Blue check requests).' }]);
+    const asked = (over: object) => ({ id: 'r', orgId: 'o', orgName: 'Hope', what: 'x', files: 1, bytes: 1, status: 'sent' as const, dueOn: '2999-01-01', sentAt: '', endedAt: null, hasRules: false, filesGone: false, messages: [], ...over });
+    const talk = (fromTeam: boolean) => [{ fromTeam, body: 'x', step: null, dueOn: null, answers: [], at: '' }];
+    expect(supportAlerts({ ...s, verifications: [], contentRequests: [asked({}), asked({ status: 'making', messages: talk(false) }), asked({ status: 'making', messages: talk(true) }), asked({ endedAt: 'x' })] }, NOW))
+      .toEqual([{ level: 'watch', key: 'content-request-waiting', count: 2, text: '2 organizations waiting for our answer about their content (Support, Content requests).' }]);
+    expect(supportAlerts({ ...s, verifications: [], contentRequests: [asked({ dueOn: '2020-01-01' }), asked({ status: 'ready', dueOn: '2020-01-01' })] }, NOW).map((a) => a.key)).toEqual(['content-request-late']);
     expect(supportAlerts({ ...s, verifications: [row('declined')] }, NOW)).toEqual([]);
     expect(supportAlerts({ ...s, verifications: null }, NOW)).toEqual([]);
   });

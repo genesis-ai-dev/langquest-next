@@ -29,3 +29,28 @@ export function saveRules(orgId: string, c: Pick<SavedRules, 'id' | 'name' | 'ru
 export function removeRules(orgId: string, id: string) {
   return supabase.rpc('content_rules_remove', { p_org: orgId, p_id: id });
 }
+
+/** What LangQuest made of a request: the rules, and the files they are for. */
+export interface RequestWork { rules: ContentRules | null; files: { path: string; hash: string; bytes: number }[] }
+
+export function contentRequests(orgId: string) {
+  return supabase.rpc('content_requests_for', { p_org: orgId });
+}
+
+/** Send a request whose files are stored (sendFile). Asked again with the same id, it answers the same request. */
+export function sendRequest(orgId: string, r: { id: string; what: string; files: { path: string; hash: string }[]; language: string; byEmail: boolean }) {
+  return supabase.rpc('content_request_send', { p_org: orgId, p_id: r.id, p_what: r.what, p_files: r.files, p_language: r.language, p_email: r.byEmail });
+}
+
+export function requestWork(orgId: string, id: string) {
+  return supabase.rpc('content_request_work', { p_org: orgId, p_id: id });
+}
+
+export function sayInRequest(orgId: string, id: string, body: string) {
+  return supabase.rpc('content_request_say', { p_org: orgId, p_id: id, p_body: body });
+}
+
+/** End a request: `done` when what was made is published, else the admin takes it back. */
+export function endRequest(orgId: string, id: string, done: boolean) {
+  return supabase.rpc('content_request_end', { p_org: orgId, p_id: id, p_done: done });
+}

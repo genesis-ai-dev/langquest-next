@@ -2,6 +2,7 @@
 import { readCsv, readExcel, readJson } from './readTable';
 import { htmlParts, markdownParts } from './readText';
 import { readWord } from './readWord';
+import { rulesError, type ContentRules } from './rules';
 import { extOf, isJunkFile, kindOfFile, namedByWords, problemOfType, type SourceFile } from './source';
 import { zipEntries, zipFile } from './zip';
 
@@ -12,7 +13,17 @@ export interface ReadResult { files: SourceFile[]; media: Map<string, GivenFile>
 /** The most one file may weigh (packages/core MAX_FILE_BYTES, the store's own limit). */
 export const MAX_GIVEN_BYTES = 50 * 1024 * 1024;
 
-/** The files of a zip archive as files of their own; anything else as it is. */
+/** The most saved rules may weigh (the database's limit, migration 20261228220000). */
+const MAX_RULES_BYTES = 2 * 1024 * 1024;
+
+/** The zip that LangQuest staff download of a request (apps/web/worker/contentRequests.ts), with " (1)" or the like when a browser saved it twice. */
+const REQUEST_ZIP = /^content-[0-9a-f]{8}(-\d+)?( ?\(\d+\))?\.zip$/i;
+
+/**
+ * The files of a zip archive as files of their own; anything else as it is.
+ * A request's zip gives the paths the organization gave, so rules made from
+ * it fit the organization's own files.
+ */
 export async function unpack(given: readonly GivenFile[]): Promise<GivenFile[]> {
   const out: GivenFile[] = [];
   for (const g of given) {
@@ -22,9 +33,9 @@ export async function unpack(given: readonly GivenFile[]): Promise<GivenFile[]> 
     try {
       bytes = await g.read();
       const names = zipEntries(bytes).filter((e) => !e.name.endsWith('/') && !isJunkFile(e.name));
-      const dir = g.path.replace(/\.zip$/i, '');
+      const dir = REQUEST_ZIP.test(g.path) ? '' : `${g.path.replace(/\.zip$/i, '')}/`;
       // Read again when asked, so an archive of recordings is not held inflated.
-      for (const e of names) out.push({ path: `${dir}/${e.name}`, bytes: e.size, read: async () => { const b = await zipFile(bytes, e); return new Uint8Array(b); } });
+      for (const e of names) out.push({ path: `${dir}${e.name}`, bytes: e.size, read: async () => { const b = await zipFile(bytes, e); return new Uint8Array(b); } });
     } catch { out.push(g); }
   }
   return out;
@@ -55,6 +66,15 @@ export async function readGiven(g: GivenFile, opens?: (bytes: Uint8Array<ArrayBu
     files.push({ ...f, parts: namedByWords(f.path, f.parts), ...(broken ? { problem: 'broken' as const } : bytes ? { hash: await sha256(bytes) } : {}) });
   }
   return { files, media: r.media };
+}
+
+/** The saved rules in a file (an admin's or LangQuest's `contentRules@1`), or null when it is content. */
+export async function rulesFrom(g: GivenFile): Promise<ContentRules | null> {
+  if (extOf(g.path) !== 'json' || g.bytes > MAX_RULES_BYTES) return null;
+  try {
+    const value: unknown = JSON.parse(words(await g.read()));
+    return rulesError(value) === null ? (value as ContentRules) : null;
+  } catch { return null; }
 }
 
 async function readAny(g: GivenFile): Promise<ReadResult> {

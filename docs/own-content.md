@@ -40,6 +40,38 @@ repeats), with the ids of the items they made. The next upload with the same
 rules needs no choices, publishes new versions of the same items, and by
 default keeps what this upload does not have.
 
+"Save the rules as a file" keeps the rules on the computer; given with the
+files another time, that file is used in place of rules read off them.
+
+## Ask the LangQuest team
+
+An admin can send the files to LangQuest in place of doing it, at the start or
+from "Is all our content in the app?"
+(`docs/decisions/2026-12-28-an-organization-asks-langquest-to-bring-its-content-in.md`).
+
+1. **Send.** Each file goes to the app's Worker (`PUT
+   /api/orgs/:org/content-requests/:id/files/:sha256`,
+   `apps/web/worker/contentRequests.ts`), then the request
+   (`content_request_send`). One that was lost on the way is sent alone the next
+   time.
+2. **Follow.** The request shows the day LangQuest answers (2 working days),
+   then the day the content is ready to check, five steps, and messages both
+   ways; a question can have answers to tap. An answer puts a row under the
+   bell of the person who asked (`content_request`), and sends an email if they
+   chose that (`contentEmails.ts`, words in `server/contentRequestWords.ts`).
+3. **Make.** Staff work on the ops dashboard, Support → Content requests
+   (`docs/admin.md`): they download the files as a ZIP, open it on this page in
+   an organization of their own, correct the preview, save the rules as a file
+   and choose it there. The ZIP's name (`content-<id>.zip`) tells the page to
+   keep the paths that the organization gave, so the rules fit its files.
+4. **Check and publish.** "See the preview" gets the organization's own files
+   back, runs LangQuest's rules on them, and goes on as above. Publishing ends
+   the request.
+
+A request takes 3,000 files and 2 GB; an organization has at most 5 open and
+6 GB kept. The files are deleted 30 days after the request ends, and 2 days
+after an upload whose request was never sent.
+
 ## What each thing becomes
 
 | In the files | In the app |
@@ -58,4 +90,5 @@ the blue check.
 
 What the rules say is the organization's work, so the read-only logins that
 Claude and the dashboard use cannot read their names, contents or items; they
-read how many there are and the last count.
+read how many there are and the last count. The same holds for a request's words,
+messages, file names and rules, which only staff see, on the dashboard.

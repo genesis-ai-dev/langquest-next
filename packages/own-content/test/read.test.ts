@@ -1,4 +1,4 @@
-import { bookNames, namedByWords, readGiven, unpack, type RowPart, type SourceFile, type TextPart } from '../src/index';
+import { bookNames, emptyRules, namedByWords, readGiven, rulesFrom, unpack, type RowPart, type SourceFile, type TextPart } from '../src/index';
 import { colorName } from '../src/readWord';
 import { excel, given, p, picture, table, word, zip } from './files';
 
@@ -85,6 +85,17 @@ describe('what cannot be read', () => {
     const files = await unpack([given('Hope.zip', zip({ 'Luke/a.md': '# A', '__MACOSX/a.md': 'x', 'Luke/.DS_Store': 'x' })), given('broken.zip', 'x'), given('~$a.docx', 'x')]);
     expect(files.map((f) => f.path)).toEqual(['Hope/Luke/a.md', 'broken.zip']);
     expect(new TextDecoder().decode(await files[0]!.read())).toBe('# A');
+  });
+  it('a request\'s archive gives the paths the organization gave, whatever a browser added to its name', async () => {
+    const files = await unpack(['content-1a2b3c4d.zip', 'content-1a2b3c4d-2 (1).zip'].map((name) => given(name, zip({ 'Luke/a.md': '# A' }))));
+    expect(files.map((f) => f.path)).toEqual(['Luke/a.md', 'Luke/a.md']);
+  });
+  it('rules given as a file are rules; any other JSON is content', async () => {
+    const rules = { ...emptyRules('spa'), leaveOut: ['old.pdf'] };
+    expect(await rulesFrom(given('rules.json', JSON.stringify(rules)))).toEqual(rules);
+    expect(await rulesFrom(given('rules.json', JSON.stringify({ ...rules, more: 1 })))).toBeNull();
+    expect(await rulesFrom(given('words.json', '[{"term":"priest"}]'))).toBeNull();
+    expect(await rulesFrom(given('rules.txt', JSON.stringify(rules)))).toBeNull();
   });
 });
 

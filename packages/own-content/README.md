@@ -16,6 +16,9 @@ sees what is in the app and what is not (`docs/own-content.md`).
   second upload.
 - A part's id (`source.ts`) comes from its words, not its place, so a choice
   about a paragraph still holds in the next edition of its file.
+- Rules saved as a file and given among the files (`rulesFrom`) are rules, not
+  content. The ZIP of a request to LangQuest (`unpack`, `content-<id>.zip`)
+  gives the organization's own paths, so rules made from it fit its files.
 - `countContent` looks for the words in the documents that were made, not in
   what the build says it did: a fault in the build shows as red. Do not make it
   trust the trace.

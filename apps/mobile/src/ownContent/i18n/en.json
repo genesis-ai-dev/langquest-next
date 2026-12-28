@@ -85,7 +85,9 @@
       "stepsHelp": "Starts a new step of the guide at each of these, in every file like this one.",
       "oneHelp": "Keeps the whole file in one step.",
       "looks": "Kinds of paragraph",
-      "lookHelp": "Chooses how every paragraph like this shows in the app."
+      "lookHelp": "Chooses how every paragraph like this shows in the app.",
+      "save": "Save the rules as a file",
+      "saveHelp": "Keeps how your files become content in a file on your computer. Give it with the same files another time, and they become the same content."
     },
     "looks": {
       "shows": "Shows as",
@@ -244,6 +246,56 @@
     "done": {
       "title": "Your content is in the app",
       "body": "We kept your rules, so new files need little or no work."
+    },
+    "ask": {
+      "row": "Ask the LangQuest team to do it",
+      "rowSub": "Send us your files. We tell you the date and show you each step.",
+      "title": "Ask the LangQuest team",
+      "answer": "We answer in 2 working days",
+      "answerSub": "Then we give you the date when you can check your content.",
+      "what": "What do you want us to make?",
+      "whatExample": "Study guides for Luke, with the pictures in the right steps",
+      "whatHelp": "Tell us what is in your files and how you want it to look in the app.",
+      "email": "Send updates to your email too",
+      "emailSub": "You always see them in the app, under the bell",
+      "emailHelp": "On: we also send you an email each time we answer.",
+      "send": "Send to LangQuest",
+      "sendHelp": "Sends your files and your words to the LangQuest team. Only the team and the admins of your organization can see them.",
+      "sending": "Sending your files",
+      "failed": "We couldn't send all your files. Send again: the files that arrived are not sent twice.",
+      "tooMuch": "This is too much for one request. Send at most {{files, number}} files and {{size}} at a time.",
+      "tooBig": "These files are larger than 50 MB, so we can't send them: {{names}}"
+    },
+    "request": {
+      "list": "Your requests to LangQuest",
+      "title": "Your request",
+      "openHelp": "Shows where your request is, and the messages.",
+      "answerBy": "We answer by {{day}}",
+      "readyOn": "Your content is ready to check on {{day}}",
+      "ready": "Your content is ready to check",
+      "done": "You published this content",
+      "closed": "This request is closed",
+      "changes": "We tell you if this date changes.",
+      "readySub": "See how it looks in the app. You can still change it. Nothing goes to your teams until you publish it.",
+      "sent": "You sent the request",
+      "looked": "LangQuest looked at your files",
+      "making": "LangQuest makes your content",
+      "check": "You check the content",
+      "publish": "You publish it",
+      "messages": "Messages",
+      "team": "LangQuest team",
+      "yours": "Your organization",
+      "write": "Write a message",
+      "writeHelp": "The LangQuest team reads it and answers here.",
+      "send": "Send",
+      "sendHelp": "Sends your message to the LangQuest team.",
+      "answerHelp": "Sends this as your answer.",
+      "takeBack": "Take back the request",
+      "takeBackHelp": "Ends the request. The LangQuest team stops the work, and we delete your files after 30 days.",
+      "preview": "See the preview",
+      "previewHelp": "Shows what the LangQuest team made of your files. Nothing is published.",
+      "getting": "Getting your files",
+      "offline": "We couldn't get your requests. Check your connection."
     }
   }
 }

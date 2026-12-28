@@ -2804,3 +2804,30 @@ Steps:
 
 Expected:
 - "Use a computer for this", and how to get there. No upload.
+
+---
+
+### SETUP-097 Ask the LangQuest team: the files go, the day and the messages show, and what LangQuest made is published
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, Caleb 2026-12-28).
+
+Preconditions (in addition to the global ones):
+- A Word guide on Luke 8:4-15 whose steps start with "Task:".
+
+Steps:
+1. "Bring in our own content" → "Ask the LangQuest team to do it". Choose the
+   file, say what to make, "Send to LangQuest".
+2. LangQuest gives a day and asks "Is each task a step?" with the answers Yes and
+   No. Open the request. Tap "Yes".
+3. LangQuest sends rules. Open the bell, and tap "LangQuest answered about your
+   content".
+4. "See the preview", "Is all our content in the app?", then publish.
+
+Expected:
+- Step 1: "We answer by" and a day, and the five steps with the first done.
+- Step 2: "Your content is ready to check on" and the day; after the tap, the
+  answer is among the messages and the buttons are gone.
+- Step 3: the request opens, ready to check.
+- Step 4: every part of the file is in the app, and after publishing the request
+  says "You published this content".

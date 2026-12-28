@@ -47,7 +47,7 @@ People, organizations and outside apps
 
 - [global-viewers.md](./global-viewers.md) — Global Viewers: LangQuest support who read every organization, as its admins see it, on an authenticator-verified session; making one on a call, revoking, a lost authenticator, how it works
 - [verified-organizations.md](./verified-organizations.md) — The blue check after an organization's name: an admin asks with a code emailed to its domain, staff grant it on the ops dashboard, and where it shows
-- [own-content.md](./own-content.md) — An organization brings in its own files on a computer: how they are read, the saved rules, the preview, the count of what is in the app, publishing
+- [own-content.md](./own-content.md) — An organization brings in its own files on a computer: how they are read, the saved rules, the preview, the count of what is in the app, publishing, and asking the LangQuest team to do it
 - [publisher-imports.md](./publisher-imports.md) — Importers staff turn on for a publisher's organization: its admins bring in their own material (FIA from Bible Aquifer), the server builds it, they publish it
 - [org-export.md](./org-export.md) — The organization export: one zip of every recording, its metadata, progress sheets and the raw log, and who may take it
 - [agent-api.md](./agent-api.md) — The LangQuest API, review links and MCP: how partner apps, AI agents and people without an account take part in a review

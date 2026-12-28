@@ -9,6 +9,7 @@ type NotificationTarget =
   | { kind: 'passage'; orgId: string; languageId: string; unitId: string }
   | { kind: 'join'; orgId: string; requestId: string | null }
   | { kind: 'report'; orgId: string }
+  | { kind: 'own_content'; orgId: string; requestId: string }
   | { kind: 'organization'; orgId: string; languageId: string | null };
 
 /**
@@ -25,9 +26,10 @@ export function joinRequestIdOf(notificationId: string): { orgId: string; reques
   return null;
 }
 
-export function notificationTarget(row: Pick<RemoteNotification, 'id' | 'org_id' | 'language_id' | 'kind' | 'unit_id'>): NotificationTarget {
+export function notificationTarget(row: Pick<RemoteNotification, 'id' | 'org_id' | 'language_id' | 'kind' | 'unit_id' | 'task_id'>): NotificationTarget {
   if (row.kind === 'join_request') return { kind: 'join', orgId: row.org_id, requestId: joinRequestIdOf(row.id)?.requestId ?? null };
   if (row.kind === 'content_report') return { kind: 'report', orgId: row.org_id };
+  if (row.kind === 'content_request' && row.task_id) return { kind: 'own_content', orgId: row.org_id, requestId: row.task_id };
   if (row.language_id && row.unit_id) return { kind: 'passage', orgId: row.org_id, languageId: row.language_id, unitId: row.unit_id };
   return { kind: 'organization', orgId: row.org_id, languageId: row.language_id };
 }

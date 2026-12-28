@@ -1,3 +1,4 @@
+import { CONTENT_REQUESTS_LOGIC } from '../src/pageContentRequests';
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
 import { OPS_RENDER_SCRIPT } from '../src/pageOpsRender';
@@ -52,6 +53,7 @@ const draw = new Function(`
   ${REPORT_LOGIC}
   ${REPORT_MARKS_SCRIPT}
   ${RENDER_SCRIPT}
+  ${CONTENT_REQUESTS_LOGIC}
   ${OPS_RENDER_SCRIPT}
   return { RENDER, plan: (p) => { planned = p; } };
 `)() as { RENDER: Record<string, (d: unknown, now?: unknown) => string>; plan: (p: unknown) => void };
@@ -228,6 +230,8 @@ const cases = (): Case[] => [
     verifications: [{ id: t('support.ver.id'), orgName: t('support.ver.orgName'), orgId: t('support.ver.orgId'), domain: t('support.ver.domain'), emailDomain: t('support.ver.emailDomain'), createdAt: AT, status: 'waiting', decidedAt: AT }],
     languageRequests: [{ id: t('support.lang.id'), name: t('support.lang.name'), languoidCode: t('support.lang.code'), otherNames: [t('support.lang.otherNames')], place: t('support.lang.place'),
       country: t('support.lang.country'), links: 1, createdAt: AT, status: 'waiting', foundCode: t('support.lang.foundCode'), decidedAt: AT }],
+    contentRequests: [{ id: t('support.content.id'), orgId: 'o', orgName: t('support.content.orgName'), what: t('support.content.what'), files: 3, bytes: 2048, status: 'making', dueOn: '2027-01-07', sentAt: AT, endedAt: null,
+      hasRules: false, filesGone: false, messages: [{ fromTeam: false, body: t('support.content.body'), step: null, dueOn: null, answers: [t('support.content.answer')], at: AT }] }],
     deletions: [{ week: t('support.deletions.week'), n: 1 }],
     actions: [{ at: AT, profileId: t('support.actions.profileId'), action: t('support.actions.action'), target: cut('support.actions.target'), result: t('support.actions.result'), detail: t('support.actions.detail') }]
   }],

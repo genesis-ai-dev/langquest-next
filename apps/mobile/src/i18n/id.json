@@ -3212,6 +3212,7 @@
     "remote": {
       "joinRequest": "Seseorang meminta akses",
       "contentReport": "Ada yang dilaporkan",
+      "contentRequest": "LangQuest menjawab tentang konten Anda",
       "request": "Anda diminta membantu",
       "requestOn": "Anda diminta membantu: {{passage}}",
       "review": "Rekaman Anda sudah diperiksa",

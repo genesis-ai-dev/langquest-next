@@ -571,6 +571,17 @@ export interface Support {
    * migration 20261208231500.
    */
   languageRequests?: LanguageRequestRow[] | null;
+  /**
+   * Organizations that sent their own files for the LangQuest team to bring in, open or ended in the last 30 days
+   * (docs/own-content.md): the organization, its words and ours, never who by name. Missing before migration 20261229001500.
+   */
+  contentRequests?: ContentRequestRow[] | null;
+}
+
+export interface ContentRequestRow {
+  id: string; orgId: string; orgName: string | null; what: string; files: number; bytes: number; status: 'sent' | 'making' | 'ready' | 'done' | 'closed';
+  dueOn: string; sentAt: string; endedAt: string | null; hasRules: boolean; filesGone: boolean;
+  messages: { fromTeam: boolean; body: string; step: string | null; dueOn: string | null; answers: string[]; at: string }[];
 }
 
 interface LanguageRequestRow {
@@ -593,6 +604,12 @@ export function supportAlerts(s: Support, now = Date.now()): Alert[] {
   if (waiting) out.push({ level: 'watch', key: 'blue-check-waiting', ...many(waiting), text: `${plural(waiting, 'organization')} waiting for a blue check (Support, Blue check requests).` });
   const languages = (s.languageRequests ?? []).filter((r) => r.status === 'waiting').length;
   if (languages) out.push({ level: 'watch', key: 'language-request-waiting', ...many(languages), text: `${plural(languages, 'pending language')} waiting for a check (Support, Language requests).` });
+  // Ours to do: a request with no answer, one past its day, and one whose last words are the organization's.
+  const asked = (s.contentRequests ?? []).filter((r) => !r.endedAt);
+  const late = asked.filter((r) => (r.status === 'sent' || r.status === 'making') && now > Date.parse(`${r.dueOn}T23:59:59Z`)).length;
+  const waits = asked.filter((r) => r.status === 'sent' || r.messages.at(-1)?.fromTeam === false).length;
+  if (late) out.push({ level: 'problem', key: 'content-request-late', ...many(late), text: `${plural(late, 'content request')} past the day we gave the organization (Support, Content requests).` });
+  else if (waits) out.push({ level: 'watch', key: 'content-request-waiting', ...many(waits), text: `${plural(waits, 'organization')} waiting for our answer about their content (Support, Content requests).` });
   if (s.reports.open > 0 && hours >= REPORT_DUE_HOURS) {
     out.push({ level: 'problem', key: 'content-report-due', text: `A content report has waited ${Math.round(hours)} hours; the Terms promise action within 24 (npm run moderation -- --hosted).` });
   } else if (s.reports.staffOnly > 0) {
@@ -1117,7 +1134,7 @@ export const userIssuesSection = async (query: Query): Promise<Section> => userI
 export async function opsSections(query: Query): Promise<OpsSections> {
   const issueReads = userIssueReads(query);
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, forwarding, nearby, languageRequests, floors, uploads, growth] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, forwarding, nearby, languageRequests, contentRequests, floors, uploads, growth] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -1149,6 +1166,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<Forwarding>(query, `select diag.ops_forwarding() as v`),
     part<Nearby>(query, `select diag.ops_nearby() as v`),
     part<LanguageRequestRow[]>(query, `select diag.languoid_requests() as v`),
+    part<ContentRequestRow[]>(query, `select diag.ops_content_requests() as v`),
     part<VersionFloor[]>(query, `select diag.ops_version_floor() as v`),
     part<Uploads>(query, `select diag.ops_uploads() as v`),
     part<Growth>(query, `select diag.ops_growth() as v`)
@@ -1200,7 +1218,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     }),
     support: build([support], MIGRATION, () => {
       const s: Support = { ...val(support), deletions: deletions.ok ? deletions.value : [], feedbackOpen: feedbackOpen.ok ? { open: num(feedbackOpen.value.open), oldestAt: feedbackOpen.value.oldestAt } : null, actions: actions.ok ? actions.value : [],
-        verifications: verifications.ok ? verifications.value : null, languageRequests: languageRequests.ok ? languageRequests.value : null };
+        verifications: verifications.ok ? verifications.value : null, languageRequests: languageRequests.ok ? languageRequests.value : null, contentRequests: contentRequests.ok ? contentRequests.value : null };
       return ok(s, supportAlerts(s));
     }),
     security: build([limits], MIGRATION, () => {

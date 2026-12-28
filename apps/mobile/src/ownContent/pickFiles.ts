@@ -46,6 +46,16 @@ export async function droppedFiles(data: DataTransfer): Promise<GivenFile[]> {
   return (await Promise.all(entries.map((e) => filesUnder(e, '')))).flat();
 }
 
+/** Save words as a file on the computer. */
+export function saveAsFile(name: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 /** Can this browser draw the picture? A phone's copy is made from it when it is published (guides/files.ts). */
 export async function drawable(bytes: Uint8Array<ArrayBuffer>): Promise<boolean> {
   try { (await createImageBitmap(new Blob([bytes]))).close(); return true; } catch { return false; }

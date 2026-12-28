@@ -15,18 +15,34 @@ import { txt } from '../ui/textStyles';
 import { C, radius, space, withAlpha } from '../ui/theme';
 import { givenBytes, givenGroups } from './ownContentModel';
 import { droppedFiles, pickFiles } from './pickFiles';
+import { requestLine } from './requestWords';
+import type { ContentRequests } from './useContentRequests';
 import type { OwnContent } from './useOwnContent';
 import { FILE_ICON } from './words';
 
-export function ChooseStep(props: { own: OwnContent; toast: (message: string, tone?: 'problem') => void }) {
-  const { own } = props;
+export function ChooseStep(props: { own: OwnContent; requests: ContentRequests; onRequest: (id: string) => void; toast: (message: string, tone?: 'problem') => void }) {
+  const { own, requests } = props;
   const [asking, setAsking] = useState<SavedRules | null>(null);
   return (
     <>
       <Text style={txt.body}>{t('ownContent.choose.ask')}</Text>
       <Group>
-        <Row testID="own-content-files" icon="upload" label={t('ownContent.choose.files')} sub={t('ownContent.choose.filesSub')} last onPress={() => own.start(null)} />
+        <Row testID="own-content-files" icon="upload" label={t('ownContent.choose.files')} sub={t('ownContent.choose.filesSub')} onPress={() => own.start(null)} />
+        <Row testID="own-content-ask" icon="chat" label={t('ownContent.ask.row')} sub={t('ownContent.ask.rowSub')} last onPress={() => { own.start(null); own.setStage('ask'); }} />
       </Group>
+      {requests.requests.length ? (
+        <>
+          <SectionLabel label={t('ownContent.request.list')} />
+          <Group>
+            {requests.requests.map((r, i, all) => (
+              <HelpRow key={r.id} of="ownContent.request">
+                <Row icon="chat" label={r.what} last={i === all.length - 1} help={t('ownContent.request.openHelp')} onPress={() => props.onRequest(r.id)}
+                  sub={`${requestLine(r)} · ${t('ownContent.files', { count: r.files })}`} {...(r.status === 'ready' ? { badge: t('ownContent.request.check'), badgeTone: 'green' as const } : {})} />
+              </HelpRow>
+            ))}
+          </Group>
+        </>
+      ) : requests.state === 'offline' ? <Text style={txt.smMuted}>{t('ownContent.request.offline')}</Text> : null}
       {own.saved.length ? (
         <>
           <SectionLabel label={t('ownContent.choose.again')} />
@@ -65,7 +81,8 @@ const groupName = (kind: FileKind, count: number): string => {
   }
 };
 
-export function FilesStep(props: { own: OwnContent; toast: (message: string, tone?: 'problem') => void }) {
+/** The box that takes files, and the files given so far by kind. */
+export function GiveFiles(props: { own: OwnContent; toast: (message: string, tone?: 'problem') => void }) {
   const { own } = props;
   const [over, setOver] = useState(false);
   const { add } = own;
@@ -108,6 +125,15 @@ export function FilesStep(props: { own: OwnContent; toast: (message: string, ton
           </Group>
         </>
       ) : null}
+    </>
+  );
+}
+
+export function FilesStep(props: { own: OwnContent; toast: (message: string, tone?: 'problem') => void }) {
+  const { own } = props;
+  return (
+    <>
+      <GiveFiles own={own} toast={props.toast} />
       <Card><LanguageField label={t('ownContent.give.language')} value={own.language} onChange={own.setLanguage} /></Card>
     </>
   );

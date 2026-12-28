@@ -85,7 +85,9 @@
       "stepsHelp": "Nagsisimula ng bagong hakbang ng gabay sa bawat isa sa mga ito, sa bawat file na tulad nito.",
       "oneHelp": "Pinananatili ang buong file sa isang hakbang.",
       "looks": "Mga uri ng talata",
-      "lookHelp": "Pinipili kung paano lalabas sa app ang bawat talatang tulad nito."
+      "lookHelp": "Pinipili kung paano lalabas sa app ang bawat talatang tulad nito.",
+      "save": "I-save ang mga tuntunin bilang file",
+      "saveHelp": "Itinatago sa isang file sa computer mo kung paano nagiging nilalaman ang mga file mo. Ibigay ulit ito kasama ng parehong mga file, at magiging parehong nilalaman ang mga ito."
     },
     "looks": {
       "shows": "Lalabas bilang",
@@ -244,6 +246,56 @@
     "done": {
       "title": "Nasa app na ang nilalaman mo",
       "body": "Itinago namin ang mga tuntunin mo, kaya kaunti o wala nang gagawin sa mga bagong file."
+    },
+    "ask": {
+      "row": "Ipagawa sa team ng LangQuest",
+      "rowSub": "Ipadala sa amin ang mga file mo. Sasabihin namin ang petsa at ipapakita ang bawat hakbang.",
+      "title": "Humiling sa team ng LangQuest",
+      "answer": "Sasagot kami sa loob ng 2 araw ng trabaho",
+      "answerSub": "Pagkatapos, ibibigay namin ang petsa kung kailan mo masusuri ang nilalaman mo.",
+      "what": "Ano ang gusto mong gawin namin?",
+      "whatExample": "Mga gabay sa pag-aaral para sa Lucas, na nasa tamang hakbang ang mga larawan",
+      "whatHelp": "Sabihin sa amin kung ano ang laman ng mga file mo at kung paano mo gustong lumabas ito sa app.",
+      "email": "Ipadala rin ang mga balita sa email mo",
+      "emailSub": "Lagi mong makikita ang mga ito sa app, sa kampana",
+      "emailHelp": "Naka-on: magpapadala rin kami ng email tuwing sasagot kami.",
+      "send": "Ipadala sa LangQuest",
+      "sendHelp": "Ipinapadala ang mga file at salita mo sa team ng LangQuest. Ang team lang at ang mga admin ng organisasyon mo ang makakakita sa mga ito.",
+      "sending": "Ipinapadala ang mga file mo",
+      "failed": "Hindi namin naipadala ang lahat ng file mo. Ipadala ulit: hindi ipapadala nang dalawang beses ang mga file na dumating na.",
+      "tooMuch": "Sobra ito para sa isang kahilingan. Magpadala ng hanggang {{files, number}} file at {{size}} sa isang pagkakataon.",
+      "tooBig": "Mas malaki sa 50 MB ang mga file na ito, kaya hindi namin maipapadala: {{names}}"
+    },
+    "request": {
+      "list": "Mga kahilingan mo sa LangQuest",
+      "title": "Ang kahilingan mo",
+      "openHelp": "Ipinapakita kung nasaan na ang kahilingan mo, at ang mga mensahe.",
+      "answerBy": "Sasagot kami bago matapos ang {{day}}",
+      "readyOn": "Handa nang suriin ang nilalaman mo sa {{day}}",
+      "ready": "Handa nang suriin ang nilalaman mo",
+      "done": "Inilathala mo ang nilalamang ito",
+      "closed": "Sarado na ang kahilingang ito",
+      "changes": "Sasabihin namin sa iyo kung magbabago ang petsang ito.",
+      "readySub": "Tingnan kung ano ang hitsura nito sa app. Mababago mo pa ito. Walang makakarating sa mga team mo hangga't hindi mo ito inilalathala.",
+      "sent": "Ipinadala mo ang kahilingan",
+      "looked": "Tiningnan ng LangQuest ang mga file mo",
+      "making": "Ginagawa ng LangQuest ang nilalaman mo",
+      "check": "Susuriin mo ang nilalaman",
+      "publish": "Ilalathala mo ito",
+      "messages": "Mga mensahe",
+      "team": "Team ng LangQuest",
+      "yours": "Organisasyon mo",
+      "write": "Sumulat ng mensahe",
+      "writeHelp": "Babasahin ito ng team ng LangQuest at sasagot dito.",
+      "send": "Ipadala",
+      "sendHelp": "Ipinapadala ang mensahe mo sa team ng LangQuest.",
+      "answerHelp": "Ipinapadala ito bilang sagot mo.",
+      "takeBack": "Bawiin ang kahilingan",
+      "takeBackHelp": "Tinatapos ang kahilingan. Ititigil ng team ng LangQuest ang trabaho, at buburahin namin ang mga file mo pagkalipas ng 30 araw.",
+      "preview": "Tingnan ang preview",
+      "previewHelp": "Ipinapakita kung ano ang ginawa ng team ng LangQuest mula sa mga file mo. Walang inilalathala.",
+      "getting": "Kinukuha ang mga file mo",
+      "offline": "Hindi namin nakuha ang mga kahilingan mo. Tingnan ang koneksyon mo."
     }
   }
 }

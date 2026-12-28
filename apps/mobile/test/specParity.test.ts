@@ -123,6 +123,7 @@ const APP_ONLY: Record<string, string> = {
   'settings_home->scan_qr': 'someone let in offline and refused, or needing a helper\'s code, scans it from Me, since Sign In is not theirs (docs/nearby-sync-plan.md 14.1, 6)',
   'reference_home->key_word_fields': 'an admin chooses which fields a key word holds, for every language or for one, and adds fields; the demo has none (docs/decisions/2026-11-30-key-word-fields.md)',
   'reference_home->own_content': "Bring in our own content: an organization's files become its guides, notes and key words, on a computer; the demo has none (docs/own-content.md)",
+  'inbox_home->own_content': "LangQuest's answer about the content an organization sent opens the request it is about; the demo has none (docs/own-content.md)",
   'get_ready->key_word_fields': "a language's Reference material has Key word fields beside the team's key words, for its admins (docs/decisions/2026-11-30-key-word-fields.md)",
   'reference_home->shared_key_words': 'the key words the organization shares (an English list, Nepali words), which each language links its own words to; the demo has none (docs/decisions/2026-11-30-shared-key-words.md)',
   'get_ready->shared_key_words': "a language's Reference material has Shared key words beside the team's key words (docs/decisions/2026-11-30-shared-key-words.md)",

@@ -3314,6 +3314,7 @@
     "remote": {
       "joinRequest": "A person requested access",
       "contentReport": "Something was reported",
+      "contentRequest": "LangQuest answered about your content",
       "request": "You were asked to help",
       "requestOn": "You were asked to help: {{passage}}",
       "review": "Your recording was reviewed",

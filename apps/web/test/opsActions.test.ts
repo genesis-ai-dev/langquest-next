@@ -36,6 +36,8 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
     decideVerification: async (id, grant, profileId) => { done.push(`verification ${id} ${grant ? 'grant' : 'decline'} by ${profileId}`); return id === REQUEST ? (grant ? 'granted' : 'declined') : 'not_found'; },
     decideLanguageRequest: async (id, add, profileId) => { done.push(`language ${id} ${add ? 'add' : 'decline'} by ${profileId}`); return id === REQUEST ? (add ? 'added' : 'declined') : 'not_found'; },
     record: async (row) => { rows.push(row); },
+    contentRequest: async (a, by) => { done.push(`content ${a.do} ${a.id} by ${by}`); return a.id === REQUEST ? 'ok' : 'not_found'; },
+    contentFiles: async (id) => (id === REQUEST ? ['/api/content-files/x/zip'] : null),
     youtube: null,
     connectChannel: async (row) => { done.push(`connect ${row.language} ${row.channelId} ${row.title} ${row.refreshToken} by ${row.by} section ${row.section}`); },
     approveTutorials: async (items, by) => { done.push(`approve ${items.length} by ${by}`); return items.length; },
