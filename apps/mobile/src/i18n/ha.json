@@ -361,7 +361,8 @@
     "give_app": "Ba da manhajar",
     "key_word_fields": "Filayen muhimman kalmomi",
     "shared_key_words": "Muhimman kalmomi na tare",
-    "shared_key_word": "Muhimmiyar kalma ta tare"
+    "shared_key_word": "Muhimmiyar kalma ta tare",
+    "own_content": "Kawo abubuwan da muke da su"
   },
   "native": {
     "microphone": "LangQuest yana naɗar muryarku don fassara nassosi.",
@@ -8815,6 +8816,16 @@
       "help": "Yana buɗe makunnai na abin da yake saukewa, don lokacin da babu intanet, tare da nassosin da kuke aiki a kansu.",
       "sub": "Wayarku tana sauke nassosin da aka nemi ku yi, da waɗanda kuka yi aiki a kansu, da kanta don lokacin da babu intanet. Suna ɗaukar abin da aka kunna a nan, kuma jerin saukewa na gaba yana farawa daga nan. Idan akwai intanet, duka suna buɗewa har yanzu.",
       "note": "Littafin da kuka riga kuka sauke yana riƙe da nasa jerin. Ku canja shi a shafin littafin."
+    }
+  },
+  "ownContent": {
+    "row": {
+      "sub": "Jagorori, bayanai, hotuna, naɗe-naɗe da muhimman kalmomi da kuke da su tuni",
+      "help": "Yana buɗe shafin da ke mai da fayilolin ƙungiyarku jagorori, bayanai da muhimman kalmomi a cikin manhajar. Kuna buƙatar kwamfuta."
+    },
+    "phone": {
+      "title": "Yi amfani da kwamfuta don wannan",
+      "body": "Buɗe LangQuest a burauzar kwamfuta. Sannan buɗe Kayan Bincike ka zaɓi Kawo abubuwan da muke da su."
     }
   }
 }

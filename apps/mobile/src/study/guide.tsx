@@ -260,7 +260,7 @@ const NOTHING = () => undefined;
  * selected, most went unanswered (UI audit, finding 39). Pictures and maps
  * it links or names follow as cards (`media`, picturesModel.ts).
  */
-function SectionView(props: {
+export function SectionView(props: {
   ctx: Ctx; section: StudySection; resolve: Resolve; media: StudyResource[]; notes: StudyStepStatus['notes']; orgId: string | null;
   selected: boolean; canContribute: boolean; tapped: RefObject<string | null>; onSelect: () => void; onAdd: () => void; onOpen: (r: StudyResource) => void;
 }) {
@@ -309,7 +309,7 @@ function SectionView(props: {
 }
 
 /** A picture or map the text links to (demo Picture): a thumbnail and its title; a tap shows it full width. */
-function MediaCard(props: { resource: StudyResource; orgId: string | null; onPress: () => void }) {
+export function MediaCard(props: { resource: StudyResource; orgId: string | null; onPress: () => void }) {
   // FIA's first picture of a set sometimes has no file: the thumbnail is the first one that does.
   const first = props.resource.media?.find((m) => m.url || m.file) ?? props.resource.media?.[0];
   const { uri } = useStudyFileUri(props.orgId, first?.file, first?.url);

@@ -52,7 +52,7 @@ config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
     const file = path.join(__dirname, 'src/i18n', `${catalog[1]}.json`);
     if (fs.existsSync(file)) {
       const words = JSON.parse(fs.readFileSync(file, 'utf8'));
-      for (const apart of ['src/nearby/i18n', 'src/backup/i18n']) {
+      for (const apart of ['src/nearby/i18n', 'src/backup/i18n', 'src/ownContent/i18n']) {
         const more = path.join(__dirname, apart, `${catalog[1]}.json`);
         if (fs.existsSync(more)) mergeWords(words, JSON.parse(fs.readFileSync(more, 'utf8')));
       }

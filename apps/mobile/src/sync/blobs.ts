@@ -400,7 +400,7 @@ export class BlobStore {
    * confirmed or its person chose not to hold. This person's own recordings
    * never come through here.
    */
-  remove(refs: readonly BlobFile[]): string[] {
+  remove(refs: readonly StoredFile[]): string[] {
     return this.discard(refs);
   }
 

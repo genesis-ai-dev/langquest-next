@@ -1,0 +1,132 @@
+// Bring in our own content, up to the preview (docs/own-content.md): the way
+// to give it, the files, and the page's wait while they are read.
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { fileName, type FileKind, type GivenFile } from '@langquest-next/own-content';
+import { failureMessage } from '../diagnostics/report';
+import { HelpRow } from '../helpMode/helpBadge';
+import { t } from '../i18n';
+import { formatBytes, formatDay } from '../i18n/format';
+import { LanguageField } from '../reference/LanguageField';
+import type { SavedRules } from '../server/ownContent';
+import { Banner, Card, Group, GhostBtn, IconBtn, PrimaryBtn, ProgressBar, Row, SectionLabel, SmallBtn } from '../ui/kit';
+import { Text } from '../ui/text';
+import { txt } from '../ui/textStyles';
+import { C, radius, space, withAlpha } from '../ui/theme';
+import { givenBytes, givenGroups } from './ownContentModel';
+import { droppedFiles, pickFiles } from './pickFiles';
+import type { OwnContent } from './useOwnContent';
+import { FILE_ICON } from './words';
+
+export function ChooseStep(props: { own: OwnContent; toast: (message: string, tone?: 'problem') => void }) {
+  const { own } = props;
+  const [asking, setAsking] = useState<SavedRules | null>(null);
+  return (
+    <>
+      <Text style={txt.body}>{t('ownContent.choose.ask')}</Text>
+      <Group>
+        <Row testID="own-content-files" icon="upload" label={t('ownContent.choose.files')} sub={t('ownContent.choose.filesSub')} last onPress={() => own.start(null)} />
+      </Group>
+      {own.saved.length ? (
+        <>
+          <SectionLabel label={t('ownContent.choose.again')} />
+          <Group>
+            {own.saved.map((s, i) => (
+              <HelpRow key={s.id} of="ownContent.rules">
+                <Row icon="restart" label={s.name} last={i === own.saved.length - 1} help={t('ownContent.choose.againHelp')} onPress={() => own.start(s)}
+                  sub={[t('ownContent.files', { count: s.lastCount.files ?? 0 }), s.publishedAt ? t('ownContent.choose.published', { day: formatDay(Date.parse(s.publishedAt)) }) : null].filter(Boolean).join(' · ')}
+                  action={<IconBtn name="close" label={t('ownContent.choose.forget', { name: s.name })} help={t('ownContent.choose.forgetHelp')} onPress={() => setAsking(s)} />} />
+              </HelpRow>
+            ))}
+          </Group>
+        </>
+      ) : null}
+      {asking ? (
+        <Banner icon="trash" tone="amber" title={t('ownContent.choose.forget', { name: asking.name })} body={t('ownContent.choose.forgetHelp')} action={(
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <SmallBtn tone="primary" label={t('common.remove')} onPress={() => { const s = asking; setAsking(null); own.forget(s).catch((e: unknown) => props.toast(failureMessage('own content rules', e), 'problem')); }} />
+            <SmallBtn label={t('common.cancel')} onPress={() => setAsking(null)} />
+          </View>
+        )} />
+      ) : null}
+      <Text style={txt.smMuted}>{t('ownContent.nothingYet')}</Text>
+    </>
+  );
+}
+
+const groupName = (kind: FileKind, count: number): string => {
+  switch (kind) {
+    case 'document': return t('ownContent.kinds.documents', { count });
+    case 'table': return t('ownContent.kinds.tables', { count });
+    case 'picture': return t('ownContent.kinds.pictures', { count });
+    case 'recording': return t('ownContent.kinds.recordings', { count });
+    case 'video': return t('ownContent.kinds.videos', { count });
+    case 'other': return t('ownContent.kinds.others', { count });
+  }
+};
+
+export function FilesStep(props: { own: OwnContent; toast: (message: string, tone?: 'problem') => void }) {
+  const { own } = props;
+  const [over, setOver] = useState(false);
+  const { add } = own;
+  const toast = props.toast;
+  const take = (files: Promise<GivenFile[]>) => { files.then(add).catch((e: unknown) => toast(failureMessage('own content files', e), 'problem')); };
+  // The whole page takes a drop, so one beside the box is not opened by the browser in place of the app.
+  useEffect(() => {
+    const on = (e: DragEvent) => { e.preventDefault(); setOver(true); };
+    const off = (e: DragEvent) => { if (!e.relatedTarget) setOver(false); };
+    const drop = (e: DragEvent) => {
+      e.preventDefault();
+      setOver(false);
+      if (e.dataTransfer) droppedFiles(e.dataTransfer).then(add).catch((x: unknown) => toast(failureMessage('own content drop', x), 'problem'));
+    };
+    document.addEventListener('dragover', on);
+    document.addEventListener('dragleave', off);
+    document.addEventListener('drop', drop);
+    return () => { document.removeEventListener('dragover', on); document.removeEventListener('dragleave', off); document.removeEventListener('drop', drop); };
+  }, [add, toast]);
+  return (
+    <>
+      <View style={{ borderWidth: 2, borderStyle: 'dashed', borderColor: C.primary, borderRadius: radius.lg, backgroundColor: over ? withAlpha(C.primary, 0.14) : C.light, padding: space.xl, gap: space.md, alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, justifyContent: 'center' }}>
+          <GhostBtn full={false} icon="file" label={t('ownContent.give.files')} help={t('ownContent.give.filesHelp')} onPress={() => take(pickFiles(false))} />
+          <GhostBtn full={false} icon="folder" label={t('ownContent.give.folder')} help={t('ownContent.give.folderHelp')} onPress={() => take(pickFiles(true))} />
+        </View>
+        <Text style={txt.smMuted}>{t('ownContent.give.drop')}</Text>
+      </View>
+      {own.given.length ? (
+        <>
+          <SectionLabel label={`${t('ownContent.files', { count: own.given.length })} · ${formatBytes(givenBytes(own.given))}`} />
+          <Group>
+            {givenGroups(own.given).map((g, i, all) => (
+              <HelpRow key={g.kind} of="ownContent.fileKind">
+                <Row icon={FILE_ICON[g.kind]} label={groupName(g.kind, g.files.length)} last={i === all.length - 1}
+                  sub={`${g.files.slice(0, 3).map((f) => fileName(f.path)).join(', ')}${g.files.length > 3 ? ` ${t('ownContent.give.more', { count: g.files.length - 3 })}` : ''}`}
+                  action={<IconBtn name="close" label={t('ownContent.give.remove', { what: groupName(g.kind, g.files.length) })} help={t('ownContent.give.removeHelp')} onPress={() => own.drop(new Set(g.files.map((f) => f.path)))} />} />
+              </HelpRow>
+            ))}
+          </Group>
+        </>
+      ) : null}
+      <Card><LanguageField label={t('ownContent.give.language')} value={own.language} onChange={own.setLanguage} /></Card>
+    </>
+  );
+}
+
+export function FilesFooter(props: { own: OwnContent }) {
+  return <PrimaryBtn icon="eye" label={t('ownContent.give.preview')} help={t('ownContent.give.previewHelp')} disabled={!props.own.given.length} onPress={() => void props.own.read()} />;
+}
+
+export function ReadingStep(props: { own: OwnContent }) {
+  const { done, total } = props.own.progress;
+  return (
+    <Card>
+      <View style={{ gap: space.md }}>
+        <Text style={txt.h3}>{t('ownContent.reading.title')}</Text>
+        <ProgressBar value={total ? (done / total) * 100 : 0} label={t('ownContent.reading.progress', { done, total })} />
+        <Text style={txt.smMuted}>{t('ownContent.reading.progress', { done, total })}</Text>
+        <GhostBtn full={false} label={t('ownContent.reading.stop')} help={t('ownContent.reading.stopHelp')} onPress={props.own.stop} />
+      </View>
+    </Card>
+  );
+}

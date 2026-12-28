@@ -1,0 +1,100 @@
+// SETUP: Bring in our own content (docs/own-content.md): an organization's
+// Word files and spreadsheets become study guides, notes and key words. The
+// files are made here (packages/own-content/test/files.ts), so the test says
+// what is in them. The tests share a world: the second uses the rules that
+// the first one saved.
+import { expect, openAs, primary, test, text, useWorld } from './support';
+import type { Page } from '@playwright/test';
+import type { GivenFile } from '../../packages/own-content/src/index';
+import { excel, given, p, picture, table, word } from '../../packages/own-content/test/files';
+import { expectOnScreen, orgHome, setup } from './setup-helpers';
+
+const world = useWorld();
+const PNG = new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR42mOI7r2GFTEMpAQAas5ToSn+RT4AAAAASUVORK5CYII=', 'base64'));
+
+const guide = (path: string, title: string, words: string) => word(path, [
+  p(title, 'Title'), p('Listen and picture it', 'H1'), p(words), picture('r1', 'The road'), p('Question: Who was the neighbor?', 'Q'),
+  p('Act it out', 'H1'), table([['Who', 'What he did'], ['Priest', 'Walked past']]), p('Say the story in your own words.')
+], { pictures: { 'road.png': PNG } });
+
+async function openPage(page: Page): Promise<void> {
+  const w = world();
+  await openAs(page, w, 'ADMIN');
+  await orgHome(page, w);
+  await setup(page);
+  await text(page, 'Reference material').click();
+  await text(page, 'Bring in our own content').click();
+}
+
+async function choose(page: Page, files: GivenFile[]): Promise<void> {
+  const chooser = page.waitForEvent('filechooser');
+  await text(page, 'Choose files').click();
+  await (await chooser).setFiles(await Promise.all(files.map(async (f) => ({ name: f.path, mimeType: 'application/octet-stream', buffer: Buffer.from(await f.read()) }))));
+}
+
+test('SETUP-094 Bring in our own content: files become guides, notes and key words, and the page shows what is not in the app @wide', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openPage(page);
+  await text(page, 'Upload files').click();
+  await choose(page, [
+    guide('Luke 10b.docx', 'The good neighbor (Luke 10:25-37)', 'A lawyer asked Jesus a hard question.'),
+    word('Lost and found.docx', [p('Lost and found', 'Title'), p('Listen', 'H1'), p('A shepherd looked for one sheep.')]),
+    excel('notes.xlsx', { Notes: [['Reference', 'Phrase', 'Note'], ['Luke 10:30', 'robbers', 'Men who steal.']] }),
+    given('words.csv', 'Term,Meaning\npriest,A man who serves in the temple\n'),
+    given('old.pdf', '%PDF')
+  ]);
+  await expectOnScreen(page, '2 documents', '2 spreadsheets', '1 file that the app can\'t show');
+
+  await primary(page).click();
+  await expectOnScreen(page, 'Not published', 'Your file · Luke 10b.docx', 'In the app', 'Study guides · 1', 'Notes · 1', 'Key words · 1');
+  // The box a question stands in says "Question", so the word is not said twice; as text, the file's own words stand alone.
+  await expect(text(page, 'Who was the neighbor?')).toBeVisible();
+  await page.getByRole('button', { name: 'Question: Who was the neighbor?' }).first().click();
+  await expectOnScreen(page, 'Shows as', 'Every paragraph like this');
+  await page.getByRole('button', { name: 'Text', exact: true }).click();
+  await expect(text(page, 'Who was the neighbor?')).toHaveCount(0);
+
+  await text(page, 'Is all our content in the app?').click();
+  await expectOnScreen(page, 'We can\'t see which passage these are about.', 'The app can\'t read PDF files. Upload the Word file that the PDF was made from.');
+  await text(page, 'Choose a passage').click();
+  await page.getByPlaceholder('Luke 10:25-37').fill('Luke 15:1-10');
+  await text(page, 'Use Luke 15:1-10').click();
+  // The last one placed closes the list.
+  await expect(text(page, 'We can\'t see which passage these are about.')).toHaveCount(0);
+  await expect(text(page, '1 part is not included')).toBeVisible();
+  await text(page, 'Leave out').click();
+  await expect(text(page, '0 parts are not included')).toBeVisible();
+  await expect(page.getByTestId('own-content-All content-out')).toHaveCount(0);
+
+  await primary(page).click();
+  await expectOnScreen(page, 'Nothing is in your library yet. Check what was made. Then publish it.', 'Study guides · 2', 'New');
+  await text(page, 'Publish 3 items').click();
+  await expect(text(page, 'Your content is in the app')).toBeVisible({ timeout: 60_000 });
+  await primary(page).click();
+  await expectOnScreen(page, `${world().orgName} · Study guides`, `${world().orgName} · Notes`, `${world().orgName} · Key words`);
+});
+
+test('SETUP-095 New files with the same rules need no choices @wide', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openPage(page);
+  await expectOnScreen(page, 'Upload files with the same rules');
+  await text(page, `${world().orgName} · Study guides`).click();
+  await choose(page, [guide('Luke 15b.docx', 'The lost son (Luke 15:11-32)', 'A man had two sons.')]);
+  await primary(page).click();
+  await expectOnScreen(page, 'Your file · Luke 15b.docx', 'Who was the neighbor?');
+  await expect(text(page, 'Who was the neighbor?')).toHaveCount(0);
+  await text(page, 'Is all our content in the app?').click();
+  await primary(page).click();
+  await expectOnScreen(page, 'New version', 'Keep what is already published');
+  await text(page, 'Publish 1 item').click();
+  await expect(text(page, 'Your content is in the app')).toBeVisible({ timeout: 60_000 });
+  await primary(page).click();
+  await text(page, `${world().orgName} · Study guides`).click();
+  await expectOnScreen(page, 'Version 2', '3 passages', 'The good neighbor (Luke 10:25-37)', 'The lost son (Luke 15:11-32)');
+});
+
+test('SETUP-096 On a phone, Bring in our own content says to use a computer', async ({ page }) => {
+  await openPage(page);
+  await expectOnScreen(page, 'Use a computer for this', 'Open LangQuest in a browser on a computer. Then open Reference material and choose Bring in our own content.');
+  await expect(text(page, 'Upload files')).toHaveCount(0);
+});

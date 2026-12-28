@@ -1,0 +1,18 @@
+{
+  "name": "@langquest-next/own-content",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./zip": "./src/zip.ts",
+    "./rules": "./src/rules.ts",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@langquest-next/core": "*"
+  },
+  "sideEffects": false
+}

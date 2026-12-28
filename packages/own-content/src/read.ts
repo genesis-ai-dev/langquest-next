@@ -1,0 +1,85 @@
+/** Any file an organization gives, read into parts (source.ts). */
+import { readCsv, readExcel, readJson } from './readTable';
+import { htmlParts, markdownParts } from './readText';
+import { readWord } from './readWord';
+import { extOf, isJunkFile, kindOfFile, namedByWords, problemOfType, type SourceFile } from './source';
+import { zipEntries, zipFile } from './zip';
+
+export interface GivenFile { path: string; bytes: number; read(): Promise<Uint8Array<ArrayBuffer>> }
+/** A file as read, and where to get the bytes of each picture, recording and video. */
+export interface ReadResult { files: SourceFile[]; media: Map<string, GivenFile> }
+
+/** The most one file may weigh (packages/core MAX_FILE_BYTES, the store's own limit). */
+export const MAX_GIVEN_BYTES = 50 * 1024 * 1024;
+
+/** The files of a zip archive as files of their own; anything else as it is. */
+export async function unpack(given: readonly GivenFile[]): Promise<GivenFile[]> {
+  const out: GivenFile[] = [];
+  for (const g of given) {
+    if (isJunkFile(g.path)) continue;
+    if (extOf(g.path) !== 'zip') { out.push(g); continue; }
+    let bytes: Uint8Array<ArrayBuffer>;
+    try {
+      bytes = await g.read();
+      const names = zipEntries(bytes).filter((e) => !e.name.endsWith('/') && !isJunkFile(e.name));
+      const dir = g.path.replace(/\.zip$/i, '');
+      // Read again when asked, so an archive of recordings is not held inflated.
+      for (const e of names) out.push({ path: `${dir}/${e.name}`, bytes: e.size, read: async () => { const b = await zipFile(bytes, e); return new Uint8Array(b); } });
+    } catch { out.push(g); }
+  }
+  return out;
+}
+
+const words = (b: Uint8Array) => {
+  // Windows programs save text as UTF-16 with a mark at its start.
+  const enc = b[0] === 0xff && b[1] === 0xfe ? 'utf-16le' : b[0] === 0xfe && b[1] === 0xff ? 'utf-16be' : 'utf-8';
+  return new TextDecoder(enc).decode(b);
+};
+
+const sha256 = async (b: Uint8Array<ArrayBuffer>) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('');
+
+/**
+ * One file (not a zip archive), read. A file that cannot be read is a file
+ * with a `problem`, never an error; `opens` says whether the host can draw a
+ * picture, so one that it cannot is counted, not found when it is published.
+ */
+export async function readGiven(g: GivenFile, opens?: (bytes: Uint8Array<ArrayBuffer>) => Promise<boolean>): Promise<ReadResult> {
+  const r = await readAny(g);
+  const files: SourceFile[] = [];
+  for (const f of r.files) {
+    // The same picture in a document and beside it is one picture.
+    const from = f.kind === 'picture' && !f.problem ? r.media.get(f.path) : undefined;
+    const bytes = from ? await from.read() : undefined;
+    const broken = bytes && opens && !(await opens(bytes));
+    if (broken) r.media.delete(f.path);
+    files.push({ ...f, parts: namedByWords(f.path, f.parts), ...(broken ? { problem: 'broken' as const } : bytes ? { hash: await sha256(bytes) } : {}) });
+  }
+  return { files, media: r.media };
+}
+
+async function readAny(g: GivenFile): Promise<ReadResult> {
+  const kind = kindOfFile(g.path);
+  const media = new Map<string, GivenFile>();
+  const base: SourceFile = { path: g.path, kind, bytes: g.bytes, parts: [] };
+  if (kind === 'other') return { files: [{ ...base, problem: problemOfType(g.path) }], media };
+  if (g.bytes > MAX_GIVEN_BYTES) return { files: [{ ...base, problem: 'too_big' }], media };
+  if (g.bytes === 0) return { files: [{ ...base, problem: 'empty' }], media };
+  if (kind !== 'document' && kind !== 'table') { media.set(g.path, g); return { files: [base], media }; }
+  try {
+    const bytes = await g.read();
+    const ext = extOf(g.path);
+    if (ext === 'docx') {
+      const r = await readWord(g.path, bytes);
+      for (const m of r.inside) if (!m.file.problem) media.set(m.file.path, { path: m.file.path, bytes: m.bytes.length, read: async () => new Uint8Array(m.bytes) });
+      return { files: [r.file, ...r.inside.map((m) => m.file)], media };
+    }
+    if (ext === 'xlsx') return { files: await readExcel(g.path, bytes), media };
+    const text = words(bytes);
+    if (ext === 'json') return { files: readJson(g.path, g.bytes, JSON.parse(text)), media };
+    if (ext === 'csv' || ext === 'tsv') return { files: [readCsv(g.path, g.bytes, text)], media };
+    const parts = ext === 'html' ? htmlParts(g.path, text) : markdownParts(g.path, text);
+    return { files: [{ ...base, parts, ...(parts.length ? {} : { problem: 'empty' as const }) }], media };
+  } catch {
+    return { files: [{ ...base, problem: 'broken' }], media };
+  }
+}

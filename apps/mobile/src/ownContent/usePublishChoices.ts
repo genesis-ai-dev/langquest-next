@@ -1,0 +1,30 @@
+// Publish's choices (docs/own-content.md): the names, what to leave out this
+// time, whom it is offered to and shared with, and the sending itself.
+import { useState } from 'react';
+import { failureMessage } from '../diagnostics/report';
+import type { Holds } from './publishContent';
+import type { OwnContent } from './useOwnContent';
+import { holdsName } from './words';
+
+/** The page's choices, kept by the page so its footer can publish them. */
+export function usePublishChoices(own: OwnContent, orgName: string, toast: (message: string, tone?: 'problem') => void) {
+  const [names, setNames] = useState<Partial<Record<Holds, string>>>({});
+  const [skip, setSkip] = useState<readonly Holds[]>([]);
+  const [keep, setKeep] = useState(true);
+  const [offer, setOffer] = useState(true);
+  const [share, setShare] = useState(false);
+  const [sending, setSending] = useState<{ done: number; total: number } | null>(null);
+  const made = own.made;
+  const counts: Record<Holds, number> = { guides: made?.docs.guides.length ?? 0, notes: made?.built.notes.length ?? 0, questions: made?.built.questions.length ?? 0, words: made?.built.words.length ?? 0 };
+  const has = (Object.keys(counts) as Holds[]).filter((h) => counts[h] > 0);
+  const nameOf = (h: Holds) => names[h] ?? own.lib.item(own.from?.items[h] ?? '')?.name ?? `${orgName} · ${holdsName(h)}`;
+  const chosen = has.filter((h) => !skip.includes(h));
+  const publish = () => {
+    setSending({ done: 0, total: 0 });
+    own.publish({ titles: Object.fromEntries(chosen.map((h) => [h, nameOf(h).trim() || holdsName(h)])), keep, share, offer, onProgress: (done, total) => setSending({ done, total }) })
+      .catch((e: unknown) => toast(failureMessage('own content publish', e), 'problem'))
+      .finally(() => setSending(null));
+  };
+  return { counts, has, nameOf, chosen, skip, setSkip, setNames, keep, setKeep, offer, setOffer, share, setShare, sending, publish };
+}
+export type PublishChoices = ReturnType<typeof usePublishChoices>;

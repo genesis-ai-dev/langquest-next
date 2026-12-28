@@ -1,0 +1,25 @@
+# packages/own-content
+
+An organization's own files, read and made into the app's guides, notes,
+questions and key words by rules it can save, and counted, so that an admin
+sees what is in the app and what is not (`docs/own-content.md`).
+
+- Pure TypeScript: no network, no DOM and no storage. The web page runs it in
+  the browser (`apps/mobile/src/ownContent`), and nothing leaves the browser
+  until the admin publishes. The one thing it needs of its host is
+  `DecompressionStream`, for a Word or Excel file, which is an archive.
+- It may import `packages/core` and nothing else of ours.
+- The order is always: files → `readGiven` (`read.ts`) → `ContentRules`, read
+  off the files by `guessRules` or kept from last time (`rules.ts`) →
+  `buildContent` → `contentDocs` → `countContent`. The same files and rules
+  give the same documents, so no person and no assistant has to look at a
+  second upload.
+- A part's id (`source.ts`) comes from its words, not its place, so a choice
+  about a paragraph still holds in the next edition of its file.
+- `countContent` looks for the words in the documents that were made, not in
+  what the build says it did: a fault in the build shows as red. Do not make it
+  trust the trace.
+- `rules.ts` is a stored shape (`contentRules@1`, `content_rules.rules`): add
+  to it, never change what a field means.
+- Step ids come from the step's title and stay the same on each upload, because
+  notes and "done" marks hang on them.

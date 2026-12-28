@@ -8,7 +8,7 @@ import { join } from 'node:path';
  * `partition` in a new file is the old model returning by habit.
  */
 
-const ROOTS = ['packages/core/src', 'packages/sync/src', 'packages/v2-import/src', 'apps/mobile/src', 'apps/mobile/App.tsx', 'apps/web/worker', 'server', 'supabase/migrations', 'scripts'];
+const ROOTS = ['packages/core/src', 'packages/sync/src', 'packages/v2-import/src', 'packages/own-content/src', 'apps/mobile/src', 'apps/mobile/App.tsx', 'apps/web/worker', 'server', 'supabase/migrations', 'scripts'];
 const SKIP = new Set(['node_modules', 'scripts/vocabulary.test.ts']);
 
 /** "partition", "lane" or "project" as a word or a camelCase part, singular or plural. */

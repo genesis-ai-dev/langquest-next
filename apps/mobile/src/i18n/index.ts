@@ -5,7 +5,8 @@
 // catalogs beside it hold the same keys. Three parts keep their words apart,
 // under the same rules: the disguise (src/disguise/i18n), nearby sync
 // (src/nearby/i18n), which the web loads only with its screens, and backups
-// (src/backup/i18n), which it loads only with their fold. apps/mobile/test/i18n.test.ts
+// (src/backup/i18n), which it loads only with their fold. So does the web's
+// Bring in our own content (src/ownContent/i18n). apps/mobile/test/i18n.test.ts
 // fails on a word written straight into the code, a key used but missing,
 // a key no code uses, or a catalog that lacks or adds keys.
 //

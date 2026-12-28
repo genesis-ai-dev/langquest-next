@@ -361,7 +361,8 @@
     "give_app": "Mpe mtu programu",
     "key_word_fields": "Vipengele vya maneno muhimu",
     "shared_key_words": "Maneno muhimu ya pamoja",
-    "shared_key_word": "Neno muhimu la pamoja"
+    "shared_key_word": "Neno muhimu la pamoja",
+    "own_content": "Leta maudhui yetu wenyewe"
   },
   "native": {
     "microphone": "LangQuest hurekodi sauti yako ili kutafsiri vifungu.",
@@ -8815,6 +8816,16 @@
       "help": "Hufungua swichi za vitu vinavyopakuliwa kwa matumizi nje ya mtandao pamoja na vifungu unavyofanyia kazi.",
       "sub": "Vifungu ulivyoombwa na vile ulivyovifanyia kazi hupakuliwa vyenyewe kwa matumizi nje ya mtandao. Huchukua vilivyowashwa hapa, na orodha ya upakuaji ujao huanzia hapa. Mtandaoni, vyote bado hufunguka.",
       "note": "Kitabu ulichokwisha kupakua huhifadhi orodha yake. Ibadilishe kwenye kitabu."
+    }
+  },
+  "ownContent": {
+    "row": {
+      "sub": "Miongozo, madokezo, picha, rekodi na maneno muhimu ambayo tayari unayo",
+      "help": "Hufungua ukurasa unaogeuza faili za shirika lako kuwa miongozo, madokezo na maneno muhimu kwenye programu. Unahitaji kompyuta."
+    },
+    "phone": {
+      "title": "Tumia kompyuta kwa hili",
+      "body": "Fungua LangQuest kwenye kivinjari cha kompyuta. Kisha fungua Nyenzo za Marejeo na uchague Leta maudhui yetu wenyewe."
     }
   }
 }

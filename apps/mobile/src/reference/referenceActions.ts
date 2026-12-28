@@ -16,7 +16,7 @@ import { timingPublication, type TimingPublication, type TimingResultRow } from 
  * The hash of this organization's versification with `code` ("eng"): one
  * it has, else LangQuest's, followed now so documents may depend on it.
  */
-async function versificationHash(lib: ReturnType<typeof useLibrary>, code: string, shared: SharedItem[]): Promise<string> {
+export async function versificationHash(lib: ReturnType<typeof useLibrary>, code: string, shared: SharedItem[]): Promise<string> {
   const own = lib.items('versification').filter((v) => v.current && !v.archived);
   const docs = await loadDocs(lib.orgId, own.map((v) => v.current)).catch(() => new Map<string, LibraryDoc>());
   const hit = own.find((v) => (docs.get(v.current!) as VersificationDoc | undefined)?.code === code);

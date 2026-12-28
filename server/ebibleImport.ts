@@ -18,7 +18,7 @@ import { docFits, keepVersification, libraryVersification, rpc, RunDocs, SourceB
 import { languoidOf, withLanguoid } from './languoidLink';
 import type { Cursor, ImportDeps, ImportedItem, OpenRun } from './publisherImport';
 import type { LastVerses } from './bibleNumberings';
-import { zipEntries, zipFile } from './zipRead';
+import { zipEntries, zipFile } from '@langquest-next/own-content/zip';
 
 /** How long a step keeps eBible's list of Bibles (0.7 MB) before reading it again. */
 const EBIBLE_CATALOG_MS = 10 * 60 * 1000;

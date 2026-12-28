@@ -123,6 +123,11 @@ export function ReferenceHomePage({ ctx }: { ctx: Ctx }) {
       <SectionLabel label={withCount(t('config.reference.libraryOrg'), materials.length)} />
       <Capped items={materials} render={libraryRow}
         empty={t('config.reference.libraryEmpty')} />
+      {mayWrite && !own ? (
+        <Group>
+          <Row testID="own-content" icon="upload" label={t('screens.own_content')} sub={t('ownContent.row.sub')} help={t('ownContent.row.help')} last onPress={() => ctx.go('own_content')} />
+        </Group>
+      ) : null}
       <ImportRows ctx={ctx} canManage={mayWrite} orgName={orgName(ctx)} />
       <MoveOffers ctx={ctx} kinds={['material']} canManage={mayWrite} />
       <SharedItems ctx={ctx} lib={lib} shared={shared} canManage={mayWrite}

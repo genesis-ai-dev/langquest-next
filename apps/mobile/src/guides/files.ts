@@ -140,7 +140,7 @@ export function mediaKindFor(kind: PickKind, panel: 'media' | 'map'): StudyMedia
 // ---- for any library material with audio or pictures (notes for translators, later) ----
 
 /** Send one file to the organization's guide files, tallied as a `guide` upload of the organization. */
-function uploadGuideFile(orgId: string, f: StoredFile, store: BlobStore): Promise<number> {
+export function uploadGuideFile(orgId: string, f: StoredFile, store: BlobStore): Promise<number> {
   return timedTransfer('up', { orgId, streamId: ORG_STREAM, src: 'guide' }, async (timings) => {
     await uploadBlob(orgId, ORG_STREAM, f, store, timings);
     // Now one of the organization's guide files: a teammate may be given it as a library file.

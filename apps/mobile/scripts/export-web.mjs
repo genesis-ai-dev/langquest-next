@@ -59,14 +59,15 @@ if (!supabaseUrl) throw new Error(`.env.${env} has no EXPO_PUBLIC_SUPABASE_URL`)
 
 // The other languages' words, fetched by a browser when someone picks one
 // (src/i18n/catalogs.web.ts), so a first visit downloads English only. Nearby
-// sync's words (src/nearby/i18n) and backups' (src/backup/i18n) join each
+// sync's words (src/nearby/i18n), backups' (src/backup/i18n) and those of an
+// organization's own content (src/ownContent/i18n) join each
 // file, since the web bundles only their English, with the screens that show
 // them (src/nearby/nearbyWords.web.ts, src/backup/backupWords.web.ts).
 // Joined section by section (mergeWords.cjs): two of them hold words under "offline".
 // The app asks for them by the words' own id (EXPO_PUBLIC_WORDS_ID), not the
 // build's, so a deploy that changed no words leaves a browser the file it has.
 const catalogs = path.join(app, 'src/i18n');
-const wordsApart = ['src/nearby/i18n', 'src/backup/i18n'].map((dir) => path.join(app, dir));
+const wordsApart = ['src/nearby/i18n', 'src/backup/i18n', 'src/ownContent/i18n'].map((dir) => path.join(app, dir));
 const wordFiles = fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') && f !== 'en.json').sort().map((name) => {
   const words = JSON.parse(fs.readFileSync(path.join(catalogs, name), 'utf8'));
   for (const file of wordsApart.map((dir) => path.join(dir, name))) {

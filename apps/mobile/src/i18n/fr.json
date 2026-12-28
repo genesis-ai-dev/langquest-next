@@ -363,7 +363,8 @@
     "give_app": "Donner l’application",
     "key_word_fields": "Champs des mots clés",
     "shared_key_words": "Mots clés partagés",
-    "shared_key_word": "Mot clé partagé"
+    "shared_key_word": "Mot clé partagé",
+    "own_content": "Apporter notre propre contenu"
   },
   "native": {
     "microphone": "LangQuest enregistre votre voix pour traduire des passages.",
@@ -9182,6 +9183,16 @@
       "help": "Ouvre les interrupteurs de ce qui se télécharge pour le hors-ligne avec les passages sur lesquels vous travaillez.",
       "sub": "Les passages qu’on vous a demandés et ceux sur lesquels vous avez travaillé se téléchargent tout seuls pour le hors-ligne. Ils prennent ce qui est activé ici, et la liste du prochain téléchargement part de là. En ligne, tout s’ouvre toujours.",
       "note": "Un livre déjà téléchargé garde sa propre liste. Changez-la sur le livre."
+    }
+  },
+  "ownContent": {
+    "row": {
+      "sub": "Guides, notes, images, enregistrements et mots clés que vous avez déjà",
+      "help": "Ouvre la page qui transforme les fichiers de votre organisation en guides, notes et mots clés dans l’application. Il vous faut un ordinateur."
+    },
+    "phone": {
+      "title": "Utilisez un ordinateur pour cela",
+      "body": "Ouvrez LangQuest dans le navigateur d’un ordinateur. Ouvrez ensuite Documents de référence et choisissez Apporter notre propre contenu."
     }
   }
 }

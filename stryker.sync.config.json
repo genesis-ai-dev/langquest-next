@@ -51,8 +51,10 @@
     "reports",
     ".stryker-tmp",
     "packages/v2-import",
+    "packages/own-content",
     "apps/**",
-    "packages/v2-import/**"
+    "packages/v2-import/**",
+    "packages/own-content/**"
   ],
   "ignoreStatic": true
 }
