@@ -90,7 +90,13 @@ export const chooseReferenceMaterial: Tutorial = {
       tap: true,
       until: (page) => button(page, 'Use English').waitFor({ state: 'hidden', timeout: 10_000 }),
       stay: 1,
-      offCamera: toastGone
+      offCamera: async (page) => {
+        await toastGone(page);
+        // By now the Bibles list has scrolled away above, so its open heading says "Hide" over no Bible:
+        // it is closed before the last step.
+        await id(page, 'material-source').click();
+        await toggle(page, 'Berean Standard Bible, read by Frederick Surrey').waitFor({ state: 'hidden', timeout: 10_000 });
+      }
     },
     {
       screen: 'reference_home',
