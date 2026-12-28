@@ -3645,6 +3645,7 @@
       "opensPicture": "เปิดรูปภาพ",
       "answer": "ตอบ",
       "answerNote": "คำตอบ",
+      "noLongerHere": "ไม่มีในคู่มือแล้ว: “{{words}}”",
       "picture": "รูปภาพ: {{title}}",
       "help": {
         "question": "คำถาม",

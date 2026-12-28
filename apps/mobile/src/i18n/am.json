@@ -3760,6 +3760,7 @@
       "opensPicture": "ስዕሉን ይከፍታል",
       "answer": "ይመልሱ",
       "answerNote": "መልስ",
+      "noLongerHere": "አሁን በመመሪያው ውስጥ የለም፦ “{{words}}”",
       "picture": "ስዕል፦ {{title}}",
       "help": {
         "question": "ጥያቄ",

@@ -3760,6 +3760,7 @@
       "opensPicture": "तस्वीर खोलता है",
       "answer": "जवाब",
       "answerNote": "जवाब",
+      "noLongerHere": "अब गाइड में नहीं है: “{{words}}”",
       "picture": "तस्वीर: {{title}}",
       "help": {
         "question": "एक सवाल",

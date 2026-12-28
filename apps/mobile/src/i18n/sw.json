@@ -3760,6 +3760,7 @@
       "opensPicture": "Hufungua picha",
       "answer": "Jibu",
       "answerNote": "Jibu",
+      "noLongerHere": "Haipo tena kwenye mwongozo: “{{words}}”",
       "picture": "Picha: {{title}}",
       "help": {
         "question": "Swali",

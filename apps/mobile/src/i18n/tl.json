@@ -3760,6 +3760,7 @@
       "opensPicture": "Binubuksan ang larawan",
       "answer": "Sagot",
       "answerNote": "Sagot",
+      "noLongerHere": "Wala na sa gabay: “{{words}}”",
       "picture": "Larawan: {{title}}",
       "help": {
         "question": "Isang tanong",

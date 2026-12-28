@@ -4220,6 +4220,7 @@
       "opensPicture": "يفتح الصورة",
       "answer": "أجب",
       "answerNote": "إجابة",
+      "noLongerHere": "لم يعد في الدليل: «{{words}}»",
       "picture": "صورة: {{title}}",
       "help": {
         "question": "سؤال",

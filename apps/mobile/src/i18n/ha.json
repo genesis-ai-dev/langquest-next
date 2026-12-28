@@ -3760,6 +3760,7 @@
       "opensPicture": "Yana buɗe hoton",
       "answer": "Amsa",
       "answerNote": "Amsa",
+      "noLongerHere": "Ba ya cikin jagorar yanzu: “{{words}}”",
       "picture": "Hoto: {{title}}",
       "help": {
         "question": "Tambaya",

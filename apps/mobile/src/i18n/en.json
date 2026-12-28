@@ -3760,6 +3760,7 @@
       "opensPicture": "Opens the picture",
       "answer": "Answer",
       "answerNote": "Answer",
+      "noLongerHere": "No longer in the guide: “{{words}}”",
       "picture": "Picture: {{title}}",
       "help": {
         "question": "A question",

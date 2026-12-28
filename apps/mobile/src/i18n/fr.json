@@ -3875,6 +3875,7 @@
       "opensPicture": "Ouvre l’image",
       "answer": "Répondre",
       "answerNote": "Réponse",
+      "noLongerHere": "N’est plus dans le guide : « {{words}} »",
       "picture": "Image : {{title}}",
       "help": {
         "question": "Une question",
