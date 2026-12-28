@@ -2,7 +2,7 @@
 
 Kind: reference
 
-Other apps, AI agents and people without an account can take part in a translation's review. Why it is built this way: `docs/decisions.md` 70 (tokens), 72 (reviews, releases, review links), 79 (external values), 85 (the passage list), 86 (the OpenAPI document), 101 (webhooks and the change feed), 109 (a listening app's approved audio) and 188 (when the server received each thing, and when LangQuest v2's did), and `docs/decisions/2026-12-01-a-token-can-do-an-admins-work.md` (the admin controls).
+Other apps, AI agents and people without an account can take part in a translation's review. Why it is built this way: `docs/decisions.md` 70 (tokens), 72 (reviews, releases, review links), 79 (external values), 85 (the passage list), 86 (the OpenAPI document), 101 (webhooks and the change feed), 109 (a listening app's approved audio) and 188 (when the server received each thing, and when LangQuest v2's did), `docs/decisions/2026-12-01-a-token-can-do-an-admins-work.md` (the admin controls) and `docs/decisions/2026-12-28-the-api-takes-files-and-whole-sets.md` (files and whole sets).
 
 - **Partner apps and agents** use an access token. They read passages, record reviews, report where a version is published, and store values of their own with a language. With a `manage:` scope they also change what an admin changes in the app: languages, content templates, review flows, reference material and key words ([Admin controls](#admin-controls)).
 - **Anyone with a review link** (`/r/<code>`, shared on WhatsApp, say) can hear one version and answer, with any name.
@@ -276,7 +276,27 @@ The rules:
 - **A change names only what differs.** Asking for what is already so writes nothing and answers `changed: false`. Every change answers `{ changed, events, … }` with the thing as it now is.
 - **Nothing is deleted.** A library item is put away (`archived`), a passage or book is hidden, a shared key word is archived. Hiding a book hides its passages, and showing it brings back the passages its content template's version has.
 - **A request's fields are checked.** A field the operation does not have is refused (`400 bad_request`, with the field's name), so a misspelled field is never a change left out.
-- **Text only.** Spoken examples of a key word and recordings in reference material are made in the app.
+- **Pictures, videos and audio** go in reference material by hash: [Files and whole sets](#files-and-whole-sets). Spoken examples of a team's own key word are recorded in the app.
+
+### Files and whole sets
+
+Reference material can hold pictures, videos and audio, and a set can hold thousands of guides. Send the smallest things first, because each names the ones before it by hash:
+
+```bash
+# 1. Each file, named by the SHA-256 of its bytes.   → { "file": { "hash": "9f86…", "format": "jpg", "bytes": 48213 } }
+curl -T well.jpg -H "$T" $B/files/$(sha256sum well.jpg | cut -d' ' -f1).jpg
+# 2. The guides, up to 200 at a time. Put each file's object where a guide names it.   → { "documents": [{ "hash": "3b1c…", "format": "study@2" }] }
+curl -X POST -H "$T" -H "$J" $B/library/documents -d '{"documents":[{"format":"study@2","title":"Ruth 1:1-7",…}]}'
+# 3. The set, as one library item that names the guides.
+curl -X POST -H "$T" -H "$J" $B/library -d '{"kind":"material","name":"Our guides","document":{"format":"collection@1",…}}'
+```
+
+- **A file** is `jpg`, `png`, `webp`, `gif`, `mp4`, `webm`, `m4a`, `mp3`, `wav`, `ogg` or `aac`, at most 50 MB. It needs `manage:reference`. Bytes that do not match the name are refused (`422 wrong_hash`). The app shows a file as the format its name says. Phones play `mp4`, `m4a` and `mp3` everywhere, so prefer those.
+- **A smaller copy for phones** is optional: store a JPEG or an MP4 as a second file, and put its hash in the same object as `lowHash`.
+- **Where a document names a file:** a guide's steps, words and media (`study@2`), a key-word list's words (`material@1`), a verse note's picture and audio (`helpBook@1`), a dictionary's articles (`dictionaryPart@1`). `docs/library.md` and `packages/core/src/libraryDocs.ts` have the formats.
+- **Documents stored with `POST /library/documents` show nowhere** until an item's document names them. All of a request's documents are stored or none, and sending them again is harmless.
+- **Organizations that follow or copy the item** open its files too.
+- **PDF and Word files are not taken:** the app has no page that shows one. Send their text as `material@1`.
 
 ### Sending a change twice
 
@@ -290,7 +310,7 @@ One call writes a change whole or not at all. A change of more than 400 events (
 
 | Area | Operations | Scope for a change |
 | --- | --- | --- |
-| The library | `GET /library`, `GET /library/{itemId}`, `POST /library`, `POST /library/{itemId}/versions`, `PATCH /library/{itemId}` | the item's kind: `manage:templates` (template, versification, names), `manage:flows` (flow), `manage:reference` (material; also `recommended`) |
+| The library | `GET /library`, `GET /library/{itemId}`, `POST /library`, `POST /library/documents`, `POST /library/{itemId}/versions`, `PATCH /library/{itemId}`, `PUT /files/{sha256}.{ext}` | the item's kind: `manage:templates` (template, versification, names), `manage:flows` (flow), `manage:reference` (material and files; also `recommended`) |
 | Languages | `POST /languages`, `PATCH /languages/{languageId}`, `GET /clusters`, `POST /clusters`, `PATCH /clusters/{clusterId}` | `manage:languages`; a new language also needs `manage:templates` and `manage:flows` |
 | A language's settings | `GET /languages/{languageId}/settings` | (a read) |
 | Content template | `PUT /languages/{languageId}/template` (choose one, or a newer version), `PATCH /languages/{languageId}/template` (hide, show, book names) | `manage:templates` |
@@ -298,17 +318,17 @@ One call writes a change whole or not at all. A change of more than 400 events (
 | Reference material | `PATCH /languages/{languageId}/reference`, `GET` and `PATCH /languages/{languageId}/reference/passages/{unitId}`, `POST /languages/{languageId}/materials`, `PATCH /languages/{languageId}/materials/{materialId}` | `manage:reference` |
 | Key words | `GET` and `POST /languages/{languageId}/key-words`, `GET` and `PATCH /languages/{languageId}/key-words/{termId}`, `PATCH /languages/{languageId}/key-word-fields`, `GET` and `POST /key-words`, `PATCH /key-words/{termId}`, `PATCH /key-word-fields` | `manage:key_words` |
 
-- **A library document** is JSON in the format of its kind (`docs/library.md`): `template@2`, `flow@1`, `material@1`, `versification@1`, `names@1`. LangQuest fills in `deps`. It is at most 4 MB. `ifCurrent` on a new version refuses it (`409 not_current`) when someone else published since you read.
+- **A library document** is JSON in the format of its kind (`docs/library.md`): `template@2`, `flow@1`, `versification@1`, `names@1`, and for reference material `material@1`, `study@2`, `collection@1`, `helps@1`, `source@1`, `dictionary@1` and their parts. LangQuest fills in `deps`. It is at most 4 MB. `ifCurrent` on a new version refuses it (`409 not_current`) when someone else published since you read.
 - **A language keeps the version of a content template it chose** until `PUT …/template` chooses another. Passages the new version adds are added, and passages it no longer has are hidden.
 - **A review flow from the library is copied** into the language, which then owns its steps.
 - **A unit id holds slashes.** Send it URL-encoded or as it is: it is the rest of the path.
 - **A key word keeps its history.** Ways and notes are added, never taken away. A way may be said instead of an older one: send `insteadOf` (the older way's `wayId`) and `unitIds`, the passages whose newest version gets a key mark until it is recorded again or kept. The API does not search the passages for the word; the app lists them from the key word's page. A way already there takes `insteadOf` too. Each way lists the older ways it is said instead of (`insteadOf`). `values` set fields that hold one value (`definition`, `properNoun`, `status`), `items` put one item of a field that holds several on or off (`otherForms`).
-- **Not here yet:** people (members, roles, invites, who is on a check), the organization's name and license, audio, and copying or following another organization's library item.
+- **Not here yet:** people (members, roles, invites, who is on a check), the organization's name and license, and copying or following another organization's library item.
 
 ### Limits
 
 - The 600 writes an hour of every token, counted by request.
-- 60 library documents an hour for one token.
+- 5,000 library documents and 5,000 files an hour for one token, and 200 documents in one request.
 - 200 entries in one list of a request, and 30 steps in a review flow.
 - A request body of at most 1 MB, and 6 MB for an admin control or an MCP call. The server stops reading a larger body and refuses it.
 - A token's changes count toward its person's allowance for a day, with their phone's (`429 daily_limit`).
@@ -422,7 +442,8 @@ The device endpoints use OAuth's error codes.
 | MCP | `apps/web/worker/agent/mcp.ts` |
 | Admin controls: the operations, their schemas, what each does, what they answer | `apps/web/worker/agent/adminOps.ts`, `adminSchemas.ts` (checked by `adminSchema.ts`), `adminBuild.ts`, `adminView.ts`; organization events from core's `orgCommands.ts`, as the app builds them |
 | Admin controls: scopes, and writing a change (ids, clock, pages, refusals) | `apps/web/worker/agent/adminScopes.ts`, `admin.ts`; `adminStore` in `store.ts` |
-| Admin controls in the database: scopes, the end date, the token's door | `supabase/migrations/20261201010000_api_admin.sql` (`append_events_for_token`, `library_put_document_for_token`, `library_documents_for_token`), `server/apiAdminSmoke.sql` |
+| Admin controls in the database: scopes, the end date, the token's door | `supabase/migrations/20261201010000_api_admin.sql` (`append_events_for_token`, `library_documents_for_token`), `20261228170000_api_files_and_documents.sql` (`library_put_documents_for_token`), `server/apiAdminSmoke.sql` |
+| Files: the upload, and a follower finding its publisher's file | `apps/web/worker/agent/files.ts`, `apps/web/worker/blobs.ts` (`store`, `readableAt`), `library_file_home` in `20261228170000_api_files_and_documents.sql` |
 | `/connect` | `apps/web/worker/agent/connectPage.ts` |
 | Voice note checks | `apps/web/worker/agent/voice.ts` |
 | Tables (service role only) | `supabase/migrations/20261008000000_api_tokens.sql`, `20261008140000_review_links_releases.sql`, `20261013120000_api_webhooks.sql` (also the poke) |

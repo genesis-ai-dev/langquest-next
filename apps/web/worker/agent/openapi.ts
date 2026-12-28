@@ -1,6 +1,7 @@
 import { EXTERNAL_KEY_MAX, KIND_STATES } from '@langquest-next/core';
 import { LINK_DAYS, LINK_MAX_DAYS } from './links';
-import { UPLOADS_PER_HOUR, WRITES_PER_HOUR } from './org';
+import { FILES_PER_HOUR, UPLOADS_PER_HOUR, WRITES_PER_HOUR } from './org';
+import { FILE_FORMATS, FILE_MAX_MB, FILE_TYPES } from './files';
 import { ADMIN_TOKEN_DAYS, ADMIN_TOKEN_MAX_DAYS, SCOPE_TEXT, SCOPES, TOKEN_PREFIX } from './tokens';
 import { DOCUMENTS_PER_HOUR, EVENTS_PER_APPEND } from './admin';
 import { ADMIN_OPS, PATH_PARAMS, pathParams } from './adminOps';
@@ -46,6 +47,9 @@ const json = (schema: Schema, description: string) => ({ description, content: {
 const body = (schema: Schema, description?: string) => ({ required: true, ...(description ? { description } : {}), content: { 'application/json': { schema } } });
 
 const ERRORS = { default: json(ref('Error'), 'An error: what happened in words, and a short code. The status says what kind (see the descriptions).') };
+
+/** The tag on every admin control: settings, the library and key words (adminOps.ts). */
+const ADMIN_TAG = 'Admin';
 
 const LANGUAGE_ID = { name: 'languageId', in: 'path', required: true, schema: text(), description: 'A languageId from GET /languages.' };
 const UNIT_ID = {
@@ -372,6 +376,16 @@ function paths(): Record<string, Schema> {
         responses: { 200: json(ref('WriteResult'), 'Recorded; passage shows it.'), ...ERRORS }
       }
     },
+    '/files/{fileName}': {
+      put: {
+        ...auth, operationId: 'uploadFile', tags: [ADMIN_TAG],
+        parameters: [{ name: 'fileName', in: 'path', required: true, schema: text(undefined, { pattern: `^[0-9a-f]{64}\\.(${FILE_FORMATS.join('|')})$` }), description: 'The SHA-256 of the file\'s bytes in lowercase hex, a dot, and its format, such as 9f86…0a08.jpg.' }],
+        summary: 'Store a picture, a video or audio for the library\'s documents to name. Needs manage:reference.',
+        description: `The body is the file's bytes, at most ${FILE_MAX_MB} MB, with Content-Length. Name it in a document by the answer's hash, format and bytes (docs/library.md, MediaRef). The bytes must match the name (422 wrong_hash). Sending a file again is harmless. A token uploads at most ${FILES_PER_HOUR} files an hour.`,
+        requestBody: { required: true, content: Object.fromEntries(FILE_TYPES.map((t) => [t, { schema: text(undefined, { format: 'binary' }) }])) },
+        responses: { 200: json(obj({ file: obj({ hash: text(), format: text(undefined, { enum: [...FILE_FORMATS] }), bytes: int() }) }), 'Stored. Put this object where a document names the file.'), ...ERRORS }
+      }
+    },
     '/languages/{languageId}/voice-notes': {
       put: {
         ...auth, operationId: 'uploadVoiceNote', parameters: [LANGUAGE_ID],
@@ -508,10 +522,6 @@ const WEBHOOK_TEXT: Record<(typeof WEBHOOK_EVENTS)[number], string> = {
   'token.revoked': 'The token was revoked or expired; this is the webhook\'s last delivery.'
 };
 
-/** The document, with the address it is served from. */
-/** The tag on every admin control: settings, the library and key words (adminOps.ts). */
-const ADMIN_TAG = 'Admin';
-
 const IDEMPOTENCY_KEY = {
   name: 'Idempotency-Key', in: 'header', schema: text(undefined, { maxLength: 200 }),
   description: 'A key you choose for this change, such as a UUID. The same request sent again with the same key writes nothing twice, so a request that timed out is safe to send again. Without one, every request is a new change.'
@@ -542,6 +552,7 @@ function allPaths(): Record<string, Schema> {
   return out;
 }
 
+/** The document, with the address it is served from. */
 export function openApi(origin: string): Schema {
   return {
     openapi: '3.1.0',
@@ -564,7 +575,7 @@ export function openApi(origin: string): Schema {
       description: 'Settings, the library and key words: what an admin changes in the app. A read needs the read scope or any manage: scope. A change needs the manage: scope of its area, '
         + 'and its person must be able to make that change in the app today (403 scope, reach or privilege otherwise). A change that is already so writes nothing (changed: false). '
         + `A token with a manage: scope ends: after ${ADMIN_TOKEN_DAYS} days when no end is named, ${ADMIN_TOKEN_MAX_DAYS} at most. `
-        + `A token makes at most ${WRITES_PER_HOUR} changes and stores at most ${DOCUMENTS_PER_HOUR} library documents an hour (429 rate_limited). `
+        + `A token makes at most ${WRITES_PER_HOUR} changes and stores at most ${DOCUMENTS_PER_HOUR} library documents and ${FILES_PER_HOUR} files an hour (429 rate_limited). `
         + `A change of more than ${EVENTS_PER_APPEND} events is written in parts (502 or 4xx partly_written says how to finish it).`
     }],
     paths: allPaths(),
