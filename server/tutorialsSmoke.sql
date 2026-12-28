@@ -126,7 +126,12 @@ do $$ declare v jsonb; up_en text := 'dQw4w9WgXcQ'; up_es text := 'Esp4n0l_es0';
   assert public.ops_tutorial_rated(up_en, repeat('e', 64), 1, 'An icon is new.', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/1'), 'kept';
   v := public.ops_tutorials_due(10);
   assert v->0->>'language' = 'es' and v->1->>'language' = 'en', format('untrue before a small difference: %s', v);
+  update ops.tutorial_truth set rated_at = ops.tutorial_truth_from();
   assert public.ops_tutorials_unrated(10) = '[]'::jsonb, 'nothing more to compare';
+  -- An answer to the question before the last change: the 1 is asked again, the 3 stays.
+  update ops.tutorial_truth set rated_at = ops.tutorial_truth_from() - interval '1 minute';
+  v := public.ops_tutorials_unrated(10);
+  assert jsonb_array_length(v) = 1 and v->0->>'youtubeId' = up_en, format('a small difference is compared again: %s', v);
   -- Both untrue: the views decide.
   assert public.ops_tutorial_rated(up_en, repeat('e', 64), 3, 'A step is gone.', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/2'), 'compared again';
   v := public.ops_tutorials_due(10);

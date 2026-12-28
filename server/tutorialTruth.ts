@@ -8,7 +8,7 @@
 export type Wrong = 0 | 1 | 3;
 /** What each number means. The prompt gives these words to Claude, and the ops dashboard shows them. */
 export const WRONG: Record<Wrong, { name: string; means: string }> = {
-  3: { name: 'Not true', means: 'The viewer does the wrong thing, or looks for something that is not there. Examples: a highlight on the wrong button, a button with a new name, or a step that is gone.' },
+  3: { name: 'Not true', means: 'The viewer does the wrong thing, or looks for something that is not there. Examples: a highlight on the wrong place or on only a part of the button, a button with a new name, or a step that is gone.' },
   1: { name: 'Small difference', means: 'The viewer sees a difference, but can still do the task. Examples: a highlight that is a little too large, or a new icon.' },
   0: { name: 'No difference', means: 'A viewer does not notice the difference. The film does not use an upload.' }
 };
