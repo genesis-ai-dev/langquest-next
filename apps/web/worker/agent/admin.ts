@@ -27,8 +27,8 @@ import { coversLanguage, sha256Hex, type Grant } from './tokens';
 
 /** Events in one call to the database: under its 500, so a call is never refused for its size. One call is written whole or not at all. */
 export const EVENTS_PER_APPEND = 400;
-/** Library documents one token may store in an hour. A document is up to 4 MB, so far fewer than its writes. */
-export const DOCUMENTS_PER_HOUR = 60;
+/** Library documents one token may store in an hour: a set of guides for the whole Bible is one or two thousand. */
+export const DOCUMENTS_PER_HOUR = 5000;
 /** Documents one question to the database names (`library_documents_for_token` takes 200). */
 const DOCUMENTS_PER_ASK = 200;
 /** What an Idempotency-Key may be: text a header carries, at most 200 characters. */
@@ -52,13 +52,15 @@ export interface AdminDeps {
   appendForToken(tokenId: string, events: AnyEvent[]): Promise<AppendResult[]>;
   /** `library_put_document_for_token`: the document's hash. */
   putDocument(tokenId: string, body: string): Promise<string>;
+  /** `library_put_documents_for_token`: every document's hash, in their order. All are stored, or none. */
+  putDocuments(tokenId: string, bodies: readonly string[]): Promise<string[]>;
   /** `library_documents_for_token`: each document's text, by hash, of those the organization holds. */
   documents(tokenId: string, hashes: readonly string[]): Promise<ReadonlyMap<string, string>>;
   now(): number;
   /** Count one change against the token's writes for this hour; false when they are spent. */
   allowWrite(tokenId: string): boolean;
-  /** Count one stored document against the token's documents for this hour. */
-  allowDocument(tokenId: string): boolean;
+  /** Count stored documents against the token's documents for this hour: all of them, or false and none. */
+  allowDocuments(tokenId: string, count: number): boolean;
 }
 
 type No = Extract<Answer<never>, { ok: false }>;
@@ -146,6 +148,9 @@ async function run(deps: AdminDeps, grant: Grant, call: AdminCall): Promise<Answ
   const before = world(org, write);
   // A language named in the address is checked before anything else is read.
   if (call.params['languageId'] !== undefined) await before.language(call.params['languageId']);
+  const spendDocuments = (count: number) => {
+    if (!deps.allowDocuments(tokenId, count)) refuse(429, 'rate_limited', `A token stores at most ${DOCUMENTS_PER_HOUR} library documents in an hour, and this one has too few left. Try again later.`);
+  };
   const ctx: Ctx = {
     grant, org, seed, commandId: `by:${grant.profileId}:api-${seed}`, params: call.params, query: call.query, body, ...before,
     docs: async (hashes) => {
@@ -157,13 +162,18 @@ async function run(deps: AdminDeps, grant: Grant, call: AdminCall): Promise<Answ
       return out;
     },
     put: async (doc) => {
-      if (!deps.allowDocument(tokenId)) return refuse(429, 'rate_limited', `This token has stored ${DOCUMENTS_PER_HOUR} library documents in the last hour. Try again later.`);
+      spendDocuments(1);
       return deps.putDocument(tokenId, canonicalJson(doc));
+    },
+    putAll: async (docs) => {
+      spendDocuments(docs.length);
+      return deps.putDocuments(tokenId, docs.map((d) => canonicalJson(d)));
     }
   };
 
   const outcome = await handler(ctx);
-  if (!write) return { ok: true, data: await outcome.view({ grant, org, ...before }) };
+  // Documents stored on their own are no change to the log: an item that names them is.
+  if (!write || op.noEvents) return { ok: true, data: await outcome.view({ grant, org, ...before }) };
   if (outcome.drafts.length === 0) return { ok: true, data: { changed: false, events: 0, ...(await outcome.view({ grant, org, ...before }) as object) } };
 
   const events = await stamp(deps, grant, org, ctx.commandId, outcome.drafts, read);

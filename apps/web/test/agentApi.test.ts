@@ -74,6 +74,7 @@ function setup(opts: { receiptsTakeMs?: number } = {}) {
     // A signed-in session is "jwt:<profile>" here.
     profileOf: async (jwt) => (jwt.startsWith('jwt:') ? jwt.slice(4) : null),
     org: (orgId) => (orgId === ORG ? agent : { read: async () => ({ ok: false, status: 404, code: 'x', error: 'x' }), write: async () => ({ ok: false, status: 404, code: 'x', error: 'x' }), access: async () => null }) as OrgStub,
+    files: null,
     saveVoiceNote: async (_o, _l, bytes) => (await hashSecret(String.fromCharCode(...bytes))),
     now: () => now
   };

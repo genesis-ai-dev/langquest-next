@@ -407,6 +407,16 @@ do $$ declare f text := 'libA/_org/'; begin
      or not public._library_media_readable(f || repeat('2', 64) || '.jpg', 'carol') then raise exception 'a picture and its phone copy'; end if;
   if not public._library_media_readable('langquest/_org/' || repeat('4', 64) || '.mp3', 'carol') then raise exception 'a key word''s recording'; end if;
   if public._library_media_readable(f || repeat('5', 64) || '.mp3', 'carol') then raise exception 'a file no document names'; end if;
+  -- Who stored it (library_file_home): carol's organization follows, and asks under its own name.
+  if public.library_file_home('libC/_org/' || repeat('3', 64) || '.mp3', 'carol') is not null then raise exception 'a home for a file nobody stored'; end if;
+  perform public.record_blob('libA', '_org', repeat('3', 64), 10);
+  perform public.record_blob('libA', '_org', repeat('5', 64), 10);
+  perform public.record_blob('libA', 'L1', repeat('1', 64), 10);
+  if public.library_file_home('libC/_org/' || repeat('3', 64) || '.mp3', 'carol') is distinct from 'libA' then raise exception 'the publisher''s copy was not found'; end if;
+  if public.library_file_home('libA/_org/' || repeat('3', 64) || '.mp3', 'carol') is not null then raise exception 'the organization asked under is not another home'; end if;
+  if public.library_file_home('libC/_org/' || repeat('5', 64) || '.mp3', 'carol') is not null then raise exception 'a stored file no document names was given away'; end if;
+  if public.library_file_home('libB/_org/' || repeat('3', 64) || '.mp3', 'bob') is not null then raise exception 'a file of a guide bob may not read'; end if;
+  if public.library_file_home('libC/_org/' || repeat('1', 64) || '.jpg', 'carol') is not null then raise exception 'a language''s file is no guide file'; end if;
   if public._library_media_readable(f || pg_temp.h('V') || '.mp3', 'carol') then raise exception 'a dependency read as a file'; end if;
   if public._library_media_readable('libA/L1/' || repeat('3', 64) || '.mp3', 'carol') then raise exception 'a file outside guide files'; end if;
   if public._library_media_readable(f || repeat('3', 64) || '.mp3', 'bob') then raise exception 'an organization the guide was not given to'; end if;

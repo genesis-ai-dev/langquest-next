@@ -14,7 +14,8 @@
  *   GET    /api/blobs?prefix=&cursor=      list; Bearer service key
  *
  * A person reading a guide file (`<org>/_org/…`) that is not stored there is
- * given LangQuest's copy, when they may read that too (`readableAt`).
+ * given LangQuest's copy, or the copy of the organization that published it,
+ * when they may read that too (`readableAt`).
  *
  * An upload is confirmed by appending v1.BlobStored before it answers 200,
  * so a phone learns of it through the pull it already does (decision 14).
@@ -53,6 +54,11 @@ export interface BlobDeps {
    * section 6)? So that any phone can carry a teammate's recording. Without it the header is ignored.
    */
   namedBy?(key: string, profileId: string, eventId: string): Promise<boolean>;
+  /**
+   * `library_file_home`: the organization other than the one asked under that stored this guide file, when a
+   * document the person may read names it. Without it only LangQuest's copy is looked for.
+   */
+  homeOf?(key: string, profileId: string): Promise<string | null>;
   /** Append v1.BlobStored for the object (idempotent: the event id carries hash and size). */
   record(orgId: string, streamId: string, hash: string, size: number): Promise<void>;
   /** The service-role key: scripts and the reconciler present it, and read links are signed with a key derived from it. */
@@ -71,14 +77,14 @@ export const MAX_BYTES = MAX_FILE_BYTES;
 /** How long a read link lasts, as the signed URLs it replaces did. */
 export const URL_TTL_MS = 10 * 60 * 1000;
 
-const MIME: Record<string, string> = {
+export const MIME: Readonly<Record<string, string>> = {
   wav: 'audio/wav', m4a: 'audio/mp4', mp3: 'audio/mpeg', ogg: 'audio/ogg', aac: 'audio/aac',
   jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm'
 };
 
 const KEY = new RegExp(`^([^/\\s?#]{1,200})/([^/\\s?#]{1,200})/([0-9a-f]{64})\\.(${Object.keys(MIME).join('|')})$`);
 
-interface BlobKey { key: string; orgId: string; streamId: string; hash: string; ext: string }
+export interface BlobKey { key: string; orgId: string; streamId: string; hash: string; ext: string }
 
 /** A key from a request path, or null when it is not one this bucket holds. */
 export function parseKey(path: string): BlobKey | null {
@@ -203,21 +209,22 @@ async function read(request: Request, b: BlobKey, deps: BlobDeps): Promise<Respo
   });
 }
 
-async function upload(request: Request, b: BlobKey, deps: BlobDeps): Promise<Response> {
+/** Stores a request's body under its name and records it: what was stored, or why it was not. Who may was asked before. */
+export async function store(request: Request, b: BlobKey, deps: Pick<BlobDeps, 'bucket' | 'record' | 'tally'>): Promise<{ hash: string; size: number } | { status: number; error: string }> {
   const length = Number(request.headers.get('content-length') ?? NaN);
-  if (!Number.isSafeInteger(length) || length < 0) return json(411, { error: 'Send the file with its length.' });
-  if (length > MAX_BYTES) return json(413, { error: `Files are at most ${MAX_BYTES / 1024 / 1024} MB.` });
+  if (!Number.isSafeInteger(length) || length < 0) return { status: 411, error: 'Send the file with its length.' };
+  if (length > MAX_BYTES) return { status: 413, error: `Files are at most ${MAX_BYTES / 1024 / 1024} MB.` };
   let stored: { size: number };
   try {
     stored = await deps.bucket.put(b.key, request.body ?? new Uint8Array(), length, b.hash, MIME[b.ext]!);
   } catch (e) {
     if (e instanceof BadDigest) {
       deps.tally?.('r2_put', 422);
-      return json(422, { error: 'The file does not match its name; it was not stored.' });
+      return { status: 422, error: 'The file does not match its name; it was not stored.' };
     }
     deps.tally?.('r2_put', 502);
     console.error(`blob put ${b.key}:`, e);
-    return json(502, { error: 'The file could not be stored just now. Try again.' });
+    return { status: 502, error: 'The file could not be stored just now. Try again.' };
   }
   deps.tally?.('r2_put', 200);
   try {
@@ -227,10 +234,15 @@ async function upload(request: Request, b: BlobKey, deps: BlobDeps): Promise<Res
     // and the reconciler confirms it if it never does.
     deps.tally?.('record_blob', 502);
     console.error(`record_blob ${b.key}:`, e);
-    return json(502, { error: 'The file was stored but not confirmed. Try again.' });
+    return { status: 502, error: 'The file was stored but not confirmed. Try again.' };
   }
   deps.tally?.('record_blob', 200);
-  return json(200, { hash: b.hash, size: stored.size });
+  return { hash: b.hash, size: stored.size };
+}
+
+async function upload(request: Request, b: BlobKey, deps: BlobDeps): Promise<Response> {
+  const done = await store(request, b, deps);
+  return 'status' in done ? json(done.status, { error: done.error }) : json(200, done);
 }
 
 /** Who is asking: the service, a signed-in person, or nobody. */
@@ -254,7 +266,8 @@ const LIBRARY_ORG = 'langquest';
 
 /**
  * Where a person may read a file, or null when they may not: under the name asked for, or, for a
- * guide file with nothing stored there, LangQuest's copy (`langquest/_org/<hash>.<ext>`). A phone asks for a followed
+ * guide file with nothing stored there, LangQuest's copy (`langquest/_org/<hash>.<ext>`), or else the copy of
+ * the organization that published it (`homeOf`). A phone asks for a followed
  * guide's file under its own organization (apps/mobile/src/study/guideFileFetch.ts), and R2 keeps
  * bytes only under their own hash, so the copy is the same file
  * (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md). The copy is
@@ -262,7 +275,8 @@ const LIBRARY_ORG = 'langquest';
  * files, only a document the person may read that names the hash does (_library_media_readable).
  * The service always gets the name it asked for, so the reconciler sees what is stored where.
  *
- * Each question is a trip to R2 or the database, so a guide file's go in pairs: two steps, not four.
+ * Each question is a trip to R2 or the database, so a guide file's go in pairs: two steps, not four. A
+ * publisher other than LangQuest is asked about last, for a file in neither place.
  */
 async function readableAt(who: Who, b: BlobKey, deps: BlobDeps): Promise<BlobKey | null> {
   if ('service' in who) return b;
@@ -272,7 +286,20 @@ async function readableAt(who: Who, b: BlobKey, deps: BlobDeps): Promise<BlobKey
   if (stored) return b;
   const copy: BlobKey = { key: `${LIBRARY_ORG}/_org/${b.hash}.${b.ext}`, orgId: LIBRARY_ORG, streamId: '_org', hash: b.hash, ext: b.ext };
   const [copied, mayCopy] = await Promise.all([deps.bucket.head(copy.key), allowed(who, copy.key, false, deps)]);
-  return copied && mayCopy ? copy : b;
+  if (copied && mayCopy) return copy;
+  const home = await publisherOf(b.key, who.profileId, deps);
+  const theirs = home === null ? null : parseKey(`${home}/_org/${b.hash}.${b.ext}`);
+  return theirs && (await deps.bucket.head(theirs.key)) ? theirs : b;
+}
+
+/** `homeOf`, or null when it cannot answer: the file is then not found, as it is without it. */
+async function publisherOf(key: string, profileId: string, deps: BlobDeps): Promise<string | null> {
+  try {
+    return (await deps.homeOf?.(key, profileId)) ?? null;
+  } catch (e) {
+    console.error(`library_file_home ${key}:`, e);
+    return null;
+  }
 }
 
 /** The event a PUT names with `x-named-by`, and whether it lets this person upload this file. R2 still checks the bytes against the name. */

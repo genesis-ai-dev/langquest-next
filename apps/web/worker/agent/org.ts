@@ -52,6 +52,8 @@ export const WRITES_PER_HOUR = 600;
  * this is much lower than the writes (decisions.md 75).
  */
 export const UPLOADS_PER_HOUR = 100;
+/** Library files one token may upload in an hour (files.ts): a set of guides names thousands of recordings and pictures. */
+export const FILES_PER_HOUR = 5000;
 const HOUR_MS = 60 * 60 * 1000;
 /**
  * Server receipts the object remembers: each is the database's stamp on an
@@ -109,7 +111,7 @@ export class AgentOrg {
       /** When the server received these records of a language (`received_times`); keys as `Receipts` names them. */
       received(languageId: string, keys: readonly string[]): Promise<ReadonlyMap<string, string>>;
       /** The database's doors for a token that changes settings (store.ts `adminStore`); without them the admin controls answer 503. */
-      admin?: Pick<AdminDeps, 'appendForToken' | 'putDocument' | 'documents'>;
+      admin?: Pick<AdminDeps, 'appendForToken' | 'putDocument' | 'putDocuments' | 'documents'>;
     }
   ) {}
 
@@ -278,7 +280,7 @@ export class AgentOrg {
       records: (languageId, fresh) => this.deps.records(languageId, fresh),
       now: () => this.now(),
       allowWrite: (tokenId) => this.allowWrite(tokenId),
-      allowDocument: (tokenId) => this.allow(`document:${tokenId}`, DOCUMENTS_PER_HOUR)
+      allowDocuments: (tokenId, count) => this.allow(`document:${tokenId}`, DOCUMENTS_PER_HOUR, count)
     }, grant, call);
   }
 
@@ -323,6 +325,11 @@ export class AgentOrg {
   /** Count an upload (a voice note) against a token's or a link's hourly uploads. */
   async spend(key: string): Promise<boolean> {
     return this.allow(`upload:${key}`, UPLOADS_PER_HOUR);
+  }
+
+  /** Count a library file (files.ts) against a token's hourly files. */
+  async spendFile(key: string): Promise<boolean> {
+    return this.allow(`file:${key}`, FILES_PER_HOUR);
   }
 
   /** Count a write that is not an event (a review link shared with a token) against the token's writes. */
@@ -382,15 +389,15 @@ export class AgentOrg {
     return this.allow(key, WRITES_PER_HOUR);
   }
 
-  /** A sliding hour, kept in the object's memory: one object per organization sees every write for its tokens and links. */
-  private allow(key: string, perHour: number): boolean {
+  /** A sliding hour, kept in the object's memory: one object per organization sees every write for its tokens and links. `count` at once: all of them, or none. */
+  private allow(key: string, perHour: number, count = 1): boolean {
     const now = this.now();
     const recent = (this.writes.get(key) ?? []).filter((t) => t > now - HOUR_MS);
-    if (recent.length >= perHour) {
+    if (recent.length + count > perHour) {
       this.writes.set(key, recent);
       return false;
     }
-    recent.push(now);
+    for (let i = 0; i < count; i += 1) recent.push(now);
     this.writes.set(key, recent);
     return true;
   }

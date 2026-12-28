@@ -312,6 +312,25 @@ describe('guide files LangQuest keeps (docs/decisions/2026-12-02-langquest-keeps
     expect(steps).toEqual([['may mine', 'head mine'], ['head theirs', 'may theirs']]);
   });
 
+  it('a file neither keeps is read where its publisher stored it, once the database says the person may', async () => {
+    // Why: an organization puts its own pictures in a guide (the guide editor, the API), and others follow the guide.
+    const { deps } = library(false);
+    const publisher = `org7/_org/${h}.jpg`;
+    await put(deps, publisher, map, SERVICE);
+    const asked: string[] = [];
+    let home: string | null = null;
+    deps.homeOf = async (k, profileId) => { asked.push(`${k} ${profileId}`); return home; };
+    expect((await handleBlobs(new Request((await linkFor(deps, mine)).url), deps)).status).toBe(404);
+    home = 'org7';
+    const { url } = await linkFor(deps, mine);
+    expect(url.startsWith(`${ORIGIN}/api/blobs/${publisher}?expires=`)).toBe(true);
+    expect(new Uint8Array(await (await handleBlobs(new Request(url), deps)).arrayBuffer())).toEqual(map);
+    expect(asked).toEqual([`${mine} lead`, `${mine} lead`]);
+    // The database not answering leaves the file not found, never an error.
+    deps.homeOf = async () => { throw new Error('down'); };
+    expect((await handleBlobs(new Request((await linkFor(deps, mine)).url), deps)).status).toBe(404);
+  });
+
   it('only guide files, and never for the service: the reconciler sees what is stored under each name', async () => {
     const { deps } = library(true);
     await put(deps, theirs, map, SERVICE);
