@@ -68,7 +68,8 @@ export const bringInYourOwnMaterial: Tutorial = {
     },
     {
       screen: 'reference_home',
-      part: (page) => [words(page, 'English'), words(page, 'Bislama')],
+      // English comes ticked, first in every language; the others are sorted by their names there.
+      part: (page) => words(page, 'English'),
       say: 'Choose the languages to bring in.'
     },
     {
