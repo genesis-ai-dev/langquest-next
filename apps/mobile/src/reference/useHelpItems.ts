@@ -15,6 +15,7 @@ import { referenceFailure } from './failureModel';
 import { chooseSetLanguage, chooseSetLanguages, hideSet, setKindOf, type GuideSet, type ReferenceSay, type SetMember, guideShortName } from './guideSets';
 import { guidesArriving, helpItems, helpName, setsFollowing, switchAction, turnOnSay, turnOnWith, type HelpItem, type TurnOn } from './helpItemsModel';
 import { docLanguage, languagesLine, languagesSays, readerLanguage, sameCodes, teamLanguage, teamLanguages, languageLabel } from './languages';
+import { listedMedia, subscribedMedia, wantedMedia } from './openMediaModel';
 import { recState } from './model';
 import { addBibleBrainSource } from './referenceActions';
 import { referenceEvents, referenceSetEvents, type ReferenceWrite } from './referenceCommands';
@@ -33,17 +34,19 @@ export function useHelpItems(ctx: Ctx) {
   const state = ctx.language.state;
   const languageId = ctx.language.languageId;
   const shared = useSharedItems('material', lib.orgId);
-  const items = lib.items('material').filter((it) => it.current && !it.archived);
-  const others = shared.rows.filter((s) => s.latest_hash && !org?.library[followerItemId(org?.library ?? {}, s.org_id, s.item_id)]);
+  const languages = teamLanguages(org, state, languageId);
+  const reader = readerLanguage();
+  const show = [...languages, reader];
+  const offered = recommendedFor(org?.recommendations, state);
+  const items = lib.items('material').filter((it) => it.current && !it.archived &&
+    (offered.has(it.itemId) || wantedMedia(subscribedMedia(it.subscription), show)));
+  const others = shared.rows.filter((s) => s.latest_hash && wantedMedia(listedMedia(s), show) && !org?.library[followerItemId(org?.library ?? {}, s.org_id, s.item_id)]);
   // The library's own first, apart: what others share is over a thousand documents, and these were not shown until the last of them.
   const own = useLibraryDocs(lib.orgId, items.map((it) => it.current), { deps: false, first: true });
   const docs = useLibraryDocs(lib.orgId, others.map((s) => s.latest_hash), { deps: false });
   const rec = useRecommend(ctx);
   const [busy, setBusy] = useState(false);
-  const offered = recommendedFor(org?.recommendations, state);
   const reads = teamLanguage(org, state, languageId);
-  const languages = teamLanguages(org, state, languageId);
-  const reader = readerLanguage();
   // Sibling languages arrive after the one already in the library (reference/helpItemsModel.ts).
   const docsPending = items.some((it) => !docs.get(it.current) && !own.read(it.current)) || others.some((s) => !docs.get(s.latest_hash) && !docs.read(s.latest_hash));
   const guidesIncoming = guidesArriving(shared.loaded, docsPending, !!own.error || !!docs.error);
@@ -51,7 +54,7 @@ export function useHelpItems(ctx: Ctx) {
   const bibleBrain = useBibleBrainSummaries(languages.flatMap(sameCodes));
   const versifications = useSharedItems('versification', lib.orgId);
   const out = helpItems({
-    items, others, doc: docs.get, itemOf: lib.item, recommendations: org?.recommendations, state, offered, reads, reader, guidesIncoming, bibleBrain
+    items, others, doc: docs.get, itemOf: lib.item, recommendations: org?.recommendations, state, offered, reads, languages, reader, guidesIncoming, bibleBrain
   });
   const may = ctx.session.can('manage_reference');
   const readsName = languageLabel(reads);

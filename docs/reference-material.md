@@ -2,8 +2,10 @@
 
 Kind: reference
 
-When your team reads English, **New language** suggests Open Bible Media
-pictures, illustrated words and transcripts when the library offers them.
+**New language** suggests Open Bible Media pictures, illustrated words
+and transcripts in the reference languages you choose. Caption-free
+pictures cover missing translations. Each passage can use more than one
+of your team's choices, starting with **Languages I know**.
 You can clear each choice. You can add recordings and topics separately.
 Existing languages keep their choices. See [Open Bible Media](./open-bible-media.md)
 for the files a phone keeps, the sources and how to publish a version.

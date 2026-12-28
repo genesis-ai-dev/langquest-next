@@ -116,7 +116,7 @@ nobody signed in, tap Scan a code on Sign In and scan it."
 | Users interact or exchange content | Yes (recordings, reviews and comments within an organization; on Android, Share nearby also passes them between the phones of members of the same organization, who could already see them, which changes no answer) |
 | Reporting and blocking | In the app: anyone can report a version, review, note, join request or person, and block a person; moderators and LangQuest staff act on reports, and the Terms of Use forbid objectionable content (decisions.md 48) |
 | Interactions limited to invited people | Yes: only members an organization's admin invited or approved. Anyone with an account can send an organization a join request with a short message, seen only by its admins |
-| Online content not in the download | Yes. Source Bible audio, library templates, flows, reference material and each team's synced work. Open Bible Media includes previously published AI-assisted illustrations, transcripts and recorded discussions. |
+| Online content not in the download | Yes. Source Bible audio, library templates, flows, reference material and each team's synced work. Open Bible Media includes previously published AI-assisted illustrations, transcripts, recorded discussions and localized ACAI names and descriptions. |
 | Everything else (drugs, gambling, crude language, purchases, location sharing) | No |
 
 Expected rating: about Teen / 12+ with "Users Interact".
@@ -312,6 +312,10 @@ key and sends Bible Brain no user data; phones then download the audio from
 Bible Brain's CDN or openbible.com by plain links, as a browser fetches a
 file. That is content coming in, not data going out, so it adds no data
 type and no sharing.
+
+Open Bible Media matches editions on the phone using the reader's and
+team's existing language choices. A language change reuses the same
+pictures. It adds no permission or data type to **Data safety**.
 
 UBS's pictures on verses
 (docs/decisions/2026-12-03-ubs-pictures-are-a-set-on-verses.md) load from

@@ -16,6 +16,7 @@ import { sourceLine } from '../library/model';
 import { useLibrary, useLibraryDocs, useLibraryUpdates, useSharedItems } from '../library/useLibrary';
 import { materialScopeName, sortQuestionSets } from './materialModel';
 import { joinAnd } from '../i18n/format';
+import { listedMedia } from './openMediaModel';
 import { languageLabel } from './languages';
 import { fieldsShownLine, libraryMaterialLine, questionCount, questionCountLabel, referenceKindName, referenceView, setKindName } from './model';
 import { openLanguageName, orgName, versificationNameOf, withCount } from '../config/screenHelpers';
@@ -38,7 +39,7 @@ export function ReferenceHomePage({ ctx }: { ctx: Ctx }) {
   const materials = lib.items('material');
   const shared = useSharedItems('material', lib.orgId);
   const { updates } = useLibraryUpdates(lib.orgId);
-  const docs = useLibraryDocs(lib.orgId, [...materials.map((m) => m.current), ...shared.rows.map((s) => s.latest_hash)]);
+  const docs = useLibraryDocs(lib.orgId, [...materials.map((m) => m.current), ...shared.rows.filter(s => !listedMedia(s)).map((s) => s.latest_hash)]);
   const termCount = useMemo(() => (state && languageId ? keyTermsFor(state).length : 0), [state, languageId]);
   // What translators are offered at this level (screens/reference.tsx).
   const offered = useMemo(() => recommendedFor(ctx.org.state?.recommendations, languageView ? state : null), [ctx.org.state, state, languageView]);
@@ -126,6 +127,7 @@ export function ReferenceHomePage({ ctx }: { ctx: Ctx }) {
       <MoveOffers ctx={ctx} kinds={['material']} canManage={mayWrite} />
       <SharedItems ctx={ctx} lib={lib} shared={shared} canManage={mayWrite}
         detail={(s) => {
+          if (listedMedia(s)) return <Text style={txt.xs}>{s.description}</Text>;
           const doc = docs.get(s.latest_hash);
           const what = libraryMaterialLine(doc, versificationNameOf(docs, doc), kinds);
           return <Text style={txt.xs}>{what?.line ?? t('common.loading')}</Text>;
