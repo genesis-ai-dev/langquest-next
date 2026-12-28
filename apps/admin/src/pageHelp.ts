@@ -278,6 +278,7 @@ export const HELP: Record<string, string> = {
   'Put up in the last 7 days': 'The videos that went on YouTube in the last 7 days of Google\'s, in all languages, and on how many days the 10,000 units ran out before every waiting video went up.',
   'Replaced a version less than 7 days old': 'Uploads of a video whose last version went up less than 7 days before. Each one uses units that a video that waits longer could use.',
   'Waits for YouTube now': 'Videos whose newest film is ready and not on YouTube yet, in each language, and since when the longest wait began.',
+  'The upload order': 'The films that wait for YouTube, the next one first. The database makes the order from the score (ops.tutorial_queue). Read the decision before you change it.',
   'Videos put on YouTube each day': 'One bar for each day of Google\'s. The colours are the languages; stripes are uploads that replaced a version less than 7 days old. A red mark: the units ran out. An amber mark: a channel reached its own limit. Tap a bar for its videos.',
   'Changes made': 'Each change Claude made to a video in the last 30 days, with who said yes (Claude for a clear fix, an admin, or an admin\'s instruction), its state and its pull request.',
   'Claude acts next': 'Things Claude looks at by itself at its next run: a held or failing film, a new comment, a changed screen. To skip that wait, tell Claude what to do on the card.',

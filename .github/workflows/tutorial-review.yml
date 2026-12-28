@@ -53,6 +53,9 @@
 # docs/agent-team.md), and once its pull request merged, `queue` films the
 # video again with tutorials.yml's workflow_dispatch.
 #
+# `truth` runs beside the changes: Claude says how untrue each film on YouTube is, which orders the uploads
+# (docs/decisions/2026-12-28-the-upload-order-is-a-score.md).
+#
 # A run is one of two: the look, or the changes (`queue` and what follows it),
 # each in a line of its own, so a look of an hour holds up no change and a
 # change's run never takes the place of a look that waits. The schedule starts
@@ -324,6 +327,41 @@ jobs:
           name: tutorial-fix-input
           path: ${{ runner.temp }}/queue/
           retention-days: 3
+
+  # How untrue each film on YouTube is, for the order of the uploads (docs/decisions/2026-12-28-the-upload-order-is-a-score.md):
+  # Claude, with no tools, sees stills of it beside the newest film. The films are public; the job holds the Claude
+  # plan's token, and says each answer to the Worker by its OpenID Connect token. When it fails, the uploads go on with
+  # the numbers they have.
+  truth:
+    if: ${{ github.event.schedule == '20,50 * * * *' || inputs.changes }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      HAS_CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.HAS_CLAUDE_TOKEN == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.HAS_CLAUDE_TOKEN == 'true'
+        with: { node-version-file: .node-version, package-manager-cache: false }
+      - name: ffmpeg
+        if: env.HAS_CLAUDE_TOKEN == 'true'
+        run: |
+          for try in 1 2 3; do
+            timeout 180 bash -c 'command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg)' && exit 0
+            echo "::warning::Installing ffmpeg did not finish within 3 minutes (try $try of 3); trying again."
+          done
+          exit 1
+      - name: Claude compares the films on YouTube with the newest films
+        if: env.HAS_CLAUDE_TOKEN == 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: node scripts/tutorial-truth.mjs run
 
   # The test films of the fixes that merged become the videos' new films (e2e/tutorials/take-test-films.ts), and
   # LangQuest is told, as after a filming (films-in.mjs). It runs main's code only, and holds no key: a film's

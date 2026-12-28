@@ -141,7 +141,7 @@
       "line": "after midnight, about 66 each day",
       "settings": {
         "system": "YouTube",
-        "does": "Puts the newest film on the channel of its language. Videos that are not on YouTube yet go first.",
+        "does": "Puts the newest film on the channel of its language. Videos that are not on YouTube yet go first. Then the film with the highest score: how untrue the YouTube film is (3, 1 or 0) times the views of its channel.",
         "when": "Every day after midnight, and Upload now",
         "max": "Google's limit, about 66 each day",
         "merges": false,
