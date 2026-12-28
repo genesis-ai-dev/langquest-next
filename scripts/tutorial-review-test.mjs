@@ -162,12 +162,12 @@ async function statusOnMain(language) {
   return null;
 }
 
-/** One question to Claude Code with no tools, in an empty folder; its answer in the shape of `schema`, or null. */
+/** One question to Claude Code with no tools, in an empty folder; its answer in the shape of `schema`, or null. `prompt`: text, or a message's parts (text and pictures). */
 export async function askClaude(prompt, { system, schema, task, effort = 'high', minutes = 5 }) {
   const { CLAUDE_CODE } = await import('./claude-plan.mjs');
   const { annotation, messagesOf, recordOf } = await import('./claude-usage.mjs');
   const cwd = mkdtempSync(join(tmpdir(), 'test-film-'));
-  const args = ['-y', CLAUDE_CODE, '-p', '--model', 'sonnet', '--effort', effort, '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--setting-sources', '',
+  const args = ['-y', CLAUDE_CODE, '-p', '--model', 'sonnet', '--effort', effort, ...(Array.isArray(prompt) ? ['--input-format', 'stream-json'] : []), '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--setting-sources', '',
     '--system-prompt', system, '--json-schema', JSON.stringify(schema)];
   // Only what npx and Claude Code need: this step holds GitHub's tokens too.
   const env = Object.fromEntries(['PATH', 'HOME', 'LANG', 'TMPDIR', 'CLAUDE_CODE_OAUTH_TOKEN'].flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])));
@@ -179,7 +179,7 @@ export async function askClaude(prompt, { system, schema, task, effort = 'high',
     child.on('error', () => { clearTimeout(timer); done(''); });
     child.on('close', () => { clearTimeout(timer); done(text); });
     child.stdin.on('error', () => {});
-    child.stdin.end(prompt);
+    child.stdin.end(Array.isArray(prompt) ? `${JSON.stringify({ type: 'user', message: { role: 'user', content: prompt } })}\n` : prompt);
   });
   rmSync(cwd, { recursive: true, force: true });
   const messages = messagesOf(out);

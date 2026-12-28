@@ -5,7 +5,7 @@ import { handleBlobs, type BlobDeps } from './blobs';
 import type { Edge } from './edgeCache';
 import { handleHelpAudio } from './helpAudio';
 import { handleTutorialVideo } from './tutorialVideos';
-import { FIXES_PATH, handleTutorialPicture, handleTutorialReview, PICTURE_PATH, PICTURES_PATH, REVIEW_PATH, type ReviewDeps } from './tutorialReview';
+import { FIXES_PATH, handleTutorialPicture, handleTutorialReview, PICTURE_PATH, PICTURES_PATH, REVIEW_PATH, TRUTH_PATH, type ReviewDeps } from './tutorialReview';
 import { handleOrgExports, type ExportDeps } from './orgExports';
 import { handleBackups, isBackupPath, type BackupDeps } from './backups';
 import { handleDbl, type DblDoorDeps } from './dbl';
@@ -151,7 +151,7 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   }
   if (url.pathname.startsWith('/api/help-audio/')) return handleHelpAudio(request, deps.blobs?.bucket, deps.edge);
   if (url.pathname.startsWith('/api/tutorials/')) return handleTutorialVideo(request, deps.blobs);
-  if (url.pathname === REVIEW_PATH || url.pathname === FIXES_PATH || url.pathname.startsWith(PICTURES_PATH)) {
+  if (url.pathname === REVIEW_PATH || url.pathname === FIXES_PATH || url.pathname === TRUTH_PATH || url.pathname.startsWith(PICTURES_PATH)) {
     return deps.tutorialReview ? handleTutorialReview(request, { ...deps.tutorialReview, pictures: deps.blobs?.bucket }) : json(503, { error: 'The tutorial review is not set up here.' });
   }
   if (url.pathname.startsWith(PICTURE_PATH)) return handleTutorialPicture(request, deps.blobs?.bucket, deps.blobs?.serviceKey);

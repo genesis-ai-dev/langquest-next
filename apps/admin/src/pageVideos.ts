@@ -201,11 +201,11 @@ function olderFilm(tutorial, language) {
 }
 /** A card's tags for its video: the film on YouTube now, and, when that one is older than the newest, its day and the newest film. */
 function filmTags(tutorial, language) {
-  const href = youtubeOf(VIDEOS, tutorial, language), o = olderOf(VIDEOS, tutorial, language);
-  if (!href) return '';
+  const href = youtubeOf(VIDEOS, tutorial, language), o = olderOf(VIDEOS, tutorial, language), score = scoreTag(scoreOf(tutorial, language));
+  if (!href) return score;
   return !o ? ytLink(href, 'Watch on YouTube', 'tag')
     : '<a class="tag vnew" href="' + esc(o.newest) + '" target="_blank" rel="noopener noreferrer" data-help="Open the newest film, which LangQuest keeps. It waits for its upload to YouTube">Newest film, made ' + esc(dayOf(o.newestAt)) + '</a>' +
-      ytLink(href, 'On YouTube: older film, made ' + esc(dayOf(o.madeAt)), 'tag');
+      ytLink(href, 'On YouTube: older film, made ' + esc(dayOf(o.madeAt)), 'tag') + score;
 }
 /** The Watch on YouTube button of a video in a language, or a line that says it is not on YouTube yet. */
 function watchOnYouTube(tutorial, language) {
@@ -328,7 +328,7 @@ function videoRows() {
     const need = !cards.length ? '' : '<button type="button" class="vneed ' + (mine ? 'you' : 'claude') + '" data-cards="' + r + '" aria-expanded="' + open + '" aria-controls="vcards-' + r + '">' +
       esc(mine ? num(mine) + (mine === 1 ? ' waits on you' : ' wait on you') : 'Claude acts next') + vicon('down') + '</button>';
     h += '<div class="vrow"><div class="vname"><span class="vst ' + rm + '" role="img" aria-label="' + esc(ROW_MARKS[rm]) + '" data-help="' + esc(ROW_MARKS[rm]) + '">' + vicon(rm) + '</span><div><b>' + ytLink(v.youtube, esc(v.title)) + '</b>' +
-      '<div class="vstates">' + (v.youtube ? '' : vsNewTag([v.language], 1)) + v.states.map(chip).join('') + need + '</div>' +
+      '<div class="vstates">' + (v.youtube ? '' : vsNewTag([v.language], 1)) + v.states.map(chip).join('') + scoreTag(v) + need + '</div>' +
       (v.film ? '<div class="vfilm"><span>Filmed ' + when(v.film.madeAt) + '</span>' + (v.film.causes || []).map(cause).join('') + '</div>' : '') + '</div></div>' +
       '<div class="tlw"><div class="tl">' + cells.map((c, i) => '<span' + (days[i].getUTCDay() === 0 ? ' class="wk"' : '') + '>' + c.map(mark).join('') + '</span>').join('') + '</div></div></div>' +
       '<div class="vdet" id="vdet-' + r + '" hidden></div>' +
@@ -354,7 +354,7 @@ function squareCards(x) {
   const said = !cards.length
     ? (states.length ? 'This square is the video ' + name + '. No card is about this video alone.' : 'This square is the video ' + name + '. Nothing waits on a person or on Claude.')
     : 'This square is the video ' + name + '. ' + (cards.length === 1 ? 'The card about this video is below. It is also on the Tutorial videos page.' : 'The ' + num(cards.length) + ' cards about this video are below. They are also on the Tutorial videos page.');
-  return '<div class="vsqcards"><p class="setup">' + esc(said) + '</p><p class="tools">' + watchOnYouTube(x.video.tutorial, x.video.language) + '</p>' + (states.length ? '<p class="vstates">' + (v && !v.youtube ? vsNewTag([v.language], 1) : '') + states.map((st) => '<span class="tag ' + esc(st.level) + '">' + esc(st.text) + '</span>').join('') + '</p>' : '') +
+  return '<div class="vsqcards"><p class="setup">' + esc(said) + '</p><p class="tools">' + watchOnYouTube(x.video.tutorial, x.video.language) + '</p>' + (states.length ? '<p class="vstates">' + (v && !v.youtube ? vsNewTag([v.language], 1) : '') + states.map((st) => '<span class="tag ' + esc(st.level) + '">' + esc(st.text) + '</span>').join('') + scoreTag(v) + '</p>' : '') +
     (cards.length ? '<div class="icards">' + cards.map((a) => adminCard(a)).join('') + '</div>' : '') + '</div>';
 }
 /** A card's "Square N in the row" button: the grid scrolls into view and that square is marked. */

@@ -92,3 +92,8 @@ last upload less than 7 days ago. In each group the order stays English,
 French, then the other languages, each by its place in the plan. Caleb:
 "Slightly wrong content is better than no content"
 (2026-12-17-slightly-wrong-video-beats-no-video).
+
+Amended (2026-12-28, Caleb Koster): the order is a score now, how untrue the
+film on YouTube is × the views of its channel. No language goes first by its
+name, and the 7 days are no rule
+(2026-12-28-the-upload-order-is-a-score).

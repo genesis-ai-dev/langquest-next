@@ -507,6 +507,32 @@ next day. A playlist YouTube will not take in the channel's language
 be set in YouTube Studio. Comments that may be inappropriate are held for review, and the ops
 dashboard counts them for each channel.
 
+### The upload order
+
+YouTube takes about 65 films a day, and more wait. The order is a score,
+`W × (V + 1)`: how untrue the film on YouTube is (3, 1 or 0) times the views
+of its channel. First go the videos with nothing on YouTube in their
+language, then the films with W 3, then those with W 1, each by the score. A
+film with W 0 uses no upload. The reason, and what else was considered, is in
+[the decision](decisions/2026-12-28-the-upload-order-is-a-score.md): read it
+before you change the order.
+
+- `ops.tutorial_queue()` is the only place that has the order. The upload
+  (`ops_tutorials_due`) and the ops dashboard (`diag.ops_tutorial_queue`)
+  read it, and `server/tutorialsSmoke.sql` holds it to the decision.
+- W comes from the job `truth` of `tutorial-review.yml`
+  (`scripts/tutorial-truth.mjs`), each 30 minutes, 10 films at a time: Claude
+  sees 16 stills of the film on YouTube and 16 of the newest film. It hears
+  no voice. `ops.tutorial_truth` keeps each answer with its reason. A 3 holds
+  until the film is replaced; a 1 or a 0 is looked at again when a newer film
+  comes in. To try two films by hand:
+  `node scripts/tutorial-truth.mjs try <youtube.mp4> <newest.mp4>`.
+- V is read by each upload run before its first upload
+  (`ops.youtube_channels.views`), for one unit a channel.
+- The dashboard shows the score with its reason on the tab YouTube use (the
+  whole order), on each video's row, card and window, and at the stage
+  YouTube upload of the map (`apps/admin/src/pageScore.ts`).
+
 ## The trailer
 
 Each channel greets people who have not subscribed with a 48-second film of

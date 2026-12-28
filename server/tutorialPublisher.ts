@@ -1,13 +1,13 @@
 import {
-  accessToken, addToPlaylist, brandChannel, brandOf, channelFull, entriesOf, heldComments, outOfQuota, placeInPlaylist, playlistFor, playlistsOf, publicOf,
+  accessToken, addToPlaylist, brandChannel, brandOf, channelFull, channelViews, entriesOf, heldComments, outOfQuota, placeInPlaylist, playlistFor, playlistsOf, publicOf,
   homeOf, homeRows, removeEntry, retire, setHome, TRAILER, uploadVideo, YouTubeError, type ChannelLanguage, type Client, type Fetch
 } from './youtube';
 
 /**
  * What the publish job does (server/tutorialPublish.ts, decisions.md 180),
  * with the database and the files given in so a test can play YouTube: each
- * video a Publish chose goes up on its language's channel, in the plan's
- * order, and the database is told which YouTube video it became as soon as
+ * video a Publish chose goes up on its language's channel, in the order of
+ * its score (docs/decisions/2026-12-28-the-upload-order-is-a-score.md), and the database is told which YouTube video it became as soon as
  * it is up, so a later failure never puts it up twice. A new version takes
  * the old one's place in its playlist, and the old one is unlisted with a
  * line pointing to the new one. The trailer (decisions.md 189) goes first in
@@ -78,6 +78,8 @@ interface PublisherDeps {
   branded(channel: Channel, brand: string | null, failed: string | null): Promise<void>;
   /** The home page's rows now on the channel (youtube.ts `homeOf`). */
   homed(channelId: string, home: string): Promise<void>;
+  /** All views of the channel, which the order of `due` reads. */
+  viewed(channelId: string, views: number): Promise<void>;
   /** How many comments the channel holds for review. */
   held(channel: Channel, count: number): Promise<void>;
   due(limit: number): Promise<Due[]>;
@@ -384,6 +386,14 @@ async function tendChannels(deps: PublisherDeps, run: Run, report: PublishReport
       // The channel keeps which field YouTube refused, when it says, so the dashboard shows it.
       await deps.branded(channel, null, e instanceof YouTubeError ? e.codeWhere : code);
       continue;
+    }
+    try {
+      // Before the first `due`, whose order is a score of these views. Without them the last ones count.
+      await deps.viewed(channel.channelId, await channelViews(deps.fetcher, token));
+    } catch (e) {
+      report.firstError ??= failureCode(e);
+      report.outOfQuota ||= outOfQuota(e);
+      if (report.outOfQuota) return;
     }
     try {
       await tidyChannel(deps, token, channel, up.filter((v) => v.channelId === channel.channelId), report);

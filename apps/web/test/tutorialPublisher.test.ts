@@ -59,6 +59,7 @@ function youtube(options: {
       return new Response(null, { headers: { location: 'https://upload.example/session' } });
     }
     if (input === 'https://upload.example/session') return Response.json({ id: `video${String(++uploaded).padStart(6, '0')}` });
+    if (path === '/youtube/v3/channels' && method === 'GET' && input.includes('part=statistics')) return Response.json({ items: [{ statistics: { viewCount: '447' } }] });
     if (path === '/youtube/v3/channels' && method === 'GET') {
       return Response.json({ items: [{ id: options.channel ?? CHANNELS.es, brandingSettings: { channel: { title: 'LangQuest Español', keywords: 'LangQuest', country: 'MX' } } }] });
     }
@@ -127,8 +128,9 @@ const BANNER = new Uint8Array([137, 80, 78, 71]);
 
 function deps(due: Due[], yt: ReturnType<typeof youtube>, refresh: Record<string, string | null> = { [CHANNELS.es]: '1//es' }, channels: Channel[] = [], up: Up[] = []) {
   const marks: string[] = [];
+  const views: [channelId: string, views: number][] = [];
   return {
-    marks,
+    marks, views,
     deps: {
       fetcher: yt.fetcher,
       client: { clientId: 'id', clientSecret: 'secret' },
@@ -136,6 +138,7 @@ function deps(due: Due[], yt: ReturnType<typeof youtube>, refresh: Record<string
       banner: async () => BANNER,
       branded: async (c: Channel, brand: string | null, failed: string | null) => { marks.push(`${c.language} ${brand ? 'branded' : `failed ${failed}`}`); c.branded = brand ?? c.branded; },
       homed: async (channelId: string, home: string) => { const c = channels.find((x) => x.channelId === channelId); if (c) c.home = home; },
+      viewed: async (channelId: string, count: number) => { views.push([channelId, count]); },
       held: async (c: Channel, count: number) => { marks.push(`${c.language} held ${count}`); },
       due: async () => due,
       up: async () => up,
@@ -157,6 +160,18 @@ describe('the publish job', () => {
     // One token and one look for the playlist, kept for the second video.
     expect(yt.calls.filter((c) => c.includes('oauth2'))).toHaveLength(1);
     expect(yt.calls.filter((c) => c === 'GET /youtube/v3/playlists')).toHaveLength(1);
+  });
+
+  it('reads each channel\'s views before it asks what is due, as the order is a score of them', async () => {
+    // docs/decisions/2026-12-28-the-upload-order-is-a-score.md
+    const yt = youtube();
+    const d = deps([video('record-a-passage')], yt, undefined, [{ channelId: CHANNELS.es, language: 'es', branded: null }]);
+    let readFirst: boolean | null = null;
+    const due = d.deps.due;
+    d.deps.due = async () => { readFirst ??= d.views.length === 1; return due(); };
+    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 1 });
+    expect(d.views).toEqual([[CHANNELS.es, 447]]);
+    expect(readFirst).toBe(true);
   });
 
   it('puts the trailer first in its playlist and makes it the channel\'s trailer, without a computer\'s voice', async () => {
@@ -458,8 +473,9 @@ describe('the publish job', () => {
     const es: Channel = { channelId: CHANNELS.es, language: 'es', branded: null };
     const d = deps([video('record-a-passage')], yt, undefined, [es]);
     expect(await publishTutorials(d.deps, fresh())).toMatchObject({ branded: 1, brandFailed: 0, held: 3, published: 1, homed: 1, homeWhy: ['es row 0: missing', 'es row 1: missing', 'es row 2: missing'] });
-    expect(yt.calls.slice(1, 9)).toEqual([
-      'GET /youtube/v3/channels', 'POST /upload/youtube/v3/channelBanners/insert', 'PUT /youtube/v3/channels',
+    // The second read of the channel is its views, for the upload order.
+    expect(yt.calls.slice(1, 10)).toEqual([
+      'GET /youtube/v3/channels', 'POST /upload/youtube/v3/channelBanners/insert', 'PUT /youtube/v3/channels', 'GET /youtube/v3/channels',
       'GET /youtube/v3/playlists', 'GET /youtube/v3/channelSections', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections'
     ]);
     // The other 15 channels in two rows of 8 and 7, then its one playlist so far (decisions.md 191).
@@ -481,7 +497,7 @@ describe('the publish job', () => {
     const again = youtube({ sections: rows });
     expect(await publishTutorials(deps([], again, undefined, [es]).deps, fresh())).toMatchObject({ homed: 0, homeWhy: [] });
     expect(again.calls).toEqual([
-      'POST https://oauth2.googleapis.com/token', 'GET /youtube/v3/playlists', 'GET /youtube/v3/commentThreads', 'GET /youtube/v3/commentThreads'
+      'POST https://oauth2.googleapis.com/token', 'GET /youtube/v3/channels', 'GET /youtube/v3/playlists', 'GET /youtube/v3/commentThreads', 'GET /youtube/v3/commentThreads'
     ]);
 
     // Even when YouTube answers the rows otherwise than they were put (here: in another order), a run puts them only once.
