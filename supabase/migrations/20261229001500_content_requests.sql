@@ -48,7 +48,7 @@ create table public.content_request_messages (
   at timestamptz not null default clock_timestamp(),
   emailed_at timestamptz,
   email_claim timestamptz,
-  email_tries int not null default 0,
+  send_tries int not null default 0,
   check (step is not null or length(btrim(body)) > 0)
 );
 create index content_request_messages_idx on public.content_request_messages (request_id, at);
@@ -80,7 +80,7 @@ grant all on table public.content_request_files to service_role;
 -- read how many and when (docs/decisions/2026-12-16-claude-reads-no-work-of-people.md).
 revoke select on public.content_requests, public.content_request_messages, public.content_request_files from claude_reader, agent_reader;
 grant select (id, org_id, file_bytes, status, due_on, sent_at, making_at, ready_at, ended_at, files_gone_at) on public.content_requests to claude_reader, agent_reader;
-grant select (id, request_id, from_team, step, at, emailed_at, email_tries) on public.content_request_messages to claude_reader, agent_reader;
+grant select (id, request_id, from_team, step, at, emailed_at, send_tries) on public.content_request_messages to claude_reader, agent_reader;
 grant select (request_id, bytes, at, stored_at) on public.content_request_files to claude_reader, agent_reader;
 
 -- ---- the files (the app Worker, apps/web/worker/contentRequests.ts) ----------------
@@ -314,11 +314,11 @@ begin
   if public.caller_id() is not null then raise exception 'service role only' using errcode = '42501'; end if;
   with picked as (
       select m.id from public.content_request_messages m join public.content_requests r on r.id = m.request_id
-       where m.from_team and m.emailed_at is null and r.by_email and m.email_tries < 3 and m.at > now() - interval '2 days'
+       where m.from_team and m.emailed_at is null and r.by_email and m.send_tries < 3 and m.at > now() - interval '2 days'
          and (m.email_claim is null or m.email_claim < now() - interval '15 minutes')
        order by m.at limit greatest(1, least(coalesce(p_limit, 10), 50)) for update of m skip locked
     ), claimed as (
-      update public.content_request_messages m set email_claim = now(), email_tries = m.email_tries + 1 from picked where m.id = picked.id returning m.*
+      update public.content_request_messages m set email_claim = now(), send_tries = m.send_tries + 1 from picked where m.id = picked.id returning m.*
     )
     select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'to', u.email, 'language', r.ui_language, 'body', c.body, 'step', c.step, 'dueOn', c.due_on) order by c.at), '[]'::jsonb) into v_out
     from claimed c join public.content_requests r on r.id = c.request_id join auth.users u on u.id::text = r.asked_by where coalesce(u.email, '') <> '';
