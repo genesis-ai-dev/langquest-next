@@ -107,7 +107,8 @@ export const workWithoutInternet: Tutorial = {
     },
     {
       screen: 'workspace',
-      part: (page) => cloud(page, /^Offline, [\d,]+ passages? waiting to upload$/),
+      // By its first word only: in some languages the number follows the noun, and Arabic says one passage in words.
+      part: (page) => cloud(page, /^Offline/),
       say: 'The number on the cloud says how much waits to upload.',
       stay: 0
     },
