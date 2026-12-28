@@ -2,6 +2,7 @@
 // that make content of them, what they make and how much of it the app
 // shows. Everything runs in the browser; nothing leaves it until the admin
 // publishes. Changing a rule makes and counts it all again.
+import { recommendReference } from '@langquest-next/core';
 import {
   bookNames, buildContent, contentDocs, countContent, emptyRules, guessRules, readGiven, tableRuleFor, unpack,
   type ContentRules, type GivenFile, type SourceFile
@@ -10,9 +11,9 @@ import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { noteExpected } from '../diagnostics/report';
 import { useLibrary, useSharedItems } from '../library/useLibrary';
+import { appendOrgSpecs } from '../org/orgCommands';
 import { readerLanguage, sameLanguage } from '../reference/languages';
-import { recommendReference } from '../reference/materialCommands';
-import { versificationHash } from '../reference/referenceActions';
+import { versificationHash } from '../reference/versificationHash';
 import { removeRules, savedRules, saveRules, type SavedRules } from '../server/ownContent';
 import type { Ctx } from '../shell/ctx';
 import { useBookNameSets } from '../templates/useBookNames';
@@ -106,7 +107,7 @@ export function useOwnContent(ctx: Ctx, orgName: string) {
       files, media, rules, names, titles: c.titles, items: from?.items ?? {}, keep: c.keep, share: c.share, onProgress: c.onProgress,
       options: { ...options, pattern: `own-${id.slice(0, 8)}`, versification: await versificationHash(lib, 'eng', versifications.rows) }
     });
-    if (c.offer) for (const itemId of Object.values(items)) await recommendReference(ctx.org, itemId);
+    if (c.offer) for (const itemId of Object.values(items)) await appendOrgSpecs(ctx.org, recommendReference(ctx.org.state, itemId, true));
     const { by } = made.count;
     const { error } = await saveRules(orgId, {
       id, name: Object.values(c.titles)[0] ?? orgName, rules, items, lastCount: { files: made.count.files, in: by.in, changed: by.changed, out: by.out, leftOut: by.left_out }
