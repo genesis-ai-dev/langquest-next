@@ -45,7 +45,7 @@ import { isAbout, readOpenItems, type FilmAnswer } from '../../server/tutorialRe
 import { TRAILER, type ChannelLanguage } from '../../server/youtube';
 import { GROUPS, TUTORIALS } from './all';
 import { videosNamed } from './tutorial';
-import { collect, COLLECT_DAYS } from './collect';
+import { collect, COLLECT_DAYS, PLAYS } from './collect';
 import { checkFilm, problemLines, type Checked } from './frame-check';
 import { lookOf, stepLooks, tryAgain } from './look';
 import { firstSentence, FRAME, PLAYLISTS, TRAILER_FRAME, youtubeText } from './playlists';
@@ -201,7 +201,7 @@ for (const id of ids) {
     continue;
   }
   if (!named && !test) {
-    const next = collect({ causes, filmedAt: film?.filmedAt, last: said, now: { look: looks.get(id)!, script: scripts.get(id)!, frame: FRAME }, open: open.items.some((o) => isAbout(o, id, language)), at: Date.now() });
+    const next = collect({ causes, filmedAt: film?.filmedAt, last: said, now: { look: looks.get(id)!, script: scripts.get(id)!, frame: FRAME, plays: PLAYS }, open: open.items.some((o) => isAbout(o, id, language)), at: Date.now() });
     if (next.act === 'held') { stay.set(id, said!); continue; }
     if (next.act === 'waits') { waits.set(id, { until: next.until, why: causes }); continue; }
   }
@@ -406,7 +406,7 @@ const status = Object.keys(TUTORIALS).filter((id) => !TUTORIALS[id]!.staff && !T
     film: film ? { sha256: film.sha256, filmedAt: film.filmedAt ?? null, commit: film.commit ?? null, why: film.why ?? null } : null,
     why: why.get(id) ?? waits.get(id)?.why ?? [], slots: checkedNow(id) ? [] : slot, checked: checkedNow(id) ? slot : [],
     ...(waits.has(id) ? { until: waits.get(id)!.until } : {}),
-    ...(held.has(id) ? { held: held.get(id)!, read: { look: looks.get(id)!, script: scripts.get(id)!, frame: FRAME } } : {}),
+    ...(held.has(id) ? { held: held.get(id)!, read: { look: looks.get(id)!, script: scripts.get(id)!, frame: FRAME, plays: PLAYS } } : {}),
     ...(heldFilms.has(id) ? { heldFilm: heldFilms.get(id)! } : {}),
     ...(stopped ? { stopped } : {}),
     ...(shown ? { open: shown } : {})

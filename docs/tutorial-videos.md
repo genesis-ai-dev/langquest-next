@@ -369,7 +369,9 @@ shows all the changes. These are filmed at once: a video with no film yet, a
 change to its script (it can be a correction), a video with a problem that
 waits for an answer from its next film, and a video that a person named. A
 film that the frame check held is not made again while the video reads the
-same (`read` in the status); it is as soon as the video reads another way. The
+same (`read` in the status); it is as soon as the video reads another way, or
+the code that plays the scripts and moves the light changes (`PLAYS` in
+`collect.ts`). The
 number of days is the setting "Changes collect for" of the stage Filming on
 the map of the videos and the issues (`days` in `scripts/flow.json`).
 

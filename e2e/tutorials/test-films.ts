@@ -25,7 +25,7 @@ export interface StatusEntry {
   why: unknown[]; slots: unknown[]; checked: unknown[];
   held?: string[]; heldFilm?: HeldFilm;
   /** How the video read in the film that was held (collect.ts). */
-  read?: { look: string; script: string; frame: string };
+  read?: { look: string; script: string; frame: string; plays?: string };
   /** When a video whose changes collect (`waits`) is filmed for all of them. */
   until?: string;
   /** What the newest film shows of the video's problems that waited for an answer (server/tutorialRefilm.ts), and when it was made. */

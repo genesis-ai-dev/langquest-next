@@ -50,3 +50,12 @@ their corners, after the app is closed).
 
 Reverse if: viewers say that the moving light distracts them, or the part is
 found late because the light waits for the voice.
+
+Amended (2026-12-28, Caleb Koster): a film that the frame check held is made
+again when the code that plays the scripts and moves the light changes
+(`PLAYS` in `e2e/tutorials/collect.ts`). Four films of "Bring in your own
+material" were held for a light on the wrong row, and the correction in
+`film.ts` could not reach them: the rule of
+2026-12-26-teams-first-and-less-work-for-a-person keeps a held film for 14
+days while its words and its script stay the same. Films that passed are not
+made again for this.
