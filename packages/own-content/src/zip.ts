@@ -1,10 +1,10 @@
 /**
- * Reading the files of a zip archive held in memory: eBible.org gives each
- * Bible's USFM as one zip (server/ebibleBibles.ts). The archive's directory
- * at its end names each file, how it is packed (stored, or deflated) and
- * where it starts; a file is inflated only when asked for, with the
- * platform's own `DecompressionStream` (Workers and Node have it), so a
- * Bible is read a book at a time. No zip64: eBible's archives are a few MB.
+ * Reading the files of a zip archive held in memory: a Word or Excel file is
+ * one, organizations send folders as one, and eBible.org gives each Bible as
+ * one (server/ebibleBibles.ts). The directory at its end names each file, how
+ * it is packed (stored, or deflated) and where it starts; a file is inflated
+ * only when asked for, with the platform's own `DecompressionStream`
+ * (browsers, Workers and Node have it). No zip64: nothing here is past 4 GB.
  */
 
 /** One file in an archive, as its directory names it. */

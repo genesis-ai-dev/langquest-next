@@ -363,7 +363,8 @@
     "give_app": "Dar o app",
     "key_word_fields": "Campos das palavras-chave",
     "shared_key_words": "Palavras-chave compartilhadas",
-    "shared_key_word": "Palavra-chave compartilhada"
+    "shared_key_word": "Palavra-chave compartilhada",
+    "own_content": "Trazer nosso próprio conteúdo"
   },
   "native": {
     "microphone": "O LangQuest grava a sua voz para traduzir passagens.",
@@ -9182,6 +9183,16 @@
       "help": "Abre os interruptores do que é baixado para usar sem internet com as passagens em que você trabalha.",
       "sub": "As passagens pedidas a você e aquelas em que você trabalhou são baixadas sozinhas para usar sem internet. Elas levam o que estiver ativado aqui, e a lista do próximo download começa assim. Online, tudo continua abrindo.",
       "note": "Um livro que você já baixou mantém a própria lista. Mude-a no livro."
+    }
+  },
+  "ownContent": {
+    "row": {
+      "sub": "Guias, notas, imagens, gravações e palavras-chave que você já tem",
+      "help": "Abre a página que transforma os arquivos da sua organização em guias, notas e palavras-chave no app. Você precisa de um computador."
+    },
+    "phone": {
+      "title": "Use um computador para isto",
+      "body": "Abra o LangQuest no navegador de um computador. Depois abra Material de referência e escolha Trazer nosso próprio conteúdo."
     }
   }
 }

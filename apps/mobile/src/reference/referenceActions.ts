@@ -1,6 +1,6 @@
 // What the reference screens do: the level a change is made at, asking for timings and
 // publishing them, and what a failure says (reference/useReference.ts holds the hooks).
-import { CommandError, type LibraryDoc, type LibraryItemView, type SourceDoc, type VersificationDoc } from '@langquest-next/core';
+import { CommandError, type LibraryItemView, type SourceDoc, type VersificationDoc } from '@langquest-next/core';
 import { t } from '../i18n';
 import { cachedDoc, hashOf, keepNewDoc, loadDocs } from '../library/docStore';
 import type { SharedItem } from '../library/model';
@@ -10,23 +10,8 @@ import type { BibleDetail } from '../sources/bibleBrainAdmin';
 import { bibleBrainDescription } from './biblesModel';
 import { serverRefusal } from './failureModel';
 import { biblebrainItemId, sourceFromBible } from './model';
+import { versificationHash } from './versificationHash';
 import { timingPublication, type TimingPublication, type TimingResultRow } from '@langquest-next/core';
-
-/**
- * The hash of this organization's versification with `code` ("eng"): one
- * it has, else LangQuest's, followed now so documents may depend on it.
- */
-async function versificationHash(lib: ReturnType<typeof useLibrary>, code: string, shared: SharedItem[]): Promise<string> {
-  const own = lib.items('versification').filter((v) => v.current && !v.archived);
-  const docs = await loadDocs(lib.orgId, own.map((v) => v.current)).catch(() => new Map<string, LibraryDoc>());
-  const hit = own.find((v) => (docs.get(v.current!) as VersificationDoc | undefined)?.code === code);
-  if (hit) return hit.current!;
-  const row = shared.find((s) => s.org_id === 'langquest' && s.item_id === `langquest.versification.${code}`)
-    ?? shared.find((s) => s.item_id.endsWith(`.versification.${code}`));
-  if (!row) throw new CommandError(t('reference.errors.noVersification', { code: code.toUpperCase() }));
-  await lib.subscribe(row, true);
-  return row.latest_hash;
-}
 
 /**
  * A Bible Brain Bible in this organization's library: published as a source

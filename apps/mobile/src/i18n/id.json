@@ -359,7 +359,8 @@
     "give_app": "Berikan aplikasi",
     "key_word_fields": "Kolom kata kunci",
     "shared_key_words": "Kata kunci bersama",
-    "shared_key_word": "Kata kunci bersama"
+    "shared_key_word": "Kata kunci bersama",
+    "own_content": "Masukkan konten kami sendiri"
   },
   "native": {
     "microphone": "LangQuest merekam suara Anda untuk menerjemahkan perikop.",
@@ -8448,6 +8449,16 @@
       "help": "Membuka sakelar untuk apa yang diunduh untuk offline bersama perikop yang Anda kerjakan.",
       "sub": "Perikop yang diminta kepada Anda dan yang pernah Anda kerjakan diunduh untuk offline dengan sendirinya. Yang menyala di sini ikut serta, dan daftar unduhan berikutnya dimulai dari sini. Saat online, semuanya tetap bisa dibuka.",
       "note": "Kitab yang sudah Anda unduh menyimpan daftarnya sendiri. Ubah di kitab itu."
+    }
+  },
+  "ownContent": {
+    "row": {
+      "sub": "Panduan, catatan, gambar, rekaman, dan kata kunci yang sudah Anda miliki",
+      "help": "Membuka halaman yang mengubah file organisasi Anda menjadi panduan, catatan, dan kata kunci di aplikasi. Anda memerlukan komputer."
+    },
+    "phone": {
+      "title": "Gunakan komputer untuk ini",
+      "body": "Buka LangQuest di peramban pada komputer. Lalu buka Bahan referensi dan pilih Masukkan konten kami sendiri."
     }
   }
 }

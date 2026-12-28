@@ -361,7 +361,8 @@
     "give_app": "Ibigay ang app",
     "key_word_fields": "Mga field ng susing salita",
     "shared_key_words": "Mga pinagsasaluhang susing salita",
-    "shared_key_word": "Pinagsasaluhang susing salita"
+    "shared_key_word": "Pinagsasaluhang susing salita",
+    "own_content": "Dalhin ang sarili naming nilalaman"
   },
   "native": {
     "microphone": "Nire-record ng LangQuest ang iyong boses para isalin ang mga sipi.",
@@ -8815,6 +8816,16 @@
       "help": "Binubuksan ang mga switch para sa dina-download para sa offline kasama ng mga siping ginagawa mo.",
       "sub": "Kusang dina-download para sa offline ang mga siping hiniling sa iyo at ang mga ginawa mo. Dala ng mga ito ang naka-on dito, at dito nagsisimula ang listahan ng susunod na download. Kapag online, nabubuksan pa rin ang lahat.",
       "note": "May sariling listahan ang aklat na na-download mo na. Baguhin ito sa aklat."
+    }
+  },
+  "ownContent": {
+    "row": {
+      "sub": "Mga gabay, tala, larawan, rekording at susing salita na mayroon ka na",
+      "help": "Binubuksan ang pahinang ginagawang mga gabay, tala at susing salita sa app ang mga file ng organisasyon mo. Kailangan mo ng computer."
+    },
+    "phone": {
+      "title": "Gumamit ng computer para dito",
+      "body": "Buksan ang LangQuest sa browser ng isang computer. Pagkatapos ay buksan ang Sanggunian at piliin ang Dalhin ang sarili naming nilalaman."
     }
   }
 }

@@ -1,0 +1,134 @@
+// Bring in our own content (docs/own-content.md): the files given, the rules
+// that make content of them, what they make and how much of it the app
+// shows. Everything runs in the browser; nothing leaves it until the admin
+// publishes. Changing a rule makes and counts it all again.
+import { recommendReference } from '@langquest-next/core';
+import {
+  bookNames, buildContent, contentDocs, countContent, emptyRules, guessRules, readGiven, tableRuleFor, unpack,
+  type ContentRules, type GivenFile, type SourceFile
+} from '@langquest-next/own-content';
+import { randomUUID } from 'expo-crypto';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { noteExpected } from '../diagnostics/report';
+import { useLibrary, useSharedItems } from '../library/useLibrary';
+import { appendOrgSpecs } from '../org/orgCommands';
+import { readerLanguage, sameLanguage } from '../reference/languages';
+import { versificationHash } from '../reference/versificationHash';
+import { removeRules, savedRules, saveRules, type SavedRules } from '../server/ownContent';
+import type { Ctx } from '../shell/ctx';
+import { useBookNameSets } from '../templates/useBookNames';
+import { addGiven, hereUrl, pathOfUrl, takenGuides } from './ownContentModel';
+import { drawable } from './pickFiles';
+import { publishContent, type Holds } from './publishContent';
+
+export type Stage = 'choose' | 'files' | 'reading' | 'preview' | 'cover' | 'publish' | 'done';
+/** Stands in for the numbering's hash until the content is published. */
+const NO_HASH = '0'.repeat(64);
+
+export function useOwnContent(ctx: Ctx, orgName: string) {
+  const lib = useLibrary(ctx);
+  const orgId = lib.orgId;
+  const [stage, setStage] = useState<Stage>('choose');
+  const [given, setGiven] = useState<GivenFile[]>([]);
+  const [language, setLanguage] = useState(readerLanguage());
+  const [files, setFiles] = useState<SourceFile[]>([]);
+  const [media, setMedia] = useState<ReadonlyMap<string, GivenFile>>(new Map());
+  const [rules, setRules] = useState<ContentRules | null>(null);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [saved, setSaved] = useState<SavedRules[]>([]);
+  const [from, setFrom] = useState<SavedRules | null>(null);
+  const [offline, setOffline] = useState(false);
+  const reading = useRef(0);
+
+  const load = useCallback(async () => {
+    const { data, error } = await savedRules(orgId);
+    if (error) { noteExpected('own content rules', error); setOffline(true); return; }
+    setSaved((data ?? []) as SavedRules[]);
+    setOffline(false);
+  }, [orgId]);
+  useEffect(() => { void load(); }, [load]);
+
+  // The books' names in the content's own language, beside the English ones and the codes.
+  const { sets } = useBookNameSets(ctx);
+  const names = useMemo(() => {
+    const doc = sets.find((s) => sameLanguage(s.doc.language, language))?.doc;
+    return bookNames(doc?.books ?? []);
+  }, [sets, language]);
+
+  const options = useMemo(() => ({ language, source: orgName, pattern: '', versification: NO_HASH }), [language, orgName]);
+  const made = useMemo(() => {
+    if (!rules || !files.length) return null;
+    const built = buildContent(files, rules, names);
+    const { docs: shown, refused } = takenGuides(contentDocs(built, { ...options, pattern: 'preview', media: (path) => ({ url: hereUrl(path) }) }));
+    for (const no of refused) noteExpected('own content guide', new Error(no));
+    return { built, docs: shown, count: countContent(files, rules, built, shown, (r) => pathOfUrl(r?.url)) };
+  }, [files, rules, names, options]);
+
+  /** More files or a folder; an archive is opened. */
+  const add = useCallback(async (more: GivenFile[]) => {
+    const opened = await unpack(more);
+    setGiven((was) => addGiven(was, opened));
+  }, []);
+  const drop = useCallback((paths: ReadonlySet<string>) => setGiven((was) => was.filter((g) => !paths.has(g.path))), []);
+
+  /** Read every file, then make the first try: by the saved rules chosen, else by rules read off the files. */
+  const read = useCallback(async () => {
+    const mine = ++reading.current;
+    setStage('reading');
+    setProgress({ done: 0, total: given.length });
+    const all: SourceFile[] = [];
+    const bytes = new Map<string, GivenFile>();
+    let done = 0;
+    for (const g of given) {
+      const r = await readGiven(g, drawable);
+      if (reading.current !== mine) return;
+      all.push(...r.files);
+      for (const [k, v] of r.media) bytes.set(k, v);
+      done++;
+      // The page draws between files: a folder of a thousand never looks stuck.
+      if (done % 5 === 0 || done === given.length) { setProgress({ done, total: given.length }); await new Promise((ok) => setTimeout(ok, 0)); }
+    }
+    const guess = guessRules(all, names, language);
+    const kept = from?.rules;
+    setFiles(all);
+    setMedia(bytes);
+    // Saved rules win; a table they do not know gets rules read off it.
+    setRules(kept ? { ...kept, language, tables: [...kept.tables, ...guess.tables.filter((t) => { const f = all.find((x) => x.path === t.files); return f && !tableRuleFor(kept, f); })] } : guess);
+    setStage('preview');
+  }, [given, names, language, from]);
+
+  const stop = useCallback(() => { reading.current++; setStage('files'); }, []);
+
+  const versifications = useSharedItems('versification', orgId, stage === 'publish');
+  const publish = useCallback(async (c: { titles: Partial<Record<Holds, string>>; keep: boolean; share: boolean; offer: boolean; onProgress: (done: number, total: number) => void }) => {
+    if (!rules || !made) return;
+    const id = from?.id ?? randomUUID();
+    const items = await publishContent(lib, {
+      files, media, rules, names, titles: c.titles, items: from?.items ?? {}, keep: c.keep, share: c.share, onProgress: c.onProgress,
+      options: { ...options, pattern: `own-${id.slice(0, 8)}`, versification: await versificationHash(lib, 'eng', versifications.rows) }
+    });
+    if (c.offer) for (const itemId of Object.values(items)) await appendOrgSpecs(ctx.org, recommendReference(ctx.org.state, itemId, true));
+    const { by } = made.count;
+    const { error } = await saveRules(orgId, {
+      id, name: Object.values(c.titles)[0] ?? orgName, rules, items, lastCount: { files: made.count.files, in: by.in, changed: by.changed, out: by.out, leftOut: by.left_out }
+    }, true);
+    // The content is published; only the rules for next time were not kept, and publishing again keeps them.
+    if (error) throw new Error(error.message);
+    setStage('done');
+    void load();
+  }, [rules, made, from, lib, files, media, names, options, versifications.rows, ctx.org, orgId, orgName, load]);
+
+  const start = useCallback((s: SavedRules | null) => {
+    setFrom(s);
+    if (s) setLanguage(s.rules.language);
+    setGiven([]); setFiles([]); setRules(null);
+    setStage('files');
+  }, []);
+  const forget = useCallback(async (s: SavedRules) => { const { error } = await removeRules(orgId, s.id); if (error) throw new Error(error.message); await load(); }, [orgId, load]);
+
+  return {
+    lib, orgId, stage, setStage, given, add, drop, language, setLanguage, files, media, rules: rules ?? emptyRules(language), setRules, made, names, progress, read, stop, saved, from, start, forget, publish, offline,
+    ready: stage !== 'publish' || versifications.loaded
+  };
+}
+export type OwnContent = ReturnType<typeof useOwnContent>;

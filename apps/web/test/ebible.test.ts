@@ -12,7 +12,7 @@ import { lastVersesOfDoc, NUMBERINGS, type Numbering } from '../../../server/aqu
 import { csvRows, ebibleCatalog, ebibleChunk, ebibleLicence, ebiblesIn, ebibleSource, numberingByOverruns, usfmBook, type EbibleRow } from '../../../server/ebibleBibles';
 import { continueEbible, ebibleCovered, EBIBLE_NEXT_MS, forgetEbibleCatalog, type EbibleRun } from '../../../server/ebibleImport';
 import { checkImports, importStep, publishStaffImports, type CheckJob, type ImportedItem, type OpenRun } from '../../../server/publisherImport';
-import { zipEntries, zipFile } from '../../../server/zipRead';
+import { zipEntries, zipFile } from '@langquest-next/own-content/zip';
 import type { LastVerses } from '../../../server/bibleNumberings';
 import { languoidTable, LANGUOIDS } from './fakeLanguoids';
 

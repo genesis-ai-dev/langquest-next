@@ -2738,3 +2738,69 @@ Expected:
   open that." or "That can't be opened from here." and does not crash
   (G10.6).
 - No "Get ‹language› ready" card on My Work.
+
+---
+
+### SETUP-094 Bring in our own content: files become guides, notes and key words, and the page shows what is not in the app
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, Caleb 2026-12-28).
+
+Preconditions (in addition to the global ones):
+- A Word guide on Luke 10:25-37 with 2 steps, a picture, a table and a
+  question; a Word file about no passage; a spreadsheet of notes; a
+  spreadsheet of key words; a PDF.
+
+Steps:
+1. Reference material of the organization → "Bring in our own content" →
+   "Upload files". Choose the files.
+2. "See a preview".
+3. Click "Question: Who was the neighbor?" in the file. Choose "Text".
+4. "Is all our content in the app?".
+5. On the paragraphs whose passage is not known, "Choose a passage". Write
+   "Luke 15:1-10" and use it. On the PDF, "Leave out".
+6. "Go to publish", then "Publish 3 items".
+
+Expected:
+- Step 1: the files by kind, each kind with ×, and the PDF under what the app
+  can't show.
+- Step 2: the file beside the app, with the same number on the same part, and
+  "Not published". The table shows as a list.
+- Step 3: the question shows as plain text in the app.
+- Step 4: the colors with their numbers: in the app, changed to fit, not
+  included. The parts that are not included say why.
+- Step 5: the numbers change at once, and nothing is left under "Not
+  included".
+- Step 6: "Your content is in the app". Reference material lists the 3 items.
+  Nothing was in the library before.
+
+---
+
+### SETUP-095 New files with the same rules need no choices
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Preconditions (in addition to the global ones):
+- SETUP-094 published its content.
+
+Steps:
+1. "Bring in our own content". Under "Upload files with the same rules", choose
+   the rules.
+2. Choose another Word guide, on Luke 15:11-32, made the same way.
+3. Go on to publish.
+
+Expected:
+- Step 2: the question shows as text, as chosen the first time.
+- Step 3: the guides say "New version", "Keep what is already published" is on,
+  and the library's set has both guides after it.
+
+---
+
+### SETUP-096 On a phone, Bring in our own content says to use a computer
+Roles: ADMIN · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Steps:
+1. On a phone, or a window as narrow, Reference material of the organization →
+   "Bring in our own content".
+
+Expected:
+- "Use a computer for this", and how to get there. No upload.

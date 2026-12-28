@@ -37,6 +37,7 @@ export default defineConfig({
         'packages/core/src/**',
         'packages/sync/src/**',
         'packages/v2-import/src/**',
+        'packages/own-content/src/**',
         'apps/mobile/src/**',
         'apps/web/worker/**',
         'scripts/**'
@@ -58,6 +59,7 @@ export default defineConfig({
         'packages/core/src/**': { lines: 95, branches: 83, functions: 92, statements: 90 },
         'packages/sync/src/**': { lines: 95, branches: 85, functions: 91, statements: 92 },
         'packages/v2-import/src/**': { lines: 76, branches: 66, functions: 67, statements: 73 },
+        'packages/own-content/src/**': { lines: 90, branches: 70, functions: 86, statements: 83 },
         // Screen models (docs/testing.md layer 3): pure, so they stay covered. model.ts and <thing>Model.ts under apps/mobile/src.
         'apps/mobile/src/**/{model,*Model}.ts': { lines: 88, branches: 79, functions: 87, statements: 86 }
       }

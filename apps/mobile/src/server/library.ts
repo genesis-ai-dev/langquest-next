@@ -5,6 +5,11 @@ export function putDocument(orgId: string, body: string) {
   return supabase.rpc('library_put_document', { p_org: orgId, p_body: body });
 }
 
+/** Store up to 200 documents in one request, each after what it depends on; their hashes, in order. */
+export function putDocuments(orgId: string, bodies: string[]) {
+  return supabase.rpc('library_put_documents', { p_org: orgId, p_bodies: bodies });
+}
+
 /** Documents by hash, at most a hundred at a time. */
 export function getDocuments(orgId: string, hashes: string[]) {
   return supabase.rpc('library_get_documents', { p_org: orgId, p_hashes: hashes });
