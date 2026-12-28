@@ -68,7 +68,7 @@ export const bringInYourOwnMaterial: Tutorial = {
     },
     {
       screen: 'reference_home',
-      part: (page) => [words(page, 'English'), words(page, 'Bislama')],
+      part: (page) => words(page, 'English'),
       say: 'Choose the languages to bring in.'
     },
     {
