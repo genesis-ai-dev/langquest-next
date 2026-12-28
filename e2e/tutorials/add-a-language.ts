@@ -158,7 +158,7 @@ export const addALanguage: Tutorial = {
     {
       screen: 'new_language',
       part: (page) => id(page, 'primary-action'),
-      say: 'Then Continue again, to keep the Bibles and study guides that are suggested.',
+      say: 'Then Continue again, to keep what is suggested.',
       tap: true,
       until: until('How will recordings get checked?'),
       stay: 0.6
