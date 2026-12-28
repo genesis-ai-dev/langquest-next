@@ -5,7 +5,9 @@
 // Me and the ? on every screen. It takes in what "Create an account and sign
 // in", "Join your team with an invite" and "Find your way around" each show.
 import type { Page } from 'playwright';
+import { UI_LANGUAGES } from '@langquest-next/core';
 import type { Tutorial } from './tutorial';
+import { FILM_LANGUAGE, asIs, escape, uiText } from './ui';
 import { recordAPassage } from './record-a-passage';
 import { button, id } from './workspace';
 import { DOMAIN, freeAddresses } from './addresses';
@@ -13,6 +15,8 @@ import { signIn } from '../ui/fixture';
 import { issueInviteAs } from '../ui/people-helpers';
 
 const EMAIL = `mary.okafor@${DOMAIN}`;
+// The film's language, in its own name: what Me's Language row shows under its word.
+const ownName = escape(UI_LANGUAGES.find((l) => l.code === FILM_LANGUAGE)!.name);
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true }).locator('visible=true').first();
 const tab = (page: Page, name: string) => page.getByRole('tab', { name }).locator('visible=true').first();
 
@@ -199,7 +203,9 @@ export const createYourAccountAndLookAround: Tutorial = {
     },
     {
       screen: 'settings_home',
-      part: (page) => button(page, /^Language(?!s)/),
+      // By its word and then the language showing: "Languages I know", under it, starts with the same word in
+      // some languages (Indonesian "Bahasa" and "Bahasa yang saya kuasai").
+      part: (page) => button(page, asIs(new RegExp(`^${escape(uiText('uiLanguage.row'))} ${ownName}`))),
       say: 'Here you choose the language of the app.'
     },
     {
