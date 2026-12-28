@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Film } from '../../server/tutorialIntakeModel';
 import { linesAdded, sayIn, withKept } from './said';
-import { asBefore, keepTaken, staysHeld, unusable, withTestFilm, type Release, type StatusEntry } from './test-films';
+import { asBefore, keepTaken, staysHeld, stopOf, unusable, withTestFilm, type Release, type StatusEntry } from './test-films';
 
 /** A fix's test film becomes the video's new film once the fix is merged (docs/decisions/2026-12-24-the-test-film-is-the-new-film.md). */
 
@@ -14,6 +14,16 @@ const release = (films: Film[], ...videos: StatusEntry[]): Release => ({ films, 
 const from = { merge: { sha: 'merge', pr: 7, subject: 'Merge pull request #7' }, branch: 'branch', run: 99 };
 const at = '2026-12-24T12:00:00Z';
 const main = { script: 'script', frame: 'wide', touched: [] };
+
+describe('why a film stopped, from its log', () => {
+  it('is the last error, to where its stack begins', () => {
+    const log = ['step 6', 'Error: an older one', '    at a (a.ts:1:1)', "    throw new Error(`step ${index + 1}`);", '',
+      'Error: step 7 on reference_home could not finish: Error: Command failed: npx tsx scripts/publisher-import.ts step',
+      'import 43ee Error: https://raw.githubusercontent.com/BibleAquifer/x.json: HTTP 503', '    at getJson (server/aquiferSource.ts:28:22)', '', 'Node.js v24.24.0'].join('\n');
+    expect(stopOf(log)).toBe('Error: step 7 on reference_home could not finish: Error: Command failed: npx tsx scripts/publisher-import.ts step import 43ee Error: https://raw.githubusercontent.com/BibleAquifer/x.json: HTTP 503');
+    expect(stopOf('step 1\nstep 2')).toBeNull();
+  });
+});
 
 describe('whether a test film can stand for the video\'s film', () => {
   it('can when the video reads the same on main', () => {

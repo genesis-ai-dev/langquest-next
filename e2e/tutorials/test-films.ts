@@ -127,3 +127,12 @@ export function keepTaken(mine: Release, there: Release, has: (commit: string) =
   });
   return { films: [...films.values()].sort((a, b) => a.position - b.position), status: { ...mine.status, videos } };
 }
+
+/** Why a film stopped, in the words its log ends with: from the last error to where its stack begins; null when the log has none. */
+export function stopOf(log: string): string | null {
+  const lines = log.split('\n');
+  const from = lines.map((l) => /^\w*Error: /.test(l)).lastIndexOf(true);
+  if (from < 0) return null;
+  const to = lines.findIndex((l, i) => i > from && /^\s+at /.test(l));
+  return lines.slice(from, to < 0 ? from + 6 : to).join(' ').replace(/\s+/g, ' ').trim().slice(0, 600) || null;
+}

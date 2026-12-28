@@ -52,7 +52,7 @@ import { firstSentence, FRAME, PLAYLISTS, TRAILER_FRAME, youtubeText } from './p
 import { TUNE } from './tune';
 import { importsOf, screenCode, stepScreens, type ScreenCode } from './screens';
 import { linesMadeHere, linesName, sayIn, scriptNow, scriptSource } from './said';
-import { asBefore, madeName, staysHeld, type Status, type StatusEntry } from './test-films';
+import { asBefore, madeName, staysHeld, stopOf, type Status, type StatusEntry } from './test-films';
 import { TRAILER_DIR, trailerLook, trailerText } from './trailer/trailer';
 import { causeLine, readLog, slotsOf, whyFilm, type Cause, type Change, type Slot } from './why';
 
@@ -361,6 +361,12 @@ const tonight = (id: string): Tonight =>
   !ids.includes(id) ? 'not tried' : held.has(id) ? 'held' : filmed.has(id) ? 'filmed' : changed.includes(id) || !tried.has(id) ? 'failed' : waits.has(id) ? 'waits' : 'same';
 /** Tonight's try was enough: the video reads as its film does, or its changes collect. */
 const checkedNow = (id: string) => tonight(id) === 'same' || tonight(id) === 'waits';
+/** Why a film stopped, as its log ends (`error`): a test film's stop is judged by it (scripts/tutorial-review-test.mjs). */
+function stopError(dir: string): { error?: string } {
+  const log = path.join(dir, 'log.txt');
+  const error = existsSync(log) ? stopOf(readFileSync(log, 'utf8')) : null;
+  return error ? { error } : {};
+}
 /**
  * The screen where a film stopped (film.ts keepFailure), for the dashboard's card: kept in the release as a held
  * film's stills are. Null when the film left no picture.
@@ -377,7 +383,7 @@ function stoppedAt(id: string): StoppedFilm | null {
     const hash = createHash('sha256').update(bytes).digest('hex');
     copyFileSync(jpg, path.join(outDir!, heldStillName(language!, hash)));
     const step = Number(/step-(\d+)/.exec(last)?.[1]) || null;
-    return { step, screen: step ? TUTORIALS[id]!.steps[step - 1]?.screen ?? null : null, picture: `${hash}.jpg`, bytes: bytes.length };
+    return { step, screen: step ? TUTORIALS[id]!.steps[step - 1]?.screen ?? null : null, picture: `${hash}.jpg`, bytes: bytes.length, ...stopError(dir) };
   } catch (error) {
     console.log(`${language}: ${id}: the screen where the film stopped was not kept: ${error instanceof Error ? error.message : String(error)}`);
     return null;

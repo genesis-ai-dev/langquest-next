@@ -306,6 +306,20 @@ describe('a test film that did not end green', () => {
     expect(testFindings([fault], tested, { sw: film('failed') }).ask).toMatchObject([{ n: 1, language: 'sw' }]);
   });
 
+  // PR 1647 (2026-12-28): a Swahili word was right in the Swahili film, and the change was closed because GitHub
+  // answered HTTP 503 to an import while the French, Spanish and Indonesian films were made.
+  it('asks Claude about a new stop that says why, so that a busy server does not stop a good change', () => {
+    const stopped = { videos: [{ tutorial: 'record-a-passage', tonight: 'failed', stopped: { step: 7, screen: 'reference_home', error: 'Error: https://raw.githubusercontent.com/x.json: HTTP 503' } }] };
+    const swahili = { ...fault, language: 'sw' };
+    const { ask, passed } = testFindings([swahili], { sw: film('filmed'), fr: stopped }, { fr: film('filmed') });
+    expect(passed).toBeUndefined();
+    expect(ask).toEqual([{ n: 1, language: 'fr', text: expect.stringMatching(/at step 7, where the last film did not\. The error: .*HTTP 503/) }]);
+    expect(testPrompt([swahili], ask!, {}, '+ x')).toMatch(/only when its error shows a cause outside the change/);
+    const answer = (is: string) => ({ findings: [{ n: 1, is, why: 'GitHub was busy' }] });
+    expect(judged([swahili], ask!, answer('other'))).toMatchObject({ passed: true });
+    expect(judged([swahili], ask!, answer('change'))).toMatchObject({ passed: false });
+  });
+
   it('asks Claude which fault each finding is, and passes when none is the fault or made by the change', () => {
     const { ask } = testFindings([fault], { en: film('held', ['0:40: An arrow covers a card.']), fr: film('held', ['0:41: A doubled word.']) }, {});
     expect(ask).toHaveLength(2);

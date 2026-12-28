@@ -1312,8 +1312,8 @@ function adminCard(a, opts) {
     pics: cardPics(a),
     tags: (p ? problemIssueTag(p) : '') + (a.notUp ? vsNewTag(a.notUp, p ? 2 : 1) : '') + '<span class="tag ' + (ADMIN_LEVEL[a.kind] === 'bad' || ADMIN_LEVEL[a.kind] === 'good' ? ADMIN_LEVEL[a.kind] : '') + '">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' +
       (p ? '<span>' + esc(p.languages.includes('*') ? 'Every language' : p.languages.map(languageName).join(', ')) + '</span>' : a.tutorial && a.language ? '<span>' + esc(languageName(a.language)) + '</span>' : '') + (a.suggestion && !p ? '<span>' + esc(SUGGESTION_KINDS[a.suggestion.kind] || a.suggestion.kind) + '</span>' : '') +
-      // The card's video on YouTube now, in the card's language.
-      (a.tutorial && a.language && youtubeOf(VIDEOS, a.tutorial, a.language) ? ytLink(youtubeOf(VIDEOS, a.tutorial, a.language), 'Watch on YouTube', 'tag') : ''),
+      // The card's video in the card's language: on YouTube now, and the newest film when YouTube has an older one.
+      (a.tutorial && a.language ? filmTags(a.tutorial, a.language) : ''),
     title: a.title,
     cls: a.reply ? 'reply' : p ? 'vproblem' : '',
     // A reply to post: the viewer's comment, then the reply and its two steps at the right.

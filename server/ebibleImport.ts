@@ -14,7 +14,7 @@ import { lastVersesOfDoc, numberingOf, NUMBERINGS, type Numbering } from './aqui
 import {
   EBIBLE_AGENT, EBIBLE_CATALOG, ebibleCatalog, ebibleChunk, ebibleCopyright, ebibleLicence, ebibleRelease, ebiblesIn, ebibleSource, ebibleZip, numberingByOverruns, usfmBook, type EbibleRow
 } from './ebibleBibles';
-import { docFits, keepVersification, libraryVersification, rpc, RunDocs, SourceBusy } from './importDocs';
+import { docFits, keepVersification, libraryVersification, rpc, RunDocs, SourceBusy, sourceFetch } from './importDocs';
 import { languoidOf, withLanguoid } from './languoidLink';
 import type { Cursor, ImportDeps, ImportedItem, OpenRun } from './publisherImport';
 import type { LastVerses } from './bibleNumberings';
@@ -32,7 +32,7 @@ export function forgetEbibleCatalog(): void { catalogKept = null; }
 
 /** A file from eBible, with the importer's name on the request; null when eBible has none. */
 async function ebibleGet(deps: ImportDeps, url: string): Promise<Uint8Array<ArrayBuffer> | null> {
-  const res = await deps.fetch(url, { headers: { 'user-agent': EBIBLE_AGENT } });
+  const res = await sourceFetch(deps, url, { headers: { 'user-agent': EBIBLE_AGENT } });
   if (res.status === 404) return null;
   if (res.status === 429) throw new SourceBusy(`${url}: HTTP 429`);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);

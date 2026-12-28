@@ -11,7 +11,7 @@ import {
   UBS_LEXICONS, UBS_PICTURES, UBS_REPOS, type KeptPicture, type UbsLexicon, type UbsPicture
 } from './aquiferUbs';
 import { catalog, folder, getJson, raw, releaseIds } from './aquiferSource';
-import { englishVersification, ImportProblem, rpc, RunDocs, runDocs, SourceBusy } from './importDocs';
+import { englishVersification, ImportProblem, rpc, RunDocs, runDocs, SourceBusy, sourceFetch } from './importDocs';
 import { languoidOf, withLanguoid } from './languoidLink';
 import type { Cursor, ImportDeps, ImportedItem, OpenRun } from './publisherImport';
 
@@ -89,7 +89,7 @@ async function copyPictures(deps: ImportDeps, orgId: string, pictures: ReadonlyM
     copied++;
     const format = pictureFormat(url);
     if (!format) { kept[id] = ['', '', 0]; continue; }
-    const res = await deps.fetch(url);
+    const res = await sourceFetch(deps, url);
     if (deps.meter) deps.meter.requests = (deps.meter.requests ?? 0) + 1;
     if (res.status === 429) { delete kept[id]; throw new SourceBusy('UBS Images: HTTP 429'); }
     const length = Number(res.headers.get('content-length') ?? 0);
