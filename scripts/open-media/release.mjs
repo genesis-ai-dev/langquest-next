@@ -99,7 +99,7 @@ export function buildPictures(catalog, details, cache, save) {
   return Object.fromEntries([...groups].map(([k, items]) => [k, save.json({ items: [...items.values()] })]));
 }
 
-const headers = `/*
+export const headers = `/*
   Access-Control-Allow-Origin: *
   Access-Control-Expose-Headers: ETag
   X-Content-Type-Options: nosniff
@@ -107,7 +107,7 @@ const headers = `/*
   Content-Security-Policy: default-src 'none'; frame-ancestors 'none'
 /objects/*
   Cache-Control: public, max-age=31536000, immutable
-/v1/latest.json
+/v1/*
   Cache-Control: public, max-age=300, must-revalidate
 `;
 
@@ -134,6 +134,12 @@ export function buildPocket(zip, save) {
   return { ...save.put(zip, 'zip'), parts: save.json({ chunks }) };
 }
 
+export function pocket(dir, index, save) {
+  const zip = execFileSync('python3', [fileURLToPath(new URL('./pocket.py', import.meta.url)), dir],
+    { input: encode(index), maxBuffer: 25 * 1024 * 1024 });
+  return buildPocket(zip, save);
+}
+
 export function release(cache, site, dir = directory) {
   const catalog = read(join(cache, 'catalog.json'));
   const details = read(join(site, 'details.json'));
@@ -144,16 +150,15 @@ export function release(cache, site, dir = directory) {
   const groups = buildGroups(catalog.audio, scripts, save);
   const images = buildPictures(catalog, details, join(cache, 'pictures'), save);
   const index = { version: 1, credit, books: catalog.audio.books, groups, images };
-  const zip = execFileSync('python3', [fileURLToPath(new URL('./pocket.py', import.meta.url)), dir],
-    { input: encode(index), maxBuffer: 25 * 1024 * 1024 });
-  const root = save.json({ ...index, packs: { pocket: buildPocket(zip, save) } });
+  const pack = pocket(dir, index, save);
+  const root = save.json({ ...index, packs: { pocket: pack } });
   const v1 = join(dir, 'v1');
   mkdirSync(v1, { recursive: true });
   writeFileSync(join(dir, '_headers'), headers);
   writeFileSync(join(v1, 'inventory.json'), encode(inventory(dir)));
   writeFileSync(join(v1, 'latest.tmp'), encode({ version: 1, root }));
   renameSync(join(v1, 'latest.tmp'), join(v1, 'latest.json'));
-  return { root, bytes: zip.length };
+  return { root, bytes: pack.bytes };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

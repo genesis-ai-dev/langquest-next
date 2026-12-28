@@ -45,12 +45,14 @@ import { timingsOffer, bookTimingLine, failReason, jobView, publicationLine, tim
 import { KIND_FILTERS, activeFilterCount, filterGuides, filterOptions, guideItems, guideLine, guideRows, kindFilterLabel, type KindFilter } from '../reference/guidesModel';
 import {
   addableHelps, addableLine, coverageFor, coverageNames, coverageRow, coverageShown, guideStudies, helpCards, noGuideLine, noteBooks, notesHere, offeredAmong, ownGuideItem,
-  passageHelps, passageLinkSpec, refIcon, templateVersification, visibleNotes, writtenHelps, type CoverFilter
+  passageChoices, passageHelps, passageLinkSpec, refIcon, templateVersification, visibleNotes, writtenHelps, type CoverFilter
 } from '../reference/passagesModel';
 import { usePassages } from '../reference/usePassages';
 import { useRecommend, useRefItems, useTimingJobs, useTimingPublisher, type TimingJob } from '../reference/useReference';
 import { addBibleBrainSource, publishTimingJob, requestTimings } from '../reference/referenceActions';
 import { levelOf, referenceFailure } from '../reference/failureModel';
+import { useFilesHere } from '../audio/useFilesHere';
+import { listedMedia, subscribedMedia } from '../reference/openMediaModel';
 import { teamLanguage, teamLanguages, languageLabel } from '../reference/languages';
 import { termsInText } from '../recording/workspaceModel';
 import { HelpCard, PassageTextBar, WordChip } from '../helps/helps';
@@ -118,7 +120,7 @@ function RecButtons(props: { ctx: Ctx; level: Level; itemId: string; name: strin
 export function ReferenceBibles(ctx: Ctx) {
   const level = levelOf(ctx);
   const beside = useOpenDetail();
-  const { lib, rows, docs } = useRefItems(ctx);
+  const { lib, rows, docs } = useRefItems(ctx, it => !subscribedMedia(it.subscription));
   const canAct = canActAt(ctx, level);
   const rec = useRecommend(ctx);
   const shared = useSharedItems('material', lib.orgId);
@@ -200,7 +202,7 @@ function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeo
   const [tab, setTab] = useState<'ready' | 'biblebrain'>('ready');
   const [busy, setBusy] = useState(false);
   const sharedV = useSharedItems('versification', lib.orgId);
-  const readyDocs = useLibraryDocs(lib.orgId, shared.rows.map((s) => s.latest_hash));
+  const readyDocs = useLibraryDocs(lib.orgId, shared.rows.filter(s => !listedMedia(s)).map((s) => s.latest_hash));
   const ready = readySources(shared.rows, readyDocs, lib.items('material'), teamLanguages(ctx.org.state, ctx.language.state, ctx.language.languageId));
   // LangQuest has dozens of Bibles: a long list is found by typing, like any picker.
   const [readyQ, setReadyQ] = useState('');
@@ -693,10 +695,13 @@ export function PassageReference(ctx: Ctx) {
   const state = ctx.language.state;
   const unitId = ctx.params['unitId'] ?? '';
   const languageId = ctx.params['languageId'] ?? ctx.languageId ?? '';
-  const { rows, docs } = useRefItems(ctx);
+  const [adding, setAdding] = useState(false);
+  // The picker needs every option. Reading a passage needs only this
+  // team's media, even in an organization that follows every edition.
+  const chosen = useMemo(() => passageChoices(ctx.org.state, state, unitId), [ctx.org.state, state, unitId]);
+  const { rows, docs } = useRefItems(ctx, it => adding || chosen.has(it.itemId) || !subscribedMedia(it.subscription));
   const canManage = ctx.session.can('manage_reference');
   const canNote = ctx.session.can('translate') || ctx.session.can('review') || ctx.session.can('fill_reference');
-  const [adding, setAdding] = useState(false);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const text = ctx.details(`reference:passage:${unitId}:text`);
@@ -745,12 +750,20 @@ export function PassageReference(ctx: Ctx) {
   // Each set of notes' books this passage needs (one book, or the part of a big book), fetched only for it.
   const bookFor = useMemo(() => (result ? noteBooks({ helps: result, rows, get: docs.get }) : new Map<string, string[]>()), [result, rows, docs.get]);
   const noteDocs = useLibraryDocs(ctx.language.orgId, [...bookFor.values()].flat(), { deps: false });
+  const onPassage = new Map<string, ReturnType<typeof notesHere>>();
   const notesOf = (itemId: string) => {
+    if (onPassage.has(itemId)) return onPassage.get(itemId);
     const set = rows.find((r) => r.it.itemId === itemId)?.doc;
     const books = bookFor.get(itemId);
     if (set?.format !== 'helps@1' || !result) return null;
-    return books ? notesHere(set, books, result.range, result.versification, (h) => noteDocs.get(h) ?? docs.get(h)) : [];
+    const found = books ? notesHere(set, books, result.range, result.versification, (h) => noteDocs.get(h) ?? docs.get(h)) : [];
+    onPassage.set(itemId, found);
+    return found;
   };
+  const offline = ctx.language.online === false;
+  const held = ctx.language.blobs.store;
+  useFilesHere(held, offline ? (result?.here ?? []).flatMap(r =>
+    (notesOf(r.itemId) ?? []).flatMap(p => p.row.audio ? [p.row.audio.hash] : [])) : []);
   const [openedNotes, setOpenedNotes] = useState<string | null>(null);
   // The dictionaries on this passage (decision 2026-12-07): each book's index, fetched only for it, says which articles speak of its verses.
   const dicts = useMemo(() => (result ? dictionariesOf(rows.filter((r) => [...result.here, ...(canManage ? result.hidden : [])].some((h) => h.itemId === r.it.itemId))) : []),
@@ -786,6 +799,8 @@ export function PassageReference(ctx: Ctx) {
 
   const cards = helpCards({
     state, unitId, helps: result, ownGuide, canManage, byId, studies, guideFor, verseText, get: docs.get, detail: heldDetail, notes, inApp, termsHere, notesOf, articlesOf,
+    languages: fromLists.languages,
+    ...(offline && held ? { heldAudio: (hash: string) => held.has(hash) } : {}),
     wordsHere: fromLists.words.map((w) => ({ key: `${w.list.itemId}:${w.word.id}`, term: w.word.term })),
     onLink: (itemId, linked, message) => void link(itemId, linked, message)
   });

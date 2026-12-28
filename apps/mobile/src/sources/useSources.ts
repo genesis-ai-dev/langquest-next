@@ -7,6 +7,7 @@
 // shared sources in the language's source language stand in (as shared
 // study guides do), and when nothing at all has this passage's text, the
 // text the app carries is the last resort, labelled as built in.
+import { listedMedia, subscribedMedia } from '../reference/openMediaModel';
 import {
   bookIdOf, libraryItemView, ORG_STREAM, linkedTo, passageLink, recommendedFor, sourceAudioUrl, SOURCE_BIBLES, followerItemId, versesInChapter,
   type LibraryDoc, type SourceBookDoc, type SourceDoc, type TemplateDoc, type TimingDoc, type VerseRange, type VersificationDoc
@@ -89,8 +90,13 @@ export function useSources(ctx: Ctx, unitId: string | null | undefined, language
       for (const id of linkedTo(state, unitId)) if (!out.has(id)) out.set(id, 'passage');
       for (const id of [...out.keys()]) if (passageLink(state, unitId, id) === false) out.delete(id);
     }
+    // Open Bible Media has "Bible" in its name, but none of these
+    // subscriptions can supply Scripture text or block a shared Bible.
+    for (const id of out.keys()) {
+      if (subscribedMedia(libraryItemView(library ?? {}, id)?.subscription)) out.delete(id);
+    }
     return out;
-  }, [state, languageId, unitId, ctx.org.state]);
+  }, [state, languageId, unitId, ctx.org.state, library]);
 
   // Nothing recommended: other organizations' shared sources stand in (LangQuest's, once seeded).
   // A whole book (the own-way editor) asks for them whenever the team has no Bible of its own, guides or not.
@@ -101,7 +107,7 @@ export function useSources(ctx: Ctx, unitId: string | null | undefined, language
     const ids = [...recs.keys(), ...mine.list.filter((m) => m.kind === 'library').map((m) => m.itemId)];
     return ids.map((id) => libraryItemView(library ?? {}, id)?.current);
   }, [recs, mine.list, library]);
-  const sharedHashes = recs.size === 0 || wholeBook ? shared.rows.map((r) => r.latest_hash) : [];
+  const sharedHashes = recs.size === 0 || wholeBook ? shared.rows.filter(r => !listedMedia(r)).map((r) => r.latest_hash) : [];
   // Sources alone, not every book they list: only the book being read is fetched (usePassageSource).
   const { get, error } = useLibraryDocs(orgId, [...itemHashes, ...sharedHashes], { deps: false });
   useLibraryDocs(orgId, [template]);

@@ -1,4 +1,4 @@
-// Publish only the five items in the approved release. The default run reads
+// Publish only the requested editions in the approved release. The default run reads
 // the target library, verifies every file and prints a plan without writing.
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -6,13 +6,13 @@ import { parseArgs } from 'node:util';
 import { canonicalJson } from '@langquest-next/core';
 import { workerBlobs } from '@langquest-next/sync/server';
 import { createClient } from '@supabase/supabase-js';
-import { languoidOf } from '../../server/languoidLink';
+import { languoidsFor } from '../../server/languoidLink';
 import { uploadFiaFiles } from '../fia-files';
 import { publishedDoc, SEED_ORG, seedEvents } from '../library-seed';
 import { localKey, LOCAL_URL, supabaseKey } from '../local-supabase';
 import { seedBehindMain } from '../seed-guards';
 import { directory, read, sha } from './release.mjs';
-import { mediaBuild } from './seed';
+import { buildEdition, mediaCatalog } from './seed';
 
 const git = (args: readonly string[]) =>
   execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -20,9 +20,10 @@ const git = (args: readonly string[]) =>
 async function main() {
   const { values: args } = parseArgs({ options: {
     entities: { type: 'string' }, speech: { type: 'string' },
+    language: { type: 'string', default: 'eng' },
     hosted: { type: 'boolean' }, publish: { type: 'boolean' }
   } });
-  if (!args.entities || !args.speech) throw Error('Specify --entities and --speech directories');
+  if (!args.entities) throw Error('Specify --entities');
   if (args.hosted && args.publish) {
     if (seedBehindMain(git).length || git(['rev-parse', 'HEAD']) !== git(['rev-parse', 'origin/main'])
       || git(['status', '--porcelain', '--untracked-files=no']).trim()) {
@@ -33,9 +34,34 @@ async function main() {
   const api = args.hosted ? 'https://next.langquest.org' : 'http://127.0.0.1:8787';
   const key = args.hosted ? supabaseKey('SUPABASE_SERVICE_ROLE_KEY', url) : localKey('SUPABASE_SERVICE_ROLE_KEY');
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const language = await languoidOf(db, 'eng');
-  if (args.hosted && !language) throw Error('The English language is missing');
-  const { build, files } = mediaBuild(args.entities, args.speech, language);
+  const catalog = mediaCatalog(args.entities);
+  const codes = args.language === 'localized'
+    ? Object.keys(catalog.languages).filter(c => c !== 'eng') : [args.language];
+  if (!codes.length || codes.some(c => !Object.hasOwn(catalog.languages, c))) throw Error('Unknown edition');
+  const baseCode = (code: string) => code.split('-')[0]!;
+  const languages = await languoidsFor(db, [...new Set(codes.filter(c => c !== 'zxx').map(baseCode))]);
+  const build: typeof catalog.available = { items: [], documents: [] };
+  const documentHashes = new Set<string>();
+  const byHash = new Map<string, { sha256: string; bytes: number; format: string }>();
+  const audioDirs = new Map<string, string>();
+  for (const code of codes) {
+    const hasSpeech = catalog.languages[code].recordings > 0;
+    if (hasSpeech && !args.speech) throw Error('Specify --speech for ' + code);
+    const speech = args.speech && hasSpeech
+      ? args.language === 'localized' ? join(args.speech, code) : args.speech : null;
+    if (args.hosted && code !== 'zxx' && !languages.has(baseCode(code))) throw Error('Missing language ' + code);
+    const result = buildEdition(catalog, code, speech, languages.get(baseCode(code)) ?? null);
+    build.items.push(...result.build.items);
+    for (const d of result.build.documents) {
+      if (!documentHashes.has(d.hash)) build.documents.push(d);
+      documentHashes.add(d.hash);
+    }
+    for (const f of result.files) {
+      byHash.set(f.sha256, f);
+      if (speech && f.format === 'm4a') audioDirs.set(f.sha256, speech);
+    }
+  }
+  const files = [...byHash.values()];
   const pins = read(new URL('./approved.json', import.meta.url));
   const unchanged = new Set<string>();
   for (const item of build.items) {
@@ -56,10 +82,10 @@ async function main() {
   console.log(build.documents.length, 'documents,', files.length, 'files,', total, 'bytes');
   if (!args.publish) return;
   const blobs = workerBlobs(api, key);
-  for (const format of ['webp', 'm4a']) {
-    const folder = format === 'webp' ? join(directory, 'objects') : args.speech;
-    const matching = files.filter(f => f.format === format);
-    await uploadFiaFiles(matching, folder, blobs, { log: console.log });
+  const pictures = join(directory, 'objects');
+  for (const folder of new Set([pictures, ...audioDirs.values()])) {
+    const matching = files.filter(f => (audioDirs.get(f.sha256) ?? pictures) === folder);
+    if (matching.length) await uploadFiaFiles(matching, folder, blobs, { log: console.log });
   }
   // No discoverable version until all the files and dependencies exist.
   const org = SEED_ORG.id;
