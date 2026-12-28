@@ -19,6 +19,12 @@ describe('how untrue a film on YouTube is', () => {
     for (const n of [0, 1, 3] as const) expect(truthPrompt()).toContain(`- ${n}, ${WRONG[n].name}: ${WRONG[n].means}`);
   });
 
+  it('counts a highlight on the wrong place as not true, also when the steps are the same', () => {
+    // On 2026-12-28 the first run gave 1 to a film whose light was behind the open window and cut off the check boxes.
+    for (const words of ['behind an open window', 'on an empty place', 'cuts through that thing', 'check boxes']) expect(truthPrompt()).toContain(words);
+    expect(WRONG[3].means).toContain('a highlight on the wrong place');
+  });
+
   it('keeps an answer only with a number of the scale and a reason', () => {
     expect(truthOf(PAIR, { wrong: 3, why: ' The light is\n on the wrong button. ' })).toEqual({ youtubeId: PAIR.youtubeId, sha256: PAIR.sha256, wrong: 3, why: 'The light is on the wrong button.' });
     for (const bad of [null, { wrong: 2, why: 'x' }, { wrong: 3, why: '' }, { why: 'x' }]) expect(truthOf(PAIR, bad)).toBeNull();

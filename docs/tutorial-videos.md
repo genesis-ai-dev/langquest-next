@@ -525,7 +525,9 @@ before you change the order.
   sees 16 stills of the film on YouTube and 16 of the newest film. It hears
   no voice. `ops.tutorial_truth` keeps each answer with its reason. A 3 holds
   until the film is replaced; a 1 or a 0 is looked at again when a newer film
-  comes in. To try two films by hand:
+  comes in. When the question to
+  Claude changes, a migration gives `ops.tutorial_truth_from()` a new time:
+  each 1 and 0 from before it is asked again. To try two films by hand:
   `node scripts/tutorial-truth.mjs try <youtube.mp4> <newest.mp4>`.
 - V is read by each upload run before its first upload
   (`ops.youtube_channels.views`), for one unit a channel.

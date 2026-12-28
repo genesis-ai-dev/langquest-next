@@ -24,7 +24,8 @@ score = W × (V + 1)
 
 - **W** is how untrue the film on YouTube is beside the newest film
   (`WRONG` in `server/tutorialTruth.ts`). **3**: the viewer does the wrong
-  thing, or looks for something that is not there. **1**: a difference, but
+  thing, or looks for something that is not there; a highlight on the wrong
+  place, or on only a part of the button, is a 3 too. **1**: a difference, but
   the viewer can still do the task. **0**: a viewer does not notice it. A
   fault of the filming and a change of the app count the same.
 - **V** is all views of the language's channel. The + 1 keeps a channel with
@@ -59,3 +60,11 @@ videos have under 10, so the number says more about chance than about people.
 Reverse if: the uploads stop being the limit (every film goes up on the day
 it is made), or a channel with few views gets no upload for weeks while its
 films are untrue.
+
+Amended (2026-12-28, Caleb Koster): a highlight on the wrong place is always
+a 3. The first run gave 1 to a film whose light was behind the open window,
+because "the steps are the same". Caleb had named that fault as a clear
+problem: "buttons being highlighted which aren't on the screen, or things not
+being properly bounded". When the question to Claude changes,
+`ops.tutorial_truth_from()` gets a new time, and the films that got 1 or 0
+before it are compared again first.
