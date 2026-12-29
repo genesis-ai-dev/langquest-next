@@ -6,8 +6,7 @@ Reason: Carl's offline test of two Androids and an iPhone. The iPhone had downlo
 online. An Android asked for it with "Get when possible", and it never came, nor was the iPhone's
 copy ever offered. A phone said what it holds of the library (`lib-held`,
 docs/decisions/2026-11-24-library-files-move-between-teammates-as-reference-files.md) only over the
-Wi-Fi link that moves files, and that link comes up only when a phone wants a file it knows of
-(docs/decisions/2026-12-29-a-few-short-recordings-go-over-bluetooth.md made it rarer still). So
+Wi-Fi link that moves files, and that link comes up only when a phone wants a file it knows of. So
 phones up to date over Bluetooth learned nothing of each other's books, and the Map said the iPhone
 did not have it. Chosen:
 
