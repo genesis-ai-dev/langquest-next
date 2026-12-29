@@ -136,6 +136,15 @@ describe('secrets', () => {
     expect(read('apps/web/wrangler.jsonc')).not.toMatch(/"required": \[[^\]]*OPS_RUN_GITHUB_TOKEN/);
   });
 
+  it('gives the app Worker the Backblaze key of the second copy, only when the file has it, and nowhere else', () => {
+    const wanted = destinations({ ...values, SECOND_COPY_B2_KEY: 'id:b2' }, 'ref', 'k');
+    expect(wanted.workers.app).toMatchObject({ SECOND_COPY_B2_KEY: 'id:b2' });
+    expect(JSON.stringify({ ...wanted, workers: { ...wanted.workers, app: {} } })).not.toContain('id:b2');
+    expect(Object.keys(destinations(values, 'ref', 'k').workers.app)).not.toContain('SECOND_COPY_B2_KEY');
+    expect(OPTIONAL_KEYS).toContain('SECOND_COPY_B2_KEY');
+    expect(read('apps/web/wrangler.jsonc')).not.toMatch(/"required": \[[^\]]*SECOND_COPY_B2_KEY/);
+  });
+
   it('gives the app Worker the key of the content assistant, only when the file has it', () => {
     expect(destinations({ ...values, OPENROUTER_API_KEY: 'sk-or' }, 'ref', 'k').workers.app).toMatchObject({ OPENROUTER_API_KEY: 'sk-or' });
     expect(Object.keys(destinations(values, 'ref', 'k').workers.app)).not.toContain('OPENROUTER_API_KEY');

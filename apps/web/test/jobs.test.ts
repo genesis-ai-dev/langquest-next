@@ -16,7 +16,7 @@ describe('job runner', () => {
   const db = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'service' };
   const v2 = {
     ...db, API_URL: 'https://next.langquest.org', V2_IMPORT_ENABLED: 'true', V2_SUPABASE_ANON_KEY: 'anon', V2_DATABASE_URL: 'postgres://ro',
-    YOUTUBE_CLIENT_ID: 'client.apps.googleusercontent.com', YOUTUBE_CLIENT_SECRET: 'shh', BACKUP_SERVER_KEYS: 'b1:secret'
+    YOUTUBE_CLIENT_ID: 'client.apps.googleusercontent.com', YOUTUBE_CLIENT_SECRET: 'shh', BACKUP_SERVER_KEYS: 'b1:secret', SECOND_COPY_B2_KEY: 'id:b2'
   };
 
   it('starts the pass every tick, the import every 15 minutes, and a whole read at 03:15 UTC', () => {
@@ -78,6 +78,24 @@ describe('job runner', () => {
     // Nothing of v2's or YouTube's goes with it.
     const got = jobEnv('backup-open', v2);
     expect('env' in got && Object.keys(got.env).filter((k) => /V2_|YOUTUBE_/.test(k))).toEqual([]);
+  });
+
+  it('starts the second copy every six hours, hands it the Worker\'s address and Backblaze\'s key, and leaves it off until the key is set', () => {
+    const at = (h: number) => jobsDue(Date.UTC(2026, 11, 29, h, 20)).some((d) => d.key === 'second-copy');
+    expect(Array.from({ length: 24 }, (_, h) => h).filter(at)).toEqual([5, 11, 17, 23]);
+    // Why: a run that passes the next one's time would never let it start.
+    expect(JOBS['second-copy']).toMatchObject({ job: 'second_copy', entrypoint: ['node', 'secondcopy.mjs'] });
+    expect(JOBS['second-copy'].timeLimitMs).toBeLessThan(6 * 3_600_000);
+    expect(jobEnv('second-copy', v2)).toEqual({
+      env: { ...db, LANGQUEST_JOB: 'second-copy', NODE_OPTIONS: '--max-old-space-size=3072', API_URL: 'https://next.langquest.org', SECOND_COPY_B2_KEY: 'id:b2' }
+    });
+    expect(jobEnv('second-copy', { ...v2, SECOND_COPY_B2_KEY: undefined })).toEqual({ skip: 'disabled' });
+    expect(jobEnv('second-copy', { ...v2, API_URL: undefined })).toEqual({ refuse: expect.stringContaining('API_URL') });
+    // No other job gets Backblaze's key.
+    for (const key of Object.keys(JOBS) as (keyof typeof JOBS)[]) {
+      const got = jobEnv(key, v2);
+      if (key !== 'second-copy') expect('env' in got && Object.keys(got.env)).not.toContain('SECOND_COPY_B2_KEY');
+    }
   });
 
   it('hands the tutorial intake the database and the Worker\'s address, and nothing of YouTube\'s', () => {

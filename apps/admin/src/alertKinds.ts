@@ -169,6 +169,7 @@ export const KINDS = {
   'backup-unread': { part: 'storage', title: 'Could not read the database backups', recheck: LIVE, unread: true },
   'r2-missing': { part: 'storage', title: 'Recordings missing from R2', recheck: { daily: ['04:35'], takesMin: 120 } },
   'r2-repaired': { part: 'storage', title: 'Recordings saved under the wrong file type', recheck: { daily: ['04:35'], takesMin: 120 } },
+  'second-copy-bad': { part: 'storage', title: 'The second copy of the recordings has bad files', recheck: { daily: ['05:20', '11:20', '17:20', '23:20'], takesMin: 340 } },
   'files-lost': { part: 'storage', title: 'Phones lost files behind the app\'s back', recheck: { windowH: 336, phones: true } },
   'db-disk-full': { part: 'capacity', title: 'The database disk is nearly full', recheck: LIVE },
   'db-disk-weeks': { part: 'capacity', title: 'The database disk fills soon', recheck: LIVE },

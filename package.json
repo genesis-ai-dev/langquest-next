@@ -75,6 +75,8 @@
     "help-audio": "tsx scripts/help-audio.ts",
     "tutorials": "tsx e2e/tutorials/make-videos.ts",
     "snapshot": "node scripts/with-local-keys.mjs tsx server/snapshotWorker.ts",
+    "second-copy:key": "scripts/second-copy-key.sh",
+    "second-copy:restore": "tsx server/secondCopyRestore.ts",
     "reconcile": "node scripts/with-local-keys.mjs tsx server/blobReconciler.ts",
     "listening:demo": "tsx --tsconfig server/tsconfig.json server/listeningDemo.ts",
     "fleet": "node --max-old-space-size=16384 --import tsx scripts/fleet/run.ts",

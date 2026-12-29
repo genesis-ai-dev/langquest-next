@@ -260,7 +260,10 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   recordings the log holds and R2 lacks once the run has repaired what it
   can, `orphaned`, files R2 had that the log did not, `repaired`, files the
   run copied to the file type the log names, `unreadable`, copies that still
-  failed after two more tries, `server/reconcileJob.ts`), the
+  failed after two more tries, `server/reconcileJob.ts`), the second copy of
+  the recordings at Backblaze (`second_copy`, every six hours: `objects`,
+  `there`, `copied`, `copied_mb`, `left`, `failed`, `corrupt`, `read_back`,
+  `read_back_bad`, `only_there`; `docs/blobs.md`, The second copy), the
   snapshot purge (`snapshot_purge`: `snapshots`, `rows` and `staged`
   removed, every 10 minutes in the database, `ops.purge_snapshots`, decision
   204), the ops dashboard's totals (`daily_totals`: `hours`, `days` and

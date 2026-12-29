@@ -322,7 +322,9 @@ Object.assign(RENDER, {
       (r ? stat(r.error ? '?' : num(r.objects), 'R2 objects', '', 'latest daily count') : stat('–', 'R2 (needs ADMIN_CLOUDFLARE_TOKEN)')) + '</div>';
     if (b && b.error) h += '<p class="bad">' + esc(b.error) + '</p>';
     if (r && r.error) h += '<p class="bad">' + esc(r.error) + '</p>';
-    h += '<p class="notice">R2 holds the only copy of recordings: there is no second copy yet.</p>';
+    const c = d.secondCopy;
+    h += c ? '<h3>Second copy at Backblaze</h3><p>' + when(c.at) + ' · ' + esc(num((c.n.there || 0) + (c.n.copied || 0))) + ' of ' + esc(num(c.n.objects)) + ' files have a second copy · ' + esc(num(c.n.read_back)) + ' read back, ' + esc(num(c.n.read_back_bad)) + ' bad</p>'
+      : '<p class="notice">R2 holds the only copy of recordings: there is no second copy yet.</p>';
     h += '<h3>Nightly R2 check</h3>' + (d.reconcile ? '<p>' + when(d.reconcile.at) + ' · ' + esc(d.reconcile.outcome) + ' · ' + esc(Object.entries(d.reconcile.n).map(([k, v]) => k + ' ' + num(v)).join(' · ')) + '</p>' : '<p class="muted">Not run yet.</p>');
     h += '<h3>Files lost on phones (decision 92)</h3>' + table([{ h: 'Day', v: (x) => esc(x.day) }, { h: 'Installs', n: true, v: (x) => num(x.installs) }, { h: 'Files', n: true, v: (x) => num(x.files) }], d.lostFiles.slice().reverse());
     return h;
