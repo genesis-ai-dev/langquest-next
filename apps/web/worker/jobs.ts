@@ -152,7 +152,7 @@ export class JobRunner extends DurableObject<Env> {
     return { running, startedAt: mark?.startedAt ?? null, timeLimitMs: JOBS[key].timeLimitMs, all: mark?.all === true };
   }
 
-  /** The heartbeat (jobsModel.ts): renew, stop at the limit, or record the end. With no run marked, the try again of a refused start, or of a second copy a deploy stopped. */
+  /** The heartbeat (jobsModel.ts): renew, stop at the limit, or record the end. With no run marked, the try again of a refused start, or of a second copy the platform stopped. */
   override async alarm(): Promise<void> {
     const mark = await this.ctx.storage.get<RunMark>('run');
     if (!mark && !this.container.running && (await this.ctx.storage.get<number>('startTries'))) {

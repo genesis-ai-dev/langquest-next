@@ -223,6 +223,17 @@ describe('the job runner object', () => {
       expect(storage.alarm).toBeNull();
       await next.run();
     }
+    // Found stopped by a new object, and its monitor gives no code: how the first copy ended on 2026-12-29.
+    const lost = job('second-copy');
+    await lost.object().run();
+    lost.drop();
+    lost.container.running = false;
+    const found = lost.object().alarm();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await found;
+    expect(rows.at(-1)).toMatchObject({ job: 'second_copy', errorClass: 'stopped' });
+    expect(lost.storage.alarm).toBeGreaterThan(Date.now());
+    expect(lost.storage.data.get('startTries')).toBe(1);
     const other = job('projection');
     await other.object().run();
     other.container.exit(STOPPED_EARLY);

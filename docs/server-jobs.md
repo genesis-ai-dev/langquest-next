@@ -131,7 +131,7 @@ support cost, data integrity, evolvability, elasticity per tenant, cost.
   (`rollout_active_grace_period`), so the nightly whole read is not cut
   off by evening merges; one stopped all the same resumes. The second copy
   resumes five minutes later (`goesOnSoon`), not at its next time: its first
-  copy takes about 17 hours, longer than main goes without a merge.
+  copy ran for 3 hours before Cloudflare stopped it.
 - **The job tick is the trigger**, a second Worker cron, every five
   minutes: the pass each time, the import every 15 minutes, and the
   import's whole read at 03:15 UTC, owed until a run starts with it, the
