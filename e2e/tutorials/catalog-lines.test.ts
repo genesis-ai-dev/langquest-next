@@ -35,10 +35,24 @@ describe('a line that says "Tap" and a button', () => {
   const dir = path.join(import.meta.dirname, 'lines');
   const english = words(en);
 
+  // Lines that are not "Tap" and a button's English words alone, with the app's line each must say, and the book's
+  // name where the button has one. The divide books video said "Gusa Gawanya Mithali" where the button says "Gawa
+  // Mithali", and named the Thai Map tab with another word than the tab shows (2026-12-29).
+  const divide = "Here's how to divide a book into passages, when the way you chose does not cover it. Tap Map.";
+  const study = "Here's how to study a passage before you record it. Tap Map.";
+  const named: Record<string, Record<string, [key: string, book?: string]>> = {
+    sw: { [divide]: ['account.tabs.map'], 'Tap Divide Proverbs.': ['map.book.breakUp', 'Mithali'] },
+    th: { [divide]: ['account.tabs.map'], [study]: ['account.tabs.map'] },
+    tl: { [divide]: ['account.tabs.map'] }
+  };
+
   it.each(readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)))('says a word of that button as the app shows it: %s', (language) => {
     const catalog = appWords(language as Parameters<typeof appWords>[0]);
     const wrong: string[] = [];
     for (const [line, said] of Object.entries(JSON.parse(readFileSync(path.join(dir, `${language}.json`), 'utf8')) as Record<string, string>)) {
+      const [key, book = ''] = named[language]?.[line] ?? [];
+      const must = key ? String(lineOf(catalog, key)).replace('{{book}}', book) : '';
+      if (!said.includes(must)) wrong.push(`"${line}" is said "${said}", and the app shows "${must}"`);
       const button = /^(?:Tap|then|and) ([A-Z][^.,]*)[.,]$/.exec(line)?.[1];
       if (!button) continue;
       // The button's own line, else the one that goes on with a number ("Import 2 languages").
