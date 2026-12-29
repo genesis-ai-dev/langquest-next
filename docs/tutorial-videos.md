@@ -104,7 +104,8 @@ One light moves over the screen in a video (`light` in `film.ts`, times in
 
 The film also checks its own light (`litFault`). When a lit part is off the
 screen, or wholly behind something (a row behind an open sheet that says the
-same words), from a line's start to its end:
+same words), from a line's start to its end (of several parts lit as one,
+when the first does not show and at most one other does):
 
 - a pull request's walk stops there (`TUTORIAL_STRICT=1` in `film-steps.yml`);
 - at night the frame check holds the film for it, whatever Claude saw in the

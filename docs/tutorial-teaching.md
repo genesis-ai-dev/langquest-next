@@ -49,6 +49,10 @@ every moment, not only in the middle of a line.
 - **Look for the part inside what is open.** A sheet or a dialog often shows the
   same words as the row behind it. Find the part in the sheet
   (`page.getByRole('dialog')`), or the light goes to the row that nobody can see.
+- **Find a row of a list by its place, not by its name**, when the app sorts the
+  list by name (languages, people). The names are translated, so the order is
+  another one in each language: a light "from English to Bislama" was on four
+  rows in English and on one wrong row in Burmese.
 - **Say what a line is about when nothing on the screen is it.** A line that
   explains, and names no part, lights nothing (leave out `part`).
 - **Open with one sentence on what the video shows, then name the first part**
