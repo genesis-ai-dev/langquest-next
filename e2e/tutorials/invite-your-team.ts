@@ -48,12 +48,14 @@ export const inviteYourTeam: Tutorial = {
     },
     {
       screen: 'invite_member',
-      // Every check to choose from is lit while the voice says to tap the ones they will do (the first and the last:
-      // the light takes in the chips between them); the finger taps the first, Peer check.
-      part: (page) => [words(page, 'Peer check'), words(page, 'Final approval')],
+      // Every check to choose from is lit while the voice says to tap the ones they will do, each named: where the
+      // chips wrap, the box round the first and the last leaves one out. The finger taps the first, Peer check.
+      part: (page) => ['Peer check', 'Back translation', 'Community check', 'Consultant check', 'Final approval'].map((name) => words(page, name)),
       say: "Translators check each other's work too. Tap the checks they will do.",
       tap: true,
-      until: until('Ask them to scan this', 30_000),
+      // A tap makes a new code, and the bottom bar has no Share as a link until it is made. Wait for the link: the next
+      // step scrolls to the whole card with the bar at its full height, so the card's last line is not under it.
+      until: until('Share as a link', 30_000),
       stay: 0.8
     },
     {
@@ -70,9 +72,8 @@ export const inviteYourTeam: Tutorial = {
     },
     {
       screen: 'invite_member',
-      // The other ways together, each named: one person's is under the two beside each other, so a ring round it and
-      // By email alone would cross Share as a link.
-      part: (page) => [words(page, 'Share as a link'), words(page, 'By name: a person or a group')],
+      // The other ways together, each named: in some languages the box round two of them leaves the third dark.
+      part: (page) => [words(page, 'Share as a link'), words(page, 'By email'), words(page, 'By name: a person or a group')],
       say: 'So there are three ways: a link, an email, or one person by name.'
     },
     {
