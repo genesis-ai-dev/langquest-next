@@ -1,12 +1,12 @@
 import { transferFailureCode } from '@langquest-next/sync';
-import type { NearbyStudyLinks } from '@langquest-next/sync/nearby';
+import { filesFingerprint, type NearbyStudyLinks } from '@langquest-next/sync/nearby';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths, type Directory } from 'expo-file-system';
 import { noteExpected } from '../diagnostics/report';
 import { timedTransfer } from '../diagnostics/diagnostics';
 import { wornNow } from '../shell/appCovered';
 import { RECORDING_RESERVE_BYTES } from '../sync/blobsModel';
-import { onStudyFiles, refusedBy, studyFolder } from './studyFiles';
+import { onStudyFiles, refusedBy, studyFolder, studyRevision } from './studyFiles';
 
 /**
  * Study files a teammate's phone hands over by address (docs/nearby-sync-plan.md 5.12, Library
@@ -211,7 +211,18 @@ function studyLinkRoom(): { spareLeft: number; wordLeft: number; neededWordLeft:
   return { spareLeft: studyFolder.spare - used, wordLeft: studyFolder.spare - word, neededWordLeft: STUDY_LINK_NEEDED_BYTES - neededWord };
 }
 
+/** The folder's fingerprint as last worked out, and what it was worked out after: the room asks every two seconds. */
+let print: { after: string; of: string } | null = null;
+function folderPrint(): string {
+  const { present } = studyFolder;
+  const after = `${studyRevision()}:${present.size}`;
+  // A file's name begins with its address's hash.
+  if (print?.after !== after) print = { after, of: filesFingerprint(present.keys()) };
+  return print.of;
+}
+
 export const nearbyStudyLinks: NearbyStudyLinks = {
+  fingerprint: () => (studyFolder.dir() ? folderPrint() : ''),
   held: (urls) => (studyFolder.dir() ? urls.filter((u) => here(u) !== undefined) : []),
   lacking: (urls, o) => {
     const dir = studyFolder.dir();

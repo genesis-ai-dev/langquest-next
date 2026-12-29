@@ -408,8 +408,8 @@ holds, and `fromTeammate` joins them:
 - A document this phone holds names its files, and of a key-word list or a
   set of pictures only those of the passages' chapters, as the server's list
   counts them (`passageFiles`). Those not here are still to fetch, and Sam's
-  phone has the ones its last `lib-held` named (`nearbyLibHeld`,
-  `docs/nearby-sync-plan.md` 5.12). A newcomer keeps no such list from its
+  phone has the ones its last `lib-held` or `lib-list` named (`nearbyLibHeld`,
+  `docs/nearby-sync-plan.md` 5.12 and 15.35). A newcomer keeps no such list from its
   join, whose `lib-held` names only the work it was given: until an ordinary
   session with Sam's phone says what it holds, each row keeps its switch and
   says what is still to fetch.

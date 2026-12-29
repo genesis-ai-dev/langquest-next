@@ -1,5 +1,5 @@
 import { countTogether } from '@langquest-next/core';
-import { partsTotal, type DownloadParts } from '../sync/bookDownloadModel';
+import { partsTotal, type DownloadParts, type WaitReason } from '../sync/bookDownloadModel';
 import type { KeptOffline } from '../sync/offlineText';
 
 /**
@@ -130,6 +130,27 @@ export function inRangeNow(heard: ReadonlyMap<string, NearbyInRange>, now: numbe
   const out = new Map<string, NearbyInRange>();
   for (const [key, h] of heard) if (now - h.at < NEARBY_IN_RANGE_MS) out.set(key, h);
   return out;
+}
+
+/**
+ * The teammate in range a waiting line names, where no one in range is known to hold what waits: one whose phone has not
+ * said what it holds first (`said` false), since it may have it; else the one heard last, whose phone has none of it. The
+ * line said a phone did not have a book that phone had, when it had only never said so (Carl, 2026-12-29). Null with nobody.
+ */
+export function nearestOf(
+  inRange: ReadonlyMap<string, NearbyInRange>, lists: ReadonlyMap<string, ReadonlySet<string>>, library: ReadonlyMap<string, ReadonlySet<string>>
+): (NearbyInRange & { said: boolean }) | null {
+  let best: (NearbyInRange & { said: boolean }) | null = null;
+  for (const [key, h] of inRange) {
+    const said = lists.has(key) && library.has(key);
+    if (!best || (best.said && !said) || (best.said === said && h.at > best.at)) best = { ...h, said };
+  }
+  return best;
+}
+
+/** What a line says of the teammate `nearestOf` names, or that nobody is in range. */
+export function nearWaitOf(near: { said: boolean } | null, name: string): WaitReason {
+  return near ? { t: near.said ? 'near' : 'unsaid', name } : { t: 'nobody' };
 }
 
 /**

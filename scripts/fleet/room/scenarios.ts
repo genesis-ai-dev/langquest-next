@@ -87,4 +87,29 @@ const day: RoomScenario = {
   }
 };
 
-export const ROOMS: Record<string, RoomScenario> = { fieldTest, book, day };
+/**
+ * Carl's test of 2026-12-29: two Androids and an iPhone, up to date with each other over Bluetooth, and only then does the
+ * first Android ask for a book that the iPhone downloaded before they left the internet. It never came: that phone had not
+ * said what it held, and nothing made the two meet again. `wantsAtMin`: when the book is asked for.
+ */
+const laterBook: RoomScenario = {
+  summary: 'a book on one phone is asked for on another, the two up to date with each other',
+  defaults: { files: 87, fileKb: 1200, records: 1, wantsAtMin: 5, patient: 0, limitMin: 60, ...COSTS, ...RULES },
+  world: (k, seed) => {
+    const files = range(0, k.files).map(() => k.fileKb * 1000);
+    const docs = range(0, Math.ceil(k.files / 18));
+    const person = k.patient ? { ...PERSON, patienceMs: [Infinity, Infinity] as [number, number] } : PERSON;
+    const later = (atMs: number) => ({ wantsLater: { files: range(0, k.files), atMs } });
+    return {
+      ...ruled(k), seed, files, filesPerDoc: 18, docKb: 60, docsNobodyHas: k.nobodyHas, recordingBytes: 0.1 * MB, limitMs: k.limitMin * 60_000,
+      phones: [
+        { id: 'asks', model: costed(k, PHONES.android), person, files: [], docs, records: k.records, ...later(k.wantsAtMin * 60_000) },
+        // Never asks for it, so it lacks nothing.
+        { id: 'other', model: costed(k, PHONES.slowAndroid), person, files: [], docs, records: k.records, comesAtMs: 4_000, ...later(Infinity) },
+        { id: 'iphone', model: costed(k, PHONES.iphone), person, files: range(0, k.files), docs, records: k.records, comesAtMs: 8_000 }
+      ]
+    };
+  }
+};
+
+export const ROOMS: Record<string, RoomScenario> = { fieldTest, book, day, laterBook };

@@ -122,6 +122,7 @@
     },
     "cards": {
       "recordings": "Recordings to share with {{name}}: {{n}}",
+      "files": "Files to share with {{name}}",
       "recordingsHere": "They need a faster connection. Tap Share recordings while {{name}} is near you.",
       "recordingsThere": "They need a faster connection. Ask {{name}} to tap Share recordings on their phone.",
       "recordingsWifi": "They need a faster connection. Check that both phones have Wi-Fi on, even with no network to join, then tap Share recordings on one of them.",
@@ -542,15 +543,19 @@
     },
     "wait": {
       "near": "{{name}}'s phone is nearby but doesn't have these",
+      "unsaid": "{{name}}'s phone is nearby but hasn't said what it has yet",
       "comingFrom": "Coming from {{name}}'s phone",
       "passageComing_one": "{{here, number}} of {{count, number}} files here · coming from {{name}}'s phone",
       "passageNear_one": "{{here, number}} of {{count, number}} files here · {{name}}'s phone is nearby but doesn't have these",
+      "passageUnsaid_one": "{{here, number}} of {{count, number}} files here · {{name}}'s phone is nearby but hasn't said what it has yet",
       "passageNobody_one": "{{here, number}} of {{count, number}} files here · waiting for a teammate who has it, or a connection",
       "passageComing_other": "{{here, number}} of {{count, number}} files here · coming from {{name}}'s phone",
       "passageNear_other": "{{here, number}} of {{count, number}} files here · {{name}}'s phone is nearby but doesn't have these",
+      "passageUnsaid_other": "{{here, number}} of {{count, number}} files here · {{name}}'s phone is nearby but hasn't said what it has yet",
       "passageNobody_other": "{{here, number}} of {{count, number}} files here · waiting for a teammate who has it, or a connection",
       "passageComingNone": "Coming from {{name}}'s phone",
       "passageNearNone": "{{name}}'s phone is nearby but doesn't have these",
+      "passageUnsaidNone": "{{name}}'s phone is nearby but hasn't said what it has yet",
       "passageNobodyNone": "Waiting for a teammate who has it, or a connection"
     }
   },

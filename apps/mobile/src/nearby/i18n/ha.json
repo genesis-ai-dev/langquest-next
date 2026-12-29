@@ -122,6 +122,7 @@
     },
     "cards": {
       "recordings": "Naɗe-naɗen da za a raba da {{name}}: {{n}}",
+      "files": "Fayilolin da za a raba da {{name}}",
       "recordingsHere": "Suna buƙatar haɗi mai sauri. Ku taɓa Raba naɗe-naɗe yayin da {{name}} ke kusa da ku.",
       "recordingsThere": "Suna buƙatar haɗi mai sauri. Ku ce wa {{name}} ya taɓa Raba naɗe-naɗe a wayarsa.",
       "recordingsWifi": "Suna buƙatar haɗi mai sauri. Ku tabbata Wi-Fi a kunne yake a wayoyin biyu, ko da babu hanyar sadarwar da za a haɗa da ita, sannan ku taɓa Raba naɗe-naɗe a kan ɗayansu.",
@@ -542,15 +543,19 @@
     },
     "wait": {
       "near": "Wayar {{name}} tana kusa amma ba ta da waɗannan",
+      "unsaid": "Wayar {{name}} tana kusa amma ba ta faɗi abin da take da shi ba tukuna",
       "comingFrom": "Suna zuwa daga wayar {{name}}",
       "passageComing_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · suna zuwa daga wayar {{name}}",
       "passageNear_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · wayar {{name}} tana kusa amma ba ta da waɗannan",
+      "passageUnsaid_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · wayar {{name}} tana kusa amma ba ta faɗi abin da take da shi ba tukuna",
       "passageNobody_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · ana jiran abokin aiki da ke da shi, ko intanet",
       "passageComing_other": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · suna zuwa daga wayar {{name}}",
       "passageNear_other": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · wayar {{name}} tana kusa amma ba ta da waɗannan",
+      "passageUnsaid_other": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · wayar {{name}} tana kusa amma ba ta faɗi abin da take da shi ba tukuna",
       "passageNobody_other": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · ana jiran abokin aiki da ke da shi, ko intanet",
       "passageComingNone": "Suna zuwa daga wayar {{name}}",
       "passageNearNone": "Wayar {{name}} tana kusa amma ba ta da waɗannan",
+      "passageUnsaidNone": "Wayar {{name}} tana kusa amma ba ta faɗi abin da take da shi ba tukuna",
       "passageNobodyNone": "Ana jiran abokin aiki da ke da shi, ko intanet"
     }
   },

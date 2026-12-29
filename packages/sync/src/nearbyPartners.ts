@@ -74,7 +74,8 @@ export interface PartnerInRange {
   stale?: boolean;
   /**
    * This phone keeps no list of the passages the teammate holds whole (`units-held`, 2026-11-30): worth one session, so
-   * the Map can say what it could save from that phone, unless the two met a moment ago. The room asks it once a run.
+   * the Map can say what it could save from that phone, unless the two met a moment ago. The room asks it once a run. Or
+   * passages kept here lack library files, and it keeps no list of those the teammate holds (`lib-list`, 2026-12-29).
    */
   unitsUnknown?: boolean;
   /**
