@@ -121,9 +121,9 @@ export function useNearbySaveView(ctx: Ctx, languageId: string, unitIds: readonl
  * phone can bring (`partsFromTeammate`). Of a teammate the room no longer lists, nothing: what came is what it brought.
  */
 export function useTeammateHolds(key: string): TeammateHolds {
-  const { lists, libLists, libLacking, libParts, libWorkedOut } = useSaveState();
-  return useMemo(() => ({ units: lists.get(key), library: libLists.get(key), lacking: libLacking, parts: libParts, workedOut: libWorkedOut, prefix: nearbyLibraryKeyOf }), [
-    lists, libLists, libLacking, libParts, libWorkedOut, key
+  const { lists, libLists, libHeard, libLacking, libParts, libWorkedOut } = useSaveState();
+  return useMemo(() => ({ units: lists.get(key), library: libLists.get(key), heardAt: libHeard.get(key), lacking: libLacking, parts: libParts, workedOut: libWorkedOut, prefix: nearbyLibraryKeyOf }), [
+    lists, libLists, libHeard, libLacking, libParts, libWorkedOut, key
   ]);
 }
 

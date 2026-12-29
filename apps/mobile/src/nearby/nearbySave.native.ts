@@ -45,6 +45,8 @@ export interface NearbySaveState {
   libLists: ReadonlyMap<string, ReadonlySet<string>>;
   /** Of those, the sizes each teammate's phone said, by the same start of each key, where it said (`lib-held-sizes`, 2026-12-16). */
   libSizes: ReadonlyMap<string, ReadonlyMap<string, number>>;
+  /** When each said them, by this phone's clock: a save's count waits for a list heard since it began (`saveCounts`). */
+  libHeard: ReadonlyMap<string, number>;
   /** What each kept passage lacks of the library, by key (`nearbyLibraryNeeds.native.ts`), as last worked out. */
   libLacking: ReadonlyMap<string, readonly string[]>;
   /** The row of a download's sheet each of `libLacking`'s keys counts in, key for key (`libraryNeedsOf`). */
@@ -63,7 +65,7 @@ export interface NearbySaveState {
 }
 
 const START: NearbySaveState = {
-  where: null, heard: new Map(), lists: new Map(), libLists: new Map(), libSizes: new Map(), libLacking: new Map(), libParts: new Map(), libWorkedOut: new Set(), textFrom: new Set(), heldHere: null,
+  where: null, heard: new Map(), lists: new Map(), libLists: new Map(), libSizes: new Map(), libHeard: new Map(), libLacking: new Map(), libParts: new Map(), libWorkedOut: new Set(), textFrom: new Set(), heldHere: null,
   save: null, transfer: null, transferWhere: null
 };
 let state: NearbySaveState = START;
@@ -216,10 +218,11 @@ async function readFacts(open: NearbyLanguage, orgId: string, languageId: string
   set({ ...state, lists: new Map(kept.map((u) => [u.key, new Set(u.units)])), ...libraryFacts(library), heldHere: held ? new Set(held) : null });
 }
 
-/** What teammates' phones said they hold of the library, as the store keeps it: by install key, the files and their sizes. */
-function libraryFacts(library: readonly NearbyLibraryHeld[]): Pick<NearbySaveState, 'libLists' | 'libSizes'> {
+/** What teammates' phones said they hold of the library, as the store keeps it: by install key, the files, their sizes and when it said so. */
+function libraryFacts(library: readonly NearbyLibraryHeld[]): Pick<NearbySaveState, 'libLists' | 'libSizes' | 'libHeard'> {
   return {
     libLists: new Map(library.map((l) => [l.key, new Set(l.files)])),
+    libHeard: new Map(library.map((l) => [l.key, l.at])),
     libSizes: new Map(library.map((l) => [l.key, new Map(l.files.flatMap((f, i): [string, number][] => ((l.sizes?.[i] ?? 0) > 0 ? [[f, l.sizes![i]!]] : [])))]))
   };
 }
@@ -251,7 +254,7 @@ export function keepTellingSave(keep: NearbyKeep, orgId: string, languageId: str
 export function nearbySaveRoomStarted(r: NearbySaveRoom, open: NearbyLanguage, orgId: string, languageId: string): Promise<void> {
   room = r;
   const where = `${orgId}/${languageId}`;
-  set({ ...state, where, ...(state.where === where ? {} : { heard: new Map(), lists: new Map(), libLists: new Map(), libSizes: new Map(), textFrom: new Set(), heldHere: null }) });
+  set({ ...state, where, ...(state.where === where ? {} : { heard: new Map(), lists: new Map(), libLists: new Map(), libSizes: new Map(), libHeard: new Map(), textFrom: new Set(), heldHere: null }) });
   const { save } = state;
   if (save && saveAsks(save) && save.asked !== null && `${save.orgId}/${save.languageId}` === where) r.ask(save.key);
   else askWhenDue(Date.now());

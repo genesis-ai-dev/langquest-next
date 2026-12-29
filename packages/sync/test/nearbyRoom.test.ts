@@ -725,6 +725,67 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     expect(await idsOf(a!.phone.store)).toEqual(await idsOf(b!.phone.store));
   });
 
+  // Carl's test of 2026-12-29: a person began to record while their phone shared over Bluetooth. Their phone turned its radio
+  // off before its goodbye had gone, and its teammate's waited on nothing for a minute before it shared again. On two
+  // emulators the goodbye never went either, and a clip played on the phone that was called ended the session the same way.
+  describe.each(['called', 'calling'] as const)('on Bluetooth, the phone that was %s', (side) => {
+    /** Two rooms with work for each other; `then` runs once on the phone of this side, in the middle of their session. */
+    const midSession = async (then: (r: TestRoom) => void) => {
+      const both: TestRoom[] = [];
+      let at: number | null = null;
+      const o = (i: number) => ({
+        session: {
+          onProgress: (report: { peer: unknown }) => {
+            const { from, to } = air.pipes.at(-1)!;
+            if (at !== null || !report.peer || both[i]!.radio.name !== (side === 'called' ? to : from)) return;
+            at = time.now();
+            // Bluetooth is busy with what this phone was saying: anything more takes a moment to go.
+            const { pair } = air.pipes.at(-1)!;
+            const link = side === 'called' ? pair.b : pair.a;
+            const { send } = link;
+            link.send = async (m) => { await time.sleep(400); await send(m); };
+            then(both[i]!);
+          }
+        }
+      });
+      both.push(...await rooms(2, [o(0), o(1)]));
+      await unit(both[0]!.phone, 'a1');
+      await unit(both[1]!.phone, 'b1');
+      for (let i = 0; i < 20 && at === null; i++) await turn(air, time, both);
+      expect(at).not.toBeNull();
+      const { from, to } = air.pipes.at(-1)!;
+      const here = both.find((r) => r.radio.name === (side === 'called' ? to : from))!;
+      return { here, other: both.find((r) => r !== here)!, both };
+    };
+    const ended = (r: TestRoom) => r.events.flatMap((e) => (e.t === 'ended' ? [e.report.ended] : []));
+
+    it.each(['begins to record', 'stops sharing'] as const)('%s: its teammate hears so within seconds, and then its radio is off', async (what) => {
+      let over = false;
+      const { here, other, both } = await midSession((r) => { void (what === 'stops sharing' ? r.room.stop() : r.room.hold(true)).then(() => { over = true; }); });
+      for (let i = 0; i < 3; i++) await turn(air, time, both, false);
+      expect(ended(other)).toEqual([{ how: 'heard', reason: 'stopped' }]);
+      expect([over, here.radio.find, here.room.radiosOn]).toEqual([true, null, false]);
+      expect(here.radio.calls[what === 'stops sharing' ? 'stopAll' : 'stopFind']).toBe(1);
+    });
+
+    it('plays a clip: the session finishes, and then its radio is off until the clip is over', async () => {
+      const { here, other, both } = await midSession((r) => { void r.room.hold(false); });
+      for (let i = 0; i < 10; i++) await turn(air, time, both, false);
+      expect([ended(here), ended(other)]).toEqual([[{ how: 'done' }], [{ how: 'done' }]]);
+      expect(await idsOf(here.phone.store)).toEqual(await idsOf(other.phone.store));
+      expect([here.radio.find, here.room.radiosOn, here.room.held]).toEqual([null, false, true]);
+      await here.room.release();
+      expect([here.radio.find !== null, here.room.radiosOn]).toEqual([true, true]);
+    });
+
+    it('plays a clip that is over before the session is: its radio finds all along, and the session finishes', async () => {
+      const { here, other, both } = await midSession((r) => { void r.room.hold(false); void r.room.release(); void r.room.hold(false); void r.room.release(); });
+      for (let i = 0; i < 10; i++) await turn(air, time, both, false);
+      expect([ended(here), ended(other)]).toEqual([[{ how: 'done' }], [{ how: 'done' }]]);
+      expect([here.radio.calls.stopFind, here.radio.calls.startFind, here.room.radiosOn, here.room.held]).toEqual([0, 1, true, false]);
+    });
+  });
+
   // 2026-12-02: the room said who it heard only when the list changed, so the Map's "heard lately" for a teammate who stayed
   // in range stopped at the first hearing, and a save waiting on them read "went out of range" two minutes on.
   it('a teammate heard all along is said again every little while, though the list is the same', async () => {

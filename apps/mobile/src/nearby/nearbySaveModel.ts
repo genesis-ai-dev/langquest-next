@@ -196,11 +196,13 @@ export type LibraryPart = 'bible-audio' | 'guides' | 'helps' | 'videos';
  * What this phone knows a teammate's phone holds, for a save from it (`partsFromTeammate`): the passages it said it holds
  * whole (`units`), its library files by the start of each key (`library`, `prefix`), each undefined where it never said;
  * and what each kept passage here lacks of the library (`lacking`), with the row each key counts in (`parts`, key for key).
- * `workedOut`: the kept passages whose needs this phone has worked out, so `lacking` says all of them.
+ * `heardAt`: when it said its library files, by this phone's clock. `workedOut`: the kept passages whose needs this phone
+ * has worked out, so `lacking` says all of them.
  */
 export interface TeammateHolds {
   units: ReadonlySet<string> | undefined;
   library: ReadonlySet<string> | undefined;
+  heardAt: number | undefined;
   lacking: ReadonlyMap<string, readonly string[]>;
   parts: ReadonlyMap<string, readonly LibraryPart[]>;
   workedOut: ReadonlySet<string>;
@@ -332,14 +334,16 @@ function saveTextWaits(save: NearbySave): boolean {
  * - until its teammate's phone has said what it holds, early in their first session over Wi-Fi: until then only what came
  *   counts, and "100 of 100" reads as all of it;
  * - while this phone works out what the passages need, `NEARBY_SAVE_SETTLE_MS` at most, since one may never be worked out;
- * - while text is to come (`saveTextWaits`) and every file known of is here, which would read as finished. Known files
- *   still to come are counted meanwhile: that text comes after them, and names a few more.
+ * - while every file known of is here, which would read as finished, and more may be named: text is to come
+ *   (`saveTextWaits`), or what that phone holds was last heard before the save, as in an earlier session, and it may hold
+ *   more since. Known files still to come are counted meanwhile: more only adds to them.
  */
 export function saveCounts(save: NearbySave, parts: DownloadParts, holds: TeammateHolds, now: number): DownloadParts | 'checking' {
   if (!waitingOrMoving(save)) return parts;
   if (holds.library === undefined || saveNeedsWait(save, holds.workedOut, now)) return 'checking';
   const { here, total } = partsTotal(parts);
-  return saveTextWaits(save) && here >= total ? 'checking' : parts;
+  const mayNameMore = saveTextWaits(save) || holds.heardAt === undefined || holds.heardAt < save.since;
+  return here >= total && mayNameMore ? 'checking' : parts;
 }
 
 /** This phone is still working out what the save's passages need: time alone ends it, `NEARBY_SAVE_SETTLE_MS` on. */
