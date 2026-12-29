@@ -196,6 +196,20 @@ describe('study files from a teammate\'s phone', () => {
     expect(links.neededMissing!()).toEqual(['https://fia.bible/b.jpg']);
   });
 
+  // Carl's test of 2026-12-29: a book's study files downloaded here are news a teammate hears only when the two meet again.
+  it('says when the files kept by address changed, and stays the same while they do not', async () => {
+    const { folder, links } = await load();
+    folder.setStudyWanted(new Map([['luke1', ['https://fia.bible/a.mp3', 'https://fia.bible/b.jpg']]]), false, null, ['luke1']);
+    links.lacking(['https://fia.bible/a.mp3', 'https://fia.bible/b.jpg']);
+    const none = links.fingerprint!();
+    expect(await give(links, 'https://fia.bible/a.mp3')).toBe(true);
+    const one = links.fingerprint!();
+    expect(one).not.toBe(none);
+    expect(links.fingerprint!()).toBe(one);
+    expect(await give(links, 'https://fia.bible/b.jpg')).toBe(true);
+    expect(links.fingerprint!()).not.toBe(one);
+  });
+
   // 2026-12-01: a file its source refused is one no teammate holds: no reason to meet, nor to bring up the link that moves
   // files. What this phone's source refused it tells a teammate, and a teammate's word stops it waiting.
   it('a refused address is no reason to meet, and refusals pass between this phone and a teammate\'s', async () => {

@@ -19,7 +19,7 @@ import { packable, packMessage } from './nearbyPack';
 import { NEARBY_HOST_FOR_RUN_MS, NEARBY_SESSION_DEFAULTS, type NearbySessionOptions, type NearbySessionTunables } from './nearbySessionOptions';
 import {
   COPY_LABELS_ABILITY, COPY_LIBRARY_ABILITY, COPY_SHARED_ABILITY, DOC_SIZES_ABILITY, DOCS_AFTER_EVENTS_ABILITY, DOCS_AFTER_FILES_ABILITY, FILES_AFTER_DOCS_ABILITY, FILES_WHEN_WANTED_ABILITY,
-  JOIN_DIRECT_ABILITY, JOIN_EXCHANGE_ABILITY, JOIN_WORK_SET_ABILITY, LIB_HELD_SIZES_ABILITY, LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, NEARBY_NAMES_REPORTED, NEARBY_PASS_USED_UP,
+  JOIN_DIRECT_ABILITY, JOIN_EXCHANGE_ABILITY, JOIN_WORK_SET_ABILITY, LIB_HELD_SIZES_ABILITY, LIBRARY_FILES_ABILITY, LIBRARY_LIST_ABILITY, LINKS_REFUSED_ABILITY, NEARBY_NAMES_REPORTED, NEARBY_PASS_USED_UP,
   ONE_ASK_ABILITY, PACKED_ABILITY, UNITS_HELD_ABILITY,
   emptySpent, type ByeReason, type HaveMessage, type HelloMessage, type HoldingsMessage, type NearbyAttempt, type NearbyRole, type NearbySessionEnd, type NearbySessionReport,
   type NearbyTapNeed, type Radios
@@ -186,6 +186,11 @@ export class NearbySession {
     if (asks && this.copyStep.docsLater()) await this.timed('docsMs', () => this.copyStep.topUp(split ? 'setup' : 'whole'));
     if (!split) await this.timed('docsMs', () => this.copyStep.docsAfterEvents());
     this.step = 'files';
+    // What each phone holds of the library, before either says what it wants of the other (2026-12-29).
+    if (this.filesStep.saysLists()) {
+      const late = this.copyStep.docsServedLate();
+      await this.filesStep.listStep(() => this.readUntil('lib-print', (m) => (late && m.t === 'copy-ask' ? this.copyStep.serveCopy(m) : Promise.reject(new SayBye('protocol', `${m.t} before lib-print`)))));
+    }
     // The link that moves files, held back until now: up only if either phone wants files (review P3).
     if (this.heldPlan) {
       moveFiles = await this.linkIfWanted();
@@ -333,7 +338,10 @@ export class NearbySession {
     const reference = files.reference;
     if (!reference?.neededLacking || !this.opt.library) return { want: false, count: 0 };
     const named = await libraryFilesNamed(this.opt.library);
-    return { want: await reference.neededLacking([...named.files.values()], named.links), count: 0 };
+    // Only what the other's phone can bring, where it said what it holds: for a file nobody here has, Wi-Fi came up, or a
+    // card asked for a tap, and nothing followed (2026-12-29).
+    const bring = await this.filesStep.mayBring([...named.files.values()], named.links);
+    return { want: await reference.neededLacking(bring.files, bring.urls), count: 0 };
   }
 
   /** Both sides work this out alike: the link, and what both said in `can`. */
@@ -652,6 +660,7 @@ export class NearbySession {
       ...(libraryFiles ? [LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, LIB_HELD_SIZES_ABILITY] : []),
       ...(libraryFiles && !join ? [FILES_AFTER_DOCS_ABILITY] : []),
       ...(opt.files?.unitsHeld && opt.keep.noteUnitsHeld && !join ? [UNITS_HELD_ABILITY] : []),
+      ...(libraryFiles && opt.keep.noteLibraryHeld && opt.keep.libraryHeld && !join ? [LIBRARY_LIST_ABILITY] : []),
       ...(exchange ? [JOIN_EXCHANGE_ABILITY] : []),
       ...(exchange && libraryFiles ? [JOIN_WORK_SET_ABILITY] : [])
     ];
@@ -1435,7 +1444,7 @@ export class NearbySession {
     // nor one whose events named documents no ask covered, or whose documents stopped at a bound (review item 15).
     if (!report.files.cutBackups && !report.files.capped && !report.files.turn && !report.docsAgain && report.peer!.tag !== '') {
       // With the files this phone holds as the two finish: one gained since makes them meet again (2026-11-25).
-      const files = opt.files?.fingerprint?.();
+      const files = this.filesStep.filesToRecord(moveFiles);
       await opt.keep.recordPeer({ tag: report.peer!.tag, gen: opt.generations?.sessionGen ?? 0, mine, theirs: final.summary, ...(files !== undefined ? { files } : {}) });
     }
     await this.send({ t: 'bye', reason: 'done' }).catch((err: unknown) => { if (!isDrop(err)) throw err; });

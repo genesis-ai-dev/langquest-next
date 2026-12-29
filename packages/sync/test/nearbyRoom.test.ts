@@ -930,6 +930,24 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     });
   });
 
+  // 2026-12-29: at "Up to date" a phone echoed only the first teammate it heard, turn after turn. Of three phones, one
+  // whose salt had turned was echoed by nobody, and a book it asked for waited five minutes for a phone beside it.
+  it('three teammates up to date each echo both others, so one whose salt turned is echoed again within a few turns', async () => {
+    const LONG = { room: { idleLimitMs: Number.POSITIVE_INFINITY } };
+    const all = await rooms(3, [LONG, LONG, LONG]);
+    await unit(all[0]!.phone, 'a1');
+    for (let i = 0; i < 60; i++) await turn(air, time, all);
+    const echoes = (r: TestRoom) => [...r.room['heard'].values()].map((h) => h.echoed);
+    for (const r of all) {
+      expect(r.room['level']).toBe(true);
+      air.rotate(r.radio.name);
+      air.rotate(r.radio.name);
+      expect(echoes(r)).toEqual([false, false]);
+      for (let i = 0; i < 6; i++) await turn(air, time, all);
+      expect(echoes(r)).toEqual([true, true]);
+    }
+  });
+
   it('refreshes the scan response every tick with a new mask, never repeated under a salt', async () => {
     const [a] = await rooms(1);
     for (let i = 0; i < 300; i++) await a!.room.tick(time.now() + i);

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { t } from '../i18n';
-import { bookOfferOf, transferMoving } from '../nearby/nearbySaveModel';
+import { bookOfferOf, nearWaitOf, transferMoving } from '../nearby/nearbySaveModel';
 import { teammateVia } from '../nearby/teammateList.native';
 import {
   useComingAlready, useNearbyBestStocked, useNearbyBringer, useNearbyHasText, useNearbyHolders, useNearbyInRange, useNearbySaveStart, useNearbySaveView, useNearbyTransfer
@@ -19,7 +19,7 @@ const holderName = (ctx: Ctx, h: { profileId: string | null }) => (h.profileId ?
  * what the book lacks, as the book's button ("Download from Sam's phone"), which opens the list of what that phone can
  * bring (`list`, drawn by map/TeammateListSheet.native.tsx; docs/offline-content-plan.md section 6), then keeps the
  * whole book and saves what the person included (`bookOfferOf`); and why its kept passages wait, for its line: files coming from a teammate's phone
- * now, a teammate in range whose phone has none of them, or nobody in range. `change`: a kept book's "What it includes",
+ * now, a teammate in range whose phone has none of them or has not said what it holds, or nobody in range. `change`: a kept book's "What it includes",
  * worked out from the teammate in range whose phone has the most, and what is added in it downloaded from that phone
  * (Carl, 2026-12-22: offline its Save only noted the choice, and nothing came).
  *
@@ -55,8 +55,7 @@ export function useBookTeammate(ctx: Ctx, languageId: string, unitIds: readonly 
     : offer ? null
     // One whose phone holds text this phone lacks: what the book waits for may be named in it, and it is coming.
     : hasText ? null
-    : near ? { t: 'near', name: holderName(ctx, near) }
-    : { t: 'nobody' };
+    : nearWaitOf(near, near ? holderName(ctx, near) : '');
   const { orgId } = ctx.language;
   const from = offline && !saving ? stocked : null;
   const key = from?.key ?? null;

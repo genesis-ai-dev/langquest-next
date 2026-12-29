@@ -144,6 +144,7 @@ export const SERVER_DOWNLOAD_WORDS = {
 
 /**
  * Why a book's kept passages still wait offline, for its line (docs/book-download-plan.md, section 4): files coming from
- * a teammate's phone now, a teammate in range whose phone has none of them, or nobody in range. Each with the count.
+ * a teammate's phone now, a teammate in range whose phone has none of them, one in range whose phone has not said what it
+ * holds (`unsaid`, 2026-12-29), or nobody in range. Each with the count.
  */
-export type WaitReason = { t: 'coming'; name: string } | { t: 'near'; name: string } | { t: 'nobody' };
+export type WaitReason = { t: 'coming'; name: string } | { t: 'near'; name: string } | { t: 'unsaid'; name: string } | { t: 'nobody' };

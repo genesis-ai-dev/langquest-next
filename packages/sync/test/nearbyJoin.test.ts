@@ -8,7 +8,7 @@ import { FILE, PART_KINDS } from '../src/keptLanguage';
 import { admitDoc, adoptAsNewcomer, StartingCopySender, type NearbyCopySource, type NearbyDocs, type NearbyLabel, type NearbyLabels, type StartingCopyTarget } from '../src/nearbyCopy';
 import { refusalOf, sessionDiagOf } from '../src/nearbyDiag';
 import { joinOnlyKeep, joinOnlyPort, type NearbyJoinInviter, type NearbyJoinNewcomer } from '../src/nearbyJoinPorts';
-import { JOIN_EXCHANGE_ABILITY, NEARBY_PASS_USED_UP, type NearbyFileMoves, type NearbySessionReport } from '../src/nearbySessionTypes';
+import { JOIN_EXCHANGE_ABILITY, LIBRARY_LIST_ABILITY, NEARBY_PASS_USED_UP, type NearbyFileMoves, type NearbySessionReport } from '../src/nearbySessionTypes';
 import { LanguageSession, type LocalFiles } from '../src/languageSession';
 import { nearbyClient } from '../src/nearbyClient';
 import { nearbyFiles, type NearbyFetchFile } from '../src/nearbyFiles';
@@ -798,6 +798,8 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     // The inviter offers it; the older newcomer never takes it up, so its unsent note stays behind until another session.
     const hello = s.pair.sent.b.frames.map(parseMessage).find((m) => m.kind === 'message' && m.message.t === 'hello');
     expect(hello?.kind === 'message' && hello.message.t === 'hello' && hello.message.can).toContain(JOIN_EXCHANGE_ABILITY);
+    // What a newcomer hears of the library is only the work it was given (`join-work-set`), never all the inviter holds.
+    expect(hello?.kind === 'message' && hello.message.t === 'hello' && hello.message.can).not.toContain(LIBRARY_LIST_ABILITY);
     expect((s.n.p.client.getState() as LanguageState).notes['by:ana:n1']).toBeUndefined();
   });
 

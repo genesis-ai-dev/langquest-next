@@ -26,6 +26,7 @@ function passageWaitWords(wait: WaitReason | null | undefined, counts: { here: n
   switch (wait.t) {
     case 'coming': return counts ? t('nearby.wait.passageComing', { ...counts, name: wait.name }) : t('nearby.wait.passageComingNone', { name: wait.name });
     case 'near': return counts ? t('nearby.wait.passageNear', { ...counts, name: wait.name }) : t('nearby.wait.passageNearNone', { name: wait.name });
+    case 'unsaid': return counts ? t('nearby.wait.passageUnsaid', { ...counts, name: wait.name }) : t('nearby.wait.passageUnsaidNone', { name: wait.name });
     case 'nobody': return counts ? t('nearby.wait.passageNobody', counts) : t('nearby.wait.passageNobodyNone');
   }
 }
@@ -210,6 +211,7 @@ export function groupLook(
       : fromTeammate && !o.wait && o.teammateMoving ? partly(t('nearby.transfer.coming'), 'downloading')
       // Why it waits, so "Waiting for a teammate's phone" no longer stands for every case (Carl, 2026-12-01).
       : fromTeammate && o.wait?.t === 'near' ? partly(t('nearby.wait.near', { name: o.wait.name }), 'waiting')
+      : fromTeammate && o.wait?.t === 'unsaid' ? partly(t('nearby.wait.unsaid', { name: o.wait.name }), 'waiting')
       : fromTeammate && o.wait?.t === 'nobody' ? partly(t('offline.group.statusNoTeammate'), 'waiting')
       : fromTeammate ? partly(t('offline.group.statusTeammate'), 'waiting')
       : o.offline ? partly(t('offline.group.statusConnect'), 'waiting')
