@@ -35,7 +35,8 @@ teammate:
 
 - the passages they hold whole (`nearbyUnits`, decision of 2026-11-30 on saving from a
   teammate's phone);
-- the library files they hold (`nearbyLibHeld`, 2026-12-01);
+- the library files they hold (`nearbyLibHeld`, 2026-12-01; said over Bluetooth too since
+  2026-12-29);
 - whether the quiet room heard them in the last two minutes (`NEARBY_IN_RANGE_MS`).
 
 Today the "Save from Sam's phone" offer counts recordings only. A book whose recordings are all
@@ -91,6 +92,8 @@ place of today's single "Waiting for a teammate's phone":
 
 - "Waiting for a teammate who has it, or a connection": nobody nearby has any of it.
 - "Sam's phone is nearby but doesn't have these": a teammate is in range, none of it held.
+- "Sam's phone is nearby but hasn't said what it has yet" (2026-12-29): a teammate is in range
+  whose phone never said what it holds, so it may have it. The two meet to find out.
 - "Coming from Sam's phone · 340 of 672": a session is bringing them now.
 - "12 files can come only with a connection": all else is here.
 

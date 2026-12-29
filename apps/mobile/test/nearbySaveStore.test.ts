@@ -384,6 +384,23 @@ describe('what a teammate\'s phone holds, as it says it', () => {
     expect(store.nearbySaveState().libLists.get('sam')!.size).toBe(3);
   });
 
+  // 2026-12-29: every session says it now, mostly the same: a new list has the Map read every guide of a book again.
+  it('said again unchanged, is the same list with a later time; changed, a new one', async () => {
+    await keepFor('L1').noteLibraryHeld!(list);
+    const { libLists, libSizes } = store.nearbySaveState();
+    await keepFor('L1').noteLibraryHeld!({ ...list, at: NOW + 60_000 });
+    expect(store.nearbySaveState().libLists).toBe(libLists);
+    expect(store.nearbySaveState().libSizes).toBe(libSizes);
+    expect(store.nearbySaveState().libHeard.get('sam')).toBe(NOW + 60_000);
+    await keepFor('L1').noteLibraryHeld!({ ...list, sizes: [500, 700] });
+    expect(store.nearbySaveState().libLists).not.toBe(libLists);
+    expect(store.nearbySaveState().libSizes.get('sam')!.get('b'.repeat(16))).toBe(700);
+    const { libLists: before } = store.nearbySaveState();
+    await keepFor('L1').noteLibraryHeld!({ ...list, key: 'ana' });
+    expect([...store.nearbySaveState().libLists.keys()].sort()).toEqual(['ana', 'sam']);
+    expect(store.nearbySaveState().libLists.get('sam')).toBe(before.get('sam'));
+  });
+
   it('of another language stays out of this one', async () => {
     await keepFor('L2').noteLibraryHeld!(list);
     expect(store.nearbySaveState().libLists.get('sam')).toBeUndefined();

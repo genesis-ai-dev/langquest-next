@@ -19,7 +19,7 @@ export const NEARBY_PACK_MIN_BYTES = 1024;
  * The messages worth packing: the long ones. None of them carries a key: how small a sealed message packs says a
  * little about what is in it, so `join-grant`, `discovery-key` and `host` always go plain.
  */
-const PACKED: ReadonlySet<Message['t']> = new Set(['have', 'batch', 'claims', 'holdings', 'lib-held', 'units-held', 'copy-part']);
+const PACKED: ReadonlySet<Message['t']> = new Set(['have', 'batch', 'claims', 'holdings', 'lib-held', 'lib-list', 'units-held', 'copy-part']);
 
 /**
  * The bytes to send for a message: packed when that is worth it, else as they are. A long one takes a while on an old

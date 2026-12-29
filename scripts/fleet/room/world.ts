@@ -201,7 +201,8 @@ export class World {
         this.look();
       }, p.spec.comesAtMs ?? 0);
     }
-    const lastComes = Math.max(...this.phones.map((p) => p.spec.comesAtMs ?? 0));
+    // Everyone is here, and everything anyone will ask for has been asked for.
+    const lastComes = Math.max(...this.phones.flatMap((p) => [p.spec.comesAtMs ?? 0, ...(p.spec.wantsLater && Number.isFinite(p.spec.wantsLater.atMs) ? [p.spec.wantsLater.atMs] : [])]));
     // The one then taking files from another walks off, nothing said.
     const walksOff = () => {
       const p = this.here.find((x) => x !== this.phones[0] && (x.taking || (this.o.leavesInAnySession && x.inSession)));
