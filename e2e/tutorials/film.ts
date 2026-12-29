@@ -692,6 +692,8 @@ function litWords(): string | null {
 /**
  * What is wrong with where the light is, or null: a lit part off the screen, or with something else over all of it (a
  * row behind an open sheet, with the same words as the sheet). Part of one may be covered (a switch on its row).
+ * Of several parts lit as one, the first must show: the light goes only round the ones that do, and with the first
+ * scrolled away it was on one row that the voice did not mean (the languages of "Bring in your own material").
  */
 function litFault(): string | null {
   const parts = ((window as unknown as { __lit?: Node[] }).__lit ?? []).filter((e): e is Element => e.isConnected && e instanceof Element);
@@ -706,8 +708,7 @@ function litFault(): string | null {
     });
     return seen ? null : `The lit part "${name}" is behind something else on the screen, such as an open sheet.`;
   });
-  // One light on several parts, such as a list from its header to its last row, is right while any of them shows.
-  return faults.every(Boolean) ? faults[0] ?? null : null;
+  return faults[0] ?? null;
 }
 
 /** The part of an element that shows: its box cut by the screen and by each box around it that hides what overflows. */

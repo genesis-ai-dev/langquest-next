@@ -16,6 +16,10 @@ const publish = (page: Page) => button(page, /^Publish \d+ items?$/);
 const building = (page: Page) =>
   page.getByRole('dialog').locator('visible=true').last().getByText(/^(Waiting to start|Importing)$/).locator('visible=true').first();
 
+// The languages to choose, by their place in the sheet: English is first, and the rest are in the order of their names
+// in the film's language, so a row found by its name is next to English in one language and far below it in another.
+const choices = (page: Page) => page.getByRole('dialog').locator('visible=true').last().getByRole('checkbox');
+
 /** Build the import that is waiting to its end, as the app Worker's schedules do a minute at a time (`publisher-import step`). */
 async function buildImports(): Promise<void> {
   const s = localServer();
@@ -68,7 +72,7 @@ export const bringInYourOwnMaterial: Tutorial = {
     },
     {
       screen: 'reference_home',
-      part: (page) => [words(page, 'English'), words(page, 'Bislama')],
+      part: (page) => [choices(page).nth(0), choices(page).nth(3)],
       say: 'Choose the languages to bring in.'
     },
     {
