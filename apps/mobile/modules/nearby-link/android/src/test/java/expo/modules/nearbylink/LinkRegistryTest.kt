@@ -73,13 +73,13 @@ class LinkRegistryTest {
   }
 
   /** A link the registry holds, proven, and the other phone's end of it. */
-  private fun link(registry: LinkRegistry, wrap: (Transport) -> Transport = { it }): LinkSession {
+  private fun link(registry: LinkRegistry, kind: String = "test", wrap: (Transport) -> Transport = { it }): LinkSession {
     val server = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
     val accepted = pool.submit(Callable { server.accept() })
     val client = Socket(InetAddress.getLoopbackAddress(), server.localPort)
-    val other = LinkSession("other", "test", SocketTransport(accepted.get(5, TimeUnit.SECONDS)), LinkTunables(), listOf(tmp.root), { Long.MAX_VALUE })
+    val other = LinkSession("other", "test", SocketTransport(accepted.get(5, TimeUnit.SECONDS)), if (kind == "bluetooth") LinkTunables().overPipe() else LinkTunables(), listOf(tmp.root), { Long.MAX_VALUE })
     server.close()
-    val here = registry.adopt(wrap(SocketTransport(client)), "test")
+    val here = registry.adopt(wrap(SocketTransport(client)), kind)
     here.secure(ByteArray(32) { 1 }, ByteArray(32) { 2 })
     other.secure(ByteArray(32) { 2 }, ByteArray(32) { 1 })
     other.send(Bytes.utf8("ready"))
@@ -198,6 +198,91 @@ class LinkRegistryTest {
     val here = "link-${ended.size + 1}"
     registry.close(here)
     assertUnknown(registry, here)
+  }
+
+  /** Counts the bytes of each write. */
+  private class Sizes(private val inner: Transport, private val seen: MutableList<Int>) : Transport by inner {
+    override val output: OutputStream = object : OutputStream() {
+      override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+      override fun write(b: ByteArray, off: Int, len: Int) {
+        synchronized(seen) { seen.add(len) }
+        inner.output.write(b, off, len)
+      }
+      override fun flush() = inner.output.flush()
+    }
+  }
+
+  /**
+   * Why: a goodbye goes after the piece of a file being written, and a stop waits two seconds for it. At the 13 KB a
+   * second real phones reach over Bluetooth a 64 KB piece takes five, so the other phone would hear none and wait a minute.
+   */
+  @Test fun aFileGoesInSmallPiecesOverBluetoothAndLargeOnesOverWifi() {
+    val registry = LinkRegistry({ listOf(tmp.root) }, { LinkTunables() }, Unheard)
+    val file = tmp.newFile("clip").apply { writeBytes(ByteArray(200_000)) }
+    for ((i, kind) in listOf("bluetooth", "wifi-direct").withIndex()) {
+      val seen = ArrayList<Int>()
+      val other = link(registry, kind) { Sizes(it, seen) }
+      val came = pool.submit(Callable { other.receiveFile("t", java.io.File(tmp.root, "$kind.part"), 1_000_000, 0) })
+      registry.get("link-${i + 1}").sendFile("t", file, file.length())
+      assertEquals(200_000L, came.get(5, TimeUnit.SECONDS).size)
+      val largest = synchronized(seen) { seen.max() }
+      if (kind == "bluetooth") assertTrue("$largest bytes", largest in 4_000..4_400) else assertTrue("$largest bytes", largest > 64_000)
+    }
+  }
+
+  /** A radio that takes all it is given at once and brings it at `perMs` bytes a millisecond: an Android's own notifications. */
+  private class Greedy(private val inner: Transport, private val perMs: Int) : Transport by inner {
+    private val road = java.util.concurrent.LinkedBlockingQueue<ByteArray>()
+    val waiting = java.util.concurrent.atomic.AtomicInteger()
+    @Volatile var most = 0
+    init {
+      Thread {
+        try {
+          while (true) {
+            val b = road.take()
+            Thread.sleep((b.size / perMs).toLong())
+            inner.output.write(b)
+            inner.output.flush()
+            waiting.addAndGet(-b.size)
+          }
+        } catch (_: Exception) {}
+      }.apply { isDaemon = true }.start()
+    }
+    override val output: OutputStream = object : OutputStream() {
+      override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+      override fun write(b: ByteArray, off: Int, len: Int) {
+        most = maxOf(most, waiting.addAndGet(len))
+        road.add(b.copyOfRange(off, off + len))
+      }
+    }
+    override fun shutdownOutput() {}
+  }
+
+  /**
+   * Why: seen on two emulators: an Android that was called handed its radio a whole recording in half a second, and its
+   * goodbye reached the other phone six seconds later, after the recording. On real phones that is twenty.
+   */
+  @Test fun aGoodbyeInTheMiddleOfAFileOverBluetoothGoesAheadOfTheRestOfIt() {
+    val registry = LinkRegistry({ listOf(tmp.root) }, { LinkTunables() }, Unheard)
+    val file = tmp.newFile("clip").apply { writeBytes(ByteArray(300_000)) }
+    lateinit var radio: Greedy
+    val other = link(registry, "bluetooth") { t -> Greedy(t, 50).also { radio = it } }
+    val came = pool.submit(Callable { other.receiveFile("t", java.io.File(tmp.root, "half.part"), 1_000_000, 0) })
+    val sending = pool.submit(Callable { registry.get("link-1").sendFile("t", file, file.length()) })
+    Thread.sleep(500)
+    val left = System.nanoTime()
+    val heard = pool.submit(Callable { ended(other, 5_000); (System.nanoTime() - left) / 1_000_000 })
+    registry.sayGoodbyes(2_000)
+    val ms = heard.get(6, TimeUnit.SECONDS)
+    assertTrue("heard after $ms ms", ms < 1_000)
+    assertEquals(null, other.receive())
+    for (f in listOf(came, sending)) try { f.get(5, TimeUnit.SECONDS); fail("a file went whole") } catch (_: java.util.concurrent.ExecutionException) {}
+    assertTrue("${radio.most} bytes on the way", radio.most < 10_000)
+  }
+
+  private fun ended(link: LinkSession, ms: Long): Boolean {
+    link.awaitEnd(ms)
+    return link.isEnded
   }
 
   /** The other phone hears this one, so it says a goodbye as it closes. */

@@ -52,6 +52,8 @@ final class LinkSession {
     let done = Future<PartWriter.Result>()
     /** Read and written by the reader thread only. */
     var started = false
+    /** Bytes written; the reader thread's own. */
+    var got: Int64 = 0
 
     init(_ writer: PartWriter) { self.writer = writer }
   }
@@ -59,6 +61,8 @@ final class LinkSession {
   private final class Outgoing {
     /** -1 while it runs; a `Frame` reason once the other side cancelled; `local` once this side did. */
     let stop = Locked(-1)
+    /** Bytes the other side said came, under `state`. */
+    var got: Int64 = 0
   }
 
   private static let local = 1000
@@ -219,6 +223,7 @@ final class LinkSession {
         cancelOut(transferId, Frame.unreadable)
         throw NearbyError(NearbyCode.FILE_SIZE_MISMATCH, "the file grew")
       }
+      try roomFor(out, sent, data.count)
       try frame(Frame.fileData, try Frame.fileDataBody(transferId, data))
       sent += Int64(data.count)
     }
@@ -262,6 +267,7 @@ final class LinkSession {
     var tell = false
     state.lock()
     _ = outgoing[transferId]?.stop.compareAndSet(-1, LinkSession.local)
+    state.broadcast()
     let held = incoming.removeValue(forKey: transferId)
     skipped.insert(transferId)
     if let held {
@@ -337,6 +343,7 @@ final class LinkSession {
         case Frame.fileData: try fileData(body)
         case Frame.fileEnd: try fileEnd(body)
         case Frame.fileCancel: try fileCancelled(body)
+        case Frame.fileGot: try fileGot(body)
         case Frame.bye:
           clean.set(true)
           return stop(NearbyCode.LINK_DROPPED)
@@ -427,8 +434,30 @@ final class LinkSession {
     do {
       try held.writer.write(f.rest, from: f.restFrom, count: f.rest.count - f.restFrom)
     } catch let e as NearbyError {
-      failIncoming(f.transferId, held, e, tell: true)
+      return failIncoming(f.transferId, held, e, tell: true)
     }
+    held.got += Int64(f.rest.count - f.restFrom)
+    if tune.fileAhead > 0 { try? frame(Frame.fileGot, try Frame.fileGotBody(f.transferId, UInt64(held.got))) }
+  }
+
+  /** The other side has this much of a file of ours: its sender may go on. */
+  private func fileGot(_ body: [UInt8]) throws {
+    let f = try Frame.readFileBody(body)
+    if f.rest.count - f.restFrom != 8 { throw NearbyError(NearbyCode.LINK_DROPPED, "a broken count of a file") }
+    let got = Int64(bitPattern: Bytes.readU64(f.rest, f.restFrom))
+    state.lock()
+    if let out = outgoing[f.transferId] { out.got = max(out.got, got) }
+    state.broadcast()
+    state.unlock()
+  }
+
+  /** Until the next `n` bytes keep the sender within `fileAhead` of the other side, or the file or the link stops. */
+  private func roomFor(_ out: Outgoing, _ sent: Int64, _ n: Int) throws {
+    if tune.fileAhead <= 0 { return }
+    state.lock()
+    while sent > out.got && sent + Int64(n) - out.got > Int64(tune.fileAhead) && ended.get == nil && !closedHere.get && out.stop.get == -1 { state.wait() }
+    state.unlock()
+    try stopped(out)
   }
 
   private func fileEnd(_ body: [UInt8]) throws {
@@ -451,6 +480,7 @@ final class LinkSession {
     let reason = f.rest.count > f.restFrom ? Int(f.rest[f.restFrom]) : Int(Frame.cancelled)
     state.lock()
     _ = outgoing[f.transferId]?.stop.compareAndSet(-1, reason)
+    state.broadcast()
     let held = incoming.removeValue(forKey: f.transferId)
     state.unlock()
     if let held {

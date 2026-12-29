@@ -18,6 +18,18 @@ data class LinkTunables(
   val queueMessages: Int = 8,
   /** The largest piece of a file in one frame. */
   val fileChunk: Int = 64 * 1024,
+  /**
+   * How far a file's sender may be ahead of what the other phone said came (`Frame.FILE_GOT`), one piece at the least;
+   * 0 is no limit, and nothing is said.
+   */
+  val fileAhead: Int = 0,
+  /**
+   * Both on a Bluetooth pipe (`overPipe`), where a goodbye or a message has to get out in the middle of a file. An Android
+   * that was called sends by notification, and its own radio takes 300 KB of those in half a second for a road that needs
+   * six or more, so what is on its way is held to what the other phone said it has.
+   */
+  val pipeFileChunk: Int = 4 * 1024,
+  val pipeFileAhead: Int = 8 * 1024,
   /** How long a file that arrives before its `receiveFile` waits for it. */
   val fileWaitMs: Long = 10_000,
   /** Bytes a Bluetooth pipe holds unread before it counts as broken. */
@@ -40,7 +52,10 @@ data class LinkTunables(
   val deadAfterMs: Long = 0,
   /** A file being received asks the disk what it has free once each this many bytes (`PartWriter`); 0 asks at every write. */
   val freeCheckBytes: Long = 0,
-)
+) {
+  /** As a link over a Bluetooth pipe has them. */
+  fun overPipe() = copy(fileChunk = minOf(fileChunk, pipeFileChunk), fileAhead = pipeFileAhead)
+}
 
 /**
  * One link over any byte stream (docs/nearby-sync-plan.md 5.12), the same class on a Wi-Fi Direct
@@ -90,11 +105,15 @@ class LinkSession(
   private class Incoming(val writer: PartWriter) {
     val done = CompletableFuture<PartWriter.Result>()
     var started = false
+    /** Bytes written; the reader thread's own. */
+    var got = 0L
   }
 
   private class Outgoing {
     /** -1 while it runs; a `Frame` reason once the other side cancelled; `LOCAL` once this side did. */
     val stop = AtomicInteger(-1)
+    /** Bytes the other side said came, under `state`. */
+    var got = 0L
   }
 
   val isSecured: Boolean get() = sealer != null
@@ -211,6 +230,7 @@ class LinkSession(
             cancelOut(transferId, Frame.UNREADABLE)
             throw NearbyException(NearbyCode.FILE_SIZE_MISMATCH, "the file grew")
           }
+          roomFor(out, sent, n)
           frame(Frame.FILE_DATA, Frame.fileData(transferId, buffer, 0, n))
           sent += n
         }
@@ -250,6 +270,7 @@ class LinkSession(
     var tell = false
     state.withLock {
       outgoing[transferId]?.stop?.compareAndSet(-1, LOCAL)
+      changed.signalAll()
       val held = incoming.remove(transferId)
       skipped.add(transferId)
       if (held != null) {
@@ -325,6 +346,7 @@ class LinkSession(
           Frame.FILE_DATA -> fileData(body)
           Frame.FILE_END -> fileEnd(body)
           Frame.FILE_CANCEL -> fileCancelled(body)
+          Frame.FILE_GOT -> fileGot(body)
           Frame.BYE -> {
             clean = true
             return stop(NearbyCode.LINK_DROPPED)
@@ -410,8 +432,29 @@ class LinkSession(
     try {
       held.writer.write(f.rest, f.restFrom, f.rest.size - f.restFrom)
     } catch (e: NearbyException) {
-      failIncoming(f.transferId, held, e, true)
+      return failIncoming(f.transferId, held, e, true)
     }
+    held.got += f.rest.size - f.restFrom
+    if (tune.fileAhead > 0) try { frame(Frame.FILE_GOT, Frame.fileGot(f.transferId, held.got)) } catch (_: NearbyException) {}
+  }
+
+  /** The other side has this much of a file of ours: its sender may go on. */
+  private fun fileGot(body: ByteArray) {
+    val f = Frame.readFileBody(body)
+    if (f.rest.size - f.restFrom != 8) throw NearbyException(NearbyCode.LINK_DROPPED, "a broken count of a file")
+    state.withLock {
+      outgoing[f.transferId]?.let { it.got = maxOf(it.got, Bytes.readU64(f.rest, f.restFrom)) }
+      changed.signalAll()
+    }
+  }
+
+  /** Until the next `n` bytes keep the sender within `fileAhead` of the other side, or the file or the link stops. */
+  private fun roomFor(out: Outgoing, sent: Long, n: Int) {
+    if (tune.fileAhead <= 0) return
+    state.withLock {
+      while (sent > out.got && sent + n - out.got > tune.fileAhead && ended == null && !closedHere.get() && out.stop.get() == -1) changed.await()
+    }
+    stopped(out)
   }
 
   private fun fileEnd(body: ByteArray) {
@@ -431,6 +474,7 @@ class LinkSession(
     val reason = if (f.rest.size > f.restFrom) f.rest[f.restFrom].toInt() and 0xff else Frame.CANCELLED
     val held = state.withLock {
       outgoing[f.transferId]?.stop?.compareAndSet(-1, reason)
+      changed.signalAll()
       incoming.remove(f.transferId)
     }
     if (held != null) {

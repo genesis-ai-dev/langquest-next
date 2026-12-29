@@ -72,10 +72,10 @@ final class LinkRegistryTests: XCTestCase {
   }
 
   /** A link the registry holds, proven, and the other phone's end of it. */
-  private func link(_ registry: LinkRegistry, _ wrap: (Transport) -> Transport = { $0 }) throws -> LinkSession {
+  private func link(_ registry: LinkRegistry, kind: String = "test", _ wrap: (Transport) -> Transport = { $0 }) throws -> LinkSession {
     let (here, there) = MemoryEnd.pair()
-    let other = LinkSession(id: "other", kind: "test", transport: there, tune: LinkTunables(), roots: [root], freeBytes: { _ in Int64.max })
-    let held = registry.adopt(wrap(here), kind: "test")
+    let other = LinkSession(id: "other", kind: "test", transport: there, tune: kind == "bluetooth" ? LinkTunables().overPipe() : LinkTunables(), roots: [root], freeBytes: { _ in Int64.max })
+    let held = registry.adopt(wrap(here), kind: kind)
     try held.secure([UInt8](repeating: 1, count: 32), [UInt8](repeating: 2, count: 32))
     try other.secure([UInt8](repeating: 2, count: 32), [UInt8](repeating: 1, count: 32))
     try other.send(Bytes.utf8("ready"))
@@ -229,6 +229,107 @@ final class LinkRegistryTests: XCTestCase {
     let here = "link-\(ended.count + 1)"
     registry.close(here)
     assertUnknown(registry, here)
+  }
+
+  /** Counts the bytes of each write. */
+  private final class Sizes: Transport {
+    private let inner: Transport
+    let largest = Locked(0)
+    init(_ inner: Transport) { self.inner = inner }
+    func read(_ buffer: inout [UInt8], _ offset: Int, _ count: Int) throws -> Int { try inner.read(&buffer, offset, count) }
+    func write(_ bytes: [UInt8]) throws {
+      largest.set(max(largest.get, bytes.count))
+      try inner.write(bytes)
+    }
+    func setReadTimeout(_ ms: Int) { inner.setReadTimeout(ms) }
+    func shutdownOutput() { inner.shutdownOutput() }
+    func close() { inner.close() }
+  }
+
+  /**
+   * Why: a goodbye goes after the piece of a file being written, and a stop waits two seconds for it. At the 13 KB a
+   * second real phones reach over Bluetooth a 64 KB piece takes five, so the other phone would hear none and wait a minute.
+   */
+  func testAFileGoesInSmallPiecesOverBluetoothAndLargeOnesOverWifi() throws {
+    let registry = registry()
+    let file = root.appendingPathComponent("clip-\(UUID().uuidString)")
+    try Data(count: 200_000).write(to: file)
+    defer { try? FileManager.default.removeItem(at: file) }
+    for (i, kind) in ["bluetooth", "wifi-direct"].enumerated() {
+      var sizes: Sizes?
+      let other = try link(registry, kind: kind) { t in
+        let s = Sizes(t)
+        sizes = s
+        return s
+      }
+      let staging = root.appendingPathComponent("\(UUID().uuidString).nearby.part")
+      defer { try? FileManager.default.removeItem(at: staging) }
+      let came = Future<Int64>()
+      Thread.detachNewThread { do { came.complete(try other.receiveFile("t", staging, maxBytes: 1_000_000, minFreeBytes: 0).size) } catch { came.fail(error) } }
+      try registry.get("link-\(i + 1)").sendFile("t", file, 200_000)
+      XCTAssertEqual(try came.get(ms: 5_000, timeout: NearbyCode.PIPE_TIMEOUT), 200_000)
+      let largest = try XCTUnwrap(sizes).largest.get
+      if kind == "bluetooth" { XCTAssertTrue((4_000...4_400).contains(largest), "\(largest) bytes") } else { XCTAssertGreaterThan(largest, 64_000) }
+    }
+  }
+
+  /** A radio that takes all it is given at once and brings it at `perMs` bytes a millisecond. */
+  private final class Greedy: Transport {
+    private let inner: Transport
+    private let road = DispatchQueue(label: "road")
+    private let waiting = Locked(0)
+    let most = Locked(0)
+    private let perMs: Int
+    init(_ inner: Transport, perMs: Int) { self.inner = inner; self.perMs = perMs }
+    func read(_ buffer: inout [UInt8], _ offset: Int, _ count: Int) throws -> Int { try inner.read(&buffer, offset, count) }
+    func write(_ bytes: [UInt8]) throws {
+      let now = waiting.with { n -> Int in
+        n += bytes.count
+        return n
+      }
+      most.with { $0 = max($0, now) }
+      road.async { [self] in
+        Thread.sleep(forTimeInterval: Double(bytes.count / perMs) / 1000)
+        try? inner.write(bytes)
+        waiting.with { $0 -= bytes.count }
+      }
+    }
+    func setReadTimeout(_ ms: Int) { inner.setReadTimeout(ms) }
+    func shutdownOutput() {}
+    func close() { inner.close() }
+  }
+
+  /**
+   * Why: seen on two emulators: an Android that was called handed its radio a whole recording in half a second, and its
+   * goodbye reached the other phone six seconds later, after the recording. On real phones that is twenty.
+   */
+  func testAGoodbyeInTheMiddleOfAFileOverBluetoothGoesAheadOfTheRestOfIt() throws {
+    let registry = registry()
+    let file = root.appendingPathComponent("clip-\(UUID().uuidString)")
+    try Data(count: 300_000).write(to: file)
+    defer { try? FileManager.default.removeItem(at: file) }
+    var radio: Greedy?
+    let other = try link(registry, kind: "bluetooth") { t in
+      let g = Greedy(t, perMs: 50)
+      radio = g
+      return g
+    }
+    let staging = root.appendingPathComponent("\(UUID().uuidString).nearby.part")
+    defer { try? FileManager.default.removeItem(at: staging) }
+    let came = Future<Void>(), sending = Future<Void>()
+    Thread.detachNewThread { do { _ = try other.receiveFile("t", staging, maxBytes: 1_000_000, minFreeBytes: 0); came.complete(()) } catch { came.fail(error) } }
+    let here = try registry.get("link-1")
+    Thread.detachNewThread { do { try here.sendFile("t", file, 300_000); sending.complete(()) } catch { sending.fail(error) } }
+    Thread.sleep(forTimeInterval: 0.5)
+    let left = Date()
+    registry.sayGoodbyes(withinMs: 2_000)
+    other.awaitEnd(ms: 1_000)
+    XCTAssertTrue(other.isEnded)
+    XCTAssertLessThan(Date().timeIntervalSince(left), 1)
+    XCTAssertNil(try other.receive())
+    XCTAssertThrowsError(try came.get(ms: 5_000, timeout: NearbyCode.PIPE_TIMEOUT))
+    XCTAssertThrowsError(try sending.get(ms: 5_000, timeout: NearbyCode.PIPE_TIMEOUT))
+    XCTAssertLessThan(try XCTUnwrap(radio).most.get, 10_000)
   }
 
   /** The other phone hears this one, so it says a goodbye as it closes. */

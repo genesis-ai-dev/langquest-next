@@ -12,7 +12,7 @@ export const NEARBY_MESSAGE_MAX = 1024 * 1024;
 
 export interface NearbyLink {
   readonly kind: 'wifi-direct' | 'hotspot' | 'awdl' | 'bluetooth' | 'memory';
-  /** False on 'bluetooth'. */
+  /** Whether it moves as many files as are wanted. False on 'bluetooth', which carries a few short recordings at most (`short-files`). */
   readonly canMoveFiles: boolean;
   /** One whole message, resolved when taken, so a full queue slows the sender. */
   send(message: Uint8Array): Promise<void>;

@@ -44,7 +44,7 @@ final class LinkRegistry {
     ids += 1
     let id = "link-\(ids)"
     lock.unlock()
-    let session = LinkSession(id: id, kind: kind, transport: transport, tune: tune(), roots: roots(), freeBytes: freeBytes) { [weak self] s, code in
+    let session = LinkSession(id: id, kind: kind, transport: transport, tune: kind == "bluetooth" ? tune().overPipe() : tune(), roots: roots(), freeBytes: freeBytes) { [weak self] s, code in
       if let self {
         self.lock.lock()
         self.links.removeValue(forKey: s.id)

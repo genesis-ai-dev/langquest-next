@@ -89,7 +89,7 @@ class LinkRegistry(
 
   fun adopt(transport: Transport, kind: String, onGone: (LinkSession) -> Unit = {}): LinkSession {
     val id = "link-${ids.incrementAndGet()}"
-    val session = LinkSession(id, kind, transport, tune(), roots(), onEnded = { s, code ->
+    val session = LinkSession(id, kind, transport, if (kind == "bluetooth") tune().overPipe() else tune(), roots(), onEnded = { s, code ->
       // Kept before it is forgotten, so a read between the two finds it.
       synchronized(endedByOther) { if (!s.isClosedHere) endedByOther[s.id] = s }
       links.remove(s.id)

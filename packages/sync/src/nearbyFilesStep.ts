@@ -4,9 +4,9 @@ import { libraryFilesNamed } from './nearbyCopy';
 import { nearbyCodeOf } from './nearbyDiagCodes';
 import type { NearbyCrypto } from './nearbyLink';
 import type { NearbySessionTunables } from './nearbySessionOptions';
-import { FILES_AFTER_DOCS_ABILITY, JOIN_WORK_SET_ABILITY, LIB_HELD_SIZES_ABILITY, LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, UNITS_HELD_ABILITY, type NearbyFileMoves } from './nearbySessionTypes';
+import { FILES_AFTER_DOCS_ABILITY, JOIN_WORK_SET_ABILITY, LIB_HELD_SIZES_ABILITY, LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, SHORT_FILES_ABILITY, UNITS_HELD_ABILITY, type NearbyFileMoves } from './nearbySessionTypes';
 import { HeardBye, isDrop, SayBye, type NearbyStepWire } from './nearbyStep';
-import { NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_LINKS_REFUSED_MAX, NEARBY_UNITS_HELD_MAX, NEARBY_UNITS_HELD_MESSAGE } from './nearbyWire';
+import { NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_LINKS_REFUSED_MAX, NEARBY_SHORT_FILES_MAX, NEARBY_UNITS_HELD_MAX, NEARBY_UNITS_HELD_MESSAGE } from './nearbyWire';
 
 /** No file asked for by the person (`NearbyFileMoves.asked`). */
 const NONE_ASKED: ReadonlySet<string> = new Set();
@@ -52,6 +52,8 @@ export class NearbyFilesStep {
    * refused: this phone's documents name more of them once the rest of the documents came (`files-after-docs`).
    */
   private readonly heardLibrary = new Map<string, number>();
+  /** The recordings the other said in this session it holds, over the pipe, with each one's size (`short-held`). */
+  private readonly shortHeld = new Map<string, number>();
   private heardRefused: readonly [string, number][] = [];
   /** What `run` listed to ask for: never listed a second time in the session, however it went. */
   private readonly listed = new Set<string>();
@@ -68,19 +70,20 @@ export class NearbyFilesStep {
 
   /**
    * How long nothing may be heard before the session has stalled, while files move; null while none does. A link says
-   * nothing of a file until it ends, so each is given its time at `fileSlowest`, at most `fileStallMs`. An Android in the
+   * nothing of a file until it ends, so each is given its time at `fileSlowest` (`pipeSlowest` over Bluetooth), at most `fileStallMs`. An Android in the
    * middle of sending to a phone that went out of range hears nothing of it from the system: with ten minutes for every
    * file it stayed in that session, answering `busy` to the rest of the team (emulators, 2026-12-23).
    */
   stallAfter(): number | null {
     if (this.moving.size === 0) return null;
-    const { stallMs, fileStallMs, fileSlowest } = this.session.tune;
+    const { stallMs, fileStallMs, fileSlowest, pipeSlowest } = this.session.tune;
+    const slowest = this.wire.link().canMoveFiles ? fileSlowest : pipeSlowest;
     let bytes = 0;
     for (const size of this.moving.values()) {
       if (size === null) return fileStallMs;
       bytes += size;
     }
-    return Math.min(fileStallMs, stallMs + (bytes / fileSlowest) * 1000);
+    return Math.min(fileStallMs, stallMs + (bytes / slowest) * 1000);
   }
 
   /** File bytes this session has moved, both ways, against `fileBytes`. */
@@ -232,6 +235,49 @@ export class NearbyFilesStep {
     this.filesFrom = this.wire.opt().time.now();
     if (this.referenceFiles()) await this.libHeldStep();
     await this.askAndServe(() => this.askFiles());
+  }
+
+  /** Both phones move a few short recordings over the Bluetooth pipe itself (`short-files`, 2026-12-29). */
+  shortFiles(): boolean {
+    return !this.wire.link().canMoveFiles && this.wire.myCan().includes(SHORT_FILES_ABILITY) && !!this.wire.theirHello()?.can.includes(SHORT_FILES_ABILITY);
+  }
+
+  /**
+   * On the pipe, after `wants` (docs/decisions/2026-12-29-a-few-short-recordings-go-over-bluetooth.md): each phone names
+   * the recordings it would take now, the other says how large each is that it holds, and when all of them together are
+   * within `shortFilesBytes` they move here, both ways at once. Answers whether nothing is left that Wi-Fi is needed for:
+   * false when either wants more than these, and then nothing has moved. Both phones work it out from the same messages.
+   * `more`: this phone wants what only Wi-Fi carries (`wantsMore`).
+   */
+  async runShort(more: boolean): Promise<boolean> {
+    const opt = this.wire.opt();
+    this.filesFrom = opt.time.now();
+    const wanted = more ? [] : await this.wire.local(() => opt.files!.wanted(this.session.holdings()));
+    const mine = { files: wanted.length > NEARBY_SHORT_FILES_MAX ? [] : wanted, more: more || wanted.length > NEARBY_SHORT_FILES_MAX };
+    const [, theirs] = await Promise.all([
+      this.wire.send({ t: 'short-ask', files: mine.files.map((f): [string, string] => [f.hash, f.format]), more: mine.more }), this.wire.expect('short-ask')
+    ]);
+    if (mine.more || theirs.more) return false;
+    const sizes = await this.wire.local(() => Promise.all(theirs.files.map(([hash, format]) => this.shortSize(hash, format))));
+    const [, held] = await Promise.all([this.wire.send({ t: 'short-held', sizes }), this.wire.expect('short-held')]);
+    if (held.sizes.length !== mine.files.length) throw new SayBye('protocol', 'not a size a file');
+    const total = [...sizes, ...held.sizes].reduce((n, size) => n + size, 0);
+    if (total > this.session.tune.shortFilesBytes) return false;
+    const coming = mine.files.filter((f, i) => { if (held.sizes[i]! > 0) this.shortHeld.set(f.hash, held.sizes[i]!); return held.sizes[i]! > 0; });
+    if (total === 0) return true;
+    this.askedFiles = (await opt.files!.asked?.()) ?? NONE_ASKED;
+    await this.askAndServe(async () => {
+      await this.askFor([...coming.filter((f) => this.askedFiles.has(f.hash)), ...coming.filter((f) => !this.askedFiles.has(f.hash))]);
+      await this.wire.send({ t: 'files-done' });
+    });
+    return true;
+  }
+
+  /** What a recording the other phone would take takes here: 0 when it is not here to give, and past the limit when its size is not known. */
+  private async shortSize(hash: string, format: string): Promise<number> {
+    const answer = await this.wire.opt().files!.serveFile({ hash, format }).catch(() => ({ no: 'not-here' as const }));
+    if ('no' in answer) return 0;
+    return validSize(answer.size) || this.session.tune.shortFilesBytes + 1;
   }
 
   /** Both phones do a second round after the rest of the documents, on a link that moves files (`files-after-docs`, 2026-12-23). */
@@ -439,7 +485,7 @@ export class NearbyFilesStep {
       report.files.backupsBegan = true;
       opt.onProgress?.(report);
     };
-    const theirs = new Set(this.session.holdings().get(report.peer!.installKey)?.files ?? []);
+    const theirs = new Set([...(this.session.holdings().get(report.peer!.installKey)?.files ?? []), ...this.shortHeld.keys()]);
     let backupsFrom: number | null = null;
     if (opt.files!.take) {
       const { noRoom, short } = await opt.files!.take({
@@ -557,7 +603,7 @@ export class NearbyFilesStep {
     const { report } = this.wire;
     const transferId = base64urlEncode(this.wire.crypto.randomBytes(12));
     const toldNo = new Promise<'no'>((resolve) => { this.fileNos.set(transferId, () => resolve('no')); });
-    this.moving.set(transferId, this.heardLibrary.get(file.hash) || null);
+    this.moving.set(transferId, this.heardLibrary.get(file.hash) || this.shortHeld.get(file.hash) || null);
     try {
       const landing = this.wire.link().receiveFile({ transferId, ...stage });
       landing.catch(() => undefined);
