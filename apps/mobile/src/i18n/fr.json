@@ -4756,7 +4756,7 @@
     "license": {
       "subChoose": "Qui peut utiliser le travail que votre équipe soumet ou publie. Les brouillons, les vérifications et les notes vocales ne sont pas inclus. Vous pourrez ouvrir ce travail plus tard, mais jamais le refermer.",
       "subOpen": "L’ouverture est définitive : toute personne qui copie votre travail garde ces conditions.",
-      "subView": "Les conditions sous lesquelles votre organisation partage ses enregistrements et ses écrits.",
+      "subView": "La licence du travail que votre organisation soumet ou publie. Les brouillons, les vérifications et les notes vocales ne sont pas inclus.",
       "use": "Utiliser cette licence",
       "opening": "Ouverture…",
       "yesOpenTo": "Oui, ouvrir : {{terms}}",

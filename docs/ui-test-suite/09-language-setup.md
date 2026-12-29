@@ -2539,7 +2539,7 @@ Expected:
 - The licence reads "All rights reserved"; a screen reader hears "License:
   All rights reserved. Only your organization". It is no longer a row in
   Setup (decision 138).
-- COORD: view mode, "Only an organization admin can change this.".
+- COORD: view mode, "The license for the work that your organization submits or publishes. Drafts, reviews and voice notes are not included." and "Only an organization admin can change this.".
 - ADMIN: "Who may use your work" with "Opening up is permanent: anyone who
   copies your work keeps these terms." Picking shows "Open to CC BY 4.0";
   for an open licence, "People outside can hear your team" with "Anyone

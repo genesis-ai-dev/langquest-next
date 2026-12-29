@@ -873,7 +873,7 @@ test('SETUP-059 The licence is shown to everyone who manages, changed by an orga
   await setup(coord.page);
   await expectOnScreen(coord.page, 'All rights reserved', 'Only your organization');
   await button(coord.page, /^(License: )?All rights reserved/).click();
-  await expectOnScreen(coord.page, 'Who may use your work', 'Only an organization admin can change this.');
+  await expectOnScreen(coord.page, 'Who may use your work', 'The license for the work that your organization submits or publishes. Drafts, reviews and voice notes are not included.', 'Only an organization admin can change this.');
   await coord.context.close();
 
   await openAs(page, w, 'ADMIN');

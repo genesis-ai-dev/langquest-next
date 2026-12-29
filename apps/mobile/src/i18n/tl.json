@@ -4613,7 +4613,7 @@
     "license": {
       "subChoose": "Kung sino ang maaaring gumamit ng gawang isinusumite o pina-publish ng iyong pangkat. Hindi kasama ang mga borador, pagrepaso at voice note. Maaari mong buksan ang gawa mamaya, pero hindi na ito maisasara ulit.",
       "subOpen": "Permanente ang pagbubukas: pananatilihin ng sinumang kumopya ng iyong gawa ang mga tuntuning ito.",
-      "subView": "Ang mga tuntunin kung saan ibinabahagi ng iyong organisasyon ang mga rekording at sulat nito.",
+      "subView": "Ang lisensiya ng gawang isinusumite o pina-publish ng iyong organisasyon. Hindi kasama ang mga borador, pagrepaso at voice note.",
       "use": "Gamitin ang lisensiyang ito",
       "opening": "Binubuksan…",
       "yesOpenTo": "Oo, buksan: {{terms}}",
