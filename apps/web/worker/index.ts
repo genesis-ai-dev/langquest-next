@@ -43,7 +43,7 @@ import { issuesDeps } from './issuesDoor';
 import { mergeChecksDeps } from './mergeChecks';
 import { claudeSessionsDeps } from './claudeSessions';
 import { contactEmailsDeps } from './contactEmails';
-import { forwardDeps, forwardReports } from './forwardReports';
+import { faultDeps, forwardDeps, forwardReports, keepFaults } from './forwardReports';
 import { ownTimingsOf, timingJobsDeps } from './timingJobs';
 import { timingReviewRpc } from './timingReview';
 import { keepVideoPlaces } from './tutorialPlaces';
@@ -185,9 +185,9 @@ export default {
       return;
     }
     const startedAt = Date.now();
-    const n = { documentsSized: 0, sizeLookups: 0, sizeFound: 0, documentsLeft: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, backupsExpired: 0, backupExpiryFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0, forwarded: 0, forwardMissed: 0, forwardFailed: 0, videosMoved: 0, videoPlacesFailed: 0, contentEmails: 0, contentEmailsMissed: 0, contentFilesExpired: 0, contentFailed: 0, contentSourcesLooked: 0, contentSourcesChanged: 0, contentSourcesMissed: 0, contentLookFailed: 0 };
+    const n = { documentsSized: 0, sizeLookups: 0, sizeFound: 0, documentsLeft: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, backupsExpired: 0, backupExpiryFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0, forwarded: 0, forwardMissed: 0, forwardFailed: 0, faultsNew: 0, faultsFailed: 0, videosMoved: 0, videoPlacesFailed: 0, contentEmails: 0, contentEmailsMissed: 0, contentFilesExpired: 0, contentFailed: 0, contentSourcesLooked: 0, contentSourcesChanged: 0, contentSourcesMissed: 0, contentLookFailed: 0 };
     // Each part's failure in a slot of its own, in the order below, so the run's error class is the first part's, not the first to finish.
-    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'backupExpiryFailed', 'webhookCatchupFailed', 'storeCheckFailed', 'sizesFailed', 'forwardFailed', 'videoPlacesFailed', 'contentFailed', 'contentLookFailed'] as const;
+    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'backupExpiryFailed', 'webhookCatchupFailed', 'storeCheckFailed', 'sizesFailed', 'forwardFailed', 'videoPlacesFailed', 'contentFailed', 'contentLookFailed', 'faultsFailed'] as const;
     const failures = new Map<number, unknown>();
     const failed = (key: typeof PARTS[number], what: string) => (e: unknown) => {
       n[key] = 1;
@@ -240,13 +240,15 @@ export default {
         return -1;
       });
     }).catch(failed('sizesFailed', 'library sizes'));
-    // A copy of each new report and contact email to the dashboard's list (forwardReports.ts): forwarded counts the
-    // copies that reached every address, forwardMissed those that missed one or more.
-    const fwd = forwardDeps(env);
-    const forwards = fwd ? forwardReports(fwd).then((r) => {
+    // Emails to the team, to each address whose checkmark is set (forwardReports.ts): the urgent faults the dashboard
+    // shows are kept first, then what waits goes. forwarded counts the copies that reached every address that wants
+    // them, forwardMissed those that missed one or more. A dashboard that does not answer stops no other email.
+    const fwd = forwardDeps(env), look = faultDeps(env);
+    const faults = look ? keepFaults(look).then((fresh) => { n.faultsNew = fresh; }).catch(failed('faultsFailed', 'urgent faults')) : Promise.resolve();
+    const forwards = fwd ? faults.then(() => forwardReports(fwd)).then((r) => {
       n.forwarded = r.sent;
       n.forwardMissed = r.failed;
-    }).catch(failed('forwardFailed', 'forward reports')) : Promise.resolve();
+    }).catch(failed('forwardFailed', 'forward reports')) : faults;
     // Where each tutorial video is now, as the ops dashboard counts it, for the slider on the videos' map
     // (tutorialPlaces.ts): only the videos that moved since the last tick are kept.
     const places = keepVideoPlaces(env.OPS_LINES, serviceClient(env)).then((moved) => { n.videosMoved = moved; }).catch(failed('videoPlacesFailed', 'video places'));

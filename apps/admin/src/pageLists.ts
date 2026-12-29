@@ -471,7 +471,7 @@ export const FOLDED_CONTROLS = ['data-cr-id', 'data-shots', 'data-close-shots', 
   // The range and Close of the Claude plan window in the top line (pagePlanLine.ts): outside every part.
   'data-pldays', 'data-plclose',
   // Remove on an address that gets copies of reports by email (pageOpsRender.ts forwarding).
-  'data-fwd-remove',
+  'data-fwd-remove', 'data-fwd-kind', 'data-fwd-to',
   // The User issues page's timeline (pageIssueLine.ts): Cards or Timeline, the zoom, and the window's close.
   'data-ilview', 'data-ilh', 'data-ilzoom', 'data-ilclose',
   // The agents' lanes on a user issue's card (pageFlow.ts): show or hide them.

@@ -221,7 +221,7 @@ export const KINDS = {
   'contact-mailbox-failed': { part: 'contactemails', title: 'Emails to the contact address do not reach the dashboard', recheck: { everyMin: 10 }, person: true,
     act: 'Read and answer new emails in the contact mailbox itself until this line goes.' },
   'contact-mailbox-late': { part: 'contactemails', title: 'The job that reads the contact address is late', recheck: { everyMin: 10 } },
-  'forward-failed': { part: 'forwarding', title: 'Copies of reports and contact emails did not reach every address', recheck: { everyMin: 10 } },
+  'forward-failed': { part: 'forwarding', title: 'Emails to the team did not reach every address', recheck: { everyMin: 10 } },
   'roadmap-suggestions': { part: 'roadmap', title: 'Roadmap suggestions wait for an answer', recheck: LIVE, person: true },
   'roadmap-full': { part: 'roadmap', title: 'The public roadmap took its sends of the day', recheck: LIVE },
   'timings-stalled': { part: 'timings', title: 'Verse timing jobs wait, but nothing is timed', recheck: { everyMin: 60 } },
@@ -303,6 +303,23 @@ const DEPLOY_MIN = 30;
  */
 export function settleMinutes(r: Recheck): number {
   return DEPLOY_MIN + (r.windowH ?? 0) * 60 + (r.everyMin ?? 0) + (r.takesMin ?? 0) + (r.daily?.length ? 1440 : 0) + (r.monthly ? 31 * 1440 : 0);
+}
+
+/**
+ * Lines that go by email to the team though they are not urgent on the page: the second copy of the recordings at
+ * Backblaze stopped, and a content report near the day the Terms promise to act on it (server/teamEmails.ts `urgent`).
+ */
+const MAILED_TOO: ReadonlySet<string> = new Set(['job-stopped:second_copy', 'job-failing:second_copy', 'content-report-due']);
+
+/** The faults that go by email to each address with the checkmark for urgent faults (lines.ts faults), each once. */
+export function mailedLines(items: readonly { key: string; id: string; level: string; text: string; link?: string }[]): { line: string; title: string; text: string; link?: string }[] {
+  const out = new Map<string, { line: string; title: string; text: string; link?: string }>();
+  for (const i of items) {
+    const kind = (KINDS as Record<string, AlertKind>)[i.key];
+    if (!kind || kind.unread || out.has(i.id) || !(i.level === 'urgent' || MAILED_TOO.has(i.id))) continue;
+    out.set(i.id, { line: i.id, title: kind.title, text: i.text, ...(i.link?.startsWith('https://') ? { link: i.link } : {}) });
+  }
+  return [...out.values()];
 }
 
 /** At most this many lines go to one watch: a flood of new lines is one look's worth. */

@@ -289,7 +289,7 @@ const cases = (): Case[] => [
       subject: '', body: '', cut: false, files: [], mark: null, markedAt: null, verdict: 'noise', note: t('contactemails.noiseNote'), issue: null }]
   }],
   ['forwarding', {
-    to: [{ email: t('forwarding.to.email'), addedAt: AT }], sent: 3,
+    to: [{ email: t('forwarding.to.email'), addedAt: AT, kinds: ['feedback', 'urgent'] }, { email: 'none@example.org', addedAt: AT, kinds: [] }], sent: 3,
     failed: [{ kind: 'feedback', at: AT, error: t('forwarding.failed.error'), tries: 3, partly: false }, { kind: 'email', at: AT, error: null, tries: 1, partly: true }]
   }],
   ['timings', {
