@@ -60,6 +60,28 @@ final class LinkRegistry {
     return link
   }
 
+  /**
+   * Every link says its goodbye, all at the same time, and ends. This waits no longer than `withinMs`
+   * for them together, and cuts whichever is not done then, as one whose other phone went out of range.
+   */
+  func sayGoodbyes(withinMs: Int64) {
+    lock.lock()
+    let all = Array(links.values)
+    lock.unlock()
+    let deadline = nowMs() + withinMs
+    let going = all.map { link in
+      let done = Future<Void>()
+      Thread.detachNewThread {
+        link.close(waitMs: withinMs)
+        link.awaitEnd(ms: withinMs)
+        done.complete(())
+      }
+      return done
+    }
+    for done in going { _ = try? done.get(ms: deadline - nowMs(), timeout: NearbyCode.INTERNAL) }
+    for link in all { link.cut() }
+  }
+
   func closeAll() {
     lock.lock()
     let all = Array(links.values)

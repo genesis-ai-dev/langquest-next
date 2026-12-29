@@ -19,8 +19,10 @@ import java.net.Socket
 import java.security.SecureRandom
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.thread
 
 /** Linux's numbers for keepalive's own times (`tcp(7)`), which `OsConstants` does not name. */
 private const val TCP_KEEPIDLE = 4
@@ -89,6 +91,25 @@ class LinkRegistry(
 
   fun get(id: String): LinkSession = links[id] ?: throw NearbyException(NearbyCode.LINK_UNKNOWN, "no such link")
 
+  /**
+   * Every link says its goodbye, all at the same time, and ends. This waits no longer than `withinMs`
+   * for them together, and cuts whichever is not done then, as one whose other phone went out of range.
+   */
+  fun sayGoodbyes(withinMs: Long) {
+    val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(withinMs)
+    val going = links.values.map { link ->
+      thread(isDaemon = true, name = "nearby-goodbye") {
+        link.close(withinMs)
+        link.awaitEnd(withinMs)
+      }
+    }
+    for (t in going) {
+      val left = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
+      if (left > 0) t.join(left)
+    }
+    for (link in links.values) link.cut()
+  }
+
   fun closeAll() {
     // Straight over the map, never `toList()`, which can throw when a link ends between its size and its first element.
     for (link in links.values) link.close()
@@ -136,6 +157,8 @@ class RadioKit(
   private val wifiDirect = WifiDirect(context, handler)
   private val hotspot = Hotspot(context, handler)
   private val random = SecureRandom()
+  /** Held for the whole of a stop: a second stop, or a Find started during it, waits for its end. */
+  private val stopping = Any()
 
   /** Guards the ones below: nearby's groups and Give the app's never at once. */
   private val groups = Any()
@@ -183,6 +206,8 @@ class RadioKit(
 
   fun startFind(kFind: ByteArray, scanKeys: List<ByteArray>, payload: ByteArray, r: ByteArray, tunables: FindTunables) {
     Radios.require(context)
+    // A stop still saying goodbye would end this Find with the rest, so it finishes first.
+    synchronized(stopping) {}
     findTune = tunables
     onRadio<Unit> { f -> find.start(kFind, scanKeys, payload, r, tunables) { e -> if (e == null) f.complete(Unit) else f.completeExceptionally(e) } }
   }
@@ -473,8 +498,16 @@ class RadioKit(
     synchronized(groups) { giving }?.setJoin(link)
   }
 
-  fun stopAll() {
+  /**
+   * Everything stops. Nobody finds this phone from the first moment. Then its links say goodbye,
+   * for `GOODBYE_MS` at most, and only after that do their connections and groups go: a phone that
+   * was called cannot end a Bluetooth connection (Android leaves that to the phone that called), so
+   * without the goodbye the other phone would wait on a silent link until it gave up.
+   */
+  fun stopAll(): Unit = synchronized(stopping) {
+    handler.post { try { find.quiet() } catch (_: Exception) {} }
     stopGiveApp()
+    registry.sayGoodbyes(GOODBYE_MS)
     for (id in hosts.keys) takeDown(id)
     // Whatever still holds Give the app's group ends with it: a link Let someone in made on it closes below and in the module.
     synchronized(groups) { giveGroup.also { giveGroup = null } }?.takeDown()
@@ -504,5 +537,7 @@ class RadioKit(
     const val JOINED_WAIT_MS = 500L
     /** How often a look checks that Give the app's group is still there, as the page's server does. */
     const val GIVE_WATCH_MS = 1_000L
+    /** The longest a stop waits for the links' goodbyes, each behind one message on its way: JavaScript's own goodbye has as long. */
+    const val GOODBYE_MS = 2_000L
   }
 }

@@ -45,8 +45,9 @@ The words iOS shows in each prompt are `ios.infoPlist` in `apps/mobile/app.json`
 | `NSLocalNetworkUsageDescription` | phase 5 | Share nearby moves work over Wi-Fi to the teammate's phone. iOS asks at the first such connection; since 2026-12-08 the app asks ahead, when the person turns Share nearby on (or, where that was missed, as sharing first starts), by looking for its own one-time Bonjour service (`LocalNetwork.swift`; `docs/nearby-sync-plan.md` 15.24). |
 | `NSBonjourServices`: `_nlink._tcp` | phase 5 | Two iPhones meet over Apple's own direct Wi-Fi as a Bonjour service of this type, under a one-time name, only while a link comes up; since 2026-12-08 also for up to a minute when Share nearby is turned on, and five seconds as its room starts, to ask and read the Local Network answer (the listener refuses every connection). Since 2026-12-11 that check looks over Apple's direct Wi-Fi as well as the Wi-Fi network the phone is on, and its service has the same kind of random name as a link's (`docs/nearby-sync-plan.md` 15.25). |
 
-No background modes: the radios run only while LangQuest is open and in
-front and the phone is offline, with the Share nearby switch on (since
+No background modes (since 2026-12-29 a connection open as LangQuest leaves the
+screen has up to two seconds to say goodbye, for which the app asks iOS not to
+freeze it yet): the radios run only while LangQuest is open and in front and the phone is offline, with the Share nearby switch on (since
 2026-11-29, off until the person turns it on): on Share nearby, or quietly
 elsewhere (`docs/nearby-sync-plan.md` 15.6, 15.15). Since 2026-12-04 the
 switch is named Automatically, and a second switch on Share nearby, Meeting,

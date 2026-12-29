@@ -279,14 +279,16 @@ final class LinkSession {
    * `byeDrainMs` passes), so nothing is left unread to turn the close into a reset. No goodbye on a
    * link the other side has not proven: awdl and a hotspot hand up every connection under one
    * attempt's keys, so one sealed on a stranger's would repeat the real link's nonce under the same key.
+   * The goodbye goes next after a frame being written, and waits `waitMs` (`byeWaitMs` unless given)
+   * for that one at most.
    */
-  func close() {
+  func close(waitMs: Int64? = nil) {
     if !closedHere.compareAndSet(false, true) { return }
     state.lock()
     state.broadcast()
     state.unlock()
     var said = false
-    if let s = sealer.get, proven.get, ended.get == nil, writeLock.lock(before: dateIn(tune.byeWaitMs)) {
+    if let s = sealer.get, proven.get, ended.get == nil, writeLock.lock(before: dateIn(waitMs ?? tune.byeWaitMs)) {
       do {
         try transport.write(try s.seal(Frame.bye, []))
         transport.shutdownOutput()
@@ -297,6 +299,20 @@ final class LinkSession {
     if said, let r = reader.get, r !== Thread.current {
       _ = try? readerDone.get(ms: max(1, tune.byeDrainMs), timeout: NearbyCode.INTERNAL)
     }
+    end(NearbyCode.LINK_CLOSED)
+  }
+
+  /** Waits until this link has ended, for `ms` at most: a second `close` returns at once, while the first still says goodbye. */
+  func awaitEnd(ms: Int64) {
+    let deadline = dateIn(ms)
+    state.lock()
+    while ended.get == nil && state.wait(until: deadline) {}
+    state.unlock()
+  }
+
+  /** The stream goes now, also under a `close` still saying its goodbye. */
+  func cut() {
+    closedHere.set(true)
     end(NearbyCode.LINK_CLOSED)
   }
 
@@ -483,6 +499,8 @@ final class LinkSession {
     writeLock.lock()
     defer { writeLock.unlock() }
     if ended.get != nil { throw endedError() }
+    // Its turn came once this side was closing: the goodbye goes before it, or would wait behind every message queued.
+    if closedHere.get { throw NearbyError(NearbyCode.LINK_CLOSED, "closed here") }
     guard let s = sealer.get else { throw NearbyError(NearbyCode.NOT_SECURED, "no frame is ever plain: secure first") }
     // Sealed under the lock, so the order of nonces is the order on the wire. A link that ended
     // since the check above has forgotten its keys, and the sealer refuses: the link's own end.
