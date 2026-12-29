@@ -220,7 +220,9 @@ export const thePathOfAPassage: Tutorial = {
     back,
     {
       screen: 'book_map',
-      part: (page) => [row(page, 'Luke 14:15–24'), row(page, 'Luke 15:11–32')],
+      // Two rows next to each other, waiting on two people. With rows between them, the lines of a long language
+      // (Burmese) pushed the upper one under the heading.
+      part: (page) => [row(page, 'Luke 14:15–24'), row(page, 'Luke 14:25–35')],
       say: 'So the map always shows where each passage is, and who it waits for.'
     },
     {
