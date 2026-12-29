@@ -2804,7 +2804,7 @@
       "termsTitle": "Ketentuan Penggunaan",
       "updated": "Diperbarui {{date}}",
       "intro": "LangQuest dibuat bagi tim penerjemah untuk merekam, memeriksa, dan mengatur pekerjaan mereka. Dengan membuat akun atau masuk, Anda menyetujui ketentuan ini. Anda harus berusia 18 tahun atau lebih. Pakai akun Anda sendiri dan rahasiakan kata sandi Anda.",
-      "yourWork": "Apa yang Anda rekam dan tulis adalah bagian dari karya organisasi Anda, dibagikan dengan lisensinya. Anggota organisasi Anda dapat melihatnya.",
+      "yourWork": "Apa yang Anda rekam dan tulis adalah bagian dari karya organisasi Anda. Anggota organisasi Anda dapat melihatnya. Lisensi hanya mencakup karya yang diserahkan atau diterbitkan organisasi Anda. Lisensi tidak mencakup draf, pemeriksaan, masukan, catatan suara, atau nama orang.",
       "licenses": "Alkitab dan alat bantu lain di LangQuest memiliki lisensinya sendiri. Anda bertanggung jawab mematuhi lisensi masing-masing yang Anda gunakan.",
       "notAllowedTitle": "Tidak diizinkan",
       "notAllowedLead": "Jangan merekam, menulis, atau membagikan:",
@@ -4468,7 +4468,7 @@
       }
     },
     "license": {
-      "subChoose": "Siapa yang boleh memakai apa yang direkam dan ditulis tim Anda. Nanti Anda bisa membukanya lebih luas, tetapi tidak bisa menutupnya lagi.",
+      "subChoose": "Siapa yang boleh memakai karya yang diserahkan atau diterbitkan tim Anda. Draf, pemeriksaan, dan catatan suara tidak termasuk. Nanti Anda bisa membuka karya itu lebih luas, tetapi tidak bisa menutupnya lagi.",
       "subOpen": "Membuka lebih luas berlaku selamanya: siapa pun yang menyalin karya Anda tetap memegang syarat ini.",
       "subView": "Syarat yang dipakai organisasi Anda untuk membagikan rekaman dan tulisannya.",
       "use": "Pakai lisensi ini",
