@@ -43,7 +43,10 @@ export const JOBS = {
   'org-export': { job: 'org_export', entrypoint: ['node', 'orgexport.mjs'], timeLimitMs: 240 * 60_000 },
   // Backups uploaded through the web app (server/backupOpen.ts, docs/backup-files-plan.md 6.2): started when an
   // upload is complete, opens each with the server's backup key and delivers its work. A part is at most about 2 GB.
-  'backup-open': { job: 'backup_open', entrypoint: ['node', 'backupopen.mjs'], timeLimitMs: 120 * 60_000 }
+  'backup-open': { job: 'backup_open', entrypoint: ['node', 'backupopen.mjs'], timeLimitMs: 120 * 60_000 },
+  // The second copy of the recordings, at Backblaze (server/secondCopy.ts, docs/blobs.md). It stops taking new files
+  // after five hours by itself; the limit is under the six hours between two runs.
+  'second-copy': { job: 'second_copy', entrypoint: ['node', 'secondcopy.mjs'], timeLimitMs: 340 * 60_000 }
 } as const satisfies Record<string, JobSpec>;
 
 export type JobKey = keyof typeof JOBS;
@@ -75,7 +78,8 @@ export const JOB_TICK = '*/5 * * * *';
  * day of units, and a reading at 23:50 UTC found none left on 4 to 9
  * November 2026 (186, amended 2026-11-13). The copy of the Linear issues runs
  * each half hour at :25 and :55, apart from the import's quarter hours
- * (docs/issues-plan.md).
+ * (docs/issues-plan.md). The second copy of the recordings runs every six hours, at 05:20, 11:20, 17:20 and 23:20
+ * UTC, after the night's reconciliation: a new recording waits at most about six hours for it.
  */
 export function jobsDue(scheduledTime: number): { key: JobKey; all?: true }[] {
   const t = new Date(scheduledTime);
@@ -84,6 +88,7 @@ export function jobsDue(scheduledTime: number): { key: JobKey; all?: true }[] {
   if (minute % 15 === 0) due.push(t.getUTCHours() === 3 && minute === 15 ? { key: 'v2-import', all: true } : { key: 'v2-import' });
   if (t.getUTCHours() === 4 && minute === 5) due.push({ key: 'fold-canary' });
   if (t.getUTCHours() === 4 && minute === 35) due.push({ key: 'blob-reconcile' });
+  if (t.getUTCHours() % 6 === 5 && minute === 20) due.push({ key: 'second-copy' });
   if (pacificHour(t) === 0 && minute === 0) due.push({ key: 'tutorial-comments' });
   if (pacificHour(t) === 0 && minute === 5) due.push({ key: 'tutorial-intake' });
   return due;
@@ -349,6 +354,7 @@ interface JobSettings {
   YOUTUBE_CLIENT_ID?: string | undefined;
   YOUTUBE_CLIENT_SECRET?: string | undefined;
   BACKUP_SERVER_KEYS?: string | undefined;
+  SECOND_COPY_B2_KEY?: string | undefined;
 }
 
 /**
@@ -390,6 +396,12 @@ export function jobEnv(key: JobKey, s: JobSettings): { env: Record<string, strin
     if (!s.BACKUP_SERVER_KEYS) return { skip: 'disabled' };
     if (!s.API_URL) return { refuse: 'backup open: API_URL not set on the Worker' };
     return { env: { ...env, API_URL: s.API_URL, BACKUP_SERVER_KEYS: s.BACKUP_SERVER_KEYS } };
+  }
+  // The second copy reads R2 through the Worker and writes to Backblaze: off until a person applies the key.
+  if (key === 'second-copy') {
+    if (!s.SECOND_COPY_B2_KEY) return { skip: 'disabled' };
+    if (!s.API_URL) return { refuse: 'second copy: API_URL not set on the Worker' };
+    return { env: { ...env, API_URL: s.API_URL, SECOND_COPY_B2_KEY: s.SECOND_COPY_B2_KEY } };
   }
   if (s.V2_IMPORT_ENABLED !== 'true') return { skip: 'disabled' };
   const missing = (['API_URL', 'V2_SUPABASE_ANON_KEY'] as const).filter((k) => !s[k]);

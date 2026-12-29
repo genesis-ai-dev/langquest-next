@@ -149,6 +149,12 @@ export interface Env {
    * stays off without it.
    */
   BACKUP_SERVER_KEYS?: string;
+  /**
+   * Backblaze's key for the second copy of the recordings (docs/blobs.md), `<key id>:<application key>`,
+   * limited to its bucket and unable to delete, made by scripts/second-copy-key.sh. Optional
+   * (`npm run secrets`): the job that copies stays off without it.
+   */
+  SECOND_COPY_B2_KEY?: string;
 }
 
 let shared: { url: string; key: string; client: SupabaseClient } | undefined;

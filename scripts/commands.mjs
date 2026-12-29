@@ -95,6 +95,8 @@ export const GROUPS = [
       'help-audio': "help mode's recorded voice: the lines to record, the upload",
       tutorials: 'film the tutorial videos in every app language (docs/tutorial-videos.md)',
       snapshot: 'one snapshot pass over every language',
+      'second-copy:key': 'make the Backblaze key of the second copy of the recordings, and put it on the Worker (docs/environments.md)',
+      'second-copy:restore': 'count the recordings Backblaze has and R2 lost; --apply puts them back (docs/blobs.md)',
       reconcile: 'confirm uploaded files in R2 (-- --verify hashes them)',
       'listening:demo': "a local stand-in for LangQuest's partner API (decision 109)",
     },

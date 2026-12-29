@@ -114,7 +114,8 @@ export interface Storage {
   r2: { objects: number; bytes: number; weekGrowthBytes: number | null; error?: string } | null;
   lostFiles: { day: string; installs: number; files: number }[];
   reconcile: { at: string; outcome: string; n: Record<string, number> } | null;
-  secondCopy: false;
+  /** The last run of the second copy at Backblaze (server/secondCopy.ts); null until its key is applied and it has run. */
+  secondCopy: { at: string; outcome: string; n: Record<string, number> } | null;
 }
 
 /**
@@ -136,6 +137,8 @@ const LOST_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.day), '[]'::j
 
 const RECONCILE_SQL = `select to_jsonb(r) as v from (select started_at as at, outcome, n from diag.job_runs where job = 'blob_reconcile' order by started_at desc limit 1) r`;
 
+const SECOND_COPY_SQL = `select to_jsonb(r) as v from (select started_at as at, outcome, n from diag.job_runs where job = 'second_copy' order by started_at desc limit 1) r`;
+
 export function storageAlerts(s: Storage, now = Date.now()): Alert[] {
   const out: Alert[] = [];
   // A failed check says nothing of the backups: without its own line, a backup that is missing or old stays hidden (LAN-444).
@@ -147,6 +150,9 @@ export function storageAlerts(s: Storage, now = Date.now()): Alert[] {
   if (s.reconcile && num(s.reconcile.n.missing) > 0) out.push({ level: 'urgent', key: 'r2-missing', text: `The R2 reconciliation found ${plural(num(s.reconcile.n.missing), 'recording')} the log names but R2 does not have.` });
   // Copied files are safe, but something uploads or imports recordings under the wrong file type.
   if (s.reconcile && num(s.reconcile.n.repaired) > 0) out.push({ level: 'watch', key: 'r2-repaired', text: `The R2 reconciliation copied ${plural(num(s.reconcile.n.repaired), 'recording')} to the file type the log names: something saved ${num(s.reconcile.n.repaired) === 1 ? 'it' : 'them'} under another type.` });
+  // A run that stops, or fails again and again, has the job's own line; this one is about the files.
+  const bad = num(s.secondCopy?.n.read_back_bad) + num(s.secondCopy?.n.corrupt);
+  if (bad > 0) out.push({ level: 'urgent', key: 'second-copy-bad', text: `The second copy of the recordings found ${plural(bad, 'file')} whose bytes are wrong: ${num(s.secondCopy?.n.read_back_bad)} read back from Backblaze, ${num(s.secondCopy?.n.corrupt)} in R2.` });
   const lost = s.lostFiles.slice(-1)[0];
   if (lost && lost.installs >= 3) out.push({ level: 'watch', key: 'files-lost', text: `${plural(lost.installs, 'install')} reported files lost behind the app's back on ${lost.day} (decision 92).` });
   return out;
@@ -168,14 +174,15 @@ export async function storageSection(env: Env, fetcher: typeof fetch = fetch, no
     }).catch((e: unknown) => ({ objects: 0, bytes: 0, weekGrowthBytes: null, error: reason(e) }))
     : Promise.resolve(null);
   const fromDiag = diag(async (q) => {
-    const [lost, rec] = await Promise.all([
+    const [lost, rec, copy] = await Promise.all([
       q<Storage['lostFiles']>(LOST_SQL),
-      q<Storage['reconcile']>(RECONCILE_SQL).catch((e: unknown) => { if (isMissing(e)) return null; throw e; })
+      q<Storage['reconcile']>(RECONCILE_SQL).catch((e: unknown) => { if (isMissing(e)) return null; throw e; }),
+      q<Storage['secondCopy']>(SECOND_COPY_SQL).catch((e: unknown) => { if (isMissing(e)) return null; throw e; })
     ]);
-    return { lost, rec };
+    return { lost, rec, copy };
   });
   const [b, r, d] = await Promise.all([backups, r2, fromDiag]);
-  const s: Storage = { backups: b, r2: r, lostFiles: d.lost, reconcile: d.rec, secondCopy: false };
+  const s: Storage = { backups: b, r2: r, lostFiles: d.lost, reconcile: d.rec, secondCopy: d.copy };
   return ok(s, storageAlerts(s, now));
 }
 

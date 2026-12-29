@@ -227,7 +227,7 @@ describe('expiry dates', () => {
 });
 
 describe('storage, capacity and releases', () => {
-  const storage = (over: Partial<Storage> = {}): Storage => ({ backups: null, r2: null, lostFiles: [], reconcile: null, secondCopy: false, ...over });
+  const storage = (over: Partial<Storage> = {}): Storage => ({ backups: null, r2: null, lostFiles: [], reconcile: null, secondCopy: null, ...over });
 
   it('calls an old backup with no point-in-time recovery urgent, and recordings R2 lacks', () => {
     expect(storageAlerts(storage({ backups: { pitr: false, latest: hoursAgo(48), count: 3 } }), NOW)[0]).toMatchObject({ level: 'urgent' });
@@ -247,6 +247,12 @@ describe('storage, capacity and releases', () => {
     expect(storageAlerts(storage({ reconcile: { at: hoursAgo(3), outcome: 'ok', n: { missing: 0, repaired: 45 } } }), NOW))
       .toEqual([{ level: 'watch', key: 'r2-repaired', text: expect.stringContaining('copied 45 recordings') }]);
     expect(storageAlerts(storage({ reconcile: { at: hoursAgo(3), outcome: 'ok', n: { missing: 0, repaired: 0 } } }), NOW)).toEqual([]);
+  });
+
+  it('raises a line for files of the second copy whose bytes are wrong, and none for a copy that is not done yet', () => {
+    const copy = (n: Record<string, number>) => storageAlerts(storage({ secondCopy: { at: hoursAgo(1), outcome: 'partial', n } }), NOW);
+    expect(copy({ read_back: 25, read_back_bad: 1, corrupt: 2 })).toEqual([{ level: 'urgent', key: 'second-copy-bad', text: expect.stringContaining('3 files') }]);
+    expect(copy({ read_back: 25, read_back_bad: 0, corrupt: 0, left: 400_000 })).toEqual([]);
   });
 
   it('takes the newest backup from the daily list or, with point-in-time recovery, from the physical one', () => {

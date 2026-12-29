@@ -141,7 +141,7 @@ account field, playback history or advertising identifier.
 | Delete some data without deleting the account | No. Account data is deleted with the account; an organization's work belongs to it, and requests about it go to its admins |
 
 Data types. **Shared: No for every type.** Our processors (Supabase,
-Expo, Cloudflare, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic for the watch for user issues,
+Expo, Cloudflare, Backblaze for a second copy of the recordings and guide media, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic for the watch for user issues,
 which reads diagnostics and feedback, with its screenshots and pictures, to
 find and suggest fixes for problems for us, which the team tracks in its own database (docs/issues-plan.md); decisions.md 202) are service providers, not sharing in Play's terms.
 Work an organization chooses to list publicly or release under an open
