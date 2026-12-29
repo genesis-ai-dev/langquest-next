@@ -60,10 +60,12 @@ material" were held for a light on the wrong row, and the correction in
 days while its words and its script stay the same. Films that passed are not
 made again for this.
 
-Amended (2026-12-29, Caleb Koster): of several parts lit as one, the first
-must show. The check let a film pass while any of them did, so "Choose the
-languages to bring in." lit one row, Bislama, in Burmese, Nepali, Bengali and
-Hindi: the script found the rows by name, the app sorts them by their names in
-its own language, and the list had scrolled away from English, the row that is
-ticked. A script now finds a row of a sorted list by its place
-(`docs/tutorial-teaching.md`).
+Amended (2026-12-29, Caleb Koster): of several parts lit as one, it is also a
+fault when the first is out of sight and at most one other shows. The check let
+a film pass while any of them did, so "Choose the languages to bring in." lit
+one row, Bislama, in Burmese, Nepali, Bengali and Hindi: the script found the
+rows by name, the app sorts them by their names in its own language, and the
+list had scrolled away from English, the row that is ticked. A script now finds
+a row of a sorted list by its place (`docs/tutorial-teaching.md`). Not "the
+first must always show": a list's rows are rightly lit with its header out of
+sight ("Hear, move and delete parts" in Spanish).
