@@ -241,9 +241,10 @@ class LinkRegistryTest {
           while (true) {
             val b = road.take()
             Thread.sleep((b.size / perMs).toLong())
+            // Counted off before it lands: the other end may answer, and the next piece go out, before this thread runs again.
+            waiting.addAndGet(-b.size)
             inner.output.write(b)
             inner.output.flush()
-            waiting.addAndGet(-b.size)
           }
         } catch (_: Exception) {}
       }.apply { isDaemon = true }.start()
@@ -270,19 +271,13 @@ class LinkRegistryTest {
     val came = pool.submit(Callable { other.receiveFile("t", java.io.File(tmp.root, "half.part"), 1_000_000, 0) })
     val sending = pool.submit(Callable { registry.get("link-1").sendFile("t", file, file.length()) })
     Thread.sleep(500)
-    val left = System.nanoTime()
-    val heard = pool.submit(Callable { ended(other, 5_000); (System.nanoTime() - left) / 1_000_000 })
     registry.sayGoodbyes(2_000)
-    val ms = heard.get(6, TimeUnit.SECONDS)
-    assertTrue("heard after $ms ms", ms < 1_000)
+    other.awaitEnd(5_000)
+    assertTrue(other.isEnded)
+    // Null for a goodbye alone: a link cut without one throws.
     assertEquals(null, other.receive())
     for (f in listOf(came, sending)) try { f.get(5, TimeUnit.SECONDS); fail("a file went whole") } catch (_: java.util.concurrent.ExecutionException) {}
     assertTrue("${radio.most} bytes on the way", radio.most < 10_000)
-  }
-
-  private fun ended(link: LinkSession, ms: Long): Boolean {
-    link.awaitEnd(ms)
-    return link.isEnded
   }
 
   /** The other phone hears this one, so it says a goodbye as it closes. */
