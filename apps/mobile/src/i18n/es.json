@@ -3002,7 +3002,7 @@
       "termsTitle": "Términos de uso",
       "updated": "Actualizado el {{date}}",
       "intro": "LangQuest es para que los equipos de traducción graben, revisen y organicen su trabajo. Al crear una cuenta o iniciar sesión, aceptas estos términos. Debes tener 18 años o más. Usa tu propia cuenta y no le digas a nadie tu contraseña.",
-      "yourWork": "Lo que grabas y escribes es parte del trabajo de tu organización y se comparte bajo su licencia. Los miembros de tu organización pueden verlo.",
+      "yourWork": "Lo que grabas y escribes es parte del trabajo de tu organización. Los miembros de tu organización pueden verlo. La licencia cubre solo el trabajo que tu organización entrega o publica. No cubre borradores, revisiones, comentarios, notas de voz ni nombres de personas.",
       "licenses": "Las Biblias y otras ayudas de LangQuest tienen sus propias licencias. Tú eres responsable de cumplir la licencia de cada una que uses.",
       "notAllowedTitle": "No se permite",
       "notAllowedLead": "No grabes, escribas ni compartas:",
@@ -4754,7 +4754,7 @@
       }
     },
     "license": {
-      "subChoose": "Quién puede usar lo que tu equipo graba y escribe. Puedes abrirlo más adelante, pero nunca volver a cerrarlo.",
+      "subChoose": "Quién puede usar el trabajo que tu equipo entrega o publica. No se incluyen los borradores, las revisiones ni las notas de voz. Puedes abrir el trabajo más adelante, pero nunca volver a cerrarlo.",
       "subOpen": "Abrirlo es permanente: quien copie tu trabajo conserva estas condiciones.",
       "subView": "Las condiciones bajo las que tu organización comparte sus grabaciones y escritos.",
       "use": "Usar esta licencia",

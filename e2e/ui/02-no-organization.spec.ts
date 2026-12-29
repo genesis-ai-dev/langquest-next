@@ -243,7 +243,7 @@ test('NOORG-008 Choosing who may use the work', async ({ page, context }) => {
   await text(page, 'Start a new one').click();
   await page.getByRole('button', { name: 'License: All rights reserved. Only your organization', exact: true }).click();
   await expect(text(page, 'Who may use your work').last()).toBeVisible();
-  await expect(text(page, 'Who may use what your team records and writes. You can open it up later, but never close it again.')).toBeVisible();
+  await expect(text(page, 'Who may use the work that your team submits or publishes. Drafts, reviews and voice notes are not included. You can open it up later, but never close it again.')).toBeVisible();
   const radios = page.getByRole('radio').locator('visible=true');
   // What each allows is the label, the code the line under it (UI audit, finding 67).
   const names = (await radios.allInnerTexts()).map((t) => t.split('\n')[0]!.trim());

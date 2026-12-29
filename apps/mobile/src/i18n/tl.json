@@ -2903,7 +2903,7 @@
       "termsTitle": "Mga Tuntunin ng Paggamit",
       "updated": "Na-update noong {{date}}",
       "intro": "Ang LangQuest ay para sa mga pangkat ng pagsasalin upang i-record, repasuhin at ayusin ang kanilang gawain. Sa paggawa ng account o pag-sign in, sumasang-ayon ka sa mga tuntuning ito. Dapat ay 18 taong gulang ka o higit pa. Gamitin ang sarili mong account at panatilihing pribado ang iyong password.",
-      "yourWork": "Bahagi ng gawain ng iyong organisasyon ang nire-record at isinusulat mo, ibinabahagi sa ilalim ng lisensiya nito. Nakikita ito ng mga miyembro ng iyong organisasyon.",
+      "yourWork": "Bahagi ng gawain ng iyong organisasyon ang nire-record at isinusulat mo. Nakikita ito ng mga miyembro ng iyong organisasyon. Sakop lang ng lisensiya ang gawang isinusumite o pina-publish ng iyong organisasyon. Hindi nito sakop ang mga borador, pagrepaso, puna, voice note o pangalan ng mga tao.",
       "licenses": "Ang mga Bibliya at iba pang tulong sa LangQuest ay may sariling lisensiya. Ikaw ang may pananagutang sumunod sa lisensiya ng bawat isa na ginagamit mo.",
       "notAllowedTitle": "Hindi pinapayagan",
       "notAllowedLead": "Huwag mag-record, sumulat o magbahagi ng:",
@@ -4611,7 +4611,7 @@
       }
     },
     "license": {
-      "subChoose": "Kung sino ang maaaring gumamit ng nire-record at isinusulat ng iyong pangkat. Maaari mo itong buksan mamaya, pero hindi na ito maisasara ulit.",
+      "subChoose": "Kung sino ang maaaring gumamit ng gawang isinusumite o pina-publish ng iyong pangkat. Hindi kasama ang mga borador, pagrepaso at voice note. Maaari mong buksan ang gawa mamaya, pero hindi na ito maisasara ulit.",
       "subOpen": "Permanente ang pagbubukas: pananatilihin ng sinumang kumopya ng iyong gawa ang mga tuntuning ito.",
       "subView": "Ang mga tuntunin kung saan ibinabahagi ng iyong organisasyon ang mga rekording at sulat nito.",
       "use": "Gamitin ang lisensiyang ito",
