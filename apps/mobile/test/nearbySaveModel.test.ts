@@ -553,7 +553,7 @@ describe('a save counts what its teammate\'s phone can bring', () => {
   ]);
   const lacking = new Map([['GEN.1', ['g1aaaa', 'g2bbbb', 'h1cccc', 'a1dddd']], ['GEN.2', ['g3eeee']]]);
   const parts = new Map([['GEN.1', ['guides', 'guides', 'helps', 'bible-audio'] as const], ['GEN.2', ['guides'] as const]]);
-  const holds = { units: new Set(['GEN.1']), library: new Set(['g1', 'h1']), lacking, parts, workedOut: new Set(['GEN.1', 'GEN.2']), prefix: (k: string) => k.slice(0, 2) };
+  const holds = { units: new Set(['GEN.1']), library: new Set(['g1', 'h1']), heardAt: NOW, lacking, parts, workedOut: new Set(['GEN.1', 'GEN.2']), prefix: (k: string) => k.slice(0, 2) };
   const all = (c: ReadonlyMap<string, KeptOffline>) => downloadPartsOf(['GEN.1', 'GEN.2'], c, materialSum(c)) as DownloadParts;
 
   it('counts the files here, and of those to come only the ones that phone said it holds', () => {
@@ -618,6 +618,15 @@ describe('a save counts what its teammate\'s phone can bring', () => {
       }
       expect(shown(saving({ text: { left: [], asked: true } }), nothingMore)).toEqual({ here: 4, total: 4 });
       expect(shown(saving(), nothingMore)).toEqual({ here: 4, total: 4 });
+    });
+
+    // 2026-12-29: that phone had more by then than it said when the two last met, so its old list read "0 of 0 files".
+    it('while that phone last said what it holds before the save, as long as files it named then are to come', () => {
+      const before = { heardAt: NOW - 1 };
+      expect(shown(saving(), { ...holds, ...before })).toEqual({ here: 4, total: 9 });
+      expect(shown(saving(), { ...nothingMore, ...before })).toBe('checking');
+      expect(shown(saving({ text: { left: [], asked: true } }), { ...nothingMore, ...before })).toBe('checking');
+      expect(shown(saving({ phase: 'done' }), { ...nothingMore, ...before })).toEqual({ here: 4, total: 4 });
     });
 
     it('and always once the save has ended, whatever was never known', () => {

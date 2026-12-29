@@ -377,6 +377,7 @@ describe('what a teammate\'s phone holds, as it says it', () => {
     off();
     expect([...store.nearbySaveState().libLists.get('sam')!]).toEqual(['a'.repeat(16), 'b'.repeat(16)]);
     expect([...store.nearbySaveState().libSizes.get('sam')!]).toEqual([['a'.repeat(16), 500]]);
+    expect(store.nearbySaveState().libHeard.get('sam')).toBe(NOW);
     expect(told).toBe(1);
     // Text that came names more: said again in the same session.
     await keepFor('L1').noteLibraryHeld!({ ...list, files: [...list.files, 'c'.repeat(64)], sizes: [500, 0, 20] });

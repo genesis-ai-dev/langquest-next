@@ -1420,7 +1420,7 @@ export interface NearbyRadio {
   // Advertises under kFind, its newest generation's, and scans for every key in scanKeys, newest first (Generations, below).
   startFind(args: { kFind: Uint8Array; scanKeys: Uint8Array[]; payload: Uint8Array /* tag + summary + echo, 14 bytes */; r: Uint8Array; tunables: FindTunables }): Promise<void>;
   updateFind(args: { payload: Uint8Array; r: Uint8Array }): Promise<void>; // a new scan response under a new mask, never a new salt
-  stopFind(): Promise<void>;
+  stopFind(): Promise<void>; // and the Bluetooth service a caller's pipe is served under: that pipe is dead, and the caller is not told
   onFound(hear: (seen: SeenPhone) => void): () => void;
   onFormSalt(hear: (salt: string, rssi?: number) => void): () => void; // the salt of an advert of this form that no key in scanKeys matches
   onSalt(hear: (salt: string) => void): () => void; // this phone's salt, at each start and rotation
@@ -2710,7 +2710,13 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   (`hold(true)`, review P2) ends `bye` `stopped` said, which `cutPartway` does not count, so from
   2026-12-07 (LAN-388) the room counts that one too (`cutForRecording`): before, only the teammate
   counted it, and where the tags said the recording phone connects, the two met again only after
-  `waitToConnectMs`. `NearbyRoom.ask` clears the asked teammate's back-off,
+  `waitToConnectMs`. From 2026-12-29 the radio goes off, for a hold (`hold`) or a stop (`halt`), only once the session's
+  Bluetooth pipe has closed, its `bye` with it (`pipeGone`): a phone that was called serves its pipe under what finding
+  puts on the air, so stopping that at once cut the session with nothing said, and the teammate waited out its stall, a
+  minute (Carl's test; the same on two emulators). A session cut so ends within the `bye`'s 2 seconds and the link's own
+  close; one under a clip finishes first, with this phone still on the air meanwhile. Leaving LangQuest still says
+  nothing: the native code turns every radio off as the app leaves the screen, before JavaScript hears of it.
+  `NearbyRoom.ask` clears the asked teammate's back-off,
   so "Try again" on the Map does not wait out the cut it tries again.
 - **A phone's own reasons** (2026-11-30,
   docs/decisions/2026-11-30-a-phones-own-reasons-to-meet-stand.md). Under an advert heard before

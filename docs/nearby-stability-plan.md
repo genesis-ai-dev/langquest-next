@@ -146,7 +146,9 @@ Android tells a phone that is sending nothing of the other's end, so a limit
 decides. It allowed for a file at 20 KB/s. It is 100 KB/s now, still 17 times
 slower than the slowest phone in section 1, so a file of 8 MB holds a phone
 for about two and a half minutes and one of 1.4 MB for about one and a half.
-LangQuest closed, not vanished, is noticed at once on every link tried. The phone
+LangQuest closed, not vanished, is noticed at once on every link tried, except
+over Bluetooth on the phone that was called while the other only waits for its
+work (2026-12-29: nothing heard in 10 seconds). The phone
 that waited got in within about ten seconds each time.
 
 **A connection opened again right after its close.** A real fault. Android
@@ -173,6 +175,25 @@ is tried three times, 15 seconds each. In 60 simulated rooms one try in place
 of three changed nothing that can be told from chance, and it could cost a
 phone at the edge of range its connection.
 
+**One phone records or stops sharing in the middle of a Bluetooth session**
+(2026-12-29, two emulators, Android 15 and 16). In Carl's test of that day the
+other phone waited a minute before it shared again. The recording phone turned
+its radio off before its goodbye had gone, and when it was the one that had
+been called, that ended the connection with the other told nothing:
+
+| The phone that was called | The other phone, only waiting for its work |
+| --- | --- |
+| Records or stops, as it was | Heard nothing in the 10 seconds watched, 4 of 4 |
+| The same, the radio off once the connection has closed | Knew within 0.6 seconds, 8 of 8 |
+| Plays a clip, as it was | The session broke, 2 of 2 |
+| The same, the radio off once the session is over | The session finished, 2 of 2 |
+
+This is in the shared code, so it goes out with an app update. The recording
+itself could also turn every radio off: Android was asked for the microphone
+each time, and takes the app off the screen for a moment to answer even once it
+is allowed (Android 15 did here, the newest 16 did not). It is asked only while
+it is not.
+
 The simulator was wrong in one thing: it let a short message through behind a
 stuck file, where the radios hold it back. Corrected. With that and the new
 limit the room where one walks off takes as long as in section 4, and the
@@ -189,4 +210,8 @@ longest wait in the slowest room in ten is 4.5 minutes, not 4.8.
   the replay, against 4. iOS asks for each new network.
 - **A store build with section 5's two Bluetooth fixes.** Whether text goes
   faster between real phones is then read from their diagnostics.
+- **Leaving LangQuest, or closing it, in the middle of a Bluetooth session**
+  still tells the other phone nothing when the phone left was the one called
+  (3 of 3 on emulators): the native code turns the radios off as the app leaves
+  the screen. Ending the connection there needs a store build.
 - **A real test with this version**, scored and set beside the one above.
