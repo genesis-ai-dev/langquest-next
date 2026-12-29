@@ -353,6 +353,8 @@ Object.assign(RENDER, {
       '<p class="muted">Act on reports with npm run moderation -- --hosted (decision 48).</p>' +
       // An organization's own content for us to bring in (pageContentRequests.ts, docs/own-content.md).
       contentRequestsHtml(d.contentRequests) +
+      // What the assistant cost each organization today, and its limit (pageAssistantUse.ts).
+      assistantUseHtml(d.assistant) +
       // Blue checks (decisions.md 173): an admin confirmed an address at the domain; staff check the domain is this organization.
       '<h3>Blue check requests</h3>' + (d.verifications === null ? '<p class="muted">Could not read them (the database lacks diag.org_verification_requests).</p>'
         : '<p class="muted">An admin of each confirmed an email address at the domain. Open the website first: is it this organization? npm run org-verification -- list --hosted shows the address.</p>' +

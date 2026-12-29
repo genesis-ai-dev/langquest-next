@@ -576,6 +576,18 @@ export interface Support {
    * (docs/own-content.md): the organization, its words and ours, never who by name. Missing before migration 20261229001500.
    */
   contentRequests?: ContentRequestRow[] | null;
+  /** What the assistant of Bring in our own content cost each organization today, in dollars (docs/own-content.md). Missing before migration 20261229040000. */
+  assistant?: AssistantUse | null;
+}
+
+/** From this share of its limit an organization is near it: the app's bar turns amber there too (apps/mobile/src/ownContent/assistantModel.ts). */
+export const ASSISTANT_NEAR = 0.8;
+
+export interface AssistantUse {
+  limit: number; again: string;
+  /** Answers that failed today, by kind: the service's status, `timeout`, `rules`. */
+  faults: Record<string, number>;
+  orgs: { orgId: string; orgName: string | null; used: number; limit: number; month: number; answers: number; own: boolean }[];
 }
 
 export interface ContentRequestRow {
@@ -610,6 +622,13 @@ export function supportAlerts(s: Support, now = Date.now()): Alert[] {
   const waits = asked.filter((r) => r.status === 'sent' || r.messages.at(-1)?.fromTeam === false).length;
   if (late) out.push({ level: 'problem', key: 'content-request-late', ...many(late), text: `${plural(late, 'content request')} past the day we gave the organization (Support, Content requests).` });
   else if (waits) out.push({ level: 'watch', key: 'content-request-waiting', ...many(waits), text: `${plural(waits, 'organization')} waiting for our answer about their content (Support, Content requests).` });
+  if (s.assistant) {
+    const { faults, orgs } = s.assistant;
+    const noKey = num(faults['401']) + num(faults['403']), noMoney = num(faults['402']);
+    if (noKey || noMoney) out.push({ level: 'problem', key: 'assistant-key', text: noMoney ? 'The content assistant has no credit left at OpenRouter: add credit there.' : 'OpenRouter refused the key of the content assistant (OPENROUTER_API_KEY).' });
+    const near = orgs.filter((o) => num(o.used) >= ASSISTANT_NEAR * num(o.limit) && num(o.used) > 0).length;
+    if (near) out.push({ level: 'watch', key: 'assistant-limit', ...many(near), text: `${plural(near, 'organization')} near or at the assistant's limit for today (Support, Assistant use today).` });
+  }
   if (s.reports.open > 0 && hours >= REPORT_DUE_HOURS) {
     out.push({ level: 'problem', key: 'content-report-due', text: `A content report has waited ${Math.round(hours)} hours; the Terms promise action within 24 (npm run moderation -- --hosted).` });
   } else if (s.reports.staffOnly > 0) {
@@ -1134,7 +1153,7 @@ export const userIssuesSection = async (query: Query): Promise<Section> => userI
 export async function opsSections(query: Query): Promise<OpsSections> {
   const issueReads = userIssueReads(query);
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, forwarding, nearby, languageRequests, contentRequests, floors, uploads, growth] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, forwarding, nearby, languageRequests, contentRequests, assistant, floors, uploads, growth] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -1167,6 +1186,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<Nearby>(query, `select diag.ops_nearby() as v`),
     part<LanguageRequestRow[]>(query, `select diag.languoid_requests() as v`),
     part<ContentRequestRow[]>(query, `select diag.ops_content_requests() as v`),
+    part<AssistantUse>(query, `select diag.ops_content_assistant() as v`),
     part<VersionFloor[]>(query, `select diag.ops_version_floor() as v`),
     part<Uploads>(query, `select diag.ops_uploads() as v`),
     part<Growth>(query, `select diag.ops_growth() as v`)
@@ -1218,7 +1238,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     }),
     support: build([support], MIGRATION, () => {
       const s: Support = { ...val(support), deletions: deletions.ok ? deletions.value : [], feedbackOpen: feedbackOpen.ok ? { open: num(feedbackOpen.value.open), oldestAt: feedbackOpen.value.oldestAt } : null, actions: actions.ok ? actions.value : [],
-        verifications: verifications.ok ? verifications.value : null, languageRequests: languageRequests.ok ? languageRequests.value : null, contentRequests: contentRequests.ok ? contentRequests.value : null };
+        verifications: verifications.ok ? verifications.value : null, languageRequests: languageRequests.ok ? languageRequests.value : null, contentRequests: contentRequests.ok ? contentRequests.value : null, assistant: assistant.ok ? assistant.value : null };
       return ok(s, supportAlerts(s));
     }),
     security: build([limits], MIGRATION, () => {

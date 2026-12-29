@@ -37,6 +37,7 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
     decideLanguageRequest: async (id, add, profileId) => { done.push(`language ${id} ${add ? 'add' : 'decline'} by ${profileId}`); return id === REQUEST ? (add ? 'added' : 'declined') : 'not_found'; },
     record: async (row) => { rows.push(row); },
     contentRequest: async (a, by) => { done.push(`content ${a.do} ${a.id} by ${by}`); return a.id === REQUEST ? 'ok' : 'not_found'; },
+    assistantLimit: async (org, usd, by) => { done.push(`limit ${org} ${usd} by ${by}`); return org === 'gone' ? 'not_found' : 'ok'; },
     contentFiles: async (id) => (id === REQUEST ? ['/api/content-files/x/zip'] : null),
     youtube: null,
     connectChannel: async (row) => { done.push(`connect ${row.language} ${row.channelId} ${row.title} ${row.refreshToken} by ${row.by} section ${row.section}`); },
@@ -230,6 +231,16 @@ describe('the ops dashboard\'s actions', () => {
     const r = await act(e, 'aal2', { kind: 'run', key: 'projection' });
     expect(r).toMatchObject({ ok: false, status: 502, error: 'It did not work (TypeError).' });
     expect(e.rows).toEqual([{ profileId: VIEWER, action: 'run_job', target: 'projection', result: 'error', detail: 'TypeError' }]);
+  });
+
+  it("sets the content assistant's dollars a day, for one organization or for all", async () => {
+    expect(parseAction({ kind: 'assistant-limit', org: '*', usd: 7.5 })).toEqual({ kind: 'assistant-limit', org: '*', usd: 7.5 });
+    for (const bad of [{ org: '*', usd: null }, { org: 'hope', usd: -1 }, { org: 'hope', usd: '5' }, { org: 'a b', usd: 5 }, { org: 'hope', usd: 2000 }]) expect(parseAction({ kind: 'assistant-limit', ...bad })).toBeNull();
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'assistant-limit', org: 'hope', usd: null })).toEqual({ ok: true, result: 'set' });
+    expect(await act(d, 'aal2', { kind: 'assistant-limit', org: 'gone', usd: 2 })).toMatchObject({ ok: false, status: 404 });
+    expect(d.done).toEqual([`limit hope null by ${VIEWER}`, `limit gone 2 by ${VIEWER}`]);
+    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'assistant_limit', target: 'hope', result: 'ok', detail: 'same as all' }, { profileId: VIEWER, action: 'assistant_limit', target: 'gone', result: 'refused', detail: 'not_found' }]);
   });
 
   it('adds a missing language to the language list, or declines it, as the staff member who pressed it, and records it', async () => {

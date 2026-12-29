@@ -49,6 +49,7 @@ const SMOKES = [
   'server/contentRulesSmoke.sql',
   'server/contentRequestsSmoke.sql',
   'server/contentSourcesSmoke.sql',
+  'server/contentAssistantSmoke.sql',
   'server/libraryMoveSmoke.sql',
   'server/externalValuesSmoke.sql',
   'server/apiAdminSmoke.sql',

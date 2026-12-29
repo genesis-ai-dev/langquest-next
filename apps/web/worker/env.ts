@@ -124,6 +124,15 @@ export interface Env {
    */
   OPS_RUN_GITHUB_TOKEN?: string;
   /**
+   * OpenRouter's key, for the assistant that writes the rules of an organization's own content (contentAssistant.ts,
+   * docs/own-content.md). Optional (`npm run secrets`): without it the app shows no assistant and everything else of
+   * the page works. What each organization may use a day is in the database (content_assistant_limits).
+   */
+  OPENROUTER_API_KEY?: string;
+  /** Another service that answers as OpenRouter does, and the model asked there: plain vars, unset in production. */
+  OPENROUTER_URL?: string;
+  ASSISTANT_MODEL?: string;
+  /**
    * Nearby sync's signing key (nearby.ts, docs/nearby-sync-plan.md 5.12):
    * one compact Ed25519 JWK with its `kid`, made by
    * scripts/nearby-signing-key.sh. Optional (`npm run secrets`): without it,

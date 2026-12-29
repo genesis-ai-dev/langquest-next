@@ -51,6 +51,8 @@ test('SETUP-094 Bring in our own content: files become guides, notes and key wor
 
   await primary(page).click();
   await expectOnScreen(page, 'Not published', 'Your file · Luke 10b.docx', 'In the app', 'Study guides · 1', 'Notes · 1', 'Key words · 1');
+  // With no key set at LangQuest there is no assistant, and nothing of it on the page.
+  await expect(text(page, 'By hand')).toHaveCount(0);
   // The box a question stands in says "Question", so the word is not said twice; as text, the file's own words stand alone.
   await expect(text(page, 'Who was the neighbor?')).toBeVisible();
   await page.getByRole('button', { name: 'Question: Who was the neighbor?' }).first().click();
@@ -209,4 +211,63 @@ test('SETUP-098 Content from our API: another person enters the key on a safe pa
     await primary(page).click();
     await expectOnScreen(page, 'Study guides · 2', 'The story of Luke 8.');
   } finally { await site.stop(); }
+});
+
+test('SETUP-099 The assistant: it helps with the first try, changes the content as the admin asks, and stops at the day\'s limit @wide', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // The Worker here has no key, as in production until LangQuest sets one, so the test answers for it.
+  const asked: { outline: string; said: { by: string; text: string }[]; language: string }[] = [];
+  const by = (paragraphs: object[]) => ({
+    documents: [{ files: '*', makes: 'guides', steps: { at: 'starts', words: 'SESSION' }, paragraphs }], tables: [], wordMark: '', places: [], leaveOut: [], bringBack: []
+  });
+  const again = new Date(Date.now() + 3_600_000).toISOString();
+  const answer = (over: object) => ({ status: 200, json: { say: '', answers: [], askTeam: false, change: null, used: 0.5, again, ...over } });
+  const answers = [
+    answer({ say: 'Each session is now a step.', change: by([]) }),
+    answer({ say: 'In all guides, or only in this one?', answers: ['All guides', 'Only this one'], used: 0.7 }),
+    answer({ say: 'Each line that starts with In that culture is now a culture box, and the intro is about Luke 1.', used: 0.85,
+      change: { ...by([{ starts: 'In that culture', as: 'culture' }]), places: [{ id: 'Intro.docx', ref: 'Luke 1:1-4' }] } }),
+    { status: 429, json: { error: 'limit', used: 1, again } }
+  ];
+  let used = 0.4;
+  await page.route('**/api/orgs/*/content-assistant', async (route) => {
+    const headers = { 'access-control-allow-origin': '*' };
+    if (route.request().method() === 'GET') return route.fulfill({ headers, json: { on: true, used, again } });
+    asked.push(route.request().postDataJSON() as (typeof asked)[number]);
+    const next = answers.shift()!;
+    used = next.json.used;
+    return route.fulfill({ headers, ...next });
+  });
+
+  await openPage(page);
+  await text(page, 'Upload files').click();
+  await choose(page, [
+    word('Luke 10.docx', [p('The good neighbor (Luke 10:25-37)', 'Title'), p('SESSION ONE Hear it'), p('A lawyer asked a hard question.'), p('SESSION TWO Tell it'), p('In that culture, priests kept away from the dead.')]),
+    word('Intro.docx', [p('How to start', 'Title'), p('SESSION ONE Read'), p('Read it aloud.')])
+  ]);
+  await expect(page.getByRole('switch', { name: 'The assistant helps with the first try' })).toBeChecked();
+  await primary(page).click();
+  await expectOnScreen(page, 'Each session is now a step.', 'Assistant use today: 50%', '1/2');
+  expect(asked[0]).toMatchObject({ said: [], language: 'en' });
+  expect(asked[0]!.outline).toContain('A lawyer asked a hard question.');
+
+  const say = async (words: string) => { await page.getByTestId('assistant-words').fill(words); await page.getByRole('button', { name: 'Send to the assistant' }).click(); };
+  await say('Make the culture lines boxes, and place the intro.');
+  await expectOnScreen(page, 'In all guides, or only in this one?');
+  await text(page, 'All guides').click();
+  await expectOnScreen(page, /In the app: \d+% → 100% of your content/, 'You are near today\'s limit.', 'Study guides · 2', 'Your file · Luke 10.docx');
+  expect(asked[2]!.said.map((s) => s.text).slice(-2)).toEqual(['In all guides, or only in this one?', 'All guides']);
+
+  await page.getByRole('button', { name: 'Undo this change' }).click();
+  await expectOnScreen(page, 'You undid this change.', 'Study guides · 1');
+
+  // What is not in the app can go to the assistant with its words written; at the limit only the assistant stops.
+  await text(page, 'Is all our content in the app?').click();
+  await text(page, 'Ask the assistant about these').click();
+  await expect(page.getByTestId('assistant-words')).toHaveValue('Some of our content is not in the app. Please put it in, where it fits.');
+  await page.getByRole('button', { name: 'Send to the assistant' }).click();
+  await expectOnScreen(page, 'Assistant use today: 100%', /The assistant starts again on .+ You can go on with everything else\./, 'Ask the LangQuest team');
+  await expect(page.getByRole('button', { name: 'Send to the assistant' })).toHaveCount(0);
+  await text(page, 'By hand').click();
+  await expectOnScreen(page, 'How this file becomes a guide');
 });

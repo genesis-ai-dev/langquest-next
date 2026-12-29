@@ -8,6 +8,7 @@ import { handleTutorialVideo } from './tutorialVideos';
 import { FIXES_PATH, handleTutorialPicture, handleTutorialReview, PICTURE_PATH, PICTURES_PATH, REVIEW_PATH, TRUTH_PATH, type ReviewDeps } from './tutorialReview';
 import { handleOrgExports, type ExportDeps } from './orgExports';
 import { handleBackups, isBackupPath, type BackupDeps } from './backups';
+import { handleContentAssistant, isAssistantPath, type AssistantDeps } from './contentAssistant';
 import { handleContentSources, isSourcePath, type SourceDeps } from './contentSources';
 import { handleContentRequests, isContentPath, type ContentDeps } from './contentRequests';
 import { handleDbl, type DblDoorDeps } from './dbl';
@@ -68,6 +69,8 @@ export interface ApiDeps {
   contentRequests?: ContentDeps;
   /** An organization's own website, app or API, read for its admin (contentSources.ts); without it those routes answer 503. */
   contentSources?: SourceDeps;
+  /** The assistant that writes the rules of an organization's content (contentAssistant.ts); it says it is off while it has no key. */
+  contentAssistant?: AssistantDeps;
   /** The watch for user issues (`/api/user-issues`, userIssues.ts); without it that route answers 503. */
   userIssues?: UserIssuesDeps;
   /** Questions from the ops dashboard's cards (`/api/card-questions`, cardQuestions.ts); without it that route answers 503. */
@@ -186,6 +189,7 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
     return deps.dbl ? handleDbl(request, deps.dbl) : json(503, { error: 'The Digital Bible Library is not set up here.' });
   }
   if (isContentPath(url.pathname)) return deps.contentRequests ? handleContentRequests(request, deps.contentRequests) : json(503, { error: 'Content requests are not set up here.' });
+  if (isAssistantPath(url.pathname)) return deps.contentAssistant ? handleContentAssistant(request, deps.contentAssistant) : json(200, { on: false });
   if (isSourcePath(url.pathname)) return deps.contentSources ? handleContentSources(request, deps.contentSources) : json(503, { error: 'Content sources are not set up here.' });
   if (isBackupPath(url.pathname)) return deps.backups ? handleBackups(request, deps.backups) : json(503, { error: 'Backups are not set up here.' });
   if (/^\/api\/orgs\/[^/]+\/exports(\/|$)/.test(url.pathname) || url.pathname.startsWith('/api/org-exports/')) {

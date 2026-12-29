@@ -12,12 +12,14 @@ import { shareText } from '../ui/share';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, radius, space } from '../ui/theme';
+import { AssistantSwitch } from './AssistantPanel';
 import { listKey } from './sourceModel';
+import type { Assistant } from './useAssistant';
 import type { OwnContent } from './useOwnContent';
 import type { Sources } from './useSources';
 
 type Toast = (message: string, tone?: 'problem') => void;
-interface StepProps { own: OwnContent; online: Sources; orgName: string; onAskTeam: () => void; toast: Toast }
+interface StepProps { own: OwnContent; assistant: Assistant; online: Sources; orgName: string; onAskTeam: () => void; toast: Toast }
 
 export function OnlineStep(props: StepProps) {
   const { online } = props;
@@ -131,6 +133,7 @@ function ChoosePart(props: StepProps) {
         ))}
       </Group>
       <Card><LanguageField label={t('ownContent.give.language')} value={own.language} onChange={own.setLanguage} /></Card>
+      <AssistantSwitch own={own} assistant={props.assistant} />
       <Group>
         <SwitchRow label={t('ownContent.online.daily')} sub={t('ownContent.online.dailySub')} on={online.daily} last help={t('ownContent.online.dailyHelp')} onToggle={() => online.setDaily(!online.daily)} />
       </Group>

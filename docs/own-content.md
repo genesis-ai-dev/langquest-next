@@ -103,6 +103,51 @@ A request takes 3,000 files and 2 GB; an organization has at most 5 open and
 6 GB kept. The files are deleted 30 days after the request ends, and 2 days
 after an upload whose request was never sent.
 
+## The assistant
+
+It is on the page only while LangQuest has set its key
+(`docs/decisions/2026-12-28-an-assistant-writes-the-rules-within-a-daily-limit.md`).
+It writes the rules; it never makes, sees whole or changes content.
+
+1. **The first try.** `guessRules` reads rules off the files, as without it. With
+   "The assistant helps with the first try" on, the assistant then answers with
+   better ones. They are kept only when no less of the content is in the app by
+   them. Saved rules win, and then it is not asked.
+2. **The chat** beside the preview (`AssistantPanel.tsx`, `useAssistant.ts`). The
+   admin writes what to change. Under each change the page shows our own count
+   before and after it, and "Undo this change". "By hand" shows the choices as
+   without an assistant.
+
+How an answer is made:
+
+- The browser writes an `outline` (`packages/own-content/src/assistant.ts`): the
+  rules, what they made, what is not in the app and why, and samples of each kind
+  of file, 45,000 characters at most. It goes to
+  `POST /api/orgs/:org/content-assistant` with the last 12 messages.
+- The Worker (`apps/web/worker/contentAssistant.ts`; the words and the shape are in
+  `contentAssistantPrompt.ts`) asks the model on OpenRouter and checks the rules
+  (`rulesError`). Wrong ones go back to the model once.
+- The browser puts the change into the rules (`withChange`), and makes and counts
+  the content again.
+
+**The limit.** Each organization has an amount for each day (UTC):
+`content_assistant_limits`, 5 dollars at first. The page shows today's use as a
+share, amber from 80%, and at 100% when the assistant starts again. Everything
+else goes on. Staff see and set it on the ops dashboard, Support → Assistant use
+today. `content_assistant_runs` keeps what each answer cost, and nothing that
+anybody said.
+
+**To turn it on**, a person with the production key file:
+
+1. Makes a key at openrouter.ai → Keys, with a credit limit, and adds credit.
+2. Runs `npm run env:update -- production OPENROUTER_API_KEY`.
+3. Runs `npm run secrets -- production`.
+
+The assistant shows at the next opening of the page. To turn it off, take the
+key off the Worker. `ASSISTANT_MODEL` (default in `contentAssistant.ts`) and
+`OPENROUTER_URL` are plain settings of the Worker, for another model or another
+service that answers in the same form.
+
 ## What each thing becomes
 
 | In the files | In the app |

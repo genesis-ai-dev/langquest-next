@@ -190,5 +190,10 @@ export function barShares(by: { in: number; changed: number; out: number; left_o
 // ---- where the preview is ------------------------------------------------------------------------------
 
 export type PreviewTab = 'guides' | 'notes' | 'questions' | 'words';
-export interface PreviewPlace { tab: PreviewTab; guide: number; step: number }
+/** `ref`: the guide's passage, so it stays in front when a change adds a guide before it. */
+export interface PreviewPlace { tab: PreviewTab; guide: number; ref?: string; step: number }
 export const PREVIEW_START: PreviewPlace = { tab: 'guides', guide: 0, step: 0 };
+export function guideAt(at: PreviewPlace, guides: readonly { ref: string }[]): number {
+  const i = at.ref ? guides.findIndex((g) => g.ref === at.ref) : -1;
+  return i >= 0 ? i : Math.max(0, Math.min(at.guide, guides.length - 1));
+}

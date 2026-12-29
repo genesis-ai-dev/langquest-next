@@ -21,6 +21,7 @@ import { PublishFooter, PublishStep } from './PublishStep';
 import { RequestFooter, RequestStep } from './RequestStep';
 import { ChooseStep, FilesFooter, FilesStep, ReadingStep } from './StartSteps';
 import { useAsk } from './useAsk';
+import { useAssistant } from './useAssistant';
 import { useContentRequests } from './useContentRequests';
 import { useOwnContent, type Stage } from './useOwnContent';
 import { useSources } from './useSources';
@@ -35,7 +36,8 @@ const BACK: Partial<Record<Stage, Stage>> = { online: 'choose', ask: 'choose', r
 
 function OnComputer(props: { ctx: Ctx; orgName: string }) {
   const { ctx, orgName } = props;
-  const own = useOwnContent(ctx, orgName, ctx.params['requestId'] ? 'request' : ctx.params['sourceId'] ? 'online' : 'choose');
+  const assistant = useAssistant(ctx.language.orgId);
+  const own = useOwnContent(ctx, orgName, ctx.params['requestId'] ? 'request' : ctx.params['sourceId'] ? 'online' : 'choose', assistant.firstTry);
   // The Inbox opens the request it tells about.
   const [requestId, setRequestId] = useState<string | null>(ctx.params['requestId'] ?? null);
   const requests = useContentRequests(own.orgId, own.stage === 'request');
@@ -80,7 +82,7 @@ function OnComputer(props: { ctx: Ctx; orgName: string }) {
     return (
       <Screen fixed columnWidth={9999} header={header(t('ownContent.notPublished'))}
         footer={<PrimaryBtn icon="list" label={t('ownContent.cover.title')} help={t('ownContent.cover.openHelp')} onPress={() => own.setStage('cover')} />}>
-        <PreviewStep ctx={ctx} own={own} at={at} onAt={setAt} onTry={() => setTrying(true)} />
+        <PreviewStep ctx={ctx} own={own} assistant={assistant} at={at} onAt={setAt} onTry={() => setTrying(true)} />
       </Screen>
     );
   }
@@ -88,7 +90,7 @@ function OnComputer(props: { ctx: Ctx; orgName: string }) {
     return (
       <Screen page="cover" columnWidth={measure.report} header={header(t('ownContent.notPublished'))}
         footer={<PrimaryBtn label={t('ownContent.cover.next')} help={t('ownContent.cover.nextHelp')} disabled={!choices.has.length} onPress={() => own.setStage('publish')} />}>
-        <CoverStep own={own} />
+        <CoverStep own={own} assistant={assistant} onAskAssistant={() => { assistant.setPanel('chat'); assistant.setWords(t('ownContent.assistant.askOutWords')); own.setStage('preview'); }} />
       </Screen>
     );
   }
@@ -107,7 +109,7 @@ function OnComputer(props: { ctx: Ctx; orgName: string }) {
   if (stage === 'online') {
     return (
       <Screen page={`online-${online.phase}`} header={header(online.phase === 'choose' ? t('ownContent.online.choose') : t('ownContent.online.title'))} footer={<OnlineFooter online={online} onPreview={bring} />}>
-        <OnlineStep own={own} online={online} orgName={orgName} onAskTeam={askWithAddress} toast={ctx.toast} />
+        <OnlineStep own={own} assistant={assistant} online={online} orgName={orgName} onAskTeam={askWithAddress} toast={ctx.toast} />
       </Screen>
     );
   }
@@ -121,7 +123,7 @@ function OnComputer(props: { ctx: Ctx; orgName: string }) {
   }
   return (
     <Screen page={stage} header={header(orgName)} footer={stage === 'files' ? <FilesFooter own={own} /> : undefined}>
-      {stage === 'files' ? <FilesStep own={own} toast={ctx.toast} /> : stage === 'reading' ? <ReadingStep own={own} /> : <ChooseStep own={own} online={online} requests={requests} onRequest={openRequest} toast={ctx.toast} />}
+      {stage === 'files' ? <FilesStep own={own} assistant={assistant} toast={ctx.toast} /> : stage === 'reading' ? <ReadingStep own={own} assistant={assistant} /> : <ChooseStep own={own} online={online} requests={requests} onRequest={openRequest} toast={ctx.toast} />}
     </Screen>
   );
 }

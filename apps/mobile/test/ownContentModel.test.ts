@@ -2,7 +2,7 @@ import {
   bookNames, buildContent, contentDocs, countContent, countGroups, guessRules, readGiven, type ContentRules, type SourceFile
 } from '@langquest-next/own-content';
 import {
-  addGiven, barShares, blockOfSection, bringBack, fileParts, fixFor, givenBytes, givenGroups, hereUrl, leaveOut, levelsIn, looksOf, pathOfUrl, setColumn, setLook, setPlace,
+  addGiven, barShares, blockOfSection, bringBack, fileParts, fixFor, givenBytes, guideAt, givenGroups, hereUrl, leaveOut, levelsIn, looksOf, pathOfUrl, setColumn, setLook, setPlace,
   setSteps, setTable, startOf, stepParts, stepRuleOf, takenGuides, toPlace
 } from '../src/ownContent/ownContentModel';
 import { given, p, picture, word } from '../../../packages/own-content/test/files';
@@ -127,4 +127,11 @@ it('a column holds one field, and a table with no rule gets one', async () => {
   expect(setColumn(rules, table, 'gloss', 'Term').tables[0]!.columns).toEqual({ gloss: 'Term' });
   expect(setColumn(rules, table, 'gloss', null).tables[0]!.columns).toEqual({ term: 'Term' });
   expect(setTable({ ...rules, tables: [] }, table, { makes: 'notes' }).tables).toEqual([{ files: 'words.csv', makes: 'notes', columns: {} }]);
+});
+
+it('the guide in front stays in front when a change adds one before it, and the nearest takes its place when it is gone', () => {
+  const at = { tab: 'guides', guide: 0, ref: 'LUK 10:25-37', step: 0 } as const;
+  expect(guideAt(at, [{ ref: 'LUK 1:1-4' }, { ref: 'LUK 10:25-37' }])).toBe(1);
+  expect(guideAt({ ...at, guide: 3 }, [{ ref: 'LUK 1:1-4' }])).toBe(0);
+  expect(guideAt(at, [])).toBe(0);
 });

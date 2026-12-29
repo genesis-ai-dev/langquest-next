@@ -191,6 +191,10 @@ describe('the app Worker and support', () => {
       .toEqual([{ level: 'watch', key: 'content-request-waiting', count: 2, text: '2 organizations waiting for our answer about their content (Support, Content requests).' }]);
     expect(supportAlerts({ ...s, verifications: [], contentRequests: [asked({ dueOn: '2020-01-01' }), asked({ status: 'ready', dueOn: '2020-01-01' })] }, NOW).map((a) => a.key)).toEqual(['content-request-late']);
     expect(supportAlerts({ ...s, verifications: [row('declined')] }, NOW)).toEqual([]);
+    const use = (used: number, faults = {}) => ({ limit: 5, again: '', faults, orgs: [{ orgId: 'o', orgName: 'Hope', used, limit: 5, month: used, answers: 1, own: false }] });
+    expect(supportAlerts({ ...s, verifications: [], assistant: use(3.9, { timeout: 2 }) }, NOW)).toEqual([]);
+    expect(supportAlerts({ ...s, verifications: [], assistant: use(4) }, NOW)).toEqual([{ level: 'watch', key: 'assistant-limit', text: "1 organization near or at the assistant's limit for today (Support, Assistant use today)." }]);
+    expect(supportAlerts({ ...s, verifications: [], assistant: use(0, { 402: 1 }) }, NOW).map((a) => [a.level, a.key])).toEqual([['problem', 'assistant-key']]);
     expect(supportAlerts({ ...s, verifications: null }, NOW)).toEqual([]);
   });
 });

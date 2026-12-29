@@ -2,7 +2,7 @@
 // app shows of it, the same number on the same part, and the rules that
 // make the one from the other. A trial shows the app's side alone.
 import { fileName, tableRuleFor, type BuiltGuide, type SourceFile, type TextPart } from '@langquest-next/own-content';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
@@ -17,15 +17,17 @@ import { txt } from '../ui/textStyles';
 import { useLayout } from '../ui/useLayout';
 import { C, radius, space, TINT } from '../ui/theme';
 import { GuideShown, PartNumber } from './GuideShown';
-import { besideFiles, blockOfSection, fileParts, pathOfUrl, stepParts, type FilePart, type PreviewPlace, type PreviewTab as Tab } from './ownContentModel';
+import { besideFiles, blockOfSection, fileParts, guideAt, pathOfUrl, stepParts, type FilePart, type PreviewPlace, type PreviewTab as Tab } from './ownContentModel';
+import { AssistantPanel } from './AssistantPanel';
 import { DocumentRules, TableRules } from './RulesPanel';
+import type { Assistant } from './useAssistant';
 import { useHereUrls, useShownGuide } from './useHereUrls';
 import type { OwnContent } from './useOwnContent';
 import { FILE_ICON } from './words';
 
 const label = (own: OwnContent, ref: string) => `${own.names.name(ref.slice(0, 3))} ${ref.slice(4)}`;
 
-export function PreviewStep(props: { ctx: Ctx; own: OwnContent; at: PreviewPlace; onAt: (at: PreviewPlace) => void; onTry: () => void }) {
+export function PreviewStep(props: { ctx: Ctx; own: OwnContent; assistant: Assistant; at: PreviewPlace; onAt: (at: PreviewPlace) => void; onTry: () => void }) {
   const { own, at, onAt } = props;
   const made = own.made!;
   const counts: [Tab, number, string][] = [
@@ -35,8 +37,8 @@ export function PreviewStep(props: { ctx: Ctx; own: OwnContent; at: PreviewPlace
   const some = counts.filter(([, n]) => n > 0);
   const tab = some.some(([k]) => k === at.tab) ? at.tab : some[0]?.[0] ?? null;
   const guides = made.docs.guides;
-  const i = Math.min(at.guide, Math.max(guides.length - 1, 0));
-  const go = (guide: number) => onAt({ ...at, tab: 'guides', guide, step: 0 });
+  const i = guideAt(at, guides);
+  const go = (guide: number) => onAt({ ...at, tab: 'guides', guide, ref: guides[guide]!.ref, step: 0 });
   return (
     <View style={{ flex: 1, padding: space.lg, gap: space.md }}>
       <View style={styles.bar}>
@@ -51,14 +53,39 @@ export function PreviewStep(props: { ctx: Ctx; own: OwnContent; at: PreviewPlace
           </View>
         ) : null}
       </View>
-      {tab === null ? <EmptyState icon="file" title={t('ownContent.preview.none')} sub={t('ownContent.preview.noneBody')} />
-        : tab === 'guides' ? <GuideCompare key={guides[i]!.ref} ctx={props.ctx} own={own} index={i} step={at.step} onStep={(step) => onAt({ ...at, step })} />
-          : <RowsCompare key={tab} own={own} tab={tab} />}
+      {tab === null ? (
+        <View style={styles.columns}>
+          <View style={{ flex: 1 }}><EmptyState icon="file" title={t('ownContent.preview.none')} sub={t('ownContent.preview.noneBody')} /></View>
+          {props.assistant.use ? <View style={styles.panel}><AssistantPanel own={own} assistant={props.assistant} /></View> : null}
+        </View>
+      )
+        : tab === 'guides' ? <GuideCompare key={guides[i]!.ref} ctx={props.ctx} own={own} assistant={props.assistant} index={i} step={at.step} onStep={(step) => onAt({ ...at, step })} onAsk={() => onAt({ ...at, guide: i, ref: guides[i]!.ref })} />
+          : <RowsCompare key={tab} own={own} assistant={props.assistant} tab={tab} />}
     </View>
   );
 }
 
-function GuideCompare(props: { ctx: Ctx; own: OwnContent; index: number; step: number; onStep: (i: number) => void }) {
+/**
+ * The panel beside the preview: the assistant, or how the file becomes content, by hand. A part of the file that was
+ * clicked shows what it is by hand. With no assistant there is only the second.
+ */
+function SidePanel(props: { own: OwnContent; assistant: Assistant; open: { file: string; step?: number }; onAsk?: () => void; picked?: boolean; onChat?: () => void; children: ReactNode }) {
+  const { assistant } = props;
+  const chat = !!assistant.use && assistant.panel === 'chat' && !props.picked;
+  return (
+    <View style={[styles.panel, { gap: space.md }]}>
+      {assistant.use ? (
+        <ChipWrap>
+          <HelpRow of="ownContent.side"><Chip label={t('ownContent.assistant.name')} on={chat} help={t('ownContent.assistant.chatHelp')} onPress={() => { props.onChat?.(); assistant.setPanel('chat'); }} /></HelpRow>
+          <HelpRow of="ownContent.side"><Chip label={t('ownContent.assistant.byHand')} on={!chat} help={t('ownContent.assistant.byHandHelp')} onPress={() => assistant.setPanel('hand')} /></HelpRow>
+        </ChipWrap>
+      ) : null}
+      {chat ? <AssistantPanel own={props.own} assistant={assistant} open={props.open} {...(props.onAsk ? { onAsk: props.onAsk } : {})} /> : <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: space.xl }}>{props.children}</ScrollView>}
+    </View>
+  );
+}
+
+function GuideCompare(props: { ctx: Ctx; own: OwnContent; assistant: Assistant; index: number; step: number; onStep: (i: number) => void; onAsk: () => void }) {
   const { own } = props;
   const wide = useLayout().contentWidth >= 1240;
   const made = own.made!;
@@ -109,9 +136,9 @@ function GuideCompare(props: { ctx: Ctx; own: OwnContent; index: number; step: n
         <View style={styles.bar}><Text style={txt.xsStrong}>{t('ownContent.preview.app')}</Text></View>
         <GuideShown ctx={props.ctx} guide={shown} step={step} title={label(own, guide.ref)} onStep={(i) => { setChosen(null); props.onStep(i); }} blocks={blocks} chosen={block} onChoose={pickBlock} />
       </View>
-      <ScrollView style={styles.panel} contentContainerStyle={{ paddingBottom: space.xl }}>
+      <SidePanel own={own} assistant={props.assistant} open={{ file: guide.file, step }} onAsk={props.onAsk} picked={!!part} onChat={() => setChosen(null)}>
         {file.path === guide.file ? <DocumentRules own={own} guide={guide} file={file} part={part} onDone={() => setChosen(null)} /> : <TableRules own={own} file={file} />}
-      </ScrollView>
+      </SidePanel>
     </View>
   );
 }
@@ -151,7 +178,7 @@ function MediaThumb(props: { uri: string | undefined; name: string }) {
 const PAGE = 20;
 
 /** Notes, questions or key words: each row of the table beside the card the app shows. */
-function RowsCompare(props: { own: OwnContent; tab: Exclude<Tab, 'guides'> }) {
+function RowsCompare(props: { own: OwnContent; assistant: Assistant; tab: Exclude<Tab, 'guides'> }) {
   const { own, tab } = props;
   const made = own.made!;
   const [n, setN] = useState(PAGE);
@@ -208,7 +235,7 @@ function RowsCompare(props: { own: OwnContent; tab: Exclude<Tab, 'guides'> }) {
         ))}
         <ShowMore remaining={mine.length - n} step={PAGE} onMore={() => setN(n + PAGE)} />
       </ScrollView>
-      {rule ? <ScrollView style={styles.panel} contentContainerStyle={{ paddingBottom: space.xl }}><TableRules key={file.path} own={own} file={file} /></ScrollView> : null}
+      {rule || props.assistant.use ? <SidePanel own={own} assistant={props.assistant} open={{ file: file.path }}>{rule ? <TableRules key={file.path} own={own} file={file} /> : null}</SidePanel> : null}
     </View>
   );
 }
@@ -217,7 +244,7 @@ function RowsCompare(props: { own: OwnContent; tab: Exclude<Tab, 'guides'> }) {
 export function TryStep(props: { ctx: Ctx; own: OwnContent; at: PreviewPlace; onAt: (at: PreviewPlace) => void; onStop: () => void; onGood: () => void }) {
   const { own, at } = props;
   const made = own.made!;
-  const doc = made.docs.guides[Math.min(at.guide, made.docs.guides.length - 1)]!;
+  const doc = made.docs.guides[guideAt(at, made.docs.guides)]!;
   const guide: BuiltGuide = made.built.guides.find((g) => g.ref === doc.ref)!;
   const shown = useShownGuide(useMemo(() => guideFromDoc('own-content', doc.doc), [doc]), own.media);
   return (
