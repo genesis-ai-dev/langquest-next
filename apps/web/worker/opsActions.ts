@@ -12,6 +12,7 @@ import {
 import { dbIssues, IssueError, issueRpc, type IssueInfo, type IssueState } from '../../../server/issues';
 import { fileSuggestion } from './fileSuggestion';
 import { startRun, type RunStart, type RunWorkflow } from './startRun';
+import { isEmailKind, type EmailKind } from '../../../server/teamEmails';
 import { CARD, PAGE, QUESTION_MAX } from '../../../server/cardQuestions';
 import { SETTING_LIMITS, type SettingKey } from '../../../server/tutorialStages';
 import { askFlow, type FlowAnswer } from './flowLaunches';
@@ -92,10 +93,12 @@ type Action =
   /** An account's quiet installs marked not an issue, or counted again. */
   | { kind: 'quiet-account'; profile: string; ok: boolean }
   /**
-   * An address added to the list that gets a copy of each report and contact email by email, or taken off it
+   * An address added to the list that gets emails to the team, or taken off it
    * (forwardReports.ts, docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md).
    */
   | { kind: 'forward-address'; email: string; add: boolean }
+  /** An address's checkmark for one kind of email set or cleared (server/teamEmails.ts, docs/decisions/2026-12-29-each-address-chooses-which-emails-it-gets.md). */
+  | { kind: 'forward-kind'; email: string; what: EmailKind; on: boolean }
   /** A language's tutorial videos filmed each night, or paused (decision 2026-11-21, filming languages switch). */
   | { kind: 'tutorial-filming'; language: string; on: boolean }
   /** How much a stage of the tutorial videos does at a time (ops.tutorial_settings), within SETTING_LIMITS. */
@@ -199,6 +202,8 @@ export interface ActionDeps extends MapDeps, Omit<ContentActionDeps, 'record'> {
   markQuietAccount(profile: string, ok: boolean, by: string): Promise<string>;
   /** An address added to the copies' list or taken off it, by this staff member: `added`, `removed`, `exists`, `missing`, `invalid` or `full` (`ops_forward_address`). */
   forwardAddress(email: string, add: boolean, by: string): Promise<string>;
+  /** An address's checkmark for one kind of email: `on`, `off`, `missing` or `invalid` (`ops_forward_kind`). */
+  forwardKind(email: string, what: EmailKind, on: boolean): Promise<string>;
   /**
    * The Issues page's own changes, by this person's name (ops_issue_by_staff): `new` answers {issue}, `comment` the
    * comment's id, `change` the issue's row; null when there is no such issue.
@@ -320,10 +325,12 @@ export function parseAction(input: unknown): Action | null {
   if (a.kind === 'quiet-account' && typeof a.profile === 'string' && UUID.test(a.profile) && typeof a.ok === 'boolean') {
     return { kind: 'quiet-account', profile: a.profile.toLowerCase(), ok: a.ok };
   }
-  const fa = input as { email?: unknown; add?: unknown };
-  if (a.kind === 'forward-address' && typeof fa.email === 'string' && fa.email.length <= 254
-    && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(fa.email.trim()) && typeof fa.add === 'boolean') {
-    return { kind: 'forward-address', email: fa.email.trim().toLowerCase(), add: fa.add };
+  const fa = input as { email?: unknown; add?: unknown; what?: unknown; on?: unknown };
+  if ((a.kind === 'forward-address' || a.kind === 'forward-kind') && typeof fa.email === 'string' && fa.email.length <= 254
+    && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(fa.email.trim())) {
+    const email = fa.email.trim().toLowerCase();
+    if (a.kind === 'forward-address') return typeof fa.add === 'boolean' ? { kind: 'forward-address', email, add: fa.add } : null;
+    return isEmailKind(fa.what) && typeof fa.on === 'boolean' ? { kind: 'forward-kind', email, what: fa.what, on: fa.on } : null;
   }
   const d = (input as { decision?: unknown }).decision;
   if (a.kind === 'verification' && typeof a.id === 'string' && UUID.test(a.id) && (d === 'grant' || d === 'decline')) return { kind: 'verification', id: a.id, decision: d };
@@ -461,7 +468,7 @@ export function parseAction(input: unknown): Action | null {
  * list to this one.
  */
 export const ACTION_NAMES = [
-  'agent_lesson_remove', 'assistant_limit', 'card_question', 'content_close', 'content_files', 'content_making', 'content_ready', 'content_say', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'forward_add', 'forward_remove', 'issue_change', 'issue_claim', 'issue_close', 'issue_comment',
+  'agent_lesson_remove', 'assistant_limit', 'card_question', 'content_close', 'content_files', 'content_making', 'content_ready', 'content_say', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'forward_add', 'forward_kind_off', 'forward_kind_on', 'forward_remove', 'issue_change', 'issue_claim', 'issue_close', 'issue_comment',
   'issue_info', 'issue_new', 'issue_release', 'issue_states', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'map_remove', 'map_save', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
   'reply_none', 'reply_open', 'reply_posted', 'report_archived', 'report_in_progress', 'report_issue', 'report_open', 'report_resolved', 'roadmap_item', 'roadmap_suggestion', 'run_job', 'suggestion_accepted',
   'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_film', 'tutorial_look', 'tutorial_note', 'tutorial_setting', 'tutorials_publish', 'user_issue_note',
@@ -500,6 +507,7 @@ function nameOf(action: Action): { name: ActionName; target: string } {
     case 'quiet-account': return { name: action.ok ? 'quiet_ok' : 'quiet_ok_undo', target: action.profile };
     // Not the address: Claude's read-only logins read ops.actions.
     case 'forward-address': return { name: action.add ? 'forward_add' : 'forward_remove', target: 'forward list' };
+    case 'forward-kind': return { name: action.on ? 'forward_kind_on' : 'forward_kind_off', target: action.what };
     case 'issue-claim': return { name: action.claim ? 'issue_claim' : 'issue_release', target: action.issue };
     case 'replies-seen': return { name: 'replies_seen', target: 'replies' };
     case 'issue-close': return { name: 'issue_close', target: action.issue };
@@ -586,6 +594,13 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
           : answer === 'missing' ? { ok: false, status: 404, error: 'That address is not on the list.' }
             : answer === 'full' ? { ok: false, status: 400, error: 'The list has 20 addresses. Take one off first.' }
               : { ok: false, status: 400, error: 'Not an address that can get copies. A contact mailbox cannot: its copies would make more copies.' };
+    }
+    if (action.kind === 'forward-kind') {
+      const answer = await deps.forwardKind(action.email, action.what, action.on);
+      const done = answer === (action.on ? 'on' : 'off');
+      await deps.record({ profileId: who.profileId, action: name, target, result: done ? 'ok' : 'refused', ...(done ? {} : { detail: answer }) });
+      return done ? { ok: true, result: answer }
+        : answer === 'missing' ? { ok: false, status: 404, error: 'That address is not on the list.' } : { ok: false, status: 400, error: 'No email of that kind.' };
     }
     if (action.kind === 'quiet-account') {
       const answer = await deps.markQuietAccount(action.profile, action.ok, who.profileId);
@@ -957,6 +972,11 @@ export function actionDeps(env: Env): ActionDeps {
     forwardAddress: async (email, add, by) => {
       const { data, error } = await db().rpc('ops_forward_address', { p_email: email, p_add: add, p_by: by });
       if (error) throw new Error(`ops_forward_address: ${error.message}`);
+      return String(data);
+    },
+    forwardKind: async (email, what, on) => {
+      const { data, error } = await db().rpc('ops_forward_kind', { p_email: email, p_kind: what, p_on: on });
+      if (error) throw new Error(`ops_forward_kind: ${error.message}`);
       return String(data);
     },
     markQuietAccount: async (profile, ok, by) => {

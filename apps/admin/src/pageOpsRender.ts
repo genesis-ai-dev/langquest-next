@@ -2,7 +2,12 @@
  * The operations parts' renderers (pageOps.ts GROUPS), added to the page's RENDER (pageRender.ts), and the small
  * helpers they share: links to an organization, an install and an account, shares, hours and ages. Browser code.
  */
+import { EMAIL_KINDS } from '../../../server/teamEmails';
+
 export const OPS_RENDER_SCRIPT = String.raw`
+/** The kinds of email the team can get, one checkmark each (server/teamEmails.ts). */
+const EMAIL_KINDS = ${JSON.stringify(EMAIL_KINDS)};
+const emailKind = (id) => (EMAIL_KINDS.find((k) => k.id === id) || { label: id }).label;
 const orgLink = (id, name) => '<button class="link" data-org="' + esc(id) + '">' + esc(name || String(id).slice(0, 8)) + '</button>';
 const installLink = (id) => id ? '<button class="link" data-q="' + esc(id) + '"><code>' + esc(String(id).slice(0, 8)) + '</code></button>' : '–';
 /** Quiet installs by account (decisions.md 162): which accounts the warning counts, and the ones a person marked not an issue. */
@@ -487,15 +492,18 @@ Object.assign(RENDER, {
   // The emails sent to contact@langquest.org, each with who sent it, its text, its files' names, what Claude decided and
   // staff's marks (pageReports.ts contactEmailsHtml). Staff answer from the mailbox.
   contactemails(d) { return contactEmailsHtml(d); },
-  // The addresses that get a copy of each report and contact email by email, with Add and Remove
-  // (docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md); the copies of the last 7 days.
+  // The addresses that get emails to the team, each with a checkmark for each kind (server/teamEmails.ts), Add and
+  // Remove (docs/decisions/2026-12-29-each-address-chooses-which-emails-it-gets.md); the emails of the last 7 days.
   forwarding(d) {
-    let h = d.to.length ? '<ul class="fwdlist">' + d.to.map((a) => '<li><span>' + esc(a.email) + '</span> <small class="muted">added ' + when(a.addedAt) + '</small> ' +
-        '<button type="button" class="ghost" data-fwd-remove="' + esc(a.email) + '" aria-label="Remove ' + esc(a.email) + '">Remove</button></li>').join('') + '</ul>'
-      : '<p class="muted">No address gets a copy yet.</p>';
+    const kinds = (a) => EMAIL_KINDS.map((k) => '<label><input type="checkbox" data-fwd-kind="' + k.id + '" data-fwd-to="' + esc(a.email) + '"' + (a.kinds.includes(k.id) ? ' checked' : '') + '> ' + esc(k.label) + '</label>').join('');
+    let h = d.to.length ? '<ul class="fwdlist">' + d.to.map((a) => '<li><div class="fwdwho"><b>' + esc(a.email) + '</b> <small class="muted">added ' + when(a.addedAt) + (a.kinds.length ? '' : ', gets no emails') + '</small> ' +
+        '<button type="button" class="ghost" data-fwd-remove="' + esc(a.email) + '" aria-label="Remove ' + esc(a.email) + '">Remove</button></div>' +
+        '<fieldset class="fwdkinds" aria-label="Emails to ' + esc(a.email) + '">' + kinds(a) + '</fieldset></li>').join('') + '</ul>'
+      : '<p class="muted">No address gets emails yet.</p>';
     h += '<form class="fwdadd" data-fwd-form><label for="fwdnew">Add an address</label> <input id="fwdnew" type="email" autocomplete="off" maxlength="254" placeholder="name@example.org" required> <button type="submit">Add</button></form>';
-    const said = (f) => (f.kind === 'email' ? 'An email' : 'A report') + ' of ' + when(f.at) + ': ' + (f.partly ? 'some addresses did not get it' : 'no address got it') + (f.error ? ' (' + esc(f.error) + ')' : '');
-    h += '<p class="muted">' + num(d.sent) + (d.sent === 1 ? ' copy' : ' copies') + ' went in the last 7 days.' + (d.failed.length ? '' : ' None failed.') + '</p>';
+    h += '<h3>When an email goes</h3><dl class="fwdsaid">' + EMAIL_KINDS.map((k) => '<dt>' + esc(k.label) + '</dt><dd>' + esc(k.said) + '.</dd>').join('') + '</dl>';
+    const said = (f) => esc(emailKind(f.kind)) + ', ' + when(f.at) + ': ' + (f.partly ? 'some addresses did not get it' : 'no address got it') + (f.error ? ' (' + esc(f.error) + ')' : '');
+    h += '<p class="muted">' + num(d.sent) + (d.sent === 1 ? ' email' : ' emails') + ' went in the last 7 days.' + (d.failed.length ? '' : ' None failed.') + '</p>';
     if (d.failed.length) h += '<ul class="bad">' + d.failed.map((f) => '<li>' + said(f) + '</li>').join('') + '</ul>';
     return h;
   },

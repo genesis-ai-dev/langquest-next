@@ -65,6 +65,10 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
       done.push(`forward ${add ? 'add' : 'remove'} ${email} by ${by}`);
       return email === 'full@example.org' ? 'full' : email === 'on@example.org' ? (add ? 'exists' : 'removed') : add ? 'added' : 'missing';
     },
+    forwardKind: async (email, what, on) => {
+      done.push(`emails ${what} ${on} ${email}`);
+      return email === 'gone@example.org' ? 'missing' : on ? 'on' : 'off';
+    },
     instruct: async (row, by) => { done.push(`instruct ${JSON.stringify(row)} by ${by}`); return SUGGESTION; },
     instructIssue: async (issue, text, by) => { done.push(`issue ${issue} ${text} by ${by}`); return issue === 'LAN-284' ? SUGGESTION : issue === 'LAN-285' ? 'full' : 'not_found'; },
     instructNamed: async (issue, text, by) => { done.push(`named ${issue} ${text} by ${by}`); return SUGGESTION; },
@@ -736,6 +740,22 @@ describe('the list that gets a copy of each report and contact email', () => {
     expect((d.rows as { action: string; target: string; result: string; detail?: string }[]).map((r) => [r.action, r.target, r.result, r.detail])).toEqual([
       ['forward_add', 'forward list', 'ok', undefined], ['forward_remove', 'forward list', 'ok', undefined], ['forward_add', 'forward list', 'refused', 'exists'],
       ['forward_add', 'forward list', 'refused', 'full'], ['forward_remove', 'forward list', 'refused', 'missing']
+    ]);
+  });
+});
+
+describe('the checkmarks of an address on that list', () => {
+  it('sets or clears one kind of email, and logs the kind and never the address', async () => {
+    expect(parseAction({ kind: 'forward-kind', email: ' Ana@Example.ORG ', what: 'comment', on: false })).toEqual({ kind: 'forward-kind', email: 'ana@example.org', what: 'comment', on: false });
+    for (const bad of [{ what: 'everything', on: true }, { what: 'comment', on: 'yes' }, { on: true }]) expect(parseAction({ kind: 'forward-kind', email: 'ana@example.org', ...bad })).toBeNull();
+    expect(parseAction({ kind: 'forward-kind', email: 'not an address', what: 'comment', on: true })).toBeNull();
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'forward-kind', email: 'ana@example.org', what: 'urgent', on: true })).toEqual({ ok: true, result: 'on' });
+    expect(await act(d, 'aal2', { kind: 'forward-kind', email: 'ana@example.org', what: 'comment', on: false })).toEqual({ ok: true, result: 'off' });
+    expect(await act(d, 'aal2', { kind: 'forward-kind', email: 'gone@example.org', what: 'email', on: true })).toMatchObject({ ok: false, status: 404 });
+    expect(d.done.filter((x) => x.startsWith('emails'))).toEqual(['emails urgent true ana@example.org', 'emails comment false ana@example.org', 'emails email true gone@example.org']);
+    expect((d.rows as { action: string; target: string; result: string; detail?: string }[]).map((r) => [r.action, r.target, r.result, r.detail])).toEqual([
+      ['forward_kind_on', 'urgent', 'ok', undefined], ['forward_kind_off', 'comment', 'ok', undefined], ['forward_kind_on', 'email', 'refused', 'missing']
     ]);
   });
 });

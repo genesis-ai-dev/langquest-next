@@ -1,5 +1,6 @@
--- The list that gets a copy of each report and contact email by email (migration 20261218220000_forward_reports.sql,
--- docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md): staff add and remove addresses, a
+-- Emails to the team (migrations 20261218220000_forward_reports.sql and 20261229213000_team_emails.sql,
+-- docs/decisions/2026-12-29-each-address-chooses-which-emails-it-gets.md): staff add and remove addresses and choose
+-- what each gets, a kind nobody wants is never claimed, each other kind of thing goes once with its words, a
 -- claim hands each copy to one run only, with the list, a copy that missed every address goes back for another try
 -- and stops after 3, a test account's report and an email from the sending address never go, and nobody signed in
 -- reads the list. Run by `npm run db:test`. Every write rolls back.
@@ -27,7 +28,7 @@ begin
   delete from ops.forward_addresses;
   v := public.ops_forward_claim(3, 'invites@frontierrnd.com');
   assert v->'to' = '[]'::jsonb and v->'items' = '[]'::jsonb, 'an empty list claims nothing';
-  assert (select forward_tries from diag.feedback where id = fb) = 0, 'and leaves the report waiting';
+  assert not exists (select 1 from ops.forward_copies c where c.kind = 'feedback' and c.ref = fb::text), 'and leaves the report waiting';
 
   -- The list: added, the same again, a contact mailbox, not an address, removed.
   assert public.ops_forward_address(' Staff@Example.org ', true, 'p1') = 'added', 'an address is added';
@@ -53,8 +54,8 @@ begin
     jsonb_build_object('kind', 'feedback', 'id', fb, 'sent', 1, 'error', null),
     jsonb_build_object('kind', 'email', 'id', mail::text, 'sent', 0, 'error', '1 of 1 not sent: E_RATE_LIMIT_EXCEEDED')));
   assert n = 2, 'both changed';
-  assert (select forwarded_at is not null from diag.feedback where id = fb), 'the report is sent';
-  assert (select forwarded_at is null and forward_claim is null from ops.contact_emails where id = mail), 'the email waits again';
+  assert (select sent_at is not null from ops.forward_copies where kind = 'feedback' and ref = fb::text), 'the report is sent';
+  assert (select sent_at is null and claim is null from ops.forward_copies where kind = 'email' and ref = mail::text), 'the email waits again';
   v := public.ops_forward_claim(10, 'invites@frontierrnd.com');
   assert jsonb_array_length(v->'items') = 1 and v->'items'->0->>'kind' = 'email', 'and is claimed again';
   perform public.ops_forward_done(jsonb_build_array(jsonb_build_object('kind', 'email', 'id', mail::text, 'sent', 0, 'error', 'E_RATE_LIMIT_EXCEEDED')));
@@ -65,9 +66,99 @@ begin
 
   -- The page: the list, one copy sent, the email that failed.
   v := diag.ops_forwarding();
-  assert v->'to'->0->>'email' = 'staff@example.org', 'the page shows the list';
+  assert v->'to'->0->>'email' = 'staff@example.org' and jsonb_array_length(v->'to'->0->'kinds') = 8, 'the page shows the list, a new address with every kind';
   assert (v->>'sent')::int >= 1, 'and the copies that went';
   assert exists (select 1 from jsonb_array_elements(v->'failed') f where f->>'kind' = 'email' and f->>'error' = 'E_RATE_LIMIT_EXCEEDED'), 'and the one that failed';
+end $$;
+
+-- Each address gets the kinds with a checkmark, and every other kind of thing goes once, with what its email needs.
+do $$ declare
+  v jsonb; items jsonb; n int; k text; i jsonb;
+  all_kinds text[] := array['feedback', 'email', 'comment', 'content', 'bluecheck', 'language', 'roadmap', 'urgent'];
+  person uuid := '0f000000-0000-4000-8000-0000000000aa';
+  tester uuid := '0f000000-0000-4000-8000-0000000000ab';
+  req uuid := '0f000000-0000-4000-8000-0000000000b1';
+begin
+  assert ops.forward_kinds() = all_kinds, 'the kinds are those of server/teamEmails.ts';
+  delete from ops.forward_addresses;
+  delete from ops.forward_copies;
+  delete from diag.feedback; delete from ops.contact_emails; delete from ops.tutorial_inputs; delete from ops.roadmap_notes;
+  delete from public.languoid_requests; delete from public.org_verification_requests; delete from public.content_requests; delete from ops.forward_faults;
+
+  insert into auth.users (id, email) values (person, 'person@forward.example.org'), (tester, 'tester@forward.example.org');
+  insert into ops.watch_ignored (profile_id, note) values (tester::text, 'smoke') on conflict do nothing;
+  insert into ops.tutorial_inputs (kind, ref, channel_id, language, youtube_id, text, at)
+    values ('comment', 'UgxForwardSmoke1', 'UCabcdefghijklmnopqrstuv', 'es', 'abcdefghijk', 'Secret words', now() - interval '5 days');
+  insert into ops.tutorial_inputs (kind, text, by, at) values ('note', 'A note of ours', person, now());
+  insert into public.content_requests (id, org_id, asked_by, what, files, file_bytes, due_on)
+    values (req, 'forward-smoke-org', person::text, 'Our guides', '[{"path":"a.docx","hash":"x"},{"path":"b.docx","hash":"y"}]', 2048, current_date + 2);
+  insert into public.content_request_messages (request_id, from_team, by_id, body) values (req, false, person::text, 'Any news?'), (req, true, 'staff', 'Soon');
+  insert into public.org_verification_requests (org_id, requested_by, domain, email, status, email_confirmed_at)
+    values ('forward-smoke-org', person, 'forward.example.org', 'admin@forward.example.org', 'waiting', now());
+  insert into public.org_verification_requests (org_id, requested_by, domain, email) values ('forward-smoke-org-2', person, 'two.example.org', 'admin@two.example.org');
+  insert into public.languoid_requests (requested_by, name, other_names, place) values (person, 'Smoke Tamang', '{Tamang}', 'Nepal'), (tester, 'Test language', '{}', '');
+  insert into ops.roadmap_notes (importance, words, email, language, suggestion, state) values (3, 'Dark mode', 'ana@example.org', 'en', true, 'new');
+
+  -- A fault: kept once however often it shows, and sent only after a second look.
+  assert public.ops_forward_faults('[{"line":"backup-old","title":"The backup is old","text":"40 hours","link":"javascript:x"}]') = 1, 'a new fault';
+  assert public.ops_forward_faults('[{"line":"backup-old","title":"The backup is old","text":"41 hours"}]') = 0, 'the same fault again';
+  assert not exists (select 1 from ops.forward_waiting('') w where w.kind = 'urgent'), 'one look sends nothing';
+  update ops.forward_faults set began_at = now() - interval '10 minutes';
+  assert (select count(*) from ops.forward_waiting('') w where w.kind = 'urgent') = 1, 'two looks do';
+  assert (select link is null and body = '41 hours' from ops.forward_faults), 'only an https link is kept, and the newest words';
+
+  perform public.ops_forward_address('all@example.org', true, 'p1');
+  perform public.ops_forward_address('some@example.org', true, 'p1');
+  foreach k in array all_kinds loop
+    if k <> 'urgent' then assert public.ops_forward_kind('Some@example.org', k, false) = 'off', 'a checkmark cleared: ' || k; end if;
+  end loop;
+  assert (select kinds from ops.forward_addresses where email = 'some@example.org') = array['urgent'], 'one kind left';
+  assert public.ops_forward_kind('some@example.org', 'urgent', true) = 'on', 'set again, it is there once';
+  assert (select kinds from ops.forward_addresses where email = 'some@example.org') = array['urgent'], 'once';
+  assert public.ops_forward_kind('nobody@example.org', 'urgent', true) = 'missing' and public.ops_forward_kind('some@example.org', 'all', true) = 'invalid', 'no such address, no such kind';
+  assert public.ops_forward_wanted('urgent') and public.ops_forward_wanted('comment'), 'both are wanted';
+
+  -- Nobody wants the roadmap: its suggestion is not claimed, and waits.
+  assert public.ops_forward_kind('all@example.org', 'roadmap', false) = 'off', 'no roadmap ideas';
+  assert not public.ops_forward_wanted('roadmap'), 'nobody wants them';
+
+  -- The Worker before this one names no kinds: it gets none of the new ones.
+  assert public.ops_forward_claim(10, '')->'items' = '[]'::jsonb, 'the Worker before gets only what it knows';
+
+  items := public.ops_forward_claim(10, '', all_kinds)->'items';
+  assert (select array_agg(x->>'kind' order by x->>'kind') from jsonb_array_elements(items) x) = array['bluecheck', 'comment', 'content', 'content', 'language', 'urgent'],
+    'each thing once, no note of ours, no unconfirmed check, no test account: ' || items::text;
+  assert items->0->>'kind' = 'urgent' and items->0->'to' = '["all@example.org", "some@example.org"]'::jsonb, 'the fault first, to both';
+  for i in select x from jsonb_array_elements(items) x where x->>'kind' <> 'urgent' loop
+    assert i->'to' = '["all@example.org"]'::jsonb, 'the rest only to the address that wants it';
+  end loop;
+  select x into i from jsonb_array_elements(items) x where x->>'kind' = 'comment';
+  assert i->>'commentId' = 'UgxForwardSmoke1' and i::text not like '%Secret words%', 'a comment comes without its words';
+  select x into i from jsonb_array_elements(items) x where x->>'what' = 'request';
+  assert i->>'body' = 'Our guides' and (i->>'files')::int = 2, 'a request with its words and how many files';
+  select x into i from jsonb_array_elements(items) x where x->>'kind' = 'bluecheck';
+  assert i->>'domain' = 'forward.example.org' and i::text not like '%admin@%', 'a blue check without the email address';
+  assert public.ops_forward_claim(10, '', all_kinds)->'items' = '[]'::jsonb, 'claimed once';
+  n := public.ops_forward_done((select jsonb_agg(jsonb_build_object('kind', x->>'kind', 'id', x->>'id', 'sent', 1, 'error', null)) from jsonb_array_elements(items) x));
+  assert n = 6, 'all six went';
+  update ops.forward_copies set claim = null;
+  assert public.ops_forward_claim(10, '', all_kinds)->'items' = '[]'::jsonb, 'and never again';
+
+  -- A fault that comes back within a day is the same one; after a day without it, a new one.
+  update ops.forward_faults set seen_at = now() - interval '20 hours';
+  assert public.ops_forward_faults('[{"line":"backup-old","title":"t","text":"x"}]') = 0, 'the same one';
+  update ops.forward_faults set began_at = now() - interval '3 days', seen_at = now() - interval '25 hours';
+  assert public.ops_forward_faults('[{"line":"backup-old","title":"t","text":"x"}]') = 1, 'a new one';
+
+  -- Ideas from the public roadmap: at most 50 a day.
+  perform public.ops_forward_kind('all@example.org', 'roadmap', true);
+  insert into ops.forward_copies (kind, ref, at, tries, sent_at) select 'roadmap', 'old-' || g, now(), 1, now() from generate_series(1, 50) g;
+  assert public.ops_forward_claim(10, '', array['roadmap'])->'items' = '[]'::jsonb, '50 went today: the next waits';
+  update ops.forward_copies set first_at = now() - interval '25 hours' where kind = 'roadmap';
+  v := public.ops_forward_claim(10, '', array['roadmap'])->'items'->0;
+  assert v->>'body' = 'Dark mode' and v->>'email' = 'ana@example.org', 'a suggestion with its words and address';
+  begin perform public.ops_forward_done('[{"kind":"other","id":"1","sent":1}]'); raise exception 'took a kind that is none';
+  exception when invalid_parameter_value then null; end;
 end $$;
 
 -- Nobody signed in reads the list or calls the functions; diag_reader reads only the page's answer.
@@ -79,6 +170,12 @@ do $$ begin
   begin perform public.ops_forward_address('x@example.org', true, 'p'); raise exception 'authenticated changed the list';
   exception when insufficient_privilege then null; end;
   begin perform public.ops_forward_claim(1, ''); raise exception 'authenticated claimed copies';
+  exception when insufficient_privilege then null; end;
+  begin perform public.ops_forward_kind('x@example.org', 'email', true); raise exception 'authenticated set a checkmark';
+  exception when insufficient_privilege then null; end;
+  begin perform public.ops_forward_faults('[]'); raise exception 'authenticated wrote faults';
+  exception when insufficient_privilege then null; end;
+  begin perform 1 from ops.forward_copies; raise exception 'authenticated read the copies';
   exception when insufficient_privilege then null; end;
 end $$;
 rollback to savepoint walls;

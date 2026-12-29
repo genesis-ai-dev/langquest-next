@@ -21,6 +21,7 @@ const logic = new Function(`${OPS_ACTIONS_LOGIC}; return { actionSaid, refusalOf
 const page = {
   num: (n: number) => n.toLocaleString('en'),
   languageName: (code: string) => (code === 'sw' ? 'Swahili' : code),
+  emailKind: (id: string) => (id === 'comment' ? 'YouTube comments' : id),
   fixRunSaid: () => 'at about 10:20',
   watchSaid: () => 'at about 10:15',
   askNext: () => '10:30',
@@ -28,6 +29,14 @@ const page = {
 };
 
 describe('what a tap answers when the app Worker took it', () => {
+  it('says which emails an address gets after a checkmark, and that a new address gets every kind', () => {
+    const tap = { kind: 'forward-kind', email: 'ana@example.org', what: 'comment' };
+    expect(logic.actionSaid(tap, { result: 'on' }, page)).toBe('Saved. ana@example.org gets these emails from now on: YouTube comments.');
+    expect(logic.actionSaid(tap, { result: 'off' }, page)).toBe('Saved. ana@example.org gets no more of these emails: YouTube comments.');
+    expect(logic.actionSaid({ kind: 'forward-address', email: 'ana@example.org' }, { result: 'added' }, page)).toContain('every kind of email');
+    expect(logic.AFTER['forward-kind']).toEqual(['ops']);
+  });
+
   it('says when Claude reads a note on an issue: now when its run started, else at the next watch', () => {
     const note = { kind: 'user-issue-note', issue: 'LAN-7', text: 'merge it' };
     expect(logic.actionSaid(note, { run: 'started' }, page)).toBe('Sent. Claude starts on it now.');

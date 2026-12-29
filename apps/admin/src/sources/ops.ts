@@ -2,6 +2,7 @@ import { REDUCER_VERSION } from '@langquest-next/core';
 import { SNAPSHOT_SCHEDULE } from '@langquest-next/sync/server';
 import { isMissing, type Query } from '../db';
 import { failed, many, ok, off, type Alert, type Section } from '../section';
+import { isEmailKind, type EmailKind } from '../../../../server/teamEmails';
 import { CHANNELS, type ChannelLanguage } from '../../../../server/youtube';
 import type { Growth } from './growth';
 import type { FeedbackInput, Suggestion } from '../../../../server/tutorialFeedback';
@@ -1086,19 +1087,21 @@ export function contactEmailAlerts(c: ContactEmails, now = Date.now()): Alert[] 
 }
 
 /**
- * diag.ops_forwarding(): the addresses that get a copy of each report and contact email by email, and the copies of
- * the last 7 days (docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md). A failed copy
+ * diag.ops_forwarding(): the addresses that get emails to the team, each with its kinds (server/teamEmails.ts), and the
+ * emails of the last 7 days (docs/decisions/2026-12-29-each-address-chooses-which-emails-it-gets.md). A failed one
  * missed every address 3 times, or (partly) went to some and missed the others; error is Cloudflare's code.
  */
 export interface Forwarding {
-  to: { email: string; addedAt: string }[];
+  to: { email: string; addedAt: string; kinds: EmailKind[] }[];
   sent: number;
-  failed: { kind: 'feedback' | 'email'; at: string; error: string | null; tries: number; partly: boolean }[];
+  failed: { kind: EmailKind; at: string; error: string | null; tries: number; partly: boolean }[];
 }
+/** What an address got before it had checkmarks (migration 20261229213000_team_emails.sql). */
+const KINDS_BEFORE: EmailKind[] = ['feedback', 'email'];
 export function forwardingAlerts(f: Forwarding): Alert[] {
   if (!f.failed.length) return [];
   const n = f.failed.length;
-  return [{ level: 'problem', key: 'forward-failed', text: `${n} ${n === 1 ? 'copy' : 'copies'} of reports or contact emails did not reach every address on the list in the last 7 days: ${f.failed[0]!.error ?? 'no reason'} (User reports).` }];
+  return [{ level: 'problem', key: 'forward-failed', text: `${n} ${n === 1 ? 'email' : 'emails'} to the team did not reach every address on the list in the last 7 days: ${f.failed[0]!.error ?? 'no reason'} (Emails to the team).` }];
 }
 
 const CONTACT_EMAILS_MIGRATION = 'Needs migration 20261218190000_contact_emails.sql on this database.';
@@ -1273,7 +1276,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     }),
     forwarding: build([forwarding], FORWARDING_MIGRATION, () => {
       const f = val(forwarding);
-      const v: Forwarding = { to: Array.isArray(f.to) ? f.to : [], sent: num(f.sent), failed: Array.isArray(f.failed) ? f.failed : [] };
+      const v: Forwarding = { to: (Array.isArray(f.to) ? f.to : []).map((a) => ({ ...a, kinds: Array.isArray(a.kinds) ? a.kinds.filter(isEmailKind) : KINDS_BEFORE })), sent: num(f.sent), failed: Array.isArray(f.failed) ? f.failed : [] };
       return ok(v, forwardingAlerts(v));
     }),
     research: build([research], RESEARCH_MIGRATION, () => {

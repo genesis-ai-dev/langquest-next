@@ -116,7 +116,7 @@
   "services": [
     { "binding": "OPS", "service": "langquest-next-admin" },
     { "binding": "OPS_LINES", "service": "langquest-next-admin", "entrypoint": "OpsLines" },
-    // The copies of reports and contact emails to the dashboard's list (worker/forwardReports.ts).
+    // The emails to the team, to the addresses on the dashboard's list (worker/forwardReports.ts).
     { "binding": "MAIL", "service": "langquest-next-invite-email", "entrypoint": "ForwardMail" }
   ],
   // Recordings and guide media (worker/blobs.ts, decisions.md 69). Private:
