@@ -120,7 +120,7 @@ function redrawSends() { for (const id of ['videos', 'userissues', 'userreports'
  * card: a tutorial video card the answer takes off the list ({ key, a, said, where }), which leaves a short
  * card in its place that says what happened and where the card is now. What the tap answers, and what a
  * refused tap says and gives back, are OPS_ACTIONS_LOGIC's actionSaid and refusalOf. tell: shows the answer in
- * place of both, for a button on a part that covers the top of the page (the Videos and issues map).
+ * place of both, for a button on a part that has its own place for an answer (the Videos and issues map).
  */
 async function perform(action, button, opts) {
   const o = opts || {}, talk = o.talk || null;
