@@ -1,4 +1,4 @@
-import { cutPartway, nearbyKeepOf, nearbyLibraryKeyOf, type NearbyRoomEvent, type NearbySessionReport } from '@langquest-next/sync/nearby';
+import { cutPartway, nearbyKeepOf, nearbyLibraryKeyOf, type NearbyKeep, type NearbyLibraryHeld, type NearbyRoomEvent, type NearbySessionReport } from '@langquest-next/sync/nearby';
 import { teammateDownloadIs } from '../sync/bookDownload';
 import type { NearbyLanguage } from '../sync/useLanguage';
 import { cardsNow } from './nearbyCards';
@@ -213,11 +213,34 @@ async function readFacts(open: NearbyLanguage, orgId: string, languageId: string
     keep.unitsHeld?.() ?? Promise.resolve([]), open.moves?.unitsHeld?.() ?? Promise.resolve(null), keep.libraryHeld?.() ?? Promise.resolve([])
   ]);
   if (state.where !== where) return;
-  set({
-    ...state, lists: new Map(kept.map((u) => [u.key, new Set(u.units)])), libLists: new Map(library.map((l) => [l.key, new Set(l.files)])),
-    libSizes: new Map(library.map((l) => [l.key, new Map(l.files.flatMap((f, i): [string, number][] => ((l.sizes?.[i] ?? 0) > 0 ? [[f, l.sizes![i]!]] : [])))])),
-    heldHere: held ? new Set(held) : null
-  });
+  set({ ...state, lists: new Map(kept.map((u) => [u.key, new Set(u.units)])), ...libraryFacts(library), heldHere: held ? new Set(held) : null });
+}
+
+/** What teammates' phones said they hold of the library, as the store keeps it: by install key, the files and their sizes. */
+function libraryFacts(library: readonly NearbyLibraryHeld[]): Pick<NearbySaveState, 'libLists' | 'libSizes'> {
+  return {
+    libLists: new Map(library.map((l) => [l.key, new Set(l.files)])),
+    libSizes: new Map(library.map((l) => [l.key, new Map(l.files.flatMap((f, i): [string, number][] => ((l.sizes?.[i] ?? 0) > 0 ? [[f, l.sizes![i]!]] : [])))]))
+  };
+}
+
+/**
+ * A room's `keep` that says so here as soon as a teammate's phone has said what it holds of the library, early in a
+ * session (`lib-held`), and again once text that came names more. Read only as the session ended, a save from a phone met
+ * for the first time had no total until its last file (Carl, 2026-12-29). `failed` notes a list that could not be read again:
+ * it is kept, so that costs the sheet its total until the session ends, and never the session.
+ */
+export function keepTellingSave(keep: NearbyKeep, orgId: string, languageId: string, failed: (e: unknown) => void): NearbyKeep {
+  const { noteLibraryHeld, libraryHeld } = keep;
+  if (!noteLibraryHeld || !libraryHeld) return keep;
+  return {
+    ...keep,
+    noteLibraryHeld: async (record) => {
+      await noteLibraryHeld.call(keep, record);
+      const library = await libraryHeld.call(keep).catch((e: unknown) => { failed(e); return null; });
+      if (library && state.where === `${orgId}/${languageId}`) set({ ...state, ...libraryFacts(library) });
+    }
+  };
 }
 
 /**

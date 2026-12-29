@@ -3,7 +3,7 @@ import type { KeptOffline } from '../src/sync/offlineText';
 import { materialSum } from './materialSum';
 import {
   needsSettled, askedLibraryOf, askedUnitsOf, bestStocked, bibleAudioLater, bookOfferOf, byStock, comingAlready, heardWithSession, holdersOf, inRangeNow, meetingWith, partsFromTeammate, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_TEXT_SETTLE_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
-  SAVE_DOWNLOAD_WORDS, saveAskDue, saveShareDue, saveComplete, saveDownloadWords, saveNow, saveProgressOf, saveRest, saveTextAre, saveTextFrom, saveTextWaits, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer,
+  SAVE_DOWNLOAD_WORDS, saveAskDue, saveShareDue, saveComplete, saveDownloadWords, saveNow, saveProgressOf, saveRest, saveTextAre, saveTextFrom, saveCounts, saveNeedsWait, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateHolds, type TeammateTransfer,
   type TransferRoomEvent
 } from '../src/nearby/nearbySaveModel';
 
@@ -291,14 +291,6 @@ describe('a save that needs text first', () => {
     expect(saveTextAre(save(), [])).toEqual(save());
   });
 
-  it('its sheet counts nothing until the text it needs is here or was asked for', () => {
-    expect(saveTextWaits(save({ text: 'working' }))).toBe(true);
-    expect(saveTextWaits(save({ text: text(['g1']) }))).toBe(true);
-    expect(saveTextWaits(save({ text: text(['g1'], true) }))).toBe(false);
-    expect(saveTextWaits(save({ phase: 'partial', text: text(['g1']) }))).toBe(false);
-    expect(saveTextWaits(save())).toBe(false);
-  });
-
   it('Continue takes the whole save again while text is missing, which no passage counts', () => {
     const here = new Map(save().unitIds.map((u) => [u, { reason: 'chosen', ready: true } as unknown as KeptOffline]));
     expect(saveRest(save({ text: text(['g1'], true) }), here)).toEqual(['MAT.1', 'MAT.2']);
@@ -561,7 +553,7 @@ describe('a save counts what its teammate\'s phone can bring', () => {
   ]);
   const lacking = new Map([['GEN.1', ['g1aaaa', 'g2bbbb', 'h1cccc', 'a1dddd']], ['GEN.2', ['g3eeee']]]);
   const parts = new Map([['GEN.1', ['guides', 'guides', 'helps', 'bible-audio'] as const], ['GEN.2', ['guides'] as const]]);
-  const holds = { units: new Set(['GEN.1']), library: new Set(['g1', 'h1']), lacking, parts, prefix: (k: string) => k.slice(0, 2) };
+  const holds = { units: new Set(['GEN.1']), library: new Set(['g1', 'h1']), lacking, parts, workedOut: new Set(['GEN.1', 'GEN.2']), prefix: (k: string) => k.slice(0, 2) };
   const all = (c: ReadonlyMap<string, KeptOffline>) => downloadPartsOf(['GEN.1', 'GEN.2'], c, materialSum(c)) as DownloadParts;
 
   it('counts the files here, and of those to come only the ones that phone said it holds', () => {
@@ -585,6 +577,54 @@ describe('a save counts what its teammate\'s phone can bring', () => {
   it('of a phone that never said what it holds, counts what came', () => {
     const p = partsFromTeammate(all(counted), ['GEN.1', 'GEN.2'], counted, { ...holds, units: undefined, library: undefined });
     expect(partsTotal(p)).toEqual({ here: 4, total: 4 });
+  });
+
+  // Carl's test of 2026-12-29: a book of 442 files had no total on its sheet until the last had come. Why: a count says how
+  // long to keep the phones together, so it must come early, and must never read as finished while files are to come.
+  describe('and its sheet shows that count once there is a total', () => {
+    const ids = ['GEN.1', 'GEN.2'];
+    const saving = (over: Partial<NearbySave> = {}): NearbySave => ({
+      orgId: 'o1', languageId: 'L1', key: 'sam', tag: 't-sam', profileId: 'p-sam', what: 'Genesis', unitIds: ids, added: ids, phase: 'moving', at: NOW, since: NOW, asked: NOW, ...over
+    });
+    const brings = (h: TeammateHolds = holds) => partsFromTeammate(all(counted), ids, counted, h);
+    const shown = (s: NearbySave, h: TeammateHolds = holds, now = NOW + 1_000) => {
+      const p = saveCounts(s, brings(h), h, now);
+      return p === 'checking' ? p : partsTotal(p);
+    };
+    // Every file known of has come: that phone named none of those still lacking.
+    const nothingMore: TeammateHolds = { ...holds, units: new Set(), library: new Set() };
+
+    it('not before that phone said what it holds: until then only what came counts', () => {
+      const untold = { ...holds, library: undefined };
+      expect(shown(saving(), untold)).toBe('checking');
+      expect(shown(saving({ phase: 'waiting' }), untold)).toBe('checking');
+      expect(shown(saving())).toEqual({ here: 4, total: 9 });
+    });
+
+    it('not while this phone works out what the passages need, 30 seconds at most', () => {
+      const working = { ...holds, workedOut: new Set(['GEN.1']) };
+      expect(shown(saving(), working)).toBe('checking');
+      expect(shown(saving(), working, NOW + NEARBY_SAVE_SETTLE_MS)).toEqual({ here: 4, total: 9 });
+      expect(saveNeedsWait(saving(), working.workedOut, NOW + 1_000)).toBe(true);
+      expect(saveNeedsWait(saving(), working.workedOut, NOW + NEARBY_SAVE_SETTLE_MS)).toBe(false);
+      expect(saveNeedsWait(saving(), holds.workedOut, NOW + 1_000)).toBe(false);
+    });
+
+    it('while text it needs is still to come, as long as files known of are too', () => {
+      for (const text of ['working', { left: ['g1'], asked: false }, { left: [], asked: false }] as const) {
+        expect(shown(saving({ text }))).toEqual({ here: 4, total: 9 });
+        // "4 of 4" would read as finished.
+        expect(shown(saving({ text }), nothingMore)).toBe('checking');
+      }
+      expect(shown(saving({ text: { left: [], asked: true } }), nothingMore)).toEqual({ here: 4, total: 4 });
+      expect(shown(saving(), nothingMore)).toEqual({ here: 4, total: 4 });
+    });
+
+    it('and always once the save has ended, whatever was never known', () => {
+      for (const phase of ['done', 'partial', 'gone', 'noRoom'] as const) {
+        expect(shown(saving({ phase, text: { left: ['g1'], asked: false } }), { ...holds, units: undefined, library: undefined, workedOut: new Set() })).toEqual({ here: 4, total: 4 });
+      }
+    });
   });
 });
 

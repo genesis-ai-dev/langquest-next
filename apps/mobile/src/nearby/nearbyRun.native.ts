@@ -17,6 +17,7 @@ import { holdsCertificate, nearbyGateFor, phoneCrypto, phoneSignerFor, readChain
 import { certOrgSeqOf, namesOf, NEARBY_RADIO_TUNABLES, nearbyOffered, openFilesOf, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, type RoomMode } from './nearbyRunModel';
 import { roomFactsOf } from './nearbyRoomFacts.native';
 import { nearbyBatteryLastHeard, nearbyBatteryNow } from './nearbyBattery.native';
+import { keepTellingSave } from './nearbySave.native';
 import { docsWantedBy } from './nearbyText.native';
 import { noteAwdlLink } from './nearbyAwdl.native';
 import { cardsLocalNet } from './nearbyCards';
@@ -187,7 +188,7 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
   const { radio, pieces, language, orgId, languageId, actorId, worn } = a;
   const mode = a.mode ?? 'screen';
   const { client, moves } = language;
-  const keep = nearbyKeepOf(client, { orgId, streamId: languageId });
+  const keep = keepTellingSave(nearbyKeepOf(client, { orgId, streamId: languageId }), orgId, languageId, (e) => noteExpected('nearby save: list', e));
   let key = pieces.findKey;
   const certOrgSeq = certOrgSeqOf(pieces.chain);
   // The switch's room notes no day: it must not keep a taken phone in by itself. A tapped share notes the day of those it was for.
