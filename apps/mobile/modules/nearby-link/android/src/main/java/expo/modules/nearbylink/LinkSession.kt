@@ -99,6 +99,8 @@ class LinkSession(
 
   val isSecured: Boolean get() = sealer != null
   val isEnded: Boolean get() = ended != null
+  /** This phone closed it, so what the other said is not read any more. */
+  val isClosedHere: Boolean get() = closedHere.get()
   /** The other side has proven it holds the keys given to `secure`: a frame of its opened. */
   val isProven: Boolean get() = proven
 

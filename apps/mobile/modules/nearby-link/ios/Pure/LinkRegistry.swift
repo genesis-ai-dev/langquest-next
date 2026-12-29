@@ -14,8 +14,8 @@ protocol RadioEvents: AnyObject {
 
 /**
  * Every link this module holds, by id (docs/nearby-sync-plan.md 5.12), as `LinkRegistry` in
- * `RadioKit.kt`. JavaScript names a link by the id it was given and nothing else; a link that ends
- * is forgotten and reported once.
+ * `RadioKit.kt`. JavaScript names a link by the id it was given and nothing else. A link that ends
+ * is reported once, and forgotten once JavaScript closes it.
  */
 final class LinkRegistry {
   private let roots: () -> [URL]
@@ -24,6 +24,12 @@ final class LinkRegistry {
   private let freeBytes: (URL) -> Int64
   private let lock = NSLock()
   private var links: [String: LinkSession] = [:]
+  /**
+   * The last links the other phone ended, oldest first, until JavaScript closes each: what it said last, such as
+   * `busy`, is still read (`LinkSession.receive`), however soon the end followed. A few at most, for one that is never closed.
+   */
+  private var endedByOther: [LinkSession] = []
+  static let endedKept = 8
   private var ids = 0
 
   init(roots: @escaping () -> [URL], tune: @escaping () -> LinkTunables, events: RadioEvents, freeBytes: @escaping (URL) -> Int64 = Paths.freeBytes) {
@@ -42,6 +48,7 @@ final class LinkRegistry {
       if let self {
         self.lock.lock()
         self.links.removeValue(forKey: s.id)
+        if !s.isClosedHere { self.endedByOther = Array((self.endedByOther + [s]).suffix(Self.endedKept)) }
         self.lock.unlock()
       }
       onGone(s)
@@ -56,8 +63,19 @@ final class LinkRegistry {
   func get(_ id: String) throws -> LinkSession {
     lock.lock()
     defer { lock.unlock() }
-    guard let link = links[id] else { throw NearbyError(NearbyCode.LINK_UNKNOWN, "no such link") }
+    guard let link = links[id] ?? endedByOther.first(where: { $0.id == id }) else { throw NearbyError(NearbyCode.LINK_UNKNOWN, "no such link") }
     return link
+  }
+
+  /** JavaScript is done with a link: its goodbye if it still stands, and nothing of it is kept. */
+  func close(_ id: String) {
+    lock.lock()
+    let link = links[id]
+    lock.unlock()
+    link?.close()
+    lock.lock()
+    endedByOther.removeAll { $0.id == id }
+    lock.unlock()
   }
 
   /**

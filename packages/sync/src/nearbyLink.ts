@@ -16,7 +16,7 @@ export interface NearbyLink {
   readonly canMoveFiles: boolean;
   /** One whole message, resolved when taken, so a full queue slows the sender. */
   send(message: Uint8Array): Promise<void>;
-  /** The next whole message, in order. Null once the other side closed cleanly. */
+  /** The next whole message, in order, also one that came before the link ended. Null once the other side closed cleanly. */
   receive(): Promise<Uint8Array | null>;
   /** The opening: an exact number of raw bytes with no frame, before `secure`. */
   sendOpening(bytes: Uint8Array): Promise<void>;

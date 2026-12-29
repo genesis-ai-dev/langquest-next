@@ -78,6 +78,8 @@ final class LinkSession {
 
   var isSecured: Bool { sealer.get != nil }
   var isEnded: Bool { ended.get != nil }
+  /** This phone closed it, so what the other said is not read any more. */
+  var isClosedHere: Bool { closedHere.get }
   /** The other side has proven it holds the keys given to `secure`: a frame of its opened. */
   var isProven: Bool { proven.get }
   /** Whole messages read and not yet taken, for tests. */

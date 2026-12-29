@@ -68,7 +68,8 @@ interface RadioEvents {
 
 /**
  * Every link this module holds, by id (docs/nearby-sync-plan.md 5.12). JavaScript names a link by
- * the id it was given and nothing else; a link that ends is forgotten and reported once.
+ * the id it was given and nothing else. A link that ends is reported once, and forgotten once
+ * JavaScript closes it.
  */
 class LinkRegistry(
   private val roots: () -> List<File>,
@@ -76,11 +77,21 @@ class LinkRegistry(
   private val events: RadioEvents,
 ) {
   private val links = ConcurrentHashMap<String, LinkSession>()
+
+  /**
+   * The last links the other phone ended, until JavaScript closes each: what it said last, such as `busy`, is still
+   * read (`LinkSession.receive`), however soon the end followed. A few at most, for one that is never closed.
+   */
+  private val endedByOther = object : LinkedHashMap<String, LinkSession>() {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LinkSession>) = size > ENDED_KEPT
+  }
   private val ids = AtomicLong()
 
   fun adopt(transport: Transport, kind: String, onGone: (LinkSession) -> Unit = {}): LinkSession {
     val id = "link-${ids.incrementAndGet()}"
     val session = LinkSession(id, kind, transport, tune(), roots(), onEnded = { s, code ->
+      // Kept before it is forgotten, so a read between the two finds it.
+      synchronized(endedByOther) { if (!s.isClosedHere) endedByOther[s.id] = s }
       links.remove(s.id)
       try { onGone(s) } catch (_: Exception) {}
       events.linkDown(s.id, code)
@@ -89,7 +100,13 @@ class LinkRegistry(
     return session
   }
 
-  fun get(id: String): LinkSession = links[id] ?: throw NearbyException(NearbyCode.LINK_UNKNOWN, "no such link")
+  fun get(id: String): LinkSession = links[id] ?: synchronized(endedByOther) { endedByOther[id] } ?: throw NearbyException(NearbyCode.LINK_UNKNOWN, "no such link")
+
+  /** JavaScript is done with a link: its goodbye if it still stands, and nothing of it is kept. */
+  fun close(id: String) {
+    links[id]?.close()
+    synchronized(endedByOther) { endedByOther.remove(id) }
+  }
 
   /**
    * Every link says its goodbye, all at the same time, and ends. This waits no longer than `withinMs`
@@ -113,6 +130,11 @@ class LinkRegistry(
   fun closeAll() {
     // Straight over the map, never `toList()`, which can throw when a link ends between its size and its first element.
     for (link in links.values) link.close()
+  }
+
+  companion object {
+    /** Links the other phone ended that are kept for a last read. */
+    const val ENDED_KEPT = 8
   }
 }
 

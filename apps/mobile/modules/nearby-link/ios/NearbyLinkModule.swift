@@ -277,7 +277,7 @@ public final class NearbyLinkModule: Module, RadioEvents {
     }
     AsyncFunction("closeLink") { (linkId: String, promise: Promise) in
       self.run(promise) {
-        (try? self.links().get(linkId))?.close()
+        self.links().close(linkId)
         return nil
       }
     }

@@ -157,4 +157,61 @@ class LinkRegistryTest {
     assertTrue((System.nanoTime() - began) / 1_000_000 < 10_000)
     for (c in closing) assertNull(c.get(5, TimeUnit.SECONDS))
   }
+
+  /**
+   * Why: in Carl's test of three phones (2026-12-29) one called another that was sharing with the third. The answer,
+   * `busy`, and the end of the link came before JavaScript asked for the next message, and the link was forgotten with
+   * the answer in it: the phone read a broken connection, and waited longer to call again.
+   */
+  @Test fun whatTheOtherPhoneSaidLastIsReadAfterTheLinkEndedUntilItIsClosedHere() {
+    val registry = LinkRegistry({ listOf(tmp.root) }, { LinkTunables() }, Unheard)
+    val other = link(registry)
+    val held = registry.get("link-1")
+    greet(held, other)
+    other.send(Bytes.utf8("busy"))
+    other.close()
+    held.awaitEnd(5_000)
+
+    assertEquals("busy", String(registry.get("link-1").receive()!!))
+    assertNull(registry.get("link-1").receive())
+    registry.close("link-1")
+    assertUnknown(registry, "link-1")
+  }
+
+  /** Why: a link nobody closes must not be kept for ever, nor one this phone ended, which has nothing more to read. */
+  @Test fun onlyAFewLinksTheOtherPhoneEndedAreKept() {
+    val registry = LinkRegistry({ listOf(tmp.root) }, { LinkTunables() }, Unheard)
+    val ended = List(LinkRegistry.ENDED_KEPT + 1) { i ->
+      val other = link(registry)
+      val held = registry.get("link-${i + 1}")
+      greet(held, other)
+      other.close()
+      held.awaitEnd(5_000)
+      held.id
+    }
+    // Told of each end just before it is kept.
+    Thread.sleep(100)
+    assertUnknown(registry, ended.first())
+    for (id in ended.drop(1)) assertNull(registry.get(id).receive())
+
+    link(registry)
+    val here = "link-${ended.size + 1}"
+    registry.close(here)
+    assertUnknown(registry, here)
+  }
+
+  /** The other phone hears this one, so it says a goodbye as it closes. */
+  private fun greet(here: LinkSession, other: LinkSession) {
+    here.send(Bytes.utf8("hello"))
+    other.receive()
+  }
+
+  private fun assertUnknown(registry: LinkRegistry, id: String) {
+    try {
+      registry.get(id)
+      fail("$id is still held")
+    } catch (e: NearbyException) {
+      assertEquals(NearbyCode.LINK_UNKNOWN, e.code)
+    }
+  }
 }

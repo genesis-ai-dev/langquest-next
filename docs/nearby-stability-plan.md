@@ -66,7 +66,12 @@ Built. It replays the test above in 44 minutes (the middle of 12 rooms;
 44 to 55 as the app was), where the real one took 49.
 
 **2. The scorecard** (`npm run diag -- room-test <org> <from> <to>`): the
-same measures, worked out from a real test's diagnostics. Built.
+same measures, worked out from a real test's diagnostics. Built. A phone waits
+only while a phone nearby may have had something for it: time after two phones
+finished level is left out, unless what came later had reached the giver from a
+third phone the waiting one was not level with. Until 2026-12-29 all time
+between two arrivals counted, and the test of that day read as two phones over
+the 5 minutes that in truth had everything until a teammate recorded again.
 
 **3. Several emulators with the app's real radio code**
 (`npm run fleet:radios`, [fleet-simulation.md](./fleet-simulation.md), Real
@@ -215,6 +220,22 @@ second was switched off with the rest (2 of 2 without the guard); it now waits
 for the stop to end (2 of 2). This is in the phones' own code, so **it needs a
 store build**. No iPhone was tried: the simulator has no Bluetooth.
 
+**The other phone's last word is lost** (2026-12-29, two emulators). In that
+day's test one phone called another that was sharing with the third. The answer,
+`busy`, and the end of the connection came before the shared code had asked for
+the next message, and the phones' own code forgot the connection with the answer
+still in it. The phone took it for a broken connection, which it waits longer to
+try again. It happened in 1 of about 66 such answers since 23 December. With the
+answer and the end sent together and the read made after both:
+
+| The phone that called | What it reads |
+| --- | --- |
+| As it was | A broken connection, 4 of 4 |
+| An ended connection kept until the shared code closes it | `busy`, 6 of 6 |
+
+The iPhone's code did the same, and has the same change and test; no iPhone's
+radio was tried. This is in the phones' own code, so **it needs a store build**.
+
 The simulator was wrong in one thing: it let a short message through behind a
 stuck file, where the radios hold it back. Corrected. With that and the new
 limit the room where one walks off takes as long as in section 4, and the
@@ -241,4 +262,8 @@ longest wait in the slowest room in ten is 4.5 minutes, not 4.8.
   LangQuest does not listen for that yet. A phone that changes its advert says the
   same, so the listener would have to look whether the service is still there.
   Needs a store build.
-- **A real test with this version**, scored and set beside the one above.
+- **More real tests**, scored and set beside the one above. The one of
+  2026-12-29, two Androids and an iPhone, moved 979 files in 13.5 minutes, one of
+  the Androids leaving LangQuest three times on the way: nobody waited over 5
+  minutes, and the longest wait was 3.8. Files took the Androids 0.32 seconds
+  each and the iPhone 0.23.

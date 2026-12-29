@@ -188,4 +188,56 @@ final class LinkRegistryTests: XCTestCase {
     XCTAssertLessThan(nowMs() - began, 10_000)
     for c in closing { XCTAssertNil(try c.get(ms: 5_000, timeout: NearbyCode.PIPE_TIMEOUT)) }
   }
+
+  /**
+   * Why: in Carl's test of three phones (2026-12-29) one called another that was sharing with the third. The answer,
+   * `busy`, and the end of the link came before JavaScript asked for the next message, and the link was forgotten with
+   * the answer in it: the phone read a broken connection, and waited longer to call again.
+   */
+  func testWhatTheOtherPhoneSaidLastIsReadAfterTheLinkEndedUntilItIsClosedHere() throws {
+    let registry = registry()
+    let other = try link(registry)
+    let held = try registry.get("link-1")
+    try greet(held, other)
+    try other.send(Bytes.utf8("busy"))
+    other.close()
+    held.awaitEnd(ms: 5_000)
+
+    XCTAssertEqual(try registry.get("link-1").receive(), Bytes.utf8("busy"))
+    XCTAssertNil(try registry.get("link-1").receive())
+    registry.close("link-1")
+    assertUnknown(registry, "link-1")
+  }
+
+  /** Why: a link nobody closes must not be kept for ever, nor one this phone ended, which has nothing more to read. */
+  func testOnlyAFewLinksTheOtherPhoneEndedAreKept() throws {
+    let registry = registry()
+    let ended = try (0...LinkRegistry.endedKept).map { i in
+      let other = try link(registry)
+      let held = try registry.get("link-\(i + 1)")
+      try greet(held, other)
+      other.close()
+      held.awaitEnd(ms: 5_000)
+      return held.id
+    }
+    // Told of each end just before it is kept.
+    Thread.sleep(forTimeInterval: 0.1)
+    assertUnknown(registry, ended[0])
+    for id in ended.dropFirst() { XCTAssertNil(try registry.get(id).receive()) }
+
+    _ = try link(registry)
+    let here = "link-\(ended.count + 1)"
+    registry.close(here)
+    assertUnknown(registry, here)
+  }
+
+  /** The other phone hears this one, so it says a goodbye as it closes. */
+  private func greet(_ here: LinkSession, _ other: LinkSession) throws {
+    try here.send(Bytes.utf8("hello"))
+    _ = try other.receive()
+  }
+
+  private func assertUnknown(_ registry: LinkRegistry, _ id: String) {
+    XCTAssertThrowsError(try registry.get(id)) { XCTAssertEqual(($0 as? NearbyError)?.code, NearbyCode.LINK_UNKNOWN) }
+  }
 }
