@@ -69,6 +69,14 @@ export type Message =
    * would take from the other and give it, for the card that asks a person to tap when no Wi-Fi link could carry them.
    */
   | { t: 'wants'; files: boolean; count?: number }
+  /**
+   * From 2026-12-29, only between phones whose Hellos both name `short-files`, still on the Bluetooth pipe after `wants`:
+   * every recording this phone would take now, by hash and format, at most `NEARBY_SHORT_FILES_MAX`; `more`, that it wants
+   * more than these (a guide's files, documents, a longer list), which only Wi-Fi carries. When neither says `more`, each
+   * answers with `short-held`: for each file the other named, in order, its size here, 0 where it is not here.
+   */
+  | { t: 'short-ask'; files: [hash: string, format: string][]; more: boolean }
+  | { t: 'short-held'; sizes: number[] }
   | ({ t: 'host'; attempt?: number /* the place in the arranged plan; the session refuses a host without it */ } & HostDetails)
   | { t: 'ready' }
   /**
@@ -165,6 +173,8 @@ export type Message =
 export type ParsedMessage = { kind: 'message'; message: Message } | { kind: 'unknown' } | { kind: 'malformed'; reason: string };
 
 export const NEARBY_HOLDINGS_MESSAGE_FILES = 8000;
+/** The files one `short-ask` names at most (2026-12-29): with more wanted, Wi-Fi carries them. */
+export const NEARBY_SHORT_FILES_MAX = 100;
 export const NEARBY_COPY_PART_MAX_CHARS = 900 * 1024;
 /** `checkChain` stops at 2; a little room, so a longer form can be refused by name. */
 const MAX_LINKS = 4;
@@ -228,6 +238,16 @@ function read(t: string, o: Raw): Message | null | undefined {
       const count = o['count'];
       if (typeof o['files'] !== 'boolean' || !optionalIs(count, (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0)) return null;
       return { t, files: o['files'], ...optional('count', count as number | undefined) };
+    }
+    case 'short-ask': {
+      const { files, more } = o;
+      const isAsk = (f: unknown) => Array.isArray(f) && f.length === 2 && isHash(f[0]) && isText(f[1]) && FORMAT.test(f[1]);
+      if (typeof more !== 'boolean' || !Array.isArray(files) || files.length > NEARBY_SHORT_FILES_MAX || !files.every(isAsk)) return null;
+      return { t, files: files as [string, string][], more };
+    }
+    case 'short-held': {
+      const { sizes } = o;
+      return Array.isArray(sizes) && sizes.length <= NEARBY_SHORT_FILES_MAX && sizes.every(isCount) ? { t, sizes: sizes as number[] } : null;
     }
     case 'discovery-key': {
       // `handedKeyHolds` judges the number and the key, and a failure there ends nothing.

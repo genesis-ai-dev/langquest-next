@@ -49,6 +49,10 @@ const EVERY: Message[] = [
   { t: 'batch', manifest: '{}', sig: SIG, chain: CHAIN, events: [EVENT] },
   { t: 'claims', text: '{}', kid: 'k1', sig: SIG, events: [EVENT] },
   { t: 'events-done', older: true },
+  // 2026-12-29: a few short recordings over the pipe, only between phones that both say short-files.
+  { t: 'short-ask', files: [[HASH, 'm4a']], more: false },
+  { t: 'short-ask', files: [], more: true },
+  { t: 'short-held', sizes: [132_000, 0] },
   { t: 'file-ask', transferId: 'tr_1-a', hash: HASH, format: 'm4a' },
   { t: 'file-no', transferId: 'tr_1-a', reason: 'not-here' },
   { t: 'files-done' },
@@ -94,7 +98,7 @@ describe('nearby messages', () => {
   });
 
   it('holds a message of every type the plan names', () => {
-    expect(new Set(EVERY.map((m) => m.t)).size).toBe(29);
+    expect(new Set(EVERY.map((m) => m.t)).size).toBe(31);
   });
 
   it('a have travels with its maps as JSON objects', () => {
@@ -193,6 +197,15 @@ describe('nearby messages', () => {
     malformed({ t: 'file-ask', transferId: 'a', hash: HASH, format: '../m4a' });
     malformed({ t: 'file-ask', transferId: 'a', hash: 'A'.repeat(64), format: 'm4a' });
     malformed({ t: 'file-no', transferId: 'a/b', reason: 'not-here' });
+    malformed({ t: 'short-ask', files: [[HASH, '../m4a']], more: false });
+  });
+
+  it('short recordings are named with a hash and a format, a hundred at most, and each answered with a size', () => {
+    const ask = (n: number) => ({ t: 'short-ask', files: Array.from({ length: n }, () => [HASH, 'm4a']), more: false });
+    expect(parse(ask(100)).kind).toBe('message');
+    for (const bad of [ask(101), { t: 'short-ask', files: [HASH], more: false }, { t: 'short-ask', files: [] }]) malformed(bad);
+    expect(parse({ t: 'short-held', sizes: Array(100).fill(1) }).kind).toBe('message');
+    for (const sizes of [Array(101).fill(1), [-1], [1.5], ['1'], 1]) malformed({ t: 'short-held', sizes });
   });
 
   it('a host says a real port', () => {

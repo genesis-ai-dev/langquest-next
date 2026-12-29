@@ -7,7 +7,7 @@ import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, fakeSigner, memoryNearbyAir, memoryNearbyPair, type MemoryFiles, type MemoryNearbyAir, type MemoryRadioKnobs } from '../src/testing/memoryNearbyLink';
 import type { EventStore } from '../src/types';
 import { LANG, ORG, STORES, teammate, type Teammate } from './nearbyFixtures';
-import { DISCOVERY, FIND, newTime, record, roomFacts, roomFor, sessionFor, settled, testPhone, turn, unit, type TestRoom } from './nearbyKit';
+import { DISCOVERY, FIND, LONG, newTime, record, roomFacts, roomFor, sessionFor, settled, testPhone, turn, unit, type TestRoom } from './nearbyKit';
 
 /**
  * The room's loop (docs/nearby-sync-plan.md 5.8, 5.11, 5.12), on memory radios and simulated
@@ -1124,6 +1124,29 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
 
     // 2026-12-21: two iPhones with Wi-Fi off have Bluetooth alone, so the changes went and the recording waited. The pair
     // counted as finished, so Share recordings, tapped once Wi-Fi was on, met nobody.
+    // Why (2026-12-29): the two swap no lists of what each holds over Bluetooth, so a phone that gave a recording is not told
+    // that it landed. That must neither bring them together again and again nor ask anyone for Wi-Fi.
+    it('short recordings of an iPhone and an Android cross in one session with nobody asked, and the two then leave each other be', async () => {
+      const IOS = { directByName: false, band5: true, hotspot: false, joinHotspot: true, joinDirect: true };
+      const [android, iphone] = await rooms(2, [{ arrange: true, room: { idleLimitMs: Number.POSITIVE_INFINITY } }, { ...NAMED, arrange: true, room: { radios: () => IOS, idleLimitMs: Number.POSITIVE_INFINITY } }]);
+      const all = [android!, iphone!];
+      const whole = () => all.every((r) => r.phone.files.here.size === hashes.length);
+      const hashes = [await record(android!.phone, shelf, 'ra', 'u1', 90_000), await record(iphone!.phone, shelf, 'ri', 'u2', 90_000)];
+      await until(all, whole, 120);
+      expect(whole()).toBe(true);
+      for (let i = 0; i < 300; i++) await turn(air, time, all);
+      const met = air.pipes.length;
+      expect(met).toBeLessThanOrEqual(2);
+      // One made later crosses the same way.
+      hashes.push(await record(iphone!.phone, shelf, 'ri2', 'u3', 90_000));
+      await until(all, whole, 120);
+      expect(whole()).toBe(true);
+      for (let i = 0; i < 300; i++) await turn(air, time, all);
+      expect(air.pipes.length).toBeLessThanOrEqual(met + 2);
+      expect(air.links).toEqual([]);
+      for (const r of all) expect(r.events.some((e) => e.t === 'level')).toBe(true);
+    });
+
     describe('recordings that waited for Wi-Fi between two iPhones', () => {
       const IOS = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
       /** Both with Wi-Fi off: Apple's direct Wi-Fi never comes up. Clearing `off` turns it on. */
@@ -1132,7 +1155,7 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
         // No idle stop, as the switch's room and a tapped share's have none (`roomLimitsFor`).
         const o = { ...NAMED, knobs: { neverUp: off }, arrange: true, room: { radios: () => IOS, idleLimitMs: Number.POSITIVE_INFINITY } };
         const [x, y] = await rooms(2, [o, o]);
-        await record(x!.phone, shelf, 'rx');
+        await record(x!.phone, shelf, 'rx', 'u1', LONG);
         // Work of each phone's, so each knows the other's key, as the app does from names.
         await unit(y!.phone, 'y1');
         const ended = () => x!.events.find((e) => e.t === 'ended') as { report: { linkKind: string; files: { waiting?: unknown } } } | undefined;

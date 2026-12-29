@@ -11,7 +11,7 @@ import { NEARBY_ROOM_DEFAULTS } from '../src/nearbyRoom';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, memoryNearbyAir, memoryNearbyPair, type MemoryFiles } from '../src/testing/memoryNearbyLink';
 import { LANG, STORES, teammate, type Teammate } from './nearbyFixtures';
-import { newTime, record, roomFor, sessionFor, settled, testPhone, turn, type TestRoom } from './nearbyKit';
+import { LONG, newTime, record, roomFor, sessionFor, settled, testPhone, turn, type TestRoom } from './nearbyKit';
 
 /**
  * The library documents a language uses, between any two teammates (docs/nearby-sync-plan.md 14.1,
@@ -866,7 +866,7 @@ describe.each(STORES)('two members top each other up in a session, on the %s sto
     const extra = { ...orgState, library: { ...orgState.library, ...Object.fromEntries([...forA, ...forB].map((d) => [d.title, item(h(d))])) } } as unknown as OrgState;
     const a = await testPhone(server, make(), ana, shelf);
     const b = await testPhone(server, make(), sam, shelf);
-    await record(a, shelf, 'ra');
+    await record(a, shelf, 'ra', 'u1', LONG);
     const off = { neverUp: ['awdl'] as ('awdl')[] };
     const air = memoryNearbyAir({ time, files: shelf });
     const radios = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
