@@ -1,4 +1,4 @@
-import type { NearbyRoomEvent, NearbySessionReport } from '@langquest-next/sync/nearby';
+import { nearbyKeepOf, type NearbyRoomEvent, type NearbySessionReport } from '@langquest-next/sync/nearby';
 import type { NearbyLanguage } from '../src/sync/useLanguage';
 import { NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_TEXT_SETTLE_MS, NEARBY_SAVE_WAIT_MS } from '../src/nearby/nearbySaveModel';
 
@@ -338,5 +338,61 @@ describe('a save whose files wait for a faster link', () => {
     expect(share.shareRunNow()).toBeNull();
     expect(store.nearbySaveState().save).toMatchObject({ phase: 'waiting', tap: 'there' });
     expect(store.nearbySaveState().save).not.toHaveProperty('shared');
+  });
+});
+
+// Carl's test of 2026-12-29: a phone let in offline met its teammate twice, neither time in a way that says what a phone
+// holds of the library, so the third meeting, which brought a book of 442 files, was the first to say it. Why: that list
+// is said seconds into the session and gives the sheet its total, so it is read then, not once the last file has come.
+describe('what a teammate\'s phone holds, as it says it', () => {
+  let store: Store;
+  const rows = new Map<string, string>();
+  const reads = { fail: false };
+  const client = {
+    nearbyMeta: async (k: string) => { if (reads.fail) throw new Error('locked'); return rows.get(k) ?? null; },
+    writeNearbyMeta: async (r: Record<string, string>) => { for (const [k, v] of Object.entries(r)) rows.set(k, v); }
+  };
+  const language = { client } as unknown as NearbyLanguage;
+  const list = { key: 'sam', files: ['a'.repeat(64), 'b'.repeat(64)], sizes: [500, 0], at: NOW };
+  const failures: unknown[] = [];
+  const keepFor = (languageId: string) => store.keepTellingSave(nearbyKeepOf(client, { orgId: 'o1', streamId: languageId }), 'o1', languageId, (e) => { failures.push(e); });
+
+  beforeEach(async () => {
+    rows.clear();
+    reads.fail = false;
+    failures.length = 0;
+    vi.resetModules();
+    store = await import('../src/nearby/nearbySave.native');
+    await store.nearbySaveRoomStarted(room, language, 'o1', 'L1');
+    await store.nearbySaveHeard({ t: 'session', tag: 't-sam', role: 'i' }, names, language, 'o1', 'L1');
+  });
+
+  afterEach(() => { store.nearbySaveRoomStopped(); });
+
+  it('is known while the session goes on, with the sizes it said, and told to the Map', async () => {
+    let told = 0;
+    const off = store.onNearbySave(() => { told += 1; });
+    expect(store.nearbySaveState().libLists.get('sam')).toBeUndefined();
+    await keepFor('L1').noteLibraryHeld!(list);
+    off();
+    expect([...store.nearbySaveState().libLists.get('sam')!]).toEqual(['a'.repeat(16), 'b'.repeat(16)]);
+    expect([...store.nearbySaveState().libSizes.get('sam')!]).toEqual([['a'.repeat(16), 500]]);
+    expect(told).toBe(1);
+    // Text that came names more: said again in the same session.
+    await keepFor('L1').noteLibraryHeld!({ ...list, files: [...list.files, 'c'.repeat(64)], sizes: [500, 0, 20] });
+    expect(store.nearbySaveState().libLists.get('sam')!.size).toBe(3);
+  });
+
+  it('of another language stays out of this one', async () => {
+    await keepFor('L2').noteLibraryHeld!(list);
+    expect(store.nearbySaveState().libLists.get('sam')).toBeUndefined();
+  });
+
+  it('that cannot be read back is noted and never ends the session', async () => {
+    const keep = store.keepTellingSave({ ...nearbyKeepOf(client, { orgId: 'o1', streamId: 'L1' }), noteLibraryHeld: async () => undefined }, 'o1', 'L1', (e) => { failures.push(e); });
+    reads.fail = true;
+    await expect(keep.noteLibraryHeld!(list)).resolves.toBeUndefined();
+    expect(failures).toHaveLength(1);
+    expect(store.nearbySaveState().libLists.get('sam')).toBeUndefined();
   });
 });

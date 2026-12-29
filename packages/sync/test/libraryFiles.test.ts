@@ -484,6 +484,18 @@ describe.each(STORES)('the files of guides that came in the session (`files-afte
     expect(of(pair.sent.b.frames, 'wants')).toEqual([{ t: 'wants', files: true, count: 2 }]);
   });
 
+  // Carl's test of 2026-12-29: a save's sheet takes its total from this list (the app's `keepTellingSave`), so it must come first.
+  it('the teammate\'s list is kept before the first file comes', async () => {
+    const guide = guideNaming(...holds(a, 'one', 'two'));
+    const order: string[] = [];
+    b.keep.noteLibraryHeld = async (l) => { order.push(`list of ${l.files.length}`); };
+    const fetchFile = b.files.fetchFile.bind(b.files);
+    b.files.fetchFile = async (f) => { order.push('file'); return fetchFile(f); };
+    const { rb } = await meet(libraryHolding([guide], guide), libraryHolding([guide], guide));
+    expect(rb.ended).toEqual({ how: 'done' });
+    expect(order).toEqual(['list of 2', 'file', 'file']);
+  });
+
   it('come both ways where each brought the other a guide', async () => {
     const mine = guideNaming(...holds(a, 'one'));
     const yours = guideNaming(...holds(b, 'two'));

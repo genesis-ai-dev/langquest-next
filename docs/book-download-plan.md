@@ -158,6 +158,12 @@ ends with the same results as a book's (section 3), in the same words.
   only the recordings of passages it holds whole and the library files its `nearbyLibHeld` names. Bible text comes as
   documents ahead of any file, so only what came counts. A file it did not name that comes all the same counts once
   here. A newcomer's Genesis from Carl's phone had ended "39 of 1,821 files here", most of which that phone never had.
+  It says "Checking this device…" while it has no total to count towards (`saveCounts`, Carl, 2026-12-29): until that
+  phone has said what it holds, seconds into the first session over Wi-Fi and taken in as it is said
+  (`keepTellingSave`); while this phone works out what the passages need, 30 seconds at most; and while text the save
+  needs is still to come and every file known of is here, which would read as finished. The total can still grow by the
+  files that text names. Before, that list was read only as the session ended, and a save that needed text counted
+  nothing until then: a newcomer's Matthew, 442 files, had no total for its two minutes.
   Done or partial is still every file of the passages: partial says "928 of the 928 files it had are here".
 - **The store** (`sync/bookDownload.native.ts`): the one server download, which book a teammate's save is saving (one at a
   time: a second download is said in a toast and waits), whether the sheet is open, and the books kept "Get when

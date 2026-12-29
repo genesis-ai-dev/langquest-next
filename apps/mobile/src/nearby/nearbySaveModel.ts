@@ -1,5 +1,5 @@
 import { countTogether } from '@langquest-next/core';
-import type { DownloadParts } from '../sync/bookDownloadModel';
+import { partsTotal, type DownloadParts } from '../sync/bookDownloadModel';
 import type { KeptOffline } from '../sync/offlineText';
 
 /**
@@ -196,12 +196,14 @@ export type LibraryPart = 'bible-audio' | 'guides' | 'helps' | 'videos';
  * What this phone knows a teammate's phone holds, for a save from it (`partsFromTeammate`): the passages it said it holds
  * whole (`units`), its library files by the start of each key (`library`, `prefix`), each undefined where it never said;
  * and what each kept passage here lacks of the library (`lacking`), with the row each key counts in (`parts`, key for key).
+ * `workedOut`: the kept passages whose needs this phone has worked out, so `lacking` says all of them.
  */
 export interface TeammateHolds {
   units: ReadonlySet<string> | undefined;
   library: ReadonlySet<string> | undefined;
   lacking: ReadonlyMap<string, readonly string[]>;
   parts: ReadonlyMap<string, readonly LibraryPart[]>;
+  workedOut: ReadonlySet<string>;
   prefix: (key: string) => string;
 }
 
@@ -318,9 +320,31 @@ export function saveTextAre(save: NearbySave, left: readonly string[]): NearbySa
   return left.length === text.left.length ? save : { ...rest, text: { ...text, left } };
 }
 
-/** The save's sheet counts nothing yet: until its text was asked for, the files its passages are known to need read as all of them. */
-export function saveTextWaits(save: NearbySave): boolean {
+/** Text the save needs was not asked for yet: the files its passages are known to need are not all of them. */
+function saveTextWaits(save: NearbySave): boolean {
   return waitingOrMoving(save) && (save.text === 'working' || save.text?.asked === false);
+}
+
+/**
+ * A save's parts as its sheet counts them (`partsFromTeammate`), or 'checking' while its total is not known. In Carl's test
+ * of 2026-12-29 a phone that had just joined offline showed no total for a book of 442 files until the last had come. While
+ * the save goes on, there is no total:
+ * - until its teammate's phone has said what it holds, early in their first session over Wi-Fi: until then only what came
+ *   counts, and "100 of 100" reads as all of it;
+ * - while this phone works out what the passages need, `NEARBY_SAVE_SETTLE_MS` at most, since one may never be worked out;
+ * - while text is to come (`saveTextWaits`) and every file known of is here, which would read as finished. Known files
+ *   still to come are counted meanwhile: that text comes after them, and names a few more.
+ */
+export function saveCounts(save: NearbySave, parts: DownloadParts, holds: TeammateHolds, now: number): DownloadParts | 'checking' {
+  if (!waitingOrMoving(save)) return parts;
+  if (holds.library === undefined || saveNeedsWait(save, holds.workedOut, now)) return 'checking';
+  const { here, total } = partsTotal(parts);
+  return saveTextWaits(save) && here >= total ? 'checking' : parts;
+}
+
+/** This phone is still working out what the save's passages need: time alone ends it, `NEARBY_SAVE_SETTLE_MS` on. */
+export function saveNeedsWait(save: NearbySave, workedOut: ReadonlySet<string>, now: number): boolean {
+  return waitingOrMoving(save) && now - save.since < NEARBY_SAVE_SETTLE_MS && !save.unitIds.every((u) => workedOut.has(u));
 }
 
 /**
