@@ -70,9 +70,10 @@ export class NearbyFilesStep {
 
   /**
    * How long nothing may be heard before the session has stalled, while files move; null while none does. A link says
-   * nothing of a file until it ends, so each is given its time at `fileSlowest` (`pipeSlowest` over Bluetooth), at most `fileStallMs`. An Android in the
-   * middle of sending to a phone that went out of range hears nothing of it from the system: with ten minutes for every
-   * file it stayed in that session, answering `busy` to the rest of the team (emulators, 2026-12-23).
+   * nothing of a file until it ends, so each is given its time at `fileSlowest` (`pipeSlowest` over Bluetooth), at most
+   * `fileStallMs`. An Android in the middle of sending to a phone that went out of range hears nothing of it from the
+   * system: with ten minutes for every file it stayed in that session, answering `busy` to the rest of the team
+   * (emulators, 2026-12-23).
    */
   stallAfter(): number | null {
     if (this.moving.size === 0) return null;

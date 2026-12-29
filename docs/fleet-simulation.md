@@ -376,8 +376,8 @@ npm run fleet:room -- day --phones=8 --seeds=12       # a day's work
 npm run fleet:room -- book --phones=4 --files=500 --leavesAtS=170 --seeds=24   # someone walks off mid-file
 ```
 
-Each rule has a knob that turns it off (`--turnS=0 --busyWaitMin=0 --lookUpS=0 --lookAgainS=0 --fileSlowKb=0`), so a
-change is judged against the same rooms without it. The report gives the measures of
+Each rule has a knob that turns it off (`--turnS=0 --busyWaitMin=0 --lookUpS=0 --lookAgainS=0 --fileSlowKb=0
+--shortKb=0`), and `--bluetoothKb=7` slows Bluetooth to the slowest real phones showed (16 is their fastest), so a change is judged against the same rooms without it. The report gives the measures of
 [nearby-stability-plan.md](./nearby-stability-plan.md), section 2, and `npm run diag -- room-test` gives the same for a
 real test. `scripts/fleetRooms.test.ts` holds small rooms to limits on every pull request.
 

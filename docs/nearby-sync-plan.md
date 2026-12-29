@@ -155,7 +155,7 @@ Most of the hard part already exists.
 ## 4. Transport
 
 Bluetooth is right for finding each other and fine for events, but too slow to be the only
-way to move audio.
+way to move audio. Since 2026-12-29 it carries a few short recordings too (15.34).
 
 Recordings are 128 kb/s AAC, 0.96 MB a minute (decision 106), so an hour is about 58 MB.
 Reports put phone-to-phone BLE at about 20 to 70 KB/s, with no controlled benchmark behind
@@ -172,7 +172,7 @@ phones in China; speeds are reports, not measurements.
 | --- | --- | --- | --- | --- | --- |
 | **Bluetooth to find, Wi-Fi Direct to move** (our own link) | No, Android's own APIs | Yes, and silent to join on Android 10 and later | An iPhone joins an Android phone's group as an ordinary Wi-Fi client, after a prompt each time. One project's test failed. | 53 MB/s on 5 GHz | The mix Xiaomi, OPPO and vivo's own alliance uses (about 20 MB/s), which shows it suits their phones. We would own all of it. |
 | Android local-only hotspot | No, Android's own APIs | Yes, after a system prompt to join | An iPhone joins after a prompt | 4 to 10 MB/s on 2.4 GHz | A fallback where Wi-Fi Direct fails. |
-| Bluetooth alone | No | Yes | Yes | 20 to 70 KB/s | The radio every phone shares, but too slow for audio. Events can use it if Wi-Fi will not come up. |
+| Bluetooth alone | No | Yes | Yes | 20 to 70 KB/s; 7 to 17 on real phones, 2026-12 | The radio every phone shares, but too slow for a day's audio. Events use it, and a few short recordings (15.34). |
 | Wi-Fi Aware | No, but needs the phone maker's support | Only on phones that have it; no public list | iPhone 12 and later on iOS 26; developer reports are mixed | No figures found | Too uneven to rely on. Worth a look when iPhones come. |
 | Google Nearby Connections | **Yes** | Yes | Wi-Fi LAN only, as reported | "High-bandwidth" per Google | Least code, but cannot be the link for phones in China. Google's open-source repository does not say it can run without Play services. |
 | Huawei HMS Nearby Service | Needs HMS Core instead | Could not confirm beyond Huawei and Honor phones | Could not confirm | No figures found | One maker's service. HarmonyOS NEXT phones run no Android apps at all, so they are out whichever link we use. |
@@ -1394,7 +1394,7 @@ export const NEARBY_MESSAGE_MAX = 1024 * 1024; // the native frame ceiling, on e
 
 export interface NearbyLink {
   readonly kind: 'wifi-direct' | 'hotspot' | 'bluetooth' | 'memory';
-  readonly canMoveFiles: boolean; // false on 'bluetooth'
+  readonly canMoveFiles: boolean; // false on 'bluetooth', which carries a few short recordings at most (15.34)
   /** One whole message, resolved when taken, so a full queue slows the sender. */
   send(message: Uint8Array): Promise<void>;
   /** The next whole message, in order, also one that came before the link ended. Null once the other side closed cleanly. */
@@ -1538,6 +1538,7 @@ type Message =
   | { t: 'discovery-key'; gen: number; key: string } // the hand-on, one hop: a newer generation of the session's language
   | { t: 'arrange'; summary: string; radios: { directByName: boolean; band5: boolean; hotspot: boolean; joinHotspot: boolean /* false on a disguised phone */ }; soon?: boolean } // `soon` only between phones that say files-when-wanted: a starting copy is coming now (2026-11-24)
   | { t: 'wants'; files: boolean } // after the events, only between phones that say files-when-wanted: the link that moves files comes up only if either says true (2026-11-24)
+  | { t: 'short-ask'; files: [hash: string, format: string][]; more: boolean } | { t: 'short-held'; sizes: number[] } // after `wants`, only between phones that say short-files (2026-12-29, 15.34)
   | { t: 'host'; attempt: number /* its place in the arranged plan */; kind: 'wifi-direct' | 'hotspot' | 'bluetooth'; ssid?: string; passphrase?: string; port?: number; band?: string; security?: string }
   | { t: 'ready' }
   | { t: 'have'; orgId: string; languageId: string; cursor: number; claimedSeq: number; revokedSeq: number;
@@ -1617,8 +1618,10 @@ the pipe alone, and only `have`, `batch`, `claims`, `holdings`, `lib-held`, `uni
 `copy-part` of 1 KB or more, none of which carries a key, because how small a sealed message packs
 says a little about what is in it. A packed message is at most 1 MiB unpacked, as any message is,
 and one that does not come out at the size it says is malformed. `wallMs` lets each side warn about a clock over 5 minutes
-off and refuse to let someone in (section 14.1). A link that cannot move files leaves out
-steps 5 and 7 and the `holdings` of step 8, so it costs only events. Parse `vector`,
+off and refuse to let someone in (section 14.1). `short-files` (2026-12-29) says a phone moves a few
+short recordings over the Bluetooth pipe (`short-ask`, `short-held`; 15.34); both must say it. A link
+that cannot move files leaves out steps 5 and 7 and the `holdings` of step 8, so but for those
+recordings it costs only events. Parse `vector`,
 `holdings` and every other map into a `Map`, using `objectMemberNameIn`, because assigning
 a `__proto__` key on a plain object sets its prototype. Cap every list by size. A QR link has
 no step 3. `join-ask`, `join-grant` and the copy come between steps 2 and 4, and so does a
@@ -5215,7 +5218,7 @@ partner that tapped, and limits files and the screen by the battery: 15.24):
 | Hotspot | Hosts, and joins after a system dialog | Neither: Wi-Fi Direct only, or events over Bluetooth |
 | An iPhone joins Wi-Fi | After a system prompt | Never an Android's: events over Bluetooth, audio waits (`radiosFor` gains `quiet`, as it has `worn`). Two iPhones use Apple's direct Wi-Fi once such a link came up on the phone (since 2026-12-04, 15.22) |
 | When "Up to date" | Listening bursts, then stops at the idle limit (5 minutes); with no cover since 2026-12-04, the switch's timing and no idle stop (15.22); a meeting looks all the time until it ends (15.23) | Keeps advertising; scans in short bursts; no idle stop |
-| What moves | Events, then needed files, open for review, backups | The same between two Androids on Wi-Fi Direct, and two iPhones on Apple's Wi-Fi once answered (15.22); otherwise events only. About 100 MB of files a session on battery, no limit on power (since 2026-12-04) |
+| What moves | Events, then needed files, open for review, backups | The same between two Androids on Wi-Fi Direct, and two iPhones on Apple's Wi-Fi once answered (15.22); otherwise events, and since 2026-12-29 a few short recordings (15.34). About 100 MB of files a session on battery, no limit on power (since 2026-12-04) |
 | A starting copy (2026-11-24, review items 6 and 26) | Given on Android, to a teammate whose read gate passes; taken whenever this person's copy is missing, short or lost | The same: an Android gives one only to a phone that asks, and a person let in offline takes one whenever theirs is missing, short or lost |
 | Shows | Progress, teammates, What was shared | Nothing while it runs; section 15.4's fold after |
 
@@ -6577,6 +6580,35 @@ time, and for as long as it has files. What changed, all of it JavaScript in syn
 - **Tests.** `nearbySession.test.ts` (a turn, asking again, a file that goes nowhere), `nearbyRoom.test.ts` (a phone that
   waits while two others share a book), `nearbyWire.test.ts`, `nearbyRunModel.test.ts`, `nearbySaveModel.test.ts`, and
   `scripts/fleetRooms.test.ts`, which holds simulated rooms of 3 to 8 phones to limits. Not yet run on phones.
+
+### 15.34 A few short recordings go over Bluetooth (2026-12-29)
+
+The decision is `docs/decisions/2026-12-29-a-few-short-recordings-go-over-bluetooth.md`. An iPhone's owner is asked to join
+an Android's network each time a Wi-Fi link comes up between the two, also for one recording of 5 seconds. Now such a
+recording goes over the Bluetooth connection the two already have.
+
+- **When** (`NearbySession.linkIfWanted`). Both phones have said in `wants` whether files should move, and one of them did.
+  If the first link of the plan would ask an iPhone's owner (`NearbyAttempt.asks`), or the plan has none but Bluetooth, the
+  two try the short way first. Two phones that make a Wi-Fi link with no question do so, and try the short way only where
+  none came up, before anything counts as waiting (`files.waiting`), so no card asks for a tap.
+- **What is said** (`NearbyFilesStep.runShort`, only between phones that both say `short-files`). `short-ask` names every
+  recording this phone would take now, at most 100, with `more` when it also wants what only Wi-Fi carries: a guide's
+  files, or text its person switched on. When neither says `more`, `short-held` answers with each one's size on this phone, 0
+  for one that is not here. Both add up both answers, so both decide alike: at most `shortFilesBytes` (300 KB) in all, and
+  the recordings are asked for and served as over Wi-Fi, both ways at once. Otherwise nothing has moved, and Wi-Fi comes up.
+  When neither holds what the other wants, no Wi-Fi comes up either: it would bring nothing.
+- **What it leaves out.** The lists of what each phone holds (`holdings`, `lib-held`) wait for a Wi-Fi link, as before. So a
+  phone that gave a recording is not told that it landed; if the two meet again they ask, hear 0, and are done.
+- **A file over the pipe** (native, both platforms; `LinkTunables.overPipe`). It goes in pieces of 4 KB, and its sender stays
+  at most 8 KB ahead of what the other phone said it has (`Frame.FILE_GOT`, type 7). A connecting phone's writes are
+  acknowledged now and then, but an Android that was called sends by notification, and its radio takes 300 KB of those
+  in 0.4 seconds, so a goodbye or a message stood behind all of it. No build before this one moved a file over the pipe, so
+  none has to understand the new frame.
+- **A file that goes nowhere** (`stallAfter`). Over the pipe a file gets a minute and its size at `pipeSlowest`, 4 KB/s.
+- **Tests.** `nearbySession.test.ts` (both ways at once, the limit, an older phone, a recording nobody holds, no Wi-Fi link),
+  `nearbyRoom.test.ts` (the two leave each other be afterwards), `libraryFiles.test.ts` (one network for a recording and a
+  guide), `nearbyWire.test.ts`, and `LinkRegistryTest.kt` with `LinkRegistryTests.swift` (a goodbye in the middle of a
+  file). On two emulators, whole and with either phone leaving. Not yet run on phones.
 
 ## 16. Sources
 

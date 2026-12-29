@@ -236,6 +236,33 @@ answer and the end sent together and the read made after both:
 The iPhone's code did the same, and has the same change and test; no iPhone's
 radio was tried. This is in the phones' own code, so **it needs a store build**.
 
+**Recordings over Bluetooth** (the same day and two emulators; the app's own
+rooms, one phone saying it is an iPhone). Recordings of 130 and 75 KB crossed,
+one each way at the same time, whole, in 3 seconds, and no network was joined. The emulators
+move about 50 KB a second; real phones moved text at 7 to 17, so expect 10 to 30
+seconds there. The first version had a fault: the phone that was called handed
+its radio the whole recording at once, and all it said after that waited:
+
+| A recording on its way, 165 KB unless it says | As first written | With the sender held to 8 KB ahead |
+| --- | --- | --- |
+| A message the same way, from the phone that called | 2.2 seconds | 0.1 |
+| The same, from the phone that was called | 2.8 seconds | 0.1 |
+| The phone that was called leaves: the other knows after | 5.9 seconds (290 KB) | 0.2 |
+| The phone that called leaves: the other knows after | 0.8 seconds (290 KB) | 0.1 |
+| Speed | 48 to 50 KB a second | the same |
+
+Simulated rooms, 40 of each, a recording of 75 KB from every phone (medians):
+
+| Room | Bluetooth, KB a second | iPhone questions a room | Longest wait of a phone, min |
+| --- | --- | --- | --- |
+| 3 phones, 1 iPhone | 16 | 2, now 0 | 1.0, now 0.4 |
+| The same | 7 | 2, now 0 | 1.0, now 0.5 |
+| 5 phones, 2 iPhones | 16 | 4, now 0 | 0.9, now 0.5 |
+| The same | 7 | 4, now 0 | 0.9, now 0.8 |
+
+A day's 30 recordings each, and a whole book, came out exactly as before: they
+are over the limit. No real phone has moved a recording over Bluetooth yet.
+
 The simulator was wrong in one thing: it let a short message through behind a
 stuck file, where the radios hold it back. Corrected. With that and the new
 limit the room where one walks off takes as long as in section 4, and the
@@ -249,8 +276,10 @@ longest wait in the slowest room in ten is 4.5 minutes, not 4.8.
   book would reach five phones in about 24 minutes, not 35. The next real test
   says what section 4's change brought.
 - **An iPhone's owner is asked to join a network more often**: 9 times in
-  the replay, against 4. iOS asks for each new network.
-- **A store build with section 5's two Bluetooth fixes.** Whether text goes
+  the replay, against 4. iOS asks for each new network. A few short recordings
+  no longer need one (section 5).
+- **A store build with section 5's Bluetooth fixes and recordings over
+  Bluetooth.** Whether text goes
   faster between real phones is then read from their diagnostics.
 - **LangQuest is killed in the middle of a Bluetooth session**: a crash, or
   Android ending it for memory. It cannot say goodbye, and the phone that called

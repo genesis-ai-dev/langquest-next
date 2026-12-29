@@ -1,4 +1,4 @@
-import { PERSON, PHONES, type PhoneModel } from './field';
+import { FIELD, PERSON, PHONES, type PhoneModel } from './field';
 import type { WorldOptions } from './world';
 
 /** The rooms to run (docs/fleet-simulation.md, Rooms). */
@@ -8,12 +8,13 @@ export interface RoomScenario {
   world(knobs: Record<string, number>, seed: number): Omit<WorldOptions, 'onSession'>;
 }
 
-/** Knobs every room takes: what a phone costs a file, a document and a settling, as a share of the field's (100). */
-const COSTS = { fileCost: 100, docCost: 100, settle: 100, nobodyHas: 1438 };
-/** And what the app itself does with a team, 0 for not at all: a turn's length, how long a busy teammate is waited for, how often a phone in a session looks up, and how often one with all it asked for looks for more to ask. */
-const RULES = { turnS: 180, busyWaitMin: 10, lookUpS: 45, lookAgainS: 10, fileSlowKb: 100, waitAgainS: 4, yieldS: 25 };
-const ruled = (k: Record<string, number>): Pick<WorldOptions, 'room' | 'session'> => ({
-  session: { turnMs: k.turnS * 1000, lookAgainMs: k.lookAgainS * 1000, fileSlowest: Math.max(1, k.fileSlowKb * 1000) }, room: { tunables: { busyWaitMs: k.busyWaitMin * 60_000, waitAgainMs: k.waitAgainS * 1000, yieldMs: k.yieldS * 1000, lookUp: { onMs: 6_000, everyMs: k.lookUpS * 1000 } } }
+/** Knobs every room takes: what a phone costs a file, a document and a settling, as a share of the field's (100), and Bluetooth's KB a second. */
+const COSTS = { fileCost: 100, docCost: 100, settle: 100, nobodyHas: 1438, bluetoothKb: FIELD.bluetooth.bytesPerSecond / 1000 };
+/** And what the app itself does with a team, 0 for not at all: a turn's length, how long a busy teammate is waited for, how often a phone in a session looks up, and how often one with all it asked for looks for more to ask, and the most recordings two phones move over Bluetooth, KB. */
+const RULES = { turnS: 180, busyWaitMin: 10, lookUpS: 45, lookAgainS: 10, fileSlowKb: 100, waitAgainS: 4, yieldS: 25, shortKb: 300 };
+const ruled = (k: Record<string, number>): Pick<WorldOptions, 'field' | 'room' | 'session'> => ({
+  field: { ...FIELD, bluetooth: { ...FIELD.bluetooth, bytesPerSecond: k.bluetoothKb * 1000 } },
+  session: { turnMs: k.turnS * 1000, lookAgainMs: k.lookAgainS * 1000, fileSlowest: Math.max(1, k.fileSlowKb * 1000), shortFilesBytes: k.shortKb * 1000 }, room: { tunables: { busyWaitMs: k.busyWaitMin * 60_000, waitAgainMs: k.waitAgainS * 1000, yieldMs: k.yieldS * 1000, lookUp: { onMs: 6_000, everyMs: k.lookUpS * 1000 } } }
 });
 const costed = (k: Record<string, number>, m: PhoneModel): PhoneModel => ({ ...m, fileMs: (m.fileMs * k.fileCost) / 100, docMsPerKb: (m.docMsPerKb * k.docCost) / 100, settleMs: (m.settleMs * k.settle) / 100 });
 

@@ -54,7 +54,8 @@ switch is named Automatically, and a second switch on Share nearby, Meeting,
 runs at full speed until ten minutes after the last transfer, as Share nearby's
 page did while open (15.23); a meeting runs only in front too, and its radios
 stop when the screen goes off. Quietly, an iPhone joins no
-Android's Wi-Fi and moves only the team's changes over Bluetooth with one, so
+Android's Wi-Fi and moves only the team's changes over Bluetooth with one (and,
+since 2026-12-29, a few short recordings; 15.34), so
 the hotspot join never comes up. Since 2026-12-04 two iPhones quietly use
 Apple's own direct Wi-Fi once such a link has come up on the phone before
 (15.22), so the local network question was already answered yes and does not
