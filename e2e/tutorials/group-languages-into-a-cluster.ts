@@ -107,7 +107,11 @@ export const groupLanguagesIntoACluster: Tutorial = {
     },
     {
       screen: 'org_home',
-      part: (page) => page.getByRole('button', { name: new RegExp(`^${CLUSTER}\\. 2 languages`) }).locator('visible=true').first(),
+      part: (page) => [
+        page.getByRole('button', { name: new RegExp(`^${CLUSTER}\\. 2 languages`) }).locator('visible=true').first(),
+        button(page, /^Kitara /),
+        button(page, /^Lumari /)
+      ],
       say: 'On your organization\'s page, the two are together under the cluster\'s name. Each keeps its own people and work.',
       stay: 2
     }
