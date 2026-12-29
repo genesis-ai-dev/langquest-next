@@ -2,7 +2,7 @@ import { downloadPartsOf, partsTotal, type DownloadParts } from '../src/sync/boo
 import type { KeptOffline } from '../src/sync/offlineText';
 import { materialSum } from './materialSum';
 import {
-  needsSettled, askedLibraryOf, askedUnitsOf, bestStocked, bibleAudioLater, bookOfferOf, byStock, comingAlready, heardWithSession, holdersOf, inRangeNow, meetingWith, partsFromTeammate, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_TEXT_SETTLE_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
+  nearestOf, nearWaitOf, needsSettled, askedLibraryOf, askedUnitsOf, bestStocked, bibleAudioLater, bookOfferOf, byStock, comingAlready, heardWithSession, holdersOf, inRangeNow, meetingWith, partsFromTeammate, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_TEXT_SETTLE_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
   SAVE_DOWNLOAD_WORDS, saveAskDue, saveShareDue, saveComplete, saveDownloadWords, saveNow, saveProgressOf, saveRest, saveTextAre, saveTextFrom, saveCounts, saveNeedsWait, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateHolds, type TeammateTransfer,
   type TransferRoomEvent
 } from '../src/nearby/nearbySaveModel';
@@ -44,6 +44,21 @@ describe('who in range holds what this phone lacks', () => {
     const both = holdersOf(new Map([['ana', new Set(['MAT.1'])]]), inRange, new Set(), new Set(), library);
     expect(both.get('MAT.1')?.key).toBe('ana');
     expect(askedLibraryOf(['MAT.1', 'MAT.2', 'MAT.9'], library.lacking)).toEqual(new Set(['aaaa1111', 'bbbb2222', 'dddd']));
+  });
+
+  // Carl's test of 2026-12-29: a book waited beside an iPhone that had it, and its line said that phone did not.
+  it('the teammate a waiting line names has none of it only where its phone said what it holds', () => {
+    const near = heard([['sam', 't-sam', NOW], ['ana', 't-ana', NOW - 10], ['cy', 't-cy', NOW - 20]]);
+    const units = new Map([['sam', new Set<string>()], ['ana', new Set<string>()], ['cy', new Set<string>()]]);
+    const line = (library: readonly string[], lists = units, who = near) => {
+      const n = nearestOf(who, lists, new Map(library.map((k) => [k, new Set<string>()])));
+      return [n?.profileId, nearWaitOf(n, 'X').t];
+    };
+    expect(line(['sam', 'ana', 'cy'])).toEqual(['p-sam', 'near']);
+    // One that has not said may have it: named first, the last heard of those.
+    expect(line(['sam'])).toEqual(['p-ana', 'unsaid']);
+    expect(line(['sam', 'ana', 'cy'], new Map([['sam', new Set<string>()]]))).toEqual(['p-ana', 'unsaid']);
+    expect(line([], units, new Map())).toEqual([undefined, 'nobody']);
   });
 
   it('offers nothing until this phone knows what it holds itself', () => {

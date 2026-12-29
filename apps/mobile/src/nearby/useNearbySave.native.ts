@@ -14,7 +14,7 @@ import { nearbyHolders, nearbySaveDismiss, nearbySaveStart, nearbySaveState, nea
 import { saveTextOf } from './nearbyText.native';
 import { bestTeammateVia } from './teammateList.native';
 import {
-  bestStocked, byStock, comingAlready, inRangeNow, saveComplete, saveProgressOf, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateHolds, type TeammateTransfer
+  bestStocked, byStock, comingAlready, inRangeNow, nearestOf, saveComplete, saveProgressOf, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateHolds, type TeammateTransfer
 } from './nearbySaveModel';
 
 /**
@@ -137,15 +137,14 @@ export function useNearbyTransfer(ctx: Ctx, languageId: string): TeammateTransfe
 }
 
 /**
- * The teammate heard most lately in range, in this language, whatever its phone holds: a book's line says that phone is
- * nearby but has none of what it waits for (docs/book-download-plan.md, section 4). Null for another language, or nobody.
+ * The teammate in range, in this language, that a waiting book's line names, and whether its phone has said what it holds
+ * (`nearestOf`): the line says that phone is nearby but has none of what it waits for, or has not said
+ * (docs/book-download-plan.md, section 4). Null for another language, or nobody.
  */
-export function useNearbyInRange(ctx: Ctx, languageId: string): NearbyInRange | null {
+export function useNearbyInRange(ctx: Ctx, languageId: string): (NearbyInRange & { said: boolean }) | null {
   const s = useSaveState();
   if (s.where !== `${ctx.language.orgId}/${languageId}` || languageId !== ctx.language.languageId) return null;
-  let latest: NearbyInRange | null = null;
-  for (const h of inRangeNow(s.heard, Date.now()).values()) if (!latest || h.at > latest.at) latest = h;
-  return latest;
+  return nearestOf(inRangeNow(s.heard, Date.now()), s.lists, s.libLists);
 }
 
 /** Whether a teammate in range holds text this phone lacks and its person's choice includes: it comes at their next session. */

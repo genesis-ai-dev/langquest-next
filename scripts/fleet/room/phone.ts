@@ -2,7 +2,7 @@ import { newCommandId, type LanguageState } from '@langquest-next/core';
 import { nearbyDocHeadOf, type ChainLink } from '@langquest-next/core/nearby';
 import { LanguageSession, MemoryStore, OfflineError, type LocalFiles, type Transport } from '@langquest-next/sync';
 import {
-  MemoryLibraryFileOrigins, MemoryNearbyMarks, nearbyClient, nearbyFiles, nearbyKeepOf, NEARBY_OPEN_FILE_BYTES, NearbyRoom, NearbySession,
+  MemoryLibraryFileOrigins, MemoryNearbyMarks, filesFingerprint, nearbyClient, nearbyFiles, nearbyKeepOf, NEARBY_OPEN_FILE_BYTES, NearbyRoom, NearbySession,
   type NearbyFetchFile, type NearbyGenerations, type NearbyLibrary, type NearbyRadio, type NearbyRoomEvent, type NearbySessionReport, type NearbyStudyLinks
 } from '@langquest-next/sync/nearby';
 import { fakeSha256, fakeSigner, type Random } from '@langquest-next/sync/src/testing';
@@ -41,7 +41,7 @@ export interface PhoneSpec {
   comesAtMs?: number;
   /** When this person taps a share at full speed for whoever is there, ms after the first phone: a replay's taps. */
   sharesAtMs?: readonly number[];
-  /** Guide files this person asks for only later (a book downloaded, a type switched on), ms after the first phone. */
+  /** Guide files this person asks for only later (a book downloaded, a type switched on), ms after the first phone; never with Infinity. */
   wantsLater?: { files: Iterable<number>; atMs: number };
 }
 
@@ -239,6 +239,7 @@ export class RoomPhone {
     const { world, study } = this;
     return {
       held: (urls) => urls.filter((u) => study.has(u)),
+      fingerprint: () => filesFingerprint([...study].map((u) => world.keyOf(u))),
       lacking: (urls) => urls.filter((u) => !study.has(u) && this.neededUrls.has(u)),
       serve: (url) => (study.has(url) ? { uri: this.air.shelved(this.spec.id, world.keyOf(url), world.sizeOf(url)), size: world.sizeOf(url) } : null),
       sizeOf: (url) => (study.has(url) ? world.sizeOf(url) : undefined),
@@ -297,7 +298,7 @@ export class RoomPhone {
     };
     time.setTimeout(turn, this.random() * NEARBY_TICK_MS);
     const later = this.spec.wantsLater;
-    if (later) time.setTimeout(() => { this.notYet = new Set(); this.needs(); this.lastArrival = time.now(); }, Math.max(0, this.world.startedAt + later.atMs - time.now()));
+    if (later && Number.isFinite(later.atMs)) time.setTimeout(() => { this.notYet = new Set(); this.needs(); this.lastArrival = time.now(); }, Math.max(0, this.world.startedAt + later.atMs - time.now()));
   }
 
   private turn(): void {
@@ -399,9 +400,11 @@ export class RoomPhone {
     const notesMetForMs = mode === 'run' ? NEARBY_OPEN_FRESH_MS : undefined;
     const library = this.library();
     const battery = { level: spec.model.battery, plugged: false };
+    // Whole milliseconds, as `Date.now` says them: what a teammate said it holds, kept under a time with a fraction, is not read back.
+    const time = { now: () => Math.floor(world.time.now()), sleep: world.time.sleep };
     return new NearbyRoom({
       radio: this.radio, crypto, keys: () => world.discovery,
-      facts: { ...roomFactsOf({ client, moves, keep, crypto, signer, revoked: null, names: this.readNames, notesMetForMs, tappedFor, docsWanted: null, now: world.time.now }), filesFingerprint: () => moves.fingerprint?.() ?? null },
+      facts: { ...roomFactsOf({ client, moves, keep, crypto, signer, revoked: null, names: this.readNames, notesMetForMs, tappedFor, docsWanted: null, now: time.now }), filesFingerprint: () => moves.fingerprint?.() ?? null },
       ...roomLimitsFor(false, mode), mode,
       radios: (caps) => radiosFor(caps, false, NEARBY_RADIO_TUNABLES, mode === 'open' ? { directWifi: true } : null, mode === 'run'),
       ...(tappedFor ? { callFor: tappedFor } : {}),
@@ -415,7 +418,7 @@ export class RoomPhone {
           opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}) },
           generations, older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
           ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting, someoneWaits: args.someoneWaits,
-          arrange: { radio: this.radio, radios: args.radios }, time: world.time, onProgress: (r) => this.see({ t: 'progress', report: r }), library,
+          arrange: { radio: this.radio, radios: args.radios }, time, onProgress: (r) => this.see({ t: 'progress', report: r }), library,
           freshWithinMs: NEARBY_OPEN_FRESH_MS, ...(notesMetForMs !== undefined ? { notesMetForMs } : {}), ...(tappedFor ? { tappedFor } : {}),
           ...(world.o.session ? { tunables: world.o.session } : {}),
           ...(limits?.fileBytes !== undefined ? { fileBytes: limits.fileBytes } : {}), ...(limits?.limit ? { fileLimit: limits.limit } : {}), files: moves
