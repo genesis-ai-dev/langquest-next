@@ -231,7 +231,8 @@ Worker (`docs/environments.md`, The Backblaze key):
   have, under the same name. Nothing is ever deleted there. Exports, uploaded
   backups, files of content requests and tutorial films are not copied.
 - It stops taking new files after five hours and says how many are `left`;
-  the next run goes on. The first copy of everything takes several runs.
+  the next run goes on. The first copy of everything takes several runs. A
+  run that a deploy stopped goes on five minutes later.
 - It reads 25 files back at random and hashes them.
 - Its `second_copy` job run counts `objects`, `there`, `copied`, `copied_mb`,
   `left`, `failed`, `corrupt` (R2's bytes do not hash to their name),

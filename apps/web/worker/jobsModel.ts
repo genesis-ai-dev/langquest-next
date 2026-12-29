@@ -135,6 +135,14 @@ export function stillOwesWholeRead(mark: RunMark | undefined, exit: Exit): boole
 }
 
 /**
+ * Does a run that ended so go on five minutes later, not at its next scheduled time? The second copy, stopped early on
+ * SIGTERM: its first copy takes about 17 hours of running, main has some 35 merges a day, and a deploy's rollout stops
+ * a run after 90 minutes, so with six hours between its times it would take days. Only the drained end: a run that
+ * was killed or failed could do so again every five minutes. The five minutes let the rollout replace the instance.
+ */
+export const goesOnSoon = (key: JobKey, exit: Exit): boolean => key === 'second-copy' && exit === STOPPED_EARLY;
+
+/**
  * How often the object wakes while a run lasts. A Durable Object is held
  * only about 70 seconds after a call (production showed the tick's call
  * ending at 73 s), and the platform stops a container soon after its object

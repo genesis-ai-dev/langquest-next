@@ -97,7 +97,7 @@ class FakeStorage {
 const followed: { name: string; opts: unknown }[] = [];
 const env = {
   SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'service', API_URL: 'https://next.langquest.org',
-  V2_IMPORT_ENABLED: 'true', V2_SUPABASE_ANON_KEY: 'anon', YOUTUBE_CLIENT_ID: 'client.apps.googleusercontent.com', YOUTUBE_CLIENT_SECRET: 'shh',
+  V2_IMPORT_ENABLED: 'true', V2_SUPABASE_ANON_KEY: 'anon', SECOND_COPY_B2_KEY: 'id:b2', YOUTUBE_CLIENT_ID: 'client.apps.googleusercontent.com', YOUTUBE_CLIENT_SECRET: 'shh',
   JOBS: {
     idFromName: (name: string) => name,
     get: (name: string) => ({ run: async (opts: unknown) => { followed.push({ name, opts }); return 'started'; } })
@@ -202,6 +202,32 @@ describe('the job runner object', () => {
     await settle();
     expect(await o.run()).toBe('started');
     expect(container.starts[2]!.entrypoint).toEqual(['node', 'v2.mjs', 'sync']);
+  });
+
+  it('goes on with the second copy five minutes after a deploy stopped it, and leaves other ends and jobs to their next time', async () => {
+    const { container, object, settle, storage } = job('second-copy');
+    const o = object();
+    await o.run();
+    container.exit(STOPPED_EARLY);
+    await settle();
+    expect(storage.alarm).toBe(Date.now() + START_RETRY_MS);
+    // By a new object too, as after the rollout.
+    vi.setSystemTime(storage.alarm!);
+    const next = object();
+    await next.alarm();
+    expect(container.starts).toHaveLength(2);
+    expect(storage.alarm).toBe(Date.now() + HEARTBEAT_MS);
+    for (const code of [137, 1, 0]) {
+      container.exit(code);
+      await settle();
+      expect(storage.alarm).toBeNull();
+      await next.run();
+    }
+    const other = job('projection');
+    await other.object().run();
+    other.container.exit(STOPPED_EARLY);
+    await other.settle();
+    expect(other.storage.alarm).toBeNull();
   });
 
   it('records an end nobody watched, once, before the next run starts', async () => {
