@@ -1268,7 +1268,7 @@ function videoFace(a, stop, plain) {
   const seen = p && p.also && p.also.length && !otherFilms(p) ? ' Seen ' + (p.also.length + 1) + ' times.' : '';
   const soFar = ((a.at ? 'Found ' + dayOf(a.at) + '.' : '') + seen + (told ? ' ' + told : '')).trim();
   const todo = esc(ins && !(ins.fix && ins.fix.state === 'failed') ? 'Nothing. Claude works on your message.' : firstSaid(a.next) || '');
-  if (a.reply) return { labels: { see: 'What they wrote' }, see: quoteOf(a.reply.english || a.reply.comment, 25), soFar, todo: esc('Copy the reply, post it on YouTube, then tap Done.') };
+  if (a.reply) return { labels: { see: 'What they wrote' }, see: quoteOf(a.reply.comment, 25), soFar, todo: esc('Copy the reply, post it on YouTube, then tap Done.') };
   if (p) {
     const fix = p.fix ? [p.fix.proven ? 'Proven. ' : 'Not proven. ', outLink(PR_URL + p.fix.pr, 'Pull request ' + esc(p.fix.pr)) + '. ' + esc(firstSaid(p.fix.how)), p.fix.proven ? 'good' : ''] : 'No fix yet.';
     return { see: firstSaid(detailParts(p.said)[0]), why: stop ? [stop.label + '. ', firstSaid(stop.says), 'bad'] : p.newFilm ? [newFilmSaid(p.newFilm) + ' ', firstSaid(p.newFilm.why) || 'The video was filmed again after this problem was found.', p.newFilm.state === 'gone' ? 'good' : ''] : '', fix, soFar, todo };

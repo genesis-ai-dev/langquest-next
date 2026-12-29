@@ -78,9 +78,6 @@ ul.vsame { margin: 0 0 6px; padding-inline-start: 18px; font-size: 13px; color: 
 .vask { display: inline-flex; gap: 8px; align-items: center; min-height: 48px; font-size: 14px; cursor: pointer; }
 .vask input { width: 20px; height: 20px; margin: 0; }
 .vfixapp { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; flex-basis: 100%; margin: 4px 0; }
-/* A reply to post is a card (pageIssues.ts issueCard) whose right side is as wide as the comment: it holds the reply. */
-.icard.reply { grid-template-columns: minmax(0, 1fr) minmax(280px, 1fr); }
-@container (max-width: 760px) { .icard.reply { grid-template-columns: minmax(0, 1fr); } }
 .vreply .vsteps .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .vreply .n { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--line); color: var(--ink); flex: none; }
 .vreply button.primary .n { background: #fff; color: var(--primary); }

@@ -402,6 +402,8 @@ describe('the cards', () => {
       reply: { id: 'r1', comment: 'Can I record <offline>?', original: 'Puis-je ?', text: 'Oui.', english: 'Yes.', link: 'https://www.youtube.com/watch?v=v1&lc=c1' }
     });
     expect(html).toContain('<article class="icard short reply">');
+    // The face says what the viewer wrote, not the reply that Claude suggests.
+    expect(html).toMatch(/<dt>What they wrote<\/dt><dd[^>]*>Can I record &#60;offline&#62;\?<\/dd>/);
     expect(html).toContain('<h5 class=\"imh\">Comment</h5>');
     expect(html).toContain('Can I record &#60;offline&#62;?');
     expect(html).toContain('<details><summary>As written</summary>Puis-je ?</details>');
