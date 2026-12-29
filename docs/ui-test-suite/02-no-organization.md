@@ -167,7 +167,7 @@ Steps:
 5. Open the row again, tap "All rights reserved", then "Use this license".
 
 Expected:
-- Step 1: a sheet "Who may use your work" with "Who may use what your team records and writes. You can open it up later, but never close it again."
+- Step 1: a sheet "Who may use your work" with "Who may use the work that your team submits or publishes. Drafts, reviews and voice notes are not included. You can open it up later, but never close it again."
 - It lists six licences, in this order, with "All rights reserved" ticked. What each allows is the label, and its code the line under it (UI audit, finding 67):
   - "Only your organization", "All rights reserved".
   - "Share unchanged, not for sale", "CC BY-NC-ND 4.0".
