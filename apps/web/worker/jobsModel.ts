@@ -135,12 +135,13 @@ export function stillOwesWholeRead(mark: RunMark | undefined, exit: Exit): boole
 }
 
 /**
- * Does a run that ended so go on five minutes later, not at its next scheduled time? The second copy, stopped early on
- * SIGTERM: its first copy takes about 17 hours of running, main has some 35 merges a day, and a deploy's rollout stops
- * a run after 90 minutes, so with six hours between its times it would take days. Only the drained end: a run that
- * was killed or failed could do so again every five minutes. The five minutes let the rollout replace the instance.
+ * Does a run that ended so go on five minutes later, not at its next scheduled time, up to six hours on? The second
+ * copy, stopped by the platform's SIGTERM: a copy of everything takes hours, longer than Cloudflare leaves a container
+ * alone. That end is a drained exit, or no code at all when the object was made again meanwhile and only found the
+ * container stopped: so the first copy ended on 2026-12-29 at 08:22 UTC, after 966,461 files, and it waited three
+ * hours. A run that was killed or failed waits for its time, as it could do so again every five minutes.
  */
-export const goesOnSoon = (key: JobKey, exit: Exit): boolean => key === 'second-copy' && exit === STOPPED_EARLY;
+export const goesOnSoon = (key: JobKey, exit: Exit): boolean => key === 'second-copy' && (exit === STOPPED_EARLY || exit === null);
 
 /**
  * How often the object wakes while a run lasts. A Durable Object is held
