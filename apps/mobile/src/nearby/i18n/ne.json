@@ -122,6 +122,7 @@
     },
     "cards": {
       "recordings": "{{name}} सँग सेयर गर्ने रेकर्डिङ: {{n}}",
+      "files": "{{name}} सँग सेयर गर्ने फाइल",
       "recordingsHere": "यिनलाई अझ छिटो जडान चाहिन्छ। {{name}} तपाईंको नजिक हुँदा ‘रेकर्डिङ सेयर गर्नुहोस्’ थिच्नुहोस्।",
       "recordingsThere": "यिनलाई अझ छिटो जडान चाहिन्छ। {{name}} लाई आफ्नो फोनमा ‘रेकर्डिङ सेयर गर्नुहोस्’ थिच्न भन्नुहोस्।",
       "recordingsWifi": "यिनलाई अझ छिटो जडान चाहिन्छ। जडान हुने नेटवर्क नभए पनि दुवै फोनमा Wi-Fi चालु छ कि छैन हेर्नुहोस्, अनि कुनै एउटामा ‘रेकर्डिङ सेयर गर्नुहोस्’ थिच्नुहोस्।",
@@ -542,15 +543,19 @@
     },
     "wait": {
       "near": "{{name}}को फोन नजिकै छ तर यी छैनन्",
+      "unsaid": "{{name}}को फोन नजिकै छ तर यसमा के छ भनेर अझै बताएको छैन",
       "comingFrom": "{{name}}को फोनबाट आउँदैछ",
       "passageComing_one": "यहाँ {{count, number}} मध्ये {{here, number}} फाइल · {{name}}को फोनबाट आउँदैछ",
       "passageNear_one": "यहाँ {{count, number}} मध्ये {{here, number}} फाइल · {{name}}को फोन नजिकै छ तर यी छैनन्",
+      "passageUnsaid_one": "यहाँ {{count, number}} मध्ये {{here, number}} फाइल · {{name}}को फोन नजिकै छ तर यसमा के छ भनेर अझै बताएको छैन",
       "passageNobody_one": "यहाँ {{count, number}} मध्ये {{here, number}} फाइल · यो भएको साथी वा जडानको पर्खाइमा",
       "passageComing_other": "यहाँ {{count, number}} मध्ये {{here, number}} फाइल · {{name}}को फोनबाट आउँदैछ",
       "passageNear_other": "यहाँ {{count, number}} मध्ये {{here, number}} फाइल · {{name}}को फोन नजिकै छ तर यी छैनन्",
+      "passageUnsaid_other": "यहाँ {{count, number}} मध्ये {{here, number}} फाइल · {{name}}को फोन नजिकै छ तर यसमा के छ भनेर अझै बताएको छैन",
       "passageNobody_other": "यहाँ {{count, number}} मध्ये {{here, number}} फाइल · यो भएको साथी वा जडानको पर्खाइमा",
       "passageComingNone": "{{name}}को फोनबाट आउँदैछ",
       "passageNearNone": "{{name}}को फोन नजिकै छ तर यी छैनन्",
+      "passageUnsaidNone": "{{name}}को फोन नजिकै छ तर यसमा के छ भनेर अझै बताएको छैन",
       "passageNobodyNone": "यो भएको साथी वा जडानको पर्खाइमा"
     }
   },

@@ -108,6 +108,18 @@ export type Message =
    */
   | { t: 'lib-held'; files: string[]; more: boolean; refused?: [key: string, at: number][]; sizes?: number[] }
   /**
+   * From 2026-12-29, only between phones whose Hellos both name `lib-list`, after the events and before `wants`, on any
+   * link: `mine`, a fingerprint of all the library files this phone holds that its documents name, empty when they are more
+   * than `NEARBY_LIBRARY_LIST_MAX`; `yours`, the fingerprint of the list this phone keeps of the other's, empty with none.
+   */
+  | { t: 'lib-print'; mine: string; yours: string }
+  /**
+   * After both `lib-print`, from a phone whose `mine` is not the other's `yours`: that list, by the start of each file's
+   * key (`nearbyLibraryKeyOf`), with its size, 0 where not known; at most `NEARBY_LIBRARY_LIST_MESSAGE` a message, the last
+   * with `more` false.
+   */
+  | { t: 'lib-list'; files: string[]; sizes: number[]; more: boolean }
+  /**
    * From 2026-11-30, only between phones whose Hellos both name `units-held`, after `done` and before `final`: the
    * passages whose every recording this phone holds, at most `NEARBY_UNITS_HELD_MESSAGE` a message, the last with
    * `more` false. The other keeps the list under this phone's install key, so its Map can offer to save those passages
@@ -173,6 +185,10 @@ export type Message =
 export type ParsedMessage = { kind: 'message'; message: Message } | { kind: 'unknown' } | { kind: 'malformed'; reason: string };
 
 export const NEARBY_HOLDINGS_MESSAGE_FILES = 8000;
+/** The library files one `lib-list` names at most (2026-12-29): about 26 KB packed, under two seconds of a slow Bluetooth pipe. */
+export const NEARBY_LIBRARY_LIST_MESSAGE = 2000;
+/** The most a phone says over `lib-list` (2026-12-29): about 130 KB packed. One that holds more says so only over Wi-Fi (`lib-held`). */
+export const NEARBY_LIBRARY_LIST_MAX = 10_000;
 /** The files one `short-ask` names at most (2026-12-29): with more wanted, Wi-Fi carries them. */
 export const NEARBY_SHORT_FILES_MAX = 100;
 export const NEARBY_COPY_PART_MAX_CHARS = 900 * 1024;
@@ -189,6 +205,9 @@ const MAX_WIRE_RANGES = 256;
 /** A transfer id and a format go into a file's staging name and a native call, so they hold no path. */
 const TRANSFER_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const FORMAT = /^[a-z0-9]{1,8}$/;
+/** The start of a library file's key (`nearbyLibraryKeyOf`), and as long a list's fingerprint. */
+const SHORT_KEY = /^[0-9a-f]{16}$/;
+const isShortKey = (v: unknown): v is string => typeof v === 'string' && SHORT_KEY.test(v);
 const SUMMARY = /^[0-9a-f]{8}$/;
 /** A language code as the app names one (`eng`, `fr`, `zh-Hans`): it goes into a saved key's name, so it holds nothing else. */
 const LANG = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,3}$/;
@@ -301,6 +320,16 @@ function read(t: string, o: Raw): Message | null | undefined {
       // One size a file, 0 where the sender does not know it (`lib-held-sizes`, 2026-12-16).
       if (!optionalIs(sizes, (s) => Array.isArray(s) && s.length === files.length && s.every(isCount))) return null;
       return { t, files: files as string[], more, ...optional('refused', refused as [string, number][] | undefined), ...optional('sizes', sizes as number[] | undefined) };
+    }
+    case 'lib-print': {
+      const { mine, yours } = o;
+      const isPrint = (v: unknown): v is string => v === '' || isShortKey(v);
+      return isPrint(mine) && isPrint(yours) ? { t, mine, yours } : null;
+    }
+    case 'lib-list': {
+      const { files, sizes, more } = o;
+      if (typeof more !== 'boolean' || !Array.isArray(files) || files.length > NEARBY_LIBRARY_LIST_MESSAGE || !files.every(isShortKey)) return null;
+      return Array.isArray(sizes) && sizes.length === files.length && sizes.every(isCount) ? { t, files: files as string[], sizes: sizes as number[], more } : null;
     }
     case 'units-held': {
       const { units, more } = o;

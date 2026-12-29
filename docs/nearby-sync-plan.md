@@ -1551,6 +1551,8 @@ type Message =
   | { t: 'claims'; text: string; kid: string; sig: string; events: AnyEvent[] } // the Worker's attestation; events may be a subset of its rows
   | { t: 'events-done'; older: boolean }
   | { t: 'lib-held'; files: string[]; more: boolean; refused?: [key: string, at: number][]; sizes?: number[] } // step 7's start, only when both say library-files; at most 8,000 a message; `refused` with links-refused, `sizes` with lib-held-sizes
+  | { t: 'lib-print'; mine: string; yours: string } // after the events and before wants, on any link, only when both say lib-list (2026-12-29): the first 16 hex of a fingerprint of the sender's list, '' for one too long to say, and of the list it keeps of the other's, '' for none
+  | { t: 'lib-list'; files: string[]; sizes: number[]; more: boolean } // only where the other's `yours` is not this phone's `mine`; the start of each key, at most 2,000 a message
   | { t: 'units-held'; units: string[]; more: boolean } // after done and before final, only when both say units-held; the passages held whole, at most 2,000 a message (2026-11-30)
   | { t: 'file-ask'; transferId: string; hash: string; format: string }
   | { t: 'file-no'; transferId: string; reason: 'not-here' | 'not-referenced' | 'redacted' }
@@ -1611,10 +1613,11 @@ it, and a phone that says it keeps an empty list for one that does not. `doc-siz
 left out, below); both must say it, a join never does, and it is asked only over a link that moves
 files, never the Bluetooth pipe. `lib-held-sizes` (2026-12-16) says a phone's `lib-held` carries
 beside each file its size on that phone, and that it keeps the other's with its list (Sizes passed
-on, below); both must say it. `packed` (2026-12-11) says
+on, below); both must say it. `lib-list` (2026-12-29) says a phone says which library files it holds on
+any link, before `wants` (15.35); both must say it, and a join never does. `packed` (2026-12-11) says
 a phone reads a message packed for the Bluetooth pipe (`nearbyPack.ts`): a byte of 1, the message's
 size as `u32be`, then its JSON as raw DEFLATE, which comes to half or less. Both must say it; over
-the pipe alone, and only `have`, `batch`, `claims`, `holdings`, `lib-held`, `units-held` and
+the pipe alone, and only `have`, `batch`, `claims`, `holdings`, `lib-held`, `lib-list`, `units-held` and
 `copy-part` of 1 KB or more, none of which carries a key, because how small a sealed message packs
 says a little about what is in it. A packed message is at most 1 MiB unpacked, as any message is,
 and one that does not come out at the size it says is malformed. `wallMs` lets each side warn about a clock over 5 minutes
@@ -2183,7 +2186,8 @@ hearing its own current or previous salt echoed, and forgets every echo when its
 changes, so a recording made while a teammate was live stops counting once it names neither
 salt; a live teammate echoes again at once, since its advert names the previous salt until
 it hears the new one. Each tick fills the `echo` slot for the
-next salt it has heard, chosen partner first, so every pair in a room of five gets a turn,
+next salt it has heard, chosen partner first, so every pair in a room of five gets a turn
+(until 2026-12-29 only the first heard got one at "Up to date", 15.35),
 then salts no key matched (Generations, below), and with random bytes when it has heard none.
 A recording cannot answer a salt made after
 it. No clock is involved, so wrong dates do not matter. The gate is in `NearbyRoom`, in
@@ -2752,7 +2756,7 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   docs/decisions/2026-12-01-study-files-a-teammate-holds-are-a-reason-to-meet.md): the library
   files kept passages here need and lack (`NearbyFileMoves.libraryLacking`: their guides' files and
   source chapters by hash, the study files their guides name by address) that a teammate's last
-  `lib-held` named (`nearbyLibHeld`, below), by key (`libraryWanted`, the app's `libraryWantedOf`),
+  `lib-held` or `lib-list` named (`nearbyLibHeld`, below), by key (`libraryWanted`, the app's `libraryWantedOf`),
   after its passages in the same list. What is lacking is worked out each turn, so a file just
   come draws no other session. And it holds text (2026-12-22, the same decision, amended): the
   library documents this phone's choice includes and it lacks (`docsLackingOf`) that the teammate
@@ -2841,7 +2845,8 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   `NEARBY_LIBRARY_KEY_CHARS` (16) characters of each key, one list a teammate, the newest in place
   of the one before, at most `NEARBY_LIBRARY_KEPT` (16) teammates, cleared at sign-out. A passage
   kept here later that lacks one of them makes that teammate worth a session (5.11, A phone's own
-  reasons). When both Hellos also name `links-refused` (2026-12-01), the first `lib-held` carries
+  reasons). Between phones that both say `lib-list` (2026-12-29) that list comes earlier in the
+  session, on any link, and holds all the phone holds (15.35). When both Hellos also name `links-refused` (2026-12-01), the first `lib-held` carries
   `refused`: the keys of the addresses its documents name that their source refused, with when
   (15.21).
 - **Asking.** After needed and review recordings and before backups, it asks with `file-ask`
@@ -5739,7 +5744,8 @@ added:
   (`NearbyKeep.noteUnitsHeld`), one list a teammate, the newest in place of the one before, at most
   `NEARBY_UNITS_KEPT` (64) teammates, cleared at sign-out. The room's facts say whether a known
   teammate's list is kept (`unitsKnown`); one with none is worth a session once a run
-  (`PartnerInRange.unitsUnknown`, after the `recent` rule).
+  (`PartnerInRange.unitsUnknown`, after the `recent` rule). So is one whose library list is not kept,
+  while a passage kept here lacks library files (`libraryKnown`, 2026-12-29, 15.35).
 - **Who is in range.** The quiet room tells `nearbySave.native.ts` who echoed and who it met; a
   teammate heard in the last `NEARBY_IN_RANGE_MS` (two minutes) is in range, so a pause at "Up to
   date" does not hide one. The store reads the kept lists and this phone's own held passages when
@@ -6597,7 +6603,8 @@ recording goes over the Bluetooth connection the two already have.
   for one that is not here. Both add up both answers, so both decide alike: at most `shortFilesBytes` (300 KB) in all, and
   the recordings are asked for and served as over Wi-Fi, both ways at once. Otherwise nothing has moved, and Wi-Fi comes up.
   When neither holds what the other wants, no Wi-Fi comes up either: it would bring nothing.
-- **What it leaves out.** The lists of what each phone holds (`holdings`, `lib-held`) wait for a Wi-Fi link, as before. So a
+- **What it leaves out.** The lists of what each phone holds (`holdings`, `lib-held`) wait for a Wi-Fi link, as before
+  (the library's comes over any link since, 15.35). So a
   phone that gave a recording is not told that it landed; if the two meet again they ask, hear 0, and are done.
 - **A file over the pipe** (native, both platforms; `LinkTunables.overPipe`). It goes in pieces of 4 KB, and its sender stays
   at most 8 KB ahead of what the other phone said it has (`Frame.FILE_GOT`, type 7). A connecting phone's writes are
@@ -6609,6 +6616,45 @@ recording goes over the Bluetooth connection the two already have.
   `nearbyRoom.test.ts` (the two leave each other be afterwards), `libraryFiles.test.ts` (one network for a recording and a
   guide), `nearbyWire.test.ts`, and `LinkRegistryTest.kt` with `LinkRegistryTests.swift` (a goodbye in the middle of a
   file). On two emulators, whole and with either phone leaving. Not yet run on phones.
+
+### 15.35 Phones say what they hold over Bluetooth too (2026-12-29)
+
+The decision is `docs/decisions/2026-12-29-phones-say-what-they-hold-over-bluetooth-too.md`. In Carl's test of two Androids
+and an iPhone, a book the iPhone had downloaded was asked for on an Android after the phones were up to date, and never came.
+The iPhone had said nothing of it: `lib-held` went only over the link that moves files, which came up only when a phone
+already wanted some. The Map said the iPhone did not have the book, and nothing made the two meet.
+
+- **What is said** (`NearbyFilesStep.listStep`, only between phones that both say `lib-list`, never on a join). After the
+  events and before `wants`, on any link, each says `lib-print`: a fingerprint of all the library files it holds with their
+  sizes, and of the list it keeps of the other's. Only where the two differ does `lib-list` follow: the first 16 characters
+  of each key and each size, packed over the pipe. Carl's Galatians is about 1 KB, and the fuller Android 12 KB. A phone
+  that holds more than `NEARBY_LIBRARY_LIST_MAX` (10,000) files says `''` and no list, and the other keeps what it had.
+- **What is kept.** All of it, under the teammate's install key as before (`nearbyLibHeld`, now with `print`), not only what
+  this phone's documents name: documents that come later name more, and a list that stands is not said again. One said
+  unchanged is noted again with the time, since a save counts on a list heard since it began.
+- **Wi-Fi only for what can come** (`mayBring`). `wants` says files should move only where the other's list has one this
+  phone lacks, so knowing sooner asks an iPhone's owner to join a network less, not more.
+- **Who is met.** While a passage kept here lacks library files, a teammate in range that never said what it holds is met
+  once a run (`libraryKnown`, `PartnerInRange.unitsUnknown`). An older phone, which cannot say it over Bluetooth, is met
+  that once too.
+- **A download is news.** The files a phone holds under an address (a guide's, FIA's) now count in its files fingerprint
+  (`NearbyStudyLinks.fingerprint`), as those under a hash did, so a pair up to date meets once more after a book's
+  download. A session that moved no file records the fingerprint from when the list was said, so a download that ends
+  meanwhile is heard of too. Every pair meets once more after both phones have this version.
+- **Everyone heard is echoed** (`NearbyRoom.choose`). At "Up to date" the count of whose turn it is to be echoed (5.12)
+  began again every turn, so a phone echoed only the first teammate it heard. Of three phones, one whose salt had turned
+  was echoed by nobody and could connect to nobody for five minutes, whatever it wanted, and its person was then asked to
+  tap "A teammate may be nearby" for a phone met minutes before. Two phones never showed it.
+- **The words.** A waiting book or passage says "Sam's phone is nearby but hasn't said what it has yet" where a teammate in
+  range has not said (`nearestOf`), and "doesn't have these" only where all in range have. The card for files that wait for
+  Wi-Fi says "Files to share with Sam" where no recording is among them, in place of "Recordings to share with Sam: 0".
+- **Measured** in the room simulator (`laterBook`, docs/fleet-simulation.md), 60 rooms of Carl's three phones: before, 12 got
+  the book within the hour; now all 60, 1.1 to 3.5 minutes after it was asked for. The other rooms finish within about 20
+  seconds to a minute of what they did, either way.
+- **Tests.** `nearbyLibraryList.test.ts`, `libraryFiles.test.ts`, `nearbyRoom.test.ts` (three phones each echoed),
+  `fleet.test.ts` (five phones, and nobody asked to tap),
+  `nearbyWire.test.ts`, `nearbyRoomFacts.test.ts`, `nearbySaveModel.test.ts`, `nearbySaveStore.test.ts`,
+  `nearbyStudyFiles.test.ts` and `scripts/fleetRooms.test.ts`. Not yet run on phones.
 
 ## 16. Sources
 

@@ -374,6 +374,7 @@ npm run fleet:room -- fieldTest --timeline            # the test of 2026-12-24, 
 npm run fleet:room -- book --phones=5 --seeds=12      # a whole book to a team
 npm run fleet:room -- day --phones=8 --seeds=12       # a day's work
 npm run fleet:room -- book --phones=4 --files=500 --leavesAtS=170 --seeds=24   # someone walks off mid-file
+npm run fleet:room -- laterBook --seeds=20            # the test of 2026-12-29: a book asked for once all are up to date
 ```
 
 Each rule has a knob that turns it off (`--turnS=0 --busyWaitMin=0 --lookUpS=0 --lookAgainS=0 --fileSlowKb=0
@@ -384,6 +385,9 @@ real test. `scripts/fleetRooms.test.ts` holds small rooms to limits on every pul
 What a room cannot show: real range and interference, how the phones' Bluetooth and Wi-Fi drivers fail, and how fast a
 model of phone nobody has tested takes files. The replay of the one real test came within 5 minutes of its 49; it is one
 test, so another may move the numbers.
+
+Until 2026-12-29 a simulated phone's clock gave fractions of a millisecond, and the app does not read back a teammate's list
+kept under such a time, so no phone here knew what another held. Rooms measured before then lack every rule that rests on it.
 
 ## Real radios
 

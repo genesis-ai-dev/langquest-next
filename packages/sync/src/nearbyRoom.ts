@@ -719,6 +719,7 @@ export class NearbyRoom {
     await this.learnKeys();
     const greetDue = await this.opt.facts.greetDue?.() ?? null;
     const unitsKnown = await this.opt.facts.unitsKnown?.() ?? null;
+    const libraryKnown = await this.opt.facts.libraryKnown?.() ?? null;
     const wantedOf = await this.wants();
     const filesNow = this.opt.facts.filesFingerprint?.() ?? null;
     const inRange: PartnerInRange[] = [];
@@ -781,8 +782,9 @@ export class NearbyRoom {
       const filesChanged = record?.files !== undefined && filesNow !== null && record.files !== filesNow;
       const last = this.lastExchange.get(tag);
       const recent = last !== undefined && this.now - last < this.tune.partnerGapMs;
-      // A known teammate whose passages held whole were never said here: once a run, as a due meeting is (2026-11-30).
-      const unitsUnknown = unitsKnown !== null && key !== null && !this.dueSpent.has(tag) && !unitsKnown(key);
+      // A known teammate whose passages held whole were never said here, or its library files while a passage kept here lacks
+      // some: once a run, as a due meeting is (2026-11-30, 2026-12-29).
+      const unitsUnknown = key !== null && !this.dueSpent.has(tag) && (unitsKnown?.(key) === false || libraryKnown?.(key) === false);
       // Passages kept here that it holds whole, and library files and documents they need that it holds: wanted, unless the
       // same want brought nothing from it this run (2026-11-30, 2026-12-01, 2026-12-22).
       const wanted = key !== null ? wantedOf(key) : [];
@@ -819,8 +821,12 @@ export class NearbyRoom {
     }
     // Nobody is waited on at "Up to date": a wait begins again when there is next something to meet for.
     if (choice === null) this.waitingOn.clear();
-    if (choice?.partner !== this.chosen) this.echoTurn = 0;
-    this.chosen = choice?.partner ?? null;
+    // At "Up to date" nobody is chosen, turn after turn, and each teammate is echoed in its turn. Until 2026-12-29 the count
+    // began again every turn there, so only the first was: of three phones, one whose salt had turned was echoed by nobody
+    // and could connect to nobody for five minutes, whatever it wanted.
+    const chosen = choice?.partner ?? null;
+    if (chosen !== this.chosen) this.echoTurn = 0;
+    this.chosen = chosen;
     return choice;
   }
 
