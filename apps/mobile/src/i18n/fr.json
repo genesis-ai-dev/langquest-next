@@ -3476,7 +3476,7 @@
       "emptyTitle": "Rien pour l’instant",
       "emptySub": "Les demandes et les remarques sur vos passages apparaissent ici.",
       "reportedPerson": "Quelqu’un a signalé {{name}} pour {{reasons}}. Vous pouvez retirer cette personne de l’organisation dans Membres.",
-      "reportedContent": "Quelqu’un a signalé ceci pour {{reasons}}. C’est {{name}} qui l’a fait. Regardez-le, puis retirez-le de l’historique ou gardez-le.",
+      "reportedContent": "Quelqu’un a signalé ceci pour {{reasons}}. {{name}} en est l’auteur. Regardez-le, puis retirez-le de l’historique ou gardez-le.",
       "reportsAnonymous": "Les signalements ne disent jamais qui les a envoyés. L’équipe LangQuest voit aussi chaque signalement.",
       "assignAccept": "Attribuer un rôle et accepter",
       "decline": "Refuser",
