@@ -162,7 +162,7 @@ function svTab(tab) {
  */
 async function svPress(button) {
   const [does, of, way] = button.dataset.video.split(' ');
-  // The map covers the page's own notice, so the answer shows in the map.
+  // The answer shows in the map itself, so that the map does not move.
   const tell = { tell: (text) => smOn.editor.say(text) };
   if (does === 'open') lnOpen('vsvideo', of);
   if (does === 'tab') svTab(of);
