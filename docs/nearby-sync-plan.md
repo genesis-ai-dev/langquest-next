@@ -1493,10 +1493,10 @@ seconds at most (`LinkRegistry.sayGoodbyes`), and whichever is not done is cut; 
 pipes' service, the groups and the networks go. A link that is closing sends its goodbye next, after
 the one message being written: those still waiting their turn are refused `LINK_CLOSED`, since
 behind six pages the goodbye ran out of time and was never sent. A `startFind` asked for meanwhile
-waits for the stop to end, or it would be stopped with the rest. An iPhone asks iOS for no extra
-time for this, since nothing here runs in the background (15.3), so a goodbye not yet out when iOS
-freezes the app is lost. Before that build the service went first, so a phone that was called said
-nothing.
+waits for the stop to end, or it would be stopped with the rest. An iPhone asks iOS not to freeze
+the app until the stop is over (`performExpiringActivity`), the one exception to "never in the
+background" (15.3; docs/decisions/2026-11-23-share-while-langquest-is-open.md, amended 2026-12-29).
+Before that build the service went first, so a phone that was called said nothing.
 
 The same call says two things of a Wi-Fi link (`NEARBY_LINKS`, from the first store build after
 2026-12-11; section 15.25). `deadAfterMs`, 30 seconds: a link whose other phone gives no sign of
@@ -5123,6 +5123,9 @@ at again, it is mostly not possible, and where it is possible it costs more than
   the phones without Play services that decision 224 built the link for.
 - **Battery and exposure have no natural end.** In the background nothing bounds how long the
   radios run, and a phone in a pocket would broadcast through a market.
+
+Since 2026-12-29 a phone that leaves the screen with a connection open has up to two seconds to
+say goodbye on it (5.12, `stopAll`). It finds nobody and is found by nobody meanwhile.
 
 While the app is open and in front, all four go away: an iPhone scans without a filter as it does
 on Share nearby, Android needs no service or notification, nothing is killed, and the screen

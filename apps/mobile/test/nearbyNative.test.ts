@@ -422,11 +422,15 @@ describe('the nearby module on an iPhone', () => {
   });
 
   it('runs nothing in the background, and stops everything when it goes', () => {
-    expect(swiftCode).not.toMatch(/RestoreIdentifierKey|beginBackgroundTask|performExpiringActivity|BGTaskScheduler|UIApplication/);
+    expect(swiftCode).not.toMatch(/RestoreIdentifierKey|beginBackgroundTask|BGTaskScheduler|UIApplication/);
+    // But for the two seconds a stop may take to say goodbye as LangQuest leaves the screen, and for nothing else
+    // (docs/decisions/2026-11-23-share-while-langquest-is-open.md, amended 2026-12-29).
+    expect(swiftCode.match(/performExpiringActivity/g)).toHaveLength(1);
+    expect(moduleSwift).toMatch(/OnAppEntersBackground \{\s*ProcessInfo\.processInfo\.performExpiringActivity\(withReason: "[^"]+"\) \{ _ in self\.stopAll\(backgrounded: true\) \}\s*\}/);
+    expect(swiftOf('RadioKit.swift')).toMatch(/goodbyeMs: Int64 = 2_000\n/);
     const modes = (infoPlist.infoPlist?.['UIBackgroundModes'] ?? []) as string[];
     for (const mode of ['bluetooth-central', 'bluetooth-peripheral', 'fetch', 'processing']) expect(modes).not.toContain(mode);
     expect(moduleSwift).toMatch(/OnDestroy \{\s*self\.stopAll\(\)/);
-    expect(moduleSwift).toMatch(/OnAppEntersBackground \{/);
   });
 
   /**
