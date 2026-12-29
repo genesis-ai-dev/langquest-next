@@ -7,7 +7,7 @@ import { encodeMessage, parseMessage } from '../src/nearbyWire';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, memoryNearbyAir, memoryNearbyPair, type MemoryFiles } from '../src/testing/memoryNearbyLink';
 import { STORES, teammate, type Teammate } from './nearbyFixtures';
-import { newTime, record, sessionFor, settled, testPhone, type TestPhone } from './nearbyKit';
+import { LONG, newTime, record, sessionFor, settled, testPhone, type TestPhone } from './nearbyKit';
 
 /**
  * A team's library files between teammates' phones in step 7 (docs/nearby-sync-plan.md 5.12,
@@ -558,9 +558,10 @@ describe.each(STORES)('the files of guides that came in the session (`files-afte
     expect(has(b, fileHash('one'))).toBe(true);
   });
 
-  it('an iPhone that lacks a guide is asked to join one network for the recordings, the guide and its pictures', async () => {
+  // A short recording goes over Bluetooth (2026-12-29), but not when its phone wants what only Wi-Fi carries beside it.
+  it.each([['long', LONG, false], ['short', 0, true]] as const)('an iPhone that lacks a guide is asked to join one network for a %s recording, the guide and its pictures', async (_, size, wantsText) => {
     const guide = guideNaming(...holds(a, 'one', 'two'));
-    await record(a, shelf, 'r1');
+    await record(a, shelf, 'r1', 'u1', size);
     const air = memoryNearbyAir({ time, files: shelf });
     const [ar, br] = [air.radio('a'), air.radio('b')];
     let joins = 0;
@@ -571,7 +572,7 @@ describe.each(STORES)('the files of guides that came in the session (`files-afte
     const pair = memoryNearbyPair({ time, files: shelf, kind: 'bluetooth' });
     const [ra, rb] = await settled<[NearbySessionReport, NearbySessionReport]>(time,
       sessionFor(a, 'i', pair.a, time, { library: libraryHolding([guide], guide), arrange: { radio: ar, radios: android } }).run(),
-      sessionFor(b, 'r', pair.b, time, { library: libraryHolding([], guide), arrange: { radio: br, radios: iphone } }).run());
+      sessionFor(b, 'r', pair.b, time, { library: { ...libraryHolding([], guide), wantsText: async () => wantsText }, arrange: { radio: br, radios: iphone } }).run());
     expect([ra.ended, rb.ended, joins, rb.linkKind]).toEqual([{ how: 'done' }, { how: 'done' }, 1, 'wifi-direct']);
     expect([rb.files.got, rb.libraryFiles!.got]).toEqual([1, 2]);
   });

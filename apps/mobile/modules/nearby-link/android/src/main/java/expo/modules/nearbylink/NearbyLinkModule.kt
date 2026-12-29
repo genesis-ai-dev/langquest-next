@@ -204,7 +204,7 @@ class NearbyLinkModule : Module() {
     }
     AsyncFunction("closeLink") { linkId: String, promise: Promise ->
       run(promise) {
-        try { links.get(linkId).close() } catch (_: NearbyException) {}
+        links.close(linkId)
         null
       }
     }

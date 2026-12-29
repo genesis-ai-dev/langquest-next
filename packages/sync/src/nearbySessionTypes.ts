@@ -428,6 +428,12 @@ export const DOCS_AFTER_FILES_ABILITY = 'docs-after-files';
  */
 export const FILES_AFTER_DOCS_ABILITY = 'files-after-docs';
 /**
+ * This phone moves a few short recordings over the Bluetooth pipe itself (`short-ask`, 2026-12-29), where the only faster
+ * link would ask an iPhone's owner to join a network, or none comes up. Both phones must say it, and both work out alike
+ * whether these are few enough (`shortFilesBytes`): a build that changes that limit needs a new name for this.
+ */
+export const SHORT_FILES_ABILITY = 'short-files';
+/**
  * This phone reads messages packed for the Bluetooth pipe (2026-12-11, nearbyPack.ts): the long ones come to about half
  * their size. Sent packed only over the pipe, and only when both phones name it; an older phone reads one as malformed.
  */

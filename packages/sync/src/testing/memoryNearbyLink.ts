@@ -353,13 +353,11 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
       },
       async sendFile(file) {
         usable();
-        if (!canMoveFiles) throw new Error('this link moves no files');
         const { k, t } = transfer(file.transferId, me);
         await pending<void>((resolve, reject) => { t.send = { uri: file.uri, resolve, reject }; tryMove(k); });
       },
       async receiveFile(file) {
         usable();
-        if (!canMoveFiles) throw new Error('this link moves no files');
         const { k, t } = transfer(file.transferId, them);
         return pending<{ size: number; sha256: string }>((resolve, reject) => { t.receive = { stagingUri: file.stagingUri, maxBytes: file.maxBytes, resolve, reject }; tryMove(k); });
       },
