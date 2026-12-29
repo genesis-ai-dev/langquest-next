@@ -267,13 +267,14 @@ class LinkSession(
    * `byeDrainMs` passes), so nothing is left unread to turn the close into a reset. No goodbye on a
    * link the other side has not proven: a hotspot hands up every connection under one attempt's
    * keys, so one sealed on a stranger's would repeat the real link's nonce under the same key.
+   * The goodbye goes next after a frame being written, and waits `waitMs` for that one at most.
    */
-  fun close() {
+  fun close(waitMs: Long = tune.byeWaitMs) {
     if (!closedHere.compareAndSet(false, true)) return
     state.withLock { changed.signalAll() }
     val s = sealer
     var said = false
-    if (s != null && proven && ended == null && writeLock.tryLock(tune.byeWaitMs, TimeUnit.MILLISECONDS)) {
+    if (s != null && proven && ended == null && writeLock.tryLock(waitMs, TimeUnit.MILLISECONDS)) {
       try {
         transport.output.write(s.seal(Frame.BYE, ByteArray(0)))
         transport.output.flush()
@@ -288,6 +289,18 @@ class LinkSession(
     if (said && r != null && r !== Thread.currentThread()) {
       try { r.join(tune.byeDrainMs.coerceAtLeast(1)) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
     }
+    end(NearbyCode.LINK_CLOSED)
+  }
+
+  /** Waits until this link has ended, for `ms` at most: a second `close` returns at once, while the first still says goodbye. */
+  fun awaitEnd(ms: Long) = state.withLock {
+    var left = TimeUnit.MILLISECONDS.toNanos(ms)
+    while (ended == null && left > 0) left = changed.awaitNanos(left)
+  }
+
+  /** The stream goes now, also under a `close` still saying its goodbye. */
+  fun cut() {
+    closedHere.set(true)
     end(NearbyCode.LINK_CLOSED)
   }
 
@@ -461,6 +474,8 @@ class LinkSession(
     sealedOnly()
     writeLock.withLock {
       ended?.let { throw endedError() }
+      // Its turn came once this side was closing: the goodbye goes before it, or would wait behind every message queued.
+      if (closedHere.get()) throw NearbyException(NearbyCode.LINK_CLOSED, "closed here")
       // Sealed under the lock, so the order of nonces is the order on the wire. A link that ended
       // since the check above has forgotten its keys, and the sealer refuses: the link's own end.
       val bytes = try {

@@ -194,6 +194,27 @@ each time, and takes the app off the screen for a moment to answer even once it
 is allowed (Android 15 did here, the newest 16 did not). It is asked only while
 it is not.
 
+**LangQuest leaves the screen in the middle of a Bluetooth session** (the same
+day and emulators). The native code turns the radios off by itself then, before
+the shared code hears of it, and it took the connection's service down first:
+
+| The phone that was called | The other phone, only waiting for its work |
+| --- | --- |
+| Leaves LangQuest, as it was | Heard nothing in the 10 seconds watched, 4 of 4 |
+| The same, the goodbye said before the radios stop | Knew within 0.6 seconds, 6 of 6 |
+
+Asking Android to end the connection does nothing on the phone that was called:
+Android 16 leaves that to the phone that called. So the goodbye is what tells the
+other phone, and it has to get out. The first version missed one in four with the
+computer busy: the goodbye stood behind every message waiting to be sent and gave
+up after half a second. Now it goes next, after the message being sent; with six
+of 64 KB waiting the other phone knew after 1.3 seconds, where before it heard
+nothing. The phone stops advertising and looking at once, as before, and its
+connections stay about a second longer, two at the most. A search for phones started in that
+second was switched off with the rest (2 of 2 without the guard); it now waits
+for the stop to end (2 of 2). This is in the phones' own code, so **it needs a
+store build**. No iPhone was tried: the simulator has no Bluetooth.
+
 The simulator was wrong in one thing: it let a short message through behind a
 stuck file, where the radios hold it back. Corrected. With that and the new
 limit the room where one walks off takes as long as in section 4, and the
@@ -210,8 +231,14 @@ longest wait in the slowest room in ten is 4.5 minutes, not 4.8.
   the replay, against 4. iOS asks for each new network.
 - **A store build with section 5's two Bluetooth fixes.** Whether text goes
   faster between real phones is then read from their diagnostics.
-- **Leaving LangQuest, or closing it, in the middle of a Bluetooth session**
-  still tells the other phone nothing when the phone left was the one called
-  (3 of 3 on emulators): the native code turns the radios off as the app leaves
-  the screen. Ending the connection there needs a store build.
+- **LangQuest is killed in the middle of a Bluetooth session**: a crash, or
+  Android ending it for memory. It cannot say goodbye, and the phone that called
+  hears nothing (7 of 7 on emulators) and waits out its stall, a minute. Closing it
+  from Android's app switcher takes it off the screen first, so it should say
+  goodbye; that was not tried. The phone that called could notice by itself:
+  Android told it that the other's services had changed (`onServiceChanged`,
+  Android 12 and later), 2 of 2, no more than 2 seconds after the app was killed.
+  LangQuest does not listen for that yet. A phone that changes its advert says the
+  same, so the listener would have to look whether the service is still there.
+  Needs a store build.
 - **A real test with this version**, scored and set beside the one above.

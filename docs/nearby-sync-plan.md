@@ -1484,6 +1484,20 @@ pipe. Before that build the answerer said nothing of a pipe reopened so soon, an
 phone waited `replyMs` for it; and an Android that answered sent 20 bytes at a time, whatever was
 agreed.
 
+How a stop ends the links (`stopAll`, which the native code also runs by itself as LangQuest leaves
+the screen; from the first store build after 2026-12-29). Only the phone that called can end a
+Bluetooth connection: iOS gives the other no way to, and Android 16 leaves it up when the other asks
+(its log: "the central device is responsible to disconnect"). So a stop first ends finding, and
+nobody hears this phone from then on; then every link says its goodbye, all at once and for two
+seconds at most (`LinkRegistry.sayGoodbyes`), and whichever is not done is cut; and only then do the
+pipes' service, the groups and the networks go. A link that is closing sends its goodbye next, after
+the one message being written: those still waiting their turn are refused `LINK_CLOSED`, since
+behind six pages the goodbye ran out of time and was never sent. A `startFind` asked for meanwhile
+waits for the stop to end, or it would be stopped with the rest. An iPhone asks iOS for no extra
+time for this, since nothing here runs in the background (15.3), so a goodbye not yet out when iOS
+freezes the app is lost. Before that build the service went first, so a phone that was called said
+nothing.
+
 The same call says two things of a Wi-Fi link (`NEARBY_LINKS`, from the first store build after
 2026-12-11; section 15.25). `deadAfterMs`, 30 seconds: a link whose other phone gives no sign of
 life for about that long counts as gone. Both phones set TCP keepalive's own times from it (a
@@ -2714,8 +2728,8 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   Bluetooth pipe has closed, its `bye` with it (`pipeGone`): a phone that was called serves its pipe under what finding
   puts on the air, so stopping that at once cut the session with nothing said, and the teammate waited out its stall, a
   minute (Carl's test; the same on two emulators). A session cut so ends within the `bye`'s 2 seconds and the link's own
-  close; one under a clip finishes first, with this phone still on the air meanwhile. Leaving LangQuest still says
-  nothing: the native code turns every radio off as the app leaves the screen, before JavaScript hears of it.
+  close; one under a clip finishes first, with this phone still on the air meanwhile. When LangQuest leaves the
+  screen the native code stops every radio before JavaScript hears of it, and says the goodbyes itself (5.12, `stopAll`).
   `NearbyRoom.ask` clears the asked teammate's back-off,
   so "Try again" on the Map does not wait out the cut it tries again.
 - **A phone's own reasons** (2026-11-30,
