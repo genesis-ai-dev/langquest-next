@@ -39,6 +39,8 @@ export const divideBooksIntoPassages: Tutorial = {
     await page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first().waitFor({ timeout: 120_000 });
     await wholeBible(page);
   },
+  // What other languages say (lines/<language>.json) names the Map tab and the Divide button
+  // with the app's own words in that language.
   steps: [
     {
       screen: 'my_work',
