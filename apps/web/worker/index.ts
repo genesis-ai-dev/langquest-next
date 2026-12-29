@@ -27,6 +27,7 @@ import { githubOidc } from './githubOidc';
 import { languoidDeps } from './languoids';
 import { contentEmailDeps, sendContentEmails } from './contentEmails';
 import { contentDeps, expireContentDeps, expireContentFiles } from './contentRequests';
+import { assistantDeps } from './contentAssistant';
 import { lookAtSources, lookDeps, sourceDeps } from './contentSources';
 import { dblDeps } from './dbl';
 import { filmedDeps } from './tutorialFilmedDeps';
@@ -400,6 +401,8 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     contentRequests: contentDeps(env, profileOf),
     // Its own website, app or API, read for its admin (contentSources.ts).
     contentSources: sourceDeps(env, profileOf),
+    // Writes the rules of its content, while OPENROUTER_API_KEY is set (contentAssistant.ts).
+    contentAssistant: assistantDeps(env, profileOf),
     // The organization export (orgExports.ts, decisions.md 206): an admin asks, the job container builds one zip in R2.
     orgExports: exportDeps(env, profileOf),
     // The filming saying its films are in: the intake starts, and the publish after it (tutorialFilmed.ts, decisions.md 192).

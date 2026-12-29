@@ -2861,3 +2861,28 @@ Expected:
 - Step 4: two study guides and one key word, and all of it is in the app.
 - Step 5: Guides and Words are ticked.
 - Step 6: "Studies · 2 pages", with no key, and the preview has two guides.
+
+### SETUP-099 The assistant: it helps with the first try, changes the content as the admin asks, and stops at the day's limit
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, The assistant). There is an assistant
+only while LangQuest has set its key; the test answers in the assistant's place.
+
+Steps:
+1. "Bring in our own content" → "Upload files". Give a guide whose steps start
+   with "SESSION", and an introduction that names no passage. See the preview.
+2. Tell the assistant to make boxes of the culture lines and to place the
+   introduction. Click "All guides" when it asks.
+3. "Undo this change".
+4. "Is all our content in the app?" → "Ask the assistant about these" → send.
+5. Click "By hand".
+
+Expected:
+- Step 1: "The assistant helps with the first try" is on. The preview has a step
+  for each session, and the assistant says what it did.
+- Step 2: the page shows how much of the content is in the app before and after
+  the change, and says that the organization is near today's limit.
+- Step 3: the content is as it was before.
+- Step 4: the limit is reached. The page says when the assistant starts again,
+  offers the LangQuest team, and has no button to send.
+- Step 5: the rules can still be changed by hand.

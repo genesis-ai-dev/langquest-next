@@ -9,14 +9,16 @@ import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { a11yState } from '../ui/a11yModel';
-import { Card, Chip, ChipWrap, EmptyState, Group, Ico, Row, SectionLabel, Sheet, ShowMore, SmallBtn } from '../ui/kit';
+import { Card, Chip, ChipWrap, EmptyState, GhostBtn, Group, Ico, Row, SectionLabel, Sheet, ShowMore, SmallBtn } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, target } from '../ui/theme';
 import { useLayout } from '../ui/useLayout';
 import { barShares, bringBack, COUNTED, fixFor, leaveOut, setPlace, toPlace } from './ownContentModel';
 import { saveAsFile } from './pickFiles';
+import { limitState } from './assistantModel';
 import { PassageField, TableRules } from './RulesPanel';
+import type { Assistant } from './useAssistant';
 import type { OwnContent } from './useOwnContent';
 import { reasonText } from './words';
 
@@ -80,7 +82,7 @@ function CountBar(props: { by: Count['by']; height: number; on?: CountStatus | n
   );
 }
 
-export function CoverStep(props: { own: OwnContent }) {
+export function CoverStep(props: { own: OwnContent; assistant: Assistant; onAskAssistant: () => void }) {
   const { own } = props;
   const count = own.made!.count;
   const wide = useLayout().contentWidth >= 1000;
@@ -120,6 +122,9 @@ export function CoverStep(props: { own: OwnContent }) {
         <Text style={txt.smMuted}>{t('ownContent.cover.again')}</Text>
       </View>
       <View style={{ flex: wide ? 2 : undefined, gap: space.md }}>
+        {pick.status === 'out' && count.by.out && props.assistant.use && limitState(props.assistant.use) !== 'full' ? (
+          <GhostBtn full={false} icon="sparkle" label={t('ownContent.assistant.askOut')} help={t('ownContent.assistant.askOutHelp')} onPress={props.onAskAssistant} />
+        ) : null}
         <PartsList key={`${pick.status}/${pick.kind ?? ''}`} own={own} count={count} status={pick.status} kind={pick.kind} />
       </View>
     </View>

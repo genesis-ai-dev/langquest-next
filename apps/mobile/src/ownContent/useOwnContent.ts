@@ -21,6 +21,7 @@ import { addGiven, hereUrl, pathOfUrl, takenGuides } from './ownContentModel';
 import { drawable } from './pickFiles';
 import { publishContent, type Holds } from './publishContent';
 import { sourceGet } from './sourceFiles';
+import type { Assistant } from './useAssistant';
 import type { ContentSource } from './sourceModel';
 
 export type Stage = 'choose' | 'online' | 'ask' | 'request' | 'files' | 'reading' | 'preview' | 'cover' | 'publish' | 'done';
@@ -29,7 +30,7 @@ const NO_HASH = '0'.repeat(64);
 /** Files read at a time: a website's pictures each take a moment to arrive. */
 const AT_ONCE = 4;
 
-export function useOwnContent(ctx: Ctx, orgName: string, first: Stage) {
+export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry: Assistant['firstTry']) {
   const lib = useLibrary(ctx);
   const orgId = lib.orgId;
   const [stage, setStage] = useState<Stage>(first);
@@ -47,6 +48,8 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage) {
   // The website or API the files come from.
   const [source, setSource] = useState<string | null>(null);
   const [getting, setGetting] = useState(false);
+  // The files are read, and the assistant looks at samples of them.
+  const [assisted, setAssisted] = useState(false);
   const reading = useRef(0);
 
   const load = useCallback(async () => {
@@ -65,13 +68,19 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage) {
   }, [sets, language]);
 
   const options = useMemo(() => ({ language, source: orgName, pattern: '', versification: NO_HASH }), [language, orgName]);
-  const made = useMemo(() => {
-    if (!rules || !files.length) return null;
-    const built = buildContent(files, rules, names);
+  /** What the rules make of the files, and our count of it. */
+  const make = useCallback((of: SourceFile[], by: ContentRules) => {
+    const built = buildContent(of, by, names);
     const { docs: shown, refused } = takenGuides(contentDocs(built, { ...options, pattern: 'preview', media: (path) => ({ url: hereUrl(path) }) }));
     for (const no of refused) noteExpected('own content guide', new Error(no));
-    return { built, docs: shown, count: countContent(files, rules, built, shown, (r) => pathOfUrl(r?.url)) };
-  }, [files, rules, names, options]);
+    return { built, docs: shown, count: countContent(of, by, built, shown, (r) => pathOfUrl(r?.url)) };
+  }, [names, options]);
+  const made = useMemo(() => (rules && files.length ? make(files, rules) : null), [files, rules, make]);
+
+  // As the rules are when the assistant answers, not when it was asked: the admin can change one meanwhile.
+  const latest = useRef({ files, names, rules: rules ?? emptyRules(language), make });
+  useEffect(() => { latest.current = { files, names, rules: rules ?? emptyRules(language), make }; });
+  const work = useCallback(() => latest.current, []);
 
   /** More files or a folder; an archive is opened. */
   const add = useCallback(async (more: GivenFile[]) => {
@@ -101,17 +110,23 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage) {
     }, AT_ONCE);
     if (reading.current !== mine) return;
     for (const r of parts) { if (!r) continue; all.push(...r.files); for (const [k, v] of r.media) bytes.set(k, v); }
-    const guess = guessRules(all, names, language);
+    let guess = guessRules(all, names, language);
     // Rules given as a file win over the ones chosen from the list.
     const kept = (sent as ContentRules | null) ?? from?.rules;
+    if (!kept && all.length) {
+      setAssisted(true);
+      guess = await firstTry({ files: all, names, rules: guess, make }) ?? guess;
+      setAssisted(false);
+      if (reading.current !== mine) return;
+    }
     setFiles(all);
     setMedia(bytes);
     // Saved rules win; a table they do not know gets rules read off it.
     setRules(kept ? { ...kept, language, tables: [...kept.tables, ...guess.tables.filter((t) => { const f = all.find((x) => x.path === t.files); return f && !tableRuleFor(kept, f); })] } : guess);
     setStage('preview');
-  }, [given, names, language, from]);
+  }, [given, names, language, from, firstTry, make]);
 
-  const stop = useCallback(() => { reading.current++; setGetting(false); setStage(request ? 'request' : source ? 'online' : 'files'); }, [request, source]);
+  const stop = useCallback(() => { reading.current++; setGetting(false); setAssisted(false); setStage(request ? 'request' : source ? 'online' : 'files'); }, [request, source]);
 
   const versifications = useSharedItems('versification', orgId, stage === 'publish');
   const publish = useCallback(async (c: { titles: Partial<Record<Holds, string>>; keep: boolean; share: boolean; offer: boolean; onProgress: (done: number, total: number) => void }) => {
@@ -176,7 +191,7 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage) {
   const forget = useCallback(async (s: SavedRules) => { const { error } = await removeRules(orgId, s.id); if (error) throw new Error(error.message); await load(); }, [orgId, load]);
 
   return {
-    lib, orgId, stage, setStage, given, add, drop, language, setLanguage, files, media, rules: rules ?? emptyRules(language), setRules, made, names, progress, read, stop, saved, from, start, open, bring, getting, source, request, forget, publish, offline,
+    lib, orgId, stage, setStage, given, add, drop, language, setLanguage, files, media, rules: rules ?? emptyRules(language), setRules, made, work, names, progress, assisted, read, stop, saved, from, start, open, bring, getting, source, request, forget, publish, offline,
     ready: stage !== 'publish' || versifications.loaded
   };
 }

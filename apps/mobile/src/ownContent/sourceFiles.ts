@@ -3,16 +3,9 @@
 // and the key never comes here once it is saved.
 import type { Fetched, Get } from '@langquest-next/own-content';
 import { reportsServer } from '../reports/reportsServer';
-import { limitedFetch } from '../server/sessionSafeFetch';
+import { orgCall } from './orgCall';
 
-async function call(orgId: string, id: string, what: string, body?: unknown): Promise<Response> {
-  if (!reportsServer) throw new Error('no server'); // i18n-ignore: for logs
-  const token = await reportsServer.token();
-  if (!token) throw new Error('signed out'); // i18n-ignore: for logs
-  return (reportsServer.fetch ?? limitedFetch)(`${reportsServer.baseUrl}/api/orgs/${encodeURIComponent(orgId)}/content-sources/${id}/${what}`, {
-    method: body === undefined ? 'GET' : 'POST', headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) })
-  });
-}
+const call = (orgId: string, id: string, what: string, body?: unknown) => orgCall(orgId, `content-sources/${id}/${what}`, body);
 
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const TRIES = 4;

@@ -886,7 +886,7 @@ list at that tab. Tutorial videos also shows each app language as a chip
 staff (`supportWaits`: open content reports and whether the oldest is past
 the 24-hour promise, blue checks to decide, organizations' content requests to
 answer, whose card has the files as a ZIP, the day to give, messages with answers
-to tap, and the rules file that makes a request ready to check; what people sent is on User
+to tap, and the rules file that makes a request ready to check, and what the content assistant cost each organization today against its limit, which staff set there; what people sent is on User
 reports, where done messages fold to one line). Nightly tests: each
 nightly as a meter of the suites that passed, and a nightly that did not run
 in 36 hours (`nightlyView`, `STALE_H`). Their sentence says only what the

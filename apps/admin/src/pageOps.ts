@@ -10,6 +10,7 @@
 import { OPS_RENDER_SCRIPT } from './pageOpsRender';
 import { OPS_ACTIONS_SCRIPT } from './pageOpsActions';
 import { OPS_VIDEOS_SCRIPT } from './pageOpsVideos';
+import { ASSISTANT_USE_SCRIPT } from './pageAssistantUse';
 import { CONTENT_REQUESTS_SCRIPT } from './pageContentRequests';
 import { OPS_LOOKUP_SCRIPT } from './pageOpsLookup';
 
@@ -90,7 +91,7 @@ export const OPS_SECTIONS = [
   { id: 'people', title: 'People and organizations', src: 'Counted, never named: accounts, activity, organizations, joining', wide: true },
   { id: 'growth', title: 'New people and who stays', src: 'diag.ops_growth: people by the week they started, from LangQuest v2 or new, and the weeks they used the app, counted every hour (pg_cron langquest-ops-growth)', wide: true },
   { id: 'uploads', title: 'Uploads', src: 'diag.ops_uploads: recordings and files by the day they arrived and the day they were made, each language against its usual week, counted every 10 minutes (pg_cron langquest-ops-uploads)', wide: true },
-  { id: 'support', title: 'Support queue', src: 'Content requests, content reports, suspensions, account deletions, blue checks' },
+  { id: 'support', title: 'Support queue', src: 'Content requests, assistant use, content reports, suspensions, account deletions, blue checks' },
   { id: 'security', title: 'Security and limits', src: 'Global Viewers, limits hit, new credentials' },
   { id: 'expiry', title: 'Expiry dates', src: 'Tokens, Apple certificates and profiles, and dates kept in apps/admin/expiry.json' },
   { id: 'capacity', title: 'Capacity and cost', src: 'Database and R2 growth against the plan, Cloudflare usage this month' },
@@ -114,4 +115,4 @@ export const OPS_SECTIONS = [
  * The operations parts' browser code, in its order: each part uses what the ones before it declare. Each starts and
  * ends with a line break, so the parts join with a blank line between them.
  */
-export const OPS_SCRIPT = [OPS_RENDER_SCRIPT, OPS_ACTIONS_SCRIPT, OPS_VIDEOS_SCRIPT, OPS_LOOKUP_SCRIPT, CONTENT_REQUESTS_SCRIPT].join('');
+export const OPS_SCRIPT = [OPS_RENDER_SCRIPT, OPS_ACTIONS_SCRIPT, OPS_VIDEOS_SCRIPT, OPS_LOOKUP_SCRIPT, CONTENT_REQUESTS_SCRIPT, ASSISTANT_USE_SCRIPT].join('');

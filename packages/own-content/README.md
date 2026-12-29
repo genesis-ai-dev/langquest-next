@@ -23,6 +23,9 @@ sees what is in the app and what is not (`docs/own-content.md`).
   the chosen ones as files, `fingerprint` tells whether they changed. The caller
   gives the way to get an address (`Get`), so this package still has no network.
   The path of each file stays the same on each read, because rules name paths.
+- `assistant.ts` is what the assistant reads (`outline`) and what its answer may change
+  (`withChange`): the rules, never the content. An outline has samples of an
+  organization's work, so it goes nowhere but to the Worker that asks the model.
 - `countContent` looks for the words in the documents that were made, not in
   what the build says it did: a fault in the build shows as red. Do not make it
   trust the trace.

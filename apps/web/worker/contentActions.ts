@@ -5,7 +5,9 @@
  */
 export type ContentAction =
   | { kind: 'content-request'; id: string; do: 'making' | 'say' | 'ready' | 'close'; text: string; due: string | null; answers: string[]; rules: Record<string, unknown> | null }
-  | { kind: 'content-files'; id: string };
+  | { kind: 'content-files'; id: string }
+  /** The assistant's dollars a day for one organization, or for all ('*'); null gives one the limit of all again. */
+  | { kind: 'assistant-limit'; org: string; usd: number | null };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -17,6 +19,11 @@ export const CONTENT_RULES_MAX = 2 * 1024 * 1024;
 export function parseContentAction(input: unknown): ContentAction | null {
   if (typeof input !== 'object' || input === null) return null;
   const a = input as Record<string, unknown>;
+  if (a.kind === 'assistant-limit') {
+    if (typeof a.org !== 'string' || !/^(\*|[\w-]{1,64})$/.test(a.org)) return null;
+    if (a.usd !== null && !(typeof a.usd === 'number' && a.usd >= 0 && a.usd <= 1000)) return null;
+    return a.usd === null && a.org === '*' ? null : { kind: 'assistant-limit', org: a.org, usd: a.usd as number | null };
+  }
   if (typeof a.id !== 'string' || !UUID.test(a.id)) return null;
   const id = a.id.toLowerCase();
   if (a.kind === 'content-files') return { kind: 'content-files', id };
@@ -37,6 +44,8 @@ export function parseContentAction(input: unknown): ContentAction | null {
 export interface ContentActionDeps {
   /** `content_request_staff`: `ok`, or why not. */
   contentRequest(a: Extract<ContentAction, { kind: 'content-request' }>, by: string): Promise<string>;
+  /** `content_assistant_limit_set`: `ok`, or why not. */
+  assistantLimit(org: string, usd: number | null, by: string): Promise<string>;
   /** Links to the request's files, good for hours; null when they are gone. */
   contentFiles(id: string): Promise<string[] | null>;
   record(row: { profileId: string; action: string; target: string; result: 'ok' | 'refused' | 'error'; detail?: string }): Promise<void>;
@@ -51,6 +60,12 @@ export async function actOnContent(deps: ContentActionDeps, by: string, action: 
     const links = await deps.contentFiles(action.id);
     await deps.record({ profileId: by, action: name, target: action.id, result: links ? 'ok' : 'refused', ...(links ? {} : { detail: 'gone' }) });
     return links ? { ok: true, result: 'links', links } : { ok: false, status: 404, error: 'These files are gone.' };
+  }
+  if (action.kind === 'assistant-limit') {
+    const answer = await deps.assistantLimit(action.org, action.usd, by);
+    const set = answer === 'ok';
+    await deps.record({ profileId: by, action: name, target: action.org, result: set ? 'ok' : 'refused', detail: set ? (action.usd === null ? 'same as all' : `$${action.usd} a day`) : answer });
+    return set ? { ok: true, result: 'set' } : { ok: false, status: answer === 'not_found' ? 404 : 400, error: answer === 'not_found' ? 'No organization has that id.' : 'Give an amount from 0 to 1000 dollars.' };
   }
   const answer = await deps.contentRequest(action, by);
   const done = answer === 'ok';

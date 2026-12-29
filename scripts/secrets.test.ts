@@ -136,6 +136,13 @@ describe('secrets', () => {
     expect(read('apps/web/wrangler.jsonc')).not.toMatch(/"required": \[[^\]]*OPS_RUN_GITHUB_TOKEN/);
   });
 
+  it('gives the app Worker the key of the content assistant, only when the file has it', () => {
+    expect(destinations({ ...values, OPENROUTER_API_KEY: 'sk-or' }, 'ref', 'k').workers.app).toMatchObject({ OPENROUTER_API_KEY: 'sk-or' });
+    expect(Object.keys(destinations(values, 'ref', 'k').workers.app)).not.toContain('OPENROUTER_API_KEY');
+    expect(OPTIONAL_KEYS).toContain('OPENROUTER_API_KEY');
+    expect(read('apps/web/wrangler.jsonc')).not.toMatch(/"required": \[[^\]]*OPENROUTER_API_KEY/);
+  });
+
   it('gives GitHub the Gemini key for the nightly filming and the Claude token for the nightly look and frame check, and nothing else', () => {
     expect(destinations({ ...values, GEMINI_API_KEY: 'g' }, 'ref', 'k').github).toEqual({ GEMINI_API_KEY: 'g' });
     expect(destinations({ ...values, GEMINI_API_KEY: 'g', CLAUDE_CODE_OAUTH_TOKEN: 'sk-oat' }, 'ref', 'k').github)

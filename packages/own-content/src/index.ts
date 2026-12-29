@@ -10,3 +10,4 @@ export { countContent, countGroups, COUNT_KINDS, type Count, type CountedPart, t
 export { crc32 } from './crc32';
 export { plainWords, sameWords } from './inline';
 export { addressOf, eachInOrder, fingerprint, gather, hostOf, look, SourceError, type Fetched, type Get, type Looked, type SourceList } from './online';
+export { outline, OUTLINE_CHARS, withChange, type RulesChange } from './assistant';

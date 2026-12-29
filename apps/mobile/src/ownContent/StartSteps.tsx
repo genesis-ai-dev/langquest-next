@@ -8,8 +8,9 @@ import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { formatBytes, formatDay } from '../i18n/format';
 import { LanguageField } from '../reference/LanguageField';
+import { AssistantSwitch } from './AssistantPanel';
 import type { SavedRules } from '../server/ownContent';
-import { Banner, Card, Group, GhostBtn, IconBtn, PrimaryBtn, ProgressBar, Row, SectionLabel, SmallBtn } from '../ui/kit';
+import { Banner, Card, Group, GhostBtn, IconBtn, MovingBar, PrimaryBtn, ProgressBar, Row, SectionLabel, SmallBtn } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, withAlpha } from '../ui/theme';
@@ -17,6 +18,7 @@ import { givenBytes, givenGroups } from './ownContentModel';
 import { droppedFiles, pickFiles } from './pickFiles';
 import { requestLine } from './requestWords';
 import { shownSources, stateOf, type ContentSource } from './sourceModel';
+import type { Assistant } from './useAssistant';
 import type { ContentRequests } from './useContentRequests';
 import type { OwnContent } from './useOwnContent';
 import type { Sources } from './useSources';
@@ -171,12 +173,13 @@ export function GiveFiles(props: { own: OwnContent; toast: (message: string, ton
   );
 }
 
-export function FilesStep(props: { own: OwnContent; toast: (message: string, tone?: 'problem') => void }) {
+export function FilesStep(props: { own: OwnContent; assistant: Assistant; toast: (message: string, tone?: 'problem') => void }) {
   const { own } = props;
   return (
     <>
       <GiveFiles own={own} toast={props.toast} />
       <Card><LanguageField label={t('ownContent.give.language')} value={own.language} onChange={own.setLanguage} /></Card>
+      <AssistantSwitch own={own} assistant={props.assistant} />
     </>
   );
 }
@@ -185,8 +188,19 @@ export function FilesFooter(props: { own: OwnContent }) {
   return <PrimaryBtn icon="eye" label={t('ownContent.give.preview')} help={t('ownContent.give.previewHelp')} disabled={!props.own.given.length} onPress={() => void props.own.read()} />;
 }
 
-export function ReadingStep(props: { own: OwnContent }) {
+export function ReadingStep(props: { own: OwnContent; assistant: Assistant }) {
   const { done, total } = props.own.progress;
+  if (props.own.assisted && props.assistant.busy) {
+    return (
+      <Card>
+        <View style={{ gap: space.md }}>
+          <Text style={txt.h3}>{t('ownContent.assistant.looks')}</Text>
+          <MovingBar color={C.primary} />
+          <GhostBtn full={false} label={t('ownContent.assistant.skip')} help={t('ownContent.assistant.skipHelp')} onPress={props.assistant.skip} />
+        </View>
+      </Card>
+    );
+  }
   return (
     <Card>
       <View style={{ gap: space.md }}>

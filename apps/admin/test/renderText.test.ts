@@ -1,3 +1,4 @@
+import { ASSISTANT_USE_LOGIC } from '../src/pageAssistantUse';
 import { CONTENT_REQUESTS_LOGIC } from '../src/pageContentRequests';
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
@@ -28,6 +29,7 @@ const HELPERS = [
   between(html, 'function storeCardId(lane, title) {', '\n'),
   between(html, 'function nearbyTotals(d) {', '\n}\n') + '\n}',
   between(html, 'const SQLSTATE = ', '\n'),
+  between(html, 'const wcls = ', '\n'),
   // A message folds to its line as a user issue's card does (pageIssues.ts foldCard), so its words go through the real one.
   between(html, 'function foldCard(c, attrs, pill, body) {', '\n}\n') + '\n}',
   'const issueOpen = new Set();'
@@ -54,6 +56,7 @@ const draw = new Function(`
   ${REPORT_MARKS_SCRIPT}
   ${RENDER_SCRIPT}
   ${CONTENT_REQUESTS_LOGIC}
+  ${ASSISTANT_USE_LOGIC}
   ${OPS_RENDER_SCRIPT}
   return { RENDER, plan: (p) => { planned = p; } };
 `)() as { RENDER: Record<string, (d: unknown, now?: unknown) => string>; plan: (p: unknown) => void };
@@ -232,6 +235,7 @@ const cases = (): Case[] => [
       country: t('support.lang.country'), links: 1, createdAt: AT, status: 'waiting', foundCode: t('support.lang.foundCode'), decidedAt: AT }],
     contentRequests: [{ id: t('support.content.id'), orgId: 'o', orgName: t('support.content.orgName'), what: t('support.content.what'), files: 3, bytes: 2048, status: 'making', dueOn: '2027-01-07', sentAt: AT, endedAt: null,
       hasRules: false, filesGone: false, messages: [{ fromTeam: false, body: t('support.content.body'), step: null, dueOn: null, answers: [t('support.content.answer')], at: AT }] }],
+    assistant: { limit: 5, again: AT, faults: {}, orgs: [{ orgId: t('support.assistant.orgId'), orgName: t('support.assistant.orgName'), used: 4.5, limit: 5, month: 9, answers: 3, own: true }] },
     deletions: [{ week: t('support.deletions.week'), n: 1 }],
     actions: [{ at: AT, profileId: t('support.actions.profileId'), action: t('support.actions.action'), target: cut('support.actions.target'), result: t('support.actions.result'), detail: t('support.actions.detail') }]
   }],

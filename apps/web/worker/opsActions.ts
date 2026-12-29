@@ -311,7 +311,7 @@ export function parseAction(input: unknown): Action | null {
   if (kind === 'roadmap-item' || kind === 'roadmap-suggestion') return parseRoadmapAction(input);
   if (kind === 'map-save' || kind === 'map-remove') return parseMapAction(input);
   if (kind === 'report-mark' || kind === 'report-issue') return parseReportAction(input);
-  if (kind === 'content-request' || kind === 'content-files') return parseContentAction(input);
+  if (kind === 'content-request' || kind === 'content-files' || kind === 'assistant-limit') return parseContentAction(input);
   const a = input as { kind?: unknown; id?: unknown; status?: unknown; key?: unknown; profile?: unknown; ok?: unknown; askFirst?: unknown };
   if (a.kind === 'feedback' && typeof a.id === 'string' && UUID.test(a.id) && (a.status === 'new' || a.status === 'seen' || a.status === 'done')) {
     return { kind: 'feedback', id: a.id, status: a.status };
@@ -461,7 +461,7 @@ export function parseAction(input: unknown): Action | null {
  * list to this one.
  */
 export const ACTION_NAMES = [
-  'agent_lesson_remove', 'card_question', 'content_close', 'content_files', 'content_making', 'content_ready', 'content_say', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'forward_add', 'forward_remove', 'issue_change', 'issue_claim', 'issue_close', 'issue_comment',
+  'agent_lesson_remove', 'assistant_limit', 'card_question', 'content_close', 'content_files', 'content_making', 'content_ready', 'content_say', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'forward_add', 'forward_remove', 'issue_change', 'issue_claim', 'issue_close', 'issue_comment',
   'issue_info', 'issue_new', 'issue_release', 'issue_states', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'map_remove', 'map_save', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
   'reply_none', 'reply_open', 'reply_posted', 'report_archived', 'report_in_progress', 'report_issue', 'report_open', 'report_resolved', 'roadmap_item', 'roadmap_suggestion', 'run_job', 'suggestion_accepted',
   'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_film', 'tutorial_look', 'tutorial_note', 'tutorial_setting', 'tutorials_publish', 'user_issue_note',
@@ -513,6 +513,7 @@ function nameOf(action: Action): { name: ActionName; target: string } {
     case 'roadmap-suggestion': return { name: 'roadmap_suggestion', target: action.id };
     case 'content-request': return { name: `content_${action.do}`, target: action.id };
     case 'content-files': return { name: 'content_files', target: action.id };
+    case 'assistant-limit': return { name: 'assistant_limit', target: action.org };
     case 'report-mark': return { name: `report_${action.mark}`, target: `${action.source}:${action.id}` };
     case 'report-issue': return { name: 'report_issue', target: `${action.source}:${action.id}` };
     default: return { name: NAMES[action.kind], target: 'youtube' };
@@ -545,7 +546,7 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
   try {
     if (action.kind === 'team-ask') return await sendToTeam(deps, who.profileId, action);
     if (action.kind === 'report-mark' || action.kind === 'report-issue') return await actOnReport(deps, who.profileId, action, name, target);
-    if (action.kind === 'content-request' || action.kind === 'content-files') return await actOnContent(deps, who.profileId, action, name);
+    if (action.kind === 'content-request' || action.kind === 'content-files' || action.kind === 'assistant-limit') return await actOnContent(deps, who.profileId, action, name);
     if (action.kind === 'roadmap-item') {
       const id = await deps.saveRoadmapItem(action, who.profileId);
       await deps.record({ profileId: who.profileId, action: name, target, result: id ? 'ok' : 'refused', detail: id ? `${action.id ? 'saved' : 'made'}:${action.state}` : 'not_found' });
@@ -1023,6 +1024,11 @@ export function actionDeps(env: Env): ActionDeps {
     decideRoadmapSuggestion: async (id, decision, item, by) => {
       const { data, error } = await db().rpc('ops_roadmap_suggestion_decide', { p_id: id, p_decision: decision, p_item: item, p_by: by });
       if (error) throw new Error(`ops_roadmap_suggestion_decide: ${error.message}`);
+      return String(data);
+    },
+    assistantLimit: async (org, usd, by) => {
+      const { data, error } = await db().rpc('content_assistant_limit_set', { p_org: org, p_usd: usd, p_by: by });
+      if (error) throw new Error(`content_assistant_limit_set: ${error.message}`);
       return String(data);
     },
     contentRequest: async (a, by) => {
