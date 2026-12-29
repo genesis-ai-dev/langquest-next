@@ -2903,7 +2903,7 @@
       "termsTitle": "Sharuɗɗan Amfani",
       "updated": "An sabunta {{date}}",
       "intro": "LangQuest na tawagogin fassara ne don naɗawa, yin bita da tsara aikinsu. Ta buɗe asusu ko shiga, kun yarda da waɗannan sharuɗɗa. Dole ne ku kai shekara 18 ko fiye. Ku yi amfani da asusunku kuma ku ɓoye kalmar sirrinku.",
-      "yourWork": "Abin da kuka naɗa da rubutawa wani ɓangare ne na aikin ƙungiyarku, ana raba shi a ƙarƙashin lasisinta. Membobin ƙungiyarku za su iya ganinsa.",
+      "yourWork": "Abin da kuka naɗa da rubutawa wani ɓangare ne na aikin ƙungiyarku. Membobin ƙungiyarku za su iya ganinsa. Lasisin ya shafi aikin da ƙungiyarku ta miƙa ko ta wallafa kaɗai. Bai shafi daftarori, bitoci, sharhi, saƙonnin murya ko sunayen mutane ba.",
       "licenses": "Littattafai Masu Tsarki da sauran abubuwan taimako a LangQuest suna da nasu lasisi. Ku ne ke da alhakin bin lasisin kowanne da kuke amfani da shi.",
       "notAllowedTitle": "Ba a yarda ba",
       "notAllowedLead": "Kada ku naɗa, rubuta ko raba:",
@@ -4611,7 +4611,7 @@
       }
     },
     "license": {
-      "subChoose": "Wa zai iya amfani da abin da tawagarku take naɗawa da rubutawa. Kuna iya buɗe shi daga baya, amma ba za ku iya sake rufe shi ba.",
+      "subChoose": "Wa zai iya amfani da aikin da tawagarku ta miƙa ko ta wallafa. Ba a haɗa da daftarori, bitoci da saƙonnin murya ba. Kuna iya buɗe aikin daga baya, amma ba za ku iya sake rufe shi ba.",
       "subOpen": "Buɗewa na din-din-din ne: duk wanda ya kwafi aikinku zai riƙe waɗannan sharuɗɗa.",
       "subView": "Sharuɗɗan da ƙungiyarku take raba naɗe-naɗe da rubuce-rubucenta a ƙarƙashinsu.",
       "use": "Yi amfani da wannan lasisi",
