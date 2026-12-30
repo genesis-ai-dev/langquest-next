@@ -21,7 +21,7 @@ export const SCREEN_TUTORIALS: Readonly<Record<string, readonly string[]>> = {
   language_home: ['group-languages-into-a-cluster', 'show-a-language-to-the-public', 'how-langquest-works', 'the-path-of-a-passage'],
   map_home: ['follow-a-language', 'move-a-passage-along', 'find-your-way-around', 'follow-progress-as-a-viewer', 'ask-someone', 'back-translate-a-passage', 'consultant-check', 'edit-a-finished-version', 'report-or-block-someone', 'something-else', 'study-a-passage', 'versions-and-history', 'the-path-of-a-passage', 'how-langquest-works'],
   members_list: ['change-a-role', 'how-langquest-works'],
-  my_work: ['find-your-way-around', 'use-the-help', 'work-without-internet', 'answer-feedback', 'get-a-language-ready', 'record-a-passage', 'create-your-account-and-look-around', 'how-langquest-works', 'the-path-of-a-passage'],
+  my_work: ['use-the-help', 'find-your-way-around', 'work-without-internet', 'answer-feedback', 'get-a-language-ready', 'record-a-passage', 'create-your-account-and-look-around', 'how-langquest-works', 'the-path-of-a-passage'],
   new_language: ['add-a-language'],
   org_home: ['get-the-blue-check', 'group-languages-into-a-cluster', 'bring-in-your-own-material', 'invite-your-team', 'make-a-role'],
   org_switcher: ['your-account'],
