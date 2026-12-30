@@ -10,7 +10,7 @@ import type { Tutorial } from './tutorial';
 import { APP_LINK } from './playlists';
 import { recordAPassage } from './record-a-passage';
 import { button, id, shows, toastGone } from './workspace';
-import { uiText } from './ui';
+import { uiPattern, uiText } from './ui';
 import { clientAs, send, type UiWorld } from '../ui/fixture';
 import { offerGuide } from '../ui/study-helpers';
 import type { SyncClient } from '@langquest-next/sync';
@@ -327,8 +327,17 @@ export const howLangQuestWorks: Tutorial = {
     },
     {
       screen: 'workspace',
+      // The whole card of the Bible and the verses below it (record-a-passage has the reasons).
+      part: (page) => [
+        page.getByRole('button', { name: uiPattern('recording.player.playTitle') }).locator('visible=true').first().locator('xpath=../..'),
+        page.getByText(/Go tell that fox/).locator('visible=true').first()
+      ],
+      say: 'The Bible is at the top, to read or to hear.'
+    },
+    {
+      screen: 'workspace',
       part: (page) => id(page, 'record-button'),
-      say: 'The Bible is at the top, to read or to hear. The translator taps the red button and speaks.',
+      say: 'The translator taps the red button and speaks.',
       tap: true,
       speak: 0
     },
