@@ -137,13 +137,15 @@ export async function offerGuide(world: UiWorld, passage: string, ref: string): 
   const examples = await read<CollectionDoc>(shared.find((r) => r.item_id === 'langquest.examples.eng')!.latest_hash);
   const example = await read<StudyDoc>(examples.entries.find((e) => /^LUK 15:11/.test(e.ref))!.doc);
   const guide = await put({ ...example, title: passage, ref, steps: example.steps.map((s) => ({ ...s, text: s.text.replaceAll('Luke 15:11–32', passage) })) });
+  // The app writes "study guides" after the name ("Luke study guides").
+  const guidesName = passage.split(' ')[0]!;
   const docHash = await put({
-    format: 'collection@1', title: 'Study guides', description: passage, language: 'eng', versification: examples.versification,
+    format: 'collection@1', title: guidesName, description: passage, language: 'eng', versification: examples.versification,
     entries: [{ ref, title: passage, doc: guide }], deps: []
   });
   const org = await clientAs(world, 'ADMIN', 'org') as SyncClient<OrgState>;
   await org.appendMany([
-    { id: randomUUID(), type: 'v1.LibraryItemDefined', payload: { itemId: ITEM_GUIDES, kind: 'material', name: 'Study guides', description: passage } },
+    { id: randomUUID(), type: 'v1.LibraryItemDefined', payload: { itemId: ITEM_GUIDES, kind: 'material', name: guidesName, description: passage } },
     { id: randomUUID(), type: 'v1.LibraryVersionPublished', payload: { itemId: ITEM_GUIDES, kind: 'material', docHash } }
   ] as never);
   await send(org as SyncClient<unknown>, 'ADMIN offers a study guide');
