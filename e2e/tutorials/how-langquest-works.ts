@@ -363,7 +363,11 @@ export const howLangQuestWorks: Tutorial = {
       screen: 'workspace',
       part: (page) => button(page, uiText('recording.recorder.leave')),
       tap: true,
-      until: (page) => shows(page, 'publish-button'),
+      // Both parts, not only the button under them: the parts reach the list one after the other, and the next line showed one of two.
+      until: async (page) => {
+        await shows(page, 'publish-button');
+        await page.getByTestId('part-grip').locator('visible=true').nth(1).waitFor({ timeout: 30_000 });
+      },
       stay: 0.8
     },
     {
