@@ -42,3 +42,11 @@ Reverse if: YouTube stops making links in descriptions clickable for these
 channels; or YouTube lets a channel put a link to another video on the video
 itself through its API (cards and end screens can be set by hand only), and
 that link serves the viewer better than the description.
+
+Amended (2026-12-30, Caleb Koster): a line that sends the viewer to more than
+two videos may say what they show instead of counting them ("To find out how
+to create your own account, review a translated passage, and more, see the
+videos linked in the description below."). Caleb asked for this at the end of
+"How LangQuest works": the titles read aloud do not tell a new viewer what
+they get. The description still lists each video with its link, and the line
+still ends with where the links are.

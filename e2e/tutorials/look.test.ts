@@ -169,7 +169,7 @@ describe('a video on YouTube', () => {
         }
         if (!step.videos) continue;
         expect(step.say, where).toMatch(/linked in the description below\.$/);
-        // One or two videos are named by their titles. More are counted, not listed: the description lists them.
+        // One or two videos are named by their titles. More are counted, or the line says what they show: the description lists them.
         if (step.videos.length <= 2) for (const id of step.videos) expect(step.say, where).toContain(`'${out[id]?.title}'`);
         for (const id of step.videos) {
           const named = out[id];
@@ -193,6 +193,7 @@ describe('a video on YouTube', () => {
     }
     expect(videosNamed(TUTORIALS['the-path-of-a-passage']!)).toEqual(['record-a-passage', 'finish-and-ask-for-a-check', 'do-a-check', 'answer-feedback']);
     expect(videosNamed(TUTORIALS['create-your-account-and-look-around']!)).toEqual(['start-an-organization', 'record-a-passage', 'do-a-check']);
+    expect(videosNamed(TUTORIALS['how-langquest-works']!)).toEqual(['create-your-account-and-look-around', 'start-an-organization', 'record-a-passage', 'do-a-check', 'the-path-of-a-passage']);
     expect(videosNamed(TUTORIALS['do-a-check']!)).toEqual([]);
   });
 

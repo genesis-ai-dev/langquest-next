@@ -118,6 +118,37 @@ export async function offerStudyWorld(world: UiWorld): Promise<void> {
   await send(org as SyncClient<unknown>, 'ADMIN offers the study tests\' guides and Bible');
 }
 
+/**
+ * Give the organization a study guide for a passage of its own: LangQuest's example guide for Luke 15:11-32, with this
+ * passage's name in it, as a filmed world needs (e2e/tutorials). `ref` is as a guide writes it ("LUK 13:31-35").
+ */
+export async function offerGuide(world: UiWorld, passage: string, ref: string): Promise<void> {
+  const { sb } = await signIn(world, 'ADMIN');
+  const rpc = async <T>(fn: string, args: Record<string, unknown>): Promise<T> => {
+    const { data, error } = await sb.rpc(fn, args);
+    if (error) throw new Error(`${fn}: ${error.message}`);
+    return data as T;
+  };
+  const read = async <T extends LibraryDoc>(hash: string): Promise<T> =>
+    JSON.parse((await rpc<Row[]>('library_get_documents', { p_org: world.orgId, p_hashes: [hash] }))[0]!.body) as T;
+  const put = (doc: LibraryDoc) => rpc<string>('library_put_document', { p_org: world.orgId, p_body: canonicalJson(withDeps(doc)) });
+
+  const shared = await rpc<Shared[]>('library_shared_items', { p_kind: 'material', p_query: null, p_limit: 500, p_offset: 0 });
+  const examples = await read<CollectionDoc>(shared.find((r) => r.item_id === 'langquest.examples.eng')!.latest_hash);
+  const example = await read<StudyDoc>(examples.entries.find((e) => /^LUK 15:11/.test(e.ref))!.doc);
+  const guide = await put({ ...example, title: passage, ref, steps: example.steps.map((s) => ({ ...s, text: s.text.replaceAll('Luke 15:11–32', passage) })) });
+  const docHash = await put({
+    format: 'collection@1', title: 'Study guides', description: passage, language: 'eng', versification: examples.versification,
+    entries: [{ ref, title: passage, doc: guide }], deps: []
+  });
+  const org = await clientAs(world, 'ADMIN', 'org') as SyncClient<OrgState>;
+  await org.appendMany([
+    { id: randomUUID(), type: 'v1.LibraryItemDefined', payload: { itemId: ITEM_GUIDES, kind: 'material', name: 'Study guides', description: passage } },
+    { id: randomUUID(), type: 'v1.LibraryVersionPublished', payload: { itemId: ITEM_GUIDES, kind: 'material', docHash } }
+  ] as never);
+  await send(org as SyncClient<unknown>, 'ADMIN offers a study guide');
+}
+
 /** ADMIN publishes the study tests' guides again, with the words of Luke's first step changed, as the guide editor does. */
 export async function republishStudy(world: UiWorld, change: (text: string) => string): Promise<void> {
   const { sb } = await signIn(world, 'ADMIN');

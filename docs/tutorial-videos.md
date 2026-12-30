@@ -32,7 +32,7 @@ the videos that its line names (`videos: ['start-an-organization']`), and the
 video's description on YouTube links each one
 (`docs/decisions/2026-11-19-a-video-links-the-videos-it-names.md`). A line
 that names more than two videos counts them ("Four videos show each part")
-and the description lists them. A video names only videos that exist:
+or says what they show, and the description lists them. A video names only videos that exist:
 `look.test.ts` holds all of this, in every language's lines too.
 
 ## Making them
