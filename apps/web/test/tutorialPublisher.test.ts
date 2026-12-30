@@ -222,6 +222,15 @@ describe('the publish job', () => {
     expect(d.marks).toEqual(['a video000001', 'b failed youtube_quotaExceeded']);
   });
 
+  it('goes on past 100 videos when YouTube allows more, until YouTube refuses or none is left', async () => {
+    // The run has no most of its own, so a larger allowance from Google is used in full with no change here (decision 180, amended).
+    const many = Array.from({ length: 130 }, (_, i) => video(`v${i}`));
+    const more = youtube({ uploads: 120, perChannel: 1_000 });
+    expect(await publishTutorials(deps(many, more).deps, fresh())).toMatchObject({ due: 121, published: 120, failed: 1, outOfQuota: true });
+    const all = youtube({ uploads: 1_000, perChannel: 1_000 });
+    expect(await publishTutorials(deps(many, all).deps, fresh())).toMatchObject({ due: 130, published: 130, failed: 0, outOfQuota: false });
+  });
+
   it('fails only the one video on a rate limit that passes in moments, and goes on with the rest', async () => {
     // A short rate limit is not the project's day: the videos after it, on every channel, still go up.
     const yt = youtube({ rateLimited: 1 });
