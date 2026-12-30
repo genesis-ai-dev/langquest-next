@@ -5,6 +5,7 @@ import { page } from '../src/page';
 import { OPS_RENDER_SCRIPT } from '../src/pageOpsRender';
 import { RENDER_SCRIPT } from '../src/pageRender';
 import { REPORT_LOGIC, REPORT_MARKS_SCRIPT } from '../src/pageReports';
+import { TEAM_EMAILS_LOGIC } from '../src/pageTeamEmails';
 
 // Every part of the dashboard draws what came from outside as text, never as page code (LAN-503): feedback, store
 // reviews, crash causes, error names, organization and language names, a job's error. Each part is drawn here with a
@@ -57,6 +58,7 @@ const draw = new Function(`
   ${RENDER_SCRIPT}
   ${CONTENT_REQUESTS_LOGIC}
   ${ASSISTANT_USE_LOGIC}
+  ${TEAM_EMAILS_LOGIC}
   ${OPS_RENDER_SCRIPT}
   return { RENDER, plan: (p) => { planned = p; } };
 `)() as { RENDER: Record<string, (d: unknown, now?: unknown) => string>; plan: (p: unknown) => void };

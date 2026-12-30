@@ -1096,6 +1096,20 @@ export interface Forwarding {
   sent: number;
   failed: { kind: EmailKind; at: string; error: string | null; tries: number; partly: boolean }[];
 }
+/**
+ * diag.ops_forward_history(): the emails to one address, or of one kind, the newest 200 of the last year
+ * (docs/decisions/2026-12-30-each-email-to-the-team-is-kept-for-its-history.md). title: what it was about, null when
+ * the thing itself is deleted; error: why it did not go.
+ */
+export interface EmailHistory { total: number; sends: { kind: EmailKind; to: string; at: string; error: string | null; title: string | null }[] }
+/** What a history asks for: one address or one kind; null for anything else. */
+export function historyAsk(params: URLSearchParams): { to: string | null; kind: EmailKind | null } | null {
+  const to = params.get('to'), kind = params.get('kind');
+  if (to !== null) return kind === null && to.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(to) ? { to, kind: null } : null;
+  return isEmailKind(kind) ? { to: null, kind } : null;
+}
+export const emailHistory = (query: Query, ask: { to: string | null; kind: EmailKind | null }) =>
+  query<EmailHistory>("select diag.ops_forward_history(nullif($1::text, ''), nullif($2::text, '')) as v", [ask.to ?? '', ask.kind ?? '']);
 /** What an address got before it had checkmarks (migration 20261229213000_team_emails.sql). */
 const KINDS_BEFORE: EmailKind[] = ['feedback', 'email'];
 export function forwardingAlerts(f: Forwarding): Alert[] {
