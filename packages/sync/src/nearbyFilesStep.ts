@@ -2,11 +2,14 @@ import type { LibraryFile } from '@langquest-next/core';
 import { base64urlEncode, bytesToHex, libraryLinkFormat, NEARBY_HOLDINGS_MAX_FILES, utf8Encode, type Holdings, type WantedFile } from '@langquest-next/core/nearby';
 import { libraryFilesNamed } from './nearbyCopy';
 import { nearbyCodeOf } from './nearbyDiagCodes';
+import { nearbyLibraryKeyOf, nearbyLibraryListOf } from './nearbyKeep';
 import type { NearbyCrypto } from './nearbyLink';
 import type { NearbySessionTunables } from './nearbySessionOptions';
-import { FILES_AFTER_DOCS_ABILITY, JOIN_WORK_SET_ABILITY, LIB_HELD_SIZES_ABILITY, LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, UNITS_HELD_ABILITY, type NearbyFileMoves } from './nearbySessionTypes';
+import { FILES_AFTER_DOCS_ABILITY, JOIN_WORK_SET_ABILITY, LIB_HELD_SIZES_ABILITY, LIBRARY_FILES_ABILITY, LIBRARY_LIST_ABILITY, LINKS_REFUSED_ABILITY, UNITS_HELD_ABILITY, type NearbyFileMoves } from './nearbySessionTypes';
 import { HeardBye, isDrop, SayBye, type NearbyStepWire } from './nearbyStep';
-import { NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_LINKS_REFUSED_MAX, NEARBY_UNITS_HELD_MAX, NEARBY_UNITS_HELD_MESSAGE } from './nearbyWire';
+import {
+  NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_LIBRARY_LIST_MAX, NEARBY_LIBRARY_LIST_MESSAGE, NEARBY_LINKS_REFUSED_MAX, NEARBY_UNITS_HELD_MAX, NEARBY_UNITS_HELD_MESSAGE, type Message
+} from './nearbyWire';
 
 /** No file asked for by the person (`NearbyFileMoves.asked`). */
 const NONE_ASKED: ReadonlySet<string> = new Set();
@@ -37,7 +40,8 @@ export async function libraryLinkKey(sha256: NearbyCrypto['sha256'], url: string
 const validSize = (n: number | undefined): number => (typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : 0);
 
 /**
- * A session's step 7 (docs/nearby-sync-plan.md 5.6): the library files each phone holds, then recordings, library files
+ * What each phone holds of the library, said on any link (`lib-list`), then a session's step 7
+ * (docs/nearby-sync-plan.md 5.6): the library files each phone holds, then recordings, library files
  * and backups asked for and served at once, within the session's limit of file bytes; and after `done`, the passages each
  * holds whole (`units-held`).
  */
@@ -47,6 +51,10 @@ export class NearbyFilesStep {
   /** The addresses its documents name, by the SHA-256 of each (`lib-held` and `file-ask` carry that). */
   private libraryLinks: Map<string, string> | null = null;
   private readonly theirLibrary = new Set<string>();
+  /** All the library files the other holds, by the start of each key, as this session said it or found it unchanged (`lib-list`); null where it did not. */
+  private theirList: ReadonlySet<string> | null = null;
+  /** What this phone held as it said its list (`NearbyFileMoves.fingerprint`). */
+  private filesAsListed: string | undefined;
   /**
    * All the other's `lib-held` named, with each one's size where it said (0 where not), and the addresses it said were
    * refused: this phone's documents name more of them once the rest of the documents came (`files-after-docs`).
@@ -108,6 +116,108 @@ export class NearbyFilesStep {
     return !!opt.files?.reference && !!opt.library && this.wire.myCan().includes(LIBRARY_FILES_ABILITY) && !!this.wire.theirHello()?.can.includes(LIBRARY_FILES_ABILITY);
   }
 
+  /** Both phones say what they hold of the library on any link (`lib-list`). */
+  saysLists(): boolean {
+    return this.wire.myCan().includes(LIBRARY_LIST_ABILITY) && !!this.wire.theirHello()?.can.includes(LIBRARY_LIST_ABILITY);
+  }
+
+  /**
+   * After the events and before `wants`, with `lib-list` (2026-12-29): each phone says a fingerprint of all the library files
+   * it holds and of the list it keeps of the other's, and then, only where the two differ, its list. So a phone knows what a
+   * teammate's holds though the two never needed the link that moves files, and what it wants of it is only what that phone
+   * can bring (`mayBring`). All of it is kept, not only what this phone's documents name now: documents that come later name
+   * more, and a list that stands is not said again. `theirPrint` reads the other's fingerprint, answering its last asks.
+   */
+  async listStep(theirPrint: () => Promise<Extract<Message, { t: 'lib-print' }>>): Promise<void> {
+    const opt = this.wire.opt();
+    const key = this.wire.report.peer!.installKey;
+    const { mine, print, kept } = await this.wire.local(async () => {
+      this.filesAsListed = opt.files!.fingerprint?.();
+      const { links, hashesHere, keysHere } = await this.libraryHere();
+      const sizes = await this.sizesHere(links, hashesHere, keysHere);
+      const held = [...hashesHere, ...keysHere];
+      const list = nearbyLibraryListOf(held, (i) => sizes.get(held[i]!));
+      const text = list.files.map((f, i) => `${f}:${list.sizes[i]!}`).join('\n');
+      return {
+        mine: list, print: list.files.length > NEARBY_LIBRARY_LIST_MAX ? '' : nearbyLibraryKeyOf(bytesToHex(await this.wire.crypto.sha256(utf8Encode(text)))),
+        kept: (await opt.keep.libraryHeld!()).find((l) => l.key === key)
+      };
+    });
+    const [, theirs] = await Promise.all([this.wire.send({ t: 'lib-print', mine: print, yours: kept?.print ?? '' }), theirPrint()]);
+    const sending = async () => {
+      if (print === '' || theirs.yours === print) return;
+      for (let i = 0; i === 0 || i < mine.files.length; i += NEARBY_LIBRARY_LIST_MESSAGE) {
+        const to = i + NEARBY_LIBRARY_LIST_MESSAGE;
+        await this.wire.send({ t: 'lib-list', files: mine.files.slice(i, to), sizes: mine.sizes.slice(i, to), more: to < mine.files.length });
+      }
+    };
+    const reading = async (): Promise<{ files: readonly string[]; sizes?: readonly number[] } | null> => {
+      if (theirs.mine === '') return null;
+      if (kept?.print === theirs.mine) return kept;
+      const files: string[] = [];
+      const sizes: number[] = [];
+      for (;;) {
+        const m = await this.wire.expect('lib-list');
+        files.push(...m.files);
+        sizes.push(...m.sizes);
+        if (files.length > NEARBY_LIBRARY_LIST_MAX) throw new SayBye('protocol', 'too many library files');
+        if (!m.more) return { files, sizes };
+      }
+    };
+    const [, heard] = await Promise.all([sending(), reading()]);
+    const said = { held: mine.files.length, theirs: 0, got: 0, served: 0, short: 0 };
+    this.wire.report.libraryFiles = said;
+    if (!heard) return;
+    const list = new Set(heard.files);
+    this.theirList = list;
+    said.theirs = [...this.libraryFiles!.keys(), ...this.libraryLinks!.keys()].filter((k) => list.has(nearbyLibraryKeyOf(k))).length;
+    // An unchanged list is noted again too: a save counts on one said since it began.
+    await this.wire.local(() => opt.keep.noteLibraryHeld!({ key, files: [...heard.files], ...(heard.sizes ? { sizes: [...heard.sizes] } : {}), print: theirs.mine, at: opt.time.now() }));
+  }
+
+  /**
+   * Of these library files and addresses, those the other's phone may bring: the ones on the list it said in this session
+   * (`lib-list`), or all of them where it said none.
+   */
+  async mayBring(files: readonly LibraryFile[], urls: readonly string[]): Promise<{ files: readonly LibraryFile[]; urls: readonly string[] }> {
+    const list = this.theirList;
+    if (!list) return { files, urls };
+    const keys = await Promise.all(urls.map((url) => libraryLinkKey(this.wire.crypto.sha256, url)));
+    return { files: files.filter((f) => list.has(nearbyLibraryKeyOf(f.hash))), urls: urls.filter((_, i) => list.has(nearbyLibraryKeyOf(keys[i]!))) };
+  }
+
+  /**
+   * The fingerprint the pair's record keeps of the files here (`NearbyPeerRecord.files`). Of a session that moved none, the
+   * one from when this phone said its list: a download that ended between then and now is not on the list the other keeps,
+   * so it has to look like a change, or the two would never meet to say it.
+   */
+  filesToRecord(moved: boolean): string | undefined {
+    return !moved && this.filesAsListed !== undefined ? this.filesAsListed : this.wire.opt().files?.fingerprint?.();
+  }
+
+  /** The library files here that this phone's documents name: by hash, and, by the key of each address, the study files. */
+  private async libraryHere(): Promise<{ named: Map<string, LibraryFile>; links: Map<string, string>; hashesHere: string[]; keysHere: string[] }> {
+    const reference = this.wire.opt().files!.reference!;
+    const { named, links } = await this.nameLibrary();
+    const linksHere = reference.links ? new Set(await reference.links.held([...links.values()])) : new Set<string>();
+    return {
+      named: named.files, links, hashesHere: await reference.held([...named.files.keys()]),
+      keysHere: [...links].filter(([, url]) => linksHere.has(url)).map(([key]) => key)
+    };
+  }
+
+  /** Each of these files' size on this phone, where known, by its key. */
+  private async sizesHere(links: ReadonlyMap<string, string>, hashes: readonly string[], keys: readonly string[]): Promise<Map<string, number>> {
+    const reference = this.wire.opt().files!.reference!;
+    const sizes = new Map<string, number>((await reference.sizes?.(hashes)) ?? []);
+    const byUrl = (await reference.links?.sizes?.(keys.map((k) => links.get(k)!))) ?? new Map<string, number>();
+    for (const key of keys) {
+      const n = byUrl.get(links.get(key)!);
+      if (n !== undefined) sizes.set(key, n);
+    }
+    return sizes;
+  }
+
   /**
    * Step 7's start with `library-files` (2026-11-24): each phone says which library files it holds
    * that its language's documents name, in parts, so neither asks the other in vain. Of theirs it
@@ -120,28 +230,17 @@ export class NearbyFilesStep {
     // Each file's size beside it, where both phones name `lib-held-sizes` (2026-12-16).
     const sizesOn = this.wire.myCan().includes(LIB_HELD_SIZES_ABILITY) && !!this.wire.theirHello()?.can.includes(LIB_HELD_SIZES_ABILITY);
     const { mine, mySizes } = await this.wire.local(async () => {
-      const reference = opt.files!.reference!;
-      const { named, links } = await this.nameLibrary();
-      const linksHere = reference.links ? new Set(await reference.links.held([...links.values()])) : new Set<string>();
-      const keysHere = [...links].filter(([, url]) => linksHere.has(url)).map(([key]) => key);
-      const hashesHere = await reference.held([...named.files.keys()]);
+      const { named, links, hashesHere, keysHere } = await this.libraryHere();
       const held = [...hashesHere, ...keysHere];
       // An inviter offers only the work it gave the newcomer, and key words (`JOIN_WORK_SET_ABILITY`, 2026-12-09).
       const join = opt.join?.as === 'inviter' ? opt.join : null;
       const work = join?.keptLibrary ?? new Set<string>();
-      const offered = (join ? held.filter((k) => work.has(k) || named.files.get(k)?.kind === 'words') : held).sort();
-      const sizes = new Map<string, number>();
-      if (sizesOn && offered.length > 0) {
-        const said = new Set(offered);
-        for (const [hash, n] of (await reference.sizes?.(hashesHere.filter((k) => said.has(k)))) ?? []) sizes.set(hash, n);
-        const urls = keysHere.filter((k) => said.has(k)).map((k) => links.get(k)!);
-        const byUrl = (await reference.links?.sizes?.(urls)) ?? new Map<string, number>();
-        for (const key of keysHere) {
-          const n = byUrl.get(links.get(key)!);
-          if (n !== undefined) sizes.set(key, n);
-        }
-      }
-      return { mine: offered, mySizes: sizes };
+      const offered = (join ? held.filter((k) => work.has(k) || named.get(k)?.kind === 'words') : held).sort();
+      const said = new Set(offered);
+      return {
+        mine: offered,
+        mySizes: sizesOn && offered.length > 0 ? await this.sizesHere(links, hashesHere.filter((k) => said.has(k)), keysHere.filter((k) => said.has(k))) : new Map<string, number>()
+      };
     });
     // The addresses its documents name that their source refused, newest first, for a teammate that can take them (2026-12-01).
     const refusals = this.wire.myCan().includes(LINKS_REFUSED_ABILITY) && !!this.wire.theirHello()?.can.includes(LINKS_REFUSED_ABILITY);
@@ -215,7 +314,8 @@ export class NearbyFilesStep {
     // all takes: kept as everything that phone holds, a download's list from it read the rest as missing (Carl,
     // 2026-12-16). With none kept, that list says nothing of what the phone holds until an ordinary session says it.
     const workSet = opt.join?.as === 'newcomer' && !!this.wire.theirHello()?.can.includes(JOIN_WORK_SET_ABILITY);
-    if (key && note && !workSet) {
+    // One said on any link is kept already, all of it and with its fingerprint (`listStep`).
+    if (key && note && !workSet && !this.theirList) {
       const files = [...this.theirLibrary];
       const sizes = theirSizes.size > 0 ? { sizes: files.map((f) => theirSizes.get(f) ?? 0) } : {};
       await this.wire.local(() => note({ key, files, ...sizes, at: opt.time.now() }));

@@ -218,13 +218,25 @@ async function readFacts(open: NearbyLanguage, orgId: string, languageId: string
   set({ ...state, lists: new Map(kept.map((u) => [u.key, new Set(u.units)])), ...libraryFacts(library), heldHere: held ? new Set(held) : null });
 }
 
-/** What teammates' phones said they hold of the library, as the store keeps it: by install key, the files, their sizes and when it said so. */
+/**
+ * What teammates' phones said they hold of the library, as the store keeps it: by install key, the files, their sizes and
+ * when it said so. Every session says it now (`lib-list`, 2026-12-29), mostly unchanged: the same lists stay the same maps,
+ * so the Map's offers, which read every guide of a book, are not worked out again for nothing.
+ */
 function libraryFacts(library: readonly NearbyLibraryHeld[]): Pick<NearbySaveState, 'libLists' | 'libSizes' | 'libHeard'> {
-  return {
-    libLists: new Map(library.map((l) => [l.key, new Set(l.files)])),
-    libHeard: new Map(library.map((l) => [l.key, l.at])),
-    libSizes: new Map(library.map((l) => [l.key, new Map(l.files.flatMap((f, i): [string, number][] => ((l.sizes?.[i] ?? 0) > 0 ? [[f, l.sizes![i]!]] : [])))]))
-  };
+  const { libLists, libSizes } = state;
+  const lists = new Map<string, ReadonlySet<string>>();
+  const sizes = new Map<string, ReadonlyMap<string, number>>();
+  for (const l of library) {
+    const files = new Set(l.files);
+    const sized = new Map(l.files.flatMap((f, i): [string, number][] => ((l.sizes?.[i] ?? 0) > 0 ? [[f, l.sizes![i]!]] : [])));
+    const [was, wasSized] = [libLists.get(l.key), libSizes.get(l.key)];
+    const same = !!was && sameSet(was, files) && !!wasSized && wasSized.size === sized.size && [...sized].every(([f, n]) => wasSized.get(f) === n);
+    lists.set(l.key, same ? was : files);
+    sizes.set(l.key, same ? wasSized : sized);
+  }
+  const unchanged = lists.size === libLists.size && [...lists].every(([key, files]) => libLists.get(key) === files);
+  return { libLists: unchanged ? libLists : lists, libSizes: unchanged ? libSizes : sizes, libHeard: new Map(library.map((l) => [l.key, l.at])) };
 }
 
 /**

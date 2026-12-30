@@ -2903,7 +2903,7 @@
       "termsTitle": "Masharti ya Matumizi",
       "updated": "Yamesasishwa {{date}}",
       "intro": "LangQuest ni kwa ajili ya timu za tafsiri kurekodi, kukagua na kupanga kazi zao. Kwa kufungua akaunti au kuingia, unakubali masharti haya. Lazima uwe na umri wa miaka 18 au zaidi. Tumia akaunti yako mwenyewe na uweke nenosiri lako siri.",
-      "yourWork": "Unachorekodi na kuandika ni sehemu ya kazi ya shirika lako, inayoshirikiwa chini ya leseni yake. Wanachama wa shirika lako wanaweza kukiona.",
+      "yourWork": "Unachorekodi na kuandika ni sehemu ya kazi ya shirika lako. Wanachama wa shirika lako wanaweza kukiona. Leseni inahusu tu kazi ambayo shirika lako linawasilisha au kuchapisha. Haihusu rasimu, kaguzi, maoni, ujumbe wa sauti wala majina ya watu.",
       "licenses": "Biblia na visaidizi vingine katika LangQuest vina leseni zake. Wewe unawajibika kufuata leseni ya kila kimoja unachotumia.",
       "notAllowedTitle": "Hairuhusiwi",
       "notAllowedLead": "Usirekodi, usiandike wala usishiriki:",
@@ -4611,9 +4611,9 @@
       }
     },
     "license": {
-      "subChoose": "Nani anaweza kutumia kile timu yako inarekodi na kuandika. Unaweza kuifungua zaidi baadaye, lakini huwezi kuifunga tena.",
+      "subChoose": "Nani anaweza kutumia kazi ambayo timu yako inawasilisha au kuchapisha. Rasimu, kaguzi na ujumbe wa sauti hazijumuishwi. Unaweza kuifungua kazi zaidi baadaye, lakini huwezi kuifunga tena.",
       "subOpen": "Kufungua ni kwa kudumu: yeyote anayenakili kazi yako hubaki na masharti haya.",
-      "subView": "Masharti ambayo shirika lako hushiriki rekodi na maandishi yake chini yake.",
+      "subView": "Leseni ya kazi ambayo shirika lako linawasilisha au kuchapisha. Rasimu, kaguzi na ujumbe wa sauti hazijumuishwi.",
       "use": "Tumia leseni hii",
       "opening": "Inafungua…",
       "yesOpenTo": "Ndiyo, fungua: {{terms}}",

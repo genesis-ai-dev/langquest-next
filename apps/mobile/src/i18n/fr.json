@@ -3002,7 +3002,7 @@
       "termsTitle": "Conditions d’utilisation",
       "updated": "Mis à jour le {{date}}",
       "intro": "LangQuest permet aux équipes de traduction d’enregistrer, de vérifier et d’organiser leur travail. En créant un compte ou en vous connectant, vous acceptez ces conditions. Vous devez avoir 18 ans ou plus. Utilisez votre propre compte et gardez votre mot de passe secret.",
-      "yourWork": "Ce que vous enregistrez et écrivez fait partie du travail de votre organisation, partagé sous sa licence. Les membres de votre organisation peuvent le voir.",
+      "yourWork": "Ce que vous enregistrez et écrivez fait partie du travail de votre organisation. Les membres de votre organisation peuvent le voir. La licence couvre seulement le travail que votre organisation soumet ou publie. Elle ne couvre pas les brouillons, les vérifications, les remarques, les notes vocales ni les noms des personnes.",
       "licenses": "Les Bibles et les autres aides de LangQuest ont leurs propres licences. Vous êtes responsable de respecter la licence de chacune de celles que vous utilisez.",
       "notAllowedTitle": "Interdit",
       "notAllowedLead": "N’enregistrez, n’écrivez et ne partagez pas :",
@@ -4754,9 +4754,9 @@
       }
     },
     "license": {
-      "subChoose": "Qui peut utiliser ce que votre équipe enregistre et écrit. Vous pourrez l’ouvrir plus tard, mais jamais la refermer.",
+      "subChoose": "Qui peut utiliser le travail que votre équipe soumet ou publie. Les brouillons, les vérifications et les notes vocales ne sont pas inclus. Vous pourrez ouvrir ce travail plus tard, mais jamais le refermer.",
       "subOpen": "L’ouverture est définitive : toute personne qui copie votre travail garde ces conditions.",
-      "subView": "Les conditions sous lesquelles votre organisation partage ses enregistrements et ses écrits.",
+      "subView": "La licence du travail que votre organisation soumet ou publie. Les brouillons, les vérifications et les notes vocales ne sont pas inclus.",
       "use": "Utiliser cette licence",
       "opening": "Ouverture…",
       "yesOpenTo": "Oui, ouvrir : {{terms}}",
