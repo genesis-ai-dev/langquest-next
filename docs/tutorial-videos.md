@@ -164,6 +164,11 @@ made from changes (its words, voice, speed or pauses, or `MAKING` in
 `make-readings.ts`); `speech/<language>/made.json` says what each was made
 from, and the release keeps it with the readings.
 
+The speaker is heard until the finger stops the recording, not until the
+reading ends (`speech.ts`): a script starts them with `speak`, and the step
+that stops them has `atSpeech` and `tap`. `speech.test.ts` fails for a script
+that starts a speaker and never stops them.
+
 ## Tune
 
 A script with `tune: true` is a general, introductory video, and `compose.ts`
