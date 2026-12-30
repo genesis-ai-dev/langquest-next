@@ -19,7 +19,7 @@ import { commands, derivePassage } from '@langquest-next/core';
 import { button, byId, deviceEvents, expect, expectSent, expectStill, expectSyncIdle, field, languageOnDevice, primary, screenText, test, text } from './support';
 import { projectionPass } from './pass-helpers';
 import { recordButton, publishButton, recordParts } from './06-recording-helpers';
-import { GLOSSARY_WORD, offerStudyWorld, OWN_BIBLE, republishStudy } from './study-helpers';
+import { GLOSSARY_WORD, offerStudyWorld, OWN_BIBLE, republishStudy, studyDefault } from './study-helpers';
 import { act, device, langAs, open, openLabel, openRecord, recordedFor, sawToast, uploadVoice, useRunWorld, visible } from './reviewing-helpers';
 
 // One world for the run, kept when a failed test restarts the worker (reviewing-helpers.ts useRunWorld).
@@ -384,6 +384,20 @@ test('STUDY-015 No guide for this passage', async ({ page }) => {
   await open(page, world(), 'TRANS');
   await openRecord(page, world(), 'P-NEW');
   await expect(studyRow(page)).toHaveCount(0);
+});
+
+test('STUDY-015 Study opens the default discussion in a gap', async ({ page }) => {
+  // Only the public catalog is local to this browser. Both documents
+  // travel through the library. No team recommendations are written.
+  const edition = await studyDefault(world());
+  await page.route('**/rpc/library_open_media', route => route.fulfill({ json: [edition] }));
+  await open(page, world(), 'TRANS');
+  await openRecord(page, world(), 'P-NEW');
+  await byId(page, 'passage-study-material').click();
+  await expect(text(page, edition.name)).toBeVisible();
+  await expect(byId(page, 'what-helps-no-guide')).toHaveCount(0);
+  await button(page, 'Read the note').click();
+  await expect(text(page, 'The fig tree in the vineyard.').last()).toBeVisible();
 });
 
 // ---- key words and key terms ------------------------------------------------------------------

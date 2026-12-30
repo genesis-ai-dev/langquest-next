@@ -16,6 +16,7 @@ import { referenceFailure } from './failureModel';
 import { publishTimingJob } from './referenceActions';
 import { referenceEvents } from './referenceCommands';
 import { appendOrgSpecs } from '../org/orgCommands';
+import { mediaShelf } from './openMediaModel';
 
 async function write(ctx: Ctx, w: RecWrite, message: string): Promise<boolean> {
   if (w.to === 'language') {
@@ -57,10 +58,13 @@ export interface RefItem {
 }
 
 /** The library's reference items (material) with their current documents, re-rendering as documents arrive. */
-export function useRefItems(ctx: Ctx, include?: (it: LibraryItemView) => boolean) {
+export function useRefItems(ctx: Ctx, include?: (it: LibraryItemView) => boolean, defaults = false) {
   const lib = useLibrary(ctx);
   // The org fold changes the library in place, so the list is read every render and kept while its versions are the same.
-  const fresh = libraryItems(ctx.org.state?.library ?? {}, 'material').filter((it) => it.current && (include ? include(it) : true));
+  const shelf = useMemo(() => defaults ? mediaShelf(ctx.org.state, ctx.org.media) : null,
+    [defaults, ctx.org.state, ctx.org.media]);
+  const fresh = (shelf?.items ?? libraryItems(ctx.org.state?.library ?? {}, 'material'))
+    .filter((it) => it.current && (include ? include(it) : true));
   const signature = fresh.map((it) => `${it.itemId}:${it.current}:${it.name}:${it.archived}:${it.source}:${it.subscription?.active}:${it.versions.length}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the signature names the items: a new list of the same ones keeps its identity
   const items = useMemo(() => fresh, [signature]);
@@ -69,7 +73,7 @@ export function useRefItems(ctx: Ctx, include?: (it: LibraryItemView) => boolean
     const doc = docs.get(it.current);
     return { it, doc, kind: refKindOf(doc) };
   }), [items, docs]);
-  return { lib, rows, docs };
+  return { lib, rows, docs, recommendations: shelf?.recommendations ?? ctx.org.state?.recommendations };
 }
 
 // ---- timing jobs --------------------------------------------------------------------

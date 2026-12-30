@@ -3524,6 +3524,13 @@
       "waitFor_other": "Terlalu banyak percobaan. Coba lagi dalam {{count, number}} menit."
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "Lengkapi yang kurang dalam setiap bahasa dengan gambar, kata bergambar, dan diskusi. Rekaman diputar saat Anda memintanya.",
+    "help": "Mengaktifkan atau menonaktifkan Open Bible Media untuk semua tim di organisasi ini.",
+    "study": "Belajar dengan bahan referensi",
+    "studyHelp": "Buka gambar, kata, dan diskusi yang tersedia untuk perikop ini."
+  },
   "study": {
     "listSeparator": ", ",
     "nothingWritten": "Belum ada yang ditulis.",

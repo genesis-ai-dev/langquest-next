@@ -3524,6 +3524,13 @@
       "waitFor_other": "尝试次数太多。请 {{count, number}} 分钟后再试。"
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "用图片、配图词条和讨论补充各语言中缺少的内容。只有你点按后才会播放录音。",
+    "help": "为本机构的所有团队开启或关闭 Open Bible Media。",
+    "study": "使用参考资料学习",
+    "studyHelp": "打开与这个经段相关的图片、词条和讨论。"
+  },
   "study": {
     "listSeparator": "、",
     "nothingWritten": "还没有写任何内容。",

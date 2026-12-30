@@ -3633,6 +3633,13 @@
       "waitFor_other": "Too many tries. Try again in {{count, number}} minutes."
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "Fill gaps in every language with pictures, illustrated words and discussions. Recordings play on request.",
+    "help": "Turns Open Bible Media on or off for all teams in this organization.",
+    "study": "Study with reference material",
+    "studyHelp": "Open the pictures, words and discussions available for this passage."
+  },
   "study": {
     "listSeparator": ", ",
     "nothingWritten": "Nothing written yet.",

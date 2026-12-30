@@ -1884,7 +1884,9 @@ Preconditions (in addition to the global ones):
 - Resets: changes recommendations and changes them back.
 
 Steps:
-1. Org home → Setup → "Reference material" → "Bibles". Tap "Recommend" on
+1. Org home → Setup → **Reference material**. Check **Open Bible Media**
+   starts on. Turn it off, sync, then turn it back on and sync.
+   Open **Bibles**. Tap **Recommend** on
    {Bible 2}. Tap "Stop recommending" on it.
 2. Alpha's page → "Reference material" → "All reference material" →
    "Bibles".

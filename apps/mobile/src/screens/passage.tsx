@@ -77,7 +77,7 @@ import { HISTORY_STEP, RecordVersionsPage } from '../passage/RecordVersionsPage'
 import { RecordElsePage } from '../passage/RecordElsePage';
 import { RecordAskPage } from '../passage/RecordAskPage';
 import { RecordSheets, type Skipping } from '../passage/RecordSheets';
-import { PathGuideLine } from '../passage/PathGuideLine';
+import { PassageStudy } from '../passage/PassageStudy';
 import { useRecordArrival } from '../passage/useRecordArrival';
 import { ReviewDetailPage } from '../passage/ReviewDetailPage';
 
@@ -340,7 +340,9 @@ export function PassageRecord(ctx: Ctx) {
         </View>
       ) : null}
       <EarlierNote ctx={ctx} unitId={unitId} languageId={languageId} />
-      <PathGuideLine wait={saysGuideWait ? guideWait : null} noStudy={noStudy} />
+      <PassageStudy ctx={ctx} unitId={unitId} languageId={languageId}
+        guided={!!study?.steps.length} wait={saysGuideWait ? guideWait : null}
+        noStudy={noStudy} open={(fallback) => go('passage_reference', fallback ? { study: 'reference' } : {})} />
       <PassagePath ctx={ctx} steps={steps} team={team} peopleOf={(kindId) => checkPeople(v.state, kindId)} onStep={onStep} onTeamStep={onTeamStep} extraFor={extraFor} />
       <EarlierSections ctx={ctx} unitId={unitId} languageId={languageId} />
       {sheets}
