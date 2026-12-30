@@ -18,7 +18,7 @@ const ownName = escape(UI_LANGUAGES.find((l) => l.code === FILM_LANGUAGE)!.name)
 const own = new RegExp(`^${ownName}`);
 // Me's Language row, by its word and then the language showing: "Languages I know", under it, starts with the same
 // word in some languages (Swahili "Lugha" and "Lugha ninazozijua").
-const languageRow = (page: Page) => button(page, asIs(new RegExp(`^${escape(uiText('uiLanguage.row'))} ${ownName}`)));
+export const languageRow = (page: Page) => button(page, asIs(new RegExp(`^${escape(uiText('uiLanguage.row'))} ${ownName}`)));
 
 export const chooseTheAppLanguage: Tutorial = {
   id: 'choose-the-app-language',
