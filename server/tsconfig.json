@@ -19,6 +19,7 @@
       "@langquest-next/v2-import": ["../packages/v2-import/src/index.ts"],
       "@langquest-next/own-content/zip": ["../packages/own-content/src/zip.ts"],
       "@langquest-next/own-content/numbering": ["../packages/own-content/src/numbering.ts"],
+      "@langquest-next/own-content/usfm": ["../packages/own-content/src/usfm/bible.ts"],
       "@langquest-next/own-content": ["../packages/own-content/src/index.ts"]
     },
     "types": ["node"]

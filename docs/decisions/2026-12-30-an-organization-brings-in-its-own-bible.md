@@ -35,3 +35,6 @@ headings and notes, which no screen would show.
 
 Reverse if: organizations need their headings or footnotes in front of
 translators, or most of what they have is USX.
+
+Amended (2026-12-30, Caleb Koster): the eBible import uses this reader too
+(`2026-12-30-ebible-bibles-are-read-as-an-organizations-own.md`).

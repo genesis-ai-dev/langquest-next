@@ -10,7 +10,7 @@ import { deflateRawSync } from 'node:zlib';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { lastVersesOfDoc, NUMBERINGS, type Numbering } from '../../../server/aquiferBibles';
 import { csvRows, ebibleCatalog, ebibleChunk, ebibleLicence, ebiblesIn, ebibleSource, numberingByOverruns, usfmBook, type EbibleRow } from '../../../server/ebibleBibles';
-import { continueEbible, ebibleCovered, EBIBLE_NEXT_MS, forgetEbibleCatalog, type EbibleRun } from '../../../server/ebibleImport';
+import { continueEbible, EBIBLE_AGAIN, ebibleCovered, EBIBLE_NEXT_MS, ebibleToReadAgain, forgetEbibleCatalog, type EbibleRun } from '../../../server/ebibleImport';
 import { checkImports, importStep, publishStaffImports, type CheckJob, type ImportedItem, type OpenRun } from '../../../server/publisherImport';
 import { zipEntries, zipFile } from '@langquest-next/own-content/zip';
 import type { LastVerses } from '../../../server/bibleNumberings';
@@ -136,6 +136,11 @@ describe('a book from USFM', () => {
       [[1, 1, 'Naomi alikuwa na Sela jamaa.']]
     ]);
     expect(validateDoc(b.doc as unknown as Record<string, unknown>)).toBeNull();
+  });
+
+  it('reads what its first reader lost: a verse right after a heading, a table\'s numbers', () => {
+    expect(usfmBook('\\id MRK\n\\c 1\n\\s1 John\n\\v 1 The start\n\\s1 Jesus\n\\v 2 The next')!.doc.chapters[0]!.verses).toEqual([[1, 1, 'The start'], [2, 2, 'The next']]);
+    expect(usfmBook('\\id EZR\n\\c 2\n\\tr \\tc1 \\v 3 Parosh \\tcr2 2,172')!.doc.chapters[0]!.verses).toEqual([[3, 3, 'Parosh 2,172']]);
   });
 
   it('opens a paragraph for a verse that comes straight after its chapter, and leaves out a file of none of the 66 books', () => {
@@ -317,7 +322,7 @@ describe('eBible\'s languages, a run at a time', () => {
   });
 
   const run = (languages: string[], at: Partial<EbibleRun> = {}): EbibleRun =>
-    ({ options: { languages }, requested_by: 'staff: Caleb Koster', accepted_at: '2026-12-08T10:00:00Z', failed_at: null, withdrawn_at: null, ...at });
+    ({ options: { languages }, requested_at: '2026-12-08T09:00:00Z', requested_by: 'staff: Caleb Koster', accepted_at: '2026-12-08T10:00:00Z', failed_at: null, withdrawn_at: null, ...at });
 
   it('counts the languages of published runs, not of failed or withdrawn ones, and none while a run is open', () => {
     expect(ebibleCovered([run(['aai']), run(['eng'], { accepted_at: null, failed_at: 'x' }), run(['fra'], { accepted_at: null, withdrawn_at: 'x' })])).toEqual(new Set(['aai']));
@@ -339,25 +344,45 @@ describe('eBible\'s languages, a run at a time', () => {
     return { sb, asked };
   }
   const soon = () => Date.parse('2026-12-08T10:05:00Z');
+  /** The run that read again every language that had to be. */
+  const again = run([...EBIBLE_AGAIN], { requested_at: '2026-12-31T01:00:00Z' });
 
   it('asks for the next languages once a staff run is published, as the same person, and stops when every language is taken', async () => {
     const net = fakeEbible();
-    const db = chainDb([run(['aai', 'eng'])]);
+    const db = chainDb([again, run(['aai', 'eng'])]);
     expect(await publishStaffImports(db.sb, { fetch: net.fetch, now: soon })).toBe(1);
     expect(db.asked).toEqual([{ p_org: 'langquest', p_importer: 'ebible', p_options: { languages: ['swh'] }, p_by: 'Caleb Koster' }]);
-    expect(await continueEbible(chainDb([run(['aai', 'eng', 'swh'])]).sb, { fetch: net.fetch, now: soon })).toEqual([]);
+    expect(await continueEbible(chainDb([again, run(['aai', 'eng', 'swh'])]).sb, { fetch: net.fetch, now: soon })).toEqual([]);
   });
 
   it('asks for nothing when no staff run started eBible, one is open, or the latest was published long ago', async () => {
     const net = fakeEbible();
     const later = () => Date.parse('2026-12-08T10:00:00Z') + EBIBLE_NEXT_MS + 1;
     for (const [runs, now] of [
-      [[], soon], [[run(['aai'], { requested_by: 'an admin' })], soon], [[run(['aai']), run(['eng'], { accepted_at: null })], soon], [[run(['aai'])], later]
+      [[], soon], [[run(['aai'], { requested_by: 'an admin' })], soon], [[again, run(['eng'], { accepted_at: null })], soon], [[again, run(['aai'])], later],
+      [[run(['aai'], { accepted_at: null, failed_at: 'x' })], soon], [[run(['aai']), run(['eng'], { accepted_at: null })], later]
     ] as const) {
       const db = chainDb([...runs]);
       expect(await continueEbible(db.sb, { fetch: net.fetch, now })).toEqual([]);
       expect(db.asked).toEqual([]);
     }
     expect(net.asked).toEqual([]);
+  });
+
+  it('reads again, once and before anything new, the languages whose Bibles the first reader got wrong', async () => {
+    const later = () => Date.parse('2026-12-31T00:00:00Z');
+    const list = (langs: readonly string[]) => (async () => new Response(['languageCode,translationId,title,downloadable,NTbooks', ...langs.map((l) => `${l},${l}x,T,True,27`)].join('\n'))) as typeof globalThis.fetch;
+    const deps = { fetch: list([...EBIBLE_AGAIN, 'aai']), now: later };
+    const first = chainDb([run(['aai', ...EBIBLE_AGAIN])]);
+    const asked = await continueEbible(first.sb, deps);
+    expect(asked).toHaveLength(40);
+    expect(first.asked[0]).toMatchObject({ p_importer: 'ebible', p_by: 'Caleb Koster' });
+    const second = run(asked, { requested_at: '2026-12-31T00:00:00Z', accepted_at: '2026-12-31T00:30:00Z' });
+    const rest = await continueEbible(chainDb([run(['aai', ...EBIBLE_AGAIN]), second]).sb, deps);
+    expect([...asked, ...rest].sort()).toEqual([...EBIBLE_AGAIN].sort());
+    // One run at a time, and a failed one stops the chain, as every run of eBible's does.
+    expect(ebibleToReadAgain([run(asked, { requested_at: '2026-12-31T00:00:00Z', accepted_at: null })])).toBeNull();
+    expect(await continueEbible(chainDb([run(['aai']), run(asked, { requested_at: '2026-12-31T00:00:00Z', accepted_at: null, failed_at: 'x' })]).sb, deps)).toEqual([]);
+    expect(ebibleToReadAgain([run([...EBIBLE_AGAIN], { requested_at: '2026-12-31T00:00:00Z' })])).toEqual(new Set());
   });
 });

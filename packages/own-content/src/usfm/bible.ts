@@ -54,7 +54,20 @@ const NOT_TEXT = new Set(['qa', 'lit', 'pb']);
 /** Inside a line and not read as text: another numbering's numbers, how a word is said, what a program sorts by. */
 const NUMBERS = new Set(['va', 'vp', 'ca', 'pro', 'cat']);
 
+/** What a note's marker opens: a footnote or an endnote, a cross reference; null for any other. */
+const noteKind = (name: string): 'footnote' | 'reference' | null => (/^(f|fe|ef)$/.test(name) ? 'footnote' : /^(x|ex)$/.test(name) ? 'reference' : null);
+
 const clean = (s: string) => s.replace(/[^\S\u00a0]+/g, ' ');
+
+/** Is a verse's number the last of its chapter's words, with none of its own? */
+function emptyLast(tokens: ReturnType<typeof tokenizeUsfm>, at: number): boolean {
+  for (let i = at + 1; i < tokens.length; i++) {
+    const t = tokens[i]!;
+    if (t.type === 'marker') { if (t.name === 'c') return true; continue; }
+    if (i === at + 1 ? verseNumber(t.text)?.rest.trim() !== '' : t.text.trim()) return false;
+  }
+  return true;
+}
 
 /** Paragraphs marked as a psalm's title (`\d`) after its verses began: "For the choir director" at the end is Scripture, a letter of the alphabet between verses is a heading. */
 function endingTitles(tokens: ReturnType<typeof tokenizeUsfm>): ReadonlySet<number> {
@@ -63,6 +76,8 @@ function endingTitles(tokens: ReturnType<typeof tokenizeUsfm>): ReadonlySet<numb
   tokens.forEach((t, i) => {
     if (t.type !== 'marker' || t.isEnd) return;
     if (t.name === 'c') { for (const x of open) out.add(x); open = []; }
+    // A number with no words, last in its chapter ("\v 20" at the end of Habakkuk 3), is no verse the title could stand before.
+    else if (t.name === 'v' && emptyLast(tokens, i)) return;
     // The title's own verse number makes it Scripture, as in a Bible with the Hebrew numbering.
     else if (t.name === 'v') { const last = open.at(-1); if (last !== undefined && tokens.slice(last + 1, i).every((x) => x.type === 'text' && !x.text.trim())) out.add(last); open = []; }
     else if (t.name === 'd') open.push(i);
@@ -71,7 +86,14 @@ function endingTitles(tokens: ReturnType<typeof tokenizeUsfm>): ReadonlySet<numb
   return out;
 }
 
+/** A book and what is wrong or missing in its file. */
 export function readUsfm(usfm: string): BibleBook {
+  const book = readBook(usfm);
+  return { ...book, problems: book.chapters.length ? checkUsfm(usfm, book.pieces) : [] };
+}
+
+/** A book as LangQuest's own imports read it, with no look for problems: a step of an import has little time. */
+export function readBook(usfm: string): Omit<BibleBook, 'problems'> {
   const tokens = tokenizeUsfm(usfm.replace(/^\uFEFF/, ''));
   const names: BibleBook['names'] = {};
   const pieces: BiblePiece[] = [];
@@ -128,7 +150,8 @@ export function readUsfm(usfm: string): BibleBook {
       }
       const spec = markerSpec(t.raw);
       if (t.isEnd) {
-        if (note && t.name === (note as { name: string }).name) { note = null; continue; }
+        // A note opened as an endnote is often closed as a footnote ("\fe ... \f*"): the words after it are the verse's.
+        if (note && noteKind(t.name) === (note as { kind: PieceKind }).kind) { note = null; continue; }
         const at = chars.lastIndexOf(t.name);
         if (at >= 0) chars = chars.slice(0, at);
         continue;
@@ -144,7 +167,8 @@ export function readUsfm(usfm: string): BibleBook {
         if (n && next?.type === 'text') { starts = true; verse = { start: n.start, end: n.end }; tokens[i + 1] = { ...next, text: n.rest }; if (!chapter) chapter = 1; }
         continue;
       }
-      if (!note && spec && !t.nested && /^(f|fe|ef|x|ex)$/.test(t.name)) { note = { name: t.name, kind: spec.category === 'crossref' ? 'reference' : 'footnote', first: true }; continue; }
+      const opens = t.nested ? null : noteKind(t.name);
+      if (!note && opens) { note = { name: t.name, kind: opens, first: true }; continue; }
       if (note) continue;
       if (spec?.category === 'table') { chars = []; gap = true; para = t.raw.slice(1); continue; }
       // Without a plus, a new one ends the one before it.
@@ -152,7 +176,11 @@ export function readUsfm(usfm: string): BibleBook {
       if (t.name === 'fig' || t.name === 'rq') last = null;
       continue;
     }
-    let text = t.text.replace(/\\\*?/g, '');
+    // A tilde is USFM's no-break space.
+    let text = t.text.replace(/\\\*?/g, '').replace(/~/g, '\u00a0');
+    // The space that ends a marker is the marker's, not the text's: "“\wj Come" is “Come.
+    const before = tokens[i - 1];
+    if (before?.type === 'marker' && !before.isEnd && !isMilestone(before)) text = text.replace(/^\s/, '');
     if (note) {
       const open = note as { name: string; kind: PieceKind; first: boolean };
       // The sign that calls the note ("+", "-", "a") is not its words.
@@ -189,7 +217,7 @@ export function readUsfm(usfm: string): BibleBook {
   for (const k of Object.keys(names) as (keyof typeof names)[]) { names[k] = names[k]!.trim(); if (!names[k]) delete names[k]; }
   const chapters = chaptersOf(pieces);
   const kept = pieces.flatMap((p) => (p.text.trim() ? [{ ...p, text: clean(p.text).trim() }] : []));
-  return { code, names, pieces: kept, chapters, problems: chapters.length ? checkUsfm(usfm, kept) : [] };
+  return { code, names, pieces: kept, chapters };
 }
 
 /** The verses the pieces make: a verse in parts ("4a", "4b", or one number twice) is one, joined verses one row. */

@@ -143,7 +143,7 @@ export async function ebibleNews(deps: ImportDeps, parts: Record<string, string[
 }
 
 /** A run of LangQuest's own `ebible` importer, as `continueEbible` reads them. */
-export interface EbibleRun { options: { languages?: string[] } | null; requested_by: string; accepted_at: string | null; failed_at: string | null; withdrawn_at: string | null }
+export interface EbibleRun { options: { languages?: string[] } | null; requested_at: string; requested_by: string; accepted_at: string | null; failed_at: string | null; withdrawn_at: string | null }
 
 /** How long after a run is published the next is asked for: a failed try is tried again each schedule till then, and then the chain rests. */
 export const EBIBLE_NEXT_MS = 60 * 60 * 1000;
@@ -165,24 +165,50 @@ export function ebibleCovered(runs: readonly EbibleRun[]): Set<string> | null {
 }
 
 /**
+ * Languages with a Bible the first reader of USFM got wrong: verses missing
+ * (one right after a heading), words missing (a table's numbers, a list's
+ * first line) or words too many (a Hebrew letter's name in Psalm 119). Every
+ * Bible eBible had on 2026-12-30 was read both ways to find them: 72 Bibles.
+ * They come in again, once
+ * (docs/decisions/2026-12-30-ebible-bibles-are-read-as-an-organizations-own.md).
+ */
+export const EBIBLE_AGAIN: readonly string[] = [
+  'app', 'asm', 'ben', 'bsj', 'ceb', 'cmn', 'cth', 'dnv', 'eng', 'epo', 'fra', 'gaz', 'gnn', 'hat', 'hil', 'hne', 'ita',
+  'jpn', 'kan', 'kij', 'lin', 'lit', 'lug', 'mal', 'mar', 'mdy', 'mkw', 'mya', 'nag', 'nya', 'ory', 'pol', 'pon', 'por',
+  'rhg', 'rki', 'rus', 'spa', 'sus', 'tam', 'tel', 'tha', 'tiw', 'tur', 'tvn', 'twi', 'uig', 'ulk', 'urd', 'yon', 'yor'
+];
+/** When the reader that gets them right came: a run asked for after this has read a language again. */
+export const EBIBLE_AGAIN_SINCE = Date.parse('2026-12-30T22:00:00Z');
+
+/** The languages of EBIBLE_AGAIN no run has read again, or null while a run is open. */
+export function ebibleToReadAgain(runs: readonly EbibleRun[]): Set<string> | null {
+  const done = ebibleCovered(runs.filter((r) => Date.parse(r.requested_at) >= EBIBLE_AGAIN_SINCE));
+  return done && new Set(EBIBLE_AGAIN.filter((l) => !done.has(l)));
+}
+
+/**
  * Each schedule, after LangQuest's runs are published: when staff started
  * eBible's languages, the latest run was published less than EBIBLE_NEXT_MS
  * ago and none is under way, ask for the next ones, as the person who asked
- * for the latest did. Answers the languages asked for, or none. Reads
- * eBible's list only when a run was just published.
+ * for the latest did. The languages to read again (EBIBLE_AGAIN) go first,
+ * however long ago the latest run was. Answers the languages asked for, or
+ * none. Reads eBible's list only when a run was just published or a language
+ * is to be read again.
  */
 export async function continueEbible(sb: SupabaseClient, deps: ImportDeps): Promise<string[]> {
-  const { data, error } = await sb.from('import_runs').select('options, requested_by, accepted_at, failed_at, withdrawn_at')
+  const { data, error } = await sb.from('import_runs').select('options, requested_at, requested_by, accepted_at, failed_at, withdrawn_at')
     .eq('org_id', 'langquest').eq('importer', 'ebible').order('requested_at', { ascending: true });
   if (error) throw new Error(`import_runs: ${error.message}`);
   const runs = (data ?? []) as EbibleRun[];
   const latest = runs.at(-1);
   // Only a chain staff started, whose latest run was published.
   if (!latest?.accepted_at || !latest.requested_by.startsWith('staff: ')) return [];
-  if ((deps.now ?? Date.now)() - Date.parse(latest.accepted_at) > EBIBLE_NEXT_MS) return [];
+  const again = ebibleToReadAgain(runs);
+  if (!again?.size && (deps.now ?? Date.now)() - Date.parse(latest.accepted_at) > EBIBLE_NEXT_MS) return [];
   const covered = ebibleCovered(runs);
-  if (!covered) return [];
-  const next = ebibleChunk(await ebibleRows(deps), covered);
+  if (!again || !covered) return [];
+  const rows = await ebibleRows(deps);
+  const next = again.size ? ebibleChunk(rows.filter((r) => again.has(r.language)), new Set()) : ebibleChunk(rows, covered);
   if (!next.length) return [];
   const answer = await rpc<{ ok: boolean; reason?: string }>(sb, 'import_request_staff', {
     p_org: 'langquest', p_importer: 'ebible', p_options: { languages: next }, p_by: latest.requested_by.slice('staff: '.length)
