@@ -31,6 +31,7 @@ import { installPlaybackTap } from './playback';
 import { asIs, escape, findInFilmLanguage, uiText } from './ui';
 import { WORLD_VOICES } from './voices';
 import type { Focus } from './camera';
+import { stopsSpeech, type Spoken } from './speech';
 import type { Box, Step } from './tutorial';
 
 // TUTORIAL_LANGUAGE: the app's language for the film (one of apps/mobile/src/i18n), and the voice's.
@@ -904,7 +905,7 @@ await sleep(800);
 const said: { t: number; file: string; seconds: number; words: string; lit?: string; litFrom?: number }[] = [];
 /** Lines whose part was off the screen or behind something from start to end (litFault): the frame check holds the film for them. */
 const faults: { t: number; problem: string }[] = [];
-const spoken: { t: number; file: string }[] = [];
+const spoken: Spoken[] = [];
 /** Where each part of the video starts, and its title (a step's `chapter`). */
 const chapters: { t: number; title: string }[] = [];
 // What each step lit, when: the camera moves in on it (camera.ts); null, a step that lights nothing, shows the whole screen.
@@ -1035,6 +1036,9 @@ async function play(step: Step, index: number): Promise<void> {
       if (!typed) await openLight();
       if (step.tapAt) await page.mouse.click(at.x, at.y);
       else await target.click();
+      // The recording stops here, so the speaker does too (speech.ts).
+      const speaker = spoken.at(-1);
+      if (speaker && stopsSpeech(step)) speaker.stopped ??= now();
       if (step.type && step.replace) await target.selectText();
       if (step.type) await target.pressSequentially(typeof step.type === 'string' ? step.type : step.type(world), { delay: 70 });
       if (step.paste) await target.fill(typeof step.paste === 'string' ? step.paste : step.paste(world));

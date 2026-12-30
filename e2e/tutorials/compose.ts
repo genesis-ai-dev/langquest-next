@@ -18,6 +18,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { cameraPath, chapterShows, LEAD, titleShows, viewExpression, type Focus } from './camera';
+import { heardSeconds, type Spoken } from './speech';
 import { TUNE, tuneChain } from './tune';
 
 type Film = {
@@ -28,7 +29,7 @@ type Film = {
   focus?: Focus[];
   frames: { file: string; t: number }[];
   said: { t: number; file: string; seconds: number }[];
-  spoken?: { t: number; file: string }[];
+  spoken?: Spoken[];
   heard?: { t: number; file: string; from: number; to: number }[];
   /** The parts of a video made in parts: each part's title takes the video's place from where the part starts. */
   chapters?: { t: number; title: string }[];
@@ -193,11 +194,13 @@ for (const [i, s] of film.said.entries()) {
 /** Quieter while a voice line is said over it (between a and b on the film's clock). */
 const duck = (a: number, b: number) =>
   film.said.filter((s) => s.t < b && s.t + s.seconds > a).map((s) => `between(t,${(s.t - 0.15).toFixed(2)},${(s.t + s.seconds + 0.3).toFixed(2)})`).join('+') || '0';
-// What the speaker says into the microphone, where they said it.
+// What the speaker says into the microphone, where they said it, until the recording is stopped (speech.ts).
 for (const [j, sp] of (film.spoken ?? []).entries()) {
   const a = sp.t;
+  const heard = heardSeconds(sp, seconds(sp.file));
+  if (heard <= 0) continue;
   inputs.push('-i', sp.file);
-  chains.push(`[${n++}:a]aresample=48000,adelay=${Math.round(a * 1000)}:all=1,volume='if(${duck(a, a + seconds(sp.file))},0.22,0.85)':eval=frame[sp${j}]`);
+  chains.push(`[${n++}:a]aresample=48000,atrim=0:${heard.toFixed(3)},afade=t=out:st=${Math.max(0, heard - 0.15).toFixed(3)}:d=0.15,adelay=${Math.round(a * 1000)}:all=1,volume='if(${duck(a, a + heard)},0.22,0.85)':eval=frame[sp${j}]`);
   mix.push(`[sp${j}]`);
 }
 // What the app played aloud, from its own audio, where it played it.
