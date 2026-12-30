@@ -4,7 +4,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { openMediaOn } from '@langquest-next/core';
 import { useEffect, useMemo, useState } from 'react';
-import { useKnownLanguages } from '../account/useKnownLanguages';
 import { noteExpected } from '../diagnostics/report';
 import { openMedia } from '../server/library';
 import type { LanguageHandle } from '../sync/useLanguage';
@@ -15,16 +14,15 @@ import { defaultMedia, editionCodes, type MediaRow } from './openMediaModel';
 const DAY = 86_400_000;
 const NONE: MediaRow[] = [];
 
-export function useOpenMedia(org: OrgHandle, language: LanguageHandle, actorId: string, connected: boolean) {
+export function useOpenMedia(org: OrgHandle, language: LanguageHandle, chosen: readonly string[], connected: boolean) {
   const { orgId, languageId, online, state } = language;
-  const { chosen, loaded } = useKnownLanguages(actorId);
   const enabled = !!org.state?.org && !!state && !!languageId && openMediaOn(org.state);
   const languages = [...chosen, ...teamLanguages(org.state, state, languageId)];
   const order = languages.join(',');
   const codes = editionCodes(languages).join(',');
   const key = enabled ? 'open-media:1:' + orgId + ':' + codes : '';
   const [cache, setCache] = useState<{ key: string; rows: MediaRow[] } | null>(null);
-  const canRead = connected && loaded && org.pulled && online !== false;
+  const canRead = connected && org.pulled && online !== false;
   useEffect(() => {
     if (!key) return;
     let active = true;

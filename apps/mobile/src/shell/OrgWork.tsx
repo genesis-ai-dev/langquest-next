@@ -7,6 +7,7 @@ import { recordUserEvent } from '../account/accountData';
 import { GlobalViewerLink } from '../account/GlobalViewerLink';
 import { useAccountSync, useDisplayNames, useProfileName } from '../account/useAccount';
 import { useGlobalViewer, useGlobalViewerNames } from '../account/useGlobalViewer';
+import { useKnownLanguages } from '../account/useKnownLanguages';
 import { useWelcomeBack } from '../account/useWelcomeBack';
 import { hasWelcome } from '../account/welcomeBack';
 import { FeedbackHost } from '../feedback/FeedbackSheet';
@@ -131,7 +132,8 @@ export function OrgWork(props: Who & {
   // A read-only session (a Global Viewer looking in) writes nothing, from any screen or hook (readOnly.ts).
   const { readOnly } = session;
   const { org: current, language } = useReadOnlyHandles(readOnly, liveOrg, liveLanguage);
-  const media = useOpenMedia(current, language, props.actorId, props.serverSession && !readOnly);
+  const { chosen, loaded } = useKnownLanguages(props.actorId);
+  const media = useOpenMedia(current, language, chosen, loaded && props.serverSession && !readOnly);
   const org = useMemo(() => ({ ...current, media }), [current, media]);
   // Members' names, which a Global Viewer's own directory does not hold.
   const viewedNames = useGlobalViewerNames(props.orgId, session.viewingAsGlobalViewer);

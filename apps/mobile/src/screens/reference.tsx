@@ -58,7 +58,7 @@ import { teamLanguage, teamLanguages, languageLabel } from '../reference/languag
 import { termsInText } from '../recording/workspaceModel';
 import { HelpCard, PassageTextBar, WordChip } from '../helps/helps';
 import { NotesSheet } from '../helps/NotesSheet';
-import { KeptPictures } from '../helps/KeptPictures';
+import { KeptPictures } from '../study/KeptPictures';
 import { DictionarySheet } from '../helps/lazyDictionary';
 import type { ArticleAt } from '../helps/DictionarySheet';
 import { articleTermId, firstSentence, wordLabel } from '../reference/dictionaryModel';

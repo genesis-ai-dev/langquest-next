@@ -1,7 +1,7 @@
 // The passage may request small covers. Elsewhere, use only held copies.
 import type { PlacedRow } from '@langquest-next/core';
 import { Image, View } from 'react-native';
-import { useStudyFileUri } from '../study/useStudyFileUri';
+import { useStudyFileUri } from './useStudyFileUri';
 import { space } from '../ui/theme';
 
 function Preview({ row, orgId }: PlacedRow & { orgId?: string | undefined }) {

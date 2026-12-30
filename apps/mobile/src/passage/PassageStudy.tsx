@@ -2,9 +2,8 @@
 // directly from the same passage, including when a guide is missing.
 import { contentTypeOffered } from '@langquest-next/core';
 import type { ComponentProps } from 'react';
-import { KeptPictures } from '../helps/KeptPictures';
+import { KeptPictures } from '../study/KeptPictures';
 import { t } from '../i18n';
-import { usePassageKeyWords } from '../keyTerms/usePassageKeyWords';
 import { referenceStudy } from '../reference/passagesModel';
 import { usePassageResources } from '../reference/usePassageResources';
 import type { Ctx } from '../shell/ctx';
@@ -12,16 +11,15 @@ import { Group, Row } from '../ui/kit';
 import { PathGuideLine } from './PathGuideLine';
 
 export function PassageStudy(props: ComponentProps<typeof PathGuideLine> & {
-  ctx: Ctx; unitId: string; languageId: string; guided: boolean;
+  ctx: Ctx; unitId: string; languageId: string; guided: boolean; hasWords: boolean;
   open: (fallback: boolean) => void;
 }) {
   const { ctx, unitId, languageId, guided, open } = props;
   const { result, inApp, notesOf, articlesOf } =
     usePassageResources(ctx, unitId, languageId, false, true);
-  const words = usePassageKeyWords(ctx, unitId);
   const { available, pictures } = referenceStudy({
     here: result?.here ?? [], notesOf, articlesOf,
-    hasWritten: inApp.length > 0, hasWords: !!(words.words.length || words.own.length)
+    hasWritten: inApp.length > 0, hasWords: props.hasWords
   });
   if (!available) return <PathGuideLine wait={props.wait} noStudy={props.noStudy} />;
   const previews = ctx.language.online !== false &&

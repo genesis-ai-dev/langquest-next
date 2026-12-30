@@ -59,6 +59,7 @@ import { usePassage } from '../passage/usePassage';
 import { OFFERS_OFFLINE } from '../sync/offersOffline';
 import { PassageOfflineBar } from '../sync/offline';
 import { PassageKeyMarks } from '../keyTerms/KeyMarks';
+import { usePassageKeyWords } from '../keyTerms/usePassageKeyWords';
 import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { authoredText, recordTarget } from '../moderation/reportTargets';
 import { useReviewDrafts } from '../reviewing/useReviewDrafts';
@@ -139,6 +140,7 @@ export function PassageRecord(ctx: Ctx) {
     return words ? t(words, { name: o?.from ? ctx.name(o.from) : '' }) : null;
   };
   const { guide, wait: guideWait, missing: noGuideIn } = usePassageGuide(ctx, v?.unitId);
+  const passageWords = usePassageKeyWords(ctx, v?.unitId);
   const saysGuideWait = useLasting(guideWait !== null, GUIDE_WAIT_SHOWN_MS);
   const study = useMemo(() => (vState && vp && guide ? studyProgress(vState, vp, guide) : null), [vState, vp, guide]);
   // No guide here in the guide languages the team chose: one short line says so, where Study would be (LAN-383).
@@ -341,6 +343,7 @@ export function PassageRecord(ctx: Ctx) {
       ) : null}
       <EarlierNote ctx={ctx} unitId={unitId} languageId={languageId} />
       <PassageStudy ctx={ctx} unitId={unitId} languageId={languageId}
+        hasWords={!!(passageWords.words.length || passageWords.own.length)}
         guided={!!study?.steps.length} wait={saysGuideWait ? guideWait : null}
         noStudy={noStudy} open={(fallback) => go('passage_reference', fallback ? { study: 'reference' } : {})} />
       <PassagePath ctx={ctx} steps={steps} team={team} peopleOf={(kindId) => checkPeople(v.state, kindId)} onStep={onStep} onTeamStep={onTeamStep} extraFor={extraFor} />
