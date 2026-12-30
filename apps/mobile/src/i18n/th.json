@@ -793,11 +793,11 @@
       "upHelp": "เปิดหน้าขององค์กร"
     },
     "join": {
-      "wantsToJoin": "{{name}} ขอเข้าร่วม",
+      "wantsToJoin": "{{name}} ขอ\u2060เข้า\u2060ร่วม",
       "tapToLetIn": "แตะเพื่อรับเข้า",
       "peopleWant_other": "{{count, number}} คนขอเข้าร่วม",
-      "inAsRole": "{{name}} เข้าร่วมแล้วในฐานะ{{role}}",
-      "inAsRoleIn": "{{name}} เข้าร่วมแล้วในฐานะ{{role}}ใน {{language}}",
+      "inAsRole": "{{name}} เข้าร่วมแล้วในฐานะ {{role}}",
+      "inAsRoleIn": "{{name}} เข้าร่วมแล้วในฐานะ {{role}} ใน {{language}}",
       "saidNo": "คุณปฏิเสธ {{name}} แล้ว",
       "letIn": "รับ {{name}} เข้า",
       "sayNo": "ปฏิเสธ",
